@@ -14,6 +14,7 @@
 #include <mutex>
 #include <utility>
 
+#include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
@@ -21,6 +22,7 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
+#include "shooters_edge/q2/server/q2_round_host.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -324,48 +326,87 @@ sh::Vec3f eye_of(const Q2Player& p) {
 }
 bool under(const Q2Player& p) { return p.water_level > 2; }
 
-// What weapon `w`'s hit leaves at `at`, facing `off`: told by its name, or as the game's `own`.
-void leave(Q2Server& s, int w, gc::ShotEnd end, const char* own, sh::Vec3f at, sh::Vec3f off) {
-  const std::string told = sq_lent_told(s.lent, w, end);
-  fight::effect(s, told.empty() ? own : told.c_str(), at, off);
-}
+// A map entity's number among the bodies a shot meets, past the players' slots.
+constexpr int kMapBodies = sh::kMaxClients;
 
-// A blow of `slot`'s weapon `w` on what line `l` met; false when it met no body.
-bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int w) {
-  if (l.player >= 0) {
-    fight::hurt(s, l.player, slot, dir, damage, 0, false, w);
-    leave(s, w, gc::ShotEnd::flesh, "te_blood", l.end, l.normal);
-    return true;
-  }
-  if (l.fraction >= 1 || l.mover < 0) return false;
-  const bool body = monster_index(s, l.mover) >= 0;
-  map_damage(s, l.mover, slot, damage, dir, false, &l.end);
-  if (body)
-    leave(s, w, gc::ShotEnd::flesh, monster_green(s, l.mover) ? "te_greenblood" : "te_blood", l.end,
-          l.normal);
-  return body;
-}
+// These rules' world as a host of a lent weapon's shot (classic/lent_shots.hpp): player `slot`'s,
+// of `arm` in weapon `weapon`'s place, `quad` its damage's multiplier. A round splashes where it
+// enters a liquid and leaves bubbles.
+struct LentShots : fight::PlayerRounds {
+  const LentArm& arm;
+  const SqLentArm& own;
+  int quad;
+  // Where a missile leaves: the player's middle, the muzzle and the aim's axes.
+  sh::Vec3f middle{}, muzzle{};
+  sh::ViewAxes ax{};
 
-// An arc held on what it meets first; let go under water, every cell bursts round its holder.
-void arc(Q2Server& s, int slot, const LentArm& a, sh::Vec3f from, sh::Vec3f way, int quad, int w) {
-  Q2Player& p = s.players[slot];
-  if (p.water_level > 1 && a.splash > 0) {
-    int& cells = p.body.ammo[at(kSqWeapons[w].ammo)];
-    const int points = static_cast<int>(a.splash) * (cells + a.cost) * quad;
-    cells = 0;
-    fight::blast(s, fight::unpack(p.move.origin), slot, points, static_cast<float>(points + 40), -1,
-                 w);
-    return;
+  LentShots(Q2Server& server, int player, int held, const SqLentArm& lent, int times)
+      : PlayerRounds(server, player, 0, 0, held, gc::kQ2HitBullet),
+        arm(*lent.row),
+        own(lent),
+        quad(times) {}
+
+  Q2Player& me() { return s.players[slot]; }
+  Line line(sh::Vec3f from, sh::Vec3f to) {
+    const Line l = PlayerRounds::line(from, to);
+    if (arm.shot != LentShot::rounds) return l;
+    if (liquid(from)) {
+      bubbles(from, l.end);
+    } else if (const auto in = surface(from, l.end); in.liquid != gc::Q2Liquid::none) {
+      splash(in);
+      bubbles(in.at, l.end);
+    }
+    return l;
   }
-  Line l;
-  {
-    const fight::LagScope lag(s, slot);  // the others where he saw them
-    l = fight::shoot_line(s, from, from + way * a.reach, 1u << slot);
-    if (!strike(s, slot, l, way, static_cast<int>(a.damage) * quad, w) && l.fraction < 1 && !l.sky)
-      monster_noise(s, slot, l.end, true);
+  static bool clear(const Line& l) { return l.fraction >= 1 || l.sky; }
+  int body(const Line& l) const {
+    if (l.player >= 0) return l.player;
+    const bool harms =
+        l.mover >= 0 && (monster_index(s, l.mover) >= 0 || fight::breaks(s, l.mover));
+    return harms ? kMapBodies + l.mover : -1;
   }
-  fight::line_effect(s, "te_heatbeam", from, l.end, slot + 1);
-}
+  void lands(LentShot kind, const Line& l, bool harmed) {
+    const bool monster = l.player < 0 && l.mover >= 0 && monster_index(s, l.mover) >= 0;
+    if (l.player >= 0 || monster) {
+      leave(gc::ShotEnd::flesh, monster ? fight::blood_of(s, l.mover) : gc::kQ2HitBlood, l);
+      return;
+    }
+    // A wall that takes no blow rings out: a noise a monster with no enemy may hear.
+    if (!harmed) monster_noise(s, slot, l.end, true);
+    if (kind == LentShot::arc) return;
+    if (kind == LentShot::blade && !own.land.empty())
+      fight::sound(s, slot + 1, l.end, own.land.c_str());
+    leave(gc::ShotEnd::wall, harmed ? sparks : mark, l);
+  }
+  void blow(LentShot kind, int body, const Line& l, sh::Vec3f dir, float points) {
+    const int harm = static_cast<int>(points) * quad;
+    const int push = kind == LentShot::rounds ? harm : 0;
+    if (body < kMapBodies)
+      fight::hurt(s, body, slot, dir, harm, push, false, weapon);
+    else
+      map_damage(s, body - kMapBodies, slot, harm, dir, false, &l.end);
+  }
+  void bolt(sh::Vec3f from, sh::Vec3f to) {
+    fight::line_effect(s, "te_heatbeam", from, to, slot + 1);
+  }
+  void swings(float after) {
+    me().lent_cut_at = s.level_time + static_cast<double>(after);
+    me().lent_cut_with = weapon;
+  }
+  void throws(LentShot kind, const gc::LentThrow<sh::Vec3f>& t) {
+    const SqShot flies = kind == LentShot::grenade ? SqShot::grenade : SqShot::rocket;
+    fight::launch(s, slot, flies, middle, muzzle, ax, 0, quad, weapon, 0, 0, 0, &t);
+  }
+  void burns() { lent_fire_shot(s.lent_flames, arm, slot, s.level_time); }
+  bool wet() { return me().water_level > 1; }
+  bool under() { return me().water_level > 2; }
+  int empties() { return std::exchange(me().body.ammo[at(kSqWeapons[weapon].ammo)], 0); }
+  void discharge(float points) {
+    const float blast = points * static_cast<float>(quad);
+    fight::blast(s, fight::unpack(me().move.origin), slot, static_cast<int>(blast),
+                 gc::lent_blast_reach(blast), -1, weapon);
+  }
+};
 
 }  // namespace
 
@@ -376,7 +417,8 @@ void lent_fire(Q2Server& s, int slot, int shots) {
   if (own == nullptr || shots <= 0) return;
   const LentArm& a = *own->row;
   const SqWeaponRow& r = kSqWeapons[w];
-  if (a.shot == LentShot::flame && under(p)) return;  // no fire under water
+  LentShots host(s, slot, w, *own, fight_multiplier(s, p));
+  if (a.shot == LentShot::flame && host.under()) return;  // no fire under water
   if (p.silencer_shots <= 0) monster_noise(s, slot);
   p.hostile_until = s.level_time + 1;
   p.pose.shot = true;
@@ -388,42 +430,29 @@ void lent_fire(Q2Server& s, int slot, int shots) {
     ax.forward = fight::helped_forward(s, slot, w, eye, ax.forward);
   const sh::Vec3f start = eye + ax.forward * r.forward + ax.right * r.right;
   ax.forward = fight::muzzle_aim(s, slot, start, ax.forward);
-  const int quad = fight_multiplier(s, p);
-  const int damage = static_cast<int>(a.damage) * quad;
   if (sq_lent_heard(a) || s.level_time + 0.001 >= p.lent_roar_at) {
     if (!own->fire.empty())
       fight::sound(s, slot + 1, origin, own->fire.c_str(), p.silencer_shots > 0 ? 0.2f : 1.0f);
     p.lent_roar_at = s.level_time + static_cast<double>(kRoarEvery);
-    if (quad > 1) fight::body_sound(s, slot, fight::kItemChannel, fight_multiplier_sound(quad));
+    if (host.quad > 1)
+      fight::body_sound(s, slot, fight::kItemChannel, fight_multiplier_sound(host.quad));
   }
   if (p.silencer_shots > 0) p.silencer_shots--;
   stats_shot(s, slot, w, a.shot == LentShot::rounds ? shots * std::max(a.count, 1) : shots);
-  switch (a.shot) {
-    case LentShot::blade:
-      p.lent_cut_at = s.level_time + static_cast<double>(a.life_s);
-      p.lent_cut_with = w;
-      return;
-    case LentShot::rounds: {
-      p.view.weapon_angles = {-1, 0, 0};
-      p.view.weapon_origin = view_forward * -1.0f;
-      const float wide = a.spread * fight::kRange;  // a share of the way flown
-      for (int i = 0; i < shots * std::max(a.count, 1); i++)
-        fight::bullet(s, slot, origin, start, ax, wide, wide, damage, damage, w);
-      return;
-    }
-    case LentShot::grenade:
-    case LentShot::rocket:
-      fight::weapon_kick(s, slot, w, view_forward);
-      for (int i = 0; i < shots; i++)
-        fight::launch(s, slot, r.shot, origin, start, ax, damage, quad, w);
-      return;
-    case LentShot::arc:
-      for (int i = 0; i < shots; i++) arc(s, slot, a, start, ax.forward, quad, w);
-      return;
-    case LentShot::flame:
-      lent_fire_shot(s.lent_flames, a, slot, s.level_time);
-      return;
+  if (a.shot == LentShot::rounds) {
+    p.view.weapon_angles = {-1, 0, 0};
+    p.view.weapon_origin = view_forward * -1.0f;
+  } else if (a.shot == LentShot::grenade || a.shot == LentShot::rocket) {
+    fight::weapon_kick(s, slot, w, view_forward);
   }
+  host.middle = origin;
+  host.muzzle = start;
+  host.ax = ax;
+  // A muzzle past a wall or a body fires from the eye; a missile sees to its own (`launch`).
+  const sh::Vec3f from =
+      LentShots::clear(fight::shoot_line(s, eye, start, 1u << slot)) ? start : eye;
+  const fight::LagScope lag(s, slot);  // the others where he saw them
+  for (int i = 0; i < shots; i++) gc::lent_shoot(host, a, from, fight::axes_of(ax));
 }
 
 namespace {
@@ -435,15 +464,9 @@ void cut(Q2Server& s, int slot) {
   p.lent_cut_at = 0;
   const SqLentArm* own = sq_lent_arm(s.lent, w);
   if (own == nullptr || !p.alive) return;
-  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-  const sh::Vec3f from = eye_of(p);
+  LentShots host(s, slot, w, *own, fight_multiplier(s, p));
   const fight::LagScope lag(s, slot);  // the others where he saw them
-  const Line l = fight::shoot_line(s, from, from + ax.forward * own->row->reach, 1u << slot);
-  const int damage = static_cast<int>(own->row->damage) * fight_multiplier(s, p);
-  if (strike(s, slot, l, ax.forward, damage, w) || l.fraction >= 1 || l.sky) return;
-  if (!own->land.empty()) fight::sound(s, slot + 1, l.end, own->land.c_str());
-  leave(s, w, gc::ShotEnd::wall, "te_gunshot", l.end, l.normal);
-  monster_noise(s, slot, l.end, true);
+  gc::lent_cut(host, *own->row, eye_of(p), fight::axes_of(sh::angle_vectors(p.view_angles)));
 }
 
 // The fire the players throw with weapon `w`.

@@ -190,16 +190,6 @@ const Q3Wear* q3_wear(std::string_view id) {
   return known != nullptr ? known : q3_lent_wear(id);
 }
 
-void q3_lent_swing(Q3Game& g, Q3Ent& e, int weapon) {
-  const LentArm* arm = q3_lent_arm(g.set.wear, weapon);
-  if (arm == nullptr) return;
-  Q3Client& c = g.client_of(e);
-  if (arm->shot == LentShot::blade)
-    c.lent_cut_at = c.ps.command_time + whole_ms(arm->life_s);
-  else if (arm->shot == LentShot::flame && e.water_level < 3)
-    lent_fire_shot(g.lent_flames, *arm, e.s.number, 0.001 * g.level.time);
-}
-
 void q3_lent_turn(Q3Game& g, Q3Ent& e) {
   Q3Client& c = g.client_of(e);
   if (c.lent_cut_at == 0 || c.ps.command_time < c.lent_cut_at) return;

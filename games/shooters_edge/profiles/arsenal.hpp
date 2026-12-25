@@ -40,6 +40,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/classic/lent_things.hpp"
 #include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
@@ -122,6 +123,7 @@ struct WeaponRow {
   // game, `told_by`; 0 the played game's own effects.
   int32_t told = 0;
   std::string_view told_by = {};
+  float rise = ge::classic::kLentRise;  // a grenade's: u a second up, over `reach` along the aim
 };
 
 struct ArmourRow {
@@ -248,10 +250,12 @@ inline std::string weapon_text(const WeaponRow& w) {
   const bool told = w.told > 0;
   if (w.ammo_most > 0 || w.lift > 0 || told) t += ' ' + number_text(float(w.ammo_most));
   if (w.lift > 0 || told) t += ' ' + number_text(float(w.lift));
-  if (told)
+  if (told) {
     for (const auto end :
          {ge::classic::ShotEnd::wall, ge::classic::ShotEnd::flesh, ge::classic::ShotEnd::burst})
       t += ' ' + ge::classic::told_name(w.told_by, end, w.told);
+    if (w.rise != ge::classic::kLentRise) t += ' ' + number_text(w.rise);
+  }
   return t;
 }
 

@@ -292,7 +292,9 @@ TEST(what_flies_goes_by_its_row) {
     CHECK_MSG(e != nullptr, std::string(s.lent));
     if (e == nullptr) continue;
     const float* v = e->s.pos.delta;
-    const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1]);
+    const float rise = s.weapon == gc::kQ3GrenadeLauncher ? row(s.lent).rise : 0;
+    CHECK_MSG(std::fabs(v[2] - rise) < 2, std::string(s.lent) + " up " + std::to_string(v[2]));
     CHECK_MSG(std::fabs(speed - row(s.lent).speed) < 2,
               std::string(s.lent) + " " + std::to_string(speed));
     if (s.weapon != gc::kQ3GrenadeLauncher) continue;

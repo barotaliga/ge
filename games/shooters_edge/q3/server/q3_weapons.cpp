@@ -31,8 +31,11 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
 #include <span>
+#include <utility>
 
+#include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
+#include "shooters_edge/profiles/lent_remix.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #endif
@@ -45,6 +48,7 @@
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_shot_internal.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/server/lent_fire.hpp"
 
 namespace shooters_edge::server {
 
@@ -342,144 +346,101 @@ void fire_hook(Shot& shot) {
 // ANOTHER GAME'S WEAPONS (q3_worn_arms.hpp): a slot's row fired by its kind, its lines and
 // blasts by the set the weapons bring (`shot.hits`).
 
-// A cut along the aim: what stands within `reach` takes the row's damage.
-void worn_cut(Shot& shot, const profiles::WeaponRow& row, int32_t means) {
-  const gc::Q3Trace hit = shot.reach(row.reach);
-  if (hit.entity >= gc::kQ3EntityWorld || !takes_mark(hit)) return;
-  Q3Ent& target = shot.g.ents[hit.entity];
-  if (!target.take_damage) return;
-  if (is_flesh(target)) mark_flesh(shot, hit, target);
-  shot.hurt(target, hit.end, shot.hurts(static_cast<int32_t>(row.damage)), means);
-}
+// These rules' world as a host of a shot its row says whole (classic/lent_shots.hpp): another
+// game's lent weapon or one of ours, in the slot of `weapon`.
+struct RowShots {
+  Shot& shot;
+  int32_t weapon;
+  bool lent = q3_lent_arm(shot.g.set.wear, weapon) != nullptr;
+  int32_t means = gc::q3_arm(weapon).means;
 
-// Lines thrown round an aim by the game's random numbers, two draws each: `across` and `up` are
-// shares of the forward line. `one_blow`: a player's pellets land as one blow (else each is its
-// own, pushing by `knock`); a wall is marked where each lands.
-struct Spray {
-  int count = 1;
-  float across = 0, up = 0;
-  float reach = 0;
-  int32_t each = 0;
-  int32_t knock = -1;
-  bool one_blow = true;
+  using Met = gc::Q3Trace;
+  Met line(sh::Vec3f from, sh::Vec3f to) const {
+    return q3_shot_trace(shot.g, *shot.hits, from, to, shot.me());
+  }
+  static bool clear(const Met& m) { return m.fraction >= 1 || !takes_mark(m); }
+  int body(const Met& m) const {
+    if (m.entity < 0 || m.entity >= gc::kQ3EntityWorld) return -1;
+    return shot.g.ents[m.entity].take_damage ? m.entity : -1;
+  }
+  static sh::Vec3f end(const Met& m) { return m.end; }
+  float crandom() const { return shot.g.rand.spread(); }
+
+  void lands(gc::LentShot kind, Met m, bool harmed) const {
+    const bool flesh = harmed && is_flesh(shot.g.ents[m.entity]);
+    if (kind != gc::LentShot::rounds) {
+      if (flesh)
+        mark_flesh(shot, m, shot.g.ents[m.entity]);
+      else
+        mark(shot.g, m, gc::kQ3EvMissileMiss).s.weapon = shot.by.s.weapon;
+      return;
+    }
+    // The windows draw our own rounds' blood by the blow, and a door's or a button's leaves none.
+    if (harmed && (!flesh || !lent)) return;
+    if (!flesh) m.end = gc::q3_snap_towards(m.end, shot.muzzle);
+    Q3Ent& told =
+        q3_temp_entity(shot.g, m.end, flesh ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
+    told.s.other_entity = shot.me();
+    told.s.event_parm = flesh ? m.entity : q3_dir_byte(m.normal);
+    told.s.weapon = worn_slot(shot);
+  }
+  bool counted = false;  // the shot's one hit, told to the scores once
+  void blow(gc::LentShot kind, int32_t body, const Met& m, sh::Vec3f, float points) {
+    Q3Ent& target = shot.g.ents[body];
+    if (kind != gc::LentShot::blade && !counted &&
+        q3_counts_as_hit(shot.g, target, shot.me())) {  // a cut is not scored
+      counted = true;
+      ++shot.c.accuracy_hits;
+    }
+    shot.hurt(target, m.end, shot.hurts(static_cast<int32_t>(points)), means);
+  }
+  static void bolt(sh::Vec3f, sh::Vec3f) {}  // the window draws a held beam itself
+  void swings(float after) const { shot.c.lent_cut_at = shot.c.ps.command_time + whole_ms(after); }
+  void throws(gc::LentShot, const gc::LentThrow<sh::Vec3f>& t) const {
+    gc::Q3Missile thrown{};
+    thrown.damage = static_cast<int32_t>(t.hit);
+    thrown.blast = static_cast<int32_t>(t.blast);
+    thrown.radius = static_cast<int32_t>(t.reach);
+    thrown.life_ms = whole_ms(t.life_s);
+    thrown.falls = thrown.bounces = t.falls;
+    launch_worn(shot, weapon, flight(shot, shot.muzzle, t.velocity, t.falls), thrown);
+  }
+  void burns() const {
+    if (const gc::LentArm* arm = q3_lent_arm(shot.g.set.wear, weapon))
+      lent_fire_shot(shot.g.lent_flames, *arm, shot.me(), 0.001 * shot.g.level.time);
+  }
+  bool wet() const { return shot.by.water_level > 1; }
+  bool under() const { return shot.by.water_level > 2; }
+  int empties() const { return std::exchange(shot.c.ps.ammo[weapon], 0); }
+  void discharge(float points) const {
+    q3_radius_damage(shot.g,
+                     {.origin = gc::q3_vec(shot.by.s.pos.base),
+                      .damage = static_cast<float>(shot.hurts(static_cast<int32_t>(points))),
+                      .attacker = shot.me(),
+                      .means = means,
+                      .hits = shot.hits});
+  }
 };
-void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray, int32_t means) {
-  Q3Game& g = shot.g;
-  int32_t summed[gc::kQ3MaxClients] = {};
-  sh::Vec3f met_at[gc::kQ3MaxClients];
-  bool counted = false;
-  const auto count_once = [&](const Q3Ent& target) {
-    if (counted || !q3_counts_as_hit(g, target, shot.me())) return;
-    counted = true;
-    ++shot.c.accuracy_hits;
-  };
-  for (int i = 0; i < spray.count; ++i) {
-    const float aside = g.rand.spread() * spray.across;
-    const float over = g.rand.spread() * spray.up;
-    const sh::Vec3f way = sh::mad(sh::mad(aim.forward, aside, aim.right), over, aim.up);
-    gc::Q3Trace hit = shot.line(sh::mad(shot.muzzle, spray.reach, way));
-    if (hit.fraction >= 1 || !takes_mark(hit)) continue;
-    Q3Ent& target = g.ents[hit.entity];
-    if (is_flesh(target) && spray.one_blow) {
-      summed[hit.entity] += spray.each;
-      met_at[hit.entity] = hit.end;
-    } else if (target.take_damage) {
-      count_once(target);
-      shot.hurt(target, hit.end, spray.each, means, spray.knock);
-    } else {
-      hit.end = gc::q3_snap_towards(hit.end, shot.muzzle);
-      Q3Ent& told = q3_temp_entity(g, hit.end, gc::kQ3EvBulletHitWall);
-      told.s.other_entity = shot.me();
-      told.s.event_parm = q3_dir_byte(hit.normal);
-      told.s.weapon = worn_slot(shot);
-    }
-  }
-  for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
-    if (summed[n] == 0) continue;
-    Q3Ent& target = g.ents[n];
-    count_once(target);
-    if (q3_lent_arm(g.set.wear, shot.by.s.weapon) != nullptr) {  // nobody draws its rounds himself
-      Q3Ent& told = q3_temp_entity(g, met_at[n], gc::kQ3EvBulletHitFlesh);
-      told.s.other_entity = shot.me();
-      told.s.event_parm = n;
-      told.s.weapon = shot.by.s.weapon;
-    }
-    shot.hurt(target, met_at[n], summed[n], means);
-  }
+
+gc::ShotAxes<sh::Vec3f> axes(const Shot& shot) {
+  return {shot.aim.forward, shot.aim.right, shot.aim.up};
 }
 
-// The beam: the row's damage to each thing on a middle line and one 16 units to each side of it,
-// once each, and the mark of the middle line.
-void worn_beam(Shot& shot, const profiles::WeaponRow& row, int32_t means) {
-  const gc::Q3Trace middle = shot.reach(row.reach);
-  const sh::Vec3f side = shot.aim.right * 16.0f;
-  const sh::Vec3f far = sh::mad(shot.muzzle, row.reach, shot.aim.forward);
-  int32_t met[3] = {gc::kQ3EntityNone, gc::kQ3EntityNone, gc::kQ3EntityNone};
-  for (int i = 0; i < 3; ++i) {
-    const sh::Vec3f off = i == 0 ? sh::Vec3f{} : i == 1 ? side : side * -1.0f;
-    const gc::Q3Trace hit =
-        i == 0 ? middle
-               : q3_shot_trace(shot.g, *shot.hits, shot.muzzle + off, far + off, shot.me());
-    if (hit.entity >= gc::kQ3EntityWorld || hit.entity == met[0] || hit.entity == met[1]) continue;
-    Q3Ent& target = shot.g.ents[hit.entity];
-    if (!target.take_damage) continue;
-    met[i] = hit.entity;
-    shot.hurt(target, hit.end, shot.hurts(static_cast<int32_t>(row.damage)), means);
-    if (is_flesh(target)) shot.count_hit(target);
-  }
-  if (middle.entity == gc::kQ3EntityNone) return;
-  const Q3Ent& ended_on = shot.g.ents[middle.entity];
-  if (is_flesh(ended_on))
-    mark_flesh(shot, middle, ended_on);
-  else if (takes_mark(middle))
-    mark(shot.g, middle, gc::kQ3EvMissileMiss);
-}
-
-// A weapon whose row says all of its shot (ours, `Q3Wear::by_row`): a missile leaves as the slot's
-// own does, at the row's speed, and a grenade of ours comes off a wall as this game's.
+// A weapon whose row says all of its shot (`Q3Wear::by_row`).
 void fire_by_row(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
-  using profiles::Fire;
-  const int32_t means = gc::q3_arm(weapon).means;
-  if (row.fire == Fire::pellets) {
-    const auto each = shot.hurts(static_cast<int32_t>(row.damage));
-    // The last shell alone fires one barrel of two.
-    const bool half = row.cost > 1 && shot.c.worn_spent < row.cost;
-    return worn_pellets(shot, shot.aim,
-                        {.count = half ? row.count * shot.c.worn_spent / row.cost : row.count,
-                         .across = row.spread,
-                         .up = row.spread,
-                         .reach = row.reach,
-                         .each = each},
-                        means);
-  }
-  if (row.fire == Fire::beam) {
-    if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
-    return worn_beam(shot, row, means);
-  }
-  if (q3_lent_arm(shot.g.set.wear, weapon) != nullptr &&
-      (row.fire == Fire::melee || row.fire == Fire::flame))  // it hurts after this moment
-    return q3_lent_swing(shot.g, shot.by, weapon);
-  if (row.fire == Fire::melee) return worn_cut(shot, row, means);
-  if (row.fire == Fire::rail) {
+  if (row.fire == profiles::Fire::rail) {
     gc::Q3Arm rail = gc::q3_arm(weapon);
     rail.damage = rail.damage_team = static_cast<int32_t>(row.damage);
     rail.reach = row.reach;
     shoot(shot, rail);
     return;
   }
-  if (row.fire != Fire::grenade && row.fire != Fire::rocket) return;
-  gc::Q3Missile thrown{};
-  thrown.damage = static_cast<int32_t>(row.damage);
-  thrown.blast = static_cast<int32_t>(row.splash);
-  thrown.radius = q3_row_blast(row);
-  thrown.life_ms = whole_ms(row.life);
-  thrown.falls = thrown.bounces = row.fire == Fire::grenade;
-  sh::Vec3f way = shot.aim.forward;
-  if (thrown.falls) {
-    way.z += gc::kQ3GrenadeLoft;
-    sh::normalize(way);
-  }
-  launch_worn(shot, weapon, flight(shot, shot.muzzle, way * row.reach, thrown.falls), thrown);
+  gc::LentArm arm = profiles::lent_detail::shot_of(row);
+  // The last shell alone fires one barrel of two.
+  if (row.cost > 1 && shot.c.worn_spent < row.cost)
+    arm.count = row.count * shot.c.worn_spent / row.cost;
+  RowShots host{shot, weapon};
+  gc::lent_shoot(host, arm, shot.muzzle, axes(shot));
 }
 
 void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
@@ -639,7 +600,8 @@ void q3_worn_cut_lands(Q3Game& g, Q3Ent& e, const profiles::WeaponRow& row) {
 #if SE_REMIX_Q1_Q3
   if (!g.set.wear->by_row) return cut_worn_q1(shot);
 #endif
-  worn_cut(shot, row, gc::q3_arm(gc::kQ3Gauntlet).means);
+  RowShots host{shot, gc::kQ3Gauntlet};
+  gc::lent_cut(host, profiles::lent_detail::shot_of(row), shot.muzzle, axes(shot));
 }
 
 void q3_weapons_think(Q3Game& g, Q3Ent& e) {
