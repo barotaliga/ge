@@ -738,7 +738,11 @@ eye is under, weighed by 1 / (d^2 + 1) of the plan's distance to each (`under_wa
 pictures go to the levels that show on the screen (`render/water_views.hpp`, below); and the net of
 light on what stands in the water is the nearest open surface's, dimmed out and in when another's
 takes over (`net_body`). When any of these hung on the nearest body, dm3's tunnel flipped from bright
-green to dark blue between two steps, its pool's surface from flat to a mirror with it.
+green to dark blue between two steps, its pool's surface from flat to a mirror with it. A
+body beside the eye counts from nothing at its level to whole as far under it as the eye is beside it,
+so a shaft that falls from a high pool past a low one's surface (e1m4) takes the low water in softly.
+An eye in water that no body stands for (a map may flood a place with no surface over it) is handed in as
+`kEyeInWater`: it is in the nearest body whose water reaches as deep, never in the air.
 
 Under a lit room (the "pool" look: `ambient`) the water's light is that of the surfaces round
 the eye, in a third of the water's hue, and the eye adapts to it (at most three times, and no more

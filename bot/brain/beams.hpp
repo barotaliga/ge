@@ -15,6 +15,7 @@
 // links
 //   stay open, and the jump goes as soon as its flight, worked out ahead, clears every beam he
 //   knows of; too close to it at a stand, he goes back a few steps for the run.
+// - ONE THAT SWINGS is timed (beam_swing.hpp).
 //
 // ge:summary Lasers across a way: the beams he has seen, the links they shut, the feet kept
 // ge:summary off them
@@ -24,9 +25,11 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
+#include "bot/brain/beam_swing.hpp"
 #include "bot/brain/bot_view.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooterbots/nav.hpp"
@@ -41,10 +44,14 @@ struct SeenBeam {
   ge::shooter::Vec3f from, to;
   double at = 0;  // last seen, s
   bool mild = false;
+  bool swings = false;  // its end moves: timed, not stopped before (beam_swing.hpp)
 };
 
 struct SeenBeams {
   std::vector<SeenBeam> beams;
+  std::vector<SwingBeam> swings;                 // those of them whose end moves
+  std::optional<ge::shooter::Vec3f> bound;       // where his way ends (his pilot's goal)
+  double waits_since = -1e9, waited_at = -1e9;   // waiting for one that swings: since, and last
   int32_t changes = 0;                           // counted up whenever one that harms came or went
   double back_until = -1e9, leaps_until = -1e9;  // going back for a run at one; in the air over it
   double run_until = -1e9;                       // and then running at it, straight across it

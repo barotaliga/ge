@@ -56,6 +56,7 @@ struct TvLive {
   bool probed = false;                       // the modules were asked for an eye reader
   std::vector<uint8_t> opening;              // the recording before it opens (`kLiveLead` blocks)
   bool open = false;                         // the recording is the demo's and grows there
+  int64_t opened = 0;  // which broadcast it is, a number no other opened here has (0: not open)
 };
 
 enum class TvLiveTake : uint8_t {

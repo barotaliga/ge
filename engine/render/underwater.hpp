@@ -118,12 +118,13 @@ double level_over(const float tops[][4], const float* levels, int count, double 
 
 // THE WATER ROUND AN EYE UNDER IT. Water of many bodies (a flooded tunnel and the pool it opens
 // into, a pool cut in rectangles) is one water to an eye that swims through it, so what it looks
-// through is every body's the eye is under, weighed by 1 / (d^2 + 1), d m from the eye to its box on
-// the plan: from one body into the next nothing jumps. A body beside the eye counts from nothing at
-// its level to whole as deep under it as it is far, so a shaft from a high pool past a low one's
+// through is every body's the eye is under, weighed by 1 / (d^2 + 1), d m from the eye to its box
+// on the plan: from one body into the next nothing jumps. A body beside the eye counts from nothing
+// at its level to whole as deep under it as it is far, so a shaft from a high pool past a low one's
 // surface takes the low one in softly.
 struct UnderWaters {
   double c[3], kd[3], veil[3];  // the optics
+  double depth;                 // m of water the light came down through to the eye
   double room[3];               // the light the rooms throw on the surfaces, by a white face's
   bool lit = false;             // some of them have a room's light
 };
@@ -135,7 +136,8 @@ struct UnderGpu {
   float c[4], kd[4], veil[4];
   float look[4];     // magnify, warp, warp rate, window
   float tint[4];     // rgb, mix
-  float fog[4];      // the fog's scale, the adaptation's target, 0, 0
+  float fog[4];      // the fog's scale, the adaptation's target, what
+                     // `UnderWaters::depth` is over the depth at the eye (m), 0
   float surface[4];  // the surface at the eye, its slope dx, dz, 1 when the eye is under it
   float motes[4];    // the specks' share, their radius (m), the lens plate's height (m), 0
   float lit[4];      // ambient, the caustics, the shafts, the tops (`level_over`)

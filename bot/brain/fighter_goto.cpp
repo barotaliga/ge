@@ -248,9 +248,19 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
   const NavGraph* g = f.bot.pilot.pilot.g;
   if (!f.features[Feature::brink] || g == nullptr) return false;
   beams_note(f.beams, s, me, t, g->mild_beams);
+  const auto goal = static_cast<size_t>(f.bot.pilot.pilot.goal);  // (-1: none)
+  f.beams.bound.reset();
+  if (goal < g->nodes.size()) f.beams.bound = g->nodes[goal].origin;
   const PilotMode pm = f.bot.pilot.pilot.mode;
   const bool flies = pm == PilotMode::run_up || pm == PilotMode::jump || pm == PilotMode::air;
-  if (beams_hold(f.beams, s, me, !flies, t, cmd)) return true;
+  if (beams_hold(f.beams, s, me, !flies, t, cmd)) {
+    // Waiting for one that swings to go by he is not stuck: the walk he waits to take stays his way
+    // (boss1's plate: left for blocked, his way back off it was a leap over the slime).
+    constexpr double kWaits_s = 15;  // no more than some rounds of it, s
+    if (f.beams.waited_at >= t && t - f.beams.waits_since < kWaits_s)
+      f.bot.pilot.pilot.best_s = static_cast<float>(f.bot.pilot.pilot.stats.time_s);
+    return true;
+  }
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   f.keys.across = !f.lip_way.empty() && goes_round_lip(f, s, me, t, false, cmd);
   if (f.keys.across) return false;

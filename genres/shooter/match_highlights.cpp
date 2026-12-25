@@ -15,7 +15,7 @@ namespace {
 
 namespace gr = ge::replay;
 
-bool scored(const MatchKill& k) { return k.killer >= 0 && k.killer != k.victim; }
+bool scored(const MatchKill& k) { return k.killer >= 0 && k.killer != k.victim && !k.mate; }
 
 std::string fmt(const char* f, double a, double b = 0) {
   char buf[96];
@@ -26,13 +26,14 @@ std::string fmt(const char* f, double a, double b = 0) {
 }  // namespace
 
 const std::vector<gr::HighlightKind>& match_kinds() {
+  // Each kind's last two: its worth to be shown again, and to have the camera on.
   static const std::vector<gr::HighlightKind> kinds{
-      {"multi-kill", "multi kill", 0xffc83dffu, 3, 2, 1},
-      {"long-shot", "long rocket", 0x4fc3f7ffu, 3, 1.5, 1},
-      {"air-kill", "air kill", 0xb388ffffu, 3, 1.5, 1},
-      {"annihilation", "annihilation", 0xff5252ffu, 4, 1.5, 1},
-      {"telefrag", "telefrag", 0xff9100ffu, 3, 1.5, 1},
-      {"streak", "streak", 0x69f0aeffu, 8, 2, 1},
+      {"multi-kill", "multi kill", 0xffc83dffu, 3, 2, 1, 0, 1.5, 1},
+      {"long-shot", "long rocket", 0x4fc3f7ffu, 3, 1.5, 1, 0, 1, 0.3},
+      {"air-kill", "air kill", 0xb388ffffu, kStoryLeadS, 1.5, 1, 0, 1.4, 0.3},
+      {"annihilation", "annihilation", 0xff5252ffu, 4, 1.5, 1, 0, 0.4, 0.4},
+      {"telefrag", "telefrag", 0xff9100ffu, 3, 1.5, 1, 0, 0.7, 0.3},
+      {"streak", "streak", 0x69f0aeffu, 2, 2, 1, kHotGapS, 1, 2},
   };
   return kinds;
 }
@@ -69,11 +70,23 @@ std::vector<MatchRule> match_rules(const std::function<std::string(int)>& who) {
   rules.push_back(
       {"air-kill", [who](std::span<const MatchKill> ks, std::vector<gr::Highlight>& out) {
          for (const MatchKill& k : ks) {
-           if (!scored(k) || !k.airborne) continue;
-           if (k.launch == Launch::none) continue;
-           out.push_back(
-               gr::highlight_at(k.t, k.gib ? 3.0 : 2.0, k.killer,
-                                std::string(k.gib ? "air gib: " : "air kill: ") + who(k.victim)));
+           if (!scored(k) || !k.airborne || k.telefrag) continue;
+           // A slug finishes only a player another shot threw up: a duel's every jump is no moment.
+           if (k.launch == Launch::none || (k.launch == Launch::slug && !k.launched)) continue;
+           const double up = k.launched_at >= 0 ? k.t - k.launched_at : 0;
+           std::string text = std::string(k.gib ? "air gib: " : "air kill: ") + who(k.victim);
+           if (k.launched) text += fmt(", thrown up %.1f s before", up);
+           gr::Highlight h = gr::highlight_at(k.t, (k.gib ? 3.0 : 2.0) + (k.launched ? 1.0 : 0.0),
+                                              k.killer, text);
+           // The story: the shot that threw him up, else the ground he left.
+           h.beats = {k.t};
+           if (k.launched) {
+             h.since_s = k.launch_fired;
+             h.beats.insert(h.beats.begin(), k.launched_at);
+           } else if (k.took_off >= 0) {
+             h.since_s = k.took_off;
+           }
+           out.push_back(std::move(h));
          }
        }});
   rules.push_back(
@@ -100,22 +113,30 @@ std::vector<MatchRule> match_rules(const std::function<std::string(int)>& who) {
                      std::vector<bool> used(ks.size(), false);
                      for (size_t i = 0; i < ks.size(); i++) {
                        if (!scored(ks[i]) || used[i]) continue;
-                       size_t n = 0;
-                       size_t last = i;
-                       for (size_t k = i; k < ks.size() && ks[k].t - ks[i].t <= kStreakS; k++)
-                         if (scored(ks[k]) && ks[k].killer == ks[i].killer) {
-                           used[k] = true;
-                           n++;
-                           last = k;
-                         }
-                       if (n < static_cast<size_t>(kStreak)) continue;
-                       out.push_back(gr::highlight_at(
-                           ks[last].t, 1.5 * static_cast<double>(n - 2), ks[i].killer,
-                           fmt("%.0f kills in %.0f s", static_cast<double>(n),
-                               std::round(ks[last].t - ks[i].t))));
+                       // On while the next one comes soon enough, and until his own death.
+                       const int hot = ks[i].killer;
+                       gr::Highlight h = gr::highlight_at(ks[i].t, 0, hot, "");
+                       h.since_s = ks[i].t;
+                       for (size_t k = i; k < ks.size() && ks[k].t - h.at_s <= kHotGapS; k++) {
+                         if (ks[k].victim == hot) break;
+                         if (!scored(ks[k]) || ks[k].killer != hot) continue;
+                         used[k] = true;
+                         h.at_s = ks[k].t;
+                         h.beats.push_back(ks[k].t);
+                       }
+                       const auto n = static_cast<double>(h.beats.size());
+                       if (n < kHotKills) continue;
+                       h.weight = 1.5 * (n - 2);
+                       h.text = fmt("%.0f kills in %.0f s", n, std::round(h.at_s - h.since_s));
+                       out.push_back(std::move(h));
                      }
                    }});
   return rules;
+}
+
+void keep_big_replays(std::vector<gr::Highlight>& list) {
+  for (gr::Highlight& h : list)
+    if (h.replay_worth < kReplayLeast) h.replay_worth = 0;
 }
 
 }  // namespace ge::shooter

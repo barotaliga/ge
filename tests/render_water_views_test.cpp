@@ -169,3 +169,18 @@ TEST(a_drowned_passage_with_no_surface_of_its_own_is_in_the_nearest_water) {
   water.bodies[1].floor = 8;  // its water ends far over the passage
   CHECK(r::water_body_round(water, passage, r::kEyeInWater) == 0);
 }
+
+TEST(the_depth_the_light_came_through_changes_softly_where_a_high_pool_meets_a_low_one) {
+  r::Water water;
+  // The high pool's box covers the passage; the low pool begins at 14.
+  water.bodies = {top(21, 0, 28, 1), top(12, 14, 21, 1)};
+  double last = 0;
+  for (int step = 0; step <= 100; ++step) {
+    const double eye[3] = {9 + 0.1 * step, 10, 5};
+    water.eye_under = eye[0] < 14 ? 0 : 1;
+    const double depth = r::under_waters(water, eye).depth;
+    if (step > 0) CHECK(depth <= last + 1e-6 && last - depth < 0.35);
+    last = depth;
+  }
+  CHECK(std::fabs(last - 6.5) < 1e-6);  // in both boxes: midway
+}

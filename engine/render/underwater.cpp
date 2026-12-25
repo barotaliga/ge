@@ -194,6 +194,7 @@ UnderWaters under_waters(const Water& water, const double eye[3]) {
       out.kd[k] += w * s.staged.kd[k];
       out.veil[k] += w * s.veil[k];
     }
+    out.depth += w * std::max(s.staged.info[0] - eye[1], 0.0);
     weights += w;
     double room[3];
     if (room_on(s.staged, eye[0], eye[2], room)) {
@@ -207,6 +208,7 @@ UnderWaters under_waters(const Water& water, const double eye[3]) {
     out.veil[k] /= std::max(weights, 1e-12);
     out.room[k] /= std::max(lit, 1e-12);
   }
+  out.depth /= std::max(weights, 1e-12);
   out.lit = lit > 0;
   return out;
 }
@@ -293,6 +295,10 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   u.tint[3] = static_cast<float>(l.tint_mix);
   u.fog[0] = static_cast<float>(l.fog);
   u.fog[1] = static_cast<float>(l.adapt);
+  // Under tops of many levels, how much more water the light came down through than the surface
+  // at the eye says.
+  const double flat = given ? slot.staged.info[0] : surface;
+  u.fog[2] = tops > 1 ? static_cast<float>(w.depth - std::max(flat - view.eye[1], 0.0)) : 0;
   u.surface[0] = static_cast<float>(surface);
   u.surface[1] = static_cast<float>(given ? line->dx : 0.0);
   u.surface[2] = static_cast<float>(given ? line->dz : 0.0);

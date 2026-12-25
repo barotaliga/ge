@@ -107,3 +107,29 @@ TEST(a_fiend_in_the_air_is_stepped_aside_from_one_way_until_it_is_down) {
   cmd.side = 320;  // his dodge turned the other way
   CHECK(h.dance(cmd) && cmd.side == side);
 }
+
+// Dropped onto one's head he walks off it, away from its middle; beside it or over it in the air
+// his keys are his own.
+TEST(he_walks_off_the_head_of_the_one_he_stands_on) {
+  Hall hall(1, 10);
+  sh::WorldEntity& own = hall.view.world.entities[1];
+  const auto off = [&](sh::MoveCmd& cmd) {
+    return sb::off_its_head(*hall.f, sb::BotView(hall.view), 1, 0, cmd);
+  };
+  own.flags = sh::kFlagOnGround;
+  sh::MoveCmd cmd;
+  own.origin = {0, 0, 80};  // it is 10 on along his view: back off it
+  CHECK(off(cmd) && cmd.forward < 0 && cmd.side == 0);
+  own.origin = {10, -12, 80};
+  CHECK(off(cmd) && cmd.forward == 0 && cmd.side > 0);
+  own.origin = {10, 1, 80};
+  CHECK(off(cmd) && cmd.forward > 0);
+  cmd = {};
+  own.origin = {60, 0, 80};
+  CHECK(!off(cmd) && cmd.forward == 0);
+  own.origin = {0, 0, 24};
+  CHECK(!off(cmd));
+  own.origin = {0, 0, 80};
+  own.flags = 0;
+  CHECK(!off(cmd));
+}
