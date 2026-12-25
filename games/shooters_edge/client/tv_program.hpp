@@ -119,6 +119,7 @@ struct TvProgram {
   bool was_button = false;
   bool settle = false;
   bool listing_asked = false;
+  bool replay_live = false;  // the action replay on began at the broadcast's moment
 };
 
 using ProgramSend = std::function<void(std::span<const uint8_t>)>;
@@ -159,6 +160,10 @@ void program_ended(TvProgram& p, double now_s);
 // page is up: the keys are its own, and the demo player gets none this frame.
 bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int w, int h,
                    double now_s);
+// After the paced player's step: at the broadcast's moment an action replay is a live match's
+// (demo_replays.hpp): it waits for quiet however long, and the viewer is back at the broadcast's
+// moment after it.
+void program_replays(TvProgram& p, const Timedemo& t, DemoPlayback& playback, double now_s);
 // The strip (live or not, what plays, the buttons) and the playlist when it is up.
 void program_draw(ge::ui::DrawList& overlay, const TvProgram& p, const Timedemo& t, int w, int h,
                   double now_s);

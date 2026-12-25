@@ -595,17 +595,28 @@ a marker names it.
 | Page Down, N / Page Up, P | `demo_next`, `demo_prev` | the next or last highlight (a few seconds before it) |
 | Home, End | | the start, the end |
 | | `demo_highlights [all]` | the tracked player's highlights (or everyone's) in the console |
+| S | `demo_replay_skip` | skip the action replay on |
+| R | `demo_replay` | the last big moment again, in slow motion |
+| B | `demo_live` | in a live match: back to live |
 | SHIFT held | | free look: the mouse turns the view away from the recorded one until SHIFT is let go |
 
 A HIGHLIGHT is a moment of the tracked player's (`client/demo_highlights.hpp`): a MULTI KILL (two
 or more kills within 0.2 s: one rocket, one blast), a LONG ROCKET (a rocket kill whose rocket flew
 1000 units or more), an AIR KILL or AIR GIB (a rocket or grenade kill of a player in the air), an
 ANNIHILATION (the victim had 150 or more health and armour and lost it all within 2 s), a TELEFRAG
-and a STREAK (three kills or more within 10 s). The kills are read off what every recording
+and a STREAK (three kills or more, each within 6 s of the last, with no death of his own between).
+An air kill opens before the shot that threw the victim up, a streak before its first kill. The kills are read off what every recording
 carries (`client/demo_scan.hpp`): a player's dead bit or his health going to 0 is a death, the
 other player whose frags went up then is the killer, the rockets are followed from where they
 appear to where they go. No obituary text is read. `make lab LAB=se-highlights
 ARGS="--file=<demo>"` lists a demo's highlights and kills and pictures every player's bar.
+
+**Action replays.** A big moment of any player (in a player's own recording: his own) is shown again
+in slow motion in the next quiet moment, the view on whose it was, and the match goes on where it
+stopped with the player you watched. `demo_replays 0` turns them off, `demo_replay_length` caps them
+(12 s; they come at least 30 s apart) and `demo_replay_speed` sets the pace (0.35). A live match on the TV does the same without
+waiting for the match, and can be paused, rewound and brought back to live
+([replays](replays.md) § Action replays).
 
 A seek back starts from the last SNAPSHOT before it (the demo as read, kept every
 `demo_snapshots` seconds of the timeline, 10 by default; Quake II spells it `cl_demosnaps`) and

@@ -118,4 +118,29 @@ bool foe_dance(Fighter& f, const BotView& s, int me, float yaw, bool blast, sh::
   return true;
 }
 
+bool off_its_head(const Fighter& f, const BotView& s, int me, float yaw, sh::MoveCmd& cmd) {
+  constexpr float kLow = 40, kHigh = 130;  // his middle over its own on top of it, units
+  constexpr float kMiddle = 4;  // this near its middle no way is off it more than another
+  const sh::WorldEntity& own = s.world.entities[static_cast<size_t>(me)];
+  if ((own.flags & sh::kFlagOnGround) == 0) return false;
+  const sh::Edict& foe = s.sv.edicts[static_cast<size_t>(f.bot.target)];
+  const float up = own.origin.z - foe.origin.z;
+  const float dx = own.origin.x - foe.origin.x, dy = own.origin.y - foe.origin.y;
+  const float off = std::fmax(std::fabs(dx), std::fabs(dy));  // the two boxes, 16 each way
+  if (up < kLow || up > kHigh || off >= 32) return false;
+  if (off < kMiddle) {  // straight on, wherever he looks
+    cmd.forward = sh::quantize_axis(kKeys);
+    cmd.side = 0;
+    return true;
+  }
+  const double way = ge::core::libm::atan2(static_cast<double>(dy), static_cast<double>(dx)) -
+                     static_cast<double>(yaw) * (ge::core::kPi / 180.0);
+  const float ahead = static_cast<float>(ge::core::libm::cos(way));
+  const float right = static_cast<float>(-ge::core::libm::sin(way));
+  constexpr float kAslant = 0.38f;  // a key each for a way nearer to it than a half quarter
+  cmd.forward = sh::quantize_axis(ahead > kAslant ? kKeys : ahead < -kAslant ? -kKeys : 0.0f);
+  cmd.side = sh::quantize_axis(right > kAslant ? kKeys : right < -kAslant ? -kKeys : 0.0f);
+  return true;
+}
+
 }  // namespace ge::shooterbots

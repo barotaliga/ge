@@ -57,6 +57,7 @@ bool last_shots(const Fighter& f, const Stats& st) {
   if (!f.keep_shots) return false;
   bool some = false;
   for (const BotWeapon& w : f.arsenal->weapons) {
+    if (sb::endless(w) && loaded(st, w)) return false;  // it shoots the button whatever else is
     if (w.ammo < 0 || w.curve == WeaponCurve::lob || !loaded(st, w)) continue;
     if (ammo_of(st, w.ammo) > kKept) return false;
     some = true;

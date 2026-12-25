@@ -12,6 +12,7 @@
 // ge:keywords button_opens func_door_secret secret-door hip1m1
 // ge:keywords way_laser_opens target_laser way_tough_wall find_jam jammed-train ware1
 // ge:skill shooterbots testing
+#include <array>
 #include <initializer_list>
 #include <memory>
 #include <sstream>
@@ -752,6 +753,37 @@ TEST(a_door_fired_moves_by_its_size_less_its_lip_and_the_other_way_when_it_start
   CHECK(along.y == 112 && along.x > -0.01f && along.x < 0.01f && along.z == 0);
   const sh::Vec3f lift = sb::door_fired_move(blocks[1], {0, 0, -304}, {128, 128, 8});
   CHECK(lift.z == 304);
+}
+
+// A gun that spends nothing (Quake II's blaster) is a gun: with it alone in hand no monster is run
+// past, and no shot is kept for a button. A blade that spends nothing is none.
+TEST(a_gun_that_spends_nothing_is_never_dry) {
+  sb::BotWeapon gun;
+  gun.bit = 1;
+  gun.curve = sb::WeaponCurve::pistol;
+  sb::BotWeapon shotgun;
+  shotgun.bit = 2;
+  shotgun.ammo = 0;
+  shotgun.cost = 1;
+  const std::array<sb::BotWeapon, 2> rows{gun, shotgun};
+  sb::BotWeapon axe = gun;
+  axe.curve = sb::WeaponCurve::blade;
+  const std::array<sb::BotWeapon, 2> blades{axe, shotgun};
+  auto f = std::make_unique<sb::Fighter>();
+  f->keep_shots = true;
+  sb::BotArsenal arsenal;
+  arsenal.weapons = rows;
+  f->arsenal = &arsenal;
+  sb::Stats now;
+  now.arsenal = &arsenal;
+  now.items = 3;
+  CHECK(!sb::way_dry(*f, now));
+  now.ammo[0] = 2;
+  CHECK(!sb::last_shots(*f, now));
+  arsenal.weapons = blades;
+  CHECK(sb::last_shots(*f, now));
+  now.ammo[0] = 0;
+  CHECK(sb::way_dry(*f, now));
 }
 
 // With no gun loaded, a button only a shot opens is gone up to, for the axe; one no floor is near
