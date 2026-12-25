@@ -58,12 +58,13 @@ float q2_keep_off(std::string_view model) {
     float keep;
   };
   static constexpr Reach kReach[] = {
-      {"models/monsters/berserk/tris.md2", 160},    {"models/monsters/mutant/tris.md2", 250},
-      {"models/monsters/brain/tris.md2", 200},      {"models/monsters/parasite/tris.md2", 280},
-      {"models/monsters/gladiatr/tris.md2", 250},   {"models/monsters/infantry/tris.md2", 250},
-      {"models/monsters/gunner/tris.md2", 280},     {"models/monsters/tank/tris.md2", 380},
-      {"models/monsters/boss1/tris.md2", 450},      {"models/monsters/boss2/tris.md2", 450},
-      {"models/monsters/boss3/jorg/tris.md2", 450}, {"models/monsters/boss3/rider/tris.md2", 400},
+      {"models/monsters/soldier/tris.md2", 260},     {"models/monsters/berserk/tris.md2", 160},
+      {"models/monsters/mutant/tris.md2", 250},      {"models/monsters/brain/tris.md2", 200},
+      {"models/monsters/parasite/tris.md2", 280},    {"models/monsters/gladiatr/tris.md2", 250},
+      {"models/monsters/infantry/tris.md2", 250},    {"models/monsters/gunner/tris.md2", 280},
+      {"models/monsters/tank/tris.md2", 380},        {"models/monsters/boss1/tris.md2", 450},
+      {"models/monsters/boss2/tris.md2", 450},       {"models/monsters/boss3/jorg/tris.md2", 450},
+      {"models/monsters/boss3/rider/tris.md2", 400},
   };
   for (const Reach& r : kReach)
     if (model == r.model) return r.keep;

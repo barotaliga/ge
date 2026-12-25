@@ -216,3 +216,18 @@ TEST(the_script_shoots_the_glass_in_his_way) {
                                  " damage " + std::to_string(r.maps[0].damage));
   CHECK(!r.maps.empty() && r.maps[0].breaks > 0);
 }
+
+// A dead soldier the map lies in the doorway, low enough to step onto (base1's): he walks over it
+// and does not stop to shoot it apart.
+TEST(the_script_walks_over_a_dead_soldier_lying_in_his_way) {
+  std::map<std::string, std::shared_ptr<const br::Map>> maps;
+  Hall h(false);
+  h.put({{"classname", "misc_deadsoldier"}, {"origin", "0 0 1"}});
+  h.exit_to("*after");
+  maps["first"] = h.read();
+  const bt::UnitReport r = play(maps);
+  CHECK_MSG(r.ok, r.error);
+  CHECK(r.unit_done && r.out_to == "after");
+  CHECK_MSG(!r.maps.empty() && r.maps[0].breaks == 0,
+            r.maps.empty() ? std::string("no map") : std::to_string(r.maps[0].breaks) + " breaks");
+}

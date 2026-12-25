@@ -1387,9 +1387,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // Fetched before the chart's stop ahead of one to shoot: past it there may be none (e4m8's floor
   // sinks into a pit that only the shot at a button opens: ten minutes there with empty guns).
   const bool shoots_next = !to_shoot && way_chart_shoots_next(w, shot_at);
-  int32_t arm = takes_first ? -1
-                            : way_arm(w, f, s, stats_now, dry_left || !preys.empty(),
-                                      to_shoot || shoots_next, t, reach);
+  // (Nothing is fetched with the place about to blow up: biggun's health box took six seconds of
+  // the twenty-two.)
+  int32_t arm = takes_first || doomed ? -1
+                                      : way_arm(w, f, s, stats_now, dry_left || !preys.empty(),
+                                                to_shoot || shoots_next, t, reach);
   // Nor fetched for a button behind a door that shuts again: it is shut before he is back with the
   // shells (e4m5: past the door's trigger on his way out he turned round for them each time, ten
   // times over, to where the door was shut again and the way out came first).
@@ -1410,7 +1412,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const bool finishing =
       wounded >= 0 && w.prey >= 0 && fighter_parts::strength(stats_now) >= kWayFinishFit;
   const int32_t tend =
-      arm >= 0 || takes_first || finishing ? -1 : way_tend(w, f, s, stats_now, t, reach);
+      arm >= 0 || takes_first || finishing || doomed ? -1 : way_tend(w, f, s, stats_now, t, reach);
   const int32_t was = f.objective;
   f.bearer = way_bears(w, w.prey) ? w.prey : -1;
   // Something to do is no idle time (`way_idle`).
