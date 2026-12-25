@@ -140,7 +140,7 @@ void join_surfaces(mo::Model& body, std::vector<float> normals, const std::strin
   joined.materials.push_back(material);
   joined.index_count = static_cast<uint32_t>(body.indices.size());
   joined.vertex_count = body.vertex_count();
-  body.surfaces.assign(1, std::move(joined));
+  body.surfaces = {joined};
 }
 
 // The scene's materials for `s`, whose two pictures come from ours and not from the packs.
