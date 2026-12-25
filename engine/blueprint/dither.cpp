@@ -15,8 +15,9 @@
 
 namespace ge::blueprint {
 namespace {
-// The middle value of the 7 x 7 texels around each: what is usual there, whatever stands in it.
-Plane usual(const Plane& p) {
+// The value `nth` of the 7 x 7 texels around each lie below. The middle one is what is usual
+// there, whatever stands in it.
+Plane usual(const Plane& p, int nth = 24) {
   Plane out(p.w, p.h);
   float box[49];
   for (int y = 0; y < p.h; ++y)
@@ -24,8 +25,8 @@ Plane usual(const Plane& p) {
       int n = 0;
       for (int j = -3; j <= 3; ++j)
         for (int i = -3; i <= 3; ++i) box[n++] = p.wrapped(x + i, y + j);
-      std::nth_element(box, box + 24, box + 49);
-      out.at(x, y) = box[24];
+      std::nth_element(box, box + nth, box + 49);
+      out.at(x, y) = box[nth];
     }
   return out;
 }
@@ -88,6 +89,12 @@ LabPlanes undithered(const LabPlanes& source) {
   return out;
 }
 
-Plane grain_size(const LabPlanes& grain) { return usual(size_of(grain)); }
+// Among crowded edges half the texels hold an edge's miss, not grain; the quietest quarter tells.
+Plane grain_size(const LabPlanes& grain) {
+  const Plane size = size_of(grain), quiet = usual(size, 12);
+  Plane out = usual(size);
+  for (size_t i = 0; i < out.v.size(); ++i) out.v[i] = std::min(out.v[i], 1.8f * quiet.v[i]);
+  return out;
+}
 
 }  // namespace ge::blueprint
