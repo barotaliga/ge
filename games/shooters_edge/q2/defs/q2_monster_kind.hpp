@@ -179,6 +179,7 @@ struct Kind {  // NOLINT(clang-analyzer-optin.performance.Padding): rows read by
   float hover = 35;
   bool laser_proof = false;
   bool ignore_shots = false;
+  float eye = 0;  // above its origin (0: a swimmer's 10, else 25)
 };
 
 // The class whose frames, pains, deaths and flashes kind `k` plays: its base kind's, or its own.

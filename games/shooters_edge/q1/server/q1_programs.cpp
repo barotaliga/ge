@@ -13,6 +13,7 @@
 #include "shooters_edge/q1/server/rules_campaign.hpp"
 #include "shooters_edge/q1/server/rules_package.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::server {
 
@@ -24,7 +25,8 @@ bool baseline_mod(ge::progs::Progs& out, std::string& error) {
 }
 
 bool campaign_mod(ge::progs::Progs& out, std::string& error) {
-  if (rules_progs(campaign_rules(), out, error)) return true;
+  // Return to Castle Wolfenstein's enemies beside its own (classic remix's `cr_monsters rtcw`).
+  if (rules_progs(campaign_rules(lent_monsters("rtcw")), out, error)) return true;
   error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/q1/server)";
   return false;
 }

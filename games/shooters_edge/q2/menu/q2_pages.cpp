@@ -84,7 +84,8 @@ constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's Quake II book, in its order).
 constexpr Choice kRulesets[] = {{"none", "default"}, {"duel", "duel"}};
 // Whose the monsters are (profiles/remix_monsters.hpp).
-constexpr Choice kRemixMonsters[] = {{"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}};
+constexpr Choice kRemixMonsters[] = {
+    {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Wolfenstein", "rtcw"}};
 constexpr Choice kRemixItems[] = {{"own", ""},
                                   {"Quake", "q1"},
                                   {"Quake II", "q2"},

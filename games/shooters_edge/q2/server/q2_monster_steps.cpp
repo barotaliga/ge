@@ -14,6 +14,7 @@
 
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -297,7 +298,7 @@ void sound_at(Q2Server& s, const Q2Monster& m, const char* sample, int channel, 
 
 // The frame's own sound, when the frame shown is new.
 void cue(Q2Server& s, const Q2Monster& m) {
-  const std::string_view name = gc::roster::looks_like(gc::roster::kKinds[m.kind]);
+  const std::string_view name = gc::roster::looks_like(monster_kind(m.kind));
   for (const Cue& c : kCues) {
     if (name != c.classname || c.first != m.pose.span.first || c.frame != m.pose.frame) continue;
     int n = 0;
@@ -340,7 +341,7 @@ void monster_footstep(Q2Server& s, Q2Monster& m) {
   if (p.frame == p.heard) return;
   p.heard = p.frame;
   cue(s, m);
-  const Steps* t = steps_of(gc::roster::kKinds[m.kind].classname);
+  const Steps* t = steps_of(monster_kind(m.kind).classname);
   if (t == nullptr || (!t->always && s.cvars.find("g_monsterfootsteps")->integer() == 0)) return;
   const StepAt* a = step_at(*t, p);
   if (a == nullptr) return;

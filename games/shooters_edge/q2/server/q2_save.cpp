@@ -12,6 +12,7 @@
 // ge:test tests/shooters_edge_q2_save_test.cpp
 #include "shooters_edge/q2/server/q2_save.hpp"
 
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_save_internal.hpp"
 
 namespace shooters_edge::server {
@@ -211,6 +212,13 @@ void monster(Io& io, Q2Monster& m) {
   io.since(14, m.anger, -1);
   if (io.version() >= 15) more_mind(io, m);
   io.since(17, m.falling, false);
+  if (io.version() >= 19) {  // a lent monster's think, where it hides, whether it is down
+    gc::LentNumbers n = gc::lent_numbers(m.lent);
+    for (float& v : n) io(v);
+    m.lent = gc::lent_life(n);
+    v3(io, m.lent_spot);
+    io(m.lent_down);
+  }
 }
 
 template <class Io>
@@ -241,6 +249,7 @@ void missile(Io& io, Q2Missile& m) {
   io.since(13, m.multiplier, 1);
   io.since(13, m.stage_at, 0.0);
   if (io.version() >= 13) v3(io, m.stuck);
+  io.since(19, m.lent, -1);
 }
 
 template <class Io>
@@ -335,7 +344,7 @@ void level(Io& io, Q2Server& s) {
   sized(io, s.monsters);
   for (Q2Monster& m : s.monsters) {
     monster(io, m);
-    if constexpr (Io::kReading)
+    if constexpr (Io::kReading) {
       if (!within(io, m.entity, 0, n - 1, "a monster's entity") ||
           !within(io, m.enemy, -1 - n, sh::kMaxClients - 1, "a monster's enemy") ||
           !within(io, m.old_enemy, -1 - n, sh::kMaxClients - 1, "a monster's enemy") ||
@@ -346,6 +355,8 @@ void level(Io& io, Q2Server& s) {
           !within(io, m.hint_node, -1, n - 1, "a monster's hint node") ||
           !within(io, m.hint_goal, -1, n - 1, "a monster's hint goal"))
         return;
+      lent_restored(s, m);
+    }
   }
   if constexpr (Io::kReading)
     for (const Q2Monster& m : s.monsters)
