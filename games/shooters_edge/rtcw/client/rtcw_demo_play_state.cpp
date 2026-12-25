@@ -365,6 +365,8 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   told.greeting = strings[kGreeting];  // its colours are drawn
   greeted(g3::packet_info_value(info, "mapname"), std::move(told));
   p.seen.fill({});
+  p.torn.reset();
+  s.frags.fill(0);
   p.own_read = false;
   p.own = {};
   p.keep = {};

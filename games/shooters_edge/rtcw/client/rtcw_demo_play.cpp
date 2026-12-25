@@ -23,6 +23,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/client/rtcw_moments.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
@@ -262,10 +263,13 @@ void list_entities(DemoState& s, Play& p, const RtcwDemoView& v) {
     x.present = true;
     x.own_drawn = true;
     x.dead = (e.flags & gc::kRtcwFlagDead) != 0;
+    if (p.release == gc::RtcwRelease::kMulti) x.shot = rtcw_moment_shot(e, p.worn);
     if (e.type != gc::kRtcwTypePlayer || size_t(e.number) >= s.players.size()) continue;
     s.players[size_t(e.number)] = x;
     s.players[size_t(e.number)].vwep = e.weapon;
   }
+  for (size_t n = 0; n < s.players.size(); ++n) s.players[n].gib = p.torn[n];
+  p.torn.reset();
   for (const RtcwSceneBrush& b : v.scene.brushes) {
     DemoEntity& x = s.entities[size_t(b.entity)];
     x.model = brush_number(s, p, b.brush);

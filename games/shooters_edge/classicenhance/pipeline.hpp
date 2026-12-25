@@ -82,11 +82,11 @@ const char* stage_name(Stage s);
 bool stage_named(const std::string& name, Stage* out);
 
 // 2: a rerun removes the maps it does not make (a stale glow drawn on Quake II's walls); 4: drawn
-// by the grower (texture.hpp).
-inline constexpr int kTextureStageVersion = 4;
+// by the grower (texture.hpp); 5: its lamps and square frames kept.
+inline constexpr int kTextureStageVersion = 5;
 inline constexpr int kSoundStageVersion = 1;
-// 2: each picture also enhanced (enhance_picture); 3: drawn by the grower.
-inline constexpr int kPictureStageVersion = 3;
+// 2: each picture also enhanced (enhance_picture); 3: drawn by the grower; 4: as the textures' 5.
+inline constexpr int kPictureStageVersion = 4;
 
 // What the pipeline reports while it works (progress.hpp's board reads it): a stage started
 // (with its item count), an item done, a stage finished, skipped or failed.

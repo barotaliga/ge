@@ -100,6 +100,7 @@ int run_nquake(con::Console& c) {
   for (const con::BindMode m : kKeyModes)
     for (const char* key : kConsoleKeys)
       if (const std::string& b = c.binds().get(m, key); !b.empty()) kept.push_back({{m, key}, b});
+  c.cvars().defaults_from("nQuake");  // named beside the game's own in an answer
   c.with_files(
       [&c, &passed_over](std::string_view name, std::string& text) {
         const std::string want = lower(name);
@@ -119,7 +120,20 @@ int run_nquake(con::Console& c) {
   for (const auto& [at, command] : kept)
     if (c.binds().get(at.first, at.second).empty()) c.binds().set(at.first, at.second, command);
   c.set_unknown(host);
+  c.cvars().defaults_from("");
   return passed_over;
+}
+
+int drop_nquake_leftovers(con::Console& c) {
+  int dropped = 0;
+  const std::string scope = c.cvars().scope();
+  for (const NquakeFile& f : pack())
+    for (const con::Line& line : con::split_commands(std::string(f.text))) {
+      std::vector<std::string> w = con::tokenize(line.text);
+      if (!w.empty() && (lower(w[0]) == "set" || lower(w[0]) == "seta")) w.erase(w.begin());
+      if (w.size() == 2 && c.cvars().drop_leftover(scope, w[0], w[1])) ++dropped;
+    }
+  return dropped;
 }
 
 bool nquake_in_files(std::span<const fs::path> files, bool otherwise) {
@@ -146,6 +160,7 @@ bool nquake_in_files(std::span<const fs::path> files, bool otherwise) {
 void NquakePreset::under_player(con::Console& c, std::span<const fs::path> files) {
   // Quake's alone: in another game the setting is not there, whatever the shared config says.
   const con::Cvar* set = c.cvars().find(kNquakeCvar);
+  cleared = false;
   if (set == nullptr || !nquake_in_files(files, set->on())) return;
   passed_over = run_nquake(c);
   laid = true;
@@ -156,8 +171,11 @@ std::function<void(std::span<const fs::path>)> NquakePreset::under(con::Console&
 }
 
 void NquakePreset::check(con::Console& c) {
-  if (!on || c.cvars().find(kNquakeCvar) == nullptr) {
+  const bool here = c.cvars().find(kNquakeCvar) != nullptr;
+  if (!on || !here) {
     laid = false;
+    if (here && !cleared) drop_nquake_leftovers(c);
+    cleared = cleared || here;
     return;
   }
   if (laid) return;
