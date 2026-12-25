@@ -62,7 +62,7 @@ TEST(a_match_tells_another_games_announcer_how_it_stands) {
   cl::VoiceStanding now;
   CHECK(!cl::rtcw_voice_standing(s, now));  // no frame of this game's
   s.module_view = view;
-  CHECK(!cl::rtcw_voice_standing(s, now));  // the campaign's
+  CHECK(cl::rtcw_voice_standing(s, now) && now.seen && !now.in_game);  // the campaign's
   auto texts = std::make_shared<hud::RtcwMatchTexts>();
   view->release = gc::RtcwRelease::kMulti;
   view->match.texts = texts;
@@ -72,11 +72,12 @@ TEST(a_match_tells_another_games_announcer_how_it_stands) {
   texts->begun = 1000;
   texts->limit_minutes = 10;
   view->match.rows = {{.client = 0, .score = 7}, {.client = 1, .score = 4}};
+  view->fight.kills = 2;
   CHECK(cl::rtcw_voice_standing(s, now));
   CHECK(now.in_game && now.seen && now.teams && !now.warm_up && !now.ending && !now.dead);
   CHECK(now.level == 2 && now.time_ms == 61000 && now.played_ms == 60000);
   CHECK(now.time_limit == 10 && now.frag_limit == 0 && now.starts_ms == 0);
-  CHECK(now.score == 4 && now.others && now.best_other == 7);
+  CHECK(now.score == 2);  // a medal is given by the kill, not by the point
   texts->stage = hud::RtcwMatchStage::counting;
   texts->counts_to = 65000;
   CHECK(cl::rtcw_voice_standing(s, now) && now.warm_up && now.starts_ms == 65000);

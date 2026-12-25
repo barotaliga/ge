@@ -79,6 +79,8 @@ TEST(a_field_comes_back_as_it_was_written) {
   CHECK(rl::read_field(bytes, s, back, why));
   CHECK(why.empty());
   CHECK(rl::write_field(back) == bytes);
+  CHECK(!f.fixtures.empty() && back.fixtures.size() == f.fixtures.size());
+  CHECK(back.fixtures[0].radius == f.fixtures[0].radius);
   double worst = 0;
   for (int i = 0; i < 16; i++) {
     for (int j = 0; j < 15; j++) {

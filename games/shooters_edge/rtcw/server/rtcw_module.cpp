@@ -8,6 +8,7 @@
 // ge:skill shooter classic
 // ge:test tests/rtcw_lent_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_lent.hpp"
+#include "shooters_edge/rtcw/server/rtcw_lent_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::server {
@@ -27,6 +28,7 @@ const GameModule rtcw_game_module{
     .takes_map = &takes_map,
     .make_rules = &make_rules,
     .lends_things = &rtcw_lent(),
+    .lends_monsters = &rtcw_lent_monsters(),
 };
 
 }  // namespace shooters_edge::server

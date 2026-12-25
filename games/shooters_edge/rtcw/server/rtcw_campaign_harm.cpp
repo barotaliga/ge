@@ -14,6 +14,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 
@@ -190,6 +191,12 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   hit.take = hurt.take;
   hit.blast = hurt.blast;
   hit.lying = life.died_at != 0;
+  const gc::RtcwGuest* guest = rtcw_campaign_guest(c, hurt.slot);
+  if (guest != nullptr) {
+    hit.guest = true;
+    hit.stays_down = !guest->rises.set();
+    hit.bursts_at = guest->gib;
+  }
   if (!hit.lying) sees_who(hurt, ear);
   const RtcwFell fell = rtcw_cast_falls(life, hit, c.rng);
   health = c.fights[at].health_last = fell.health;
@@ -197,6 +204,8 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   if (c.warriors_sink && hit.character == C::kWarriorZombie && life.sinks_at == 0)
     life.sinks_at = game.level_time + kRtcwSinksAfterMs;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
+  if (guest != nullptr)
+    rtcw_campaign_guest_falls(game, c, hurt.slot, fell.fall == RtcwFall::kBursts);
   if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
   rtcw_campaign_dying_voice(game, c, hurt);
   if (fell.fall == RtcwFall::kWaits) {

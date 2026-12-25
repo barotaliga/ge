@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "vfs/search.hpp"
 #if SE_BUILT_Q3
@@ -47,7 +48,8 @@ bool picture_of(const SearchPath& files, const mo::Model& m, ge::assets::Image& 
                 size_t which = 0) {
   if (m.skins.empty()) {
     if (m.skin_paths.empty()) return false;
-    std::optional<ge::assets::Image> read = cc::open_picture(files, m.skin_paths[0]);
+    which = std::min(which, m.skin_paths.size() - 1);
+    std::optional<ge::assets::Image> read = cc::open_picture(files, m.skin_paths[which]);
     if (read) out = std::move(*read);
     return read.has_value();
   }
@@ -348,6 +350,7 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
   RtcwWornFigure f;
   f.folder = man.folder;
   std::vector<std::string> names;
+  names.reserve(m.frames.size());
   for (const mo::Frame& frame : m.frames) names.push_back(frame.name);
   f.runs = rtcw_worn_runs(names);
   for (size_t side = kRtcwWornSides; side-- > 0;) {  // his own dress last: the model is taken in it
@@ -373,7 +376,7 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
       RtcwWornModel body;
       take(r, std::move(m), name, std::move(picture), body);
       f.body = std::move(body.lod);
-      continue;
+      break;
     }
     for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
     painted_[ge::brush::material_key(material)] = std::move(picture);
@@ -431,6 +434,33 @@ void RtcwWornThings::read_parts(const ThingsRead& r, const RtcwWornMan& man) {
 #endif
 }
 
+void RtcwWornThings::read_guests(const ThingsRead& r) {
+  for (int32_t n = 1; n <= gc::rtcw_guest_count(); ++n) {
+    const gc::RtcwGuest& row = gc::rtcw_guest(n);
+    if (std::ranges::find(r.models, row.model) == r.models.end()) continue;
+    const auto once = [&](std::string_view model, int skin) {
+      if (model.empty()) return;
+      const auto [at, fresh] = guests_.try_emplace({std::string(model), skin});
+      if (fresh) read_model(r, at->first.first, at->second, skin);
+    };
+    once(row.model, row.skin);
+    for (const gc::RtcwGuestAttack& a : row.attacks) once(a.model, 0);
+  }
+}
+
+const RtcwWornModel* RtcwWornThings::guest(int32_t guest) const {
+  const gc::RtcwGuest& row = gc::rtcw_guest(guest);
+  const auto at = guests_.find({std::string(row.model), row.skin});
+  return at == guests_.end() || !at->second.has() ? nullptr : &at->second;
+}
+
+const RtcwWornModel* RtcwWornThings::guest_shot(int32_t damage_flags) const {
+  const gc::RtcwGuestAttack* sent = gc::rtcw_guest_sender(damage_flags);
+  if (sent == nullptr) return nullptr;
+  const auto at = guests_.find({std::string(sent->model), 0});
+  return at == guests_.end() || !at->second.has() ? nullptr : &at->second;
+}
+
 const RtcwWornFigure* RtcwWornThings::figure(std::string_view folder) const {
   const auto at = std::ranges::find(figures_, folder, &RtcwWornFigure::folder);
   return folder.empty() || at == figures_.end() ? nullptr : &*at;
@@ -442,6 +472,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
   r.book = &book;
   things_.clear();
   items_.clear();
+  guests_.clear();
   figures_.clear();
   painted_.clear();
   source_ = [this, own = r.pictures](std::string_view asked, ge::assets::Image* img) {
@@ -451,6 +482,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
     return true;
   };
   for (const RtcwWornMan& man : kMen) man.body.empty() ? read_parts(r, man) : read_whole(r, man);
+  read_guests(r);
   for (const std::string_view id : rtcw_worn_games()) {
     // Any of a game's view models tells that its packs are open.
     const std::span<const RtcwWornLook> looks = rtcw_worn_looks(id);

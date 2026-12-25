@@ -219,6 +219,7 @@ bool read_level(gl::Lab& lab, Level& level) {
   level.set.wear = lab.arg("wear");
   level.set.physics = lab.arg("physics");
   level.set.body = lab.arg("body");
+  level.set.monsters = lab.arg("monsters");
   return true;
 }
 
@@ -321,8 +322,9 @@ void run(gl::Lab& lab) {
              "next: --trace=1 says what he is at, --ways=1 --from= what he can get to");
   for (const Golden& g : kGoldens)
     if (!tester.hale && !part && steps.empty() && level.set.wear.empty() &&
-        level.set.physics.empty() && level.set.body.empty() && g.map == level.name &&
-        g.skill == level.set.skill && report.out && g.trail != report.trail_hash)
+        level.set.physics.empty() && level.set.body.empty() && level.set.monsters.empty() &&
+        g.map == level.name && g.skill == level.set.skill && report.out &&
+        g.trail != report.trail_hash)
       lab.fail("rtcw-play: " + level.name + " was not played as it was recorded",
                "next: --trace=1 says where he went; a change meant to move him rewrites kGoldens");
 }
@@ -350,6 +352,7 @@ const gl::LabSpec kSpec{
         {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
         {"physics", "", "whose movement he has: q1, q2 or q3; empty: his own"},
         {"body", "", "whose box he has: q1, q2 or q3; empty: his own"},
+        {"monsters", "", "whose monsters stand for the enemies: q1 or q2; empty: its own"},
         {"ways", "0", "1: which triggers, doors and switches he can get to, and no play"},
     },
     "off",

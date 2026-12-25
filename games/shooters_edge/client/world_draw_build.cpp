@@ -314,6 +314,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   if (f.models_enhanced) load.caches = &caches;
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
+  load.lamps = f.lamp_set;
   load.own_weapons = f.own_weapons;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
@@ -392,6 +393,8 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
     return true;
   };
   f->own_items = read->own_items;
+  f->lamp_set = read->lamp_set;
+  f->lamps = std::move(read->lamps);
   f->own_weapons = read->own_weapons;
   f->models_memo = std::move(read->models_memo);
   f->listed = read->listed;

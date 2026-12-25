@@ -918,6 +918,28 @@ frame a list of `MorphDraw`s.
   (`games/shooters_edge/client/warps.hpp`), short so a player who just teleported in is seen whole
   at once and one who left is never seen where he no longer is; the local player's own weapon is
   never warped (he fights on at once).
+- **Built from pieces** (`render/assemble.hpp`, `MorphWarp::flakes`, `wgsl/flakes.wgsl`): the warp of
+  somebody appearing where there is nothing to come through, such as a dry teleporter pad: he is put
+  together from dust and glowing flakes, a figure crumbling to dust run backwards.
+  `assemble_body(look, age, feet, head, seed)` gives the draw's warp for the time since he arrived
+  (0.8 s, feet first), `assemble_held` the held weapon's (0.6 s, grip to muzzle, finer chips), and
+  both are the plain draw once the time is out. Nothing is kept between frames.
+  The field goes by CHIPS in place of the noise: the nearest of points strewn one a cell
+  (`warp_piece`), `chips` of them along the span. A chip lands whole, glowing, cools from its
+  middle out to a glowing rim over `kPieceEdge` of the field, passes through ash and is the skin. What
+  is not built yet shows from the first frames as sparse glowing specks (`warp_grain`), so the whole
+  man can be seen, and shot at, at once: 50 ms in he already stands out over 40 to 80 % of the pixels
+  he will cover. THE FLAKES are quads made in the vertex stage from nothing but their
+  number: each takes a triangle from a table the upload makes (`flake_picks`, 512 by area), poses that
+  point as the mesh does (it meets a body that runs), asks the field when the point is built, and flies
+  there down one wind a figure on a curl that dies out. Two in five are embers, the rest ash that
+  takes the skin's colour as it lands. `flake_count` draws fewer the farther he stands, never one
+  under 1.3 pixels half across. The flakes write depth and motion, are marked reactive, and need no
+  sorting. `assemble_glow` is the strength of a lamp a game may set in his middle.
+  The `gpu-assemble` lab holds it: gone draws nothing, whole draws the plain figure bit for bit, the
+  first 50 ms stand out, nothing is compiled after the load; `--film=<fps>` writes the whole of it in a
+  scene file's world. **Its price** is only while it lasts: the chips' eight hashes a fragment and at
+  most 1600 quads a figure.
 - **The blood** (`MorphBlood`): up to `kMorphWounds` (6) wounds a draw, each a soaked patch round
   where it struck and blood run down from it: a main stream and a thinner one beside it, wandering,
   narrowing and ending in a bead at `run`. A wound sits in the model's REST frame (its frame 0,
@@ -1609,12 +1631,19 @@ out at the pixel, every frame, from the lamps as they are now.
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
   (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
-- **Light no lamp says** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, a room is held
-  against its paint: where the lamps give the few metres about a corner under an eighth of what the
-  map painted there, the lightmap brings the rest, fading out to nothing at three tenths. A map lit
-  by textures that shine, a sun, a lowest light or lamps whose reach their entities tell in a way of
-  their own is then as bright as painted instead of black. A room its lamps do light keeps its
-  shade, and what sees a sky drawn by the hour is left to that sky.
+- **Held to the paint** (`relight/unsaid.hpp`). With a mood of 0 and a lightmap to read, the lamps are
+  held between two bounds, corner by corner. What they leave darker than the map painted it, the
+  lightmap brings up to its paint: the wall a lamp is set into, and rooms lit by textures that
+  shine, a sun, a lowest light or lamps whose reach their entities tell in a way of their own.
+  What they light far past the paint is turned down (`held_gain`: free to 1.6 times the paint and
+  a little, then by the power 0.15), so a corner painted near black stays dark. The bounce is
+  worked out again from the lamps as held. What sees a sky drawn by the hour is left to that sky.
+- **A lamp's size and hue** (`relight/fixture.hpp`). A map says a lamp as a point before the panel or
+  the tube that shines. Taken as a bulb there it throws hard shadows and mirrors as a round spot on
+  floor and ceiling, so it is as big as its way to the nearest face, up to its near limit. Lamps in
+  one place are one flame and share the hue of the most tinted.
+- **How much the walls give back** (`Spec::fill`, 6). Half of a wall's tint goes with it, so a red
+  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint. A highlight nears white without passing it, its hue kept.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
@@ -2654,6 +2683,48 @@ window on a solid wall. Both are drawn as glass here, over the finished world.
 
 Not yet: a pane that moves (a glass door), glass seen through glass in the mirror, light coloured by a
 stained window on the floor before it.
+
+## Portal water
+
+**A teleporter's face as standing water** (M143; `engine/water/standing`, `engine/render/portal_water.hpp`,
+the `gpu-portal-water` lab). The room behind is seen through it, the room before it and the player are
+mirrored on it, and it moves for whoever comes near or goes through. It is not a view of where the
+teleporter leads.
+
+- **Planned with the windows** (`glass::Face::portal`): a portal is a sheet of the glass's plan with its own
+  kind, so the kept rooms, the level's true mirrored edges and the one mirror's figures (§ Glass) serve it
+  as they do a pane, and a level's portals and windows compete for the same few. A slab's two faces are
+  one water (`set_portals`).
+- **Every portal in view is drawn**, at any distance. The nearest four within `see_m` move; the rest share one
+  layer of the fields that lies flat, a single cell each, and still have the view, the mirror and the threads.
+- **A round column** (`glass::add_column`, before the plan is handed to `set_glass` and `set_portals`) is the
+  same sheet bent round an axis until its two edges meet; its foot and top may differ in width. To the
+  kept rooms and the one mirror's figures it is a flat pane through it that turns to the eye each frame
+  (`turn_column`), so they need nothing new; the water's own shader bends the grid, and round it the light's
+  nets, which do not repeat, are blended over the seam. A shot splashes where it goes in and where it
+  comes out.
+- **The surface** (`water::StandingWater`, `docs/water.md` § Standing water) is stepped on the CPU for the
+  nearest four in view and uploaded as a field of 128 x 128 at most: height, two slopes, and how far the
+  water leans in toward the body it holds. The sheet is a grid of the field's own cells pushed out along
+  its normal, so arms and splashes are shapes with a silhouette, and depth is written for them.
+- **The view through** reads a copy of the picture, made by a compute pass over the portals' rectangle on
+  the screen only (`portal.copy`). The ray is bent in at the surface and lands on what is behind at that
+  thing's own distance; red, green and blue bend a little apart. A look-up that would land on something
+  before the water falls back to the pixel's own.
+- **The mirror** is a teleporter's, not a pond's: it gives back a third of the room straight on
+  (`PortalLook::mirror`) where bare water gives a fiftieth, and two thirds of whoever stands before it
+  (`mirror_who`), who is also looked up by a calmer surface than the walls are. So a player sees himself.
+- **Its depth** is false and deeper than the frame (`PortalLook::deep`): twelve steps through a small
+  repeating volume of threads (`portal_threads`), carried round one slow whirl. The whirl's coordinates are the
+  angle and the logarithm of the distance, so it falls inward for ever and never winds up; whole numbers of
+  repeats round the circle leave no seam. A step reads the volume as softly as the steps lie apart along
+  the sheet, or threads show once a step in an aslant view.
+- **Two nets of light** at two depths slide over each other and brighten what is seen through them.
+- **Water that stands out glows at its rims**, which is what draws an arm or a crown in a dark room.
+- **Drops** are small lenses, one instanced draw, flying the curve `water::drop_at` gives.
+- The water writes picture and depth outright, before the glass and every other see-through draw.
+- The threads' light follows the light of the rooms round the portal, down to two fifths in the dark, so
+  they do not drown the mirror there.
 
 ## Anti-aliasing and resolution
 

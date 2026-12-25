@@ -58,6 +58,7 @@ struct RtcwWornLines {
   struct Streak {
     std::array<float, 3> from{}, to{};
     int32_t made_ms = 0;
+    bool bolt = false;  // a moment of lightning, gone sooner
   };
   std::vector<RtcwWornLineAsk> asked;  // the frame's; the step empties it
   std::vector<RtcwRibbon> ribbons;     // these three too
