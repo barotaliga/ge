@@ -212,11 +212,11 @@ void say(const Asked& a, bool team) {
   print_to(a.s, line.to, 3, line.text);
 }
 
-// setpos X Y Z: the player stood with his eye there, in the metres (y up) `viewfrom` prints;
-// for a picture taken where a player stood.
+// setpos X Y Z [HEADING PITCH]: the player stood with his eye there, in the metres (y up) and
+// degrees (pitch up positive) `viewfrom` prints; for a picture taken where a player stood.
 void answer_setpos(const Asked& a) {
   if (a.w.count < 4) {
-    a.told("setpos X Y Z: metres, as viewfrom prints them\n");
+    a.told("setpos X Y Z [HEADING PITCH]: metres and degrees, as viewfrom prints them\n");
     return;
   }
   constexpr float kUnitM = 0.025f;   // a map unit in metres (brush/map.hpp)
@@ -225,6 +225,11 @@ void answer_setpos(const Asked& a) {
   const auto metres = [&](int i) { return static_cast<float>(std::atof(pg::word(a.w, i))); };
   ed.origin = {metres(1) / kUnitM, metres(3) / kUnitM, metres(2) / kUnitM - kEyeOver};
   ed.velocity = {0, 0, 0};
+  if (a.w.count > 5) {  // the way he looks too: Quake turns from east toward north, down positive
+    const auto degrees = [&](int i) { return static_cast<float>(std::atof(pg::word(a.w, i))); };
+    ed.angles = {-degrees(5), 90 - degrees(4), 0};
+    ed.fixangle = true;
+  }
   sh::link_edict(a.s.sv, a.edict(), false);
 }
 

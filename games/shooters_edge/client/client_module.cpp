@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/client/client_module.hpp"
 
+#include <algorithm>
+
 namespace shooters_edge::client {
 
 const ClientModule* client_module(std::string_view id) {
@@ -31,6 +33,13 @@ std::string map_version(std::string_view stated, std::span<const uint8_t> file, 
     if (m->map_version != nullptr)
       if (std::string v = m->map_version(stated, file, server); !v.empty()) return v;
   return {};
+}
+
+bool shot_colour(std::string_view model, float rgb[3]) {
+  if (model.empty()) return false;
+  return std::ranges::any_of(client_modules(), [&](const ClientModule* m) {
+    return m->shot_colour != nullptr && m->shot_colour(model, rgb);
+  });
 }
 
 }  // namespace shooters_edge::client

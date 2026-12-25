@@ -641,8 +641,14 @@ void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q
                       .who = static_cast<uint32_t>(fig.client)};
   const WornHandFrame hand =
       worn_hand_step(worn_hand_, q3_worn_arm_of(wear_->id, row), in, int(level.frames.size()));
-  const bool between = f.picture == nullptr || f.picture->lerp_models;  // r_lerpmodels
-  const Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
+  const view::ViewSettings* set = f.fx->held;
+  const bool as_quake = set != nullptr && set->classic && wear_->id == "q1";
+  // Drawn between frames by r_lerpmodels; Quake's jumps from frame to frame in the classic look,
+  // as in its own game (its flame would slide out of the eye else).
+  const bool between = !as_quake && (f.picture == nullptr || f.picture->lerp_models);
+  Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
+  // Quake's stands as far up the world as its own game lifts it over its status bar.
+  if (as_quake) at_eye.z += static_cast<float>(set->classic_lift);
   ca::Q3ModelOnFrame gun;
   gun.model = &worn.view.model;
   gun.look = &worn.view.look;

@@ -245,9 +245,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
                         uint32_t(f.seen.h)};
   encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target, box);
   if (gr::XrayDepth depth; fx.xray != nullptr && materials_classic_depth(*f.materials, depth)) {
-    gr::FrameView seen = view;
-    seen.shift_y = 0;  // the picture's own lens is not shifted over the bars
-    prepare_players_xray(d, f, seen, fx, {}, depth, {box.x, box.y, box.w, box.h});
+    prepare_players_xray(d, f, view, fx, {}, depth, {box.x, box.y, box.w, box.h});
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);
   }
   if (overlay.size() > 0) {

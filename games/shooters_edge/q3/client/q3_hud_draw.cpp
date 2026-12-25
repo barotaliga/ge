@@ -66,7 +66,8 @@ const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
   constexpr std::string_view kCrosshair = "gfx/2d/crosshair";
   if (it == art.pictures.end() && !art.crosshair.empty() && name.size() == kCrosshair.size() + 1 &&
       name.starts_with(kCrosshair)) {
-    const int n = name.back() - 'a' + 1;
+    // The mark this game starts with (cg_drawCrosshair 4, the fifth) is the other game's first.
+    const int n = name.back() - 'e' + 1;
     it = art.pictures.emplace(std::string(name), remixed_mark(art.crosshair, n)).first;
   }
   if (it == art.pictures.end() && art.files != nullptr) {

@@ -466,6 +466,41 @@ constexpr int sq_weapon_of_model(std::string_view model) {
   return -1;
 }
 
+// The colour the shot of the weapon whose first-person model is `model` lights the room with;
+// false: not one of these, or a shot that lights nothing.
+constexpr bool sq_shot_colour(std::string_view model, float rgb[3]) {
+  const int w = sq_weapon_of_model(model);
+  if (w < 0 || sq_quake_weapon(w) || sq_arena_weapon(w)) return false;
+  const auto give = [rgb](float r, float g, float b) {
+    rgb[0] = r, rgb[1] = g, rgb[2] = b;
+    return true;
+  };
+  switch (static_cast<SqWeapon>(w)) {
+    case SqWeapon::railgun:
+      return give(0.5f, 0.5f, 1);
+    case SqWeapon::rocket_launcher:
+      return give(1, 0.5f, 0.2f);
+    case SqWeapon::grenade_launcher:
+    case SqWeapon::prox_launcher:
+      return give(1, 0.5f, 0);
+    case SqWeapon::bfg:
+      return give(0, 1, 0);
+    case SqWeapon::ion_ripper:
+    case SqWeapon::phalanx:
+      return give(1, 0.5f, 0.5f);
+    case SqWeapon::etf_rifle:
+      return give(0.9f, 0.7f, 0);
+    case SqWeapon::hand_grenade:
+    case SqWeapon::trap:
+    case SqWeapon::tesla:
+    case SqWeapon::chainfist:
+    case SqWeapon::disruptor:
+      return false;
+    default:
+      return give(1, 1, 0);
+  }
+}
+
 // A row's runs of frames and how weapon `w`'s fire frames fire, as the shared hand steps them.
 constexpr ge::classic::Q2ArmFrames sq_runs(const SqWeaponRow& r) {
   return {r.last_activate, r.last_fire, r.last_idle, r.last_deactivate, r.fire_from, r.fire_to};

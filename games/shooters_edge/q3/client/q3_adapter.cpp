@@ -28,7 +28,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -150,6 +152,10 @@ bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out
   ge::gen3::CrosshairSet set;
   if (!ge::gen3::crosshair_marks(open, 24, set)) return false;
   out.marks = std::move(set.marks);
+  // From the one its cg_drawCrosshair starts at, and round.
+  constexpr ptrdiff_t kDefaultMark = 4;
+  if (std::ssize(out.marks) > kDefaultMark)
+    std::ranges::rotate(out.marks, out.marks.begin() + kDefaultMark);
   out.density = set.density;
   return true;
 }

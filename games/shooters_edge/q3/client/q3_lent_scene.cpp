@@ -51,6 +51,7 @@ void add_hand(Q3LentState& s, const LentHand& hand, int32_t time_ms, int32_t sin
   const int32_t weapon = q3_lent_weapon(hand.model);
   if (weapon == 0 || !hand.drawn) return;
   Q3SceneFigure fig;
+  for (size_t k = 0; k < 3; ++k) fig.glow[k] = (kFirstColour >> k & 1) != 0 ? 255 : 0;
   fig.own = true;
   fig.weapon = weapon;
   fig.origin = feet;

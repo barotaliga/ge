@@ -296,7 +296,10 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
   f.held_fresh = false;
   g.fov_y = h.placement.fov_y;
   g.lamps = false;
-  g.hide_flame = !h.flashing || engine_fire;  // the engine's muzzle fire burns in its place
+  // The engine's muzzle fire burns in place of the file's own; in the classic look the file's is
+  // drawn on every frame that has it, as its game draws the whole model.
+  const bool classic = f.picture != nullptr && look::look_of(*f.picture) == look::Look::classic;
+  g.hide_flame = engine_fire || (!h.flashing && !classic);
   // A classic gun's strips along its edges, for the light glass catches (glass_edges.hpp).
   const bool edged = g.model < f.weapons.size() && ends_in_glass_edge(f.weapons[g.model]);
   g.hide_hands = edged ? h.cloak <= 0 : !h.hands;
@@ -316,6 +319,9 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
   const bool painted = modern && o.painted_light && !living;
   float level = 1;  // the floor's light, its brightest channel (1: the light as baked, no map)
   if (f.has_map && ge::brush::light_below(f.probe, f.scene.map, at, rgb)) {
+    // Where the map's light is shown grey (r_colored_lights), the gun's is its brightest channel.
+    if (f.picture != nullptr && !look::lights_coloured(*f.picture, f.scene.map.family))
+      rgb[0] = rgb[1] = rgb[2] = std::max({rgb[0], rgb[1], rgb[2]});
     level = 0;
     for (int k = 0; k < 3; ++k) {
       const float lit = std::min(2 * rgb[k], kHeldMost);
