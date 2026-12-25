@@ -489,8 +489,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .help = "How bright the light of r_living is shown, everywhere alike.",
             .min = -1,
             .max = 8,
-            .values = "-1: what suits the game's maps (the default): 2 in Quake, 3 in Quake II, "
-                      "2.6 in Quake III Arena; 1: half as bright as 2",
+            .values = "-1: what suits the game's maps (the default): 1.2 in Quake, 3 in "
+                      "Quake II, 2.6 in Quake III Arena; 1: half as bright as 2",
             .related = "r_living r_living_mood r_living_dark"},
            &picture.living_bright));
   ge::classic::classic_mode(
