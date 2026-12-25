@@ -355,8 +355,10 @@ TEST(a_thin_wall_set_slantwise_has_no_room_on_its_top_and_a_slab_has) {
   CHECK(sb::room_on_top(slab.hull(), lo, hi));
   // The same box filled by a wall from corner to corner, 16 thick, in steps of 8.
   std::vector<sh::Brush> steps;
-  for (float at = 0; at < 128; at += 8)
+  for (int i = 0; i < 16; ++i) {
+    const auto at = static_cast<float>(i * 8);
     steps.push_back(box({at, at, 0}, {at + 8, std::fmin(at + 16, 128.f), 64}));
+  }
   const sh::HullData wall = sh::build_point_hull(steps);
   CHECK(!sb::room_on_top(wall.hull(), lo, hi));
 }
