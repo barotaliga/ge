@@ -4,7 +4,7 @@
 // point stood off a face by half a metre stands for a panel about that big, so that is the size it
 // is given: its shadows and its highlights spread as the panel's would. How far its light carries
 // does not change: only a lamp whose near limit (`bake::Light::core`) is wider than itself is
-// widened, and never past that.
+// widened, and never past that. A spot is an aimed beam and no panel: it keeps its own size.
 //
 // AND WHAT COLOUR. Maps set a plain lamp into a torch to make it brighter. Two lamps in one place
 // are one flame, so the plain one takes the hue of the one that has most, as bright as it was.
