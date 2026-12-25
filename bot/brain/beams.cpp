@@ -254,7 +254,8 @@ Vec3f aside_for_run(const SeenBeams& seen, const BotView& s, int me, Vec3f at, V
       const sh::HullTrace tr =
           sh::trace_move(s.sv, at, sh::kPlayerMins, sh::kPlayerMaxs, to, sh::kTraceNormal, me);
       if (tr.startsolid || tr.fraction < 1 || settled(s, me, to).z < at.z - kStepDown) continue;
-      if (!runs_into(seen.beams, s, me, at, to, true) && backs_clear(seen, s, me, to, back))
+      if (!runs_into(seen.beams, s, me, at, to, true) &&
+          (backs_clear(seen, s, me, to, back) || paces_up(seen, s, me, to, back * -1.0f)))
         return way;
     }
   }
@@ -503,7 +504,10 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     // One at his ankles: over it, or back for the run it takes.
     const float along = (run.x * keys.x + run.y * keys.y) / kReach;
     // From where the key finds him: a leap asked for on the lip itself comes a step past it.
-    const Vec3f then = settled(s, me, d.origin + run * kKey_s);
+    // (Standing on a body, jail1's dead soldier over a laser, he leaps from its top.)
+    const float floor = settled(s, me, d.origin).z - 1;
+    const bool on_body = speed < kStands && floor < d.origin.z - 2;
+    const Vec3f then = on_body ? d.origin : settled(s, me, d.origin + run * kKey_s);
     // Off the brake the floor may still take a share of his pace before he is in the air, or may
     // not (jail1: a leap reckoned at 200 u/s left at 142 and came down in the laser): clear at
     // both.
@@ -515,8 +519,7 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     };
     const bool fast = along >= kRunUp;
     // (Stepping off a stair he is in the air, and the key does nothing: from the flat before it.)
-    const bool flat =
-        then.z > d.origin.z - 1 && settled(s, me, d.origin + run * kKeyLate_s).z > d.origin.z - 1;
+    const bool flat = then.z > floor && settled(s, me, d.origin + run * kKeyLate_s).z > floor;
     const auto leap = [&](Vec3f way) {
       cmd.buttons |= sh::kButtonJump;
       seen.leaps_until = t + kFlight_s;
@@ -602,7 +605,7 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     }
     // (Not while his run takes him in: that is braked first.)
     if (const Vec3f aside =
-            ankles && !runs_in ? aside_for_run(seen, s, me, d.origin, back) : Vec3f{};
+            ankles && (!runs_in || on_body) ? aside_for_run(seen, s, me, d.origin, back) : Vec3f{};
         aside.x != 0 || aside.y != 0) {
       cmd.buttons &= static_cast<uint8_t>(~sh::kButtonJump);
       press(aside * kKeys);

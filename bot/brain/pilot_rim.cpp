@@ -250,6 +250,9 @@ bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec
 
 Vec3f corner_target(const PilotSense& s, Vec3f b, Vec3f c) {
   constexpr float kAtCorner = 20;  // this near the corner it is turned, units
+  // Not from above it: a corner he comes down to is come down to first (base1's ledge over the
+  // first hall: "past" the landing under him he pressed into the wall toward the place after it).
+  if (s.origin.z - b.z > kStepHeight) return b;
   const float past = (s.origin.x - b.x) * (c.x - b.x) + (s.origin.y - b.y) * (c.y - b.y);
   return across(s.origin, b) < kAtCorner || past > 0 ? c : b;
 }

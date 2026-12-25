@@ -209,6 +209,20 @@ TEST(two_close_behind_each_other_are_leapt_in_one) {
   CHECK((cmd.buttons & sh::kButtonJump) != 0 && cmd.forward == 400);
 }
 
+// jail1: on a dead soldier over the laser, the floor under it no ledge: he hops off its top.
+TEST(from_a_body_over_one_he_hops_off_its_top) {
+  Hall h;
+  h.view.world.entities[static_cast<size_t>(h.laser)].origin = {100, 200, 8};
+  h.view.world.entities[static_cast<size_t>(h.laser)].beam_end = {100, -200, 8};
+  h.note(1);
+  h.bench.ent(1).flags = sh::kFlagOnGround;
+  h.bench.ent(1).origin = {92, 0, 40};
+  sh::MoveCmd cmd;
+  cmd.forward = 400;
+  CHECK(sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, 1, cmd));
+  CHECK((cmd.buttons & sh::kButtonJump) != 0 && cmd.forward > 0);
+}
+
 // Off the floor faster than he meant, he holds back in the air until he comes down between them.
 TEST(a_leap_that_would_come_down_in_one_is_held_back_in_the_air) {
   Hall h;
