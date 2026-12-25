@@ -140,7 +140,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   const auto moved = [&] {
     return driven.top().id == page_before && driven.top().focus != focus_before;
   };
-  const bool help = classic() && main_.top().id == "help" && help_pages(art_) > 0;
+  const bool help = help_pictures();
   if (help && (in.left || in.right || in.accept)) {
     help_page_ += in.left ? -1 : 1;
     cue(ui::MenuCue::move);
@@ -336,18 +336,21 @@ void GameMenu::draw_figure(ui::DrawList& list) {
   }
 }
 
+bool GameMenu::help_pictures() const {
+  return classic() && main_.top().id == "help" && help_pages(art_) > 0;
+}
+
 bool GameMenu::draws_pointer() const {
   if (open_ && theirs_) return true;  // a mod's own menus draw theirs
   if (!open_ || in_gallery_ || !own()) return false;
-  const OwnLook* look = game_table(*table_).look;
-  return look != nullptr && look->pointer != nullptr;
+  return look_up()->pointer != nullptr;
 }
 
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   draw_page(list, width, height, t);
   if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
-    game_table(*table_).look->pointer(own_art_.get(), list, pointer_x_, pointer_y_,
-                                      {width, height, t, in_level_, false});
+    look_up()->pointer(look_art(), list, pointer_x_, pointer_y_,
+                       {width, height, t, in_level_, false});
 }
 
 void GameMenu::draw_save_picture(ui::DrawList& list, int width, int height) const {
@@ -382,9 +385,9 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_servers_) {
-    const OwnLook* look = own() ? game_table(*table_).look : nullptr;
+    const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
     if (look != nullptr && look->servers != nullptr) {
-      look->servers(own_art_.get(), list, servers_, {width, height, t, in_level_, false});
+      look->servers(look_art(), list, servers_, {width, height, t, in_level_, false});
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       servers_.draw_classic(list, *art, width, height, t);
@@ -394,9 +397,9 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_demos_) {
-    const OwnLook* look = own() ? game_table(*table_).look : nullptr;
+    const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
     if (look != nullptr && look->demos != nullptr) {
-      look->demos(own_art_.get(), list, demos_, {width, height, t, in_level_, false});
+      look->demos(look_art(), list, demos_, {width, height, t, in_level_, false});
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       demos_.draw_classic(list, *art, width, height, t);
@@ -406,9 +409,9 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_games_) {
-    const OwnLook* look = own() ? game_table(*table_).look : nullptr;
+    const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
     if (look != nullptr && look->games != nullptr) {
-      look->games(own_art_.get(), list, games_, {width, height, t, in_level_, false});
+      look->games(look_art(), list, games_, {width, height, t, in_level_, false});
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       games_.draw_classic(list, *art, width, height, t);
@@ -417,14 +420,17 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     problems_ = games_.problems();
     return;
   }
-  if (own()) {
+  if (own() && !help_pictures()) {
     problems_.clear();
     const MenuTable& own_table = game_table(*table_);
     const OwnLookFrame frame{width, height, t, in_level_,
                              in_level_ && main_.top().id == own_table.in_level};
-    own_table.look->draw(own_art_.get(), list, main_, frame, &hits_);
-    if (figure_page(main_, own_table) && figure_.ready()) {
-      figure_box_ = own_table.look->figure(frame);
+    if (worn_)
+      worn_.look->draw(worn_.art.get(), list, worn_page(main_), frame, &hits_);
+    else
+      own_table.look->draw(own_art_.get(), list, main_, frame, &hits_);
+    if (figure_page(main_, own_table) && figure_.ready() && look_up()->figure != nullptr) {
+      figure_box_ = look_up()->figure(frame);
       swatches_ = {};
       draw_figure(list);
     }

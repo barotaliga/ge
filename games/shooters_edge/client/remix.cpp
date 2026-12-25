@@ -46,7 +46,7 @@ constexpr std::string_view kSoundValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
     "Arena's, in Return to Castle Wolfenstein alone; rtcw: Return to Castle Wolfenstein's";
 
-// Every game's weapons, items and figures are drawn and played in every other's.
+// Every game's weapons, items, figures, menu and crosshairs are drawn in every other's.
 constexpr std::string_view kItemsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
     "Arena's; rtcw: Return to Castle Wolfenstein's; se: Shooter's "
@@ -66,11 +66,6 @@ constexpr std::string_view kPhysicsValues =
 constexpr std::string_view kBodyValues =
     "\"\": the played game's own (the default); q1: Quake's, which never crouches; q2: Quake "
     "II's; q3: Quake III Arena's; rtcw: Return to Castle Wolfenstein's, the widest and tallest";
-
-// A crosshair is a picture alone, so any game's may be drawn in any other.
-constexpr std::string_view kCrosshairValues =
-    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's";
 
 // The announcer and the awards are Quake III Arena's alone: the other games have neither.
 constexpr std::string_view kVoiceValues =
@@ -168,16 +163,18 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kVoiceValues,
               .related = "cr_announcer"},
              &out->awards);
-  cvars.bind({.name = "cr_bots",
-              .fallback = "",
-              .flags = kServerSetting,
-              .help = "Whose bots play a match under classic remix: Quake III Arena's own bots, "
-                      "each with its character, skill and chat, join as guests, wearing this "
-                      "match's bodies and weapons and picking up its items, from the next map.",
-              .kind = ge::console::CvarKind::text,
-              .values = "\"\": the played game's own bots (the default); q3: Quake III Arena's",
-              .related = "cr_items cr_physics cl_bots"},
-             &out->bots);
+  cvars.bind(
+      {.name = "cr_bots",
+       .fallback = "",
+       .flags = kServerSetting,
+       .help = "Whose bots play a match under classic remix: Quake III Arena's own bots, "
+               "each with its character, skill and chat, join as guests, wearing this "
+               "match's bodies and weapons and picking up its items, from the next map. Return "
+               "to Castle Wolfenstein's matches always play with their own bots.",
+       .kind = ge::console::CvarKind::text,
+       .values = "\"\": the played game's own bots (the default); q3: Quake III Arena's",
+       .related = "cr_items cr_physics cl_bots"},
+      &out->bots);
   cvars.bind({.name = "cr_over_mods",
               .fallback = "0",
               .flags = kServerSetting,
@@ -201,11 +198,11 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "",
               .flags = ge::console::kArchive,
               .help = "Whose menu is drawn under classic remix: its pictures, titles and cursor, "
-                      "the console's background, and the letters the menu, the console and the "
-                      "status bar's counts are written in. The pages and their settings stay the "
-                      "played game's.",
+                      "the console's background, and the letters the menu and the console are "
+                      "written in (the status bar's counts too, in Quake's and Quake II's). The "
+                      "pages and their settings stay the played game's.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kEveryGameValues,
               .related = "cr_items cr_sounds"},
              &out->menu);
   cvars.bind({.name = "cr_crosshair",
@@ -215,7 +212,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "own colours: the played game's crosshair setting picks among that game's "
                       "marks, its size, colour and place settings still apply.",
               .kind = ge::console::CvarKind::text,
-              .values = kCrosshairValues,
+              .values = kEveryGameValues,
               .related = "cr_menu crosshair"},
              &out->crosshair);
   cvars.bind({.name = "cr_hurt",
