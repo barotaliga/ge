@@ -81,13 +81,13 @@ ge::assets::Image dot_picture(bool sharp) {
                   v = (float(y) + 0.5f) / (kSide / 2.0f) - 1;
       const float in = 1 - std::sqrt(u * u + v * v) / kRim;
       const float cover = std::clamp(sharp ? in * 4 / 0.6f : in, 0.0f, 1.0f);
-      out.rgba[size_t(y * kSide + x) * 4 + 3] = uint8_t(cover * 255 + 0.5f);
+      out.rgba[size_t(y * kSide + x) * 4 + 3] = uint8_t(std::lround(cover * 255));
     }
   }
   return out;
 }
 
-uint8_t byte_of(double share) { return uint8_t(std::clamp(share, 0.0, 1.0) * 255 + 0.5); }
+uint8_t byte_of(double share) { return uint8_t(std::lround(std::clamp(share, 0.0, 1.0) * 255)); }
 
 // A flat picture on `list`: its corners from its top left on round, wound to face the eye.
 void quad(std::span<ba::SceneVertex> v, std::span<uint32_t> indices, uint32_t first,
