@@ -36,6 +36,7 @@ constexpr double kDeg = 3.14159265358979323846 / 180;
 // The distance, map units at a `wait` of 1, a falling light's value is matched at.
 constexpr double kMatchUnits = 128;
 constexpr double kMatchLeast = 16, kMatchMost = 512;  // units: a target's, for one of no fall-off
+constexpr double kFlame[3] = {1.0, 0.56, 0.24};       // a flame's hue
 constexpr double kMostLight = 255;                    // what a lightmap holds
 constexpr double kSpotSizeM = 0.1;                    // m: how big an aimed light is
 // A bake light's near limit (bake::Light::core) as a share of half its reach: 1 / sqrt(2) puts its
@@ -127,8 +128,7 @@ std::vector<LightEntity> light_entities(const Map& map) {
     l.large = l.flame && !l.torch && cls.find("large") != std::string::npos;
     l.globe = cls.find("globe") != std::string::npos;
     l.style = int(number(e.get("style"), 0));
-    static const double kFlame[3] = {1.0, 0.56, 0.24}, kBulb[3] = {1.0, 0.8, 0.58},
-                        kTube[3] = {0.86, 0.95, 1.0};
+    static const double kBulb[3] = {1.0, 0.8, 0.58}, kTube[3] = {0.86, 0.95, 1.0};
     const double* kind = l.flame ? kFlame : cls.find("fluoro") != std::string::npos ? kTube : kBulb;
     double c[3] = {kind[0], kind[1], kind[2]}, given[3];
     // `_color`: the map's own, 0..255 or 0..1.
@@ -154,13 +154,28 @@ std::vector<LightEntity> light_entities(const Map& map) {
     if (aimed) {
       const double cone = std::clamp(number(e.get("angle"), 40), 1.0, 179.0);
       double soft = number(e.get("_softangle"), 0);
-      if (!(soft > 0 && soft < cone)) soft = 0.75 * cone;
+      if (!(soft > 0 && soft < cone)) soft = 0;
       l.spot = true;
       for (int k = 0; k < 3; ++k) l.dir[k] = aim[k];
       l.cone_cos[0] = libm::cos(soft / 2 * kDeg);
       l.cone_cos[1] = libm::cos(cone / 2 * kDeg);
     }
     out.push_back(l);
+  }
+  // The pale ones of the flames burn as flames (lights.hpp).
+  const auto by_flame = [&out](const LightEntity& l) {
+    return l.flame || (l.spot && std::any_of(out.begin(), out.end(), [&l](const LightEntity& o) {
+                         double d2 = 0;
+                         for (int k = 0; k < 3; ++k)
+                           d2 += (o.pos[k] - l.pos[k]) * (o.pos[k] - l.pos[k]);
+                         return o.flame && d2 < kByFlameM * kByFlameM;
+                       }));
+  };
+  const double luma = 0.2126 * kFlame[0] + 0.7152 * kFlame[1] + 0.0722 * kFlame[2];
+  for (LightEntity& l : out) {
+    const auto [least, most] = std::minmax({l.colour[0], l.colour[1], l.colour[2]});
+    if (most > 0 && 1 - least / most < kPaleTint && by_flame(l))
+      for (int k = 0; k < 3; ++k) l.colour[k] = kFlame[k] / luma;
   }
   return out;
 }

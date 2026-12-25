@@ -158,6 +158,25 @@ TEST(a_bright_falling_light_is_no_ball_of_light_metres_wide) {
   CHECK(bake_light_of(ls[2]).core < 300 * kUnitM);
 }
 
+TEST(a_pale_flame_and_the_aimed_light_by_it_burn_in_a_flames_hue) {
+  Map m;
+  const auto light = [&m](const char* cls, const char* origin, const char* colour,
+                          const char* mangle) {
+    m.entities.push_back(
+        entity({{"classname", cls}, {"origin", origin}, {"_color", colour}, {"mangle", mangle}}));
+  };
+  light("light_torch_small_walltorch", "0 0 0", "255 251 184", "");
+  light("light", "-38 -38 12", "255 243 222", "45 0 0");
+  light("light", "-900 0 12", "255 243 222", "45 0 0");  // by no flame
+  light("light_torch_small_walltorch", "500 0 0", "40 80 255", "");
+  const std::vector<LightEntity> ls = light_entities(m);
+  CHECK(ls.size() == 4);
+  if (ls.size() != 4) return;
+  CHECK(ls[0].colour[0] > 3 * ls[0].colour[2] && ls[1].colour[0] > 3 * ls[1].colour[2]);
+  CHECK(ls[2].colour[0] < 1.3 * ls[2].colour[2]);
+  CHECK(ls[3].colour[2] > 3 * ls[3].colour[0]);
+}
+
 TEST(floors_and_surface_templates_are_not_lights) {
   Map m;
   m.entities.push_back(entity({{"classname", "light"}, {"origin", "0 0 0"}, {"delay", "4"}}));

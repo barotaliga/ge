@@ -19,10 +19,15 @@
 //
 // THE SPOT: a light with `mangle` (yaw, pitch up, roll in degrees) or a `target` (the entity whose
 // `targetname` it names) is aimed: full light inside its cone (`angle`, the whole cone in degrees,
-// 40 when unset; `_softangle` the full-light part, else the cone's inner three quarters), none
-// outside it. That is how a bake lights it; the real-time path (bsp.wgsl's `spot_edge`) draws the
-// beam as a bell instead, brightest on its axis and fading past the cone's edge, since a lamp far
-// past white on a near wall would otherwise show a flat white disc with a hard rim.
+// 40 when unset; `_softangle` the full-light part, else its axis alone, dimming toward the rim),
+// none outside it. That is how a bake lights it; the real-time path (bsp.wgsl's `spot_edge`) draws
+// the beam as a bell instead, brightest on its axis and fading past the cone's edge, since a lamp
+// far past white on a near wall would otherwise show a flat white disc with a hard rim.
+//
+// A FLAME'S HUE: re-lit maps give their torches a pale yellow that is near white beside the flame
+// the game draws, and aim a pale light at the wall behind one. A flame's own light, and an aimed
+// one within kByFlameM of a flame, burn in the flame's hue unless the map's colour is a strong one
+// (a tint past kPaleTint: a blue torch stays blue).
 //
 // ge:summary A brush map's light entities read once, and each as a bake's light
 // ge:keywords bsp brush light-entity light torch flame fluoro colour reach bake-light strength
@@ -43,6 +48,9 @@
 #include "brush/material.hpp"
 
 namespace ge::brush {
+
+inline constexpr double kByFlameM = 2.0;
+inline constexpr double kPaleTint = 0.5;  // how far a colour is from grey, 0..1
 
 struct LightEntity {
   double pos[3] = {0, 0, 0};  // engine metres
