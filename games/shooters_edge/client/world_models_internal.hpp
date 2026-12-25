@@ -118,6 +118,12 @@ uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::Ow
 // times. A material's other pictures stay whole.
 bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets,
                uint32_t most = 1);
+// The same for the skins at `only`, models with no other picture than the one read in full colour
+// (another game's people): once ours are as small as they go, the largest of these is halved,
+// down to `kLeastHalved` texels a side, and never drawn without its picture.
+inline constexpr uint32_t kLeastHalved = 64;
+bool fit_full_colour(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets,
+                     std::span<const uint32_t> only);
 // How many of its smaller copies the sheet at `at` took: what those copies' places no longer hold.
 uint32_t sheet_halvings(std::span<const gr::MorphModel> morphs, uint32_t at);
 // One of our own weapons a player of Quake II carries: its kind in the list, its model as built.

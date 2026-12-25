@@ -101,6 +101,10 @@ bool run_game_settings(
     const ge::classic::content::Profile& content,
     const std::function<void(std::span<const std::filesystem::path>)>& under_player = {});
 
+// A preset's files run by `run` while the game is played, as the game's own defaults: what
+// default.cfg gave stays under them, and every setting and key the player changed goes back on top.
+void lay_as_defaults(ge::console::Console& con, const std::function<void()>& run);
+
 // The startup over `con` (its search path set to `config_dirs` first by the caller), with the
 // command line's words `plus` (from the first `+` word on).
 ConfigsRun start_configs(ge::console::Console& con, const std::string& basedir,

@@ -311,3 +311,15 @@ TEST(a_flier_with_no_floor_below_stays_itself) {
 }
 
 }  // namespace
+
+// A map's tank stands 16 over the floor; Quake's shambler, whose box reaches 24 below its middle,
+// takes its place on the floor and not under it.
+TEST(a_borrowed_monster_placed_with_its_feet_in_the_floor_stands_on_it) {
+  const auto h = open_hall({{{"classname", "monster_shambler"}, {"origin", "200 0 16"}},
+                            {{"classname", "monster_tank"}, {"origin", "200 180 16"}}});
+  CHECK(h->s().monsters.size() == 2);
+  for (int i = 0; i < 2; i++) {
+    const float feet = h->e(i).origin.z + h->e(i).mins.z;
+    CHECK_MSG(feet >= 0 && feet < 1 && !h->m(i).start_solid, std::to_string(feet));
+  }
+}

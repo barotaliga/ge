@@ -49,6 +49,9 @@ struct Ripple {
 @group(1) @binding(1) var<storage, read> ripples: array<Ripple>;
 @group(1) @binding(2) var scene_colour: texture_2d<f32>;
 @group(1) @binding(3) var scene_depth: texture_2d<f32>;
+// Lava: over its box, the ceiling over the melt (r) and the share of the heat over it (g):
+// render/lava_heat.hpp. One texel: open all over.
+@group(1) @binding(4) var heat_cover: texture_2d<f32>;
 
 const kGlowLo = 600.0;
 const kGlowHi = 1700.0;

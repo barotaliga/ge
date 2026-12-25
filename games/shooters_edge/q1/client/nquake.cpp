@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "console/lex.hpp"
+#include "shooters_edge/client/install_configs.hpp"
 
 // The files' bytes (games/shooters_edge/CMakeLists.txt's ge_embed_binary calls).
 extern const unsigned char se_nq_autoexec[];
@@ -161,7 +162,7 @@ void NquakePreset::check(con::Console& c) {
   }
   if (laid) return;
   laid = true;
-  passed_over = run_nquake(c);
+  lay_as_defaults(c, [this, &c] { passed_over = run_nquake(c); });
   c.print("nQuake's settings are loaded.");
 }
 
