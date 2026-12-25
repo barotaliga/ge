@@ -1,9 +1,8 @@
 ---
 title: Return to Castle Wolfenstein's characters are pictured in one daylight level, woken by hand
 date: 2026-12-25
-severity: medium
 scope: games/shooters_edge/rtcw
-concepts: rtcw campaign picture monster trigger-spawn briefing scene timescale quality
+concepts: [rtcw, campaign, picture, monster, trigger-spawn, briefing, scene, timescale, quality]
 ---
 
 - Nearly every character of a level sleeps (spawn flag 1) until the level's script calls it, so a

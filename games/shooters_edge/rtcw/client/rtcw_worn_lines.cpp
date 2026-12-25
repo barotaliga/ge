@@ -141,8 +141,7 @@ V3 rtcw_worn_line_end(const RtcwWornLineAsk& a, std::span<const RtcwSceneBox> bo
 
 void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bodies,
                           int32_t now_ms, ge::core::Rng& dice, const RtcwWornSweep& sweep) {
-  if (now_ms < lines.now_ms)
-    lines.streaks.clear(), lines.strands.clear(), lines.shown.clear();
+  if (now_ms < lines.now_ms) lines.streaks.clear(), lines.strands.clear(), lines.shown.clear();
   lines.now_ms = now_ms;
   lines.ribbons.clear();
   lines.pieces.clear();
@@ -163,9 +162,8 @@ void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bo
   std::erase_if(lines.streaks, [now_ms](const auto& s) { return now_ms - s.made_ms >= kStreakMs; });
   // Kept past its sight for as long as its event may still be told, or it would be laid again.
   constexpr int32_t kStrandMs = 200, kKeptMs = 1000;
-  std::erase_if(lines.strands, [now_ms](const RtcwWornLines::Strand& s) {
-    return now_ms - s.made_ms >= kKeptMs;
-  });
+  std::erase_if(lines.strands,
+                [now_ms](const RtcwWornLines::Strand& s) { return now_ms - s.made_ms >= kKeptMs; });
   for (const RtcwWornLines::Strand& s : lines.strands)
     if (now_ms - s.made_ms < kStrandMs) lay_strand(lines, s, dice);
   for (const RtcwWornLines::Streak& s : lines.streaks) {

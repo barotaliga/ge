@@ -21,7 +21,8 @@ TEST(a_line_is_told_once_and_stays_where_it_was) {
   s.number = 700, s.other_entity = 4, s.frame = 1;
   std::vector<cl::RtcwGuestLine> told;
   cl::rtcw_guest_line(s, &told);
-  CHECK(told.size() == 1 && told[0].strand == 1 && told[0].owner == 4 && told[0].from[0] == 10 && told[0].to[0] == 500);
+  CHECK(told.size() == 1 && told[0].strand == 1 && told[0].owner == 4 && told[0].from[0] == 10 &&
+        told[0].to[0] == 500);
   cl::RtcwWornLines lines;
   cl::rtcw_lay_guest_lines(lines, told, 1000);
   cl::rtcw_lay_guest_lines(lines, told, 1050);

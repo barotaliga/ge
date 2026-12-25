@@ -291,8 +291,8 @@ bool RtcwGameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner
 bool RtcwGameScreen::draw_over(ge::ui::DrawList& dl, const WornOver& over, int width, int height) {
   if (over.items != module->id || over.status == nullptr || remix_ == nullptr) return false;
   open_lent(*remix_);
-  draw_lent(dl, {.status = over.status, .t = over.status->t, .extras = false, .corner = kGraph}, width,
-            height);
+  draw_lent(dl, {.status = over.status, .t = over.status->t, .extras = false, .corner = kGraph},
+            width, height);
   return true;
 }
 

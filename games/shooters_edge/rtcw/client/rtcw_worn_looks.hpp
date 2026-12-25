@@ -42,8 +42,9 @@ struct RtcwWornSample {
   float after_s = 0;  // so long after what it goes with
 };
 
-// What the shared effects make of its missile above quality 0: a nail's streak, or a ball of light in
-// the place of its picture. A bolt's and a cannon's ball bring their light; plasma's is the game's.
+// What the shared effects make of its missile above quality 0: a nail's streak, or a ball of light
+// in the place of its picture. A bolt's and a cannon's ball bring their light; plasma's is the
+// game's.
 enum class RtcwWornBall : uint8_t { kNone, kNail, kBolt, kCannon, kPlasma, kGreatPlasma };
 
 struct RtcwWornLook {

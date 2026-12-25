@@ -184,8 +184,7 @@ TEST(this_games_bar_is_drawn_over_another_games_player) {
   st.lent.set = true;
   st.lent.carried = 1U << 1;
   st.lent.in_hand = 1;
-  st.lent.held[1] =
-      ge::classic::lent_named(shooters_edge::server::rtcw_lent().arms, "mp40")->held;
+  st.lent.held[1] = ge::classic::lent_named(shooters_edge::server::rtcw_lent().arms, "mp40")->held;
   CHECK(listen() && says(w.screen, "63") && crosshairs(w.screen) == 1);
 
   st.t = 2;
