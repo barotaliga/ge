@@ -79,7 +79,10 @@ bool RtcwOverStatus::step(const RtcwOverSeen& seen, double t) {
       armour <= 0
           ? hud::ArmourClass::none
           : static_cast<hud::ArmourClass>(std::clamp(ps.stats[gc::kRtcwStatWornArmour], 1, 3));
-  if (health < health_ || (health == health_ && armour < armour_)) s.hurt_at = t;
+  // What wears off by itself hurts nobody.
+  if (hud::blow_took(health_, health) > 0 ||
+      (health == health_ && hud::blow_took(armour_, armour) > 0))
+    s.hurt_at = t;
   health_ = health, armour_ = armour;
 
   s.weapon = hud::Weapon::melee;

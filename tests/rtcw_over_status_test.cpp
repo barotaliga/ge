@@ -72,6 +72,25 @@ TEST(quakes_bar_lights_the_weapon_held_and_flashes_when_hurt) {
 }
 #endif
 
+TEST(what_wears_off_by_itself_is_no_blow) {
+  for (const std::string_view id : cl::rtcw_worn_games()) {
+    const gc::RtcwWorn* worn = gc::rtcw_worn(id, kSingle);
+    cl::RtcwOverStatus over;
+    gc::RtcwPlayerState ps = armed(gc::kRtcwWeaponMauser);
+    ps.stats[gc::kRtcwStatHealth] = 150, ps.stats[gc::kRtcwStatArmor] = 120;
+    CHECK(over.step({.worn = worn, .player = &ps}, 1));
+    ps.stats[gc::kRtcwStatHealth] = 149, ps.stats[gc::kRtcwStatArmor] = 119;
+    CHECK(over.step({.worn = worn, .player = &ps}, 2));
+    CHECK(over.status.hurt_at < 0);
+    ps.stats[gc::kRtcwStatArmor] = 90;
+    CHECK(over.step({.worn = worn, .player = &ps}, 3));
+    CHECK(over.status.hurt_at == 3);
+    ps.stats[gc::kRtcwStatHealth] = 140;
+    CHECK(over.step({.worn = worn, .player = &ps}, 4));
+    CHECK(over.status.hurt_at == 4);
+  }
+}
+
 #if SE_BUILT_Q3
 TEST(quake_threes_bar_is_told_its_own_numbers) {
   const gc::RtcwWorn* worn = gc::rtcw_worn("q3", kSingle);
