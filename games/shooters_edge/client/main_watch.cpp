@@ -305,7 +305,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     cl::cancel_load(demo_load);  // the last level's reads may hold the files replaced here
     remix_sync(true);
     const cl::SearchPath& own =
-        remix.state.on && !own_server
+        told.level_remixed(remix.state.on) && !own_server
             ? files
             : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
     for (const std::string& line : lines)  // a server joined plays from what the window has
@@ -315,7 +315,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     // While the remix is on, the other games' files too, whoever serves the level: another game's
     // map, its players' figure, its sounds.
     const cl::SearchPath& from =
-        remix.state.on && !remix.files.vfs.sources.empty() ? remix.files : own;
+        told.level_remixed(remix.state.on) && !remix.files.vfs.sources.empty() ? remix.files : own;
     if (locs_fetched) places.map.clear();  // the same map, with the file it just fetched
     locs_fetched = false;
     // Its place names, from where it played and the map's own.
@@ -363,8 +363,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // The server's remix changed during the level (a server joined, or in a recording): worn from the
   // next frame (main_asks.cpp's `remix_sync`), the sounds here once it is.
   if (told.on && told.info != ds.serverinfo) told.follow(ds.serverinfo);
-  const bool lent =
-      remix.state.on && !remix.files.vfs.sources.empty();  // the other games' files too
+  const bool lent = told.level_remixed(remix.state.on) &&
+                    !remix.files.vfs.sources.empty();  // the other games' files too
   const cl::SearchPath& level_files = lent                ? remix.files
                                       : bench_folder.path ? *bench_folder.path
                                                           : files;
