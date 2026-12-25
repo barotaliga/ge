@@ -100,6 +100,12 @@ sh::Vec3f helped_forward(Q2Server& s, int slot, int w, sh::Vec3f eye, sh::Vec3f 
   return b.forward;
 }
 
+// The side of the eye player `slot` holds his gun at, by his `hand`: 1 right, -1 left, 0 centred.
+float gun_side(const Q2Server& s, int slot) {
+  const int hand = fight_hand(s, slot);
+  return hand == 1 ? -1.0f : hand == 2 ? 0.0f : 1.0f;
+}
+
 // `aimfix` 1: a shot from `from` turned onto the point a line from the eye along `forward` meets
 // within 8192 units (walls, glass, doors, players and monsters; not the shooter); `forward` as
 // it was when the line meets nothing, and always with `aimfix` 0.
@@ -287,7 +293,7 @@ void throw_grenade(Q2Server& s, int slot, float speed, double fuse) {
     if (p.silencer_shots > 0) p.silencer_shots--;
     if (quad > 1) body_sound(s, slot, kItemChannel, fight_multiplier_sound(quad));
   }
-  const sh::Vec3f start = eye + ax.forward * r.forward + ax.right * r.right;
+  const sh::Vec3f start = eye + ax.forward * r.forward + ax.right * (r.right * gun_side(s, slot));
   sh::ViewAxes aimed = ax;
   aimed.forward = muzzle_aim(s, slot, start, ax.forward);
   launch(s, slot, r.shot, origin, start, aimed, trap ? 0 : damage, quad, w, speed, fuse);
@@ -362,7 +368,8 @@ struct GunRounds : PlayerRounds {
     // aimfix: each half from the gun on its own turned axes, onto its own point.
     const bool fix = s.cvars.find("aimfix")->integer() != 0;
     const sh::Vec3f from =
-        fix ? m.eye + half.forward * m.row.forward + half.right * m.row.right : m.start;
+        fix ? m.eye + half.forward * m.row.forward + half.right * (m.row.right * gun_side(s, slot))
+            : m.start;
     half.forward = muzzle_aim(s, slot, from, half.forward);
     return {m.origin, from, axes_of(half)};
   }
@@ -402,7 +409,7 @@ void fire(Q2Server& s, int slot, int shots) {
   const sh::Vec3f view_forward = ax.forward;
   if (sprays || r.shot == SqShot::pellets || r.shot == SqShot::bullet || r.shot == SqShot::rail)
     ax.forward = helped_forward(s, slot, w, eye, ax.forward);
-  sh::Vec3f start = eye + ax.forward * r.forward + ax.right * r.right;
+  sh::Vec3f start = eye + ax.forward * r.forward + ax.right * (r.right * gun_side(s, slot));
   if (w == int(SqWeapon::hyperblaster)) {  // the frame that fired is the one before the hand's
     const gc::Q2Ring ring = gc::q2_hyper_ring(p.hand.frame - 1);
     start = start + ax.forward * ring.forward + sh::Vec3f{0, 0, ring.up};
