@@ -12,6 +12,7 @@
 #include "gen3/angles.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_scene.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 
@@ -241,6 +242,7 @@ void rtcw_campaign_body_begins(const RtcwThinker& t) {
 
 void rtcw_campaign_shows_pain(const RtcwThinker& t, const RtcwHurt& hurt) {
   constexpr int32_t kSkillMs = 1000;
+  if (t.c.guests[t.at()].guest != 0) return rtcw_campaign_guest_feels(t, hurt);
   gc::RtcwPlayerState& ps = t.ps();
   RtcwPain& pain = t.c.acting[t.at()].pain;
   if (t.now() < pain.free_at || ps.torso_timer != 0 || ps.legs_timer != 0 || ps.weapon_delay != 0)

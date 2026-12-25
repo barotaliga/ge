@@ -21,6 +21,9 @@
 // shots on the run are counted. The side steps they take round what blocks their way are counted
 // either way, and the pains they take (each new wait before the next).
 //
+// `--remix-game=rtcw --monsters=rtcw` puts Return to Castle Wolfenstein's enemies in it instead
+// (the sample's rows, labs/lent_monsters_sample.hpp, when its module lends none).
+//
 // Needs the player's own installs (`--game=<folder>/id1`, `--remix=<folder holding baseq2>`); with
 // none (the smoke run) it notes that and passes.
 //
@@ -48,12 +51,14 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace {
 
@@ -102,7 +107,7 @@ std::map<std::string, int> monsters(cl::Listen& l, const mv::Fields& f) {
   for (int e = 1; e < s->sv.num_edicts; e++) {
     if (s->sv.edicts[size_t(e)].free) continue;
     const std::string cn = mv::string_at(*s, e, f.classname);
-    if (pf::is_matched_monster(cn)) out[cn]++;
+    if (pf::is_matched_monster(cn) || cn == pf::kLentMonster) out[cn]++;
   }
   return out;
 }
@@ -193,6 +198,8 @@ void run(gl::Lab& lab) {
     lab.fail("se-remix-campaign: " + error, "next: pass --remix=<folder holding baseq2>");
     return;
   }
+  if (state.other == "rtcw" && sv::lent_monsters("rtcw") == nullptr)
+    sv::lend_monsters("rtcw", &shooters_edge::labs::kSampleLentMonsters);
   ge::progs::Progs progs;
   if (!sv::own_mod("campaign", progs, error)) {
     lab.fail("se-remix-campaign: " + error, "next: run tests/shooters_edge_campaign_rules_test");
@@ -222,9 +229,9 @@ void run(gl::Lab& lab) {
   gl::LabTable t{"the campaign with cr_monsters set during the start map", {"step", "what"}, {}};
   std::string thrown;
   Eyes eyes;
-  int q2 = 0, q1 = 0, lift_dz = 0, frames_run = 0, deaths = 0, hits = 0, hunting = 0, trailing = 0,
-      lost = 0, side_steps = 0, pains = 0, heard = 0, dodges = 0, ducking = 0, run_shots = 0,
-      fired = 0;
+  int q2 = 0, q1 = 0, lent = 0, lift_dz = 0, frames_run = 0, deaths = 0, hits = 0, hunting = 0,
+      trailing = 0, lost = 0, side_steps = 0, pains = 0, heard = 0, dodges = 0, ducking = 0,
+      run_shots = 0, fired = 0;
   float lowest_hp = 100, first_hit = -1, nearest = -1;
   try {
     std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(files, lab.arg("map"), &remix, error);
@@ -260,10 +267,13 @@ void run(gl::Lab& lab) {
     const int target = mv::field_of(running, "target");
     const int targetname = mv::field_of(running, "targetname");
     for (const auto& [cn, n] : monsters(l, f)) {
-      const bool theirs = pf::monster_as(cn, "q2") == cn;
-      (theirs ? q2 : q1) += n;
-      t.rows.push_back(
-          {theirs ? "Quake II's monster" : "Quake's monster", cn + " x" + std::to_string(n)});
+      const bool borrowed = cn == pf::kLentMonster;  // another game's, by its module's rows
+      const bool theirs = !borrowed && pf::monster_as(cn, "q2") == cn;
+      (borrowed ? lent : theirs ? q2 : q1) += n;
+      t.rows.push_back({borrowed ? "a lent monster"
+                        : theirs ? "Quake II's monster"
+                                 : "Quake's monster",
+                        cn + " x" + std::to_string(n)});
     }
     // The first lift: the button that moves it, touched; the player stood on it as it goes down.
     const int button = find(*s, f, target, "func_button", lab.arg("button"));
@@ -319,7 +329,9 @@ void run(gl::Lab& lab) {
             const sh::Edict& ed = s->sv.edicts[size_t(e)];
             if (ed.free || ed.health <= 0 || mv::word_at(*s, e, enemy) == 0) continue;
             const std::string cn = mv::string_at(*s, e, f.classname);
-            if (!pf::is_matched_monster(cn) || pf::monster_as(cn, "q2") != cn) continue;
+            if (cn != pf::kLentMonster &&
+                (!pf::is_matched_monster(cn) || pf::monster_as(cn, "q2") != cn))
+              continue;
             const sh::Vec3f d = ed.origin - eye;
             const sh::HullTrace line = sh::trace_move(s->sv, eye, {0, 0, 0}, {0, 0, 0}, ed.origin,
                                                       sh::kTraceNoMonsters, 1);
@@ -450,6 +462,7 @@ void run(gl::Lab& lab) {
   lab.metric("remix_campaign.played", 1, "");
   lab.metric("remix_campaign.q2_monsters", q2, "count");
   lab.metric("remix_campaign.q1_monsters", q1, "count");
+  lab.metric("remix_campaign.lent_monsters", lent, "count");
   lab.metric("remix_campaign.lift_dz", lift_dz, "units");
   lab.metric("remix_campaign.frames_after_lift", frames_run, "frames");
   lab.metric("remix_campaign.player_lowest_health", lowest_hp, "");
@@ -482,7 +495,7 @@ const gl::LabSpec kSpec{
     "and does that map play on through its first lift?",
     {
         {"game", "", "the played Quake's folder (<folder>/id1)"},
-        {"remix", "", "the other full game's base folder (the one holding baseq2)"},
+        {"remix", "", "the other full game's base folder (holding baseq2, or main)"},
         {"remix-game", "q2", "the other game's profile id"},
         {"map", "start", "the map the campaign starts on"},
         {"then", "e1m1", "the map its gate leads to"},

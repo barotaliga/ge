@@ -6,6 +6,7 @@
 // ge:keywords q2 monsters monster-damage pain react monster-use dodge
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
 namespace shooters_edge::server {
@@ -17,6 +18,7 @@ void monster_dodge(Q2Server& s, int e, int shooter, float dist, float speed, sh:
   if (i < 0 || !hunted(s, shooter)) return;
   Q2Monster& m = s.monsters[size_t(i)];
   const Q2Entity& ent = s.entities[size_t(e)];
+  if (lent_kind(m.kind)) return;    // its own mind keeps it out of the way
   const bool gz = gz_dodges(s, m);  // Ground Zero's dodge (q2_gz_ai.cpp), or the base game's duck
   if (m.dead || m.waiting || ent.gone || ent.health <= 0 || (!gz && duck_of(m) == nullptr)) return;
   // Only from in front: the shooter within the cone its facing makes (0.3 the cosine).
@@ -62,6 +64,9 @@ void react(Q2Server& s, Q2Monster& m, int attacker) {
   if (kind(m).good && !named(m, "misc_actor")) return;  // an actor fights back
   const Kind& ak = kind(*a);
   const Kind& k = kind(m);
+  if (const gc::LentMonster *mine = lent_row(m.kind), *his = lent_row(a->kind);
+      mine != nullptr && his != nullptr && mine->side == his->side)
+    return;  // of one side
   // Shots between a boss (or a monster a spawner brought) and another start no fight.
   if (ak.ignore_shots || k.ignore_shots || a->commander >= 0 || m.commander >= 0) return;
   if (gz_ignores_shots(s, *a) || gz_ignores_shots(s, m)) return;  // Ground Zero's flag
@@ -151,6 +156,10 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
   if (m.shield > 0) {
     damage = shield_take(s, m, damage, dir);
     if (damage <= 0) return true;
+  }
+  if (lent_kind(m.kind) && !m.dead) {
+    lent_hurt(s, m, attacker, damage, dir, splash);
+    return true;
   }
   fight_dealt(s, attacker, e, damage);
   ent.health -= damage;
@@ -280,7 +289,7 @@ bool monster_use(Q2Server& s, int e, int activator) {
 }
 
 bool monster_class(std::string_view classname, gc::Q2Pack pack) {
-  return gc::roster::kind_named(classname, pack) >= 0;
+  return lent_kind_named(classname) >= 0 || gc::roster::kind_named(classname, pack) >= 0;
 }
 
 bool monster_bring_spare(Q2Server& s, int block, sh::Vec3f at, sh::Vec3f angles, sh::Vec3f velocity,

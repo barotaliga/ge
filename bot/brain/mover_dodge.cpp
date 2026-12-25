@@ -184,7 +184,13 @@ bool leave_lane(Fighter& f, const BotView& s, const sh::Edict& self, int me, con
   double next = 0;
   const auto out_by = [&](double way, float under_s) {
     float best_s = kNever;
-    if (!dodge_clear(s.sv, self.origin, static_cast<float>(way + 90), 1, me)) return best_s;
+    // Over a sill as his feet go, too (mine4's passage out has one: read as a wall, he ran past
+    // it).
+    const auto clear = [&](float lift) {
+      return dodge_clear(s.sv, {self.origin.x, self.origin.y, self.origin.z + lift},
+                         static_cast<float>(way + 90), 1, me);
+    };
+    if (!clear(0) && !clear(kUnderfoot)) return best_s;
     Legs legs;
     legs.a = along(way);
     legs.a_s = runs(self.origin, legs.a, kAll_s);

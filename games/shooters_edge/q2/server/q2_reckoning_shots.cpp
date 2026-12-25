@@ -12,6 +12,7 @@
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_reckoning.hpp"
@@ -99,7 +100,7 @@ void catch_prey(Q2Server& s, Q2Missile& m) {
   if (prey < -1) {
     for (const Q2Monster& mo : s.monsters)
       if (mo.entity == -2 - prey) {
-        mass = gc::roster::kKinds[size_t(mo.kind)].mass;
+        mass = monster_kind(mo.kind).mass;
         gekk = s.entities[size_t(mo.entity)].classname == "monster_gekk";
       }
   }

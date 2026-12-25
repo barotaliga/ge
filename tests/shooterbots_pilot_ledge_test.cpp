@@ -7,6 +7,7 @@
 // ge:keywords test ledge ledgestop kept_ledge brink brink-hand mid_floor beam nav_add_lifted lifted
 // ge:keywords platform rises ledge_ahead ledge_beside walkway side-step bank
 // ge:skill shooterbots testing
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -200,6 +201,46 @@ TEST(a_pocket_a_little_too_deep_to_step_out_of_is_jumped_out_of) {
   CHECK(!hops(24, 0.1f));  // no nearer for a moment first
   CHECK(!hops(16, 1));     // a stair's step is walked
   CHECK(!hops(60, 1));     // no jump rises so far
+}
+
+TEST(a_pocket_with_one_side_too_high_is_left_by_the_other) {
+  // A slot between two floors: 32 under the one behind him, 48 (more than a jump) under his way's.
+  sb::NavGraph g = steps(0);
+  g.nodes[0].origin = {0, 16, 40};
+  g.nodes[1].origin = {0, -16, 56};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1, 2};
+  p.k = 0;
+  p.mode = sb::PilotMode::walk;
+  p.best_s = 10;
+  sb::PilotSense s;
+  s.origin = {0, 0, 8};
+  s.onground = true;
+  sb::pilot_parts::Want w;
+  CHECK(sb::pilot_parts::hop_out(p, s, 11, w));
+  CHECK_MSG(std::abs(w.yaw - 90) < 1, "he jumps toward yaw " + std::to_string(w.yaw));
+  // In the air his way goes on to the next node; the keys stay on the rim he jumped for.
+  s.onground = false;
+  s.origin = {0, 0, 45};
+  p.k = 1;
+  w = {};
+  CHECK(sb::pilot_parts::hop_on(p, s, w) && std::abs(w.yaw - 90) < 1 && w.forward == 1);
+  s.origin = {0, 16, 40};  // over it: his way again
+  CHECK(!sb::pilot_parts::hop_on(p, s, w));
+}
+
+TEST(a_beam_jumped_onto_is_landed_on_short_of_its_far_side) {
+  sb::PilotSense s;
+  s.velocity = {0, 300, 0};
+  const auto lands = [&](const Beam& beam, sh::Vec3f node) {
+    s.world = &beam.world;
+    return sb::pilot_parts::mid_landing(s, node);
+  };
+  // 32 wide, the node at its far side: moved back over the middle, still on the beam.
+  const sh::Vec3f at = lands(Beam(16), {200, 14, 24});
+  CHECK_MSG(at.x == 200 && at.y < 0 && at.y > -24, "he lands at y " + std::to_string(at.y));
+  CHECK(lands(Beam(128), {200, 14, 24}).y == 14);  // floor enough past it
 }
 
 TEST(the_aim_along_a_beam_over_lava_is_moved_off_its_rim) {
