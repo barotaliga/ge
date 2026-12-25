@@ -107,16 +107,18 @@ void begin(M& m, H& h, int i) {
   m.fire_at = h.now() + static_cast<double>(a.windup);
   h.begins(a);
   double hold = 0.1;
-  if (a.every > 0)
-    hold = static_cast<double>(frames(a.loop) - 1) * kStep + 0.1;
-  else if (a.fire == Fire::burst || (a.fire == Fire::laser && a.burst_max > 0))
+  double rest = static_cast<double>(a.recover);
+  if (a.every > 0) {  // the loop's frames and no more: a round on each of eight is eight
+    hold = static_cast<double>(frames(a.loop) - 1) * kStep;
+    rest += kStep;
+  } else if (a.fire == Fire::burst || (a.fire == Fire::laser && a.burst_max > 0))
     hold = a.burst_min + h.roll() * static_cast<double>(a.burst_max - a.burst_min);
   else if (a.fire == Fire::rockets)
     hold = 0.2 * (a.count - 1) + 0.1;
   else if (a.fire == Fire::drain)
     hold = 1;
   m.burst_until = m.fire_at + hold;
-  m.busy_until = m.burst_until + static_cast<double>(a.recover);
+  m.busy_until = m.burst_until + rest;
   if (a.fire == Fire::leap) m.busy_until = m.fire_at + 3;  // until it lands
   if (a.fire == Fire::rail && a.remember >= a.windup) {    // the aim taken now
     m.aim_at = h.mark(0);

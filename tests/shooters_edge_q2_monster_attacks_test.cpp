@@ -152,7 +152,7 @@ TEST(a_burst_goes_round_while_the_foe_is_seen) {
   once.rolls = 0.9f;
   const std::string did = played(once, 2);
   const int loop = count(once, "bullet");
-  CHECK_MSG(loop >= 8 && loop <= 9 && did.find("bullet@7") != std::string::npos, did);
+  CHECK_MSG(loop == 8 && did.find("bullet@7") != std::string::npos, did);
   World hidden("monster_gunner");
   hidden.rolls = 0.1f;
   hidden.seen = false;
