@@ -1207,6 +1207,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     }
     w.walls.push_back(e);
   }
+  for (WayThrough::Closer& c : w.closers)  // (its place is the open one, wherever he found it)
+    for (const MapNav::FoundShut& d : nav.found_shut)
+      if (d.ent == c.door) c.spawn = d.open;
   // How long each stands open: a sliding door's wait (3 s unless it says; under 0, or one that
   // toggles, it stays).
   // A door he rides as an elevator is no door in his way: its button is by whoever stands on it.

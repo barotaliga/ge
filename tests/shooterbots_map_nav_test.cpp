@@ -336,6 +336,18 @@ TEST(a_pillar_flush_in_a_floor_that_sinks_for_good_is_a_step_where_it_sinks_to) 
   CHECK(!sb::sunk_step(pillar("-1", "-2"), {-8, -63, -174}, {8, 63, 0}, world, way));
 }
 
+TEST(a_door_that_starts_open_found_shut_lies_open_where_it_sinks_to) {
+  // city3's barrier, 336 tall, its lip 128: raised behind him on the visit before.
+  sb::EntityBlock b;
+  b.pairs = {{"classname", "func_door"}, {"spawnflags", "33"}, {"angle", "-2"}, {"lip", "128"}};
+  const sh::Vec3f lo{553, 704, 48}, hi{631, 768, 384};
+  const sh::Vec3f down{0, 0, -210};  // its height and the 2 the game adds, less its lip
+  CHECK(sb::map_nav_parts::door_open_place(b, lo, hi, {}, 2) == down);
+  CHECK(sb::map_nav_parts::door_open_place(b, lo, hi, down, 2) == down);  // open as he came
+  b.pairs[1].second = "32";  // starts shut: where it stands
+  CHECK(sb::map_nav_parts::door_open_place(b, lo, hi, {}, 2) == sh::Vec3f{});
+}
+
 TEST(a_thin_wall_set_slantwise_has_no_room_on_its_top_and_a_slab_has) {
   using ge::test::loop::box;
   const sh::Vec3f lo{0, 0, 0}, hi{128, 128, 64};

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <vector>
 
+#include "bot/brain/buttons.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "shooter/hull.hpp"
@@ -66,6 +67,12 @@ size_t model_count(const ge::shooter::MapSpec& spec) {
 bool start_open(const EntityBlock& b) {
   const char* sf = block_value(b, "spawnflags");
   return sf && (std::atoi(sf) & 1) != 0;
+}
+
+sh::Vec3f door_open_place(const EntityBlock& b, sh::Vec3f lo, sh::Vec3f hi, sh::Vec3f at,
+                          float spread) {
+  if (!start_open(b) || sh::length(at) >= 1) return at;
+  return door_fired_move(b, lo, hi + sh::Vec3f{spread, spread, spread}) * -1.f;
 }
 
 bool sink_lift(const sh::MapSpec& spec, const EntityBlock& b, const ModelBox& bm) {
