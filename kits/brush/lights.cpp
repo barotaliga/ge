@@ -35,6 +35,9 @@ double number(const std::string& s, double fallback) {
 constexpr double kDeg = 3.14159265358979323846 / 180;
 // The distance, map units at a `wait` of 1, a falling light's value is matched at.
 constexpr double kMatchUnits = 128;
+constexpr double kMatchLeast = 16, kMatchMost = 512;  // units: a target's, for one of no fall-off
+constexpr double kMostLight = 255;                    // what a lightmap holds
+constexpr double kSpotSizeM = 0.1;                    // m: how big an aimed light is
 // A bake light's near limit (bake::Light::core) as a share of half its reach: 1 / sqrt(2) puts its
 // light at the wall it stands on at three times its light at half its reach, where the classic's
 // straight fall-off has two.
@@ -97,7 +100,22 @@ std::vector<LightEntity> light_entities(const Map& map) {
       // The value at kMatchUnits / wait units, matched there by an inverse square: the strength a
       // metre off, value / 128 times that distance squared, over the straight one's
       // (value / 256 times its half reach squared, value^3 kUnitM^2 / 1024).
-      const double at = kMatchUnits / (falloff == kNone ? 1 : wait);
+      double at = kMatchUnits / wait;
+      if (falloff == kNone) {
+        l.value = std::min(l.value, kMostLight);
+        at = kMatchUnits;
+        if (const auto t = named.find(e.get("target")); t != named.end()) {
+          double d2 = 0;
+          for (size_t k = 0; k < 3; ++k) d2 += (t->second[k] - o[k]) * (t->second[k] - o[k]);
+          at = std::clamp(std::sqrt(d2), kMatchLeast, kMatchMost);
+        }
+      }
+      l.match_m = at * kUnitM;
+      // Level as far as its match with no fall-off; one brighter than a lightmap holds is white
+      // that much farther out.
+      l.near_m = falloff == kNone
+                     ? l.match_m
+                     : l.match_m * kCoreOfHalf * std::sqrt(std::max(l.value / kMostLight, 1.0));
       l.gain = 8 * at * at / (l.value * l.value);
       if (falloff == kInverse2Eased) l.soft_m = at * kUnitM;
       // Its window (1.5 reaches) ends where it gives what a straight light's does at the end of
@@ -155,11 +173,13 @@ bake::Light bake_light_of(const LightEntity& l, double strength) {
   // a torch on a wall lights it about as brightly as the classic's straight fall-off does there
   // (half again its brightest) and not a white blot; the strength grows to keep the match at half
   // the reach.
-  b.core = half * kCoreOfHalf;
-  const double at1 = l.value / 256.0 * (half * half + b.core * b.core) * l.gain * strength;
+  b.core = l.near_m > 0 ? l.near_m : half * kCoreOfHalf;
+  const double match = l.match_m > 0 ? l.match_m : half, near = std::min(b.core, match);
+  const double at1 =
+      l.value / (l.match_m > 0 ? 128.0 : 256.0) * (match * match + near * near) * strength;
   for (int k = 0; k < 3; ++k) b.colour[k] = l.colour[k] * at1;
   b.reach = l.reach * 1.5;
-  b.radius = std::max(0.2, l.soft_m);
+  b.radius = std::max(l.spot ? kSpotSizeM : 0.2, l.soft_m);
   if (l.spot) {
     b.kind = bake::LightKind::spot;
     for (int k = 0; k < 3; ++k) b.dir[k] = l.dir[k];

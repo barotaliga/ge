@@ -56,6 +56,7 @@ size_t sort_scene_lights(Scene& scene, bool hand, bool accents) {
     for (int k = 0; k < 3; ++k) a.pos[k] = l.home[k] = l.pos[k];
     a.reach = l.reach;
     a.fixture = l.flame || l.fire != Fire::none || l.globe || l.panel || l.fitted;
+    a.aimed = l.spot;
     at.push_back(a);
   }
   const std::vector<SourcedLight> sorted = sort_lights(scene.map, at, glows);
