@@ -74,12 +74,14 @@ TEST(the_guns_the_files_hold_are_held_models_by_weapon_number_and_a_barrel_has_i
   CHECK(guns[size_t(gc::kQ3Railgun)].frames.empty());
   if (mg.frames.size() != size_t(cl::kQ3BarrelTurns)) return;
   // The gun stands still as its barrel goes round; half a turn brings the barrel to its other side.
-  const size_t n = sg.frames[0].positions.size();
+  // (The files' own corners come first, the gun's and then the barrel's, the edges' strips after.)
+  const size_t n = size_t(mo::sample_model().vertex_count()) * 3;
+  CHECK(sg.frames[0].positions.size() > n);
   bool still = true, round = true;
   const auto& rest = mg.frames[0].positions;
   const auto& half = mg.frames[size_t(cl::kQ3BarrelTurns / 2)].positions;
   for (size_t k = 0; k < n; ++k) still = still && near(rest[k], half[k], 1e-5);
-  for (size_t v = n / 3; v < rest.size() / 3; ++v)
+  for (size_t v = n / 3; v < 2 * n / 3; ++v)
     round = round && near(rest[v * 3], -half[v * 3]) && near(rest[v * 3 + 1], -half[v * 3 + 1]) &&
             near(rest[v * 3 + 2], half[v * 3 + 2]);
   CHECK(still);
