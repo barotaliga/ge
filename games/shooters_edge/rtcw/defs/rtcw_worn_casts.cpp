@@ -56,7 +56,7 @@ constexpr Stands kStands[] = {
     {"q2", "monster_infantry", Who::kEliteGuard},
     {"q2", "monster_gunner", Who::kBlackGuard},
     {"q2", "monster_chick", Who::kVenom},
-    {"q2", "monster_infantry", Who::kZombie},
+    {"q2", "monster_soldier_light", Who::kZombie},
     {"q2", "monster_parasite", Who::kWarriorZombie},
     {"q2", "monster_mutant", Who::kLoper},
     {"q2", "monster_gladiator", Who::kProtosoldier},
