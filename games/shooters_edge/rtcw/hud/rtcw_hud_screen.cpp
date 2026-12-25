@@ -189,6 +189,7 @@ void draw_crosshair(const RtcwHudInput& in, RtcwHudOps& out) {
       (uint32_t(ps.weapons[0]) >> uint32_t(gc::kRtcwWeaponSniperrifle) & 1U) != 0;
   if (weapon == gc::kRtcwWeaponMauser && has_scope) return;
   if (in.on.crosshair == 0 || leaning || in.paused) return;
+  if (!ally && rtcw_put_lent_mark(in, tint, out)) return;
   // It opens to three times its size as the aim strays.
   const float size = in.on.crosshair_size * (1 + float(ps.aim_spread) / 255 * 2);
   const RtcwRect at{in.on.crosshair_x + (kField.w - size) / 2,
@@ -320,6 +321,17 @@ void draw_cover(const RtcwHudInput& in, RtcwHudOps& out) {
 }
 
 }  // namespace
+
+bool rtcw_put_lent_mark(const RtcwHudInput& in, const RtcwTint& tint, RtcwHudOps& out) {
+  if (in.mark == nullptr) return false;
+  const float share = in.on.crosshair_size / RtcwHudSwitches{}.crosshair_size;
+  const float w = in.mark->w * share, h = in.mark->h * share;
+  put_picture(
+      out, {in.on.crosshair_x + (kField.w - w) / 2, in.on.crosshair_y + (kField.h - h) / 2, w, h},
+      in.mark->name, tint);
+  out.back().square = true;
+  return true;
+}
 
 RtcwTint rtcw_crosshair_health(const gc::RtcwPlayerState& ps, float alpha) {
   return health_tint(ps, alpha);

@@ -1,6 +1,7 @@
 // RETURN TO CASTLE WOLFENSTEIN HEARD AS ANOTHER CLASSIC GAME (classic remix's `cr_sounds` q1, q2 or
 // q3): which sound of that game plays the part of one of this game's. The announcer of Quake III
-// Arena (`cr_announcer q3`) is told how a match stands from here too.
+// Arena (`cr_announcer q3`) is told how a match stands from here too, and its medals, blood on the
+// view and hit beep how the player fares (`cr_awards`, `cr_hurt`, `cr_hitsound`).
 //
 //   rtcw_heard_as("misc/am_pkup.wav", "q1")            // "weapons/lock4.wav"
 //   rtcw_heard_as("player/multi/pain25_1.wav", "q2")   // "player/male/pain25_1.wav"
@@ -15,7 +16,7 @@
 // ge:summary Return to Castle Wolfenstein's match sounds paired with the older games',
 // ge:summary for cr_sounds
 // ge:keywords rtcw remix cr_sounds sound-swap rtcw_heard_as pickup-sound pain-sound footsteps
-// ge:keywords cr_announcer rtcw_voice_standing count-down time-limit
+// ge:keywords cr_announcer rtcw_voice_standing count-down time-limit cr_hurt cr_hitsound cr_awards
 // ge:skill audio classic
 // ge:test tests/rtcw_heard_as_test.cpp
 #pragma once
@@ -33,8 +34,8 @@ struct VoiceStanding;
 // "" where that game makes none, `name` where nothing is paired with it.
 std::string_view rtcw_heard_as(std::string_view name, std::string_view game);
 
-// How the match of the frame `s` stands for the player it follows, for another game's announcer.
-// False when `s` is no match of this game's.
+// How the frame `s` stands for the player it follows, for another game's announcer and the rest: a
+// match whole, the campaign only his own blows and hits. False when `s` is no frame of this game's.
 bool rtcw_voice_standing(const DemoState& s, VoiceStanding& out);
 
 }  // namespace shooters_edge::client

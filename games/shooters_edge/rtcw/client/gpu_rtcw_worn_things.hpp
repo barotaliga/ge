@@ -23,6 +23,8 @@
 // - **Its men** (`cr_player`, rtcw_worn_figure.hpp) are read too, each in his own dress, in red
 //   and in blue: Quake's by its shirt's and trousers' colours, the others by the skins their
 //   packs hold for a side (Quake II's demo holds none: his own dress stands in).
+// - **Its monsters** (`cr_monsters`) are read when the level names their models, and what they send
+//   with them.
 // - **Its materials** are its own scripts' (`rtcw_worn_materials`), over this game's by name;
 //   the scene keeps each under its name, so what another thing is drawn with after finds it there.
 //
@@ -88,6 +90,11 @@ class RtcwWornThings {
   // the packs open hold nothing of the game worn.
   const RtcwWornThing* find(const ge::classic::RtcwWorn* worn, int32_t weapon) const;
   const std::deque<RtcwWornFigure>& figures() const { return figures_; }
+  // An older game's monster and what it sends (defs/rtcw_worn_casts.hpp), for those whose model is
+  // among the level's `models`; null: not read, or the packs lack it.
+  const RtcwWornModel* guest(int32_t guest) const;
+  const RtcwWornModel* guest_shot(int32_t damage_flags) const;
+  const std::map<std::pair<std::string, int>, RtcwWornModel>& guests() const { return guests_; }
   // The figure of that folder's name (`q1`, `male`, `sarge`); null when it was not read.
   const RtcwWornFigure* figure(std::string_view folder) const;
 
@@ -95,6 +102,7 @@ class RtcwWornThings {
   void read_whole(const ThingsRead& r, const RtcwWornMan& man);
   void read_parts(const ThingsRead& r, const RtcwWornMan& man);
   void read_model(const ThingsRead& r, const std::string& name, RtcwWornModel& out, int skin = 0);
+  void read_guests(const ThingsRead& r);
   void read_items(const ThingsRead& r, std::string_view id);
   void read_joined(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
   void read_glow(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
@@ -104,6 +112,7 @@ class RtcwWornThings {
   std::deque<RtcwWornFigure> figures_;
   std::deque<RtcwWornThing> things_;  // stands still: what is drawn keeps their addresses
   std::map<std::pair<std::string, int>, RtcwWornModel> items_;     // by file and skin
+  std::map<std::pair<std::string, int>, RtcwWornModel> guests_;    // so too
   std::map<std::string, ge::assets::Image, std::less<>> painted_;  // by material's key
   ge::brush::app::PictureSource source_;
 };

@@ -29,6 +29,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_match_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
@@ -168,6 +169,8 @@ int32_t listed_sound(DemoState& s, std::string_view name) {
 // the shared list; 0: none.
 int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
   constexpr int32_t kUnarmed = 4;  // added to the side of a stick only laid down
+  // What an older game's monster sends flies without a sound.
+  if (gc::rtcw_guest_sender(e.damage_flags) != nullptr) return 0;
   if (const RtcwWornLook* worn = worn_by(p, e)) return listed_sound(s, worn->flight);
   const int32_t weapon = weapon_of(p.release, e.weapon);
   std::string_view name = rtcw_weapon_sounds(weapon).flight;
@@ -562,6 +565,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
 
   // The watched player is in no snapshot: an entity is made of their state.
   const Player& ps = shot.player;
+  rtcw_own_fight_state(p.fight, ps, p.release);
   if (p.own_client != ps.client || p.keep.old_event_sequence > ps.event_sequence) {
     p.own = {};
     p.keep = {};
@@ -622,6 +626,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->taken_item = p.taken_item;
   view->music = p.music;
   view->pages = p.pages;
+  view->fight = p.fight;
   view->map = p.map;
   p.fade.at(p.time_ms);  // the next turn starts from the fog seen now
   view->fade = p.fade;

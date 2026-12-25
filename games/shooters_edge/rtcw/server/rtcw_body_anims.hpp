@@ -76,6 +76,7 @@ struct RtcwBodyAnims {
   ge::core::Rng rng = ge::core::make_rng(1);
   std::vector<RtcwAnimSound> sounds;  // the game plays and clears them
   std::vector<std::string> faults;
+  std::array<bool, kRtcwAnimBodies> hushed{};  // the sounds of its clips are not heard
 };
 
 // The client in `slot` wears `figure` from now on, its conditions cleared; false when the figure
