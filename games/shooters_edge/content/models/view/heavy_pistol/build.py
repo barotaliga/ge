@@ -94,12 +94,11 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     # The left hand under the hinge, its palm up.
     rest = (0, 0.150, -0.016)
     kit.anchor("support", rest)
-    kit.hand("l", centre=rest, axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.022, holds="support",
-             index_curl=1.0, grip="cradle")
+    kit.hand("l", centre=rest, axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.022, holds="support", grip="cradle")
     still = ((0, 0, 0), (0, 0, 0))
     step = math.pi / 3
     kit.clip("fire", {
@@ -117,7 +116,7 @@ def hold(kit):
     at = (-0.010, 0.112 + y * c - z * d, -0.010 + y * d + z * c)
     rounds.smith(kit, "heavy").reload(rest, [
         {"part": "rounds", "takes": True, "at": at, "way": (-0.012, -0.090, 0.0),
-         "turn": (0.4, 0.0, 0.2)}], tilt=((0.02, 0.02, 0.05), (0.36, 0.30, 0.0)),
+         "turn": (0.35, 0.31, 0.0)}], tilt=((0.02, 0.02, 0.05), (0.36, 0.30, 0.0)),
         opens={"barrel": ((0, 0, 0), (down, 0, 0))})
 
 

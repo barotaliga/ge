@@ -69,10 +69,10 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     kit.anchor("support", (0, 0.205, BORE_Z - 0.032), parent="barrels")
     kit.hand("l", centre=(0, 0.205, BORE_Z - 0.032), axis=(0, 1, 0), knuckles=(0.7, 0, -0.7),
-             grip_r=0.026, holds="support", index_curl=0.95, grip="cradle")
+             grip_r=0.026, holds="support", grip="cradle")
     still = ((0, 0, 0), (0, 0, 0))
     kit.clip("fire", {
         "body": [(0.00, *still), (0.05, (0, -0.016, 0.006), (0.07, 0, 0)), (0.18, *still),
@@ -83,7 +83,7 @@ def hold(kit):
     # Broken open, the spent pair drawn out, a fresh pair pushed home.
     forge.Forge(kit, "shells").reload((0, 0.205, BORE_Z - 0.032), [
         {"part": "loads", "takes": True, "at": (0.000, 0.036, BORE_Z + 0.004),
-         "way": (-0.055, -0.045, 0.000), "turn": (1.05, 0.35, -0.35)}],
+         "way": (-0.055, -0.045, 0.000), "turn": (0.35, 0.31, 0.0)}],
         tilt=((0.01, 0.055, -0.015), (0.20, 0.10, 0.0)),
         opens={"barrels": ((0, 0, 0), (-0.52, 0, 0))}, far=(-0.17, 0.02, -0.34))
 

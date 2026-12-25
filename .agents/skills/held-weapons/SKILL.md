@@ -130,12 +130,14 @@ hides them.
 - **The same hands everywhere.** One glove, cuff, sleeve and size, the left the right's mirror
   (built as the right at the mirror place, then mirrored). Never give a weapon its own hand. A
   builder only says where each holds: `kit.hand(side, centre, axis, knuckles, grip_r,
-  index_curl, holds, pole, turn_range, grip)`.
+  holds, pole, turn_range, grip)`.
   - **The hand settles itself.** At `finish` the kit tries every turn about the grip's axis
     within `turn_range` of `knuckles`, and every obliquity its `grip` allows, and keeps the hold
-    whose arm is most natural from its shoulder; then it builds the hand there. `knuckles` is a
+    whose arm is most natural from its shoulder; then it closes the hand there. `knuckles` is a
     starting guess, not the answer. The kit prints the hold it chose.
-  - **`grip="power"`** for a handle, a haft or a pistol grip: it crosses the palm at about 70
+  - **`grip="pistol"`** for the grip `forge.grip` makes: the fork of the thumb high behind it, the
+    forefinger on the trigger, the thumb forward along the body.
+  - **`grip="power"`** for a handle or a haft: it crosses the palm at about 70
     degrees to the forearm (the wrist toward the little finger's end). **`grip="cradle"`** for a
     fore-end or a pump: it lies along the palm at 30 to 60. A right-angle crossing forces the wrist
     toward the little finger by 25 degrees or more on every arm.
@@ -143,8 +145,18 @@ hides them.
   - `knuckles` is the side the knuckles are on. A right hand on a pistol grip has them on the
     right (+X); a left hand under a fore-end has them bottom-right (0.7, 0, -0.7), with the
     fingers up the right side and the thumb along the left.
-  - `index_curl` below 1 hooks the index onto a trigger (about 0.5).
+  - **It touches what it holds.** `held_hand.close_on` presses the palm on the weapon's own
+    surface and bends each finger joint by joint until it meets it, so a new shape of grip needs no
+    numbers. A finger that finds a guard or a pouch in its way stays straight: move the hold.
   - `holds` is the part it rides (a pump).
+- **The hand is five files**, the first two in the hand's own frame (cm, the wrist at the origin, +Y the
+  fingers, +Z its back): `hand_pose.py` (bones, how joints share a bend, closing on a surface),
+  `hand_sculpt.py` (the gloved shape as a distance field, and its leather: seams, folds, wear),
+  `arm_sculpt.py` (the bracer and the sleeve, each in its own bone's frame; the game draws them as
+  tubes with rings where an edge is) and `held_hand.py` (where they stand, the 1,900-triangle game
+  mesh of a hand, and the bake of the fine sculpts onto it), and `hand_carry.py` (what the left hand
+  brings in a reload: the grasp, the finger bones, the part carried). A change there owes a bake of
+  every weapon. In the centred view the forearm shows more than the hand: look at both.
 - **The arm** is three rigid nodes, `hand_<s>_upper` under a `torso`, `_fore` under it, and
   `hand_<s>` under that. They join at the SHOULDER (fixed from the eye: `kShoulderM`), the ELBOW
   and the WRIST, each with a rounded cap.
@@ -160,8 +172,9 @@ hides them.
 
   Every frame of every clip the kit's IK tries the elbow's whole circle and keeps the place inside
   the ranges with the most natural arm: the wrist near straight, the elbow about 35 degrees out
-  from straight down, the forearm not wrung, the upper arm not raised. A small pull toward the
-  last frame's choice keeps a clip from jumping. The ranges reach the builders through the
+  from straight down, the forearm not wrung, the upper arm not raised. A clip's elbow is chosen over
+  all its frames at once (`_elbow_path`: a quick turn costs more than a slow one), so it swings and
+  never jumps. The ranges reach the builders through the
   `se_view` data set, and the kit's angle code repeats `arm_angles` to search with.
 - **Read the arm** in the kit's rest line ("elbow 60 deg bent pointing 35 (0 down, 90 out), wrist
   ..."), in the lab's ARMS table (each joint at rest, its least and most over the clips) and its
@@ -202,15 +215,18 @@ between, and the hand plays `fire` from its start on each shot.
   weapon has been still for 0.8 s after a shot (`view/hand.cpp:step_reload`), and a shot or a switch
   ends it at once. Tilt the weapon to the eye, bring what it is fed with in the left hand, end at rest.
 - **A hand off its grip is seen from every side**: look at each trip from the eye (a still at the
-  hand's nearest point), not only the hold. What it brings sits inside the fist, not beside it
-  (`at` and `seat`), and `kit.carried` bakes the hand and the spares away from the weapon, or they
+  hand's nearest point), not only the hold. The hand closes on what it brings by itself
+  (`hand_carry._Grasp`): a trip's `at` and `turn` say from which side it comes, and the build prints how
+  far it moved from there and how far off the grasp is (over about 3: look; a wrong side is the
+  usual reason, so change `turn`). Alike parts share one grasp (`"like": "spare0"`). And `kit.carried` bakes the hand and the spares away from the weapon, or they
   wear the shade of what they lay against at rest.
 - **An arm that lets go is spared by the kit** (`_spare_arm`): while a hand holds an anchor away from
   the weapon, the kit turns that hand frame by frame, smoothed, until its arm is in range. If the
   report still names an arm, move the port or the tilt.
-- **Small numbers.** About the shoulder, 0.2 rad is a big move on screen; the axe's strike is -0.21
-  down and 0.25 across. Aim the strike at the tip table: low in front, just off the centre (the
-  axe lands at 0.29, 0.58).
+- **Small numbers.** About the shoulder, 0.2 rad is a big move on screen; the axe's strike is -0.34
+  down and 0.46 across. Aim the strike at the tip table: low in front, left of the centre. A weapon
+  that rests low (the axe's hand is under the picture) must be raised into view first, and the
+  shoulder let down and back, or the sleeve's cut end shows in the corner.
 - The placement's kick (`WeaponLook::kick`) already throws the weapon back and up; a fire clip adds
   the mechanism (a pump racked, barrels turning, a drum, a hammer).
 
