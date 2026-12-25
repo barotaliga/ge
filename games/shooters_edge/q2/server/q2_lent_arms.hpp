@@ -34,6 +34,7 @@
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/lent_things.hpp"
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_item_table.hpp"
 #include "shooters_edge/q2/defs/q2_weapon_table.hpp"
@@ -75,6 +76,9 @@ inline const SqLentArm* sq_lent_arm(const SqLent* lent, int w) {
   const SqLentArm& a = lent->arms[static_cast<size_t>(w)];
   return a.row != nullptr ? &a : nullptr;
 }
+// The name an end of lent weapon `w`'s shot is told by (classic/told_shot.hpp); empty: weapon `w`
+// is the game's own, or its lender gives it no number, and the game's own effect stands.
+std::string sq_lent_told(const SqLent* lent, int w, ge::classic::ShotEnd end);
 // The shots of step `step` (from 0) of a fire run.
 constexpr int sq_lent_shots(const SqLentArm& a, int step) {
   const auto before = [&a](int n) { return (n * a.rounds + a.run - 1) / a.run; };

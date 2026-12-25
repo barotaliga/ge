@@ -17,6 +17,7 @@
 #include <string_view>
 
 #include "shooters_edge/q1/defs/q1_arms.hpp"
+#include "shooters_edge/q1/defs/q1_shots.hpp"
 #include "shooters_edge/q1/server/rules_variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
@@ -179,8 +180,38 @@ bool carried_and_loaded(A& q, float w) {
 
 }  // namespace
 
-// A hitscan line from `from` along v_forward with a spread, `reach` long, per pellet.
-void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float spread, float reach) {
+namespace {
+
+// The words of a weapon's row that name its hits (profiles/arsenal.hpp's `weapon_text`).
+constexpr float kFaceAhead = 32;  // units past a burst missile its wall is looked for
+constexpr float kToldWall = 19, kToldFlesh = 20, kToldBurst = 21;
+
+// The named effect weapon `w`'s row tells its hits of `end` by; 0: they are told as Quake's own.
+float told_by_row(A& q, float w, float end) {
+  if (w == 0 || !on(q.g(g_arsenal_by_row))) return 0;
+  const int32_t name = weapon_word(q, w, end);
+  return q.is(name, "") ? 0 : q.particleeffectnum(name);
+}
+
+// Where weapon `w`'s line ended, on a body or a wall (the trace just made).
+void line_ended(A& q, float w, float count, bool bleeds) {
+  const Vec3 at = q.gv(q.L.g.trace_endpos);
+  if (const float told = told_by_row(q, w, bleeds ? kToldFlesh : kToldWall); told > 0) {
+    q.pointparticles(told, at, q.gv(q.L.g.trace_plane_normal), 1);  // facing off what it struck
+#if defined(SE_RULES_CAMPAIGN)
+    if (!bleeds) sq_note_impact(q, q.self(), at);  // Quake II's monsters may hear where it landed
+#endif
+    return;
+  }
+  effect_impact(q, at, count, bleeds ? 1.0f : 0.0f);
+}
+
+}  // namespace
+
+// A hitscan line from `from` along v_forward with a spread, `reach` long, per pellet, of weapon
+// `w` (0: a monster's).
+void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float spread, float reach,
+                       float w) {
   const int32_t me = q.self();
   int32_t struck = q.world();
   float summed = 0;
@@ -194,7 +225,7 @@ void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float sprea
     if (q.gf(q.L.g.trace_fraction) < 1) {
       const int32_t hit = q.gi(q.L.g.trace_ent);
       if (on(q.f(hit, q.L.f.takedamage))) {
-        effect_impact(q, q.gv(q.L.g.trace_endpos), 1, 1);
+        line_ended(q, w, 1, true);
         if (!pellets_as_one_blow()) {
           q.set_i(q.gi(q.L.g.trace_ent), f_deathtype, q.s(s_shot));
           damage(q, q.gi(q.L.g.trace_ent), me, me, points);
@@ -209,7 +240,7 @@ void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float sprea
           summed = summed + points;
         }
       } else {
-        effect_impact(q, q.gv(q.L.g.trace_endpos), 1, 0);
+        line_ended(q, w, 1, false);
       }
     }
   }
@@ -217,10 +248,10 @@ void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float sprea
 }
 
 // The same from the eye.
-void fire_pellets_far(A& q, float pellets, float points, float spread, float reach) {
+void fire_pellets_far(A& q, float pellets, float points, float spread, float reach, float w) {
   const int32_t me = q.self();
   fire_pellets_from(q, q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs), pellets, points, spread,
-                    reach);
+                    reach, w);
 }
 
 namespace {
@@ -238,10 +269,10 @@ void fire_blade(A& q, float w) {
     } else {
       damage(q, q.gi(q.L.g.trace_ent), me, me, weapon_number(q, w, 5));
     }
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 1);
+    line_ended(q, w, 3, true);
   } else {
     weapon_sound(q, me, w, 13);
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 0);
+    line_ended(q, w, 3, false);
   }
 }
 
@@ -299,6 +330,16 @@ void fire_spike(A& q, float w) {
   q.set_i(m, q.L.f.touch, q.fn(fn_spike_touch));
 }
 
+// Which way `self`'s blast at `at` faces: off the wall just ahead of it, or up when it went off by
+// its clock; nowhere (0) on a body.
+Vec3 burst_facing(A& q, Vec3 at, int32_t spare) {
+  if (spare != q.world() && on(q.f(spare, q.L.f.takedamage))) return {};
+  const Vec3 flies = q.normalize(q.v(q.self(), q.L.f.velocity));
+  if (same_vec(flies, {0, 0, 0})) return {0, 0, 1};
+  q.traceline(at, at + flies * kFaceAhead, 1, q.self());
+  return q.gf(q.L.g.trace_fraction) < 1 ? q.gv(q.L.g.trace_plane_normal) : Vec3{0, 0, 1};
+}
+
 // A missile's blast where it is: its row's splash to everything near but `spare`, its sound.
 void blast_at(A& q, int32_t spare) {
   const int32_t me = q.self();
@@ -309,7 +350,11 @@ void blast_at(A& q, int32_t spare) {
 #if defined(SE_RULES_CAMPAIGN)
   sq_note_impact(q, me, q.v(me, q.L.f.origin));  // Quake II's monsters may hear where it blew
 #endif
-  effect_explosion(q, q.v(q.self(), q.L.f.origin));
+  const Vec3 at = q.v(me, q.L.f.origin);
+  if (const float told = told_by_row(q, q.f(me, q.L.f.weapon), kToldBurst); told > 0)
+    q.pointparticles(told, at, burst_facing(q, at, spare), 1);
+  else
+    effect_explosion(q, at);
   q.remove(q.self());
 }
 
@@ -493,7 +538,8 @@ void rocket_touch(A& q) {
   if (on(q.f(q.other(), q.L.f.takedamage))) {
     q.set_i(q.other(), f_deathtype, q.s(s_blown_apart));
     const bool drawn = quake_rules(q) && !on(q.g(g_arsenal_by_row));
-    const float hit = drawn ? 100 + 20 * q.random() : weapon_number(q, q.f(me, q.L.f.weapon), 5);
+    const float hit =
+        drawn ? gc::q1_rocket_hit(q.random()) : weapon_number(q, q.f(me, q.L.f.weapon), 5);
     damage(q, q.other(), me, q.i(me, q.L.f.owner), hit);
   }
   // Back the blast off the wall so its centre is in the open.
@@ -524,84 +570,55 @@ namespace {
 // lines, the quad heard, and the switch to the best weapon when the held one runs dry
 // (porting/shooters-edge/qw-dm-rules.md § 16, 17).
 
-// The blade's cut, from 16 above the origin along the view at the moment it lands.
-void quake_blade(A& q) {
-  const int32_t me = q.self();
-  q.makevectors(q.v(me, q.L.f.v_angle));
-  const Vec3 from = q.v(me, q.L.f.origin) + Vec3{0, 0, gc::kQ1EyeLift};
-  q.traceline(from, from + q.v_forward() * gc::kQ1AxeReach, kLagged, me);
-  if (q.gf(q.L.g.trace_fraction) == 1) return;
-  const int32_t hit = q.gi(q.L.g.trace_ent);
-  if (on(q.f(hit, q.L.f.takedamage))) {
-    q.set_i(hit, f_deathtype, q.s(s_cut_down));
-    const float dm = q.deathmatch();
-    damage(q, hit, me, me, ((dm == 4) | (dm == 5)) ? 75.0f : gc::kQ1AxeDamage);
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 1);
-  } else {
+using Axes = gc::ShotAxes<Vec3>;
+
+// The aim as the view's axes stand (`makevectors` made them).
+Axes aim_of(A& q) { return {q.v_forward(), q.v_right(), q.v_up()}; }
+
+// These rules' world as a host of Quake's shots (q1/defs/q1_shots.hpp).
+struct Shots {
+  A& q;
+  int32_t me = q.self();
+
+  struct Met {
+    float fraction = 1;
+    int32_t ent = 0;
+    Vec3 end{};
+  };
+  Met line(Vec3 from, Vec3 to) {
+    q.traceline(from, to, kLagged, me);
+    return {q.gf(q.L.g.trace_fraction), q.gi(q.L.g.trace_ent), q.gv(q.L.g.trace_endpos)};
+  }
+  static bool clear(const Met& m) { return m.fraction == 1; }
+  int body(const Met& m) const { return on(q.f(m.ent, q.L.f.takedamage)) ? m.ent : -1; }
+  float crandom() { return SE_RULES_NS::crandom(q); }
+  void pellet(const Met& m, bool harmed) { effect_impact(q, m.end, 1, harmed ? 1.0f : 0.0f); }
+  void blow(int32_t body, const Met&, Vec3, float points) {
+    q.set_i(body, f_deathtype, q.s(s_shot));
+    damage(q, body, me, me, points);
+  }
+  void strike(gc::Q1Strike by, const Met& m, int32_t body, Vec3, float points) {
+    if (by == gc::Q1Strike::lightning) {
+      effect_impact(q, m.end, 3, 1);
+      q.set_i(body, f_deathtype, q.s(s_shafted));
+      damage(q, body, me, me, points);
+      return;
+    }
+    q.set_i(body, f_deathtype, q.s(s_cut_down));
+    const float dm = q.deathmatch();  // modes 4 and 5 cut deeper
+    damage(q, body, me, me, ((dm == 4) | (dm == 5)) ? 75.0f : points);
+    effect_impact(q, m.end, 3, 1);
+  }
+  void rings(const Met& m) {
     weapon_sound(q, me, kWBlade, 13);
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 0);
+    effect_impact(q, m.end, 3, 0);
   }
-}
-
-// A pellet blast from the gun, 10 ahead at chest height, with its own spread across and up, its
-// pellets summed per target in a row.
-void quake_pellets(A& q, float pellets, float across, float up) {
-  const int32_t me = q.self();
-  const Vec3 out = q.v(me, q.L.f.origin) + q.v_forward() * gc::kQ1PelletForward;
-  const Vec3 from{out.x, out.y, q.v(me, q.L.f.origin).z + gc::kQ1PelletLift};
-  int32_t struck = q.world();
-  float summed = 0;
-  for (int i = 0; static_cast<float>(i) < pellets; i++) {
-    const float r1 = crandom(q);
-    const float r2 = crandom(q);
-    const Vec3 dir = q.v_forward() + q.v_right() * (r1 * across) + q.v_up() * (r2 * up);
-    q.traceline(from, from + dir * gc::kQ1PelletReach, kLagged, me);
-    if (q.gf(q.L.g.trace_fraction) == 1) continue;
-    const int32_t hit = q.gi(q.L.g.trace_ent);
-    if (!on(q.f(hit, q.L.f.takedamage))) {
-      effect_impact(q, q.gv(q.L.g.trace_endpos), 1, 0);
-      continue;
-    }
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 1, 1);
-    if (hit != struck) {
-      if (summed > 0) damage(q, struck, me, me, summed);
-      struck = hit;
-      q.set_i(struck, f_deathtype, q.s(s_shot));
-      summed = 0;
-    }
-    summed = summed + gc::kQ1PelletDamage;
+  Vec3 wall(Vec3 from, Vec3 to) {
+    q.traceline(from, to, 1, me);
+    return q.gv(q.L.g.trace_endpos);
   }
-  if (summed > 0) damage(q, struck, me, me, summed);
-}
-
-// The arc gun's beam from 16 above the origin to the first wall 600 away; its damage along a
-// centre line and two side lines, 30 to each thing they meet once.
-void quake_arc(A& q) {
-  const int32_t me = q.self();
-  const Vec3 from = q.v(me, q.L.f.origin) + Vec3{0, 0, gc::kQ1EyeLift};
-  q.traceline(from, from + q.v_forward() * gc::kQ1BeamReach, 1, me);
-  const Vec3 end = q.gv(q.L.g.trace_endpos);
-  effect_beam(q, from, end);
-  const Vec3 to = end + q.v_forward() * 4;
-  // The side lines stand off by the beam's own length times 16, across it in the plane: so far
-  // off on a long beam that only the centre line meets anything there.
-  const Vec3 d = to - from;
-  const Vec3 side{-d.y * 16, d.x * 16, 0};
-  int32_t met[3] = {0, 0, 0};
-  const Vec3 offsets[3] = {{0, 0, 0}, side, Vec3{0, 0, 0} - side};
-  for (int line = 0; line < 3; line++) {
-    q.traceline(from + offsets[line], to + offsets[line], kLagged, me);
-    const int32_t hit = q.gi(q.L.g.trace_ent);
-    if ((hit == 0) | !on(q.f(hit, q.L.f.takedamage))) continue;
-    bool seen = false;
-    for (int i = 0; i < line; i++) seen = seen | (met[i] == hit);
-    if (seen) continue;
-    met[line] = hit;
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 1);
-    q.set_i(hit, f_deathtype, q.s(s_shafted));
-    damage(q, hit, me, me, gc::kQ1BeamDamage);
-  }
-}
+  void beam(Vec3 from, Vec3 to) { effect_beam(q, from, to); }
+};
 
 // The arc gun under water: every cell let go at once round the firer, or in modes 4 and 5 one
 // time in two the firer alone killed.
@@ -636,7 +653,11 @@ void quake_weapon_frame(A& q) {
   const int32_t me = q.self();
   if ((q.f(me, f_blade_at) != 0) & (q.time() >= q.f(me, f_blade_at))) {
     q.set_f(me, f_blade_at, 0);
-    if (q.f(me, q.L.f.deadflag) == kDeadNo) quake_blade(q);
+    if (q.f(me, q.L.f.deadflag) == kDeadNo) {
+      q.makevectors(q.v(me, q.L.f.v_angle));
+      Shots cut{q};
+      gc::q1_axe(cut, q.v(me, q.L.f.origin), aim_of(q));
+    }
   }
   if (q.f(me, q.L.f.button0) == 0) {
     q.set_f(me, f_beam_held, 0);
@@ -670,17 +691,20 @@ void quake_weapon_frame(A& q) {
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
   quake_fire_frames(q, w, true);
   quake_quad_heard(q);
+  Shots shots{q};
+  const Vec3 origin = q.v(me, q.L.f.origin);
+  const Axes aim = aim_of(q);
   if (w == kWBlade) {
     weapon_sound(q, me, w, 11);
     q.set_f(me, f_blade_at, q.time() + gc::kQ1AxeDelay);
   } else if ((w == kWScatter) | ((w == kWDouble) & single)) {
     ammo_spend(q, w, 1);
     weapon_sound(q, me, kWScatter, 11);
-    quake_pellets(q, gc::kQ1ShotgunPellets, gc::kQ1ShotgunAcross, gc::kQ1ShotgunUp);
+    gc::q1_pellets(shots, origin, aim, false);
   } else if (w == kWDouble) {
     ammo_spend(q, w, 2);
     weapon_sound(q, me, w, 11);
-    quake_pellets(q, gc::kQ1SuperPellets, gc::kQ1SuperAcross, gc::kQ1SuperUp);
+    gc::q1_pellets(shots, origin, aim, true);
   } else if ((w == kWSpiker) | (w == kWHeavySpiker)) {
     const bool heavy = (w == kWHeavySpiker) & !single;
     ammo_spend(q, w, heavy ? 2.0f : 1.0f);
@@ -689,13 +713,9 @@ void quake_weapon_frame(A& q) {
     q.set_i(m, q.L.f.classname, q.s(s_spike));
     q.set_f(m, f_dmg, heavy ? gc::kQ1SuperSpikeDamage : gc::kQ1SpikeDamage);
     q.set_i(m, q.L.f.touch, q.fn(fn_spike_touch));
-    Vec3 at = q.v(me, q.L.f.origin) + Vec3{0, 0, gc::kQ1EyeLift};
-    if (!heavy) {  // the spiker's barrels, right then left
-      const float side = q.f(me, f_nail_side) == 0 ? gc::kQ1NailSide : -gc::kQ1NailSide;
-      q.set_f(me, f_nail_side, q.f(me, f_nail_side) == 0 ? 1.0f : 0.0f);
-      at = at + q.v_right() * side;
-    }
-    q.setorigin(m, at);
+    const bool left = q.f(me, f_nail_side) != 0;
+    if (!heavy) q.set_f(me, f_nail_side, left ? 0.0f : 1.0f);
+    q.setorigin(m, gc::q1_nail_from(origin, aim, heavy, left));
   } else if (w == kWGrenades) {
     ammo_spend(q, w, 1);
     if (q.deathmatch() == 4) {  // mode 4: slower, and each shot costs the firer 10
@@ -705,24 +725,15 @@ void quake_weapon_frame(A& q) {
     }
     weapon_sound(q, me, w, 11);
     const int32_t m = fire_grenade(q, w);
-    Vec3 v = q.v_forward() * gc::kQ1GrenadeSpeed;
-    if (q.v(me, q.L.f.v_angle).x != 0) {
-      const float r1 = crandom(q);
-      const float r2 = crandom(q);
-      v = v + q.v_up() * gc::kQ1GrenadeLift + q.v_right() * (r1 * gc::kQ1GrenadeScatter) +
-          q.v_up() * (r2 * gc::kQ1GrenadeScatter);
-    } else {
-      v.z = gc::kQ1GrenadeLift;
-    }
+    const Vec3 v = gc::q1_grenade_throw(shots, aim, q.v(me, q.L.f.v_angle).x == 0);
     q.set_v(m, q.L.f.velocity, v);
     q.set_v(m, q.L.f.angles, q.vectoangles(v));
-    q.setorigin(m, q.v(me, q.L.f.origin));  // thrown from the player's middle, not the eye
+    q.setorigin(m, origin);  // thrown from the player's middle, not the eye
   } else if (w == kWRockets) {
     ammo_spend(q, w, 1);
     weapon_sound(q, me, w, 11);
     const int32_t m = fire_rocket(q, w);
-    q.setorigin(m, q.v(me, q.L.f.origin) + q.v_forward() * gc::kQ1RocketForward +
-                       Vec3{0, 0, gc::kQ1EyeLift});
+    q.setorigin(m, gc::q1_rocket_from(origin, aim));
   } else if (w == kWArc) {
     arc_started(q);
     if (q.f(me, q.L.f.waterlevel) > 1) {
@@ -730,7 +741,7 @@ void quake_weapon_frame(A& q) {
     } else {
       ammo_spend(q, w, 1);
       arc_hums(q, q.s(s_lhit_wav));
-      quake_arc(q);
+      gc::q1_lightning(shots, origin, aim);
     }
   }
   weapon_show(q);
@@ -843,7 +854,7 @@ void weapon_frame(A& q) {
     const float points = weapon_number(q, w, 5);
     const float spread = weapon_number(q, w, 6);
     const float reach = weapon_number(q, w, 7);
-    fire_pellets_far(q, n, points, spread, reach);
+    fire_pellets_far(q, n, points, spread, reach, w);
   } else if (q.is(fire, "spike")) {
     fire_spike(q, w);
   } else if (q.is(fire, "grenade")) {

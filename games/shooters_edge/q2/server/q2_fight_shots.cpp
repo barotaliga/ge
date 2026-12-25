@@ -7,6 +7,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_fight_test.cpp
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
+#include "shooters_edge/q2/server/q2_round_host.hpp"
 
 namespace shooters_edge::server {
 
@@ -14,106 +15,12 @@ using namespace detail::q2_fight;
 
 namespace detail::q2_fight {
 
+// One round of a weapon of ours or another game's, on this game's own terms.
 void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::ViewAxes& ax,
             float h, float v, int damage, int kick, int weapon) {
   const LagScope lag(s, slot);
-  const uint32_t me = 1u << slot;
-  Line l = shoot_line(s, origin, start, me);  // the shooter's own reach to the start
-  bool wet = false;
-  sh::Vec3f wet_from;
-  if (l.fraction >= 1) {
-    // The draws in a fixed order: operands of one expression are evaluated in an order the
-    // compiler picks, so two draws in one would differ from compiler to compiler.
-    const float across = crandom(s) * h;
-    const float up = crandom(s) * v;
-    const sh::Vec3f end = start + ax.forward * kRange + ax.right * across + ax.up * up;
-    l = shoot_line(s, start, end, me);
-    wet = wet_course(s, start, end, h, v, me, -1, l, wet_from);
-  }
-  if (l.player >= 0) {
-    hurt(s, l.player, slot, ax.forward, damage, kick, false, weapon);
-    effect(s, "te_blood", l.end, l.normal);
-  } else if (l.fraction < 1 && !l.sky) {
-    const bool body = monster_index(s, l.mover) >= 0;
-    // A wall that takes no blow rings out: a noise a monster with no enemy may hear.
-    if (!body && (l.mover < 0 || s.entities[size_t(l.mover)].health <= 0))
-      monster_noise(s, slot, l.end, true);
-    map_damage(s, l.mover, slot, damage, ax.forward, false, &l.end);
-    effect(s,
-           !body                       ? "te_gunshot"
-           : monster_green(s, l.mover) ? "te_greenblood"  // the gekk's green
-                                       : "te_blood",
-           l.end, l.normal);
-  }
-  if (wet) wet_bubbles(s, wet_from, l.end);
-}
-
-constexpr int32_t kLava = 8, kSlime = 16, kWater = 32;  // what a point holds (map_contents)
-constexpr int32_t kLiquids = kWater | kSlime | kLava;
-
-bool wet_course(Q2Server& s, sh::Vec3f start, sh::Vec3f end, float h, float v, uint32_t skip,
-                int skip_entity, Line& l, sh::Vec3f& wet_from) {
-  if ((map_contents(s, start) & kLiquids) != 0) {  // shot from under the surface: wet all along
-    wet_from = start;
-    return true;
-  }
-  const gc::Q2Trace in = map_trace(s, start, {}, {}, l.end, kLiquids);
-  if (in.fraction >= 1) return false;
-  wet_from = in.end;
-  if (in.fraction <= 0) return true;
-  effect(s,
-         (in.contents & kWater) != 0   ? "te_splash_water"
-         : (in.contents & kSlime) != 0 ? "te_splash_slime"
-                                       : "te_splash_lava",
-         in.end, in.normal);
-  // The surface turns it: a new spread, twice as wide, about the line it came in on.
-  float yaw = 0, pitch = 0;
-  sh::aim_angles(start, end, yaw, pitch);
-  const sh::ViewAxes turned = sh::angle_vectors({pitch, yaw, 0});
-  const float across = crandom(s) * h * 2;
-  const float up = crandom(s) * v * 2;
-  l = shoot_line(s, in.end,
-                 in.end + turned.forward * kRange + turned.right * across + turned.up * up, skip,
-                 skip_entity);
-  return true;
-}
-
-void wet_bubbles(Q2Server& s, sh::Vec3f wet_from, sh::Vec3f to) {
-  // The trail stops where the line came out of the liquid, if it did before it hit.
-  sh::Vec3f way = to - wet_from;
-  sh::normalize(way);
-  sh::Vec3f last = to - way * 2;
-  if ((map_contents(s, last) & kLiquids) == 0)
-    last = map_trace(s, last, {}, {}, wet_from, kLiquids).end;
-  line_effect(s, "te_bubbletrail", wet_from, last, 0);
-}
-
-// The railgun's line: through every player it meets to the first wall.
-void rail(Q2Server& s, int slot, sh::Vec3f start, const sh::ViewAxes& ax, int damage, int kick,
-          int weapon) {
-  const LagScope lag(s, slot);
-  uint32_t skip = 1u << slot;
-  const sh::Vec3f end = start + ax.forward * kRange;
-  sh::Vec3f from = start;
-  int past = -1;  // the last monster crossed, which the line goes on from
-  for (int n = 0; n < 64; n++) {
-    const Line l = shoot_line(s, from, end, skip, past);
-    if (l.player >= 0) {
-      hurt(s, l.player, slot, ax.forward, damage, kick, false, weapon);
-      skip |= 1u << l.player;
-      continue;
-    }
-    if (l.fraction < 1 && monster_index(s, l.mover) >= 0) {  // through the body, on
-      map_damage(s, l.mover, slot, damage, ax.forward, false, &l.end);
-      past = l.mover;
-      from = l.end;
-      continue;
-    }
-    map_damage(s, l.mover, slot, damage);
-    line_effect(s, "te_railtrail", start, l.end, slot + 1);
-    monster_noise(s, slot, l.end, true);
-    return;
-  }
+  PlayerRounds rounds(s, slot, damage, kick, weapon, gc::kQ2HitBullet);
+  gc::q2_round(rounds, Barrel{origin, start, axes_of(ax)}, h, v);
 }
 
 // Quake II's weapons by the names the aim help's lists use (shot_help.hpp).
@@ -268,10 +175,8 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
     }
     case SqShot::grenade:
     case SqShot::hand_grenade: {
-      // The draws in a fixed order (above).
-      const float up = gc::kQ2GrenadeLift + crandom(s) * gc::kQ2GrenadeScatter;
-      const float across = crandom(s) * gc::kQ2GrenadeScatter;
-      m->velocity = ax.forward * speed + ax.up * up + ax.right * across;
+      RoundWorld draws{s};
+      m->velocity = gc::q2_grenade_throw(draws, axes_of(ax), speed);
       m->dies_at = s.level_time + fuse;
       m->radius_damage = damage;
       m->radius = kind == SqShot::grenade  // the quad does not widen it
@@ -425,6 +330,41 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
   v.weapon_origin = forward * -back;
 }
 
+// The gun as `fire` has aimed it: the muzzle `start` and its axes `ax` (the aim help's bend and
+// `aimfix` in them), the aim `along` before `aimfix`, the view's own forward.
+struct Muzzle {
+  Q2Server& s;
+  int slot;
+  const SqWeaponRow& row;
+  sh::Vec3f origin, eye, start;
+  sh::ViewAxes ax;
+  sh::Vec3f along, view_forward;
+};
+
+// A player's rounds out of that muzzle.
+struct GunRounds : PlayerRounds {
+  const Muzzle& m;
+  GunRounds(const PlayerRounds& rounds, const Muzzle& muzzle) : PlayerRounds(rounds), m(muzzle) {}
+
+  Barrel barrel(float turn) {
+    if (turn == 0) return {m.origin, m.start, axes_of(m.ax)};
+    sh::ViewAxes half = sh::angle_vectors(s.players[slot].view_angles + sh::Vec3f{0, turn, 0});
+    half.forward = sh::aim_bend_dir(half.forward, m.view_forward, m.along);
+    // aimfix: each half from the gun on its own turned axes, onto its own point.
+    const bool fix = s.cvars.find("aimfix")->integer() != 0;
+    const sh::Vec3f from =
+        fix ? m.eye + half.forward * m.row.forward + half.right * m.row.right : m.start;
+    half.forward = muzzle_aim(s, slot, from, half.forward);
+    return {m.origin, from, axes_of(half)};
+  }
+  Barrel barrel_at(float across, float up) {
+    const sh::Vec3f from = m.eye + m.along * m.row.forward + m.ax.right * across + m.ax.up * up;
+    sh::ViewAxes own = m.ax;  // aimfix: each round from its own start onto the eye's point
+    own.forward = muzzle_aim(s, slot, from, m.along);
+    return {m.origin, from, axes_of(own)};
+  }
+};
+
 void fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
@@ -487,46 +427,20 @@ void fire(Q2Server& s, int slot, int shots) {
   }
   switch (r.shot) {
     case SqShot::pellets:
-      if (w == int(SqWeapon::super_shotgun)) {
-        const bool fix = s.cvars.find("aimfix")->integer() != 0;
-        for (const float turn : {-gc::kQ2SuperTurn, gc::kQ2SuperTurn}) {
-          sh::ViewAxes half = sh::angle_vectors(p.view_angles + sh::Vec3f{0, turn, 0});
-          half.forward = sh::aim_bend_dir(half.forward, view_forward, along);
-          // aimfix: each half from the gun on its own turned axes, onto its own point.
-          const sh::Vec3f from =
-              fix ? eye + half.forward * r.forward + half.right * r.right : start;
-          half.forward = muzzle_aim(s, slot, from, half.forward);
-          for (int i = 0; i < gc::kQ2SuperHalfPellets; i++)
-            bullet(s, slot, origin, from, half, gc::kQ2SuperSpreadH, gc::kQ2SuperSpreadV, damage,
-                   kick, w);
-        }
-      } else {
-        for (int i = 0; i < gc::kQ2ShotgunPellets; i++)
-          bullet(s, slot, origin, start, ax, gc::kQ2ShotgunSpreadH, gc::kQ2ShotgunSpreadV, damage,
-                 kick, w);
-      }
-      return;
     case SqShot::bullet:
-      for (int i = 0; i < shots; i++) {
-        sh::Vec3f from = start;
-        if (w == int(SqWeapon::chaingun)) {
-          // The draws in a fixed order (above).
-          const float across = gc::kQ2ChainAcross + crandom(s) * gc::kQ2ChainJitter;
-          const float up = crandom(s) * gc::kQ2ChainJitter;
-          from = eye + along * r.forward + ax.right * across + ax.up * up;
-          sh::ViewAxes own = ax;  // aimfix: each bullet from its own start onto the eye's point
-          own.forward = muzzle_aim(s, slot, from, along);
-          bullet(s, slot, origin, from, own, gc::kQ2BulletSpreadH, gc::kQ2BulletSpreadV, damage,
-                 kick, w);
-          continue;
-        }
-        bullet(s, slot, origin, from, ax, gc::kQ2BulletSpreadH, gc::kQ2BulletSpreadV, damage, kick,
-               w);
-      }
+    case SqShot::rail: {
+      const auto id = static_cast<gc::Q2ArmId>(w);
+      const LagScope lag(s, slot);
+      const int push =
+          r.shot == SqShot::rail ? (dm ? gc::kQ2RailKickDm : gc::kQ2RailKickSp) * quad : kick;
+      const Muzzle muzzle{s, slot, r, origin, eye, start, ax, along, view_forward};
+      GunRounds gun(PlayerRounds(s, slot, damage, push, w, gc::q2_wall_effect(id)), muzzle);
+      if (r.shot == SqShot::rail)
+        gc::q2_rail(gun, gun.barrel(0));
+      else
+        gc::q2_fire_rounds(gun, id, shots);
       return;
-    case SqShot::rail:
-      rail(s, slot, start, ax, damage, (dm ? gc::kQ2RailKickDm : gc::kQ2RailKickSp) * quad, w);
-      return;
+    }
     case SqShot::ripper: {  // the yaw turned by up to a degree either way
       sh::ViewAxes turned = sh::angle_vectors(
           p.view_angles + sh::Vec3f{0, static_cast<float>(ge::core::range(s.rng, -1.0, 1.0)), 0});

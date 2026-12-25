@@ -118,7 +118,8 @@ constexpr Fire fire_of(ge::classic::LentShot s) {
 }
 
 constexpr WeaponRow weapon(int32_t slot, const LentPlaces::Slot& place,
-                           const ge::classic::LentArm& a, int32_t most, int32_t lift) {
+                           const ge::classic::LentArm& a, int32_t most, int32_t lift,
+                           std::string_view lender) {
   const bool lies = place.lies && !a.lies.empty();
   return {.slot = slot,
           .fire = fire_of(a.shot),
@@ -139,7 +140,9 @@ constexpr WeaponRow weapon(int32_t slot, const LentPlaces::Slot& place,
           .pickup = lies ? a.lies : std::string_view("-"),
           .pickup_ammo = lies ? a.holds : 0,
           .ammo_most = place.spends == Ammo::none ? 0 : most,
-          .lift = lift};
+          .lift = lift,
+          .told = a.told,
+          .told_by = lender};
 }
 
 }  // namespace lent_detail
@@ -167,8 +170,8 @@ inline std::unique_ptr<LentRemix> lent_remix(const LentPlaces& at,
     if (arm == nullptr) continue;
     const int32_t carried =
         place.spends == Ammo::none ? 0 : most[static_cast<size_t>(place.spends) - 1];
-    out->weapons.push_back(
-        lent_detail::weapon(static_cast<int32_t>(k) + 1, place, *arm, carried, lent.lift));
+    out->weapons.push_back(lent_detail::weapon(static_cast<int32_t>(k) + 1, place, *arm, carried,
+                                               lent.lift, at.items));
   }
   for (size_t k = 0; k < at.armour.size(); ++k)
     if (const ge::classic::LentArmour* a = ge::classic::lent_named(lent.armour, at.armour[k]))

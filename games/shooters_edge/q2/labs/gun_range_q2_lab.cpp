@@ -107,7 +107,8 @@ void step(Range& r, bool held, sh::RangeStep& out) {
   for (size_t k = static_cast<size_t>(before > first ? before - first : 0); k < events.size();
        k++) {
     const sv::NetEvent& ev = events[k];
-    if (ev.kind == sv::EventKind::point_effect && ev.text == "te_gunshot")
+    if (ev.kind == sv::EventKind::point_effect &&
+        (ev.text == "te_gunshot" || ev.text == "te_shotgun"))
       out.rounds.push_back({ev.origin, {}});
     if (ev.kind == sv::EventKind::trail_effect && ev.text == "te_railtrail")
       out.rounds.push_back({{ev.values[0], ev.values[1], ev.values[2]}, {}});

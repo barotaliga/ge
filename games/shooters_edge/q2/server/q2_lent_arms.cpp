@@ -302,6 +302,11 @@ float sq_lent_share(const SqBody& b) {
   return a != nullptr ? a->takes : kSqArmours[static_cast<int>(b.armour)].normal;
 }
 
+std::string sq_lent_told(const SqLent* lent, int w, ge::classic::ShotEnd end) {
+  const SqLentArm* a = sq_lent_arm(lent, w);
+  return a != nullptr ? ge::classic::told_name(lent->items, end, a->row->told) : std::string();
+}
+
 void lent_arms_precache(Q2Server& s) {
   if (s.lent == nullptr) return;
   for (const SqLentArm& a : s.lent->arms)
@@ -319,18 +324,25 @@ sh::Vec3f eye_of(const Q2Player& p) {
 }
 bool under(const Q2Player& p) { return p.water_level > 2; }
 
+// What weapon `w`'s hit leaves at `at`, facing `off`: told by its name, or as the game's `own`.
+void leave(Q2Server& s, int w, gc::ShotEnd end, const char* own, sh::Vec3f at, sh::Vec3f off) {
+  const std::string told = sq_lent_told(s.lent, w, end);
+  fight::effect(s, told.empty() ? own : told.c_str(), at, off);
+}
+
 // A blow of `slot`'s weapon `w` on what line `l` met; false when it met no body.
 bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int w) {
   if (l.player >= 0) {
     fight::hurt(s, l.player, slot, dir, damage, 0, false, w);
-    fight::effect(s, "te_blood", l.end, l.normal);
+    leave(s, w, gc::ShotEnd::flesh, "te_blood", l.end, l.normal);
     return true;
   }
   if (l.fraction >= 1 || l.mover < 0) return false;
   const bool body = monster_index(s, l.mover) >= 0;
   map_damage(s, l.mover, slot, damage, dir, false, &l.end);
   if (body)
-    fight::effect(s, monster_green(s, l.mover) ? "te_greenblood" : "te_blood", l.end, l.normal);
+    leave(s, w, gc::ShotEnd::flesh, monster_green(s, l.mover) ? "te_greenblood" : "te_blood", l.end,
+          l.normal);
   return body;
 }
 
@@ -430,7 +442,7 @@ void cut(Q2Server& s, int slot) {
   const int damage = static_cast<int>(own->row->damage) * fight_multiplier(s, p);
   if (strike(s, slot, l, ax.forward, damage, w) || l.fraction >= 1 || l.sky) return;
   if (!own->land.empty()) fight::sound(s, slot + 1, l.end, own->land.c_str());
-  fight::effect(s, "te_gunshot", l.end, l.normal);
+  leave(s, w, gc::ShotEnd::wall, "te_gunshot", l.end, l.normal);
   monster_noise(s, slot, l.end, true);
 }
 

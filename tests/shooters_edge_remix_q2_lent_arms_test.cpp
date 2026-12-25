@@ -229,6 +229,44 @@ TEST(a_knife_cuts_whom_it_reaches) {
   }
 }
 
+// Every hit names the lent weapon by its own number, and nothing of Quake II's own stands for it.
+TEST(each_hit_is_told_by_the_lenders_number) {
+  const auto told = [](const Gun& g, sh::Vec3f ben, float pitch, gc::ShotEnd end) {
+    auto d = stage();
+    arm(*d, g.item, g.key, g.weapon);
+    d->p(0).body.ammo[static_cast<int>(g.ammo)] = 5;
+    d->at[1] = ben;
+    for (int i = 0; i < 20; i++) tick(*d, 0);
+    const int64_t before = d->s().out.events_total;
+    int64_t seen = before;
+    int found = 0;
+    const std::string name = gc::told_name("rtcw", end, row(g.lent).told);
+    for (int i = 0; i < 400; i++) {  // a grenade lies seconds before it bursts
+      d->p(1).health = 100;
+      tick(*d, i < 20 ? sh::kButtonAttack : 0, pitch);
+      const std::vector<sv::NetEvent>& ev = d->s().out.events;
+      const int64_t first = d->s().out.events_total - static_cast<int64_t>(ev.size());
+      for (size_t k = 0; k < ev.size(); k++) {
+        if (first + static_cast<int64_t>(k) < seen) continue;
+        CHECK_MSG(!ev[k].text.starts_with("te_gunshot") && !ev[k].text.ends_with("explosion"),
+                  ev[k].text);
+        if (gc::told_shot(ev[k].text).end == gc::ShotEnd::none) continue;
+        CHECK_MSG(ev[k].text == name, ev[k].text);
+        if (end != gc::ShotEnd::flesh)  // the floor
+          CHECK_MSG(ev[k].values[2] > 0.9f, name + " faces another way");
+        found++;
+      }
+      seen = d->s().out.events_total;
+    }
+    CHECK_MSG(found > 0, name);
+  };
+  const sh::Vec3f near{-550, 0, 24}, away{600, 0, 24};
+  told(kGuns[0], near, 0, gc::ShotEnd::flesh);
+  told(kGuns[0], away, 30, gc::ShotEnd::wall);
+  told(kGuns[4], away, 10, gc::ShotEnd::burst);
+  told(kGuns[5], away, 10, gc::ShotEnd::burst);
+}
+
 TEST(what_flies_carries_the_lenders_numbers) {
   for (const Gun& g : {kGuns[4], kGuns[5]}) {
     auto d = stage();

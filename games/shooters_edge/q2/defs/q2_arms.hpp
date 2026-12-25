@@ -345,6 +345,15 @@ inline constexpr const char* kQ2HitBolt = "te_blaster";
 inline constexpr const char* kQ2HitPellet = "te_shotgun";
 inline constexpr const char* kQ2HitBullet = "te_gunshot";
 inline constexpr const char* kQ2HitBlood = "te_blood";
+// A round on a body of the map's that takes harm and doesn't bleed (a button, a pane), and the
+// rail on one.
+inline constexpr const char* kQ2HitSparks = "te_bullet_sparks";
+inline constexpr const char* kQ2RailSparks = "te_sparks";
+// A round into a liquid, and the bubbles along its way under the surface.
+inline constexpr const char* kQ2SplashWater = "te_splash_water";
+inline constexpr const char* kQ2SplashSlime = "te_splash_slime";
+inline constexpr const char* kQ2SplashLava = "te_splash_lava";
+inline constexpr const char* kQ2Bubbles = "te_bubbletrail";
 inline constexpr const char* kQ2RailLine = "te_railtrail";
 inline constexpr const char* kQ2RocketBlast = "te_rocket_explosion";
 inline constexpr const char* kQ2GrenadeBlast = "te_grenade_explosion";

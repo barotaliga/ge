@@ -215,6 +215,28 @@ TEST(a_shot_does_the_lenders_damage) {
   }
 }
 
+// Every round's end carries the slot its weapon is worn in, so a window knows whose it was.
+TEST(a_rounds_end_names_its_slot) {
+  for (const Slot& s : {Slot{gc::kQ3Machinegun, "luger"}, Slot{gc::kQ3Railgun, "venom"}})
+    for (const bool body : {true, false}) {
+      Stage d;
+      d.at[1] = {-202, body ? -250.0f : 250.0f, 24};
+      d.take(s.weapon);
+      d.heal();
+      d.tick(sh::kButtonAttack, s.weapon, 1);
+      d.tick(0, s.weapon, 4);
+      const int32_t event =
+          int32_t{gc::kQ3KindEvents} + (body ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
+      int found = 0;
+      for (const sv::Q3Ent& e : d.g().ents) {
+        if (!e.in_use || (e.s.type & ~gc::kQ3EventBits) != event) continue;
+        CHECK_MSG(e.s.weapon == s.weapon, std::to_string(e.s.weapon));
+        found++;
+      }
+      CHECK_MSG(found > 0, std::string(s.lent) + (body ? " on a body" : " on a wall"));
+    }
+}
+
 // Held down, a gun fires at the lender's pace.
 TEST(a_gun_fires_at_the_lenders_pace) {
   Stage d;

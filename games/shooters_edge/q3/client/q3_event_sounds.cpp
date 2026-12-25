@@ -220,10 +220,12 @@ namespace {
 bool named(std::string_view file) { return !file.empty() && file != "-"; }
 
 // What another game's missile is heard by where it ends (`on_wall`: on no body): its blast, or a
-// nail's tink off a wall (one in five a ricochet), or a bolt's hiss; nothing else.
+// nail's tink off a wall (one in five a ricochet), an axe's ring or a bolt's hiss; nothing else.
 std::string worn_end(const profiles::WeaponRow& row, bool on_wall, uint32_t roll) {
   if (named(row.blast_sound)) return std::string(row.blast_sound);
   if (!on_wall) return {};
+  if (row.fire == profiles::Fire::melee && named(row.land_sound))  // the axe on a wall
+    return std::string(row.land_sound);
   if (row.fire == profiles::Fire::spike) {
     if (roll % 5 != 0) return "weapons/tink1.wav";
     const uint32_t ric = (roll / 5) & 3;
