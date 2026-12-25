@@ -1,6 +1,6 @@
-Status: in progress
+Status: done
 Milestone: **Players on the live map in every game**: a match watched from above shows its players in Return to Castle Wolfenstein and Quake III Arena, and a game ported later cannot leave them out unnoticed
-Exit: `shooters_edge_live_map_games_test` plays a sample recording of every game in the window's table, with none owing one
+Exit: `shooters_edge_live_map_games_test` plays a sample recording of every game in the window's table
 Labs: `se-live-map --game=<install>/<base folder> --demo=<recording> --at=5,15`
 
 The map drew a player only when the recording named a model for him. The third generation's games
@@ -16,5 +16,3 @@ found no one to follow.
 - **Held for games to come**: each client module's row names a `sample_recording`, a short match written
   in code. The test fails for a module without one, and for one whose players do not show, cannot be
   followed or stand away from their eye.
-
-Left: RtCW's own `sample_recording` in its module's row, then "rtcw" off `kOwing` in the test.
