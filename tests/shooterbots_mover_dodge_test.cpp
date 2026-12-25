@@ -287,6 +287,23 @@ TEST(a_crusher_behind_him_is_met_when_a_monster_blocks_his_way_on) {
   CHECK(cmd.side != 0);  // out to the side of its course
 }
 
+TEST(a_lever_tipping_over_onto_him_is_stepped_out_from_under) {
+  Floor x;
+  sh::Edict& e = x.bench.sv.edicts[static_cast<size_t>(x.mover)];
+  e.origin = {-32, 0, 8};
+  e.avelocity = {30, 0, 0};  // its top comes east, down on him
+  sh::MoveCmd cmd;
+  CHECK(x.step({-32, 0, 28}, {}, cmd));
+  CHECK(cmd.side != 0 || cmd.forward > 0);
+  // Tipping away from him, or down already, it is nothing to him.
+  sh::MoveCmd away;
+  e.avelocity = {-30, 0, 0};
+  CHECK(!x.step({-32, 0, 28}, {}, away));
+  sh::MoveCmd down;
+  e.avelocity = {};
+  CHECK(!x.step({-32, 0, 28}, {}, down));
+}
+
 TEST(what_does_not_come_at_him_leaves_his_keys_alone) {
   Floor x;
   sh::MoveCmd cmd;

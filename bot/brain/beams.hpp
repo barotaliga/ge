@@ -49,7 +49,10 @@ struct SeenBeams {
   double back_until = -1e9, leaps_until = -1e9;  // going back for a run at one; in the air over it
   double run_until = -1e9;                       // and then running at it, straight across it
   double leapt_at = -1e9;                        // the leap's key was pressed, still on the floor
-  ge::shooter::Vec3f back, leap;                 // the way back and the leap's, on the floor
+  double paces_until = -1e9;                     // walking up to one, for a hop at that pace
+  double braked_at = -1e9;                       // his keys held against his run, last
+  float leans = 0;                               // the key held in the air: on (1) or back (-1)
+  ge::shooter::Vec3f back, leap;                 // the way back and the leap's keys
 };
 
 // Whether the line `from`..`to` runs through the box `lo`..`hi`.
@@ -68,5 +71,10 @@ std::vector<int32_t> beam_links(const NavGraph& g, std::span<const SeenBeam> bea
 // Whether it had the keys.
 bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
                 ge::shooter::MoveCmd& cmd);
+// The last word on a command that whatever else has his hands made of `his` (the step onto a key,
+// round a body, off a wall he is stuck on): `his` again where `cmd` walks him into a beam, or turns
+// him in the air over one. Whether it was.
+bool beams_keep(const SeenBeams& seen, const BotView& s, int me, double t,
+                const ge::shooter::MoveCmd& his, ge::shooter::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots

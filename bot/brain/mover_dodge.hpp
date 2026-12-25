@@ -6,7 +6,8 @@
 // keys make under the view he has, that it does not meet: the one nearest his wish; with none, the
 // one it meets last. One that comes along the floor at him in its lane is seen from farther off,
 // and left by two legs: up the hall ahead of it and out by the passage at the side. A mover he
-// stands on, or one that comes up under his feet, carries him instead.
+// stands on, or one that comes up under his feet, carries him instead. A lever that tips over
+// beside him is left the same way: out from under where it comes down.
 //
 // ge:summary Stepping clear of a train or a crusher that comes at him
 // ge:keywords mover-dodge moverdodge crusher train func_train squash step-aside

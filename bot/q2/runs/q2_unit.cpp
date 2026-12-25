@@ -517,6 +517,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           }
         }
         b.cmds[2] = fighter_command(b.f, s, k, kPilotMsec);
+        const sh::MoveCmd his = b.cmds[2];
         way_dive(b.way, *m.nav, s, me, b.cmds[2]);
         way_reach_in(b.way, *m.nav, s, me, b.cmds[2]);
         if (way_break(*q, s, me, b.breaking, t, b.cmds[2])) {
@@ -525,7 +526,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         } else if (b.f.stepped_clear) {
           // Out of the way of a train first (mover_dodge.hpp): what he was at waits.
         } else if (way_flood_out(b.way, *m.nav, s, me, b.cmds[2]) ||
-                   way_touch(b.way, s, me, b.cmds[2])) {
+                   way_touch(b.way, s, me, b.cmds[2]) || way_take(b.way, b.f, s, me, b.cmds[2])) {
           um.touches++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
         } else if (!way_body(b.way.body, b.f, s, me, t, b.cmds[2])) {
@@ -545,6 +546,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           sb::party_clear_door(dout, b.f, me, *m.nav, s, b.cmds[2]);
           um.helper_door_steps += dout.steps - was;
         }
+        beams_keep(b.f.beams, s, me, t, his, b.cmds[2]);
         // Stuck where nothing leads out: a new start, as a person asks for one (party.hpp).
         if (opt.beside && opt.unstick && k > 0 &&
             sb::party_stranded(strands[static_cast<size_t>(k)], b.f, *m.nav, s, me, t, people)) {
