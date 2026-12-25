@@ -24,6 +24,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/glass_edges.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_order.hpp"
@@ -710,6 +711,8 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
   // The set of `by` read, its names told.
   const auto load = [&](const GameAdapter& by, const SearchPath& from) {
     const bool at_eye = load_held_set(by, from, dirs, out);
+    // Quake's ring turns the gun to glass (held_cloak.hpp), and a classic gun needs edges for it.
+    if (at_eye && game.game->id == "q1") glass_edges_as_hands(out);
     if (names == nullptr) return at_eye;
     names->clear();
     if (at_eye) names->assign(by.game->held_weapons.begin(), by.game->held_weapons.end());
