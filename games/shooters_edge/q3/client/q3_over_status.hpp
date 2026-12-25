@@ -14,7 +14,8 @@
 // - **What was picked up**, for Quake II's line and the flash of a new weapon in Quake's bar.
 //
 // ge:summary Quake's and Quake II's own status bars fed from a Quake III Arena player
-// ge:keywords q3 remix cr_items worn-over q3_over_status quake-bar quake2-bar armour-class remix-hud
+// ge:keywords q3 remix cr_items worn-over q3_over_status quake-bar quake2-bar armour-class
+// ge:keywords remix-hud
 // ge:skill ui shooter classic
 // ge:test tests/shooters_edge_q3_worn_bar_test.cpp
 #pragma once
