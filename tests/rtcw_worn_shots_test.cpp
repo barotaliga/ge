@@ -86,10 +86,10 @@ struct Yard {
     p.ground_entity = gc::kRtcwEntityWorld;
     sv::rtcw_show_player(*rules, slot, true);
   }
-  void fire(int32_t weapon) {
+  void fire(int32_t weapon, int32_t rounds = 0) {
     ps(0).weapon = weapon;
     const int32_t before = ps(0).event_sequence;
-    gc::rtcw_add_event(ps(0), gc::kRtcwMpEventFire);
+    gc::rtcw_add_event(ps(0), gc::kRtcwMpEventFire, rounds);
     sv::rtcw_fire_events(*rules, 0, before);
   }
   void run(int frames) {
@@ -121,6 +121,21 @@ TEST(nails_fly_strike_and_are_gone) {
   y.fire(gc::kRtcwMpWeaponMauser);
   y.run(12);
   CHECK(y.health(2) == 91 && y.rules->missiles.empty());
+}
+
+TEST(quakes_nailgun_fires_its_right_barrel_then_its_left_from_quakes_height) {
+  Yard y("q1");
+  y.stand(2, -300);
+  y.fire(gc::kRtcwMpWeaponMauser);
+  y.fire(gc::kRtcwMpWeaponMauser);
+  y.fire(gc::kRtcwMpWeaponVenom);  // the super nailgun has one barrel
+  CHECK(y.rules->missiles.size() == 3);
+  const auto from = [&y](size_t n) -> const float(&)[3] {
+    return y.rules->game.ents[size_t(y.rules->missiles[n].entity)].s.pos.base;
+  };
+  CHECK(from(0)[1] == -4 && from(1)[1] == 4 && from(2)[1] == 0);  // east: the right is south
+  // 6 under the eye, as at home.
+  CHECK(from(0)[2] == 24 + float(y.ps(0).view_height) - 6 && from(2)[2] == from(0)[2]);
 }
 
 TEST(a_worn_rocket_does_its_own_strike_and_blast) {
@@ -212,6 +227,37 @@ TEST(quake_twos_ball_burns_all_it_passes_and_sweeps_as_it_bursts) {
   CHECK(y.health(0) == 100);
   y.run(40);  // it has met the wall
   CHECK(900 - y.health(2) > passing + 50);
+}
+#endif
+
+#if SE_BUILT_Q2
+TEST(quake_twos_rounds_land_by_the_step_and_count_as_one_blow) {
+  Yard y("q2");
+  y.health(2) = 900;
+  y.fire(gc::kRtcwMpWeaponLuger);  // the shotgun: 12 pellets of 4, all met this near
+  CHECK_MSG(y.health(2) == 900 - 48, std::to_string(y.health(2)));
+  y.fire(gc::kRtcwMpWeaponVenom, 3);  // the chaingun at full speed
+  CHECK_MSG(y.health(2) == 900 - 48 - 18, std::to_string(y.health(2)));
+}
+#endif
+
+#if SE_BUILT_Q3
+TEST(quake_threes_shots_are_its_own) {
+  Yard y("q3");
+  y.health(2) = 900;
+  y.stand(2, 60);
+  y.fire(gc::kRtcwMpWeaponFg42);  // the shotgun: 11 pellets of 10
+  CHECK_MSG(y.health(2) == 790, std::to_string(y.health(2)));
+  y.stand(2, 40);
+  y.fire(gc::kRtcwMpWeaponKnife);  // the gauntlet
+  CHECK_MSG(y.health(2) == 740, std::to_string(y.health(2)));
+  y.stand(2, 100);
+  y.fire(gc::kRtcwMpWeaponKnife);
+  y.fire(gc::kRtcwMpWeaponLuger);  // the machinegun, 5 in a match of teams
+  CHECK_MSG(y.health(2) == 735, std::to_string(y.health(2)));
+  y.fire(gc::kRtcwMpWeaponGrenadeLauncher);
+  const auto& flies = y.rules->game.ents[size_t(y.rules->missiles[0].entity)];
+  CHECK(flies.s.pos.kind == gc::kRtcwTrGravity && flies.s.pos.delta[2] > 100);  // aimed higher
 }
 #endif
 

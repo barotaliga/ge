@@ -74,6 +74,16 @@ TEST(the_modules_row_lends_every_name_quakes_slots_ask_for) {
   CHECK(worn != nullptr && worn->arsenal.weapons.size() == 8 && worn->by_row);
 }
 
+TEST(each_arm_tells_its_hits_by_the_campaigns_weapon_number) {
+  for (const gc::LentArm& a : sv::rtcw_lent().arms) {
+    CHECK_MSG(a.told > 0, std::string(a.name));
+    // The number its own window draws a hit by.
+    CHECK_MSG(gc::rtcw_sp_weapon(a.told).uses == a.cost || a.cost == 0, std::string(a.name));
+  }
+  CHECK(gc::lent_named(sv::rtcw_lent().arms, "mp40")->told == gc::kRtcwWeaponMp40);
+  CHECK(gc::lent_named(sv::rtcw_lent().arms, "panzerfaust")->told == gc::kRtcwWeaponPanzerfaust);
+}
+
 TEST(the_guns_fire_by_the_games_tables) {
   struct Gun {
     const char* name;
