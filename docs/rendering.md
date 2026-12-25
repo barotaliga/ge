@@ -793,7 +793,9 @@ and post, so the HUD lands over it.
   one first copies the finished world, and each pixel of the gun then shows:
   - **The world behind**, sought a little to the side: more toward the gun's edges, less in its
     middle, by slow ripples that climb it, and each colour a little apart from the next.
-  - **A quarter of the gun's own light**, and most of its highlights and glowing parts.
+  - **A quarter of the gun's own light**, the brightest held back, and most of its lamps'
+    highlights and glowing parts (`held_spark`). The room a metal mirrors all over counts as its own
+    light, not as a highlight, or polished brass would stay solid.
   - **Lines of light** where the surface turns fast from one pixel to the next: outlines and
     bevels. They carry the room's light (its cube where there is one, the world on that side of the
     picture), so a dark room has dim lines, with the colours of a soap film. A Fresnel rim over
