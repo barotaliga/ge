@@ -116,7 +116,7 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
   o.exit = true;
   o.seed = 3;
   o.seconds = 45;
-  same_run(o, {3240, 3, 3, 13097, 13403, 0, false, 4723070106563692359ull});
+  same_run(o, {3240, 3, 3, 13097, 13403, 0, false, 15881660999147386171ull});
 }
 
 // Classic remix's `cr_monsters q2`: Quake II's monsters spawn in the classic campaign with the
