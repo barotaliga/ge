@@ -116,3 +116,16 @@ TEST(bad_kinds_are_named) {
   CHECK(gr::kinds_problem(std::vector<gr::HighlightKind>{{"a", "", 0, 1, 1, 0}}).find("scale") !=
         std::string::npos);
 }
+
+TEST(a_moment_opens_before_its_story_and_a_merged_one_keeps_every_beat) {
+  gr::Highlight thrown = gr::highlight_at(20, 1, 1, "air");
+  thrown.kind = "big";
+  thrown.since_s = 17;  // the shot that threw him up
+  gr::Highlight next = gr::highlight_at(20.5, 1, 1, "double");
+  next.kind = "double";
+  next.beats = {19, 20.5};
+  const gr::Highlights h = gr::finish_highlights({thrown, next}, kKinds, 60, {});
+  CHECK(h.list.size() == 1);
+  CHECK(h.list[0].from_s == 15 && h.list[0].to_s == 22.5);
+  CHECK((h.list[0].beats == std::vector<double>{19, 20, 20.5}));
+}

@@ -143,7 +143,7 @@ one. A `HighlightKind` a kind gives its label, its colour on the bar, its window
 the moment and after it a clip or a jump takes) and the scale its weight is scored by.
 
 THE ENGINE'S HALF (`finish_highlights`): a highlight of a kind with no row is refused and counted;
-each is scored and windowed inside the run; a subject's alone are kept when asked (the tracked
+each is scored and windowed inside the run, from before its story began (§ Action replays in a live match); a subject's alone are kept when asked (the tracked
 player's); one subject's highlights within `merge_s` of each other are ONE moment ("air kill +
 streak"), its kinds best first and its score their sum; the best `most` are kept; the list is in
 time order. `next_highlight` is the jump key (the next window's opening, or the last before);
@@ -167,6 +167,45 @@ speed, skips and jumps between them. A highlight is cut into a clip by the demo'
 before its window are read and not drawn, and a `.gif` file is an animated GIF off
 `engine/lab/gif.hpp`, which needs no encoder. The `se-highlights` lab pictures every player's bar,
 the watched player's view at each of his moments, and his first highlight cut as a GIF and a WebM.
+
+## Action replays in a live match (M146)
+
+A match watched live is a recording that grows (`docs/tv.md` § A recording that grows), so a watcher
+can go back in it, and its big moments can be shown again while it goes on, as television does. The
+engine does all of it that is the same in every game; a new game adds its facts and its rules.
+
+- **The moments as they come** (`engine/replay/moment_feed.hpp`, `MomentFeed<Event>`): the game adds
+  the events its scan reads off the newest bytes, and the rules it finds a finished recording's
+  highlights with run over them again. A moment is handed out once, when its window has come whole
+  and its kinds' `grow_s` have passed (a run of kills may still get its next one).
+- **Where a moment starts** (`Highlight::since_s`, `beats`): its window opens `lead_s` before its
+  STORY began, which the rule names: the shot that threw a victim into the air, the first kill of a
+  run. Its beats are the instants worth slowing down for: each kill of the run. Bars, jumps and clips
+  of a finished recording open there too.
+- **The replay** (`engine/replay/action_replay.hpp`, `plan_replay`): the window at the match's own
+  pace, slowed to 0.35 round each beat, the stretch between beats more than 5 s apart cut, 20 s of
+  watching at most (a longer one loses its start).
+- **The watcher** (`engine/replay/live_view.hpp`, `live_step`): live, behind or in a replay. The keys,
+  bar and words of a finished recording pause, skip, slow and hop; B or the bar's button goes back to
+  live, and so does a jump to the newest moment or catching up at more than the match's pace. R
+  shows the last moment again. Whatever the watcher does ends a replay under way.
+- **When one plays by itself**: live, `demo_replays` on, 2.5 s on screen since the last action with
+  nothing newer received, the moment on screen already and under a minute old, 15 s since the last
+  replay. The best goes first; one already shown is not shown again. A match that is never quiet has
+  none.
+
+THE GAME'S HALF: its events and rules; a recording it can seek apart from the scan at the newest
+bytes; the time of the last thing worth watching live (`last_action_s`) and when no replay may start
+(`hold`: a scoreboard, a menu); then, each frame, the plan done in order: the seek, its own live pace
+or `play_s` of the recording, the camera on `follow`. It draws the tag (`draw_replay_tag`) and the
+bar with its live button (`ui::play_bar_add_live`).
+
+| Setting or word | What |
+| --- | --- |
+| `demo_replays` | 1: big moments replay by themselves; 0: only when asked for |
+| `demo_replay_speed` | The pace at the moment itself, 0.35 |
+| `demo_replay` | The last moment again (R) |
+| `demo_live` | Back to live (B) |
 
 ## Video with sound (M23d)
 

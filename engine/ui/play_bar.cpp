@@ -50,6 +50,12 @@ PlayBarLayout play_bar_layout(int width, int height, float bottom_px) {
   return l;
 }
 
+void play_bar_add_live(PlayBarLayout& l) {
+  const float s = l.scale;
+  const float w = ui_font().advance("BACK TO LIVE", 16 * s) + 20 * s;
+  l.live = {l.track.right() - w, l.text_y - 20 * s, w, 28 * s};
+}
+
 double play_bar_time(const PlayBarLayout& l, float x, double length_s) {
   if (!(length_s > 0) || !(l.track.w > 0)) return 0;
   const double f = std::clamp(static_cast<double>((x - l.track.x) / l.track.w), 0.0, 1.0);
@@ -178,8 +184,14 @@ void draw_play_bar(DrawList& list, const PlayBarLayout& l, const PlayBarView& v)
     list.rect({x, l.text_y - 17 * s, pw, 22 * s}, hex(0xffffff, 0.18f), 4 * s);
     list.text(font, 17 * s, x + pw / 2, l.text_y - 1 * s, sp, kInk, Align::center);
   }
-  if (!v.title.empty())
-    list.text(font, 18 * s, l.track.right(), l.text_y, v.title, kDim, Align::right);
+  float title_right = l.track.right();
+  if (l.live.w > 0) {
+    title_right = l.live.x - 14 * s;
+    list.rect(l.live, v.at_live ? hex(0xe5322d) : hex(0xffffff, 0.22f), 5 * s);
+    list.text(font, 16 * s, l.live.x + l.live.w / 2, l.live.y + 20 * s,
+              v.at_live ? "LIVE" : "BACK TO LIVE", kInk, Align::center);
+  }
+  if (!v.title.empty()) list.text(font, 18 * s, title_right, l.text_y, v.title, kDim, Align::right);
 }
 
 PlayBarAct play_bar_pointer(PlayBarPointer& p, const PlayBarLayout& l, double length_s, float x,
@@ -201,6 +213,7 @@ PlayBarAct play_bar_pointer(PlayBarPointer& p, const PlayBarLayout& l, double le
     return PlayBarAct::drag;
   }
   if (pressed && l.button.contains(x, y)) return PlayBarAct::toggle;
+  if (pressed && l.live.w > 0 && l.live.contains(x, y)) return PlayBarAct::live;
   return PlayBarAct::none;
 }
 

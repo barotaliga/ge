@@ -88,3 +88,14 @@ TEST(the_bar_is_drawn_where_it_says) {
   CHECK(head.r > 0.9f && head.g > 0.9f && head.b > 0.9f);  // the playhead white
   CHECK(px(w / 2.0f, 20).r == 0);                          // nothing over the picture above the bar
 }
+
+TEST(a_live_bar_has_a_button_back_to_live) {
+  gu::PlayBarLayout l = gu::play_bar_layout(1280, 720);
+  gu::PlayBarPointer p;
+  const float x = l.track.right() - 10, y = l.text_y - 6;
+  CHECK(gu::play_bar_pointer(p, l, 60, x, y, true) == gu::PlayBarAct::none);
+  gu::play_bar_pointer(p, l, 60, x, y, false);
+  gu::play_bar_add_live(l);
+  CHECK(l.live.contains(x, y));
+  CHECK(gu::play_bar_pointer(p, l, 60, x, y, true) == gu::PlayBarAct::live);
+}

@@ -22,6 +22,8 @@ std::string kinds_problem(std::span<const HighlightKind> kinds) {
         return "the highlight kind '" + k.kind + "' is named twice; next: keep one row";
     if (!(k.lead_s >= 0) || !(k.hold_s >= 0))
       return "the highlight kind '" + k.kind + "' has a negative lead or hold; next: 0 or more";
+    if (!(k.grow_s >= 0))
+      return "the highlight kind '" + k.kind + "' has a negative grow_s; next: 0 or more";
     if (!(k.scale > 0))
       return "the highlight kind '" + k.kind + "' has a scale not above 0; next: a scale over 0";
   }
@@ -49,9 +51,12 @@ Highlights finish_highlights(std::vector<Highlight> found, std::span<const Highl
     if (policy.subject >= 0 && h.subject != policy.subject) continue;
     h.at_s = std::clamp(h.at_s, 0.0, end);
     h.score = h.weight * k->scale;
-    h.from_s = std::max(0.0, h.at_s - k->lead_s);
+    const double since = h.since_s < 0 ? h.at_s : std::min(h.since_s, h.at_s);
+    h.from_s = std::max(0.0, since - k->lead_s);
     h.to_s = std::min(end, h.at_s + k->hold_s);
     h.kinds = {h.kind};
+    if (h.beats.empty()) h.beats = {h.at_s};
+    for (double& b : h.beats) b = std::clamp(b, h.from_s, h.to_s);
     kept.push_back(std::move(h));
   }
   // One subject's highlights in time order; a run of them each within merge_s of the one before
@@ -73,6 +78,7 @@ Highlights finish_highlights(std::vector<Highlight> found, std::span<const Highl
     Highlight m = kept[parts[0]];
     m.kinds.clear();
     m.text.clear();
+    m.beats.clear();
     m.score = m.weight = 0;
     for (size_t p : parts) {
       const Highlight& h = kept[p];
@@ -83,7 +89,10 @@ Highlights finish_highlights(std::vector<Highlight> found, std::span<const Highl
       m.weight += h.weight;
       m.from_s = std::min(m.from_s, h.from_s);
       m.to_s = std::max(m.to_s, h.to_s);
+      m.beats.insert(m.beats.end(), h.beats.begin(), h.beats.end());
     }
+    std::sort(m.beats.begin(), m.beats.end());
+    m.beats.erase(std::unique(m.beats.begin(), m.beats.end()), m.beats.end());
     m.kind = m.kinds[0];
     merged.push_back(std::move(m));
     i = j;

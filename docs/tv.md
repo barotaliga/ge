@@ -473,6 +473,9 @@ as they come and its clock in milliseconds; the engine wraps them in the replay 
 
 Each game's live recording moves onto it next.
 
+A watcher goes back in such a match and returns to live, and its big moments replay by themselves:
+`docs/replays.md` § Action replays in a live match.
+
 ## The field codec
 
 The coder (`engine/replay/codec.hpp`) is an adaptive binary range coder: integers only, so it

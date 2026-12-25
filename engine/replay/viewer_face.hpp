@@ -66,6 +66,9 @@ struct ViewerAsks {
   double skip_s{0};    // + on, - back
   int hops{0};         // + on, - back, a highlight each
   double seek_s{-1};   // -1: none
+  // A live match's alone (live_view.hpp); a recording's step drops them.
+  bool live{false};    // back to live
+  bool replay{false};  // the last moment again
 };
 
 struct ViewerFace {
