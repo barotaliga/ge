@@ -286,25 +286,3 @@ TEST(rtcw_cast_block_after_a_move_sides_making_way_and_movers_used) {
     CHECK(sv::rtcw_cast_uses(m) == st.uses);
   }
 }
-
-// One that can hit its enemy steps only where it still could.
-TEST(rtcw_cast_block_keeps_its_enemy_in_its_sights) {
-  Field f;
-  f.wall_x = 40;
-  sv::RtcwAvoidAsk ask;
-  ask.ps = walking(0).ps;
-  ask.cmd = forward();
-  ask.now = 5000;
-  const auto searched = [&](bool (*hits)(void*, Vec3f), Vec3f& at) {
-    sv::RtcwBlock b;
-    sv::RtcwBlockShared shared;
-    ge::core::Rng rng = ge::core::make_rng(3);
-    sv::RtcwBlockHost host = host_of(f);
-    host.hits = hits;
-    return sv::rtcw_cast_avoid(b, shared, ask, host, rng, at);
-  };
-  Vec3f at;
-  CHECK(searched([](void*, Vec3f p) { return p.y > 20; }, at) && at.y > 20);
-  CHECK(searched([](void*, Vec3f p) { return p.y < -20; }, at) && at.y < -20);
-  CHECK(!searched([](void*, Vec3f) { return false; }, at));
-}

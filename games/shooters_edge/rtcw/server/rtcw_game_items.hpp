@@ -22,7 +22,7 @@
 // HELD things are used later (`rtcw_held_used`): wine heals 25, a flask of stamina keeps the legs
 // fresh for a minute, a book opens. The hands' step takes the use off the count.
 //
-// Characters take nothing: their clients never ask for it.
+// Not yet: characters taking things.
 //
 // ge:summary Return to Castle Wolfenstein's items lying about: put down, thrown, dropped, taken
 // ge:keywords rtcw item pickup drop dropped-weapon treasure clipboard respawn autoactivate

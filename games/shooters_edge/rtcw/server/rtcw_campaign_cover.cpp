@@ -14,7 +14,6 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -67,14 +66,8 @@ bool threatens(const RtcwThinker& t, int32_t enemy) {
   return rtcw_campaign_can_hit(it, t.slot) || rtcw_campaign_aware(it, t.slot, true);
 }
 
-// Where a run to a place gets, and whether it holds good.
-struct PlaceRun {
-  RtcwPredict next;
-  bool good = false;
-};
-
 // Its run to its place this frame, `left` to go; the place is given up when the run is a bad one.
-PlaceRun run_to_place(const RtcwThinker& t, float left, int32_t ahead_ms) {
+RtcwPredict run_to_place(const RtcwThinker& t, float left, int32_t ahead_ms) {
   constexpr int32_t kStaysMs = 2000, kStaysSpreadMs = 2000;
   constexpr float kSlowsWithin = 64;
   RtcwCover& v = t.cover();
@@ -86,13 +79,11 @@ PlaceRun run_to_place(const RtcwThinker& t, float left, int32_t ahead_ms) {
   if (t.c.moves[t.at()].blocked) v.has_place = false;
   const RtcwPredict next = rtcw_campaign_carry_on(t.game, t.c, t.slot, ahead_ms, -1);
   const bool bumps = next.touch_count > 0 && next.touch[0] < kRtcwGameClients;
-  const bool good =
-      !bumps && !rtcw_cast_closes_in(t.origin(), next.end, place_of(t, t.mood().enemy));
-  if (!good)
+  if (bumps || rtcw_cast_closes_in(t.origin(), next.end, place_of(t, t.mood().enemy)))
     v.has_place = false;
   else if (left < kSlowsWithin)
     rtcw_campaign_slow_for(t, left, 0);
-  return {next, good};
+  return next;
 }
 
 // What taking cover saw this frame.
@@ -279,7 +270,7 @@ bool gets_away(const RtcwThinker& t, int32_t from) {
   if (d.entity != from || d.until <= t.now()) return false;
   if (d.sidestep_at > t.now() - kRestMs) return true;
   sh::Vec3f at;
-  if (!rtcw_campaign_way_off(t.game, t.c, t.ear.bodies, t.slot, at)) return false;
+  if (!rtcw_campaign_way_off(t.game, t.c, t.slot, at)) return false;
   rtcw_campaign_take_place(t, at);
   d.sidestep_at = t.now();
   return true;
@@ -369,7 +360,7 @@ void rtcw_campaign_take_cover_start(const RtcwThinker& t) {
 
 void rtcw_campaign_take_cover(const RtcwThinker& t) {
   constexpr float kThere = 8;
-  constexpr int32_t kUprightMs = 2000, kDownMs = 1000;
+  constexpr int32_t kAheadMs = 1500, kUprightMs = 2000, kDownMs = 1000;
   if (t.mood().enemy < 0) return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
   const Lookout look = look_from_cover(t);
   if (look.ends) return;
@@ -378,11 +369,8 @@ void rtcw_campaign_take_cover(const RtcwThinker& t) {
     return;
   }
   if (const float left = rtcw_cast_cover_left(t.cover(), t.origin()); left > kThere) {
-    const sh::Vec3f to = t.cover().place;
-    const PlaceRun run = run_to_place(t, left, kRtcwEvadesAheadMs);
-    if (run.good && look.shoots && rtcw_campaign_dives(t, run.next)) return;
-    if (t.bots().aas != nullptr) stop_early(t, run.next.end);
-    if (rtcw_campaign_tumbles(t, run.next, to) == RtcwTumble::kGoes) return;
+    const RtcwPredict next = run_to_place(t, left, kAheadMs);
+    if (t.bots().aas != nullptr) stop_early(t, next.end);
     if (t.cover().ducks || (t.fight().crouches && t.think().changed_at < t.now() - kUprightMs))
       t.fight().crouch_until = t.now() + kDownMs;
   } else if (sit_in_cover(t, look)) {
@@ -466,7 +454,7 @@ void rtcw_campaign_ambush(const RtcwThinker& t) {
   if (ambush_looks(t, left <= kThere)) return;
   t.fight().cover_at = t.now() + 1000;
   if (left > kThere && t.c.blocks[t.at()].aside_until < t.now()) {
-    const RtcwPredict next = run_to_place(t, left, kAheadMs).next;
+    const RtcwPredict next = run_to_place(t, left, kAheadMs);
     // about to lose sight of where its enemy would come from, it stays here
     if (!v.settled && (next.touch_count > 0 ||
                        !rtcw_campaign_sees_from(t, {t.slot, next.end}, {m.enemy, v.watch}))) {

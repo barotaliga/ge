@@ -1,6 +1,5 @@
 // Characters that roll out of their enemy's aim (rtcw_campaign_roll.hpp), in five rooms with a wall
-// no look passes: a sentry whose figure can do it rolls out of the player's aim, and others don't;
-// on its way it rolls to where it can shoot, dives out of sight and tumbles on.
+// no look passes: a sentry whose figure can do it rolls out of the player's aim, and others don't.
 //
 // ge:summary Test: a campaign character rolls out of its enemy's aim, and when it does not
 // ge:keywords test rtcw cast roll dodge campaign-frame
@@ -10,7 +9,6 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
-#include <vector>
 
 #include "check.hpp"
 #include "rtcw_campaign_rooms.hpp"
@@ -48,7 +46,7 @@ struct Stage : Rooms {
     space->map.sweep = &floored;
     game.anims.files = rtcw_figure::files();
     sv::rtcw_anims_wear(game.anims, 1, figure);
-    flags() |= sv::rtcw_campaign_evasions(game.anims, 1);
+    flags() |= sv::rtcw_anims_knows(game.anims, 1, gc::kRtcwEventRoll) ? gc::kRtcwCastRolls : 0U;
     place(1, {middle(3), 0, 0});
     game.clients[0].weapon = gc::kRtcwWeaponMp40;
     attribute(A::kAggression) = 0.9F;
@@ -70,29 +68,6 @@ struct Stage : Rooms {
   bool step_until(F f, int32_t ms) {
     for (const int32_t end = game.level_time + ms; game.level_time < end && func() != f;) step();
     return func() == f;
-  }
-  // Its full run along x from where it stands, as it would foresee it.
-  sv::RtcwPredict runs_on(float share = 1) {
-    sv::RtcwPredict p;
-    p.end = {body().origin[0] + 1.5F * share * attribute(A::kRunningSpeed), body().origin[1],
-             body().origin[2]};
-    p.ground = gc::kRtcwEntityWorld;
-    return p;
-  }
-  // Asks it `what` as it does `func`, everyone where they stand now.
-  template <class Ask>
-  auto asked(F func, Ask what) {
-    std::vector<sv::RtcwWatchBody> bodies(sv::kRtcwWatchSlots);
-    for (size_t i = 0; i < 2; ++i) {
-      const float* at = game.clients[i].origin;
-      bodies[i].in_use = true;
-      bodies[i].body.origin = {at[0], at[1], at[2]};
-    }
-    sv::RtcwCastEar ear;
-    ear.bodies = bodies;
-    c.moods[1].enemy = 0;
-    c.thinks[1].func = func;
-    return what(sv::RtcwThinker{game, c, c.casts[0], 1, ear});
   }
   int32_t clip() const { return rtcw_figure::clip(game.clients[1].legs_anim); }
 };
@@ -142,70 +117,4 @@ TEST(it_stands_when_it_need_not) {
     w.aim_at_it(r.aimed);
     CHECK_MSG(!w.step_until(F::kRoll, 1000), std::string(r.what));
   }
-}
-
-TEST(chasing_it_rolls_to_where_it_can_shoot) {
-  const auto rolls = [](const sv::RtcwPredict& next) {
-    return [next](const sv::RtcwThinker& t) { return sv::rtcw_campaign_rolls_in(t, next); };
-  };
-  Stage w("acrobat");
-  CHECK(w.step_until(F::kBattle, 2000));  // its weapon in hand
-  CHECK(w.asked(F::kBattleChase, rolls(w.runs_on())));
-  CHECK(w.func() == F::kRoll && w.clip() == rtcw_figure::kTumble);
-  CHECK(w.c.drives[1].ideal.y == 0 && w.c.thinks[1].after == F::kBattle);
-  w.body().torso_timer = w.body().legs_timer = 0;
-  CHECK(!w.asked(F::kBattleChase, rolls(w.runs_on())));  // it rests from the last one
-
-  Stage slow("acrobat"), rash("acrobat"), blind("acrobat"), stiff("guard");
-  for (Stage* s : {&slow, &rash, &blind, &stiff}) CHECK(s->step_until(F::kBattle, 2000));
-  CHECK(!slow.asked(F::kBattleChase, rolls(slow.runs_on(0.9F))));
-  rash.attribute(A::kTactical) = 0.5F;
-  CHECK(!rash.asked(F::kBattleChase, rolls(rash.runs_on())));
-  blind.place(0, {middle(1), 0, 0});  // behind the wall
-  CHECK(!blind.asked(F::kBattleChase, rolls(blind.runs_on())));
-  CHECK(!stiff.asked(F::kBattleChase, rolls(stiff.runs_on())));
-}
-
-TEST(running_for_cover_it_dives_out_of_sight) {
-  const auto dives = [](const sv::RtcwPredict& next) {
-    return [next](const sv::RtcwThinker& t) { return sv::rtcw_campaign_dives(t, next); };
-  };
-  Stage seen("acrobat");
-  CHECK(!seen.asked(F::kTakeCover, dives(seen.runs_on())));  // its enemy would see it there
-  Stage w("acrobat");
-  w.place(0, {middle(1), 0, 0});
-  w.c.covers[1].has_place = true;
-  w.c.fights[1].cover_at = w.game.level_time + 5000;
-  CHECK(w.asked(F::kTakeCover, dives(w.runs_on())));
-  CHECK(w.func() == F::kRoll && w.clip() == rtcw_figure::kPlunge && !w.c.covers[1].has_place);
-  CHECK(w.c.thinks[1].after == F::kTakeCover);
-  CHECK(w.c.moods[1].hold_fire_until == w.c.fights[1].rolled_at - 200);
-  // down where it got to, it stays there
-  while (w.c.thinks[1].func == F::kRoll && !w.c.covers[1].has_place) w.step();
-  CHECK_MSG(w.func() == F::kRoll && w.c.covers[1].has_place, w.now());
-  while (w.c.thinks[1].func == F::kRoll) w.step();
-  CHECK_MSG(w.func() == F::kTakeCover, w.now());
-}
-
-TEST(it_tumbles_on_when_that_is_quicker) {
-  const auto tumbles = [](const sv::RtcwPredict& next, float to) {
-    return [=](const sv::RtcwThinker& t) { return sv::rtcw_campaign_tumbles(t, next, {to, 0, 0}); };
-  };
-  Stage w("acrobat");
-  CHECK(w.asked(F::kBattleChase, tumbles(w.runs_on(), middle(5))) == sv::RtcwTumble::kNo);
-  w.flags() |= gc::kRtcwCastFlips;
-  CHECK(w.asked(F::kBattleChase, tumbles(w.runs_on(), middle(1))) == sv::RtcwTumble::kCould);
-  CHECK(w.asked(F::kBattleChase, tumbles(w.runs_on(), middle(5))) == sv::RtcwTumble::kGoes);
-  CHECK(w.func() == F::kFlip && w.clip() == rtcw_figure::kTumble);
-  CHECK(w.c.moods[1].hold_fire_until == w.game.level_time + 1200);
-  w.step();
-  const gc::RtcwCommand& cmd = w.c.cast_commands[1];
-  CHECK_MSG(w.func() == F::kFlip && (cmd.forward_move != 0 || cmd.right_move != 0), w.now());
-  while (w.func() == F::kFlip) w.step();
-  CHECK_MSG(w.body().torso_timer == 0 && w.c.fights[1].crouch_until <= w.game.level_time, w.now());
-  // one marked for it whose figure has no clip only holds its fire
-  Stage stiff("guard");
-  stiff.flags() |= gc::kRtcwCastFlips;
-  CHECK(stiff.asked(F::kBattleChase, tumbles(stiff.runs_on(), middle(5))) == sv::RtcwTumble::kGoes);
-  CHECK(stiff.func() == F::kBattleChase);
 }

@@ -164,10 +164,21 @@ TEST(a_worn_blade_and_a_beam_reach_no_further_than_their_own) {
   Yard y("q1");
   y.stand(2, 60);
   y.fire(gc::kRtcwMpWeaponKnife);
+  y.run(3);
+  CHECK(y.health(2) == 100);  // still on its way
+  y.run(1);
   CHECK_MSG(y.health(2) == 80, std::to_string(y.health(2)));
   y.stand(2, 100);
   y.fire(gc::kRtcwMpWeaponKnife);
+  y.run(4);
   CHECK(y.health(2) == 80);
+  // The one who swung it dies first: it never lands.
+  y.stand(2, 60);
+  y.fire(gc::kRtcwMpWeaponKnife);
+  y.health(0) = 0;
+  y.run(4);
+  CHECK(y.health(2) == 80);
+  y.health(0) = 100;
   y.fire(gc::kRtcwMpWeaponFlamethrower);
   CHECK_MSG(y.health(2) == 50, std::to_string(y.health(2)));  // once, whatever lines met it
 }
@@ -188,7 +199,13 @@ TEST(quake_twos_ball_burns_all_it_passes_and_sweeps_as_it_bursts) {
   Yard y("q2");
   y.stand(2, 200, 120);  // beside its way
   y.health(2) = 900;
+  y.ps(0).ammo[gc::rtcw_mp_weapon(gc::kRtcwMpWeaponTesla).ammo_of] = 60;
   y.fire(gc::kRtcwMpWeaponTesla);
+  y.run(15);
+  CHECK(y.rules->missiles.empty());  // it charges
+  y.run(1);
+  CHECK(y.rules->missiles.size() == 1);
+  CHECK(y.ps(0).ammo[gc::rtcw_mp_weapon(gc::kRtcwMpWeaponTesla).ammo_of] == 10);
   y.run(10);
   const int32_t passing = 900 - y.health(2);
   CHECK(passing > 0 && passing % gc::kQ2BfgLaserDm == 0);

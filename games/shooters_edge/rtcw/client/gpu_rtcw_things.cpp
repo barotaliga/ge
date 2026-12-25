@@ -20,7 +20,6 @@
 
 #include "brush/app/grid_light.hpp"
 #include "brush/trace.hpp"
-#include "core/libm/libm.hpp"
 #include "core/prng.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -947,12 +946,14 @@ void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
                                const RtcwSceneModel& told) {
   RtcwSceneModel at = told;
   at.frame = at.before = 0;
-  at.axes = told.lies.axes;
+  const double seconds = 0.001 * static_cast<double>(now_ms_);
+  const float angles[3] = {0, lies.moves.turns() ? item_turn(seconds) : told.lies.yaw, 0};
+  at.axes = g3::figure_axes(angles);
   at.origin[2] += told.lies.lift;
   RtcwFadingColour colour = {255, 255, 255, 255};
-  if (lies.glows) {
-    const double wave = ge::core::libm::sin(7 * 0.001 * static_cast<double>(now_ms_));
-    const auto lit = static_cast<uint8_t>(std::lround(255 * (1 + 0.1 * wave) / 1.1));
+  if (lies.moves.glows) {
+    const float share = (1 + item_pulse(seconds)) / (1 + kItemPulse);
+    const auto lit = static_cast<uint8_t>(std::lround(255 * share));
     colour[0] = colour[1] = colour[2] = lit;
   }
   const auto found = item_light_.find(told.entity);

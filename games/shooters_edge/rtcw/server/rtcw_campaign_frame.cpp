@@ -24,7 +24,6 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_host.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
@@ -112,7 +111,8 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     // a guest has no bones a round or its own eyes could find
     rtcw_joints_wear(game, j.slot, guest ? std::string() : cast.setup.skin, cast.setup.head);
     rtcw_campaign_guest_joins(game, c, cast);
-    if (!guest) cast.setup.flags |= rtcw_campaign_evasions(game.anims, j.slot);
+    if (!guest && rtcw_anims_knows(game.anims, j.slot, gc::kRtcwEventRoll))
+      cast.setup.flags |= gc::kRtcwCastRolls;
     gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
     c.arms[static_cast<size_t>(j.slot)].weapon = ps.weapon;
     c.fights[static_cast<size_t>(j.slot)] = RtcwFight{};
@@ -636,7 +636,7 @@ void touched_client(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBo
     return;
   if (rtcw_cast_makes_way(c.blocks[static_cast<size_t>(other)], true, leads ? 0 : speed,
                           game.level_time))
-    rtcw_campaign_ask_aside(game, c, bodies, other, RtcwAside::kOnWay);
+    rtcw_campaign_ask_aside(game, c, other, RtcwAside::kOnWay);
 }
 
 }  // namespace

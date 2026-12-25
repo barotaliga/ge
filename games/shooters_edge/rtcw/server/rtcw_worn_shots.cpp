@@ -38,12 +38,13 @@ struct Shot {
   const gc::RtcwWornArm& arm;
   int32_t slot;
   int32_t cause;
+  int32_t lines;  // this time
   sh::Vec3f eye;
   sh::Vec3f view;  // degrees
   sh::ViewAxes way;
 };
 
-Shot shot_of(const RtcwGameRules& r, int32_t slot, const gc::RtcwWornArm& arm) {
+Shot shot_of(const RtcwGameRules& r, int32_t slot, const gc::RtcwWornArm& arm, int32_t shots) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const sh::Vec3f view{ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
   const float(&at)[3] = r.game.ents[size_t(slot)].s.pos.base;
@@ -51,6 +52,7 @@ Shot shot_of(const RtcwGameRules& r, int32_t slot, const gc::RtcwWornArm& arm) {
           .slot = slot,
           .cause = r.game.single() ? gc::rtcw_sp_weapon(ps.weapon).death
                                    : gc::rtcw_mp_weapon(ps.weapon).death,
+          .lines = arm.run >= 0 && shots > 0 ? shots : arm.lines,
           .eye = {at[0], at[1], at[2] + float(ps.view_height)},
           .view = view,
           .way = sh::angle_vectors(view)};
@@ -131,7 +133,7 @@ Stray stray_of(RtcwGameRules& r, const gc::RtcwWornArm& arm) {
 void lines(RtcwGameRules& r, const Shot& s) {
   const gc::RtcwWornArm& arm = s.arm;
   Struck hit;
-  for (int32_t n = 0; n < arm.lines; ++n) {
+  for (int32_t n = 0; n < s.lines; ++n) {
     sh::ViewAxes way = s.way;
     if (arm.apart > 0) {
       const float turned = n < arm.lines / 2 ? -arm.apart : arm.apart;
@@ -249,31 +251,58 @@ bool let_go(RtcwGameRules& r, const Shot& s) {
   return true;
 }
 
+void strike(RtcwGameRules& r, const Shot& s) {
+  switch (s.arm.shot) {
+    case gc::RtcwWornShot::kCut:
+      return cut(r, s);
+    case gc::RtcwWornShot::kLines:
+      return lines(r, s);
+    case gc::RtcwWornShot::kSent:
+      return send(r, s);
+  }
+}
+
+const gc::RtcwWornArm* arm_of(const RtcwGameRules& r, int32_t weapon) {
+  return gc::rtcw_worn_arm(gc::rtcw_worn(r.set.wear, r.set.release), weapon);
+}
+
 }  // namespace
 
-bool rtcw_worn_fire(RtcwGameRules& r, int32_t slot) {
+bool rtcw_worn_fire(RtcwGameRules& r, int32_t slot, int32_t shots) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const bool cast = (r.game.ents[size_t(slot)].r.sv_flags & kRtcwSvCast) != 0;
   if (cast || (ps.entity_flags & kZooming) != 0) return false;
   const int32_t weapon = ps.weapon;
-  const gc::RtcwWornArm* arm = gc::rtcw_worn_arm(gc::rtcw_worn(r.set.wear, r.set.release), weapon);
+  const gc::RtcwWornArm* arm = arm_of(r, weapon);
   if (arm == nullptr) return false;
-  const Shot s = shot_of(r, slot, *arm);
-  if (!let_go(r, s)) {
-    switch (arm->shot) {
-      case gc::RtcwWornShot::kCut:
-        cut(r, s);
-        break;
-      case gc::RtcwWornShot::kLines:
-        lines(r, s);
-        break;
-      case gc::RtcwWornShot::kSent:
-        send(r, s);
-        break;
-    }
+  if (arm->waits_ms > 0) {
+    RtcwSeat& seat = r.seats[size_t(slot)];
+    seat.strike_due = r.game.level_time + arm->waits_ms;
+    seat.strike_weapon = weapon;
+  } else if (const Shot s = shot_of(r, slot, *arm, shots); !let_go(r, s)) {
+    strike(r, s);
   }
   if (r.game.single()) rtcw_campaign_fired(r.game, r.campaign, slot, weapon);
   return true;
+}
+
+void rtcw_worn_frame(RtcwGameRules& r) {
+  for (int32_t slot = 0; slot < int32_t(r.seats.size()); ++slot) {
+    RtcwSeat& seat = r.seats[size_t(slot)];
+    if (seat.strike_due == 0) continue;
+    gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+    const gc::RtcwWornArm* arm = arm_of(r, ps.weapon);
+    const bool lives = seat.state == RtcwSeatState::kPlaying && ps.stats[gc::kRtcwStatHealth] > 0;
+    if (!lives || arm == nullptr || arm->waits_ms == 0 || ps.weapon != seat.strike_weapon) {
+      seat.strike_due = 0;
+      continue;
+    }
+    if (r.game.level_time < seat.strike_due) continue;
+    seat.strike_due = 0;
+    if (gc::rtcw_worn_rounds(ps, ps.weapon, r.set.release) < arm->cost) continue;
+    gc::rtcw_worn_spend(ps, ps.weapon, r.set.release, arm->cost);
+    strike(r, shot_of(r, slot, *arm, 0));
+  }
 }
 
 }  // namespace shooters_edge::server

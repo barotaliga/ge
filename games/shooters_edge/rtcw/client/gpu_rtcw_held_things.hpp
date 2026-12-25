@@ -68,7 +68,7 @@ class RtcwHeldThings {
   RtcwHeldPose pose_;
   ge::core::Rng dice_ = ge::core::make_rng(7);
   bool drawn_ = false;
-  RtcwWornHand hand_;                    // another game's view model's frames
+  WornHand hand_;                        // on another game's view model
   const RtcwWornThing* worn_ = nullptr;  // drawn by the last `step` in the weapon's place
 };
 

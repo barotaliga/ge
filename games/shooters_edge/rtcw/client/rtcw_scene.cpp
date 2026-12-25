@@ -302,19 +302,14 @@ void add_figure(Told& t) {
   t.out.figures.push_back(f);
 }
 
-// What of the game worn lies in this item's place: upright, going round where its game has it so.
+// What of the game worn lies in this item's place: upright.
 RtcwSceneWornItem worn_lying(const Told& t) {
   RtcwSceneWornItem out;
   const gc::RtcwWornItem* row = gc::rtcw_worn_item(t.in.worn, t.s.model);
   if (row == nullptr || row->gift == gc::RtcwWornGift::kPack) return out;
-  // The older games' things take their time.
-  const int32_t round_ms = gc::rtcw_worn_id(*t.in.worn) == "q3" ? 2048 : 3600;
-  const float round =
-      static_cast<float>(t.in.time_ms % round_ms) * 360.0f / static_cast<float>(round_ms);
-  const float angles[3] = {0, row->turns ? round : t.angles[1], 0};
   out.item = t.s.model;
   out.lift = row->lift;
-  out.axes = g3::figure_axes(angles);
+  out.yaw = t.angles[1];
   return out;
 }
 

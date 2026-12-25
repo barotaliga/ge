@@ -172,6 +172,7 @@ constexpr Arms quake() {
   RtcwWornArm& axe = all[kBlade] = of_quake(Q1ArmId::axe, "axe");
   axe.shot = RtcwWornShot::kCut;
   axe.reach = kQ1AxeReach;
+  axe.waits_ms = ms(kQ1AxeDelay);
   all[kPistol] =
       quake_pellets(Q1ArmId::shotgun, "shotgun", kQ1ShotgunPellets, kQ1ShotgunAcross, kQ1ShotgunUp);
   all[kSmallGun] = quake_pellets(Q1ArmId::super_shotgun, "super shotgun", kQ1SuperPellets,
@@ -214,6 +215,13 @@ constexpr RtcwWornArm of_quake2(Q2ArmId id, std::string_view name, bool match) {
                  ? kFrameMs
                  : kFrameMs * (own.frames.last_fire - own.frames.last_activate + 1);
   a.cost = own.per_shot;
+  if (own.held != Q2Held::once) a.run = static_cast<int32_t>(id);
+  // The press starts the fire run; most weapons fire on its first frame.
+  else
+    a.waits_ms = kFrameMs * (own.frames.fire_from - own.frames.last_activate - 1);
+  // A frame of the raise and one to be ready; a frame of the put-away.
+  a.up_ms = kFrameMs * (own.frames.last_activate + 1);
+  a.down_ms = kFrameMs * (own.frames.last_deactivate - own.frames.last_idle);
   a.damage = match ? own.damage_dm : own.damage_sp;
   a.reach = kQ2ShotRange;
   return a;
@@ -243,7 +251,7 @@ constexpr Arms quake2(bool match) {
   RtcwWornArm& wide = all[kParatrooper] = of_quake2(Q2ArmId::super_shotgun, "super shotgun", match);
   strays2(wide, 2 * kQ2SuperHalfPellets, kQ2SuperSpreadH, kQ2SuperSpreadV);
   wide.apart = kQ2SuperTurn;
-  // Three rounds go in each tenth of a second once it is up to speed.
+  // Three rounds go in each tenth of a second once it is up to speed; its run says how many do.
   constexpr int32_t kAtSpeed = 3;
   RtcwWornArm& chain = all[kVenom] = of_quake2(Q2ArmId::chaingun, "chaingun", match);
   strays2(chain, kAtSpeed, kQ2BulletSpreadH, kQ2BulletSpreadV);

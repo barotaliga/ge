@@ -146,11 +146,9 @@ TEST(the_campaign_is_served_by_level_and_its_saves_are_files) {
   write_levels(root);
   gs::ServerConfig c = on(root);
   c.rules["g_gameskill"] = "2";
-  c.rules["g_enableBreath"] = "2";
   Table t;
   if (!t.open(c)) return;
   CHECK(t.serve().rules.set.skill == 2);
-  CHECK(t.serve().rules.set.breath == "2");
   t.join();
   t.run(3);
   CHECK(t.player.stage == g3::ClientStage::active);

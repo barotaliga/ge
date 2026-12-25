@@ -36,12 +36,11 @@ enum Clip : uint8_t {
   kDig,                 // `legs_extra5`: 2100 ms
   kStomp,               // `attack7`: 2000 ms
   kSideSlash,           // `attack8`: 1600 ms
-  kLunge,               // `attack9`: 2150 ms
-  kPlunge               // 1900 ms
+  kLunge                // `attack9`: 2150 ms
 };
 
 // Every figure's files are these, except that of `nobody`, which has none; `acrobat` rolls
-// and, crouched, dives, and `beast<n>` fires with its swing `attack<n>`.
+// too, and `beast<n>` fires with its swing `attack<n>`.
 inline bool read(void*, const std::string& path, std::string& text) {
   if (path.find("nobody") != std::string::npos || path.find("wolfanim") == std::string::npos)
     return false;
@@ -73,7 +72,6 @@ legs_extra5 490 41 0 20 0 0 50
 attack7 540 39 0 20 0 0 50
 attack8 580 31 0 20 0 0 50
 attack9 620 42 0 20 0 0 50
-plunge 670 37 0 20 0 0 50
 ENDANIMS
 )"
                : R"(ANIMATIONS
@@ -150,13 +148,6 @@ kickgrenade
   default
   {
     both tumble
-  }
-}
-dive
-{
-  crouching
-  {
-    both plunge
   }
 }
 )";

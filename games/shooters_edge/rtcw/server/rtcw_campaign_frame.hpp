@@ -303,12 +303,6 @@ struct RtcwDoorway {
   RtcwCastFunc resume = RtcwCastFunc::kIdle;  // what it takes up again
 };
 
-// An entity that bars routes, and the areas it does in each bot map (rtcw_campaign_barred.hpp).
-struct RtcwBarred {
-  int32_t entity = 0;
-  std::array<std::vector<int32_t>, 2> areas;
-};
-
 // What scripts left the game to pass on, which it clears once it has.
 struct RtcwScene {
   struct Loop {
@@ -408,7 +402,6 @@ struct RtcwCampaign {
   RtcwScene scene;
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
   std::vector<RtcwGuestShot> guest_shots;  // so too
-  std::vector<RtcwBarred> barred;
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two

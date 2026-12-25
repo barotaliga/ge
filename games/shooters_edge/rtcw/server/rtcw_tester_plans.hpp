@@ -56,9 +56,8 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
      "stand -1472 -2150 264\nstand -1472 -3472 304\nstand -1472 -3250 254\n"
      "clear objective1\nleave\n"},
     {"church",
-     "touch action1\nwork t877\ntouch action3\nslay elite8\ntouch action5\n"
-     "touch action7\ntouch action8\nwork t856\nstand 600 700 608 stay 12\nstand 1700 288 "
-     "632\nstand 560 -40 "
+     "touch action1\nwork t877\ntouch action3\ntouch action5\ntouch action7\n"
+     "touch action8\nwork t856\nstand 600 700 608 stay 12\nstand 1700 288 632\nstand 560 -40 "
      "1112\nclear objective3\n"
      "work t855 from 1672 280 648\nleave\n"},
     {"boss1",
@@ -81,8 +80,7 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
      "2719 -800 69"},
     {"baseout",
      "touch action1\ntouch action2\ntouch action4\ntouch action4b\ntouch action5\n"
-     "touch action6\nslay nazi20\nslay nazi14\ntouch action7\nslay nazi21\ntouch action8\ntouch "
-     "action9a\n"
+     "touch action6\ntouch action7\ntouch action8\ntouch action9a\n"
      "work t438 from 230 2336 360\ntouch got_objective2\nleave\n"},
     {"assault",
      "touch action1\ntouch action2\ntouch action2a\ntouch action3\ntouch action4\n"
@@ -154,9 +152,8 @@ inline constexpr RtcwTesterLevel kRtcwTesterLevels[] = {
     {"castle",
      "touch action1\nslay zombie1\nslay zombie2\nslay zombie3\nslay zombie5\n"
      "work *90 from -128 -930 -330\ntouch action4\ntouch action5\ntouch action6\n"
-     "touch action7\ntouch action8\ntouch action12\nwork t592\nrush\nstand 160 300 24\n"
-     "stand 160 300 24 stay 30\nloud\nslay nazi4\nslay nazi5\nslay elite2\ntouch action14\nslay "
-     "elite3\nslay elite4\n"
+     "touch action7\ntouch action8\ntouch action12\nwork t591\nrush\nstand 160 300 24\n"
+     "stand 160 300 24 stay 30\nloud\ntouch action14\nslay elite3\nslay elite4\n"
      "touch action15\nslay nazi9\nslay nazi8\ntouch action16\nslay elite5\n"
      "slay nazi11\nslay nazi12\ntouch action17\nslay nazi13\ntouch action18\nslay nazi14\n"
      "slay nazi15\nwork t694 from 1240 2150 24\ntouch getobjective1\nleave\n"},

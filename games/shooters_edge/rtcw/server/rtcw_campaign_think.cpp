@@ -132,7 +132,7 @@ bool move_over_map(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast
                                             move_body(game, c, cast, slot), goal);
   if (out.view_set) c.drives[static_cast<size_t>(slot)].ideal = out.ideal;
   rtcw_campaign_look_blocked(game, c, cast, slot, rtcw_campaign_hands_of(game, c, cast, slot), goal,
-                             out.on_obstacle, ear.ear->bodies, {&ear, blocked_heard});
+                             out.on_obstacle, {&ear, blocked_heard});
   if (out.failure) return false;
   if (goal.entity <= 0 || goal.entity >= kRtcwWatchSlots || goal.area == 0) return true;
   RtcwCastMove& of = c.moves[static_cast<size_t>(goal.entity)];
@@ -728,8 +728,6 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_mounted(t);
     case RtcwCastFunc::kOwnMove:
       return rtcw_campaign_own_move(t);
-    case RtcwCastFunc::kFlip:
-      return rtcw_campaign_flip(t);
   }
   if (t.think().func == func &&
       rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),

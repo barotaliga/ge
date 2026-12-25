@@ -11,6 +11,9 @@
 
 #include "check.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hand.hpp"
+#endif
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -168,6 +171,45 @@ TEST(quake_twos_numbers_differ_between_the_campaign_and_a_match) {
   Hands h("q2", kMulti, gc::kRtcwMpWeaponVenom);
   h.ps.ammo[gc::rtcw_mp_weapon(gc::kRtcwMpWeaponVenom).ammo_of] = 100;
   CHECK(h.shots(1000) == 10);
+}
+
+// The hand at home beside the hand here: the same bullets in the same tenths of a second, from the
+// press to the last turn of the barrels after it is let go, whenever that is.
+TEST(quake_twos_held_guns_fire_here_step_by_step_as_at_home) {
+  struct Gun {
+    int32_t here;
+    gc::Q2ArmId home;
+  };
+  constexpr Gun kGuns[] = {{gc::kRtcwMpWeaponVenom, gc::Q2ArmId::chaingun},
+                           {gc::kRtcwMpWeaponMp40, gc::Q2ArmId::machinegun},
+                           {gc::kRtcwMpWeaponFlamethrower, gc::Q2ArmId::hyperblaster}};
+  constexpr int kStepMs = 100, kSteps = 60;
+  for (const Gun& gun : kGuns)
+    for (const int held : {1, 3, 8, 12, 25}) {
+      const gc::Q2Arm& own = gc::q2_arm(gun.home);
+      const int32_t slot = gc::rtcw_mp_weapon(gun.here).ammo_of;
+      Hands h("q2", kMulti, gun.here);
+      h.ps.ammo[slot] = 40;
+      gc::Q2Hand home{.state = gc::Q2HandState::ready, .frame = own.frames.last_fire + 1};
+      int left = 40;
+      for (int step = 0; step < kSteps; ++step) {
+        const bool down = step < held;
+        const gc::Q2HandAsk ask{.attack = down, .loaded = left > 0};
+        if (gc::q2_hand_turn(own.frames, {}, home, ask) == gc::Q2HandTurn::fires) {
+          const gc::Q2Firing f = gc::q2_firing_step(own.frames, own.held, home.frame,
+                                                    home.held_shots, down, left, down && left > 0);
+          left -= f.shots;
+          if (f.done) home.state = gc::Q2HandState::ready;
+        }
+        h.m.cmd.buttons = down ? gc::kRtcwButtonAttack : 0;
+        h.shots(kStepMs);
+        CHECK_MSG(h.ps.ammo[slot] == left, std::string(own.name) + " held " + std::to_string(held) +
+                                               " step " + std::to_string(step) + ": " +
+                                               std::to_string(h.ps.ammo[slot]) + " left, home " +
+                                               std::to_string(left));
+      }
+      CHECK(left < 40);  // it did fire
+    }
 }
 #endif
 

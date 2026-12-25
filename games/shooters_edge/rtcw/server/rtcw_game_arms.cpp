@@ -223,8 +223,9 @@ void drive_back(RtcwGameRules& r, int32_t slot) {
   ps.velocity[1] -= ahead.y * (in_air ? kInAir : kStanding);
 }
 
-void fire(RtcwGameRules& r, int32_t slot) {
-  if (rtcw_worn_fire(r, slot)) return;
+// `said`: the shot event's own word.
+void fire(RtcwGameRules& r, int32_t slot, int32_t said) {
+  if (rtcw_worn_fire(r, slot, said)) return;
   if (!r.game.single()) {
     rtcw_match_fire(r, slot);
     return;
@@ -305,7 +306,7 @@ void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before) {
   for (int32_t n = std::max(events_before, last - gc::kRtcwMaxEvents); n < last; ++n) {
     const int32_t event = event_at(r, slot, n);
     if (is_shot(r, event))
-      fire(r, slot);
+      fire(r, slot, r.game.clients[size_t(slot)].event_parms[size_t(n & (gc::kRtcwMaxEvents - 1))]);
     else if (!r.game.single() && event == gc::kRtcwMpEventFireMountedGun)
       rtcw_match_gun_fire(r, slot);
     else if (r.game.single() && event == gc::kRtcwSpEventGrenadeSuicide)

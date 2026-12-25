@@ -12,6 +12,7 @@
 
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_hand.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/view/hand.hpp"
 
@@ -75,19 +76,12 @@ void RtcwHeldThings::put_worn(const RtcwWornThing& worn, const RtcwHeldTold& tol
                               const ge::morph::TagPose& at, int32_t now_ms) {
   const RtcwWornLook& look = *worn.look;
   const int32_t since = told.shot_at_ms > 0 ? now_ms - told.shot_at_ms : -1;
-  const int32_t last = static_cast<int32_t>(worn.view.lod.levels[0].frames.size()) - 1;
-  const RtcwWornFrames run =
-      rtcw_worn_hand_frames(look,
-                            {.now_ms = now_ms,
-                             .since_ms = since,
-                             .firing = told.firing,
-                             .raising = told.raising,
-                             .lowering = !told.raising && told.change_for_ms > 0,
-                             .change_from_ms = told.change_from_ms,
-                             .change_for_ms = told.change_for_ms},
-                            hand_, dice_);
-  RtcwHeldPiece piece{.model = &worn.view.lod, .part = "gun", .frames = {}, .at = at};
-  piece.frames = {.from = std::min(run.from, last), .to = std::min(run.to, last), .part = run.part};
+  const RtcwHeldPiece piece{
+      .model = &worn.view.lod,
+      .part = "gun",
+      .frames = rtcw_worn_hand_frames(
+          look.hand, told, now_ms, static_cast<int>(worn.view.lod.levels[0].frames.size()), hand_),
+      .at = at};
   ge::morph::TagPose tip;
   pose_.muzzle = pose_.brass = at;
   if (ge::morph::tag_between(worn.view.lod.levels[0], "tag_flash", piece.frames.from,
@@ -143,6 +137,7 @@ bool RtcwHeldThings::step(const RtcwHeldTold& told, const ThingsFrame& f, int32_
     drawn_ = true;
     return true;
   }
+  hand_ = {.weapon = told.weapon, .seen_ms = now_ms};  // a worn one after it is taken up
   rtcw_held_pieces(weapon.held, clock_, rtcw_held_place(told.weapon, sway),
                    {.owns_scope = told.owns_scope,
                     .shot_ms = told.shot_at_ms > 0 ? now_ms - told.shot_at_ms : 1 << 20,
