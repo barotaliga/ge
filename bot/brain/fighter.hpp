@@ -489,6 +489,9 @@ struct KeyHand {
   float wish_forward = 0, wish_side = 0;  // the last wish it pressed (for a lab's trace)
   double clock = 0;                       // its own time, s
   double jump_until = -1;                 // the jump key wanted until then (a jump asked for)
+  double held_off = -1;    // (`brinkkeys`) every key of his way let go of since then, him standing
+  double inch_until = -1;  // and stepped out in inches until then
+  bool across = false;     // on a dry way felt out round a lip (`way_round_lip`): no key let go of
 };
 
 // Where he waits out a monster's bolt, and where he fights it from (foe_cover.hpp).
@@ -814,6 +817,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // +20 instead its flight landing in (`brinkfall`), +100 the keys changed).
   int32_t brink_note = -1;
   double brinked_at = -10;  // when the brink guard last changed the keys, `now`
+  double lip_since = -1;    // (`thinfloor`) kept at a lip by the guard since then, `now` (-1: not)
+  ge::shooter::Vec3f lip_from;              // and where it first held him
+  std::vector<ge::shooter::Vec3f> lip_way;  // the way round the lip he goes (brink.hpp
+                                            // `way_round_lip`), its next spot first
+  double lip_until = -1;                    // given up then
   // The last command's finger with the launcher carried (FingerWhy), -1 without it: what a
   // runner samples beside its own view of the match (bot/q1/match.cpp, 18b).
   int32_t finger_last = -1;

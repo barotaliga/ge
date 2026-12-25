@@ -47,7 +47,7 @@ struct Golden {
   int32_t skill;
   uint64_t trail;
 };
-constexpr std::array<Golden, 88> kGoldens = {{
+constexpr std::array<Golden, 104> kGoldens = {{
     {"escape1", 0, 0x9767ba2fe7a5b1d9},   {"escape1", 1, 0xc7124dd3b377876c},
     {"escape1", 2, 0xcfd578bf8eec5d30},   {"escape1", 3, 0x36a830f97f586aa2},
     {"escape2", 0, 0xfb48ec492d446fe5},   {"escape2", 1, 0xed41075a620d71d5},
@@ -64,6 +64,14 @@ constexpr std::array<Golden, 88> kGoldens = {{
     {"church", 2, 0x3131181eb05dc84a},    {"church", 3, 0xbf849a6483474c8f},
     {"boss1", 0, 0x76f70e0208809eac},     {"boss1", 1, 0x6c04af0b6aaa8d31},
     {"boss1", 2, 0x3540ab7eb928d6dd},     {"boss1", 3, 0x4fb4f1441d358322},
+    {"forest", 0, 0xc9e0e54daa5f2371},    {"forest", 1, 0xc9e0e54daa5f2371},
+    {"forest", 2, 0xc9e0e54daa5f2371},    {"forest", 3, 0xc9e0e54daa5f2371},
+    {"rocket", 0, 0x2c77a654c5905ff4},    {"rocket", 1, 0xb07fa66d12b9afa0},
+    {"rocket", 2, 0xb3e6cd18dbd3db9a},    {"rocket", 3, 0xcb8faf0af1a9a5fb},
+    {"baseout", 0, 0xcb39169b2139f4b4},   {"baseout", 1, 0x4300b7026b23fcc2},
+    {"baseout", 2, 0x1ea89e668d72bda6},   {"baseout", 3, 0x1a0e8c1b0e465ccb},
+    {"assault", 0, 0xedb73c1afbfd5eef},   {"assault", 1, 0x096a5e1d4054f9fb},
+    {"assault", 2, 0xdf54dca622d30ad6},   {"assault", 3, 0x62d4a682cfdd8209},
     {"sfm", 0, 0x43ad8fba19151c6d},       {"sfm", 1, 0xccdc22ec9a6fc3c1},
     {"sfm", 2, 0xdef5becc7ed48f1c},       {"sfm", 3, 0x376c4c99f7bf6d58},
     {"factory", 0, 0x4a316c4e56f4bc30},   {"factory", 1, 0x42a830ab58fc0ba4},
@@ -74,12 +82,12 @@ constexpr std::array<Golden, 88> kGoldens = {{
     {"swf", 2, 0x44bf864160003f0f},       {"swf", 3, 0xd3b2f291f8d9e2a6},
     {"norway", 0, 0xf645c0ff27ec90c2},    {"norway", 1, 0xc04a4ffc860193d3},
     {"norway", 2, 0xbe21f1c668c51abb},    {"norway", 3, 0xe3f622a19e6e937f},
-    {"xlabs", 0, 0x4bd7753a7d3d0da5},     {"xlabs", 1, 0xc7657f65b898ded5},
-    {"xlabs", 2, 0x22047ccaa07e2889},     {"xlabs", 3, 0x985eafa6f99df1a6},
+    {"xlabs", 0, 0x6d43f7b5b01a694c},     {"xlabs", 1, 0x744fd7579919da08},
+    {"xlabs", 2, 0x8aed4a50cb1c4531},     {"xlabs", 3, 0x9756d529b98b1e94},
     {"boss2", 0, 0x296fa6b26aa050b8},     {"boss2", 1, 0x3fa3b2f77844f739},
     {"boss2", 2, 0x7d45590682b0917b},     {"boss2", 3, 0x005dbd3e7f6cf6e5},
-    {"dam", 0, 0x69e2e321423e3f85},       {"dam", 1, 0x9f9ffe78001e83f9},
-    {"dam", 2, 0x2106715dcaa23a3b},       {"dam", 3, 0xdf084a40bb4946a4},
+    {"dam", 0, 0xc8062a9ddad4c486},       {"dam", 1, 0xd17e6e77fda4da25},
+    {"dam", 2, 0x2106715dcaa23a3b},       {"dam", 3, 0x8f06145640e10806},
     {"village2", 0, 0x1a905668e5cfa53c},  {"village2", 1, 0x1838c3d25d1661fe},
     {"village2", 2, 0xaac72cf75035d495},  {"village2", 3, 0x83602fc3c8ee8b52},
     {"chateau", 0, 0xeb869d3029794794},   {"chateau", 1, 0x47145435ae0db9e3},
@@ -267,6 +275,8 @@ void run(gl::Lab& lab) {
   rules->set.carried = brought(rules->game.clients[0], level.name);
   sv::RtcwTester tester(std::move(rules), [&level](std::string& why) { return start(level, why); });
   tester.hale = std::stoi(lab.arg("hale")) != 0;
+  const sv::RtcwTesterLevel told = sv::rtcw_tester_level(level.name);
+  tester.unseen = told.unseen;
   tester.scene_ms = [&level](std::string_view name) {
     gc::RtcwCameraPath path;
     std::string why;
@@ -276,6 +286,7 @@ void run(gl::Lab& lab) {
   tester.settle();
   const std::string from = lab.arg("from");
   const bool part = !from.empty();
+  if (!part && !told.from.empty()) put(std::string(told.from), tester.rules());
   if (part && !put(from, tester.rules())) {
     lab.fail("rtcw-play: --from=" + from + " is no place", "next: --from=\"x y z\"");
     return;
@@ -286,11 +297,12 @@ void run(gl::Lab& lab) {
   }
   sb::SoloPlan plan;
   const std::string steps = lab.arg("plan");
-  if (!sb::solo_plan(steps.empty() ? sv::rtcw_tester_steps(level.name) : steps, &plan, &error)) {
+  if (!sb::solo_plan(steps.empty() ? std::string(told.steps) : steps, &plan, &error)) {
     lab.fail("rtcw-play: the steps of " + level.name + ", " + error,
              "next: mend them in rtcw_tester_plans.hpp");
     return;
   }
+  if (told.unseen) lab.note(level.name + " is a level to sneak through: nobody sees him here");
   sb::SoloRules by = sv::rtcw_tester_rules();
   by.played_s = std::stof(lab.arg("seconds"));
   by.loads = std::stoi(lab.arg("loads"));

@@ -62,6 +62,25 @@ std::span<const ge::viewmodel::HeldModel> held_for_world(
 // `world` was made with ours.
 bool holds_own(const OwnHeld& own, const WorldDraw& world);
 
+// THE GUNS A GAME DRAWS ITSELF, AS GLASS (GameAdapter::glass_guns: Quake III Arena's): a world
+// whose hand has no set holds them, so the one in an unseen player's hands can be drawn as the
+// engine's glass (held_cloak.hpp) in its place. They are never the hand's: `holds_own` is false for
+// them.
+struct GlassGuns {
+  std::vector<ge::viewmodel::HeldModel> models;  // by the game's weapon number
+  uint32_t guns = 0;                             // a bit each the files hold
+  bool tried = false;
+  std::string of;  // the game they were read for, by its rules' id
+};
+
+// The set a world made now in the modern look holds, `held` empty: the game's guns, read once.
+std::span<const ge::viewmodel::HeldModel> glass_for_world(GlassGuns& kept, const GameAdapter& game,
+                                                          const SearchPath& files);
+
+// The guns the frame draws as glass (FxFrame::glass_guns): those `world` was made with, while
+// `hand` is any of the way to glass; 0 with no hand in the view.
+uint32_t glass_guns_now(const GlassGuns& kept, const WorldDraw* world, const view::HandFrame* hand);
+
 // The game's set was read again: a set mixed from it is made again for the next world.
 inline void held_read_again(OwnHeld& own) {
   if (own.ours != 0) own.tried = false;

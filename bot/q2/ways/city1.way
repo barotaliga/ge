@@ -1,0 +1,3 @@
+# city1: the buttons, keys and triggers that open the way, in order, and the way out.
+key -1428 608 448   # the data spinner: city2's red door asks for it
+exit -2028 196 164  # to city2, by the upper way

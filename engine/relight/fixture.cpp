@@ -83,7 +83,7 @@ std::vector<Fixture> find_fixtures(const bake::Scene& scene) {
       const double level = lum(f.colour) / std::max(lum(hue), 1e-9);
       for (size_t k = 0; k < 3; k++) f.colour[k] = static_cast<float>(hue[k] * level);
     }
-    if (l.core <= l.radius) continue;
+    if (l.kind != bake::LightKind::point || l.core <= l.radius) continue;
     double near2 = l.core * l.core;
     for (size_t t = 0; t < scene.triangles(); t++) {
       std::array<V3, 3> v;

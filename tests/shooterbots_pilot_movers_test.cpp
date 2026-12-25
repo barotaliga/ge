@@ -403,11 +403,15 @@ TEST(a_swimmer_stood_on_a_barrel_over_his_way_down_walks_off_its_nearest_side) {
   s.origin = {-683, 1340, -3};
   s.onground = true;
   pp::Want w;
-  CHECK(pp::off_what_floats(p, s, w));
+  const Vec3f down{-683, 1336, -120};
+  CHECK(pp::off_what_floats(p, s, down, w));
   CHECK(w.yaw == 90 && w.forward == 1 && p.brink_free);  // the side 33 off, not the one 90 off
   s.origin.z = 40;                                       // over it, not on it
   sb::Pilot q;
-  CHECK(!pp::off_what_floats(q, s, w) && !q.brink_free);
+  CHECK(!pp::off_what_floats(q, s, down, w) && !q.brink_free);
+  // A way down far from under it is not barred by it.
+  s.origin.z = -3;
+  CHECK(!pp::off_what_floats(q, s, {-300, 1336, -120}, w) && !q.brink_free);
 }
 
 TEST(a_lift_parked_over_the_pool_floor_it_is_boarded_from_is_in_a_swimmers_way) {
@@ -1188,6 +1192,16 @@ TEST(up_on_a_raised_lift_he_steps_off_its_open_side_to_the_floor_his_route_follo
   s.onground = true;
   std::vector<sb::NavMover> movers = {up};
   s.movers = movers;
+  // mine4's, 244 up: still going up, he stands where he is. Not on a low one (e4m8's stair).
+  p.set.lip_walk = 0.5f;
+  p.mode = sb::PilotMode::walk;
+  p.belt_from = {0, 0, 150};
+  g.movers[0].travel.z = 128;
+  CHECK(!pp::lifted_off_his_way(p, s, 1.f / 72));
+  g.movers[0].travel.z = 244;
+  CHECK(pp::lifted_off_his_way(p, s, 1.f / 72));
+  p.belt_from = s.origin;  // it has stopped
+  CHECK(!pp::lifted_off_his_way(p, s, 1.f / 72));
   CHECK(pp::off_raised_lift(p, s) == 2);  // node 3 is the first clear of its side
   g.links[1].kind = sb::NavKind::ride;    // the route rides it: he stays
   CHECK(pp::off_raised_lift(p, s) == 0);

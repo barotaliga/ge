@@ -128,8 +128,8 @@ struct Record {
   deforms: array<Deform, 3>,
   layers: array<Layer, 2>,
   morph: Morph,
-  // Coming into being (material_scene.hpp's `warp`): the warp in the map's axes, its `d.w` the
-  // metres a map unit; `warp_from` the point its sweep is measured from.
+  // Coming into being (material_scene.hpp's `warp`): the warp in the map's axes;
+  // `warp_from` the point its sweep is measured from, its `w` the metres a map unit.
   warp: Warp,
   warp_from: vec4f,
   // A figure's burns (material_scene.hpp's `burn`): charred, embers, etched, seed; all 0 none.
@@ -411,7 +411,8 @@ fn vs_main(given: VertexIn) -> VertexOut {
   }
   o.kept = dot(placed, frame.keep.xyz) - frame.keep.w;
   let w = records[v.record].warp;
-  o.warp_at = vec4f(pos * w.d.w, dot((placed - records[v.record].warp_from.xyz) * w.d.w, w.b.xyz));
+  let foot = records[v.record].warp_from;
+  o.warp_at = vec4f(pos * foot.w, dot((placed - foot.xyz) * foot.w, w.b.xyz));
   o.far = select(length(placed - frame.eye.xyz), 1e30, records[v.record].at_far == 1u);
   let mist = records[v.record].fog.flat;
   if (mist >= 5u) {

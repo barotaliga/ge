@@ -100,7 +100,7 @@ TEST(a_trigger_armed_by_a_monsters_death_waits_while_it_lives) {
   sb::way_gate_names(st, "t93", blocks, s);
   CHECK(st.gate_dead.size() == 1 && st.gate_dead[0] == kBoss);
   w.steps.push_back(st);
-  sb::way_wake_gates(w, s);
+  sb::way_wake_gates(w, s, 0);
   CHECK(!w.steps[0].gate.empty());
   CHECK(w.steps[0].left_until >= sb::kWayForever);
 }
@@ -116,9 +116,53 @@ TEST(a_trigger_armed_by_a_monsters_death_wakes_once_it_dies) {
   sb::way_gate_names(st, "t93", blocks, s);
   w.steps.push_back(st);
   r->sv.edicts[kBoss].health = -40;  // killed
-  sb::way_wake_gates(w, s);
+  sb::way_wake_gates(w, s, 0);
   CHECK(w.steps[0].gate.empty());
   CHECK(w.steps[0].left_until < 0);
+}
+
+// city3's laser strip: the trigger before it fires it through a relay that waits two seconds.
+TEST(a_trigger_fired_through_a_relay_that_waits_wakes_only_after_the_wait) {
+  auto r = with_boss();
+  const sb::BotView s(*r);
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "trigger_key"
+"targetname" "t163"
+"target" "t257"
+"delay" "2"
+}
+)");
+  sb::WayThrough w;
+  sb::WayStep first, strip;
+  first.kind = strip.kind = sb::WayKind::trigger;
+  first.target = "t163";
+  strip.target = "pg2";
+  sb::way_gate_names(strip, "t257", blocks, s);
+  w.steps = {first, strip};
+  w.steps[0].done = true;
+  sb::way_wake_gates(w, s, 10);
+  sb::way_wake_gates(w, s, 11.5);
+  CHECK(!w.steps[1].gate.empty());
+  CHECK(w.steps[1].left_until >= sb::kWayForever);
+  sb::way_wake_gates(w, s, 12);
+  CHECK(w.steps[1].gate.empty());
+  CHECK(w.steps[1].left_until < 0);
+}
+
+// city3's barrier: the trigger that lowers it is woken by the unit's flags, set on other maps.
+TEST(a_trigger_the_units_flags_wake_is_tried_at_once) {
+  auto r = with_boss();
+  const sb::BotView s(*r);
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "target_crosslevel_target"
+"target" "t156"
+}
+)");
+  sb::WayStep st;
+  st.kind = sb::WayKind::trigger;
+  sb::way_gate_names(st, "t156", blocks, s);
+  CHECK(st.gate.empty());
+  CHECK(st.left_until < sb::kWayForever);
 }
 
 // ware1's warehouse door (its trigger begins inside the door's box and lies behind it): who stands
@@ -620,4 +664,36 @@ TEST(a_train_standing_against_a_body_off_its_stops_is_jammed_by_it) {
   body.origin.x = 240;  // clear of it
   sb::find_jam(w, f, s, 1, 12.5);
   CHECK(f.jam_body == -1);
+}
+
+TEST(a_cover_too_small_to_go_through_that_snaps_back_is_no_way_on_and_a_quick_door_is) {
+  // city3's gun covers, 16 by 16 and out for a quarter of a second.
+  const auto blocks = blocks_of(R"({
+"classname" "func_door"
+"wait" ".25"
+}
+{
+"classname" "func_door"
+})");
+  CHECK(sb::door_snaps(blocks[0], {6, 16, 16}));
+  CHECK(!sb::door_snaps(blocks[0], {8, 64, 96}));  // a doorway, however quick
+  CHECK(!sb::door_snaps(blocks[0], {64, 64, 8}));  // a hatch
+  CHECK(!sb::door_snaps(blocks[1], {6, 16, 16}));  // open for the usual three seconds
+}
+
+TEST(a_door_fired_moves_by_its_size_less_its_lip_and_the_other_way_when_it_starts_open) {
+  const auto blocks = blocks_of(R"({
+"classname" "func_door"
+"angle" "90"
+"lip" "16"
+}
+{
+"classname" "func_door"
+"angle" "-2"
+"spawnflags" "1"
+})");
+  const sh::Vec3f along = sb::door_fired_move(blocks[0], {0, 0, 0}, {64, 128, 16});
+  CHECK(along.y == 112 && along.x > -0.01f && along.x < 0.01f && along.z == 0);
+  const sh::Vec3f lift = sb::door_fired_move(blocks[1], {0, 0, -304}, {128, 128, 8});
+  CHECK(lift.z == 304);
 }

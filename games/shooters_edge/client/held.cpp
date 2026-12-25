@@ -217,12 +217,9 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   return f;
 }
 
-}  // namespace
-
-view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
-                          const view::ViewSettings& settings,
-                          std::span<const ge::viewmodel::HeldModel> models, double t, double dt) {
-  const PlayerState p = player_state(l);
+view::HandFrame listen_hand(const Listen& l, const PlayerState& p, const ViewState& v, HeldState& s,
+                            const view::ViewSettings& settings,
+                            std::span<const ge::viewmodel::HeldModel> models, double t, double dt) {
   view::HandInput in;
   // Rules that keep the hand themselves (a game module's: its weapon and the frame it is on).
   for (const ClientModule* m : client_modules())
@@ -266,6 +263,20 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
   stride_sway(v.stride, v.stride_clock, p.velocity, p.dead, t, v.motion, in);
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   if (hidden) f.drawn = false;
+  return f;
+}
+
+}  // namespace
+
+view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
+                          const view::ViewSettings& settings,
+                          std::span<const ge::viewmodel::HeldModel> models, double t, double dt) {
+  const PlayerState p = player_state(l);
+  view::HandFrame f = listen_hand(l, p, v, s, settings, models, t, dt);
+  // Only a Quake game's player has the power: its status holds the seconds left of it.
+  const double left = status_of(l, t).power_s[static_cast<size_t>(hud::Power::cloak)];
+  cloak_hand(s.cloak, {.on = left > 0 && !p.dead, .left_s = left}, p.entity, true, settings, t, dt,
+             f);
   return f;
 }
 
@@ -420,6 +431,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   h.shown = f.drawn;
   gun_look(settings, models, f);
   if (s.module != nullptr && s.module->demo_lit != nullptr) s.module->demo_lit(s, models, f);
+  cloak_hand(h.cloak, cloak_of(s, h.cloak, t), s.player, in.quake, settings, t, dt, f);
   return f;
 }
 

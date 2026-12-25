@@ -715,7 +715,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         body.ammo[static_cast<int>(row.ammo)] = 200;
       l.rules->client_command(0, std::string("use ") + row.name);
     } else {
-      cl::set_field_named(l, 1, "items", 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096);
+      // The powers `--fields` gave him kept.
+      const int worn = static_cast<int>(cl::field_named(l, 1, "items")) & (15 << 19);
+      cl::set_field_named(l, 1, "items",
+                          static_cast<float>(worn + 1 + 2 + 4 + 8 + 16 + 32 + 64 + 4096));
       for (const char* ammo : {"ammo_shells", "ammo_nails", "ammo_rockets", "ammo_cells"})
         cl::set_field_named(l, 1, ammo, 100);
     }
@@ -1064,13 +1067,21 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       sl::WarpFilm film;
       take.enhanced = k == 1;
       take.arriving = true;
+      take.teleport = !lab.arg("warp-teleport").empty();
       take.moments = {0.1, 0.25, 0.4, 0.6};
+      if (take.teleport) take.moments = {0.1, 0.3, 0.5, 0.7, 0.9};
+      take.film_width = k == 1 ? 640 : 0;
       take.seed = 21;
-      sl::film_warp(*device, *world[k], out, view, fx, k == 1 ? &hand : nullptr, take, film);
+      // Out of a teleporter: nothing in hand in front of him.
+      const auto* before_him = k == 1 && !take.teleport ? &hand : nullptr;
+      sl::film_warp(*device, *world[k], out, view, fx, before_him, take, film);
       take.arriving = false;
       take.moments = {0.15, 0.35, 0.55, 0.8};
       take.seed = 22;
-      sl::film_warp(*device, *world[k], out, view, fx, k == 1 ? &hand : nullptr, take, film);
+      sl::film_warp(*device, *world[k], out, view, fx, before_him, take, film);
+      if (k == 1)
+        lab.attach("warp-" + std::to_string(v) + ".gif", gl::encode_gif_frames(film.frames, 3),
+                   gl::Det::measured);
       lab.shot({std::string(k == 1 ? "warp-" : "warp-original-") + std::to_string(v),
                 k == 1 ? "another player warping, enhanced" : "another player warping, original",
                 k == 1 ? "Top, a player arriving at --warp (a spawn, a teleport's far end): ash "
@@ -1082,7 +1093,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
                 k == 1 ? "the figure assembling out of grey flakes, then eaten away into ash"
                        : "the fog's column of light round a whole figure; then the fog alone",
                 {{"map", lab.arg("map")}, {"warp", lab.arg("warp")}}},
-               es::sheet_of(film.pics, film.names, 4), gl::Det::measured);
+               es::sheet_of(film.pics, film.names, take.teleport ? 5 : 4), gl::Det::measured);
     }
     // His own arrival through his eyes: the view's edges touched, the weapon whole.
     sl::WarpTake own;
@@ -1090,6 +1101,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     own.figure.origin = player.origin;
     own.figure.angles = {0, p.yaw, 0};
     own.first_person = true;
+    own.teleport = take.teleport;
     own.palette = take.palette;
     own.moments = {0.03, 0.1, 0.2, 0.3, 0.5};
     own.seed = 23;

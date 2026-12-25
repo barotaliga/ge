@@ -173,6 +173,8 @@ std::span<const ge::brush::app::MaterialSwap> materials_swaps(WorldMaterials& w,
 bool materials_stood_in(const WorldMaterials& w);
 // The viewer's own gun's muzzle as the game's things last drew it (WorldThings::own_muzzle).
 ThingsMuzzle materials_own_muzzle(const WorldMaterials& w);
+// The viewer's own gun left out for the glass (WorldThings::glass_gun).
+ThingsGun materials_glass_gun(const WorldMaterials& w);
 // The muzzle a held beam leaves, as the things last drew it (WorldThings::beam_muzzle).
 bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]);
 // Whether the things lent to the rules (ThingsRead::lent) draw what stands as model `modelindex`,

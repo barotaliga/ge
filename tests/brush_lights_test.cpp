@@ -117,10 +117,64 @@ TEST(a_falling_light_is_matched_at_its_distance_not_grown_as_the_cube_of_its_val
     CHECK(std::fabs(at1(ls[size_t(i)]) / (d * d) - ls[size_t(i)].value / 128) < 1e-9);
   }
   CHECK(ls[0].soft_m > 0 && ls[1].soft_m == 0);
+  // One of no fall-off is no brighter than a lightmap holds.
+  CHECK(ls[1].value == 255);
   // A straight light is as it was; the 2500 is no longer hundreds of times the 300.
   CHECK(ls[2].gain == 1);
   CHECK(at1(ls[1]) < 40 * at1(ls[2]));
   CHECK(ls[0].reach < 64 && ls[1].reach < 64);
+}
+
+TEST(a_bright_falling_light_is_no_ball_of_light_metres_wide) {
+  Map m;
+  const auto light = [&m](const char* value, const char* delay, const char* target) {
+    m.entities.push_back(entity({{"classname", "light"},
+                                 {"origin", "0 0 0"},
+                                 {"light", value},
+                                 {"delay", delay},
+                                 {"target", target}}));
+  };
+  light("2500", "3", "");
+  light("300", "3", "tube");
+  light("2500", "2", "");
+  light("300", "2", "");
+  m.entities.push_back(
+      entity({{"classname", "info_null"}, {"origin", "0 -40 0"}, {"targetname", "tube"}}));
+  const std::vector<LightEntity> ls = light_entities(m);
+  CHECK(ls.size() == 4);
+  if (ls.size() != 4) return;
+  const auto given = [&ls](size_t i, double units) {
+    const ge::bake::Light b = bake_light_of(ls[i]);
+    const double d = units * kUnitM;
+    return 128 * (0.2126 * b.colour[0] + 0.7152 * b.colour[1] + 0.0722 * b.colour[2]) /
+           (d * d + b.core * b.core);
+  };
+  // No fall-off: its value at its match, and level from there back to it.
+  CHECK(std::fabs(given(0, 128) - 255) < 1e-6 && given(0, 0) < 2.01 * 255);
+  CHECK(std::fabs(given(1, 40) - 255) < 1e-6 && given(1, 0) < 2.01 * 255);
+  CHECK(std::fabs(bake_light_of(ls[1]).core - 40 * kUnitM) < 1e-9);
+  // An inverse square: far off it falls as its value says, however bright it is.
+  CHECK(std::fabs(given(2, 2000) / given(3, 2000) / (2500.0 / 300) - 1) < 0.35);
+  CHECK(bake_light_of(ls[2]).core < 300 * kUnitM);
+}
+
+TEST(a_pale_flame_and_the_aimed_light_by_it_burn_in_a_flames_hue) {
+  Map m;
+  const auto light = [&m](const char* cls, const char* origin, const char* colour,
+                          const char* mangle) {
+    m.entities.push_back(
+        entity({{"classname", cls}, {"origin", origin}, {"_color", colour}, {"mangle", mangle}}));
+  };
+  light("light_torch_small_walltorch", "0 0 0", "255 251 184", "");
+  light("light", "-38 -38 12", "255 243 222", "45 0 0");
+  light("light", "-900 0 12", "255 243 222", "45 0 0");  // by no flame
+  light("light_torch_small_walltorch", "500 0 0", "40 80 255", "");
+  const std::vector<LightEntity> ls = light_entities(m);
+  CHECK(ls.size() == 4);
+  if (ls.size() != 4) return;
+  CHECK(ls[0].colour[0] > 3 * ls[0].colour[2] && ls[1].colour[0] > 3 * ls[1].colour[2]);
+  CHECK(ls[2].colour[0] < 1.3 * ls[2].colour[2]);
+  CHECK(ls[3].colour[2] > 3 * ls[3].colour[0]);
 }
 
 TEST(floors_and_surface_templates_are_not_lights) {

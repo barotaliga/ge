@@ -483,6 +483,7 @@ LentMonster burner(std::span<const LentAttack> attacks) {
 LentMonster dead(const LentMonster& start, std::string_view folder, std::string_view skin,
                  std::span<const LentRun> runs, std::span<const LentAttack> attacks) {
   LentMonster k = start;
+  k.side = 1;  // the dead never turn on each other, but on the living
   wears(k, folder, {}, skin);
   moves_as(k, runs);
   sounds_as(k, kDeadSee, kDeadHurt, kDeadDie);

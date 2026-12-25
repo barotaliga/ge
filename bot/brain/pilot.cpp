@@ -52,6 +52,7 @@ constexpr float kSwimRise = 16;  // the next node this much higher: jump held to
 constexpr double kScriptFacing = 0.97;
 // A ladder is climbed looking this far up (the move climbs at 15 or more), degrees.
 constexpr float kLadderPitch = 45;
+constexpr float kLadderHangs_s = 0.3f;  // hung on it level with its floor this long: it goes on up
 // A climber this far across the ladder from its foot node steps back in front of it, units.
 constexpr float kScriptFell = 40;  // standing this far under a script's lowest step: fallen off
 constexpr float kOffFloor = 12;    // a pool's floor swum over this far above its standing height
@@ -117,6 +118,10 @@ bool is_barred(const Pilot& p, int32_t m) {
 
 // `liplook`: the walk's look grows with the run within this of a harm node lower down, units.
 constexpr float kLipNear = 192;
+// A campaign's walk mashes no keys with a pit this near: off a ramp's top the swing to the side
+// carries on in the air (mine4's first ramp, down beside the lava: he landed 60 units off his line
+// and slid in on half the runs).
+constexpr float kMashClear = 384;
 
 }  // namespace
 
@@ -877,8 +882,14 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // off his ledge onto it with the view down, till he stands at its foot.
       const Vec3f me = s.origin;
       const bool down = B.z < A.z;
+      // One that stands higher than the floor it leads to (ware1's, slid up out of the pit past the
+      // edge above it): level with the floor he hangs on it still, so he climbs on over its top.
+      if (p.ladder_from != a || p.ladder_to != b || s.onground) p.ladder_past = false;
+      if (!down && me.z >= B.z - kLadderOver && !s.onground && t - p.best_s > kLadderHangs_s &&
+          length(s.velocity) < kSlow)
+        p.ladder_past = true;
       const bool over = down ? (s.onground || s.waterlevel >= 2) && me.z <= B.z + kLadderFootNear
-                             : me.z >= B.z - kLadderOver;
+                             : me.z >= B.z - kLadderOver && !p.ladder_past;
       w.yaw = unwrap(over ? yaw_at(me, B) : l.face, p.yaw);
       w.pitch = over ? 0.f : down ? kLadderPitch : -kLadderPitch;
       w.forward = 1;
@@ -1131,7 +1142,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         because = "swimming the route";
       } else {
         because = "into the water";
-        if (flat < kSwimOver && dz < -kStepHeight && s.onground && off_what_floats(p, s, w))
+        if (dz < -kStepHeight && s.onground && off_what_floats(p, s, B, w))
           because = "off what floats over it, into the water";
       }
       if (p.mode != PilotMode::swim) {
@@ -1764,7 +1775,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // 320-360 units/s, where forward alone holds 320).
       if (p.set.walk_mash && s.onground && s.waterlevel == 0 && w.forward >= 0.99f &&
           seen == WalkWay::pursue && !body && !lift_brake && !lip_walk && l.kind != NavKind::drop &&
-          !nav_harm_near(*p.g, s.origin, kLipNear)) {
+          !nav_harm_near(*p.g, s.origin, p.set.lip_walk > 0 ? kMashClear : kLipNear)) {
         if (p.clock_s - p.mash_at >= p.set.mash_s) {
           p.mash_side = static_cast<int8_t>(-p.mash_side);
           p.mash_at = p.clock_s;
@@ -1852,6 +1863,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     platform_ahead = pl != nullptr && pl->stop >= 0;
   }
   hold_rim(p, s, dt, w);
+  if (lifted_off_his_way(p, s, dt)) {
+    w.forward = w.side = 0;
+    w.jump = false;
+    because = "a lift going up under him, his way below: held";
+  }
   if (land_brake_on(p, s, w)) because = "landed: braking on a short ledge";
   if (hop_the_belt(p, s, dt, platform_ahead, w)) because = "carried back by the ground: a hop";
   // AT A LIP (`lipjump`): a hop on the ground about to run off its floor jumps there: a person

@@ -85,7 +85,9 @@ float way_floor(const Pilot& p, Vec3f at, float reach);
 // another. Planned from the node under the lid he had no way anywhere (e2m7's zombie trench: he
 // stood on its doors for minutes, boxed in).
 using ClearWay = std::function<bool(Vec3f, Vec3f)>;
-int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear);
+// `door`: he is known to stand on a shut one, whatever `clear` says of the way down through it.
+int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear,
+                bool door = false);
 
 // A node standing in lava or slime itself.
 bool nav_harm_at(const NavGraph& g, int32_t node);

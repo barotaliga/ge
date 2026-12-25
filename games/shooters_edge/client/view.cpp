@@ -8,6 +8,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "brush/map.hpp"
@@ -28,7 +29,10 @@ constexpr double kDeg = kPi / 180;
 constexpr int kWeaponBits[hud::kGuns] = {1, 2, 4, 8, 16, 32, 64};
 constexpr int kBlade = 4096;
 constexpr int kArmour1 = 8192, kArmour2 = 16384, kArmour3 = 32768;
-constexpr int kShield = 1048576, kDamage = 4194304;  // IT_INVULNERABILITY, IT_QUAD
+// The items every Quake program numbers alike, for one that names none (our own rules are C++, and
+// a mod's constants are often stripped).
+constexpr int kKeySilver = 131072, kKeyGold = 262144, kCloak = 524288, kShield = 1048576,
+              kSuit = 2097152, kDamage = 4194304;
 
 // The seconds left of a powerup the mod marks held by `bit` and runs out at its `field`.
 double power_left(const Listen& l, int items, int bit, const char* field) {
@@ -41,7 +45,7 @@ double power_left(const Listen& l, int items, int bit, const char* field) {
 int bits(float f) { return f > 0 ? static_cast<int>(f) : 0; }
 
 // An item's bit as the running program names it (its constant `IT_...`), else `fallback`: the
-// campaign's program carries its own table, the baseline mod the same bits it shares.
+// campaign's program carries its own table, our own rules the bits every Quake program shares.
 int item_bit(const Listen& l, const char* name, int fallback) {
   bool found = false;
   const float v = global_named(l, name, &found);
@@ -96,12 +100,12 @@ hud::Status status_of(const Listen& l, double t) {
   s.power_s[static_cast<size_t>(hud::Power::damage)] =
       power_left(l, items, item_bit(l, "IT_QUAD", kDamage), "super_damage_finished");
   s.power_s[static_cast<size_t>(hud::Power::cloak)] =
-      power_left(l, items, item_bit(l, "IT_INVISIBILITY", 0), "invisible_finished");
-  s.power_s[static_cast<size_t>(hud::Power::suit)] =
-      power_left(l, items, item_bit(l, "IT_SUIT", 0), "radsuit_finished");
-  const int silver = item_bit(l, "IT_KEY1", 0), gold = item_bit(l, "IT_KEY2", 0);
-  s.key_silver = silver != 0 && (items & silver) != 0;
-  s.key_gold = gold != 0 && (items & gold) != 0;
+      power_left(l, items, item_bit(l, "IT_INVISIBILITY", kCloak), "invisible_finished");
+  const int suit = item_bit(l, "IT_SUIT", kSuit);  // our own rules name its end without the "rad"
+  s.power_s[static_cast<size_t>(hud::Power::suit)] = std::max(
+      power_left(l, items, suit, "radsuit_finished"), power_left(l, items, suit, "suit_finished"));
+  s.key_silver = (items & item_bit(l, "IT_KEY1", kKeySilver)) != 0;
+  s.key_gold = (items & item_bit(l, "IT_KEY2", kKeyGold)) != 0;
   // The runes: the first four bits of the program's `serverflags`, carried from map to map.
   s.runes = static_cast<uint8_t>(bits(l.server->world.serverflags) & 15);
   s.frags = static_cast<int>(field_named(l, 1, "frags"));

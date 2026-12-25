@@ -152,6 +152,8 @@ void RtcwTester::look(sb::SoloView& out) {
   out.way = level_.read(r, kMe);
   memory_.sees(r);
   rtcw_tester_things(r, kMe, out.way, memory_, things_);
+  if (unseen)
+    std::erase_if(things_, [](const sb::SoloThing& t) { return t.kind == sb::SoloKind::foe; });
   out.things = things_;
   read_self(out.me);
   if (foe_.slot >= 0 && foe_.stands >= kGiant &&
@@ -194,6 +196,7 @@ void RtcwTester::play(const sb::SoloKeys& keys, int msec) {
   RtcwGameRules& r = *rules_;
   if (hale && r.game.clients[kMe].stats[gc::kRtcwStatHealth] > 0)
     r.game.clients[kMe].stats[gc::kRtcwStatHealth] = kHale;
+  if (unseen) r.campaign.marks[size_t(kMe)].not_target = true;
   const gc::RtcwCommand cmd = command(keys);
   const int64_t used = r.switches.used;
   rtcw_rules_move(r, kMe, cmd);

@@ -7,6 +7,7 @@
 // ge:keywords trap-guard pass-reasons item-passed brink_hold
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_fight_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <iterator>
@@ -187,10 +188,66 @@ void go_item(Fighter& f, const ge::shooterbots::BotView& s, int32_t i, int32_t t
   go_to(f, unlock ? it.button_node : it.node, then_node, it.at);
 }
 
+namespace {
+
+// Kept at a lip by the guard for two seconds, a floor of his way a few steps off: the dry floor
+// round to it felt out (`way_round_lip`) and walked with care. Whether he goes it now.
+bool goes_round_lip(Fighter& f, const BotView& s, int me, double t, bool held, sh::MoveCmd& cmd) {
+  constexpr double kMakesUp_s = 2;  // held this long before he feels his way
+  constexpr double kGiven_s = 4;    // to walk it
+  constexpr double kAgain_s = 2;    // felt for again this long after no way was found
+  constexpr double kRocks_s = 1;    // not held for this long he has left the lip
+  constexpr float kRocks = 48;      // and so he has this far from where he was first held, units
+  constexpr size_t kNodes = 4;      // the next so many of his way are tried
+  constexpr float kOn = 5;          // this near a spot he is over it, units
+  constexpr double kPace = 130;
+  const Pilot& p = f.bot.pilot.pilot;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
+  const bool walks = f.features[Feature::thinfloor] && p.mode == PilotMode::walk &&
+                     p.g != nullptr && (d.flags & sh::kFlagOnGround) != 0;
+  if (f.lip_way.empty()) {
+    // Held at it again and again counts as well: he rocks on his heels there, back and to again.
+    const float fx = d.origin.x - f.lip_from.x, fy = d.origin.y - f.lip_from.y;
+    if (f.lip_since >= 0 && (t - f.brinked_at > kRocks_s || fx * fx + fy * fy > kRocks * kRocks))
+      f.lip_since = -1;
+    if (!held || !walks) return false;
+    if (f.lip_since < 0) {
+      f.lip_since = t;
+      f.lip_from = d.origin;
+    }
+    if (t - f.lip_since < kMakesUp_s) return false;
+    for (size_t q = std::min(p.k + kNodes, p.route.size() - 1); f.lip_way.empty() && q > p.k; q--)
+      f.lip_way = way_round_lip(s.sv, *p.g, me, d.origin,
+                                p.g->nodes[static_cast<size_t>(p.route[q])].origin);
+    f.lip_since = f.lip_way.empty() ? t + kAgain_s - kMakesUp_s : -1;
+    f.lip_until = t + kGiven_s;
+    if (f.lip_way.empty()) return false;
+  }
+  const auto off = [&](sh::Vec3f o) {
+    return std::sqrt((o.x - d.origin.x) * (o.x - d.origin.x) +
+                     (o.y - d.origin.y) * (o.y - d.origin.y));
+  };
+  while (!f.lip_way.empty() && off(f.lip_way.front()) < kOn) f.lip_way.erase(f.lip_way.begin());
+  if (t > f.lip_until) f.lip_way.clear();
+  if (f.lip_way.empty()) return false;
+  const sh::Vec3f to = f.lip_way.front();
+  const double yaw = cmd.angles.y * (ge::core::kPi / 180.0);
+  const double c = ge::core::libm::cos(yaw), n = ge::core::libm::sin(yaw);
+  const double ux = (to.x - d.origin.x) / off(to), uy = (to.y - d.origin.y) / off(to);
+  cmd.forward = static_cast<int16_t>(kPace * (ux * c + uy * n));
+  cmd.side = static_cast<int16_t>(kPace * (ux * n - uy * c));
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
+  return true;
+}
+
+}  // namespace
+
 bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd) {
   f.brink_note = -1;
   if (!f.features[Feature::brink]) return false;
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
+  f.keys.across = !f.lip_way.empty() && goes_round_lip(f, s, me, t, false, cmd);
+  if (f.keys.across) return false;
   // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
   if (!brink_feet_free(f, cmd) || d.waterlevel != 0 || f.bot.pilot.pilot.brink_free) return false;
   const BrinkGuard bg = brink_guard(s.sv, *f.bot.pilot.pilot.g, me, d.origin, d.velocity, cmd,
@@ -198,7 +255,8 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                                     brink_hand(f, d.flags, d.origin));
   if (bg.ran)
     f.brink_note = bg.ways + (bg.fall_in ? 20 : bg.run_in ? 10 : 0) + (bg.changed ? 100 : 0);
-  if (!bg.changed) return false;
+  f.keys.across = goes_round_lip(f, s, me, t, bg.changed, cmd);
+  if (!bg.changed || f.keys.across) return false;
   f.stats.brink++;
   f.brinked_at = t;
   return true;

@@ -26,6 +26,8 @@
 //   thing the player sees. Its kind is that source's (`lamp`, `sky`, `liquid`).
 //   A lamp face let into a wall gives its light at the niche's mouth, kOutM clear of it: from
 //   inside, it would light the niche alone and leave the wall round it black.
+// An aimed light is never moved, not even to its niche's mouth: from anywhere else it would point
+// at something else. It is `lamp` by a lamp face, else `fill`, and no other light is handed to it.
 // - `fill` when no such source is in its sight and reach: it stays, and throws no sharp shadow.
 // Sight is a ray through the map's faces (every face but water's, which light passes), and the
 // candidates are tried nearest first, kSightTries of them at most.
@@ -84,6 +86,7 @@ struct LightAt {
   double pos[3] = {0, 0, 0};
   double reach = 7.5;
   bool fixture = false;
+  bool aimed = false;  // a spot: it lights one thing from where it is
 };
 
 struct SourcedLight {
@@ -122,8 +125,9 @@ inline constexpr double kAccentRadiusPerM = 6.0;  // m of radius a metre of glow
 std::vector<AccentLight> accent_lights(const Map& map, std::span<const TextureGlow> glows);
 
 // The map's light entities as a bake's lights, each where `sort_lights` puts it: a lamp's where it
-// stands, a handed one at its source, and a fill light softened over kFillSoftM so it throws no
-// sharp shadow (`strength` as bake_light_of's). `kinds`: each one's kind, when asked for.
+// stands, a handed one at its source, and a fill light that is not aimed softened over kFillSoftM
+// so it throws no sharp shadow (`strength` as bake_light_of's). `kinds`: each one's kind, when
+// asked for.
 inline constexpr double kFillSoftM = 2.0;
 std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const TextureGlow> glows,
                                              double strength = 1,

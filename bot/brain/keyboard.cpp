@@ -50,6 +50,13 @@ constexpr double kMashFrom = 100;  // and the run at least this fast, units/s
 // the run looked along this long (s), no further than this (units), from this speed (units/s).
 constexpr float kBrinkNear = 192;
 constexpr float kBrinkStep = 64;
+// Held off every key of his way this long, standing (s): he looks and goes on in steps this short
+// for a while (units, s). City1's way over its trap floor turns onto a ledge down beside the pit:
+// he stood at the rim for minutes, a whole step from it ending in the pit.
+constexpr double kBrinkHeld_s = 1;
+constexpr double kBrinkInch_s = 2;
+constexpr float kBrinkStands = 20;  // slower than this he stands, units/s
+constexpr float kBrinkInch = 32;
 constexpr float kBrinkMoat = 40;   // a step longer than this is looked along too, units
 constexpr float kBrinkProbe = 8;   // every this far
 constexpr float kBrinkCrack = 16;  // and a crack this wide is walked over
@@ -118,10 +125,10 @@ int air_set(int set, const sh::MoveCmd& cmd, sh::Vec3f velocity) {
 }
 
 // `brinkkeys`: the movement keys of `want` near lava or slime (keyboard.hpp `KeysNear`): one whose
-// step under the view ends over it let go of; a run carried over it within a quarter second
+// `step` under the view ends over it let go of; a run carried over it within a quarter second
 // answered with the keys against the run (the set nearest its back).
 uint32_t keys_off_brink(const KeysNear& n, const sh::MoveCmd& cmd, sh::Vec3f velocity,
-                        uint32_t want, bool moats) {
+                        uint32_t want, bool moats, float step) {
   if (n.world == nullptr || n.g == nullptr || !sb::nav_harm_near(*n.g, n.origin, kBrinkNear))
     return want;
   // Already in it (fallen in, knocked in): no brink left to keep off, every key a way out. Held
@@ -155,7 +162,7 @@ uint32_t keys_off_brink(const KeysNear& n, const sh::MoveCmd& cmd, sh::Vec3f vel
     float dx, dy;
   } steps[4] = {{kFwd, fx, fy}, {kBack, -fx, -fy}, {kRight, fy, -fx}, {kLeft, -fy, fx}};
   for (const auto& s : steps)
-    if ((want & bit(s.act)) != 0 && falls(s.dx, s.dy, kBrinkStep)) want &= ~bit(s.act);
+    if ((want & bit(s.act)) != 0 && falls(s.dx, s.dy, step)) want &= ~bit(s.act);
   const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
   if (speed > kBrinkRunMin) {
     const float ahead = speed * kBrinkRun_s < kBrinkRunMost ? speed * kBrinkRun_s : kBrinkRunMost;
@@ -346,8 +353,17 @@ void press_keys(KeyHand& keys, const sb::Features& features, sh::MoveCmd& cmd, s
   if (set >= 1 && set <= 3) want |= bit(kRight);
   if (set >= 3 && set <= 5) want |= bit(kBack);
   if (set >= 5 && set <= 7) want |= bit(kLeft);
-  if (near != nullptr && features[sb::Feature::brinkkeys])
-    want = keys_off_brink(*near, cmd, velocity, want, features[sb::Feature::thinfloor]);
+  if (near != nullptr && features[sb::Feature::brinkkeys] && !keys.across)
+    want = keys_off_brink(*near, cmd, velocity, want, features[sb::Feature::thinfloor],
+                          keys.clock < keys.inch_until ? kBrinkInch : kBrinkStep);
+  const bool stands =
+      velocity.x * velocity.x + velocity.y * velocity.y < kBrinkStands * kBrinkStands;
+  if (set < 0 || want != 0 || !stands || !onground)
+    keys.held_off = -1;
+  else if (keys.held_off < 0)
+    keys.held_off = keys.clock;
+  else if (keys.clock - keys.held_off > kBrinkHeld_s)
+    keys.inch_until = keys.clock + kBrinkInch_s;
   // A JUMP ASKED FOR is pressed (`jumpkey`): wanted until its key goes down (`kJumpLatch_s` at
   // most), not only on the commands that ask (a pilot lets go between two asks, and a press
   // cancelled before the finger lands, ai/keys.hpp, never landed a jump under a novice's hand).

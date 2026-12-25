@@ -180,8 +180,12 @@ bool belt_drags(Pilot& p, const PilotSense& s, float dt) {
   constexpr float kJump = 200;      // moved further than this in a command: put there, not carried
   constexpr float kPull = 100;      // a pull this strong is worth a hop, units/s
   constexpr float kRun = 100;       // and only while he runs
-  if (!p.set.belt_hop || dt <= 0) return false;
+  if (dt <= 0) return false;
   const Vec3f moved = s.origin - p.belt_from;
+  if (!p.set.belt_hop) {
+    p.belt_from = s.origin;
+    return false;
+  }
   if (p.belt_on && s.onground && across({}, moved) < kJump) {
     const float share = std::min(1.f, dt / kFelt_s);
     p.belt.x += (moved.x / dt - s.velocity.x - p.belt.x) * share;
@@ -378,16 +382,30 @@ bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int
   return !lands_in_step(p, s, l, a, b).value_or(true);
 }
 
-bool off_what_floats(Pilot& p, const PilotSense& s, Want& w) {
+bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w) {
+  constexpr float kUnder = 32;  // his way down this near its edge is under it, units
   const Vec3f lo = s.origin + kPlayerMins, hi = s.origin + kPlayerMaxs;
   for (const NavMover& m : s.movers) {
     if (lo.x >= m.absmax.x || hi.x <= m.absmin.x || lo.y >= m.absmax.y || hi.y <= m.absmin.y ||
-        lo.z < m.absmax.z - kStepHeight || lo.z > m.absmax.z + kStandUp)
+        lo.z < m.absmax.z - kStepHeight || lo.z > m.absmax.z + kStandUp ||
+        to.x < m.absmin.x - kUnder || to.x > m.absmax.x + kUnder || to.y < m.absmin.y - kUnder ||
+        to.y > m.absmax.y + kUnder)
       continue;
-    // The side least far to his box's far edge.
-    const float side[4] = {m.absmax.x - lo.x, hi.x - m.absmin.x, m.absmax.y - lo.y,
-                           hi.y - m.absmin.y};
+    // The side least far to his box's far edge, one with room to go down past it before any other
+    // (city1's lift up out of the pool: open on one side only, and it never sank while he pressed
+    // at the wall on another).
+    float side[4] = {m.absmax.x - lo.x, hi.x - m.absmin.x, m.absmax.y - lo.y, hi.y - m.absmin.y};
     const float yaws[4] = {0, 180, 90, 270};
+    constexpr Vec3f kWay[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+    constexpr float kPast = 0.5f, kWalled = 4096;
+    if (s.world != nullptr)
+      for (size_t k = 0; k < 4; k++) {
+        const Vec3f past = s.origin + kWay[k] * (side[k] + kPast);
+        const HullTrace out = player_trace(*s.world, s.origin, past);
+        const HullTrace down =
+            player_trace(*s.world, past, past - Vec3f{0, 0, 2 * kStepHeight + kPast});
+        if (out.fraction < 1 || down.fraction < 1) side[k] += kWalled;
+      }
     size_t near = 0;
     for (size_t k = 1; k < 4; k++)
       if (side[k] < side[near]) near = k;
@@ -1188,10 +1206,22 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
   if (from < 0) return s.onground && s.world != nullptr ? floor_beside(p, s) : from;
   if (const int32_t below = off_ledge(p, s, from); below >= 0) return below;
   if (s.onground && s.world != nullptr) {
-    const int32_t beside = off_lid(*p.g, from, s.origin, [&](Vec3f a, Vec3f b) {
-      const HullTrace tr = player_trace(*s.world, a, b);
-      return !tr.startsolid && tr.fraction >= 1;
-    });
+    // A door shut under his feet, which the world he traces may leave out (cool1's floor grate).
+    constexpr float kOnDoor = 4;
+    const NavNode& under = node(*p.g, from);
+    const NavMover* lid = under.ride < 0 ? mover_of(s.movers, under.mover) : nullptr;
+    const float feet = s.origin.z + kPlayerMins.z;
+    const bool on_door = lid != nullptr && std::abs(feet - lid->absmax.z) < kOnDoor &&
+                         under.origin.z + kPlayerMins.z < lid->absmax.z - kOnDoor &&
+                         s.origin.x > lid->absmin.x && s.origin.x < lid->absmax.x &&
+                         s.origin.y > lid->absmin.y && s.origin.y < lid->absmax.y;
+    const int32_t beside = off_lid(
+        *p.g, from, s.origin,
+        [&](Vec3f a, Vec3f b) {
+          const HullTrace tr = player_trace(*s.world, a, b);
+          return !tr.startsolid && tr.fraction >= 1;
+        },
+        on_door);
     if (beside != from) return beside;
   }
   from = from_the_water(p, s, from);

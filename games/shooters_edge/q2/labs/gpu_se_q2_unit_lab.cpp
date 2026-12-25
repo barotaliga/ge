@@ -341,6 +341,7 @@ void run(gl::Lab& lab) {
   opt.pack = pack;
   opt.maps = static_cast<int>(lab.arg_num("maps"));
   opt.map_seconds = lab.arg_num("seconds");
+  opt.seed = static_cast<uint32_t>(lab.arg_num("seed"));
   opt.plan = !lab.arg("plan").empty();
   opt.frames = lab.arg("frames");
   opt.complete = !lab.arg("complete").empty();
@@ -603,6 +604,7 @@ const gl::LabSpec kSpec{
      {"beside", "",
       "any value: he plays as a person would and the partners are helpers beside him (a hosted "
       "game's `addbot helper`: leashed to him, the exit his); a table of how they kept to him"},
+     {"seed", "1", "the bots' own seed: a map is judged on several"},
      {"god", "1", "0: the party mortal (hurt, healed and killed as people are), not in god mode"},
      {"share", "1",
       "with --beside, 0: the helpers take health and armour as a bot alone does, not leaving it "

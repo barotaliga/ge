@@ -39,6 +39,7 @@
 #include "shooters_edge/client/acid_things.hpp"
 #include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "viewmodel/place.hpp"
 #include "water/contacts.hpp"
 
 namespace ge::classic {
@@ -97,6 +98,17 @@ struct ThingsMuzzle {
   float at[3] = {0, 0, 0};
   float dir[3] = {1, 0, 0};  // along the barrel
   float up[3] = {0, 0, 1};
+};
+
+// The gun a game draws in the viewer's own hands, left out of its last frame for the glass drawn in
+// its place (FxFrame::glass_guns): which of the world's held set, on which of its frames, and where
+// in the view. `held` false: none left out.
+struct ThingsGun {
+  bool held = false;
+  int weapon = 0;
+  int frame_a = 0, frame_b = 0;
+  double frame_t = 0;
+  ge::viewmodel::Placement place;
 };
 
 // v_deathcam (death_view.hpp): where the viewer's head is as a frame drew it, a game that draws its
@@ -182,6 +194,8 @@ class WorldThings {
   // The viewer's own gun's muzzle as the last frame drew it; a game that draws no gun of its own
   // has none.
   virtual ThingsMuzzle own_muzzle() const { return {}; }
+  // The viewer's own gun the last frame left out for the glass.
+  virtual ThingsGun glass_gun() const { return {}; }
   // Where the gun of the player whose beam is held as `entity` (Effect::entity) has its muzzle, as
   // the last frame drew it (map units): the shared bolt (r_beams) leaves it. False: not known, the
   // bolt leaves the point the game shot from.

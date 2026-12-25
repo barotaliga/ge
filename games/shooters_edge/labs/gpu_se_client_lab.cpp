@@ -377,7 +377,8 @@ const gl::LabSpec kSpec{
       "units, so the player is seen moving off (with --swim: the wake behind him)"},
      {"fields", "",
       "with --game: the player's fields set by name first, ';' between (`items 8388735; weapon "
-      "8388608`): a mission pack's weapons and items on the status bar"},
+      "8388608`): a mission pack's weapons and items on the status bar; `items 524288; "
+      "invisible_finished 40` the ring worn until the server's second 40"},
      {"weapon", "0",
       "with --game: every weapon and its ammunition given and this impulse's taken in hand first "
       "(7: the rocket launcher; Quake II: its weapon key's, 3 the super shotgun)"},
@@ -392,6 +393,9 @@ const gl::LabSpec kSpec{
      {"warp", "",
       "with --game: x,y,z,yaw where another player warps in and out, filmed from each view in the "
       "enhanced look, then the local player's own arrival through his eyes"},
+     {"warp-teleport", "",
+      "with --warp: they come out of a teleporter: out of its water where the map has it at their "
+      "backs, else built up on a dry pad"},
      {"light-match", "0",
       "with --game: a share (0.05 = 5 %): each view's mean brightness in the modern look against "
       "r_quality 0's (the left side, unless --before) as a metric, the lab failing past it (0: "

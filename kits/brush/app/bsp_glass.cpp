@@ -187,9 +187,11 @@ std::vector<std::array<uint32_t, 2>> runs_left(const BspDraw& d, const WindowPla
   return out;
 }
 
-void take_panes(BspDraw& d, BspGlass& g, bool on) {
-  g.on = on && g.made && !g.windows.empty();
-  d.panes_taken = g.on;
+void take_panes(BspDraw& d, BspGlass& g, bool on, bool portals) {
+  portals = portals && g.windows.portals > 0;
+  g.on = on && g.made && (g.windows.faces > 0 || portals);
+  g.portals = g.on && portals;
+  d.panes_taken = g.on && g.windows.faces > 0;
   if (!g.on) {
     g.state.clear();
     g.left_out.clear();
@@ -239,7 +241,8 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
   bool figures = false;
   for (size_t i = 0; i < sheets; ++i) {
     const uint32_t m = g.windows.sheet_model[i];
-    g.hidden[i] = g.in_sight[i] == 0 || (m < g.state.size() && g.state[m] != PaneState::home);
+    g.hidden[i] = g.in_sight[i] == 0 || (m < g.state.size() && g.state[m] != PaneState::home) ||
+                  (!g.portals && g.windows.plan.sheets[i].kind == glass::Kind::portal);
     if (g.hidden[i] != 0 || figures || i >= g.glass.bounds.size()) continue;
     const auto near = [&](const double p[3]) {
       return off_box(g.glass.bounds[i], p) < kMirrorNear * kMirrorNear;
@@ -250,8 +253,9 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
   g.lamps.clear();
   for (const r::GlassLamp& l : lamps)
     for (size_t i = 0; i < std::min(sheets, g.glass.bounds.size()); ++i) {
+      // The glass's own sheets: a column's is turned to the eye there.
       if (g.hidden[i] != 0 ||
-          !lamp_on(map, g.windows.plan.sheets[i], g.glass.bounds[i], l.at, view.eye))
+          !lamp_on(map, g.glass.plan.sheets[i], g.glass.bounds[i], l.at, view.eye))
         continue;
       g.lamps.push_back(l);
       break;

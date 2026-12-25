@@ -7,7 +7,7 @@
 // ge:keywords trigger-multiple touch-door wake bunk1 way_shot_sides shot-button force-field
 // ge:keywords way_key_monsters way_key_prey trigger_counter monster-target hip1m2
 // ge:keywords way_brief_step brief-bridge raised-stair e2m6 way_lit_bridge force-bridge togglewall
-// ge:keywords lit-bridge
+// ge:keywords lit-bridge way_parked_calls way_call_blocked parked crate lift-button
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #pragma once
@@ -46,8 +46,8 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
                     const BotView& s);
 
 // A trigger made live by a step done (the button that wakes it pressed) or by a monster's death
-// (one of `gate_dead` gone from `s`) is walked into from now.
-void way_wake_gates(WayThrough& w, const BotView& s);
+// (one of `gate_dead` gone from `s`) is walked into once the relays between have waited.
+void way_wake_gates(WayThrough& w, const BotView& s, double t);
 
 // Shut way `k` of `locked` now `moved` from its shut place or not: the moment it opens, a step
 // beside it that was left for a while is tried again at once (ware1's button behind a panel: tried
@@ -123,5 +123,17 @@ int way_wall_floor(WayThrough& w, const MapNav& nav, const char* model);
 // put it up take it for their door.
 void way_raised_walls(WayThrough& w, Fighter& f, const ge::shooterbots::NavGraph& g,
                       const ge::shooterbots::BotView& s);
+
+// A LIFT'S BUTTON PARKED IN: whether a thing resting in the box `lo` to `hi` leaves no room for a
+// player to stand before the button `c` and push it; and the rides such a thing among the locked
+// doors keeps from him while it rests there (ware1's crate, back from its round, against the button
+// at the lift's foot: he pushed at the crate for the rest of the map). They are its crossings, so
+// what sends it off again is what he looks for.
+bool way_call_blocked(const ge::shooterbots::NavMover::Call& c, sh::Vec3f lo, sh::Vec3f hi);
+void way_parked_calls(WayThrough& w, const ge::shooterbots::NavGraph& g,
+                      const ge::shooterbots::BotView& s);
+// Whether `st` sends off a crate parked so now. It comes round and parks there again (ware1's), so
+// the button is pressed each time he needs the lift, however often he has pressed it.
+bool way_unparks(const WayThrough& w, const WayStep& st);
 
 }  // namespace ge::shooterbots

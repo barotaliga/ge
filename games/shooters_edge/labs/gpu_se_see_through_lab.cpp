@@ -200,6 +200,9 @@ bool look_through(gl::Lab& lab, const ge::progs::Progs& progs, ge::gpu::Device* 
   for (const char* look_name : kLooks) {
     shooters_edge::look::Picture look;
     look.classic = std::string_view(look_name) == "classic";
+    // The see-through pass is what is asked about: as standing water (render/portal_water.hpp) a
+    // teleporter is always seen through and mirrors, whatever its opacity.
+    look.ce.teleports = false;
     cl::WorldDrawPtr frame = cl::create_world_draw(
         *device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {}, error, load);
     if (!frame) {

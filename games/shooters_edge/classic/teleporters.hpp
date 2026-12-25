@@ -23,14 +23,19 @@
 // `info_notnull`): put 10 units over it, still, held 160 ms, his view turned to its angles
 // (`q2_teleport_state`: the move's delta angles from the command that touched it).
 //
+// THE WAYS OUT (`teleport_exits`, every family): where each teleporter's target stands, for what is
+// drawn there; a player who appears at one came by a teleporter, one who appears elsewhere spawned.
+//
 // ge:summary The classic games' teleporters as a client foresees them, read off the level
 // ge:keywords teleporters trigger_teleport info_teleport_destination misc_teleporter
 // ge:keywords misc_teleporter_dest q1_teleporters q2_teleporters q2_teleport_state
 // ge:keywords predict-teleport teleport-prediction trigger_push q1_pushers q2_pushers
-// ge:keywords q2_push_state predict-push
+// ge:keywords q2_push_state predict-push teleport_exits
 // ge:skill classic shooter net
 // ge:test tests/classic_teleporters_test.cpp
 #pragma once
+
+#include <vector>
 
 #include "shooter/teleport_ahead.hpp"
 
@@ -55,5 +60,8 @@ ge::shooter::Teleporters level_teleporters(const ge::brush::Map& map);
 ge::shooter::Teleporters q1_pushers(const ge::brush::Map& map);
 ge::shooter::Teleporters q2_pushers(const ge::brush::Map& map);
 ge::shooter::Teleporters level_pushers(const ge::brush::Map& map);
+
+// Where each teleporter of the level sends (its target's own origin, map units), each place once.
+std::vector<ge::shooter::Vec3f> teleport_exits(const ge::brush::Map& map);
 
 }  // namespace ge::classic

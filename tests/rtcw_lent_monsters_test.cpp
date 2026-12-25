@@ -213,6 +213,9 @@ TEST(rtcw_lent_giants_and_burners_walk_on) {
 
 TEST(rtcw_lent_dead_claw_near_and_call_from_afar) {
   const gc::LentMonster& zombie = kind("ai_zombie");
+  CHECK(zombie.side == 1);  // the dead leave each other be, and turn on the living
+  CHECK(kind("ai_warzombie").side == 1);
+  CHECK(kind("ai_soldier").side == 0);
   gc::LentMemory m;
   const gc::LentChoice far = asks(zombie, in_view(zombie, 900), m);
   CHECK(fires(far, 3) && far.shots == 3);

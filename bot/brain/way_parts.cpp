@@ -356,6 +356,28 @@ void way_car_shut(WayThrough& w, sb::Pilot& p) {
   w.hatch_shut.insert(w.hatch_shut.end(), w.car_shut.begin(), w.car_shut.end());
 }
 
+void way_car_calls(WayThrough& w, const std::vector<sb::EntityBlock>& blocks,
+                   const ge::shooterbots::BotView& s, const sb::EntityBlock& car, int e) {
+  const char* name = sb::block_value(car, "targetname");
+  if (name == nullptr) return;
+  for (const sb::EntityBlock& t : blocks) {
+    const char* cn = sb::block_value(t, "classname");
+    const char* target = sb::block_value(t, "target");
+    const char* model = sb::block_value(t, "model");
+    if (cn == nullptr || target == nullptr || model == nullptr ||
+        std::strcmp(cn, "func_button") != 0 || std::strcmp(target, name) != 0)
+      continue;
+    if (const int button = edict_of(s, model); button >= 0)
+      w.car_calls.push_back({e, button, spawned_at(t)});
+  }
+}
+
+bool way_car_called(const WayThrough& w, const ge::shooterbots::BotView& s, int e) {
+  return std::any_of(w.car_calls.begin(), w.car_calls.end(), [&](const WayThrough::CarCall& c) {
+    return c.car == e && dist(s.sv.edicts[static_cast<size_t>(c.button)].origin, c.at) >= 1;
+  });
+}
+
 void way_car_back(WayThrough& w, const sb::NavGraph& g, int32_t from, const sb::NavJumper& jumper) {
   w.car_back.clear();
   if (w.car_shut.empty() || from < 0) return;

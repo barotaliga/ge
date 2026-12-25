@@ -24,6 +24,7 @@
 // ge:test tests/shooters_edge_q3_lent_test.cpp
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <unordered_map>
@@ -72,5 +73,13 @@ struct Q3LentHands {
   float share = 1;
 };
 Q3LentHands q3_lent_hands(const LentHand& hand);
+
+// The field of view across that drop reads for a weapon lent to an older game, degrees: those games
+// keep the view's height and widen it on a wide screen, so what the player asked for is the width a
+// 4:3 screen of that height has (`fov_y`, degrees), never the widened one.
+inline float q3_lent_fov(float fov_y) {
+  constexpr float kHalf = 3.14159265f / 360.0f;
+  return std::atan(std::tan(fov_y * kHalf) * 4.0f / 3.0f) / kHalf;
+}
 
 }  // namespace shooters_edge::client

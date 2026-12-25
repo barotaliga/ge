@@ -13,6 +13,7 @@
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/view/held_run.hpp"
+#include "shooters_edge/view/skins.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
@@ -154,6 +155,31 @@ std::span<const ge::viewmodel::HeldModel> held_for_world(
 
 bool holds_own(const OwnHeld& own, const WorldDraw& world) {
   return !own.models.empty() && world_held_set(world).data() == own.models.data();
+}
+
+std::span<const ge::viewmodel::HeldModel> glass_for_world(GlassGuns& kept, const GameAdapter& game,
+                                                          const SearchPath& files) {
+  if (game.glass_guns == nullptr || game.game == nullptr) return {};
+  if (!kept.tried || kept.of != game.game->id) {
+    std::vector<ge::viewmodel::HeldModel> read;
+    kept.tried = true;
+    kept.of = game.game->id;
+    kept.guns = 0;
+    if (game.glass_guns(files, read)) {
+      view::fit_skins(read);
+      view::fit_poses(read);
+      for (size_t w = 0; w < read.size() && w < 32; ++w)
+        if (!read[w].frames.empty()) kept.guns |= 1u << w;
+    }
+    kept.models = std::move(read);
+  }
+  return kept.models;
+}
+
+uint32_t glass_guns_now(const GlassGuns& kept, const WorldDraw* world,
+                        const view::HandFrame* hand) {
+  if (world == nullptr || hand == nullptr || hand->cloak <= 0 || kept.models.empty()) return 0;
+  return world_held_set(*world).data() == kept.models.data() ? kept.guns : 0;
 }
 
 }  // namespace shooters_edge::client

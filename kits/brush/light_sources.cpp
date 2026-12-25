@@ -220,6 +220,7 @@ std::vector<LightAt> lights_at(std::span<const LightEntity> lights) {
     for (int k = 0; k < 3; ++k) a.pos[k] = l.pos[k];
     a.reach = l.reach;
     a.fixture = l.flame || l.globe || l.fitted;
+    a.aimed = l.spot;
     out.push_back(a);
   }
   return out;
@@ -278,7 +279,7 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
     for (int k = 0; k < 3; ++k) out[i].at[k] = p[size_t(k)];
     if (lamp) {
       out[i].kind = LightSource::lamp;
-      lamps.push_back(i);
+      if (!lights[i].aimed) lamps.push_back(i);
     }
   }
   if (tris.empty() && lamps.empty()) return out;
@@ -286,7 +287,7 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
   // A light in front of a lamp let into a wall shines from the hole's mouth, so the hole's sides
   // keep it off the wall round it.
   for (size_t i = 0; i < lights.size(); ++i) {
-    if (out[i].kind != LightSource::lamp || lights[i].fixture) continue;
+    if (out[i].kind != LightSource::lamp || lights[i].fixture || lights[i].aimed) continue;
     const V3 p = {lights[i].pos[0], lights[i].pos[1], lights[i].pos[2]};
     double best = kFixtureM;
     const SourceTri* face = nullptr;
@@ -310,7 +311,7 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
   };
   std::vector<Candidate> cands;
   for (size_t i = 0; i < lights.size(); ++i) {
-    if (out[i].kind == LightSource::lamp) continue;
+    if (out[i].kind == LightSource::lamp || lights[i].aimed) continue;
     const V3 p = {lights[i].pos[0], lights[i].pos[1], lights[i].pos[2]};
     const double reach = lights[i].reach;
     cands.clear();
@@ -432,7 +433,7 @@ std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const Tex
     LightEntity l = entities[i];
     for (int k = 0; k < 3; ++k) l.pos[k] = sorted[i].at[k];
     bake::Light b = bake_light_of(l, strength);
-    if (sorted[i].kind == LightSource::fill) b.radius = std::max(b.radius, kFillSoftM);
+    if (sorted[i].kind == LightSource::fill && !l.spot) b.radius = std::max(b.radius, kFillSoftM);
     out.push_back(b);
   }
   return out;

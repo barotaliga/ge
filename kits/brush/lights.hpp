@@ -11,16 +11,23 @@
 // each the light's value at 128 / wait units (`wait` 1 for 3) and matched there by an inverse
 // square (`gain` against the straight one's); 4 is a floor of light under the rest, which the
 // real-time path's own floor stands for, so it is skipped, as is a light that only says where a
-// texture's lights go (`_surface`). A bright light of a falling kind would otherwise be lit as a
-// straight one of its value, whose strength grows as the cube of it: a 2500 nearly 600 times a
-// 300, the rooms white.
+// texture's lights go (`_surface`). A lightmap holds no more than 255, so a light that never falls
+// off is one of 255 at most, and it is matched not at 128 units but at what it is aimed at (its
+// `target`), its light level from there back to it. A bright light of a falling kind would
+// otherwise be lit as a straight one of its value, whose strength grows as the cube of it: a 2500
+// nearly 600 times a 300, the rooms white.
 //
 // THE SPOT: a light with `mangle` (yaw, pitch up, roll in degrees) or a `target` (the entity whose
 // `targetname` it names) is aimed: full light inside its cone (`angle`, the whole cone in degrees,
-// 40 when unset; `_softangle` the full-light part, else the cone's inner three quarters), none
-// outside it. That is how a bake lights it; the real-time path (bsp.wgsl's `spot_edge`) draws the
-// beam as a bell instead, brightest on its axis and fading past the cone's edge, since a lamp far
-// past white on a near wall would otherwise show a flat white disc with a hard rim.
+// 40 when unset; `_softangle` the full-light part, else its axis alone, dimming toward the rim),
+// none outside it. That is how a bake lights it; the real-time path (bsp.wgsl's `spot_edge`) draws
+// the beam as a bell instead, brightest on its axis and fading past the cone's edge, since a lamp
+// far past white on a near wall would otherwise show a flat white disc with a hard rim.
+//
+// A FLAME'S HUE: re-lit maps give their torches a pale yellow that is near white beside the flame
+// the game draws, and aim a pale light at the wall behind one. A flame's own light, and an aimed
+// one within kByFlameM of a flame, burn in the flame's hue unless the map's colour is a strong one
+// (a tint past kPaleTint: a blue torch stays blue).
 //
 // ge:summary A brush map's light entities read once, and each as a bake's light
 // ge:keywords bsp brush light-entity light torch flame fluoro colour reach bake-light strength
@@ -42,6 +49,9 @@
 
 namespace ge::brush {
 
+inline constexpr double kByFlameM = 2.0;
+inline constexpr double kPaleTint = 0.5;  // how far a colour is from grey, 0..1
+
 struct LightEntity {
   double pos[3] = {0, 0, 0};  // engine metres
   double value = 300;         // the entity's brightness (its `light` key)
@@ -55,6 +65,8 @@ struct LightEntity {
   int style = 0;       // the entity's light style number
   // The light a metre off over a straight fall-off's of the same value (1 for a straight one).
   double gain = 1;
+  // m: where a falling light is matched, and its near limit; 0 for a straight one.
+  double match_m = 0, near_m = 0;
   double soft_m = 0;           // m: its light eased round the source over this (`delay` 5), 0 none
   bool spot = false;           // aimed: lit only inside its cone
   double dir[3] = {0, -1, 0};  // spot: the way it points (unit, engine frame)
@@ -70,8 +82,10 @@ std::vector<LightEntity> light_entities(const Map& map);
 
 // `light` as a bake's light: the classic's light at half its reach (value / 2 of 128) matched by an
 // inverse square that stops growing within 0.71 of that distance (`bake::Light::core`, so a torch
-// on a wall does not blow the wall out), times its `gain` and `strength`, reaching 1.5 times as
-// far, its shadow soft over 0.2 m (or its `soft_m`), a spot when aimed.
+// on a wall does not blow the wall out; a falling light's own `near_m`, or a bright one would be a
+// ball of light many metres wide and light the floor it grazes as if it hung over it), times its
+// `gain` and `strength`, reaching 1.5 times as far, its shadow soft over 0.2 m (or its `soft_m`), a
+// spot when aimed.
 bake::Light bake_light_of(const LightEntity& light, double strength = 1);
 
 // Every light entity of `map` as a bake's light.

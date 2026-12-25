@@ -144,6 +144,32 @@ TEST(the_prisoner_whose_death_brings_the_pass_is_gone_after_and_then_the_pass) {
   CHECK(w.steps[0].lo.z < -640);
 }
 
+// city2's data spinner lies on a stand 100 units down a pit; the console's button brings it up.
+TEST(a_key_that_rides_a_stand_up_is_gone_for_where_it_stands_now) {
+  const auto r = with_prisoner();
+  const sb::BotView s(*r);
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {-64, -224, -872};  // down on the stand
+  g.nodes[1].origin = {-64, -224, -760};  // and level with the floor
+  sh::Edict& spinner = r->sv.edicts[kPrisoner];
+  spinner.free = false;
+  spinner.modelindex = 1;
+  spinner.origin = {-64, -224, -883};
+  sb::WayThrough w;
+  w.steps = {key_step("key_data_spinner", false)};
+  sb::WayStep& st = w.steps[0];
+  st.ent = kPrisoner;
+  st.lo = spinner.origin - sh::Vec3f{16, 16, 16};
+  st.hi = spinner.origin + sh::Vec3f{16, 16, 32};
+  st.node = 0;
+  sb::way_keys_follow(w, g, s);
+  CHECK(st.node == 0);
+  spinner.origin.z = -771;
+  sb::way_keys_follow(w, g, s);
+  CHECK(st.node == 1);
+}
+
 TEST(a_prisoner_dead_since_an_earlier_visit_brings_no_key_step) {
   const auto r = with_prisoner();
   r->sv.edicts[kPrisoner].health = 0;

@@ -5,11 +5,13 @@
 //
 // - THE PROBE (`make_light_probe`): the world model's upward faces that carry a lightmap (no sky,
 //   no liquid), binned once on a grid seen from above, `kProbeCell` units a cell, so a ray tests
-//   only its cell's triangles.
+//   only its cell's triangles. A floor with no lightmap whose vertices are lit instead (46: a
+//   terrain, a mesh) counts too; one a compiler left white, or that light passes through, does not.
 // - ON A FACE (`lightmap_at`): a surface's own lightmap read at a point's lightmap coordinates.
 // - THE READ (`light_below`): the highest of those faces under the point within `reach` units,
 //   its lightmap coordinates by the triangle's barycentric weights, the first style's luxels
-//   blended bilinearly; 0..1 a channel (a luxel's byte over 255).
+//   blended bilinearly, or the triangle's vertex colours by the same weights; 0..1 a channel (a
+//   byte over 255: a map stores both alike).
 // - THE TREE'S READ (`light_point`): the classic renderers' own walk, for a picture that must
 //   match theirs: a line from the point 2048 units straight down through the world's tree, and
 //   at the first node it crosses whose faces hold the crossing inside a face's lightmap extents
@@ -18,8 +20,8 @@
 //
 // ge:summary The baked light on the floor under a point, off the map's lightmaps
 // ge:keywords light-probe lightmap light_below make_light_probe floor-light luxel ray-down
-// ge:keywords lightpoint held-weapon lighting grid bin lightmap_at face-light light_point
-// ge:keywords recursive-light-point node-surfaces model-light
+// ge:keywords vertex-lit terrain-light lightpoint held-weapon lighting grid bin lightmap_at
+// ge:keywords face-light light_point recursive-light-point node-surfaces model-light
 // ge:skill brush
 // ge:test tests/brush_light_probe_test.cpp
 #pragma once
@@ -38,10 +40,10 @@ struct LightProbe {
   int nx = 0, ny = 0;
   std::vector<uint32_t> start;    // a cell's first entry in `tris`; nx * ny + 1
   std::vector<uint32_t> tris;     // a triangle's first index into Map::indices
-  std::vector<int32_t> lightmap;  // its surface's lightmap, one a `tris` entry
+  std::vector<int32_t> lightmap;  // its surface's lightmap, one a `tris` entry (-1: its vertices)
 };
 
-// The probe over `map`'s world model (an empty one when the map has no lightmaps).
+// The probe over `map`'s world model (an empty one when the map stores no light).
 LightProbe make_light_probe(const Map& map);
 
 // The first style's light on the highest upward face under `p` (file units, z up) within `reach`

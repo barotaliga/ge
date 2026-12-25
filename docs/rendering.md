@@ -1646,9 +1646,12 @@ out at the pixel, every frame, from the lamps as they are now.
 - **A lamp's size and hue** (`relight/fixture.hpp`). A map says a lamp as a point before the panel or
   the tube that shines. Taken as a bulb there it throws hard shadows and mirrors as a round spot on
   floor and ceiling, so it is as big as its way to the nearest face, up to its near limit. Lamps in
-  one place are one flame and share the hue of the most tinted.
+  one place are one flame and share the hue of the most tinted. An aimed lamp (a spot) is a beam:
+  it glows and mirrors by its own radius, and its near limit only says how its light falls.
 - **How much the walls give back** (`Spec::fill`, 6). Half of a wall's tint goes with it, so a red
-  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint. A highlight nears white without passing it, its hue kept.
+  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint.
+- **How much a lamp mirrors** (`relight_eye`). A highlight keeps its hue and never passes a fifth of
+  white on a wall or a floor, so no lamp lies there as a white spot. Metal and figures near white.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives

@@ -23,6 +23,7 @@
 #include "detail/surfaces.hpp"
 #include "detail/vec.hpp"
 #include "prof/zones.hpp"
+#include "render/assemble.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
@@ -305,6 +306,26 @@ fx::Dust player_dust(const sh::Vec3f& origin, const sh::Vec3f& angles, int entit
   return d;
 }
 
+ge::render::MorphWarp built_warp(double age_s, const fx::Dust& d, float flakes) {
+  ge::render::AssembleLook look;
+  look.body_s = kBuiltS;
+  look.flakes = flakes;
+  return ge::render::assemble_body(look, age_s, float(d.low), float(d.high), d.warp.seed);
+}
+
+void building_light(double age_s, const Placed& m, FxFrame& out) {
+  constexpr double kBright = 3, kReachM = 3.5;
+  const ge::render::AssembleLook look;
+  const double glow = double(ge::render::assemble_glow(look, age_s));
+  if (glow <= 0) return;
+  effects::Light l;
+  put(engine_point(m.origin), l.pos);
+  l.radius = kReachM;
+  l.entity = m.entity;  // he glows of himself
+  for (int k = 0; k < 3; ++k) l.colour[k] = kBright * glow * double(look.glow[k]);
+  out.lights.push_back(l);
+}
+
 FxSwitches fx_switches(const look::Picture& picture) {
   FxSwitches s;
   s.lerp.frames = picture.lerp_models;
@@ -324,6 +345,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.hits = picture.ce.hits;
   s.decals = picture.ce.decals;
   s.warps = picture.ce.warps;
+  s.flakes = picture.particles ? 1.0f : 0.0f;
   s.arrival = picture.ce.warps ? std::clamp(picture.arrival, 0.0, 1.0) : 0;
   s.flares = picture.ce.flares;
   s.bubbles = picture.ce.bubbles;
@@ -421,6 +443,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   out.births.clear();
   out.liquid_hits.clear();
   out.strikes.clear();
+  out.portals.clear();
   out.trails.clear();
   out.trail_lines.clear();
   out.orbs.clear();
@@ -555,6 +578,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
+    out.portals.blasts.push_back({p[0], p[1], p[2]});
     BlastSays says;
     l.arms_fx->blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
@@ -582,6 +606,18 @@ void fx_begin_within(const FxScene& l, FxState& s) {
   for (const Body& b : l.bodies) s.warps.last[b.entity] = b;
 }
 
+// How `m`, arriving by `w`, is drawn at `t`: swept in with the dust, or built of its own flakes.
+ge::render::MorphWarp arriving_warp(const FxState& s, const Warp& w, const Placed& m, double t,
+                                    bool pitch_up) {
+  const fx::Dust d = player_dust(m.origin, m.angles, m.entity, pitch_up);
+  if (w.way == WarpWay::built) {
+    return built_warp(t - w.t0, d, s.on.flakes);
+  }
+  ge::render::MorphWarp warp = d.warp;
+  warp.shown = float(warp_shown(w, t));
+  return warp;
+}
+
 // The players' warps: who arrived and who left, the local player placed as the world would,
 // the teleport's fog or the warp's dust.
 void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,
@@ -591,6 +627,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
   s.began.clear();
   watch_warps(s.warps, s.bodies, t, dt, s.began);
   for (const Warp& w : l.game_warps) start_warp(s.warps, w.entity, w.at, w.arriving, t, s.began);
+  portal_warps(l, s, out);
   const int own = l.own;  // the local player's entity (0: none)
   out.has_self = false;
   // A player as the window places him (the local player's own too, never drawn).
@@ -615,6 +652,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
     s.seen.clear();
     out.held_shown = 1;
     out.arrival_s = -1;
+    out.held_built_s = -1;
   } else {
     for (const Warp& w : s.began) {
       if (w.arriving) continue;
@@ -632,24 +670,24 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
     for (Placed& m : out.models) {
       if (m.entity < 1 || m.entity > int(sh::kMaxClients)) continue;
       s.seen[m.entity] = m;
-      const double shown = arrival_shown(s.warps, m.entity, t);
-      if (shown >= 1) continue;
-      m.warp = player_dust(m.origin, m.angles, m.entity, pitch_up).warp;
-      m.warp.shown = float(shown);
+      if (const Warp* w = arrival_of(s.warps, m.entity); w != nullptr && warp_shown(*w, t) < 1)
+        m.warp = arriving_warp(s, *w, m, t, pitch_up);
     }
     // A game's own figures (Quake III Arena's) come into being the same way, drawn by the game.
     for (Placed& m : out.game_bodies) {
-      const double shown = arrival_shown(s.warps, m.entity, t);
-      if (shown >= 1) continue;
-      m.warp = player_dust(m.origin, m.angles, m.entity, pitch_up).warp;
-      m.warp.shown = float(shown);
+      if (const Warp* w = arrival_of(s.warps, m.entity); w != nullptr && warp_shown(*w, t) < 1)
+        m.warp = arriving_warp(s, *w, m, t, pitch_up);
     }
     out.held_shown = 1;  // his own weapon is never warped: he fights on at once
     // His own arrival's warp of the whole view, in the colour of the pack's teleport fog (its
     // specks' brightest, 7..14), made as bright as a colour goes.
     out.arrival_s = -1;
+    out.held_built_s = -1;
     for (const Warp& w : s.warps.live)
-      if (w.arriving && own > 0 && w.entity == own) out.arrival_s = t - w.t0;
+      if (w.arriving && own > 0 && w.entity == own) {
+        if (t - w.t0 < kArriveS) out.arrival_s = t - w.t0;
+        if (w.way == WarpWay::built) out.held_built_s = t - w.t0;
+      }
     if (out.arrival_s >= 0) {
       if (const std::vector<uint8_t>& fog = first_shades(s); fog.size() >= 768) {
         const size_t i = size_t{14} * 3;
@@ -661,6 +699,11 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
     }
     for (const Warp& w : s.warps.live) {
       const double age = t - w.t0, was = w.t0 >= t ? -1 : std::max(t - dt - w.t0, 0.0);
+      if (w.way == WarpWay::water) continue;  // the splash hides him
+      if (w.arriving && w.way == WarpWay::built) {
+        building_light(t - w.t0, placed_of(w.entity), out);
+        continue;  // his flakes are his figure's own
+      }
       if (w.arriving) {
         // His own arrival throws no ash: it would gather before his eyes as he must aim.
         if (w.entity == own) continue;
@@ -722,6 +765,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   step_fx_creatures(l, s, t, out);
   step_fx_fire(l, s, t, dt, out);
   step_fx_lights(l, s, t, dt, out);
+  step_fx_portals(s, t, missiles, out);
   thread_local std::vector<SignedPlayer> signed_players;
   signed_players = l.signed_players;
   if (!l.prints.empty()) hear_calls(s.calls, l.prints, l.print_levels, l.sign_s, signed_players);

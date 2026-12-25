@@ -112,14 +112,15 @@ std::string own_sky_name(const ba::Scene& scene) {
   return name;
 }
 
-// THE MAP'S WINDOWS by its own game's table (ClientModule::window_rows), planned as panes of glass.
+// THE MAP'S WINDOWS by its own game's table (ClientModule::window_rows), planned as panes of glass,
+// and its teleporters, planned as water (no table needed).
 ge::brush::WindowPlan read_windows(const ge::brush::Map& map,
                                    std::span<const ge::brush::MapPicture> pictures,
                                    std::span<const uint8_t> palette, const GameAdapter& game) {
   for (const ClientModule* m : client_modules())
     if (m->window_rows != nullptr && m->adapter != nullptr && m->adapter().game == game.game)
       return ge::brush::plan_windows(map, pictures, palette, m->window_rows());
-  return {};
+  return ge::brush::plan_windows(map, pictures, palette, {});
 }
 
 // THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood of
@@ -375,8 +376,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "; the game's own items are drawn. next: put the content folder "
                              "beside the program");
   // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
-  const bool lamps =
-      picture.lamps > 0.5 && living_wanted(look::look_of(picture), map.file, picture);
+  // Only version 29 and BSP2 maps hang any (fittings.hpp): no other reads the models.
+  const bool lamps = picture.lamps > 0.5 && ge::brush::carries_pictures(map.file) &&
+                     living_wanted(look::look_of(picture), map.file, picture);
   std::string no_lamps;
   if (lamps) load.lamps = r->lamp_set = ge::classic::own_items(kLampSet, &no_lamps);
   if (!no_lamps.empty())

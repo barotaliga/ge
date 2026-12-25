@@ -63,6 +63,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   cast_.clear();
   stood_in_ = false;
   own_muzzle_ = {};
+  glass_gun_ = {};
   tip_ = tip_now_;
   tip_drawn_ = tip_drawn_now_;
   tip_drawn_now_ = false;

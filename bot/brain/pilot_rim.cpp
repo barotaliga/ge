@@ -48,6 +48,8 @@ constexpr float kFallRun = 100;     // a run slower than this needs no easing ah
 constexpr size_t kLedgeAhead = 4;   // `kept_ledge`: the way's height over this many links on
 constexpr float kLedgeDrop = 48;    // and a floor this far under its lowest is off it, units
 constexpr float kDropDeep = 48;     // `drop_clears_harm`: a way down at least this far, units
+constexpr float kKillFall = 400;    // `falls_to_kill`: looked for this far down, units
+constexpr float kKillBank = 64;     // and a killing box this near where he lands, units
 constexpr float kDropFrom = 48;     // proved from this near its lip, units
 constexpr float kDropFacing = 15;   // and with the view this near its way, degrees
 constexpr float kWadeLong = 48;     // `wades_over`: a walk past the next cell, units
@@ -64,6 +66,26 @@ bool falls_deep(const MoveWorld& world, Vec3f from, float x, float y, float rise
   const HullTrace go = player_trace(world, a, b);
   if (go.startsolid || go.fraction < 1) return false;
   return player_trace(world, b, {b.x, b.y, from.z - deep}).fraction >= 1;
+}
+
+// Whether the player's box taken from `from` by (x, y) comes down over a killing trigger's box or
+// beside one, where the floor may slope into it (ware1's tracks, between two banks 70 units under
+// the ledge past them).
+bool falls_to_kill(const NavGraph& g, const MoveWorld& world, Vec3f from, float x, float y) {
+  if (g.hurt_boxes.empty() || !falls_deep(world, from, x, y, 0, kDropDeep)) return false;
+  const Vec3f off{from.x + x, from.y + y, from.z};
+  const Vec3f end = player_trace(world, off, {off.x, off.y, off.z - kKillFall}).endpos;
+  for (size_t k = 0; k < g.hurt_boxes.size(); k++) {
+    if (g.hurt_off != nullptr && k < g.hurt_off->size() &&
+        (*g.hurt_off)[k].load(std::memory_order_relaxed) != 0)
+      continue;
+    const NavBox& b = g.hurt_boxes[k];
+    if (end.x > b.mins.x - kKillBank && end.x < b.maxs.x + kKillBank &&
+        end.y > b.mins.y - kKillBank && end.y < b.maxs.y + kKillBank && b.mins.z < from.z &&
+        b.maxs.z > end.z - kKillBank)
+      return true;
+  }
+  return false;
 }
 
 // The fall that costs him: a short one too while his way climbs, for its foot is where he starts
@@ -156,7 +178,8 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim) {
     for (int i = 1; i <= (deep ? kFallSteps : kRimSteps); i++) {
       const float d = kRimStep * static_cast<float>(i) * (side == 0 ? 1.f : -1.f);
       if (deep ? falls_deep(world, aim, rx * d, ry * d, 0, costly_fall(p, from))
-               : nav_falls_in_harm(world, aim, {aim.x + rx * d, aim.y + ry * d, aim.z}))
+               : nav_falls_in_harm(world, aim, {aim.x + rx * d, aim.y + ry * d, aim.z}) ||
+                     falls_to_kill(*p.g, world, aim, rx * d, ry * d))
         break;
       room[side] = kRimStep * static_cast<float>(i);
     }
@@ -171,14 +194,16 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim) {
   return {aim.x + rx * off, aim.y + ry * off, aim.z};
 }
 
-int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear) {
-  constexpr float kUnderLid = 32;  // the node this far under him or more, units
-  constexpr float kAside = 128;    // the floor beside it looked for this far across, units
+int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, bool door) {
+  // The node this far under him or more, units: over a step up under a door known to be there.
+  const float kUnderLid = door ? 24.f : 32.f;
+  // The floor beside it looked for this far across, units (cool1's grate is 488 by 220).
+  const float kAside = door ? 256.f : 128.f;
   if (from < 0) return from;
   const NavNode& n = node(g, from);
   if (n.swim || at.z - n.origin.z < kUnderLid) return from;
   // Off a ledge's edge the fall to it is open: that node is where he goes.
-  if (clear({n.origin.x, n.origin.y, at.z}, n.origin)) return from;
+  if (!door && clear({n.origin.x, n.origin.y, at.z}, n.origin)) return from;
   const Vec3f up{0, 0, kStepHeight};
   int32_t best = from;
   float best_d = kAside;

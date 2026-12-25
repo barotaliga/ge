@@ -59,7 +59,7 @@ fn surface_colour(in: VertexOut, look: vec4f, feel: vec4f) -> vec3f {
   let n = skin_normal(skin_unpack(feel.rg), face, dpdx(at), dpdy(at), dpdx(in.uv0), dpdy(in.uv0));
   let rough = skin_rough(feel.b, dpdx(face), dpdy(face));
   let occ = look.a;
-  let v = normalize(records[in.record].eye.xyz * records[in.record].warp.d.w - at);
+  let v = normalize(records[in.record].eye.xyz * records[in.record].warp_from.w - at);
   let l = records[in.record].morph.toward.xyz;
   let even = records[in.record].morph.ambient.xyz / 255.0;
   let way = max(records[in.record].morph.directed.xyz / 255.0, vec3f(0.0));

@@ -342,3 +342,19 @@ TEST(a_door_that_shuts_again_is_as_far_off_as_its_box_in_the_world) {
   CHECK(!wp::shuts_first(w, s, 0, true, 12, beside));
   CHECK(wp::shuts_first(w, s, 0, true, 10, far));
 }
+
+TEST(a_car_whose_button_is_pressed_is_called_before_it_leaves) {
+  // city3's lift: its button stands beside the car and waits a second and a half.
+  auto r = std::make_unique<Rules>();
+  r->sv.set.maxclients = 1;
+  r->sv.edicts.assign(5, sh::Edict{});
+  r->sv.num_edicts = 5;
+  const sb::BotView s(*r);
+  sb::WayThrough w;
+  w.cars = {3};
+  w.car_calls = {{3, 4, {}}};
+  CHECK(!wp::way_car_called(w, s, 3));
+  r->sv.edicts[4].origin = {-3, 0, 0};  // pressed in
+  CHECK(wp::way_car_called(w, s, 3));
+  CHECK(!wp::way_car_called(w, s, 2));  // another car's
+}

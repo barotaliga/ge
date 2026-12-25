@@ -623,7 +623,8 @@ struct Pilot {
   NavKind try_kind = NavKind::walk;          // and its kind (`giveup`)
   int32_t script_from = -1, script_to = -1;  // the scripted way being flown (nav_script.hpp)
   int32_t ladder_from = -1, ladder_to = -1;  // the ladder being climbed (NavLink::ladder)
-  bool climbing = false;  // on a ladder this command, facing it: the view is the pilot's alone
+  bool ladder_past = false;  // hung level with its floor: climbed on over a top that stands higher
+  bool climbing = false;     // on a ladder this command, facing it: the view is the pilot's alone
   size_t script_step = 0, script_seen = 0;  // its step aimed at, and the furthest yet
   double script_at = -1e9;                  // the clock it was last flown at (`script_fresh`)
   bool script_done = false;                 // its last step reached

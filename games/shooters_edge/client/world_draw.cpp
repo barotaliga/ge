@@ -674,6 +674,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_shadows(f.bsp, f.pipelines, f.rec, e);
+    if (f.warm_water != nullptr) encode_warm_water(d, f, view, e);
     f.rec.end_frame(e);
     const wgpu::CommandBuffer c = e.Finish();
     d.queue.Submit(1, &c);
@@ -704,11 +705,21 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 view.time_s);
     // Every figure by the water (players, monsters, gibs, dead bodies) rings and splashes it; by
     // the slime, it and every item, shot and blast there is told to the acid.
-    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_liquid_near,
-                 f.extras.get(), f.figures);
-    if (f.materials) materials_figures(*f.materials, extras_liquid_near, f.extras.get(), f.figures);
-    own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above,
-               extras_water_near, f.extras.get(), f.figures);
+    // And every one by a teleporter's water.
+    const auto by_liquid = [](const void* w, const double at[3]) {
+      const auto& of = *static_cast<const WorldDraw*>(w);
+      return extras_liquid_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM);
+    };
+    const auto by_water = [](const void* w, const double at[3]) {
+      const auto& of = *static_cast<const WorldDraw*>(w);
+      return extras_water_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM);
+    };
+    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, by_liquid, &f,
+                 f.figures);
+    if (f.materials) materials_figures(*f.materials, by_liquid, &f, f.figures);
+    own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above, by_water, &f,
+               f.figures);
+    prepare_world_portals(d, f, fx, view);
     swim_extras(*f.extras, f.figures, view.time_s);
     acid_extras(*f.extras, f.figures, fx,
                 f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},
@@ -1031,6 +1042,24 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
                        {uint32_t(vr.x), uint32_t(vr.y), uint32_t(vr.w), uint32_t(vr.h)});
+  // The gun a game's own drawer left out for the glass (FxFrame::glass_guns), where it stood.
+  shooters_edge::view::HandFrame glass;
+  if (fx.glass_guns != 0 && held != nullptr && f.materials) {
+    const ThingsGun gun = materials_glass_gun(*f.materials);
+    if (gun.held && size_t(gun.weapon) < f.weapons.size()) {
+      glass = *held;
+      glass.drawn = true;
+      glass.flashing = false;
+      glass.lit = -1;
+      glass.weapon = static_cast<shooters_edge::view::Weapon>(gun.weapon);
+      const int last = int(f.weapons[size_t(gun.weapon)].frames.size()) - 1;
+      glass.frame_a = std::min(gun.frame_a, last);
+      glass.frame_b = std::min(gun.frame_b, last);
+      glass.frame_t = gun.frame_t;
+      glass.placement = gun.place;
+      held = &glass;
+    }
+  }
   const bool lent = f.materials && !fx.lent_hand.model.empty() &&
                     materials_draw_hand(*f.materials, fx.lent_hand.model);
   const bool weapon = f.has_held && held != nullptr && held->drawn && !lent;
@@ -1039,7 +1068,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // prongs in place of the file's.
     const FxSwitches on = fx_switches(*f.picture);
     gr::HeldDraw draw =
-        held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx.held_shown, lights);
+        held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx, lights);
     // Its skin filtered as the world's textures are (r_texturemode; vid_ref gl's look and the
     // modern one: between texels), crisp where they are (vid_ref soft).
     draw.smooth = !o.crisp;
@@ -1174,6 +1203,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       flames_later = encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over);
     else if (over)
       ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
+    encode_world_portals(f, e);
     gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
