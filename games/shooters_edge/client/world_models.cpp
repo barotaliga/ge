@@ -305,6 +305,26 @@ void add_signs(WorldModels& m, std::span<const SignDraw> signs) {
   }
 }
 
+constexpr float kHungAll = 0.4f;     // the share of a hung lamp's light it takes on every side
+constexpr float kHungTakes = 0.75f;  // of its wall's light: its own bulb is behind the metal
+
+// A LAMP OF THE ROOM (hung_lamps.hpp) in the living light: lit as the ceiling or wall it hangs on
+// is there, most of it on the side turned to the room. Its lightmap's light was read far under it,
+// grey and even, and the lamp stood out of the room.
+void hung_light(const WorldModels& m, const Placed& p, gr::MorphDraw& g) {
+  double at[3], out[3];
+  to_world(p.origin, at);
+  for (int k = 0; k < 3; ++k) out[k] = double{p.hung_on[k]};
+  float wall[3];
+  if (!m.room_light || !m.room_light(at, out, wall)) return;
+  for (int k = 0; k < 3; ++k) {
+    g.ambient[k] = kHungTakes * kHungAll * wall[k];
+    g.shade[k] = kHungTakes * (1 - kHungAll) * wall[k];
+    g.shade_dir[k] = p.hung_on[k];
+  }
+  g.shade_back = 0;
+}
+
 }  // namespace
 
 void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldModels& m,
@@ -801,6 +821,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
           trunk[0] = mass.x, trunk[1] = mass.y + 0.1, trunk[2] = mass.z;
         }
         g.figure = living_figure(m.in_living, p.entity, lo, hi, torn ? trunk : nullptr);
+      } else if (p.hung) {
+        hung_light(m, p, g);
       }
     }
     if (!p.shell_only) m.morph_draws.push_back(g);
