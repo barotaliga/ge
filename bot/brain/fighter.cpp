@@ -38,6 +38,7 @@
 #include "bot/brain/team.hpp"
 #include "bot/brain/watch.hpp"
 #include "bot/brain/water.hpp"
+#include "bot/brain/way_through.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -802,22 +803,26 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
       // lift halfway up, again and again).
       const sh::Edict& ed = s.sv.edicts[static_cast<size_t>(me)];
       // (A ground the move does not name, as Quake II's rows keep it, is the pilot's word: on the
-      // ground in his ride, bunk1's sinking floor, walked off it as it started up.)
-      const bool carried = ed.groundentity > 0 && ed.groundentity < s.sv.num_edicts &&
-                           s.sv.edicts[static_cast<size_t>(ed.groundentity)].velocity.z > 0;
-      const bool riding =
-          f.bot.pilot.pilot.mode == sb::PilotMode::ride && self.waterlevel == 0 &&
-          (carried || (f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0));
+      // ground in his ride, bunk1's sinking floor, walked off it as it started up; or, whatever the
+      // pilot does, the world's: lab's lift, whose sides he hopped against all the way up.)
+      const bool riding = self.waterlevel == 0 && f.bot.pilot.pilot.mode == sb::PilotMode::ride &&
+                          f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0;
+      const auto carried = [&] {
+        const int on = ed.groundentity > 0 ? ed.groundentity : way_ground_mover(s, me);
+        return on > 0 && self.waterlevel == 0 &&
+               s.sv.edicts[static_cast<size_t>(on)].velocity.z > 0;
+      };
       // Nor halfway up a ladder, where no node is near either: walked to the nearest he pressed
       // back off the rungs, fell and climbed again for good (The Reckoning's xsewer1); nor in
       // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit) or a
       // jump of the route's (e4m7's onto its slid-out bridge: turned back in the air into the
-      // pool).
-      const bool climbing = f.bot.pilot.pilot.climbing;
+      // pool); nor halfway along a crawl, no node under its roof (base1: a minute to and fro).
+      const bool climbing = f.bot.pilot.pilot.climbing || on_script(f.bot.pilot.pilot);
       const bool flying = (ed.flags & sh::kFlagOnGround) == 0 && self.waterlevel == 0 &&
                           (f.bot.pilot.pilot.airborne || sb::nav_harm_near(g, self.origin, 128));
       if (!escaping && !was_diving && !riding && !climbing && !flying &&
-          ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0)) {
+          ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0) &&
+          !carried()) {
         f.lost++;
         // The nearest few by distance; the first of them in a clear line is walked or swum at (out
         // of a pocket with water: the nearest nodes over water).

@@ -427,21 +427,15 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
   }
 }
 
-bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd) {
-  if (w.step < 0) return false;
-  const WayStep& st = w.steps[static_cast<size_t>(w.step)];
-  // A key on a shelf the same: taken only right up against it (ware1's cube, stood 47 units from
-  // at the last node before its nook).
-  if (w.out >= 0 || st.done ||
-      !(st.kind == WayKind::exit || st.kind == WayKind::trigger || st.kind == WayKind::secret ||
-        st.kind == WayKind::key))
-    return false;
+namespace {
+
+// Straight at the box `lo`..`hi` until his own touches it: from near by, over open floor.
+bool walk_in(const BotView& s, int me, sh::Vec3f lo, sh::Vec3f hi, sh::MoveCmd& cmd) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sh::Vec3f self = e.origin;
-  if (e.health <= 0 || touches(self, st.lo, st.hi)) return false;
-  if (self.z - 24 > st.hi.z || self.z + 32 < st.lo.z) return false;  // above or under it
-  const sh::Vec3f p{std::clamp(self.x, st.lo.x, st.hi.x), std::clamp(self.y, st.lo.y, st.hi.y),
-                    self.z};
+  if (e.health <= 0 || touches(self, lo, hi)) return false;
+  if (self.z - 24 > hi.z || self.z + 32 < lo.z) return false;  // above or under it
+  const sh::Vec3f p{std::clamp(self.x, lo.x, hi.x), std::clamp(self.y, lo.y, hi.y), self.z};
   const float dx = p.x - self.x, dy = p.y - self.y;
   const float d2 = dx * dx + dy * dy;
   if (d2 < 1 || d2 > kTouchNear * kTouchNear) return false;
@@ -456,13 +450,39 @@ bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, s
   // (A touch is felt a unit round a box: held against a shelf he ends a hair short of what is on
   // it.)
   constexpr sh::Vec3f kFelt{1, 1, 1};
-  if (in.fraction < 1 && !touches(in.endpos, st.lo - kFelt, st.hi + kFelt)) return false;
+  if (in.fraction < 1 && !touches(in.endpos, lo - kFelt, hi + kFelt)) return false;
   float yaw = 0, pitch = 0;
   sh::aim_angles(self, p, yaw, pitch);
   cmd.angles = {0, yaw, 0};
   cmd.forward = 400;
   cmd.side = 0;
   return true;
+}
+
+}  // namespace
+
+bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd) {
+  if (w.step < 0) return false;
+  const WayStep& st = w.steps[static_cast<size_t>(w.step)];
+  // A key on a shelf the same: taken only right up against it (ware1's cube, stood 47 units from
+  // at the last node before its nook).
+  if (w.out >= 0 || st.done ||
+      !(st.kind == WayKind::exit || st.kind == WayKind::trigger || st.kind == WayKind::secret ||
+        st.kind == WayKind::key))
+    return false;
+  return walk_in(s, me, st.lo, st.hi, cmd);
+}
+
+bool way_take(const WayThrough& w, const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
+  constexpr float kHalf = 15;  // an item's box round its middle, units
+  const int item = w.arm_ent >= 0 ? w.arm_ent : w.tend_ent;
+  if (item < 0 || static_cast<size_t>(item) >= s.world.entities.size() ||
+      f.bot.pilot.pilot.mode != PilotMode::arrived || (cmd.buttons & sh::kButtonAttack) != 0)
+    return false;
+  const sh::WorldEntity& lies = s.world.entities[static_cast<size_t>(item)];
+  if (lies.free || lies.modelindex <= 0) return false;
+  constexpr sh::Vec3f kBox{kHalf, kHalf, kHalf};
+  return walk_in(s, me, lies.origin - kBox, lies.origin + kBox, cmd);
 }
 
 bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotView& s, int me,
