@@ -12,11 +12,16 @@
 #include "check.hpp"
 #include "rtcw_tape.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_fight.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#if SE_BUILT_Q3
+#include "shooters_edge/client/remix_voice_q3.hpp"
+#include "shooters_edge/q3/defs/q3_awards.hpp"
+#endif
 
 namespace {
 
@@ -141,3 +146,40 @@ TEST(the_campaign_tells_his_blows_and_his_rounds_that_struck) {
   CHECK(now.blows == 1 && now.blow_cost == 5 && now.health == 80 && !now.dead);
   CHECK(now.blow_from.x < now.eye.x - 60 && std::fabs(now.blow_from.y - now.eye.y) < 0.01F);
 }
+
+#if SE_BUILT_Q3
+// `cr_awards q3` over a match's snapshots: two rifle rounds that land in a row, then a man knifed.
+TEST(the_borrowed_medals_are_earned_in_a_match) {
+  Tape<cn::RtcwMpRecords> t(60);
+  for (const auto& [slot, side] : {std::pair{0, 1}, {1, 2}})
+    t.game.strings[size_t(gc::rtcw_mp_text(544)) + size_t(slot)] =
+        std::string("n\\p\\t\\") + std::to_string(side);
+  t.now.player.weapon = gc::kRtcwMpWeaponMauser;
+  t.now.player.ammo_clip[gc::kRtcwMpWeaponMauser] = 10;
+  t.begin();
+  t.tick();
+  for (int32_t round = 1; round <= 2; ++round) {
+    t.now.player.ammo_clip[gc::kRtcwMpWeaponMauser] = 10 - round;
+    t.now.player.persistant[kHarm] = 40 * round;
+    t.tick();
+  }
+  t.now.player.weapon = gc::kRtcwMpWeaponKnife;
+  t.tick();
+  t.now.entities = {told(200, gc::rtcw_mp_event(kDied), 1, 0)};
+  t.tick();
+  Watch w(std::move(t.file));
+  cl::RemixAwards judged;
+  const auto medals = [&](gc::Q3Award which) {
+    w.next();
+    cl::VoiceStanding now = standing(w);
+    now.warm_up = false;
+    cl::remix_awards_frame(judged, now);
+    return now.awards[size_t(which)];
+  };
+  CHECK(medals(gc::Q3Award::impressive) == 0);
+  CHECK(medals(gc::Q3Award::impressive) == 0);
+  CHECK(medals(gc::Q3Award::impressive) == 1);
+  CHECK(medals(gc::Q3Award::humiliation) == 0);
+  CHECK(medals(gc::Q3Award::humiliation) == 1);
+}
+#endif  // SE_BUILT_Q3
