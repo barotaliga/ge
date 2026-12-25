@@ -36,9 +36,11 @@ namespace shooters_edge::client {
 
 namespace pf = shooters_edge::profiles;
 
-// What a cr_ switch naming a game takes: a game's id, as fs_basegame and SELECT GAME know it.
-constexpr std::string_view kWhoseValues =
-    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
+// Whose monsters, by a game's id as fs_basegame and SELECT GAME know it: Return to Castle
+// Wolfenstein's stand in Quake's and Quake II's campaigns, theirs in its own.
+constexpr std::string_view kMonsterValues =
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return to "
+    "Castle Wolfenstein's";
 
 // Every game's sounds are paired with every other's.
 constexpr std::string_view kSoundValues =
@@ -190,7 +192,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose monsters a map is played with under classic remix, each with its own "
                       "health, attacks and sounds, from the next map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kMonsterValues,
               .related = "cr_items cr_expansions"},
              &out->monsters);
   cvars.bind({.name = "cr_menu",

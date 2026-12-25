@@ -100,6 +100,22 @@ namespace shooters_edge::server::rules::campaign {
   X(sq_impact, kTypeFloat)      \
   X(sq_impact_at, kTypeVector)  \
   X(sq_health, kTypeFloat)      \
+  X(lent, kTypeString)          \
+  X(was, kTypeString)           \
+  X(lent_kind, kTypeFloat)      \
+  X(lent_health, kTypeFloat)    \
+  X(lent_busy, kTypeFloat)      \
+  X(lent_up, kTypeFloat)        \
+  X(lent_spot, kTypeVector)     \
+  X(lent_life0, kTypeVector)    \
+  X(lent_life1, kTypeVector)    \
+  X(lent_life2, kTypeVector)    \
+  X(lent_life3, kTypeVector)    \
+  X(lent_life4, kTypeVector)    \
+  X(lent_life5, kTypeVector)    \
+  X(lent_life6, kTypeVector)    \
+  X(lent_life7, kTypeVector)    \
+  X(lent_life8, kTypeVector)    \
   X(lefty, kTypeFloat)          \
   X(last_health, kTypeFloat)    \
   X(coop_taken, kTypeFloat)
@@ -291,6 +307,15 @@ namespace shooters_edge::server::rules::campaign {
   X(oldone_sway, "oldone_sway")                       \
   X(monster_oldone, "monster_oldone")                 \
   SE_CAMPAIGN_Q2_FUNCTIONS(X)                         \
+  X(monster_lent, "monster_lent")                     \
+  X(lent_run, "lent_run")                             \
+  X(lent_hurt, "lent_hurt")                           \
+  X(lent_die, "lent_die")                             \
+  X(lent_lies, "lent_lies")                           \
+  X(lent_leap_touch, "lent_leap_touch")               \
+  X(lent_shot_touch, "lent_shot_touch")               \
+  X(lent_shot_bursts, "lent_shot_bursts")             \
+  X(lent_spirit_turns, "lent_spirit_turns")           \
   X(corpse_hit, "corpse_hit")                         \
   X(coop_plat_rise, "coop_plat_rise")
 
@@ -410,6 +435,10 @@ void monster_kind(A& q, St sight, St death, St head, float gib_health, float wal
 void q1_kind_begin(A& q, const ge::classic::Q1MonsterKind& k);
 void q1_kind_start(A& q, const ge::classic::Q1MonsterKind& k);
 void lands_no_flag(A& q, int32_t e);
+// The foe gone: back to the one before him, its path or its post.
+void lost_enemy(A& q);
+// A monster of another game's moved to the nearest place its box fits (campaign_ai).
+void fit_where_placed(A& q, int32_t me, bool walker);
 // campaign_q2_kinds: Quake II's monsters decide by Quake II's mind
 // (games/shooters_edge/q2/defs/q2_monster_mind.hpp)
 bool sq_runs(A& q, int32_t e);
@@ -429,6 +458,15 @@ void sq_dying_shot(A& q);
 void sq_corpse(A& q);
 void corpse_hit(A& q);
 void tear_apart(A& q);
+// campaign_lent: a monster another game's module lends (classic/lent_monsters.hpp), run by the
+// shared think over Quake's world
+bool lent_runs(A& q, int32_t e);
+bool lent_sees(A& q, int32_t foe);
+void lent_found(A& q);
+void lent_idles(A& q);
+bool lent_fights(A& q, int32_t attacker);
+// campaign_program: a function's number by its name, or -1
+int function_named(std::string_view name);
 // campaign_monsters
 void leap_off(A& q, float fwd, float up, Fn touch);
 void ai_precache(A& q);

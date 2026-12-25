@@ -7,6 +7,7 @@
 // ge:skill shooterbots bots testing
 #include "bot/brain/mover_dodge.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -63,6 +64,60 @@ struct Floor {
   }
 };
 
+// mine4 again, with a run's own weight: the ground's friction and acceleration on what he presses,
+// at full speed at `start` with the train 125 behind him, and a sill across the passage's mouth
+// (240 to 320). Whether he gets out by it.
+bool out_over_the_sill(float start) {
+  Floor x({{-1024, -164, 0},
+           {1024, -100, 128},
+           {-1024, 100, 0},
+           {240, 164, 128},
+           {320, 100, 0},
+           {1024, 164, 128},
+           {440, -100, 0},
+           {504, 100, 128},
+           {240, 100, 0},
+           {320, 164, 14}});
+  sh::Edict& me = x.bench.sv.edicts[1];
+  me.origin.x = start;
+  me.velocity = {320, 0, 0};
+  sh::Vec3f train{start - 200, 0, 64};
+  const sh::Vec3f half{75, 90, 60};
+  constexpr float kTick = 1.f / 72;
+  for (int tick = 0; tick < 180; tick++) {
+    sh::Edict& e = x.bench.sv.edicts[static_cast<size_t>(x.mover)];
+    e.absmin = train - half;
+    e.absmax = train + half;
+    e.velocity = {230, 0, 0};
+    sh::MoveCmd cmd;
+    cmd.forward = 400;  // on down the hall
+    sb::mover_dodge(*x.f, sb::BotView(*x.view), 1, tick / 72.0, cmd);
+    const sh::Vec3f keys{static_cast<float>(cmd.forward), static_cast<float>(-cmd.side), 0};
+    const float speed = sh::length(me.velocity), pressed = sh::length(keys);
+    if (speed > 0)
+      me.velocity = me.velocity * std::max(0.f, 1 - std::max(speed, 100.f) * 4 * kTick / speed);
+    if (pressed > 0) {
+      const sh::Vec3f way = keys * (1 / pressed);
+      const float more = 320 - sh::dot(me.velocity, way);
+      me.velocity = me.velocity + way * std::clamp(more, 0.f, 3200 * kTick);
+    }
+    // Stepped as feet do: over the sill, then down onto what is there.
+    const sh::Vec3f up = me.origin + sh::Vec3f{0, 0, 18};
+    const sh::HullTrace go = sh::trace_move(x.bench.sv, up, sh::kPlayerMins, sh::kPlayerMaxs,
+                                            up + me.velocity * kTick, sh::kTraceNormal, 1);
+    if (go.fraction < 1)  // along the wall
+      me.velocity = me.velocity - go.plane.normal * sh::dot(me.velocity, go.plane.normal);
+    me.origin = sh::trace_move(x.bench.sv, go.endpos, sh::kPlayerMins, sh::kPlayerMaxs,
+                               go.endpos - sh::Vec3f{0, 0, 36}, sh::kTraceNormal, 1)
+                    .endpos;
+    train.x += 230 * kTick;
+    if (train.x + half.x >= me.origin.x - 16 && train.x - half.x <= me.origin.x + 16 &&
+        me.origin.y - 16 <= half.y)
+      return false;
+  }
+  return me.origin.y > 100;  // in the passage
+}
+
 }  // namespace
 
 TEST(a_train_coming_at_him_is_stepped_out_of_the_way_of) {
@@ -105,6 +160,12 @@ TEST(what_fills_a_hall_is_run_ahead_of_and_left_by_the_passage) {
           me.origin.y - 16 > half.y);
   }
   CHECK(me.origin.y > 100);  // in the passage
+}
+
+// The sill is stepped over: read as a wall, he ran on past the passage to the hall's end.
+TEST(a_passage_with_a_sill_across_it_is_a_way_out) {
+  for (const float start : {230.f, 250.f, 270.f})
+    CHECK_MSG(out_over_the_sill(start), "caught from " + std::to_string(start));
 }
 
 TEST(a_slow_wall_far_behind_him_is_outrun_not_dodged) {

@@ -88,6 +88,10 @@ inline constexpr RunsMonsters kRunsMonsters[] = {
     {"q2", kQ2RunsQ1},
 };
 
+// The class name Quake's and Quake II's rules spawn a lent monster by: its `lent` key names the
+// game and the monster ("rtcw/ai_soldier"), its `was` the one of the played game's it stands for.
+inline constexpr std::string_view kLentMonster = "monster_lent";
+
 namespace remix_monsters_detail {
 constexpr int column(std::string_view game) {
   for (size_t i = 0; i < kMonsterGames.size(); i++)
@@ -104,6 +108,12 @@ constexpr bool lends_monsters(std::string_view game) {
 
 // Whether `game`'s maps have their monsters renamed for a remix.
 constexpr bool renames_monsters(std::string_view game) { return game != "rtcw"; }
+
+// Whether `classname` flies: what stands for it needs a floor under the place it hung in.
+constexpr bool flies(std::string_view classname) {
+  return classname == "monster_wizard" || classname == "monster_flyer" ||
+         classname == "monster_hover" || classname == "monster_floater";
+}
 
 // Whether `classname` is a monster of the table (any game's).
 constexpr bool is_matched_monster(std::string_view classname) {

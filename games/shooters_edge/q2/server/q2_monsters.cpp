@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
 namespace shooters_edge::server {
@@ -17,12 +18,31 @@ using namespace monster_ai;
 
 namespace monster_ai {
 
+// The run to its combat point `m.combat`: there, its pathtarget fired; on to the next, or held.
+void to_combat_point(Q2Server& s, Q2Monster& m) {
+  const Q2Entity& e = body(s, m);
+  const sh::Vec3f spot = s.entities[size_t(m.combat)].origin;
+  sh::Vec3f d = spot - e.origin;
+  d.z = 0;
+  if (sh::length(d) >= 16) {
+    go_to(s, m, spot, kind(m).run);
+    return;
+  }
+  const int at = m.combat;
+  arrive(s, at);
+  q2_combat_point_missing(s, at);
+  const Q2Entity& point = s.entities[size_t(at)];
+  m.combat = q2_find_named(s, point.target, "point_combat");
+  if (m.combat < 0) m.hold = (point.spawnflags & 1) != 0 && !afloat(kind(m));
+}
+
 void think(Q2Server& s, Q2Monster& m) {
   Q2Entity& e = body(s, m);
   const Kind& k = kind(m);
   if (!k.flies && !k.swims) targets_monster_touch(s, m);
   map_monster_touch(s, m.entity);
   fall(s, m);
+  if (lent_down(s, m)) return;   // a lent one that will get up again
   if (m.leaping) return;         // in the air
   if (gz_jumping(s, m)) return;  // a ledge jump in the air
   if (m.duck_frame >= 0) {       // a dodge's duck: nothing else
@@ -98,6 +118,10 @@ void think(Q2Server& s, Q2Monster& m) {
     else
       pursue(s, m);  // out of sight: the last sighting, then his trail; it never gives him up
   }
+  if (lent_row(m.kind) != nullptr) {  // another game's: its own mind from here
+    lent_thinks(s, m);
+    return;
+  }
   if (s.level_time + 0.001 < m.pain_hold) return;  // flinching
   if (gz_dodge_step(s, m)) return;                 // Ground Zero's side-step
   if (m.run_shoot >= 0) {
@@ -111,19 +135,7 @@ void think(Q2Server& s, Q2Monster& m) {
   if (s.level_time + 0.001 < m.busy_until) return;
   // The run: to its combat point first, then at the enemy (or where it was last seen).
   if (m.combat >= 0) {
-    const sh::Vec3f spot = s.entities[size_t(m.combat)].origin;
-    sh::Vec3f d = spot - e.origin;
-    d.z = 0;
-    if (sh::length(d) < 16) {  // its pathtarget fired; on to the next, or held there
-      const int at = m.combat;
-      arrive(s, at);
-      q2_combat_point_missing(s, at);
-      const Q2Entity& point = s.entities[size_t(at)];
-      m.combat = q2_find_named(s, point.target, "point_combat");
-      if (m.combat < 0) m.hold = (point.spawnflags & 1) != 0 && !afloat(k);
-      return;
-    }
-    go_to(s, m, spot, k.run);
+    to_combat_point(s, m);
     return;
   }
   if (m.hold) {
@@ -238,6 +250,7 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
   e.corpse = true;  // shots meet a corpse, moves pass it
   if (!k.good && gz_counted(m)) s.monsters_killed++;
   gz_died(s, m);
+  lent_dies(s, m);
   // Co-op scores each kill to the player who made it.
   if (!k.good && attacker >= 0 && attacker < sh::kMaxClients && s.cvars.find("coop")->on() &&
       !s.cvars.find("deathmatch")->on())
@@ -246,7 +259,7 @@ void die(Q2Server& s, Q2Monster& m, int attacker, int damage) {
   m.death_run = dc.run;
   if (named(m, "misc_insane"))  // a prisoner dies with a man's cry, one of four, close by
     sound(s, m.entity, kInsaneDeaths[std::min(3, static_cast<int>(random01(s) * 4))], 2);
-  else
+  else if (!lent_kind(m.kind))
     sound(s, m.entity, dc.sound != nullptr ? dc.sound : k.death, dc.everywhere ? 0.0f : 1.0f);
   if (m.patient >= 0) {  // a medic's patient is free for another
     s.monsters[size_t(m.patient)].claimed = false;
@@ -307,7 +320,7 @@ const char* monster_obituary(int cause) {
 
 bool monster_green(const Q2Server& s, int e) {
   const int i = monster_index(s, e);
-  return i >= 0 && kKinds[s.monsters[size_t(i)].kind].green;
+  return i >= 0 && monster_kind(s.monsters[size_t(i)].kind).green;
 }
 
 int monster_index(const Q2Server& s, int e) {
@@ -343,7 +356,8 @@ void monster_spawn(Q2Server& s) {
   const size_t mapped = s.entities.size();
   for (size_t i = 0; i < mapped; i++) {
     const int k = kind_of(s, s.entities[i].classname);
-    if (k < 0 || s.entities[i].gone || kKinds[k].end != End::launch || deathmatch(s)) continue;
+    if (k < 0 || s.entities[i].gone || monster_kind(k).end != End::launch || deathmatch(s))
+      continue;
     Q2Entity spare = s.entities[i];
     spare.classname = "monster_makron";
     spare.targetname.clear();
@@ -356,7 +370,7 @@ void monster_spawn(Q2Server& s) {
     Q2Entity& e = s.entities[i];
     const int k = kind_of(s, e.classname);
     if (k < 0 || e.gone) continue;
-    const Kind& kd = kKinds[k];
+    const Kind& kd = monster_kind(k);
     if (deathmatch(s) && !kd.keep) {
       e.gone = true;
       continue;
@@ -412,6 +426,7 @@ void monster_spawn(Q2Server& s) {
       m.gravity = 0;
     }
     gz_spawned(s, m);  // Ground Zero's kinds' own (q2_gz_monsters.cpp)
+    lent_spawned(s, m);
     if (e.gone) continue;
     s.monsters.push_back(m);
     if (!kd.prop && !kd.good && !m.spare) s.monsters_total++;
@@ -425,7 +440,7 @@ void monster_spawn(Q2Server& s) {
   // 16), and sinks on from there at 160 a second, which the water wears off (fall): bunk1's fish on
   // the pool's floor, fact1's a few feet under where they were placed.
   for (Q2Monster& m : s.monsters) {
-    if (!kKinds[m.kind].swims || m.gravity == 0 || m.waiting || m.spare) continue;
+    if (!monster_kind(m.kind).swims || m.gravity == 0 || m.waiting || m.spare) continue;
     Q2Entity& e = s.entities[size_t(m.entity)];
     for (const float v : {-80.0f, -160.0f}) {
       const ge::classic::Q2Trace t = sweep(s, m, e.origin, e.origin + sh::Vec3f{0, 0, v * kStep});
@@ -441,7 +456,7 @@ void monster_spawn(Q2Server& s) {
     liquids_level(s, m);
   }
   for (Q2Monster& m : s.monsters) {
-    if (afloat(kKinds[m.kind]) || m.gravity == 0) continue;
+    if (afloat(monster_kind(m.kind)) || m.gravity == 0) continue;
     Q2Entity& e = s.entities[size_t(m.entity)];
     const float sky = m.gravity < 0 ? -1.0f : 1.0f;  // a ceiling's walker up to its ceiling
     if (m.waiting && !m.spare) {
@@ -467,7 +482,7 @@ void monster_spawn(Q2Server& s) {
   }
   for (Q2Monster& m : s.monsters) {  // standing, where they were placed
     m.pose.last = s.entities[size_t(m.entity)].origin;
-    const gc::SqMonsterPoses* t = gc::sq_monster_poses(looks_like(kKinds[m.kind]));
+    const gc::SqMonsterPoses* t = gc::sq_monster_poses(looks_like(monster_kind(m.kind)));
     if (t != nullptr && !t->stand.none()) {  // its stand (or either), on a frame at random
       const gc::SqSpan stand = !t->stand2.none() && random01(s) > 0.5 ? t->stand2 : t->stand;
       m.pose.span = stand;

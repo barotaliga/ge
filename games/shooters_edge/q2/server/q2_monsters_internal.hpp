@@ -121,6 +121,7 @@ int next_mark(const Q2Server& s, const Q2Monster& m, bool first);
 void correct(Q2Server& s, Q2Monster& m);
 void pursue(Q2Server& s, Q2Monster& m);
 void trail_frame(Q2Server& s);
+void to_combat_point(Q2Server& s, Q2Monster& m);
 void think(Q2Server& s, Q2Monster& m);
 void blow_up(Q2Server& s, Q2Monster& m);
 void bring_out(Q2Server& s, const Q2Monster& m);
@@ -128,5 +129,8 @@ void lie(Q2Server& s, Q2Monster& m);
 void die(Q2Server& s, Q2Monster& m, int attacker, int damage);
 
 }  // namespace monster_ai
+
+// Hurt by `attacker` (a foe's number), it turns on him or not (q2_monsters_hurt.cpp).
+void react(Q2Server& s, Q2Monster& m, int attacker);
 
 }  // namespace shooters_edge::server
