@@ -466,8 +466,6 @@ struct DemoState {
   int max_clients = 1;     // single: the players, entities 1 to this
   int player = 0;          // the recording (client) or tracked (multiview) slot
   float view_height = 22;  // over the origin, units
-  // The third family's: seconds left of the player's own invisibility (below 0: he wears none).
-  double cloak_left_s = -1;
   int weapon_frame = 0;       // single: the held weapon's frame (client data)
   bool intermission = false;  // the level ended: the eye is the intermission's
   // The format's reader takes what the drawn effects sounded into `started` itself
@@ -563,6 +561,8 @@ struct DemoState {
   // A single-player program's level end as a joiner or a recording sees it: the clock when the
   // intermission came (-1: none this level), and the finale's text and when it came.
   double ended_at = -1;
+  // The third family's: seconds left of the player's own invisibility (below 0: he wears none).
+  double cloak_left_s = -1;
   bool paused = false;  // the server paused the game (its setpause message)
   // Quake II: the view's teleport toggle as last read (the view bit 16 in a recording of the
   // extended protocol, else the movement flag 128): a flip since the frame before is a teleport,
