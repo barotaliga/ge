@@ -1,6 +1,9 @@
 // ANOTHER GAME'S WEAPONS FIRED (rtcw_worn_arms.hpp): what leaves a player's gun while the server
 // has them on, in the campaign and in a match.
 //
+// Each shot is fired by its own game's code, the same that fires it at home, over this world
+// (rtcw_worn_shot.hpp).
+//
 // - **A cut** reaches one body or breakable at arm's length, a stab's marks told.
 // - **Lines** strike at once. What the lines of one shot do to a body is one blow, as in those
 //   games. They stop at a wall, go on through what they break and, a rail's, through bodies. In a

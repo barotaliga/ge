@@ -33,9 +33,8 @@ float within(float half, float most) { return most <= half ? 1 : half / most; }
 float line_share(const RtcwWornArm& arm, float away) {
   if (away > arm.reach) return 0;
   constexpr float kDegree = std::numbers::pi_v<float> / 180;
-  const float wide = kHalfWide + arm.aside;
   const float apart = arm.apart * kDegree * away;
-  return within(wide, arm.across * away + apart) * within(kHalfTall, arm.up * away);
+  return within(kHalfWide, arm.across * away + apart) * within(kHalfTall, arm.up * away);
 }
 
 float flight_s(const RtcwWornArm& arm, float away) {

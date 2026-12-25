@@ -477,8 +477,8 @@ pick-up path and the collision rules.
 
 | Part | The second versions today |
 | --- | --- |
-| Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`); only Return to Castle Wolfenstein's under the other games' rules, and a server or recording that tells nothing, are still worked out afterwards from the played game's events (`client/world_fx_lent.cpp`) |
-| Shots on the server | Return to Castle Wolfenstein's weapons in the other games, and theirs in it. **The other three are done**: `q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp` and `q3/defs/q3_shots.hpp` fire them over a host each rules is (`Shots`, `Rounds` or `Lines` in the file that fires them there) |
+| Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`); only a server or recording that tells nothing is still worked out afterwards from the played game's events (`client/world_fx_lent.cpp`) |
+| Shots on the server | Return to Castle Wolfenstein's weapons in the other games: what a `LentArm` fires is written once in each of the three rules. **The other three games' are done**: `q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp` and `q3/defs/q3_shots.hpp` fire them everywhere over a host each rules is (`Shots`, `Rounds` or `Lines` in the file that fires them there; Return to Castle Wolfenstein's `rtcw/server/rtcw_worn_q*_shots.cpp`) |
 | Monsters | Their minds are shared for the most part; their bodies, blows and deaths are written per host (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) |
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a

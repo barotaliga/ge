@@ -165,7 +165,8 @@ TEST(quake_twos_numbers_differ_between_the_campaign_and_a_match) {
   const gc::RtcwWorn* match = gc::rtcw_worn("q2", kMulti);
   const gc::RtcwWornArm& rail = *gc::rtcw_worn_arm(alone, gc::kRtcwWeaponMauser);
   const gc::RtcwWornArm& shared = *gc::rtcw_worn_arm(match, gc::kRtcwMpWeaponMauser);
-  CHECK(rail.pierces && rail.damage == 150 && shared.damage == 100);
+  CHECK(rail.number == static_cast<int32_t>(gc::Q2ArmId::railgun) && rail.damage == 150 &&
+        shared.damage == 100);
   const gc::RtcwWornArm& chain = *gc::rtcw_worn_arm(match, gc::kRtcwMpWeaponVenom);
   CHECK(chain.lines == 3 && chain.cost == 3 && chain.gap_ms == 100);
   Hands h("q2", kMulti, gc::kRtcwMpWeaponVenom);
@@ -217,11 +218,11 @@ TEST(quake_twos_held_guns_fire_here_step_by_step_as_at_home) {
 TEST(quake_threes_numbers_are_worn) {
   const gc::RtcwWorn* q3 = gc::rtcw_worn("q3", kSingle);
   const gc::RtcwWornArm& arc = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponFlamethrower);
-  CHECK(arc.reach == 768 && arc.damage == 8 && arc.gap_ms == 50 && !arc.pierces);
+  CHECK(arc.reach == 768 && arc.damage == 8 && arc.gap_ms == 50);
   const gc::RtcwWornArm& great = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponTesla);
   CHECK(great.strike == 100 && great.charge.blast == 100 && great.charge.reach == 120);
   const gc::RtcwWornArm& gun = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponMp40);
-  CHECK(gun.round && gun.damage == 7);
+  CHECK(gun.lines == 1 && gun.damage == 7);
   CHECK(gc::rtcw_worn_arm(gc::rtcw_worn("q3", kMulti), gc::kRtcwMpWeaponMp40)->damage == 5);
   const gc::RtcwWornArm& plasma = *gc::rtcw_worn_arm(q3, gc::kRtcwWeaponVenom);
   CHECK(!plasma.charge.inert && plasma.strike == 20 && plasma.charge.speed == 2000);

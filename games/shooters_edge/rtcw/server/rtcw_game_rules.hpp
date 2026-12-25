@@ -275,6 +275,7 @@ struct RtcwSeat {
   // Another game's weapon pressed and yet to strike or let go (rtcw_worn_shots.hpp): the level ms
   // it does, 0 when none is on its way, and the weapon it was pressed with.
   int32_t strike_due = 0, strike_weapon = 0;
+  bool left_barrel = false;  // Quake's nailgun fires its other barrel next
 };
 
 // Text numbers the rules write: when the level began, and each player's text.
