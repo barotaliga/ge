@@ -132,7 +132,7 @@ struct RtcwRulesSettings {
   // The campaign: whose monsters stand in for its enemies ("q1", "q2"; empty: none do).
   std::string monsters;
   std::string breath = "1";  // the campaign: `g_enableBreath`, told to the player
-  bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
+  bool cheats = false;       // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
   // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
   bool foreign = false;
