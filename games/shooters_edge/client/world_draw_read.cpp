@@ -370,8 +370,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "; the game's own items are drawn. next: put the content folder "
                              "beside the program");
   // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
-  const bool lamps =
-      picture.lamps > 0.5 && living_wanted(look::look_of(picture), map.file, picture);
+  // Only version 29 and BSP2 maps hang any (fittings.hpp): no other reads the models.
+  const bool lamps = picture.lamps > 0.5 && ge::brush::carries_pictures(map.file) &&
+                     living_wanted(look::look_of(picture), map.file, picture);
   std::string no_lamps;
   if (lamps) load.lamps = r->lamp_set = ge::classic::own_items(kLampSet, &no_lamps);
   if (!no_lamps.empty())
