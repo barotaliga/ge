@@ -138,6 +138,25 @@ inline std::array<float, 3> flash_colour(int32_t weapon) {
   }
 }
 
+// The same while the slot holds one of Quake's or Quake II's (q3_worn_fx), as its own game lights
+// it: Quake's all alike.
+inline std::array<float, 3> flash_colour(const server::Q3Wear* wear, int32_t weapon) {
+  if (!q3_worn_fx(wear, weapon)) return flash_colour(weapon);
+  if (wear->id == "q1") return {1, 1, 1};
+  switch (weapon) {
+    case gc::kQ3GrenadeLauncher:
+      return {1, 0.5f, 0};
+    case gc::kQ3RocketLauncher:
+      return {1, 0.5f, 0.2f};
+    case gc::kQ3Railgun:
+      return {0.5f, 0.5f, 1};
+    case gc::kQ3Bfg:
+      return {0, 1, 0};
+    default:  // the blasters, the machinegun, the super shotgun, the chaingun
+      return {1, 1, 0};
+  }
+}
+
 inline float flicker(int32_t time_ms, int32_t entity) {
   uint32_t h = uint32_t(time_ms) * 2654435761u ^ uint32_t(entity) * 40503u;
   h ^= h >> 15;

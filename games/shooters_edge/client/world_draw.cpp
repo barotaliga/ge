@@ -864,8 +864,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     f.particles.settings.shape =
         quake_specks
             ? (f.picture->software() ? gr::ParticleShape::square : gr::ParticleShape::sharp_dot)
-        : !classic_specks || f.picture->q2fx.part_shape < 0
-            ? gr::ParticleShape::capsule
+        : !classic_specks ? gr::ParticleShape::capsule
+        : f.picture->q2fx.part_shape < 0  // Quake II's thrown in a game with none of its own
+            ? gr::ParticleShape::soft_dot
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
     gr::prepare_particles(d, f.particles, dt, view, f.w, f.h);
     // The cloud noise a classic load left to its bake: the fireballs and the modern look's passes

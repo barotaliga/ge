@@ -90,6 +90,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/gen3_map_switches.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
+#include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
@@ -919,6 +920,8 @@ struct SharedFx {
     std::vector<std::string> faults;
     cl::load_effects(files, book, faults);
     state.book = &book;
+    cl::read_fx_palette(files, state.palette);
+    state.palettes = cl::read_both_palettes(files);
     stream.module = cl::client_module("q3");
   }
   void step(const cl::Q3Scene& scene, const cl::LoadedMap* map, const cl::WorldModels& models,
@@ -1265,7 +1268,8 @@ void run(gl::Lab& lab) {
       SharedFx effects_of(files, picture);
       const auto share_fx = [&](const cl::Q3Scene& s, const ge::render::FrameView& seen,
                                 double dt) {
-        if (shared) effects_of.step(s, map.get(), cl::world_models(*world), seen, dt, fx);
+        if (shared || cl::q3_worn_fx(wear))
+          effects_of.step(s, map.get(), cl::world_models(*world), seen, dt, fx);
       };
       for (const Stood& before : played[size_t(&v - views.data())]) {
         ge::render::FrameView seen = view;
@@ -1290,6 +1294,7 @@ void run(gl::Lab& lab) {
       // The frames before it: a tenth of a second apart while only a burst body's pieces fly,
       // a twentieth from when the shots strike. What a missile or a piece leaves behind it is
       // made as it flies.
+      const bool worn = cl::q3_worn_fx(wear);  // the shared effects' in every look
       for (int32_t lead = kBurstMs; (effects || shells) && lead > 0;
            lead -= lead > 300 ? 100 : 50) {
         cl::Q3Scene before = staged(map->bsp.map, v, int32_t(at_s * 1000), first, lead,
@@ -1298,8 +1303,11 @@ void run(gl::Lab& lab) {
         fx.q3 = &before;
         ge::render::FrameView earlier = view;
         earlier.time_s = at_s - double(lead) * 0.001;
+        if (worn) effects_of.step(before, map.get(), cl::world_models(*world), earlier, 0.05, fx);
         cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
       }
+      if (things && worn)
+        effects_of.step(scene, map.get(), cl::world_models(*world), view, 0.05, fx);
       if (things || by_rules || bare) fx.q3 = &scene;
       for (const cl::Q3SceneFigure& figure : scene.figures) {  // what the window's step hands on
         cl::Placed at;

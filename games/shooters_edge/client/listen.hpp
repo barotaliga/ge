@@ -746,6 +746,7 @@ struct Missile {
   // Quake II's spinning lights: a red light 64 units ahead along its spin from its `yaw` (degrees).
   bool q2_spin = false;
   float yaw = 0;
+  bool worn = false;  // another game's weapon's, worn (Effect::worn)
 };
 void missiles_of(const Listen& l, std::vector<Missile>& out);
 // Quake II's areas the player's eye sees into, one bit an area (q2/server/q2_map.hpp's

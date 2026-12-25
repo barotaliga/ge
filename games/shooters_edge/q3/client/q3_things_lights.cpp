@@ -272,7 +272,7 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
       if ((fig.powers & 1 << gc::kQ3PowerNeutralFlag) != 0) light(fig.origin, reach, 1, 1, 1);
       // The muzzle's light, for as long as the flash shows.
       if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms)) {
-        const std::array<float, 3> c = flash_colour(fig.weapon);
+        const std::array<float, 3> c = flash_colour(scene.wear, fig.weapon);
         const ge::shooter::ViewAxes way =
             ge::shooter::angle_vectors({fig.pose.view[0], fig.pose.view[1], 0});
         Vec3f muzzle = fig.origin + way.forward * kMuzzleAhead;
@@ -284,7 +284,9 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
     } else {
       const Q3SceneShot& shot = scene.shots[at - figures - items];
       carried(shot.entity);
-      const bool shared = shared_.trails && shot.weapon == gc::kQ3RocketLauncher;  // its motor's
+      // Its motor's light is the shared effects'; so is any of another game's worn weapon.
+      const bool shared = (shared_.trails && shot.weapon == gc::kQ3RocketLauncher) ||
+                          q3_worn_fx(scene.wear, shot.weapon);
       if (!shared &&
           (shot.weapon == gc::kQ3RocketLauncher || shot.weapon == gc::kQ3GrapplingHook)) {
         light(shot.origin, kCarriedReach, 1, 0.75f, 0);
@@ -299,6 +301,10 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
   };
   for (const Q3SceneLight& l : scene.lights) {
     if (listed(l.entity)) continue;
+    if (l.effect >= 0 && size_t(l.effect) < scene.effects.size()) {
+      const Q3SceneEffect& e = scene.effects[size_t(l.effect)];
+      if (e.kind == Q3EffectKind::burst && q3_worn_fx(scene.wear, e.weapon)) continue;
+    }
     if (shared_.explosions && l.effect >= 0 && size_t(l.effect) < scene.effects.size()) {
       const Q3SceneEffect& e = scene.effects[size_t(l.effect)];
       if (e.kind == Q3EffectKind::burst && e.ball && q3_shared_blast(e.weapon)) continue;

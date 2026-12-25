@@ -1,6 +1,6 @@
 // Quake's and Quake II's palettes read (client/both_palettes.hpp).
 //
-// ge:summary The palettes of both paletted games off a remix's files; none where only one is there
+// ge:summary The palettes of both paletted games off a remix's files; none for one that is not there
 // ge:keywords both-palettes palette remix
 // ge:skill render classic
 // ge:test tests/shooters_edge_both_palettes_test.cpp
@@ -19,9 +19,7 @@ BothPalettes read_both_palettes(const SearchPath& files) {
     const std::span<const uint8_t> found = content::game_palette(files, store, *row);
     return {found.begin(), found.end()};
   };
-  BothPalettes both{palette("q1"), palette("q2")};
-  if (both.first.empty() || both.second.empty()) return {};
-  return both;
+  return {palette("q1"), palette("q2")};
 }
 
 }  // namespace shooters_edge::client

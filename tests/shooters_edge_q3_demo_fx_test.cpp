@@ -466,3 +466,114 @@ TEST(a_shotgun_blast_leaves_one_hole_a_pellet) {
       out.strikes, [](const cl::RoundHit& h) { return h.round.crater_m > 0; });
   CHECK_MSG(holes == gc::kQ3PelletCount, std::to_string(holes));
 }
+
+// Quake's weapons worn are told as Quake tells them: no ball of plasma, no rail, no slug.
+TEST(quakes_worn_weapons_strike_as_quakes) {
+  const shooters_edge::server::Q3Wear* wear = shooters_edge::server::q3_wear("q1");
+  if (wear == nullptr) return;  // a build without Quake
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  scene.wear = wear;
+  scene.shots = {shot_of(70, gc::kQ3PlasmaGun), shot_of(71, gc::kQ3RocketLauncher)};
+  cl::Q3SceneEffect blood = blast_of(gc::kQ3Machinegun, 1993, false);
+  blood.kind = cl::Q3EffectKind::blood;
+  scene.effects = {blast_of(gc::kQ3PlasmaGun, 1990, false), blast_of(gc::kQ3RocketLauncher, 1991),
+                   blast_of(gc::kQ3Machinegun, 1992, false), blood, blast_of(gc::kQ3Bfg, 1994)};
+  scene.lines = {{.weapon = gc::kQ3LightningGun, .owner = 0, .from = {}, .to = {100, 0, 0}}};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.game_wear == "q1");
+  CHECK(fx.missiles.size() == 2 && fx.missiles[0].worn && !fx.missiles[0].bolt);
+  CHECK(!fx.missiles[0].rocket && fx.missiles[1].rocket && fx.missiles[1].worn);
+  // The rocket's blast is Quake's; the BFG, which Quake has no weapon for, stays the game's own.
+  CHECK(fx.explosion_codes.size() == 2 && fx.explosion_codes[0] == cl::kWornBlast);
+  CHECK(fx.explosion_codes[1] == cl::kQ3PlasmaBlast);
+  const std::vector<cl::Effect> told = but_bubbles(fx);
+  CHECK(told.size() == 4);
+  CHECK(told[0].kind == cl::EffectKind::spike && told[0].worn && told[0].round.empty());
+  CHECK(told[1].kind == cl::EffectKind::impact && told[1].worn);
+  CHECK(told[2].kind == cl::EffectKind::blood && told[2].worn && told[2].q2_specks == 0);
+  CHECK(told[3].kind == cl::EffectKind::beam && told[3].worn && told[3].code == 6);
+  scene.wear = nullptr;
+  cl::DemoFx own;
+  cl::q3_scene_fx(scene, own);
+  CHECK(own.game_wear.empty() && own.explosion_codes[0] == 0 && !own.missiles[0].worn);
+}
+
+// Quake II's by its own: a bolt's flare, a puff of its specks, its rail's coil; and the blaster's
+// bolt alone streaks, by the gun held where it was first seen.
+TEST(quake_twos_worn_weapons_strike_as_quake_twos) {
+  const shooters_edge::server::Q3Wear* wear = shooters_edge::server::q3_wear("q2");
+  if (wear == nullptr) return;  // a build without Quake II
+  cl::Q3Scene scene;
+  scene.time_ms = 2000;
+  scene.wear = wear;
+  scene.figures.resize(1);
+  scene.figures[0].weapon = gc::kQ3Gauntlet;
+  scene.figures[0].origin = {70, 2, 3};
+  scene.shots = {shot_of(70, gc::kQ3PlasmaGun)};
+  cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 1992, false);
+  rail.kind = cl::Q3EffectKind::rail;
+  scene.effects = {blast_of(gc::kQ3PlasmaGun, 1990, false), blast_of(gc::kQ3GrenadeLauncher, 1991),
+                   rail, blast_of(gc::kQ3Railgun, 1993, false),
+                   blast_of(gc::kQ3Machinegun, 1994, false)};
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.missiles.size() == 1 && fx.missiles[0].bolt && fx.missiles[0].streak);
+  CHECK(fx.explosion_codes.size() == 1 && fx.explosion_codes[0] == (cl::kWornBlast | 8));
+  const std::vector<cl::Effect> told = but_bubbles(fx);
+  CHECK(told.size() == 3);  // the rail's own end leaves nothing
+  CHECK(told[0].name == "te_blaster" && told[1].name == "te_railtrail");
+  CHECK(told[2].kind == cl::EffectKind::impact && told[2].q2_specks == 40);
+  // The gun changed while the bolt flies: it streaks still. A bolt of the hyperblaster's does not.
+  scene.time_ms = 2050;
+  scene.figures[0].weapon = gc::kQ3PlasmaGun;
+  scene.shots.push_back(shot_of(72, gc::kQ3PlasmaGun));
+  fx.missiles.clear();
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.missiles.size() == 2 && fx.missiles[0].streak && !fx.missiles[1].streak);
+}
+
+// The chaingun in the lightning gun's slot throws no bolt.
+TEST(a_worn_chaingun_draws_no_bolt) {
+  cl::Q3Scene scene;
+  scene.figures.resize(1);
+  scene.figures[0].weapon = gc::kQ3LightningGun;
+  scene.figures[0].firing = true;
+  cl::q3_scene_lines(scene);
+  CHECK(scene.lines.size() == 1);
+  scene.lines.clear();
+  scene.wear = shooters_edge::server::q3_wear("q2");
+  cl::q3_scene_lines(scene);
+  CHECK(scene.lines.size() == (scene.wear == nullptr ? size_t(1) : size_t(0)));
+}
+
+// At quality 0 the shared loop draws a worn weapon's shots and leaves the game's own to its drawer.
+TEST(the_classic_look_draws_the_worn_weapons_effects_alone) {
+  cl::DemoFx fx;
+  fx.game_wear = "q1";
+  fx.explosions = {{0, 0, 0}, {64, 0, 0}};
+  fx.explosion_codes = {0, cl::kWornBlast};
+  cl::Effect own, worn;
+  own.kind = worn.kind = cl::EffectKind::impact;
+  worn.worn = true;
+  cl::DemoState s;
+  s.module = cl::client_module("q3");
+  ge::render::FrameView view{};
+  cl::FxScene scene;
+  cl::FxState state;
+  cl::FxFrame out;
+  cl::demo_fx_scene(s, fx, nullptr, view, scene);
+  cl::step_fx(scene, state, 1, 0.01, out);
+  CHECK(state.lit.size() == 1 && state.lit[0].map.x == 64.0f);
+  const size_t blast = out.births.size();
+  CHECK(blast > 0);
+  fx.effects = {own};
+  cl::demo_fx_scene(s, fx, nullptr, view, scene);
+  cl::step_fx(scene, state, 1.01, 0.01, out);
+  CHECK(out.births.empty());
+  fx.effects.push_back(worn);
+  cl::demo_fx_scene(s, fx, nullptr, view, scene);
+  cl::step_fx(scene, state, 1.02, 0.01, out);
+  CHECK(out.births.size() == 20);  // Quake's: twenty specks a pellet
+}

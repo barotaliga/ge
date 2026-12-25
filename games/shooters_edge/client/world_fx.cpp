@@ -425,7 +425,8 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   // player's own from the gun he holds (own_shots.hpp), model and trail alike.
   begin_own_shots(l, s);
   missiles.assign(l.missiles.begin(), l.missiles.end());
-  if (l.game_fx->shots_enhanced_only && !s.on.trails) missiles.clear();  // its own trails
+  if (l.game_fx->shots_enhanced_only && !s.on.trails)  // its own trails
+    std::erase_if(missiles, [](const Missile& m) { return !m.worn; });
   const bool ride = l.clock.moves && s.on.lerp.moves;
   for (Missile& m : missiles) {
     Placed* model = nullptr;
@@ -569,25 +570,27 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.game_fx.reset();
   }
   for (; s.explosions_seen < l.explosions.size(); s.explosions_seen++) {
-    if (l.game_fx->shots_enhanced_only && !s.on.explosions) continue;  // its own blasts
+    const uint8_t said =
+        s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
+    const bool worn = l.game_fx->shots_enhanced_only && (said & kWornBlast) != 0;
+    if (l.game_fx->shots_enhanced_only && !worn && !s.on.explosions) continue;  // its own blasts
     const ge::camera::Vec3 at = engine_point(l.explosions[s.explosions_seen]);
     double p[3];
     put(at, p);
     // The game's word on it by its kind: its specks or its ball left out, what it burns as.
-    const uint8_t code =
-        s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
+    const uint8_t code = worn ? said & ~kWornBlast : said;
+    const FxModule& own = l.game_fx->shots_enhanced_only && !worn ? *l.game_fx : *l.arms_fx;
     s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     out.portals.blasts.push_back({p[0], p[1], p[2]});
     BlastSays says;
-    l.arms_fx->blast_says(s, l, code, says);
+    own.blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
       burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
     } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen], out) ||
-               l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
-                                        out)) {
+               own.classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t, out)) {
       // the lending game's, or the game's own: its specks, its ball or burst and its light
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {
       if (!no_specks) fx::explosion(p, s.seed++, first_shades(s), &out.births);

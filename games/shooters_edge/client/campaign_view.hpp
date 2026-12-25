@@ -75,6 +75,8 @@ enum class EffectKind : uint8_t {
 // The code of a spawn's burst, among an explosion's (Effect::code): it burns as what it is made of
 // and leaves it round it.
 inline constexpr int kSpawnBlast = 4;
+// In a blast's code (FxScene::explosion_codes): another game's worn weapon's (Effect::worn).
+inline constexpr uint8_t kWornBlast = 0x80;
 struct Effect {
   EffectKind kind = EffectKind::impact;
   int code = 0;            // the temporary entity's kind byte (-1: a particle burst)
@@ -97,6 +99,9 @@ struct Effect {
   // The round that hit a wall, as the engine's strikes name it (render/strike.hpp: "round.slug");
   // empty: told by the message's kind (world_fx_strikes.cpp's struck_round).
   std::string_view round;
+  // Of another game's weapon worn under this one's rules (Quake III Arena wearing Quake's or
+  // Quake II's), told as that game tells it and drawn as its own in every look.
+  bool worn = false;
 };
 
 inline constexpr double kPrintSpeed = 8;  // scr_printspeed's default, characters a second

@@ -691,7 +691,7 @@ struct LentHit {
   bool missile = false;  // a missile's hit without a blast, not a round's
   bool own = false;      // the player's own shot
   int entity = 0;        // a bolt's holder (its hit on a wall too); 0: a round's or a missile's
-  int count = 1;         // the rounds that struck there
+  int count = 1;         // the rounds that struck there; blood's: twenties of drops
   ge::shooter::Vec3f at{}, end{};  // a bolt's or a rail's root and end
   ge::shooter::Vec3f normal{};     // the face struck; zero: none (a body, the open)
 };
@@ -868,6 +868,7 @@ struct FxScene {
   std::span<const sh::Vec3f> explosions;  // every one this map so far, in order
   // Quake II's: each one's kind byte (q2_model_fx.hpp: its ball, light and specks), by index;
   // Quake's own only for a spawn's burst (kSpawnBlast). 0, or shorter than `explosions`: not known.
+  // With `kWornBlast` in it: another game's weapon's, worn (Effect::worn), the rest that game's.
   std::span<const uint8_t> explosion_codes;
   std::span<const Effect> effects;        // every temporary entity this map so far, in order
   std::span<const Blow> blows;            // a campaign's blows to the player this map so far
