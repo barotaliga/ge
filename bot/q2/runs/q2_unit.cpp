@@ -82,6 +82,7 @@ constexpr double kForgetFailed_s = 3;
 // has given up on.
 struct Breaking {
   int at = -1;
+  double held_since = 0;          // his keys down and hardly moving since then
   double since = 0, last = -1e9;  // when he began on it, and when he last was at it
   struct Left {
     int thing;
@@ -208,7 +209,10 @@ constexpr float kBodyAhead = 32;
 constexpr double kBreakGiveUp_s = 5;
 constexpr double kBreakGap_s = 0.5;  // off it for longer he begins anew
 constexpr float kBreakAgain = 64;
-constexpr float kOnLift = 8;  // his feet this near a lift's top: he rides it
+constexpr float kBodyStep = 18;      // a step he walks up, units
+constexpr float kBodyHeld = 40;      // slower than this with his keys down, units a second
+constexpr double kBodyHeld_s = 0.6;  // for this long: he hangs on what lies there
+constexpr float kOnLift = 8;         // his feet this near a lift's top: he rides it
 
 // Whether the weapon in the player's hand bursts where it lands.
 bool throws_blasts(const sv::Q2Server& q, int slot) {
@@ -227,6 +231,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
   sh::Vec3f wish = ax.forward * cmd.forward + ax.right * cmd.side;
   wish.z = 0;
   const bool moving = sh::normalize(wish) > 0;
+  const sh::Vec3f run = s.world.entities[static_cast<size_t>(ent)].velocity;
+  if (!moving || run.x * run.x + run.y * run.y > kBodyHeld * kBodyHeld) br.held_since = now;
+  const bool held = now - br.held_since > kBodyHeld_s;
   const sh::Vec3f ahead = me + wish * kBodyAhead;
   const sh::Vec3f box_lo{std::min(me.x, ahead.x) - 16, std::min(me.y, ahead.y) - 16, me.z - 24};
   const sh::Vec3f box_hi{std::max(me.x, ahead.x) + 16, std::max(me.y, ahead.y) + 16, me.z + 32};
@@ -264,6 +271,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
          e.health >= sb::kToughPane || named_only))
       continue;
     const sh::Vec3f lo = e.origin + e.mins, hi = e.origin + e.maxs;
+    // A dead soldier low enough to step onto is walked over, as people do, unless he hangs on it
+    // (base1: he stopped four seconds on each to shoot it apart, a live soldier firing at him).
+    if (body && !prisoner && !stuck && !held && hi.z - (me.z - 24) <= kBodyStep) continue;
     // (One he is at stays his over the commands his keys are up for: he took his launcher out
     // again.)
     const bool at_it = static_cast<int>(i) == br.at && now - br.last < kBreakGap_s;

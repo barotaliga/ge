@@ -318,6 +318,8 @@ TEST(q2s_bosses_have_their_middle_over_the_point_they_stand_on) {
   // The tank's gun sweeps for longer than a bolt strikes.
   CHECK(a.dance("models/monsters/tank/tris.md2").bolt_s > 2);
   CHECK(a.keep_off("models/monsters/berserk/tris.md2") > 0);
+  // A soldier's shotgun puts most of its pellets into him near, few of them from 260 units.
+  CHECK(a.keep_off("models/monsters/soldier/tris.md2") >= 200);
 }
 
 TEST(q2_arsenal_reads_a_players_numbers_and_the_maps_items) {
