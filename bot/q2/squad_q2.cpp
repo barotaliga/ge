@@ -245,7 +245,12 @@ bool nav_move(const SquadClient& c, sh::MoveSettings& out) {
 // Quake II's lifts: a plat raised without the bot (it came onto it at an edge, the plat rose
 // alone) is waited for out from under it, as standing in its field holds it up for good (q2dm1's
 // tall plat held a bot under it for the rest of a match).
-void fighter_setup(ge::shooterbots::Fighter& f) { f.bot.pilot.pilot.set.under_plat = true; }
+void fighter_setup(ge::shooterbots::Fighter& f) {
+  f.bot.pilot.pilot.set.under_plat = true;
+  // A lift that comes down into a pool is waited for beside its shaft, up for air (q2dm2's quad:
+  // he swam about under it, was pushed down by it and drowned).
+  f.bot.pilot.pilot.set.swim_waits = true;
+}
 
 void coop_nav(ge::shooterbots::NavSettings& set) {
   set = ge::shooterbots::q2_campaign_nav_settings();

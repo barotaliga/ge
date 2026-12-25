@@ -11,11 +11,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/pmove.hpp"
@@ -31,6 +33,11 @@ struct ModelBox {
 };
 
 ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
+// The edict the mod made of inline model `model`, or -1.
+int edict_of(const BotView& s, const char* model);
+// Inline model `m` as a solid of the nav's world standing at `origin`.
+ge::shooter::Solid model_solid(const ge::shooter::MapSpec& spec, ge::brush::BrushTracer* tracer,
+                               int m, ge::shooter::Vec3f origin);
 // "x y z" as a point (an entity's `origin`).
 ge::shooter::Vec3f origin_of(const char* org);
 
@@ -75,6 +82,42 @@ std::vector<NavExtraLink> push_links(const NavGraph& g, const ge::shooter::MapSp
                                      const std::vector<EntityBlock>& blocks,
                                      const ge::shooter::MoveWorld& world,
                                      const ge::shooter::MoveSettings& move);
+
+// The boxes of the drafts up too narrow for a node to stand in their middle (`NavGraph::drafts`).
+std::vector<NavBox> narrow_drafts(const ge::shooter::MapSpec& spec,
+                                  const std::vector<EntityBlock>& blocks,
+                                  const ge::shooter::MoveSettings& move);
+
+// Whether wheel `b` (a `func_rotating`, its box `box`) is a flat fan that turns too slowly to stop
+// a fall between its blades, and hurts nobody: hangar2's over the pit under its hatches, 30 degrees
+// a second, the only way on is down past it.
+bool slow_fan(const EntityBlock& b, const ModelBox& box);
+// Whether wheel `b`, `wheel` its model where it stands, is a disc without gaps that turns as
+// slowly: a floor to walk over and drop off (hangar2's two cogs under the slot in the round room's
+// pillar, the way down to its pit; the pit's own floor lies under them).
+bool slow_disc(const EntityBlock& b, const ge::shooter::Solid& wheel);
+
+// The drops through a floor door whose box at rest is `lo` to `hi`, in world `w` without it: from
+// each node at the rim of its hole to the node under it (map_nav_slits.cpp), noted in `g.slits`.
+std::vector<NavExtraLink> slit_drops(NavGraph& g, const ge::shooter::MoveWorld& w,
+                                     ge::shooter::Vec3f lo, ge::shooter::Vec3f hi,
+                                     const std::vector<uint8_t>& harm);
+
+// The climbs up every ladder of version 38 map `m` (map_nav_ladders.cpp); `doors` gets the doors
+// that start open and lift a ladder into place once they are used (`MapNav::ladder_doors`).
+std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, const ge::brush::Map& m,
+                                       const std::vector<EntityBlock>& blocks,
+                                       std::vector<int32_t>& doors);
+
+// The jumps from one moving platform to another, each where it stops (map_nav_transfers.cpp).
+std::vector<NavExtraLink> platform_transfers(const NavGraph& g, const ge::shooter::MoveWorld& world,
+                                             const ge::shooter::MoveSettings& move);
+
+// The swim across each pit whose water a mover raises, its nodes added to `g`
+// (map_nav_floods.cpp).
+std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapSpec& spec,
+                                       const ge::shooter::MoveWorld& world,
+                                       const std::vector<EntityBlock>& blocks, NavGraph& g);
 
 // The falls down into an updraft (e3m5's air tube, 1,600 units) cut: it throws him back up.
 int64_t cut_draft_falls(NavGraph& g, const ge::shooter::MapSpec& spec,

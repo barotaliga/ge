@@ -45,10 +45,11 @@ struct Shaft {
   sh::MoveWorld world;
   sb::MapNav nav;
   std::unique_ptr<sb::Fighter> f = std::make_unique<sb::Fighter>();
-  Shaft() {
+  explicit Shaft(const std::vector<sh::Brush>& more = {}) {
     const std::vector<sh::Brush> walkway = {lb::box({-512, -64, -64}, {0, 64, 0})};
     std::vector<sh::Brush> all = walkway;
     all.push_back(lb::box({-512, -512, -960}, {512, 512, -900}));
+    all.insert(all.end(), more.begin(), more.end());
     bench.start(all);
     point = sh::build_point_hull(walkway);
     clip = sh::build_box_hull(walkway, sh::kPlayerMins, sh::kPlayerMaxs);
@@ -142,6 +143,52 @@ TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
   t.f->objective = -1;
   t.bench.ent(lift).velocity = {};
   CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
+}
+
+TEST(a_still_lift_under_the_way_out_over_his_head_is_waited_on) {
+  // waste3's lift: the way out's strip lies in its shaft, over the floor he waits on.
+  Shaft t;
+  const int lift = t.bench.spawn_box({40, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
+  t.bench.ent(lift).modelindex = 1;
+  View v(t.bench.sv);
+  sb::WayThrough w;
+  sb::WayStep out;
+  out.kind = sb::WayKind::exit;
+  out.node = 3;
+  out.lo = {0, -40, 200};
+  out.hi = {80, 40, 260};
+  w.steps = {out};
+  CHECK(sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 4));  // off to somewhere else
+  t.bench.ent(lift).velocity = {0, 0, 75};
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));  // on its way up
+  t.bench.ent(lift).velocity = {};
+  w.steps[0].lo.z = 0;  // a strip he stands in is walked into
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
+  w.steps[0].lo = {0, -40, -108};  // jail3's slab: the strip at the bottom of its shaft
+  w.steps[0].hi = {80, 40, -92};
+  CHECK(sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
+  w.steps[0].lo = {400, -40, 200};  // and one beside the shaft is another floor's
+  w.steps[0].hi = {480, 40, 260};
+  CHECK(!sb::way_lift_to_strip(w, sb::BotView(v), 1, 3));
+}
+
+TEST(pinned_under_a_ledge_of_the_shaft_he_steps_back_to_the_lifts_middle) {
+  // lab's second elevator: he stood against the shaft's wall, a ledge of it over his head stopped
+  // the lift, and with the lift at rest he pressed on toward his goal for the rest of the map.
+  Shaft t({lb::box({-120, -200, 57}, {-10, 200, 90})});
+  const int lift = t.bench.spawn_box({40, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
+  t.bench.ent(lift).modelindex = 1;
+  View v(t.bench.sv);
+  CHECK(sb::way_pinned_on_mover(sb::BotView(v), 1));
+  t.f->objective = 3;
+  sh::MoveCmd cmd{};
+  cmd.forward = -400;
+  CHECK_MSG(sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward > 0,
+            "a player pinned between a lift and a ledge was not walked to the lift's middle "
+            "(way_pinned_on_mover in way_hands.cpp)");
+  t.bench.ent(1).origin = {40, 0, 24};  // at its middle there is room: his goal is his again
+  CHECK(!sb::way_pinned_on_mover(sb::BotView(v), 1));
 }
 
 TEST(a_hole_under_a_shallow_lid_is_through_it_and_the_floor_beside_it_is_not) {

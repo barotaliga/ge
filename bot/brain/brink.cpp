@@ -43,6 +43,7 @@ constexpr float kSlide = 24;          // a step looked down a slope too steep to
 constexpr int kSlides = 8;            // and this many of them at most
 constexpr float kToward = 0.7f;       // a wish within 45 degrees of the way (the cos)
 constexpr float kCareful = 120;       // the pace of a step to a corner on the rim, units/s
+constexpr float kInch = 16;           // the dry floor such a step round a corner needs, units
 constexpr float kClimb = 40;          // a run that rises faster than this is up a ramp, units/s
 constexpr float kCrack = 16;          // a way's pit narrower than this along it is walked across
 
@@ -92,6 +93,28 @@ bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
   const HullTrace down = trace_move(sv, end, kPlayerMins, kPlayerMaxs, {end.x, end.y, end.z - drop},
                                     kTraceNoMonsters, me);
   return !down.startsolid && down.fraction >= 1;
+}
+
+// Whether the player's box at `at` has the top of `m` within `down` under its feet, or up to a step
+// over them.
+bool over_top(const NavMover& m, Vec3f at, float down) {
+  const float feet = at.z + kPlayerMins.z;
+  return m.absmax.z <= feet + kStepUp && m.absmax.z >= feet - down &&
+         at.x + kPlayerMaxs.x > m.absmin.x && at.x + kPlayerMins.x < m.absmax.x &&
+         at.y + kPlayerMaxs.y > m.absmin.y && at.y + kPlayerMins.y < m.absmax.y;
+}
+
+// Whether what is within `drop` under the player's box at `at` is a platform on its round that only
+// passes: not the one he stands on at `from`, nor the one his way goes onto (`board`).
+bool passes_under(const NavGraph& g, std::span<const NavMover> movers, Vec3f from, Vec3f at,
+                  float drop, int32_t board) {
+  constexpr float kStands = 4;  // his feet this near its top stand on it, units
+  for (const NavMover& m : movers) {
+    if (m.ent == board || !over_top(m, at, drop) || over_top(m, from, kStands)) continue;
+    for (const NavMover& rest : g.movers)
+      if (rest.ent == m.ent && moving_platform(rest) && !elevator(rest)) return true;
+  }
+  return false;
 }
 
 // THE CRACK HIS WAY CROSSES (e3m6's basin: two floors that meet at a corner, 14 units of lava
@@ -296,10 +319,20 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
       const float at = std::fmin(d, far) / far;
       dry = !over_harm(sv, origin, {origin.x + tx * at, origin.y + ty * at, origin.z}, me, &g);
     }
+    const float pace = std::fmin(asked, kCareful);
     if (dry) {
-      const float pace = std::fmin(asked, kCareful);
       wx = tx / far * pace;
       wy = ty / far * pace;
+    }
+    // ROUND A WALL'S CORNER to it: the wish is off his way for a few inches, the floor there dry
+    // (waste3's rim over its slime: the wall's end stood between him and the passage beside it).
+    const float ux = want_x / asked, uy = want_y / asked;
+    bool inch = !dry && ux * tx + uy * ty < kToward * far;
+    for (float d = kEach; inch && d <= kInch; d += kEach)
+      inch = !over_harm(sv, origin, {origin.x + ux * d, origin.y + uy * d, origin.z}, me, &g);
+    if (inch) {
+      wx = ux * pace;
+      wy = uy * pace;
     }
   }
   // A crack on his way, narrow on the way's line alone.
@@ -373,7 +406,8 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
           (near && over_harm(sv, origin, to, me, &g)) ||
           (hand.drop > 0 && over_drop(sv, {origin.x, origin.y, origin.z + rise},
                                       {to.x, to.y, to.z + rise}, hand.drop + rise, me));
-      if (pit && !nav_on_mover_top(movers, to)) {
+      if ((pit && !nav_on_mover_top(movers, to)) ||
+          (hand.drop > 0 && passes_under(g, movers, origin, to, hand.drop, hand.board))) {
         out.run_in = true;
         wx = -kKey * ax / then;
         wy = -kKey * ay / then;

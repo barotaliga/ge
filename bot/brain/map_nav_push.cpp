@@ -47,11 +47,24 @@ bool pad_launch(const std::vector<sb::EntityBlock>& blocks, const char* target, 
 
 }  // namespace
 
+// Whether a push is on from the start. One with a name is taken for one turned on later, but a
+// draught up in a version 38 map: there a name only lets a button take it away for good (hangar2's
+// fan, whose draught is the one way up to the button that stops it), or marks one that starts off
+// (flag 2).
+static bool push_on(const ge::shooter::MapSpec& spec, const sb::EntityBlock& b) {
+  if (!sb::block_value(b, "targetname")) return true;
+  const char* flags = sb::block_value(b, "spawnflags");
+  const char* angle = sb::block_value(b, "angle");
+  return spec.brushes != nullptr && angle && std::atoi(angle) == -1 &&
+         ((flags ? std::atoi(flags) : 0) & 2) == 0;
+}
+
 // Every push that is on from the start, and the velocity it gives whoever is in it (its speed times
 // ten along its angle; straight up for -1).
 struct Push {
   ModelBox box;
   sh::Vec3f v;
+  bool stoppable = false;  // it has a name: a button may take it away
 };
 std::vector<Push> pushes_of(const ge::shooter::MapSpec& spec,
                             const std::vector<sb::EntityBlock>& blocks,
@@ -59,15 +72,16 @@ std::vector<Push> pushes_of(const ge::shooter::MapSpec& spec,
   std::vector<Push> all;
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
-    if (!cn || std::strcmp(cn, "trigger_push") != 0 || sb::block_value(b, "targetname")) continue;
+    if (!cn || std::strcmp(cn, "trigger_push") != 0 || !push_on(spec, b)) continue;
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
     if (!box.ok) continue;
+    const bool stoppable = sb::block_value(b, "targetname") != nullptr;
     const char* target = sb::block_value(b, "target");
     sh::Vec3f thrown;
     if (target && pad_launch(blocks, target, box, move.gravity, thrown)) {
-      all.push_back({box, thrown});
+      all.push_back({box, thrown, stoppable});
       continue;
     }
     const char* av = sb::block_value(b, "angle");
@@ -80,7 +94,7 @@ std::vector<Push> pushes_of(const ge::shooter::MapSpec& spec,
                             ? sh::Vec3f{0, 0, -speed}
                             : sh::Vec3f{static_cast<float>(ge::core::libm::cos(a)) * speed,
                                         static_cast<float>(ge::core::libm::sin(a)) * speed, 0};
-    all.push_back({box, v});
+    all.push_back({box, v, stoppable});
   }
   return all;
 }
@@ -144,7 +158,7 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
   };
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
-    if (!cn || std::strcmp(cn, "trigger_push") != 0 || sb::block_value(b, "targetname")) continue;
+    if (!cn || std::strcmp(cn, "trigger_push") != 0 || !push_on(spec, b)) continue;
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
@@ -258,6 +272,19 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
   return out;
 }
 
+std::vector<sb::NavBox> narrow_drafts(const ge::shooter::MapSpec& spec,
+                                      const std::vector<sb::EntityBlock>& blocks,
+                                      const sh::MoveSettings& move) {
+  constexpr float kNarrow = 40;  // as wide as twice an updraft's middle, or less: units
+  std::vector<sb::NavBox> out;
+  for (const Push& p : pushes_of(spec, blocks, move)) {
+    const sh::Vec3f size = p.box.maxs - p.box.mins;
+    if (p.v.z > 0 && p.v.x == 0 && p.v.y == 0 && (size.x <= kNarrow || size.y <= kNarrow))
+      out.push_back({p.box.mins, p.box.maxs});
+  }
+  return out;
+}
+
 int64_t cut_draft_falls(sb::NavGraph& g, const ge::shooter::MapSpec& spec,
                         const std::vector<sb::EntityBlock>& blocks, const sh::MoveSettings& move) {
   constexpr float kFall = 40;          // a way down this much or more is a fall
@@ -266,9 +293,9 @@ int64_t cut_draft_falls(sb::NavGraph& g, const ge::shooter::MapSpec& spec,
   const auto in_draft = [&](sh::Vec3f from, sh::Vec3f to) {
     if (from.z - to.z < kFall) return false;
     return std::any_of(all.begin(), all.end(), [&](const Push& p) {
-      return p.v.z >= kHoldsUp_ups && from.z - 24 >= p.box.maxs.z && to.z - 24 < p.box.maxs.z &&
-             to.x + 16 > p.box.mins.x && to.x - 16 < p.box.maxs.x && to.y + 16 > p.box.mins.y &&
-             to.y - 16 < p.box.maxs.y;
+      return !p.stoppable && p.v.z >= kHoldsUp_ups && from.z - 24 >= p.box.maxs.z &&
+             to.z - 24 < p.box.maxs.z && to.x + 16 > p.box.mins.x && to.x - 16 < p.box.maxs.x &&
+             to.y + 16 > p.box.mins.y && to.y - 16 < p.box.maxs.y;
     });
   };
   std::vector<sb::NavLink> links;

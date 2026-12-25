@@ -19,6 +19,7 @@
 #include "bot/brain/pilot_rim.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooter/client.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/predict.hpp"
 #include "shooter/usercmd.hpp"
@@ -467,4 +468,20 @@ TEST(on_a_lid_over_a_trench_the_way_starts_at_the_floor_beside_it) {
   CHECK(sb::pilot_parts::off_lid(g, 0, {8, -90, 24}, lid) == 0);
   g.nodes[0].origin.z = g.nodes[2].origin.z = 100;  // no floor at his height
   CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 1);
+}
+
+TEST(a_wheel_that_turns_under_a_floor_hurts_nobody_on_it) {
+  // hangar2's fan under the grate at the bottom of its shaft: 12 units below the feet.
+  Bench b;
+  b.start(
+      {box({-1024, -1024, -8}, {1024, 1024, 0}), box({-1024, -1024, -512}, {1024, 1024, -500})});
+  std::vector<sb::HurtBox> boxes(3);
+  boxes[0] = {{-64, -64, -40}, {64, 64, -2}, false, true};  // under the floor, flush with it
+  boxes[1] = {{-64, -64, 0}, {64, 64, 40}, false, true};    // standing on it: its top in the open
+  boxes[2] = {{-64, -64, -40}, {64, 64, -2}, true, false};  // no wheel: a trigger may reach up
+  sh::MoveWorld world;
+  int ents[sh::kMaxSolids];
+  sh::build_player_world(b.sv, 1, {0, 0, 24}, world, ents);
+  CHECK(sb::drop_covered_wheels(boxes, world) == 1);
+  CHECK(boxes.size() == 2 && boxes[0].maxs.z == 40 && !boxes[1].wheel);
 }

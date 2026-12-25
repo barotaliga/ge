@@ -384,12 +384,25 @@ struct NavGraph {
   float swim_cell = 0;
   int32_t swim_nx = 0, swim_ny = 0, swim_nz = 0;
   std::vector<int32_t> swim_node;  // each cell's swim node, -1 none
+  // The nodes at the top of water a mover raises (bot/brain/map_nav_floods.cpp), after the swim
+  // nodes: from here on, or -1. In no column and no cell, looked through one by one.
+  int32_t flood_first = -1;
   // Each node's ROOM (`nav_room`): grid steps to the nearest edge of its floor; empty until asked.
   std::vector<uint8_t> room;
   // The scripted ways a game added (`NavKind::script` links index them).
   std::vector<NavScript> scripts;
   // The rockets out of a pit's liquid (`NavLink::escape` links index them; shooterbots/escape.hpp).
   std::vector<NavEscape> escapes;
+  // The draughts up (a push's box) narrower than a grid step: no node stands in the middle of one,
+  // so whoever rides it steps into its middle himself (`draft_middle`, pilot_route.cpp).
+  std::vector<NavBox> drafts;
+  // The drops through a hole narrower than a grid step, and where over it each is let go from
+  // (`slit_middle`, pilot_route.cpp).
+  struct Slit {
+    int32_t from = -1, to = -1;
+    Vec3f middle;
+  };
+  std::vector<Slit> slits;
   // Each node's: a floor in lava or slime (`nav_mark_harm`); empty: none known.
   std::vector<uint8_t> harm;
   // Each node's: shallow slime waded for want of another way (nav_breakout.hpp `nav_wade`); empty:

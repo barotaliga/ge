@@ -1,4 +1,7 @@
 # jail3: the buttons, keys and triggers that open the way, in order, and the way out.
 button -4 -590 740  # opens the door at -130 64 0
 key -384 240 852    # the red key
-exit -1556 524 776  # to jail5
+exit -832 -1796 840  # to jail2, whose console puts out the lasers
+exit -1556 524 776   # then to jail5
+exit 1488 -372 444   # then to jail4
+exit -480 1708 72    # and last to security

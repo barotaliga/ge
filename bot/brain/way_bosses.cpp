@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_bosses_test.cpp
 #include "bot/brain/way_bosses.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -15,6 +16,7 @@
 
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "brush/map.hpp"
 #include "shooter/trace.hpp"
 
@@ -171,6 +173,79 @@ const char* way_calmed_push(const std::vector<sb::EntityBlock>& blocks, const ch
   return nullptr;
 }
 
+bool way_stops_push(const std::vector<sb::EntityBlock>& blocks, const char* killtarget) {
+  if (!killtarget) return false;
+  return std::any_of(blocks.begin(), blocks.end(), [&](const sb::EntityBlock& d) {
+    const char* dc = sb::block_value(d, "classname");
+    const char* dn = sb::block_value(d, "targetname");
+    return dc && dn && std::strcmp(dc, "trigger_push") == 0 && std::strcmp(dn, killtarget) == 0;
+  });
+}
+
+void way_draft_rides(WayThrough& w, const NavGraph& g, const ge::shooter::MapSpec& spec,
+                     const std::vector<sb::EntityBlock>& blocks, const char* killtarget,
+                     int button) {
+  if (!way_stops_push(blocks, killtarget)) return;
+  for (const sb::EntityBlock& d : blocks) {
+    const char* dn = sb::block_value(d, "targetname");
+    const char* dm = sb::block_value(d, "model");
+    if (!dn || !dm || dm[0] != '*' || std::strcmp(dn, killtarget) != 0) continue;
+    const map_nav_parts::ModelBox box = map_nav_parts::model_box(spec, std::atoi(dm + 1));
+    if (!box.ok) continue;
+    for (size_t n = 0; n < g.nodes.size(); n++) {
+      const sb::NavNode& a = g.nodes[n];
+      if (!pilot_parts::boxes_meet(a.origin + sh::kPlayerMins, a.origin + sh::kPlayerMaxs, box.mins,
+                                   box.maxs))
+        continue;
+      for (int32_t li = a.first_link; li < a.first_link + a.links; li++)
+        if (g.links[static_cast<size_t>(li)].teleport)
+          w.draft_rides.push_back({li, static_cast<int32_t>(n), button});
+    }
+  }
+}
+
+std::vector<std::string> way_blown_names(const std::vector<sb::EntityBlock>& blocks,
+                                         const char* target) {
+  std::vector<std::string> out;
+  if (target == nullptr || target[0] == '\0') return out;
+  std::vector<std::string> names{target};
+  for (size_t k = 0; k < names.size(); k++)
+    for (const sb::EntityBlock& b : blocks) {
+      const char* cn = sb::block_value(b, "classname");
+      const char* tn = sb::block_value(b, "targetname");
+      const char* next = sb::block_value(b, "target");
+      if (cn == nullptr || tn == nullptr || next == nullptr || names[k] != tn ||
+          std::strcmp(cn, "func_explosive") != 0 ||
+          std::find(names.begin(), names.end(), next) != names.end())
+        continue;
+      names.emplace_back(next);
+      out.emplace_back(next);
+    }
+  return out;
+}
+
+bool way_blows_a_wall(const std::vector<sb::EntityBlock>& blocks, const char* target) {
+  constexpr int kSpawnsOnFire = 1, kToggle = 2, kStartOn = 4;  // a wall's spawnflags
+  std::vector<std::string> names = way_blown_names(blocks, target);
+  for (size_t k = 0; k < names.size(); k++)
+    for (const sb::EntityBlock& b : blocks) {
+      const char* cn = sb::block_value(b, "classname");
+      const char* tn = sb::block_value(b, "targetname");
+      if (cn == nullptr || tn == nullptr || names[k] != tn) continue;
+      if (std::strcmp(cn, "func_wall") == 0) {
+        const char* sf = sb::block_value(b, "spawnflags");
+        const int flags = sf != nullptr ? std::atoi(sf) : 0;
+        if ((flags & (kSpawnsOnFire | kToggle)) == 0 || (flags & kStartOn) != 0) return true;
+      }
+      const char* next = sb::block_value(b, "target");
+      if (next != nullptr &&
+          (std::strcmp(cn, "trigger_relay") == 0 || std::strcmp(cn, "trigger_counter") == 0) &&
+          std::find(names.begin(), names.end(), next) == names.end())
+        names.emplace_back(next);
+    }
+  return false;
+}
+
 bool way_shot_door(const Fighter& f, int e) {
   for (const ButtonSpot& bs : f.button_spots)
     if (e >= 0 && bs.shoot && bs.ent == e && bs.doors.size() == 1 && bs.doors[0] == e &&
@@ -229,7 +304,8 @@ void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
         }
       }
     }
-    if (calm_lo.x == calm_hi.x && !lid) continue;  // it calms no current and lids no way
+    const bool bursts = way_blows_a_wall(blocks, sb::block_value(b, "target"));
+    if (calm_lo.x == calm_hi.x && !lid && !bursts) continue;  // it opens nothing
     ButtonSpot bs;
     bs.ent = e;
     bs.at = (d.absmin + d.absmax) * 0.5f;
@@ -239,6 +315,7 @@ void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
     bs.calm_lo = calm_lo;
     bs.calm_hi = calm_hi;
     bs.lid = lid;
+    bs.bursts = bursts;
     // Shot from the nearest node whose eye line reaches it.
     float best_d = kWayShotTriggerFrom;
     for (size_t n = 0; n < g.nodes.size(); n++) {

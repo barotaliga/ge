@@ -11,8 +11,10 @@
 //
 // The plan (way_through.hpp) takes the first stop not yet done as soon as a route leads to it,
 // before anything else; the rest of the map (monsters, secrets) comes once the chart is walked, and
-// the exit last. A stop with no route yet is no stop at all: he plans as he would without a chart,
-// and the log says which stop he is held up at.
+// the exit last. A map he comes through more than once names an exit for each visit, in order (the
+// same one twice when he leaves by it twice), and the stops of each before it. A stop with no route
+// yet is no stop at all: he plans as he would without a chart, and the log says which stop he is
+// held up at.
 //
 // ge:summary A campaign map's chart: its buttons, keys, triggers, places and exit in order, as text
 // ge:keywords way_chart chart waypoints waypoint-file campaign route buttons exit way-file
@@ -51,6 +53,9 @@ void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
 // `from` a folder's `<map>.way` instead ("off": none). What is wrong with it goes to `w.log`.
 void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const std::string& game,
                     const std::string& map, const std::string& from);
+
+// Whether every stop before this visit's way out is done, and the chart names that way out.
+bool way_chart_over(const WayThrough& w);
 
 // The chart's stop to take now: the first not done, when a route leads there; -1 none.
 // With no route there, the button of a door before it that shut again since, when `leads(step,
