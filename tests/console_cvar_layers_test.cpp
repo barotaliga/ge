@@ -292,7 +292,7 @@ TEST(a_typed_value_replaces_the_loaded_games_own_however_it_is_typed) {
     CHECK_MSG(c.cvars().find("flash")->scoped.empty(), how);
   };
   for (const char* line :
-       {"flash 1", "cl_flash 1", "set flash 1", "on", "if 1 then flash 1", "f_on()"}) {
+       {"flash 1", "cl_flash 1", "set flash 1", "on", "if 1 then flash 1", "f_on"}) {
     Console c(false);
     make(c);
     c.append(line, Source::local, {"console", 0});
