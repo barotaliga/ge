@@ -400,8 +400,12 @@ void demo_peek(Timedemo& t) {
 TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
   std::vector<DemoEffect> effects;  // every frame read's, the ones not drawn too
   for (;;) {
+    const uint8_t* const read_from = t.demo.bytes.data();
     const DemoRead r = next_frame(t.demo, error);
     if (r == DemoRead::error) return TimedemoStep::error;
+    // Another player followed is another recording where each has his own: the snapshots kept
+    // places in the last one.
+    if (t.demo.bytes.data() != read_from) t.snaps.clear();
     if (r == DemoRead::end) {
       // A series' recording ended: its next one plays on as a new level of the same run, a seek
       // back reaching no further than its start (the snapshots are of the recording before).
@@ -504,7 +508,10 @@ TimedemoStep demo_seek(Timedemo& t, double timeline_s, std::string& error) {
         std::upper_bound(t.snaps.begin(), t.snaps.end(), timeline_s,
                          [](double at, const DemoSnap& snap) { return at < snap.timeline.t; });
     if (after == t.snaps.begin()) {
+      std::vector<uint8_t> grown;
+      if (t.demo.growing) grown = std::move(t.demo.bytes);  // a broadcast's: all that has come
       t.demo = t.start;
+      if (!grown.empty()) t.demo.bytes = std::move(grown);
       t.timeline = t.entry_timeline;
       t.levels = 0;
     } else {
