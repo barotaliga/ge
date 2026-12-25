@@ -98,7 +98,10 @@ bool sinks_for_good(const EntityBlock& b, const ModelBox& bm) {
 
 bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
                  const EntityBlock& b, const ModelBox& bm) {
-  constexpr float kBeside = 16;  // a button this far outside the shaft's side is in its wall
+  constexpr float kBeside = 16;  // a button this far outside the shaft's side is in its wall,
+  // and one that waits before it calls leaves the time to walk on at this speed, units a second
+  // (city3's to the upper hall, 36 off the car, a second and a half).
+  constexpr float kWalkOn = 100;
   const char* cn = block_value(b, "classname");
   const char* name = block_value(b, "targetname");
   const char* an = block_value(b, "angle");
@@ -122,8 +125,11 @@ bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock
     const int k = std::atoi(tm + 1);
     if (k <= 0 || static_cast<size_t>(k) >= model_count(spec)) return false;
     const ModelBox tb = model_box(spec, k);
-    return tb.maxs.x > bm.mins.x - kBeside && tb.mins.x < bm.maxs.x + kBeside &&
-           tb.maxs.y > bm.mins.y - kBeside && tb.mins.y < bm.maxs.y + kBeside && tb.maxs.z > feet &&
+    const char* late = block_value(t, "delay");
+    const float near =
+        kBeside + (late ? std::max(0.f, static_cast<float>(std::atof(late))) * kWalkOn : 0.f);
+    return tb.maxs.x > bm.mins.x - near && tb.mins.x < bm.maxs.x + near &&
+           tb.maxs.y > bm.mins.y - near && tb.mins.y < bm.maxs.y + near && tb.maxs.z > feet &&
            tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z;
   };
   // Or one a clock works (jail3's under the pyramid, up and down every 12 s): it comes by itself.

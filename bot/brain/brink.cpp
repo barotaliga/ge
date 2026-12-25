@@ -5,7 +5,10 @@
 // ge:test tests/shooterbots_brink_test.cpp
 #include "bot/brain/brink.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <vector>
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -422,6 +425,87 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   cmd.side = s;
   cmd.buttons = jump_off;
   return out;
+}
+
+std::vector<Vec3f> way_round_lip(const Server& sv, const NavGraph& g, int me, Vec3f from,
+                                 Vec3f to) {
+  constexpr float kEach = 8;  // an inch of the floor felt, units
+  constexpr int kOut = 12;    // and so many of them each way
+  constexpr int kAcross = 2 * kOut + 1;
+  constexpr float kDown = 24;      // a drop onto the ledge no deeper, units
+  constexpr float kPitBeside = 3;  // a spot beside the pit costs this much more for each way in
+  constexpr float kUnknown = 1e9f;
+  const float dx = to.x - from.x, dy = to.y - from.y;
+  if (std::fabs(dx) > kEach * kOut || std::fabs(dy) > kEach * kOut) return {};
+  struct Spot {
+    Vec3f at;
+    float cost = kUnknown;
+    int from = -1;
+    bool shut = false;
+  };
+  std::vector<Spot> spots(static_cast<size_t>(kAcross) * kAcross);
+  // One inch on from `a`: up a stair's step, across, and down onto a dry floor.
+  const auto inch = [&](Vec3f a, int di, int dj, Vec3f& on) {
+    const Vec3f up{a.x, a.y, a.z + kStepUp};
+    const Vec3f over{up.x + kEach * static_cast<float>(di), up.y + kEach * static_cast<float>(dj),
+                     up.z};
+    const HullTrace go = trace_move(sv, up, kPlayerMins, kPlayerMaxs, over, kTraceNoMonsters, me);
+    if (go.startsolid || go.fraction < 1) return false;
+    const HullTrace down = trace_move(sv, over, kPlayerMins, kPlayerMaxs,
+                                      {over.x, over.y, a.z - kDown}, kTraceNoMonsters, me);
+    if (down.startsolid || down.fraction >= 1 || down.plane.normal.z < kFloorZ) return false;
+    on = down.endpos;
+    return !harm_at(sv, &g, on);
+  };
+  const auto index = [](int i, int j) { return (i + kOut) * kAcross + j + kOut; };
+  const int start = index(0, 0);
+  spots[static_cast<size_t>(start)].at = from;
+  spots[static_cast<size_t>(start)].cost = 0;
+  int end = -1;
+  while (end < 0) {
+    int k = -1;
+    float least = kUnknown;
+    for (size_t n = 0; n < spots.size(); n++)
+      if (!spots[n].shut && spots[n].cost < least) {
+        least = spots[n].cost;
+        k = static_cast<int>(n);
+      }
+    if (k < 0) return {};
+    Spot& s = spots[static_cast<size_t>(k)];
+    s.shut = true;
+    if (std::fabs(s.at.x - to.x) <= kEach && std::fabs(s.at.y - to.y) <= kEach &&
+        std::fabs(s.at.z - to.z) <= kStepUp) {
+      end = k;
+      break;
+    }
+    const int i = k / kAcross - kOut, j = k % kAcross - kOut;
+    float beside = 0;  // the ways from here into the pit
+    Vec3f on[3][3];
+    bool dry[3][3] = {};
+    for (int di = -1; di <= 1; di++)
+      for (int dj = -1; dj <= 1; dj++) {
+        if (di == 0 && dj == 0) continue;
+        dry[di + 1][dj + 1] = inch(s.at, di, dj, on[di + 1][dj + 1]);
+        const Vec3f step{s.at.x + kEach * static_cast<float>(di),
+                         s.at.y + kEach * static_cast<float>(dj), s.at.z};
+        if (!dry[di + 1][dj + 1] && over_harm(sv, s.at, step, me, &g)) beside += 1;
+      }
+    for (int di = -1; di <= 1; di++)
+      for (int dj = -1; dj <= 1; dj++) {
+        if (!dry[di + 1][dj + 1] || std::abs(i + di) > kOut || std::abs(j + dj) > kOut) continue;
+        Spot& n = spots[static_cast<size_t>(index(i + di, j + dj))];
+        const float cost = s.cost + (di != 0 && dj != 0 ? 1.5f : 1.f) + kPitBeside * beside;
+        if (n.shut || cost >= n.cost) continue;
+        n.cost = cost;
+        n.at = on[di + 1][dj + 1];
+        n.from = k;
+      }
+  }
+  std::vector<Vec3f> way;
+  for (int k = end; k != start && k >= 0; k = spots[static_cast<size_t>(k)].from)
+    way.push_back(spots[static_cast<size_t>(k)].at);
+  std::reverse(way.begin(), way.end());
+  return way;
 }
 
 }  // namespace ge::shooterbots

@@ -276,6 +276,25 @@ TEST(a_key_into_lava_is_not_pressed_with_brinkkeys_but_one_out_of_it_is) {
     else
       CHECK_MSG(pressed > 20, "without brinkkeys W was pressed only " + std::to_string(pressed));
   }
+  // A step off the edge from 40 back, he stands a second, then goes on in short steps; at the
+  // edge a short one ends over the lava too, and he stays.
+  for (const float back : {40.f, 10.f}) {
+    fb::KeyHand k;
+    fb::key_hand_init(k, 90, 3);
+    const sb::Features features = sb::features_all();
+    const fb::KeysNear near{&world, &g, {0, back, 24}, {}};
+    int soon = 0, later = 0;
+    for (int n = 0; n < 160; n++) {
+      sh::MoveCmd c;
+      c.msec = 13;
+      c.angles = {0, -90, 0};
+      c.forward = 320;
+      fb::press_keys(k, features, c, {}, true, sb::kNoCurveKeys, &near);
+      (n < 70 ? soon : later) += c.forward > 0;
+    }
+    CHECK(soon == 0);
+    CHECK(back > 20 ? later > 20 : later == 0);
+  }
   // Already in the lava, facing the ledge: no brink left to keep off, W pressed out (held off the
   // brink there, a bot in e1m4's slime pit pressed nothing for ten minutes).
   {

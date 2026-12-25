@@ -63,6 +63,11 @@ std::vector<std::string> button_fires(const std::vector<ge::shooterbots::EntityB
 // uncounted, the button stayed done once shot and its walls were never opened again).
 bool button_opens(const std::vector<std::string>& fired, const ge::shooterbots::EntityBlock& d);
 
+// Whether door block `d`, `size` its box, is no way on: too small for a player to go through, and
+// shut again within a second (the covers of city3's gun trap, open a quarter of a second at each
+// shot; waited for to stand open, they kept him in the trap for the whole visit).
+bool door_snaps(const ge::shooterbots::EntityBlock& d, ge::shooter::Vec3f size);
+
 constexpr float kDoomDmg = 1000;  // a blast that hurts this much kills anyone in its reach
 
 // Whether a button's target, or what that fires in turn, sets a `func_rotating` spinning (boss2's
@@ -124,6 +129,12 @@ void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, dou
 // The poke itself, once there: the view on the button and the trigger (or the walk into it).
 void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                      ge::shooter::MoveCmd& cmd);
+
+// How far door `d` (its map text), at rest from `lo` to `hi`, moves when fired: along its angle (-1
+// up, -2 down, else a heading) by its size less its lip (8 unless it says), the other way when it
+// starts open (spawnflag 1: it rests at its open place).
+ge::shooter::Vec3f door_fired_move(const ge::shooterbots::EntityBlock& d, ge::shooter::Vec3f lo,
+                                   ge::shooter::Vec3f hi);
 
 // How long `door` (its map text; `at` the door as it stands shut) can be gone through once fired,
 // s: its wait (3 unless it says) and its travel, from soon after it starts to soon after it starts

@@ -621,3 +621,35 @@ TEST(a_train_standing_against_a_body_off_its_stops_is_jammed_by_it) {
   sb::find_jam(w, f, s, 1, 12.5);
   CHECK(f.jam_body == -1);
 }
+
+TEST(a_cover_too_small_to_go_through_that_snaps_back_is_no_way_on_and_a_quick_door_is) {
+  // city3's gun covers, 16 by 16 and out for a quarter of a second.
+  const auto blocks = blocks_of(R"({
+"classname" "func_door"
+"wait" ".25"
+}
+{
+"classname" "func_door"
+})");
+  CHECK(sb::door_snaps(blocks[0], {6, 16, 16}));
+  CHECK(!sb::door_snaps(blocks[0], {8, 64, 96}));  // a doorway, however quick
+  CHECK(!sb::door_snaps(blocks[0], {64, 64, 8}));  // a hatch
+  CHECK(!sb::door_snaps(blocks[1], {6, 16, 16}));  // open for the usual three seconds
+}
+
+TEST(a_door_fired_moves_by_its_size_less_its_lip_and_the_other_way_when_it_starts_open) {
+  const auto blocks = blocks_of(R"({
+"classname" "func_door"
+"angle" "90"
+"lip" "16"
+}
+{
+"classname" "func_door"
+"angle" "-2"
+"spawnflags" "1"
+})");
+  const sh::Vec3f along = sb::door_fired_move(blocks[0], {0, 0, 0}, {64, 128, 16});
+  CHECK(along.y == 112 && along.x > -0.01f && along.x < 0.01f && along.z == 0);
+  const sh::Vec3f lift = sb::door_fired_move(blocks[1], {0, 0, -304}, {128, 128, 8});
+  CHECK(lift.z == 304);
+}

@@ -70,8 +70,10 @@ void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s) {
       st.node = way_node_in(g, st.lo, st.hi);
       continue;
     }
-    if (st.kind != WayKind::key || st.done || st.lies < 0) continue;
-    const sh::Edict& key = s.sv.edicts[static_cast<size_t>(st.lies)];
+    // (city2's data spinner rides a stand up out of its pit: its place down there is no way.)
+    const int lies = st.lies >= 0 ? st.lies : st.ent;
+    if (st.kind != WayKind::key || st.done || lies < 0) continue;
+    const sh::Edict& key = s.sv.edicts[static_cast<size_t>(lies)];
     if (key.free || key.modelindex <= 0) continue;  // out of his sight, or taken
     const sh::Vec3f was{(st.lo.x + st.hi.x) / 2, (st.lo.y + st.hi.y) / 2, st.lo.z};
     if (way_parts::dist(key.origin, was) < kMoved) continue;

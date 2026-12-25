@@ -242,7 +242,14 @@ struct WayThrough {
   std::vector<sh::Vec3f> turners_at;  // and the angles each rests shut at
   std::vector<int> hatches;  // turners lying over an exit (base2's floor hatch over its shaft)
   std::vector<int> cars;     // doors a button moves that bar no one (a lift's car)
-  std::vector<sh::Vec3f> cars_at;   // and where each rests
+  std::vector<sh::Vec3f> cars_at;  // and where each rests
+  // The buttons that call a car, each with where it stands unpressed: one that waits before it
+  // calls leaves him the time to walk on.
+  struct CarCall {
+    int car = -1, button = -1;
+    sh::Vec3f at;
+  };
+  std::vector<CarCall> car_calls;
   std::vector<int> sinks;           // floors that sink under a button and come back (ridden)
   std::vector<sh::Vec3f> sinks_at;  // and where each stands until called
   std::vector<int32_t> barred;      // those shut now (the plan's)

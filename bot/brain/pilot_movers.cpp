@@ -378,16 +378,30 @@ bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int
   return !lands_in_step(p, s, l, a, b).value_or(true);
 }
 
-bool off_what_floats(Pilot& p, const PilotSense& s, Want& w) {
+bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w) {
+  constexpr float kUnder = 32;  // his way down this near its edge is under it, units
   const Vec3f lo = s.origin + kPlayerMins, hi = s.origin + kPlayerMaxs;
   for (const NavMover& m : s.movers) {
     if (lo.x >= m.absmax.x || hi.x <= m.absmin.x || lo.y >= m.absmax.y || hi.y <= m.absmin.y ||
-        lo.z < m.absmax.z - kStepHeight || lo.z > m.absmax.z + kStandUp)
+        lo.z < m.absmax.z - kStepHeight || lo.z > m.absmax.z + kStandUp ||
+        to.x < m.absmin.x - kUnder || to.x > m.absmax.x + kUnder || to.y < m.absmin.y - kUnder ||
+        to.y > m.absmax.y + kUnder)
       continue;
-    // The side least far to his box's far edge.
-    const float side[4] = {m.absmax.x - lo.x, hi.x - m.absmin.x, m.absmax.y - lo.y,
-                           hi.y - m.absmin.y};
+    // The side least far to his box's far edge, one with room to go down past it before any other
+    // (city1's lift up out of the pool: open on one side only, and it never sank while he pressed
+    // at the wall on another).
+    float side[4] = {m.absmax.x - lo.x, hi.x - m.absmin.x, m.absmax.y - lo.y, hi.y - m.absmin.y};
     const float yaws[4] = {0, 180, 90, 270};
+    constexpr Vec3f kWay[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+    constexpr float kPast = 0.5f, kWalled = 4096;
+    if (s.world != nullptr)
+      for (size_t k = 0; k < 4; k++) {
+        const Vec3f past = s.origin + kWay[k] * (side[k] + kPast);
+        const HullTrace out = player_trace(*s.world, s.origin, past);
+        const HullTrace down =
+            player_trace(*s.world, past, past - Vec3f{0, 0, 2 * kStepHeight + kPast});
+        if (out.fraction < 1 || down.fraction < 1) side[k] += kWalled;
+      }
     size_t near = 0;
     for (size_t k = 1; k < 4; k++)
       if (side[k] < side[near]) near = k;

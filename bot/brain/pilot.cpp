@@ -1131,7 +1131,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         because = "swimming the route";
       } else {
         because = "into the water";
-        if (flat < kSwimOver && dz < -kStepHeight && s.onground && off_what_floats(p, s, w))
+        if (dz < -kStepHeight && s.onground && off_what_floats(p, s, B, w))
           because = "off what floats over it, into the water";
       }
       if (p.mode != PilotMode::swim) {
