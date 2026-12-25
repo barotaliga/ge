@@ -112,13 +112,16 @@ inline constexpr int kUnderTops = 4;  // the bodies' tops `level_over` weighs, a
 
 // The surface over the plan point (`x`, `z`): of `count` tops (boxes x0, z0, x1, z1 and levels),
 // the level of the one whose box holds it, else their levels weighed by the inverse square of the
-// distance to each box (render/underwater.wgsl's twin).
-double level_over(const float tops[][4], const float* levels, int count, double x, double z);
+// distance to each box (render/underwater.wgsl's twin); each by its share of `shares`, none: alike.
+double level_over(const float tops[][4], const float* levels, int count, double x, double z,
+                  const float* shares = nullptr);
 
 // THE WATER ROUND AN EYE UNDER IT. Water of many bodies (a flooded tunnel and the pool it opens
 // into, a pool cut in rectangles) is one water to an eye that swims through it, so what it looks
 // through is every body's the eye is under, weighed by 1 / (d^2 + 1), d m from the eye to its box on
-// the plan: from one body into the next nothing jumps.
+// the plan: from one body into the next nothing jumps. A body beside the eye counts from nothing at
+// its level to whole as deep under it as it is far, so a shaft from a high pool past a low one's
+// surface takes the low one in softly.
 struct UnderWaters {
   double c[3], kd[3], veil[3];  // the optics
   double room[3];               // the light the rooms throw on the surfaces, by a white face's
@@ -137,7 +140,7 @@ struct UnderGpu {
   float motes[4];    // the specks' share, their radius (m), the lens plate's height (m), 0
   float lit[4];      // ambient, the caustics, the shafts, the tops (`level_over`)
   float tops[4][4];  // each top's box: x0, z0, x1, z1 (m)
-  float top_level[4];
+  float top_level[4], top_share[4];
   float room[4];  // the room's light round the eye (`UnderWaters::room`), 1 where it is known
 };
 

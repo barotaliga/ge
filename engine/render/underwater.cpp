@@ -117,13 +117,14 @@ void bind_underwater(gpu::Device& device, Underwater& under, const Water& water)
   under.shafts_group = make_group(device, "water.shafts", under.shafts_layout, {under.shafts_view});
 }
 
-double level_over(const float tops[][4], const float* levels, int count, double x, double z) {
+double level_over(const float tops[][4], const float* levels, int count, double x, double z,
+                  const float* shares) {
   double sum = 0, weights = 0;
   for (int i = 0; i < count; ++i) {
     const double dx = std::max({tops[i][0] - x, 0.0, x - tops[i][2]});
     const double dz = std::max({tops[i][1] - z, 0.0, z - tops[i][3]});
     // A centimetre's square keeps the weight finite in the box, where it all but decides alone.
-    const double w = 1 / (dx * dx + dz * dz + 1e-4);
+    const double w = (shares ? shares[i] : 1) / (dx * dx + dz * dz + 1e-4);
     sum += w * levels[i];
     weights += w;
   }
@@ -136,6 +137,17 @@ double to_box(const float box[4], double x, double z) {
   const double dx = std::max({box[0] - x, 0.0, x - box[2]});
   const double dz = std::max({box[1] - z, 0.0, z - box[3]});
   return std::sqrt(dx * dx + dz * dz);
+}
+
+// How far under a body's water the eye counts as, 0..1: whole in its box, and beside it from
+// nothing at its level (and at its floor) to whole as far under it as the eye is beside it. So a
+// body comes in and goes out softly where the eye crosses its level in another's water (a shaft
+// that falls from a high pool past a low one's surface).
+double share_under(const Water::Slot& s, const double eye[3]) {
+  const double d = to_box(s.staged.box, eye[0], eye[2]);
+  const double down = (s.staged.info[0] - eye[1]) / std::max(d, 1e-3);
+  const double up = (eye[1] - s.floor) / std::max(d, 0.5);
+  return std::clamp(std::min(down, up), 1e-3, 1.0);
 }
 
 // The light on a body's surface at the place of it nearest (`x`, `z`), as wgsl/pool_light.wgsl's
@@ -157,8 +169,8 @@ bool room_on(const WaterGpuBody& b, double x, double z, double out[3]) {
   for (const int dj : {0, 1}) {
     for (const int di : {0, 1}) {
       float c[3];
-      relight::unpack_light(
-          b.pool.light[std::min(j + dj, nz - 1) * nx + std::min(i + di, nx - 1)], c);
+      relight::unpack_light(b.pool.light[std::min(j + dj, nz - 1) * nx + std::min(i + di, nx - 1)],
+                            c);
       const double w = (di ? fx : 1 - fx) * (dj ? fz : 1 - fz);
       for (int k = 0; k < 3; ++k) out[k] += w * c[k];
     }
@@ -176,7 +188,7 @@ UnderWaters under_waters(const Water& water, const double eye[3]) {
     const int index = static_cast<int>(i);
     if (!s.under && index != water.eye_under && index != water.eye_near) continue;
     const double d = to_box(s.staged.box, eye[0], eye[2]);
-    const double w = 1 / (d * d + 1);
+    const double w = share_under(s, eye) / (d * d + 1);
     for (int k = 0; k < 3; ++k) {
       out.c[k] += w * s.staged.c[k];
       out.kd[k] += w * s.staged.kd[k];
@@ -227,6 +239,7 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   const auto add_top = [&](const Water::Slot& s) {
     if (tops >= kUnderTops) return;
     for (int k = 0; k < 4; ++k) u.tops[tops][k] = s.staged.box[k];
+    u.top_share[tops] = static_cast<float>(share_under(s, view.eye));
     u.top_level[tops++] = s.staged.info[0];
   };
   add_top(slot);
@@ -238,17 +251,28 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
     }
     std::stable_sort(others.begin(), others.end(),
                      [](const auto& a, const auto& b) { return a.first < b.first; });
-    for (const auto& [far, s] : others) add_top(*s);
+    // One top of each level first, then the rest: a hall cut into many pools of one level never
+    // crowds out the lower water it falls to.
+    std::vector<const Water::Slot*> rest;
+    for (const auto& [far, s] : others) {
+      const float level = s->staged.info[0];
+      if (std::find(u.top_level, u.top_level + tops, level) == u.top_level + tops)
+        add_top(*s);
+      else
+        rest.push_back(s);
+    }
+    for (const Water::Slot* s : rest) add_top(*s);
   }
   // Tops all at one level (a pool its bridges and pillars cut in two) are one surface: every
   // weighing of them gives that level.
   bool one_level = true;
   for (int i = 1; i < tops; ++i) one_level = one_level && u.top_level[i] == u.top_level[0];
   if (one_level) tops = std::min(tops, 1);
-  for (int i = tops; i < kUnderTops; ++i) u.top_level[i] = 0;
+  for (int i = tops; i < kUnderTops; ++i) u.top_level[i] = u.top_share[i] = 0;
   const bool given = line && line->body == body;
   const double surface =
-      given ? line->surface : level_over(u.tops, u.top_level, tops, view.eye[0], view.eye[2]);
+      given ? line->surface
+            : level_over(u.tops, u.top_level, tops, view.eye[0], view.eye[2], u.top_share);
   u.info[0] = static_cast<float>(surface);
   u.info[1] = static_cast<float>(surface - view.eye[1]);
   u.info[2] = static_cast<float>(l.blur * render_height / 1080.0);

@@ -648,6 +648,28 @@ float share_of(const Water& water, int set) {
 
 }  // namespace
 
+namespace {
+
+// The body whose water is nearest an eye under its level, on the plan and up from under its floor;
+// -1 with none over the eye.
+int nearest_water(const Water& water, const double eye[3]) {
+  int nearest = -1;
+  double least = 0;
+  for (const Water::Slot& slot : water.bodies) {
+    const float* box = slot.staged.box;
+    if (slot.hidden || eye[1] > slot.staged.info[0]) continue;
+    const double far = std::hypot(std::max({box[0] - eye[0], 0.0, eye[0] - box[2]}),
+                                  std::max({box[1] - eye[2], 0.0, eye[2] - box[3]}),
+                                  std::max(slot.floor - eye[1], 0.0));
+    if (nearest >= 0 && far >= least) continue;
+    nearest = static_cast<int>(&slot - water.bodies.data());
+    least = far;
+  }
+  return nearest;
+}
+
+}  // namespace
+
 // The body the eye is under, -1 none: the game's word (`eye_in`), else by the boxes. A pool's box
 // is only its plan: an eye under the level but below the floor (a room under another pool) is not
 // in it.
@@ -661,7 +683,7 @@ int water_body_round(const Water& water, const double eye[3], int eye_in) {
         over_plan(slot.staged, eye))
       return i;
   }
-  return -1;
+  return eye_in == kEyeInWater ? nearest_water(water, eye) : -1;
 }
 
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int eye_in) {
@@ -680,8 +702,8 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     slot.shown = !slot.hidden && view.eye[1] > b.info[0];
     const bool inside = over_plan(b, view.eye);
     if (index == water.eye_under) slot.shown = false;
-    const bool below = slot.mirror_set >= 0 &&
-                       water.views[static_cast<size_t>(slot.mirror_set)].below;
+    const bool below =
+        slot.mirror_set >= 0 && water.views[static_cast<size_t>(slot.mirror_set)].below;
     b.sun[3] = share_of(water, slot.mirror_set);
     b.view[0] = b.sun[3] <= 0 ? 0.0f : below ? 2.0f : 1.0f;
     b.view[1] = share_of(water, slot.up_set);

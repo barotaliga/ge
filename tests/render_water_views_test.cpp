@@ -1,9 +1,9 @@
 // WHICH WATER GETS PICTURES (render/water_views.hpp), on the CPU: the share of the screen a surface
 // covers, and the choice between frames. A flooded tunnel's roof, whose box is nearest the eye and
 // which never shows, takes nothing from the pool ahead; a level keeps its pictures until another is
-// clearly larger; two levels in view have one set each; a picture that comes to a surface already on
-// the screen fades in, and one that enters with it is whole at once; bodies of one level that lie
-// together read one view up. And the water an eye looks through (render/underwater.hpp's
+// clearly larger; two levels in view have one set each; a picture that comes to a surface already
+// on the screen fades in, and one that enters with it is whole at once; bodies of one level that
+// lie together read one view up. And the water an eye looks through (render/underwater.hpp's
 // `under_waters`) changes smoothly from a dark tunnel into the bright pool it opens into.
 //
 // ge:summary Tests of the choice of a frame's water views: area on screen, sets, fades, hidden tops
@@ -141,4 +141,31 @@ TEST(the_water_round_an_eye_changes_smoothly_from_one_body_into_the_next) {
     last = room;
   }
   CHECK(last > 0.95);
+}
+
+TEST(a_shaft_past_a_lower_pools_level_takes_its_water_in_softly) {
+  r::Water water;
+  water.bodies = {top(10, 0, 4, 0.1f), top(0, 4.5f, 20, 1)};
+  double last = 0;
+  for (int step = 0; step <= 300; ++step) {
+    const double eye[3] = {3.9, 3 - 0.02 * step, 5};
+    water.eye_under = 0;
+    water.bodies[0].under = true;
+    water.bodies[1].under = eye[1] < 0;
+    const double room = r::under_waters(water, eye).room[0];
+    if (step > 0) CHECK(room >= last - 1e-9 && room - last < 0.03);
+    last = room;
+  }
+  CHECK(last > 0.4);
+}
+
+TEST(a_drowned_passage_with_no_surface_of_its_own_is_in_the_nearest_water) {
+  r::Water water;
+  water.bodies = {top(10, 0, 4, 0.1f), top(0, 6, 20, 1), top(-5, 4, 6, 1)};
+  const double passage[3] = {5.2, -1, 5}, air[3] = {5.2, 11, 5};
+  CHECK(r::water_body_round(water, passage, r::kEyeInWater) == 1);
+  CHECK(r::water_body_round(water, passage, -1) == -1);
+  CHECK(r::water_body_round(water, air, r::kEyeInWater) == -1);
+  water.bodies[1].floor = 8;  // its water ends far over the passage
+  CHECK(r::water_body_round(water, passage, r::kEyeInWater) == 0);
 }

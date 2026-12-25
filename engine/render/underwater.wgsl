@@ -21,6 +21,7 @@ struct Under {
   lit: vec4f,      // the room's share of the light, the caustics, the shafts, the tops
   tops: array<vec4f, 4>,  // the tops' boxes (x0, z0, x1, z1), the eye's body's first
   top_level: vec4f,       // their levels
+  top_share: vec4f,       // how far under each the eye counts as, 0..1
   room: vec4f,  // the room's light round the eye, shares of a white face's; 1 where it is known
 }
 
@@ -80,7 +81,7 @@ fn level_over(xz: vec2f) -> f32 {
   for (var i = 0u; i < n; i++) {
     let b = under.tops[i];
     let d = max(max(b.xy - xz, xz - b.zw), vec2f(0.0));
-    let w = 1.0 / (dot(d, d) + 1e-4);
+    let w = under.top_share[i] / (dot(d, d) + 1e-4);
     sum += w * under.top_level[i];
     weights += w;
   }
