@@ -182,27 +182,22 @@ void upload_waves(gpu::Device& device, Water::Slot& slot, const water::Body& bod
 
 // A body's group: its uniform and waves, the scene's copies, its shore, and the game's views
 // where they are of it (else the blank stand-ins).
-// Whether the game's mirror serves this body: it is the one the views are of, or (seen from over
-// the surface) it lies in the mirror's plane.
-bool mirrored(const WaterViews& v, const Water::Slot& slot, int index) {
-  if (!v.has_mirror) return false;
-  if (v.body == index) return true;
-  return !v.below && std::fabs(slot.staged.info[0] - v.level) < 0.01;
-}
-
 void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int index) {
   if (!water.scene.colour_view) return;
-  const WaterViews& v = water.views;
-  const bool ours = v.body == index;
-  const bool mirror_on = mirrored(v, slot, index);
-  const wgpu::TextureView mirror = mirror_on ? v.mirror : water.blank_colour_view;
-  const wgpu::TextureView mirror_depth = mirror_on ? v.mirror_depth : water.blank_depth_view;
-  const wgpu::TextureView up = ours && v.has_up ? v.up : water.blank_colour_view;
-  const wgpu::TextureView up_depth = ours && v.has_up ? v.up_depth : water.blank_depth_view;
+  const int over = water_view_set(water, index, false);
+  const int high = water_view_set(water, index, true);
+  slot.mirror_set = over;
+  slot.up_set = high;
+  const WaterViews blank{.mirror = water.blank_colour_view,
+                         .mirror_depth = water.blank_depth_view,
+                         .up = water.blank_colour_view,
+                         .up_depth = water.blank_depth_view};
+  const WaterViews& m = over >= 0 ? water.views[static_cast<size_t>(over)] : blank;
+  const WaterViews& u = high >= 0 ? water.views[static_cast<size_t>(high)] : blank;
   slot.group = make_group(device, "water", water.layout,
                           {slot.uniform, slot.waves, water.scene.colour_view,
-                           water.scene.depth_view, slot.shore_view, mirror, mirror_depth, up,
-                           water.probe_view, up_depth, water.sheets.view, water.sheets.sampler});
+                           water.scene.depth_view, slot.shore_view, m.mirror, m.mirror_depth, u.up,
+                           water.probe_view, u.up_depth, water.sheets.view, water.sheets.sampler});
 }
 
 }  // namespace
@@ -431,8 +426,8 @@ void create_water_targets(gpu::Device& device, Water& water, const FrameTargets&
     bind_body(device, water, water.bodies[i], static_cast<int>(i));
 }
 
-void set_water_views(gpu::Device& device, Water& water, const WaterViews& views) {
-  water.views = views;
+void set_water_views(gpu::Device& device, Water& water, const WaterViews& views, int set) {
+  water.views[static_cast<size_t>(set)] = views;
   for (size_t i = 0; i < water.bodies.size(); ++i)
     bind_body(device, water, water.bodies[i], static_cast<int>(i));
 }
@@ -471,9 +466,10 @@ int add_water_body(gpu::Device& device, Water& water, const water::Body& body,
     const wgpu::Extent3D extent{cols, rows, 1};
     device.queue.WriteTexture(&dst, mask.texels.data(), mask.texels.size(), &layout, &extent);
   }
-  bind_body(device, water, slot, static_cast<int>(water.bodies.size()));
+  const int index = static_cast<int>(water.bodies.size());
   water.bodies.push_back(std::move(slot));
-  return static_cast<int>(water.bodies.size()) - 1;
+  bind_body(device, water, water.bodies.back(), index);
+  return index;
 }
 
 void set_water_sunlit(Water& water, int index, double share) {
@@ -499,8 +495,9 @@ void set_water_light(Water& water, int index, const PoolGpu& light) {
   water.bodies[static_cast<size_t>(index)].staged.pool = light;
 }
 
-void set_water_up_view(Water& water, const float up_view_proj[16]) {
-  std::memcpy(water.views.up_view_proj, up_view_proj, sizeof water.views.up_view_proj);
+void set_water_up_view(Water& water, const float up_view_proj[16], int set) {
+  WaterViews& v = water.views[static_cast<size_t>(set)];
+  std::memcpy(v.up_view_proj, up_view_proj, sizeof v.up_view_proj);
 }
 
 namespace {
@@ -639,10 +636,22 @@ bool over_plan(const WaterGpuBody& b, const double eye[3]) {
   return eye[0] >= b.box[0] && eye[0] <= b.box[2] && eye[2] >= b.box[1] && eye[2] <= b.box[3];
 }
 
+// How much of a set's pictures its level shows this frame: whole for a game that never picks.
+float share_of(const Water& water, int set) {
+  if (set < 0) return 0;
+  if (!water.picker.on) return 1;
+  const WaterChoice::Set& s = water.picker.choice.sets[static_cast<size_t>(set)];
+  const WaterViews& v = water.views[static_cast<size_t>(set)];
+  const bool of_it = s.pick.body >= 0 && std::fabs(s.level - v.level) < kWaterSameLevel;
+  return of_it ? static_cast<float>(s.pick.share) : 0.0f;
+}
+
+}  // namespace
+
 // The body the eye is under, -1 none: the game's word (`eye_in`), else by the boxes. A pool's box
 // is only its plan: an eye under the level but below the floor (a room under another pool) is not
 // in it.
-int body_round_eye(const Water& water, const double eye[3], int eye_in) {
+int water_body_round(const Water& water, const double eye[3], int eye_in) {
   const int count = static_cast<int>(water.bodies.size());
   for (int i = 0; i < count; ++i) {
     const Water::Slot& slot = water.bodies[static_cast<size_t>(i)];
@@ -655,15 +664,15 @@ int body_round_eye(const Water& water, const double eye[3], int eye_in) {
   return -1;
 }
 
-}  // namespace
-
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int eye_in) {
   const CameraMatrices cam = camera_matrices(
       view, static_cast<double>(std::max(water.width, 1u)) / std::max(water.height, 1u));
-  water.eye_under = body_round_eye(water, view.eye, eye_in);
+  water.eye_under = water_body_round(water, view.eye, eye_in);
   water.eye_near = -1;
   for (Water::Slot& slot : water.bodies) slot.seen = in_view(slot, cam, view.eye);
-  place_water_sheets(device, water, view, water.eye_under);
+  // Under water, the sheet in full is the one whose net falls round the eye.
+  const bool picked = water.eye_under >= 0 && water.picker.on && water.picker.net_body >= 0;
+  place_water_sheets(device, water, view, picked ? water.picker.net_body : water.eye_under);
   place_dapples(water, cam, view.eye);
   for (Water::Slot& slot : water.bodies) {
     WaterGpuBody& b = slot.staged;
@@ -671,11 +680,14 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     slot.shown = !slot.hidden && view.eye[1] > b.info[0];
     const bool inside = over_plan(b, view.eye);
     if (index == water.eye_under) slot.shown = false;
-    const WaterViews& v = water.views;
-    const bool ours = v.body == index;
-    b.view[0] = mirrored(v, slot, index) ? (v.below ? 2.0f : 1.0f) : 0.0f;
-    b.view[1] = ours && v.has_up ? 1.0f : 0.0f;
-    std::memcpy(b.up_view_proj, v.up_view_proj, sizeof b.up_view_proj);
+    const bool below = slot.mirror_set >= 0 &&
+                       water.views[static_cast<size_t>(slot.mirror_set)].below;
+    b.sun[3] = share_of(water, slot.mirror_set);
+    b.view[0] = b.sun[3] <= 0 ? 0.0f : below ? 2.0f : 1.0f;
+    b.view[1] = share_of(water, slot.up_set);
+    if (slot.up_set >= 0)
+      std::memcpy(b.up_view_proj, water.views[static_cast<size_t>(slot.up_set)].up_view_proj,
+                  sizeof b.up_view_proj);
     if (slot.shown && inside && view.eye[1] < b.info[0] + kWaterlineBand && water.eye_near < 0) {
       water.eye_near = static_cast<int>(&slot - water.bodies.data());
     }
@@ -803,6 +815,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   desc.colorAttachmentCount = 2;
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
+  if (water.picker.on) desc.occlusionQuerySet = water.picker.queries;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "water");
   pass.SetBindGroup(0, frame.water);
   // The shore's wet band and the dapples of every body first: the ground and the room over the
@@ -824,6 +837,16 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
     }
   }
   pass.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);
+  // Whose surfaces show is asked as they are drawn (render/water_views.hpp).
+  std::vector<bool> asked(water.bodies.size(), false);
+  const auto draw_asked = [&](wgpu::RenderPassEncoder& in, const Water::Slot& slot,
+                              const WaterLevels& levels) {
+    const auto index = static_cast<size_t>(&slot - water.bodies.data());
+    in.SetBindGroup(1, slot.group);
+    asked[index] = ask_shows(water.picker, in, index);
+    draw_grid(in, levels, rec);
+    if (asked[index]) in.EndOcclusionQuery();
+  };
   int set = -1;  // the pipeline set: p_draw's index
   for (const Water::Slot& slot : water.bodies) {
     if (!slot.shown || !slot.seen) continue;
@@ -832,16 +855,14 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
       set = want;
       pass.SetPipeline(pipelines.render(water.p_draw[set]));
     }
-    pass.SetBindGroup(1, slot.group);
-    draw_grid(pass, slot.top_levels, rec);
+    draw_asked(pass, slot, slot.top_levels);
   }
   if (std::any_of(water.bodies.begin(), water.bodies.end(),
                   [](const Water::Slot& s) { return s.from_under && s.seen; })) {
     pass.SetPipeline(pipelines.render(water.p_underside));
     for (const Water::Slot& slot : water.bodies) {
       if (!slot.from_under || !slot.seen) continue;
-      pass.SetBindGroup(1, slot.group);
-      draw_grid(pass, slot.under_levels, rec);
+      draw_asked(pass, slot, slot.under_levels);
     }
   }
   if (water.streams.count > 0) {
@@ -853,6 +874,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   }
   pass.End();
   if (water.eye_under < 0) {
+    send_shows(water.picker, encoder, asked);
     rec.idle(encoder, "water.below");
     return;
   }
@@ -872,17 +894,17 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   under.colorAttachmentCount = 2;
   under.colorAttachments = below;
   under.depthStencilAttachment = &test;
+  if (water.picker.on) under.occlusionQuerySet = water.picker.queries;
   wgpu::RenderPassEncoder bp = rec.render(encoder, under, "water.below");
   bp.SetPipeline(pipelines.render(water.p_below));
   bp.SetBindGroup(0, frame.water);
   bp.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);
   // Each underside the eye may see; the depth test keeps the nearest.
   for (const Water::Slot& slot : water.bodies) {
-    if (!slot.under) continue;
-    bp.SetBindGroup(1, slot.group);
-    draw_grid(bp, slot.top_levels, rec);
+    if (slot.under) draw_asked(bp, slot, slot.top_levels);
   }
   bp.End();
+  send_shows(water.picker, encoder, asked);
 }
 
 }  // namespace ge::render

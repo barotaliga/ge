@@ -8,7 +8,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
+#include "relight/store.hpp"
 #include "render/underwater.wgsl.hpp"
 
 namespace ge::render {
@@ -127,6 +130,75 @@ double level_over(const float tops[][4], const float* levels, int count, double 
   return weights > 0 ? sum / weights : 0;
 }
 
+namespace {
+
+double to_box(const float box[4], double x, double z) {
+  const double dx = std::max({box[0] - x, 0.0, x - box[2]});
+  const double dz = std::max({box[1] - z, 0.0, z - box[3]});
+  return std::sqrt(dx * dx + dz * dz);
+}
+
+// The light on a body's surface at the place of it nearest (`x`, `z`), as wgsl/pool_light.wgsl's
+// `room_at` reads it; false with none.
+bool room_on(const WaterGpuBody& b, double x, double z, double out[3]) {
+  std::fill(out, out + 3, double{b.emission[3]});
+  if (b.pool.info[2] < 0.5f) return b.emission[3] > 0;
+  const auto along = [](double v, float lo, float hi, float points, int& at) {
+    const double most = points - 1;
+    const double t = std::clamp((v - lo) / std::max(double{hi} - lo, 1e-3), 0.0, 1.0) * most;
+    at = static_cast<int>(std::min(std::floor(t), std::max(most - 1, 0.0)));
+    return t - at;
+  };
+  int i = 0, j = 0;
+  const double fx = along(x, b.box[0], b.box[2], b.pool.info[0], i);
+  const double fz = along(z, b.box[1], b.box[3], b.pool.info[1], j);
+  const int nx = static_cast<int>(b.pool.info[0]), nz = static_cast<int>(b.pool.info[1]);
+  std::fill(out, out + 3, 0.0);
+  for (const int dj : {0, 1}) {
+    for (const int di : {0, 1}) {
+      float c[3];
+      relight::unpack_light(
+          b.pool.light[std::min(j + dj, nz - 1) * nx + std::min(i + di, nx - 1)], c);
+      const double w = (di ? fx : 1 - fx) * (dj ? fz : 1 - fz);
+      for (int k = 0; k < 3; ++k) out[k] += w * c[k];
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+UnderWaters under_waters(const Water& water, const double eye[3]) {
+  UnderWaters out{};
+  double weights = 0, lit = 0;
+  for (size_t i = 0; i < water.bodies.size(); ++i) {
+    const Water::Slot& s = water.bodies[i];
+    const int index = static_cast<int>(i);
+    if (!s.under && index != water.eye_under && index != water.eye_near) continue;
+    const double d = to_box(s.staged.box, eye[0], eye[2]);
+    const double w = 1 / (d * d + 1);
+    for (int k = 0; k < 3; ++k) {
+      out.c[k] += w * s.staged.c[k];
+      out.kd[k] += w * s.staged.kd[k];
+      out.veil[k] += w * s.veil[k];
+    }
+    weights += w;
+    double room[3];
+    if (room_on(s.staged, eye[0], eye[2], room)) {
+      for (int k = 0; k < 3; ++k) out.room[k] += w * room[k];
+      lit += w;
+    }
+  }
+  for (int k = 0; k < 3; ++k) {
+    out.c[k] /= std::max(weights, 1e-12);
+    out.kd[k] /= std::max(weights, 1e-12);
+    out.veil[k] /= std::max(weights, 1e-12);
+    out.room[k] /= std::max(lit, 1e-12);
+  }
+  out.lit = lit > 0;
+  return out;
+}
+
 void prepare_underwater(gpu::Device& device, Underwater& under, const Water& water,
                         const FrameView& view, uint32_t render_height, const Waterline* line) {
   const UnderwaterLook& l = under.look;
@@ -135,17 +207,22 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   under.active = body >= 0;
   if (!under.active) return;
   const Water::Slot& slot = water.bodies[static_cast<size_t>(body)];
-  if (under.group_body != body || under.water != &water) {
+  // The body whose net of light falls round the eye, by its share.
+  const bool picked = water.eye_under >= 0 && water.picker.on && water.picker.net_body >= 0;
+  const int net = picked ? water.picker.net_body : body;
+  const double net_share = picked ? water.picker.net_share : 1;
+  const Water::Slot& lights = water.bodies[static_cast<size_t>(net)];
+  if (under.group_body != net || under.water != &water) {
     under.group = make_group(
         device, "water.under", under.layout,
         {under.uniform, water.scene.colour_view, water.scene.depth_view, water.below_view,
-         water.below_veil_view, slot.uniform, water.sheets.view, water.sheets.sampler});
-    under.group_body = body;
+         water.below_veil_view, lights.uniform, water.sheets.view, water.sheets.sampler});
+    under.group_body = net;
     under.water = &water;
   }
   UnderGpu& u = under.staged;
   // The tops the eye is under: its own body's first, then the others the water pass draws from
-  // below (a flooded passage's other end).
+  // below (a flooded passage's other end), the nearest of them.
   int tops = 0;
   const auto add_top = [&](const Water::Slot& s) {
     if (tops >= kUnderTops) return;
@@ -154,9 +231,14 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   };
   add_top(slot);
   if (water.eye_under >= 0) {
+    std::vector<std::pair<double, const Water::Slot*>> others;
     for (const Water::Slot& s : water.bodies) {
-      if (s.under && &s != &slot) add_top(s);
+      if (s.under && &s != &slot)
+        others.emplace_back(to_box(s.staged.box, view.eye[0], view.eye[2]), &s);
     }
+    std::stable_sort(others.begin(), others.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [far, s] : others) add_top(*s);
   }
   // Tops all at one level (a pool its bridges and pillars cut in two) are one surface: every
   // weighing of them gives that level.
@@ -171,11 +253,14 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   u.info[1] = static_cast<float>(surface - view.eye[1]);
   u.info[2] = static_cast<float>(l.blur * render_height / 1080.0);
   u.info[3] = static_cast<float>(l.blur_range);
-  for (int i = 0; i < 4; ++i) {
-    u.c[i] = slot.staged.c[i];
-    u.kd[i] = slot.staged.kd[i];
-    u.veil[i] = slot.veil[i];
+  const UnderWaters w = under_waters(water, view.eye);
+  for (int i = 0; i < 3; ++i) {
+    u.c[i] = static_cast<float>(w.c[i]);
+    u.kd[i] = static_cast<float>(w.kd[i]);
+    u.veil[i] = static_cast<float>(w.veil[i]);
+    u.room[i] = static_cast<float>(w.room[i]);
   }
+  u.room[3] = w.lit ? 1.0f : 0.0f;
   u.look[0] = static_cast<float>(l.magnify);
   u.look[1] = static_cast<float>(l.warp);
   u.look[2] = static_cast<float>(l.warp_hz);
@@ -190,17 +275,17 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   u.surface[3] = water.eye_under >= 0 ? 1.0f : 0.0f;
   // The specks thicken with the water's beam attenuation (its green band's): none to speak of in
   // a pool, the look's share at 2 per metre, three times it in a brown lake's murk.
-  const double turbid = std::clamp(slot.staged.c[1] / 2.0, 0.05, 3.0);
+  const double turbid = std::clamp(w.c[1] / 2.0, 0.05, 3.0);
   u.motes[0] = static_cast<float>(std::min(0.9, l.motes * turbid));
   u.motes[1] = static_cast<float>(l.mote_size);
   u.motes[2] = static_cast<float>(l.waterline);
   u.motes[3] = 0;
   u.lit[0] = static_cast<float>(l.ambient);
-  u.lit[1] = static_cast<float>(l.caustics);
+  u.lit[1] = static_cast<float>(l.caustics * net_share);
   // The shafts only where the look has them and a sun's beam reaches the water (over 0; a room's
   // lamps are under it: many and wide, they light a net on the bed and no beam worth its march).
-  under.shafts_on = l.shafts > 0 && slot.staged.wind[3] > 0 && under.shafts_view != nullptr;
-  u.lit[2] = static_cast<float>(under.shafts_on ? l.shafts : 0.0);
+  under.shafts_on = l.shafts > 0 && lights.staged.wind[3] > 0 && under.shafts_view != nullptr;
+  u.lit[2] = static_cast<float>(under.shafts_on ? l.shafts * net_share : 0.0);
   u.lit[3] = static_cast<float>(tops);
   device.queue.WriteBuffer(under.uniform, 0, &u, sizeof u);
 }

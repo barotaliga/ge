@@ -72,6 +72,7 @@
 #include "render/pool_light.hpp"
 #include "render/scene_copy.hpp"
 #include "render/water_sheet.hpp"
+#include "render/water_views.hpp"
 #include "water/waves.hpp"
 #include "water/world.hpp"
 
@@ -170,28 +171,6 @@ struct WaterDraw {
   bool open_below = false;
 };
 
-// A game's own pictures of the world for one body (`set_water_views`): THE MIRROR, the world
-// drawn again reflected in the body's level (the screen's own uv; colour in rgb, alpha 0 where it
-// shows the sky or nothing), with its depth (as the frame's view_proj mirrored writes it; the
-// distance to a mirrored point is the distance along the reflected ray), seen from over the
-// surface or, the eye under it, of the water below it; and THE VIEW UP (the eye under the body),
-// the world over the level drawn from the surface straight over the eye looking straight up, by
-// `up_view_proj` (relative to that point, world to clip), alpha 0 where it shows the sky, with
-// its depth (`up_depth`, the near plane kWaterUpNear m).
-struct WaterViews {
-  int body = -1;       // the body they are of; -1: none
-  bool below = false;  // the mirror is of the water under the level (the eye is under it)
-  // m: the level the mirror lies in; from over the surface every body at this level (within a
-  // centimetre: a pool a bridge splits into two) reads it, since one plane mirrors them all.
-  double level = 0;
-  bool has_mirror = false, has_up = false;
-  wgpu::TextureView mirror, mirror_depth, up;
-  // The view up's depth, as its camera writes it (reversed, no far plane: `near / height` over
-  // the level, 0 for the sky): the bent rays out of the window are marched against it.
-  wgpu::TextureView up_depth;
-  float up_view_proj[16] = {};
-};
-
 // A body's SHORE MASK: 255 where it may be drawn, under 128 where not, row-major from its box's
 // (x0, z0) corner, each texel `texel` m a side; the lake's outline filled even-odd and grown by one
 // texel. Past it the texels fall from 127 to 0 over `kShoreReach` m: how near the water the ground
@@ -235,8 +214,10 @@ struct WaterGpuBody {
   float wake[4];  // rings, their life (s), the shortest wave kept (m), the viscosity (m^2/s)
   float air[4];   // the day's share on the water, the stir's slope, the gusts, the wind (m/s)
   float sun[4];   // the share of the surface the sun reaches (the caustics, the shafts), the pace,
-                  // the floor (world m: the underside's level), 0
-  float view[4];  // the mirror (0 none, 1 over, 2 under), the view up (1), its heading's cos, sin
+                  // the floor (world m: the underside's level), the mirror's share (WaterPick)
+  // The mirror (0 none, 1 over, 2 under, -1 no reflection), the view up's share, the wind's heading
+  // (sin, cos)
+  float view[4];
   // The foam (`foam_of`): the fold's threshold on the Jacobian, the whitecap cover, its drift x, z
   float foam[4];
   float surf[4];  // the laid band's Hs (m), the run-up (m), the folds' wavelength (m), sigma
@@ -288,6 +269,7 @@ struct Water {
     wgpu::Texture shore;  // its shore mask (`shore_mask`, R8)
     wgpu::TextureView shore_view;
     wgpu::BindGroup group;
+    int mirror_set = -1, up_set = -1;  // the views `group` binds (`water_view_set`)
     // THE SHORE'S BAND ON SCREEN (prepare_water): every pixel it may darken lies in a slab, the
     // body's box (grown by kShoreReach when it has a shore mask) from 5 cm under its level to 1.3
     // times its run-up over it, so its full-screen triangle is scissored to the slab's corners'
@@ -340,7 +322,8 @@ struct Water {
   uint32_t p_underside = 0;  // a body's underside from the air under it (WaterDraw::open_below)
   wgpu::Texture below, below_veil;
   wgpu::TextureView below_view, below_veil_view;
-  WaterViews views;                         // the game's (set_water_views)
+  std::array<WaterViews, kWaterViewSets> views;  // the game's (set_water_views)
+  WaterViewPicker picker;                        // whose they are (pick_water_views)
   wgpu::Texture blank_colour, blank_depth;  // 1 x 1 stand-ins where a game hands in none
   wgpu::TextureView blank_colour_view, blank_depth_view;
   // The room round the eye (render/room_probe.hpp; set_water_probe), else a 1-texel blank cube.
@@ -378,18 +361,21 @@ void set_water_pace(gpu::Device& device, Water& water, int index, const water::B
 // dip and the rings, no foam.
 void set_water_wakes(gpu::Device& device, Water& water, int index, const water::Wakes& wakes,
                      int body, double now = -1e300);
-// The game's planar mirror and view up for one body (WaterViews; again whenever they are made
-// anew, as at a resize; a default WaterViews takes them away).
-void set_water_views(gpu::Device& device, Water& water, const WaterViews& views);
+// The game's planar mirror and view up for one level of water, the set `set` of them (WaterViews;
+// again whenever they are made anew, as at a resize, or are of another body; a default WaterViews
+// takes them away). render/water_views.hpp's `pick_water_views` says whose to draw.
+void set_water_views(gpu::Device& device, Water& water, const WaterViews& views, int set = 0);
 // The room's cube (render/room_probe.hpp) the surface marches where its reflected ray's image falls
 // off the planar mirror's picture; the bodies' groups made again when it changes. nullptr: none.
 void set_water_probe(gpu::Device& device, Water& water, const wgpu::TextureView* cube);
 // The view up's matrix alone (WaterViews::up_view_proj), each frame its camera moves.
-void set_water_up_view(Water& water, const float up_view_proj[16]);
+void set_water_up_view(Water& water, const float up_view_proj[16], int set = 0);
 // `prepare_water`'s eye: worked out from the bodies' boxes and levels, or the body the game says
 // it is in (a classic map's leaf at the eye: brush/app/bsp_liquids.hpp's eye_water_body; -1 the
 // air).
 inline constexpr int kEyeFromBoxes = -2;
+// The body the eye is under, -1 none, by that rule.
+int water_body_round(const Water& water, const double eye[3], int eye_in);
 // The levels round this frame's eye, uploaded; a body seen from under its level is not drawn
 // from above: the eye is under it (`Water::eye_under`), and "water.below" draws its underside and
 // every other body's whose level is over the eye and whose water reaches down to it

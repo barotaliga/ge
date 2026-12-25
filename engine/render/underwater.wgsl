@@ -21,6 +21,7 @@ struct Under {
   lit: vec4f,      // the room's share of the light, the caustics, the shafts, the tops
   tops: array<vec4f, 4>,  // the tops' boxes (x0, z0, x1, z1), the eye's body's first
   top_level: vec4f,       // their levels
+  room: vec4f,  // the room's light round the eye, shares of a white face's; 1 where it is known
 }
 
 @group(1) @binding(0) var<uniform> under: Under;
@@ -30,8 +31,8 @@ struct Under {
 // none), and the share of it the veil fills.
 @group(1) @binding(3) var below: texture_2d<f32>;
 @group(1) @binding(4) var below_veil: texture_2d<f32>;
-// The body the eye is in and the living sheets: the net on the bed and the shafts are the real
-// surface's.
+// The body whose surface lights what stands in the water (render/water_views.hpp's net) and the
+// living sheets: the net on the bed and the shafts are the real surface's.
 @group(1) @binding(5) var<uniform> body: WaterBody;
 @group(1) @binding(6) var sheets: texture_2d_array<f32>;
 @group(1) @binding(7) var sheet_sampler: sampler;
@@ -228,15 +229,15 @@ fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   return light * 0.15 * under.c.rgb * phase * sum;
 }
 
-// The room's light round the water, as a face of the room's albedo lit by it: the body's own
-// room light (its grid's at the eye, else `emission.w`, a share of a white face's: the one its
-// surface is lit by), steady
-// however the eye turns or moves. A body with none (a lab's bare pool) falls back on the mean of
-// the scene seen at a grid over the screen, which swings with every turn of the view.
+// The room's light round the water, as a face of the room's albedo lit by it: the light on the
+// surfaces round the eye, weighed by how near they are (render/underwater.hpp's `under_waters`),
+// steady however the eye turns and changing smoothly as it moves. Bodies with none (a lab's bare
+// pool) fall back on the mean of the scene seen at a grid over the screen, which swings with every
+// turn of the view.
 const kUnderRoomAlbedo = 0.15;
 fn room_seen() -> vec3f {
-  if (body.emission.w > 0.0 || body.pool.z > 0.5) {
-    return white_luminance() * room_at(frame.eye.xz, body.emission.w) * kUnderRoomAlbedo;
+  if (under.room.w > 0.5) {
+    return white_luminance() * under.room.rgb * kUnderRoomAlbedo;
   }
   return vec3f(dot(room_light(), vec3f(0.2126, 0.7152, 0.0722)));
 }

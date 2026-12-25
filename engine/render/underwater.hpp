@@ -48,6 +48,9 @@
 //   light, and none where the day does not reach (a pool under a roof).
 // - A POOL UNDER A LIT ROOM (`ambient`; "pool"): the water's light read off the room seen round
 //   the eye rather than the day, so the window is not a bright hole in a black sea.
+// - ONE WATER OF MANY BODIES (`under_waters`): the fog, the veil and the room's light are those of
+//   every body the eye is under, by nearness, so swimming from one into the next changes nothing at
+//   a line; the net of light is the nearest open surface's (render/water_views.hpp's `net_body`).
 // - THE SURFACE OVER A POINT (`level_over`): of the tops the eye is under, the one whose box holds
 //   it, else weighed by the inverse square distance, so a flooded passage's light slides smoothly.
 //
@@ -56,7 +59,7 @@
 // ge:keywords mask goggles magnify warp tint classic murky create_underwater prepare_underwater
 // ge:keywords encode_underwater underwater_look waterline meniscus half-submerged motes tunnel
 // ge:keywords suspended-matter specks particles caustics pool water-below underside light-shafts
-// ge:keywords god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage
+// ge:keywords under_waters joined-bodies god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage
 // ge:skill render water
 // ge:test tests/render_water_test.cpp
 #pragma once
@@ -112,6 +115,17 @@ inline constexpr int kUnderTops = 4;  // the bodies' tops `level_over` weighs, a
 // distance to each box (render/underwater.wgsl's twin).
 double level_over(const float tops[][4], const float* levels, int count, double x, double z);
 
+// THE WATER ROUND AN EYE UNDER IT. Water of many bodies (a flooded tunnel and the pool it opens
+// into, a pool cut in rectangles) is one water to an eye that swims through it, so what it looks
+// through is every body's the eye is under, weighed by 1 / (d^2 + 1), d m from the eye to its box on
+// the plan: from one body into the next nothing jumps.
+struct UnderWaters {
+  double c[3], kd[3], veil[3];  // the optics
+  double room[3];               // the light the rooms throw on the surfaces, by a white face's
+  bool lit = false;             // some of them have a room's light
+};
+UnderWaters under_waters(const Water& water, const double eye[3]);
+
 // What the pass reads, as the shader has it.
 struct UnderGpu {
   float info[4];  // the level, the eye's depth, the blur (px at the render's rows), its range
@@ -124,6 +138,7 @@ struct UnderGpu {
   float lit[4];      // ambient, the caustics, the shafts, the tops (`level_over`)
   float tops[4][4];  // each top's box: x0, z0, x1, z1 (m)
   float top_level[4];
+  float room[4];  // the room's light round the eye (`UnderWaters::room`), 1 where it is known
 };
 
 struct Underwater {
