@@ -7,7 +7,7 @@
 //
 // ge:summary Tests: the brink guard's keys by a lava pit, and the nav's brink links
 // ge:keywords test brink brink_guard over_harm nav_mark_harm nav_harm_near lava-lip lava pit
-// ge:keywords nav_close_harm stranded-lift
+// ge:keywords nav_close_harm stranded-lift hole steer_off_harm
 // ge:keywords fall_into_harm stair-fall nav_hurt_at hurt_boxes dry-pit trigger_hurt
 // ge:keywords nav_on_mover_top ferry moving-platform-floor nav_mark_beams beam way_round_lip
 // ge:skill shooter testing
@@ -18,6 +18,7 @@
 #include "bot/brain/brink.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/pilot_rim.hpp"
+#include "bot/brain/pilot_step_parts.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/client.hpp"
@@ -385,6 +386,49 @@ TEST(a_dry_pit_a_killing_trigger_fills_is_kept_off_by_its_box) {
   // walked (the marks, not the box, held him still in rboss's grinder pit for 600 s).
   c = keys(0, 320, 0);
   CHECK(!sb::brink_guard(b.sv, g, -1, {300, 0, -104}, {}, c).changed);
+}
+
+// mine4's shafts: a pit's floor the walk knows nothing of, by one it knows for a dead pit's.
+TEST(a_fall_to_no_floor_the_walk_knows_beside_a_known_pit_is_into_a_hole) {
+  Bench b;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({512, -1024, -64}, {1024, 1024, 0}),
+           box({-1024, -1024, -320}, {1024, 1024, -256})});
+  sb::NavGraph g = graph({{-16, 0, 24}, {16, 130, -232}, {-600, 0, 24}}, {});
+  const sh::Vec3f lip{-24, 0, 24}, out{16, 0, 24};
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));  // a match's: the fall is his own affair
+  g.hole = 128;
+  CHECK(sb::over_harm(b.sv, lip, out, -1, &g));
+  sh::MoveCmd c = keys(0, 320, 0);
+  CHECK(sb::brink_guard(b.sv, g, -1, lip, {}, c).changed && c.forward <= 0);
+  g.hole = 400;  // not so deep
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));
+  g.hole = 128;
+  g.harm.assign(g.harm.size(), 0);  // no pit known near: only a gap in what the walk knows
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));
+}
+
+// mine4's first ramp, run onto aslant: in Quake II's air the keys brake what carries him off it.
+TEST(a_walks_flight_beside_harm_is_steered_back_where_the_airs_keys_push) {
+  sb::NavGraph g = graph({{0, 100, -104}, {200, 0, 24}}, {});
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.origin = {0, 0, 24};
+  s.velocity = {300, 200, 0};  // off to the left, over the pit
+  const sh::Vec3f on{200, 0, 24};
+  sb::pilot_parts::Want w;
+  w.forward = 1;
+  sb::pilot_parts::steer_off_harm(p, s, on, w);
+  CHECK(w.forward == 1 && w.side == 0);  // Quake's air: the walk's own keys
+  g.move.air_wish_cap = 0;
+  g.move.air_accel = 1;
+  sb::pilot_parts::steer_off_harm(p, s, on, w);
+  CHECK(w.side > 0.8f);  // to the right
+  g.harm.assign(g.harm.size(), 0);
+  w = {};
+  w.forward = 1;
+  sb::pilot_parts::steer_off_harm(p, s, on, w);
+  CHECK(w.forward == 1 && w.side == 0);
 }
 
 TEST(a_step_onto_a_ferry_over_the_pit_is_a_floor_and_one_past_it_is_not) {

@@ -256,6 +256,7 @@ struct MapNav {
   std::vector<Hatch> hatches;
   int64_t teleport_links = 0, closed_links = 0, harm_links = 0;
   int64_t hurt_nodes = 0;    // floor nodes in a killing trigger (`mark_hurt_harm`)
+  int64_t pit_nodes = 0;     // floor nodes of the dead pits (`mark_dead_pits`), a campaign's
   int64_t hurt_links = 0;    // ways across one, cut (`cut_hurt_links`)
   int64_t draft_falls = 0;   // falls down into an updraft, cut (`cut_draft_falls`)
   int64_t lift_falls = 0;    // falls down a plat's shaft, cut (`cut_lift_falls`)

@@ -125,6 +125,52 @@ TEST(the_keyboard_presses_a_key_set_late_feathers_and_taps_weapons) {
   }
 }
 
+// mine4: the finger that braked him at the shaft's edge went to the launcher's key instead.
+TEST(a_campaigns_weapon_key_waits_while_he_moves_by_a_pits_edge) {
+  const auto tapped = [](float speed, float lip, int by_edge) {
+    auto f = std::make_unique<fb::Fighter>();
+    fb::fighter_keyboard_init(*f, 90, 3);
+    sb::NavGraph g;
+    f->bot.pilot.pilot.g = &g;
+    f->bot.pilot.pilot.set.lip_walk = lip;
+    for (int n = 0; n < 200; n++) {
+      sh::MoveCmd c;
+      c.msec = 10;
+      if (n == 0) c.impulse = 7;
+      fb::fighter_keyboard(*f, c, {speed, 0, 0}, true, n < by_edge);
+      if (c.impulse == 7) return n;
+    }
+    return -1;
+  };
+  const int free = tapped(300, 1, 0);
+  CHECK(free >= 0 && free < 30);
+  CHECK(tapped(300, 1, 50) >= 50);                                  // gone by, then the key
+  CHECK(tapped(300, 1, 200) >= 79 && tapped(300, 1, 200) > 0);      // never for good
+  CHECK(tapped(0, 1, 200) == free && tapped(300, 0, 200) == free);  // he stands; a match's
+}
+
+// mine4: 45 degrees off the way out of the drill's course, he missed the exit by a wall's width.
+TEST(a_walks_mashed_keys_are_not_laid_over_a_step_out_of_a_movers_way) {
+  for (const bool clear : {false, true}) {
+    auto f = std::make_unique<fb::Fighter>();
+    fb::fighter_keyboard_init(*f, 90, 3);
+    sb::Pilot& p = f->bot.pilot.pilot;
+    p.mode = sb::PilotMode::walk;
+    p.set.walk_mash = true;
+    p.curve_keys = 1;
+    f->stepped_clear = clear;
+    int side = 0;
+    for (int n = 0; n < 60; n++) {
+      sh::MoveCmd c;
+      c.msec = 13;
+      c.forward = 400;
+      fb::fighter_keyboard(*f, c, {300, 0, 0}, true);
+      side += c.side != 0;
+    }
+    CHECK((side > 0) == !clear);
+  }
+}
+
 TEST(the_keyboard_steers_between_two_sets_by_tapping_the_further_in) {
   // `keysteer`: a wish 15 degrees right of the view (a third of the way from W to W+D) is W held
   // with D tapped in about a third of the time, in short taps; without it, W alone.

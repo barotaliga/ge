@@ -3,7 +3,7 @@
 // under his feet leave his keys alone.
 //
 // ge:summary The step clear of a train or a crusher
-// ge:keywords mover_dodge moverdodge train crusher test
+// ge:keywords mover_dodge moverdodge sill_ahead train crusher test
 // ge:skill shooterbots bots testing
 #include "bot/brain/mover_dodge.hpp"
 
@@ -66,18 +66,18 @@ struct Floor {
 
 // mine4 again, with a run's own weight: the ground's friction and acceleration on what he presses,
 // at full speed at `start` with the train 125 behind him, and a sill across the passage's mouth
-// (240 to 320). Whether he gets out by it.
-bool out_over_the_sill(float start) {
+// (from 240 to `to`). Whether he gets out by it.
+bool out_over_the_sill(float start, float to = 320) {
   Floor x({{-1024, -164, 0},
            {1024, -100, 128},
            {-1024, 100, 0},
            {240, 164, 128},
-           {320, 100, 0},
+           {to, 100, 0},
            {1024, 164, 128},
            {440, -100, 0},
            {504, 100, 128},
            {240, 100, 0},
-           {320, 164, 14}});
+           {to, 164, 14}});
   sh::Edict& me = x.bench.sv.edicts[1];
   me.origin.x = start;
   me.velocity = {320, 0, 0};
@@ -103,10 +103,14 @@ bool out_over_the_sill(float start) {
     }
     // Stepped as feet do: over the sill, then down onto what is there.
     const sh::Vec3f up = me.origin + sh::Vec3f{0, 0, 18};
-    const sh::HullTrace go = sh::trace_move(x.bench.sv, up, sh::kPlayerMins, sh::kPlayerMaxs,
-                                            up + me.velocity * kTick, sh::kTraceNormal, 1);
-    if (go.fraction < 1)  // along the wall
+    sh::HullTrace go = sh::trace_move(x.bench.sv, up, sh::kPlayerMins, sh::kPlayerMaxs,
+                                      up + me.velocity * kTick, sh::kTraceNormal, 1);
+    if (go.fraction < 1) {  // on along the wall
       me.velocity = me.velocity - go.plane.normal * sh::dot(me.velocity, go.plane.normal);
+      const float left_s = (1 - go.fraction) * kTick;
+      go = sh::trace_move(x.bench.sv, go.endpos, sh::kPlayerMins, sh::kPlayerMaxs,
+                          go.endpos + me.velocity * left_s, sh::kTraceNormal, 1);
+    }
     me.origin = sh::trace_move(x.bench.sv, go.endpos, sh::kPlayerMins, sh::kPlayerMaxs,
                                go.endpos - sh::Vec3f{0, 0, 36}, sh::kTraceNormal, 1)
                     .endpos;
@@ -173,10 +177,61 @@ TEST(off_his_feet_on_the_way_out_he_keeps_on) {
   CHECK(cmd.forward != 0 || cmd.side != 0);
 }
 
+// The lintel of mine4's alcove: his head against it at the top of his jump, nothing led out for a
+// moment, and his own way took him back into the lane.
+TEST(on_the_way_out_he_keeps_to_it_while_nothing_else_is_found) {
+  // Boxed in all round but the way the train comes from.
+  Floor x(
+      {{-64, -64, 0}, {-20, 64, 128}, {-20, 20, 0}, {64, 64, 128}, {-20, -64, 0}, {64, -20, 128}});
+  sh::MoveCmd cmd;
+  cmd.forward = 400;
+  CHECK(!x.step({200, 0, 32}, {-300, 0, 0}, cmd) || cmd.forward <= 0);
+  x.f->lane_until = 0.2;
+  x.f->lane_way = 90;
+  x.f->lane_turn_at = 1;
+  cmd = {};
+  cmd.forward = 400;
+  CHECK(x.step({200, 0, 32}, {-300, 0, 0}, cmd));
+  CHECK(cmd.side < 0 && cmd.forward == 0);  // to his left still
+}
+
 // The sill is stepped over: read as a wall, he ran on past the passage to the hall's end.
 TEST(a_passage_with_a_sill_across_it_is_a_way_out) {
   for (const float start : {230.f, 250.f, 270.f})
     CHECK_MSG(out_over_the_sill(start), "caught from " + std::to_string(start));
+}
+
+// mine4: turned for a narrow passage only as he came level with it, his run slid him past its mouth
+// into the wall beside it. The keys are turned that much sooner.
+TEST(a_narrow_passage_is_turned_into_before_he_is_level_with_it) {
+  for (const float start : {60.f, 80.f, 100.f, 120.f, 140.f})
+    CHECK_MSG(out_over_the_sill(start, 276), "caught from " + std::to_string(start));
+}
+
+// mine4: the curb of the alcove beside the drill's hall, its face a slope no step clears, threw a
+// run at it up and stopped it there. It is jumped; a plain one as high is stepped over.
+TEST(a_sloped_sill_on_the_way_out_is_jumped_and_a_plain_one_is_not) {
+  for (const bool sloped : {true, false}) {
+    Floor x;
+    std::vector<sh::Brush> solids{lb::box({-1024, -1024, -64}, {1024, 1024, 0})};
+    for (const float to : {1.f, -1.f}) {  // either side of the lane
+      sh::Brush sill =
+          lb::box({-1024, to > 0 ? 60.f : -124.f, 0}, {1024, to > 0 ? 124.f : -60.f, 14});
+      if (sloped) sill.planes.push_back({{0, -0.8944272f * to, 0.4472136f}, -0.8944272f * 60});
+      solids.push_back(sill);
+    }
+    x.bench.start(solids);
+    x.mover = sh::spawn_edict(x.bench.sv);
+    sh::Edict& me = x.bench.sv.edicts[1];
+    me.origin = {0, 0, 24};
+    me.flags |= sh::kFlagOnGround;
+    sh::MoveCmd cmd;
+    CHECK(x.step({200, 10, 32}, {-300, 0, 0}, cmd));
+    CHECK((cmd.buttons & sh::kButtonJump) == 0);  // it is not near yet
+    me.velocity = {0, x.f->lane_way > 180 ? -300.f : 300.f, 0};
+    CHECK(x.step({200, 10, 32}, {-300, 0, 0}, cmd));
+    CHECK(((cmd.buttons & sh::kButtonJump) != 0) == sloped);
+  }
 }
 
 TEST(a_slow_wall_far_behind_him_is_outrun_not_dodged) {

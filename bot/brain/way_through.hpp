@@ -646,13 +646,15 @@ void long_pull(Wedge& w, int phase, sh::MoveCmd& cmd);
 
 // `held`: his pilot keeps him there on purpose (waiting for a mover, lining up a jump, flying it):
 // no wedge, the stillness counted from now (`way_held`). Shoved off boss1's ledge as the ferry he
-// had waited for came, his jump onto it was thrown aside into the lava.
-// `way`: held up by bodies no shove got him past (city3's prisoner beside a barrel: wedged between
-// the two to the end of the map), his way goes round where they stand for half a minute.
+// had waited for came, his jump onto it was thrown aside into the lava. So does the stand short of
+// a lift not there (mine4's ore bucket: shoved off the ledge as it came, down its shaft). `way`:
+// held up by bodies no shove got him past (city3's prisoner beside a barrel: wedged between the two
+// to the end of the map), his way goes round where they stand for half a minute.
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
              sh::MoveCmd& cmd, bool held = false, WayThrough* way = nullptr);
 inline bool way_held(const ge::shooterbots::Pilot& p) {
-  return p.mode == ge::shooterbots::PilotMode::wait || ge::shooterbots::leaping_mode(p.mode);
+  return p.mode == ge::shooterbots::PilotMode::wait || p.lift_braked ||
+         ge::shooterbots::leaping_mode(p.mode);
 }
 
 // THE PIT'S LIP: on dry ground outside a trap (map_nav.hpp: no way on foot back out), a wish

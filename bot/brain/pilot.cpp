@@ -45,9 +45,10 @@ constexpr float kEscapeDepth = 4;  // the swim to the takeoff rises to this unde
 constexpr float kEscapeRise_s = 0.3f;
 constexpr float kEscapeGiveUp_s = 3;
 constexpr float kEscapeAfloat_s =
-    2;                           // shot off this long ago and still afloat: it threw him nowhere
-constexpr float kSwimOver = 16;  // (`swimdown`) this near over a node under him: straight down
-constexpr float kSwimRise = 16;  // the next node this much higher: jump held to rise, units
+    2;  // shot off this long ago and still afloat: it threw him nowhere
+constexpr float kEscapeFlown_s = 4;  // no blast keeps him up this long: he floats (hangar1), s
+constexpr float kSwimOver = 16;      // (`swimdown`) this near over a node under him: straight down
+constexpr float kSwimRise = 16;      // the next node this much higher: jump held to rise, units
 // A script's keys are pressed in full only with the view within ~14 degrees of the way (the cos).
 constexpr double kScriptFacing = 0.97;
 // A ladder is climbed looking this far up (the move climbs at 15 or more), degrees.
@@ -298,7 +299,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
   p.shot_pitch = 0;
   p.shot_in_s = 0;
   p.brink_free = p.off_jump = p.no_jump = false;
-  p.walk_air = false;
+  p.walk_air = p.lift_braked = false;
   p.curve_keys_last = p.curve_keys;
   p.curve_keys = kNoCurveKeys;
   if (p.gap_flight && !s.onground) p.gap_aloft = true;
@@ -930,9 +931,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         because = "a ladder: no higher, plan again";
       }
     } else if (l.escape >= 0 && static_cast<size_t>(l.escape) < g.escapes.size() && p.airborne &&
-               (s.onground || (s.waterlevel >= 2 && t - p.escape_shot_s > kEscapeAfloat_s))) {
+               (s.onground || (s.waterlevel >= 2 && t - p.escape_shot_s > kEscapeAfloat_s) ||
+                t - p.escape_shot_s > kEscapeFlown_s)) {
       // Out of a pit, landed off the ledge's node (passed() takes it on it): out of the liquid,
-      // or fallen back into it (missed: twice, never planned again).
+      // or fallen back into it (missed: twice, never planned again), if only to the waist.
       const bool out = landed_out(p, s);
       if (out) {
         p.stats.escapes_out++;
@@ -1739,7 +1741,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         if (across(s.origin, B) < v * kLiftStop_s + (rim ? kRimStopPad : kLiftStopPad)) {
           w.forward = 0;
           w.side = 0;
-          lift_brake = true;
+          lift_brake = p.lift_braked = true;
         }
       }
       bool drop_home = false;
@@ -1749,6 +1751,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                     fly_home(g.move, p, s, B, w);
         p.walk_air = !drop_home;
         p.walk_air_yaw = yaw_at(s.origin, target);
+        if (p.walk_air) steer_off_harm(p, s, target, w);
       }
       because = drop_home                 ? "falling: the keys bringing the landing onto the target"
                 : lift_brake              ? "a lift not there ahead: braking short of it"

@@ -71,15 +71,17 @@ bool nav_harm_near(const NavGraph& g, Vec3f p, float reach) {
   return false;
 }
 
-bool nav_harm_floor(const NavGraph& g, Vec3f p) {
+int32_t nav_floor_node(const NavGraph& g, Vec3f p) {
   constexpr float kHigh = 45;  // up or down from the node, units
-  if (g.harm.size() != g.nodes.size() || g.set.spacing <= 0 || g.cols == 0) return false;
+  if (g.set.spacing <= 0 || g.cols == 0) return -1;
   const auto ci = static_cast<int32_t>((p.x - g.lo.x) / g.set.spacing);
   const auto cj = static_cast<int32_t>((p.y - g.lo.y) / g.set.spacing);
-  float best = g.set.spacing;
-  bool harm = false;
-  for (int32_t i = std::max(ci - 1, 0); i <= std::min(ci + 1, g.cols - 1); i++) {
-    for (int32_t j = std::max(cj - 1, 0); j <= std::min(cj + 1, g.rows - 1); j++) {
+  // Two cells round: a pit's floor by its walls and slopes has no node of its own near (mine4's
+  // shaft, the next 40 off, was run off its edge as if it were none).
+  float best = 2 * g.set.spacing;
+  int32_t node = -1;
+  for (int32_t i = std::max(ci - 2, 0); i <= std::min(ci + 2, g.cols - 1); i++) {
+    for (int32_t j = std::max(cj - 2, 0); j <= std::min(cj + 2, g.rows - 1); j++) {
       const size_t c =
           static_cast<size_t>(i) * static_cast<size_t>(g.rows) + static_cast<size_t>(j);
       for (int32_t k = 0; k < g.col_n[c]; k++) {
@@ -88,11 +90,17 @@ bool nav_harm_floor(const NavGraph& g, Vec3f p) {
         const float off = across(o, p);
         if (std::fabs(o.z - p.z) > kHigh || off > best || g.nodes[n].swim) continue;
         best = off;
-        harm = g.harm[n] != 0;
+        node = static_cast<int32_t>(n);
       }
     }
   }
-  return harm;
+  return node;
+}
+
+bool nav_harm_floor(const NavGraph& g, Vec3f p) {
+  if (g.harm.size() != g.nodes.size()) return false;
+  const int32_t n = nav_floor_node(g, p);
+  return n >= 0 && g.harm[static_cast<size_t>(n)] != 0;
 }
 
 int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm) {

@@ -212,6 +212,9 @@ bool round_the_wall(const PilotSense& s, Vec3f A, Vec3f B, Vec3f& aim);
 // that lands there less the one he has, in `w`. False where it is no such flight (no harm or deep
 // fall under it, an air that caps the wish, never down to `B`'s height).
 bool fly_home(const MoveSettings& move, Pilot& p, const PilotSense& s, Vec3f B, Want& w);
+// A walk's flight (off a ramp, down a step) beside harm, where the air's keys push: the keys, in
+// `w`, toward the run at `target` less the velocity he has, so what carries him sideways is braked.
+void steer_off_harm(const Pilot& p, const PilotSense& s, Vec3f target, Want& w);
 // (`airhome`) The same in Quake's air, whose cap on the wish leaves a flight's speed to be taken
 // off but not added to: a jump that would come down past `B`, off the floor it stands on, braked
 // with the keys against it until it no longer does (pilot_rim.cpp). The keys already on their way

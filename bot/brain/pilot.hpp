@@ -705,7 +705,8 @@ struct Pilot {
   // air's key set toward it).
   bool walk_air = false;
   float walk_air_yaw = 0;
-  float lip_yaw = 0;  // and the heading across to the nearest floor beyond (`lip_crossing`)
+  bool lift_braked = false;  // stands short of a lift not there yet (`PilotSettings::lift_brake`)
+  float lip_yaw = 0;         // and the heading across to the nearest floor beyond (`lip_crossing`)
   // A COPY flying a forecast (`hop_cast`): its own forecasts off, its first landing's jump pressed.
   bool forecasting = false;
   bool brink_free = false;  // this command's keys are a flight the move proved: no brink guard
