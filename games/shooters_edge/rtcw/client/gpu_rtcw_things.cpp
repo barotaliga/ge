@@ -38,6 +38,7 @@
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_guest_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
@@ -152,6 +153,9 @@ class RtcwThings final : public WorldThings {
                    const Figure& fig, const gc::RtcwFigurePose& pose, gc::RtcwPosedFigure* posed);
   bool fits(const Size& more) const;
   void pose_figure(const RtcwSceneFigure& told, int32_t now);
+  void stand_guest(const RtcwSceneFigure& told, const RtcwWornModel& model,
+                   gc::RtcwFigurePose& pose, int32_t now);
+  void add_guests(const ThingsFrame& f, const RtcwScene& scene);
   void add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
                   const gc::RtcwPosedFigure& posed);
   void add_light(const float (&at)[3], const float (&colour)[3], float reach, uint8_t times = 1);
@@ -235,6 +239,14 @@ class RtcwThings final : public WorldThings {
   std::array<int32_t, kRtcwSpiritKinds> spirit_materials_{-1, -1, -1};  // -1: the model's own
   Model lamp_head_, lamp_wreck_, lamp_foot_;                            // a searchlight's
   std::vector<std::pair<const Model*, RtcwSceneModel>> in_hand_;        // the frame's
+  // The older games' monsters of the frame, and how far each is between two of its frames.
+  struct GuestSeen {
+    const RtcwSceneFigure* told;
+    const RtcwWornModel* model;
+    RtcwSceneModel at;
+  };
+  std::vector<GuestSeen> guests_;
+  RtcwGuestPaces paces_;
   std::vector<RtcwWispBody> wisp_bodies_;
   bool night_ = false;  // the frame is seen through the night scope
   struct Find {
@@ -465,6 +477,7 @@ void RtcwThings::read(const ThingsRead& r) {
   worn_.read(r);
   for (const RtcwWornThing& t : worn_.all())
     for (const RtcwWornModel* m : {&t.missile, &t.piece}) model_.take(size_of(m->lod));
+  for (const auto& [name, m] : worn_.guests()) model_.take(size_of(m.lod));
   ThingsRead with_worn = r;
   with_worn.pictures = &worn_.pictures();
   figures_.resize(looks_.size());
@@ -601,6 +614,8 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
     pose.armour = &fig.armour;
     pose.damage = told.damage;
   }
+  if (const RtcwWornModel* guest = worn_.guest(told.guest); told.guest != 0 && guest != nullptr)
+    return stand_guest(told, *guest, pose, now);
   const bool other = stands_in_ != nullptr && told.character == 0;
   if (!other && fallen_.meet(told, pose)) {
     stood_[told.entity] = {told, pose, now};
@@ -667,6 +682,33 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
     for (size_t i = 0; i < 3; ++i) at[i] = told.origin[i] + posed.muzzle[i];
     add_light(at, fire->light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
   }
+}
+
+// An older game's monster in his place: what strikes him is still looked for on his own bones.
+void RtcwThings::stand_guest(const RtcwSceneFigure& told, const RtcwWornModel& model,
+                             gc::RtcwFigurePose& pose, int32_t now) {
+  pose.bare = true;  // it has no hat to lose
+  stood_[told.entity] = {told, pose, now};
+  guests_.emplace_back(&told, &model, paces_.place(told, now));
+  if (told.dead) return;
+  constexpr float kAhead = 20, kUp = 8;
+  RtcwMuzzle& m = muzzles_.emplace_back(RtcwMuzzle{.entity = told.entity});
+  const RtcwSceneModel& at = guests_.back().at;
+  for (size_t i = 0; i < 3; ++i) m.at[i] = at.origin[i] + kAhead * at.axes[0][i];
+  m.at[2] += kUp;
+}
+
+void RtcwThings::add_guests(const ThingsFrame& f, const RtcwScene& scene) {
+  for (const GuestSeen& g : guests_) {
+    const auto first = static_cast<uint32_t>(list_.size());
+    place_model(f, *g.model, g.at);
+    const auto count = static_cast<uint32_t>(list_.size()) - first;
+    if (count > 0) casters_.push_back({first, count, g.told->entity});
+    for (const RtcwFallenSkin& skin : skins_of(*g.told, scene.time_ms))
+      place_model(f, *g.model, g.at, 1, static_cast<int32_t>(skin.material), skin.colour, nullptr,
+                  skin.rise);
+  }
+  paces_.forget(scene.time_ms);
 }
 
 // What a body has in its hands besides its weapon, and what rises from it.
@@ -829,6 +871,12 @@ void RtcwThings::add_fallen(const ThingsFrame& f, const RtcwScene& scene) {
 }
 
 void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
+  if (told.guest_shot != 0)
+    if (const RtcwWornModel* shot = worn_.guest_shot(told.guest_shot); shot != nullptr) {
+      RtcwSceneModel at = told;
+      at.frame = at.before = 0;
+      return place_model(f, *shot, at);
+    }
   if (told.worn != 0)
     if (const RtcwWornThing* worn = worn_.find(wears_, told.worn);
         worn != nullptr && worn->missile.has())
@@ -904,6 +952,7 @@ RtcwWornLineAsk& RtcwThings::ask_line(const RtcwSceneFigure& told, const RtcwWor
 
 // The beams and streaks of the frame, to the first wall or body each meets.
 void RtcwThings::step_lines(const RtcwScene& scene) {
+  rtcw_lay_guest_lines(lines_, scene.guest_lines, scene.time_ms);
   step_rtcw_worn_lines(lines_, scene.bodies, scene.time_ms, dice_,
                        [this](const std::array<float, 3>& from, const std::array<float, 3>& to) {
                          constexpr float kPoint[3] = {0, 0, 0};
@@ -1398,6 +1447,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   muzzles_.clear();
   shooters_.clear();
   in_hand_.clear();
+  guests_.clear();
   air_.begin();
   finds_.clear();
   wisp_bodies_.clear();
@@ -1449,6 +1499,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   list_.casts = casts;
   for (size_t i = 0; i < standing_; ++i)
     add_figure(f, *posed_figures_[i].first, posed_figures_[i].second);
+  add_guests(f, *scene);
   add_fallen(f, *scene);
   for (const RtcwSceneModel& told : scene->models) {
     list_.casts = casts && told.casts;

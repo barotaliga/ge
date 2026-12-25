@@ -23,6 +23,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_noise.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
@@ -31,6 +32,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_guest_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
@@ -682,7 +684,11 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
                                  multi ? std::string() : set.cast_script);
   rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
                       RtcwBotMaps{set.bot_small, set.bot_large},
-                      RtcwRouteCaches{set.route_small, set.route_large});
+                      RtcwRouteCaches{set.route_small, set.route_large},
+                      rtcw_guests_on(set.map_name, set.monsters));
+  // Whoever draws the level reads the models of the monsters it is to hold.
+  for (const RtcwCampaignCast& cast : r.campaign.casts)
+    if (cast.guest != 0) rtcw_file_number(r, kRtcwSpTextModels, gc::rtcw_guest(cast.guest).model);
   if (multi) {
     rtcw_match_stage_opens(r);
     rtcw_match_script_starts(r);
@@ -803,6 +809,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_campaign_frame(r.game, r.campaign);
     press_uses(r);
     land_strikes(r);
+    rtcw_guest_shots(r);
     for (const int32_t slot : std::exchange(r.campaign.bursts, {})) rtcw_burst(r, slot);
     rtcw_rules_run_casts(r);
   } else {
