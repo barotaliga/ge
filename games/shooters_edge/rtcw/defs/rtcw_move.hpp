@@ -132,6 +132,9 @@ struct RtcwMoveKeep {
   int32_t accuracy_show = 0, accuracy_hide = 0;  // single player
   int32_t identify_client = 0;                   // multiplayer
   int32_t block_center_view_time = 0;  // multiplayer, ms: a scoped shot holds the view off-centre
+  // Quake II's fire run in the hands (rtcw_worn_trigger): its frame, 0 when none is under way, and
+  // the shots of the held trigger in a row. Last: what is above is the release's own.
+  int32_t run_frame = 0, run_shots = 0;
 };
 
 // What the body's animation is asked (an animation script, rtcw_anim_play.hpp, answers): an event

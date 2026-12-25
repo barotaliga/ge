@@ -52,6 +52,7 @@
 #include "brush/material.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "gen3/lod_model.hpp"
+#include "shooters_edge/client/item_motion.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_figure.hpp"
@@ -63,7 +64,7 @@ namespace shooters_edge::client {
 struct RtcwWornModel {
   ge::gen3::LodModel lod;  // no levels: its game has none, or the packs lack it
   ge::gen3::ModelLook look;
-  bool glows = false;  // as an item, its light swells and sinks
+  ItemMotion moves;  // as an item: whether it goes round, and its light swells and sinks
   bool has() const { return !lod.levels.empty(); }
 };
 

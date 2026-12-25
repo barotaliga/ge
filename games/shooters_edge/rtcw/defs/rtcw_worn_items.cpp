@@ -50,8 +50,7 @@ struct Game {
   RtcwWornItem light, heavy;
   std::span<const Box> boxes;
   std::string_view box_sound, weapon_sound;
-  float lift = 0;           // its models have their middle this high over the floor
-  bool boxes_turn = false;  // its ammunition goes round as its weapons do
+  float lift = 0;  // its models have their middle this high over the floor
   float (*share)(int32_t tier) = nullptr;
   std::optional<Armour> (*add)(const Armour& had, const RtcwWornItem& piece) = nullptr;
 };
@@ -75,7 +74,6 @@ constexpr RtcwWornItem plate(int32_t tier, int32_t points, std::string_view mode
   i.model = model;
   i.sound = sound;
   i.skin = skin;
-  i.turns = true;
   return i;
 }
 #endif
@@ -233,28 +231,21 @@ std::optional<Armour> arena_adds(const Armour& had, const RtcwWornItem& piece) {
 const Game& arena() {
   constexpr int32_t kTwice = 200;  // the player's most
   static constexpr std::string_view kPlated = "sound/misc/ar2_pkup.wav";
-  static constexpr Game kGame = [] {
-    Game g{
-        .id = "q3",
-        .health = {healing(5, "models/powerups/health/small_cross.md3", "sound/items/s_health.wav",
-                           kTwice),
-                   healing(25, "models/powerups/health/medium_cross.md3",
-                           "sound/items/n_health.wav"),
-                   healing(50, "models/powerups/health/large_cross.md3",
-                           "sound/items/l_health.wav")},
-        .light = plate(1, 50, "models/powerups/armor/armor_yel.md3", kPlated),
-        .heavy = plate(1, 100, "models/powerups/armor/armor_red.md3", kPlated),
-        .boxes = kArenaBoxes,
-        .box_sound = "sound/misc/am_pkup.wav",
-        .weapon_sound = "sound/misc/w_pkup.wav",
-        .lift = 15,
-        .boxes_turn = true,
-        .share = arena_share,
-        .add = arena_adds,
-    };
-    for (RtcwWornItem& i : g.health) i.turns = true;
-    return g;
-  }();
+  static constexpr Game kGame{
+      .id = "q3",
+      .health = {healing(5, "models/powerups/health/small_cross.md3", "sound/items/s_health.wav",
+                         kTwice),
+                 healing(25, "models/powerups/health/medium_cross.md3", "sound/items/n_health.wav"),
+                 healing(50, "models/powerups/health/large_cross.md3", "sound/items/l_health.wav")},
+      .light = plate(1, 50, "models/powerups/armor/armor_yel.md3", kPlated),
+      .heavy = plate(1, 100, "models/powerups/armor/armor_red.md3", kPlated),
+      .boxes = kArenaBoxes,
+      .box_sound = "sound/misc/am_pkup.wav",
+      .weapon_sound = "sound/misc/w_pkup.wav",
+      .lift = 15,
+      .share = arena_share,
+      .add = arena_adds,
+  };
   return kGame;
 }
 #endif
@@ -343,7 +334,6 @@ std::optional<RtcwWornItem> row_of(const Game& g, const RtcwWorn& worn, const Rt
   row.model = weapon ? std::string_view() : large ? of.box->large_model : of.box->model;
   row.sound = weapon ? g.weapon_sound : g.box_sound;
   row.lift = g.lift;
-  row.turns = weapon || g.boxes_turn;
   return row;
 }
 

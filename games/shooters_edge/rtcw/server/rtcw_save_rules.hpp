@@ -83,8 +83,16 @@ void describe(Io& io, RtcwGame& v) {
   }
 }
 
-RTCW_SAVED(RtcwSeat, state, info, name, team, ping, keep, last, recoil, tireless, recoil_until,
-           hint_due, kick_until);
+template <class Io>
+void describe(Io& io, RtcwSeat& v) {
+  auto& [state, info, name, team, ping, keep, last, recoil, tireless, recoil_until, hint_due,
+         kick_until, strike_due, strike_weapon] = v;
+  ge::classic::save_all(io, state, info, name, team, ping, keep, last, recoil, tireless,
+                        recoil_until, hint_due, kick_until);
+  io.since(2, strike_due, 0);
+  io.since(2, strike_weapon, 0);
+}
+
 RTCW_SAVED(RtcwCamera, entity, at);
 RTCW_SAVED(RtcwDoorPart, entity, lead, next, swings, toggle, crusher, no_flip, stays_open,
            always_heard, manner, state, shut, open, axis, degrees, open_ms, shut_ms, wait_ms, key,

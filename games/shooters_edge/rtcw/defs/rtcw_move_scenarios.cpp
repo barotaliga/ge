@@ -10,6 +10,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -218,7 +219,7 @@ struct Rec {
     stepper.step(stepper.ctx, ps, keep, m, world, rules);
     last = c;
     hash = fold(hash, &ps, sizeof ps);
-    hash = fold(hash, &keep, sizeof keep);
+    hash = fold(hash, &keep, offsetof(RtcwMoveKeep, run_frame));
     hash = fold(hash, &m.touch_count, sizeof m.touch_count);
     hash = fold(hash, m.touch, sizeof(int32_t) * static_cast<size_t>(m.touch_count & 31));
     const uint32_t outs[9] = {bits(m.mins.x),

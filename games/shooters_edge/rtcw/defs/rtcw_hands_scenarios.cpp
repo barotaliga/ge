@@ -7,6 +7,7 @@
 // ge:test tests/rtcw_hands_test.cpp
 #include "shooters_edge/rtcw/defs/rtcw_hands_scenarios.hpp"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -151,7 +152,7 @@ struct Rec {
     ps.command_time = c.server_time;
     last = c;
     hash = fold(hash, &ps, sizeof ps);
-    hash = fold(hash, &keep, sizeof keep);
+    hash = fold(hash, &keep, offsetof(RtcwMoveKeep, run_frame));
     lined = false;
     if (frame % every == 0) line();
     ++frame;

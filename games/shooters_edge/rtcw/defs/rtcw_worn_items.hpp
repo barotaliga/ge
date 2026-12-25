@@ -58,9 +58,8 @@ struct RtcwWornItem {
   int32_t most = 0;        // the rounds of it that are carried
   std::string_view model;  // empty: it looks like the weapon that is worn, or like itself
   std::string_view sound;
-  int32_t skin = 0;    // which of the model's pictures
-  float lift = 0;      // how far its middle stands over the floor
-  bool turns = false;  // round and round
+  int32_t skin = 0;  // which of the model's pictures
+  float lift = 0;    // how far its middle stands over the floor
 };
 
 // What the release's item `row` is while `worn` is; null: itself.

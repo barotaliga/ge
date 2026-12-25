@@ -50,6 +50,7 @@
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
+#include "shooters_edge/rtcw/server/rtcw_worn_shots.hpp"
 
 namespace shooters_edge::server {
 
@@ -819,6 +820,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   } else {
     rtcw_match_script_frame(r);
   }
+  rtcw_worn_frame(r);
   rtcw_missiles_frame(r);
   r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);

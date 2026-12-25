@@ -287,7 +287,8 @@ struct Hands {
     }
     body(kRtcwBodyDropWeapon, false, false);
     ps.weapon_state = then_reload ? kRtcwSpHandsDroppingToReload : kRtcwSpHandsDropping;
-    ps.weapon_time += change_time(from, other_mode, false);
+    ps.weapon_time +=
+        rtcw_worn_change_ms(m.worn, from, false, change_time(from, other_mode, false));
   }
 
   void finish_change() const {
@@ -303,7 +304,7 @@ struct Hands {
     }
     if (from == to) return;
     const bool other_mode = to == rtcw_sp_weapon_alternate(from);
-    ps.weapon_time += change_time(to, other_mode, true);
+    ps.weapon_time += rtcw_worn_change_ms(m.worn, to, true, change_time(to, other_mode, true));
     if (anim.condition != nullptr) anim.condition(anim.ctx, ps.client, kRtcwCondWeapons, to);
     body(kRtcwBodyRaiseWeapon, false, false);
     start(other_mode ? kRtcwHandsAltTo : kRtcwHandsRaise);
@@ -536,6 +537,8 @@ void rtcw_hands_step_sp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   const RtcwWornArm* worn =
       (ps.entity_flags & kEfZooming) != 0 ? nullptr : rtcw_worn_arm(m.worn, ps.weapon);
 
+  if (worn == nullptr || worn->run < 0) keep.run_frame = 0;
+
   // The clocks.
   if (keep.venom_time > 0) keep.venom_time -= msec;
   h.cool(float(msec * 0.001));
@@ -563,7 +566,8 @@ void rtcw_hands_step_sp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   // A change of weapon begins when the hands are free; a reload when one is due.
   const bool firing =
       ps.weapon_state == kRtcwSpHandsFiring || ps.weapon_state == kRtcwSpHandsFiringAlt;
-  if ((ps.weapon_time <= 0 || (!firing && ps.weapon_delay <= 0)) && ps.weapon != m.cmd.weapon)
+  if ((ps.weapon_time <= 0 || (!firing && ps.weapon_delay <= 0)) && keep.run_frame == 0 &&
+      ps.weapon != m.cmd.weapon)
     h.begin_change(ps.weapon, m.cmd.weapon, false);
   if (worn == nullptr) h.consider_reload(ps.weapon);
   if (ps.weapon_time > 0 || ps.weapon_delay > 0) return;

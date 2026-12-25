@@ -69,11 +69,23 @@ RTCW_SAVED(RtcwPlayerState, command_time, move_type, bob_cycle, move_flags, move
            holdable, ammo, ammo_clip);
 RTCW_SAVED(RtcwCommand, server_time, angles, buttons, weapon_buttons, weapon, holdable,
            forward_move, right_move, up_move, kick, client_damage, class_setup, identify_client);
-RTCW_SAVED(RtcwMoveKeep, old_event_sequence, external_event, external_event_parm,
-           external_event_time, item, holding, ping, move_frame_count, entity_event_sequence,
-           sprint_exert_time, jump_time, weapon_anim_timer, released_fire, aim_spread_float,
-           last_fire_time, quick_grenade_time, lean_stop_time, weapon_heats, venom_time,
-           accuracy_show, accuracy_hide, identify_client, block_center_view_time);
+
+template <class Io>
+void describe(Io& io, RtcwMoveKeep& v) {
+  auto& [old_event_sequence, external_event, external_event_parm, external_event_time, item,
+         holding, ping, move_frame_count, entity_event_sequence, sprint_exert_time, jump_time,
+         weapon_anim_timer, released_fire, aim_spread_float, last_fire_time, quick_grenade_time,
+         lean_stop_time, weapon_heats, venom_time, accuracy_show, accuracy_hide, identify_client,
+         block_center_view_time, run_frame, run_shots] = v;
+  save_all(io, old_event_sequence, external_event, external_event_parm, external_event_time, item,
+           holding, ping, move_frame_count, entity_event_sequence, sprint_exert_time, jump_time,
+           weapon_anim_timer, released_fire, aim_spread_float, last_fire_time, quick_grenade_time,
+           lean_stop_time, weapon_heats, venom_time, accuracy_show, accuracy_hide, identify_client,
+           block_center_view_time);
+  io.since(2, run_frame, 0);
+  io.since(2, run_shots, 0);
+}
+
 RTCW_SAVED(RtcwAnimNow, value);
 RTCW_SAVED(RtcwHeadClock, frame, old_frame, frame_ms, old_frame_ms, voice_sum, voice_steps,
            blink_ms);
