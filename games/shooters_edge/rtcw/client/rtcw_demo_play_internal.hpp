@@ -95,7 +95,7 @@ struct Play final : DemoModuleState {
   bool book_due = false;
   std::array<Seen, gc::kRtcwMaxEntities> seen;
   std::bitset<kClients> torn;  // the players blown apart in this snapshot
-  bool own_read = false;  // `own_events` holds a state's count
+  bool own_read = false;       // `own_events` holds a state's count
   int32_t own_client = -1;
   ge::gen3::OwnEvents own_events;  // his own, each heard once: ahead, or as the snapshots tell
   int32_t damage_event = 0;
