@@ -81,6 +81,8 @@ constexpr PresetRow kRows[] = {
     // The rooms lit by the map's own lamps as they burn, where that suits the game.
     {"r_living",           "0      -1     -1     -1     -1     -1     -1     -1     -1     -1     -1"},
     {"r_light_accents",    "0      1      1      1      1      1      1      1      1      1      1"},
+    // Lamps of our own where the map's lights are unseen.
+    {"r_lamps",            "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_enhance",         "1      1      1      1      1      1      1      1      1      1      1"},
     // The enhanced pack: from 1.
     {"r_textures_upscale",        "0      1      1      1      1      1      1      1      1      1      1"},
