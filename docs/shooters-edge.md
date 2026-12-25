@@ -1537,6 +1537,10 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    Its players show without one (`client/demo_players.hpp`, `livemap/pawn.hpp`), and its client
    module's `sample_recording` proves it: `shooters_edge_live_map_games_test` fails for a game
    without one, or whose players do not show ([demos](porting/demos.md) step 7).
+17. **Its action replays and autotrack**: its events read off the match's state, when each big
+   moment began, what it is worth to see twice and to have the camera on, and a live recording it
+   can seek ([demos](porting/demos.md) § Action replays and autotrack). Planned from the first
+   recording it reads: each point there is hard to add under a finished scan.
 
 ## Licensing and the clean room
 

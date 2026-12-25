@@ -1,5 +1,5 @@
 // AN ACTION REPLAY: one moment of a match (highlights.hpp) shown again as television does it
-// (docs/replays.md § Action replays in a live match). It opens where the moment's story began, runs
+// (docs/replays.md § Action replays). It opens where the moment's story began, runs
 // at the match's own pace, slows down round each of its beats (a kill, a launch), and skips the
 // dull stretch between two beats far apart, so a run of kills is a chain of kills.
 //
@@ -30,7 +30,7 @@ struct ReplayPolicy {
   double gap_s = 5;          // beats further apart than this have the stretch between them cut
   double cut_lead_s = 2;     // what is kept of it before the later beat
   double cut_hold_s = 1;     // and after the earlier one
-  double most_s = 20;        // the longest replay, s of watching; 0: no limit
+  double most_s = 12;        // the longest replay, s of watching; 0: no limit
 };
 
 struct ReplayPart {

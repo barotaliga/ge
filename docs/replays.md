@@ -143,7 +143,7 @@ one. A `HighlightKind` a kind gives its label, its colour on the bar, its window
 the moment and after it a clip or a jump takes) and the scale its weight is scored by.
 
 THE ENGINE'S HALF (`finish_highlights`): a highlight of a kind with no row is refused and counted;
-each is scored and windowed inside the run, from before its story began (§ Action replays in a live match); a subject's alone are kept when asked (the tracked
+each is scored and windowed inside the run, from before its story began (§ Action replays); a subject's alone are kept when asked (the tracked
 player's); one subject's highlights within `merge_s` of each other are ONE moment ("air kill +
 streak"), its kinds best first and its score their sum; the best `most` are kept; the list is in
 time order. `next_highlight` is the jump key (the next window's opening, or the last before);
@@ -168,11 +168,13 @@ before its window are read and not drawn, and a `.gif` file is an animated GIF o
 `engine/lab/gif.hpp`, which needs no encoder. The `se-highlights` lab pictures every player's bar,
 the watched player's view at each of his moments, and his first highlight cut as a GIF and a WebM.
 
-## Action replays in a live match (M146)
+## Action replays (M146)
 
-A match watched live is a recording that grows (`docs/tv.md` § A recording that grows), so a watcher
-can go back in it, and its big moments can be shown again while it goes on, as television does. The
-engine does all of it that is the same in every game; a new game adds its facts and its rules.
+The big moments of a match are shown again in slow motion, as television does: by themselves and by
+hand, in a match watched live and in a recording. A match watched live is a recording that grows
+(`docs/tv.md` § A recording that grows), so a watcher can also pause it, go back in it and return to
+live. The engine does all of it that is the same in every game; a new game adds its facts and its
+rules (`docs/porting/demos.md` § Action replays and autotrack).
 
 - **The moments as they come** (`engine/replay/moment_feed.hpp`, `MomentFeed<Event>`): the game adds
   the events its scan reads off the newest bytes, and the rules it finds a finished recording's
@@ -182,29 +184,43 @@ engine does all of it that is the same in every game; a new game adds its facts 
   STORY began, which the rule names: the shot that threw a victim into the air, the first kill of a
   run. Its beats are the instants worth slowing down for: each kill of the run. Bars, jumps and clips
   of a finished recording open there too.
+- **One list of moments, two weights a kind** (`HighlightKind::replay`, `track`): what it is worth to
+  see again, and what it is worth to have the camera on while it happens. A run of kills pulls the
+  camera while it builds; an air gib is worth a replay even when the camera was on it. `track_pull`
+  says whom the camera is wanted on and how much, and a recording's moments are known before they
+  open, so the camera is there in time.
 - **The replay** (`engine/replay/action_replay.hpp`, `plan_replay`): the window at the match's own
-  pace, slowed to 0.35 round each beat, the stretch between beats more than 5 s apart cut, 20 s of
-  watching at most (a longer one loses its start).
-- **The watcher** (`engine/replay/live_view.hpp`, `live_step`): live, behind or in a replay. The keys,
-  bar and words of a finished recording pause, skip, slow and hop; B or the bar's button goes back to
-  live, and so does a jump to the newest moment or catching up at more than the match's pace. R
-  shows the last moment again. Whatever the watcher does ends a replay under way.
-- **When one plays by itself**: live, `demo_replays` on, 2.5 s on screen since the last action with
-  nothing newer received, the moment on screen already and under a minute old, 15 s since the last
-  replay. The best goes first; one already shown is not shown again. A match that is never quiet has
-  none.
+  pace, slowed to 0.35 round each beat, the stretch between beats more than 5 s apart cut, 12 s of
+  watching at most (a longer one loses its start and keeps the moment itself).
+- **The watcher** (`engine/replay/live_view.hpp`): at home, behind live, or in a replay. The keys, bar
+  and words of a finished recording pause, skip, slow and hop. S skips the replay on, R shows the last
+  moment again, a pause holds a replay and a jump ends it. In a live match B or the bar's button goes
+  back to live, and so does a jump to the newest moment or catching up at more than the match's pace.
 
-THE GAME'S HALF: its events and rules; a recording it can seek apart from the scan at the newest
-bytes; the time of the last thing worth watching live (`last_action_s`) and when no replay may start
-(`hold`: a scoreboard, a menu); then, each frame, the plan done in order: the seek, its own live pace
-or `play_s` of the recording, the camera on `follow`. It draws the tag (`draw_replay_tag`) and the
-bar with its live button (`ui::play_bar_add_live`).
+| | A live match (`live_step`) | A recording (`recording_step`) |
+| --- | --- | --- |
+| Meanwhile | the match goes on: what happens during a replay is not seen | the match waits, and goes on where it stopped |
+| Starts | 2.5 s on screen since the last action, nothing newer received | the same, or 8 s after the moment when the match finds no quiet |
+| Cut short | by a new moment worth as much, in time to see it live | never |
+| Never of | a moment not yet on screen, or over a minute old | a moment not played through since the last jump |
+
+In both a moment plays by itself once at most and 15 s after the last replay, the one worth most
+first, and only with `demo_replays` on and the picture at the match's own pace.
+
+THE GAME'S HALF: its events, rules and weights; a recording it can seek (a live one apart from the
+scan at the newest bytes); the time of the last thing worth watching as it happens (`last_action_s`)
+and when no replay may start (`hold`: a scoreboard, a menu, a benchmark, a film); then, each frame,
+the plan done in order: the seek, its own pace or step (`home`) or `play_s` of the recording, the
+camera on `follow`. It draws the tag (`draw_replay_tag`) and, live, the bar with its button
+(`ui::play_bar_add_live`).
 
 | Setting or word | What |
 | --- | --- |
 | `demo_replays` | 1: big moments replay by themselves; 0: only when asked for |
 | `demo_replay_speed` | The pace at the moment itself, 0.35 |
+| `demo_replay_length` | The longest a replay may run, 12 s; 0: no limit |
 | `demo_replay` | The last moment again (R) |
+| `demo_replay_skip` | Skips the replay on (S) |
 | `demo_live` | Back to live (B) |
 
 ## Video with sound (M23d)

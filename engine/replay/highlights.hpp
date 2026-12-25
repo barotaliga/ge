@@ -32,6 +32,7 @@
 // ge:keywords highlight-kind highlight-rule finish_highlights run_highlight_rules next_highlight
 // ge:keywords highlight_marks highlight_at merge window lead hold score subject markers
 // ge:keywords play-bar demo since beats story grow
+// ge:keywords autotrack track_pull camera weight
 // ge:skill replay
 // ge:test tests/replay_highlights_test.cpp
 #pragma once
@@ -56,6 +57,10 @@ struct HighlightKind {
   double hold_s = 2;    // and closes this long after it
   double scale = 1;     // a highlight's score is its weight times this
   double grow_s = 0;    // a live moment may still grow this long after its time (a run of kills)
+  // What the kind is worth to the two that choose by moments, times its score: to be shown again
+  // (action replays, live_view.hpp; 0: never by itself), and to have the camera on (`track_pull`).
+  double replay = 1;
+  double track = 1;
 };
 
 struct Highlight {
@@ -72,6 +77,8 @@ struct Highlight {
   std::vector<std::string> kinds;
   double from_s = 0, to_s = 0;  // the window
   double score = 0;
+  double replay_worth = 0, track_worth = 0;  // the score by each of its kinds' two weights
+  double until_s = 0;                        // the camera is wanted till here: it may still grow
 };
 
 // What a rule adds for a moment (its kind is set from the rule's).
@@ -131,6 +138,16 @@ const HighlightKind* kind_of(std::span<const HighlightKind> kinds, const std::st
 // before it (dir < 0), one opening within `slop_s` of `t_s` skipped so that a press after a jump
 // to a window's opening goes on to the next; -1 when none. A player seeks to its `from_s`.
 int next_highlight(std::span<const Highlight> list, double t_s, int dir, double slop_s = 0.5);
+
+// Who the camera is wanted on at `t_s`: the subject of the moment under way, or opening within
+// `ahead_s`, that is worth most to have it on. A recording's moments are known before they open, so
+// `ahead_s` puts the camera there in time; a live match's are known as they build. A game adds
+// `pull` to what its own choice of camera says for that player. `subject` -1: nobody.
+struct TrackPull {
+  int32_t subject = -1;
+  double pull = 0;
+};
+TrackPull track_pull(std::span<const Highlight> list, double t_s, double ahead_s = 0);
 
 // The highlights as the director's marks at `hz` steps a second: each at its moment, its kind the
 // best one, its weight its score.

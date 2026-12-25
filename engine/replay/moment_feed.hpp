@@ -1,5 +1,5 @@
 // THE MOMENTS OF A MATCH STILL BEING PLAYED: a game's highlight rules (highlights.hpp) kept up with
-// a recording that grows (docs/replays.md § Action replays in a live match).
+// a recording that grows (docs/replays.md § Action replays).
 //
 // A recording that is over is scanned once and its highlights stand. A live one is scanned as it
 // comes: the game adds each event its scan reads off the newest bytes (`add`), says how far the

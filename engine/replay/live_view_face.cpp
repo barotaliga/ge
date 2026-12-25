@@ -1,4 +1,4 @@
-// What a watcher of a live match types, presses and sees (live_view.hpp): the two keys, the words
+// What a watcher of a live match types, presses and sees (live_view.hpp): the keys, the words
 // and settings, and the tag over a replay.
 //
 // ge:summary The live view's keys, console words and settings, and the REPLAY tag
@@ -12,10 +12,18 @@
 
 namespace ge::replay {
 
-bool press_live_key(ViewerFace& face, uint16_t usage, double length_s, double now) {
-  constexpr uint16_t kB = 5, kR = 21;
-  if (usage != kB && usage != kR) return press_key(face, usage, length_s, now);
-  (usage == kB ? face.asks.live : face.asks.replay) = true;
+bool press_live_key(const LiveView& view, ViewerFace& face, bool live, uint16_t usage,
+                    double length_s, double now) {
+  constexpr uint16_t kB = 5, kR = 21, kS = 22;
+  if (usage == kS && view.mode == LiveMode::replay) {
+    face.asks.leave = true;
+  } else if (usage == kR) {
+    face.asks.replay = true;
+  } else if (usage == kB && live) {
+    face.asks.live = true;
+  } else {
+    return press_key(face, usage, length_s, now);
+  }
   linger(face, now);
   return true;
 }
@@ -24,22 +32,25 @@ void add_live_words(console::Console& con, LiveView& view, ViewerFace& face) {
   using Args = console::Args;
   con.add_command("demo_live", "demo_live: Goes back to live in a match you watch live.",
                   [&face](console::Console&, const Args&) { face.asks.live = true; });
-  con.add_command("demo_replay", "demo_replay: Shows the last big moment of a live match again.",
+  con.add_command("demo_replay", "demo_replay: Shows the last big moment again.",
                   [&face, &view](console::Console& c, const Args&) {
                     if (!view.latest) c.print("Nothing to replay yet.");
                     face.asks.replay = view.latest.has_value();
                   });
-  con.cvars().bind({.name = "demo_replays",
-                    .fallback = "1",
-                    .flags = console::kArchive,
-                    .help = "Big moments of a match you watch live are shown again in slow motion "
-                            "when the match is quiet.",
-                    .kind = console::CvarKind::boolean,
-                    .min = 0,
-                    .max = 1,
-                    .values = "0: only when you ask for one; 1: by themselves too (the default)",
-                    .related = "demo_replay demo_replay_speed demo_live"},
-                   &view.settings.replays);
+  con.add_command("demo_replay_skip", "demo_replay_skip: Skips the action replay on the screen.",
+                  [&face](console::Console&, const Args&) { face.asks.leave = true; });
+  con.cvars().bind(
+      {.name = "demo_replays",
+       .fallback = "1",
+       .flags = console::kArchive,
+       .help = "Big moments of a match you watch, live or recorded, are shown again in "
+               "slow motion when the match is quiet.",
+       .kind = console::CvarKind::boolean,
+       .min = 0,
+       .max = 1,
+       .values = "0: only when you ask for one; 1: by themselves too (the default)",
+       .related = "demo_replay demo_replay_skip demo_replay_length demo_replay_speed"},
+      &view.settings.replays);
   con.cvars().bind({.name = "demo_replay_speed",
                     .fallback = "0.35",
                     .flags = console::kArchive,
@@ -49,8 +60,20 @@ void add_live_words(console::Console& con, LiveView& view, ViewerFace& face) {
                     .min = 0.1,
                     .max = 1,
                     .values = "0.1 very slow; 0.35 the default; 1 no slow motion",
-                    .related = "demo_replays demo_replay"},
+                    .related = "demo_replays demo_replay_length"},
                    &view.settings.replay.slow_rate);
+  con.cvars().bind(
+      {.name = "demo_replay_length",
+       .fallback = "12",
+       .flags = console::kArchive,
+       .help = "The longest an action replay stays on the screen, in seconds. A longer "
+               "one starts later and still ends with its big moment.",
+       .kind = console::CvarKind::number,
+       .min = 0,
+       .max = 60,
+       .values = "0: no limit; 12 the default",
+       .related = "demo_replays demo_replay_speed"},
+      &view.settings.replay.most_s);
 }
 
 void draw_replay_tag(ui::DrawList& list, const LiveView& view, std::string_view words, float x,

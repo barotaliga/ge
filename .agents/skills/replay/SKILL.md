@@ -21,7 +21,7 @@ stepped again through the game's own `Run`, never a recording of positions or pi
 | `replay/highlights.hpp/.cpp` | Highlights: a game's rules (`HighlightRule<Event>`) over its own events, finished by the engine (scored, windowed, one subject's, merged, best of, time order); the jump to the next; the director's marks |
 | `replay/moment_feed.hpp/.cpp` | A live match's highlights: the game's rules run again as events come, each moment handed out once it is settled |
 | `replay/action_replay.hpp/.cpp` | An action replay: a moment as parts, slow round its beats, far beats' gap cut; the head that plays them |
-| `replay/live_view.hpp/.cpp`, `live_view_face.cpp` | A live match watched with a way back: live, behind, replay; the next automatic replay; keys, words, the tag |
+| `replay/live_view.hpp/.cpp`, `live_view_face.cpp` | Action replays over a live match (`live_step`: pause, rewind, back to live) and a recording (`recording_step`: it waits); the next automatic replay; keys, words, the tag |
 | `ui/play_bar.hpp/.cpp` | The play bar: a seek bar with highlight markers, playhead, tooltip, clock, speed; the pointer's drag and release; drawn into a draw list |
 | `replay/live.hpp/.cpp` | The live run: a session that keeps keyframes and marks; the instant replay lent the live keeper and handed back |
 | `capture/ebml.hpp/.cpp`, `capture/matroska.hpp/.cpp` | The muxer: EBML elements; a Matroska / WebM file of a video and an audio track, clusters cut at keyframes, the seek head, cues and duration patched on close |

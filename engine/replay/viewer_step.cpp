@@ -71,7 +71,7 @@ constexpr std::array<FoldStage, 4> kStages{fold_share, fold_finish, fold_skip, f
 
 StepPlan plan_step(ViewerFace& face, const StepFacts& facts) {
   StepPlan plan;
-  face.asks.live = face.asks.replay = false;
+  face.asks.live = face.asks.replay = face.asks.leave = false;
   Fold fold{face.asks, facts, plan, std::max(facts.times.scanned_s, facts.times.played_s)};
   for (const FoldStage stage : kStages) stage(fold);
   const double asked = std::exchange(face.asks.seek_s, -1.0);
