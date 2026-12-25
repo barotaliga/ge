@@ -11,6 +11,7 @@
 #include "shooters_edge/classic/lent_deaths.hpp"
 
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
+#include "shooters_edge/q2/server/q2_round_host.hpp"
 
 namespace shooters_edge::server {
 
@@ -467,24 +468,10 @@ void fight_print(Q2Server& s, int slot, const std::string& text, int level) {
 
 void fight_monster_bullet(Q2Server& s, int from, sh::Vec3f start, sh::Vec3f end, int damage,
                           int kick, int cause) {
-  Line l = shoot_line(s, start, end, 0, from);
-  sh::Vec3f wet_from;
-  const bool wet =
-      wet_course(s, start, end, gc::kQ2BulletSpreadH, gc::kQ2BulletSpreadV, 0, from, l, wet_from);
   sh::Vec3f dir = end - start;
   sh::normalize(dir);
-  if (l.player >= 0) {
-    const FightBlowFrom by(s, from);
-    hurt(s, l.player, -1, dir, damage, kick, false, cause);
-    effect(s, "te_blood", l.end, l.normal);
-  } else if (l.fraction < 1 && !l.sky) {
-    if (l.mover >= 0 && monster_index(s, l.mover) >= 0)
-      monster_damage(s, l.mover, -2 - from, damage, dir, false, &l.end);
-    else
-      map_damage(s, l.mover, -1, damage);
-    effect(s, "te_gunshot", l.end, l.normal);
-  }
-  if (wet) wet_bubbles(s, wet_from, l.end);
+  MonsterRound round(s, from, damage, kick, cause);
+  gc::q2_round_to(round, start, end, dir, gc::kQ2BulletSpreadH, gc::kQ2BulletSpreadV);
 }
 
 void fight_monster_launch(Q2Server& s, int from, SqShot kind, sh::Vec3f start, sh::Vec3f dir,

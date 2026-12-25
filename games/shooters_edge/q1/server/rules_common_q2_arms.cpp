@@ -39,6 +39,7 @@
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_hand.hpp"
+#include "shooters_edge/q2/defs/q2_shots.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/q1/server/rules_campaign_q2.hpp"
@@ -173,45 +174,137 @@ Vec3 muzzle(A& q, int32_t e, float forward, float right) {
          q.v_right() * right;
 }
 
-// A line shot from `start` along `dir`, spread `h` across and `v` up at its reach: a blow on
-// what it hits (given to `met` when the shot's pellets are told together), else a puff (`puff`)
-// where it lands, never on the sky.
-void line_shot(A& q, Vec3 start, Vec3 dir, Vec3 right, Vec3 up, float h, float v, float points,
-               float kick, int a, int puff, PelletsMet* met = nullptr) {
-  const int32_t me = q.self();
-  // Nothing shoots from inside a wall: the eye to the muzzle first.
-  q.traceline(eye(q, me), start, 0, me);
-  if (q.gf(q.L.g.trace_fraction) < 1) start = q.gv(q.L.g.trace_endpos) - dir;
-  const float r = crandom(q) * h, u = crandom(q) * v;
-  const Vec3 end = start + dir * gc::kQ2ShotRange + right * r + up * u;
-  q.traceline(start, end, 0, me);
-  if (q.gf(q.L.g.trace_fraction) >= 1) return;
-  const int32_t ent = q.gi(q.L.g.trace_ent);
-  const Vec3 at = q.gv(q.L.g.trace_endpos);
-  const Vec3 normal = q.gv(q.L.g.trace_plane_normal);
-  if (q.f(ent, q.L.f.takedamage) != 0) {
-    effect_at(q, idx(gc::kQ2HitBlood), at, normal);
-    if (met != nullptr)
-      met->add(ent);
-    else
-      hit(q, ent, me, me, points, kick, a, false);
-    return;
-  }
-  if (q.pointcontents(at + dir * 2) == kContentSky) return;
-#if defined(SE_RULES_CAMPAIGN)
-  sq_note_impact(q, me, at);  // Quake II's monsters may hear where it landed
-#endif
-  effect_at(q, puff, at, normal);
-}
+using Axes = gc::Q2Axes<Vec3>;
+using Barrel = gc::Q2Barrel<Vec3>;
 
-void pellets(A& q, Vec3 dir, Vec3 right, Vec3 up, int count, float h, float v, int a, float kick,
-             PelletsMet& met) {
-  const int32_t me = q.self();
-  const Vec3 start = muzzle(q, me, arm(a).forward, arm(a).right);
-  for (int i = 0; i < count; i++)
-    line_shot(q, start, dir, right, up, h, v, static_cast<float>(hit_points(q, a)), kick, a,
-              idx(gc::kQ2HitPellet), &met);
-}
+// The view's axes as the engine holds them.
+Axes view_axes(A& q) { return {q.v_forward(), q.v_right(), q.v_up()}; }
+
+// THESE RULES' WORLD AS A HOST OF QUAKE II'S SHOTS (q2/defs/q2_shots.hpp): weapon `a` fired by
+// `self`. Its pellets are gathered by the body they met (`pellets`) and given at the shot's end.
+struct Rounds {
+  A& q;
+  int a;
+  float kick;
+  bool pellets;
+  Axes aim;
+  int32_t skip = q.self();
+  PelletsMet bodies{};
+
+  struct Met {
+    float fraction = 1;
+    int32_t ent = 0;
+    Vec3 end, normal;
+  };
+
+  Met line(Vec3 from, Vec3 to) const {
+    q.traceline(from, to, 0, skip);
+    return {q.gf(q.L.g.trace_fraction), q.gi(q.L.g.trace_ent), q.gv(q.L.g.trace_endpos),
+            q.gv(q.L.g.trace_plane_normal)};
+  }
+  static bool clear(const Met& m) { return m.fraction >= 1; }
+  static Vec3 end(const Met& m) { return m.end; }
+  float crandom() { return rules::SE_RULES_NS::crandom(q); }
+
+  gc::Q2Liquid liquid_at(Vec3 at) const {
+    const float c = q.pointcontents(at);
+    return c == kContentWater   ? gc::Q2Liquid::water
+           : c == kContentSlime ? gc::Q2Liquid::slime
+           : c == kContentLava  ? gc::Q2Liquid::lava
+                                : gc::Q2Liquid::none;
+  }
+  bool liquid(Vec3 at) const { return liquid_at(at) != gc::Q2Liquid::none; }
+  // These rules' lines pass a liquid unseen, so the way is felt a stride at a time and the stride
+  // that gets wet halved down to the surface.
+  gc::Q2Surface<Vec3> surface(Vec3 from, Vec3 to) const {
+    constexpr float kStride = 32;
+    constexpr int kHalvings = 8;
+    const Vec3 way = to + from * -1.0f;
+    const float far = q.vlen(way);
+    if (far <= 0) return {};
+    const Vec3 dir = way * (1 / far);
+    for (float dry = 0; dry < far; dry += kStride) {
+      float low = dry, high = dry + kStride < far ? dry + kStride : far;
+      gc::Q2Liquid found = liquid_at(from + dir * high);
+      if (found == gc::Q2Liquid::none) continue;
+      for (int i = 0; i < kHalvings; i++) {
+        const float mid = (low + high) * 0.5f;
+        const gc::Q2Liquid there = liquid_at(from + dir * mid);
+        if (there == gc::Q2Liquid::none) {
+          low = mid;
+        } else {
+          high = mid;
+          found = there;
+        }
+      }
+      // A liquid's surface lies flat, but for the side of one shot into from below or beside.
+      return {found, from + dir * high, {0, 0, dir.z > 0 ? -1.0f : 1.0f}};
+    }
+    return {};
+  }
+  Axes turned(Vec3 from, Vec3 to) const {
+    const Vec3 way = q.vectoangles(to + from * -1.0f);
+    q.makevectors({-way.x, way.y, way.z});
+    return view_axes(q);
+  }
+  void splash(const gc::Q2Surface<Vec3>& in) const {
+    effect_at(q, idx(gc::q2_splash_effect(in.liquid)), in.at, in.normal);
+  }
+  void bubbles(Vec3 from, Vec3 to) const {
+    q.trailparticles(q.self(), q.particleeffectnum(q2s(q, idx(gc::kQ2Bubbles))), from, to);
+  }
+
+  bool harms(const Met& m) const { return m.ent != q.world() && q.f(m.ent, q.L.f.takedamage) != 0; }
+  // Blood off what bleeds (a player or a monster, `kDamageAim`), sparks off a button or a door.
+  void body_mark(const Met& m, const char* sparks) const {
+    const bool bleeds = q.f(m.ent, q.L.f.takedamage) == kDamageAim;
+    effect_at(q, idx(bleeds ? gc::kQ2HitBlood : sparks), m.end, m.normal);
+  }
+  void blow(const Met& m) const {
+    hit(q, m.ent, q.self(), q.self(), static_cast<float>(hit_points(q, a)), kick, a, false);
+  }
+  void strike(const Met& m, Vec3 dir) {
+    if (clear(m)) return;
+    if (harms(m)) {
+      body_mark(m, gc::kQ2HitSparks);
+      if (pellets)
+        bodies.add(m.ent);
+      else
+        blow(m);
+      return;
+    }
+    if (q.pointcontents(m.end + dir * 2) == kContentSky) return;
+#if defined(SE_RULES_CAMPAIGN)
+    sq_note_impact(q, q.self(), m.end);  // Quake II's monsters may hear where it landed
+#endif
+    effect_at(q, idx(gc::q2_wall_effect(static_cast<gc::Q2ArmId>(a))), m.end, m.normal);
+  }
+  bool through(const Met& m, Vec3 /*dir*/, Vec3& from) {
+    if (clear(m) || !harms(m)) return false;
+    body_mark(m, gc::kQ2RailSparks);
+    blow(m);
+    skip = m.ent;
+    from = m.end;
+    return true;
+  }
+  void rail_end(Vec3 start, const Met& m) const {
+    q.trailparticles(q.self(), q.particleeffectnum(q2s(q, idx(gc::kQ2RailLine))), start, m.end);
+  }
+
+  Barrel from_muzzle(const Axes& ax, float across, float up) const {
+    const int32_t me = q.self();
+    const Vec3 origin = q.v(me, q.L.f.origin);
+    const float height = q.v(me, q.L.f.view_ofs).z;
+    return {origin, gc::q2_muzzle(origin, height, ax, arm(a).forward, across) + ax.up * up, ax};
+  }
+  Barrel barrel(float turn) const {
+    if (turn == 0) return from_muzzle(aim, arm(a).right, 0);
+    const Vec3 view = q.v(q.self(), q.L.f.v_angle);
+    q.makevectors({view.x, view.y + turn, view.z});
+    return from_muzzle(view_axes(q), arm(a).right, 0);
+  }
+  Barrel barrel_at(float across, float up) const { return from_muzzle(aim, across, up); }
+};
 
 // The shot's blow to each body its pellets met.
 void give_pellets(A& q, const PelletsMet& met, int a, float kick) {
@@ -262,11 +355,8 @@ void fire_bolt(A& q, float w, int a, int fired) {
 
 void fire_grenade(A& q, float w, int a) {
   const int32_t m = missile(q, w, a, kMovetypeBounce, gc::kQ2GrenadeSpeed, gc::kQ2GrenadeFuse);
-  const float r1 = crandom(q), r2 = crandom(q);
-  const Vec3 v = q.v_forward() * gc::kQ2GrenadeSpeed +
-                 q.v_up() * (gc::kQ2GrenadeLift + r1 * gc::kQ2GrenadeScatter) +
-                 q.v_right() * (r2 * gc::kQ2GrenadeScatter);
-  q.set_v(m, q.L.f.velocity, v);
+  Rounds draws{q, a, 0, false, view_axes(q)};
+  q.set_v(m, q.L.f.velocity, gc::q2_grenade_throw(draws, draws.aim, gc::kQ2GrenadeSpeed));
   q.set_v(m, q.L.f.avelocity, {300, 300, 300});
   q.set_i(m, q.L.f.classname, q.s(s_grenade));
   q.set_f(m, f_dmg, static_cast<float>(hit_points(q, a)));
@@ -277,34 +367,9 @@ void fire_grenade(A& q, float w, int a) {
 void fire_rocket(A& q, float w, int a) {
   const int32_t m = missile(q, w, a, kMovetypeFlymissile, gc::kQ2RocketSpeed, gc::kQ2RocketLife);
   q.set_i(m, q.L.f.classname, q.s(s_rocket));
-  q.set_f(m, f_dmg, static_cast<float>(hit_points(q, a)) + q.random() * gc::kQ2RocketExtra);
+  q.set_f(m, f_dmg, static_cast<float>(hit_points(q, a) + gc::q2_rocket_extra(q.random())));
   q.set_i(m, q.L.f.touch, q.fn(fn_q2_rocket_touch));
   midair_fired(q, m);
-}
-
-// The rail: through every body in its line to the first wall, each hit once, the line drawn.
-void fire_rail(A& q, int a) {
-  const int32_t me = q.self();
-  Vec3 start = muzzle(q, me, arm(a).forward, arm(a).right);
-  q.traceline(eye(q, me), start, 0, me);
-  if (q.gf(q.L.g.trace_fraction) < 1) start = q.gv(q.L.g.trace_endpos) - q.v_forward();
-  const Vec3 end = start + q.v_forward() * gc::kQ2ShotRange;
-  const float kick = static_cast<float>(in_deathmatch(q) ? gc::kQ2RailKickDm : gc::kQ2RailKickSp);
-  Vec3 from = start;
-  int32_t ignore = me;
-  Vec3 last = end;
-  for (int through = 0; through < 16; through++) {
-    q.traceline(from, end, 0, ignore);
-    last = q.gv(q.L.g.trace_endpos);
-    if (q.gf(q.L.g.trace_fraction) >= 1) break;
-    const int32_t ent = q.gi(q.L.g.trace_ent);
-    if (q.f(ent, q.L.f.takedamage) == 0 || ent == q.world()) break;
-    effect_at(q, idx(gc::kQ2HitBlood), last, q.gv(q.L.g.trace_plane_normal));
-    hit(q, ent, me, me, static_cast<float>(hit_points(q, a)), kick, a, false);
-    ignore = ent;
-    from = last;
-  }
-  q.trailparticles(me, q.particleeffectnum(q2s(q, idx(gc::kQ2RailLine))), start, last);
 }
 
 // The draw of a rest on an idle pause frame: off the rules' tenth and the player, so a rest moves
@@ -330,54 +395,36 @@ void fire(A& q, float w, int a, int shots, int held, int fired) {
     aim = {aim.x + k.angles[0], aim.y + k.angles[1], aim.z + k.angles[2]};
   }
   q.makevectors(aim);
-  const Vec3 dir = q.v_forward(), right = q.v_right(), up = q.v_up();
   const float kick = static_cast<float>(arm(a).kick);
   switch (static_cast<gc::Q2ArmId>(a)) {
     case gc::Q2ArmId::blaster:
     case gc::Q2ArmId::hyperblaster:
       fire_bolt(q, w, a, fired);
       break;
-    case gc::Q2ArmId::shotgun: {
-      PelletsMet met;
-      pellets(q, dir, right, up, gc::kQ2ShotgunPellets, gc::kQ2ShotgunSpreadH,
-              gc::kQ2ShotgunSpreadV, a, kick, met);
-      give_pellets(q, met, a, kick);
-      break;
-    }
-    case gc::Q2ArmId::super_shotgun: {
-      const Vec3 view = q.v(me, q.L.f.v_angle);
-      PelletsMet met;
-      for (const float turn : {-gc::kQ2SuperTurn, gc::kQ2SuperTurn}) {
-        q.makevectors({view.x, view.y + turn, view.z});
-        pellets(q, q.v_forward(), q.v_right(), q.v_up(), gc::kQ2SuperHalfPellets,
-                gc::kQ2SuperSpreadH, gc::kQ2SuperSpreadV, a, kick, met);
-      }
-      q.makevectors(view);
-      give_pellets(q, met, a, kick);
-      break;
-    }
+    case gc::Q2ArmId::shotgun:
+    case gc::Q2ArmId::super_shotgun:
     case gc::Q2ArmId::machinegun:
-    case gc::Q2ArmId::chaingun:
-      for (int i = 0; i < shots; i++) {
-        float across = arm(a).right, rise = 0;
-        if (static_cast<gc::Q2ArmId>(a) == gc::Q2ArmId::chaingun) {
-          across = gc::kQ2ChainAcross + crandom(q) * gc::kQ2ChainJitter;
-          rise = crandom(q) * gc::kQ2ChainJitter;
-        }
-        const Vec3 start = muzzle(q, me, arm(a).forward, across) + up * rise;
-        line_shot(q, start, dir, right, up, gc::kQ2BulletSpreadH, gc::kQ2BulletSpreadV,
-                  static_cast<float>(hit_points(q, a)), kick, a, idx(gc::kQ2HitBullet));
-      }
+    case gc::Q2ArmId::chaingun: {
+      const auto id = static_cast<gc::Q2ArmId>(a);
+      const bool pellets = id == gc::Q2ArmId::shotgun || id == gc::Q2ArmId::super_shotgun;
+      Rounds rounds{q, a, kick, pellets, view_axes(q)};
+      gc::q2_fire_rounds(rounds, id, shots);
+      give_pellets(q, rounds.bodies, a, kick);
       break;
+    }
     case gc::Q2ArmId::grenade_launcher:
       fire_grenade(q, w, a);
       break;
     case gc::Q2ArmId::rocket_launcher:
       fire_rocket(q, w, a);
       break;
-    case gc::Q2ArmId::railgun:
-      fire_rail(q, a);
+    case gc::Q2ArmId::railgun: {
+      const auto push =
+          static_cast<float>(in_deathmatch(q) ? gc::kQ2RailKickDm : gc::kQ2RailKickSp);
+      Rounds rail{q, a, push, false, view_axes(q)};
+      gc::q2_rail(rail, rail.barrel(0));
       break;
+    }
     default:  // the BFG and the hand grenade have no slot in the classic rules
       break;
   }
