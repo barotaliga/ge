@@ -477,7 +477,7 @@ pick-up path and the collision rules.
 
 | Part | The second versions today |
 | --- | --- |
-| Held weapons | Return to Castle Wolfenstein's window steps Quake's and Quake II's weapons by a table of its own. The others hold them by the one hand each has: `q2/defs/q2_hand.hpp` (Quake II's rules, Quake's rules, Quake III Arena's window) and `q1/defs/q1_arms.hpp`'s `q1_view_frame`, both shown in Quake III Arena by `q3/client/q3_worn_hand.hpp` |
+| Held weapons | Return to Castle Wolfenstein's window steps Quake's and Quake II's weapons by a table of its own. The others hold them by the one hand each has: `q2/defs/q2_hand.hpp` (Quake II's rules, Quake's rules, Quake III Arena's window) and `q1/defs/q1_arms.hpp`'s `q1_view_frame`, both shown in another game's window by `client/worn_hand.hpp` |
 | Items on the floor | Return to Castle Wolfenstein has its own version each way. Whether an item turns or glows, and how, is `client/item_motion.hpp`'s for the rest |
 | Shot effects | What a borrowed weapon's shot leaves is worked out afterwards from the played game's events (in a campaign, from the player's aim) (`client/world_fx_lent.cpp`), where the lending game is told outright |
 | The HUD's readings | Each game's bar is filled by its own code at home and by another file when borrowed (`q3/client/q3_worn_bar.cpp`, `q3/client/q3_over_status.cpp`, `q2/client/q2_worn_bar.cpp`) |
