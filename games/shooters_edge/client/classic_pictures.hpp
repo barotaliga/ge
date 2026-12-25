@@ -25,6 +25,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/own_look.hpp"
 
 namespace shooters_edge::client {
 
@@ -45,11 +46,12 @@ struct CrosshairMarks {
 };
 
 struct ClassicPictures {
-  menu::ClassicArt menu;         // empty when the packs lack the menu's pictures
-  hud::HudArt hud;               // empty (`bar` empty) when the packs lack the status bar's
-  std::string hud_why;           // why `hud` is empty
-  std::filesystem::path cache;   // the packs' enhanced cache read from, empty: the packs' own
-  bool enhanced = false;         // asked for the enhanced copies (scr_upscale)
+  menu::ClassicArt menu;        // empty when the packs lack the menu's pictures
+  menu::WornLook menu_look;     // cr_menu's game's own look, of a game whose menu is no classic set
+  hud::HudArt hud;              // empty (`bar` empty) when the packs lack the status bar's
+  std::string hud_why;          // why `hud` is empty
+  std::filesystem::path cache;  // the packs' enhanced cache read from, empty: the packs' own
+  bool enhanced = false;        // asked for the enhanced copies (scr_upscale)
   bool letters_swapped = false;  // `menu.glyphs` is another game's (classic remix's cr_charset)
   bool own_things = false;       // the rules play with our own things (`cr_items se`): the bar
                                  // shows ours (classic/own_icons.hpp); `hud` already does
