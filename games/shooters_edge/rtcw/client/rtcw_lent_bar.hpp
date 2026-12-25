@@ -7,7 +7,8 @@
 //   bar.step(status, held, centre, t);                // t: s, the window's clock
 //   in.player = &bar.player, in.memory = &bar.memory, in.worn = &bar.worn, in.time = bar.time;
 //
-// - **Weapons** by the models in the played game's slots (`held`, the knife's slot first).
+// - **Weapons** by their models in the hand: those the rules tell by number (`Status::lent`), else
+//   those in the played game's slots (`held`, the knife's slot first).
 // - **No clip and no stamina**: the played game has neither, so one count stands where the clip's
 //   does and no breath is shown (`RtcwHudInput::tires`).
 // - **What this HUD has no place for** (keys, runes, powers with their seconds, a match's frags)
@@ -26,6 +27,7 @@
 #include <string_view>
 
 #include "gen3/picture_book.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/status.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
@@ -59,6 +61,9 @@ class RtcwLentBar {
   double picked_ = 0;
   bool begun_ = false;
 };
+
+// The played game's own pictures of them, from its packs.
+hud::HudArt rtcw_beside_pictures(const ge::classic::content::SearchPath& files);
 
 // The played game's own things beside the bar, their pictures put into `book` as they are needed.
 // `match`: its frags too.

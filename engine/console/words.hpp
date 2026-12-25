@@ -97,6 +97,12 @@ int sentence_count(std::string_view help);
 // How much a setting's name typed alone answers (`con_describe`, the drop-down console's): its
 // value line alone, with its help, or everything (the help, the values and the related names).
 inline constexpr int kAnswerValue = 0, kAnswerHelp = 1, kAnswerFull = 2;
+// A setting's default in words, `default "1"`; under a settings pack that gives another
+// (`Cvars::defaults_from`) both, `default "1", nQuake default "0"`.
+std::string default_text(const Cvar& cvar);
+// What marks an entry of its values as a default while a pack gives it another than its own:
+// " (default)", " (nQuake default)", or "".
+std::string default_mark(const Cvar& cvar, const ValueEntry& entry);
 // THE ANSWER (above): the lines a setting's name typed alone prints; `shown_name` the name the
 // player typed when it is another game's spelling ("" the cvar's own); `detail` how much of it.
 std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name = {},

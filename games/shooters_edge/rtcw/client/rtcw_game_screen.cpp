@@ -41,6 +41,7 @@ namespace {
 constexpr float kWide = 640, kHigh = 480;
 constexpr float kToldY = 360, kToldCell = 8;        // what a player will come back as
 constexpr const char* kBorder = "gfx/2d/backtile";  // the tile round a smaller view
+constexpr float kCornerY = 380, kGraph = 52;  // the lower right, and another game's graph in it
 constexpr float kBand = 36;  // a scene's black bands: 85 of 100 of the height is seen
 
 // The other games' packs mounted by themselves: some of their pictures have the names of this
@@ -141,6 +142,7 @@ void RtcwGameScreen::remix_reset(const RemixFiles& remix) {
   lent_art_ = {};
   lent_pictures_ = {};
   lent_read_ = false;
+  remix_ = remix.files.vfs.sources.empty() ? nullptr : &remix;
   read_over();
 }
 
@@ -238,20 +240,15 @@ void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& in
   in.mark = lent_mark(into, in.on.crosshair);
 }
 
-bool RtcwGameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* /*rules*/,
-                                 const SearchPath& files, const RemixFiles& remix,
-                                 const hud::Status& st, bool others,
-                                 const ge::hud::CrosshairSettings* crosshair,
-                                 std::string_view centre, double t, int width, int height) {
-  if (remix.worn == nullptr || remix.worn->items != module->id || remix.files.vfs.sources.empty())
-    return false;
-  if (!lent_read_) {
-    lent_read_ = true;
-    open_rtcw_hud_art(lent_art_, remix.files, cache_);
-    lent_pictures_ = load_classic_pictures(files, false).hud;
-  }
+void RtcwGameScreen::open_lent(const RemixFiles& remix) {
+  if (std::exchange(lent_read_, true)) return;
+  open_rtcw_hud_art(lent_art_, remix.files, cache_);
+}
+
+void RtcwGameScreen::draw_lent(ge::ui::DrawList& dl, const LentShown& shown, int width,
+                               int height) {
   const int draw_2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
-  lent_bar_.step(st, remix.worn->held, centre, t);
+  lent_bar_.step(*shown.status, shown.held, shown.centre, shown.t);
   hud::RtcwHudInput in;
   in.player = &lent_bar_.player;
   in.memory = &lent_bar_.memory;
@@ -262,11 +259,40 @@ bool RtcwGameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner
   in.on = on;
   in.on.draw_2d = on.draw_2d && draw_2d != 0;
   in.on.status = on.status && draw_2d != 1;
-  aim(crosshair, lent_art_, in);
+  aim(shown.crosshair, lent_art_, in);
   ops.clear();
   hud::rtcw_hud_ops(lent_art_.file, in, ops);
-  if (hud::rtcw_hud_items_up(in)) rtcw_lent_extras(st, lent_pictures_, others, lent_art_, ops);
+  for (hud::RtcwHudOp& op : ops)
+    if (op.side == hud::RtcwHudOp::Side::right && op.at.y > kCornerY) op.at.x -= shown.corner;
+  if (shown.extras && hud::rtcw_hud_items_up(in))
+    rtcw_lent_extras(*shown.status, lent_pictures_, shown.frags, lent_art_, ops);
   draw_rtcw_hud(dl, lent_art_, ops, width, height);
+}
+
+bool RtcwGameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* /*rules*/,
+                                 const SearchPath& files, const RemixFiles& remix,
+                                 const hud::Status& st, bool others,
+                                 const ge::hud::CrosshairSettings* crosshair,
+                                 std::string_view centre, double t, int width, int height) {
+  // Quake's rules wear them in their own slots, Quake II's by number (`Status::lent`).
+  const bool slots = remix.worn != nullptr && remix.worn->items == module->id;
+  const bool numbered = remix.arms != nullptr && remix.arms->items == module->id && st.lent.set;
+  if ((!slots && !numbered) || remix.files.vfs.sources.empty()) return false;
+  if (!lent_read_) lent_pictures_ = rtcw_beside_pictures(files);
+  open_lent(remix);
+  LentShown shown{.status = &st, .crosshair = crosshair, .centre = centre, .t = t, .frags = others};
+  if (slots) shown.held = remix.worn->held;
+  draw_lent(dl, shown, width, height);
+  return true;
+}
+
+// That screen draws its own crosshair, words, powers and scores, and its connection's graph in the
+// lower right.
+bool RtcwGameScreen::draw_over(ge::ui::DrawList& dl, const WornOver& over, int width, int height) {
+  if (over.items != module->id || over.status == nullptr || remix_ == nullptr) return false;
+  open_lent(*remix_);
+  draw_lent(dl, {.status = over.status, .t = over.status->t, .extras = false, .corner = kGraph},
+            width, height);
   return true;
 }
 

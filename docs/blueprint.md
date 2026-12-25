@@ -102,6 +102,8 @@ GE_GOLDEN_WRITE=1 build/debug/tests/tests_blueprint --file=blueprint_grow_test  
   while the bumps improved, and at 5e-4 and below it falls within minutes: the network has no
   normalisation, so a high rate shakes the colour more than it teaches it.
 - A new kind of surface the reader should know is a new motif in the painter, then a new run.
+  What such things have in common goes with it: walls of electronics were drawn a texel at a time, so
+  the painter lays theirs on the texels nine times in ten, and the reader can be sure of an edge.
 
 ## The labs
 

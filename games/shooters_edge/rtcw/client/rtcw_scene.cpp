@@ -441,7 +441,9 @@ const RtcwWornLook* worn_sender(const RtcwSceneIn& in, const RtcwEntityState& s)
 
 void add_worn_flight(Told& t, const RtcwWornLook& look) {
   constexpr float kLit = 200;
-  if (!look.smokes && look.shines[0] + look.shines[1] + look.shines[2] <= 0) return;
+  if (!look.smokes && look.ball == RtcwWornBall::kNone &&
+      look.shines[0] + look.shines[1] + look.shines[2] <= 0)
+    return;
   RtcwSceneFlight& f = t.out.flights.emplace_back();
   f.entity = t.s.number;
   f.worn = t.s.weapon;
@@ -766,6 +768,7 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
     case kInPieces:
       h.kind = RtcwHitKind::kInPieces;
       h.body = s.number;
+      h.hard = s.frame;
       break;
     case kHatOff:
       h.kind = RtcwHitKind::kHatOff;
@@ -1029,6 +1032,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->models.clear();
   out->brushes.clear();
   out->standins.clear();
+  out->looks = static_cast<int32_t>(book.figures.size());
   out->glows.clear();
   out->bodies.clear();
   out->lamps.clear();

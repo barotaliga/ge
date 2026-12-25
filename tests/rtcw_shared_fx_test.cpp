@@ -147,9 +147,9 @@ TEST(missiles_that_smoke_or_glow_fly_for_the_shared_trails_and_the_game_keeps_th
   CHECK(fx.missiles.size() == 2);
   if (fx.missiles.size() == 2) CHECK(!fx.missiles[0].grenade && fx.missiles[1].grenade);
   std::vector<cl::RtcwSceneFlight> own;
-  cl::rtcw_own_flights(scene.flights, {}, &own);
+  cl::rtcw_own_flights(scene.flights, nullptr, {}, &own);
   CHECK(own.size() == 3);
-  cl::rtcw_own_flights(scene.flights, {.trails = true}, &own);
+  cl::rtcw_own_flights(scene.flights, nullptr, {.trails = true}, &own);
   CHECK(own.size() == 1 && own[0].entity == 72);
 }
 
