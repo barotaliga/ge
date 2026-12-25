@@ -280,7 +280,9 @@ LivePlan recording_step(LiveView& v, ViewerFace& face, const LiveFacts& f) {
   end_replay(v, f);
   v.mode = LiveMode::home;
   v.played_to_s = v.back_to_s;  // the match goes on where it stopped
-  return {.seek_s = v.back_to_s};
+  plan = {};
+  plan.seek_s = v.back_to_s;
+  return plan;
 }
 
 double behind_live(const LiveView& view, const LiveFacts& facts) {
