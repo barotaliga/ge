@@ -36,12 +36,8 @@ namespace shooters_edge::client {
 
 namespace pf = shooters_edge::profiles;
 
-// What a cr_ switch naming a game takes: a game's id, as fs_basegame and SELECT GAME know it.
-constexpr std::string_view kWhoseValues =
-    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
-
-// Whose monsters: Return to Castle Wolfenstein's stand in Quake's and Quake II's campaigns, theirs
-// in its own.
+// Whose monsters, by a game's id as fs_basegame and SELECT GAME know it: Return to Castle
+// Wolfenstein's stand in Quake's and Quake II's campaigns, theirs in its own.
 constexpr std::string_view kMonsterValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return to "
     "Castle Wolfenstein's";

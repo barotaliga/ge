@@ -162,12 +162,13 @@ TEST(a_man_whose_table_lacks_a_clip_is_refused_by_its_name) {
 }
 
 // Any runs at all: a clip spread over as many frames as asked, a run held at its end or going
-// round, the torso by a clip of its own, and nothing in the hands of one that names no weapon.
+// round, the torso by a clip of its own (in any spelling: capitals don't count), and nothing in the
+// hands of one that names no weapon.
 TEST(a_figure_is_baked_in_the_runs_it_is_dressed_for) {
   const gc::FigureRun runs[] = {
       {.name = "go", .legs = "alert_run_2h", .frames = 2},
       {.name = "fall", .legs = "death_machinegun_1", .frames = 2, .once = true},
-      {.name = "both", .legs = "alert_run_2h", .torso = "death_machinegun_1", .frames = 1}};
+      {.name = "both", .legs = "alert_run_2h", .torso = "death_MachineGun_1", .frames = 1}};
   gc::FigureDress dress{.folder = "models/players/man/", .skin = "blue", .runs = runs};
   const ct::SearchPath f = files(table(), true);
   ct::OpenedModel m;

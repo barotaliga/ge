@@ -109,6 +109,13 @@ constexpr Worn kWorn[] = {
 constexpr const char* kHats[] = {"md3_hat", "md3_hat2"};
 constexpr size_t kMostHung = 1 + std::size(kHats) + std::size(kWorn) + 1;
 
+// A clip's name as the table keeps it: the packs' spelling is mixed ("firing_grenadeA").
+std::string lowered(std::string name) {
+  std::transform(name.begin(), name.end(), name.begin(),
+                 [](unsigned char c) { return char(std::tolower(c)); });
+  return name;
+}
+
 }  // namespace
 
 std::map<std::string, FigureClip, std::less<>> read_clip_table(std::string_view text) {
@@ -120,9 +127,7 @@ std::map<std::string, FigureClip, std::less<>> read_clip_table(std::string_view 
     std::string name;
     FigureClip clip;
     if (!(words >> name >> clip.first >> clip.count) || clip.first < 0 || clip.count < 1) continue;
-    std::transform(name.begin(), name.end(), name.begin(),
-                   [](unsigned char c) { return char(std::tolower(c)); });
-    out.emplace(std::move(name), clip);
+    out.emplace(lowered(std::move(name)), clip);
   }
   return out;
 }
@@ -141,7 +146,7 @@ bool figure_bones(const content::SearchPath& files, std::string_view folder, std
   const auto clips = read_clip_table(text_of(files, std::string(folder) + "wolfanim.cfg"));
   std::vector<FigureRun> runs;
   for (const Run& r : kRuns) {
-    const auto clip = clips.find(r.clip);
+    const auto clip = clips.find(lowered(r.clip));
     const int n = clip == clips.end() ? 1 : std::min(clip->second.count, kMostRunFrames);
     runs.push_back(
         {.name = r.name, .legs = r.clip, .frames = n, .once = !r.armed, .armed = r.armed});
@@ -169,7 +174,7 @@ bool figure_bones(const content::SearchPath& files, const FigureDress& dress,
   std::vector<mo::PosedBones> posed;
   std::vector<int> armed_frames;  // 1 where he holds the gun
   const auto clip_of = [&](std::string_view name) -> const FigureClip* {
-    const auto clip = clips.find(name);
+    const auto clip = clips.find(lowered(std::string(name)));
     if (clip != clips.end()) return &clip->second;
     error = dir + "wolfanim.cfg names no clip " + std::string(name);
     return nullptr;
