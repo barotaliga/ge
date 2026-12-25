@@ -2,7 +2,8 @@
 // down for good, which are called from on them, and whether a mover has a top to stand on.
 //
 // ge:summary The map nav's sinking floors: which doors are ridden as lifts, and who calls them
-// ge:keywords map_nav_sinks sink_lift sinks_for_good called_lift called_from_top held_down room_on_top
+// ge:keywords map_nav_sinks sink_lift sinks_for_good called_lift called_from_top
+// ge:keywords held_down room_on_top
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
