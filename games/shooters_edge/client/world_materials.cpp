@@ -545,6 +545,7 @@ ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint3
   eye.fov_y = float(view.fov_y * kDegrees);
   const double aspect = double(std::max(width, 1u)) / double(std::max(height, 1u));
   eye.fov_x = float(2.0 * std::atan(std::tan(view.fov_y * 0.5) * aspect) * kDegrees);
+  eye.shift_y = float(view.shift_y);
   eye.seconds = float(view.time_s);
   eye.near_units = float(view.near_m / br::kUnitM);
   return eye;
@@ -655,10 +656,12 @@ bool materials_classic_depth(const WorldMaterials& w, gr::XrayDepth& depth) {
 }
 
 // The model settings the picture holds now (light grid scales, level of detail), read each frame.
-static void take_model_look(MaterialsRead& r, const ge::classic::look::Picture* picture) {
+// `family`: the map they stand in, whose game's renderer says whether its light has a colour.
+static void take_model_look(MaterialsRead& r, const ge::classic::look::Picture* picture,
+                            br::Family family) {
   if (picture == nullptr) return;
-  const ba::MaterialLook now = q3_material_look(
-      picture->q3fx, ge::classic::look::lights_coloured(*picture, br::Family::v46));
+  const ba::MaterialLook now =
+      q3_material_look(picture->q3fx, ge::classic::look::lights_coloured(*picture, family));
   r.look.ambient_scale = now.ambient_scale, r.look.directed_scale = now.directed_scale;
   r.look.grey_light = now.grey_light;  // the grid's and the moving lights' (r_colored_lights)
   r.look.lod_scale = now.lod_scale, r.look.lod_bias = now.lod_bias;
@@ -691,7 +694,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   from.portals = r.portals;
   w.looks_through = w.portal != nullptr && ba::over_portal(r.over, from, &w.through);
   if (r.things == nullptr || fx == nullptr) return {};
-  take_model_look(r, w.picture);
+  take_model_look(r, w.picture, map.family);
   ThingsFrame frame;
   frame.fx = fx;
   frame.map = &map;
@@ -827,7 +830,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     // detail and is the only one the viewer's own figure stands in.
     ba::PortalView through;
     const bool looks = ba::material_portal(w.draw, eye, &through);
-    take_model_look(r, w.picture);
+    take_model_look(r, w.picture, map.family);
     ThingsFrame frame;
     frame.fx = fx;
     frame.map = &map;

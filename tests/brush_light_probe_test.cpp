@@ -66,6 +66,11 @@ TEST(a_grid_of_the_floors_light_is_lit_in_the_open_and_dark_in_solid) {
         const bool solid = map.leaves[br::leaf_at(map, at)].solid;
         const bool stored = grid.points[i] + grid.points[i + 1] + grid.points[i + 2] != 0;
         CHECK(!(solid && stored));
+        float floor[3];
+        if (stored && br::light_below(probe, map, at, floor))
+          // Both halves together: half the floor's byte, since a grid's counts twice as much.
+          CHECK(std::fabs(float(grid.points[i] + grid.points[i + 3]) -
+                          std::max(4.0f, floor[0] * 255) / 2) <= 1.0f);
         (stored ? lit : dark)++;
       }
   CHECK(lit > 0 && dark > 0);

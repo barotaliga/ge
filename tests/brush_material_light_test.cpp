@@ -18,6 +18,7 @@
 #include <cmath>
 #include <vector>
 
+#include "brush/app/material_draw.hpp"
 #include "brush/app/material_light.hpp"
 #include "brush/app/material_scene.hpp"
 #include "check.hpp"
@@ -321,6 +322,32 @@ TEST(a_point_goes_into_a_models_place_and_the_edges_bound_the_picture) {
   };
   CHECK(inside(100, 0, 0) && inside(100, 90, 0) && inside(100, 0, 50));
   CHECK(!inside(100, 110, 0) && !inside(100, 0, 60) && !inside(-100, 0, 0));
+}
+
+TEST(a_picture_moved_up_sees_less_above_its_middle_and_more_below) {
+  ba::MaterialView view;
+  view.fov_x = 90, view.fov_y = 60;
+  float level[4][4], raised[4][4], edges[4][4];
+  ba::eye_clip_rows(ba::eye_of(view), view, 4096, level);
+  view.shift_y = 0.2f;
+  ba::eye_clip_rows(ba::eye_of(view), view, 4096, raised);
+  ba::view_edges(ba::eye_of(view), 90, 60, edges, view.shift_y);
+  const auto up_of = [](const float rows[4][4], float z) {  // 100 units ahead, `z` up
+    const float y = rows[1][0] * 100 + rows[1][2] * z + rows[1][3];
+    return y / (rows[3][0] * 100 + rows[3][2] * z + rows[3][3]);
+  };
+  CHECK(std::fabs(up_of(level, 0)) < 1e-5f);
+  CHECK(std::fabs(up_of(raised, 0) - 0.2f) < 1e-5f);
+  // The edges bound just what that picture shows.
+  for (int k = -100; k <= 100; ++k) {
+    const auto z = float(k);
+    const float up = up_of(raised, z);
+    if (std::fabs(std::fabs(up) - 1) < 0.01f) continue;
+    bool inside = true;
+    for (int e = 0; e < 4; ++e)
+      inside = inside && 100 * edges[e][0] + z * edges[e][2] - edges[e][3] > 0;
+    CHECK(inside == (std::fabs(up) < 1));
+  }
 }
 
 TEST(a_lights_record_carries_its_place_its_radius_and_its_colour) {

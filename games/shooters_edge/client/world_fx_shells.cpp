@@ -17,6 +17,7 @@
 #include "render/casing.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/classic/content/struck.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -265,9 +266,13 @@ void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most) {
 }
 
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,
-             FxFrame& fx, std::vector<DemoSound>* heard, std::size_t most) {
-  if (hand.flashing && lit)
-    fx.lights.push_back(shooters_edge::effects::muzzle_light(hand.flash.position));
+             FxFrame& fx, std::vector<DemoSound>* heard, std::size_t most, std::string_view model) {
+  if (hand.flashing && lit) {
+    shooters_edge::effects::Light flash = shooters_edge::effects::muzzle_light(hand.flash.position);
+    if (float rgb[3]; shot_colour(model, rgb))
+      for (int k = 0; k < 3; ++k) flash.colour[k] *= rgb[k];
+    fx.lights.push_back(flash);
+  }
   fire_held(f, hand, s.on.muzzles, now_s, fx);
   // The muzzle as drawn, for his next frame's own shots (own_shots.hpp).
   own_shots_muzzle(s.own_shots, hand.drawn && hand.lowered < 1, hand.muzzle_at);

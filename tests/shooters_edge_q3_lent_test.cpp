@@ -157,6 +157,9 @@ TEST(lent_hand_is_the_viewers_own_figure) {
   CHECK(scene.figures[0].own);
   CHECK(scene.figures[0].weapon == int(gc::kQ3RocketLauncher));
   CHECK(!scene.figures[0].firing);
+  // The weapon's coloured parts are in a new player's first colour, blue.
+  CHECK(scene.figures[0].glow[0] == 0 && scene.figures[0].glow[1] == 0);
+  CHECK(scene.figures[0].glow[2] == 255);
   fx.lent_hand.shot_ms = 20;
   fx.lent_hand.shot_stamp = 3;
   cl::q3_lent_scene(state, table, fx, 1050, {0, 0, 24}, {0, 90, 0}, scene, holograms);

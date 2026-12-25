@@ -31,6 +31,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ui/paint.hpp"
@@ -94,12 +95,14 @@ struct KeyedWeapons {
 
 // Another game's weapons the rules fire whole, by that game's own numbers from 1 (`cr_items`, where
 // the rules keep more of them than their own slots have places): bit k of `carried` is weapon k,
-// `ammo` its rounds (-1: it spends none). `in_hand` 0: none in hand.
+// `ammo` its rounds (-1: it spends none), `held` the model it is in the hand (empty: no weapon of
+// that number). `in_hand` 0: none in hand.
 struct LentWeapons {
   bool set = false;
   uint32_t carried = 0;
   int in_hand = 0;
   std::array<int, 16> ammo{};
+  std::array<std::string_view, 16> held{};
 };
 
 // What a blow took between two looks at a count (health, armour), for rules that tell of no blows;
