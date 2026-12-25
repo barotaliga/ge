@@ -184,6 +184,11 @@ bool hop_end_flown(const Pilot& p);
 // The node the hop follows and aims to: the stretch's end, or with its end met in the air
 // (`hop_out`) two nodes past it, so the flight's aim runs on round the turn there.
 int32_t hop_end_node(const Pilot& p);
+// A TURN WITHIN THE FLIGHT: the route's place one jump ahead lies `kTurnMost` or more off the way
+// he goes at `speed`, heading `vh` (a turn, or the way behind him after a new plan). Jumped at, he
+// flies past it and circles back; people run round it and hop on from there. Never into a gap
+// trick.
+bool turn_in_flight(const Pilot& p, const PilotSense& s, float speed, float vh);
 float hop_follow(Pilot& p, Vec3f at, int32_t end);
 Vec3f hop_aim(const Pilot& p, Vec3f at, float look, int32_t end);
 bool jump_blocked(const Pilot& p, const MoveWorld& world, Vec3f o, float speed, float horizon);

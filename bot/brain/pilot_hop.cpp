@@ -4,7 +4,7 @@
 //
 // ge:summary The pilot's stretches: the strafe's and the hop's, the headroom, the circle jump
 // ge:keywords pilot strafe_stretch hop_stretch hop_follow hop_aim jump_blocked headroom
-// ge:keywords land_walled landwall circling circle-jump hopopen stretch
+// ge:keywords turn_in_flight land_walled landwall circling circle-jump hopopen stretch
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
 #include <cmath>
@@ -29,6 +29,10 @@ constexpr float kGapCurveTop = 560;      // the curve's speed is not what ends i
 constexpr float kGapCurveMost_s = 0.6f;  // it runs this long at most
 constexpr float kGapCurveCorner = 5;     // and begins with the landing this far off the velocity
 constexpr float kLevel = 2;              // a strafe stretch's nodes lie within this of one height
+
+constexpr float kFlight_s = 0.6f;  // a jump's flight on the level, s
+constexpr float kTurnMost = 60;    // a turn within it the air does not follow, degrees
+constexpr float kTurnNear = 32;    // the place ahead this near is the end of the way: no turn read
 
 constexpr float kHopAccel = 10;         // the air's accelerate (the server's sv_accelerate)
 constexpr float kHopHandLag_s = 0.05f;  // the hand's view behind its want at a turn, s
@@ -200,6 +204,14 @@ Vec3f hop_aim(const Pilot& p, Vec3f at, float look, int32_t end) {
     from = b;
   }
   return node(g, p.route[static_cast<size_t>(end)]).origin;
+}
+
+bool turn_in_flight(const Pilot& p, const PilotSense& s, float speed, float vh) {
+  if (p.gap_flight || p.gap_k >= 0 || p.strafe_end_node < 0 || speed < kSlow) return false;
+  const Vec3f there = hop_aim(p, s.origin, speed * kFlight_s, hop_end_node(p));
+  if (across(s.origin, there) < kTurnNear) return false;
+  const float off = wrap(yaw_at(s.origin, there) - vh);
+  return off > kTurnMost || off < -kTurnMost;
 }
 
 // THE HEADROOM: a hop's jump pressed now meets a ceiling over the route ahead (a lintel over a

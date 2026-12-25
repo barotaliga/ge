@@ -99,9 +99,10 @@ bool blast_in_hand(const Fighter& f, const Stats& st, double t);
 void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                 ge::shooter::MoveCmd& cmd);
 // How far off him (degrees) the view may be for the finger to click gun `w` at range `d`: roughly
-// on him, swept onto him, for what fires again at once or bursts; on his body for one that hits at
-// once and is slow to fire again (a shotgun, a rail), whose every shot is waited for. `slack`: how
-// loose the hand's trigger is, `tol`: the trigger's own tolerance.
+// on him, swept onto him, for what fires again at once or is lobbed; well within its blast for a
+// rocket, and on his body for one that hits at once and is slow to fire again (a shotgun, a rail):
+// their every shot is waited for. `slack`: how loose the hand's trigger is, `tol`: the trigger's
+// own tolerance.
 float click_wide(const BotWeapon& w, float d, double slack, float tol);
 // How far over its origin the monster aimed at has its middle (`BotArsenal::middle`), units.
 float foe_middle(const Fighter& f, const ge::shooterbots::BotView& s);
