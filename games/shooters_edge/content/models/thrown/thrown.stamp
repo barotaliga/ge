@@ -1,7 +1,7 @@
 # What thrown.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build thrown`; never edit it by hand.
 builder build.py 03240344b16103f5
-source ../view/weapon_kit.py 8a6c7aabafece8e4
+source ../view/weapon_kit.py 1587487eb3c14be6
 source ../view/jpeg_full.py f8a6cf3068425e91
-source ../forge.py cb09bb6bde284abb
+source ../forge.py 68bc555c2a1714fc
 source ../rounds.py 163b6b7f454f2dff
 blender 5.2.2

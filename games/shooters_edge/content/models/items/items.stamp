@@ -1,14 +1,14 @@
 # What items.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build items`; never edit it by hand.
 builder build.py 9d7914b09291f7d3
-source ../view/weapon_kit.py 8a6c7aabafece8e4
+source ../view/weapon_kit.py 1587487eb3c14be6
 source ../view/jpeg_full.py f8a6cf3068425e91
-source ../forge.py cb09bb6bde284abb
-source ../view/shotgun/build.py bd17c6d11a5dd40e
-source ../view/double_shotgun/build.py 4967bd890d099b2f
+source ../forge.py 68bc555c2a1714fc
+source ../view/shotgun/build.py 6d1c1ac86aa4c003
+source ../view/double_shotgun/build.py 919aad3e906f2a7e
 source ../view/nailgun/build.py 0ed89c31d25432e8
 source ../view/heavy_nailgun/build.py a332b54d737f54f2
-source ../view/grenade_launcher/build.py 64fc0024b006775a
-source ../view/rocket_launcher/build.py c95058ecd636b5d8
+source ../view/grenade_launcher/build.py 474d5d1885164d36
+source ../view/rocket_launcher/build.py 2b5e73babfe8d128
 source ../view/lightning_gun/build.py 7e207fa4be72ef85
-source ../view/axe/build.py 3ceca55a1617e406
+source ../view/axe/build.py 21121588242f6bd4
 blender 5.2.2

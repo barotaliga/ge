@@ -1,15 +1,15 @@
 # What arms.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build arms`; never edit it by hand.
 builder build.py dce7a39adf3211fa
 source ../items/build.py 9d7914b09291f7d3
-source ../view/weapon_kit.py 8a6c7aabafece8e4
+source ../view/weapon_kit.py 1587487eb3c14be6
 source ../view/jpeg_full.py f8a6cf3068425e91
-source ../forge.py cb09bb6bde284abb
+source ../forge.py 68bc555c2a1714fc
 source ../grenade.py 0e01265784704207
 source ../view/pistol/build.py 17358dee8e90cd81
 source ../view/machine_gun/build.py cb06e39f05b601a9
 source ../view/minigun/build.py 1b05dec36f18584b
 source ../view/plasma_rifle/build.py a88eaa46fb90bf87
-source ../view/railgun/build.py 7fb791429ea8b1d0
+source ../view/railgun/build.py 5fa32476825431fc
 source ../view/room_clearer/build.py 8b7153b33754483d
 source ../view/hand_grenade/build.py a0496a5ff3303e0c
 source ../view/power_saw/build.py 96795570c580d0af

@@ -1,15 +1,16 @@
 # What mine_launcher.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build mine_launcher`; never edit it by hand.
 builder build.py 9a0400896dd2d9ab
-source ../weapon_kit.py 8a6c7aabafece8e4
-source ../held_hand.py 4a704b451874dbc8
-source ../hand_pose.py 94c47654f8b28106
-source ../hand_sculpt.py e8d8c4442a64a770
-source ../arm_sculpt.py 48e90ca70e3c0887
+source ../weapon_kit.py 1587487eb3c14be6
+source ../held_hand.py 2739b5ac2f71c9d8
+source ../hand_carry.py 13c509617b64e8f2
+source ../hand_pose.py 4ddb467455325f4f
+source ../hand_sculpt.py 45c074deb042ae0e
+source ../arm_sculpt.py e52396846d47a663
 source ../../../kit/sdf.py 6525a75c3e9e816e
 source ../../../kit/charts.py 665e4ed99ad5e4f8
 source ../../../kit/mesh.py eff53b678b3eb1e4
 source ../jpeg_full.py f8a6cf3068425e91
-source ../../forge.py cb09bb6bde284abb
+source ../../forge.py 68bc555c2a1714fc
 source ../../rounds.py 163b6b7f454f2dff
 data se_view_packs 3fbc848e350264a8
 blender 5.2.2
