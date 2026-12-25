@@ -29,8 +29,10 @@
 //
 // Names (directory entries, archive entries, the files' own) are compared as the archives' systems
 // did: ASCII case folded and '\\' read as '/' (`same_name`). A directory is listed when it is
-// mounted and read from disk when a file of it is read; an archive is read whole at mount and
-// checked (pak.hpp, zip.hpp), so a damaged one is refused there, naming it.
+// mounted and read from disk when a file of it is read; an archive's directory is checked at mount
+// (pak.hpp, zip.hpp), so a damaged one is refused there, naming it. An archive on disk is held once
+// however many search paths mount it, and is mapped where the system allows it, so only what is
+// read of it comes off the disk (core/shared_file.hpp).
 //
 // THE LOOKUP (`find`) is a hash table of every folded name built at mount: a name is hashed and
 // compared as it is folded, so a lookup never allocates. `read` hands a file's bytes (a pack's
@@ -45,6 +47,7 @@
 // ge:keywords find lookup hash no-allocation read view list priority add_game game-layout
 // ge:keywords archives-over-loose pkz game_archives read_from_pack one-file load-order
 // ge:keywords pack-priority top-prefixes off-prefixes prefix-order
+// ge:keywords add_archive_file shared-archive mapped-archive one-copy
 // ge:keywords shut_sources shut-archive hide-source
 // ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
 // ge:skill vfs
@@ -58,6 +61,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/shared_file.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -70,7 +74,7 @@ struct Source {
   SourceKind kind = SourceKind::directory;
   std::string path;  // on disk (the directory or the archive), or the name it was mounted under
   std::string game;  // the game directory it belongs to
-  std::vector<uint8_t> bytes;        // a pack's or a zip's whole file
+  core::FileBytes bytes;             // a pack's or a zip's whole file, shared with whoever has it
   Pak pak;                           // a pack's directory
   Zip zip;                           // a zip's directory
   std::vector<std::string> files;    // a directory's files, '/' separated, in name order
@@ -135,13 +139,20 @@ bool read_from_pack(const std::string& pack, std::string_view path, std::vector<
 bool archive_has(const std::string& at, std::string_view path);
 // Whether the game directory `<root>/<game>` holds `path` (a loose file or an archive's entry, any
 // letter case) without mounting it: packs' directories are read, never their files. A start-up
-// question ("is this the full game?") that `add_game` would answer by reading every archive whole.
+// question ("is this the full game?") that `add_game` would answer by checking every archive.
 bool game_has_file(const std::string& root, const std::string& game, std::string_view path,
                    const GameLayout& layout = {});
 // Mounts one archive from memory (a pack or a zip, told by its first bytes) under `name`, and the
 // archives in its top folder over it (above).
 bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
                  const std::string& game, std::string* error);
+// The same from bytes already shared (another search path's source, mounted again): no copy.
+bool add_archive(SearchPath* sp, const std::string& name, core::FileBytes bytes,
+                 const std::string& game, std::string* error);
+// The same for the archive on disk at `at`, named by its path. Prefer it to reading the file and
+// handing the bytes over: every search path that mounts the file this way shares one copy.
+bool add_archive_file(SearchPath* sp, const std::string& at, const std::string& game,
+                      std::string* error);
 // Mounts the files of a directory on disk (every file under it) as one source.
 bool add_directory(SearchPath* sp, const std::string& dir, const std::string& game,
                    std::string* error);
