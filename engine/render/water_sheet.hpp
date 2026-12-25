@@ -86,14 +86,16 @@ struct WaterSheet {
   std::vector<uint64_t> given;    // the rings already set off (their keys, sorted)
   std::vector<SheetRing> waiting;
   WaterPlan walls;
-  uint64_t walls_key = 0;  // the bodies' shapes `walls` is of
+  std::vector<HullBox> boxes;  // round the bodies' hulls
+  bool roofed = false;         // some of its water lies under a roof (plan_roofs)
+  uint64_t walls_key = 0;      // the bodies' shapes `walls` is of
   double plan_corner[2] = {0, 0};
   double plan_texel = kPlanTexel;
   bool plan_whole = true;   // it holds every wall: past it is no water
   bool plan_dirty = false;  // baked again this frame
   wgpu::Buffer work, pieces;
   std::array<wgpu::Buffer, kSheetSteps> uniforms;
-  wgpu::Texture plan;
+  wgpu::Texture plan, roofs;
   std::array<wgpu::BindGroup, kSheetSteps> step_groups;
   wgpu::BindGroup out_group, throw_group, gather_group, far_group, plan_group;
   // The slopes' first halvings and last, the net's, the sea's own net's.

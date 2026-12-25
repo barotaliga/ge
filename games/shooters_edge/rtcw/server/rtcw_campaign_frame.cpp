@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_host.hpp"
@@ -81,8 +82,9 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
       continue;
     }
     rtcw_cast_seat(game, j.slot, j.spawner, cast.setup);
+    const bool guest = gc::rtcw_guest(cast.guest).health > 0;
     if (const std::string_view hum = gc::rtcw_cast_row(cast.setup.character).loop_sound;
-        !hum.empty())
+        !hum.empty() && !guest)
       c.scene.loops.push_back({j.slot, std::string(hum)});
     cast.slot = j.slot;
     c.cast_in[static_cast<size_t>(j.slot)] = at;
@@ -106,8 +108,10 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.waking[static_cast<size_t>(j.slot)] = false;
     c.dismounting[static_cast<size_t>(j.slot)] = false;
     rtcw_anims_wear(game.anims, j.slot, rtcw_skin_figure(cast.setup.skin));
-    rtcw_joints_wear(game, j.slot, cast.setup.skin, cast.setup.head);
-    if (rtcw_anims_knows(game.anims, j.slot, gc::kRtcwEventRoll))
+    // a guest has no bones a round or its own eyes could find
+    rtcw_joints_wear(game, j.slot, guest ? std::string() : cast.setup.skin, cast.setup.head);
+    rtcw_campaign_guest_joins(game, c, cast);
+    if (!guest && rtcw_anims_knows(game.anims, j.slot, gc::kRtcwEventRoll))
       cast.setup.flags |= gc::kRtcwCastRolls;
     gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
     c.arms[static_cast<size_t>(j.slot)].weapon = ps.weapon;
@@ -460,7 +464,8 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
 
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
-                         const RtcwBotMaps& maps, const RtcwRouteCaches& routes) {
+                         const RtcwBotMaps& maps, const RtcwRouteCaches& routes,
+                         std::string_view guests) {
   RtcwCampaign& c = campaign;
   c = RtcwCampaign{};
   const std::array<std::span<const uint8_t>, 2> bytes{maps.small, maps.large};
@@ -513,6 +518,7 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
     const bool readable = cast.read.found && cast.read.fault.empty();
     if (readable) block_secrets += cast.read.block.secrets;
     cast.setup = rtcw_cast_setup(e, readable ? &cast.read.block : nullptr);
+    rtcw_campaign_takes_guest(cast, guests);
     cast.world = gc::rtcw_cast_row(cast.setup.character).large ? 1 : 0;
     c.cast_of[static_cast<size_t>(e.number)] = static_cast<int32_t>(c.casts.size() - 1);
     rtcw_cast_queue_add(c.queue, e.number, game.level_time);
@@ -558,6 +564,7 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign, std::string* st
         go_on(game, c, host, at);
     }
     join_casts(game, c, host);
+    rtcw_campaign_guests_shown(game, c);
     return;
   }
   rtcw_mission_age(c.mission, game.level_time);
@@ -590,6 +597,7 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign, std::string* st
   for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
     bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
   drive_casts(game, c, bodies);
+  rtcw_campaign_guests_shown(game, c);
 }
 
 namespace {

@@ -15,6 +15,21 @@
 @group(0) @binding(1) var<storage, read> work: array<vec4f>;
 @group(0) @binding(2) var out: texture_storage_2d_array<rgba16float, write>;
 @group(0) @binding(3) var plan: texture_2d<f32>;  // render/water_plan.wgsl: the nearest wall
+@group(0) @binding(4) var roofs: texture_2d<f32>;  // render/water_plan.hpp's `plan_roofs`
+
+// How deep the water is open from the surface at `p`, and how deep it begins again under a roof, m.
+fn roofs_at(p: vec2f) -> vec2f {
+  let q = (p - step.plan.xy) / step.plan.z - 0.5;
+  if (step.loss.w < 0.5 || any(q < vec2f(0.0)) || any(q >= vec2f(textureDimensions(roofs)) - 1.0)) {
+    return vec2f(1e3);
+  }
+  let i = vec2i(floor(q));
+  let f = q - floor(q);
+  let near = mix(textureLoad(roofs, i, 0).xy, textureLoad(roofs, i + vec2i(1, 0), 0).xy, f.x);
+  let far = mix(textureLoad(roofs, i + vec2i(0, 1), 0).xy,
+                textureLoad(roofs, i + vec2i(1, 1), 0).xy, f.x);
+  return mix(near, far, f.y);
+}
 
 // The slope (d/dx, d/dz) of the whole surface and of the sea alone, by fourth-order differences.
 fn slopes(slab: u32, c: vec2u, dx: f32) -> vec4f {
@@ -121,12 +136,13 @@ fn cs_out(@builtin(global_invocation_id) id: vec3u) {
   f = vec4f(eased(f.xy), eased(f.zw));
   let here = work[2u * kSlab + texel_of(c)];
   textureStore(out, c, kLayerFine, f);
-  let inside = plan_at(plan, torus_place(c, step.window.w, step.window.xy)).z;
+  let place = torus_place(c, step.window.w, step.window.xy);
+  let inside = plan_at(plan, place).z;
   textureStore(out, c, kLayerWide, vec4f(here.x + here.z, eased(w.xy), clamp(inside, -5.0, 5.0)));
   var ripple = work[3u * kSlab + texel_of(c)];
   if (step.rain.x > 0.0) {
     ripple += vec4f(0.0, 0.0, rain_rings((vec2f(c) + 0.5) / kNf, step.ripple.y * kNf));
   }
   textureStore(out, c, kLayerRipple, ripple);
-  textureStore(out, c, kLayerSea, vec4f(w.zw, 0.0, 0.0));
+  textureStore(out, c, kLayerSea, vec4f(w.zw, roofs_at(place)));
 }

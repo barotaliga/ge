@@ -1,7 +1,8 @@
 // A figure killed outright under v_ragdoll (games/shooters_edge/client/world_fx_corpses.cpp's
 // `claim_server_gibs`): the head and the pieces its game threw are hidden while a body of ours is
 // torn in their place, and shown again when there was no room to make one, so nobody vanishes;
-// and two killed side by side each keep their own.
+// and two killed side by side each keep their own. A body its game takes away as the pieces come,
+// instead of turning it into one, is torn the same.
 //
 // ge:summary Tests v_ragdoll's hidden gibs: given back when no body of ours could be torn
 // ge:keywords test claim_server_gibs gib gibs vanish vanished-body v_ragdoll burst_now torn_asked
@@ -9,6 +10,7 @@
 // ge:test tests/shooters_edge_gib_claims_test.cpp
 #include <future>
 #include <initializer_list>
+#include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/client/fallen_figures.hpp"
@@ -107,4 +109,25 @@ TEST(of_two_gibbed_side_by_side_the_one_with_no_room_keeps_its_own_pieces) {
   s.step();
   CHECK(!s.shown(9) && !s.shown(20));
   CHECK(s.shown(10) && s.shown(21));
+}
+
+TEST(a_body_taken_away_as_its_pieces_come_is_torn_in_their_place) {
+  for (const bool near : {true, false}) {
+    Scene s({9});
+    s.place(9, kSoldier, 0);
+    s.step();
+    CHECK(s.frame.burst_now.empty() && s.shown(9));
+    s.scene.models.clear();  // the game takes the body away and throws new things
+    const float x = near ? 10.f : 400.f;
+    s.place(20, kGib, x);
+    s.place(21, kGib, x + 5);
+    s.step();
+    CHECK_MSG((s.frame.burst_now == std::vector<int>(near ? 1 : 0, 9)),
+              near ? "torn as his pieces came" : "gone, another's pieces far off");
+    CHECK(s.shown(20) == !near && s.shown(21) == !near);
+    if (near) s.tear(9);
+    s.step();
+    CHECK(s.frame.burst_now.empty());  // once
+    CHECK(s.shown(20) == !near && s.shown(21) == !near);
+  }
 }

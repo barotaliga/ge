@@ -12,6 +12,8 @@
 //   (`worn`): their rows are theirs (q3/server/q3_worn_arms.hpp), made by `own_in_slot`.
 // - **A mission pack's own program** keeps its rules (`own_drawn`): its campaign is played by the
 //   pack's numbers, and ours are what its weapons and items look and sound like.
+// - **A game whose rules have no place for ours** (Return to Castle Wolfenstein's) keeps them the
+//   same way: ours are drawn and heard, and nothing of a match changes.
 // - **No second game is needed**: nothing is read from another game's files, and no map is changed.
 //
 // ge:summary Our own weapons, ammunition, armour and health in the places of a classic game's
@@ -174,6 +176,9 @@ inline constexpr OwnRemix kQ2OwnDrawn{.played = "q2", .arsenal = {}, .drawn = tr
 #if SE_BUILT_Q3
 inline constexpr OwnRemix kQ3OwnRemix{.played = "q3", .arsenal = {}, .worn = true};
 #endif
+#if SE_BUILT_RTCW
+inline constexpr OwnRemix kRtcwOwnDrawn{.played = "rtcw", .arsenal = {}, .drawn = true};
+#endif
 
 // Ours in the rules of the game `played`; null where they have no place for ours yet.
 constexpr const OwnRemix* own_remix([[maybe_unused]] std::string_view played) {
@@ -186,18 +191,24 @@ constexpr const OwnRemix* own_remix([[maybe_unused]] std::string_view played) {
 #if SE_BUILT_Q3
   if (played == kQ3OwnRemix.played) return &kQ3OwnRemix;
 #endif
+#if SE_BUILT_RTCW
+  if (played == kRtcwOwnDrawn.played) return &kRtcwOwnDrawn;
+#endif
   return nullptr;
 }
 
 // Ours in the picture alone, for a mission pack's own program in the rules of the game `played`:
-// the pack's weapons do what it made them do, and what is seen and heard of them is ours. Null
-// where the game's packs play by rules that hold ours themselves.
+// the pack's weapons do what it made them do, and what is seen and heard of them is ours; and for
+// a game that never holds ours in its rules. Null where they hold ours themselves.
 constexpr const OwnRemix* own_drawn([[maybe_unused]] std::string_view played) {
 #if SE_BUILT_Q1
   if (played == kQ1OwnDrawn.played) return &kQ1OwnDrawn;
 #endif
 #if SE_BUILT_Q2
   if (played == kQ2OwnDrawn.played) return &kQ2OwnDrawn;
+#endif
+#if SE_BUILT_RTCW
+  if (played == kRtcwOwnDrawn.played) return &kRtcwOwnDrawn;
 #endif
   return nullptr;
 }

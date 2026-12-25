@@ -36,9 +36,11 @@ namespace shooters_edge::client {
 
 namespace pf = shooters_edge::profiles;
 
-// What a cr_ switch naming a game takes: a game's id, as fs_basegame and SELECT GAME know it.
-constexpr std::string_view kWhoseValues =
-    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
+// Whose monsters, by a game's id as fs_basegame and SELECT GAME know it: Return to Castle
+// Wolfenstein's stand in Quake's and Quake II's campaigns, theirs in its own.
+constexpr std::string_view kMonsterValues =
+    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return to "
+    "Castle Wolfenstein's";
 
 // Quake's and Quake II's sounds are paired with each other and every older game's with Return to
 // Castle Wolfenstein's, whose module pairs its own with Quake III Arena's too.
@@ -46,7 +48,7 @@ constexpr std::string_view kSoundValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
     "Arena's, in Return to Castle Wolfenstein alone; rtcw: Return to Castle Wolfenstein's";
 
-// Every game's weapons, items and figures are drawn and played in every other's.
+// Every game's weapons, items, figures, menu and crosshairs are drawn in every other's.
 constexpr std::string_view kItemsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
     "Arena's; rtcw: Return to Castle Wolfenstein's; se: Shooter's "
@@ -66,11 +68,6 @@ constexpr std::string_view kPhysicsValues =
 constexpr std::string_view kBodyValues =
     "\"\": the played game's own (the default); q1: Quake's, which never crouches; q2: Quake "
     "II's; q3: Quake III Arena's; rtcw: Return to Castle Wolfenstein's, the widest and tallest";
-
-// A crosshair is a picture alone, so any game's may be drawn in any other.
-constexpr std::string_view kCrosshairValues =
-    "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's";
 
 // The announcer and the awards are Quake III Arena's alone: the other games have neither.
 constexpr std::string_view kVoiceValues =
@@ -98,16 +95,18 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = "0: each game plays with its own maps and items alone (the default); 1: "
                         "the other full games' maps load too, and cr_items may swap the items"},
              &out->enabled);
-  cvars.bind({.name = "cr_items",
-              .fallback = "",
-              .flags = kServerSetting,
-              .help = "Whose items a map is played with under classic remix, from the next map; "
-                      "the HUD follows them. Return to Castle Wolfenstein takes the others' "
-                      "weapons only, fired from its own guns.",
-              .kind = ge::console::CvarKind::text,
-              .values = kItemsValues,
-              .related = "cr_monsters cr_player cr_sounds"},
-             &out->items);
+  cvars.bind(
+      {.name = "cr_items",
+       .fallback = "",
+       .flags = kServerSetting,
+       .help = "Whose items a map is played with under classic remix, from the next map; "
+               "the HUD follows them. Return to Castle Wolfenstein takes the others' "
+               "weapons only, fired from its own guns; with se there, its things look and sound "
+               "like ours and its rules stay.",
+       .kind = ge::console::CvarKind::text,
+       .values = kItemsValues,
+       .related = "cr_monsters cr_player cr_sounds"},
+      &out->items);
   cvars.bind({.name = "cr_player",
               .fallback = "",
               .flags = kServerSetting,
@@ -166,16 +165,18 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kVoiceValues,
               .related = "cr_announcer"},
              &out->awards);
-  cvars.bind({.name = "cr_bots",
-              .fallback = "",
-              .flags = kServerSetting,
-              .help = "Whose bots play a match under classic remix: Quake III Arena's own bots, "
-                      "each with its character, skill and chat, join as guests, wearing this "
-                      "match's bodies and weapons and picking up its items, from the next map.",
-              .kind = ge::console::CvarKind::text,
-              .values = "\"\": the played game's own bots (the default); q3: Quake III Arena's",
-              .related = "cr_items cr_physics cl_bots"},
-             &out->bots);
+  cvars.bind(
+      {.name = "cr_bots",
+       .fallback = "",
+       .flags = kServerSetting,
+       .help = "Whose bots play a match under classic remix: Quake III Arena's own bots, "
+               "each with its character, skill and chat, join as guests, wearing this "
+               "match's bodies and weapons and picking up its items, from the next map. Return "
+               "to Castle Wolfenstein's matches always play with their own bots.",
+       .kind = ge::console::CvarKind::text,
+       .values = "\"\": the played game's own bots (the default); q3: Quake III Arena's",
+       .related = "cr_items cr_physics cl_bots"},
+      &out->bots);
   cvars.bind({.name = "cr_over_mods",
               .fallback = "0",
               .flags = kServerSetting,
@@ -192,18 +193,18 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose monsters a map is played with under classic remix, each with its own "
                       "health, attacks and sounds, from the next map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kMonsterValues,
               .related = "cr_items cr_expansions"},
              &out->monsters);
   cvars.bind({.name = "cr_menu",
               .fallback = "",
               .flags = ge::console::kArchive,
               .help = "Whose menu is drawn under classic remix: its pictures, titles and cursor, "
-                      "the console's background, and the letters the menu, the console and the "
-                      "status bar's counts are written in. The pages and their settings stay the "
-                      "played game's.",
+                      "the console's background, and the letters the menu and the console are "
+                      "written in (the status bar's counts too, in Quake's and Quake II's). The "
+                      "pages and their settings stay the played game's.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kEveryGameValues,
               .related = "cr_items cr_sounds"},
              &out->menu);
   cvars.bind({.name = "cr_crosshair",
@@ -213,7 +214,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "own colours: the played game's crosshair setting picks among that game's "
                       "marks, its size, colour and place settings still apply.",
               .kind = ge::console::CvarKind::text,
-              .values = kCrosshairValues,
+              .values = kEveryGameValues,
               .related = "cr_menu crosshair"},
              &out->crosshair);
   cvars.bind({.name = "cr_hurt",
@@ -524,6 +525,17 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   return true;
 }
 
+namespace {
+
+// The game whose monsters Return to Castle Wolfenstein's campaign wears over its own people, for
+// its server's `sv_monsters`; "" its own.
+std::string_view monsters_worn_over(const RemixFiles& r) {
+  const bool worn = r.state.on && !r.mod_rules && r.monsters != r.played;
+  return worn && profiles::lends_monsters(r.monsters) ? r.monsters : std::string_view();
+}
+
+}  // namespace
+
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own) {
   std::vector<std::string> lines = r.worn != nullptr ? profiles::arsenal_lines(r.worn->arsenal)
                                    : r.ours != nullptr && !r.ours->drawn
@@ -536,6 +548,9 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
   if (!r.body.empty()) lines.push_back("set sv_body \"" + std::string(r.body) + "\"");
+  if (const std::string_view worn = monsters_worn_over(r);
+      !worn.empty() && !profiles::renames_monsters(r.played))
+    lines.push_back("set sv_monsters \"" + std::string(worn) + "\"");
   // Quake II's or Return to Castle Wolfenstein's sounds on rules of another game: their footsteps
   // too, at each stride of a run.
   if ((r.heard == "q2" && r.played != "q2") || (r.heard == "rtcw" && r.played == "q1"))
@@ -558,6 +573,12 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
       {"sv_body", std::string(r.state.on ? r.body : std::string_view())},
       {"cr_enabled", r.state.on ? "1" : "0"},
       {"cr_expansions", r.state.expansions ? "1" : "0"}};
+  // A game that draws ours and keeps its rules: its server says so to who joins.
+  if (r.played == "rtcw")
+    out.emplace_back("cr_items_look", r.ours != nullptr && r.ours->drawn ? ge::classic::kOwnThings
+                                                                         : std::string_view());
+  if (!profiles::renames_monsters(r.played))
+    out.emplace_back("sv_monsters", std::string(monsters_worn_over(r)));
   // The installs whose maps the server may play, each by the setting that names it.
   if (!r.state.on) return out;
   out.emplace_back(basedir_setting(r.state.other), r.state.other_basedir);
@@ -667,7 +688,8 @@ std::string worn_line(const RemixFiles& r) {
                                : " and move as " + whose(r.physics->physics) + ".";
   if (!r.heard.empty() && r.heard != r.played) line += " The sounds are " + whose(r.heard) + ".";
   if (r.monsters != r.played && profiles::lends_monsters(r.monsters) &&
-      profiles::lends_monsters(r.played))
+      profiles::lends_monsters(r.played) &&
+      (r.monsters != "rtcw" || server::lent_monsters(r.monsters) != nullptr))
     line += " The monsters are " + whose(r.monsters) + ".";
   return line;
 }

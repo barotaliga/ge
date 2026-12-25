@@ -61,6 +61,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/prng.hpp"
@@ -118,6 +119,7 @@ struct RtcwCampaignCast {
   RtcwCastSetup setup;
   RtcwScriptRead read;  // its block in the cast script
   int32_t world = 0;    // its bot map: 0 the small box's, 1 the large box's
+  int32_t guest = 0;    // the older game's monster it stands as (rtcw_worn_casts.hpp); 0: itself
 };
 
 // The level's two bot maps' bytes (`maps/<map>_b0.aas`, `_b1.aas`): the small box's and the
@@ -263,6 +265,37 @@ struct RtcwCompany {
   int32_t asked_at = kRtcwNever;  // ms: the player last gave it an order
 };
 
+// The older game's monster a character stands as (rtcw_campaign_guest.hpp; ms of level time).
+struct RtcwGuestNow {
+  ge::shooter::Vec3f aim;   // where its next shot goes, once taken
+  int32_t guest = 0;        // which (rtcw_worn_casts.hpp); 0: it is itself
+  int32_t attack = -1;      // the attack under way
+  int32_t began_at = 0;     // it began
+  int32_t loop_at = 0;      // the first shot of the loop it is in
+  int32_t loops = 0;        // how many it has been round again
+  int32_t shots = 0;        // gone in this loop
+  int32_t shots_all = 0;    // of so many
+  int32_t recovers_at = 0;  // its last shot is over; 0: not yet
+  int32_t asked_at = 0;     // it last asked itself whether to attack
+  int32_t ready_at = 0;     // it does not shoot again before
+  int32_t feels_at = 0;     // nor cry out again
+  int32_t flinched_at = 0;
+  int32_t flinches_till = 0;
+  int32_t flinch_first = 0, flinch_last = -1;  // the frames of it
+  int32_t falls = 0;                           // which of its deaths it dies
+  float gait = 0;                              // ms into its walk, run or stand
+  bool aimed = false;                          // `aim` is taken
+  bool landed = false;                         // a blow of this attack struck
+  bool leapt = false;                          // it is in the air
+};
+
+// A guest's shot to be let go, for the game to do after each frame.
+struct RtcwGuestShot {
+  int32_t slot = 0;
+  int32_t attack = 0;
+  ge::shooter::Vec3f aim;
+};
+
 // The door a character waits for (rtcw_campaign_doorway.hpp).
 struct RtcwDoorway {
   int32_t marker = -1, door = -1;             // entities: where it waits, and for what
@@ -343,6 +376,7 @@ struct RtcwCampaign {
   std::array<RtcwCompany, kRtcwWatchSlots> company{};
   std::array<RtcwDoorway, kRtcwWatchSlots> doorways{};
   std::array<bool, kRtcwWatchSlots> dismounting{};  // leaving the mounted gun it holds
+  std::array<RtcwGuestNow, kRtcwWatchSlots> guests{};
   RtcwHeinrich heinrich;
   int32_t spirits_at = kRtcwNever;  // ms: a zombie last had spirits out
   int32_t guarded_at = kRtcwNever;  // ms: a warrior last raised its shield, or thought of it
@@ -367,13 +401,16 @@ struct RtcwCampaign {
   std::vector<int32_t> bursts;         // bodies' slots the game bursts now, and clears
   RtcwScene scene;
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
+  std::vector<RtcwGuestShot> guest_shots;  // so too
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
-// script files, and every scripted entity sent its `spawn` event.
+// script files, and every scripted entity sent its `spawn` event. `guests`: the older game whose
+// monsters stand in for the enemies ("q1", "q2"; empty: none).
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
-                         const RtcwBotMaps& maps = {}, const RtcwRouteCaches& routes = {});
+                         const RtcwBotMaps& maps = {}, const RtcwRouteCaches& routes = {},
+                         std::string_view guests = {});
 
 // The player has come in: his script is sent `spawn`, which runs at once, while the level gathers.
 void rtcw_campaign_player_spawns(RtcwGame& game, RtcwCampaign& campaign);

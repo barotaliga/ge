@@ -178,6 +178,11 @@ TEST(cr_menu_names_the_menu_s_and_the_letters_game) {
   CHECK(!r.wearing() && !r.from_files() && r.heard == "q1");  // nothing else swapped
   CHECK(!cl::remix_dress(r, s, "q1"));
   CHECK(cl::remix_parts(s)[6] == "q2");
+  // A game whose menu is a look of its own (letters cut from sheets) is named the same way.
+  for (const char* game : {"q3", "rtcw"}) {
+    cvars.set("cr_menu", game, ge::console::Source::local);
+    CHECK(s.menu == game && cl::remix_dress(r, s, "q1") && r.menu == game);
+  }
   r.state.on = false;
   CHECK(cl::remix_dress(r, s, "q1") && r.menu.empty() && r.charset.empty());
 
@@ -221,6 +226,11 @@ TEST(cr_crosshair_names_whose_marks_are_drawn) {
   CHECK(cl::remix_dress(r, s, "q2"));
   CHECK(r.crosshair == "q3" && r.menu == "q2");  // the menu stays the played game's
   CHECK(cl::remix_parts(s)[7] == "q3");
+  cvars.set("cr_crosshair", "rtcw", ge::console::Source::local);
+  CHECK(s.crosshair == "rtcw" && cl::remix_dress(r, s, "q2") && r.crosshair == "rtcw");
+  // Its files are its own install's alone; none known, there are none to read.
+  ge::classic::content::SearchPath lone;
+  CHECK(!cl::lone_game_files(r, "rtcw", lone));
   r.state.on = false;
   CHECK(cl::remix_dress(r, s, "q2") && r.crosshair.empty());  // the remix off: its own
   cl::ClassicPictures pics;

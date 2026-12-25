@@ -15,6 +15,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -74,6 +75,7 @@ void revive(Q2Server& s, Q2Monster& c, int enemy) {
     c.revived = true;
   else
     s.monsters_total++;
+  lent_spawned(s, c);
   if (targetable(s, enemy)) found(s, c, enemy, false);
 }
 

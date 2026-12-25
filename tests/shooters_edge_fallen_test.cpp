@@ -242,6 +242,16 @@ TEST(death_steps_count_each_run_of_death_frames) {
   CHECK(steps == want);
 }
 
+TEST(a_death_it_still_acts_in_counts_from_its_last_act_on) {
+  // A last shot on the third frame of the first death: not dead until past it. The second death,
+  // and another figure's with the same frames, count from their first.
+  const std::vector<std::string> names = {"stand1",   "death101", "death102", "death103",
+                                          "death104", "death105", "death201", "death202"};
+  const cl::DyingAct acts[] = {{"a.md2", 1, 3}};
+  CHECK((cl::death_steps(names, "a.md2", acts) == std::vector<uint8_t>{0, 0, 0, 0, 1, 2, 1, 2}));
+  CHECK((cl::death_steps(names, "b.md2", acts) == std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 1, 2}));
+}
+
 TEST(a_round_on_a_rails_line_is_a_beams_blow_along_it_and_no_other_is) {
   const double on[3] = {1, 1, 0.1}, off[3] = {1, 1, 2}, way[3] = {0, 0, 1};
   std::vector<cl::BodyBlow> blows = {

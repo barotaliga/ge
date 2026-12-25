@@ -247,7 +247,8 @@ Placed body_placed(const FallenFigures& f, const Fallen& b, int32_t place) {
 
 }  // namespace
 
-std::vector<uint8_t> death_steps(std::span<const std::string> names) {
+std::vector<uint8_t> death_steps(std::span<const std::string> names, std::string_view path,
+                                 std::span<const DyingAct> acts) {
   std::vector<uint8_t> out(names.size(), 0);
   std::string last;
   int64_t last_n = -1;
@@ -265,6 +266,10 @@ std::vector<uint8_t> death_steps(std::span<const std::string> names) {
     step = next && step < 255 ? uint8_t(step + 1) : uint8_t(1);
     last = s;
     last_n = n;
+    if (std::ranges::any_of(acts, [&](const DyingAct& a) {
+          return a.model == path && int(i) >= a.first && int(i) <= a.last;
+        }))
+      step = 0;
     out[i] = step;
   }
   return out;
@@ -276,14 +281,18 @@ void make_up_kind(ModelKind& k, const gr::MorphModel& mesh, const mo::Model& mod
   const bool player = k.player || k.figure || path.starts_with("players/");
   if (model.frames.empty() || mesh.positions.size() != model.frames.size()) return;
   std::string_view marks;
+  std::span<const DyingAct> acts;
   for (const ClientModule* cm : client_modules())
-    if (marks.empty() && cm->corpse_marks != nullptr) marks = cm->corpse_marks(path);
+    if (marks.empty() && cm->corpse_marks != nullptr) {
+      marks = cm->corpse_marks(path);
+      acts = cm->dying_acts;
+    }
   if (marks.empty() && player) marks = kHumanMarks;
   if (marks.empty() && own == nullptr) return;
   std::vector<std::string> names;
   names.reserve(model.frames.size());
   for (const mo::Frame& fr : model.frames) names.push_back(fr.name);
-  k.death_step = death_steps(names);
+  k.death_step = death_steps(names, path, acts);
   if (std::ranges::all_of(k.death_step, [](uint8_t s) { return s == 0; })) return;
   k.kin = player ? static_cast<const void*>(&kPlayerKin) : marks.data();
   if (memo != nullptr)

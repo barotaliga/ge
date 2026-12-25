@@ -9,6 +9,8 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
+
 namespace shooters_edge::server {
 
 namespace {
@@ -30,6 +32,11 @@ void rtcw_campaign_voice(RtcwGame& game, const RtcwCampaign& c, int32_t slot, So
                          int32_t from) {
   const int32_t cast = c.cast_in[static_cast<size_t>(slot)];
   if (cast < 0) return;
+  // A guest cries as it sights its enemy; its other sounds go with what it does.
+  if (const gc::RtcwGuest* guest = rtcw_campaign_guest(c, slot); guest != nullptr) {
+    if (sound == Sound::kSight) rtcw_campaign_guest_cries(game, slot, guest->sights);
+    return;
+  }
   const gc::RtcwCastRow& row =
       gc::rtcw_cast_row(c.casts[static_cast<size_t>(cast)].setup.character);
   const std::string_view name = row.sounds[static_cast<size_t>(sound)];

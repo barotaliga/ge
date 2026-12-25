@@ -336,7 +336,8 @@ const gl::LabSpec kSpec{
      {"remix-crosshair", "0",
       "with --remix: 1 draws the other game's first crosshair as Quake's own (cr_crosshair)"},
      {"remix-monsters", "0",
-      "with --remix: 1 swaps the map's monsters for the other game's (cr_monsters)"},
+      "with --remix: 1 swaps the map's monsters for the other game's (cr_monsters; a game whose "
+      "module lends none yet: three samples on the labs' own numbers)"},
      {"remix-items", "0",
       "with --remix: 1 dresses this game's rules in the other game's things: weapons, armour, "
       "ammunition and health (cr_items; a game whose module lends none yet: its models on the "

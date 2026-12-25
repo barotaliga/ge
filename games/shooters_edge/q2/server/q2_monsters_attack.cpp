@@ -6,6 +6,7 @@
 // ge:keywords q2 monsters attack-chance choose-attack dodge duck pursue player-trail idle-voice
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
 namespace shooters_edge::server {
@@ -393,18 +394,18 @@ const char* insane_pain(Q2Server& s, int health) {
   return kInsanePains[band * 2 + (random01(s) < 0.5 ? 0 : 1)];
 }
 
-// A soldier's shots as it falls: its first death's frames 293 and 296 fire one straight along its
-// facing, with no aim and no spread of its own.
+// What it fires as it falls (gc::q2_mind::dying_shot): a soldier's two shots straight along its
+// facing, a trooper's burst thrown up and aside; aimed at nobody.
 void dying_shot(Q2Server& s, Q2Monster& m) {
+  if (m.pose.act != gc::SqMonsterPose::Act::death) return;
   const Kind& k = kind(m);
-  if (std::string_view(looks_like(k)).substr(0, 15) != "monster_soldier") return;
-  if (m.pose.act != gc::SqMonsterPose::Act::death || m.pose.span.first != 272) return;
-  if (m.pose.frame != gc::q2_mind::kDyingShotFirst && m.pose.frame != gc::q2_mind::kDyingShotSecond)
-    return;
-  const Q2Entity& e = body(s, m);
+  const gc::q2_mind::DyingShot shot =
+      gc::q2_mind::dying_shot(looks_like(k), m.pose.span.first, m.pose.frame);
+  if (!shot.fires) return;
   const Attack& a = k.missile[0];
-  const Muzzle gun = muzzle_of(s, m, a, 0);
-  const sh::Vec3f fwd = forward_of(e.angles.y);
+  const Muzzle gun = muzzle_of(s, m, a, shot.n);
+  const float yaw = body(s, m).angles.y - shot.aim.right;
+  const sh::Vec3f fwd = sh::angle_vectors({-shot.aim.up, yaw, 0}).forward;
   const sh::Vec3f to = gun.from + fwd * 8192;
   show_flash(s, m, a, gun, to);
   if (a.fire == Fire::bolt) {
@@ -455,6 +456,10 @@ void flies(Q2Server& s, Q2Monster& m) {
 void voice(Q2Server& s, Q2Monster& m) {
   const Kind& k = kind(m);
   const bool walking = m.corner >= 0 && s.level_time + 0.001 >= m.corner_wait;
+  if (lent_row(m.kind) != nullptr) {
+    lent_voice(s, m, walking);
+    return;
+  }
   const char* say = nullptr;
   float reach = 2;
   if (walking && k.search[0] != nullptr) {

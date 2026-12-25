@@ -39,6 +39,15 @@ int whole_drawn(const ge::viewmodel::HeldModel& m, WholeFrames& w, int frame, do
   return whole_frame(w, m.rest, c.first, c.first + c.count - 1, frame);
 }
 
+int start_drawn(const ge::viewmodel::HeldModel& m, StartHand& s, int weapon, int frame) {
+  if (m.rest <= 0 || s.up) return frame;
+  if (s.weapon < 0) s.weapon = weapon;
+  const int clip = ge::viewmodel::find_held_clip(m, "fire");
+  const int raised = clip >= 0 ? m.clips[static_cast<size_t>(clip)].first : m.rest;
+  s.up = weapon != s.weapon || frame >= raised;
+  return s.up ? frame : m.rest;
+}
+
 // The developer's look (`gun_next`, `gun_prev`): the frame asked shown still, held to the model's.
 void gun_look(const view::ViewSettings& s, std::span<const ge::viewmodel::HeldModel> models,
               view::HandFrame& f) {
@@ -192,7 +201,7 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
     // The rules step Quake II's own hand, so its frames are drawn as sent: never read as Quake's
     // (the guess took a fresh map's frame 0, held while the player spawns, for Quake's rest and
     // drew the raise that follows as the fire run).
-    const int drawn = frame;
+    const int drawn = settings.classic ? frame : start_drawn(models[held], s.start, w, frame);
     const int wf = drawn >= 0 && drawn < count ? drawn : 0;
     if (s.recorded_weapon != w) s.recorded = FrameTrack{};
     int from = -1;
@@ -355,6 +364,10 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     in.fired = shot > h.shot_at && h.shot_at >= 0 && !in.dead && in.weapon == game;
     h.shot_at = shot;
   }
+  if (s.module != nullptr && s.module->demo_reload != nullptr) {
+    in.rules_reload = true;
+    in.reload = in.weapon == game ? s.module->demo_reload(s) : -1;
+  }
   // A whole view model (Quake II's: its frame 0 the bottom of its raise, out of sight) is drawn
   // from the frames sent from the start.
   const auto shown = static_cast<size_t>(game);
@@ -387,6 +400,8 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   const auto w = static_cast<size_t>(f.weapon);
   if (!h.hand.is_ours(f.weapon) && w < models.size() && f.weapon == game && h.frames_live) {
     int wf = whole_drawn(models[w], h.whole, now_frame, t);
+    if (in.quake && !settings.classic)
+      wf = start_drawn(models[w], h.start, static_cast<int>(w), wf);
     if (s.module != nullptr && s.module->demo_frame != nullptr)
       wf = s.module->demo_frame(s, static_cast<int>(w), wf,
                                 static_cast<int>(models[w].frames.size()));

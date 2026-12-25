@@ -17,6 +17,7 @@
 #include "render/bloom.hpp"
 #include "render/frame.hpp"
 #include "render/glass.hpp"
+#include "render/portal_water.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
 
@@ -24,7 +25,7 @@ namespace ge::lab::glass_stage {
 
 struct Skin {
   wgpu::BindGroup group;
-  wgpu::Buffer vertices;
+  wgpu::Buffer vertices, stuff;
   uint32_t count = 0;
 };
 
@@ -40,6 +41,7 @@ struct Stage {
   render::Bloom bloom;
   render::FrameRecorder rec;
   render::Glass glass;
+  render::PortalWater portals;
   std::vector<Skin> skins, figures;
   gpu::Target out;
   uint32_t p_world = 0, p_face = 0;
@@ -51,6 +53,8 @@ struct Shot {
   double heading = 0, pitch = 0, fov_y = 1.1;
   float bright = 1;
   bool glass = true, figures = false;
+  bool own = false;                        // the figure is the eye's own: only the mirror shows it
+  std::vector<render::PortalBody> bodies;  // whom the portals' water meets
   std::vector<render::GlassLamp> lamps;
 };
 
@@ -62,6 +66,8 @@ bool create_glass_stage(gpu::Device& device, Stage& stage, const relight_scene::
                         const glass::Plan& plan, const std::vector<glass::Picture>& pictures,
                         const render::GlassSettings& settings, uint32_t width, uint32_t height,
                         const relight_scene::World& figure = {}, bool shape = true);
+// The figure stands `by` (m) from where it was set down.
+void move_figures(gpu::Device& device, const Stage& stage, const double by[3]);
 // One frame; the picture read back when `read`.
 Picture draw_glass_stage(gpu::Device& device, Stage& stage, const Shot& shot, bool read);
 

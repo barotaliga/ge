@@ -71,6 +71,14 @@ bool q2_item_turns(std::string_view model) {
   return false;
 }
 
+// A piece of flesh its bodies come apart into, by its model; its machines' metal is none.
+bool q2_bleeding_piece(std::string_view model) {
+  return model.starts_with("models/objects/gekkgib/") ||
+         (model.starts_with("models/objects/gibs/") &&
+          model.find("/gear/") == std::string_view::npos &&
+          model.find("/sm_metal/") == std::string_view::npos);
+}
+
 }  // namespace
 
 namespace {
@@ -248,7 +256,9 @@ const ClientModule q2_client_module{
 #endif
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
+    .bleeding_piece = &q2_bleeding_piece,
     .corpse_marks = &q2_corpse_marks,
+    .dying_acts = kQ2DyingActs,
     .held_view_models = &q2_held_view_models,
     .carriers = kFlags,
     .rules_words = true,

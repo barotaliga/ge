@@ -12,6 +12,7 @@
 
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_poses.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
@@ -280,8 +281,7 @@ void pose_player(Q2Server& s, int slot) {
 
 void pose_monster(Q2Server& s, Q2Monster& m) {
   using Act = gc::SqMonsterPose::Act;
-  const gc::SqMonsterPoses* t =
-      gc::sq_monster_poses(gc::roster::looks_like(gc::roster::kKinds[m.kind]));
+  const gc::SqMonsterPoses* t = gc::sq_monster_poses(gc::roster::looks_like(monster_kind(m.kind)));
   gc::SqMonsterPose& p = m.pose;
   const Q2Entity& e = s.entities[size_t(m.entity)];
   const int cue = p.cue_attack;
@@ -297,9 +297,13 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
   sh::Vec3f moved = e.origin - p.last;
   moved.z = 0;
   p.last = e.origin;
+  if (lent_kind(m.kind)) {
+    lent_pose(s, m, sh::dot(moved, moved) > 0.25f);
+    return;
+  }
   if (t == nullptr) return;
   const int64_t now = s.frame_number;
-  if (gc::roster::kKinds[m.kind].classname == std::string_view("misc_insane")) {
+  if (monster_kind(m.kind).classname == std::string_view("misc_insane")) {
     pose_insane(s, m, pain, sh::dot(moved, moved) > 0.25f);
     return;
   }
@@ -314,13 +318,13 @@ void pose_monster(Q2Server& s, Q2Monster& m) {
       if (n == 0) return;  // none: it keeps its frame (a flier's crash)
       int run = m.death_run >= 0 && m.death_run < n ? m.death_run : pick(m.entity, now, n);
       // A soldier's third death is its head shot's: the others are picked among the five left.
-      const std::string_view name = gc::roster::looks_like(gc::roster::kKinds[m.kind]);
-      if (n == 6 && name.substr(0, 15) == "monster_soldier") {
+      const std::string_view name = gc::roster::looks_like(monster_kind(m.kind));
+      if (m.death_run < 0 && n == 6 && name.substr(0, 15) == "monster_soldier") {
         run = pick(m.entity, now, 5);
         if (run >= 2) run++;
         // The Reckoning's laser guard never takes the first (it has no dying shots): the second,
         // fourth, fifth or sixth.
-        if (gc::roster::kKinds[m.kind].classname == std::string_view("monster_soldier_lasergun")) {
+        if (monster_kind(m.kind).classname == std::string_view("monster_soldier_lasergun")) {
           constexpr int kLaserDeaths[4] = {1, 3, 4, 5};
           run = kLaserDeaths[pick(m.entity, now, 4)];
         }

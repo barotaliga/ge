@@ -643,7 +643,7 @@ in them did work the picture never showed:
   written only over its own box, so two halves of a pool cost what the whole does. The churn where a
   body went in looped over every ring at each pixel: the few still churning come first and it stops
   after them, and a pool with nothing white but that is drawn without the foam's and the rain's code
-  (`Water::Slot::churns`). Quake's demo1 at 960x540 on the container's software adapter: the water and
+  (the churn itself was taken out later). Quake's demo1 at 960x540 on the container's software adapter: the water and
   its maps 13.5 to 11.4 ms a frame. On an M3 Max at 2560x1440: 193 to 206 fps, the 1% low 55 to 112,
   the maps' bake 0.1 ms at its dearest. A map keeps no ripple under two of its texels (2, 8 and
   32 cm by distance); what it drops roughens the water, on every body alike.
@@ -1614,3 +1614,23 @@ it has, `-O2`, a build running beside:
 | The same on `r2m1`, 2195 clusters | 62.9 ms | 12.4 ms | |
 
 The answers are the same, bit for bit, on the 40 largest maps of the first game and its two packs.
+
+## A teleporter's water on the processor
+
+2026-12-24. The M3 Max spent 0.77 ms of every frame on standing water by a round teleporter on q3dm17
+with nobody touching it. `standing_field` worked out the arms round each body and each splash's crown
+with sines and exponentials in doubles, cell by cell; a player walking through sets off three crowns as
+wide as the sheet, a hitch nobody had timed. Both are now a length by the distance times a length by the
+direction, in tables made once a frame (`engine/water/standing_field.cpp`), and the waves' step has no
+branch in its middle. One round sheet of 128 x 93 cells, a body before it, microseconds, medians, in the
+container, a build running beside:
+
+| What | Clang `-O2` before | after | GCC `-O2` before | after |
+| --- | --- | --- | --- | --- |
+| The surface, nobody there | 65 | 13 | 55 | 24 |
+| A body 1.9 m off | 362 | 35 | 363 | 65 |
+| A body 0.6 m off | 954 | 59 | 991 | 91 |
+| The same and a player walking through | 8032 | 175 | 9201 | 247 |
+| The steps, a body before it | 31 | 5 | 25 | 25 |
+
+The surface stays within 5 mm of the old one (0.3 mm RMS) where it stands out up to 0.7 m.

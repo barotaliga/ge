@@ -57,8 +57,11 @@ struct RtcwLife {
 struct RtcwFatal {
   gc::RtcwCastCharacter character = gc::RtcwCastCharacter::kNone;
   int32_t now = 0;
-  int32_t health = 0;  // what it was left with
-  int32_t take = 0;    // what the hit took
+  int32_t health = 0;                    // what it was left with
+  int32_t take = 0;                      // what the hit took
+  int32_t bursts_at = kRtcwBurstHealth;  // at this health or under it comes apart
+  bool guest = false;  // an older game's monster stands in its place: none is too large to burst
+  bool stays_down = false;  // and one that falls once, though he stands for a zombie
   bool blast = false;  // something thrown or fired did it, not the attacker's own hand or bullet
   bool lying = false;  // it had fallen already
 };

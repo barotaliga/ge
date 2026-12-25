@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gen3/space.hpp"
@@ -30,8 +31,9 @@ inline std::vector<sv::RtcwSpawnPairs> one(const char* kind) {
 // A monster of `kind` at the middle wearing `figure`, facing the player `away` from it, who does
 // not look at it.
 struct Pit : Crowd {
-  Pit(const char* kind, const char* figure, float away)
-      : Crowd(one(kind), "", {away, 0, 0}, rtcw_crowd::open_level(), rtcw_figure::files()) {
+  Pit(const char* kind, const char* figure, float away, std::string_view guests = {})
+      : Crowd(one(kind), "", {away, 0, 0}, rtcw_crowd::open_level(), rtcw_figure::files(), "",
+              guests) {
     sv::rtcw_anims_wear(game.anims, 1, figure);
     for (sv::RtcwBotWorld& w : c.worlds) {
       w.aas = std::make_unique<ge::gen3::Aas>(rtcw_rooms::rooms());

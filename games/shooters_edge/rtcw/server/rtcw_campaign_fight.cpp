@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
@@ -340,6 +341,8 @@ void foresee(const RtcwThinker& t) {
   if (run > kAimsOver) rtcw_campaign_aim(t);
 }
 
+bool a_guest(const RtcwThinker& t) { return t.c.guests[t.at()].guest != 0; }
+
 // The clip in its hands lacks a shot's rounds.
 bool clip_empty(const RtcwThinker& t) {
   const gc::RtcwPlayerState& ps = t.ps();
@@ -474,6 +477,10 @@ bool rtcw_campaign_aim(const RtcwThinker& t) {
 }
 
 void rtcw_campaign_attack(const RtcwThinker& t) {
+  if (a_guest(t)) {
+    rtcw_campaign_guest_attacks(t);
+    return;
+  }
   constexpr int32_t kKickMs = 200, kDuckMs = 2000;
   const RtcwMood& m = t.mood();
   const int32_t now = t.now();
@@ -530,6 +537,10 @@ bool rtcw_campaign_battle_start(const RtcwThinker& t) {
   m.last_enemy = m.enemy;
   ++m.attack_count;
   rtcw_cast_arms_stock(t.ps());
+  if (a_guest(t)) {
+    rtcw_campaign_go_after(t);
+    return true;
+  }
 
   const bool facing = yaw_off(t) < kFacing;
   choose(t, facing ? Choice::kSpecial : Choice::kPlain);
@@ -567,6 +578,7 @@ void rtcw_campaign_battle(const RtcwThinker& t) {
   const RtcwMood& m = t.mood();
   if (t.mind().state < S::kCombat) t.ear.turn(t.ear.ctx, t.slot, S::kCombat);
   if (m.enemy < 0) return rtcw_campaign_fight_or_idle(t);
+  if (a_guest(t)) return rtcw_campaign_go_after(t);
   const bool free = t.c.holds[t.at()].still_until < t.now();
   if (!rtcw_campaign_stands(t)) return rtcw_campaign_go_after(t);
   if (free && t.ps().weapon_time < kReadyMs && !rtcw_campaign_can_hit(t, m.enemy) && loses_sight(t))
@@ -598,11 +610,12 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
   constexpr float kReach = 32, kWaitsNear = 384;
   RtcwMood& m = t.mood();
   if (m.enemy < 0) return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
-  if (gives_way(t)) return;
+  const bool guest = a_guest(t);
+  if (guest ? rtcw_campaign_guest_attacks(t) : gives_way(t)) return;
   if (t.fight().crouches) stay_down(t);
   // in its sight again: it stands and fights, or shoots as it goes
   choose(t, Choice::kSpecial);
-  if (sees_enemy(t) && rtcw_campaign_can_hit(t, m.enemy) && aside_until(t) < t.now()) {
+  if (!guest && sees_enemy(t) && rtcw_campaign_can_hit(t, m.enemy) && aside_until(t) < t.now()) {
     if (!rtcw_cast_stands(fighter(t, m.enemy)))
       rtcw_campaign_attack(t);
     else if (rtcw_campaign_battle_start(t))
@@ -628,15 +641,15 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
     }
     choose(t, Choice::kPlain);
   }
-  rtcw_campaign_idle_reload(t);
-  if (rtcw_campaign_flushes(t, RtcwFlushFrom::kChase)) return;
+  if (!guest) rtcw_campaign_idle_reload(t);
+  if (!guest && rtcw_campaign_flushes(t, RtcwFlushFrom::kChase)) return;
   if (rtcw_campaign_led(t)) {
     if (!pursue_in_company(t)) return;
   } else if (!pursue(t, to) && no_way(t)) {
     return;
   }
   pace_pursuit(t, left, kReach);
-  foresee(t);
+  if (!guest) foresee(t);
 }
 
 void rtcw_campaign_mark_pain(const RtcwGame& game, RtcwCampaign& c, int32_t slot) {

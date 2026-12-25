@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
@@ -269,6 +270,7 @@ bool rtcw_campaign_own_move_start(const RtcwThinker& t, Move move) {
 }
 
 void rtcw_campaign_own_move(const RtcwThinker& t) {
+  if (rtcw_campaign_guest(t.c, t.slot) != nullptr) return rtcw_campaign_guest_goes_on(t);
   switch (own(t).move) {
     case Move::kZombieMelee:
       return swings(t, kZombie);

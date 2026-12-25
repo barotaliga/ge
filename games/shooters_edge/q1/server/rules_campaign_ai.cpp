@@ -13,7 +13,7 @@
 // ge:summary The campaign's monster minds in C++: senses, states, attacks, pain, death, gibs
 // ge:keywords campaign native-campaign monster-ai look_for_target check_attack ai_run
 // ge:keywords monster_die gibs corpse_fall path_corner monster_missile walkmonster_start
-// ge:keywords weapon_at muzzle shot-start
+// ge:keywords weapon_at muzzle shot-start fit_where_placed
 // ge:skill progs shooter bots
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #include <cstdint>
@@ -33,28 +33,9 @@ bool is_player(A& q, int32_t e) { return q.is(q.i(e, q.L.f.classname), "player")
 
 void sees_on(A& q) { q.set_f(q.self(), f_search_time, q.time() + 5); }
 
-// The enemy dead: back to the one it turned from, else to its path, else it stands.
-void lost_enemy(A& q) {
-  const int32_t me = q.self();
-  q.set_i(me, q.L.f.enemy, q.world());
-  const int32_t old = q.i(me, f_oldenemy);
-  if ((q.f(old, q.L.f.health) > 0) & (q.f(old, q.L.f.takedamage) != 0)) {
-    q.set_i(me, q.L.f.enemy, old);
-    q.set_i(me, f_oldenemy, q.world());
-    found_target(q);
-    return;
-  }
-  if (q.i(me, f_movetarget) != 0) {
-    q.set_i(me, q.L.f.goalentity, q.i(me, f_movetarget));
-    run_field(q, me, f_th_walk);
-  } else {
-    q.set_f(me, f_pausetime, q.time() + kForever);
-    run_field(q, me, f_th_stand);
-  }
-}
-
 void ai_stand(A& q) {
   if (look_for_target(q)) return;
+  lent_idles(q);
   if (sq_runs(q, q.self()) && sq_hear(q)) {  // Quake II's monster: to the shot it heard
     run_field(q, q.self(), f_th_walk);
     return;
@@ -64,6 +45,7 @@ void ai_stand(A& q) {
 
 void ai_walk(A& q, float dist) {
   if (look_for_target(q)) return;
+  lent_idles(q);
   if (sq_runs(q, q.self()) && (sq_hear(q), sq_to_sound(q))) return;
   q.movetogoal(dist);
 }
@@ -190,6 +172,26 @@ void set_think(A& q, int32_t e, Fn fn, float at) {
 
 }  // namespace
 
+// The enemy dead: back to the one it turned from, else to its path, else it stands.
+void lost_enemy(A& q) {
+  const int32_t me = q.self();
+  q.set_i(me, q.L.f.enemy, q.world());
+  const int32_t old = q.i(me, f_oldenemy);
+  if ((q.f(old, q.L.f.health) > 0) & (q.f(old, q.L.f.takedamage) != 0)) {
+    q.set_i(me, q.L.f.enemy, old);
+    q.set_i(me, f_oldenemy, q.world());
+    found_target(q);
+    return;
+  }
+  if (q.i(me, f_movetarget) != 0) {
+    q.set_i(me, q.L.f.goalentity, q.i(me, f_movetarget));
+    run_field(q, me, f_th_walk);
+  } else {
+    q.set_f(me, f_pausetime, q.time() + kForever);
+    run_field(q, me, f_th_stand);
+  }
+}
+
 // THE SENSES.
 // Quake's ranges (q1/defs/q1_monster_mind.hpp) as the campaign's codes, kRangeMelee to kRangeFar.
 float range_to(A& q, int32_t targ) {
@@ -239,6 +241,7 @@ void found_target(A& q) {
   q.set_f(me, f_attack_finished, q.time() + 1);
   q.set_f(me, f_attack_state, kAsStraight);
   if (sq_runs(q, me)) sq_found(q);  // its chase starts from where he is now
+  if (lent_runs(q, me)) lent_found(q);
   if (!q.is(q.i(me, q.L.f.noise), "")) q.sound(me, kChanVoice, q.i(me, q.L.f.noise), 1, kAttnNorm);
   // Its run starts now, unless this sighting came from inside another one: an enemy the run drops
   // at once (a player at the intermission, alive but past harm) sends it back to stand, and the
@@ -272,6 +275,8 @@ bool look_for_target(A& q) {
   if (on(band(q.f(client, q.L.f.flags), kFlNotarget))) return false;
   if (sq_runs(q, me)) {  // Quake II's monster: Quake II's sight (a monster that saw him: no look)
     if (is_player(q, client) && !sq_sees(q, client)) return false;
+  } else if (lent_runs(q, me)) {  // a lent one: as its own game has it notice
+    if (is_player(q, client) && !lent_sees(q, client)) return false;
   } else {  // Quake's sight (q1/defs/q1_monster_mind.hpp)
     q1_mind::Sighting look;
     look.range = static_cast<q1_mind::Range>(range_to(q, client));
@@ -405,8 +410,10 @@ void monster_hurt(A& q) {
     sq_hurt_by_monster(q, a);
   } else if ((a != me) & (a != q.i(me, q.L.f.enemy)) & (q.f(a, q.L.f.takedamage) != 0) &
              (band(q.f(a, q.L.f.flags), static_cast<float>(kFlClient | kFlMonster)) != 0)) {
-    if (q1_mind::turns_on(!q.same(q.i(a, q.L.f.classname), q.i(me, q.L.f.classname)),
-                          q.is(q.i(me, q.L.f.classname), "monster_army"))) {
+    const bool unlike = lent_runs(q, me) && lent_runs(q, a)
+                            ? lent_fights(q, a)
+                            : !q.same(q.i(a, q.L.f.classname), q.i(me, q.L.f.classname));
+    if (q1_mind::turns_on(unlike, q.is(q.i(me, q.L.f.classname), "monster_army"))) {
       if (is_player(q, q.i(me, q.L.f.enemy))) q.set_i(me, f_oldenemy, q.i(me, q.L.f.enemy));
       q.set_i(me, q.L.f.enemy, a);
       found_target(q);
@@ -505,9 +512,9 @@ void monster_die(A& q) {
   q.set_f(me, q.L.f.flags, flags - band(flags, kFlMonster));
   set_think(q, me, fn_noop, -1);
   // Quake II's kinds gib at their gib health or under, and keep a corpse that takes blows.
-  const bool q2 = sq_runs(q, me);
+  const bool q2 = sq_runs(q, me), lent = lent_runs(q, me);
   const float hp = q.f(me, q.L.f.health), gib = q.f(me, f_gib_health);
-  if (q2 ? hp <= gib : hp < gib) {
+  if (q2 || lent ? hp <= gib : hp < gib) {
     tear_apart(q);
     return;
   }
@@ -601,6 +608,36 @@ void swimmonster_start(A& q, int32_t mdl, float hp, Vec3 lo, Vec3 hi) {
   q.set_f(me, q.L.f.flags, bor(q.f(me, q.L.f.flags), kFlSwim));
   q.set_f(me, q.L.f.yaw_speed, 10);
   q.setorigin(me, q.v(me, q.L.f.origin));
+}
+
+// A monster of the other game's whose box does not fit where the map placed it (a bigger box than
+// the monster the map was made for: a gladiator in a knight's corner) is moved to the nearest spot
+// within 48 units where it does, a walker dropped to the floor again. When no spot fits (a niche a
+// door opens, made for a smaller monster) it takes the smaller monsters' box (a man's: 32 wide, 64
+// tall) where it stands, so it can walk out when the door opens, rather than stay stuck in the
+// wall. Only the map's brushes are asked, not the monsters beside it.
+void fit_where_placed(A& q, int32_t me, bool walker) {
+  const Vec3 at = q.v(me, q.L.f.origin), lo = q.v(me, q.L.f.mins), hi = q.v(me, q.L.f.maxs);
+  const auto fits = [&](Vec3 p) {
+    q.tracebox(p, lo, hi, p, 1, me);
+    return q.gf(q.L.g.trace_startsolid) == 0 && q.gf(q.L.g.trace_allsolid) == 0;
+  };
+  if (fits(at)) return;
+  constexpr float kD = 0.70710678f;  // the diagonals' share of a step
+  constexpr float kWays[8][2] = {{1, 0},  {kD, kD},   {0, 1},  {-kD, kD},
+                                 {-1, 0}, {-kD, -kD}, {0, -1}, {kD, -kD}};
+  for (const float r : {8.0f, 16.0f, 24.0f, 32.0f, 40.0f, 48.0f})
+    for (const auto& w : kWays) {
+      const Vec3 p{at.x + w[0] * r, at.y + w[1] * r, at.z};
+      if (!fits(p)) continue;
+      q.setorigin(me, p);
+      if (walker) q.droptofloor();
+      return;
+    }
+  const Vec3 small_lo{-16, -16, -24}, small_hi{16, 16, 40};
+  q.tracebox(at, small_lo, small_hi, at, 1, me);
+  if (q.gf(q.L.g.trace_startsolid) == 0 && q.gf(q.L.g.trace_allsolid) == 0)
+    q.setsize(me, small_lo, small_hi);
 }
 
 // In deathmatch the map's monsters are not there: true when this one was removed.

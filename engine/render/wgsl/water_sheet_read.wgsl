@@ -13,6 +13,7 @@
 //   away is worked out from the sea's own spectrum and goes to the glitter.
 //
 // ge:summary The living water sheet read in WGSL: slope, lost variance, height, light net
+// ge:keywords light_reaches roof tunnel
 // ge:keywords water sheet read slope anisotropic bicubic net caustics dapple window rim variance
 // ge:skill render water
 
@@ -219,6 +220,26 @@ fn net_over(q: vec2f, height: f32, foot: f32) -> f32 {
   let at = log2(max(height, 1e-3) / kNetLow) / log2(kNetClimb);
   return net_between(q, i32(kNetDepths), i32(kNetHeights), at,
                      max(log2(max(foot, 1e-4) / body.cells.x), 0.0));
+}
+
+// HOW MUCH OF THE KEY LIGHT COMES TO A POINT `depth` m under the surface: all of it where its way up
+// to the surface runs through water, none where a roof stands in it (a flooded tunnel, the dark under
+// a shelf), easing over a hand's width. `steps` places on the way are looked at.
+fn light_reaches(xz: vec2f, depth: f32, steps: i32) -> f32 {
+  if (body.sheet.w < 1.5 || depth <= 0.0) {
+    return 1.0;  // no roof stands in this water
+  }
+  let lean = body.key.xz / min(body.key.y, -0.2);
+  let side = body.cells.y * kSheetSide;
+  var lit = 1.0;
+  for (var i = 0; i < steps; i++) {
+    let down = depth * (f32(i) + 0.5) / f32(steps);
+    let q = xz + lean * (depth - down);
+    // How deep the water is open from the surface there, and where it begins again under a roof.
+    let d = textureSampleLevel(sheets, sheet_sampler, q / side, sheet_layer(kLayerSea), 0.0).zw;
+    lit = min(lit, max(smoothstep(-0.15, 0.0, d.x - down), smoothstep(-0.15, 0.0, down - d.y)));
+  }
+  return mix(1.0, lit, in_window(xz, body.cells.y));
 }
 
 // How much of the light on a level face under the water is the key light's, the share the net moves
