@@ -4,7 +4,7 @@
 // campaign run the same functions; their own tests hold what each world makes of them.
 //
 // ge:summary Quake II's monsters' shared attacks: shot times, loops, blows, the choice, the aim
-// ge:keywords q2_acts Q2Assault monster-attack attack-timing choose-attack one-path remix
+// ge:keywords q2_acts monster-assault monster-attack attack-timing choose-attack one-path remix
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_monster_attacks_test.cpp
 #include "check.hpp"

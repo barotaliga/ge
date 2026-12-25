@@ -98,6 +98,13 @@ void notice(Q2Server& s, Q2Monster& m);
 int frames(float seconds);
 void begin_attack(Q2Server& s, Q2Monster& m, int i);
 void attacking(Q2Server& s, Q2Monster& m);
+// Quake's kinds' (q2_quake_monsters.cpp): `i` 0 the blow, 2 the shot or the leap, 3 the charge.
+inline constexpr int kQuakeCharge = 3;
+void quake_begins(Q2Server& s, Q2Monster& m, int i);
+void quake_attacks(Q2Server& s, Q2Monster& m);
+void quake_lands_on(Q2Server& s, Q2Monster& m,
+                    int slot);                 // a leap's end on a player, too slow or not
+void quake_landed(Q2Server& s, Q2Monster& m);  // and on the ground again
 int ranged_count(const Kind& k);
 int pick_ranged(Q2Server& s, const Q2Monster& m, float dist);
 bool leap_test(Q2Server& s, Q2Monster& m);

@@ -458,6 +458,58 @@ TEST(a_classic_scrag_slides_square_to_him_when_near_under_q2_rules) {
 #endif
 
 #if SE_BUILT_Q1  // Quake's monster
+// What Quake's monsters throw under Quake II's rules is Quake's own: its model, its speed, its
+// fall.
+TEST(the_classic_monsters_throw_their_own_things_under_q2_rules) {
+  struct Row {
+    const char* kind;
+    const char* model;
+    float speed;
+    bool falls;
+  };
+  for (const Row& r : {Row{"monster_wizard", "progs/w_spike.mdl", 600, false},
+                       Row{"monster_shalrath", "progs/v_spike.mdl", 400, false},
+                       Row{"monster_zombie", "progs/zom_gib.mdl", 600, true},
+                       Row{"monster_hell_knight", "progs/k_spike.mdl", 300, false},
+                       Row{"monster_enforcer", "progs/laser.mdl", 600, false}}) {
+    auto h = open_hall({monster(r.kind, "-150 0 40", "180")});
+    run(*h, 10);
+    CHECK_MSG(std::find(h->s().models.begin(), h->s().models.end(), r.model) != h->s().models.end(),
+              r.kind);
+    bool threw = false, turned = false;
+    for (int i = 0; i < 30 * kSecond && !threw; i++) {
+      run(*h, 1);
+      h->p().health = 100;
+      for (const sv::Q2Missile& p : h->s().missiles) {
+        if (!p.live || p.from != h->m().entity) continue;
+        threw = true;
+        const float level = std::hypot(p.velocity.x, p.velocity.y);
+        CHECK_MSG(r.falls ? level < r.speed + 1 && p.velocity.z > 0
+                          : std::abs(sh::length(p.velocity) - r.speed) < 1,
+                  std::string(r.kind) + " " + std::to_string(sh::length(p.velocity)));
+        turned = p.prey == h->m().enemy;
+      }
+    }
+    CHECK_MSG(threw && turned, r.kind);
+  }
+}
+
+// The death knight charges from 250 away or less, its first second after seeing him over: started
+// farther off, so it isn't on him by then.
+TEST(a_classic_death_knight_charges_under_q2_rules) {
+  auto h = open_hall({monster("monster_hell_knight", "-200 0 24", "180")});
+  run(*h, 10);
+  bool charged = false;
+  for (int i = 0; i < 30 * kSecond && !charged; i++) {
+    run(*h, 1);
+    h->p().health = 100;
+    charged = h->m().attack == 3 && h->m().burst_frame > 0;
+  }
+  CHECK(charged);
+}
+#endif
+
+#if SE_BUILT_Q1  // Quake's monster
 TEST(the_classic_spawn_bursts_on_whoever_is_near_under_q2_rules) {
   auto h = open_hall({monster("monster_tarbaby", "-560 0 40", "180")});
   run(*h, 2);

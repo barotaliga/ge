@@ -40,7 +40,8 @@
 //   };
 //
 // ge:summary Quake II's monsters' attacks as one code over a host: timeline, choice, shots, blows
-// ge:keywords q2_acts Q2Assault monster-attack attack-timing choose-attack one-path remix host
+// ge:keywords q2_acts monster-assault monster-attack attack-timing choose-attack one-path remix
+// ge:keywords host
 // ge:keywords cr_monsters burst rockets drain tongue leap gun-swing
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q2_monster_attacks_test.cpp

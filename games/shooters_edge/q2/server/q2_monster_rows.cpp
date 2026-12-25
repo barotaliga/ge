@@ -82,6 +82,9 @@ void monster_precache(Q2Server& s) {
     if (name == "monster_jorg") add_sound("boss3/w_loop.wav");
     if (name == "monster_makron") add_sound("makron/spine.wav");
     lent_precache(s, k);
+#if SE_BUILT_Q1
+    quake_precache(s, k);
+#endif
     return model(monster_kind(k).model);
   };
   for (Q2Entity& e : s.entities) {

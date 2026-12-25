@@ -2,7 +2,7 @@
 // in Quake II's own rules. Not part of the public API (q2_monsters.hpp).
 //
 // ge:summary The host Quake II's rules hand the shared monster attacks: foes, muzzles, shots, packs
-// ge:keywords q2 monsters q2_acts host one-path monster-attack MonsterHost
+// ge:keywords q2 monsters q2_acts host one-path monster-attack monster-host
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #pragma once

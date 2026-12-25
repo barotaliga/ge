@@ -13,10 +13,12 @@
 
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/server/rules_campaign_decl.hpp"
+#include "shooters_edge/q1/server/rules_campaign_q1_acts.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 
 namespace gc = ge::classic;
+using gc::q1_acts::Slot;
 
 namespace {
 
@@ -124,33 +126,8 @@ void leap_off(A& q, float fwd, float up, Fn touch) {
 }
 
 // THE RIFLEMAN (monster_army): 30 health, a four-pellet blast after a short wind-up.
-namespace {
-
-void army_fire(A& q) {
-  const int32_t me = q.self();
-  const Vec3 from = q1_weapon_at(q, "monster_army");
-  aim_along(q, enemy_origin(q) + q.v(q.i(me, q.L.f.enemy), q.L.f.view_ofs) - from);
-  q.sound(me, kChanWeapon, q.s(s_soldier_sattck1_wav), 1, kAttnNorm);
-  q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
-  fire_pellets_from(q, from, 4, 4, 0.1f, 2048);
-}
-
-void no_flash(A& q) {
-  const float e = q.f(q.self(), q.L.f.effects);
-  q.set_f(q.self(), q.L.f.effects, e - band(e, kEfMuzzleflash));
-}
-
-}  // namespace
-
 // Four steps aiming, the shot, three steps to recover.
-void army_attack(A& q) {
-  think_again(q, fn_army_attack);
-  no_flash(q);
-  anim_tick(q);
-  if (anim_step(q) <= 4) face_enemy(q);
-  if (anim_step(q) == 5) army_fire(q);
-  if (anim_step(q) >= 8) monster_run(q);
-}
+void army_attack(A& q) { attack_step(q, fn_army_attack, "monster_army", Slot::missile); }
 
 void army_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));
@@ -185,16 +162,7 @@ void monster_army(A& q) {
 }
 
 // THE HOUND (monster_dog): 25 health, a bite, and a leap that bites on contact.
-void dog_bite_step(A& q) {
-  think_again(q, fn_dog_bite_step);
-  anim_tick(q);
-  ai_charge(q, 12);
-  if (anim_step(q) == 3) {
-    q.sound(q.self(), kChanVoice, q.s(s_dog_dattack1_wav), 1, kAttnNorm);
-    melee_blow(q, 8);
-  }
-  if (anim_step(q) >= 5) monster_run(q);
-}
+void dog_bite_step(A& q) { attack_step(q, fn_dog_bite_step, "monster_dog", Slot::melee); }
 
 void dog_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));
@@ -202,17 +170,7 @@ void dog_melee(A& q) {
 }
 
 // In the air: the first thing that takes damage it meets at speed is bitten.
-void dog_leap_touch(A& q) {
-  const int32_t me = q.self();
-  const int32_t other = q.other();
-  const bool hurts = q.f(other, q.L.f.takedamage) != 0;
-  const bool fast = q.vlen(q.v(me, q.L.f.velocity)) > 300;
-  if (hurts & fast) {
-    q.set_i(other, f_deathtype, q.s(s_mauled));
-    damage(q, other, me, me, 10 + 10 * q.random());
-    q.set_i(q.self(), q.L.f.touch, q.fn(fn_noop));
-  }
-}
+void dog_leap_touch(A& q) { leap_strikes(q, "monster_dog", s_mauled); }
 
 // On the ground again it runs (stuck in the air, on a monster or a ledge's lip: it runs anyway).
 void dog_leap_step(A& q) {
@@ -231,8 +189,7 @@ void dog_leap_step(A& q) {
 namespace {
 
 void dog_leap(A& q) {
-  leap_off(q, 300, 200, fn_dog_leap_touch);
-  q.sound(q.self(), kChanVoice, q.s(s_dog_dattack1_wav), 1, kAttnNorm);
+  leap_at(q, "monster_dog", fn_dog_leap_touch);
   anim_begin(q, q.v(q.self(), f_fr_leap));
   dog_leap_step(q);
 }
@@ -290,19 +247,7 @@ void monster_dog(A& q) {
 
 // THE SWORDSMAN (monster_knight): 75 health, a sword swung while charging. Six steps: closing in,
 // the blade landing on the third and the fifth.
-void knight_swing(A& q) {
-  think_again(q, fn_knight_swing);
-  anim_tick(q);
-  ai_charge(q, 10);
-  if (anim_step(q) == 1) {
-    if (q.random() < 0.5f)
-      q.sound(q.self(), kChanWeapon, q.s(s_knight_sword1_wav), 1, kAttnNorm);
-    else
-      q.sound(q.self(), kChanWeapon, q.s(s_knight_sword2_wav), 1, kAttnNorm);
-  }
-  if ((anim_step(q) == 3) | (anim_step(q) == 5)) melee_blow(q, 3);
-  if (anim_step(q) >= 6) monster_run(q);
-}
+void knight_swing(A& q) { attack_step(q, fn_knight_swing, "monster_knight", Slot::melee); }
 
 void knight_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));
@@ -360,22 +305,7 @@ void ogre_grenade_touch(A& q) {
 }
 
 // Five steps: aiming, the grenade (600 at the enemy, 200 up, bouncing, a 2.5 s fuse), recovering.
-void ogre_throw(A& q) {
-  think_again(q, fn_ogre_throw);
-  anim_tick(q);
-  if (anim_step(q) <= 2) face_enemy(q);
-  if (anim_step(q) == 3) {
-    q.sound(q.self(), kChanWeapon, q.s(s_weapons_grenade_wav), 1, kAttnNorm);
-    const int32_t g =
-        monster_missile_from(q, q1_weapon_at(q, "monster_ogre"), q.s(s_grenade_mdl), 600, 0, 200);
-    q.set_f(g, q.L.f.movetype, kMovetypeBounce);
-    q.set_v(g, q.L.f.avelocity, {300, 300, 300});
-    q.set_i(g, q.L.f.touch, q.fn(fn_ogre_grenade_touch));
-    q.set_i(g, q.L.f.think, q.fn(fn_ogre_grenade_blast));
-    q.set_f(g, q.L.f.nextthink, q.time() + 2.5f);
-  }
-  if (anim_step(q) >= 5) monster_run(q);
-}
+void ogre_throw(A& q) { attack_step(q, fn_ogre_throw, "monster_ogre", Slot::missile); }
 
 void ogre_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));
@@ -383,14 +313,7 @@ void ogre_missile(A& q) {
 }
 
 // Eight steps of the saw, closing in, biting on four of them.
-void ogre_saw(A& q) {
-  think_again(q, fn_ogre_saw);
-  anim_tick(q);
-  ai_charge(q, 6);
-  if (anim_step(q) == 1) q.sound(q.self(), kChanWeapon, q.s(s_ogre_ogsawatk_wav), 1, kAttnNorm);
-  if ((anim_step(q) >= 3) & (anim_step(q) <= 6)) melee_blow(q, 4);
-  if (anim_step(q) >= 8) monster_run(q);
-}
+void ogre_saw(A& q) { attack_step(q, fn_ogre_saw, "monster_ogre", Slot::melee); }
 
 void ogre_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));
@@ -429,18 +352,7 @@ constexpr float kGhoulStagger_s = 3;   // hit again this soon after it reeled, a
 }  // namespace
 
 // Thrown flesh: 600 at the enemy, 200 up, 10 on what it hits.
-void ghoul_throw(A& q) {
-  think_again(q, fn_ghoul_throw);
-  anim_tick(q);
-  if (anim_step(q) <= 3) face_enemy(q);
-  if (anim_step(q) == 4) {
-    q.sound(q.self(), kChanWeapon, q.s(s_zombie_z_shot1_wav), 1, kAttnNorm);
-    const int32_t m = monster_missile_from(q, q1_weapon_at(q, "monster_zombie"), q.s(s_zom_gib_mdl),
-                                           600, 10, 200);
-    q.set_i(m, f_deathtype, q.s(s_hit_by_flesh));
-  }
-  if (anim_step(q) >= 6) monster_run(q);
-}
+void ghoul_throw(A& q) { attack_step(q, fn_ghoul_throw, "monster_zombie", Slot::missile); }
 
 void ghoul_missile(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_missile));
@@ -550,16 +462,7 @@ void wizard_check(A& q) {
 }
 
 void wizard_spit(A& q) {
-  think_again(q, fn_wizard_spit);
-  anim_tick(q);
-  face_enemy(q);
-  if ((anim_step(q) == 4) | (anim_step(q) == 9)) {  // 0.3 s and 0.8 s in
-    q.sound(q.self(), kChanWeapon, q.s(s_wizard_wattack_wav), 1, kAttnNorm);
-    const Vec3 from = q1_weapon_at(q, "monster_wizard", anim_step(q) == 4 ? 0 : 1);
-    const int32_t m = monster_missile_from(q, from, q.s(s_w_spike_mdl), 600, 9, 0);
-    q.set_i(m, f_deathtype, q.s(s_spat_on));
-  }
-  if (anim_step(q) < 10) return;
+  if (attack_on(q, fn_wizard_spit, "monster_wizard", Slot::missile)) return;
   const int32_t me = q.self();
   const int32_t enemy = q.i(me, q.L.f.enemy);
   q.set_f(me, f_attack_finished,
@@ -611,16 +514,7 @@ void monster_wizard(A& q) {
 }
 
 // THE EEL (monster_fish): 25 health, a bite.
-void fish_bite_step(A& q) {
-  think_again(q, fn_fish_bite_step);
-  anim_tick(q);
-  ai_charge(q, 10);
-  if (anim_step(q) == 3) {
-    q.sound(q.self(), kChanVoice, q.s(s_fish_bite_wav), 1, kAttnNorm);
-    melee_blow_n(q, 2, 3);
-  }
-  if (anim_step(q) >= 5) monster_run(q);
-}
+void fish_bite_step(A& q) { attack_step(q, fn_fish_bite_step, "monster_fish", Slot::melee); }
 
 void fish_melee(A& q) {
   anim_begin(q, q.v(q.self(), f_fr_melee));

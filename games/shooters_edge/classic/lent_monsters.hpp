@@ -102,6 +102,12 @@ struct LentAttack {
   std::string_view land_sound = {};   // a blow that hit, a missile's hit
   std::string_view blast_sound = {};
   std::string_view death = {};  // how a death by it reads, after the victim's name
+  // A missile's, at the end so that rows written before them stand: a `bolt` that falls as it
+  // flies, s between two turns straight at its prey (0: none), a grenade's bounce (empty: the
+  // played game's).
+  bool falls = false;
+  float turns_s = 0;
+  std::string_view bounce_sound = {};
 };
 
 // A strike of no harm at all: the monster plays its run and its sounds, and nothing bursts.

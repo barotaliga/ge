@@ -37,12 +37,24 @@ void MonsterHost::held_fire(Range r) {
 
 // Starts attack `i` (0 and 1 the blows, 2.. the ranged ones): its shots on the next frames.
 void begin_attack(Q2Server& s, Q2Monster& m, int i) {
+#if SE_BUILT_Q1
+  if (q1_mind::runs(kind(m).model)) {  // one of Quake's: Quake's own steps
+    quake_begins(s, m, i);
+    return;
+  }
+#endif
   MonsterHost h{s, m};
   acts::begin(m, h, i);
 }
 
 // The attack in progress, this frame.
 void attacking(Q2Server& s, Q2Monster& m) {
+#if SE_BUILT_Q1
+  if (q1_mind::runs(kind(m).model)) {
+    quake_attacks(s, m);
+    return;
+  }
+#endif
   MonsterHost h{s, m};
   acts::step(m, h);
 }
@@ -63,9 +75,7 @@ bool leap_test(Q2Server& s, Q2Monster& m) {
 // q2-monsters-full.md for the kinds with their own test).
 #if SE_BUILT_Q1
 // One of Quake's choosing (q1_monster_mind.hpp), facing him: its own test, else the usual one, by
-// Quake's ranges and chances; a blow, a leap (its ranged slot) or a shot. A blow is begun only
-// where this world's blow lands (within 80, origin to origin): short of that it runs on at him, as
-// Quake's close in while they strike; the death knight's charge is that run.
+// Quake's ranges and chances; a blow, a leap (its ranged slot), a charge or a shot.
 void quake_choose(Q2Server& s, Q2Monster& m) {
   const Q2Entity& e = body(s, m);
   const Kind& k = kind(m);
@@ -75,14 +85,11 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
   const bool ready = !(s.level_time + 0.001 < m.attack_finished);
   const q1_mind::Range r = q1_mind::range_of(sh::length(foe_eye(s, m.enemy) - eye(e, k)));
   const auto roll = [&] { return static_cast<float>(random01(s)); };
-  const auto blow = [&](int i) {
-    if (dist < gc::q2_mind::kMelee) begin_attack(s, m, i);
-  };
   switch (q1_mind::test_of(k.classname)) {
     case q1_mind::Test::hound:
     case q1_mind::Test::fiend: {
       if (r == q1_mind::Range::melee) {
-        blow(0);
+        begin_attack(s, m, 0);
         return;
       }
       const q1_mind::Leap& l = q1_mind::test_of(k.classname) == q1_mind::Test::hound
@@ -94,16 +101,17 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
       return;
     }
     case q1_mind::Test::knight:
-      if (dist <= q1_mind::kKnightReach) blow(0);
+      if (dist <= q1_mind::kKnightReach) begin_attack(s, m, 0);
       return;
     case q1_mind::Test::death_knight:
       if (dist <= q1_mind::kKnightReach) {
-        blow(0);
+        begin_attack(s, m, 0);
         return;
       }
       if (!ready) return;
       if (dist <= q1_mind::kChargeReach && rise <= q1_mind::kChargeRise) {  // the charge: at him
         m.attack_finished = s.level_time + q1_mind::kChargeRefire;
+        begin_attack(s, m, kQuakeCharge);
         return;
       }
       break;
@@ -131,7 +139,7 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
   shot.ready = ready;
   const q1_mind::Act act = q1_mind::check_attack(shot, roll);
   if (act == q1_mind::Act::melee) {
-    if (dist < gc::q2_mind::kMelee) begin_attack(s, m, gc::q2_mind::pick_blow(k, roll));
+    begin_attack(s, m, 0);
   } else if (act == q1_mind::Act::missile) {
     m.attack_finished = s.level_time + q1_mind::kRefire * roll();
     begin_attack(s, m, pick_ranged(s, m, dist));
