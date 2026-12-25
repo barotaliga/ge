@@ -284,6 +284,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   int tele_hit_index = -1;
   sh::TeleTables tele;  // the teleporters, and the push triggers (cl_predict_push) after them
   sh::TeleGuess tele_guess;
+  sh::TeleportHold tele_hold;  // the way out held open, as the server holds it (pm_teleporthold)
+  uint32_t tele_hold_to = 0;   // the newest move sent whose length it has spent
   // Prediction on the original move (the server's `sv_playermove original`): the stand-in
   // server, built for the level `original_level` counts and the models `original_for` points at.
   ge::classic::OriginalPrediction original;

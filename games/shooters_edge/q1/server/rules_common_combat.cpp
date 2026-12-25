@@ -254,13 +254,22 @@ void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float point
   q.set_self(was_self);
 }
 
-// telefrag(who): `who` takes the spot: a living player there dies, teammate or not, unless a
-// shield holds him, when `who` dies instead.
+// Whether two bodies' boxes meet, as the map holds them (each a unit larger a side).
+bool boxes_meet(A& q, int32_t a, int32_t b) {
+  const Vec3 amin = q.v(a, q.L.f.absmin), amax = q.v(a, q.L.f.absmax);
+  const Vec3 bmin = q.v(b, q.L.f.absmin), bmax = q.v(b, q.L.f.absmax);
+  return (amin.x < bmax.x) & (amax.x > bmin.x) & (amin.y < bmax.y) & (amax.y > bmin.y) &
+         (amin.z < bmax.z) & (amax.z > bmin.z);
+}
+
+// telefrag(who): `who` takes the spot: a living player whose box his own meets there dies,
+// teammate or not, unless a shield holds him, when `who` dies instead.
 void telefrag(A& q, int32_t who) {
-  int32_t p = q.findradius(q.v(who, q.L.f.origin), 48);
+  int32_t p = q.findradius(q.v(who, q.L.f.origin), 128);  // past any two bodies that can meet
   while (p != 0) {
     const int32_t next = q.i(p, q.L.f.chain);  // a death may search the world again
-    if ((p != who) & q.is(q.i(p, q.L.f.classname), "player") & (q.f(p, q.L.f.health) > 0)) {
+    if ((p != who) & q.is(q.i(p, q.L.f.classname), "player") & (q.f(p, q.L.f.health) > 0) &
+        boxes_meet(q, p, who)) {
       q.set_g(g_telefragging, 1);
       if (quake_rules(q) & (q.f(p, f_invincible_finished) > q.time())) {
         // Quake's pentagram: it deflects the telefrag onto the one arriving; when both hold

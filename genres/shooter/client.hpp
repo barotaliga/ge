@@ -32,6 +32,9 @@
 //  7. unless a `not` solid: relinked with trigger touches, then each solid the move touched that
 //     has not touched this player in this packet and has a touch function runs it (self the
 //     solid, other the player).
+// THE WAY OUT OF A TELEPORTER (`pm_teleporthold`, teleport_hold.hpp): a touch that moved and turned
+// the living player starts a hold, and while it lasts each piece loses the part of its wish that
+// points back the way he was thrown from, before its buttons and movement are read.
 // Each command run is kept on the server's `ran` list as the speed check left it (before the
 // split), and each command the single-player clock's frame thinks with, its length the frame's.
 // THE POST-THINK after a packet: not a spectator, the post-think (time the server's) with the
