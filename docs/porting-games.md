@@ -699,17 +699,20 @@ the skill's lessons before the first edit.
   (`games/shooters_edge/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the
   remix fills them from any game's scores (`client/remix_voice.hpp`) and plays the words from that
   game's install.
-- A pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`,
-  `remix_monsters.hpp`): a row per part both play, by role first and then by strength. A
-  many-to-one pairing lists the extra rows after the first, and going back takes the first. A part
-  with no row is kept as it is; silence can be a row too.
+- Monsters are paired by the part each plays (`classic/monster_parts.hpp`): a game's own table in its
+  `defs/` says which of its monsters plays which (`q1/defs/q1_monster_parts.hpp`), so a new game adds
+  one table and is paired with every other. Never name another game's monster in it.
+- Any other pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`): a row per
+  part both play, by role first and then by strength. A many-to-one pairing lists the extra rows
+  after the first, and going back takes the first. A part with no row is kept as it is; silence can
+  be a row too.
 - Over a mod (`cr_over_mods`), only what the engine owns can be set over the mod's: the movement,
   by the server's lines after the mod's and by the engine's move that a game library asks for.
   What a mod's weapon does is compiled into the mod and stays its own.
 - A monster swapped whole is the other game's numbers as data in the played rules' own shape: the
   Quake II's roster rows for the classic monsters, a spawn over the classic minds for Quake II's.
   Where the played rules cannot run a monster, it becomes the played game's partner
-  (`kRunsMonsters`), so a map never loses its monsters.
+  (`runs_monster`), so a map never loses its monsters.
 - Data one game's rules need from the other's is header-only (a roster, a pose table), so either
   rules library reads it without linking the other's code. Strings a native program adds for the
   other game's things go after its own list, built from that data rather than typed again.

@@ -1,8 +1,8 @@
 // QUAKE II'S MONSTERS IN THE CLASSIC CAMPAIGN (classic remix's `cr_monsters q2`): which of the
-// Quake II's kinds the campaign runs (profiles/remix_monsters.hpp's `kQ1RunsQ2`, in its
-// order), each with the roster's numbers (games/shooters_edge/q2/defs/q2_monster_kinds.hpp) and the
-// two sounds its shots and blows make, and the strings they add after the rules' own: per kind its
-// model, sight, first pain cry, death, shot, blow and up to two more pain cries (its pain table's,
+// Quake II's kinds the campaign runs (all that play a part, q2/defs/q2_monster_parts.hpp), each
+// with the roster's numbers (games/shooters_edge/q2/defs/q2_monster_kinds.hpp) and the two sounds
+// its shots and blows make, and the strings they add after the rules' own: per kind its model,
+// sight, first pain cry, death, shot, blow and up to two more pain cries (its pain table's,
 // games/shooters_edge/q2/defs/q2_monster_pain_rules.hpp), then the missiles' models. Internal to
 // games/shooters_edge/rules.
 //
@@ -19,9 +19,9 @@
 
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
+#include "shooters_edge/q2/defs/q2_monster_parts.hpp"
 #endif
 
 namespace shooters_edge::server::rules::campaign {
@@ -105,9 +105,10 @@ constexpr const char* sq_word(int run, int w) {
 }
 
 constexpr bool sq_runs_agree() {
-  if (std::size(profiles::kQ1RunsQ2) != std::size(kSqRuns)) return false;
+  if (std::size(gc::kQ2MonsterParts) != std::size(kSqRuns)) return false;
   for (int i = 0; i < kSqRunCount; i++) {
-    if (profiles::kQ1RunsQ2[i] != kSqRuns[i].classname) return false;
+    if (gc::part_of(gc::kQ2MonsterParts, kSqRuns[i].classname) == gc::MonsterPart::none)
+      return false;
     if (sq_roster_of(kSqRuns[i].classname) < 0) return false;
     if (gc::q2_pain::rule_of(kSqRuns[i].classname) == nullptr) return false;  // its pains as data
     if (gc::q2_pain::cry(kSqRuns[i].classname, 3) != nullptr) return false;   // at most 3 cries
@@ -117,7 +118,7 @@ constexpr bool sq_runs_agree() {
   return true;
 }
 static_assert(sq_runs_agree(),
-              "each kind the campaign runs is the remix table's, in the roster, with its pains");
+              "each kind the campaign runs plays a part, is in the roster and has its pains");
 #endif  // SE_BUILT_Q2
 
 }  // namespace shooters_edge::server::rules::campaign

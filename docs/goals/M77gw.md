@@ -11,7 +11,7 @@ of `cr_items` (M77gg).
   `GameModule::lends_monsters` hands the rows over; `lent_fault` says what is wrong with one.
 - **The think** (done): `classic/lent_monsters_play.hpp` plays a row 0.1 s at a time for any game that hands it a
   `Body` (how it moves, sees and strikes there). A row with no mind of its own takes the default.
-- **Who plays which part** (done): the `rtcw` column of `profiles/remix_monsters.hpp`.
+- **Who plays which part** (done): `kRtcwMonsterParts` in `profiles/remix_monsters.hpp`.
 - **The other way** (done here, built by M77gx): its own campaign is told `sv_monsters` and dresses its people itself.
 - **Quake's campaign** (done): `monster_lent` in our campaign mod (`q1/server/rules_campaign_lent*.cpp`): its senses,
   steps, hiding places and every strike; the packs' own program is set aside for the mod, as for Quake II's.

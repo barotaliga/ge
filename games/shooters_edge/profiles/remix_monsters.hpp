@@ -1,110 +1,102 @@
-// CLASSIC REMIX'S MONSTERS (`cr_monsters`, docs/goals/M18u.md): each campaign monster of the
-// classic game paired with Quake II's that plays its part, by role first (a rifleman beside a
-// guard, a leaper beside a leaper, a swimmer beside a swimmer) and then by strength. A map's
-// monsters are made the chosen game's by this table, whole: the played game's rules spawn the
-// chosen game's monster with its own health, attacks, model and sounds where those rules can run
-// it (`kRunsMonsters`), else the played game's partner.
+// CLASSIC REMIX'S MONSTERS (`cr_monsters`, docs/goals/M18u.md): a campaign monster of any game
+// made the chosen game's that plays its part. Which part each plays is its own game's table
+// (`<id>/defs/<id>_monster_parts.hpp`, the parts in classic/monster_parts.hpp); this file only
+// puts the tables side by side. A map's monsters are made the chosen game's whole: the played
+// game's rules spawn the chosen game's monster with its own health, attacks, model and sounds.
 //
-// - **By role** (`monster_as`): the first row whose other column names a monster gives the chosen
-//   game's; a monster no row knows is kept as it is.
-// - **Many to one**: Quake II has three guards and Quake one rifleman; the extra rows
-//   follow the first, so going back the first row's monster is taken.
+// - **By part** (`monster_as`): the chosen game's first monster with the part, else with the
+//   wider one; a monster that plays none, or a part nobody there plays, is kept as it is.
 // - **Return to Castle Wolfenstein's** are its module's rows (classic/lent_monsters.hpp), named by
 //   its own words for them; the rules of Quake and Quake II run whatever its module lends
 //   (server/game_module.hpp's `lent_monsters`). It has no swimmer: the map's own stay. Its own
 //   campaign keeps its people as the map has them and dresses them itself (`sv_monsters`), so no
 //   map's text is changed for it (`renames_monsters`).
-// - **Bosses** (each game's end-of-episode fights, which a map's own triggers drive) are not rows:
+// - **Bosses** (each game's end-of-episode fights, which a map's own triggers drive) play none:
 //   they stay the map's own.
 //
-// ge:summary Classic remix's monsters: three games' paired by role
-// ge:keywords remix classic-remix cr_monsters monster-swap monster_as monster-match campaign
-// ge:keywords rtcw lent-monsters renames_monsters
+// ge:summary Classic remix's monsters: every game's table of parts side by side, and the pairing
+// ge:keywords remix classic-remix cr_monsters monster-swap monster_as monster-parts campaign
+// ge:keywords rtcw lent-monsters renames_monsters monster-casts
 // ge:keywords remix_monsters runs-monsters single-player
 // ge:skill shooter
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
 
 #include <array>
-#include <cstddef>
+#include <iterator>
 #include <span>
 #include <string_view>
 
+#include "shooters_edge/classic/monster_parts.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_monster_parts.hpp"
+#endif
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_monster_parts.hpp"
+#endif
+
 namespace shooters_edge::profiles {
 
-// The games the table's columns are, by content profile id.
-inline constexpr std::array<std::string_view, 3> kMonsterGames = {"q1", "q2", "rtcw"};
+// Return to Castle Wolfenstein's people by the names its module lends them under.
+inline constexpr ge::classic::PlaysPart kRtcwMonsterParts[] = {
+    {"ai_soldier", ge::classic::MonsterPart::rifleman},
+    {"ai_officer", ge::classic::MonsterPart::hound},
+    {"ai_officer", ge::classic::MonsterPart::medic},
+    {"ai_eliteguard", ge::classic::MonsterPart::trooper},
+    {"ai_warzombie", ge::classic::MonsterPart::blades},
+    {"ai_warzombie", ge::classic::MonsterPart::brain},
+    {"ai_venom", ge::classic::MonsterPart::brute},
+    {"ai_blackguard", ge::classic::MonsterPart::champion},
+    {"ai_sniper", ge::classic::MonsterPart::flyer},
+    {"ai_zombie", ge::classic::MonsterPart::ghoul},
+    {"ai_loper", ge::classic::MonsterPart::leaper},
+    {"ai_loper", ge::classic::MonsterPart::odd},
+    {"ai_protosoldier", ge::classic::MonsterPart::homing},
+    {"ai_supersoldier", ge::classic::MonsterPart::giant},
+};
 
+// The names alone, one a part: what its module's own test walks (each must be one it lends). It
+// goes when that test reads `kRtcwMonsterParts` (M145).
 struct MonsterMatch {
-  std::string_view classic;
-  std::string_view q2;
-  std::string_view rtcw;  // empty: it has none that plays the part
-  std::string_view what;  // the part both play, for the lab and the docs
+  std::string_view rtcw;
 };
+inline constexpr auto kMonsterMatches = [] {
+  std::array<MonsterMatch, std::size(kRtcwMonsterParts)> names{};
+  for (size_t i = 0; i < names.size(); i++) names[i].rtcw = kRtcwMonsterParts[i].classname;
+  return names;
+}();
 
-inline constexpr MonsterMatch kMonsterMatches[] = {
-    {"monster_army", "monster_soldier", "ai_soldier", "rifleman and guard (shotgun)"},
-    {"monster_dog", "monster_soldier_light", "ai_officer", "the weakest: hound and light guard"},
-    {"monster_enforcer", "monster_infantry", "ai_eliteguard", "trooper and enforcer (rapid fire)"},
-    {"monster_knight", "monster_berserk", "ai_warzombie", "swordsman and berserker (blades)"},
-    {"monster_ogre", "monster_gunner", "ai_venom", "brute and gunner (grenades)"},
-    {"monster_ogre_marksman", "monster_gunner", "ai_venom", "the brute's marksman"},
-    {"monster_hell_knight", "monster_gladiator", "ai_blackguard", "death knight and gladiator"},
-    {"monster_wizard", "monster_flyer", "ai_sniper", "flyers"},
-    {"monster_zombie", "monster_parasite", "ai_zombie", "the slow ones that wear you down"},
-    {"monster_demon1", "monster_mutant", "ai_loper", "leapers with claws"},
-    {"monster_shalrath", "monster_chick", "ai_protosoldier", "homing and rocket throwers"},
-    {"monster_shambler", "monster_tank", "ai_supersoldier", "the heaviest walkers"},
-    {"monster_fish", "monster_flipper", "", "swimmers"},
-    {"monster_tarbaby", "monster_floater", "ai_loper", "the odd ones"},
-    {"monster_enforcer", "monster_soldier_ss", "ai_eliteguard", "heavy guard (machinegun)"},
-    {"monster_hell_knight", "monster_medic", "ai_officer", "medic"},
-    {"monster_shalrath", "monster_brain", "ai_warzombie", "brains"},
-    {"monster_wizard", "monster_hover", "ai_sniper", "hover"},
-    {"monster_shambler", "monster_tank_commander", "ai_supersoldier", "tank commander"},
+// A game's cast, by content profile id. `runs_others`: its rules run the monsters of every other
+// game marked so whole, by their own game's numbers, models and sounds; a lent game's
+// (`runs_others` false) are asked of its module instead.
+struct MonsterCast {
+  std::string_view game;
+  std::span<const ge::classic::PlaysPart> rows;
+  bool runs_others = false;
 };
-
-// The other game's monsters each game's rules can run whole, by the played game's profile id: the
-// classic campaign runs Quake II's monsters of the table (rules/campaign_q2_kinds.cpp), the
-// Quake II's rules Quake's (rows of games/shooters_edge/q2/defs/q2_monster_kinds.hpp), each by its
-// own game's numbers, models and sounds.
-inline constexpr std::string_view kQ1RunsQ2[] = {
-    "monster_soldier_light", "monster_soldier",       "monster_soldier_ss", "monster_infantry",
-    "monster_gunner",        "monster_berserk",       "monster_gladiator",  "monster_flyer",
-    "monster_parasite",      "monster_mutant",        "monster_chick",      "monster_tank",
-    "monster_flipper",       "monster_floater",       "monster_medic",      "monster_brain",
-    "monster_hover",         "monster_tank_commander"};
-inline constexpr std::string_view kQ2RunsQ1[] = {
-    "monster_army",   "monster_dog",           "monster_enforcer",    "monster_knight",
-    "monster_ogre",   "monster_ogre_marksman", "monster_hell_knight", "monster_wizard",
-    "monster_zombie", "monster_demon1",        "monster_shalrath",    "monster_shambler",
-    "monster_fish",   "monster_tarbaby"};
-struct RunsMonsters {
-  std::string_view played;
-  std::span<const std::string_view> classnames;
-};
-inline constexpr RunsMonsters kRunsMonsters[] = {
-    {"q1", kQ1RunsQ2},
-    {"q2", kQ2RunsQ1},
+inline constexpr MonsterCast kMonsterCasts[] = {
+#if SE_BUILT_Q1
+    {"q1", ge::classic::kQ1MonsterParts, true},
+#endif
+#if SE_BUILT_Q2
+    {"q2", ge::classic::kQ2MonsterParts, true},
+#endif
+    {"rtcw", kRtcwMonsterParts, false},
 };
 
 // The class name Quake's and Quake II's rules spawn a lent monster by: its `lent` key names the
 // game and the monster ("rtcw/ai_soldier"), its `was` the one of the played game's it stands for.
 inline constexpr std::string_view kLentMonster = "monster_lent";
 
-namespace remix_monsters_detail {
-constexpr int column(std::string_view game) {
-  for (size_t i = 0; i < kMonsterGames.size(); i++)
-    if (kMonsterGames[i] == game) return static_cast<int>(i);
-  return -1;
+// `game`'s cast; null: it has no monsters of its own to lend, or to play another's in place of
+// (Quake III Arena).
+constexpr const MonsterCast* monster_cast(std::string_view game) {
+  for (const MonsterCast& c : kMonsterCasts)
+    if (c.game == game) return &c;
+  return nullptr;
 }
-}  // namespace remix_monsters_detail
-
-// Whether `game` has monsters of its own to lend, or to play another's in place of: Quake III
-// Arena has none.
-constexpr bool lends_monsters(std::string_view game) {
-  return remix_monsters_detail::column(game) >= 0;
-}
+constexpr bool lends_monsters(std::string_view game) { return monster_cast(game) != nullptr; }
 
 // Whether `game`'s maps have their monsters renamed for a remix.
 constexpr bool renames_monsters(std::string_view game) { return game != "rtcw"; }
@@ -115,37 +107,33 @@ constexpr bool flies(std::string_view classname) {
          classname == "monster_hover" || classname == "monster_floater";
 }
 
-// Whether `classname` is a monster of the table (any game's).
+// Whether `classname` plays a part in any game.
 constexpr bool is_matched_monster(std::string_view classname) {
-  for (const MonsterMatch& m : kMonsterMatches)
-    if (m.classic == classname || m.q2 == classname || (!m.rtcw.empty() && m.rtcw == classname))
-      return true;
+  for (const MonsterCast& c : kMonsterCasts)
+    if (part_of(c.rows, classname) != ge::classic::MonsterPart::none) return true;
   return false;
 }
 
-// The monster `classname` (any game's) as game `game`'s: that game's by the first row whose
-// other column names it, else `classname` (also where that game has none for the part).
+// The monster `classname` (any game's) as game `game`'s: who plays its part there, else
+// `classname` (its own, one that plays no part, or a part nobody plays there).
 constexpr std::string_view monster_as(std::string_view classname, std::string_view game) {
-  const int to = remix_monsters_detail::column(game);
-  if (to < 0) return classname;
-  for (const MonsterMatch& m : kMonsterMatches) {
-    const std::string_view cols[] = {m.classic, m.q2, m.rtcw};
-    for (int c = 0; c < static_cast<int>(kMonsterGames.size()); c++)
-      if (c != to && cols[c] == classname) return cols[to].empty() ? classname : cols[to];
+  const MonsterCast* to = monster_cast(game);
+  if (to == nullptr) return classname;
+  for (const MonsterCast& c : kMonsterCasts) {
+    if (&c == to) continue;
+    const std::string_view who = who_plays(to->rows, part_of(c.rows, classname));
+    if (!who.empty()) return who;
   }
   return classname;
 }
 
-// Whether `played`'s rules run the monster `classname`: one of its own (its column), or one of
-// the other game's it has learnt (`kRunsMonsters`). A lent one is asked of its module instead.
+// Whether `played`'s rules run the monster `classname`: one of its own, or one of another game's
+// it runs whole. A lent one is asked of its module instead.
 constexpr bool runs_monster(std::string_view played, std::string_view classname) {
-  const int mine = remix_monsters_detail::column(played);
-  for (const MonsterMatch& m : kMonsterMatches)
-    if ((mine == 0 && m.classic == classname) || (mine == 1 && m.q2 == classname)) return true;
-  for (const RunsMonsters& r : kRunsMonsters)
-    if (r.played == played)
-      for (const std::string_view c : r.classnames)
-        if (c == classname) return true;
+  const MonsterCast* mine = monster_cast(played);
+  if (mine == nullptr || !mine->runs_others) return false;
+  for (const MonsterCast& c : kMonsterCasts)
+    if (c.runs_others && part_of(c.rows, classname) != ge::classic::MonsterPart::none) return true;
   return false;
 }
 
