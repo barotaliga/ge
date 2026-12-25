@@ -131,8 +131,10 @@ bool own_skeleton(const cl::OwnFigure& figure, const ge::morph::Model& model, rg
   const auto hand = [&](std::string_view name, std::string_view arm, int32_t side, OwnJoint elbow,
                         OwnJoint fist) {
     const Vec3 way = ge::detail::normalized(ge::detail::sub(joint(fist), joint(elbow)));
-    out.add(name, out.find(arm), PartKind::hand, side, joint(fist),
-            ge::detail::add(joint(fist), ge::detail::mul(way, kHandM)));
+    const int32_t part = out.add(name, out.find(arm), PartKind::hand, side, joint(fist),
+                                 ge::detail::add(joint(fist), ge::detail::mul(way, kHandM)));
+    // Named by its middle: round what it holds it lies as near the gun's bone as its own.
+    if (part >= 0) out.part[size_t(part)].pieces.push_back(joint(fist));
   };
   hand("hand.r", "fore.r", -1, OwnJoint::elbow_r, OwnJoint::fist_r);
   hand("hand.l", "fore.l", 1, OwnJoint::elbow_l, OwnJoint::fist_l);
