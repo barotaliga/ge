@@ -35,6 +35,7 @@ struct Params {
   float look[4];
   float law[4];
   float tint[4];
+  float sky_tint[4];
   float nudge[4];
   float air_lo[4];
   uint32_t air_n[4];
@@ -307,9 +308,16 @@ void prepare_living_fog(gpu::Device& device, LivingFog& l, const FrameView& view
   p.law[2] = static_cast<float>(std::clamp(f.alpha, 0.0, 1.0));
   p.law[3] = static_cast<float>(2 * std::tan(0.5 * view.fov_y) / l.settings.height);
   for (int k = 0; k < 3; k++) p.tint[k] = static_cast<float>(std::max(f.tint[k], 0.0));
+  // A game sets the tint for its lamps' strength. Of the sky's light the fog gives back all of the
+  // tint's hue, as the player sees the sky, so the fog before it veils the sky and does not dim it.
+  const double most = std::max({f.tint[0], f.tint[1], f.tint[2], 1e-6});
+  for (int k = 0; k < 3; k++)
+    p.sky_tint[k] =
+        static_cast<float>(std::max(f.tint[k], 0.0) / most * std::max(view.sky_lift, 1e-6));
   p.nudge[0] = history ? static_cast<float>(spread(turn, 3) - 0.5) : 0.0f;
   p.nudge[1] = history ? static_cast<float>(spread(turn, 5) - 0.5) : 0.0f;
   p.nudge[2] = static_cast<float>(std::clamp(f.banks, 0.0, 0.95));
+  p.nudge[3] = static_cast<float>(std::max(f.overhead_m, 0.01));
   for (int k = 0; k < 3; k++) {
     p.air_lo[k] = static_cast<float>(l.air.lo[k]);
     p.air_n[k] = l.air.n[k];

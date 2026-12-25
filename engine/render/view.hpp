@@ -282,6 +282,10 @@ struct FlatFog {
   double tint[3] = {0.6, 0.6, 0.6};
   double banks = 0.35;
   double bank_m = 26;
+  // How deep a living fog lies over the eye (m), e times thinner at each such height: the sky is
+  // seen through that much of it, so it is lost at the horizon with the far walls and shows
+  // overhead. `sky` is then the least share over it.
+  double overhead_m = 28;
   double drift[3] = {0.35, 0.02, 0.2};  // m/s
 };
 
