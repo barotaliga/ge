@@ -7,6 +7,7 @@
 #include "bot/brain/way_tend.hpp"
 
 #include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/heal_run.hpp"
 #include "bot/brain/way_parts.hpp"
 
 namespace ge::shooterbots {
@@ -14,7 +15,6 @@ namespace ge::shooterbots {
 using fighter_parts::health_part;
 using fighter_parts::item_lies;
 using fighter_parts::item_value;
-using fighter_parts::strength;
 
 namespace {
 
@@ -27,7 +27,7 @@ constexpr int kFallsLeft = 2;       // an item fallen on the way to this often i
 constexpr double kKept = 1.5;       // the one he is on its way to: worth this much more
 
 double health_worth(const ItemSpot& it, const Stats& now) {
-  const float has = strength(now);
+  const float has = heal_strength(now);  // (much armour over little health is weak all the same)
   if (now.health >= 100) return 0;
   if (has < kDying) return kDying_s * health_part(it);
   if (has < kWeak) return kWeak_s * health_part(it);

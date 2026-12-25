@@ -138,10 +138,13 @@ struct Q3Feel {
 
 // The weapons' clocks when a match wears another game's weapons (classic remix): by the weapon's
 // number, the time a shot adds (0: the weapon's own) and the rounds it takes (a shot with fewer
-// left takes what is left). `swings`: the first weapon fires on the press, touching or not.
+// left takes what is left). `raise_ms` and `drop_ms`: how long the weapon takes up and down (0: the
+// game's own). `swings`: the first weapon fires on the press, touching or not.
 struct Q3WornClock {
   int32_t refire_ms[kQ3MaxWeapons] = {};
   int32_t cost[kQ3MaxWeapons] = {};
+  int32_t raise_ms[kQ3MaxWeapons] = {};
+  int32_t drop_ms[kQ3MaxWeapons] = {};
   bool swings = false;
 };
 

@@ -587,6 +587,16 @@ float drop_pace(const Pilot& p, const PilotSense& s, int32_t a, int32_t b) {
   return along > pace + kOver || off > kOver ? 0.f : pace / run;
 }
 
+float drop_ahead(const Pilot& p, const PilotSense& s, int32_t b, int32_t c) {
+  constexpr float kDies_s = 0.25f;  // a run let go of is walked out in this long
+  if (c < 0 || !s.onground) return 1;
+  const Vec3f edge = node(*p.g, b).origin;
+  if (across(s.origin, edge) > across({}, s.velocity) * kDies_s) return 1;
+  PilotSense there = s;
+  there.origin = edge;
+  return drop_pace(p, there, b, c);
+}
+
 // `dropstep`: the route steps off a deep drop here (its link the one run or the next, its top this
 // near): the lip ahead is the way down, not a pit to clear. Jumped, a narrow shaft was flown
 // across (q2ctf1's ladder well, 112 units wide): landed on its far rim, the bot walked the

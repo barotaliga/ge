@@ -1102,6 +1102,13 @@ TEST(a_fall_already_below_its_landing_is_paced_no_more) {
   s.origin = {0, 0, 280};
   const float paced = pp::drop_pace(p, s, 0, 1);
   CHECK(paced > 0 && paced < 1);
+  // Next on his way (fact1's): the run let go in time before its edge, and held far off.
+  s.origin = {-30, 0, 280};
+  s.velocity = {240, 0, 0};
+  CHECK(pp::drop_ahead(p, s, 0, 1) == 0);
+  s.origin = {-90, 0, 280};
+  CHECK(pp::drop_ahead(p, s, 0, 1) == 1 && pp::drop_ahead(p, s, 0, -1) == 1);
+  s.velocity = {};
   s.origin = {60, 0, 8};
   CHECK(pp::drop_pace(p, s, 0, 1) == 1);
 }

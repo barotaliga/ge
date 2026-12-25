@@ -157,6 +157,15 @@ float crandom(A& q) { return 2 * q.random() - 1; }
 
 float min_of(float a, float b) { return a < b ? a : b; }
 
+// Which body `e` is, counted from the first in use: what a draw made from the body and the clock
+// takes. Never `e` itself, which is the record's place in memory and so moves with every field
+// added.
+int body_place(A& q, int32_t e) {
+  int n = 1;
+  for (int32_t at = q.nextent(q.world()); at != 0 && at != e; at = q.nextent(at)) n++;
+  return n;
+}
+
 // float(string s) number_of: a decimal ("-12", "0.04", "2.5") read as the float nearest the text:
 // the digits make a whole number, divided once by the power of ten its fraction needs.
 float number_of(A& q, int32_t s) {

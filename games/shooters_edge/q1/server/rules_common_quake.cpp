@@ -160,8 +160,9 @@ bool quake_acting(A& q) {
 void quake_fire_frames(A& q, float w, bool drawn) {
   const int32_t me = q.self();
   if (w == kWBlade) {
-    const float swing = drawn ? q.floor(q.random() * 4)
-                              : static_cast<float>((static_cast<int64_t>(q.time() * 10) + me) % 4);
+    const float swing =
+        drawn ? q.floor(q.random() * 4)
+              : static_cast<float>((static_cast<int64_t>(q.time() * 10) + body_place(q, me)) % 4);
     const float first = kAxAtt + 6 * (swing > 3 ? 3 : swing);
     quake_act(q, first, first + 5, false, true);
   } else if ((w == kWScatter) | (w == kWDouble)) {
@@ -265,7 +266,8 @@ void body_death_frames(A& q, bool drawn) {
   if (q.f(me, q.L.f.weapon) != kWBlade) {
     const float pick =
         drawn ? q.random()
-              : static_cast<float>((static_cast<int64_t>(q.time() * 10) + me) % 6) / 6.0f;
+              : static_cast<float>((static_cast<int64_t>(q.time() * 10) + body_place(q, me)) % 6) /
+                    6.0f;
     float k = 1 + q.floor(pick * 6);
     if (k > 5) k = 5;
     const int i = static_cast<int>(k) - 1;

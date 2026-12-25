@@ -36,6 +36,7 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/item_motion.hpp"
 #include "shooters_edge/client/model_lamps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/power_shells.hpp"
@@ -69,8 +70,6 @@ bool bubble_kept(int entity, double share) {
   if (share >= 1) return true;
   return double(uint32_t(entity) * 2654435761u % 1000u) < share * 1000;
 }
-
-constexpr double kSpinDegPerS = 100;  // how fast
 
 constexpr float kAmbientShare = 0.75f;  // of the floor's light, from every side
 
@@ -936,7 +935,7 @@ bool draw_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipeli
 void drawn_angles(const ModelKind& k, const Placed& p, double t, float ang[3]) {
   ang[0] = p.angles.x, ang[1] = p.angles.y, ang[2] = p.angles.z;
   const bool turns = p.turns || (p.turns_as_q2 && k.q2_turns);
-  if (k.spin || turns) ang[1] = float(std::fmod(t * kSpinDegPerS, 360.0));
+  if (k.spin || turns) ang[1] = item_turn(t);
   if (turns) ang[0] = ang[2] = 0;  // yaw only
 #if SE_BUILT_Q2
   if (p.spinning && !turns) {  // upside down, its own yaw turned on 500 degrees a second

@@ -21,6 +21,7 @@
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/item_motion.hpp"
 
 namespace shooters_edge::client::detail::world_models {
 
@@ -113,10 +114,9 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
 }
 
 void own_motion(ModelKind& k, std::string_view name) {
-  for (const ClientModule* m : client_modules()) {
-    k.q2_turns = k.q2_turns || (m->item_turns != nullptr && m->item_turns(name));
-    k.q2_glows = k.q2_glows || (m->item_glows != nullptr && m->item_glows(name));
-  }
+  const ItemMotion moves = item_motion(name, 0);
+  k.q2_turns = k.q2_turns || moves.rules_turn;
+  k.q2_glows = k.q2_glows || moves.glows;
 }
 
 uint32_t lamp_kinds(const ge::classic::OwnItems& set, std::vector<gr::MorphModel>& morphs,

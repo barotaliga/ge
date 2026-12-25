@@ -288,6 +288,85 @@ bool leave_lane(Fighter& f, const BotView& s, const sh::Edict& self, int me, con
   return true;
 }
 
+// The floor a lever tips down onto: from its hinge `at` along `to` (a unit long) as far as it
+// reaches, his own half width round it.
+struct Tips {
+  sh::Vec3f at{}, to{};
+  float far = 0, half = 0;
+  bool over(sh::Vec3f p) const {
+    const float x = p.x - at.x, y = p.y - at.y;
+    const float on = x * to.x + y * to.y, off = std::fabs(x * to.y - y * to.x);
+    return on > -half && on < far && off < half;
+  }
+};
+
+// A lever or a pole hinged at its foot that is tipping over beside him: out from where it comes
+// down, by the heading that is out of there soonest, his own way let be when it is clear of it
+// (fact1's valve: the plate beside it tips it, he lined up a jump on the spot it came down on, and
+// it held him by the head till the water had him). True when the keys are taken.
+bool tipping_left(const BotView& s, const sh::Edict& self, int me, sh::MoveCmd& cmd) {
+  constexpr float kLever = 128;               // one longer than this is a bridge or a gate, units
+  constexpr float kPole = 24;                 // and shorter than this a stone or a gib
+  constexpr float kSlow = 1;                  // degrees/s: hanging still
+  constexpr float kThick = 8;                 // half of what it is across
+  constexpr float kStride = 16;               // each heading looked at so far apart, units
+  constexpr int kStrides = 7;                 // and so many times
+  constexpr float kMargin = kStride + kRoom;  // his half width and the room he keeps
+  const bool pressed = cmd.forward != 0 || cmd.side != 0;
+  const double wish =
+      cmd.angles.y + ge::core::libm::atan2(-static_cast<double>(cmd.side), cmd.forward) * kDeg;
+  for (int32_t ent = 1; ent < s.sv.num_edicts; ent++) {
+    const sh::Edict& e = s.sv.edicts[static_cast<size_t>(ent)];
+    if (e.free || ent == me || ent == self.groundentity || e.solid == sh::kSolidSlidebox ||
+        std::fabs(e.avelocity.x) + std::fabs(e.avelocity.z) < kSlow)
+      continue;
+    const float tall = e.absmax.z - e.origin.z, deep = e.origin.z - e.absmin.z;
+    const float feet = self.origin.z + sh::kPlayerMins.z;
+    if (tall <= deep || tall > kLever || tall < kPole ||
+        e.origin.z > self.origin.z + sh::kPlayerMaxs.z || e.origin.z + tall < feet)
+      continue;
+    // Where its top goes: a pitch takes it along its own heading, a roll to the right of that.
+    const double yaw = e.angles.y / kDeg;
+    const float c = static_cast<float>(ge::core::libm::cos(yaw));
+    const float n = static_cast<float>(ge::core::libm::sin(yaw));
+    const float across = std::sqrt(e.avelocity.x * e.avelocity.x + e.avelocity.z * e.avelocity.z);
+    const sh::Vec3f to{(e.avelocity.x * c + e.avelocity.z * n) / across,
+                       (e.avelocity.x * n - e.avelocity.z * c) / across, 0};
+    const Tips lane{e.origin, to, tall + kMargin, kThick + kMargin};
+    const auto strides_in = [&](double way) {
+      const sh::Vec3f step = along(way) * (kStride / kRun);
+      int in = 0;
+      for (int i = 0; i <= kStrides; i++)
+        if (lane.over(self.origin + step * static_cast<float>(i))) in++;
+      return in;
+    };
+    const bool stands_in = lane.over(self.origin);
+    int least = pressed ? strides_in(wish) : stands_in ? kStrides + 2 : 0;
+    if (least == 0) continue;
+    int best = -1;
+    double best_off = 360;
+    for (int k = 0; k < 8; k++) {
+      const double way = cmd.angles.y + 45.0 * k;
+      const double off = pressed ? std::fabs(std::remainder(way - wish, 360.0)) : 0;
+      const int in = strides_in(way);
+      if (in > least || (in == least && off >= best_off) ||
+          !dodge_clear(s.sv, self.origin, static_cast<float>(way + 90), 1, me))
+        continue;
+      least = in;
+      best = k;
+      best_off = off;
+    }
+    if (best < 0) {
+      if (stands_in) return false;
+      cmd.forward = cmd.side = 0;  // nothing better than to wait outside
+      return true;
+    }
+    press(cmd, best);
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 bool mover_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
@@ -302,6 +381,7 @@ bool mover_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
        p.mode == PilotMode::air) &&
       t >= f.lane_until)
     return false;
+  if ((self.flags & sh::kFlagOnGround) != 0 && tipping_left(s, self, me, cmd)) return true;
   // How long he runs before something stops him, a monster too (e1m6: the slab came up behind him
   // while he pressed on into an ogre in the passage, and it crushed him from 72 health).
   const auto runs = [&](sh::Vec3f run) {

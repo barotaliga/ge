@@ -121,13 +121,14 @@ inline constexpr Q1ArmFrames kQ1ArmFrames[kQ1ArmCount] = {
 };
 
 // The frame a Quake view model shows `steps` rules frames (0.1 s each) into its fire run, 0 once a
-// run that does not loop is over.
-constexpr int q1_view_frame(Q1ArmId id, int steps) {
+// run that does not loop is over. `swing`: the axe's (`q1_axe_swing`).
+constexpr int q1_view_frame(Q1ArmId id, int steps, int swing = 1) {
   const Q1ArmFrames& f = kQ1ArmFrames[static_cast<int>(id)];
   const int length = f.last - f.first + 1;
   if (steps < 0) return 0;
   if (f.loops) return f.first + steps % length;
-  return steps < length ? f.first + steps : 0;
+  const int first = id == Q1ArmId::axe ? swing : f.first;
+  return steps < length ? first + steps : 0;
 }
 
 // What Quake's shots leave, by the names the window draws Quake's own looks by in any game (a

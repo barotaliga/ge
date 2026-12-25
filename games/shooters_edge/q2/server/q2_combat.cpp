@@ -138,71 +138,54 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
   const SqWeaponRow& r = row_of(h.weapon);
   const ge::classic::Q2ArmFrames runs = sq_worn_runs(h.weapon, body.ours, body.lent);
   const int cost = sq_own_cost(h.weapon, body.ours);
-  switch (h.state) {
-    case SqHandState::activating:
-      if (ge::classic::q2_raise_step(runs, h.frame, swap)) h.state = SqHandState::ready;
+  const bool feeds =
+      !infinite || h.weapon == int(SqWeapon::trap) || h.weapon == int(SqWeapon::disruptor);
+  const ge::classic::Q2HandAsk ask{.attack = attack,
+                                   .loaded = !feeds || sq_can_fire(body, h.weapon),
+                                   .lower = h.pending >= 0 && h.pending != h.weapon,
+                                   .swap = swap,
+                                   .draw = idle_draw};
+  switch (ge::classic::q2_hand_turn(runs, sq_pauses(h.weapon), h, ask)) {
+    case ge::classic::Q2HandTurn::waits:
       return out;
-    case SqHandState::dropping:
-      if (h.frame >= r.last_deactivate) {
-        h.weapon = h.pending >= 0 ? h.pending : h.weapon;
-        h.pending = -1;
-        h.state = SqHandState::activating;
-        h.frame = 0;
-        h.held_shots = 0;
-        out.changed = true;
-      } else {
-        h.frame = std::min(h.frame + swap, r.last_deactivate);
-      }
+    case ge::classic::Q2HandTurn::lowered:
+      h.weapon = h.pending >= 0 ? h.pending : h.weapon;
+      h.pending = -1;
+      ge::classic::q2_hand_take(h);
+      out.changed = true;
       return out;
-    case SqHandState::ready:
-      if (h.pending >= 0 && h.pending != h.weapon) {
-        h.state = SqHandState::dropping;
-        h.frame = r.last_idle + 1;
-        return out;
+    case ge::classic::Q2HandTurn::empty: {
+      if (now >= h.click_at + 1) {
+        out.click = true;
+        h.click_at = now;
       }
-      if (!attack) {
-        ge::classic::q2_idle_step(runs, sq_pauses(h.weapon), h.frame, idle_draw);
-        return out;
-      }
-      if ((!infinite || h.weapon == int(SqWeapon::trap) || h.weapon == int(SqWeapon::disruptor)) &&
-          !sq_can_fire(body, h.weapon)) {
-        if (now >= h.click_at + 1) {
-          out.click = true;
-          h.click_at = now;
-        }
-        const int best = sq_best_weapon(body);
-        if (best != h.weapon) h.pending = best;
-        return out;
-      }
-      h.state = SqHandState::firing;  // from the first fire frame, in this same step
-      h.frame = r.last_activate + 1;
-      h.held_shots = 0;
-      [[fallthrough]];
-    case SqHandState::firing:
-      if (const SqLentArm* lent = sq_lent_arm(body.lent, h.weapon)) {
-        sq_lent_step(*lent, h, body, attack, infinite, out);
-        return out;
-      }
-      if (r.pack == gc::Q2Pack::ground_zero) return gz_hand_fire(h, body, attack, now, infinite);
-      if (sq_thrown(h.weapon)) return grenade_step(h, body, attack, now, infinite);
-      {
-        const int have = infinite || cost == 0 ? 1 << 20 : ammo_of(body, r.ammo) / cost;
-        const bool again = attack && (infinite || sq_can_fire(body, h.weapon));
-        const ge::classic::Q2Firing f = ge::classic::q2_firing_step(
-            runs, sq_held_fire(h.weapon), h.frame, h.held_shots, attack, have, again);
-        if (f.done) {
-          h.state = SqHandState::ready;
-          return out;
-        }
-        // Ours: a step that fires is one shot of our row, all its barrels in it.
-        out.shots = body.ours && sq_own_arm(h.weapon) != nullptr ? std::min(f.shots, 1) : f.shots;
-      }
-      // The phalanx's mag slug goes with a pull's second ball (its frame then 9).
-      if (out.shots > 0 && !infinite && cost > 0 &&
-          (h.weapon != int(SqWeapon::phalanx) || h.frame == 9))
-        body.ammo[static_cast<int>(r.ammo)] -= out.shots * cost;
+      const int best = sq_best_weapon(body);
+      if (best != h.weapon) h.pending = best;
       return out;
+    }
+    case ge::classic::Q2HandTurn::fires:
+      break;
   }
+  if (const SqLentArm* lent = sq_lent_arm(body.lent, h.weapon)) {
+    sq_lent_step(*lent, h, body, attack, infinite, out);
+    return out;
+  }
+  if (r.pack == gc::Q2Pack::ground_zero) return gz_hand_fire(h, body, attack, now, infinite);
+  if (sq_thrown(h.weapon)) return grenade_step(h, body, attack, now, infinite);
+  const int have = infinite || cost == 0 ? 1 << 20 : ammo_of(body, r.ammo) / cost;
+  const bool again = attack && (infinite || sq_can_fire(body, h.weapon));
+  const ge::classic::Q2Firing f = ge::classic::q2_firing_step(runs, sq_held_fire(h.weapon), h.frame,
+                                                              h.held_shots, attack, have, again);
+  if (f.done) {
+    h.state = SqHandState::ready;
+    return out;
+  }
+  // Ours: a step that fires is one shot of our row, all its barrels in it.
+  out.shots = body.ours && sq_own_arm(h.weapon) != nullptr ? std::min(f.shots, 1) : f.shots;
+  // The phalanx's mag slug goes with a pull's second ball (its frame then 9).
+  if (out.shots > 0 && !infinite && cost > 0 &&
+      (h.weapon != int(SqWeapon::phalanx) || h.frame == 9))
+    body.ammo[static_cast<int>(r.ammo)] -= out.shots * cost;
   return out;
 }
 
