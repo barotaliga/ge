@@ -15,6 +15,7 @@
 #include <cstring>
 #include <iterator>
 #include <type_traits>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "relight/store.hpp"
@@ -117,7 +118,47 @@ relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain)
   };
 }
 
-std::string living_key(const Map& map, const MapScene& world, double mood_gain,
+relight::MoodSample mood_with_hung(relight::MoodSample mood, const MapScene& world,
+                                   const bake::Bvh& tree, std::span<const bake::Light> hung) {
+  if (!mood || hung.empty()) return mood;
+  return [mood = std::move(mood), &world, &tree, hung](uint32_t tri, const double p[3],
+                                                       float rgb[3]) {
+    if (!mood(tri, p, rgb)) return false;
+    double c[3][3], n[3];
+    for (size_t i = 0; i < 3; i++)
+      for (size_t k = 0; k < 3; k++)
+        c[i][k] = world.scene.positions[size_t{world.scene.indices[size_t{tri} * 3 + i]} * 3 + k];
+    for (size_t k = 0; k < 3; k++) {
+      const size_t a = (k + 1) % 3, b = (k + 2) % 3;
+      n[k] = (c[1][a] - c[0][a]) * (c[2][b] - c[0][b]) - (c[1][b] - c[0][b]) * (c[2][a] - c[0][a]);
+    }
+    const double len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (!(len > 0)) return true;
+    for (const bake::Light& l : hung) {
+      const double to[3] = {l.pos[0] - p[0], l.pos[1] - p[1], l.pos[2] - p[2]};
+      const double d2 = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
+      const double facing = (to[0] * n[0] + to[1] * n[1] + to[2] * n[2]) / len;
+      if (d2 >= kHungPoolM * kHungPoolM || d2 < 1e-6) continue;
+      // Either way round: a lamp behind a face is hidden by it.
+      const double d = std::sqrt(d2), near = std::max(l.core, l.radius);
+      const double side = facing < 0 ? -1 : 1;
+      bake::Ray r;
+      for (size_t k = 0; k < 3; k++) {
+        r.o[k] = static_cast<float>(p[k] + n[k] / len * side * 0.01);
+        r.d[k] = static_cast<float>(to[k] / d);
+      }
+      r.t_min = 1e-3f;
+      r.t_max = static_cast<float>(d - 0.02);
+      if (bake::occluded(tree, r)) continue;
+      const double fade = 1 - d2 / (kHungPoolM * kHungPoolM);
+      const double gives = std::fabs(facing) / d / (d2 + near * near) * fade * fade;
+      for (size_t k = 0; k < 3; k++) rgb[k] += static_cast<float>(l.colour[k] * gives);
+    }
+    return true;
+  };
+}
+
+std::string living_key(const Map& map, const MapScene& world, const LivingInput& input,
                        const relight::Spec& spec) {
   KeyBytes k;
   const bake::Scene& s = world.scene;
@@ -153,10 +194,10 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
   k.add(spec.faint);
   k.add(spec.mood);
   k.add(spec.learn);
-  if (spec.mood > 0 || spec.learn > 0) {
-    k.add(mood_gain);
-    k.add_all(map.light_rgb);
-  }
+  k.add(input.mood_gain);
+  k.add_all(map.light_rgb);
+  k.add(uint64_t{input.hung.size()});
+  for (const bake::Light& l : input.hung) k.add_all(l.pos);  // the rest is among the lamps'
   char name[48];
   std::snprintf(name, sizeof name, "field-%u-%016llx", relight::kFieldVersion,
                 static_cast<unsigned long long>(save::xxh64(k.bytes.data(), k.bytes.size())));
@@ -185,9 +226,10 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
     scene.dome = input.dome;
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
+  out.tree = bake::build_bvh(scene);
   std::string key;
   if (store) {
-    key = living_key(map, out.world, input.mood_gain, spec);
+    key = living_key(map, out.world, input, spec);
     std::vector<uint8_t> bytes;
     std::string why;
     out.kept =
@@ -200,7 +242,9 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
       draft(std::move(rough));
     }
     relight::MoodSample mood;
-    if (!map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
+    if (!map.light_rgb.empty())
+      mood = mood_with_hung(map_mood(map, out.world, input.mood_gain), out.world, out.tree,
+                            input.hung);
     out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
     if (told()) {  // cut short, or whole and wanted by nobody: neither is kept
       out.field = {};
@@ -208,7 +252,6 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
     }
     if (store) store->write(key, relight::write_field(out.field));
   }
-  out.tree = bake::build_bvh(out.world.scene);
   return out;
 }
 

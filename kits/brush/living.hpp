@@ -40,6 +40,9 @@ struct LivingInput {
   // What a lightmap byte of 128 shows at, as shown (a family whose light is shown brighter than
   // its bytes: 2 a doubling).
   double mood_gain = 1;
+  // The lamps that stand where the map's lightmap knew none (a torch hung for a light in the air,
+  // brush/fittings.hpp), among `light`'s too: the wall round each was painted without it.
+  std::vector<bake::Light> hung;
 };
 
 struct LivingLight {
@@ -56,6 +59,13 @@ struct LivingLight {
 // the face has no lightmap. Reads `map` and `world` when asked: both must outlive it.
 relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain = 1);
 
+// `mood` with what each of `hung` gives the faces it sees within kHungPoolM added, or the solver
+// would hold a torch's own wall down to the dark it was painted. `tree` is `world`'s; all of them
+// must outlive it.
+inline constexpr double kHungPoolM = 4.0;
+relight::MoodSample mood_with_hung(relight::MoodSample mood, const MapScene& world,
+                                   const bake::Bvh& tree, std::span<const bake::Light> hung);
+
 // Where a map's field is kept between runs, so its lamps are asked once: `read` fills `bytes` with
 // what `write` last kept for a key, false when it holds none. Both are called on the caller's
 // thread.
@@ -64,9 +74,9 @@ struct FieldStore {
   std::function<void(const std::string& key, std::span<const uint8_t> bytes)> write;
 };
 
-// Everything `living_light` works from, as a name: the scene, its lamps, the lightmap when `spec`
-// keeps to it, `spec` and the solver's version. The same light, the same key.
-std::string living_key(const Map& map, const MapScene& world, double mood_gain,
+// Everything `living_light` works from, as a name: the scene, its lamps, the lightmap that holds
+// them, `spec` and the solver's version. The same light, the same key.
+std::string living_key(const Map& map, const MapScene& world, const LivingInput& input,
                        const relight::Spec& spec);
 
 // `map`'s light: read from `store` when it holds it, else worked out (seconds of every core on a

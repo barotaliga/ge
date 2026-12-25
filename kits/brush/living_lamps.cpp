@@ -211,6 +211,8 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
   widen_sky_lights(map, kinds, lamps);
   const std::vector<LightEntity> bulbs = light_entities(map);
   for (const LightEntity& l : bulbs) in.style.push_back(l.style);
+  for (size_t i = 0; i < bulbs.size() && i < lamps.size(); i++)
+    if (bulbs[i].fitted) in.hung.push_back(lamps[i]);
   if (map.family == Family::v38) {
     const std::vector<SurfaceLight> panels = panels_38(map, in.light.albedo, lights, in.light.sky);
     add_panels(map, panels, &lamps);
