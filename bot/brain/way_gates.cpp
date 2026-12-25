@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_parts.hpp"
 #include "bot/brain/way_through.hpp"
@@ -317,6 +318,12 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
     };
     if (w.search.reached(st.node) && !rides_door(st.node)) continue;
     st.shot_sought = t;
+    // Seen from level ground, it is shot from no steep place (`button_node`): he slides off one as
+    // he aims, and the level place is gone to once the way there is open (e3m3's walk by the lava).
+    const auto level = [&](int32_t n) {
+      return level_footing(s, g.nodes[static_cast<size_t>(n)].origin, bs.doors);
+    };
+    const bool level_only = !bs.press_nodes.empty() && level(bs.press_nodes.front());
     int32_t best = -1;
     float best_d = kShotFrom * kShotFrom;
     for (size_t n = 0; n < g.nodes.size(); n++) {
@@ -328,7 +335,7 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
       const sh::Vec3f o = g.nodes[n].origin;
       const sh::Vec3f d = o - bs.at;
       const float dd = d.x * d.x + d.y * d.y + d.z * d.z;
-      if (dd >= best_d) continue;
+      if (dd >= best_d || (level_only && !level(static_cast<int32_t>(n)))) continue;
       // The eye and the muzzle either side of it see it, with room to spare: a line that grazes
       // the door it is shot through misses (the shot leaves the gun, not the eye).
       constexpr float kOffsets[5][3] = {
@@ -833,6 +840,12 @@ bool way_unparks(const WayThrough& w, const WayStep& st) {
   return std::ranges::any_of(st.doors, [&](int d) {
     return std::ranges::find(w.parked, static_cast<int32_t>(d)) != w.parked.end();
   });
+}
+
+bool way_leaps_harm(const WayThrough& w, const NavGraph& g, int32_t n) {
+  for (int32_t p = n < 0 ? -1 : w.search.prev(n); p >= 0; n = p, p = w.search.prev(n))
+    if (const NavLink* l = pilot_parts::link_of(g, p, n); l != nullptr && l->deadly) return true;
+  return false;
 }
 
 }  // namespace ge::shooterbots

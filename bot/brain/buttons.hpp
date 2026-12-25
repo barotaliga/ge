@@ -117,6 +117,13 @@ void buttons_init(Fighter& f, const ge::shooterbots::NavGraph& g, const ge::shoo
 void exits_init(Fighter& f, const ge::shooterbots::NavGraph& g, const ge::shooterbots::BotView& s,
                 const char* entities, const sh::MapSpec* spec = nullptr);
 
+// Whether a player at `o` stands on level floor (a buttress's steep face over e3m3's lava holds
+// nodes too, and he slid off it as he aimed) with room for a shuffle to every side (a ledge's very
+// lip over that lava was the place next chosen), and not on one of the `doors` a button moves
+// (train's ramp: it threw him off).
+bool level_footing(const ge::shooterbots::BotView& s, ge::shooter::Vec3f o,
+                   const std::vector<int>& doors);
+
 // A novice's whim, at a think: a button in sight now and then becomes where he goes and what he
 // shoots at. True while he is on one.
 bool button_poke(Fighter& f, const ge::shooterbots::BotView& s, int me, double t);

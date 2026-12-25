@@ -620,6 +620,12 @@ void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
 // Whether no gun he carries has a shot left: the axe is all he has.
 bool way_dry(const Fighter& f, const ge::shooterbots::Stats& now);
 
+// THE AXE AT A BUTTON ONLY A SHOT OPENS: with no gun loaded, `step`'s place becomes the reached one
+// nearest its button, near enough for the axe (e2m2: shut in with the shambler, all of it shot at
+// him, the button that opens the hall was left for good).
+void way_axe_place(const WayThrough& w, const Fighter& f, const NavGraph& g, const Stats& now,
+                   WayStep& step);
+
 // Whether the thing `step` has him shoot is out of reach of all he holds: no gun with a round in it
 // but a lobber, and it is farther from where he would stand than the axe reaches.
 bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step);

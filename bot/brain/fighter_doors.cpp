@@ -140,9 +140,26 @@ int32_t bridge_button_of(Fighter& f, size_t k) {
   return br.button;
 }
 
+// Which way, units/s, the floor `me` stands on slides away level under him, or zero: a door laid
+// flat over a pit, moving (e4m3's long one, that a trigger on it sends off as he steps on; a train
+// rides on to a stop).
+sh::Vec3f floor_goes(const ge::shooterbots::BotView& s, const sb::NavGraph& g, int me) {
+  const sh::Edict& him = s.sv.edicts[static_cast<size_t>(me)];
+  const int e = him.groundentity;
+  if ((him.flags & sh::kFlagOnGround) == 0 || e <= s.sv.set.maxclients ||
+      static_cast<size_t>(e) >= s.world.entities.size())
+    return {};
+  for (const sb::NavMover& m : g.movers)
+    if (m.ent == e && !m.stops.empty()) return {};
+  const sh::Vec3f v = s.world.entities[static_cast<size_t>(e)].velocity;
+  return {v.x, v.y, 0};
+}
+
 // The bridges as seen now (fighter.hpp `Bridge`): on a change, the links onto those still in are
 // shut and the way planned again.
 void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
+  sb::Pilot& p = f.bot.pilot.pilot;
+  p.floor_goes = p.g != nullptr ? floor_goes(s, *p.g, me) : sh::Vec3f{};
   if (f.bridges.empty()) return;
   bool changed = !f.bridges_seen;
   f.bridges_seen = true;

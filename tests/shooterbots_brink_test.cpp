@@ -585,3 +585,62 @@ TEST(the_dry_way_round_the_corner_of_a_lip_is_felt_out_and_none_is_made_up) {
   CHECK(sb::way_round_lip(gap.sv, g, 1, from, to).empty());
   CHECK(sb::way_round_lip(b.sv, g, 1, from, {400, 72, 24}).empty());
 }
+
+// e3m3's stair over its lava: standing still on it he crept down the slope until he burnt.
+TEST(on_a_ramp_over_lava_with_no_key_held_he_walks_up_it) {
+  Bench b;
+  sh::Brush lava = box({0, -1024, -128}, {512, 1024, -64});
+  lava.contents = sh::kContentsLava;
+  sh::Brush ramp;  // 45 degrees, down from the west floor's edge to the pit's own
+  const auto plane = [&](sh::Vec3f n, float d) {
+    sh::Plane p;
+    p.normal = n;
+    p.dist = d;
+    ramp.planes.push_back(p);
+  };
+  constexpr float kHalf = 0.70710678f;
+  plane({kHalf, 0, kHalf}, 0), plane({-1, 0, 0}, 0), plane({0, 0, -1}, 192);
+  plane({0, 1, 0}, 128), plane({0, -1, 0}, 128);
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({-1024, -1024, -192}, {1024, 1024, -128}),
+           ramp, lava});
+  const sb::NavGraph g = graph({{-40, 0, 24}, {80, 0, -104}}, {});
+  const sh::Vec3f on{48, 0, -8 + 0.1f};  // its box's west foot on the slope at x 32
+  sh::MoveCmd c = keys(180, 0, 0);
+  CHECK(sb::ramp_held(b.sv, g, 1, on, c));
+  CHECK(c.forward > 100 && std::abs(c.side) < 10);  // facing west, up it
+  c = keys(0, 0, 0);
+  CHECK(sb::ramp_held(b.sv, g, 1, on, c) && c.forward < -100);
+  c = keys(0, 200, 0);
+  CHECK(!sb::ramp_held(b.sv, g, 1, on, c) && c.forward > 0);  // a key of his own stays
+  c = keys(0, 0, 0);
+  CHECK(!sb::ramp_held(b.sv, g, 1, {-40, 0, 24}, c) && c.forward == 0);  // level floor
+}
+
+// Two jumps over lava onto one platform, one to its middle, one to its very side: both are marked
+// as leaps a miss of which kills, and the one to the side costs more.
+TEST(a_leap_over_lava_to_a_platforms_very_side_costs_more_than_to_its_middle) {
+  Bench b;
+  sh::Brush lava = box({0, -1024, -128}, {512, 1024, -64});
+  lava.contents = sh::kContentsLava;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({48, -128, -64}, {512, 128, 0}),
+           box({-1024, -1024, -192}, {1024, 1024, -128}), lava});
+  const auto risk = [&](float y, uint8_t harm) {
+    sb::NavGraph g = graph({{-16, y, 24}, {32, y, -104}, {80, y, 24}}, {{0, 2}});
+    CHECK(g.links.size() == 1);
+    sb::NavLink& l = g.links[0];
+    l.kind = sb::NavKind::jump;
+    l.speed = 320;
+    sh::MoveWorld world;
+    int ents[sh::kMaxSolids];
+    sh::build_player_world(b.sv, 1, {-16, y, 24}, world, ents);
+    const std::vector<uint8_t> marks{0, harm, 0};
+    sb::nav_harden_jumps(world, b.sv.set.move, g, marks, 0.9f, 2);
+    CHECK_MSG(g.links.size() == 1, "the jump was cut: read nav_harden_jumps in nav_harden.cpp");
+    if (g.links.empty()) return 0.0f;
+    CHECK(g.links[0].deadly == (harm == sb::kNavDeadly));
+    return g.links[0].time_s;
+  };
+  CHECK(risk(0, sb::kNavDeadly) == 2);
+  CHECK(risk(136, sb::kNavDeadly) == 6);
+  CHECK(risk(0, 1) == 2);  // over a mere trap: dearer, not deadly
+}

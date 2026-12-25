@@ -24,13 +24,15 @@ namespace {
 
 namespace sh = ge::shooter;
 
+// A jump's price over its flight is the settings' `harm_jump_s`, what every other jump over harm
+// costs: cheaper, two of these were his way off boss1's plate where a small hop beside the lava,
+// priced in full, leads off it.
 constexpr float kFurthest = 304;     // the longest jump tried, units across
 constexpr float kLeastDrop = 24;     // its landing at least this much lower, units
 constexpr float kMostDrop = 224;     // and no more (a longer fall hurts)
 constexpr float kPitSide = 48;       // it starts with the pit this near, units across
 constexpr float kRunUp = 48;         // level floor behind its start for the run, units
 constexpr float kLongWay_s = 6;      // the way round takes this much longer than the jump, s
-constexpr float kPitJumpRisk_s = 1;  // its price over its flight: a miss lands in the pit
 constexpr float kGraze = 16;         // a run at a jump is this far off its line, units
 constexpr float kLandsBy = 24;       // `nav_pocket_jumps`: down this near its node, units across
 constexpr float kLandsUp = 2;        // and on the node's own floor
@@ -122,7 +124,8 @@ int64_t nav_pocket_jumps(const MoveWorld& world, const sh::MoveSettings& move,
     nav_reach(g, static_cast<int32_t>(a), search);
     std::erase_if(tries, [&](const PitJump& t) {
       return search.reached(t.to) &&
-             search.cost(t.to) < static_cast<double>(t.across / move.maxspeed + kLongWay_s);
+             search.cost(t.to) <
+                 static_cast<double>(t.across / move.maxspeed + set.harm_jump_s + kLongWay_s);
     });
     std::sort(tries.begin(), tries.end(), [](const PitJump& x, const PitJump& y) {
       return x.across != y.across ? x.across < y.across : x.to < y.to;
@@ -133,8 +136,9 @@ int64_t nav_pocket_jumps(const MoveWorld& world, const sh::MoveSettings& move,
       if (!runs_up(world, from, to) || !lands_by(world, move, set, from, to, move.maxspeed) ||
           !lands_by(world, move, set, from, to, move.maxspeed * kSlower))
         continue;
-      const NavExtraLink link{t.from, t.to, NavKind::jump,
-                              t.across / move.maxspeed + kPitJumpRisk_s, move.maxspeed};
+      NavExtraLink link{t.from, t.to, NavKind::jump, t.across / move.maxspeed + set.harm_jump_s,
+                        move.maxspeed};
+      link.deadly = true;
       nav_add_links(g, std::span(&link, 1));
       made++;
       break;
@@ -189,9 +193,9 @@ int64_t nav_pit_jumps(const MoveWorld& world, const sh::MoveSettings& move, cons
       if (!pr.reached || (roomy && !room_beside(world, move, set, from, to))) continue;
       if (++routes > kMostRoutes) return made;
       const NavRoute round = nav_route(g, t.from, t.to, search);
-      if (!round.nodes.empty() && round.time_s < pr.time_s + kLongWay_s) continue;
-      const NavExtraLink link{t.from, t.to, NavKind::jump, pr.time_s + kPitJumpRisk_s,
-                              move.maxspeed};
+      if (!round.nodes.empty() && round.time_s < pr.time_s + set.harm_jump_s + kLongWay_s) continue;
+      NavExtraLink link{t.from, t.to, NavKind::jump, pr.time_s + set.harm_jump_s, move.maxspeed};
+      link.deadly = true;
       nav_add_links(g, std::span(&link, 1));
       made++;
     }
