@@ -124,6 +124,8 @@ struct PageTitle {
 // its quit box and episodes (q1/menu/q1_menu.hpp).
 struct Host;
 
+// What the quit page asks, where no joke of the game's own stands in its box.
+inline constexpr std::string_view kQuitQuestion = "LEAVE SHOOTER'S EDGE?";
 // A game's quit box: four lines of 24 characters as the game shows them (a blank last line spaces).
 inline constexpr size_t kQuitJokeLines = 4;
 using QuitJoke = std::array<std::string_view, kQuitJokeLines>;
