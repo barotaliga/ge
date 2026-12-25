@@ -294,6 +294,7 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       // THE MONSTER'S REACH (BotArsenal::keep_off): one that bites or leaps (a dog, a fiend, a
       // knight's sword) is fought backing off while it is nearer than its reach, as a person
       // keeps a dog off with the shotgun, whatever the route or the press says.
+      bool off_head = false;  // stepping down off a monster's head: that ledge is no ledge
       const bool axing = f.axes_down >= 0 && f.axes_down == f.bot.target && !f.foe_undead;
       if (axing && in_sight && !healing) {
         cmd.forward = 400;
@@ -312,6 +313,11 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
             sb::blast_in_hand(f, st, s.sv.time) || (f.foe_undead && sb::can_blast(st));
         if (blast) keep = std::fmax(keep, f.blast_near + kBlastStop);
         if (sb::foe_dance(f, s, me, yaw, blast, cmd)) keep = 0;
+        off_head = sb::off_its_head(f, s, me, yaw, cmd);
+        if (off_head) {
+          f.press_note = "off-its-head";
+          keep = 0;
+        }
         if (keep > 0 && f.bot.aim_dist < keep &&
             back_off_keys(s.sv, me_at, yaw, cmd.side < 0 ? -1 : 1, me, cmd)) {
           f.stats.kept_off++;
@@ -350,7 +356,8 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       // a dodge to the right at a run and fallen into a pit with no way out).
       // On a walkway, a ledge close on a side of him, nobody side-steps at all: the route's keys,
       // or none (mine4's plank over the train's shaft, danced off seven seconds into the map).
-      const bool steps = f.ledge_guard && (cmd.forward != route_f || cmd.side != route_s);
+      const bool steps =
+          f.ledge_guard && !off_head && (cmd.forward != route_f || cmd.side != route_s);
       if (steps && ledge_beside(s.sv, me_at, me)) {
         cmd.forward = route_f;
         cmd.side = route_s;
@@ -374,7 +381,7 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       // view held on a monster are eight ways at best: at a wall they slid him along it and off
       // the walkway's end): the keys straight at the route's next node instead.
       const sb::Pilot& pl = f.bot.pilot.pilot;
-      if (f.ledge_guard && routing && pl.g != nullptr && pl.k + 1 < pl.route.size()) {
+      if (f.ledge_guard && !off_head && routing && pl.g != nullptr && pl.k + 1 < pl.route.size()) {
         const sh::Vec3f v = s.world.entities[static_cast<size_t>(me)].velocity;
         const float run = std::sqrt(v.x * v.x + v.y * v.y);
         const sh::Vec3f next = pl.g->nodes[static_cast<size_t>(pl.route[pl.k + 1])].origin;

@@ -6,10 +6,14 @@
 // - **The leap** (a fiend): in the air it cannot turn, so the side key alone, held one way until it
 //   is down.
 //
+// - **Off its head**: dropped onto one from above, he walks off it, away from its middle, and
+//   turns on it from the floor. The way on leads down through it, and he circled on top, shot from
+//   below.
+//
 // Not with a launcher in hand (his own blast), nor up or down a step too high to walk.
 //
-// ge:summary The feet against an ogre, a knight and a fiend: in and out of its reach, off its leap
-// ge:keywords foe_dance monster ogre knight fiend chainsaw leap in-and-out walk-up sidestep
+// ge:summary The feet against an ogre, a knight and a fiend: in, out, off its leap and its head
+// ge:keywords foe_dance off_its_head monster ogre knight fiend chainsaw leap in-and-out walk-up sidestep
 // ge:skill shooterbots bots
 // ge:test tests/bot_foe_dance_test.cpp
 #pragma once
@@ -26,5 +30,9 @@ bool dance_in(const FoeDance& d, bool in, float dist);
 // there is no room for the step.
 bool foe_dance(Fighter& f, const BotView& s, int me, float yaw, bool blast,
                ge::shooter::MoveCmd& cmd);
+
+// The keys off the head of the monster in `f`'s sights when he stands on it; false (and `cmd`
+// untouched) when he stands elsewhere.
+bool off_its_head(const Fighter& f, const BotView& s, int me, float yaw, ge::shooter::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots
