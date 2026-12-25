@@ -31,6 +31,7 @@
 #include "shooters_edge/classic/figure_bones.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/item_motion.hpp"
 #include "shooters_edge/client/power_shells.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
@@ -262,11 +263,9 @@ namespace {
 void moves_as_own(Q3WornLook& look, std::string_view name) {
   look.own_motion = true;
   const std::vector<ge::morph::Model>& levels = look.thing.model.levels;
-  look.turns = !levels.empty() && (levels[0].flags & kFirstRotates) != 0;
-  for (const ClientModule* m : client_modules()) {
-    look.turns = look.turns || (m->item_turns != nullptr && m->item_turns(name));
-    look.glows = look.glows || (m->item_glows != nullptr && m->item_glows(name));
-  }
+  const ItemMotion moves = item_motion(name, levels.empty() ? 0 : levels[0].flags);
+  look.turns = moves.turns();
+  look.glows = moves.glows;
 }
 
 }  // namespace

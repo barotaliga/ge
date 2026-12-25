@@ -271,6 +271,34 @@ TEST(ammunition_taken_never_raises_the_q2_weapon_in_hand_again) {
   CHECK_MSG(least > raised, "the frame fell to " + std::to_string(least));
 }
 
+// Another weapon chosen waits until the one in hand is put away, as in Quake II: the shotgun walks
+// its put-away frames, still the weapon held, and the rail comes up from its first frame after it.
+TEST(a_q2_weapon_on_the_classic_rules_is_put_away_before_the_next) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 120; i++) cl::listen_frame(l, {});  // spawned on the rail: taken
+  shooters_edge::server::QcServer* qc = shooters_edge::server::qc_of(*l.rules);
+  l.impulse = 2;
+  for (int i = 0; i < 240; i++) cl::listen_frame(l, {});  // the shotgun, raised
+  const float shotgun = field(l, qc->world_fields.weapon);
+  l.impulse = 8;
+  std::vector<int> with_shotgun, with_rail;
+  for (int i = 0; i < 160; i++) {
+    cl::listen_frame(l, {});
+    const int frame = static_cast<int>(field(l, qc->world_fields.weaponframe));
+    std::vector<int>& at = field(l, qc->world_fields.weapon) == shotgun ? with_shotgun : with_rail;
+    if (at.empty() || at.back() != frame) at.push_back(frame);
+  }
+  const gc::Q2ArmFrames& s = gc::q2_arm(gc::Q2ArmId::shotgun).frames;
+  std::vector<int> away;
+  for (int f = s.last_idle + 1; f <= s.last_deactivate; f++) away.push_back(f);
+  CHECK(with_shotgun.size() >= away.size());
+  if (with_shotgun.size() < away.size()) return;
+  CHECK(std::vector<int>(with_shotgun.end() - static_cast<long>(away.size()), with_shotgun.end()) ==
+        away);
+  CHECK(with_rail.size() > 3 && with_rail[0] == 0 && with_rail[1] == 1 && with_rail[2] == 2);
+}
+
 // The window's kick for Quake II's weapons on the classic rules (client/arms_kick.hpp): the
 // rocket launcher's shot read off its frames tips the view 1 degree up and the eye 2 units back,
 // in over a tenth and out over the next; Quake's own view model kicks nothing.

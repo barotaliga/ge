@@ -552,6 +552,13 @@ void mirror_pool(Q2Server& s) {
     if (row < w.entities.size() && !me.gone && !me.hidden && me.health > 0)
       s.sv.edicts[row].solid = sh::kSolidSlidebox;
   }
+  // How fast a mover turns, which the rows do not carry: a lever tipping over is stepped clear of.
+  for (size_t n = 0; n < s.entities.size(); n++) {
+    const Q2Entity& e = s.entities[n];
+    const size_t row = size_t(map_row(static_cast<int>(n)));
+    if (row < w.entities.size() && !e.gone && e.model.starts_with('*'))
+      s.sv.edicts[row].avelocity = e.avelocity;
+  }
   // A hurting field stands as its box while it is there, though nothing draws it: the bots' way
   // waits on one something removes (boss1's before its wall button, gone once a plate is pressed).
   for (size_t n = 0; n < s.entities.size(); n++) {

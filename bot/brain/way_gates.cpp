@@ -679,14 +679,19 @@ bool named(const EntityBlock& b, const char* key, const char* name) {
   return v != nullptr && std::strcmp(v, name) == 0;
 }
 
-// Whether a train that starts on passes path corner `corner` on its way round.
+// Whether a train that starts on passes path corner `corner` on its way round. One no name calls
+// starts on whatever its flags say (fact1's two rams, each opening the slab over its pit as it
+// comes up: taken for gates, the way out over a slab came and went every six seconds and he turned
+// back from it for seven minutes).
 bool on_a_running_path(const std::vector<EntityBlock>& blocks, const EntityBlock& corner) {
   constexpr int kPathCorners = 64;  // followed no further: a path goes round
   const char* at = block_value(corner, "targetname");
   if (at == nullptr) return false;
   for (const EntityBlock& b : blocks) {
     const char* sf = block_value(b, "spawnflags");
-    if (!named(b, "classname", "func_train") || sf == nullptr || (std::atoi(sf) & 1) == 0) continue;
+    const bool on =
+        block_value(b, "targetname") == nullptr || (sf != nullptr && (std::atoi(sf) & 1) != 0);
+    if (!named(b, "classname", "func_train") || !on) continue;
     const char* next = block_value(b, "target");
     for (int n = 0; n < kPathCorners && next != nullptr; n++) {
       if (std::strcmp(next, at) == 0) return true;

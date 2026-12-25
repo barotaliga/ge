@@ -48,12 +48,12 @@ namespace shooters_edge::net {
 // as an eye would from where the last two frames show it. A lift riding (he keeps to its middle,
 // `way_hold_on_mover`), a player running (a shot is led by it). Out of sight for a few frames, or
 // gone further than any run or fall carries (a teleporter, a slot another took), it starts from
-// rest.
+// rest. What turns that is no one's body (a door, a lever tipping: `tipping_left`) the same.
 struct Q2Moves {
   struct Seen {
     int32_t frame = -1;  // the last server frame it was sent in
     int modelindex = 0;
-    sh::Vec3f origin, velocity;
+    sh::Vec3f origin, velocity, angles, avelocity;
   };
   std::vector<Seen> seen;  // by entity
   void clear(size_t entities) { seen.assign(entities, {}); }

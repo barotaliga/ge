@@ -680,6 +680,12 @@ bool way_edge(const MapNav& nav, const Fighter& f, const ge::shooterbots::BotVie
 constexpr float kTouchReach = 64;
 constexpr float kTouchNear = 96;
 bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd);
+
+// The same for the item he fetches between fights (`tend_ent`, `arm_ent`), once he stands at the
+// node nearest it and fires at no one: a dead guard's drop lies between the nodes (mintro's, 62
+// units off: looked at for 25 s). True when the keys are taken.
+bool way_take(const WayThrough& w, const Fighter& f, const ge::shooterbots::BotView& s, int me,
+              sh::MoveCmd& cmd);
 // The time a monster's chase since `tick` (its last plan, -1: none) adds to its spent clock at
 // `t`: all of it when that plan chased `last` = `prey` under kWayPreyGap_s ago, else none. One he
 // turns to and from every plan (jail1's infantry behind the bars, an explore between) is chased

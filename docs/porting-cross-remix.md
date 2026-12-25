@@ -105,6 +105,24 @@ found from that. A part a game has nobody for falls to a named next part, else t
   tears it apart by its own gibs.
 - **Cost**: many models at once is a budget to measure on the fullest maps before the row closes.
 
+## A model drawn as sprites (kept open, not built)
+
+A later setting may draw a 3D game's things in a sprite game as that game's own kind of picture:
+the model posed at each of its frames, pictured from as many sides as the host's figures have,
+at the host's pixel size and in its palette. What keeps it a setting and not a rebuild:
+
+- **One place picks the kind.** Each thing is drawn through one call that takes its state and gives
+  back a picture, `model` or `sprite`; the choice is made there and nowhere else. No rule, shot,
+  hit box, sound or HUD line may ask which it was.
+- **The baker is a source of sprites**, not a third kind: it fills the same sprite form a sprite
+  game's files fill (views, frames, origin, scale), so the views, light, shadow and corpse rules
+  above hold for it unchanged. It runs at load from the lender's model, and its pictures go in the
+  local cache, never in the repository.
+- **It needs from a model** what every lender already says: its frames for each state, its size and
+  its origin. A held weapon is pictured from the eye, once a frame; a figure from every side.
+- **What has no frames** (a ragdoll, a blend between poses) does not exist for a baked thing: it dies
+  by its own death frames, as a sprite does.
+
 ## Rules, settings and quality
 
 - **No new settings.** `cr_items`, `cr_monsters`, `cr_player`, `cr_sounds`, `cr_physics` and the rest
@@ -146,19 +164,11 @@ fills, as it does today, so no licence tier is crossed.
 Each row's test is a full grid: every game's weapon fired once and every monster killed once in
 every host, in one lab, so a missing pair is a failed cell and not something a player finds.
 
-## Open questions for the owner
+## Decided (the owner, 2026-12-25)
 
-Each has a recommendation, and nothing waits on an answer until M61 starts.
-
-1. **Do 3D things in a sprite game stay 3D?** Recommended: yes, always. Turning them into pictures at
-   load was the earlier idea; it is a second way to draw the same thing, so it is dropped unless
-   it is wanted as a look.
-2. **Do sprite things in a 3D game stay flat pictures?** Recommended: yes, sharpened and lit above
-   quality 0. Making 3D models of them would be new art, a project of its own.
-3. **Does a dead sprite monster keep facing the eye?** Recommended: yes, as in its own game. The
-   other choice lays the last picture flat on the floor, which looks right from above and wrong
-   from the side.
-4. **Who evens out strength** (Doom's crowds with Quake II's monsters)? Recommended: every monster
-   keeps its own numbers, and the balance setting evens them out when it is on.
-5. **What does a sprite weapon look like in another player's hands?** Recommended: the host's own
-   weapon of the same part.
+1. **3D things in a sprite game stay 3D to begin with.** Drawing them as sprites made from their
+   models must stay possible as a setting: § A model drawn as sprites.
+2. **Sprite things in a 3D game stay flat pictures**, sharpened and lit above quality 0.
+3. **A dead sprite monster keeps facing the eye**, as in its own game.
+4. **Every monster keeps its own numbers**, and the balance setting evens them out when it is on.
+5. **A sprite weapon in another player's hands** is seen as the host's own weapon of the same part.
