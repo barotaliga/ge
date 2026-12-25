@@ -150,11 +150,13 @@ struct RtcwSceneModel {
   float origin[3] = {};
   ge::gen3::FigureAxes axes{};  // forward, left, up; longer than 1 where it is drawn larger
   int32_t frame = 0, before = 0;
-  float back = 0;         // how much of `before` shows
-  bool shone = false;     // keeps a little light of its own
-  bool item = false;      // brightens while it is looked at
-  bool treasure = false;  // glows when it is looked at
-  bool steams = false;    // a hot meal, or a wreck that smokes
+  float back = 0;      // how much of `before` shows
+  bool shone = false;  // keeps a little light of its own
+  bool item = false;   // brightens while it is looked at
+  bool flies = false;  // thrown or fired, a smoke apart, which one of the grenades' files is too
+  ge::gen3::FigureAxes upright{};  // an item's own turn at its own size, on no side and no stand
+  bool treasure = false;           // glows when it is looked at
+  bool steams = false;             // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
   bool scenery = false;    // a map's model that only stands there
   bool casts = false;      // at cg_shadows 2; what flies, moves or breaks does not
