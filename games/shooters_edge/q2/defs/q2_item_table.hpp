@@ -204,6 +204,12 @@ inline constexpr SqItem kSqItems[] = {
     {"key_nuke", "Antimatter Bomb", "models/weapons/g_nuke/tris.md2", "items/pkup.wav", SqKind::key,
      0, SqAmmo::none, 0, gc::Q2Pack::ground_zero},
 };
+// An item's box, a map's or a dropped one's: 15 units each way. A player feels it from two units
+// farther out, since Quake II holds every body a unit larger all round than it is, the item's box
+// and the player's alike: one at the back of a nook is taken by a player pressed against its shelf.
+inline constexpr float kSqItemHalf = 15;
+inline constexpr float kSqItemReach = kSqItemHalf + 2;
+
 inline constexpr int kSqItemCount = static_cast<int>(sizeof(kSqItems) / sizeof(kSqItems[0]));
 
 // Whose weapons are held: these rules' own, or another game's fired whole under classic remix

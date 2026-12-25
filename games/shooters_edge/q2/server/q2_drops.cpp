@@ -26,7 +26,6 @@ namespace shooters_edge::server {
 namespace {
 
 constexpr int32_t kWorldMask = sh::kSqSolid | sh::kSqWindow;
-constexpr float kItemHalf = 16;              // a dropped item's box, ±16 each way (a map's ±15)
 constexpr uint32_t kEveryone = 0xffffffffu;  // a message to every client
 
 bool deathmatch(const Q2Server& s) { return s.cvars.find("deathmatch")->on(); }
@@ -76,8 +75,8 @@ Q2Drop* toss(Q2Server& s, int slot, int item, float turn) {
   sh::Vec3f start = origin + ax.forward * 24;
   start.z -= 16;
   const float a[3] = {origin.x, origin.y, origin.z}, b[3] = {start.x, start.y, start.z};
-  const float lo[3] = {-kItemHalf, -kItemHalf, -kItemHalf};
-  const float hi[3] = {kItemHalf, kItemHalf, kItemHalf};
+  const float lo[3] = {-kSqItemHalf, -kSqItemHalf, -kSqItemHalf};
+  const float hi[3] = {kSqItemHalf, kSqItemHalf, kSqItemHalf};
   const ge::brush::Trace t = s.tracer->trace(a, b, lo, hi, kWorldMask);
   if (t.fraction < 1) start = {t.end[0], t.end[1], t.end[2]};
   *d = Q2Drop{};
@@ -223,8 +222,8 @@ void set_down(Q2Server& s, Q2Drop& d) {
 
 void fight_drops(Q2Server& s) {
   const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
-  const float lo[3] = {-kItemHalf, -kItemHalf, -kItemHalf};
-  const float hi[3] = {kItemHalf, kItemHalf, kItemHalf};
+  const float lo[3] = {-kSqItemHalf, -kSqItemHalf, -kSqItemHalf};
+  const float hi[3] = {kSqItemHalf, kSqItemHalf, kSqItemHalf};
   for (Q2Drop& d : s.drops) {
     if (!d.live) continue;
     if (d.dies_at > 0 && s.level_time + 0.001 >= d.dies_at) {
@@ -267,9 +266,9 @@ void fight_touch_drops(Q2Server& s, int slot) {
     // Its dropper's after 1 s; one nobody dropped (Ground Zero's thrown token) anyone's after it.
     if (!d.live || ((d.owner == slot || d.owner < 0) && s.level_time + 0.001 < d.takeable_at))
       continue;
-    if (lo.x > d.origin.x + kItemHalf || hi.x < d.origin.x - kItemHalf ||
-        lo.y > d.origin.y + kItemHalf || hi.y < d.origin.y - kItemHalf ||
-        lo.z > d.origin.z + kItemHalf || hi.z < d.origin.z - kItemHalf)
+    if (lo.x > d.origin.x + kSqItemReach || hi.x < d.origin.x - kSqItemReach ||
+        lo.y > d.origin.y + kSqItemReach || hi.y < d.origin.y - kSqItemReach ||
+        lo.z > d.origin.z + kSqItemReach || hi.z < d.origin.z - kSqItemReach)
       continue;
     if (gz_tag_take(s, slot, d.item)) {  // Ground Zero's tag token
       d.live = false;

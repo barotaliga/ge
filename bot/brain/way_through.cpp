@@ -379,6 +379,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (pressed[static_cast<size_t>(r.button)] != 0) w.hatch_shut.push_back(r.link);
   way_car_shut(w, f.bot.pilot.pilot);  // and an elevator's, away
   way_raised_walls(w, f, g, s);
+  way_parked_calls(w, g, s);
   const bool closed_now = way_closed_floors(w, nav, s);
   // The doors shut now that only something else opens.
   w.barred.clear();
@@ -418,6 +419,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // Nor a bridge or a stair seen in: his feet are never let onto it (`watch_bridges`), and he
     // stood at the foot of e3m3's stair, gone back into the lava, with a goal up it for minutes.
     bool gone_in = k < w.locked_turns.size() && w.locked_turns[k] == kLockedOut;
+    // Nor a crate parked before a lift's button: it leaves for its own button alone.
+    gone_in = gone_in || std::ranges::find(w.parked, w.locked[k]) != w.parked.end();
     for (const NavBridge& br : nav.bridges)
       gone_in = gone_in || (br.ent == w.locked[k] && !br.floor);
     if (!held &&
@@ -950,6 +953,12 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const bool sent = std::any_of(w.steps.begin(), w.steps.end(),
                                 [](const WayStep& st) { return st.sends_back && st.done; });
   const int back_to = sent ? static_cast<int>(w.been.size()) - 1 : -1;
+  // Nor back with a door's button only left for a while and tried again soon (ware1's, a stair to
+  // it missed twice: he was back at bunk1 at 114 s with 36 of 46 monsters left).
+  for (const WayStep& st : w.steps)
+    last_open = last_open || (w.complete && !sent && !way_exit(st) && !st.done && st.opens &&
+                              st.left_until > t && st.left_until < kWayForever && st.node >= 0 &&
+                              reach(st.node) && !no_key(st));
   // The chart's stops done and its way out not open yet (a door gone twenty seconds after the
   // bombs, a tunnel the pumps drain, one the pilot found shut a moment ago): waited for a while
   // before the way back to a map he has played. The Outlands and Waste 2 sent him back by it with
@@ -991,8 +1000,11 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         continue;
       }
       if (pass == 0 ? !worth(st) : pass == 1 && roam) continue;
-      if (w.complete && st.kind == WayKind::button && st.presses >= kWayPresses) continue;
-      if (pass == 1 && w.complete && st.ever) continue;  // a lift's button: pressed once is enough
+      if (w.complete && st.kind == WayKind::button && st.presses >= kWayPresses &&
+          !way_unparks(w, st))
+        continue;
+      if (pass == 1 && w.complete && st.ever && !way_unparks(w, st))
+        continue;  // a lift's button: pressed once is enough
       if (st.kind == WayKind::secret && !w.complete) continue;
       // Nor one he does not come back from: no secret is worth the rest of the unit (city3's
       // island in the cellar's lava, out of the upper palace to look and there for good).
@@ -1560,6 +1572,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     }
     if (w.out >= 0) f.objective = nav.entries[static_cast<size_t>(w.dive)].from;
   }
+  // Nor over a pit that kills with a monster shooting at him: that one first.
+  if (const int32_t stand = way_shoot_first(w, f, g, s, me, t); stand >= 0) f.objective = stand;
   // A wall that kills coming down his hall: out of it first, whatever he was on.
   if (const int32_t beside = way_refuge(
           g, s, me, [&](int32_t n) { return w.search.cost(n); },

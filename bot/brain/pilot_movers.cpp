@@ -180,8 +180,12 @@ bool belt_drags(Pilot& p, const PilotSense& s, float dt) {
   constexpr float kJump = 200;      // moved further than this in a command: put there, not carried
   constexpr float kPull = 100;      // a pull this strong is worth a hop, units/s
   constexpr float kRun = 100;       // and only while he runs
-  if (!p.set.belt_hop || dt <= 0) return false;
+  if (dt <= 0) return false;
   const Vec3f moved = s.origin - p.belt_from;
+  if (!p.set.belt_hop) {
+    p.belt_from = s.origin;
+    return false;
+  }
   if (p.belt_on && s.onground && across({}, moved) < kJump) {
     const float share = std::min(1.f, dt / kFelt_s);
     p.belt.x += (moved.x / dt - s.velocity.x - p.belt.x) * share;
@@ -1202,10 +1206,22 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
   if (from < 0) return s.onground && s.world != nullptr ? floor_beside(p, s) : from;
   if (const int32_t below = off_ledge(p, s, from); below >= 0) return below;
   if (s.onground && s.world != nullptr) {
-    const int32_t beside = off_lid(*p.g, from, s.origin, [&](Vec3f a, Vec3f b) {
-      const HullTrace tr = player_trace(*s.world, a, b);
-      return !tr.startsolid && tr.fraction >= 1;
-    });
+    // A door shut under his feet, which the world he traces may leave out (cool1's floor grate).
+    constexpr float kOnDoor = 4;
+    const NavNode& under = node(*p.g, from);
+    const NavMover* lid = under.ride < 0 ? mover_of(s.movers, under.mover) : nullptr;
+    const float feet = s.origin.z + kPlayerMins.z;
+    const bool on_door = lid != nullptr && std::abs(feet - lid->absmax.z) < kOnDoor &&
+                         under.origin.z + kPlayerMins.z < lid->absmax.z - kOnDoor &&
+                         s.origin.x > lid->absmin.x && s.origin.x < lid->absmax.x &&
+                         s.origin.y > lid->absmin.y && s.origin.y < lid->absmax.y;
+    const int32_t beside = off_lid(
+        *p.g, from, s.origin,
+        [&](Vec3f a, Vec3f b) {
+          const HullTrace tr = player_trace(*s.world, a, b);
+          return !tr.startsolid && tr.fraction >= 1;
+        },
+        on_door);
     if (beside != from) return beside;
   }
   from = from_the_water(p, s, from);

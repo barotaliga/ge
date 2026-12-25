@@ -5,6 +5,7 @@
 //
 // ge:summary Stepping back along his own way out of the monsters' sight, to take them as they come
 // ge:keywords way_fall_back fallback retreat trail breadcrumbs corner out-of-sight campaign mortal
+// ge:keywords way_shoot_first harm_leap jump-over-lava shot-out-of-the-air tracks
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_way_fallback_test.cpp
 #pragma once
@@ -31,5 +32,17 @@ int32_t fall_back_place(const NavGraph& g, const BotView& s, std::span<const int
 // the place then, and the plan's own way stands still).
 bool way_fall_back(WayThrough& w, Fighter& f, const MapNav& nav, const BotView& s, int me,
                    double t);
+
+// THE SHOOTER BEFORE THE JUMP: a jump over a pit that kills is not set out on while a monster in
+// sight can shoot him out of the air (ware1's gunner over the tracks: two runs in three ended down
+// there). He is shot first, from this side.
+//
+// The first jump over harm on `path` (nodes, from where he is), as the place in it he takes off
+// from, no further along the way than `within` units; -1 none.
+int32_t harm_leap(const NavGraph& g, std::span<const int32_t> path, float within);
+// At each plan, his objective chosen: the node he fights from instead, -1 to go on. A monster he
+// does no harm to is not waited for long.
+int32_t way_shoot_first(WayThrough& w, const Fighter& f, const NavGraph& g, const BotView& s,
+                        int me, double t);
 
 }  // namespace ge::shooterbots

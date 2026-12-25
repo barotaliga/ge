@@ -54,12 +54,12 @@ std::shared_ptr<const br::Map> hall() {
   return map;
 }
 
-sv::RulesRunner start(const char* deathmatch) {
+sv::RulesRunner start(const char* deathmatch, std::shared_ptr<const br::Map> on = hall()) {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
   r.console(std::string("deathmatch ") + deathmatch);
   sv::MapSpec map;
   map.name = "hall";
-  map.brushes = hall();
+  map.brushes = std::move(on);
   std::string error;
   CHECK_MSG(r.start(map, error), error);
   r.connect(0, "player", false, false);
@@ -122,6 +122,32 @@ TEST(a_player_walking_into_items_takes_them_and_they_respawn_in_deathmatch) {
   CHECK(r->world.entities[row].free);
   run(r, sequence, 2400, 0);  // 31 s
   CHECK(!rockets->hidden && !r->world.entities[row].free);
+}
+
+// Two units between the boxes is a touch and three is none: how a power cube at the back of a nook
+// is taken by a player who can only press against its shelf (ware1's).
+TEST(an_item_is_felt_two_units_off_and_no_farther) {
+  br::BrushWorld w;
+  w.models.resize(1);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  w.models[0].push_back(br::box_brush(lo, hi, sh::kSqSolid, "world/floor"));
+  w.entities.push_back(
+      entity({{"classname", "info_player_start"}, {"origin", "-200 0 24"}, {"angle", "0"}}));
+  w.entities.push_back(entity({{"classname", "key_power_cube"}, {"origin", "-100 32.5 24"}}));
+  w.entities.push_back(entity({{"classname", "key_blue_key"}, {"origin", "-60 -34 24"}}));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+  auto map = std::make_shared<br::Map>();
+  CHECK_MSG(br::read_bsp(bytes, map.get(), &error), error);
+  sv::RulesRunner r = start("0", map);
+  uint32_t sequence = 0;
+  run(r, sequence, 80, 0);
+  run(r, sequence, 120, 300);
+  const sv::Q2Server& s = *sv::q2_of(r);
+  CHECK(s.world.entities[1].origin.x > 0);  // he passed both
+  CHECK(named(s, "key_power_cube")->gone);
+  CHECK(!named(s, "key_blue_key")->gone);
 }
 
 TEST(outside_deathmatch_a_taken_item_is_gone) {

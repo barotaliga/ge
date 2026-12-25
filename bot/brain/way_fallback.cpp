@@ -33,6 +33,12 @@ constexpr double kQuiet_s = 3;     // no monster in sight this long: on he goes
 constexpr double kLongest_s = 14;  // never back longer than this
 constexpr double kAgain_s = 5;     // nor again before this long after
 constexpr float kEye = 22;
+constexpr float kLeapSoon = 400;      // `way_shoot_first`: the jump no further along his way, units
+constexpr float kLeapHarm = 32;       // harm this near under the middle of the flight, units
+constexpr float kLeapOff = 96;        // he shoots from this far off the lip, units
+constexpr float kShootsFar = 200;     // a weapon that reaches further than this shoots
+constexpr double kShootNoHarm_s = 8;  // no harm done this long: on he goes
+constexpr double kShootAgain_s = 20;  // and waits for none for this long
 
 sh::Vec3f spot_of(const ge::ai::Memory& m) {
   return {static_cast<float>(m.x), static_cast<float>(m.y), static_cast<float>(m.z)};
@@ -101,6 +107,71 @@ bool way_fall_back(WayThrough& w, Fighter& f, const MapNav& nav, const BotView& 
   if (w.log) say_way(w, f, g, s, me, self, b.place, "back the way he came");
   f.objective = b.place;
   return true;
+}
+
+int32_t harm_leap(const NavGraph& g, std::span<const int32_t> path, float within) {
+  float gone = 0;
+  for (size_t i = 0; i + 1 < path.size() && gone <= within; i++) {
+    const NavNode& a = g.nodes[static_cast<size_t>(path[i])];
+    const sh::Vec3f to = g.nodes[static_cast<size_t>(path[i + 1])].origin;
+    for (int32_t li = a.first_link; li < a.first_link + a.links; li++) {
+      const NavLink& l = g.links[static_cast<size_t>(li)];
+      if (l.to == path[i + 1] && l.kind == NavKind::jump &&
+          nav_harm_near(g, (a.origin + to) * 0.5f, kLeapHarm))
+        return static_cast<int32_t>(i);
+    }
+    gone += dist(a.origin, to);
+  }
+  return -1;
+}
+
+int32_t way_shoot_first(WayThrough& w, const Fighter& f, const NavGraph& g, const BotView& s,
+                        int me, double t) {
+  WayThrough::ShootFirst& first = w.shoot_first;
+  if (!w.complete || t < first.again || f.objective < 0 || !w.search.reached(f.objective))
+    return -1;
+  std::vector<int32_t> path;
+  for (int32_t n = f.objective; n >= 0 && path.size() <= g.nodes.size(); n = w.search.prev(n))
+    path.push_back(n);
+  std::reverse(path.begin(), path.end());
+  const int32_t leap = harm_leap(g, path, kLeapSoon);
+  if (leap < 0) return -1;
+  const Stats now = read_stats(s, me, *f.arsenal);
+  const bool shoots = std::ranges::any_of(f.arsenal->weapons, [&](const BotWeapon& bw) {
+    return bw.range > kShootsFar && loaded(now, bw);
+  });
+  if (!shoots) return -1;
+  const sh::Vec3f self = s.sv.edicts[static_cast<size_t>(me)].origin;
+  int foe = -1;
+  sh::Vec3f foe_at;
+  for (const Contact& c : f.bot.senses.contacts) {
+    if (!c.visible || c.ent < 0 || s.sv.edicts[static_cast<size_t>(c.ent)].health <= 0) continue;
+    const sh::Vec3f at = spot_of(c.seen);
+    if (dist(at, self) > kFoeNear || (foe >= 0 && dist(at, self) >= dist(foe_at, self))) continue;
+    foe = c.ent;
+    foe_at = at;
+  }
+  if (foe < 0) return -1;
+  const float health = s.sv.edicts[static_cast<size_t>(foe)].health;
+  if (foe != first.ent || health < first.health) {
+    first.ent = foe;
+    first.since = t;
+  }
+  first.health = health;
+  if (t - first.since > kShootNoHarm_s) {
+    first.again = t + kShootAgain_s;
+    return -1;
+  }
+  // The newest place he came by a stride off the lip that sees it; where he is, with none.
+  const sh::Vec3f lip = g.nodes[static_cast<size_t>(path[static_cast<size_t>(leap)])].origin;
+  for (size_t i = w.back.trail.size(); i-- > 0;) {
+    const int32_t n = w.back.trail[i];
+    const sh::Vec3f at = g.nodes[static_cast<size_t>(n)].origin;
+    if (dist(at, lip) >= kLeapOff && w.search.reached(n) && w.search.cost(n) < kBackWalk_s &&
+        clear_line(s, foe_at + sh::Vec3f{0, 0, kEye}, at + sh::Vec3f{0, 0, kEye}))
+      return n;
+  }
+  return path.front();
 }
 
 }  // namespace ge::shooterbots

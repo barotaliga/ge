@@ -238,6 +238,68 @@ TEST(a_leaf_open_for_good_shuts_the_floor_a_body_would_overlap_it_on) {
   CHECK(way.closed_shut.empty());
 }
 
+TEST(a_ladder_slid_up_into_place_is_no_wall_across_its_own_climb) {
+  Floor x({});
+  sh::Edict& leaf = x.bench.ent(x.body);
+  leaf.origin = {0, 0, 160};  // up from where it spawned, and still
+  leaf.absmin = {16, -32, 0};
+  leaf.absmax = {32, 32, 200};
+  sb::MapNav nav;
+  nav.graph = row({{0, 0, 24}, {40, 0, 152}});
+  sb::WayThrough way;
+  way.leaves.push_back({x.body, {}, false, false, {}, {}});
+  sb::way_closed_floors(way, nav, sb::BotView(*x.view));
+  CHECK(way.closed_shut.size() == 2);  // another's climb it stands across
+  for (sb::NavLink& l : nav.graph.links) l.mover = x.body;
+  way.leaves[0].known = false;
+  way.leaves[0].links.clear();
+  way.leaves[0].froms.clear();
+  sb::way_closed_floors(way, nav, sb::BotView(*x.view));
+  CHECK_MSG(way.closed_shut.size() == 1,
+            "the climb up a ladder that slid up was shut by it (way_closed_floors)");
+}
+
+// ware1's lift, its button at the foot with a crate come to rest against it.
+TEST(a_lift_whose_button_a_crate_is_parked_against_is_shut_by_the_crate) {
+  Floor x({});
+  sb::NavMover::Call c;
+  c.lo = {-16, -12, 0};
+  c.hi = {16, 0, 32};
+  c.into = {0, -1, 0};
+  c.beside = true;
+  CHECK(sb::way_call_blocked(c, {-33, 19, -8}, {49, 101, 76}));
+  CHECK_MSG(!sb::way_call_blocked(c, {-33, 40, -8}, {49, 122, 76}), "room to stand between them");
+  CHECK_MSG(!sb::way_call_blocked(c, {10, 19, -8}, {92, 101, 76}), "room before its other end");
+  sb::NavGraph g = row({{0, -64, 24}, {0, -64, 272}});
+  sb::NavMover lift;
+  lift.ent = x.body + 1;
+  lift.calls = {c};
+  g.movers.push_back(lift);
+  for (int k = 0; k < 2; k++) {
+    g.nodes[static_cast<size_t>(k)].mover = lift.ent;
+    g.nodes[static_cast<size_t>(k)].stop = k;
+  }
+  sh::Edict& crate = x.bench.ent(x.body);
+  crate.modelindex = 1;
+  crate.absmin = {-33, 19, -8};
+  crate.absmax = {49, 101, 76};
+  sb::WayThrough way;
+  way.locked = {x.body};
+  way.locked_at = {crate.origin};
+  sb::way_parked_calls(way, g, sb::BotView(*x.view));
+  sb::way_parked_calls(way, g, sb::BotView(*x.view));
+  CHECK_MSG(
+      way.crossings.size() == 1 && way.crossings[0].door == x.body && way.crossings[0].from == 0,
+      "the ride up is not the parked crate's to open, once (way_parked_calls)");
+  sb::WayStep st;
+  st.doors = {x.body};
+  CHECK_MSG(sb::way_unparks(way, st), "what sends the crate off is not pressed again");
+  crate.absmin.y += 200;  // gone round
+  crate.absmax.y += 200;
+  sb::way_parked_calls(way, g, sb::BotView(*x.view));
+  CHECK(!sb::way_unparks(way, st));
+}
+
 TEST(a_raised_lift_a_few_units_over_the_way_is_stepped_round) {
   const sh::BrushModel model;
   sb::NavGraph g = row({{0, 0, 24}, {32, 0, 24}});

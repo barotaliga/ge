@@ -66,3 +66,35 @@ TEST(a_place_with_no_short_way_back_is_none) {
   Rooms r;
   CHECK(r.place({{0, 700, 46}}, 30) == -1);
 }
+
+// ware1's tracks: a walk of 100, then a jump over a pit that kills.
+TEST(a_jump_over_a_pit_that_kills_is_found_on_the_way_when_it_is_near) {
+  sb::NavGraph g;
+  const std::vector<sh::Vec3f> at{{0, 0, 24}, {100, 0, 24}, {260, 0, 24}};
+  for (size_t i = 0; i < at.size(); i++) {
+    sb::NavNode n;
+    n.origin = at[i];
+    n.first_link = static_cast<int32_t>(g.links.size());
+    if (i + 1 < at.size()) {
+      sb::NavLink l;
+      l.to = static_cast<int32_t>(i + 1);
+      l.kind = i == 1 ? sb::NavKind::jump : sb::NavKind::walk;
+      g.links.push_back(l);
+      n.links = 1;
+    }
+    g.nodes.push_back(n);
+  }
+  g.harm.assign(at.size(), 0);
+  g.set.spacing = 32;
+  g.cols = g.rows = 1;
+  g.col_first = {0};
+  g.col_n = {0};
+  const std::vector<int32_t> path{0, 1, 2};
+  CHECK(sb::harm_leap(g, path, 400) == -1);  // a gap over a floor
+  sb::NavBox pit;
+  pit.mins = {140, -200, -300};
+  pit.maxs = {220, 200, -200};
+  g.hurt_boxes.push_back(pit);
+  CHECK(sb::harm_leap(g, path, 400) == 1);
+  CHECK(sb::harm_leap(g, path, 50) == -1);  // too far off to think of yet
+}

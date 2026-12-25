@@ -7,6 +7,7 @@
 // ge:keywords test ledge ledgestop kept_ledge brink brink-hand mid_floor beam nav_add_lifted lifted
 // ge:keywords platform rises ledge_ahead ledge_beside walkway side-step bank
 // ge:skill shooterbots testing
+#include <atomic>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -50,9 +51,10 @@ struct Beam {
   sh::HullData point, clip;
   sh::MoveWorld world;
   sb::NavGraph g;
-  explicit Beam(float half) {
+  // `field`: a dry pit with a killing trigger's box on its floor, not a pool of lava.
+  explicit Beam(float half, bool field = false) {
     sh::Brush lava = box({0, -256, -192}, {512, 256, -64});
-    lava.contents = sh::kContentsLava;
+    lava.contents = field ? sh::kContentsEmpty : sh::kContentsLava;
     const std::vector<sh::Brush> brushes = {
         box({-512, -256, -64}, {0, 256, 0}),       box({0, -half, -32}, {512, half, 0}),
         box({-512, -256, -256}, {512, 256, -192}), lava,
@@ -68,8 +70,9 @@ struct Beam {
     sb::build_nav(world, {}, sh::MoveSettings{}, {}, g);
     std::vector<uint8_t> harm;
     harm.reserve(g.nodes.size());
-    for (const sb::NavNode& n : g.nodes) harm.push_back(n.origin.z < -64 ? 1 : 0);
+    for (const sb::NavNode& n : g.nodes) harm.push_back(!field && n.origin.z < -64 ? 1 : 0);
     sb::nav_mark_harm(g, harm);
+    if (field) g.hurt_boxes.push_back({{0, -256, -192}, {512, 256, -180}});
   }
 };
 
@@ -256,6 +259,19 @@ TEST(the_aim_along_a_beam_over_lava_is_moved_off_its_rim) {
   CHECK(wide.x == -300 && wide.y == 20);
 }
 
+TEST(the_aim_along_a_beam_over_a_killing_field_is_moved_off_its_rim) {
+  // The same beam over a dry floor that a killing trigger lies on (ware1's tracks).
+  Beam beam(8, true);
+  sb::Pilot p;
+  p.g = &beam.g;
+  const sh::Vec3f edge = sb::pilot_parts::mid_floor(p, beam.world, {100, 16, 24}, {200, 16, 24});
+  CHECK_MSG(edge.y > -9 && edge.y < 9, "aimed at y " + std::to_string(edge.y));
+  // Turned off, the floor under it is a floor.
+  beam.g.hurt_off = std::make_shared<std::vector<std::atomic<uint8_t>>>(1);
+  (*beam.g.hurt_off)[0].store(1);
+  CHECK(sb::pilot_parts::mid_floor(p, beam.world, {100, 16, 24}, {200, 16, 24}).y == 16);
+}
+
 TEST(a_platform_that_rises_through_the_floor_lifts_who_stands_over_it) {
   // It runs from under the floor (its top at -40) up to 160; one node on the floor over it, one
   // beside its way, one on its top at the upper stop.
@@ -346,6 +362,49 @@ TEST(a_ladder_climbed_again_after_a_fall_is_a_new_climb) {
   const float let_go = climb(400);
   CHECK_MSG(let_go == 400, "let go of the ladder at " + std::to_string(let_go));
   CHECK(p.climbing && sb::pilot_parts::plan_from(p, s) == 0);
+}
+
+// A ladder that stands higher than the floor it leads to (ware1's, slid up out of the pit): hung
+// still on it level with that floor, he climbs on; one he is still rising on is walked over.
+TEST(a_ladder_higher_than_its_floor_is_climbed_over_its_top) {
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {40, 0, 248};
+  sb::NavLink l;
+  l.to = 1;
+  l.ladder = true;
+  l.kind = sb::NavKind::walk;
+  l.time_s = 2;
+  g.links = {l};
+  g.nodes[0].links = 1;
+  g.lo = {-64, -64, 0};
+  g.hi = {64, 64, 512};
+  sb::Pilot p;
+  sb::pilot_init(p, g, {}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.maxspeed = 300;
+  s.onground = true;
+  s.origin = g.nodes[0].origin;
+  p.goal = 1;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::walk;
+  float z = 24;
+  for (int k = 0; k < 112; k++, z += 2) {
+    s.origin = {16, 0, z};
+    s.velocity = {0, 0, 154};
+    s.onground = z < 25;
+    sb::pilot_step(p, s, 13);
+  }
+  CHECK(!p.climbing);  // level with the floor: over onto it
+  // Quake II's rule: on a ladder he rises only with his view up, else he hangs where he is.
+  for (int k = 0; k < 60 && z < 300; k++) {
+    s.origin = {16, 0, z};
+    s.velocity = {0, 0, p.climbing ? 154.f : 0.f};
+    sb::pilot_step(p, s, 13);
+    if (p.climbing) z += 2;
+  }
+  CHECK_MSG(z >= 300, "he hung on the ladder at " + std::to_string(z) + ", level with its floor");
 }
 
 TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {
