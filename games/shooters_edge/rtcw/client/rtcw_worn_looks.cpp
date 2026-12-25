@@ -32,7 +32,7 @@ using Looks = std::vector<RtcwWornLook>;
 
 #if SE_BUILT_Q1 || SE_BUILT_Q2 || SE_BUILT_Q3
 [[maybe_unused]] constexpr std::array<float, 3> kYellow{1, 1, 0}, kFlame{1, 0.75f, 0},
-    kPale{0.6f, 0.6f, 1}, kGreen{0, 1, 0};
+    kPale{0.6f, 0.6f, 1}, kGreen{0, 1, 0}, kWhite{1, 1, 1};
 
 std::string sound(std::string_view name) {
   return name.empty() ? std::string() : std::string("sound/").append(name);
@@ -49,7 +49,7 @@ RtcwWornLook of_quake(gc::Q1ArmId id, std::string_view arm, std::string held, co
   if (icon != nullptr) l.icon = std::string("gfx.wad:") + icon;
   l.fire = sound(gc::kQ1ArmFireSounds[n]);
   l.hand = {.game = "q1", .id = static_cast<int>(id)};
-  l.light = {1, 0.9f, 0.6f};
+  l.light = kWhite;  // Quake's lights have no colour
   return l;
 }
 
@@ -89,7 +89,7 @@ Looks quake() {
       of_quake(Id::rocket_launcher, "rocket launcher", "progs/g_rock2.mdl", "inv_srlaunch"));
   all.back().missile = "progs/missile.mdl";
   all.back().smokes = true;
-  all.back().shines = kFlame;
+  all.back().shines = kWhite;
   all.back().blast = sound(gc::kQ1Blasted);
   all.push_back(of_quake(Id::lightning, "lightning gun", "progs/g_light.mdl", "inv_lightng"));
   RtcwWornLook& arc = all.back();
@@ -99,7 +99,7 @@ Looks quake() {
   arc.fire = sound(gc::kQ1BeamStart);
   arc.line = RtcwWornLine::kBeam;
   arc.piece = "progs/bolt2.mdl";
-  arc.light = kPale;
+  arc.light = kWhite;
   return all;
 }
 #endif
@@ -154,7 +154,8 @@ constexpr Quake2Row kQuake2Rows[] = {
      .fire = "weapons/grenlf1a.wav",
      .missile = "models/objects/grenade/tris.md2",
      .bounce = gc::kQ2GrenadeBounce,
-     .blast = gc::kQ2GrenadeBoom},
+     .blast = gc::kQ2GrenadeBoom,
+     .light = {1, 0.5f, 0}},
     {.id = gc::Q2ArmId::rocket_launcher,
      .smokes = true,
      .arm = "rocket launcher",
@@ -164,7 +165,8 @@ constexpr Quake2Row kQuake2Rows[] = {
      .missile = "models/objects/rocket/tris.md2",
      .flight = "weapons/rockfly.wav",
      .blast = gc::kQ2RocketBoom,
-     .shines = kFlame},
+     .shines = kFlame,
+     .light = {1, 0.5f, 0.2f}},
     {.id = gc::Q2ArmId::hyperblaster,
      .arm = "hyperblaster",
      .model = "hyperb",
@@ -265,6 +267,7 @@ RtcwWornLook of_arena(int32_t weapon, std::string_view arm, std::string_view fol
   l.icon = std::string("icons/iconw_").append(icon);
   l.fire = sound(gc::kQ3ArmFireSounds[static_cast<size_t>(weapon)]);
   l.light = light;
+  l.reach = 300;
   l.empty = sound(gc::kQ3NoAmmoSound);
   l.parts = true;
   l.hand = {.game = "q3", .id = weapon};
@@ -273,7 +276,8 @@ RtcwWornLook of_arena(int32_t weapon, std::string_view arm, std::string_view fol
 
 Looks arena() {
   Looks all;
-  all.push_back(of_arena(gc::kQ3Gauntlet, "gauntlet", "gauntlet", "gauntlet", {}));
+  all.push_back(of_arena(gc::kQ3Gauntlet, "gauntlet", "gauntlet", "gauntlet", kPale));
+  all.back().steady = true;
   // It is heard running, and strikes only into a body.
   all.back().body = std::exchange(all.back().fire, {});
   all.back().hum = sound("weapons/melee/fstrun.wav");

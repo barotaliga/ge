@@ -5,6 +5,7 @@
 // ge:skill classic shooter
 // ge:test tests/rtcw_lent_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_lent.hpp"
+#include "core/math.hpp"
 
 #include <algorithm>
 #include <array>
@@ -137,7 +138,11 @@ LentArm grenade(Lent& lent, std::string_view name, const Looks& looks) {
   const int32_t ready = gc::rtcw_sp_weapon(looks.weapon).ready_ms;
   a.ammo = "grenades";
   a.refire_s += static_cast<float>(ready) / kSecondMs;
-  a.speed = rtcw_throw_speed(looks.weapon, kHalfWayUp);
+  // Thrown a fifth of the way up over the aim, at the hand's one speed (rtcw_grenade_throw).
+  const float along = rtcw_throw_speed(looks.weapon, kHalfWayUp) /
+                      static_cast<float>(ge::core::hypot(1, kThrowLift));
+  a.speed = along;
+  a.rise = along * kThrowLift;
   a.life_s =
       static_cast<float>(gc::rtcw_sp_fuse(charge, gc::kRtcwGrenadeLitMs - ready)) / kSecondMs;
   a.splash = static_cast<float>(gc::rtcw_sp_load(charge, false).blast);

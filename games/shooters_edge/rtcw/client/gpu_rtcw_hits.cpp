@@ -218,7 +218,7 @@ void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32
       --room;
       ba::PlacedMesh mesh;
       mesh.material = ring_material_;
-      mesh.clock_from = static_cast<float>(ring.since_ms) * 0.001f;
+      mesh.clock_from = eye.seconds - static_cast<float>(now_ms - ring.since_ms) * 0.001f;
       const g3::MeshList::Open open = list.add(mesh, 4, 6);
       put_rtcw_flat(open, {ring.at[0], ring.at[1], ring.at[2]}, ring.half);
       const float left =

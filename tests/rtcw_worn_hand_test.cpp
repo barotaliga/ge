@@ -148,4 +148,7 @@ TEST(a_shot_and_a_change_are_told_to_the_shared_hand) {
   const ge::morph::FramePair shot = cl::rtcw_worn_hand_frames(any, told, 1125, 4, hand);
   CHECK(shot.from == 0 && shot.to == 1 && shot.part == 0.25f);
   CHECK(cl::rtcw_worn_hand_frames(any, told, 1150, 4, hand).part == 0.5f);
+  // Not drawn between its frames, it shows the one it is on.
+  const ge::morph::FramePair whole = cl::rtcw_worn_hand_frames(any, told, 1160, 4, hand, false);
+  CHECK(whole.from == whole.to && whole.to == 1 && whole.part == 0);
 }

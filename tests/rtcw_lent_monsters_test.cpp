@@ -106,9 +106,7 @@ struct Field {
 TEST(rtcw_lent_monsters_name_every_part_and_are_whole) {
   const sv::GameModule* m = sv::game_module("rtcw");
   CHECK(m != nullptr && m->lends_monsters == &sv::rtcw_lent_monsters());
-  for (const pf::MonsterMatch& match : pf::kMonsterMatches) {
-    if (!match.rtcw.empty()) kind(match.rtcw);
-  }
+  for (const gc::PlaysPart& row : pf::kRtcwMonsterParts) kind(row.classname);
   for (const gc::LentMonster& k : sv::rtcw_lent_monsters().kinds) {
     const std::string name(k.name);
     CHECK_MSG(gc::lent_fault(k).empty(), name + ": " + std::string(gc::lent_fault(k)));
