@@ -66,6 +66,7 @@ struct BspGlass {
   wgpu::Buffer open_of;  // the map's block `open` reads
   bool made = false;
   bool on = false;                // this frame's
+  bool portals = false;           // and the teleporters' water with it
   std::vector<PaneState> state;   // a brush model of the map
   std::vector<uint8_t> left_out;  // a surface: 1 while glass stands in its place
   std::vector<uint8_t> hidden;    // a sheet
@@ -83,8 +84,9 @@ void set_bsp_glass(gpu::Device& device, BspGlass& g, WindowPlan windows);
 
 // The states of `draw`'s brush models against `windows.home`, and so the see-through faces it draws
 // itself this frame (all of them when not `on`) and those a 46 map's materials leave out
-// (`left_out`: MaterialView's; empty when not `on`).
-void take_panes(BspDraw& draw, BspGlass& g, bool on);
+// (`left_out`: MaterialView's; empty when not `on`). `portals`: the teleporters planned with the
+// windows stand too, as the caller's water (render/portal_water.hpp); else their sheets are hidden.
+void take_panes(BspDraw& draw, BspGlass& g, bool on, bool portals = false);
 // The runs of `draw`'s indices of the see-through faces that no pane replaces (`state` a model).
 std::vector<std::array<uint32_t, 2>> runs_left(const BspDraw& draw, const WindowPlan& windows,
                                                std::span<const PaneState> state);

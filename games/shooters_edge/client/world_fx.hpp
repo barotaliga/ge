@@ -15,10 +15,10 @@
 //   blown in as ash from ahead of him, each flake on a way of its own landing on his skin as it
 //   appears there (FxState::models), whole after kArriveS. The local player's own arrival throws
 //   no ash and keeps the weapon whole (`held_shown` 1); only his view's edges are touched
-//   (`arrival_s`, r_arrival). That is the enhanced warp (`FxSwitches::warps`: r_warps in the
-//   modern look); off, the original: the figure there or gone at once and the teleport's fog at
-//   each end (in a campaign the program's own; with the dust on, the program's fog at a player's
-//   warp is left out).
+//   (`arrival_s`, r_arrival). Out of a teleporter at a DRY end he is BUILT, feet first, of glowing
+//   flakes (render/assemble.hpp), a lamp in his middle, his own weapon too (`held_built_s`); by its
+//   WATER he only splashes (world_fx_portals.cpp). Off (`FxSwitches::warps`: r_warps,
+//   modern look), he is there or gone at once in the teleport's fog (a campaign's program's own).
 // - THE SCREEN'S BLEND: the liquid round the eye (the player's `waterlevel` and `watertype`), and
 //   a hit's flash, fading: in a campaign off the blows the program reported (Listen::blows: the
 //   blood red, what the armour took a duller amber), in a match off the health lost.
@@ -56,7 +56,7 @@
 // ge:keywords r_trails r_hits r_decals marks scorch bullet-hole burns mark_burns r_arrival
 // ge:keywords pointparticles trailparticles named-effect warp spawn-effect teleport-effect
 // ge:keywords respawn ghost materialize dematerialize player_dust dust ash held_shown
-// ge:keywords fx-scene fx_scene demo-effects load_effects particles-fx scripted-effects
+// ge:keywords built_warp building_light dry-pad fx_scene demo-effects load_effects particles-fx
 // ge:skill render shooter
 #pragma once
 
@@ -131,6 +131,7 @@ struct ThingsHead;
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
+  float flakes = 1;     // the share of its flakes a body built at a dry pad throws (r_particles)
   bool warps = false;   // r_warps: a player's teleport and spawn as dust (warps.hpp)
   double arrival = 0;   // r_arrival under r_warps: the own arrival's warp of the view, 0 none
   bool decals = false;  // r_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
@@ -437,6 +438,16 @@ struct FxState {
     bool plasma = false;  // a ball of plasma: what it burns where it lands
   };
   std::unordered_map<int, Flight> flights, flights_next;
+  // What flew where a frame ago, for the teleporters' water (world_fx_portals.cpp; world m).
+  struct PortalWatch {
+    struct Flown {
+      double at[3] = {0, 0, 0}, step[3] = {0, 0, 0};  // its place, and its last way
+      double weight = 1;
+    };
+    std::unordered_map<int, Flown> flown, next;  // by entity
+    std::vector<int> gone;                       // scratch
+    double bolt_s = -1e9;                        // when a held bolt last struck it
+  } portals;
   std::unordered_map<int, Flight> flights_was;  // the frame before's (a nail's last place: blood)
   // Each bleeding piece (a gib, a head: its model's trail flag) as it was a frame ago: its place
   // (m), its model, and how far into the next step of its trail it had flown (m).
@@ -639,6 +650,24 @@ struct TrailLine {
   int gun_of = 0;
 };
 
+// WHAT STIRS THE TELEPORTERS' WATER this frame (client/world_fx_portals.cpp), world m: a shot's or
+// a missile's way (`weight` 1: a bullet), somebody gone into one or (`leaving`) come out of it, a
+// blast. For render/portal_water.hpp's calls.
+struct PortalShot {
+  double from[3] = {0, 0, 0}, to[3] = {0, 0, 0};
+  double weight = 1;
+};
+struct PortalCrossing {
+  double at[3] = {0, 0, 0}, way[3] = {0, 0, 0};  // the middle of them; m/s
+  bool leaving = false;
+};
+struct PortalEvents {
+  std::vector<PortalShot> shots;
+  std::vector<PortalCrossing> crossings;
+  std::vector<std::array<double, 3>> blasts;
+  void clear() { shots.clear(), crossings.clear(), blasts.clear(); }
+};
+
 // The weapon in the player's hand where another game lends it (`cr_items`, client/lent_hand.hpp),
 // for that game's things to draw as their own (WorldThings::draws_hand).
 struct LentHand {
@@ -674,6 +703,7 @@ struct FxFrame {
   effects::Particles births;
   std::vector<LiquidHit> liquid_hits;        // this frame's rounds into a liquid
   std::vector<RoundHit> strikes;             // this frame's rounds into anything solid
+  PortalEvents portals;                      // what stirs the teleporters' water
   std::vector<TrailPoint> trails;            // what is in flight this frame
   std::vector<TrailLine> trail_lines;        // the lines laid this frame
   std::vector<ge::render::Orb> orbs;         // the energy balls in the air
@@ -744,6 +774,9 @@ struct FxFrame {
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
   ge::shooter::Vec3f hand_tip{};
+  // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
+  // in his hands with him, until he fires it or puts it away.
+  double held_built_s = -1;
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
@@ -789,6 +822,12 @@ struct FxFrame {
 // figures; Quake II's tip down: WorldModels::alias_pitch_up).
 effects::Dust player_dust(const sh::Vec3f& origin, const sh::Vec3f& angles, int entity,
                           bool pitch_up = true);
+
+// The warp of a body `age_s` into being built at a teleport's dry far end, standing as `d` has it;
+// `flakes` the share of its flakes thrown.
+ge::render::MorphWarp built_warp(double age_s, const effects::Dust& d, float flakes);
+// The light of the pieces landing on `m` then, in his middle.
+void building_light(double age_s, const Placed& m, FxFrame& out);
 
 // One frame of a warp's ash on `d`, `was` to `age` s into it (`was` < 0: its first frame): blown
 // in to land on the body as it appears, or off it as the cut passes.
@@ -899,8 +938,8 @@ double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f
 // A round of the viewer's from `eye_map` to its hit `at` (map units) that went into a liquid on
 // its way: the place at the surface into `out.liquid_hits` for the world's liquids to ring or
 // crater (client/world_fx_shot.cpp); no drops are thrown up.
-void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
-                      FxFrame& out);
+void shot_into_liquid(const FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
+                      const sh::Vec3f& at, FxFrame& out);
 // A ROUND STRIKING THE MAP (r_hits, r_decals; client/world_fx_strikes.cpp): the line from `from`
 // to `at` (map units) met with the face it crosses there, as a strike into `out.strikes`: what it
 // throws under r_hits, its hole and the nail left in it under r_decals. A line that meets no face
@@ -909,6 +948,12 @@ void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const
 // it while it cools.
 bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 const ge::render::StrikeRound& round, double t, FxFrame& out);
+// THE TELEPORTERS' WATER (client/world_fx_portals.cpp). Whether one drawn as water stands within
+// `within` of `at` (world m).
+bool portal_near(const FxState& s, const double at[3], double within);
+// Whether who arrived at `at` (world m) looking along `yaw` (radians, the map's) came out of a
+// teleporter: a face within reach, or behind his back; `out` the crossing on it.
+bool came_through(const ge::glass::Plan& plan, const double at[3], double yaw, PortalCrossing& out);
 // A BLAST UNDER WATER (r_explosions): `normal` the surface it went off against or null, as its
 // globe of gas into `out.globes` and its flash; false in the air.
 bool blast_under_water(const FxScene& l, FxState& s, const ge::render::Blast& blast,

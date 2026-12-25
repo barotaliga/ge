@@ -40,6 +40,7 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
+#include "render/assemble.hpp"
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
@@ -257,10 +258,24 @@ size_t room_lights(WorldDraw& f, std::span<const effects::Light> moment, const d
 }  // namespace
 
 gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
-                       const gr::FrameView& view, bool engine_fire, float shown,
+                       const gr::FrameView& view, bool engine_fire, const FxFrame& fx,
                        std::span<const effects::Light> moment) {
   gr::HeldDraw g;
   g.model = h.lit >= 0 ? static_cast<uint32_t>(h.lit) : static_cast<uint32_t>(h.weapon);
+  const float shown = fx.held_shown;
+  // Built up from the grip while he is, whole at once when he fires it or puts it away.
+  if (fx.held_built_s < 0)
+    f.held_plain = false;
+  else if (h.fired || h.switching)
+    f.held_plain = true;
+  if (fx.held_built_s >= 0 && !f.held_plain && g.model < f.weapons.size()) {
+    constexpr float kBackM = -0.3f;  // the arms' far ends are out of the picture
+    float lo[3], hi[3];
+    vm::held_bounds(f.weapons[g.model], lo, hi);
+    gr::AssembleLook look;
+    look.flakes = fx_switches(*f.picture).flakes;
+    g.warp = gr::assemble_held(look, fx.held_built_s, std::max(lo[2], kBackM), hi[2], 1.37f);
+  }
   // A spawn assembles it muzzle first, along the held frame's forward.
   if (shown < 1 && g.model < f.weapons.size()) {
     float lo[3], hi[3];

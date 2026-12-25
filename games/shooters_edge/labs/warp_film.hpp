@@ -42,6 +42,9 @@ struct WarpTake {
   effects::Palette palette;  // the pack's (gfx/palette.lmp) for the original's specks; empty: greys
   std::vector<double> moments;  // s into the warp, rising
   uint32_t seed = 1;
+  // By a teleporter (`arriving`): out of the water beside him where the map has it, else built up
+  // at a dry way out.
+  bool teleport = false;
   int film_width = 0;  // above 0: every frame also kept in WarpFilm::frames, shrunk to this width
 };
 
@@ -51,7 +54,16 @@ inline void film_warp(ge::gpu::Device& d, client::WorldDraw& world, const ge::gp
                       const ge::render::FrameView& view, const client::FxFrame& base,
                       const view::HandFrame* hand, const WarpTake& take, WarpFilm& film) {
   namespace fx = shooters_edge::effects;
-  const client::Warp warp{take.figure.entity, take.figure.origin, 0, take.arriving};
+  client::Warp warp{take.figure.entity, take.figure.origin, 0, take.arriving};
+  client::PortalCrossing out_of;
+  if (take.teleport && take.arriving) {
+    const ge::glass::Plan* water = client::world_models(world).portals;
+    const ge::camera::Vec3 at = client::engine_point(take.figure.origin);
+    const double p[3] = {at.x, at.y, at.z};
+    const double yaw = double(take.figure.angles.y) * 3.14159265358979323846 / 180;
+    const bool wet = water != nullptr && client::came_through(*water, p, yaw, out_of);
+    warp.way = wet ? client::WarpWay::water : client::WarpWay::built;
+  }
   fx::Dust dust = client::player_dust(take.figure.origin, take.figure.angles, take.figure.entity);
   std::vector<float> skin;
   if (client::body_triangles(client::world_models(world), take.figure, view.time_s, skin))
@@ -82,18 +94,25 @@ inline void film_warp(ge::gpu::Device& d, client::WorldDraw& world, const ge::gp
       client::Placed m = take.figure;
       m.warp = dust.warp;
       m.warp.shown = float(shown);
+      if (warp.way == client::WarpWay::built) {
+        m.warp = client::built_warp(age, dust, 1);
+        client::building_light(age, m, s);
+      }
       s.models.push_back(m);
     } else {
       // His weapon stays whole and no ash is thrown at his eyes (world_fx.hpp): the view's edges
       // alone are touched (the post pass's arrival, at r_arrival).
-      s.arrival_s = age;
+      s.arrival_s = age < client::kArriveS ? age : -1;
+      if (warp.way == client::WarpWay::built) s.held_built_s = age;
       if (take.palette.size() >= 768) {
         const double hi =
             std::max({take.palette[42], take.palette[43], take.palette[44], uint8_t{1}});
         for (int k = 0; k < 3; ++k) s.arrival_tint[k] = take.palette[42 + size_t(k)] / hi;
       }
     }
-    if (births && !take.first_person)
+    if (births && was < 0 && warp.way == client::WarpWay::water)
+      s.portals.crossings.push_back(out_of);
+    if (births && !take.first_person && warp.way == client::WarpWay::spawned)
       client::warp_dust(warp, dust, was, age, take.seed + uint32_t(age * 1000), &s.births);
     return s;
   };
