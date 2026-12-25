@@ -38,6 +38,7 @@
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/q2/defs/q2_bar_stats.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
@@ -134,6 +135,35 @@ TEST(q2_bar_shows_the_classic_status_while_its_weapons_are_worn) {
   };
   CHECK(drawn("i_health") && drawn("i_combatarmor") && drawn("p_quad") && drawn("num_7"));
   CHECK(!drawn("a_bullets"));  // nothing to fire with the melee weapon
+}
+
+// One bar: what Quake II's own rules and a borrowed bar hand in become stats by one function; a
+// blow is found over rules that tell none, and what wears off by itself is no blow (M145).
+TEST(a_borrowed_bar_lights_blows_and_counts_as_at_home) {
+  namespace hud = shooters_edge::hud;
+  hud::Status st;
+  st.t = 5;
+  st.health = 150;
+  st.armour = 50;
+  st.armour_class = hud::ArmourClass::light;
+  cl::WornBlow blow;
+  CHECK(blow.watch(st) == 0);  // the first look
+  st.t = 5.05, st.health = 149;
+  CHECK(blow.watch(st) == 0);  // the megahealth wearing off
+  st.t = 5.1, st.health = 120, st.armour = 40;
+  const int bits = blow.watch(st);
+  CHECK(bits == 3);  // health and armour
+  CHECK(cl::worn_stats(st, true, bits)[15] == 3);
+  st.t = 5.3;
+  CHECK(blow.watch(st) == 0);
+  st.health = -250;
+  CHECK(cl::worn_stats(st, true)[1] == -99);  // as Quake II's own bar stops there
+
+  ge::classic::Q2BarSight p;  // power armour and armour worn take turns
+  p.armour_pic = 3, p.armour = 70, p.power_pic = 4, p.cells = 20;
+  CHECK(ge::classic::q2_bar_stats(p)[5] == 70);
+  p.frame = 8;
+  CHECK(ge::classic::q2_bar_stats(p)[5] == 20);
 }
 
 // Quake's map in Quake II (M18u3): its point tree's cells made brushes so the

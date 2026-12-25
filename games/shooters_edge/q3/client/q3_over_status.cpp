@@ -120,7 +120,9 @@ void q3_over_step(Q3OverMemory& kept, const server::Q3Wear& wear, const gc::Q3Pl
   s.armour_class = static_cast<hud::ArmourClass>(tier);
 
   // A blow: health or armour gone down with no spawn between.
-  if (s.health < kept.health || (s.health == kept.health && s.armour < kept.armour)) s.hurt_at = t;
+  if (hud::blow_took(kept.health, s.health) > 0 ||
+      (s.health <= kept.health && hud::blow_took(kept.armour, s.armour) > 0))
+    s.hurt_at = t;
   kept.health = s.health;
   kept.armour = s.armour;
 

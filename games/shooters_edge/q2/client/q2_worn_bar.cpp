@@ -17,6 +17,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/profiles/thing_labels.hpp"
+#include "shooters_edge/q2/defs/q2_bar_stats.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -80,15 +81,13 @@ constexpr std::string_view kGunNames[hud::kGuns] = {
     "Shotgun",          "Super Shotgun",   "Machinegun", "Chaingun",
     "Grenade Launcher", "Rocket Launcher", "Railgun"};
 constexpr int kItemNames = 1056;  // the item name strings' first index
-constexpr double kPickupS = 3.0;  // how long a pickup shows
-constexpr double kBlowS = 0.1;    // how long the blow just taken lights its field
+constexpr double kBlowS = 0.1;    // how long the blow just taken lights its field: a server frame
+constexpr double kUnwatchedS = 1.0;  // a bar not drawn for longer starts over
 
 // Quake II's nine by the numbers they have in Quake III Arena's rules (`hud::Status::lent`, none
 // first): the ammunition's icon each shows.
 constexpr int16_t kLentAmmo[] = {kNone,    kNone,    kBullets, kShells, kGrenades,
                                  kRockets, kBullets, kSlugs,   kCells,  kCells};
-
-int16_t clamp16(int v) { return static_cast<int16_t>(std::clamp(v, -32768, 32767)); }
 
 int16_t ammo_icon(hud::Weapon w) {
   switch (w) {
@@ -293,45 +292,61 @@ profiles::ThingLabel picked_label(const hud::Status& st) {
 
 }  // namespace
 
-std::array<int16_t, hud::kLayoutStats> worn_stats(const hud::Status& st, bool match) {
-  std::array<int16_t, hud::kLayoutStats> s{};
-  s[0] = kHealth;
-  s[1] = clamp16(st.health);
+std::array<int16_t, hud::kLayoutStats> worn_stats(const hud::Status& st, bool match, int blow) {
+  gc::Q2BarSight p;
+  p.health_pic = kHealth;
+  p.health = st.health;
   const auto lent = static_cast<size_t>(std::max(st.lent.in_hand, 0));
   const bool nine = st.lent.set && lent < std::size(kLentAmmo);
-  if (const int16_t icon = nine ? kLentAmmo[lent] : ammo_icon(st.weapon); icon != kNone) {
-    s[2] = icon;
-    s[3] = clamp16(nine ? st.lent.ammo[lent] : st.ammo_for(st.weapon));
-  }
-  if (st.armour > 0 && st.armour_class != hud::ArmourClass::none) {
-    s[4] = static_cast<int16_t>(kJacket + static_cast<int>(st.armour_class) - 1);
-    s[5] = clamp16(st.armour);
+  p.ammo_pic = nine ? kLentAmmo[lent] : ammo_icon(st.weapon);
+  if (p.ammo_pic != kNone) p.ammo = nine ? st.lent.ammo[lent] : st.ammo_for(st.weapon);
+  if (st.armour_class != hud::ArmourClass::none) {
+    p.armour_pic = kJacket + static_cast<int>(st.armour_class) - 1;
+    p.armour = st.armour;
   }
   int latest = -1;
   for (int g = 0; g < hud::kGuns; g++)
-    if (st.t - st.picked_at[size_t(g)] < kPickupS &&
+    if (st.picked_at[size_t(g)] > 0 &&
         (latest < 0 || st.picked_at[size_t(g)] > st.picked_at[size_t(latest)]))
       latest = g;
   if (latest >= 0) {
-    s[7] = static_cast<int16_t>(kGunFirst + latest);
-    s[8] = static_cast<int16_t>(kItemNames + latest);
+    p.picked_pic = kGunFirst + latest;
+    p.picked_name = kItemNames + latest;
+    p.picked_ago = st.t - st.picked_at[size_t(latest)];
   }
   // Anything else he took, by its own name and icon.
-  if (st.picked_at_s > 0 && st.t - st.picked_at_s < kPickupS && !picked_label(st).name.empty()) {
-    s[7] = kPicked;
-    s[8] = static_cast<int16_t>(kItemNames + hud::kGuns);
+  if (st.picked_at_s > 0 && st.t - st.picked_at_s < gc::kQ2PickupS &&
+      !picked_label(st).name.empty()) {
+    p.picked_pic = kPicked;
+    p.picked_name = kItemNames + hud::kGuns;
+    p.picked_ago = st.t - st.picked_at_s;
   }
-  constexpr std::pair<hud::Power, int16_t> kPowers[] = {
+  constexpr std::pair<hud::Power, int> kPowers[] = {
       {hud::Power::damage, kQuad}, {hud::Power::shield, kInvulnerable}, {hud::Power::suit, kSuit}};
-  for (const auto& [p, icon] : kPowers)
-    if (st.powered(p)) {
-      s[9] = icon;
-      s[10] = clamp16(static_cast<int>(st.power_s[size_t(p)]));
+  for (const auto& [power, icon] : kPowers)
+    if (st.powered(power)) {
+      p.timer_pic = icon;
+      p.timer_left = st.power_s[size_t(power)];
       break;
     }
-  if (match) s[14] = clamp16(st.frags);
-  if (st.t - st.hurt_at < kBlowS) s[15] = 1;
-  return s;
+  if (match) p.frags = st.frags;
+  p.blow = blow;
+  return gc::q2_bar_stats(p);
+}
+
+int WornBlow::watch(const hud::Status& st) {
+  if (st.t < t || st.t - t > kUnwatchedS) *this = {.health = st.health, .armour = st.armour};
+  const bool alive_on = st.health <= health;  // no spawn between
+  const int now = (hud::blow_took(health, st.health) > 0 ? gc::kQ2BlowHealth : 0) |
+                  (alive_on && hud::blow_took(armour, st.armour) > 0 ? gc::kQ2BlowArmour : 0);
+  if (now != 0) {
+    bits = now;
+    at = st.t;
+  }
+  health = st.health;
+  armour = st.armour;
+  t = st.t;
+  return st.t - at < kBlowS ? bits : 0;
 }
 
 std::string_view worn_image(int index) {
@@ -344,7 +359,7 @@ void run_worn_bar(Q2Bar& bar, const hud::Status& st, bool match, int64_t frame, 
   bar.ops.clear();
   static const std::string kProgram[2] = {server::sq_bar_program(false),
                                           server::sq_bar_program(true)};
-  const std::array<int16_t, hud::kLayoutStats> stats = worn_stats(st, match);
+  const std::array<int16_t, hud::kLayoutStats> stats = worn_stats(st, match, bar.blow.watch(st));
   const int scale = q2_bar_scale(bar, width, height);
   hud::LayoutInput in;
   in.program = kProgram[match ? 1 : 0];

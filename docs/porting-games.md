@@ -478,7 +478,7 @@ pick-up path and the collision rules.
 | Part | The second versions today |
 | --- | --- |
 | Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`); only Return to Castle Wolfenstein's under the other games' rules, and a server or recording that tells nothing, are still worked out afterwards from the played game's events (`client/world_fx_lent.cpp`) |
-| The HUD's readings | Each game's bar is filled by its own code at home and by another file when borrowed (`q3/client/q3_worn_bar.cpp`, `q3/client/q3_over_status.cpp`, `q2/client/q2_worn_bar.cpp`) |
+| The HUD's readings | Return to Castle Wolfenstein's. Each other bar has one function that turns a player into what it shows (`q2/defs/q2_bar_stats.hpp`, `q3/hud/q3_hud_feed.hpp`, `hud/status.hpp`), and a file that hands it another game's player (`q2/client/q2_worn_bar.cpp`, `q3/client/q3_worn_bar.cpp`, `q3/client/q3_over_status.cpp`) |
 | Shots on the server | One file per pair of games: `q2/server/q2_quake_arms`, `q2/server/q2_arena_arms`, `q1/server/rules_common_q2_arms.cpp`, `rules_common_q3_arms.cpp`, `q3/server/q3_worn_arms.hpp` |
 | Monsters | Their minds are shared for the most part; their bodies, blows and deaths are written per host (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) |
 

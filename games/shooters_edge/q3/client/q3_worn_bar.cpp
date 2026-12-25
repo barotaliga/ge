@@ -78,10 +78,9 @@ void q3_worn_step(Q3WornBar& bar, const Q3Worn& now, const hud::Status& st, std:
   const bool firing = bar.shot_at != 0 && wait > 0;
   ps.weapon_state = firing ? gc::kQ3WeaponFiring : gc::kQ3WeaponReady;
   ps.weapon_time = firing ? wait : 0;
-  const int lost = before.health - now.health + std::max(0, before.armour - now.armour);
-  if (now.health < before.health) {
+  if (const int blood = hud::blow_took(before.health, now.health); blood > 0) {
     ++ps.damage_event;
-    ps.damage_count = lost;
+    ps.damage_count = blood + hud::blow_took(before.armour, now.armour);
     ps.damage_yaw = ps.damage_pitch = 255;  // from nowhere the rules say
   }
   if (st.picked_at_s != bar.picked) {
