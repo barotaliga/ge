@@ -1,6 +1,6 @@
 // Quake's and Quake II's palettes read (client/both_palettes.hpp).
 //
-// ge:summary The palettes of both paletted games off a remix's files; none for one that is not there
+// ge:summary The palettes of both paletted games off a remix's files; none for an absent game
 // ge:keywords both-palettes palette remix
 // ge:skill render classic
 // ge:test tests/shooters_edge_both_palettes_test.cpp
