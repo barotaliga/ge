@@ -35,7 +35,8 @@ bool puff(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const Effect& e = h.e;
   if (e.q2_specks <= 0) return false;
   const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-  fx::q2_specks(h.p, off_face, e.q2_specks, e.colour, 32, true, s.seed++, s.palette, &out.births);
+  fx::q2_specks(h.p, off_face, e.q2_specks, e.colour, 32, true, s.seed++, second_shades(s),
+                &out.births);
   if (h.l.q2_arms) q2_model_fx(s, e.code, e.at, e.way, t);
   return true;
 }
@@ -47,8 +48,8 @@ bool blood_puff(const FxHit& h, FxState& s, FxFrame& out) {
   if (e.q2_specks <= 0) return false;
   const double off_face[3] = {e.way.x, e.way.y, e.way.z};
   const bool green = e.code == 26;
-  fx::q2_specks(h.p, off_face, e.q2_specks, e.colour, green ? 8 : 32, !green, s.seed++, s.palette,
-                &out.births);
+  fx::q2_specks(h.p, off_face, e.q2_specks, e.colour, green ? 8 : 32, !green, s.seed++,
+                second_shades(s), &out.births);
   return true;
 }
 
@@ -112,7 +113,7 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const double* p = h.p;
   if (e.name == "te_blaster" && h.l.q2_arms && !s.on.hits) {  // the classic: specks, a flare
     const double off_face[3] = {e.way.x, e.way.y, e.way.z};
-    fx::q2_blaster_specks(p, off_face, s.seed++, s.palette, &out.births);
+    fx::q2_blaster_specks(p, off_face, s.seed++, second_shades(s), &out.births);
     q2_model_fx(s, 2, e.at, e.way, t);
     return true;
   }
@@ -226,13 +227,14 @@ bool q2_flight(FlightStage stage, const FxScene& l, FxState& s, const Missile& m
       return false;
     case FlightStage::bolt:  // with our weapons the blaster's orange specks
       if (!l.q2_arms || !m.streak) return false;
-      fx::q2_bolt_trail(from, to, s.seed++, s.palette, &out.births);
+      fx::q2_bolt_trail(from, to, s.seed++, second_shades(s), &out.births);
       return true;
     case FlightStage::rocket: {  // with our weapons thinning smoke, a rocket's fire beside it
       if (!l.q2_arms) return false;
       auto [it, fresh] = s.q2_trails.try_emplace(m.entity, fx::kSqTrailStart);
-      fx::q2_trail(from, to, fx::Q2Trail::smoke, it->second, s.seed++, s.palette, &out.births);
-      if (!m.grenade) fx::q2_rocket_fire(from, to, s.seed++, s.palette, &out.births);
+      fx::q2_trail(from, to, fx::Q2Trail::smoke, it->second, s.seed++, second_shades(s),
+                   &out.births);
+      if (!m.grenade) fx::q2_rocket_fire(from, to, s.seed++, second_shades(s), &out.births);
       return true;
     }
   }
@@ -243,7 +245,7 @@ bool q2_piece_trail(FxState& s, const Placed& m, const double from[3], const dou
                     int& count, FxFrame& out) {
   if (!m.bleeds) return false;
   fx::q2_trail(from, to, m.green_blood ? fx::Q2Trail::green_blood : fx::Q2Trail::blood, count,
-               s.seed++, s.palette, &out.births);
+               s.seed++, second_shades(s), &out.births);
   return true;
 }
 
@@ -255,7 +257,8 @@ void q2_scene_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out
     if (t >= it->second + fx::kSqFliesCycleS) it->second = t;  // a cycle ended: another starts
     const ge::camera::Vec3 v = engine_point(m.origin);
     const double at[3] = {v.x, v.y, v.z};
-    fx::q2_flies(at, t, t - it->second, std::clamp(dt, 1.0 / 240, 0.1), s.palette, &out.births);
+    fx::q2_flies(at, t, t - it->second, std::clamp(dt, 1.0 / 240, 0.1), second_shades(s),
+                 &out.births);
   }
 }
 

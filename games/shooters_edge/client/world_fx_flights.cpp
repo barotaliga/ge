@@ -34,6 +34,7 @@
 #include "shooters_edge/client/fuse.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/world_things.hpp"
 
 namespace shooters_edge::client {
 
@@ -185,8 +186,8 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
         if (len > 1e-4 && len < kMonsterJumpM) {
           for (int c = 0; c < 3; ++c) now.dir[c] = d[c] / len;
           if (!modern)
-            now.count =
-                fx::classic_tracer(kind, from, to, now.count, s.seed++, s.palette, &out.births);
+            now.count = fx::classic_tracer(kind, from, to, now.count, s.seed++, first_shades(s),
+                                           &out.births);
         }
       }
       if (modern) {
@@ -341,6 +342,12 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
                      std::vector<Missile>& missiles) {
   monster_missiles(l, s, t, dt, out, missiles);
   const FxModule& own = *l.arms_fx;
+  // A lent missile's own smoke is its game's to draw in the classic look (world_fx_lent.cpp).
+  const auto lent = [&](const Missile& m) {
+    return s.lent != nullptr && !s.on.trails && std::ranges::any_of(l.models, [&](const Placed& p) {
+             return p.entity == m.entity && s.lent->draws_missile(p.modelindex);
+           });
+  };
 
   // The eye's aim turning (rad/s: right and up), for a rocket's launch it fires.
   if (s.aimed && dt > 0) {
@@ -420,7 +427,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
         if (!held && far < kBleedJumpM && !own.piece_trail(s, m, from, to, now.count, out)) {
           now.carry = fx::blood_trail(
               from, to, (flags & fx::kTrailGib) != 0 ? fx::kBloodStep : fx::kThinBloodStep,
-              now.carry, s.seed++, s.palette, &out.births);
+              now.carry, s.seed++, first_shades(s), &out.births);
         }
       }
       s.bleeding_next.emplace(m.entity, now);
@@ -548,7 +555,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     // modern look a trail of shining specks behind it.
     if (m.bolt || m.bfg) {
       const float* rgb = m.bfg ? fx::kBfgRgb : fx::kBoltRgb;
-      if (!s.on.trails && was != s.last.end()) {  // the game's own bolt's specks
+      if (!s.on.trails && was != s.last.end() && !lent(m)) {  // the game's own bolt's specks
         double from[3];
         put(was->second, from);
         own.flight(FlightStage::bolt, l, s, m, from, to, t, out);
@@ -561,14 +568,14 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     if (was != s.last.end()) {
       double from[3];
       put(was->second, from);
-      if (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out)) {
-        // the game's own: thinning smoke, a rocket's fire beside it
+      if (lent(m) || (!s.on.trails && own.flight(FlightStage::rocket, l, s, m, from, to, t, out))) {
+        // the lending game's, or the game's own: thinning smoke, a rocket's fire beside it
       } else if (!s.on.trails) {
         if (trail_scripted(s, m.grenade ? "grenade_trail" : "rocket_trail", from, to, out)) {
         } else if (m.grenade) {
-          fx::grenade_trail(from, to, s.seed++, s.palette, &out.births);
+          fx::grenade_trail(from, to, s.seed++, first_shades(s), &out.births);
         } else {
-          fx::rocket_trail(from, to, s.seed++, s.palette, &out.births);
+          fx::rocket_trail(from, to, s.seed++, first_shades(s), &out.births);
         }
       } else if (!m.grenade && !lit) {  // out of the tube, the motor not yet lit
         continue;

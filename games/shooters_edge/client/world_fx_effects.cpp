@@ -66,7 +66,7 @@ bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const doubl
   if (e.code != 7 && e.code != 8) return false;
   const fx::MonsterShot kind = e.code == 7 ? fx::MonsterShot::acid : fx::MonsterShot::flame;
   if (!s.on.monsters) {
-    fx::classic_spit_hit(kind, p, s.seed++, s.palette, &out.births);
+    fx::classic_spit_hit(kind, p, s.seed++, first_shades(s), &out.births);
     return true;
   }
   // The way it flew: the nearest shot of its kind gone this frame (else straight down).
@@ -259,12 +259,13 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
         }
         strike_effect(l, s, e, eye_map, t, out);
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         if (!s.on.hits && !own.effect(FxStage::puff, here, s, t, out)) {  // the game's own puff
           // 20 specks a pellet, 10 a nail, 20 a big nail.
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
           if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,
                               toward(p, eye).data(), e.count, -1e9, t, out))
-            fx::impact(p, specks, s.seed++, s.palette, &out.births);
+            fx::impact(p, specks, s.seed++, first_shades(s), &out.births);
         }
         break;
       }
@@ -279,6 +280,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         const double v[3] = {way.x, way.y, way.z};
         if (own.effect(FxStage::blood_skip, here, s, t, out))
           break;  // the game's switch leaves it out
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         if (s.on.blood) {
           bleed_fx(l, s, e, p, eye_map, l.map ? floor_under(*l.map, e.at, eye_map) : -1e9, t, out);
         } else if (own.effect(FxStage::blood_puff, here, s, t, out)) {
@@ -289,7 +291,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                     arc     ? 50
                     : burst ? e.count
                             : 20 * e.count,
-                    arc, s.seed++, s.palette, &out.births, burst ? v : nullptr);
+                    arc, s.seed++, first_shades(s), &out.births, burst ? v : nullptr);
         }
         // Under r_blood the blow's own wound (bleed_fx, along the striker's line).
         if (s.on.decals && !arc && !s.on.blood)
@@ -300,13 +302,14 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         // A player's own warp is the dust's when it is on: its fog is not thrown over it.
         if ((!s.on.warps || !near_warp(s.warps, e.at, t)) &&
             !throw_scripted(s, "teleport", p, kUpWay, 1, -1e9, t, out))
-          fx::teleport_splash(p, s.seed++, s.palette, &out.births);
+          fx::teleport_splash(p, s.seed++, first_shades(s), &out.births);
         break;
       case EffectKind::lava:
         if (!throw_scripted(s, "lava", p, kUpWay, 1, -1e9, t, out))
-          fx::lava_splash(p, s.seed++, s.palette, &out.births);
+          fx::lava_splash(p, s.seed++, first_shades(s), &out.births);
         break;
       case EffectKind::beam: {
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         // The game's own by its code (a laser, a heat beam under r_beams).
         if (l.game_fx->beam(s, e, s.on.beams, t)) break;
         double normal[3], dir[3];
@@ -355,12 +358,13 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         const ge::camera::Vec3 way = engine_point(e.way * 15);
         const double v[3] = {way.x, way.y, way.z};
         if (!throw_scripted(s, "particle", p, toward(p, eye).data(), e.count, -1e9, t, out))
-          fx::burst(p, e.count, e.colour, v, s.seed++, s.palette, &out.births);
+          fx::burst(p, e.count, e.colour, v, s.seed++, first_shades(s), &out.births);
         break;
       }
       case EffectKind::named: {  // a mod's own effect: the files' of its name, or nothing
         // The game's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
         // so his teleport's or entry's burst is not thrown over it.
+        if (take_lent_hit(l, s, e, eye_map, t, out)) break;
         if (e.name == "ge_burning") {
           throw_burning(p, s, out.births);
           tell_burning(s.thrown, e.at, t);

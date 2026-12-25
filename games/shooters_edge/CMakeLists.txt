@@ -501,6 +501,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(reload_watch|hung_lamps)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_glass\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(lent_hand|world_fx_lent|pickup_watch|q3_lent_scene|q3_lent_things)\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -567,12 +568,17 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_fx_fire.cpp
       client/world_fx_lights.cpp client/world_fx_module.cpp client/world_fx_book.cpp
       client/world_fx_blood.cpp
+      client/world_fx_lent.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx_hits.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_team_bases.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_team_arena_looks.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things_lights.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things_lists.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_lent_scene.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_lent_things.cpp
+      client/lent_hand.cpp
+      client/pickup_watch.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things_meshes.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_worn_things.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_own_items.cpp

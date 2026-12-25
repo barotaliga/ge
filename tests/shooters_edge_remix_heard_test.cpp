@@ -190,6 +190,36 @@ TEST(a_game_s_module_pairs_its_own_sounds) {
   }
 }
 
+// Another game's items are taken with that game's own copy of the sound both name alike, and come
+// back with the played game's no more; every other sound stays the played game's.
+TEST(a_thing_worn_from_another_game_is_taken_with_its_own_sound) {
+  cl::SearchPath files;
+  std::vector<uint8_t> theirs, mine;
+  std::string error;
+  CHECK_MSG(
+      ge::vfs::write_pak({{"sound/misc/w_pkup.wav", wav(4410)}, {"sound/misc/door.wav", wav(4410)}},
+                         &theirs, &error),
+      error);
+  CHECK_MSG(ge::vfs::write_pak({{"sound/misc/w_pkup.wav", wav(1100)},
+                                {"sound/items/key.wav", wav(1100)},
+                                {"sound/misc/door.wav", wav(1100)}},
+                               &mine, &error),
+            error);
+  CHECK(cl::add_archive(files, "q3.pak", theirs, error));
+  CHECK(cl::add_archive(files, "pak0.pak", mine, error));
+  cl::DemoState s;
+  s.sounds = {"", "misc/w_pkup.wav", "items/key.wav", "misc/door.wav"};
+  ge::audio::Synth synth;
+  cl::DemoSounds sounds(synth, files);
+  sounds.hear_as("q2", 0, 1);
+  sounds.level(s, nullptr);
+  std::string heard;
+  for (const std::string& l : sounds.list_lines()) heard += l + "\n";
+  CHECK_MSG(heard.find("0.40 s 11025 Hz       thing:misc/w_pkup.wav") != std::string::npos, heard);
+  CHECK_MSG(heard.find("0.10 s 11025 Hz       misc/door.wav") != std::string::npos, heard);
+  CHECK_MSG(heard.find("0.10 s 11025 Hz       thing:items/key.wav") != std::string::npos, heard);
+}
+
 #if SE_BUILT_Q2  // Quake II's parts remixed in
 // `cr_sounds q2` on Quake's rules sets `g_footsteps 1`: a player running past 225 sounds Quake II's
 // footsteps, one a stride; standing still, none.

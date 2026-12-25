@@ -21,6 +21,7 @@
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/q3/client/q3_heard.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/client/q3_skies.hpp"
 #include "shooters_edge/q3/client/q3_windows.hpp"
@@ -83,6 +84,7 @@ const ClientModule q3_client_module{
     .window_rows = &q3_window_rows,
     .demo_weapon = &q3_demo_weapon,
     .lent_arms = &lent_arms,
+    .heard_as = &q3_heard_as,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,
     .view_late = &q3_view_late,

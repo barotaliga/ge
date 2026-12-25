@@ -30,6 +30,8 @@
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/figure_bones.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/power_shells.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -252,6 +254,22 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
   return true;
 }
 
+namespace {
+
+// `look` moves as the item the model `name` is does in its own game: Quake's turn where the model
+// file says so, Quake II's where its rules turn them, and all of Quake II's glow.
+void moves_as_own(Q3WornLook& look, std::string_view name) {
+  look.own_motion = true;
+  const std::vector<ge::morph::Model>& levels = look.thing.model.levels;
+  look.turns = !levels.empty() && (levels[0].flags & kFirstRotates) != 0;
+  for (const ClientModule* m : client_modules()) {
+    look.turns = look.turns || (m->item_turns != nullptr && m->item_turns(name));
+    look.glows = look.glows || (m->item_glows != nullptr && m->item_glows(name));
+  }
+}
+
+}  // namespace
+
 std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
   std::vector<Q3WornSet> sets;
   std::optional<cc::MaterialSet> book;  // the compressed models' game's
@@ -301,6 +319,7 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
           look.has = ours.empty() ? read_any(wear->arm[size_t(own.tag)]->pickup, false, look.thing)
                                   : q3_read_own_thing(r, ours, Q3OwnPlace::weapon, look.thing);
           look.lift = wear->items->weapon_lift;
+          if (ours.empty()) moves_as_own(look, wear->arm[size_t(own.tag)]->pickup);
           any = any || look.has;
           continue;
         }
@@ -310,6 +329,7 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
                        ? q3_read_own_thing(r, it->model, Q3OwnPlace::item, look.thing)
                        : read_any(it->model, false, look.thing, it->skin);
         look.lift = it->lift;
+        if (wear->id != ge::classic::kOwnThings) moves_as_own(look, it->model);
         any = any || look.has;
       }
     }

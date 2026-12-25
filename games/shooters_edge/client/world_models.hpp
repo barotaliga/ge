@@ -134,7 +134,8 @@ struct Placed {
   float shell_rgb[3] = {0, 0, 0};
   bool turns = false;  // it turns about its yaw on the picture's clock (the rules' world says so)
   // Rules not Quake II's wearing its items (classic remix): it turns as Quake II's own item of
-  // the same model does (`ModelKind::q2_turns`), since those rules have no word for the turn.
+  // the same model does (`ModelKind::q2_turns`) and glows as it does (`q2_glows`), since those
+  // rules have no word for either.
   bool turns_as_q2 = false;
   bool spinning = false;  // Quake II's spinning lights: upside down, 500 degrees a second
   bool bobs = false;      // Quake II's bob bit: rising and sinking 5 units
@@ -359,6 +360,7 @@ struct ModelKind {
   // brush item's own brightest face's, or what one of ours in its place takes; 0: the place's.
   float least_light = 0;
   bool q2_turns = false;  // one of Quake II's items that turn where they lie (sq_turns)
+  bool q2_glows = false;  // one of Quake II's items, whose light pulses where they lie
   // `worn` has its surface's pictures too (render/morph.hpp's MATERIAL): lit as what it is made of
   // where InPlace::relief says so, and then the whole picture is worn at every distance.
   bool worn_material = false;

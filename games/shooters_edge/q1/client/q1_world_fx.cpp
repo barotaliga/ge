@@ -80,7 +80,7 @@ bool q1_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out
     return true;
   }
   if (!throw_scripted(s, "explosion2", h.p, kUp, 1, -1e9, t, out))
-    fx::explosion2(h.p, h.e.colour, h.e.count, s.seed++, s.palette, &out.births);
+    fx::explosion2(h.p, h.e.colour, h.e.count, s.seed++, first_shades(s), &out.births);
   s.lit.push_back({engine_point(h.e.at), t, h.e.at, true});  // its light, no sprite
   return true;
 }

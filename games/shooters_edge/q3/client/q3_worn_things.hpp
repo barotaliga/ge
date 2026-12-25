@@ -42,6 +42,9 @@ struct Q3WornLook {
   Q3Thing thing;
   int32_t lift = 0;
   bool has = false;
+  // It moves as the game it is from has it, not as Quake III Arena's items do: no bob, turning
+  // where `turns` says so, its light pulsing where `glows` does. Ours move as Quake III Arena's.
+  bool own_motion = false, turns = false, glows = false;
 };
 
 // One wear's weapons by Quake III Arena's weapon number, and its items' looks by the item table's

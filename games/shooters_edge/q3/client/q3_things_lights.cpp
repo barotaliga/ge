@@ -21,12 +21,17 @@ using namespace detail::q3_things;
 namespace detail::q3_things {
 
 bool Q3Things::read(const ThingsRead& r) {
+  lent_ = r.lent;
+  if (lent_) lends_ = q3_lent_table(r.models);
   // The figures the match shows, each once; and, a level read before anyone in it is known (a
   // server just joined), the default one, which whoever is met first wears until the level is
   // read again. Their files are the read's longest part and wait for nothing here, so each
   // figure's are opened on a thread of its own while the items and the weapons are read.
   std::vector<std::string> wanted(r.figures.begin(), r.figures.end());
-  if (std::all_of(wanted.begin(), wanted.end(), [](const std::string& n) { return n.empty(); })) {
+  if (lent_) {
+    wanted.clear();  // the rules' own figures play
+  } else if (std::all_of(wanted.begin(), wanted.end(),
+                         [](const std::string& n) { return n.empty(); })) {
     wanted.emplace_back("sarge/default");
   }
   struct Opening {
@@ -80,8 +85,10 @@ bool Q3Things::read(const ThingsRead& r) {
   // none of it).
   for (const ge::brush::Entity& e : r.map->entities) {
     const int32_t row = gc::q3_find_item(e.get("classname"), true);
-    if (row > 0) read_item(size_t(row));
+    if (row > 0 && !lent_) read_item(size_t(row));
   }
+  for (const Q3LentTable::Row& row : lends_.rows)
+    if (row.item > 0) read_item(size_t(row.item));
   for (int32_t w = gc::kQ3Gauntlet; w < gc::kQ3TeamArenaWeaponCount; ++w) {
     const int32_t row = gc::q3_find_item(gc::kQ3ItemWeapon, w, true);
     if (row <= 0) continue;
@@ -119,8 +126,7 @@ bool Q3Things::read(const ThingsRead& r) {
     }
   }
   // Another game's weapons in the slots, as far as the files hold their models.
-  worn_ = q3_read_worn(r);
-  worn_figures_ = q3_read_worn_figures(r);
+  if (!lent_) worn_ = q3_read_worn(r), worn_figures_ = q3_read_worn_figures(r);
   for (const Q3WornSet& set : worn_) {
     for (const Q3WornArm& a : set.arms) {
       arm_size_ = arm_size_.larger(q3_size_of(a.view.model)).larger(q3_size_of(a.held.model));
@@ -159,7 +165,7 @@ bool Q3Things::read(const ThingsRead& r) {
     figures_.push_back(std::move(fig));
   }
   // What a frame may stand by its model alone: every model the match numbers that is a file.
-  props_.resize(std::min(r.models.size(), kPropNumbers));
+  props_.resize(lent_ ? 0 : std::min(r.models.size(), kPropNumbers));
   for (size_t n = 1; n < props_.size(); ++n) {
     const std::string& name = r.models[n];
     if (name.empty() || name[0] == '*') continue;
@@ -170,11 +176,13 @@ bool Q3Things::read(const ThingsRead& r) {
   }
   // With no figure read the items, the shots and the viewer's own weapon are drawn all the same.
   effects_.read(r);
-  bases_.read(r);
-  looks_.read(r);
-  wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
-  wound_stain_ = q3_material_of(r, "bloodMark");
-  fallen_.read(r);
+  if (!lent_) {
+    bases_.read(r);
+    looks_.read(r);
+    wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
+    wound_stain_ = q3_material_of(r, "bloodMark");
+    fallen_.read(r);
+  }
   for (Figure& fig : figures_) {
     const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(fig.key);
     fig.fallen = fallen_.add_look(fig.files, fig.look, ask.model, ask.head_model);
@@ -471,6 +479,12 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
   const CastsNone none(list_);  // what the eye looks along casts no shadow
   const Arm& arm = arms_[size_t(fig.weapon)];
   if (arm.item == 0 || !arm.has_hands || arm.hands.model.levels.empty()) return;
+  // Lent, no body of his is drawn to tell where his bolt starts (add_own_weapon does): told here.
+  if (lent_) {
+    const Vec3f under = at_eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
+                        view.up * kOwnMuzzle[2] + gun_shift_;
+    effects_.muzzle(fig.client, {under.x, under.y, under.z});
+  }
   Size need = arm.size;
   if (!fits(need.times(3))) return;  // itself and two shells at most
   const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +
@@ -493,11 +507,15 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
       place_of(eye, ge::shooter::angle_vectors(
                         {f.eye->pitch + sway[0], f.eye->yaw + sway[1], f.eye->roll + sway[2]}));
   mo::TagPose grip;
-  // The hands follow the torso's clips; with no figure read they rest.
-  const int before = table != nullptr ? gc::q3_hands_frame(*table, pose.torso_before) : 0;
-  const int now = table != nullptr ? gc::q3_hands_frame(*table, pose.torso_frame) : 0;
-  if (!mo::tag_between(arm.hands.model.levels[0], "tag_weapon", before, now, 1 - pose.torso_back,
-                       &grip)) {
+  // The hands follow the torso's clips; with no figure read they rest, or run as the rules they are
+  // lent to step the hand.
+  const Q3LentHands hands =
+      table == nullptr
+          ? (lent_ ? lent_hands_ : Q3LentHands{})
+          : Q3LentHands{gc::q3_hands_frame(*table, pose.torso_before),
+                        gc::q3_hands_frame(*table, pose.torso_frame), 1 - pose.torso_back};
+  if (!mo::tag_between(arm.hands.model.levels[0], "tag_weapon", hands.before, hands.frame,
+                       hands.share, &grip)) {
     return;
   }
   const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;
@@ -540,7 +558,9 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
   }
   // The shared muzzle fire burns on a powder gun's muzzle in place of its own flash: it is
   // handed the muzzle every frame (own_muzzle), the shot that fired with it.
-  if (shared_.muzzles && q3_shared_muzzle(fig.weapon)) {
+  // Lent, every weapon's muzzle is, for the rules' own beams and lights.
+  const bool shared_fire = shared_.muzzles && q3_shared_muzzle(fig.weapon);
+  if (shared_fire || lent_) {
     if (!mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) return;
     const mo::TagPose muzzle = mo::hung_on(gun.place, tag);
     own_muzzle_.held = true;
@@ -554,7 +574,7 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
       own_muzzle_.dir[k] = muzzle.axis[0][size_t(k)];
       own_muzzle_.up[k] = muzzle.axis[2][size_t(k)];
     }
-    return;
+    if (shared_fire) return;
   }
   if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {

@@ -78,8 +78,11 @@ constexpr Choice kRemixMoves[] = {{"OWN", ""},
                                   {"QUAKE III ARENA", "q3"},
                                   {"WOLFENSTEIN", "rtcw"}};
 // Whose the sounds are (profiles/remix_sounds.hpp's pairs).
-constexpr Choice kRemixSounds[] = {
-    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"WOLFENSTEIN", "rtcw"}};
+constexpr Choice kRemixSounds[] = {{"OWN", ""},
+                                   {"QUAKE", "q1"},
+                                   {"QUAKE II", "q2"},
+                                   {"QUAKE III ARENA", "q3"},
+                                   {"WOLFENSTEIN", "rtcw"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
 constexpr Choice kRemixVoice[] = {{"OWN", ""}, {"QUAKE III ARENA", "q3"}};
 

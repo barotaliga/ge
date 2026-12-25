@@ -153,7 +153,7 @@ void trail_blood(FxState& s, const Fallen& b, FxState::BodyBlood& blood, double 
     if (trail.known && ge::core::hypot3(p.v.x, p.v.y, p.v.z) > kTrailMs &&
         t - blood.burst_t < kTrailS)
       trail.carry = fx::blood_trail(trail.last, now, fx::kBloodStep, trail.carry, s.seed++,
-                                    s.palette, &out.births);
+                                    first_shades(s), &out.births);
     std::copy(now, now + 3, trail.last);
     trail.known = true;
   }

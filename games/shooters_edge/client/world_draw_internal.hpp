@@ -105,7 +105,8 @@ struct WorldDraw {
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
-  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool sky_rows = false;     // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
   // that asks for one (make_modern_late).
@@ -256,11 +257,12 @@ struct WorldDraw {
   double trails_at = 0;
   // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
-  gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
-  BehindSky behind_sky;             // Quake II's things its sky stands before
-  std::vector<Placed> lamp_models;  // scratch: the frame's models with the lamps hung
-  std::vector<Placed> kept_models;  // this frame's models less those the player hides
+  gr::Haze haze;                     // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> stood;         // scratch: the models drawn and the player's own (r_living)
+  BehindSky behind_sky;              // Quake II's things its sky stands before
+  std::vector<Placed> lamp_models;   // scratch: the frame's models with the lamps hung
+  std::vector<Placed> kept_models;   // this frame's models less those the player hides
+  std::vector<Placed> rules_models;  // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
@@ -359,6 +361,7 @@ struct WorldRead {
   ba::Scene scene;
   ba::SkyPick own, classic, sky, night;  // WorldDraw's
   bool sky_rows = false;
+  bool lent_specks = false;       // both paletted games' files are open: the specks are Quake's
   ge::brush::WindowPlan windows;  // the map's, by its game's table (ClientModule::window_rows)
   double water_lit = 1;
   double top_y = 0;
