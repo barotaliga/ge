@@ -170,9 +170,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     }
   }
   // Met on the move, between two looks at the plan: fallen through at a thousand units a second,
-  // e3m5's over its pit was gone back up for, time after time, to the end.
+  // e3m5's over its pit was gone back up for, time after time, to the end. (One not live yet does
+  // nothing for whoever is in it.)
   for (WayStep& st : w.steps)
-    if (!st.done && (st.kind == WayKind::trigger || st.kind == WayKind::secret))
+    if (!st.done && st.gate.empty() && (st.kind == WayKind::trigger || st.kind == WayKind::secret))
       st.passed = st.passed || touches(self, st.lo, st.hi);
   if (way_fall_back(w, f, nav, s, me, t)) return;
   if (way_rift_turned(w, s)) w.plan_at = -1;
@@ -183,12 +184,14 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // it either, and he let go of fact1's long one each time a new plan came, falling 400 units.
   const sh::Edict& me_e = s.sv.edicts[static_cast<size_t>(me)];
   const sb::Pilot& mine = f.bot.pilot.pilot;
-  const bool carried = mine.mode == sb::PilotMode::ride && (me_e.flags & sh::kFlagOnGround) != 0 &&
-                       me_e.groundentity > 0;
+  // (Quake II's view does not say what he stands on: asked of the world then.)
+  const int on = mine.mode != sb::PilotMode::ride || (me_e.flags & sh::kFlagOnGround) == 0 ? -1
+                 : me_e.groundentity > 0 ? me_e.groundentity
+                                         : way_ground_mover(s, me);
+  const bool carried = on > 0;
   const bool riding = (carried || mine.climbing) && f.objective >= 0;
   // On a lift that stands under him he plans again soon: it may want its button (below).
-  const Vec3f borne =
-      carried ? s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity : Vec3f{};
+  const Vec3f borne = carried ? s.sv.edicts[static_cast<size_t>(on)].velocity : Vec3f{};
   const bool stands = carried && dot(borne, borne) == 0;
   // Counted anew when it stops, starts or turns: a train stands for a moment at each of its
   // corners, and long after he got on that was a lift that stood (e3m4's, just where he was to step
@@ -223,7 +226,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       if (w.locked[k] == ent) return locked_moved(w, s, k);
     for (size_t k = 0; k < w.cars.size(); k++)
       if (w.cars[k] == ent)
-        return dist(s.sv.edicts[static_cast<size_t>(ent)].origin, w.cars_at[k]) >= 1;
+        return dist(s.sv.edicts[static_cast<size_t>(ent)].origin, w.cars_at[k]) >= 1 ||
+               way_car_called(w, s, ent);
     for (size_t k = 0; k < w.turners.size(); k++)
       if (w.turners[k] == ent)
         return dist(s.sv.edicts[static_cast<size_t>(ent)].angles, w.turners_at[k]) >= 1;
@@ -354,7 +358,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       w.crawl_out_at = t;
     }
   }
-  way_wake_gates(w, s);
+  way_wake_gates(w, s, t);
   // A waiting plat, or a train on its round, once on its way runs for good: never locked again
   // (where it stood is put out of reach). A train may not stand at its first corner yet when the
   // map starts: not in the first plans.
@@ -861,7 +865,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (under && w.under_since < 0) w.under_since = t;
     const bool on_it = (stands && riding && t - w.ride_since >= kWayStands_s) ||
                        (under && t - w.under_since >= kWayStands_s);
-    if (on_it) lift = under ? way_ground_mover(s, me) : me_e.groundentity;
+    if (on_it) lift = under ? way_ground_mover(s, me) : on;
     // Only one standing still at the top of its travel (a plat on its way down is waited for).
     const sb::NavMover* lm = nullptr;
     for (const sb::NavMover& mv : g.movers)
@@ -877,6 +881,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       const WayStep& st = w.steps[k];
       bool calls = false;
       for (const int d : st.doors) calls = calls || d == lift;
+      // (A car that waits below, called up: no door of its button's.)
+      for (const WayThrough::CarCall& c : w.car_calls)
+        calls = calls || (c.car == lift && st.button >= 0 &&
+                          c.button == f.button_spots[static_cast<size_t>(st.button)].ent);
       if (st.kind != WayKind::button || !calls || way_exit(st) || st.node < 0 ||
           !w.search.reached(st.node))
         continue;
@@ -935,9 +943,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // starts in, and he went back the way he came at 25 s with 51 of 53 monsters left.
   bool last_open = false;
   for (const WayStep& st : w.steps)
-    last_open = last_open ||
-                (w.complete && !way_exit(st) && !st.done && st.node >= 0 && t >= st.left_until &&
-                 reach(st.node) && ((!me_trapped && trapped_in(st.node)) || st.drains || st.dooms));
+    last_open = last_open || (w.complete && !way_exit(st) && st.kind != WayKind::secret &&
+                              !st.done && st.node >= 0 && t >= st.left_until && reach(st.node) &&
+                              ((!me_trapped && trapped_in(st.node)) || st.drains || st.dooms));
   // What he has done here opens something on another map: the one he came from sent him for it.
   const bool sent = std::any_of(w.steps.begin(), w.steps.end(),
                                 [](const WayStep& st) { return st.sends_back && st.done; });
@@ -986,6 +994,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       if (w.complete && st.kind == WayKind::button && st.presses >= kWayPresses) continue;
       if (pass == 1 && w.complete && st.ever) continue;  // a lift's button: pressed once is enough
       if (st.kind == WayKind::secret && !w.complete) continue;
+      // Nor one he does not come back from: no secret is worth the rest of the unit (city3's
+      // island in the cellar's lava, out of the upper palace to look and there for good).
+      if (st.kind == WayKind::secret && !me_trapped && trapped_in(st.node)) continue;
       const double c = w.search.cost(st.node);
       if (pick < 0 || c < best) {
         pick = static_cast<int>(k);
@@ -1052,7 +1063,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     w.boxed = true;
     w.boxed_at = t;
   }
-  if (first >= 0) pick = first;
+  // The lift on the way to it called first (city3's to the upper hall, stood on for five minutes
+  // with its button unpressed beside it: the data CD up there was the chart's next stop).
+  if (first >= 0 && !calling) pick = first;
   if (brief_look >= 0) pick = -1;  // looked into while it stands open
   if (w.complete && w.toured && left_to_do && !me_trapped && w.out < 0 && !calling && first < 0 &&
       brief_look < 0) {

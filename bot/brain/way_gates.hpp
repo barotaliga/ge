@@ -46,8 +46,8 @@ void way_gate_names(WayStep& st, const char* name, const std::vector<EntityBlock
                     const BotView& s);
 
 // A trigger made live by a step done (the button that wakes it pressed) or by a monster's death
-// (one of `gate_dead` gone from `s`) is walked into from now.
-void way_wake_gates(WayThrough& w, const BotView& s);
+// (one of `gate_dead` gone from `s`) is walked into once the relays between have waited.
+void way_wake_gates(WayThrough& w, const BotView& s, double t);
 
 // Shut way `k` of `locked` now `moved` from its shut place or not: the moment it opens, a step
 // beside it that was left for a while is tried again at once (ware1's button behind a panel: tried

@@ -9,9 +9,10 @@
 // ge:keywords test brink brink_guard over_harm nav_mark_harm nav_harm_near lava-lip lava pit
 // ge:keywords nav_close_harm stranded-lift
 // ge:keywords fall_into_harm stair-fall nav_hurt_at hurt_boxes dry-pit trigger_hurt
-// ge:keywords nav_on_mover_top ferry moving-platform-floor nav_mark_beams beam
+// ge:keywords nav_on_mover_top ferry moving-platform-floor nav_mark_beams beam way_round_lip
 // ge:skill shooter testing
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "bot/brain/brink.hpp"
@@ -484,4 +485,29 @@ TEST(a_wheel_that_turns_under_a_floor_hurts_nobody_on_it) {
   sh::build_player_world(b.sv, 1, {0, 0, 24}, world, ents);
   CHECK(sb::drop_covered_wheels(boxes, world) == 1);
   CHECK(boxes.size() == 2 && boxes[0].maxs.z == 40 && !boxes[1].wheel);
+}
+
+TEST(the_dry_way_round_the_corner_of_a_lip_is_felt_out_and_none_is_made_up) {
+  // The pit south of y 40 only: a ledge runs on beyond it, round the corner from where he stands.
+  Bench b;
+  sh::Brush lava = box({0, -1024, -128}, {512, 40, -64});
+  lava.contents = sh::kContentsLava;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({0, 40, -64}, {512, 1024, 0}),
+           box({-1024, -1024, -192}, {1024, 1024, -128}), lava});
+  const sb::NavGraph g = graph({{-16, 0, 24}, {48, 72, 24}}, {{0, 1}});
+  const sh::Vec3f from{-17, 0, 24}, to{48, 72, 24};
+  const std::vector<sh::Vec3f> way = sb::way_round_lip(b.sv, g, 1, from, to);
+  CHECK(!way.empty());
+  sh::Vec3f was = from;
+  for (const sh::Vec3f& p : way) {
+    CHECK_MSG(p.x < 16 || p.y > 24, "a spot over the pit: read way_round_lip in brink.cpp");
+    CHECK(std::fabs(p.x - was.x) <= 8 && std::fabs(p.y - was.y) <= 8);
+    was = p;
+  }
+  CHECK(std::fabs(was.x - to.x) <= 8 && std::fabs(was.y - to.y) <= 8);
+  // With no ledge there is no way, nor to a place further than a few steps.
+  Bench gap;
+  pit(gap);
+  CHECK(sb::way_round_lip(gap.sv, g, 1, from, to).empty());
+  CHECK(sb::way_round_lip(b.sv, g, 1, from, {400, 72, 24}).empty());
 }

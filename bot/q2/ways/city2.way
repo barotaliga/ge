@@ -1,2 +1,8 @@
-# city2: the buttons, keys and triggers that open the way, in order, and the way out.
-exit -64 -2016 -1024  # to city1
+# city2: the buttons, keys and triggers that open the way, in order, and the way out. Passed
+# through twice: the exit named once for each visit.
+button -192 -753 -926
+button 449 -144 -862
+exit -64 684 -24        # to city3, for the data CD
+button -64 -88 -748     # the console: takes the spinner and the CD
+key -64 -224 -771       # the spinner reprogrammed, on the stand that rises out of its pit
+exit -64 684 -24        # to city3 again

@@ -22,6 +22,7 @@
 #pragma once
 
 #include <span>
+#include <vector>
 
 #include "shooter/pmove.hpp"
 #include "shooter/server.hpp"
@@ -78,5 +79,12 @@ struct BrinkHand {
 BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,
                        MoveCmd& cmd, bool fall = false, std::span<const NavMover> movers = {},
                        BrinkHand hand = {});
+
+// ROUND THE LIP: the dry floor from where he stands (`from`) to `to`, a floor of his way no
+// further than a few steps, felt out in inches: the spots to walk over in order, `to` last, kept
+// off the pit where there is room; empty when no such floor leads there. city1's floor falls open
+// over its lava and leaves a ledge along the wall, round the corner of the lip: the guard, which
+// lets go of every key toward the pit, held him at that corner for minutes.
+std::vector<Vec3f> way_round_lip(const Server& sv, const NavGraph& g, int me, Vec3f from, Vec3f to);
 
 }  // namespace ge::shooterbots

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <vector>
 
+#include "bot/brain/buttons.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "shooter/hull.hpp"
@@ -68,6 +69,12 @@ bool start_open(const EntityBlock& b) {
   return sf && (std::atoi(sf) & 1) != 0;
 }
 
+sh::Vec3f door_open_place(const EntityBlock& b, sh::Vec3f lo, sh::Vec3f hi, sh::Vec3f at,
+                          float spread) {
+  if (!start_open(b) || sh::length(at) >= 1) return at;
+  return door_fired_move(b, lo, hi + sh::Vec3f{spread, spread, spread}) * -1.f;
+}
+
 bool sink_lift(const sh::MapSpec& spec, const EntityBlock& b, const ModelBox& bm) {
   const char* an = block_value(b, "angle");
   const char* wt = block_value(b, "wait");
@@ -98,7 +105,10 @@ bool sinks_for_good(const EntityBlock& b, const ModelBox& bm) {
 
 bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
                  const EntityBlock& b, const ModelBox& bm) {
-  constexpr float kBeside = 16;  // a button this far outside the shaft's side is in its wall
+  constexpr float kBeside = 16;  // a button this far outside the shaft's side is in its wall,
+  // and one that waits before it calls leaves the time to walk on at this speed, units a second
+  // (city3's to the upper hall, 36 off the car, a second and a half).
+  constexpr float kWalkOn = 100;
   const char* cn = block_value(b, "classname");
   const char* name = block_value(b, "targetname");
   const char* an = block_value(b, "angle");
@@ -122,8 +132,11 @@ bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock
     const int k = std::atoi(tm + 1);
     if (k <= 0 || static_cast<size_t>(k) >= model_count(spec)) return false;
     const ModelBox tb = model_box(spec, k);
-    return tb.maxs.x > bm.mins.x - kBeside && tb.mins.x < bm.maxs.x + kBeside &&
-           tb.maxs.y > bm.mins.y - kBeside && tb.mins.y < bm.maxs.y + kBeside && tb.maxs.z > feet &&
+    const char* late = block_value(t, "delay");
+    const float near =
+        kBeside + (late ? std::max(0.f, static_cast<float>(std::atof(late))) * kWalkOn : 0.f);
+    return tb.maxs.x > bm.mins.x - near && tb.mins.x < bm.maxs.x + near &&
+           tb.maxs.y > bm.mins.y - near && tb.mins.y < bm.maxs.y + near && tb.maxs.z > feet &&
            tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z;
   };
   // Or one a clock works (jail3's under the pyramid, up and down every 12 s): it comes by itself.

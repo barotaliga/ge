@@ -163,8 +163,9 @@ std::optional<bool> passing_in_step(const Pilot& p, const PilotSense& s, const N
                                     int32_t a, int32_t b);
 bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Standing on a mover afloat over the water his way goes straight down into (bunk1's barrels, a
-// pool swum between them): walks off its nearest side. False when he stands on none.
-bool off_what_floats(Pilot& p, const PilotSense& s, Want& w);
+// pool swum between them; a lift's raised car): `to`, the place in the water, lies under it. Walks
+// off its nearest side open to go down past, and on until he is off. False when he stands on none.
+bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w);
 // Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
 // (what the move proved at its stop: `board_free` keeps the brink guard off it).
 bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);

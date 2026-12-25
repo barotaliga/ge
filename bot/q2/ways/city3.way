@@ -1,7 +1,9 @@
-# city3: the buttons, keys and triggers that open the way, in order, and the way out.
-trigger -432 -692 -708  # opens the door at -332 -1143 -848
-trigger 236 -312 233    # opens the door at 168 -302 -200
-trigger 168 -304 -558   # opens the door at 168 -302 -200
-trigger 92 -296 233     # opens the door at 168 -302 -200
-trigger -496 -356 -968  # blows the wall open at -383 -298 -894
-exit -32 -1234 -852     # to city2
+# city3: the buttons, keys and triggers that open the way, in order, and the way out. Passed
+# through twice.
+key 592 664 196         # the data CD: city2's console asks for it
+exit -450 -984 -36      # to city2
+trigger 588 668 200     # lowers the barrier before the laser's room
+trigger 532 956 188     # the reprogrammed spinner into its console
+trigger 592 838 200     # shuts the laser off
+button 480 1286 280
+button 376 1661 340     # the lift out, to boss1

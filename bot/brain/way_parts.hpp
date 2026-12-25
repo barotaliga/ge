@@ -130,17 +130,22 @@ bool crosses(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi);
 
 // The links shut while the doors in `barred` stand shut: those crossing a secret wall among them.
 void shut_crossings(WayThrough& w, const std::vector<int32_t>& barred, size_t links);
-// An elevator's boarding links where its car is not (`pilot_cars_away`) into `w.car_shut` and
-// `w.hatch_shut`: shut on the way there.
 // A trap train's floor (map_nav.hpp `nav_trap_floors`) is shut till it is all the way there, and
 // the nodes on its top with it.
 void way_trap_floor(WayThrough& w, const std::vector<NavBridge>& bridges, int e);
+// An elevator's boarding links where its car is not (`pilot_cars_away`) into `w.car_shut` and
+// `w.hatch_shut`: shut on the way there.
 void way_car_shut(WayThrough& w, Pilot& p);
 // Those of `w.car_shut` open on the way back (`reach_back`), into `w.car_back`: a floor whose
 // landing only the car reaches from `from` has the car there when he comes back (he rode it up),
 // and one he walks or drops to has it where it stands now (r1m7's ground, dropped to with the car
 // left upstairs, was a trap for good).
 void way_car_back(WayThrough& w, const NavGraph& g, int32_t from, const NavJumper& jumper);
+// The buttons that call the car `e` (its entity text `car`), into `w.car_calls`; and whether one of
+// them stands pressed: called, the car is about to leave and is boarded.
+void way_car_calls(WayThrough& w, const std::vector<EntityBlock>& blocks,
+                   const ge::shooterbots::BotView& s, const EntityBlock& car, int e);
+bool way_car_called(const WayThrough& w, const ge::shooterbots::BotView& s, int e);
 
 bool is_wall(const WayThrough& w, int32_t e);
 

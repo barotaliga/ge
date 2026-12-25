@@ -49,6 +49,12 @@ constexpr int kDoorToggle = 32;  // a door's flag: it stays where a press sends 
 // A door that starts open (spawnflags 1) stays where it spawned until a button moves it: a plate
 // over a pit, a wall drawn aside.
 bool start_open(const EntityBlock& b);
+// Where such a door (drawn from `lo` to `hi`, its map text `b`) lies when it is open, of one found
+// at `at`: there, but for one that stands where the map drew it, shut since on a visit before
+// (city3's barrier, raised behind him the first time through: with no floor known where it sinks
+// to, the room past it was lost to him for good). `spread` is what the game adds to a door's size.
+ge::shooter::Vec3f door_open_place(const EntityBlock& b, ge::shooter::Vec3f lo,
+                                   ge::shooter::Vec3f hi, ge::shooter::Vec3f at, float spread);
 // Whether door `b` (model box `bm`) is a floor that sinks or rises and comes back: named (a
 // button or a trigger moves it), straight down or up, its top wide enough to stand on, not
 // started open, not a toggle, and back after its wait. One that crushes is a press, no floor.

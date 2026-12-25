@@ -121,6 +121,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.forgiven_at = -1e9;
   w.cars.clear();
   w.cars_at.clear();
+  w.car_calls.clear();
   w.sinks.clear();
   w.sinks_at.clear();
   w.turners.clear();
@@ -302,6 +303,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
                                       [&](const NavBridge& br) { return br.ent == e && br.hung; });
         if (hung) continue;
         any = true;
+        if (e >= 0) {
+          const sh::Edict& door = s.sv.edicts[static_cast<size_t>(e)];
+          if (door_snaps(d, door.absmax - door.absmin)) continue;
+        }
         if (e >= 0) out.push_back(e);
       } else if (std::strcmp(dc, "func_door") == 0) {
         // One that starts open and is a floor once it is moved (map_nav.hpp: a bridge in its slot,
@@ -772,6 +777,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
           if (mv.ent == e && sb::ridden(mv)) {
             w.cars.push_back(e);
             w.cars_at.push_back(mv.rest);
+            way_car_calls(w, blocks, s, b, e);
           }
         continue;
       }
@@ -834,10 +840,21 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       const bool away = std::any_of(
           nav.bridges.begin(), nav.bridges.end(),
           [&](const NavBridge& br) { return br.ent == e && br.floor && (stays || br.hung); });
-      if (away)
+      if (away) {
+        // Slid along itself, it lies under part of its way still (city1's covers two thirds of
+        // it): only what it leaves bare is shut.
+        const sh::Vec3f rest = spawned_at(b) - de.origin;
+        const sh::Vec3f lo = de.absmin + rest, hi = de.absmax + rest;
+        const sh::Vec3f move = door_fired_move(b, lo, hi);
         for (const NavBridge& br : nav.bridges)
           if (br.ent == e)
-            for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
+            for (const int32_t n : br.nodes) {
+              const sh::Vec3f o = g.nodes[static_cast<size_t>(n)].origin - move;
+              const bool still =
+                  move.z == 0 && o.x > lo.x && o.x < hi.x && o.y > lo.y && o.y < hi.y;
+              if (!still) w.node_door[static_cast<size_t>(n)] = e;
+            }
+      }
       w.locked.push_back(e);
       w.locked_at.push_back(spawned_at(b));
       w.locked_turns.push_back(away ? kLockedAway : 0);
@@ -1164,7 +1181,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         // over a floor (e4m4's grate before the sea, let down by the trigger on top of it).
         const float top = d.absmax.z - 18;
         if (l.kind == sb::NavKind::walk && !field && d.absmax.z - d.absmin.z <= kPlateThick &&
-            n.origin.z - 24 >= top && to.z - 24 >= top)
+            n.origin.z - 24 >= top && to.z - 24 >= top &&
+            w.node_door[static_cast<size_t>(l.to)] != e)
           continue;
         // The way over a ramp swung up is open just then (`MapNav::Hatch::span`).
         if (std::any_of(nav.hatches.begin(), nav.hatches.end(), [&](const MapNav::Hatch& h) {
@@ -1189,6 +1207,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     }
     w.walls.push_back(e);
   }
+  for (WayThrough::Closer& c : w.closers)  // (its place is the open one, wherever he found it)
+    for (const MapNav::FoundShut& d : nav.found_shut)
+      if (d.ent == c.door) c.spawn = d.open;
   // How long each stands open: a sliding door's wait (3 s unless it says; under 0, or one that
   // toggles, it stays).
   // A door he rides as an elevator is no door in his way: its button is by whoever stands on it.

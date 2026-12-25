@@ -140,6 +140,17 @@ using map_nav_parts::sinks_for_good;
 using map_nav_parts::start_open;
 using map_nav_parts::teleport_links;
 
+// Quake II measures a mover's box a unit past its brushes each way, so it goes two units further
+// than its height less its lip. Short of that, bunk1's sinking lift stood 2 under where the nav had
+// it down, which read as not down yet: he watched it wait for him and go up again. (Not on one of
+// Quake's maps.)
+float mover_skin(const sh::MapSpec& spec) {
+  return spec.brushes && spec.brushes->family != ge::brush::Family::v29 &&
+                 spec.brushes->family != ge::brush::Family::bsp2
+             ? 2.f
+             : 0.f;
+}
+
 constexpr float kStepWide = 24;  // a sunk step's top this wide each way is stood on, units
 
 // Whether pillar `bm`'s top, up, is the floor a named explosive makes from the start: it rises to
@@ -452,7 +463,9 @@ bool room_on_top(const sh::MoveWorld& world, const ModelBox& bm) {
 void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                          ge::brush::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
                          sh::MoveWorld& world, std::vector<NavBridge>& bridges,
-                         std::vector<int>& sunk, std::vector<int>& covers) {
+                         std::vector<int>& sunk, std::vector<int>& covers,
+                         std::vector<MapNav::FoundShut>& found_shut) {
+  found_shut.clear();
   const std::vector<uint8_t> named = named_doors(s, spec, blocks);
   sunk.clear();
   covers.clear();
@@ -637,7 +650,11 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     const ModelBox bm = model_box(spec, m);
     if (called_lift(spec, blocks, b, bm)) continue;  // ridden (`movers_of`)
     sh::Solid& so = world.solids[world.count++];
-    so = model_solid(spec, tracer, m, s.sv.edicts[static_cast<size_t>(e)].origin);
+    const sh::Vec3f found = s.sv.edicts[static_cast<size_t>(e)].origin;
+    const sh::Vec3f open =
+        map_nav_parts::door_open_place(b, bm.mins, bm.maxs, found, mover_skin(spec));
+    if (open != found) found_shut.push_back({e, open});
+    so = model_solid(spec, tracer, m, open);
     // A pillar that sinks to open and rises to shut, with room to stand on its top where the map
     // drew it: a bridge raised out of a pit (e2m6's, raised by the trigger round the start room's
     // pillar), as a plate slid out is; or a step of a stair raised so, no deeper than he is
@@ -723,14 +740,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
     if (std::find(sunk.begin(), sunk.end(), ent) != sunk.end()) continue;  // a sunk step: too
     if (ent < 0) continue;
     if (train && belt_car(blocks, b)) continue;  // no ride: the ground under it is the way
-    // Quake II measures a mover's box a unit past its brushes each way, so it goes two units
-    // further than its height less its lip. Short of that, bunk1's sinking lift stood 2 under where
-    // the nav had it down, which read as not down yet: he watched it wait for him and go up again.
-    // (Not on one of Quake's maps.)
-    const float skin = spec.brushes && spec.brushes->family != ge::brush::Family::v29 &&
-                               spec.brushes->family != ge::brush::Family::bsp2
-                           ? 2.f
-                           : 0.f;
+    const float skin = mover_skin(spec);
     sb::NavMover mv;
     mv.ent = ent;
     const AbsBox ab = abs_box(s, spec, ent, model);
@@ -819,7 +829,13 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       // One that sinks is ridden up from where it sinks to (called down by its button, it
       // stands there its wait, then carries a rider back up): its rest is down there, like a
       // named plat's, so the nav boards it at the bottom and rides it to the top.
-      mv.rest = s.sv.edicts[static_cast<size_t>(ent)].origin;
+      // (Found on its way or down there on a map come back to, city2's into its middle hall: it is
+      // where the map drew it that it rests, not where he left it.)
+      const sh::Vec3f found = s.sv.edicts[static_cast<size_t>(ent)].origin;
+      const char* drawn = sb::block_value(b, "origin");
+      mv.rest = from_on ? found : drawn ? origin_of(drawn) : sh::Vec3f{};
+      mv.absmin = mv.absmin + (mv.rest - found);
+      mv.absmax = mv.absmax + (mv.rest - found);
       if (an != nullptr && std::atoi(an) == -2 && !from_on) {
         mv.rest.z -= way;
         mv.absmin.z -= way;
@@ -1095,7 +1111,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   }
   out.bridges.clear();
   std::vector<int> sunk, covers;
-  open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk, covers);
+  open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk, covers,
+                      out.found_shut);
   map_nav_parts::turned_floors(s, spec, out.tracer.get(), blocks, out.world, out.bridges,
                                out.rest_ramps, out.trap_lips);
   map_nav_parts::walls_put_up(s, spec, out.tracer.get(), blocks, out.world, out.bridges);

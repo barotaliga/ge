@@ -311,11 +311,9 @@ float box_dist(sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
   return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// (`doorway`) Whether door `d` (its entity text) at rest from `lo` to `hi` comes nearer `p` when
-// fired: it moves along its angle (-1 up, -2 down, else a heading) by its size less its lip (8),
-// the other way when it starts open (spawnflag 1: it rests at its open place). Such a door shuts
-// over the item when fired (a crushing wall), so it keeps nothing at rest.
-bool fired_nearer(const sb::EntityBlock& d, sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
+}  // namespace
+
+sh::Vec3f door_fired_move(const ge::shooterbots::EntityBlock& d, sh::Vec3f lo, sh::Vec3f hi) {
   const char* av = sb::block_value(d, "angle");
   const char* lv = sb::block_value(d, "lip");
   const char* sv = sb::block_value(d, "spawnflags");
@@ -334,7 +332,15 @@ bool fired_nearer(const sb::EntityBlock& d, sh::Vec3f p, sh::Vec3f lo, sh::Vec3f
   const sh::Vec3f size = hi - lo;
   const float travel = std::fabs(dir.x * size.x) + std::fabs(dir.y * size.y) +
                        std::fabs(dir.z * size.z) - (lv ? static_cast<float>(std::atof(lv)) : 8.f);
-  const sh::Vec3f move = dir * travel;
+  return dir * travel;
+}
+
+namespace {
+
+// (`doorway`) Whether door `d` (its entity text) at rest from `lo` to `hi` comes nearer `p` when
+// fired. Such a door shuts over the item when fired (a crushing wall), so it keeps nothing at rest.
+bool fired_nearer(const sb::EntityBlock& d, sh::Vec3f p, sh::Vec3f lo, sh::Vec3f hi) {
+  const sh::Vec3f move = door_fired_move(d, lo, hi);
   return box_dist(p, lo + move, hi + move) < box_dist(p, lo, hi);
 }
 
@@ -464,6 +470,17 @@ std::vector<std::string> button_fires(const std::vector<sb::EntityBlock>& blocks
       }
   }
   return names;
+}
+
+bool door_snaps(const sb::EntityBlock& d, sh::Vec3f size) {
+  constexpr double kThrough_s = 1;                       // a doorway is gone through in no less
+  constexpr float kWide = 32, kHigh = 56;                // a player's box, units
+  const bool hole = size.x >= kWide && size.y >= kWide;  // in a floor
+  const bool doorway = size.z >= kHigh && (size.x >= kWide || size.y >= kWide);
+  if (hole || doorway) return false;
+  const char* wait = sb::block_value(d, "wait");
+  const double w = wait != nullptr ? std::atof(wait) : 0;  // (0: the usual three seconds)
+  return w > 0 && w < kThrough_s;
 }
 
 bool button_opens(const std::vector<std::string>& fired, const sb::EntityBlock& d) {
