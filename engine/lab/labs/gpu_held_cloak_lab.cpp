@@ -2,11 +2,11 @@
 // `HeldDraw::cloak`), on the software adapter. The material labs' weapon, held in front of a row of
 // painted columns and crates by the noon sun and at night between a warm and a blue lamp. Named
 // views: `glass`, the place with no gun, with the gun solid and with it cloaked, in either light,
-// by its colour alone, in the left hand and half under a liquid's level; `sweep`, the power taken
-// and running out, as viewmodel/cloak.hpp times it. Checks: a draw with no cloak is the picture it
-// was before the first cloaked one, bit for bit, and makes no copy; a cloaked gun shows the world
-// behind it and is still told from it; no GPU error, no pipeline after the load. Without an adapter
-// it notes that, with grey cards.
+// by its colour alone, in the left hand, half under a liquid's level and bright before a dim wall;
+// `sweep`, the power taken and running out, as viewmodel/cloak.hpp times it. Checks: a draw with
+// no cloak is the picture it was before the first cloaked one, bit for bit, and makes no copy; a
+// cloaked gun shows the world behind it and is still told from it; no GPU error, no pipeline after
+// the load. Without an adapter it notes that, with grey cards.
 //
 // ge:summary Lab: a cloaked held weapon as clear, rippling glass, by day, by lamps, and its sweep
 // ge:keywords lab gpu viewmodel held weapon cloak invisible glass refraction see-through sweep
@@ -137,9 +137,10 @@ void run(gl::Lab& lab) {
     gun.outdoor = 1;
     gun.smooth = true;
   }
-  auto shoot = [&](bool night, double time, std::span<const gr::HeldDraw> draws) {
+  auto shoot = [&](bool night, double time, std::span<const gr::HeldDraw> draws, bool dim = false) {
     gr::FrameView v = ls::view_at(ls::kCx, 1.6, ls::kCz, 0, -0.06, night, time);
     const std::span<const gr::LocalLight> lit(lamps.data(), night ? lamps.size() : 0);
+    for (size_t i = 0; i < 2; ++i) lamps[i].candela = dim ? 8 : 70;
     if (night) v.lamp_lux = gr::lamp_lux_at(lamps, v.eye, v.time_s);
     gr::prepare_viewmodel(d, held, draws, v, w, h);
     return ls::draw(d, s, v, lit);
@@ -154,24 +155,26 @@ void run(gl::Lab& lab) {
   const bool copied = held.behind != nullptr;
   struct Row {
     const char* name;
-    bool night, material, left, wet;
+    bool night, material, left, wet, bright;
   };
-  const Row rows[] = {{"NOON", false, true, false, false},
-                      {"LAMPS AT NIGHT", true, true, false, false},
-                      {"BY COLOUR ALONE", false, false, false, false},
-                      {"LEFT HAND", false, true, true, false},
-                      {"HALF UNDER A LEVEL", false, true, false, true}};
+  const Row rows[] = {{"NOON", false, true, false, false, false},
+                      {"LAMPS AT NIGHT", true, true, false, false, false},
+                      {"BY COLOUR ALONE", false, false, false, false, false},
+                      {"LEFT HAND", false, true, true, false, false},
+                      {"HALF UNDER A LEVEL", false, true, false, true, false},
+                      {"BRIGHT BY A DIM WALL", true, true, false, false, true}};
   for (const Row& row : rows) {
     gr::HeldDraw solid = gun;
     solid.material = row.material;
     solid.now.mirror = solid.last.mirror = row.left;
     solid.liquid.on = row.wet;
     solid.liquid.level = 1.6 - 0.12;
+    if (row.bright) std::fill_n(solid.light.ambient, 3, 0.9f);
     gr::HeldDraw clear = solid;
     clear.cloak = 1;
-    const gl::Picture bare = shoot(row.night, kTime, {});
-    const gl::Picture whole = shoot(row.night, kTime, one(solid));
-    const gl::Picture glass = shoot(row.night, kTime, one(clear));
+    const gl::Picture bare = shoot(row.night, kTime, {}, row.bright);
+    const gl::Picture whole = shoot(row.night, kTime, one(solid), row.bright);
+    const gl::Picture glass = shoot(row.night, kTime, one(clear), row.bright);
     // How far the glass is from the bare place, against how far the solid gun is.
     const double seen = over_gun(glass, bare, bare, whole);
     const double solid_seen = over_gun(whole, bare, bare, whole);
@@ -194,7 +197,8 @@ void run(gl::Lab& lab) {
        "THE GUN OF A PLAYER NOBODY SEES",
        "The place with no gun, with the gun, and with the gun cloaked (HeldDraw::cloak 1): by "
        "the noon sun, at night between a warm and a blue lamp, drawn by its colour alone, in "
-       "the left hand, and with a liquid's level crossing it (no water drawn).",
+       "the left hand, with a liquid's level crossing it (no water drawn), and brightly lit "
+       "before a dim wall.",
        "right: clear glass in the gun's shape, the columns behind it bent at its edges, enough "
        "of its colours, highlights and glowing strip to tell the gun, a thin bright edge; none "
        "of its far side showing through its near one",

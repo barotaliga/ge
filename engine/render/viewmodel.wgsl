@@ -487,8 +487,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
 // ── Cloaked: a gun turned to clear glass (render/viewmodel.hpp's HeldDraw::cloak) ──
 
 const kCloakOwn = 0.24;     // the share of the gun's own colours kept
+const kCloakMost = 0.35;    // but at most this share of the brightness of the world behind it
 const kCloakBright = 0.8;   // and of its highlights and glowing parts
-const kCloakBend = 0.06;    // how far its edges bend the sight of the world, of the picture's height
+const kCloakBend = 0.04;    // how far its edges bend the sight of the world, of the picture's height
 const kCloakSpread = 0.12;  // the bend's difference from red to green and from green to blue
 const kCloakRipple = 0.09;  // the ripples' tilt of the surface
 const kCloakFront = 0.2;    // the sweep's soft front, of its whole way
@@ -545,7 +546,9 @@ fn cloak_over(d: HeldDraw, in: VertexOut, normal: vec3f, own: vec3f, share: vec2
   // The gun's side to side on the screen (a mirrored one's is the other way), down the picture.
   let across = vec2f(n.x * sign(d.lens.x) * frame.size.y * frame.size.z, -n.y);
   let uv = in.position.xy * frame.size.zw;
-  let bend = -across * (kCloakBend * (0.3 + 0.7 * edge));
+  // Outward, so a round part squeezes the world into it. Inward it would be a magnifier: a narrow
+  // tube would stretch one patch of wall over all of itself, and look like painted metal.
+  let bend = across * (kCloakBend * (0.3 + 0.7 * edge));
   let through = vec3f(cloak_behind(uv + bend * (1.0 - kCloakSpread)).r, cloak_behind(uv + bend).g,
                       cloak_behind(uv + bend * (1.0 + kCloakSpread)).b);
   // What the surface mirrors: the world on that side of it, and the light round the gun.
@@ -578,9 +581,14 @@ fn cloak_over(d: HeldDraw, in: VertexOut, normal: vec3f, own: vec3f, share: vec2
   let bright = smoothstep(0.5, 2.0, dot(spark, kLuma) / white);
   // The rest of its light, the brightest held back: polished brass in a lit room would stay solid.
   let body = (own - spark) / (1.0 + dot(own - spark, kLuma) / white);
-  var glass = mix(through * (1.0 - 0.35 * edge * edge), body + spark, kCloakOwn);
+  // And, with the room's broad sheen, never so strong that it hides what is behind it: before a dim
+  // wall a quarter of lit brass is brighter than the wall, and the part would look solid.
+  var kept = kCloakOwn * (body + spark) + tint * round * (0.05 * pow(edge, 3.0));
+  let over = dot(kept, kLuma) / (kCloakMost * dot(through, kLuma) + 0.001 * white);
+  kept /= sqrt(1.0 + over * over);
+  var glass = (1.0 - kCloakOwn) * through * (1.0 - 0.35 * edge * edge) + kept;
   glass += spark * ((kCloakBright - kCloakOwn) * bright);
-  glass += tint * (beside * (0.2 * pow(edge, 4.0)) + round * (0.05 * pow(edge, 3.0)) +
+  glass += tint * (beside * (0.2 * pow(edge, 4.0)) +
                    (0.7 * round + 0.6 * beside) * (line * lit * play));
   let mirrored = max(round, beside);
   // The front of the sweep, a line of the room's light.

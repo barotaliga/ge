@@ -791,11 +791,14 @@ and post, so the HUD lands over it.
   its hands with it, and still says which gun it is. Such a draw goes through pipelines of its own
   ("viewmodel.cloak", and "viewmodel.cloak-wet" in a liquid, plain or material). A frame that draws
   one first copies the finished world, and each pixel of the gun then shows:
-  - **The world behind**, sought a little to the side: more toward the gun's edges, less in its
-    middle, by slow ripples that climb it, and each colour a little apart from the next.
-  - **A quarter of the gun's own light**, the brightest held back, and most of its lamps'
-    highlights and glowing parts (`held_spark`). The room a metal mirrors all over counts as its own
-    light, not as a highlight, or polished brass would stay solid.
+  - **The world behind**, sought a little outward: more toward the gun's edges, less in its
+    middle, by slow ripples that climb it, and each colour a little apart from the next. Outward,
+    a round part squeezes the world into itself. Inward it would be a magnifier: a narrow tube
+    stretched one patch of a wall over all of itself and looked like painted metal.
+  - **A quarter of the gun's own light**, and most of its lamps' highlights and glowing parts
+    (`held_spark`). The room a metal mirrors all over counts as its own light, not as a highlight.
+    With the room's faint sheen, that share is never past about a third of the brightness of the
+    world behind it (`kCloakMost`): a quarter of lit brass is brighter than a dim wall.
   - **Lines of light** where the surface turns fast from one pixel to the next: outlines and
     bevels. They carry the room's light (its cube where there is one, the world on that side of the
     picture), so a dark room has dim lines, with the colours of a soap film. A Fresnel rim over
