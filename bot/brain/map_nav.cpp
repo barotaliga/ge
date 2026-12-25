@@ -1642,7 +1642,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     }
   }
   if (out.hatch_drops) {
-    sb::nav_run_steps(out.world, out.move, set, graph);
+    sb::nav_step_hops(out.world, out.move, set, graph);
     sb::nav_pit_jumps(out.world, out.move, set, out.harm, graph);
     sb::nav_pocket_jumps(out.world, out.move, set, out.harm, graph);
   }

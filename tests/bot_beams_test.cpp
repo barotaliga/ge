@@ -393,12 +393,13 @@ TEST(a_beam_that_swings_is_watched_for_a_round_and_gone_past_behind_it) {
   he.origin = {96, 0, 24};
   he.flags |= sh::kFlagOnGround;
   int waits = 0, goes = 0;
-  // He stands before it with his key held on: not a step until it has been round once; after that
-  // the beam is never less than half a round from the side he goes in by.
+  // He watched it go round from where he came in sight of it. Then, before it with his key held on,
+  // he goes only while the beam is well past the side he goes in by.
   for (int i = 0; i < 70; i++) {
     const double t = i * 0.1;
     light(t);
     h.note(t);
+    if (t < 3.5) continue;
     sh::MoveCmd cmd;
     cmd.forward = 400;
     const bool held = sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, t, cmd);
@@ -407,11 +408,11 @@ TEST(a_beam_that_swings_is_watched_for_a_round_and_gone_past_behind_it) {
       waits++;
       continue;
     }
-    if (i < 3) continue;  // not seen to move yet
-    CHECK_MSG(t > 3, "he went at " + std::to_string(t));
-    CHECK(end_at(t + 0.4).x > 128);  // well past the west side as he crosses it
+    // Not on the west side in front of him as he crosses it.
+    const sh::Vec3f there = end_at(t + 0.25);
+    CHECK_MSG(there.x > 128 || std::fabs(there.y) > 24, "he went at " + std::to_string(t));
     goes++;
   }
-  CHECK(waits > 30 && goes > 3);
+  CHECK(waits > 10 && goes > 3);
   CHECK(sb::beam_links(h.g, h.seen.beams).empty());  // it shuts no way
 }

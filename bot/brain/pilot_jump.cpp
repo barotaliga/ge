@@ -39,7 +39,9 @@ constexpr float kFlyFromProud = 56;  // off a button: from its edge, not from th
 constexpr float kProudLeast = 0.5f;  // this far over the floor he is on a button, not on it
 constexpr float kSlowSpare = 0.9f;   // `slow_jump_flies`: the share of the run left
 constexpr float kSlowFacing = 45;    // and the view this near the jump's way, degrees
-constexpr float kStillJump = 20;   // a standing jump up into an updraft: slower than this, units/s
+constexpr float kStillJump = 20;  // a standing jump up into an updraft: slower than this, units/s
+constexpr float kAcross =
+    100;  // a standing jump: carried across its line faster is a slide, units/s
 constexpr float kStillAt = 12;     // and this near its foot, units
 constexpr int kPressAhead = 2;     // a hop's lip is seen this many times as far ahead
 constexpr float kPushLost = 45;    // what the air's keys, late, leave out of a hop's push, units/s
@@ -795,6 +797,13 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
       return false;
     }
     if (v > 0 && !facing) w.forward = 0;  // no step off a narrow ledge before the hop
+    // Still carried across the line at a run (turned off another way to it): stopped first, or the
+    // hop goes where he slides (boss1's plate hollow, a hop that went out over the lava beside it).
+    if (s.onground && speed * speed - along_v * along_v > kAcross * kAcross) {
+      close_on_foot();
+      because = "stopping his slide before a standing jump";
+      return false;
+    }
     // Beside a pit or lava he turns on the spot, the run in stopped first (mine1's crusher shaft:
     // turning to a leap at its lip, he slid on in).
     const bool lip = s.world != nullptr && speed > kStillJump &&
