@@ -15,7 +15,7 @@
 //
 // ge:summary The held weapon turned to glass while the player is unseen: who is, how long, the look
 // ge:keywords held-cloak ring invisibility unseen cloak r_viewmodel_cloak see-through-weapon glass
-// ge:keywords cloak_hand cloak_of kCloakLasts
+// ge:keywords cloak_hand cloak_of cloak-lasts invisible ring see-through held-weapon glass
 // ge:skill shooter held-weapons
 // ge:test tests/shooters_edge_held_cloak_test.cpp
 #pragma once
