@@ -7,6 +7,7 @@
 // ge:keywords killing-box trigger-hurt crusher killtarget shy_of_tips corner-tip catwalk
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_way_gates_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
