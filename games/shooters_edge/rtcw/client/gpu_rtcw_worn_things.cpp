@@ -538,6 +538,7 @@ void RtcwWornThings::read_guests(const ThingsRead& r) {
     };
     once(row.model, row.skin);
     for (const gc::RtcwGuestAttack& a : row.attacks) once(a.model, 0);
+    for (const std::string_view piece : row.pieces) once(piece, 0);
   }
 }
 
@@ -551,6 +552,13 @@ const RtcwWornModel* RtcwWornThings::guest_shot(int32_t damage_flags) const {
   const gc::RtcwGuestAttack* sent = gc::rtcw_guest_sender(damage_flags);
   if (sent == nullptr) return nullptr;
   const auto at = guests_.find({std::string(sent->model), 0});
+  return at == guests_.end() || !at->second.has() ? nullptr : &at->second;
+}
+
+const RtcwWornModel* RtcwWornThings::guest_piece(int32_t guest, int32_t piece) const {
+  const std::vector<std::string_view>& all = gc::rtcw_guest(guest).pieces;
+  if (piece < 0 || static_cast<size_t>(piece) >= all.size()) return nullptr;
+  const auto at = guests_.find({std::string(all[static_cast<size_t>(piece)]), 0});
   return at == guests_.end() || !at->second.has() ? nullptr : &at->second;
 }
 

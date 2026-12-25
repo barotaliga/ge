@@ -1124,6 +1124,7 @@ bool RtcwThings::body_of(int32_t entity, RtcwHitBody* out) const {
   const Figure& fig = figures_[static_cast<size_t>(was.told.look)];
   out->look = was.told.look;
   out->character = was.told.character;
+  out->guest = was.told.guest;
   out->own = was.told.own;
   out->large = was.told.large;
   out->alight = was.told.alight > 0, out->for_good = was.told.fire_until_ms == 0;
@@ -1171,6 +1172,15 @@ void RtcwThings::hear_pieces(int32_t now) {
 
 void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
   for (const RtcwHits::Piece& p : hits_.pieces()) {
+    if (p.guest != 0) {
+      const RtcwWornModel* piece = worn_.guest_piece(p.guest, p.piece);
+      if (piece == nullptr) continue;
+      RtcwSceneModel lies;
+      std::copy_n(p.at, 3, lies.origin);
+      lies.axes = g3::figure_axes(p.turned);
+      place_model(f, *piece, lies);
+      continue;
+    }
     const Figure& fig = figures_[static_cast<size_t>(p.look)];
     const Model* model = nullptr;
     if (p.model >= 0)

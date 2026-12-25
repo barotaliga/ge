@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "check.hpp"
+#include "shooters_edge/rtcw/client/rtcw_guest_gibs.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 
 namespace cl = shooters_edge::client;
@@ -63,6 +64,23 @@ TEST(a_guest_moves_between_its_frames_over_a_tenth_of_a_second) {
   m = paces.place(f, 1150);
   CHECK(std::fabs(m.back - 0.5F) < 0.01F);
   CHECK(paces.place(f, 1300).back == 0);
+}
+
+TEST(a_guest_flies_apart_into_its_own_games_pieces) {
+  ge::core::Rng dice{7};
+  const auto apart = [&dice](std::string_view name, int32_t hard) {
+    return cl::rtcw_guest_gibs(gc::rtcw_guest_named(name), {0, 0, 100}, hard, dice);
+  };
+  // Quake's: three pieces and the head, twice as fast from far under no health.
+  const auto grunt = apart("monster_army", 40), hard = apart("monster_army", 90);
+  CHECK(grunt.size() == 4 && hard.size() == 4);
+  for (const auto& g : grunt) CHECK(g.way.z >= 140 && g.way.z <= 210);
+  for (const auto& g : hard) CHECK(g.way.z >= 400 && g.way.z <= 600);
+  // Quake II's: a guard's three bits of meat, chest and head; a tank's metal.
+  CHECK(apart("monster_soldier", 60).size() == 5);
+  CHECK(apart("monster_tank", 200).size() == 7);
+  for (const auto& g : apart("monster_gunner", 60)) CHECK(g.lasts_s >= 10 && g.lasts_s <= 20);
+  CHECK(cl::rtcw_guest_gibs(0, {}, 50, dice).empty());
 }
 
 #endif

@@ -766,6 +766,7 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
     case kInPieces:
       h.kind = RtcwHitKind::kInPieces;
       h.body = s.number;
+      h.hard = s.frame;
       break;
     case kHatOff:
       h.kind = RtcwHitKind::kHatOff;
