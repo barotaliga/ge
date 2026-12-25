@@ -91,3 +91,32 @@ TEST(our_own_pictures_are_halved_until_every_skin_fits) {
   for (int i = 0; i < 16; i++) add(1000, 4);
   CHECK(!wm::fit_atlas(morphs, sheets, 2));  // full of the game's: the caller leaves one out
 }
+
+// Another game's people have one picture each and none of the played game's to go back to: when
+// the atlas is full the largest of them is halved, holes and all, and none is left white.
+TEST(a_borrowed_figures_only_picture_is_made_smaller_and_never_dropped) {
+  std::vector<ge::render::MorphModel> morphs;
+  std::vector<uint32_t> only;
+  for (int i = 0; i < 20; i++) {
+    ge::render::MorphSkin& s = morphs.emplace_back().skin;
+    s.width = s.height = 1000;
+    s.rgba.assign(size_t{4} * 1000 * 1000, uint8_t(100));
+    s.marks.assign(size_t{1000} * 1000, ge::render::kMarkPlain);
+    for (const size_t t : {0, 1, 1000}) s.marks[t] = ge::render::kMarkHole, s.rgba[t * 4] = 0;
+    if (i < 8) only.push_back(uint32_t(i));
+  }
+  CHECK(!wm::fit_atlas(morphs, {}));
+  CHECK(wm::fit_full_colour(morphs, {}, only));
+  int halved = 0;
+  for (size_t i = 0; i < morphs.size(); i++) {
+    const ge::render::MorphSkin& s = morphs[i].skin;
+    CHECK(s.width == 1000 || (s.width == 500 && i < 8));
+    if (s.width != 500) continue;
+    halved++;
+    CHECK(s.rgba.size() == size_t{4} * 500 * 500 && s.marks.size() == size_t{500} * 500);
+    CHECK(s.marks[0] == ge::render::kMarkHole && s.marks[1] == ge::render::kMarkPlain);
+    CHECK(int{s.rgba[0]} == 100 && int{s.rgba[4]} == 100);  // the holes' colour does not bleed in
+  }
+  CHECK(halved > 0 && halved <= 8);
+  CHECK(!wm::fit_full_colour(morphs, {}, {}) == !wm::fit_atlas(morphs, {}));
+}

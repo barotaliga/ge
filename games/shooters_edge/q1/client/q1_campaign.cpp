@@ -61,6 +61,7 @@ sv::CampaignOptions campaign_options(Listen& l, const ListenOptions& opt) {
   co.server.loop.move.speedjump = kListenSpeedJump;
   co.load = campaign_map;
   co.read_ahead = campaign_read_ahead;
+  co.leaving = campaign_leaving;
   co.load_ctx = &l;
   if (opt.files != nullptr) {
     co.server.model_bounds = &search_path_model_bounds;
@@ -115,6 +116,7 @@ std::unique_ptr<CampaignHost> load(Listen& l, const pg::Progs& progs, const List
   sv::CampaignOptions co = campaign_options(l, opt);
   co.load = load_ahead;
   co.read_ahead = nullptr;  // `load_ctx` is the load's own until the save is in
+  co.leaving = nullptr;
   co.load_ctx = &ahead;
   auto h = std::make_unique<Q1Campaign>();
   const bool ok = save.is_text
@@ -124,6 +126,7 @@ std::unique_ptr<CampaignHost> load(Listen& l, const pg::Progs& progs, const List
   if (!ok) return nullptr;
   h->c.opt.load = campaign_map;
   h->c.opt.read_ahead = campaign_read_ahead;
+  h->c.opt.leaving = campaign_leaving;
   h->c.opt.load_ctx = &l;
   // A text save keeps no start: his level time from the settled start of the map; ours from the
   // map's start.

@@ -70,6 +70,7 @@ Placed placed_lamp(const br::LampFitting& f, size_t index, uint32_t first, bool 
   p.entity = kHungLamp - int(index);
   p.modelindex = int(first + lamp_kind_of(f) + (far ? kLampKinds : 0));
   p.hung = p.no_shadow = true;
+  for (int k = 0; k < 3; ++k) p.hung_on[k] = float(f.normal[k]);
   p.origin = {float(f.pos[0] / br::kUnitM), float(f.pos[2] / br::kUnitM),
               float(f.pos[1] / br::kUnitM)};
   // The model shines along its own up, and on a wall its back (-x) is up.

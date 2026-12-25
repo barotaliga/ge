@@ -396,6 +396,12 @@ cover is not lit.
   liquid in it, so a ray that lands on any pool is left as it was drawn: each lava knows the 16
   nearest other bodies on the screen (`kLiquidOthers`). The gas is laid over the bent
   scene in the same fragment (opaque there), or alone over the melt (premultiplied).
+  The hot air stops at what stands over the melt (`engine/render/lava_heat.hpp`). The tops that hold the
+  smoke down (`set_air_tops`, below) are laid into a small texture a pool: the ceiling over each cell, and
+  the share of the heat that stands over a ceiling. That share is all of it in the open and none over
+  a floor, bridge or lift, but for the last half metre (`kHeatSpill`) to an open edge, where the
+  column rising past the edge leans in, easing to nothing. A pool with such cover takes its ray in steps of
+  half a metre, 24 at most; one that lies open all over keeps the exact weight.
 - **The gas over it** (`FumeLook`). Lava's is marched on its own (below); the toxic slime has an
   acid vapour (0.12 per metre, 0.3 m) a pale yellow-green lit by the room and its own glow; the
   sludge a damp haze. A slow noise drifting over the surface thins and thickens it into wisps.

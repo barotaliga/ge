@@ -188,17 +188,34 @@ Plane lawn_of(const LabPlanes& source) {
   return Plane(l.w, l.h, 1.0f);
 }
 
-// Rust, if this is metal: a hue that holds over a place and leans to red. Paint and brass do not.
-Plane rust_of(const LabPlanes& source) {
+// Rust, if this is metal: a hue that holds over a place and leans to red. Paint and brass do not,
+// and a hue purer than rust ever is, is paint or a lamp.
+struct Hues {
+  Plane rust;
+  Plane pure;  // 0..1: painted or lit, on purpose, and the texels round it that outline it
+};
+Hues hues_of(const LabPlanes& source) {
   const Plane l = blurred(source.l, 1.2f), a = blurred(source.a, 1.2f), b = blurred(source.b, 1.2f);
-  Plane rust(l.w, l.h);
-  for (size_t i = 0; i < rust.v.size(); ++i) {
+  Hues out{Plane(l.w, l.h), Plane(l.w, l.h)};
+  Plane own(l.w, l.h);
+  for (size_t i = 0; i < own.v.size(); ++i) {
+    const Lab c = source.get(i);  // each texel by itself: a small lamp is lost in a mean
+    const float chroma = std::sqrt(c.a * c.a + c.b * c.b);
+    own.v[i] =
+        std::max(ramp(0.115f, 0.16f, chroma), ramp(0.26f, 0.33f, chroma / std::max(c.l, 0.2f)));
+  }
+  for (int y = 0; y < l.h; ++y)
+    for (int x = 0; x < l.w; ++x)
+      for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i)
+          out.pure.at(x, y) = std::max(out.pure.at(x, y), own.wrapped(x + i, y + j));
+  for (size_t i = 0; i < own.v.size(); ++i) {
     const float hue = std::sqrt(a.v[i] * a.v[i] + b.v[i] * b.v[i]) / std::max(l.v[i], 0.12f);
     const float red =
         ramp(0.25f, 0.6f, a.v[i] / (std::fabs(b.v[i]) + 0.004f)) * ramp(0.0f, 0.01f, b.v[i]);
-    rust.v[i] = red * ramp(0.09f, 0.18f, hue);
+    out.rust.v[i] = red * ramp(0.09f, 0.18f, hue) * (1 - out.pure.v[i]);
   }
-  return rust;
+  return out;
 }
 }  // namespace
 
@@ -228,7 +245,7 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
   }
   if (hint != Kind::unknown) m.kind = hint;
   const Plane metal = shrunk(r.metal, r.scale), rough = shrunk(r.rough, r.scale);
-  const Plane rust = rust_of(source);
+  const auto [rust, pure] = hues_of(source);
   constexpr size_t kFields = sizeof(Habit) / sizeof(float);
   using Fields = std::array<float, kFields>;
   m.habit.resize(count);
@@ -250,7 +267,8 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
       if (kind == hint) w += kNamed;
       if (kind == Kind::metal) {  // where it is no longer bare, it is crusted or painted over
         const float crust =
-            std::max(rust.v[i], ramp(0.6f, 0.3f, metal.v[i]) * ramp(0.68f, 0.85f, rough.v[i]));
+            std::max(rust.v[i], ramp(0.6f, 0.3f, metal.v[i]) * ramp(0.68f, 0.85f, rough.v[i])) *
+            (1 - pure.v[i]);
         crusted = w * crust;
         add(kCrust, crusted);
         w *= 1 - crust;
@@ -259,6 +277,10 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
     }
     for (float& f : sum) f /= all;
     m.habit[i] = std::bit_cast<Habit>(sum);
+    if (hint != Kind::fluid) {  // signs, lamps and buttons: all of it meant, hardly any grain
+      m.habit[i].drawn = std::max(m.habit[i].drawn, pure.v[i]);
+      m.habit[i].fine *= 1 - 0.7f * pure.v[i];
+    }
     if (hint != Kind::unknown) {
       const Habit& named = habit_of(hint);
       const float say = kNamed / (seen + kNamed);

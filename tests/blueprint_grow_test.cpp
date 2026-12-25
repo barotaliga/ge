@@ -31,7 +31,7 @@ namespace bp = ge::blueprint;
 namespace {
 
 constexpr const char* kGolden = "tests/golden/blueprint_grow.txt";
-constexpr int kSide = 32;
+constexpr int kSide = 32, kScale = 4;
 
 bool env_set(const char* name) {
 #ifdef _MSC_VER
@@ -99,7 +99,7 @@ std::string row_of(const std::string& name, const bp::MapSet& m) {
 
 bp::Grown grown(const bp::LabPlanes& p, bp::Kind kind) {
   bp::GrowOptions o;
-  o.scale = 4;
+  o.scale = kScale;
   o.kind = kind;
   return bp::grow(p, o);
 }
@@ -166,6 +166,40 @@ TEST(rivets_stand_out) {
   }
 }
 
+// Dark steel, light every 16 texels, with red lamps set in it.
+template <class Lit>
+bp::LabPlanes lamps(const Lit& lit) {
+  bp::LabPlanes p = painted(5, 0, 0, 0.01f, [](int x, int) { return x % 16 == 0 ? 0.45f : 0.25f; });
+  for (int y = 0; y < kSide; ++y)
+    for (int x = 0; x < kSide; ++x)
+      if (lit(x, y)) p.set(p.l.index(x, y), {0.5f, 0.18f, 0.10f});
+  return p;
+}
+
+// A row of lamps two texels wide is shorter than the reach of the smoothing along lines: drawn out
+// along its row, their red ran into the steel between and turned brown.
+TEST(small_lamps_keep_their_colour) {
+  const auto lit = [](int x, int y) { return y == 12 && x % 4 < 2; };
+  const bp::Grown g = grown(lamps(lit), bp::Kind::metal);
+  float dullest = 1;
+  for (int x = 0; x < kSide; ++x) {
+    if (!lit(x, 12)) continue;
+    float red = 0;
+    for (int j = 0; j < kScale; ++j)
+      for (int i = 0; i < kScale; ++i) red += g.colour.a.at(x * kScale + i, 12 * kScale + j);
+    dullest = std::min(dullest, red / (kScale * kScale));
+  }
+  CHECK(dullest > 0.16f);  // of the 0.18 painted
+}
+
+// A lit button is one clean colour: its red neither breaks into grain nor leaves chips of the
+// opposite hue in the steel round it.
+TEST(a_button_leaves_no_chips_round_it) {
+  const auto lit = [](int x, int y) { return y >= 12 && y < 16 && x >= 8 && x < 12; };
+  const bp::Grown g = grown(lamps(lit), bp::Kind::metal);
+  CHECK(*std::min_element(g.colour.a.v.begin(), g.colour.a.v.end()) > -0.02f);
+}
+
 TEST(dither_is_not_taken_for_a_pattern) {
   // One grey between two of the palette's: painted as a checker, meant as plain.
   const bp::LabPlanes p = painted(3, 0, 0, 0, [](int, int) { return 0.475f; });
@@ -186,7 +220,6 @@ TEST(dither_is_not_taken_for_a_pattern) {
 // alone (a joint may lie there), so it is held against the same place grown from the middle of the
 // picture: the source is moved by half its size, and what was the border is then inside.
 TEST(what_tiles_goes_on_tiling) {
-  constexpr int kScale = 4;
   const bp::LabPlanes pictures[] = {bricks(), plate()};
   const bp::Kind kinds[] = {bp::Kind::brick, bp::Kind::metal};
   for (int n = 0; n < 2; ++n) {

@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/monster_parts.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/defs/q1_monster_parts.hpp"
 #endif
 #if SE_BUILT_Q2
@@ -112,6 +113,18 @@ constexpr bool is_matched_monster(std::string_view classname) {
   for (const MonsterCast& c : kMonsterCasts)
     if (part_of(c.rows, classname) != ge::classic::MonsterPart::none) return true;
   return false;
+}
+
+// Whether the map uses this one as scenery, which game `played`'s own rules show: Quake's zombie
+// hung on a wall. It stays as it is, whoever's monsters are played with.
+constexpr bool stays_put([[maybe_unused]] std::string_view played,
+                         [[maybe_unused]] std::string_view classname,
+                         [[maybe_unused]] int spawnflags) {
+#if SE_BUILT_Q1
+  return played == "q1" && server::q1_mind::hangs(classname, spawnflags);
+#else
+  return false;
+#endif
 }
 
 // The monster `classname` (any game's) as game `game`'s: who plays its part there, else

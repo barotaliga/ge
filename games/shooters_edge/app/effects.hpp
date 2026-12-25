@@ -70,10 +70,10 @@ enum LightGroup : uint8_t {
 // classic's by default (a blast at the classic's strength washes a room out under the modern
 // exposure and bloom), which left a shot's flash too faint to light the room it is fired in. A
 // flash (kLightMuzzle) is boosted by this over the other effects' lights, so at r_fx_lights'
-// default it lights the walls round the gun brighter than the classic's flash did (0.8 times its
-// light, which the modern look's exposure shows about twice as bright), and the player's setting
-// still scales it. The classic look keeps the classic's own flash.
-inline constexpr double kMuzzleBoost = 4;
+// default a shot in a dark corner of e1m1 lights it as many times over as the classic's flash does
+// there (2.3 times as bright on the screen; 4 made it 1.6), and the player's setting still scales
+// it. The classic look keeps the classic's own flash.
+inline constexpr double kMuzzleBoost = 9;
 // The pack's palette, 256 RGB triples (gfx/palette.lmp); empty: each index a grey of its number.
 using Palette = std::span<const uint8_t>;
 
