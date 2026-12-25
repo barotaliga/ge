@@ -40,23 +40,23 @@
 //   (render/wgsl/water_sheet_read.wgsl's `net_under`, the light the sheet threw through its
 //   surface: a net of bright lines sharp at every depth, none under a still surface), its sun's
 //   share of the light moved about, as far as the day or the room's lamps reach the water.
-// - THE LIGHT SHAFTS (`shafts`): the eye's ray marched through the water (sixteen steps out to 24
-// m),
-//   each step lit by the sun's light that the waves focus there, scattered forward toward the eye
+// - THE LIGHT SHAFTS (`shafts`): the eye's ray marched through the water (16 steps, 24 m), each
+//   step lit by the sun's light that the waves focus there, scattered forward toward the eye
 //   (Henyey-Greenstein, g 0.8) and dimmed over the way down and the way back: bright shafts
 //   leaning along the sun's refracted way, swaying with the waves, strongest looking toward the
 //   light, and none where the day does not reach (a pool under a roof).
 // - A POOL UNDER A LIT ROOM (`ambient`; "pool"): the water's light read off the room seen round
 //   the eye rather than the day, so the window is not a bright hole in a black sea.
-// - THE SURFACE OVER A POINT (`level_over`): of the tops the eye is under, the one whose box holds
-//   it, else weighed by the inverse square distance, so a flooded passage's light slides smoothly.
+// - ONE WATER OF MANY BODIES (`under_waters`): fog, veil and light are every body's the eye is
+//   under, by nearness; the net of light the nearest open surface's (water_views.hpp's `net_body`).
+// - THE SURFACE OVER A POINT (`level_over`): the top whose box holds it, else all by nearness.
 //
 // ge:summary The view under water: the water's fog, blur by distance, Snell's window, presets
 // ge:keywords render underwater under-water fog veil blur snell window total-internal-reflection
 // ge:keywords mask goggles magnify warp tint classic murky create_underwater prepare_underwater
 // ge:keywords encode_underwater underwater_look waterline meniscus half-submerged motes tunnel
 // ge:keywords suspended-matter specks particles caustics pool water-below underside light-shafts
-// ge:keywords god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage
+// ge:keywords under_waters joined-bodies god-rays shafts net_under net_shaft level_over
 // ge:skill render water
 // ge:test tests/render_water_test.cpp
 #pragma once
@@ -109,8 +109,23 @@ inline constexpr int kUnderTops = 4;  // the bodies' tops `level_over` weighs, a
 
 // The surface over the plan point (`x`, `z`): of `count` tops (boxes x0, z0, x1, z1 and levels),
 // the level of the one whose box holds it, else their levels weighed by the inverse square of the
-// distance to each box (render/underwater.wgsl's twin).
-double level_over(const float tops[][4], const float* levels, int count, double x, double z);
+// distance to each box (render/underwater.wgsl's twin); each by its share of `shares`, none: alike.
+double level_over(const float tops[][4], const float* levels, int count, double x, double z,
+                  const float* shares = nullptr);
+
+// THE WATER ROUND AN EYE UNDER IT. Water of many bodies (a flooded tunnel and the pool it opens
+// into, a pool cut in rectangles) is one water to an eye that swims through it, so what it looks
+// through is every body's the eye is under, weighed by 1 / (d^2 + 1), d m from the eye to its box
+// on the plan: from one body into the next nothing jumps. A body beside the eye counts from nothing
+// at its level to whole as deep under it as it is far, so a shaft from a high pool past a low one's
+// surface takes the low one in softly.
+struct UnderWaters {
+  double c[3], kd[3], veil[3];  // the optics
+  double depth;                 // m of water the light came down through to the eye
+  double room[3];               // the light the rooms throw on the surfaces, by a white face's
+  bool lit = false;             // some of them have a room's light
+};
+UnderWaters under_waters(const Water& water, const double eye[3]);
 
 // What the pass reads, as the shader has it.
 struct UnderGpu {
@@ -118,12 +133,14 @@ struct UnderGpu {
   float c[4], kd[4], veil[4];
   float look[4];     // magnify, warp, warp rate, window
   float tint[4];     // rgb, mix
-  float fog[4];      // the fog's scale, the adaptation's target, 0, 0
+  float fog[4];      // the fog's scale, the adaptation's target, what
+                     // `UnderWaters::depth` is over the depth at the eye (m), 0
   float surface[4];  // the surface at the eye, its slope dx, dz, 1 when the eye is under it
   float motes[4];    // the specks' share, their radius (m), the lens plate's height (m), 0
   float lit[4];      // ambient, the caustics, the shafts, the tops (`level_over`)
   float tops[4][4];  // each top's box: x0, z0, x1, z1 (m)
-  float top_level[4];
+  float top_level[4], top_share[4];
+  float room[4];  // the room's light round the eye (`UnderWaters::room`), 1 where it is known
 };
 
 struct Underwater {

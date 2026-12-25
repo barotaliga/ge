@@ -556,7 +556,7 @@ TEST(a_games_spelling_in_a_config_is_its_own_value_over_the_common_one) {
   const auto mine = [&scope](std::string_view s) { return s == scope; };
   const std::string own =
       w.console.save_text({.binds = false, .layers = cl::is_game_layer, .scopes = mine});
-  CHECK_MSG(own.find("seta " + scope + ":gamma \"0.8\"") != std::string::npos, own);
+  CHECK_MSG(own.find("set " + scope + ":gamma \"0.8\"") != std::string::npos, own);
   const auto outside = [](std::string_view l) { return !cl::is_game_layer(l); };
   const auto others = [&scope](std::string_view s) { return s != scope; };
   const std::string series =

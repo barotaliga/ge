@@ -66,6 +66,35 @@ std::string map_shown(const QwClientEnd& c) {
   return m;
 }
 
+sh::MoveSettings settings_of(const QwClientEnd& c) { return client_move_settings(c); }
+
+// Whether the server says it steps the original move (its sv_playermove in the server info).
+bool original_move(const QwClientEnd& c) {
+  return info_get(c.serverinfo, "sv_playermove") == "original";
+}
+
+// THE WAY OUT OF A TELEPORTER HELD OPEN (shooter/teleport_hold.hpp), as the server holds it. The
+// moves sent since the hold was last read are held as the server will hold them and their lengths
+// spent (a move's length is known once it is sent), so the prediction replays what it runs.
+void hold_catch_up(Remote& r) {
+  QwClientEnd& c = q1_join(r).end;
+  for (; r.tele_hold.left_ms > 0 && r.tele_hold_to + 1 < c.ch.outgoing_sequence; r.tele_hold_to++) {
+    const uint32_t q = r.tele_hold_to + 1;
+    if (c.sent_seq[q & 63] != q) continue;
+    sh::MoveCmd& m = c.sent[q & 63];
+    m = sh::hold_command(r.tele_hold, m);
+    sh::hold_spend(r.tele_hold, m.msec);
+  }
+}
+
+// He came out of a teleporter facing `yaw` on command `seq`.
+void hold_from(Remote& r, uint32_t seq, float yaw) {
+  const QwClientEnd& c = q1_join(r).end;
+  r.tele_hold = sh::hold_start(yaw, original_move(c) ? 0 : settings_of(c).teleport_hold);
+  r.tele_hold_to = seq;
+  hold_catch_up(r);
+}
+
 // The server's turn of the player (a spawn, a teleport: `setangle`) taken by the view once, as
 // soon as it is read (a command made after it carries it). A teleport's under the high-lag
 // teleport keeps the turning he did since the command that touched it (qw_client.hpp's
@@ -78,6 +107,10 @@ void take_turn(Remote& r) {
   const sh::Vec3f told{qj.end.set_angles[0], qj.end.set_angles[1], qj.end.set_angles[2]};
   if (r.predict_teleports && sh::tele_guess_setangle(r.tele_guess, r.tele.tele, told, r.view))
     return;
+  if (qj.end.set_kind == 1)  // a teleport the prediction did not foresee
+    hold_from(r, moves_applied(qj.end), told.y);
+  else
+    r.tele_hold = {};
   if (qj.end.set_kind == 1 && qj.end.cfg.lag_turn)
     r.view = {qj.end.set_angles[0], r.view.y + qj.end.set_turn, 0};
   else
@@ -105,6 +138,8 @@ void quake_start(Remote& r, const ClientConfig& cfg) {
       const float share = said.empty() ? kStockShare : static_cast<float>(std::atof(said.c_str()));
       m = sh::assisted_command(m, r.ahead, share, r.speedjump_view, r.jump_aid);
     }
+    hold_catch_up(r);
+    m = sh::hold_command(r.tele_hold, m);
     remote_keep_sent(r, m);
     return m;
   };
@@ -140,13 +175,6 @@ void quake_start(Remote& r, const ClientConfig& cfg) {
     r.login->done = false;
     r.login->presence_tried = false;
   }
-}
-
-sh::MoveSettings settings_of(const QwClientEnd& c) { return client_move_settings(c); }
-
-// Whether the server says it steps the original move (its sv_playermove in the server info).
-bool original_move(const QwClientEnd& c) {
-  return info_get(c.serverinfo, "sv_playermove") == "original";
 }
 
 sh::NetPlayer net_of(const PlayerState& p) { return client_net_player(p); }
@@ -240,10 +268,14 @@ void foresee_teleport(Remote& r, client::DemoState& st) {
   if (!r.predict_teleports || r.tele.tele.empty()) return;
   const QwClientEnd& c = qj.end;
   const sh::Vec3f before = r.view;
+  const bool stood = r.tele_guess.undone;
   sh::tele_guess_acked(r.tele_guess, r.tele.tele, moves_applied(c), c.players[c.playernum].origin,
                        sh::kPlayerMins, sh::kPlayerMaxs, r.view);
+  if (r.tele_guess.undone && !stood) r.tele_hold = {};  // he never came out
   if (r.tele_hit_cmd >= 0 && r.tele_hit_cmd < r.ahead_count) {
     const uint32_t seq = r.ahead_seq[r.tele_hit_cmd];
+    if (r.tele_guess.seq == 0 || r.tele_guess.index != r.tele_hit_index)
+      hold_from(r, seq, r.tele.tele[static_cast<size_t>(r.tele_hit_index)].angles.y);
     sh::tele_guess_hit(r.tele_guess, r.tele.tele, seq, r.tele_hit_index, c.sent[seq & 63].angles,
                        r.view);
   }

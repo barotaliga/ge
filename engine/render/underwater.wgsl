@@ -15,12 +15,15 @@ struct Under {
   veil: vec4f,  // the veil's colour at the surface (white = a white face in daylight)
   look: vec4f,  // magnify, warp (of the height), warp rate (Hz), Snell's window on (1)
   tint: vec4f,  // rgb, mix
-  fog: vec4f,   // the fog's scale, the eye's adaptation (the veil's luma it lifts to; 0 off)
+  fog: vec4f,   // the fog's scale, the eye's adaptation (the veil's luma it lifts to; 0 off),
+                // the water its light came through over the depth at the eye (m)
   surface: vec4f,  // the surface at the eye (m), its slope dx, dz, 1 when the eye is under it
   motes: vec4f,    // the specks' share of cells, their radius (m), the lens plate's height (m)
   lit: vec4f,      // the room's share of the light, the caustics, the shafts, the tops
   tops: array<vec4f, 4>,  // the tops' boxes (x0, z0, x1, z1), the eye's body's first
   top_level: vec4f,       // their levels
+  top_share: vec4f,       // how far under each the eye counts as, 0..1
+  room: vec4f,  // the room's light round the eye, shares of a white face's; 1 where it is known
 }
 
 @group(1) @binding(0) var<uniform> under: Under;
@@ -30,8 +33,8 @@ struct Under {
 // none), and the share of it the veil fills.
 @group(1) @binding(3) var below: texture_2d<f32>;
 @group(1) @binding(4) var below_veil: texture_2d<f32>;
-// The body the eye is in and the living sheets: the net on the bed and the shafts are the real
-// surface's.
+// The body whose surface lights what stands in the water (render/water_views.hpp's net) and the
+// living sheets: the net on the bed and the shafts are the real surface's.
 @group(1) @binding(5) var<uniform> body: WaterBody;
 @group(1) @binding(6) var sheets: texture_2d_array<f32>;
 @group(1) @binding(7) var sheet_sampler: sampler;
@@ -79,7 +82,7 @@ fn level_over(xz: vec2f) -> f32 {
   for (var i = 0u; i < n; i++) {
     let b = under.tops[i];
     let d = max(max(b.xy - xz, xz - b.zw), vec2f(0.0));
-    let w = 1.0 / (dot(d, d) + 1e-4);
+    let w = under.top_share[i] / (dot(d, d) + 1e-4);
     sum += w * under.top_level[i];
     weights += w;
   }
@@ -228,15 +231,15 @@ fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   return light * 0.15 * under.c.rgb * phase * sum;
 }
 
-// The room's light round the water, as a face of the room's albedo lit by it: the body's own
-// room light (its grid's at the eye, else `emission.w`, a share of a white face's: the one its
-// surface is lit by), steady
-// however the eye turns or moves. A body with none (a lab's bare pool) falls back on the mean of
-// the scene seen at a grid over the screen, which swings with every turn of the view.
+// The room's light round the water, as a face of the room's albedo lit by it: the light on the
+// surfaces round the eye, weighed by how near they are (render/underwater.hpp's `under_waters`),
+// steady however the eye turns and changing smoothly as it moves. Bodies with none (a lab's bare
+// pool) fall back on the mean of the scene seen at a grid over the screen, which swings with every
+// turn of the view.
 const kUnderRoomAlbedo = 0.15;
 fn room_seen() -> vec3f {
-  if (body.emission.w > 0.0 || body.pool.z > 0.5) {
-    return white_luminance() * room_at(frame.eye.xz, body.emission.w) * kUnderRoomAlbedo;
+  if (under.room.w > 0.5) {
+    return white_luminance() * under.room.rgb * kUnderRoomAlbedo;
   }
   return vec3f(dot(room_light(), vec3f(0.2126, 0.7152, 0.0722)));
 }
@@ -323,7 +326,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let dist = scene_distance(uv);
 
   // The light down here: the day's, dimmed over the water above the eye.
-  let eye_depth = max(level - lens.y, 0.0);
+  let eye_depth = max(level - lens.y + under.fog.z, 0.0);
   let sun = sun_light(frame.eye.y, frame.eye.xz);
   let day = sun * max(frame.sun.y, 0.0) + sky_irradiance(vec3f(0.0, 1.0, 0.0));
   // Under a lit room the light in the water is the room's, the window's world among it.

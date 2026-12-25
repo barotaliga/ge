@@ -544,7 +544,7 @@ void mark_archived(Cvar& c, uint32_t extra) {
 SetResult Cvars::set(std::string_view name, std::string_view value, Source source, bool create,
                      uint32_t extra_flags) {
   if (std::string scope, base; split_scoped(name, scope, base))
-    return set_scoped(scope, base, value, source);
+    return set_scoped(scope, base, value, source, !(config_ && (extra_flags & kArchive) != 0));
   if (!valid_name(name)) return SetResult::bad_name;
   Cvar* c = find(name);
   std::string word;

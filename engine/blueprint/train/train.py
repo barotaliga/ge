@@ -43,7 +43,7 @@ def painter_library(out):
     lib = os.path.join(out, "libpaint.so")
     sources = [HERE + "/painter_c.cpp"]
     for d in ("blueprint", "blueprint/painter", "core/libm"):
-        sources += [f for f in glob.glob(f"{ENGINE}/{d}/*.cpp") if os.path.basename(f) not in ("reader.cpp", "draw.cpp")]
+        sources += [f for f in glob.glob(f"{ENGINE}/{d}/*.cpp") if os.path.basename(f) not in ("reader.cpp", "draw.cpp", "picture.cpp")]
     headers = glob.glob(ENGINE + "/blueprint/**/*.hpp", recursive=True)
     if not os.path.exists(lib) or os.path.getmtime(lib) < max(map(os.path.getmtime, [*sources, *headers, __file__])):
         cxx = os.environ.get("CXX", "c++")

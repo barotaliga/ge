@@ -158,6 +158,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
       sun_seen = 0.0;
     }
+    // A picture coming or going (render/water_views.hpp): its share, the march's for the rest.
+    seen.a = body.sun.w;
+    sun_seen = mix(1.0, sun_seen, body.sun.w);
   } else if (body.view.x < -0.5) {
     // No mirror and no fine march (render/water.hpp's WaterQuality::reflect off): a glance at the
     // scene, and where it finds only sky the room's walls, lit as the room is. Not the sky's model

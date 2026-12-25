@@ -730,7 +730,21 @@ the shafts' read it, so down the passage the light changes smoothly from one end
 Judged in a classic map's flooded passage (dm3's, under the pent pool and 3 and 5 m under its big
 pool) through `se-client`, before and after (private pictures).
 
-Under a lit room (the "pool" look: `ambient`) the water's light is read off the room seen round
+**One water of many bodies.** A map's water is seldom one box: a flooded tunnel opens into a pool a
+step higher, a pool is cut into rectangles round its pillars, two pools are seen through one door. An
+eye that moves through them must see one water, so nothing the look depends on belongs to the body the
+eye happens to be in. The fog, the veil and the room's light in the water are those of every body the
+eye is under, weighed by 1 / (d^2 + 1) of the plan's distance to each (`under_waters`); the game's
+pictures go to the levels that show on the screen (`render/water_views.hpp`, below); and the net of
+light on what stands in the water is the nearest open surface's, dimmed out and in when another's
+takes over (`net_body`). When any of these hung on the nearest body, dm3's tunnel flipped from bright
+green to dark blue between two steps, its pool's surface from flat to a mirror with it. A
+body beside the eye counts from nothing at its level to whole as far under it as the eye is beside it,
+so a shaft that falls from a high pool past a low one's surface (e1m4) takes the low water in softly.
+An eye in water that no body stands for (a map may flood a place with no surface over it) is handed in as
+`kEyeInWater`: it is in the nearest body whose water reaches as deep, never in the air.
+
+Under a lit room (the "pool" look: `ambient`) the water's light is that of the surfaces round
 the eye, in a third of the water's hue, and the eye adapts to it (at most three times, and no more
 than the depth's dimming gives back), so the window is a few times brighter than the water rather
 than a lamp in a black sea. Lifted to the target alone, a dim hall's pool came out two to three
@@ -821,6 +835,20 @@ it is the mirror of the water below, for the total internal reflection. THE VIEW
 the level drawn from the surface straight over the eye looking up across 150 degrees, read along
 each refracted ray; a ray bent out nearer level than 72 degrees is read at that rim along its
 bearing. A classic map's are `kits/brush/app/bsp_views.hpp` (§ A classic map's pools).
+
+**Built (M128: whose water has them; `render/water_views.hpp`, `pick_water_views`).** Each set of
+pictures is a pass over the world, so the engine says whose are worth it, each frame:
+
+- **Levels, not boxes.** Bodies at one level are one plane, so one mirror serves them all, from over and
+  from under; the view up serves those that lie within 4 m of one another (`kWaterJoin`).
+- **By what shows.** A level counts by the share of the screen its tops cover, and only while its
+  surface really shows: the draws of each body run under an occlusion query, answered two or three
+  frames late. The rock over a flooded tunnel is a top like any other to its box and never shows a
+  pixel, so it takes no picture from the pool ahead.
+- **Two at once**, the second from 1.2 % of the screen; with no surface showing none is drawn. A level
+  with its picture gives it up only to one half as large again.
+- **Never a jump.** A surface that has stood on the screen without its picture has it faded in over
+  0.3 s and out again, the screen's march for the rest; one that enters the view has it whole.
 
 **Built (the gusts, the stir and the day on the water; `WaterDraw::gusts`, `stir`, `daylight`).**
 The wind never blows evenly: with `gusts` on, the short waves (the detail band and its tail's
