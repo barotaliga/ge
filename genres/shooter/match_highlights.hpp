@@ -27,8 +27,9 @@
 //
 // ge:summary The shooter's highlight rules over a match's kills: multi-kills, long rockets, air
 // ge:summary gibs, annihilated stacks, telefrags, streaks; their kinds' colours and windows
-// ge:keywords action-replay hot-streak launched story beats autotrack weights highlights rules multi-kill double-kill long-shot long-rocket air-kill air-gib
-// ge:keywords annihilation stack streak telefrag match_kinds match_rules markers
+// ge:keywords action-replay hot-streak launched story beats autotrack weights highlights rules
+// ge:keywords multi-kill double-kill long-shot long-rocket air-kill air-gib annihilation stack
+// ge:keywords streak telefrag match_kinds match_rules markers
 // ge:skill shooter replay
 // ge:test tests/shooter_match_scan_test.cpp
 #pragma once

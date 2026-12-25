@@ -40,25 +40,22 @@
 // AUTOTRACK (`cam_autotrack 1`; `autotrack` turns it on or off): the view cuts to the hottest
 // player by armour, weapons, powerups, frags and his kill streak (demo_autotrack.hpp), the plan
 // worked out over the whole demo the first time it is asked for. `cam_hightrack 1` follows the top
-// fragger instead: the view moves only to someone with strictly more frags than the player it
-// rides. Picking a player with `demo_track` turns both off; neither works on a demo of one
-// player's view.
+// fragger instead, moving only to someone with strictly more frags. Picking a player with
+// `demo_track` turns both off; neither works on a demo of one player's view.
 //
-// While a demo plays the pointer is free (no raw mouse), so the bar can be pointed at. A seek
-// stops where the timeline reaches its time (timedemo.hpp's `demo_seek`); the step after it loads
-// the level when the seek crossed into another.
+// While a demo plays the pointer is free, so the bar can be pointed at. A seek stops where the
+// timeline reaches its time (`demo_seek`); the step after it loads the level it crossed into.
 //
 // ge:summary A demo watched like a video: seek bar with highlight markers, pause, speed, skips,
 // ge:summary next and previous highlight, the console's demo commands
 // ge:keywords demo playback playdemo play-bar seek scrub pause resume speed demo_speed skip
-// ge:keywords demo_skip demo_skip_forward demo_skip_back demo_next demo_prev demo_seek
-// ge:keywords demo_pause demo_highlights demo_bar demo_track highlights markers video-player
-// ge:keywords scr_demobar demo-bar-percent
-// ge:keywords add_demo_commands timedemo playdemo demo_lerp demo_clock demo-clock demo_wait
-// ge:keywords demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end cam_autotrack
-// ge:keywords autotrack cam_hightrack top-fragger demo_jump_skip_messages cam_lockpos
-// ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom demo_info
-// ge:keywords demo_status demo_keys keys-overlay
+// ge:keywords demo_skip demo_skip_forward demo_skip_back demo_next demo_prev demo_seek demo_pause
+// ge:keywords demo_highlights demo_bar demo_track highlights markers video-player scr_demobar
+// ge:keywords demo-bar-percent add_demo_commands timedemo demo_lerp demo_clock demo-clock
+// ge:keywords demo_wait demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end
+// ge:keywords cam_autotrack autotrack cam_hightrack top-fragger demo_jump_skip_messages
+// ge:keywords cam_lockpos cam_zoomaccel cam_zoomspeed third-person-zoom demo_info demo_status
+// ge:keywords demo_keys keys-overlay
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once

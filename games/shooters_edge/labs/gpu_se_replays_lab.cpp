@@ -20,6 +20,7 @@
 // ge:skill shooter replay labs
 // ge:test tests/shooters_edge_demo_replays_test.cpp
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -194,8 +195,11 @@ void run(gl::Lab& lab) {
   ge::audio::Synth synth(1);
   cl::DemoHearing hearing(synth);
   ge::capture::AvExport out;
-  const std::string path =
-      (std::filesystem::temp_directory_path() / ("ge-" + lab.arg("film"))).string();
+  // Written aside under a name of its own: two films may be made at once.
+  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  const std::string path = (std::filesystem::temp_directory_path() /
+                            ("ge-" + std::to_string(stamp) + "-" + lab.arg("film")))
+                               .string();
   if (device) {
     lab.note("adapter: " + ge::gpu::adapter_line(*device));
     if (!lab.arg("basedir").empty()) {

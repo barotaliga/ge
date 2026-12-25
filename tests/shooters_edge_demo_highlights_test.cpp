@@ -137,7 +137,7 @@ TEST(the_watched_players_highlights) {
   // From the two at 5 s to 22 s, never six seconds between two.
   CHECK(has(at(h, 22), "streak") && !has(at(h, 22), "multi-kill"));
   CHECK(at(h, 22)->text.find("6 kills in 17 s") != std::string::npos);
-  CHECK(at(h, 25) == nullptr);                                       // his own death
+  CHECK(at(h, 25) == nullptr);  // his own death
   for (const gr::Highlight& x : h.list) CHECK(x.subject == 0 && x.from_s < x.at_s);
   // Another player's: slot 3's long rocket at 25 s.
   const gr::Highlights other = cl::demo_highlights(scanned(), 3);

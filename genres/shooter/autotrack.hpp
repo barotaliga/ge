@@ -32,8 +32,9 @@
 // A pure function of the samples, the kills, the moments and the settings: the same plan every run.
 //
 // ge:summary Autotrack's planner: the hottest player's cuts over a match, by kit and streaks
-// ge:keywords autotrack moments track_pull live hottest-player streak kill-streak camera-cuts follow-player rating dwell
-// ge:keywords margin deathwait lookahead lockteam autotrack_at track_player
+// ge:keywords autotrack moments track_pull live hottest-player streak kill-streak camera-cuts
+// ge:keywords follow-player rating dwell margin deathwait lookahead lockteam autotrack_at
+// ge:keywords track_player
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_autotrack_test.cpp
 #pragma once
