@@ -13,7 +13,8 @@
 // - LAID ON THE PICTURE (lava_air_up.wgsl) in the liquids' pass, after the surfaces and the haze
 //   that bends what stands behind them.
 // - HOW HIGH: `kAirTop` m over the melt, or under a floor or a bridge (`set_air_tops`: a grid over
-//   the pool's box, a byte a cell), so no smoke stands over what covers the lava.
+//   the pool's box, a byte a cell), so no smoke stands over what covers the lava. The heat haze
+//   is held by the same tops (render/lava_heat.hpp).
 // - A LOOK's `FumeLook` (render/liquid.hpp) is the smoke's: `density` its extinction in a plume,
 //   `scale_m` how fast it thins with height, `drift_mps` how fast it climbs, `albedo` its grey and
 //   `glow_lit` its light's gain. Nothing is kept from frame to frame, so nothing smears.
@@ -83,11 +84,13 @@ struct LavaAir {
     bool tops_new = true;
     bool wanted = false;  // this frame's
     wgpu::Buffer row, march_row, tops_buffer;
+    wgpu::Texture heat;    // the heat haze's cover (render/lava_heat.hpp); 1 x 1: open all over
+    bool heat_new = true;  // its tops have changed since it was laid
     wgpu::Texture map;
     wgpu::BindGroup map_groups[2], march_group;  // reading heat map 0 or 1
     std::vector<wgpu::BindGroup> halves;
   };
-  std::vector<Pool> pools;  // by the liquids' body index; a slime's is never made
+  std::vector<Pool> pools;  // by the liquids' body index; a slime's holds the heat cover alone
 };
 
 void create_lava_air(gpu::Device& device, gpu::PipelineSet& pipelines, LavaAir& air,
@@ -98,6 +101,10 @@ void create_lava_air_targets(gpu::Device& device, LavaAir& air, const FrameTarge
 // How high the air stands over body `index` (kAirTopStep m a unit over the melt, kAirOpen
 // for as high as it goes, 0 none), a grid over its box, x fastest; an empty span: open all over.
 void set_air_tops(LavaAir& air, int index, int nx, int nz, std::span<const uint8_t> tops);
+// Lays body `index`'s heat cover (`Pool::heat`) from its tops when they have changed; whether the
+// texture is another than before, so that what binds it is made anew.
+bool prepare_heat_cover(gpu::Device& device, LavaAir& air, int index,
+                        const std::array<double, 4>& box);
 // Body `index`'s air this frame, after prepare_lava has stepped its lake.
 void prepare_air_pool(gpu::Device& device, LavaAir& air, const Lava& lava, int index,
                       const AirPool& pool, double ahead);
