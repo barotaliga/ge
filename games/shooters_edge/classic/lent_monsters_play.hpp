@@ -90,6 +90,23 @@ inline std::string_view lent_one_of(const std::array<std::string_view, 3>& of,
   return n == 0 ? std::string_view() : of[std::min(n - 1, size_t(roll.next() * float(n)))];
 }
 
+// Every sound of a row handed to `sound`, every model that flies to `model`: what a map loads.
+template <class Sound, class Model>
+void lent_each_word(const LentMonster& k, Sound&& sound, Model&& model) {
+  const auto say = [&sound](std::string_view s) {
+    if (!s.empty()) sound(s);
+  };
+  for (const auto& set : {k.sight, k.idle, k.pain, k.death})
+    for (const std::string_view s : set) say(s);
+  say(k.gibbed);
+  for (const std::string_view s : k.cries) say(s);
+  for (const LentAttack& a : k.attacks) {
+    for (const std::string_view s : {a.start_sound, a.fire_sound, a.land_sound, a.blast_sound})
+      say(s);
+    if (!a.missile.empty()) model(a.missile);
+  }
+}
+
 // Whether attack `i` can be taken now: a clear shot, facing him within 45 degrees, in its reach.
 inline bool lent_can(const LentMonster& k, const LentSense& s, int i) {
   if (i < 0 || size_t(i) >= k.attacks.size()) return false;
@@ -98,7 +115,8 @@ inline bool lent_can(const LentMonster& k, const LentSense& s, int i) {
 }
 
 // THE DEFAULT MIND: the first attack in reach that is a blow, else one of the others at even odds,
-// a second's rest or so between them; hurt badly it hides now and then; else it closes in.
+// a second's rest or so between them; hurt badly it hides now and then; too near
+// for any attack it backs off; else it closes in.
 inline LentChoice lent_usual_mind(const LentMonster& k, const LentSense& s, LentMemory&,
                                   const LentRoll& roll) {
   LentChoice c;
@@ -126,6 +144,10 @@ inline LentChoice lent_usual_mind(const LentMonster& k, const LentSense& s, Lent
   } else if (n > 0 && roll.next() < 0.4f) {
     c.what = LentDo::aside;
     c.side = roll.next() < 0.5f ? int16_t(-1) : int16_t(1);
+  } else if (n == 0 && s.clear && !s.blocked) {  // too near for all it has: away from him
+    bool near = false;
+    for (const LentAttack& a : k.attacks) near = near || s.dist < a.nearest;
+    if (near) c.what = LentDo::back;
   }
   return c;
 }

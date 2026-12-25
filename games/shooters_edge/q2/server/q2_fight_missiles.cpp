@@ -7,6 +7,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_fight_test.cpp
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 
 namespace shooters_edge::server {
 
@@ -15,7 +16,8 @@ using namespace detail::q2_fight;
 void fight_missiles(Q2Server& s) {
   const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   for (Q2Missile& m : s.missiles) {
-    if (!m.live || gz_missile(s, m) || quake_missile(s, m) || arena_missile(s, m))
+    if (!m.live || gz_missile(s, m) || quake_missile(s, m) || arena_missile(s, m) ||
+        lent_missile(s, m))
       continue;  // theirs, by their rules
     if (s.level_time + 0.001 >= m.dies_at) {
       if (grenade(m.kind))
@@ -306,6 +308,7 @@ void fight_rows(Q2Server& s) {
     e.render_fx = kSqShotRender[static_cast<int>(m.kind)];
     e.frame = m.frame;
     e.loop = shot_loop(s, m);
+    lent_missile_row(s, m, e);
   }
 }
 

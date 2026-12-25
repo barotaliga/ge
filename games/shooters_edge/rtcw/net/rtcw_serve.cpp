@@ -241,7 +241,9 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
   if (sv::rtcw_match_asks_password(rules.set)) serve_pair(info, "g_needpass", "1");
   serve_pair(info, "gamename", "main");
   // Another game's map: a client of ours opens that game's files for it (client/remix.hpp).
-  if (rules.set.foreign) serve_pair(info, "cr_enabled", "1");
+  const bool ours = rules.set.items_look == "se";
+  if (rules.set.foreign || ours) serve_pair(info, "cr_enabled", "1");
+  if (ours) serve_pair(info, "cr_items_look", rules.set.items_look);
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }
 template <RtcwRelease R>

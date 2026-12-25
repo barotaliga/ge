@@ -162,6 +162,38 @@ TEST(the_same_calls_give_the_same_water) {
   CHECK(f[0] == f[1]);
 }
 
+// A drawer's slopes are those of the heights beside it, over the arms and the crowns as well.
+TEST(the_slopes_are_the_surfaces_own) {
+  for (const bool round : {false, true}) {
+    gw::StandingWater w = gw::make_standing(1.1, 1.2, gw::StandingSettings{}, 5);
+    w.round = round;
+    wait(w, 0.8, {someone(0.6)});
+    gw::StandingSplash s;
+    s.wide = 0.3;
+    gw::splash_standing(w, s);
+    wait(w, 0.1, {someone(0.6)});
+    std::vector<float> f;
+    gw::standing_field(w, f);
+    const auto nx = static_cast<size_t>(w.nx), ny = static_cast<size_t>(w.ny);
+    CHECK(f.size() == nx * ny * 4);
+    const auto height = [&](size_t i, size_t j) {
+      return static_cast<double>(f[(j * nx + i) * 4]);
+    };
+    double worst = 0, steepest = 0;
+    for (size_t j = 1; j + 1 < ny; ++j)
+      for (size_t i = round ? 0 : 1; i + (round ? 0 : 1) < nx; ++i) {
+        const double across =
+            (height((i + 1) % nx, j) - height((i + nx - 1) % nx, j)) / (2 * w.cell[0]);
+        const double up = (height(i, j + 1) - height(i, j - 1)) / (2 * w.cell[1]);
+        worst = std::max({worst, std::fabs(across - static_cast<double>(f[(j * nx + i) * 4 + 1])),
+                          std::fabs(up - static_cast<double>(f[(j * nx + i) * 4 + 2]))});
+        steepest = std::max(steepest, std::fabs(across));
+      }
+    CHECK(worst < 1e-4);
+    CHECK(steepest > 1);
+  }
+}
+
 TEST(a_ring_runs_on_round_a_column) {
   // Set off at one edge it is as tall as far beyond the other: the edges are one.
   gw::StandingWater w = gw::make_standing(1.8, 1.2, still(), 1);

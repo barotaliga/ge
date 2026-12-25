@@ -15,6 +15,7 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -394,6 +395,7 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
     st.angles = v.camera_angles;
     st.kick = {};
     v.scene.hand.shown = false;
+    cl::rtcw_tell_own_hand(st);
     return true;
   }
   const bool on = ran && q.ahead.predicted && !st.intermission;
@@ -418,6 +420,7 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
   hands.weapon = cl::rtcw_play_held(kRelease, hands.weapon);
   const int32_t chosen = cl::rtcw_play_held(kRelease, q.select.chosen);
   v.scene.hand.shown = !cl::rtcw_held_hidden(hands, {.chosen = chosen});
+  cl::rtcw_tell_own_hand(st);
   return on;
 }
 

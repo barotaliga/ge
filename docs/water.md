@@ -500,7 +500,8 @@ body of `WaterWorld`: nobody floats or swims in it, and it pushes nobody.
   ring.
 - **Round** (`StandingWater::round`): the sheet's left and right edges are one, so rings, arms, crowns and
   drops run on over the seam; a column's water.
-- `standing_field` gives a drawer height, slopes and lean a cell; `render/portal_water.hpp` draws it
+- `standing_field` (`standing_field.cpp`) gives a drawer height, slopes and lean a cell, the arms and crowns
+  from tables made once a frame (`docs/perf.md` § A teleporter's water on the processor); `render/portal_water.hpp` draws it
   (`docs/rendering.md` § Portal water).
 
 ## Drawn (`engine/render/water*`, M24g–M24i)

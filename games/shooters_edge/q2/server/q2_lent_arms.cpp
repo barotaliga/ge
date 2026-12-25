@@ -313,7 +313,6 @@ void lent_arms_precache(Q2Server& s) {
 namespace {
 
 constexpr int32_t kFireStops = sh::kSqSolid | sh::kSqWindow;
-constexpr int kMonsters = 1000;  // a map entity's number among the bodies the fire holds
 
 sh::Vec3f eye_of(const Q2Player& p) {
   return fight::unpack(p.move.origin) + sh::Vec3f{0, 0, p.view_height};
@@ -435,31 +434,52 @@ void cut(Q2Server& s, int slot) {
   monster_noise(s, slot, l.end, true);
 }
 
+// The fire the players throw with weapon `w`.
 void flames(Q2Server& s, const LentArm& a, int w) {
+  LentFlames how;
+  how.nozzle = [&](int32_t holder, sh::Vec3f& at_nozzle, sh::Vec3f& way) {
+    const Q2Player& p = s.players[holder];
+    if (!fight::fightable(s, holder) || under(p)) return false;
+    const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
+    const sh::Vec3f eye = eye_of(p);
+    way = ax.forward;
+    at_nozzle = eye + ax.forward * kLentNozzleAhead + ax.right * kLentNozzleBeside -
+                ax.up * kLentNozzleBelow;
+    if (map_trace(s, eye, {}, {}, at_nozzle, kFireStops).fraction < 1) at_nozzle = eye;
+    return true;
+  };
+  how.harm = [&](int32_t body, int32_t by, int points) {
+    points *= fight_multiplier(s, s.players[by]);
+    if (body >= kLentFireMonsters)
+      map_damage(s, body - kLentFireMonsters, by, points);
+    else
+      fight::hurt(s, body, by, {}, points, 0, false, w);
+  };
+  lent_flames(s, s.lent_flames, a, how);
+}
+
+}  // namespace
+
+void lent_flames(Q2Server& s, LentFire& fire, const LentArm& arm, const LentFlames& how) {
   std::vector<FireBody> bodies;
   for (int i = 0; i < sh::kMaxClients; i++)
     if (fight::fightable(s, i))
       bodies.push_back({i, fight::centre_of(s.players[i]), s.players[i].water_level > 1});
-  if (!s.lent_flames.stream.jets.empty() || !s.lent_flames.scorched.empty())
+  if (!fire.stream.jets.empty() || !fire.scorched.empty())
     for (size_t e = 0; e < s.entities.size(); e++) {
       const Q2Entity& m = s.entities[e];
       if (m.gone || m.health <= 0 || monster_index(s, static_cast<int>(e)) < 0) continue;
       const sh::Vec3f middle = m.origin + (m.mins + m.maxs) * 0.5f;
       const bool wet = (map_contents(s, middle) & sh::kSqWater) != 0;
-      bodies.push_back({kMonsters + static_cast<int>(e), middle, wet});
+      bodies.push_back({kLentFireMonsters + static_cast<int>(e), middle, wet});
     }
   lent_fire_step(
-      s.lent_flames, a, s.level_time,
+      fire, arm, s.level_time,
       [&](int32_t holder, sh::Vec3f& at_nozzle, sh::Vec3f& way) {
-        const Q2Player& p = s.players[holder];
-        if (!fight::fightable(s, holder) || under(p)) return false;
-        const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-        const sh::Vec3f eye = eye_of(p);
-        way = ax.forward;
-        at_nozzle = eye + ax.forward * kLentNozzleAhead + ax.right * kLentNozzleBeside -
-                    ax.up * kLentNozzleBelow;
-        if (map_trace(s, eye, {}, {}, at_nozzle, kFireStops).fraction < 1) at_nozzle = eye;
-        fight::line_effect(s, "ge_flame", at_nozzle, at_nozzle + way * a.reach, holder + 1);
+        if (!how.nozzle(holder, at_nozzle, way)) return false;
+        const int row =
+            holder >= kLentFireMonsters ? map_row(holder - kLentFireMonsters) : holder + 1;
+        fight::line_effect(s, "ge_flame", at_nozzle, at_nozzle + way * arm.reach, row);
         return true;
       },
       [&](int32_t, sh::Vec3f from, sh::Vec3f to, float box) {
@@ -474,17 +494,8 @@ void flames(Q2Server& s, const LentArm& a, int w) {
       [&](sh::Vec3f from, const FireBody& b) {
         return map_trace(s, from, {}, {}, b.middle, kFireStops).fraction >= 1;
       },
-      [&](int32_t body, int32_t by, int points) {
-        points *= fight_multiplier(s, s.players[by]);
-        if (body >= kMonsters)
-          map_damage(s, body - kMonsters, by, points);
-        else
-          fight::hurt(s, body, by, {}, points, 0, false, w);
-      },
-      [&](const FireBody& b) { fight::effect(s, "ge_burning", b.middle); });
+      how.harm, [&](const FireBody& b) { fight::effect(s, "ge_burning", b.middle); });
 }
-
-}  // namespace
 
 void lent_arms_frame(Q2Server& s) {
   if (s.lent == nullptr) return;

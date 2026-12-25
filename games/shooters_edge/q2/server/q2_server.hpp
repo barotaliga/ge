@@ -75,6 +75,7 @@
 #include "shooter/midair.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
+#include "shooters_edge/classic/lent_monsters_play.hpp"
 #include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
@@ -223,7 +224,12 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   bool waiting = false;     // hidden until used
   bool dead = false;
   bool falling = false;  // dead and not lying yet: it keeps the box it stood in
-  std::string item;      // dropped at death
+  // One another game lends (q2_lent_monsters.hpp): its think, the place it hides at, and whether
+  // it is up (0), lying to rise again (1) or getting up (2).
+  gc::LentLife lent;
+  sh::Vec3f lent_spot;
+  int lent_down = 0;
+  std::string item;  // dropped at death
   // The full game's (q2-monsters-full.md):
   int loops = 0;       // the attack's loops after its first
   bool aimed = false;  // a rail's aim taken, at `aim_at`
@@ -573,8 +579,15 @@ struct Q2Missile {
   // A sphere's (q2_gz_spheres.cpp): the angles it is drawn at, and where its hunter last saw its
   // prey.
   sh::Vec3f facing, last_seen;
+  // A lent monster's (q2_lent_monsters.hpp): which of its row's attacks threw it (-1: no such).
+  int lent = -1;
   // A tesla's (q2_gz_weapons.cpp): what harm it takes before it bursts (30, 20 in deathmatch).
   int health = 0;
+};
+// The fire the lent monsters of one kind throw with one of their attacks (q2_lent_monsters.hpp).
+struct Q2MonsterFire {
+  int kind = 0, attack = 0;
+  LentFire fire;
 };
 inline constexpr int kQ2Missiles = 64;  // the rows the world keeps for shots in flight
 
@@ -761,6 +774,7 @@ struct Q2Server : RulesCommon {
   // a lent flamethrower. Read as a map starts.
   const SqLent* lent = nullptr;
   LentFire lent_flames;
+  std::vector<Q2MonsterFire> monster_fires;  // and the monsters'
   // The bar's picture of each item by its number (q2_bar.hpp), as an index of `world.images`: what
   // the rules wear, or the item's own. Filled as a map starts.
   std::vector<int16_t> item_images;

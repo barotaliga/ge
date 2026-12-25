@@ -15,6 +15,7 @@
 
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monster_ai.hpp"
 #include "shooters_edge/q2/server/q2_monster_pain.hpp"
@@ -32,7 +33,8 @@ using namespace gc::roster;
 namespace {
 
 int kind_of(const Q2Server& s, std::string_view classname) {
-  return kind_named(classname, s.opt.pack);
+  const int lent = lent_kind_named(classname);
+  return lent >= 0 ? lent : kind_named(classname, s.opt.pack);
 }
 
 bool deathmatch(const Q2Server& s) { return s.cvars.find("deathmatch")->on(); }
@@ -52,72 +54,77 @@ void monster_precache(Q2Server& s) {
   };
   const bool steps_on = s.cvars.find("g_monsterfootsteps")->integer() != 0;
   const auto add_kind = [&](int k) {
-    for (const char* name : {kKinds[k].sight, kKinds[k].pain, kKinds[k].death}) add_sound(name);
-    if (kKinds[k].sight != nullptr && std::string_view(kKinds[k].sight) == "soldier/solsght1.wav")
+    for (const char* name : {monster_kind(k).sight, monster_kind(k).pain, monster_kind(k).death})
+      add_sound(name);
+    if (monster_kind(k).sight != nullptr &&
+        std::string_view(monster_kind(k).sight) == "soldier/solsght1.wav")
       add_sound("soldier/solsrch1.wav");  // the soldiers' other sight call
-    if (std::string_view(kKinds[k].classname) == "misc_insane") {
+    if (std::string_view(monster_kind(k).classname) == "misc_insane") {
       for (const char* name : kInsaneDeaths) add_sound(name);
       for (const char* name : kInsanePains) add_sound(name);
     }
-    for (const char* name : {kKinds[k].idle, kKinds[k].loop, kKinds[k].search[0],
-                             kKinds[k].search[1], kKinds[k].search[2]})
+    for (const char* name : {monster_kind(k).idle, monster_kind(k).loop, monster_kind(k).search[0],
+                             monster_kind(k).search[1], monster_kind(k).search[2]})
       add_sound(name);
-    for (const char* name : kKinds[k].sounds) add_sound(name);
-    for (const Attack& a : kKinds[k].missile) add_sound(a.cry);
-    for (const char* name : kKinds[k].chant) add_sound(name);
-    for (const char* name : monster_step_sounds(kKinds[k].classname, steps_on)) add_sound(name);
+    for (const char* name : monster_kind(k).sounds) add_sound(name);
+    for (const Attack& a : monster_kind(k).missile) add_sound(a.cry);
+    for (const char* name : monster_kind(k).chant) add_sound(name);
+    for (const char* name : monster_step_sounds(monster_kind(k).classname, steps_on))
+      add_sound(name);
     const auto add_to = [](void* to, const char* name) {
       std::vector<std::string>& list = *static_cast<std::vector<std::string>*>(to);
       if (std::find(list.begin(), list.end(), name) == list.end()) list.emplace_back(name);
     };
-    monster_cue_sounds(looks_like(kKinds[k]), add_to, &s.sounds);
-    monster_pain_sounds(pain_class(kKinds[k]), add_to, &s.sounds);
-    const std::string_view name = kKinds[k].classname;
+    monster_cue_sounds(looks_like(monster_kind(k)), add_to, &s.sounds);
+    monster_pain_sounds(pain_class(monster_kind(k)), add_to, &s.sounds);
+    const std::string_view name = monster_kind(k).classname;
     if (name == "monster_infantry" || name == "monster_mutant") add_sound("infantry/inflies1.wav");
     if (name == "monster_jorg") add_sound("boss3/w_loop.wav");
     if (name == "monster_makron") add_sound("makron/spine.wav");
-    return model(kKinds[k].model);
+    lent_precache(s, k);
+    return model(monster_kind(k).model);
   };
   for (Q2Entity& e : s.entities) {
     const int k = kind_of(s, e.classname);
-    if (k < 0 || e.gone || (deathmatch(s) && !kKinds[k].keep)) continue;
+    if (k < 0 || e.gone || (deathmatch(s) && !monster_kind(k).keep)) continue;
     e.modelindex = add_kind(k);
-    if (kKinds[k].medic && !kKinds[k].repairs)
+    if (monster_kind(k).medic && !monster_kind(k).repairs)
       for (const char* name : {"medic/medatck2.wav", "medic/medatck4.wav",
                                "medic_commander/medatck2c.wav", "medic_commander/medatck4a.wav"})
-        if (kKinds[k].pack == gc::Q2Pack::ground_zero ||
+        if (monster_kind(k).pack == gc::Q2Pack::ground_zero ||
             std::string_view(name).starts_with("medic/"))
           add_sound(name);
-    if (kKinds[k].end == End::launch) add_kind(kind_of(s, "monster_makron"));
-    if (kKinds[k].classname == std::string_view("monster_medic_commander")) {  // its guards
+    if (monster_kind(k).end == End::launch) add_kind(kind_of(s, "monster_makron"));
+    if (monster_kind(k).classname == std::string_view("monster_medic_commander")) {  // its guards
       for (const char* name : monster_ai::kCommanderGroup)
         if (kind_of(s, name) >= 0) add_kind(kind_of(s, name));
       model(monster_ai::kSpawnGrow);
       model("models/items/spawngro/tris.md2");
       add_sound("medic_commander/monsterspawn1.wav");
     }
-    if (kKinds[k].classname == std::string_view("monster_turret")) {  // its guns' and its debris
+    if (monster_kind(k).classname ==
+        std::string_view("monster_turret")) {  // its guns' and its debris
       for (const char* name : {"soldier/solatck2.wav", "misc/lasfly.wav", "infantry/infatck1.wav",
                                "chick/chkatck2.wav", "weapons/rockfly.wav", "world/dr_short.wav"})
         add_sound(name);
       model("models/objects/debris1/tris.md2");
       model("models/monsters/turretbase/tris.md2");
     }
-    if (monster_ai::gz_boss(kKinds[k].classname)) {  // its brood, its grows, gibs and sounds
-      const monster_ai::BossContent c = monster_ai::gz_boss_content(kKinds[k].classname);
+    if (monster_ai::gz_boss(monster_kind(k).classname)) {  // its brood, its grows, gibs and sounds
+      const monster_ai::BossContent c = monster_ai::gz_boss_content(monster_kind(k).classname);
       for (const char* name : c.kinds)
         if (name != nullptr && kind_of(s, name) >= 0) add_kind(kind_of(s, name));
       for (const char* name : c.models)
         if (name != nullptr) model(name);
       for (const char* name : c.sounds) add_sound(name);
     }
-    if (kKinds[k].prop && kKinds[k].keep)
+    if (monster_kind(k).prop && monster_kind(k).keep)
       for (const char* name : {"tank/pain.wav", "tank/thud.wav"}) add_sound(name);
   }
   for (const Q2Entity& e : s.entities) {  // what the spawners make
     if (e.classname != "target_spawner" || e.gone) continue;
     const int k = kind_of(s, e.target);
-    if (k >= 0 && !(deathmatch(s) && !kKinds[k].keep)) add_kind(k);
+    if (k >= 0 && !(deathmatch(s) && !monster_kind(k).keep)) add_kind(k);
   }
 }
 
@@ -193,7 +200,7 @@ bool beams_of(const Kind& k) {
 
 void beams_spawn(Q2Server& s) {
   for (Q2Monster& m : s.monsters) {
-    if (!beams_of(kKinds[m.kind])) continue;
+    if (!beams_of(monster_kind(m.kind))) continue;
     m.beam = static_cast<int>(s.entities.size());
     for (int i = 0; i < 2; i++) {
       Q2Entity b;
@@ -266,8 +273,8 @@ void monster_rows(Q2Server& s) {
     r.modelindex = e.modelindex;
     r.loop = 0;  // the loop it carries (a flier's engine), till it is thrown apart
     // Jorg's guns whirr while they fire; flies buzz round a corpse.
-    const char* loop = kKinds[m.kind].loop;
-    if (kKinds[m.kind].classname == std::string_view("monster_jorg") &&
+    const char* loop = monster_kind(m.kind).loop;
+    if (monster_kind(m.kind).classname == std::string_view("monster_jorg") &&
         m.pose.act == gc::SqMonsterPose::Act::attack && m.pose.span.first == 0 &&
         m.pose.frame <= 13 && !m.dead)
       loop = "boss3/w_loop.wav";
@@ -297,7 +304,7 @@ void monster_rows(Q2Server& s) {
       if (at != s.sounds.end()) r.loop = static_cast<int>(at - s.sounds.begin());
     }
     // The damaged skin below half health; a prisoner one of three by his body (none on a cross).
-    const Kind& k = kKinds[m.kind];
+    const Kind& k = monster_kind(m.kind);
     const bool hurt = e.health < e.max_health / 2;
     r.skin = hurt && k.hurt_skin >= 0 ? k.hurt_skin : k.skin + (hurt ? 1 : 0);
     if (k.heals)  // the gekk: its second skin below half, its third below a quarter and dead
@@ -307,14 +314,15 @@ void monster_rows(Q2Server& s) {
       r.effects |= kSqColourShellEffect;
       r.render_fx = kSqShieldShellRender;
     }
-    if (kKinds[m.kind].classname == std::string_view("misc_insane"))
+    if (monster_kind(m.kind).classname == std::string_view("misc_insane"))
       r.skin = (e.spawnflags & 8) != 0 ? 0 : int((uint32_t(m.entity) * 2654435761u >> 16) % 3u);
     // The commander's body slumps from frame 1 to 24, a frame every 0.1 s from 0.1 s after a use.
-    if (kKinds[m.kind].prop && m.used_at >= 0)
+    if (monster_kind(m.kind).prop && m.used_at >= 0)
       r.frame = std::clamp(static_cast<int>((s.level_time - m.used_at) / 0.1), 0, 24);
-    else if (gc::sq_monster_poses(looks_like(kKinds[m.kind])) != nullptr)
+    else if (gc::sq_monster_poses(looks_like(monster_kind(m.kind))) != nullptr || lent_kind(m.kind))
       r.frame = m.pose.frame;
-    monster_ai::gz_row(s, m, r);  // Ground Zero's grow before a guard comes
+    if (lent_kind(m.kind)) r.skin = 0;  // it wears its row's
+    monster_ai::gz_row(s, m, r);        // Ground Zero's grow before a guard comes
   }
 }
 

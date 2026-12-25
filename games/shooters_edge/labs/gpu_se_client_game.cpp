@@ -64,6 +64,7 @@
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/gpu_se_client.hpp"
+#include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/labs/view_spans.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
@@ -80,6 +81,7 @@
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
@@ -258,6 +260,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     }
   }
   if (!shooters_edge::labs::stage_asked(lab, files)) return;
+  // A game's monsters lent by its module, or the sample's rows when it lends none: known before
+  // the program is made, which takes them in.
+  if (lab.arg("remix-game") == "rtcw" && shooters_edge::server::lent_monsters("rtcw") == nullptr)
+    shooters_edge::server::lend_monsters("rtcw", &shooters_edge::labs::kSampleLentMonsters);
   // `--progs`: a program of our own by name (campaign), or
   // `pack` for the packs' own progs.dat; else the arena variant.
   if (lab.arg("progs") == "pack") {

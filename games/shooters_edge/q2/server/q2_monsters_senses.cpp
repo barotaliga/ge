@@ -6,6 +6,7 @@
 // ge:keywords q2 monsters find-target monster-step foe range sight in-dark notice
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
 namespace shooters_edge::server {
@@ -15,7 +16,8 @@ using namespace monster_ai;
 namespace monster_ai {
 
 int kind_of(const Q2Server& s, std::string_view classname) {
-  return gc::roster::kind_named(classname, s.opt.pack);
+  const int lent = lent_kind_named(classname);
+  return lent >= 0 ? lent : gc::roster::kind_named(classname, s.opt.pack);
 }
 
 bool deathmatch(const Q2Server& s) { return s.cvars.find("deathmatch")->on(); }
@@ -44,7 +46,7 @@ void sound(Q2Server& s, int e, const char* sample, float reach) {
 }
 
 sh::Vec3f eye(const Q2Entity& e, const Kind& k) {
-  return e.origin + sh::Vec3f{0, 0, k.swims ? 10.0f : 25.0f};  // a swimmer's 10, else 25
+  return e.origin + sh::Vec3f{0, 0, k.eye > 0 ? k.eye : k.swims ? 10.0f : 25.0f};
 }
 sh::Vec3f player_eye(const Q2Player& p) {
   return unpack(p.move.origin) + sh::Vec3f{0, 0, p.view_height};
@@ -95,7 +97,7 @@ sh::Vec3f foe_eye(const Q2Server& s, int foe) {
   if (foe >= 0) return player_eye(s.players[foe]);
   const Q2Monster* o = foe_monster(s, foe);
   if (o == nullptr && foe_missile(foe) >= 0) return gz_tesla_at(s, foe_missile(foe), 10);
-  return o != nullptr ? eye(s.entities[size_t(o->entity)], kKinds[o->kind])
+  return o != nullptr ? eye(s.entities[size_t(o->entity)], monster_kind(o->kind))
                       : gz_anger_at(s, foe_entity(foe));
 }
 // The foe's box about its origin.
@@ -135,7 +137,7 @@ float yaw_to(sh::Vec3f d) {
   return y < 0 ? y + 360 : y;
 }
 
-const Kind& kind(const Q2Monster& m) { return kKinds[m.kind]; }
+const Kind& kind(const Q2Monster& m) { return monster_kind(m.kind); }
 bool named(const Q2Monster& m, std::string_view classname) {
   return kind(m).classname == classname;
 }
@@ -146,7 +148,7 @@ void gib_monster(Q2Server& s, const Q2Monster& m, int damage) {
   const Q2Entity& e = s.entities[size_t(m.entity)];
   fight_gib(s, map_row(m.entity), e.origin,
             {e.origin + e.mins, e.origin + e.maxs, m.velocity, damage,
-             sq_gib_set(looks_like(kKinds[m.kind]))});
+             sq_gib_set(looks_like(monster_kind(m.kind)))});
 }
 bool afloat(const Kind& k) { return k.flies || k.swims; }
 
@@ -322,7 +324,12 @@ void fall(Q2Server& s, Q2Monster& m) {
     return;
   }
   if (m.leaping && !m.struck && t.fraction < 1 && t.entity >= 1 && t.entity <= sh::kMaxClients &&
-      sh::length(m.velocity) > 400) {  // the leap lands on someone
+      sh::length(m.velocity) > (lent_kind(m.kind) ? 200.0f : 400.0f)) {  // it lands on someone
+    if (lent_kind(m.kind)) {
+      m.struck = true;
+      lent_lands(s, m, t.entity - 1);
+      return;
+    }
     const Attack& a = k.missile[0];
     const int dmg = a.damage + static_cast<int>(random01(s) * (a.damage_max - a.damage + 1));
     const FightBlowFrom by(s, m.entity);
@@ -334,8 +341,8 @@ void fall(Q2Server& s, Q2Monster& m) {
   // from 80): it drops off him as if landed, rather than hanging there for good. (Quake II's own
   // leapers keep their landing; the Reckoning's gekk can lodge the same way,
   // se-reckoning-monsters.)
-  const bool lodged = m.leaping && q1_mind::runs(k.model) && t.fraction <= 0 && t.entity >= 1 &&
-                      t.entity <= sh::kMaxClients;
+  const bool lodged = m.leaping && (q1_mind::runs(k.model) || lent_kind(m.kind)) &&
+                      t.fraction <= 0 && t.entity >= 1 && t.entity <= sh::kMaxClients;
   if ((t.fraction < 1 && t.normal.z * sky > 0.7f) || lodged) {
     m.on_ground = true;
     m.velocity = {};
@@ -395,9 +402,11 @@ void found(Q2Server& s, Q2Monster& m, int foe, bool saw) {
   m.lost = m.on_trail = false;
   m.trail_time = s.level_time;
   m.search_time = 0;
+  lent_wakes(s, m, saw);
   if (saw) {
     s.sight_entity = m.entity;
     s.sight_frame = s.frame_number;
+    if (lent_kind(m.kind)) return;  // its cry was its own
     const bool soldier_kind =
         kind(m).sight != nullptr && std::string_view(kind(m).sight) == "soldier/solsght1.wav";
     sound(s, m.entity, soldier_kind && random01(s) < 0.5 ? "soldier/solsrch1.wav" : kind(m).sight);
@@ -470,7 +479,8 @@ void notice(Q2Server& s, Q2Monster& m) {
   // 2. a player's noise heard (hearable, through open doors; an ambusher must see where), within
   // 1000; 3. his shot's impact, by one with no enemy and no ambush. It goes to where it was.
   const Q2Entity& e = body(s, m);
-  bool heard = q1_mind::runs(kind(m).model);  // one of Quake's hears nothing
+  // One of Quake's hears nothing, nor does a lent one: its own rule knows of his shots.
+  bool heard = q1_mind::runs(kind(m).model) || lent_kind(m.kind);
   for (int pass = 0; pass < 2 && !heard; pass++) {
     if (pass == 1 && !gc::q2_mind::hears_impact(m.ambush, m.enemy != -1)) break;
     for (int i = 0; i < sh::kMaxClients; i++) {
@@ -495,6 +505,10 @@ void notice(Q2Server& s, Q2Monster& m) {
   }
   // 4. the frame's player in turn, seen (not in the dark).
   const int slot = s.sight_client;
+  if (lent_kind(m.kind)) {  // by its own game's rule
+    if (targetable(s, slot) && lent_notices(s, m, slot)) found(s, m, slot, true);
+    return;
+  }
   if (targetable(s, slot) && sees(s, m, slot) &&
       (q1_mind::runs(kind(m).model) || !in_dark(s, slot)))
     found(s, m, slot, true);  // (Quake's see him in the dark too)
