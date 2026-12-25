@@ -13,6 +13,10 @@
 //
 // Run: `make lab LAB=se-q2-deaths ARGS="--game=<folder> --kinds=soldier,infantry"`.
 //
+// `--remix=<folder> --remix-game=rtcw --map=<map> --kinds=ai_soldier` films another game's monsters
+// lent to Quake II's rules (`cr_monsters`; the sample's rows, labs/lent_monsters_sample.hpp, when
+// its module lends none), and `--alive=<s>` how it hunts him that long before the shot.
+//
 // ge:summary Lab: Quake II's monsters shot dead, the dying animation filmed beside the fallen body
 // ge:keywords se-q2-deaths ragdoll v_ragdoll fallen-body death quake2 monster gif side-view
 // ge:skill shooter labs assets
@@ -41,10 +45,12 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/fallen_notes.hpp"
+#include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -52,6 +58,7 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace {
 
@@ -65,7 +72,6 @@ namespace es = ge::lab::explosion_scene;
 constexpr int kLooks = 2;
 const char* const kLookNames[kLooks] = {"animated", "fallen"};
 constexpr double kTic = 0.013;
-constexpr double kKillAtS = 0.4;  // after the staging: the shot that kills it
 
 struct Kind {
   const char* name;
@@ -99,7 +105,9 @@ struct Setup {
   int run = -1;      // `--run`: which of its deaths a monster dies (-1: the game's pick)
   double again = 0;  // `--again`: s after the kill its body is shot apart (0: left alone)
   uint32_t w = 400, h = 250;
-  std::string map;  // --map, over each kind's own
+  std::string map;                        // --map, over each kind's own
+  const cl::RemixFiles* remix = nullptr;  // --remix: the game whose monsters stand on it
+  double kill_at = 0.4;                   // --alive: after the staging, the shot that kills it
 };
 
 struct Staged {
@@ -184,7 +192,9 @@ void hold(Staged& g, bool before) {
 bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_name, Staged& g,
            bool quiet) {
   std::string error;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, map_name, error);
+  std::unique_ptr<cl::LoadedMap> map =
+      s.remix != nullptr ? cl::load_remixed_map(*s.files, map_name, s.remix, error)
+                         : cl::load_named_map(*s.files, map_name, error);
   cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0"};
   if (k.classname[0] == 0)  // a player's body: a sebot companion joins over the network
@@ -322,9 +332,10 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   std::string error;
   cl::WorldDrawPtr drawn[kLooks];
   for (int v = 0; v < kLooks; ++v) {
-    drawn[v] = cl::create_world_draw(*s.device, *s.files, *g.l.map, s.w, s.h,
-                                     wgpu::TextureFormat::RGBA8Unorm, s.looks[v], {}, error,
-                                     {g.l.server->models, {}, {}}, *s.adapter);
+    drawn[v] =
+        cl::create_world_draw(*s.device, s.remix != nullptr ? s.remix->files : *s.files, *g.l.map,
+                              s.w, s.h, wgpu::TextureFormat::RGBA8Unorm, s.looks[v], {}, error,
+                              {g.l.server->models, {}, {}}, *s.adapter);
     if (!drawn[v]) {
       lab.note("se-q2-deaths: no pictures: " + error);
       cl::listen_stop(g.l);
@@ -341,8 +352,9 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   cmd.msec = 13;
   cmd.angles = {g.pitch, g.yaw, 0};
   ge::camera::Pose cam;
-  const int kill_at = int(kKillAtS / kTic);
-  const int start = kill_at - int(0.2 / kTic);
+  const int kill_at = int(s.kill_at / kTic);
+  const double lead_s = std::max(0.2, s.kill_at - 0.4);  // filmed before the shot
+  const int start = kill_at - int(lead_s / kTic);
   const int end = kill_at + int(s.seconds / kTic);
   double t = 0, next_draw = -1;
   std::vector<gl::Picture> gif;
@@ -393,13 +405,13 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   std::vector<gl::Picture> sheet;
   std::vector<std::string> names;
   const size_t n = moments.size();
-  const auto lead = size_t(0.2 * 25);
-  for (const size_t after : {size_t(0), size_t(8), size_t(20), size_t(50)}) {
-    const size_t i = std::min(n - 1, lead + after);
+  const auto lead = size_t(lead_s * 25);
+  for (const size_t at : {lead / 2, lead, lead + 8, lead + 20, lead + 50}) {
+    const size_t i = std::min(n - 1, at);
     for (int v = 0; v < kLooks; ++v) {
       sheet.push_back(moments[i][size_t(v)]);
       names.push_back(std::string(kLookNames[v]) + "  " +
-                      ge::core::num::to_fixed(double(i) / 25 - 0.2, 2) + " s");
+                      ge::core::num::to_fixed(double(i) / 25 - lead_s, 2) + " s");
     }
   }
   lab.shot({std::string(k.name) + ".sheet",
@@ -448,8 +460,27 @@ void run(gl::Lab& lab) {
     s.w = static_cast<uint32_t>(size[0]);
     s.h = static_cast<uint32_t>(size[1]);
   }
+  s.kill_at = std::max(0.4, lab.arg_num("alive"));
+  cl::RemixFiles remix;
+  const std::string other = lab.arg("remix-game");
+  if (!lab.arg("remix").empty()) {
+    if (other == "rtcw" && sv::lent_monsters(other) == nullptr)
+      sv::lend_monsters(other, &shooters_edge::labs::kSampleLentMonsters);
+    cl::RemixState state;
+    state.on = true;
+    state.other = other;
+    state.other_basedir = lab.arg("remix");
+    if (!cl::open_remix(remix, state, "q2", lab.arg("game"), std::string(content.base_dir),
+                        error)) {
+      lab.fail("se-q2-deaths: " + error, "Pass --remix=<that game's folder>. Skill: shooter.");
+      return;
+    }
+    remix.monsters = other;
+    s.remix = &remix;
+  }
   for (int v = 0; v < kLooks; ++v) {
     s.looks[v].classic = false;
+    s.looks[v].living = 0;  // the lamps' own light takes minutes to work out in software
     s.looks[v].ce.ragdolls = v == 1;
   }
   const std::string list = lab.arg("kinds");
@@ -460,6 +491,10 @@ void run(gl::Lab& lab) {
     const Kind* k = nullptr;
     for (const Kind& c : kKinds)
       if (name == c.name) k = &c;
+    std::string lent = "lent/";
+    lent.append(other).append("/").append(name);
+    const Kind of_theirs{name.c_str(), lent.c_str(), s.map.c_str()};
+    if (k == nullptr && s.remix != nullptr) k = &of_theirs;
     if (k == nullptr) {
       lab.note("se-q2-deaths: no kind " + name +
                " (soldier, infantry, gunner, berserker, parasite, gladiator, player)");
@@ -484,6 +519,11 @@ const gl::LabSpec kSpec{
         {"kinds", "soldier,infantry",
          "with --game: the monsters by name (soldier, infantry, gunner, berserker, parasite, "
          "gladiator) and player (a companion seated by addbot, shot where it stands)"},
+        {"remix", "", "with --game: another game's folder, its monsters on the map (cr_monsters)"},
+        {"remix-game", "rtcw",
+         "with --remix: that game's id; --kinds then takes its names (ai_soldier) and --map is "
+         "needed"},
+        {"alive", "0.4", "seconds the monster is left alive before the shot, filmed too"},
         {"range", "192", "units from the monster the player stands"},
         {"seconds", "2.5", "seconds filmed after the shot"},
         {"run", "-1",

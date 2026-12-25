@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **The remix's menu, crosshair and Quake III Arena extras in Return to Castle Wolfenstein, and its menu and crosshairs in the Quake games**: every `cr_` setting but the monsters' works in both directions
 Exit: `cr_menu` and `cr_crosshair` name any of the four games in any of the four, each seen in the window; `cr_awards`, `cr_hurt` and `cr_hitsound` act in a match of Return to Castle Wolfenstein's
 Labs: `se-remix`
@@ -17,12 +17,13 @@ the wrong ones.
 turned `cr_menu`, `cr_crosshair`, `cr_hurt` and `cr_hitsound` off with the rest; now those four stay on
 (`ServerRemix::of`), and the level is still read as the server's own (`level_remixed`).
 
-**The crosshair** names all four games too. Seen in Quake and Quake II with each other game's marks.
+**The crosshair** names all four games too. Seen in Quake, Quake II and Return to Castle Wolfenstein with other games' marks.
 
-**Left, in `rtcw/client/`:**
-
-- its screens draw their own mark though the borrowed ones reach them (`ClassicPictures::crosshair`);
-- its `voice_standing` tells neither wounds (`hurts`, or `blows` with their cost and way) nor what the awards are
-  judged by (`melee`, `precise`, `precise_rounds`); whether it tells `hits` is not known.
+**In Return to Castle Wolfenstein** (`rtcw/client/`): the match's and the campaign's screens draw the borrowed mark at
+its own size, tinted as their own marks are; the knife's dot, the scopes and the cross over a friend stay. Its
+snapshots are counted into blows, hits and kills (`rtcw_own_fight.hpp`) and told by `voice_standing`. Medals are judged
+by the enemies put down, since a match gives points for objectives too. The campaign has no medals, and its server
+tells no harm dealt, so there only bullets that strike a body beep. Seen in a hosted match: the mark, the blood; the
+medals are held by a test, the beep was not listened to.
 
 `cr_bots q3` stays out: this game's matches have bots of their own, and the setting's help says so.

@@ -14,6 +14,9 @@
 namespace shooters_edge::hud {
 
 RtcwTint rtcw_crosshair_health(const ge::classic::RtcwPlayerState& ps, float alpha);
+// Another game's mark in the middle, in its own colours lit by `tint`. It stands still, at its own
+// size times the player's `crosshair_size`. False when none is lent.
+bool rtcw_put_lent_mark(const RtcwHudInput& in, const RtcwTint& tint, RtcwHudOps& out);
 // The board of the scope `weapon` is; false when it has none.
 bool rtcw_put_scope(const RtcwHudInput& in, int32_t weapon, RtcwHudOps& out);
 void rtcw_put_binoculars(RtcwHudOps& out);

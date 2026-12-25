@@ -228,6 +228,7 @@ void rtcw_campaign_powers_begin(const RtcwThinker& t) {
   using C = gc::RtcwCastCharacter;
   constexpr int32_t kAfterSwingMs = 6000, kAfterSpiritsMs = 12000;
   t.ps().entity_flags &= ~(kRtcwFlagPower | kRtcwFlagPowerThree);
+  if (t.c.guests[t.at()].guest != 0) return;  // its frame is the guest's
   const auto lately = [&](int32_t weapon, int32_t ms) {
     const int32_t at = t.arms().fired_at[static_cast<size_t>(weapon)];
     return at > 0 && at > t.now() - ms;
