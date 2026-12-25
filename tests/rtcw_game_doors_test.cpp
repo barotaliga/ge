@@ -108,6 +108,19 @@ TEST(rtcw_door_team_moves_as_one_led_by_the_lowest_number) {
   CHECK(!opens(h.doors, h.ents.data(), 3, kNowhere, 0, 10));
 }
 
+TEST(rtcw_door_team_takes_its_sliding_parts_name_and_leaves_a_swinging_ones) {
+  for (const bool swings : {false, true}) {
+    const char* kind = swings ? "func_door_rotating" : "func_door";
+    Hall h;
+    h.door(3, {{"classname", kind}, {"team", "gate"}}, {0, 0, 0}, {8, 64, 96});
+    h.door(5, {{"classname", kind}, {"team", "gate"}, {"targetname", "g"}}, {0, 64, 0},
+           {8, 128, 96});
+    h.finish();
+    CHECK(sv::rtcw_door_of(h.doors, 3)->name == "g");
+    CHECK(sv::rtcw_door_of(h.doors, 5)->name == (swings ? "g" : ""));
+  }
+}
+
 TEST(rtcw_door_named_by_a_trigger_is_locked_and_one_named_by_an_ai_door_is_not) {
   Hall h;
   h.door(1, {{"classname", "func_door"}, {"targetname", "d1"}}, {0, 0, 0}, {64, 8, 96});

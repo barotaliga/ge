@@ -43,8 +43,22 @@ factory (1), trainyard (1), swf (0), norway (8), xlabs (13), dam (4), village2 (
 castle (0) and dig (4); Quake II's in the same levels: 0, 0, 0, 0, 0, 2, 2, 0, 1, 0, 0, 0, 0, 6, 0, 0, 1, 1,
 0 and 1. On the hardest, crypt1 takes 1 with Quake's and 9 with Quake II's (8 with this game's own), and crypt2
 11 with Quake II's. Those crypts chose the undead's stand-ins: a parasite for each zombie and a
-berserker for each warrior had the player die 600 times and never get through. Forest, rocket, baseout and
-assault are not among these runs.
+berserker for each warrior had the player die 600 times and never get through.
+
+**The four levels the tester had no steps for** are in his table now, each ended at every skill with this
+game's own enemies and at the normal one with each game's monsters. Reloads at the normal skill, own, Quake's,
+Quake II's: forest 0, 2, 1; rocket 6, 0, 0; baseout 31, 4, 1; assault 20, 26, 0. Two of them he does not play whole:
+
+- **forest** is a level to sneak through: one alarm rung, or the guards by the truck woken or killed, loses it, and
+  he cannot sneak. He plays it with nobody seeing him and fights nobody, which shows that its triggers, its truck
+  and its way out work with a monster in each guard's place, and nothing about its fights.
+- **rocket** begins in a truck whose way out is a gap two units wider than he is, too narrow for his way search. He
+  is set down past it.
+
+Playing assault showed a fault that kept anyone from ending it: the pair of doors before its exit share a name,
+and a script that called the name opened them and turned them back in one moment. A team of doors now answers once,
+by the name its sliding parts gave the one that leads it (`rtcw_doors_finish`). That moved the recorded runs of the
+other levels with such doors (dam, xlabs), recorded anew.
 
 The other way, for `cr_monsters rtcw` in Quake and Quake II (M77gw plays them):
 
