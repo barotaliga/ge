@@ -372,8 +372,11 @@ void set_water_probe(gpu::Device& device, Water& water, const wgpu::TextureView*
 void set_water_up_view(Water& water, const float up_view_proj[16], int set = 0);
 // `prepare_water`'s eye: worked out from the bodies' boxes and levels, or the body the game says
 // it is in (a classic map's leaf at the eye: brush/app/bsp_liquids.hpp's eye_water_body; -1 the
-// air).
+// air). `kEyeInWater`: in water that has no surface of its own (a drowned passage under a wall, a
+// pipe between two pools): the nearest body whose water reaches as deep, so the way through never
+// shows dry between them.
 inline constexpr int kEyeFromBoxes = -2;
+inline constexpr int kEyeInWater = -3;
 // The body the eye is under, -1 none, by that rule.
 int water_body_round(const Water& water, const double eye[3], int eye_in);
 // The levels round this frame's eye, uploaded; a body seen from under its level is not drawn
