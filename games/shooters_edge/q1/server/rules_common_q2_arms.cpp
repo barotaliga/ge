@@ -8,6 +8,8 @@
 //   held-fire runs (the machinegun, the chaingun's spin up to three bullets a frame, the
 //   hyperblaster's loop). The frame is the player's `weaponframe`, so the view model plays it.
 //   Attack steps its tenth at once rather than at its end, so a click shorter than a tenth fires.
+//   Another weapon chosen waits for this one to be put away (`q2_hand_asks`, asked by
+//   `weapon_set`), as in Quake II: until then the hand, the bar and the ammunition are this one's.
 // - **The shots**: the blaster's and hyperblaster's bolts, the shotgun's 12 pellets and the super
 //   shotgun's two halves of 10 turned 5 degrees each way, the bullets' spread, the chaingun's
 //   muzzle, the grenade's throw and fuse, the rocket at 650 with its hit of 100 to 120 and its
@@ -36,6 +38,7 @@
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_hand.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/q1/server/rules_campaign_q2.hpp"
@@ -58,7 +61,6 @@ constexpr int kQ2Base = kStringCount;
 
 constexpr float kStep = 0.1f;  // the hand's step, s (Quake II's server frame)
 constexpr float kMostSteps = 4;
-enum HandState : uint8_t { kReady = 0, kRaising = 1, kFiring = 2 };
 
 // One of Quake II's weapons' strings, by its index (q2_arm_strings.hpp).
 int32_t q2s(A& q, int index) { return q.str(kQ2Base + index); }
@@ -310,7 +312,7 @@ void fire_rail(A& q, int a) {
 uint32_t pause_draw(A& q, int32_t me) {
   const auto tenth =
       static_cast<uint32_t>(static_cast<int64_t>(ge::core::num::round(q.time() * 10.0f)));
-  return gc::q2_pause_draw(tenth, static_cast<uint32_t>(me));
+  return gc::q2_pause_draw(tenth, static_cast<uint32_t>(body_place(q, me)));
 }
 
 // One step's `shots` of weapon `a` (row `w`) on frame `fired`, the `held`th shot in a row. The
@@ -396,63 +398,80 @@ bool can_fire(A& q, float w, int a) {
   return arm(a).per_shot == 0 || ammo_for(q, w) >= static_cast<float>(arm(a).per_shot);
 }
 
+// The hand kept in the player's own fields.
+gc::Q2Hand hand_of(A& q, int32_t me) {
+  return {static_cast<gc::Q2HandState>(static_cast<int>(q.f(me, f_q2_state))),
+          static_cast<int>(q.f(me, f_q2_frame)), static_cast<int>(q.f(me, f_q2_held))};
+}
+void keep_hand(A& q, int32_t me, const gc::Q2Hand& h) {
+  q.set_f(me, f_q2_state, static_cast<float>(h.state));
+  q.set_f(me, f_q2_frame, static_cast<float>(h.frame));
+  q.set_f(me, f_q2_held, static_cast<float>(h.held_shots));
+  q.set_f(me, q.L.f.weaponframe, static_cast<float>(h.frame));
+}
+
+// The hand taking Quake II's weapon `a` up: its raise from frame 0.
+void take_up(A& q, int32_t me, int a) {
+  q.set_f(me, f_q2_arm, static_cast<float>(a + 1));
+  q.set_f(me, f_q2_wanted, 0);
+  gc::Q2Hand h;
+  gc::q2_hand_take(h);
+  keep_hand(q, me, h);
+}
+
+// The shots of a firing step, `w` in hand.
+void firing_step(A& q, float w, int a, bool attack, gc::Q2Hand& h) {
+  const int32_t me = q.self();
+  const gc::Q2Arm& r = arm(a);
+  const int have = r.per_shot == 0 ? 1 << 20 : static_cast<int>(ammo_for(q, w)) / r.per_shot;
+  const bool again = attack && can_fire(q, w, a);
+  const gc::Q2Firing f =
+      gc::q2_firing_step(r.frames, r.held, h.frame, h.held_shots, attack, have, again);
+  if (f.done) h.state = gc::Q2HandState::ready;
+  if (f.done || f.shots <= 0) return;
+  if (r.per_shot > 0) ammo_spend(q, w, static_cast<float>(f.shots * r.per_shot));
+  q.set_f(me, f_show_hostile, q.time() + 1);
+  q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
+  if (quake_rules(q)) quake_quad_heard(q);
+  fire(q, w, a, f.shots, h.held_shots, h.frame - 1);
+}
+
 // One step of the hand of weapon `w` (Quake II's `a`), attack held or not.
 void hand_step(A& q, float w, int a, bool attack) {
   const int32_t me = q.self();
   const gc::Q2Arm& r = arm(a);
-  int frame = static_cast<int>(q.f(me, f_q2_frame));
-  int held = static_cast<int>(q.f(me, f_q2_held));
-  const int was = frame;
-  const bool was_firing = q.f(me, f_q2_state) == static_cast<float>(kFiring);
-  switch (static_cast<int>(q.f(me, f_q2_state))) {
-    case kRaising:
-      if (gc::q2_raise_step(r.frames, frame)) q.set_f(me, f_q2_state, kReady);
+  gc::Q2Hand h = hand_of(q, me);
+  const int was = h.frame;
+  const bool was_firing = h.state == gc::Q2HandState::firing;
+  const float wanted = q.f(me, f_q2_wanted);
+  switch (gc::q2_hand_turn(r.frames, gc::kQ2ArmPauses[a], h,
+                           {.attack = attack,
+                            .loaded = can_fire(q, w, a),
+                            .lower = wanted > 0,
+                            .draw = pause_draw(q, me)})) {
+    case gc::Q2HandTurn::waits:
       break;
-    case kReady:
-      if (!attack) {
-        gc::q2_idle_step(r.frames, gc::kQ2ArmPauses[a], frame, pause_draw(q, me));
-        break;
-      }
-      if (!can_fire(q, w, a)) {
-        if (q.time() >= q.f(me, f_q2_click) + 1) {
-          sound_at(q, me, kChanAuto, idx(gc::kQ2NoAmmo), 0);
-          q.set_f(me, f_q2_click, q.time());
-        }
-        weapon_select_best(q);
-        return;
-      }
-      q.set_f(me, f_q2_state, kFiring);  // from the first fire frame, in this same step
-      frame = r.frames.last_activate + 1;
-      held = 0;
-      [[fallthrough]];
-    case kFiring: {
-      const float stock = ammo_for(q, w);
-      const int have = r.per_shot == 0 ? 1 << 20 : static_cast<int>(stock) / r.per_shot;
-      const bool again = attack && can_fire(q, w, a);
-      const gc::Q2Firing f = gc::q2_firing_step(r.frames, r.held, frame, held, attack, have, again);
-      if (f.done) {
-        q.set_f(me, f_q2_state, kReady);
-        break;
-      }
-      if (f.shots > 0) {
-        if (r.per_shot > 0) ammo_spend(q, w, static_cast<float>(f.shots * r.per_shot));
-        q.set_f(me, f_show_hostile, q.time() + 1);
-        q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
-        if (quake_rules(q)) quake_quad_heard(q);
-        fire(q, w, a, f.shots, held, frame - 1);
-      }
+    case gc::Q2HandTurn::fires:
+      firing_step(q, w, a, attack, h);
       break;
-    }
-    default:
-      break;
+    case gc::Q2HandTurn::empty:
+      if (q.time() >= q.f(me, f_q2_click) + 1) {
+        sound_at(q, me, kChanAuto, idx(gc::kQ2NoAmmo), 0);
+        q.set_f(me, f_q2_click, q.time());
+      }
+      weapon_select_best(q);
+      return;
+    case gc::Q2HandTurn::lowered:
+      q.set_f(me, q.L.f.weapon, wanted);
+      take_up(q, me, arm_of(q, wanted));
+      weapon_show(q);
+      return;
   }
-  const bool firing = q.f(me, f_q2_state) == static_cast<float>(kFiring);
+  const bool firing = h.state == gc::Q2HandState::firing;
   if (firing) q.set_f(me, f_attack_finished, q.time() + kStep);
-  const int sound = gc::q2_arm_sound(static_cast<gc::Q2ArmId>(a), was, was_firing, frame, firing);
+  const int sound = gc::q2_arm_sound(static_cast<gc::Q2ArmId>(a), was, was_firing, h.frame, firing);
   if (sound >= 0) sound_at(q, me, kChanAuto, idx(gc::kQ2ArmSounds[sound]), 0);
-  q.set_f(me, f_q2_frame, static_cast<float>(frame));
-  q.set_f(me, f_q2_held, static_cast<float>(held));
-  q.set_f(me, q.L.f.weaponframe, static_cast<float>(frame));
+  keep_hand(q, me, h);
 }
 
 }  // namespace
@@ -463,18 +482,14 @@ bool q2_weapon_frame(A& q) {
   const float w = q.f(me, q.L.f.weapon);
   const int a = arm_of(q, w);
   if (a < 0) {
-    q.set_f(me, f_q2_arm, 0);
+    q2_hand_drop(q);
     return false;
   }
   const bool attack = q.f(me, q.L.f.button0) != 0;
   if (q.f(me, f_q2_arm) != static_cast<float>(a + 1)) {  // taken up: the raise from frame 0
-    q.set_f(me, f_q2_arm, static_cast<float>(a + 1));
-    q.set_f(me, f_q2_state, kRaising);
-    q.set_f(me, f_q2_frame, 0);
-    q.set_f(me, f_q2_held, 0);
+    take_up(q, me, a);
     q.set_f(me, f_q2_next, q.time());
     q.set_f(me, f_q2_stepped, attack ? 1.0f : 0.0f);  // its first step is one, attack held or not
-    q.set_f(me, q.L.f.weaponframe, 0);
   }
   if (q.f(me, q.L.f.deadflag) != kDeadNo) return true;
   if (q.f(me, f_q2_next) < q.time() - kStep * kMostSteps) q.set_f(me, f_q2_next, q.time());
@@ -485,7 +500,7 @@ bool q2_weapon_frame(A& q) {
     q.set_f(me, f_q2_stepped, 0);
     if (stepped) continue;
     hand_step(q, w, a, false);
-    if (arm_of(q, q.f(me, q.L.f.weapon)) != a) return true;  // the click switched weapons
+    if (arm_of(q, q.f(me, q.L.f.weapon)) != a) return true;  // the next weapon came up
   }
   // Attack steps the tenth it is held in at once, so a tap shorter than a tenth still fires.
   if (attack && !on(q.f(me, f_q2_stepped))) {
@@ -503,6 +518,24 @@ float q2_hand_frame(A& q, float w) {
   const int32_t me = q.self();
   const int a = arm_of(q, w);
   return a >= 0 && q.f(me, f_q2_arm) == static_cast<float>(a + 1) ? q.f(me, f_q2_frame) : 0.0f;
+}
+
+// Whether weapon `w` waits for the weapon in `self`'s hand to be put away: both Quake II's, and the
+// hand is up. The hand's own again: the one it waited for is let be.
+bool q2_hand_asks(A& q, float w) {
+  const int32_t me = q.self();
+  if (!on(q.g(g_q2_arms)) || q.f(me, f_q2_arm) == 0) return false;
+  const float held = q.f(me, q.L.f.weapon);
+  const bool waits =
+      arm_of(q, w) >= 0 && q.f(me, f_q2_arm) == static_cast<float>(arm_of(q, held) + 1);
+  q.set_f(me, f_q2_wanted, waits && w != held ? w : 0.0f);
+  return waits;
+}
+
+// The hand empty again: the next weapon is up at once (a death, a spawn).
+void q2_hand_drop(A& q) {
+  q.set_f(q.self(), f_q2_arm, 0);
+  q.set_f(q.self(), f_q2_wanted, 0);
 }
 
 bool q2_arsenal(A& q) {
@@ -670,6 +703,8 @@ void q2_sound_later(A& q) {
 // its, so its hand, footsteps and missiles are never asked for; their calls do nothing.
 bool q2_weapon_frame(A& /*q*/) { return false; }
 float q2_hand_frame(A& /*q*/, float /*w*/) { return 0; }
+bool q2_hand_asks(A& /*q*/, float /*w*/) { return false; }
+void q2_hand_drop(A& /*q*/) {}
 bool q2_arsenal(A& /*q*/) { return false; }
 void q2_weapon_precache(A& /*q*/) {}
 void q2_footsteps(A& /*q*/) {}

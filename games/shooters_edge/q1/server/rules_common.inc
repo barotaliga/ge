@@ -26,6 +26,7 @@ void effect_beam(A& q, Vec3 from, Vec3 to);
 float crandom(A& q);
 float min_of(float a, float b);
 float number_of(A& q, int32_t s);
+int body_place(A& q, int32_t e);
 // common_midair
 bool midair_on(A& q);
 void midair_read(A& q);
@@ -60,6 +61,8 @@ void ammo_spend(A& q, float w, float n);
 bool q2_arsenal(A& q);
 bool q2_weapon_frame(A& q);
 float q2_hand_frame(A& q, float w);
+bool q2_hand_asks(A& q, float w);
+void q2_hand_drop(A& q);
 void q2_weapon_precache(A& q);
 bool q2_obituary(A& q, int32_t targ, int32_t attacker);
 void q2_footsteps(A& q);

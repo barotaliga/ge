@@ -6,8 +6,7 @@
 // ge:test tests/classic_weapon_predict_test.cpp
 #include "shooters_edge/classic/weapon_predict.hpp"
 
-#include <cstdlib>
-
+#include "shooters_edge/classic/axe_swing.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 
 namespace ge::classic {
@@ -125,16 +124,6 @@ void run_dry(WeaponState& s, const WeaponWorld& w, int waterlevel) {
 void sound(WeaponEvent* out, int room, int& n, WeaponSound what, float at) {
   if (n < room) out[n] = {what, at};
   n++;
-}
-
-// The axe's first swing (frames 1..4) or second (5..8) by a fixed hash of the clock.
-int axe_base(float clock) {
-  const auto whole = static_cast<int32_t>(clock * 931.75f);
-  const auto shifted = static_cast<int32_t>(static_cast<uint32_t>(whole) << 11);
-  const int32_t sum = static_cast<int32_t>(static_cast<uint32_t>(shifted) +
-                                           static_cast<uint32_t>(static_cast<int32_t>(clock) >> 6));
-  const float r = static_cast<float>(std::abs(sum % 1000)) / 1000.0f;
-  return r < 0.25f || (r >= 0.5f && r < 0.75f) ? 1 : 5;
 }
 
 // One barrel of the nailguns or one step of the lightning gun, at `at`: false when out of
@@ -307,7 +296,7 @@ void attack(WeaponState& s, const WeaponWorld& w, int waterlevel, bool held, Wea
   }
   if (s.weapon == axe_of(w.rules)) {
     s.attack_finished = at + 0.5f;
-    s.frame = axe_base(at);
+    s.frame = q1_axe_swing(at);
     s.step = 1;
     s.next_think = at + kThink;
     sound(out, room, n, WeaponSound::axe, at);

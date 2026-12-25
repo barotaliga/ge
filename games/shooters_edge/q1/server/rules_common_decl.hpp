@@ -162,6 +162,7 @@ inline constexpr int kQ3Strings = 0;
   X(dest1, kTypeVector)                \
   X(dest2, kTypeVector)                \
   X(q2_arm, kTypeFloat)                \
+  X(q2_wanted, kTypeFloat)             \
   X(q2_state, kTypeFloat)              \
   X(q2_frame, kTypeFloat)              \
   X(q2_held, kTypeFloat)               \

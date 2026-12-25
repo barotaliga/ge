@@ -155,20 +155,26 @@ bool carries(const Q3PlayerState& ps, int32_t weapon) {
 }
 
 // The switch's two halves: the weapon in hand goes down for 200 ms, the wished one (or none,
-// when it is not carried) comes up for 250.
+// when it is not carried) comes up for 250; another game's weapon by its own hand's time.
+int32_t hand_ms(const Q3Move& m, int32_t weapon, const int32_t (Q3WornClock::*times)[kQ3MaxWeapons],
+                int32_t own) {
+  if (m.worn == nullptr || weapon < 0 || weapon >= kQ3MaxWeapons) return own;
+  const int32_t worn = (m.worn->*times)[weapon];
+  return worn > 0 ? worn : own;
+}
 void lower_weapon(Q3Step& s, int32_t wished) {
   Q3PlayerState& ps = s.ps;
   if (!carries(ps, wished) || ps.weapon_state == kQ3WeaponDropping) return;
   s.event(kQ3EvChangeWeapon);
   ps.weapon_state = kQ3WeaponDropping;
-  ps.weapon_time += 200;
+  ps.weapon_time += hand_ms(s.m, ps.weapon, &Q3WornClock::drop_ms, 200);
   start_torso(ps, kQ3TorsoDrop);
 }
 void raise_weapon(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
-  ps.weapon_time += 250;
   ps.weapon_state = kQ3WeaponRaising;
   ps.weapon = carries(ps, s.m.cmd.weapon) ? s.m.cmd.weapon : int32_t{kQ3WeaponNone};
+  ps.weapon_time += hand_ms(s.m, ps.weapon, &Q3WornClock::raise_ms, 250);
   start_torso(ps, kQ3TorsoRaise);
 }
 

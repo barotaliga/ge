@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "core/libm/libm.hpp"
+#include "shooters_edge/client/item_motion.hpp"
 
 namespace shooters_edge::client {
 
@@ -62,7 +62,7 @@ inline PowerLook power_look(const PowerIn& in, bool power_shells, bool item_puls
 
 // The pulse on a light `rgb` at the picture's clock `t` (seconds).
 inline void power_pulse(float rgb[3], double t) {
-  const float gain = static_cast<float>(0.1 * ge::core::libm::sin(7 * t));
+  const float gain = item_pulse(t);
   for (int c = 0; c < 3; c++) rgb[c] = std::max(rgb[c] * 0.8f, rgb[c] + gain);
 }
 

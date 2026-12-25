@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "core/prng.hpp"
+#include "shooters_edge/classic/axe_swing.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
@@ -414,7 +415,9 @@ int quake_view_frame(const Q2Server& s, const Q2Player& p) {
   if (!sq_quake_weapon(w)) return p.hand.frame;
   const gc::Q1ArmId id = arm_of(w);
   if (gc::kQ1ArmFrames[int(id)].loops && s.frame_number - p.q1_last_shot > 1) return 0;
-  return gc::q1_view_frame(id, static_cast<int>(s.frame_number - p.q1_run_from));
+  const float swung = static_cast<float>(p.q1_run_from) * 0.1f;  // s
+  return gc::q1_view_frame(id, static_cast<int>(s.frame_number - p.q1_run_from),
+                           gc::q1_axe_swing(swung));
 }
 
 SqQuakeWords sq_quake_words(int w) {

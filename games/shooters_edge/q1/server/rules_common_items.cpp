@@ -535,7 +535,7 @@ void ammo_touch(A& q) {
   if (!ammo_give_own(q) & !empty) return;
   if (best) {
     q.set_self(q.other());
-    q.set_f(q.self(), q.L.f.weapon, quake_best_weapon(q));
+    weapon_set(q, quake_best_weapon(q));
     q.set_self(was);
   }
   const int32_t n =

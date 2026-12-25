@@ -43,6 +43,7 @@
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 #include "shooters_edge/q3/client/q3_worn_effects.hpp"
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"
+#include "shooters_edge/q3/client/q3_worn_hand.hpp"
 #include "shooters_edge/q3/client/q3_worn_things.hpp"
 #include "shooters_edge/q3/client/q3_wounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -305,6 +306,7 @@ class Q3Things final : public WorldThings {
   ba::MeshRoom room_;
 
   Q3EffectMeshes effects_;
+  Q3WornHand worn_hand_;        // the viewer's hand on another game's weapon
   Q3WornEffects worn_effects_;  // another game's weapons' own, in the classic picture
   Q3TeamBases bases_;
   Q3TeamArenaLooks looks_;
