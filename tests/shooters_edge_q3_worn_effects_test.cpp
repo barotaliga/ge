@@ -37,17 +37,17 @@ TEST(a_speck_is_a_dot_facing_the_eye_where_it_flies) {
   const std::vector<gr::Particle> specks = {speck(100, 20, 30)};
   cl::add_q3_specks(list, eye, specks, 7, false);
   const auto meshes = list.placed();
-  CHECK_EQ(meshes.size(), size_t{1});
-  CHECK_EQ(meshes[0].material, 7u);
-  CHECK_EQ(meshes[0].vertices.size(), size_t{4});
-  CHECK_EQ(meshes[0].indices.size(), size_t{6});
+  CHECK(meshes.size() == size_t{1});
+  CHECK(meshes[0].material == 7u);
+  CHECK(meshes[0].vertices.size() == size_t{4});
+  CHECK(meshes[0].indices.size() == size_t{6});
   const ge::brush::app::SceneVertex& corner = meshes[0].vertices[0];
   CHECK(std::abs(corner.pos[0] - 100) < 0.01f);
   CHECK(std::abs(corner.pos[1] - 21) < 0.01f);  // half its size to the eye's left
   CHECK(std::abs(corner.pos[2] - 31) < 0.01f);  // and up
-  CHECK_EQ(int(corner.rgba[0]), 255);
-  CHECK_EQ(int(corner.rgba[1]), 0);
-  CHECK_EQ(int(corner.rgba[3]), 255);
+  CHECK(int(corner.rgba[0]) == 255);
+  CHECK(int(corner.rgba[1]) == 0);
+  CHECK(int(corner.rgba[3]) == 255);
 }
 
 TEST(quake_twos_specks_fade_with_their_age) {
@@ -56,7 +56,7 @@ TEST(quake_twos_specks_fade_with_their_age) {
   for (const bool fades : {false, true}) {
     ge::classic::app::Q3MeshList list;
     cl::add_q3_specks(list, {}, specks, 1, fades);
-    CHECK_EQ(int(list.placed()[0].vertices[2].rgba[3]), fades ? 64 : 255);
+    CHECK(int(list.placed()[0].vertices[2].rgba[3]) == (fades ? 64 : 255));
   }
 }
 
@@ -64,10 +64,10 @@ TEST(a_frame_takes_no_more_specks_than_it_has_room_for) {
   ge::classic::app::Q3MeshList list;
   cl::add_q3_specks(list, {}, std::vector<gr::Particle>(cl::kQ3SpeckMost + 9, speck(9, 0, 0)), 1,
                     false);
-  CHECK_EQ(list.placed()[0].vertices.size(), cl::kQ3SpeckMost * 4);
+  CHECK(list.placed()[0].vertices.size() == cl::kQ3SpeckMost * 4);
   ge::classic::app::Q3MeshList none;
   cl::add_q3_specks(none, {}, {}, 1, false);
-  CHECK_EQ(none.size(), size_t{0});
+  CHECK(none.size() == size_t{0});
 }
 
 TEST(a_far_speck_is_drawn_larger_and_a_puff_keeps_its_size) {
@@ -78,7 +78,7 @@ TEST(a_far_speck_is_drawn_larger_and_a_puff_keeps_its_size) {
     std::vector<gr::Particle> seen = specks;
     cl::size_classic_specks(seen, {.forward = {1, 0, 0}, .quake = quake});
     CHECK(seen[1].size > 4 * seen[0].size);
-    CHECK_EQ(seen[2].size, thrown);
+    CHECK(seen[2].size == thrown);
   }
 }
 

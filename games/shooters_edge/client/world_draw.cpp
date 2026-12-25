@@ -56,7 +56,6 @@
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
-#include "shooters_edge/classic/app/classic_specks.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"

@@ -1217,7 +1217,7 @@ void run(gl::Lab& lab) {
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
-    if (by_rules || bare) models.names = names;
+    if (by_rules || bare || cl::q3_worn_fx(wear)) models.names = names;
     if (by_rules && !stood.empty()) models.listed = stood.back().models;
     const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
     cl::WorldDrawPtr world =
@@ -1266,6 +1266,7 @@ void run(gl::Lab& lab) {
       // A figure acting: every frame the rules played before the kept one, so the window's own
       // clock has run its clips from where the rules started them.
       SharedFx effects_of(files, picture);
+      effects_of.stream.models.assign(models.names.begin(), models.names.end());
       const auto share_fx = [&](const cl::Q3Scene& s, const ge::render::FrameView& seen,
                                 double dt) {
         if (shared || cl::q3_worn_fx(wear))
@@ -1384,7 +1385,8 @@ void run(gl::Lab& lab) {
       }
       // `r_skies` turned under a map with a sky of its own: on, the engine's sky stands behind the
       // sky faces; off, the map's materials play theirs; and back again is the frame it was.
-      if (drawn == 1 && l == &kLooks[1] && !map->bsp.map.surfaces.empty()) {
+      // Not under worn weapons, whose specks fly on from one draw to the next.
+      if (drawn == 1 && l == &kLooks[1] && !worn && !map->bsp.map.surfaces.empty()) {
         // Against a frame drawn just before it, not `ours`: a haze settles over many frames
         // (q3dm15's lava), and that drift is not the setting's.
         const auto after_two = [&] {

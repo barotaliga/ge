@@ -368,6 +368,10 @@ const gl::LabSpec kSpec{
      {"fire-frames", "0",
       "with --fire-film: 1 keeps every frame of it whole, shot-<view>-<n>.png (38 a second), to "
       "make a video of"},
+     {"film-look", "enhanced",
+      "with --fire-film: classic films the shot at quality 0, where another game's weapon draws "
+      "its "
+      "own flash, hits and blood"},
      {"film-width", "480", "with --fire-film: the film's width in pixels, up to --size's"},
      {"swim", "",
       "with --fire: vx,vy,vz in units/s the player is carried at through the frames from the "

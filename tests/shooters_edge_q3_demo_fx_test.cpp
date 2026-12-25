@@ -13,6 +13,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/listen.hpp"
