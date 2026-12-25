@@ -212,3 +212,37 @@ TEST(a_campaigns_blood_is_the_lent_weapons_where_the_player_aims) {
   CHECK(!cl::take_lent_hit(l, s, e, {0, 0, 22}, 1, out));
   CHECK(out.lent_hits.size() == 1);
 }
+
+// Rules that tell their shots by name leave nothing to work out: the word's weapon is drawn, a
+// blast with no missile seen in flight too, and what comes with no word is the played game's.
+TEST(a_told_shot_is_drawn_by_its_word) {
+  struct Drawer : cl::WorldThings {
+    ge::brush::app::MeshRoom room() const override { return {}; }
+    cl::ThingsDrawn frame(const cl::ThingsFrame&) override { return {}; }
+    bool stood_in() const override { return false; }
+  } drawer;
+  cl::FxScene l;
+  l.own = 1;
+  cl::FxState s;
+  s.lent = &drawer;
+  cl::FxFrame out;
+  cl::Effect untold;
+  untold.kind = cl::EffectKind::impact;
+  untold.at = {200, 0, 22};
+  CHECK(cl::take_lent_hit(l, s, untold, {0, 0, 22}, 1, out));  // nothing told yet: worked out
+  out.lent_hits.clear();
+  cl::Effect e = untold;
+  e.told = {.weapon = gc::kQ3Shotgun, .way = {-1, 0, 0}, .round = {}};
+  CHECK(cl::take_lent_hit(l, s, e, {0, 0, 22}, 1, out));
+  CHECK(cl::take_lent_blast(l, s, {50, 0, 0}, {.weapon = gc::kQ3Bfg, .way = {0, 0, 1}, .round = {}},
+                            out));
+  CHECK(!cl::take_lent_hit(l, s, untold, {0, 0, 22}, 1, out));
+  CHECK(!cl::take_lent_blast(l, s, {50, 0, 0}, {}, out));
+  CHECK(out.lent_hits.size() == 2);
+  cl::Q3LentState state;
+  cl::Q3Scene scene;
+  std::vector<size_t> holograms;
+  cl::q3_lent_scene(state, cl::q3_lent_table(kNames), out, 1000, {}, {}, scene, holograms);
+  CHECK(scene.effects.size() == 2 && scene.effects[0].weapon == gc::kQ3Shotgun);
+  CHECK(scene.effects[0].facing.x == -1 && scene.effects[1].weapon == gc::kQ3Bfg);
+}

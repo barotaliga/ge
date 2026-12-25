@@ -41,9 +41,6 @@ constexpr int kSpawnBullets = 100;  // a spawn's machinegun's
 constexpr int kBeamsAStep = 2;      // the lightning gun's clock is half a step of the hand
 constexpr float kPrestep = float(gc::kQ3MissilePrestepMs) * 0.001f;
 // What Quake II's wire draws for them.
-constexpr const char* kBlood = "te_blood";
-constexpr const char* kBulletMark = "te_gunshot";
-constexpr const char* kPelletMark = "te_shotgun";
 constexpr const char* kRailTrail = gc::kQ3RailLine;  // its own, to our client alone
 constexpr const char* kBeam = "te_heatbeam";
 
@@ -67,23 +64,28 @@ const sh::HitRules& kArenaHits = *profiles::remix_hits("q2", "q3");
 
 bool infinite(const Q2Server& s) { return fight_anyflag(s, 8192) || fight_midair(s); }
 
+// Where a shot of weapon `w` ended, told by its own name (classic/told_shot.hpp).
+void tell(Q2Server& s, gc::ShotEnd end, int w, sh::Vec3f where, sh::Vec3f off) {
+  if (const char* name = gc::q3_shot_name(end, arm_of(w)); name != nullptr)
+    fight_effect(s, name, where, off);
+}
+
 // A blow from `slot`'s weapon `w` on what line `l` met: a player, a monster or a shootable map
-// entity; blood where it bleeds, `wall` (when given) where it does not. True when it met a body.
-bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int w,
-            const char* wall) {
+// entity; blood where it bleeds, its mark where it does not. True when it met a body.
+bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int w) {
   if (l.player >= 0) {
     fight_hurt(s, l.player, slot, dir, damage, damage, w);
-    fight_effect(s, kBlood, l.end, l.normal);
+    tell(s, gc::ShotEnd::flesh, w, l.end, l.normal);
     return true;
   }
   if (l.fraction >= 1 || l.sky) return false;
   const bool body = l.mover >= 0 && monster_index(s, l.mover) >= 0;
   if (l.mover >= 0) map_damage(s, l.mover, slot, damage, dir, false, &l.end);
   if (body) {
-    fight_effect(s, kBlood, l.end, l.normal);
+    tell(s, gc::ShotEnd::flesh, w, l.end, l.normal);
     return true;
   }
-  if (wall != nullptr) fight_effect(s, wall, l.end, l.normal);
+  tell(s, gc::ShotEnd::wall, w, l.end, l.normal);
   monster_noise(s, slot, l.end, true);
   return false;
 }
@@ -102,10 +104,10 @@ void rail(Q2Server& s, int slot, sh::Vec3f from, const sh::ViewAxes& ax, int dam
   for (int hits = 0;; hits++) {
     l = fight_line(s, from, to, skip);
     if (l.player < 0 || hits + 1 >= gc::kQ3RailMaxHits) break;
-    strike(s, slot, l, forward, damage, w, nullptr);
+    strike(s, slot, l, forward, damage, w);
     skip |= 1u << l.player;
   }
-  strike(s, slot, l, forward, damage, w, nullptr);
+  strike(s, slot, l, forward, damage, w);
   // Its trail from nearer the drawn gun.
   const sh::Vec3f start = from + ax.right * gc::kQ3RailTrailBeside + ax.up * gc::kQ3RailTrailBelow;
   fight_line_effect(s, kRailTrail, start, l.end, slot + 1);
@@ -133,15 +135,12 @@ void launch(Q2Server& s, int slot, SqShot kind, int32_t weapon, sh::Vec3f muzzle
 }
 
 // A blast where missile `m` is: its radius damage to all near (`ignore` and `ignore_entity`, the
-// one it hit, left out), the missile gone.
-void burst(Q2Server& s, Q2Missile& m, sh::Vec3f where, int ignore = -1, int ignore_entity = -1) {
+// one it hit, left out), told facing `off`, the missile gone.
+void burst(Q2Server& s, Q2Missile& m, sh::Vec3f where, sh::Vec3f off, int ignore = -1,
+           int ignore_entity = -1) {
   fight_blast(s, where, m.owner, m.radius_damage, m.radius, m.weapon, ignore, false, ignore_entity);
-  fight_effect(s,
-               m.kind == SqShot::q3_grenade  ? "te_grenade_explosion"
-               : m.kind == SqShot::q3_rocket ? "te_rocket_explosion"
-               : m.kind == SqShot::q3_plasma ? "te_plasma_explosion"
-                                             : "te_bfg_bigexplosion",
-               where);
+  tell(s, m.kind == SqShot::q3_plasma ? gc::ShotEnd::spark : gc::ShotEnd::burst, m.weapon, where,
+       off);
   m.live = false;
 }
 
@@ -225,14 +224,14 @@ void arena_fire(Q2Server& s, int slot, int shots) {
       const FightLagScope lag(s, slot);  // the others where he saw them
       const Line l = fight_line(s, muzzle, muzzle + ax.forward * arm.reach, me);
       if (l.player >= 0 || (l.mover >= 0 && monster_index(s, l.mover) >= 0))
-        strike(s, slot, l, ax.forward, damage, w, nullptr);
+        strike(s, slot, l, ax.forward, damage, w);
       return;
     }
     case gc::Q3Shot::bullet: {
       gc::Q3Rand rand{draw(s, 2147483647.0)};
       const sh::Vec3f end = gc::q3_bullet_end(muzzle, ax, arm.spread, rand);
       const FightLagScope lag(s, slot);
-      strike(s, slot, fight_line(s, muzzle, end, me), ax.forward, damage, w, kBulletMark);
+      strike(s, slot, fight_line(s, muzzle, end, me), ax.forward, damage, w);
       return;
     }
     case gc::Q3Shot::pellets: {
@@ -240,7 +239,7 @@ void arena_fire(Q2Server& s, int slot, int shots) {
           gc::q3_pellet_ends(muzzle, gc::q3_shot_event_aim(ax.forward), draw(s, 256.0));
       const FightLagScope lag(s, slot);
       for (const sh::Vec3f& end : ends)
-        strike(s, slot, fight_line(s, muzzle, end, me), ax.forward, damage, w, kPelletMark);
+        strike(s, slot, fight_line(s, muzzle, end, me), ax.forward, damage, w);
       return;
     }
     case gc::Q3Shot::beam: {
@@ -252,7 +251,7 @@ void arena_fire(Q2Server& s, int slot, int shots) {
           p.body.ammo[at(r.ammo)]--;
         }
         l = fight_line(s, muzzle, muzzle + ax.forward * arm.reach, me);
-        strike(s, slot, l, ax.forward, damage, w, nullptr);
+        strike(s, slot, l, ax.forward, damage, w);
       }
       fight_line_effect(s, kBeam, muzzle, l.end, slot + 1);
       return;
@@ -275,7 +274,7 @@ bool arena_missile(Q2Server& s, Q2Missile& m) {
   const FightHitScope arenas(s, kArenaHits);
   const bool grenade = m.kind == SqShot::q3_grenade;
   if (s.level_time + 0.001 >= m.dies_at) {
-    burst(s, m, m.origin);
+    burst(s, m, m.origin, {0, 0, 1});  // its clock ran out: up
     return true;
   }
   if (m.resting) return true;
@@ -312,7 +311,7 @@ bool arena_missile(Q2Server& s, Q2Missile& m) {
     fight_hurt(s, l.player, m.owner, dir, m.damage, m.damage, m.weapon);
   else if (l.mover >= 0)
     map_damage(s, l.mover, m.owner, m.damage, dir, false, &l.end);
-  burst(s, m, l.end, l.player, l.player >= 0 ? -1 : l.mover);
+  burst(s, m, l.end, body ? sh::Vec3f{} : l.normal, l.player, l.player >= 0 ? -1 : l.mover);
   return true;
 }
 

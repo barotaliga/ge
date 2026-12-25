@@ -567,6 +567,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.beams.clear();
     s.lent_shots.clear();
     s.lent_bolts.clear();
+    s.lent_told = false;
     s.game_fx.reset();
   }
   for (; s.explosions_seen < l.explosions.size(); s.explosions_seen++) {
@@ -589,7 +590,11 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
       burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
-    } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen], out) ||
+    } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen],
+                               s.explosions_seen < l.explosion_told.size()
+                                   ? l.explosion_told[s.explosions_seen]
+                                   : ToldWord{},
+                               out) ||
                own.classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t, out)) {
       // the lending game's, or the game's own: its specks, its ball or burst and its light
     } else if (no_specks || !throw_scripted(s, "explosion", p, kUpWay, 1, -1e9, t, out)) {

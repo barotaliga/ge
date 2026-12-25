@@ -31,7 +31,6 @@ constexpr double kBoltPulseS = 0.05;
 // hold for it.
 constexpr int kPlayerBolt = 6;
 constexpr const char* kHeldBeam = "te_heatbeam";
-constexpr const char* kBigBurst = "te_bfg_bigexplosion";
 constexpr int kDropsPerCount = 20;  // a match's blood is told in twenties of drops
 
 const FxState::LentShot* shot_near(const FxState& s, const sh::Vec3f& at) {
@@ -103,14 +102,26 @@ void step_lent_shots(const FxScene& l, FxState& s, double t, FxFrame& out) {
                              .end = b.to});
 }
 
-bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, FxFrame& out) {
+bool take_lent_blast(const FxScene& l, FxState& s, const sh::Vec3f& at, const ToldWord& told,
+                     FxFrame& out) {
   if (s.lent == nullptr) return false;
+  if (told.weapon != 0) s.lent_told = true;
+  if (s.lent_told && told.weapon == 0) return false;  // the played game's own
   const FxState::LentShot* shot = shot_near(s, at);
+  if (told.weapon != 0 && (shot == nullptr || !(told.way == sh::Vec3f{}))) {
+    out.lent_hits.push_back({.kind = LentHit::Kind::blast,
+                             .weapon = told.weapon,
+                             .model = shot != nullptr ? shot->model : 0,
+                             .at = at,
+                             .normal = told.way});
+    return true;
+  }
   if (shot == nullptr) return false;  // another thing's blast: the played game's own
   // It faces off what stopped it: the face straight on the way it flew. (Where it was last drawn
   // may lie past the blast, which the rules stand a little off the wall.)
   const sh::Vec3f from = shot->way == sh::Vec3f{} ? shot->at : sh::mad(at, -kLookBack, shot->way);
   out.lent_hits.push_back({.kind = LentHit::Kind::blast,
+                           .weapon = told.weapon,
                            .model = shot->model,
                            .at = at,
                            .normal = normal_at(l, from, at)});
@@ -120,9 +131,6 @@ bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, Fx
 bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
                    double t, FxFrame& out) {
   if (s.lent == nullptr) return false;
-  // The big shot's burst that Quake II's rules send beside its blast: that blast is taken already.
-  if (e.kind == EffectKind::named && e.name == kBigBurst)
-    return !s.on.explosions && shot_near(s, e.at) != nullptr;
   if (e.kind == EffectKind::beam || e.kind == EffectKind::named) {
     const bool held = e.kind == EffectKind::beam ? e.code == kPlayerBolt : e.name == kHeldBeam;
     if (!held || s.on.beams || !lent_shooter(l, e.entity == l.own && l.own != 0)) return false;
@@ -132,7 +140,19 @@ bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3
   const bool wall = e.kind == EffectKind::impact || e.kind == EffectKind::spike;
   const bool blood = e.kind == EffectKind::blood;
   if (!(wall && !s.on.hits) && !(blood && !s.on.blood)) return false;
-  // A missile's hit is known by the missile that was there, a round's by the aim it lies on.
+  if (e.told.weapon != 0) {  // the rules' own word: nothing to work out
+    s.lent_told = true;
+    out.lent_hits.push_back({.kind = blood ? LentHit::Kind::blood : LentHit::Kind::wall,
+                             .weapon = e.told.weapon,
+                             .missile = e.kind == EffectKind::spike,
+                             .own = own_aim_at(l, eye_map, e.at),
+                             .at = e.at,
+                             .normal = e.told.way});
+    return true;
+  }
+  if (s.lent_told) return false;  // the played game's own: a lent one would have been told
+  // Rules that tell nothing (another program's server, a recording of one): a missile's hit is
+  // known by the missile that was there, a round's by the aim it lies on.
   const bool missile = e.kind == EffectKind::spike;
   const FxState::LentShot* shot = missile || blood ? shot_near(s, e.at) : nullptr;
   // A campaign's monster that draws the player's own blood is no shot of his.

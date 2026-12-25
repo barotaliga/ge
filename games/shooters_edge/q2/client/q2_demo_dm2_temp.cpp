@@ -27,10 +27,25 @@ bool direction(DemoMsg& m, std::string& error, sh::Vec3f* way) {
   return false;
 }
 
+// Our server's word before another game's shot (q2_wire.hpp's kQ2ToldShot).
+constexpr int kToldShot = 138;
+
 // A temporary entity: its payload read by its kind, and the ones the window draws kept.
 bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
-  const int kind = m.u8();
+  int kind = m.u8();
   DemoEffect e;
+  if (kind == kToldShot) {  // whose the next one is: another game's shot, how it ended, its weapon
+    const int end = m.u8();
+    if (end <= static_cast<int>(ge::classic::ShotEnd::burst))
+      e.told.end = static_cast<ge::classic::ShotEnd>(end);
+    e.told.weapon = m.u8();
+    e.told.game = "q3";  // the only game that tells its shots so far
+    if (m.u8() != kTempEntity) {
+      error = "a told shot" + at_byte(m) + " with no effect after it: the recording is damaged";
+      return false;
+    }
+    kind = m.u8();
+  }
   e.code = kind;
   bool keep = true;
   int splash = -1;  // a splash's kind byte (its sound)

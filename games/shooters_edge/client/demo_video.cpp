@@ -319,6 +319,7 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   out.missiles = fx.missiles;
   out.explosions = fx.explosions;
   out.explosion_codes = fx.explosion_codes;
+  out.explosion_told = fx.explosion_told;
   out.effects = fx.effects;
   out.blows = {};
   out.bonuses = s.bonuses;
