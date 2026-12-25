@@ -132,7 +132,8 @@ that only block monsters or only the player. Each is a rule in the converter wit
   classic-enhance switch, as every effect is.
 
 - **3D figures and items in a sector map**: the converted map is real 3D, so another game's 3D
-  models stand in it as they do in their own maps and stay models. Under the classic look the
+  models stand in it as they do in their own maps and stay models (drawing them as
+  sprites made from the model stays open: `docs/porting-cross-remix.md`). Under the classic look the
   palette and banded-light pass covers the whole frame, models included. What an item does comes
   from the game that lends it, never from how it is drawn.
 

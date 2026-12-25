@@ -477,8 +477,8 @@ pick-up path and the collision rules.
 
 | Part | The second versions today |
 | --- | --- |
-| Held weapons | Quake II's hand is stepped in four places: its own rules (`q2/server/q2_combat.cpp`), Quake's rules (`q1/server/rules_common_q2_arms.cpp`), Quake III Arena's window (`q3/server/q3_worn_arms.hpp`'s `q3_worn_view_frame`: no raise, no rests, no lowering, no blend between frames) and Return to Castle Wolfenstein's window. Quake's weapons have a second stepper in Quake III Arena too |
-| Items on the floor | How Quake's and Quake II's items turn, lie and glow is written in the shared window and again in Quake III Arena's drawer (`q3/client/q3_things_meshes.cpp`'s `add_item`); Return to Castle Wolfenstein has its own version each way |
+| Held weapons | Return to Castle Wolfenstein's window steps Quake's and Quake II's weapons by a table of its own. The others hold them by the one hand each has: `q2/defs/q2_hand.hpp` (Quake II's rules, Quake's rules, Quake III Arena's window) and `q1/defs/q1_arms.hpp`'s `q1_view_frame`, both shown in another game's window by `client/worn_hand.hpp` |
+| Items on the floor | Return to Castle Wolfenstein has its own version each way. Whether an item turns or glows, and how, is `client/item_motion.hpp`'s for the rest |
 | Shot effects | What a borrowed weapon's shot leaves is worked out afterwards from the played game's events (in a campaign, from the player's aim) (`client/world_fx_lent.cpp`), where the lending game is told outright |
 | The HUD's readings | Each game's bar is filled by its own code at home and by another file when borrowed (`q3/client/q3_worn_bar.cpp`, `q3/client/q3_over_status.cpp`, `q2/client/q2_worn_bar.cpp`) |
 | Shots on the server | One file per pair of games: `q2/server/q2_quake_arms`, `q2/server/q2_arena_arms`, `q1/server/rules_common_q2_arms.cpp`, `rules_common_q3_arms.cpp`, `q3/server/q3_worn_arms.hpp` |

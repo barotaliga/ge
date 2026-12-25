@@ -164,6 +164,7 @@ void PutClientInServer(A& q) {
   q.set_f(me, q.L.f.movetype, kMovetypeWalk);
   q.set_f(me, q.L.f.flags, kFlClient);
   q.set_f(me, q.L.f.deadflag, kDeadNo);
+  q2_hand_drop(q);  // the weapon he starts with is up at once
   q.set_f(me, q.L.f.effects, 0);
   q.set_f(me, f_super_damage_finished, 0);
   q.set_f(me, f_invincible_finished, 0);

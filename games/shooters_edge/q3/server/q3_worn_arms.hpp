@@ -183,15 +183,27 @@ inline constexpr profiles::WeaponRow kQ3WornQ2Rows[] = {
 };
 inline constexpr int8_t kQ3SlotsAsQuake2[ge::classic::kQ3WeaponCount] = {0, 1, 2, 3, 4, 5,
                                                                          6, 7, 8, 9, 0};
-inline constexpr Q3Wear kQ3WearsQuake2 =
-    q3_wear_bouncing(q3_wear_of("q2", ge::shooter::kQ2Hits, kQ3WornQ2Rows, kQ3SlotsAsQuake2, true),
-                     {}, &ge::classic::kQ3WornQuake2);
-
 // The Quake II weapon a worn row fires, when it is one.
 constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {
   return static_cast<ge::classic::Q2ArmId>(static_cast<int>(row.fire) -
                                            static_cast<int>(profiles::kFireQ2First));
 }
+
+// Quake II's weapons go up and down by their own hand (q2/defs/q2_hand.hpp): a tenth a frame of the
+// raise and one to be ready, a tenth a frame of the put-away.
+constexpr Q3Wear q3_wear_q2_hands(Q3Wear w) {
+  for (int n = 1; n < ge::classic::kQ3WeaponCount; ++n) {
+    if (kQ3SlotsAsQuake2[n] == 0) continue;
+    const profiles::WeaponRow& row = kQ3WornQ2Rows[kQ3SlotsAsQuake2[n] - 1];
+    const ge::classic::Q2ArmFrames& f = ge::classic::q2_arm(q3_worn_q2_id(row)).frames;
+    w.clock.raise_ms[n] = (f.last_activate + 1) * 100;
+    w.clock.drop_ms[n] = (f.last_deactivate - f.last_idle) * 100;
+  }
+  return w;
+}
+inline constexpr Q3Wear kQ3WearsQuake2 = q3_wear_q2_hands(
+    q3_wear_bouncing(q3_wear_of("q2", ge::shooter::kQ2Hits, kQ3WornQ2Rows, kQ3SlotsAsQuake2, true),
+                     {}, &ge::classic::kQ3WornQuake2));
 #endif
 
 // OURS (classic/own_arsenal.hpp), by the slot of each: the numbers its row holds are all of it.
@@ -300,36 +312,6 @@ constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row, bool by_row = 
     default:
       return {.damage = whole(row.damage * static_cast<float>(row.count)), .pellets = row.count};
   }
-}
-
-// THE FRAME A WORN WEAPON'S OWN VIEW MODEL SHOWS, of a model of `frames`: `since_ms` after its
-// last shot (-1: none known), `firing` while the trigger is held, `now_ms` the clock. Quake's
-// rests on its first frame and plays the rest once a shot, ten a second; Quake II's rests on its
-// first idle frame and plays its fire frames the same. A weapon that fires as it is held (Quake's
-// nailguns and lightning gun, Quake II's machinegun, chaingun and hyperblaster) goes round its
-// fire frames while it fires.
-constexpr int q3_worn_view_frame(const profiles::WeaponRow& row, int32_t since_ms, bool firing,
-                                 int32_t now_ms, int frames) {
-  using profiles::Fire;
-  int rest = 0, first = 1, last = frames - 1;
-  constexpr float kNonStop = 0.25f;  // s between shots a trigger held runs into one another
-  bool held = row.fire == Fire::spike || row.fire == Fire::beam || row.fire == Fire::flame ||
-              (row.fire == Fire::pellets && row.refire < kNonStop);
-#if SE_REMIX_Q2_Q3
-  if (profiles::fire_is_q2(row.fire)) {
-    const ge::classic::Q2Arm& a = ge::classic::q2_arm(q3_worn_q2_id(row));
-    rest = a.frames.last_fire + 1;
-    first = a.frames.last_activate + 1;
-    last = a.frames.last_fire;
-    held = a.held != ge::classic::Q2Held::once;
-  }
-#endif
-  if (frames <= 0) return 0;
-  const auto fits = [frames](int f) { return f >= 0 && f < frames ? f : 0; };
-  if (last < first) return fits(rest);
-  if (held && firing) return fits(first + (now_ms / 100) % (last - first + 1));
-  if (since_ms < 0 || first + since_ms / 100 > last) return fits(rest);
-  return fits(first + since_ms / 100);
 }
 
 // The wear of the tables above `id` names, or null.

@@ -398,8 +398,9 @@ void weapon_show(A& q) {
   q.set_f(me, q.L.f.weaponframe, q2_hand_frame(q, q.f(me, q.L.f.weapon)));
 }
 
+// Weapon `w` in `self`'s hand: at once, or once Quake II's hand has put its own away.
 void weapon_set(A& q, float w) {
-  q.set_f(q.self(), q.L.f.weapon, w);
+  if (!q2_hand_asks(q, w)) q.set_f(q.self(), q.L.f.weapon, w);
   weapon_show(q);
 }
 
@@ -439,7 +440,8 @@ void weapon_impulse(A& q) {
   } else if ((impulse == 10) | ((impulse == 12) & quake_rules(q))) {
     // 10 the next carried one; under Quake's rules 12 the one before.
     const float step = impulse == 12 ? -1.0f : 1.0f;
-    float rank = weapon_rank(q.f(me, q.L.f.weapon));
+    const float wanted = q.f(me, f_q2_wanted);  // one on its way up already: on from it
+    float rank = weapon_rank(wanted > 0 ? wanted : q.f(me, q.L.f.weapon));
     for (int tries = 0; tries < 8; tries++) {
       rank = rank + step;
       if (rank > 8) rank = 1;
