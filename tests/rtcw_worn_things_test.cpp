@@ -103,6 +103,23 @@ TEST(a_model_with_no_muzzle_gets_one_at_its_far_end) {
   CHECK(m.tag_names.size() == 1 && m.frames[0].tags.size() == 1);
 }
 
+TEST(a_flash_parked_behind_the_eye_is_taken_off_and_the_gun_kept) {
+  ge::morph::Model m;
+  ge::morph::Skin& skin = m.skins.emplace_back();
+  skin.width = 2, skin.height = 1;
+  skin.indices = {10, 250};  // the left half is steel, the right half glows
+  // The gun ahead of the eye, and a flash that leaps from behind it.
+  m.st = {0.1f, 0.5f, 0.1f, 0.5f, 0.1f, 0.5f, 0.9f, 0.5f, 0.9f, 0.5f, 0.9f, 0.5f};
+  m.indices = {0, 1, 2, 3, 4, 5};
+  m.surfaces.emplace_back().index_count = 6;
+  m.frames.emplace_back().positions = {10,  0, 0, 12,  0, 0, 12,  1, 0,
+                                       -50, 0, 0, -50, 1, 0, -50, 0, 1};
+  m.frames.emplace_back().positions = {9, 0, 0, 11, 0, 0, 11, 1, 0, 20, 0, 0, 20, 1, 0, 20, 0, 1};
+  CHECK(cl::rtcw_worn_bare(m));
+  CHECK(m.indices == std::vector<uint32_t>({0, 1, 2}) && m.surfaces[0].index_count == 3);
+  CHECK(!cl::rtcw_worn_bare(m));
+}
+
 TEST(the_other_games_materials_win_even_from_a_script_of_the_same_name) {
   // Each name a material of these stages.
   const auto script = [](std::initializer_list<std::string_view> names, std::string_view stages) {

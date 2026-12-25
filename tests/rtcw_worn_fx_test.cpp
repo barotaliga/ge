@@ -147,3 +147,34 @@ TEST(a_railgun_lays_one_rail_a_shot) {
   tell(scene, fx);
   CHECK(told(fx, Left::kRail2) == 1);
 }
+
+TEST(a_held_bolt_is_told_every_frame_it_burns_and_ends_at_its_reach) {
+  for (const std::string_view id : cl::rtcw_worn_games()) {
+    if (id == "q2") continue;  // it has none
+    cl::RtcwScene scene = scene_of(id, "lightning gun");
+    if (scene.worn == nullptr) continue;
+    const Left what = id == "q1" ? Left::kArc : Left::kArc3;
+    scene.figures[0].own = true;
+    cl::DemoFx fx;
+    tell(scene, fx);
+    CHECK_MSG(told(fx, what) == 0, std::string(id));
+    scene.hand.firing = true;
+    tell(scene, fx);
+    tell(scene, fx);
+    CHECK_MSG(told(fx, what) == 2, std::string(id));
+    const cl::Effect& arc = fx.effects.back();
+    CHECK(std::abs(arc.way.x - gc::rtcw_worn_arm(scene.worn, scene.figures[0].weapon)->reach) < 1);
+  }
+}
+
+TEST(the_third_games_rail_is_told_apart_from_the_seconds) {
+  cl::RtcwScene scene = scene_of("q3", "railgun");
+  if (scene.worn == nullptr) return;
+  scene.figures[0].own = true;
+  scene.hand.shot_at_ms = 100;
+  cl::DemoFx fx;
+  tell(scene, fx);
+  scene.hand.shot_at_ms = 1000;
+  tell(scene, fx);
+  CHECK(told(fx, Left::kRail3) == 1 && told(fx, Left::kRail2) == 0);
+}
