@@ -1,10 +1,10 @@
-// The hand another game's weapon is held in (q3_worn_hand.hpp).
+// The hand another game's weapon is held in (worn_hand.hpp).
 //
 // ge:summary A worn view model's frame stepped: Quake II's hand, Quake's fire runs, any other's
-// ge:keywords q3-worn-hand q3_worn_hand_step view-model hand-frame remix cr_items one-path
+// ge:keywords worn-hand worn_hand_step view-model hand-frame remix cr_items one-path
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_home_borrowed_arms_test.cpp
-#include "shooters_edge/q3/client/q3_worn_hand.hpp"
+#include "shooters_edge/client/worn_hand.hpp"
 
 #include <cstdlib>
 
@@ -26,7 +26,7 @@ constexpr int32_t kLostMs = 600;  // unseen this long, the hand starts over at r
 constexpr int32_t kSameShotMs = 60;
 
 // Whether a shot is new to the hand; it is then the hand's last.
-bool new_shot(Q3WornHand& h, const Q3WornHandIn& in, bool first) {
+bool new_shot(WornHand& h, const WornHandIn& in, bool first) {
   if (in.flash_ms < 0) return false;
   const int32_t at = in.shot_stamp != 0 ? in.shot_stamp : in.now_ms - in.flash_ms;
   const bool same = h.shot_known && std::abs(at - h.shot_ms) < kSameShotMs;
@@ -37,7 +37,7 @@ bool new_shot(Q3WornHand& h, const Q3WornHandIn& in, bool first) {
 
 // The frame a run of a frame a step shows, and the one before it: `frame_of(step)`.
 template <class FrameOf>
-Q3WornHandFrame run_frame(const Q3WornHand& h, int32_t now_ms, FrameOf frame_of) {
+WornHandFrame run_frame(const WornHand& h, int32_t now_ms, FrameOf frame_of) {
   const int32_t since = h.running ? now_ms - h.run_ms : -1;
   if (since < 0) return {frame_of(-1), frame_of(-1), 0};
   const int32_t step = since / kStepMs;
@@ -45,23 +45,15 @@ Q3WornHandFrame run_frame(const Q3WornHand& h, int32_t now_ms, FrameOf frame_of)
           1.0f - static_cast<float>(since % kStepMs) / static_cast<float>(kStepMs)};
 }
 
-// Whether the weapon's shots run into one another while the trigger is held.
-bool runs_on(const profiles::WeaponRow& row) {
-  using profiles::Fire;
-  constexpr float kNonStop = 0.25f;  // s between shots
-  return row.fire == Fire::spike || row.fire == Fire::beam || row.fire == Fire::flame ||
-         (row.fire == Fire::pellets && row.refire < kNonStop);
-}
-
 // A weapon that goes round its run: from the first shot of a pull until a step after the last.
-void loop_run(Q3WornHand& h, const Q3WornHandIn& in, bool shot) {
+void loop_run(WornHand& h, const WornHandIn& in, bool shot) {
   if (shot && !h.running) {
     h.running = true;
     h.run_ms = in.now_ms - in.flash_ms;
   }
   if (h.running && !in.firing && in.flash_ms > kStepMs) h.running = false;
 }
-void single_run(Q3WornHand& h, const Q3WornHandIn& in, bool shot) {
+void single_run(WornHand& h, const WornHandIn& in, bool shot) {
   if (!shot) return;
   h.running = true;
   h.run_ms = in.now_ms - in.flash_ms;
@@ -69,7 +61,7 @@ void single_run(Q3WornHand& h, const Q3WornHandIn& in, bool shot) {
 
 #if SE_BUILT_Q2
 // One step of Quake II's hand: a held weapon fires while the trigger is, any other once a shot.
-void q2_step(Q3WornHand& h, const gc::Q2Arm& arm, int id, const Q3WornHandIn& in, bool attack) {
+void q2_step(WornHand& h, const gc::Q2Arm& arm, int id, const WornHandIn& in, bool attack) {
   h.before = h.q2.frame;
   const gc::Q2HandAsk ask{
       .attack = attack,
@@ -82,8 +74,8 @@ void q2_step(Q3WornHand& h, const gc::Q2Arm& arm, int id, const Q3WornHandIn& in
   if (f.done) h.q2.state = gc::Q2HandState::ready;
 }
 
-Q3WornHandFrame q2_frame(Q3WornHand& h, gc::Q2ArmId arm_id, const Q3WornHandIn& in, bool first,
-                         bool taken, bool shot) {
+WornHandFrame q2_frame(WornHand& h, gc::Q2ArmId arm_id, const WornHandIn& in, bool first,
+                       bool taken, bool shot) {
   const int id = static_cast<int>(arm_id);
   const gc::Q2Arm& arm = gc::q2_arm(arm_id);
   const bool held = arm.held != gc::Q2Held::once;
@@ -120,8 +112,7 @@ Q3WornHandFrame q2_frame(Q3WornHand& h, gc::Q2ArmId arm_id, const Q3WornHandIn& 
 
 }  // namespace
 
-Q3WornHandFrame q3_worn_hand_step(Q3WornHand& h, const profiles::WeaponRow& row,
-                                  [[maybe_unused]] bool quake, const Q3WornHandIn& in, int frames) {
+WornHandFrame worn_hand_step(WornHand& h, const WornArm& arm, const WornHandIn& in, int frames) {
   const int32_t gone = in.now_ms - h.seen_ms;
   const bool first = h.weapon == 0 || gone < 0 || gone > kLostMs;
   const bool taken = !first && in.weapon != h.weapon;
@@ -129,19 +120,18 @@ Q3WornHandFrame q3_worn_hand_step(Q3WornHand& h, const profiles::WeaponRow& row,
   h.seen_ms = in.now_ms;
   const bool shot = new_shot(h, in, first || taken);
 
-  Q3WornHandFrame at;
+  WornHandFrame at;
   bool done = false;
 #if SE_BUILT_Q2
-  if (profiles::fire_is_q2(row.fire)) {
-    const int id = static_cast<int>(row.fire) - static_cast<int>(profiles::kFireQ2First);
-    at = q2_frame(h, static_cast<gc::Q2ArmId>(id), in, first, taken, shot);
+  if (arm.game == "q2" && arm.id >= 0 && arm.id < gc::kQ2ArmCount) {
+    at = q2_frame(h, static_cast<gc::Q2ArmId>(arm.id), in, first, taken, shot);
     done = true;
   }
 #endif
 #if SE_BUILT_Q1
-  if (!done && quake && row.slot >= 1 && row.slot <= gc::kQ1ArmCount) {
-    const auto id = static_cast<gc::Q1ArmId>(row.slot - 1);
-    if (gc::kQ1ArmFrames[row.slot - 1].loops)
+  if (arm.game == "q1" && arm.id >= 0 && arm.id < gc::kQ1ArmCount) {
+    const auto id = static_cast<gc::Q1ArmId>(arm.id);
+    if (gc::kQ1ArmFrames[arm.id].loops)
       loop_run(h, in, shot);
     else
       single_run(h, in, shot);
@@ -152,7 +142,7 @@ Q3WornHandFrame q3_worn_hand_step(Q3WornHand& h, const profiles::WeaponRow& row,
 #endif
   if (!done) {
     const int run = frames - 1;
-    const bool round = runs_on(row);
+    const bool round = arm.runs_on;
     if (round)
       loop_run(h, in, shot);
     else

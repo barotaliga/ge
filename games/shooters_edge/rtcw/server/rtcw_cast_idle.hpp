@@ -33,8 +33,8 @@
 // - **Cannot get there**: it faces the first point of the route from the friend towards it that it
 //   sees (rtcw_campaign_way.hpp), found once a look into a friend; until then, the friend.
 //
-// Not yet: the cover a timid character (aggression under 0.3) takes from a fighting friend (cover
-// comes with the fights), dangers, doors, a leader to keep near, reloading, and swimming.
+// The cover a timid character takes from a friend's fight, dangers, doors, a leader kept near and
+// reloading are the campaign's (rtcw_campaign_think.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's character at rest: the idle look, the head look, and
 // ge:summary going to see a friend

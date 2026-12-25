@@ -145,6 +145,9 @@ inline bool is_transport(const Q2Entity& e) { return e.classname == "misc_transp
 int index_of(const Q2Server& s, const Q2Entity& e);
 
 inline bool brush(const Q2Entity& e) { return !e.model.empty() && e.model[0] == '*'; }
+// Whether a box at `at` is inside mover `e`'s own brushes where it now stands (its box alone is far
+// larger than a turned or an L-shaped mover: a thing beside a fan is not in the fan).
+bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs);
 
 // A turning mover's box is the cube round the sphere its corners sweep.
 inline float reach(const Q2Entity& e) { return sh::turned_reach(e.mins, e.maxs); }

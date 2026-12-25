@@ -22,8 +22,6 @@
 //
 // - **An enemy's grenade** may be kicked back instead (rtcw_campaign_grenade.hpp).
 //
-// Not yet: diving away from one.
-//
 // ge:summary Return to Castle Wolfenstein's characters in danger: frightened, and running from it
 // ge:keywords rtcw cast avoid-danger avoiddanger danger missile grenade flamethrower on-fire
 // ge:keywords campaign-frame rtcw_campaign_missile

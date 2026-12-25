@@ -233,6 +233,38 @@ TEST(a_button_pressed_by_touch_is_never_fired_at) {
             "feet (buttons.cpp poke_trigger)");
 }
 
+// fact1's walk over the slag: the keys for a button seen over its edge carried him past the ledge
+// under it.
+TEST(a_button_leaves_a_fall_onto_a_ledge_to_the_route) {
+  Room r(80);
+  sb::ButtonSpot b;
+  b.ent = 2;
+  b.at = {80, 0, 46};
+  r.f->button_spots.push_back(b);
+  r.f->poke = 0;
+  r.f->poke_until = 100;
+  r.f->poke_looked = true;
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].links = 1;
+  g.nodes[1].origin = {-40, 0, -100};
+  sb::NavLink down;
+  down.to = 1;
+  down.kind = sb::NavKind::drop;
+  g.links = {down};
+  sb::Pilot& p = r.f->bot.pilot.pilot;
+  p.g = &g;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::walk;
+  sh::MoveCmd cmd;
+  cmd.forward = -200;
+  sb::button_poke_cmd(*r.f, sb::BotView(*r.view), 1, 10, cmd);
+  CHECK(cmd.forward == -200);
+  g.links[0].kind = sb::NavKind::walk;
+  sb::button_poke_cmd(*r.f, sb::BotView(*r.view), 1, 10, cmd);
+  CHECK(cmd.forward > 0);  // on level ground the button has his keys
+}
+
 TEST(a_plate_in_the_floor_is_not_run_past) {
   Room r(500);
   sb::ButtonSpot b;

@@ -83,7 +83,8 @@ enum class RtcwCastFunc : uint8_t {
   kRoll,         // it rolls out of its enemy's aim
   kDoorway,      // it waits beside a door (rtcw_campaign_doorway.hpp)
   kMountedGun,   // it is at a mounted gun (rtcw_campaign_mount.hpp)
-  kOwnMove       // a monster's own move (rtcw_campaign_blows.hpp)
+  kOwnMove,      // a monster's own move (rtcw_campaign_blows.hpp)
+  kFlip          // it tumbles on along its way (rtcw_campaign_roll.hpp)
 };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };
@@ -103,7 +104,8 @@ struct RtcwCastThink {
   float reach = 0;
   bool slow = false;  // slows near it and stops within reach
   bool is_goto = false;
-  int32_t asked_until = 0;  // ms: a goto runs while its script asks
+  int32_t asked_until = 0;                     // ms: a goto runs while its script asks
+  RtcwCastFunc after = RtcwCastFunc::kBattle;  // what it goes back to from a roll or a tumble
   RtcwStride stride = RtcwStride::kOwn;
   bool stride_frame = false;  // the stride holds for this frame only
   float pace = 1;

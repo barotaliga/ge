@@ -44,7 +44,8 @@
 // - **Running from a danger** (rtcw_cast_danger.hpp), the search tries every way, goal or not, and
 //   the best end is the one furthest from the danger.
 //
-// Not yet: the enemy it keeps in sight (fights), and swimming.
+// - **Fighting**, it steps nowhere it could not hit its enemy from, while it can hit it from where
+//   it stands (`RtcwBlockHost::hits`).
 //
 // ge:summary Return to Castle Wolfenstein's character blocked on its way: the look, the step aside
 // ge:keywords rtcw cast blocked avoid obstruction step-aside predict-movement noavoid
@@ -122,6 +123,8 @@ struct RtcwBlockHost {
   bool (*ask)(void* ctx, int32_t entity, ge::shooter::Vec3f& at) = nullptr;
   // Sends `blocked` naming `entity` to the character's script: true when the script takes it.
   bool (*heard)(void* ctx, int32_t entity) = nullptr;
+  // Whether it may step to `at` for its fight's sake; null: anywhere.
+  bool (*hits)(void* ctx, ge::shooter::Vec3f at) = nullptr;
 };
 
 // The search: true with the end found in `at`.
