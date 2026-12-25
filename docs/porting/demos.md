@@ -110,20 +110,21 @@ WHAT IS SHARED, SO A GAME WRITES NONE OF IT:
 
 A game's row is the facts its reader sets on each frame:
 
-| Fact | Quake, QuakeWorld | Quake II | Quake III Arena | Next |
-| --- | --- | --- | --- | --- |
-| Who killed whom | the dead bit and the frags | the same, from every player's state in the view (`q2_demo_mvd2.cpp`, message 125) | the game's own death notices (`q3_demo_play.cpp`, `take_notice`) | either |
-| Missiles in flight | the entity's model name | the entity's model name | `DemoEntity::shot`, set from the missile's weapon | `DemoEntity::shot` |
-| Gibbed | the player's gib bit | the state's type 3 | the gib event (`DemoEntity::gib`) | `DemoEntity::gib` |
-| The player whose recording it is | among the players | among the players | sent no entity of: `DemoState::own_at` | the same |
-| Another player's eye, live | every player is in the stream | made again from the blocks received | made again from the blocks received | `ClientModule::live_eye` |
+| Fact | Quake, QuakeWorld | Quake II | Quake III Arena | Return to Castle Wolfenstein | Next |
+| --- | --- | --- | --- | --- | --- |
+| Who killed whom | the dead bit and the frags | the same, from every player's state in the view (`q2_demo_mvd2.cpp`, message 125) | the game's own death notices (`q3_demo_play.cpp`, `take_notice`) | the match's own death notices (`rtcw_demo_play_events.cpp`), the cause in the scan's words (`rtcw_moments.hpp`) | either |
+| Missiles in flight | the entity's model name | the entity's model name | `DemoEntity::shot`, set from the missile's weapon | `DemoEntity::shot`, by what sent it, another game's weapon by its own kind | `DemoEntity::shot` |
+| Gibbed | the player's gib bit | the state's type 3 | the gib event (`DemoEntity::gib`) | the event on the body (`DemoEntity::gib`) | `DemoEntity::gib` |
+| The player whose recording it is | among the players | among the players | sent no entity of: `DemoState::own_at` | among the players: an entity is made of his state | the same |
+| Another player's eye, live | every player is in the stream | made again from the blocks received | made again from the blocks received | made again from the blocks received (`gen3_live_eye.hpp`) | `ClientModule::live_eye` |
 
 A recording that holds one player's view (a client recording) replays only what he did himself.
 
 A game's test plays a short match with one launched kill and one hot streak: both are found, the
 replay opens before the shot, and the picture comes back to where it left
 (`tests/shooters_edge_replay_watch.hpp` drives it; `tests/shooters_edge_demo_replays_test.cpp`,
-`shooters_edge_q2_replays_test.cpp` and `shooters_edge_q3_replays_test.cpp` are the pattern). The
+`shooters_edge_q2_replays_test.cpp`, `shooters_edge_q3_replays_test.cpp` and
+`rtcw_replays_test.cpp` are the pattern). The
 `se-replays` lab films a real recording as a watcher sees it.
 
 ## Brought and left behind

@@ -15,6 +15,7 @@
 #include "shooters_edge/profiles/thing_labels.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/client/rtcw_moments.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -47,6 +48,7 @@ enum Event : int32_t {  // NOLINT(performance-enum-size): compared with the stat
   kSoundEnds = 92,
   kStreamEnds = 93,
   kDied = 86,
+  kBlownApart = 90,
   kConcussion = 130,
   kRumble = 132,
   kPageOpens = 136,
@@ -216,6 +218,21 @@ void own_felt(Play& p, const Happened& h) {
   p.taken_item = h.parm;
   p.hud.taken = std::move(name);
   p.hud.taken_since = p.time_ms;
+}
+
+// A death for the match scan (rtcw_moments.hpp), and the score it makes: every enemy brought down
+// one, a man of one's own side one less.
+void death_counted(DemoState& s, const Play& p, const Happened& h) {
+  const int32_t dead = h.who->other_entity, by = h.who->other_entity2;
+  const auto slot = [&s](int32_t n) { return n >= 0 && size_t(n) < s.frags.size(); };
+  if (!slot(dead)) return;
+  take_notice(s, {.victim = dead,
+                  .killer = slot(by) ? by : -1,
+                  .what = rtcw_moment_word(h.parm, p.worn),
+                  .at = {h.at[0], h.at[1], h.at[2]}});
+  if (!slot(by) || by == dead) return;
+  const std::string& side = s.teams[size_t(by)];
+  s.frags[size_t(by)] += !side.empty() && side == s.teams[size_t(dead)] ? -1 : 1;
 }
 
 // Who died, how and by whom; the one who did it is told in the middle of the screen.
@@ -403,7 +420,13 @@ void take_happened(DemoState& s, Play& p, const Happened& h) {
       s.stopped.emplace_back(e.number, int(c));
     return;
   }
-  if (h.event == kDied && p.release == gc::RtcwRelease::kMulti) return death_told(s, p, h);
+  if (p.release == gc::RtcwRelease::kMulti) {
+    if (h.event == kDied) {
+      death_counted(s, p, h);
+      return death_told(s, p, h);
+    }
+    if (h.event == kBlownApart && e.number < kClients) p.torn.set(size_t(e.number));
+  }
   if (h.event == kRumble) return rtcw_eye_rattle(p.eye, e.angles[0], e.angles[1], p.rng);
   if (h.event == kConcussion) return rtcw_eye_blast(p.eye, distance_of(s, h), p.rng);
   if (h.event == kBodyHit && p.release == gc::RtcwRelease::kSingle && e.other_entity == s.player)
