@@ -2,7 +2,7 @@
 title: The tracer reads a version 29 map's contents as codes, not bits
 date: 2026-12-24
 scope: kits/brush/trace.hpp, kits/brush/cells.hpp
-concepts: [contents, v29, water, bubbles, cells_as_brushes, remix]
+concepts: [contents, v29, water, bubbles, cells-as-brushes, remix]
 ---
 
 On a version 29 map `BrushTracer::contents` answers the leaf's own code (-1 is open air), so testing a content bit on

@@ -2,7 +2,7 @@
 title: Another game's things under these rules are drawn by that game's own drawer
 date: 2026-12-24
 scope: games/shooters_edge/client/world_fx_lent.cpp
-concepts: [cr_items, remix, lent-things, FxModule-lends, LentHit, lent_hand]
+concepts: [cr-items, remix, lent-things, fx-module-lends, lent-hit, lent-hand]
 ---
 
 Never give the shared drawer another game's turn, bob or hands by copying them. A game lends its things (`FxModule::lends`,

@@ -2,7 +2,7 @@
 title: An effect's palette number belongs to the game the effect is of
 date: 2026-12-24
 scope: games/shooters_edge/client/both_palettes.hpp
-concepts: [palette, remix, specks, first_shades, second_shades, step_classic]
+concepts: [palette, remix, specks, first-shades, second-shades, step-classic]
 ---
 
 An effect of one paletted game drawn under another's rules must name whose palette its numbers are: `first_shades(s)`
