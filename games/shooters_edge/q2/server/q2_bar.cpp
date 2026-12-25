@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "shooters_edge/profiles/thing_labels.hpp"
+#include "shooters_edge/q2/defs/q2_bar_stats.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -297,8 +298,6 @@ int16_t picture(const Q2Server& s, int n) {
                                                                 : int16_t{0};
 }
 
-int16_t clamp16(double v) { return static_cast<int16_t>(std::clamp(v, -32768.0, 32767.0)); }
-
 // The image index of `name`, registered at the map's start; 0 when it is not.
 int image(const Q2Server& s, std::string_view name) {
   const auto& im = s.world.images;
@@ -423,37 +422,40 @@ void bar_rows(Q2Server& s) {
     if (!s.clients[i].active) continue;
     const Q2Player& p = s.players[i];
     int16_t* st = w.clients[i].numbers.stats;
-    std::fill(st, st + 32, int16_t(0));
-    st[0] = static_cast<int16_t>(image(s, "i_health"));
-    st[1] = clamp16(std::max(p.health, -99.0f));  // never below −99
-    const SqAmmo ammo = kSqWeapons[p.hand.weapon].ammo;
-    if (ammo != SqAmmo::none) {
-      st[2] = picture(s, ammo_number(ammo, pack));
-      st[3] = clamp16(p.body.ammo[static_cast<int>(ammo)]);
+    gc::Q2BarSight sight;
+    sight.health_pic = image(s, "i_health");
+    sight.health = p.health;
+    if (const SqAmmo ammo = kSqWeapons[p.hand.weapon].ammo; ammo != SqAmmo::none) {
+      sight.ammo_pic = picture(s, ammo_number(ammo, pack));
+      sight.ammo = p.body.ammo[static_cast<int>(ammo)];
     }
-    const int cells = p.body.ammo[static_cast<int>(SqAmmo::cells)];
-    const bool worn = p.body.armour != SqArmour::none && p.body.armour_count > 0;
-    if (p.power_on && cells > 0 && (!worn || flash_on)) {
-      st[4] = static_cast<int16_t>(image(s, "i_powershield"));
-      st[5] = clamp16(cells);
-    } else if (worn) {
+    if (p.power_on) {
+      sight.power_pic = image(s, "i_powershield");
+      sight.cells = p.body.ammo[static_cast<int>(SqAmmo::cells)];
+    }
+    if (p.body.armour != SqArmour::none) {
       constexpr const char* kWorn[] = {"", "item_armor_jacket", "item_armor_combat",
                                        "item_armor_body"};
-      st[4] = picture(s, sq_number_of(kWorn[static_cast<int>(p.body.armour)], pack));
-      st[5] = clamp16(p.body.armour_count);
+      sight.armour_pic = picture(s, sq_number_of(kWorn[static_cast<int>(p.body.armour)], pack));
+      sight.armour = p.body.armour_count;
     }
-    if (p.body.selected > 0) st[6] = picture(s, p.body.selected);
-    st[12] = static_cast<int16_t>(p.body.selected > 0 ? p.body.selected : -1);
-    if (p.picked > 0 && s.level_time <= p.picked_at + 3.0) {
-      st[7] = picture(s, p.picked);
-      st[8] = static_cast<int16_t>(1056 + p.picked);
+    if (p.picked > 0) {
+      sight.picked_pic = picture(s, p.picked);
+      sight.picked_name = 1056 + p.picked;
+      sight.picked_ago = s.level_time - p.picked_at;
     }
     if (const SqPower* pw = sq_first_power(p, s.level_time)) {
-      st[9] = picture(s, sq_number_of(pw->item, pack));
-      // Whole seconds left, rounded down, from the frames left.
-      const auto frames = static_cast<int64_t>((p.*pw->until - s.level_time) * 10.0 + 1e-6);
-      st[10] = static_cast<int16_t>(frames / 10);
+      sight.timer_pic = picture(s, sq_number_of(pw->item, pack));
+      sight.timer_left = p.*pw->until - s.level_time;
     }
+    sight.frags = static_cast<int>(p.frags);
+    // A blow in this frame, or between the last frame and this one (a move's fall), shows once a
+    // frame's rows are sent.
+    if (p.hit_frame >= s.frame_number - 1) sight.blow = p.hit_bits;
+    sight.frame = s.frame_number;
+    std::ranges::copy(gc::q2_bar_stats(sight), st);
+    if (p.body.selected > 0) st[6] = picture(s, p.body.selected);
+    st[12] = static_cast<int16_t>(p.body.selected > 0 ? p.body.selected : -1);
     // The help slot: the help computer's icon blinking while unread; else, with the gun not drawn
     // in the view (`hand` 2, or a field of view over 91) and the host's own `cl_gun` not 2, the
     // weapon in hand.
@@ -468,10 +470,6 @@ void bar_rows(Q2Server& s) {
     const bool dead = !p.alive && !s.clients[i].spectator;  // a spectator is not dead
     if (p.screen != kScreenNone || (match && (dead || s.intermission_at > 0))) st[13] |= 1;
     if (p.inven_open && p.alive) st[13] |= 2;  // a screen over the bar (q2_screens.hpp)
-    st[14] = clamp16(p.frags);
-    // A blow in this frame, or between the last frame and this one (a move's fall), shows once a
-    // frame's rows are sent.
-    if (p.hit_frame >= s.frame_number - 1) st[15] = static_cast<int16_t>(p.hit_bits);
   }
   // A spectator's flag, and a chaser's view of his target's bar (every player's filled first).
   for (int i = 0; i < sh::kMaxClients; i++)

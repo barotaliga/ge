@@ -39,6 +39,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/hud/status.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/q2/hud/q2_layout.hpp"
 #include "shooters_edge/server/rules_world.hpp"
@@ -54,6 +55,14 @@ struct BarPicture {
   std::vector<uint8_t> palette;  // the picture's own 256 colours (768 bytes)
   float width() const { return static_cast<float>(image.width) / static_cast<float>(k); }
   float height() const { return static_cast<float>(image.height) / static_cast<float>(k); }
+};
+
+// The blows another game's rules deal, found by what the player lost between two frames of the
+// bar (Quake II's own rules say each): `watch` returns the bits lit now.
+struct WornBlow {
+  int health = 0, armour = 0, bits = 0;
+  double t = -1e9, at = -1e9;  // s
+  int watch(const hud::Status& st);
 };
 
 struct Q2Bar {
@@ -108,6 +117,7 @@ struct Q2Bar {
   // The item names the last frame's world listed (Tab completes them after `use`, `drop` and
   // `give`: add_q2_bar_commands).
   std::vector<std::string> item_names{};
+  WornBlow blow{};  // over another game's rules: the blows found
 };
 
 // The console's looks at the bar's program, answered by the next frame that runs a Quake II bar

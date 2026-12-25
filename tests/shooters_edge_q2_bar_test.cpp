@@ -15,6 +15,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/hud/q2_layout.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
@@ -118,6 +119,34 @@ TEST(a_fresh_player_shows_health_and_the_blaster_selected) {
   CHECK(h->st()[4] == 0 && h->st()[5] == 0);
   CHECK(h->st()[6] == h->image("w_blaster") && h->st()[12] == 7);
   CHECK(h->st()[7] == 0);
+}
+
+// At home against borrowed (M145): the same player shown by Quake II's rules and through the status
+// another game's rules would hand the bar reads the same, stat by stat, until he dies.
+TEST(the_borrowed_bar_reads_as_the_one_at_home) {
+  auto h = open_hall({{{"classname", "weapon_shotgun"}, {"origin", "-600 0 24"}},
+                      {{"classname", "item_armor_combat"}, {"origin", "-600 0 24"}}});
+  run(*h, 2);
+  sv::Q2Player& p = h->s().players[0];
+  p.quad_until = h->s().level_time + 12.75;
+  p.hand.weapon = 1;  // the shotgun: the blaster has no place of its own among the lent weapons
+  for (const float health : {100.0f, 73.0f, 4.0f}) {
+    p.health = health;
+    run(*h, 1);
+    const auto lent = shooters_edge::client::worn_stats(
+        shooters_edge::client::worn_status(h->s(), h->s().level_time), false);
+    for (const int number : {1, 3, 5, 10, 14})
+      CHECK_MSG(int(lent[size_t(number)]) == h->st()[number],
+                std::to_string(number) + ": " + std::to_string(lent[size_t(number)]) + " " +
+                    std::to_string(h->st()[number]));
+    for (const int picture : {0, 2, 4, 9})
+      CHECK_MSG(
+          h->image(std::string(shooters_edge::client::worn_image(lent[size_t(picture)])).c_str()) ==
+              h->st()[picture],
+          std::to_string(picture) + ": " +
+              std::string(shooters_edge::client::worn_image(lent[size_t(picture)])));
+  }
+  CHECK(h->st()[5] > 0 && h->st()[10] > 0);  // the armour and the clock were there to compare
 }
 
 TEST(a_weapon_picked_up_shows_for_three_seconds_and_is_selected) {
