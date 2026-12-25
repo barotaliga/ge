@@ -46,6 +46,16 @@ V3 turned_to(const V3& from, const V3& to) {
 
 }  // namespace
 
+RtcwHitKind rtcw_lent_kind(const LentHit& hit, bool rocket_model, int32_t held) {
+  const int32_t weapon = hit.weapon != 0 ? hit.weapon : hit.own ? held : 0;
+  if (hit.kind == LentHit::Kind::blast) {
+    const bool rocket = hit.weapon != 0 ? hit.weapon == gc::kRtcwWeaponPanzerfaust : rocket_model;
+    return rocket ? RtcwHitKind::kRocket : RtcwHitKind::kGrenade;
+  }
+  if (hit.kind == LentHit::Kind::blood) return RtcwHitKind::kInBody;
+  return weapon == gc::kRtcwWeaponKnife ? RtcwHitKind::kBlade : RtcwHitKind::kRound;
+}
+
 void RtcwLentFx::read(const ThingsRead& r) {
   trails_.clear();
   for (const std::string& name : r.models) trails_.push_back(trail_of(name));
@@ -86,14 +96,13 @@ std::optional<RtcwSceneHit> RtcwLentFx::told_of(const LentHit& hit, const Hand& 
   if (hit.kind == Kind::blast) {
     const bool rocket = static_cast<size_t>(hit.model) < trails_.size() &&
                         trails_[static_cast<size_t>(hit.model)] == RtcwTrailKind::kSmoke;
-    out.kind = rocket ? RtcwHitKind::kRocket : RtcwHitKind::kGrenade;
+    out.kind = rtcw_lent_kind(hit, rocket, hand.weapon);
     if (!wall) out.way[2] = 1;
     return out;
   }
   const bool blood = hit.kind == Kind::blood;
   if (!blood && (!wall || hit.entity != 0)) return std::nullopt;
-  const bool blade = hit.own && hand.weapon == gc::kRtcwWeaponKnife;
-  out.kind = blood ? RtcwHitKind::kInBody : blade ? RtcwHitKind::kBlade : RtcwHitKind::kRound;
+  out.kind = rtcw_lent_kind(hit, false, hand.weapon);
   if (blood) out.body = static_cast<int32_t>(told_.size());  // its own row there
   out.shooter = kViewer;
   if (hit.own) return out;

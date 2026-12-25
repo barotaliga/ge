@@ -63,6 +63,8 @@ std::span<const std::string_view> rtcw_hand_fires();
 bool rtcw_shared_muzzle(int32_t weapon);
 // The cases a shot of that weapon throws; null: none (a blade, a tube).
 const Ejection* rtcw_hand_cases(int32_t weapon);
+// The round it fires, as the engine's strikes name it (ClientModule::told_round); empty: none.
+std::string_view rtcw_round_name(int32_t weapon);
 // How the cases of an Effect::flash leave (FxModule::flash_case).
 const Ejection* rtcw_flash_case(int flash, bool monster);
 

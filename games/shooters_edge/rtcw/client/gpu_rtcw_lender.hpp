@@ -23,6 +23,8 @@
 // ge:test tests/rtcw_lender_test.cpp
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -46,6 +48,17 @@ std::vector<std::string> rtcw_lent_names(std::string_view id);
 // Pictures as another game's packs under this one's hold them, `own`'s where they hold none.
 ge::brush::app::PictureSource rtcw_guest_pictures(const SearchPath& files,
                                                   const ge::brush::app::PictureSource& own);
+
+// What the lending game shows of a hit of its weapon `look`: `hit` with its weapon, once as each of
+// the first `count` of `kinds`; `shared`: nothing, the shared effects draw it.
+struct RtcwLentEnd {
+  LentHit hit;
+  std::array<LentHit::Kind, 2> kinds{};
+  size_t count = 0;
+  bool shared = false;
+};
+RtcwLentEnd rtcw_lent_end(const RtcwSceneHit& hit, const RtcwWornLook& look,
+                          const RtcwShared& shared);
 
 class RtcwLender {
  public:
