@@ -50,8 +50,13 @@ enum class RtcwWornShot : uint8_t {
   kSent,   // a nail, a bolt, a grenade, a rocket: it flies
 };
 
+// Whose weapon it is: its shot is fired by that game's own code (rtcw_worn_shots.hpp).
+enum class RtcwWornOf : uint8_t { kNone, kQuake, kQuake2, kQuake3 };
+
 struct RtcwWornArm {
   std::string_view name;
+  RtcwWornOf of = RtcwWornOf::kNone;
+  int32_t number = 0;  // its own there: a `Q1ArmId`, a `Q2ArmId` or Quake III Arena's weapon number
   RtcwWornShot shot = RtcwWornShot::kLines;
   int32_t gap_ms = 0;    // between shots
   int32_t cost = 0;      // rounds a shot
@@ -60,15 +65,13 @@ struct RtcwWornArm {
                          // round each (`lines` and `cost` are then those at full speed); -1: none
   int32_t up_ms = 0, down_ms = 0;  // taken up and put away in this long; 0: as this game's own
   int32_t damage = 0;              // of a cut or of each line
-  // Lines: how many, how far each strays at its most (a share of the way forward), and how far the
-  // two halves of them are turned apart, degrees either way.
+  // What a player who weighs his weapons goes by (rtcw_worn_choice.hpp); the shot itself is the
+  // game's own. Lines: how many, how far each strays at its most (a share of the way forward), and
+  // how far the two halves of them are turned apart, degrees either way.
   int32_t lines = 1;
   float across = 0, up = 0, apart = 0;
-  bool round = false;    // they stray within a ring, not a box
-  float reach = 0;       // of a cut or a line
-  float aside = 0;       // a beam is this wide either way: a body on any of its three lines is hit
-  bool pierces = false;  // through every body on the way
-  int32_t let_go = 0;    // fired in the water: what every round left does at once
+  float reach = 0;     // of a cut or a line
+  int32_t let_go = 0;  // fired in the water: what every round left does at once
   // What it sends: the numbers the missiles go by (rtcw_charges.hpp), and here how it leaves.
   RtcwCharge charge;
   int32_t strike = 0;    // what it does to the one it meets
