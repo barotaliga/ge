@@ -41,6 +41,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/program.hpp"
+#include "shooter/teleport_hold.hpp"
 #include "shooter/world.hpp"
 
 namespace ge::shooter {
@@ -128,6 +129,7 @@ struct ClientSlot {
                                 // user info, disclosed; pm_speedjump its share)
   bool aimhelp = false;         // granted the aim help (`*aimhelp` in his user info, aim_help.hpp)
   int aim_helped = 0;           // his shots the aim help bent (the players list's "used")
+  TeleportHold tele_hold;       // the way out of the teleporter he left, held open
   Vec3f ground_normal;          // the plane the move last stood on (its jump and landing fix)
   int speed_bank_ms = 0;        // the speed check's banked surplus, 0..500
   double speed_check_time = 0;  // the server time of the last speed check

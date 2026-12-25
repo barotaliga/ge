@@ -26,9 +26,14 @@
 // the largest correction drawn; and whether the mouse's turn during the round trip was kept.
 // Charted: the angle off his facing frame by frame through the teleport, at each latency.
 //
+// THE WAY BACK IN (with a map's --basedir): where another teleporter's mouth stands close behind
+// the exit, he then holds backward for 10 s, with `pm_teleporthold` 0 and at our own rules' time:
+// how many times he goes through, how much of the time his body stands on one of the exits (where
+// whoever comes through next meets him), and the largest correction his window drew.
+//
 // ge:summary Lab: walking through a teleporter joined to a server: control kept frame by frame
 // ge:keywords lab se-teleport teleport teleporter control lag-teleport cl_pext_lagteleport
-// ge:keywords cl_predict_teleport predict-teleport
+// ge:keywords cl_predict_teleport predict-teleport pm_teleporthold hold-back telefrag
 // ge:keywords setangle in-flight-commands prediction correction turn latency frames-lost
 // ge:skill net labs
 // ge:test tests/classic_lag_turn_test.cpp
@@ -72,6 +77,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr float kMouseTurn = 20;     // degrees the mouse turns as the server teleports him
 constexpr float kOffFacing = 25;     // degrees off his facing that count as lost control
 constexpr double kAfterS = 0.6;      // s sampled after the server's teleport
+constexpr double kBackS = 10;        // s backward is held after the first teleport
 constexpr float kSettledSpeed = 60;  // units/s: slower is standing, not steering
 
 // The arena with its doorway (the door's brush) a teleporter to the far corner of the east half,
@@ -132,7 +138,8 @@ const char* mode_name(Mode m) {
                                     : "no extension";
 }
 
-bool open_session(Session& s, Map& m, double latency_ms, Mode mode, std::string& error) {
+bool open_session(Session& s, Map& m, double latency_ms, Mode mode, std::string& error,
+                  const char* hold = nullptr) {
   if (!sv::baseline_mod(s.progs, error)) return false;
   sv::QcServerOptions so;
   so.loop.max_edicts = 2048;
@@ -140,6 +147,7 @@ bool open_session(Session& s, Map& m, double latency_ms, Mode mode, std::string&
   if (!s.qc || !sv::load_map(*s.qc, m.spec, error)) return false;
   s.rules = sv::qc_runner_over(*s.qc);
   if (m.loaded) sv::use_map_sets(*s.rules, m.loaded->bsp);
+  if (hold != nullptr) s.rules.console(std::string("pm_teleporthold ") + hold);
   gn::LinkConditions link;
   gn::conditions_preset("lan", link);
   link.latency_ms = latency_ms;
@@ -272,6 +280,65 @@ Run walk(Map& m, const Tele& tl, sh::Vec3f start, float yaw, double latency_ms, 
   // it away).
   out.turn_kept = wrap180(out.yaw_after - tl.dest_yaw);
   out.ok = true;
+  return out;
+}
+
+struct Back {
+  bool ok = false;
+  int through = 0;     // teleports in kBackS
+  double on_exit = 0;  // the share of it his body stood on an exit
+  double worst_correction = 0;
+};
+
+// Walking into `tl` as `walk` does, then holding backward for kBackS with `pm_teleporthold` as
+// `hold` sets it (null: the rules' own).
+Back hold_back(Map& m, sh::Vec3f start, float yaw, double latency_ms, const char* hold, int fps) {
+  Back out;
+  Session s;
+  std::string error;
+  if (!open_session(s, m, latency_ms, Mode::predicted, error, hold)) return out;
+  const int64_t window_us = 1000000 / fps;
+  int64_t wall = 0;
+  const cn::QwClientEnd& end = shooters_edge::net::q1_join(s.remote).end;
+  for (int i = 0; i < 8 * fps && end.stage != cn::ClientStage::active; i++)
+    window_frame(s, wall += window_us, window_us);
+  if (end.stage != cn::ClientStage::active) return out;
+  cn::remote_world(s.remote, &m.spec.models);
+  cn::remote_teleporters(s.remote, m.level);
+  sh::Edict& me = s.rules->sv.edicts[static_cast<size_t>(end.playernum) + 1];
+  s.remote.view = {0, yaw, 0};
+  for (int i = 0; i < fps; i++) {
+    me.origin = start;
+    me.velocity = {};
+    window_frame(s, wall += window_us, window_us);
+  }
+  s.remote.hands.forward = 400;
+  sh::Vec3f last = me.origin;
+  int first = -1;  // the window frame he first came out
+  int on = 0;
+  int64_t misses = s.remote.misses;
+  const int frames = static_cast<int>(kBackS) * fps;
+  for (int i = 0; first < 0 ? i < 4 * fps : i < first + frames; i++) {
+    window_frame(s, wall += window_us, window_us);
+    if (flat_distance(me.origin, last) > 96) {
+      out.through++;
+      if (first < 0) first = i;
+      s.remote.hands.forward = -400;
+    }
+    last = me.origin;
+    if (first < 0) continue;
+    for (const Tele& t : m.teles)
+      if (std::fabs(me.origin.x - t.dest.x) < 34 && std::fabs(me.origin.y - t.dest.y) < 34) {
+        on++;
+        break;
+      }
+    if (s.remote.misses > misses)
+      out.worst_correction =
+          std::fmax(out.worst_correction, static_cast<double>(s.remote.miss_units));
+    misses = s.remote.misses;
+  }
+  out.ok = first >= 0;
+  out.on_exit = static_cast<double>(on) / frames;
   return out;
 }
 
@@ -470,6 +537,25 @@ void run(gl::Lab& lab) {
     }
   }
   lab.table(t);
+  if (m.loaded) {
+    gl::LabTable b{"holding backward for " + to_fixed(kBackS, 0) + " s from the exit",
+                   {"one way ms", "pm_teleporthold", "times through", "time on an exit",
+                    "worst correction (units)"},
+                   {}};
+    for (const double ms : latencies)
+      for (const char* hold : {"0", static_cast<const char*>(nullptr)}) {
+        const Back r = hold_back(m, start, yaw, ms, hold, fps);
+        if (!r.ok) {
+          lab.fail("se-teleport: holding back at " + to_fixed(ms, 0) + " ms he never went through",
+                   "next: build/debug/tests/shooter_teleport_hold_test. Skill: shooter.");
+          return;
+        }
+        b.rows.push_back({to_fixed(ms, 0), hold != nullptr ? hold : "the rules' own",
+                          std::to_string(r.through), to_fixed(100 * r.on_exit, 0) + "%",
+                          to_fixed(r.worst_correction, 1)});
+      }
+    lab.table(b);
+  }
   sl::shoot(lab, "off-facing", gl::line_chart(c),
             "Each window frame from the moment he walked in: the angle between where the window "
             "draws him moving and where he faces. 180 while he is still drawn at the near end; on "

@@ -36,11 +36,8 @@ bool teleport_takes(A& q, int32_t who) {
 void teleport_arrived(A& q, int32_t who) {
   int32_t e = q.findradius(q.v(who, q.L.f.origin), 400);
   while (e != 0) {
-    const Vec3 emin = q.v(e, q.L.f.absmin), emax = q.v(e, q.L.f.absmax);
-    const Vec3 wmin = q.v(who, q.L.f.absmin), wmax = q.v(who, q.L.f.absmax);
     if ((e != who) & (q.f(e, q.L.f.takedamage) != 0) & (q.f(e, q.L.f.health) > 0) &
-        (emin.x < wmax.x) & (emax.x > wmin.x) & (emin.y < wmax.y) & (emax.y > wmin.y) &
-        (emin.z < wmax.z) & (emax.z > wmin.z)) {
+        boxes_meet(q, e, who)) {
       q.set_i(e, f_deathtype, q.s(s_telefragged));
       damage(q, e, who, who, 50000);
     }
