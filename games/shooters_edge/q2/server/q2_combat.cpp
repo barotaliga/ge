@@ -11,6 +11,7 @@
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_lent_arms.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 
@@ -346,6 +347,8 @@ std::string sq_obituary(const std::string& victim, const std::string& killer, bo
       break;
   }
   if (world != nullptr) return victim + " " + world + ".";
+  if (const std::string_view lent = lent_obituary(weapon); !lent.empty())
+    return victim + " " + std::string(lent) + ".";
   if (self) {
     const bool blast = how == kSqHowBlast;
     std::string words = "killed " + pronoun(gender, true);

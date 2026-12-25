@@ -1,5 +1,6 @@
 // Into a trigger hung overhead (bot/brain/way_hands.cpp `way_reach_in`): jumped straight up into
-// from under it when a jump at the map's gravity reaches it, and left when none does.
+// from under it when a jump at the map's gravity reaches it, and left when none does. And onto what
+// is touched from the floor beside it (`way_touch`).
 //
 // ge:summary Tests the jump into a trigger hung over his head, by the map's gravity
 // ge:keywords test way_reach_in way_jump_into trigger overhead gravity space low-gravity
@@ -80,4 +81,30 @@ TEST(a_run_under_it_is_braked_before_the_jump) {
   CHECK(c.side > 300);  // facing +x, the run to the left: the key to the right
   CHECK(c.forward < 20 && c.forward > -20);
   CHECK(jumps(under(100, 0, false, {0, 20, 0})));
+}
+
+// A key on a shelf as high as his chest: taken only pressed right up against the shelf (ware1's
+// cube, stood 47 units from at his way's last node).
+TEST(a_key_on_a_shelf_is_walked_up_against) {
+  const auto keys = [](sb::WayKind kind, float shelf) {
+    lb::Bench bench;
+    bench.start(
+        {lb::box({-256, -256, -16}, {256, 256, 0}), lb::box({shelf, -64, 0}, {128, 64, 40})});
+    View view(bench.sv);
+    sh::Edict& e = bench.sv.edicts[1];
+    e.health = 100;
+    e.origin = {-14, 0, 24};
+    sb::WayThrough w;
+    sb::WayStep st;
+    st.kind = kind;
+    st.lo = {32.5f, -16, 40};
+    st.hi = {64, 16, 72};
+    w.steps.push_back(st);
+    w.step = 0;
+    sh::MoveCmd cmd;
+    return sb::way_touch(w, sb::BotView(view), 1, cmd) && cmd.forward > 0;
+  };
+  CHECK(keys(sb::WayKind::key, 32));
+  CHECK(!keys(sb::WayKind::key, 12));     // too deep on the shelf to be reached
+  CHECK(!keys(sb::WayKind::button, 32));  // its own hand's
 }

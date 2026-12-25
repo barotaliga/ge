@@ -280,6 +280,7 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
   joined.frames.resize(names.size());
   for (size_t f = 0; f < names.size(); ++f) {
     joined.frames[f].name = names[f];
+    joined.frames[f].group = int(f);  // each frame asked for by its number, not one long loop
     joined.frames[f].min = {1e30f, 1e30f, 1e30f};
     joined.frames[f].max = {-1e30f, -1e30f, -1e30f};
   }

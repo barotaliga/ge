@@ -172,7 +172,7 @@ void stir_standing(StandingWater& w, double x, double y, double push, double wid
   if (i1 < i0) return;
   // exp(-(x^2 + y^2)) is one along x times one along y.
   std::array<float, kStandingCells> fall, off;
-  const auto n = static_cast<size_t>(i1 - i0 + 1);
+  const auto n = static_cast<size_t>(i1 - i0) + 1;
   for (size_t k = 0; k < n; ++k) {
     const double dx = ((i0 + static_cast<int>(k) + 0.5) * w.cell[0] - w.half[0] - x) / wide;
     off[k] = static_cast<float>(dx * dx);
