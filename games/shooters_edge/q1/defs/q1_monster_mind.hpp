@@ -204,6 +204,18 @@ constexpr int down_frame(int at) {
 static_assert(down_frame(1) == 162 && down_frame(11) == 172 && down_frame(60) == 172);
 static_assert(down_frame(rises_at()) == 173 && down_frame(kKnockdown.over - 1) == 191);
 
+// One a map hangs on a wall (the zombie's first spawn flag): it writhes in place, never falls,
+// hunts or is hurt, so no remix makes it another monster. Six frames, the first held 0.1 s and
+// each other up to that much longer; it groans at one first frame in ten.
+struct Hanging {
+  int first_frame = 192, frames = 6;
+  double step_s = 0.1, longer_s = 0.1, groans = 0.1;
+};
+inline constexpr Hanging kHanging;
+constexpr bool hangs(std::string_view classname, int spawnflags) {
+  return classname == "monster_zombie" && (spawnflags & 1) != 0;
+}
+
 // Whether a monster of this model is one of Quake's (a remix's roster mixes both games' kinds).
 constexpr bool runs(std::string_view model) { return model.starts_with("progs/"); }
 

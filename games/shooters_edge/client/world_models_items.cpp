@@ -215,6 +215,49 @@ bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sh
   return true;
 }
 
+namespace {
+// `skin` at half its size, each texel the mean of the four it covers; a hole where most are.
+void halve_skin(gr::MorphSkin& skin) {
+  const uint32_t w = skin.width / 2, h = skin.height / 2;
+  std::vector<uint8_t> rgba(size_t{w} * h * 4), marks(skin.marks.empty() ? 0 : size_t{w} * h);
+  for (uint32_t y = 0; y < h; y++)
+    for (uint32_t x = 0; x < w; x++) {
+      const size_t a = (size_t{2} * y * skin.width) + (size_t{2} * x);
+      const size_t four[4] = {a, a + 1, a + skin.width, a + skin.width + 1};
+      const size_t out = (size_t{y} * w) + x;
+      int solid = 0;  // of the four; a hole's colour is not counted beside a drawn texel's
+      for (const size_t t : four) solid += marks.empty() || skin.marks[t] != gr::kMarkHole ? 1 : 0;
+      for (size_t c = 0; c < 4; c++) {
+        int sum = 0;
+        for (const size_t t : four)
+          if (solid == 0 || marks.empty() || skin.marks[t] != gr::kMarkHole)
+            sum += skin.rgba[(t * 4) + c];
+        const int of = solid == 0 ? 4 : solid;
+        rgba[(out * 4) + c] = static_cast<uint8_t>((sum + (of / 2)) / of);
+      }
+      if (!marks.empty()) marks[out] = solid >= 2 ? gr::kMarkPlain : gr::kMarkHole;
+    }
+  skin.width = w, skin.height = h;
+  skin.rgba = std::move(rgba), skin.marks = std::move(marks);
+}
+}  // namespace
+
+bool fit_full_colour(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets,
+                     std::span<const uint32_t> only) {
+  while (!fit_atlas(morphs, sheets)) {
+    gr::MorphSkin* pick = nullptr;
+    for (const uint32_t at : only) {
+      gr::MorphSkin& s = morphs[at].skin;
+      if (std::min(s.width, s.height) < 2 * kLeastHalved) continue;
+      if (pick == nullptr || size_t{s.width} * s.height > size_t{pick->width} * pick->height)
+        pick = &s;
+    }
+    if (pick == nullptr) return false;
+    halve_skin(*pick);
+  }
+  return true;
+}
+
 const OwnCarried* ours_carried(std::span<const ModelKind> kinds, std::span<const OwnCarried> all,
                                std::string_view file) {
   for (const OwnCarried& o : all)

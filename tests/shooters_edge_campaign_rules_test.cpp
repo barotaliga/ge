@@ -203,6 +203,55 @@ TEST(q2_monsters_run_in_the_classic_campaign) {
 }
 #endif
 
+// A zombie the map hangs on a wall (its first spawn flag) writhes where it is placed: it never
+// falls, is no monster to kill and shows its six hanging frames.
+namespace {
+
+bool hung_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out,
+               std::string& /*error*/) {
+  out.models = sv::arena_models();
+  out.entities = R"({
+"classname" "worldspawn"
+}
+{
+"classname" "info_player_start"
+"origin" "-256 0 24"
+}
+{
+"classname" "monster_zombie"
+"origin" "128 0 120"
+"spawnflags" "1"
+}
+)";
+  return true;
+}
+
+}  // namespace
+
+TEST(a_zombie_hung_on_a_wall_writhes_and_never_falls) {
+  sv::Campaign c;
+  sv::CampaignOptions co;
+  co.server.loop.max_edicts = 256;
+  co.load = &hung_hall;
+  co.settings = {"deathmatch 0", "coop 0", "skill 1"};
+  std::string error;
+  CHECK_MSG(sv::campaign_new_game(c, native(), co, "hall", error), error);
+  sv::campaign_join(c, 0, "player");
+  CHECK(sv::campaign_stats(*sv::qc_of(c.server)).total_monsters == 0);
+  float least = 1000, most = 0;
+  bool hung = true;
+  for (int i = 0; i < 72 * 4; i++) {
+    CHECK_MSG(sv::campaign_frame(c, nullptr, 0, error), error);
+    const auto& ents = c.server->world.entities;
+    for (size_t e = 2; e < ents.size(); e++) {
+      if (ents[e].free || ents[e].frame < 100) continue;
+      least = std::min(least, float(ents[e].frame)), most = std::max(most, float(ents[e].frame));
+      hung = hung && ents[e].origin.z == 120;
+    }
+  }
+  CHECK(least == 192 && most == 197 && hung);
+}
+
 // Quake II's medic raises a dead guard while it hunts, and the brain's screen takes a third of a
 // blow, in the classic campaign.
 namespace {

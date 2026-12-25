@@ -230,6 +230,14 @@ TEST(cr_monsters_pairs_the_monsters_by_role_and_keeps_what_the_rules_cannot_run)
   CHECK(value(b[2], "classname") == "monster_tank" && value(b[2], "spawnflags") == "1");
   CHECK(value(b[3], "classname") == "monster_boss");
   CHECK(rep.swaps.size() == 2);
+  // A zombie hung on a wall is scenery and stays; one that walks becomes its partner.
+  const std::string hung =
+      "{\n\"classname\" \"monster_zombie\"\n\"spawnflags\" \"1\"\n}\n"
+      "{\n\"classname\" \"monster_zombie\"\n}\n";
+  std::string kept;
+  CHECK(cl::remix_monsters(hung, "q1", "q2", kept, nullptr, error));
+  CHECK(value(blocks_of(kept)[0], "classname") == "monster_zombie");
+  CHECK(value(blocks_of(kept)[1], "classname") != "monster_zombie");
   // Played by Quake II's rules: the classic monsters kept with `cr_monsters q1`, else partners.
   std::string back;
   CHECK(cl::remix_monsters(classic_map, "q2", "q1", back, nullptr, error));
@@ -723,6 +731,17 @@ TEST(cr_player_names_the_figure_every_player_is_drawn_as) {
                               std::string(ge::classic::content::find_profile("q1")->what) +
                               "'s and move as its own.") != std::string::npos);
   r.undress();
+  // A level's models are read from the remix's files as soon as any of them is another game's:
+  // its monsters alone too, which would otherwise hunt the player unseen.
+  const ge::classic::content::SearchPath own;
+  r.monsters = "q2";
+  CHECK(&r.level_from(own, false) == &own && &r.level_from(own, true) == &r.files);
+  r.monsters = "q1";
+  CHECK(!r.wearing() && &r.level_from(own, false) == &r.files);
+  r.state.on = false;
+  CHECK(&r.level_from(own, true) == &own);
+  r.state.on = true;
+  r.monsters = {};
   CHECK(!r.wearing() && cl::worn_line(r).ends_with("the players are the game's own and move as "
                                                    "its own."));
   // The console hears of a change, never of the game's own things at the window's first open.

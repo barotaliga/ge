@@ -634,8 +634,10 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
   out.clear();
   out.reserve(text.size());
   for (ge::progs::EntityBlock& b : blocks) {
+    const int flags = std::atoi(std::string(value_of(b, "spawnflags")).c_str());
     for (auto& [k, v] : b.pairs) {
       if (k != "classname" || !pf::is_matched_monster(v)) continue;
+      if (pf::stays_put(played, v, flags)) break;
       std::string_view becomes = pf::monster_as(v, to);
       if (lent != nullptr && ge::classic::lent_monster(*lent, becomes) != nullptr) {
         if (report != nullptr) count(*report, v, becomes);
