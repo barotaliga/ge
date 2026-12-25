@@ -20,6 +20,7 @@
 #if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_shots.hpp"
 #endif
 
 namespace shooters_edge::server {
@@ -70,48 +71,73 @@ void tell(Q2Server& s, gc::ShotEnd end, int w, sh::Vec3f where, sh::Vec3f off) {
     fight_effect(s, name, where, off);
 }
 
-// A blow from `slot`'s weapon `w` on what line `l` met: a player, a monster or a shootable map
-// entity; blood where it bleeds, its mark where it does not. True when it met a body.
-bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int w) {
-  if (l.player >= 0) {
-    fight_hurt(s, l.player, slot, dir, damage, damage, w);
-    tell(s, gc::ShotEnd::flesh, w, l.end, l.normal);
-    return true;
-  }
-  if (l.fraction >= 1 || l.sky) return false;
-  const bool body = l.mover >= 0 && monster_index(s, l.mover) >= 0;
-  if (l.mover >= 0) map_damage(s, l.mover, slot, damage, dir, false, &l.end);
-  if (body) {
-    tell(s, gc::ShotEnd::flesh, w, l.end, l.normal);
-    return true;
-  }
-  tell(s, gc::ShotEnd::wall, w, l.end, l.normal);
-  monster_noise(s, slot, l.end, true);
-  return false;
-}
-
 // A whole number below `below` from the rules' stream.
 int32_t draw(Q2Server& s, double below) {
   return static_cast<int32_t>(ge::core::next(s.rng) * below);
 }
 
-// The rail: a line through up to `kQ3RailMaxHits` players, each harmed, to the first thing solid.
-void rail(Q2Server& s, int slot, sh::Vec3f from, const sh::ViewAxes& ax, int damage, int w) {
-  const sh::Vec3f forward = ax.forward;
-  const sh::Vec3f to = from + forward * gc::kQ3RailReach;
-  uint32_t skip = 1u << slot;
-  Line l;
-  for (int hits = 0;; hits++) {
-    l = fight_line(s, from, to, skip);
-    if (l.player < 0 || hits + 1 >= gc::kQ3RailMaxHits) break;
-    strike(s, slot, l, forward, damage, w);
-    skip |= 1u << l.player;
+// These rules' world as a host of Quake III Arena's shots (q3/defs/q3_shots.hpp): `slot`'s weapon
+// `w` from `muzzle`, each blow `quad` times as strong.
+struct Lines {
+  Q2Server& s;
+  int slot, w, quad;
+  sh::Vec3f muzzle;
+  sh::ViewAxes aim;
+  bool drawn = false;          // a step's beam is drawn once
+  uint32_t skip = 1u << slot;  // the players a line leaves out
+  int skip_entity = -1;        // the monster the rail last went through
+
+  Line line(sh::Vec3f from, sh::Vec3f to) { return fight_line(s, from, to, skip, skip_entity); }
+  static bool clear(const Line& l) { return l.player < 0 && (l.fraction >= 1 || l.sky); }
+  bool monster(const Line& l) const {
+    return l.player < 0 && l.mover >= 0 && monster_index(s, l.mover) >= 0;
   }
-  strike(s, slot, l, forward, damage, w);
-  // Its trail from nearer the drawn gun.
-  const sh::Vec3f start = from + ax.right * gc::kQ3RailTrailBeside + ax.up * gc::kQ3RailTrailBelow;
-  fight_line_effect(s, kRailTrail, start, l.end, slot + 1);
-}
+  bool harms(const Line& l) const {
+    return l.player >= 0 || monster(l) ||
+           (l.mover >= 0 && s.entities[static_cast<size_t>(l.mover)].health > 0);
+  }
+  sh::Vec3f bullet_end(float spread) {
+    gc::Q3Rand rand{draw(s, 2147483647.0)};
+    return gc::q3_bullet_end(muzzle, aim, spread, rand);
+  }
+  int32_t seed() { return draw(s, 256.0); }
+  static void blast(int32_t, sh::Vec3f) {}  // each pellet is told by where it ends
+  static void pellets_land() {}
+  void pellet(const Line& l, float points) { strike(l, points); }
+  void strike(const Line& l, float points) {
+    const int damage = static_cast<int>(points) * quad;
+    const bool flesh = l.player >= 0 || monster(l);
+    if (l.player >= 0)
+      fight_hurt(s, l.player, slot, aim.forward, damage, damage, w);
+    else
+      map_damage(s, l.mover, slot, damage, aim.forward, false, &l.end);
+    tell(s, flesh ? gc::ShotEnd::flesh : gc::ShotEnd::wall, w, l.end, l.normal);
+  }
+  void wall(const Line& l) {
+    tell(s, gc::ShotEnd::wall, w, l.end, l.normal);
+    monster_noise(s, slot, l.end, true);  // what a monster with no enemy may hear
+  }
+  void bolt(sh::Vec3f from, sh::Vec3f, const Line& l) {
+    if (!drawn) fight_line_effect(s, kBeam, from, l.end, slot + 1);
+    drawn = true;
+  }
+  bool through(const Line& l, float points, gc::Q3RailLine& rail) {
+    if (clear(l) || !harms(l)) return false;
+    const bool body = l.player >= 0 || monster(l);
+    strike(l, points);
+    if (l.player >= 0) {
+      skip |= 1u << l.player;
+    } else if (body) {
+      skip_entity = l.mover;
+      rail.from = l.end;
+    }
+    return body;
+  }
+  void rail_end(const gc::Q3RailLine& rail, const Line& l) {
+    if (!clear(l) && !harms(l)) wall(l);
+    fight_line_effect(s, kRailTrail, gc::q3_trail_start(rail.drawn_from, aim), l.end, slot + 1);
+  }
+};
 
 // The missile of `weapon` launched from `muzzle` along `forward`, already 50 ms on its way.
 void launch(Q2Server& s, int slot, SqShot kind, int32_t weapon, sh::Vec3f muzzle, sh::Vec3f forward,
@@ -216,56 +242,18 @@ void arena_fire(Q2Server& s, int slot, int shots) {
   stats_shot(s, slot, w, 1);
   const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
   const sh::Vec3f muzzle = gc::q3_muzzle(origin, static_cast<int32_t>(p.view_height), ax.forward);
-  const int damage = arm.damage * quad;
-  const uint32_t me = 1u << slot;
   fight_sound(s, slot + 1, origin, r.sound);
-  switch (arm.shot) {
-    case gc::Q3Shot::melee: {
-      const FightLagScope lag(s, slot);  // the others where he saw them
-      const Line l = fight_line(s, muzzle, muzzle + ax.forward * arm.reach, me);
-      if (l.player >= 0 || (l.mover >= 0 && monster_index(s, l.mover) >= 0))
-        strike(s, slot, l, ax.forward, damage, w);
-      return;
+  if (arm.shot == gc::Q3Shot::missile)
+    return launch(s, slot, r.shot, weapon, muzzle, ax.forward, quad, w);
+  const FightLagScope lag(s, slot);  // the others where he saw them
+  Lines lines{s, slot, w, quad, muzzle, ax};
+  const int beams = arm.shot == gc::Q3Shot::beam ? kBeamsAStep : 1;
+  for (int shot = 0; shot < beams; shot++) {
+    if (shot > 0 && !infinite(s)) {  // the hand took the first cell
+      if (p.body.ammo[at(r.ammo)] < 1) break;
+      p.body.ammo[at(r.ammo)]--;
     }
-    case gc::Q3Shot::bullet: {
-      gc::Q3Rand rand{draw(s, 2147483647.0)};
-      const sh::Vec3f end = gc::q3_bullet_end(muzzle, ax, arm.spread, rand);
-      const FightLagScope lag(s, slot);
-      strike(s, slot, fight_line(s, muzzle, end, me), ax.forward, damage, w);
-      return;
-    }
-    case gc::Q3Shot::pellets: {
-      const auto ends =
-          gc::q3_pellet_ends(muzzle, gc::q3_shot_event_aim(ax.forward), draw(s, 256.0));
-      const FightLagScope lag(s, slot);
-      for (const sh::Vec3f& end : ends)
-        strike(s, slot, fight_line(s, muzzle, end, me), ax.forward, damage, w);
-      return;
-    }
-    case gc::Q3Shot::beam: {
-      const FightLagScope lag(s, slot);
-      Line l;
-      for (int beam = 0; beam < kBeamsAStep; beam++) {
-        if (beam > 0 && !infinite(s)) {  // the hand took the first cell
-          if (p.body.ammo[at(r.ammo)] < 1) break;
-          p.body.ammo[at(r.ammo)]--;
-        }
-        l = fight_line(s, muzzle, muzzle + ax.forward * arm.reach, me);
-        strike(s, slot, l, ax.forward, damage, w);
-      }
-      fight_line_effect(s, kBeam, muzzle, l.end, slot + 1);
-      return;
-    }
-    case gc::Q3Shot::rail: {
-      const FightLagScope lag(s, slot);
-      rail(s, slot, muzzle, ax, damage, w);
-      return;
-    }
-    case gc::Q3Shot::missile:
-      launch(s, slot, r.shot, weapon, muzzle, ax.forward, quad, w);
-      return;
-    default:
-      return;
+    gc::q3_shoot(lines, arm, muzzle, ax, static_cast<float>(arm.damage));
   }
 }
 

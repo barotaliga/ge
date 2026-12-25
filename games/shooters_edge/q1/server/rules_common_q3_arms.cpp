@@ -37,6 +37,7 @@
 #if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_shots.hpp"
 #endif
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
@@ -148,7 +149,7 @@ struct Met {
   Vec3 normal;
   bool any = false;
 };
-Met line(A& q, Vec3 from, Vec3 to, int32_t ignore) {
+Met line_met(A& q, Vec3 from, Vec3 to, int32_t ignore) {
   Vec3 start = from;
   for (int pass = 0; pass < gc::kQ3RailMaxHits + 1; pass++) {
     q.traceline(start, to, 0, ignore);
@@ -169,46 +170,69 @@ Met line(A& q, Vec3 from, Vec3 to, int32_t ignore) {
   return {};
 }
 
-// What a shot's line met: a blow to a body (given to `met` when the shot's pellets are told
-// together), else its mark on the wall.
-void mark(A& q, const Met& m, int32_t me, float points, int a, PelletsMet* met = nullptr) {
-  if (!m.any) return;
-  if (q.f(m.ent, q.L.f.takedamage) != 0) {
-    tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
-    if (met != nullptr)
-      met->add(m.ent);
-    else
-      hit(q, m.ent, me, me, points, a, false, kBlowShot);
-    return;
-  }
-  if (q.pointcontents(m.at - m.normal * 2) == kContentSky) return;
-#if defined(SE_RULES_CAMPAIGN)
-  sq_note_impact(q, me, m.at);  // Quake II's monsters may hear where it landed
-#endif
-  tell(q, gc::ShotEnd::wall, a, m.at, m.normal);
-}
+// These rules' world as a host of Quake III Arena's shots (q3/defs/q3_shots.hpp): weapon `a` from
+// `muzzle` along `aim`.
+struct Lines {
+  A& q;
+  int a;
+  sh::Vec3f muzzle;
+  sh::ViewAxes aim;
+  int32_t me = q.self();
+  int32_t ignore = me;  // whom a line leaves out: the shooter, then the body a rail went through
+  PelletsMet pellets{};
 
-// The rail: through up to four bodies to the first wall, each hit once, its line drawn.
-void fire_rail(A& q, Vec3 muzzle, int a) {
-  const int32_t me = q.self();
-  const Vec3 end = muzzle + q.v_forward() * gc::kQ3RailReach;
-  Vec3 from = muzzle, last = end;
-  int32_t ignore = me;
-  for (int through = 0; through < gc::kQ3RailMaxHits; through++) {
-    const Met m = line(q, from, end, ignore);
-    if (!m.any) break;
-    last = m.at;
-    if (q.f(m.ent, q.L.f.takedamage) == 0 || m.ent == q.world()) break;
-    tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
-    hit(q, m.ent, me, me, static_cast<float>(gc::q3_arm(a).damage), a, false, kBlowShot);
-    ignore = m.ent;
-    from = m.at;
+  Met line(sh::Vec3f from, sh::Vec3f to) { return line_met(q, own(from), own(to), ignore); }
+  static bool clear(const Met& m) { return !m.any; }
+  bool harms(const Met& m) const { return q.f(m.ent, q.L.f.takedamage) != 0; }
+  sh::Vec3f bullet_end(float spread) {
+    gc::Q3Rand rand{static_cast<int32_t>(q.random() * 16777216.0f)};
+    // The turn about the aim by the rules' own angle call (a package links no sine).
+    q.makevectors({0, rand.unit() * 360.0f, 0});
+    const Vec3 turn = q.v_forward();
+    q.makevectors(q.v(me, q.L.f.v_angle));
+    return gc::q3_bullet_thrown(muzzle, aim, spread, turn.y, turn.x, rand);
   }
-  // Its trail from nearer the drawn gun.
-  const Vec3 start =
-      muzzle + q.v_right() * gc::kQ3RailTrailBeside + q.v_up() * gc::kQ3RailTrailBelow;
-  q.trailparticles(me, q.particleeffectnum(q3s(q, idx(gc::kQ3RailLine))), start, last);
-}
+  int32_t seed() { return static_cast<int32_t>(q.random() * 256.0f) & 255; }
+  static void blast(int32_t, sh::Vec3f) {}  // each pellet is told by where it ends
+  // The pellets a body took are one blow to it, told when the last is away.
+  void pellet(const Met& m, float points) {
+    tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
+    pellets.add(m.ent);
+    each = points;
+  }
+  void pellets_land() {
+    for (int i = 0; i < pellets.count; i++)
+      hit(q, pellets.bodies[i].ent, me, me, each, a, false, kBlowShot, pellets.bodies[i].pellets);
+  }
+  void strike(const Met& m, float points) {
+    tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
+    hit(q, m.ent, me, me, points, a, false, kBlowShot);
+  }
+  void wall(const Met& m) {
+    if (q.pointcontents(m.at - m.normal * 2) == kContentSky) return;
+#if defined(SE_RULES_CAMPAIGN)
+    sq_note_impact(q, me, m.at);  // Quake II's monsters may hear where it landed
+#endif
+    tell(q, gc::ShotEnd::wall, a, m.at, m.normal);
+  }
+  void bolt(sh::Vec3f from, sh::Vec3f end, const Met& m) {
+    effect_beam(q, own(from), m.any ? m.at : own(end));
+  }
+  bool through(const Met& m, float points, gc::Q3RailLine& rail) {
+    if (!m.any || !harms(m)) return false;
+    strike(m, points);
+    if (q.f(m.ent, q.L.f.solid) == kSolidBsp) return false;  // a door that is shot open stops it
+    ignore = m.ent;
+    rail.from = kit(m.at);
+    return true;
+  }
+  void rail_end(const gc::Q3RailLine& rail, const Met& m) {
+    if (m.any && !harms(m)) wall(m);
+    q.trailparticles(me, q.particleeffectnum(q3s(q, idx(gc::kQ3RailLine))),
+                     own(gc::q3_trail_start(rail.drawn_from, aim)), m.any ? m.at : own(rail.to));
+  }
+  float each = 0;  // a pellet's points
+};
 
 // A missile of row `w` launched from the muzzle: on its trajectory's rate, 50 ms on its way.
 void fire_missile(A& q, float w, Vec3 muzzle, int a) {
@@ -252,56 +276,14 @@ bool fire(A& q, float w, int a) {
   const int32_t me = q.self();
   const gc::Q3Arm& row = gc::q3_arm(a);
   const sh::ViewAxes aim{kit(q.v_forward()), kit(q.v_right()), kit(q.v_up())};
-  const Vec3 muzzle = own(gc::q3_muzzle(
-      kit(q.v(me, q.L.f.origin)), static_cast<int32_t>(q.v(me, q.L.f.view_ofs).z), aim.forward));
-  const auto points = static_cast<float>(row.damage);
-  switch (row.shot) {
-    case gc::Q3Shot::melee: {
-      const Met m = line(q, muzzle, muzzle + q.v_forward() * row.reach, me);
-      if (!m.any || q.f(m.ent, q.L.f.takedamage) == 0) return false;
-      mark(q, m, me, points, a);
-      return true;
-    }
-    case gc::Q3Shot::bullet: {
-      gc::Q3Rand rand{static_cast<int32_t>(q.random() * 16777216.0f)};
-      // The turn about the aim by the rules' own angle call (a package links no sine).
-      q.makevectors({0, rand.unit() * 360.0f, 0});
-      const Vec3 turn = q.v_forward();
-      q.makevectors(q.v(me, q.L.f.v_angle));
-      const Vec3 end =
-          own(gc::q3_bullet_thrown(kit(muzzle), aim, row.spread, turn.y, turn.x, rand));
-      mark(q, line(q, muzzle, end, me), me, points, a);
-      return true;
-    }
-    case gc::Q3Shot::pellets: {
-      const int32_t seed = static_cast<int32_t>(q.random() * 256.0f) & 255;
-      PelletsMet met;
-      for (const sh::Vec3f& end :
-           gc::q3_pellet_ends(kit(muzzle), gc::q3_shot_event_aim(aim.forward), seed))
-        mark(q, line(q, muzzle, own(end), me), me, points, a, &met);
-      for (int i = 0; i < met.count; i++)
-        hit(q, met.bodies[i].ent, me, me, points, a, false, kBlowShot, met.bodies[i].pellets);
-      return true;
-    }
-    case gc::Q3Shot::beam: {
-      const Vec3 end = muzzle + q.v_forward() * row.reach;
-      const Met m = line(q, muzzle, end, me);
-      effect_beam(q, muzzle, m.any ? m.at : end);
-      if (m.any && q.f(m.ent, q.L.f.takedamage) != 0) {
-        tell(q, gc::ShotEnd::flesh, a, m.at, m.normal);
-        hit(q, m.ent, me, me, points, a, false, kBlowShot);
-      }
-      return true;
-    }
-    case gc::Q3Shot::rail:
-      fire_rail(q, muzzle, a);
-      return true;
-    case gc::Q3Shot::missile:
-      fire_missile(q, w, muzzle, a);
-      return true;
-    default:
-      return false;
+  const sh::Vec3f muzzle = gc::q3_muzzle(
+      kit(q.v(me, q.L.f.origin)), static_cast<int32_t>(q.v(me, q.L.f.view_ofs).z), aim.forward);
+  if (row.shot == gc::Q3Shot::missile) {
+    fire_missile(q, w, own(muzzle), a);
+    return true;
   }
+  Lines lines{q, a, muzzle, aim};
+  return gc::q3_shoot(lines, row, muzzle, aim, static_cast<float>(row.damage));
 }
 
 // A missile's blast where it is: everything near but `spare` (whom it struck; -1: its clock ran
