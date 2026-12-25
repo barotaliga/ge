@@ -11,7 +11,7 @@ ListenHearing::ListenHearing(ge::audio::Synth& synth, float volume, const bool* 
     : synth_(synth), volume_(volume), enhanced_(enhanced) {}
 
 void ListenHearing::frame(Listen& l, const SearchPath& files, float dt, std::string_view heard,
-                          size_t theirs) {
+                          size_t theirs, size_t things) {
   retired_.prune();
   if (l.server == nullptr || !l.map) {  // no game: what played of the last one stopped
     l.sounds.clear();
@@ -49,7 +49,7 @@ void ListenHearing::frame(Listen& l, const SearchPath& files, float dt, std::str
     files_ = &files;
     entries_ = -1;
   }
-  sounds_->hear_as(heard, theirs);
+  sounds_->hear_as(heard, theirs, things);
   // A new map, or more precached. A game left and another begun count their maps from the start
   // again, so the count alone would take the new game's first map for the old one's.
   const bool moved = l.entries != entries_ || l.map != map_;

@@ -141,6 +141,8 @@ TEST(quakes_items_wear_quake_threes_models_and_amounts) {
     CHECK_MSG(item != nullptr && item->quantity == a.amount, std::string(a.model));
     CHECK(a.absorb == gc::kQ3ArmourTakes && a.most == -200 && a.lift == pf::kQ3Lift);
   }
+  // A weapon floats as high over the floor as its other items do.
+  for (const pf::WeaponRow& w : worn->arsenal.weapons) CHECK(w.lift == pf::kQ3Lift);
   int powers = 0;
   for (const pf::ItemLook& look : worn->arsenal.looks) {
     const gc::Q3Item* item = q3_item_drawn_as(look.model);
@@ -148,12 +150,11 @@ TEST(quakes_items_wear_quake_threes_models_and_amounts) {
     if (item == nullptr) continue;
     if (item->kind == gc::kQ3ItemPowerup) {
       powers++;
-      // Quake's own 30 s, heard as Quake's own pickup
-      CHECK(look.amount == 0 && look.lift == pf::kQ3PowerLift && look.sound == "-");
+      CHECK(look.amount == 0 && look.lift == pf::kQ3PowerLift);  // Quake's own 30 s
     } else {
       CHECK_MSG(look.amount == item->quantity, std::string(look.setting));
-      CHECK_MSG(item->pickup_sound == "sound/" + std::string(look.sound), std::string(look.sound));
     }
+    CHECK_MSG(item->pickup_sound == "sound/" + std::string(look.sound), std::string(look.sound));
   }
   CHECK_MSG(powers == 4, std::to_string(powers));
   // The armour row carries the pooled rule as a negative most, then the lift.

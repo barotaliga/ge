@@ -781,7 +781,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                      .shell = p.shell,
                      .pulse = p.pulse};
     for (int c = 0; c < 3; c++) power_in.shell_rgb[c] = p.shell_rgb[c];
-    const PowerLook power = power_look(power_in, in_place.power_shells, in_place.item_pulse);
+    PowerLook power = power_look(power_in, in_place.power_shells, in_place.item_pulse);
+    if (p.turns_as_q2 && k.q2_glows) power.pulse = true;  // lent to other rules, in every look
     if (power.pulse && !power.shell) power_pulse(g.ambient, t);  // an item's glow
     if (p.holo_blue > 0) hologram_light(g, p.holo_blue);
     // The living light: the figure it is lit and shades as. What shines by itself (a flame, a bolt,

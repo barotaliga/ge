@@ -741,11 +741,13 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     const std::vector<CaptionLine> read_lines =
         o.messages ? notices.at(at) : std::vector<CaptionLine>{};
     if (hud_drawn) {
-      const bool own_bar = draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width,
-                                             o.height, {}) != nullptr;
+      const GameScreen* own_bar =
+          draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {});
+      if (own_bar != nullptr)
+        draw_status_over(overlay, hud, own_bar->worn_over(), Screen2D{}, o.width, o.height);
       overlay_frame(hud, read, no_places);
       se::fill_hud(hud, demo_status(s, at), art);
-      if (own_bar) se::keep_overlays_only(hud);
+      if (own_bar != nullptr) se::keep_overlays_only(hud);
       const ge::hud::Frame f = hud.layout.frame(o.width, o.height, se::hud_style());
       // The frag feed kept under the corner's words, as the window keeps it under its notify lines.
       const float words = caption_bottom(glyphs, o.height, said.size(), read_lines.size());

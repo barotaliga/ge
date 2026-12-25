@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 
+#include <utility>
+
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -32,7 +34,18 @@ void Q2GameScreen::set_aside() { screen = Q2Screen{}; }
 
 void Q2GameScreen::pictures(const ClassicPictures& pics) { bar_pictures(bar, pics); }
 
-void Q2GameScreen::remix_reset(const RemixFiles& remix) { worn_hud_reset(worn, remix); }
+void Q2GameScreen::remix_reset(const RemixFiles& remix) {
+  worn_hud_reset(worn, remix);
+  worn.bar.files = &remix.files;
+}
+
+bool Q2GameScreen::draw_over(ge::ui::DrawList& dl, const WornOver& over, int width, int height) {
+  if (over.items != module->id || over.status == nullptr) return false;
+  run_worn_bar(worn.bar, *over.status, over.match, static_cast<int64_t>(over.status->t * 10), width,
+               height);
+  draw_q2_bar(dl, worn.bar, q2_bar_scale(worn.bar, width, height));
+  return true;
+}
 
 bool Q2GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, int width,
                               int height, double& out) const {
@@ -58,6 +71,23 @@ bool Q2GameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* 
                                const ge::hud::CrosshairSettings* crosshair, std::string_view centre,
                                double t, int width, int height) {
   worn.bar.files = &remix.files;  // the worn bar's pictures from the remix's files
+  // Another game's weapons fired whole: that game's own HUD shows them, and of Quake II's own only
+  // the screens its rules put up (the help computer, the inventory, the scores).
+  int64_t frame = 0;
+  if (const server::RulesWorld* world = q2_bar_world(rules, frame);
+      world != nullptr && remix.arms != nullptr && remix.arms->items != module->id) {
+    Screen2D screens_only = bar.shared_2d != nullptr ? *bar.shared_2d : Screen2D{};
+    if (screens_only.draw2d == 2) screens_only.draw2d = 1;
+    const Screen2D* own = std::exchange(bar.shared_2d, &screens_only);
+    bar.files = &files;
+    bar.now = t;
+    run_q2_bar(bar, *world, 0, frame, width, height);
+    add_q2_screen(bar, 0, {}, width, height);
+    draw_q2_bar(dl, bar, q2_bar_scale(bar, width, height));
+    bar.shared_2d = own;
+    last_ = &bar;
+    return false;
+  }
   if (!draw_q2_bars(dl, bar, worn.bar, rules, files, remix, st, match, crosshair, centre, t, width,
                     height))
     return false;

@@ -101,6 +101,9 @@ gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3
 bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
                    std::vector<gr::MorphModel>& morphs, std::vector<uint32_t>& pictures,
                    ModelKind& k);
+// How the item the model `name` is moves where it lies, as the game it is from has it (its module's
+// item_turns and item_glows), put in `k`.
+void own_motion(ModelKind& k, std::string_view name);
 // Our four lamps (hung_lamps.hpp) as kinds after `kinds`, ceiling warm and cold, then wall warm and
 // cold: the first's place, or kNone where the set lacks one.
 uint32_t lamp_kinds(const ge::classic::OwnItems& set, std::vector<gr::MorphModel>& morphs,

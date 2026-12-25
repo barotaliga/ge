@@ -50,9 +50,11 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/held.hpp"
+#include "shooters_edge/client/lent_hand.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/client/own_held.hpp"
+#include "shooters_edge/client/pickup_watch.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_names.hpp"
@@ -465,6 +467,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   const bool in_hand = lab.arg("hand") == "1";
   cl::HeldState held;
   cl::OwnHeld own_held;
+  std::vector<std::string> weapon_names;  // `weapons`' models, where the set is a game's own
   // The played game's adapter draws: Quake II's when `--game` is its folder or a pack's of it.
   const cl::GameAdapter& draw_game =
       game_of_folder(folder) == "q2" ? cl::q2_adapter() : cl::qw_adapter();
@@ -473,8 +476,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     // files both games' packs are in.
     // A hosted game library reads Quake II's set from the mod's folder over Quake II's packs.
     if (library.empty()) std::swap(files, remix.files);
-    held.hand.at_eye =
-        cl::load_worn_held(draw_game, remix, library.empty() ? remix.files : files, {}, weapons);
+    held.hand.at_eye = cl::load_worn_held(draw_game, remix, library.empty() ? remix.files : files,
+                                          {}, weapons, &weapon_names);
     if (library.empty()) std::swap(files, remix.files);
     if (!held.hand.at_eye) lab.note("no weapon is drawn: the game's held weapons did not load");
     // `--remix-items=se`: ours in the hand (own_held.hpp).
@@ -484,6 +487,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
                            files, *ge::classic::content::find_profile(draw_game.game->id)));
     if (!own_held.models.empty()) {
       weapons = own_held.models;
+      weapon_names.clear();
       held.hand.at_eye = own_held.ours != 0;
       held.hand.ours = own_held.ours;
       held.hand.looks = own_held.looks;
@@ -584,6 +588,23 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   fx_state.held = &view_settings;
   shooters_edge::view::HandFrame hand;
   double t = 0;
+  // The HUD of the game whose things the rules wear, where that is Quake III Arena, and the thing
+  // the player just took (pickup_watch.hpp).
+  cl::PickupWatch pickups;
+  std::unique_ptr<cl::GameScreen> lent_screen;
+  if (const cl::ClientModule* q3 = cl::client_module("q3"); q3 != nullptr && q3->make_screen)
+    lent_screen = q3->make_screen(cl::ScreenSetup{});
+  // The hand handed to the things another game lends the rules, as the window does (lent_hand.hpp).
+  cl::LentHandState lent_hand;
+  const auto lend = [&](const ge::render::FrameView& eye) {
+    if (!in_hand) return;
+    const cl::PlayerState me = cl::player_state(l);
+    const se::Status status = cl::status_of(l, t);
+    cl::lend_hand(lent_hand, weapon_names, {me.velocity, me.on_ground, &status}, world[1].get(),
+                  eye, eye.time_s, hand, fx);
+  };
+  fx_state.lent = cl::world_lent(world[1].get());
+  if (remix.from_files()) fx_state.palettes = cl::read_both_palettes(files);
   for (int i = 0; i < 80; i++) {
     cl::listen_frame(l, {});
     t += 0.013;
@@ -748,6 +769,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cl::frame_view(l, shown, 1, t, 0.013);
       cl::step_fx(l, shown, fx_state, t, 0.013, fx);
       if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
+      lend(cl::frame_view(l, shown, 0, t, 0));
+      cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
       cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
     }
     // The level's model list grown while it ran (a model the rules listed as the player entered):
@@ -794,11 +817,21 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       const shooters_edge::server::Q2Server* sq =
           l.rules ? shooters_edge::server::q2_of(*l.rules) : nullptr;
       const ge::hud::CrosshairSettings crosshair;  // the default mark
-      if (cl::draw_q2_bars(overlay, own_bar, worn_bar, l.rules, files, remix,
+      se::Status listen_status = cl::status_of(l, t);
+      listen_status.picked_model = pickups.model, listen_status.picked_at_s = pickups.at_s;
+      // Read off the other game's own files, which the lab keeps in `files` while it draws.
+      if (library.empty()) std::swap(files, remix.files);
+      const bool lent_hud =
+          lent_screen != nullptr &&
+          lent_screen->draw_listen(overlay, l.rules, files, remix, listen_status, !l.campaign_host,
+                                   &crosshair, {}, t, static_cast<int>(w), static_cast<int>(h));
+      if (library.empty()) std::swap(files, remix.files);
+      if (lent_hud ||
+          cl::draw_q2_bars(overlay, own_bar, worn_bar, l.rules, files, remix,
                            sq != nullptr ? cl::worn_status(*sq, t) : cl::status_of(l, t),
                            !l.campaign_host, &crosshair, {}, t, static_cast<int>(w),
                            static_cast<int>(h))) {
-        view.shift_y = 0;  // Quake II's bar
+        view.shift_y = 0;  // Quake III Arena's HUD or Quake II's bar
       } else {
         se::fill_hud(hud, sq != nullptr ? cl::worn_status(*sq, t) : cl::status_of(l, t), art);
         // Drawn twice: the first places the bars, the view's shift over them raises the crosshair.
@@ -859,6 +892,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           if (in_hand) {
             film_t += step;
             hand = cl::step_held(l, shown, held, view_settings, weapons, film_t, step);
+            lend(on);
             film_hand = hand.drawn ? &hand : nullptr;
           }
           cl::draw_world(*device, *world[k], on, fx, film_hand, step,
@@ -896,7 +930,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         std::string fire_error;
         if (!own_held.models.empty())
           held_fire = own_held.fire;
-        else if (!cl::load_held_fire(held_fire, &fire_error, draw_game.game->held_weapons))
+        else if (!cl::load_worn_fire(held_fire, &fire_error, weapon_names))
           lab.note("no muzzle fire in the shot's film: " + fire_error);
       }
       sh::MoveCmd cmd;
@@ -927,6 +961,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         }
         cl::step_fx(l, shown, fx_state, t, 0.013, fx);
         if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
+        lend(cl::frame_view(l, shown, 0, t, 0));
+        cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
         cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
           cl::hand_fx(fx_state, held_fire, hand, looks[1].muzzle_flash == 1, t, t, fx);
