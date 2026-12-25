@@ -20,7 +20,8 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr float kNear = 96;   // the guard runs only this near a harm node, units across
+constexpr float kNear = 96;       // the guard runs only this near a harm node, units across
+constexpr float kHoleNear = 160;  // a campaign's, its shafts' walls and all
 constexpr int kThinWays = 5;  // a thin floor: the pit this many of the eight ways round, a step off
 constexpr float kLook = 40;   // a step each way round, units (a player's width and a little)
 constexpr float kRun_s = 0.25f;  // the run looked along this far ahead, s
@@ -56,6 +57,14 @@ bool harm_at(const Server& sv, const NavGraph* g, Vec3f origin) {
          (g != nullptr && (nav_hurt_at(*g, origin) || nav_harm_floor(*g, origin)));
 }
 
+// Whether a fall from `from` to rest at `rest` is one into a hole (`NavGraph::hole`), a known
+// pit's near: any other gap in what the walk knows is no pit (mine4's button beside one).
+bool hole_at(const Server& sv, const NavGraph& g, Vec3f from, Vec3f rest) {
+  return g.hole > 0 && from.z - rest.z > g.hole &&
+         world_contents(sv, {rest.x, rest.y, rest.z + kPlayerMins.z + 2}) != kContentsWater &&
+         nav_floor_node(g, rest) < 0 && nav_harm_near(g, from, kHoleNear);
+}
+
 // Where the player's box let fall at `at` comes to rest: straight down, and on down a slope too
 // steep to stand on (ware1's subway tracks: their bank beside the platform is no harm itself, and
 // ends in it). False: in a wall, or no floor within kDeep.
@@ -80,11 +89,12 @@ bool comes_down(const Server& sv, Vec3f at, int me, Vec3f& rest) {
 }
 
 // Whether the player's box at `at`, raised by a stair's step, stands on a floor that is not lava
-// or slime (a wall or a step there that the box cannot stand in: no).
+// or slime, nor a hole's (a wall or a step there that the box cannot stand in: no).
 bool stands_dry(const Server& sv, const NavGraph* g, Vec3f at, int me) {
   const Vec3f up{at.x, at.y, at.z + kStepUp};
   Vec3f rest;
-  return comes_down(sv, up, me, rest) && !harm_at(sv, g, rest);
+  return comes_down(sv, up, me, rest) && !harm_at(sv, g, rest) &&
+         (g == nullptr || !hole_at(sv, *g, at, rest));
 }
 
 // Whether the player's box swept from `from` toward `to` (stopped by a wall) stands over a floor
@@ -185,7 +195,8 @@ bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g
   const HullTrace go = trace_move(sv, from, kPlayerMins, kPlayerMaxs, to, kTraceNoMonsters, me);
   if (go.startsolid) return false;
   Vec3f rest;  // no floor near: not a pit this guard knows
-  return comes_down(sv, go.endpos, me, rest) && harm_at(sv, g, rest);
+  if (!comes_down(sv, go.endpos, me, rest)) return false;
+  return harm_at(sv, g, rest) || (g != nullptr && hole_at(sv, *g, from, rest));
 }
 
 bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground, int me,
@@ -248,7 +259,7 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
                        MoveCmd& cmd, bool fall, std::span<const NavMover> movers, BrinkHand hand) {
   BrinkGuard out;
   const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
-  const bool near = nav_harm_near(g, origin, kNear);
+  const bool near = nav_harm_near(g, origin, g.hole > 0 ? kHoleNear : kNear);
   // Under a light gravity a jump no proof stands behind (out of a snag, in a fight) is seconds in
   // the air with hardly a way to steer: not with a pit anywhere it could come down (space: a hop on
   // the spot carried him six seconds out over its shaft).

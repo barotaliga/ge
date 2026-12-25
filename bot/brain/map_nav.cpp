@@ -197,6 +197,7 @@ constexpr float kTurnPlate = 48;
 // The start of a turning bridge met already turned down: angles no edict has.
 constexpr sh::Vec3f kTurnedDown{1e9F, 1e9F, 1e9F};
 constexpr float kSlabThick = 128;  // a slab that slides shut into a bridge, at most this thick
+constexpr float kHoleDeep = 128;   // a fall this deep to no floor of the walk is into a hole, units
 
 bool liquid(int contents) {
   return contents == sh::kContentsWater || contents == sh::kContentsSlime ||
@@ -1583,6 +1584,13 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     const std::vector<uint8_t> back = sb::nav_back(graph, out.core);
     out.trap.assign(graph.nodes.size(), 0);
     for (size_t n = 0; n < back.size() && found; n++) out.trap[n] = back[n] && !out.harm[n] ? 0 : 1;
+    // A campaign's dead pits are harm: he has the whole map to finish. A match's player dies out.
+    if (out.hatch_drops && found) {
+      out.pit_nodes = map_nav_parts::mark_dead_pits(
+          graph, out.trap, map_nav_parts::usable_boxes(spec, blocks), out.harm);
+      if (out.pit_nodes > 0) out.harm_links += sb::nav_close_harm(graph, out.harm);
+      graph.hole = kHoleDeep;
+    }
   }
   // The jumps a miss of kills (over lava or slime, or landing at an edge over it): flown again
   // past the target and from a slower run, kept only when both hold, and dearer (dm2's lava room

@@ -63,6 +63,7 @@ constexpr float kBrinkCrack = 16;  // and a crack this wide is walked over
 constexpr float kBrinkRun_s = 0.25f;
 constexpr float kBrinkRunMost = 80;
 constexpr float kBrinkRunMin = 60;
+constexpr double kWeaponWait_s = 0.8;  // a weapon's key waits this long at most by an edge, s
 
 uint32_t bit(int a) { return 1u << static_cast<uint32_t>(a); }
 
@@ -208,13 +209,15 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
   // way: with the view along the run W and a side key, with it held off to a side (a doorway looked
   // through) the keys 45 degrees either side of the wish. W along the view then ran him off his
   // way (e1m5: 60 units, onto the plate his route went round). Not over keys that no longer run
-  // on: backing off a fiend he was running at, he mashed W into its claws.
+  // on: backing off a fiend he was running at, he mashed W into its claws. Nor over the way out of
+  // a mover's course: 45 degrees off it, mine4's exit was missed by a wall's width, the drill
+  // behind.
   const double run = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
   // The wish, degrees clockwise off the view, and the key set it is nearest to.
   const double wish =
       ge::core::libm::atan2(static_cast<double>(cmd.side), cmd.forward) * (180.0 / ge::core::kPi);
   int about = 0;
-  if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && !f.backing &&
+  if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && !f.backing && !f.stepped_clear &&
       p.mode == sb::PilotMode::walk && !brinked && onground && run > kMashFrom &&
       std::fabs(wrap(static_cast<double>(cmd.angles.y) - wish -
                      ge::core::libm::atan2(velocity.y, velocity.x) * (180 / ge::core::kPi))) <
@@ -263,6 +266,18 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
       at_jump = true;
   }
   if (p.no_jump) f.keys.jump_until = -1;
+  // A CAMPAIGN'S WEAPON KEY WAITS while he moves by a pit's edge: the finger that lets go of S for
+  // the launcher's key was a fifth of a second getting back to it, and mine4's shaft had him.
+  const uint8_t asked = cmd.impulse;
+  const bool by_edge = p.set.lip_walk > 0 && p.g != nullptr && run > kBrinkRunMin &&
+                       (brinked || sb::nav_harm_near(*p.g, origin, kBrinkStep));
+  if (asked >= 1 && asked <= 8) f.keys.weapon_later = asked;
+  if (f.keys.weapon_later != 0) {
+    const bool wait = by_edge && f.keys.weapon_held_s < kWeaponWait_s;
+    f.keys.weapon_held_s = wait ? f.keys.weapon_held_s + cmd.msec / 1000.0 : 0;
+    cmd.impulse = wait ? uint8_t{0} : f.keys.weapon_later;
+    if (!wait) f.keys.weapon_later = 0;
+  }
   const KeysNear near{f.bot.pilot.world, p.g, origin, f.bot.pilot.now};
   press_keys(f.keys, f.features, cmd, velocity, onground, curve,
              (onground || free_feet) && !p.brink_free && !at_jump ? &near : nullptr, about);

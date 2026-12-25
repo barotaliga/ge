@@ -33,10 +33,15 @@ constexpr float kRunFor_s = 1;
 // One coming along the floor whose lane he stands in, and who is not running out of it, is seen
 // coming this far off, and two legs are looked for that leave its lane (mine4's driller fills its
 // hall from wall to wall: up the hall ahead of it, then out by the passage at the side).
-constexpr int kLaneSteps = 40;       // of kStep_s
-constexpr int kTurns = 8;            // the first leg may turn after each of these,
-constexpr float kTurn_s = 0.125f;    // this far apart, s
+constexpr int kLaneSteps = 40;     // of kStep_s
+constexpr int kTurns = 8;          // the first leg may turn after each of these,
+constexpr float kTurn_s = 0.125f;  // this far apart, s
+// How far his run carries him on past a turn of the keys, as seconds of it: the ground's friction
+// takes it off by 6 a second (mine4: turned for the passage as he came level with it, he slid 50
+// past, into the wall beside its mouth, and the driller had him).
+constexpr float kSwing_s = 0.15f;
 constexpr float kKeepWay_s = 0.15f;  // another way must be out this much sooner, s
+constexpr double kHop_s = 0.1;       // a hop's key, down and up again, s
 constexpr double kOnIt_s = 0.25;     // the way he took last is his this long
 constexpr float kNever = 1000;
 constexpr float kRun = 320;       // his run on the keys, units/s
@@ -94,12 +99,16 @@ sh::Vec3f along(double degrees) {
           static_cast<float>(ge::core::libm::sin(r)) * kRun, 0};
 }
 
-// Two legs at a run: `a` until `turn_s`, then `b`; each stopped after its own seconds.
+// Two legs at a run: `a` until `turn_s`, then `b`; each stopped after its own seconds. His run
+// swings round to `a` over `kSwing_s` and carries him `carry` on the old way meanwhile; at the turn
+// to `b` it does the same, so the keys are turned that long before the corner.
 struct Legs {
-  sh::Vec3f a{}, b{};
+  sh::Vec3f carry{}, a{}, b{};
   float a_s = 0, turn_s = 0, b_s = 0;
-  sh::Vec3f at(float t) const {
-    return a * std::min({t, turn_s, a_s}) + b * std::clamp(t - turn_s, 0.f, b_s);
+  sh::Vec3f at(float real_s) const {
+    const float t = std::max(0.f, real_s - kSwing_s);
+    return carry * (std::min(real_s, kSwing_s) / kSwing_s) + a * std::min({t, turn_s, a_s}) +
+           b * std::clamp(t - turn_s, 0.f, b_s);
   }
 };
 
@@ -153,6 +162,27 @@ void press(sh::MoveCmd& cmd, int k) {
   cmd.side = static_cast<int16_t>(kSide[k] * 400);
 }
 
+// Whether a sill no higher than a step lies just ahead of him along `way` (a unit long) that the
+// step does not take: one with a sloped face, too wide for a command's move to clear (mine4's
+// drill's hall: the alcove's curb threw a run at it up and stopped it, the passage out's, 5 high,
+// held him on the hall's moving floor till he was past it; the drill had him both times). It is
+// jumped.
+bool sill_ahead(const BotView& s, const sh::Edict& self, int me, sh::Vec3f way) {
+  constexpr float kNear = 4, kLead_s = 0.2f;  // it is this near, and his run's this long, units
+  constexpr float kPast = 24;                 // and free so far past it
+  constexpr float kSheer = 0.05f, kFloor = 0.7f;
+  const float run = std::max(0.f, self.velocity.x * way.x + self.velocity.y * way.y);
+  const float far = kNear + run * kLead_s;
+  const auto reach = [&](float lift, float by) {
+    const sh::Vec3f from{self.origin.x, self.origin.y, self.origin.z + lift};
+    return sh::trace_move(s.sv, from, sh::kPlayerMins, sh::kPlayerMaxs, from + way * by,
+                          sh::kTraceNoMonsters, me);
+  };
+  const sh::HullTrace low = reach(0.25f, far), high = reach(kUnderfoot, far + kPast);
+  return !low.startsolid && low.fraction < 1 && low.plane.normal.z > kSheer &&
+         low.plane.normal.z < kFloor && !high.startsolid && high.fraction >= 1;
+}
+
 // Out of the lane of what comes along the floor at him (`e`): the first of the two legs that leave
 // it soonest before it is there, on `cmd`: along the map's own axes, as halls run. The way he took
 // last is kept while it still leaves it and no other does so clearly sooner. False when he is not
@@ -167,13 +197,17 @@ bool leave_lane(Fighter& f, const BotView& s, const sh::Edict& self, int me, con
                        .fraction;
   };
   if (!in_lane(e, self.origin)) return false;
+  const sh::Vec3f slide{self.velocity.x, self.velocity.y, 0};  // a second of it
+  const sh::Vec3f carry = slide * runs(self.origin, slide, kSwing_s);
+  const sh::Vec3f from = self.origin + carry;
   const bool on_it = t < f.lane_until;
   if (!on_it) {
     Legs own;  // what he presses now
+    own.carry = carry;
     if (cmd.forward != 0 || cmd.side != 0) {
       own.a = along(cmd.angles.y +
                     ge::core::libm::atan2(-static_cast<double>(cmd.side), cmd.forward) * kDeg);
-      own.a_s = runs(self.origin, own.a, kAll_s);
+      own.a_s = runs(from, own.a, kAll_s);
       own.turn_s = kAll_s;
     }
     if (!meets_on(e, self.origin, own)) return false;
@@ -187,17 +221,18 @@ bool leave_lane(Fighter& f, const BotView& s, const sh::Edict& self, int me, con
     // Over a sill as his feet go, too (mine4's passage out has one: read as a wall, he ran past
     // it).
     const auto clear = [&](float lift) {
-      return dodge_clear(s.sv, {self.origin.x, self.origin.y, self.origin.z + lift},
-                         static_cast<float>(way + 90), 1, me);
+      return dodge_clear(s.sv, {from.x, from.y, from.z + lift}, static_cast<float>(way + 90), 1,
+                         me);
     };
     if (!clear(0) && !clear(kUnderfoot)) return best_s;
     Legs legs;
+    legs.carry = carry;
     legs.a = along(way);
-    legs.a_s = runs(self.origin, legs.a, kAll_s);
+    legs.a_s = runs(from, legs.a, kAll_s);
     for (int turn = 1; turn <= kTurns; turn++) {
       legs.turn_s = kTurn_s * static_cast<float>(turn);
       if (legs.turn_s >= std::min(best_s, under_s)) break;
-      const sh::Vec3f corner = self.origin + legs.at(legs.turn_s);
+      const sh::Vec3f corner = self.origin + legs.at(kSwing_s + legs.turn_s);
       for (int j = 0; j < 8; j++) {
         legs.b = along(45.0 * j);
         legs.b_s = runs(corner, legs.b, kAll_s - legs.turn_s);
@@ -239,12 +274,17 @@ bool leave_lane(Fighter& f, const BotView& s, const sh::Edict& self, int me, con
     f.lane_turn_at = t + turn_s;
     found = true;
   }
-  if (!found) return false;
-  f.lane_until = t + kOnIt_s;
+  // Nothing found for a moment on his way out, he keeps to it: over the sill at the alcove's mouth
+  // his head met the lintel, and his own way took him back down into the lane.
+  if (!found && !on_it) return false;
+  if (found) f.lane_until = t + kOnIt_s;
   // Along it under whatever view he has: the fingers steer (keyboard.hpp).
   const double off = (f.lane_way - cmd.angles.y) / kDeg;
   cmd.forward = static_cast<int16_t>(400 * ge::core::libm::cos(off));
   cmd.side = static_cast<int16_t>(-400 * ge::core::libm::sin(off));
+  if (sill_ahead(s, self, me, along(f.lane_way) * (1 / kRun)) &&
+      static_cast<int64_t>(t / kHop_s) % 2 == 0)
+    cmd.buttons |= sh::kButtonJump;
   return true;
 }
 

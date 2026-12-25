@@ -1239,7 +1239,12 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
   // walk's forward key turned under the view pressed brakes (37 units/s a chained hop's flight on
   // dm2): the air's key set under the view the keys land under that carries the velocity on round
   // toward the walk's target, as the hop's air (`aim_air_set`), charged for a wall (`airwall`).
-  if (b.airwalk && !swim3d && jp.walk_air && (self.flags & kFlagOnGround) == 0 &&
+  // Where the air's keys push as the ground's do, only weaker (`air_carries`), the walk's own keys
+  // are the right ones: no set kept the speed there, and he flew down mine4's first ramp with none
+  // pressed, over its side.
+  const NavGraph* way = b.pilot.pilot.g;
+  const bool carried = way != nullptr && air_carries(way->move);
+  if (b.airwalk && !carried && !swim3d && jp.walk_air && (self.flags & kFlagOnGround) == 0 &&
       std::sqrt(self.velocity.x * self.velocity.x + self.velocity.y * self.velocity.y) >
           kAirWalkSpeed) {
     const float ms = self.maxspeed > 0 ? self.maxspeed : sv.set.move.maxspeed;

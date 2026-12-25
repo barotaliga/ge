@@ -492,6 +492,8 @@ struct KeyHand {
   double held_off = -1;    // (`brinkkeys`) every key of his way let go of since then, him standing
   double inch_until = -1;  // and stepped out in inches until then
   bool across = false;     // on a dry way felt out round a lip (`way_round_lip`): no key let go of
+  uint8_t weapon_later = 0;  // a weapon's key asked for by a pit's edge, not pressed yet
+  double weapon_held_s = 0;  // and how long it has waited, s
 };
 
 // Where he waits out a monster's bolt, and where he fights it from (foe_cover.hpp).

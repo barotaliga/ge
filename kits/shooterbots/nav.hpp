@@ -405,6 +405,9 @@ struct NavGraph {
   std::vector<Slit> slits;
   // Each node's: a floor in lava or slime (`nav_mark_harm`); empty: none known.
   std::vector<uint8_t> harm;
+  // A campaign's (0: off): a fall deeper than this to where the walk knows no floor, nor water, is
+  // one into a hole near a known pit (mine4's shafts), harm too to the brink's guard.
+  float hole = 0;
   // Each node's: shallow slime waded for want of another way (nav_breakout.hpp `nav_wade`); empty:
   // none.
   std::vector<uint8_t> waded;
@@ -625,9 +628,11 @@ int64_t nav_mark_harm(NavGraph& g, std::span<const uint8_t> harm, float reach = 
 // Whether a harm node lies within `reach` across of `p` and under it (8 units or more).
 bool nav_harm_near(const NavGraph& g, Vec3f p, float reach);
 // Whether the floor a player at rest at `p` stands on is a harm node's: the node nearest him within
-// a cell and a jump's height is one. It knows what the liquid in the pit now does not show
+// two cells and a jump's height is one. It knows what the liquid in the pit now does not show
 // (waste3's slime tank, drained as the map begins, with no way out of it).
 bool nav_harm_floor(const NavGraph& g, Vec3f p);
+// The node of that floor: the nearest within two cells and a jump's height, -1 none.
+int32_t nav_floor_node(const NavGraph& g, Vec3f p);
 // Whether a player standing at `p` (16 round, 24 down, 32 up) touches one of `NavGraph::hurt_boxes`
 // (a pit a killing trigger fills, which no contents show).
 bool nav_hurt_at(const NavGraph& g, Vec3f p);

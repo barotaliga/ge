@@ -27,11 +27,13 @@ constexpr float kOffJump = 0.87f;   // `jumpbrink`: a run off the jump's way by 
 constexpr float kPastStart = 24;    // past a jump's start this far without its speed: run up
 constexpr float kPastFoot = 32;     // past a standing jump's foot this far: walked back to
 constexpr const char* kHeldTill = "at a jump's start till the platform is back";
-constexpr float kStoppedAt = 30;  // stopped short of its foot: slower than this, units/s
-constexpr float kHopOnto = 44;    // and the foot this far over him at most, a jump's height, units
-constexpr float kFootNear = 64;   // by a pit, a standing jump's foot this near is slowed to, units
-constexpr float kProud = 8;       // a button stands this far proud of its floor at most
-constexpr float kFlyFrom = 24;    // `jumpfly`: a jump flown from this far before its start
+constexpr float kAirHarmNear = 160;  // `steer_off_harm`: harm this near across and below, units
+constexpr float kAirPushLeast = 40;  // and a velocity this far off the run's, units/s
+constexpr float kStoppedAt = 30;     // stopped short of its foot: slower than this, units/s
+constexpr float kHopOnto = 44;   // and the foot this far over him at most, a jump's height, units
+constexpr float kFootNear = 64;  // by a pit, a standing jump's foot this near is slowed to, units
+constexpr float kProud = 8;      // a button stands this far proud of its floor at most
+constexpr float kFlyFrom = 24;   // `jumpfly`: a jump flown from this far before its start
 constexpr float kFlyFromProud = 56;  // off a button: from its edge, not from the step down past it
 constexpr float kProudLeast = 0.5f;  // this far over the floor he is on a button, not on it
 constexpr float kSlowSpare = 0.9f;   // `slow_jump_flies`: the share of the run left
@@ -265,6 +267,21 @@ bool slides_off(const PilotSense& s, Vec3f B) {
 }
 
 }  // namespace
+
+// A WALK IN THE AIR BESIDE HARM, where the air's keys push (`air_carries`): the keys ask for the
+// change from the velocity he has to the run at `target`, so what carries him sideways off the way
+// is braked. Forward alone left it: he ran onto mine4's first ramp aslant, flew over it and came
+// down past the edge at its foot. (The keys lie under the view as it is, `p.yaw`.)
+void steer_off_harm(const Pilot& p, const PilotSense& s, Vec3f target, Want& w) {
+  if (!air_carries(p.g->move) || !nav_harm_near(*p.g, s.origin, kAirHarmNear)) return;
+  Vec3f run{target.x - s.origin.x, target.y - s.origin.y, 0};
+  if (normalize(run) < 1) return;
+  const Vec3f push{run.x * s.maxspeed - s.velocity.x, run.y * s.maxspeed - s.velocity.y, 0};
+  if (across({}, push) < kAirPushLeast) return;
+  const double rs = static_cast<double>(heading(push.x, push.y) - p.yaw) * (core::kPi / 180);
+  w.forward = static_cast<float>(core::libm::cos(rs));
+  w.side = static_cast<float>(-core::libm::sin(rs));
+}
 
 bool fly_home(const MoveSettings& move, Pilot& p, const PilotSense& s, Vec3f B, Want& w) {
   constexpr float kPastHome = 64;       // at most this far past the target, units
@@ -896,9 +913,15 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const float ty = yaw_at(s.origin, T);
     const float off_way = speed > 1 ? wrap(heading(s.velocity.x, s.velocity.y) - ty) : 0.0f;
     const bool turning = off_way > kLipTurn || off_way < -kLipTurn;
-    if ((p.harm_jump || speed < kStopsAtLip || turning) && !jump_flies(p, s, msec, T) &&
-        !jump_crosses(p, s, msec, T) &&
-        (off_way > kLipLeap || off_way < -kLipLeap || stops_here(p, s, msec, held_ms))) {
+    // Slower than the jump's own speed with floor left to stop on, only a flight with room to spare
+    // counts (`ledgestop`): the keys that were braking come up late, and mine4's pit took the leap
+    // begun at 100 units/s that a model with no such hands lands.
+    const bool stops = stops_here(p, s, msec, held_ms);
+    const bool unsure = p.set.ledge_stop && p.deep_jump && stops && along_v < kJumpAlong * v &&
+                        !slow_jump_flies(p, s, msec, T);
+    if ((p.harm_jump || speed < kStopsAtLip || turning) &&
+        (unsure || (!jump_flies(p, s, msec, T) && !jump_crosses(p, s, msec, T) &&
+                    (off_way > kLipLeap || off_way < -kLipLeap || stops)))) {
       p.mode = PilotMode::run_up;
       p.best = 1e30f;
       // Braked to a stand, he walks back to the run-up's start below (e2m5's stair over the slime:
