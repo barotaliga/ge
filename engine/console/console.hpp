@@ -582,16 +582,18 @@ class Console {
     Source source;
     Origin where;
     int depth;
-    std::string via;    // the alias or file it came from, for a depth problem
-    bool team = false;  // queued by a line under a team macro limit: held to it too
-    uint32_t step = 0;  // the UNDO step it belongs to (0: none)
-    std::string line;   // the step's line, as typed
+    std::string via;      // the alias or file it came from, for a depth problem
+    bool team = false;    // queued by a line under a team macro limit: held to it too
+    uint32_t step = 0;    // the UNDO step it belongs to (0: none)
+    std::string line;     // the step's line, as typed
+    bool config = false;  // read from a config (cvar.hpp § SCOPES), or run by a line that was
   };
   void open_step(const Entry& e);  // UNDO: its step noting, the one before closed
   void close_step();
   friend void register_undo_commands(Console&);
   friend void register_func_commands(Console&);
   void dispatch(Entry& e);
+  void run_entry(Entry& e);  // dispatched as a config's line or a typed one (cvar.hpp § SCOPES)
   // A command or an alias of that (lower-case) name.
   bool known_name(const std::string& name) const;
   void queue_front(std::string_view text, Source source, const Origin& where, int depth,

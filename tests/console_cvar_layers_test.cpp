@@ -270,6 +270,55 @@ TEST(a_games_own_value_stands_over_the_common_one_in_a_config_in_any_order) {
   CHECK(d.cvars().find("sensitivity")->scoped.at("first") == "7");
 }
 
+// A typed line shows at once over the value a config gave the loaded game, by whichever way it is
+// typed: the drop-down console (its lines carry an origin), the command line, an alias or a
+// function a config wrote. A file run from the console is a config still.
+TEST(a_typed_value_replaces_the_loaded_games_own_however_it_is_typed) {
+  const auto make = [](Console& c) {
+    c.cvars().add({.name = "flash", .fallback = "1", .flags = kArchive});
+    c.cvars().add({.name = "size", .fallback = "1", .flags = kArchive | kLatch});
+    c.cvars().set_scope("second");
+    c.cvars().set_layer("game:second");
+    c.cvars().add_synonym("cl_flash", "flash");
+    c.cvars().set_layer("engine");
+    c.append("alias on \"flash 1\"\nfunc f_on() {\n  flash 1\n}\ncl_flash 0\n", Source::local,
+             {"config.cfg", 1});
+    c.run();
+    CHECK(c.cvars().find("flash")->value == "0" && c.cvars().find("flash")->scoped.size() == 1);
+  };
+  const auto is_on = [](Console& c, const char* how) {
+    c.run();
+    CHECK_MSG(c.cvars().find("flash")->value == "1", how);
+    CHECK_MSG(c.cvars().find("flash")->scoped.empty(), how);
+  };
+  for (const char* line :
+       {"flash 1", "cl_flash 1", "set flash 1", "on", "if 1 then flash 1", "f_on()"}) {
+    Console c(false);
+    make(c);
+    c.append(line, Source::local, {"console", 0});
+    is_on(c, line);
+  }
+  Console line(false);
+  make(line);
+  line.append_command_line({"+flash", "1"});
+  is_on(line, "command line");
+
+  // The same alias run by a config sets the common value under the game's own.
+  Console c(false);
+  make(c);
+  c.append("on\n", Source::local, {"more.cfg", 1});
+  c.run();
+  CHECK(c.cvars().find("flash")->value == "0" && c.cvars().find("flash")->common == "1");
+
+  // A setting read at the next restart keeps the typed value through it.
+  c.execute("game:size 2");
+  c.cvars().apply_latched();
+  c.append("size 3", Source::local, {"console", 0});
+  c.run();
+  c.cvars().apply_latched();
+  CHECK(c.cvars().find("size")->value == "3" && c.cvars().find("size")->scoped.empty());
+}
+
 TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_console_cvar_layers_pair_test";

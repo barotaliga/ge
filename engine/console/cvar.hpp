@@ -476,7 +476,8 @@ class Cvars {
   //     sets the loaded scope's value (in the game's own files it is a default as our name is,
   //     THE GAME'S OWN DEFAULTS), and our name under a scope's value sets the common one,
   //     so `gamma 1` with `vid_gamma 0.9` gives 0.9 in that game in any order;
-  //   - typed (no config): our name sets the common value and clears the loaded scope's.
+  //   - typed (no config; the program's command line and what a typed alias runs too): either
+  //     name sets the common value and clears the loaded scope's.
   void set_scope(std::string_view scope);
   const std::string& scope() const { return scope_; }
   SetResult set_scoped(std::string_view scope, std::string_view name, std::string_view value,
@@ -492,6 +493,10 @@ class Cvars {
   void note_changes(std::vector<CvarChange>* list) { changes_ = list; }
   std::vector<CvarChange>* noting() const { return changes_; }
   bool reading_config() const { return config_; }
+  // THE GAME'S OWN DEFAULTS: whether the line being run is remembered as the player's word on a
+  // setting (`Cvar::said`); a config's always is.
+  void set_noting_said(bool on) { noting_said_ = on; }
+  bool noting_said() const { return noting_said_; }
 
   // SAVED VALUES HELD (Console's read of a saved config): a value the saved config gives a name
   // no code has registered yet is held, not dropped, and given to the setting when the code
@@ -532,6 +537,8 @@ class Cvars {
   bool config_ = false;
   bool defaults_ = false;  // the game's own files are running (THE GAME'S OWN DEFAULTS)
   void mark_said(Cvar& cvar, std::string_view text);  // by the game's files or the player's
+  void settle_scopes(Cvar& cvar, std::string_view value, Source source);  // SCOPES, after a set
+  bool noting_said_ = false;
   bool applying_ = false;  // a scope's value going live: not the player's common value
   bool locking_ = false;   // a lock putting its value in place (LOCKS)
   void store(Cvar& cvar, std::string_view text);
