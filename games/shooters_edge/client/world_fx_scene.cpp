@@ -27,6 +27,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   out.missiles = v.missiles;
   out.explosions = l.explosions;
   out.explosion_codes = l.explosion_codes;
+  out.explosion_told = l.explosion_told;
   out.effects = l.effects;
   out.blows = l.blows;
   out.bonuses = l.bonuses;

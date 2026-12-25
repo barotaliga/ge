@@ -246,3 +246,39 @@ TEST(a_q3_rocket_pushes_by_its_hit_set_on_the_classic_rules) {
   CHECK_MSG(took == 100, "took " + std::to_string(took));
   CHECK_MSG(most > 440 && most <= 500.5f, "pushed " + std::to_string(most));
 }
+
+// Every shot tells where it ended by its own name, its weapon in it, facing off what it struck: a
+// window draws a hole by the word, never by guessing whose shot it was.
+TEST(q3_weapons_tell_their_own_hits_on_the_classic_rules) {
+  std::unique_ptr<Stage> d = stage();
+  if (!d) return;
+  const auto told = [&](int key, float ben, std::string_view name) {
+    d->at[1] = {100, ben, 24};
+    take(*d, key);
+    for (int i = 0; i < 160; i++) tick(*d, 0);
+    d->body(1).health = 1000;
+    int found = 0, back = 0;
+    for (int i = 0; i < 160; i++) {
+      d->s->out.events.clear();
+      tick(*d, i < 4 ? sh::kButtonAttack : 0);
+      for (const sv::NetEvent& e : d->s->out.events) {
+        const gc::ToldShot shot = gc::told_shot(e.text);
+        if (shot.end == gc::ShotEnd::none) continue;
+        CHECK_MSG(e.text == name, e.text);
+        if (e.values[0] < -0.9f) back++;
+        found++;
+      }
+    }
+    CHECK_MSG(found > 0, std::string(name));
+    // The hall's far wall faces back along x; a pellet or two may meet the floor before it.
+    if (ben != 0)
+      CHECK_MSG(2 * back > found, std::string(name) + " facing " + std::to_string(back));
+  };
+  told(2, 600, "q3_wall2");
+  told(2, 0, "q3_flesh2");
+  told(3, 600, "q3_wall3");
+  told(5, 0, "q3_flesh7");
+  told(8, 0, "q3_flesh6");
+  told(7, 600, "q3_burst5");
+  told(4, 600, "q3_spark8");
+}

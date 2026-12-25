@@ -331,6 +331,9 @@ struct FxState {
   };
   std::vector<LentShot> lent_shots;  // the lent missiles in flight, as last seen
   std::vector<LentBolt> lent_bolts;  // the lent bolts alight
+  // The rules tell lent shots by name (told_shots.hpp): an effect with no word is the played
+  // game's.
+  bool lent_told = false;
   // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
   // each frame while the view is his own eyes; null: as the game draws it (a free view, a camera
   // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
@@ -687,6 +690,7 @@ struct LentHand {
 struct LentHit {
   enum class Kind : uint8_t { blast, wall, blood, bolt, rail };
   Kind kind = Kind::wall;
+  int weapon = 0;        // whose shot it was, by its own game's number, where told; 0: not told
   int model = 0;         // the missile that burst, in the rules' model list; 0: not known
   bool missile = false;  // a missile's hit without a blast, not a round's
   bool own = false;      // the player's own shot
@@ -871,6 +875,9 @@ struct FxScene {
   // Quake's own only for a spawn's burst (kSpawnBlast). 0, or shorter than `explosions`: not known.
   // With `kWornBlast` in it: another game's weapon's, worn (Effect::worn), the rest that game's.
   std::span<const uint8_t> explosion_codes;
+  // Another game's blasts the rules told as its own (told_shots.hpp), by index; no word, or shorter
+  // than `explosions`: the played game's.
+  std::span<const ToldWord> explosion_told;
   std::span<const Effect> effects;        // every temporary entity this map so far, in order
   std::span<const Blow> blows;            // a campaign's blows to the player this map so far
   int64_t bonuses = 0;                    // the items the viewed player took, so far (bf)
@@ -1031,7 +1038,8 @@ bool own_shot_blood(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f&
 bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
 // A blast at `at`, or an effect, that a lent weapon's shot left (world_fx_lent.cpp): handed to the
 // game that lends it in `out.lent_hits`. False: the played game's own to draw.
-bool take_lent_blast(const FxScene& l, const FxState& s, const sh::Vec3f& at, FxFrame& out);
+bool take_lent_blast(const FxScene& l, FxState& s, const sh::Vec3f& at, const ToldWord& told,
+                     FxFrame& out);
 bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
                    double t, FxFrame& out);
 // A lent weapon's rail along `e`, its strike with it: true when the lending game draws it.
