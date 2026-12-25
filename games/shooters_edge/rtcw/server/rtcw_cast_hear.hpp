@@ -22,9 +22,11 @@
 //   wait is over. One that cannot get there only looks at the first point of the route it sees,
 //   until its wait is over. Holding an enemy it turns to that.
 //
-// Not yet: the straight walk tried before the bot map's route to a noise, dangers to keep clear
-// of, doors waited for, the cover a timid character takes from a noise made in a fight, the
-// animations played when the script has no event for them, and reloading.
+// Dangers, doors, reloading and the animations played when the script has no event for them are the
+// campaign's (rtcw_campaign_think.hpp). It goes to a noise by its bot map alone: the original's
+// straight walk waits to touch a mark that no body can touch, so it is never taken. The original
+// also keeps the listener in place of who made the noise, so nobody hides from a noise made in a
+// fight or goes to see who fell making one, and the script hears its own character's name.
 //
 // The character's mood keeps when it is to react (rtcw_cast_mood.hpp); what it heard and how far
 // its look got are kept per slot in `RtcwHearing`.

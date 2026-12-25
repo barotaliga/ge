@@ -44,6 +44,7 @@ constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     {"g_gameskill", "How hard the campaign is, from the next level on.", "1",
      "0: easiest; 1: as usual (the default); 2: hard; 3: hardest"},
+    {"g_enableBreath", sv::kRtcwBreathHelp, "1", sv::kRtcwBreathValues},
     {"sv_save", "The saved game the server starts from, by its name.", nullptr,
      "empty (the default): the level sv_map names, from its start", false, "loadgame savegame"},
     {"sv_wear", sv::kRtcwWearHelp, nullptr, sv::kRtcwWearValues},
@@ -234,6 +235,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->config.rules.game_type = gc::kRtcwGameSingle;
   g->config.rules.wear = rule("sv_wear");
   g->config.rules.items_look = rule("cr_items_look");
+  if (const std::string breath = rule("g_enableBreath"); !breath.empty())
+    g->config.rules.breath = breath;
   g->config.rules.physics = rule("sv_physics");
   g->config.rules.body = rule("sv_body");
   g->config.rules.monsters = rule("sv_monsters");
@@ -353,6 +356,8 @@ bool configured(void* game, const gs::ServerConfig& c, std::string& /*error*/) {
   Game& g = of(game);
   if (const auto it = c.rules.find("g_gameskill"); it != c.rules.end() && !it->second.empty())
     g.skill = std::clamp(std::atoi(it->second.c_str()), 0, kSkillMost);
+  if (const auto it = c.rules.find("g_enableBreath"); it != c.rules.end() && !it->second.empty())
+    g.serve.rules.set.breath = it->second;
   const auto physics = c.rules.find("sv_physics");
   g.serve.rules.set.physics = physics != c.rules.end() ? physics->second : std::string();
   if (c.cheats != g.told.cheats) g.serve.rules.set.cheats = c.cheats != 0;

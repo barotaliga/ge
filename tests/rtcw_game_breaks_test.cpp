@@ -2,7 +2,7 @@
 // by rounds, rockets, a touch, each other's blasts and by name.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's breakable brushes
-// ge:keywords rtcw breakable func_explosive glass crate target door blast test
+// ge:keywords rtcw barred route breakable func_explosive glass crate target door blast test
 // ge:skill shooter
 #include <memory>
 #include <string>
@@ -14,6 +14,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "rtcw_campaign_rooms.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
@@ -243,4 +244,28 @@ TEST(brushes_that_only_touch_stop_nobody_and_some_wait_to_be_used) {
     // A static brush used is there no more; what waited is there from now on.
     CHECK_MSG(t.pane(1).r.linked == (m.contents != kAll), m.keys);
   }
+}
+
+// The lane's bot map has rooms 256 wide, the first about the player: a pane in the first two, a
+// locked and a plain door in the third and fourth.
+TEST(characters_plan_no_way_through_what_stands) {
+  const auto door = [](const char* keys) {
+    return R"("classname" "func_door" )" + std::string(keys);
+  };
+  Lane t({kPane + R"("health" "20")", kPane + R"("spawnflags" "16")", "\"classname\" \"func_none\"",
+          "\"classname\" \"func_none\"", door(R"("key" "-1")"), "\"classname\" \"func_none\"",
+          "\"classname\" \"func_none\"", door("")});
+  sv::RtcwBotWorld& w = t.r->campaign.worlds[0];
+  w.aas = std::make_unique<ge::gen3::Aas>(rtcw_rooms::rooms());
+  w.lib = std::make_unique<ge::gen3::BotLib>(ge::gen3::bot_lib(*w.aas, ge::gen3::bot_settings()));
+  const auto shut = [&](size_t area) { return bool(w.lib->routes.disabled[area]); };
+  t.r->campaign.barred.clear();
+  t.pass(50);
+  CHECK(shut(1) && !shut(2) && shut(3) && !shut(4));
+  t.fire(gc::kRtcwWeaponMauser);
+  t.pass(50);
+  CHECK(!shut(1) && shut(3));
+  for (sv::RtcwDoorPart& d : t.r->door_parts.parts) d.key = sv::kRtcwDoorKeyNone;
+  t.pass(50);
+  CHECK(!shut(3) && t.r->campaign.barred.empty());
 }
