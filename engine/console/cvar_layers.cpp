@@ -156,9 +156,16 @@ void Cvars::mark_said(Cvar& c, std::string_view text) {
   if (applying_) return;  // a scope's own value, not the common one
   if (defaults_) {
     c.shipped = std::string(text);
-  } else if (config_) {
+  } else if (config_ || noting_said_) {
     c.said = std::string(text);
   }
+}
+
+void Cvars::settle_scopes(Cvar& c, std::string_view value, Source source) {
+  if (c.scoped.empty() || applying_) return;
+  // Typed: the common value, and the loaded scope's own given up for it.
+  if (!config_ && source == Source::local) c.scoped.erase(scope_);
+  if (c.scoped.count(scope_) == 0) c.common = std::string(value);
 }
 
 void Cvars::put_back(Cvar& c) {
