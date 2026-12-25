@@ -40,26 +40,23 @@
 //   (render/wgsl/water_sheet_read.wgsl's `net_under`, the light the sheet threw through its
 //   surface: a net of bright lines sharp at every depth, none under a still surface), its sun's
 //   share of the light moved about, as far as the day or the room's lamps reach the water.
-// - THE LIGHT SHAFTS (`shafts`): the eye's ray marched through the water (sixteen steps out to 24
-// m),
-//   each step lit by the sun's light that the waves focus there, scattered forward toward the eye
+// - THE LIGHT SHAFTS (`shafts`): the eye's ray marched through the water (16 steps, 24 m), each
+//   step lit by the sun's light that the waves focus there, scattered forward toward the eye
 //   (Henyey-Greenstein, g 0.8) and dimmed over the way down and the way back: bright shafts
 //   leaning along the sun's refracted way, swaying with the waves, strongest looking toward the
 //   light, and none where the day does not reach (a pool under a roof).
 // - A POOL UNDER A LIT ROOM (`ambient`; "pool"): the water's light read off the room seen round
 //   the eye rather than the day, so the window is not a bright hole in a black sea.
-// - ONE WATER OF MANY BODIES (`under_waters`): the fog, the veil and the room's light are those of
-//   every body the eye is under, by nearness, so swimming from one into the next changes nothing at
-//   a line; the net of light is the nearest open surface's (render/water_views.hpp's `net_body`).
-// - THE SURFACE OVER A POINT (`level_over`): of the tops the eye is under, the one whose box holds
-//   it, else weighed by the inverse square distance, so a flooded passage's light slides smoothly.
+// - ONE WATER OF MANY BODIES (`under_waters`): fog, veil and light are every body's the eye is
+//   under, by nearness; the net of light the nearest open surface's (water_views.hpp's `net_body`).
+// - THE SURFACE OVER A POINT (`level_over`): the top whose box holds it, else all by nearness.
 //
 // ge:summary The view under water: the water's fog, blur by distance, Snell's window, presets
 // ge:keywords render underwater under-water fog veil blur snell window total-internal-reflection
 // ge:keywords mask goggles magnify warp tint classic murky create_underwater prepare_underwater
 // ge:keywords encode_underwater underwater_look waterline meniscus half-submerged motes tunnel
 // ge:keywords suspended-matter specks particles caustics pool water-below underside light-shafts
-// ge:keywords under_waters joined-bodies god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage
+// ge:keywords under_waters joined-bodies god-rays shafts net_under net_shaft level_over
 // ge:skill render water
 // ge:test tests/render_water_test.cpp
 #pragma once

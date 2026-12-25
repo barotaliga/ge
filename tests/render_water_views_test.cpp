@@ -7,7 +7,8 @@
 // `under_waters`) changes smoothly from a dark tunnel into the bright pool it opens into.
 //
 // ge:summary Tests of the choice of a frame's water views: area on screen, sets, fades, hidden tops
-// ge:keywords test render water under_waters water-views choose_water_views water_on_screen fade tunnel joined
+// ge:keywords test render water under_waters water-views choose_water_views water_on_screen
+// ge:keywords fade tunnel joined
 // ge:skill render water
 #include <algorithm>
 #include <cmath>
