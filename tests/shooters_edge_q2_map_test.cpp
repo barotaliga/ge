@@ -387,6 +387,18 @@ TEST(a_trigger_once_fires_the_level_change_outside_deathmatch) {
   CHECK(h->r->pending_map == "next");
 }
 
+// A trigger let into a case reaches whoever is pressed flat against it: its field is three units
+// wider than its brush (strike's receptacle, which nobody could set off).
+TEST(a_trigger_fires_for_a_player_pressed_flat_against_its_brush) {
+  for (const float gap : {0.03f, 2.5f, 3.5f}) {
+    auto h = open_hall("0");
+    run(*h, 40);
+    place(*h, -950 + 16 + gap, 0, 24);
+    run(*h, 2);
+    CHECK_MSG((h->r->pending_map == "next") == (gap < 3), std::to_string(gap));
+  }
+}
+
 TEST(a_swing_door_turns_in_nine_frames_opens_its_portal_and_stops_a_line_where_it_points) {
   auto h = open_hall();
   run(*h, 40);

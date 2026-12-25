@@ -887,6 +887,14 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       } else {
         mv.stops.clear();
         mv.stop_wait_s.clear();
+        // One whose path is a single corner is sent by its buttons.
+        sb::NavMover up = mv;
+        up.rest = s.sv.edicts[static_cast<size_t>(ent)].origin;
+        if (spec.brushes) {
+          up.tracer = tracer;
+          up.brush_model = static_cast<uint32_t>(m);
+          if (sb::train_elevator(up, b, blocks, spec)) mv = up;
+        }
       }
     }
     out.push_back(mv);

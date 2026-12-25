@@ -7,7 +7,8 @@
 // ge:summary Tests for the breakable that calms a current and the door a shot opens
 // ge:keywords test way_bosses way_calmed_push way_shot_door trigger_push killtarget hangar1
 // ge:keywords shot-door current way_shot_sees startsolid r2m5
-// ge:keywords way_blown_names way_blows_a_wall way_stops_push breakable-chain
+// ge:keywords way_blown_names way_blows_a_wall way_stops_push breakable-chain way_drops_field
+// ge:keywords force-field
 // ge:skill shooterbots testing
 #include <string>
 #include <vector>
@@ -16,8 +17,11 @@
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/way_bosses.hpp"
 #include "check.hpp"
+#include "shooter/brush_hull.hpp"
+#include "shooter/map_spec.hpp"
 
 namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
 
 namespace {
 
@@ -170,4 +174,29 @@ TEST(a_button_that_takes_a_push_away_opens_the_way_through_it) {
   CHECK(sb::way_stops_push(blocks, "t6"));
   CHECK(!sb::way_stops_push(blocks, "t5"));  // a speaker and a relay
   CHECK(!sb::way_stops_push(blocks, nullptr));
+}
+
+TEST(a_core_whose_end_takes_a_force_field_away_opens_the_way_past_it) {
+  // security's core: its target takes a wall that stands from the start. One the size of a field
+  // across a passage is in his way; a pane or a sign that goes with it is not.
+  const auto field = [](sh::Vec3f size, const char* flags) {
+    sh::Brush b;
+    b.contents = sh::kContentsSolid;
+    b.planes = {{{1, 0, 0}, size.x}, {{-1, 0, 0}, 0},     {{0, 1, 0}, size.y},
+                {{0, -1, 0}, 0},     {{0, 0, 1}, size.z}, {{0, 0, -1}, 0}};
+    const sh::ModelData wall = sh::build_brush_model({b});
+    sh::MapSpec spec;
+    spec.models = {wall.model(), wall.model()};
+    return sb::way_drops_field(
+        spec,
+        blocks_of(std::string("{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" "
+                              "\"trigger_relay\"\n\"targetname\" \"core\"\n\"target\" "
+                              "\"f\"\n}\n{\n\"classname\" \"func_wall\"\n\"model\" "
+                              "\"*1\"\n\"targetname\" \"f\"\n\"spawnflags\" \"") +
+                  flags + "\"\n}\n"),
+        "core");
+  };
+  CHECK(field({128, 8, 112}, "6"));
+  CHECK(!field({24, 8, 24}, "6"));
+  CHECK(!field({128, 8, 112}, "1"));  // one that comes when it is fired
 }

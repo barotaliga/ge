@@ -67,7 +67,7 @@ void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s) {
       if (key.free || way_parts::dist(key.origin - half, st.lo) < 1) continue;  // it lies still
       st.lo = key.origin - half;
       st.hi = key.origin + sh::Vec3f{kWide, kWide, kTall};
-      st.node = way_node_in(g, st.lo, st.hi);
+      st.node = way_node_in(g, st.lo, st.hi, true);
       continue;
     }
     // (city2's data spinner rides a stand up out of its pit: its place down there is no way.)
@@ -79,7 +79,7 @@ void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s) {
     if (way_parts::dist(key.origin, was) < kMoved) continue;
     st.lo = {key.origin.x - kWide, key.origin.y - kWide, key.origin.z};
     st.hi = {key.origin.x + kWide, key.origin.y + kWide, key.origin.z + kTall};
-    st.node = way_node_in(g, {st.lo.x, st.lo.y, st.lo.z - kUnder}, st.hi);
+    st.node = way_node_in(g, {st.lo.x, st.lo.y, st.lo.z - kUnder}, st.hi, true);
   }
 }
 
@@ -147,6 +147,12 @@ bool way_key_waits(const WayThrough& w, const std::string& lock) {
     here = true;
   }
   return here;
+}
+
+bool way_key_in_hand(const WayThrough& w, const std::string& lock) {
+  return std::ranges::any_of(w.steps, [&](const WayStep& st) {
+    return st.kind == WayKind::key && st.done && st.name == lock;
+  });
 }
 
 bool way_bears(const WayThrough& w, int e) {

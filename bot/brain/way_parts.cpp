@@ -16,6 +16,7 @@
 #include <utility>
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/nav_breakout.hpp"
 #include "bot/brain/pilot_parts.hpp"
 #include "brush/map.hpp"
@@ -231,6 +232,21 @@ bool way_strip_in_car(const std::vector<WayStep>& steps, sh::Vec3f lo, sh::Vec3f
   });
 }
 
+std::vector<const char*> way_open_cars(std::span<const sb::EntityBlock> blocks,
+                                       const char* target) {
+  std::vector<const char*> out;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* name = sb::block_value(b, "targetname");
+    const char* model = sb::block_value(b, "model");
+    if (target != nullptr && cn != nullptr && name != nullptr && model != nullptr &&
+        std::strcmp(cn, "func_door") == 0 && std::strcmp(name, target) == 0 &&
+        map_nav_parts::start_open(b))
+      out.push_back(model);
+  }
+  return out;
+}
+
 bool way_sends_back(std::span<const sb::EntityBlock> blocks, const char* target) {
   constexpr int kHops = 4;  // relays in a row
   for (int hop = 0; target != nullptr && hop < kHops; hop++) {
@@ -240,11 +256,22 @@ bool way_sends_back(std::span<const sb::EntityBlock> blocks, const char* target)
       const char* name = sb::block_value(b, "targetname");
       if (cn == nullptr || name == nullptr || std::strcmp(name, target) != 0) continue;
       if (std::strcmp(cn, "target_crosslevel_trigger") == 0) return true;
-      if (std::strcmp(cn, "trigger_relay") == 0) next = sb::block_value(b, "target");
+      const char* on = sb::block_value(b, "target");
+      // (A named trigger or a counter fires its own target when it is fired: cool1's two.)
+      if (on != nullptr && std::strncmp(cn, "trigger_", 8) == 0) next = on;
     }
     target = next;
   }
   return false;
+}
+
+bool way_sent_back(std::span<const WayStep> steps) {
+  bool any = false;
+  for (const WayStep& st : steps) {
+    if (st.sends_back && !st.done && st.node >= 0) return false;
+    any = any || (st.sends_back && st.done);
+  }
+  return any;
 }
 
 bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost, int back_to) {
@@ -401,6 +428,40 @@ void way_car_back(WayThrough& w, const sb::NavGraph& g, int32_t from, const sb::
   shut_crossings(w, w.barred, g.links.size());  // the crossings as the plan's own again
 }
 
+void way_one_sided(WayThrough& w, const sb::NavGraph& g) {
+  constexpr float kField = 4;  // a trigger's field reaches this far past its box, units
+  w.one_sided.clear();
+  for (size_t k = 0; k < w.locked.size() && k < w.locked_back.size(); k++) {
+    if (w.locked_back[k] <= 0) continue;
+    const int e = w.locked[k];
+    const auto door = std::find_if(g.movers.begin(), g.movers.end(),
+                                   [&](const sb::NavMover& m) { return m.ent == e; });
+    if (door == g.movers.end()) continue;
+    // The way through it lies along the thinner of its two sides.
+    const auto part = [&](const sh::Vec3f& v) {
+      return door->absmax.x - door->absmin.x < door->absmax.y - door->absmin.y ? v.x : v.y;
+    };
+    const float lo = part(door->absmin), hi = part(door->absmax);
+    bool triggers = false, others = false, below = false, above = false;
+    for (const WayStep& st : w.steps) {
+      if (std::find(st.doors.begin(), st.doors.end(), e) == st.doors.end()) continue;
+      (st.kind == WayKind::trigger ? triggers : others) = true;
+      below = below || part(st.lo) - kField < lo;
+      above = above || part(st.hi) + kField > hi;
+    }
+    if (!triggers || others || below == above) continue;
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const sb::NavNode& n = g.nodes[a];
+      const float at = part(n.origin);
+      if (below ? at < hi : at > lo) continue;  // on its triggers' side, or in it
+      for (int32_t i = n.first_link; i < n.first_link + n.links; i++) {
+        const sb::NavLink& l = g.links[static_cast<size_t>(i)];
+        if (l.mover == e || g.nodes[static_cast<size_t>(l.to)].mover == e) w.one_sided.push_back(i);
+      }
+    }
+  }
+}
+
 bool is_wall(const WayThrough& w, int32_t e) {
   for (const int x : w.walls)
     if (x == e) return true;
@@ -505,6 +566,10 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
   const std::vector<uint8_t> shut = shut_doors(barred, &w);
   for (const int32_t li : w.car_back)  // open on the way back (way_car_back), shut again after
     if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 0;
+  if (w.link_shut.empty() && !w.one_sided.empty()) w.link_shut.assign(g.links.size(), 0);
+  std::vector<int32_t> closed;  // and these shut, till the way back is known
+  for (const int32_t li : w.one_sided)
+    if (!std::exchange(w.link_shut[static_cast<size_t>(li)], uint8_t{1})) closed.push_back(li);
   w.back_stack.clear();
   w.returns[static_cast<size_t>(to)] = 1;
   w.back_stack.push_back(to);
@@ -521,6 +586,7 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
       w.back_stack.push_back(a);
     }
   }
+  for (const int32_t li : closed) w.link_shut[static_cast<size_t>(li)] = 0;
   for (const int32_t li : w.car_back)
     if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 1;
 }
@@ -729,6 +795,20 @@ bool way_button_opens(std::span<const WayStep> steps, int door) {
     if (st.kind == WayKind::button && !st.done && !st.ever)
       for (const int d : st.doors)
         if (d == door) return true;
+  return false;
+}
+
+bool way_down_a_drop(const sb::NavGraph& g, const ge::ai::Search& search, int32_t node) {
+  constexpr float kJumpedUp = 60;  // a drop this deep is not jumped back up, units
+  size_t steps = 0;
+  for (int32_t n = node, p = search.prev(n); p >= 0 && steps < g.nodes.size();
+       n = p, p = search.prev(n), steps++) {
+    const float down =
+        g.nodes[static_cast<size_t>(p)].origin.z - g.nodes[static_cast<size_t>(n)].origin.z;
+    if (down <= kJumpedUp) continue;
+    const sb::NavLink* l = sb::pilot_parts::link_of(g, p, n);
+    if (l != nullptr && l->kind == sb::NavKind::drop) return true;
+  }
   return false;
 }
 

@@ -236,6 +236,26 @@ void map_frame(Q2Server& s) {
   if (s.tenth) targets_frame(s);  // the specials step with the 10 Hz world
 }
 
+namespace {
+
+// How far a brush trigger's field reaches past its brush, units: its bounds are kept a unit wide,
+// and both it and whoever comes by are linked a unit wider again, so a player pressed flat against
+// a case with a trigger let into it sets it off (strike's receptacle for the airstrike marker, a
+// thirty-second of a unit out of his reach before). One of Quake's teleporters is as its own.
+float field_past(const Q2Entity& e) {
+  constexpr float kPast = 3;
+  return e.trigger && e.modelindex > 0 && class_of(e) != kQuakeTeleporter ? kPast : 0;
+}
+
+bool in_trigger(const Q2Entity& e, sh::Vec3f lo, sh::Vec3f hi) {
+  const float r = field_past(e);
+  const sh::Vec3f wide{r, r, r};
+  return r > 0 ? meets(lo, hi, abs_min(e) - wide, abs_max(e) + wide)
+               : overlap(lo, hi, abs_min(e), abs_max(e));
+}
+
+}  // namespace
+
 void map_touch(Q2Server& s, int slot) {
   const Q2Player& p = s.players[slot];
   if (!p.alive) return;
@@ -246,8 +266,8 @@ void map_touch(Q2Server& s, int slot) {
     Q2Entity& e = s.entities[i];
     if (e.gone) continue;
     const bool in_field =
-        e.trigger && (class_of(e) == kDoorField ? meets(lo, hi, abs_min(e), abs_max(e))
-                                                : overlap(lo, hi, abs_min(e), abs_max(e)));
+        e.trigger &&
+        (class_of(e) == kDoorField ? meets(lo, hi, abs_min(e), abs_max(e)) : in_trigger(e, lo, hi));
     const bool leaning = !e.trigger && e.solid &&
                          (is_door(class_of(e)) || class_of(e) == kButton ||
                           (class_of(e) == kRotating && (e.spawnflags & 16) != 0)) &&
@@ -269,7 +289,7 @@ void map_monster_touch(Q2Server& s, int entity) {
     // The triggers a monster sets off: a trigger_multiple with MONSTER (1), facing its way when
     // it has one; a hurt; a push.
     if (f.trigger && (c == kTriggerMultiple || c == kHurt || c == kPush || c == kPlat2Field)) {
-      if (!overlap(lo, hi, abs_min(f), abs_max(f))) return false;
+      if (!in_trigger(f, lo, hi)) return false;
       if (c == kPlat2Field) {
         gz_plat2_touch(s, f, b.origin.z);
       } else if (c == kTriggerMultiple) {

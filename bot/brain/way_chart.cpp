@@ -181,6 +181,17 @@ bool way_chart_over(const WayThrough& w) {
   return false;
 }
 
+bool way_out_waited(WayThrough& w, double t) {
+  constexpr double kChartOut_s = 60;
+  const bool shut = w.complete && w.on_open_at < t && (way_chart_over(w) || w.chart_out >= 0);
+  const bool was_busy = w.kind != WayKind::explore && w.kind != WayKind::exit;
+  if (!shut)
+    w.chart_shut_at = -1;
+  else if (w.chart_shut_at < 0 || was_busy)
+    w.chart_shut_at = t;
+  return shut && t - w.chart_shut_at < kChartOut_s;
+}
+
 int way_chart_step(WayThrough& w, const Fighter& f, double t,
                    const std::function<bool(int, int32_t)>& leads,
                    const std::function<bool(int, int32_t)>& on) {

@@ -674,10 +674,13 @@ struct Pilot {
   // (`under_plat`) A ridden mover on its way within reach of him at the last command
   // (pilot_movers.hpp `over_him`): his own keys step clear, and no one else's run him under it.
   bool crushing = false;
-  int crush_try = 0;        // which of its sides he runs out of (the nearest first)
-  Vec3f rim_away{};         // the way he jumps out of the pit under it, over the rim
-  double rim_s = 0;         // and how much longer that way is held, s
-  double crush_slow_s = 0;  // how long he has been held running out of that one, s
+  bool hop_across = false;       // in the air off one platform for another beside it (transfer_hop)
+  double hop_across_s = -1e9;    // when he pressed jump for it
+  double carried_wait_s = -1e9;  // when he last waited on his own platform for another
+  int crush_try = 0;             // which of its sides he runs out of (the nearest first)
+  Vec3f rim_away{};              // the way he jumps out of the pit under it, over the rim
+  double rim_s = 0;              // and how much longer that way is held, s
+  double crush_slow_s = 0;       // how long he has been held running out of that one, s
   bool gap_flight = false;
   // (`gapturn`) the gap turned to (its start node) and since when (`clock_s`)
   int32_t gap_turn_node = -1;
@@ -819,6 +822,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& sense, int msec, ai::Why* why = n
 // are from the first link that is not one. `breaks`, when given, marks each point the line does
 // not run to (a teleporter's: the player is there at once, nothing is walked between).
 std::vector<Vec3f> pilot_path(const Pilot& p, Vec3f at, std::vector<uint8_t>* breaks = nullptr);
+
+// Whether he stands on a platform of his own till another is in step with it (await_transfer): his
+// steps there are the pilot's alone, no turn curved through at a run.
+inline bool waits_carried(const Pilot& p) { return p.clock_s - p.carried_wait_s < 0.1; }
 
 // A pilot filling a server's slot: it reads the slot's player and the movers' edicts. Kept alive
 // and unmoved while the slot is filled. `goals` are visited in turn, round and round; a goal with

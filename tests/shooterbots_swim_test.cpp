@@ -541,3 +541,67 @@ TEST(a_well_that_runs_up_is_swum_up_and_across_but_not_down) {
   CHECK(still.up > 0 && still.down == still.up && still.level > 0);
   CHECK(rising.down == 0 && rising.up == still.up && rising.level == still.level);
 }
+
+TEST(a_current_off_a_bank_keeps_a_swimmer_from_climbing_out_and_walking_the_floor_to_it) {
+  // cool1's stepped pool: he swam at its bank for the rest of the map.
+  namespace br = ge::brush;
+  const auto solid = [](float x0, float x1, float z0, float z1, int32_t contents) {
+    const float lo[3] = {x0, -48, z0}, hi[3] = {x1, 48, z1};
+    return br::box_brush(lo, hi, contents, "world/floor");
+  };
+  struct Ways {
+    int64_t exits = 0;
+    int32_t to_bank = 0, from_bank = 0;  // the floor's walk links left
+  };
+  const auto ways = [&](int32_t runs) {
+    br::BrushWorld w;
+    w.models.resize(1);
+    w.models[0].push_back(solid(-192, 96, -144, -128, sh::kSqSolid));
+    w.models[0].push_back(solid(-192, -64, -128, 0, sh::kSqSolid));
+    w.models[0].push_back(solid(-64, 96, -128, 0, sh::kSqWater | runs));
+    std::vector<uint8_t> bytes;
+    std::string error;
+    br::Map map;
+    CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+    CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+    br::BrushTracer tracer(map);
+    sh::MoveWorld world;
+    world.solids[0] = sh::brushes_solid(tracer, 0, {}, {-192, -48, -144}, {96, 48, 0});
+    world.count = 1;
+    sb::NavGraph g;
+    g.lo = {-192, -48, -144};
+    g.hi = {96, 48, 96};
+    // The bank's node, and two on the pool's floor walked both ways.
+    const auto node = [&](sh::Vec3f at, int32_t to) {
+      sb::NavNode n;
+      n.origin = at;
+      n.first_link = static_cast<int32_t>(g.links.size());
+      if (to >= 0) {
+        sb::NavLink l;
+        l.to = to;
+        l.time_s = 1;
+        g.links.push_back(l);
+        n.links = 1;
+      }
+      g.nodes.push_back(n);
+    };
+    node({-88, 0, 24}, -1);
+    node({-32, 0, -104}, 2);
+    node({32, 0, -104}, 1);
+    const std::vector<uint8_t> wet_floor = {0, 1, 1};
+    Ways out;
+    out.exits = sb::nav_add_swim(world, g, wet_floor).exits;
+    const auto walks = [&](const sb::NavNode& n) {
+      int32_t of = 0;
+      for (int32_t k = n.first_link; k < n.first_link + n.links; k++)
+        of += g.links[static_cast<size_t>(k)].kind == sb::NavKind::walk;
+      return of;
+    };
+    out.from_bank = walks(g.nodes[1]);
+    out.to_bank = walks(g.nodes[2]);
+    return out;
+  };
+  const Ways still = ways(0), off = ways(sh::kSqCurrent0);
+  CHECK_MSG(still.exits == 1 && still.to_bank == 1 && still.from_bank == 1, "still water's ways");
+  CHECK_MSG(off.exits == 0 && off.to_bank == 0 && off.from_bank == 1, "the current's ways");
+}

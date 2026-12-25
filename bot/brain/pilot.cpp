@@ -1198,13 +1198,18 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (same || stands || on_car_floor(s, l.mover) || held_by_open_door(p, s, a))
         p.under_s = p.clock_s;
       because = "under a raised plat or on an open hatch: plan again from off it";
-    } else if (!wet_wait && s.waterlevel >= 2 && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
+    } else if (!wet_wait && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
+               (s.waterlevel >= 2 || (p.set.lip_walk > 0 && s.onground && node(g, a).mover < 0 &&
+                                      p.mode == PilotMode::wait && p.wait_s > 1)) &&
                p.mode != PilotMode::air && plan_from(p, s) != a) {
       // Fallen into the water off the link's start (knocked off e4m4's quay as he lined up for its
-      // raft, he waited for it under the quay): planned again from where he swims.
+      // raft, he waited for it under the quay): planned again from where he swims. Off a ledge onto
+      // the dry floor under it, as a platform left without him, the same (ware1's loader).
       replanned = true;
       replan(p, s);
-      because = "fell in: plan again from the water";
+      because = "fell off the way: plan again from down here";
+    } else if (transfer_hop(p, s, l, a, b, msec, w)) {
+      because = "the far platform stands beside him: hop across";
     } else if ((wet_wait || mover_in_way(p, s, l, a, b)) && p.mode != PilotMode::air) {
       if (p.mode != PilotMode::wait) {
         p.mode = PilotMode::wait;
@@ -1226,6 +1231,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (crush == nullptr && l.kind == NavKind::jump && in != nullptr && moving_platform(*in) &&
           node(g, a).mover < 0)
         await_platform(p, s, A, B, l.speed, msec, w);
+      if (crush == nullptr && transfer(g, l, a)) await_transfer(p, s, l, a, b, msec, w);
       if (crush != nullptr) in = crush;
       // A moving platform that rises and falls (boss1's pillar up to the boss) is waited for
       // clear of its whole way too: standing at the shaft's rim, his box over its edge, it rose
@@ -1534,7 +1540,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           w.yaw = unwrap(yaw_at(s.origin, B), p.yaw);
           flip_keys(w.yaw, view_when_keys_land(p, w.yaw, msec), w.forward, w.side);
           because = "in the flip: the view back to the target";
-        } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
+        } else if (p.set.air_home && l.kind == NavKind::jump &&
+                   (p.harm_far || p.deep_jump || small_platform(p)) &&
                    fly_home(g.move, p, s, mid_landing(s, B), w)) {
           because = "in the air: the keys bringing the landing onto the target";
         } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
@@ -1700,7 +1707,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       p.ledge = eased < 1 && p.set.fall_walk > 0;
       if (p.ledge && s.onground) p.ledge_s = p.clock_s;
       if (p.ledge)  // its corners turned at, not cut
-        target = corner_target(s, B, l2 != nullptr ? node(g, after_next).origin : B);
+        // (Where a ride goes to is no corner of the way: mine4's lift ends 736 off across its pit.)
+        target = corner_target(
+            s, B, l2 != nullptr && l2->kind != NavKind::ride ? node(g, after_next).origin : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
       // At the lip of a way down past harm he looks where he comes down: with the view kept off the

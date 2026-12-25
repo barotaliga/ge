@@ -11,6 +11,7 @@
 #include <cmath>
 #include "bot/brain/pilot_gaps.hpp"
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
 
 #include "shooterbots/kit.hpp"
@@ -40,6 +41,8 @@ constexpr float kSlowSpare = 0.9f;   // `slow_jump_flies`: the share of the run 
 constexpr float kSlowFacing = 45;    // and the view this near the jump's way, degrees
 constexpr float kStillJump = 20;   // a standing jump up into an updraft: slower than this, units/s
 constexpr float kStillAt = 12;     // and this near its foot, units
+constexpr int kPressAhead = 2;     // a hop's lip is seen this many times as far ahead
+constexpr float kPushLost = 45;    // what the air's keys, late, leave out of a hop's push, units/s
 constexpr float kStepRun = 1.5f;   // a hop's step is this many times its speed at the most
 constexpr float kCoast_s = 0.15f;  // with no key pressed he slides on this long at his speed, s
 constexpr float kStillKeys =
@@ -603,6 +606,7 @@ bool deep_drop_here(const Pilot& p, const PilotSense& s) {
 // Whether a jump from `S` to `T` flies over lava or slime: a harm node (nav.hpp `nav_harm_near`)
 // under a quarter, the half or three quarters of its way, at the higher end's height, or lava on
 // the bed far under one of them (mine4's chasm, whose lava no node lies in).
+// Or a trigger that kills (ware1's tracks).
 bool over_harm(const NavGraph& g, const MoveWorld* world, Vec3f S, Vec3f T) {
   const float z = S.z > T.z ? S.z : T.z;
   for (const float f : {0.25f, 0.5f, 0.75f}) {
@@ -611,7 +615,7 @@ bool over_harm(const NavGraph& g, const MoveWorld* world, Vec3f S, Vec3f T) {
     if (world == nullptr) continue;
     const HullTrace down = player_trace(*world, at, {at.x, at.y, at.z - kHarmDeep});
     const int c = water_contents(*world, down.endpos + Vec3f{0, 0, kPlayerMins.z + 2});
-    if (c == kContentsLava || c == kContentsSlime) return true;
+    if (c == kContentsLava || c == kContentsSlime || over_kill(g, *world, at)) return true;
   }
   return false;
 }
@@ -697,6 +701,9 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // A standing jump (proven with no run-up: up a stair's tread): to S, then facing T, forward
     // held to the full and the jump pressed, as the proof flew it. A hop over a narrow gap
     // (`v` over 0) presses the jump once forward has brought him to that speed.
+    if (v > 0 && !still && (p.harm_jump || p.deep_jump) && air_carries(p.g->move) &&
+        s.world != nullptr)
+      S = step_from(*s.world, S, dir);
     target = S;
     p.mode = PilotMode::jump;
     const float d = across(s.origin, S);
@@ -785,8 +792,22 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // The step into a hop, begun from a stand, is no run in: braked as one, he took it and stood
     // again for as long as he had a mind to jump (power1's leap to its lift).
     const float aside = speed * speed - along_v * along_v;
+    // Over a pit or lava the air's keys come on late and bent, a hand's worth of their push lost:
+    // he steps in that much quicker where the jump would come down short without it (ware1's hop
+    // to the rail over its live track, which came down 20 units short of it).
+    const bool pit = (p.harm_jump || p.deep_jump) && air_carries(p.g->move);
+    const bool hurry = v > 0 && pit && s.world != nullptr && along <= kStillAt &&
+                       along_v < v + kPushLost &&
+                       !gap_lands(*s.world, p.g->move, s.origin, s.velocity - dir * kPushLost, T,
+                                  msec, p.set.gap_past, p.set.gap_strafe);
+    const float step_most = pit ? std::fmax(kStepRun * v, v + 2 * kPushLost) : kStepRun * v;
+    // (Begun with a drift across the line still on him, the step is let go on where the jump lands
+    // anyway: braked at the lip at full speed, he slid off it.)
+    const bool drifts_over = pit && s.world != nullptr && aside >= kStillJump * kStillJump &&
+                             gap_lands(*s.world, p.g->move, s.origin, s.velocity, T, msec,
+                                       p.set.gap_past, p.set.gap_strafe);
     const bool stepping = v > 0 && facing && to_s <= p.set.arrive && along_v > 0 &&
-                          along_v <= kStepRun * v && aside < kStillJump * kStillJump;
+                          along_v <= step_most && (aside < kStillJump * kStillJump || drifts_over);
     if ((p.harm_jump || p.deep_jump || lip) && s.onground && !stepping &&
         (!facing || speed > kStillJump) && (speed > kStillJump || to_s > kStillAt)) {
       close_on_foot();
@@ -795,7 +816,10 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     }
     // No step off a narrow ledge before the hop.
     if ((v > 0 || p.harm_jump || p.deep_jump) && !facing) w.forward = 0;
-    if (v > 0 && facing && along_v < kJumpAlong * v && !against_wall(s, dir)) {
+    // (Its foot so near the lip that he would be off it before his hand has the jump down: now.)
+    const bool brink = pit && s.world != nullptr && along_v > kStillJump &&
+                       lip_ahead(*s.world, s.origin, s.velocity, kPressAhead * msec);
+    if (v > 0 && facing && (along_v < kJumpAlong * v || hurry) && !brink && !against_wall(s, dir)) {
       because = "a step into a hop";
       return false;
     }
@@ -1041,6 +1065,15 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     behind = off < kFlipFacing && off > -kFlipFacing;
   } else if (flip) {
     behind = false;
+  }
+  // Onto a narrow top over a pit no faster than he can come down on it: the keys tap him up to a
+  // full run whatever the jump asks (ware1's wall between the tracks, flown over by a unit).
+  if (plain && s.onground && !p.jump_pressed && !late && along > -run_up &&
+      (speed > platform_pace(p, s) ||
+       ((p.harm_jump || p.deep_jump) && speed > narrow_pace(p.g->move, s, T)))) {
+    w.forward = 0;
+    because = "too fast for a narrow landing";
+    return false;
   }
   // The shot at S: the run there at the speed along the way (at least the jump's own).
   p.shot_yaw = heading(dir.x, dir.y) + (flip ? 180 : 0);

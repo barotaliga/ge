@@ -327,6 +327,11 @@ void find_car_floor(NavMover& m);
 // it was built; false when it is no such door.
 bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
                    const ge::shooter::MapSpec& spec);
+// Train `b` as an elevator: one a `trigger_elevator` sends from floor to floor, each button that
+// names the trigger holding the corner it is sent to (`pathtarget`), its floors over each other
+// (mine2's great lift between the two mines). `m.rest` is where it stands; false when it is none.
+bool train_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
+                    const ge::shooter::MapSpec& spec);
 float new_plat_ride(const char* classname, const char* spawnflags, const char* height,
                     const char* targetname, float built_height);
 // (`crusher`) Marks in `harm` the nodes of `g` a crushing train (one with a `dmg` and an

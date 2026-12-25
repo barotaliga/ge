@@ -6,6 +6,7 @@
 // ge:keywords way_parts touches crosses shut_crossings link_open reach_past reach_back
 // ge:keywords locked_moved is_wall is_lift say_way name_linked_doors way_idle idle hopeful
 // ge:keywords way_forgive given-up forgiven way_car_shut way_car_back elevator-trap
+// ge:keywords way_one_sided one-way-door
 // ge:keywords way_button_opens way_door_coming hopeful-door e1m8 button-door
 // ge:keywords way_waits_at found_shut door-found-shut
 // ge:keywords way_dry_node dry-shot fish way_leave_prey pack zombie e1m3
@@ -96,16 +97,24 @@ void way_note_other_door(const std::vector<std::string>& used, std::string_view 
 // the nearer of two to the same.
 bool way_back_first(const WayStep& a, double a_cost, const WayStep& b, double b_cost,
                     int back_to = -1);
-// Whether what is fired as `target`, by relays or straight, opens something on another map of the
-// unit (jail2's console, for the pyramid on jail3): done, he goes back to the map that he came
-// from.
+// Whether what is fired as `target`, by relays and counters or straight, opens something on another
+// map of the unit (jail2's console, for the pyramid on jail3): done, he goes back to the map that
+// he came from.
 bool way_sends_back(std::span<const ge::shooterbots::EntityBlock> blocks, const char* target);
+// Whether all such steps he can do are done (cool1's coolant drains by two consoles), one at least.
+bool way_sent_back(std::span<const WayStep> steps);
 // Whether `at` is inside the box from `lo` to `hi`.
 bool way_inside(ge::shooter::Vec3f at, ge::shooter::Vec3f lo, ge::shooter::Vec3f hi);
 // Whether the strip of a way back among `steps` hangs over a lift, from the car's bottom `lo` to
 // the top of its shaft `hi`, over the head of a player down there: the car's ride is the way to it.
 bool way_strip_in_car(const std::vector<WayStep>& steps, ge::shooter::Vec3f lo,
                       ge::shooter::Vec3f hi);
+// The models ("*N") of the doors named `target` that start open: no door to him, and a lift for
+// all that when one stands under such a strip (security's, a cage sunk in the floor before the
+// place he comes in at: he pressed its button for want of anything nearer and was back on jail3
+// at 3 s).
+std::vector<const char*> way_open_cars(std::span<const ge::shooterbots::EntityBlock> blocks,
+                                       const char* target);
 
 // Whether train `p.train` is on its way now, off the corners it stands on.
 bool off_its_stops(const ge::shooterbots::BotView& s, const WayThrough::Passing& p);
@@ -141,6 +150,9 @@ void way_car_shut(WayThrough& w, Pilot& p);
 // and one he walks or drops to has it where it stands now (r1m7's ground, dropped to with the car
 // left upstairs, was a trap for good).
 void way_car_back(WayThrough& w, const NavGraph& g, int32_t from, const NavJumper& jumper);
+// The doors that shut again behind him and open only for a trigger on their other side, as the
+// links into them from this side: `w.one_sided`, shut on every way back. Found once, at the start.
+void way_one_sided(WayThrough& w, const NavGraph& g);
 // The buttons that call the car `e` (its entity text `car`), into `w.car_calls`; and whether one of
 // them stands pressed: called, the car is about to leave and is boarded.
 void way_car_calls(WayThrough& w, const std::vector<EntityBlock>& blocks,
@@ -209,6 +221,9 @@ void way_leave_prey(WayThrough& w, std::span<const std::pair<int, int32_t>> prey
 // not hoped open at first, so the plan looks for the button's way round instead of standing at the
 // door (hip2m1, not finished with them hoped open, finished with them kept shut).
 bool way_button_opens(std::span<const WayStep> steps, int door);
+
+// Whether the way found to `node` goes down a drop too deep to be jumped back up.
+bool way_down_a_drop(const NavGraph& g, const ge::ai::Search& search, int32_t node);
 
 // Whether the button that opens door `door` also calls a lift and was pressed a moment ago: the
 // lift bears him up to a door that opens by the time he is there. Such a door is taken as open

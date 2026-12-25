@@ -297,13 +297,53 @@ TEST(a_button_that_opens_something_on_another_map_sends_him_back_to_it) {
 {
 "classname" "func_door"
 "targetname" "t3"
+}
+{
+"classname" "trigger_once"
+"targetname" "t4"
+"target" "t5"
+}
+{
+"classname" "trigger_counter"
+"targetname" "t5"
+"target" "t2"
 })",
                                   blocks, error),
             error);
+  CHECK(wp::way_sends_back(blocks, "t4"));  // a named trigger and a counter: cool1's drain
   CHECK(wp::way_sends_back(blocks, "t2"));
   CHECK(wp::way_sends_back(blocks, "t1"));
   CHECK(!wp::way_sends_back(blocks, "t3"));
   CHECK(!wp::way_sends_back(blocks, nullptr));
+}
+
+// security's cage under the way back up to jail3: a door that starts open, so none the way waits
+// for.
+TEST(a_door_that_starts_open_may_be_a_car) {
+  const auto cage = [](const char* flags) {
+    std::vector<sb::EntityBlock> blocks;
+    std::string error;
+    CHECK_MSG(sb::parse_entity_text((std::string(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "func_door"
+"model" "*62"
+"targetname" "cage"
+"angle" "-2"
+"spawnflags" ")") + flags + R"("
+}
+)")
+                                        .c_str(),
+                                    blocks, error),
+              error);
+    return blocks;
+  };
+  const std::vector<sb::EntityBlock> open = cage("1");
+  CHECK(wp::way_open_cars(open, "cage").size() == 1);
+  CHECK(wp::way_open_cars(open, "other").empty());
+  CHECK(wp::way_open_cars(open, nullptr).empty());
+  CHECK(wp::way_open_cars(cage("0"), "cage").empty());  // shut at rest: its step's own door
 }
 
 // jail2's lift up to jail1: the strip that changes the map 240 over its floor, up its shaft.
@@ -357,4 +397,90 @@ TEST(a_car_whose_button_is_pressed_is_called_before_it_leaves) {
   r->sv.edicts[4].origin = {-3, 0, 0};  // pressed in
   CHECK(wp::way_car_called(w, s, 3));
   CHECK(!wp::way_car_called(w, s, 2));  // another car's
+}
+
+TEST(a_door_that_shuts_again_with_its_trigger_on_one_side_is_no_way_back_from_the_other) {
+  // ware1's door out of its great hall: the strip that opens it lies on its north side alone.
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, -64, 0};  // south of it
+  g.nodes[1].origin = {0, 0, 0};    // in it
+  g.nodes[1].mover = 7;
+  g.nodes[2].origin = {0, 64, 0};  // north of it
+  g.links = {
+      {.to = 1, .mover = 7}, {.to = 0, .mover = 7}, {.to = 2, .mover = 7}, {.to = 1, .mover = 7}};
+  g.nodes[0].links = 1;
+  g.nodes[1].first_link = 1;
+  g.nodes[1].links = 2;
+  g.nodes[2].first_link = 3;
+  g.nodes[2].links = 1;
+  sb::NavMover door;
+  door.ent = 7;
+  door.absmin = {-64, -16, -24};
+  door.absmax = {64, 16, 100};
+  g.movers = {door};
+  sb::WayThrough w;
+  w.locked = {7};
+  w.locked_back = {3};  // open for three seconds
+  sb::WayStep strip;
+  strip.kind = sb::WayKind::trigger;
+  strip.lo = {-64, 0, -24};
+  strip.hi = {64, 96, 0};
+  strip.doors = {7};
+  w.steps = {strip};
+  wp::way_one_sided(w, g);
+  CHECK(w.one_sided == std::vector<int32_t>{0});  // into it from the south
+  w.node_door.assign(3, -1);
+  wp::reach_back(g, 2, {}, w.node_door, {}, w);
+  CHECK(w.returns[1] && !w.returns[0]);
+  // One that stays open, or with a button of its own as well, is a way back like any other.
+  w.locked_back = {0};
+  wp::way_one_sided(w, g);
+  CHECK(w.one_sided.empty());
+  w.locked_back = {3};
+  strip.kind = sb::WayKind::button;
+  w.steps.push_back(strip);
+  wp::way_one_sided(w, g);
+  CHECK(w.one_sided.empty());
+  wp::reach_back(g, 2, {}, w.node_door, {}, w);
+  CHECK(w.returns[0]);
+}
+
+TEST(a_way_down_a_deep_drop_is_told_from_one_down_a_slope_or_a_low_step) {
+  // 0 on the rim, 1 a deep drop under it, 2 down a slope as deep, 3 a low drop from 2.
+  sb::NavGraph g;
+  const float z[] = {0, -100, -100, -140};
+  for (int i = 0; i < 4; i++) {
+    sb::NavNode n;
+    n.origin = {64.f * static_cast<float>(i), 0, z[i]};
+    n.first_link = static_cast<int32_t>(g.links.size());
+    const auto link = [&](int32_t to, sb::NavKind kind) {
+      sb::NavLink l;
+      l.to = to;
+      l.kind = kind;
+      l.time_s = 1;
+      g.links.push_back(l);
+      n.links++;
+    };
+    if (i == 0) link(1, sb::NavKind::drop), link(2, sb::NavKind::walk);
+    if (i == 2) link(3, sb::NavKind::drop);
+    g.nodes.push_back(n);
+  }
+  ge::ai::Search search;
+  sb::nav_reach(g, 0, search);
+  CHECK(wp::way_down_a_drop(g, search, 1));
+  CHECK(!wp::way_down_a_drop(g, search, 2));
+  CHECK(!wp::way_down_a_drop(g, search, 3));
+  CHECK(!wp::way_down_a_drop(g, search, 0));
+}
+
+TEST(sent_back_only_once_every_console_he_can_get_to_is_done) {
+  std::vector<sb::WayStep> steps(3);
+  CHECK(!wp::way_sent_back(steps));
+  steps[0].sends_back = steps[1].sends_back = true;
+  steps[0].node = steps[1].node = 4;
+  steps[0].done = true;
+  CHECK(!wp::way_sent_back(steps));
+  steps[1].done = true;
+  CHECK(wp::way_sent_back(steps));
 }

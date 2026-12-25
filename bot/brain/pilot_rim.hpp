@@ -37,6 +37,17 @@ bool hop_on(Pilot& p, const PilotSense& s, Want& w);
 // on past it. The node stands where the grid falls: 15 units from the far side of ware1's rail over
 // the train tracks, and he slid off it.
 Vec3f mid_landing(const PilotSense& s, Vec3f b);
+// Whether what falls from `at` comes down in a killing trigger's box or beside one.
+bool over_kill(const NavGraph& g, const MoveWorld& world, Vec3f at);
+// The fastest he may leave the ground at from where he is to come down on such a landing at `to`,
+// the air's keys braking him, units/s; no bound (1e9) where the floor goes on past it.
+float narrow_pace(const MoveSettings& move, const PilotSense& s, Vec3f to);
+// The same for his link's jump onto a moving platform's top, which the world's hulls do not hold
+// (hangar2's loader over the pool: run onto at 300 units/s, he slid off its far side).
+float platform_pace(const Pilot& p, const PilotSense& s);
+// Whether his link jumps onto a platform's top too small to stop on at a run's speed: flown with
+// the keys that bring the landing onto it.
+bool small_platform(const Pilot& p);
 
 // A PLAYER WITH NO ROOM ROUND HIM (`body_on_way`, `no_room`) is waited for `kBodyWait` seconds and
 // then walked at for `kBodyPush`: two who each wait for the other stand in a doorway for good, and
@@ -106,5 +117,10 @@ bool drop_by_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S
 // true in the air on the way down. The brink guard stands aside for it: it let go of the forward
 // key at e3m2's pit, a lava moat under its lip, and he stood there for six minutes.
 bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
+
+// Where the step into a hop `dir` over a pit starts: at its foot `S`, or as far behind it as the
+// lip is too near for the step and the hand on the jump key, where the floor goes on (ware1's hop
+// down to its rail, begun 12 units from the lip: off it before the key was down).
+Vec3f step_from(const MoveWorld& world, Vec3f S, Vec3f dir);
 
 }  // namespace ge::shooterbots::pilot_parts
