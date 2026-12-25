@@ -221,6 +221,7 @@ TEST(a_told_death_has_its_launch_read_off_the_frames) {
 TEST(a_streak_is_hot_or_it_is_none) {
   // Ten kills, one a minute: nothing.
   std::vector<sh::MatchKill> slow;
+  slow.reserve(10);
   for (int i = 0; i < 10; i++) slow.push_back(kill_at(60.0 * i + 5, 0, 1));
   CHECK(moments(slow, 700).list.empty());
   // Four with a few seconds between, a fifth too late.
@@ -251,7 +252,7 @@ TEST(autotrack_goes_to_the_hot_player) {
     sh::AutotrackPlanner p(
         {}, kills,
         with ? std::span<const gr::Highlight>(h.list) : std::span<const gr::Highlight>());
-    for (double t = 0; t < 20; t += 0.5) p.sample(t, now);
+    for (int k = 0; k < 40; k++) p.sample(k * 0.5, now);
     return p.finish(20);
   };
   const sh::AutotrackPlan pulled = plan(true), alone = plan(false);

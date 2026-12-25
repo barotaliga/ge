@@ -185,6 +185,19 @@ TEST(a_replay_is_skipped_asked_for_and_turned_off) {
   w.step();
   CHECK(w.t.demo.track == 3);
 
+  // The console's words do what the keys do.
+  ge::console::Console con{false};
+  Watched typed;
+  cl::add_playback_commands(con, typed.p, typed.t);
+  con.execute("demo_replays 1");
+  CHECK(typed.to_replay());
+  con.execute("demo_replay_skip");
+  typed.step();
+  CHECK(!typed.on());
+  con.execute("demo_replay");
+  typed.step();
+  CHECK(typed.on() && of_kind(typed.moment(), "air-kill"));
+
   Watched off;
   off.p.replays.view.settings.replays = false;
   CHECK(!off.to_replay());

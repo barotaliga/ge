@@ -148,7 +148,8 @@ void run(gl::Lab& lab) {
   } else {
     std::ifstream in(file, std::ios::binary);
     if (!in) {
-      lab.fail("se-replays: " + file + " does not open", "Pass --file=<a recording's path>.");
+      lab.fail("se-replays: " + file + " does not open",
+               "Pass --file=<a recording's path>. Skill: replay.");
       return;
     }
     bytes.assign(std::istreambuf_iterator<char>(in), {});
