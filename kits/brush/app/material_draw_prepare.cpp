@@ -48,12 +48,11 @@ SceneSight sight_of(const Pass& pass, const MaterialView& view) {
     if (pass.frame != 0) std::copy_n(pass.keep, 4, sight.planes[sight.plane_count++]);
     return sight;
   }
-  constexpr float kHalfDegree = 3.14159265358979323846f / 360.0f;
-  const float half[2] = {view.fov_x * kHalfDegree, view.fov_y * kHalfDegree};
   const float* side[2] = {pass.eye.left, pass.eye.up};
   for (int edge = 0; edge < 4; ++edge) {
-    const float lean = std::sin(half[edge / 2]);
-    const float out = std::cos(half[edge / 2]) * (edge % 2 == 0 ? 1.0f : -1.0f);
+    const float half = edge_lean(edge, view.fov_x, view.fov_y, view.shift_y);
+    const float lean = std::sin(half);
+    const float out = std::cos(half) * (edge % 2 == 0 ? 1.0f : -1.0f);
     float* plane = sight.planes[sight.plane_count++];
     plane[3] = -0.5f;
     for (int k = 0; k < 3; ++k) {
@@ -88,7 +87,7 @@ LeafView leaves_of(const Pass& pass, const MaterialView& view) {
   leaves.among = pass.leaves;
   leaves.whole = view.whole;
   std::copy_n(pass.eye.at, 3, leaves.eye);
-  view_edges(pass.eye, view.fov_x, view.fov_y, leaves.edges);
+  view_edges(pass.eye, view.fov_x, view.fov_y, leaves.edges, view.shift_y);
   return leaves;
 }
 

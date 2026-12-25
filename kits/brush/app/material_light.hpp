@@ -108,8 +108,11 @@ struct LightMemory {
 
 // One view of a frame, for the walk (view_reach.hpp).
 using LightView = LeafView;
-// The edges of a picture seen from `eye` (its fields of view in degrees).
-void view_edges(const SceneEye& eye, float fov_x, float fov_y, float out[4][4]);
+// How far edge `edge` (0 to 3: left, right, bottom, top or their mirrors) leans off the middle of a
+// picture moved up by `shift_y` of half its height, in radians.
+float edge_lean(int edge, float fov_x, float fov_y, float shift_y);
+// The edges of a picture seen from `eye` (its fields of view in degrees), moved up by `shift_y`.
+void view_edges(const SceneEye& eye, float fov_x, float fov_y, float out[4][4], float shift_y = 0);
 
 // The world's surfaces of one view: `turns` (resized to the map's surfaces, every one first
 // `unseen`) and what each holds, as the header tells. `lights`: at most kMostMovingLights.

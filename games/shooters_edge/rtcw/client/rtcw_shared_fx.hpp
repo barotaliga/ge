@@ -13,7 +13,7 @@
 //   `DemoFx::game_shots` each figure's count, both only of what the last frame held.
 // - **The game's own stay** where they are a part of the level: what a map throws (rubble, smoke
 //   and dust it asks for), burning parts and columns, a marker's dye, tracers, the panzerfaust's
-//   tube, the dust off the walking dead, and all of a weapon another game lent. A gun's own flash
+//   tube, the dust off the walking dead. A gun's own flash
 //   stays too, with the shared smoke about it: the shared flame is dark against a map in daylight.
 //
 // ge:summary This game's blasts, rounds, blood, trails and spent cases as shared effects
@@ -32,6 +32,7 @@
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 
 namespace ge::classic::look {
@@ -59,7 +60,15 @@ void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& sh
 
 // The fire at the muzzle of each weapon by the campaign's number, by the name it has in the shared
 // table (FxModule::own_hand_fires), burning about its own flash; "": none.
+// After them, those of the older games' weapons (rtcw_worn_fire).
 std::span<const std::string_view> rtcw_hand_fires();
+// The place of a worn weapon's fire among them; -1: none.
+// `lent`: the row its own game names, for a weapon the table does not know by its model.
+int32_t rtcw_worn_fire(const RtcwWornLook& look, std::string_view lent = {});
+// An older game's weapon among all that can be worn; `kRtcwWornCases` past it is what a shot of it
+// says its cases are (Effect::flash).
+inline constexpr int32_t kRtcwWornCases = 16;
+int32_t rtcw_worn_number(const RtcwWornLook& look);
 bool rtcw_shared_muzzle(int32_t weapon);
 // The cases a shot of that weapon throws; null: none (a blade, a tube).
 const Ejection* rtcw_hand_cases(int32_t weapon);

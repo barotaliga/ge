@@ -129,6 +129,13 @@ TEST(another_games_crosshair_marks_stand_in_the_middle_at_their_own_size) {
   big.crosshair.density = 4;
   big.crosshair.marks = {ui::make_image(32, 32, {1, 1, 1, 1})};
   CHECK(client::q3_hud_picture(big, "gfx/2d/crosshairb")->image.width == 96);
+  // The one this game starts with is the other game's first, the next its second.
+  client::Q3HudArt two;
+  two.crosshair.game = "q2";
+  two.crosshair.marks = {ui::make_image(24, 24, {1, 0, 0, 1}),
+                         ui::make_image(24, 24, {0, 1, 0, 1})};
+  CHECK(client::q3_hud_picture(two, "gfx/2d/crosshaire")->image.rgba[0] == 255);
+  CHECK(client::q3_hud_picture(two, "gfx/2d/crosshairf")->image.rgba[0] == 0);
 }
 
 TEST(a_fill_is_a_plain_box_a_figure_its_flat_picture_and_a_name_not_there_nothing) {

@@ -80,6 +80,8 @@ float rtcw_grenade_blast(int32_t weapon);
 
 // How fast `weapon` leaves the hand at a view `pitch` (degrees, up below 0).
 float rtcw_throw_speed(int32_t weapon, float pitch);
+// How far over the aim a level or rising throw goes, a share of the way ahead.
+inline constexpr float kThrowLift = 0.2F;
 
 struct RtcwThrower {
   sh::Vec3f origin, view;

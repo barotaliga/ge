@@ -17,6 +17,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
+#include "shooters_edge/q2/server/q2_quake_arms.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::client {
@@ -27,8 +28,9 @@ namespace {
 // Quake II's own model has every frame its hand runs through. Another game's (classic remix's
 // `sv_wear`) has a rest frame and its firing frames after it: the hand's firing frames are spread
 // over those, and every other frame (raising, idling, lowering) is the rest. A lent weapon's
-// (`lent`) are its own fire run's.
+// (`lent`) are its own fire run's. Quake's comes as the frame of its own model.
 int q2_frame(int w, int frame, int count, const server::SqLent* lent) {
+  if (server::sq_quake_weapon(w)) return frame >= 0 && frame < count ? frame : 0;
   const server::SqWeaponRow& row = server::kSqWeapons[size_t(w)];
   if (count > row.last_deactivate) return frame >= 0 && frame < count ? frame : 0;
   const server::SqLentArm* own = server::sq_lent_arm(lent, w);
@@ -59,6 +61,7 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   const int w = hand.weapon;
   in.weapon = static_cast<view::Weapon>(w);
   in.q2 = true;
+  in.quake = server::sq_quake_weapon(w);  // held where Quake holds it
   in.dead = p.dead;
   in.air = v.breathing.air;  // the breath held under water, as the head's
   // A shot each time the hand passes a frame that fires since the last step. The server fires a
@@ -106,7 +109,9 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   const auto held = static_cast<size_t>(f.weapon);
   // One of ours in the place plays its own fire (own_held.hpp).
   if (held < models.size() && static_cast<int>(held) == w && !s.hand.is_ours(f.weapon)) {
-    int wf = q2_frame(w, hand.frame, static_cast<int>(models[held].frames.size()), sq.lent);
+    const int shown = server::sq_quake_weapon(w) ? server::quake_view_frame(sq, sq.players[0])
+                                                 : static_cast<int>(hand.frame);
+    int wf = q2_frame(w, shown, static_cast<int>(models[held].frames.size()), sq.lent);
     if (s.recorded_weapon != w) s.recorded = FrameTrack{};
     s.recorded_weapon = w;
     int from = -1;

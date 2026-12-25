@@ -416,6 +416,8 @@ void eye_clip_rows(const SceneEye& eye, const MaterialView& view, float far_unit
   rows[1][3] = float(-along(up) / ty);
   rows[2][3] = float(-along(forward) * depth - n * depth);
   rows[3][3] = float(-along(forward));
+  if (view.shift_y != 0)
+    for (int k = 0; k < 4; ++k) rows[1][k] += view.shift_y * rows[3][k];
 }
 
 void material_clip_rows(const MaterialView& view, float far_units, float rows[4][4]) {

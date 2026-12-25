@@ -13,6 +13,7 @@
 #include <unordered_map>
 
 #include "gen3/figure.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
@@ -214,8 +215,12 @@ void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
     if (shots > 0) rtcw_tell_worn_rail(scene, who, fx);
     const bool stand = (who.flags & kOnAStand) != 0;
     const auto weapon = static_cast<size_t>(who.weapon);
-    const bool throws = who.weapon > 0 && weapon < from.held.size() &&
-                        from.held[weapon].spent == RtcwSpent::kCase && scene.worn == nullptr;
+    const RtcwWornLook* worn = scene.worn == nullptr || who.character != 0
+                                   ? nullptr
+                                   : rtcw_worn_look(scene.worn, who.weapon);
+    const bool throws = worn != nullptr ||  // which cases, and whether any, is its game's to say
+                        (who.weapon > 0 && weapon < from.held.size() &&
+                         from.held[weapon].spent == RtcwSpent::kCase);
     if ((!throws && !stand) || rtcw_case_ms(from.on, from.release) <= 0) continue;
     const int32_t campaigns = rtcw_play_weapon(from.release, who.weapon);
     const auto gun = std::ranges::find(kGuns, campaigns, &Gun::weapon);
@@ -224,7 +229,8 @@ void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
     for (int32_t n = 0; n < shots; ++n) {
       Effect flash;
       flash.kind = EffectKind::named;
-      flash.flash = static_cast<int>(cases);
+      flash.flash = worn != nullptr && !stand ? kRtcwWornCases + rtcw_worn_number(*worn)
+                                              : static_cast<int>(cases);
       flash.at = aim.muzzle;
       flash.end = aim.muzzle + aim.ahead * 16;
       fx.effects.push_back(flash);
@@ -246,6 +252,7 @@ void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   fx.game_taken_ms = scene.time_ms;
   tell_flights(scene, fx);
   tell_hits(scene, from, fx);
+  rtcw_tell_worn_arcs(scene, fx);
   tell_shots(scene, from, fx);
 }
 
@@ -271,13 +278,34 @@ void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& sh
   });
 }
 
+int32_t rtcw_worn_number(const RtcwWornLook& look) {
+  int32_t before = 0;
+  for (const std::string_view id : rtcw_worn_games()) {
+    const std::span<const RtcwWornLook> looks = rtcw_worn_looks(id);
+    for (size_t n = 0; n < looks.size(); ++n)
+      if (&looks[n] == &look) return before + static_cast<int32_t>(n);
+    before += static_cast<int32_t>(looks.size());
+  }
+  return -1;
+}
+
 std::span<const std::string_view> rtcw_hand_fires() {
-  static constexpr std::array<std::string_view, kWeapons> kFires = [] {
-    std::array<std::string_view, kWeapons> fires{};
+  static const std::vector<std::string_view> kFires = [] {
+    std::vector<std::string_view> fires(kWeapons);
     for (const Gun& g : kGuns) fires[static_cast<size_t>(g.weapon)] = g.fire;
+    for (const gc::ClassicFire& row : gc::classic_fires()) fires.push_back(row.weapon);
     return fires;
   }();
   return kFires;
+}
+
+int32_t rtcw_worn_fire(const RtcwWornLook& look, std::string_view lent) {
+  const gc::ClassicFire* row = gc::classic_fire_of(look.view);
+  if (const auto at = std::ranges::find(gc::classic_fires(), lent, &gc::ClassicFire::weapon);
+      row == nullptr && at != gc::classic_fires().end())
+    row = &*at;
+  if (row == nullptr) return -1;
+  return static_cast<int32_t>(kWeapons) + static_cast<int32_t>(row - gc::classic_fires().data());
 }
 
 bool rtcw_shared_muzzle(int32_t weapon) {

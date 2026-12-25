@@ -175,6 +175,7 @@ RtcwGlowEye rtcw_glow_eye(const ge::brush::app::MaterialView& view) {
   eye.axes = ge::gen3::figure_axes(angles);
   const double half = static_cast<double>(view.fov_x) * (3.14159265358979323846 / 360.0);
   eye.across = static_cast<float>(ge::core::libm::sin(half) / ge::core::libm::cos(half));
+  eye.seconds = view.seconds;
   return eye;
 }
 

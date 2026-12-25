@@ -16,6 +16,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/client/world_fx.hpp"
@@ -39,6 +40,9 @@ struct LentHolder {
   bool on_ground = true;
   const hud::Status* status = nullptr;
 };
+
+// The file `hand`'s weapon is drawn from (`names` as below); empty: one of our own.
+std::string_view held_name(std::span<const std::string> names, const view::HandFrame& hand);
 
 // `hand` (weapon `names[hand.weapon]`) handed to `world`'s things as `fx.lent_hand`, its muzzle
 // put where they drew it last. False, and nothing changed: they draw no such weapon.

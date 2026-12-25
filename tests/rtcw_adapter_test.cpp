@@ -141,11 +141,13 @@ TEST(its_ten_crosshairs_are_read_and_sized_for_the_games_screen) {
   Files files;
   for (char c = 'a'; c <= 'j'; ++c)
     files.push_back({std::string("gfx/2d/crosshair") + c + ".tga",
-                     ge::assets::encode_tga(flat(32, 32, 255, 128))});
+                     ge::assets::encode_tga(flat(32, 32, uint8_t(c), 128))});
   cl::CrosshairMarks marks;
   CHECK(a.crosshairs(a, packs_of(files), marks));
   CHECK(marks.marks.size() == 10);
   CHECK(marks.density == 32.0f / 24.0f);
+  // The one the game draws by default comes first.
+  CHECK(marks.mark(1).rgba[0] == 'e' && marks.mark(7).rgba[0] == 'a');
   cl::CrosshairMarks none;
   CHECK(!a.crosshairs(a, cl::SearchPath{}, none));
 }

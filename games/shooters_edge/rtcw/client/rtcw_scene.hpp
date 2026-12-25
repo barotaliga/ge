@@ -78,6 +78,7 @@ struct RtcwSceneHeld {
   RtcwBarrel barrel = RtcwBarrel::kCold;
   RtcwSpent spent = RtcwSpent::kNone;
   float light[3] = {};  // its shot's light, red green blue; none at 0
+  float reach = 200;    // that light's, units
 };
 
 struct RtcwSceneBook {

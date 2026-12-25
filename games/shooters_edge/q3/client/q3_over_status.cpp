@@ -82,6 +82,7 @@ void q3_over_step(Q3OverMemory& kept, const server::Q3Wear& wear, const gc::Q3Pl
   s.lent.in_hand = me.weapon > 0 && me.weapon < kWeapons ? me.weapon : 0;
   for (int n = 1; n < kWeapons; ++n) {
     s.lent.ammo[size_t(n)] = me.ammo[n];
+    if (wear.arm[n] != nullptr) s.lent.held[size_t(n)] = wear.arm[n]->view;
     if ((bits >> n & 1) == 0) continue;
     s.lent.carried |= 1u << n;
     const hud::Weapon gun = gun_of(wear, n);

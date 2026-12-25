@@ -161,7 +161,9 @@ TEST(the_game_leaves_out_what_is_shared_in_the_modern_look_alone) {
   CHECK(modern.explosions == on.explosions && modern.trails == on.trails);
   CHECK(modern.muzzles == on.muzzles && modern.shells == on.shells);
   const cl::RtcwShared lent = cl::rtcw_shared_fx(&picture, false, true);
-  CHECK(!lent.muzzles && !lent.shells && lent.explosions == on.explosions);
+  // A borrowed weapon's own fire and cases are the shared ones of its game.
+  CHECK(!lent.muzzles && lent.lent_fires == on.muzzles && lent.shells == on.shells);
+  CHECK(lent.arcs == modern.arcs && lent.explosions == on.explosions);
   for (const cl::RtcwShared& none :
        {cl::rtcw_shared_fx(&picture, true, false), cl::rtcw_shared_fx(nullptr, false, false)})
     CHECK(!none.trails && !none.explosions && !none.hits && !none.blood && !none.shells &&
@@ -176,4 +178,18 @@ TEST(every_gun_with_a_flash_has_its_fire_and_the_silenced_and_the_blades_have_no
     CHECK(!cl::rtcw_shared_muzzle(quiet));
   CHECK(!cl::rtcw_shared_muzzle(-1) && !cl::rtcw_shared_muzzle(1000));
   CHECK(cl::rtcw_flash_case(0, false) != nullptr && cl::rtcw_flash_case(99, false) == nullptr);
+}
+
+TEST(every_borrowed_weapon_has_a_number_of_its_own_and_a_gun_its_games_fire) {
+  int32_t next = 0;
+  for (const std::string_view id : cl::rtcw_worn_games())
+    for (const cl::RtcwWornLook& look : cl::rtcw_worn_looks(id)) {
+      CHECK(cl::rtcw_worn_number(look) == next++);
+      const int32_t fire = cl::rtcw_worn_fire(look);
+      CHECK(fire == -1 || static_cast<size_t>(fire) < cl::rtcw_hand_fires().size());
+    }
+  CHECK(cl::rtcw_worn_number({}) == -1 && cl::rtcw_worn_fire({}) == -1);
+  for (const std::string_view id : {"q1", "q2"})
+    for (const cl::RtcwWornLook& look : cl::rtcw_worn_looks(id))
+      if (look.arm == "super shotgun") CHECK_MSG(cl::rtcw_worn_fire(look) >= 0, std::string(id));
 }
