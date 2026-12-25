@@ -63,6 +63,11 @@ int level_of(const WorldDraw& f) {
   return f.picture != nullptr ? int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0))) : 0;
 }
 
+// warm_portals: how far off a teleporter its eye stands, and the frames it takes: a kept room's six
+// faces, one a frame, then its softening.
+constexpr double kWarmEyeM = 1.5, kWarmStepS = 0.03;
+constexpr int kWarmPortalFrames = 8;
+
 // A blast beside a teleporter's water pushes the whole of it in.
 constexpr double kBlastM = 2.5, kBlastPush = 3.2, kBlastWide = 0.4;
 void blow_portals(gr::PortalWater& water, const double at[3]) {
@@ -165,6 +170,50 @@ void prepare_world_portals(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 void encode_world_portals(WorldDraw& f, wgpu::CommandEncoder& e) {
   if (!f.portals || f.models.portals == nullptr) return;
   gr::encode_portal_water(*f.portals, f.glass->glass, f.pipelines, f.rec, e, f.targets, f.frame);
+}
+
+void warm_portals(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view) {
+  if (!f.portals || f.portals->pools.empty()) return;
+  GE_ZONE("load.portals");
+  const ge::glass::Sheet& s = f.glass->windows.plan.sheets[f.portals->pools.front().front];
+  const double off = std::max(s.round[0], s.round[1]) + kWarmEyeM;
+  const ge::core::Vec3 &m = s.middle, &n = s.normal;
+  view.eye[0] = m.x + n.x * off, view.eye[1] = m.y + n.y * off, view.eye[2] = m.z + n.z * off;
+  view.heading = std::atan2(-n.x, -n.z);
+  view.pitch = -std::atan2(n.y, std::hypot(n.x, n.z));
+  PortalEvents told;
+  PortalCrossing c;  // somebody comes out of it: its drops are drawn too
+  c.at[0] = m.x, c.at[1] = m.y, c.at[2] = m.z;
+  c.way[0] = 5 * n.x, c.way[1] = 5 * n.y, c.way[2] = 5 * n.z;
+  c.leaving = true;
+  told.crossings.push_back(c);
+  const int cubes = std::exchange(f.warm_cubes, 0);
+  f.warm_water = &told;
+  for (int i = 0; i < kWarmPortalFrames; ++i) {
+    draw_world(d, f, view, FxFrame{}, nullptr, 0, ge::ui::DrawList{}, {});
+    if (f.models.portals == nullptr) break;  // not drawn as water in this look
+    told.clear();
+  }
+  f.warm_water = nullptr;
+  f.warm_cubes = cubes;
+  gr::set_portals(*f.portals, f.glass->windows.plan);  // the splash forgotten: lying still
+}
+
+void encode_warm_water(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view,
+                       wgpu::CommandEncoder& e) {
+  if (!f.portals || f.models.portals == nullptr) return;
+  FxFrame fx;
+  fx.portals = *f.warm_water;
+  // The water's own clock runs on, so the drops are in the air.
+  gr::FrameView later = view;
+  if (fx.portals.crossings.empty()) later.time_s = f.portals->clock + kWarmStepS;
+  f.figures.clear();
+  prepare_world_portals(d, f, fx, later);
+  encode_world_glass(d, f, e);
+  encode_world_portals(f, e);
+  gr::OverPass over{f.rec, e, f.targets, "over"};
+  gr::draw_glass(f.glass->glass, f.pipelines, over, f.frame);
+  over.end();
 }
 
 bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,

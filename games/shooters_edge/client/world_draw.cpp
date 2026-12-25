@@ -654,6 +654,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     if (f.has_map) ba::encode_bsp_shadows(f.bsp, f.pipelines, f.rec, e);
+    if (f.warm_water != nullptr) encode_warm_water(d, f, view, e);
     f.rec.end_frame(e);
     const wgpu::CommandBuffer c = e.Finish();
     d.queue.Submit(1, &c);

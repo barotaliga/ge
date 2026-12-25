@@ -346,6 +346,7 @@ void set_world_frame_gen(WindowFrameGen* fg) { g_frame_gen = fg; }
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
+  if (!std::exchange(f.portals_warm, true)) warm_portals(d, f, view);
   // vid_framegen: the frame drawn into a shared image, then the frame made between it and the last
   // one (or it) shown in `target`. A warm-up frame (no target) shows nothing.
   if (g_frame_gen == nullptr || !target) {

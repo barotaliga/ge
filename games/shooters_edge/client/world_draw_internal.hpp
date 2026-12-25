@@ -121,6 +121,7 @@ struct WorldDraw {
   bool globes_later = false;  // nor the blasts under water (world_draw_orbs.cpp)
   bool cases_later = false;   // nor the guns' spent cases (world_draw_casings.cpp)
   bool exits_read = false;    // `exits` holds this map's
+  bool portals_warm = false;  // the first frame of all has been asked for (warm_portals)
   bool held_plain = false;    // his weapon stopped being built: he fired it or put it away
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
@@ -341,6 +342,8 @@ struct WorldDraw {
   WorldReadPtr pending;
   int built = 0;
   int warm_cubes = -1;  // a warm-up frame's cube budget (warm_world); -1: a frame shown
+  const PortalEvents* warm_water =
+      nullptr;  // and what its teleporters' water is told (warm_portals)
   wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
   std::span<const ge::viewmodel::HeldModel> weapons;
   std::span<const ge::viewmodel::HeldModel> held_set;  // as given (world_held_set)
@@ -609,6 +612,13 @@ bool near_world_portal(const WorldDraw& f, const double at[3], double within);
 void prepare_world_portals(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                            const ge::render::FrameView& view);
 void encode_world_portals(WorldDraw& f, wgpu::CommandEncoder& e);
+// Drawn once offscreen before the map's first frame: a driver finishes a pass's pipelines and
+// clears its targets as it first runs them, some 10 ms of a frame when a teleporter came into view.
+// `view` is the first frame's; the eye is stood before a teleporter for it.
+void warm_portals(ge::gpu::Device& d, WorldDraw& f, ge::render::FrameView view);
+// Such a frame's passes: the rooms, the water and the panes.
+void encode_warm_water(ge::gpu::Device& d, WorldDraw& f, const ge::render::FrameView& view,
+                       wgpu::CommandEncoder& e);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
 // Adds the moment's lights (a gun's flash, another blast) to a blast's smoke at `e` under the
