@@ -15,6 +15,7 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
+#include "shooters_edge/q2/server/q2_monster_host.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -28,31 +29,13 @@ sh::Vec3f mark(const Q2Server& s, const Q2Monster& m, float lead) {
   return foe_eye(s, m.enemy) + foe_velocity(s, m.enemy) * lead;
 }
 
-// A shot from `from` at `target`, with the attack's spread.
-sh::Vec3f aim_at(Q2Server& s, const Attack& a, sh::Vec3f from, sh::Vec3f target) {
-  sh::Vec3f dir = target - from;
-  sh::normalize(dir);
-  if (a.h == 0 && a.v == 0) return dir;
-  const sh::ViewAxes ax = sh::angle_vectors({0, yaw_to(dir), 0});
-  const float across = crandom(s) * a.h;  // the draws in a fixed order: one draw a statement
-  const float up = crandom(s) * a.v;
-  const sh::Vec3f end = from + dir * 8192 + ax.right * across + ax.up * up;
-  sh::Vec3f out = end - from;
-  sh::normalize(out);
-  return out;
-}
-// The point a shot is aimed at: the mark, spread first by the soldiers' own aim.
-sh::Vec3f aim_point(Q2Server& s, const Q2Monster& m, const Attack& a, sh::Vec3f from) {
-  const sh::Vec3f t = mark(s, m, a.lead);
-  if (a.aim_h == 0 && a.aim_v == 0) return t;
-  Attack wide;
-  const float keep = gz_base_spread(s, m);  // Ground Zero's soldiers' half on hard
-  wide.h = a.aim_h * keep;
-  wide.v = a.aim_v * keep;
-  return from + aim_at(s, wide, from, t) * 8192;
+sh::Vec3f aim_point(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
+  MonsterHost h{s, m};
+  return acts::aim_point(h, a, from);
 }
 sh::Vec3f aim(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
-  return aim_at(s, a, from, aim_point(s, m, a, from));
+  MonsterHost h{s, m};
+  return acts::aim(h, a, from);
 }
 
 int cause_of(const Q2Monster& m) {
@@ -87,25 +70,10 @@ const Attack& attack_at(const Q2Monster& m, int i) {
 }
 const Attack& attack_of(const Q2Monster& m) { return attack_at(m, m.attack); }
 
-// A blow within 80 of the monster's origin, by a clear line: the damage and a kick added straight
-// to the enemy's velocity (negative pulls). True when it landed.
-bool blow(Q2Server& s, Q2Monster& m, const Attack& a) {
-  const Q2Entity& e = body(s, m);
-  const sh::Vec3f at = foe_at(s, m.enemy);
-  if (sh::length(at - e.origin) > kMelee) return false;  // swung at the air
-  if (!reaches(s, m, m.enemy, kOpaque)) return false;
-  const int dmg = a.damage + static_cast<int>(random01(s) * (a.damage_max - a.damage + 1));
-  sh::Vec3f dir = at - e.origin;
-  sh::normalize(dir);
-  hurt_foe(s, m, dmg, dir);
-  if (a.kick != 0 && hunted(s, m.enemy)) fight_kick(s, m.enemy, dir * float(a.kick));
-  return true;
-}
-
 // A beam of a laser from `m`'s gun, or its eye `i` of two side by side, at its enemy's
 // middle: through every body on it to the first wall, `a.damage` to each, sparks where it stops,
 // drawn as the monster's beam for this frame and the next.
-void laser(Q2Server& s, Q2Monster& m, const Attack& a, int i) {
+void MonsterHost::beam(const Attack& a, int i) {
   const Q2Entity& e = body(s, m);
   sh::Vec3f from;
   if (a.count == 1) {
@@ -115,7 +83,7 @@ void laser(Q2Server& s, Q2Monster& m, const Attack& a, int i) {
     from = e.origin + ax.forward * 8.0f + ax.right * (i == 0 ? -4.0f : 4.0f) + sh::Vec3f{0, 0, 32};
   }
   sh::Vec3f lo, hi;
-  foe_box(s, m.enemy, lo, hi);
+  foe_box(lo, hi);
   sh::Vec3f d = foe_at(s, m.enemy) + (lo + hi) * 0.5f - from;
   sh::normalize(d);
   const LaserEnd end = fight_laser(s, from, from + d * 2048.0f, a.damage, -1, m.entity);
@@ -135,145 +103,39 @@ void laser(Q2Server& s, Q2Monster& m, const Attack& a, int i) {
   event(s, std::move(ev));
 }
 
-// The brain's tongue: from 24 ahead and 16 up at its enemy's origin (else the top of his box less
-// 8, else its bottom plus 8), within 512 and 30 degrees of level, by a clear line that meets him:
-// the drain's line drawn, `a.damage` and his speed made a pull of `-a.kick` toward the brain.
-void tongue(Q2Server& s, Q2Monster& m, const Attack& a) {
-  Q2Entity& e = body(s, m);
-  const sh::Vec3f fwd = forward_of(e.angles.y);
-  const sh::Vec3f from = e.origin + fwd * 24.0f + sh::Vec3f{0, 0, 16};
-  sh::Vec3f lo, hi;
-  foe_box(s, m.enemy, lo, hi);
-  const sh::Vec3f at = foe_at(s, m.enemy);
-  const sh::Vec3f tries[3] = {at, at + sh::Vec3f{0, 0, hi.z - 8}, at + sh::Vec3f{0, 0, lo.z + 8}};
-  bool fits = false;
-  for (const sh::Vec3f& t : tries) {
-    const sh::Vec3f d = t - from;
-    const float flat = sh::length(sh::Vec3f{d.x, d.y, 0});
-    if (sh::length(d) <= 512 && std::abs(d.z) <= 0.57735f * flat) {  // tan 30°
-      fits = true;
-      break;
-    }
-  }
-  if (!fits || !reaches(s, m, m.enemy, kShotMask & ~(sh::kSqMonster | sh::kSqDeadMonster))) return;
-  sound(s, m.entity, "brain/brnatck3.wav");
-  fight_monster_line(s, "te_parasite_attack", m.entity, from, at);
-  hurt_foe(s, m, a.damage, {});
-  const sh::Vec3f pull = fwd * float(a.kick);  // `kick` negative: toward the brain
-  if (hunted(s, m.enemy)) fight_kick(s, m.enemy, pull - foe_velocity(s, m.enemy));
-  e.origin.z += 1;
+void MonsterHost::duck_box(bool down) {
+  e().maxs.z += down ? -kDuckDrop : kDuckDrop;
+  if (!down) m.next_duck = s.level_time + 0.5;  // Ground Zero's next duck no sooner
+}
+void MonsterHost::grenade(const Attack& a, sh::Vec3f from, sh::Vec3f dir) {
+  fight_monster_launch(s, m.entity, SqShot::grenade, from, dir, a.damage, a.speed, cause_of(m));
+}
+void MonsterHost::rocket(const Attack& a, sh::Vec3f from, sh::Vec3f dir) {
+  fight_monster_launch(s, m.entity, shot_of(a, SqShot::rocket), from, dir, a.damage, a.speed,
+                       cause_of(m));
+}
+void MonsterHost::ball(const Attack& a, sh::Vec3f from, sh::Vec3f dir) {
+  fight_monster_bfg(s, m.entity, from, dir, a.speed, a.damage, a.reach, cause_of(m));
+}
+void MonsterHost::rail(const Attack& a, sh::Vec3f from, sh::Vec3f to) {
+  // Ground Zero's: never from a muzzle inside a wall (no shot through it).
+  if (s.opt.pack == gc::Q2Pack::ground_zero &&
+      (map_contents(s, from) & (sh::kSqSolid | sh::kSqWindow)) != 0)
+    return;
+  fight_monster_rail(s, m.entity, from, to, a.damage, a.kick, cause_of(m));
+}
+void MonsterHost::leap(sh::Vec3f velocity) {
+  lift();
+  m.velocity = velocity;
+  m.on_ground = false;
+  m.leaping = true;
+  sound(s, m.entity, kind().sight);
 }
 
 // One frame's shots of attack `a` (`n` the shot's number in its loop).
 void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
-  if (!foe_alive(s, m.enemy)) return;
-  Q2Entity& e = body(s, m);
-  m.ideal_yaw = yaw_to(foe_at(s, m.enemy) - e.origin);
-  if (a.fire != Fire::sweep && (!a.swung || n == 0)) e.angles.y = m.ideal_yaw;
-  if (m.loops > 0 && a.again_loop > 0) n++;  // a later loop starts past the first shot
-  // The barrels that fire together: two guns, a rack of rockets.
-  const bool rack = a.fire == Fire::rockets && a.every > 0;  // on a loop: all at once
-  const int barrels = a.fire == Fire::guns || rack ? a.count : 1;
-  for (int i = 0; i < barrels; i++)
-    show_flash(s, m, a, muzzle_of(s, m, a, n, i), foe_at(s, m.enemy));
-  const sh::Vec3f from = muzzle_of(s, m, a, n).from;
-  if (gz_base_shoot(s, m, a, from)) return;  // Ground Zero's own aim (q2_gz_base_monsters.cpp)
-  switch (a.fire) {
-    case Fire::bolt:
-      for (int i = 0; i < a.count; i++) fire_bolt(s, m, a, from, aim(s, m, a, from));
-      return;
-    case Fire::grenade:
-      fight_monster_launch(s, m.entity, SqShot::grenade, from,
-                           aim(s, m, a, lob_aims_from(s, m, from)), a.damage, a.speed, cause_of(m));
-      return;
-    case Fire::rockets:
-      for (int i = 0; i < barrels; i++) {
-        const sh::Vec3f at = muzzle_of(s, m, a, n, i).from;
-        fight_monster_launch(s, m.entity, shot_of(a, SqShot::rocket), at, aim(s, m, a, at),
-                             a.damage, a.speed, cause_of(m));
-      }
-      return;
-    case Fire::pellets: {
-      const sh::Vec3f to = aim_point(s, m, a, from);  // one aim, each pellet spread about it
-      for (int i = 0; i < a.count; i++) fire_bullet(s, m, a, from, aim_at(s, a, from, to));
-      return;
-    }
-    case Fire::burst:
-    case Fire::guns:
-      for (int i = 0; i < barrels; i++) {
-        const sh::Vec3f at = muzzle_of(s, m, a, n, i).from;
-        sh::Vec3f to = aim_point(s, m, a, at);
-        if (a.swung) {  // his height, the swing's own way
-          const sh::Vec3f d = to - at;
-          const float level = sh::length(sh::Vec3f{d.x, d.y, 0});
-          to =
-              at + forward_of(e.angles.y + gc::roster::gun_swing(n)) * level + sh::Vec3f{0, 0, d.z};
-        }
-        fire_bullet(s, m, a, at, aim_at(s, a, at, to));
-      }
-      return;
-    case Fire::drain: {  // a tongue that holds while the line is clear, within 256, ±30° of pitch
-      if (!reaches(s, m, m.enemy, kShotMask & ~(sh::kSqMonster | sh::kSqDeadMonster))) return;
-      const sh::Vec3f d = foe_at(s, m.enemy) - from;
-      const float flat = sh::length(sh::Vec3f{d.x, d.y, 0});
-      if (sh::length(d) > 256 || std::abs(d.z) > 0.57735f * flat) return;  // tan 30°
-      // Drawn from its mouth.
-      const sh::Vec3f mouth = gun_at(e, gc::kQ2ParasiteMouth);
-      fight_monster_line(s, "te_parasite_attack", m.entity, mouth, foe_at(s, m.enemy));
-      const int dmg = m.burst_frame == 0 ? a.damage : a.damage_max;
-      hurt_foe(s, m, dmg, {});
-      return;
-    }
-    case Fire::club:
-      if (blow(s, m, a)) m.struck = true;
-      return;
-    case Fire::zap: {  // wherever he is
-      const int dmg = a.damage + static_cast<int>(random01(s) * (a.damage_max - a.damage + 1));
-      fight_effect(s, "te_sparks", e.origin + forward_of(e.angles.y) * 18.5f);
-      hurt_foe(s, m, dmg, {});
-      return;
-    }
-    case Fire::rail:
-      // Ground Zero's: never from a muzzle inside a wall (no shot through it).
-      if (s.opt.pack == gc::Q2Pack::ground_zero &&
-          (map_contents(s, from) & (sh::kSqSolid | sh::kSqWindow)) != 0)
-        return;
-      if (!m.aimed) m.aim_at = mark(s, m, 0);
-      fight_monster_rail(s, m.entity, from, m.aim_at, a.damage, a.kick, cause_of(m));
-      return;
-    case Fire::bfg:
-      fight_monster_bfg(s, m.entity, from, aim(s, m, a, from), a.speed, a.damage, a.reach,
-                        cause_of(m));
-      return;
-    case Fire::sweep: {  // from 80 to one side to 0, then from 70 to the other side to 0
-      const float offset = n < 9 ? 80.0f - 10.0f * float(n) : -70.0f + 10.0f * float(n - 9);
-      sh::Vec3f d = mark(s, m, 0) - from;
-      const float level = sh::length(sh::Vec3f{d.x, d.y, 0});
-      const sh::Vec3f across = forward_of(e.angles.y + offset) * level;
-      d = sh::Vec3f{across.x, across.y, d.z};
-      sh::normalize(d);
-      fire_bolt(s, m, a, from, d);
-      return;
-    }
-    case Fire::leap: {  // off the ground at the enemy
-      const sh::Vec3f fwd = forward_of(e.angles.y);
-      e.origin.z += 1;
-      m.velocity = fwd * a.speed + sh::Vec3f{0, 0, a.rise};
-      m.on_ground = false;
-      m.leaping = true;
-      m.struck = false;
-      sound(s, m.entity, kind(m).sight);
-      return;
-    }
-    case Fire::laser:
-      for (int i = 0; i < a.count; i++) laser(s, m, a, i);
-      return;
-    case Fire::tongue:
-      tongue(s, m, a);
-      return;
-    default:
-      return;
-  }
+  MonsterHost h{s, m};
+  acts::shoot(m, h, a, n);
 }
 
 SqShot shot_of(const Attack& a, SqShot usual) {

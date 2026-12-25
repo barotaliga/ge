@@ -719,6 +719,10 @@ int32_t monster_missile_from(A& q, Vec3 from, int32_t mdl, float spd, float poin
   Vec3 to = eye(q, q.i(me, q.L.f.enemy)) - from;
   if (on(lob)) to.z = to.z + from.z - eye(q, me).z;
   aim_along(q, to);
+  return monster_missile_along(q, from, mdl, spd, points, lob);
+}
+
+int32_t monster_missile_along(A& q, Vec3 from, int32_t mdl, float spd, float points, float lob) {
   const int32_t m =
       launch_from(q, from, mdl, on(lob) ? kMovetypeToss : kMovetypeFlymissile, spd, 5);
   return as_monsters(q, m, points, lob);
