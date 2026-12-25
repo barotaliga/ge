@@ -414,6 +414,30 @@ TEST(a_step_onto_a_ferry_over_the_pit_is_a_floor_and_one_past_it_is_not) {
   CHECK(c.forward <= 0);
 }
 
+TEST(a_platform_that_only_passes_is_no_floor_to_run_onto_and_one_at_its_last_stop_is) {
+  Bench b;
+  pit(b);
+  sb::NavGraph g = graph({{-600, 0, 24}}, {});
+  // Its top level with the floor beside it (bunk1's bridge, run out once by a button for good).
+  static const sb::BrushModel model{};
+  sb::NavMover bridge;
+  bridge.ent = 5;
+  bridge.model = &model;
+  bridge.absmin = {-200, -32, -16};
+  bridge.absmax = {-100, 32, 0};
+  bridge.stops = {{0, 0, 0}, {-200, 0, 0}};
+  const std::vector<sb::NavMover> now{bridge};
+  const sb::BrinkHand hand{.late_s = 0.07f, .drop = 64};
+  const sh::Vec3f at{-230, 0, 24}, run{200, 0, 0};
+  g.movers = {bridge};
+  sh::MoveCmd c = keys(0, 320, 0);
+  CHECK(sb::brink_guard(b.sv, g, -1, at, run, c, false, now, hand).run_in);
+  g.movers[0].end_stop = 0;
+  c = keys(0, 320, 0);
+  CHECK(!sb::brink_guard(b.sv, g, -1, at, run, c, false, now, hand).run_in);
+  CHECK(c.forward == sh::quantize_axis(320));
+}
+
 TEST(a_bank_too_steep_to_stand_on_that_ends_in_a_killing_box_is_a_fall_into_it) {
   // ware1's subway: beside the platform's edge a bank slides whoever steps off down to the tracks.
   Bench b;

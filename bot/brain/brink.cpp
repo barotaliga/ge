@@ -105,14 +105,16 @@ bool over_top(const NavMover& m, Vec3f at, float down) {
 }
 
 // Whether what is within `drop` under the player's box at `at` is a platform on its round that only
-// passes: not the one he stands on at `from`, nor the one his way goes onto (`board`).
+// passes: not the one he stands on at `from`, nor the one his way goes onto (`board`), nor one that
+// has a last stop it stays at (bunk1's bridge: he hung back at its end for seven minutes).
 bool passes_under(const NavGraph& g, std::span<const NavMover> movers, Vec3f from, Vec3f at,
                   float drop, int32_t board) {
   constexpr float kStands = 4;  // his feet this near its top stand on it, units
   for (const NavMover& m : movers) {
     if (m.ent == board || !over_top(m, at, drop) || over_top(m, from, kStands)) continue;
     for (const NavMover& rest : g.movers)
-      if (rest.ent == m.ent && moving_platform(rest) && !elevator(rest)) return true;
+      if (rest.ent == m.ent && moving_platform(rest) && !elevator(rest) && rest.end_stop < 0)
+        return true;
   }
   return false;
 }
