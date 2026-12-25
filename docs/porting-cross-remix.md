@@ -32,9 +32,9 @@ a new game costs one description of itself, not one a neighbour.
 | A monster | the think loop, the walk, sight and blows over the host's world | body box, health, mind, attacks, runs of frames, death, gibs |
 | Who plays which part | the pairing, worked out from the parts | one part a thing (`rifleman`, `leaper`, `rocket launcher`) |
 
-The last row replaces today's tables of columns (`profiles/remix_monsters.hpp`), where a new game
-edits every row: a game's own `defs/` says which part each of its things plays, and the pairing is
-found from that. A part a game has nobody for falls to a named next part, else the map keeps its own.
+The last row is in for monsters (`classic/monster_parts.hpp`, a table a game in its `defs/`): a new
+game writes its own table and the pairing is found from it. A part a game has nobody for falls to a
+named wider part, else the map keeps its own. Weapons and items still have tables of columns.
 
 ## A 3D weapon in a sprite game
 

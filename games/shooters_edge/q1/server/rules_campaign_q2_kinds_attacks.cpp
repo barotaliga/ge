@@ -37,31 +37,6 @@ float points(A& q, const gc::roster::Attack& a) {
   return static_cast<float>(a.damage) + q.random() * static_cast<float>(a.damage_max - a.damage);
 }
 
-// A loop of shots begins: the first after the wind-up, then one every `every` s until its end.
-void begin_loop(A& q, const gc::roster::Attack& a, bool first) {
-  const int32_t me = q.self();
-  float every = a.every, loop = a.loop;
-  if (!first) {
-    if (a.again_every > 0) every = a.again_every;
-    if (a.again_loop > 0) loop = a.again_loop;
-  }
-  if (a.fire == Fire::burst && loop == 0) {
-    loop = a.burst_min + q.random() * (a.burst_max - a.burst_min);
-    every = 0.1f;
-  } else if (a.fire == Fire::rockets && every == 0 && a.count > 1) {
-    every = 0.2f;
-    loop = 0.2f * static_cast<float>(a.count);
-  } else if (loop == 0) {
-    loop = 0.05f;  // one shot
-  }
-  const float start = first ? q.time() + a.windup : q.time();
-  q.set_f(me, f_sq_next, start);
-  q.set_f(me, f_sq_every, every > 0 ? every : loop + 1);
-  q.set_f(me, f_sq_end, start + loop);
-  q.set_f(me, f_sq_rest, 0);
-  q.set_f(me, f_sq_shot, first || a.again_loop == 0 ? 0.0f : 1.0f);  // a later loop: past the first
-}
-
 namespace {
 
 // How a soldier stands as it fires, by what it is doing.
@@ -84,24 +59,17 @@ gc::Q2Stance stance_of(A& q, int run) {
 
 // Where shot `n` of its attack `fire` leaves it: its gun's place by the shot (defs/q2_muzzles.hpp),
 // a parasite's mouth, else its eye.
-Vec3 gun_at(A& q, int run, Fire fire, int n) {
+Vec3 gun_at(A& q, int run, Fire fire, int n, int barrel) {
   gc::Q2Muzzle g = gc::kQ2ParasiteMouth;
   if (fire != Fire::drain) {
-    const int at = gc::q2_gun_of(kind_of(run), fire, n, 0, stance_of(q, run)).at;
+    const int at = gc::q2_gun_of(kind_of(run), fire, n, barrel, stance_of(q, run)).at;
     if (at == 0) return eye_of(q, q.self());
     g = gc::q2_muzzle(at);
   }
   return weapon_at(q, g.ahead, g.right, g.up);
 }
 
-// A missile of the kind's from `from` at the enemy, `dmg` on what it strikes.
-int32_t missile(A& q, Vec3 from, int model, float speed, float dmg, float lob) {
-  return monster_missile_from(q, from, shared(q, model), speed, dmg, lob);
-}
-
-// A grenade from `from` at the enemy, lobbed, `dmg` on its blast 2.5 s on or on what it strikes.
-int32_t grenade(A& q, Vec3 from, float speed, float dmg) {
-  const int32_t g = missile(q, from, kSqGrenade, speed, 0, 200);
+int32_t lobbed(A& q, int32_t g, float dmg) {
   q.set_f(g, q.L.f.movetype, kMovetypeBounce);
   q.set_v(g, q.L.f.avelocity, {300, 300, 300});
   q.set_f(g, f_dmg, dmg);
@@ -110,95 +78,6 @@ int32_t grenade(A& q, Vec3 from, float speed, float dmg) {
   q.set_i(g, q.L.f.think, q.fn(fn_sq_blast));
   q.set_f(g, q.L.f.nextthink, q.time() + 2.5f);
   return g;
-}
-
-void shoot(A& q, int run, const gc::roster::Attack& a, bool blow) {
-  const int32_t me = q.self();
-  const int32_t enemy = q.i(me, q.L.f.enemy);
-  const Vec3 from = gun_at(q, run, a.fire, static_cast<int>(q.f(me, f_sq_shot)));
-  const Vec3 to = eye_of(q, enemy);
-  q.sound(me, kChanWeapon, word(q, run, blow ? kSqBlow : kSqShot), 1, kAttnNorm);
-  switch (a.fire) {
-    case Fire::bolt:
-    case Fire::sweep:
-      for (int n = 0; n < a.count; n++) {
-        const int32_t m = missile(q, from, kSqLaser, a.speed, points(q, a), 0);
-        q.set_i(m, f_deathtype, q.s(s_lasered));
-      }
-      break;
-    case Fire::pellets:
-    case Fire::burst:
-    case Fire::guns:
-      aim_along(q, to - from);
-      fire_pellets_from(q, from, a.fire == Fire::pellets ? static_cast<float>(a.count) : 1,
-                        points(q, a), a.h / 8192, 2048);
-      break;
-    case Fire::grenade:
-      grenade(q, from, a.speed, points(q, a));
-      break;
-    case Fire::rockets:
-    case Fire::bfg: {
-      const int32_t r = missile(q, from, kSqRocket, a.speed > 0 ? a.speed : 500, 0, 0);
-      q.set_f(r, f_dmg, points(q, a));
-      q.set_i(r, f_deathtype, q.s(s_blown_apart));
-      q.set_i(r, q.L.f.touch, q.fn(fn_sq_rocket_touch));
-      break;
-    }
-    case Fire::rail: {
-      aim_along(q, to - from);
-      q.traceline(from, from + q.v_forward() * 8192, 0, me);
-      const Vec3 end = q.gv(q.L.g.trace_endpos);
-      effect_beam(q, from, end);
-      const int32_t hit = q.gi(q.L.g.trace_ent);
-      if ((hit != 0) & on(q.f(hit, q.L.f.takedamage))) {
-        q.set_i(hit, f_deathtype, q.s(s_shot));
-        damage(q, hit, me, me, points(q, a));
-      }
-      break;
-    }
-    case Fire::drain:
-    case Fire::zap:
-    case Fire::tongue:  // a pack's pull and beams land as a blow where it sees him
-    case Fire::laser:
-      if ((a.fire == Fire::drain) & (q.vlen(to - eye_of(q, me)) > 256)) break;
-      if (!can_see(q, enemy)) break;
-      if (a.fire == Fire::drain) effect_beam(q, from, to);
-      q.set_i(enemy, f_deathtype, q.s(s_mauled));
-      damage(q, enemy, me, me, points(q, a));
-      break;
-    case Fire::club: {
-      const Vec3 d = q.v(enemy, q.L.f.origin) - q.v(me, q.L.f.origin);
-      if (q.vlen(d) > kind_of(run).maxs.x + 48) break;
-      if (!can_see(q, enemy)) break;
-      q.set_i(enemy, f_deathtype, q.s(s_mauled));
-      damage(q, enemy, me, me, points(q, a));
-      if (a.kick != 0)
-        q.set_v(enemy, q.L.f.velocity,
-                q.v(enemy, q.L.f.velocity) + q.normalize(d) * static_cast<float>(a.kick));
-      break;
-    }
-    case Fire::leap:
-      q.set_f(me, f_dmg, points(q, a));
-      leap_off(q, a.speed, 250, fn_sq_leap_touch);
-      break;
-    case Fire::none:
-      break;
-  }
-}
-
-void start_attack(A& q, int slot) {
-  const int32_t me = q.self();
-  const int run = run_of(q, me);
-  q.set_f(me, f_sq_slot, static_cast<float>(slot));
-  q.set_f(me, f_sq_loops, 0);
-  Vec3 frames = q.v(me, f_fr_run);
-  if (const gc::SqMonsterPoses* p = poses_of(run)) {
-    const bool two = !p->attack[slot][1].none() && q.random() < 0.5f;
-    if (!p->attack[slot][two ? 1 : 0].none()) frames = frames_of(p->attack[slot][two ? 1 : 0]);
-  }
-  anim_begin(q, frames);
-  begin_loop(q, attack_of(kind_of(run), slot), true);
-  sq_attack_step(q);
 }
 
 // THE DUCK: the kind's row (null for a kind that never ducks), and its box lowered or put back.
@@ -312,13 +191,12 @@ void spawn(A& q, int run) {
   q.set_self(self);
   const gc::roster::Kind& k = kind_of(run);
   for (int w = kSqSight; w < kSqWords; w++) q.precache_sound(word(q, run, w));
-  for (int w = kSqLaser; w <= kSqHead; w++) q.precache_model(shared(q, w));
+  for (int w = kSqLaser; w < kSqTorn; w++) q.precache_model(shared(q, w));
+  q.precache_sound(shared(q, kSqTorn));
   q.precache_model(word(q, run, kSqModel));
   const int32_t me = q.self();
   q.set_f(me, f_sq_kind, static_cast<float>(run));
   q.set_i(me, q.L.f.noise, word(q, run, kSqSight));
-  q.set_i(me, q.L.f.noise1, word(q, run, kSqDeath));
-  q.set_i(me, f_head_model, shared(q, kSqHead));
   q.set_f(me, f_gib_health, k.gib == gc::roster::kNoGib ? -100000 : static_cast<float>(k.gib));
   q.set_f(me, f_walk_step, k.walk * 0.1f);
   q.set_f(me, f_run_step, k.run * 0.1f);
@@ -337,10 +215,7 @@ void spawn(A& q, int run) {
     q.set_v(me, f_fr_walk, frames_of(p->walk.none() ? p->run : p->walk));
     q.set_v(me, f_fr_run, frames_of(p->run.none() ? p->walk : p->run));
     q.set_v(me, f_fr_pain, frames_of(p->pain[0]));
-    q.set_v(me, f_fr_death, frames_of(p->death[0]));
-    q.set_v(me, f_fr_death2, frames_of(p->death[1]));
   }
-  q.set_f(me, f_death_solid, 2);
   const Vec3 lo{k.mins.x, k.mins.y, k.mins.z}, hi{k.maxs.x, k.maxs.y, k.maxs.z};
   const auto hp = static_cast<float>(k.health);
   if (k.flies)
@@ -366,11 +241,10 @@ void raise(A& q, int32_t c) {
   q.set_f(c, q.L.f.takedamage, kDamageAim);
   q.set_f(c, q.L.f.solid, kSolidSlidebox);
   q.set_i(c, f_th_hurt, q.fn(fn_monster_hurt));  // its corpse's blows done with
-  {
-    const gc::roster::Kind& k = kind_of(run_of(q, c));
-    q.setsize(c, {k.mins.x, k.mins.y, k.mins.z}, {k.maxs.x, k.maxs.y, k.maxs.z});
-  }
-  q.set_f(c, q.L.f.flags, bor(q.f(c, q.L.f.flags), kFlMonster));
+  const gc::roster::Kind& k = kind_of(run_of(q, c));
+  q.setsize(c, {k.mins.x, k.mins.y, k.mins.z}, {k.maxs.x, k.maxs.y, k.maxs.z});
+  const int moves = kFlMonster + (k.flies ? kFlFly : 0) + (k.swims ? kFlSwim : 0);
+  q.set_f(c, q.L.f.flags, bor(q.f(c, q.L.f.flags), static_cast<float>(moves)));
   q.set_f(c, q.L.f.frame, q.v(c, f_fr_stand).x);
   q.setorigin(c, q.v(c, q.L.f.origin));
   q.add_to(q.L.g.total_monsters, 1);

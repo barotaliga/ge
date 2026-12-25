@@ -200,11 +200,21 @@ TEST(cr_monsters_pairs_the_monsters_by_role_and_keeps_what_the_rules_cannot_run)
   CHECK(pf::runs_monster("q1", "monster_soldier"));  // learnt: campaign_q2_kinds.cpp
   CHECK(pf::runs_monster("q2", "monster_army"));     // learnt: q2_monster_kinds.hpp
   CHECK(!pf::runs_monster("q2", "monster_boss"));    // a boss: never
-  for (const pf::MonsterMatch& m : pf::kMonsterMatches) {
-    CHECK(m.classic.starts_with("monster_") && m.q2.starts_with("monster_"));
-    CHECK(!m.what.empty());
-    CHECK(pf::runs_monster("q1", m.q2));  // every Quake II monster of the table
-  }
+  // A part a game has nobody for goes to the wider one, and there and back is the part's first.
+  CHECK(pf::monster_as("monster_medic", "q1") == "monster_hell_knight");
+  CHECK(pf::monster_as("monster_medic", "rtcw") == "ai_officer");
+  CHECK(pf::monster_as("monster_hell_knight", "q2") == "monster_gladiator");
+  CHECK(pf::monster_as("ai_officer", "q1") == "monster_dog");
+  for (const pf::MonsterCast& c : pf::kMonsterCasts)
+    for (const ge::classic::PlaysPart& r : c.rows) {
+      CHECK(r.part != ge::classic::MonsterPart::none);
+      for (const pf::MonsterCast& other : pf::kMonsterCasts) {
+        const std::string_view who = pf::monster_as(r.classname, other.game);
+        if (who == r.classname) continue;
+        CHECK(part_of(other.rows, who) != ge::classic::MonsterPart::none);
+        CHECK(pf::runs_monster("q1", who) == other.runs_others);
+      }
+    }
   const std::string classic_map =
       "{\n\"classname\" \"worldspawn\"\n}\n"
       "{\n\"classname\" \"monster_army\"\n\"origin\" \"0 0 24\"\n}\n"

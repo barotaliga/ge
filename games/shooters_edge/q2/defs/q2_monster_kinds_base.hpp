@@ -520,8 +520,10 @@ inline constexpr Kind kBaseKinds[] = {
      .turret = true},
 #if SE_BUILT_Q1
     // Quake's campaign monsters (classic remix's `cr_monsters q1` under Quake II's rules,
-    // profiles/remix_monsters.hpp): what each is from Quake's roster (`from_q1`), what it does
-    // here beside it.
+    // profiles/remix_monsters.hpp): what each is from Quake's roster (`from_q1`). Under Quake II's
+    // rules only which kinds of attack it has is read here (what they do is Quake's own,
+    // q1/defs/q1_monster_attacks.hpp); the numbers are for Return to Castle Wolfenstein's rules,
+    // until they step those attacks too (M145).
     from_q1(*ge::classic::q1_monster("monster_army"), Kind{.mass = 100,
                                                            .missile = {{.fire = Fire::pellets,
                                                                         .damage = 4,

@@ -34,6 +34,7 @@ namespace fight = detail::q2_fight;
 namespace {
 
 constexpr float kSpiritTurns = 0.35f;  // how far a spirit comes round toward its foe a think
+constexpr float kTurnsOver = 10;       // units over its prey's middle one that turns at him aims
 constexpr float kFlameReach = 400;     // units a stream burns when its row doesn't say
 constexpr float kFlameLife = 0.8f;     // s a flame burns, likewise
 constexpr float kFlameWide = 0.2f;     // its width at the end, a share of its reach, likewise
@@ -45,6 +46,9 @@ constexpr int kSqByLent = 16000;
 constexpr int kMostAttacks = 16;
 
 const LentAttack* attack_of(int kind, int attack) {
+#if SE_BUILT_Q1
+  if (!lent_kind(kind)) return quake_thrown(attack);
+#endif
   const gc::LentMonster* k = lent_row(kind);
   if (k == nullptr || attack < 0 || size_t(attack) >= k->attacks.size()) return nullptr;
   return &k->attacks[size_t(attack)];
@@ -106,29 +110,6 @@ void at_hand(Q2Server& s, const Q2Monster& m, const LentAttack& a, sh::Vec3f fro
   lent_say(s, m, a.land_sound, kBody);
 }
 
-// A thing thrown from its gun.
-void throws(Q2Server& s, const Q2Monster& m, const LentAttack& a, sh::Vec3f from, sh::Vec3f dir,
-            float harm) {
-  Q2Missile* p = fight::new_missile(s);
-  if (p == nullptr) return;
-  *p = {};
-  p->live = true;
-  p->kind = a.strike == LentStrike::grenade  ? SqShot::grenade
-            : a.strike == LentStrike::rocket ? SqShot::rocket
-                                             : SqShot::bolt;
-  p->from = m.entity;
-  p->lent = place_of(m, a);
-  p->weapon = lent_cause(m, a);
-  p->origin = from;
-  p->velocity = dir * a.speed + sh::Vec3f{0, 0, a.rise};
-  p->dies_at = s.level_time + double(a.life_s);
-  p->damage = static_cast<int>(lent_points(s, a) * harm);
-  p->radius_damage = static_cast<int>(a.splash * harm);
-  p->radius = static_cast<float>(p->radius_damage) + kBeyond;
-  p->prey = m.enemy;
-  p->think_at = s.level_time + double(gc::kLentThink);
-}
-
 void missile_sound(Q2Server& s, const Q2Missile& p, sh::Vec3f at, std::string_view name) {
   if (!name.empty())
     fight::sound(s, static_cast<int>(fight::missile_row(s, p)), at, std::string(name).c_str());
@@ -154,6 +135,18 @@ void turns(const Q2Server& s, Q2Missile& p) {
   const float speed = sh::length(p.velocity);
   const sh::Vec3f to = unit(mind::foe_eye(s, p.prey) - p.origin);
   p.velocity = unit(unit(p.velocity) + to * kSpiritTurns) * speed;
+}
+
+// One that turns straight at its prey every so often (Quake's homing ball), gone when he is dead.
+void turns_at(const Q2Server& s, Q2Missile& p, float every_s) {
+  if (s.level_time + 0.001 < p.think_at) return;
+  p.think_at = s.level_time + double(every_s);
+  if (!mind::foe_alive(s, p.prey)) {
+    p.live = false;
+    return;
+  }
+  const sh::Vec3f at = mind::foe_at(s, p.prey) + sh::Vec3f{0, 0, kTurnsOver};
+  p.velocity = unit(at - p.origin) * sh::length(p.velocity);
 }
 
 gc::LentArm arm_of(const LentAttack& a) {
@@ -184,6 +177,28 @@ namespace detail::q2_lent {
 float lent_points(Q2Server& s, const LentAttack& a) {
   const float r = static_cast<float>(monster_ai::random01(s));  // drawn either way
   return a.damage_most > a.damage ? a.damage + r * (a.damage_most - a.damage) : a.damage;
+}
+
+void lent_throws(Q2Server& s, const Q2Monster& m, const LentAttack& a, int place, int cause,
+                 sh::Vec3f from, sh::Vec3f dir, float harm) {
+  Q2Missile* p = fight::new_missile(s);
+  if (p == nullptr) return;
+  *p = {};
+  p->live = true;
+  p->kind = a.strike == LentStrike::grenade  ? SqShot::grenade
+            : a.strike == LentStrike::rocket ? SqShot::rocket
+                                             : SqShot::bolt;
+  p->from = m.entity;
+  p->lent = place;
+  p->weapon = cause;
+  p->origin = from;
+  p->velocity = dir * a.speed + sh::Vec3f{0, 0, a.rise};
+  p->dies_at = s.level_time + double(a.life_s);
+  p->damage = static_cast<int>(lent_points(s, a) * harm);
+  p->radius_damage = static_cast<int>(a.splash * harm);
+  p->radius = static_cast<float>(p->radius_damage) + kBeyond;
+  p->prey = m.enemy;
+  p->think_at = s.level_time + double(gc::kLentThink);
 }
 
 int lent_cause(const Q2Monster& m, const LentAttack& a) {
@@ -224,7 +239,8 @@ void lent_strikes(Q2Server& s, Q2Monster& m, const LentAttack& a, float spread, 
     case LentStrike::rocket:
     case LentStrike::spirit:
     case LentStrike::bolt:
-      for (int i = 0; i < a.count; i++) throws(s, m, a, from, aimed(s, to, spread), harm);
+      for (int i = 0; i < a.count; i++)
+        lent_throws(s, m, a, place_of(m, a), lent_cause(m, a), from, aimed(s, to, spread), harm);
       return;
     case LentStrike::flame: {
       Q2MonsterFire& f = fire_of(s, m.kind, place_of(m, a));
@@ -261,7 +277,10 @@ bool lent_missile(Q2Server& s, Q2Missile& p) {
   }
   if (p.resting) return true;
   if (a != nullptr && a->strike == LentStrike::spirit) turns(s, p);
-  const bool falls = p.kind == SqShot::grenade;
+  if (a != nullptr && a->turns_s > 0) turns_at(s, p, a->turns_s);
+  if (!p.live) return true;
+  const bool bounces = p.kind == SqShot::grenade;
+  const bool falls = bounces || (a != nullptr && a->falls);
   if (falls) p.velocity.z -= static_cast<float>(s.cvars.find("sv_gravity")->number) * s.step;
   const sh::Vec3f to = p.origin + p.velocity * s.step;
   const Line l = fight::shoot_line(s, p.origin, to, 0, p.from);
@@ -288,14 +307,15 @@ bool lent_missile(Q2Server& s, Q2Missile& p) {
     p.live = false;
     return true;
   }
-  if (falls) {  // a bounce off the wall
+  if (bounces) {  // a bounce off the wall
     p.origin = l.end + l.normal * 0.1f;
     p.velocity = p.velocity - l.normal * (1.5f * sh::dot(p.velocity, l.normal));
     if (l.normal.z > 0.7f && sh::length(p.velocity) < 60) {
       p.velocity = {};
       p.resting = true;
     }
-    missile_sound(s, p, p.origin, fight::kBounce);
+    missile_sound(s, p, p.origin,
+                  a != nullptr && !a->bounce_sound.empty() ? a->bounce_sound : fight::kBounce);
     return true;
   }
   if (l.mover >= 0) map_damage(s, l.mover, -1, p.damage);

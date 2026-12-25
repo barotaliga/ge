@@ -111,15 +111,13 @@ bool sees_point(const Q2Server& s, const Q2Monster& m, sh::Vec3f p);
 // ---- Attacks (q2_monster_shots.cpp) ----
 // The enemy's eye, `lead` s along his motion.
 sh::Vec3f mark(const Q2Server& s, const Q2Monster& m, float lead);
-sh::Vec3f aim_at(Q2Server& s, const Attack& a, sh::Vec3f from, sh::Vec3f target);
-sh::Vec3f aim_point(Q2Server& s, const Q2Monster& m, const Attack& a, sh::Vec3f from);
+sh::Vec3f aim_point(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from);
 sh::Vec3f aim(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from);
 // The cause a monster's blow is scored as: its kind's, or the attack's own words.
 int cause_of(const Q2Monster& m);
 void hurt_foe(Q2Server& s, const Q2Monster& m, int dmg, sh::Vec3f dir);
 const Attack& attack_at(const Q2Monster& m, int i);
 const Attack& attack_of(const Q2Monster& m);
-bool blow(Q2Server& s, Q2Monster& m, const Attack& a);
 // ---- Muzzles (q2_monster_muzzle.cpp) ----
 // Where a shot leaves from, and the flash value it sends (0 none).
 struct Muzzle {
@@ -147,7 +145,7 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n);
 int frames(float seconds);
 void begin_attack(Q2Server& s, Q2Monster& m, int i);
 // The mutant's leap test: the heights overlap and he is 100 or more away (then one time in ten).
-bool leap_test(Q2Server& s, const Q2Monster& m);
+bool leap_test(Q2Server& s, Q2Monster& m);
 // The missile an attack throws: its own (a pack's), else `usual`.
 SqShot shot_of(const Attack& a, SqShot usual);
 // Monster `m`'s beam `i` (0 or 1) shown from `from` to `to` for this frame and the next (blue

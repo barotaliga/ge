@@ -7,6 +7,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #include "shooters_edge/q2/server/q2_lent_monsters.hpp"
+#include "shooters_edge/q2/server/q2_monster_host.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
 namespace shooters_edge::server {
@@ -15,92 +16,47 @@ using namespace monster_ai;
 
 namespace monster_ai {
 
-// Whole frames in `seconds` (the timings are whole tenths; the hundredth absorbs float error).
-int frames(float seconds) { return std::max(1, static_cast<int>(seconds * 10 + 0.01f)); }
+// The attacks themselves are defs/q2_monster_attacks.hpp's, over this world (q2_monster_host.hpp).
+int frames(float seconds) { return acts::frames(seconds); }
+
+void MonsterHost::begins(const Attack& a) {
+  m.pose.cue_attack = m.attack;
+  m.slide = false;         // an attack ends a flier's slide
+  m.blind = false;         // a blind shot is marked by its chooser
+  gz_base_begin(s, m, a);  // Ground Zero's strafing burst
+}
+
+// It might have fired at range `r`, and did not: a flier slides sideways three times in ten, each
+// such frame afresh (Ground Zero's: walkers too, by its own chances).
+void MonsterHost::held_fire(Range r) {
+  if (const double slide = gz_slide_chance(s, m, r); slide >= 0)
+    m.slide = slide > 0 && random01(s) < slide;
+  else if (kind().flies && r != Range::melee)
+    m.slide = random01(s) < 0.3;
+}
 
 // Starts attack `i` (0 and 1 the blows, 2.. the ranged ones): its shots on the next frames.
 void begin_attack(Q2Server& s, Q2Monster& m, int i) {
-  const Attack& a = attack_at(m, i);
-  m.attack = i;
-  m.pose.cue_attack = i;
-  m.slide = false;  // an attack ends a flier's slide
-  m.blind = false;  // a blind shot is marked by its chooser
-  m.burst_frame = 0;
-  m.loops = 0;
-  m.aimed = false;
-  m.struck = false;
-  if (a.cry != nullptr) sound(s, m.entity, a.cry);
-  m.fire_at = s.level_time + double(a.windup);
-  gz_base_begin(s, m, a);  // Ground Zero's strafing burst
-  double hold = 0.1;
-  if (a.every > 0)
-    hold = double(frames(a.loop) - 1) * kStep + 0.1;
-  else if (a.fire == Fire::burst || (a.fire == Fire::laser && a.burst_max > 0))
-    hold = a.burst_min + random01(s) * double(a.burst_max - a.burst_min);
-  else if (a.fire == Fire::rockets)
-    hold = 0.2 * (a.count - 1) + 0.1;
-  else if (a.fire == Fire::drain)
-    hold = 1;
-  m.burst_until = m.fire_at + hold;
-  m.busy_until = m.burst_until + double(a.recover);
-  if (a.fire == Fire::leap) m.busy_until = m.fire_at + 3;  // until it lands
-  if (a.fire == Fire::rail && a.remember >= a.windup) {    // the aim taken now
-    m.aim_at = mark(s, m, 0);
-    m.aimed = true;
+#if SE_BUILT_Q1
+  if (q1_mind::runs(kind(m).model)) {  // one of Quake's: Quake's own steps
+    quake_begins(s, m, i);
+    return;
   }
-}
-
-// Whether the attack in hand goes on for another loop.
-bool goes_on(Q2Server& s, Q2Monster& m, const Attack& a) {
-  if (a.again <= 0 || (a.again_max > 0 && m.loops >= a.again_max)) return false;  // no traces
-  gc::q2_mind::Loop l;
-  l.loops = m.loops;
-  l.skill = skill(s);
-  l.foe_alive = foe_alive(s, m.enemy);
-  if (l.foe_alive) {
-    l.blow = m.attack < 2;
-    l.range = range_to(body(s, m).origin, foe_at(s, m.enemy));
-    l.mutant = kind(m).test == Test::mutant;
-    l.clear = !l.blow && l.skill >= a.again_skill && reaches(s, m, m.enemy, kOpaque);
-    l.extra = gz_base_again(s, m);
-  }
-  return gc::q2_mind::goes_on(a, l, [&] { return random01(s); });
+#endif
+  MonsterHost h{s, m};
+  acts::begin(m, h, i);
 }
 
 // The attack in progress, this frame.
 void attacking(Q2Server& s, Q2Monster& m) {
-  const Attack& a = attack_of(m);
-  if (a.fire == Fire::rail && !m.aimed && foe_alive(s, m.enemy) &&
-      s.level_time + 0.001 >= m.fire_at - double(a.remember)) {
-    m.aim_at = mark(s, m, 0);
-    m.aimed = true;
+#if SE_BUILT_Q1
+  if (q1_mind::runs(kind(m).model)) {
+    quake_attacks(s, m);
+    return;
   }
-  if (s.level_time + 0.001 < m.fire_at || s.level_time > m.burst_until + 0.001) return;
-  if (a.every > 0) {
-    const bool later = m.loops > 0;
-    const int every = frames(later && a.again_every > 0 ? a.again_every : a.every);
-    const int n = m.burst_frame;
-    if (n % every == 0 && (a.shots == 0 || n / every < a.shots)) shoot(s, m, a, n / every);
-    m.burst_frame++;
-    if (s.level_time + kStep > m.burst_until + 0.001 && goes_on(s, m, a)) {
-      m.loops++;
-      const int more = frames(a.again_loop > 0 ? a.again_loop : a.loop);
-      m.burst_frame = 0;
-      m.fire_at = m.burst_until + kStep;
-      m.burst_until += double(more) * kStep;
-      m.busy_until = m.burst_until + double(a.recover);
-    }
-  } else {
-    const bool every_frame =
-        a.fire == Fire::burst || a.fire == Fire::drain || a.fire == Fire::laser;
-    const bool volley = a.fire == Fire::rockets && m.burst_frame % 2 == 0;
-    if (m.burst_frame == 0 || every_frame || volley) shoot(s, m, a, m.burst_frame);
-    m.burst_frame++;
-  }
-  // A blow that landed and is followed by another (the brain's grab, then its claws).
-  if (m.attack < 2 && a.follow >= 0 && m.struck && skill(s) >= 1 &&
-      s.level_time + kStep > m.burst_until + 0.001)
-    begin_attack(s, m, a.follow);
+#endif
+  MonsterHost h{s, m};
+  acts::step(m, h);
 }
 
 int ranged_count(const Kind& k) { return gc::q2_mind::ranged_count(k); }
@@ -110,24 +66,16 @@ int pick_ranged(Q2Server& s, const Q2Monster& m, float dist) {
   return gc::q2_mind::pick_ranged(kind(m), dist, [&] { return random01(s); });
 }
 
-// The mutant's leap test: the heights overlap and he is 100 or more away (then one time in ten).
-bool leap_test(Q2Server& s, const Q2Monster& m) {
-  const Q2Entity& e = body(s, m);
-  const sh::Vec3f at = foe_at(s, m.enemy);
-  sh::Vec3f lo, hi;
-  foe_box(s, m.enemy, lo, hi);
-  const sh::Vec3f d{at.x - e.origin.x, at.y - e.origin.y, 0};
-  return gc::q2_mind::leap_test(e.origin.z + e.mins.z, e.origin.z + e.maxs.z, at.z + lo.z,
-                                hi.z - lo.z, sh::length(d), [&] { return random01(s); });
+bool leap_test(Q2Server& s, Q2Monster& m) {
+  MonsterHost h{s, m};
+  return acts::leaps(h);
 }
 
 // The attack chosen this frame, if any (q2-monsters.md § Choosing to attack;
 // q2-monsters-full.md for the kinds with their own test).
 #if SE_BUILT_Q1
 // One of Quake's choosing (q1_monster_mind.hpp), facing him: its own test, else the usual one, by
-// Quake's ranges and chances; a blow, a leap (its ranged slot) or a shot. A blow is begun only
-// where this world's blow lands (within 80, origin to origin): short of that it runs on at him, as
-// Quake's close in while they strike; the death knight's charge is that run.
+// Quake's ranges and chances; a blow, a leap (its ranged slot), a charge or a shot.
 void quake_choose(Q2Server& s, Q2Monster& m) {
   const Q2Entity& e = body(s, m);
   const Kind& k = kind(m);
@@ -137,14 +85,11 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
   const bool ready = !(s.level_time + 0.001 < m.attack_finished);
   const q1_mind::Range r = q1_mind::range_of(sh::length(foe_eye(s, m.enemy) - eye(e, k)));
   const auto roll = [&] { return static_cast<float>(random01(s)); };
-  const auto blow = [&](int i) {
-    if (dist < gc::q2_mind::kMelee) begin_attack(s, m, i);
-  };
   switch (q1_mind::test_of(k.classname)) {
     case q1_mind::Test::hound:
     case q1_mind::Test::fiend: {
       if (r == q1_mind::Range::melee) {
-        blow(0);
+        begin_attack(s, m, 0);
         return;
       }
       const q1_mind::Leap& l = q1_mind::test_of(k.classname) == q1_mind::Test::hound
@@ -156,16 +101,17 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
       return;
     }
     case q1_mind::Test::knight:
-      if (dist <= q1_mind::kKnightReach) blow(0);
+      if (dist <= q1_mind::kKnightReach) begin_attack(s, m, 0);
       return;
     case q1_mind::Test::death_knight:
       if (dist <= q1_mind::kKnightReach) {
-        blow(0);
+        begin_attack(s, m, 0);
         return;
       }
       if (!ready) return;
       if (dist <= q1_mind::kChargeReach && rise <= q1_mind::kChargeRise) {  // the charge: at him
         m.attack_finished = s.level_time + q1_mind::kChargeRefire;
+        begin_attack(s, m, kQuakeCharge);
         return;
       }
       break;
@@ -193,7 +139,7 @@ void quake_choose(Q2Server& s, Q2Monster& m) {
   shot.ready = ready;
   const q1_mind::Act act = q1_mind::check_attack(shot, roll);
   if (act == q1_mind::Act::melee) {
-    if (dist < gc::q2_mind::kMelee) begin_attack(s, m, gc::q2_mind::pick_blow(k, roll));
+    begin_attack(s, m, 0);
   } else if (act == q1_mind::Act::missile) {
     m.attack_finished = s.level_time + q1_mind::kRefire * roll();
     begin_attack(s, m, pick_ranged(s, m, dist));
@@ -238,52 +184,8 @@ void choose(Q2Server& s, Q2Monster& m) {
     return;
   }
 #endif
-  const float dist = sh::length(at - e.origin);
-  const Range r = range_to(e.origin, at);
-  const bool has_missile = k.missile[0].fire != Fire::none;
-  const bool has_melee = k.melee[0].fire != Fire::none;
-  if (k.test == Test::gekk) {
-    reckoning_choose(s, m, r == Range::melee, dist);
-    return;
-  }
-  if (k.test == Test::mutant) {
-    if (r == Range::melee)
-      begin_attack(s, m, 0);
-    else if (leap_test(s, m))
-      begin_attack(s, m, 2);
-    return;
-  }
-  if (r == Range::melee) {
-    const auto roll = [&] { return random01(s); };
-    if (gc::q2_mind::blow_skipped(k.test, skill(s), roll)) return;
-    if (has_melee) {
-      begin_attack(s, m, gc::q2_mind::pick_blow(k, roll));
-      return;
-    }
-    if (has_missile) {  // no blow: the ranged attack, always
-      const int i = gz_base_pick(s, m, pick_ranged(s, m, dist), r);
-      if (i >= 0 && dist >= attack_at(m, i).closest) begin_attack(s, m, i);
-      return;
-    }
-  }
-  if (!has_missile || r == Range::far || s.level_time + 0.001 < m.attack_finished) return;
-  double chance = gc::q2_mind::attack_chance(k.test, m.hold, r, skill(s));
-  if (gz_anger_point(s, m)) chance = 1;  // an anger's point target: at every chance
-  if (random01(s) >= chance) {
-    // A flier that did not fire slides sideways three times in ten, each such frame afresh
-    // (Ground Zero's: walkers too, by its own chances).
-    if (const double slide = gz_slide_chance(s, m, r); slide >= 0)
-      m.slide = slide > 0 && random01(s) < slide;
-    else if (k.flies && r != Range::melee)
-      m.slide = random01(s) < 0.3;
-    return;
-  }
-  const int i = pick_ranged(s, m, dist);
-  m.attack_finished = s.level_time + gc::q2_mind::kRefire * random01(s);
-  if (dist < attack_at(m, i).closest) return;            // too near for it: keeps closing
-  if (gz_call_instead(s, m, r == Range::melee)) return;  // a medic commander's reinforcements
-  const int gz = gz_base_pick(s, m, i, r);               // Ground Zero's checks before the shot
-  if (gz >= 0) begin_attack(s, m, gz);
+  MonsterHost h{s, m};
+  acts::choose(m, h);
 }
 
 // ---- Dodging (q2-monsters-full.md § Dodging and ducking) ----
@@ -300,53 +202,14 @@ bool stamps(const Q2Monster& m) {
   return named(m, "monster_tank") || named(m, "monster_tank_commander");
 }
 
-// One think of the duck in hand: the frame shown, what it does when new, then the next.
+// One think of the duck in hand (gc::q2_acts::duck); once it is done the run takes over next think.
 void ducking(Q2Server& s, Q2Monster& m) {
-  Q2Entity& e = body(s, m);
-  const Kind& k = kind(m);
   const Duck& d = m.duck_shoot ? kDuckShoot : *duck_of(m);
-  const int f = m.duck_frame;
-  m.duck_pose = d.first + f;
-  if (m.duck_shoot && foe_alive(s, m.enemy)) turn(e, k, yaw_to(foe_at(s, m.enemy) - e.origin));
-  if (m.duck_fresh) {
-    const float walk = float(d.steps[f]) * d.scale;
-    if (walk != 0) step(s, m, forward_of(e.angles.y) * walk);
-    if (f == d.down) {
-      const bool was = m.ducked;
-      if (!was) {
-        m.ducked = true;
-        e.maxs.z -= kDuckDrop;
-        if (gz_ai(s))  // Ground Zero's: at least a second, its dodge's hold kept
-          m.duck_hold = std::max(m.duck_hold, s.level_time + 1.0);
-        else if (!named(m, "monster_brain"))
-          m.duck_hold = s.level_time + gc::q2_mind::kDuckLow;  // the brain's is set
-      }
-      if (m.duck_shoot) shoot(s, m, attack_at(m, 2), 0);
-      if (!was && named(m, "monster_gunner") && skill(s) >= 2 && random01(s) > 0.5) {
-        const Attack& lob = attack_at(m, 3);  // a grenade straight ahead, unaimed
-        const sh::Vec3f ahead = forward_of(e.angles.y);
-        const Muzzle gun = muzzle_of(s, m, lob, 3);
-        show_flash(s, m, lob, gun, gun.from + ahead);
-        fight_monster_launch(s, m.entity, SqShot::grenade, gun.from, ahead, lob.damage, lob.speed,
-                             cause_of(m));
-      }
-    }
-    if (f == d.up && m.ducked) {
-      m.ducked = false;
-      e.maxs.z += kDuckDrop;
-      m.next_duck = s.level_time + 0.5;  // Ground Zero's next duck no sooner
-    }
-  }
-  const int next = gc::q2_mind::duck_next(d, f, m.duck_shoot, s.level_time, m.duck_hold);
-  m.duck_fresh = next != f;  // held low: shown again, still
-  if (next == f) return;
-  if (next < 0) {  // done: the run takes over next think
-    m.duck_frame = -1;
-    m.duck_pose = -1;
-    m.busy_until = s.level_time;
-    return;
-  }
-  m.duck_frame = next;
+  m.duck_pose = d.first + m.duck_frame;
+  MonsterHost h{s, m};
+  if (acts::duck(m, m, h, d, looks_like(h.kind()))) return;
+  m.duck_pose = -1;
+  m.busy_until = s.level_time;
 }
 
 // ---- The frame ----
@@ -394,26 +257,11 @@ const char* insane_pain(Q2Server& s, int health) {
   return kInsanePains[band * 2 + (random01(s) < 0.5 ? 0 : 1)];
 }
 
-// What it fires as it falls (gc::q2_mind::dying_shot): a soldier's two shots straight along its
-// facing, a trooper's burst thrown up and aside; aimed at nobody.
+// What it fires as it falls (gc::q2_acts::dying).
 void dying_shot(Q2Server& s, Q2Monster& m) {
   if (m.pose.act != gc::SqMonsterPose::Act::death) return;
-  const Kind& k = kind(m);
-  const gc::q2_mind::DyingShot shot =
-      gc::q2_mind::dying_shot(looks_like(k), m.pose.span.first, m.pose.frame);
-  if (!shot.fires) return;
-  const Attack& a = k.missile[0];
-  const Muzzle gun = muzzle_of(s, m, a, shot.n);
-  const float yaw = body(s, m).angles.y - shot.aim.right;
-  const sh::Vec3f fwd = sh::angle_vectors({-shot.aim.up, yaw, 0}).forward;
-  const sh::Vec3f to = gun.from + fwd * 8192;
-  show_flash(s, m, a, gun, to);
-  if (a.fire == Fire::bolt) {
-    fire_bolt(s, m, a, gun.from, fwd);
-    return;
-  }
-  for (int i = 0; i < (a.fire == Fire::pellets ? a.count : 1); i++)
-    fire_bullet(s, m, a, gun.from, aim_at(s, a, gun.from, to));  // the gun's own spread
+  MonsterHost h{s, m};
+  acts::dying(h, looks_like(h.kind()), m.pose.span.first, m.pose.frame);
 }
 
 // A soldier's shot on the run at first sight, frames 109 to 122 a step each: it runs at him

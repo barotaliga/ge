@@ -1,8 +1,8 @@
 // QUAKE II'S MONSTERS IN THE CLASSIC CAMPAIGN (classic remix's `cr_monsters q2`): which of the
-// Quake II's kinds the campaign runs (profiles/remix_monsters.hpp's `kQ1RunsQ2`, in its
-// order), each with the roster's numbers (games/shooters_edge/q2/defs/q2_monster_kinds.hpp) and the
-// two sounds its shots and blows make, and the strings they add after the rules' own: per kind its
-// model, sight, first pain cry, death, shot, blow and up to two more pain cries (its pain table's,
+// Quake II's kinds the campaign runs (all that play a part, q2/defs/q2_monster_parts.hpp), each
+// with the roster's numbers (games/shooters_edge/q2/defs/q2_monster_kinds.hpp) and the two sounds
+// its shots and blows make, and the strings they add after the rules' own: per kind its model,
+// sight, first pain cry, death, shot, blow and up to two more pain cries (its pain table's,
 // games/shooters_edge/q2/defs/q2_monster_pain_rules.hpp), then the missiles' models. Internal to
 // games/shooters_edge/rules.
 //
@@ -12,6 +12,7 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -19,9 +20,11 @@
 
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/profiles/remix_monsters.hpp"
+#include "shooters_edge/q2/defs/q2_gib_rules.hpp"
+#include "shooters_edge/q2/defs/q2_monster_deaths.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
+#include "shooters_edge/q2/defs/q2_monster_parts.hpp"
 #endif
 
 namespace shooters_edge::server::rules::campaign {
@@ -66,8 +69,9 @@ inline constexpr int kSqRunCount = static_cast<int>(std::size(kSqRuns));
 enum SqWord : uint8_t {
   kSqModel,
   kSqSight,
-  kSqPain,  // its first pain cry; kSqCry1 and kSqCry2 the others (the first again when none)
-  kSqDeath,
+  kSqPain,   // its first pain cry; kSqCry1 and kSqCry2 the others (the first again when none)
+  kSqDeath,  // its first death cry; kSqDeath2 the other (the first again when none)
+  kSqDeath2,
   kSqShot,
   kSqBlow,
   kSqCry1,
@@ -75,9 +79,16 @@ enum SqWord : uint8_t {
   kSqWords
 };
 inline constexpr const char* kSqShared[] = {
-    "models/objects/laser/tris.md2", "models/objects/grenade/tris.md2",
-    "models/objects/rocket/tris.md2", "models/objects/gibs/head2/tris.md2"};
-enum SqSharedWord : uint8_t { kSqLaser, kSqGrenade, kSqRocket, kSqHead };
+    "models/objects/laser/tris.md2",  "models/objects/grenade/tris.md2",
+    "models/objects/rocket/tris.md2", gc::q2_gibs::kPieceModels[0],
+    gc::q2_gibs::kPieceModels[1],     gc::q2_gibs::kPieceModels[2],
+    gc::q2_gibs::kPieceModels[3],     gc::q2_gibs::kPieceModels[4],
+    gc::q2_gibs::kPieceModels[5],     gc::q2_gibs::kTornApart};
+// The pieces a body leaves from `kSqPieces` on, in q2_gibs' order (the skull, a player's alone,
+// left out).
+enum SqSharedWord : uint8_t { kSqLaser, kSqGrenade, kSqRocket, kSqPieces, kSqTorn = 9 };
+static_assert(kSqTorn == kSqPieces + int{gc::q2_gibs::kSkull} &&
+              std::size(kSqShared) == static_cast<size_t>(kSqTorn) + 1);
 inline constexpr int kSqStringCount =
     kSqRunCount * kSqWords + static_cast<int>(std::size(kSqShared));
 
@@ -95,29 +106,43 @@ constexpr const char* sq_cry(const SqRun& r, const gc::roster::Kind& k, int n) {
   return k.pain;
 }
 
-// Kind `run`'s word `w`: its words laid out in SqWord's order.
-constexpr const char* sq_word(int run, int w) {
+// A kind's death cry number `n` (0, 1): its own, else its first, else its roster row's.
+constexpr const char* sq_last_cry(const SqRun& r, const gc::roster::Kind& k, int n) {
+  for (const int tried : {n, 0})
+    if (const char* c = gc::q2_death::cry(r.classname, tried); c != nullptr) return c;
+  return k.death;
+}
+
+// Kind `run`'s words, laid out in SqWord's order. Taken all at once where every kind's are read: a
+// word costs several searches by name, and a compiler counts the steps of a constant.
+constexpr std::array<const char*, kSqWords> sq_words(int run) {
   const SqRun& r = kSqRuns[run];
   const gc::roster::Kind& k = gc::roster::kKinds[sq_roster_of(r.classname)];
-  const char* const words[kSqWords] = {k.model, k.sight, sq_cry(r, k, 0), k.death,
-                                       r.shot,  r.blow,  sq_cry(r, k, 1), sq_cry(r, k, 2)};
-  return w >= 0 && w < kSqWords ? words[w] : r.blow;
+  return {k.model, k.sight, sq_cry(r, k, 0), sq_last_cry(r, k, 0), sq_last_cry(r, k, 1),
+          r.shot,  r.blow,  sq_cry(r, k, 1), sq_cry(r, k, 2)};
+}
+
+// Its word `w`; its blow for a word it has not.
+constexpr const char* sq_word(int run, int w) {
+  return w >= 0 && w < kSqWords ? sq_words(run)[w] : kSqRuns[run].blow;
 }
 
 constexpr bool sq_runs_agree() {
-  if (std::size(profiles::kQ1RunsQ2) != std::size(kSqRuns)) return false;
+  if (std::size(gc::kQ2MonsterParts) != std::size(kSqRuns)) return false;
   for (int i = 0; i < kSqRunCount; i++) {
-    if (profiles::kQ1RunsQ2[i] != kSqRuns[i].classname) return false;
+    if (gc::part_of(gc::kQ2MonsterParts, kSqRuns[i].classname) == gc::MonsterPart::none)
+      return false;
     if (sq_roster_of(kSqRuns[i].classname) < 0) return false;
     if (gc::q2_pain::rule_of(kSqRuns[i].classname) == nullptr) return false;  // its pains as data
     if (gc::q2_pain::cry(kSqRuns[i].classname, 3) != nullptr) return false;   // at most 3 cries
-    for (int w = 0; w < kSqWords; w++)
-      if (sq_word(i, w) == nullptr) return false;
+    if (gc::q2_death::cry(kSqRuns[i].classname, 2) != nullptr) return false;  // at most 2 deaths'
+    for (const char* word : sq_words(i))
+      if (word == nullptr) return false;
   }
   return true;
 }
 static_assert(sq_runs_agree(),
-              "each kind the campaign runs is the remix table's, in the roster, with its pains");
+              "each kind the campaign runs plays a part, is in the roster and has its pains");
 #endif  // SE_BUILT_Q2
 
 }  // namespace shooters_edge::server::rules::campaign
