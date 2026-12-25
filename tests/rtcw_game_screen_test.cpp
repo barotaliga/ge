@@ -20,7 +20,9 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/directed_music.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/rtcw/server/rtcw_lent.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"
 
@@ -159,6 +161,39 @@ TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
   Tape<cn::RtcwMpRecords> match(60);
   match.now.player.weapon = 3;
   look(match, "gfx/2d/crosshairc");
+}
+
+// Rules that tell the weapons by number (Quake II's), and a screen that asks for the bar alone
+// (Quake III Arena's), which keeps a graph of its own in the lower right.
+TEST(this_games_bar_is_drawn_over_another_games_player) {
+  Window w;
+  cl::RemixFiles remix;
+  remix.files = packs();
+  shooters_edge::profiles::RemixArms arms;
+  arms.items = "rtcw";
+  remix.arms = &arms;
+  w.screen.remix_reset(remix);
+  shooters_edge::hud::Status st;
+  st.health = 63;
+  w.list.begin(1280, 720);
+  const auto listen = [&] {
+    return w.screen.draw_listen(w.list, nullptr, w.files, remix, st, false, &w.crosshair, {}, 1,
+                                1280, 720);
+  };
+  CHECK(!listen());  // rules that tell nothing of it
+  st.lent.set = true;
+  st.lent.carried = 1U << 1;
+  st.lent.in_hand = 1;
+  st.lent.held[1] = ge::classic::lent_named(shooters_edge::server::rtcw_lent().arms, "mp40")->held;
+  CHECK(listen() && says(w.screen, "63") && crosshairs(w.screen) == 1);
+
+  st.t = 2;
+  st.health = 41;
+  CHECK(w.screen.draw_over(w.list, {.items = "rtcw", .status = &st}, 1280, 720));
+  CHECK(says(w.screen, "41") && crosshairs(w.screen) == 0);
+  CHECK(!w.screen.draw_over(w.list, {.items = "q2", .status = &st}, 1280, 720));
+  w.screen.remix_reset({});
+  CHECK(!w.screen.draw_over(w.list, {.items = "rtcw", .status = &st}, 1280, 720));
 }
 
 TEST(a_scripted_scene_is_seen_through_its_lens_between_two_bands) {

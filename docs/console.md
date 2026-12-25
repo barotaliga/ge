@@ -116,6 +116,19 @@ player's choice of the registered default over it is saved as `set <name> <value
 of the player's configs says stays saved even where the game's files set the same. `console::start`
 makes both calls itself for an order with a `keep_defaults` step.
 
+**A settings pack is defaults too** (`Cvars::defaults_from`). A pack of settings the player turned
+on is a layer over the game's own files: between the two calls the program names it
+(`cvars().defaults_from("nQuake")`) and runs its files. Its values are defaults, never the player's,
+and everything the player sets stands over them. An answer then says both defaults, and marks both
+in the list of values:
+
+```
+"r_muzzleflash" is "1" (default, nQuake default "0")
+
+  0: off (nQuake default)
+> 1: on (default)
+```
+
 **Saving one part** (`Console::save_text(SaveScope)`, `cfg.hpp`): the binds or not, and only the
 settings of the layers a filter accepts, each with the value it has there (a set-aside `own`
 definition's kept value; a `same` setting in the layer that first registered it). A series of
@@ -133,13 +146,14 @@ the game's folder, `client/cvar_layers.hpp` `game_scope`); `game` stands for the
 | `<game>:<name> <value>` | That game's own value: shown while it is loaded, the common one kept for the rest. |
 | `<game>:<name>` | Prints that game's own value, or says it has none. |
 | `unset <game>:<name>` | Takes that game's own value away; the common one shows again. |
-| `<name> <value>` typed | The common value; the loaded game's own value of it is given up. |
+| `<name> <value>` typed, or on the command line | The common value; the loaded game's own value of it is given up. A game's own spelling typed does the same. |
 | `<spelling> <value>` in a config | A game's own spelling (a synonym of its layer) read from a file is that game's own value, whatever order the file has it in; our name in the same file sets the common value under it. |
 
 So a config may say `gamma 1` for every game and `vid_gamma 0.9` for the game that spells it so,
-in either order. Only reading a file works this way (a line's `Origin` names a file); a value
-typed later is the player's and replaces the game's own. Saved, each game's own value is a
-`seta <game>:<name> <value>` line after the common ones; a split save sends the loaded game's
+in either order. Only reading a file works this way; a value typed in the console or given on the
+command line (`+gamma 1.2`), by an alias or a function it runs too, is the player's and replaces
+the game's own. Saved, each game's own value is a
+`set <game>:<name> <value>` line after the common ones; a split save sends the loaded game's
 lines to its file and the others' to the series' (`SaveScope::scopes`).
 
 **A named save is a pair.** Under a loaded game, `cfg_save <file>` writes the common values (and

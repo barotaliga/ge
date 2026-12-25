@@ -33,6 +33,12 @@ Rect somewhere(Scene& s, float lo, float hi) {
 
 void compose(Scene& s) {
   Dice& d = s.d;
+  if (d.chance(0.13f)) {
+    s.on_grid = s.on_grid || d.chance(0.9f);  // such walls are drawn a texel at a time
+    electronics(s, kTile);
+    if (d.chance(0.35f)) stains(s);
+    return;
+  }
   const float u = d.unit();
   if (u < 0.22f) {
     any_floor(s);
@@ -51,6 +57,7 @@ void compose(Scene& s) {
     clutter(s, kTile, d.whole(12, 60));
     if (d.chance(0.25f)) some_cables(s, 1, 8, 0.5f, 2.0f);
   } else if (u < 0.78f) {
+    s.on_grid = s.on_grid || d.chance(0.6f);
     machine(s);
   } else if (u < 0.86f) {
     if (d.chance(0.4f))

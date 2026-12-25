@@ -40,11 +40,11 @@ built into the library.
 | --- | --- | --- |
 | Colour | `colour.hpp` | sRGB to OKLab and back, by arithmetic alone (no transcendental) |
 | The reading | `reader.hpp`, `volume.hpp` | A texel becomes 8 x 8 points: the colour as painted and lit, the painted light, height, roughness, metal; and, a texel at a time, how likely each material is. Drawn coarse to fine: each size says what the one before left out |
-| Held to the source | `draw.hpp` | The colour is pulled back to the source as a whole, over about a texel, never texel by texel: a texel's own miss is dither or grain, and following it would bend the lines the reader has straightened |
-| Grain let go | `flow.hpp`, `dither.hpp` | What runs one way over some texels is a line; the rest is grain, short edges that each go their own way. Grain is not drawn but grown: there the drawing is softened, and what the source holds beyond it is left for the marks to take. On metal and glass what is painted is nearly all shape (`Habit::drawn`), so they keep their drawing. Neighbours that alternate by one palette step are averaged first: dither is no grain |
-| Lines redrawn | `flow.hpp`, `draw.cpp` | The reader draws an edge as soft as it is unsure of its place. The colour is smoothed along each line (four texels each way where it runs straight, less the more it bends, so a pipe comes out straight and a ring round; what stands out of its line on both sides, a nail or a joint across it, is left), pulled together across it, and each point pulled away from the mean around it, never past the source's own texels nearby, so nothing rings. Only where the light steps: where it turns, as round a pipe, it stays as drawn, or the pipe comes out in bands. The bumps are left as read: pulled with the colour they came out further from the truth (0.33 for 0.48), and smoothed along its lines they were creased where two lines meet |
-| Materials | `material.hpp` | The reading's materials and the texture's name together, a texel at a time: the name settles a doubt and does not turn a surface the reader is sure of. A red hue that holds over a place on metal is rust. A material is a row of numbers (`Habit`): how a flake breaks, how it is stretched along the fibres, how deep it lies, how rough it is, what wear does to a proud edge |
-| Marks | `marks.hpp`, `strokes.hpp` | The grain redrawn at the new size as the material makes it: flakes with ragged crisp outlines, pits, scratches, blades of grass, each with its own height |
+| Held to the source | `draw.hpp` | The colour is pulled back to the source as a whole, over about a texel, never texel by texel: a texel's own miss is dither or grain, and following it would bend the lines the reader has straightened. Only a texel far off its source, more than dither can be, is pulled back by itself: an edge drawn beside its place, or a lamp that lost its colour |
+| Grain let go | `flow.hpp`, `dither.hpp` | What runs one way over some texels is a line; the rest is grain, short edges that each go their own way. Grain is not drawn but grown: there the drawing is softened, and what the source holds beyond it is left for the marks to take. How much of it there is is read from the quietest part of a place, so the lines crossing a panel are not counted as its grain, and beside a line it is held to that amount. On metal and glass what is painted is nearly all shape (`Habit::drawn`), so they keep their drawing. Neighbours that alternate by one palette step are averaged first: dither is no grain |
+| Lines redrawn | `flow.hpp`, `draw.cpp` | The reader draws an edge as soft as it is unsure of its place. The colour is smoothed along each line (four texels each way where it runs straight, less the more it bends, so a pipe comes out straight and a ring round; what stands out of its line on both sides, a nail or a joint across it, is left). A line that is nearly upright or level is taken as exactly that, or the corners of a square lamp turn round. Where the smoothing moves a texel's mean colour it is undone: a lamp shorter than the smoothing's reach would be drawn out until it was brown. The colour is then pulled together across it, and each point is pushed away from the mean around it, never past the source's own texels nearby, so nothing rings. Only where the light steps: where it turns, as round a pipe, it stays as drawn, or the pipe comes out in bands. The bumps are left as read: pulled with the colour they came out further from the truth (0.33 for 0.48), and smoothed along its lines they were creased where two lines meet |
+| Materials | `material.hpp` | The reading's materials and the texture's name together, a texel at a time: the name settles a doubt and does not turn a surface the reader is sure of. A red hue that holds over a place on metal is rust, unless it is purer than rust can be: that is a lamp, a button or a painted cross, drawn clean with no grain and its outline kept. A material is a row of numbers (`Habit`): how a flake breaks, how it is stretched along the fibres, how deep it lies, how rough it is, what wear does to a proud edge |
+| Marks | `marks.hpp`, `strokes.hpp` | The grain redrawn at the new size as the material makes it: flakes with ragged crisp outlines, pits, scratches, blades of grass, each with its own height. None is given a hue the source has nowhere near it, so no chips of the opposite colour hang round a lamp |
 | The maps | `draw.hpp`, `maps.hpp`, `picture.hpp` | Normals and occlusion from the height; roughness and metal; `Grown::proof` says how far the colour, shrunk back, is from its source |
 
 **It repeats.** Every filter, search and noise wraps, the picture is laid out as often as the network's
@@ -102,6 +102,8 @@ GE_GOLDEN_WRITE=1 build/debug/tests/tests_blueprint --file=blueprint_grow_test  
   while the bumps improved, and at 5e-4 and below it falls within minutes: the network has no
   normalisation, so a high rate shakes the colour more than it teaches it.
 - A new kind of surface the reader should know is a new motif in the painter, then a new run.
+  What such things have in common goes with it: walls of electronics were drawn a texel at a time, so
+  the painter lays theirs on the texels nine times in ten, and the reader can be sure of an edge.
 
 ## The labs
 
@@ -111,13 +113,17 @@ GE_GOLDEN_WRITE=1 build/debug/tests/tests_blueprint --file=blueprint_grow_test  
 
 The library's recipes are another painter's work than the one the reader learnt from, so the number is a
 fair exam. `tests/blueprint_grow_test.cpp` holds the bytes (`tests/golden/blueprint_grow.txt`) and the
-promises: joints sink, rivets stand out, the dither goes, tiling stays, the colour shrinks back.
+promises: joints sink, rivets stand out, the dither goes, small lamps keep their colour, a button
+leaves no chips round it, tiling stays, the colour shrinks back.
 
 ## Limits
 
 - Lettering that cannot be read in the source cannot be read in the result.
 - A faint mark one texel wide against a strong grain (a nail in a plank, the joint of two boards) can
   be taken for grain and fade.
+- Crowded machinery (gauges, keys and lamps a texel or two wide, side by side) comes out soft in the
+  middle, and a small square may bow: the reader has seen too little of it. That needs motifs in the
+  painter and a new run, not another rule.
 - It costs time: a texture of 256 x 256 grown 4 times takes about 7 seconds of one core and 280 MB,
   one of 64 x 64 under a second. The time goes with the texels, nearly all of it in the reader. It is
   work for a cache made once, not for a map's load.

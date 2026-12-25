@@ -241,6 +241,7 @@ namespace shooters_edge::server::rules::campaign {
   X(ghoul_hurt, "ghoul_hurt")                         \
   X(ghoul_pain, "ghoul_pain")                         \
   X(ghoul_die, "ghoul_die")                           \
+  X(ghoul_hangs, "ghoul_hangs")                       \
   X(monster_zombie, "monster_zombie")                 \
   X(wizard_spit, "wizard_spit")                       \
   X(wizard_missile, "wizard_missile")                 \

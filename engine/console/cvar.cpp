@@ -544,7 +544,7 @@ void mark_archived(Cvar& c, uint32_t extra) {
 SetResult Cvars::set(std::string_view name, std::string_view value, Source source, bool create,
                      uint32_t extra_flags) {
   if (std::string scope, base; split_scoped(name, scope, base))
-    return set_scoped(scope, base, value, source);
+    return set_scoped(scope, base, value, source, !(config_ && (extra_flags & kArchive) != 0));
   if (!valid_name(name)) return SetResult::bad_name;
   Cvar* c = find(name);
   std::string word;
@@ -649,6 +649,7 @@ SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
   if ((c.flags & kLatch) != 0 && source != Source::code) {
     mark_said(c, value);
     c.below = std::string(value);
+    settle_scopes(c, value, source);
     if (value == c.value) {
       c.has_latched = false;
       c.latched.clear();
@@ -662,11 +663,7 @@ SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
   store(c, value);
   if (source != Source::code && !c.lock) mark_said(c, c.value);
   c.below = c.value;
-  if (!c.scoped.empty() && !applying_) {
-    // Typed: the common value, and the loaded scope's own given up for it (SCOPES).
-    if (!config_ && source == Source::local) c.scoped.erase(scope_);
-    if (c.scoped.count(scope_) == 0) c.common = c.value;
-  }
+  settle_scopes(c, c.value, source);
   // sv_cheats turned off: every cheat goes back to its default, so none outlives the permission.
   if (&c == sv_cheats_ && !c.on()) reset_cheats();
   if (!kept.empty()) return SetResult::locked;  // kept inside a lock's range: its words say so

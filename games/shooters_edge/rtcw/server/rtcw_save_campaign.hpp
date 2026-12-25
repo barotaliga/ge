@@ -63,10 +63,10 @@ RTCW_SAVED(RtcwPain, free_at, sum, sum_at);
 RTCW_SAVED(RtcwActing, clip_until, clip, view_until, view_held_until, view, pain);
 RTCW_SAVED(RtcwOwnMove, move, struck, act, landed);
 RTCW_SAVED(RtcwCry, next_at, due);
-RTCW_SAVED(RtcwGuestNow, aim, guest, attack, began_at, loop_at, loops, shots, shots_all,
-           recovers_at, asked_at, ready_at, feels_at, flinched_at, flinches_till, flinch_first,
-           flinch_last, falls, gait, aimed, landed, leapt);
-RTCW_SAVED(RtcwGuestShot, slot, attack, aim);
+RTCW_SAVED(RtcwGuestNow, attack, burst_frame, loops, aimed, struck, leapt, fire_at, burst_until,
+           busy_until, attack_finished, aim_at, guest, thought_at, asked_at, feels_at, strides,
+           run_first, run_last, run_frame, held, posed_at, falls, bursts, fell_by, gait);
+RTCW_SAVED(RtcwGuestShot, what, slot, attack, damage, reach, from, way);
 RTCW_SAVED(RtcwMarks, unharmed, not_target, steady, zooming, routed, parachute);
 RTCW_SAVED(RtcwCompany, leader, asked_at);
 RTCW_SAVED(RtcwDoorway, marker, door, asked_at, resume);

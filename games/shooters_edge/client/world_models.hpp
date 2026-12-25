@@ -144,7 +144,8 @@ struct Placed {
   bool bolt = false;       // a Quake II blaster's bolt (its trail bit): InPlace::full_lit_once
   bool no_shadow = false;  // Quake II's render bit: it casts no ground shadow (model_shadow.hpp)
   bool hung = false;       // a lamp of the room itself (hung_lamps.hpp): lit, and shades nothing
-  float glow = 1;          // how strongly its glowing texels shine (a hung lamp's glass)
+  float hung_on[3] = {0, 1, 0};  // hung: the way its ceiling or wall faces, engine axes
+  float glow = 1;                // how strongly its glowing texels shine (a hung lamp's glass)
   // Seen through infra-red goggles: its skin times pure red, no light of the room, no glow.
   bool infra_red = false;
   // The player's own body seen from his eyes (v_body, own_body.hpp): drawn only below `cut_y`

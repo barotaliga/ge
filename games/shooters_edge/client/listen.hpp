@@ -372,8 +372,9 @@ struct Listen {
   // to date during a map), and what its settings were before a line given during a map set them.
   std::vector<std::string> remix_on;
   std::map<std::string, std::string> before_remix;
-  std::shared_ptr<LoadedMap> map;    // the map playing (a match's is the server's too)
-  sv::RulesRunner* rules = nullptr;  // the rules playing: the match server's, or the campaign's
+  std::vector<std::string> remix_moves;  // the campaign's next map: what is worn no more put back
+  std::shared_ptr<LoadedMap> map;        // the map playing (a match's is the server's too)
+  sv::RulesRunner* rules = nullptr;      // the rules playing: the match server's, or the campaign's
   // The next game's rules made aside for their settings (`listen_settings`): the game they are
   // of and the lines run on them.
   sv::RulesRunner ahead;

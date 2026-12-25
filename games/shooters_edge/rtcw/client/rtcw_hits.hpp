@@ -89,6 +89,7 @@ struct RtcwSceneHit {
   // Of what breaks. A breakable's stuff: wood, glass, metal, flesh, brick, rock, fabric; shards':
   // glass, wood, metal, ceramic.
   int32_t stuff = 0, mass = 0, count = 0;
+  int32_t hard = 0;      // how hard a guest monster was blown apart (rtcw_guest_gibs.hpp)
   int32_t wears = -1;    // the brush model whose picture its bits wear, -1: their own
   int32_t shows = 0;     // an effect's words: 1 fire, 2 a blast, 4 smoke, 8 rubble, 64 chips
   bool light = false;    // all of it falls slowly
@@ -110,6 +111,7 @@ struct RtcwHitBody {
   };
   int32_t look = 0;  // the figure's row
   int32_t character = 0;
+  int32_t guest = 0;  // the older game's monster it stands as (rtcw_worn_casts.hpp)
   bool own = false, large = false;
   bool hat = false, bare = false;  // it came with one, and has lost it
   bool torn = false;               // it lies about in its own limbs: no pieces are thrown for it
@@ -215,6 +217,7 @@ struct RtcwHits {
   // A piece of a body: a model that flies, turning, and lies where it falls.
   struct Piece {
     int32_t look = 0, piece = 0;     // which figure's, and which of its pieces or kRtcwHatPiece
+    int32_t guest = 0;               // not 0: `piece` is one of this guest's
     int32_t model = -1, wears = -1;  // debris: a row of kRtcwDebrisModels, and whose picture
     ge::gen3::Path path;
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second

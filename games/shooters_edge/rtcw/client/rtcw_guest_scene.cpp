@@ -29,7 +29,9 @@ int32_t rtcw_told_guest(const gc::RtcwEntityState& s) {
 void rtcw_guest_line(const gc::RtcwEntityState& s, std::vector<RtcwGuestLine>* out) {
   if (s.type != kEventTypes + gc::kRtcwEventGuestLine) return;
   RtcwGuestLine& l = out->emplace_back();
-  l.bolt = s.frame != 0;
+  l.entity = s.number;
+  l.owner = s.other_entity;
+  l.strand = s.frame;
   std::copy_n(s.origin2, 3, l.from.begin());
   std::copy_n(s.pos.base, 3, l.to.begin());
 }
@@ -65,10 +67,13 @@ void RtcwGuestPaces::forget(int32_t now_ms) {
 void rtcw_lay_guest_lines(RtcwWornLines& lines, const std::vector<RtcwGuestLine>& told,
                           int32_t now_ms) {
   for (const RtcwGuestLine& l : told) {
-    const bool laid = std::ranges::any_of(lines.streaks, [&l](const RtcwWornLines::Streak& s) {
-      return s.from == l.from && s.to == l.to;
-    });
-    if (!laid) lines.streaks.push_back({l.from, l.to, now_ms, l.bolt});
+    if (l.strand == 0) continue;
+    const auto same = [&l](const RtcwWornLines::Strand& s) { return s.owner == l.owner; };
+    const auto last = std::ranges::find_if(lines.strands, same);
+    if (last == lines.strands.end())
+      lines.strands.push_back({l.owner, l.strand, l.entity, l.from, l.to, now_ms});
+    else if (last->entity != l.entity || last->from != l.from || last->to != l.to)
+      *last = {l.owner, l.strand, l.entity, l.from, l.to, now_ms};
   }
 }
 

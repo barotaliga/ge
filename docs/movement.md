@@ -241,6 +241,30 @@ trips replayed by the pilot's ways on the same map from his start and speed: wal
 hop with human hands, the ideal hop; a trip his time beats the bots' by a quarter is flagged as a
 trick or a shortcut the graph lacks).
 
+### The way out of a teleporter (`pm_teleporthold`)
+
+Where another teleporter's mouth stands close behind an exit (dm4, dm5 and dm6 all have such
+pairs), QuakeWorld lets a player hold backward and go round and round, and whoever else comes
+through is telefragged or telefrags him. Quake's own move ignored walking backward for 0.7 s after a teleport;
+QuakeWorld's, which runs on the client, lost that rule. Our own Quake rules bring it back:
+for `pm_teleporthold` seconds (0..2, 0.7) the part of the wish that points back against the way
+the player was thrown is taken out of his commands (`genres/shooter/teleport_hold.hpp`). It is
+measured along the way out, so turning round and running forward is held too; sideways, forward,
+the jump and the view stay his. `pm_teleporthold 0` is QuakeWorld as it was made.
+
+The server filters what it runs and tells clients the time in the server info; our client filters
+its own commands with the same function before it predicts and sends them, so it is never
+corrected. Another client feels a small pull only while it steers back inside that time. A mod's
+own program (a `progs.dat` or a compiled module) starts at 0, its own ways kept, and its server's
+owner may set it. The original move (`sv_playermove original`) keeps its own rule, backward
+only. It is a rule of play, so the look's settings (`r_quality`, `vid_classic`) do not touch it.
+Held by `tests/shooter_teleport_hold_test.cpp` and `tests/shooters_edge_remote_play_test.cpp`; the
+`se-teleport` lab with a real map counts the times through: holding backward for 10 s on dm4, dm5
+and dm6, 28 to 35 at 0 and 8 or 9 at 0.7, his body on one of the exits all of the time at 0 and a
+quarter of it at 0.7.
+
+A telefrag, by arriving or spawning, takes a player whose box the newcomer's meets.
+
 ## Moving ground and pushes
 
 What moves a body from outside its own step (`push.hpp`), and the order a game runs it in:

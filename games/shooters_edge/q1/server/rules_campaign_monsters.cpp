@@ -414,11 +414,34 @@ void ghoul_die(A& q) {
   monster_die(q);
 }
 
+// Hung on a wall (q1_mind::kHanging): the next of its frames, for as long as it hangs there.
+void ghoul_hangs(A& q) {
+  constexpr q1_mind::Hanging h = q1_mind::kHanging;
+  const int32_t me = q.self();
+  const int at = static_cast<int>(q.f(me, f_anim_step)) % h.frames;
+  q.set_f(me, f_anim_step, static_cast<float>(at + 1));
+  q.set_f(me, q.L.f.frame, static_cast<float>(h.first_frame + at));
+  think_again(q, fn_ghoul_hangs);
+  const float draw = q.random();
+  if (at > 0)
+    q.set_f(me, q.L.f.nextthink, q.time() + static_cast<float>(h.step_s + (draw * h.longer_s)));
+  else if (draw < static_cast<float>(h.groans))
+    q.sound(me, kChanVoice, q.s(st("zombie/idle_w2.wav")), 1, kAttnStatic);
+}
+
 void monster_zombie(A& q) {
   if (no_monsters_here(q)) return;
   const gc::Q1MonsterKind& k = *gc::q1_monster("monster_zombie");
   q1_kind_begin(q, k);
   const int32_t me = q.self();
+  if (q1_mind::hangs(k.classname, static_cast<int>(q.f(me, q.L.f.spawnflags)))) {
+    q.set_f(me, q.L.f.solid, kSolidSlidebox);
+    q.set_f(me, q.L.f.movetype, kMovetypeNone);
+    q.setmodel(me, q.s(st(k.model)));
+    q.setsize(me, {k.mins[0], k.mins[1], k.mins[2]}, {k.maxs[0], k.maxs[1], k.maxs[2]});
+    ghoul_hangs(q);
+    return;
+  }
   q.set_i(me, f_th_missile, q.fn(fn_ghoul_missile));
   q.set_i(me, f_th_pain, q.fn(fn_ghoul_pain));
   q.set_i(me, f_th_die, q.fn(fn_ghoul_die));
