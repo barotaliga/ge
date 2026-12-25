@@ -317,14 +317,18 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
 void Console::append(std::string_view text, Source source, const Origin& where) {
   // UNDO: a line typed (or a host's `execute`) is a step; a file's, the command line's and the
   // server's are not.
-  const bool step = source == Source::local && (where.file.empty() || where.file == "console");
+  const bool here = where.file.empty() || where.file == "console";
+  const bool step = source == Source::local && here;
+  const bool typed = here || where.file == kCommandLine;
   if (step) ++last_step_;
   const std::string kept =
       where.file.empty() ? std::string(text) : without_gone_settings(text, where);
   for (Line& l : split_commands(kept)) {
     Origin o = where;
     if (!o.file.empty()) o.line = where.line + l.line - 1;
-    Entry e{std::move(l.text), source, std::move(o), 0, {}, false, 0, {}};
+    // A file's line is a config's; one typed or on the command line is the player's hand.
+    const bool config = !typed && !where.file.empty();
+    Entry e{std::move(l.text), source, std::move(o), 0, {}, false, 0, {}, config};
     if (step) {
       e.step = last_step_;
       e.line = std::string(text);
@@ -336,11 +340,14 @@ void Console::append(std::string_view text, Source source, const Origin& where) 
 void Console::queue_front(std::string_view text, Source source, const Origin& where, int depth,
                           const std::string& via, bool keep_lines) {
   std::vector<Line> lines = split_commands(text);
+  // A file's own lines are a config's. What an alias, a function or an `if` runs is what the line
+  // that ran it is, wherever the body was written.
+  const bool config = keep_lines || (cvars_.reading_config() && !where.file.empty());
   for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
     Origin o = where;
     if (keep_lines) o.line = it->line;
     buffer_.push_front({std::move(it->text), source, std::move(o), depth, via, held_by_team(),
-                        current_step_, current_line_});
+                        current_step_, current_line_, config});
   }
 }
 
@@ -373,11 +380,8 @@ int Console::run() {
     }
     Entry e = std::move(buffer_.front());
     buffer_.pop_front();
-    // A line from a file is a config's (cvar.hpp § SCOPES: a game's spelling scopes its value).
-    cvars_.set_reading_config(!e.where.file.empty());
     if (e.step != open_id_) open_step(e);
-    dispatch(e);
-    cvars_.set_reading_config(false);
+    run_entry(e);
     ++n;
   }
   if (open_id_ != 0 && (buffer_.empty() || buffer_.front().step != open_id_)) close_step();
@@ -389,6 +393,16 @@ int Console::run() {
     print(wait_why_);
   }
   return n;
+}
+
+void Console::run_entry(Entry& e) {
+  const bool config = cvars_.reading_config();
+  const bool said = cvars_.noting_said();
+  cvars_.set_reading_config(e.config);
+  cvars_.set_noting_said(e.config || !e.where.file.empty());
+  dispatch(e);
+  cvars_.set_reading_config(config);
+  cvars_.set_noting_said(said);
 }
 
 void Console::past_sleep(const std::function<void()>& work) {
