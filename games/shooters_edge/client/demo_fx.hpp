@@ -51,6 +51,12 @@ struct DemoFx {
   // The scene's time each flying shot was last seen (a game's missiles, for the stretch each
   // flew since: its bubbles under water).
   std::unordered_map<int32_t, int32_t> game_flown;
+  // Each worn bolt in flight: when it was last seen on the scene's clock, and whether it streaks.
+  struct GameBolt {
+    int32_t seen_ms = 0;
+    bool streak = false;
+  };
+  std::unordered_map<int32_t, GameBolt> game_bolts;
   // A game whose players are its own figures, not entities (ClientModule::effects_frame): each one
   // this frame (`entity` 1 up) and the viewer's own (0: none), and the warps its own events began
   // this frame (a player's arrival or departure where the game says, never one read off where
@@ -66,6 +72,9 @@ struct DemoFx {
   std::vector<Warp> game_warps;  // `t0` unset: they begin on the frame that takes them
   int game_own = 0;
   bool game_figures_on = false;
+  // The game whose weapons the frame's players wear and whose effects those are ("q1", "q2");
+  // empty: the game's own.
+  std::string_view game_wear;
   bool draw_own = false;  // the tracked player's figure drawn too (cam_thirdperson)
   float own_alpha = 1;    // the share of that figure shown (cam_chase's fade near a wall)
   OwnBodyCut body{};      // his own body seen from his eyes (v_body), drawn cut at the neck

@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/image.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -59,10 +60,10 @@ struct Q3WornSet {
 // `q3_read_thing` reads it, one of the first two families as one surface drawn with its picture
 // `skin` (the first when it has fewer), or the picture file `picture` where it names none; a
 // folder's name (ending in a slash) as its figure on bones baked in the skin `picture`
-// (classic/figure_bones.hpp). False:
-// no such file, or nothing to draw it with.
+// (classic/figure_bones.hpp). `painted`: given the picture a file of the first two families is
+// drawn with. False: no such file, or nothing to draw it with.
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin = 0,
-                       const std::string& picture = {});
+                       const std::string& picture = {}, ge::assets::Image* painted = nullptr);
 
 // Every wear this build knows whose models the read's files hold (another game's install is in
 // them while the remix is on), each slot read as far as they go.

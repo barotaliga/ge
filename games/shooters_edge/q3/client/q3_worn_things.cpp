@@ -221,7 +221,7 @@ std::string_view own_missile(std::string_view name) {
 }  // namespace
 
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin,
-                       const std::string& picture_file) {
+                       const std::string& picture_file, ge::assets::Image* painted) {
   if (name.empty() || name == "-") return false;
   if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
   if (name.ends_with('/')) {  // a figure's folder: its body on bones, in the skin `picture_file`
@@ -251,6 +251,7 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
   one_surface(r, std::move(m),
               name.substr(0, name.rfind('.')) + "_skin" + (skin > 0 ? std::to_string(skin) : ""),
               picture, out);
+  if (painted != nullptr) *painted = std::move(picture);
   return true;
 }
 

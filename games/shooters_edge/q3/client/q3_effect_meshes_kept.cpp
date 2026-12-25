@@ -158,7 +158,8 @@ void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) 
 void Q3EffectMeshes::plasma_sparks(const Q3Scene& scene) {
   if (on_.old_plasma || on_.no_trails || shared_.trails || materials_.rings < 0) return;
   for (const Q3SceneShot& shot : scene.shots) {
-    if (shot.weapon != gc::kQ3PlasmaGun || shot.resting) continue;
+    if (shot.weapon != gc::kQ3PlasmaGun || shot.resting || q3_worn_fx(scene.wear, shot.weapon))
+      continue;
     const float here[3] = {shot.origin.x, shot.origin.y, shot.origin.z};
     const bool wet = world_ != nullptr && (world_->contents(here) & gc::kQ3Water) != 0;
     const Q3Mote spark =
@@ -225,7 +226,7 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
     for (const Trail& t : kTrails) {
       if (t.weapon == shot.weapon) trail = &t;
     }
-    if (trail == nullptr ||
+    if (trail == nullptr || q3_worn_fx(scene.wear, shot.weapon) ||
         (shared_.trails && (q3_shared_shot(shot.weapon) || q3_shared_trail(shot.weapon))))
       continue;
     const auto seen = trail_ms_.find(shot.entity);
@@ -287,9 +288,10 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     const Q3SceneEffect& e = scene.effects[i];
     if (starts_[i] == 0) continue;
     if (e.from_muzzle) wet_bubbles(e.to, e.at);
-    if (e.kind == Q3EffectKind::rail) rail_rings(e);
-    if (e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3RocketLauncher && !on_.old_rocket &&
-        !shared_.explosions && materials_.film[0] >= 0) {
+    const bool worn = q3_worn_fx(scene.wear, e.weapon);  // drawn as its own game's elsewhere
+    if (e.kind == Q3EffectKind::rail && !worn) rail_rings(e);
+    if (!worn && e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3RocketLauncher &&
+        !on_.old_rocket && !shared_.explosions && materials_.film[0] >= 0) {
       Kept film;
       film.film = true;
       film.film_roll = float(int32_t(chance(e.at, now_ms_) % 359u) - 179);
@@ -351,13 +353,17 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
     const Vec3f carry{fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]};
     const Q3Shells thrown = q3_shells_thrown(fig.weapon, fig.origin, view, now_ms_, on_.shells_ms,
                                              wet, chance(fig.origin, now_ms_), carry);
-    // The shared spent cases throw them in their place (r_shells).
-    for (uint32_t n = 0; n < (shared_.shells ? 0 : thrown.count); ++n) {
+    // The shared spent cases throw them in their place (r_shells); another game's worn weapon
+    // throws none, as in its own game.
+    const bool none = shared_.shells || q3_worn_fx(scene.wear, fig.weapon);
+    for (uint32_t n = 0; n < (none ? 0 : thrown.count); ++n) {
       if (shells_.size() >= kShellRoom) shells_.erase(shells_.begin());
       shells_.push_back(thrown.shells[n]);
     }
     // The shotgun's smoke hangs ahead of its muzzle, in air alone.
-    if (fig.weapon != gc::kQ3Shotgun || materials_.muzzle_smoke < 0) continue;
+    if (fig.weapon != gc::kQ3Shotgun || materials_.muzzle_smoke < 0 ||
+        q3_worn_fx(scene.wear, fig.weapon))
+      continue;
     const Vec3f ahead = ge::shooter::angle_vectors(view).forward;
     const auto told = muzzles_.find(fig.client);
     const Vec3f from =
