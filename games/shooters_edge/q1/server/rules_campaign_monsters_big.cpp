@@ -17,6 +17,7 @@ namespace shooters_edge::server::rules::campaign {
 
 namespace gc = ge::classic;
 using gc::q1_acts::Slot;
+using Do = q1_mind::Choice::Do;
 
 namespace {
 
@@ -57,28 +58,14 @@ void demon_leap(A& q) {
   demon_leap_step(q);
 }
 
-// The leaper's own decision: the claws in melee range; the leap from 100 to 350 units off, the
-// enemy not far above or below, at most every 2 s.
-bool demon_decides(A& q) {
-  const int32_t me = q.self();
-  const bool melee = range_to(q, enemy(q)) == kRangeMelee;
-  const bool seen = can_see(q, enemy(q));  // asked either way
-  if (melee & seen) {
-    q.set_f(me, f_attack_state, kAsMelee);
-    return true;
-  }
-  const Vec3 delta = enemy_origin(q) - q.v(me, q.L.f.origin);
-  if (!q1_mind::leaps(q1_mind::kFiendLeap, q.fabs(delta.z), q.vlen(delta))) return false;
-  if (q.time() < q.f(me, f_attack_finished)) return false;
-  if (!can_see(q, enemy(q))) return false;
-  q.set_f(me, f_attack_finished, q.time() + q1_mind::kFiendLeap.refire);
-  demon_leap(q);
-  return true;
-}
-
 }  // namespace
 
-void demon_check(A& q) { q.ret_f(demon_decides(q) ? 1.0f : 0.0f); }
+// The leaper's own decision: the claws, or the leap.
+void demon_check(A& q) {
+  const q1_mind::Choice c = monster_chooses(q, q1_mind::Test::fiend);
+  if (c.act == Do::leap) demon_leap(q);
+  q.ret_f(c.act != Do::none ? 1.0f : 0.0f);
+}
 
 void demon_flinch(A& q) { flinch(q, fn_demon_flinch, q1_mind::pain_of("monster_demon1").frames); }
 
@@ -290,11 +277,8 @@ void tarbaby_jump(A& q) {
 
 // The spawn's own decision: a jump whenever its enemy is near and seen.
 void tarbaby_check(A& q) {
-  bool yes = false;
-  if (range_to(q, enemy(q)) <= kRangeNear && can_see(q, enemy(q))) {
-    tarbaby_jump(q);
-    yes = true;
-  }
+  const bool yes = monster_chooses(q, q1_mind::Test::spawn).act == Do::leap;
+  if (yes) tarbaby_jump(q);
   q.ret_f(yes ? 1.0f : 0.0f);
 }
 
@@ -341,34 +325,16 @@ void hknight_missile(A& q) {
   hknight_cast(q);
 }
 
-namespace {
-
-// Its own decision: the sword in reach, the charge from 80 to 250 units, else the bolts.
-bool hknight_decides(A& q) {
-  const int32_t me = q.self();
-  if (!can_see(q, enemy(q))) return false;
-  const float d = enemy_distance(q);
-  if (d <= q1_mind::kKnightReach) {
-    q.set_f(me, f_attack_state, kAsMelee);
-    return true;
-  }
-  if (q.time() < q.f(me, f_attack_finished)) return false;
-  const bool near = d <= q1_mind::kChargeReach;
-  const bool level =  // asked either way
-      q.fabs(enemy_origin(q).z - q.v(me, q.L.f.origin).z) <= q1_mind::kChargeRise;
-  if (near & level) {
-    q.set_f(me, f_attack_finished, q.time() + q1_mind::kChargeRefire);
+// Its own decision: the sword in reach, the charge, else the bolts.
+void hknight_check(A& q) {
+  const q1_mind::Choice c = monster_chooses(q, q1_mind::Test::death_knight);
+  if (c.act == Do::charge) {
     face_enemy(q);
     anim_begin(q, q.v(q.self(), f_fr_leap));
     hknight_charge(q);
-    return true;
   }
-  return check_attack(q);
+  q.ret_f(c.act != Do::none ? 1.0f : 0.0f);
 }
-
-}  // namespace
-
-void hknight_check(A& q) { q.ret_f(hknight_decides(q) ? 1.0f : 0.0f); }
 
 void hknight_flinch(A& q) {
   flinch(q, fn_hknight_flinch, q1_mind::pain_of("monster_hell_knight").frames);

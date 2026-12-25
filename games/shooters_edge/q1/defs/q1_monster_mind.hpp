@@ -16,8 +16,8 @@
 //   between), the fiend 100 to 350 within 64 (2 s); the knight only strikes, within 80; the death
 //   knight strikes within 80 and charges within 250 on his level (within 20, 2 s between), else
 //   the usual test; the spawn jumps at a foe it sees near; the scrag hunts straight or slides
-//   square to him and fires by its own chances (0.9, 0.6, 0.2), a flat 2 s apart. So far only
-//   Quake II's rules run the scrag's test; the campaign's scrag keeps the usual one.
+//   square to him and fires by its own chances (0.9, 0.6, 0.2), a flat 2 s apart. `choose` is the
+//   one place that picks between them: each game's rules only answer its questions and act on it.
 // - **Hurt by another monster**: it turns on one of another kind (a rifleman on its own too).
 // - **Pain**: each kind its wait (most 1 s, the brute 1.5, the shambler 2, the vore 3) and its
 //   flinch, both rows of the roster (q1_monster_kinds.hpp); a scrag flinches only when 70 × a
@@ -27,7 +27,7 @@
 // ge:summary Quake's monsters' decisions as any rules run them: ranges, sight, attacks, leaps
 // ge:keywords q1 monster-mind monster-ai cr_monsters remix real-ai check-attack attack-chance
 // ge:keywords sight in-front infighting dog-leap fiend-leap knight-charge q1_check_attack pain
-// ge:keywords zombie knockdown gets-up ghoul
+// ge:keywords choose choice which-attack zombie knockdown gets-up ghoul
 // ge:keywords pain-wait flinch shambler-shrug scrag-slide flyer slide strafe scrag_check
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_q1_monster_mind_test.cpp
@@ -141,6 +141,55 @@ ScragTurn scrag_check(Range r, bool clear, Roll&& roll) {
 constexpr Mode scrag_after_spit(Range r, bool seen) {
   return seen && r <= Range::near ? Mode::slide : Mode::straight;
 }
+// WHICH ATTACK IT TAKES THIS FRAME, every kind's test in one place. The game's rules answer `h`:
+//   range() (eye to eye), dist() and rise() (origin to origin; rise either way), ready() (its wait
+//   spent), sees() (nothing solid between their eyes), clear(surface) (a shot from eye to eye meets
+//   him first; `surface`: one that crosses a water's surface does not count), has_melee(),
+//   has_missile() and roll() (0 to 1; drawn only when it may fire).
+// Then they do as told: `wait` >= 0 is how long before its next (s), `mode` a scrag's new course.
+struct Choice {
+  enum class Do : uint8_t { none, blow, leap, charge, missile } act = Do::none;
+  float wait = -1;
+  Mode mode = Mode::keep;
+};
+template <class Host>
+Choice choose(Test test, Host&& h) {
+  using Do = Choice::Do;
+  switch (test) {
+    case Test::hound:
+    case Test::fiend: {
+      const bool hound = test == Test::hound;
+      if (h.range() == Range::melee && (hound ? h.clear(false) : h.sees())) return {Do::blow};
+      const Leap& l = hound ? kHoundLeap : kFiendLeap;
+      if (!leaps(l, h.rise(), h.dist()) || !h.ready() || !h.sees()) return {};
+      return {Do::leap, l.refire};
+    }
+    case Test::knight:
+      return {h.dist() <= kKnightReach && h.sees() ? Do::blow : Do::none};
+    case Test::death_knight:
+      if (!h.sees()) return {};
+      if (h.dist() <= kKnightReach) return {Do::blow};
+      if (!h.ready()) return {};
+      if (h.dist() <= kChargeReach && h.rise() <= kChargeRise) return {Do::charge, kChargeRefire};
+      break;
+    case Test::spawn:
+      return {h.range() <= Range::near && h.sees() ? Do::leap : Do::none};
+    case Test::scrag: {
+      if (!h.sees() || !h.ready()) return {};
+      const ScragTurn t = scrag_check(h.range(), h.clear(true), [&] { return h.roll(); });
+      return {t.attack ? Do::missile : Do::none, -1, t.mode};
+    }
+    case Test::usual:
+      break;
+  }
+  if (!h.clear(true)) return {};
+  const Shot shot{h.range(), h.has_melee(), h.has_missile(), h.ready()};
+  const Act act = check_attack(shot, [&] { return h.roll(); });
+  if (act == Act::melee) return {Do::blow};
+  if (act == Act::missile) return {Do::missile, kRefire * h.roll()};
+  return {};
+}
+
 inline constexpr float kScragWait = 2;   // s after its spit, none at the hardest skill
 inline constexpr float kScragSlide = 8;  // a slide's step a frame
 // A scrag flinches only when 70 × a draw is no more than the blow (taken for a scrag only).

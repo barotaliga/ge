@@ -19,6 +19,7 @@ namespace shooters_edge::server::rules::campaign {
 
 namespace gc = ge::classic;
 using gc::q1_acts::Slot;
+using Do = q1_mind::Choice::Do;
 
 namespace {
 
@@ -194,31 +195,14 @@ void dog_leap(A& q) {
   dog_leap_step(q);
 }
 
-// The hound's own decision: the bite in melee range; the leap from 80 to 150 units off, the enemy
-// not far above or below.
-bool dog_decides(A& q) {
-  const int32_t me = q.self();
-  if (range_to(q, q.i(me, q.L.f.enemy)) == kRangeMelee) {
-    const int32_t enemy = q.i(me, q.L.f.enemy);
-    q.traceline(q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs),
-                q.v(enemy, q.L.f.origin) + q.v(enemy, q.L.f.view_ofs), 0, me);
-    if (q.gi(q.L.g.trace_ent) == q.i(me, q.L.f.enemy)) {
-      q.set_f(me, f_attack_state, kAsMelee);
-      return true;
-    }
-  }
-  const Vec3 delta = enemy_origin(q) - q.v(me, q.L.f.origin);
-  if (!q1_mind::leaps(q1_mind::kHoundLeap, q.fabs(delta.z), q.vlen(delta))) return false;
-  if (q.time() < q.f(me, f_attack_finished)) return false;
-  if (!can_see(q, q.i(me, q.L.f.enemy))) return false;
-  q.set_f(me, f_attack_finished, q.time() + q1_mind::kHoundLeap.refire);
-  dog_leap(q);
-  return true;
-}
-
 }  // namespace
 
-void dog_check(A& q) { q.ret_f(dog_decides(q) ? 1.0f : 0.0f); }
+// The hound's own decision: the bite, or the leap.
+void dog_check(A& q) {
+  const q1_mind::Choice c = monster_chooses(q, q1_mind::Test::hound);
+  if (c.act == Do::leap) dog_leap(q);
+  q.ret_f(c.act != Do::none ? 1.0f : 0.0f);
+}
 
 void dog_flinch(A& q) { flinch(q, fn_dog_flinch, q1_mind::pain_of("monster_dog").frames); }
 
@@ -256,12 +240,7 @@ void knight_melee(A& q) {
 
 // The swordsman's own decision: the swing once the enemy is within 80 units and seen.
 void knight_check(A& q) {
-  bool yes = false;
-  if (enemy_distance(q) <= q1_mind::kKnightReach && can_see(q, q.i(q.self(), q.L.f.enemy))) {
-    q.set_f(q.self(), f_attack_state, kAsMelee);
-    yes = true;
-  }
-  q.ret_f(yes ? 1.0f : 0.0f);
+  q.ret_f(monster_chooses(q, q1_mind::Test::knight).act != Do::none ? 1.0f : 0.0f);
 }
 
 void knight_flinch(A& q) { flinch(q, fn_knight_flinch, q1_mind::pain_of("monster_knight").frames); }
@@ -449,7 +428,7 @@ void monster_zombie(A& q) {
   q.set_i(q.self(), f_th_hurt, q.fn(fn_ghoul_hurt));
 }
 
-// THE FLYER (monster_wizard): 80 health, its own test (q1_mind::scrag_check), hunting straight on
+// THE FLYER (monster_wizard): 80 health, its own test (q1_mind::choose), hunting straight on
 // its fly frames or sliding square to him on its hover frames. Its spit: 10 frames, two spits at
 // 600, 9 each, 0.3 s and 0.8 s in; at its end a flat 2 s wait (none at skill 3), then a slide if he
 // is near and seen, else straight. Its pain: the cry on every hit, the flinch only when 70 × a
@@ -468,21 +447,9 @@ void wizard_mode(A& q, q1_mind::Mode m) {
 // straight; else one draw, an attack at 0.9, 0.6 or 0.2 by range, failing it a slide nearer than
 // mid range, straight at mid.
 void wizard_check(A& q) {
-  const int32_t me = q.self();
-  const int32_t enemy = q.i(me, q.L.f.enemy);
-  if (!can_see(q, enemy) || q.time() < q.f(me, f_attack_finished)) {
-    q.ret_f(0);
-    return;
-  }
-  const auto eye = [&q](int32_t e) { return q.v(e, q.L.f.origin) + q.v(e, q.L.f.view_ofs); };
-  q.traceline(eye(me), eye(enemy), 0, me);
-  const bool clear = !((q.gf(q.L.g.trace_inopen) != 0) & (q.gf(q.L.g.trace_inwater) != 0)) &&
-                     q.gi(q.L.g.trace_ent) == enemy;
-  const auto r = static_cast<q1_mind::Range>(range_to(q, enemy));
-  const q1_mind::ScragTurn t = q1_mind::scrag_check(r, clear, [&q] { return q.random(); });
-  wizard_mode(q, t.mode);
-  if (t.attack) q.set_f(me, f_attack_state, kAsMissile);
-  q.ret_f(t.attack ? 1.0f : 0.0f);
+  const q1_mind::Choice c = monster_chooses(q, q1_mind::Test::scrag);
+  wizard_mode(q, c.mode);  // kept when it attacks
+  q.ret_f(c.act != Do::none ? 1.0f : 0.0f);
 }
 
 void wizard_spit(A& q) {
