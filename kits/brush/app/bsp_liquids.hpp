@@ -237,8 +237,8 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
                      const LiquidWorld& world, const LiquidRows& rows);
 // The body the eye is in when the map says it is in a liquid (`map`'s leaf at the eye, engine
 // metres): the water body whose box holds it, or the nearest over it (a flooded passage beyond
-// the top's box); `render::kEyeInWater` in water with none of them over it; -1 in the air or in lava
-// or slime. render/water.hpp's `prepare_water` takes it.
+// the top's box); `render::kEyeInWater` in water with none of them over it; -1 in the air or in
+// lava or slime. render/water.hpp's `prepare_water` takes it.
 int eye_water_body(const Map& map, const LiquidWorld& world, const double eye[3]);
 // What the map alone says of a pool's surface: the plane y = `level` over `box` (x0, z0, x1, z1,
 // m). Made once a pool (it asks every leaf of the map) and kept for those below, asked each frame.
