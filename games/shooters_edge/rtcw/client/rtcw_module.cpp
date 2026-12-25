@@ -14,6 +14,7 @@
 #include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sample_match.hpp"
 #include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_skies.hpp"
 #include "shooters_edge/rtcw/client/rtcw_windows.hpp"
@@ -25,6 +26,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .demo_unwrap = &RtcwDemoEyes::unwrap,
                                       .demo_begin = &rtcw_play_open,
                                       .demo_next = &rtcw_play_next,
+                                      .sample_recording = &rtcw_sample_match,
                                       .demo_follow = &RtcwDemoEyes::follow,
                                       .live_eye = &RtcwDemoEyes::live_eye,
                                       .effects_frame = &rtcw_effects_frame,
