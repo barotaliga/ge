@@ -28,14 +28,13 @@
 // ge:test tests/shooters_edge_q2_gibs_test.cpp
 #pragma once
 
-#include <string_view>
-
+#include "shooters_edge/q2/defs/q2_gib_rules.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
 
 // Who was thrown apart: the pieces they leave.
-enum class SqGibSet : uint8_t { player, corpse, flesh, soldier, small, tank, makron, wreck };
+using SqGibSet = ge::classic::q2_gibs::Set;
 
 // A body to throw apart: its box in the world, its velocity, the blow (points) that did it.
 struct SqGibThrow {
@@ -45,13 +44,12 @@ struct SqGibThrow {
   SqGibSet set = SqGibSet::flesh;
 };
 
-// The set a monster of `classname` throws (flesh when it names none of the others).
-SqGibSet sq_gib_set(std::string_view classname);
-
 // The pieces' models into the model list (before the player's model, which stays last).
 void gibs_precache(Q2Server& s);
 // The pieces thrown from the body `t`.
 void gibs_throw(Q2Server& s, const SqGibThrow& t);
+// One piece put in flight, as it is (another game's body coming apart).
+void gibs_put(Q2Server& s, const Q2Gib& g);
 // A chunk of a broken thing (a barrel, an explosive wall; `model` its model list index) at `at`:
 // thrown at `velocity` plus `factor` x (±100, ±100, 100 ± 100), spinning 0..600 °/s about each
 // axis, bouncing as metal does; no blood trail; gone after 5 to 10 s.

@@ -477,9 +477,9 @@ pick-up path and the collision rules.
 
 | Part | The second versions today |
 | --- | --- |
-| Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`); only Return to Castle Wolfenstein's under the other games' rules, and a server or recording that tells nothing, are still worked out afterwards from the played game's events (`client/world_fx_lent.cpp`) |
-| Shots on the server | One file per pair of games: `q2/server/q2_quake_arms`, `q2/server/q2_arena_arms`, `q1/server/rules_common_q2_arms.cpp`, `rules_common_q3_arms.cpp`, `q3/server/q3_worn_arms.hpp` |
-| Monsters | Their minds are shared for the most part; their bodies, blows and deaths are written per host (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) |
+| Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`); only a server or recording that tells nothing is still worked out afterwards from the played game's events (`client/world_fx_lent.cpp`) |
+| Shots on the server | Our own weapons (`cr_items se`) in Quake II, which fly by that game's own throw (`OwnArm`), and Return to Castle Wolfenstein's at home. **Everything a game borrows is done**: `q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp`, `q3/defs/q3_shots.hpp` and, for a weapon told as a row (`LentArm`), `classic/lent_shots.hpp` fire them over a host each rules is (`Shots`, `Rounds`, `Lines`, `RowShots` or `LentShots` in the file that fires them there; Return to Castle Wolfenstein's `rtcw/server/rtcw_worn_q*_shots.cpp`) |
+| Monsters | Their minds are shared, and Quake's and Quake II's attacks (`q1/defs/q1_monster_attacks.hpp`, `q2/defs/q2_monster_attacks.hpp`), deaths and gibs (`q1/defs/q1_monster_deaths.hpp`, `q2/defs/q2_monster_deaths.hpp`, `q2_gib_rules.hpp`); the other games' lent bodies are written per host (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) |
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a
 game module is either **lifted a layer** (when it is truly shared) or **reachable through the
@@ -699,17 +699,20 @@ the skill's lessons before the first edit.
   (`games/shooters_edge/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the
   remix fills them from any game's scores (`client/remix_voice.hpp`) and plays the words from that
   game's install.
-- A pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`,
-  `remix_monsters.hpp`): a row per part both play, by role first and then by strength. A
-  many-to-one pairing lists the extra rows after the first, and going back takes the first. A part
-  with no row is kept as it is; silence can be a row too.
+- Monsters are paired by the part each plays (`classic/monster_parts.hpp`): a game's own table in its
+  `defs/` says which of its monsters plays which (`q1/defs/q1_monster_parts.hpp`), so a new game adds
+  one table and is paired with every other. Never name another game's monster in it.
+- Any other pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`): a row per
+  part both play, by role first and then by strength. A many-to-one pairing lists the extra rows
+  after the first, and going back takes the first. A part with no row is kept as it is; silence can
+  be a row too.
 - Over a mod (`cr_over_mods`), only what the engine owns can be set over the mod's: the movement,
   by the server's lines after the mod's and by the engine's move that a game library asks for.
   What a mod's weapon does is compiled into the mod and stays its own.
 - A monster swapped whole is the other game's numbers as data in the played rules' own shape: the
   Quake II's roster rows for the classic monsters, a spawn over the classic minds for Quake II's.
   Where the played rules cannot run a monster, it becomes the played game's partner
-  (`kRunsMonsters`), so a map never loses its monsters.
+  (`runs_monster`), so a map never loses its monsters.
 - Data one game's rules need from the other's is header-only (a roster, a pose table), so either
   rules library reads it without linking the other's code. Strings a native program adds for the
   other game's things go after its own list, built from that data rather than typed again.

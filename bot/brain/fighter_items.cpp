@@ -224,7 +224,8 @@ double item_value(const ItemSpot& it, const Stats& st) { return raw_value(it, st
 bool item_lies(const BotView& s, const ItemSpot& it) {
   if (!it.present || it.node < 0 || it.ent < 0 || it.ent >= s.sv.num_edicts) return false;
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(it.ent)];
-  return !d.free && d.modelindex > 0;
+  // (A taken item keeps its model's number: e2m4's boxes, waited at till the time ran out.)
+  return !d.free && d.modelindex > 0 && !hidden_there(s, it.ent);
 }
 
 double health_part(const ItemSpot& it) {

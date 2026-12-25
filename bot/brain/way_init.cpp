@@ -161,6 +161,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.closers.clear();
   w.bodies.clear();
   w.leaves.clear();
+  w.unstarted.clear();
   w.closed_shut.clear();
   w.closed_from.clear();
   w.closed_was.clear();
@@ -484,6 +485,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       way_note_closer(w, s, edict_of(s, model), sf, name != nullptr && name[0] != 0);
       way_note_leaf(w, s, edict_of(s, model), sf, sb::block_value(b, "wait"));
     }
+    if (std::strcmp(cn, "func_train") == 0 && brush && name != nullptr && name[0] != 0)
+      way_note_unstarted(w, edict_of(s, model));
     WayStep st;
     // Whether the mode spawned this brush entity (a trigger keeps no model once spawned, so it is
     // known by its box): r1m5's deathmatch trigger by the silver door stood him there for good.
@@ -523,7 +526,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     } else if (std::vector<int> cleared; trigger && (target || removes(b, cleared)) &&
                                          (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
       if (!target) target = sb::block_value(b, "killtarget");
-      if (way_fires_traps(blocks, target)) continue;
+      if (way_fires_traps(blocks, target) || way_fires_nobody(blocks, b)) continue;
       st.kind = WayKind::trigger;  // one fired by something else is not walked into, but one
       st.target = target;          // made live by it is, once it is
       st.repeats = std::strcmp(cn, "trigger_multiple") == 0;
@@ -566,8 +569,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.target = target;
       st.opens = opens(target, st.doors);
       const sh::Vec3f o = origin_of(org);
-      st.lo = {o.x - 8, o.y - 8, o.z - 8};
-      st.hi = {o.x + 8, o.y + 8, o.z + 24};
+      // As far as the thing itself reaches: his at its edge, it is his (mine4's, whose taking
+      // starts the drill down the tunnel; he went back for what he had, into it).
+      st.lo = {o.x - 15, o.y - 15, o.z - 8};
+      st.hi = {o.x + 15, o.y + 15, o.z + 24};
       st.node = way_node_in(g, {o.x - 16, o.y - 16, o.z}, {o.x + 16, o.y + 16, o.z + 32});
       st.name = cn;
       w.steps.push_back(st);
@@ -592,7 +597,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       const sh::Vec3f at = st.ent >= 0 ? s.sv.edicts[static_cast<size_t>(st.ent)].origin : o;
       st.lo = {at.x - 16, at.y - 16, at.z - 16};
       st.hi = {at.x + 16, at.y + 16, at.z + 32};
-      st.node = way_node_in(g, st.lo, st.hi);
+      st.node = way_node_in(g, st.lo, st.hi, true);
       st.name = cn;
       if (target) opens(target, st.doors);  // (ware1's cube turns the tracks' current off)
       w.steps.push_back(st);
@@ -1047,7 +1052,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     // Come in by another door, the same holds of a car with its button over its floor and the
     // strip up its shaft (jail2's back up to jail1: he stood on its floor as on the way out itself
     // for ten minutes).
-    for (const int d : w.been.empty() ? std::vector<int>{} : st.doors) {
+    std::vector<int> cars = w.been.empty() ? std::vector<int>{} : st.doors;
+    for (const char* car :
+         w.been.empty() ? std::vector<const char*>{} : way_open_cars(blocks, target))
+      if (const int e = edict_of(s, car); e >= 0) cars.push_back(e);
+    for (const int d : cars) {
       const sh::Edict& de = s.sv.edicts[static_cast<size_t>(d)];
       // Up its shaft: a lift goes as far as it is high, less its lip.
       const sh::Vec3f up{de.absmax.x, de.absmax.y, 2 * de.absmax.z - de.absmin.z};
@@ -1239,6 +1248,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     for (size_t k = 0; k < w.locked.size(); k++)
       if (w.locked[k] == e && !stays_open(e)) w.locked_back[k] = back;
   }
+  way_one_sided(w, g);
   // A field each press turns off and on again: what fires it may be wanted twice.
   for (const EntityBlock& b : blocks) {
     constexpr int kToggle = 2;
@@ -1270,6 +1280,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     }
     w.raised.push_back(std::move(r));
   }
+  w.wrecks = way_wrecks(nav, spec, blocks);
   way_blast_steps(w, f, nav, s);
   // A way out, and (`complete`) a trigger or a secret, whose node the start does not reach (e2m6's
   // exit under an arch, its node on top of the arch; a strip at the foot of a ledge over water, its

@@ -1144,7 +1144,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         because = "swimming the route";
       } else {
         because = "into the water";
-        if (dz < -kStepHeight && s.onground && off_what_floats(p, s, B, w))
+        if (s.onground && carried_to_goal(p, s)) {
+          w.forward = 0;
+          because = "carried up to the goal";
+        } else if (dz < -kStepHeight && s.onground && off_what_floats(p, s, B, w))
           because = "off what floats over it, into the water";
       }
       if (p.mode != PilotMode::swim) {
@@ -1198,17 +1201,23 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (same || stands || on_car_floor(s, l.mover) || held_by_open_door(p, s, a))
         p.under_s = p.clock_s;
       because = "under a raised plat or on an open hatch: plan again from off it";
-    } else if (!wet_wait && s.waterlevel >= 2 && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
+    } else if (!wet_wait && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
+               (s.waterlevel >= 2 || (p.set.lip_walk > 0 && s.onground && node(g, a).mover < 0 &&
+                                      p.mode == PilotMode::wait && p.wait_s > 1)) &&
                p.mode != PilotMode::air && plan_from(p, s) != a) {
       // Fallen into the water off the link's start (knocked off e4m4's quay as he lined up for its
-      // raft, he waited for it under the quay): planned again from where he swims.
+      // raft, he waited for it under the quay): planned again from where he swims. Off a ledge onto
+      // the dry floor under it, as a platform left without him, the same (ware1's loader).
       replanned = true;
       replan(p, s);
-      because = "fell in: plan again from the water";
+      because = "fell off the way: plan again from down here";
+    } else if (transfer_hop(p, s, l, a, b, msec, w)) {
+      because = "the far platform stands beside him: hop across";
     } else if ((wet_wait || mover_in_way(p, s, l, a, b)) && p.mode != PilotMode::air) {
       if (p.mode != PilotMode::wait) {
         p.mode = PilotMode::wait;
         p.wait_s = 0;
+        p.open_still_s = 0;
         p.stats.waits++;
         if (const NavMover* m0 = mover_of(s.movers, waited); m0 != nullptr) p.wait_at = m0->absmin;
       }
@@ -1226,6 +1235,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (crush == nullptr && l.kind == NavKind::jump && in != nullptr && moving_platform(*in) &&
           node(g, a).mover < 0)
         await_platform(p, s, A, B, l.speed, msec, w);
+      if (crush == nullptr && transfer(g, l, a)) await_transfer(p, s, l, a, b, msec, w);
       if (crush != nullptr) in = crush;
       // A moving platform that rises and falls (boss1's pillar up to the boss) is waited for
       // clear of its whole way too: standing at the shaft's rim, his box over its edge, it rose
@@ -1380,26 +1390,13 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       }
       const NavMover* rest = mover_of(g.movers, l.mover);
       const bool door = rest == nullptr || !ridden(*rest);
-      // A door away from its rest is open and still in the way: every link through it that its
-      // leaf meets now is cut, and the way planned through the rest of the doorway.
+      // A door away from its rest is open and still in the way: the way planned through the rest
+      // of the doorway.
       const NavMover* now_m = mover_of(s.movers, l.mover);
       const bool open = door && rest != nullptr && now_m != nullptr &&
                         (now_m->absmin.x != rest->absmin.x || now_m->absmin.y != rest->absmin.y ||
                          now_m->absmin.z != rest->absmin.z);
-      if (open && p.wait_s > p.set.wait_s) {
-        const NavGraph& gg = *p.g;
-        for (size_t na = 0; na < gg.nodes.size(); na++) {
-          const NavNode& n = gg.nodes[na];
-          for (int32_t k = 0; k < n.links; k++) {
-            const NavLink& kl =
-                gg.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
-            if (kl.mover != l.mover) continue;
-            const Vec3f o = gg.nodes[static_cast<size_t>(kl.to)].origin;
-            if (leaf_in_way(n.origin, o, from_take_off(kl.kind, o, now_m->absmin, now_m->absmax),
-                            now_m->absmin, now_m->absmax))
-              p.cut.push_back({static_cast<int32_t>(na), kl.to, kl.kind, kl.time_s});
-          }
-        }
+      if (open && round_open_leaf(p, *now_m, dt)) {
         p.stats.barred++;
         replanned = true;
         replan(p, s);
@@ -1534,7 +1531,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           w.yaw = unwrap(yaw_at(s.origin, B), p.yaw);
           flip_keys(w.yaw, view_when_keys_land(p, w.yaw, msec), w.forward, w.side);
           because = "in the flip: the view back to the target";
-        } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
+        } else if (p.set.air_home && l.kind == NavKind::jump &&
+                   (p.harm_far || p.deep_jump || small_platform(p)) &&
                    fly_home(g.move, p, s, mid_landing(s, B), w)) {
           because = "in the air: the keys bringing the landing onto the target";
         } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
@@ -1700,7 +1698,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       p.ledge = eased < 1 && p.set.fall_walk > 0;
       if (p.ledge && s.onground) p.ledge_s = p.clock_s;
       if (p.ledge)  // its corners turned at, not cut
-        target = corner_target(s, B, l2 != nullptr ? node(g, after_next).origin : B);
+        // (Where a ride goes to is no corner of the way: mine4's lift ends 736 off across its pit.)
+        target = corner_target(
+            s, B, l2 != nullptr && l2->kind != NavKind::ride ? node(g, after_next).origin : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
       // At the lip of a way down past harm he looks where he comes down: with the view kept off the
@@ -1715,6 +1715,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                         !walks_at_body(p, across(round, s.origin) < 1);
       const bool wait_body = body && across(round, s.origin) < 1;
       if (body && !wait_body) target = round;
+      target = slid_with(p, s.origin, target);
       if (across(ahead, target) > 1) w.yaw = unwrap(yaw_at(ahead, target), p.yaw);
       w.forward = wait_body ? 0.f : facing(w.yaw, p.yaw);
       // Stepping back onto the line before a narrow mouth: slower the nearer, or the run takes him
@@ -1722,8 +1723,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (foreseeing && !body && onto_line(p, s.origin, ahead, target))
         w.forward *= std::clamp(across(s.origin, target) / kOntoLine, kSlowest, 1.f);
       bool fall_seen = false;
-      const WalkWay seen =
-          foreseeing ? foresee(p, s, target, B, w, why, fall_seen) : WalkWay::pursue;
+      const WalkWay seen = foreseeing && !p.floor_slides()
+                               ? foresee(p, s, target, B, w, why, fall_seen)
+                               : WalkWay::pursue;
       // Slowing into the goal (late hands run past a small top and off it, or orbit it).
       const float d = across(ahead, node(*p.g, p.route.back()).origin);
       if (d < p.set.look) w.forward *= d < p.set.look * kBrake ? kBrake : d / p.set.look;

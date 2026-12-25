@@ -21,12 +21,15 @@
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
+#include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::client {
+
+namespace gc = ge::classic;
 
 extern const ClientModule q2_client_module;
 
@@ -101,6 +104,15 @@ bool q2_listen_named(Listen& l, const sv::NetEvent& ev, Effect& e) {
     }
     return true;
   }
+  // The bubbles along a round's way under the surface, a beam's the second kind.
+  if (ev.kind == sv::EventKind::trail_effect && ev.text.starts_with(gc::kQ2Bubbles)) {
+    e.kind = EffectKind::named_trail;
+    e.name = ev.text == gc::kQ2Bubbles ? "sq_bubbles" : "sq_bubbles2";
+    e.at = ev.origin;
+    e.end = {ev.values[0], ev.values[1], ev.values[2]};
+    l.effects.push_back(std::move(e));
+    return true;
+  }
   if (ev.kind != sv::EventKind::point_effect) return false;
   const float n = ev.values[3];  // the times asked for, 1..255 (NaN: once)
   const int count = !(n >= 1) ? 1 : n > 255 ? 255 : static_cast<int>(n);
@@ -114,8 +126,9 @@ bool q2_listen_named(Listen& l, const sv::NetEvent& ev, Effect& e) {
   }
   // Quake II's own specks: a laser's sparks in its colour; a splash in its kind's
   // (q2_temp_fx.hpp).
-  if (listen_is_q2(l) && (name == "te_laser_sparks" || name.starts_with("te_splash") ||
-                          name == "te_welding_sparks" || name == "te_tunnel_sparks")) {
+  if ((listen_is_q2(l) || listen_q2_arms(l)) &&
+      (name == "te_laser_sparks" || name.starts_with("te_splash") || name == "te_welding_sparks" ||
+       name == "te_tunnel_sparks")) {
     e.kind = EffectKind::named;
     e.name = name == "te_laser_sparks"     ? "sq_laser_sparks"
              : name == "te_welding_sparks" ? "sq_welding"

@@ -77,6 +77,7 @@ link them and writes only to its own module.
 | 14. Recordings and network, black-box against the original | `net`, `replay` | Its interop lab: our client on its server, and its client on ours |
 | 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `classicenhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
 | 16. The live map adapter | `replay` | The live map draws its items and players: the module has a `sample_recording` and `shooters_edge_live_map_games_test` passes with it |
+| 17. Action replays and autotrack: its events off the match's state, each moment's start, beats and two weights | `replay` | `docs/porting/demos.md` § Action replays and autotrack, every point; a launched kill and a hot streak found and replayed in a test |
 
 Every step: its rows in the ledger turned `done` in the same PR (`port-from-ledger`), its labs
 run before and after (`labs`), and `make precheck` before the push (`commit`). A step that reads

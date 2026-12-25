@@ -106,6 +106,15 @@ TEST(a_lock_waits_for_its_own_key_whatever_others_he_holds) {
   CHECK(!sb::way_key_waits(w, "key_pass"));  // not on this map: what he came in with may do
 }
 
+TEST(only_a_key_he_has_taken_is_in_his_hand) {
+  sb::WayThrough w;
+  w.steps = {key_step("key_airstrike_target", false), key_step("key_red_key", true)};
+  CHECK(!sb::way_key_in_hand(w, "key_airstrike_target"));
+  w.steps[0].done = true;
+  CHECK(sb::way_key_in_hand(w, "key_airstrike_target"));
+  CHECK(!sb::way_key_in_hand(w, "key_pass"));
+}
+
 // ware2: three cubes lie about, and its first lock takes the one ware1 gave him.
 TEST(a_cube_carried_in_opens_a_lock_with_more_cubes_on_the_map) {
   sb::WayThrough w;

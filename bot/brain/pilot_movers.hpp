@@ -161,11 +161,38 @@ bool transfer(const NavGraph& g, const NavLink& l, int32_t a);
 // leaps. Nothing for any other link or mover.
 std::optional<bool> passing_in_step(const Pilot& p, const PilotSense& s, const NavLink& l,
                                     int32_t a, int32_t b);
+// Whether a walk off a ledge onto the top of a platform that turns at its stop without a wait, more
+// than a step or two off, begun now finds it there as he comes down (ware1's loader: watched till
+// it stood there, it was gone again before he was over it). Nothing for any other link or mover.
+std::optional<bool> stepping_in_step(const Pilot& p, const PilotSense& s, const NavLink& l,
+                                     int32_t a, int32_t b);
+// Whether a platform waits at none of its stops.
+bool never_waits(const NavMover& m);
+// Carried by one platform past another that stands at its stop, within a hop of its nearest edge: a
+// few steps and a leap onto it from where he is, not from the jump's own start (hangar2's cog
+// passes the great lift's whole side, and stands at the stop beside it for a second in ten). True
+// while he does; his keys are in `w`.
+bool transfer_hop(Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b, int msec,
+                  Want& w);
+// Carried by one platform till the jump onto another is in step: at the jump's run-up on his own
+// platform's top, as it goes, facing it, so that he goes the moment they are (hangar2's two loaders
+// are in step for a third of a second twice a minute; he lined up in that time and missed it).
+void await_transfer(Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b, int msec,
+                    Want& w);
 bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Standing on a mover afloat over the water his way goes straight down into (bunk1's barrels, a
 // pool swum between them; a lift's raised car): `to`, the place in the water, lies under it. Walks
 // off its nearest side open to go down past, and on until he is off. False when he stands on none.
 bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w);
+// Waiting at a door that stands open, `now` its box, its leaf across the link taken: every link
+// through it that the leaf meets is cut (`Pilot::cut`), once it has stood still a moment and leaves
+// another link through free (e1m1's secret door over the well: he watched it for as long as a door
+// is waited for, on a lift that went down again), else after that whole wait. True when cut.
+bool round_open_leaf(Pilot& p, const NavMover& now, float dt);
+// Standing on a plat on its way up, called by his touch, whose floor his way ends on (e1m1's well:
+// a trigger half way up its shaft is the goal, its node on the plat's floor under water): he keeps
+// still and is carried through the goal, never stepped off back into the water.
+bool carried_to_goal(const Pilot& p, const PilotSense& s);
 // Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
 // (what the move proved at its stop: `board_free` keeps the brink guard off it).
 bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);

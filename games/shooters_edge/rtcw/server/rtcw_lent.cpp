@@ -97,6 +97,7 @@ LentArm arm(Lent& lent, std::string_view name, LentShot shot, const Looks& looks
   a.title = found.pickup_name;
   a.icon = picture(lent, found.icon);
   a.shot = shot;
+  a.told = looks.weapon;  // its hits are drawn by this number (`rtcw_round_name`)
   a.refire_s = static_cast<float>(gc::rtcw_gap_after_shot_sp(looks.weapon)) / kSecondMs;
   a.held = packed(lent, found.models[1]);
   a.fire_sound = looks.fire;

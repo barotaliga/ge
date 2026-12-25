@@ -87,4 +87,10 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
 // lets go of every key toward the pit, held him at that corner for minutes.
 std::vector<Vec3f> way_round_lip(const Server& sv, const NavGraph& g, int me, Vec3f from, Vec3f to);
 
+// STOOD ON A RAMP OVER LAVA: with no key held a player creeps down a steep floor a few units a
+// second, and stood long enough he is in what lies at its foot (e3m3's stair, a third of the runs
+// that came to it). Standing on one steeper than a half's slope with harm near, he walks up it
+// until his floor is level. Whether `cmd` was given the keys: only where it holds none.
+bool ramp_held(const Server& sv, const NavGraph& g, int me, Vec3f origin, MoveCmd& cmd);
+
 }  // namespace ge::shooterbots

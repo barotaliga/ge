@@ -199,13 +199,16 @@ TEST(quakes_weapons_fire_at_their_own_clocks_in_the_arenas_slots) {
   }
 }
 
-// The axe swings on the press with nobody in reach, and cuts 20 from one who is.
-TEST(the_axe_swings_on_the_press_and_cuts_in_reach) {
+// The axe swings on the press with nobody in reach; from one who is it cuts 20, a fifth of a second
+// after the swing as at home.
+TEST(the_axe_swings_on_the_press_and_cuts_after_its_swing) {
   Stage d("q1");
   d.at[1] = {-250 + 48, -250, 24};
   d.take(gc::kQ3Gauntlet);
   d.heal();
   d.tick(sh::kButtonAttack, gc::kQ3Gauntlet, 4);
+  CHECK_MSG(d.lost() == 0, std::to_string(d.lost()));
+  d.tick(0, gc::kQ3Gauntlet, 20);
   CHECK_MSG(d.lost() == 20, std::to_string(d.lost()));
   d.at[1] = {-250, 300, 24};
   d.tick(0, gc::kQ3Gauntlet, 120);

@@ -145,10 +145,13 @@ Q2Entity& body(Q2Server& s, const Q2Monster& m) { return s.entities[size_t(m.ent
 
 // Monster `m` thrown apart by a blow of `damage`: its pieces by its kind (q2_gibs.hpp).
 void gib_monster(Q2Server& s, const Q2Monster& m, int damage) {
+#if SE_BUILT_Q1
+  if (quake_apart(s, m)) return;  // Quake's kinds: as Quake throws them
+#endif
   const Q2Entity& e = s.entities[size_t(m.entity)];
   fight_gib(s, map_row(m.entity), e.origin,
             {e.origin + e.mins, e.origin + e.maxs, m.velocity, damage,
-             sq_gib_set(looks_like(monster_kind(m.kind)))});
+             ge::classic::q2_gibs::set_of(looks_like(monster_kind(m.kind)))});
 }
 bool afloat(const Kind& k) { return k.flies || k.swims; }
 
@@ -323,8 +326,15 @@ void fall(Q2Server& s, Q2Monster& m) {
     m.velocity = {};
     return;
   }
-  if (m.leaping && !m.struck && t.fraction < 1 && t.entity >= 1 && t.entity <= sh::kMaxClients &&
-      sh::length(m.velocity) > (lent_kind(m.kind) ? 200.0f : 400.0f)) {  // it lands on someone
+#if SE_BUILT_Q1
+  if (q1_mind::runs(k.model)) {
+    if (m.leaping && !m.struck && t.fraction < 1 && t.entity >= 1 && t.entity <= sh::kMaxClients)
+      quake_lands_on(s, m, t.entity - 1);
+  } else
+#endif
+      if (m.leaping && !m.struck && t.fraction < 1 && t.entity >= 1 &&
+          t.entity <= sh::kMaxClients &&
+          sh::length(m.velocity) > (lent_kind(m.kind) ? 200.0f : 400.0f)) {  // it lands on someone
     if (lent_kind(m.kind)) {
       m.struck = true;
       lent_lands(s, m, t.entity - 1);
@@ -348,6 +358,12 @@ void fall(Q2Server& s, Q2Monster& m) {
     m.velocity = {};
     if (m.leaping) {  // down again: the thud, and free to attack
       m.leaping = false;
+#if SE_BUILT_Q1
+      if (q1_mind::runs(k.model)) {
+        quake_landed(s, m);
+        return;
+      }
+#endif
       m.busy_until = s.level_time + double(k.missile[0].recover);
       m.attack_finished = s.level_time;
     }

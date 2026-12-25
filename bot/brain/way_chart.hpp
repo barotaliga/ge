@@ -57,6 +57,14 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
 // Whether every stop before this visit's way out is done, and the chart names that way out.
 bool way_chart_over(const WayThrough& w);
 
+// Whether the chart's way out, shut, is still waited for at `t` before the way back to a map he has
+// played: its stops done and it not open yet (a door gone twenty seconds after the bombs, a tunnel
+// the pumps drain, one the pilot found shut a moment ago; the Outlands and Waste 2 sent him back
+// with the way on about to open), or a stop of it he can't get to for a moment (hangar2's button
+// for the lift, lost to him in the middle of a drop: he was back at hangar1 at 208 s). Counted from
+// the last thing he was busy with here. Called once a plan, `w.kind` the last one's.
+bool way_out_waited(WayThrough& w, double t);
+
 // The chart's stop to take now: the first not done, when a route leads there; -1 none.
 // With no route there, the button of a door before it that shut again since, when `leads(step,
 // node)` says that button's doors open lead to the stop (not given: they do).

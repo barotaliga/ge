@@ -175,7 +175,14 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // nothing for whoever is in it.)
   for (WayStep& st : w.steps)
     if (!st.done && st.gate.empty() && (st.kind == WayKind::trigger || st.kind == WayKind::secret))
-      st.passed = st.passed || touches(self, st.lo, st.hi);
+      // (The games' boxes meet a unit wide: pressed into the corner beside strike's receptacle he
+      // set it off a thirtieth of a unit short of its brush, and came back to it for ten minutes.)
+      if (const sh::Vec3f unit{1, 1, 1}; touches(self, st.lo - unit, st.hi + unit)) {
+        st.passed = true;
+        // A lock takes its key once. Its doors may be a good while in coming (strike's bomber, half
+        // a minute after the marker is set: he went back to set it again, under the bomb).
+        st.spent = st.spent || (st.keyed && way_key_in_hand(w, st.lock));
+      }
   if (way_fall_back(w, f, nav, s, me, t)) return;
   if (way_rift_turned(w, s)) w.plan_at = -1;
   if (w.plan_at >= 0 && t - w.plan_at < kWayPlan_s) return;
@@ -341,9 +348,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         if ((st.keyed || again) && !st.doors.empty()) {
           bool open = true;
           for (const int d : st.doors) open = open && door_open(d);
-          st.done = open;
+          st.done = open || st.spent;
         } else {
-          st.done = st.passed;
+          st.done = st.passed && (!st.keyed || st.lock.empty() || st.spent);
           // A thing lying there may be taken from further off than its step's box (e2m6's rune, in
           // passing, whose gate opened as he turned back for it): its doors on their way say so.
           for (const int d : st.doors) st.done = st.done || (st.taken && door_open(d));
@@ -419,6 +426,16 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
         way_door_coming(w.steps, nav.movers, w.locked[k], t);
     // A killing field is never hoped open (boss1's before its wall button: walked into, he died).
     const bool field = std::find(w.fields.begin(), w.fields.end(), w.locked[k]) != w.fields.end();
+    // Alive in it, it does him no harm: out of it by the way he finds (ware1's live rails: fallen
+    // onto them, every step of the pit was shut to him for the rest of the map).
+    if (field) {
+      const sh::Edict& fe = s.sv.edicts[static_cast<size_t>(w.locked[k])];
+      const sh::Edict& he = s.sv.edicts[static_cast<size_t>(me)];
+      const sh::Vec3f lo = he.origin + he.mins, hi = he.origin + he.maxs;
+      if (lo.x < fe.absmax.x && hi.x > fe.absmin.x && lo.y < fe.absmax.y && hi.y > fe.absmin.y &&
+          lo.z < fe.absmax.z && hi.z > fe.absmin.z)
+        continue;
+    }
     // Nor, at first, one a button not yet pressed opens (`way_button_opens`): unless he has had
     // nothing to do for kWayPressIdle_s, when it is hoped open like the rest (e1m6's doors whose
     // buttons he cannot reach: kept shut, he had nothing to do from 204 s).
@@ -664,6 +681,24 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   for (const WayStep& st : w.steps)
     way_out = way_out || (w.complete && way_exit(st) && !st.revisit && t >= st.left_until &&
                           st.node >= 0 && w.search.reached(st.node));
+  // Nor a trigger that opens nothing past a drop he cannot jump back up, though a way round leads
+  // back: cool1's below its floor grate wakes two floaters, and he had the whole hall to climb
+  // again, with the way back to the reactor open, its coolant drained.
+  const bool sent = way_sent_back(w.steps);
+  const bool leaves =
+      way_out || (w.complete && sent && std::any_of(w.steps.begin(), w.steps.end(), [&](auto& st) {
+                    return st.revisit && t >= st.left_until && w.search.reached(st.node);
+                  }));
+  for (WayStep& st : w.steps)
+    if (leaves && st.kind == WayKind::trigger && !st.opens && !way_exit(st) && !st.first &&
+        !st.done && t >= st.left_until && w.search.reached(st.node) &&
+        way_down_a_drop(g, w.search, st.node))
+      st.left_until = t + kWayRetry_s;
+  // Shut a moment ago as well (ware1's, over its crane's hook: the hook elsewhere, he went through
+  // the door that opens from one side only, and stood behind it till the time was out).
+  if (way_out) w.on_open_at = t;
+  if (way_out || w.kind == WayKind::exit) w.out_open_at = t;  // (`kind`: the last plan's)
+  way_out = way_out || (w.complete && t - w.out_open_at < kOutHeld_s);
   const auto reach = [&](int32_t n) {
     return w.search.reached(n) && (!(strict_work || way_out) || round_trip(n));
   };
@@ -745,7 +780,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   int wounded = -1;  // of `preys`: the nearest one he has hurt already, close by
   double wounded_c = 0;
   bool left_to_do = false;
-  bool dry_left = false;  // a monster is left alone for want of anything to shoot
+  bool only_held = false;  // nothing is, but there was a moment ago (`busy_at`)
+  bool dry_left = false;   // a monster is left alone for want of anything to shoot
   w.dry = way_dry(f, stats_now);
   if (w.complete && t < w.complete_until) {
     for (const WayStep& st : w.steps) left_to_do = open_step(st) || left_to_do;
@@ -825,7 +861,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     // Nothing reached for a moment (a door the last trigger opens still on its way) is not yet
     // the end: the exit waits kWayDone_s past the last thing left to do.
     if (left_to_do) w.busy_at = t;
-    left_to_do = left_to_do || t - w.busy_at < kWayDone_s;
+    only_held = !left_to_do && t - w.busy_at < kWayDone_s;
+    left_to_do = left_to_do || only_held;
   }
   // A door's own monsters: also once his time for the rest is up and no way out is open (e4m8: the
   // shambler that keeps its key, left with half its health at 675 s; round it till 900).
@@ -858,6 +895,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       if (m < 0) m = way_link_mover(g, pp.route[pp.k], pp.route[pp.k + 1]);
       if (m != w.wait_lift || t - w.wait_lift_at > kWayWaitGap_s) w.wait_lift_since = t;
       w.wait_lift = m;
+      const sb::NavMover* cart = sb::pilot_parts::mover_of(g.movers, m);
+      w.wait_cart = cart != nullptr && sb::moving_platform(*cart);
       w.wait_lift_at = t;
       if (pp.wait_s > kWayCall_s) lift = m;
     }
@@ -918,7 +957,9 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       w.calling = -1;
     }
   }
-  for (size_t k = 0; k < w.steps.size(); k++) {
+  // (Not the way out he stands under, nearer than the button of the lift up to it: hangar2's last.)
+  const bool called_first = pick >= 0 && pick == w.calling;
+  for (size_t k = 0; k < w.steps.size() && !called_first; k++) {
     const WayStep& st = w.steps[k];
     // (A party beside people: party.hpp) the exit held for no one is the people's to take.
     if (left_to_do || car_first || !way_exit(st) || st.revisit || st.node < 0 || !reach(st.node) ||
@@ -958,8 +999,6 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
                               !st.done && st.node >= 0 && t >= st.left_until && reach(st.node) &&
                               ((!me_trapped && trapped_in(st.node)) || st.drains || st.dooms));
   // What he has done here opens something on another map: the one he came from sent him for it.
-  const bool sent = std::any_of(w.steps.begin(), w.steps.end(),
-                                [](const WayStep& st) { return st.sends_back && st.done; });
   const int back_to = sent ? static_cast<int>(w.been.size()) - 1 : -1;
   // Nor back with a door's button only left for a while and tried again soon (ware1's, a stair to
   // it missed twice: he was back at bunk1 at 114 s with 36 of 46 monsters left).
@@ -967,21 +1006,17 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     last_open = last_open || (w.complete && !sent && !way_exit(st) && !st.done && st.opens &&
                               st.left_until > t && st.left_until < kWayForever && st.node >= 0 &&
                               reach(st.node) && !no_key(st));
-  // The chart's stops done and its way out not open yet (a door gone twenty seconds after the
-  // bombs, a tunnel the pumps drain, one the pilot found shut a moment ago): waited for a while
-  // before the way back to a map he has played. The Outlands and Waste 2 sent him back by it with
-  // the way on about to open.
-  constexpr double kChartOut_s = 60;
-  const bool out_shut = w.complete && !way_out && way_chart_over(w);
-  if (!out_shut)
-    w.chart_shut_at = -1;
-  else if (w.chart_shut_at < 0)
-    w.chart_shut_at = t;
-  const bool out_waited = out_shut && t - w.chart_shut_at < kChartOut_s;
+  const bool out_waited = way_out_waited(w, t);
   for (int pass = 0; pass < (w.complete ? 4 : 3) && pick < 0; pass++) {
     // Nothing left but the steps taken last: a way back to a map he has played comes first, before
     // any place not yet seen (he knows the map: the steps are all he needs to find).
-    for (size_t k = 0; pass == 2 && !last_open && !out_waited && k < w.steps.size(); k++) {
+    // Never with the way on open, which is only held for the moment after the last thing done
+    // (`busy_at`; strike: its last monster dead, he left for the map he had come from). The way
+    // back itself taken is no way on (mine4's, its only one: taken and dropped again till time was
+    // out).
+    const bool on_open = w.complete && t - w.on_open_at < kOutHeld_s && !sent;
+    for (size_t k = 0; pass == 2 && !last_open && !out_waited && !on_open && k < w.steps.size();
+         k++) {
       const WayStep& st = w.steps[k];
       if (!st.revisit || st.node < 0 || !reach(st.node) || t < st.left_until) continue;
       const double c = w.search.cost(st.node);
@@ -1017,12 +1052,22 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // Nor one he does not come back from: no secret is worth the rest of the unit (city3's
       // island in the cellar's lava, out of the upper palace to look and there for good).
       if (st.kind == WayKind::secret && !me_trapped && trapped_in(st.node)) continue;
+      if (st.kind == WayKind::secret && way_leaps_harm(w, g, st.node)) continue;
       const double c = w.search.cost(st.node);
       if (pick < 0 || c < best) {
         pick = static_cast<int>(k);
         best = c;
       }
     }
+  }
+  // The wait's last moment is spent on the way to the way out, when it is further off than that:
+  // strike's, all done, was given up for a place not seen each time he came through the door on the
+  // way to it, and he went to and fro between the two till the time was out.
+  for (size_t k = 0; only_held && pick < 0 && k < w.steps.size(); k++) {
+    const WayStep& st = w.steps[k];
+    if (way_exit(st) && !st.revisit && st.node >= 0 && reach(st.node) && t >= st.left_until &&
+        !held_step(st) && w.search.cost(st.node) > kWayDone_s - (t - w.busy_at))
+      pick = static_cast<int>(k);
   }
   // (`complete`) THE TOUR (tour.hpp): every step open and every monster reached, taken in the
   // order quickest through them all and out by the exit, not the nearest each time (which leaves a
@@ -1045,8 +1090,13 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   int32_t brief_look = -1;
   // (`doomed`) Not with the place about to blow up: biggun's last door, open for good, was looked
   // into again from every step past it, seven seconds from the way out.
+  // Nor with all he knows of done and the way out open: strike's door on the way to it opens as he
+  // comes, and he turned back each time for a look at what lies behind it, till the time was out.
+  const bool goes_out = w.complete && (!left_to_do || only_held) && pick >= 0 &&
+                        way_exit(w.steps[static_cast<size_t>(pick)]) &&
+                        !w.steps[static_cast<size_t>(pick)].revisit;
   const int brief =
-      doomed ? -1 : way_brief_step(w, f, nav, s, from, t, reach, no_place, brief_look);
+      doomed || goes_out ? -1 : way_brief_step(w, f, nav, s, from, t, reach, no_place, brief_look);
   if (brief >= 0) first = brief;
   // The map's chart: its next stop before anything else.
   // Whether the doors of the chart's button `step` lead to `node`, every other door that shuts
@@ -1103,7 +1153,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // that took it with monsters left rode him out of base2 on his way back through it.
       if (st.done || st.ever || t < st.left_until || st.node < 0 || !reach(st.node) || no_key(st) ||
           st.drains || st.dooms || (!me_trapped && trapped_in(st.node)) || carries(st) ||
-          held_step(st))
+          held_step(st) || (st.kind == WayKind::secret && way_leaps_harm(w, g, st.node)))
         return -1;
       for (const int c : st.covers)
         if (!locked_moved(w, s, static_cast<size_t>(c))) return -1;
@@ -1400,6 +1450,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // Nothing in hand that hits it from where he would stand, nor any such gun or ammunition in
   // reach: left for a while and the rest of the map done first (a gate over a gap: he stood there
   // with an empty shotgun, swinging the axe at it).
+  if (to_shoot && arm < 0) way_axe_place(w, f, g, stats_now, w.steps[static_cast<size_t>(w.step)]);
   if (to_shoot && arm < 0 &&
       (gone_by_then || way_out_of_shot(f, stats_now, w.steps[static_cast<size_t>(w.step)]))) {
     w.steps[static_cast<size_t>(w.step)].left_until = t + kWayRetry_s;

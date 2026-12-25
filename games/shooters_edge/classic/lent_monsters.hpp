@@ -77,6 +77,7 @@ enum class LentStrike : uint8_t {
 
 struct LentAttack {
   LentStrike strike = LentStrike::blow;
+  bool falls = false;     // a `bolt` that falls as it flies
   int16_t run = 0;        // of the row's `runs`, shown from the wind-up to the recovery's end
   int16_t shots = 1;      // strikes, `every_s` apart
   int16_t count = 1;      // rounds or missiles a strike
@@ -94,6 +95,7 @@ struct LentAttack {
   float kick = 0;         // units a second away from it, on who is hit
   float moves = 0;        // units a second toward him while it attacks
   float life_s = 5;       // a missile's; a grenade's fuse
+  float turns_s = 0;      // a missile's: s between two turns straight at its prey (0: none)
   // Where a shot leaves it, from its eye: ahead, to the right, up.
   std::array<float, 3> from{16, 4, -8};
   std::string_view missile = {};      // the model that flies
@@ -102,6 +104,8 @@ struct LentAttack {
   std::string_view land_sound = {};   // a blow that hit, a missile's hit
   std::string_view blast_sound = {};
   std::string_view death = {};  // how a death by it reads, after the victim's name
+  // A grenade's bounce (empty: the played game's); at the end so that rows written before it stand.
+  std::string_view bounce_sound = {};
 };
 
 // A strike of no harm at all: the monster plays its run and its sounds, and nothing bursts.

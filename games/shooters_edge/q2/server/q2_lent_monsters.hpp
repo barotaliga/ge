@@ -54,6 +54,8 @@ int lent_kind_named(std::string_view classname);
 void lent_monsters_named(Q2Server& s);
 // What kind `kind` needs loaded with the map: its sounds, and the models it throws.
 void lent_precache(Q2Server& s, int kind);
+// And of one of Quake's kinds: what it throws, its sounds (q2_quake_monsters.cpp).
+void quake_precache(Q2Server& s, int kind);
 // Its health by the skill and its first frame, as it is spawned or raised.
 void lent_spawned(Q2Server& s, Q2Monster& m);
 

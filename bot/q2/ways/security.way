@@ -1,2 +1,5 @@
-button 192 2219 -8
-button 480 3235 -11
+# security: the buttons, keys and triggers that open the way, in order; the last one is the way out.
+button 636 576 203     # opens the doors off the first hall
+button 192 2219 -8     # draws the cover off the core
+button 192 2400 70     # the core, shot: the field at 200 2808 36 goes out
+button 480 3235 -11    # to the next unit

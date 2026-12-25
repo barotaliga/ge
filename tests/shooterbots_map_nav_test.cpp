@@ -11,6 +11,7 @@
 // ge:keywords pit-lip func_rotating wheel ladder ladder_climb_clear overhang boss2
 // ge:keywords blade_sweep blade new_plat_ride func_new_plat dissolution
 // ge:keywords sunk_step sunk_stair sinking-stair pillar e1m6 e1m3 wait-forever
+// ge:keywords push_links updraft held_under fan-shaft hangar2
 // ge:keywords clear_take_offs subway-tracks ware1 hung_bridge belt_car conveyor-belt
 // ge:skill shooterbots testing
 #include <cmath>
@@ -549,6 +550,14 @@ TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   CHECK(!over(sb::nav_route(g, ledge, low, search)));
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 1);
   CHECK(over(sb::nav_route(g, ledge, low, search)));
+  // And it costs what any jump over harm does, and is known for one.
+  int leaps = 0;
+  for (const sb::NavLink& l : g.links)
+    if (l.deadly) {
+      leaps++;
+      CHECK(l.kind == sb::NavKind::jump && l.time_s > sb::NavSettings{}.harm_jump_s);
+    }
+  CHECK(leaps == 1);
   // Once it is a link the others would save nothing.
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 0);
 }
@@ -603,6 +612,48 @@ TEST(nobody_falls_down_the_shaft_of_a_plat_a_touch_calls) {
   plat.by_touch = true;
   CHECK(sb::cut_lift_falls(g, {&plat, 1}) == 1);
   CHECK(g.nodes[1].links == 1 && g.links[static_cast<size_t>(g.nodes[1].first_link)].to == 2);
+}
+
+TEST(a_lift_its_own_field_holds_down_takes_nobody_up) {
+  // e3m4's by the ferries' room: a door that sinks 186, its field from its top to the pit's floor.
+  sh::MapSpec spec;
+  spec.models.resize(3);
+  const auto box_of = [&](size_t m, sh::Vec3f lo, sh::Vec3f hi) {
+    spec.models[m].mins = lo;
+    spec.models[m].maxs = hi;
+  };
+  box_of(1, {209, -415, -79}, {303, -289, -65});
+  box_of(2, {225, -415, -255}, {303, -289, 127});
+  const sb::map_nav_parts::ModelBox car{true, {209, -415, -79}, {303, -289, -65}};
+  const auto held = [&](const char* wait) {
+    std::vector<sb::EntityBlock> blocks(2);
+    blocks[0].pairs = {{"classname", "func_door"},
+                       {"angle", "-2"},
+                       {"lip", "-172"},
+                       {"targetname", "t"},
+                       {"model", "*1"}};
+    blocks[1].pairs = {
+        {"classname", "trigger_multiple"}, {"target", "t"}, {"model", "*2"}, {"wait", wait}};
+    return sb::map_nav_parts::held_down(spec, blocks, blocks[0], car, 186);
+  };
+  CHECK(held("0"));
+  CHECK(!held("5"));   // up again before its field calls it once more
+  CHECK(!held("-1"));  // calls it once
+  box_of(2, {225, -415, -60}, {303, -289, 127});
+  CHECK(!held("0"));  // only over its top
+  // Its ride up is cut, and no other's.
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  const sb::NavExtraLink links[] = {{0, 1, sb::NavKind::ride, 1}, {0, 2, sb::NavKind::ride, 1}};
+  sb::nav_add_links(g, links);
+  for (sb::NavLink& l : g.links) l.mover = l.to == 1 ? 5 : 6;
+  sb::NavMover movers[2];
+  movers[0].ent = 5;
+  movers[1].ent = 6;
+  CHECK(sb::cut_held_rides(g, movers) == 0);
+  movers[0].held_down = true;
+  CHECK(sb::cut_held_rides(g, movers) == 1);
+  CHECK(g.nodes[0].links == 1 && g.links[static_cast<size_t>(g.nodes[0].first_link)].to == 2);
 }
 
 TEST(a_fall_through_a_pillar_that_sinks_waits_for_it) {
@@ -693,4 +744,35 @@ TEST(a_level_ring_that_jumps_back_is_a_belt_and_a_ride_is_not) {
   CHECK(told(kJumps, "0"));
   CHECK(!told("", "0"));       // rides back: a ferry
   CHECK(!told(kJumps, "96"));  // goes up: a lift
+}
+
+// hangar2's fan shaft: the draught lifts him straight up from where he steps in. Under the ceiling
+// over its south side it held him at the ceiling's edge; the way up starts from the north side.
+TEST(an_updraft_is_walked_into_from_where_no_ceiling_is_over_him) {
+  using ge::test::loop::box;
+  const sh::ModelData map = sh::build_brush_model({box({-256, -256, -16}, {256, 256, 0}),
+                                                   box({-64, -128, 150}, {64, -20, 166}),
+                                                   box({-64, 80, 380}, {64, 200, 400})});
+  const sh::ModelData draught = sh::build_brush_model({box({-12, -12, 0}, {12, 12, 400})});
+  sh::MapSpec spec;
+  spec.models = {map.model(), draught.model()};
+  sh::MoveWorld world;
+  sb::map_world(spec.models[0], world);
+  std::vector<sb::EntityBlock> blocks;
+  std::string error;
+  CHECK(sb::parse_entity_text(
+      "{\n\"classname\" \"trigger_push\"\n\"model\" \"*1\"\n\"angle\" \"-1\"\n\"speed\" \"75\"\n}",
+      blocks, error));
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, -16, 24};  // under the ceiling
+  g.nodes[1].origin = {0, 16, 24};
+  g.nodes[2].origin = {0, 120, 424};  // the ledge up there
+  const auto links = [&] { return sb::map_nav_parts::push_links(g, spec, blocks, world, {}); };
+  const std::vector<sb::NavExtraLink> up = links();
+  CHECK_MSG(up.size() == 1, std::to_string(up.size()));
+  CHECK(!up.empty() && up[0].from == 1 && up[0].to == 2);
+  g.nodes[1].origin = {0, 100, 24};  // no other place to step in: that side after all
+  const std::vector<sb::NavExtraLink> only = links();
+  CHECK(only.size() == 1 && only[0].from == 0);
 }

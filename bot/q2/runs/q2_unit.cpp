@@ -728,7 +728,8 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     um.end = asked.empty() ? std::string("the exit, the game's end") : "the exit, to " + asked;
     if (!q->next_unit && std::find(been.begin(), been.end(), bare(asked)) != been.end())
       for (const WayStep& st : m.bots[0].way.steps)
-        um.back = um.back || (way_exit(st) && !st.revisit);
+        um.back = um.back || (way_exit(st) && !st.revisit &&
+                              std::find(been.begin(), been.end(), bare(st.name)) == been.end());
     if (um.back) um.end = "the way back, to " + asked;
     r.maps.push_back(std::move(um));
     if (q->next_unit || asked.empty() || asked[0] == '*') {

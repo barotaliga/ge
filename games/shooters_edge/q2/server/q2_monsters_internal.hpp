@@ -97,11 +97,23 @@ bool sees(const Q2Server& s, const Q2Monster& m, int foe);
 void notice(Q2Server& s, Q2Monster& m);
 int frames(float seconds);
 void begin_attack(Q2Server& s, Q2Monster& m, int i);
-bool goes_on(Q2Server& s, Q2Monster& m, const Attack& a);
 void attacking(Q2Server& s, Q2Monster& m);
+// Quake's kinds' (q2_quake_monsters.cpp): `i` 0 the blow, 2 the shot or the leap, 3 the charge.
+inline constexpr int kQuakeCharge = 3;
+void quake_begins(Q2Server& s, Q2Monster& m, int i);
+void quake_attacks(Q2Server& s, Q2Monster& m);
+void quake_lands_on(Q2Server& s, Q2Monster& m,
+                    int slot);                      // a leap's end on a player, too slow or not
+void quake_landed(Q2Server& s, Q2Monster& m);       // and on the ground again
+bool quake_apart(Q2Server& s, const Q2Monster& m);  // its own pieces; false: not Quake's
+bool quake_torn(int kind, int health, bool& torn);  // told for Quake's kinds alone
+void quake_falls(Q2Server& s, const Q2Monster& m);
+// The zombie's knockdown: a blow it lived through (told whether it went down), and its step.
+bool quake_knocked(Q2Server& s, Q2Monster& m, int damage);
+bool quake_down(Q2Server& s, Q2Monster& m);  // false: up
 int ranged_count(const Kind& k);
 int pick_ranged(Q2Server& s, const Q2Monster& m, float dist);
-bool leap_test(Q2Server& s, const Q2Monster& m);
+bool leap_test(Q2Server& s, Q2Monster& m);
 void quake_choose(Q2Server& s, Q2Monster& m);
 void choose(Q2Server& s, Q2Monster& m);
 const Duck* duck_of(const Q2Monster& m);
@@ -126,6 +138,7 @@ void think(Q2Server& s, Q2Monster& m);
 void blow_up(Q2Server& s, Q2Monster& m);
 void bring_out(Q2Server& s, const Q2Monster& m);
 void lie(Q2Server& s, Q2Monster& m);
+bool tears(const Q2Monster& m, int health);
 void die(Q2Server& s, Q2Monster& m, int attacker, int damage);
 
 }  // namespace monster_ai

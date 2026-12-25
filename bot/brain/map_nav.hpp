@@ -263,6 +263,7 @@ struct MapNav {
   int64_t hurt_links = 0;    // ways across one, cut (`cut_hurt_links`)
   int64_t draft_falls = 0;   // falls down into an updraft, cut (`cut_draft_falls`)
   int64_t lift_falls = 0;    // falls down a plat's shaft, cut (`cut_lift_falls`)
+  int64_t held_rides = 0;    // rides up on a lift its own field holds down (`cut_held_rides`)
   int64_t ladder_links = 0;  // climbs up a ladder (Quake II's, `NavLink::ladder`)
   // The doors that start open, a ladder on them let down out of reach: it is there to climb once
   // they are used (hangar2's, up out of the water by the button on the ledge over it).
@@ -332,6 +333,11 @@ void find_car_floor(NavMover& m);
 // it was built; false when it is no such door.
 bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
                    const ge::shooter::MapSpec& spec);
+// Train `b` as an elevator: one a `trigger_elevator` sends from floor to floor, each button that
+// names the trigger holding the corner it is sent to (`pathtarget`), its floors over each other
+// (mine2's great lift between the two mines). `m.rest` is where it stands; false when it is none.
+bool train_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
+                    const ge::shooter::MapSpec& spec);
 float new_plat_ride(const char* classname, const char* spawnflags, const char* height,
                     const char* targetname, float built_height);
 // (`crusher`) Marks in `harm` the nodes of `g` a crushing train (one with a `dmg` and an
@@ -392,7 +398,8 @@ constexpr float kTakeOffOver = 56;  // nearer over the box than this, he stands 
 int64_t clear_take_offs(const NavGraph& g, const std::vector<HurtBox>& boxes,
                         std::vector<uint8_t>& harm);
 // (`hurtgate`) Whether `b` is a killing trigger something takes away (a named `trigger_hurt` of
-// `kHurtKills` or more, on from the start, that a `killtarget` in `blocks` names): boss1's fields
+// `kHurtKills` or more, or one a killing `target_laser` shares its name with, on from the start,
+// that a `killtarget` in `blocks` names): boss1's fields
 // in front of the two wall buttons the exit counts, each removed by the floor plate across the
 // floor. Or turns off: one with flag 2 that a `target` names (ware1's train tracks, dead once the
 // power cube is taken, and the way on lies across them). The nav keeps its ways (no harm, no cut);
@@ -471,6 +478,9 @@ int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes);
 // Cuts the ways down the shaft of a plat a touch calls (`NavMover::by_touch`): its field fills the
 // shaft, so it comes up under whoever falls in and carries him back. Returns how many.
 int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers);
+// Cuts the rides up on a lift that stays down while he is on it (`NavMover::held_down`): the way
+// is down its shaft and out at the bottom. Returns how many.
+int64_t cut_held_rides(NavGraph& g, std::span<const NavMover> movers);
 // Tells each fall or walk through a pillar that sinks when called (`NavMover::sinks`), where it
 // stands raised, that mover (`NavLink::mover`), so the pilot waits for it to go down. The nav's
 // proofs hold it sunk, its top level with the floor they land on. Returns how many.
@@ -488,6 +498,10 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
 // (`NavSettings::squeeze`), so a narrow way out of a room does not seal a bot in it, and so do
 // its slots (`NavSettings::pockets`); its walks along a beam over a deep fall are lips
 // (`NavSettings::beams`), and a gap narrower than the grid is hopped (`NavSettings::hops`).
+// A jump over lava is taken only where walking round takes much longer (`kCampaignHarmJump_s`): he
+// has one life and the whole map's time, and a miss is the end of him (e1m7's rune's island, left
+// by a jump over the lava with its steps down to the ledge at his back).
+inline constexpr float kCampaignHarmJump_s = 8;
 inline ge::shooterbots::NavSettings campaign_nav_settings() {
   ge::shooterbots::NavSettings set;
   set.squeeze = true;
@@ -496,6 +510,7 @@ inline ge::shooterbots::NavSettings campaign_nav_settings() {
   set.hops = true;
   set.one_leap = true;
   set.lift_leaps = true;
+  set.harm_jump_s = kCampaignHarmJump_s;
   return set;
 }
 // Quake II's campaign keeps the plain grid: the squeeze nodes were measured on Quake's packs
@@ -506,6 +521,7 @@ inline ge::shooterbots::NavSettings q2_campaign_nav_settings() {
   set.pockets = true;  // its slots keep their nodes: boss2's escape pods are the way out
   // fact1's lift rises free in its hall, a jump short of the ledge that leads to the ladder up.
   set.lift_leaps = true;
+  set.harm_jump_s = kCampaignHarmJump_s;
   return set;
 }
 // Quake II's move as the nav and the pilot read it: its top speed (300) and friction (6) (its

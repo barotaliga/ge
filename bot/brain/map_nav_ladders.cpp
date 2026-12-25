@@ -60,10 +60,14 @@ namespace {
 // gets a link up to the nearest node standing at its top (from a step under the top to
 // `kLadderAbove` over it, within `kLadderTop` across of the ladder): the climb the move makes
 // facing the ladder with the view up, unproven by the nav's move (which has no ladders), timed at
-// the climb's 200 units/s. And DOWN one: a node beside a face and well over the lowest node beside
-// the same face gets a link to that, the climber's box clear all the way (`climbs_down`; security's
-// shaft out of the hall is 450 units deep, a ledge at its top beside the ladder).
+// the climb's 200 units/s. One at the back of a niche as narrow as a player (ware1's out of the pit
+// under its crates) has no node that near: then the nodes within `kLadderNiche` of its foot that
+// his box goes straight to it from. And DOWN one: a node beside a face and well over the lowest
+// node beside the same face gets a link to that, the climber's box clear all the way
+// (`climbs_down`; security's shaft out of the hall is 450 units deep, a ledge at its top beside the
+// ladder).
 constexpr float kLadderBeside = 40, kLadderTop = 64, kLadderAbove = 64, kLadderFoot = 64;
+constexpr float kLadderNiche = 88;
 constexpr float kLadderMin = 48;  // a ladder this tall or more is climbed (a lower one is a step)
 constexpr int32_t kLadderContents = 0x20000000;
 
@@ -229,6 +233,22 @@ float face_beside(const LadderBox& L, sh::Vec3f o, float near) {
   return ox > 0 ? (o.x < L.mins.x ? 0.f : 180.f) : (o.y < L.mins.y ? 90.f : 270.f);
 }
 
+// Whether his box goes straight from `o` to the foot of ladder `L`, facing `face` into it.
+bool straight_to_foot(const ge::shooter::Server& sv, const LadderBox& L, sh::Vec3f o, float face) {
+  constexpr float kOff = 16.25f;  // the box's half width, and a little
+  sh::Vec3f to = o;
+  if (face == 0.f || face == 180.f) {
+    to.x = face == 0.f ? L.mins.x - kOff : L.maxs.x + kOff;
+    to.y = std::clamp(o.y, L.mins.y, L.maxs.y);
+  } else {
+    to.y = face == 90.f ? L.mins.y - kOff : L.maxs.y + kOff;
+    to.x = std::clamp(o.x, L.mins.x, L.maxs.x);
+  }
+  const sh::HullTrace tr =
+      sh::trace_move(sv, o, sh::kPlayerMins, sh::kPlayerMaxs, to, sh::kTraceNoMonsters, -1);
+  return !tr.startsolid && tr.fraction >= 1;
+}
+
 // The climbs DOWN ladder `L` (one of the world's), added to `out`.
 void climbs_down(const ge::shooterbots::BotView& s, const sb::NavGraph& g, const LadderBox& L,
                  std::vector<sb::NavExtraLink>& out) {
@@ -291,16 +311,13 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
   for (const LadderBox& L : all) {
     if (L.maxs.z - L.mins.z < kLadderMin) continue;
     if (L.door < 0) climbs_down(s, g, L, out);
-    for (size_t a = 0; a < g.nodes.size(); a++) {
+    // The climb from node `a`, facing `face`, given its link: whether there is one.
+    const auto climb = [&](size_t a, float face) {
       const sh::Vec3f o = g.nodes[a].origin;
-      if (o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) continue;
-      // Beside one face, and which way it faces (the heading into the ladder).
-      const float face = face_beside(L, o, kLadderBeside);
-      if (face < 0) continue;
       int32_t met = -1;
       if (!ladder_climb_clear(s.sv, L.mins, L.maxs, o, face, &met) &&
           std::find(L.with.begin(), L.with.end(), met) == L.with.end())
-        continue;  // (a lid that opens with the ladder's door is out of the way by then)
+        return false;  // (a lid that opens with the ladder's door is out of the way by then)
       int32_t best = -1;
       float best_d = 1e30f;
       for (size_t b = 0; b < g.nodes.size(); b++) {
@@ -324,13 +341,28 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
           best = static_cast<int32_t>(b);
         }
       }
-      if (best < 0) continue;
+      if (best < 0) return false;
       const float rise = g.nodes[static_cast<size_t>(best)].origin.z - o.z;
       sb::NavExtraLink e{static_cast<int32_t>(a), best, sb::NavKind::walk, 0.5f + rise / 200.f};
       e.ladder = true;
       e.face = face;
       e.mover = L.door;
       out.push_back(e);
+      return true;
+    };
+    bool climbed = false;
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const sh::Vec3f o = g.nodes[a].origin;
+      if (o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) continue;
+      // Beside one face, and which way it faces (the heading into the ladder).
+      const float face = face_beside(L, o, kLadderBeside);
+      if (face >= 0 && climb(a, face)) climbed = true;
+    }
+    for (size_t a = 0; a < g.nodes.size() && !climbed && L.door < 0; a++) {
+      const sh::Vec3f o = g.nodes[a].origin;
+      if (g.nodes[a].swim || std::fabs(o.z + sh::kPlayerMins.z - L.mins.z) > kLadderFoot) continue;
+      const float face = face_beside(L, o, kLadderNiche);
+      if (face >= 0 && straight_to_foot(s.sv, L, o, face)) climb(a, face);
     }
   }
   return out;

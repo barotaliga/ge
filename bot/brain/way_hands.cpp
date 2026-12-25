@@ -646,7 +646,7 @@ bool way_through_floor(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
 // A trigger hung in a shaft is reached by a fall through it onto a node this far under it, units.
 constexpr float kUnderShaft = 512;
 
-int32_t way_node_in(const sb::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi) {
+int32_t way_node_in(const sb::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi, bool key) {
   const sh::Vec3f mid = (lo + hi) * 0.5f;
   constexpr float kOnMover = 1e6f;
   int32_t best = -1;
@@ -666,13 +666,17 @@ int32_t way_node_in(const sb::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi) {
   // None inside (a thin trigger up in a doorway, one over a pit) or only on a mover (e2m6's trigger
   // round the pillar it lowers): the nearest in the box grown by a player's size, a step away
   // (`way_touch` walks him in); none there, no node at all (a step no route leads to).
+  // A key in a nook is reached from before it, never from the roof over it (ware1's fourth cube,
+  // its nearest node on top of the cupboard it lies in).
+  constexpr float kOnRoof = 1e3f;
   const sh::Vec3f grow{32, 32, 56};
   for (size_t n = 0; n < g.nodes.size(); n++) {
     const sh::Vec3f o = g.nodes[n].origin;
     if (!touches(o, lo - grow, hi + grow)) continue;
     // A node off any mover first: one on a door the trigger opens is shut until it is touched
     // (e1m2's exit trigger right before its doors took a node on them and was never reached).
-    const float d = dist(o, mid) + (g.nodes[n].mover >= 0 ? kOnMover : 0.0f);
+    const float d = dist(o, mid) + (g.nodes[n].mover >= 0 ? kOnMover : 0.0f) +
+                    (key && o.z + sh::kPlayerMins.z > hi.z ? kOnRoof : 0.0f);
     if (best < 0 || d < best_d) {
       best = static_cast<int32_t>(n);
       best_d = d;
@@ -739,6 +743,50 @@ void way_note_leaf(WayThrough& w, const ge::shooterbots::BotView& s, int e, cons
   if (size.z < size.x && size.z < size.y && size.z < 56) return;
   w.leaves.push_back({e, d.origin, false, false, {}, {}});
 }
+
+void way_note_unstarted(WayThrough& w, int e) {
+  if (e >= 0) w.unstarted.push_back({e, {}, false, false, {}, {}});
+}
+
+namespace {
+
+// The walks through a train that has not been started, shut while it stands where it stood first.
+void shut_unstarted(WayThrough& w, const sb::NavGraph& g, const ge::shooterbots::BotView& s) {
+  for (WayThrough::Closer& c : w.unstarted) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(c.door)];
+    if (d.free) continue;  // (Quake II's rules leave the mirror's solid unset.)
+    if (!c.known) {
+      // (It is put at its first corner a moment into the map.)
+      constexpr double kPutBy_s = 3;
+      if (s.sv.time < kPutBy_s || d.velocity.x != 0 || d.velocity.y != 0 || d.velocity.z != 0)
+        continue;
+      c.known = true;
+      c.spawn = d.origin;
+      // (Its top is a floor, and its box is a unit wider than it is.)
+      const sh::Vec3f lo = d.absmin - sh::kPlayerMaxs,
+                      hi = d.absmax - sh::kPlayerMins - sh::Vec3f{0, 0, 2};
+      for (size_t a = 0; a < g.nodes.size(); a++) {
+        const sb::NavNode& n = g.nodes[a];
+        for (int32_t li = n.first_link; li < n.first_link + n.links; li++) {
+          const sb::NavLink& l = g.links[static_cast<size_t>(li)];
+          const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+          if (l.mover == c.door || !way_link_in_box(n.origin, to, lo, hi, true)) continue;
+          // (Straight off its side stays open: he swims pressed flat against it, his node inside.
+          // Not past its corner: hangar2's channel, squeezed by and never back.)
+          if (way_link_in_box((n.origin + to) * 0.5f, to, lo, hi, false)) {
+            c.links.push_back(li);
+            c.froms.push_back(static_cast<int32_t>(a));
+          }
+        }
+      }
+    }
+    if (dist(d.origin, c.spawn) > 1) continue;
+    w.closed_shut.insert(w.closed_shut.end(), c.links.begin(), c.links.end());
+    w.closed_from.insert(w.closed_from.end(), c.froms.begin(), c.froms.end());
+  }
+}
+
+}  // namespace
 
 bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::BotView& s) {
   const sb::NavGraph& g = nav.graph;
@@ -808,8 +856,10 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
         }
     }
   }
+  shut_unstarted(w, g, s);
   way_rift_shut(w, nav, s);
   way_wall_links(g, s, w.closed_shut, w.closed_from);
+  way_wrecks_shut(w.wrecks, s, w.closed_shut, w.closed_from);
   // The walks through a body that held him up, while it stays put (`bodies_held`).
   std::erase_if(w.bodies, [&](const WayThrough::Body& b) {
     const sh::Edict& o = s.sv.edicts[static_cast<size_t>(b.ent)];
@@ -872,8 +922,22 @@ bool way_dry(const Fighter& f, const Stats& now) {
   return true;
 }
 
+constexpr float kAxe = 96;  // units: a thing to shoot this near is hit with the axe
+
+void way_axe_place(const WayThrough& w, const Fighter& f, const NavGraph& g, const Stats& now,
+                   WayStep& step) {
+  if (step.button < 0 || !way_dry(f, now)) return;
+  const sh::Vec3f at = f.button_spots[static_cast<size_t>(step.button)].at;
+  float best = kAxe;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const float d = dist(g.nodes[n].origin, at);
+    if (d >= best || g.nodes[n].mover >= 0 || !w.search.reached(static_cast<int32_t>(n))) continue;
+    best = d;
+    step.node = static_cast<int32_t>(n);
+  }
+}
+
 bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step) {
-  constexpr float kAxe = 96;  // units: a thing to shoot this near is hit with the axe
   if (step.button < 0 || step.node < 0 || f.bot.pilot.pilot.g == nullptr) return false;
   for (const BotWeapon& bw : f.arsenal->weapons)
     if (bw.ammo >= 0 && bw.curve != WeaponCurve::lob && loaded(now, bw)) return false;

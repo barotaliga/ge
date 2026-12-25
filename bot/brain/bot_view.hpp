@@ -8,7 +8,7 @@
 // names converts to it), and holds nothing: it lives no longer than the call.
 //
 // ge:summary What a bot sees of a match: the loop, the rules' world, the lists, by reference
-// ge:keywords bot-view bots rules-world loop-state models sounds map-name seams
+// ge:keywords bot-view bots rules-world loop-state models sounds map-name seams taken-item
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_fight_test.cpp
 #pragma once
@@ -35,5 +35,13 @@ struct BotView {
   BotView(const Rules& r)  // NOLINT(google-explicit-constructor): the call sites pass the rules
       : sv(r.sv), world(r.world), models(r.models), sounds(r.sounds), map_name(r.map_name) {}
 };
+
+// Whether the rules hide entity `ent` from everyone while the loop still holds a model number for
+// it: Quake's own program hides a taken item by emptying its model's name alone.
+inline bool hidden_there(const BotView& s, int32_t ent) {
+  if (ent < 0 || static_cast<size_t>(ent) >= s.world.entities.size()) return false;
+  const auto& row = s.world.entities[static_cast<size_t>(ent)];
+  return !row.free && row.modelindex == 0;
+}
 
 }  // namespace ge::shooterbots

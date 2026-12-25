@@ -403,7 +403,7 @@ inline constexpr Kind kSuperTank{.classname = "monster_supertank",
 #if SE_BUILT_Q1
 // One of Quake's kinds under these rules: what it is from Quake's roster (q1/defs/
 // q1_monster_kinds.hpp: its name, model, calls, health, gib health, box and body; its steps a
-// tenth of a second as speeds), what it does from `row` (its weight, attacks and tests). A call
+// tenth of a second as speeds), its weight and which attacks it has from `row`. A call
 // `row` names is kept over the roster's.
 constexpr Kind from_q1(const ge::classic::Q1MonsterKind& k, Kind row) {
   const auto text = [](std::string_view t) { return t.empty() ? nullptr : t.data(); };

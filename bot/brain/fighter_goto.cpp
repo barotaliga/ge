@@ -254,8 +254,16 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   f.keys.across = !f.lip_way.empty() && goes_round_lip(f, s, me, t, false, cmd);
   if (f.keys.across) return false;
+  // On his feet and no key held, or none left him by the guard: not on a ramp over lava.
+  const auto stands_on_ramp = [&] {
+    return pm != PilotMode::jump && pm != PilotMode::air && (d.flags & sh::kFlagOnGround) != 0 &&
+           d.waterlevel == 0 && ramp_held(s.sv, *g, me, d.origin, cmd);
+  };
+  if (stands_on_ramp()) return true;
   // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
-  if (!brink_feet_free(f, cmd) || d.waterlevel != 0 || f.bot.pilot.pilot.brink_free) return false;
+  const Pilot& p = f.bot.pilot.pilot;
+  if (!brink_feet_free(f, cmd) || d.waterlevel != 0 || p.brink_free || p.floor_slides())
+    return false;
   const BrinkGuard bg =
       brink_guard(s.sv, *g, me, d.origin, d.velocity, cmd, f.features[Feature::brinkfall],
                   f.bot.pilot.now, brink_hand(f, d.flags, d.origin));
@@ -265,6 +273,7 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
   if (!bg.changed || f.keys.across) return false;
   f.stats.brink++;
   f.brinked_at = t;
+  stands_on_ramp();
   return true;
 }
 

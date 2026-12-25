@@ -301,3 +301,23 @@ TEST(every_chart_compiled_in_reads_without_a_fault) {
     CHECK_MSG(!stops.empty(), (name + "no stop").c_str());
   }
 }
+
+// hangar2's button for the lift, lost to him in the middle of a drop three minutes into the map:
+// the wait for the chart's way on begins then, not at the map's start.
+TEST(a_charts_way_out_is_waited_for_from_the_last_thing_he_did) {
+  sb::WayThrough w;
+  w.complete = true;
+  w.chart_out = 11;
+  w.kind = sb::WayKind::explore;
+  CHECK(sb::way_out_waited(w, 1));
+  CHECK(!sb::way_out_waited(w, 100));
+  w.kind = sb::WayKind::button;  // on his way to the button
+  CHECK(sb::way_out_waited(w, 184));
+  w.kind = sb::WayKind::explore;  // it is lost to him
+  CHECK(sb::way_out_waited(w, 185));
+  w.kind = sb::WayKind::exit;
+  CHECK(sb::way_out_waited(w, 200));
+  CHECK(!sb::way_out_waited(w, 245));
+  w.on_open_at = 246;  // the way on open now: nothing to wait for
+  CHECK(!sb::way_out_waited(w, 246));
+}

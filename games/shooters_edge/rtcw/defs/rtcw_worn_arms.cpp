@@ -143,6 +143,8 @@ constexpr RtcwWornArm of_quake(Q1ArmId id, std::string_view name) {
   const QuakePace pace = kQuakePaces[static_cast<size_t>(id)];
   RtcwWornArm a;
   a.name = name;
+  a.of = RtcwWornOf::kQuake;
+  a.number = static_cast<int32_t>(id);
   a.gap_ms = pace.gap_ms;
   a.cost = pace.cost;
   a.damage = whole(kQ1ArmDamage[static_cast<size_t>(id)]);
@@ -198,7 +200,6 @@ constexpr Arms quake() {
   rocket.luck = whole(kQ1RocketHitExtra);
   RtcwWornArm& arc = all[kArc] = of_quake(Q1ArmId::lightning, "lightning gun");
   arc.reach = kQ1BeamReach;
-  arc.aside = 16;
   arc.let_go = whole(kQ1DischargePerCell);
   all[kGreat] = arc;
   return all;
@@ -211,6 +212,8 @@ constexpr RtcwWornArm of_quake2(Q2ArmId id, std::string_view name, bool match) {
   const Q2Arm& own = q2_arm(id);
   RtcwWornArm a;
   a.name = name;
+  a.of = RtcwWornOf::kQuake2;
+  a.number = static_cast<int32_t>(id);
   a.gap_ms = own.held != Q2Held::once
                  ? kFrameMs
                  : kFrameMs * (own.frames.last_fire - own.frames.last_activate + 1);
@@ -246,8 +249,7 @@ constexpr Arms quake2(bool match) {
           kQ2ShotgunSpreadH, kQ2ShotgunSpreadV);
   strays2(all[kSmallGun] = of_quake2(Q2ArmId::machinegun, "machinegun", match), 1, kQ2BulletSpreadH,
           kQ2BulletSpreadV);
-  RtcwWornArm& rail = all[kRifle] = of_quake2(Q2ArmId::railgun, "railgun", match);
-  rail.pierces = true;
+  all[kRifle] = of_quake2(Q2ArmId::railgun, "railgun", match);
   RtcwWornArm& wide = all[kParatrooper] = of_quake2(Q2ArmId::super_shotgun, "super shotgun", match);
   strays2(wide, 2 * kQ2SuperHalfPellets, kQ2SuperSpreadH, kQ2SuperSpreadV);
   wide.apart = kQ2SuperTurn;
@@ -288,13 +290,13 @@ constexpr RtcwWornArm of_arena(int32_t weapon, std::string_view name, bool match
   const Q3Arm& own = q3_arm(weapon);
   RtcwWornArm a;
   a.name = name;
+  a.of = RtcwWornOf::kQuake3;
+  a.number = weapon;
   a.gap_ms = own.refire_ms;
   a.cost = weapon == kQ3Gauntlet ? 0 : 1;
   a.damage = match ? own.damage_team : own.damage;  // a match is one of teams
   a.reach = own.reach;
   if (own.reach > 0) a.across = a.up = own.spread * kStep / own.reach;
-  a.round = own.shot == Q3Shot::bullet;
-  a.pierces = own.shot == Q3Shot::rail;
   if (own.shot == Q3Shot::melee) a.shot = RtcwWornShot::kCut;
   if (own.shot == Q3Shot::pellets) a.lines = kQ3PelletCount;
   if (own.shot != Q3Shot::missile) return a;

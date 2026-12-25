@@ -5,6 +5,7 @@
 // ge:skill shooterbots bots
 // ge:test tests/bot_foe_cover_test.cpp
 #include "bot/brain/foe_cover.hpp"
+#include "bot/brain/way_through.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -192,6 +193,12 @@ bool foe_cover(Fighter& f, const BotView& s, int me, float yaw, sh::MoveCmd& cmd
     return true;
   }
   if (f.bot.target != foe) return false;
+  // Nothing left but the axe: no room is made and no post kept for a fight he cannot win, he goes
+  // where his way leads (e2m2: kept off, he ran round the hall for half a minute, past the button
+  // that opens it).
+  if (f.range_fall && f.bot.pilot.pilot.mode == PilotMode::walk &&
+      way_dry(f, read_stats(s, me, *f.arsenal)))
+    return false;
   if (dist < kClaws || (c.running && dist < kRunOff)) {
     if (t >= c.look_at || !c.running) {
       c.look_at = t + kAgain_s / 2;

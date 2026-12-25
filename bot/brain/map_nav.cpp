@@ -846,6 +846,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       mv.sinks = !from_on;  // (called from on it, it stands down there)
       mv.top_called = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
                       called_from_top(spec, blocks, b, bm, way);
+      mv.held_down = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
+                     map_nav_parts::held_down(spec, blocks, b, bm, way);
     }
     if (train && (!spec.brushes || tracer != nullptr)) {
       // A MOVING PLATFORM: its path corners from its target round the chain, its model's lowest
@@ -886,6 +888,14 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       } else {
         mv.stops.clear();
         mv.stop_wait_s.clear();
+        // One whose path is a single corner is sent by its buttons.
+        sb::NavMover up = mv;
+        up.rest = s.sv.edicts[static_cast<size_t>(ent)].origin;
+        if (spec.brushes) {
+          up.tracer = tracer;
+          up.brush_model = static_cast<uint32_t>(m);
+          if (sb::train_elevator(up, b, blocks, spec)) mv = up;
+        }
       }
     }
     out.push_back(mv);
@@ -977,15 +987,16 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
     if (!cn || std::strcmp(cn, "trigger_hurt") != 0) continue;
+    const bool gate = sb::hurt_gate(blocks, b);
     const char* dmg = sb::block_value(b, "dmg");
-    if (!dmg || std::atof(dmg) < sb::kHurtKills) continue;
+    if (!gate && (!dmg || std::atof(dmg) < sb::kHurtKills)) continue;
     const char* sf = sb::block_value(b, "spawnflags");
     if (sf && (std::atoi(sf) & 1) && sb::block_value(b, "targetname")) continue;
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
     // One something removes is the way through's to shut while it stands, the lip guard's too.
-    if (box.ok) (sb::hurt_gate(blocks, b) ? gates : out).push_back({box.mins, box.maxs});
+    if (box.ok) (gate ? gates : out).push_back({box.mins, box.maxs});
   }
   // (`hurtbox`) A wheel that turns from the start (a `func_rotating` on, flag 1) is no floor: it
   // throws whoever stands on it (rboss's grinders, turning over the strips in their pits). A node
@@ -1284,6 +1295,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     for (const sb::HurtBox& h : gates) out.hurt_boxes.push_back({h.mins, h.maxs});
     out.hurt_links = sb::cut_hurt_links(g, hurts);
     out.lift_falls = sb::cut_lift_falls(g, out.movers);
+    out.held_rides = sb::cut_held_rides(g, out.movers);
     out.draft_falls = cut_draft_falls(g, spec, blocks, out.move);
     out.wade_links = sb::nav_wade_links(g, out.harm, out.shallow);
     out.harm_links = sb::nav_close_harm(g, out.harm);
@@ -1601,10 +1613,11 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   {
     std::vector<uint8_t> risk(graph.nodes.size(), 0);
     for (size_t n = 0; n < risk.size(); n++)
-      risk[n] =
-          (n < out.harm.size() && out.harm[n]) || (n < out.trap.size() && out.trap[n]) ? 1 : 0;
-    out.hardened =
-        sb::nav_harden_jumps(out.world, out.move, graph, risk, 0.9f, 2, 192, 48, out.movers);
+      risk[n] = n < out.harm.size() && out.harm[n]   ? sb::kNavDeadly
+                : n < out.trap.size() && out.trap[n] ? uint8_t{1}
+                                                     : uint8_t{0};
+    out.hardened = sb::nav_harden_jumps(out.world, out.move, graph, risk, 0.9f, set.harm_jump_s,
+                                        192, 48, out.movers);
   }
   sb::nav_mark_tight_jumps(out.world, graph);
   sb::nav_cut_shafts(out.world, out.move, graph, out.movers);

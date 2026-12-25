@@ -23,6 +23,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/classic/lent_things.hpp"
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/labs/lent_sample.hpp"
@@ -282,6 +283,41 @@ TEST(lent_weapons_hit_by_their_numbers_under_both_rules) {
                     std::to_string(took) + ", due " + std::to_string(a.damage));
       rest(*d, 60);
     }
+  }
+}
+
+// Every hit tells the lent weapon by its own number, facing off what it struck, under both rules;
+// one the lender gives no number is told as Quake's own.
+TEST(lent_weapons_tell_their_own_hits_under_both_rules) {
+  for (const bool quake : {false, true}) {
+    std::unique_ptr<Stage> d = stage(quake);
+    if (!d) return;
+    const auto told = [&](int slot, float ben, gc::ShotEnd end) {
+      const std::string name = gc::told_name("rtcw", end, arm(slot).told);
+      d->at[1] = {-15, ben, 24};
+      take(*d, slot);
+      d->body(0).health = d->body(1).health = 1000;
+      int found = 0, back = 0;
+      for (int i = 0; i < 300; i++) {
+        d->s->out.events.clear();
+        tick(*d, i < 1 ? sh::kButtonAttack : 0);
+        for (const sv::NetEvent& e : d->s->out.events) {
+          if (gc::told_shot(e.text).end == gc::ShotEnd::none) continue;
+          CHECK_MSG(e.text == name, e.text);
+          found++;
+          back += e.values[0] < -0.9f ? 1 : 0;
+        }
+      }
+      CHECK_MSG(found > 0, name);
+      if (ben != 0 && arm(slot).shot != gc::LentShot::grenade)  // the far wall faces back along x
+        CHECK_MSG(back > 0, name + " faces another way");
+    };
+    told(1, 0, gc::ShotEnd::flesh);
+    told(2, 0, gc::ShotEnd::flesh);
+    told(2, 300, gc::ShotEnd::wall);
+    told(4, 300, gc::ShotEnd::wall);
+    told(6, 300, gc::ShotEnd::burst);
+    told(7, 300, gc::ShotEnd::burst);
   }
 }
 

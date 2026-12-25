@@ -21,6 +21,11 @@ void lent_say(Q2Server& s, const Q2Monster& m, std::string_view sound, int chann
               float reach = 1);
 // What a hit of attack `a` takes, by its draw.
 float lent_points(Q2Server& s, const gc::LentAttack& a);
+// A thing thrown from `from` along `dir` by attack `a`, its row's place `place`, told by `cause`.
+void lent_throws(Q2Server& s, const Q2Monster& m, const gc::LentAttack& a, int place, int cause,
+                 sh::Vec3f from, sh::Vec3f dir, float harm);
+// What one of Quake's kinds throws, by its place among them (q2_quake_monsters.cpp); null: no such.
+const gc::LentAttack* quake_thrown(int place);
 // The cause a death by attack `a` of `m` is told by (`lent_obituary`).
 int lent_cause(const Q2Monster& m, const gc::LentAttack& a);
 

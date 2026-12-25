@@ -86,11 +86,12 @@ void describe(Io& io, RtcwGame& v) {
 template <class Io>
 void describe(Io& io, RtcwSeat& v) {
   auto& [state, info, name, team, ping, keep, last, recoil, tireless, recoil_until, hint_due,
-         kick_until, strike_due, strike_weapon] = v;
+         kick_until, strike_due, strike_weapon, left_barrel] = v;
   ge::classic::save_all(io, state, info, name, team, ping, keep, last, recoil, tireless,
                         recoil_until, hint_due, kick_until);
   io.since(2, strike_due, 0);
   io.since(2, strike_weapon, 0);
+  io.since(3, left_barrel, false);
 }
 
 RTCW_SAVED(RtcwCamera, entity, at);

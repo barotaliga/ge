@@ -250,6 +250,8 @@ bool deep_drop_here(const Pilot& p, const PilotSense& s);
 // beside where it lands, which is stepped off at the pace that lands on it, 0 until the run is down
 // to it (bunk1's from the high walk onto the bridge hung over the lava: run off, he flew past it).
 float drop_pace(const Pilot& p, const PilotSense& s, int32_t a, int32_t b);
+// Stepped back to a jump's run-up point `P`, `down` the way of the jump and of the view.
+void step_back(const Pilot& p, const PilotSense& s, Vec3f P, float down, int msec, Want& w);
 // The same for such a drop next on the route, from `b` to `c` (-1 none), once he is as near its
 // edge as a run needs to die down (fact1's: met at a full run, he flew over the ledge into the
 // lava).

@@ -23,6 +23,8 @@ TEST(a_told_shots_name_is_taken_apart) {
   const gc::ToldShot shot = gc::told_shot("q3_flesh7");
   CHECK(shot.end == gc::ShotEnd::flesh && shot.weapon == 7 && shot.game == "q3");
   CHECK(gc::told_shot("rtcw_wall12").weapon == 12);
+  CHECK(gc::told_name("rtcw", gc::ShotEnd::wall, 12) == "rtcw_wall12");
+  CHECK(gc::told_name("rtcw", gc::ShotEnd::wall, 0).empty());
   for (const char* other : {"", "q3_", "q3_wall", "q3_wall0", "q3_wallx", "q3_wall123", "_wall2",
                             "q9_wall2", "q3_railtrail", "q1_gunshot", "te_gunshot"})
     CHECK_MSG(gc::told_shot(other).end == gc::ShotEnd::none, other);

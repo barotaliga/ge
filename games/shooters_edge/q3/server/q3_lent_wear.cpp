@@ -98,7 +98,7 @@ std::unique_ptr<Lent> make(const Places& at, const ge::classic::LentThings& thin
     const int32_t most = box != nullptr ? box->most : 0;
     if (arm != nullptr) {
       const profiles::LentPlaces::Slot slot{arm->name, profiles::Ammo::none, !p.lies.empty()};
-      out->rows[n] = profiles::lent_detail::weapon(p.weapon, slot, *arm, 0, things.lift);
+      out->rows[n] = profiles::lent_detail::weapon(p.weapon, slot, *arm, 0, things.lift, at.items);
       // Another player's hands hold what lies on the map, or the thing itself.
       if (arm->lies.empty() && !arm->missile.empty()) out->rows[n].pickup = arm->missile;
       out->arms[n] = arm;
@@ -190,23 +190,13 @@ const Q3Wear* q3_wear(std::string_view id) {
   return known != nullptr ? known : q3_lent_wear(id);
 }
 
-void q3_lent_swing(Q3Game& g, Q3Ent& e, int weapon) {
-  const LentArm* arm = q3_lent_arm(g.set.wear, weapon);
-  if (arm == nullptr) return;
-  Q3Client& c = g.client_of(e);
-  if (arm->shot == LentShot::blade)
-    c.lent_cut_at = c.ps.command_time + whole_ms(arm->life_s);
-  else if (arm->shot == LentShot::flame && e.water_level < 3)
-    lent_fire_shot(g.lent_flames, *arm, e.s.number, 0.001 * g.level.time);
-}
-
 void q3_lent_turn(Q3Game& g, Q3Ent& e) {
   Q3Client& c = g.client_of(e);
   if (c.lent_cut_at == 0 || c.ps.command_time < c.lent_cut_at) return;
   c.lent_cut_at = 0;
-  const LentArm* arm = q3_lent_arm(g.set.wear, gc::kQ3Gauntlet);
-  if (arm == nullptr || e.health <= 0) return;
-  q3_worn_cut_lands(g, e, *g.set.wear->arm[gc::kQ3Gauntlet]);
+  const Q3Wear* wear = g.set.wear;
+  if (wear == nullptr || wear->arm[gc::kQ3Gauntlet] == nullptr || e.health <= 0) return;
+  q3_worn_cut_lands(g, e, *wear->arm[gc::kQ3Gauntlet]);
 }
 
 void q3_lent_frame(Q3Game& g) {

@@ -331,9 +331,6 @@ struct FxState {
   };
   std::vector<LentShot> lent_shots;  // the lent missiles in flight, as last seen
   std::vector<LentBolt> lent_bolts;  // the lent bolts alight
-  // The rules tell lent shots by name (told_shots.hpp): an effect with no word is the played
-  // game's.
-  bool lent_told = false;
   // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
   // each frame while the view is his own eyes; null: as the game draws it (a free view, a camera
   // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
@@ -345,7 +342,10 @@ struct FxState {
   // The effects the game's files define (`particles/*.fx`, load_effects); null or without the
   // name: the game's own. Set by the caller.
   const ge::particles::Book* book = nullptr;
-  uint32_t rounds = 0;           // the rounds struck so far: one in three leaves its line
+  uint32_t rounds = 0;  // the rounds struck so far: one in three leaves its line
+  // The rules tell lent shots by name (told_shots.hpp): an effect with no word is the played
+  // game's.
+  bool lent_told = false;
   double fired_s = -1e9;         // the held gun's last flash (barrel_wisp)
   std::vector<LitGlow> glows;    // the scripted effects' lights still fading
   std::vector<uint8_t> palette;  // the pack's (gfx/palette.lmp), set once: the classic specks'

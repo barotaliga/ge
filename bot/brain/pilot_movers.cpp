@@ -382,6 +382,54 @@ bool jump_out_of_step(const Pilot& p, const PilotSense& s, const NavLink& l, int
   return !lands_in_step(p, s, l, a, b).value_or(true);
 }
 
+bool round_open_leaf(Pilot& p, const NavMover& now, float dt) {
+  constexpr float kOpenStill_s = 0.25f;
+  const Vec3f moved = now.absmin - p.wait_at;
+  p.wait_at = now.absmin;
+  p.open_still_s = dot(moved, moved) > 0 ? 0 : p.open_still_s + dt;
+  const bool long_wait = p.wait_s > p.set.wait_s;
+  if (!long_wait && p.open_still_s < kOpenStill_s) return false;
+  const NavGraph& g = *p.g;
+  const size_t before = p.cut.size();
+  bool free = false;
+  for (size_t a = 0; a < g.nodes.size(); a++) {
+    const NavNode& n = g.nodes[a];
+    for (int32_t k = 0; k < n.links; k++) {
+      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      if (l.mover != now.ent) continue;
+      const Vec3f to = node(g, l.to).origin;
+      if (leaf_in_way(n.origin, to, from_take_off(l.kind, to, now.absmin, now.absmax), now.absmin,
+                      now.absmax))
+        p.cut.push_back({static_cast<int32_t>(a), l.to, l.kind, l.time_s});
+      else
+        free = true;
+    }
+  }
+  if (free || long_wait) return true;
+  p.cut.resize(before);
+  p.open_still_s = 0;  // looked at again a moment on (a secret door between its two moves)
+  return false;
+}
+
+bool carried_to_goal(const Pilot& p, const PilotSense& s) {
+  constexpr float kUnderWay = 12;  // this far over its rest it has started up, units
+  if (p.g == nullptr || p.goal < 0) return false;
+  const NavGraph& g = *p.g;
+  const Vec3f goal = node(g, p.goal).origin;
+  const Vec3f lo = s.origin + kPlayerMins, hi = s.origin + kPlayerMaxs;
+  for (const NavMover& m : s.movers) {
+    if (lo.x >= m.absmax.x || hi.x <= m.absmin.x || lo.y >= m.absmax.y || hi.y <= m.absmin.y ||
+        lo.z < m.absmax.z - kStepHeight || lo.z > m.absmax.z + kStandUp || goal.x < m.absmin.x ||
+        goal.x > m.absmax.x || goal.y < m.absmin.y || goal.y > m.absmax.y || goal.z > s.origin.z)
+      continue;
+    const NavMover* rest = mover_of(g.movers, m.ent);
+    if (rest != nullptr && ridden(*rest) && rest->by_touch &&
+        m.absmin.z > rest->absmin.z + kUnderWay)
+      return true;
+  }
+  return false;
+}
+
 bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w) {
   constexpr float kUnder = 32;  // his way down this near its edge is under it, units
   const Vec3f lo = s.origin + kPlayerMins, hi = s.origin + kPlayerMaxs;
@@ -418,7 +466,6 @@ bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w) {
   return false;
 }
 
-// Whether a platform waits at none of its stops.
 bool never_waits(const NavMover& m) {
   return std::none_of(m.stop_wait_s.begin(), m.stop_wait_s.end(), [](float w) { return w > 0; });
 }
@@ -534,6 +581,7 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     // (From the floor he stands at its run-up's start till then, `jump_out_of_step`; on a platform
     // of his own he only keeps his feet.)
     if (const auto there = passing_in_step(p, s, l, a, b)) return !*there && transfer(*p.g, l, a);
+    if (const auto there = stepping_in_step(p, s, l, a, b)) return !*there;
     const NavNode& nb = node(*p.g, b);
     // Onto it, it waits at the stop of the node stepped to, as a step off it does: at another
     // stop the node's spot may lie under its top too, and the ride planned from it starts from

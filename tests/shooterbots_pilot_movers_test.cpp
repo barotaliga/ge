@@ -12,12 +12,18 @@
 // raised in a fall's way is told (`stands_in_fall`).
 // A swimmer whose way rides a plat waits beside its shaft while it is up (`swum_under`).
 //
+// A door that stands open with its leaf across one link is gone round by another
+// (`round_open_leaf`); a plat that carries him through his goal is not stepped off
+// (`carried_to_goal`); a floor sliding away is run along the side it goes to (`slid_with`).
+//
 // ge:summary Tests for the pilot's door check: sunk doors walked over and jumped from
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
 // ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
+// ge:keywords round_open_leaf carried_to_goal slid_with
 // ge:keywords over_pit_rim leave_pit pit stands_in_fall pillar drop_pace
 // ge:skill shooterbots testing
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
 
 #include <initializer_list>
@@ -651,6 +657,76 @@ TEST(a_riders_run_at_the_middle_carries_him_there_with_the_keys_let_go) {
   s.velocity = {};
   CHECK(!pp::coasts_to(s, {30, 0, 24}, 30));
   CHECK(pp::coasts_to(s, {0, 0, 24}, 0));
+}
+
+TEST(an_open_door_whose_leaf_stands_across_one_way_is_gone_round_by_the_other) {
+  // A door slid along its wall: open, its leaf is across the first of two links through it.
+  sb::NavMover door;
+  door.ent = 7;
+  door.absmin = {-64, -8, 0};
+  door.absmax = {0, 8, 96};
+  sb::NavGraph g;
+  g.nodes.resize(4);
+  g.nodes[0].origin = {-32, -40, 24}, g.nodes[1].origin = {-32, 40, 24};
+  g.nodes[2].origin = {64, -40, 24}, g.nodes[3].origin = {64, 40, 24};
+  g.links.resize(2);
+  g.links[0].to = 1, g.links[1].to = 3;
+  g.links[0].mover = g.links[1].mover = 7;
+  g.nodes[0].first_link = 0, g.nodes[0].links = 1;
+  g.nodes[2].first_link = 1, g.nodes[2].links = 1;
+  g.movers = {door};
+  sb::Pilot p;
+  p.g = &g;
+  CHECK(!pp::round_open_leaf(p, door, 0.1f));  // only just seen
+  CHECK(!pp::round_open_leaf(p, door, 0.1f));
+  CHECK(pp::round_open_leaf(p, door, 0.1f) || pp::round_open_leaf(p, door, 0.1f));
+  CHECK(p.cut.size() == 1 && p.cut[0].from == 0 && p.cut[0].to == 1);
+  // Across both, there is no other way yet: it is waited for.
+  p.cut.clear();
+  door.absmax.x = 128;
+  for (int i = 0; i < 4; i++) CHECK(!pp::round_open_leaf(p, door, 0.2f));
+  CHECK(p.cut.empty());
+}
+
+TEST(carried_through_his_goal_by_a_lift_his_touch_called_he_keeps_still) {
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover rest;
+  rest.ent = 9;
+  rest.model = &kModel;
+  rest.absmin = {-64, -64, -200}, rest.absmax = {64, 64, -192};
+  rest.travel = {0, 0, 200};
+  rest.by_touch = true;
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  g.nodes[0].origin = {0, 0, -168};
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  p.goal = 0;
+  sb::NavMover now = rest;
+  sb::PilotSense s;
+  s.origin = {20, 0, -168};
+  s.movers = {&now, 1};
+  CHECK(!pp::carried_to_goal(p, s));  // at rest
+  now.absmin.z += 40, now.absmax.z += 40, s.origin.z += 40;
+  CHECK(pp::carried_to_goal(p, s));
+  s.origin.x = 200;  // beside it
+  CHECK(!pp::carried_to_goal(p, s));
+}
+
+TEST(on_a_floor_that_slides_away_he_runs_on_along_the_side_it_goes_to) {
+  sb::NavGraph g;
+  g.nodes.resize(4);
+  for (int i = 0; i < 4; i++)
+    g.nodes[static_cast<size_t>(i)].origin = {static_cast<float>(i) * 100, 0, 24};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1, 2, 3};
+  CHECK(pp::slid_with(p, {0, 0, 24}, {50, 0, 24}).x == 50);  // a floor that stays
+  p.floor_goes = {0, -75, 0};
+  const Vec3f to = pp::slid_with(p, {0, 0, 24}, {50, 0, 24});
+  CHECK(to.x == 300 && to.y < -16);
+  CHECK(pp::slid_with(p, {0, -60, 24}, {50, 0, 24}).y == -60);  // by the wall: never back from it
 }
 
 TEST(a_floor_hung_half_way_on_the_one_under_it_is_over_him_and_one_at_rest_is_not) {

@@ -11,6 +11,7 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 | --- | --- | --- |
 | Engine | `engine/replay/stream.hpp`, `codec.hpp` | Replay file version 2: header, tracks, blocks with keyframes, on disk and on the wire; the field codec |
 | Engine | `engine/replay/transport.hpp`, `player.hpp`, `keep.hpp`, `highlights.hpp`, `director.hpp`, `radar.hpp` | Play, pause, speeds, skip, seek; keyframes; highlights scored by a game's rules; the director; the radar track |
+| Engine | `engine/replay/moment_feed.hpp`, `action_replay.hpp`, `live_view.hpp`, `viewer_face.hpp` | Action replays, and a live match paused, rewound and returned to live (§ Action replays and autotrack) |
 | Engine | `engine/tv/` (`node.hpp`, `net_link.hpp`, `websocket.hpp`, `library.hpp`) | A TV node: a stream held by a delay, fanned out to viewers and relays (`docs/tv.md`) |
 | Engine | `engine/forward/`, `engine/proxy/` | Forward and proxy hops for any game's datagrams |
 | Engine | `engine/server/record.hpp`, `autorecord.hpp`, `spectators.hpp` | Every match recorded by the server, watched on its own TV node |
@@ -56,6 +57,48 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    tests, and so does one whose players do not show or cannot be followed. Set
    `modelless_is_hidden` only when the game itself hides a player by giving him no model
    (Quake and Quake II do); leaving it alone shows him.
+8. **Action replays and autotrack**, from the first day the game has a multiview recording: the
+   section below.
+
+## Action replays and autotrack
+
+What a new game owes for its big moments to replay by themselves and steer the camera, live and in
+recordings (`docs/replays.md` § Action replays says what a watcher gets). The engine finds, windows,
+chooses, slows, skips and returns; the shooter's rules are shared; the game supplies facts. Get these
+right at the start, since each is hard to add under a finished scan:
+
+1. **Events come from the match's state, not from our own server's messages.** Kills, blasts and who
+   stands on the ground are read off what every multiview recording carries (positions, health,
+   frags, weapon, dead state), so recordings made long ago by other programs have moments too. A
+   fact only our own recordings carry may make a moment better, never be needed for it.
+2. **A kill's event says when its story began**: the time of the shot that threw the victim into the
+   air (the last blast or hit before he left the ground), beside the kill's own. The rule sets
+   `since_s` to it and `beats` to the launch and the kill; `lead_s` adds about 3 s before. Where the
+   state holds no blast, the moment he left the ground stands in.
+3. **A streak is hot.** Its kills follow one another within a short gap; a count of kills since the
+   last death is no moment. `since_s` is the first kill, `beats` every kill, `grow_s` the gap, so a
+   live streak is not replayed while it may still grow.
+4. **Each kind has two weights** (`HighlightKind::replay` and `track`). A kind good to watch as it
+   builds (a streak) has more `track`; one good to see twice (an air gib) more `replay`; 0 for
+   `replay` never replays by itself.
+5. **Autotrack asks `track_pull`** and adds its `pull` to that player's own score: on a recording
+   with a few seconds `ahead_s`, since its moments are known; live with 0.
+6. **The scan and the picture read apart.** A live match's scan stays at the newest bytes and feeds
+   `MomentFeed`; the picture has its own reader that can seek anywhere in what was received.
+7. **Seeking backwards leaves nothing behind**: sounds, corpses, particles, kill lines and the HUD's
+   timers are those of the time sought. A replay seeks twice, so a fault here shows in every one.
+8. **`last_action_s`** is the last fight on or near the player followed (a shot that hit, damage, a
+   kill, a flag taken), not any shot in the match, or it is never quiet. `hold` is set on the
+   scoreboard, in a menu, on the live map, between maps, in a benchmark and in a film, whose length
+   must not change.
+9. **The camera follows any player** by his number in the recording: `plan.follow` during a replay,
+   then the player watched before, autotrack paused meanwhile.
+10. **The viewer** calls `live_step` or `recording_step` once a frame and does the plan in order; keys
+    go through `press_live_key`, words through `add_live_words`, and it draws `draw_replay_tag` with
+    the player's name and the moment's kinds.
+
+A game's test plays a short match with one launched kill and one hot streak: both are found, the
+replay opens before the shot, and the picture comes back to where it left.
 
 ## Brought and left behind
 
@@ -79,6 +122,9 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 - An item's return as an event in Quake II's recordings; Quake II's effects carry no normal.
 - Quake III Arena's recordings play through the shared transport (`se-q3-demo`) but are not yet
   drawn by the window (its maps and models first), packed, converted or broadcast.
+
+- Action replays: the engine's half is built; no game carries out the plan yet (M146), and
+  autotrack does not ask `track_pull`.
 
 ## Labs and tests
 

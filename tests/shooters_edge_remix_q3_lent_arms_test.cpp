@@ -215,6 +215,28 @@ TEST(a_shot_does_the_lenders_damage) {
   }
 }
 
+// Every round's end carries the slot its weapon is worn in, so a window knows whose it was.
+TEST(a_rounds_end_names_its_slot) {
+  for (const Slot& s : {Slot{gc::kQ3Machinegun, "luger"}, Slot{gc::kQ3Railgun, "venom"}})
+    for (const bool body : {true, false}) {
+      Stage d;
+      d.at[1] = {-202, body ? -250.0f : 250.0f, 24};
+      d.take(s.weapon);
+      d.heal();
+      d.tick(sh::kButtonAttack, s.weapon, 1);
+      d.tick(0, s.weapon, 4);
+      const int32_t event =
+          int32_t{gc::kQ3KindEvents} + (body ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
+      int found = 0;
+      for (const sv::Q3Ent& e : d.g().ents) {
+        if (!e.in_use || (e.s.type & ~gc::kQ3EventBits) != event) continue;
+        CHECK_MSG(e.s.weapon == s.weapon, std::to_string(e.s.weapon));
+        found++;
+      }
+      CHECK_MSG(found > 0, std::string(s.lent) + (body ? " on a body" : " on a wall"));
+    }
+}
+
 // Held down, a gun fires at the lender's pace.
 TEST(a_gun_fires_at_the_lenders_pace) {
   Stage d;
@@ -270,7 +292,9 @@ TEST(what_flies_goes_by_its_row) {
     CHECK_MSG(e != nullptr, std::string(s.lent));
     if (e == nullptr) continue;
     const float* v = e->s.pos.delta;
-    const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1]);
+    const float rise = s.weapon == gc::kQ3GrenadeLauncher ? row(s.lent).rise : 0;
+    CHECK_MSG(std::fabs(v[2] - rise) < 2, std::string(s.lent) + " up " + std::to_string(v[2]));
     CHECK_MSG(std::fabs(speed - row(s.lent).speed) < 2,
               std::string(s.lent) + " " + std::to_string(speed));
     if (s.weapon != gc::kQ3GrenadeLauncher) continue;

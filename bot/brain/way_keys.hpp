@@ -37,8 +37,8 @@ int way_key_lying(const BotView& s, ge::shooter::Vec3f at);
 
 // A Quake key carried off from where the map put it (e3m2's silver key goes down into a pit with
 // the pillar it stands on, as he walks in) is gone for where it has come to rest: its step's box
-// and node moved there. Stood over its old place, he waited half a minute at a time for a key
-// 250 units under him.
+// and node moved there. Stood over its old place, he waited ten seconds and more at a time for a
+// key 250 units under him.
 void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s);
 
 // The key Quake II's lock (`trigger_key`) of name `name` wants, by its class (`key_data_cd`):
@@ -48,6 +48,8 @@ std::string way_lock_item(const std::vector<EntityBlock>& blocks, const char* na
 // Whether the key a lock wants is on this map and he has not taken it yet: a key of another door
 // in his hand opens nothing here (jail4's card reader).
 bool way_key_waits(const WayThrough& w, const std::string& lock);
+// Whether he has taken a key of that name on this map.
+bool way_key_in_hand(const WayThrough& w, const std::string& lock);
 
 // Monsters and prisoners whose death brings a key into the world (a `target_spawner` of a `key_`):
 // each alive goes on `key_monsters`, hunted though a prisoner is no foe, with a step for the key

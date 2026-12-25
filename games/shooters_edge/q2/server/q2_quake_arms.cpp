@@ -19,6 +19,7 @@
 #include "shooters_edge/q2/server/q2_stats.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
+#include "shooters_edge/q1/defs/q1_shots.hpp"
 #endif
 
 namespace shooters_edge::server {
@@ -46,6 +47,8 @@ sh::Vec3f unit(sh::Vec3f v) {
 // The hit set Quake's weapons bring here: their lines meet a player by Quake's own rules.
 const sh::HitRules& kQuakeHits = *profiles::remix_hits("q2", "q1");
 
+constexpr int32_t kSolid = 1;  // the contents bit of a wall
+
 bool infinite(const Q2Server& s) { return fight_anyflag(s, 8192) || fight_midair(s); }
 
 // A blow from `slot`'s weapon `w` on what line `l` met: a player, a monster or a shootable map
@@ -69,29 +72,57 @@ bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int
   return false;
 }
 
-// The shotguns' pellets from the gun at chest height, each turned by crandom × `across` and × `up`;
-// a player's pellets summed into one blow, as Quake deals them.
-void pellets(Q2Server& s, int slot, int count, float across, float up, int quad, int w) {
-  const Q2Player& p = s.players[slot];
-  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-  const sh::Vec3f from =
-      origin_of(p) + ax.forward * gc::kQ1PelletForward + sh::Vec3f{0, 0, gc::kQ1PelletLift};
-  const FightLagScope lag(s, slot);  // the others where he saw them
-  int summed[sh::kMaxClients] = {};
-  for (int i = 0; i < count; i++) {
-    const float r1 = fight_crandom(s);  // the draws in a fixed order
-    const float r2 = fight_crandom(s);
-    const sh::Vec3f dir = ax.forward + ax.right * (r1 * across) + ax.up * (r2 * up);
-    const Line l = fight_line(s, from, from + dir * gc::kQ1PelletReach, 1u << slot);
-    if (l.player >= 0) {
-      summed[l.player] += static_cast<int>(gc::kQ1PelletDamage) * quad;
-      fight_effect(s, gc::kQ1HitBlood, l.end, l.normal);
-      continue;
-    }
-    strike(s, slot, l, dir, static_cast<int>(gc::kQ1PelletDamage) * quad, w, gc::kQ1HitPellet);
+// These rules' world as a host of Quake's shots (q1/defs/q1_shots.hpp): `slot`'s weapon `w`, each
+// blow `quad` times as strong.
+struct Shots {
+  Q2Server& s;
+  int slot, w, quad;
+
+  Line line(sh::Vec3f from, sh::Vec3f to) { return fight_line(s, from, to, 1u << slot); }
+  static bool clear(const Line& l) { return l.player < 0 && (l.fraction >= 1 || l.sky); }
+  // A player's slot, or a monster's or a shootable entity's number past the slots.
+  int body(const Line& l) const {
+    if (l.player >= 0) return l.player;
+    if (l.mover < 0) return -1;
+    const bool harmed =
+        monster_index(s, l.mover) >= 0 || s.entities[static_cast<size_t>(l.mover)].health > 0;
+    return harmed ? sh::kMaxClients + l.mover : -1;
   }
-  for (int i = 0; i < sh::kMaxClients; i++)
-    if (summed[i] > 0) fight_hurt(s, i, slot, ax.forward, summed[i], summed[i], w);
+  float crandom() { return fight_crandom(s); }
+  void hole(const Line& l) {
+    fight_effect(s, gc::kQ1HitPellet, l.end, l.normal);
+    monster_noise(s, slot, l.end, true);  // what a monster with no enemy may hear
+  }
+  void pellet(const Line& l, bool harmed) {
+    if (harmed)
+      fight_effect(s, gc::kQ1HitBlood, l.end, l.normal);
+    else
+      hole(l);
+  }
+  void blow(int /*body*/, const Line& l, sh::Vec3f dir, float points) {
+    const int damage = static_cast<int>(points) * quad;
+    if (l.player >= 0)
+      fight_hurt(s, l.player, slot, dir, damage, damage, w);
+    else
+      map_damage(s, l.mover, slot, damage, dir, false, &l.end);
+  }
+  void strike(gc::Q1Strike, const Line& l, int body, sh::Vec3f dir, float points) {
+    blow(body, l, dir, points);
+    pellet(l, true);
+  }
+  void rings(const Line& l) {
+    fight_sound(s, slot + 1, l.end, profiles::kQ1Weapons[0].land_sound.data());
+    hole(l);
+  }
+  sh::Vec3f wall(sh::Vec3f from, sh::Vec3f to) const {
+    return map_trace(s, from, {}, {}, to, kSolid).end;
+  }
+  void beam(sh::Vec3f from, sh::Vec3f to) { fight_line_effect(s, gc::kQ1Beam, from, to, slot + 1); }
+};
+
+gc::ShotAxes<sh::Vec3f> aim_of(const Q2Player& p) {
+  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
+  return {ax.forward, ax.right, ax.up};
 }
 
 Q2Missile* missile(Q2Server& s, int slot, SqShot kind, sh::Vec3f start, sh::Vec3f velocity,
@@ -108,34 +139,6 @@ Q2Missile* missile(Q2Server& s, int slot, SqShot kind, sh::Vec3f start, sh::Vec3
   m->dies_at = s.level_time + life;
   m->fired_z = origin_of(s.players[slot]).z;
   return m;
-}
-
-// The lightning gun's beam from 16 over the origin to the first wall 600 away; 30 to each thing on
-// a centre line and two side lines, once each.
-void beam(Q2Server& s, int slot, int quad, int w) {
-  const Q2Player& p = s.players[slot];
-  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-  const sh::Vec3f from = origin_of(p) + sh::Vec3f{0, 0, gc::kQ1EyeLift};
-  const uint32_t me = 1u << slot;
-  const FightLagScope lag(s, slot);  // the others where he saw them
-  const Line wall = fight_line(s, from, from + ax.forward * gc::kQ1BeamReach, me);
-  fight_line_effect(s, gc::kQ1Beam, from, wall.end, slot + 1);
-  const sh::Vec3f to = wall.end + ax.forward * 4;
-  const sh::Vec3f d = to - from;
-  const sh::Vec3f side{-d.y * 16, d.x * 16, 0};
-  const sh::Vec3f offsets[3] = {{0, 0, 0}, side, sh::Vec3f{0, 0, 0} - side};
-  int met_player[3] = {-1, -1, -1}, met_mover[3] = {-1, -1, -1};
-  for (int line = 0; line < 3; line++) {
-    const Line l = fight_line(s, from + offsets[line], to + offsets[line], me);
-    if (l.player < 0 && (l.mover < 0 || l.fraction >= 1)) continue;
-    bool seen = false;
-    for (int i = 0; i < line; i++)
-      seen = seen || (l.player >= 0 ? met_player[i] == l.player : met_mover[i] == l.mover);
-    if (seen) continue;
-    met_player[line] = l.player;
-    met_mover[line] = l.player >= 0 ? -1 : l.mover;
-    strike(s, slot, l, ax.forward, static_cast<int>(gc::kQ1BeamDamage) * quad, w, nullptr);
-  }
 }
 
 // The lightning gun under water: every cell let go at once round the firer.
@@ -232,7 +235,8 @@ void quake_fire(Q2Server& s, int slot, int shots) {
   const int quad = fight_multiplier(s, p);
   if (const char* boost = fight_multiplier_sound(quad)) fight_item_sound(s, slot, boost);
   stats_shot(s, slot, w, 1);
-  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
+  const gc::ShotAxes<sh::Vec3f> ax = aim_of(p);
+  Shots shot{s, slot, w, quad};
   // The second shell or nail the super weapons' shot takes beside the one the hand took.
   const auto second = [&](SqAmmo a) {
     if (infinite(s)) return true;
@@ -247,27 +251,19 @@ void quake_fire(Q2Server& s, int slot, int shots) {
       p.q1_cut_at = s.level_time + gc::kQ1AxeDelay;
       return;
     case gc::Q1ArmId::shotgun:
-      heard(r.sound);
-      pellets(s, slot, gc::kQ1ShotgunPellets, gc::kQ1ShotgunAcross, gc::kQ1ShotgunUp, quad, w);
+    case gc::Q1ArmId::super_shotgun: {  // on a single shell, the shotgun's blast
+      const bool both = id == gc::Q1ArmId::super_shotgun && second(SqAmmo::shells);
+      heard(both ? r.sound : kSqWeapons[int(SqWeapon::q1_shotgun)].sound);
+      const FightLagScope lag(s, slot);  // the others where he saw them
+      gc::q1_pellets(shot, origin, ax, both);
       return;
-    case gc::Q1ArmId::super_shotgun:
-      if (!second(SqAmmo::shells)) {  // a single shell: the shotgun's blast
-        heard(kSqWeapons[int(SqWeapon::q1_shotgun)].sound);
-        pellets(s, slot, gc::kQ1ShotgunPellets, gc::kQ1ShotgunAcross, gc::kQ1ShotgunUp, quad, w);
-        return;
-      }
-      heard(r.sound);
-      pellets(s, slot, gc::kQ1SuperPellets, gc::kQ1SuperAcross, gc::kQ1SuperUp, quad, w);
-      return;
+    }
     case gc::Q1ArmId::nailgun:
     case gc::Q1ArmId::super_nailgun: {
       const bool heavy = id == gc::Q1ArmId::super_nailgun && second(SqAmmo::bullets);
       heard(heavy ? r.sound : kSqWeapons[int(SqWeapon::q1_nailgun)].sound);
-      sh::Vec3f start = origin + sh::Vec3f{0, 0, gc::kQ1EyeLift};
-      if (!heavy) {  // the nailgun's barrels, right then left
-        start = start + ax.right * (p.q1_nail_left ? -gc::kQ1NailSide : gc::kQ1NailSide);
-        p.q1_nail_left = !p.q1_nail_left;
-      }
+      const sh::Vec3f start = gc::q1_nail_from(origin, ax, heavy, p.q1_nail_left);
+      if (!heavy) p.q1_nail_left = !p.q1_nail_left;
       Q2Missile* m = missile(s, slot, heavy ? SqShot::q1_super_spike : SqShot::q1_spike, start,
                              ax.forward * gc::kQ1SpikeSpeed, gc::kQ1SpikeLife, w);
       if (m != nullptr)
@@ -276,15 +272,7 @@ void quake_fire(Q2Server& s, int slot, int shots) {
     }
     case gc::Q1ArmId::grenade_launcher: {
       heard(r.sound);
-      sh::Vec3f v = ax.forward * gc::kQ1GrenadeSpeed;
-      if (p.view_angles.x != 0) {
-        const float r1 = fight_crandom(s);  // the draws in a fixed order
-        const float r2 = fight_crandom(s);
-        v = v + ax.up * gc::kQ1GrenadeLift + ax.right * (r1 * gc::kQ1GrenadeScatter) +
-            ax.up * (r2 * gc::kQ1GrenadeScatter);
-      } else {
-        v.z = gc::kQ1GrenadeLift;
-      }
+      const sh::Vec3f v = gc::q1_grenade_throw(shot, ax, p.view_angles.x == 0);
       Q2Missile* m = missile(s, slot, SqShot::q1_grenade, origin, v, gc::kQ1GrenadeFuse, w);
       if (m != nullptr) {
         m->radius_damage = static_cast<int>(gc::kQ1GrenadeSplash) * quad;
@@ -294,13 +282,12 @@ void quake_fire(Q2Server& s, int slot, int shots) {
     }
     case gc::Q1ArmId::rocket_launcher: {
       heard(r.sound);
-      const sh::Vec3f start =
-          origin + ax.forward * gc::kQ1RocketForward + sh::Vec3f{0, 0, gc::kQ1EyeLift};
+      const sh::Vec3f start = gc::q1_rocket_from(origin, ax);
       Q2Missile* m = missile(s, slot, SqShot::q1_rocket, start, ax.forward * gc::kQ1RocketSpeed,
                              gc::kQ1RocketLife, w);
       if (m != nullptr) {
-        const double extra = ge::core::next(s.rng) * double(gc::kQ1RocketHitExtra);
-        m->damage = static_cast<int>(double(gc::kQ1RocketHit) + extra) * quad;
+        const auto draw = static_cast<float>(ge::core::next(s.rng));
+        m->damage = static_cast<int>(gc::q1_rocket_hit(draw)) * quad;
         m->radius_damage = static_cast<int>(gc::kQ1RocketSplash) * quad;
         m->radius = float(m->radius_damage + 40);
       }
@@ -319,7 +306,10 @@ void quake_fire(Q2Server& s, int slot, int shots) {
         heard(gc::kQ1BeamHit);
         p.q1_beam_next = s.level_time + gc::kQ1BeamSoundEvery;
       }
-      beam(s, slot, quad, w);
+      {
+        const FightLagScope lag(s, slot);  // the others where he saw them
+        gc::q1_lightning(shot, origin, ax);
+      }
       return;
   }
 }
@@ -331,20 +321,10 @@ void quake_arms_frame(Q2Server& s, int slot, bool attack) {
   p.q1_cut_at = 0;
   if (!p.alive) return;
   const FightHitScope quakes(s, kQuakeHits);
-  // The axe's cut lands: 64 units along the view as it is now, from 16 over the origin.
-  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-  const sh::Vec3f from = origin_of(p) + sh::Vec3f{0, 0, gc::kQ1EyeLift};
-  Line l;
-  {
-    const FightLagScope lag(s, slot);  // the others where he saw them
-    l = fight_line(s, from, from + ax.forward * gc::kQ1AxeReach, 1u << slot);
-  }
-  const int w = int(SqWeapon::q1_axe);
-  const int damage = static_cast<int>(gc::kQ1AxeDamage) * fight_multiplier(s, p);
-  if (strike(s, slot, l, ax.forward, damage, w, gc::kQ1HitPellet) || l.fraction >= 1 || l.sky)
-    return;
-  const profiles::WeaponRow& row = profiles::kQ1Weapons[0];
-  fight_sound(s, slot + 1, l.end, row.land_sound.data());  // the axe on a wall
+  // The axe's cut lands, along the view as it is now.
+  const FightLagScope lag(s, slot);  // the others where he saw them
+  Shots cut{s, slot, int(SqWeapon::q1_axe), fight_multiplier(s, p)};
+  gc::q1_axe(cut, origin_of(p), aim_of(p));
 }
 
 bool quake_missile(Q2Server& s, Q2Missile& m) {

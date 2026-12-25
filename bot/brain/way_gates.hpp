@@ -136,4 +136,9 @@ void way_parked_calls(WayThrough& w, const ge::shooterbots::NavGraph& g,
 // the button is pressed each time he needs the lift, however often he has pressed it.
 bool way_unparks(const WayThrough& w, const WayStep& st);
 
+// Whether the way he has now to node `n` (`w.search`) takes a leap over lava or slime. No secret
+// and no item he passes is worth one: a miss ends the map, and he plays it with one life (e3m3's
+// door over the lava, shot open from across it, burnt every run that went on through it).
+bool way_leaps_harm(const WayThrough& w, const ge::shooterbots::NavGraph& g, int32_t n);
+
 }  // namespace ge::shooterbots

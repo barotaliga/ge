@@ -191,6 +191,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
     case gc::kQ3EvBulletHitWall:
       tracer(ask, now_ms, live);
       burst(gc::kQ3Machinegun, ask, now_ms, live);
+      live.back().shown.slot = ask.weapon;
       from_muzzle(ask, live.back());
       break;
     case gc::kQ3EvMissileMiss:
@@ -203,6 +204,7 @@ void q3_effects_start(const Q3EffectAsk& ask, int32_t now_ms, std::vector<Q3Live
     case gc::kQ3EvBulletHitFlesh:
       tracer(ask, now_ms, live);
       live.push_back(blood(ask, ask.parm, now_ms));
+      live.back().shown.slot = ask.weapon;
       from_muzzle(ask, live.back());
       break;
     case gc::kQ3EvMissileHit:

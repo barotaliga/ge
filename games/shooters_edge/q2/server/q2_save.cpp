@@ -219,6 +219,8 @@ void monster(Io& io, Q2Monster& m) {
     v3(io, m.lent_spot);
     io(m.lent_down);
   }
+  io.since(20, m.down_step, 0);
+  io.since(20, m.stagger_until, 0.0);
 }
 
 template <class Io>
