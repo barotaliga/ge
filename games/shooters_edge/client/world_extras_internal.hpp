@@ -78,14 +78,6 @@ struct WorldExtras {
     ge::water::Strokes strokes;
   };
   std::vector<Swim> swims;
-  // Bodies through the water's surface: their crown (thrown by extras_births the frame after)
-  // and their jet when the crater closes.
-  struct Plunge {
-    ge::water::Entry entry;
-    uint32_t seed = 0;
-    bool crowned = false;
-  };
-  std::vector<Plunge> plunges;
   // The water bodies a round set a ring off on this frame (slot, world index): their rings sent
   // to the draw as the frame is prepared.
   std::vector<std::pair<int, int>> rung;

@@ -65,6 +65,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -384,6 +385,13 @@ struct FxState {
     bool ours = true;  // false: its pieces are the game's own again (no body came of it)
   };
   std::vector<Claim> claims;
+  // The things the last frame showed, by entity. A game that takes a body away as it throws its
+  // pieces, instead of turning it into one, is known by it.
+  struct Shown {
+    int modelindex = 0;
+    sh::Vec3f at;
+  };
+  std::map<int, Shown> shown;
   std::vector<std::array<float, 3>> mark_light;  // each slot's light, whites, as it was pressed
   ge::render::MarkFire
       mark_fire;  // the hot marks' flames and smoke as they cool (render/mark_fire.hpp)
@@ -838,10 +846,10 @@ void note_blow(const FxScene& l, FxState& s, const Effect& e, const double p[3],
 double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& out,
                         const sh::Vec3f& shooter);
 // A round of the viewer's from `eye_map` to its hit `at` (map units) that went into a liquid on
-// its way: a splash's drops at the surface into `out.births` (water's) and the place into
-// `out.liquid_hits` for the world's liquids (client/world_fx_shot.cpp).
-void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
-                      const sh::Vec3f& at, FxFrame& out);
+// its way: the place at the surface into `out.liquid_hits` for the world's liquids to ring or
+// crater (client/world_fx_shot.cpp); no drops are thrown up.
+void shot_into_liquid(const ge::brush::Map& map, const sh::Vec3f& eye_map, const sh::Vec3f& at,
+                      FxFrame& out);
 // A ROUND STRIKING THE MAP (r_hits, r_decals; client/world_fx_strikes.cpp): the line from `from`
 // to `at` (map units) met with the face it crosses there, as a strike into `out.strikes`: what it
 // throws under r_hits, its hole and the nail left in it under r_decals. A line that meets no face
@@ -981,7 +989,8 @@ void body_burst_blood(FxState& s, const double at[3], const double carry[3], dou
 // this frame (FxFrame::burst_damage).
 void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out);
 // v_ragdoll: the figures whose entity their server turned a piece this frame, lying dead or killed
-// outright, are named for tearing (FxFrame::burst_now), and the server's pieces of them are taken
+// outright, or gone as new pieces came where they were, are named for tearing
+// (FxFrame::burst_now), and the server's pieces of them are taken
 // out of the frame's models (FxState::claimed); one that no body came of gets them back.
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding

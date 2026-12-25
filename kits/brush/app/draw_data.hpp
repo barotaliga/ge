@@ -242,6 +242,7 @@ struct PointLight {
   // where the map's own light comes from its panels; never baked (the panels' faces light a
   // rebake).
   bool panel = false;
+  bool fitted = false;  // moved into a lamp hung for it (brush/fittings.hpp)
   // What it shines from, under the modern look's real sources (`sort_scene_lights`,
   // brush/light_sources.hpp): a lamp, the sky, a glowing pool, or nothing seen (a fill light).
   // `home` is where the map placed it; `pos` is moved to its source when the light is handed.

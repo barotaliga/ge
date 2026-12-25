@@ -321,6 +321,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.figure_first_skins = std::move(read.figure_first_skins);
   m.figure_kinds = std::move(read.figure_kinds);
   m.vweps = read.vweps;
+  m.lamp_kinds = read.lamp_kinds;
   m.glow_disc = read.glow_disc;
   m.map_flare = read.map_flare;
   m.signs = read.signs;
@@ -766,7 +767,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     // fullbright colours), so its skins' marks stay as lit as the rest of the skin. A figure or an
     // item of our own (its texels sized) was painted to glow, and does in every look.
     const bool ours = k.worn_texels_m > 0;
-    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 && !ours ? 0.0f : 1.0f;
+    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 && !ours ? 0.0f : p.glow;
     if (in_place.full_lit_once && p.bolt) {  // its painted colour, hot but not washed out
       g.glow = 0;
       for (int c = 0; c < 3; c++) g.ambient[c] = kBoltLevel * p.colormod[c], g.shade[c] = 0;
@@ -789,7 +790,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                         p.holo_blue > 0 || fullbright > 0 || k.effect.starts_with("fire");
     if (m.in_living.world != nullptr) {
       g.self_shadow = 0;
-      if (!shines && g.alpha >= 1 && g.model < m.shapes.size()) {
+      if (!shines && !p.hung && g.alpha >= 1 && g.model < m.shapes.size()) {
         float lo[3], hi[3];
         pose_box(m.shapes[g.model], g.now, lo, hi);
         // One in pieces is lit where his trunk is: the middle of them all is out in the room.

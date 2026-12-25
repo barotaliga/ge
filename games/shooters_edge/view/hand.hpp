@@ -249,6 +249,10 @@ struct HandInput {
   // Quake's own view (not Quake II's or Quake III Arena's): in the classic look the weapon is
   // lifted along the world's up and keeps the world's roll (ViewSettings::classic_lift).
   bool quake = false;
+  // The game's rules load its weapons: the `reload` clip is drawn at the share `reload` of its run
+  // (0..1; below 0: not loading), and the hand starts none of its own.
+  bool rules_reload = false;
+  double reload = -1;
 };
 
 struct HandFrame {
@@ -282,6 +286,8 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& setting
 
 // The `reload` clip on the frames `f` draws, for a hand at rest (above); `step_hand` steps it.
 void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFrame& f);
+// ... at the share `share` (0..1) of its run, where the game's rules time it.
+void show_reload(const vm::HeldModel& m, double share, HandFrame& f);
 
 // The muzzle and the arc of `f` (world) found for the frames `f` now draws: `step_hand` ends on
 // it, and a caller that then gives `f` the game's own frames (a classic set's, sent by its rules

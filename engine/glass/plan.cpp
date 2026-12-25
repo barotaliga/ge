@@ -110,7 +110,7 @@ struct Builder {
     for (uint32_t i = 0; i < faces.size(); i++) {
       for (uint32_t j = i + 1; j < faces.size(); j++) {
         const Face &a = faces[i], &b = faces[j];
-        if (a.painted != b.painted || a.picture != b.picture) continue;
+        if (a.painted != b.painted || a.portal != b.portal || a.picture != b.picture) continue;
         if (dot(a.normal, b.normal) < kSameWay || one.of(i) == one.of(j)) continue;
         if (std::fabs(dot(sub(b.points[0], a.points[0]), a.normal)) > kSamePlane) continue;
         if (boxes[i].near(boxes[j], kTouch) && touching(a, b)) one.join(i, j);
@@ -134,7 +134,7 @@ struct Builder {
   Sheet sheet(const std::vector<uint32_t>& of) {
     Sheet s;
     const Face& f = faces[of[0]];
-    s.kind = f.painted ? Kind::painted : Kind::pane;
+    s.kind = f.portal ? Kind::portal : f.painted ? Kind::painted : Kind::pane;
     s.picture = f.picture;
     s.normal = f.normal;
     frame_of(s.normal, s.across, s.up);
@@ -179,7 +179,7 @@ struct Builder {
       double nearest = kThickest + kTouch;
       for (uint32_t j = 0; j < plan.sheets.size(); j++) {
         const Sheet& b = plan.sheets[j];
-        if (i == j || b.kind == Kind::painted) continue;
+        if (i == j || b.kind != a.kind) continue;
         if (dot(a.normal, b.normal) < -kSameWay) {
           const double behind = dot(sub(a.middle, b.middle), a.normal);
           if (behind > kTouch && behind < nearest &&
@@ -406,6 +406,37 @@ Plan plan_glass(std::span<const Face> faces, const Solid& solid) {
   b.stands();
   b.bury_rims();
   return std::move(b.plan);
+}
+
+void turn_column(Sheet& s, const double eye[3]) {
+  const double x = eye[0] - s.axis.x, z = eye[2] - s.axis.z;
+  const double off = std::sqrt(x * x + z * z);
+  s.normal = off > 1e-6 ? Vec3{x / off, 0, z / off} : Vec3{0, 0, 1};
+  s.across = {s.normal.z, 0, -s.normal.x};
+  // Its nearest line to the eye; from within the column, a little before the eye.
+  const double out = std::min(s.half[0], 0.9 * off);
+  s.middle = {s.axis.x + s.normal.x * out, s.axis.y, s.axis.z + s.normal.z * out};
+}
+
+void add_column(Plan& plan, const Column& c) {
+  Sheet s;
+  s.kind = Kind::portal;
+  s.window = plan.windows++;
+  s.axis = c.middle;
+  s.round[0] = c.foot;
+  s.round[1] = c.top;
+  s.up = {0, 1, 0};
+  s.half[0] = (c.foot + c.top) / 2;
+  s.half[1] = c.half;
+  s.thick = 2 * s.half[0];
+  s.first_corner = static_cast<uint32_t>(plan.corners.size());
+  s.first_edge = static_cast<uint32_t>(plan.edges.size());
+  s.first_stand = static_cast<uint32_t>(plan.stands.size());
+  s.stands = 1;
+  plan.stands.push_back(c.middle);
+  const double ahead[3] = {c.middle.x, c.middle.y, c.middle.z + 9};
+  turn_column(s, ahead);
+  plan.sheets.push_back(s);
 }
 
 }  // namespace ge::glass

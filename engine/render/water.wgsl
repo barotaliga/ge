@@ -5,8 +5,6 @@
 #include "render/wgsl/water_surface.wgsl"
 #include "render/wgsl/room_probe.wgsl"
 
-// The churn's code built in (off for a quiet body no one went into: render/water.cpp's `churns`).
-override kChurn: bool = true;
 const kWaterProbeReach = 30.0;  // m: a classic room's reach, as the shiny floors march it
 const kFoamTaps = 10;     // moments looked back at
 const kFoamStep = 0.3;    // s between them
@@ -87,39 +85,6 @@ fn foam_at(xz: vec2f, t: f32, foot: f32, depth: f32) -> f32 {
     f = max(f, share * exp(-tau / kFoamLife));
   }
   return f;
-}
-
-// THE CHURN where a body went in (water/entry.hpp): the crater's water beaten white with air, a
-// patch a third again as wide as the crater (drawn out along a running jump's lean) that opens
-// wider as it fades over a few seconds, the bubbles rising and bursting. Drawn as its own fine
-// froth (bubbles a few centimetres across in threads), never a white sheet: at most kChurnMost.
-const kChurnLife = 1.1;  // s: its e-folding fade
-const kChurnMost = 0.4;
-fn churn_at(xz: vec2f, t: f32, foot: f32) -> f32 {
-  var f = 0.0;
-  // The rings with a churn come first, their count in the first one (set_water_wakes).
-  let n = select(0u, u32(rings[0].shape.w), body.wake.x > 0.0);
-  for (var i = 0u; i < n; i++) {
-    let r = rings[i];
-    let crater = r.more.z;
-    let tau = t - r.at.z;
-    if (crater <= 0.0 || tau <= 0.0 || tau > 4.0 * kChurnLife) {
-      continue;
-    }
-    let fr = lean_frame(r, xz - r.at.xy);
-    let q = length(vec2f(fr.x / (crater + 0.5 * r.lean.z), fr.y / crater));
-    let wide = 1.3 * (1.0 + 0.5 * (1.0 - exp(-tau)));
-    f = max(f, (1.0 - smoothstep(0.3 * wide, wide, q)) * smoothstep(0.0, 0.12, tau) *
-                   exp(-tau / kChurnLife));
-  }
-  if (f <= 0.0) {
-    return 0.0;
-  }
-  // The froth: ridges of noise at two small sizes, threads round bubbles, thinning as it fades.
-  let r1 = 1.0 - abs(2.0 * value_noise(vec3f(xz * 5.0, t * 0.6)).x - 1.0);
-  let r2 = 1.0 - abs(2.0 * value_noise(vec3f(xz * 13.0 + 3.7, t * 0.9)).x - 1.0);
-  let froth = f * smoothstep(0.2, 0.9, 0.55 * r1 * r1 + 0.45 * r2 + 0.5 * f - 0.25);
-  return kChurnMost * mix(froth, 0.5 * f, smoothstep(0.03, 0.12, foot));
 }
 
 // The foam's LACE: its share `f` cut into a pattern carried with the drift, so a patch is threads
@@ -217,7 +182,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let at = behind.xz + frame.eye.xz;
     // The pixel's footprint on the bed: the surface's, grown over the way on down to the bed.
     let bed_foot = min(length(px), length(py)) * length(behind.xyz) / max(dist, 0.1);
-    bed_light = 1.0 + (net_under(at, bed_depth, bed_foot, 0.0) - 1.0) * net_share(in.xz, bed_depth);
+    bed_light = 1.0 + (net_under(at, bed_depth, bed_foot, 0.0) - 1.0) *
+                          net_share(in.xz, bed_depth) * light_reaches(at, bed_depth, 5);
   }
   // The bed is as wet as the shore's band where the water shoals out onto it, so the waterline
   // shows no dry seam between the band and the water (the copy was taken before the band darkened
@@ -237,9 +203,6 @@ fn fs_main(in: VertexOut) -> FragmentOut {
                            smoothstep(kSurfFrom, 2.5 * kSurfFrom, hs));
     }
     foam = foam_lace(in.xz, t, foam, foot);
-  }
-  if (kChurn) {
-    foam = max(foam, churn_at(in.xz, t, foot));
   }
   let c = shade_water_lit(n, in.rel, in.xz, in.position.xyz, body.info.x, lost, body.rough.z,
                           Optics(body.c.rgb, body.kd.rgb, body.deep.rgb, body.emission.rgb), foam,
