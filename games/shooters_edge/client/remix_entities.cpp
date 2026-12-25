@@ -599,6 +599,16 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
   return true;
 }
 
+bool lone_game_files(const RemixFiles& r, std::string_view game, SearchPath& out) {
+  if (!r.state.on) return false;
+  std::string basedir = game == r.state.other ? r.state.other_basedir : std::string();
+  for (const KnownGame& g : r.state.more)
+    if (g.id == game) basedir = g.basedir;
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(game);
+  std::string why;
+  return p != nullptr && !basedir.empty() && open_guest(basedir, out, why, *p);
+}
+
 std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame& base,
                            std::string_view played, const std::string& basedir,
                            const std::string& game, bool multiplayer) {
