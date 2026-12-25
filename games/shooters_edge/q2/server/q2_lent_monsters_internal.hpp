@@ -16,6 +16,12 @@ namespace shooters_edge::server::detail::q2_lent {
 
 inline constexpr int kWeapon = 1, kVoice = 2, kBody = 4;  // the channels a sound takes
 
+// The draws the shared think asks for, off the match's own.
+inline float lent_draw(void* s) {
+  return static_cast<float>(monster_ai::random01(*static_cast<Q2Server*>(s)));
+}
+inline gc::LentRoll lent_roll(Q2Server& s) { return {lent_draw, &s}; }
+
 // `sound` from the monster on `channel`, as far as `reach` has it (1 the usual); empty: none.
 void lent_say(Q2Server& s, const Q2Monster& m, std::string_view sound, int channel = kVoice,
               float reach = 1);

@@ -27,6 +27,8 @@ const gc::LentMonster* kind_of(A& q, int32_t e);
 int32_t lent_word(A& q, std::string_view text);
 void lent_say(A& q, int32_t e, float channel, std::string_view sound);
 
+inline float lent_draw(void* of) { return static_cast<A*>(of)->random(); }
+inline ge::classic::LentRoll lent_roll(A& q) { return {lent_draw, &q}; }
 inline Vec3 eye_of(A& q, int32_t e) { return q.v(e, q.L.f.origin) + q.v(e, q.L.f.view_ofs); }
 
 // `self` lets attack `a` of its row go once at its foe.

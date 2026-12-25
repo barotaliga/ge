@@ -64,19 +64,11 @@ void keep(A& q, int32_t e, const gc::LentLife& l) {
   }
 }
 
-// How far a yaw is from another, 0 to 180.
-float apart(float a, float b) {
-  const float d = std::fabs(a - b);
-  const float r = d - 360 * std::floor(d / 360);
-  return r > 180 ? 360 - r : r;
-}
 float turned_from(A& q, int32_t e, float yaw, Vec3 to) {
-  return apart(yaw, q.vectoyaw(to - q.v(e, q.L.f.origin)));
+  return gc::lent_apart(yaw, q.vectoyaw(to - q.v(e, q.L.f.origin)));
 }
 
 int skill_of(A& q) { return std::clamp(int(q.cvar(q.s(s_skill))), 0, 3); }
-
-float draw(void* of) { return static_cast<A*>(of)->random(); }
 
 bool dead(A& q, int32_t e) { return (q.f(e, q.L.f.health) <= 0) | (q.f(e, q.L.f.takedamage) == 0); }
 
@@ -90,7 +82,7 @@ struct Body {
   Vec3 at() const { return q.v(me, q.L.f.origin); }
 
   float now() const { return q.time(); }
-  gc::LentRoll roll() const { return {draw, &q}; }
+  gc::LentRoll roll() const { return lent_roll(q); }
 
   bool sense(gc::LentSense& s) const {
     const int32_t him = foe();
@@ -143,39 +135,25 @@ struct Body {
     q.traceline(p + q.v(me, q.L.f.view_ofs), eye_of(q, foe()), 1, me);
     return q.gf(q.L.g.trace_fraction) < 1;
   }
-  // The nearest place out of his sight it can walk straight to, of 16 ways and 3 distances.
-  bool find_cover(Vec3& spot) const {
-    const Vec3 lo = q.v(me, q.L.f.mins), hi = q.v(me, q.L.f.maxs), from = at();
-    for (const float r : {96.0f, 192.0f, 320.0f})
-      for (int i = 0; i < 16; i++) {
-        q.makevectors({0, 22.5f * static_cast<float>(i), 0});
-        const Vec3 p = from + q.v_forward() * r;
-        if (!hidden(p)) continue;
-        q.tracebox(from + Vec3{0, 0, 18}, lo, hi, p + Vec3{0, 0, 18}, 1, me);
-        if (q.gf(q.L.g.trace_fraction) < 1) continue;
-        spot = p;
-        return true;
-      }
-    return false;
+  Vec3 spot() const { return q.v(me, f_lent_spot); }
+  void goes_for(Vec3 p) const { q.set_v(me, f_lent_spot, p); }
+  Vec3 ahead(float yaw) const {
+    q.makevectors({0, yaw, 0});
+    return q.v_forward();
   }
-  gc::LentCover hide(float step) const {
-    Vec3 spot = q.v(me, f_lent_spot);
-    const auto flat = [&] {
-      const Vec3 d = spot - at();
-      return q.vlen({d.x, d.y, 0});
-    };
-    if (flat() > 400 || !hidden(spot)) {  // none yet, or he has come round to where it sees him
-      if (!find_cover(spot)) return gc::LentCover::none;
-      q.set_v(me, f_lent_spot, spot);
-    }
-    const float left = flat();
-    if (left <= step) return gc::LentCover::there;
-    const float yaw = q.vectoyaw(spot - at());
+  bool open(Vec3 p) const {
+    const Vec3 up{0, 0, 18};
+    q.tracebox(at() + up, q.v(me, q.L.f.mins), q.v(me, q.L.f.maxs), p + up, 1, me);
+    return q.gf(q.L.g.trace_fraction) >= 1;
+  }
+  bool walks_to(Vec3 p, float step) const {
+    const float yaw = q.vectoyaw(p - at());
     q.set_f(me, q.L.f.yaw_speed, k.turn * gc::kLentThink);
     q.set_f(me, q.L.f.ideal_yaw, yaw);
     q.changeyaw();
-    return on(q.walkmove(yaw, step)) ? gc::LentCover::going : gc::LentCover::none;
+    return on(q.walkmove(yaw, step));
   }
+  gc::LentCover hide(float step) const { return gc::lent_hides(*this, step); }
 
   void show(int frame) const {
     if (!on(q.f(me, q.L.f.deadflag))) q.set_f(me, q.L.f.frame, static_cast<float>(frame));
@@ -214,7 +192,7 @@ gc::LentTaken takes(A& q, const gc::LentMonster& k, gc::LentLife& l) {
   b.points = b.health - q.f(me, q.L.f.health);
   b.skill = static_cast<int16_t>(skill_of(q));
   b.turned = by == 0 ? 0 : turned_from(q, me, q.v(me, q.L.f.angles).y, q.v(by, q.L.f.origin));
-  const gc::LentTaken t = gc::lent_struck(k, l, b, q.time(), {draw, &q});
+  const gc::LentTaken t = gc::lent_struck(k, l, b, q.time(), lent_roll(q));
   q.set_f(me, q.L.f.health, q.f(me, q.L.f.health) + (1 - t.share) * b.points);
   q.set_f(me, f_lent_health, q.f(me, q.L.f.health));
   return t;
@@ -231,7 +209,7 @@ void lies_down(A& q, const gc::LentMonster& k) {
   q.set_f(me, q.L.f.solid, kSolidNot);
   q.set_f(me, q.L.f.takedamage, kDamageNo);
   q.set_f(me, q.L.f.health, q.f(me, q.L.f.max_health));
-  const int run = k.first_death + std::min(k.deaths - 1, int(q.random() * float(k.deaths)));
+  const int run = gc::lent_death_run(k, lent_roll(q));
   show_run(q, k, run);
   q.set_f(me, f_lent_up,
           q.time() + float(gc::lent_frames(k, run).count) * gc::kLentThink + k.lies_s);
@@ -392,7 +370,7 @@ bool lent_sees(A& q, int32_t foe) {
   g.skill = static_cast<int16_t>(skill_of(q));
   g.clear = can_see(q, foe);
   g.fired = q.f(foe, f_show_hostile) >= q.time();
-  return gc::lent_notices(*k, g, {draw, &q});
+  return gc::lent_notices(*k, g, lent_roll(q));
 }
 
 // It has found a foe: its call, one of its row's, and its mind set going.
@@ -403,7 +381,7 @@ void lent_found(A& q) {
   gc::LentLife l = life_of(q, me);
   gc::lent_wakes(l, q.time(), q.f(me, q.L.f.health));
   keep(q, me, l);
-  const int32_t call = lent_word(q, gc::lent_one_of(k->sight, {draw, &q}));
+  const int32_t call = lent_word(q, gc::lent_one_of(k->sight, lent_roll(q)));
   q.set_i(me, q.L.f.noise, call != 0 ? call : q.s(s_empty));
 }
 
@@ -412,7 +390,7 @@ void lent_idles(A& q) {
   const int32_t me = q.self();
   const gc::LentMonster* k = lent_runs(q, me) ? kind_of(q, me) : nullptr;
   if (k == nullptr || k->idle[0].empty() || q.random() >= 0.01f) return;
-  const int32_t s = lent_word(q, gc::lent_one_of(k->idle, {draw, &q}));
+  const int32_t s = lent_word(q, gc::lent_one_of(k->idle, lent_roll(q)));
   if (s != 0) q.sound(me, kChanVoice, s, 1, kAttnIdle);
 }
 
@@ -476,7 +454,7 @@ void lent_die(A& q) {
     lent_say(q, me, kChanVoice, t.says);
     return;
   }
-  const int32_t cry = lent_word(q, gc::lent_one_of(k->death, {draw, &q}));
+  const int32_t cry = lent_word(q, gc::lent_one_of(k->death, lent_roll(q)));
   if (gc::lent_will_rise(*k, l, q.f(me, q.L.f.health))) {
     l.doing = gc::kLentNothing;
     keep(q, me, l);
@@ -485,8 +463,7 @@ void lent_die(A& q) {
     return;
   }
   q.set_i(me, q.L.f.noise1, cry != 0 ? cry : q.s(s_empty));
-  const gc::LentFrames f = gc::lent_frames(
-      *k, k->first_death + std::min(k->deaths - 1, int(q.random() * float(k->deaths))));
+  const gc::LentFrames f = gc::lent_frames(*k, gc::lent_death_run(*k, lent_roll(q)));
   q.set_v(me, f_fr_death,
           {static_cast<float>(f.first), static_cast<float>(f.first + f.count - 1), 1});
   monster_die(q);

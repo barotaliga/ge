@@ -24,14 +24,7 @@ using gc::LentStrike;
 
 namespace {
 
-constexpr float kSpiritTurns = 0.35f;  // how far a spirit comes round toward its foe a think
-constexpr float kFlameLife = 0.8f;     // s a flame burns when its row doesn't say
-constexpr float kFlameWide = 0.2f;     // its width at the end, a share of its reach, likewise
-
-float points_of(A& q, const LentAttack& a) {
-  const float r = q.random();  // drawn either way
-  return a.damage_most > a.damage ? a.damage + r * (a.damage_most - a.damage) : a.damage;
-}
+float points_of(A& q, const LentAttack& a) { return gc::lent_points(a, lent_roll(q)); }
 
 // Along `to`, off by `spread` of the way at most each way across: the view vectors left on it.
 Vec3 aimed(A& q, Vec3 to, float spread) {
@@ -120,10 +113,9 @@ void lent_strikes(A& q, const gc::LentMonster& /*k*/, const LentAttack& a, float
       for (int i = 0; i < a.count; i++) throws(q, a, from, spread, harm);
       break;
     case LentStrike::flame: {
-      const float reach = a.reach > 0 ? a.reach : 400;
+      const gc::LentStream f = gc::lent_stream(a);
       const float points = points_of(q, a) * harm;
-      throw_flame(q, from, aimed(q, to, spread),
-                  {reach, kFlameLife, kFlameWide * reach, points, points});
+      throw_flame(q, from, aimed(q, to, 0), {f.reach, f.life_s, f.wide * f.reach, points, points});
       break;
     }
     case LentStrike::leap:
@@ -203,7 +195,8 @@ void lent_spirit_turns(A& q) {
   }
   const Vec3 was = q.v(me, q.L.f.velocity);
   const Vec3 to = q.normalize(eye_of(q, foe) - q.v(me, q.L.f.origin));
-  q.set_v(me, q.L.f.velocity, q.normalize(q.normalize(was) + to * kSpiritTurns) * q.vlen(was));
+  q.set_v(me, q.L.f.velocity,
+          q.normalize(q.normalize(was) + to * gc::kLentSpiritTurns) * q.vlen(was));
   q.set_v(me, q.L.f.angles, q.vectoangles(q.v(me, q.L.f.velocity)));
   q.set_f(me, q.L.f.nextthink, q.time() + gc::kLentThink);
 }
