@@ -151,9 +151,11 @@ struct RtcwHeldTold {
   bool shown = false;      // `rtcw_held_hidden` says no
   bool firing = false, shooting = false;
   bool owns_scope = false, second_pistol = false;
-  bool axis = false;     // a match's Axis player
-  float lit_at[3] = {};  // where its light is read
-  RtcwHeldSway sway;     // the eye and its angles are the drawn frame's own, not these
+  int32_t reload_ms = 0,
+          reloaded_at_ms = 0;  // how long loading it takes and when it is done; 0: no
+  bool axis = false;           // a match's Axis player
+  float lit_at[3] = {};        // where its light is read
+  RtcwHeldSway sway;           // the eye and its angles are the drawn frame's own, not these
 };
 
 struct RtcwHeldLook {

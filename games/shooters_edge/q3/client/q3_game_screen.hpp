@@ -29,6 +29,8 @@
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/client/q3_loading.hpp"
+#include "shooters_edge/q3/client/q3_over_status.hpp"
+#include "shooters_edge/q3/client/q3_worn_bar.hpp"
 #include "shooters_edge/q3/client/q3_worn_names.hpp"
 #include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 #include "shooters_edge/q3/hud/q3_lagometer.hpp"
@@ -62,6 +64,12 @@ class Q3GameScreen final : public GameScreen {
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
+  const WornOver* worn_over() const override { return over_up_ ? &over_ : nullptr; }
+  // The HUD over another game's rules wearing Quake III Arena's things (q3_worn_bar.hpp).
+  bool draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* rules, const SearchPath& files,
+                   const RemixFiles& remix, const hud::Status& st, bool match,
+                   const ge::hud::CrosshairSettings* crosshair, std::string_view centre, double t,
+                   int width, int height) override;
   void scores_key(bool held) override { key_down = held; }
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
                     int height) override;
@@ -90,6 +98,7 @@ class Q3GameScreen final : public GameScreen {
   std::vector<hud::Q3HudOp> ops;  // the list drawn last
   int scores_asked = 0;           // times a joined server was asked for its scores
   int view_share = 100;           // cg_viewsize: the view's share of the screen, the rest tiled
+  Q3WornBar worn_bar;             // the last frame's over another game's rules
   ScreenGraph graph;              // timegraph and debuggraph along the bottom (screen_2d.hpp)
   // The mod's own client game while it runs (for vminfo and vmprofile), else null.
   server::Q3ModuleCore* hosted_core();
@@ -123,6 +132,21 @@ class Q3GameScreen final : public GameScreen {
   bool level_shot_taken_ = false;  // the server's ask for the level's picture already taken
   double fps_from_ = 0;            // s: the window's clock when the frames began to be counted
   int fps_frames_ = 0, fps_ = 0;
+  // Another game's bar over this one's (q3_over_status.hpp), and Quake's pictures for it.
+  Q3OverMemory over_kept_;
+  WornOver over_;
+  bool over_up_ = false;
+  hud::HudArt over_art_;
+  // Over another game's rules: the pictures from the remix's files, and the played game's keys.
+  bool draw_worn(ge::ui::DrawList& dl, const RemixFiles& remix, const SearchPath& files,
+                 const Q3Worn& now, const hud::Status& st, bool match,
+                 const ge::hud::CrosshairSettings* crosshair, std::string_view centre, double t,
+                 int width, int height);
+  Q3HudArt worn_art_;
+  Q3HudFigures worn_figures_;
+  ge::classic::content::MaterialSet worn_materials_;
+  hud::HudArt worn_keys_;
+  bool worn_read_ = false;
   Q3WornNames worn_names_;  // another game's things worn: their names and pictures
   int killed_at_ = 0;       // the death the board last named a killer for
   std::string fragged_by_;

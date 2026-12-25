@@ -793,7 +793,9 @@ and post, so the HUD lands over it.
   one first copies the finished world, and each pixel of the gun then shows:
   - **The world behind**, sought a little to the side: more toward the gun's edges, less in its
     middle, by slow ripples that climb it, and each colour a little apart from the next.
-  - **A quarter of the gun's own light**, and most of its highlights and glowing parts.
+  - **A quarter of the gun's own light**, the brightest held back, and most of its lamps'
+    highlights and glowing parts (`held_spark`). The room a metal mirrors all over counts as its own
+    light, not as a highlight, or polished brass would stay solid.
   - **Lines of light** where the surface turns fast from one pixel to the next: outlines and
     bevels. They carry the room's light (its cube where there is one, the world on that side of the
     picture), so a dark room has dim lines, with the colours of a soap film. A Fresnel rim over
@@ -1641,9 +1643,12 @@ out at the pixel, every frame, from the lamps as they are now.
 - **A lamp's size and hue** (`relight/fixture.hpp`). A map says a lamp as a point before the panel or
   the tube that shines. Taken as a bulb there it throws hard shadows and mirrors as a round spot on
   floor and ceiling, so it is as big as its way to the nearest face, up to its near limit. Lamps in
-  one place are one flame and share the hue of the most tinted.
+  one place are one flame and share the hue of the most tinted. An aimed lamp (a spot) is a beam:
+  it glows and mirrors by its own radius, and its near limit only says how its light falls.
 - **How much the walls give back** (`Spec::fill`, 6). Half of a wall's tint goes with it, so a red
-  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint. A highlight nears white without passing it, its hue kept.
+  room is not dyed by its own light. At a mood of 1 it is half as much, with all the tint.
+- **How much a lamp mirrors** (`relight_eye`). A highlight keeps its hue and never passes a fifth of
+  white on a wall or a floor, so no lamp lies there as a white spot. Metal and figures near white.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
@@ -2457,7 +2462,15 @@ hides it: the light that lies in the air before it.
   `drift`). A material reads those two at its own distance and works the law out itself, so no
   slice shows. One slice more is the sky's: a ray that has been under the sky and then
   crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
-  rooms it passes over. The fog lies thick on the horizon and thin overhead.
+  rooms it passes over.
+- **Over the sky** (the gather's last slice): the fog lies `overhead_m` (28) deep over the eye, thinner
+  with the height, and the sky is seen through as much of it as a ray crosses on its way up: all of
+  it at the horizon, where the far walls are lost too, 28 m of it overhead. So walls and sky fade
+  into the same light with no edge between them, a thicker fog hides more sky, and in clear air the
+  sky is clear. `FlatFog::sky`, the share a level asks for, is the least it gets. Level files ask for none
+  or little of it, which is why the sky once stood sharp behind a level full of fog. In the open the
+  fog gives back all of the sky's light in the tint's hue (`FogAir::sky_tint`), as bright as the sky is
+  shown: with less, the fog before a bright sky dimmed it instead of veiling it.
 - **Over a frame** (`kits/brush/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
   own sky and its glows are played over the finished frame, and read the same volume. A sky the
   engine draws in its place has the fog on it already, so nothing is laid behind it.
@@ -2705,7 +2718,9 @@ teleporter leads.
   before the water falls back to the pixel's own.
 - **The mirror** is a teleporter's, not a pond's: it gives back a third of the room straight on
   (`PortalLook::mirror`) where bare water gives a fiftieth, and two thirds of whoever stands before it
-  (`mirror_who`), who is also looked up by a calmer surface than the walls are. So a player sees himself.
+  (`mirror_who`), who is also looked up by a calmer surface than the walls are, the calmer
+  the nearer and the more aslant. So a player sees himself. The rooms, mirrored and seen through, are read
+  without part of the short ripples (`n_read`), or a wall seen aslant folds into rings; glints keep them all.
 - **Its depth** is false and deeper than the frame (`PortalLook::deep`): twelve steps through a small
   repeating volume of threads (`portal_threads`), carried round one slow whirl. The whirl's coordinates are the
   angle and the logarithm of the distance, so it falls inward for ever and never winds up; whole numbers of

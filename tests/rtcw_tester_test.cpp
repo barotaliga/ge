@@ -179,6 +179,17 @@ TEST(a_door_comes_down_through_the_dead) {
   CHECK(r.door_parts.parts[0].state == sv::RtcwDoorState::kShut);
 }
 
+TEST(two_doors_of_a_team_that_share_a_name_are_opened_once_by_the_level) {
+  Passage p(R"( "wait" "-1" "key" "-1" "team" "pair" "targetname" "gate")",
+            R"({ "classname" "func_door" "model" "*3" "angle" "-1" "wait" "-1" "key" "-1"
+  "team" "pair" "targetname" "gate"})");
+  sv::rtcw_use_named(p.r(), "gate", -1, -1);
+  p.pass(3000);
+  CHECK(p.r().door_parts.parts.size() == 2);
+  for (const sv::RtcwDoorPart& part : p.r().door_parts.parts)
+    CHECK(part.state == sv::RtcwDoorState::kOpen);
+}
+
 TEST(the_steps_of_every_level_read) {
   for (const sv::RtcwTesterLevel& l : sv::kRtcwTesterLevels) {
     sv::sb::SoloPlan plan;
@@ -186,7 +197,8 @@ TEST(the_steps_of_every_level_read) {
     CHECK_MSG(sv::sb::solo_plan(l.steps, &plan, &why), std::string(l.map) + ": " + why);
     CHECK(!plan.steps.empty() && plan.steps.back().what == sv::sb::SoloDo::leave);
   }
-  CHECK(sv::rtcw_tester_steps("hall") == "leave");
+  CHECK(sv::rtcw_tester_level("hall").steps == "leave");
+  CHECK(sv::rtcw_tester_level("forest").unseen && !sv::rtcw_tester_level("dam").unseen);
 }
 
 TEST(the_gun_is_the_one_for_the_distance) {
@@ -355,6 +367,10 @@ TEST(one_of_the_cast_is_told_of_asleep_awake_and_gone) {
   const int32_t slot = p.r().campaign.casts[0].slot;
   const sv::RtcwTesterFoe foe = sv::rtcw_tester_foe(p.r(), 0, -1);
   CHECK(foe.slot == slot && foe.brawls && foe.stands == 180);
+  // One nobody sees fights nobody.
+  p.tester.unseen = true;
+  CHECK(p.thing("dead") == nullptr);
+  p.tester.unseen = false;
   // Taken from the level he is done with, though nobody killed him.
   p.r().campaign.casts[0].setup.inactive = true;
   ge::gen3::space_unlink(p.r().space, p.r().game.ents[size_t(slot)]);

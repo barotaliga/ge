@@ -28,6 +28,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/app/material_draw.hpp"
@@ -78,6 +79,9 @@ struct ThingsRead {
   const ge::classic::OwnItems* own_items = nullptr;
   // Our own weapons and ammunition (`cr_items se`, shooters_edge/classic/own_weapons.hpp).
   const ge::classic::OwnWeapons* own_weapons = nullptr;
+  // The things are read for another game's rules, which list this game's models (`cr_items`,
+  // FxModule::lend_things): only what those rules lay about, throw and hold, off `models`.
+  bool lent = false;
 };
 
 // The muzzle of the weapon a game draws in the viewer's own hands, as its last frame drew it
@@ -188,6 +192,24 @@ class WorldThings {
   // The dead lying in its frames as bodies (fallen.hpp), for their blood and their sounds; null
   // where it draws none.
   virtual const FallenBodies* fallen() const { return nullptr; }
+  // Things lent to another game's rules (`ThingsRead::lent`): whether they draw what the rules
+  // stand as model `modelindex` of their list, and the held weapon whose model is `model`
+  // (FxFrame::lent_hand), so the frame draws neither again.
+  virtual bool draws_model(int modelindex) const {
+    (void)modelindex;
+    return false;
+  }
+  virtual bool draws_hand(std::string_view model) const {
+    (void)model;
+    return false;
+  }
+  // Whether they are lent and draw what their weapons' shots leave (FxFrame::lent_hits), and
+  // whether model `modelindex` of the list is a missile of theirs.
+  virtual bool draws_hits() const { return false; }
+  virtual bool draws_missile(int modelindex) const {
+    (void)modelindex;
+    return false;
+  }
 };
 
 }  // namespace shooters_edge::client

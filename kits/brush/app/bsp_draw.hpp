@@ -294,6 +294,9 @@ struct Options {
   // faces read the view's picture `set_tele_window` gave, texel for pixel (v2). Set only on a
   // frame whose view is drawn.
   bool teleport_view = false;
+  // This frame the teleporters' faces are drawn by another as standing water (bsp_glass.hpp): none
+  // is drawn here, in any pass, and what lies behind them is (v2).
+  bool teleport_water = false;
   // A large flame's light as a bonfire's or a lantern's (bsp_flames.hpp, r_bonfires): from higher
   // up, softer and brighter (`fire_light_gain`).
   bool bonfires = false;

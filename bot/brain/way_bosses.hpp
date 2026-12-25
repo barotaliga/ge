@@ -4,12 +4,15 @@
 //
 // ge:summary The way through's shot triggers and the lightning boss: its electrodes, bolt, bridge
 // ge:keywords way_shot_triggers way_bolt_init way_bolt_pick shot-trigger event-lightning chthon
-// ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push way_shot_door
+// ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push
+// ge:keywords way_shot_door way_stops_push
+// ge:keywords breakable-chain computer-glass force-field way_blown_names way_blows_a_wall
 // ge:keywords way_shot_sees startsolid shot-node r2m5
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp tests/shooterbots_way_bosses_test.cpp
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "bot/brain/bot_view.hpp"
@@ -46,10 +49,29 @@ void way_shot_triggers(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
 // hatch over the pod he starts in, rocket-jumped into for the whole map).
 constexpr float kLidThick = 16;      // a breakable this thin or less lids a way, units
 constexpr float kCurrentFast = 400;  // a push this fast (units/s) is not swum or walked against
+// The names fired by the named breakables that `target` blows up, one setting off the next: the
+// first's own target is only the next one's name (command's two computers, each behind its glass:
+// the glass shot, the computer goes up with it and is counted, and at two the force field across
+// the way on goes out).
+std::vector<std::string> way_blown_names(const std::vector<ge::shooterbots::EntityBlock>& blocks,
+                                         const char* target);
+// Whether that chain ends, through relays and counters, at a wall that stands from the start and
+// goes when fired: such a breakable is a shot button too (`ButtonSpot::bursts`).
+bool way_blows_a_wall(const std::vector<ge::shooterbots::EntityBlock>& blocks, const char* target);
 // The model ("*N") of the push faster than kCurrentFast that a breakable firing `target` removes
 // (a relay's killtarget, through relays), or null.
 const char* way_calmed_push(const std::vector<ge::shooterbots::EntityBlock>& blocks,
                             const char* target);
+// Whether `killtarget`, what a button takes out of the world, is a push's name: the way through it
+// opens with the button (hangar2's fan, over the only shaft down).
+bool way_stops_push(const std::vector<ge::shooterbots::EntityBlock>& blocks,
+                    const char* killtarget);
+// The rides up the draught that button `button` stops, its killtarget `killtarget`, noted in
+// `w.draft_rides`: with the fan off, the shaft leads nowhere but down (hangar2: he stood at its
+// foot for the rest of the map, waiting to be carried back up to the way he came in by).
+void way_draft_rides(WayThrough& w, const NavGraph& g, const ge::shooter::MapSpec& spec,
+                     const std::vector<ge::shooterbots::EntityBlock>& blocks,
+                     const char* killtarget, int button);
 // Whether door `e` is a plain one a shot of the fighter's opens (`way_complete_init`'s shot door:
 // its own one door, no current calmed, no trigger's model).
 bool way_shot_door(const Fighter& f, int e);

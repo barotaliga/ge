@@ -35,6 +35,7 @@ struct BspMap;
 namespace shooters_edge::client {
 
 struct JoinedRecord;
+struct WornOver;
 
 struct Screen2D {
   int draw2d = 2;  // scr_draw2d: 0 nothing, 1 all but the status bar, 2 all, 3 no scoreboard
@@ -84,6 +85,11 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const shooters_edge::hud::Status& status,
                      const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
                      const Screen2D& s, ScreenGraph& graph, double now, int width, int height);
+// The classic status bar over another game's own HUD, when `over` (GameScreen::worn_over's answer;
+// null: none) is Quake's things: ours in its place, in the look the player set. Returns whether it
+// was drawn, for the view over the bars.
+bool draw_status_over(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud, const WornOver* over,
+                      const Screen2D& s, int width, int height);
 // The classic look's centre print (Hud::console_centre), as the classic games printed it: each
 // line cut at 40 letters and drawn in the console's own letters and size, a third of the way
 // down, crisp (ge::classic::draw_game_centre). Nothing while the HUD's look is another (its table's

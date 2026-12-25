@@ -77,6 +77,9 @@ int water_contents(const MoveWorld& world, Vec3f p);
 // Every brush model's point hull at `p`: solid if any is solid, else the first answer that is
 // not empty, else empty (the water jump's two samples).
 int brush_contents(const MoveWorld& world, Vec3f p);
+// The contents bits (brush_contents.hpp) of every brush map's model at `p`, all of them, a player
+// clip's leaf too; 0 where a hull map is all there is.
+int32_t brush_bits_at(const MoveWorld& world, Vec3f p);
 // A point (a line, no box) traced through the world alone: sight and the floor under a point.
 HullTrace point_trace(const MoveWorld& world, Vec3f start, Vec3f end);
 // A box (`mins`..`maxs` about the line) swept from `start` to `end` through a `brushes` solid,

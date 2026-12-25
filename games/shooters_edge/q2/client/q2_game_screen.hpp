@@ -34,6 +34,7 @@ class Q2GameScreen final : public GameScreen {
   int view_size() const override { return screen.viewsize; }
   bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
                   double& out) const override;
+  bool draw_over(ge::ui::DrawList& dl, const WornOver& over, int width, int height) override;
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;

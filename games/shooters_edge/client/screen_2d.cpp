@@ -12,6 +12,7 @@
 
 #include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/game_screen.hpp"
 
 namespace shooters_edge::client {
 
@@ -185,6 +186,17 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
   if (shooters_edge::hud::draw_bar_fill(dl, hud, art, width, height)) dl.sink(fill, under);
   draw_screen_graph(dl, graph, &s, now, width, height, screen_scale(width, height));
   return inset;
+}
+
+bool draw_status_over(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud, const WornOver* over,
+                      const Screen2D& s, int width, int height) {
+  if (over == nullptr || over->items != "q1" || over->status == nullptr || over->art == nullptr)
+    return false;
+  shooters_edge::hud::fill_hud(hud, *over->status, *over->art);
+  shooters_edge::hud::keep_bars_only(hud);
+  const ge::hud::Frame f = hud.layout.frame(width, height, shooters_edge::hud::hud_style());
+  draw_hud_2d(dl, hud.layout, f, shooters_edge::hud::hud_style(*over->art), s);
+  return true;
 }
 
 }  // namespace shooters_edge::client

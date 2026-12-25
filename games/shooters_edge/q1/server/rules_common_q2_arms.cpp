@@ -7,6 +7,7 @@
 //   fire frame, so each weapon keeps its own period (the shotgun 1.2 s, the railgun 1.6 s) and the
 //   held-fire runs (the machinegun, the chaingun's spin up to three bullets a frame, the
 //   hyperblaster's loop). The frame is the player's `weaponframe`, so the view model plays it.
+//   Attack steps its tenth at once rather than at its end, so a click shorter than a tenth fires.
 // - **The shots**: the blaster's and hyperblaster's bolts, the shotgun's 12 pellets and the super
 //   shotgun's two halves of 10 turned 5 degrees each way, the bullets' spread, the chaingun's
 //   muzzle, the grenade's throw and fuse, the rocket at 650 with its hit of 100 to 120 and its
@@ -395,15 +396,14 @@ bool can_fire(A& q, float w, int a) {
   return arm(a).per_shot == 0 || ammo_for(q, w) >= static_cast<float>(arm(a).per_shot);
 }
 
-// One step of the hand of weapon `w` (Quake II's `a`).
-void hand_step(A& q, float w, int a) {
+// One step of the hand of weapon `w` (Quake II's `a`), attack held or not.
+void hand_step(A& q, float w, int a, bool attack) {
   const int32_t me = q.self();
   const gc::Q2Arm& r = arm(a);
   int frame = static_cast<int>(q.f(me, f_q2_frame));
   int held = static_cast<int>(q.f(me, f_q2_held));
   const int was = frame;
   const bool was_firing = q.f(me, f_q2_state) == static_cast<float>(kFiring);
-  const bool attack = q.f(me, q.L.f.button0) != 0;
   switch (static_cast<int>(q.f(me, f_q2_state))) {
     case kRaising:
       if (gc::q2_raise_step(r.frames, frame)) q.set_f(me, f_q2_state, kReady);
@@ -466,20 +466,31 @@ bool q2_weapon_frame(A& q) {
     q.set_f(me, f_q2_arm, 0);
     return false;
   }
+  const bool attack = q.f(me, q.L.f.button0) != 0;
   if (q.f(me, f_q2_arm) != static_cast<float>(a + 1)) {  // taken up: the raise from frame 0
     q.set_f(me, f_q2_arm, static_cast<float>(a + 1));
     q.set_f(me, f_q2_state, kRaising);
     q.set_f(me, f_q2_frame, 0);
     q.set_f(me, f_q2_held, 0);
     q.set_f(me, f_q2_next, q.time());
+    q.set_f(me, f_q2_stepped, attack ? 1.0f : 0.0f);  // its first step is one, attack held or not
     q.set_f(me, q.L.f.weaponframe, 0);
   }
   if (q.f(me, q.L.f.deadflag) != kDeadNo) return true;
   if (q.f(me, f_q2_next) < q.time() - kStep * kMostSteps) q.set_f(me, f_q2_next, q.time());
+  // The tenths that end by this command: the hand steps once each, unless attack stepped it.
   while (q.time() >= q.f(me, f_q2_next)) {
     q.set_f(me, f_q2_next, q.f(me, f_q2_next) + kStep);
-    hand_step(q, w, a);
-    if (arm_of(q, q.f(me, q.L.f.weapon)) != a) break;  // the click switched weapons
+    const bool stepped = on(q.f(me, f_q2_stepped));
+    q.set_f(me, f_q2_stepped, 0);
+    if (stepped) continue;
+    hand_step(q, w, a, false);
+    if (arm_of(q, q.f(me, q.L.f.weapon)) != a) return true;  // the click switched weapons
+  }
+  // Attack steps the tenth it is held in at once, so a tap shorter than a tenth still fires.
+  if (attack && !on(q.f(me, f_q2_stepped))) {
+    q.set_f(me, f_q2_stepped, 1);
+    hand_step(q, w, a, true);
   }
   return true;
 }

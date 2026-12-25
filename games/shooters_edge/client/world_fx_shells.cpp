@@ -278,6 +278,33 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   if (heard != nullptr) hear_fx(fx, *heard, most);
 }
 
+ge::render::MuzzlePose carry_muzzle(OwnHandFire& h, const ThingsMuzzle& muzzle,
+                                    const ge::camera::Pose& eye) {
+  if (muzzle.held) {  // drawn for the eye of a frame ago: held in that eye's frame
+    double at[3];
+    ge::brush::to_engine(muzzle.at, at);
+    const float dir[3] = {muzzle.dir[0], muzzle.dir[2], muzzle.dir[1]};  // a direction: no scale
+    const float up[3] = {muzzle.up[0], muzzle.up[2], muzzle.up[1]};
+    const ge::camera::Pose& then = h.drawn ? h.drew_with : eye;
+    ge::viewmodel::world_to_view(then, at, h.at);
+    ge::viewmodel::world_to_view_dir(then, dir, h.dir);
+    ge::viewmodel::world_to_view_dir(then, up, h.up);
+  }
+  h.drew_with = eye;
+  h.drawn = true;
+  ge::render::MuzzlePose pose;
+  ge::viewmodel::view_to_world(eye, h.at, pose.at);
+  const float* along[2] = {h.dir, h.up};
+  double* to[2] = {pose.dir, pose.up};
+  for (int n = 0; n < 2; ++n) {
+    const float tip[3] = {h.at[0] + along[n][0], h.at[1] + along[n][1], h.at[2] + along[n][2]};
+    double end[3];
+    ge::viewmodel::view_to_world(eye, tip, end);
+    for (int k = 0; k < 3; ++k) to[n][k] = end[k] - pose.at[k];
+  }
+  return pose;
+}
+
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
                    const ge::render::FrameView& view, FxState& s, FxFrame& out) {
   if (h.game != &game) {  // another game loaded: its own guns' looks
@@ -301,28 +328,7 @@ void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muz
   const bool fresh = muzzle.held && muzzle.shot != 0 && muzzle.shot != h.last_shot &&
                      muzzle.fired_ms >= 0 && muzzle.fired_ms < kNewShotMs;
   if (muzzle.held && muzzle.shot != 0) h.last_shot = muzzle.shot;
-  if (muzzle.held) {  // drawn for the eye of a frame ago: held in that eye's frame
-    double at[3];
-    ge::brush::to_engine(muzzle.at, at);
-    const float dir[3] = {muzzle.dir[0], muzzle.dir[2], muzzle.dir[1]};  // a direction: no scale
-    const float up[3] = {muzzle.up[0], muzzle.up[2], muzzle.up[1]};
-    const ge::camera::Pose& then = h.drawn ? h.drew_with : eye;
-    ge::viewmodel::world_to_view(then, at, h.at);
-    ge::viewmodel::world_to_view_dir(then, dir, h.dir);
-    ge::viewmodel::world_to_view_dir(then, up, h.up);
-  }
-  h.drew_with = eye;
-  h.drawn = true;
-  ge::render::MuzzlePose pose;
-  ge::viewmodel::view_to_world(eye, h.at, pose.at);
-  const float* along[2] = {h.dir, h.up};
-  double* to[2] = {pose.dir, pose.up};
-  for (int n = 0; n < 2; ++n) {
-    const float tip[3] = {h.at[0] + along[n][0], h.at[1] + along[n][1], h.at[2] + along[n][2]};
-    double end[3];
-    ge::viewmodel::view_to_world(eye, tip, end);
-    for (int k = 0; k < 3; ++k) to[n][k] = end[k] - pose.at[k];
-  }
+  const ge::render::MuzzlePose pose = carry_muzzle(h, muzzle, eye);
   own_shots_muzzle(s.own_shots, muzzle.held, pose.at);  // his next lines' (own_shots.hpp)
   barrel_wisp(s, muzzle.held, fresh, pose.at, view.time_s, out);
   const auto w = static_cast<size_t>(muzzle.weapon);

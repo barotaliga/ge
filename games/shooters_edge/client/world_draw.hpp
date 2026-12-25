@@ -176,6 +176,10 @@ bool world_wants_figures(const WorldDraw& w);
 // The muzzle of the gun a game draws in the viewer's own hands, as its last frame drew it
 // (world_things.hpp); none for a game that draws no gun of its own, or with no world.
 ThingsMuzzle world_own_muzzle(const WorldDraw* w);
+// Whether another game's things draw the weapon in hand whose model is `model` (lent_hand.hpp).
+bool world_draws_hand(const WorldDraw* w, std::string_view model);
+// The world's things while another game lends them (FxState::lent); null: none.
+const WorldThings* world_lent(const WorldDraw* w);
 
 // One frame of `dt` s from `view` (its eye and look set; the sky is the map's own) with this
 // frame's effects `fx` and its models (`fx.models`) and the weapon in hand `held` (null: none),

@@ -24,6 +24,7 @@
 
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/pilot_movers.hpp"
 #include "brush/map.hpp"
 #include "core/libm/libm.hpp"
@@ -31,6 +32,7 @@
 #include "shooter/map_spec.hpp"
 #include "shooter/trace.hpp"
 #include "shooter/usercmd.hpp"
+#include "shooter/world.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -124,6 +126,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.turners.clear();
   w.turners_at.clear();
   w.hatches.clear();
+  w.draft_rides.clear();
   w.barred.clear();
   w.stats = WayStats{};
   w.plan_at = -1;
@@ -304,11 +307,18 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         // One that starts open and is a floor once it is moved (map_nav.hpp: a bridge in its slot,
         // e2m2's floor sunk in the water behind the gold doors).
         const int e = dm ? edict_of(s, dm) : -1;
-        for (const NavBridge& br : nav.bridges)
-          if (br.ent == e && !br.floor && !br.touch && !br.turns) {
-            any = true;
-            out.push_back(e);
-          }
+        const auto lifts = [&](int door) {  // or lifts a ladder up out of the water
+          return std::find(nav.ladder_doors.begin(), nav.ladder_doors.end(), door) !=
+                 nav.ladder_doors.end();
+        };
+        const bool slides =
+            std::any_of(nav.bridges.begin(), nav.bridges.end(), [&](const NavBridge& br) {
+              return br.ent == e && !br.floor && !br.touch && !br.turns;
+            });
+        if (slides || lifts(e)) {
+          any = true;
+          out.push_back(e);
+        }
       } else if (std::strcmp(dc, "func_door_rotating") == 0 && sf && (std::atoi(sf) & 1) != 0) {
         // A turning bridge (map_nav.hpp: turned up until used, then a floor).
         const int e = dm ? edict_of(s, dm) : -1;
@@ -680,6 +690,17 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         gates.push_back(e);
       }
       continue;
+    } else if (std::strcmp(cn, "func_water") == 0 && name && brush) {
+      // Water that rises in its pit: no way across until it stands.
+      const int e = edict_of(s, model);
+      for (const MapNav::Flood& fl : nav.floods) {
+        if (fl.ent != e) continue;
+        w.locked.push_back(e);
+        w.locked_at.push_back(spawned_at(b));
+        w.locked_turns.push_back(fl.drawn_up ? kLockedOut : 0);
+        for (const int32_t n : fl.nodes) w.node_door[static_cast<size_t>(n)] = e;
+      }
+      continue;
     } else if (std::strcmp(cn, "func_door_secret") == 0 && brush) {
       // A secret wall stays shut to a walk: its trigger, its button or a shot opens it (the nav's
       // links through it waited there for ever: e1m1's wall by the slime pit stood him still for
@@ -738,6 +759,14 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
             w.locked_turns.push_back(kLockedOut);
             for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
           }
+        if (std::find(nav.ladder_doors.begin(), nav.ladder_doors.end(), e) !=
+            nav.ladder_doors.end()) {
+          // Its ladder is let down out of reach till it is used (hangar2's pool: he swam at the
+          // wall it comes up along for minutes).
+          w.locked.push_back(e);
+          w.locked_at.push_back(spawned_at(b));
+          w.locked_turns.push_back(kLockedOut);
+        }
         // A lift called from on it (map_nav's `called_lift`): a car, its button pressed first.
         for (const sb::NavMover& mv : g.movers)
           if (mv.ent == e && sb::ridden(mv)) {
@@ -872,15 +901,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     // stands where his box meets the shut door, so every way there is through it. The nearest
     // node by the trigger clear of its doors instead.
     if (st.node >= 0 && !st.doors.empty()) {
-      const auto meets_door = [&](sh::Vec3f o) {
-        for (const int d : st.doors) {
-          const sh::Edict& de = s.sv.edicts[static_cast<size_t>(d)];
-          if (o.x + 16 > de.absmin.x && o.x - 16 < de.absmax.x && o.y + 16 > de.absmin.y &&
-              o.y - 16 < de.absmax.y && o.z + 32 > de.absmin.z && o.z - 24 < de.absmax.z)
-            return true;
-        }
-        return false;
-      };
+      const auto meets_door = [&](sh::Vec3f o) { return in_own_door(st, s, o); };
       if (meets_door(g.nodes[static_cast<size_t>(st.node)].origin)) {
         const sh::Vec3f mid = (st.lo + st.hi) * 0.5f, grow{48, 48, 56};
         int32_t best = -1;
@@ -941,7 +962,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
                     (!bs.model.empty() && bs.model == model))) {
         st.lo = st.hi = spawned_at(b);  // a level kept from before may have it pressed already
         target = sb::block_value(b, "target");
-        st.opens = opens(target, st.doors);
+        st.opens =
+            opens(target, st.doors) || way_stops_push(blocks, sb::block_value(b, "killtarget"));
+        for (const std::string& blown : way_blown_names(blocks, target))
+          st.opens = opens(blown.c_str(), st.doors) || st.opens;
+        way_draft_rides(w, g, spec, blocks, sb::block_value(b, "killtarget"), st.button);
         if (target) st.target = target;
         st.lock = way_lock_item(blocks, target);  // a card reader: jail4's
         st.keyed = !st.lock.empty() && !st.doors.empty();
@@ -1101,6 +1126,14 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     const sh::Vec3f lo = d.absmin + sh::Vec3f{-across, -across, -31},
                     hi = d.absmax + sh::Vec3f{across, across, 23};
     const bool rim_free = std::find(gone_walls.begin(), gone_walls.end(), e) != gone_walls.end();
+    // Such a wall's own shape, alone in the world.
+    sh::MoveWorld shape;
+    const char* model = d.modelindex > 0 && static_cast<size_t>(d.modelindex) < s.models.size()
+                            ? s.models[static_cast<size_t>(d.modelindex)].c_str()
+                            : "";
+    if (rim_free && !field && model[0] == '*')
+      shape.solids[shape.count++] =
+          map_nav_parts::model_solid(spec, nav.tracer.get(), std::atoi(model + 1), d.origin);
     const auto hits = [&](sh::Vec3f a, sh::Vec3f b) {
       return way_link_in_box(a, b, lo, hi, rim_free);
     };
@@ -1138,6 +1171,13 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
               return h.span && h.door == e && h.link == li;
             }))
           continue;
+        // Past a wall that goes, made of more than a box: only its box is in his way there
+        // (strike's fuel pod: he stood ten feet from the console beside it with the airstrike
+        // target in his hands, and took the way back).
+        if (shape.count > 0 && l.kind == sb::NavKind::walk) {
+          const sh::HullTrace past = sh::player_trace(shape, n.origin, to);
+          if (past.fraction >= 1 && !past.startsolid) continue;
+        }
         if (w.node_door[static_cast<size_t>(l.to)] == e || on_sill || through ||
             hits(n.origin, to) ||
             (l.kind == sb::NavKind::walk && l.mover == e &&  // past its edge, no room to go by
@@ -1265,7 +1305,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         for (size_t c = 0; c < cr.cells.size(); c++) {
           if (!touches(cr.cells[c].at, st.lo, st.hi)) continue;
           for (const auto& [e, n] : cr.ends) {
-            if (!reach.reached(n)) continue;
+            // (Not out of the door it opens: waste3's key lock lies along its foot, and he looked
+            // for a way to its far side for the rest of the map.)
+            if (!reach.reached(n) || in_own_door(st, s, g.nodes[static_cast<size_t>(n)].origin))
+              continue;
             std::vector<sh::Vec3f> way = crawl_path(cr, e, static_cast<int>(c));
             if (!st.crawl.empty() && way.size() >= st.crawl.size()) continue;
             st.crawl = std::move(way);

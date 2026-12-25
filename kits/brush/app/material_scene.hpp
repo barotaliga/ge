@@ -478,8 +478,8 @@ struct StageRecord {
   StageLayer layers[2];
   StageMorph morph;  // a mesh played on the GPU: its blend and light (material_morph.hpp)
   // A mesh coming into being (a figure arriving through a teleporter): render/morph.hpp's
-  // `pack_warp` of its warp in the map's axes, `shown` 1 the plain draw; the last word the metres
-  // a map unit. `warp_from` the point its sweep is measured from (map units: the figure's foot).
+  // `pack_warp` of its warp in the map's axes, `shown` 1 the plain draw. `warp_from` the point its
+  // sweep is measured from (map units: the figure's foot), its last word the metres a map unit.
   float warp[16] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   float warp_from[4] = {};
   // A figure's burns (render/morph.hpp's MorphBurn: charred, embers, etched, seed), patches of
