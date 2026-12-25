@@ -342,6 +342,16 @@ TEST(a_shotguns_click_waits_for_the_body_and_a_streams_does_not) {
   CHECK(sb::click_wide(stream, 800, 0, 5) > 5);
 }
 
+TEST(a_rocket_is_let_go_well_within_the_tolerance_of_its_blast_not_on_the_way_to_it) {
+  sb::BotWeapon launcher = kGuns[0];
+  launcher.blast = true;
+  launcher.curve = sb::WeaponCurve::rocket;
+  launcher.shot_speed = 1000;
+  CHECK(sb::click_wide(launcher, 250, 2, 23) < 12);
+  launcher.curve = sb::WeaponCurve::lob;  // a grenade is lobbed on the sweep, as it was
+  CHECK(sb::click_wide(launcher, 250, 2, 23) > 23);
+}
+
 TEST(a_boss_is_aimed_at_its_middle) {
   Room r(500);
   const int foe = r.bench.sv.num_edicts - 1;

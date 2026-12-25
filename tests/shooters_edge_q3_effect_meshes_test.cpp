@@ -447,6 +447,10 @@ TEST(a_bolt_runs_from_the_weapon_in_the_hands_to_what_it_struck) {
   // Into the open hall it strikes nothing: no crackle.
   scene.lines[0].to = {100, 300, 100};
   CHECK(stage.frame(scene).meshes.size() == size_t{1});
+  // Told as cut short (a lent gun's, by its own rules' trace), it crackles where it ends.
+  scene.lines[0].struck = true;
+  CHECK(stage.frame(scene).meshes.size() == size_t{2});
+  scene.lines[0].struck = false;
 
   // With the shooter in the frame holding the gun, the bolt leaves the gun's muzzle, not the
   // line's own start, and passes its shooter's body by.

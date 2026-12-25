@@ -1040,6 +1040,10 @@ bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at)
 // game that lends it in `out.lent_hits`. False: the played game's own to draw.
 bool take_lent_blast(const FxScene& l, FxState& s, const sh::Vec3f& at, const ToldWord& told,
                      FxFrame& out);
+// The line Quake II's rules hold for a lent lightning gun, whatever kind the reader gave it: in
+// `out` the same as the bolt every game's lightning gun sends, so one path draws both. False:
+// another.
+bool lent_bolt(const FxScene& l, const FxState& s, const Effect& e, Effect& out);
 bool take_lent_hit(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
                    double t, FxFrame& out);
 // A lent weapon's rail along `e`, its strike with it: true when the lending game draws it.

@@ -367,6 +367,10 @@ TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
     if (cl::next_frame(alone, error) != cl::DemoRead::frame) break;
   CHECK(alone.state.time == d.state.time && alone.state.eye.x == d.state.eye.x &&
         alone.state.eye.y == d.state.eye.y && alone.state.eye.z == d.state.eye.z);
+  // His own recording read already, whoever's eyes it shows (dead, he watches another): not made
+  // again, so its count of frames stands (made again it would have the other's fewer or more).
+  const uint8_t* const read_from = d.bytes.data();
+  CHECK(cl::Q3DemoEyes::follow(d, 1, error) && d.bytes.data() == read_from);
   // A slot nobody is in: the eye stays where it was.
   d.track = 7;
   CHECK_MSG(cl::next_frame(d, error) == cl::DemoRead::frame, error);

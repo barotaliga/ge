@@ -20,6 +20,7 @@
 #include "bot/brain/look_ahead.hpp"
 #include "bot/brain/pilot.hpp"
 #include "bot/brain/pilot_rim.hpp"
+#include "bot/brain/pilot_step_parts.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "golden.hpp"
@@ -575,6 +576,28 @@ TEST(a_hop_steps_off_a_deep_narrow_drop_on_its_way_and_walks_on_from_its_foot) {
     CHECK_MSG(lip_jumps_up_top == 0,
               who + ": the well's lip was jumped " + std::to_string(lip_jumps_up_top) + " times");
   }
+}
+
+TEST(a_turn_within_a_jumps_flight_is_run_round_not_hopped_past) {
+  // An open floor, the way east. Going east at 400 units a second the next jump follows it; going
+  // north or back west it would fly off and away from it.
+  FlipRoom room({FlipRoom::box({-512, -512, -64}, {1024, 1024, 0})}, {-512, -512, -64},
+                {1024, 1024, 256}, {0, 0, 24});
+  const sb::NavGraph& g = room.g;
+  sb::Pilot p;
+  sb::pilot_init(p, g, sb::PilotSettings{}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.origin = g.nodes[static_cast<size_t>(sb::nav_nearest(g, {0, 0, 24}))].origin;
+  s.onground = true;
+  s.maxspeed = 320;
+  s.world = &room.world;
+  CHECK(sb::pilot_go(p, sb::nav_nearest(g, {768, 0, 24}), s));
+  p.k = 0;
+  p.strafe_end_node = static_cast<int32_t>(p.route.size()) - 1;
+  CHECK(!sb::pilot_parts::turn_in_flight(p, s, 400, 0));
+  CHECK(!sb::pilot_parts::turn_in_flight(p, s, 400, 30));
+  CHECK(sb::pilot_parts::turn_in_flight(p, s, 400, 90));
+  CHECK(sb::pilot_parts::turn_in_flight(p, s, 400, 180));
 }
 
 TEST(a_goal_with_no_way_to_it_is_searched_for_now_and_then_while_he_stands) {

@@ -322,7 +322,7 @@ void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
   for (uint8_t& c : mesh.colour) c = 0;
   mesh.clock_from = 0;
   d.strips(from, cut.end, kBoltHalf, 4, 1, mesh);
-  if (!(cut.wall || cut.body) || !has_crackle_) return;
+  if (!(cut.wall || cut.body || line.struck) || !has_crackle_) return;
   Vec3f along = cut.end - from;
   ge::shooter::normalize(along);
   // Turned every way by chance, anew each frame.

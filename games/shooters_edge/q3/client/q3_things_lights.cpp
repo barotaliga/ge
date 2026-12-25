@@ -657,6 +657,18 @@ void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q
   gun.back = between ? hand.back : 0;
   gun.place = place_of(at_eye + gun_shift_,
                        ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll}));
+  // His bolt starts at the weapon's front; Quake's own, in the classic look, at his middle under
+  // the eye, so that its first link is behind the gun and it comes out over it.
+  if (as_quake) {
+    effects_.muzzle(fig.client, {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2] - kQuakeEyeOver});
+  } else {
+    mo::TagPose tip;
+    tip.origin = worn.tip;
+    tip = mo::hung_on(gun.place, tip);
+    effects_.muzzle(fig.client, tip.origin);
+    tip_now_ = {tip.origin[0], tip.origin[1], tip.origin[2]};
+    tip_drawn_now_ = true;
+  }
   gun.shown = 1;
   gun.lit_at = {fig.origin.x, fig.origin.y, fig.origin.z};
   const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;

@@ -35,7 +35,8 @@ namespace shooters_edge::client {
 struct Q3WornArm {
   Q3Thing view, held, missile;
   bool has_view = false, has_held = false, has_missile = false;
-  bool gripped = false;  // `held` has its grip at its origin (ours); else its middle is held
+  bool gripped = false;        // `held` has its grip at its origin (ours); else its middle is held
+  std::array<float, 3> tip{};  // the front of `view` at rest, in the model: where its bolt starts
 };
 
 // An item place's worn look: the model and how far over Quake III Arena's place it stands.
@@ -64,6 +65,9 @@ struct Q3WornSet {
 // drawn with. False: no such file, or nothing to draw it with.
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin = 0,
                        const std::string& picture = {}, ge::assets::Image* painted = nullptr);
+
+// The middle of the front of a held model at rest, in the model: its muzzle, or between its prongs.
+std::array<float, 3> q3_front_of(const ge::morph::Model& model);
 
 // Every wear this build knows whose models the read's files hold (another game's install is in
 // them while the remix is on), each slot read as far as they go.

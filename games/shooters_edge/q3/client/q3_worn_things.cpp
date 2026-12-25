@@ -270,6 +270,29 @@ void moves_as_own(Q3WornLook& look, std::string_view name) {
 
 }  // namespace
 
+std::array<float, 3> q3_front_of(const ge::morph::Model& model) {
+  constexpr float kFrontShare = 0.04f;  // of the model's length: how deep its front goes
+  std::array<double, 3> sum{};
+  int count = 0;
+  if (!model.frames.empty()) {
+    const std::vector<float>& p = model.frames[0].positions;
+    float back = 0, front = 0;
+    for (size_t v = 0; v + 2 < p.size(); v += 3) {
+      back = v == 0 ? p[v] : std::min(back, p[v]);
+      front = v == 0 ? p[v] : std::max(front, p[v]);
+    }
+    const float least = front - (front - back) * kFrontShare;
+    for (size_t v = 0; v + 2 < p.size(); v += 3) {
+      if (p[v] < least) continue;
+      for (size_t k = 0; k < 3; ++k) sum[k] += static_cast<double>(p[v + k]);
+      ++count;
+    }
+  }
+  std::array<float, 3> at{};
+  for (size_t k = 0; k < 3 && count > 0; ++k) at[k] = static_cast<float>(sum[k] / count);
+  return at;
+}
+
 std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
   std::vector<Q3WornSet> sets;
   std::optional<cc::MaterialSet> book;  // the compressed models' game's
@@ -300,6 +323,7 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
       }
       if (row == nullptr) continue;
       arm.has_view = read_any(row->view, true, arm.view);
+      if (arm.has_view) arm.tip = q3_front_of(arm.view.model.levels[0]);
       arm.has_held = read_any(row->pickup, false, arm.held);
       arm.has_missile = read_any(row->missile, false, arm.missile);
       any = any || arm.has_view || arm.has_held || arm.has_missile;

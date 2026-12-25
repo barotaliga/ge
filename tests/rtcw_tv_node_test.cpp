@@ -103,6 +103,7 @@ TEST(a_servers_file_opens_as_one_players_eye_and_changes_to_anothers) {
   CHECK_MSG(cl::open_demo(rec.bytes, demo, error, cl::client_module("rtcw")), error);
   CHECK(demo.replay_v2 && demo.eyes_source != nullptr);
   int frames = 0, wrong = 0, boards = 0;
+  bool kept = false;
   std::map<int, int> eyes;
   std::map<std::string, int> maps;
   while (cl::next_frame(demo, error) == cl::DemoRead::frame) {
@@ -122,6 +123,13 @@ TEST(a_servers_file_opens_as_one_players_eye_and_changes_to_anothers) {
                  ? 0
                  : 1;
     if (demo.state.map == "mp_far" && demo.track < 0) demo.track = kFritz;
+    if (demo.state.player != kFritz || kept) continue;
+    // Out of the round he sees through Joe's eyes: the eye made for him stays, and stays his.
+    demo.state.player = kJoe;
+    const uint8_t* const made = demo.bytes.data();
+    CHECK(cl::next_frame(demo, error) == cl::DemoRead::frame);
+    kept = demo.bytes.data() == made && demo.track == kFritz;
+    CHECK(kept);
   }
   CHECK_MSG(error.empty(), error);
   CHECK_MSG(frames > 100 && wrong == 0, std::to_string(wrong) + " of " + std::to_string(frames));
