@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -224,9 +225,13 @@ std::vector<std::string> way_blown_names(const std::vector<sb::EntityBlock>& blo
   return out;
 }
 
-bool way_blows_a_wall(const std::vector<sb::EntityBlock>& blocks, const char* target) {
+namespace {
+
+// Whether what is fired by `names`, on through relays and counters, takes away a wall that stands
+// from the start, one `barring` says yes to (its entity).
+bool takes_wall_away(const std::vector<sb::EntityBlock>& blocks, std::vector<std::string> names,
+                     const std::function<bool(const sb::EntityBlock&)>& barring) {
   constexpr int kSpawnsOnFire = 1, kToggle = 2, kStartOn = 4;  // a wall's spawnflags
-  std::vector<std::string> names = way_blown_names(blocks, target);
   for (size_t k = 0; k < names.size(); k++)
     for (const sb::EntityBlock& b : blocks) {
       const char* cn = sb::block_value(b, "classname");
@@ -235,7 +240,8 @@ bool way_blows_a_wall(const std::vector<sb::EntityBlock>& blocks, const char* ta
       if (std::strcmp(cn, "func_wall") == 0) {
         const char* sf = sb::block_value(b, "spawnflags");
         const int flags = sf != nullptr ? std::atoi(sf) : 0;
-        if ((flags & (kSpawnsOnFire | kToggle)) == 0 || (flags & kStartOn) != 0) return true;
+        const bool stands = (flags & (kSpawnsOnFire | kToggle)) == 0 || (flags & kStartOn) != 0;
+        if (stands && barring(b)) return true;
       }
       const char* next = sb::block_value(b, "target");
       if (next != nullptr &&
@@ -244,6 +250,43 @@ bool way_blows_a_wall(const std::vector<sb::EntityBlock>& blocks, const char* ta
         names.emplace_back(next);
     }
   return false;
+}
+
+// Whether door `e` stands round `at`: a cover over it, drawn off before it can be shot.
+bool covers(const ge::shooterbots::BotView& s, const std::vector<sb::EntityBlock>& blocks, int e,
+            sh::Vec3f at) {
+  if (e <= 0 || e >= s.sv.num_edicts) return false;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+  if (at.x <= d.absmin.x || at.x >= d.absmax.x || at.y <= d.absmin.y || at.y >= d.absmax.y ||
+      at.z <= d.absmin.z || at.z >= d.absmax.z)
+    return false;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* model = sb::block_value(b, "model");
+    if (cn != nullptr && model != nullptr && std::strcmp(cn, "func_door") == 0 &&
+        edict_of(s, model) == e)
+      return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+bool way_blows_a_wall(const std::vector<sb::EntityBlock>& blocks, const char* target) {
+  return takes_wall_away(blocks, way_blown_names(blocks, target),
+                         [](const sb::EntityBlock&) { return true; });
+}
+
+bool way_drops_field(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+                     const char* target) {
+  if (target == nullptr || target[0] == '\0') return false;
+  return takes_wall_away(blocks, {target}, [&](const sb::EntityBlock& b) {
+    const char* model = sb::block_value(b, "model");
+    if (model == nullptr || model[0] != '*') return false;
+    const map_nav_parts::ModelBox box = map_nav_parts::model_box(spec, std::atoi(model + 1));
+    const sh::Vec3f d = box.maxs - box.mins;
+    return box.ok && std::fmax(d.x, d.y) >= kFieldWide && d.z >= kFieldTall;
+  });
 }
 
 bool way_shot_door(const Fighter& f, int e) {
@@ -304,7 +347,8 @@ void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
         }
       }
     }
-    const bool bursts = way_blows_a_wall(blocks, sb::block_value(b, "target"));
+    const char* fires = sb::block_value(b, "target");
+    const bool bursts = way_blows_a_wall(blocks, fires) || way_drops_field(spec, blocks, fires);
     if (calm_lo.x == calm_hi.x && !lid && !bursts) continue;  // it opens nothing
     ButtonSpot bs;
     bs.ent = e;
@@ -324,7 +368,8 @@ void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
       if (dd >= best_d) continue;
       const sh::HullTrace tr = sh::trace_move(s.sv, {o.x, o.y, o.z + 22 - kShotUnder}, {}, {},
                                               bs.at, sh::kTraceNoMonsters, -1);
-      if (!way_shot_sees(tr, e)) continue;  // not from inside a shut door
+      // Not from inside a shut door; past one that covers it, which is drawn off it first.
+      if (!way_shot_sees(tr, e) && (tr.startsolid || !covers(s, blocks, tr.ent, bs.at))) continue;
       bs.node = static_cast<int32_t>(n);
       best_d = dd;
     }
@@ -599,6 +644,16 @@ bool way_fires_traps(const std::vector<EntityBlock>& blocks, const char* target)
     traps = true;
   }
   return traps;
+}
+
+bool way_fires_nobody(const std::vector<EntityBlock>& blocks, const EntityBlock& trigger) {
+  if (block_value(trigger, "killtarget") != nullptr || block_value(trigger, "message") != nullptr)
+    return false;
+  const char* target = block_value(trigger, "target");
+  return target != nullptr && std::ranges::none_of(blocks, [&](const EntityBlock& b) {
+           const char* name = block_value(b, "targetname");
+           return name != nullptr && std::strcmp(name, target) == 0;
+         });
 }
 
 bool way_shot_only(const EntityBlock& b) {

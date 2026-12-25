@@ -137,6 +137,18 @@ inline BrinkHand brink_hand(const Fighter& f, int flags, sh::Vec3f at) {
                  .step_to = walks && f.features[Feature::thinfloor]
                                 ? &p.g->nodes[static_cast<size_t>(p.route[p.k + 1])].origin
                                 : nullptr};
+  // A platform to board that is not here yet: its lip is stopped at in good time, the whole of what
+  // a hand takes from one key to the other (e3m4's trains over their well: he slid off its edge
+  // some ten times a map).
+  if (p.g != nullptr)
+    for (size_t q = p.k; q < p.k + 3 && q + 1 < p.route.size(); q++) {
+      const NavLink* l = pilot_parts::link_of(*p.g, p.route[q], p.route[q + 1]);
+      if (l != nullptr && l->kind == NavKind::ride &&
+          !nav_on_mover_top(f.bot.pilot.now, p.g->nodes[static_cast<size_t>(p.route[q])].origin)) {
+        hand.late_s = 2 * hand.late_s;
+        break;
+      }
+    }
   if (walks && f.features[Feature::thinfloor])
     for (size_t q = p.k > 0 ? p.k - 1 : 0, n = 0; q <= p.k + 1; q++)
       hand.way[n++] = &p.g->nodes[static_cast<size_t>(p.route[q])].origin;

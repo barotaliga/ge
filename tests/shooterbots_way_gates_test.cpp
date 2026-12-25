@@ -668,6 +668,44 @@ TEST(a_train_standing_against_a_body_off_its_stops_is_jammed_by_it) {
   CHECK(f.jam_body == -1);
 }
 
+// ware1's cart, that no button sends: he waits to ride it to the way out, and a dead soldier on its
+// track holds it for good.
+TEST(a_cart_he_waits_to_ride_that_stands_still_against_a_body_is_jammed_by_it) {
+  auto r = with_boss();
+  r->sv.set.maxclients = 1;
+  r->models = {"", "models/monsters/soldier/tris.md2"};
+  r->world.entities.assign(8, sh::WorldEntity{});
+  for (sh::WorldEntity& e : r->world.entities) e.free = true;
+  sh::WorldEntity& cart = r->world.entities[2];
+  cart.free = false;
+  cart.absmax = {80, 80, 80};
+  sh::WorldEntity& body = r->world.entities[3];
+  body.free = false;
+  body.modelindex = 1;
+  body.health = -14;
+  body.origin = {60, 100, 24};
+  sb::WayThrough w;
+  w.wait_lift = 2;
+  w.wait_cart = true;
+  sb::Fighter f;
+  f.bot.pilot.pilot.mode = sb::PilotMode::wait;
+  const sb::BotView s(*r);
+  sb::find_jam(w, f, s, 1, 10);
+  sb::find_jam(w, f, s, 1, 13);  // no longer than it stands at a stop
+  CHECK(f.jam_body == -1);
+  sb::find_jam(w, f, s, 1, 17);
+  CHECK(f.jam_body == 3);
+  sb::find_jam(w, f, s, 1, 30);  // not apart by now: let be
+  CHECK(f.jam_body == -1);
+  cart.origin.x = 40;  // it moves on
+  sb::find_jam(w, f, s, 1, 31);
+  sb::find_jam(w, f, s, 1, 38);
+  CHECK(f.jam_body == 3);
+  f.bot.pilot.pilot.mode = sb::PilotMode::walk;  // and not one he only walks by
+  sb::find_jam(w, f, s, 1, 39);
+  CHECK(f.jam_body == -1);
+}
+
 TEST(a_cover_too_small_to_go_through_that_snaps_back_is_no_way_on_and_a_quick_door_is) {
   // city3's gun covers, 16 by 16 and out for a quarter of a second.
   const auto blocks = blocks_of(R"({

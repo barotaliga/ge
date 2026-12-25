@@ -48,7 +48,7 @@ br::WorldBrush box(float x0, float y0, float z0, float x1, float y1, float z1) {
 // `quake`: the hall as one of Quake's maps, with two of its teleporters (the second named).
 std::shared_ptr<const br::Map> hall(bool quake = false) {
   br::BrushWorld w;
-  w.models.resize(quake ? 13 : 9);
+  w.models.resize(quake ? 13 : 10);
   w.models[0].push_back(box(-1024, -256, -16, 1024, 256, 0));
   w.models[1].push_back(box(400, -48, 0, 496, 48, 136));      // the plat, raised
   w.models[2].push_back(box(-300, -256, 0, -290, 256, 128));  // the door
@@ -106,6 +106,27 @@ std::shared_ptr<const br::Map> hall(bool quake = false) {
   w.entities.push_back(entity({{"classname", "weapon_shotgun"}, {"origin", "-500 150 16"}}));
   w.entities.push_back(
       entity({{"classname", "func_door_secret"}, {"model", "*8"}, {"angle", "0"}}));
+  if (!quake) {  // a train whose front is a brush that stops players alone
+    const float lo[3] = {-140, 140, 0}, hi[3] = {-124, 240, 96};
+    w.models[9].push_back(br::box_brush(lo, hi, sh::kSqPlayerClip, "world/clip"));
+    w.entities.push_back(entity({{"classname", "func_train"},
+                                 {"model", "*9"},
+                                 {"targetname", "drill"},
+                                 {"target", "from"},
+                                 {"speed", "100"},
+                                 {"dmg", "1"}}));
+    w.entities.push_back(entity({{"classname", "path_corner"},
+                                 {"targetname", "from"},
+                                 {"target", "to"},
+                                 {"origin", "-140 140 0"}}));
+    w.entities.push_back(entity({{"classname", "path_corner"},
+                                 {"targetname", "to"},
+                                 {"target", "from"},
+                                 {"wait", "-1"},
+                                 {"origin", "60 140 0"}}));
+    w.entities.push_back(
+        entity({{"classname", "trigger_relay"}, {"targetname", "go_drill"}, {"target", "drill"}}));
+  }
   if (quake) {
     w.models[9].push_back(box(-700, 100, 0, -660, 140, 64));
     w.models[10].push_back(box(-700, -140, 0, -660, -100, 64));
@@ -297,6 +318,18 @@ TEST(a_player_on_the_lowered_plat_rides_it_up) {
   CHECK(h->e("func_plat").origin.z == 0);
 }
 
+TEST(a_train_whose_front_only_players_meet_pushes_him_along_and_never_holds_him) {
+  auto h = open_hall();
+  run(*h, 40);
+  place(*h, -90, 190, 24.125f);  // a hair over the floor, as he rests
+  sv::map_use_targets(h->s(), h->called("go_drill"), -1);
+  frames(*h, 30);  // 200 units at 100 a second
+  const float x = float(h->p().move.origin[0]) / 8;
+  CHECK_MSG(x > 60 && x < 110, std::to_string(x));  // ahead of its front at 76
+  run(*h, 60, 200, 0);
+  CHECK_MSG(float(h->p().move.origin[0]) / 8 > x + 40, std::to_string(x));  // he walks off
+}
+
 TEST(a_door_opens_for_a_player_stops_shots_while_shut_and_closes_after_its_wait) {
   auto h = open_hall();
   run(*h, 40);
@@ -386,6 +419,18 @@ TEST(a_trigger_once_fires_the_level_change_outside_deathmatch) {
   place(*h, -975, 0, 24);
   run(*h, 2);
   CHECK(h->r->pending_map == "next");
+}
+
+// A trigger let into a case reaches whoever is pressed flat against it: its field is three units
+// wider than its brush (strike's receptacle, which nobody could set off).
+TEST(a_trigger_fires_for_a_player_pressed_flat_against_its_brush) {
+  for (const float gap : {0.03f, 2.5f, 3.5f}) {
+    auto h = open_hall("0");
+    run(*h, 40);
+    place(*h, -950 + 16 + gap, 0, 24);
+    run(*h, 2);
+    CHECK_MSG((h->r->pending_map == "next") == (gap < 3), std::to_string(gap));
+  }
 }
 
 TEST(a_swing_door_turns_in_nine_frames_opens_its_portal_and_stops_a_line_where_it_points) {

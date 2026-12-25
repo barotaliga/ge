@@ -49,6 +49,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/tour.hpp"
 #include "bot/brain/way_body.hpp"
+#include "bot/brain/way_wreck.hpp"
 
 namespace ge::shooterbots {
 
@@ -64,6 +65,7 @@ constexpr double kWayRetry_s = 60;      // and tried again after this
 constexpr double kWayNoRoute_s = 5;     // an exit his pilot finds no route to this long is left
 constexpr double kWayForgive_s = 1;     // with none, a jump he gave up on is tried again after this
 constexpr double kWayForgiveAgain_s = 60;  // and within this of the last time, kWayNoRoute_s
+constexpr double kOutHeld_s = 60;          // a way out shut again is waited for this long
 constexpr double kWayCall_s = 1.5;         // waited this long for a lift its button calls: pressed
 constexpr double kWayButtonAway_s = 20;    // a button's node not reached this long: another
 constexpr double kWayDone_s = 10;  // (`complete`) the exit waits this long past the last thing left
@@ -148,6 +150,7 @@ struct WayStep {
   bool done = false;
   bool opens = false;       // it opens a door that only something else opens (or counts toward one)
   bool keyed = false;       // a trigger or button that opens only for a key: done as its doors open
+  bool spent = false;       // a trigger's key turned in it: it does nothing more, whatever comes
   std::string lock;         // and the key that lock wants (`key_data_cd`)
   bool comes = false;       // a key not in the world yet (way_keys.hpp, way_key_bearers)
   bool revisit = false;     // an exit to a map he has played: taken last
@@ -225,6 +228,8 @@ struct WayThrough {
     double still_since = 0;
   };
   std::vector<Passing> passing;
+  Passing cart;            // the cart he waits to ride, watched for a body in its way (jam.hpp)
+  bool wait_cart = false;  // whether `wait_lift` is one (a moving platform)
   std::vector<sh::Vec3f> locked_at;  // and where each stands shut (a turning bridge: its angles)
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
@@ -281,6 +286,9 @@ struct WayThrough {
   // An elevator's boarding links away from its car (in hatch_shut), and those of them open on the
   // way back (a floor reached only by riding it, where he leaves it: `way_car_back`).
   std::vector<int32_t> car_shut, car_back;
+  // The links into a door that shuts again from the side none of its triggers is on: no way back
+  // (`way_one_sided`).
+  std::vector<int32_t> one_sided;
   // The rides up a draught a button takes away (`way_draft_rides`): shut once it is pressed.
   struct DraftRide {
     int32_t link = 0, from = 0;
@@ -323,6 +331,10 @@ struct WayThrough {
   // The upright doors that stay open for good, each a wall where its leaf comes to rest (e3m3's
   // key door sticks out a stride into its doorway: he pressed at its edge until the time ran out).
   std::vector<Closer> leaves;
+  // The trains that wait to be started: the map was built without them, and where they stand is a
+  // wall until they leave (hangar2's block in the channel, pushed at for the rest of the map).
+  std::vector<Closer> unstarted;
+  std::vector<WayWreck> wrecks;  // walls put up once for good (way_wreck.hpp)
   std::vector<int32_t> closed_shut, closed_from, closed_was;
   struct Body {
     int ent = -1;
@@ -343,6 +355,8 @@ struct WayThrough {
   // stands, 1 it bears him across, 2 it goes up or down (or he climbs a ladder).
   double ride_since = -1;
   int ride_leg = -1;
+  double out_open_at = -1e9;  // (`complete`) a way out was last open to him
+  double on_open_at = -1e9;   // and a way on, to a map he has not played
   double under_since = -1;  // on a still lift to the strip he is after since (`way_lift_to_strip`)
   // Plats that wait for a trigger, and trains on a round with no end: shut until they first move.
   std::vector<int> plats;
@@ -567,7 +581,8 @@ bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int 
                        sh::MoveCmd& cmd);
 // The node a player standing on touches the box from, nearest its middle; else the nearest a step
 // beyond it; else one under it that a fall through it lands on; else none.
-int32_t way_node_in(const ge::shooterbots::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi);
+int32_t way_node_in(const ge::shooterbots::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi,
+                    bool key = false);
 // Door `e` (spawnflags `sf`, `named` when it has a targetname) noted as a closer
 // (`WayThrough::closers`) when it starts open: lying flat, a floor that closes when fired; upright
 // and named, a doorway a trigger shuts behind him that no touch opens again (e2m2's trap room,
@@ -577,6 +592,8 @@ void way_note_closer(WayThrough& w, const ge::shooterbots::BotView& s, int e, co
 // Door `e` noted as one that stays open (`wait` under 0) with its leaf in the way of some links.
 void way_note_leaf(WayThrough& w, const ge::shooterbots::BotView& s, int e, const char* sf,
                    const char* wait);
+// The train `e` that something starts, noted as a wall where it waits (`WayThrough::unstarted`).
+void way_note_unstarted(WayThrough& w, int e);
 // The closers and the open leaves away from where they spawned: their links in `closed_shut`
 // (through the floor, or across the doorway; each found the first time it stands closed and still);
 // whether that set changed since the last call.

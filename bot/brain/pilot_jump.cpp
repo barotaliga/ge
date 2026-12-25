@@ -11,6 +11,7 @@
 #include <cmath>
 #include "bot/brain/pilot_gaps.hpp"
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
 
 #include "shooterbots/kit.hpp"
@@ -40,6 +41,8 @@ constexpr float kSlowSpare = 0.9f;   // `slow_jump_flies`: the share of the run 
 constexpr float kSlowFacing = 45;    // and the view this near the jump's way, degrees
 constexpr float kStillJump = 20;   // a standing jump up into an updraft: slower than this, units/s
 constexpr float kStillAt = 12;     // and this near its foot, units
+constexpr int kPressAhead = 2;     // a hop's lip is seen this many times as far ahead
+constexpr float kPushLost = 45;    // what the air's keys, late, leave out of a hop's push, units/s
 constexpr float kStepRun = 1.5f;   // a hop's step is this many times its speed at the most
 constexpr float kCoast_s = 0.15f;  // with no key pressed he slides on this long at his speed, s
 constexpr float kStillKeys =
@@ -613,6 +616,7 @@ bool deep_drop_here(const Pilot& p, const PilotSense& s) {
 // Whether a jump from `S` to `T` flies over lava or slime: a harm node (nav.hpp `nav_harm_near`)
 // under a quarter, the half or three quarters of its way, at the higher end's height, or lava on
 // the bed far under one of them (mine4's chasm, whose lava no node lies in).
+// Or a trigger that kills (ware1's tracks).
 bool over_harm(const NavGraph& g, const MoveWorld* world, Vec3f S, Vec3f T) {
   const float z = S.z > T.z ? S.z : T.z;
   for (const float f : {0.25f, 0.5f, 0.75f}) {
@@ -621,7 +625,7 @@ bool over_harm(const NavGraph& g, const MoveWorld* world, Vec3f S, Vec3f T) {
     if (world == nullptr) continue;
     const HullTrace down = player_trace(*world, at, {at.x, at.y, at.z - kHarmDeep});
     const int c = water_contents(*world, down.endpos + Vec3f{0, 0, kPlayerMins.z + 2});
-    if (c == kContentsLava || c == kContentsSlime) return true;
+    if (c == kContentsLava || c == kContentsSlime || over_kill(g, *world, at)) return true;
   }
   return false;
 }
@@ -707,6 +711,9 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // A standing jump (proven with no run-up: up a stair's tread): to S, then facing T, forward
     // held to the full and the jump pressed, as the proof flew it. A hop over a narrow gap
     // (`v` over 0) presses the jump once forward has brought him to that speed.
+    if (v > 0 && !still && (p.harm_jump || p.deep_jump) && air_carries(p.g->move) &&
+        s.world != nullptr)
+      S = step_from(*s.world, S, dir);
     target = S;
     p.mode = PilotMode::jump;
     const float d = across(s.origin, S);
@@ -795,8 +802,22 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // The step into a hop, begun from a stand, is no run in: braked as one, he took it and stood
     // again for as long as he had a mind to jump (power1's leap to its lift).
     const float aside = speed * speed - along_v * along_v;
+    // Over a pit or lava the air's keys come on late and bent, a hand's worth of their push lost:
+    // he steps in that much quicker where the jump would come down short without it (ware1's hop
+    // to the rail over its live track, which came down 20 units short of it).
+    const bool pit = (p.harm_jump || p.deep_jump) && air_carries(p.g->move);
+    const bool hurry = v > 0 && pit && s.world != nullptr && along <= kStillAt &&
+                       along_v < v + kPushLost &&
+                       !gap_lands(*s.world, p.g->move, s.origin, s.velocity - dir * kPushLost, T,
+                                  msec, p.set.gap_past, p.set.gap_strafe);
+    const float step_most = pit ? std::fmax(kStepRun * v, v + 2 * kPushLost) : kStepRun * v;
+    // (Begun with a drift across the line still on him, the step is let go on where the jump lands
+    // anyway: braked at the lip at full speed, he slid off it.)
+    const bool drifts_over = pit && s.world != nullptr && aside >= kStillJump * kStillJump &&
+                             gap_lands(*s.world, p.g->move, s.origin, s.velocity, T, msec,
+                                       p.set.gap_past, p.set.gap_strafe);
     const bool stepping = v > 0 && facing && to_s <= p.set.arrive && along_v > 0 &&
-                          along_v <= kStepRun * v && aside < kStillJump * kStillJump;
+                          along_v <= step_most && (aside < kStillJump * kStillJump || drifts_over);
     if ((p.harm_jump || p.deep_jump || lip) && s.onground && !stepping &&
         (!facing || speed > kStillJump) && (speed > kStillJump || to_s > kStillAt)) {
       close_on_foot();
@@ -805,7 +826,10 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     }
     // No step off a narrow ledge before the hop.
     if ((v > 0 || p.harm_jump || p.deep_jump) && !facing) w.forward = 0;
-    if (v > 0 && facing && along_v < kJumpAlong * v && !against_wall(s, dir)) {
+    // (Its foot so near the lip that he would be off it before his hand has the jump down: now.)
+    const bool brink = pit && s.world != nullptr && along_v > kStillJump &&
+                       lip_ahead(*s.world, s.origin, s.velocity, kPressAhead * msec);
+    if (v > 0 && facing && (along_v < kJumpAlong * v || hurry) && !brink && !against_wall(s, dir)) {
       because = "a step into a hop";
       return false;
     }
@@ -1052,6 +1076,15 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
   } else if (flip) {
     behind = false;
   }
+  // Onto a narrow top over a pit no faster than he can come down on it: the keys tap him up to a
+  // full run whatever the jump asks (ware1's wall between the tracks, flown over by a unit).
+  if (plain && s.onground && !p.jump_pressed && !late && along > -run_up &&
+      (speed > platform_pace(p, s) ||
+       ((p.harm_jump || p.deep_jump) && speed > narrow_pace(p.g->move, s, T)))) {
+    w.forward = 0;
+    because = "too fast for a narrow landing";
+    return false;
+  }
   // The shot at S: the run there at the speed along the way (at least the jump's own).
   p.shot_yaw = heading(dir.x, dir.y) + (flip ? 180 : 0);
   p.shot_in_s = along >= 0 ? 0 : -along / (along_v > v ? along_v : v);
@@ -1076,6 +1109,32 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
   return false;
 }
 
+// Whether the floor he stands on is on its way toward the landing of a jump along `dir`.
+bool brought_on(const Pilot& p, const PilotSense& s, Vec3f dir) {
+  constexpr float kBrings = 20;      // its speed along the jump, u/s
+  constexpr double kStill_s = 0.15;  // not moved for this long it stands
+  return std::ranges::any_of(p.movers_seen, [&](const Pilot::MoverSeen& m) {
+    return m.ent >= 0 && p.clock_s - m.at_s < kStill_s && dot(m.vel, dir) > kBrings &&
+           aboard(p, s, m.ent);
+  });
+}
+
+// The foot of a standing jump off a platform, moved on from its middle to near its rim: as much
+// less to fly over.
+Vec3f foot_at_rim(const MoveWorld& world, Vec3f S, Vec3f dir) {
+  constexpr float kMost = 48, kLook = 4;
+  constexpr float kKept = 8;  // of the floor under him, short of where he would be off it
+  const auto floored = [&](Vec3f at) {
+    const HullTrace tr = player_trace(world, at, {at.x, at.y, at.z - kStepHeight - 2});
+    return !tr.startsolid && tr.fraction < 1;
+  };
+  float on = 0;
+  while (on < kMost && floored(S + dir * (on + kLook)) &&
+         player_trace(world, S, S + dir * (on + kLook)).fraction >= 1)
+    on += kLook;
+  return S + dir * std::max(0.f, on - kKept);
+}
+
 }  // namespace
 
 bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Want& w, Vec3f& target,
@@ -1085,23 +1144,42 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
   // still lining up), no flight onto a ferry landed, and off one he ran with no jump (boss1). The
   // lift he stands on as well (e4m8's shaft: its top read as the lip, he jumped from its middle at
   // a walk, fell to the bottom and rode up again, for the whole map).
-  int32_t on[3] = {-1, -1, -1};
+  int32_t on[4] = {-1, -1, -1, -1};
+  int32_t foot_on = -1;  // and the one the jump leaves from
   int n = 0;
-  for (size_t j = p.k; j <= p.k + 2 && j < p.route.size(); j++) {
-    const int32_t m = p.g->nodes[static_cast<size_t>(p.route[j])].mover;
-    if (m >= 0 && m != on[0] && m != on[1]) on[n++] = m;
-  }
-  if (s.world == nullptr || n == 0)
-    return approach_jump_in(p, s, S, T, v, w, target, because, flip, msec, plain, still);
-  MoveWorld with = *s.world;
-  for (int k = 0; k < n && with.count < kMaxSolids; k++) {
-    const NavMover *rest = mover_of(p.g->movers, on[k]), *now = mover_of(s.movers, on[k]);
-    if (rest != nullptr && now != nullptr && (moving_platform(*rest) || aboard(p, s, on[k])))
-      with.solids[with.count++] = mover_solid(*rest, platform_at(*rest, *now));
+  for (size_t j = p.k > 0 ? p.k - 1 : 0; j <= p.k + 2 && j < p.route.size(); j++) {
+    const NavNode& at = p.g->nodes[static_cast<size_t>(p.route[j])];
+    if (at.mover >= 0 && at.origin == S) foot_on = at.mover;
+    if (at.mover >= 0 && std::ranges::find(on, at.mover) == std::end(on)) on[n++] = at.mover;
   }
   PilotSense seen = s;
-  seen.world = &with;
-  return approach_jump_in(p, seen, S, T, v, w, target, because, flip, msec, plain, still);
+  MoveWorld with;
+  if (s.world != nullptr && n > 0) {
+    with = *s.world;
+    for (int k = 0; k < n && with.count < kMaxSolids; k++) {
+      const NavMover *rest = mover_of(p.g->movers, on[k]), *now = mover_of(s.movers, on[k]);
+      if (rest != nullptr && now != nullptr && (moving_platform(*rest) || aboard(p, s, on[k])))
+        with.solids[with.count++] = mover_solid(*rest, platform_at(*rest, *now));
+    }
+    seen.world = &with;
+  }
+  // A standing jump off a moving platform: from its rim, and not while it is still on its way
+  // toward the landing (hangar2's over the cellar: jumped from its middle as it came in, he fell
+  // that much short of the button's ledge, into a cellar with no way out but that button's).
+  const NavMover* under = foot_on >= 0 ? mover_of(p.g->movers, foot_on) : nullptr;
+  const bool off_platform = v <= kHopRun && !still && !flip && seen.world != nullptr &&
+                            across(S, T) > 1 && under != nullptr && moving_platform(*under) &&
+                            !elevator(*under) && aboard(p, s, foot_on);
+  Vec3f dir{T.x - S.x, T.y - S.y, 0};
+  normalize(dir);
+  if (off_platform) S = foot_at_rim(*seen.world, S, dir);
+  const bool jumps =
+      approach_jump_in(p, seen, S, T, v, w, target, because, flip, msec, plain, still);
+  if (!jumps || !off_platform || !brought_on(p, s, dir)) return jumps;
+  w.jump = false;
+  w.forward = w.side = 0;
+  because = "carried on toward the landing of a jump";
+  return false;
 }
 
 }  // namespace ge::shooterbots::pilot_parts

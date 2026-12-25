@@ -135,6 +135,25 @@ TEST(a_ledge_is_kept_only_as_far_down_as_the_way_goes) {
   CHECK(kept(level, sb::PilotMode::jump, false) == 0);
 }
 
+TEST(the_lip_before_a_platform_that_goes_down_is_kept) {
+  // He walks onto the middle spot, a platform's, and it takes him 200 down: nothing to step off
+  // for.
+  sb::NavGraph g = steps(200);
+  g.nodes[1].first_link = 1;
+  g.nodes[0].links = g.nodes[1].links = 1;
+  g.links.resize(2);
+  g.links[0].to = 1;
+  g.links[1].to = 2;
+  g.links[1].kind = sb::NavKind::ride;
+  g.links[1].mover = 7;
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1, 2};
+  p.k = 0;
+  p.mode = sb::PilotMode::walk;
+  CHECK(sb::pilot_parts::kept_ledge(p, {0, 0, 24}) < 100);
+}
+
 TEST(a_run_up_a_stair_off_its_open_top_is_braked) {
   // Sixteen steps up to a lip 328 over the floor: swept level from the stair, the next steps' faces
   // stop his box, and the fall past the top is never seen.
@@ -262,6 +281,59 @@ TEST(a_beam_jumped_onto_is_landed_on_short_of_its_far_side) {
   const sh::Vec3f at = lands(Beam(16), {200, 14, 24});
   CHECK_MSG(at.x == 200 && at.y < 0 && at.y > -24, "he lands at y " + std::to_string(at.y));
   CHECK(lands(Beam(128), {200, 14, 24}).y == 14);  // floor enough past it
+}
+
+TEST(a_beam_whose_node_stands_on_its_near_rim_is_landed_on_past_it) {
+  // The node a unit in over the near rim: come down on short of it his feet are at the beam's side.
+  const Beam beam(8);
+  sb::PilotSense s;
+  s.velocity = {0, 300, 0};
+  s.world = &beam.world;
+  const sh::Vec3f at = sb::pilot_parts::mid_landing(s, {200, -22, 24});
+  CHECK_MSG(at.y > -18 && at.y < 12, "he lands at y " + std::to_string(at.y));
+}
+
+TEST(the_step_into_a_hop_starts_far_enough_behind_its_lip) {
+  // The beam's top ends at y 128 and -128: a hop off it across, from near its lip and from far.
+  const Beam beam(128);
+  const auto from = [&](float y) {
+    return sb::pilot_parts::step_from(beam.world, {200, y, 24}, {0, 1, 0}).y;
+  };
+  const float near = from(136);  // his box's back edge holds him up to 144
+  CHECK_MSG(near < 128 && near > 112, "near the lip he starts at y " + std::to_string(near));
+  CHECK(from(90) == 90);
+  // On a beam as narrow as he is there is no room behind: from as far back as it goes.
+  const float narrow = sb::pilot_parts::step_from(Beam(4).world, {200, 0, 24}, {0, 1, 0}).y;
+  CHECK_MSG(narrow <= 0 && narrow > -20, "on a narrow beam at y " + std::to_string(narrow));
+}
+
+TEST(a_narrow_top_over_a_pit_is_jumped_onto_no_faster_than_it_can_be_landed_on) {
+  sh::MoveSettings carries;
+  carries.air_accel = 1;  // Quake II's air: what he leaves at he lands at
+  carries.air_wish_cap = 0;
+  sb::PilotSense s;
+  s.onground = true;
+  const auto pace = [&](const Beam& beam, float across) {
+    s.world = &beam.world;
+    s.origin = {200, -across, 24};
+    return sb::pilot_parts::narrow_pace(carries, s, {200, 0, 24});
+  };
+  const float near = pace(Beam(8), 100), far = pace(Beam(8), 180);
+  CHECK_MSG(near > 140 && near < 260, "100 units to a beam at " + std::to_string(near));
+  CHECK_MSG(far > near + 60, "180 units to a beam at " + std::to_string(far));
+  // 48 of floor past it stops no short jump at a run (ware1's rail over its live track).
+  const float rail = pace(Beam(32), 115);
+  CHECK_MSG(rail > 200 && rail < 290, "115 units to a rail at " + std::to_string(rail));
+  CHECK(pace(Beam(128), 100) > 1000);  // floor enough past it for any run
+}
+
+TEST(a_jump_over_a_killing_field_is_a_jump_over_harm) {
+  Beam beam(8, true);
+  CHECK(sb::pilot_parts::over_kill(beam.g, beam.world, {200, 100, 24}));
+  CHECK(!sb::pilot_parts::over_kill(beam.g, beam.world, {-200, 0, 24}));
+  beam.g.hurt_off = std::make_shared<std::vector<std::atomic<uint8_t>>>(1);
+  (*beam.g.hurt_off)[0].store(1);
+  CHECK(!sb::pilot_parts::over_kill(beam.g, beam.world, {200, 100, 24}));
 }
 
 TEST(the_aim_along_a_beam_over_lava_is_moved_off_its_rim) {

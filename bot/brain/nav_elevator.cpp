@@ -8,13 +8,16 @@
 // ge:summary Elevators in the nav: a stop per floor and the buttons that send the car, and the
 // ge:summary links across its shaft kept only where they hold with the car at every floor
 // ge:keywords nav elevator car floor button call shaft moving-platform stop make_elevator
-// ge:keywords nav_cut_shafts new-plat dissolution toggle-door
+// ge:keywords nav_cut_shafts new-plat dissolution toggle-door train_elevator trigger_elevator
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_nav_test.cpp
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <span>
+#include <utility>
+#include <vector>
 
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
@@ -92,6 +95,42 @@ bool elevator_of(NavMover& m, const EntityBlock& b, std::span<const EntityBlock>
                        (car.mins.z + car.maxs.z) * 0.5f, buttons);
 }
 
+namespace {
+
+// Whether anything of the car alone in `car` stops a player coming down on it from `at` to `foot`.
+bool stood_under(const ge::shooter::MoveWorld& car, Vec3f at, float foot) {
+  return ge::shooter::player_trace(car, at, {at.x, at.y, foot}).fraction < 1;
+}
+
+// A car with a hole through its middle (mine2's great lift, a deck round its engine's shaft with
+// rails 20 units high along it): how far under its top the floor lies that most of it has. Its
+// rails taken for its floor, a rider's feet were never on it: every key let go of for the pit.
+float deck_rim(const ge::shooter::MoveWorld& car, const NavMover& m, float top) {
+  constexpr float kEach = 32;  // a probe every so often, units
+  std::vector<std::pair<float, int>> floors;
+  const auto probes = [](float lo, float hi) {
+    return static_cast<int>(std::ceil((hi - lo) / kEach - 0.5f));
+  };
+  for (int i = 0; i < probes(m.absmin.x, m.absmax.x); i++)
+    for (int j = 0; j < probes(m.absmin.y, m.absmax.y); j++) {
+      const float x = m.absmin.x + (static_cast<float>(i) + 0.5f) * kEach;
+      const float y = m.absmin.y + (static_cast<float>(j) + 0.5f) * kEach;
+      const Vec3f from{x, y, top + 1};
+      const HullTrace down = ge::shooter::player_trace(car, from, {x, y, m.absmin.z});
+      if (down.startsolid || down.fraction >= 1) continue;
+      const float z = std::round(down.endpos.z);
+      const auto at = std::ranges::find(floors, z, &std::pair<float, int>::first);
+      if (at == floors.end())
+        floors.emplace_back(z, 1);
+      else
+        at->second++;
+    }
+  if (floors.empty()) return 0;
+  return top - std::ranges::max_element(floors, {}, &std::pair<float, int>::second)->first;
+}
+
+}  // namespace
+
 void find_car_floor(NavMover& m) {
   constexpr float kDown = 1;
   ge::shooter::MoveWorld alone;
@@ -99,6 +138,7 @@ void find_car_floor(NavMover& m) {
   const Vec3f mid = (m.absmin + m.absmax) * 0.5f;
   const float top = m.absmax.z - ge::shooter::kPlayerMins.z;
   float rim = 0;
+  if (!stood_under(alone, {mid.x, mid.y, top}, m.absmin.z)) rim = deck_rim(alone, m, top);
   for (int k = 1; top - kDown * static_cast<float>(k) > m.absmin.z; k++) {
     const float z = top - kDown * static_cast<float>(k);
     if (ge::shooter::box_free(alone, {mid.x, mid.y, z}) &&
@@ -172,6 +212,84 @@ bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBloc
     return false;
   // With one button it is ridden that way alone (`sent_all_the_way`): ware1's, down to the yard.
   find_car_floor(m);
+  return true;
+}
+
+bool train_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
+                    const ge::shooter::MapSpec& spec) {
+  constexpr float kStraight = 1;  // its floors stand over each other this near, units
+  constexpr float kBeside = 8;    // its rider's buttons are in its walls, this near them
+  constexpr float kReach = 72;    // and no higher than this over its floor, units
+  constexpr float kSpeed = 100;   // a train's, units a second, unless it says
+  const char* name = block_value(b, "targetname");
+  const char* model = block_value(b, "model");
+  const int own = model && model[0] == '*' ? std::atoi(model + 1) : 0;
+  if (name == nullptr || own <= 0) return false;
+  const map_nav_parts::ModelBox car = map_nav_parts::model_box(spec, own);
+  if (!car.ok) return false;
+  const auto named = [&](const char* key, const char* who) {
+    return who != nullptr && key != nullptr && std::strcmp(key, who) == 0;
+  };
+  const auto corner = [&](const char* who, Vec3f& at) {
+    for (const EntityBlock& c : blocks)
+      if (named(block_value(c, "targetname"), who) && block_value(c, "origin") != nullptr) {
+        at = map_nav_parts::origin_of(block_value(c, "origin")) - car.mins;
+        return true;
+      }
+    return false;
+  };
+  struct Press {
+    map_nav_parts::ModelBox box;
+    float to = 0;  // the height it sends the car to
+  };
+  std::vector<Press> presses;
+  std::vector<Vec3f> stops;
+  for (const EntityBlock& lift : blocks) {
+    if (!named(block_value(lift, "classname"), "trigger_elevator") ||
+        !named(block_value(lift, "target"), name))
+      continue;
+    for (const EntityBlock& o : blocks) {
+      const char* om = block_value(o, "model");
+      Vec3f at;
+      if (!named(block_value(o, "classname"), "func_button") || om == nullptr || om[0] != '*' ||
+          !named(block_value(o, "target"), block_value(lift, "targetname")) ||
+          !corner(block_value(o, "pathtarget"), at))
+        continue;
+      const map_nav_parts::ModelBox k = map_nav_parts::model_box(spec, std::atoi(om + 1));
+      if (!k.ok) continue;
+      presses.push_back({k, at.z});
+      if (std::ranges::none_of(stops, [&](const Vec3f& s) { return s.z == at.z; }))
+        stops.push_back(at);
+    }
+  }
+  if (stops.size() < 2) return false;
+  for (const Vec3f& s : stops)
+    if (std::fabs(s.x - stops[0].x) > kStraight || std::fabs(s.y - stops[0].y) > kStraight)
+      return false;
+  std::ranges::sort(stops, {}, &Vec3f::z);
+  NavMover up = m;
+  up.stops = stops;
+  up.stop_wait_s.assign(stops.size(), 0);
+  up.calls.clear();
+  const char* sp = block_value(b, "speed");
+  up.speed = sp ? static_cast<float>(std::atof(sp)) : kSpeed;
+  find_car_floor(up);
+  const float floor = up.absmax.z - up.rest.z;  // the car's floor over its place
+  for (const Press& p : presses) {
+    const Vec3f lo = car.mins + stops[0], hi = car.maxs + stops[0];
+    if (p.box.mins.x > hi.x + kBeside || p.box.maxs.x < lo.x - kBeside ||
+        p.box.mins.y > hi.y + kBeside || p.box.maxs.y < lo.y - kBeside)
+      continue;
+    const float mid = (p.box.mins.z + p.box.maxs.z) * 0.5f;
+    for (size_t k = 0; k < stops.size(); k++) {
+      const float over = mid - (stops[k].z + floor);
+      if (over < 0 || over > kReach || p.to == stops[k].z) continue;
+      up.calls.push_back(
+          {p.box.mins, p.box.maxs, static_cast<int32_t>(k), p.to > stops[k].z, {}, false});
+    }
+  }
+  if (up.calls.empty()) return false;
+  m = up;
   return true;
 }
 

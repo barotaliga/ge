@@ -6,7 +6,7 @@
 // ge:summary A train jammed by a dead body: found, looked at and shot apart
 // ge:keywords jam jammed-train corpse gib ware1 find_jam shoot_jam crate func_train
 // ge:skill shooterbots bots
-// ge:test tests/shooterbots_way_through_test.cpp
+// ge:test tests/shooterbots_way_gates_test.cpp
 #pragma once
 
 #include "bot/brain/fighter.hpp"

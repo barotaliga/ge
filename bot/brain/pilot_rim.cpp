@@ -96,7 +96,28 @@ float costly_fall(const Pilot& p, Vec3f at) {
   return kDeepFall;
 }
 
+// Whether his walk `l` along a moving platform's top ends where the jump `l2` leaves it well off to
+// the side: at a run he was over its edge before he had turned (hangar2's loaders in the pool: the
+// run north to the jump back south-east).
+bool turns_to_jump(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {
+  constexpr float kNear = 64;      // this near the jump's start, units
+  constexpr float kTurned = 0.6f;  // the cosine of the turn from which he slows for it
+  if (l2 == nullptr || l2->kind != NavKind::jump || l.kind != NavKind::walk) return false;
+  const NavNode &a = node(*p.g, p.route[p.k]), &b = node(*p.g, l.to), &c = node(*p.g, l2->to);
+  const NavMover* m = mover_of(p.g->movers, b.mover);
+  if (a.mover != b.mover || m == nullptr || !moving_platform(*m)) return false;
+  Vec3f way{b.origin.x - s.origin.x, b.origin.y - s.origin.y, 0};
+  Vec3f leap{c.origin.x - b.origin.x, c.origin.y - b.origin.y, 0};
+  if (normalize(way) > kNear) return false;
+  normalize(leap);
+  return dot(way, leap) < kTurned;
+}
+
 }  // namespace
+
+bool over_kill(const NavGraph& g, const MoveWorld& world, Vec3f at) {
+  return falls_to_kill(g, world, at, 0, 0);
+}
 
 // How long a fall of `down` units takes with `vz` up to begin with, s.
 float fall_s(float down, float vz, float gravity) {
@@ -138,6 +159,7 @@ float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const Na
     }
   }
   if (p.set.lip_walk > 0 && (lip(p, l) || (l2 != nullptr && lip(p, *l2)))) return p.set.lip_walk;
+  if (p.set.lip_walk > 0 && turns_to_jump(p, s, l, l2)) return 0.4f;  // the run's share
   if (p.set.fall_walk <= 0 || s.waterlevel >= 2 || l.kind != NavKind::walk ||
       (l2 != nullptr && l2->kind != NavKind::walk))
     return 1;
@@ -325,10 +347,23 @@ bool hop_on(Pilot& p, const PilotSense& s, Want& w) {
   return true;
 }
 
+namespace {
+
+// Whether there is floor to stand on under `at`, within a step under `z`: a wall's bevelled side is
+// none (ware1's middle wall, its top half as wide as its foot).
+bool stands_at(const MoveWorld& world, Vec3f at, float z) {
+  constexpr float kFlat = 0.7f;  // the steepest floor's normal
+  const HullTrace tr = player_trace(world, at, {at.x, at.y, z - kStepHeight});
+  return tr.fraction < 1 && (tr.startsolid || tr.plane.normal.z >= kFlat);
+}
+
+}  // namespace
+
 Vec3f mid_landing(const PilotSense& s, Vec3f b) {
   constexpr float kFloorStep = 4;   // the floor felt along in these steps, units
   constexpr int kFloorSteps = 12;   // no further each way: wide enough to stop on
   constexpr float kSlides = 0.35f;  // come down on this share of it: he slides on over the rest
+  constexpr float kRim = 20;        // and at least this far on over its near rim, units
   const float v = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
   if (s.world == nullptr || v < 1) return b;
   const float x = s.velocity.x / v, y = s.velocity.y / v;
@@ -339,16 +374,91 @@ Vec3f mid_landing(const PilotSense& s, Vec3f b) {
       const float d = kFloorStep * static_cast<float>(i);
       const Vec3f at{b.x + side * d * x, b.y + side * d * y, b.z + 1};
       if (player_trace(*s.world, {b.x, b.y, b.z + 1}, at).fraction < 1) break;  // a wall
-      if (player_trace(*s.world, at, {at.x, at.y, b.z - kStepHeight}).fraction >= 1) break;
+      if (!stands_at(*s.world, at, b.z)) break;
       far = d;
     }
     return far;
   };
   const float on = floor_to(1);
-  if (on >= kFloorStep * kFloorSteps) return b;
   const float before = floor_to(-1);
+  // A node on the near rim: a little on over it, or the last of the flight comes down short of it
+  // by a unit or two, his feet at the side (ware1's middle wall between the tracks).
+  if (before < kRim) {
+    const float over = std::fmin(kRim - before, kSlides * on);
+    return {b.x + over * x, b.y + over * y, b.z};
+  }
+  if (on >= kFloorStep * kFloorSteps) return b;
   const float back = std::fmax(before - kSlides * (before + on), 0.f);
   return {b.x - back * x, b.y - back * y, b.z};
+}
+
+namespace {
+
+constexpr float kAnyPace = 1e9f;
+constexpr float kNarrow = 48;  // a platform with this much floor past it takes any run, units
+
+// The fastest off the ground that comes down within half of the `on` units of floor past a landing
+// `across` away and `down` below him, the air's keys braking him.
+float pace_down_on(const MoveSettings& move, float across, float down, float on) {
+  constexpr float kLeapSpeed = 270;  // a jump's rise, units/s
+  constexpr float kBraked = 30;      // the air's keys take this off with no trouble, units/s
+  const float g = move.gravity > 0 ? move.gravity : 800;
+  const float rise = kLeapSpeed * kLeapSpeed + 2 * g * down;
+  if (rise <= 0) return kAnyPace;
+  return (across + on * 0.5f) * g / (kLeapSpeed + root_of(rise)) + kBraked;
+}
+
+}  // namespace
+
+float narrow_pace(const MoveSettings& move, const PilotSense& s, Vec3f to) {
+  constexpr float kStep = 4;  // the floor felt along in these steps, units
+  // This much floor past it takes any run. (Half as much is flown past at a full run by a short
+  // jump: ware1's rail 64 units wide, 115 from the edge, crossed in the air at 307 units/s.)
+  constexpr float kWide = 96;
+  Vec3f way{to.x - s.origin.x, to.y - s.origin.y, 0};
+  const float across = normalize(way);
+  if (!air_carries(move) || s.world == nullptr || across < 1) return kAnyPace;
+  float on = 0;
+  while (on < kWide) {
+    const Vec3f at{to.x + way.x * (on + kStep), to.y + way.y * (on + kStep), to.z + 1};
+    if (player_trace(*s.world, {to.x, to.y, to.z + 1}, at).fraction < 1) return kAnyPace;  // a wall
+    if (!stands_at(*s.world, at, to.z)) break;
+    on += kStep;
+  }
+  return on >= kWide ? kAnyPace : pace_down_on(move, across, s.origin.z - to.z, on);
+}
+
+float platform_pace(const Pilot& p, const PilotSense& s) {
+  constexpr float kSlides = 32;  // kept of the floor past the node to come to a stand on, units
+  if (p.g == nullptr || p.k + 1 >= p.route.size() || !air_carries(p.g->move)) return kAnyPace;
+  const NavNode& b = node(*p.g, p.route[p.k + 1]);
+  const NavLink* l = link_of(*p.g, p.route[p.k], p.route[p.k + 1]);
+  const NavMover* m = mover_of(p.g->movers, b.mover);
+  if (l == nullptr || l->kind != NavKind::jump || l->mover != b.mover || l->stop < 0 ||
+      m == nullptr || !moving_platform(*m) || static_cast<size_t>(l->stop) >= m->stops.size())
+    return kAnyPace;
+  Vec3f way{b.origin.x - s.origin.x, b.origin.y - s.origin.y, 0};
+  const float across = normalize(way);
+  if (across < 1) return kAnyPace;
+  // Its top where he lands on it: what is left of it past the node along his way.
+  const Vec3f off = m->stops[static_cast<size_t>(l->stop)] - m->rest;
+  const Vec3f lo = m->absmin + off, hi = m->absmax + off;
+  float on = kNarrow + kSlides;
+  if (way.x > 0.01f) on = std::fmin(on, (hi.x - b.origin.x) / way.x);
+  if (way.x < -0.01f) on = std::fmin(on, (lo.x - b.origin.x) / way.x);
+  if (way.y > 0.01f) on = std::fmin(on, (hi.y - b.origin.y) / way.y);
+  if (way.y < -0.01f) on = std::fmin(on, (lo.y - b.origin.y) / way.y);
+  // (It moves on under him, and the view of it lags: his feet slide some of that floor.)
+  if (on >= kNarrow + kSlides) return kAnyPace;
+  return pace_down_on(p.g->move, across, s.origin.z - b.origin.z, std::fmax(on - kSlides, 0.f));
+}
+
+bool small_platform(const Pilot& p) {
+  if (p.g == nullptr || p.k + 1 >= p.route.size()) return false;
+  // From where the jump leaves: what the floor past its node can stop at the end of that flight.
+  PilotSense from;
+  from.origin = node(*p.g, p.route[p.k]).origin;
+  return platform_pace(p, from) < p.g->move.maxspeed;
 }
 
 float way_floor(const Pilot& p, Vec3f at, float reach) {
@@ -371,8 +481,13 @@ float kept_ledge(const Pilot& p, Vec3f at) {
       p.k + 1 >= p.route.size())
     return 0;
   float lowest = at.z;
-  for (size_t j = p.k; j < p.route.size() && j <= p.k + kLedgeAhead; j++)
+  for (size_t j = p.k; j < p.route.size() && j <= p.k + kLedgeAhead; j++) {
     lowest = std::fmin(lowest, node(*p.g, p.route[j]).origin.z);
+    // Where a platform takes him down to is no floor to step off onto before it is here (e3m4's
+    // train in its well: he fell the 370 units to the water some ten times a map).
+    const NavLink* l = j + 1 < p.route.size() ? link_of(*p.g, p.route[j], p.route[j + 1]) : nullptr;
+    if (l != nullptr && l->kind == NavKind::ride) break;
+  }
   return at.z - lowest + kLedgeDrop;
 }
 
@@ -427,6 +542,24 @@ bool fly_back(const MoveSettings& move, const Pilot& p, const PilotSense& s, Vec
   w.forward = static_cast<float>(core::libm::cos(rel));
   w.side = -static_cast<float>(core::libm::sin(rel));
   return true;
+}
+
+Vec3f step_from(const MoveWorld& world, Vec3f S, Vec3f dir) {
+  constexpr float kRoom = 24;  // to the lip, units
+  constexpr float kLook = 4;   // looked at this far apart
+  const auto floored = [&](Vec3f at) {
+    const HullTrace tr = player_trace(world, at, {at.x, at.y, at.z - kStepHeight - 2});
+    return !tr.startsolid && tr.fraction < 1;
+  };
+  float lip = kLook;
+  while (lip < kRoom && floored(S + dir * lip)) lip += kLook;
+  float back = 0;
+  while (back + lip < kRoom) {
+    const Vec3f at = S - dir * (back + kLook);
+    if (player_trace(world, S, at).fraction < 1 || !floored(at)) break;
+    back += kLook;
+  }
+  return S - dir * back;
 }
 
 }  // namespace ge::shooterbots::pilot_parts

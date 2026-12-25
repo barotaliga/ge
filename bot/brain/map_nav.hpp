@@ -263,6 +263,7 @@ struct MapNav {
   int64_t hurt_links = 0;    // ways across one, cut (`cut_hurt_links`)
   int64_t draft_falls = 0;   // falls down into an updraft, cut (`cut_draft_falls`)
   int64_t lift_falls = 0;    // falls down a plat's shaft, cut (`cut_lift_falls`)
+  int64_t held_rides = 0;    // rides up on a lift its own field holds down (`cut_held_rides`)
   int64_t ladder_links = 0;  // climbs up a ladder (Quake II's, `NavLink::ladder`)
   // The doors that start open, a ladder on them let down out of reach: it is there to climb once
   // they are used (hangar2's, up out of the water by the button on the ledge over it).
@@ -332,6 +333,11 @@ void find_car_floor(NavMover& m);
 // it was built; false when it is no such door.
 bool door_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
                    const ge::shooter::MapSpec& spec);
+// Train `b` as an elevator: one a `trigger_elevator` sends from floor to floor, each button that
+// names the trigger holding the corner it is sent to (`pathtarget`), its floors over each other
+// (mine2's great lift between the two mines). `m.rest` is where it stands; false when it is none.
+bool train_elevator(NavMover& m, const EntityBlock& b, std::span<const EntityBlock> blocks,
+                    const ge::shooter::MapSpec& spec);
 float new_plat_ride(const char* classname, const char* spawnflags, const char* height,
                     const char* targetname, float built_height);
 // (`crusher`) Marks in `harm` the nodes of `g` a crushing train (one with a `dmg` and an
@@ -471,6 +477,9 @@ int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes);
 // Cuts the ways down the shaft of a plat a touch calls (`NavMover::by_touch`): its field fills the
 // shaft, so it comes up under whoever falls in and carries him back. Returns how many.
 int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers);
+// Cuts the rides up on a lift that stays down while he is on it (`NavMover::held_down`): the way
+// is down its shaft and out at the bottom. Returns how many.
+int64_t cut_held_rides(NavGraph& g, std::span<const NavMover> movers);
 // Tells each fall or walk through a pillar that sinks when called (`NavMover::sinks`), where it
 // stands raised, that mover (`NavLink::mover`), so the pilot waits for it to go down. The nav's
 // proofs hold it sunk, its top level with the floor they land on. Returns how many.

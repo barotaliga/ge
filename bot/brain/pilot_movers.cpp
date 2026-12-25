@@ -418,7 +418,6 @@ bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w) {
   return false;
 }
 
-// Whether a platform waits at none of its stops.
 bool never_waits(const NavMover& m) {
   return std::none_of(m.stop_wait_s.begin(), m.stop_wait_s.end(), [](float w) { return w > 0; });
 }
@@ -534,6 +533,7 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     // (From the floor he stands at its run-up's start till then, `jump_out_of_step`; on a platform
     // of his own he only keeps his feet.)
     if (const auto there = passing_in_step(p, s, l, a, b)) return !*there && transfer(*p.g, l, a);
+    if (const auto there = stepping_in_step(p, s, l, a, b)) return !*there;
     const NavNode& nb = node(*p.g, b);
     // Onto it, it waits at the stop of the node stepped to, as a step off it does: at another
     // stop the node's spot may lie under its top too, and the ride planned from it starts from

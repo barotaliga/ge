@@ -160,6 +160,9 @@ struct NavMover {
   bool sinks = false;
   // One of those called only by a trigger in its car at the top: from the bottom nobody calls it.
   bool top_called = false;
+  // One whose own field fills its shaft and calls it down as long as he stands in it: it takes him
+  // down and never up again.
+  bool held_down = false;
   // A plat of the first family: whoever touches the field up its whole shaft calls it to him, so
   // nobody goes down that shaft (it comes up under him).
   bool by_touch = false;

@@ -93,3 +93,36 @@ TEST(a_gun_that_stays_is_worth_nothing_to_whoever_has_it) {
   CHECK(fp::item_value(a.f.items[0], a.st) > 0);
   CHECK(!fp::gun_had(a.f, a.st, 0));
 }
+
+TEST(the_lip_before_a_platform_not_here_yet_is_stopped_at_sooner) {
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  for (int i = 0; i < 3; i++)
+    g.nodes[static_cast<size_t>(i)].origin = {64.f * static_cast<float>(i), 0, 24};
+  g.nodes[1].first_link = 1;
+  g.nodes[0].links = g.nodes[1].links = 1;
+  g.links.resize(2);
+  g.links[0].to = 1;
+  g.links[1].to = 2;
+  g.links[1].kind = sb::NavKind::ride;  // from the middle spot, on the platform's top
+  g.links[1].mover = 7;
+  Armed a;
+  a.f.features.set(sb::Feature::jumpbrink, true);
+  sb::Pilot& p = a.f.bot.pilot.pilot;
+  p.g = &g;
+  p.route = {0, 1, 2};
+  p.k = 0;
+  p.mode = sb::PilotMode::walk;
+  sb::NavMover car;
+  car.ent = 7;
+  car.absmin = {32, -32, -300};
+  car.absmax = {96, 32, -284};
+  std::vector<sb::NavMover>& now = a.f.bot.pilot.now;
+  now = {car};
+  const float away = fp::brink_hand(a.f, ge::shooter::kFlagOnGround, {0, 0, 24}).late_s;
+  now[0].absmin.z = -16;
+  now[0].absmax.z = 0;
+  const float here = fp::brink_hand(a.f, ge::shooter::kFlagOnGround, {0, 0, 24}).late_s;
+  CHECK(here > 0);
+  CHECK(away > here);
+}

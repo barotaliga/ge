@@ -26,20 +26,29 @@ constexpr float kSinkPitch = 89;  // a swimmer's view pitched down to sink out o
 constexpr float kWetAt[] = {0, 0, 0.3f, -0.3f};  // by the cell's `wet_cells` (0 is dry)
 constexpr uint8_t kWetTries = 3;
 
+// Whether a player fits at `p`, a hair to spare on every side. A brush map's position test counts a
+// box flat against a wall as in it, and its walls stand on the same 32 units as the cells: half of
+// a flooded tunnel's cells were no water at all (hangar2's drain, swum into and never out of).
+// A clip hull is cut for the player's box, so there the answer is the plain one.
+bool cell_free(const MoveWorld& world, Vec3f p) {
+  constexpr Vec3f kHair{0.25f, 0.25f, 0.25f};
+  return box_free(world, p, kPlayerMins + kHair, kPlayerMaxs - kHair);
+}
+
 bool wet_at(const MoveWorld& world, Vec3f p) {
-  return box_free(world, p) && water_contents(world, p) <= kContentsWater;
+  return cell_free(world, p) && water_contents(world, p) <= kContentsWater;
 }
 
 // Water a route swims through: slime and lava harm the swimmer, so the graph never enters them
 // (the escape field still leads out of them).
 bool swum_at(const MoveWorld& world, Vec3f p) {
-  return box_free(world, p) && water_contents(world, p) == kContentsWater;
+  return cell_free(world, p) && water_contents(world, p) == kContentsWater;
 }
 
 // Whether the water at `from` or at `to` runs against the way between them (Quake II's currents, in
 // the map's contents): 400 units/s, faster than anyone swims, so that way is none (city1's well,
 // which runs up all the way: he hung at its top with the down key held for the rest of the map).
-bool against_current(const MoveWorld& world, Vec3f from, Vec3f to) {
+bool against_current(const MoveWorld& world, Vec3f from, Vec3f to, Vec3f at = {0, 0, -23}) {
   using namespace ge::shooter;
   static constexpr struct {
     int32_t bit;
@@ -47,8 +56,8 @@ bool against_current(const MoveWorld& world, Vec3f from, Vec3f to) {
   } kCurrents[] = {{kSqCurrent0, {1, 0, 0}},    {kSqCurrent90, {0, 1, 0}},
                    {kSqCurrent180, {-1, 0, 0}}, {kSqCurrent270, {0, -1, 0}},
                    {kSqCurrentUp, {0, 0, 1}},   {kSqCurrentDown, {0, 0, -1}}};
-  constexpr Vec3f kFeet{0, 0, -23};  // where the move reads the water it is in
-  const int32_t bits = brush_bits_at(world, from + kFeet) | brush_bits_at(world, to + kFeet);
+  // (`at`: the feet, where the move reads the water it is in.)
+  const int32_t bits = brush_bits_at(world, from + at) | brush_bits_at(world, to + at);
   if ((bits & kSqMaskCurrent) == 0) return false;
   const Vec3f way = to - from;
   return std::any_of(std::begin(kCurrents), std::end(kCurrents),
@@ -266,7 +275,7 @@ void build_swim(const MoveWorld& world, const NavGraph& g, std::span<const uint8
       const size_t d = index(a, b, e);
       if (!wet[d] || f.exit_node[d] >= 0) continue;
       const Vec3f p = place(i, j, k, wet[c]), r = place(a, b, e, wet[d]);
-      if (!box_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f})) continue;
+      if (!cell_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f})) continue;
       f.next[d] = static_cast<int32_t>(c);
       f.exit_node[d] = f.exit_node[c];
       f.steps[d] = static_cast<uint16_t>(f.steps[c] + 1);
@@ -361,7 +370,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
     return p;
   };
   const auto slot_at = [&](int32_t i, int32_t j, int32_t k) {
-    if (box_free(world, centre(i, j, k))) return uint8_t{0};
+    if (cell_free(world, centre(i, j, k))) return uint8_t{0};
     for (uint8_t at = 2; at <= kWetTries; at++)
       if (swum_at(world, centre(i, j, k) + Vec3f{0, 0, kWetAt[at] * cell})) return at;
     return uint8_t{0};
@@ -450,7 +459,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           const bool narrow = slot[index(i, j, k)] != 0 || slot[index(ii, jj, kk)] != 0;
           if (narrow
                   ? player_trace(world, p, r).fraction < 1
-                  : !box_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f}))
+                  : !cell_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f}))
             continue;
           if (!against_current(world, p, r)) {
             extra.push_back({a, b, NavKind::swim, set.cell_s});
@@ -471,7 +480,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
         const int32_t a = g.swim_node[index(i, j, k)];
         if (a < 0 || g.swim_node[index(i, j, k - 1)] >= 0) continue;
         const Vec3f under = centre(i, j, k - 1);
-        if (!box_free(world, under) || water_contents(world, under) <= kContentsWater) continue;
+        if (!cell_free(world, under) || water_contents(world, under) <= kContentsWater) continue;
         out.proofs++;
         MoveState ms;
         ms.origin = place(i, j, k);
@@ -498,6 +507,19 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           break;
         }
       }
+  // A pool's floor walked against its current, waist deep, gets nowhere either (cool1's stepped
+  // pool: he swam at its bank for the rest of the map).
+  constexpr Vec3f kWaist{0, 0, -1};
+  for (size_t a = 0; a < floors && a < wet_floor.size(); a++) {
+    if (!wet_floor[a]) continue;
+    NavNode& at = g.nodes[a];
+    const auto first = g.links.begin() + at.first_link;
+    const auto kept = std::remove_if(first, first + at.links, [&](const NavLink& l) {
+      return l.kind == NavKind::walk &&
+             against_current(world, at.origin, g.nodes[static_cast<size_t>(l.to)].origin, kWaist);
+    });
+    at.links = static_cast<int32_t>(kept - first);
+  }
   // A pool's floor and the water it stands in (the cell it is in, else the one above it).
   // One too shallow to swim in is joined to none: it is the edge of any deep water beside it, as
   // dry floor is (e1m3's shaft down to the ring, its mouth in a knee-deep pool: in, and never out).
@@ -588,6 +610,8 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
         std::swap(near[y], near[y - 1]);
     bool out_proven = false;
     for (size_t x = 0; x < near.size() && static_cast<int>(x) < set.exit_tries; x++) {
+      // (The proof's move knows no currents.)
+      if (against_current(world, near[x].at, o)) continue;
       out.proofs++;
       float s = out_time(world, set.move, near[x].at, o, set.prove_s);
       if (s < 0 && set.down != nullptr)
