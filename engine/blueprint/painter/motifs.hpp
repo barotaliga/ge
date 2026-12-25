@@ -2,7 +2,7 @@
 //
 // ge:summary The painter's things: rivets, plates, vents, pipes, masonry, planks, carvings, signs
 // ge:keywords motif rivet plate vent pipe panel masonry brick plank nugget carving rune cable
-// ge:keywords machinery painter synthetic
+// ge:keywords machinery electronics painter synthetic
 // ge:skill textures
 // ge:test tests/blueprint_painter_test.cpp
 #pragma once
@@ -52,6 +52,7 @@ void crosshatch(Scene& s);
 void dents(Scene& s, int count);
 void cracks(Scene& s);
 void machine(Scene& s);
+void electronics(Scene& s, const Rect& r);
 void stains(Scene& s);
 
 }  // namespace ge::blueprint::painter
