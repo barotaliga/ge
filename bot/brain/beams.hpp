@@ -25,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -49,6 +50,8 @@ struct SeenBeam {
 struct SeenBeams {
   std::vector<SeenBeam> beams;
   std::vector<SwingBeam> swings;                 // those of them whose end moves
+  std::optional<ge::shooter::Vec3f> bound;       // where his way ends (his pilot's goal)
+  double waits_since = -1e9, waited_at = -1e9;   // waiting for one that swings: since, and last
   int32_t changes = 0;                           // counted up whenever one that harms came or went
   double back_until = -1e9, leaps_until = -1e9;  // going back for a run at one; in the air over it
   double run_until = -1e9;                       // and then running at it, straight across it

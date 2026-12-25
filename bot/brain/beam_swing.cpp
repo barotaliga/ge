@@ -34,8 +34,11 @@ constexpr float kPicksUp = 9;         // his pace nears what his keys ask at thi
 constexpr double kLook_s = 0.8;       // his walk is gone over so far ahead: across and well clear
 constexpr double kTick_s = 0.05;      // in steps of this, s
 constexpr int kTicks = 16;            // so many of them
+constexpr float kThere = 16;          // this near where he is bound he is there, units
 constexpr float kStepUp = 18;         // a stair he walks up, units
 constexpr float kStepDown = 24;       // and a drop he does not step down in getting out of the way
+constexpr float kFallen = 2;          // the floor this far under his feet, he is off it, units
+constexpr float kGravity = 800;       // units/s^2
 constexpr float kKeys = 400;          // a key's whole speed
 
 float flat2(Vec3f v) { return v.x * v.x + v.y * v.y; }
@@ -73,17 +76,58 @@ bool touches(const SwingBeam& b, Vec3f at, double t, double now) {
   });
 }
 
+bool treads(const sh::Edict& plate, Vec3f at) {
+  constexpr float kFoot = 16 - 3;  // half his width, a little of it on the plate
+  return at.x + kFoot > plate.absmin.x && at.x - kFoot < plate.absmax.x &&
+         at.y + kFoot > plate.absmin.y && at.y - kFoot < plate.absmax.y;
+}
+
+// The floor plate his way ends on (null: none): a mover right under where he would stand.
+const sh::Edict* plate_of(const SeenBeams& seen, const BotView& s) {
+  constexpr float kUnder = 12;  // its top so far off his feet there, units
+  if (!seen.bound) return nullptr;
+  const Vec3f at = *seen.bound;
+  const int most = s.sv.num_edicts;
+  for (int e = s.sv.set.maxclients + 1; e < most; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (d.free || d.modelindex <= 0 || !treads(d, at)) continue;
+    if (std::fabs(d.absmax.z - (at.z - 24)) < kUnder) return &d;
+  }
+  return nullptr;
+}
+
 // How long he walks before a swinging beam has him, asking for `wish` (units/s): `kLook_s` when
 // none does. One he is in already counts from when he is out of it.
-double walks_clear_for(const SeenBeams& seen, const BotView& s, int me, double t, Vec3f wish) {
+double walks_clear_for(const SeenBeams& seen, const BotView& s, int me, double t,
+                       const sh::Edict* plate, Vec3f wish) {
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   Vec3f at = d.origin, v{d.velocity.x, d.velocity.y, 0};
   const float gain = std::fmin(1.0f, kPicksUp * static_cast<float>(kTick_s));
+  double lands = 0;  // off the floor until then: his keys turn nothing in the air
   for (int i = 0; i < kTicks; i++) {
     const double ahead = i * kTick_s;
+    // There, he stands: what he came for is pressed by then, and the beam often out with it.
+    if (seen.bound && flat2(*seen.bound - at) < kThere * kThere) wish = {};
+    // Down a step, as by both of boss1's plates, he falls on as he was going.
+    if (ahead >= lands) {
+      const Vec3f down = at - Vec3f{0, 0, kStepDown};
+      const sh::HullTrace floor = sh::trace_move(s.sv, at, sh::kPlayerMins, sh::kPlayerMaxs, down,
+                                                 sh::kTraceNoMonsters, me);
+      const float drop = floor.startsolid ? 0 : at.z - floor.endpos.z;
+      if (drop > kFallen) {
+        lands = ahead + std::sqrt(static_cast<double>(2 * drop / kGravity));
+        at.z = floor.endpos.z;
+      }
+    }
+    const bool falls = ahead < lands;
+    // A floor plate is pressed by its nearest edge, and he is back off it at once.
+    if (plate != nullptr && !falls && treads(*plate, at)) {
+      wish = wish * -1.0f;
+      plate = nullptr;
+    }
     for (const SwingBeam& b : seen.swings)
       if (touches(b, at, t + ahead, t)) return ahead;
-    v = v + (wish - v) * gain;
+    if (!falls) v = v + (wish - v) * gain;
     const Vec3f on = at + v * static_cast<float>(kTick_s);
     const Vec3f up{0, 0, kStepUp};
     const sh::HullTrace tr = sh::trace_move(s.sv, at + up, sh::kPlayerMins, sh::kPlayerMaxs,
@@ -155,13 +199,15 @@ bool swing_meets(const SeenBeams& seen, const BotView& s, int me, double t,
                  const sh::MoveCmd& cmd) {
   if (!near_one(seen, s.sv.edicts[static_cast<size_t>(me)].origin, t)) return false;
   const sh::ViewAxes look = sh::angle_vectors({0, cmd.angles.y, 0});
-  return walks_clear_for(seen, s, me, t, asked(look, cmd)) < kLook_s;
+  return walks_clear_for(seen, s, me, t, plate_of(seen, s), asked(look, cmd)) < kLook_s;
 }
 
-bool swings_hold(const SeenBeams& seen, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
+bool swings_hold(SeenBeams& seen, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
   if (!swing_meets(seen, s, me, t, cmd)) return false;
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   if ((d.flags & sh::kFlagOnGround) == 0) return false;
+  if (t - seen.waited_at > kLost_s) seen.waits_since = t;
+  seen.waited_at = t;
   const sh::ViewAxes look = sh::angle_vectors({0, cmd.angles.y, 0});
   const Vec3f his = asked(look, cmd);
   const auto press = [&](Vec3f way) {
@@ -176,7 +222,7 @@ bool swings_hold(const SeenBeams& seen, const BotView& s, int me, double t, sh::
                .fraction < 1;
   };
   // Standing first (his run braked), then the eight ways a person's keys go, nearest his own first.
-  double longest = walks_clear_for(seen, s, me, t, {});
+  double longest = walks_clear_for(seen, s, me, t, nullptr, {});
   Vec3f best{};
   if (longest < kLook_s) {
     const Vec3f on = flat2(his) > 1 ? his * (kPace / std::sqrt(flat2(his))) : look.forward * kPace;
@@ -185,7 +231,7 @@ bool swings_hold(const SeenBeams& seen, const BotView& s, int me, double t, sh::
                                           {0, -1}, {-kHalf, kHalf}, {-kHalf, -kHalf}, {-1, 0}};
     for (const float* w : kWays) {
       const Vec3f way{on.x * w[0] - on.y * w[1], on.y * w[0] + on.x * w[1], 0};
-      const double lasts = walks_clear_for(seen, s, me, t, way);
+      const double lasts = walks_clear_for(seen, s, me, t, nullptr, way);
       if (lasts <= longest || !floor_on(way)) continue;
       longest = lasts;
       best = way;

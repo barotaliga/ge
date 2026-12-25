@@ -50,7 +50,6 @@ bool swing_meets(const SeenBeams& seen, const BotView& s, int me, double t,
                  const ge::shooter::MoveCmd& cmd);
 // The keys that would walk player `me` into a swinging beam changed for ones that do not. Whether
 // they were.
-bool swings_hold(const SeenBeams& seen, const BotView& s, int me, double t,
-                 ge::shooter::MoveCmd& cmd);
+bool swings_hold(SeenBeams& seen, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots

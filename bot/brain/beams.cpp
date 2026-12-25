@@ -383,6 +383,8 @@ void beams_note(SeenBeams& seen, const BotView& s, int me, double t, std::span<c
     }
     const bool moved = same(it->from, now.from) && !same(it->to, now.to);
     now.swings = !now.mild && swing_note(seen.swings, now.ent, now.from, now.to, t, moved);
+    if (!now.swings)
+      std::erase_if(seen.swings, [&](const SwingBeam& b) { return b.ent == now.ent; });
     // (A beam that swings shuts no way: only its first move changes any.)
     if (!now.mild && (now.swings ? !it->swings : !(same(it->from, now.from) && !moved)))
       seen.changes++;
