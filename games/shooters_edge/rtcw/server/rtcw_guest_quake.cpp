@@ -4,7 +4,6 @@
 // ge:keywords rtcw classic-remix sv_monsters guest q1_acts knight ogre fiend shambler zombie hound
 // ge:skill classic shooter
 // ge:test tests/rtcw_campaign_guest_test.cpp
-#include "shooters_edge/q1/defs/q1_built.hpp"
 #include "shooters_edge/rtcw/server/rtcw_guest_acts.hpp"
 
 #if SE_BUILT_Q1

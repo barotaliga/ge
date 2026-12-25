@@ -4,7 +4,6 @@
 // ge:keywords rtcw classic-remix sv_monsters guest q2_acts q2_death soldier tank gladiator parasite
 // ge:skill classic shooter
 // ge:test tests/rtcw_campaign_guest_test.cpp
-#include "shooters_edge/q2/defs/q2_built.hpp"
 #include "shooters_edge/rtcw/server/rtcw_guest_acts.hpp"
 
 #if SE_BUILT_Q2

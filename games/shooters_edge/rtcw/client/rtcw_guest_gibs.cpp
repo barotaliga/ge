@@ -8,8 +8,6 @@
 
 #include <algorithm>
 
-#include "shooters_edge/q1/defs/q1_built.hpp"
-#include "shooters_edge/q2/defs/q2_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 
 #if SE_BUILT_Q1
