@@ -57,6 +57,9 @@ class RtcwTester {
   std::function<int32_t(std::string_view)> scene_ms;
   // Whether nothing hurts him: to write a level's steps by.
   bool hale = false;
+  // Whether nobody sees or hears him, and he fights nobody: for a level that one alarm or one dead
+  // guard loses, as he cannot sneak.
+  bool unseen = false;
 
   // Goes on with the level until the player's turn comes and it can be saved: at the start he waits
   // for his cast.
