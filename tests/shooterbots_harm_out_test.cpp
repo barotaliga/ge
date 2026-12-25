@@ -144,6 +144,19 @@ TEST(a_route_that_stays_in_it_is_no_way_out) {
   CHECK(cmd.forward > 0);
 }
 
+TEST(slime_waded_on_the_way_is_not_stood_in_at_its_end) {
+  Pit p(sh::kContentsSlime);
+  p.g.waded = {0, 0, 1};
+  p.f->bot.pilot.pilot.route = {2, 0};
+  p.f->bot.pilot.pilot.k = 0;
+  p.f->bot.pilot.pilot.mode = sb::PilotMode::walk;
+  sh::MoveCmd cmd;
+  CHECK(!p.run(20, cmd));  // through it, on purpose
+  p.f->bot.pilot.pilot.mode = sb::PilotMode::arrived;
+  CHECK_MSG(p.run(20, cmd),
+            "his way ends in the slime and he waits there: harm_out.cpp takes him for wading");
+}
+
 TEST(a_leap_out_of_it_is_kept_on_toward_the_bank) {
   Pit p;
   sh::MoveCmd cmd;

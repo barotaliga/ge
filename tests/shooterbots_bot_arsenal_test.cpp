@@ -66,3 +66,15 @@ TEST(against_monsters_far_off_the_slow_nails_and_the_spread_give_way_to_the_scat
   CHECK(sb::weapon_score(scatter, 1100, true) < sb::weapon_score(scatter, 300, true));
   CHECK(sb::weapon_score(spiker, 1100) == sb::weapon_score(spiker, 300));  // the matches'
 }
+
+TEST(the_gun_never_lost_is_put_away_for_any_other_within_a_scatter_guns_reach) {
+  // Quake II's blaster (10 to 15 a shot, two shots a second) beside its shotgun (48 a shot).
+  sb::BotWeapon pistol, scatter;
+  pistol.curve = sb::WeaponCurve::pistol;
+  scatter.curve = sb::WeaponCurve::scatter;
+  for (const bool far : {false, true}) {
+    CHECK(sb::weapon_score(pistol, 200, far) < sb::weapon_score(scatter, 200, far));
+    CHECK(sb::weapon_score(pistol, 600, far) < sb::weapon_score(scatter, 600, far));
+    CHECK(sb::weapon_score(pistol, 1200, far) > sb::weapon_score(scatter, 1200, far));
+  }
+}

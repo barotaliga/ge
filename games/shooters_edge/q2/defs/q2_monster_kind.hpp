@@ -116,7 +116,13 @@ struct Attack {
   float rise = 250;                       // a leap's speed up
   const char* cry = nullptr;              // its sound as it starts (a spin-up, a chest opening)
   int splash = 0;                         // a missile's splash (0 its shot's own)
+  bool swung = false;                     // a burst swung across its facing and back (`gun_swing`)
 };
+
+// Where round `n` of a swung burst goes, degrees left of the way the monster faces as it opens
+// fire: from 40 on one side over to 32 on the other, eight a round, and back the same way. It
+// crosses straight ahead twice, so who stands off it is passed over by most of its rounds.
+constexpr float gun_swing(int n) { return static_cast<float>(n <= 9 ? 8 * (5 - n) : 8 * (n - 13)); }
 
 struct Kind {  // NOLINT(clang-analyzer-optin.performance.Padding): rows read by name
   const char* classname = nullptr;
@@ -197,7 +203,8 @@ constexpr Attack club(int lo, int hi, int kick) {
 }
 
 // The tank's three: three bolts 0.3 s apart (at skill 2 and up two more 60% of the time); three
-// rockets 0.3 s apart after a 2.3 s wind-up (again 40% at skill 2 and up); 19 bullets, one a frame.
+// rockets 0.3 s apart after a 2.3 s wind-up (again 40% at skill 2 and up); 19 bullets, one a frame,
+// swung across its front and back.
 inline constexpr Attack kTankBlaster{.fire = Fire::bolt,
                                      .damage = 30,
                                      .damage_max = 30,
@@ -226,8 +233,11 @@ inline constexpr Attack kTankGun{.fire = Fire::burst,
                                  .kick = 4,
                                  .h = 300,
                                  .v = 500,
-                                 .burst_min = 1.9f,
-                                 .burst_max = 1.9f};
+                                 .burst_min = 1.8f,
+                                 .burst_max = 1.8f,
+                                 .windup = 0.5f,
+                                 .recover = 0.6f,
+                                 .swung = true};
 
 // The roster.
 // The base kinds a mission pack builds on, named so its rows can start from them.

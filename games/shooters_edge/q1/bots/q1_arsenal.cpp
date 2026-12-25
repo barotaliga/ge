@@ -130,6 +130,11 @@ float first_shot_room(std::string_view model) {
 // Quake's zombie: only a blast puts it down for good (a lesser hit knocks it down to rise again).
 bool first_blast_only(std::string_view model) { return model == "progs/zombie.mdl"; }
 
+// Quake's exploding boxes, tall and small: 160 at their middle, as far as 200.
+float first_burst_room(std::string_view model) {
+  return model == "maps/b_explob.bsp" || model == "maps/b_exbox2.bsp" ? 200.f : 0.f;
+}
+
 // Quake's grenade and rocket launchers as they lie on a map.
 bool first_blast_pickup(std::string_view model) {
   return model == "progs/g_rock.mdl" || model == "progs/g_rock2.mdl";
@@ -164,6 +169,7 @@ BotArsenal make_first() {
   a.keep_off = first_keep_off;
   a.dance = first_dance;
   a.shot_room = first_shot_room;
+  a.burst_room = first_burst_room;
   a.blast_only = first_blast_only;
   a.blast_pickup = first_blast_pickup;
   a.short_of[0] = 40;  // shells
@@ -271,6 +277,7 @@ BotArsenal make_hipnotic() {
   BotArsenal a = make_first();
   a.keep_off = pack_keep_off;
   a.shot_room = first_shot_room;
+  a.burst_room = first_burst_room;
   a.monster = pack_monster;
   a.weapons = kHipWeapons;
   a.tables = &hip_tables();
@@ -351,6 +358,7 @@ BotArsenal make_rogue() {
   a.read = rogue_read;
   a.keep_off = pack_keep_off;
   a.shot_room = first_shot_room;
+  a.burst_room = first_burst_room;
   a.monster = pack_monster;
   return a;
 }

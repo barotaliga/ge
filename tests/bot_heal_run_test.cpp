@@ -60,6 +60,7 @@ struct Room {
       sb::ItemSpot it;
       it.kind = sb::ItemKind::health;
       it.present = true;
+      it.amount = 25;
       it.node = to;
       it.at = g.nodes[static_cast<size_t>(to)].origin;
       it.ent = bench.spawn_box(it.at, {-16, -16, -24}, {16, 16, 32}, sh::kSolidTrigger,
@@ -129,9 +130,39 @@ TEST(a_box_that_is_gone_is_not_run_for) {
   CHECK(r.run(20) == -1);
 }
 
+TEST(a_box_whose_solid_the_view_does_not_tell_is_run_for_until_he_believes_it_taken) {
+  // Quake II's rows and the network's mirror show an item's model and no solid.
+  Room r(3, 4);
+  r.bench.ent(r.f->items[0].ent).solid = sh::kSolidNot;
+  CHECK(r.run(20) == 0);
+  r.f->items[0].present = false;
+  CHECK(r.run(20) == 1);
+}
+
+TEST(a_vial_is_worth_no_run_out_of_a_fight) {
+  Room r(3, 4);
+  r.f->items[0].amount = 2;
+  CHECK(r.run(20) == 1);
+}
+
 TEST(a_box_not_had_in_time_is_given_up_for_a_while) {
   Room r(3, 4);
   CHECK(r.run(20, 1) == 0 && r.run(20, 10) == 0);
   CHECK(r.run(20, 14) == -1 && r.run(20, 20) == -1);
   CHECK(r.run(20, 40) == 0);
+}
+
+TEST(armour_over_little_health_does_not_make_him_strong) {
+  sb::Stats st;
+  st.health = 100;
+  CHECK(sb::heal_strength(st) == 100);
+  st.armortype = 0.6f;
+  st.armor = 20;
+  CHECK(sb::heal_strength(st) == 120);
+  st.health = 40;
+  st.armor = 200;
+  CHECK(sb::heal_strength(st) > 99 && sb::heal_strength(st) < 101);  // it takes 60 in the hundred
+  st.health = 28;
+  CHECK_MSG(sb::heal_run_most_s(sb::heal_strength(st)) > 0,
+            "28 health and he fights on for his armour: a rocket from dead (boss2)");
 }

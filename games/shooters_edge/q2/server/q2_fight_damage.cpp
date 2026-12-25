@@ -141,7 +141,9 @@ constexpr float kStandingTop = 32;  // a standing player's box over his place
 Line shoot_line(Q2Server& s, sh::Vec3f from, sh::Vec3f to, uint32_t skip, int skip_entity) {
   Line out;
   const gc::Q2Trace t = map_trace(s, from, {}, {}, to, kShotMask, skip_entity);
-  out.fraction = t.start_solid ? 0 : t.fraction;
+  // One that starts inside a wall comes out of it (a laser set into one: jail1's four, which stood
+  // where they started); only a line that never leaves it goes nowhere.
+  out.fraction = t.all_solid ? 0 : t.fraction;
   out.normal = t.normal;
   bool met_then = false;  // the player it met was put where the shooter saw him
   out.sky = t.fraction < 1 && (t.surface_flags & kSurfSky) != 0;

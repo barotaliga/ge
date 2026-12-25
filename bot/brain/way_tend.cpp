@@ -11,6 +11,8 @@
 
 namespace ge::shooterbots {
 
+using fighter_parts::health_part;
+using fighter_parts::item_lies;
 using fighter_parts::item_value;
 using fighter_parts::strength;
 
@@ -24,19 +26,12 @@ constexpr float kFalling = 350;     // and at least this fast, units/s: 80 units
 constexpr int kFallsLeft = 2;       // an item fallen on the way to this often is left
 constexpr double kKept = 1.5;       // the one he is on its way to: worth this much more
 
-// Lying there: a taken item keeps its model in some games but stops touching.
-bool lies(const BotView& s, const ItemSpot& it) {
-  if (it.ent < 0 || it.ent >= s.sv.num_edicts || it.node < 0) return false;
-  const ge::shooter::Edict& d = s.sv.edicts[static_cast<size_t>(it.ent)];
-  return !d.free && d.modelindex > 0 && d.solid != ge::shooter::kSolidNot;
-}
-
 double health_worth(const ItemSpot& it, const Stats& now) {
   const float has = strength(now);
   if (now.health >= 100) return 0;
-  if (has < kDying) return kDying_s;
-  if (has < kWeak) return kWeak_s;
-  if (has < kHurt) return kHurt_s;
+  if (has < kDying) return kDying_s * health_part(it);
+  if (has < kWeak) return kWeak_s * health_part(it);
+  if (has < kHurt) return kHurt_s * health_part(it);
   return now.health + it.amount <= 100 ? kScratch_s : 0;  // none of it wasted
 }
 
@@ -88,7 +83,7 @@ int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats&
   const ItemSpot* best = nullptr;
   double best_part = 1;  // the walk, as a part of what the item is worth
   for (const ItemSpot& it : f.items) {
-    if (!lies(s, it) || !reach(it.node)) continue;
+    if (!item_lies(s, it) || !reach(it.node)) continue;
     const auto e = static_cast<size_t>(it.ent);
     if (e < w.arm_left.size() && w.arm_left[e] != 0) continue;
     const double worth = way_tend_worth(it, now) * (it.ent == was ? kKept : 1);

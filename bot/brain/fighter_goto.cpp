@@ -12,6 +12,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "bot/brain/beams.hpp"
 #include "bot/brain/bot.hpp"
 #include "bot/brain/brink.hpp"
 #include "bot/brain/fighter_parts.hpp"
@@ -244,15 +245,20 @@ bool goes_round_lip(Fighter& f, const BotView& s, int me, double t, bool held, s
 
 bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd) {
   f.brink_note = -1;
-  if (!f.features[Feature::brink]) return false;
+  const NavGraph* g = f.bot.pilot.pilot.g;
+  if (!f.features[Feature::brink] || g == nullptr) return false;
+  beams_note(f.beams, s, me, t, g->mild_beams);
+  const PilotMode pm = f.bot.pilot.pilot.mode;
+  const bool flies = pm == PilotMode::run_up || pm == PilotMode::jump || pm == PilotMode::air;
+  if (beams_hold(f.beams, s, me, !flies, t, cmd)) return true;
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   f.keys.across = !f.lip_way.empty() && goes_round_lip(f, s, me, t, false, cmd);
   if (f.keys.across) return false;
   // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
   if (!brink_feet_free(f, cmd) || d.waterlevel != 0 || f.bot.pilot.pilot.brink_free) return false;
-  const BrinkGuard bg = brink_guard(s.sv, *f.bot.pilot.pilot.g, me, d.origin, d.velocity, cmd,
-                                    f.features[Feature::brinkfall], f.bot.pilot.now,
-                                    brink_hand(f, d.flags, d.origin));
+  const BrinkGuard bg =
+      brink_guard(s.sv, *g, me, d.origin, d.velocity, cmd, f.features[Feature::brinkfall],
+                  f.bot.pilot.now, brink_hand(f, d.flags, d.origin));
   if (bg.ran)
     f.brink_note = bg.ways + (bg.fall_in ? 20 : bg.run_in ? 10 : 0) + (bg.changed ? 100 : 0);
   f.keys.across = goes_round_lip(f, s, me, t, bg.changed, cmd);

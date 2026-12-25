@@ -32,6 +32,8 @@ struct ModelBox {
   ge::shooter::Vec3f mins, maxs;
 };
 
+// The angles a turning bridge met lying down already started from: none it can have.
+constexpr ge::shooter::Vec3f kTurnedDown{1e9F, 1e9F, 1e9F};
 ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
 // The edict the mod made of inline model `model`, or -1.
 int edict_of(const BotView& s, const char* model);
@@ -124,6 +126,12 @@ std::vector<NavExtraLink> platform_transfers(const NavGraph& g, const ge::shoote
 std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapSpec& spec,
                                        const ge::shooter::MoveWorld& world,
                                        const std::vector<EntityBlock>& blocks, NavGraph& g);
+// The pools of lava or slime a mover lets down (`Flood::sinks`), with the nodes of their beds.
+std::vector<MapNav::Flood> sinking_pools(const BotView& s, const ge::shooter::MapSpec& spec,
+                                         ge::brush::BrushTracer* tracer,
+                                         const std::vector<EntityBlock>& blocks, const NavGraph& g);
+// Where the map's lasers start that only sting (`kMildBeam`, `NavGraph::mild_beams`).
+std::vector<ge::shooter::Vec3f> mild_beams(const std::vector<EntityBlock>& blocks);
 
 // The falls down into an updraft (e3m5's air tube, 1,600 units) cut: it throws him back up.
 int64_t cut_draft_falls(NavGraph& g, const ge::shooter::MapSpec& spec,

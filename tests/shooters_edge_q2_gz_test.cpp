@@ -487,6 +487,15 @@ TEST(an_inactive_explosive_takes_no_damage_until_woken_then_a_use_blows_it) {
   CHECK(s.entities[size_t(crate)].gone);
 }
 
+// jail1's four are set into its walls: read as stopped where they start, they burnt nobody.
+TEST(a_laser_set_into_a_wall_comes_out_of_it) {
+  const auto a = room();
+  sv::Q2Server& s = a->s();
+  const sh::Vec3f in{300, 300, -8};
+  CHECK(sv::fight_laser(s, in, {300, 300, 100}, 1, -1, -1).at.z == 100);
+  CHECK(sv::fight_laser(s, in, {300, 340, -8}, 1, -1, -1).at.y == 300);  // never out of the floor
+}
+
 TEST(the_laser_passes_on_through_a_thing_it_hurts) {
   auto a = room();
   sv::Q2Server& s = a->s();
