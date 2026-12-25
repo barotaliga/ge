@@ -13,6 +13,7 @@
 #include "gen3/path.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_lines.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 
 namespace shooters_edge::client {
 
@@ -93,6 +94,17 @@ Effect& line_of(Left what, const RtcwSceneFigure& who, DemoFx& fx) {
   return e;
 }
 
+Effect& guests_line(Left what, const RtcwGuestLine& line, DemoFx& fx) {
+  const sh::Vec3f from{line.from[0], line.from[1], line.from[2]};
+  Effect& e = left(what, from, fx);
+  e.end = from;
+  e.way = sh::Vec3f{line.to[0], line.to[1], line.to[2]} - from;
+  if (what == Left::kRail2) sh::normalize(e.way);
+  e.entity = line.owner;
+  e.count = 1;
+  return e;
+}
+
 }  // namespace
 
 const RtcwWornEnd* rtcw_worn_end(const gc::RtcwWorn* worn, const RtcwWornLook& look) {
@@ -159,6 +171,16 @@ void rtcw_tell_worn_arcs(const RtcwScene& scene, DemoFx& fx) {
         rtcw_worn_line_end(ask, scene.bodies, [](const auto&, const auto&) { return 1.0f; });
     arc.way = sh::Vec3f{met[0], met[1], met[2]} - arc.end;
   }
+}
+
+void rtcw_tell_guest_rail(const RtcwGuestLine& line, DemoFx& fx) {
+  guests_line(Left::kRail2, line, fx);
+}
+
+void rtcw_tell_guest_arcs(const RtcwScene& scene, DemoFx& fx) {
+  for (const RtcwGuestLine& line : scene.guest_lines)
+    if (line.strand != 0 && gc::rtcw_guest(line.strand).game == "q1")
+      guests_line(Left::kArc, line, fx);
 }
 
 }  // namespace shooters_edge::client

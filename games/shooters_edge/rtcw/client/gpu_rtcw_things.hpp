@@ -7,8 +7,8 @@
 //   frame: fx.scene = &scene;
 //
 // - Every figure the book lists, every weapon and every model it numbers is read once, with its
-//   materials, as the world is read. What does not read is not drawn; a figure whose look is not
-//   listed is counted by `stood_in`.
+//   materials, as the world is read. What does not read is not drawn; a look the book has
+//   and the read had not is told by `stood_in`, met yet or not.
 // - A character's parts are lit at one point, 31 units over its origin, so no seam shows where two
 //   parts meet; an item is lit at its own and keeps a little light in the dark.
 // - The motion of each character (rtcw_figure_motion.hpp) is kept by its entity.

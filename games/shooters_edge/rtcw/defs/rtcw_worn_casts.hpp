@@ -1,11 +1,9 @@
 // QUAKE'S AND QUAKE II'S MONSTERS IN THE PLACE OF THIS GAME'S ENEMIES (classic remix's
 // `cr_monsters q1|q2`, the server's `sv_monsters`): which monster stands for which character, and
-// each one whole: its health, its speeds, its blows and shots with their timing, its cries, its
-// frames and the test it decides to attack by.
+// each one as this game needs it: its health, its speeds, its cries, its frames and what it sends.
 //
 //   const int32_t guest = rtcw_guest_for("q2", character, weapon);  // 0: he stays himself
 //   const RtcwGuest& g = rtcw_guest(guest);
-//   const int32_t attack = rtcw_guest_picks(guest, view, dice);     // -1: it goes on closing in
 //
 // - **A guest** keeps the place of the character it stands for: his spawner, name, side, script
 //   and targets, so a level's story and its counts go on. Those the story names stay themselves
@@ -13,14 +11,14 @@
 // - **The numbers** come from the two games' own rosters (their `defs/`), turned into
 //   milliseconds and shares of the way forward here, so nobody above this file reads those; the
 //   table is empty in a build without the games.
-// - **The choice**: Quake's monsters by Quake's tests and Quake II's by its own, asked ten times a
-//   second as those games do, at this game's skill (its four are theirs).
+// - **What it does** is the two games' own code: here are Quake's tests of whether to attack;
+//   Quake II's are part of its attacks (server/rtcw_guest_acts.hpp).
 // - **Quake's walking dead** falls and gets up again as this game's does and stays down in the
 //   end: in Quake only a blast ends it, and a level here may hold a dozen and no blast.
 //
 // ge:summary Quake's and Quake II's monsters in the place of this game's enemies, as rows
 // ge:keywords rtcw classic-remix cr_monsters sv_monsters worn-casts guest rtcwguest
-// ge:keywords rtcw_guest_for rtcw_guest_picks monster-roster stand-in enemy-swap
+// ge:keywords rtcw_guest_for rtcw_quake_guest_picks monster-roster stand-in enemy-swap
 // ge:skill classic shooter
 // ge:test tests/rtcw_worn_casts_test.cpp
 #pragma once
@@ -30,6 +28,7 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -44,48 +43,25 @@ struct RtcwGuestRun {
   int32_t count() const { return last - first + 1; }
 };
 
-enum class RtcwGuestHit : uint8_t {
-  kNone,
-  kBlow,   // a hand, a blade or a club within reach
-  kLines,  // rounds, pellets, a rail or a bolt of lightning: they strike at once
-  kSent,   // it flies
-  kLeap,   // the monster itself does, and hurts what it strikes
-};
-
+// What this game keeps beside an attack: its frames, what is heard of it, and what it sends as this
+// game's missiles fly. When it is taken, its timing, aim, blows and shots are the older games' own
+// code (server/rtcw_guest_acts.hpp).
 struct RtcwGuestAttack {
-  std::string_view cry;         // as it begins
-  std::string_view shot;        // as each blow or shot leaves
-  std::string_view model;       // what it sends
-  RtcwCharge charge;            // and how that behaves (kSent)
-  int32_t least = 0, most = 0;  // the damage of a blow, a line or a strike
-  int32_t kick = 0;             // the speed a blow gives the body; under 0 it pulls
-  int32_t lines = 1;
-  float aim_across = 0, aim_up = 0;  // how far one shot's aim strays, a share of the way
-  float across = 0, up = 0;          // and each of its lines beside
-  float lift = 0;                    // thrown this fast upwards as well; a leap's speed up
-  int32_t windup_ms = 300, every_ms = 0, recover_ms = 300;
-  int32_t shots_least = 1, shots_most = 1;
-  int32_t loop_ms = 0;            // from its first shot until it starts to recover, or goes on
-  float again = 0;                // the chance of another loop
-  int32_t again_most = 0;         // loops more at the most; 0: no limit
-  int32_t again_shots = 0;        // of a later loop; 0: as many as the first
-  int32_t again_skill = 0;        // the least skill that goes on
-  float closest = 0;              // it holds its fire nearer than this
-  float reach = 0;                // its lines go no farther; 0: as far as a round does
-  float lead_s = 0;               // it aims this far along the enemy's motion
-  int32_t early_ms = 0;           // it took its aim this long before the shot
-  int32_t follow = -1;            // the attack that follows one that landed
-  std::array<float, 3> muzzle{};  // ahead, right, up of its middle
-  RtcwGuestRun run;               // its frames
-  int32_t held = -1;              // the frame it holds through the loop
-  RtcwGuestHit hit = RtcwGuestHit::kNone;
-  bool pierces = false;  // through every body on the way
-  bool bolt = false;     // its lines are seen as lightning, a rail's as a rail
+  std::string_view cry;              // as it begins
+  std::string_view shot;             // as each blow or shot leaves
+  std::string_view model;            // what it sends; empty: nothing
+  RtcwCharge charge;                 // and how that behaves
+  int32_t strike = 0;                // the damage on what it meets
+  float lift = 0;                    // thrown this fast upwards as well
+  std::array<RtcwGuestRun, 2> runs;  // its frames, one of the set ones
+  int32_t held = -1;                 // the frame it holds while its shots go
+  bool there = false;                // the guest has it
+  bool sends() const { return !model.empty(); }
 };
 
 inline constexpr int32_t kRtcwGuestBlows = 2;  // attacks 0 and 1 are blows, 2 to 4 are not
 inline constexpr int32_t kRtcwGuestAttacks = 5;
-inline constexpr float kRtcwGuestReach = 80;  // a blow's, from middle to middle
+inline constexpr int32_t kRtcwGuestCharge = 3;  // a death knight's run at him, of Quake's
 
 struct RtcwGuest {
   std::string_view name;  // its class in its own game
@@ -104,7 +80,9 @@ struct RtcwGuest {
   RtcwGuestRun stand, walks, runs;
   std::array<RtcwGuestRun, 3> flinches;
   std::array<RtcwGuestRun, 6> falls;
-  RtcwGuestRun rises;  // up again, for one that gets up
+  RtcwGuestRun rises;                    // up again, for one that gets up
+  std::vector<std::string_view> pieces;  // the models it comes apart into, a head last
+  std::string_view strand;               // the model its lightning, or its tongue, is laid of
 };
 
 // The guest that stands for `character` holding `weapon` where the server's `sv_monsters` is
@@ -115,25 +93,19 @@ const RtcwGuest& rtcw_guest(int32_t guest);  // an empty row for a number that n
 // The guest of that class; 0 when there is none.
 int32_t rtcw_guest_named(std::string_view name);
 
-// What it knows of its enemy as it asks itself whether to attack.
+// What one of Quake's knows of its enemy, in sight and before it, as it asks itself whether to
+// attack.
 struct RtcwGuestView {
-  float away = 0;           // from middle to middle
-  float eyes = 0;           // from eye to eye
-  float ground = 0;         // across the ground
-  float feet = 0, top = 0;  // its own
-  float his_feet = 0, his_height = 0;
-  int32_t skill = 0;
-  bool clear = false;  // nothing between its eye and him
-  bool faces = false;  // it looks his way
+  float away = 0;      // from middle to middle
+  float eyes = 0;      // from eye to eye
+  float rise = 0;      // between their heights, either way
   bool ready = false;  // the wait since its last shot is over
 };
-// The attack it begins now, or -1. `wait_ms` is then how long until it is ready again, counted from
-// now; it is left alone where nothing was decided.
-int32_t rtcw_guest_picks(int32_t guest, const RtcwGuestView& view, ge::core::Rng& dice,
-                         int32_t& wait_ms);
-// Whether attack `attack` goes round again after `loops` more loops already.
-bool rtcw_guest_goes_on(int32_t guest, int32_t attack, int32_t loops, const RtcwGuestView& view,
-                        ge::core::Rng& dice);
+// The attack one of Quake's begins now, or -1, by Quake's tests. `wait_ms` is then how long until
+// it is ready again, counted from now; it is left alone where nothing was decided. Quake II's
+// choose in their shared attack code.
+int32_t rtcw_quake_guest_picks(int32_t guest, const RtcwGuestView& view, ge::core::Rng& dice,
+                               int32_t& wait_ms);
 
 // What a blow of `damage` that left it `health` does to it.
 struct RtcwGuestFlinch {

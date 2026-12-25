@@ -42,6 +42,11 @@ struct RtcwWornSample {
   float after_s = 0;  // so long after what it goes with
 };
 
+// What the shared effects make of its missile above quality 0: a nail's streak, or a ball of light
+// in the place of its picture. A bolt's and a cannon's ball bring their light; plasma's is the
+// game's.
+enum class RtcwWornBall : uint8_t { kNone, kNail, kBolt, kCannon, kPlasma, kGreatPlasma };
+
 struct RtcwWornLook {
   std::string_view arm;  // RtcwWornArm::name
   std::string view;      // at the eye
@@ -64,6 +69,7 @@ struct RtcwWornLook {
   WornArm hand;  // the weapon its own game's hand moves the view model as (client/worn_hand.hpp)
   float piece_long = 30;
   RtcwWornLine line = RtcwWornLine::kNone;
+  RtcwWornBall ball = RtcwWornBall::kNone;
   bool parts = false;  // its view model is joined from its parts (classic/held_parts.hpp)
   bool glows = false;  // `missile` is a picture that faces the eye
   bool smokes = false;

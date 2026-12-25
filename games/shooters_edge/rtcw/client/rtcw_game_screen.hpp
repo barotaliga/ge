@@ -61,6 +61,8 @@ class RtcwGameScreen final : public GameScreen {
                    const RemixFiles& remix, const hud::Status& st, bool match,
                    const ge::hud::CrosshairSettings* crosshair, std::string_view centre, double t,
                    int width, int height) override;
+  // The same bar over a player told by another game's own screen.
+  bool draw_over(ge::ui::DrawList& dl, const WornOver& over, int width, int height) override;
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
                     int height) override;
 
@@ -122,10 +124,22 @@ class RtcwGameScreen final : public GameScreen {
   std::unique_ptr<GameScreen> lent_;  // a game's own screen that draws its bar itself
   // This game's things lent to the one played: its HUD, read from its own packs, and the pictures
   // of the played game's own things beside it.
+  struct LentShown {
+    const hud::Status* status = nullptr;
+    std::span<const std::string_view> held{};  // the played game's slots; empty: by `status`
+    const ge::hud::CrosshairSettings* crosshair = nullptr;  // null: none
+    std::string_view centre{};
+    double t = 0;
+    bool extras = true, frags = false;  // the played game's own things beside the bar
+    float corner = 0;  // left free in the lower right for what that game's screen keeps there
+  };
+  void draw_lent(ge::ui::DrawList& dl, const LentShown& shown, int width, int height);
+  void open_lent(const RemixFiles& remix);
   RtcwLentBar lent_bar_;
   RtcwHudArt lent_art_;
   hud::HudArt lent_pictures_;
   bool lent_read_ = false;
+  const RemixFiles* remix_ = nullptr;  // the window's; null while no other game's are open
   std::filesystem::path cache_;
   bool own_things_ = false;    // the bar shows ours (rtcw_own_pictures.hpp)
   CrosshairMarks lent_marks_;  // another game's crosshairs; empty: the game's own

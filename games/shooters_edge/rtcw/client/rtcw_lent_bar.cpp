@@ -10,7 +10,13 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
@@ -37,6 +43,31 @@ const gc::RtcwSpItem* item_shown_as(std::string_view model, const Wanted& wanted
   const auto at = std::ranges::find_if(
       items, [&](const gc::RtcwSpItem& item) { return wanted(item) && shows(item, model); });
   return at == items.end() ? nullptr : &*at;
+}
+
+// A weapon the player has: its model in the hand and its rounds, -1 for one that spends none.
+struct Carried {
+  std::string_view model;
+  int32_t rounds = -1;
+  bool in_hand = false;
+};
+
+// By the lent weapons' own numbers where the rules tell them, else by the bar's eight slots.
+std::vector<Carried> carried_of(const hud::Status& st, std::span<const std::string_view> held) {
+  std::vector<Carried> out;
+  if (st.lent.set) {
+    for (size_t n = 1; n < st.lent.held.size(); ++n)
+      if ((st.lent.carried >> n & 1) != 0)
+        out.push_back({st.lent.held[n], st.lent.ammo[n], st.lent.in_hand == static_cast<int>(n)});
+    return out;
+  }
+  for (size_t slot = 0; slot < held.size(); ++slot) {
+    const auto gun = static_cast<hud::Weapon>(slot);
+    if (!st.has(gun)) continue;
+    const bool spends = hud::ammo_of(gun) != hud::Ammo::none;
+    out.push_back({held[slot], spends ? st.ammo_for(gun) : -1, gun == st.weapon});
+  }
+  return out;
 }
 
 }  // namespace
@@ -75,19 +106,17 @@ void RtcwLentBar::step(const hud::Status& st, std::span<const std::string_view> 
   std::ranges::fill(player.weapons, 0);
   std::ranges::fill(player.ammo, 0);
   worn = {};
-  constexpr int32_t kBits = 32;
-  for (size_t slot = 0; slot < held.size(); ++slot) {  // in hud::Weapon's order
-    const auto gun = static_cast<hud::Weapon>(slot);
-    const int32_t weapon = rtcw_lent_weapon(held[slot]);
-    if (weapon <= 0 || !st.has(gun)) continue;
-    const int32_t rounds = hud::ammo_of(gun) == hud::Ammo::none ? -1 : st.ammo_for(gun);
+  for (const Carried& c : carried_of(st, held)) {
+    constexpr int32_t kBits = 32;
+    const int32_t weapon = rtcw_lent_weapon(c.model);
+    if (weapon <= 0) continue;
     player.weapons[weapon / kBits] |= 1 << weapon % kBits;
-    player.ammo[gc::rtcw_sp_ammo_slot(weapon)] = std::max(rounds, 0);
+    player.ammo[gc::rtcw_sp_ammo_slot(weapon)] = std::max(c.rounds, 0);
     // The count takes its colour from how full a clip of that many would be.
-    player.ammo_clip[gc::rtcw_sp_clip_slot(weapon)] = std::max(rounds, 0);
-    if (gun != st.weapon) continue;
+    player.ammo_clip[gc::rtcw_sp_clip_slot(weapon)] = std::max(c.rounds, 0);
+    if (!c.in_hand) continue;
     player.weapon = weapon;
-    worn.rounds = rounds;
+    worn.rounds = c.rounds;
   }
   hud::rtcw_hud_watch(player, time, memory);
   memory.chosen = player.weapon;
@@ -110,6 +139,25 @@ void RtcwLentBar::step(const hud::Status& st, std::span<const std::string_view> 
     memory.centre_y = kLine;
   }
   begun_ = true;
+}
+
+hud::HudArt rtcw_beside_pictures(const ge::classic::content::SearchPath& files) {
+  hud::HudArt art = load_classic_pictures(files, false).hud;
+  // Quake II keeps its powers' pictures as files of their own.
+  constexpr std::pair<hud::Power, const char*> kFiles[] = {
+      {hud::Power::damage, "pics/p_quad.pcx"},
+      {hud::Power::shield, "pics/p_invulnerability.pcx"},
+      {hud::Power::suit, "pics/p_envirosuit.pcx"},
+  };
+  for (const auto& [power, file] : kFiles) {
+    ge::ui::Image& into = art.power[static_cast<size_t>(power)];
+    if (!into.empty()) continue;
+    if (auto read = ge::classic::content::open_picture(files, file)) {
+      into.width = read->width, into.height = read->height;
+      into.rgba = std::move(read->rgba);
+    }
+  }
+  return art;
 }
 
 void rtcw_lent_extras(const hud::Status& st, const hud::HudArt& pictures, bool match,

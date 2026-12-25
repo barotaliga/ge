@@ -1,235 +1,123 @@
 // Quake's and Quake II's monsters over the campaign's characters (rtcw_campaign_guest.hpp).
 //
-// ge:summary A guest monster's attacks wound up and let go, its flinches, deaths and frames
-// ge:keywords rtcw classic-remix sv_monsters guest attack windup blow leap flinch pose frame
+// ge:summary A guest monster's attacks taken and stepped, its flinches, deaths and frames
+// ge:keywords rtcw classic-remix sv_monsters guest attack step leap flinch pose frame
 // ge:skill classic shooter
 // ge:test tests/rtcw_campaign_guest_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 
 #include <algorithm>
-#include <array>
 #include <string>
 
-#include "gen3/angles.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "gen3/bot_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_guest_acts.hpp"
 
 namespace shooters_edge::server {
 
 namespace {
 
 using A = gc::RtcwCastAttribute;
-using Hit = gc::RtcwGuestHit;
 using Run = gc::RtcwGuestRun;
 
 constexpr int32_t kFrameMs = 100;  // both games move their monsters ten times a second
-constexpr float kTurn = ge::gen3::kTurn;
 
 RtcwGuestNow& now_of(const RtcwThinker& t) { return t.c.guests[t.at()]; }
 const gc::RtcwGuest& row_of(const RtcwThinker& t) { return gc::rtcw_guest(now_of(t).guest); }
-const gc::RtcwGuestAttack& attack_of(const RtcwThinker& t) {
-  return row_of(t).attacks[static_cast<size_t>(now_of(t).attack)];
-}
-const RtcwWatchBody& enemy_of(const RtcwThinker& t) {
-  return t.ear.bodies[static_cast<size_t>(t.mood().enemy)];
-}
-bool has_enemy(const RtcwThinker& t) {
+bool of_quake(const RtcwThinker& t) { return row_of(t).game == "q1"; }
+
+// It, and the enemy it has while he lives.
+RtcwGuestActor actor(const RtcwThinker& t) {
   const int32_t e = t.mood().enemy;
-  return e >= 0 && t.game.clients[static_cast<size_t>(e)].stats[gc::kRtcwStatHealth] > 0;
+  const bool has = e >= 0 && t.game.clients[static_cast<size_t>(e)].stats[gc::kRtcwStatHealth] > 0;
+  return {t.game, t.c, t.slot, has ? &t.ear.bodies[static_cast<size_t>(e)] : nullptr};
 }
 
-// The middle of the body it aims at.
-sh::Vec3f middle(const RtcwWatchBody& b) {
-  constexpr float kOfEyes = 0.4F;
-  return b.body.origin + sh::Vec3f{0, 0, b.body.view_height * kOfEyes};
-}
-
-sh::Vec3f eye_of(const RtcwThinker& t) {
-  return t.origin() + sh::Vec3f{0, 0, static_cast<float>(t.ps().view_height)};
-}
-
-void face_enemy(const RtcwThinker& t) {
-  if (t.mood().enemy >= 0) t.drive().ideal = ge::gen3::to_angles(middle(enemy_of(t)) - eye_of(t));
-}
-
-float turned_from(const RtcwThinker& t) {
-  float off = t.drive().ideal.y - t.drive().view.y;
-  while (off > kTurn / 2) off -= kTurn;
-  while (off < -kTurn / 2) off += kTurn;
-  return off < 0 ? -off : off;
-}
-
-bool clear_line(const RtcwThinker& t) {
-  if (t.game.space == nullptr) return true;
-  const RtcwTrace met = ge::gen3::space_trace(*t.game.space, t.game.ents.data(), eye_of(t), {}, {},
-                                              enemy_of(t).eye, t.slot, gc::rtcw_mask_shot(true));
-  return met.fraction >= 1 || met.entity == t.mood().enemy;
-}
-
-gc::RtcwGuestView view_of(const RtcwThinker& t) {
-  constexpr float kFaces = 45;
-  const RtcwWatchBody& he = enemy_of(t);
-  const sh::Vec3f to = he.body.origin - t.origin();
+gc::RtcwGuestView view_of(const RtcwGuestActor& who) {
   gc::RtcwGuestView v;
-  v.away = sh::length(to);
-  v.eyes = sh::length(he.eye - eye_of(t));
-  v.ground = sh::length({to.x, to.y, 0});
-  v.feet = t.origin().z + t.ps().mins[2];
-  v.top = t.origin().z + t.ps().maxs[2];
-  v.his_feet = he.body.origin.z + he.body.mins.z;
-  v.his_height = he.body.maxs.z - he.body.mins.z;
-  v.skill = t.game.skill;
-  v.clear = clear_line(t);
-  v.faces = turned_from(t) < kFaces;
-  v.ready = now_of(t).ready_at <= t.now();
+  v.away = who.to_enemy();
+  v.eyes = sh::length(who.enemy->eye - who.eye());
+  const float rise = who.enemy->body.origin.z - who.origin().z;
+  v.rise = rise < 0 ? -rise : rise;
+  v.ready = who.mine().attack_finished <= who.seconds();
   return v;
 }
 
-int32_t between(ge::core::Rng& dice, int32_t least, int32_t most) {
-  return most > least ? ge::core::int_in(dice, least, most) : least;
+bool quake_chooses(const RtcwGuestActor& who) {
+  if (!who.clear()) return false;
+  RtcwGuestNow& g = who.mine();
+  int32_t wait = -1;
+  const int32_t attack = gc::rtcw_quake_guest_picks(g.guest, view_of(who), who.c.rng, wait);
+  if (wait >= 0) g.attack_finished = who.seconds() + wait * 0.001;
+  if (attack >= 0) rtcw_quake_guest_begins(who, attack);
+  return attack >= 0;
 }
 
 void heard(RtcwGame& game, int32_t slot, std::string_view name) {
   if (!name.empty()) game.anims.sounds.push_back({slot, "sound/" + std::string(name)});
 }
 
-void loop_begins(const RtcwThinker& t, int32_t at, int32_t shots) {
-  RtcwGuestNow& g = now_of(t);
-  const gc::RtcwGuestAttack& a = attack_of(t);
-  g.loop_at = at;
-  g.shots = 0;
-  g.shots_all = shots > 0 ? shots : between(t.c.rng, a.shots_least, a.shots_most);
-  g.aimed = false;
+void plays(RtcwGuestNow& g, const Run& run, int32_t held, int32_t now) {
+  g.run_first = g.run_frame = run.first;
+  g.run_last = run.last;
+  g.held = held;
+  g.posed_at = now;
+}
+void stops(RtcwGuestNow& g) {
+  g.attack = -1;
+  g.leapt = false;
+  g.run_last = -1;
 }
 
-void begins(const RtcwThinker& t, int32_t attack) {
-  RtcwGuestNow& g = now_of(t);
-  g.attack = attack;
-  g.began_at = t.now();
-  g.loops = 0;
-  g.recovers_at = 0;
-  g.landed = g.leapt = false;
-  loop_begins(t, t.now() + attack_of(t).windup_ms, 0);
-  t.c.own_moves[t.at()] = RtcwOwnMove{};
-  t.fight().crouch_until = 0;
-  heard(t.game, t.slot, attack_of(t).cry);
-  rtcw_campaign_turn_to(t, RtcwCastFunc::kOwnMove);
-}
-
-void blow_falls(const RtcwThinker& t, const gc::RtcwGuestAttack& a) {
-  const RtcwWatchBody& he = enemy_of(t);
-  sh::Vec3f way = he.body.origin - t.origin();
-  if (sh::length(way) > gc::kRtcwGuestReach) return;
-  sh::normalize(way);
-  RtcwStrike s;
-  s.slot = t.slot;
-  s.target = t.mood().enemy;
-  s.damage = between(t.c.rng, a.least, a.most);
-  s.at = middle(he) - way * he.body.maxs.x;
-  s.normal = way * -1.0F;
-  s.way = way;
-  s.thrown = way * static_cast<float>(a.kick);
-  t.c.strikes.push_back(s);
-  now_of(t).landed = true;
-}
-
-void takes_off(const RtcwThinker& t, const gc::RtcwGuestAttack& a) {
-  sh::Vec3f way = enemy_of(t).body.origin - t.origin();
-  way.z = 0;
-  sh::normalize(way);
-  const sh::Vec3f thrown{way.x * a.charge.speed, way.y * a.charge.speed, a.lift};
-  std::copy_n(&thrown.x, 3, t.ps().velocity);
-  now_of(t).leapt = true;
-}
-
-// Where its shot goes: at him, or where he will be, as he was when it took aim.
-void takes_aim(const RtcwThinker& t, const gc::RtcwGuestAttack& a) {
-  RtcwGuestNow& g = now_of(t);
-  if (g.aimed) return;
-  g.aim = middle(enemy_of(t)) + enemy_of(t).velocity * a.lead_s;
-  g.aimed = true;
-}
-
-void lets_go(const RtcwThinker& t) {
-  RtcwGuestNow& g = now_of(t);
-  const gc::RtcwGuestAttack& a = attack_of(t);
-  heard(t.game, t.slot, a.shot);
-  switch (a.hit) {
-    case Hit::kBlow:
-      if (has_enemy(t)) blow_falls(t, a);
-      break;
-    case Hit::kLeap:
-      if (has_enemy(t)) takes_off(t, a);
-      break;
-    default:
-      if (t.mood().enemy >= 0) takes_aim(t, a);
-      if (g.aimed) t.c.guest_shots.push_back({t.slot, g.attack, g.aim});
-      break;
-  }
-  ++g.shots;
-  g.aimed = false;
+// The attack it has just taken, in frames: one of its runs.
+void poses(const RtcwGuestActor& who) {
+  const auto& [first, other] = who.attack().runs;
+  const bool turns = other.set() && ge::core::next(who.c.rng) < 0.5;
+  plays(who.mine(), turns ? other : first, who.attack().held, who.game.level_time);
 }
 
 // In the air: it hurts the one it runs into, once.
-void flies(const RtcwThinker& t, const gc::RtcwGuestAttack& a) {
-  constexpr int32_t kOffMs = 100, kMostMs = 3000;
+void flies(const RtcwThinker& t, const RtcwGuestActor& who) {
   constexpr float kTouch = 10;
-  RtcwGuestNow& g = now_of(t);
-  if (!g.landed && has_enemy(t)) {
-    const RtcwWatchBody& he = enemy_of(t);
-    const sh::Vec3f off = he.body.origin - t.origin();
-    const float across = he.body.maxs.x + t.ps().maxs[0] + kTouch;
-    const bool touches = std::max(std::max(off.x, -off.x), std::max(off.y, -off.y)) < across &&
-                         off.z + he.body.mins.z < t.ps().maxs[2] + kTouch &&
-                         off.z + he.body.maxs.z > t.ps().mins[2] - kTouch;
-    if (touches) {
-      RtcwStrike s;
-      s.slot = t.slot;
-      s.target = t.mood().enemy;
-      s.damage = between(t.c.rng, a.least, a.most);
-      s.way = off;
-      sh::normalize(s.way);
-      s.at = middle(he) - s.way * he.body.maxs.x;
-      s.normal = s.way * -1.0F;
-      t.c.strikes.push_back(s);
-      g.landed = true;
+  RtcwGuestNow& g = who.mine();
+  const gc::RtcwPlayerState& ps = t.ps();
+  const RtcwGuestLeap leap = of_quake(t) ? rtcw_quake_guest_leap(who) : rtcw_quake2_guest_leap(who);
+  if (!g.struck && who.enemy != nullptr && leap.hurts > 0) {
+    const RtcwSightBody& he = who.enemy->body;
+    const sh::Vec3f off = he.origin - t.origin();
+    const float across = he.maxs.x + ps.maxs[0] + kTouch;
+    if (std::max(std::max(off.x, -off.x), std::max(off.y, -off.y)) < across &&
+        off.z + he.mins.z < ps.maxs[2] + kTouch && off.z + he.maxs.z > ps.mins[2] - kTouch) {
+      sh::Vec3f way{ps.velocity[0], ps.velocity[1], ps.velocity[2]};
+      sh::normalize(way);
+      who.hurts(leap.hurts, way);
+      who.heard(leap.strikes);
+      g.struck = true;
     }
   }
-  const int32_t flown = t.now() - g.loop_at;
-  const bool down = flown > kOffMs && t.ps().ground_entity != gc::kRtcwEntityNone;
+  constexpr int32_t kOffMs = 100, kMostMs = 3000;
+  const int32_t flown = t.now() - g.thought_at;
+  const bool down = flown > kOffMs && ps.ground_entity != gc::kRtcwEntityNone;
   if (!down && flown < kMostMs) return;
+  who.heard(leap.lands);
   g.leapt = false;
-  g.recovers_at = t.now();
+  g.busy_until = who.seconds() + leap.rests;
+  if (!of_quake(t)) g.attack_finished = who.seconds();
 }
 
-void steps_closer(const RtcwThinker& t) {
-  constexpr float kNear = 52;
-  if (!has_enemy(t) || sh::length(enemy_of(t).body.origin - t.origin()) < kNear) return;
-  if (t.bots().lib != nullptr)
-    ge::gen3::bot_act(t.bots().lib->hands[t.at()], ge::gen3::botact::kForward);
-}
-
-// Its loop is over: round again, or done with it.
-void loop_ends(const RtcwThinker& t) {
-  RtcwGuestNow& g = now_of(t);
-  const gc::RtcwGuestAttack& a = attack_of(t);
-  const int32_t over = g.loop_at + a.loop_ms;
-  if (t.now() < over) return;
-  if (a.loop_ms > 0 && has_enemy(t) &&
-      gc::rtcw_guest_goes_on(g.guest, g.attack, g.loops, view_of(t), t.c.rng)) {
-    ++g.loops;
-    return loop_begins(t, over, a.again_shots);
-  }
-  g.recovers_at = t.now();
-}
-
-void is_over(const RtcwThinker& t) {
-  RtcwGuestNow& g = now_of(t);
-  const int32_t next = attack_of(t).follow;
-  g.attack = -1;
-  if (next >= 0 && g.landed && t.game.skill >= 1 && has_enemy(t)) return begins(t, next);
-  rtcw_campaign_fight_or_idle(t);
+// The move its attack asks of its legs, until the next tenth.
+void strides(const RtcwThinker& t, const RtcwGuestActor& who) {
+  constexpr float kNearEnough = 60;
+  const RtcwGuestNow& g = who.mine();
+  if (who.enemy == nullptr || t.bots().lib == nullptr || who.to_enemy() <= kNearEnough) return;
+  const float speed = of_quake(t) ? g.strides : g.attack < gc::kRtcwGuestBlows ? row_of(t).run : 0;
+  if (speed <= 0) return;
+  sh::Vec3f way = who.enemy->body.origin - t.origin();
+  way.z = 0;
+  sh::normalize(way);
+  t.think().pace = speed / row_of(t).run;
+  ge::gen3::bot_move(t.bots().lib->hands[t.at()], way, ge::gen3::kBotMostSpeed);
 }
 
 // The frame of `run` it is at `ms` in; past its end the last.
@@ -237,16 +125,19 @@ int32_t once(const Run& run, int32_t ms) {
   return run.first + std::clamp(ms / kFrameMs, 0, std::max(run.count() - 1, 0));
 }
 
-// Its frame in the attack under way: the run plays on through the wind-up, the loop holds one frame
-// or goes round its own, and what is left of the run ends with the recovery.
-int32_t attack_frame(const RtcwGuestNow& g, const gc::RtcwGuestAttack& a, int32_t now) {
-  if (g.recovers_at != 0) {
-    const int32_t left = g.recovers_at + a.recover_ms - now;
-    return std::clamp(a.run.last - left / kFrameMs, a.run.first, a.run.last);
+// The frame of the run it is in the middle of, a tenth of a second each: one is held while its
+// shots go, and it goes round again while its attack lasts.
+int32_t run_frame(RtcwGuestNow& g, int32_t now) {
+  const double s = now * 0.001;
+  for (; now - g.posed_at >= kFrameMs; g.posed_at += kFrameMs) {
+    if (g.run_frame == g.held && s < g.burst_until) continue;
+    if (++g.run_frame <= g.run_last) continue;
+    g.run_frame = g.attack >= 0 ? g.run_first : g.run_last;
+    if (g.attack >= 0) continue;
+    g.run_last = -1;
+    break;
   }
-  if (now < g.loop_at && g.loops == 0) return once(a.run, now - g.began_at);
-  if (a.held >= 0) return a.held;
-  return once(a.run, a.windup_ms + (now - g.loop_at));
+  return g.run_frame;
 }
 
 int32_t gait_frame(RtcwGuestNow& g, const gc::RtcwGuest& row, const gc::RtcwPlayerState& ps,
@@ -332,40 +223,48 @@ const gc::RtcwGuest* rtcw_campaign_guest(const RtcwCampaign& c, int32_t slot) {
 }
 
 bool rtcw_campaign_guest_attacks(const RtcwThinker& t) {
+  constexpr int32_t kNewlySeenMs = 1000;
   RtcwGuestNow& g = now_of(t);
   const RtcwMood& m = t.mood();
-  if (!has_enemy(t) || std::max(m.script_hold_fire_until, m.hold_fire_until) >= t.now())
+  const RtcwGuestActor who = actor(t);
+  if (who.enemy == nullptr || std::max(m.script_hold_fire_until, m.hold_fire_until) >= t.now())
     return false;
-  if (t.seen(m.enemy).direct_at == t.seen(m.enemy).direct_checked_at) face_enemy(t);
+  if (t.seen(m.enemy).direct_at == t.seen(m.enemy).direct_checked_at) who.turn_to_enemy();
   if (g.asked_at + kFrameMs > t.now()) return false;
+  // found just now: a second before its first shot, as in both games
+  if (g.asked_at + kNewlySeenMs < t.now())
+    g.attack_finished = std::max(g.attack_finished, who.seconds() + 1);
   g.asked_at = t.now();
-  int32_t wait = -1;
-  const int32_t attack = gc::rtcw_guest_picks(g.guest, view_of(t), t.c.rng, wait);
-  if (wait >= 0) g.ready_at = t.now() + wait;
-  if (attack < 0) return false;
-  begins(t, attack);
+  g.attack = -1;
+  g.leapt = g.struck = false;
+  if (!(of_quake(t) ? quake_chooses(who) : rtcw_quake2_guest_chooses(who))) return false;
+  poses(who);
+  g.thought_at = t.now();
+  t.c.own_moves[t.at()] = RtcwOwnMove{};
+  t.fight().crouch_until = 0;
+  rtcw_campaign_turn_to(t, RtcwCastFunc::kOwnMove);
   return true;
 }
 
 void rtcw_campaign_guest_goes_on(const RtcwThinker& t) {
   RtcwGuestNow& g = now_of(t);
   if (g.attack < 0) return rtcw_campaign_fight_or_idle(t);
-  const gc::RtcwGuestAttack& a = attack_of(t);
-  if (!g.leapt) face_enemy(t);
-  if (g.leapt) return flies(t, a);
-  if (g.recovers_at != 0) {
-    if (t.now() >= g.recovers_at + a.recover_ms) is_over(t);
-    return;
+  const RtcwGuestActor who = actor(t);
+  g.asked_at = t.now();
+  if (g.leapt) return flies(t, who);
+  if (t.now() >= g.thought_at + kFrameMs) {
+    g.thought_at = t.now();
+    const int32_t before = g.attack;
+    const bool quake = of_quake(t);
+    const bool lasts = quake ? rtcw_quake_guest_steps(who) : rtcw_quake2_guest_steps(who);
+    if (!lasts) {
+      g.attack = -1;
+      if (quake) g.run_last = -1;
+      return rtcw_campaign_fight_or_idle(t);
+    }
+    if (g.attack != before) poses(who);
   }
-  if (a.hit == Hit::kBlow) steps_closer(t);
-  while (g.shots < g.shots_all && g.recovers_at == 0) {
-    const int32_t due = g.loop_at + g.shots * a.every_ms;
-    if (a.early_ms > 0 && t.now() >= due - a.early_ms && t.mood().enemy >= 0) takes_aim(t, a);
-    if (t.now() < due) return;
-    lets_go(t);
-    if (g.leapt) return;
-  }
-  loop_ends(t);
+  strides(t, who);
 }
 
 void rtcw_campaign_guest_feels(const RtcwThinker& t, const RtcwHurt& hurt) {
@@ -376,26 +275,36 @@ void rtcw_campaign_guest_feels(const RtcwThinker& t, const RtcwHurt& hurt) {
   g.feels_at = t.now() + f.wait_ms;
   heard(t.game, t.slot, f.cry);
   if (!f.run.set() || g.leapt) return;
-  g.attack = -1;
-  g.flinched_at = t.now();
-  g.flinches_till = t.now() + f.held_ms;
-  g.flinch_first = f.run.first, g.flinch_last = f.run.last;
-  t.mood().pause_until = std::max(t.mood().pause_until, g.flinches_till);
+  stops(g);
+  plays(g, f.run, -1, t.now());
+  t.mood().pause_until = std::max(t.mood().pause_until, t.now() + f.held_ms);
 }
 
-void rtcw_campaign_guest_falls(RtcwGame& game, RtcwCampaign& c, int32_t slot, bool bursts) {
+void rtcw_campaign_guest_falls(RtcwGame& game, RtcwCampaign& c, int32_t slot, const RtcwFatal& hit,
+                               bool bursts) {
   RtcwGuestNow& g = c.guests[static_cast<size_t>(slot)];
   const gc::RtcwGuest& row = gc::rtcw_guest(g.guest);
-  g.attack = -1;
-  g.leapt = false;
-  g.flinches_till = 0;
-  if (bursts) return heard(game, slot, row.gibbed);
-  rtcw_campaign_guest_cries(game, slot, row.deaths);
+  const bool quake = row.game == "q1";
+  stops(g);
+  g.bursts = bursts;
+  if (bursts) {
+    g.fell_by = quake ? -hit.health : hit.take;
+    game.ents[static_cast<size_t>(slot)].s.frame = g.fell_by;
+    return heard(game, slot, row.gibbed);
+  }
   int32_t ways = 0;
   for (const Run& r : row.falls) ways += r.set() ? 1 : 0;
-  int32_t pick = ways > 1 ? ge::core::int_in(game.anims.rng, 0, ways - 1) : 0;
-  for (size_t i = 0; i < row.falls.size(); ++i)
-    if (row.falls[i].set() && pick-- == 0) g.falls = static_cast<int32_t>(i);
+  if (quake) {
+    rtcw_campaign_guest_cries(game, slot, row.deaths);
+    g.falls = ways > 1 ? ge::core::int_in(game.anims.rng, 0, ways - 1) : 0;
+  } else {
+    const RtcwGuestDeath death = rtcw_quake2_guest_death(row.name, hit.take, ways, game.anims.rng);
+    heard(game, slot, death.cry.empty() ? row.deaths[0] : death.cry);
+    g.falls = death.way;
+  }
+  // the first of its frames is new to it, whatever it showed before
+  g.run_first = row.falls[static_cast<size_t>(g.falls)].first;
+  g.run_frame = -1;
 }
 
 void rtcw_campaign_guest_cries(RtcwGame& game, int32_t slot,
@@ -417,17 +326,21 @@ void rtcw_campaign_guests_shown(RtcwGame& game, RtcwCampaign& c) {
     const gc::RtcwGuest& row = gc::rtcw_guest(g.guest);
     const RtcwLife& life = c.lives[at];
     gc::RtcwEntityState& s = game.ents[at].s;
-    const bool attacks = c.thinks[at].func == RtcwCastFunc::kOwnMove && g.attack >= 0;
-    if (!attacks && g.attack >= 0) g.attack = -1;  // it was called away
     s.model2 = g.guest;
-    if (life.down())
+    if (g.bursts) {
+      s.frame = g.fell_by;
+      continue;
+    }
+    if (life.down()) {
       s.frame = fallen_frame(g, row, life, now);
-    else if (now < g.flinches_till)
-      s.frame = once({g.flinch_first, g.flinch_last}, now - g.flinched_at);
-    else if (attacks)
-      s.frame = attack_frame(g, row.attacks[static_cast<size_t>(g.attack)], now);
-    else
-      s.frame = gait_frame(g, row, game.clients[at], now - game.previous_time);
+      if (row.game == "q1" || s.frame == g.run_frame) continue;
+      g.run_frame = s.frame;
+      rtcw_quake2_guest_dies({game, c, slot});
+      continue;
+    }
+    if (c.thinks[at].func != RtcwCastFunc::kOwnMove && g.attack >= 0) stops(g);  // called away
+    s.frame = g.run_last >= 0 ? run_frame(g, now)
+                              : gait_frame(g, row, game.clients[at], now - game.previous_time);
   }
 }
 

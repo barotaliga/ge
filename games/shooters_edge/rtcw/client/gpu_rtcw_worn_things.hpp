@@ -98,6 +98,9 @@ class RtcwWornThings {
   // among the level's `models`; null: not read, or the packs lack it.
   const RtcwWornModel* guest(int32_t guest) const;
   const RtcwWornModel* guest_shot(int32_t damage_flags) const;
+  const RtcwWornModel* guest_strand(int32_t guest) const;  // what its lightning is laid of
+  // One of the pieces it is blown into, by its place among the row's.
+  const RtcwWornModel* guest_piece(int32_t guest, int32_t piece) const;
   const std::map<std::pair<std::string, int>, RtcwWornModel>& guests() const { return guests_; }
   // The figure of that folder's name (`q1`, `male`, `sarge`); null when it was not read.
   const RtcwWornFigure* figure(std::string_view folder) const;
