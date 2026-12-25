@@ -247,7 +247,7 @@ inline void entity_delta(DemoMsg& m, uint64_t bits, DemoEntity& e, int ext, int*
   if ((bits & kAngle1) != 0) e.angles.x = angle8(m);
   if ((bits & kAngle2) != 0) e.angles.y = angle8(m);
   if ((bits & kAngle3) != 0) e.angles.z = angle8(m);
-  if ((bits & kOldOrigin) != 0) pos(m);
+  if ((bits & kOldOrigin) != 0) e.beam_end = pos(m);
   if ((bits & kSoundBit) != 0) {
     if (ext > 0) {  // the index in bits 0 to 13; a loop volume (bit 14), a loop attenuation (15)
       const int w = m.u16();

@@ -114,13 +114,15 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
     const char* model = block_value(b, "model");
     const int flags = static_cast<int>(number_of(b, "spawnflags", 0));
     if (cn == nullptr || model == nullptr || model[0] != '*' ||
-        std::strcmp(cn, "func_door_rotating") != 0 || (flags & kStartOpen) != 0 ||
-        (flags & (kAlongX | kAlongY)) == 0 || block_value(b, "targetname") == nullptr ||
-        world.count >= sh::kMaxSolids)
+        std::strcmp(cn, "func_door_rotating") != 0 || (flags & (kAlongX | kAlongY)) == 0 ||
+        block_value(b, "targetname") == nullptr || world.count >= sh::kMaxSolids)
       continue;
     const int m = std::atoi(model + 1), e = way_parts::edict_of(s, model);
     const ModelBox box = model_box(spec, m);
     if (e < 0 || m <= 0 || !box.ok) continue;
+    if (std::any_of(bridges.begin(), bridges.end(),
+                    [&](const NavBridge& br) { return br.ent == e; }))
+      continue;  // a flat plate that starts turned up: a bridge already
     float turn = number_of(b, "distance", 0);
     if (turn == 0) turn = 90;
     if ((flags & kReverse) != 0) turn = -turn;
@@ -130,6 +132,21 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
       return sh::turned_brushes_solid(*tracer, static_cast<uint32_t>(m), de.origin, box.mins,
                                       box.maxs, angles);
     };
+    // One that starts turned up and lies as the map drew it once it is used, no plate for the
+    // weight under its hinge (fact1's drawbridge over the lava, down for three seconds).
+    if ((flags & kStartOpen) != 0) {
+      const sh::Solid down = lying({0, 0, 0});
+      if (floor_spots(world, down, 1) < kFloorSpots) continue;
+      NavBridge br;
+      br.ent = e;
+      br.spawn = de.origin;
+      br.turns = br.ramp = br.lies = true;
+      br.spawn_angles = sh::length(de.angles) < 1 ? kTurnedDown : de.angles;
+      br.solid = world.count;
+      world.solids[world.count++] = down;
+      bridges.push_back(br);
+      continue;
+    }
     // One that rests as a ramp is walked on where it rests, and swings up off its way only while it
     // is used (train's ramp out of the hall by the pools, a button under it). Not one that swings
     // for good and lies as a ramp there too: that is where it is once he has been by (power2's,

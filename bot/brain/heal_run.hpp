@@ -16,7 +16,12 @@
 
 namespace ge::shooterbots {
 
-// The longest run a player of `strong` (his health and armour) makes for a box in a fight, s; 0
+// How strong he is as a fight wears him down, points of damage: his armour takes its share of each
+// hit and no more, so it is worth no more than his health lets it be; and with his health low he is
+// weak whatever he wears (boss2's hornet: 28 health under 154 armour, and dead a second later).
+float heal_strength(const Stats& st);
+
+// The longest run a player of `strong` (`heal_strength`) makes for a box in a fight, s; 0
 // when he is fit to fight on.
 double heal_run_most_s(float strong);
 

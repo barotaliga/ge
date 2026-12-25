@@ -36,12 +36,57 @@ float q2_shot_room(std::string_view model) {
   return model == "models/objects/laser/tris.md2" ? 40.f : 0.f;
 }
 
+// The barrel: 150 at its middle, half a point less a unit, as far as 190.
+float q2_burst_room(std::string_view model) {
+  return model == "models/objects/barrels/tris.md2" ? 190.f : 0.f;
+}
+
 // Quake II's roster: every kind that hunts (not a good guy, not a figure that only answers a
 // use) is one any weapon puts down.
 int q2_monster(std::string_view model) {
   for (const gc::roster::Kind& k : gc::roster::kKinds)
     if (!k.good && !k.prop && model == k.model) return 1;
   return 0;
+}
+
+// How far a Quake II player keeps from a monster: out of the reach of what claws, leaps or drains,
+// and far enough from a gun that its spread and its sweep miss him mostly (a tank's gun at fifty
+// units puts every round into him, at three hundred one in three).
+float q2_keep_off(std::string_view model) {
+  struct Reach {
+    std::string_view model;
+    float keep;
+  };
+  static constexpr Reach kReach[] = {
+      {"models/monsters/berserk/tris.md2", 160},    {"models/monsters/mutant/tris.md2", 250},
+      {"models/monsters/brain/tris.md2", 200},      {"models/monsters/parasite/tris.md2", 280},
+      {"models/monsters/gladiatr/tris.md2", 250},   {"models/monsters/infantry/tris.md2", 250},
+      {"models/monsters/gunner/tris.md2", 280},     {"models/monsters/tank/tris.md2", 380},
+      {"models/monsters/boss1/tris.md2", 450},      {"models/monsters/boss2/tris.md2", 450},
+      {"models/monsters/boss3/jorg/tris.md2", 450}, {"models/monsters/boss3/rider/tris.md2", 400},
+  };
+  for (const Reach& r : kReach)
+    if (model == r.model) return r.keep;
+  return 0;
+}
+
+// Quake II's bosses stand on their origin, a hundred units of them over it: rockets sent at the
+// origin of the hornet, in the air, went by under it.
+float q2_middle(std::string_view model) {
+  constexpr float kMans = 4;  // a man's middle over his origin
+  for (const gc::roster::Kind& k : gc::roster::kKinds)
+    if (model == k.model) return std::max(0.f, (k.mins.z + k.maxs.z) * 0.5f - kMans);
+  return 0;
+}
+
+// A tank's gun, swept across him for two seconds, and a super tank's are waited out behind a
+// corner: the frames they raise the arm and fire in.
+ge::shooterbots::FoeDance q2_dance(std::string_view model) {
+  if (model == "models/monsters/tank/tris.md2")
+    return {.bolt_reach = 1000, .wind_first = 168, .wind_last = 192, .bolt_s = 2.5};
+  if (model == "models/monsters/boss1/tris.md2")  // the super tank's, while it sees him
+    return {.bolt_reach = 1200, .wind_first = 0, .wind_last = 19, .bolt_s = 1.5};
+  return {};
 }
 
 // Its good guys: the prisoners.
@@ -178,7 +223,7 @@ struct Q2Use {
   int aim_slot;  // the aim trait it is held by (BotWeapon::aim_slot)
 };
 constexpr Q2Use kQ2Uses[] = {
-    {0, 1000, 0, 20, 1000, false, false, WeaponCurve::spiker, 0, 1, 0},        // blaster
+    {0, 1000, 0, 20, 1000, false, false, WeaponCurve::pistol, 0, 1, 0},        // blaster
     {1, 0, 0, 24, 1200, false, false, WeaponCurve::scatter, 30, 1.1f, 0},      // shotgun
     {2, 0, 0, 32, 350, false, false, WeaponCurve::double_, 45, 1.3f, 0},       // super shotgun
     {3, 0, 0, 20, 1500, true, false, WeaponCurve::hitscan, 40, 1.2f, 1},       // machinegun
@@ -208,7 +253,6 @@ void as_ours(Q2Use& u, float& refire, float& per_shot) {
   const gc::OwnArm* a = server::sq_own_arm(u.weapon);
   if (a == nullptr) return;
   u.speed = a->speed;
-  if (u.weapon == 0) u.curve = WeaponCurve::hitscan;  // our pistol's bullet is there at once
   refire = a->refire_s;
   per_shot = static_cast<float>(a->cost);
 }
@@ -230,6 +274,10 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
     out.weapons.back().aim_slot = u.aim_slot;
     // Its raising frames, the one that finds it up and the one that fires.
     out.weapons.back().raise_s = 0.1f * static_cast<float>(r.last_activate + 2);
+    if (static_cast<gc::Q2ArmId>(u.weapon) == gc::Q2ArmId::machinegun) {
+      out.weapons.back().climb = gc::kQ2MachineClimb;
+      out.weapons.back().climb_most = gc::kQ2MachineClimbMost;
+    }
   }
   out.rows = q2_rows(pack);  // its tables are pointed at them where it rests (q2_arsenal)
   BotArsenal& a = out.arsenal;
@@ -272,7 +320,11 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
   a.armour[2] = {0.8f, 100};
   a.monster = q2_monster;
   a.harmless = q2_harmless;
+  a.keep_off = q2_keep_off;
+  a.dance = q2_dance;
+  a.middle = q2_middle;
   a.shot_room = q2_shot_room;
+  a.burst_room = q2_burst_room;
   a.heard = &shooters_edge::profiles::kQ1Tables;  // as before the seam; its own words next
   a.fire_sounds = built_fire_sounds();
   a.maps = &built_map_book();  // other games' maps' rows, by name: none on Quake II's own

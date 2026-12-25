@@ -195,7 +195,6 @@ AbsBox abs_box(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& sp
 // A turning plate this thick or less is a bridge (base2's is 40 units), units.
 constexpr float kTurnPlate = 48;
 // The start of a turning bridge met already turned down: angles no edict has.
-constexpr sh::Vec3f kTurnedDown{1e9F, 1e9F, 1e9F};
 constexpr float kSlabThick = 128;  // a slab that slides shut into a bridge, at most this thick
 constexpr float kHoleDeep = 128;   // a fall this deep to no floor of the walk is into a hole, units
 
@@ -586,7 +585,7 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     br.turns = true;
     // On a map come back to it may lie turned down already (jail3's over the lava, its button
     // pressed on his first visit): moved, then, for no place it can stand is where it started.
-    br.spawn_angles = length(de.angles) < 1 ? kTurnedDown : de.angles;
+    br.spawn_angles = length(de.angles) < 1 ? map_nav_parts::kTurnedDown : de.angles;
     bridges.push_back(br);
   }
   // The walls a name switches on that start off and are plates: a floor where the map drew them,
@@ -1308,6 +1307,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   swim_set.down = down.get();
   out.swim_nav = sb::nav_add_swim(out.world, graph, out.wet, swim_set);
   out.floods = map_nav_parts::flood_nodes(s, spec, out.world, blocks, graph);
+  for (MapNav::Flood& pool : map_nav_parts::sinking_pools(s, spec, out.tracer.get(), blocks, graph))
+    out.hurt_boxes.push_back(pool.box), out.floods.push_back(std::move(pool));
   out.wet.resize(graph.nodes.size(), 1);   // every swim node is wet
   out.harm.resize(graph.nodes.size(), 0);  // and none harms
   sb::nav_add_lifted(graph);               // the platforms that come up through a floor or water
@@ -1657,6 +1658,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   // THE BRINK (shooterbots/brink.hpp): the harm kept on the graph, the walks along its lips marked.
   out.brink_links = sb::nav_mark_harm(graph, out.harm);
   graph.hurt_boxes = out.hurt_boxes;
+  graph.mild_beams = map_nav_parts::mild_beams(blocks);
   if (!graph.hurt_boxes.empty())
     graph.hurt_off = std::make_shared<std::vector<std::atomic<uint8_t>>>(graph.hurt_boxes.size());
   out.side_brink_links = sb::nav_mark_side_harm(graph, out.world);

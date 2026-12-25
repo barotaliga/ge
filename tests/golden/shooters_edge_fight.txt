@@ -1,2 +1,2 @@
 # games/bot/q1/runs/q1_fight_run.hpp: four fighters (expert, novice, expert, novice) on the baseline mod, seed 3, 3000 frames: the last frame's digest (tests/shooters_edge_fight_test.cpp)
-bc3056a31440f025
+f51bb611350cb8c8

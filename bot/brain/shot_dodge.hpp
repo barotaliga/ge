@@ -34,4 +34,13 @@ ShotPass shot_pass(ge::shooter::Vec3f at, ge::shooter::Vec3f v, ge::shooter::Vec
 // True when the keys are taken.
 bool shot_dodge(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
 
+// Whether `at` lies within `within` of the line a shot flies from `eye` through `target` and on.
+bool near_shot(ge::shooter::Vec3f eye, ge::shooter::Vec3f target, ge::shooter::Vec3f at,
+               float within);
+
+// Whether his shot at `target` would set off something he is stepping out of the blast of (a
+// barrel beside the monster): he holds it until he is out, as long as there is a way out.
+bool burst_on_line(const Fighter& f, const BotView& s, int me, double t, ge::shooter::Vec3f eye,
+                   ge::shooter::Vec3f target);
+
 }  // namespace ge::shooterbots

@@ -52,6 +52,7 @@ enum class WeaponCurve : uint8_t {
   hitscan,    // a gun that is as good at any range (the machine guns)
   rail,       // a slug: best far, still good near
   big_blast,  // a huge blast: only far from itself
+  pistol,     // the gun never lost: weaker than any other loaded, past a scatter gun's reach apart
   kept,       // carried, never fought with (a mine layer: its mines wait for anyone, him too)
 };
 
@@ -81,6 +82,10 @@ struct BotWeapon {
   // From coming to hand until it can fire, s (Quake II's hand raises it first, half a second); 0
   // fires on the command it is held.
   float raise_s = 0;
+  // How far it climbs for each round fired in a row, degrees, and for how many of them at most
+  // (Quake II's machinegun against monsters): pulled down again by who holds it.
+  float climb = 0;
+  int climb_most = 0;
 };
 
 struct BotArsenal;
@@ -108,9 +113,11 @@ struct FoeDance {
   float near = 0, far = 0;  // middle to middle, units; 0 neither
   bool leaps = false;
   // One whose bolt is over him as soon as it is thrown (a shambler): how far it strikes, and the
-  // frames it stands with its arms up in, the bolt's own among them.
+  // frames it stands with its arms up in, the bolt's own among them, and how long from the first of
+  // them until it is over (a tank's gun sweeps for longer than a bolt strikes).
   float bolt_reach = 0;
   int wind_first = 0, wind_last = -1;
+  double bolt_s = 1.0;
 };
 
 struct BotArsenal {
@@ -148,11 +155,17 @@ struct BotArsenal {
   // How a player keeps to a monster of a model in a fight (none: as to a player): the distance he
   // backs off to while it is nearer (one that bites or leaps: a dog, a fiend, a knight), units.
   float (*keep_off)(std::string_view model) = nullptr;
+  // How far over its origin the middle of a monster of a model is, units past a man's own (none:
+  // every one is a man's height about it): a boss that stands on its origin is aimed at its middle.
+  float (*middle)(std::string_view model) = nullptr;
   // The steps that beat a monster of a model's own attack (none: no monster has any).
   FoeDance (*dance)(std::string_view model) = nullptr;
   // How far from a man a shot in flight of a model must pass not to hurt him, units (a rocket's
   // blast, a bolt's own width); 0 no shot, or none worth a step. None: no shot is dodged.
   float (*shot_room)(std::string_view model) = nullptr;
+  // How far the blast of a thing that stands about on a map reaches once it is shot (a barrel, an
+  // exploding box), by its model, units; 0 what never bursts. None: nothing does.
+  float (*burst_room)(std::string_view model) = nullptr;
   // Whether a monster of a model is put down for good only by a blast (Quake's zombie: anything
   // less knocks it down to get up again); none: every monster falls to any weapon.
   bool (*blast_only)(std::string_view model) = nullptr;

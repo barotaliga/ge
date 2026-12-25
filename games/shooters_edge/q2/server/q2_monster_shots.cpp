@@ -169,7 +169,7 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
   if (!foe_alive(s, m.enemy)) return;
   Q2Entity& e = body(s, m);
   m.ideal_yaw = yaw_to(foe_at(s, m.enemy) - e.origin);
-  if (a.fire != Fire::sweep) e.angles.y = m.ideal_yaw;
+  if (a.fire != Fire::sweep && (!a.swung || n == 0)) e.angles.y = m.ideal_yaw;
   if (m.loops > 0 && a.again_loop > 0) n++;  // a later loop starts past the first shot
   // The barrels that fire together: two guns, a rack of rockets.
   const bool rack = a.fire == Fire::rockets && a.every > 0;  // on a loop: all at once
@@ -202,7 +202,14 @@ void shoot(Q2Server& s, Q2Monster& m, const Attack& a, int n) {
     case Fire::guns:
       for (int i = 0; i < barrels; i++) {
         const sh::Vec3f at = muzzle_of(s, m, a, n, i).from;
-        fire_bullet(s, m, a, at, aim(s, m, a, at));
+        sh::Vec3f to = aim_point(s, m, a, at);
+        if (a.swung) {  // his height, the swing's own way
+          const sh::Vec3f d = to - at;
+          const float level = sh::length(sh::Vec3f{d.x, d.y, 0});
+          to =
+              at + forward_of(e.angles.y + gc::roster::gun_swing(n)) * level + sh::Vec3f{0, 0, d.z};
+        }
+        fire_bullet(s, m, a, at, aim_at(s, a, at, to));
       }
       return;
     case Fire::drain: {  // a tongue that holds while the line is clear, within 256, ±30° of pitch
