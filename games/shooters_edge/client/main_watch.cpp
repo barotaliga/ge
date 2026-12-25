@@ -501,15 +501,20 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
       sn::remote_unanswered(remote), t, w, h,
       t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(), cross);
-  bool bars_drawn = own_bar == nullptr;  // the classic status bars, which the view stands over
+  // How far the view stands over the classic status bars: measured as they are drawn, as the chat
+  // lines draw the same layout again.
+  double over_bars = 0;
   if (own_bar == nullptr) {  // the HUD as on a map played here (scr_draw2d, scr_timegraph)
     playback.bar_bottom_px =
         cl::draw_status_2d(overlay, hud, hud_status, cl::hud_art_of(files, classic_art, free_art),
                            hud_look(), game_cvars.screen_2d, screen_graph, t, w, h);
+    over_bars = se::view_over_bars(hud, h);
     cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
   } else {
-    bars_drawn =
-        cl::draw_status_over(overlay, hud, own_bar->worn_over(), game_cvars.screen_2d, w, h);
+    if (cl::draw_status_over(overlay, hud, own_bar->worn_over(), game_cvars.screen_2d, w, h))
+      over_bars = se::view_over_bars(hud, h);
+    else
+      hud.layout.view_rise = 0;
     bar_chat_lines(*own_bar, hud_status);
   }
   cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
@@ -600,8 +605,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
               view_settings.classic ? cl::held_name(set.names, hand) : std::string_view());
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, bench_fx_state, bench_fx);
-  view.shift_y = bars_drawn ? se::view_over_bars(hud, h) : 0;  // the view over the classic bars
-  if (!bars_drawn) hud.layout.view_rise = 0;
+  view.shift_y = over_bars;  // the view over the classic bars
   auto* gun =
       (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0 ? nullptr : &hand;
   bench_fx.glass_guns = cl::glass_guns_now(r.late.glass_guns, world.get(), gun);
