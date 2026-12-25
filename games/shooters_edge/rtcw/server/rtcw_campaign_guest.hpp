@@ -1,0 +1,61 @@
+// QUAKE'S AND QUAKE II'S MONSTERS OVER THE CAMPAIGN'S CHARACTERS (the server's `sv_monsters`): how
+// a character that stands as a guest (rtcw_worn_casts.hpp has the monsters as rows) fights, feels,
+// falls and is shown.
+//
+// - **Its place** is the character's: its spawner, name, side, script and what it uses as it dies;
+//   it sees, hears, looks into noises, takes its orders and finds its way as every character does,
+//   in the character's box. So whatever a level waits for still happens.
+// - **It fights** by its own row: it goes straight for its enemy and asks itself ten times a second
+//   whether to attack. An attack (the character's own move, `RtcwCastFunc::kOwnMove`) winds up,
+//   lets its blows or shots go, goes round again or recovers. A blow becomes a strike; lines and
+//   missiles are left in `guest_shots` for rtcw_guest_shots.hpp. It takes no cover, throws no
+//   grenade and does not reload.
+// - **It feels** by its row's rule: a cry, and a flinch that stops it. It falls apart at its row's
+//   health. A guest of the zombie's falls and gets up as the zombie does.
+// - **It is shown** by two numbers in its entity: `model2` the guest and `frame` its model's frame,
+//   stepped ten times a second. The figure under it goes on playing, unseen, since scripts wait
+//   for its clips; what those clips sound is hushed. A script's own words are heard.
+//
+// ge:summary Quake's and Quake II's monsters fighting, feeling, falling and shown in the campaign
+// ge:keywords rtcw classic-remix cr_monsters sv_monsters guest own-move monster-attack flinch leap
+// ge:skill classic shooter
+// ge:test tests/rtcw_campaign_guest_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
+
+namespace shooters_edge::server {
+
+// The older game whose monsters a level takes in, of the setting's `wanted`: none on the maps whose
+// characters are all the story's (its scenes, and the two that end in a single great fight).
+std::string_view rtcw_guests_on(std::string_view map, std::string_view wanted);
+
+// The character `cast` becomes the guest that stands for it in `game`, if one does: its health,
+// speeds and temper. False when it stays itself.
+bool rtcw_campaign_takes_guest(RtcwCampaignCast& cast, std::string_view game);
+// It has joined: its slot starts as that guest, or as no one's.
+void rtcw_campaign_guest_joins(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast);
+
+// The guest in `slot`; null when what stands there is itself.
+const gc::RtcwGuest* rtcw_campaign_guest(const RtcwCampaign& c, int32_t slot);
+
+// Its enemy in sight, it faces him and may begin an attack: true when it does.
+bool rtcw_campaign_guest_attacks(const RtcwThinker& t);
+// One think of the attack under way.
+void rtcw_campaign_guest_goes_on(const RtcwThinker& t);
+
+void rtcw_campaign_guest_feels(const RtcwThinker& t, const RtcwHurt& hurt);
+// It has no health left: which of its deaths it dies.
+void rtcw_campaign_guest_falls(RtcwGame& game, RtcwCampaign& c, int32_t slot, bool bursts);
+// A cry of its own from the row's `names`: one of those there are.
+void rtcw_campaign_guest_cries(RtcwGame& game, int32_t slot,
+                               std::span<const std::string_view> names);
+
+// Each guest's model and frame, told in its entity.
+void rtcw_campaign_guests_shown(RtcwGame& game, RtcwCampaign& c);
+
+}  // namespace shooters_edge::server

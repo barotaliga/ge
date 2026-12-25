@@ -133,7 +133,8 @@ void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bo
       continue;
     const auto [was, fresh] = lines.shown.try_emplace(a.entity, a.shot_ms);
     if (!fresh && std::exchange(was->second, a.shot_ms) == a.shot_ms) continue;
-    lines.streaks.push_back({a.muzzle, end_of(a, {}, sweep), now_ms});  // it goes through bodies
+    lines.streaks.push_back(
+        {a.muzzle, end_of(a, {}, sweep), now_ms, false});  // it goes through bodies
   }
   lines.asked.clear();
   std::erase_if(lines.streaks, [now_ms](const auto& s) { return now_ms - s.made_ms >= kStreakMs; });
@@ -142,6 +143,19 @@ void step_rtcw_worn_lines(RtcwWornLines& lines, std::span<const RtcwSceneBox> bo
     float far = 0;
     for (size_t i = 0; i < 3; ++i) far += (s.to[i] - s.from[i]) * (s.to[i] - s.from[i]);
     RtcwRibbon& r = lines.ribbons.emplace_back();
+    if (s.bolt) {  // as bright as a beam for a moment, then nothing
+      constexpr int32_t kBoltMs = 150;
+      constexpr float kBoltWide = 16, kBoltPicture = 45;
+      if (now_ms - s.made_ms >= kBoltMs) {
+        lines.ribbons.pop_back();
+        continue;
+      }
+      r.look = RtcwRibbonLook::kBolt;
+      r.joints = {joint(s.from, now_ms, 1, kBoltWide, 0),
+                  joint(s.to, now_ms, 1, kBoltWide, std::sqrt(far) / kBoltPicture)};
+      for (RtcwRibbon::Joint& j : r.joints) j.faded = j.strength;
+      continue;
+    }
     r.look = RtcwRibbonLook::kRail;
     r.joints = {joint(s.from, s.made_ms, kStreakMs, kWide, 0),
                 joint(s.to, s.made_ms, kStreakMs, kWide, std::sqrt(far) / kPicture)};

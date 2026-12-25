@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
@@ -151,7 +152,8 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
 
 // The health the body is left with: only the venom gun takes one past the line where it comes
 // apart, and the giants never do.
-int32_t left_with(int32_t health, C who, const RtcwBlow& blow) {
+int32_t left_with(int32_t health, C who, const RtcwBlow& blow, bool guest) {
+  if (guest && who != C::kZombie) return std::max(health, -999);  // any blow, by its own rule
   const bool giant = who == C::kHeinrich || who == C::kHelga || gc::rtcw_sp_blade_proof(who);
   if (health > gc::kRtcwGibLine) return health;
   if (blow.cause != gc::kRtcwDeathVenom && !blow.blast && who != C::kZombie)
@@ -206,6 +208,7 @@ int32_t plates_of(C who) {
 // An armoured giant sheds its plates as its health goes, whichever they are, and with nearly all of
 // them gone a flame takes on it. A plate shed leaves one of two looks: the bits above say which.
 void shed_plates(RtcwGameRules& r, int32_t slot) {
+  if (rtcw_campaign_guest(r.campaign, slot) != nullptr) return;
   const int32_t plates = plates_of(character_of(r, slot));
   if (plates == 0) return;
   const gc::RtcwPlayerState& ps = state_of(r, slot);
@@ -241,6 +244,7 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   // picks how it stands.
   if (!cast && (ps.entity_flags & gc::kRtcwFlagViewingCamera) != 0) return 0;
   const C who = character_of(r, blow.target);
+  const bool guest = rtcw_campaign_guest(r.campaign, blow.target) != nullptr;
 
   int32_t damage = blow.damage;
   if (!cast) damage = gc::rtcw_sp_eased(damage, blow.cause, r.game.skill);
@@ -288,7 +292,9 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
     hit.head_guarded = (c->setup.flags & gc::kRtcwCastHeadshotProof) != 0;
   hit.bare_head = (ps.entity_flags & kRtcwFlagHatOff) != 0;
   int32_t take = damage - kept;
-  if (!dead && driven && gc::rtcw_sp_head_counts(hit) && finds_head(r, blow)) {
+  if (guest) {
+    // it has no head to find and no weak spot: a hit takes what it takes
+  } else if (!dead && driven && gc::rtcw_sp_head_counts(hit) && finds_head(r, blow)) {
     take = gc::rtcw_sp_head_take(hit, take);
     if (!by_cast && !hit.bare_head) gc::rtcw_add_event(ps, kRtcwSpEventHatOff, way_byte(blow.way));
     ps.entity_flags |= kRtcwFlagHatOff;
@@ -305,7 +311,7 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
 
   int32_t& health = ps.stats[gc::kRtcwStatHealth];
   const bool was_up = health > 0;
-  health = left_with(health - take, who, blow);
+  health = left_with(health - take, who, blow, guest);
   if (health > 0) {
     rtcw_campaign_hurt(r.game, r.campaign, told_of(r, blow, take));
     shed_plates(r, blow.target);

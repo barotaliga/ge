@@ -214,6 +214,19 @@ TEST(the_crosshair_opens_as_the_aim_strays) {
   CHECK(s.under().empty());
 }
 
+TEST(another_games_mark_stands_still_at_its_own_size) {
+  Seen s;
+  const hud::RtcwLentMark mark{.name = "lent", .w = 8, .h = 6};
+  s.in.mark = &mark;
+  s.ps.aim_spread = 255;
+  CHECK(s.under().size() == 1 && s.ops[0].name == "lent" && s.ops[0].square);
+  CHECK((s.ops[0].at == hud::RtcwRect{316, 237, 8, 6}));
+  s.in.on.crosshair_size *= 2;
+  CHECK((s.under().at(0).at == hud::RtcwRect{312, 234, 16, 12}));
+  s.ps.cursor_hint = int32_t(gc::RtcwHint::kFriend);
+  CHECK(s.under().at(0).name == "gfx/2d/friendlycross");
+}
+
 TEST(what_is_aimed_with_picks_the_mark) {
   Seen s;
   s.hold(gc::kRtcwWeaponKnife);
