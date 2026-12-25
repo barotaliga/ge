@@ -36,6 +36,7 @@
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_hand.hpp"
 #include "shooters_edge/q2/defs/q2_weapon_table.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 
@@ -142,7 +143,7 @@ bool sq_can_fire(const SqBody& body, int w);
 // nailgun, shotgun, axe; with Quake III Arena's, the newest it can fire (q2_arena_arms.hpp).
 int sq_best_weapon(const SqBody& body);
 
-enum class SqHandState : uint8_t { activating, ready, firing, dropping };
+using SqHandState = gc::Q2HandState;
 
 // The weapon in a player's hand and its view model's frame.
 struct SqHand {

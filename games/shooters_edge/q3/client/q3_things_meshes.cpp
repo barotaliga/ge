@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooter/body_boxes.hpp"
 #include "shooter/signs.hpp"
+#include "shooters_edge/client/item_motion.hpp"
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
 #include <bit>
@@ -371,9 +372,8 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   const bool health = kind.kind == gc::kQ3ItemHealth;
   // Another game's item turns as that game's do, or lies still, and never bobs.
   const bool own_motion = worn != nullptr && worn->own_motion;
-  const float own_turn = worn != nullptr && worn->turns
-                             ? float(scene.time_ms % 3600) * 0.1f  // 100 degrees a second
-                             : item.angles.y;
+  const float own_turn =
+      worn != nullptr && worn->turns ? item_turn(double(scene.time_ms) * 0.001) : item.angles.y;
   const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors({0,
                                                                    own_motion ? own_turn
                                                                    : health   ? clock.turn_fast
@@ -403,8 +403,8 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   on.lit_at = on.place.origin;
   on.material = material;
   if (worn != nullptr && worn->glows) {  // its light's pulse
-    const double wave = ge::core::libm::sin(7 * 0.001 * double(scene.time_ms));
-    const auto lit = uint8_t(std::lround(255 * (1 + 0.1 * wave) / 1.1));
+    const float gain = 1 + item_pulse(double(scene.time_ms) * 0.001);
+    const auto lit = uint8_t(std::lround(255 * gain / (1 + kItemPulse)));
     on.colour[0] = on.colour[1] = on.colour[2] = lit;
   }
   const auto first = uint32_t(list_.size());

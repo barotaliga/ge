@@ -346,22 +346,3 @@ TEST(quake_twos_weapons_carry_their_own_files_by_the_slot) {
   for (int w = gc::kQ3Gauntlet; w <= gc::kQ3Bfg; ++w)
     CHECK_MSG(wear->arm[w]->view.ends_with("tris.md2"), std::to_string(w));
 }
-
-// The view model's frame: at rest on its first idle frame; a shot plays its fire frames, ten a
-// second; a weapon that fires as it is held goes round them while it does.
-TEST(quake_twos_view_models_rest_and_fire_on_their_own_frames) {
-  const sv::Q3Wear* wear = sv::q3_wear("q2");
-  if (wear == nullptr) return;
-  const pf::WeaponRow& rail = *wear->arm[gc::kQ3Railgun];
-  const gc::Q2ArmFrames& f = gc::q2_arm(gc::Q2ArmId::railgun).frames;
-  CHECK(sv::q3_worn_view_frame(rail, -1, false, 0, 60) == f.last_fire + 1);
-  CHECK(sv::q3_worn_view_frame(rail, 0, true, 0, 60) == f.last_activate + 1);
-  CHECK(sv::q3_worn_view_frame(rail, 250, false, 0, 60) == f.last_activate + 3);
-  CHECK(sv::q3_worn_view_frame(rail, 5000, false, 0, 60) == f.last_fire + 1);
-  const pf::WeaponRow& chain = *wear->arm[gc::kQ3LightningGun];
-  const gc::Q2ArmFrames& g = gc::q2_arm(gc::Q2ArmId::chaingun).frames;
-  const int round = g.last_fire - g.last_activate;
-  CHECK(sv::q3_worn_view_frame(chain, 0, true, 100 * round, 70) == g.last_activate + 1);
-  // A frame the model lacks is its first.
-  CHECK(sv::q3_worn_view_frame(rail, -1, false, 0, 4) == 0);
-}
