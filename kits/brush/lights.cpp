@@ -163,13 +163,15 @@ std::vector<LightEntity> light_entities(const Map& map) {
     out.push_back(l);
   }
   // The pale ones of the flames burn as flames (lights.hpp).
-  const auto by_flame = [&out](const LightEntity& l) {
-    return l.flame || (l.spot && std::any_of(out.begin(), out.end(), [&l](const LightEntity& o) {
-                         double d2 = 0;
-                         for (int k = 0; k < 3; ++k)
-                           d2 += (o.pos[k] - l.pos[k]) * (o.pos[k] - l.pos[k]);
-                         return o.flame && d2 < kByFlameM * kByFlameM;
-                       }));
+  const auto lies_by = [](const LightEntity& l, const LightEntity& o) {
+    double d2 = 0;
+    for (int k = 0; k < 3; ++k) d2 += (o.pos[k] - l.pos[k]) * (o.pos[k] - l.pos[k]);
+    return d2 < kByFlameM * kByFlameM;
+  };
+  const auto by_flame = [&](const LightEntity& l) {
+    if (l.flame || !l.spot) return l.flame;
+    return std::any_of(out.begin(), out.end(),
+                       [&](const LightEntity& o) { return o.flame && lies_by(l, o); });
   };
   const double luma = 0.2126 * kFlame[0] + 0.7152 * kFlame[1] + 0.0722 * kFlame[2];
   for (LightEntity& l : out) {
