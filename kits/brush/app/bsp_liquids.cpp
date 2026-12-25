@@ -2,7 +2,7 @@
 //
 // ge:summary A classic map's water, lava and slime tops made bodies of our water and liquids
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
-// ge:keywords pool-site wind-exposure shelter still-pool eye_water_body pool_in_view mirror-pick
+// ge:keywords pool-site wind-exposure shelter still-pool eye_water_body mirror-pick
 // ge:skill brush water render
 #include "brush/app/bsp_liquids.hpp"
 #include "brush/srgb.hpp"
@@ -770,37 +770,6 @@ bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_pro
   for (const int n : past)
     if (n == 8) return false;
   return pool_in_set(map, pool, eye);
-}
-
-double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],
-                    const double eye[3]) {
-  constexpr int kSide = PoolSurface::kSide;
-  const auto& box = pool.box;
-  const double level = pool.level;
-  const double w = (box[2] - box[0]) / kSide, l = (box[3] - box[1]) / kSide;
-  const double part = w * l, dy = level - eye[1];
-  // Just off the surface on the eye's side, so the sight line ends in what the eye is in.
-  const double near = level + (dy < 0 ? 0.02 : -0.02);
-  const double from[3] = {eye[0] / kUnitM, eye[2] / kUnitM, eye[1] / kUnitM};
-  double seen = 0;
-  for (int j = 0; j < kSide; ++j) {
-    for (int i = 0; i < kSide; ++i) {
-      if (pool.wet[size_t(j) * kSide + size_t(i)] == 0) continue;
-      const double x = box[0] + (i + 0.5) * w, z = box[1] + (j + 0.5) * l;
-      const double p[3] = {x - eye[0], dy, z - eye[2]};
-      double clip[4];
-      for (int k = 0; k < 4; ++k)
-        clip[k] = view_proj[k] * p[0] + view_proj[4 + k] * p[1] + view_proj[8 + k] * p[2] +
-                  view_proj[12 + k];
-      if (clip[3] <= 0 || std::fabs(clip[0]) > clip[3] || std::fabs(clip[1]) > clip[3]) continue;
-      const double to[3] = {x / kUnitM, z / kUnitM, near / kUnitM};
-      if (!line_clear(map, from, to)) continue;
-      // The part's solid angle, held finite for the one the eye stands right over.
-      const double d2 = p[0] * p[0] + dy * dy + p[2] * p[2] + part;
-      seen += part * std::fabs(dy) / (d2 * std::sqrt(d2));
-    }
-  }
-  return seen;
 }
 
 }  // namespace ge::brush::app

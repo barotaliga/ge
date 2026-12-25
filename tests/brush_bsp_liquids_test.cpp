@@ -7,7 +7,7 @@
 // ge:summary Tests for the water body an eye is under: water's leaves only, never lava or slime
 // ge:keywords test brush bsp liquids eye_water_body under-water snell-window lava slime eye-in
 // ge:keywords air_tops lid_air mover_lids lava-air smoke-through-floor
-// ge:keywords pool_in_view mirror-pick move_liquids moving-pool func_water rising-lava
+// ge:keywords pool_may_show mirror-pick move_liquids moving-pool func_water rising-lava
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
@@ -93,27 +93,6 @@ TEST(a_map_with_many_pools_has_water_in_every_one) {
   piece.centre[0] = 8, piece.centre[1] = -13;
   s.liquids.assign(90, piece);
   CHECK(ba::liquid_world(s, ba::LiquidRows{}).world.bodies.size() == 90);
-}
-
-TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
-  // Niclas, 2026-12-21 (dm2): bright flat patches on the water below the red armour. The frame's
-  // one mirror went to the pool nearest the eye, which lay behind him past a wall.
-  ba::Scene s = fixture_scene();
-  const float p[3] = {320, -536, -16};
-  s.map.leaves[br::leaf_at(s.map, p)].contents = -3;
-  const float box[4] = {2, -19, 14, -8};
-  const auto seen = [&](double x, double y, double z, double heading, double pitch) {
-    ge::render::FrameView v;
-    v.eye[0] = x, v.eye[1] = y, v.eye[2] = z;
-    v.heading = heading, v.pitch = pitch;
-    const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
-    return ba::pool_in_view(s.map, ba::pool_surface(s.map, box, 0), m.view_proj.m, v.eye);
-  };
-  const double kUp = 1.2;  // m: an eye over the pit's rim
-  CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, -1.4) > 0.01, "looking down at the pool");
-  CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, 1.4) == 0, "looking up from over it");
-  // The same look from far past the room's walls: they stand between.
-  CHECK_MSG(seen(kEye[0], kUp + 40, kEye[2], 0, -1.4) == 0, "through the ceiling");
 }
 
 TEST(a_pool_past_the_views_side_or_out_of_the_visible_set_may_not_show) {

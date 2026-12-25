@@ -26,7 +26,7 @@
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
-// ge:keywords pool_in_view pool_may_show pool_surface pool_in_set mirror-pick
+// ge:keywords pool_may_show pool_surface pool_in_set mirror-pick
 // ge:skill brush water render
 #pragma once
 
@@ -259,10 +259,5 @@ bool pool_in_set(const Map& map, const PoolSurface& pool, const double eye[3]);
 // pool draws no mirror.
 bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_proj[16],
                    const double eye[3]);
-// How much of the view a pool fills (its solid angle, sr, about): each wet part of it counted
-// where `view_proj` (camera-relative metres to clip) shows it and no wall stands between it and
-// `eye` (m). 0: out of sight. Which pool a frame's one planar mirror is worth drawing for.
-double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],
-                    const double eye[3]);
 
 }  // namespace ge::brush::app

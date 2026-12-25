@@ -25,7 +25,8 @@
 //   the frame's own are, for whoever draws the sky there. Its picture is what the portal's
 //   surface shows.
 //
-// One body a frame: the one the eye is under, else the nearest seen from above. The passes are
+// One set (`BspViews`) a level of water: the caller asks render/water_views.hpp which levels show
+// this frame, up to `kWaterViewSets` of them, and keeps a set for each. All their passes are
 // "bsp.views", timed as one; the models (the players, the items) are not in them.
 //
 // ge:summary The map drawn again for its water: the planar mirror in a pool's plane, the view up
@@ -39,6 +40,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
@@ -65,8 +67,9 @@ struct BspView {
 
 struct BspViews {
   BspView mirror, up;
-  int body = -1;       // the water body they are of this frame; -1 none
-  bool below = false;  // the eye is under its level
+  uint32_t width = 0, height = 0;  // the render's they are read by (size_bsp_views)
+  int body = -1;                   // the water body they are of this frame; -1 none
+  bool below = false;              // the eye is under its level
   double level = 0;
   float up_shift[2] = {0, 0};  // m: the eye's plan place less the view up's (x, z)
 };
@@ -89,8 +92,10 @@ struct BspProbe {
 // The views' frame blocks and groups (beside the frame's own, over the same sky).
 void create_bsp_views(gpu::Device& device, BspViews& views, const wgpu::BindGroupLayout& layout,
                       const render::Sky& sky);
-// Their targets for a render of `width` x `height` (again when it changes).
-void create_bsp_view_targets(gpu::Device& device, BspViews& views, uint32_t width, uint32_t height);
+// For a render of `width` x `height` (again when it changes): the targets made for another size are
+// let go, and the first frame that draws into a view makes its own, so a set no water has asked for
+// takes no memory.
+void size_bsp_views(BspViews& views, uint32_t width, uint32_t height);
 // This frame's: the mirror in the plane y = `level` m of body `body` (-1: no view this frame), of
 // what lies under the plane when `below`, and then the view up too, from the point of the body's
 // top `box` (x0, z0, x1, z1, m) nearest the eye at `up_level` (m; the default: `level`); `main` the
@@ -99,9 +104,10 @@ void create_bsp_view_targets(gpu::Device& device, BspViews& views, uint32_t widt
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const render::FrameUniforms& main,
                        int body, double level, bool below, const float box[4],
                        double up_level = -1e300);
-// "bsp.views": the map into the views prepared (an empty row when none is).
-void encode_bsp_views(const BspDraw& draw, const BspViews& views, const gpu::PipelineSet& pipelines,
-                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+// "bsp.views": the map into the views prepared of every set (an empty row when none is).
+void encode_bsp_views(const BspDraw& draw, std::span<const BspViews> sets,
+                      const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
+                      wgpu::CommandEncoder& encoder);
 // The room's cube, its faces' blocks, groups and targets (once: the cube's size does not follow
 // the render's).
 void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe& probe,
