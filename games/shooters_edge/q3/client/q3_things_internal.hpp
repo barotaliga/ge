@@ -41,6 +41,7 @@
 #include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
 #include "shooters_edge/q3/client/q3_team_bases.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/client/q3_worn_effects.hpp"
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/client/q3_worn_things.hpp"
 #include "shooters_edge/q3/client/q3_wounds.hpp"
@@ -239,6 +240,8 @@ class Q3Things final : public WorldThings {
   bool fits(const Size& more) const;
   void light(const Vec3f& at, float reach, float r, float g, float b);
   void collect_lights(const Q3Scene& scene, std::span<const size_t> order);
+  // What another game's worn weapons light (q3_worn_effects.hpp), off the shared effects.
+  void collect_worn_lights(const FxFrame& fx);
   void add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig);
   // `fig` drawn as another game's figure (cr_player), its frame picked by its clips.
   void add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
@@ -302,6 +305,7 @@ class Q3Things final : public WorldThings {
   ba::MeshRoom room_;
 
   Q3EffectMeshes effects_;
+  Q3WornEffects worn_effects_;  // another game's weapons' own, in the classic picture
   Q3TeamBases bases_;
   Q3TeamArenaLooks looks_;
   ca::Q3MeshList list_;

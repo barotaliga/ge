@@ -72,6 +72,7 @@
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/speck_size.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "shooters_edge/client/world_extras.hpp"
@@ -795,24 +796,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // flies every game's specks at their own size: grown with depth, its sparks read as blobs.
     const bool classic_specks = lk == look::Look::classic;
     if (classic_specks) {
-      const double forward[3] = {std::sin(view.heading) * std::cos(view.pitch),
-                                 std::sin(view.pitch),
-                                 std::cos(view.heading) * std::cos(view.pitch)};
-      const bool soft = f.picture->software();
-      const double focal_px = 0.5 * f.h / std::tan(0.5 * view.fov_y);
-      const double gl_share = f.picture->q2fx.part_scale > 0 ? f.picture->q2fx.part_scale / 2 : 1;
-      for (gr::Particle& q : f.lit_births) {
-        if (q.grow > 0) continue;  // a puff of smoke keeps its own
-        double depth = 0;
-        for (int k = 0; k < 3; ++k) depth += (q.p[k] - view.eye[k]) * forward[k];
-        const double units = depth / ge::brush::kUnitM;
-        const double scale =
-            soft ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
-            : quake_specks
-                ? ge::classic::quake_gl_dot_scale(units)
-                : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
-        q.size *= static_cast<float>(scale);
-      }
+      const SpeckView sight{
+          .eye = {view.eye[0], view.eye[1], view.eye[2]},
+          .forward = {std::sin(view.heading) * std::cos(view.pitch), std::sin(view.pitch),
+                      std::cos(view.heading) * std::cos(view.pitch)},
+          .width_px = double(f.w),
+          .focal_px = 0.5 * f.h / std::tan(0.5 * view.fov_y),
+          .software = f.picture->software(),
+          .quake = quake_specks,
+          .gl_share = f.picture->q2fx.part_scale > 0 ? f.picture->q2fx.part_scale / 2 : 1};
+      size_classic_specks(f.lit_births, sight);
     }
     // Quake's specks opaque: the pool's square and sharp dot are drawn at 60 % of a speck.
     if (quake_specks)

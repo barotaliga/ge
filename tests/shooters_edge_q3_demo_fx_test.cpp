@@ -565,7 +565,7 @@ TEST(the_classic_look_draws_the_worn_weapons_effects_alone) {
   cl::FxFrame out;
   cl::demo_fx_scene(s, fx, nullptr, view, scene);
   cl::step_fx(scene, state, 1, 0.01, out);
-  CHECK(state.lit.size() == 1 && state.lit[0].map.x == 64.0f);
+  CHECK(state.lit.size() == 1 && state.lit[0].map_at.x == 64.0f);
   const size_t blast = out.births.size();
   CHECK(blast > 0);
   fx.effects = {own};

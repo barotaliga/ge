@@ -176,6 +176,7 @@ bool Q3Things::read(const ThingsRead& r) {
   }
   // With no figure read the items, the shots and the viewer's own weapon are drawn all the same.
   effects_.read(r);
+  worn_effects_.read(r, worn_);
   if (!lent_) {
     bases_.read(r);
     looks_.read(r);
@@ -197,6 +198,7 @@ bool Q3Things::read(const ThingsRead& r) {
   all += shot_size_.times(kShotRoom);
   all += prop_size_.times(kPropRoom);
   all += effects_.room();
+  all += worn_effects_.room();
   all += bases_.room();
   all += looks_.room();
   all += Size{2, uint32_t(4 * kMostWounds), uint32_t(6 * kMostWounds)};  // a hole and a stain each
@@ -250,6 +252,18 @@ void Q3Things::light(const Vec3f& at, float reach, float r, float g, float b) {
   l.colour[1] = g;
   l.colour[2] = b;
   lights_.push_back(l);
+}
+
+void Q3Things::collect_worn_lights(const FxFrame& fx) {
+  for (const effects::Light& l : fx.lights) {
+    // Its level is its reach's; how the reach lights the map is this renderer's own.
+    const double most = std::max({l.colour[0], l.colour[1], l.colour[2]});
+    if (!(most > 0)) continue;
+    const Vec3f at = {float(l.pos[0] / ge::brush::kUnitM), float(l.pos[2] / ge::brush::kUnitM),
+                      float(l.pos[1] / ge::brush::kUnitM)};
+    light(at, float(l.radius / ge::brush::kUnitM), float(l.colour[0] / most),
+          float(l.colour[1] / most), float(l.colour[2] / most));
+  }
 }
 
 // The frame's lights in the order its entities stand in: for each, the light the scene says it

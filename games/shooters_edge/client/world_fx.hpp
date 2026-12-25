@@ -726,6 +726,7 @@ struct FxFrame {
   // rest in `apart`, for a window that draws the flash as a frame round the view.
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;   // the entities with a model (world_models.hpp)
+  int effect_models = 0;        // the first of the effects' own models' numbers (kEffectModels)
   std::vector<SignDraw> signs;  // the pictures over players' heads (signs.hpp)
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
