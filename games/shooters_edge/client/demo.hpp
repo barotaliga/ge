@@ -74,6 +74,7 @@
 #include <vector>
 
 #include "server/sheet.hpp"
+#include "shooter/match_scan.hpp"
 #include "shooter/team_overlay.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/locs.hpp"
@@ -172,6 +173,9 @@ struct DemoEntity {
   // Drawn by the game's own scene (a Quake III item, bobbing and turning there): the shared models
   // leave it, though its model still names it to whoever reads the frame (the live map).
   bool own_drawn = false;
+  // What it is in flight, where the game's reader knows it with no model to tell it by (a Quake III
+  // Arena missile): the match scan follows it (demo_scan.hpp).
+  ge::shooter::Launch shot = ge::shooter::Launch::none;
   // Client: a player's visible weapon, an index into DemoState::vweps (0 none): his command's
   // impulse while the server offers the visible weapons (`*z_ext`), 0 for a gibbed one.
   int vwep = 0;
@@ -479,6 +483,9 @@ struct DemoState {
   // the eye still stands at the map's origin, outside the level, so the world is not drawn.
   // Set by the readers that know when the eye is placed; a format that never sets it never waits.
   bool eye_unset = false;
+  // Where the recording player stands, in a game that sends him no entity of his own (Quake III
+  // Arena): his place as sent, none of the view's dips and strides in it.
+  std::optional<sh::Vec3f> own_at;
   // Quake II: `frags` holds every player's (our server's message 115, or a multiview recording's
   // 125); else only the player's own frags stat is known.
   bool scores_told = false;

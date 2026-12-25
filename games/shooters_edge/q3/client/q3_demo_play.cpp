@@ -87,6 +87,7 @@ void read_snapshot(Demo& d, Play& p) {
   s.view_height = float(me.view_height);
   s.eye = {me.origin[0], me.origin[1], me.origin[2] + float(me.view_height)};
   s.eye_unset = false;
+  s.own_at = ge::shooter::Vec3f{me.origin[0], me.origin[1], me.origin[2]};
   s.angles = {me.view_angles[0], me.view_angles[1], me.view_angles[2]};
   s.velocity = {me.velocity[0], me.velocity[1], me.velocity[2]};
   s.velocity_read = true;
@@ -146,6 +147,7 @@ void read_snapshot(Demo& d, Play& p) {
   for (DemoEntity& e : s.entities) e.present = false;
   for (DemoEntity& e : s.players) e.present = false;
   std::array<bool, gc::kQ3MaxEntities> seen = {};
+  std::array<bool, kSlots> torn = {};  // gibbed this frame: the match scan's (demo_scan.hpp)
   const std::span<const gc::Q3Item> items = gc::q3_items(true);
   Q3Scene scene;
   scene.time_ms = snap.server_time;
@@ -228,6 +230,8 @@ void read_snapshot(Demo& d, Play& p) {
         told.at = at;
         take_notice(s, told);
       }
+      if (event == gc::kQ3EvGibPlayer && e.client >= 0 && size_t(e.client) < kSlots)
+        torn[size_t(e.client)] = true;
       if (event == gc::kQ3EvObituary) tell_death(s, p, me, e);
       // The player's own, at another player's hands, is kept for the board.
       if (event == gc::kQ3EvObituary && e.other_entity == me.client) {
@@ -287,6 +291,9 @@ void read_snapshot(Demo& d, Play& p) {
         break;
       case gc::kQ3KindMissile:
         if (x.loop == 0 && !worn_slot(e.weapon)) x.loop = hum_index(q3_missile_hum(e.weapon));
+        x.shot = e.weapon == gc::kQ3RocketLauncher    ? ge::shooter::Launch::rocket
+                 : e.weapon == gc::kQ3GrenadeLauncher ? ge::shooter::Launch::grenade
+                                                      : ge::shooter::Launch::none;
         [[fallthrough]];
       case gc::kQ3KindGrapple:
         x.present = true;
@@ -302,6 +309,7 @@ void read_snapshot(Demo& d, Play& p) {
         break;
     }
   }
+  for (size_t n = 0; n < torn.size() && n < s.players.size(); n++) s.players[n].gib = torn[n];
   for (size_t n = 0; n < seen.size(); n++)
     if (!seen[n]) p.event[n] = 0;
   // Who is firing now, for the next frame's shots (this frame's were heard against the last).

@@ -123,11 +123,14 @@ int64_t pak_number(const std::string& folded) {
   return n;
 }
 
-bool read_disk(const std::string& path, std::vector<uint8_t>* out, std::string* error) {
-  if (core::read_file(path, *out)) return true;
+bool unreadable(const std::string& path, std::string* error) {
   if (error)
     *error = "vfs: " + path + " cannot be read; next: check it exists, is readable and is whole";
   return false;
+}
+
+bool read_disk(const std::string& path, std::vector<uint8_t>* out, std::string* error) {
+  return core::read_file(path, *out) || unreadable(path, error);
 }
 
 // Every file under `dir` ('/' separated, relative) in name order; with `skip_archives`, not the
@@ -190,7 +193,7 @@ bool holds_own_map(const SearchPath& sp, const std::string& stem) {
   return false;
 }
 
-bool mount_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
+bool mount_archive(SearchPath* sp, const std::string& name, core::FileBytes bytes,
                    const std::string& game, std::string* error, int depth);
 
 constexpr int kInnerDepth = 4;  // archives inside archives are followed this deep, no deeper
@@ -229,8 +232,14 @@ void mount_inner(SearchPath& sp, uint32_t at, int depth) {
     return a.number != b.number ? a.number < b.number : lower(a.name) < lower(b.name);
   });
   for (const Inner& in : inner) {
-    std::vector<uint8_t> bytes;
-    if (!read(sp, FileRef{at, in.entry, in.size}, &bytes, nullptr)) continue;
+    // One stored as it is needs no copy: it is a run of the outer archive's bytes.
+    const FileRef file{at, in.entry, in.size};
+    core::FileBytes bytes = sp.sources[at].bytes.part(view(sp, file));
+    if (bytes.empty()) {
+      std::vector<uint8_t> own;
+      if (!read(sp, file, &own, nullptr)) continue;
+      bytes = core::FileBytes(std::move(own));
+    }
     // Read on its own first: a map's pack is told by what it holds, and a file that is no archive
     // must leave nothing behind.
     SearchPath alone;
@@ -245,7 +254,7 @@ void mount_inner(SearchPath& sp, uint32_t at, int depth) {
   }
 }
 
-bool mount_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
+bool mount_archive(SearchPath* sp, const std::string& name, core::FileBytes bytes,
                    const std::string& game, std::string* error, int depth) {
   Source s;
   s.path = name;
@@ -281,7 +290,19 @@ bool mount_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t>
 
 bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
                  const std::string& game, std::string* error) {
+  return mount_archive(sp, name, core::FileBytes(std::move(bytes)), game, error, 0);
+}
+
+bool add_archive(SearchPath* sp, const std::string& name, core::FileBytes bytes,
+                 const std::string& game, std::string* error) {
   return mount_archive(sp, name, std::move(bytes), game, error, 0);
+}
+
+bool add_archive_file(SearchPath* sp, const std::string& at, const std::string& game,
+                      std::string* error) {
+  core::FileBytes bytes;
+  if (!core::share_file(at, bytes)) return unreadable(at, error);
+  return mount_archive(sp, at, std::move(bytes), game, error, 0);
 }
 
 bool add_directory(SearchPath* sp, const std::string& dir, const std::string& game,
@@ -392,9 +413,7 @@ bool add_game(SearchPath* sp, const std::string& root, const std::string& game, 
       if (!add_directory(sp, at, game, error)) return false;
       continue;
     }
-    std::vector<uint8_t> bytes;
-    if (!read_disk(at, &bytes, error)) return false;
-    if (!add_archive(sp, at, std::move(bytes), game, error)) return false;
+    if (!add_archive_file(sp, at, game, error)) return false;
   }
   return layout.archives_over_loose || mount_loose();
 }
@@ -486,12 +505,10 @@ bool archive_has(const std::string& at, std::string_view path) {
     std::string why;
     return read_from_pack(at, path, nullptr, &why);
   }
-  // A zip: mounted from its bytes (rare in the games' base folders), then asked.
-  std::vector<uint8_t> bytes;
+  // A zip: mounted, then asked, so an archive inside it answers too.
   std::string why;
   SearchPath one;
-  return read_disk(at, &bytes, &why) && add_archive(&one, at, std::move(bytes), "", &why) &&
-         find(one, path) != nullptr;
+  return add_archive_file(&one, at, "", &why) && find(one, path) != nullptr;
 }
 
 bool game_has_file(const std::string& root, const std::string& game, std::string_view path,

@@ -30,6 +30,7 @@ namespace gr = ge::replay;
 namespace gu = ge::ui;
 // The keys by their USB HID scancode (the platform's key numbers).
 constexpr int kKeyJ = 13, kKeyK = 14, kKeyL = 15, kKeyN = 17, kKeyP = 19, kKeySpace = 44;
+constexpr uint16_t kKeyB = 5, kKeyR = 21, kKeyS = 22;
 constexpr int kKeyHome = 74, kKeyPageUp = 75, kKeyEnd = 77, kKeyPageDown = 78, kKeyRight = 79;
 constexpr int kKeyLeft = 80, kKeyDown = 81, kKeyUp = 82;
 
@@ -81,28 +82,7 @@ double step_speed(double now, int dir) {
   return kDemoSpeeds.front();
 }
 
-// Autotrack and the top fragger: the slot the view rides now, into `t`.
-void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
-
 // Autotrack and the top fragger: the slot the view rides.
-void watch_choices(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
-  follow(p, t, say);
-  if (p.overlays.settings.keys != 0 &&
-      p.keys_state == 0) {  // the keys read off the recording, once
-    std::shared_ptr<const DemoKeys> keys = t.start.keys;
-    if (keys == nullptr && t.start.state.format == DemoFormat::client) {
-      auto own = std::make_shared<DemoKeys>();
-      if (recording_keys(t.start.bytes, *own)) keys = own;
-    }
-    p.keys_read = keys;
-    p.keys_state = keys != nullptr ? 1 : -1;
-    if (keys == nullptr)
-      say.push_back(
-          "This recording keeps no player's keys: only a player's own recording and a "
-          "server's recording with sv_demo_inputs 1 have them.");
-  }
-}
-
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   const DemoState& s = t.demo.state;
   if ((p.autotrack == 0 && p.hightrack == 0) || s.format == DemoFormat::single) return;
@@ -122,6 +102,24 @@ void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
 }
 
 }  // namespace
+
+void playback_follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
+  if (!p.replays.away && !replay_on(p.replays)) follow(p, t, say);  // the replay's camera first
+  if (p.overlays.settings.keys != 0 &&
+      p.keys_state == 0) {  // the keys read off the recording, once
+    std::shared_ptr<const DemoKeys> keys = t.start.keys;
+    if (keys == nullptr && t.start.state.format == DemoFormat::client) {
+      auto own = std::make_shared<DemoKeys>();
+      if (recording_keys(t.start.bytes, *own)) keys = own;
+    }
+    p.keys_read = keys;
+    p.keys_state = keys != nullptr ? 1 : -1;
+    if (keys == nullptr)
+      say.push_back(
+          "This recording keeps no player's keys: only a player's own recording and a "
+          "server's recording with sv_demo_inputs 1 have them.");
+  }
+}
 
 int high_track_slot(const DemoState& s, int riding) {
   const auto playing = [&s](int i) {
@@ -149,7 +147,11 @@ float hud_inset(std::span<const ge::hud::Placed> placed, int height) {
 }
 
 double playback_fx_step(DemoPlayback& p, bool demo, double dt) {
-  const double step = p.held ? 0 : !demo ? dt : p.paused ? 0 : dt * p.speed * p.rate;
+  const double step = p.held                  ? 0
+                      : p.replays.played >= 0 ? p.replays.played
+                      : !demo                 ? dt
+                      : p.paused              ? 0
+                                              : dt * p.speed * p.rate;
   p.fx_t += step;
   return step;
 }
@@ -174,7 +176,8 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
   }
   {
     ge::console::CvarLayer engine(console.cvars(), kLayerEngine);
-    ge::replay::add_viewer_overlays(console, p.overlays);  // demo_clock, demo_keys
+    ge::replay::add_viewer_overlays(console, p.overlays);             // demo_clock, demo_keys
+    ge::replay::add_live_words(console, p.replays.view, p.overlays);  // demo_live, demo_replay...
   }
   add_video_cvars(console, &p.video);  // the engine's demo video (video.cfg)
   bind_xray_cvars(console, p.xray);    // players through walls while watching
@@ -366,18 +369,19 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.watched = nullptr;
   p.keys_state = 0;
   p.keys_read = nullptr;
+  replays_reset(p.replays);
   const bool ok = scan_demo(t.start, p.scan, error);
   if (!ok) p.scan = DemoScan{};
   return ok;
 }
 
-namespace {
-
 // The watched player's record moved on a frame, begun by the game whose recording it is.
-void watch_record(DemoPlayback& p, const Demo& d) {
+void playback_record(DemoPlayback& p, const Demo& d) {
   if (p.watched == nullptr) p.watched = demo_record_for(d);
   if (p.watched != nullptr) p.watched->frame(d);
 }
+
+namespace {
 
 // A series' next recording began (demo.hpp's DemoSeries): said, and its highlights found again.
 void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
@@ -395,42 +399,28 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
   p.watched = nullptr;
   p.keys_state = 0;
   p.keys_read = nullptr;
+  replays_reset(p.replays);
   std::string error;
   if (!scan_demo(t.start, p.scan, error)) p.scan = DemoScan{};
 }
 
 }  // namespace
 
-TimedemoStep live_step(DemoPlayback& p, Timedemo& t, double wall_dt_s, int zoom,
-                       std::vector<std::string>& say, std::string& error) {
-  t.smooth = p.lerp != 0;
-  t.lerp.curve = p.lerp >= 2;
-  zoom_third_person(p, zoom, wall_dt_s);
-  watch_choices(p, t, say);
-  const TimedemoStep step = playdemo_step(t, wall_dt_s, p.rate, error);
-  watch_record(p, t.demo);
-  return step;
-}
-
-TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
-                           double wall_dt_s, double now_s, std::vector<std::string>& say,
-                           std::string& error) {
-  t.smooth = p.lerp != 0;
-  t.lerp.curve = p.lerp >= 2;
-  t.snap_every_s = p.snap_every_s;
-  zoom_third_person(p, in.zoom, wall_dt_s);
+void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, double length,
+                       double now_s, bool live) {
   const float x = in.x, y = in.y;
   if (x != p.pointer_x || y != p.pointer_y) p.shown_until = now_s + kBarShowS;
   p.pointer_x = x;
   p.pointer_y = y;
-  const double length = length_of(p, t);
   const int bar = bar_mode(p);
   const bool bar_on = bar == 2 || (bar == 1 && (now_s <= p.shown_until || p.paused));
   if (bar_on || p.pointer.dragging) {
-    const gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
+    gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
+    if (live) gu::play_bar_add_live(l);
     const gu::PlayBarAct act = gu::play_bar_pointer(p.pointer, l, length, x, y, in.button);
     if (act == gu::PlayBarAct::toggle) p.paused = !p.paused;
     if (act == gu::PlayBarAct::seek) p.seek_ask = p.pointer.at_s;
+    if (act == gu::PlayBarAct::live) p.overlays.asks.live = true;
   } else {
     p.pointer.was_down = in.button;
   }
@@ -450,15 +440,31 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
   if (tap(kKeyPageUp) || tap(kKeyP)) p.jump_ask--;
   if (tap(kKeyHome)) p.seek_ask = 0;
   if (tap(kKeyEnd)) p.seek_ask = std::max(0.0, length - 1);
+  for (const uint16_t k : {kKeyS, kKeyR, kKeyB})
+    if (in.tapped(k) && gr::press_live_key(p.replays.view, p.overlays, live, k, length, now_s))
+      key = key || k == kKeyB;
   if (key) p.shown_until = now_s + kBarShowS;
+}
 
-  watch_choices(p, t, say);
+TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in, int w, int h,
+                           double wall_dt_s, double now_s, std::vector<std::string>& say,
+                           std::string& error) {
+  t.smooth = p.lerp != 0;
+  t.lerp.curve = p.lerp >= 2;
+  t.snap_every_s = p.snap_every_s;
+  zoom_third_person(p, in.zoom, wall_dt_s);
+  const double length = length_of(p, t);
+  playback_controls(p, in, w, h, length, now_s, false);
+
+  playback_follow(p, t, say);
   mark(p, t);
   // The match server's start marker read: the player's f_demomatchstart (a seek back reads the
   // recording again from its start, so only a count that grew runs it).
   if (t.demo.state.match_starts > p.match_starts && p.hooks != nullptr)
     hook_event(*p.hooks, "f_demomatchstart");
   p.match_starts = t.demo.state.match_starts;
+  if (const auto replayed = replay_recorded(p, t, wall_dt_s * p.rate, now_s, length, error))
+    return *replayed;
   // A skip and a jump become a seek from where the playhead stands.
   const double here = t.timeline.t;
   if ((p.share_ask >= 0 || p.share_skip_ask != 0) && p.scan.length_s <= 0) {
@@ -505,13 +511,13 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
     const TimedemoStep step = demo_seek(t, to, error);
     series_entry_begun(p, t, say);
     p.watched = nullptr;  // what a seek passed over is not known: gathered again from here
-    watch_record(p, t.demo);
+    playback_record(p, t.demo);
     if (t.demo.state.intermission && to > t.timeline.t + 0.5) p.paused = true;  // stopped at one
     return step;
   }
   const TimedemoStep step = playdemo_step(t, wall_dt_s, p.paused ? 0.0 : p.speed * p.rate, error);
   series_entry_begun(p, t, say);
-  watch_record(p, t.demo);
+  playback_record(p, t.demo);
   if (step != TimedemoStep::end || p.hold_end == 0) return step;
   if (!p.paused) p.shown_until = now_s + kBarShowS;  // held: the bar shows the way back
   p.paused = true;
@@ -604,6 +610,12 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
       top += cell;
     }
   }
+  {
+    const ge::hud::Frame frame = ge::hud::frame_for(w, h, hud::hud_style());
+    const float scale = static_cast<float>(h) / 720;
+    draw_replay_words(overlay, p.replays, t.demo.state.names, frame.safe.x + 8 * scale,
+                      frame.safe.y + 40 * scale, scale);
+  }
   const int bar = bar_mode(p);
   if (bar == 0) return;
   if (bar == 1 && now_s > p.shown_until && !p.paused && !p.pointer.dragging) return;
@@ -615,6 +627,7 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
   v.length_s = length_of(p, t);
   v.position_s = t.timeline.t;
   v.playing = !p.paused;
+  v.at_live = p.replays.live && p.replays.view.mode == gr::LiveMode::home;
   v.speed = p.speed;
   v.markers = p.markers;
   v.pointer_x = p.pointer_x;
@@ -625,7 +638,9 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
   v.title =
       (s.format == DemoFormat::single ? s.map : player_name(s.names, s.player) + "  ·  " + s.map) +
       "  ·  " + std::to_string(n) + (n == 1 ? " highlight" : " highlights");
-  gu::draw_play_bar(overlay, gu::play_bar_layout(w, h, p.bar_bottom_px), v);
+  gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
+  if (p.replays.live) gu::play_bar_add_live(l);
+  gu::draw_play_bar(overlay, l, v);
 }
 
 std::vector<std::string> highlight_lines(const DemoPlayback& p, bool all) {

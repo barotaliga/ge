@@ -11,8 +11,18 @@
 
 namespace ge::shooter {
 
-AutotrackPlanner::AutotrackPlanner(const AutotrackSettings& set, std::span<const MatchKill> kills)
-    : set_(set), scan_(kills) {
+AutotrackPlanner::AutotrackPlanner(const AutotrackSettings& set, std::span<const MatchKill> kills,
+                                   std::span<const ge::replay::Highlight> moments)
+    : set_(set) {
+  known(kills, moments);
+}
+
+void AutotrackPlanner::known(std::span<const MatchKill> kills,
+                             std::span<const ge::replay::Highlight> moments) {
+  scan_ = kills;
+  moments_ = moments;
+  for (auto& k : kills_) k.clear();
+  for (auto& d : deaths_) d.clear();
   // Each slot's enemy kills and deaths, in time order, off the scan.
   for (const MatchKill& k : kills) {
     if (k.victim >= 0 && k.victim < kMatchSlots)
@@ -47,6 +57,9 @@ void AutotrackPlanner::sample(double at, const std::array<TrackPlayer, kMatchSlo
     hot_[static_cast<size_t>(i)] =
         now[static_cast<size_t>(i)].kit + set_.streak_weight * streak + set_.recent_weight * recent;
   }
+  const ge::replay::TrackPull moment = ge::replay::track_pull(moments_, at, set_.lookahead_s);
+  if (moment.subject >= 0 && moment.subject < kMatchSlots)
+    hot_[static_cast<size_t>(moment.subject)] += set_.moment_weight * moment.pull;
   // The hottest alive, `skip` aside, within the locked team.
   const auto hottest = [&](int skip) {
     int best = -1;
@@ -90,8 +103,9 @@ void AutotrackPlanner::sample(double at, const std::array<TrackPlayer, kMatchSlo
   const char* took = now[static_cast<size_t>(c)].took;
   const bool burst = count_in(kills_[static_cast<size_t>(c)], at - set_.every_s, at) > 0 &&
                      count_in(kills_[static_cast<size_t>(c)], at - set_.window_s, at) >= 2;
-  if (took != nullptr || burst)
-    cut(c, took != nullptr ? took : "kills");
+  const bool pulled = c == moment.subject;
+  if (took != nullptr || burst || pulled)
+    cut(c, took != nullptr ? took : burst ? "kills" : "moment");
   else if (at - on_since_ >= set_.dwell_s)
     cut(c, "hotter");
 }
