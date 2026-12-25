@@ -673,6 +673,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   for (const RtcwSpEntity& e : r.level.entities)
     if (e.number >= 0 && e.number < r.entity_count) named[size_t(e.number)] = &e.pairs;
   rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
+  for (const RtcwDoorPart& p : r.door_parts.parts) r.game.sp[size_t(p.entity)].target_name = p.name;
   rtcw_door_noises_known(r);
   settle_doors(r);
   if (r.set.foreign) rtcw_foreign_finish(r);
