@@ -8,7 +8,7 @@
 //
 // ge:summary A brush map's living light: its field, lamps' styles, the lightmap as the mood
 // ge:keywords bsp brush living-light relight living_light map_mood lamp-style lightmap mood field
-// ge:keywords r_living lamp_levels
+// ge:keywords r_living lamp_levels aimed-light spot-beam ease_near_beams
 // ge:skill brush render
 // ge:test tests/brush_living_test.cpp
 #pragma once
@@ -65,6 +65,14 @@ relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain 
 inline constexpr double kHungPoolM = 4.0;
 relight::MoodSample mood_with_hung(relight::MoodSample mood, const MapScene& world,
                                    const bake::Bvh& tree, std::span<const bake::Light> hung);
+
+// AN AIMED LIGHT CLOSE BEFORE WHAT IT POINTS AT. A map's maker aims a strong light at a wall a step
+// away to wash it, and the lightmap's coarse grain and its limit made a soft patch of it. Lit by
+// the pixel the beam's edge is a hard ring, many times brighter than the room. Within kBeamNearM
+// the beam opens to all that is before the lamp, and it gives what it points at kBeamMost at most
+// (1 is a lightmap byte of 128); from there to kBeamFarM less and less of both.
+inline constexpr double kBeamNearM = 1.0, kBeamFarM = 2.5, kBeamMost = 1.0;
+void ease_near_beams(const bake::Bvh& tree, std::span<bake::Light> lights);
 
 // Where a map's field is kept between runs, so its lamps are asked once: `read` fills `bytes` with
 // what `write` last kept for a key, false when it holds none. Both are called on the caller's

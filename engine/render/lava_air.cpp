@@ -14,6 +14,7 @@
 #include "render/lava_air.wgsl.hpp"
 #include "render/lava_air_map.wgsl.hpp"
 #include "render/lava_air_up.wgsl.hpp"
+#include "render/lava_heat.hpp"
 
 namespace ge::render {
 
@@ -218,6 +219,35 @@ void set_air_tops(LavaAir& air, int index, int nx, int nz, std::span<const uint8
   p.tops_z = set ? nz : 0;
   p.tops.assign(tops.begin(), set ? tops.end() : tops.begin());
   p.tops_new = true;
+  p.heat_new = true;
+}
+
+bool prepare_heat_cover(gpu::Device& device, LavaAir& air, int index,
+                        const std::array<double, 4>& box) {
+  LavaAir::Pool& p = pool_of(air, index);
+  if (!p.heat_new) return false;
+  p.heat_new = false;
+  std::vector<uint8_t> cells;
+  if (p.tops_x > 0)
+    cells = heat_cover(p.tops_x, p.tops_z, (box[2] - box[0]) / p.tops_x,
+                       (box[3] - box[1]) / p.tops_z, p.tops);
+  const bool open = cells.empty();
+  if (open) cells = {0, 255};
+  const wgpu::Extent3D size{open ? 1 : static_cast<uint32_t>(p.tops_x),
+                            open ? 1 : static_cast<uint32_t>(p.tops_z), 1};
+  const bool other =
+      !p.heat || p.heat.GetWidth() != size.width || p.heat.GetHeight() != size.height;
+  if (other)
+    p.heat = make_texture(device, "lava.heat.cover", size.width, size.height, 1,
+                          wgpu::TextureFormat::RG8Unorm,
+                          wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+  wgpu::TexelCopyTextureInfo to{};
+  to.texture = p.heat;
+  wgpu::TexelCopyBufferLayout layout{};
+  layout.bytesPerRow = size.width * 2;
+  layout.rowsPerImage = size.height;
+  device.queue.WriteTexture(&to, cells.data(), cells.size(), &layout, &size);
+  return other;
 }
 
 void prepare_air_pool(gpu::Device& device, LavaAir& air, const Lava& lava, int index,

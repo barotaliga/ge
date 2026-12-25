@@ -40,6 +40,51 @@ void each_row(int h, F&& f) {
     for (size_t y = lo; y < hi; ++y) f(static_cast<int>(y));
   });
 }
+
+// Made things stand upright: a line that leans less than `lean` (a slope) is upright or level and
+// only read a little wrong, as beside a corner or a glow. Between that and half as much again it
+// is turned part of the way.
+void settle_upright(Flow& f, float lean) {
+  for (size_t i = 0; i < f.x.v.size(); ++i) {
+    float& x = f.x.v[i];
+    float& y = f.y.v[i];
+    float& less = std::fabs(x) < std::fabs(y) ? x : y;
+    const float more = std::fabs(x) < std::fabs(y) ? y : x;
+    less *= ramp(lean, 1.5f * lean, std::fabs(less / more));
+    const float n = std::sqrt(x * x + y * y);
+    x /= n, y /= n;
+  }
+}
+
+// Smoothing hardly moves the mean of a texel that lies on a line. Where the means do move, the line
+// was none: a bar's end, a corner or a lamp is being pulled into what lies beside it, and `now`
+// goes back to what was there `before`. A slanted line has stairs to lose, so its texels may move
+// more.
+void keep_true(const LabPlanes& before, LabPlanes& now, const Flow& f, int scale,
+               const Redraw& how) {
+  const Plane* was[] = {&before.l, &before.a, &before.b};
+  Plane* is[] = {&now.l, &now.a, &now.b};
+  Plane slant(f.x.w, f.x.h);
+  for (size_t i = 0; i < slant.v.size(); ++i) slant.v[i] = 2 * std::fabs(f.x.v[i] * f.y.v[i]);
+  slant = shrunk(slant, scale);
+  Plane far(slant.w, slant.h);
+  for (int c = 0; c < 3; ++c) {
+    Plane d = *is[c];
+    for (size_t i = 0; i < d.v.size(); ++i) d.v[i] -= was[c]->v[i];
+    // A little wider than a texel: a dither smoothed away moves neighbours opposite ways.
+    d = blurred(shrunk(d, scale), 0.45f);
+    const float weight = c == 0 ? 1.0f : 4.0f;
+    for (size_t i = 0; i < d.v.size(); ++i) far.v[i] += weight * d.v[i] * d.v[i];
+  }
+  for (size_t i = 0; i < far.v.size(); ++i) {
+    const float off = how.off * mix(1.0f, how.stairs, ramp(0.3f, 0.8f, slant.v[i]));
+    far.v[i] = ramp(off, 3 * off, std::sqrt(far.v[i]));
+  }
+  const Plane back = grown(far, scale);
+  for (int c = 0; c < 3; ++c)
+    for (size_t i = 0; i < back.v.size(); ++i)
+      is[c]->v[i] = mix(is[c]->v[i], was[c]->v[i], back.v[i]);
+}
 }  // namespace
 
 Flow flow_of(const LabPlanes& p, float near, float scale) {
@@ -99,8 +144,10 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
   const float k = static_cast<float>(scale);
   const float low = how.least, high = 2.6f * low;
   Plane* planes[] = {&p.l, &p.a, &p.b};
+  const LabPlanes first = p;
   for (int pass = 0; pass < how.passes; ++pass) {
-    const Flow f = flow_of(p, how.near * k, k);
+    Flow f = flow_of(p, how.near * k, k);
+    settle_upright(f, how.lean);
     const Plane line = lines_of(p, scale);
     LabPlanes out = p;
     Plane* to[] = {&out.l, &out.a, &out.b};
@@ -151,6 +198,7 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
         for (int c = 0; c < 3; ++c) to[c]->v[i] = mix(planes[c]->v[i], sum[c] / n, taken);
       }
     });
+    keep_true(first, out, f, scale, how);
     p = std::move(out);
     // The shock: every pixel goes to the brighter or the darker side of its edge, a pixel a step.
     const Plane soft = blurred(p.l, how.edge * k);

@@ -18,12 +18,14 @@
 
 namespace ge::blueprint {
 namespace {
-constexpr float kHold = 0.6f;    // texels: colour is held to the source over about this much
-constexpr float kLoose = 0.7f;   // texels: how far the drawing is softened where it is grain
-constexpr float kCrisp = 1.2f;   // how far a soft edge is pulled apart, against the mean around it
-constexpr float kNear = 0.6f;    // texels: that mean
-constexpr float kFine = 1.2f;    // the grain finer than a texel, against the grain at a texel
-constexpr float kRelief = 1.4f;  // the reader draws a bump it is unsure of flatter than it is
+constexpr float kHold = 0.6f;     // texels: colour is held to the source over about this much
+constexpr float kStray = 0.025f;  // a colour: a texel's miss below this is dither or grain
+constexpr int kPlaced = 3;        // times a texel that strays further is pulled back
+constexpr float kLoose = 0.7f;    // texels: how far the drawing is softened where it is grain
+constexpr float kCrisp = 1.2f;    // how far a soft edge is pulled apart, against the mean around it
+constexpr float kNear = 0.6f;     // texels: that mean
+constexpr float kFine = 1.2f;     // the grain finer than a texel, against the grain at a texel
+constexpr float kRelief = 1.4f;   // the reader draws a bump it is unsure of flatter than it is
 
 LabPlanes less(const LabPlanes& source, const LabPlanes& drawing, int scale) {
   LabPlanes out(source.l.w, source.l.h);
@@ -33,37 +35,89 @@ LabPlanes less(const LabPlanes& source, const LabPlanes& drawing, int scale) {
   return out;
 }
 
+// A texel far off its source is no dither and no grain: an edge is drawn beside its place, or a
+// lamp has lost its colour. Those alone are pulled back a texel at a time.
+void place(LabPlanes& drawing, const LabPlanes& source, int scale) {
+  LabPlanes miss = less(source, drawing, scale);
+  for (size_t i = 0; i < miss.l.v.size(); ++i) {
+    const Lab m = miss.get(i);
+    miss.set(i, m * ramp(kStray, 3 * kStray, std::sqrt(m.l * m.l + 4 * (m.a * m.a + m.b * m.b))));
+  }
+  Plane* to[] = {&drawing.l, &drawing.a, &drawing.b};
+  const Plane* from[] = {&miss.l, &miss.a, &miss.b};
+  for (int c = 0; c < 3; ++c) {
+    const Plane back = grown(*from[c], scale);
+    for (size_t i = 0; i < back.v.size(); ++i) to[c]->v[i] += back.v[i];
+  }
+}
+
+// Beside a line, what the drawing leaves of its source far above the grain around it is the edge's
+// own miss. Broken into flakes it would hang there as chips of a colour nobody painted.
+void hush(Ground& g, const Plane& line, int scale) {
+  const Plane on = shrunk(line, scale);
+  for (size_t i = 0; i < on.v.size(); ++i) {
+    const Lab c = g.grain.get(i);
+    const float size = std::sqrt(dot(c, c)), most = 1.5f * g.noise.v[i] + 0.004f;
+    if (size > most) g.grain.set(i, c * mix(1.0f, most / size, on.v[i]));
+  }
+}
+
+// The least and the greatest of the 3 x 3 source texels round each, drawn as large as the picture.
+struct Span {
+  Plane low, high;
+};
+Span span_of(const Plane& source) {
+  Span s{Plane(source.w, source.h), Plane(source.w, source.h)};
+  for (int y = 0; y < source.h; ++y)
+    for (int x = 0; x < source.w; ++x) {
+      float a = 1e9f, b = -1e9f;
+      for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i) {
+          const float v = source.wrapped(x + i, y + j);
+          a = std::min(a, v), b = std::max(b, v);
+        }
+      s.low.at(x, y) = a, s.high.at(x, y) = b;
+    }
+  return s;
+}
+
 // What the reader left soft, pulled apart: each point away from the mean around it, and no further
 // than the source's own texels go, so nothing rings.
 void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) {
   Plane* to[] = {&p.l, &p.a, &p.b};
   const Plane* from[] = {&source.l, &source.a, &source.b};
-  const int sw = source.l.w, sh = source.l.h;
   Plane edge;  // 0 where the light only turns, as round a pipe: shading stays soft
   for (int c = 0; c < 3; ++c) {
-    Plane low(sw, sh), high(sw, sh);
-    for (int y = 0; y < sh; ++y)
-      for (int x = 0; x < sw; ++x) {
-        float a = 1e9f, b = -1e9f;
-        for (int j = -1; j <= 1; ++j)
-          for (int i = -1; i <= 1; ++i) {
-            const float v = from[c]->wrapped(x + i, y + j);
-            a = std::min(a, v), b = std::max(b, v);
-          }
-        low.at(x, y) = a, high.at(x, y) = b;
-      }
+    const Span s = span_of(*from[c]);
     if (c == 0) {
-      edge = high;
+      edge = s.high;
       for (size_t i = 0; i < edge.v.size(); ++i)
-        edge.v[i] = ramp(0.05f, 0.2f, high.v[i] - low.v[i]);
+        edge.v[i] = ramp(0.05f, 0.2f, s.high.v[i] - s.low.v[i]);
       edge = grown(edge, scale);
     }
-    const Plane lo = grown(low, scale), hi = grown(high, scale),
+    const Plane lo = grown(s.low, scale), hi = grown(s.high, scale),
                 soft = blurred(*to[c], kNear * static_cast<float>(scale));
     for (size_t i = 0; i < soft.v.size(); ++i) {
       const float v = to[c]->v[i];
       to[c]->v[i] = std::clamp(v + kCrisp * edge.v[i] * (0.4f + 0.6f * line.v[i]) * (v - soft.v[i]),
                                std::min(v, lo.v[i]), std::max(v, hi.v[i]));
+    }
+  }
+}
+
+// The marks laid on the drawing. A flake takes its texel's miss with it, and beside a lamp that is
+// the lamp's own hue turned round: so no mark is of a hue the source has nowhere near it.
+void lay(LabPlanes& drawing, const LabPlanes& marks, const LabPlanes& source, int scale) {
+  for (size_t i = 0; i < drawing.l.v.size(); ++i) drawing.l.v[i] += marks.l.v[i];
+  Plane* to[] = {&drawing.a, &drawing.b};
+  const Plane* add[] = {&marks.a, &marks.b};
+  const Plane* from[] = {&source.a, &source.b};
+  for (int c = 0; c < 2; ++c) {
+    const Span s = span_of(*from[c]);
+    const Plane lo = grown(s.low, scale), hi = grown(s.high, scale);
+    for (size_t i = 0; i < lo.v.size(); ++i) {
+      float& v = to[c]->v[i];
+      v = std::clamp(v + add[c]->v[i], std::min(v, lo.v[i]), std::max(v, hi.v[i]));
     }
   }
 }
@@ -87,6 +141,7 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
       for (size_t i = 0; i < back.v.size(); ++i) drawn[c]->v[i] += back.v[i];
     }
   }
+  for (int k = 0; k < kPlaced; ++k) place(ground.drawing, given, work);
   Plane line = lines_of(ground.drawing, work);
   {
     Plane drawn_on(m.w, m.h);
@@ -101,6 +156,7 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   }
   ground.grain = less(undithered(given), ground.drawing, work);
   ground.noise = grain_size(ground.grain);
+  hush(ground, line, work);
   for (float& v : ground.noise.v) v *= o.drawn ? 0.0f : kFine;
   if (o.drawn) ground.grain = LabPlanes(m.w, m.h);
   // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
@@ -134,7 +190,7 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
       const float k = 1 / mix(1.0f, std::clamp(light.v[i], 0.45f, 1.6f), o.delight);
       g.colour.set(i, g.colour.get(i) * k);
     }
-  for (size_t i = 0; i < count; ++i) g.colour.set(i, g.colour.get(i) + marks.colour.get(i));
+  lay(g.colour, marks.colour, given, o.scale);
   // Marks lit from above, as the painter lit the rest: bright on the side to the lamp.
   const float k = static_cast<float>(o.scale);
   for (int y = 0; y < g.h; ++y)
