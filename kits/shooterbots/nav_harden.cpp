@@ -60,6 +60,16 @@ bool lip_landing(const MoveWorld& world, Vec3f to, Vec3f dir) {
   return falls(0, kLipAside) || falls(0, -kLipAside) || falls(kLipAside, 0);
 }
 
+// A step onto a moving platform over its very corner: from a place beside it both ways, where the
+// box has the platform under it only by the units it is off, with the drop on the other side
+// (boss1's ferry over the lava: from beside its end he braked and turned there, and walked off).
+// Squarely on, where such a place is, is better by the jumps' own risk.
+bool over_corner(const NavMover& m, size_t stop, Vec3f from) {
+  const Vec3f d = m.stops[stop] - m.rest;
+  const Vec3f lo = m.absmin + d, hi = m.absmax + d;
+  return (from.x < lo.x || from.x > hi.x) && (from.y < lo.y || from.y > hi.y);
+}
+
 }  // namespace
 
 NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& move, NavGraph& g,
@@ -153,6 +163,12 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
         l.time_s += risk_s;
         if (lip_landing(world, to, dir)) l.time_s += kLipRisk * risk_s;
       }
+      if (l.kind == NavKind::walk && l.mover >= 0 && l.stop >= 0 && harm_beside(n.origin) > 0)
+        for (const NavMover& m : movers)
+          if (m.ent == l.mover && moving_platform(m) &&
+              static_cast<size_t>(l.stop) < m.stops.size() &&
+              over_corner(m, static_cast<size_t>(l.stop), n.origin))
+            l.time_s += risk_s;
       links.push_back(l);
     }
     n.first_link = first;

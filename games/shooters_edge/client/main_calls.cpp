@@ -374,6 +374,7 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
     con_view.set_full(false);
   cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo
   cl::tv_watch_stop(tv_watch);
+  cl::replays_reset(playback.replays);
   const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
                             ", drawn offscreen, shown at 30 Hz, vid_classic " +
                             (picture.classic ? "1" : "0") + ", " + device->report.name + " on " +

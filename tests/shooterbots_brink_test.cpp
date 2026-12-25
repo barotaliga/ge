@@ -616,6 +616,35 @@ TEST(on_a_ramp_over_lava_with_no_key_held_he_walks_up_it) {
   CHECK(!sb::ramp_held(b.sv, g, 1, {-40, 0, 24}, c) && c.forward == 0);  // level floor
 }
 
+// boss1's ferry over its lava: boarded from diagonally beside its corner he slid off it.
+TEST(a_step_onto_a_ferry_past_its_corner_costs_more_than_one_onto_its_side) {
+  Bench b;
+  pit(b);
+  const auto price = [&](sh::Vec3f from, uint8_t harm) {
+    sb::NavGraph g = graph({from, {32, 0, -104}, {64, 0, 24}}, {{0, 2}});
+    g.links[0].mover = 40;
+    g.links[0].stop = 0;
+    sb::NavMover ferry;
+    ferry.ent = 40;
+    const sh::BrushModel car{};
+    ferry.model = &car;
+    ferry.rest = {0, 0, 0};
+    ferry.absmin = {32, -32, -16};
+    ferry.absmax = {96, 32, 0};
+    ferry.stops = {{0, 0, 0}, {300, 0, 0}};
+    ferry.stop_wait_s = {1, 1};
+    sh::MoveWorld world;
+    int ents[sh::kMaxSolids];
+    sh::build_player_world(b.sv, 1, from, world, ents);
+    const std::vector<uint8_t> marks{0, harm, 0};
+    sb::nav_harden_jumps(world, b.sv.set.move, g, marks, 0.9f, 2, 64, 0, {&ferry, 1});
+    return g.links.empty() ? -1.0f : g.links[0].time_s;
+  };
+  const float square = price({0, 0, 24}, 1);
+  CHECK_MSG(price({0, 40, 24}, 1) == square + 2, "read over_corner in nav_harden.cpp");
+  CHECK(price({0, 40, 24}, 0) == square);  // nothing below to fall in
+}
+
 // Two jumps over lava onto one platform, one to its middle, one to its very side: both are marked
 // as leaps a miss of which kills, and the one to the side costs more.
 TEST(a_leap_over_lava_to_a_platforms_very_side_costs_more_than_to_its_middle) {
