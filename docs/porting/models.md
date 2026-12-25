@@ -37,7 +37,7 @@ player carries in the third person. The held weapon in the first person is its o
 
 | | Quake | Quake II | Next: the third | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Model family | its own, one skin a model, shirt and pants colours | its own, `.pcx` skins in a folder a player model | its own: a body of head, upper and lower parts joined at tags, `.skin` files, coarser levels by distance; drawn in parts at quality 0 | sprites in eight rotations; 3D models remixed in are baked to sprites, never the reverse |
+| Model family | its own, one skin a model, shirt and pants colours | its own, `.pcx` skins in a folder a player model | its own: a body of head, upper and lower parts joined at tags, `.skin` files, coarser levels by distance; drawn in parts at quality 0 | sprites in eight rotations; 3D models remixed in stay models (`docs/porting-cross-remix.md`) |
 | Poses | the frames' names (`app/figure_frames.hpp`) | `q2/server/q2_poses.hpp`, stepped at 10 Hz and eased | its animation table (`q3_figure.hpp`): legs and torso apart | sprite frames by state |
 | Carried weapon | none in its model: built by `carry.hpp` from the player's pack | a weapon model a figure, the swap only | tagged weapon models: the swap only | a sprite of its own |
 | Gibs | its rules' gib models | `q2/server/q2_gibs.hpp` | its own | its own |
@@ -73,7 +73,7 @@ player carries in the third person. The held weapon in the first person is its o
 
 - The third family is drawn at quality 0 in the `q3-look` lab, not yet in the window, and not
   yet by the morph pass (quality 1 to 10: its parts joined into one form).
-- The sector family's sprites in the morph pass, and the bake of 3D models to sprites.
+- The sector family's sprites in the morph pass.
 
 ## Labs and tests
 

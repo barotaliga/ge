@@ -120,9 +120,8 @@ that only block monsters or only the player. Each is a rule in the converter wit
   picks the rotation from the angle between the eye and the figure's heading. Under free aim a
   figure seen from far above looks flat; classic enhance can add a generated depth for its light,
   and a figure stays a picture by design.
-- **Remix**: a sprite monster walks a first-classic-game map (it is a box and a picture, so the
-  shooter's trace and bots take it), and a 3D monster walks a converted sector map. The family's
-  monsters keep their own thinking in their own module; remix reaches them by role.
+- **Remix** between sprite games and 3D games, both ways (weapons, items, monsters):
+  [`docs/porting-cross-remix.md`](porting-cross-remix.md).
 - **Sprite weapons**: the held weapon is a picture at the bottom of the screen that bobs and plays
   its frames; it goes in the view model's slot (`engine/viewmodel`) as a flat layer, so the player
   switches between it and a 3D weapon with one setting.
@@ -133,11 +132,9 @@ that only block monsters or only the player. Each is a rule in the converter wit
   classic-enhance switch, as every effect is.
 
 - **3D figures and items in a sector map**: the converted map is real 3D, so another game's 3D
-  models stand in it as they do in their own maps. To sit them in the family's look, the classic
-  look's palette and banded-light pass covers the whole frame, models included; a switch can go
-  further and bake a 3D model at load into eight rotations of pictures at the family's pixel
-  size, so it is drawn as a sprite like the rest. What an item does comes from the game that
-  owns the rules (§ Remix in `docs/porting-games.md`), never from how it is drawn.
+  models stand in it as they do in their own maps and stay models. Under the classic look the
+  palette and banded-light pass covers the whole frame, models included. What an item does comes
+  from the game that lends it, never from how it is drawn.
 
 ## The look and the sound
 
@@ -225,4 +222,4 @@ The plan was written on 2026-11-15. What the engine has gained since, and what e
 5. **The module**: `games/shooters_edge/doom/` as a row of the module table, its rules on the
    rules runner's seam, sprites with rotations, items by role, the 2D held weapon.
 6. **Its own move**: the 2D move, auto-aim and the monsters at 35 tics, with goldens.
-7. **Sound and music**, then classic enhance on all of it, then remix both ways.
+7. **Sound and music**, then classic enhance on all of it, then remix both ways (`docs/porting-cross-remix.md`, M61a and M61b).
