@@ -24,9 +24,6 @@ const kCurveFace = -3;
 const kPaintedFace = -4;
 // A face the light knows nothing of (no sheet, a mover past the bodies a frame holds).
 const kLostLight = 0.2;
-// A painted texture's roughness and shine where no enhanced surface says: a dry stone's.
-const kPaintedRough = 0.75;
-const kPaintedSpec = 0.3;
 // A glowing texel's own light, times its colour as painted.
 const kLivingGlow = 1.5;
 // The power a shown value is linear light by (living.cpp's kShown).
@@ -143,9 +140,10 @@ fn fs_living(io: LivingIo) -> FsOut {
   }
   let v = -f.k.eye_dir;
   var s = matte(f.albedo);
+  // Where no enhanced surface says, a painted texture's shine and roughness are a dry stone's.
   // A dark, rough stone shines less than a pale one: no grey veil over it.
-  s.spec = kPaintedSpec * clamp(dot(f.albedo, vec3f(0.3, 0.6, 0.1)) * 12.0, 0.0, 1.0);
-  s.rough = kPaintedRough;
+  s.spec = 0.3 * saturate(dot(f.albedo, vec3f(3.6, 7.2, 1.2)));
+  s.rough = 0.75;
   var n = f.nm;
   if (f.relief) {
     s.rough = clamp(f.gloss_rough, 0.05, 1.0);
@@ -183,6 +181,9 @@ fn fs_living(io: LivingIo) -> FsOut {
     sum = RelightSum(mix(sum.diffuse, still.diffuse, rests), mix(sum.specular, still.specular, rests));
   }
 #endif
+  // A lamp's shine along the wall or ceiling it hangs on is a pale patch with no hue of the face's:
+  // rough paint seen from low down hides it in its own bumps. A floor keeps its shine.
+  sum.specular *= max(smoothstep(0.3, 1.0, dot(v, f.ng)), f.ng.y);
   let shown = relight.sizes_c.z * white_luminance();
   let e = sum.diffuse * f.cavity;
   var c = (f.albedo * e + sum.specular) * shown + f.albedo * (kLivingGlow * f.glow * f.k.white);
