@@ -28,6 +28,7 @@
 #include "shooter/flame_stream.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q1/server/rules_variant.hpp"
+#include "shooters_edge/server/lent_fire.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
 
@@ -36,13 +37,9 @@ namespace {
 namespace sh = ge::shooter;
 
 constexpr sh::FlameTouch kTouch;
-constexpr sh::HeatRule kHeat{.warms = 5, .cools = 2.5f, .lights = 20};
-constexpr float kBurns = 3;          // s alight after the last touch
-constexpr float kBurnEvery = 0.5f;   // s between two harms of being alight
 constexpr float kScorchStep = 0.1f;  // s
 constexpr float kNextFrame = 0.01f;
 constexpr float kRoarEvery = 0.6f;  // s between two fire sounds
-constexpr float kNozzleAhead = 16, kNozzleBeside = 6, kNozzleBelow = 8;  // from the eye
 constexpr float kMiddleSlack = 32;  // a walk by middles asks this much wider than the fire
 
 // What a flame's and a scorch's fields hold.
@@ -91,9 +88,9 @@ void touch(A& q, int32_t body, int32_t holder, float burns, float points) {
   q.set_f(s, kNextTouch, static_cast<float>(sh::touched_until(next, now, kTouch.every)));
   q.set_i(s, q.L.f.owner, holder);
   sh::BodyHeat heat{q.f(s, kHeatNow), static_cast<double>(q.f(s, kHeatAt))};
-  if (sh::warm_body(kHeat, heat, now)) {
-    if (q.f(s, kAlightUntil) <= q.time()) q.set_f(s, kNextHarm, q.time() + kBurnEvery);
-    q.set_f(s, kAlightUntil, q.time() + kBurns);
+  if (sh::warm_body(kLentFireHeat, heat, now)) {
+    if (q.f(s, kAlightUntil) <= q.time()) q.set_f(s, kNextHarm, q.time() + kLentFireBurnEvery);
+    q.set_f(s, kAlightUntil, q.time() + kLentFireBurns);
   }
   q.set_f(s, kHeatNow, heat.heat);
   q.set_f(s, kHeatAt, q.time());
@@ -158,7 +155,7 @@ void scorch_burns(A& q) {
   const float now = q.time();
   const sh::BodyHeat heat{q.f(me, kHeatNow), static_cast<double>(q.f(me, kHeatAt))};
   const bool alight = now < q.f(me, kAlightUntil);
-  const bool cold = !alight & (sh::heat_left(kHeat, heat, static_cast<double>(now)) <= 0);
+  const bool cold = !alight & (sh::heat_left(kLentFireHeat, heat, static_cast<double>(now)) <= 0);
   if ((q.f(body, q.L.f.takedamage) == 0) | (q.f(body, q.L.f.health) <= 0) | cold |
       (q.f(body, q.L.f.waterlevel) > 1)) {
     q.remove(me);
@@ -168,7 +165,7 @@ void scorch_burns(A& q) {
   if (!alight) return;
   q.pointparticles(q.particleeffectnum(q.s(s_ge_burning)), middle(q, body), {0, 0, 0}, 1);
   if (now < q.f(me, kNextHarm)) return;
-  q.set_f(me, kNextHarm, now + kBurnEvery);
+  q.set_f(me, kNextHarm, now + kLentFireBurnEvery);
   q.set_i(body, f_deathtype, q.s(s_burned));
   damage(q, body, q.world(), q.i(me, q.L.f.owner), q.f(me, f_dmg));
 }
@@ -223,13 +220,13 @@ bool flame_weapon_frame(A& q) {
   }
   q.makevectors(q.v(me, q.L.f.v_angle));
   const Vec3 way = q.v_forward();
-  const Vec3 side = q.v_right() * kNozzleBeside - q.v_up() * kNozzleBelow;
+  const Vec3 side = q.v_right() * kLentNozzleBeside - q.v_up() * kLentNozzleBelow;
   const float reach = weapon_number(q, w, 7);
   const float life = weapon_number(q, w, 8);
   const float wide = weapon_number(q, w, 6) * reach;
   const float points = weapon_number(q, w, 5);
   // The nozzle, short of a wall the gun is held against.
-  Vec3 nozzle = eye + way * kNozzleAhead + side;
+  Vec3 nozzle = eye + way * kLentNozzleAhead + side;
   q.traceline(eye, nozzle, 1, me);
   if (q.gf(q.L.g.trace_fraction) < 1) nozzle = eye;
   throw_flame(q, nozzle, way, {reach, life, wide, points, weapon_number(q, w, 9)});

@@ -143,6 +143,7 @@ bool take(gc::Q3PlayerState& ps, const char* name) {
 TEST(each_slot_holds_one_of_ours) {
   const sv::Q3Wear* wear = sv::q3_wear("se");
   CHECK(wear != nullptr);
+  if (wear == nullptr) return;
   CHECK(wear->by_row && wear->hits == &sh::kQ3Hits && wear->clock.swings);
   CHECK(wear->items == &gc::kQ3WornOwn);
   struct Slot {
@@ -257,8 +258,9 @@ TEST(our_grenade_flies_and_goes_off_by_our_row) {
   CHECK(e != nullptr && e->other_bounce == nullptr);
   if (e == nullptr) return;
   const float* v = e->s.pos.delta;
-  const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1]);  // it also rises, as in Quake
   const gc::OwnArm& row = *gc::own_arm("grenade_launcher");
+  CHECK(std::fabs(v[2] - gc::kLentRise) < 2);
   CHECK_MSG(std::fabs(speed - row.speed) < 2, std::to_string(speed));
   const int32_t began = d.g().level.time;
   while (flying() != nullptr && d.g().level.time - began < 5000) d.tick(0, 0);

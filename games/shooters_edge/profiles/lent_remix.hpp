@@ -142,7 +142,32 @@ constexpr WeaponRow weapon(int32_t slot, const LentPlaces::Slot& place,
           .ammo_most = place.spends == Ammo::none ? 0 : most,
           .lift = lift,
           .told = a.told,
-          .told_by = lender};
+          .told_by = lender,
+          .rise = a.rise};
+}
+
+// The row back as the shared shots read it (classic/lent_shots.hpp): the numbers, no names.
+constexpr ge::classic::LentArm shot_of(const WeaponRow& r) {
+  using ge::classic::LentShot;
+  const bool flies = r.fire == Fire::grenade || r.fire == Fire::rocket;
+  ge::classic::LentArm a;
+  a.shot = r.fire == Fire::pellets   ? LentShot::rounds
+           : r.fire == Fire::grenade ? LentShot::grenade
+           : r.fire == Fire::rocket  ? LentShot::rocket
+           : r.fire == Fire::beam    ? LentShot::arc
+           : r.fire == Fire::flame   ? LentShot::flame
+                                     : LentShot::blade;
+  a.told = r.told;
+  a.cost = r.cost;
+  a.refire_s = r.refire;
+  a.count = r.count;
+  a.damage = r.damage;
+  a.spread = r.spread;
+  (flies ? a.speed : a.reach) = r.reach;
+  a.rise = r.rise;
+  a.life_s = r.life;
+  a.splash = r.splash;
+  return a;
 }
 
 }  // namespace lent_detail
