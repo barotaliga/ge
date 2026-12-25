@@ -191,12 +191,13 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   }
   // The face itself must turn to the lamp, however a bump leans.
   let face = dot(flat_n, w);
-  let nl = relight_facing(l, dot(n, w) * dist, dist);
+  let nl1 = dot(n, w);
+  let nl = relight_facing(l, nl1 * dist, dist);
   if (fall * seen <= 0.0 || face <= 0.0 || nl <= 0.0) {
     return;
   }
   let lit = seen * relight_figures(l, at, plane, turn);
-  let e = l.colour * (fall * lit * min(max(face, face * dist) * 12.0, 1.0));
+  let e = l.colour * (fall * lit * saturate(max(face, face * dist) * 12.0));
   // What surface_brdf gives, its sums written once for both shares and pi divided out of the
   // highlight (docs/perf.md § One lamp's sums). A lamp with a size smears its highlight as
   // roughness does, its glow's size too.
@@ -204,10 +205,9 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   let a = ggx_alpha(s.rough + 0.35 * size / max(dist, 0.2));
   let a2 = a * a;
   let f0 = surface_f0(s);
-  let shiny = f32(max(f0.r, max(f0.g, f0.b)) > 0.0);
+  let shiny = f32(any(f0 > vec3f()));
   let turned = dot(n, v);
   let nv = max(turned, 1e-4);
-  let nl1 = dot(n, w);
   let nl2 = max(nl1, 1e-4);
   let along = max(nl1 + turned, 0.0);
   let vh2 = max(0.5 + 0.5 * dot(w, v), 1e-6);
@@ -223,16 +223,20 @@ const kRelightDusk: f32 = 0.06;  // the light, of white, shown half of `dark` st
 
 // The eye opens in the dark: light worth nothing is shown up to 1 + `dark` times as strong, light
 // near white as it is. The whole of a pixel's light at once, so shadows keep their edges and tint.
-// A highlight nears `kRelightShine` of white and never passes it: brighter, a flame's shine loses the
-// flame's hue and lies on a floor as a white spot. Metal (and a figure, which passes 1) may near white.
-const kRelightShine: f32 = 0.2;
-
-fn relight_eye(sum: RelightSum, metal: f32) -> RelightSum {
+// A highlight nears `most` of white and never passes it: brighter, a flame's shine loses its hue.
+fn relight_eye_to(sum: RelightSum, most: f32) -> RelightSum {
   let y = vec3f(0.2126, 0.7152, 0.0722) * relight.sizes_c.z;
   let e = dot(sum.diffuse, y);
   let more = 1.0 + relight.sizes_c.w * kRelightDusk / (kRelightDusk + e);
-  return RelightSum(sum.diffuse * more, sum.specular *
-                    (more / (1.0 + dot(sum.specular, y) / mix(kRelightShine, 1.0, metal))));
+  return RelightSum(sum.diffuse * more, sum.specular * (more / (1.0 + dot(sum.specular, y) / most)));
+}
+
+// A wall or a floor: its shine stays under this share of white, or a lamp lies on it as a white
+// spot. Metal has no other light and may near white.
+const kRelightShine: f32 = 0.2;
+
+fn relight_eye(sum: RelightSum) -> RelightSum {
+  return relight_eye_to(sum, kRelightShine);
 }
 
 struct RelightPlace {
@@ -358,5 +362,5 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   // What a smooth face mirrors of the room: as much more as its mirrored ray leans to the light.
   let toward = clamp(0.6 + 0.9 * dot(reflect(-v, n), from_way), 0.1, 1.6);
   sum.specular += rest * env * toward;
-  return relight_eye(sum, s.metal);
+  return relight_eye_to(sum, mix(kRelightShine, 1.0, s.metal));
 }
