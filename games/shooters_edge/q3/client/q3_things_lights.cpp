@@ -7,6 +7,7 @@
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
+#include "shooters_edge/q3/client/q3_worn_arm_of.hpp"
 
 #include <future>
 #include <optional>
@@ -624,22 +625,22 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
 
 // Another game's weapon the eye looks along: its view model stood at the eye and turned as the
 // view is (the player's r_viewmodel_x/y/z moving it), on the frame its own game's hand shows
-// (q3_worn_hand.hpp).
+// (worn_hand.hpp).
 void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                              const Q3WornArm& worn) {
   const CastsNone none(list_);
   const mo::Model& level = worn.view.model.levels[0];
   if (!fits(q3_size_of(worn.view.model).times(3))) return;
   const profiles::WeaponRow& row = *wear_->arm[size_t(fig.weapon)];
-  const Q3WornHandIn in{.weapon = fig.weapon,
-                        .now_ms = scene.time_ms,
-                        .flash_ms = fig.flash_ms,
-                        .shot_stamp = fig.shot_stamp,
-                        .firing = fig.firing,
-                        .lowering = (fig.pose.torso_anim & ~gc::kQ3AnimToggle) == gc::kQ3TorsoDrop,
-                        .who = static_cast<uint32_t>(fig.client)};
-  const Q3WornHandFrame hand =
-      q3_worn_hand_step(worn_hand_, row, wear_->id == "q1", in, int(level.frames.size()));
+  const WornHandIn in{.weapon = fig.weapon,
+                      .now_ms = scene.time_ms,
+                      .flash_ms = fig.flash_ms,
+                      .shot_stamp = fig.shot_stamp,
+                      .firing = fig.firing,
+                      .lowering = (fig.pose.torso_anim & ~gc::kQ3AnimToggle) == gc::kQ3TorsoDrop,
+                      .who = static_cast<uint32_t>(fig.client)};
+  const WornHandFrame hand =
+      worn_hand_step(worn_hand_, q3_worn_arm_of(wear_->id, row), in, int(level.frames.size()));
   const bool between = f.picture == nullptr || f.picture->lerp_models;  // r_lerpmodels
   const Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
   ca::Q3ModelOnFrame gun;

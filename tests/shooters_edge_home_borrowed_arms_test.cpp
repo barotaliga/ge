@@ -1,12 +1,12 @@
 // A WEAPON AT HOME AGAINST THE SAME WEAPON BORROWED: each of Quake II's and Quake's weapons is
 // played by its own game's hand and by the hand Quake III Arena's window holds it in
-// (q3/client/q3_worn_hand.hpp), the same pulls of the trigger given to both, and the frames of its
+// (client/worn_hand.hpp), the same pulls of the trigger given to both, and the frames of its
 // view model compared tenth by tenth: raised, resting, fired, let go and put away. The times Quake
 // III Arena's rules keep for it (between shots, up, down) are the home hand's own. The classic
 // rules' hand on Quake II's weapons is held to the same by shooters_edge_remix_q2_arms_test.cpp.
 //
 // ge:summary Tests a weapon at home against itself borrowed: the frames of its hand and its times
-// ge:keywords test remix one-path home-borrowed q3-worn-hand q2-hand view-model cr_items raise
+// ge:keywords test remix one-path home-borrowed worn-hand q2-hand view-model cr_items raise
 // ge:skill classic shooter testing
 #include <algorithm>
 #include <string>
@@ -18,7 +18,7 @@
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q3/client/q3_worn_hand.hpp"
+#include "shooters_edge/q3/client/q3_worn_arm_of.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace cl = shooters_edge::client;
@@ -108,9 +108,9 @@ TEST(quake_ii_s_weapons_show_their_own_frames_in_quake_iii_arena) {
     if (slot == 0) continue;
     const bool held = gc::q2_arm(id).held != gc::Q2Held::once;
     Home h = home_of(id);
-    cl::Q3WornHand hand;
-    cl::Q3WornHandIn in{.weapon = slot == 1 ? 2 : 1, .now_ms = 9900, .who = 3};
-    cl::q3_worn_hand_step(hand, *wear->arm[in.weapon], false, in, kModelFrames);
+    cl::WornHand hand;
+    cl::WornHandIn in{.weapon = slot == 1 ? 2 : 1, .now_ms = 9900, .who = 3};
+    cl::worn_hand_step(hand, cl::q3_worn_arm_of("q2", *wear->arm[in.weapon]), in, kModelFrames);
     in.weapon = slot;
     std::vector<int> at_home, borrowed;
     int since_shot = -1;
@@ -140,8 +140,8 @@ TEST(quake_ii_s_weapons_show_their_own_frames_in_quake_iii_arena) {
       in.flash_ms = since_shot;
       in.firing = attack;
       in.lowering = lower;
-      const cl::Q3WornHandFrame f =
-          cl::q3_worn_hand_step(hand, *wear->arm[slot], false, in, kModelFrames);
+      const cl::WornHandFrame f =
+          cl::worn_hand_step(hand, cl::q3_worn_arm_of("q2", *wear->arm[slot]), in, kModelFrames);
       at_home.push_back(h.hand.frame);
       borrowed.push_back(f.frame);
     }
@@ -170,7 +170,7 @@ TEST(quake_s_weapons_show_their_own_frames_in_quake_iii_arena) {
     int all = 0;
     for (const int i : kItems) all |= i;
     const gc::WeaponWorld world{all, ""};
-    cl::Q3WornHand hand;
+    cl::WornHand hand;
     std::vector<int> at_home, borrowed;
     int since_shot = -1, shots = 0, first = -1, last = -1;
     for (int ms = 0; ms < 2200; ms += 10) {
@@ -190,9 +190,10 @@ TEST(quake_s_weapons_show_their_own_frames_in_quake_iii_arena) {
       } else if (since_shot >= 0) {
         since_shot += 10;
       }
-      const cl::Q3WornHandIn in{
+      const cl::WornHandIn in{
           .weapon = w, .now_ms = 10010 + ms, .flash_ms = since_shot, .firing = c.attack};
-      const cl::Q3WornHandFrame f = cl::q3_worn_hand_step(hand, *row, true, in, kModelFrames);
+      const cl::WornHandFrame f =
+          cl::worn_hand_step(hand, cl::q3_worn_arm_of("q1", *row), in, kModelFrames);
       if (ms % 100 != 50) continue;  // the middle of each tenth
       at_home.push_back(s.frame);
       borrowed.push_back(f.frame);
@@ -223,13 +224,36 @@ TEST(an_item_moves_as_in_its_own_game) {
 TEST(a_weapon_first_seen_is_at_rest) {
   const sv::Q3Wear* wear = sv::q3_wear("q2");
   if (wear == nullptr) return;
-  const pf::WeaponRow& rail = *wear->arm[gc::kQ3Railgun];
+  const cl::WornArm rail = cl::q3_worn_arm_of("q2", *wear->arm[gc::kQ3Railgun]);
   const int rest = gc::q2_arm(gc::Q2ArmId::railgun).frames.last_fire + 1;
-  cl::Q3WornHand hand;
-  cl::Q3WornHandIn in{.weapon = gc::kQ3Railgun, .now_ms = 5000};
-  CHECK(cl::q3_worn_hand_step(hand, rail, false, in, kModelFrames).frame == rest);
+  cl::WornHand hand;
+  cl::WornHandIn in{.weapon = gc::kQ3Railgun, .now_ms = 5000};
+  CHECK(cl::worn_hand_step(hand, rail, in, kModelFrames).frame == rest);
   in.now_ms = 90000;
   in.flash_ms = 80000;
-  CHECK(cl::q3_worn_hand_step(hand, rail, false, in, kModelFrames).frame == rest);
-  CHECK(cl::q3_worn_hand_step(hand, rail, false, in, 4).frame == 0);  // a frame the model lacks
+  CHECK(cl::worn_hand_step(hand, rail, in, kModelFrames).frame == rest);
+  CHECK(cl::worn_hand_step(hand, rail, in, 4).frame == 0);  // a frame the model lacks
+}
+
+// A weapon of a game with no hand here: every frame in turn from a shot, and one whose shots run
+// on goes round them until the trigger is let go.
+TEST(any_other_game_s_weapon_plays_its_frames_from_a_shot) {
+  const auto played = [](bool runs_on) {
+    cl::WornHand hand;
+    const cl::WornArm arm{.game = "rtcw", .runs_on = runs_on};
+    cl::WornHandIn in{.weapon = 40, .now_ms = 1000};
+    cl::worn_hand_step(hand, arm, in, 4);
+    std::vector<int> shown;
+    for (int ms = 50; ms < 1050; ms += 100) {
+      const int last = runs_on && ms > 600 ? 600 : runs_on ? ms : 0;  // the last shot's time
+      in.now_ms = 1000 + ms;
+      in.flash_ms = ms - last;
+      in.firing = ms < 600;
+      shown.push_back(cl::worn_hand_step(hand, arm, in, 4).frame);
+    }
+    return shown;
+  };
+  const std::vector<int> once = played(false), round = played(true);
+  CHECK_MSG((once == std::vector<int>{1, 2, 3, 0, 0, 0, 0, 0, 0, 0}), text(once));
+  CHECK_MSG((round == std::vector<int>{1, 2, 3, 1, 2, 3, 1, 0, 0, 0}), text(round));
 }
