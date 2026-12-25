@@ -121,7 +121,8 @@ bool may_call(RtcwGameRules& r, int slot) {
   constexpr double kTooMuch = 30, kHalfMs = 0.0005;
   const int32_t calls = r.set.voice_calls;
   ge::server::TalkRule rule;
-  rule.prices.callout = calls == 0 ? 0 : double(kSharedMs / calls) / 1000;
+  const int32_t price_ms = calls == 0 ? 0 : kSharedMs / calls;
+  rule.prices.callout = double(price_ms) / 1000;
   rule.limit_s = kTooMuch + rule.prices.callout - kHalfMs;
   if (!ge::server::talk_say(r.match.players[size_t(slot)].called_out, rule,
                             ge::server::TalkKind::callout, double(r.game.level_time) / 1000)) {
