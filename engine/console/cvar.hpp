@@ -67,6 +67,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -194,6 +195,10 @@ struct Cvar {
   // THE GAME'S OWN DEFAULTS (Cvars): the value the loaded game's own files gave it, its default
   // while that game is loaded, and the value a config read since gave it, the player's.
   std::optional<std::string> shipped;
+  // A SETTINGS PACK over the game's own files (Cvars::defaults_from): who gave `shipped`, and the
+  // default it stands over; "" when no pack changed it.
+  std::string shipped_by;
+  std::string shipped_under;
   std::optional<std::string> said;
   // LAYERS (above): who registered it, the fields a `same` layer added, what it replaced, and
   // whether its layer was dropped (hidden from every lookup until registered again).
@@ -204,6 +209,7 @@ struct Cvar {
   // SCOPES (below): a value per game scope over the common one ("" and empty when none), and the
   // common value while the loaded scope overrides it.
   std::map<std::string, std::string> scoped;
+  std::set<std::string> scoped_chosen;  // the scopes whose value the player chose (LEFTOVERS)
   std::string common;
   // LOCKS (above): the lock holding it, or null.
   std::shared_ptr<CvarLock> lock;
@@ -221,6 +227,10 @@ struct Cvar {
   // Its default now: what the loaded game's own files gave it, else the registered one.
   const std::string& game_default() const { return shipped ? *shipped : fallback; }
   bool is_default() const { return value == game_default(); }
+  // Its default with no settings pack over it.
+  const std::string& own_default() const {
+    return shipped_by.empty() ? game_default() : shipped_under;
+  }
 };
 
 // Another name for a cvar (SYNONYMS above).
@@ -478,10 +488,16 @@ class Cvars {
   //     so `gamma 1` with `vid_gamma 0.9` gives 0.9 in that game in any order;
   //   - typed (no config; the program's command line and what a typed alias runs too): either
   //     name sets the common value and clears the loaded scope's.
+  // LEFTOVERS: a scope's value the player chose (typed, or in a config of his own) is saved with
+  // `set <scope>:<name>`; `seta` is every older save's, which wrote what the game's own files or a
+  // settings pack gave as if it were his. So a `seta` one that only says what those files give is
+  // no choice: it is dropped and the common value shows. `drop_leftover` is for a pack that is off:
+  // the value it would give taken away where it was left; false when the player's stands.
+  bool drop_leftover(std::string_view scope, std::string_view name, std::string_view value);
   void set_scope(std::string_view scope);
   const std::string& scope() const { return scope_; }
   SetResult set_scoped(std::string_view scope, std::string_view name, std::string_view value,
-                       Source source);
+                       Source source, bool chosen = true);
   // The scope's own value taken away (the common one comes back if it is loaded); false when it
   // had none.
   bool unset_scoped(std::string_view scope, std::string_view name);
@@ -518,7 +534,11 @@ class Cvars {
   // then reads the player's; `console::start` does so itself for an order with a `keep_defaults`
   // step.
   void begin_defaults();
-  void keep_defaults() { defaults_ = false; }
+  void keep_defaults();
+  // A SETTINGS PACK the player turned on is a layer of defaults over the game's: between the two
+  // calls above, every value set from here on is the default `pack` ("nQuake") gives, and an answer
+  // about the setting says both defaults. "" goes back to the game's own files.
+  void defaults_from(std::string_view pack) { pack_ = std::string(pack); }
 
   // Every cvar, sorted by name (a fresh vector: for listing, not for a frame).
   std::vector<const Cvar*> sorted() const;
@@ -536,6 +556,8 @@ class Cvars {
   std::string scope_;
   bool config_ = false;
   bool defaults_ = false;  // the game's own files are running (THE GAME'S OWN DEFAULTS)
+  std::string pack_;       // whose defaults they are (defaults_from)
+  static void forget_shipped(Cvar& cvar);
   void mark_said(Cvar& cvar, std::string_view text);  // by the game's files or the player's
   void settle_scopes(Cvar& cvar, std::string_view value, Source source);  // SCOPES, after a set
   bool noting_said_ = false;

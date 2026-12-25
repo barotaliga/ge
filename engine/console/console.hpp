@@ -600,7 +600,7 @@ class Console {
                    const std::string& via, bool keep_lines);
   // A config cfg_save wrote (its first line `kSavedHeader` or the older `kOldSavedHeader`,
   // cfg.hpp) with the lines of settings no game has any more left out (one taken away or renamed:
-  // a line by its name, a game's own `seta <game>:<name>`, and the older file's `seta`), and one
+  // a line by its name, a game's own `set <game>:<name>`, and the older file's `seta`), and one
   // line in the scrollback saying which; any other text as it is.
   std::string without_gone_settings(std::string_view text, const Origin& where);
   void register_builtins();
