@@ -44,6 +44,7 @@
 #include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/lent_figures.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
@@ -146,6 +147,13 @@ void own_pictures(std::vector<gr::MorphModel>& morphs, uint32_t first,
     if (pictures[s].width > 0) stand_in_skin(morphs[first + s].skin, pictures[s]);
 }
 
+// The listed `path` opened: a file of the game's, or a lent monster's figure.
+bool open_listed(const GameAdapter& game, const SearchPath& files, const std::string& path,
+                 OpenedModel& out, std::string& error) {
+  if (names_lent(path)) return open_lent(files, path, out, error);
+  return game.open_model(game, files, path, out, error);
+}
+
 // The file `path` opened, or the copy `memo` kept from an earlier read (null memo: opened here
 // into `scratch`); null when the files do not hold it or it does not read.
 const OpenedModel* open_kept(const GameAdapter& game, const SearchPath& files,
@@ -153,7 +161,7 @@ const OpenedModel* open_kept(const GameAdapter& game, const SearchPath& files,
                              std::string& error) {
   if (memo != nullptr)
     if (const auto it = memo->opened.find(path); it != memo->opened.end()) return it->second.get();
-  if (!game.open_model(game, files, path, scratch, error)) return nullptr;
+  if (!open_listed(game, files, path, scratch, error)) return nullptr;
   if (memo == nullptr) return &scratch;
   auto shared = std::make_shared<const OpenedModel>(std::move(scratch));
   const OpenedModel* kept = shared.get();
@@ -424,6 +432,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
   if (game.game != nullptr) m.map_flares = game.game->map_flares;
+  const ClientModule* rules = game.game != nullptr ? client_module(game.game->id) : nullptr;
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
@@ -576,7 +585,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       frames.push_back(std::move(f));
       continue;
     } else if ((load.memo != nullptr && load.memo->missing.contains(name)) ||
-               !game.open_model(game, files, name, read_now, error)) {
+               !open_listed(game, files, name, read_now, error)) {
       if (load.memo != nullptr) load.memo->missing.insert(name);
       if (own && rep != nullptr && rep->effect == "bubbles") {
         // The engine's bubble with no pack sprite under it (Quake II's): its made frame alone,
@@ -630,6 +639,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
         k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(name));
       k.flags = model.flags;
+      for (const ClientModule* cm : client_modules())  // its own rules' rows say it with a look bit
+        if (cm != rules && cm->bleeding_piece != nullptr && cm->bleeding_piece(name))
+          k.flags |= effects::kTrailGib;
       k.synced = model.synced;
       if (item && !k.carried.empty()) {
         OpenedModel gun;  // the game's, in the figure every folder's stands in for
@@ -728,11 +740,17 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       }
     }
   }
+  std::vector<uint32_t> lamp_pictures;
+  if (load.lamps != nullptr) {  // the room's lamps, after every name's kind
+    m.lamp_kinds = lamp_kinds(*load.lamps, morphs, lamp_pictures, m.kinds);
+    m.brush_of.resize(m.kinds.size(), 0);
+  }
   m.ahead = start_cache_skins(load.memo, std::move(cache_skins));
   const auto falls = [](const ModelKind& k) { return k.makeup.valid(); };
   if (std::ranges::any_of(m.kinds, falls)) list_fallen_flesh(morphs, m.fallen);
   m.own_sheets = std::move(item_pictures);
   m.own_sheets.insert(m.own_sheets.end(), weapon_pictures.begin(), weapon_pictures.end());
+  m.own_sheets.insert(m.own_sheets.end(), lamp_pictures.begin(), lamp_pictures.end());
   m.own_sheets.push_back(own_picture);
   std::erase(m.own_sheets, ModelKind::kNone);
   if (!stood_in.empty()) {

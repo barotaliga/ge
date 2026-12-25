@@ -11,6 +11,7 @@
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 
 #include "shooters_edge/q2/server/q2_lent_arms.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 
 namespace shooters_edge::server {
 
@@ -341,6 +342,7 @@ void rules_frame(Q2Server& s) {
     if (s.clients[i].active) fight_body_frame(s, i);
   }
   lent_arms_frame(s);
+  lent_monsters_frame(s);
   for (int i = 0; i < sh::kMaxClients; i++)  // the bodies' frames, once the frame is done
     if (s.clients[i].active && !s.clients[i].spectator) pose_player(s, i);
   commands_frame(s);  // a completed switch leaves the last weapon for `weaplast`

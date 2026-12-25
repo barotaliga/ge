@@ -23,6 +23,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
 namespace ge::morph {
@@ -32,8 +33,10 @@ struct Model;
 namespace shooters_edge::client {
 
 // Each frame's step in its run of death frames (1 the first), 0 for a frame of anything else. A run
-// goes on while the names' stems hold and their numbers count up by one.
-std::vector<uint8_t> death_steps(std::span<const std::string> names);
+// goes on while the names' stems hold and their numbers count up by one. The frames of `path`'s
+// that `acts` lists are of a death it still acts in: 0, the first step the one after them.
+std::vector<uint8_t> death_steps(std::span<const std::string> names, std::string_view path = {},
+                                 std::span<const DyingAct> acts = {});
 
 // `k` (drawn as `mesh`, read from `model` at `path`) made up for the body it leaves
 // (fallen_makeup.hpp), on a thread of its own unless `memo` has it by `kept_as`. A figure without

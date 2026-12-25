@@ -1,0 +1,68 @@
+// The older games' monsters as the campaign's picture is told them (rtcw_guest_scene.hpp).
+//
+// ge:summary Test: a guest is read off its body, eased between frames, and its lines laid once
+// ge:keywords test rtcw classic-remix sv_monsters guest scene frame-between rail bolt
+// ge:skill classic render testing
+#include "shooters_edge/rtcw/client/rtcw_guest_scene.hpp"
+
+#include <cmath>
+
+#include "check.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+TEST(a_line_is_told_once_and_stays_where_it_was) {
+  gc::RtcwEntityState s;
+  s.type = 40 + gc::kRtcwEventGuestLine;
+  s.origin2[0] = 10, s.pos.base[0] = 500;
+  s.frame = 1;
+  std::vector<cl::RtcwGuestLine> told;
+  cl::rtcw_guest_line(s, &told);
+  CHECK(told.size() == 1 && told[0].bolt && told[0].from[0] == 10 && told[0].to[0] == 500);
+  cl::RtcwWornLines lines;
+  cl::rtcw_lay_guest_lines(lines, told, 1000);
+  cl::rtcw_lay_guest_lines(lines, told, 1050);
+  CHECK(lines.streaks.size() == 1 && lines.streaks[0].made_ms == 1000);
+  ge::core::Rng dice(1);
+  const auto all = [](const auto&, const auto&) { return 1.0F; };
+  cl::step_rtcw_worn_lines(lines, {}, 1050, dice, all);
+  CHECK(lines.ribbons.size() == 1 && lines.ribbons[0].look == cl::RtcwRibbonLook::kBolt);
+  cl::step_rtcw_worn_lines(lines, {}, 1200, dice, all);
+  CHECK(lines.ribbons.empty());
+}
+
+#if SE_BUILT_Q1 && SE_BUILT_Q2
+
+TEST(only_a_body_wears_a_guest) {
+  gc::RtcwEntityState s;
+  s.number = 5;
+  s.type = gc::kRtcwTypePlayer;
+  CHECK(cl::rtcw_told_guest(s) == 0);
+  s.model2 = gc::rtcw_guest_named("monster_ogre");
+  CHECK(s.model2 > 0 && cl::rtcw_told_guest(s) == s.model2);
+  s.type = gc::kRtcwTypePlayer + 1;
+  CHECK(cl::rtcw_told_guest(s) == 0);
+}
+
+TEST(a_guest_moves_between_its_frames_over_a_tenth_of_a_second) {
+  cl::RtcwGuestPaces paces;
+  cl::RtcwSceneFigure f;
+  f.entity = 3;
+  f.guest = gc::rtcw_guest_named("monster_ogre");
+  f.guest_frame = 10;
+  f.origin[2] = 100;
+  f.angles[0] = 40;  // it looks down, and stands upright
+  cl::RtcwSceneModel m = paces.place(f, 1000);
+  CHECK(m.frame == 10 && m.before == 10 && m.axes[2][2] == 1);
+  CHECK(m.origin[2] == 100 - 24 - gc::rtcw_guest(f.guest).floor);
+  f.guest_frame = 11;
+  m = paces.place(f, 1100);
+  CHECK(m.frame == 11 && m.before == 10 && m.back == 1);
+  m = paces.place(f, 1150);
+  CHECK(std::fabs(m.back - 0.5F) < 0.01F);
+  CHECK(paces.place(f, 1300).back == 0);
+}
+
+#endif

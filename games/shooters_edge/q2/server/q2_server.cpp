@@ -9,6 +9,7 @@
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 #include "shooters_edge/q2/server/q2_lent_arms.hpp"
+#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 
@@ -57,6 +58,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     s.looks = arms->looks;  // the weapons whole, the other things renamed
   s.lent = sq_lent(wear);
   s.lent_flames = {};
+  s.monster_fires.clear();
   if (s.lent != nullptr) s.looks = s.lent->told_looks();
   s.worn_arms = quake_arms_worn(s)   ? SqArsenal::quake
                 : arena_arms_worn(s) ? SqArsenal::arena
@@ -108,6 +110,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
       e.spawnflags |= 1 << (8 + cubes++);
     s.entities.push_back(std::move(e));
   }
+  lent_monsters_named(s);
   s.models.assign(1, "");
   for (size_t i = 1; i < s.map->models.size(); i++) s.models.push_back("*" + std::to_string(i));
   for (Q2Entity& e : s.entities) {  // each item's model, once

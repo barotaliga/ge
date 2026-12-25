@@ -684,7 +684,8 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
   const RtcwCastFunc func = t.think().func;
   if (func == RtcwCastFunc::kMountedGun)
     return rtcw_campaign_mounted(t);  // it stays, come what may
-  if (rtcw_campaign_turns_from_danger(t) || rtcw_campaign_turns_to_doorway(t)) return;
+  const bool runs = t.c.guests[t.at()].guest == 0 && rtcw_campaign_turns_from_danger(t);
+  if (runs || rtcw_campaign_turns_to_doorway(t)) return;
   switch (func) {
     case RtcwCastFunc::kIdle:
       idle(t, e);

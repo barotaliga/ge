@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "hud/crosshair.hpp"
 #include "rtcw_tape.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/directed_music.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -110,6 +111,46 @@ TEST(the_hud_of_the_packs_is_drawn_for_the_watched_player) {
   CHECK(w.draw(s));
   CHECK_MSG(says(w.screen, "You found a secret area!"), "the message is not drawn");
   w.screen.set_aside();
+}
+
+TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
+  const auto look = [](auto& t, std::string_view own) {
+    t.begin();
+    t.tick();
+    Window w;
+    Watch play(std::move(t.file));
+    play.next();
+    const cl::DemoState& s = play.demo.state;
+    const auto drawn = [&](std::string_view name) {
+      CHECK(w.draw(s));
+      return std::ranges::count(w.screen.ops, name, &Op::name);
+    };
+    cl::ClassicPictures pics;
+    pics.crosshair.game = "q1";
+    pics.crosshair.density = 2;
+    pics.crosshair.marks.resize(3);
+    for (ge::ui::Image& m : pics.crosshair.marks) {
+      m.width = m.height = 16;
+      m.rgba.assign(size_t{16} * 16 * 4, 255);
+    }
+    w.screen.pictures(pics);
+    w.screen.on.crosshair = 2;
+    CHECK(drawn("lent-crosshair/2") == 1 && drawn(own) == 0);
+    const auto op = std::ranges::find(w.screen.ops, "lent-crosshair/2", &Op::name);
+    CHECK(op->at.w == 8 && op->at.x == 316);
+    w.screen.on.crosshair = 0;
+    CHECK(drawn("lent-crosshair/0") == 0 && drawn(own) == 0);
+    w.screen.on.crosshair = 2;
+    w.screen.pictures({});
+    CHECK(drawn("lent-crosshair/2") == 0 && drawn(own) == 1);
+    w.screen.set_aside();
+  };
+  Tape<cn::RtcwSpRecords> campaign(49);
+  campaign.now.player.weapon = 3;
+  look(campaign, "gfx/2d/crosshairc");
+  Tape<cn::RtcwMpRecords> match(60);
+  match.now.player.weapon = 3;
+  look(match, "gfx/2d/crosshairc");
 }
 
 TEST(a_scripted_scene_is_seen_through_its_lens_between_two_bands) {

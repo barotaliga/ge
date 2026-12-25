@@ -6,34 +6,64 @@
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix_pictures.hpp"
 
+#include <memory>
+#include <span>
 #include <utility>
+#include <vector>
 
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/remix_names.hpp"
 #include "shooters_edge/hud/own_art.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
-// Another game's pictures read from the remix's files, or none when `game` is the played one.
-bool other_pictures(const RemixFiles& remix, std::string_view game, bool enhance,
-                    ClassicPictures& out) {
-  if (game.empty() || game == remix.played) return false;
-  const profiles::GameProfile* row = profiles::find_game(game);
-  if (row == nullptr || remix.files.folder.empty()) return false;
-  out = load_classic_pictures(remix.files, enhance, {}, &adapter_of(*row));
-  return true;
+// The files another game's pictures are read from: its own install's alone, since two games may
+// name a picture alike; the remix's where it knows no install of the game (a lab's folder).
+SearchPath files_of(const RemixFiles& remix, std::string_view game) {
+  SearchPath lone;
+  return lone_game_files(remix, game, lone) ? lone : remix.files;
+}
+
+// Whether `game` names another game whose files the remix holds.
+bool is_other(const RemixFiles& remix, std::string_view game) {
+  return !game.empty() && game != remix.played && !remix.files.folder.empty() &&
+         profiles::find_game(game) != nullptr;
+}
+
+// The console's letters, colours and background of `from` in place of `into`'s.
+void take_console(menu::ClassicArt& into, menu::ClassicArt& from) {
+  if (from.console_glyphs.empty()) return;
+  into.console_glyphs = std::move(from.console_glyphs);
+  into.console_style = from.console_style;
+  into.console_glyph_width = from.console_glyph_width;
+  into.console_back_at = std::move(from.console_back_at);
+  if (const auto back = from.pictures.find("conback"); back != from.pictures.end())
+    into.pictures.insert_or_assign("conback", std::move(back->second));
 }
 
 }  // namespace
 
+menu::WornLook take_menu_look(const SearchPath& files, std::string_view game) {
+  const GameAdapter& theirs = adapter_of(game);
+  if (theirs.game == nullptr || theirs.game->id != game || theirs.menu == nullptr) return {};
+  const menu::OwnLook* look = theirs.menu(theirs).look;
+  if (look == nullptr || look->load == nullptr) return {};
+  // The look reads some pictures only once they are asked for, so it keeps the files.
+  const auto kept = std::make_shared<const SearchPath>(files);
+  return {look, look->load([kept](std::string_view path, std::vector<uint8_t>& store) {
+            return ge::classic::content::find_file(*kept, path, store);
+          })};
+}
+
 bool remixed_crosshair(const RemixFiles& remix, ClassicPictures& pics) {
   pics.crosshair = {};
-  const std::string_view game = remix.crosshair;
-  if (game.empty() || game == remix.played || remix.files.folder.empty()) return false;
-  return take_crosshair(remix.files, game, pics);
+  if (!is_other(remix, remix.crosshair)) return false;
+  return take_crosshair(files_of(remix, remix.crosshair), remix.crosshair, pics);
 }
 
 bool take_crosshair(const SearchPath& files, std::string_view game, ClassicPictures& pics) {
@@ -63,21 +93,25 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
                                  const GameAdapter& played) {
   ClassicPictures own = load_classic_pictures(files, enhance, {}, &played);
   ClassicPictures other;
-  const bool menu = other_pictures(remix, remix.menu, enhance, other);
-  // The letters' sheet: the menu's game's, read once for both, or the letters' own game's.
+  // The letters' sheet: the menu's game's (`charset` is always `menu`).
   ge::ui::Image sheet;
   float sheet_density = 1;
-  if (menu && remix.charset == remix.menu) {
+  if (is_other(remix, remix.menu)) {
+    const SearchPath theirs = files_of(remix, remix.menu);
+    other = load_classic_pictures(theirs, enhance, {}, &adapter_of(remix.menu));
+    own.menu_look = take_menu_look(theirs, remix.menu);
+  }
+  if (own.menu_look) {
+    // A menu that is no classic set: its look over the pages, its console's letters and background.
+    // The status bar's counts stay the played game's: such a game has no sheet of theirs.
+    take_console(own.menu, other.menu);
+  } else if (other.menu.menu_ready()) {
     sheet = other.menu.glyphs;
     sheet_density = other.menu.density;
-  } else if (ClassicPictures letters; other_pictures(remix, remix.charset, enhance, letters)) {
-    sheet = std::move(letters.menu.glyphs);
-    sheet_density = letters.menu.density;
-  }
-  if (menu && other.menu.menu_ready()) {
-    // The other game's menu, written in the played game's letters unless the letters name another.
+    // The other game's menu; the played game's letters where the two sheets do not fit.
     take_glyphs(other.menu.glyphs, other.menu.density, own.menu.glyphs, own.menu.density);
     own.menu = std::move(other.menu);
+    own.menu.worn = true;
   }
   if (!sheet.empty()) {
     own.letters_swapped = take_glyphs(own.menu.glyphs, own.menu.density, sheet, sheet_density);

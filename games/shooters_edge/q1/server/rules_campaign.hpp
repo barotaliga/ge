@@ -7,7 +7,7 @@
 // campaign_world (worldspawn, the intermission, exits, secrets, runes, keys), campaign_ai (the
 // monsters' minds), campaign_monsters and campaign_monsters_big (the roster), campaign_bosses
 // (the bosses, the lightning, teleports) and campaign_set_pieces (trains, secret doors, boxes,
-// traps, bubbles, ambient sounds).
+// traps, bubbles, ambient sounds) and campaign_lent (a monster another game's module lends).
 //
 // ge:summary The campaign's single-player rules written in C++ as a native program
 // ge:keywords campaign native-campaign native-rules single-player rules-declaration
@@ -16,12 +16,15 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #pragma once
 
+#include "shooters_edge/classic/lent_monsters.hpp"
 #include "shooters_edge/sim/rules_api.hpp"
 
 namespace shooters_edge::server {
 
 // The campaign's declaration: its globals, fields, strings and functions, on the single-player
-// form.
-const se_rules_v1& campaign_rules();
+// form. `lent`: another game's monsters it may be asked to run (`monster_lent`,
+// rules_campaign_lent.hpp), which must live as long as the program made of it; none, and each such
+// is the campaign's own it stood for.
+const se_rules_v1& campaign_rules(const ge::classic::LentMonsters* lent = nullptr);
 
 }  // namespace shooters_edge::server

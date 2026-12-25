@@ -69,6 +69,12 @@ void q3_weapon_precache(A& q);
 bool q3_obituary(A& q, int32_t targ, int32_t attacker);
 // common_flame: the flamethrower, a slot whose row fires `flame`
 bool flame_weapon_frame(A& q);
+// A flame as it is thrown: its reach, how long it burns, its width at the end, the harm of a touch
+// and what a body it has set alight loses each half second.
+struct ThrownFlame {
+  float reach = 0, life = 0, wide = 0, points = 0, burns = 0;
+};
+void throw_flame(A& q, Vec3 nozzle, Vec3 way, const ThrownFlame& t);
 // common_items
 void backpack_drop(A& q);
 // A dead player's power (`kItQuad` or `kItInvisibility`) left where they died with the time it had

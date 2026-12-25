@@ -60,7 +60,8 @@ struct LentRun {
 // `grenade`, `rocket`: a missile whose blast is `splash`. `spirit`: a missile that turns after its
 // foe. `bolt`: a straight missile that hurts what it meets. `arc`: harm along a line of sight held
 // on him within `reach`. `flame`: a stream that sets alight what stands in it. `leap`: a jump at
-// him that hurts what it lands on. `burst`: a blast round itself.
+// him that hurts what it lands on. `burst`: a blast round itself; with no harm of either kind a
+// mere gesture, its run and sounds and no blast (a shield raised; `lent_gesture`).
 enum class LentStrike : uint8_t {
   blow,
   rounds,
@@ -102,6 +103,11 @@ struct LentAttack {
   std::string_view blast_sound = {};
   std::string_view death = {};  // how a death by it reads, after the victim's name
 };
+
+// A strike of no harm at all: the monster plays its run and its sounds, and nothing bursts.
+inline bool lent_gesture(const LentAttack& a) {
+  return a.damage <= 0 && a.damage_most <= 0 && a.splash <= 0;
+}
 
 // WHAT IT KNOWS as it decides.
 struct LentSense {
@@ -208,6 +214,7 @@ struct LentMonster {       // NOLINT(clang-analyzer-optin.performance.Padding): 
   std::array<float, 4> health{};  // by skill
   float gib_health = -100;        // torn apart at this or under
   float mass = 200;               // a heavier one is thrown less by a blow
+  int16_t side = 0;               // those of one side never turn on each other
   std::array<float, 3> mins{-16, -16, -24}, maxs{16, 16, 40};
   float eye = 25;                          // above its origin
   float walk_speed = 60, run_speed = 160;  // units a second

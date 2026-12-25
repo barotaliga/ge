@@ -18,6 +18,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/lent_monsters_play.hpp"
+#include "shooters_edge/client/lent_figures.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
@@ -254,6 +255,43 @@ TEST(its_own_campaign_is_told_whose_monsters_to_wear) {
   const std::string text = "{\n\"classname\" \"ai_soldier\"\n}\n";
   std::string out, error;
   CHECK(cl::remix_monsters(text, "rtcw", "q1", out, nullptr, error) && out == text);
+}
+
+// Quake's and Quake II's maps are given the lent monsters by the class name their rules spawn, with
+// the one that was there; a part nobody lends stays the played game's.
+TEST(a_map_is_given_the_lent_monsters) {
+  sv::lend_monsters("rtcw", &shooters_edge::labs::kSampleLentMonsters);
+  const std::string text =
+      "{\n\"classname\" \"monster_army\"\n\"origin\" \"1 2 3\"\n}\n"
+      "{\n\"classname\" \"monster_fish\"\n}\n{\n\"classname\" \"light\"\n}\n";
+  std::string out, error;
+  cl::RemixReport rep;
+  CHECK(cl::remix_monsters(text, "q1", "rtcw", out, &rep, error));
+  CHECK(out.find("\"classname\" \"monster_lent\"") != std::string::npos);
+  CHECK(out.find("\"lent\" \"rtcw/ai_soldier\"") != std::string::npos);
+  CHECK(out.find("\"was\" \"monster_army\"") != std::string::npos);
+  CHECK(out.find("\"origin\" \"1 2 3\"") != std::string::npos);
+  CHECK(out.find("\"monster_fish\"") != std::string::npos);
+  CHECK(cl::remix_monsters(text, "q2", "rtcw", out, nullptr, error));
+  CHECK(out.find("\"was\" \"monster_soldier\"") != std::string::npos);
+  // A module that lends none: the played game's own.
+  constexpr gc::LentMonsters kNone{};
+  sv::lend_monsters("rtcw", &kNone);
+  CHECK(cl::remix_monsters(text, "q1", "rtcw", out, nullptr, error));
+  CHECK(out.find("monster_lent") == std::string::npos);
+  CHECK(out.find("\"monster_army\"") != std::string::npos);
+  sv::lend_monsters("rtcw", nullptr);
+}
+
+// The window's name for a lent monster's figure is no file: a row, or a refusal with no word.
+TEST(a_lent_figure_is_known_by_its_name) {
+  CHECK(cl::names_lent("lent/rtcw/ai_soldier") && !cl::names_lent("progs/soldier.mdl"));
+  sv::lend_monsters("rtcw", &shooters_edge::labs::kSampleLentMonsters);
+  gc::content::OpenedModel m;
+  std::string error;
+  for (const char* name : {"lent/rtcw/ai_soldier", "lent/rtcw/nobody", "lent/none/x", "lent/x"})
+    CHECK(!cl::open_lent({}, name, m, error) && error.empty());
+  sv::lend_monsters("rtcw", nullptr);
 }
 
 TEST(a_stand_in_lends_in_a_modules_place) {
