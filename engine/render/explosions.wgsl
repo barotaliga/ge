@@ -4,8 +4,8 @@
 // smoke that the sun, the sky and the fire light, each through the smoke between it and the
 // point (a short march toward the key light and one read toward the core): the lit side bright,
 // the far side and the underside in its own shade. A muzzle's flame is the same ball stretched
-// along the barrel and carved into prongs round it. Premultiplied over the picture; the motion
-// target's reactive channel only.
+// along the barrel and carved into prongs round it, and too thin to hide anything: it only adds
+// its light (`flame`). Premultiplied over the picture; the motion target's reactive channel only.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/blackbody.wgsl"
 
@@ -16,7 +16,7 @@ struct Blast {
   more: vec4f,    // 1 when the eye is inside the bound; the prongs' depth; the glow;
                   // the fire's own colour, seven bits each (0: the heat's)
   shape: vec4f,   // the look's billows; fray; the noise's tiles per radius; roll, radii/s
-  soot: vec4f,    // the smoke's single-scattering albedo times its tint
+  soot: vec4f,    // the smoke's single-scattering albedo times its tint; 1: a thin flame, no smoke
   axis: vec4f,    // the stretch's axis (unit); the stretch (1: a ball)
   side: vec4f,    // the first prong's way (unit, square to the axis); the prongs (0: none)
   light: vec4f,   // the local light on it, whites; the share of the sun and the sky reaching it
@@ -50,6 +50,7 @@ struct VertexOut {
   @location(2) @interpolate(flat) sky_in: vec3f,
   @location(3) @interpolate(flat) fire_in: vec3f,
   @location(4) @interpolate(flat) fire_dimmed: f32,
+  @location(5) @interpolate(flat) white: f32,  // the light the screen shows as white
 }
 
 const kCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
@@ -68,7 +69,8 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   out.sun_in = sun_light(world_c.y, world_c.xz) * b.light.w;
   out.sky_in = sky_irradiance(vec3f(0.0, 1.0, 0.0)) * b.light.w +
                b.light.rgb * (PI * white_luminance());
-  out.fire_dimmed = fire_dimmed();
+  out.white = kWhiteKey / max(exposure(), 1e-20);
+  out.fire_dimmed = fire_dimmed(out.white);
   out.fire_in = fire_dyed(fire_light(mix(kBlackbodyLoK, b.state.x, 0.85), out.fire_dimmed),
                           dye_of(b), 0.5) * b.state.y * 0.35;
   let c = kCorners[vid];
@@ -108,9 +110,8 @@ fn jitter(px: vec2f) -> f32 {
 // over the picture. Its temperatures keep their colours and their steps, since all dim alike.
 const kFireDayCd = 25000.0;  // a white face's luminance on a clear day, cd/m^2
 // `dimmed` is `fire_dimmed`'s answer: one for the frame, so the vertices work it out.
-fn fire_dimmed() -> f32 {
-  let unit = frame.world.y / kSunLux;
-  return min(1.0, kWhiteKey / (kFireDayCd * unit * max(exposure(), 1e-20)));
+fn fire_dimmed(white: f32) -> f32 {
+  return min(1.0, white / (kFireDayCd * frame.world.y / kSunLux));
 }
 fn fire_light(kelvin: f32, dimmed: f32) -> vec3f {
   let x = blackbody_coord(kelvin);
@@ -209,6 +210,50 @@ fn chord(q: vec3f, dir: vec3f) -> f32 {
   return max(-qd + sqrt(disc), 0.0);
 }
 
+// A MUZZLE'S FLAME, `t0`..`t1` along the ray: burning gas so thin that it hides nothing behind
+// it, so it only adds light and never darkens the room (alpha 0). An eye or a camera sees it
+// against the picture's white whatever the room's light, so its brightness is a share of that:
+// `more.z` times kFlameWhites through its heart. It is hottest at the muzzle and deep inside, pale
+// yellow there and orange at its tips and edges.
+const kFlameWhites = 110.0;
+// The heat its colour is read at, over the gas's own: its heart is shown past white.
+const kFlameHue = 1.45;
+// Burning powder's own colour over the heat's: the salts in it burn yellow.
+const kFlameSalts = vec3f(1.0, 1.35, 0.5);
+fn flame(b: Blast, ray: vec3f, t0: f32, t1: f32, seed: vec2f, white: f32) -> vec3f {
+  let axis = b.axis.xyz;
+  let stretch = max(b.axis.w, 1.0);
+  let side_b = cross(axis, b.side.xyz);
+  let inv = 1.0 / b.centre.w;
+  let dt = (t1 - t0) / f32(kSteps);
+  let dye = dye_of(b);
+  let reach = 1.0 + 0.5 * abs(b.shape.x) + 1.2 * abs(b.shape.y);  // `march`'s: no gas past it
+  var light = vec3f(0.0);
+  var t = t0 + dt * jitter(seed);
+  for (var i = 0u; i < kSteps; i++) {
+    let q = (ray * t - b.centre.xyz) * inv;
+    t += dt;
+    if (length(squeeze(q, axis, stretch)) >= reach) {
+      continue;
+    }
+    let g = gas_at(b, q, axis, stretch, b.look.xyz, b.side.xyz, side_b, true);
+    let density = clamp(g.shape * 2.0, 0.0, 1.0);
+    if (density <= 0.0) {
+      continue;
+    }
+    // 1 at the muzzle, 0 at the far tip.
+    let base = 0.5 - 0.5 * clamp(g.along / stretch, -1.0, 1.0);
+    let heat = clamp(0.25 + 0.75 * base + 0.5 * g.shape - 0.4 * (1.0 - g.n), 0.0, 1.0);
+    let kelvin = kFlameHue * mix(0.6, 1.0, heat) * b.state.x;
+    let x = blackbody_coord(kelvin);
+    let row = u32(x);
+    let hue = mix(xp.table[row].rgb, xp.table[min(row + 1u, kBlackbodyRows - 1u)].rgb, fract(x));
+    let own = fire_dyed(hue / max(hue.r, 1e-6) * kFlameSalts, dye, heat);
+    light += own * (density * (0.1 + 0.9 * heat * heat * heat));
+  }
+  return light * (dt * inv * sqrt(b.state.y) * b.more.z * kFlameWhites * white);
+}
+
 // The march through blast `index` along the ray of the render's pixel `px` (its centre, in the
 // full render's pixels), cut by the scene's depth `dz` there; `seed` is the pixel the jitter
 // reads. Premultiplied light and its alpha (0: nothing).
@@ -243,6 +288,13 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   }
   if (t1 <= t0) {
     return vec4f(0.0);
+  }
+
+  if (b.soot.w > 0.5) {
+    // The air in front of it dims it; the air's own light is in the picture already.
+    let c = flame(b, ray, t0, t1, seed, in.white);
+    return vec4f(max(haze(c, uv, length(centre)) - haze(vec3f(0.0), uv, length(centre)),
+                     vec3f(0.0)), 0.0);
   }
 
   let radius = b.centre.w;
@@ -343,6 +395,11 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   return vec4f(haze(light / alpha, uv, length(centre)) * alpha, alpha);
 }
 
+// How much of a pixel the fire is, 0..1: what it hides, or a flame's light against the white.
+fn there(c: vec4f, white: f32) -> f32 {
+  return max(c.a, min(max(c.r, max(c.g, c.b)) / white, 1.0) * step(c.a, 0.0));
+}
+
 // A pixel this faint is left alone.
 const kClear = 0.002;
 
@@ -350,12 +407,13 @@ const kClear = 0.002;
 fn fs_main(in: VertexOut) -> FragmentOut {
   let dz = textureLoad(scene_depth, vec2i(in.position.xy), 0);
   let c = march(in, in.position.xy, in.position.xy, dz);
-  if (c.a <= kClear) {
+  let share = there(c, in.white);
+  if (share <= kClear) {
     discard;
   }
   var out: FragmentOut;
   out.colour = c;
-  out.motion = vec4f(0.0, 0.0, c.a, 0.0);
+  out.motion = vec4f(0.0, 0.0, share, 0.0);
   return out;
 }
 

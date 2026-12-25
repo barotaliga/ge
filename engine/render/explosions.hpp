@@ -29,8 +29,10 @@
 //   STRETCHED along the barrel (the ray's offset squeezed along the axis by the flame's length
 //   over its width, the noise read in the squeezed frame so its billows streak down the
 //   barrel's line), carved into PRONGS round the axis where its look asks for them, and hotter
-//   at its base. Each frame a game hands the live shots with the muzzle's pose of that frame
-//   (`MuzzleFire`), so the flame rides the gun; its puff is a blast like any other.
+//   at its base. It is too THIN to hide anything: its light is added to the picture, a share of
+//   the picture's white whatever the room's light, so it never darkens a pixel. Each frame a game
+//   hands the live shots with the muzzle's pose of that frame (`MuzzleFire`), so the flame rides
+//   the gun; its puff is a blast like any other.
 // - IMPACTS (render/impact.hpp): a round's hit on a surface is a puff of the surface's dust (a
 //   blast like any other, `dust_of`) and its sparks, chips, grit and drops (`throw_impact`).
 // - THE SPARKS: `throw_blast` turns a blast's births into particles (glowing sparks that cool,
@@ -82,7 +84,7 @@ struct GpuBlast {
   float look[4];    // the noise's offset (its tile's units); the bound's radius, m
   float more[4];    // 1 when the eye is inside the bound; the prongs' depth; the glow; 0
   float shape[4];   // the look's billows; fray; the noise's tiles per radius; roll, radii/s
-  float soot[4];    // the smoke's albedo times its tint; 0
+  float soot[4];    // the smoke's albedo times its tint; 1: a thin flame, no smoke
   float axis[4];    // the stretch's axis (unit); the stretch, its length over its width (1: none)
   float side[4];    // where the first prong points (unit, square to the axis); the prongs (0: none)
   float light[4];   // the local light on it, whites (BlastLight::lit); the sun's and sky's share
@@ -93,7 +95,7 @@ static_assert(sizeof(GpuBlast) == 144, "match explosions.wgsl's Blast");
 struct MuzzleFire {
   Shot shot;
   MuzzlePose pose;
-  BlastLight light{};  // what lights the gas that is not burning
+  BlastLight light{};  // not read: a flame has no smoke of its own to light
 };
 
 // A rectangle of the render, pixels, y down: from (x0, y0) up to but not including (x1, y1).

@@ -55,7 +55,7 @@ struct MuzzleLook {
   double life_s = 0.05;      // the flame's whole life
   double core_k = 2000;      // its heat as it leaves the barrel, K
   double cool_k = 1400;      // the heat it ends at, K
-  double glow = 0.05;        // how bright the flame looks, a share of a blackbody's (thin gas)
+  double glow = 0.05;        // how bright it looks: 0.05 is a few times the picture's white
   double flash = 0.45;       // its light on its surroundings, a share of a blackbody's
   uint32_t prongs = 0;       // petals round the barrel's axis (0: a round jet)
   double prong_depth = 0.5;  // how deep they cut, 0..1
