@@ -21,6 +21,7 @@
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/q2/defs/q2_limits.hpp"
+#include "shooters_edge/q2/defs/q2_told_shot.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
 
 namespace shooters_edge::server {

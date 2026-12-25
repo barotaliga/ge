@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace ge::classic {
@@ -62,6 +63,32 @@ inline constexpr const char* kQ3PlasmaGlow = "sprites/plasma1";
 // The rail's line as a named effect a client draws: Quake III Arena's own (its module's named
 // trail, q3/client/q3_world_fx.cpp), never another game's rail by its name.
 inline constexpr const char* kQ3RailLine = "q3_railtrail";
+
+// Where a shot of `weapon` ended, as the named effect that tells it (classic/told_shot.hpp); null:
+// that weapon's shots never end so.
+constexpr const char* q3_shot_name(ShotEnd end, int32_t weapon) {
+  switch (end) {
+    case ShotEnd::wall:
+      return weapon == kQ3Machinegun ? "q3_wall2" : weapon == kQ3Shotgun ? "q3_wall3" : nullptr;
+    case ShotEnd::flesh:
+      return weapon == kQ3Gauntlet       ? "q3_flesh1"
+             : weapon == kQ3Machinegun   ? "q3_flesh2"
+             : weapon == kQ3Shotgun      ? "q3_flesh3"
+             : weapon == kQ3LightningGun ? "q3_flesh6"
+             : weapon == kQ3Railgun      ? "q3_flesh7"
+                                         : nullptr;
+    case ShotEnd::spark:
+      return weapon == kQ3PlasmaGun ? "q3_spark8" : nullptr;
+    case ShotEnd::burst:
+      return weapon == kQ3GrenadeLauncher  ? "q3_burst4"
+             : weapon == kQ3RocketLauncher ? "q3_burst5"
+             : weapon == kQ3Bfg            ? "q3_burst9"
+                                           : nullptr;
+    case ShotEnd::none:
+      break;
+  }
+  return nullptr;
+}
 
 // What a kill by `weapon` reads; `blast`: by its missile's blast rather than its hit.
 struct Q3ArmWords {
@@ -121,6 +148,9 @@ constexpr List build() {
   for (const char* s :
        {kQ3GrenadeBounce, kQ3BlastSound, kQ3PlasmaHitSound, kQ3NoAmmoSound, kQ3RailLine})
     l.add(s);
+  for (const ShotEnd end : {ShotEnd::wall, ShotEnd::flesh, ShotEnd::spark, ShotEnd::burst})
+    for (int w = 1; w < kQ3WeaponCount; w++)
+      if (const char* name = q3_shot_name(end, w); name != nullptr) l.add(name);
   return l;
 }
 

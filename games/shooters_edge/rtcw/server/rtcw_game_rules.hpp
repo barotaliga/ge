@@ -99,6 +99,10 @@ inline constexpr const char* kRtcwMonstersHelp =
 inline constexpr const char* kRtcwMonstersValues =
     "empty: this game's own (the default); q1: Quake's; q2: Quake II's";
 
+// The setting `g_enableBreath`, in both the campaign and the match.
+inline constexpr const char* kRtcwBreathHelp = "Whose breath is seen in the cold.";
+inline constexpr const char* kRtcwBreathValues =
+    "0: no one's; 1: those whose map says it is cold (the default); 2: everyone's";
 // The settings `sv_physics` and `sv_body` (rtcw_worn_move.hpp), in both as well.
 inline constexpr const char* kRtcwPhysicsHelp =
     "Whose physics the players run, jump and collide by, at once: another classic game's or this "
@@ -127,7 +131,8 @@ struct RtcwRulesSettings {
   std::string items_look;  // "se": the players see Shooter's Edge's own things; empty: the game's
   // The campaign: whose monsters stand in for its enemies ("q1", "q2"; empty: none do).
   std::string monsters;
-  bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
+  std::string breath = "1";  // the campaign: `g_enableBreath`, told to the player
+  bool cheats = false;       // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
   // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
   bool foreign = false;
@@ -267,6 +272,9 @@ struct RtcwSeat {
   int32_t recoil_until = 0;  // level ms it throws the view about until
   int32_t hint_due = 0;      // level ms what it looks at is next looked up (rtcw_game_hints.hpp)
   int32_t kick_until = 0;    // level ms: the leg is out, and no other kick starts, until then
+  // Another game's weapon pressed and yet to strike or let go (rtcw_worn_shots.hpp): the level ms
+  // it does, 0 when none is on its way, and the weapon it was pressed with.
+  int32_t strike_due = 0, strike_weapon = 0;
 };
 
 // Text numbers the rules write: when the level began, and each player's text.

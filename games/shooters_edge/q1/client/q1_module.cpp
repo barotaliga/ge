@@ -17,6 +17,7 @@
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 #include "shooters_edge/q1/client/q1_demo.hpp"
 #include "shooters_edge/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q1/client/q1_skies.hpp"
 #include "shooters_edge/q1/client/q1_windows.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
@@ -44,6 +45,8 @@ const ClientModule q1_client_module{
     .archive = &q1_dzip_archive,
     .demo_record = &qw_demo_record,
     .caption_glyphs = &q1_caption_glyphs,
+    .modelless_is_hidden = true,
+    .sample_recording = &q1_sample_recording,
     .adapter = &qw_adapter,
     .sky_rows = &q1_sky_rows,
     .window_rows = &q1_window_rows,

@@ -204,6 +204,7 @@ bool rtcw_cast_avoid(RtcwBlock& b, RtcwBlockShared& shared, const RtcwAvoidAsk& 
     float score = distance(p.end, ask.averts ? ask.danger : from);
     if (ask.has_goal && !ask.averts) score = kGoalScore - distance(p.end, ask.goal);
     if (score <= best || p.ground == gc::kRtcwEntityNone) continue;
+    if (host.hits != nullptr && !host.hits(host.ctx, p.end)) continue;
     if (ask.has_goal && host.travel(host.ctx, p.end) >= route + kHeading.route_slack) continue;
     best = score;
     at = p.end;

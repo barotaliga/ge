@@ -23,8 +23,11 @@
 //   the clip and then from what is carried, so nothing is reloaded, heats up or waits for a charge.
 // - **The numbers** are a match's in multiplayer and single player's in the campaign where that
 //   game has two sets.
-// - **Lost on the way**: Quake's axe lands as it swings and not 0.2 s later, and Quake II's
-//   chaingun fires at its full rate from the first shot, its BFG10K without the wait before one.
+// - **A held trigger of Quake II's** (`run`) goes through that game's own fire run, a step a tenth
+//   of a second: the chaingun spins up from one bullet a step to three, and down again.
+// - **The wait** (`waits_ms`) from the press to what it does: Quake's axe lands 0.2 s after it is
+//   swung, Quake II's BFG10K lets its ball go 0.8 s after the trigger.
+// - **A change** (`up_ms`, `down_ms`) takes Quake II's weapons as long as their own hand's frames.
 //
 // ge:summary Quake's, Quake II's and Quake III Arena's weapons fired from this game's, as rows
 // ge:keywords rtcw classic-remix sv_wear cr_items worn-arms rtcwworn rtcw_worn_arm nailgun railgun
@@ -50,9 +53,13 @@ enum class RtcwWornShot : uint8_t {
 struct RtcwWornArm {
   std::string_view name;
   RtcwWornShot shot = RtcwWornShot::kLines;
-  int32_t gap_ms = 0;  // between shots
-  int32_t cost = 0;    // rounds a shot
-  int32_t damage = 0;  // of a cut or of each line
+  int32_t gap_ms = 0;    // between shots
+  int32_t cost = 0;      // rounds a shot
+  int32_t waits_ms = 0;  // from the press until it strikes or leaves
+  int32_t run = -1;      // Quake II's weapon (`Q2ArmId`) whose held fire run says the shots, one
+                         // round each (`lines` and `cost` are then those at full speed); -1: none
+  int32_t up_ms = 0, down_ms = 0;  // taken up and put away in this long; 0: as this game's own
+  int32_t damage = 0;              // of a cut or of each line
   // Lines: how many, how far each strays at its most (a share of the way forward), and how far the
   // two halves of them are turned apart, degrees either way.
   int32_t lines = 1;

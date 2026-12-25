@@ -24,6 +24,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 
 #include "gen3/bot_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
@@ -68,20 +69,22 @@ struct RtcwBlockedEar {
 };
 
 // After a move over its bot map towards `goal` (`on_obstacle`: the move stood it on one), the
-// look of the character in `slot` for what blocks it.
-void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+// look of the character in `slot` for what blocks it. `bodies`, here and below: the frame's.
+void rtcw_campaign_look_blocked(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                 int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
-                                bool on_obstacle, RtcwBlockedEar ear);
+                                bool on_obstacle, std::span<const RtcwWatchBody> bodies,
+                                RtcwBlockedEar ear);
 
 // The character in `entity` asked to make way: true when it found somewhere, which it then walks to
 // for a second. A follower asked `kOnWay` looks on towards its leader.
 enum class RtcwAside : uint8_t { kAnywhere, kOnWay };
-bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAside to);
+bool rtcw_campaign_ask_aside(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+                             int32_t entity, RtcwAside to);
 
 // The end of the way off the character in `slot` finds, with no goal, furthest from the danger it
 // runs from: false when it finds none, or searched just now.
-bool rtcw_campaign_way_off(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
-                           ge::shooter::Vec3f& at);
+bool rtcw_campaign_way_off(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+                           int32_t slot, ge::shooter::Vec3f& at);
 
 // The first point of the route from `from` towards `viewer` that the character's bot map's route
 // cache says it sees from there (gen3's bot_first_seen, with the ways a character may use): false

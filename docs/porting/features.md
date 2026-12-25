@@ -73,7 +73,7 @@ one game had and another did not is on in its own game and off in the others
 
 | Feature | Shared | Hook | Games | Default |
 | --- | --- | --- | --- | --- |
-| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `kits/brush/app/overview_floors.hpp`, `kits/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities | both | on TV and demos |
+| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `kits/brush/app/overview_floors.hpp`, `kits/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities; its module's `sample_recording`, which proves its players show (`client/demo_players.hpp`) | every game | on TV and demos |
 | Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
 | Autotrack | `client/demo_autotrack.hpp` | the same stats | both | on in multiview |
 | The hub's radar | `engine/replay/radar.hpp`, `client/demo_radar.hpp` | its multiview read | both | on |

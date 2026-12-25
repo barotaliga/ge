@@ -69,8 +69,10 @@ void add_hand(Q3LentState& s, const LentHand& hand, int32_t time_ms, int32_t sin
   scene.figures.push_back(fig);
 }
 
-// The weapon a hit is of: its missile's, else the player's own in hand, else a bullet's.
+// The weapon a hit is of: the one the rules told, else its missile's, else the player's own in
+// hand, else a bullet's.
 int32_t hit_weapon(const Q3LentTable& table, const LentHit& hit, int32_t held) {
+  if (hit.weapon > 0 && hit.weapon < gc::kQ3WeaponCount) return hit.weapon;
   if (hit.model > 0 && size_t(hit.model) < table.rows.size())
     return table.rows[size_t(hit.model)].shot;
   if (hit.kind == LentHit::Kind::wall && hit.entity != 0) return gc::kQ3LightningGun;

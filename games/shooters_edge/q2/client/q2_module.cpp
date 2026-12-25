@@ -23,6 +23,7 @@
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_corpse_marks.hpp"
 #include "shooters_edge/q2/client/q2_cvars.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
 #include "shooters_edge/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
@@ -39,6 +40,7 @@
 #include "shooters_edge/q2/client/q2_windows.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/q2/defs/q2_told_shot.hpp"
 #include "shooters_edge/q2/net/q2_tv.hpp"
 #include "shooters_edge/q2/net/q2_tv_picture.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -218,6 +220,8 @@ const ClientModule q2_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q2,
     .demo_words = "Quake II's recording (a block's length and the server data)",
+    .modelless_is_hidden = true,
+    .sample_recording = &q2_sample_recording,
     .demo_follow = &mvd2_follow,
     .broadcast_part = &broadcast_part,
     .live_eye = &q2_live_eye,
@@ -226,6 +230,7 @@ const ClientModule q2_client_module{
     .listen_named = &q2_listen_named,
     .listen_blast = &q2_listen_blast,
     .listen_puff = &q2_listen_puff,
+    .told_own = &ge::classic::q2_told_te,
     .listen_point = &q2_listen_point,
     .listen_frame_fx = &q2_listen_frame_fx,
     .held = &q2_held,

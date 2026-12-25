@@ -21,7 +21,12 @@ namespace shooters_edge::server {
 
 struct RtcwGameRules;
 
-// The shot `slot` just let go, as another game's; false: it fires its weapon as itself.
-bool rtcw_worn_fire(RtcwGameRules& r, int32_t slot);
+// The shot `slot` just let go, as another game's; false: it fires its weapon as itself. `shots`:
+// the rounds of this step of a held fire run (the shot event's word), 0 for a whole shot. One that
+// waits after its press (`RtcwWornArm::waits_ms`) is left on its way.
+bool rtcw_worn_fire(RtcwGameRules& r, int32_t slot, int32_t shots = 0);
+// Once a frame: what was on its way strikes or leaves when its wait is over, along the view as it
+// is by then. It never does if who pressed it has died or changed weapon.
+void rtcw_worn_frame(RtcwGameRules& r);
 
 }  // namespace shooters_edge::server

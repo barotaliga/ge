@@ -1,7 +1,7 @@
 // The live map (games/shooters_edge/livemap): the plate of a compiled map (its items, teleporter
 // links and water), the players followed in turn, the keys, the colours, a taken item's timer,
-// that a figure-less match still draws, Quake II's recordings in Quake II's palette, and the
-// plate made with no threads (the web viewer's) only once the map is wanted.
+// players with no model drawn as plain persons, Quake II's recordings in Quake II's palette, and
+// the plate made with no threads (the web viewer's) only once the map is wanted.
 //
 // ge:summary Tests: the live map's plate, follow order, keys, colours, timers, Quake II palette
 // ge:keywords live-map test follow-next demo_map respawn-timer translate q2-palette
@@ -16,6 +16,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
+#include "shooters_edge/livemap/pawn.hpp"
 #include "shooters_edge/livemap/watch.hpp"
 #include "ui/draw.hpp"
 #include "vfs/pak.hpp"
@@ -78,6 +79,9 @@ TEST(live_map_follows_the_players_in_turn) {
   CHECK(lv::next_followed(s, 1, -1) == 9);
   CHECK(lv::next_followed(cl::DemoState{}, -1, 1) == -1);
   CHECK(lv::following_text(s, 4) == "Following p4");
+  cl::DemoState marked = s;  // colour marks left out, two carets one shown
+  marked.names[4] = "^2R^7ed^^";
+  CHECK(lv::following_text(marked, 4) == "Following Red^");
 }
 
 TEST(live_map_keys_cycle_the_map_and_take_space) {
@@ -188,7 +192,65 @@ TEST(live_map_counts_down_a_taken_item) {
   }
   CHECK(!lm.spots[ra].present);
   CHECK(lm.spots[ra].since == 0.5);
-  CHECK(lm.figures_drawn == 0);  // no packs: dots, no figures
+  CHECK(lm.players_shown == 3);
+  CHECK(lm.figures_drawn > 0);  // no packs: the players plain persons
+}
+
+// Players with no model, the followed one in no list.
+TEST(live_map_shows_players_whose_game_names_no_model) {
+  const std::vector<uint8_t> bytes = compiled();
+  lv::LiveMap lm;
+  cl::SearchPath none;
+  std::string error;
+  CHECK_MSG(lv::live_map_level(lm, none, {}, bytes, "hall", 400, &error), error);
+  cl::DemoState s;
+  // A game just ported: its row says nothing of its players.
+  static const cl::ClientModule fresh{.id = "fresh"};
+  s.module = &fresh;
+  s.players.assign(32, cl::DemoEntity{});
+  s.names[0] = "eye", s.teams[0] = "red";
+  s.names[3] = "seen", s.teams[3] = "blue";
+  s.names[5] = "unseen", s.teams[5] = "blue";
+  s.names[7] = "watcher", s.spectator[7] = true;
+  s.player = 0;
+  s.eye = {100, 100, 50};
+  s.view_height = 26;
+  s.stats[cl::kStatHealth] = 100;
+  s.players[3].present = true;
+  s.players[3].origin = {400, 300, 24};
+  s.players[7].present = true;
+  lv::LiveView v;
+  v.area = {0, 0, 800, 400};
+  v.follow = 0;
+  const auto drawn = [&] {
+    lm.figures_drawn = 0;
+    lm.cells.clear();
+    ge::ui::DrawList dl;
+    dl.begin(800, 400);
+    lv::draw_live_map(lm, s, v, dl);
+    return lm.figures_drawn;
+  };
+  CHECK(drawn() == 2);  // the one he sees and himself, a side's colour each
+  CHECK(lm.model_of.size() == 2);
+  s.players[3].present = false;
+  CHECK(drawn() == 1);
+  s.intermission = true;  // his eye is the level's end's
+  CHECK(drawn() == 0);
+  s.intermission = false;
+  // Where a game says one with no model is hidden, he is, and nobody is handed to him.
+  static const cl::ClientModule hides{.id = "hides", .modelless_is_hidden = true};
+  s.module = &hides;
+  s.players[3].present = true;
+  CHECK(drawn() == 0);
+  CHECK(lv::next_followed(s, 0, 1) == -1);
+  s.module = &fresh;
+  // One out of sight can still be followed; a spectator cannot.
+  CHECK(lv::next_followed(s, 0, 1) == 3);
+  CHECK(lv::next_followed(s, 3, 1) == 5);
+  CHECK(lv::next_followed(s, 5, 1) == 0);
+  CHECK(lv::side_colour("axis") == lv::side_colour("red"));
+  CHECK(lv::side_colour("allies") == lv::side_colour("blue"));
+  CHECK(lv::side_colour("") != lv::side_colour("red"));
 }
 
 TEST(live_map_takes_q2_palette_for_its_recordings) {

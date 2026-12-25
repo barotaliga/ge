@@ -72,9 +72,12 @@ std::vector<std::span<const uint8_t>> q2_blocks(std::span<const uint8_t> recordi
 // other entities, with sounds, muzzle flashes and effects, framed as the game's own. With `events`,
 // the second player carries entity events too: a footstep each second (on frame 5 of it), a
 // teleport on frame 20, a hard landing on frame 30 and an item's return on frame 40; and the third
-// player's entry flash comes on frame 10.
+// player's entry flash comes on frame 10. With `seats`, the settings strings seat the players: the
+// most there may be, and each one's name and look.
 std::vector<uint8_t> q2_fixture(int seconds, uint32_t seed, int players = 4, int things = 24,
-                                bool events = false);
+                                bool events = false, bool seats = false);
+// The game's sample (`ClientModule::sample_recording`): two seconds of three players.
+std::vector<uint8_t> q2_sample_recording();
 // A hand-written extended recording (protocol 3436): two frames that move entity 2000 (a model
 // past 255 by a short, alpha and scale) and the player past a short's reach by int23 points, a
 // sound by a word's index and an explosion that gives no light; the settings past protocol 34's

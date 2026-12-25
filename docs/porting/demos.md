@@ -46,6 +46,16 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    broadcast and watch), its forward face.
 6. Its radar track and live map adapter (items and respawn times, players' colours, a demo's
    entities).
+7. **Its players on the live map, proven by its `sample_recording`.** The map asks one question of
+   every game (`client/demo_players.hpp`: `player_stands`), and it needs no model named: a reader
+   sets each player's `present`, origin, angles and side, and the player whose recording it is
+   (whom many games leave out of what they send him) stands under his own eye. A player whose
+   model the map cannot draw is a little person in his side's colour. Give the client module's row
+   a `sample_recording` (a two-second match written in code: two named players in sight, on two
+   sides) and `shooters_edge_live_map_games_test` plays it: a module with none fails the build's
+   tests, and so does one whose players do not show or cannot be followed. Set
+   `modelless_is_hidden` only when the game itself hides a player by giving him no model
+   (Quake and Quake II do); leaving it alone shows him.
 
 ## Brought and left behind
 

@@ -182,6 +182,7 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   const sh::Vec3f facing = spot ? spot->angles : sh::Vec3f{};
   rtcw_turn_view(r, slot, {facing.x, facing.y, facing.z});
   seat.keep = {};
+  seat.strike_due = 0;
   r.wounds[size_t(slot)] = {};
   rtcw_peril_clear(r, slot);
   seat.state = RtcwSeatState::kPlaying;

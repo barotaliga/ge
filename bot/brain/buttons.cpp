@@ -20,6 +20,7 @@
 
 #include "bot/brain/entities.hpp"
 #include "bot/brain/launcher_fire.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "bot/brain/water.hpp"
 #include "bot/brain/way_keys.hpp"
 #include "bot/brain/way_parts.hpp"
@@ -857,6 +858,15 @@ static bool route_has_keys(const sb::Pilot& p, const ge::shooterbots::BotView& s
   return false;
 }
 
+// Whether the route has him step off an edge now, or fall from one onto what is under it: the
+// landing is the route's to steer. Under fact1's walk the keys pressed for a button seen over the
+// edge carried him past the ledge below it, two strides wide, into the slag.
+static bool route_drops(const sb::Pilot& p) {
+  if (p.g == nullptr || p.mode != sb::PilotMode::walk || p.k + 1 >= p.route.size()) return false;
+  const sb::NavLink* l = sb::pilot_parts::link_of(*p.g, p.route[p.k], p.route[p.k + 1]);
+  return l != nullptr && l->kind == sb::NavKind::drop && l->mover < 0;
+}
+
 void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
   f.poke_looked = false;
   // The last shots are this button's: the foe in sight waits until it is hit (e4m8: down in the pit
@@ -986,7 +996,8 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
   // Walked at the button across the gap, the run-up on boss1's ferry stepped off its end into the
   // lava under the ledge, and the step onto it from the ledge walked past it into the lava.
   const ButtonSpot& b = f.button_spots[static_cast<size_t>(f.poke)];
-  if (sb::leaping_mode(f.bot.pilot.pilot.mode) || route_has_keys(f.bot.pilot.pilot, s, me, b))
+  if (sb::leaping_mode(f.bot.pilot.pilot.mode) || route_has_keys(f.bot.pilot.pilot, s, me, b) ||
+      route_drops(f.bot.pilot.pilot))
     return;
   const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
   // One that turns on the teleporter round him for a moment: not before he is in it (e3m7's, shot

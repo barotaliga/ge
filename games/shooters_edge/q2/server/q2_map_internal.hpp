@@ -145,6 +145,11 @@ inline bool is_transport(const Q2Entity& e) { return e.classname == "misc_transp
 int index_of(const Q2Server& s, const Q2Entity& e);
 
 inline bool brush(const Q2Entity& e) { return !e.model.empty() && e.model[0] == '*'; }
+// Whether a box at `at` is inside mover `e`'s own brushes where it now stands (its box alone is far
+// larger than a turned or an L-shaped mover: a thing beside a fan is not in the fan). `mask` is
+// what stops the box: a mover's front may be a clip brush only players meet.
+bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs,
+              int32_t mask = sh::kSqSolid | sh::kSqWindow);
 
 // A turning mover's box is the cube round the sphere its corners sweep.
 inline float reach(const Q2Entity& e) { return sh::turned_reach(e.mins, e.maxs); }
@@ -225,8 +230,6 @@ void fire_targets(Q2Server& s, int ent, int activator, int depth, bool late = fa
 void begin_move(Q2Entity& e, sh::Vec3f dest, int arrive);
 void begin_turn(Q2Entity& e, sh::Vec3f dest, int arrive);
 void step_move(Q2Server& s, Q2Entity& e);
-bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs,
-              int32_t mask = sh::kSqSolid | sh::kSqWindow);
 void push_things(Q2Server& s, const Q2Entity& e, sh::Vec3f move, sh::Vec3f from,
                  sh::Vec3f from_angles);
 int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_type);

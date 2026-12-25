@@ -12,8 +12,6 @@
 // The venom soldiers' gas has no cloud here: no campaign level gives one of them a gas grenade
 // (each gets a venom gun or a flamethrower alone), so one thrown lands and goes out.
 //
-// Not yet: the flame over a burst.
-//
 // The path itself, its bounces and the throw are rtcw_missile_path.hpp's, the same the characters
 // judge a throw by; one a character kicks back has a new path and owner in its entity, and goes on
 // from there.

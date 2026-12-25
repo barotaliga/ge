@@ -364,14 +364,11 @@ void RtcwWornThings::read_glow(const ThingsRead& r, const std::string& name, Rtc
   out.look = g3::model_look(*r.scene, *book, theirs_, out.lod, nullptr);
 }
 
-// Whether that game's items of this model glow where they lie.
-bool glows_lying(std::string_view model) {
-  return std::ranges::any_of(client_modules(), [model](const ClientModule* m) {
-    return m->item_glows != nullptr && m->item_glows(model);
-  });
+// How that game's item of model `name` moves where it lies.
+ItemMotion moves_lying(std::string_view name, const RtcwWornModel& of) {
+  return item_motion(name, of.has() ? of.lod.levels[0].flags : 0);
 }
 
-// Every model its items lie as, once each however many of this game's stand for it.
 void RtcwWornThings::read_items(const ThingsRead& r, std::string_view id) {
   constexpr int32_t kMostRows = 256;
   for (const gc::RtcwRelease release : {gc::RtcwRelease::kSingle, gc::RtcwRelease::kMulti})
@@ -381,7 +378,7 @@ void RtcwWornThings::read_items(const ThingsRead& r, std::string_view id) {
       const auto [at, fresh] = items_.try_emplace({std::string(item->model), item->skin});
       if (!fresh) continue;
       read_model(r, at->first.first, at->second, item->skin);
-      at->second.glows = glows_lying(item->model);
+      at->second.moves = moves_lying(item->model, at->second);
     }
 }
 
@@ -597,7 +594,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
       read_model(r, look.held, held);
       if (!held.has()) continue;
       t.lies = held;
-      t.lies.glows = glows_lying(look.held);
+      t.lies.moves = moves_lying(look.held, held);
       for (mo::Model& m : held.lod.levels) rtcw_worn_grip(m, !look.parts);
       t.held.gun = std::move(held.lod);
       t.held.gun_path = look.held;

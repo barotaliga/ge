@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/client/q3_demo_script.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_heard.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
@@ -76,9 +77,11 @@ const ClientModule q3_client_module{
     .demo_unwrap = &Q3DemoEyes::unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
+    .sample_recording = &q3_sample_recording,
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
+    .told_round = &q3_round_name,
     .adapter = &q3_adapter,
     .sky_rows = &q3_sky_rows,
     .window_rows = &q3_window_rows,

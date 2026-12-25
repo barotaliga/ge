@@ -75,7 +75,8 @@ void entity_out(Writer& w, int number, uint32_t flags, const Thing& t) {
 
 }  // namespace
 
-std::vector<uint8_t> q2_fixture(int seconds, uint32_t seed, int players, int things, bool events) {
+std::vector<uint8_t> q2_fixture(int seconds, uint32_t seed, int players, int things, bool events,
+                                bool seats) {
   ge::core::Rng rng = ge::core::make_rng(seed);
   auto pick = [&](int lo, int hi) { return ge::core::int_in(rng, lo, hi); };
   std::vector<uint8_t> file;
@@ -105,6 +106,18 @@ std::vector<uint8_t> q2_fixture(int seconds, uint32_t seed, int players, int thi
     w.u8(kConfig);
     w.s16(32 + i);
     w.text(i == 0 ? "maps/yard.bsp" : "models/things/thing" + std::to_string(i) + "/tris.md2");
+  }
+  if (seats) {  // in a block of their own
+    put_block(file, w.b);
+    w = {};
+    const auto config = [&w](int at, const std::string& text) {
+      w.u8(kConfig);
+      w.s16(at);
+      w.text(text);
+    };
+    config(30, "8");  // the most players
+    for (int i = 0; i < players; i++)
+      config(1312 + i, "Player" + std::to_string(i + 1) + "\\male/grunt");
   }
   put_block(file, w.b);
   w = {};
@@ -154,9 +167,13 @@ std::vector<uint8_t> q2_fixture(int seconds, uint32_t seed, int players, int thi
     if (shot) w.s16(ammo);
     w.u8(kEntitiesMsg);
     for (Thing& t : all) {
-      if (t.number == 1) continue;
+      if (t.number == 1 && !seats) continue;
       uint32_t flags = 0;
-      if (t.vx != 0 || t.vy != 0) {
+      if (t.number == 1) {  // as a server tells a player of himself, where his own state has him
+        t.x = me.x;
+        t.y = me.y;
+        flags |= kOx | kOy;
+      } else if (t.vx != 0 || t.vy != 0) {
         t.x += t.vx;
         t.y += t.vy;
         flags |= kOx | kOy;
@@ -393,5 +410,7 @@ std::vector<uint8_t> q2_as_protocol_26(const std::vector<uint8_t>& dm2) {
   }
   return out;
 }
+
+std::vector<uint8_t> q2_sample_recording() { return q2_fixture(2, 7, 3, 4, false, true); }
 
 }  // namespace shooters_edge::client

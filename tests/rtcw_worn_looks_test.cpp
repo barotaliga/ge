@@ -1,8 +1,8 @@
 // The look and the sounds of another game's weapons in Return to Castle Wolfenstein's hands: a row
-// for every arm, the frames they move through, their beam and streak, and what their missiles are
+// for every arm, their beam and streak, and what their missiles are
 // told as in a scene.
 //
-// ge:summary Tests: worn weapons' looks, view frames, beams, streaks and missiles in a scene
+// ge:summary Tests: worn weapons' looks, beams, streaks and missiles in a scene
 // ge:keywords rtcw classic-remix sv_wear worn-looks worn-lines beam rail missile scene test
 // ge:skill classic render
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
@@ -64,18 +64,6 @@ TEST(every_arm_of_every_game_has_a_look_in_both_releases) {
     }
   CHECK(cl::rtcw_worn_look(nullptr, gc::kRtcwWeaponMp40) == nullptr);
   CHECK(cl::rtcw_worn_looks("rtcw").empty());
-}
-
-TEST(a_weapon_at_the_eye_moves_once_a_shot_or_as_long_as_it_fires) {
-  cl::RtcwWornLook once;
-  once.rest = 9, once.first = 3, once.last = 5;
-  CHECK(cl::rtcw_worn_view_frame(once, 5000, -1, false) == 9);
-  CHECK(cl::rtcw_worn_view_frame(once, 5000, 0, true) == 3);
-  CHECK(cl::rtcw_worn_view_frame(once, 5000, 250, true) == 5);
-  CHECK(cl::rtcw_worn_view_frame(once, 5000, 300, true) == 9);
-  once.loops = true;
-  CHECK(cl::rtcw_worn_view_frame(once, 400, 100, true) == 4);
-  CHECK(cl::rtcw_worn_view_frame(once, 400, 100, false) == 9);
 }
 
 TEST(a_beam_reaches_the_wall_or_the_body_before_it) {
@@ -146,29 +134,6 @@ TEST(a_marked_missile_is_told_as_the_other_games_and_no_other_is) {
     cl::rtcw_scene(book, in, &out);
     CHECK(out.models.size() == 2 && out.models.at(1).worn == 0);
   }
-}
-
-TEST(a_hand_comes_up_idles_and_goes_down_by_its_games_frames) {
-  cl::RtcwWornLook look;
-  look.first = 4, look.last = 6, look.rest = 7;  // 0-3 up, 4-6 a shot, 7-9 idle, 10-13 down
-  look.up_last = 3, look.idle_last = 9, look.down_last = 13;
-  cl::RtcwWornHand hand;
-  ge::core::Rng dice{1};
-  const auto at = [&](cl::RtcwWornHandNow now) {
-    return cl::rtcw_worn_hand_frames(look, now, hand, dice);
-  };
-  CHECK(at({.now_ms = 5000}).from == look.rest);  // held from the start: nothing comes up
-  CHECK(at({.now_ms = 5100, .lowering = true, .change_from_ms = 5100, .change_for_ms = 200}).from ==
-        look.idle_last);
-  CHECK(at({.now_ms = 5250, .lowering = true, .change_from_ms = 5100, .change_for_ms = 200}).to ==
-        look.down_last);
-  const cl::RtcwWornFrames up =
-      at({.now_ms = 6050, .raising = true, .change_from_ms = 6000, .change_for_ms = 250});
-  CHECK(up.from == 0 && up.to == 1);
-  CHECK(at({.now_ms = 6350}).to == look.rest);  // it ends after the change itself has
-  CHECK(at({.now_ms = 6500}).from >= look.rest);
-  const int32_t shot = at({.now_ms = 6550, .since_ms = 50, .firing = true}).from;
-  CHECK(shot >= look.first && shot <= look.last);
 }
 
 TEST(a_worn_sound_is_told_as_the_other_games) {

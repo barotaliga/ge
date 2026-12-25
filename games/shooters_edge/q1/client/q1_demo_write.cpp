@@ -676,4 +676,19 @@ DemoScript loop_script(const std::string& map, sh::Vec3f centre, float radius, i
   return s;
 }
 
+std::vector<uint8_t> q1_sample_recording() {
+  MatchScript m;
+  m.frames = 20;
+  m.players.resize(2);
+  for (size_t k = 0; k < 2; k++) {
+    MatchPlayer& p = m.players[k];
+    p.name = k == 0 ? "runner" : "walker";
+    p.team = k == 0 ? "red" : "blue";
+    p.health = {100};
+    for (int f = 0; f < m.frames; f++)
+      p.origins.push_back({static_cast<float>(100 + 8 * f), k == 0 ? 100.0f : 220.0f, 24});
+  }
+  return write_multiview_match(m);
+}
+
 }  // namespace shooters_edge::client

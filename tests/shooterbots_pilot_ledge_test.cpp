@@ -550,3 +550,15 @@ TEST(a_walkway_has_a_ledge_beside_it_and_a_floor_has_none) {
   CHECK(sb::ledge_beside(b->sv, {256, 0, 24.1f}, -1));
   CHECK(!sb::ledge_beside(b->sv, {-256, 0, 24.1f}, -1));
 }
+
+// base1's ledge over its first hall: over the landing of his drop, the place after it back the way
+// he came, he pressed into the wall toward that one for nine seconds.
+TEST(a_corner_below_him_is_come_down_to_before_it_is_turned) {
+  sb::PilotSense s;
+  const sh::Vec3f landing{0, 0, 24}, after{-64, 0, 24};
+  s.origin = {-30, 0, 24};
+  CHECK(ge::shooterbots::pilot_parts::corner_target(s, landing, after).x ==
+        after.x);  // past it on its floor: turned
+  s.origin.z = 160;
+  CHECK(ge::shooterbots::pilot_parts::corner_target(s, landing, after).x == landing.x);
+}

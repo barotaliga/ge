@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "core/num_text.hpp"
+#include "shooters_edge/classic/told_shot.hpp"
 
 namespace shooters_edge::server {
 
@@ -104,6 +105,22 @@ void clear_frame(MessageSink& m) {
 bool qw_temp_entity(std::string_view name, uint8_t& kind) {
   std::string n;
   for (char c : name) n += static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+  switch (ge::classic::told_shot(n).end) {  // another game's shot: Quake's own of what it did
+    case ge::classic::ShotEnd::wall:
+      kind = 2;
+      return true;
+    case ge::classic::ShotEnd::flesh:
+      kind = 12;
+      return true;
+    case ge::classic::ShotEnd::spark:
+      kind = 0;
+      return true;
+    case ge::classic::ShotEnd::burst:
+      kind = 3;
+      return true;
+    case ge::classic::ShotEnd::none:
+      break;
+  }
   if (n.starts_with("te_")) n.erase(0, 3);
   static constexpr struct {
     const char* name;

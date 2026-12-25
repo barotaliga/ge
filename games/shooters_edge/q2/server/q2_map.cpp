@@ -267,10 +267,13 @@ void map_touch(Q2Server& s, int slot) {
     const bool in_field =
         e.trigger &&
         (class_of(e) == kDoorField ? meets(lo, hi, abs_min(e), abs_max(e)) : in_trigger(e, lo, hi));
+    const bool saw = class_of(e) == kRotating && (e.spawnflags & 16) != 0;
+    // (A saw's box is as wide every way as it turns: only the blade itself cuts. lab's killed him
+    // walking past it, a stride off.)
     const bool leaning = !e.trigger && e.solid &&
-                         (is_door(class_of(e)) || class_of(e) == kButton ||
-                          (class_of(e) == kRotating && (e.spawnflags & 16) != 0)) &&
-                         overlap(lo - lean, hi + lean, abs_min(e), abs_max(e));
+                         (is_door(class_of(e)) || class_of(e) == kButton || saw) &&
+                         overlap(lo - lean, hi + lean, abs_min(e), abs_max(e)) &&
+                         (!saw || in_mover(s, e, at, p.mins - lean, p.maxs + lean));
     if (in_field || leaning) touch(s, e, slot);
     if (!s.players[slot].alive) return;
   }

@@ -1,7 +1,7 @@
 // The looks and sounds of another game's weapons (rtcw_worn_looks.hpp).
 //
 // ge:summary Rows of the files Quake, Quake II and Quake III Arena keep for each weapon
-// ge:keywords rtcw classic-remix worn-looks weapon-files view-frames weapon-rows
+// ge:keywords rtcw classic-remix worn-looks weapon-files weapon-rows
 // ge:skill classic shooter
 // ge:test tests/rtcw_worn_looks_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
@@ -48,9 +48,7 @@ RtcwWornLook of_quake(gc::Q1ArmId id, std::string_view arm, std::string held, co
   l.held = std::move(held);
   if (icon != nullptr) l.icon = std::string("gfx.wad:") + icon;
   l.fire = sound(gc::kQ1ArmFireSounds[n]);
-  l.first = gc::kQ1ArmFrames[n].first;
-  l.last = gc::kQ1ArmFrames[n].last;
-  l.loops = gc::kQ1ArmFrames[n].loops;
+  l.hand = {.game = "q1", .id = static_cast<int>(id)};
   l.light = {1, 0.9f, 0.6f};
   return l;
 }
@@ -225,7 +223,6 @@ std::vector<RtcwWornSample> quake2_shots(gc::Q2ArmId id) {
 Looks quake2() {
   Looks all;
   for (const Quake2Row& row : kQuake2Rows) {
-    const gc::Q2Arm& own = gc::q2_arm(row.id);
     const std::string file = std::string(row.model).append("/tris.md2");
     RtcwWornLook& l = all.emplace_back();
     l.arm = row.arm;
@@ -252,14 +249,7 @@ Looks quake2() {
     l.smokes = row.smokes;
     l.hums_held = row.hums_held;
     l.glows = l.missile.ends_with(".sp2");
-    l.rest = own.frames.last_fire + 1;
-    l.up_last = own.frames.last_activate;
-    l.idle_last = own.frames.last_idle;
-    l.down_last = own.frames.last_deactivate;
-    std::ranges::copy(gc::kQ2ArmPauses[static_cast<size_t>(row.id)].at, l.pauses.begin());
-    l.loops = own.held != gc::Q2Held::once;
-    l.first = l.loops ? own.frames.fire_from : own.frames.last_activate + 1;
-    l.last = l.loops ? own.frames.fire_to : own.frames.last_fire;
+    l.hand = {.game = "q2", .id = static_cast<int>(row.id)};
   }
   return all;
 }
@@ -277,6 +267,7 @@ RtcwWornLook of_arena(int32_t weapon, std::string_view arm, std::string_view fol
   l.light = light;
   l.empty = sound(gc::kQ3NoAmmoSound);
   l.parts = true;
+  l.hand = {.game = "q3", .id = weapon};
   return l;
 }
 
@@ -387,77 +378,6 @@ const RtcwWornLook* rtcw_worn_look(const gc::RtcwWorn* worn, int32_t weapon) {
   const std::span<const RtcwWornLook> looks = rtcw_worn_looks(gc::rtcw_worn_id(*worn));
   const auto at = std::ranges::find(looks, arm->name, &RtcwWornLook::arm);
   return at == looks.end() ? nullptr : &*at;
-}
-
-int32_t rtcw_worn_view_frame(const RtcwWornLook& look, int32_t now_ms, int32_t since_ms,
-                             bool firing) {
-  constexpr int32_t kFrameMs = 100;
-  if (look.last <= 0 || since_ms < 0) return look.rest;
-  if (look.loops)
-    return firing ? look.first + now_ms / kFrameMs % (look.last - look.first + 1) : look.rest;
-  const int32_t frame = look.first + since_ms / kFrameMs;
-  return frame <= look.last ? frame : look.rest;
-}
-
-namespace {
-
-constexpr int32_t kHandFrameMs = 100;
-
-// The idle run moved on to `now_ms`; a frame that holds is left one time in sixteen.
-void run_idle(const RtcwWornLook& look, int32_t now_ms, RtcwWornHand& hand, ge::core::Rng& dice) {
-  constexpr int32_t kLongAway = 2000;
-  if (hand.idle < look.rest || now_ms < hand.idle_ms || now_ms - hand.idle_ms > kLongAway) {
-    hand.idle = look.rest;
-    hand.idle_ms = now_ms;
-  }
-  for (; now_ms - hand.idle_ms >= kHandFrameMs; hand.idle_ms += kHandFrameMs) {
-    if (hand.idle >= look.idle_last) {
-      hand.idle = look.rest;
-      continue;
-    }
-    const bool holds = std::ranges::find(look.pauses, hand.idle) != look.pauses.end();
-    if (!holds || ge::core::range(dice, 0, 16) < 1) ++hand.idle;
-  }
-}
-
-}  // namespace
-
-RtcwWornFrames rtcw_worn_hand_frames(const RtcwWornLook& look, const RtcwWornHandNow& now,
-                                     RtcwWornHand& hand, ge::core::Rng& dice) {
-  if (hand.look != &look) hand = {.look = &look};
-  const auto along = [](int32_t ms) {
-    return static_cast<float>(ms % kHandFrameMs) / static_cast<float>(kHandFrameMs);
-  };
-  if (now.raising && now.change_for_ms > 0) hand.raised_ms = now.change_from_ms;
-  if (hand.raised_ms > now.now_ms) hand.raised_ms = -1;
-  if (now.lowering && now.change_for_ms > 0 && look.down_last > look.idle_last) {
-    const auto steps = static_cast<float>(look.down_last - look.idle_last);
-    const float gone = std::clamp(static_cast<float>(now.now_ms - now.change_from_ms) /
-                                      static_cast<float>(now.change_for_ms),
-                                  0.0f, 1.0f) *
-                       steps;
-    const auto whole = static_cast<int32_t>(gone);
-    return {look.idle_last + whole, std::min(look.idle_last + whole + 1, look.down_last),
-            gone - static_cast<float>(whole)};
-  }
-  const int32_t up = hand.raised_ms < 0 ? -1 : now.now_ms - hand.raised_ms;
-  const bool shot_since = now.since_ms >= 0 && (up < 0 || now.since_ms < up);
-  if (up >= 0 && !shot_since && !now.firing && up / kHandFrameMs <= look.up_last) {
-    const int32_t frame = up / kHandFrameMs;
-    return {frame, frame < look.up_last ? frame + 1 : look.rest, along(up)};
-  }
-  const int32_t since = shot_since ? now.since_ms : -1;
-  const int32_t from = rtcw_worn_view_frame(look, now.now_ms, since, now.firing);
-  if (from != look.rest || look.idle_last <= look.rest) {
-    hand.idle = 0;
-    const int32_t to = rtcw_worn_view_frame(look, now.now_ms + kHandFrameMs,
-                                            since < 0 ? since : since + kHandFrameMs, now.firing);
-    return {from, to, along(look.loops ? now.now_ms : std::max(since, 0))};
-  }
-  run_idle(look, now.now_ms, hand, dice);
-  const bool holds = std::ranges::find(look.pauses, hand.idle) != look.pauses.end();
-  const int32_t next = hand.idle >= look.idle_last ? look.rest : hand.idle + 1;
-  return {hand.idle, holds ? hand.idle : next, along(now.now_ms - hand.idle_ms)};
 }
 
 }  // namespace shooters_edge::client

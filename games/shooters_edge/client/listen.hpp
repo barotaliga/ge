@@ -447,7 +447,8 @@ struct Listen {
   // Quake II's: each one's kind byte by index (q2_model_fx.hpp; 0 any other), as long as the last
   // one with a kind (the rest are 0).
   std::vector<uint8_t> explosion_codes;
-  std::vector<Blow> blows;  // the blows the player took on this map, in order
+  std::vector<ToldWord> explosion_told;  // another game's told blasts by index, as long as the last
+  std::vector<Blow> blows;               // the blows the player took on this map, in order
   // The events already taken from the server's sink (its `events_total` after them) and which
   // sink: a server that keeps its events across frames hands each one over once.
   int64_t events_taken = 0;

@@ -33,6 +33,7 @@
 #include "brush/windows.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/client/caption_glyphs.hpp"
 #include "shooters_edge/client/signs.hpp"
 
@@ -187,6 +188,14 @@ struct ClientModule {
   // Its glyph sheet read off its packs (caption_glyphs.hpp), the demo video's corner written in it;
   // null: the engine's charset.
   CaptionGlyphsFn caption_glyphs = nullptr;
+  // WHO STANDS IN ITS FRAMES (demo_players.hpp): a player its frame gives no model is one it hides
+  // (Quake's, Quake II's). False, the default: its players carry no model and show all the same.
+  bool modelless_is_hidden = false;
+  // A SHORT MATCH OF ITS OWN, WRITTEN IN CODE, as its own recording's bytes: the recording player
+  // and at least one other in his sight, named, needing no pack. Every game has one: the checks
+  // that hold each ported game to what the shared client shows play it
+  // (tests/shooters_edge_live_map_games_test.cpp).
+  std::vector<uint8_t> (*sample_recording)() = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
   // Its servers' own recordings of a match (`sv_autorecord`; demo_v2.hpp): the part of a broadcast
@@ -214,6 +223,11 @@ struct ClientModule {
   // on a classic hit.
   void (*listen_blast)(Listen& l, std::string_view name, const ge::shooter::Vec3f& at) = nullptr;
   void (*listen_puff)(const server::NetEvent& ev, Effect& hit) = nullptr;
+  // Another game's shot told by name (classic/told_shot.hpp) under this one's rules: the event's
+  // name this game draws for it; and, asked of the game the weapon is of, the round it fires as
+  // the engine's strikes name it (Effect::round; empty: none).
+  const char* (*told_own)(const ge::classic::ToldShot& shot) = nullptr;
+  std::string_view (*told_round)(int32_t weapon) = nullptr;
   // A point effect of its own by its kind byte (its code on `e`, its sound); false: not its own.
   bool (*listen_point)(Listen& l, const server::NetEvent& ev, Effect& e) = nullptr;
   // Once a rules frame of its game: what its world throws (an item's glow, a pad's specks).

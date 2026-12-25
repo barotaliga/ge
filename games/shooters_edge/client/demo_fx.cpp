@@ -26,6 +26,8 @@ Effect effect_of(const DemoEffect& d) {
   e.q2_specks = d.q2_specks;
   e.flash = d.flash;
   e.flash_monster = d.flash_monster;
+  e.told = told_word(d.told, d.way);
+  e.round = e.told.round;
   if (d.q2_specks > 0) e.way = d.way;  // the face's normal the puff leaves
   switch (d.kind) {
     case DemoEffectKind::spike:
@@ -84,6 +86,7 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     fx.levels = s.levels;
     fx.explosions.clear();
     fx.explosion_codes.clear();
+    fx.explosion_told.clear();
     fx.effects.clear();
     fx.game_taken_ms = std::numeric_limits<int32_t>::min();
     fx.game_shots.clear();
@@ -99,6 +102,10 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
       if ((q2 && e.code > 0 && e.code < 256) || spawn) {
         fx.explosion_codes.resize(fx.explosions.size());
         fx.explosion_codes.back() = static_cast<uint8_t>(e.code);
+      }
+      if (e.told.end != ge::classic::ShotEnd::none) {
+        fx.explosion_told.resize(fx.explosions.size());
+        fx.explosion_told.back() = told_word(e.told, e.way);
       }
       if (spawn) fx.effects.push_back(effect_of(e));  // and what it leaves round it
     } else

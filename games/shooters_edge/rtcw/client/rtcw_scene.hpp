@@ -142,7 +142,7 @@ struct RtcwSceneStand {
 struct RtcwSceneWornItem {
   int32_t item = 0;  // this game's own row; 0: it is itself
   float lift = 0;
-  ge::gen3::FigureAxes axes{};
+  float yaw = 0;  // as it was placed; one that goes round does so by its own game (item_motion.hpp)
 };
 
 struct RtcwSceneModel {

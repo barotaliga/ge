@@ -143,6 +143,28 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look) {
     return;
   }
 #endif
+  // Another game's shot: the played game's own effect for it, with the word of whose it was.
+  if (const auto shot = ge::classic::told_shot(ev.text); shot.end != ge::classic::ShotEnd::none) {
+    const size_t effects = l.effects.size(), blasts = l.explosions.size();
+    const ClientModule* own = listen_look(l);
+    sv::NetEvent stock = ev;
+    stock.text = own != nullptr && own->told_own != nullptr ? own->told_own(shot)
+                 : shot.end == ge::classic::ShotEnd::wall   ? "te_gunshot"
+                 : shot.end == ge::classic::ShotEnd::flesh  ? "te_blood"
+                 : shot.end == ge::classic::ShotEnd::spark  ? "te_spike"
+                                                            : "te_explosion";
+    take_named(l, stock, quake_look);
+    const ToldWord word = told_word(shot, {ev.values[0], ev.values[1], ev.values[2]});
+    if (l.effects.size() > effects) {
+      l.effects.back().told = word;
+      l.effects.back().round = word.round;
+    }
+    if (l.explosions.size() > blasts) {
+      l.explosion_told.resize(l.explosions.size());
+      l.explosion_told.back() = word;
+    }
+    return;
+  }
   // A game module's own events (its flashes, bursts and specks: client_module.hpp), taken whole
   // by it; and the module whose look the hits and blasts take (its game, or its weapons fired
   // whole by ours).
@@ -251,6 +273,7 @@ void entered(Listen& l) {
   l.pending_map.clear();
   l.explosions.clear();
   l.explosion_codes.clear();
+  l.explosion_told.clear();
   l.blows.clear();
   l.effects.clear();
   l.entries++;

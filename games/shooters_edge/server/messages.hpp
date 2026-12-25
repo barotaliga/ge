@@ -90,8 +90,9 @@ void clear_frame(MessageSink& m);
 
 // The classic temporary entity a named effect (a mod's pointparticles) stands for, by the
 // protocol's kind byte: its classic name in any case, with or without "te_" (`gunshot` 2,
-// `te_explosion` 3, `lava` the lava splash 10, ...). False for any other name: a QuakeWorld client
-// is sent nothing for it, and the game's own client draws it from its files alone.
+// `te_explosion` 3, `lava` the lava splash 10, ...); another game's shot told by name
+// (classic/told_shot.hpp) is Quake's own of what it did. False for any other name: a QuakeWorld
+// client is sent nothing for it, and the game's own client draws it from its files alone.
 bool qw_temp_entity(std::string_view name, uint8_t& kind);
 
 // WHAT EVERYONE IS TOLD, ON THE SERVER'S OWN CONSOLE. Who joined, who killed whom and what a vote
