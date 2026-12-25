@@ -499,8 +499,9 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
   }
   // Moved where the player moved it: r_viewmodel_x/y/z (the game's cheats cg_gunX/Y/Z spell
   // them), the shift his own shots start from (with_own_shots).
+  const float asked = lent_ ? q3_lent_fov(f.eye->fov_y) : f.eye->fov_x;
   const Vec3f eye = at_eye + gun_shift_ +
-                    view.up * (gc::q3_held_drop(f.eye->fov_x) +
+                    view.up * (gc::q3_held_drop(asked) +
                                gc::kQ3HeldLandShare *
                                    gc::q3_land_dip(fig.land_dip, scene.time_ms - fig.landed_ms));
   const mo::TagPose held =
