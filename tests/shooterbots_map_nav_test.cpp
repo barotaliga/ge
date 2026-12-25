@@ -584,7 +584,7 @@ TEST(a_low_ledge_no_walk_gets_up_is_hopped_unless_a_walk_does_close_by) {
       sb::NavNode& from = g.nodes[n];
       const auto first = static_cast<int32_t>(kept.size());
       for (int32_t k = 0; k < from.links; k++) {
-        sb::NavLink l = g.links[static_cast<size_t>(from.first_link + k)];
+        sb::NavLink l = g.links[static_cast<size_t>(from.first_link) + static_cast<size_t>(k)];
         const bool up = !high(n) && high(static_cast<size_t>(l.to));
         if (up && from.origin.x < open_x) continue;
         // Down it every way is a walk, as down a slope.

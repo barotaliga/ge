@@ -13,7 +13,8 @@
 // Not with a launcher in hand (his own blast), nor up or down a step too high to walk.
 //
 // ge:summary The feet against an ogre, a knight and a fiend: in, out, off its leap and its head
-// ge:keywords foe_dance off_its_head monster ogre knight fiend chainsaw leap in-and-out walk-up sidestep
+// ge:keywords foe_dance off_its_head monster ogre knight fiend chainsaw leap
+// ge:keywords in-and-out walk-up sidestep
 // ge:skill shooterbots bots
 // ge:test tests/bot_foe_dance_test.cpp
 #pragma once
