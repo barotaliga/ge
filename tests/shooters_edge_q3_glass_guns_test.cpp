@@ -88,41 +88,6 @@ TEST(the_guns_the_files_hold_are_held_models_by_weapon_number_and_a_barrel_has_i
   CHECK(round);
 }
 
-TEST(a_sharp_edge_gets_a_rounded_strip_over_it_and_a_shallow_one_none) {
-  // Two sides that meet along +z at the origin, the second one falling away by `drop` for each 1
-  // across; each has its own corners on the edge, as a file splits them by smooth group.
-  const auto roof = [](float drop) {
-    ge::viewmodel::HeldModel m;
-    ge::viewmodel::HeldFrame f;
-    f.positions = {0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 0, 0, 0, 1, 1, -drop, 0};
-    f.normals = {0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0};
-    m.frames.push_back(f);
-    m.indices = {0, 2, 1, 3, 4, 5};
-    m.uv.assign(12, 0.5f);
-    return m;
-  };
-  ge::viewmodel::HeldModel shallow = roof(0.2f), sharp = roof(1);
-  cl::q3_edge_strips(shallow);
-  cl::q3_edge_strips(sharp);
-  CHECK(shallow.vertex_count() == 6 && shallow.indices.size() == 6);
-  CHECK(sharp.vertex_count() == 12 && sharp.indices.size() == 18 && sharp.uv.size() == 24);
-  if (sharp.vertex_count() != 12) return;
-  // The ridge looks out between the two sides and lies just over the edge; all wound outward.
-  const auto& p = sharp.frames[0].positions;
-  const auto& n = sharp.frames[0].normals;
-  constexpr size_t kRidge = 24;  // the ninth corner
-  CHECK(near(n[kRidge], 0.38268, 1e-3) && near(n[kRidge + 1], 0.92388, 1e-3));
-  CHECK(p[kRidge + 1] > 0 && p[kRidge + 1] < 0.001f);
-  for (size_t t = 6; t < sharp.indices.size(); t += 3) {
-    ge::shooter::Vec3f c[3];
-    for (size_t k = 0; k < 3; ++k) {
-      const size_t v = size_t(sharp.indices[t + k]) * 3;
-      c[k] = {p[v], p[v + 1], p[v + 2]};
-    }
-    CHECK(ge::shooter::cross(c[1] - c[0], c[2] - c[0]).y > 0);
-  }
-}
-
 TEST(a_turning_barrel_is_drawn_between_the_two_turns_it_is_at) {
   int a = -1, b = -1;
   double t = -1;

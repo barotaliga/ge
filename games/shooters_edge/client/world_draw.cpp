@@ -65,6 +65,7 @@
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/glass_edges.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/hung_lamps.hpp"
@@ -1085,6 +1086,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                    0.0f, 1.0f);
       extras_held_liquid(*f.extras, view.eye, lit, draw.liquid);
     }
+    // A classic gun as glass: its edges' lines are seen in the dark too (glass_edges.hpp).
+    if (held == &glass || ends_in_glass_edge(f.weapons[draw.model]))
+      draw.light.floor =
+          std::max(draw.light.floor, glass_edge_light(held->cloak, held->cloak_falter));
     gr::prepare_viewmodel(d, f.held, std::span<const gr::HeldDraw>(&draw, 1), view, f.w, f.h);
   } else {
     f.held_fresh = true;

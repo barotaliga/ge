@@ -42,6 +42,7 @@
 #include "camera/pose.hpp"
 #include "render/assemble.hpp"
 #include "shooters_edge/client/figures_living.hpp"
+#include "shooters_edge/client/glass_edges.hpp"
 #include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "viewmodel/light.hpp"
@@ -296,7 +297,9 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
   g.fov_y = h.placement.fov_y;
   g.lamps = false;
   g.hide_flame = !h.flashing || engine_fire;  // the engine's muzzle fire burns in its place
-  g.hide_hands = !h.hands;
+  // A classic gun's strips along its edges, for the light glass catches (glass_edges.hpp).
+  const bool edged = g.model < f.weapons.size() && ends_in_glass_edge(f.weapons[g.model]);
+  g.hide_hands = edged ? h.cloak <= 0 : !h.hands;
   g.opacity = h.opacity;
   g.cloak = h.cloak;
   g.cloak_falter = h.cloak_falter;
