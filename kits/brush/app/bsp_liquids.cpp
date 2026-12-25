@@ -701,7 +701,7 @@ int eye_water_body(const Map& map, const LiquidWorld& lw, const double eye[3]) {
     }
     ++slot;
   }
-  return best;
+  return best >= 0 ? best : render::kEyeInWater;
 }
 
 namespace {

@@ -184,7 +184,7 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
     const bool in_plan = plan[0] <= e[0] && e[0] <= plan[2] && plan[1] <= e[2] && e[2] <= plan[3];
     return !pool.hidden && in_plan && over >= 0 && over <= gr::kWaterlineBand + 0.25;
   };
-  const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) >= 0;
+  const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) != -1;
   if (v2 && on.water && (wet || std::any_of(x.water.bodies.begin(), x.water.bodies.end(), band)))
     options.pvs = false;
   // The pools the lights shine through (bsp.wgsl's across_pools): the drawn water bodies, the
@@ -238,7 +238,7 @@ void draw_water_views(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
   if (planar) {
     std::vector<size_t> past;
     // An eye in the water is asked nothing: a map's visibility often stops at the water's surface.
-    for (size_t i = 0; eye_in < 0 && i < x.water.bodies.size(); ++i) {
+    for (size_t i = 0; eye_in == -1 && i < x.water.bodies.size(); ++i) {
       const gr::Water::Slot& s = x.water.bodies[i];
       if (s.hidden) continue;
       const bool over = view.eye[1] > s.staged.info[0];
@@ -262,7 +262,7 @@ void draw_water_views(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
       top = s.staged.info[0];
       // From the air under a pool's underside: the mirror in its floor's plane, the view up from
       // its top.
-      level = below && eye_in < 0 ? s.floor : top;
+      level = below && eye_in == -1 ? s.floor : top;
     }
     ba::prepare_bsp_views(d, x.views[k], uniforms, body, level, below, box, top);
     const gr::WaterViews now = ba::water_views(x.views[k]);
