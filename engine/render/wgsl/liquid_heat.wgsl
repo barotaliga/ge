@@ -2,6 +2,35 @@
 // layer's and the plumes', and how the rising cells bend it. Read by the air's own draw
 // (liquid.wgsl) and by the surface seen through it (lava.wgsl). After liquid_light.wgsl.
 
+// The share of the hot air standing `h` m over the melt at a camera-relative plan point: all of it
+// under the ceiling there, and over the ceiling only what leans in past an open edge.
+fn heat_share(rel_xz: vec2f, h: f32) -> f32 {
+  let size = max(body.box.zw - body.box.xy, vec2f(1e-3));
+  let c = textureSampleLevel(heat_cover, linear_clamp,
+                             (rel_xz + frame.eye.xz - body.box.xy) / size, 0.0).rg;
+  let ceiling = c.r * 255.0 * 0.05;  // m: render/lava_air.hpp's kAirTopStep
+  return max(c.g, clamp((ceiling - h) * 10.0, 0.0, 1.0));
+}
+
+// The heat's weight along the camera-relative ray `dir` over [t0, t1]: `air_layer` over kHeatScale
+// in the open; under and round a floor, bridge or lift the ray cut in steps, each at its middle.
+const kHeatStep = 0.5;  // m
+const kHeatStepsMost = 24;
+fn heat_layer(dir: vec3f, t0: f32, t1: f32) -> f32 {
+  if (textureDimensions(heat_cover).x * textureDimensions(heat_cover).y <= 1u) {
+    return air_layer(dir, t0, t1, kHeatScale);
+  }
+  let steps = clamp(i32(ceil((t1 - t0) / kHeatStep)), 4, kHeatStepsMost);
+  let dt = (t1 - t0) / f32(steps);
+  var sum = 0.0;
+  for (var k = 0; k < steps; k++) {
+    let s = t0 + dt * (f32(k) + 0.5);
+    let h = max(frame.eye.y + dir.y * s - body.info.x, 0.0);
+    sum += exp(-h / kHeatScale) * heat_share(dir.xz * s, h);
+  }
+  return sum * dt;
+}
+
 // The heat's weight along the ray: the layer (e-folding over kHeatScale) and the plumes' heat, a
 // burning body's plume as hot as kStirHeat m of the layer at the melt (a body on fire is hotter
 // than the lake's air: its plume keeps its bend where the layer's is gentle).

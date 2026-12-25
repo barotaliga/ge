@@ -93,6 +93,7 @@ TEST(a_player_is_drawn_by_its_look_unless_it_is_hidden_or_unknown) {
   nobody.client = 9;
   me.client = 0;
   const cl::RtcwScene s = drawn(book, {me, guard, hidden, nobody}, 0);
+  CHECK(s.looks == 3);  // those not met are told too, so that they are read before they are
   CHECK(s.figures.size() == size_t{2});
   if (s.figures.size() != 2) return;
   CHECK(s.figures[0].own);

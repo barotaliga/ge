@@ -136,10 +136,9 @@ void load_world(MapLoad& l, const SearchPath& files, const LoadedMap& map,
   std::shared_ptr<const LoadedMap> at = std::move(copy);
   // Another game's map (classic remix): its world from both games' files, its textures in its own
   // palette (world_draw.cpp); the same files for a game's own map whose rules wear the other
-  // game's weapons (their models are the other game's).
-  const bool other =
-      l.remix != nullptr && l.remix->state.on && (!map.from_game.empty() || l.remix->wearing());
-  const SearchPath* from = other ? &l.remix->files : &files;
+  // game's weapons or whose monsters are its (their models are the other game's).
+  const SearchPath* from =
+      l.remix != nullptr ? &l.remix->level_from(files, !map.from_game.empty()) : &files;
   auto listed = std::make_shared<const std::vector<std::string>>(models.begin(), models.end());
   auto listed_vweps = std::make_shared<const std::vector<std::string>>(vweps.begin(), vweps.end());
   auto shown = std::make_shared<const std::vector<std::string>>(figures.begin(), figures.end());

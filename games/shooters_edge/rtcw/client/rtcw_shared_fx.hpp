@@ -4,7 +4,7 @@
 //
 //   rtcw_scene_fx(scene, {.release = r, .held = guns}, fx);       // each frame, before step_fx
 //   effects.shared = rtcw_shared_fx(picture, classic, worn);      // what the game itself leaves
-//   out rtcw_own_flights(scene.flights, effects.shared, &flights);    // the trails it still lays
+//   out rtcw_own_flights(scene.flights, worn, effects.shared, &own);    // the trails it still lays
 //
 // - **Always told, seldom drawn.** What is told here is the same in either look; the shared effects
 //   draw none of it in the classic one, where the game's own drawing leaves nothing out.
@@ -55,8 +55,10 @@ void rtcw_effects_frame(const DemoState& s, DemoFx& fx);
 
 // `lent`: the players hold another game's weapons, which throw and flash as that game's do.
 RtcwShared rtcw_shared_fx(const ge::classic::look::Picture* picture, bool classic, bool lent);
-void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& shared,
-                      std::vector<RtcwSceneFlight>* own);
+void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const ge::classic::RtcwWorn* wears,
+                      const RtcwShared& shared, std::vector<RtcwSceneFlight>* own);
+// Whether the shared effects draw and light this weapon's missile, so the game draws neither.
+bool rtcw_shared_ball(const RtcwWornLook& look, const RtcwShared& shared);
 
 // The fire at the muzzle of each weapon by the campaign's number, by the name it has in the shared
 // table (FxModule::own_hand_fires), burning about its own flash; "": none.

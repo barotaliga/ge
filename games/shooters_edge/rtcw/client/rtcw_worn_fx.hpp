@@ -74,5 +74,8 @@ void rtcw_tell_worn_rail(const RtcwScene& scene, const RtcwSceneFigure& who, Dem
 // The lightning of everyone who fires it, each frame: `end` the eye it is aimed from, `way` its aim
 // as long as it reaches, up to the first body; `count` 0 the viewer's own.
 void rtcw_tell_worn_arcs(const RtcwScene& scene, DemoFx& fx);
+// The rail a guest monster fired, and its lightning for as long as it is told.
+void rtcw_tell_guest_rail(const RtcwGuestLine& line, DemoFx& fx);
+void rtcw_tell_guest_arcs(const RtcwScene& scene, DemoFx& fx);
 
 }  // namespace shooters_edge::client

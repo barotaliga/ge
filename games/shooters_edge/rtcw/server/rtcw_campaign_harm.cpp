@@ -205,7 +205,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
     life.sinks_at = game.level_time + kRtcwSinksAfterMs;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
   if (guest != nullptr)
-    rtcw_campaign_guest_falls(game, c, hurt.slot, fell.fall == RtcwFall::kBursts);
+    rtcw_campaign_guest_falls(game, c, hurt.slot, hit, fell.fall == RtcwFall::kBursts);
   if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
   rtcw_campaign_dying_voice(game, c, hurt);
   if (fell.fall == RtcwFall::kWaits) {

@@ -5,16 +5,17 @@
 // - **Its place** is the character's: its spawner, name, side, script and what it uses as it dies;
 //   it sees, hears, looks into noises, takes its orders and finds its way as every character does,
 //   in the character's box. So whatever a level waits for still happens.
-// - **It fights** by its own row: it goes straight for its enemy and asks itself ten times a second
-//   whether to attack. An attack (the character's own move, `RtcwCastFunc::kOwnMove`) winds up,
-//   lets its blows or shots go, goes round again or recovers. A blow becomes a strike; lines and
-//   missiles are left in `guest_shots` for rtcw_guest_shots.hpp. It takes no cover, throws no
-//   grenade and does not reload.
+// - **It fights** as at home: it goes straight for its enemy and asks itself ten times a second
+//   whether to attack, and what it does then is its own game's code (rtcw_guest_acts.hpp), a step
+//   each tenth of a second of the character's own move, `RtcwCastFunc::kOwnMove`. Here are its
+//   legs, its leap's flight and landing, and its frames. It takes no cover, throws no grenade and
+//   does not reload.
 // - **It feels** by its row's rule: a cry, and a flinch that stops it. It falls apart at its row's
 //   health. A guest of the zombie's falls and gets up as the zombie does.
 // - **It is shown** by two numbers in its entity: `model2` the guest and `frame` its model's frame,
-//   stepped ten times a second. The figure under it goes on playing, unseen, since scripts wait
-//   for its clips; what those clips sound is hushed. A script's own words are heard.
+//   stepped ten times a second; of one blown apart, how hard it was. The figure under it goes on
+//   playing, unseen, since scripts wait for its clips; what those clips sound is hushed. A script's
+//   own words are heard.
 //
 // ge:summary Quake's and Quake II's monsters fighting, feeling, falling and shown in the campaign
 // ge:keywords rtcw classic-remix cr_monsters sv_monsters guest own-move monster-attack flinch leap
@@ -49,8 +50,9 @@ bool rtcw_campaign_guest_attacks(const RtcwThinker& t);
 void rtcw_campaign_guest_goes_on(const RtcwThinker& t);
 
 void rtcw_campaign_guest_feels(const RtcwThinker& t, const RtcwHurt& hurt);
-// It has no health left: which of its deaths it dies.
-void rtcw_campaign_guest_falls(RtcwGame& game, RtcwCampaign& c, int32_t slot, bool bursts);
+// `hit` left it no health: which of its deaths it dies, or that it comes apart.
+void rtcw_campaign_guest_falls(RtcwGame& game, RtcwCampaign& c, int32_t slot, const RtcwFatal& hit,
+                               bool bursts);
 // A cry of its own from the row's `names`: one of those there are.
 void rtcw_campaign_guest_cries(RtcwGame& game, int32_t slot,
                                std::span<const std::string_view> names);

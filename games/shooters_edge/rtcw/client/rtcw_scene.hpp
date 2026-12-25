@@ -124,10 +124,12 @@ struct RtcwSceneFigure : ge::classic::RtcwFigureTold {
   int32_t guest = 0, guest_frame = 0;
 };
 
-// What such a monster fired that strikes at once: a rail, or a bolt of lightning.
+// What such a monster fired that strikes at once: a rail, or its lightning or tongue.
 struct RtcwGuestLine {
   std::array<float, 3> from{}, to{};
-  bool bolt = false;
+  int32_t entity = 0;  // that tells it
+  int32_t owner = 0;
+  int32_t strand = 0;  // the guest whose lightning or tongue it is; 0: a rail
 };
 
 // A fighter plane's own: its propeller turns, and its two guns flame.
@@ -194,6 +196,7 @@ enum class RtcwBreath : uint8_t { kNone, kInTheCold, kAll };
 
 struct RtcwScene : GameScene {
   int32_t time_ms = 0;
+  int32_t looks = 0;  // the book's rows of figures, met yet or not
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
   std::vector<ge::classic::RtcwNozzle> flames;  // fire traps and what burns by itself

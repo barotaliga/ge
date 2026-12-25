@@ -560,6 +560,11 @@ bool campaign_read_ahead(void* ctx, const std::string& name, std::string& error)
   return true;
 }
 
+void campaign_leaving(void* ctx) {
+  Listen& l = *static_cast<Listen*>(ctx);
+  l.remix_moves = listen_remix_moves(l);
+}
+
 bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
   Listen& l = *static_cast<Listen*>(ctx);
   if (!campaign_read_ahead(ctx, name, error)) return false;
@@ -574,9 +579,11 @@ bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::str
   else
     program = nullptr;
   // The weapon and armour rows as the window has them now (`cr_items` may have changed during the
-  // last map): the next map's rules fire what its hand shows.
+  // last map): the next map's rules fire what its hand shows. Its server starts with the last
+  // one's settings, so what is worn no more (another game's health and ammunition) is put back.
   if (l.campaign_host) {
-    std::vector<std::string> every = l.opt.arsenal;
+    std::vector<std::string> every = std::exchange(l.remix_moves, {});
+    every.insert(every.end(), l.opt.arsenal.begin(), l.opt.arsenal.end());
     every.insert(every.end(), l.opt.remix_info.begin(), l.opt.remix_info.end());
     l.campaign_host->next_map(program, std::move(every), files);
   }
