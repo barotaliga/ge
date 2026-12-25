@@ -193,15 +193,20 @@ inline bool has_angle(const Q2Server& s, const Q2Entity& e) {
          e.angles.y != 0 || e.angles.z != 0;
 }
 
+// What stops player `p`'s box: his own clip brushes with the solid ones.
+inline int32_t player_mask(const Q2Player& p) {
+  return p.alive ? sh::kSqMaskPlayerSolid : sh::kSqMaskDeadSolid;
+}
+// What stops a monster's box (or a corpse's): the monsters' clip brushes with the solid ones.
+inline constexpr int32_t kBodyMask = sh::kSqSolid | sh::kSqWindow | sh::kSqMonster | 0x20000;
+
 // Whether a player's box at `at` fits (in no solid of the map or a mover).
 inline bool fits(const Q2Server& s, const Q2Player& p, sh::Vec3f at) {
-  const ge::classic::Q2Trace t =
-      map_trace(s, at, p.mins, p.maxs, at, p.alive ? sh::kSqMaskPlayerSolid : sh::kSqMaskDeadSolid);
+  const ge::classic::Q2Trace t = map_trace(s, at, p.mins, p.maxs, at, player_mask(p));
   return !t.start_solid && !t.all_solid;
 }
 // A monster's box (or a corpse's) at `at`, clear of the world, the movers and the other monsters.
 inline bool fits_body(const Q2Server& s, const Q2Entity& b, int entity, sh::Vec3f at) {
-  constexpr int32_t kBodyMask = sh::kSqSolid | sh::kSqWindow | sh::kSqMonster | 0x20000;
   const ge::classic::Q2Trace t = map_trace(s, at, b.mins, b.maxs, at, kBodyMask, entity);
   return !t.start_solid && !t.all_solid;
 }
@@ -220,7 +225,8 @@ void fire_targets(Q2Server& s, int ent, int activator, int depth, bool late = fa
 void begin_move(Q2Entity& e, sh::Vec3f dest, int arrive);
 void begin_turn(Q2Entity& e, sh::Vec3f dest, int arrive);
 void step_move(Q2Server& s, Q2Entity& e);
-bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs);
+bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs,
+              int32_t mask = sh::kSqSolid | sh::kSqWindow);
 void push_things(Q2Server& s, const Q2Entity& e, sh::Vec3f move, sh::Vec3f from,
                  sh::Vec3f from_angles);
 int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_type);

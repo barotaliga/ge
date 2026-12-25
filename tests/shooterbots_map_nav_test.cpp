@@ -606,6 +606,48 @@ TEST(nobody_falls_down_the_shaft_of_a_plat_a_touch_calls) {
   CHECK(g.nodes[1].links == 1 && g.links[static_cast<size_t>(g.nodes[1].first_link)].to == 2);
 }
 
+TEST(a_lift_its_own_field_holds_down_takes_nobody_up) {
+  // e3m4's by the ferries' room: a door that sinks 186, its field from its top to the pit's floor.
+  sh::MapSpec spec;
+  spec.models.resize(3);
+  const auto box_of = [&](size_t m, sh::Vec3f lo, sh::Vec3f hi) {
+    spec.models[m].mins = lo;
+    spec.models[m].maxs = hi;
+  };
+  box_of(1, {209, -415, -79}, {303, -289, -65});
+  box_of(2, {225, -415, -255}, {303, -289, 127});
+  const sb::map_nav_parts::ModelBox car{true, {209, -415, -79}, {303, -289, -65}};
+  const auto held = [&](const char* wait) {
+    std::vector<sb::EntityBlock> blocks(2);
+    blocks[0].pairs = {{"classname", "func_door"},
+                       {"angle", "-2"},
+                       {"lip", "-172"},
+                       {"targetname", "t"},
+                       {"model", "*1"}};
+    blocks[1].pairs = {
+        {"classname", "trigger_multiple"}, {"target", "t"}, {"model", "*2"}, {"wait", wait}};
+    return sb::map_nav_parts::held_down(spec, blocks, blocks[0], car, 186);
+  };
+  CHECK(held("0"));
+  CHECK(!held("5"));   // up again before its field calls it once more
+  CHECK(!held("-1"));  // calls it once
+  box_of(2, {225, -415, -60}, {303, -289, 127});
+  CHECK(!held("0"));  // only over its top
+  // Its ride up is cut, and no other's.
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  const sb::NavExtraLink links[] = {{0, 1, sb::NavKind::ride, 1}, {0, 2, sb::NavKind::ride, 1}};
+  sb::nav_add_links(g, links);
+  for (sb::NavLink& l : g.links) l.mover = l.to == 1 ? 5 : 6;
+  sb::NavMover movers[2];
+  movers[0].ent = 5;
+  movers[1].ent = 6;
+  CHECK(sb::cut_held_rides(g, movers) == 0);
+  movers[0].held_down = true;
+  CHECK(sb::cut_held_rides(g, movers) == 1);
+  CHECK(g.nodes[0].links == 1 && g.links[static_cast<size_t>(g.nodes[0].first_link)].to == 2);
+}
+
 TEST(a_fall_through_a_pillar_that_sinks_waits_for_it) {
   // jail4's pillar *24: sunk its top is level with the floor below, raised it fills the fall.
   sb::NavGraph g;

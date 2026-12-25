@@ -25,6 +25,7 @@ constexpr float kPass_s = 4;     // due at a place within this: he does not step
 constexpr float kBeside = 8;     // the room kept to its side
 constexpr float kWait = 64;      // this near its side he waits for it to go by
 constexpr float kFullTurn = 24;  // a course this near an axis is straight along it
+constexpr float kStepUp = 18;    // the most he steps up
 
 // A wall on its course along one axis: `front` its leading face, `sign` the way it goes.
 struct Course {
@@ -54,6 +55,9 @@ bool wall_of(const NavMover& m, const BotView& s, Course& c) {
 
 // `at` (an origin) is in the strip it sweeps, ahead of it or behind.
 bool in_strip(const Course& c, sh::Vec3f at, float beside = kBeside) {
+  // Its top no higher than a step over his feet, it is a floor on its way, no wall: e3m4's two
+  // ferries, fled from every time they came in for him.
+  if (at.z + sh::kPlayerMins.z + kStepUp >= c.hi.z) return false;
   for (const int k : {1 - c.axis, 2}) {
     const float room = k == 2 ? 0 : beside;
     if (at[k] + sh::kPlayerMaxs[k] + room <= c.lo[k] ||

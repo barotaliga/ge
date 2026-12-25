@@ -646,6 +646,16 @@ bool way_fires_traps(const std::vector<EntityBlock>& blocks, const char* target)
   return traps;
 }
 
+bool way_fires_nobody(const std::vector<EntityBlock>& blocks, const EntityBlock& trigger) {
+  if (block_value(trigger, "killtarget") != nullptr || block_value(trigger, "message") != nullptr)
+    return false;
+  const char* target = block_value(trigger, "target");
+  return target != nullptr && std::ranges::none_of(blocks, [&](const EntityBlock& b) {
+           const char* name = block_value(b, "targetname");
+           return name != nullptr && std::strcmp(name, target) == 0;
+         });
+}
+
 bool way_shot_only(const EntityBlock& b) {
   const char* hp = block_value(b, "health");
   return hp != nullptr && std::atof(hp) > 0;

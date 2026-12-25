@@ -200,3 +200,15 @@ TEST(a_core_whose_end_takes_a_force_field_away_opens_the_way_past_it) {
   CHECK(!field({24, 8, 24}, "6"));
   CHECK(!field({128, 8, 112}, "1"));  // one that comes when it is fired
 }
+
+TEST(a_trigger_whose_target_names_nobody_is_nothing_to_go_for) {
+  std::vector<sb::EntityBlock> blocks(2);
+  blocks[0].pairs = {{"classname", "trigger_once"}, {"target", "t160"}};
+  blocks[1].pairs = {{"classname", "func_door"}, {"targetname", "t161"}};
+  CHECK(sb::way_fires_nobody(blocks, blocks[0]));
+  blocks[1].pairs[1].second = "t160";
+  CHECK(!sb::way_fires_nobody(blocks, blocks[0]));
+  blocks[1].pairs[1].second = "t161";
+  blocks[0].pairs.push_back({"message", "A secret!"});
+  CHECK(!sb::way_fires_nobody(blocks, blocks[0]));  // it says something
+}

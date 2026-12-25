@@ -3,13 +3,15 @@
 // whoever drops in. A way planned down one sent a bot onto its top again and again (e4m8's stair
 // of four plats), or had him wait on it for it to go, which it does not with him in its field.
 // And the trains that are no ride: a conveyor belt's cars (`belt_car`); and the falls through a
-// pillar that sinks when called, told to wait for it (`tag_sunk_falls`).
+// pillar that sinks when called, told to wait for it (`tag_sunk_falls`). And the rides up on a lift
+// that its own field holds down while he is on it (`cut_held_rides`).
 //
 // ge:summary The map nav's falls down a touch-called plat's shaft, cut; a conveyor belt's cars told
 // ge:keywords map_lifts cut_lift_falls plat shaft fall by_touch lift e4m8 belt_car conveyor-belt
-// ge:keywords tag_sunk_falls sinking-pillar jail4
+// ge:keywords tag_sunk_falls sinking-pillar jail4 cut_held_rides held_down e3m4
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -23,6 +25,32 @@
 namespace ge::shooterbots {
 
 using ge::shooter::Vec3f;
+
+namespace {
+
+// Every link `gone` names, taken out of the graph; how many.
+template <typename Gone>
+int64_t cut_links(NavGraph& g, const Gone& gone) {
+  std::vector<NavLink> links;
+  links.reserve(g.links.size());
+  int64_t cut = 0;
+  for (NavNode& n : g.nodes) {
+    const auto first = static_cast<int32_t>(links.size());
+    for (int32_t k = 0; k < n.links; k++) {
+      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      if (gone(n, l))
+        cut++;
+      else
+        links.push_back(l);
+    }
+    n.first_link = first;
+    n.links = static_cast<int32_t>(links.size()) - first;
+  }
+  g.links = std::move(links);
+  return cut;
+}
+
+}  // namespace
 
 int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers) {
   constexpr float kInset = 25;  // the field stands this far in from the plat's sides, units
@@ -42,26 +70,18 @@ int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers) {
     }
     return false;
   };
-  std::vector<NavLink> links;
-  links.reserve(g.links.size());
-  int64_t cut = 0;
-  for (NavNode& n : g.nodes) {
-    const auto first = static_cast<int32_t>(links.size());
-    for (int32_t k = 0; k < n.links; k++) {
-      const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
-      const bool flat =
-          l.kind == NavKind::walk || l.kind == NavKind::drop || l.kind == NavKind::jump;
-      if (flat && down_shaft(n.origin, g.nodes[static_cast<size_t>(l.to)].origin)) {
-        cut++;
-        continue;
-      }
-      links.push_back(l);
-    }
-    n.first_link = first;
-    n.links = static_cast<int32_t>(links.size()) - first;
-  }
-  g.links = std::move(links);
-  return cut;
+  return cut_links(g, [&](const NavNode& n, const NavLink& l) {
+    const bool flat = l.kind == NavKind::walk || l.kind == NavKind::drop || l.kind == NavKind::jump;
+    return flat && down_shaft(n.origin, g.nodes[static_cast<size_t>(l.to)].origin);
+  });
+}
+
+int64_t cut_held_rides(NavGraph& g, std::span<const NavMover> movers) {
+  return cut_links(g, [&](const NavNode&, const NavLink& l) {
+    if (l.kind != NavKind::ride) return false;
+    return std::ranges::any_of(movers,
+                               [&](const NavMover& m) { return m.held_down && m.ent == l.mover; });
+  });
 }
 
 int64_t tag_sunk_falls(NavGraph& g, std::span<const NavMover> movers) {

@@ -2,7 +2,7 @@
 // down for good, which are called from on them, and whether a mover has a top to stand on.
 //
 // ge:summary The map nav's sinking floors: which doors are ridden as lifts, and who calls them
-// ge:keywords map_nav_sinks sink_lift sinks_for_good called_lift called_from_top room_on_top
+// ge:keywords map_nav_sinks sink_lift sinks_for_good called_lift called_from_top held_down room_on_top
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
@@ -180,6 +180,39 @@ bool called_from_top(const ge::shooter::MapSpec& spec, const std::vector<EntityB
     if (!over || tb.mins.z <= reach) return false;
   }
   return callers > 0;
+}
+
+bool held_down(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
+               const EntityBlock& b, const ModelBox& bm, float way) {
+  constexpr float kRim = 32;  // a field this far in from the car's sides still touches all on it
+  constexpr double kDoorWait = 3, kFieldWait = 0.2;  // what each waits unless it says, seconds
+  const char* name = block_value(b, "targetname");
+  if (name == nullptr) return false;
+  const auto waits = [](const EntityBlock& e, double usual) {
+    const char* w = block_value(e, "wait");
+    return w != nullptr && std::atof(w) != 0 ? std::atof(w) : usual;
+  };
+  const float feet = bm.maxs.z - way;
+  for (const EntityBlock& t : blocks) {
+    const char* tg = block_value(t, "target");
+    const char* cn = block_value(t, "classname");
+    const char* tm = block_value(t, "model");
+    if (tg == nullptr || std::strcmp(tg, name) != 0 || cn == nullptr ||
+        std::strcmp(cn, "trigger_multiple") != 0 || block_value(t, "targetname") ||
+        block_value(t, "health") || tm == nullptr || tm[0] != '*')
+      continue;
+    const int tk = std::atoi(tm + 1);
+    const double again = waits(t, kFieldWait);
+    if (tk <= 0 || static_cast<size_t>(tk) >= model_count(spec) || again < 0 ||
+        again >= waits(b, kDoorWait))
+      continue;
+    const ModelBox tb = model_box(spec, tk);
+    if (tb.mins.x <= bm.mins.x + kRim && tb.maxs.x >= bm.maxs.x - kRim &&
+        tb.mins.y <= bm.mins.y + kRim && tb.maxs.y >= bm.maxs.y - kRim &&
+        tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z && tb.maxs.z > feet)
+      return true;
+  }
+  return false;
 }
 
 }  // namespace map_nav_parts

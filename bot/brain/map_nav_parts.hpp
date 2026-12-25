@@ -78,6 +78,11 @@ bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock
 // else, may be reached from below.
 bool called_from_top(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
                      const EntityBlock& b, const ModelBox& bm, float way);
+// Whether sinking floor `b` is held down by who rides it: a trigger that calls it and goes off
+// again sooner than it comes back up fills the shaft down to where it lands (e3m4's by the ferries'
+// room: he stood on it at the bottom for half a minute at a time).
+bool held_down(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
+               const EntityBlock& b, const ModelBox& bm, float way);
 
 // Whether a train is one car of a conveyor belt (map_lifts.cpp): its ring runs level and jumps back
 // from the belt's end to its start (a corner with Quake II's teleport flag, 1), so nobody rides it

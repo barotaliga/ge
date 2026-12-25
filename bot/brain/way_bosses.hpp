@@ -5,7 +5,7 @@
 // ge:summary The way through's shot triggers and the lightning boss: its electrodes, bolt, bridge
 // ge:keywords way_shot_triggers way_bolt_init way_bolt_pick shot-trigger event-lightning chthon
 // ge:keywords boss electrode lightning bolt way_shot_currents way_calmed_push
-// ge:keywords way_shot_door way_stops_push
+// ge:keywords way_shot_door way_stops_push way_fires_nobody
 // ge:keywords breakable-chain computer-glass force-field way_blown_names way_blows_a_wall
 // ge:keywords way_drops_field
 // ge:keywords way_shot_sees startsolid shot-node r2m5
@@ -118,6 +118,9 @@ int way_rift_pick(const WayThrough& w, const BotView& s);
 // Whether what `target` names is traps and nothing else (e1m5's four plates under the spike
 // shooters): a trigger that fires it is no way on, only a volley at him.
 bool way_fires_traps(const std::vector<EntityBlock>& blocks, const char* target);
+// Whether a trigger does nothing at all: its target names nobody on the map (e3m4's in a niche
+// over a lift he can only fall down: gone for again and again, a minute's way back each time).
+bool way_fires_nobody(const std::vector<EntityBlock>& blocks, const EntityBlock& trigger);
 // A trigger with health answers only a shot (its button spot, `way_shot_triggers`): never walked
 // into (e2m7's seven he stood in for minutes).
 bool way_shot_only(const EntityBlock& b);

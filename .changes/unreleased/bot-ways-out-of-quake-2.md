@@ -10,3 +10,6 @@ platforms, does not swim against a current, stays out of wreckage, shoots apart 
 
 Quake II's triggers are felt from as far off as in the original, for people too: a strip across a
 doorway works from a hand's width before it.
+
+The Borehole's drill pushes whoever it catches ahead of it. It ran into players and held them fast
+before, and stood still itself.

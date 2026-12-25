@@ -526,7 +526,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     } else if (std::vector<int> cleared; trigger && (target || removes(b, cleared)) &&
                                          (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
       if (!target) target = sb::block_value(b, "killtarget");
-      if (way_fires_traps(blocks, target)) continue;
+      if (way_fires_traps(blocks, target) || way_fires_nobody(blocks, b)) continue;
       st.kind = WayKind::trigger;  // one fired by something else is not walked into, but one
       st.target = target;          // made live by it is, once it is
       st.repeats = std::strcmp(cn, "trigger_multiple") == 0;
@@ -569,8 +569,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.target = target;
       st.opens = opens(target, st.doors);
       const sh::Vec3f o = origin_of(org);
-      st.lo = {o.x - 8, o.y - 8, o.z - 8};
-      st.hi = {o.x + 8, o.y + 8, o.z + 24};
+      // As far as the thing itself reaches: his at its edge, it is his (mine4's, whose taking
+      // starts the drill down the tunnel; he went back for what he had, into it).
+      st.lo = {o.x - 15, o.y - 15, o.z - 8};
+      st.hi = {o.x + 15, o.y + 15, o.z + 24};
       st.node = way_node_in(g, {o.x - 16, o.y - 16, o.z}, {o.x + 16, o.y + 16, o.z + 32});
       st.name = cn;
       w.steps.push_back(st);

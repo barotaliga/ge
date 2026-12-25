@@ -846,6 +846,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       mv.sinks = !from_on;  // (called from on it, it stands down there)
       mv.top_called = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
                       called_from_top(spec, blocks, b, bm, way);
+      mv.held_down = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
+                     map_nav_parts::held_down(spec, blocks, b, bm, way);
     }
     if (train && (!spec.brushes || tracer != nullptr)) {
       // A MOVING PLATFORM: its path corners from its target round the chain, its model's lowest
@@ -1292,6 +1294,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     for (const sb::HurtBox& h : gates) out.hurt_boxes.push_back({h.mins, h.maxs});
     out.hurt_links = sb::cut_hurt_links(g, hurts);
     out.lift_falls = sb::cut_lift_falls(g, out.movers);
+    out.held_rides = sb::cut_held_rides(g, out.movers);
     out.draft_falls = cut_draft_falls(g, spec, blocks, out.move);
     out.wade_links = sb::nav_wade_links(g, out.harm, out.shallow);
     out.harm_links = sb::nav_close_harm(g, out.harm);

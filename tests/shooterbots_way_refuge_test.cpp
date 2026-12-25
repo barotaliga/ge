@@ -51,10 +51,10 @@ struct Hall {
     g.movers[0].ent = wall;
     g.movers[0].dmg = 1000;
   }
-  int32_t refuge(float vy) {
+  int32_t refuge(float vy, float bottom = 0, float top = 128) {
     sh::Edict& e = bench.sv.edicts[static_cast<size_t>(wall)];
-    e.absmin = {-64, -240, 0};
-    e.absmax = {64, -200, 128};
+    e.absmin = {-64, -240, bottom};
+    e.absmax = {64, -200, top};
     e.velocity = {0, vy, 0};
     const double cost[] = {0, 1, 1.5, 2, 2.5};
     const int32_t prev[] = {-1, 0, 1, 0, 3};
@@ -86,6 +86,13 @@ TEST(a_wall_that_is_no_danger_leaves_him_to_his_plan) {
   CHECK(x.refuge(5) == -1);    // a long way off yet
   x.g.movers[0].dmg = 2;
   CHECK(x.refuge(50) == -1);
+}
+
+TEST(a_ferry_whose_top_comes_in_at_his_feet_is_no_wall) {
+  Hall x;
+  CHECK(x.refuge(50, -17, 1) == -1);   // its top a unit over his floor, as the game links its box
+  CHECK(x.refuge(50, -17, 16) == -1);  // a step
+  CHECK(x.refuge(50, -17, 40) == 4);   // over what he steps up on
 }
 
 TEST(a_plan_goes_for_nothing_behind_the_wall_nor_steps_before_it) {

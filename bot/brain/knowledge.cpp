@@ -341,7 +341,7 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
     bool sent = false;
     for (const sb::ViewEntity& v : f.bot.view.entities) sent |= v.ent == it.ent;
     // Its own pickup is not undone by the view still sending it a frame or two after the bar rose.
-    if (t - it.mine_at < kOwnLag_s) sent = false;
+    if (t - it.mine_at < kOwnLag_s || hidden_there(s, it.ent)) sent = false;
     // The spot in sight (as a player's middle, a little over the floor), or underfoot.
     const bool underfoot = dist(it.at, self) < kOwnPickup;
     const sh::Vec3f spot{it.at.x, it.at.y, it.at.z + 8};

@@ -43,15 +43,17 @@ void step_move(Q2Server& s, Q2Entity& e) {
 // ---- The push ----
 
 // Whether a box at `at` is inside mover `e`'s own brushes where it now stands (its box alone is far
-// larger than a turned or an L-shaped mover: a thing beside a fan is not in the fan).
-bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs) {
+// larger than a turned or an L-shaped mover: a thing beside a fan is not in the fan). `mask` is
+// what stops the box: a mover's front may be a clip brush only players meet (mine4's drill), and
+// one that misses it runs into him and holds him there for good.
+bool in_mover(const Q2Server& s, const Q2Entity& e, sh::Vec3f at, sh::Vec3f mins, sh::Vec3f maxs,
+              int32_t mask) {
   if (!brush(e) || e.modelindex <= 0) return true;  // a model's box is all it has
   sh::Vec3f p = at - e.origin;
   if (sh::turned(e.angles)) p = to_local(p, e.angles);
   const float a[3] = {p.x, p.y, p.z};
   const float lo[3] = {mins.x, mins.y, mins.z}, hi[3] = {maxs.x, maxs.y, maxs.z};
-  const ge::brush::Trace t =
-      s.tracer->trace(a, a, lo, hi, sh::kSqSolid | sh::kSqWindow, uint32_t(e.modelindex));
+  const ge::brush::Trace t = s.tracer->trace(a, a, lo, hi, mask, uint32_t(e.modelindex));
   return t.start_solid || t.all_solid;
 }
 
@@ -113,8 +115,8 @@ int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_typ
     const sh::Vec3f at = unpack(p.move.origin);
     const bool rider = p.ground == row;
     // One beside it is pushed only from inside its brushes (its box holds a turned mover's sweep).
-    if (!rider &&
-        (!overlap(at + p.mins, at + p.maxs, lo, hi) || !in_mover(s, e, at, p.mins, p.maxs)))
+    if (!rider && (!overlap(at + p.mins, at + p.maxs, lo, hi) ||
+                   !in_mover(s, e, at, p.mins, p.maxs, player_mask(p))))
       continue;
     const bool fit_after = !stop_type || rider;
     sh::Vec3f to = at + move;
@@ -157,7 +159,8 @@ int push(Q2Server& s, Q2Entity& e, sh::Vec3f move, sh::Vec3f turn, bool stop_typ
     const float top = hi.z - move.z;  // the mover's top before the push
     const bool rider = m.on_ground && std::abs(blo.z - top) <= 1 && blo.x < hi.x && bhi.x > lo.x &&
                        blo.y < hi.y && bhi.y > lo.y;
-    if (!rider && (!overlap(blo, bhi, lo, hi) || !in_mover(s, e, b.origin, b.mins, b.maxs)))
+    if (!rider &&
+        (!overlap(blo, bhi, lo, hi) || !in_mover(s, e, b.origin, b.mins, b.maxs, kBodyMask)))
       continue;  // beside it, as a player is (biggun's guards by the turning gun)
     sh::Vec3f to = b.origin + move;
     if (turning) to = e.origin + to_world(to_local(b.origin - from, from_angles), e.angles);

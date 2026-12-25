@@ -804,13 +804,15 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
       const sh::Edict& ed = s.sv.edicts[static_cast<size_t>(me)];
       // (A ground the move does not name, as Quake II's rows keep it, is the pilot's word: on the
       // ground in his ride, bunk1's sinking floor, walked off it as it started up; or, whatever the
-      // pilot does, the world's: lab's lift, whose sides he hopped against all the way up.)
+      // pilot does, the world's: lab's lift, whose sides he hopped against all the way up. And
+      // down again on a ride: e3m4's ferry, walked off as it came down.)
       const bool riding = self.waterlevel == 0 && f.bot.pilot.pilot.mode == sb::PilotMode::ride &&
                           f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0;
       const auto carried = [&] {
         const int on = ed.groundentity > 0 ? ed.groundentity : way_ground_mover(s, me);
-        return on > 0 && self.waterlevel == 0 &&
-               s.sv.edicts[static_cast<size_t>(on)].velocity.z > 0;
+        const float vz = on > 0 ? s.sv.edicts[static_cast<size_t>(on)].velocity.z : 0;
+        return self.waterlevel == 0 &&
+               (vz > 0 || (vz < 0 && f.bot.pilot.pilot.mode == sb::PilotMode::ride));
       };
       // Nor halfway up a ladder, where no node is near either: walked to the nearest he pressed
       // back off the rungs, fell and climbed again for good (The Reckoning's xsewer1); nor in
