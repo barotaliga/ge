@@ -255,7 +255,7 @@ TEST(a_shot_leaves_the_gun_on_the_side_the_hand_setting_says) {
     a->s().clients[0].userinfo = {{"hand", hand}};
     give(*a, sv::SqWeapon::rocket_launcher, 5);
     run(*a, 1, sh::kButtonAttack);
-    const float eye = sv::unpack(a->s().players[0].move.origin).y;
+    const float eye = static_cast<float>(a->s().players[0].move.origin[1]) * 0.125f;
     for (const sv::Q2Missile& m : a->s().missiles)
       if (m.live) return m.origin.y - eye;
     CHECK_MSG(false, "no rocket in flight");
