@@ -617,7 +617,8 @@ bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_
 void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
                      const ge::shooterbots::BotView& s);
 
-// Whether no gun he carries has a shot left: the axe is all he has.
+// Whether no gun he carries has a shot left: the axe is all he has. A gun that spends nothing
+// (Quake II's blaster) always has one.
 bool way_dry(const Fighter& f, const ge::shooterbots::Stats& now);
 
 // THE AXE AT A BUTTON ONLY A SHOT OPENS: with no gun loaded, `step`'s place becomes the reached one

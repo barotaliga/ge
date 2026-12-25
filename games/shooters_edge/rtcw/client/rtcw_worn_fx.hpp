@@ -51,6 +51,9 @@ enum class RtcwWornLeft : uint8_t {
   kGrenadeTrail2,
   kBoltTrail2,
   kRail2,
+  kArc,   // Quake's again: lightning, for as long as it is held
+  kArc3,  // Quake III Arena's, whose own drawer shows everything else
+  kRail3,
 };
 
 // What such a weapon leaves where it struck, in a body and on a wall alike; kNone: nothing.
@@ -68,5 +71,8 @@ void rtcw_tell_worn_hit(const RtcwScene& scene, const RtcwSceneHit& hit, bool bl
 void rtcw_tell_worn_flights(const RtcwScene& scene, int32_t since_ms, DemoFx& fx);
 // A shot of `who` just now: a rail, if that is what they hold.
 void rtcw_tell_worn_rail(const RtcwScene& scene, const RtcwSceneFigure& who, DemoFx& fx);
+// The lightning of everyone who fires it, each frame: `end` the eye it is aimed from, `way` its aim
+// as long as it reaches, up to the first body; `count` 0 the viewer's own.
+void rtcw_tell_worn_arcs(const RtcwScene& scene, DemoFx& fx);
 
 }  // namespace shooters_edge::client

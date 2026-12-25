@@ -212,7 +212,8 @@ void RtcwGameScreen::open_files() {
 
 const hud::RtcwLentMark* RtcwGameScreen::lent_mark(RtcwHudArt& into, int32_t n) {
   if (lent_marks_.empty() || n == 0) return nullptr;
-  const ge::ui::Image& mark = lent_marks_.mark(n);
+  // This game's default number shows the other's default mark, its first (classic_pictures.hpp).
+  const ge::ui::Image& mark = lent_marks_.mark(n - hud::RtcwHudSwitches{}.crosshair + 1);
   mark_.name = "lent-crosshair/" + std::to_string(n);  // no file: put in here
   mark_.w = float(mark.width) / lent_marks_.density;
   mark_.h = float(mark.height) / lent_marks_.density;
@@ -227,6 +228,10 @@ void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& in
   } else {
     in.on.crosshair_size = std::clamp(on.crosshair_size * float(shown->size), 1.0f, kHigh);
     in.on.crosshair_alpha = float(shown->alpha);
+    // Another game's mark is drawn whole where this one's own is half seen through.
+    if (!lent_marks_.empty())
+      in.on.crosshair_alpha =
+          std::min(in.on.crosshair_alpha / hud::RtcwHudSwitches{}.crosshair_alpha, 1.0f);
     in.on.crosshair_x = on.crosshair_x + float(shown->offset[0]);
     in.on.crosshair_y = on.crosshair_y + float(shown->offset[1]);
   }

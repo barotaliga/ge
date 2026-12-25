@@ -9,7 +9,8 @@
 namespace shooters_edge::client {
 
 ge::morph::FramePair rtcw_worn_hand_frames(const WornArm& arm, const RtcwHeldTold& told,
-                                           int32_t now_ms, int frames, WornHand& hand) {
+                                           int32_t now_ms, int frames, WornHand& hand,
+                                           bool between) {
   const WornHandFrame at =
       worn_hand_step(hand, arm,
                      {.weapon = told.weapon,
@@ -19,6 +20,7 @@ ge::morph::FramePair rtcw_worn_hand_frames(const WornArm& arm, const RtcwHeldTol
                       .firing = told.firing,
                       .lowering = !told.raising && told.change_for_ms > 0},
                      frames);
+  if (!between) return {.from = at.frame, .to = at.frame, .part = 0};
   return {.from = at.before, .to = at.frame, .part = 1.0f - at.back};
 }
 

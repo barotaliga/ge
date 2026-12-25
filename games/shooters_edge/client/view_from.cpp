@@ -83,7 +83,8 @@ std::string view_from_line(const ge::render::FrameView& view, const std::string&
 
 std::vector<std::string> getpos_lines(const ge::render::FrameView& view, const std::string& place) {
   char set[96], views[128];
-  std::snprintf(set, sizeof set, "setpos %.2f %.2f %.2f", view.eye[0], view.eye[1], view.eye[2]);
+  std::snprintf(set, sizeof set, "setpos %.2f %.2f %.2f %.1f %.1f", view.eye[0], view.eye[1],
+                view.eye[2], view.heading / kDegree, view.pitch / kDegree);
   // The map's units: x east, y north (the world's z), z up less the eye; yaw from east toward
   // north, pitch positive looking down.
   double yaw = 90 - view.heading / kDegree;

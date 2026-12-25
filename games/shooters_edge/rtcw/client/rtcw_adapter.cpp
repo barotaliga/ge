@@ -44,6 +44,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 #include "vfs/search.hpp"
 
@@ -129,7 +130,7 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   return out;
 }
 
-// Its ten marks, each drawn over 24 pixels of the 640 x 480 screen.
+// Its ten marks from its default one round, each drawn over 24 pixels of the 640 x 480 screen.
 bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out) {
   ge::gen3::CrosshairSet set;
   const bool found = ge::gen3::crosshair_marks(
@@ -139,6 +140,10 @@ bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out
       24, set);
   out.marks = std::move(set.marks);
   out.density = set.density;
+  // The mark the game draws by default is the first another game is handed (CrosshairMarks).
+  constexpr int kDefault = hud::RtcwHudSwitches{}.crosshair;
+  if (out.marks.size() > size_t(kDefault))
+    std::rotate(out.marks.begin(), out.marks.begin() + kDefault, out.marks.end());
   return found;
 }
 

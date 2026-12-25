@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
+#include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -180,6 +181,19 @@ void rtcw_worn_smooth(mo::Model& m) {
     for (size_t v = 0; v < f.packed_normals.size() && v * 3 + 2 < normals.size(); ++v)
       f.packed_normals[v] = mo::pack_normal(&normals[v * 3]);
   }
+}
+
+bool rtcw_worn_bare(mo::Model& m) {
+  // Which triangles are the flash is told as for that game's own held weapons; its colours do not
+  // matter to it.
+  const std::vector<uint8_t> flash = gc::held_from_morph(m, {}).flame;
+  size_t kept = 0;
+  for (size_t t = 0; t < flash.size(); ++t)
+    if (flash[t] == 0) std::copy_n(&m.indices[t * 3], 3, &m.indices[3 * kept++]);
+  if (kept == flash.size()) return false;
+  m.indices.resize(kept * 3);
+  for (mo::Surface& s : m.surfaces) s.index_count = uint32_t(m.indices.size());
+  return true;
 }
 
 void rtcw_worn_grip(mo::Model& m, bool centred) {
@@ -588,8 +602,16 @@ void RtcwWornThings::read(const ThingsRead& level) {
         read_model(r, look.missile, t.missile);
       read_model(r, look.piece, t.piece);
       for (mo::Model& m : t.view.lod.levels) rtcw_worn_grip(m, false);
+      t.bare = t.view;
+      if (!t.bare.has() || !rtcw_worn_bare(t.bare.lod.levels[0]))
+        t.bare = {};
+      else  // kept on the GPU by itself: the view's own is there with its flash
+        t.bare.look = g3::model_look(
+            *r.scene, rtcw_worn_painted(t.bare.lod.levels[0].surfaces[0].materials[0]), theirs_,
+            t.bare.lod, nullptr);
       std::ranges::copy(look.light, std::begin(t.fires.light));
-      t.fires.steady = look.line == RtcwWornLine::kBeam;
+      t.fires.steady = look.steady || look.line == RtcwWornLine::kBeam;
+      t.fires.reach = look.reach;
       RtcwWornModel held;
       read_model(r, look.held, held);
       if (!held.has()) continue;

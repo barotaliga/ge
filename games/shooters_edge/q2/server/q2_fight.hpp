@@ -173,6 +173,8 @@ void fight_dealt(Q2Server& s, int attacker, int target_entity, int points);
 // Player `slot`'s field of view from his `fov` setting: 1..160, 90 when unset or with `dmflags`
 // 32768 in deathmatch.
 float fight_fov(const Q2Server& s, int slot);
+// Player `slot`'s `hand` setting: 0 right, 1 left, 2 centred.
+int fight_hand(const Q2Server& s, int slot);
 // A dead player about to respawn leaves his body (not when it was thrown apart).
 void fight_bury(Q2Server& s, int slot);
 // The scores, best first: one line a player ("  12  Ana").

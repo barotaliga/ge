@@ -14,6 +14,8 @@
 //
 // A Quake II multiview recording (.mvd2) is rated the same, off the stats its view carries for the
 // demo player (q2_demo_mvd2.hpp): the weapon in hand stands for the weapons held, no powerups.
+// A Quake III Arena server's recording carries each player's place and frags but one player's
+// stats, so his streaks and the match's moments choose there.
 //
 // A pure function of the demo and the settings: the same plan every run.
 //
@@ -24,6 +26,7 @@
 // ge:test tests/shooters_edge_demo_autotrack_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -41,6 +44,11 @@ using ge::shooter::AutotrackSettings;
 
 // The rating's kit part (armour, weapons, powerups, frags) for a player's stats.
 double autotrack_kit(int32_t items, int32_t armour, int32_t frags);
+
+// Every slot of the frame `d` stands at, as the planner takes it. `items` is the caller's memory of
+// what each held at the last sample (a powerup new since then cuts at once).
+void autotrack_players(const Demo& d, std::array<ge::shooter::TrackPlayer, 32>& now,
+                       std::array<int32_t, 32>& items);
 
 // `opened` (as `open_demo` left it) and its scan into the plan. False with the reason and the
 // next step when it is not a multiview recording or a frame does not read.

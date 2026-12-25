@@ -423,6 +423,8 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
   const int n = 1 + static_cast<int>(opt.partners.size());
   std::vector<sh::Packet> packets(static_cast<size_t>(n));
   sv::Q2Server* q = sv::q2_of(rules);
+  // The gun centred, as `sebot` holds it on a server (bot/q2/squad_q2.cpp).
+  for (size_t k = 0; k < static_cast<size_t>(n); k++) q->clients[k].userinfo = {{"hand", "2"}};
   if (!opt.before.empty()) {  // he arrives with it, his best weapon in hand
     sv::Q2Player& p = q->players[0];
     p.body = gear;

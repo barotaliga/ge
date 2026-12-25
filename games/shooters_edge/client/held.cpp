@@ -397,6 +397,10 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   }
   h.frames_read = s.frames;
   in.quake = s.format != DemoFormat::q2 && !third_generation(s.format);
+  // ... or Quake's weapon lent to Quake II's rules, by its view model.
+  if (const int gun = s.stats[kStatWeapon];
+      s.format == DemoFormat::q2 && gun > 0 && static_cast<size_t>(gun) < s.models.size())
+    in.quake = s.models[static_cast<size_t>(gun)].starts_with("progs/v_");
   if (s.format == DemoFormat::q2) {
     ge::shooter::Vec3f angles = s.gun_angles, offset = s.gun_offset;
     sway_between(h.sway, angles, offset, t, settings.lerp);
@@ -411,7 +415,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   const auto w = static_cast<size_t>(f.weapon);
   if (!h.hand.is_ours(f.weapon) && w < models.size() && f.weapon == game && h.frames_live) {
     int wf = whole_drawn(models[w], h.whole, now_frame, t);
-    if (in.quake && !settings.classic)
+    if (in.quake && s.format != DemoFormat::q2 && !settings.classic)
       wf = start_drawn(models[w], h.start, static_cast<int>(w), wf);
     if (s.module != nullptr && s.module->demo_frame != nullptr)
       wf = s.module->demo_frame(s, static_cast<int>(w), wf,

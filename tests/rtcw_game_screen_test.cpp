@@ -133,7 +133,15 @@ TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
       m.width = m.height = 16;
       m.rgba.assign(size_t{16} * 16 * 4, 255);
     }
+    pics.crosshair.marks[0].width = 32;
+    pics.crosshair.marks[0].rgba.assign(size_t{32} * 16 * 4, 255);
     w.screen.pictures(pics);
+    w.crosshair.alpha = 0.25;
+    // This game's default number is the other's default mark, its first; this game's own half-seen
+    // mark is a whole one there.
+    CHECK(drawn("lent-crosshair/4") == 1);
+    const auto first = std::ranges::find(w.screen.ops, "lent-crosshair/4", &Op::name);
+    CHECK(first->at.w == 16 && first->tint.a == 0.5F);
     w.screen.on.crosshair = 2;
     CHECK(drawn("lent-crosshair/2") == 1 && drawn(own) == 0);
     const auto op = std::ranges::find(w.screen.ops, "lent-crosshair/2", &Op::name);

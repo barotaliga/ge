@@ -11,6 +11,7 @@
 
 #include "gen3/figure.hpp"
 #include "gen3/path.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_lines.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 
 namespace shooters_edge::client {
@@ -68,6 +69,29 @@ Effect& left(Left what, const sh::Vec3f& at, DemoFx& out) {
 }
 
 constexpr float kEyeOver = 40;
+constexpr int32_t kAtAStand = 0x40;
+
+// The weapon of theirs `who` draws a line of that kind with; null: none.
+const RtcwWornLook* lines_of(const RtcwScene& scene, const RtcwSceneFigure& who,
+                             RtcwWornLine line) {
+  if (scene.worn == nullptr || who.character != 0 || (who.flags & kAtAStand) != 0) return nullptr;
+  const RtcwWornLook* look = rtcw_worn_look(scene.worn, who.weapon);
+  return look == nullptr || look->line != line ? nullptr : look;
+}
+
+// Such a line from the end of the gun of `who`, as he is seen to hold it.
+Effect& line_of(Left what, const RtcwSceneFigure& who, DemoFx& fx) {
+  constexpr float kAhead = 24, kAside = 10, kUnder = 3;
+  const ge::gen3::FigureAxes axes = ge::gen3::figure_axes(who.angles);
+  const auto axis = [&axes](size_t n) { return sh::Vec3f{axes[n][0], axes[n][1], axes[n][2]}; };
+  const sh::Vec3f eye = vec(who.origin) + sh::Vec3f{0, 0, kEyeOver};
+  Effect& e = left(what, eye + axis(0) * kAhead - axis(1) * kAside - axis(2) * kUnder, fx);
+  e.end = eye;
+  e.way = axis(0);
+  e.entity = who.entity;
+  e.count = who.own ? 0 : 1;  // the viewer's own is aimed from the eye itself
+  return e;
+}
 
 }  // namespace
 
@@ -114,21 +138,27 @@ void rtcw_tell_worn_flights(const RtcwScene& scene, int32_t since_ms, DemoFx& fx
 }
 
 void rtcw_tell_worn_rail(const RtcwScene& scene, const RtcwSceneFigure& who, DemoFx& fx) {
-  constexpr float kAhead = 24, kAside = 10, kUnder = 3;  // where the gun's end is about the eye
-  constexpr int32_t kAtAStand = 0x40;
-  if (scene.worn == nullptr || who.character != 0 || (who.flags & kAtAStand) != 0) return;
-  const RtcwWornLook* look = rtcw_worn_look(scene.worn, who.weapon);
-  if (look == nullptr || look->line != RtcwWornLine::kRail ||
-      rtcw_worn_end(scene.worn, *look) == nullptr)
-    return;
-  const ge::gen3::FigureAxes axes = ge::gen3::figure_axes(who.angles);
-  const auto axis = [&axes](size_t n) { return sh::Vec3f{axes[n][0], axes[n][1], axes[n][2]}; };
-  const sh::Vec3f eye = vec(who.origin) + sh::Vec3f{0, 0, kEyeOver};
-  Effect& e = left(Left::kRail2, eye + axis(0) * kAhead - axis(1) * kAside - axis(2) * kUnder, fx);
-  e.end = eye;
-  e.way = axis(0);
-  e.entity = who.entity;
-  e.count = who.own ? 0 : 1;  // the viewer's own is aimed from the eye itself
+  if (const RtcwWornLook* look = lines_of(scene, who, RtcwWornLine::kRail); look != nullptr)
+    line_of(rtcw_worn_end(scene.worn, *look) != nullptr ? Left::kRail2 : Left::kRail3, who, fx);
+}
+
+void rtcw_tell_worn_arcs(const RtcwScene& scene, DemoFx& fx) {
+  constexpr int32_t kFiring = 0x100;
+  for (const RtcwSceneFigure& who : scene.figures) {
+    const bool fires = who.own ? scene.hand.firing : (who.flags & kFiring) != 0;
+    if (!fires || who.dead) continue;
+    const RtcwWornLook* look = lines_of(scene, who, RtcwWornLine::kBeam);
+    if (look == nullptr) continue;
+    const bool pronged = rtcw_worn_end(scene.worn, *look) != nullptr;
+    Effect& arc = line_of(pronged ? Left::kArc : Left::kArc3, who, fx);
+    RtcwWornLineAsk ask{.look = look, .reach = gc::rtcw_worn_arm(scene.worn, who.weapon)->reach};
+    ask.eye = {arc.end.x, arc.end.y, arc.end.z};
+    std::ranges::copy(who.angles, std::begin(ask.angles));
+    // The walls are the effects' to find: they hold the map.
+    const auto met =
+        rtcw_worn_line_end(ask, scene.bodies, [](const auto&, const auto&) { return 1.0f; });
+    arc.way = sh::Vec3f{met[0], met[1], met[2]} - arc.end;
+  }
 }
 
 }  // namespace shooters_edge::client

@@ -128,13 +128,13 @@ float rtcw_throw_speed(int32_t weapon, float pitch) {
 
 RtcwFlight rtcw_grenade_throw(const RtcwGame& game, const RtcwThrower& who, int32_t weapon,
                               int32_t now) {
-  constexpr float kSide = 20, kLift = 0.2F;
+  constexpr float kSide = 20;
   constexpr float kUnderOut = 15, kUnderDown = 24;
   constexpr int32_t kAgoMs = 50;
   const Thrown& what = thrown(weapon);
   const bool underhand = who.view.x > 0;
   const auto [forward, right, up] = sh::angle_vectors(who.view);
-  sh::Vec3f way{forward.x, forward.y, underhand ? 0 : forward.z + kLift};
+  sh::Vec3f way{forward.x, forward.y, underhand ? 0 : forward.z + kThrowLift};
   way = way * (1 / std::max(sh::length(way), 1e-6F));
 
   const sh::Vec3f eye = who.origin + sh::Vec3f{0, 0, who.view_height};
