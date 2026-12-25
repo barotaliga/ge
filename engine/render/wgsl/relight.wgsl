@@ -223,12 +223,16 @@ const kRelightDusk: f32 = 0.06;  // the light, of white, shown half of `dark` st
 
 // The eye opens in the dark: light worth nothing is shown up to 1 + `dark` times as strong, light
 // near white as it is. The whole of a pixel's light at once, so shadows keep their edges and tint.
-// A highlight nears white and never passes it: past it a flame's shine would lose the flame's hue.
-fn relight_eye(sum: RelightSum) -> RelightSum {
+// A highlight nears `kRelightShine` of white and never passes it: brighter, a flame's shine loses the
+// flame's hue and lies on a floor as a white spot. Metal (and a figure, which passes 1) may near white.
+const kRelightShine: f32 = 0.2;
+
+fn relight_eye(sum: RelightSum, metal: f32) -> RelightSum {
   let y = vec3f(0.2126, 0.7152, 0.0722) * relight.sizes_c.z;
   let e = dot(sum.diffuse, y);
   let more = 1.0 + relight.sizes_c.w * kRelightDusk / (kRelightDusk + e);
-  return RelightSum(sum.diffuse * more, sum.specular * (more / (1.0 + dot(sum.specular, y))));
+  return RelightSum(sum.diffuse * more, sum.specular *
+                    (more / (1.0 + dot(sum.specular, y) / mix(kRelightShine, 1.0, metal))));
 }
 
 struct RelightPlace {
@@ -354,5 +358,5 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   // What a smooth face mirrors of the room: as much more as its mirrored ray leans to the light.
   let toward = clamp(0.6 + 0.9 * dot(reflect(-v, n), from_way), 0.1, 1.6);
   sum.specular += rest * env * toward;
-  return relight_eye(sum);
+  return relight_eye(sum, s.metal);
 }

@@ -582,7 +582,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let turn = relight_turn(in.position.xy);
     var sum = relight_body_lamps(who, k.s, in.rel + frame.eye.xyz, k.face, k.n, v, turn);
     sum.diffuse += relight_room(relight.bodies[who], k.n) * ((1.0 - k.s.metal) * k.occ);
-    sum = relight_eye(sum);
+    sum = relight_eye(sum, 1.0);
     let shown = relight.sizes_c.z * white_luminance();
     c = (s.rgb * sum.diffuse + sum.specular) * shown;
     other = relight_room(relight.bodies[who], ray) * shown;

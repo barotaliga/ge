@@ -29,9 +29,11 @@ struct RelightLamp {
   shades: u32,
 }
 
-// The ball a lamp glows as, m: a quarter of its near limit.
+// The ball a lamp glows as, m: a quarter of its near limit. A spot's near limit says how its light
+// falls, not how big it is, so it glows as its own radius.
 fn relight_glow(l: RelightLamp) -> f32 {
-  return select(sqrt(l.near2) * 0.25, 0.0, l.kind == kRelightSun);
+  return select(select(l.radius, 0.0, l.kind == kRelightSun), sqrt(l.near2) * 0.25,
+                l.kind == kRelightPoint);
 }
 
 // How far a face is turned to a lamp `dist` m away and `off` m along its normal, below 0 when it
