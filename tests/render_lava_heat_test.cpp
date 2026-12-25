@@ -27,18 +27,19 @@ TEST(heat_stops_at_a_floor_and_leans_in_a_little_at_its_edge) {
   // 20 by 5 cells of 0.1 m, the first five columns open.
   constexpr int nx = 20, nz = 5;
   std::vector<uint8_t> tops(nx * nz, kFloor);
-  for (int k = 0; k < nz; ++k)
-    for (int i = 0; i < 5; ++i) tops[static_cast<size_t>(k) * nx + i] = r::kAirOpen;
+  for (size_t k = 0; k < nz; ++k)
+    for (size_t i = 0; i < 5; ++i) tops[k * nx + i] = r::kAirOpen;
   const std::vector<uint8_t> c = r::heat_cover(nx, nz, 0.1, 0.1, tops);
   CHECK(c.size() == size_t{2} * nx * nz);
   if (c.size() != size_t{2} * nx * nz) return;
   for (size_t k = 0; k < nz; ++k) {
-    const uint8_t* row = &c[2 * k * nx];
-    CHECK(row[0] == 0 && row[1] == 255 && row[2 * 4 + 1] == 255);
-    CHECK(row[2 * 5] == kFloor && row[2 * 5 + 1] > 100 && row[2 * 5 + 1] < 255);
-    for (int i = 6; i < nx; ++i) CHECK(row[2 * i + 1] <= row[2 * i - 1]);
+    const auto ceiling = [&](size_t i) { return int{c[2 * (k * nx + i)]}; };
+    const auto share = [&](size_t i) { return int{c[2 * (k * nx + i) + 1]}; };
+    CHECK(ceiling(0) == 0 && share(0) == 255 && share(4) == 255);
+    CHECK(ceiling(5) == kFloor && share(5) > 100 && share(5) < 255);
+    for (size_t i = 6; i < nx; ++i) CHECK(share(i) <= share(i - 1));
     // Past the spill, none.
-    for (int i = 11; i < nx; ++i) CHECK(row[2 * i + 1] == 0 && row[2 * i] == kFloor);
+    for (size_t i = 11; i < nx; ++i) CHECK(share(i) == 0 && ceiling(i) == kFloor);
   }
 }
 
