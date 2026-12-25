@@ -592,7 +592,19 @@ struct Wedge {
   int body = -1;                         // the body he is up against, no fight of his (-1: none)
   double body_since = 0, body_seen = 0;  // since when, and last
   sh::Vec3f body_at;                     // and where he stood as he came up against it
+  sh::Vec3f pinned_at;                   // where no key has moved him from at all
+  double pinned_since = 0;               // since when
+  // The time of the commands held back for one long one (`long_pull`), ms, and how many.
+  int pull_ms = 0, pulls = 0;
 };
+// PINNED in a crack narrower than a tick of his run: `cmd` one of `kPullTicks`, the
+// first ones empty and their time given to the last, along the map's direction number `phase` of
+// eight. Where the move keeps places in eighths of a unit, each tick's step between two slopes is
+// rounded back into where he was, at 72 commands a second for good (hangar1, under the ladder out
+// of the water: no key moved him from 32 s to the end); one command of 50 ms gets out, as it does
+// for a player whose game stutters.
+void long_pull(Wedge& w, int phase, sh::MoveCmd& cmd);
+
 // `held`: his pilot keeps him there on purpose (waiting for a mover, lining up a jump, flying it):
 // no wedge, the stillness counted from now (`way_held`). Shoved off boss1's ledge as the ferry he
 // had waited for came, his jump onto it was thrown aside into the lava.
