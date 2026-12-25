@@ -75,7 +75,7 @@ link them and writes only to its own module.
 | 11–12. Rules in C++ in `server/`, and mods hosted | `progs`, `shooter`, `mod` | Bots play a match with a golden digest |
 | 13. Its own bots behind the game seam; its `sebot` module | `bots`, `shooterbots`, `gen3` | Its bots lab; `cr_bots <id>` seats its original's bots in another game; `sebot connect --game=<id>` plays it (`docs/sebot.md` § A game's module) |
 | 14. Recordings and network, black-box against the original | `net`, `replay` | Its interop lab: our client on its server, and its client on ours |
-| 15. Remix, every `cr_` part both ways | `classic`, `classicenhance` | Each part is played by bots in another game with a digest |
+| 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `classicenhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
 | 16. The live map adapter | `replay` | The live map draws its items and players |
 
 Every step: its rows in the ledger turned `done` in the same PR (`port-from-ledger`), its labs
@@ -92,6 +92,13 @@ If two games would write it alike, it belongs in the classic layer, the kit or t
 move goes through `lift` (and through the clean room when it lands in MPL code). If it needs an
 `if` on the game, it was never shared: keep it in each module (`docs/porting-games.md` § Do not
 over-generalize). A game's own numbers and feel are never "improved" by a shared default.
+
+**One path: a game at home is its default remix** (`docs/porting-games.md` § Remix). Write each part
+once: the game plays its own weapon, item, shot, bar and monster through the function a borrower
+calls. Never write a version for the game itself and another for the game that borrows it; a pairing's
+file holds only slots, ammunition and wire words. The first weapon and the first item land with a
+test that runs them at home and borrowed. The older games still hold second versions, listed there
+(row M145): copy none of them.
 
 ## 5. How far a game is: two numbers
 

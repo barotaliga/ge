@@ -1194,6 +1194,10 @@ played with another's parts. It is off unless the player sets `cr_enabled 1`, an
 nothing unless two classic games are loaded as FULL games (`client/remix.hpp`'s `remix_check`; a
 shareware or demo install never counts), so a game loaded on its own keeps its own assets alone.
 
+That is what the player sees. In the code there is one path: a game played as itself is a remix whose
+every part is its own, run by the same functions another game borrows (`docs/porting-games.md`
+§ Remix, with what does not follow it yet).
+
 - **The item table** (`profiles/remix.hpp`): each game's map items as the other's, by role: a
   weapon by its place in the set (the nail weapons are the bullet ones, the beam is the rail), an
   ammunition by the weapon that spends it, health and armour by size, a powerup by what it does.
@@ -1518,7 +1522,10 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    `q3_demo_convert`, `q3_tv*`): its demos played, converted (M18w) and sent to TV; our client
    joins its servers and its clients join ours, measured black-box against an unmodified client
    (`se-q3-interop`).
-15. **Remix** (§ Classic remix): every `cr_` part both ways, by role through `defs/`: its maps,
+15. **Remix** (§ Classic remix) is no step of its own: from step 5 on, the game plays its own weapons,
+   items, effects, HUD and monsters through the calls a borrower uses (`docs/porting-games.md`
+   § Remix, one path), each held by a test at home and borrowed. What is left here is the other
+   names in the settings: every `cr_` part both ways, by role through `defs/`: its maps,
    weapons, items, figures, physics, announcer and bots offered to the other games and theirs
    to it, shown only when both full games are loaded.
 16. **The live map** (M62, `docs/tv.md` § The live map): the overview's drawing is the engine's
