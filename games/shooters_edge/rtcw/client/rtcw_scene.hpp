@@ -220,6 +220,10 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSign> signs;  // over players' heads; `rtcw_scene` leaves them as they are
 };
 
+struct RtcwWornLook;
+// The look of the other game's weapon that `hit` was struck by; null: one of this game's own.
+const RtcwWornLook* rtcw_struck_by(const RtcwScene& scene, const RtcwSceneHit& hit);
+
 struct RtcwSceneIn {
   std::span<const ge::classic::RtcwEntityState> entities;
   int32_t time_ms = 0;
@@ -229,6 +233,9 @@ struct RtcwSceneIn {
   const ge::classic::RtcwWorn* worn = nullptr;
   RtcwTagModels* tags = nullptr;  // null: hung things stand at their owners' middles
 };
+
+// The turn of a thing that flies along `along` (up when it is at rest), rolled `degrees` about it.
+ge::gen3::FigureAxes rtcw_flying_axes(const float (&along)[3], float degrees);
 
 void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out);
 

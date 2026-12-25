@@ -238,4 +238,36 @@ TEST(a_worn_weapon_is_heard_as_its_own_game_has_it) {
   CHECK(heard(ask).cues.empty());
   ask.event = gc::kRtcwSpEventFillClip;  // nothing of it is loaded
   CHECK(heard(ask).cues.empty());
+
+  look.line = se::RtcwWornLine::kNone;
+  look.shots = {{"sound/s#.wav", 3}, {"sound/pump.wav", 0, 0.1f}};
+  ask.event = gc::kRtcwSpEventFire, ask.hisses = ask.already_firing = false;
+  for (uint32_t roll = 0; roll < 3; ++roll) {
+    ask.roll = roll;
+    const se::RtcwHeard shot = heard(ask);
+    CHECK(shot.cues.size() == 2);
+    CHECK(shot.cues[0].name == "sound/s" + std::to_string(roll + 1) + ".wav");
+    CHECK(shot.cues[0].worn && shot.cues[1].after_s == 0.1f);
+  }
+}
+
+TEST(a_worn_weapons_rounds_end_with_its_own_games_sounds) {
+  se::RtcwWornLook look;
+  look.walls = {"sound/tink.wav", ""};
+  look.body = "sound/thud.wav";
+  se::RtcwHeard wall;
+  se::rtcw_wall_heard({.sparks = true, .roll = 0, .worn = &look}, wall);
+  CHECK(only(wall) == "sound/tink.wav");
+  wall = {};
+  se::rtcw_wall_heard({.sparks = true, .roll = 1, .worn = &look}, wall);  // most make none
+  CHECK(wall.cues.empty());
+  // A missile ends the same on a wall, and a cut's own sound is for a body alone.
+  se::RtcwSoundAsk ask;
+  ask.weapon = gc::kRtcwWeaponMauser, ask.worn = &look;
+  ask.event = 73;
+  CHECK(only(heard(ask)) == "sound/tink.wav");
+  ask.event = 72;
+  CHECK(only(heard(ask)) == "sound/thud.wav");
+  ask.event = gc::kRtcwSpEventNoAmmo;  // Quake's says nothing
+  CHECK(heard(ask).cues.empty());
 }

@@ -14,6 +14,8 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_fx.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 
@@ -127,6 +129,36 @@ void tell_body(const RtcwScene& scene, const RtcwSceneHit& hit, DemoFx& fx) {
   fx.effects.push_back(blood);
 }
 
+// A lightning gun's bolt and a railgun's streak strike no hole of a round's.
+bool beamed(const RtcwScene& scene, const RtcwSceneHit& hit) {
+  const RtcwWornLook* look = rtcw_struck_by(scene, hit);
+  return look != nullptr && look->line != RtcwWornLine::kNone;
+}
+
+void tell_blast(const RtcwSceneHit& hit, int32_t code, DemoFx& fx) {
+  fx.explosions.push_back(vec(hit.at));
+  fx.explosion_codes.resize(fx.explosions.size());
+  fx.explosion_codes.back() = static_cast<uint8_t>(code);
+}
+
+// What another game's weapon sent that is neither a round nor a rocket: a nail in a wall, the axe
+// against one, the great ball of plasma.
+void tell_sent(const RtcwScene& scene, const RtcwSceneHit& hit, DemoFx& fx) {
+  if (hit.worn == 0 || hit.kind != RtcwHitKind::kBlade) return;
+  const RtcwWornLook* look = rtcw_struck_by(scene, hit);
+  const RtcwWornEnd* end = look == nullptr ? nullptr : rtcw_worn_end(scene.worn, *look);
+  if (end == nullptr) return;
+  if (end->wall == RtcwWornLeft::kGreatBlast2) tell_blast(hit, kRtcwGreatPlasma, fx);
+  if (hit.body >= 0) return;
+  if (end->wall == RtcwWornLeft::kPellet) tell_wall(scene, hit, fx);
+  if (end->wall != RtcwWornLeft::kNail && end->wall != RtcwWornLeft::kGreatNail) return;
+  tell_wall(scene, hit, fx);
+  Effect& nail = fx.effects.back();
+  nail.kind = EffectKind::spike;
+  nail.round = {};
+  nail.count = end->wall == RtcwWornLeft::kNail ? 1 : 2;
+}
+
 void tell_hits(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   std::unordered_map<int32_t, int32_t> heard;
   for (const RtcwSceneHit& hit : scene.hits) {
@@ -134,13 +166,12 @@ void tell_hits(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
     const bool told = was != fx.game_flown.end() && was->second == hit.turn;
     heard[hit.entity] = hit.turn;
     if (told) continue;
+    rtcw_tell_worn_hit(scene, hit, from.on.blood, fx);
+    tell_sent(scene, hit, fx);
     const Tells what = tells(hit);
-    if (what == Tells::kWall) tell_wall(scene, hit, fx);
+    if (what == Tells::kWall && !beamed(scene, hit)) tell_wall(scene, hit, fx);
     if (what == Tells::kBody && from.on.blood) tell_body(scene, hit, fx);
-    if (what != Tells::kBlast) continue;
-    fx.explosions.push_back(vec(hit.at));
-    fx.explosion_codes.resize(fx.explosions.size());
-    fx.explosion_codes.back() = static_cast<uint8_t>(static_cast<int32_t>(hit.kind) + 1);
+    if (what == Tells::kBlast) tell_blast(hit, static_cast<int32_t>(hit.kind) + 1, fx);
   }
   fx.game_flown = std::move(heard);
 }
@@ -152,7 +183,8 @@ void tell_flights(const RtcwScene& scene, DemoFx& fx) {
     m.entity = f.entity;
     m.origin = vec(f.origin);
     m.rocket = true;
-    m.grenade = f.trail == RtcwTrailKind::kRibbon;
+    const RtcwWornLook* look = f.worn == 0 ? nullptr : rtcw_worn_look(scene.worn, f.worn);
+    m.grenade = look != nullptr ? !look->bounce.empty() : f.trail == RtcwTrailKind::kRibbon;
   }
 }
 
@@ -178,6 +210,7 @@ void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
     const int32_t since = scene.time_ms - count;
     const bool now = count > 0 && since >= 0 && since < kJustNow;
     const int32_t shots = who.own ? (now ? 1 : 0) : shots_since(who, was->second);
+    if (shots > 0) rtcw_tell_worn_rail(scene, who, fx);
     const bool stand = (who.flags & kOnAStand) != 0;
     const auto weapon = static_cast<size_t>(who.weapon);
     const bool throws = who.weapon > 0 && weapon < from.held.size() &&
@@ -208,6 +241,7 @@ void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
     fx.game_flown.clear();
     fx.game_shots.clear();
   }
+  rtcw_tell_worn_flights(scene, static_cast<int32_t>(fx.game_taken_ms), fx);
   fx.game_taken_ms = scene.time_ms;
   tell_flights(scene, fx);
   tell_hits(scene, from, fx);
@@ -228,6 +262,8 @@ void rtcw_effects_frame(const DemoState& s, DemoFx& fx) {
 void rtcw_own_flights(std::span<const RtcwSceneFlight> all, const RtcwShared& shared,
                       std::vector<RtcwSceneFlight>* own) {
   own->assign(all.begin(), all.end());
+  for (RtcwSceneFlight& f : *own)
+    if (f.worn != 0) f.trail = RtcwTrailKind::kNone;
   if (!shared.trails) return;
   std::erase_if(*own, [](const RtcwSceneFlight& f) {
     return f.trail == RtcwTrailKind::kSmoke || f.trail == RtcwTrailKind::kRibbon;
@@ -254,6 +290,12 @@ const Ejection* rtcw_flash_case(int flash, bool /*monster*/) {
   return flash >= 0 && static_cast<size_t>(flash) < kThrows.size()
              ? kThrows[static_cast<size_t>(flash)]
              : nullptr;
+}
+
+const Ejection* rtcw_hand_cases(int32_t weapon) {
+  const auto gun = std::ranges::find(kGuns, weapon, &Gun::weapon);
+  if (gun == kGuns.end() || weapon == gc::kRtcwWeaponPanzerfaust) return nullptr;
+  return rtcw_flash_case(static_cast<int>(gun->cases), false);
 }
 
 }  // namespace shooters_edge::client

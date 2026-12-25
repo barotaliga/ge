@@ -23,7 +23,6 @@
 #include <span>
 #include <vector>
 
-#include "brush/trace.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
@@ -35,6 +34,7 @@
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
+#include "shooters_edge/rtcw/client/rtcw_tracer.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 
 namespace shooters_edge::client {
@@ -48,7 +48,7 @@ class RtcwAirDrawn {
   void read(const ThingsRead& r, ge::classic::RtcwRelease release);
   static ge::brush::app::MeshRoom room();
   void begin();
-  void step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
+  void step(const RtcwScene& scene, const RtcwTracer& tracer,
             std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, bool classic,
             ge::core::Rng& dice);
   std::span<const RtcwTrailLight> lights() const { return lights_; }
@@ -69,7 +69,7 @@ class RtcwAirDrawn {
   std::span<const RtcwRibbon> lines;             // the frame's, laid by others; they keep it
 
  private:
-  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
+  void step_flames(const RtcwScene& scene, const RtcwTracer& tracer, const RtcwGlowEye& eye,
                    bool classic);
   void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
   void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,

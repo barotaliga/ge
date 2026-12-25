@@ -84,6 +84,7 @@ struct RtcwSceneHit {
   int32_t shooter = -1;           // the entity whose muzzle the round left
   int32_t off = -1;               // the body whose shield threw it back
   int32_t body = -1;              // the body it struck
+  int32_t worn = 0;               // a missile another game's weapon worn over this one sent
   bool scoped = false;            // aimed through a scope, its hole seen at any reach
   // Of what breaks. A breakable's stuff: wood, glass, metal, flesh, brick, rock, fabric; shards':
   // glass, wood, metal, ceramic.

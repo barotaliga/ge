@@ -49,6 +49,9 @@ struct RtcwSight {
   bool (*clear)(const void* ctx, const float (&from)[3], const float (&to)[3]) = nullptr;
 };
 
+// The view of a frame as the glows and the items looked at read it.
+RtcwGlowEye rtcw_glow_eye(const ge::brush::app::MaterialView& view);
+
 class RtcwGlowsDrawn {
  public:
   static ge::brush::app::MeshRoom room();

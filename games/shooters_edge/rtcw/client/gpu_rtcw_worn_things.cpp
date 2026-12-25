@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <utility>
@@ -27,6 +29,9 @@
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_lender.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "vfs/search.hpp"
@@ -42,31 +47,6 @@ namespace cc = ge::classic::content;
 namespace g3 = ge::gen3;
 namespace gc = ge::classic;
 namespace mo = ge::morph;
-
-// The model's picture `which`: inside it through its game's palette, or the file it names.
-bool picture_of(const SearchPath& files, const mo::Model& m, ge::assets::Image& out,
-                size_t which = 0) {
-  if (m.skins.empty()) {
-    if (m.skin_paths.empty()) return false;
-    which = std::min(which, m.skin_paths.size() - 1);
-    std::optional<ge::assets::Image> read = cc::open_picture(files, m.skin_paths[which]);
-    if (read) out = std::move(*read);
-    return read.has_value();
-  }
-  constexpr size_t kPalette = 768;
-  std::vector<uint8_t> store;
-  const std::span<const uint8_t> palette = cc::game_palette(files, store, cc::q1_profile());
-  const mo::Skin& skin = m.skins[std::min(which, m.skins.size() - 1)];
-  const size_t pixels = size_t(std::max(skin.width, 0)) * size_t(std::max(skin.height, 0));
-  if (palette.size() < kPalette || pixels == 0 || skin.indices.size() < pixels) return false;
-  out.width = skin.width, out.height = skin.height;
-  out.rgba.resize(pixels * 4);
-  for (size_t i = 0; i < pixels; ++i) {
-    std::copy_n(&palette[size_t(skin.indices[i]) * 3], 3, &out.rgba[i * 4]);
-    out.rgba[i * 4 + 3] = 255;
-  }
-  return true;
-}
 
 // A box kept as a small level: its faces as one surface about its middle, stood on its floor.
 bool read_box(const SearchPath& files, std::span<const uint8_t> bytes, mo::Model& out,
@@ -105,31 +85,6 @@ bool read_box(const SearchPath& files, std::span<const uint8_t> bytes, mo::Model
   return true;
 }
 
-// A sprite's picture, open where it holds its palette's last colour.
-std::optional<ge::assets::Image> clear_picture(const SearchPath& files, const std::string& name) {
-  constexpr uint8_t kOpen = 255;
-  std::vector<uint8_t> store;
-  std::string why;
-  ge::assets::IndexedImage read;
-  if (!ge::assets::decode_pcx(cc::find_file(files, name, store), name, &read, &why))
-    return std::nullopt;
-  ge::assets::Image out;
-  out.width = read.width, out.height = read.height;
-  out.rgba = ge::assets::pcx_rgba(read);
-  for (size_t i = 0; i < read.indices.size(); ++i)
-    if (read.indices[i] == kOpen) out.rgba[i * 4 + 3] = 0;
-  return out;
-}
-
-void smooth(mo::Model& m) {
-  for (mo::Frame& f : m.frames) {
-    const std::vector<float> normals = mo::frame_normals(m, f);
-    f.packed_normals.resize(m.vertex_count());
-    for (size_t v = 0; v < f.packed_normals.size() && v * 3 + 2 < normals.size(); ++v)
-      f.packed_normals[v] = mo::pack_normal(&normals[v * 3]);
-  }
-}
-
 // The middle of what reaches the farthest forward.
 std::array<float, 3> far_end(const mo::Frame& f) {
   constexpr float kNearly = 1;
@@ -154,6 +109,79 @@ g3::LodFind finder(const ThingsRead& r) {
 
 }  // namespace
 
+bool rtcw_worn_picture(const SearchPath& files, const mo::Model& m, ge::assets::Image& out,
+                       size_t which) {
+  if (m.skins.empty()) {
+    if (m.skin_paths.empty()) return false;
+    which = std::min(which, m.skin_paths.size() - 1);
+    std::optional<ge::assets::Image> read = cc::open_picture(files, m.skin_paths[which]);
+    if (read) out = std::move(*read);
+    return read.has_value();
+  }
+  constexpr size_t kPalette = 768;
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> palette = cc::game_palette(files, store, cc::q1_profile());
+  const mo::Skin& skin = m.skins[std::min(which, m.skins.size() - 1)];
+  const size_t pixels = size_t(std::max(skin.width, 0)) * size_t(std::max(skin.height, 0));
+  if (palette.size() < kPalette || pixels == 0 || skin.indices.size() < pixels) return false;
+  out.width = skin.width, out.height = skin.height;
+  out.rgba.resize(pixels * 4);
+  for (size_t i = 0; i < pixels; ++i) {
+    std::copy_n(&palette[size_t(skin.indices[i]) * 3], 3, &out.rgba[i * 4]);
+    out.rgba[i * 4 + 3] = 255;
+  }
+  return true;
+}
+
+std::optional<ge::assets::Image> rtcw_worn_clear_picture(const SearchPath& files,
+                                                         const std::string& name) {
+  constexpr uint8_t kOpen = 255;
+  std::vector<uint8_t> store;
+  std::string why;
+  ge::assets::IndexedImage read;
+  if (!ge::assets::decode_pcx(cc::find_file(files, name, store), name, &read, &why))
+    return std::nullopt;
+  ge::assets::Image out;
+  out.width = read.width, out.height = read.height;
+  out.rgba = ge::assets::pcx_rgba(read);
+  for (size_t i = 0; i < read.indices.size(); ++i)
+    if (read.indices[i] == kOpen) out.rgba[i * 4 + 3] = 0;
+  return out;
+}
+
+void rtcw_worn_powers(ge::assets::Image& picture) {
+  const auto was_w = uint32_t(picture.width), was_h = uint32_t(picture.height);
+  const uint32_t w = std::bit_ceil(was_w), h = std::bit_ceil(was_h);
+  if ((w == was_w && h == was_h) || picture.rgba.size() < size_t{4} * was_w * was_h) return;
+  std::vector<uint8_t> whole(size_t{4} * w * h);
+  for (uint32_t y = 0; y < h; ++y) {
+    const uint32_t row = (2 * y + 1) * was_h / (2 * h);
+    for (uint32_t x = 0; x < w; ++x) {
+      const uint32_t column = (2 * x + 1) * was_w / (2 * w);
+      std::copy_n(&picture.rgba[(size_t{row} * was_w + column) * 4], 4,
+                  &whole[(size_t{y} * w + x) * 4]);
+    }
+  }
+  picture.width = int(w), picture.height = int(h);
+  picture.rgba = std::move(whole);
+}
+
+ge::brush::MaterialBook rtcw_worn_painted(const std::string& name) {
+  const std::string script =
+      name + "\n{\nnopicmip\n{\nmap " + name + ".tga\nrgbgen lightingdiffuse\n}\n}\n";
+  return ge::brush::read_materials(
+      std::vector<ge::brush::ScriptFile>{{"scripts/worn.shader", script}});
+}
+
+void rtcw_worn_smooth(mo::Model& m) {
+  for (mo::Frame& f : m.frames) {
+    const std::vector<float> normals = mo::frame_normals(m, f);
+    f.packed_normals.resize(m.vertex_count());
+    for (size_t v = 0; v < f.packed_normals.size() && v * 3 + 2 < normals.size(); ++v)
+      f.packed_normals[v] = mo::pack_normal(&normals[v * 3]);
+  }
+}
+
 void rtcw_worn_grip(mo::Model& m, bool centred) {
   constexpr std::string_view kFlash = "tag_flash";
   if (m.frames.empty()) return;
@@ -172,19 +200,60 @@ void rtcw_worn_grip(mo::Model& m, bool centred) {
   }
 }
 
-ge::brush::MaterialBook rtcw_worn_materials(const SearchPath& files,
-                                            const ge::brush::MaterialBook& book) {
+namespace {
+
+// Sources by their place in the search path: from `first` up to `last`.
+struct SourceRun {
+  size_t first = 0, last = 0;
+};
+
+std::vector<ge::brush::ScriptFile> scripts_of(const SearchPath& files, const SourceRun& run) {
   std::vector<ge::brush::ScriptFile> texts;
-  for (std::string& path :
-       cc::files_as_listed(files, "scripts/", ".shader", 0, files.guest_sources)) {
-    const std::optional<ge::vfs::FileRef> at =
-        ge::vfs::find_below(files.vfs, path, files.guest_sources);
+  for (std::string& path : cc::files_as_listed(files, "scripts/", ".shader", run.first, run.last)) {
+    const std::optional<ge::vfs::FileRef> at = ge::vfs::find_below(files.vfs, path, run.last);
     std::vector<uint8_t> bytes;
     std::string why;
     if (at && ge::vfs::read(files.vfs, *at, &bytes, &why))
       texts.push_back({std::move(path), std::string(bytes.begin(), bytes.end())});
   }
-  ge::brush::MaterialBook out = ge::brush::read_materials(texts, cc::material_files(files));
+  return texts;
+}
+
+// Where the campaign's packs lie among the other games' sources: this game's folder up to its
+// first pack for matches. Every other game's source when there is no pack of either kind.
+SourceRun campaign_run(const SearchPath& files) {
+  const auto& all = files.vfs.sources;
+  const size_t guests = std::min(files.guest_sources, all.size());
+  const auto split = [&](size_t i) {
+    const std::filesystem::path at(all[i].path);
+    return std::pair(at.parent_path(), at.filename().string());
+  };
+  size_t end = guests;
+  while (end > 0 && !split(end - 1).second.starts_with("sp_pak")) --end;
+  if (end == 0) return {0, guests};
+  SourceRun run{end - 1, end};
+  const std::filesystem::path folder = split(run.first).first;
+  while (run.first > 0 && split(run.first - 1).first == folder) --run.first;
+  return run;
+}
+
+}  // namespace
+
+ge::brush::MaterialBook rtcw_worn_materials(const SearchPath& files,
+                                            const ge::brush::MaterialBook& book) {
+  ge::brush::MaterialBook out = ge::brush::read_materials(
+      scripts_of(files, {0, files.guest_sources}), cc::material_files(files));
+  out.fill_in(book);
+  return out;
+}
+
+ge::brush::MaterialBook rtcw_campaign_materials(const SearchPath& files,
+                                                const ge::brush::MaterialBook& book) {
+  ge::brush::MaterialOptions options;
+  options.surface_words = gc::rtcw_surface_words(gc::RtcwRelease::kSingle);
+  options.rules = ge::brush::MaterialRules::rtcw_single;
+  ge::brush::MaterialBook out = ge::brush::read_materials(scripts_of(files, campaign_run(files)),
+                                                          cc::material_files(files), options);
   out.fill_in(book);
   return out;
 }
@@ -200,10 +269,11 @@ void RtcwWornThings::take(const ThingsRead& r, mo::Model&& m, const std::string&
   whole.index_count = uint32_t(m.indices.size());
   m.surfaces = {whole};
   for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
+  if (!name.ends_with(".md2")) rtcw_worn_powers(picture);
   painted_[ge::brush::material_key(material)] = std::move(picture);
   out.lod.levels.clear();
   out.lod.levels.push_back(std::move(m));
-  out.look = g3::model_look(*r.scene, *r.book, source_, out.lod, nullptr);
+  out.look = g3::model_look(*r.scene, rtcw_worn_painted(material), theirs_, out.lod, nullptr);
 }
 
 void RtcwWornThings::read_model(const ThingsRead& r, const std::string& name, RtcwWornModel& out,
@@ -212,7 +282,7 @@ void RtcwWornThings::read_model(const ThingsRead& r, const std::string& name, Rt
   if (name.empty()) return;
   if (name.ends_with(".md3")) {  // by its own name: this game's packs hold others beside some
     if (g3::open_lod_model(finder(r), name, out.lod, why))
-      out.look = g3::model_look(*r.scene, *r.book, source_, out.lod, nullptr);
+      out.look = g3::model_look(*r.scene, *r.book, theirs_, out.lod, nullptr);
     else
       out.lod.levels.clear();
     return;
@@ -227,7 +297,7 @@ void RtcwWornThings::read_model(const ThingsRead& r, const std::string& name, Rt
     return;
   }
   if (bytes.empty() || !mo::read_model(bytes, name, &m, &why) || m.frames.empty() ||
-      m.vertex_count() == 0 || !picture_of(*r.files, m, picture, size_t(skin)))
+      m.vertex_count() == 0 || !rtcw_worn_picture(*r.files, m, picture, size_t(skin)))
     return;
   std::vector<ge::assets::Image> big;
   if (r.caches != nullptr &&
@@ -235,7 +305,7 @@ void RtcwWornThings::read_model(const ThingsRead& r, const std::string& name, Rt
                        uint32_t(picture.height), &big) &&
       size_t(skin) < big.size())
     picture = std::move(big[size_t(skin)]);
-  smooth(m);
+  rtcw_worn_smooth(m);
   std::string painted = name;  // a model in several colours is one for each
   if (skin != 0) painted.insert(name.rfind('.'), "_" + std::to_string(skin));
   take(r, std::move(m), painted, std::move(picture), out);
@@ -247,7 +317,7 @@ void RtcwWornThings::read_joined(const ThingsRead& r, const std::string& name, R
   std::string why;
   if (!gc::held_parts(*r.files, name, joined, why, r.book) || joined.skins.empty()) return;
   if (joined.morph.frames.empty()) return;
-  smooth(joined.morph);
+  rtcw_worn_smooth(joined.morph);
   take(r, std::move(joined.morph), name + ".eye", std::move(joined.skins[0]), out);
 }
 
@@ -255,10 +325,11 @@ void RtcwWornThings::read_glow(const ThingsRead& r, const std::string& name, Rtc
   float half = 16;
   std::string material = name;
   const ge::brush::MaterialBook* book = r.book;
-  static const ge::brush::MaterialBook seen_through = ge::brush::read_materials(
-      std::vector<ge::brush::ScriptFile>{{"scripts/worn.shader",
-                                          "worn/ball\n{\ncull none\n{\nmap worn/ball_picture.tga\n"
-                                          "blendfunc blend\n}\n}\n"}});
+  static const ge::brush::MaterialBook seen_through =
+      ge::brush::read_materials(std::vector<ge::brush::ScriptFile>{
+          {"scripts/worn.shader",
+           "worn/ball\n{\ncull none\nnopicmip\n{\nmap worn/ball_picture.tga\n"
+           "blendfunc blend\n}\n}\n"}});
   if (name.ends_with(".sp2")) {  // its first picture, clear about the ball
     std::vector<uint8_t> store;
     std::string why;
@@ -266,7 +337,8 @@ void RtcwWornThings::read_glow(const ThingsRead& r, const std::string& name, Rtc
     const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
     if (bytes.empty() || !mo::read_sprite(bytes, name, &sprite, &why) || sprite.frames.empty())
       return;
-    std::optional<ge::assets::Image> picture = clear_picture(*r.files, sprite.frames[0].picture);
+    std::optional<ge::assets::Image> picture =
+        rtcw_worn_clear_picture(*r.files, sprite.frames[0].picture);
     if (!picture) return;
     painted_[ge::brush::material_key("worn/ball_picture")] = std::move(*picture);
     half = float(sprite.frames[0].width) / 2;
@@ -289,7 +361,14 @@ void RtcwWornThings::read_glow(const ThingsRead& r, const std::string& name, Rtc
   s.materials = {material};
   s.vertex_count = 4, s.index_count = 6;
   out.lod.levels = {std::move(m)};
-  out.look = g3::model_look(*r.scene, *book, source_, out.lod, nullptr);
+  out.look = g3::model_look(*r.scene, *book, theirs_, out.lod, nullptr);
+}
+
+// Whether that game's items of this model glow where they lie.
+bool glows_lying(std::string_view model) {
+  return std::ranges::any_of(client_modules(), [model](const ClientModule* m) {
+    return m->item_glows != nullptr && m->item_glows(model);
+  });
 }
 
 // Every model its items lie as, once each however many of this game's stand for it.
@@ -300,7 +379,9 @@ void RtcwWornThings::read_items(const ThingsRead& r, std::string_view id) {
       const gc::RtcwWornItem* item = gc::rtcw_worn_item(gc::rtcw_worn(id, release), row);
       if (item == nullptr || item->model.empty()) continue;
       const auto [at, fresh] = items_.try_emplace({std::string(item->model), item->skin});
-      if (fresh) read_model(r, at->first.first, at->second, item->skin);
+      if (!fresh) continue;
+      read_model(r, at->first.first, at->second, item->skin);
+      at->second.glows = glows_lying(item->model);
     }
 }
 
@@ -362,7 +443,7 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
       skins.skin_paths = {std::string(man.skins[side])};
     }
     ge::assets::Image picture;
-    if (!picture_of(*r.files, skins, picture)) continue;
+    if (!rtcw_worn_picture(*r.files, skins, picture)) continue;
     const std::string material = name.substr(0, name.rfind('.')) + std::string(kNamed[side]);
     f.dress[side] = dressed_in(material);
     if (side == 0) {
@@ -372,7 +453,7 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
                            uint32_t(picture.height), &big) &&
           !big.empty())
         picture = std::move(big[0]);
-      smooth(m);
+      rtcw_worn_smooth(m);
       RtcwWornModel body;
       take(r, std::move(m), name, std::move(picture), body);
       f.body = std::move(body.lod);
@@ -380,7 +461,8 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
     }
     for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
     painted_[ge::brush::material_key(material)] = std::move(picture);
-    ge::brush::app::add_entity_material(*r.scene, *r.book, source_, material);
+    if (man.skins[side].empty()) rtcw_worn_powers(painted_[ge::brush::material_key(material)]);
+    ge::brush::app::add_entity_material(*r.scene, rtcw_worn_painted(material), theirs_, material);
   }
   if (f.body.levels.empty()) return;
   for (mo::SkinFile& dress : f.dress)
@@ -392,8 +474,8 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
   if (!gun.empty() && mo::read_model(gun, carried, &held, &why) && !held.frames.empty()) {
     held.skins.clear();
     held.skin_paths = {std::string(man.weapon_skin)};
-    if (picture_of(*r.files, held, paint)) {
-      smooth(held);
+    if (rtcw_worn_picture(*r.files, held, paint)) {
+      rtcw_worn_smooth(held);
       RtcwWornModel weapon;
       take(r, std::move(held), carried, std::move(paint), weapon);
       f.weapon = std::move(weapon.lod);
@@ -418,7 +500,7 @@ void RtcwWornThings::read_parts(const ThingsRead& r, const RtcwWornMan& man) {
     for (const auto& [lod, skin] :
          {std::pair(&files.legs, &files.legs_skin), std::pair(&files.torso, &files.torso_skin),
           std::pair(&files.head, &files.head_skin)})
-      g3::model_look(*r.scene, *r.book, source_, *lod, skin);
+      g3::model_look(*r.scene, *r.book, theirs_, *lod, skin);
     f.dressed[side] = {std::move(files.legs_skin), std::move(files.torso_skin),
                        std::move(files.head_skin)};
     if (side != 0) continue;
@@ -475,12 +557,16 @@ void RtcwWornThings::read(const ThingsRead& level) {
   guests_.clear();
   figures_.clear();
   painted_.clear();
-  source_ = [this, own = r.pictures](std::string_view asked, ge::assets::Image* img) {
-    const auto at = painted_.find(ge::brush::material_key(asked));
-    if (at == painted_.end()) return (*own)(asked, img);
-    *img = at->second;
-    return true;
+  const auto painted_over = [this](ge::brush::app::PictureSource under) {
+    return [this, under = std::move(under)](std::string_view asked, ge::assets::Image* img) {
+      const auto at = painted_.find(ge::brush::material_key(asked));
+      if (at == painted_.end()) return under(asked, img);
+      *img = at->second;
+      return true;
+    };
   };
+  source_ = painted_over(*r.pictures);
+  theirs_ = painted_over(rtcw_guest_pictures(*r.files, *r.pictures));
   for (const RtcwWornMan& man : kMen) man.body.empty() ? read_parts(r, man) : read_whole(r, man);
   read_guests(r);
   for (const std::string_view id : rtcw_worn_games()) {
@@ -511,6 +597,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
       read_model(r, look.held, held);
       if (!held.has()) continue;
       t.lies = held;
+      t.lies.glows = glows_lying(look.held);
       for (mo::Model& m : held.lod.levels) rtcw_worn_grip(m, !look.parts);
       t.held.gun = std::move(held.lod);
       t.held.gun_path = look.held;
@@ -532,7 +619,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
 
 void RtcwWornThings::done() {
   painted_.clear();
-  source_ = nullptr;
+  source_ = theirs_ = nullptr;
 }
 
 const RtcwWornThing* RtcwWornThings::find(const gc::RtcwWorn* worn, int32_t weapon) const {

@@ -244,3 +244,20 @@ TEST(a_long_line_of_chat_is_folded_in_its_colour) {
   CHECK(lines.size() == 2);
   CHECK(lines.back().text == "^2" + std::string(20, 'b') && lines.back().at == 5);
 }
+
+TEST(the_compass_stands_over_another_games_bar) {
+  Match t;
+  t.begin();
+  t.tick();
+  Watch play(std::move(t.file));
+  Drawn d(play.next());
+  const auto dial = [&d] {
+    d.over("");
+    const auto at = std::ranges::find(d.ops, "gfx/2d/compass", &hud::RtcwHudOp::name);
+    return at == d.ops.end() ? -1.0F : at->at.y;
+  };
+  const float own = dial();
+  CHECK(own > 0);
+  d.in.over = true;
+  CHECK(dial() == own - hud::kRtcwOverLift);
+}

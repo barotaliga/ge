@@ -85,7 +85,7 @@ void RtcwAirDrawn::begin() {
   lines = {};
 }
 
-void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
+void RtcwAirDrawn::step_flames(const RtcwScene& scene, const RtcwTracer& tracer,
                                const RtcwGlowEye& eye, bool classic) {
   std::ranges::copy(scene.flames, std::back_inserter(nozzles));
   std::erase_if(nozzles, [&tracer](const RtcwNozzle& n) {
@@ -108,7 +108,7 @@ void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& t
   std::ranges::copy(flames_.lights, std::back_inserter(lights_));
 }
 
-void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
+void RtcwAirDrawn::step(const RtcwScene& scene, const RtcwTracer& tracer,
                         std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
                         bool classic, ge::core::Rng& dice) {
   lights_.clear();

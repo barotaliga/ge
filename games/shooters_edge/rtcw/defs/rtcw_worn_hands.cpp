@@ -17,6 +17,8 @@ namespace ge::classic {
 
 namespace {
 
+constexpr int32_t kPressWaits = 2;  // RtcwMoveKeep::released_fire
+
 struct Slots {
   int32_t clip, carried;
 };
@@ -65,6 +67,15 @@ void rtcw_worn_carry(RtcwPlayerState& ps, int32_t weapon, RtcwRelease release, i
   to = std::max(to, 0) + std::min(rounds, room);
 }
 
+void rtcw_worn_press(const RtcwWorn& worn, const RtcwPlayerState& ps, RtcwMoveKeep& keep,
+                     int32_t buttons) {
+  if ((buttons & kRtcwButtonAttack) == 0) {
+    if (keep.released_fire == 0) keep.released_fire = 1;
+  } else if (keep.released_fire == 1 && ps.weapon_time > 0 && rtcw_worn_id(worn) == "q2") {
+    keep.released_fire = kPressWaits;
+  }
+}
+
 void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
                        const RtcwMoveRules& rules, const RtcwBodyAnim& anim,
                        const RtcwWornArm& arm) {
@@ -73,7 +84,7 @@ void rtcw_worn_trigger(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& 
   constexpr double kHasty = 1.3;
   const bool match = rules.release == RtcwRelease::kMulti;
   const int32_t busy = match ? int32_t(kRtcwMpHandsFiring) : int32_t(kRtcwSpHandsFiring);
-  if ((m.cmd.buttons & kRtcwButtonAttack) == 0) {
+  if ((m.cmd.buttons & kRtcwButtonAttack) == 0 && keep.released_fire != kPressWaits) {
     if (ps.weapon_state == busy) show(ps, keep, kRtcwHandsIdle1, false);
     ps.weapon_state = 0;
     ps.weapon_time = ps.weapon_delay = 0;

@@ -204,9 +204,17 @@ struct RtcwLentMark {
   float w = 0, h = 0;
 };
 
+// Another game's bar takes the foot of the screen: what a match shows there stands this much
+// higher.
+inline constexpr float kRtcwOverLift = 76;
+
 struct RtcwHudInput {
   const ge::classic::RtcwPlayerState* player = nullptr;
   const RtcwHudMemory* memory = nullptr;
+  // Another game's bar shows the player's health, armour, weapon and rounds: not here too.
+  bool over = false;
+  bool over_corners = false;            // and it fills both lower corners, as Quake's does
+  bool tires = true;                    // the rules tire who runs: his breath is shown
   const RtcwWords* words = nullptr;     // the packs' texts; none: their names are shown
   const RtcwMatchNow* match = nullptr;  // a multiplayer match's; none: the campaign's HUD
   const RtcwHudWorn* worn = nullptr;    // none: the hand holds its own

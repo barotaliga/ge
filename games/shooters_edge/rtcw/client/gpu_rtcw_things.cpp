@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,8 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_glows.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_held_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_left.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_lender.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_own_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_signs.hpp"
@@ -46,6 +49,7 @@
 #include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_figure.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_lines.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -121,16 +125,18 @@ class RtcwThings final : public WorldThings {
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
                        beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room(),
                        signs = RtcwSignsDrawn::room(), glows = RtcwGlowsDrawn::room(),
+                       left = RtcwLeftDrawn::room(),
                        dead = RtcwFallen::room({figure_.meshes, figure_.vertices, figure_.indices});
-    return {kFigures * figure_.meshes + kModels * model_.meshes + glows.meshes + hits.meshes +
-                air.meshes + hand.meshes + beams.meshes + shades.meshes + signs.meshes +
-                dead.meshes,
-            kFigures * figure_.vertices + kModels * model_.vertices + glows.vertices +
-                hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices +
-                signs.vertices + dead.vertices,
-            kFigures * figure_.indices + kModels * model_.indices + glows.indices + hits.indices +
-                air.indices + hand.indices + beams.indices + shades.indices + signs.indices +
-                dead.indices,
+    const ba::MeshRoom lent = lender_.room();
+    return {lent.meshes + kFigures * figure_.meshes + kModels * model_.meshes + glows.meshes +
+                hits.meshes + air.meshes + hand.meshes + beams.meshes + shades.meshes +
+                signs.meshes + dead.meshes + left.meshes,
+            lent.vertices + kFigures * figure_.vertices + kModels * model_.vertices +
+                glows.vertices + hits.vertices + air.vertices + hand.vertices + beams.vertices +
+                shades.vertices + signs.vertices + dead.vertices + left.vertices,
+            lent.indices + kFigures * figure_.indices + kModels * model_.indices + glows.indices +
+                hits.indices + air.indices + hand.indices + beams.indices + shades.indices +
+                signs.indices + dead.indices + left.indices,
             ba::kMostMovingLights, true};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -205,10 +211,14 @@ class RtcwThings final : public WorldThings {
   RtcwWornLineAsk& ask_line(const RtcwSceneFigure& told, const RtcwWornThing& worn,
                             const float (&eye)[3], const float (&angles)[3]);
   void step_lines(const RtcwScene& scene);
+  void lend_lines(const RtcwScene& scene);
+  void sort_hits(const RtcwScene& scene);
+  ThingsDrawn joined(const ThingsDrawn& lent, bool casts);
 
   RtcwHeldThings hand_;  // the viewer's own weapon
   RtcwWornThings worn_;
   RtcwOwnThings own_;
+  RtcwLeftDrawn left_;                         // by an older game's weapons, in the classic picture
   const gc::RtcwWorn* wears_ = nullptr;        // the frame's
   const RtcwWornFigure* stands_in_ = nullptr;  // who every player is drawn as, the frame's
   std::unordered_map<int32_t, RtcwWornClock> worn_clocks_;  // by entity
@@ -234,6 +244,10 @@ class RtcwThings final : public WorldThings {
   uint32_t glow_material_ = g3::kNoMaterial;
   std::array<uint32_t, 2> alight_{}, shocked_{};  // drawn over a body: burning, struck by lightning
   RtcwHitsDrawn hits_;
+  RtcwLender lender_;                        // another game's own drawer, where it lends one
+  std::unordered_set<int32_t> lent_models_;  // the entities it draws this frame
+  std::vector<RtcwSceneHit> struck_;         // the frame's hits that are this game's to show
+  std::vector<ba::PlacedMesh> placed_;       // the frame's meshes with the lender's behind them
   RtcwFallen fallen_;
   std::vector<RtcwMuzzle> muzzles_;
   std::vector<RtcwShooter> shooters_;           // who fired on this frame
@@ -284,16 +298,6 @@ class RtcwThings final : public WorldThings {
   int32_t now_ms_ = 0;
   bool stood_in_ = false;
 };
-
-RtcwGlowEye glow_eye(const ba::MaterialView& view) {
-  RtcwGlowEye eye;
-  std::copy_n(view.eye, 3, eye.at);
-  const float angles[3] = {view.pitch, view.yaw, view.roll};
-  eye.axes = g3::figure_axes(angles);
-  const double half = static_cast<double>(view.fov_x) * (3.14159265358979323846 / 360.0);
-  eye.across = static_cast<float>(ge::core::libm::sin(half) / ge::core::libm::cos(half));
-  return eye;
-}
 
 Size size_of(const g3::LodModel& lod) {
   Size s;
@@ -508,6 +512,8 @@ void RtcwThings::read(const ThingsRead& r) {
     for (const auto& [number, model] : *ours) model_.take(size_of(model.lod));
   learn_worn(with_worn);
   worn_.done();
+  left_.read(r);
+  for (const auto& [name, m] : left_.models()) model_.take(size_of(m.lod));
   hand_.read(r);
   hand_.read(worn_);
   const RtcwMapFogs fogs = rtcw_map_fogs(*r.map, *r.book);
@@ -551,6 +557,7 @@ void RtcwThings::read(const ThingsRead& r) {
   in_hand("models/mapobjects/vehicles/gunflare.md3", gun_flame_);
   // Last, so that smoke hides the flame at a rocket's tail.
   air_.read(r, release_);
+  lender_.read(r);
 }
 
 bool RtcwThings::fits(const Size& more) const {
@@ -934,15 +941,22 @@ void RtcwThings::add_own_item(const ThingsFrame& f, const RtcwWornModel& ours,
   place_model(f, ours, at, lit != item_light_.end() ? lit->second : 0.0f);
 }
 
-// Another game's item where one of this game's lies, brightened as that one would be.
+// Another game's item where one of this game's lies: it turns and hangs as in its own game, and is
+// found in this campaign's dark cellars by the even light and the brightening its own things have.
 void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
                                const RtcwSceneModel& told) {
   RtcwSceneModel at = told;
   at.frame = at.before = 0;
   at.axes = told.lies.axes;
   at.origin[2] += told.lies.lift;
-  const auto lit = item_light_.find(told.entity);
-  place_model(f, lies, at, lit != item_light_.end() ? lit->second : 0.0f);
+  RtcwFadingColour colour = {255, 255, 255, 255};
+  if (lies.glows) {
+    const double wave = ge::core::libm::sin(7 * 0.001 * static_cast<double>(now_ms_));
+    const auto lit = static_cast<uint8_t>(std::lround(255 * (1 + 0.1 * wave) / 1.1));
+    colour[0] = colour[1] = colour[2] = lit;
+  }
+  const auto found = item_light_.find(told.entity);
+  place_model(f, lies, at, found != item_light_.end() ? found->second : 1.0f, -1, colour);
 }
 
 // What another game's weapon sent; one that shines is as bright as its picture.
@@ -952,7 +966,7 @@ void RtcwThings::add_missile(const ThingsFrame& f, const RtcwWornThing& worn,
   RtcwSceneModel at = told;
   at.frame = at.before = 0;
   if (look.glows) {  // its square's front looks along the first axis
-    at.axes = glow_eye(*f.eye).axes;
+    at.axes = rtcw_glow_eye(*f.eye).axes;
     for (size_t i = 0; i < 3; ++i) at.axes[0][i] = -at.axes[0][i], at.axes[1][i] = -at.axes[1][i];
   }
   place_model(f, worn.missile, at, look.shines[0] + look.shines[1] + look.shines[2] > 0 ? 1.0f : 0);
@@ -973,8 +987,66 @@ RtcwWornLineAsk& RtcwThings::ask_line(const RtcwSceneFigure& told, const RtcwWor
   return line;
 }
 
+// Those the lending game draws itself, each to where it ends and the wall it ends on.
+void RtcwThings::lend_lines(const RtcwScene& scene) {
+  if (!lender_.on()) return;
+  constexpr float kPoint[3] = {0, 0, 0};
+  constexpr float kBehind = 2;  // a wall this near the end is what it ended on
+  const int32_t mask = gc::rtcw_mask_shot(release_ == gc::RtcwRelease::kSingle);
+  const RtcwWornSweep sweep = [&](const std::array<float, 3>& from,
+                                  const std::array<float, 3>& to) {
+    return tracer_->trace(from.data(), to.data(), kPoint, kPoint, mask).fraction;
+  };
+  const auto self = std::ranges::find_if(scene.figures, [](const auto& who) { return who.own; });
+  std::erase_if(lines_.asked, [&](const RtcwWornLineAsk& ask) {
+    const std::array<float, 3> end = rtcw_worn_line_end(ask, scene.bodies, sweep);
+    const ge::shooter::Vec3f way =
+        ge::shooter::angle_vectors({ask.angles[0], ask.angles[1], ask.angles[2]}).forward;
+    const float past[3] = {end[0] + way.x * kBehind, end[1] + way.y * kBehind,
+                           end[2] + way.z * kBehind};
+    const float before[3] = {end[0] - way.x * kBehind, end[1] - way.y * kBehind,
+                             end[2] - way.z * kBehind};
+    const ge::brush::Trace met = tracer_->trace(before, past, kPoint, kPoint, mask);
+    std::array<float, 3> off{};
+    if (met.fraction < 1 && !met.start_solid) std::copy_n(met.plane.n, 3, off.begin());
+    const bool own = self != scene.figures.end() && self->entity == ask.entity;
+    return lender_.line(ask, own, end, off, scene.time_ms);
+  });
+}
+
+// The hits left to this game: neither the lending game's nor under the end of a beam.
+void RtcwThings::sort_hits(const RtcwScene& scene) {
+  struck_.clear();
+  for (const RtcwSceneHit& hit : scene.hits) {
+    if (lender_.strike(scene, hit, effects_.shared)) continue;
+    if (rtcw_left_by_guest(scene, hit)) continue;  // Quake's and Quake II's leave their own
+    const RtcwWornLook* look = rtcw_struck_by(scene, hit);
+    if (look != nullptr && look->line != RtcwWornLine::kNone && hit.kind == RtcwHitKind::kRound)
+      continue;
+    struck_.push_back(hit);
+  }
+}
+
+// The frame's meshes, lights and casters with the lending game's after them.
+ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
+  const std::span<const ba::PlacedMesh> own = list_.placed();
+  if (lent.meshes.empty()) return {own, lights_, casters_, {}, {}, casts, kCastBatch};
+  placed_.assign(own.begin(), own.end());
+  placed_.insert(placed_.end(), lent.meshes.begin(), lent.meshes.end());
+  for (ThingsCaster c : lent.casters) {
+    c.first += static_cast<decltype(c.first)>(own.size());
+    casters_.push_back(c);
+  }
+  return {placed_, lights_, casters_, {}, {}, casts, kCastBatch};
+}
+
 // The beams and streaks of the frame, to the first wall or body each meets.
 void RtcwThings::step_lines(const RtcwScene& scene) {
+  lend_lines(scene);
+  // Quake II's rail is thrown with its other shots' marks (rtcw_worn_fx.hpp).
+  std::erase_if(lines_.asked, [&scene](const RtcwWornLineAsk& ask) {
+    return ask.look->line == RtcwWornLine::kRail && rtcw_worn_end(scene.worn, *ask.look) != nullptr;
+  });
   rtcw_lay_guest_lines(lines_, scene.guest_lines, scene.time_ms);
   step_rtcw_worn_lines(lines_, scene.bodies, scene.time_ms, dice_,
                        [this](const std::array<float, 3>& from, const std::array<float, 3>& to) {
@@ -1205,8 +1277,9 @@ void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const
     if (wet(at)) body.mouth.reset();
   }
   step_rtcw_wisps(wisps_, wisp_bodies_, air_.trails, scene.time_ms, dice_);
+  sort_hits(scene);
   hits_.step(
-      scene, *f.map, *tracer_, muzzles_,
+      scene, struck_, *f.map, *tracer_, muzzles_,
       [this](int32_t entity, RtcwHitBody* out) { return body_of(entity, out); }, air_.trails, dice_,
       eye);
   hits_.spend(shooters_, *tracer_, air_.trails, scene.time_ms, dice_);
@@ -1291,7 +1364,8 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
   const bool burns =
       !ours && worn == nullptr && effects_.shared.muzzles && rtcw_shared_muzzle(told.weapon);
   RtcwHeldTold stepped = told;
-  stepped.shown = told.shown && !ours;
+  const bool lent = worn != nullptr && lender_.hold(told, *worn->look, scene.time_ms);
+  stepped.shown = told.shown && !ours && !lent;
   const bool drawn = hand_.step(stepped, f, scene.time_ms, worn) ||
                      (ours && told.shown && f.fx != nullptr && f.fx->hand_tip_drawn);
   if (self == scene.figures.end() || self->dead || told.weapon <= 0 || self->weapon <= 0 ||
@@ -1480,6 +1554,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   eyes_.fov_y = f.eye->fov_y;
   eyes_.through = f.through;
   lights_.clear();
+  lender_.begin(*scene);
   muzzles_.clear();
   shooters_.clear();
   in_hand_.clear();
@@ -1507,7 +1582,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   own_hand(f, *scene);
   step_models(*scene);
   step_lines(*scene);
-  const RtcwGlowEye eye = glow_eye(*f.eye);
+  const RtcwGlowEye eye = rtcw_glow_eye(*f.eye);
   step_shades(f, *scene, eye);
   step_trails(f, *scene, eye);
   step_beams(f, *scene, eye);
@@ -1530,6 +1605,15 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     mark.turn = static_cast<float>(ge::core::range(dice_, 0, 360));
     hits_.press(mark, *f.map, scene->time_ms);
   }
+  left_.step(*f.fx, static_cast<int>(names_.size()), scene->time_ms, eye, classic);
+  for (const ba::MovingLight& l : left_.lights()) add_light(l.origin, l.colour, l.radius, 1);
+  // Its lights light this game's things too, so what it draws is told apart first.
+  lent_models_.clear();
+  for (const RtcwSceneModel& told : scene->models)
+    if (told.guest_shot == 0 && lender_.take(told)) lent_models_.insert(told.entity);
+  const ThingsDrawn& lent = lender_.draw(f, scene->time_ms);
+  for (const ba::MovingLight& l : lent.lights)
+    if (lights_.size() < ba::kMostMovingLights) lights_.push_back(l);
   list_.lights = lights_;
   const bool casts = effects_.shadows == 2;
   list_.casts = casts;
@@ -1539,6 +1623,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   add_fallen(f, *scene);
   for (const RtcwSceneModel& told : scene->models) {
     list_.casts = casts && told.casts;
+    if (lent_models_.contains(told.entity) && (told.worn != 0 || told.item)) continue;
     if (effects_.scenery || !told.scenery) add_model(f, told);
   }
   for (const auto& [model, where] : in_hand_) {
@@ -1554,6 +1639,8 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     where.axes = p.axes;
     place_model(f, of->piece, where, 1);
   }
+  for (const RtcwLeftModel& m : left_.standing())
+    place_model(f, *m.model, m.at, 1, m.model->look.rows[0][0], m.colour);
   list_.casts = casts;
   add_pieces(f, scene->time_ms);
   list_.casts = false;
@@ -1563,6 +1650,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   shades_.add(list_);
   beams_.add_discs(list_);
   air_.add(list_, eye, scene->time_ms, effects_);
+  left_.add(list_, eye);
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
   signs_.add(list_, *scene, eye);
@@ -1573,7 +1661,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     });
   if (worn_clocks_.size() > size_t{4} * kFigures)
     std::erase_if(worn_clocks_, [&](const auto& kept) { return !motions_.contains(kept.first); });
-  return {list_.placed(), lights_, casters_, {}, {}, casts, kCastBatch};
+  return joined(lent, casts);
 }
 
 }  // namespace

@@ -155,8 +155,17 @@ struct RtcwHeldTold {
           reloaded_at_ms = 0;  // how long loading it takes and when it is done; 0: no
   bool axis = false;           // a match's Axis player
   float lit_at[3] = {};        // where its light is read
-  RtcwHeldSway sway;           // the eye and its angles are the drawn frame's own, not these
+  // Being put away or taken out, on the scene's clock: since when and for how long; 0: neither.
+  int32_t change_from_ms = 0, change_for_ms = 0;
+  bool raising = false;
+  float velocity[3] = {};  // the player's
+  bool grounded = true;
+  bool quad = false, suit = false, unseen = false;  // the powers another game shows on its own
+  RtcwHeldSway sway;  // the eye and its angles are the drawn frame's own, not these
 };
+
+// How far out of view its change has it at `now_ms`: 0 up, 1 away.
+float rtcw_held_lowered(const RtcwHeldTold& told, int32_t now_ms);
 
 struct RtcwHeldLook {
   bool owns_scope = false;     // the rifle's

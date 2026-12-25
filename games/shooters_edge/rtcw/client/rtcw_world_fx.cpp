@@ -11,7 +11,9 @@
 
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_lent_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_things.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_worn_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
 
 namespace shooters_edge::client {
@@ -25,6 +27,10 @@ void rtcw_blast_says(const FxState& /*s*/, const FxScene& /*l*/, int code, Blast
                                       BlastOf::big,     BlastOf::big,    BlastOf::grenade};
   out.known = code > 0;
   if (!out.known) return;
+  if (code == kRtcwGreatPlasma) {
+    out.of = BlastOf::great_plasma;
+    return;
+  }
   const auto kind = static_cast<size_t>(code - 1);
   out.of = kind < kBlasts.size() ? kBlasts[kind] : BlastOf::common;
 }
@@ -36,6 +42,9 @@ const FxModule rtcw_fx_module = [] {
   FxModule row = no_fx();
   row.id = "rtcw";
   row.make_things = &make_rtcw_things;
+  row.lends = &rtcw_lends;
+  row.lend_things = &make_rtcw_lent_things;
+  row.lent_fire = &rtcw_lent_fire;
   row.shots_enhanced_only = true;  // the classic look's are its own drawing's
   row.flash_case = &rtcw_flash_case;
   row.gibs_its_dead = true;
@@ -45,6 +54,14 @@ const FxModule rtcw_fx_module = [] {
   row.own_hand_fires = rtcw_hand_fires();
   row.own_arrivals = true;
   row.blast_says = &rtcw_blast_says;
+  row.effect = [](FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out) {
+    return stage == FxStage::named && rtcw_worn_effect(h, s, t, out);
+  };
+  // The balls of fire and smoke Quake II's weapons leave, while any of them burns.
+  row.draw_model_fx = [](FxState& s, int models, const PlayerState& me, int entity, double t,
+                         FxFrame& out) {
+    if (s.game_fx != nullptr) fx_of("q2").draw_model_fx(s, models, me, entity, t, out);
+  };
   return row;
 }();
 

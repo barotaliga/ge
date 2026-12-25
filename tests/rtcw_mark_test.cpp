@@ -24,11 +24,11 @@ namespace {
 struct Hall {
   gb::Map map;
   float floor[3] = {}, corner[3] = {};
-  Hall() {
+  explicit Hall(gb::Family family = gb::Family::v46) {
     const gb::Fixture fx = gb::sample_fixture();
     std::vector<uint8_t> bytes;
     std::string error;
-    CHECK(gb::write_bsp(fx, gb::Family::v46, &bytes, &error));
+    CHECK(gb::write_bsp(fx, family, &bytes, &error));
     CHECK(gb::read_bsp(bytes, &map, &error));
     const gb::FixtureRoom& room = fx.rooms[0];
     for (size_t i = 0; i < 3; ++i) {
@@ -77,4 +77,12 @@ TEST(rtcw_a_mark_reaches_half_its_side) {
   const float over[3] = {hall.floor[0], hall.floor[1], hall.floor[2] + 9};
   CHECK(cl::cut_rtcw_mark(hall.map, over, {0, 0, 1}, 0, 8, &cut) == 0);
   CHECK(cl::cut_rtcw_mark(hall.map, over, {0, 0, 1}, 0, 10, &cut) > 0);
+}
+
+// Another game's map keeps no normal with its faces.
+TEST(rtcw_a_mark_lies_on_a_map_of_leaves_alone) {
+  const Hall hall(gb::Family::v29);
+  gb::MarkCut cut;
+  CHECK(cl::cut_rtcw_mark(hall.map, hall.floor, {0, 0, 1}, 0, 8, &cut) > 0);
+  CHECK(std::abs(spread(cut)[0] - 16) < 0.1f);
 }
