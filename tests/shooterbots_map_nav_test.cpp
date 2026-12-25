@@ -11,6 +11,7 @@
 // ge:keywords pit-lip func_rotating wheel ladder ladder_climb_clear overhang boss2
 // ge:keywords blade_sweep blade new_plat_ride func_new_plat dissolution
 // ge:keywords sunk_step sunk_stair sinking-stair pillar e1m6 e1m3 wait-forever
+// ge:keywords push_links updraft held_under fan-shaft hangar2
 // ge:keywords clear_take_offs subway-tracks ware1 hung_bridge belt_car conveyor-belt
 // ge:skill shooterbots testing
 #include <cmath>
@@ -693,4 +694,35 @@ TEST(a_level_ring_that_jumps_back_is_a_belt_and_a_ride_is_not) {
   CHECK(told(kJumps, "0"));
   CHECK(!told("", "0"));       // rides back: a ferry
   CHECK(!told(kJumps, "96"));  // goes up: a lift
+}
+
+// hangar2's fan shaft: the draught lifts him straight up from where he steps in. Under the ceiling
+// over its south side it held him at the ceiling's edge; the way up starts from the north side.
+TEST(an_updraft_is_walked_into_from_where_no_ceiling_is_over_him) {
+  using ge::test::loop::box;
+  const sh::ModelData map = sh::build_brush_model({box({-256, -256, -16}, {256, 256, 0}),
+                                                   box({-64, -128, 150}, {64, -20, 166}),
+                                                   box({-64, 80, 380}, {64, 200, 400})});
+  const sh::ModelData draught = sh::build_brush_model({box({-12, -12, 0}, {12, 12, 400})});
+  sh::MapSpec spec;
+  spec.models = {map.model(), draught.model()};
+  sh::MoveWorld world;
+  sb::map_world(spec.models[0], world);
+  std::vector<sb::EntityBlock> blocks;
+  std::string error;
+  CHECK(sb::parse_entity_text(
+      "{\n\"classname\" \"trigger_push\"\n\"model\" \"*1\"\n\"angle\" \"-1\"\n\"speed\" \"75\"\n}",
+      blocks, error));
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, -16, 24};  // under the ceiling
+  g.nodes[1].origin = {0, 16, 24};
+  g.nodes[2].origin = {0, 120, 424};  // the ledge up there
+  const auto links = [&] { return sb::map_nav_parts::push_links(g, spec, blocks, world, {}); };
+  const std::vector<sb::NavExtraLink> up = links();
+  CHECK_MSG(up.size() == 1, std::to_string(up.size()));
+  CHECK(!up.empty() && up[0].from == 1 && up[0].to == 2);
+  g.nodes[1].origin = {0, 100, 24};  // no other place to step in: that side after all
+  const std::vector<sb::NavExtraLink> only = links();
+  CHECK(only.size() == 1 && only[0].from == 0);
 }

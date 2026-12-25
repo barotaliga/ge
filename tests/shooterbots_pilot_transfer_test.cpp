@@ -5,6 +5,7 @@
 //
 // ge:summary Tests: the hop onto a second platform he is carried past, and when it is not made
 // ge:keywords test stepping_in_step platform_pace loader crane
+// ge:keywords test brought_on foot_at_rim carried standing-jump
 // ge:keywords test pilot transfer_hop transfer moving-platform two-platforms hop-across hangar2
 // ge:skill shooterbots testing
 #include <vector>
@@ -198,4 +199,32 @@ TEST(a_platform_that_stands_a_second_is_hopped_onto_as_it_comes_to_its_stop) {
   };
   CHECK(hops(0.2f));
   CHECK(!hops(0.7f));  // gone before he is down
+}
+
+// hangar2's platform over the cellar, on its way toward the ledge with the button: he jumped from
+// its middle as it came in, and fell short. From its rim, once it has stopped or turned.
+TEST(a_standing_jump_off_a_platform_is_made_from_its_rim_once_it_stops_coming_nearer) {
+  Shaft at(1);
+  sb::Pilot& p = at.p;
+  p.route = {0, 1};
+  p.k = 0;
+  p.yaw = 0;
+  const auto jumps = [&](float x, float speed, double moved_ago) {
+    sb::Pilot q = p;
+    q.movers_seen[0].vel = {speed, 0, 0};
+    q.movers_seen[0].at_s = q.clock_s - moved_ago;
+    at.s.origin = {x, 0, 24};
+    at.s.velocity = {};
+    pp::Want w;
+    sh::Vec3f target;
+    const char* why = "";
+    const bool now = pp::approach_jump(q, at.s, at.g.nodes[0].origin, {160, 0, 24}, 0, w, target,
+                                       why, false, 14, true);
+    CHECK_MSG(now == w.jump, why);
+    return now;
+  };
+  CHECK(!jumps(0, 0, 1));     // from its middle: to the rim first
+  CHECK(!jumps(40, 120, 0));  // there, and carried on
+  CHECK(jumps(40, 120, 1));   // it stopped
+  CHECK(jumps(40, -120, 0));  // it carries him back: now
 }

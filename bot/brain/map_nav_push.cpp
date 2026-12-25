@@ -4,7 +4,7 @@
 // ge:summary The map nav's pushes: updrafts, pushes by angle, jump pads aimed at a target
 // ge:keywords push_links cut_draft_falls pad_launch trigger-push jump-pad updraft map-nav
 // ge:skill shooterbots bots
-// ge:test tests/shooters_edge_q3_bots_test.cpp
+// ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -245,9 +245,26 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
       any_middle |= o.z + 32 >= box.mins.z && o.z - 24 <= box.maxs.z;
       jump_middle |= o.z + 32 < box.mins.z && o.z + 32 + kPushJump >= box.mins.z;
     }
+    // The draught takes him straight up from where he steps into it, whatever he presses: under a
+    // ceiling's edge it holds him there (hangar2's fan shaft, walked into from its south side: half
+    // a minute at its lip). Only from where nothing is over him, when there is such a place.
+    const auto held_under = [&](sh::Vec3f o) {
+      return up && o.z < box.maxs.z &&
+             sh::player_trace(world, o, {o.x, o.y, box.maxs.z}).fraction < 1;
+    };
+    const auto steps_in = [&](sh::Vec3f o) {
+      return o.x + 16 >= box.mins.x && o.x - 16 <= box.maxs.x && o.y + 16 >= box.mins.y &&
+             o.y - 16 <= box.maxs.y && o.z + 32 >= box.mins.z && o.z - 24 <= box.maxs.z;
+    };
+    const bool any_clear = up && std::ranges::any_of(g.nodes, [&](const sb::NavNode& n) {
+                             return !n.swim && &n != &g.nodes[static_cast<size_t>(land)] &&
+                                    steps_in(n.origin) && (!any_middle || middle(n.origin)) &&
+                                    !held_under(n.origin);
+                           });
     for (size_t n = 0; n < g.nodes.size(); n++) {
       const sh::Vec3f o = g.nodes[n].origin;
       if (g.nodes[n].swim || static_cast<int32_t>(n) == land) continue;
+      if (any_clear && steps_in(o) && held_under(o)) continue;
       if (o.x + 16 < box.mins.x || o.x - 16 > box.maxs.x || o.y + 16 < box.mins.y ||
           o.y - 16 > box.maxs.y || o.z - 24 > box.maxs.z)
         continue;
