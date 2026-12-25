@@ -30,6 +30,8 @@
 // ge:test tests/shooters_edge_q2_shots_test.cpp
 #pragma once
 
+#include <cstdint>
+
 #include "shooters_edge/classic/shot_axes.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 
@@ -46,7 +48,7 @@ struct Q2Barrel {
   Q2Axes<Vec> aim;
 };
 
-enum class Q2Liquid { none, water, slime, lava };
+enum class Q2Liquid : uint8_t { none, water, slime, lava };
 
 // Where a line enters a liquid (`none`: it stays dry).
 template <class Vec>

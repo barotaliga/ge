@@ -478,7 +478,7 @@ pick-up path and the collision rules.
 | Part | The second versions today |
 | --- | --- |
 | Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`); only Return to Castle Wolfenstein's under the other games' rules, and a server or recording that tells nothing, are still worked out afterwards from the played game's events (`client/world_fx_lent.cpp`) |
-| Shots on the server | One file per pair of games: `q2/server/q2_quake_arms`, `q2/server/q2_arena_arms`, `q1/server/rules_common_q2_arms.cpp`, `rules_common_q3_arms.cpp`, `q3/server/q3_worn_arms.hpp` |
+| Shots on the server | Return to Castle Wolfenstein's weapons in the other games, and theirs in it. **The other three are done**: `q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp` and `q3/defs/q3_shots.hpp` fire them over a host each rules is (`Shots`, `Rounds` or `Lines` in the file that fires them there) |
 | Monsters | Their minds are shared for the most part; their bodies, blows and deaths are written per host (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) |
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a

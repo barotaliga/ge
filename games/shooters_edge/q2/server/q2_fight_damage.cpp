@@ -418,6 +418,18 @@ size_t missile_row(const Q2Server& s, const Q2Missile& m) {
   return fight_first_row(s) + size_t(&m - s.missiles);
 }
 
+// Which way missile `m`'s burst at `at` faces: off the wall just ahead of it, up when it went off
+// by its clock, nowhere (0) on the body it hit (`ignore`, `ignore_entity`).
+static sh::Vec3f burst_facing(const Q2Server& s, const Q2Missile& m, sh::Vec3f at, int ignore,
+                              int ignore_entity) {
+  constexpr float kAhead = 32;  // units past it its wall is looked for
+  if (ignore >= 0 || ignore_entity >= 0) return {};
+  sh::Vec3f way = m.velocity;
+  if (sh::normalize(way) <= 0) return {0, 0, 1};
+  const gc::Q2Trace t = map_trace(s, at, {}, {}, at + way * kAhead, kWorldMask);
+  return t.fraction < 1 ? t.normal : sh::Vec3f{0, 0, 1};
+}
+
 // A missile explodes at `at`: its radius damage (the one it hit directly left out), the sound and
 // the flash; the BFG's ball also strikes everything within 1000 it and its owner can both reach.
 void explode(Q2Server& s, Q2Missile& m, sh::Vec3f at, int ignore, int ignore_entity) {
@@ -425,7 +437,10 @@ void explode(Q2Server& s, Q2Missile& m, sh::Vec3f at, int ignore, int ignore_ent
   if (m.owner >= 0) monster_noise(s, m.owner, at, true);  // a player's: monsters may hear it
   const RocketBlow blow(s, m);
   sound(s, int(missile_row(s, m)), at, grenade(m.kind) ? kGrenadeBoom : kBoom);
-  if (m.kind == SqShot::plasma)  // drawn 0.02 s of its flight back
+  const std::string told = sq_lent_told(s.lent, m.owner >= 0 ? m.weapon : -1, gc::ShotEnd::burst);
+  if (!told.empty())
+    effect(s, told.c_str(), at, burst_facing(s, m, at, ignore, ignore_entity));
+  else if (m.kind == SqShot::plasma)  // drawn 0.02 s of its flight back
     effect(s, "te_plasma_explosion", at - m.velocity * 0.02f);
   else
     effect(s, m.kind == SqShot::bfg ? "te_bfg_bigexplosion" : "te_explosion", at);

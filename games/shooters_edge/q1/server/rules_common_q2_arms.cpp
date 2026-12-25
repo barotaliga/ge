@@ -223,7 +223,8 @@ struct Rounds {
     const float far = q.vlen(way);
     if (far <= 0) return {};
     const Vec3 dir = way * (1 / far);
-    for (float dry = 0; dry < far; dry += kStride) {
+    for (int stride = 0; float(stride) * kStride < far; stride++) {
+      const float dry = float(stride) * kStride;
       float low = dry, high = dry + kStride < far ? dry + kStride : far;
       gc::Q2Liquid found = liquid_at(from + dir * high);
       if (found == gc::Q2Liquid::none) continue;

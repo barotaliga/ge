@@ -134,6 +134,15 @@ void mark_flesh(Shot& shot, const gc::Q3Trace& hit, const Q3Ent& target) {
   told.s.other_entity = target.s.number;
 }
 
+// The slot a worn weapon's round came from, for the windows to know the weapon by; 0 for the game's
+// own, whose bullets are all alike.
+int32_t worn_slot(const Shot& shot) {
+  const Q3Wear* wear = shot.g.set.wear;
+  const int32_t w = shot.by.s.weapon;
+  if (wear == nullptr || w <= gc::kQ3WeaponNone || w >= gc::kQ3WeaponCount) return 0;
+  return wear->arm[static_cast<size_t>(w)] != nullptr ? w : 0;
+}
+
 // A bullet's mark where it struck (or glanced), its end snapped toward where it came from; a
 // player struck counts as a hit.
 Q3Ent& bullet_mark(Shot& shot, gc::Q3Trace& hit, sh::Vec3f from) {
@@ -144,6 +153,7 @@ Q3Ent& bullet_mark(Shot& shot, gc::Q3Trace& hit, sh::Vec3f from) {
       q3_temp_entity(shot.g, hit.end, flesh ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
   told.s.other_entity = shot.me();
   told.s.event_parm = flesh ? target.s.number : q3_dir_byte(hit.normal);
+  told.s.weapon = worn_slot(shot);
   if (target.take_damage) shot.count_hit(target);
   return target;
 }
@@ -381,12 +391,19 @@ void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray, int32
       Q3Ent& told = q3_temp_entity(g, hit.end, gc::kQ3EvBulletHitWall);
       told.s.other_entity = shot.me();
       told.s.event_parm = q3_dir_byte(hit.normal);
+      told.s.weapon = worn_slot(shot);
     }
   }
   for (int32_t n = 0; n < gc::kQ3MaxClients; ++n) {
     if (summed[n] == 0) continue;
     Q3Ent& target = g.ents[n];
     count_once(target);
+    if (q3_lent_arm(g.set.wear, shot.by.s.weapon) != nullptr) {  // nobody draws its rounds himself
+      Q3Ent& told = q3_temp_entity(g, met_at[n], gc::kQ3EvBulletHitFlesh);
+      told.s.other_entity = shot.me();
+      told.s.event_parm = n;
+      told.s.weapon = shot.by.s.weapon;
+    }
     shot.hurt(target, met_at[n], summed[n], means);
   }
 }

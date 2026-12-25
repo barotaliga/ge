@@ -47,6 +47,7 @@ struct Shots {
                                  flesh ? gc::kQ3EvBulletHitFlesh : gc::kQ3EvBulletHitWall);
     told.s.other_entity = shot.me();
     told.s.event_parm = flesh ? m.entity : q3_dir_byte(m.normal);
+    told.s.weapon = shot.by.s.weapon;
   }
   void blow(int body, const gc::Q3Trace& m, sh::Vec3f, float points) {
     Q3Ent& target = shot.g.ents[body];

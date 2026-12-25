@@ -210,6 +210,7 @@ struct Q3SceneEffect {
   bool ball = false;         // a burst with a ball of fire
   bool from_muzzle = false;  // a bullet's burst or blood: `to` is the muzzle it left
   int32_t weapon = 0;
+  int32_t slot = 0;    // a bullet's or a cut's from another game's weapon: the slot it is worn in
   int32_t owner = -1;  // the player it is of: a rail's shooter, the one blood is struck from; or -1
   int32_t number = 0;  // a player's flash: 1 arriving, 0 leaving
   int32_t born_ms = 0;  // when it began, on the scene's clock

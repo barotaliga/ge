@@ -42,6 +42,9 @@ enum class LentShot : uint8_t { blade, rounds, grenade, rocket, arc, flame };
 struct LentArm {
   std::string_view name;
   LentShot shot = LentShot::blade;
+  // Its number in its own game, by which its hits are told (told_shot.hpp); 0: they are told as the
+  // played game's own.
+  int32_t told = 0;
   std::string_view ammo = {};  // a `LentAmmo`'s name; empty: it spends none
   int32_t cost = 0;            // ammunition a shot
   float refire_s = 0;          // between shots while the trigger is held

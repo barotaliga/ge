@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_shots_test.cpp
 #pragma once
 
+#include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/q2/defs/q2_shots.hpp"
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
 
@@ -49,6 +50,7 @@ struct PlayerRounds : RoundWorld {
         weapon(held),
         mark(wall) {}
   void strike(const Line& l, sh::Vec3f dir);
+  void leave(gc::ShotEnd end, const char* own, const Line& l);
   bool through(const Line& l, sh::Vec3f dir, sh::Vec3f& from);
   void rail_end(sh::Vec3f start, const Line& l);
 };

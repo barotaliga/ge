@@ -6,6 +6,10 @@
 // ge:test tests/shooters_edge_q2_shots_test.cpp
 #include "shooters_edge/q2/server/q2_round_host.hpp"
 
+#include <string>
+
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
+
 namespace shooters_edge::server::detail::q2_fight {
 
 namespace {
@@ -23,6 +27,12 @@ const char* blood_of(const Q2Server& s, int monster) {
 }
 
 }  // namespace
+
+// What a round of `slot`'s weapon leaves: a lent one's hit by its own name, else `own`.
+void PlayerRounds::leave(gc::ShotEnd end, const char* own, const Line& l) {
+  const std::string told = sq_lent_told(s.lent, weapon, end);
+  effect(s, told.empty() ? own : told.c_str(), l.end, l.normal);
+}
 
 bool RoundWorld::liquid(sh::Vec3f at) const { return (map_contents(s, at) & kLiquids) != 0; }
 
@@ -57,7 +67,7 @@ void RoundWorld::bubbles(sh::Vec3f from, sh::Vec3f to) {
 void PlayerRounds::strike(const Line& l, sh::Vec3f dir) {
   if (l.player >= 0) {
     hurt(s, l.player, slot, dir, damage, kick, false, weapon);
-    effect(s, gc::kQ2HitBlood, l.end, l.normal);
+    leave(gc::ShotEnd::flesh, gc::kQ2HitBlood, l);
     return;
   }
   if (l.fraction >= 1 || l.sky) return;
@@ -67,7 +77,7 @@ void PlayerRounds::strike(const Line& l, sh::Vec3f dir) {
   if (!body && !harmed) monster_noise(s, slot, l.end, true);
   const char* told = body ? blood_of(s, l.mover) : harmed ? sparks : mark;
   map_damage(s, l.mover, slot, damage, dir, false, &l.end);
-  effect(s, told, l.end, l.normal);
+  leave(body ? gc::ShotEnd::flesh : gc::ShotEnd::wall, told, l);
 }
 
 bool PlayerRounds::through(const Line& l, sh::Vec3f dir, sh::Vec3f& from) {

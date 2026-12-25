@@ -98,7 +98,7 @@ std::unique_ptr<Lent> make(const Places& at, const ge::classic::LentThings& thin
     const int32_t most = box != nullptr ? box->most : 0;
     if (arm != nullptr) {
       const profiles::LentPlaces::Slot slot{arm->name, profiles::Ammo::none, !p.lies.empty()};
-      out->rows[n] = profiles::lent_detail::weapon(p.weapon, slot, *arm, 0, things.lift);
+      out->rows[n] = profiles::lent_detail::weapon(p.weapon, slot, *arm, 0, things.lift, at.items);
       // Another player's hands hold what lies on the map, or the thing itself.
       if (arm->lies.empty() && !arm->missile.empty()) out->rows[n].pickup = arm->missile;
       out->arms[n] = arm;

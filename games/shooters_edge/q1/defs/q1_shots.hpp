@@ -26,12 +26,14 @@
 // ge:test tests/shooters_edge_q1_shots_test.cpp
 #pragma once
 
+#include <cstdint>
+
 #include "shooters_edge/classic/shot_axes.hpp"
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 
 namespace ge::classic {
 
-enum class Q1Strike { axe, lightning };
+enum class Q1Strike : uint8_t { axe, lightning };
 
 // The point the axe, the nails, the rocket and the lightning leave from: 16 over the origin.
 template <class Vec>

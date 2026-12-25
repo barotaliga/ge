@@ -87,6 +87,7 @@ struct Rounds {
     Q3Ent& told = q3_temp_entity(shot.g, m.end, gc::kQ3EvBulletHitWall);
     told.s.other_entity = shot.me();
     told.s.event_parm = q3_dir_byte(m.normal);
+    told.s.weapon = shot.by.s.weapon;
   }
   bool through(const gc::Q3Trace& m, sh::Vec3f dir, sh::Vec3f& from) {
     if (m.entity >= gc::kQ3EntityWorld) return false;

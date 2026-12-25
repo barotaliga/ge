@@ -180,8 +180,38 @@ bool carried_and_loaded(A& q, float w) {
 
 }  // namespace
 
-// A hitscan line from `from` along v_forward with a spread, `reach` long, per pellet.
-void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float spread, float reach) {
+namespace {
+
+// The words of a weapon's row that name its hits (profiles/arsenal.hpp's `weapon_text`).
+constexpr float kFaceAhead = 32;  // units past a burst missile its wall is looked for
+constexpr float kToldWall = 19, kToldFlesh = 20, kToldBurst = 21;
+
+// The named effect weapon `w`'s row tells its hits of `end` by; 0: they are told as Quake's own.
+float told_by_row(A& q, float w, float end) {
+  if (w == 0 || !on(q.g(g_arsenal_by_row))) return 0;
+  const int32_t name = weapon_word(q, w, end);
+  return q.is(name, "") ? 0 : q.particleeffectnum(name);
+}
+
+// Where weapon `w`'s line ended, on a body or a wall (the trace just made).
+void line_ended(A& q, float w, float count, bool bleeds) {
+  const Vec3 at = q.gv(q.L.g.trace_endpos);
+  if (const float told = told_by_row(q, w, bleeds ? kToldFlesh : kToldWall); told > 0) {
+    q.pointparticles(told, at, q.gv(q.L.g.trace_plane_normal), 1);  // facing off what it struck
+#if defined(SE_RULES_CAMPAIGN)
+    if (!bleeds) sq_note_impact(q, q.self(), at);  // Quake II's monsters may hear where it landed
+#endif
+    return;
+  }
+  effect_impact(q, at, count, bleeds ? 1.0f : 0.0f);
+}
+
+}  // namespace
+
+// A hitscan line from `from` along v_forward with a spread, `reach` long, per pellet, of weapon
+// `w` (0: a monster's).
+void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float spread, float reach,
+                       float w) {
   const int32_t me = q.self();
   int32_t struck = q.world();
   float summed = 0;
@@ -195,7 +225,7 @@ void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float sprea
     if (q.gf(q.L.g.trace_fraction) < 1) {
       const int32_t hit = q.gi(q.L.g.trace_ent);
       if (on(q.f(hit, q.L.f.takedamage))) {
-        effect_impact(q, q.gv(q.L.g.trace_endpos), 1, 1);
+        line_ended(q, w, 1, true);
         if (!pellets_as_one_blow()) {
           q.set_i(q.gi(q.L.g.trace_ent), f_deathtype, q.s(s_shot));
           damage(q, q.gi(q.L.g.trace_ent), me, me, points);
@@ -210,7 +240,7 @@ void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float sprea
           summed = summed + points;
         }
       } else {
-        effect_impact(q, q.gv(q.L.g.trace_endpos), 1, 0);
+        line_ended(q, w, 1, false);
       }
     }
   }
@@ -218,10 +248,10 @@ void fire_pellets_from(A& q, Vec3 from, float pellets, float points, float sprea
 }
 
 // The same from the eye.
-void fire_pellets_far(A& q, float pellets, float points, float spread, float reach) {
+void fire_pellets_far(A& q, float pellets, float points, float spread, float reach, float w) {
   const int32_t me = q.self();
   fire_pellets_from(q, q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs), pellets, points, spread,
-                    reach);
+                    reach, w);
 }
 
 namespace {
@@ -239,10 +269,10 @@ void fire_blade(A& q, float w) {
     } else {
       damage(q, q.gi(q.L.g.trace_ent), me, me, weapon_number(q, w, 5));
     }
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 1);
+    line_ended(q, w, 3, true);
   } else {
     weapon_sound(q, me, w, 13);
-    effect_impact(q, q.gv(q.L.g.trace_endpos), 3, 0);
+    line_ended(q, w, 3, false);
   }
 }
 
@@ -300,6 +330,16 @@ void fire_spike(A& q, float w) {
   q.set_i(m, q.L.f.touch, q.fn(fn_spike_touch));
 }
 
+// Which way `self`'s blast at `at` faces: off the wall just ahead of it, or up when it went off by
+// its clock; nowhere (0) on a body.
+Vec3 burst_facing(A& q, Vec3 at, int32_t spare) {
+  if (spare != q.world() && on(q.f(spare, q.L.f.takedamage))) return {};
+  const Vec3 flies = q.normalize(q.v(q.self(), q.L.f.velocity));
+  if (same_vec(flies, {0, 0, 0})) return {0, 0, 1};
+  q.traceline(at, at + flies * kFaceAhead, 1, q.self());
+  return q.gf(q.L.g.trace_fraction) < 1 ? q.gv(q.L.g.trace_plane_normal) : Vec3{0, 0, 1};
+}
+
 // A missile's blast where it is: its row's splash to everything near but `spare`, its sound.
 void blast_at(A& q, int32_t spare) {
   const int32_t me = q.self();
@@ -310,7 +350,11 @@ void blast_at(A& q, int32_t spare) {
 #if defined(SE_RULES_CAMPAIGN)
   sq_note_impact(q, me, q.v(me, q.L.f.origin));  // Quake II's monsters may hear where it blew
 #endif
-  effect_explosion(q, q.v(q.self(), q.L.f.origin));
+  const Vec3 at = q.v(me, q.L.f.origin);
+  if (const float told = told_by_row(q, q.f(me, q.L.f.weapon), kToldBurst); told > 0)
+    q.pointparticles(told, at, burst_facing(q, at, spare), 1);
+  else
+    effect_explosion(q, at);
   q.remove(q.self());
 }
 
@@ -810,7 +854,7 @@ void weapon_frame(A& q) {
     const float points = weapon_number(q, w, 5);
     const float spread = weapon_number(q, w, 6);
     const float reach = weapon_number(q, w, 7);
-    fire_pellets_far(q, n, points, spread, reach);
+    fire_pellets_far(q, n, points, spread, reach, w);
   } else if (q.is(fire, "spike")) {
     fire_spike(q, w);
   } else if (q.is(fire, "grenade")) {
