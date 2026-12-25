@@ -136,6 +136,22 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
   }
 }
 
+namespace {
+
+// Quake III's own HUD draws its crosshair (q3_hud.hpp), as big and where the shared
+// crosshair_size, crosshair_x and crosshair_y say: 1 is its side of 24, the place in the field's
+// units, held inside the field.
+void crosshair_as(const ge::hud::CrosshairSettings& set, hud::Q3HudSwitches& on) {
+  const auto inside = [](double v, float most) {
+    return static_cast<int>(std::clamp(static_cast<float>(v), -most / 2, most / 2));
+  };
+  on.crosshair_size = std::clamp(static_cast<float>(set.size * 24), 1.0f, hud::kQ3FieldHeight);
+  on.crosshair_x = inside(set.offset[0], hud::kQ3FieldWidth);
+  on.crosshair_y = inside(set.offset[1], hud::kQ3FieldHeight);
+}
+
+}  // namespace
+
 Q3GameScreen::Q3GameScreen(const ClientModule& m, const ScreenSetup& setup)
     : GameScreen(m), shared_2d_(setup.shared_2d), console_(setup.console) {
   art.files = setup.files;
@@ -176,6 +192,64 @@ void Q3GameScreen::remix_reset(const RemixFiles& remix) {
   art.worn_files = remix.files.vfs.sources.empty() ? nullptr : &remix.files;
   art.pictures.clear();
   worn_names_ = {};
+  worn_art_ = {}, worn_figures_ = {}, worn_materials_ = {}, worn_keys_ = {};
+  worn_read_ = false;
+  worn_bar = {};
+  over_kept_ = {};
+  over_art_ = {};
+  if (remix.arms != nullptr && remix.arms->items == "q1" && !remix.files.vfs.sources.empty()) {
+    over_art_ = load_classic_pictures(remix.files, false).hud;
+    over_art_.finish();
+  }
+}
+
+bool Q3GameScreen::draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* rules,
+                               const SearchPath& files, const RemixFiles& remix,
+                               const hud::Status& st, bool match,
+                               const ge::hud::CrosshairSettings* crosshair, std::string_view centre,
+                               double t, int width, int height) {
+  (void)rules;
+  if (remix.files.vfs.sources.empty()) return false;
+  const bool worn = remix.worn != nullptr && remix.worn->items == module->id;
+  const bool arms = remix.arms != nullptr && remix.arms->items == module->id && st.lent.set;
+  if (!worn && !arms) return false;
+  return draw_worn(dl, remix, files, q3_worn_of(st, worn ? remix.worn : nullptr), st, match,
+                   crosshair, centre, t, width, height);
+}
+
+bool Q3GameScreen::draw_worn(ge::ui::DrawList& dl, const RemixFiles& remix, const SearchPath& files,
+                             const Q3Worn& now, const hud::Status& st, bool match,
+                             const ge::hud::CrosshairSettings* crosshair, std::string_view centre,
+                             double t, int width, int height) {
+  if (!worn_read_) {
+    worn_read_ = true;
+    worn_art_.files = &remix.files;
+    worn_materials_ = ge::classic::content::open_materials(remix.files);
+    worn_art_.materials = &worn_materials_.book;
+    if (remix.played == "q1") worn_keys_ = load_classic_pictures(files, false).hud;
+  }
+  worn_art_.cache = art.cache;
+  worn_art_.crosshair = art.crosshair;
+  worn_art_.keep_shape = on.wide;
+  worn_art_.seconds = t;
+  q3_worn_step(worn_bar, now, st, centre, t);
+  const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
+  ops.clear();
+  if (draw2d == 0) return true;
+  hud::Q3HudInput in;
+  in.on = on;
+  in.on.fps = 0;  // the window's corner counts the frames
+  in.on.status = on.status && draw2d != 1;
+  if (crosshair != nullptr)
+    crosshair_as(*crosshair, in.on);
+  else
+    in.on.crosshair = 0;
+  const bool own_figure = remix.figure != nullptr && remix.figure->player == module->id;
+  q3_worn_input(worn_bar, st, match, own_figure ? remix.figure->folder : "sarge", in);
+  hud::q3_hud_layout(in, ops);
+  if (in.on.status) q3_worn_keys(st, worn_keys_, worn_art_, ops);
+  draw_q3_hud(dl, worn_art_, ops, width, height, &worn_figures_);
+  return true;
 }
 
 bool Q3GameScreen::draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map,
@@ -369,6 +443,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     if (console_ != nullptr) console_->print(line);
   q3_things_said().clear();
   const Q3DemoView* view = q3_demo_view(ds);
+  over_up_ = false;
   if (view == nullptr) return false;
   // The server asked for the level's picture (`clientLevelShot`, after its `levelshot`): taken
   // once, and only for the server this window runs, so one elsewhere cannot write over the menus'
@@ -451,23 +526,20 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   }
   hud::Q3HudInput in;
   in.on = on;
-  // Quake III's own HUD draws its crosshair (q3_hud.hpp), as big and where the shared
-  // crosshair_size, crosshair_x and crosshair_y say: 1 is its side of 24, the place in the field's
-  // units, held inside the field.
-  if (crosshair != nullptr) {
-    in.on.crosshair_size =
-        std::clamp(static_cast<float>(crosshair->size * 24), 1.0f, hud::kQ3FieldHeight);
-    in.on.crosshair_x = static_cast<int>(std::clamp(
-        static_cast<float>(crosshair->offset[0]), -hud::kQ3FieldWidth / 2, hud::kQ3FieldWidth / 2));
-    in.on.crosshair_y =
-        static_cast<int>(std::clamp(static_cast<float>(crosshair->offset[1]),
-                                    -hud::kQ3FieldHeight / 2, hud::kQ3FieldHeight / 2));
-  }
+  if (crosshair != nullptr) crosshair_as(*crosshair, in.on);
   in.on.fps = show_fps ? fps_ : 0;
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
   hud::q3_hud_names(in);
   hud::q3_hud_fill(memory, view->player, hud::q3_hud_clock(clock_, time, t), in);
   q3_worn_names(view->scene.wear, memory.pickup_item, art, worn_names_, in);
+  // The bar of the game whose things are worn in place of this one's, where its files are here.
+  if (const server::Q3Wear* wear = view->scene.wear;
+      q3_bar_over(wear) && art.worn_files != nullptr) {
+    q3_over_step(over_kept_, *wear, view->player, memory, time, t);
+    over_ = {wear->id, &over_kept_.status, &over_art_, true};
+    over_up_ = in.on.status && !in.watching && !in.intermission;
+    q3_over_clear(*wear, in);
+  }
   q3_hud_match(ds, *view, in);
   if (lag != nullptr) q3_roster_of(ds, *view, hud::q3_roster());  // the in-game pages read it
   mates_.clear();

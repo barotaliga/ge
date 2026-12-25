@@ -189,6 +189,9 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art);
 // After `fill_hud`: every element off but the chat lines (scr_chathud), the frag feed and the
 // team overlay, for a game whose own bar draws the rest (Quake II's).
 void keep_overlays_only(Hud& hud);
+// After `fill_hud`: the status bars, counts and readouts of the player alone, for a game whose own
+// HUD draws the rest while its rules wear Quake's things.
+void keep_bars_only(Hud& hud);
 
 // `viewsize` steps the bars away as Quake did: at 100 or under every element shows; at
 // 110 the classic look drops its inventory bar (the status bar alone); at 120 every look drops its

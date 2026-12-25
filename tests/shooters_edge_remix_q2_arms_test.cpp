@@ -206,6 +206,30 @@ TEST(q2_shotgun_fires_at_its_own_period_on_the_classic_rules) {
   CHECK(listed(qc->effect_names, gc::kQ2HitPellet));        // its pellets' puffs by Quake II's name
 }
 
+// A click held for one frame only fires a ready shotgun every time, wherever in the hand's tenth of
+// a second it falls, and fires it in that same frame.
+TEST(a_click_shorter_than_the_hands_step_fires_the_q2_shotgun) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 120; i++) cl::listen_frame(l, {});
+  shooters_edge::server::QcServer* qc = shooters_edge::server::qc_of(*l.rules);
+  sh::MoveCmd still;
+  l.impulse = 2;
+  for (int i = 0; i < 120; i++) cl::listen_frame(l, still);
+  sh::MoveCmd click;
+  click.buttons = sh::kButtonAttack;
+  const int shells = qc->world_fields.ammo[0];
+  for (int k = 0; k < 9; k++) {
+    const float had = field(l, shells);
+    cl::listen_frame(l, click);
+    CHECK_MSG(field(l, shells) == had - 1, "click " + std::to_string(k));
+    // Past the shot's 1.2 s, and one frame more each time: the next click falls elsewhere.
+    const double until = l.server->sv.time + 1.35;
+    while (l.server->sv.time < until) cl::listen_frame(l, still);
+    for (int i = 0; i < k; i++) cl::listen_frame(l, still);
+  }
+}
+
 // The rail lying at the start is taken as the beam slot, and fires as Quake II's: once in 1.6 s.
 TEST(q2_railgun_fires_at_its_own_period_on_the_classic_rules) {
   cl::Listen l;

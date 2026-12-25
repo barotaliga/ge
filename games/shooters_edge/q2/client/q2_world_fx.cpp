@@ -96,14 +96,14 @@ bool q2_classic_blast(FxState& s, int code, const sh::Vec3f& at, const double p[
     case 17:
     case 18:
     case 28:  // The Reckoning's plasma explosion: explosion1's
-      if (!no_specks) fx::q2_blast_specks(p, 0xe0, s.seed++, s.palette, &out.births);
+      if (!no_specks) fx::q2_blast_specks(p, 0xe0, s.seed++, second_shades(s), &out.births);
       q2_model_fx(s, code, at, {0, 0, 1}, t);
       return true;
     case 20:  // the BFG ball's burst: its sprite and green light, no specks
       q2_model_fx(s, code, at, {0, 0, 1}, t);
       return true;
     case 21:  // its big burst: specks alone
-      fx::q2_blast_specks(p, 0xd0, s.seed++, s.palette, &out.births);
+      fx::q2_blast_specks(p, 0xd0, s.seed++, second_shades(s), &out.births);
       return true;
     case 35:  // Ground Zero's plain, big and speckless explosions: the ball and its light alone
     case 53:
@@ -111,7 +111,7 @@ bool q2_classic_blast(FxState& s, int code, const sh::Vec3f& at, const double p[
       q2_model_fx(s, code, at, {0, 0, 1}, t);
       return true;
     case 47:  // the disruptor's burst: black specks and a darkening light
-      if (!no_specks) fx::q2_tracker_burst(p, s.seed++, s.palette, &out.births);
+      if (!no_specks) fx::q2_tracker_burst(p, s.seed++, second_shades(s), &out.births);
       q2_model_fx(s, code, at, {0, 0, 1}, t);
       return true;
     case 51:  // the A-M bomb's blast: a sphere of specks growing for a second (q2_sustains)
@@ -221,20 +221,21 @@ bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxF
   switch (code) {
     case 30:  // a green blaster's hit and a flechette's: specks, the flare and its light
     case 55:
-      fx::q2_blaster_specks(p, way, s.seed++, s.palette, &out.births, code == 30 ? 0xd0 : 0x6f);
+      fx::q2_blaster_specks(p, way, s.seed++, second_shades(s), &out.births,
+                            code == 30 ? 0xd0 : 0x6f);
       q2_model_fx(s, code, e.at, e.way, t);
       break;
     case 42:  // more blood: 250 red specks off the face
-      fx::q2_specks(p, way, 250, 0xe8, 32, true, s.seed++, s.palette, &out.births);
+      fx::q2_specks(p, way, 250, 0xe8, 32, true, s.seed++, second_shades(s), &out.births);
       break;
     case 46:  // electric sparks: 40 blue specks off the face
-      fx::q2_specks(p, way, 40, 0x75, 32, true, s.seed++, s.palette, &out.births);
+      fx::q2_specks(p, way, 40, 0x75, 32, true, s.seed++, second_shades(s), &out.births);
       break;
     case 43:    // the heat beam's sparks and steam: thrown along the face at 60 units/s, half the
     case 44: {  // fall
       const double jet[3] = {way[0] * 60, way[1] * 60, way[2] * 60};
-      fx::q2_steam(p, jet, code == 43 ? 50 : 20, code == 43 ? 0x08 : 0xe0, 40, s.seed++, s.palette,
-                   &out.births);
+      fx::q2_steam(p, jet, code == 43 ? 50 : 20, code == 43 ? 0x08 : 0xe0, 40, s.seed++,
+                   second_shades(s), &out.births);
       break;
     }
     default:
@@ -251,8 +252,8 @@ void q2_laser(FxState& s, const Effect& e, double t, bool arc) {
   z.born = t;
   const size_t index = 0xd0 + (s.seed++ % 4);
   for (int k = 0; k < 3; ++k)
-    z.rgb[k] = 3 * index + 2 < s.palette.size()
-                   ? static_cast<float>(s.palette[3 * index + size_t(k)]) / 255.0f
+    z.rgb[k] = 3 * index + 2 < second_shades(s).size()
+                   ? static_cast<float>(second_shades(s)[3 * index + size_t(k)]) / 255.0f
                : k == 1 ? 1.0f
                         : 0.0f;
   if (q2_fx(s).lasers.size() < 256)
@@ -406,12 +407,12 @@ void q2_draw_held(FxState& s, int first, const PlayerState& me, int me_entity, d
     double p[3];
     put_point(from, p);
     if (h.monster) {  // a monster's: a shell of specks at its gun
-      fx::q2_monster_beam_shell(p, s.seed++, s.palette, &out.births);
+      fx::q2_monster_beam_shell(p, s.seed++, second_shades(s), &out.births);
     } else if (own) {  // the player's own: rings sliding along it at 96 units a second
       const sh::ViewAxes ax = sh::angle_vectors(me.v_angle);
       const double way[3] = {u.x, u.y, u.z}, right[3] = {ax.right.x, ax.right.y, ax.right.z},
                    up[3] = {ax.up.x, ax.up.y, ax.up.z};
-      fx::q2_heat_rings(p, way, right, up, len, std::fmod(t * 96, 32.0), s.seed++, s.palette,
+      fx::q2_heat_rings(p, way, right, up, len, std::fmod(t * 96, 32.0), s.seed++, second_shades(s),
                         &out.births);
     }
   }
@@ -432,29 +433,29 @@ void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, doub
     return;
   }
   if (n == "sq_power_splash") {
-    fx::q2_power_splash(p, e.way.x, s.seed++, s.palette, &out.births);
+    fx::q2_power_splash(p, e.way.x, s.seed++, second_shades(s), &out.births);
     return;
   }
   if (n == "sq_boss_teleport")
-    fx::q2_boss_teleport(p, s.seed++, s.palette, &out.births);
+    fx::q2_boss_teleport(p, s.seed++, second_shades(s), &out.births);
   else if (n == "sq_teleport" && !dust)
-    fx::q2_teleport_burst(p, s.seed++, s.palette, &out.births);
+    fx::q2_teleport_burst(p, s.seed++, second_shades(s), &out.births);
   else if (n == "sq_item_back")
-    fx::q2_item_back(p, s.seed++, s.palette, &out.births);
+    fx::q2_item_back(p, s.seed++, second_shades(s), &out.births);
   else if (n == "sq_fountain")
-    fx::q2_fountain(p, s.seed++, s.palette, &out.births);
+    fx::q2_fountain(p, s.seed++, second_shades(s), &out.births);
   else if (n == "sq_laser_sparks" || n == "sq_splash") {
     const double off_face[3] = {e.way.x, e.way.y, e.way.z};
     const bool splash = n == "sq_splash";
     // A round into water throws up no drops in the modern look: the surface rings (shot_extras).
     // A map's own splashes ask for more of them, and stay.
     if (splash && s.on.hits && e.count <= kQ2ShotSplash && e.colour == kQ2WaterColour) return;
-    fx::q2_specks(p, off_face, e.count, e.colour, splash ? 32 : 8, splash, s.seed++, s.palette,
-                  &out.births);
+    fx::q2_specks(p, off_face, e.count, e.colour, splash ? 32 : 8, splash, s.seed++,
+                  second_shades(s), &out.births);
   } else if (n == "sq_welding" || n == "sq_tunnel_sparks") {
     const double off_face[3] = {e.way.x, e.way.y, e.way.z};
     const bool rising = n == "sq_tunnel_sparks";
-    fx::q2_specks(p, off_face, e.count, e.colour, 8, false, s.seed++, s.palette, &out.births,
+    fx::q2_specks(p, off_face, e.count, e.colour, 8, false, s.seed++, second_shades(s), &out.births,
                   rising ? -80 : 80);
     if (!rising)  // the welder's light, yellow-white, for the frame it is thrown in
       out.lights.push_back(fx::q2_point_light(p, 100 + double(s.seed++ % 75), 1, 1, 0.3));
@@ -462,19 +463,19 @@ void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, doub
     const bool smoke = n == "sq_smoke";
     const double jet[3] = {smoke ? 0.0 : e.way.x, smoke ? 0.0 : e.way.y, smoke ? 20.0 : e.way.z};
     fx::q2_steam(p, jet, smoke ? 20 : e.count, smoke ? 0 : e.colour, smoke ? 0 : 40, s.seed++,
-                 s.palette, &out.births);
+                 second_shades(s), &out.births);
   } else if (n == "sq_blue_hit") {
     const double way[3] = {e.way.x, e.way.y, e.way.z};
-    fx::q2_blue_hit(p, way, s.seed++, s.palette, &out.births);
+    fx::q2_blue_hit(p, way, s.seed++, second_shades(s), &out.births);
   } else if (n == "sq_widow_splash") {
-    fx::q2_widow_splash(p, s.seed++, s.palette, &out.births);
+    fx::q2_widow_splash(p, s.seed++, second_shades(s), &out.births);
   } else if (n == "sq_flashlight") {
     out.lights.push_back(fx::q2_point_light(p, 400, 1, 1, 1));
   } else if (n == "sq_logout")
-    fx::q2_player_flash(p, fx::kSqLogout, s.seed++, s.palette, &out.births);
+    fx::q2_player_flash(p, fx::kSqLogout, s.seed++, second_shades(s), &out.births);
   else if ((n == "sq_login" || n == "sq_respawn") && !dust)
-    fx::q2_player_flash(p, n == "sq_login" ? fx::kSqLogin : fx::kSqRespawn, s.seed++, s.palette,
-                        &out.births);
+    fx::q2_player_flash(p, n == "sq_login" ? fx::kSqLogin : fx::kSqRespawn, s.seed++,
+                        second_shades(s), &out.births);
   // The flash's light, for the one frame it is thrown in.
   if (n == "sq_login" || n == "sq_logout" || n == "sq_respawn") {
     const fx::Q2Arrival kind = n == "sq_login"    ? fx::kSqLogin
@@ -487,12 +488,12 @@ void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, doub
 void q2_sustains(FxState& s, double t, FxFrame& out) {
   std::erase_if(q2_fx(s).nukes, [&](const Q2FxState::Nuke& n) { return t - n.born > kQ2NukeS; });
   for (const Q2FxState::Nuke& n : q2_fx(s).nukes)
-    fx::q2_nuke_blast(n.at, std::clamp((t - n.born) / kQ2NukeS, 0.0, 1.0), s.seed++, s.palette,
-                      &out.births);
+    fx::q2_nuke_blast(n.at, std::clamp((t - n.born) / kQ2NukeS, 0.0, 1.0), s.seed++,
+                      second_shades(s), &out.births);
   std::erase_if(s.beam_outs, [&](const FxState::BeamOut& b) { return t - b.born > kSqBeamOutS; });
   for (const FxState::BeamOut& b : s.beam_outs)
-    fx::q2_beam_out(b.at, std::clamp((t - b.born) / kSqBeamOutS, 0.0, 1.0), s.seed++, s.palette,
-                    &out.births);
+    fx::q2_beam_out(b.at, std::clamp((t - b.born) / kSqBeamOutS, 0.0, 1.0), s.seed++,
+                    second_shades(s), &out.births);
 }
 
 bool q2_named_trail(const FxScene& /*l*/, FxState& s, const Effect& e, const double from[3],
@@ -501,7 +502,7 @@ bool q2_named_trail(const FxScene& /*l*/, FxState& s, const Effect& e, const dou
     const bool second = e.name == "sq_bubbles2";
     if (s.on.trails && !second) return true;  // the round's own line bubbles there (r_trails)
     if (!s.on.bubbles) {
-      fx::q2_bubbles(from, to, second, s.seed++, s.palette, &out.births);
+      fx::q2_bubbles(from, to, second, s.seed++, second_shades(s), &out.births);
       return true;
     }
     // The engine's bubbles, one sprite each where the classic's specks would rise.
@@ -512,7 +513,7 @@ bool q2_named_trail(const FxScene& /*l*/, FxState& s, const Effect& e, const dou
     return true;
   }
   if (e.name == "sq_force_wall") {
-    fx::q2_force_wall(from, to, e.colour, s.seed++, s.palette, &out.births);
+    fx::q2_force_wall(from, to, e.colour, s.seed++, second_shades(s), &out.births);
     return true;
   }
   return false;
@@ -532,7 +533,7 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
   if (k == K::none) return;
   if (k == K::trap) {  // its glow 32 units over it, a light flickering each frame
     const double up[3] = {to[0], to[1] + 32 * ge::brush::kUnitM, to[2]};
-    fx::q2_trap(up, s.seed++, s.palette, &out.births);
+    fx::q2_trap(up, s.seed++, second_shades(s), &out.births);
     out.lights.push_back(fx::q2_point_light(up, 100 + double(s.seed++ % 100), 1, 0.8, 0.1));
     return;
   }
@@ -542,12 +543,12 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
     return;
   }
   if (k == K::tracker_shell) {  // a black shell round it, a darkening light
-    fx::q2_tracker_shell(to, 40, s.seed++, s.palette, &out.births);
+    fx::q2_tracker_shell(to, 40, s.seed++, second_shades(s), &out.births);
     out.lights.push_back(fx::q2_point_light(to, 155, -1, -1, -1));
     return;
   }
   if (k == K::tracker) {  // two black strands and a darkening light
-    if (moved) fx::q2_tracker_trail(from, to, s.seed++, s.palette, &out.births);
+    if (moved) fx::q2_tracker_trail(from, to, s.seed++, second_shades(s), &out.births);
     out.lights.push_back(fx::q2_point_light(to, 200, -1, -1, -1));
     return;
   }
@@ -557,10 +558,10 @@ void q2_mark_fx(FxState& s, const Missile& m, bool moved, const double from[3], 
                           k == K::flag1   ? 242
                           : k == K::flag2 ? 115
                                           : 220,
-                          s.seed++, s.palette, &out.births);
+                          s.seed++, second_shades(s), &out.births);
     else if (k == K::ion) {
       int side = 1;
-      fx::q2_ion_trail(from, to, side, s.seed++, s.palette, &out.births);
+      fx::q2_ion_trail(from, to, side, s.seed++, second_shades(s), &out.births);
     }
   }
   const double r = k == K::ion ? 100 : k == K::blue ? 200 : k == K::plasma ? 130 : 225;

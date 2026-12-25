@@ -54,11 +54,11 @@ class ListenHearing {
   // as (classic remix's `cr_sounds`, remix.hpp's `heard_game`; "" each as the server names it), and
   // `theirs` the sources of `files` that game owns (DemoSounds::hear_as).
   void frame(Listen& l, const SearchPath& files, float dt, std::string_view heard = {},
-             size_t theirs = 0);
+             size_t theirs = 0, size_t things = 0);
   // The same under classic remix `r` (the game heard and where, the played game's `own` files
   // while it is off), and its announcer (`cr_announcer`) on `voice` from the match's standing.
   void frame(Listen& l, const RemixFiles& r, const SearchPath& own, float dt, VoiceSpeaker& voice) {
-    frame(l, r.heard_from(own), dt, r.heard, r.heard_theirs());
+    frame(l, r.heard_from(own), dt, r.heard, r.heard_theirs(), r.heard_things());
     voice.frame(r, listen_voice_standing(l));
   }
   // Every sound stopped (the game ended, or another took the window).
