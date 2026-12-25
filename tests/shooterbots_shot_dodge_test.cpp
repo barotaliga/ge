@@ -1,7 +1,8 @@
 // The step off a shot's line (bot/brain/shot_dodge.hpp): a rocket coming at him in his view is
 // watched a moment, then he steps across its course to the side he is on already, and holds the
-// step until it has gone by. One that misses him, one behind his back and one behind a wall move
-// nobody. A grenade come to rest within its blast of him is run from until its fuse is out.
+// step until it has gone by; on his way somewhere he goes on as near that way as clears it. One
+// that misses him, one behind his back and one behind a wall move nobody. A grenade come to rest
+// within its blast of him is run from until its fuse is out.
 //
 // ge:summary Tests the sidestep off a shot in view: when, to which side, and when not
 // ge:keywords test shot_dodge shot_pass sidestep incoming rocket projectile
@@ -61,14 +62,15 @@ struct Floor {
     f->bot.senses.set.view_height = 22;
   }
   // A shot from `from` at `speed` along `course`, `seconds` of it; his keys at the last command.
-  sh::MoveCmd fly(sh::Vec3f from, sh::Vec3f course, double seconds, int model = 1) {
+  sh::MoveCmd fly(sh::Vec3f from, sh::Vec3f course, double seconds, int model = 1,
+                  sh::MoveCmd keys = {}) {
     sh::MoveCmd cmd;
     sh::WorldEntity& w = view->world.entities[static_cast<size_t>(shot)];
     w.free = false;
     w.modelindex = model;
     for (int i = 0; i * kFrame_s < seconds; i++) {
       w.origin = from + course * static_cast<float>(i * kFrame_s);
-      cmd = {};
+      cmd = keys;
       sb::shot_dodge(*f, sb::BotView(*view), 1, 5 + i * kFrame_s, cmd);
     }
     return cmd;
@@ -99,6 +101,24 @@ TEST(a_rocket_in_view_is_stepped_out_of_after_a_moment_to_the_side_he_is_on) {
   {
     Floor h;
     CHECK(h.fly({700, -10, 40}, {-600, 0, 0}, 0.5).side < 0);
+  }
+}
+
+TEST(on_his_way_he_steps_out_of_it_the_way_he_goes) {
+  sh::MoveCmd left;
+  left.side = -400;
+  {
+    Floor h;  // its line passes to his left: he is on his way over it, and clear in time
+    const sh::MoveCmd cmd = h.fly({700, 10, 40}, {-600, 0, 0}, 0.5, 1, left);
+    CHECK_MSG(cmd.side < 0 && h.f->stats.shots_dodged == 1, "side " + std::to_string(cmd.side));
+  }
+  {
+    Floor h;  // straight at it: aside, not back
+    sh::MoveCmd on;
+    on.forward = 400;
+    const sh::MoveCmd cmd = h.fly({700, 10, 40}, {-600, 0, 0}, 0.5, 1, on);
+    CHECK_MSG(cmd.side != 0 && cmd.forward >= 0,
+              "side " + std::to_string(cmd.side) + " forward " + std::to_string(cmd.forward));
   }
 }
 

@@ -68,6 +68,8 @@ struct RtcwWornLook {
   bool glows = false;  // `missile` is a picture that faces the eye
   bool smokes = false;
   bool hums_held = false;
+  bool steady = false;            // lit for as long as it is fired, not shot by shot
+  float reach = 200;              // its light's, units
   std::array<float, 3> light{};   // its shot's
   std::array<float, 3> shines{};  // its missile's; none at 0
 };

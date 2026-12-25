@@ -5,7 +5,9 @@
 // ge:summary The nav graph's jumps over harm re-proven past the target and slower, priced or cut
 // ge:keywords nav harden jump overshoot harm lava slime nav_harden_jumps moving-platform stop
 // ge:skill shooterbots bots
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <span>
 
 #include "core/math.hpp"
@@ -40,6 +42,24 @@ void floor_near(const NavGraph& g, Vec3f p, float far, F&& each) {
   }
 }
 
+// A landing is on a lip when this far to one side of it (across the flight, or straight on) there
+// is no floor within a step: he comes down a few units off where he aimed, and off the lip he goes
+// on down into what lies under it (e3m3's lava room: the stair's very edge was the target, and
+// every run ended in the lava beside it). It costs `kLipRisk` times the jump's own risk more, so
+// the middle of the same stair is taken where there is one, and the lip where there is not.
+constexpr float kLipAside = 10;  // units
+constexpr float kLipRisk = 2;
+
+bool lip_landing(const MoveWorld& world, Vec3f to, Vec3f dir) {
+  const auto falls = [&](float along, float side) {
+    const Vec3f p{to.x + dir.x * along + dir.y * side, to.y + dir.y * along - dir.x * side,
+                  to.z + kStepHeight};
+    const HullTrace t = player_trace(world, p, {p.x, p.y, to.z - kStepHeight});
+    return !t.startsolid && t.fraction >= 1;
+  };
+  return falls(0, kLipAside) || falls(0, -kLipAside) || falls(kLipAside, 0);
+}
+
 }  // namespace
 
 NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& move, NavGraph& g,
@@ -47,11 +67,12 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
                                  float beside, float overshoot, std::span<const NavMover> movers) {
   NavHardenCounts out;
   if (harm.size() != g.nodes.size()) return out;
-  // Whether a harm node stands in a grid column under the line from `a` to `b`, below both.
+  // The worst harm node (0 none) in a grid column under the line from `a` to `b`, below both.
   const auto over_harm = [&](Vec3f a, Vec3f b) {
     const float len = across(a, b);
     const int steps = static_cast<int>(len / (g.set.spacing * 0.5f)) + 1;
     const float low = (a.z < b.z ? a.z : b.z) - kStepHeight;
+    uint8_t worst = 0;
     for (int i = 1; i < steps; i++) {
       const Vec3f p = a + (b - a) * (static_cast<float>(i) / static_cast<float>(steps));
       const auto ci = static_cast<int32_t>((p.x - g.lo.x) / g.set.spacing);
@@ -61,22 +82,22 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
           static_cast<size_t>(ci) * static_cast<size_t>(g.rows) + static_cast<size_t>(cj);
       for (int32_t k = 0; k < g.col_n[c]; k++) {
         const int32_t n = g.col_first[c] + k;
-        if (harm[static_cast<size_t>(n)] && g.nodes[static_cast<size_t>(n)].origin.z < low)
-          return true;
+        if (g.nodes[static_cast<size_t>(n)].origin.z < low)
+          worst = std::max(worst, harm[static_cast<size_t>(n)]);
       }
     }
-    return false;
+    return worst;
   };
-  // Whether a harm node lower than `p` stands within `beside` across of it (a landing at an edge
-  // over it: the momentum carries a jumper on past where the proof stood still).
+  // The worst harm node lower than `p` that stands within `beside` across of it (a landing at an
+  // edge over it: the momentum carries a jumper on past where the proof stood still).
   const auto harm_beside = [&](Vec3f p) {
-    bool found = false;
+    uint8_t worst = 0;
     floor_near(g, p, beside, [&](int32_t m) {
       const Vec3f o = g.nodes[static_cast<size_t>(m)].origin;
-      found = found ||
-              (harm[static_cast<size_t>(m)] && o.z < p.z - kStepHeight && across(o, p) <= beside);
+      if (o.z < p.z - kStepHeight && across(o, p) <= beside)
+        worst = std::max(worst, harm[static_cast<size_t>(m)]);
     });
-    return found;
+    return worst;
   };
   std::vector<NavLink> links;
   links.reserve(g.links.size());
@@ -88,7 +109,9 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
       // An updraft's ride is the push's, not the jump's: nothing to overshoot.
       const bool leap = (l.kind == NavKind::jump && !l.updraft) || nav_blast(l.kind);
       const Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
-      if (leap && (over_harm(n.origin, to) || harm_beside(to))) {
+      const uint8_t under = leap ? over_harm(n.origin, to) : uint8_t{0};
+      l.deadly = under >= kNavDeadly;
+      if (leap && (under > 0 || harm_beside(to) > 0)) {
         out.over++;
         // Off a moving platform: flown with it where it stops (boss1's ferries to the buttons'
         // ledges over lava: flown without it, every jump off one fell in).
@@ -128,6 +151,7 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
           }
         }
         l.time_s += risk_s;
+        if (lip_landing(world, to, dir)) l.time_s += kLipRisk * risk_s;
       }
       links.push_back(l);
     }

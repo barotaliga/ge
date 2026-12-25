@@ -1,8 +1,9 @@
 // A SHOT SEEN COMING IS STEPPED OUT OF (`shotdodge`): a rocket, a grenade, a monster's bolt in his
 // view whose course passes near where he will be is watched for a moment, a person's reaction, and
-// then the side key takes him off its line until it has gone by. The side is the one he is on
-// already, the other when a wall or a drop stands there. Before it he walked through every shot
-// that was not part of his fight's own weaving (e1m7: Chthon's fire took 40 to 65 a ball).
+// then the keys take him off its line until it has gone by: onward, as near the way he was going as
+// gets him clear in time, else square off it on the side he is on already, the other when a wall or
+// a drop stands there. Before it he walked through every shot that was not part of his fight's own
+// weaving (e1m7: Chthon's fire took 40 to 65 a ball).
 //
 // What he knows of a shot is what a client sees: its model, and its places one after another, off
 // which its course is worked out. One behind his back or behind a wall is not known.

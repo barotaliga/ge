@@ -11,10 +11,16 @@
 #pragma once
 
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 
 namespace shooters_edge::client {
 
 // False for an effect of another name.
 bool rtcw_worn_effect(const FxHit& h, FxState& s, double t, FxFrame& out);
+
+// The fire and the cases of a worn weapon, as its own game's module or the shared tables say.
+LentFire rtcw_worn_lent_fire(const RtcwWornLook& look);
+// The cases by the number a worn weapon's shot was told with (rtcw_shared_fx.hpp), or this game's.
+const Ejection* rtcw_any_flash_case(int flash, bool monster);
 
 }  // namespace shooters_edge::client

@@ -464,7 +464,8 @@ struct SeenShot {
   double from_t = 0;                   // the place its course is worked out from, when
   ge::shooter::Vec3f from, at, course;
   float room = 0;        // it hurts within this, units
-  int side = 0;          // the side of its line he steps to (0 not chosen)
+  bool aside = false;    // he is stepping out of its way,
+  float way = 0;         // this way, degrees
   bool stepped = false;  // counted
   bool own = false;      // he threw it: known of from the throw, in view or not
 };

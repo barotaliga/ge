@@ -36,6 +36,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_signs.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_worn_fx.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_worn_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
@@ -205,6 +206,7 @@ class RtcwThings final : public WorldThings {
   // What another game's weapon worn over `told`'s looks like; null: it holds its own.
   const RtcwWornThing* worn_of(const RtcwSceneFigure& told) const;
   void add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies, const RtcwSceneModel& told);
+  void add_item_caster(uint32_t first, int32_t entity);
   void add_own_item(const ThingsFrame& f, const RtcwWornModel& ours, const RtcwSceneModel& told);
   void add_missile(const ThingsFrame& f, const RtcwWornThing& worn, const RtcwSceneModel& told);
   RtcwWornLineAsk& ask_line(const RtcwSceneFigure& told, const RtcwWornThing& worn,
@@ -695,7 +697,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (fire != nullptr && !told.own && (shot || fire->steady) && (told.flags & kFiring) != 0) {
     float at[3];
     for (size_t i = 0; i < 3; ++i) at[i] = told.origin[i] + posed.muzzle[i];
-    add_light(at, fire->light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
+    add_light(at, fire->light, fire->reach + static_cast<float>(ge::core::int_in(dice_, 0, 31)));
   }
 }
 
@@ -937,7 +939,15 @@ void RtcwThings::add_own_item(const ThingsFrame& f, const RtcwWornModel& ours,
   at.frame = at.before = 0;
   at.axes = told.upright;
   const auto lit = item_light_.find(told.entity);
+  const auto first = static_cast<uint32_t>(list_.size());
   place_model(f, ours, at, lit != item_light_.end() ? lit->second : 0.0f);
+  add_item_caster(first, told.entity);
+}
+
+// A borrowed item throws a shadow under the moving lights, as it does in its own game.
+void RtcwThings::add_item_caster(uint32_t first, int32_t entity) {
+  const uint32_t count = static_cast<uint32_t>(list_.size()) - first;
+  if (count > 0) casters_.push_back({first, count, -1, entity});
 }
 
 // Another game's item where one of this game's lies: it turns and hangs as in its own game, and is
@@ -957,7 +967,9 @@ void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
     colour[0] = colour[1] = colour[2] = lit;
   }
   const auto found = item_light_.find(told.entity);
+  const auto first = static_cast<uint32_t>(list_.size());
   place_model(f, lies, at, found != item_light_.end() ? found->second : 1.0f, -1, colour);
+  add_item_caster(first, told.entity);
 }
 
 // What another game's weapon sent; one that shines is as bright as its picture.
@@ -1000,6 +1012,7 @@ void RtcwThings::lend_lines(const RtcwScene& scene) {
   };
   const auto self = std::ranges::find_if(scene.figures, [](const auto& who) { return who.own; });
   std::erase_if(lines_.asked, [&](const RtcwWornLineAsk& ask) {
+    if (effects_.shared.arcs && ask.look->line == RtcwWornLine::kBeam) return true;
     const std::array<float, 3> end = rtcw_worn_line_end(ask, scene.bodies, sweep);
     const ge::shooter::Vec3f way =
         ge::shooter::angle_vectors({ask.angles[0], ask.angles[1], ask.angles[2]}).forward;
@@ -1034,6 +1047,9 @@ ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
   if (lent.meshes.empty()) return {own, lights_, casters_, {}, {}, casts, kCastBatch};
   placed_.assign(own.begin(), own.end());
   placed_.insert(placed_.end(), lent.meshes.begin(), lent.meshes.end());
+  // What it started now counts from its own clock; the frame's materials run on another.
+  for (ba::PlacedMesh& mesh : std::span(placed_).subspan(own.size()))
+    if (mesh.clock_from != 0) mesh.clock_from += lender_.behind();
   for (ThingsCaster c : lent.casters) {
     c.first += static_cast<decltype(c.first)>(own.size());
     casters_.push_back(c);
@@ -1044,9 +1060,11 @@ ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
 // The beams and streaks of the frame, to the first wall or body each meets.
 void RtcwThings::step_lines(const RtcwScene& scene) {
   lend_lines(scene);
-  // Quake II's rail is thrown with its other shots' marks (rtcw_worn_fx.hpp).
-  std::erase_if(lines_.asked, [&scene](const RtcwWornLineAsk& ask) {
-    return ask.look->line == RtcwWornLine::kRail && rtcw_worn_end(scene.worn, *ask.look) != nullptr;
+  // Quake II's rail is thrown with its other shots' marks (rtcw_worn_fx.hpp), and in the modern
+  // look Quake's lightning too.
+  std::erase_if(lines_.asked, [&](const RtcwWornLineAsk& ask) {
+    return (ask.look->line == RtcwWornLine::kRail || effects_.shared.arcs) &&
+           rtcw_worn_end(scene.worn, *ask.look) != nullptr;
   });
   rtcw_lay_guest_lines(lines_, scene.guest_lines, scene.time_ms);
   step_rtcw_worn_lines(lines_, scene.bodies, scene.time_ms, dice_,
@@ -1362,12 +1380,15 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
   // cases: here is only what this game's rules send from its muzzle.
   const bool ours = self != scene.figures.end() && worn == nullptr && own_.armed() &&
                     rtcw_own_held(release_, self->weapon) >= 0;
-  const bool burns =
-      !ours && worn == nullptr && effects_.shared.muzzles && rtcw_shared_muzzle(told.weapon);
+  const RtcwShared& shared = effects_.shared;
+  const bool arcs = worn != nullptr && shared.arcs && worn->look->line == RtcwWornLine::kBeam;
+  const int32_t fire = worn == nullptr ? told.weapon : rtcw_worn_fire(*worn->look);
+  const bool burns = worn != nullptr ? fire >= 0 && (shared.lent_fires || arcs)
+                                     : !ours && shared.muzzles && rtcw_shared_muzzle(fire);
   RtcwHeldTold stepped = told;
   const bool lent = worn != nullptr && lender_.hold(told, *worn->look, scene.time_ms);
   stepped.shown = told.shown && !ours && !lent;
-  const bool drawn = hand_.step(stepped, f, scene.time_ms, worn) ||
+  const bool drawn = hand_.step(stepped, f, scene.time_ms, worn, burns) ||
                      (ours && told.shown && f.fx != nullptr && f.fx->hand_tip_drawn);
   if (self == scene.figures.end() || self->dead || told.weapon <= 0 || self->weapon <= 0 ||
       static_cast<size_t>(self->weapon) >= weapons_.size())
@@ -1398,10 +1419,19 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
     line.firing = told.firing;
     line.shot_ms = since < 0 ? -1 : told.shot_at_ms;
   }
+  const bool flashes =
+      told.firing && (gun.steady || !ours) && (gun.steady || (since >= 0 && since < kFlashMs));
+  if (lent && flashes) {  // its muzzle is the lender's to place: about where a gun is held
+    constexpr float kAhead = 30, kUnder = 6;
+    const ge::shooter::Vec3f ahead = ge::shooter::angle_vectors({angles[0], angles[1], 0}).forward;
+    const float at[3] = {f.eye->eye[0] + ahead.x * kAhead, f.eye->eye[1] + ahead.y * kAhead,
+                         f.eye->eye[2] + ahead.z * kAhead - kUnder};
+    add_light(at, gun.light, gun.reach + static_cast<float>(ge::core::int_in(dice_, 0, 31)));
+  }
   if (!drawn) return;
   if (burns) {
     own_muzzle_.held = true;
-    own_muzzle_.weapon = told.weapon;
+    own_muzzle_.weapon = fire;
     own_muzzle_.shot = told.shot_at_ms;
     own_muzzle_.fired_ms = since;
     std::ranges::copy(muzzle.origin, std::begin(own_muzzle_.at));
@@ -1418,8 +1448,8 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
                           .muzzle = at,
                           .shot_ms = since < 0 ? -1 : told.shot_at_ms,
                           .hot_ms = motions_[self->entity].hot_ms});
-  if (told.firing && (gun.steady || !ours) && (gun.steady || (since >= 0 && since < kFlashMs)))
-    add_light(mouth.at, gun.light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
+  if (flashes)
+    add_light(mouth.at, gun.light, gun.reach + static_cast<float>(ge::core::int_in(dice_, 0, 31)));
   const g3::FigureAxes looks = g3::figure_axes(angles);
   if (gun.burns && (told.firing || !ours))  // ours has a wick with a small flame of its own
     air_.nozzles.push_back({.entity = self->entity,
@@ -1613,6 +1643,15 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (const RtcwSceneModel& told : scene->models)
     if (told.guest_shot == 0 && lender_.take(told)) lent_models_.insert(told.entity);
   const ThingsDrawn& lent = lender_.draw(f, scene->time_ms);
+  if (const ThingsMuzzle muzzle = lender_.muzzle(); muzzle.held && !classic) {
+    // The same place, its fire by this game's list of them.
+    own_muzzle_ = muzzle;
+    own_muzzle_.weapon = 0;
+    for (const RtcwSceneFigure& who : scene->figures)
+      if (const RtcwWornThing* worn = who.own ? worn_of(who) : nullptr; worn != nullptr)
+        own_muzzle_.weapon =
+            std::max(0, rtcw_worn_fire(*worn->look, rtcw_worn_lent_fire(*worn->look).fire));
+  }
   for (const ba::MovingLight& l : lent.lights)
     if (lights_.size() < ba::kMostMovingLights) lights_.push_back(l);
   list_.lights = lights_;
@@ -1632,13 +1671,14 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     place_model(f, *model, where);
   }
   list_.casts = false;
+  constexpr float kBoltShine = 8;  // a bolt is its own light: all of its picture's colours
   for (const RtcwWornPiece& p : lines_.pieces) {
     const auto of = std::ranges::find(worn_.all(), p.look, &RtcwWornThing::look);
     if (of == worn_.all().end()) continue;
     RtcwSceneModel where;
     std::ranges::copy(p.at, std::begin(where.origin));
     where.axes = p.axes;
-    place_model(f, of->piece, where, 1);
+    place_model(f, of->piece, where, kBoltShine);
   }
   for (const RtcwLeftModel& m : left_.standing())
     place_model(f, *m.model, m.at, 1, m.model->look.rows[0][0], m.colour);

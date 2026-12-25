@@ -46,7 +46,7 @@ const FxModule rtcw_fx_module = [] {
   row.lend_things = &make_rtcw_lent_things;
   row.lent_fire = &rtcw_lent_fire;
   row.shots_enhanced_only = true;  // the classic look's are its own drawing's
-  row.flash_case = &rtcw_flash_case;
+  row.flash_case = &rtcw_any_flash_case;
   row.gibs_its_dead = true;
   row.body_sounds = {.thud = "sound/player/land1.wav",
                      .wet = "sound/working/bullethitflesh1.wav",
@@ -74,8 +74,10 @@ RtcwShared rtcw_shared_fx(const ge::classic::look::Picture* picture, bool classi
           .hits = on.hits,
           .holes = on.hits && on.decals,
           .blood = on.blood,
-          .shells = on.shells && !lent,
-          .muzzles = on.muzzles && !lent};
+          .shells = on.shells,
+          .muzzles = on.muzzles && !lent,
+          .lent_fires = on.muzzles && lent,
+          .arcs = on.beams};
 }
 
 }  // namespace shooters_edge::client
