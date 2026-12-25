@@ -561,6 +561,7 @@ struct Pilot {
   float best = 0, best_s = 0;  // the nearest the target has been and when (the stuck check)
   float wait_s = 0;            // waiting at a mover this long
   Vec3f wait_at{};             // where the mover waited for stood when the wait began
+  float open_still_s = 0;      // an open door waited for: how long it has stood still, s
   // The platform the next link boards as last seen: which, where, the way it last moved (one
   // step's) and how long it has stood (`watch_platform`).
   int32_t plat_seen = -1;
@@ -674,6 +675,13 @@ struct Pilot {
   // (`under_plat`) A ridden mover on its way within reach of him at the last command
   // (pilot_movers.hpp `over_him`): his own keys step clear, and no one else's run him under it.
   bool crushing = false;
+  // Which way the floor he stands on slides away over a pit, units/s (e4m3's, that goes as he steps
+  // onto it), zero otherwise: he runs on to where the way leads, at no lip's pace and with no look
+  // at its edges, borne along with it (`slid_with`).
+  ge::shooter::Vec3f floor_goes{};
+  bool floor_slides() const {
+    return floor_goes.x * floor_goes.x + floor_goes.y * floor_goes.y > 20 * 20;
+  }
   bool hop_across = false;       // in the air off one platform for another beside it (transfer_hop)
   double hop_across_s = -1e9;    // when he pressed jump for it
   double carried_wait_s = -1e9;  // when he last waited on his own platform for another

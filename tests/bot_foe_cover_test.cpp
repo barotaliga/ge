@@ -101,6 +101,18 @@ TEST(he_stays_behind_it_for_as_long_as_that_monsters_fire_lasts) {
   CHECK(!h.cover(12.8, cmd));
 }
 
+TEST(with_the_axe_alone_he_goes_on_where_his_way_leads) {
+  Hall h(true);
+  h.f->range_fall = true;
+  h.f->bot.pilot.pilot.mode = sb::PilotMode::walk;
+  sh::MoveCmd cmd;
+  cmd.forward = 320;
+  CHECK(!h.cover(10, cmd) && cmd.forward == 320);  // no post kept, his guns empty
+  h.frame(kArmsUp);
+  h.cover(10.1, cmd);
+  CHECK(h.cover(10.4, cmd) && h.f->stats.ducked == 1);  // out of its lightning all the same
+}
+
 TEST(in_the_open_there_is_nothing_to_duck_behind) {
   Hall h(false);
   sh::MoveCmd cmd;

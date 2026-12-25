@@ -550,6 +550,14 @@ TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
   CHECK(!over(sb::nav_route(g, ledge, low, search)));
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 1);
   CHECK(over(sb::nav_route(g, ledge, low, search)));
+  // And it costs what any jump over harm does, and is known for one.
+  int leaps = 0;
+  for (const sb::NavLink& l : g.links)
+    if (l.deadly) {
+      leaps++;
+      CHECK(l.kind == sb::NavKind::jump && l.time_s > sb::NavSettings{}.harm_jump_s);
+    }
+  CHECK(leaps == 1);
   // Once it is a link the others would save nothing.
   CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 0);
 }

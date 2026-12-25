@@ -398,7 +398,8 @@ constexpr float kTakeOffOver = 56;  // nearer over the box than this, he stands 
 int64_t clear_take_offs(const NavGraph& g, const std::vector<HurtBox>& boxes,
                         std::vector<uint8_t>& harm);
 // (`hurtgate`) Whether `b` is a killing trigger something takes away (a named `trigger_hurt` of
-// `kHurtKills` or more, on from the start, that a `killtarget` in `blocks` names): boss1's fields
+// `kHurtKills` or more, or one a killing `target_laser` shares its name with, on from the start,
+// that a `killtarget` in `blocks` names): boss1's fields
 // in front of the two wall buttons the exit counts, each removed by the floor plate across the
 // floor. Or turns off: one with flag 2 that a `target` names (ware1's train tracks, dead once the
 // power cube is taken, and the way on lies across them). The nav keeps its ways (no harm, no cut);
@@ -497,6 +498,10 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
 // (`NavSettings::squeeze`), so a narrow way out of a room does not seal a bot in it, and so do
 // its slots (`NavSettings::pockets`); its walks along a beam over a deep fall are lips
 // (`NavSettings::beams`), and a gap narrower than the grid is hopped (`NavSettings::hops`).
+// A jump over lava is taken only where walking round takes much longer (`kCampaignHarmJump_s`): he
+// has one life and the whole map's time, and a miss is the end of him (e1m7's rune's island, left
+// by a jump over the lava with its steps down to the ledge at his back).
+inline constexpr float kCampaignHarmJump_s = 8;
 inline ge::shooterbots::NavSettings campaign_nav_settings() {
   ge::shooterbots::NavSettings set;
   set.squeeze = true;
@@ -505,6 +510,7 @@ inline ge::shooterbots::NavSettings campaign_nav_settings() {
   set.hops = true;
   set.one_leap = true;
   set.lift_leaps = true;
+  set.harm_jump_s = kCampaignHarmJump_s;
   return set;
 }
 // Quake II's campaign keeps the plain grid: the squeeze nodes were measured on Quake's packs
@@ -515,6 +521,7 @@ inline ge::shooterbots::NavSettings q2_campaign_nav_settings() {
   set.pockets = true;  // its slots keep their nodes: boss2's escape pods are the way out
   // fact1's lift rises free in its hall, a jump short of the ledge that leads to the ladder up.
   set.lift_leaps = true;
+  set.harm_jump_s = kCampaignHarmJump_s;
   return set;
 }
 // Quake II's move as the nav and the pilot read it: its top speed (300) and friction (6) (its

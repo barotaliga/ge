@@ -1052,6 +1052,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // Nor one he does not come back from: no secret is worth the rest of the unit (city3's
       // island in the cellar's lava, out of the upper palace to look and there for good).
       if (st.kind == WayKind::secret && !me_trapped && trapped_in(st.node)) continue;
+      if (st.kind == WayKind::secret && way_leaps_harm(w, g, st.node)) continue;
       const double c = w.search.cost(st.node);
       if (pick < 0 || c < best) {
         pick = static_cast<int>(k);
@@ -1152,7 +1153,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       // that took it with monsters left rode him out of base2 on his way back through it.
       if (st.done || st.ever || t < st.left_until || st.node < 0 || !reach(st.node) || no_key(st) ||
           st.drains || st.dooms || (!me_trapped && trapped_in(st.node)) || carries(st) ||
-          held_step(st))
+          held_step(st) || (st.kind == WayKind::secret && way_leaps_harm(w, g, st.node)))
         return -1;
       for (const int c : st.covers)
         if (!locked_moved(w, s, static_cast<size_t>(c))) return -1;
@@ -1449,6 +1450,7 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // Nothing in hand that hits it from where he would stand, nor any such gun or ammunition in
   // reach: left for a while and the rest of the map done first (a gate over a gap: he stood there
   // with an empty shotgun, swinging the axe at it).
+  if (to_shoot && arm < 0) way_axe_place(w, f, g, stats_now, w.steps[static_cast<size_t>(w.step)]);
   if (to_shoot && arm < 0 &&
       (gone_by_then || way_out_of_shot(f, stats_now, w.steps[static_cast<size_t>(w.step)]))) {
     w.steps[static_cast<size_t>(w.step)].left_until = t + kWayRetry_s;

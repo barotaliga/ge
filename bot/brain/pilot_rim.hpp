@@ -118,6 +118,10 @@ bool drop_by_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S
 // key at e3m2's pit, a lava moat under its lip, and he stood there for six minutes.
 bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
 
+// ON A FLOOR THAT SLIDES AWAY (`Pilot::floor_goes`): `target` moved the way it goes, so he goes
+// along with it to the wall it slides into, its last part to leave him. Held to the middle of the
+// way he had it pulled from under him one side first (e4m3's, two thirds across).
+Vec3f slid_with(const Pilot& p, Vec3f at, Vec3f target);
 // Where the step into a hop `dir` over a pit starts: at its foot `S`, or as far behind it as the
 // lip is too near for the step and the hand on the jump key, where the floor goes on (ware1's hop
 // down to its rail, begun 12 units from the lip: off it before the key was down).
