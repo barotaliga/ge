@@ -246,7 +246,7 @@ struct Q3Client {
   bool worn_left_barrel = false;
   int32_t worn_run = 0, worn_run_time = 0;
   int32_t worn_ball_at = 0;
-  int32_t lent_cut_at = 0;  // the command time a lent blade's cut lands (0: none swung)
+  int32_t lent_cut_at = 0;  // the command time a worn blade's cut lands (0: none swung)
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
   // Team Arena: the persistent power held (its item entity; -1: none), and the ammo regen's

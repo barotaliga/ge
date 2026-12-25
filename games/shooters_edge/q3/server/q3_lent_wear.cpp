@@ -204,9 +204,9 @@ void q3_lent_turn(Q3Game& g, Q3Ent& e) {
   Q3Client& c = g.client_of(e);
   if (c.lent_cut_at == 0 || c.ps.command_time < c.lent_cut_at) return;
   c.lent_cut_at = 0;
-  const LentArm* arm = q3_lent_arm(g.set.wear, gc::kQ3Gauntlet);
-  if (arm == nullptr || e.health <= 0) return;
-  q3_worn_cut_lands(g, e, *g.set.wear->arm[gc::kQ3Gauntlet]);
+  const Q3Wear* wear = g.set.wear;
+  if (wear == nullptr || wear->arm[gc::kQ3Gauntlet] == nullptr || e.health <= 0) return;
+  q3_worn_cut_lands(g, e, *wear->arm[gc::kQ3Gauntlet]);
 }
 
 void q3_lent_frame(Q3Game& g) {

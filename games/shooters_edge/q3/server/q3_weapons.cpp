@@ -96,6 +96,18 @@ Q3Ent& launch_worn(Shot& shot, int32_t look, const gc::Q3Trajectory& path, gc::Q
   return m;
 }
 
+void worn_discharge(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
+  int32_t& cells = shot.c.ps.ammo[weapon];
+  const int32_t let_go = cells + shot.c.worn_spent;
+  cells = 0;
+  q3_radius_damage(shot.g, {.origin = gc::q3_vec(shot.by.s.pos.base),
+                            .damage = static_cast<float>(shot.hurts(
+                                static_cast<int32_t>(row.splash * static_cast<float>(let_go)))),
+                            .attacker = shot.me(),
+                            .means = gc::q3_arm(weapon).means,
+                            .hits = shot.hits});
+}
+
 }  // namespace detail::q3_shot
 
 namespace {
@@ -318,8 +330,7 @@ struct Spray {
   int32_t knock = -1;
   bool one_blow = true;
 };
-[[maybe_unused]] void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray,
-                                   int32_t means) {
+void worn_pellets(Shot& shot, const sh::ViewAxes& aim, const Spray& spray, int32_t means) {
   Q3Game& g = shot.g;
   int32_t summed[gc::kQ3MaxClients] = {};
   sh::Vec3f met_at[gc::kQ3MaxClients];
@@ -384,20 +395,6 @@ void worn_beam(Shot& shot, const profiles::WeaponRow& row, int32_t means) {
     mark(shot.g, middle, gc::kQ3EvMissileMiss);
 }
 
-// A beam fired with the firer's head under water lets every cell go at once round him: the row's
-// discharge a cell, reaching and falling off by the worn set, the firer in it too.
-void worn_discharge(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
-  int32_t& cells = shot.c.ps.ammo[weapon];
-  const int32_t let_go = cells + shot.c.worn_spent;
-  cells = 0;
-  q3_radius_damage(shot.g, {.origin = gc::q3_vec(shot.by.s.pos.base),
-                            .damage = static_cast<float>(shot.hurts(
-                                static_cast<int32_t>(row.splash * static_cast<float>(let_go)))),
-                            .attacker = shot.me(),
-                            .means = gc::q3_arm(weapon).means,
-                            .hits = shot.hits});
-}
-
 // A weapon whose row says all of its shot (ours, `Q3Wear::by_row`): a missile leaves as the slot's
 // own does, at the row's speed, and a grenade of ours comes off a wall as this game's.
 void fire_by_row(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
@@ -445,83 +442,17 @@ void fire_by_row(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
 }
 
 void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
-  using profiles::Fire;
-  Q3Game& g = shot.g;
-  const int32_t means = gc::q3_arm(weapon).means;
   // A shot that takes two rounds fired on the last one is the lighter weapon's.
   const bool whole = !(row.cost > 1 && shot.c.worn_spent == 1);
-  (void)g;
-  (void)whole;  // read only by the other games' weapons this build holds
-  switch (row.fire) {
-    case Fire::melee:
-      return worn_cut(shot, row, means);
-#if SE_REMIX_Q1_Q3
-    case Fire::pellets: {
-      const bool super = whole && row.count > gc::kQ1ShotgunPellets;
-      return worn_pellets(shot, shot.aim,
-                          {.count = super ? gc::kQ1SuperPellets : gc::kQ1ShotgunPellets,
-                           .across = super ? gc::kQ1SuperAcross : gc::kQ1ShotgunAcross,
-                           .up = super ? gc::kQ1SuperUp : gc::kQ1ShotgunUp,
-                           .reach = gc::kQ1PelletReach,
-                           .each = shot.hurts(static_cast<int32_t>(gc::kQ1PelletDamage))},
-                          means);
-    }
-    case Fire::spike: {
-      const bool heavy = whole && row.damage > gc::kQ1SpikeDamage;
-      sh::Vec3f from = shot.muzzle;
-      if (!heavy) {  // the nailgun's barrels, right then left
-        from = sh::mad(from, shot.c.worn_left_barrel ? -gc::kQ1NailSide : gc::kQ1NailSide,
-                       shot.aim.right);
-        shot.c.worn_left_barrel = !shot.c.worn_left_barrel;
-      }
-      gc::Q3Missile nail{};
-      nail.damage = static_cast<int32_t>(heavy ? gc::kQ1SuperSpikeDamage : gc::kQ1SpikeDamage);
-      nail.life_ms = static_cast<int32_t>(gc::kQ1SpikeLife * 1000);
-      launch_worn(shot, weapon, flight(shot, from, shot.aim.forward * gc::kQ1SpikeSpeed, false),
-                  nail);
-      return;
-    }
-    case Fire::grenade: {
-      // Thrown up as well as ahead, scattered a little unless the aim is level.
-      sh::Vec3f rate = shot.aim.forward * gc::kQ1GrenadeSpeed;
-      if (shot.c.ps.view_angles[0] != 0) {
-        const float aside = g.rand.spread() * gc::kQ1GrenadeScatter;
-        const float over = g.rand.spread() * gc::kQ1GrenadeScatter;
-        rate =
-            sh::mad(sh::mad(rate, gc::kQ1GrenadeLift + over, shot.aim.up), aside, shot.aim.right);
-      } else {
-        rate.z = gc::kQ1GrenadeLift;
-      }
-      gc::Q3Missile grenade{};
-      grenade.blast = static_cast<int32_t>(gc::kQ1GrenadeSplash);
-      grenade.radius = grenade.blast + kQ3WornQ1BlastReach;
-      grenade.life_ms = static_cast<int32_t>(gc::kQ1GrenadeFuse * 1000);
-      grenade.bounces = true;
-      launch_worn(shot, weapon, flight(shot, shot.muzzle, rate, true), grenade).other_bounce =
-          &shot.g.set.wear->bounce;
-      return;
-    }
-    case Fire::rocket: {
-      gc::Q3Missile rocket{};
-      rocket.damage =
-          static_cast<int32_t>(gc::kQ1RocketHit + g.rand.unit() * gc::kQ1RocketHitExtra);
-      rocket.blast = static_cast<int32_t>(gc::kQ1RocketSplash);
-      rocket.radius = rocket.blast + kQ3WornQ1BlastReach;
-      rocket.life_ms = static_cast<int32_t>(gc::kQ1RocketLife * 1000);
-      launch_worn(shot, weapon,
-                  flight(shot, shot.muzzle, shot.aim.forward * gc::kQ1RocketSpeed, false), rocket);
-      return;
-    }
-#endif
-    case Fire::beam:
-      if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
-      return worn_beam(shot, row, means);
-    default:
 #if SE_REMIX_Q2_Q3
-      if (profiles::fire_is_q2(row.fire)) fire_worn_q2(shot, row, weapon, whole);
+  if (profiles::fire_is_q2(row.fire)) return fire_worn_q2(shot, row, weapon, whole);
 #endif
-      return;
-  }
+#if SE_REMIX_Q1_Q3
+  return fire_worn_q1(shot, row, weapon, whole);
+#endif
+  (void)shot;
+  (void)weapon;
+  (void)whole;  // read only by the other games' weapons this build holds
 }
 
 }  // namespace
@@ -672,6 +603,9 @@ void q3_worn_cut_lands(Q3Game& g, Q3Ent& e, const profiles::WeaponRow& row) {
   const Q3LagScope lag(g, e);
   Shot shot = take_aim(g, e);
   shot.hits = g.set.wear->hits;
+#if SE_REMIX_Q1_Q3
+  if (!g.set.wear->by_row) return cut_worn_q1(shot);
+#endif
   worn_cut(shot, row, gc::q3_arm(gc::kQ3Gauntlet).means);
 }
 

@@ -2,7 +2,8 @@
 // along what axes from where, at what strength, tested by whose hit set; a missile of another
 // game's weapon sent on its way.
 //
-// ge:summary Quake III Arena's shot in hand: aim, muzzle, damage power, hit set, a worn missile's launch
+// ge:summary Quake III Arena's shot in hand: aim, muzzle, damage power, hit set, a worn missile's
+// ge:summary launch
 // ge:keywords q3-shot take_aim launch_worn flight reward_rail count_hit worn-shots
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
@@ -64,6 +65,15 @@ gc::Q3Trajectory flight(const Shot& shot, sh::Vec3f from, sh::Vec3f rate, bool f
 // (the slot's, or the plasma ball for a slot that throws nothing), and flies, lands and bursts by
 // the worn set.
 Q3Ent& launch_worn(Shot& shot, int32_t look, const gc::Q3Trajectory& path, gc::Q3Missile row);
+
+// A beam fired with the firer's head under water lets every cell go at once round him: the row's
+// discharge a cell, reaching and falling off by the worn set, the firer in it too.
+void worn_discharge(Shot& shot, const profiles::WeaponRow& row, int32_t weapon);
+
+// QUAKE'S WEAPONS (q3_worn_q1_shots.cpp): `row`'s shot, `whole` false when its last round alone
+// fires; and the axe's cut, a fifth of a second after its swing.
+void fire_worn_q1(Shot& shot, const profiles::WeaponRow& row, int32_t weapon, bool whole);
+void cut_worn_q1(Shot& shot);
 
 // QUAKE II'S WEAPONS (q3_worn_q2_shots.cpp): `row`'s shot, `whole` false when its last round alone
 // fires; and what the player's clock still owes of one (the chaingun's burst, the BFG's ball).

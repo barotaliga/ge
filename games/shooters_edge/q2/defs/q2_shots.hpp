@@ -30,14 +30,13 @@
 // ge:test tests/shooters_edge_q2_shots_test.cpp
 #pragma once
 
+#include "shooters_edge/classic/shot_axes.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 
 namespace ge::classic {
 
 template <class Vec>
-struct Q2Axes {
-  Vec forward, right, up;
-};
+using Q2Axes = ShotAxes<Vec>;
 
 // Where a shot starts and how it is aimed. `reach_from` is where the shooter's body is: a wall or
 // a body between it and the muzzle takes the round.
