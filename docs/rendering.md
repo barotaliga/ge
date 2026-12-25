@@ -2428,7 +2428,15 @@ hides it: the light that lies in the air before it.
   `drift`). A material reads those two at its own distance and works the law out itself, so no
   slice shows. One slice more is the sky's: a ray that has been under the sky and then
   crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
-  rooms it passes over. The fog lies thick on the horizon and thin overhead.
+  rooms it passes over.
+- **Over the sky** (the gather's last slice): the fog lies `overhead_m` (28) deep over the eye, thinner
+  with the height, and the sky is seen through as much of it as a ray crosses on its way up: all of
+  it at the horizon, where the far walls are lost too, 28 m of it overhead. So walls and sky fade
+  into the same light with no edge between them, a thicker fog hides more sky, and in clear air the
+  sky is clear. `FlatFog::sky`, the share a level asks for, is the least it gets. Level files ask for none
+  or little of it, which is why the sky once stood sharp behind a level full of fog. In the open the
+  fog gives back all of the sky's light in the tint's hue (`FogAir::sky_tint`), as bright as the sky is
+  shown: with less, the fog before a bright sky dimmed it instead of veiling it.
 - **Over a frame** (`kits/brush/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
   own sky and its glows are played over the finished frame, and read the same volume. A sky the
   engine draws in its place has the fog on it already, so nothing is laid behind it.
