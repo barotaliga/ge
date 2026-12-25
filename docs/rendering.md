@@ -1738,7 +1738,7 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   or sky it knows, no thread or memory for the work, a browser without threads. That is one status
   line, never an error; with no cache folder the light is worked out again at every load.
 - **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
-  lamps alone decide (`r_living_mood` 0) at `r_living_bright` 2. In 38 and 46 maps they learn it from
+  lamps alone decide (`r_living_mood` 0) at `r_living_bright` 1.2. In 38 and 46 maps they learn it from
   the painted light (`Spec::learn` 0.03), with a mood of 1, at 3 in 38 maps and at 2.6 in 46
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
@@ -1750,8 +1750,8 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
 - **Under a sky of ours a classic map has no lamp for its sky** (`living_lamps` with a dome): the
   lamps hung under its sky faces, a 46 map's sun and its sky's panels go, and `stage_bsp_living`
   hands the field the drawn sky every frame (`sky_on_map`). How much light it gives is
-  `LivingLook::sky`, 120 over the family's `bright`, and level ground gets at most a fifth of that:
-  one sky lights a yard alike in every game, and dm3's yard is about as light as its lamps had it. A sky of
+  `LivingLook::sky`, about 120 over `bright` in the later families and 60 in a version 29 map, and
+  level ground gets at most a fifth of that: dm3's yard dims with its rooms. A sky of
   one strong colour (q3dm1's red, q2dm1's fire) gives 35 per cent of its light as grey, as an eye
   under it takes a part of its colour for white, and its strongest channel gives no more than a grey
   sky's of its luminance would. Where a map keeps its mood the lightmap may brighten what the sky

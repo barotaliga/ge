@@ -91,6 +91,9 @@ struct NavBridge {
   // whose nodes stand on it where it lies turned (`solid`), however it slopes. Shut across the
   // links through it at rest as any turning door is.
   bool ramp = false;
+  // A DRAWBRIDGE: a turning bridge too thick to be a plate, which starts turned up and comes down
+  // for a moment. Open to him only once it lies: met at the edge it comes down on, it swings back.
+  bool lies = false;
   // A LIT BRIDGE: a wall its name switches on that starts off (`func_togglewall`, starting off),
   // a plate across a gap (hip1m2's force bridge over the flooded hall, lit by the button up the
   // lift from the tunnel). Its nodes stand where the map drew it, shut while it is not solid.
@@ -270,6 +273,8 @@ struct MapNav {
     int32_t ent = -1;
     bool drawn_up = false;
     std::vector<int32_t> nodes;
+    float sinks = 0;  // a pool that burns, `nodes` its bed's: how far down it goes when let out
+    NavBox box;       // and where it stands until then: harm, for the lip guard and a landing
   };
   std::vector<Flood> floods;
   int64_t brink_links = 0;  // walks and drops along a lip over lava or slime (`nav_mark_harm`)

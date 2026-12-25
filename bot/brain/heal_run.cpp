@@ -8,6 +8,7 @@
 
 #include <cmath>
 
+#include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/way_parts.hpp"
 
 namespace ge::shooterbots {
@@ -17,6 +18,7 @@ using way_parts::dist;
 namespace {
 
 constexpr float kWeak = 50, kDying = 30;            // health and armour under this
+constexpr float kLowHealth = 35;                    // health alone under this is weak
 constexpr double kWeakRun_s = 6, kDyingRun_s = 10;  // and the run he makes for a box then
 constexpr double kKnown_s = 3;                      // a foe seen this lately stands where he was
 constexpr float kAtTheBox = 120;                    // a foe this near the box has it, units
@@ -42,13 +44,14 @@ bool foe_in_the_way(const Fighter& f, const ItemSpot& box, ge::shooter::Vec3f at
   return false;
 }
 
-bool there(const BotView& s, const ItemSpot& it) {
-  if (!it.present || it.node < 0 || it.ent < 0 || it.ent >= s.sv.num_edicts) return false;
-  const ge::shooter::Edict& d = s.sv.edicts[static_cast<size_t>(it.ent)];
-  return !d.free && d.modelindex > 0 && d.solid != ge::shooter::kSolidNot;
-}
-
 }  // namespace
+
+float heal_strength(const Stats& st) {
+  constexpr float kMostShare = 0.9f;
+  const float share = std::fmin(std::fmax(st.armortype, 0.f), kMostShare);
+  const float bears = std::fmin(st.health / (1 - share), st.health + st.armor);
+  return st.health < kLowHealth ? std::fmin(bears, kWeak - 1) : bears;
+}
 
 double heal_run_most_s(float strong) {
   return strong < kDying ? kDyingRun_s : strong < kWeak ? kWeakRun_s : 0;
@@ -62,12 +65,13 @@ int32_t heal_run(Fighter& f, const BotView& s, float strong, ge::shooter::Vec3f 
   double best = most;
   for (size_t i = 0; i < f.items.size(); i++) {
     const ItemSpot& it = f.items[i];
-    if ((it.kind != ItemKind::health && it.kind != ItemKind::mega) || !there(s, it) ||
-        !f.reach.reached(it.node) || foe_in_the_way(f, it, at, t))
+    if ((it.kind != ItemKind::health && it.kind != ItemKind::mega) ||
+        !fighter_parts::item_lies(s, it) || !f.reach.reached(it.node) ||
+        foe_in_the_way(f, it, at, t))
       continue;
     // The one he is on his way to is kept unless another is clearly nearer.
     const double run = f.reach.cost(it.node) * (static_cast<int32_t>(i) == was ? 0.6 : 1);
-    if (run >= best) continue;
+    if (run >= most * fighter_parts::health_part(it) || run >= best) continue;
     best = run;
     f.heal_item = static_cast<int32_t>(i);
   }

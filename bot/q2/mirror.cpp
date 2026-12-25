@@ -108,6 +108,10 @@ void put(Q2ClientMirror& m, int e, const dc::DemoEntity& d) {
   x.size = x.maxs - x.mins;
   x.absmin = x.origin + x.mins;
   x.absmax = x.origin + x.maxs;
+  // A laser's beam, which he sees and keeps out of (bot/brain/beams.hpp).
+  sh::WorldEntity& row = m.s.world.entities[static_cast<size_t>(e)];
+  row.render_fx = d.render_fx;
+  row.beam_end = d.beam_end;
   if (e >= sv.num_edicts) sv.num_edicts = e + 1;
 }
 

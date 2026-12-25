@@ -55,12 +55,14 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // trigger on it (model 3) is stepped in.
 // With `hung` it is a bridge across the pit on four posts, let down for a time by its name.
 // With `plate` it is drawn lying across the pit, and starts turned up.
+// With `thick` it is that bridge 72 thick, let down for `wait` seconds.
 // With `put_up` it is a slab across it that is not there until named, with `block` one as wide that
 // stands on the pit's floor.
-enum class Door : uint8_t { wall, ramp, trap, hung, plate, put_up, block };
+enum class Door : uint8_t { wall, ramp, trap, hung, plate, put_up, block, thick };
 std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
   const bool ramp = door == Door::ramp, trap = door == Door::trap;
-  const bool hung = door == Door::hung, plate = door == Door::plate;
+  const bool hung = door == Door::hung, thick = door == Door::thick;
+  const bool plate = door == Door::plate || thick;
   const bool block = door == Door::block, put_up = door == Door::put_up || block;
   br::BrushWorld w;
   w.models.resize(trap ? 4 : 3);
@@ -88,7 +90,7 @@ std::shared_ptr<const br::Map> pit(float width, Door door, const char* wait) {
     w.entities.push_back(
         entity({{"classname", "trigger_multiple"}, {"model", "*3"}, {"target", "down"}}));
   } else if (plate) {
-    w.models[1].push_back(box(0, -width / 2, -8, 376, width / 2, 8));
+    w.models[1].push_back(box(0, -width / 2, thick ? -64.0f : -8.0f, 376, width / 2, 8));
   } else if (put_up) {
     const float top = block ? -128.0f : 0.0f, under = block ? -200.0f : -72.0f;
     w.models[1].push_back(box(0, -width / 2, under, 384, width / 2, top));
@@ -269,6 +271,15 @@ TEST(a_ramp_that_swings_for_good_is_walked_where_it_ends) {
   const Built b(96, Door::ramp, "-1");
   CHECK_MSG(b.ramp() != nullptr && b.nav->rest_ramps.empty(),
             "a ramp turned for good is kept where it rested before");
+}
+
+// fact1's over the lava, 68 thick: no plate to the nav, so no floor, and he stood at its button.
+TEST(a_thick_bridge_let_down_for_a_moment_is_open_once_it_lies) {
+  const Built b(96, Door::thick, "3");
+  const sb::NavBridge* ramp = b.ramp();
+  CHECK_MSG(ramp != nullptr && ramp->lies && !ramp->nodes.empty(), "no floor on the bridge");
+  const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
+  CHECK_MSG(east >= 0 && b.nav->main.reached(east), "the floor past the bridge is not reached");
 }
 
 // bunk1's fans: harm was marked round the map's middle, where their models are drawn, and the floor

@@ -134,8 +134,6 @@ constexpr double kShortHold_s = 3;  // a short goal is given up after this
 constexpr double kSwimTurn = 180;
 constexpr double kSwimAbout = 360;
 constexpr float kSwimBand = 20;
-// The finger clicks while the view is within this many times the trigger's tolerance of him.
-constexpr float kClickWide = 2.5f;
 // A view set for a shot (a button, a doorway) is fired at once the hand is this near it, degrees.
 constexpr float kHandThere = 3;
 
@@ -1003,7 +1001,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool weak = f.mode == FightMode::retreat
                         ? strong < std::fmin(below + (kStrongAgain - kRetreatBelow), 100.f)
                         : strong < below;
-  const int32_t run_for = c ? sb::heal_run(f, s, strong, self.origin, t) : (f.heal_item = -1);
+  const int32_t run_for =
+      c ? sb::heal_run(f, s, sb::heal_strength(st), self.origin, t) : (f.heal_item = -1);
   // (A campaign's run is that one alone: turning for an item farther off was half his retreats.)
   const int32_t heal_at = run_for >= 0 || !c || !weak || f.range_fall
                               ? run_for
@@ -1473,6 +1472,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   f.bot.intercepts = leads ? 3 : 1;
   f.bot.target_arc = leads;
   f.bot.aim_dz = held ? held->aim_dz : 0;
+  f.bot.aim_up = sb::foe_middle(f, s);
+  f.bot.climb = sb::gun_climb(f, held, st, t);
   // A rocket near at hand is aimed at his middle for the direct blow; farther off at his feet,
   // where the blast reaches him whichever way he steps.
   if (held && held->bit == f.arsenal->launcher) {
@@ -1810,15 +1811,17 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     const float off = view_off(f.bot, cmd);
     bool fire = !reacting && d <= held->range && off <= tol;
     // The finger clicks while the view is roughly on him (sweeping onto him), not only on him.
-    bool click = !reacting && d <= held->range && off <= tol * kClickWide;
+    const float wide = click_wide(*held, d, slack, tol);
+    bool click = !reacting && d <= held->range && off <= wide;
     f.stats.trigger_checks++;
     f.stats.trigger_far += d > held->range;
     f.stats.trigger_off += d <= held->range && off > tol;
-    finger_why = reacting                 ? FingerWhy::reacting
-                 : d > held->range        ? FingerWhy::far
-                 : off > tol * kClickWide ? FingerWhy::off
-                                          : FingerWhy::rhythm;
+    finger_why = reacting          ? FingerWhy::reacting
+                 : d > held->range ? FingerWhy::far
+                 : off > wide      ? FingerWhy::off
+                                   : FingerWhy::rhythm;
     if (fire && (mate_in_line(f, s, eye, at_of(c->seen)) ||
+                 burst_on_line(f, s, me, t, eye, at_of(c->seen)) ||
                  (held->blast && mate_near(f, s, at_of(c->seen), kBlastClear)))) {
       fire = click = false;
       finger_why = FingerWhy::mate;

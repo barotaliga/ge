@@ -34,6 +34,7 @@ namespace ai = ge::ai;
 
 // The baseline mod's weapon bits (games/shooters_edge/rules/common_decl.hpp) and ammunition maxima
 // (common_items.cpp).
+constexpr double kFullBox = 15;  // health from which a box is worth its whole walk
 constexpr float kAmmoMax = 100;
 constexpr int32_t kItQuad = 4194304;   // the quad's IT_ bit
 constexpr int32_t kItPent = 1048576;   // the shield's
@@ -219,6 +220,16 @@ bool arms_first(const Fighter& f, const Stats& st) {
 
 // What an item is worth to it now, as it rates the map.
 double item_value(const ItemSpot& it, const Stats& st) { return raw_value(it, st) * it.weight; }
+
+bool item_lies(const BotView& s, const ItemSpot& it) {
+  if (!it.present || it.node < 0 || it.ent < 0 || it.ent >= s.sv.num_edicts) return false;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(it.ent)];
+  return !d.free && d.modelindex > 0;
+}
+
+double health_part(const ItemSpot& it) {
+  return std::fmin(1.0, static_cast<double>(it.amount) / kFullBox);
+}
 
 bool door_shut(const ge::shooterbots::BotView& s, const ItemSpot& it) {
   if (it.door_ent < 0) return false;

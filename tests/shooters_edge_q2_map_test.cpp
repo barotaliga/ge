@@ -60,6 +60,7 @@ std::shared_ptr<const br::Map> hall(bool quake = false) {
   w.models[8].push_back(box(300, 200, 0, 364, 210, 64));      // the secret door, by the wall
   w.entities.push_back(
       entity({{"classname", "info_player_start"}, {"origin", "-600 0 24"}, {"angle", "0"}}));
+  w.entities.push_back(entity({{"classname", "light"}, {"origin", "0 0 200"}}));
   w.entities.push_back(
       entity({{"classname", "func_plat"}, {"model", "*1"}, {"targetname", "lift"}}));
   w.entities.push_back(
@@ -655,4 +656,16 @@ TEST(a_box_touching_a_face_meets_it_with_its_normal) {
   CHECK(n.x == 1 && n.y == 0 && n.z == 0);
   CHECK(sv::sweep_box(at, at + sh::Vec3f{8, 0, 0}, mins, maxs, lo, hi, n) < 0);   // off it
   CHECK(sv::sweep_box(at, at + sh::Vec3f{0, -8, 0}, mins, maxs, lo, hi, n) < 0);  // along it
+}
+
+// lab has 1600 blocks, most of them lamps that only lit its bake; with an entity each, its last
+// walls were numbered past the 1024 a client is ever sent.
+TEST(a_lamp_nothing_switches_takes_no_entity) {
+  auto h = open_hall("0");
+  CHECK(h->called("lamp") >= 0);
+  for (const sv::Q2Entity& e : h->s().entities) {
+    CHECK(e.classname != "light" || !e.targetname.empty());
+    if (e.block < 0) continue;  // each still knows its own block of the map's text
+    CHECK(h->s().map->entities[size_t(e.block)].get_any_case("classname") == e.classname);
+  }
 }

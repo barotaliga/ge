@@ -588,7 +588,7 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
     const double net = b.shot_speed > 0 || !b.rewound ? b.lag_s : 0;
     MovingTarget m;
     m.at = {static_cast<float>(c->seen.x), static_cast<float>(c->seen.y),
-            static_cast<float>(c->seen.z)};
+            static_cast<float>(c->seen.z) + b.aim_up};
     m.velocity = c->course;
     if (b.leadarc && b.shot_speed > 0) m.turn = c->turn;  // (`leadarc`: a hopper's curve)
     const LeadWall lead_wall{&sv, c->ent};
@@ -673,7 +673,7 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
     b.target = c->ent;
     if (c->visible) b.target_seen_at = sv.time;
     want[0] = unwrap(yaw, b.yaw);
-    want[1] = pitch;
+    want[1] = pitch + b.climb;
     if (sv.time < b.freeze_until) {
       want[0] = b.freeze_view[0];
       want[1] = b.freeze_view[1];

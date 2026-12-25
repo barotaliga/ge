@@ -20,7 +20,6 @@ namespace {
 namespace sh = ge::shooter;
 
 constexpr double kReact_s = 0.2;  // its arms are up this long before he moves
-constexpr double kBolt_s = 1.0;   // from its arms up to the bolt's end
 constexpr double kAgain_s = 0.5;  // a post is looked for again this often
 constexpr float kDuck = 104;      // a place this near is one he gets behind in time, units
 constexpr float kPost = 420;      // a post is looked for this far round him, units
@@ -180,7 +179,7 @@ bool foe_cover(Fighter& f, const BotView& s, int me, float yaw, sh::MoveCmd& cmd
   if (winding && c.wound_at < 0) c.wound_at = t;
   if (winding && t - c.wound_at >= kReact_s && t >= c.until && dist < d.bolt_reach) {
     if (behind(s.sv, at, from, me, c.spot)) {
-      c.until = c.wound_at + kBolt_s;
+      c.until = c.wound_at + d.bolt_s;
       f.stats.ducked++;
     } else {
       f.stats.caught_open++;

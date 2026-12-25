@@ -1,7 +1,7 @@
 // The step off a shot's line: its declarations and rules in shot_dodge.hpp.
 //
 // ge:summary The watch kept on shots in view, where each passes him, and the step off its line
-// ge:keywords shot_dodge shot_pass sidestep incoming projectile
+// ge:keywords shot_dodge shot_pass sidestep incoming projectile barrel explobox
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_shot_dodge_test.cpp
 #include "bot/brain/shot_dodge.hpp"
@@ -40,6 +40,10 @@ constexpr double kOnward_s =
 constexpr double kAway_s = 0.4;   // his own is this long in getting clear of him, s
 constexpr float kOwn = 64;        // first seen this near his eye, it is one he threw himself, units
 constexpr float kAcross = 0.38f;  // an axis is pressed with this much of the way along it
+constexpr float kNoWay = 0.05f;   // barrels all round him pull this little to one side: no way out
+constexpr double kFaced_s = 1;    // a monster out of sight for less than this still fights him, s
+constexpr double kLeft_s = 0.15;  // so long after a step out of a barrel's blast he is leaving it
+constexpr float kBurstBeside = 48;  // a shot passing this near a barrel may meet it, units
 constexpr double kDeg = 180.0 / ge::core::kPi;
 
 float flat(sh::Vec3f v) { return std::sqrt(v.x * v.x + v.y * v.y); }
@@ -145,6 +149,49 @@ bool leave_lying(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
   return false;
 }
 
+// What in the world bursts when it is shot with him inside its blast, in plain line of him:
+// `visit(middle, room, far)` for each, its middle, its blast's reach and how far off he is.
+template <class Visit>
+void bursts_round(const Fighter& f, const BotView& s, sh::Vec3f self, const Visit& visit) {
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const ge::shooter::WorldEntity& w = s.world.entities[static_cast<size_t>(e)];
+    if (w.free || w.modelindex <= 0 || static_cast<size_t>(w.modelindex) >= s.models.size())
+      continue;
+    const float room = f.arsenal->burst_room(s.models[static_cast<size_t>(w.modelindex)]);
+    if (room <= 0) continue;
+    const sh::Vec3f middle = w.origin + (w.mins + w.maxs) * 0.5f;
+    const sh::Vec3f off = self - middle;
+    const float far = std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z);
+    if (far < room && far >= 1 && clear_line(s, self, middle)) visit(middle, room, far);
+  }
+}
+
+// WHAT BURSTS WHEN IT IS SHOT, STOOD BESIDE IN A FIGHT: a barrel or an exploding box within its
+// blast of him while a monster has him in sight, or had a moment ago, is stepped away from, off all
+// of them at once (one sets off the next; power1: 97 health lost among four barrels in half a
+// second). In a campaign alone, and only while the fight lasts: his way may lead between them.
+bool leave_burst(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  if (!f.range_fall || f.arsenal->burst_room == nullptr) return false;
+  bool faced = false;
+  for (const Contact& k : f.bot.senses.contacts)
+    faced |= k.ent == f.bot.target && (k.visible || t - k.seen.at < kFaced_s);
+  if (!faced) return false;
+  const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
+  sh::Vec3f away;
+  bursts_round(f, s, self, [&](sh::Vec3f middle, float room, float far) {
+    away = away + (self - middle) * ((room - far) / (room * far));
+  });
+  if (flat(away) < kNoWay) return false;
+  const double out = ge::core::libm::atan2(away.y, away.x) * kDeg;
+  for (const double turn : {0.0, 45.0, -45.0, 90.0, -90.0}) {
+    if (!dodge_clear(s.sv, self, static_cast<float>(out + turn + 90), 1, me)) continue;
+    run_along(cmd, out + turn);
+    f.burst_left = t;
+    return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 ShotPass shot_pass(sh::Vec3f at, sh::Vec3f v, sh::Vec3f self, sh::Vec3f run) {
@@ -155,6 +202,27 @@ ShotPass shot_pass(sh::Vec3f at, sh::Vec3f v, sh::Vec3f self, sh::Vec3f run) {
   p.in_s = (rel.x * closing.x + rel.y * closing.y) / cc;
   p.off = rel - closing * static_cast<float>(p.in_s);
   return p;
+}
+
+bool near_shot(sh::Vec3f eye, sh::Vec3f target, sh::Vec3f at, float within) {
+  const sh::Vec3f line = target - eye, to = at - eye;
+  const float len2 = line.x * line.x + line.y * line.y + line.z * line.z;
+  if (len2 < 1) return false;
+  const float u = (to.x * line.x + to.y * line.y + to.z * line.z) / len2;
+  if (u <= 0) return false;  // (one behind the target is met by the shots that miss him)
+  const sh::Vec3f off = to - line * u;
+  return off.x * off.x + off.y * off.y + off.z * off.z < within * within;
+}
+
+bool burst_on_line(const Fighter& f, const BotView& s, int me, double t, sh::Vec3f eye,
+                   sh::Vec3f target) {
+  if (t - f.burst_left > kLeft_s || f.arsenal->burst_room == nullptr) return false;
+  bool met = false;
+  bursts_round(f, s, s.world.entities[static_cast<size_t>(me)].origin,
+               [&](sh::Vec3f middle, float, float) {
+                 met = met || near_shot(eye, target, middle, kBurstBeside);
+               });
+  return met;
 }
 
 bool shot_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
@@ -180,7 +248,7 @@ bool shot_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd
       continue;
     if (next == nullptr || p.in_s < pass.in_s) next = &w, pass = p;
   }
-  if (next == nullptr) return leave_lying(f, s, me, t, cmd);
+  if (next == nullptr) return leave_lying(f, s, me, t, cmd) || leave_burst(f, s, me, t, cmd);
   // Off its line: across its course, on the side he passes it already.
   const double line = ge::core::libm::atan2(next->course.y, next->course.x) * kDeg;
   if (next->side == 0)

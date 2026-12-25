@@ -104,6 +104,36 @@ TEST(water_that_rises_to_the_brim_is_a_way_across_shut_till_then) {
   CHECK(sb::map_nav_parts::flood_nodes(pit.view, spec, world, blocks, g).empty());
 }
 
+// Fact 1's pool of lava, let down by a button: none of the map's own contents, so its bed read as a
+// floor and he walked it.
+TEST(the_bed_of_a_pool_of_lava_that_sinks_is_shut_until_it_is_down) {
+  Pit pit(0);
+  std::vector<sb::EntityBlock> blocks;
+  std::string error;
+  sh::Brush drop = lb::box({-128, -128, -256}, {128, 128, -8});
+  drop.contents = sh::kContentsLava;
+  const sh::ModelData data = sh::build_brush_model({drop});
+  const auto pools = [&](const char* name) {
+    const std::string text = std::string("{ \"classname\" \"func_water\" \"model\" \"*1\" ") +
+                             name + " \"angle\" \"-2\" }";
+    CHECK(sb::parse_entity_text(text.c_str(), blocks, error));
+    sh::MapSpec spec;
+    spec.models.resize(2);
+    spec.models[1].hulls[0] = data.model().hulls[0];
+    spec.models[1].mins = {-128, -128, -256};
+    spec.models[1].maxs = {128, 128, -8};
+    return sb::map_nav_parts::sinking_pools(pit.view, spec, nullptr, blocks, pit.nav.graph);
+  };
+  pit.view.models = {"", "world", "*1"};
+  const int lava = pit.bench.spawn_box({0, 0, 0}, {-128, -128, -256}, {128, 128, -8}, sh::kSolidBsp,
+                                       sh::kMovetypePush);
+  pit.bench.ent(lava).modelindex = 2;
+  const auto found = pools("\"targetname\" \"t77\"");
+  CHECK(found.size() == 1 && found[0].ent == lava && found[0].sinks == 240);
+  CHECK(found[0].nodes == (std::vector<int32_t>{2}));  // the pit's bed, not the floor round it
+  CHECK(pools("").empty());  // nothing ever lets it down: harm like any other
+}
+
 TEST(water_over_a_dry_map_is_a_movers) {
   Pit pit(0);
   CHECK(sb::way_flooded(sb::BotView(pit.view), 1));

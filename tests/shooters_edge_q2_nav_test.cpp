@@ -310,6 +310,16 @@ TEST(q2_prisoners_are_left_in_peace_and_hunters_are_not) {
   CHECK(!a.harmless("models/objects/barrels/tris.md2"));
 }
 
+TEST(q2s_bosses_have_their_middle_over_the_point_they_stand_on) {
+  const bt::BotArsenal& a = bt::q2_arsenal();
+  CHECK(a.middle("models/monsters/boss2/tris.md2") > 30);
+  CHECK(a.middle("models/monsters/soldier/tris.md2") <= 4);
+  CHECK(a.middle("models/items/healing/medium/tris.md2") == 0);
+  // The tank's gun sweeps for longer than a bolt strikes.
+  CHECK(a.dance("models/monsters/tank/tris.md2").bolt_s > 2);
+  CHECK(a.keep_off("models/monsters/berserk/tris.md2") > 0);
+}
+
 TEST(q2_arsenal_reads_a_players_numbers_and_the_maps_items) {
   const bt::BotArsenal& a = bt::q2_arsenal();
   CHECK(a.weapons.size() == 10 && a.ammo_count == 6);
