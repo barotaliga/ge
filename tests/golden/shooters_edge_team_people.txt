@@ -1,3 +1,3 @@
 # bot/q1/match.hpp: 4on4 of experts on the fixture halls, seed 7: server frames played, the match's digest (tests/shooters_edge_team_people_test.cpp)
-0000000000000904 95895ff7245d9eec
-000000000000b44a 4f3d4da945ac3b2e
+0000000000000904 14e1cbe28ace9ade
+000000000000b44a 76214afd7dbc5e39
