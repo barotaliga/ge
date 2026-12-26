@@ -10,13 +10,18 @@
 // so what is drawn went over the wire; the camera's recording is drawn as `-demovideo` draws one.
 // A game brings only its row of hooks (labs/stage_hooks.hpp): this file names none.
 //
+// FROM THE EYES OF ONE WHO IS HIT: `--stand=1` puts the camera's player on his feet, solid and
+// mortal, `--fall=<units>` starts him that far up, `--turn=<s>` has the bodies fire one after the
+// other, one shot a turn, and `--keep=<file>` leaves his recording, which `se -demovideo` films
+// with any setting (`+set v_jolt 0`, `+set v_jolt 1`: the same fight, before and after).
+//
 // With no --basedir (the smoke run) every game with a row is played on a small level of our own
 // and nothing is drawn: the bodies' places, the frames the camera saw flames in, the things used
 // and broken are the numbers held.
 //
 // ge:summary Lab: a served level with bodies placed, burning, firing, things used or broken
 // ge:keywords lab se-stage staging stage-hooks screenshot set-on-fire fire-weapon use break sign
-// ge:keywords served-level noclip camera one-moment any-game
+// ge:keywords film-from-the-eyes v_jolt knocked fall served-level noclip camera one-moment any-game
 // ge:skill game-pictures shooter labs
 #include <algorithm>
 #include <cmath>
@@ -61,6 +66,7 @@ namespace sl = shooters_edge::labs;
 
 constexpr double kActAt = 0.3;      // s into the staged time: things are used and broken
 constexpr double kBurnEvery = 0.1;  // s between two asks to burn
+constexpr double kTrigger = 0.12;   // s the trigger is held for one shot
 constexpr float kNearEnough = 8;    // units: a body still where it was put (it may drop a step)
 constexpr double kJoinMost = 20;    // s a client may take to be in the game
 
@@ -79,6 +85,9 @@ struct Stage {
   bool fixture = false;  // our own small level, no packs
   float radius = 128;
   std::string sign;    // what the bodies say
+  bool stand = false;  // the camera's player on his feet, and mortal
+  float fall = 0;      // units he starts above --at
+  double turn = 0;     // s: the bodies fire one shot each, a turn apart (0: all hold fire)
   std::string server;  // server settings, "name value;name value"
 };
 
@@ -208,16 +217,30 @@ bool open_show(Show& s, cl::SearchPath& files, std::string& error) {
   return true;
 }
 
-// The weapon wanted in every body's hand, every player past harm and the camera free of the walls.
+// Every body handed the weapon wanted, every player past harm and the camera free of the walls.
 void arm(Show& s) {
-  for (const auto& p : s.players) cn::remote_command(p->remote, "god");
+  s.wait(s.hooks.word_gap);  // what a client types on its own as it enters
+  for (size_t i = s.stage.stand ? 1 : 0; i < s.players.size(); ++i)
+    cn::remote_command(s.players[i]->remote, "god");
+  if (s.stage.stand && s.hooks.armour != nullptr)
+    cn::remote_command(s.players[0]->remote, s.hooks.armour);
+  s.wait(s.hooks.word_gap);
   for (const auto& p : s.players) cn::remote_command(p->remote, "notarget");
-  cn::remote_command(s.players[0]->remote, "noclip");
+  s.wait(s.hooks.word_gap);
+  if (!s.stage.stand) cn::remote_command(s.players[0]->remote, "noclip");
   if (s.stage.weapon > 0) {
-    for (size_t i = 1; i < s.players.size(); ++i)
-      for (const std::string& line : s.hooks.arm(s.stage.weapon))
-        cn::remote_command(s.players[i]->remote, line);
-    s.wait(0.5);
+    for (const std::string& line : s.hooks.arm(s.stage.weapon)) {
+      for (size_t i = 1; i < s.players.size(); ++i) cn::remote_command(s.players[i]->remote, line);
+      s.wait(s.hooks.word_gap);
+    }
+  }
+  s.wait(0.5);
+}
+
+// The weapon wanted in every body's hand. Asked for where he stands to be seen: where he entered he
+// may have stood on another weapon, whose return puts it in his hand.
+void hold(Show& s) {
+  if (s.stage.weapon > 0) {
     const std::string key = s.module.weapon_command != nullptr
                                 ? s.module.weapon_command(s.stage.weapon)
                                 : std::string();
@@ -243,7 +266,7 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
   if (!open_show(s, files, error)) return false;
   arm(s);
   s.place();
-  s.wait(0.5);
+  hold(s);
   for (size_t i = 0; i < stage.bodies.size(); ++i) {
     // Where the camera's client was last told he stands; none: he never came into its view.
     float far = -1;
@@ -262,6 +285,9 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
     cn::remote_command(s.players[i]->remote, "say " + stage.sign);
     s.players[i]->remote.keys_caught = hooks.sign_typed;
   }
+  if (stage.fall > 0)
+    hooks.place(s.server.state, 0, stage.camera.at + sh::Vec3f{0, 0, stage.fall - hooks.eye},
+                stage.camera.yaw, stage.camera.pitch);
   const int64_t began = s.server.now_us;
   const int64_t until = began + static_cast<int64_t>(stage.seconds * 1e6);
   while (s.server.now_us < until) {
@@ -277,8 +303,12 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
       if (stage.use) hooks.near(s.server.state, slot, by.at, stage.radius, false, out.used);
       if (stage.breaks) hooks.near(s.server.state, slot, by.at, stage.radius, true, out.broken);
     }
-    for (size_t i = 1; i < s.players.size() && stage.fire; ++i)
+    for (size_t i = 1; i < s.players.size() && stage.fire; ++i) {
+      const double since = t - stage.turn * static_cast<double>(i - 1);  // his turn's
+      s.players[i]->remote.hands.buttons &= ~sh::kButtonAttack;
+      if (stage.turn > 0 && (since < 0 || since > kTrigger)) continue;
       s.players[i]->remote.hands.buttons |= sh::kButtonAttack;
+    }
     s.step();
   }
   ge::console::Console con;
@@ -436,6 +466,9 @@ Stage asked(const gl::Lab& lab) {
   s.radius = static_cast<float>(lab.arg_num("radius"));
   s.sign = lab.arg("sign");
   s.server = lab.arg("server");
+  s.stand = lab.arg_num("stand") != 0;
+  s.fall = static_cast<float>(lab.arg_num("fall"));
+  s.turn = lab.arg_num("turn");
   return s;
 }
 
@@ -526,6 +559,13 @@ void run(gl::Lab& lab) {
     return;
   }
   told(lab, stage, p, seen, gl::Det::measured);
+  if (const std::string keep = lab.arg("keep"); !keep.empty()) {
+    std::ofstream to(keep, std::ios::binary);
+    to.write(reinterpret_cast<const char*>(p.recording.data()),
+             static_cast<std::streamsize>(p.recording.size()));
+    lab.note("the recording: " + keep + ", the staged time its last " + lab.arg("seconds") +
+             " s of " + std::to_string(seen.seconds));
+  }
   auto device = ge::gpu::create_device({.label = "se-stage", .validation = 0});
   if (!device) {
     lab.note("no GPU device: nothing drawn");
@@ -558,6 +598,10 @@ const gl::LabSpec kSpec{
      {"radius", "128", "how near is near, map units"},
      {"sign", "", "a line each body says, its sign shown over it"},
      {"server", "", "server settings: \"cr_items q3;sv_gravity 400\""},
+     {"stand", "0", "1: the camera's player stands on his feet and can be hurt"},
+     {"fall", "0", "units above --at the camera's player starts, with --stand"},
+     {"turn", "0", "s: the bodies fire one shot each, one after the other (0: all hold fire)"},
+     {"keep", "", "a file the camera's recording is kept in, for se -demovideo"},
      {"look", "modern", "modern, or classic: the packs as they are"},
      {"hud", "0", "1: the camera's own HUD in the picture"},
      {"size", "960,540", "the picture's width and height, px"}},

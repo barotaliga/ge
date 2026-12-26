@@ -298,6 +298,20 @@ aim while they last, are kept small and the roll carries the tip. A game with a 
 leaves that out while the jolt is on, or the two pull against each other. At `v_jolt` 0, or with
 nothing happened, the pose keeps its bits. `camera-shake` charts it.
 
+Shooter's Edge's games take it on every first-person view (a map played, a game joined, a recording,
+TV, a video): `games/shooters_edge/client/view_jolt.hpp`. `v_jolt` is 1 and classic mode holds it at 0.
+
+- **Blasts** come from the shared effects, by what each explosion burns as: a rocket's or a grenade's
+  is felt within 12 m, a great one (the BFG10K, a boss) within 25 m, an energy bolt's not at all.
+  Quake III Arena's BFG, which fires five a second, is felt as a rocket's.
+- **Blows and landings** are told in `HeadKnocks` (`client/head_knocks.hpp`: `knock_blow`,
+  `knock_landing`), except where the view already reads them (Quake's blows; a player whose move it
+  follows). Harm with no place of its own (a fall, slime, drowning) tips the head nowhere.
+- **The game's own hit kick and landing dip** stand aside while `view_jolt_strength()` is over 0. Quake
+  II's server sends them mixed into one view, so `q2/client/q2_own_kick.hpp` tells them apart by the
+  frame that flashes him hurt and the frame his feet touch down.
+- `v_kickpitch 0` with `v_kickroll 0` turns the blows off here too.
+
 ### Boom (`Boom`): the chase camera
 
 A lens on an arm that stands behind the subject on a yaw that FOLLOWS the way it travels, at a

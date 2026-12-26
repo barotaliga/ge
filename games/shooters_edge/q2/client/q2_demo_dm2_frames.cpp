@@ -6,7 +6,9 @@
 // ge:keywords q2 dm2 frame playerinfo packetentities configstring baseline sound varint
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_q2_test.cpp
+#include "shooters_edge/client/head_knocks.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2_internal.hpp"
+#include "shooters_edge/q2/client/q2_own_kick.hpp"
 
 namespace shooters_edge::client {
 
@@ -389,6 +391,24 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
   s.angles = {angle16(v.angles[0]), angle16(v.angles[1]), angle16(v.angles[2])};
   s.kick = {static_cast<float>(v.kick[0]) * 0.25f, static_cast<float>(v.kick[1]) * 0.25f,
             static_cast<float>(v.kick[2]) * 0.25f};
+  // Its own hit kick and landing dip, which v_jolt takes the place of (q2_own_kick.hpp).
+  const Q2OwnShare own =
+      step_q2_own_kick(q2_own_kick_in(d.q2_own_kick),
+                       {.time = s.time,
+                        .kick = s.kick,
+                        .view_angles = s.angles,
+                        .velocity = {static_cast<float>(v.velocity[0]) * 0.125f,
+                                     static_cast<float>(v.velocity[1]) * 0.125f,
+                                     static_cast<float>(v.velocity[2]) * 0.125f},
+                        .on_ground = (v.pm_flags & ge::classic::kSqOnGround) != 0,
+                        .hurt = (v.stats[kSeqFlashes] & 3) != 0,
+                        .alive = v.stats[kSeqHealth] > 0 && v.pm_type == 0,
+                        .stock = v.stats[kSeqHealth] + v.stats[kSeqArmour]},
+                       s.knocks);
+  if (view_jolt_strength() > 0) {
+    s.kick = s.kick - own.kick;
+    s.view_height -= own.eye;
+  }
   s.gun_angles = {static_cast<float>(v.gun_angles[0]) * 0.25f,
                   static_cast<float>(v.gun_angles[1]) * 0.25f,
                   static_cast<float>(v.gun_angles[2]) * 0.25f};

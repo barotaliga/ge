@@ -241,9 +241,10 @@ void restore_move_keys(con::Console& c, const KeptKeys& k) {
   for (const auto& [at, command] : k.binds) c.binds().set(at.first, at.second, command);
 }
 // The window's own defaults kept over a pack's default.cfg: Quake II's turns `lookspring` on, which
-// levels the view of a player who lets +mlook go; ours is off in every game. A player's own config,
-// run after, sets it as he likes.
-constexpr const char* kKeptSettings[] = {"lookspring"};
+// levels the view of a player who lets +mlook go, where ours is off in every game, and `cl_run`
+// off, where every other game always runs. A player's own config, run after, sets them as they
+// like.
+constexpr const char* kKeptSettings[] = {"lookspring", "cl_run"};
 struct KeptSetting {
   std::string name, value;
   bool explicit_set = false;

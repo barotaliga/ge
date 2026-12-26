@@ -11,9 +11,11 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "play/level_run.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooterbots/solo_plan.hpp"
 #include "shooterbots/solo_run.hpp"
+#include "shooters_edge/labs/solo_game.hpp"
 #include "shooters_edge/labs/solo_picture.hpp"
 #include "shooters_edge/labs/solo_plans.hpp"
 #include "shooters_edge/labs/solo_q1.hpp"
@@ -30,25 +32,22 @@ std::unique_ptr<sl::SoloQ1> begin() {
   return game;
 }
 
-sb::SoloReport play(const sb::SoloHost& host) {
+ge::play::LevelResult play(const sb::SoloHost& host) {
   sb::SoloPlan plan;
   std::string error;
   CHECK_MSG(sb::solo_plan(sl::solo_steps("hall"), &plan, &error), error);
-  sb::SoloRules rules;
-  rules.trail = true;
-  rules.played_s = 120;
-  return sb::solo_run(host, plan, rules);
+  sl::SoloLevelGame level(host, plan);
+  return ge::play::play_level(level, sl::solo_rules(60, 120));
 }
 
 }  // namespace
 
 TEST(the_hall_is_left_by_its_exit_and_a_second_run_is_the_same_one) {
   const auto a = begin(), b = begin();
-  const sb::SoloReport first = play(a->host()), second = play(b->host());
-  CHECK_MSG(first.out, first.why_not);
-  CHECK(first.loads == 0);
-  CHECK(first.trail_hash != 0);
-  CHECK(first.trail_hash == second.trail_hash);
+  const ge::play::LevelResult first = play(a->host()), second = play(b->host());
+  CHECK_MSG(first.end == ge::play::LevelEnd::left, first.why);
+  CHECK(first.returns == 0);
+  CHECK(first.trail == second.trail && first.beats == second.beats);
 }
 
 TEST(a_level_begun_again_from_its_save_is_the_level_that_was_saved) {
@@ -81,10 +80,10 @@ TEST(a_trail_is_drawn_over_the_floors_of_its_map) {
   std::vector<uint8_t> bytes;
   std::string error;
   CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
-  sb::SoloReport r;
-  r.out = true;
-  r.trail = {{-200, 0, 24}, {-100, 0, 24}, {0, 0, 24}, {100, 0, 24}, {200, 0, 24}};
-  r.died = {{0, 90, 24}};
+  const std::vector<sb::Vec3f> way{
+      {-200, 0, 24}, {-100, 0, 24}, {0, 0, 24}, {100, 0, 24}, {200, 0, 24}};
+  const std::vector<ge::play::LevelDeath> died{{0, 1, {0, 90, 24}}};
+  const sl::SoloDrawn r{way, died, true};
   ge::lab::Picture p;
   CHECK_MSG(sl::solo_picture(bytes, nullptr, r, 512, &p, &error), error);
   CHECK(p.width == 512 && p.height > 200);

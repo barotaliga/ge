@@ -8,8 +8,8 @@
 // from, porting/parity/rtcw-look/shots.sh) each view's classic picture against the game's frame,
 // the share of pixels within 4 and 16 levels and the mean difference, the two side by side with
 // where they part; without, the map's first player starts in both looks. For each look: how long
-// the world took to make and the frame's mean level. A map named mp_* is read from the
-// multiplayer packs, any other from the campaign's.
+// the world took to make, the frame's mean level and, with `--frames`, a frame's time. A map named
+// mp_* is read from the multiplayer packs, any other from the campaign's.
 //
 // It needs the player's own packs (`--content`, the folder holding main/); without them it notes
 // so and draws nothing.
@@ -18,7 +18,9 @@
 // ge:keywords lab se-rtcw-world rtcw v47 world-draw window classic-picture quality-0 modern-look
 // ge:keywords pixel-match within-4-levels original-frame escape1 mp_beach
 // ge:skill render brush classic labs
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <set>
@@ -216,6 +218,7 @@ void run(gl::Lab& lab) {
   cl::ModelLoad listed;
   listed.names = doors;
   const std::string looks = lab.arg("looks");
+  const int timed = int(lab.arg_num("frames"));
   for (const Look& l : kLooks) {
     if (looks.find(l.id) == std::string::npos) continue;
     const std::string pre = std::string(l.id) + ".";
@@ -245,6 +248,7 @@ void run(gl::Lab& lab) {
                std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(), "s",
                Det::measured);
     double level = 0;
+    std::vector<double> frame_ms;
     for (size_t i = 0; i < views.size(); ++i) {
       const lm::View& v = views[i];
       const ge::render::FrameView view = lm::frame_view(v.eye, v.eye.seconds);
@@ -257,6 +261,14 @@ void run(gl::Lab& lab) {
       for (int pass = 0; pass < (l.classic ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
       ge::gpu::Image img = ge::gpu::read_now(d, out);
+      for (int again = 0; again < timed; ++again) {  // the settled frame, read back to its end
+        const auto from = std::chrono::steady_clock::now();
+        cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
+        (void)ge::gpu::read_now(d, out);
+        frame_ms.push_back(
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from)
+                .count());
+      }
       gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
       level += lm::brightness(ours);
       if (l.classic) classic_frames[i] = ours;
@@ -270,6 +282,11 @@ void run(gl::Lab& lab) {
                 "the map's walls, light and sky as the game shows them; nothing missing or black",
                 {}},
                ours, Det::measured);
+    }
+    if (!frame_ms.empty()) {
+      const auto middle = frame_ms.begin() + std::ptrdiff_t(frame_ms.size() / 2);
+      std::nth_element(frame_ms.begin(), middle, frame_ms.end());
+      lab.metric(pre + "frame", *middle, "ms", Det::measured);
     }
     lab.metric(pre + "level", views.empty() ? 0 : level / double(views.size()), "0..255",
                Det::measured);
@@ -317,6 +334,7 @@ const gl::LabSpec kSpec{
         {"looks", "classic,modern", "the looks drawn: classic, modern or both"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},
+        {"frames", "0", "how many more frames of each view are timed (their median, ms)"},
         {"cvars", "", "console lines for the modern look's picture (\"r_quality 5\")"},
     },
     "",

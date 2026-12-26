@@ -19,8 +19,9 @@ Who uses it:
 - Their older labs stay as they are, for these reasons: `se-signs` holds where a sign hangs against a
   figure made by hand, with no server; `se-client` pictures an empty spot and needs no players, so it
   is faster; the remix labs score a pairing, not a place.
-- Return to Castle Wolfenstein: its own lab does this for its maps. Its row of hooks is one file in
-  its GPL-3.0-or-later directory, so a session of that licence writes it.
+- Return to Castle Wolfenstein: hooked up (`rtcw/labs/stage_hooks_rtcw.cpp`): a match, or a level of the
+  campaign played as one with `--server="g_gametype 5"`. Its own lab (`se-rtcw-level`) stays for the
+  campaign itself: its characters, scripts and cutscenes, with no player joined.
 
 **Why (2026-12-22).** The Wolfenstein module's lab does this for its own maps; every effect above would be looked at the same way in the other games.
 
