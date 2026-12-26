@@ -180,7 +180,7 @@ TEST(the_grapples_hand_follows_the_hook) {
   se::HandInput in;
   se::HandFrame f;
   const auto run = [&](double s) {
-    for (double t = 0; t < s; t += 0.01) {
+    for (long left = std::lround(s / 0.01); left > 0; --left) {
       f = {};
       se::step_hook(hand, m, in, 0.01, f);
     }
