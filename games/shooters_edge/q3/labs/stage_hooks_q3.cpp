@@ -72,6 +72,8 @@ const bool kAdded = sl::add_stage_game({
     .burn = &burn,
     .near = &near,
     .sign_typed = true,
+    .armour = "give armor",
+    .word_gap = 1.1,  // more than a line a second is dropped
     .fixture =
         [](const std::filesystem::path& root, std::string& error) {
           return sl::stage_hall(

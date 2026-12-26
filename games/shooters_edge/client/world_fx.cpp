@@ -551,6 +551,20 @@ void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const Blast
   if (says.no_ball || wet) s.blasts.resize(first);  // and no ball of fire
 }
 
+// How hard a blast of kind `of` is felt by the eyes near it (v_jolt).
+BlastFeel blast_feel(fx::BlastOf of) {
+  switch (of) {
+    case fx::BlastOf::plasma:
+      return BlastFeel::none;
+    case fx::BlastOf::big:
+    case fx::BlastOf::huge:
+    case fx::BlastOf::great_plasma:
+      return BlastFeel::great;
+    default:
+      return BlastFeel::common;
+  }
+}
+
 // The explosions: a burst once, then a light while it fades.
 void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
   if (l.explosions.size() < s.explosions_seen) {  // a new map
@@ -580,18 +594,24 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const uint8_t said =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     const bool worn = l.game_fx->shots_enhanced_only && (said & kWornBlast) != 0;
-    if (l.game_fx->shots_enhanced_only && !worn && !s.on.explosions) continue;  // its own blasts
     const ge::camera::Vec3 at = engine_point(l.explosions[s.explosions_seen]);
-    double p[3];
-    put(at, p);
     // The game's word on it by its kind: its specks or its ball left out, what it burns as.
     const uint8_t code = worn ? said & ~kWornBlast : said;
     const FxModule& own = l.game_fx->shots_enhanced_only && !worn ? *l.game_fx : *l.arms_fx;
+    BlastSays says;
+    own.blast_says(s, l, code, says);
+    if (s.jolt != nullptr) {
+      std::optional<BlastFeel> feel;
+      if (s.explosions_seen < l.explosion_told.size())
+        feel = l.explosion_told[s.explosions_seen].feel;
+      blast_on(*s.jolt, at, feel ? *feel : blast_feel(says.known ? says.of : says.felt));
+    }
+    if (l.game_fx->shots_enhanced_only && !worn && !s.on.explosions) continue;  // its own blasts
+    double p[3];
+    put(at, p);
     s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     out.portals.blasts.push_back({p[0], p[1], p[2]});
-    BlastSays says;
-    own.blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {

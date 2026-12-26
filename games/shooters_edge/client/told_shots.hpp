@@ -10,10 +10,12 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/told_shot.hpp"
+#include "shooters_edge/client/head_knocks.hpp"
 
 namespace shooters_edge::client {
 
@@ -23,6 +25,8 @@ struct ToldWord {
   // The round it is among the engine's (Effect::round), by its own game; empty: that game says
   // none.
   std::string_view round;
+  // How its burst is felt by the eyes near it (v_jolt); none said: by what it burns as.
+  std::optional<BlastFeel> feel{};
 };
 
 // `shot`'s word, facing `way`; none when `shot` is no told shot.
