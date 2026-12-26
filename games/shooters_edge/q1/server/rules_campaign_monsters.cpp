@@ -78,6 +78,7 @@ void q1_kind_begin(A& q, const gc::Q1MonsterKind& k) {
   }
   monster_kind(q, sight, k.death.empty() ? s_empty : st(k.death), st(k.head), k.gib, k.walk, k.run);
   const int32_t me = q.self();
+  q.set_f(me, f_roster_row, static_cast<float>(&k - gc::kQ1Monsters + 1));
   if (!k.gibs.empty()) q.set_i(me, f_gib_model, q.s(st(k.gibs)));
   if (k.gib_first) q.set_f(me, f_gib_first, 1);
   if (!k.gib_noise.empty()) q.set_i(me, f_gib_noise, q.s(st(k.gib_noise)));

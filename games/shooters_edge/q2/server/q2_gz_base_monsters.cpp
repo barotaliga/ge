@@ -149,6 +149,15 @@ bool gz_base_shoot(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from) {
   }
   if (soldier(m) && m.enemy >= 0 && crossed(s, m, from, foe_eye(s, m.enemy)))
     return true;  // a soldier holds its shot
+  if (named(m, "monster_gunner") && a.fire == Fire::grenade) {
+    // Level the way it faces, each of the four further to its right: 0.02, then 0.03 more.
+    const float yaw = body(s, m).angles.y;
+    const float aside = 0.02f + 0.01f * static_cast<float>(m.burst_frame);
+    fight_monster_launch(s, m.entity, SqShot::grenade, from,
+                         forward_of(yaw) + forward_of(yaw - 90) * aside, a.damage, a.speed,
+                         cause_of(m));
+    return true;
+  }
   if (a.fire != Fire::rockets) return false;
   if (maiden(m)) {
     rocket(s, m, a, from, 0.33f);

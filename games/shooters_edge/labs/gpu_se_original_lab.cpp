@@ -17,6 +17,9 @@
 // (`ours.ents.<n>.json`), so a script can read both alike. Every number is the observed outcome of
 // a run: nothing of the original is read but what its tools printed.
 //
+// `--rules=own` plays our own campaign rules on the pack's map in place of the pack's program: what
+// a remixed campaign runs, held against the original the same way.
+//
 // Without `--original` the lab stages its own side alone (the smoke: the fixture halls with one
 // grunt on our own campaign program, sampled twice; no game data).
 //
@@ -383,7 +386,12 @@ void run(gl::Lab& lab) {
     }
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (bytes.empty()) {
+    if (lab.arg("rules") == "own") {
+      if (!sv::own_mod("campaign", progs, error)) {
+        lab.fail("se-original: " + error, "Read the reason above. Skill: shooter.");
+        return;
+      }
+    } else if (bytes.empty()) {
       if (!cl::baseline_progs(progs, error)) {  // Quake II: its rules need no program
         lab.fail("se-original: " + error, "Read the reason above. Skill: shooter.");
         return;
@@ -747,6 +755,9 @@ const gl::LabSpec kSpec{
       "baseq2: <base>/xatrix, <base>/rogue); empty: the fixture halls "
       "on our campaign program (the smoke)"},
      {"map", "e1m1", "with --game: the map"},
+     {"rules", "pack",
+      "with --game, Quake: pack (the folder's own progs.dat) or own (our campaign rules, which a "
+      "remixed campaign plays by)"},
      {"skill", "1", "the skill, 0 to 3"},
      {"times", "0.1,3", "game seconds after the map's start to sample at, ',' between"},
      {"filter", "monster_", "class names starting so are compared (empty: every entity)"},
