@@ -133,6 +133,9 @@ bool button_poke(Fighter& f, const ge::shooterbots::BotView& s, int me, double t
 // view's), held while the button was in sight within kPokeLookHold_s.
 void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t);
 
+// (`pressface`) The keys into touch button `b` from `self`: to the place before its face, then in.
+void into_face(ge::shooter::MoveCmd& cmd, ge::shooter::Vec3f self, const ButtonSpot& b);
+
 // The poke itself, once there: the view on the button and the trigger (or the walk into it).
 void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                      ge::shooter::MoveCmd& cmd);

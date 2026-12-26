@@ -102,6 +102,9 @@ class RtcwWornThings {
   // One of the pieces it is blown into, by its place among the row's.
   const RtcwWornModel* guest_piece(int32_t guest, int32_t piece) const;
   const std::map<std::pair<std::string, int>, RtcwWornModel>& guests() const { return guests_; }
+  // Quake II's hook or tech (rtcw_flag_things.hpp) the level numbers `model`; null: another thing.
+  const RtcwWornModel* flag_thing(int32_t model) const;
+  const std::map<int32_t, RtcwWornModel>& flag_things() const { return flag_things_; }
   // The figure of that folder's name (`q1`, `male`, `sarge`); null when it was not read.
   const RtcwWornFigure* figure(std::string_view folder) const;
 
@@ -110,6 +113,7 @@ class RtcwWornThings {
   void read_parts(const ThingsRead& r, const RtcwWornMan& man);
   void read_model(const ThingsRead& r, const std::string& name, RtcwWornModel& out, int skin = 0);
   void read_guests(const ThingsRead& r);
+  void read_flag_things(const ThingsRead& r);
   void read_items(const ThingsRead& r, std::string_view id);
   void read_joined(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
   void read_glow(const ThingsRead& r, const std::string& name, RtcwWornModel& out);
@@ -120,6 +124,7 @@ class RtcwWornThings {
   std::deque<RtcwWornThing> things_;  // stands still: what is drawn keeps their addresses
   std::map<std::pair<std::string, int>, RtcwWornModel> items_;     // by file and skin
   std::map<std::pair<std::string, int>, RtcwWornModel> guests_;    // so too
+  std::map<int32_t, RtcwWornModel> flag_things_;                   // by the level's number
   std::map<std::string, ge::assets::Image, std::less<>> painted_;  // by material's key
   ge::brush::app::PictureSource source_;
   ge::brush::app::PictureSource theirs_;  // where a name is both games', the worn one's

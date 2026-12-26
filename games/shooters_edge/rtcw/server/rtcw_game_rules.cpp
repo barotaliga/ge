@@ -700,6 +700,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   r.campaign.gathering = !multi;
   r.campaign.warriors_sink = !multi && set.map_name.starts_with("end");
   rtcw_items_known(r);
+  rtcw_flag_start(r);
   if (r.spots.empty()) {
     r.fault = "the map has no spot for a player to appear at";
     return false;
@@ -822,6 +823,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   }
   rtcw_worn_frame(r);
   rtcw_missiles_frame(r);
+  rtcw_flag_frame(r);
   r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
@@ -919,6 +921,7 @@ void rtcw_rules_resume(RtcwGameRules& r, int slot) {
   seat.state = RtcwSeatState::kPlaying;
   r.held = false;
   rtcw_level_resumed(r);
+  rtcw_flag_resumed(r);
 }
 
 void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
@@ -964,6 +967,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
     }
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
+    rtcw_flag_moved(r, slot);
     if ((cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0) use_ahead(r, slot, cmd);
     r.game.single() ? rtcw_hints_look(r, slot) : rtcw_match_hints_look(r, slot);
   }
@@ -972,7 +976,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
 
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
   if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words) ||
-      rtcw_cheat_typed(r, slot, words))
+      rtcw_cheat_typed(r, slot, words) || rtcw_flag_typed(r, slot, words))
     return;
   if (words.empty()) return;
   const auto no_such_word = [&](std::string_view mark) {
@@ -1005,6 +1009,7 @@ void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {
 }
 
 void rtcw_rules_gone(RtcwGameRules& r, int slot) {
+  rtcw_flag_leaves(r, slot);
   if (!r.game.single()) rtcw_match_left(r, slot);
   RtcwEnt& e = r.game.ents[size_t(slot)];
   if (e.r.linked) g3::space_unlink(r.space, e);

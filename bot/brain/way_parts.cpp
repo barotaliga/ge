@@ -79,12 +79,12 @@ int way_edict_by_box(const ge::shooterbots::BotView& s, sh::Vec3f lo, sh::Vec3f 
   return -1;
 }
 
-int32_t way_hurt_box(const sb::NavGraph& g, const sh::Edict& d) {
+int32_t way_hurt_box(const sb::NavGraph& g, sh::Vec3f mins, sh::Vec3f maxs) {
   const auto near = [](sh::Vec3f a, sh::Vec3f b) {
     return std::fabs(a.x - b.x) <= 2 && std::fabs(a.y - b.y) <= 2 && std::fabs(a.z - b.z) <= 2;
   };
   for (size_t k = 0; k < g.hurt_boxes.size(); k++)
-    if (near(g.hurt_boxes[k].mins, d.absmin) && near(g.hurt_boxes[k].maxs, d.absmax))
+    if (near(g.hurt_boxes[k].mins, mins) && near(g.hurt_boxes[k].maxs, maxs))
       return static_cast<int32_t>(k);
   return -1;
 }

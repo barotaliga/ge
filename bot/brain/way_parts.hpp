@@ -58,8 +58,10 @@ int edict_of(const ge::shooterbots::BotView& s, const char* model);
 int way_edict_by_box(const ge::shooterbots::BotView& s, ge::shooter::Vec3f lo,
                      ge::shooter::Vec3f hi);
 
-// Which of the graph's killing boxes (`NavGraph::hurt_boxes`) the field `d` is; -1 none.
-int32_t way_hurt_box(const ge::shooterbots::NavGraph& g, const ge::shooter::Edict& d);
+// Which of the graph's killing boxes (`NavGraph::hurt_boxes`) the field at `mins`..`maxs` is; -1
+// none.
+int32_t way_hurt_box(const ge::shooterbots::NavGraph& g, ge::shooter::Vec3f mins,
+                     ge::shooter::Vec3f maxs);
 
 // Quake's doors that touch move as one, and a group with a name opens only to what fires it: an
 // unnamed leaf of a named group is as shut as its named mate (e4m1's flood gate, opened by the

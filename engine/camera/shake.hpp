@@ -12,12 +12,14 @@
 //
 // ge:summary Trauma shake (linear decay, trauma squared, smooth waves) and the camera's wave
 // ge:keywords camera shake screen-shake trauma decay exponent wave oscillator noise tremor buzz
-// ge:keywords rumble explosion add_trauma shake_at make_shake
+// ge:keywords rumble explosion add_trauma shake_at make_shake waves_at place_shake
 // ge:skill camera
 // ge:test tests/camera_shake_test.cpp
 #pragma once
 
 #include <cstdint>
+
+#include "camera/pose.hpp"
 
 namespace ge::camera {
 
@@ -56,6 +58,12 @@ struct ShakeOut {
   double yaw = 0, pitch = 0, roll = 0;
   double right = 0, up = 0, forward = 0;
 };
+
+// The waves of a row at `t_s`, each axis at `k` of its most.
+ShakeOut waves_at(const ShakeRow& row, const Waves& w, double t_s, double k);
+// Adds a shake to a pose, its offset along the lens's own axes; the pitch stays short of straight
+// up and down.
+void place_shake(const ShakeOut& sh, Pose& pose);
 
 ShakeState make_shake(uint32_t seed);
 // Add trauma (capped at 1).

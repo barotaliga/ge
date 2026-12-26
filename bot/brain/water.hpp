@@ -102,6 +102,11 @@ bool air_near(const Contents& contents, sh::Vec3f head, sh::Vec3f& at) {
 // any route or goal: with none planned he trod slime at a ledge's foot until he died.
 bool in_harm(const BotView& s, sh::Vec3f origin, int waterlevel);
 
+// In the water to the waist or over with no way on: up, and held at its top, where the ways out
+// begin (power2's pool: fallen in, he lay on its bed among what burns there until he died). False,
+// `cmd` untouched, on a way, or not in the water.
+bool afloat(const Fighter& f, const BotView& s, int me, ge::shooter::MoveCmd& cmd);
+
 // One command's look at the water for player entity `me` at time `t`, `msec` long: the air clock,
 // the dive kept or given up (on `why` when non-null). True with `way` the point to swim at when it
 // dives or swims out this command. Call every command, alive or dead.

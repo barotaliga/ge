@@ -190,16 +190,7 @@ Pose update(Camera& cam, const Subject& s, const World& w, double dt) {
 
   // The shake, on top of everything, in the lens's own axes.
   Pose p = from_local(out, s);
-  const ShakeOut sh =
-      shake_at(cam.shake_row, cam.shake, dt, cam.settings.shake * cam.settings.motion);
-  const double cy = libm::cos(p.yaw), sy = libm::sin(p.yaw);
-  const Vec3 f = look_forward(p.yaw, p.pitch);
-  p.eye.x += cy * sh.right + f.x * sh.forward;
-  p.eye.y += sh.up + f.y * sh.forward;
-  p.eye.z += -sy * sh.right + f.z * sh.forward;
-  p.yaw += sh.yaw;
-  p.pitch = core::clamp(p.pitch + sh.pitch, -1.55, 1.55);
-  p.roll += sh.roll;
+  place_shake(shake_at(cam.shake_row, cam.shake, dt, cam.settings.shake * cam.settings.motion), p);
   return p;
 }
 

@@ -951,8 +951,13 @@ void into_face(sh::MoveCmd& cmd, sh::Vec3f self, const ButtonSpot& b) {
   const float dx = b.at.x - b.push.x * kFaceStand - self.x;
   const float dy = b.at.y - b.push.y * kFaceStand - self.y;
   const float off = std::sqrt(dx * dx + dy * dy);
-  const float wx = off < kFaceNear ? b.push.x : dx / off;
-  const float wy = off < kFaceNear ? b.push.y : dy / off;
+  // Nearer the face than that place and square before it he goes on in: sent back out to it with
+  // the button just touched, he backed off bunk1's into the shaft it opens, under its hatch.
+  const float past = -(dx * b.push.x + dy * b.push.y);
+  const float aside = std::fabs(dx * b.push.y - dy * b.push.x);
+  const bool in = off < kFaceNear || (past > 0 && aside < kFaceNear);
+  const float wx = in ? b.push.x : dx / off;
+  const float wy = in ? b.push.y : dy / off;
   const double yaw = static_cast<double>(cmd.angles.y) * (ge::core::kPi / 180);
   const double c = ge::core::libm::cos(yaw);
   const double sn = ge::core::libm::sin(yaw);

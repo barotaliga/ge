@@ -38,6 +38,29 @@ double wave(const Wave& w, double t_s, double freq_hz) {
   return v;
 }
 
+ShakeOut waves_at(const ShakeRow& row, const Waves& w, double t_s, double k) {
+  const double f = row.freq_hz;
+  ShakeOut o;
+  o.yaw = row.yaw * k * wave(w.axis[0], t_s, f);
+  o.pitch = row.pitch * k * wave(w.axis[1], t_s, f);
+  o.roll = row.roll * k * wave(w.axis[2], t_s, f);
+  o.right = row.offset_m * k * wave(w.axis[3], t_s, f);
+  o.up = row.offset_m * k * wave(w.axis[4], t_s, f);
+  o.forward = row.offset_m * k * wave(w.axis[5], t_s, f);
+  return o;
+}
+
+void place_shake(const ShakeOut& sh, Pose& p) {
+  const double cy = libm::cos(p.yaw), sy = libm::sin(p.yaw);
+  const Vec3 f = look_forward(p.yaw, p.pitch);
+  p.eye.x += cy * sh.right + f.x * sh.forward;
+  p.eye.y += sh.up + f.y * sh.forward;
+  p.eye.z += -sy * sh.right + f.z * sh.forward;
+  p.yaw += sh.yaw;
+  p.pitch = core::clamp(p.pitch + sh.pitch, -1.55, 1.55);
+  p.roll += sh.roll;
+}
+
 ShakeState make_shake(uint32_t seed) {
   ShakeState s;
   s.waves = make_waves(seed);
@@ -51,17 +74,8 @@ void add_trauma(ShakeState& s, double amount) {
 ShakeOut shake_at(const ShakeRow& row, ShakeState& s, double dt, double scale) {
   s.t += dt;
   s.trauma = core::clamp(s.trauma - row.decay_per_s * dt, 0.0, 1.0);
-  ShakeOut o;
-  if (s.trauma <= 0 || scale <= 0) return o;
-  const double k = libm::pow(s.trauma, row.exponent) * scale;
-  const double f = row.freq_hz;
-  o.yaw = row.yaw * k * wave(s.waves.axis[0], s.t, f);
-  o.pitch = row.pitch * k * wave(s.waves.axis[1], s.t, f);
-  o.roll = row.roll * k * wave(s.waves.axis[2], s.t, f);
-  o.right = row.offset_m * k * wave(s.waves.axis[3], s.t, f);
-  o.up = row.offset_m * k * wave(s.waves.axis[4], s.t, f);
-  o.forward = row.offset_m * k * wave(s.waves.axis[5], s.t, f);
-  return o;
+  if (s.trauma <= 0 || scale <= 0) return ShakeOut{};
+  return waves_at(row, s.waves, s.t, libm::pow(s.trauma, row.exponent) * scale);
 }
 
 }  // namespace ge::camera

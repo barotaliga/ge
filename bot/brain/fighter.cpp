@@ -1714,6 +1714,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
       cmd.buttons |= sh::kButtonJump;
     }
     keys_mark(f, cmd, keys_was, "lost");
+  } else if (!dead && afloat(f, s, me, cmd)) {
+    keys_mark(f, cmd, keys_was, "afloat");
   }
   keys_mark(f, cmd, keys_was, "swim");  // the swim's branches above (the rest marked their own)
 

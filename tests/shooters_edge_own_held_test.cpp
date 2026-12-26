@@ -80,6 +80,25 @@ TEST(quakes_packs_guns_are_held_as_ours) {
   CHECK(cl::own_pack_place(std::size(view::kPackKinds), looks.size()) == -1);
 }
 
+// Our grapple has a place in every game's set while the match has one, past the packs' in Quake's.
+TEST(the_grapple_is_held_where_the_match_has_one) {
+  const auto set = quake_set();
+  const view::WeaponLook* grapple = view::look_named(view::kGrapple);
+  CHECK(grapple != nullptr);
+  std::vector<const view::WeaponLook*> looks = cl::own_looks("q1", set, false, true);
+  CHECK(looks.size() == static_cast<size_t>(view::kWeapons) + 1 && looks.back() == grapple);
+  // It is no pack's gun's place.
+  CHECK(cl::own_pack_place(0, looks.size()) == int(view::kPackKinds[0]));
+  looks = cl::own_looks("q3", {}, true, true);
+  CHECK(!looks.empty() && looks.back() == grapple);
+  looks = cl::own_looks("rtcw", {}, true, true);
+  CHECK(!looks.empty() && looks.back() == grapple);
+  // Quake II's, which its capture the flag numbers, stays in that place in any match.
+  looks = cl::own_looks("q2", std::vector<ge::viewmodel::HeldModel>(11), false, true);
+  CHECK(looks.size() == std::size(ge::classic::kOwnInQ2) + std::size(ge::classic::kOwnInQ2Packs));
+  CHECK(!looks.empty() && looks.back() == grapple);
+}
+
 // Quake II has eleven weapons and one of ours for each: a set of its own is taken whole.
 TEST(quake_iis_set_is_ours_when_it_has_all_its_places) {
   const Window q2("q2");

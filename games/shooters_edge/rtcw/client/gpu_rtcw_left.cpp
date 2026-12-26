@@ -26,6 +26,11 @@
 #include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -39,6 +44,8 @@ namespace gr = ge::render;
 namespace mo = ge::morph;
 
 constexpr uint32_t kMostSpecks = 4096;
+constexpr int kLink = static_cast<int>(EffectModel::hook_segment);  // of a grapple's cable
+constexpr uint32_t kMostLinks = 512;                                // of every cable in a frame
 constexpr const char* kDot = "worn/speck";
 
 RtcwLeftSpeck look_of(const gr::Particle& p, float strength, bool quake) {
@@ -154,8 +161,8 @@ void RtcwLeftDrawn::read_model(const ThingsRead& r, int kind) {
   const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
   if (bytes.empty() || !mo::read_model(bytes, name, &m, &why) || m.frames.empty()) return;
   rtcw_worn_smooth(m);
-  // The puff alone takes the room's light.
-  const bool lit = kind == static_cast<int>(EffectModel::q2_fx) + 2;
+  // The puff and the cable take the room's light.
+  const bool lit = kind == static_cast<int>(EffectModel::q2_fx) + 2 || kind == kLink;
   for (size_t skin = 0; skin < std::min(m.skin_paths.size(), kMostSkins); ++skin) {
     ge::assets::Image image;
     if (!rtcw_worn_picture(*r.files, m, image, skin)) continue;
@@ -212,6 +219,10 @@ void RtcwLeftDrawn::read(const ThingsRead& r) {
   models_.clear();
   specks_.clear();
   dot_ = g3::kNoMaterial;
+#if SE_BUILT_Q2
+  if (std::ranges::find(r.models, ge::classic::kQ2HookFiles.hook) != r.models.end())
+    read_model(r, kLink);
+#endif
   BothPalettes both = read_both_palettes(*r.files);
   if (both.first.empty()) return;
   specks_.colours(std::move(both.first));
@@ -223,19 +234,33 @@ void RtcwLeftDrawn::read(const ThingsRead& r) {
   read_sprite(r, kSecond + 6);   // the great ball's burst
 }
 
-ba::MeshRoom RtcwLeftDrawn::room() { return {1, kMostSpecks * 4, kMostSpecks * 6, 0}; }
+ba::MeshRoom RtcwLeftDrawn::room() const {
+  ba::MeshRoom room{1, kMostSpecks * 4, kMostSpecks * 6, 0};
+  const auto link = models_.find({kLink, 0});
+  if (link == models_.end() || !link->second.has()) return room;
+  const mo::Model& m = link->second.lod.levels[0];
+  room.meshes += kMostLinks;
+  room.vertices += kMostLinks * m.vertex_count();
+  room.indices += kMostLinks * static_cast<uint32_t>(m.indices.size());
+  return room;
+}
 
 void RtcwLeftDrawn::step(const FxFrame& fx, int listed, int32_t now_ms, const RtcwGlowEye& eye,
                          bool classic) {
   standing_.clear();
   lights_.clear();
-  if (dot_ == g3::kNoMaterial) return;
-  if (!classic) return specks_.clear();
-  specks_.step(fx.births, now_ms);
+  // A cable's links alone are drawn here in the enhanced look too.
+  const bool all = classic && dot_ != g3::kNoMaterial;
+  if (all)
+    specks_.step(fx.births, now_ms);
+  else
+    specks_.clear();
+  uint32_t links = 0;
   for (const Placed& p : fx.models) {
     const int kind = p.modelindex - listed;
-    if (kind < 0) continue;
-    const bool sprite = models_.contains({kind, p.frame}) &&
+    if (kind < 0 || (!all && kind != kLink)) continue;
+    if (kind == kLink && ++links > kMostLinks) continue;
+    const bool sprite = kind != kLink && models_.contains({kind, p.frame}) &&
                         models_.at({kind, p.frame}).lod.levels[0].frames.size() == 1;
     const auto found = models_.find({kind, sprite ? p.frame : p.skin});
     if (found == models_.end() || !found->second.has()) continue;
@@ -257,6 +282,7 @@ void RtcwLeftDrawn::step(const FxFrame& fx, int listed, int32_t now_ms, const Rt
       for (float& a : axis) a *= p.scale;
     m.colour[3] = static_cast<uint8_t>(std::lround(std::clamp(p.alpha, 0.0f, 1.0f) * 255));
   }
+  if (!all) return;
   constexpr size_t kMapAxis[3] = {0, 2, 1};
   for (const effects::Light& l : fx.lights) {
     ba::MovingLight& light = lights_.emplace_back();

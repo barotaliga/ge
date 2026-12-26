@@ -190,6 +190,7 @@ constexpr Fall kFalls[] = {{gc::detail::rtcw_move::kEvFallDie, 9999, 0},
 
 void land(RtcwGameRules& r, int32_t slot, const Fall& fall, bool slick) {
   constexpr int32_t kQuietMs = 200;
+  if (rtcw_hook_softens(r, slot)) return;
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   if (fall.stunned_ms != 0 && !slick) {
     ps.move_time = fall.stunned_ms;
