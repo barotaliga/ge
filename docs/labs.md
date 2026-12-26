@@ -440,7 +440,7 @@ stay out of it.
 - **The tables are shared** (`level_report.hpp`): runs, goals, where the bot died, what can be
   reached and what shuts off the rest. A game's lab adds only what is its own.
 - **Writing a plan**: print `reach_table` from the start; the nearest thing with a way is most
-  often the next goal, and `barriers` names what has to be opened first.
+  often the next goal, and `barriers` names the doors that shut off the most.
 
 `labs level-run` shows it on a small level drawn in letters (`engine/play/sample_level.hpp`), which
 is also the shortest `LevelGame` to copy.

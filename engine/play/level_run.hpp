@@ -1,7 +1,7 @@
 // A LEVEL PLAYED TO ITS END, WITH SAVES, FOR ANY GAME. A bot that plays a whole level loses fights
 // on the way, and which ones turns on the smallest change of a rule. A run that starts over at each
 // death would say nothing about the level's second half; this one keeps saves in quiet moments
-// (level_saves.hpp), goes on from one after a death, and ends when the level lets the player go.
+// (level_saves.hpp), goes on from one after a death, and ends at the exit.
 // So a level is held to one question on every skill: can it still be played through?
 //
 // WHAT A GAME HANDS IN is a `LevelGame`: move everything by one fixed beat, bot included; say how
@@ -11,8 +11,8 @@
 // GOALS. The bot works through a list of its own (a switch, a door, the exit). The run only wants
 // to know which one is under way and whether it gets on: a goal that takes longer than
 // `goal_s` of the level's time, with no `progress`, is stuck, and the run goes back to before it
-// began. The goal's clock is kept WITH each save, so dying over and over in one place does not hide
-// that the goal is never done.
+// began. A save carries the time its goal had already taken, and a return restores it: deaths buy a
+// goal no extra time.
 //
 // THE SAME SAVE MUST NOT END THE SAME WAY: a run is deterministic, so going back and doing the same
 // again dies again. `go_back` is told to let `wait_s` pass first, longer each time that save is
@@ -61,7 +61,7 @@ class Trail {
 struct Standing {
   double level_s = 0;  // the level's own clock: goes back with a save
   bool alive = true;
-  bool left = false;        // the level has let him go: the end
+  bool left = false;        // out of the exit: the run is won
   bool lost = false;        // the level says it cannot be won any more (a rule was broken)
   bool held = false;        // a scene holds him: the goal's clock stands still
   bool threatened = false;  // an enemy is in view or after him
@@ -98,7 +98,7 @@ class LevelGame {
   // Put him at `start.at` with `start.goal` under way, before the first beat. What the goals
   // before it would have done to the level has not happened. False with `error` when it cannot.
   virtual bool start_at(const LevelStart& start, std::string& error);
-  // What can be got to from where he stands, and what shuts off the rest (level_reach.hpp).
+  // The survey a stuck run ends with (level_reach.hpp); empty for a game without a way search.
   virtual Reach reach() const;
 };
 
@@ -114,7 +114,7 @@ struct LevelRules {
 };
 
 enum class LevelEnd : uint8_t {
-  left,        // the level let him go
+  left,        // won
   no_time,     // `most_s` gone by
   no_returns,  // `most_returns` used
   stuck,       // a goal that is never done
