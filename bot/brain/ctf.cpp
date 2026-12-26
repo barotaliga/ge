@@ -248,6 +248,10 @@ bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, doubl
   const int32_t kept = std::exchange(f.objective, n);
   fighter_parts::go_to(f, n, -1, to);
   f.objective = kept;
+  // Without a way there, and steps given up on: those are forgiven, or he stands until he dies.
+  // Such a map's ways are few, and one missed jump may close the last of them.
+  if (Pilot& p = f.bot.pilot.pilot; p.mode == PilotMode::idle && p.route.empty() && !p.cut.empty())
+    pilot_forgive(p, nav_nearest(*p.g, me), n);
   if (why) {
     why->decide("ctf");
     why->choose(ctf_role_name(r), "its part in the team's capture the flag");

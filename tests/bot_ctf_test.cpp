@@ -310,4 +310,8 @@ TEST(a_part_is_gone_to_past_a_drop_with_no_way_back) {
   CHECK(sb::ctf_goal(f, sb::BotView(seen), st, {1500, 0, 24}, 1, nullptr));
   CHECK_MSG(f.goal_node == 1, "the part's place past the drop is refused: go_to's trap check");
   CHECK(f.objective == 7);  // the map's own way is kept
+  // No way there and a step given up on: it is forgiven, so the next plan may take it.
+  f.bot.pilot.pilot.cut = {{0, 1, sb::NavKind::jump, 1}};
+  CHECK(sb::ctf_goal(f, sb::BotView(seen), st, {1500, 0, 24}, 1.1, nullptr));
+  CHECK(f.bot.pilot.pilot.cut.empty());
 }

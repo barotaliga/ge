@@ -515,6 +515,7 @@ int64_t tag_sunk_falls(NavGraph& g, std::span<const NavMover> movers);
 // `book`: the game's people's tricks and routes by map (shooterbots/map_book.hpp), each proven by
 // the move. False with `error` when no floor holds a node. `set`: the grid's (a trick map's narrow
 // platforms need a finer one than the default 32 units: the `se-trick` lab's --spacing).
+// A version 46 map's always looks for the ways narrower than it (`NavSettings::squeeze`).
 bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                    const ge::shooterbots::MapBook& book, const char* start_class, MapNav& out,
                    std::string& error,
