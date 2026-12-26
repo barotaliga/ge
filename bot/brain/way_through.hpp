@@ -669,6 +669,7 @@ constexpr double kWayStuck_s = 1.5;
 struct Wedge {
   sh::Vec3f still_at;                    // where he last moved from
   double still_since = 0;                // and since when he has not
+  double rests_since = -1;               // no way pressed since then (-1: he presses one)
   int64_t shoves = 0;                    // commands he jumped and stepped aside to come free
   int64_t shots = 0;                     // commands he fired at a monster that held him up
   int body = -1;                         // the body he is up against, no fight of his (-1: none)

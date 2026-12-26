@@ -76,7 +76,8 @@ bool write_series(const std::filesystem::path& file, const std::string& text) {
   std::error_code ec;
   std::filesystem::create_directories(file.parent_path(), ec);
   std::ofstream out(file, std::ios::binary);
-  return out && (out << text);
+  const size_t head = std::min(text.find('\n'), text.size());  // cfg_save's own line stays first
+  return out && (out << text.substr(0, head) << "\n" << kSeriesMark << text.substr(head));
 }
 
 // The player's own binds of a held button in our words: a key the loaded game's spelling holds

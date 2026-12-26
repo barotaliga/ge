@@ -22,6 +22,7 @@ namespace shooters_edge::client {
 namespace {
 constexpr double kDeg = 3.14159265358979323846 / 180;
 constexpr double kTau = 2 * 3.14159265358979323846;
+constexpr double kStillCycleS = 0.05;  // v_bob_cycle's least: no bob (a cycle of 0 is kept as it)
 }  // namespace
 
 void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) {
@@ -197,6 +198,9 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
   static const ge::camera::FirstPersonRow kClassic =
       ge::camera::classic_first_person(ge::brush::kUnitM);
   ge::camera::apply_first_person_cvars(c, kClassic, v.row);
+  // A cycle of 0 is no bob, as in Quake's own clients; the setting keeps it as its least, which
+  // would shake the eye twenty times a second.
+  if (c.bobcycle <= kStillCycleS) v.row.bob = 0;
   // The sway's shape: the map's pitch and yaw turn the other way from the rig's.
   for (int k = 0; k < 3; k++) {
     v.idle_cycle[k] = c.idle_cycle[k];

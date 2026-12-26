@@ -20,6 +20,11 @@ namespace ge::shooterbots {
 // better than his a short detour; ammunition only while he is short of it.
 double way_tend_worth(const ItemSpot& it, const Stats& now);
 
+// The walk to `node` as he weighs it, s: the part through places he has not been counts for more.
+// What waits there is not known, and he goes back through rooms he has cleared for his health
+// (bunk1: at 43 health he set out for a box past a berserk and four guards not yet met).
+double way_tend_walk(const WayThrough& w, int32_t node);
+
 // With nobody about (`FightMode::roam`): the item he goes for before the map's way (its node; -1
 // none), the one whose walk is the smallest part of what it is worth. The one he is on its way to
 // is kept while it lies there and is still worth its walk. Given up on as `way_arm`'s are.

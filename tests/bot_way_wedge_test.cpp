@@ -107,6 +107,30 @@ TEST(a_body_that_holds_him_up_is_gone_round_until_it_moves) {
   CHECK(way.bodies.empty() && way.closed_shut.empty());
 }
 
+// Three seconds at a drawbridge with no key down, then off: no jump until he is stuck.
+TEST(a_wait_is_not_being_stuck) {
+  Floor x({});
+  sb::Wedge w;
+  const sb::BotView s(*x.view);
+  double t = 0;
+  for (int i = 0; i < 30; i++, t += 0.1) {
+    sh::MoveCmd stand;
+    sb::unwedge(w, *x.f, s, 1, t, stand, false);
+  }
+  sh::MoveCmd go;
+  go.forward = 400;
+  sb::unwedge(w, *x.f, s, 1, t, go, false);
+  CHECK_MSG((go.buttons & sh::kButtonJump) == 0 && go.side == 0,
+            "the first step after a wait was a shove (unwedge)");
+  // Pressing on and going nowhere he is stuck, and shoves.
+  for (int i = 0; i < 20; i++, t += 0.1) {
+    go = {};
+    go.forward = 400;
+    sb::unwedge(w, *x.f, s, 1, t, go, false);
+  }
+  CHECK_MSG(w.shoves > 0, "stuck for two seconds he did not shove (unwedge)");
+}
+
 // lab's hanging prisoner: shoved aside and walking back at it he was never still, 40 units to and
 // fro.
 TEST(a_body_he_sways_before_is_gone_round_too) {
