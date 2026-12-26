@@ -78,6 +78,7 @@ std::vector<const view::WeaponLook*> own_looks(std::string_view game,
   }
   if (game == "rtcw") {
     for (const std::string_view name : gc::kOwnInRtcw) add(name);
+    if (grapple) add(view::kGrapple);
     return out;
   }
   for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);

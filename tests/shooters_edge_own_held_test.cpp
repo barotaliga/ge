@@ -91,6 +91,8 @@ TEST(the_grapple_is_held_where_the_match_has_one) {
   CHECK(cl::own_pack_place(0, looks.size()) == int(view::kPackKinds[0]));
   looks = cl::own_looks("q3", {}, true, true);
   CHECK(!looks.empty() && looks.back() == grapple);
+  looks = cl::own_looks("rtcw", {}, true, true);
+  CHECK(!looks.empty() && looks.back() == grapple);
   // Quake II's, which its capture the flag numbers, stays in that place in any match.
   looks = cl::own_looks("q2", std::vector<ge::viewmodel::HeldModel>(11), false, true);
   CHECK(looks.size() == std::size(ge::classic::kOwnInQ2) + std::size(ge::classic::kOwnInQ2Packs));

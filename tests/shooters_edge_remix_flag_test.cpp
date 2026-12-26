@@ -278,7 +278,12 @@ TEST(the_settings_need_quake_iis_capture_the_flag) {
   cl::remix_dress(r, s, "q1");
   CHECK(r.grapple.empty());
   s.items = "se";
-  cl::remix_dress(r, s, "q1");
-  CHECK(r.grapple == "q2");
+  // In every game whose rules throw it.
+  for (const char* played : {"q1", "q2", "q3", "rtcw"}) {
+    cl::remix_dress(r, s, played);
+    CHECK_MSG(r.grapple == "q2", std::string(played));
+  }
+  cl::remix_dress(r, s, "doom");
+  CHECK(r.grapple.empty());
   fs::remove_all(root);
 }

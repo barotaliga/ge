@@ -516,7 +516,7 @@ std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
                                 std::string_view played, bool ours) {
   const bool there = r.state.on && (ours || !r.state.flag_basedir.empty()) && !r.mod_rules;
   // The rules that throw the hook and lay the techs down.
-  const bool plays = played == "q1" || played == "q2" || played == "q3";
+  const bool plays = played == "q1" || played == "q2" || played == "q3" || played == "rtcw";
   return there && plays && asked == "q2" ? "q2" : std::string_view();
 }
 
