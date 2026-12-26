@@ -13,15 +13,9 @@
 
 #include "server/server.hpp"
 
-namespace shooters_edge::server {
-struct RtcwGameRules;
-}  // namespace shooters_edge::server
-
 namespace shooters_edge::net {
 
 const ge::server::ServerGame& rtcw_server_game();
-// The rules of a game that one's `create` made, whichever it plays (a lab's look).
-server::RtcwGameRules& rtcw_server_rules(void* game);
 // Whether a server started on `config` plays a multiplayer match.
 bool rtcw_is_match(const ge::server::ServerConfig& config);
 

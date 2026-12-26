@@ -13,12 +13,16 @@
 
 #include "check.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
@@ -103,6 +107,25 @@ TEST(a_player_is_drawn_by_its_look_unless_it_is_hidden_or_unknown) {
   CHECK(s.figures[1].origin[0] == 64.0f);
   CHECK(s.figures[1].angles[1] == 90.0f);
 }
+
+#if SE_BUILT_Q2
+TEST(a_lent_hook_is_known_by_the_number_the_server_gave_it) {
+  std::vector<std::string> texts = level_texts();
+  constexpr int32_t kHook = 7;
+  texts[size_t(gc::rtcw_mp_text(32) + kHook)] = gc::kQ2HookFiles.hook;
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kMulti, 2);
+  gc::RtcwEntityState hook = told(90, 0);
+  hook.model = kHook;
+  hook.other_entity = 3;
+  hook.pos.base[2] = 40;
+  const cl::RtcwScene s = drawn(book, {hook});
+  CHECK(s.hooks.size() == size_t{1});
+  if (s.hooks.empty()) return;
+  CHECK(s.hooks[0].entity == 90);
+  CHECK(s.hooks[0].owner == 3);
+  CHECK(s.hooks[0].at[2] == 40.0f);
+}
+#endif
 
 TEST(a_shot_told_is_the_figures_and_not_another_event) {
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);

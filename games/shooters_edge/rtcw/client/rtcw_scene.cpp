@@ -918,7 +918,9 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   book.thrown[0] = model_number(book, kBarrelModel);
   book.bat = model_number(book, kBatModel);
 #if SE_BUILT_Q2
-  book.hook = model_number(book, gc::kQ2HookFiles.hook);
+  // The server numbers it when it lends the hook out.
+  const auto hook = std::ranges::find(book.models, gc::kQ2HookFiles.hook);
+  if (hook != book.models.end()) book.hook = static_cast<int32_t>(hook - book.models.begin());
 #endif
   const auto lamps = static_cast<size_t>(single ? 880 : gc::rtcw_mp_text(880));
   constexpr size_t kLamps = 128;
