@@ -12,6 +12,8 @@
 #include <queue>
 #include <utility>
 
+#include "core/num.hpp"
+
 namespace ge::play {
 
 namespace {
@@ -172,7 +174,8 @@ void SampleLevel::beat() {
 }
 
 std::array<double, 3> SampleLevel::place(int square) const {
-  return {(square % width_ + 0.5) * kSquare, (square / width_ + 0.5) * kSquare, 0};
+  const double x = square % width_, y = std::div(square, width_).quot;
+  return {(x + 0.5) * kSquare, (y + 0.5) * kSquare, 0};
 }
 
 Standing SampleLevel::standing() const {
@@ -208,7 +211,7 @@ bool SampleLevel::go_back(const Kept& kept, double wait_s) {
   const auto* state = dynamic_cast<const State*>(&kept);
   if (state == nullptr) return false;
   now_ = *state;
-  now_.idle = static_cast<int>(wait_s / kBeat + 0.5);
+  now_.idle = static_cast<int>(core::num::round(wait_s / kBeat));
   return true;
 }
 

@@ -215,6 +215,7 @@ TEST(the_sample_level_ends_at_every_skill_as_kept) {
     CHECK(r.end == LevelEnd::left);
     const std::optional<LevelRow> now = level_row("skill-" + std::to_string(skill), r);
     CHECK(now.has_value());
+    if (!now) continue;
     CHECK_MSG(to_text(*now) == line,
               "kept " + line + "\n  now " + to_text(*now) + "\n  " + hold_level(*kept, *now).text);
     skill++;
@@ -248,7 +249,10 @@ TEST(a_run_from_part_of_the_way_is_not_kept) {
 }
 
 TEST(a_moved_run_is_told_from_a_broken_one) {
-  const LevelRow kept = *read_level_row("lab.2 left 3 900 00000000000000aa 0:01 1:02 2:03");
+  const auto row = [](const std::string& line) {
+    return read_level_row(line).value_or(LevelRow{});
+  };
+  const LevelRow kept = row("lab.2 left 3 900 00000000000000aa 0:01 1:02 2:03");
   LevelRow now = kept;
   CHECK(hold_level(kept, now).hold == Hold::same);
   now.trail++;
@@ -260,7 +264,7 @@ TEST(a_moved_run_is_told_from_a_broken_one) {
   now.end = "stuck";
   CHECK(hold_level(kept, now).hold == Hold::broken);
   CHECK(hold_level(now, kept).hold == Hold::mended);
-  CHECK(to_text(*read_level_row(to_text(kept))) == to_text(kept));
+  CHECK(to_text(row(to_text(kept))) == to_text(kept));
   CHECK(!read_level_row("# a comment line of words").has_value());
   CHECK(!read_level_row("lab.2 left three 900 aa").has_value());
 }

@@ -80,7 +80,7 @@ void run(ge::lab::Lab& lab) {
   if (!lab.arg("from").empty()) {
     if (!read_start(lab.arg("from"), start)) {
       lab.fail("--from=" + lab.arg("from") + " is not <goal>@<x>,<y>",
-               "Give a goal's number and a place, such as --from=1@352,480.");
+               "next: give a goal's number and a place, such as --from=1@352,480");
       return;
     }
     rules.start = &start;
@@ -100,7 +100,9 @@ void run(ge::lab::Lab& lab) {
     lab.metric(name + ".played", r.played_s, "s");
     lab.metric(name + ".played-one-save", runs.back().second.played_s, "s");
     if (r.end != play::LevelEnd::left)
-      lab.fail(name + " ended " + play::level_end_name(r.end), r.why);
+      lab.fail("the bot did not get through at " + name + ": " + play::level_end_name(r.end) +
+                   ", " + r.why,
+               "next: run it alone with --skills and read the deaths table and the picture");
     if (skill != skills.back()) continue;
     lab.table(play::goals_table(game, r));
     lab.table(play::deaths_table(game, r, play::SampleLevel::kSquare));
@@ -123,7 +125,7 @@ void run(ge::lab::Lab& lab) {
   if (stuck.end != play::LevelEnd::stuck) {
     lab.fail("a plan without switch a should be stuck and ended " +
                  std::string(play::level_end_name(stuck.end)),
-             "See engine/play/level_run.cpp: the goal's clock.");
+             "next: see the goal's clock in engine/play/level_run.cpp");
   }
 }
 
