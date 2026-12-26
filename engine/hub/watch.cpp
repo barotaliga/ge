@@ -32,6 +32,20 @@ namespace {
 
 constexpr size_t kOtherBroadcasts = 6;
 
+// The Watch page is loaded once, since loading it again would start the viewer over. So its words
+// about the match (the mode and map, who watches, the scoreboard) are taken from a fresh copy of
+// the page every kPageRefreshS seconds while it is in view. A hub that does not answer, or a match
+// that is over, leaves the last ones standing.
+std::string live_words() {
+  return "<script>setInterval(function(){if(document.hidden)return;"
+         "fetch(location.pathname).then(function(r){return r.ok?r.text():\"\";})"
+         ".then(function(t){var d=new DOMParser().parseFromString(t,\"text/html\");"
+         "[\"live-match\",\"live-watching\",\"live-score\"].forEach(function(id){"
+         "var a=document.getElementById(id),b=d.getElementById(id);"
+         "if(a&&b)a.innerHTML=b.innerHTML;});}).catch(function(){});}," +
+         std::to_string(kPageRefreshS * 1000) + ");</script>";
+}
+
 std::string viewer_name(const HubSpec& spec) {
   return (spec.id.empty() ? std::string("game") : spec.id) + "_viewer";
 }
@@ -274,8 +288,8 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   if (source) {
     const gn::Status& s = source->status;
-    h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
-         html_escape(s.map) + "</p>";
+    h += "<p class=\"meta\" id=\"live-match\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) +
+         "</b> · " + html_escape(s.map) + "</p>";
   }
   if (gate.state == MapWant::fetching) {
     h += "<div class=\"viewer\">" + gate.html + "</div>";
@@ -289,13 +303,14 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
        html_escape(gn::to_string(node)) + "/" + std::to_string(stream) + "\">Open in the game</a>";
   if (tv && tv->have && channel) {
-    h += "<span class=\"small\">" + status_key(tv->status, "viewers") + " watching";
+    h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
+         " watching";
     if (!listed.empty()) h += " · " + html_escape(listed) + " recordings";
     if (!shelf.empty()) h += " · " + html_escape(shelf) + " playlists";
     h += "</span>";
   } else if (tv && tv->have) {
-    h += "<span class=\"small\">" + status_key(tv->status, "viewers") + " watching · " +
-         status_key(tv->status, "delay_s") + " s behind</span>";
+    h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
+         " watching · " + status_key(tv->status, "delay_s") + " s behind</span>";
   }
   h += "</p>";
   if (!listed.empty()) {
@@ -310,7 +325,10 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
          watch_path(node, stream) + "#playlists\" target=\"_blank\">Open the playlists</a>.</p>";
   }
   h += "</section><aside>";
-  if (source) h += "<h3>Scoreboard</h3>" + scoreboard_html(spec, source->status, skin);
+  if (source) {
+    h += "<h3>Scoreboard</h3><div id=\"live-score\">" +
+         scoreboard_html(spec, source->status, skin) + "</div>";
+  }
   if (!others.empty()) {
     h += "<h3>Also live</h3><ul class=\"also\">";
     for (size_t i = 0; i < others.size() && i < kOtherBroadcasts; i++) {
@@ -321,7 +339,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     }
     h += "</ul>";
   }
-  h += "</aside></main>" + foot(true);
+  h += "</aside></main>" + (gate.refresh_s > 0 ? "" : live_words()) + foot(true);
   return worn(skin, look,
               gate.refresh_s > 0 ? wait_page(spec, title, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), kPageRefreshS));

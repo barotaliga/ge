@@ -123,6 +123,10 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live
   CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Open in the game"));
   CHECK(has(a.body, "7 watching · 30 s behind"));
+  // The page is loaded once: its scores and its count of watchers follow a fresh copy of it.
+  CHECK(has(a.body, "fetch(location.pathname)") && has(a.body, "},5000);</script>"));
+  CHECK(has(a.body, "id=\"live-score\"") && has(a.body, "id=\"live-watching\"") &&
+        has(a.body, "id=\"live-match\""));
   CHECK(has(a.body, "id=\"viewer-status\""));
   // A viewer that stops says so on the page: its abort, an error, a promise nobody caught.
   CHECK(has(a.body, "Module.onAbort=stopped") && has(a.body, "unhandledrejection"));
