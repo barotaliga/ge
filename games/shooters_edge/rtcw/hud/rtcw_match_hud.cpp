@@ -530,6 +530,13 @@ void draw_clock(const RtcwHudInput& in, RtcwHudOps& out) {
   if (carries_goal(in))
     put_picture(out, {kClockLeft - 12, y + 4, kLoad, kLoad}, "models/multiplayer/treasure/treasure",
                 plain);
+  y += carries_goal(in) ? kLoad : 0;
+  // Quake II's tech he carries (`cr_techs`), by its own game's picture.
+  constexpr int32_t kTechs = 4;
+  constexpr float kTech = 24;
+  if (const int32_t tech = in.player->stats[gc::kRtcwStatTech]; tech > 0 && tech <= kTechs)
+    put_picture(out, {kClockLeft, y + 4, kTech, kTech},
+                "worn:pics/tech" + std::to_string(tech) + ".pcx", plain);
 }
 
 void draw_watcher_help(const RtcwHudInput& in, RtcwHudOps& out) {

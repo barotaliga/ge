@@ -248,10 +248,14 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
   const bool worn = match && gc::rtcw_worn(rules.set.wear, R) != nullptr;
   const bool moves = match && gc::rtcw_worn_move(rules.set.physics) != nullptr;
   const bool shaped = match && ge::shooter::body_boxes(rules.set.body) != nullptr;
-  if (rules.set.foreign || ours || worn || moves || shaped) serve_pair(info, "cr_enabled", "1");
+  const bool hooks = match && rules.flag.hooks, techs = rules.flag.techs;
+  if (rules.set.foreign || ours || worn || moves || shaped || hooks || techs)
+    serve_pair(info, "cr_enabled", "1");
   if (worn) serve_pair(info, "cr_items", rules.set.wear);
   if (moves) serve_pair(info, "cr_physics", rules.set.physics);
   if (shaped) serve_pair(info, "cr_player_collision", rules.set.body);
+  if (hooks) serve_pair(info, "cr_grapple", rules.set.grapple);
+  if (techs) serve_pair(info, "cr_techs", rules.set.techs);
   if (ours) serve_pair(info, "cr_items_look", rules.set.items_look);
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }

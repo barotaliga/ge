@@ -59,6 +59,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/rtcw/server/rtcw_flag_things.hpp"
 #include "shooters_edge/rtcw/server/rtcw_foreign_parts.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bats.hpp"
@@ -91,6 +92,17 @@ inline constexpr const char* kRtcwWearHelp =
     "shots from this game's own.";
 inline constexpr const char* kRtcwWearValues =
     "empty: this game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
+
+// The settings `sv_grapple` and `sv_techs` (rtcw_flag_things.hpp): the first in both, the techs in
+// a match alone.
+inline constexpr const char* kRtcwGrappleHelp =
+    "Whose grapple the players have on a key of its own (+hook), from the next map on.";
+inline constexpr const char* kRtcwGrappleValues = "empty: none (the default); q2: Quake II's";
+inline constexpr const char* kRtcwTechsHelp =
+    "Whose techs lie about the match, one to a player, from the next map on.";
+inline constexpr const char* kRtcwTechsValues =
+    "empty: none (the default); q2: Quake II's four (Disruptor Shield, Power Amplifier, Time "
+    "Accel, AutoDoc)";
 
 // The setting `sv_monsters` (rtcw_campaign_guest.hpp), the campaign's alone.
 inline constexpr const char* kRtcwMonstersHelp =
@@ -128,6 +140,7 @@ struct RtcwRulesSettings {
   std::string wear;
   // Whose movement the players have, and whose box (rtcw_worn_move.hpp): named the same way.
   std::string physics, body;
+  std::string grapple, techs;  // "q2" or empty: none (rtcw_flag_things.hpp)
   std::string items_look;  // "se": the players see Shooter's Edge's own things; empty: the game's
   // The campaign: whose monsters stand in for its enemies ("q1", "q2"; empty: none do).
   std::string monsters;
@@ -321,6 +334,7 @@ struct RtcwGameRules {
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
   RtcwForeignParts foreign;     // multiplayer: what another game's map does
   RtcwTargets targets;          // moving parts a shot uses or hurts
+  RtcwFlagThings flag;          // Quake II's grapple and techs (rtcw_flag_things.hpp)
   RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
   RtcwRounds rounds;            // kept from one round to the next
   RtcwCamera camera;            // single player: the scene watched (rtcw_game_camera.hpp)

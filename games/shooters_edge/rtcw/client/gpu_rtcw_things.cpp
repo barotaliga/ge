@@ -126,7 +126,7 @@ class RtcwThings final : public WorldThings {
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
                        beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room(),
                        signs = RtcwSignsDrawn::room(), glows = RtcwGlowsDrawn::room(),
-                       left = RtcwLeftDrawn::room(),
+                       left = left_.room(),
                        dead = RtcwFallen::room({figure_.meshes, figure_.vertices, figure_.indices});
     const ba::MeshRoom lent = lender_.room();
     return {lent.meshes + kFigures * figure_.meshes + kModels * model_.meshes + glows.meshes +
@@ -490,6 +490,7 @@ void RtcwThings::read(const ThingsRead& r) {
   for (const RtcwWornThing& t : worn_.all())
     for (const RtcwWornModel* m : {&t.missile, &t.piece}) model_.take(size_of(m->lod));
   for (const auto& [name, m] : worn_.guests()) model_.take(size_of(m.lod));
+  for (const auto& [number, m] : worn_.flag_things()) model_.take(size_of(m.lod));
   ThingsRead with_worn = r;
   with_worn.pictures = &worn_.pictures();
   figures_.resize(looks_.size());
@@ -895,6 +896,10 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
       at.frame = at.before = 0;
       return place_model(f, *shot, at);
     }
+  if (const RtcwWornModel* lent = worn_.flag_thing(told.model); lent != nullptr) {
+    constexpr float kShows = 0.6f;  // the least light it is found by, as in its own game
+    return place_model(f, *lent, told, kShows);
+  }
   if (told.worn != 0)
     if (const RtcwWornThing* worn = worn_.find(wears_, told.worn);
         worn != nullptr && worn->missile.has())
@@ -1444,6 +1449,8 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
     add_light(at, gun.light, gun.reach + static_cast<float>(ge::core::int_in(dice_, 0, 31)));
   }
   if (!drawn) return;
+  own_muzzle_.end_drawn = true;  // of any weapon: a grapple's cable leaves there
+  std::ranges::copy(muzzle.origin, std::begin(own_muzzle_.end));
   if (burns) {
     own_muzzle_.held = true;
     own_muzzle_.weapon = fire;
@@ -1662,9 +1669,17 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (const RtcwSceneModel& told : scene->models)
     if (told.guest_shot == 0 && lender_.take(told)) lent_models_.insert(told.entity);
   const ThingsDrawn& lent = lender_.draw(f, scene->time_ms);
-  if (const ThingsMuzzle muzzle = lender_.muzzle(); muzzle.held && !classic) {
+  const ThingsMuzzle muzzle = lender_.muzzle();
+  if (muzzle.end_drawn) {
+    own_muzzle_.end_drawn = true;
+    std::copy_n(muzzle.end, 3, own_muzzle_.end);
+  }
+  if (muzzle.held && !classic) {
     // The same place, its fire by this game's list of them.
+    const ThingsMuzzle ends = own_muzzle_;
     own_muzzle_ = muzzle;
+    own_muzzle_.end_drawn = ends.end_drawn;
+    std::copy_n(ends.end, 3, own_muzzle_.end);
     own_muzzle_.weapon = 0;
     for (const RtcwSceneFigure& who : scene->figures)
       if (const RtcwWornThing* worn = who.own ? worn_of(who) : nullptr; worn != nullptr)

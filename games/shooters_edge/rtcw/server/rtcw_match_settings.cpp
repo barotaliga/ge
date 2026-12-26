@@ -389,6 +389,20 @@ void add_bodies(con::Cvars& v, RtcwRulesSettings& set) {
           .kind = con::CvarKind::text,
           .values = kRtcwWearValues},
          &set.body);
+  v.bind({.name = "sv_grapple",
+          .fallback = "",
+          .flags = kNextMap,
+          .help = kRtcwGrappleHelp,
+          .kind = con::CvarKind::text,
+          .values = kRtcwGrappleValues},
+         &set.grapple);
+  v.bind({.name = "sv_techs",
+          .fallback = "",
+          .flags = kNextMap,
+          .help = kRtcwTechsHelp,
+          .kind = con::CvarKind::text,
+          .values = kRtcwTechsValues},
+         &set.techs);
   v.bind({.name = "g_speed",
           .fallback = "320",
           .flags = con::kServer,
@@ -461,6 +475,8 @@ void add_fairness(con::Cvars& v, RtcwRulesSettings& set) {
   v.add_synonym("cr_items", "sv_wear");
   v.add_synonym("cr_physics", "sv_physics");
   v.add_synonym("cr_player_collision", "sv_body");
+  v.add_synonym("cr_grapple", "sv_grapple");
+  v.add_synonym("cr_techs", "sv_techs");
   v.add_synonym("sv_antilag", "g_antilag");  // as every other game's server has it
   v.bind({.name = "g_altStopwatchMode",
           .fallback = "0",

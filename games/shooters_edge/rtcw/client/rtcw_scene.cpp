@@ -17,6 +17,7 @@
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/client/rtcw_guest_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -27,6 +28,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
+
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -588,6 +593,11 @@ void add_standing(Told& t) {
   if (t.out.models.size() == before) return;
   RtcwSceneModel& m = t.out.models.back();
   m.scenery = t.type == Type::kModel;
+  if (t.type == Type::kGeneral && t.s.model != 0 && t.s.model == t.book.hook) {
+    RtcwSceneHook& hook = t.out.hooks.emplace_back();
+    hook.entity = t.s.number, hook.owner = t.s.other_entity;
+    std::copy_n(t.origin, 3, hook.at);
+  }
   m.casts = true;
   if (t.type != Type::kMountedGun || !t.in.wire || t.s.other_entity == t.s.number) return;
   m.gunner = t.s.other_entity;
@@ -907,6 +917,9 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   list_thrown(book);
   book.thrown[0] = model_number(book, kBarrelModel);
   book.bat = model_number(book, kBatModel);
+#if SE_BUILT_Q2
+  book.hook = model_number(book, gc::kQ2HookFiles.hook);
+#endif
   const auto lamps = static_cast<size_t>(single ? 880 : gc::rtcw_mp_text(880));
   constexpr size_t kLamps = 128;
   for (size_t n = 1; n < kLamps && lamps + n < texts.size(); ++n)
@@ -1030,6 +1043,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->time_ms = in.time_ms;
   out->figures.clear();
   out->models.clear();
+  out->hooks.clear();
   out->brushes.clear();
   out->standins.clear();
   out->looks = static_cast<int32_t>(book.figures.size());

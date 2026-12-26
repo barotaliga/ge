@@ -32,12 +32,18 @@
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_lender.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 #include "vfs/search.hpp"
 #if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
+
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#include "shooters_edge/q2/defs/q2_tech_rules.hpp"
+#endif
 #endif
 
 namespace shooters_edge::client {
@@ -543,6 +549,24 @@ void RtcwWornThings::read_guests(const ThingsRead& r) {
   }
 }
 
+void RtcwWornThings::read_flag_things(const ThingsRead& r) {
+#if SE_BUILT_Q2
+  const auto read = [&](const char* name) {
+    if (const auto at = std::ranges::find(r.models, name); at != r.models.end())
+      read_model(r, name, flag_things_[static_cast<int32_t>(at - r.models.begin())]);
+  };
+  read(gc::kQ2HookFiles.hook);
+  for (const gc::Q2TechRow& row : gc::kQ2TechRows) read(row.model);
+#else
+  (void)r;
+#endif
+}
+
+const RtcwWornModel* RtcwWornThings::flag_thing(int32_t model) const {
+  const auto at = flag_things_.find(model);
+  return at == flag_things_.end() || !at->second.has() ? nullptr : &at->second;
+}
+
 const RtcwWornModel* RtcwWornThings::guest(int32_t guest) const {
   const gc::RtcwGuest& row = gc::rtcw_guest(guest);
   const auto at = guests_.find({std::string(row.model), row.skin});
@@ -580,6 +604,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
   things_.clear();
   items_.clear();
   guests_.clear();
+  flag_things_.clear();
   figures_.clear();
   painted_.clear();
   const auto painted_over = [this](ge::brush::app::PictureSource under) {
@@ -594,6 +619,7 @@ void RtcwWornThings::read(const ThingsRead& level) {
   theirs_ = painted_over(rtcw_guest_pictures(*r.files, *r.pictures));
   for (const RtcwWornMan& man : kMen) man.body.empty() ? read_parts(r, man) : read_whole(r, man);
   read_guests(r);
+  read_flag_things(r);
   for (const std::string_view id : rtcw_worn_games()) {
     // Any of a game's view models tells that its packs are open.
     const std::span<const RtcwWornLook> looks = rtcw_worn_looks(id);
