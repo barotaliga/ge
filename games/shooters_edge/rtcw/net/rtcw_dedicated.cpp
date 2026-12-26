@@ -51,6 +51,7 @@ constexpr gs::GameRule kRules[] = {
     {"cr_items_look", sv::kRtcwLookHelp, nullptr, sv::kRtcwLookValues},
     {"sv_physics", sv::kRtcwPhysicsHelp, nullptr, sv::kRtcwWearValues},
     {"sv_body", sv::kRtcwBodyHelp, nullptr, sv::kRtcwWearValues},
+    {"sv_grapple", sv::kRtcwGrappleHelp, nullptr, sv::kRtcwGrappleValues},
     {"sv_monsters", sv::kRtcwMonstersHelp, nullptr, sv::kRtcwMonstersValues},
     {"cheats", "Whether the first level is served with the cheats on, as spdevmap serves one.",
      nullptr, "0: no cheats (the default); 1: cheats, set at start", false, "spdevmap sv_cheats"},
@@ -239,6 +240,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->config.rules.breath = breath;
   g->config.rules.physics = rule("sv_physics");
   g->config.rules.body = rule("sv_body");
+  g->config.rules.grapple = rule("sv_grapple");
   g->config.rules.monsters = rule("sv_monsters");
   g->config.rules.cheats = c.cheats != 0 || rule("cheats") == "1";
   g->config.seed = c.seed;

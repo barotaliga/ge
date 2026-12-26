@@ -387,9 +387,30 @@ void sprint(Step& s) {
   s.keep.sprint_exert_time = 0;
 }
 
+// A hook that holds draws him to it by the eyes, whatever he presses, slower over the last of the
+// way; true when one does.
+bool drawn_by_hook(Step& s) {
+  constexpr float kNear = 64, kSag_s = 0.1f;  // of falling, taken off the rise
+  RtcwPlayerState& ps = s.ps;
+  const auto speed = static_cast<float>(ps.stats[kRtcwStatHookSpeed]);
+  if (speed <= 0 || ps.move_type != kRtcwMoveNormal || ps.stats[kRtcwStatHealth] <= 0) return false;
+  const int32_t* at = &ps.stats[kRtcwStatHookPoint];
+  Vec3f way =
+      Vec3f{static_cast<float>(at[0]), static_cast<float>(at[1]), static_cast<float>(at[2])} -
+      vec(ps.origin) - Vec3f{0, 0, static_cast<float>(ps.view_height)};
+  const float off = sh::normalize(way);
+  way = way * (speed * std::min(off / kNear, 1.0f));
+  way.z -= static_cast<float>(ps.gravity) * kSag_s;
+  put(ps.velocity, way);
+  s.walking = s.ground_plane = false;
+  ps.ground_entity = kRtcwEntityNone;
+  return true;
+}
+
 // The one way of moving this step.
 void move_one_way(Step& s) {
   const RtcwPlayerState& ps = s.ps;
+  if (drawn_by_hook(s)) return air_move(s);
   if (!s.multi() && ps.powerups[kPowerFlight])
     fly_move(s);
   else if (s.ladder)

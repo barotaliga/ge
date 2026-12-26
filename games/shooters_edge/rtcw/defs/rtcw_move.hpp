@@ -75,6 +75,11 @@ inline constexpr int32_t kRtcwEntityZooming = 0x400000;
 inline constexpr int kRtcwStatHealth = 0, kRtcwStatHoldable = 1, kRtcwStatArmor = 2,
                      kRtcwStatKeys = 3, kRtcwStatDeadYaw = 4, kRtcwStatMaxHealth = 6,
                      kRtcwStatPlayerClass = 7;
+// Quake II's things of capture the flag, where the server lends them (classic remix): the tech he
+// carries (0: none), how fast the hook that holds draws him (0: it does not), and where it holds,
+// in whole units. The move draws him by these alone, so a client foresees it.
+inline constexpr int kRtcwStatTech = 10, kRtcwStatHookSpeed = 11, kRtcwStatHookPoint = 12;
+inline constexpr int32_t kRtcwTechAccel = 3;  // the tech his weapons work twice as fast by
 
 // The surface flag a ladder's faces carry: a player facing one and pressing on climbs.
 inline constexpr int32_t kRtcwSurfLadder = 0x8;
