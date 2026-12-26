@@ -724,6 +724,7 @@ Light motor_light(const double at[3], const double dir[3], uint32_t seed, double
   constexpr double kFlame[3] = {1.0, 0.66, 0.34};  // a motor's flame, about 1900 K
   for (int k = 0; k < 3; ++k) l.colour[k] = level * kFlame[k];
   l.group = kLightRocket;
+  l.casts = true;
   return l;
 }
 

@@ -326,6 +326,7 @@ void teleport_splash(const double p[3], uint32_t seed, Palette pal, Particles* o
 Light muzzle_light(const double p[3]) {
   Light l = classic_light(p, 200);
   l.group = kLightMuzzle;
+  l.casts = true;  // every weapon's light throws shadows
   return l;
 }
 
@@ -342,6 +343,7 @@ Light q2_arrival_light(const double p[3], Q2Arrival kind, uint32_t seed) {
 Light rocket_light(const double p[3]) {
   Light l = classic_light(p, 200);
   l.group = kLightRocket;
+  l.casts = true;
   return l;
 }
 

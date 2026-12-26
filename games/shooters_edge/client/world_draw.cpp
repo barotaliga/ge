@@ -183,12 +183,14 @@ void make_explosions_late(ge::gpu::Device& d, WorldDraw& f) {
 void world_look_step(ge::gpu::Device& d, WorldDraw& f, uint32_t looks) {
   const bool living = f.models.has_morph && !f.models.living_made &&
                       (looks & ba::kLooksLiving) != 0;  // the models' pipelines of the living light
-  if (ba::world_looks_made(f.bsp, looks) && !living) return;
+  const bool shades = (looks & ba::kLooksLiving) != 0 && living_shades_due(f);
+  if (ba::world_looks_made(f.bsp, looks) && !living && !shades) return;
   GE_ZONE("load.look");
   const bool in_load = d.loading;
   if (!in_load) ge::gpu::begin_load(d);
   ba::add_world_looks(d, f.pipelines, f.bsp, looks);
   if (living) add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
+  if ((looks & ba::kLooksLiving) != 0) add_living_shades(d, f);
   f.pipelines.finish(d);  // a pipeline that fails is said by the set; the world is then not drawn
   if (!in_load) ge::gpu::end_load(d);
 }
@@ -631,6 +633,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
     }
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
+    if (o.living) read_things_living(f, view.eye);
     // A 46 map's doors and lifts rest where it built them until a game's frame says otherwise.
     const bool running = games_frame(fx);
     place_brushes(f.models, fx.models,
@@ -990,9 +993,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     prepare_models(d, f.models, f.scene.map, stood, view, o.brightness, modern ? o.minlight : 0,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, modern && !o.living ? &way : nullptr);
-    if (o.living)
+    if (o.living) {
+      stand_things_living(f);
       prepare_models_living(d, f.models, f.bsp,
                             f.tele.panel < 0 && !mirrored ? &f.staged : nullptr);
+      prepare_things_living(d, f);
+    }
   }
   prepare_air_fog(d, f, view);  // after the moment's lights, which light it
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
@@ -1125,6 +1131,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.has_map && o.living) {
       ba::encode_bsp_living(f.bsp, f.pipelines, f.rec, e);
       encode_models_living(f.models, f.pipelines, f.rec, e, f.frame);
+      encode_things_living(f, e);
     }
     encode_air_fog(f, e);  // lit by the lamps' levels and the guests those two just sent
     if (f.has_map) ba::encode_bsp_probe(f.bsp, f.room, f.pipelines, f.rec, e);

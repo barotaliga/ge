@@ -220,7 +220,7 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
 std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w);
 // The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
 // added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
-// triangle, a box each) when within `reach_m` of `eye_m`.
+// triangle, a box each, its owner the entity) when within `reach_m` of `eye_m`.
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles,
                        std::vector<ge::brush::app::CasterBox>& boxes);

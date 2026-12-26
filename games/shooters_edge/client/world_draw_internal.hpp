@@ -30,6 +30,7 @@
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/living_shades.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/app/world_rays.hpp"
 #include "brush/fittings.hpp"
@@ -272,7 +273,11 @@ struct WorldDraw {
   double trails_at = 0;
   // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
-  gr::Haze haze;                     // the hot air behind a nail or a rocket (r_trails)
+  gr::Haze haze;  // the hot air behind a nail or a rocket (r_trails)
+  // The game's own things in the living light (world_draw_shades.cpp): their shadows' pass, and
+  // this frame's, their triangles in `casters`.
+  ba::LivingShades living_shades;
+  std::vector<ba::ShadeBody> shade_bodies;
   std::vector<Placed> stood;         // scratch: the models drawn and the player's own (r_living)
   BehindSky behind_sky;              // Quake II's things its sky stands before
   std::vector<Placed> lamp_models;   // scratch: the frame's models with the lamps hung
@@ -603,6 +608,17 @@ inline constexpr uint32_t kCasesDrawn = 256;
 // (world_draw_casings.cpp).
 void prepare_world_casings(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                            const ge::render::FrameView& view);
+// The game's own figures, items and shots in the living light (world_draw_shades.cpp): their
+// shadows' pipeline is still to be made; made; those within reach of `eye` read into `f.casters`
+// (while the materials' frame is begun); each stood among this frame's figures (between
+// begin_living_figures and prepare_models_living); those a lamp sees sent (after it); and drawn
+// into the lamps' tiles (after encode_models_living).
+bool living_shades_due(const WorldDraw& f);
+void add_living_shades(ge::gpu::Device& d, WorldDraw& f);
+void read_things_living(WorldDraw& f, const double eye[3]);
+void stand_things_living(WorldDraw& f);
+void prepare_things_living(ge::gpu::Device& d, WorldDraw& f);
+void encode_things_living(WorldDraw& f, wgpu::CommandEncoder& encoder);
 // The frame's blasts under water handed to their pass (world_draw_orbs.cpp).
 void prepare_world_globes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                           const ge::render::FrameView& view);

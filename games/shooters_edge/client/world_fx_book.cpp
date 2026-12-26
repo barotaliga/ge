@@ -112,6 +112,7 @@ void scripted_lights(FxState& s, double t, FxFrame& out) {
     l.radius = g.level > 0 ? g.glow.radius_m : g.glow.radius_m * left;
     const double level = g.level > 0 ? g.level * left * left : l.radius / kUnitM / 128;
     for (int k = 0; k < 3; ++k) l.colour[k] = g.glow.rgb[k] * level;
+    l.casts = true;
     out.lights.push_back(l);
   }
 }

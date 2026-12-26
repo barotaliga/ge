@@ -514,8 +514,9 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   torches costs no frame more than two cubes, and it waits DARK until then and fades in over a
   quarter of a second (`Options::light_fade_s`): a light never shines through a wall, the pop the
   eye catches. A light past the slots (more than 96 that could show at once) waits dark until one
-  is free. `r_shadows_live off` casts none: every light then shines unshadowed. A dynamic light (a
-  flash, a rocket) lights without a shadow. (The renderer's own path, `Lighting::lights`; the
+  is free. `r_shadows_live off` casts none: every light then shines unshadowed. A
+  dynamic light casts when it asks (`DynamicLight::casts`: every weapon's does), the nearest
+  `r_shadows_moving` of them a frame. (The renderer's own path, `Lighting::lights`; the
   classic games' modern look is lit by the lightmaps, § Two looks.)
 - **The light grid** (the modern look): the frame's lights are binned on the CPU into
   4 m world cells round the eye (32 x 16 x 32), each cell listing the lights whose reach touches

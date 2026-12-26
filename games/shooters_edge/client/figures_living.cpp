@@ -118,6 +118,15 @@ std::array<double, 3> as_light(const double told[3], bool as_grey) {
   return c;
 }
 
+// Whether `now` names a light of the moment (`still` and on) that `shown` has no place for. A flash
+// is over before a lamp that lit the figure has faded out of its way, so it can't wait for one.
+bool meets_moment(const rl::BodyLight& shown, const rl::BodyLight& now, size_t still) {
+  return std::any_of(std::begin(now.lamp), std::end(now.lamp), [&](uint16_t l) {
+    return l != rl::kNoLamp && l >= still &&
+           std::find(std::begin(shown.lamp), std::end(shown.lamp), l) == std::end(shown.lamp);
+  });
+}
+
 // How a body is looked round: under the sky as it is drawn now.
 rl::BodySpec sky_seen(const ba::BspLiving& world) {
   return {.sky = world.sky ? &*world.sky : nullptr};
@@ -209,7 +218,7 @@ void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double t
 }
 
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
-                      const double* lit_at) {
+                      const double* lit_at, float round_m) {
   if (f.world == nullptr) return -1;
   FiguresLiving::Kept& k = f.kept[entity];
   if (k.frame == f.frame) return k.figure;
@@ -228,7 +237,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
     at[c] = lit_at != nullptr ? lit_at[c] : g.centre[c];
     size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
   }
-  g.radius = std::max(0.5f * std::sqrt(size2), 0.05f);
+  g.radius = std::max(round_m > 0 ? round_m : 0.5f * std::sqrt(size2), 0.05f);
   const double half = lit_at != nullptr ? kPieceHalfM : std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::brush::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
@@ -257,7 +266,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   }
   std::copy_n(at, 3, k.at);
   k.asked_s = f.time_s;
-  if (fresh) k.shown = k.now;
+  if (fresh || meets_moment(k.shown, k.now, still)) k.shown = k.now;
   rl::carry_body(k.shown, k.now, f.world->share);
   k.frame = f.frame;
   k.figure = int32_t(first + f.figures.size());
