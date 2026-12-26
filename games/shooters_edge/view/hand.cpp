@@ -23,6 +23,8 @@ namespace con = ge::console;
 // A frame stepped on by a shot is held this many of the clip's frame times waiting for the next
 // shot before the weapon goes back to rest (the classic weapon falls back a frame after the last).
 constexpr double kShotFrameHold = 1.5;
+// A man running (320 units a second), m/s.
+constexpr double kRunMps = 8;
 
 void add_gun_commands(con::Console& con, ViewSettings& out,
                       std::span<const std::string_view> held) {
@@ -432,6 +434,9 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
                    (hand.rushed ? ge::core::num::max(s.switch_fire, 1.0) : 1.0);
   if (row.switch_s <= 0) hand.place.lowered = down ? 1.0 : 0.0;  // at once: no frame between
   vm::PlaceInput pin = in.place;
+  // Wound in along a floor he is dragged, not striding: the swing of a run is the most it gets, or
+  // at the reel's pace the gun would swing clear across the picture, off its own chain.
+  if (look.name == kGrapple) pin.ground_speed = ge::core::num::min(pin.ground_speed, kRunMps);
   // The game's own sway (Quake II's, v_stride_gun's) and the stride's push on a weapon at the eye
   // are r_viewmodel_sway's share in either look: 1 (the default) as the game moves it, 0 still.
   for (int k = 0; k < 3; ++k) {

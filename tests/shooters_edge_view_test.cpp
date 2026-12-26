@@ -207,6 +207,31 @@ TEST(the_grapples_hand_follows_the_hook) {
   CHECK(hand.hook_t < 0);
 }
 
+// Dragged along a floor by the hook he is faster than any man runs: the gun swings as at a run.
+TEST(the_grapple_swings_no_wider_dragged_than_at_a_run) {
+  const se::WeaponLook* look = se::look_named(se::kGrapple);
+  const std::vector<const se::WeaponLook*> set(1, look);
+  const se::ViewSettings s;
+  const auto widest = [&](double mps) {
+    se::Hand hand;
+    hand.looks = set;
+    se::HandInput in;
+    in.weapon = se::Weapon(0);
+    in.place.ground_speed = mps;
+    double least = 1e9, most = -1e9;
+    for (int i = 0; i < 200; ++i) {
+      in.place.stride_s = i * 0.01;
+      const se::HandFrame f = se::step_hand(hand, in, s, {}, eye(), 0.01);
+      least = std::min(least, f.placement.m[3]);
+      most = std::max(most, f.placement.m[3]);
+    }
+    return most - least;
+  };
+  const double run = widest(8);
+  CHECK(run > 0.01 && widest(4) < run);
+  CHECK(widest(20) < run * 1.05);
+}
+
 // render/viewmodel.cpp packs every frame's vertices (32 bytes each) in one storage buffer, and a
 // device need not bind one over 128 MiB: past that the whole set vanishes from the hand.
 TEST(the_sets_frames_fit_one_storage_buffer) {
