@@ -59,68 +59,67 @@ fn from_ycocg(c: vec3f) -> vec3f {
 // As bright as a display shows it: the exposed colour with its peak bent below 1 past kBend (the
 // post pass's shoulder), and back. Everything here is mixed, clipped and compared as shown: mixed as
 // light, a pixel with a sliver of a lamp ten times past white in it is all lamp, and its edge steps.
+// The curve is 1 - d^2 / (peak + d - kBend), d = 1 - kBend, over the peak: one division, no branch.
 const kBend = 0.76;
 fn shown(c: vec3f) -> vec3f {
-  let peak = max(c.r, max(c.g, c.b));
-  if (peak <= kBend) {
-    return c;
-  }
   let d = 1.0 - kBend;
-  return c * ((1.0 - d * d / (peak + d - kBend)) / peak);
+  let p = max(max(c.r, max(c.g, c.b)), kBend);
+  let q = p + d - kBend;
+  return c * ((q - d * d) / (p * q));
 }
 
 fn unshown(c: vec3f) -> vec3f {
-  let peak = max(c.r, max(c.g, c.b));
-  if (peak <= kBend) {
-    return c;
-  }
   let d = 1.0 - kBend;
-  return c * ((d * d / max(1.0 - peak, 1e-6) - d + kBend) / peak);
+  let p = max(max(c.r, max(c.g, c.b)), kBend);
+  let q = max(1.0 - p, 1e-6);
+  return c * ((d * d + (kBend - d) * q) / (p * q));
 }
 
-// The history at `uv` as shown (exposed by `e`), its lock in w: Catmull-Rom over the 4x4 round it
-// (the corners' weights dropped), held inside what the nearest four show. Each pixel is bent before
-// it is mixed, which a filtered tap cannot do: mixed as light, a lamp grows into its frame a little
-// more with every frame it moves.
-fn history_at(uv: vec2f, e: f32) -> vec4f {
-  let pos = uv * taa.output.xy - 0.5;
-  let c = floor(pos);
-  let f = pos - c;
+fn history_px(p: vec2i, e: f32) -> vec3f {
   let last = vec2i(taa.output.xy) - 1;
-  if (all(min(f, 1.0 - f) < vec2f(1.0 / 256.0))) {  // on a pixel's centre: nothing moved
-    let t = textureLoad(history_in, clamp(vec2i(round(pos)), vec2i(0), last), 0);
-    return vec4f(shown(t.rgb * e), t.a);
-  }
+  return shown(textureLoad(history_in, clamp(p, vec2i(0), last), 0).rgb * e);
+}
+
+// The history at `uv` as shown (exposed by `e`): Catmull-Rom over the 4x4 round it, the corners'
+// weights dropped. Where nothing near is bright enough to be bent, light and what is shown are the
+// same numbers and five filtered taps mix them. Near something `bright` each pixel is bent before it
+// is mixed, which a filtered tap cannot do, and the mix is held inside what the nearest four show:
+// mixed as light, a lamp grows into its frame a little more with every frame it moves.
+fn history_at(uv: vec2f, e: f32, bright: bool) -> vec3f {
+  let pos = uv * taa.output.xy;
+  let c = floor(pos - 0.5) + 0.5;
+  let f = pos - c;
   let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
   let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
   let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
   let w3 = f * f * (-0.5 + 0.5 * f);
-  let wx = vec4f(w0.x, w1.x, w2.x, w3.x);
-  let wy = vec4f(w0.y, w1.y, w2.y, w3.y);
-  var sum = vec3f(0.0);
-  var wsum = 0.0;
-  var lock = 0.0;
-  var lo = vec3f(1.0);
-  var hi = vec3f(0.0);
-  for (var y = 0; y < 4; y++) {
-    for (var x = 0; x < 4; x++) {
-      let inner = vec2<bool>(x == 1 || x == 2, y == 1 || y == 2);
-      if (!inner.x && !inner.y) {
-        continue;
-      }
-      let t = textureLoad(history_in, clamp(vec2i(c) + vec2i(x, y) - 1, vec2i(0), last), 0);
-      let v = shown(t.rgb * e);
-      let w = wx[x] * wy[y];
-      sum += v * w;
-      wsum += w;
-      if (inner.x && inner.y) {
-        lo = min(lo, v);
-        hi = max(hi, v);
-        lock += t.a * select(1.0 - f.x, f.x, x == 2) * select(1.0 - f.y, f.y, y == 2);
-      }
-    }
+  let w12 = w1 + w2;
+  let whole = w12.x * w12.y + w12.x * (w0.y + w3.y) + w12.y * (w0.x + w3.x);
+  if (!bright) {
+    let t0 = (c - 1.0) * taa.output.zw;
+    let t12 = (c + w2 / w12) * taa.output.zw;
+    let t3 = (c + 2.0) * taa.output.zw;
+    let sum =
+      textureSampleLevel(history_in, linear_clamp, vec2f(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y) +
+      textureSampleLevel(history_in, linear_clamp, vec2f(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y) +
+      textureSampleLevel(history_in, linear_clamp, t12, 0.0).rgb * (w12.x * w12.y) +
+      textureSampleLevel(history_in, linear_clamp, vec2f(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y) +
+      textureSampleLevel(history_in, linear_clamp, vec2f(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y);
+    return shown(max(sum / whole, vec3f(0.0)) * e);
   }
-  return vec4f(clamp(sum / wsum, lo, hi), lock);
+  let p = vec2i(c);
+  let a = history_px(p, e);
+  let b = history_px(p + vec2i(1, 0), e);
+  let g = history_px(p + vec2i(0, 1), e);
+  let h = history_px(p + vec2i(1, 1), e);
+  let lo = min(min(a, b), min(g, h));
+  let hi = max(max(a, b), max(g, h));
+  var sum = (a * w1.x + b * w2.x) * w1.y + (g * w1.x + h * w2.x) * w2.y;
+  sum += (history_px(p + vec2i(0, -1), e) * w1.x + history_px(p + vec2i(1, -1), e) * w2.x) * w0.y;
+  sum += (history_px(p + vec2i(0, 2), e) * w1.x + history_px(p + vec2i(1, 2), e) * w2.x) * w3.y;
+  sum += (history_px(p + vec2i(-1, 0), e) * w1.y + history_px(p + vec2i(-1, 1), e) * w2.y) * w0.x;
+  sum += (history_px(p + vec2i(2, 0), e) * w1.y + history_px(p + vec2i(2, 1), e) * w2.y) * w3.x;
+  return clamp(sum / whole, lo, hi);
 }
 
 // `h` pulled toward the box's centre until it lies inside the box.
@@ -246,13 +245,12 @@ fn resolve(@builtin(global_invocation_id) id: vec3u) {
     let mean = m1 / 9.0;
     let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
     let g = taa.blend.y;
-    let last = history_at(prev_uv, e);
-    let raw = last.rgb;
+    let raw = history_at(prev_uv, e, max(hi.r, max(hi.g, hi.b)) > kBend);
     var h = from_ycocg(clip_box(to_ycocg(raw), mean - g * sigma, mean + g * sigma));
     if (fsr) {
       // A locked thin feature keeps its own history while its brightness holds; a big change
       // (a light switched, a shot) breaks the lock.
-      lock = last.w * kLockFade;
+      lock = textureSampleLevel(history_in, linear_clamp, prev_uv, 0.0).a * kLockFade;
       if (centre_luma > kLockContrast * (others_luma / 8.0) + 1e-3) {
         lock = 1.0;
       }

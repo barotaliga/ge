@@ -2815,9 +2815,10 @@ times past white in it is all lamp, so the lamp's edge keeps its stair steps how
 cross it, and moving, it grows into its dark frame a little every frame. Each output pixel
 reconstructs the frame from the 3 × 3 render pixels nearest it, each weighed by a Gaussian of its
 sample's distance with the jitter undone; it takes the motion at the nearest depth of the 3 × 3,
-samples the history Catmull-Rom (the 4 × 4 pixels round the place without their corners, each
-loaded and bent before it is mixed, which a filtered tap cannot do; one load where nothing moved)
-held to what the nearest four show, and clips it into the YCoCg box of mean ± 1.25 σ; it blends 10 % of the new frame,
+samples the history Catmull-Rom (five bilinear taps; where the 3 × 3 shows something bright enough
+to be bent, the 4 × 4 pixels round the place without their corners, each loaded and bent before it
+is mixed, which a filtered tap cannot do, and held to what the nearest four show: twelve loads for
+every moving pixel cost the M3 Max 0.8 ms a frame at 3456 × 2168) and clips it into the YCoCg box of mean ± 1.25 σ; it blends 10 % of the new frame,
 more where the reactive mask asks, all of it off the screen or after a reset, and while the
 history is young a plain running mean, so a still converges in one cycle. Two histories
 ping-pong; post reads the one written. On a cut the game calls `reset_taa` and drops its

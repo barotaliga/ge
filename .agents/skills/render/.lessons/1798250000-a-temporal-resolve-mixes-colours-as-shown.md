@@ -16,3 +16,7 @@ history to its nearest four texels: an overshoot past 1 explodes when it is unbe
 Judge it with the post pass's sharpening ON, as a game shows it (the lab's `--sharpen`): a resolve
 already at its sharpest looked right alone and came out of CAS with a tenth of its edge pixels
 stepped; a slightly wider window at full size gave the smoother AND the truer edge.
+
+Loads for every moving pixel cost 0.8 ms a frame at 3456x2168 on an M3 Max (a demo showed it; a
+still view hid it): below the bend light and shown are the same numbers, so only a pixel with
+something bright in its 3x3 needs the loads, and the lab's numbers stay the same.
