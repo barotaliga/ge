@@ -193,6 +193,9 @@ bool open_show(Show& s, cl::SearchPath& files, std::string& error) {
   c.map = s.stage.map;
   c.maxclients = static_cast<int32_t>(s.stage.bodies.size()) + 1;
   c.cheats = 1;
+  // Each body is told what to do in one breath; a server that hears one line a second from a player
+  // would drop all but the first.
+  c.rules["sv_floodProtect"] = c.created["sv_floodProtect"] = "0";
   const std::string settings =
       (s.stage.breaks ? std::string(s.hooks.break_server) + ";" : std::string()) + s.stage.server;
   for (const std::string& line : split(settings, ';')) {

@@ -61,15 +61,16 @@ constexpr float kShortU = 8;
 constexpr float kStruckU = 96;  // how near a blast its missile flew a frame ago
 
 bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& dir, float back,
-                     double normal[3], double* off_m) {
+                     double normal[3], double* off_m, bool* behind) {
   const sh::Vec3f from = {at.x - dir.x * back, at.y - dir.y * back, at.z - dir.z * back};
   uint32_t texture = 0;
   sh::Vec3f n{}, on{};
   ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
   float light[3], st[2];
   // A rocket goes off up to 13 units short of the face it met: looked for a step on as well.
-  if (!face_hit(m.bsp.map, from, at, &texture, &n, &sc, light, st, &on) &&
-      !face_hit(m.bsp.map, from, sh::mad(at, kShortU, dir), &texture, &n, &sc, light, st, &on))
+  if (!face_hit(m.bsp.map, from, at, &texture, &n, &sc, light, st, &on, behind) &&
+      !face_hit(m.bsp.map, from, sh::mad(at, kShortU, dir), &texture, &n, &sc, light, st, &on,
+                behind))
     return false;
   engine_dir(n, normal);
   *off_m =
@@ -79,15 +80,19 @@ bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& d
 
 bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], double* off_m) {
   if (m.bsp.world.models.empty()) {  // brushes: the nearest face a few units off along an axis
-    bool found = false;
+    // A curved wall is met from its back as well, by the line that comes out of it: a face met from
+    // the front goes before every one met from behind, or a blast would stand inside the wall.
+    bool found = false, found_behind = false;
     for (int axis = 0; axis < 3; ++axis)
       for (const float sign : {-1.0f, 1.0f}) {
         const sh::Vec3f dir = {axis == 0 ? sign : 0.0f, axis == 1 ? sign : 0.0f,
                                axis == 2 ? sign : 0.0f};
         double n[3], off = 0;
-        if (!brush_face_near(m, at, dir, kNearSurfaceU, n, &off) || (found && off >= *off_m))
-          continue;
+        bool behind = false;
+        if (!brush_face_near(m, at, dir, kNearSurfaceU, n, &off, &behind)) continue;
+        if (found && (behind != found_behind ? behind : off >= *off_m)) continue;
         found = true;
+        found_behind = behind;
         *off_m = off;
         std::copy(n, n + 3, normal);
       }

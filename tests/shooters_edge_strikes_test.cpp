@@ -6,11 +6,12 @@
 //
 // ge:summary Tests: a round's hit as an engine strike: its round, its way, its wall, its pellets
 // ge:keywords test strike strike_map strike_effect struck_round nail pellet hole r_hits r_decals
-// ge:keywords strike_blast_mark crater blast_under_water globe
+// ge:keywords strike_blast_mark crater blast_under_water globe surface_near drawn_lights curved-wall
 // ge:skill render shooter testing
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -28,11 +29,12 @@ namespace in = shooters_edge::client::detail::world_fx;
 
 namespace {
 
-// The fixture halls: a brick hall 512 by 384 units, 256 high, a metal doorway in its east wall.
-std::unique_ptr<cl::LoadedMap> halls() {
+// The fixture halls: a brick hall 512 by 384 units, 256 high, a metal doorway in its east wall; in
+// the 46 family a curved vault hangs in another room.
+std::unique_ptr<cl::LoadedMap> halls(br::Family family = br::Family::v29) {
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(br::write_bsp(br::sample_fixture(), br::Family::v29, &bytes, &error), error);
+  CHECK_MSG(br::write_bsp(br::sample_fixture(), family, &bytes, &error), error);
   std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bytes, "halls", error);
   CHECK_MSG(map != nullptr, error);
   return map;
@@ -231,6 +233,49 @@ TEST(a_blast_against_a_wall_breaks_a_crater_out_of_it) {
   s.state.on.decals = false;  // r_decals off: no crater
   cl::strike_blast_mark(s.scene, s.state, blasts[0], {300, 370, 60}, {300, 384, 60}, s.out);
   CHECK(s.out.strikes.size() == 1);
+}
+
+// A curved wall has no solid at its back, so a line that comes out of it meets it as well. A blast
+// close under a vault is thrown down off it, into the room, not up into the vault where neither its
+// fire nor its light would be seen.
+TEST(a_blast_by_a_curved_wall_is_thrown_into_the_room) {
+  const std::unique_ptr<cl::LoadedMap> map = halls(br::Family::v46);
+  if (!map) return;
+  // The vault's crown: 240 units up at x 448.
+  // The fixture marks its patch in no leaf: marked in the vault's own, as a compiler does.
+  br::Map& m = map->bsp.map;
+  const float under[3] = {448, 672, 234};
+  br::Leaf& leaf = m.leaves[br::leaf_at(m, under)];
+  const std::vector<uint32_t> had(m.marks.begin() + leaf.first_mark,
+                                  m.marks.begin() + leaf.first_mark + leaf.marks);
+  leaf.first_mark = uint32_t(m.marks.size());
+  m.marks.insert(m.marks.end(), had.begin(), had.end());
+  m.marks.push_back(m.patch_grids.at(0).surface);
+  leaf.marks = uint32_t(had.size()) + 1;
+  // Its front is its upper side: turned to face the room under it.
+  const br::Surface& vault = m.surfaces[m.patch_grids[0].surface];
+  for (uint32_t t = 0; t < vault.count; t += 3)
+    std::swap(m.indices[vault.first + t + 1], m.indices[vault.first + t + 2]);
+  double n[3], off = 0;
+  CHECK(in::surface_near(*map, {448, 672, 236}, n, &off));
+  CHECK(n[1] < -0.9);
+  CHECK(off > 0 && off < 8 * br::kUnitM);
+}
+
+// The modern look turns the moment's lights down; a gun's flash and an explosion get theirs back.
+// The classic look's are the game's own.
+TEST(an_explosion_and_a_guns_flash_are_boosted_in_the_modern_look_alone) {
+  namespace fx = shooters_edge::effects;
+  fx::Light blast, gun, rocket;
+  blast.group = fx::kLightExplosion, gun.group = fx::kLightMuzzle, rocket.group = fx::kLightRocket;
+  const std::vector<fx::Light> lights = {blast, gun, rocket};
+  std::vector<fx::Light> keep;
+  const auto modern = cl::drawn_lights(lights, true, true, keep);
+  CHECK(modern[0].boost == blast.boost * fx::kExplosionBoost);
+  CHECK(modern[1].boost == gun.boost * fx::kMuzzleBoost);
+  CHECK(modern[2].boost == rocket.boost);
+  const auto classic = cl::drawn_lights(lights, false, true, keep);
+  CHECK(classic.data() == lights.data());
 }
 
 // A rocket goes off 8 units back along its path: a shallow one is a hand over the floor and a long
