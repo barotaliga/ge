@@ -34,7 +34,6 @@ std::string words_of(std::string_view name) {
       {"sv_aimhelp_x", "Aim help across"},
       {"sv_aimhelp_y", "Aim help up"},
       {"pm_speedjump", "Easy jump share"},
-      {"pm_teleporthold", "Teleport hold"},
       {"sv_overtime", "Overtime"},
       {"sv_overtime_minutes", "Overtime minutes"},
       {"k_midair", "Midair"},

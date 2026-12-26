@@ -575,9 +575,10 @@ void campaign_commands(ge::console::Console& con, Listen& listen, const SearchPa
 bool start_map(Listen& listen, const GameContent& content, std::unique_ptr<LoadedMap> map,
                std::string& error) {
   // A game with a single player of its own plays it from `map <name>` until a match's rules are
-  // set (`deathmatch 1`, MULTIPLAYER ▸ NEW GAME): the classic games' `deathmatch 0` at start.
+  // set (`deathmatch 1`, MULTIPLAYER ▸ NEW GAME): the classic games' `deathmatch 0` at start,
+  // or a deathmatch where the player's settings pack says so (`match_unasked`).
   if ((content.campaign != nullptr || content.rules_campaign) && !listen_rules_set(listen.opt))
-    listen.opt.console.emplace_back("deathmatch 0");
+    unasked_rules_line(listen.opt);
   if (content.campaign != nullptr && wants_campaign(listen.opt)) {
     take_campaign_programs(listen.opt, content);
     if (listen.campaign_host && !listen.opt.new_game)

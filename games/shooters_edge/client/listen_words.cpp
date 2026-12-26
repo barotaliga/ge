@@ -115,8 +115,25 @@ bool listen_rules_set(const ListenOptions& opt) {
   const std::vector<std::string>& lines = opt.console;
   const size_t from = !lines.empty() && lines[0] == kDefaultRules ? 1 : 0;
   for (size_t i = from; i < lines.size(); i++)
-    if (std::string_view(lines[i]).substr(0, 11) == "deathmatch ") return true;
+    if (i != opt.unasked_rules && std::string_view(lines[i]).substr(0, 11) == "deathmatch ")
+      return true;
   return false;
+}
+
+std::string_view unasked_rules(const ListenOptions& opt) {
+  const bool coop = std::atof(listen_setting(opt, "coop", "0").c_str()) != 0;
+  return opt.match_unasked && !coop ? "deathmatch 1" : "deathmatch 0";
+}
+
+void unasked_rules_line(ListenOptions& opt) {
+  const std::string line(unasked_rules(opt));
+  if (opt.unasked_rules > 0 && opt.unasked_rules < opt.console.size()) {
+    opt.console[opt.unasked_rules] = line;
+    return;
+  }
+  if (opt.console.empty()) opt.console.emplace_back(kDefaultRules);
+  opt.unasked_rules = opt.console.size();
+  opt.console.push_back(line);
 }
 
 bool wants_campaign(const ListenOptions& opt) {
@@ -307,6 +324,9 @@ bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view 
 void take_options(Listen& l, ListenOptions opt) {
   const std::vector<std::string>& before = l.opt.console;
   const size_t own = !before.empty() && before[0] == kDefaultRules ? 1 : 0;
+  opt.match_unasked = l.opt.match_unasked;
+  if (l.opt.unasked_rules > 0)  // where that line lands
+    opt.unasked_rules = opt.console.size() + l.opt.unasked_rules - own;
   opt.console.insert(opt.console.end(), before.begin() + static_cast<std::ptrdiff_t>(own),
                      before.end());
   opt.asked.insert(l.opt.asked.begin(), l.opt.asked.end());

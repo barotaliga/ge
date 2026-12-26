@@ -30,6 +30,8 @@ struct ConfigPreset {
   std::function<void(std::span<const std::filesystem::path>)> (*under)(void* state,
                                                                        ge::console::Console& con);
   void (*check)(void* state, ge::console::Console& con);
+  // Whether, as things stand, a map named with no rules set is a deathmatch by the pack.
+  bool (*plays_match)(void* state, const ge::console::Console& con);
 };
 
 // The home game's pack, made with it and freed with it.
@@ -43,6 +45,7 @@ class HomePreset {
   bool* on();
   std::function<void(std::span<const std::filesystem::path>)> under(ge::console::Console& con);
   void check(ge::console::Console& con);
+  bool plays_match(const ge::console::Console& con) const;
 
  private:
   const ConfigPreset* face_ = nullptr;

@@ -35,4 +35,8 @@ void HomePreset::check(ge::console::Console& con) {
   if (face_ != nullptr) face_->check(state_, con);
 }
 
+bool HomePreset::plays_match(const ge::console::Console& con) const {
+  return face_ != nullptr && face_->plays_match(state_, con);
+}
+
 }  // namespace shooters_edge::client

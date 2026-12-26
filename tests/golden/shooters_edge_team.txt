@@ -1,2 +1,2 @@
 # bot/q1/match.hpp: 4on4 of fighters on the fixture halls, teamplay 1, seed 3, 1500 frames: the match's digest (tests/shooters_edge_team_test.cpp)
-03f2a0584e794fa9
+3bbf1c03d65f132a

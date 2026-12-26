@@ -331,8 +331,6 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     cable.entity = line.owner + 1;
     cable.at = line.from;
     cable.end = line.to;
-    for (const Q3SceneFigure& fig : scene.figures)
-      if (fig.client == line.owner) cable.way = line.from - fig.origin;
     fx.effects.push_back(cable);
   }
   if (fx.game_bolts.size() > 256) fx.game_bolts.clear();

@@ -37,9 +37,6 @@ namespace {
 
 namespace con = ge::console;
 
-// Our own rules' `pm_teleporthold`, s: as long as Quake's own move ignored walking back after a
-// teleport, which QuakeWorld's never did.
-constexpr float kOwnTeleportHoldS = 0.7f;
 constexpr int kFirstDynamic = 33;  // entities after the world and the 32 client slots
 constexpr int kNotInDeathmatch = 2048, kNotEasy = 256, kNotMedium = 512, kNotHard = 1024;
 
@@ -415,9 +412,6 @@ void write_game_kind(QcServer& s) {
 bool create_qc_server(QcServer& s, const pg::Progs& progs, const QcServerOptions& opt,
                       std::string& error) {
   s.opt = opt;
-  // Our own rules hold the way out of a teleporter open; a mod's program keeps its own ways
-  // unless the server asks (`pm_teleporthold`).
-  if (progs.natives != nullptr) s.opt.loop.move.teleport_hold = kOwnTeleportHoldS;
   s.progs = &progs;
   if (s.cvars.find("deathmatch") == nullptr) add_mod_settings(s, s.opt.loop);
   // The rocket jump helper (rjump_rules.hpp): the engine's for a QC program; a compiled module

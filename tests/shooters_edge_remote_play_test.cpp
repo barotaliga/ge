@@ -2,13 +2,12 @@
 // frames; a mod's named effects reach the game's own client by name; an item taken comes with when
 // it comes back; voice is heard and the microphone heard while held; the move rate and
 // cl_physfps, cl_c2spps; version; rcon goes to rcon_address while not joined; showpackets,
-// showdrop and cl_solid_players; a player holding backward out of a teleporter is kept out of the
-// mouth behind him for pm_teleporthold, his window agreeing with the server; leaving ends the
-// recording with its line.
+// showdrop and cl_solid_players; a player holding backward out of a teleporter goes straight back
+// in and telefrags whoever followed him; leaving ends the recording with its line.
 //
 // ge:summary Tests: the remote client in play: missiles, named effects, items, voice, rates, rcon
 // ge:keywords test remote-client missiles named-effect item-back voice voip cl_physfps cl_c2spps
-// ge:keywords rcon showpackets pm_teleporthold teleport-hold
+// ge:keywords rcon showpackets teleporter hold-back telefrag
 // ge:skill net shooter testing
 
 #include <algorithm>
@@ -484,75 +483,74 @@ TEST(leaving_the_server_joined_ends_the_recording_with_its_line) {
   fs::remove_all(dir, ec);
 }
 
-// The arena's doorway a teleporter whose exit stands just past it, facing away: whoever holds
-// backward out of it is in it again. Our own rules keep him out for pm_teleporthold, and his
-// window, which holds its commands the same way, is not corrected; at 0 he goes round and round.
-TEST(holding_backward_out_of_a_teleporter_does_not_go_straight_back_in) {
-  for (const char* hold : {"", "0"}) {
-    Rig r;
-    r.ours = true;
-    r.latency_ms = 25;
-    const std::vector<sh::BrushModel> models = sv::arena_models(true);
-    ge::brush::Map level;
-    float back = 0;  // the way in, from the east
-    r.map_with = [&](sv::MapSpec& map) {
-      map.models = models;
-      const sh::BrushModel& door = map.models[1];
-      back = door.maxs.x + 16;
-      map.entities =
-          "{\"classname\" \"worldspawn\"}{\"classname\" \"info_player_deathmatch\" "
-          "\"origin\" \"-416 0 24\"}{\"classname\" \"trigger_teleport\" \"model\" "
-          "\"*1\" \"target\" \"far\"}{\"classname\" \"info_teleport_destination\" "
-          "\"targetname\" \"far\" \"angle\" \"0\" \"origin\" \"" +
-          std::to_string(static_cast<int>(back) + 24) + " 0 0\"}";
-      std::string why;
-      ge::brush::parse_entities(map.entities, &level.entities, &why);
-      for (const sh::BrushModel& b : map.models) {
-        ge::brush::Model bm;
-        for (int k = 0; k < 3; k++) {
-          bm.mins[k] = b.mins[k];
-          bm.maxs[k] = b.maxs[k];
-        }
-        level.models.push_back(bm);
+// The arena's doorway a teleporter whose exit stands in front of it, facing away. Holding backward
+// out of it is a trick players use: he goes straight back in, and whoever followed him through is
+// standing on the exit when he comes out again. Our own rules must never hold him back.
+TEST(holding_backward_out_of_a_teleporter_goes_back_in_and_telefrags_the_follower) {
+  constexpr float kExit = 80;  // from where the mouth takes him to the exit
+  Rig r;
+  r.ours = true;
+  r.with_other = true;
+  r.latency_ms = 25;
+  const std::vector<sh::BrushModel> models = sv::arena_models(true);
+  ge::brush::Map level;
+  const float back = models[1].maxs.x + 16;  // where the mouth takes him, from the east
+  r.map_with = [&](sv::MapSpec& map) {
+    map.models = models;
+    map.entities =
+        "{\"classname\" \"worldspawn\"}{\"classname\" \"info_player_deathmatch\" "
+        "\"origin\" \"-416 0 24\"}{\"classname\" \"info_player_deathmatch\" "
+        "\"origin\" \"-416 200 24\"}{\"classname\" \"trigger_teleport\" \"model\" "
+        "\"*1\" \"target\" \"far\"}{\"classname\" \"info_teleport_destination\" "
+        "\"targetname\" \"far\" \"angle\" \"0\" \"origin\" \"" +
+        std::to_string(static_cast<int>(back + kExit)) + " 0 0\"}";
+    std::string why;
+    ge::brush::parse_entities(map.entities, &level.entities, &why);
+    for (const sh::BrushModel& b : map.models) {
+      ge::brush::Model bm;
+      for (int k = 0; k < 3; k++) {
+        bm.mins[k] = b.mins[k];
+        bm.maxs[k] = b.maxs[k];
       }
-    };
-    CHECK(r.start());
-    if (*hold != 0) r.rules.console(std::string("pm_teleporthold ") + hold);
-    CHECK(r.join());
-    cn::remote_world(r.remote, &models);
-    cn::remote_teleporters(r.remote, &level);
-    sh::Edict& me =
-        r.qc->sv
-            .edicts[static_cast<size_t>(shooters_edge::net::q1_join(r.remote).end.playernum) + 1];
-    r.remote.view = {0, 0, 0};
-    for (int f = 0; f < 80; f++) {
-      me.origin = {back + 100, 0, 25};
-      me.velocity = {};
-      r.frame();
+      level.models.push_back(bm);
     }
-    r.remote.hands.forward = -400;
-    // Teleports seen as the server puts him on the exit: a jump away from the mouth.
-    std::vector<int> through;
-    float last = me.origin.x, corrected = 0;
-    int64_t misses = r.remote.misses;
-    for (int f = 0; f < 400; f++) {
-      r.frame();
-      if (me.origin.x > last + 8) through.push_back(f);
-      last = me.origin.x;
-      if (!through.empty() && r.remote.misses > misses)
-        corrected = std::max(corrected, r.remote.miss_units);
-      misses = r.remote.misses;
-    }
-    CHECK_MSG(through.size() >= 2, "through " + std::to_string(through.size()) + " times");
-    if (through.size() < 2) return;
-    const double again_s = (through[1] - through[0]) * 0.013;
-    const std::string said = "back in after " + std::to_string(again_s) + " s, corrected by " +
-                             std::to_string(corrected);
-    if (*hold != 0) {
-      CHECK_MSG(again_s < 0.5, said);
-    } else {
-      CHECK_MSG(again_s > 0.7, said);
-      CHECK_MSG(corrected < 0.25f, said);  // the wire's eighth of a unit
-    }
+  };
+  CHECK(r.start());
+  CHECK(r.join());
+  cn::remote_world(r.remote, &models);
+  cn::remote_teleporters(r.remote, &level);
+  auto& edicts = r.qc->sv.edicts;
+  sh::Edict& me =
+      edicts[static_cast<size_t>(shooters_edge::net::q1_join(r.remote).end.playernum) + 1];
+  for (int f = 0; f < 200 && r.other.stage != cn::ClientStage::active; f++) r.frame();
+  CHECK(r.other.stage == cn::ClientStage::active);
+  if (r.other.stage != cn::ClientStage::active) return;
+  sh::Edict& follower = edicts[static_cast<size_t>(r.other.playernum) + 1];
+  r.remote.view = {0, 0, 0};
+  for (int f = 0; f < 80; f++) {
+    me.origin = {back + 100, 0, 25};
+    me.velocity = {};
+    r.frame();
   }
+  r.remote.hands.forward = -400;
+  // A teleport is seen as the server puts him on the exit: a jump away from the mouth.
+  std::vector<int> through;
+  float last = me.origin.x;
+  for (int f = 0; f < 400 && through.size() < 2; f++) {
+    // The follower comes through once he has left the exit.
+    if (through.size() == 1 && me.origin.x < back + kExit - 40) {
+      follower.origin = {back + kExit, 0, 25};
+      follower.velocity = {};
+      sh::link_edict(r.qc->sv, r.other.playernum + 1, false);
+    }
+    r.frame();
+    if (me.origin.x > last + 32) through.push_back(f);
+    last = me.origin.x;
+  }
+  CHECK_MSG(through.size() == 2, "through " + std::to_string(through.size()) + " times");
+  if (through.size() < 2) return;
+  const double again_s = (through[1] - through[0]) * 0.013;
+  CHECK_MSG(again_s < 0.7, "back in after " + std::to_string(again_s) + " s");
+  CHECK_MSG(follower.health <= 0, "the follower has " + std::to_string(follower.health));
+  CHECK_MSG(me.health > 0, "he has " + std::to_string(me.health));
 }

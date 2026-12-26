@@ -106,10 +106,6 @@ TEST(a_client_takes_the_told_settings_and_the_collision_set_back) {
     CHECK(sh::take_told(client, name, value));
   CHECK(client.move.collision == &sh::q3_collision());
   CHECK(client.move.air_accel == 1 && client.move.landpause);
-  // How long the way out of a teleporter is held: told once a server holds it at all.
-  CHECK(sh::set_setting(server, "pm_teleporthold", "0.7", error));
-  for (const auto& [name, value] : sh::changed_info(server)) sh::take_told(client, name, value);
-  CHECK(client.move.teleport_hold == 0.7f);
   // Not told in the server info, not a setting, not a value it takes: left alone.
   CHECK(!sh::take_told(client, "sv_gravity", "100") && client.move.gravity == 800);
   CHECK(!sh::take_told(client, "hostname", "a server"));

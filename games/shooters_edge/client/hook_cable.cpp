@@ -26,6 +26,8 @@ constexpr float kSameHook = 100;
 // A cable no one is named for starts at the player when it starts this near him: the hand's
 // reach and what he moved since it was told.
 constexpr float kInHand = 80;
+// A link's model reaches this far each way from its middle.
+constexpr float kHalfLink = 16;
 
 }  // namespace
 
@@ -64,11 +66,21 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
       c.offset = c.from - me_at;
       c.placed = true;
     }
+    sh::Vec3f from = mine ? me_at + c.offset : c.from;
+    sh::Vec3f to = c.to;
+    const bool at_gun = mine && s.gun_end.drawn;
+    if (at_gun) from = s.gun_end.at;
+    if (const float long_u = sh::length(to - from); long_u > kHalfLink) {
+      // The first link's near end at the gun, not its middle, and the last one's at the hook.
+      const sh::Vec3f half = (to - from) * (kHalfLink / long_u);
+      from = from + half;
+      to = to + half;
+    }
     Chain chain;
     chain.modelindex = segment;
     chain.fit = chain.no_shadow = true;
     chain.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
-    place_chain(mine ? me_at + c.offset : c.from, c.to, chain, roll, entity, out.models);
+    place_chain(from, to, chain, roll, entity, out.models);
   }
 }
 

@@ -17,6 +17,8 @@
 //   - when it is on and the pack has not run this session (turned on by the command line, or in
 //     the console while playing; `check`, after the start and once a frame): now, under the
 //     settings and keys the player has changed (install_configs.hpp's `lay_as_defaults`).
+//   With it on, a map named while no rules are set (`map dm3`) is a deathmatch, not Quake's single
+//   player; `deathmatch 0`, `coop 1`, `newgame` and the menus still say otherwise.
 //   Turning it off lays nothing back at once: the next start runs no pack, so the game's own
 //   defaults stand again then, under the player's changes.
 // - **What older saves kept of it** goes while it is off (`drop_nquake_leftovers`): they wrote the

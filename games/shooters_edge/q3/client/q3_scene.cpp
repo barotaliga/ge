@@ -199,14 +199,16 @@ void q3_scene_lines(Q3Scene& scene) {
   // A grapple's hook out past arm's reach: a bolt back to its holder, from a little under the
   // eye.
   constexpr float kHookNear = 64, kHookUnderEye = 6;
+  constexpr float kGunAhead = 16, kGunAside = 6;  // Quake II's cable: at the weapon he holds
   for (const Q3SceneShot& s : scene.shots) {
     if (!s.hook && s.model <= 0) continue;  // Quake II's is on its cable as it flies too
     for (const Q3SceneFigure& f : scene.figures) {
       if (f.entity != s.owner) continue;
-      const Vec3f up =
-          ge::shooter::angle_vectors({f.pose.view[0], f.pose.view[1], f.pose.view[2]}).up;
-      const Vec3f from =
-          ge::shooter::mad(f.origin + Vec3f{0, 0, float(kStandingEye)}, -kHookUnderEye, up);
+      const ge::shooter::ViewAxes aim =
+          ge::shooter::angle_vectors({f.pose.view[0], f.pose.view[1], f.pose.view[2]});
+      Vec3f from =
+          ge::shooter::mad(f.origin + Vec3f{0, 0, float(kStandingEye)}, -kHookUnderEye, aim.up);
+      if (s.model > 0) from = from + aim.forward * kGunAhead + aim.right * kGunAside;
       if (ge::shooter::length(s.origin - from) >= kHookNear)
         scene.lines.push_back({.weapon = gc::kQ3GrapplingHook,
                                .owner = f.client,

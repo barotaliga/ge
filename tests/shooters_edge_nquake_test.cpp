@@ -252,9 +252,13 @@ TEST(the_window_s_home_preset_is_quake_s_nquake_pack) {
   CHECK(static_cast<bool>(p.under(c)));
   p.check(c);
   CHECK(sensitivity(c) == 3);
+  CHECK(!p.plays_match(c));
   *p.on() = true;
   p.check(c);
   CHECK(sensitivity(c) == 7.4);
+  CHECK(p.plays_match(c));  // a map named with no rules set is a deathmatch
+  con::Console other;       // a game without the setting
+  CHECK(!p.plays_match(other));
 }
 
 // The welcome and help it prints read the glyph escapes (Quake turns con_escapes on): no caret

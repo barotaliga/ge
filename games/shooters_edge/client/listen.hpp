@@ -287,6 +287,10 @@ struct ListenOptions {
   // Server lines before each map loads; the first, kDefaultRules, is a match's until a line set
   // after it says otherwise (`listen_rules_set`).
   std::vector<std::string> console = {std::string(kDefaultRules)};
+  // Until the player or a menu sets rules, a game with a single player plays `map <name>` as
+  // that; true: as a deathmatch (Quake's nQuake settings, HomePreset::plays_match).
+  bool match_unasked = false;
+  size_t unasked_rules = 0;             // `console`'s line `unasked_rules_line` keeps; 0: none yet
   std::vector<std::string> item_names;  // a match's server lines before `console` (GameContent's)
   std::vector<std::string>
       arsenal;  // the game's weapons and armour as server lines (GameContent's)
@@ -581,6 +585,10 @@ bool wants_campaign(const ListenOptions& opt);
 // Whether a line after the options' own first one (kDefaultRules) sets `deathmatch`: the player's
 // or a menu's rules, not the default a window starts with.
 bool listen_rules_set(const ListenOptions& opt);
+// The rules a game with a single player starts a map on while none are set (`deathmatch 0`, or 1
+// by `match_unasked` unless `coop` is on), and the same as a line of `console`, kept up to date.
+std::string_view unasked_rules(const ListenOptions& opt);
+void unasked_rules_line(ListenOptions& opt);
 // The value the server's lines last set `name` to (`deathmatch 1`), else `fallback`.
 std::string listen_setting(const ListenOptions& opt, std::string_view name,
                            std::string_view fallback);
