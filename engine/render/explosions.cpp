@@ -168,6 +168,7 @@ struct Ball {
   float fire_rgb[3] = {0, 0, 0};  // its own colour in place of the heat's; all 0: none
   double billows, fray, billow_size, roll;
   double soot[3] = {0, 0, 0};
+  bool thin = false;  // a flame that hides nothing: it only adds its light
   BlastLight light;
 };
 
@@ -217,6 +218,7 @@ Ball ball_of(const MuzzleFire& m, double now_s) {
   o.fray = k.fray;
   o.billow_size = k.billow_size;
   o.roll = 0;
+  o.thin = true;
   o.light = m.light;
   return o;
 }
@@ -366,7 +368,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.shape[2] = static_cast<float>(kNoiseTiles / o.billow_size);
     g.shape[3] = static_cast<float>(o.roll);
     for (int c = 0; c < 3; ++c) g.soot[c] = static_cast<float>(o.soot[c]);
-    g.soot[3] = 0;
+    g.soot[3] = o.thin ? 1.0f : 0.0f;
     for (int k = 0; k < 3; ++k) {
       g.axis[k] = static_cast<float>(o.axis[k]);
       g.side[k] = static_cast<float>(o.side[k]);
