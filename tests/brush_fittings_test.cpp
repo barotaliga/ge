@@ -223,12 +223,12 @@ TEST(a_light_nobody_would_hang_a_lamp_for_goes_out) {
 
 // With no lamp a light in the air shines no more, and one at a lamp's texture does.
 TEST(a_light_with_nothing_to_show_is_softened) {
-  Map m = room(200, kLamp);
-  light(m, "0 0 180", "200");
-  light(m, "200 0 40", "200");
+  Map m = room(400, kLamp);
+  light(m, "0 0 380", "200");
+  light(m, "200 0 40", "200");  // further from the lamp over it than it reaches
   CHECK(soften_unseen(&m, glows()) == 1);
   const auto left = light_entities(m);
-  CHECK(left.size() == 1 && std::fabs(left[0].pos[1] - 180 * kUnitM) < 1e-3);
+  CHECK(left.size() == 1 && std::fabs(left[0].pos[1] - 380 * kUnitM) < 1e-3);
   CHECK(lights_off(m).entities.empty());
 }
 

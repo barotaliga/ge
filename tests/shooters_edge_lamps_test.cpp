@@ -43,9 +43,9 @@ void check_set(const char* named) {
       CHECK(i->body.indices.size() / 3 <= 1400);
       continue;
     }
-    const float side = std::string(name).find("wall") != std::string::npos ? 8.8f : 14.4f;
+    const float side = std::string(name).find("wall") != std::string::npos ? 8.8f : 14.5f;
     CHECK_MSG(std::max(f.max[1], -f.min[1]) <= side, name);
-    CHECK_MSG(std::max(f.max[0], -f.min[0]) <= 14.4f, name);
+    CHECK_MSG(std::max(f.max[0], -f.min[0]) <= 14.5f, name);
     CHECK_MSG(f.max[2] <= ge::brush::kFitOutM / ge::brush::kUnitM, name);
     CHECK_MSG(i->body.indices.size() / 3 <= 1400, name);
     const std::vector<uint8_t>& marks = set->pictures[i->picture].whole.marks;

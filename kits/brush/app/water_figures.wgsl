@@ -24,13 +24,13 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 @fragment
 fn fs_main(@builtin(position) at: vec4f) -> LaidIn {
   let wide = i32(textureDimensions(figures).x);
-  let from = vec2i(wide - 1 - i32(at.x), i32(at.y));
-  let z = textureLoad(figures_depth, from, 0);
+  let at_image = vec2i(wide - 1 - i32(at.x), i32(at.y));
+  let z = textureLoad(figures_depth, at_image, 0);
   if (z <= 0.0) {
     discard;
   }
   var o: LaidIn;
-  o.colour = vec4f(textureLoad(figures, from, 0).rgb, 1.0);
+  o.colour = vec4f(textureLoad(figures, at_image, 0).rgb, 1.0);
   o.depth = z;
   return o;
 }
