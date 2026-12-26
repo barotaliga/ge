@@ -3,13 +3,14 @@
 // the home game's, whose masters list it); a map's still is
 // taken from its first intermission spot by its `mangle` (Quake) or `angles` (Quake II), else the
 // first deathmatch spawn at the eye's height looking its `angle`, else the player's start, else
-// the world's middle.
+// the world's middle. A camera that names a target looks at it.
 //
 // ge:summary Test: the hub cards' game half (the record's game, the still's camera)
 // ge:keywords test shooters-edge hub match-card still intermission mangle angles spawn game-of
 // ge:skill net testing
 #include "shooters_edge/hub/cards.hpp"
 
+#include <cmath>
 #include <cstring>
 
 #include "check.hpp"
@@ -76,4 +77,34 @@ TEST(still_view_prefers_the_intermission_spot) {
   v = sh::still_view(q2);
   CHECK(v.from == "info_player_intermission" && v.pitch == 20 && v.yaw == 270 && v.origin[2] == 7);
   CHECK(sh::still_view(ge::brush::Map{}).from.empty());
+}
+
+TEST(of_a_map_s_spots_for_each_side_s_win_the_plain_one_is_the_still_s) {
+  ge::brush::Map m;
+  const auto spot = [&](const char* origin, const char* flags) {
+    m.entities.push_back(entity(
+        {{"classname", "info_player_intermission"}, {"origin", origin}, {"spawnflags", flags}}));
+  };
+  spot("1 0 0", "1");
+  spot("2 0 0", "2");
+  CHECK(sh::still_view(m).origin[0] == 1);  // none plain: the first
+  spot("3 0 0", "0");
+  CHECK(sh::still_view(m).origin[0] == 3);
+}
+
+TEST(a_camera_with_a_target_looks_at_it) {
+  ge::brush::Map m;
+  m.entities.push_back(entity({{"classname", "info_player_intermission"},
+                               {"origin", "0 0 100"},
+                               {"angle", "45"},
+                               {"target", "t10"}}));
+  // The entity it names is not in the map: its own angle.
+  sh::StillView v = sh::still_view(m);
+  CHECK(v.yaw == 45 && v.pitch == 0);
+  m.entities.push_back(
+      entity({{"classname", "info_notnull"}, {"targetname", "t10"}, {"origin", "0 -100 0"}}));
+  v = sh::still_view(m);
+  CHECK(v.origin[2] == 100);
+  CHECK(std::fabs(v.yaw + 90) < 1e-3f);
+  CHECK(std::fabs(v.pitch - 45) < 1e-3f);  // down
 }
