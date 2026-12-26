@@ -103,6 +103,12 @@ struct Gen3DemoEyes {
       error = "the demo holds one player's eye only";
       return false;
     }
+    // His own recording already: the eyes may be another's he watches, dead or a spectator.
+    if (const auto* const own = E::stream(d);
+        own != nullptr && d.state.frames > 0 && own->game.client == slot) {
+      d.track = slot;
+      return true;
+    }
     std::vector<uint8_t> eye;
     if (make(*d.eyes_source, slot, eye, error) <= 0) return false;
     Demo next;

@@ -9,6 +9,8 @@
 // ge:test tests/rtcw_tv_node_test.cpp
 #pragma once
 
+#include <string>
+
 #include "shooters_edge/client/gen3_demo_eyes.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 
@@ -18,5 +20,14 @@ struct RtcwEyeTraits {
   static const auto* stream(const Demo& d) { return rtcw_match_stream(d); }
 };
 using RtcwDemoEyes = Gen3DemoEyes<RtcwEyeTraits>;
+
+// The client module's `demo_follow`. A player out of the round watches another through his own eye,
+// so the frame names that other as its player: an eye that is `slot`'s already is kept, never made
+// over again on every frame he waits.
+inline bool rtcw_demo_follow(Demo& d, int slot, std::string& error) {
+  const auto* const stream = rtcw_match_stream(d);
+  if (stream != nullptr && stream->game.client == slot) return true;
+  return RtcwDemoEyes::follow(d, slot, error);
+}
 
 }  // namespace shooters_edge::client

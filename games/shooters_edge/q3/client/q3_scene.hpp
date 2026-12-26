@@ -233,7 +233,8 @@ struct Q3SceneLine {
   int32_t owner = -1;  // who fired: the line passes through nobody else's body before theirs
   ge::shooter::Vec3f from{};
   ge::shooter::Vec3f to{};
-  bool fire = false;  // a lent flamethrower's stream in the lightning gun's place, not a bolt
+  bool struck = false;  // told as cut short by what it met: a lent bolt, whose rules traced it
+  bool fire = false;    // a lent flamethrower's stream in the lightning gun's place, not a bolt
 };
 
 struct Q3Scene {

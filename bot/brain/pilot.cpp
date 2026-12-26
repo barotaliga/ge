@@ -586,6 +586,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       hop_turn_need(p, s, vh, speed, dt, why);
       p.arc_mine = -1;
       p.arc_other = -1;
+      const bool turn_first = turn_in_flight(p, s, speed, vh);
       // (`aimland`) A fight's view: its air turns only with the mouse, so a flight straight on that
       // meets a wall is not jumped into.
       const bool aim_walled =
@@ -744,7 +745,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         p.curve_keys = rw.curve;
         p.strafe_side = static_cast<int8_t>(rw.side > 0 ? 1 : rw.side < 0 ? -1 : p.strafe_side);
         because = rw.jump ? "a hop start copied: its jump" : "a hop start copied: its run";
-      } else if (s.onground && circling(p, s, vh, speed, err, dt, msec, w)) {
+      } else if (s.onground && !turn_first && circling(p, s, vh, speed, err, dt, msec, w)) {
         because = "a circle jump: curving into the hop";
       } else if (s.onground) {
         // The landing's own command: jump (before friction) and strafe on; with a gap trick
@@ -772,6 +773,14 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
             // (`gapturn`) Backing off to the gap's curve: the run there, turned under the view.
             if (p.gap_back) w.yaw = unwrap(yaw_at(s.origin, p.gap_back_at), p.yaw);
           }
+        }
+        if (w.jump && turn_first) {
+          // The way turns off within this jump's flight by more than the air can follow: run round.
+          w.jump = false;
+          w.forward = 1;
+          w.side = 0;
+          w.yaw = unwrap(aim_yaw, p.yaw);
+          because = "a turn ahead: run round it";
         }
         if (w.jump && p.set.hop_headroom && s.world != nullptr &&
             jump_blocked(p, *s.world, s.origin, speed, kHeadroom_s)) {
@@ -847,7 +856,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
              (p.set.gap_hold && gap_hold_jumps(p, s, msec))) &&
             !(p.set.hop_headroom && s.world != nullptr &&
               jump_blocked(p, *s.world, s.origin, speed, kHeadroom_s)) &&
-            !aim_walled && !p.hop_out) {
+            !aim_walled && !turn_first && !p.hop_out) {
           w.jump = true;
           because = "hopping: the jump held for the landing";
         }

@@ -115,6 +115,7 @@ TEST(lent_blasts_are_its_own) {
   CHECK(scene.effects[0].fresh && scene.effects[0].facing.z == 1);
   CHECK(scene.lights.size() == 1);
   CHECK(scene.lines.size() == 1 && scene.lines[0].weapon == gc::kQ3LightningGun);
+  CHECK(!scene.lines.empty() && scene.lines[0].struck);  // short of its reach: it met something
   fx.lent_hits.clear();
   cl::q3_lent_scene(state, table, fx, 1500, {}, {}, scene, holograms);
   CHECK(scene.effects.size() == 1 && !scene.effects[0].fresh);
@@ -214,6 +215,36 @@ TEST(a_campaigns_blood_is_the_lent_weapons_where_the_player_aims) {
   e.at = {10, 0, 10};  // the player's own body
   CHECK(!cl::take_lent_hit(l, s, e, {0, 0, 22}, 1, out));
   CHECK(out.lent_hits.size() == 1);
+}
+
+// Quake II's rules hold a lent lightning gun's line, which its reader hands over as a named trail:
+// it is the bolt every lightning gun sends, drawn by the lender in the classic look and by the
+// shared beam above it.
+TEST(quake_twos_held_line_is_the_lent_bolt) {
+  struct Drawer : cl::WorldThings {
+    ge::brush::app::MeshRoom room() const override { return {}; }
+    cl::ThingsDrawn frame(const cl::ThingsFrame&) override { return {}; }
+    bool stood_in() const override { return false; }
+  } drawer;
+  cl::FxScene l;
+  l.own = 1;
+  cl::FxState s;
+  cl::Effect e, bolt;
+  e.kind = cl::EffectKind::named_trail;
+  e.name = "te_heatbeam";
+  e.entity = 1;
+  e.end = {400, 0, 0};
+  CHECK(!cl::lent_bolt(l, s, e, bolt));  // the played game's own heat beam
+  s.lent = &drawer;
+  CHECK(cl::lent_bolt(l, s, e, bolt));
+  CHECK(bolt.kind == cl::EffectKind::beam && bolt.entity == 1 && bolt.end.x == 400);
+  cl::FxFrame out;
+  CHECK(cl::take_lent_hit(l, s, bolt, {0, 0, 22}, 1, out));
+  CHECK(s.lent_bolts.size() == 1);
+  s.on.beams = true;
+  CHECK(!cl::take_lent_hit(l, s, bolt, {0, 0, 22}, 2, out));
+  e.name = "te_monster_heatbeam";
+  CHECK(!cl::lent_bolt(l, s, e, bolt));
 }
 
 // Rules that tell their shots by name leave nothing to work out: the word's weapon is drawn, a

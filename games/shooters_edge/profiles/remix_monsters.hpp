@@ -57,17 +57,6 @@ inline constexpr ge::classic::PlaysPart kRtcwMonsterParts[] = {
     {"ai_supersoldier", ge::classic::MonsterPart::giant},
 };
 
-// The names alone, one a part: what its module's own test walks (each must be one it lends). It
-// goes when that test reads `kRtcwMonsterParts` (M145).
-struct MonsterMatch {
-  std::string_view rtcw;
-};
-inline constexpr auto kMonsterMatches = [] {
-  std::array<MonsterMatch, std::size(kRtcwMonsterParts)> names{};
-  for (size_t i = 0; i < names.size(); i++) names[i].rtcw = kRtcwMonsterParts[i].classname;
-  return names;
-}();
-
 // A game's cast, by content profile id. `runs_others`: its rules run the monsters of every other
 // game marked so whole, by their own game's numbers, models and sounds; a lent game's
 // (`runs_others` false) are asked of its module instead.

@@ -114,6 +114,17 @@ TEST(quake_iii_arenas_player_in_quakes_bar) {
   CHECK(in.power_until[gc::kQ3PowerHaste] == 9000);  // Quake's bar has no picture of it
 }
 
+// Return to Castle Wolfenstein's bar shows no powers, so Quake III Arena's own timers stay up.
+TEST(wolfensteins_bar_leaves_the_powers_timers) {
+  sv::Q3Wear wear;
+  wear.id = "rtcw";
+  hud::Q3HudInput in;
+  in.power_until[gc::kQ3PowerQuad] = 9000;
+  cl::q3_over_clear(wear, in);
+  CHECK(!in.on.status);
+  CHECK(in.power_until[gc::kQ3PowerQuad] == 9000);
+}
+
 TEST(quake_iii_arenas_player_in_quake_iis_bar) {
   const sv::Q3Wear* wear = sv::q3_wear("q2");
   CHECK(cl::q3_bar_over(wear));

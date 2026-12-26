@@ -71,6 +71,7 @@ constexpr float kWeaponItemLift = 8;      // and this much higher, units
 constexpr int32_t kItemGrowMs = 1000;     // an item back for taking is this long growing
 constexpr float kSimpleItemRadius = 14;   // an item's icon under cg_simpleItems, units to a side
 constexpr float kRingLift = 12;           // a power-up's ring over the power-up
+constexpr float kQuakeEyeOver = 22;       // Quake's eye over the player's middle, units
 constexpr float kHiddenBoltDrop = 8;      // a bolt's start under the eye, own weapon hidden
 constexpr float kPlasmaRadius = 16;       // the plasma ball's picture, half its side
 constexpr float kMarkLift = 48, kMarkRadius = 10;  // the mark over a figure's head, units

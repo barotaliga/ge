@@ -47,6 +47,9 @@ constexpr double kLobStep_s = 0.05;
 constexpr int kLobSteps = 50;  // the fuse's 2.5 s in steps
 // The finger clicks while the view is within this many times the trigger's tolerance of him.
 constexpr float kClickWide = 2.5f;
+// A rocket's: the tolerance reaches as wide as the blast does, over 20 degrees at 250 units, and a
+// second goes by till the next round. A rocket let go on the way onto him burst beside him.
+constexpr float kClickRocket = 0.5f;
 constexpr float kSlowGun_s = 0.5f;     // a gun slower than this between shots is aimed shot by shot
 constexpr float kBody = 12;            // half a body's width, units
 constexpr double kClimbOver_s = 0.25;  // a gun not fired for this long is level again
@@ -413,6 +416,7 @@ void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
 }
 
 float click_wide(const BotWeapon& w, float d, double slack, float tol) {
+  if (w.blast && w.curve == WeaponCurve::rocket) return tol * kClickRocket;
   if (w.shot_speed > 0 || w.stream || w.blast || w.ammo < 0 || w.refire_s < kSlowGun_s)
     return tol * kClickWide;
   const double body = ge::core::libm::atan2(std::fmin(w.width, kBody), std::fmax(d, 1.f));
