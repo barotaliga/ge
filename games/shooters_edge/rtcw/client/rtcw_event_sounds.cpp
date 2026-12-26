@@ -458,23 +458,23 @@ void hands_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
 
 struct Blast {
   int32_t weapon;
+  float ahead;  // in a match: how near the ears the far sound stands
   RtcwCueShake shake;
   std::string_view sound = kBlast;
   std::string_view far = {};  // heard by everyone, wherever
-  float ahead = 0;            // in a match: how near the ears the far sound stands
 };
 // Dynamite's shake is felt over most of a map, far past the jolt's reach: it stays its own.
 constexpr Blast kBlasts[] = {
-    {gc::kRtcwWeaponGrenadeLauncher, {.15f, 1000, 600, true}, kBlast, {}, 1400},
-    {gc::kRtcwWeaponGrenadePineapple, {.15f, 1000, 600, true}, kBlast, {}, 1400},
-    {gc::kRtcwWeaponPanzerfaust, {.15f, 800, 1000, true}, kBlast, {}, 800},
-    {gc::kRtcwWeaponMortar, {.15f, 600, 700, true}, kBlast, {}, 1200},
+    {gc::kRtcwWeaponGrenadeLauncher, 1400, {.15f, 1000, 600, true}},
+    {gc::kRtcwWeaponGrenadePineapple, 1400, {.15f, 1000, 600, true}},
+    {gc::kRtcwWeaponPanzerfaust, 800, {.15f, 800, 1000, true}},
+    {gc::kRtcwWeaponMortar, 1200, {.15f, 600, 700, true}},
     {gc::kRtcwWeaponDynamite,
+     400,
      {.25f, 2800, 8192},
      "sound/weapons/dynamite/dynamite_exp.wav",
-     "sound/weapons/dynamite/dynamite_exp_dist.wav",
-     400},
-    {gc::kRtcwWeaponVeryBigExplosion, {.2f, 1000, 1200, true}, kBlast, {}, 800},
+     "sound/weapons/dynamite/dynamite_exp_dist.wav"},
+    {gc::kRtcwWeaponVeryBigExplosion, 800, {.2f, 1000, 1200, true}},
 };
 
 // A match's blast from afar: from its own side, once the shaking of the view can't tell it.

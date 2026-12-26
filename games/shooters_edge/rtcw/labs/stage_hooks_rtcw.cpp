@@ -114,7 +114,7 @@ const bool kAdded = sl::add_stage_game({
     .near = &near,
     .sign_typed = true,
     .armour = kTakeSide,  // who watches is on no side: he floats and nothing harms him
-    .word_gap = 1.1,  // more than a line a second is dropped
+    .word_gap = 1.1,      // more than a line a second is dropped
     .alight = &alight,
     .fixture =
         [](const std::filesystem::path& root, std::string& error) {
