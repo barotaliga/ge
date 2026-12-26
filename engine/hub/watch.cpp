@@ -20,6 +20,8 @@
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/page_parts.hpp"
+#include "hub/skin.hpp"
+#include "hub/stills.hpp"
 
 namespace ge::hub {
 
@@ -191,6 +193,12 @@ Answer wait_page(const HubSpec& spec, const std::string& title, const std::strin
   return html(200, std::move(h), 0);
 }
 
+// `a` in `game`'s own look when it has one (skin.hpp).
+Answer worn(const GameSkin* skin, const std::string& game, Answer a) {
+  if (skin != nullptr) wear_page(a.body, game);
+  return a;
+}
+
 Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, int64_t now_us,
                   const Site& site) {
   // {host:port}/{stream}
@@ -259,9 +267,11 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
         map_content(site, spec, map, pack, why))
       map_pack = content_path(pack.sha);
   }
-  const std::string top = head(spec, title, false);
+  const std::string look = source ? skin_game(spec, site.stills, source->status) : std::string();
+  const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
+  const std::string top = head(spec, said_name(skin, title), false);
   std::string h = top + nav(spec, "") + "<main class=\"watch\">";
-  h += "<section class=\"stage\"><h2>" + html_escape(title) + "</h2>";
+  h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   if (source) {
     const gn::Status& s = source->status;
     h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
@@ -300,7 +310,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
          watch_path(node, stream) + "#playlists\" target=\"_blank\">Open the playlists</a>.</p>";
   }
   h += "</section><aside>";
-  if (source) h += "<h3>Scoreboard</h3>" + scoreboard_html(spec, source->status);
+  if (source) h += "<h3>Scoreboard</h3>" + scoreboard_html(spec, source->status, skin);
   if (!others.empty()) {
     h += "<h3>Also live</h3><ul class=\"also\">";
     for (size_t i = 0; i < others.size() && i < kOtherBroadcasts; i++) {
@@ -312,8 +322,9 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "</ul>";
   }
   h += "</aside></main>" + foot(true);
-  if (gate.refresh_s > 0) return wait_page(spec, title, top, std::move(h), gate.refresh_s);
-  return html(200, std::move(h), kPageRefreshS);
+  return worn(skin, look,
+              gate.refresh_s > 0 ? wait_page(spec, title, top, std::move(h), gate.refresh_s)
+                                 : html(200, std::move(h), kPageRefreshS));
 }
 
 Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
@@ -325,9 +336,11 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
                      "Demos");
   }
   const std::string title = r->title.empty() ? map_text(spec, r->map) : r->title;
+  const std::string game = spec.demo_game ? spec.demo_game(*r) : std::string();
+  const GameSkin* skin = site.stills ? site.stills->skin(game) : nullptr;
   const std::string top = head(spec, title, false);
   std::string h = top + nav(spec, "Demos") + "<main class=\"watch\">";
-  h += "<section class=\"stage\"><h2>" + html_escape(title) + "</h2>";
+  h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(r->mode.empty() ? "-" : r->mode) + "</b> · " +
        html_escape(map_text(spec, r->map)) + " · " + utc_text(r->start_s);
   if (!r->server.empty()) h += " · " + html_escape(r->server);
@@ -338,7 +351,6 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   bool packed = !r->run && viewer_built(site, spec) && demo_content(site, spec, r->sha, pack, why);
   // A map the pack lacks: the game may fetch it (map_backends.hpp); once in, the pack is made
   // again.
-  const std::string game = spec.demo_game ? spec.demo_game(*r) : std::string();
   MapGate gate;
   if (packed && !pack.missing_maps.empty()) {
     gate = map_gate(spec, game, pack.missing_maps);
@@ -372,13 +384,14 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
   h += "</p></section><aside><h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
-    h += "<li>" + html_escape(pl.name);
+    h += "<li>" + letters_html(skin, pl.name);
     if (!pl.team.empty()) h += " <small>" + html_escape(pl.team) + "</small>";
     h += "</li>";
   }
   h += "</ul></aside></main>" + foot(true);
-  if (gate.refresh_s > 0) return wait_page(spec, title, top, std::move(h), gate.refresh_s);
-  return html(200, std::move(h), gate.html.empty() ? 3600 : 0);
+  return worn(skin, game,
+              gate.refresh_s > 0 ? wait_page(spec, title, top, std::move(h), gate.refresh_s)
+                                 : html(200, std::move(h), gate.html.empty() ? 3600 : 0));
 }
 
 // The maps to play: those the packs beside the viewer hold that the game shows.
@@ -416,8 +429,12 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
                      "Play");
   }
   const std::string title = std::string(map);
+  std::string look;  // the game whose content holds the map
+  for (const std::string& g : spec.games)
+    if (look.empty() && site.stills && site.stills->holds(g, map)) look = g;
+  const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
   std::string h = head(spec, title, false) + nav(spec, "Play") + "<main class=\"watch\">";
-  h += "<section class=\"stage\"><h2>" + html_escape(title) + "</h2>";
+  h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   h += "<p class=\"meta\"><b>deathmatch</b> · " + html_escape(title) + " · you and " +
        std::to_string(kPlayBots) + " bots</p>";
   ContentPack pack;
@@ -438,7 +455,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
     if (m != map)
       h += "<li><a href=\"/play/" + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
   h += "</ul></aside></main>" + foot();
-  return html(200, std::move(h), 3600);
+  return worn(skin, look, html(200, std::move(h), 3600));
 }
 
 // `/join/{host:port}`: the game server played in the page, through a forwarder that takes pages
@@ -488,9 +505,11 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
     }
   }
   const std::string content = packed ? content_path(pack.sha) : "";
-  const std::string top = head(spec, s.name, false);
+  const std::string look = skin_game(spec, site.stills, s);
+  const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
+  const std::string top = head(spec, said_name(skin, s.name), false);
   std::string h = top + nav(spec, "") + "<main class=\"watch\">";
-  h += "<section class=\"stage\"><h2>" + html_escape(s.name) + "</h2>";
+  h += "<section class=\"stage\"><h2>" + letters_html(skin, s.name) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p>";
   if (gate.state == MapWant::fetching) {
@@ -505,10 +524,11 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
   h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
        html_escape(gn::to_string(server)) + "\">Join in the game</a></p>";
-  h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s) + "</aside></main>" +
+  h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) + "</aside></main>" +
        foot(true);
-  if (gate.refresh_s > 0) return wait_page(spec, s.name, top, std::move(h), gate.refresh_s);
-  return html(200, std::move(h), kPageRefreshS);
+  return worn(skin, look,
+              gate.refresh_s > 0 ? wait_page(spec, s.name, top, std::move(h), gate.refresh_s)
+                                 : html(200, std::move(h), kPageRefreshS));
 }
 
 Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site) {

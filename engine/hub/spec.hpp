@@ -37,6 +37,7 @@ namespace ge::hub {
 struct DemoRow;       // archive.hpp
 struct CardLook;      // card.hpp
 struct CardPicture;   // card.hpp
+struct GameSkin;      // skin.hpp
 struct RelayAsk;      // relays.hpp
 struct RelayDemoRow;  // relay_demos.hpp
 
@@ -73,6 +74,13 @@ struct HubStills {
       render;
   // The board's look for `game`: its charset and its style.
   std::function<bool(std::string_view content, std::string_view game, CardLook& out)> look;
+  // The pages' look for `game` (skin.hpp): its letters, its console's picture, a tile and its
+  // colours. False (or unset): the game's matches are shown on the plain pages.
+  std::function<bool(std::string_view content, std::string_view game, GameSkin& out)> skin;
+  // `folder` holds maps of `game` too (`<folder>/maps/...`: those the hub fetched,
+  // map_backends.hpp): `key` and `render` look there after the content. Said once a game, before
+  // the first still; more maps come into it while the hub runs.
+  std::function<void(std::string_view game, std::string_view folder)> also_read;
 };
 
 struct HubMode {

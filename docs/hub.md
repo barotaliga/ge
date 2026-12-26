@@ -264,6 +264,41 @@ A map's name comes from a server's record, so it is used as a file name only whe
 one (`still_name_ok`). The server's record names its classic game in the `*game` key; a browsed
 classic server is Quake's.
 
+## A look per game
+
+A match's pages look like its game: its letters for the names, headings and buttons, its console's
+picture across the top, a tile behind the page, its colours, and the map's still at the top of the
+card (`engine/hub/skin.hpp`; the CSS every look shares is in `engine/hub/style.cpp`). All of it is
+read from the content the hub is given (`--content`) and served from memory; nothing of a game's
+is in the repository. A hub without the content, and a game that gives no skin, have the plain
+pages.
+
+| Page | Its look |
+| --- | --- |
+| Watch, Play, Play here, a demo | The match's game, whole |
+| The front page, every match of one game | That game, whole |
+| The front page, several games | Plain, each card in its own game's look; the tabs over it (`/?game=<id>`) pick one game, and the page is then that game's |
+
+**What a game gives** is one hook, `HubStills::skin(content, game, GameSkin&)`:
+
+| Field | What | Left out |
+| --- | --- | --- |
+| `name` | The game as its players say it, on its tab | the id |
+| `letters` | A sheet of 16 x 16 cells, see-through between the glyphs. `tint` for a sheet that is only a shape: it takes the page's ink, or the colour a `^digit` in the name picks; `spacing` closes wide cells up | the board's charset (`HubStills::look`); with neither the game has no skin |
+| `banner`, `banner_tiles` | The console's picture: one emblem in the middle, or a texture that repeats | no banner |
+| `tile` | Repeated behind the page | the ground colour |
+| `ground`, `panel`, `ink`, `dim`, `line`, `accent` | The colours, chosen by eye from the game's own console and menus | greys |
+| `smooth` | The pictures filtered; else each texel a crisp square | crisp |
+
+Each name is still text (see-through under its letters, and said whole to a screen reader), so it
+can be found and copied. Which game a match is of is the record's word (`HubStills::game_of`,
+`HubSpec::game_of`), else the first of the hub's games whose content holds the map.
+
+`make run:hub` links the installs it finds (`QUAKE_DIR`, `QUAKE2_DIR`, `QUAKE3_DIR`, `RTCW_DIR`)
+into `build/<preset>/hub-content/` by game id and passes that as `--content`. A map the hub
+fetched for its viewer gets its still too: the game is told the folder (`HubStills::also_read`),
+and a map the content lacks is looked for again a minute later.
+
 ## Watching in a browser
 
 A hub page shows a match with the ENGINE ITSELF: a viewer built from the same C++ as the game,
