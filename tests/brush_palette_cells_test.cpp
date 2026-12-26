@@ -1,6 +1,6 @@
 // Tests: the nearest palette colour out of a cell's few is the nearest of all 256.
 //
-// ge:summary Tests: the palette's cells name the same nearest colour as a search of the whole palette
+// ge:summary Tests: the palette's cells name the nearest colour a whole search names
 // ge:keywords test palette nearest-colour palette-cells
 // ge:skill brush testing
 // ge:test tests/brush_palette_cells_test.cpp

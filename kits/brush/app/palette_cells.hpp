@@ -13,7 +13,7 @@
 // holding its length and a texel an index, the index in the alpha and its colour beside it, so a
 // candidate costs one read (bsp.wgsl's `soft_index`).
 //
-// ge:summary A palette's nearest colour in a few reads: the candidates of each cell of the colour cube
+// ge:summary The nearest palette colour in a few reads: candidates by cell of the colour cube
 // ge:keywords palette nearest-colour palette-cells candidates blend-table software look see-through
 // ge:skill brush render
 // ge:test tests/brush_palette_cells_test.cpp
