@@ -25,13 +25,17 @@ struct Standing {
   ge::core::Rng rng{7};
   gc::StrideFeel feel;
 
+  bool jolted = false;
+
   Standing() {
     ps.stats[gc::kRtcwStatHealth] = 100;
     ps.view_height = 40;
     at(0);
   }
   cl::RtcwEyeView at(int32_t ms, int32_t frame_ms = 10) {
-    return cl::rtcw_eye_view(eye, feel, {.ps = &ps, .now_ms = ms, .frame_ms = frame_ms}, rng);
+    cl::RtcwEyeNow now{.ps = &ps, .now_ms = ms, .frame_ms = frame_ms};
+    now.jolted = jolted;
+    return cl::rtcw_eye_view(eye, feel, now, rng);
   }
 };
 
@@ -153,6 +157,28 @@ TEST(crouching_steps_and_landings_move_the_eye_smoothly) {
   CHECK(near(s.at(3150).origin[2], 12));
   CHECK(near(s.at(3300).origin[2], 16));
   CHECK(near(s.at(3450).origin[2], 20));
+}
+
+TEST(with_the_jolt_on_a_blow_and_a_landing_are_left_to_it_but_the_blood_stays) {
+  Standing s;
+  s.jolted = true;
+  s.ps.damage_event = 1;
+  s.ps.damage_count = 20;
+  s.ps.damage_yaw = 127;
+  s.at(1000);
+  const cl::RtcwEyeView v = s.at(1200);
+  CHECK(near(v.angles[0], 0) && near(v.angles[2], 0));
+  CHECK(cl::rtcw_eye_blood(s.eye, v, 1200).size() == 1);
+  float way[3];
+  CHECK(cl::rtcw_blow_way(s.ps, way));
+  CHECK(near(way[0], -1) && near(way[1], 0, 0.02f) && near(way[2], 0));
+  s.ps.damage_yaw = s.ps.damage_pitch = 255;
+  CHECK(!cl::rtcw_blow_way(s.ps, way));
+
+  cl::rtcw_eye_land(s.eye, cl::RtcwFall::kHurt50, kHere, 3000, false);
+  const cl::RtcwEyeView down = s.at(3150);
+  CHECK(near(down.origin[2], 40) && near(down.angles[0], 0));
+  CHECK(near(down.weapon.landing, -24));  // the held weapon still dips
 }
 
 TEST(a_lean_puts_the_eye_to_the_side_and_half_as_much_over) {

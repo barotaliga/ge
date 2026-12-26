@@ -69,6 +69,7 @@ struct RtcwCueShake {
   float strength = 0;
   int32_t for_ms = 0;
   float radius = 0;
+  bool blast = false;  // of an explosion that v_jolt makes felt in its place
 };
 
 struct RtcwHeard {
