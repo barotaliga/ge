@@ -179,9 +179,10 @@ std::vector<MenuEvent> Menu::input(const MenuInput& in, const std::vector<Rect>&
     Item& item = p.items[static_cast<size_t>(p.focus)];
     if (in.left) adjust(item, -1, out);
     if (in.right) adjust(item, 1, out);
-    if (item.kind == ItemKind::text && !item.disabled && (in.erase || !in.typed.empty())) {
+    if (item.kind == ItemKind::text && !item.disabled && (in.erase > 0 || !in.typed.empty())) {
       const std::string before = item.entry;
-      if (in.erase && !item.entry.empty()) {  // the last character, all its UTF-8 bytes
+      // One character off the end a BACKSPACE, all its UTF-8 bytes.
+      for (int n = in.erase; n > 0 && !item.entry.empty(); n--) {
         size_t at = item.entry.size() - 1;
         while (at > 0 && (static_cast<unsigned char>(item.entry[at]) & 0xC0) == 0x80) at--;
         item.entry.erase(at);
@@ -266,7 +267,7 @@ bool menu_key(std::string_view name, MenuInput& in) {
   } else if (name == "refresh") {
     in.refresh = true;
   } else if (name == "backspace" || name == "erase") {
-    in.erase = true;
+    in.erase++;
   } else if (name.size() == 1 &&
              ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '1' && name[0] <= '9'))) {
     in.letter = name[0];
