@@ -917,9 +917,9 @@ void place_chain(const sh::Vec3f& from, const sh::Vec3f& to, const Chain& c, ge:
     Placed seg;
     seg.entity = entity--;
     seg.modelindex = c.modelindex;
-    const auto k = static_cast<float>(chain_share(i, n, len, c.fit));
+    const auto k = static_cast<float>(chain_share(i, n, len, c.fit, c.still));
     seg.origin = {from.x + d.x * k, from.y + d.y * k, from.z + d.z * k};
-    seg.angles = {pitch, yaw, static_cast<float>(ge::core::range(roll, 0, 360))};
+    seg.angles = {pitch, yaw, c.still ? 0 : static_cast<float>(ge::core::range(roll, 0, 360))};
     seg.no_shadow = c.no_shadow;
     out.push_back(seg);
   }

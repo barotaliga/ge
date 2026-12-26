@@ -12,6 +12,7 @@
 // ge:test tests/shooters_edge_q2_model_fx_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 
 namespace shooters_edge::client {
@@ -21,6 +22,7 @@ struct Chain {
   int modelindex = 0;
   bool fit = false;
   bool no_shadow = false;
+  bool still = false;  // no link rolls: a forged chain's, which lie one in the next
   bool pitch_up =
       true;  // a positive pitch tips the link's far end up (WorldModels::alias_pitch_up)
 };
@@ -28,8 +30,11 @@ inline int chain_links(double length) {
   return length > 0 ? static_cast<int>(std::ceil(length / kChainStep)) : 0;
 }
 // Where link `i` of `n` starts, as a share of the way along `length` units.
-inline double chain_share(int i, int n, double length, bool fit) {
+// A `still` chain's lie a whole step apart from its start; only the last overlaps, to end where the
+// chain does.
+inline double chain_share(int i, int n, double length, bool fit, bool still = false) {
   if (length <= 0) return 0;
+  if (still) return std::min(i * kChainStep, length - kChainStep) / length;
   if (!fit) return i * kChainStep / length;
   return n < 2 ? 0 : (length - kChainStep) * i / (n - 1) / length;
 }

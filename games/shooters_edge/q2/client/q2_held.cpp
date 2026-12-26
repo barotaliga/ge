@@ -87,6 +87,7 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   s.q2_firing = firing;
   s.q2_weapon = w;
   if (in.fired) ++s.shots;
+  hold_hook(s, in.fired, t, in);
   ge::shooter::Vec3f sway_angles = sq.players[0].seen.gun_angles;
   ge::shooter::Vec3f sway_offset = sq.players[0].seen.gun_offset;
   sway_between(s.sway, sway_angles, sway_offset, t, settings.lerp);
@@ -146,6 +147,7 @@ view::HandFrame step_native_held(const server::NativeQ2& ns, const PlayerState& 
                                                                 : w);
   in.q2 = true;
   in.dead = p.dead || w < 0;
+  hold_hook(s, false, t, in);  // the library's own shots are its frames' alone
   in.air = v.breathing.air;  // the breath held under water, as the head's
   in.place.look_yaw = v.pose.yaw;
   in.place.look_pitch = v.pose.pitch;

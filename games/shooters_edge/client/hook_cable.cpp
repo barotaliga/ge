@@ -29,7 +29,34 @@ constexpr float kInHand = 80;
 // A link's model reaches this far each way from its middle.
 constexpr float kHalfLink = 16;
 
+// Our hook's ring behind its origin, units (content/models/shots: `shot_hook`).
+constexpr float kOwnRing = 9;
+
+bool is_own(const HookCable& c, const sh::Vec3f& me_at, int me_entity) {
+  return me_entity > 0 && (c.entity == me_entity ||
+                           (c.entity == 0 && (c.placed || sh::length(c.from - me_at) < kInHand)));
+}
+
+// Our chain lasts as long as its hook is seen: between two tellings, and while he hangs so near it
+// that none are told; and it goes with it.
+void follow_hook(const FxState& s, HookCable& c, double t) {
+  for (const HookSeen& k : s.hooks)
+    if (sh::length(k.at - c.to) < kSameHook) {
+      c.to = k.at;
+      c.until = t + kHookCableS;
+      c.followed = true;
+      return;
+    }
+  if (c.followed) c.until = t - 1;
+}
+
 }  // namespace
+
+const HookCable* own_hook_cable(const FxState& s, const sh::Vec3f& me_at, int me_entity, double t) {
+  for (const HookCable& c : s.hook_cables)
+    if (t <= c.until && is_own(c, me_at, me_entity)) return &c;
+  return nullptr;
+}
 
 bool take_hook_cable(FxState& s, const Effect& e, double t) {
   if (e.name != kHookCable) return false;
@@ -57,11 +84,11 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
   if (s.hook_cables.empty()) return;
   ge::core::Rng roll = ge::core::make_rng(s.seed++);
   int entity = kCableEntities;
+  const bool ours = s.on.own_things;
   for (HookCable& c : s.hook_cables) {
+    const bool mine = is_own(c, me_at, me_entity);
+    if (mine && ours) follow_hook(s, c, t);
     if (t > c.until) continue;
-    const bool mine =
-        me_entity > 0 && (c.entity == me_entity ||
-                          (c.entity == 0 && (c.placed || sh::length(c.from - me_at) < kInHand)));
     if (mine && !c.placed) {
       c.offset = c.from - me_at;
       c.placed = true;
@@ -70,7 +97,9 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
     sh::Vec3f to = c.to;
     const bool at_gun = mine && s.gun_end.drawn;
     if (at_gun) from = s.gun_end.at;
-    if (const float long_u = sh::length(to - from); long_u > kHalfLink) {
+    if (const float long_u = sh::length(to - from); ours && long_u > kOwnRing + 1)
+      to = to - (to - from) * (kOwnRing / long_u);
+    if (const float long_u = sh::length(to - from); long_u > (ours ? 1 : kHalfLink)) {
       // The first link's near end at the gun, not its middle, and the last one's at the hook.
       const sh::Vec3f half = (to - from) * (kHalfLink / long_u);
       from = from + half;
@@ -79,6 +108,7 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
     Chain chain;
     chain.modelindex = segment;
     chain.fit = chain.no_shadow = true;
+    chain.still = ours;
     chain.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
     place_chain(from, to, chain, roll, entity, out.models);
   }

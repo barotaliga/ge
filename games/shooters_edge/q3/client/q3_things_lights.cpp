@@ -13,6 +13,7 @@
 #include <optional>
 
 #include "render/assemble.hpp"
+#include "shooters_edge/q2/defs/q2_hook.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
 
 namespace shooters_edge::client {
@@ -171,7 +172,10 @@ bool Q3Things::read(const ThingsRead& r) {
     const std::string& name = r.models[n];
     if (name.empty() || name[0] == '*') continue;
     auto thing = std::make_unique<Thing>();
-    if (!q3_read_any_thing(r, name, *thing)) continue;
+    // The grapple's hook is ours where our things are worn.
+    const bool ours = name == ge::classic::kQ2HookFiles.hook &&
+                      q3_read_own_thing(r, "shot_hook", Q3OwnPlace::shot, *thing);
+    if (!ours && !q3_read_any_thing(r, name, *thing)) continue;
     prop_size_ = prop_size_.larger(q3_size_of(thing->model));
     // Another game's may fly as a shot: Quake II's hook (classic remix).
     if (!name.ends_with(".md3")) shot_size_ = shot_size_.larger(q3_size_of(thing->model));

@@ -58,10 +58,11 @@ inline constexpr std::string_view kOwnFirstNames[] = {
 inline constexpr std::string_view kOwnMoreNames[] = {
     "pistol",       "machine_gun",  "minigun",     "plasma_rifle",  "railgun",
     "room_clearer", "hand_grenade", "power_saw",   "bullets_small", "bullets_large",
-    "slugs_small",  "slugs_large",  "bombs_small", "bombs_large",
+    "slugs_small",  "slugs_large",  "bombs_small", "bombs_large",   "grapple",
 };
-inline constexpr std::string_view kOwnShotNames[] = {"shot_rocket", "shot_bomb", "shot_grenade",
-                                                     "shot_nail", "shot_spike"};
+inline constexpr std::string_view kOwnShotNames[] = {"shot_rocket", "shot_bomb",  "shot_grenade",
+                                                     "shot_nail",   "shot_spike", "shot_hook",
+                                                     "shot_links"};
 // The kinds only a mission pack or a later game plays.
 inline constexpr std::string_view kOwnPackNames[] = {
     "mine_launcher",  "planted_charge", "ricochet_gun",    "pulse_cannon",   "heavy_pistol",

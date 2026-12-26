@@ -124,6 +124,11 @@ std::span<const WeaponLook> weapon_looks();
 std::span<const WeaponLook> more_looks();
 // The twelve the mission packs and Wolfenstein brought (docs/goals/M126f.md).
 std::span<const WeaponLook> pack_looks();
+// The clip a thrower's hook comes home by; a model with one is a grapple (hand.hpp's THE HOOK).
+inline constexpr std::string_view kCatchClip = "catch";
+inline constexpr std::string_view kGrapple = "grapple";  // its look's name
+// The grapple, whose hand shows the hook out and home (hand.hpp's THE HOOK).
+std::span<const WeaponLook> tool_looks();
 // The look of that name among them all, or null.
 const WeaponLook* look_named(std::string_view name);
 // Its kick, refire and shot's light; a pack's weapon (past the eight) its kind's (kPackKinds).

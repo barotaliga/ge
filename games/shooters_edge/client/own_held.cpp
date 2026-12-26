@@ -4,6 +4,7 @@
 // ge:test tests/shooters_edge_own_held_test.cpp
 #include "shooters_edge/client/own_held.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <string>
 #include <utility>
@@ -55,13 +56,13 @@ bool own_held_asked(bool own, const GameAdapter& game,
 
 std::vector<const view::WeaponLook*> own_looks(std::string_view game,
                                                std::span<const ge::viewmodel::HeldModel> held,
-                                               bool packs) {
+                                               bool packs, bool grapple) {
   std::vector<const view::WeaponLook*> out;
   const auto add = [&](std::string_view name) { out.push_back(view::look_named(name)); };
   if (game == "q2") {
     for (const std::string_view name : gc::kOwnInQ2) add(name);
     for (const std::string_view name : gc::kOwnInQ2Packs)
-      if (q2_pack_has(held, out.size()))
+      if (q2_pack_has(held, out.size()) || (grapple && name == view::kGrapple))
         add(name);
       else
         out.push_back(nullptr);
@@ -72,6 +73,7 @@ std::vector<const view::WeaponLook*> own_looks(std::string_view game,
     for (const std::string_view name : gc::kOwnInQ3) add(name);
     if (packs)
       for (const std::string_view name : gc::kOwnInQ3Packs) add(name);
+    if (grapple) add(view::kGrapple);
     return out;
   }
   if (game == "rtcw") {
@@ -82,6 +84,7 @@ std::vector<const view::WeaponLook*> own_looks(std::string_view game,
   bool more = false;
   for (size_t k = 0; k < kOwnPackGuns; ++k) more = more || q1_pack_has(held, kEight + k);
   for (size_t k = 0; more && k < kOwnPackGuns; ++k) add(gc::kOwnInQ1Packs[k]);
+  if (grapple) add(view::kGrapple);
   return out;
 }
 
@@ -108,6 +111,7 @@ bool read_looks(std::span<const std::string> dirs, std::span<const view::WeaponL
 // The game's set with ours in the places that have a look, and each one's fire and cases with it.
 void mix(OwnHeld& kept, const GameAdapter& game, std::span<const ge::viewmodel::HeldModel> held) {
   std::vector<ge::viewmodel::HeldModel> all(held.begin(), held.end());
+  all.resize(std::max(all.size(), kept.models.size()));
   HeldFire fire;
   std::string why;
   if (!load_held_fire(fire, &why, game.game->held_weapons)) fire = {};
@@ -128,15 +132,18 @@ void mix(OwnHeld& kept, const GameAdapter& game, std::span<const ge::viewmodel::
 
 std::span<const ge::viewmodel::HeldModel> held_for_world(
     OwnHeld& kept, bool own, const GameAdapter& game, std::span<const std::string> dirs,
-    std::span<const ge::viewmodel::HeldModel> held, bool packs) {
+    std::span<const ge::viewmodel::HeldModel> held, bool packs, bool grapple) {
   if (!own_held_asked(own, game, held)) return held;
-  std::vector<const view::WeaponLook*> looks = own_looks(game.game->id, held, packs);
+  std::vector<const view::WeaponLook*> looks = own_looks(game.game->id, held, packs, grapple);
   if (!kept.tried || kept.of != game.game->id || kept.looks != looks) {
     // Read into its own memory: the world drawn until the next one is ready was made with the last.
     std::vector<ge::viewmodel::HeldModel> read;
     kept.tried = true;
     kept.of = game.game->id;
     kept.looks = std::move(looks);
+    const auto hook =
+        std::find(kept.looks.begin(), kept.looks.end(), view::look_named(view::kGrapple));
+    kept.grapple = hook != kept.looks.end() ? static_cast<int>(hook - kept.looks.begin()) : -1;
     kept.ours = 0;
     std::string why;
     const bool found = read_looks(dirs, kept.looks, read, why);

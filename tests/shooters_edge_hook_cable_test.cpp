@@ -3,13 +3,15 @@
 // the player's own from the weapon he sees, or from him as he is drawn.
 //
 // ge:summary Tests the grapple's cable: kept by holder or hook, laid as links, the player's own
-// ge:keywords test grapple cable hook-cable take_hook_cable draw_hook_cables links
+// ge:keywords test watch_hook held-hook grapple cable hook-cable take_hook_cable draw_hook_cables links
 // ge:skill shooter testing
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "brush/map.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/held_hook.hpp"
 #include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
@@ -118,4 +120,66 @@ TEST(the_muzzle_a_frame_old_is_carried_with_the_eye) {
   eye.yaw = 1.5707963267948966;  // clockwise from above: along the map's x
   cl::carry_own_muzzle(s, eye);
   CHECK(ge::shooter::length(s.gun_end.at - V{87, 0, -8}) < 0.01f);
+}
+
+// Ours is a chain (`cr_items se`): its links lie still, one step apart from the gun, and end at the
+// ring behind the hook.
+TEST(our_chain_lies_still_and_ends_at_the_hooks_ring) {
+  cl::FxState s;
+  s.on.own_things = true;
+  s.gun_end = {.drawn = true, .at = {10, 0, 0}};
+  cl::take_hook_cable(s, told(1, {20, 0, 0}, {500, 0, 0}), 1);
+  cl::FxFrame a, b;
+  cl::draw_hook_cables(s, 77, {0, 0, 0}, 1, 1, a);
+  cl::draw_hook_cables(s, 77, {0, 0, 0}, 1, 1.01, b);
+  CHECK(a.models.size() > 10 && a.models.size() == b.models.size());
+  float far = 0;
+  for (size_t i = 0; i < a.models.size() && i < b.models.size(); ++i) {
+    CHECK(a.models[i].angles.z == 0 && a.models[i].origin.x == b.models[i].origin.x);
+    far = std::max(far, a.models[i].origin.x);
+    if (i > 0 && i + 1 < a.models.size())
+      CHECK(std::abs(a.models[i].origin.x - a.models[i - 1].origin.x - 30) < 0.01f);
+  }
+  CHECK_MSG(far > 465 && far < 480, std::to_string(far));  // the last link's middle
+  // He hangs by it, a stride off: none is told, and the chain stays, its last link at the ring.
+  s.hooks = {{0, {480, 0, 0}}};
+  s.gun_end.at = {460, 0, 0};
+  cl::FxFrame hangs, home;
+  cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 1.1, hangs);
+  cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5, hangs);
+  CHECK(hangs.models.size() == 2 && std::abs(hangs.models[1].origin.x - 457) < 2);
+  s.hooks.clear();  // and goes with its hook
+  cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5.01, home);
+  CHECK(home.models.empty());
+}
+
+// The grapple in the hand: up while his hook is out, away for the game's gun when that fires.
+TEST(the_hand_knows_his_hook_from_the_others) {
+  cl::FxState s;
+  cl::HeldHook h;
+  h.place = 8;
+  s.hook_me = 1;
+  s.hook_me_at = {0, 0, 0};
+  s.hooks = {{0, {400, 0, 0}}};  // another's, no cable of his told
+  cl::watch_hook(h, s, 1);
+  CHECK(!h.out && !cl::shows_hook(h, 1));
+  cl::take_hook_cable(s, told(1, {16, 0, 0}, {120, 0, 0}), 1);
+  s.hooks.push_back({0, {130, 0, 0}});
+  cl::watch_hook(h, s, 1.02);
+  CHECK(h.out && cl::shows_hook(h, 1.02) && h.runs == 1);
+  // It bit, and he hangs by it: no cable is told, the hook stands where it was.
+  cl::watch_hook(h, s, 2);
+  CHECK(h.out && h.runs == 0);
+  h.gun = true;
+  CHECK(!cl::shows_hook(h, 2));
+  h.gun = false;
+  s.hooks.pop_back();
+  cl::watch_hook(h, s, 2.1);
+  CHECK(!h.out && cl::shows_hook(h, 2.1) && !cl::shows_hook(h, 3));
+  // A game that says whose each is.
+  s.hooks = {{2, {90, 0, 0}}, {1, {900, 0, 0}}};
+  cl::watch_hook(h, s, 4);
+  CHECK(h.out && h.at.x == 900);
+  h.place = -1;  // no grapple of ours in this game's hand
+  CHECK(!cl::shows_hook(h, 4));
 }

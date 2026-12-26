@@ -8,10 +8,12 @@
 # - The pipe bomb is what stands in the grenade launcher's drum: a domed green nose on a length of
 #   iron pipe, a fuse burning at its back.
 # - The hand grenade is `grenade.py`'s, the one the hand held.
+# - The hook is the grapple's grapnel, and twelve links of its chain are the piece its cable is laid of.
 # - The nail is square-forged, all head and point; the heavy one is a railway spike with three fins.
 #
-# ge:summary The builder of what flies: our rocket, pipe bomb, hand grenade, nail and heavy nail
-# ge:keywords missile projectile shot_rocket shot_bomb shot_grenade shot_nail shot_spike pipe-bomb
+# ge:summary The builder of what flies: our rocket, bomb, hand grenade, nails, the grapple's hook and chain
+# ge:keywords missile projectile shot_rocket shot_bomb shot_grenade shot_nail shot_spike shot_hook
+# ge:keywords shot_links grapnel chain pipe-bomb
 # ge:keywords fins fuse forge builder blender in-flight
 # ge:skill original-assets held-weapons
 import math
@@ -23,6 +25,7 @@ sys.path[:0] = [os.path.join(HERE, "..", "view"), os.path.join(HERE, "..")]
 
 import ge_asset  # noqa: E402
 import forge  # noqa: E402
+import grapnel  # noqa: E402
 import grenade  # noqa: E402
 import weapon_kit as wk  # noqa: E402
 
@@ -98,9 +101,23 @@ def spike(s):
               math.cos(a), math.sin(a), s.dark)
 
 
+def hook(s):
+    """The grapple's grapnel (`grapnel.py`), 0.27 m: its point a hand ahead of the origin, which stands on
+    the wall it bites; the ring the chain ends at 10 units behind."""
+    grapnel.grapnel(s, "hook", (0, -0.016, 0), size=1.25, shank=0.120)
+
+
+def links(s):
+    """Twelve links of its chain, one step of client/chain.hpp long (30 units): the next twelve reach on."""
+    s.kit.light, light = True, s.kit.light
+    half = 15 / 56
+    grapnel.chain(s, "links", (0, -half, 0), (0, half, 0), 12, 0.0046, s.iron)
+    s.kit.light = light
+
+
 SHOTS = (("shot_rocket", "rockets", rocket), ("shot_bomb", "bombs", bomb),
          ("shot_grenade", "bombs", grenade.thrown), ("shot_nail", "nails", nail),
-         ("shot_spike", "nails", spike))
+         ("shot_spike", "nails", spike), ("shot_hook", None, hook), ("shot_links", None, links))
 
 
 def lay_all(kit):
@@ -109,7 +126,7 @@ def lay_all(kit):
         with kit.lay(name, (i * 0.5, 0, 0)):
             kit.light = False
             shift, kit.shift = kit.shift, (0, 0, 0)
-            s = forge.Forge(kit, ammo)
+            s = forge.Forge(kit, ammo) if ammo else forge.Forge(kit)
             kit.uneven = 0.0006
             first = len(kit.parts)
             make(s)

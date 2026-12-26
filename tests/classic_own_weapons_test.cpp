@@ -85,6 +85,8 @@ TEST(what_flies_is_as_long_as_its_kind_and_flies_nose_first_about_its_middle) {
       {"models/objects/rocket/tris.md2", "shot_rocket", 18, 22},
       {"models/objects/grenade/tris.md2", "shot_bomb", 9, 13},
       {"models/objects/grenade2/tris.md2", "shot_grenade", 11, 14},
+      {"models/weapons/grapple/hook/tris.md2", "shot_hook", 13, 18},
+      {"models/ctf/segment/tris.md2", "shot_links", 30, 33},  // a step of client/chain.hpp
   };
   for (const auto& k : kFlies) {
     mo::Model m, named;

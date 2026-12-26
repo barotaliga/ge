@@ -46,6 +46,7 @@
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #endif
 
@@ -333,6 +334,8 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   q2_stream_blend(s, out);
   out.effect_models = static_cast<int>(s.models.size());
   out.beam_model = listed_model(s.models, "progs/beam.mdl");
+  out.hook_model = listed_model(s.models, ge::classic::kQ2HookFiles.hook);
+  out.hooks = fx.hooks;
   demo_placed(s, out.models, fx.draw_own, fx.own_alpha);
   // His own body from his eyes (v_body): step_fx draws it off his place (`placed_of`), a game's
   // own drawer by `FxFrame::body`.

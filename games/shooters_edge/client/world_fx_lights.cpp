@@ -322,6 +322,12 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   }
   const int me_entity = l.own > 0 ? l.me.entity : 0;
   l.arms_fx->draw_model_fx(s, l.effect_models, l.me, me_entity, t, out);
+  s.hooks.assign(l.hooks.begin(), l.hooks.end());
+  if (l.hook_model > 0)
+    for (const Placed& p : l.models)
+      if (p.modelindex == l.hook_model) s.hooks.push_back({0, p.origin});
+  s.hook_me = me_entity;
+  s.hook_me_at = l.me.origin;
   draw_hook_cables(s, effect_model(l.effect_models, EffectModel::hook_segment), l.me.origin,
                    me_entity, t, out);
   step_cases(l, s, t, out);  // the guns' spent cases (r_shells)

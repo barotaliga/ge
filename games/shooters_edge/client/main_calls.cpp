@@ -517,7 +517,7 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
   const auto* row = ge::classic::content::find_profile(adapter.game->id);
   const bool packs = row != nullptr && ge::classic::content::plays_mission_pack(files, *row);
   auto held = cl::held_for_world(r.late.own_held, picture.own_things, adapter, r.late.model_dirs,
-                                 r.late.weapons, packs);
+                                 r.late.weapons, packs, !r.late.remix.grapple.empty());
   // The classic look keeps the game's own fading gun: no glass is read for its world.
   if (held.empty() && ge::classic::look::look_of(picture) != ge::classic::look::Look::classic)
     held = cl::glass_for_world(r.late.glass_guns, adapter, files);
@@ -591,6 +591,7 @@ HandSet hand_set(MainRun& r) {
     late.in_hand = {};
     hand.at_eye = at_eye;
   }
+  late.in_hand.hook.place = own ? late.own_held.grapple : -1;
   hand.ours = ours;
   hand.looks = own ? std::span<const view::WeaponLook* const>(late.own_held.looks)
                    : std::span<const view::WeaponLook* const>();

@@ -13,6 +13,7 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/q2/defs/q2_hook.hpp"
 
 namespace shooters_edge::client {
 
@@ -46,7 +47,10 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
     out.q2_damage[k] = rules != nullptr ? rules->damage_blend[k] : 0;
   }
   out.effect_models = effect_model(l, EffectModel::explosion);
-  if (l.server != nullptr) out.beam_model = listed_model(l.server->models, "progs/beam.mdl");
+  if (l.server != nullptr) {
+    out.beam_model = listed_model(l.server->models, "progs/beam.mdl");
+    out.hook_model = listed_model(l.server->models, ge::classic::kQ2HookFiles.hook);
+  }
   place_models(l, out.models);
   if (out.game_fx->world_lasers)
     scene_lasers(l, out.beams);

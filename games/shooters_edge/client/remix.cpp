@@ -368,12 +368,15 @@ bool asks_others(const RemixSettings& s) {
 std::string flag_install(const RemixSettings& s, std::span<const KnownGame> games,
                          std::string& why) {
   if (!asks_flag_things(s)) return "";
+  // The grapple alone, as ours, needs none of those files where they are missing.
+  const bool ours = asks_ours(s) && s.techs.empty();
   for (const KnownGame& g : games) {
     std::error_code ec;
     if (g.id == "q2" && !g.basedir.empty() &&
         std::filesystem::is_directory(std::filesystem::path(g.basedir) / kFlagFolder, ec))
       return g.basedir;
   }
+  if (ours) return "";
   why =
       "The grapple and the techs stay out: they come with Quake II's capture the flag, the folder "
       "ctf beside baseq2 in Quake II's own.";
@@ -508,10 +511,10 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
 namespace {
 
 // The game whose grapple or techs a match has, `asked` by its setting: a mod's rules keep their
-// own.
+// own. `ours`: what it takes is ours to draw and to sound (`cr_items se`), and needs no files.
 std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
-                                std::string_view played) {
-  const bool there = r.state.on && !r.state.flag_basedir.empty() && !r.mod_rules;
+                                std::string_view played, bool ours) {
+  const bool there = r.state.on && (ours || !r.state.flag_basedir.empty()) && !r.mod_rules;
   // The rules that throw the hook and lay the techs down.
   const bool plays = played == "q1" || played == "q2" || played == "q3";
   return there && plays && asked == "q2" ? "q2" : std::string_view();
@@ -553,8 +556,8 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view bots = voice_game(s.bots, r.state, played);
   const std::string_view hurt = voice_game(s.hurt, r.state, played);
   const std::string_view hitsound = voice_game(s.hitsound, r.state, played);
-  const std::string_view grapple = flag_things_of(s.grapple, r, played);
-  const std::string_view techs = flag_things_of(s.techs, r, played);
+  const std::string_view grapple = flag_things_of(s.grapple, r, played, asks_ours(s));
+  const std::string_view techs = flag_things_of(s.techs, r, played, false);
   const std::string_view body = worn_body(s, r.state, played, r.mod_rules);
   // Another game's things are taken with its sounds, unless `cr_sounds` names a third game's.
   const bool things = (worn != nullptr || looks != nullptr || arms != nullptr) &&
