@@ -1189,12 +1189,22 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies)));
     // Under the far land's own view: the engine's sky was drawn there, behind that land.
     const bool in_scene = f.materials && materials_sky_in_scene(*f.materials);
-    if (!sky_shown || in_scene) {
+    // Looking down at a pool in a yard shows no sky, and the water mirrors it all the same: the
+    // passes keep the square it reads (a painted sky's, or the cloud's), or it is black there.
+    const bool in_water = f.extras && mirrors_sky(*f.extras, !sky_shown);
+    const bool own_sky = !map_sky && !in_scene && !o.no_world;
+    if (own_sky && in_water && !sky_shown) {
+      f.rec.idle(e, "far_land");
+      gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
+      if (clouds)
+        gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
+      f.rec.idle(e, "bsp.veil");
+    } else if (!sky_shown || in_scene) {
       for (const char* pass : {"far_land", "sky", "clouds", "bsp.veil"})
         f.rec.compute(e, pass).End();
       // Its cloud is made ready in slices meanwhile, in a map with sky faces to show it: made whole
       // on the frame they come into view, it was a hitch of tens of milliseconds.
-      if (clouds && !in_scene && !map_sky && !o.no_world && f.bsp.range[ba::kSky][1] > 0)
+      if (clouds && own_sky && f.bsp.range[ba::kSky][1] > 0)
         gr::encode_clouds_ahead(f.clouds, f.pipelines, f.rec, e, f.frame, view, f.staged);
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
@@ -1203,6 +1213,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }
+    encode_clouds_in_water(f, e, view, clouds && own_sky, in_water);
     if (f.materials)
       encode_materials_behind(*f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
     // And closed again: the faces hide what is drawn from here on too. Not under a map's own sky,

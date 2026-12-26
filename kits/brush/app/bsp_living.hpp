@@ -68,6 +68,7 @@ struct BspLiving {
   // The sky as the map's lamp, this frame (none: the field was built without one).
   render::SkyLamp sky_lamp;
   std::optional<bake::SkyDome> sky;
+  double sky_s = -1;                         // the clock when it was last read
   float rooms_sky = -1;                      // its light when `rooms` were last begun afresh
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1

@@ -4,9 +4,9 @@
 // and a shot's pellets, cases, chips and marks ask by the dozen, each a ray into the map for every
 // lamp near: so the living light is read once a place and kept.
 //
-// ge:summary The room's light at a point for smoke, trails and gas, living or off the lightmaps
+// ge:summary The room's light at a point for smoke and gas; the living sky; the cloud water mirrors
 // ge:keywords light_at gas_light_at flashes_in_view as_faces_lit lit_living living_light_at
-// ge:keywords smoke-light black-smoke
+// ge:keywords smoke-light black-smoke encode_clouds_in_water water-mirror clouds.seen
 // ge:skill render shooter
 // ge:test tests/shooters_edge_living_test.cpp
 #include <algorithm>
@@ -25,6 +25,24 @@ namespace shooters_edge::client::detail::world_draw {
 namespace ba = ge::brush::app;
 namespace gr = ge::render;
 namespace look = ge::classic::look;
+
+void encode_clouds_in_water(WorldDraw& f, wgpu::CommandEncoder& e, const gr::FrameView& view,
+                            bool clouds, bool wanted) {
+  if (clouds && wanted) {
+    f.clouds_in_water = true;
+    gr::encode_clouds_seen(f.clouds, f.pipelines, f.rec, e, f.frame, view, f.skypass.light);
+    return;
+  }
+  // The last cloud stays for the next water while there is one to come: nothing mirrors it now.
+  if (f.clouds_in_water && !clouds && view.style.paint.on <= 0) {
+    gr::FrameView clear = view;
+    clear.clouds.count = 0;
+    gr::encode_clouds_seen(f.clouds, f.pipelines, f.rec, e, f.frame, clear, f.skypass.light);
+    f.clouds_in_water = false;
+    return;
+  }
+  f.rec.idle(e, "clouds.seen");
+}
 
 bool lit_living(const WorldDraw& f) { return f.has_map && ba::living_now(f.bsp, f.bsp.options); }
 

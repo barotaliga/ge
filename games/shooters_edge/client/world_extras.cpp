@@ -746,6 +746,14 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit, gr
 
 bool liquid_round_eye(const WorldExtras& x) { return x.liquids.eye_under >= 0; }
 
+bool mirrors_sky(const WorldExtras& x, bool overhead) {
+  return x.water.quality.reflect &&
+         std::ranges::any_of(x.water.bodies, [&](const gr::Water::Slot& s) {
+           return s.seen && (s.shown || s.from_under) && s.mirror_set >= 0 &&
+                  (!overhead || s.draw.open_sky > 0);
+         });
+}
+
 namespace {
 
 // Whether a pool's or a stream's surface, a liquid's or the view from inside one is drawn.

@@ -185,6 +185,9 @@ inline constexpr double kUnderReach = 3;
 inline constexpr double kUnderClear = 0.35;
 // The shortest ripple a pool keeps, m (water/wake.hpp's Wakes::shortest): a few centimetres.
 inline constexpr double kRippleShortestM = 0.04;
+// After prepare_extras: whether a water on the screen mirrors the sky. `overhead`: only one with
+// sky straight over some of it, which shows it with no sky in view.
+bool mirrors_sky(const WorldExtras& x, bool overhead);
 // Nothing see-through or liquid is on the screen: no face of `over` (null: none), no water.
 bool nothing_between(const WorldExtras& x, const ge::brush::app::BspDraw* over);
 // After prepare_extras: whether a pool the eye is over mirrors the room this frame, the models in it
