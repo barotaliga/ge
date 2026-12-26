@@ -60,7 +60,8 @@ inline constexpr int32_t kQ3ButtonAttack = 1, kQ3ButtonTalk = 2, kQ3ButtonUseHol
                          kQ3ButtonPatrol = 512, kQ3ButtonFollowMe = 1024, kQ3ButtonAny = 2048;
 
 // An entity's flags (a player state's `entity_flags`). A missile reads 0x10 and 0x20 as its
-// bounces; a player reads 0x10 as a player event.
+// bounces; a player reads 0x10 as a player event, and 0x20 on a player is ours: his body burns
+// (another game's fire on it), which a stock client draws nothing for.
 inline constexpr int32_t kQ3EfDead = 0x1, kQ3EfTicking = 0x2, kQ3EfTeleportBit = 0x4,
                          kQ3EfAwardExcellent = 0x8, kQ3EfPlayerEvent = 0x10, kQ3EfBounce = 0x10,
                          kQ3EfBounceHalf = 0x20, kQ3EfAwardGauntlet = 0x40, kQ3EfNoDraw = 0x80,
@@ -68,7 +69,8 @@ inline constexpr int32_t kQ3EfDead = 0x1, kQ3EfTicking = 0x2, kQ3EfTeleportBit =
                          kQ3EfAwardCapture = 0x800, kQ3EfTalk = 0x1000, kQ3EfConnection = 0x2000,
                          kQ3EfVoted = 0x4000, kQ3EfAwardImpressive = 0x8000,
                          kQ3EfAwardDefend = 0x10000, kQ3EfAwardAssist = 0x20000,
-                         kQ3EfAwardDenied = 0x40000, kQ3EfTeamVoted = 0x80000;
+                         kQ3EfAwardDenied = 0x40000, kQ3EfTeamVoted = 0x80000,
+                         kQ3EfAlight = kQ3EfBounceHalf;
 
 // An entity's kind. An event entity's kind is `kQ3KindEvents` plus the event's number.
 enum Q3EntityKind : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state

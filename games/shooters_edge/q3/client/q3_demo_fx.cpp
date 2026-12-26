@@ -105,6 +105,24 @@ int32_t weapon_at(const Q3Scene& scene, const Vec3f& muzzle) {
   return held;
 }
 
+// Flames off each burning body (`kQ3EfAlight`), told ten times a second as the other games' rules
+// tell theirs.
+void bodies_alight(const Q3Scene& scene, DemoFx& fx) {
+  constexpr int32_t kResendMs = 100;
+  constexpr float kMiddle = 4;  // units: a standing body's middle over its origin
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if ((fig.marks & gc::kQ3EfAlight) == 0 || fig.pose.dead) continue;
+    int32_t& sent = fx.game_alight[fig.entity];
+    if (scene.time_ms >= sent && scene.time_ms - sent < kResendMs) continue;
+    sent = scene.time_ms;
+    Effect flames;
+    flames.kind = EffectKind::named;
+    flames.name = "ge_burning";
+    flames.at = fig.origin + Vec3f{0, 0, kMiddle};
+    fx.effects.push_back(flames);
+  }
+}
+
 // Whether the bolt `shot` is the blaster's, whose bolts alone leave specks behind them (the
 // hyperblaster's fly as the same ball): by the gun held where it was first seen.
 bool blasters_bolt(const Q3Scene& scene, const Q3SceneShot& shot, DemoFx& fx) {
@@ -435,6 +453,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
   }
   if (fx.game_beams.size() > 256) fx.game_beams.clear();
   saws_held(scene, fx);
+  bodies_alight(scene, fx);
   // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.fired_ms != 0 || q3_flash_case(fig.weapon, false) == nullptr) continue;

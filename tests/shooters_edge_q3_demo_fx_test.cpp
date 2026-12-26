@@ -115,6 +115,25 @@ TEST(our_saw_bites_every_tenth_of_a_second_it_is_held_and_our_bomb_burns_its_fus
   CHECK(bites() == 2 && !fx.missiles.back().fuse);
 }
 
+TEST(a_burning_body_throws_its_flames_ten_times_a_second_until_it_is_dead) {
+  cl::Q3Scene scene;
+  cl::Q3SceneFigure fig;
+  fig.entity = fig.client = 3;
+  fig.marks = gc::kQ3EfAlight;
+  scene.figures = {fig};
+  cl::DemoFx fx;
+  const auto flames = [&] {
+    return std::ranges::count_if(fx.effects,
+                                 [](const cl::Effect& e) { return e.name == "ge_burning"; });
+  };
+  for (scene.time_ms = 1000; scene.time_ms < 1500; scene.time_ms += 25) cl::q3_scene_fx(scene, fx);
+  CHECK_MSG(flames() == 5, std::to_string(flames()));
+  scene.figures[0].pose.dead = true;
+  scene.time_ms = 2000;
+  cl::q3_scene_fx(scene, fx);
+  CHECK_MSG(flames() == 5, std::to_string(flames()));
+}
+
 TEST(a_blast_is_taken_once_however_many_frames_show_it_and_again_after_a_seek_back) {
   cl::Q3Scene scene;
   scene.time_ms = 1000;
