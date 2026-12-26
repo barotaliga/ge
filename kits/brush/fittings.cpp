@@ -28,6 +28,7 @@ using V3 = std::array<double, 3>;
 constexpr double kOutlineM = 0.36;  // the lamps' outline round their middle, and a little
 constexpr double kNarrowM = 0.22;   // a wall lamp's half width
 constexpr double kFlatM = 0.02;     // how far a place may stray from its plane
+constexpr double kFootM = 0.35;      // how far under its fire a torch reaches: out of the water too
 constexpr double kStandM = 0.12;    // how far out the outline is held clear
 constexpr double kFarM = 60;        // past any room
 constexpr double kRoomM = 9.0;      // a passage or a small room: its lamp hangs at its middle
@@ -138,6 +139,7 @@ struct Faces {
   bake::Bvh bvh;
   std::vector<uint8_t> takes;  // by triangle
   std::vector<V3> normal;      // by triangle, out of the face
+  const Map* dry = nullptr;    // where a fire is hung: only out of this map's liquids
 
   Faces(const Map& map, std::span<const TextureGlow> glows) {
     bake::Scene scene;
@@ -212,6 +214,13 @@ struct Faces {
   }
 };
 
+// Whether `p` lies in a liquid of the map's own.
+bool in_liquid(const Map& map, const V3& p) {
+  const float at[3] = {float(p[0] / kUnitM), float(p[2] / kUnitM), float(p[1] / kUnitM)};
+  const Cell c = cell_at(map, at);
+  return c == Cell::water || c == Cell::slime || c == Cell::lava;
+}
+
 struct Place {
   V3 pos, normal;
   bool ceiling = true;
@@ -250,7 +259,9 @@ bool settle(const Faces& f, const V3& from, Place* p) {
         if (std::max(std::abs(i), std::abs(j)) != ring) continue;
         p->pos = at(at(first, across, i * kRingM), along, j * kRingM);
         if (f.sees(from, at(p->pos, p->normal, kFitOutM)) &&
-            lies_flat(f, *p, across, along, p->ceiling ? kOutlineM : kNarrowM))
+            lies_flat(f, *p, across, along, p->ceiling ? kOutlineM : kNarrowM) &&
+            !(f.dry != nullptr &&
+              in_liquid(*f.dry, at(at(p->pos, p->normal, kFitOutM), {0, 1, 0}, -kFootM))))
           return true;
       }
   return false;
@@ -380,10 +391,7 @@ Heights own_heights(const Map& map, const Faces& f, std::span<const LightEntity>
 bool a_floor_under(const Map& map, const Faces& f, const V3& p) {
   const bake::Hit h = f.along(p, {0, -1, 0}, kFarM);
   if (!h.hit() || f.normal[h.tri][1] < 0.7) return false;
-  const double y = p[1] - double(h.t) + 0.1;
-  const float foot[3] = {float(p[0] / kUnitM), float(p[2] / kUnitM), float(y / kUnitM)};
-  const Cell c = cell_at(map, foot);
-  return c != Cell::water && c != Cell::slime && c != Cell::lava;
+  return !in_liquid(map, {p[0], p[1] - double(h.t) + 0.1, p[2]});
 }
 
 // Where someone would have hung a lamp to light what `light` lights: on a ceiling no higher than
@@ -512,7 +520,8 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
   std::stable_sort(bare.begin(), bare.end(), [&](size_t a, size_t b) {
     return told(*map, lights[a]) > told(*map, lights[b]);
   });
-  const Faces faces(*map, glows);
+  Faces faces(*map, glows);
+  if (torch) faces.dry = map;
   const std::vector<V3> flames = own_flames(*map);
   const auto by_a_fire = [&](const V3& from) {
     if (std::any_of(flames.begin(), flames.end(),
@@ -527,6 +536,11 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
   for (const size_t i : bare) {
     const LightEntity& l = lights[i];
     const V3 from = v3(l.pos);
+    if (torch && in_liquid(*map, from)) {  // no fire burns there: the pool glows softly
+      if (sorted[i].kind == LightSource::fill && l.style < kSwitched)
+        take_out(map, l.entity, kSoftLight);
+      continue;
+    }
     if (torch && by_a_fire(from)) continue;
     LampFitting* in = nullptr;
     double near = join;

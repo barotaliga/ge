@@ -25,7 +25,8 @@
 // farther (kTorchAsideM) and with room over it for its flame. Torches stand well apart: one serves
 // every light within kTorchJoinM that sees it, and a light that already sees one of the map's own
 // fires so near stays as it was, as does one
-// whose place is within kTorchApartM of one.
+// whose place is within kTorchApartM of one. None burns in a liquid: a light in one is softened
+// (below), and a torch near one hangs clear of it.
 //
 // WHAT CHANGES IN THE MAP (the renderer's copy): the moved light's `origin`, and a key kFittedKey
 // of "1", which light_entities reads as LightEntity::fitted (a light at a source the game draws);

@@ -102,6 +102,7 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     x.world.world.wakes.steepest = ge::water::kRippleSteepest;
     ba::add_bsp_liquids(d, x.water, x.liquids, x.world, x.rows);
     for (ba::BspViews& views : x.views) ba::create_bsp_views(d, views, frame, sky);
+    create_mirrored(d, pipelines, x, frame, sky);
     // The liquid slots in the order add_bsp_liquids made them: every body that is not water and
     // whose row is known.
     for (size_t i = 0; i < x.world.kinds.size(); ++i) {
@@ -387,6 +388,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
     x.fires.push_back(f);
   }
   gr::prepare_flames(d, x.flames, x.fires, view);
+  prepare_mirrored(d, x, view, uniforms);
 }
 
 namespace {
@@ -770,8 +772,10 @@ bool nothing_between(const WorldExtras& x, const ba::BspDraw* over) {
 
 bool encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
-                   const gr::FrameGroup& frame, const ba::BspDraw* over) {
+                   const gr::FrameGroup& frame, const ba::BspDraw* over,
+                   const WorldModels& models) {
   if (x.bsp) ba::encode_bsp_views(*x.bsp, x.views, pipelines, rec, e);
+  encode_mirrored(x, models, pipelines, rec, e);
   const bool flames_later = nothing_between(x, over);
   if (!flames_later) gr::encode_flames(x.flames, pipelines, rec, e, targets, frame);
   if (over) ba::encode_bsp_over(*over, pipelines, rec, e, targets, frame);

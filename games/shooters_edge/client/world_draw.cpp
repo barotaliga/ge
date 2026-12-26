@@ -974,8 +974,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // and the player's own round the eye there for its shadow alone.
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
-    // Nor does he see himself, but the living light throws his shadow and a window mirrors him.
-    if (o.living || mirrored) {
+    // Nor does he see himself, but the living light throws his shadow, and a window and the water
+    // mirror him.
+    const bool in_water = f.extras && mirrors_figures(*f.extras);
+    if (o.living || mirrored || in_water) {
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
                                [&](const Placed& it) { return it.entity == fx.self.entity; })) {
@@ -993,7 +995,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                    &f.burning, fx.bloodied, modern && !o.living ? &way : nullptr);
     if (o.living)
       prepare_models_living(d, f.models, f.bsp,
-                            f.tele.panel < 0 && !mirrored ? &f.staged : nullptr);
+                            f.tele.panel < 0 && !mirrored && !in_water ? &f.staged : nullptr);
   }
   prepare_air_fog(d, f, view);  // after the moment's lights, which light it
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
@@ -1211,7 +1213,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;
     bool flames_later = false;
     if (f.extras)
-      flames_later = encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over);
+      flames_later = encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over,
+                                   f.models);
     else if (over)
       ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_world_portals(f, e);

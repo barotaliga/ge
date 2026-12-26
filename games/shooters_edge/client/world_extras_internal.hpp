@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "brush/app/bsp_flames.hpp"
+#include "brush/app/water_figures.hpp"
 #include "brush/app/bsp_liquids.hpp"
 #include "brush/app/bsp_pools_living.hpp"
 #include "brush/app/bsp_views.hpp"
@@ -25,6 +26,7 @@
 #include "shooters_edge/client/acid_things.hpp"
 #include "shooters_edge/client/lava_ear.hpp"
 #include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_models.hpp"
 #include "water/entry.hpp"
 #include "water/wake.hpp"
 
@@ -50,6 +52,10 @@ struct WorldExtras {
   // (render/water_views.hpp): its mirror, the view up; and what the water was last handed of them.
   std::array<ge::brush::app::BspViews, ge::render::kWaterViewSets> views;
   std::array<ge::render::WaterViews, ge::render::kWaterViewSets> handed;
+  // The models and the fires in those mirrors (world_extras_mirror.cpp).
+  ge::brush::app::WaterFigures figures;
+  std::array<ge::render::Flames, ge::render::kWaterViewSets> mirror_flames;
+  std::array<WGPUTextureView, ge::render::kWaterViewSets> mirror_flames_over{};  // their depth
   const ge::brush::app::BspDraw* bsp =
       nullptr;                 // this frame's (prepare_extras), for the views' pass
   double wind = -1, from = 0;  // the air the waves were last laid under (m/s, rad)
@@ -110,5 +116,14 @@ struct WorldExtras {
 // This frame's slimes and lavas as the renderer draws them, into `x.pools` and `x.lavas`
 // (world_extras_acid.cpp).
 void find_pools(WorldExtras& x);
+// The mirrors' passes and buffers, after the flames' own; then each frame's, after the views and the
+// fires; then drawn, after the views (world_extras_mirror.cpp).
+void create_mirrored(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldExtras& x,
+                     const wgpu::BindGroupLayout& frame, const ge::render::Sky& sky);
+void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const ge::render::FrameView& view,
+                      const ge::render::FrameUniforms& uniforms);
+void encode_mirrored(const WorldExtras& x, const WorldModels& models,
+                     const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
+                     wgpu::CommandEncoder& encoder);
 
 }  // namespace shooters_edge::client

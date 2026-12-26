@@ -565,7 +565,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_draw_creatures.cpp
       client/world_draw_light.cpp client/behind_sky.cpp
       client/world_draw_glass.cpp
-      client/world_extras.cpp client/world_extras_acid.cpp client/acid_strikes.cpp
+      client/world_extras.cpp client/world_extras_acid.cpp client/world_extras_mirror.cpp client/acid_strikes.cpp
       client/window_frame_gen.cpp client/reload_watch.cpp
       client/hung_lamps.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp

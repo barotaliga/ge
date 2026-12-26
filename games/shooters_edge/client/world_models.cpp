@@ -885,9 +885,11 @@ void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
 
 void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           gr::FrameRecorder& rec, wgpu::CommandEncoder& e,
-                          const gr::FrameTargets& targets, const gr::FrameGroup& frame) {
+                          const gr::FrameTargets& targets, const gr::FrameGroup& frame,
+                          std::string_view name, int part, int parts, bool shadows) {
   const bool living = m.in_living.world != nullptr && m.living_made;
-  if (m.has_morph && !living) gr::encode_morph_shadows(m.morph, pipelines, rec, e, frame);
+  if (shadows && m.has_morph && !living)
+    gr::encode_morph_shadows(m.morph, pipelines, rec, e, frame);
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -906,7 +908,7 @@ void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipe
   desc.colorAttachmentCount = 2;
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(e, desc, "glass.figures");
+  wgpu::RenderPassEncoder pass = rec.render_part(e, desc, name, part, parts);
   if (m.has_morph && m.morph.drawn > 0) {
     if (living)
       gr::draw_morph_living(m.living, m.morph, m.in_living.world->relight, pipelines, rec, pass,

@@ -151,6 +151,29 @@ TEST(a_castles_light_moves_into_a_torch_on_a_wall) {
   }
 }
 
+// Water up to 100 units: a light in it glows softly with no torch over it, and one over it gets a
+// torch that burns clear of it.
+TEST(no_torch_burns_under_water) {
+  Map m = room(200);
+  Plane level;
+  level.n[2] = 1, level.d = 100;
+  m.planes.push_back(level);
+  Node split;
+  split.child[0] = -1, split.child[1] = -2;
+  m.nodes.push_back(split);
+  m.leaves.resize(2);
+  m.leaves[0].contents = -1;
+  m.leaves[1].contents = -3;
+  light(m, "200 0 60", "200");
+  light(m, "-200 0 104", "200");
+  const auto torches = fit_lamps(&m, glows(), Fitting::torch);
+  CHECK(torches.size() == 1);
+  if (torches.size() != 1) return;
+  CHECK(torches[0].pos[0] < 0 && torches[0].pos[1] > 110 * kUnitM);
+  CHECK(m.entities[0].get("classname") == "_soft:light");
+  CHECK(light_entities(m).size() == 1);
+}
+
 TEST(no_torch_is_hung_by_one_of_the_maps_own) {
   Map m = room(200);
   light(m, "200 0 120", "200");
