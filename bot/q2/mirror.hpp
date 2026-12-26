@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/blow_look.hpp"
 #include "bot/squad/squad_client.hpp"
 #include "brush/trace.hpp"
 #include "shooter/world.hpp"
@@ -81,6 +82,8 @@ struct Q2ClientMirror : SquadMirror {
   Q2Moves moves;
   std::array<sh::Vec3f, 2> ctf_bases{};  // capture the flag's bases, red's then blue's
   bool have_ctf_bases = false;
+  ge::shooterbots::BlowKick blow;  // which side he is hit from, off his view's kick
+  int32_t blow_frame = -1;         // the last server frame it was read off
 
   bool start(const SquadMap& map, std::string& error) override;
   void update() override;

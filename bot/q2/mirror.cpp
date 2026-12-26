@@ -371,6 +371,20 @@ void Q2ClientMirror::update() {
     n.current_ammo = static_cast<float>(st.stats[dc::kStatAmmo]);
   }
 
+  // Which side he was hit from since the last frame, by the kick his view took.
+  hurt_from.clear();
+  if (d.last_frame >= 0 && d.last_frame != blow_frame && me >= 0 && me < sv.set.maxclients) {
+    blow_frame = d.last_frame;
+    const dc::Q2View& view = d.views[static_cast<size_t>(d.last_frame & 15)];
+    const auto degrees = [&](int k) { return static_cast<float>(view.kick[k]) * 0.25f; };
+    const sh::Edict& x = sv.edicts[static_cast<size_t>(me) + 1];
+    const auto left = static_cast<float>(st.stats[dc::kStatHealth] + st.stats[dc::kStatArmour]);
+    sh::Vec3f from;
+    if (blow.read(left, x.origin, x.velocity, st.angles.y, {degrees(0), degrees(1), degrees(2)},
+                  from))
+      hurt_from.push_back(from);
+  }
+
   // The sounds the payloads started since the last update.
   sv.sound_count = 0;
   for (const dc::DemoSound& h : c->news.started) {

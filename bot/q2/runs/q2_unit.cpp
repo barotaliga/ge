@@ -15,10 +15,12 @@
 #include <cstring>
 #include <memory>
 
+#include "bot/brain/blow_look.hpp"
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/companion.hpp"
 #include "bot/brain/features.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/shot_dodge.hpp"
 #include "bot/brain/way_body.hpp"
 #include "bot/brain/way_book.hpp"
 #include "bot/brain/way_chart.hpp"
@@ -127,6 +129,7 @@ struct Bot {
   // His own packets' count: one count shared by a party read as two packets lost each time, and the
   // two older commands were run again with the new one, three moves a frame for each of them.
   uint32_t sequence = 0;
+  sb::BlowKick blow;           // which side he is hit from
   double no_route_since = -1;  // the pilot with a goal and no way to it since, s
 };
 
@@ -228,7 +231,10 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
 // for good, and he steps round it (base2's by the trench, the second time through). A pane is let
 // be from there only: his eye saw it where his gun, held lower, met the sill, and kBreakAgain off
 // he shoots at it again (city2's low window by the pipes, given up on from the floor under it).
+// None of it with a monster in his sight to fight (`in_fight`), unless the thing holds him: bunk1's
+// panes in its guard room had him stood still five seconds each, three soldiers' guns on him.
 constexpr float kBreakReach = 192;
+constexpr float kBurstReach = 448;
 constexpr float kBodyReach = 80;
 constexpr float kBodyAhead = 32;
 constexpr double kBreakGiveUp_s = 5;
@@ -239,6 +245,13 @@ constexpr float kBodyHeld = 40;      // slower than this with his keys down, uni
 constexpr double kBodyHeld_s = 0.6;  // for this long: he hangs on what lies there
 constexpr float kOnLift = 8;         // his feet this near a lift's top: he rides it
 
+// Whether a monster he aims at is in his sight.
+bool in_fight(const Fighter& f, const sv::RulesCommon& s) {
+  if (!f.bot.aiming || f.bot.target <= s.sv.set.maxclients) return false;
+  return std::any_of(f.bot.senses.contacts.begin(), f.bot.senses.contacts.end(),
+                     [&](const sb::Contact& c) { return c.ent == f.bot.target && c.visible; });
+}
+
 // Whether the weapon in the player's hand bursts where it lands.
 bool throws_blasts(const sv::Q2Server& q, int slot) {
   const int w = q.players[static_cast<size_t>(slot)].hand.weapon;
@@ -247,8 +260,10 @@ bool throws_blasts(const sv::Q2Server& q, int slot) {
          w == int(sv::SqWeapon::bfg);
 }
 
+// One with barrels before it is shot at from out of their blast, as far off as kBurstReach: too
+// near, he backs off first (power1's wall behind five of them).
 bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breaking& br, double now,
-               sh::MoveCmd& cmd) {
+               const Fighter& f, sh::MoveCmd& cmd) {
   const sh::Vec3f me = s.world.entities[static_cast<size_t>(ent)].origin;
   const sh::Vec3f eye = me + sh::Vec3f{0, 0, 22};
   // Where the move he means carries his box (the keys on his view's yaw).
@@ -259,6 +274,7 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
   const sh::Vec3f run = s.world.entities[static_cast<size_t>(ent)].velocity;
   if (!moving || run.x * run.x + run.y * run.y > kBodyHeld * kBodyHeld) br.held_since = now;
   const bool held = now - br.held_since > kBodyHeld_s;
+  if (in_fight(f, s) && !held) return false;
   const sh::Vec3f ahead = me + wish * kBodyAhead;
   const sh::Vec3f box_lo{std::min(me.x, ahead.x) - 16, std::min(me.y, ahead.y) - 16, me.z - 24};
   const sh::Vec3f box_hi{std::max(me.x, ahead.x) + 16, std::max(me.y, ahead.y) + 16, me.z + 32};
@@ -277,8 +293,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
            e.origin.z + e.maxs.z > hi.z + kOnLift;
   };
   int best = -1;
-  float nearest = kBreakReach;
+  float nearest = kBurstReach;
   sh::Vec3f aim;
+  bool among = false;  // barrels before it, and he in their blast
   for (size_t i = 0; i < q.entities.size(); i++) {
     const sv::Q2Entity& e = q.entities[i];
     const bool prisoner = e.classname == "misc_insane" && e.box && !e.gone && e.health > 0;
@@ -321,6 +338,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
                           (stuck ? sh::kSqMonster | sh::kSqDeadMonster : 0),
                       -1);
     if (t.fraction >= 1 || t.entity != sv::map_row(static_cast<int>(i))) continue;  // not seen
+    bool blast = false;
+    if (!sb::burst_before(f, s, ent, eye, p, blast) && d >= kBreakReach) continue;
+    among = blast;
     best = static_cast<int>(i);
     nearest = d;
     aim = p;
@@ -340,6 +360,11 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
   sh::aim_angles(eye, aim, yaw, pitch);
   cmd.angles = {pitch, yaw, 0};
   cmd.forward = cmd.side = 0;
+  if (among) {
+    if (!sb::step_off_bursts(f, s, ent, cmd)) return false;
+    cmd.buttons &= ~sh::kButtonAttack;
+    return true;
+  }
   // Not with a launcher in hand: its blast this near throws him off what he stands on (mine4's
   // ledge over the lava, a dead soldier lying on it). The first weapon, which he always has.
   if (throws_blasts(q, ent - 1)) {
@@ -558,6 +583,13 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
             b.no_route_since = -1;
           }
         }
+        const sv::Q2Player& him = q->players[static_cast<size_t>(k)];
+        sh::Vec3f hit_from;  // as his client's view, kicked, tells him
+        if (b.blow.read(him.health + float(him.body.armour_count),
+                        s.world.entities[static_cast<size_t>(me)].origin,
+                        s.world.entities[static_cast<size_t>(me)].velocity, him.view_angles.y,
+                        him.seen.kick, hit_from))
+          b.f.hurt_from.push_back(hit_from);
         b.cmds[2] = fighter_command(b.f, s, k, kPilotMsec);
         const sh::MoveCmd his = b.cmds[2];
         way_dive(b.way, *m.nav, s, me, b.cmds[2]);
@@ -567,7 +599,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         const sb::PilotMode at = b.f.bot.pilot.pilot.mode;
         const bool leaping =
             at == sb::PilotMode::run_up || at == sb::PilotMode::jump || at == sb::PilotMode::air;
-        if (!leaping && way_break(*q, s, me, b.breaking, t, b.cmds[2])) {
+        if (!leaping && way_break(*q, s, me, b.breaking, t, b.f, b.cmds[2])) {
           um.breaks++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
         } else if (b.f.stepped_clear) {

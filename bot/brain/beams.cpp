@@ -72,7 +72,27 @@ constexpr float kAslant = 0.3f;       // one he goes along more than across is n
 constexpr float kStepDown = 20;       // a floor behind him no lower than a stair, units
 constexpr float kStairUp = 18;        // and a stair up behind him is backed onto, units
 constexpr int kStepsBack = 4;         // with so many steps of floor behind him
-constexpr int kStepsAside = 6;        // and so many aside looked for a place that has them
+constexpr int kStandAside = 9;        // a place to hop from is looked for to either side
+constexpr float kStandWide = 8;       // so many of these, units
+constexpr float kStandStep = 6;       // and this often on along his way, units
+constexpr int kStandBack = 4;         // from so many of those steps behind him
+constexpr int kStandOn = 20;          // to so many ahead
+constexpr float kStandHop = 60;       // no farther than this does a hop from a stand go, units
+constexpr float kStandSlack = 2;      // so near the place either way it must do as well, units
+constexpr float kStandInch = 4;       // a step behind it is looked for this often, units
+constexpr float kStandThere = 3;      // and is there, units
+constexpr float kStandLeft = 8;       // and farther than this off it again, units
+constexpr float kStandTurn = 6;       // the view brought round so fast, degrees a command
+constexpr int16_t kCrouch = -320;     // the crouch key
+constexpr float kCrept = 130;         // faster than he goes with it held, units/s
+constexpr float kSlows = 1200;        // twice what the floor slows him by then, units/s2
+constexpr float kCreeps = 105;        // and about as fast as he goes then, units/s
+constexpr int kSailSteps = 7;         // a step is looked for so many inches back
+constexpr float kThrown = 100;        // rising faster than this he was thrown or hopped, units/s
+constexpr double kDegrees = 180 / ge::core::kPi;
+constexpr double kStand_s = 4;       // so long for the whole of it, s
+constexpr double kStandAgain_s = 1;  // and none looked for again so soon, s
+constexpr int kStepsAside = 6;       // and so many aside looked for a place that has them
 
 bool same(Vec3f a, Vec3f b) {
   return std::fabs(a.x - b.x) < 1 && std::fabs(a.y - b.y) < 1 && std::fabs(a.z - b.z) < 1;
@@ -153,6 +173,24 @@ float steers(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3f on
   return kNoKey;
 }
 
+// The key held to a side, or a side and on or back, that brings the rest of a flight down clear,
+// into `leans`; left as it is where none does (jail1's crossed pair: held back over the middle of
+// it, he came down in both).
+void leans_aside(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3f run, float rises,
+                 Vec3f& leans) {
+  constexpr float kAslantKey = 0.7071f;
+  const float pace = std::sqrt(run.x * run.x + run.y * run.y);
+  const Vec3f ahead = pace > 1 ? run * (1 / pace) : Vec3f{1, 0, 0}, side{-ahead.y, ahead.x, 0};
+  for (const Vec3f way :
+       {side, side * -1.0f, (side + ahead) * kAslantKey, (side * -1.0f + ahead) * kAslantKey,
+        (side - ahead) * kAslantKey, (side + ahead) * -kAslantKey}) {
+    const Flight f = flight(seen, s, me, at, run, rises, way);
+    if (!f.down || f.meets) continue;
+    leans = way;
+    return;
+  }
+}
+
 // Whether a hop from `at` along `on` at a walk or less, steered in the air, comes down over a beam
 // and clear of every other, with some of the key to spare for what he misjudges: between two lasers
 // 96 units apart there is room to land such a hop, and none to land a run (jail1, where he ran up,
@@ -176,6 +214,27 @@ bool leap_clears(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3
   return true;
 }
 
+// How high his feet are over a stair he ran off at `pace`, units on from its lip: he sails over the
+// steps under it. The drops of a whole flight count as one (jail1's three stairs of eight units,
+// each taken for a hop of its own, were cleared a yard later than reckoned, in the first laser).
+struct Sail {
+  float lip = 0, top = 0;  // where the floor left him, units along, and how high it was
+  bool in_air = false;
+
+  // At a floor `z` high, `far` along, the last one `was` high: whether he is on it.
+  bool stands(float far, float z, float was, float pace) {
+    if (!in_air && z < was - 1) {
+      in_air = true;
+      lip = far - kStep;
+      top = was;
+    }
+    if (!in_air) return true;
+    const float fell_s = (far - lip) / pace;
+    if (top - kGravity * fell_s * fell_s / 2 <= z) in_air = false;
+    return !in_air;
+  }
+};
+
 // Whether running on along `run` a little, at his whole pace by then, brings him to a place such a
 // jump is clear from: the last inches before a beam, for a leap over two of them (jail1's hall, 96
 // units between its lasers).
@@ -184,15 +243,14 @@ bool leaps_later(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3
   const float whole = std::fmax(kFullPace, pace);
   const Vec3f on = run * (kStep / pace), full = run * (whole / pace);
   Vec3f was = settled(s, me, at);
-  float lands = 0;  // off a stair he is in the air until so far on, and can't jump there
+  Sail sail;  // off a stair he is in the air, and can't jump there
   for (int i = 1; i <= kStepsOn; i++) {
     const float far = kStep * static_cast<float>(i);
     const Vec3f now = settled(s, me, at + on * static_cast<float>(i));
     if (now.z < was.z - kStepDown || beam_across(seen.beams, was, now)) return false;
-    const float drop = was.z - now.z;
-    if (drop > 1) lands = far + whole * std::sqrt(2 * drop / kGravity);
+    const bool stands = sail.stands(far, now.z, was.z, whole);
     const bool flat = settled(s, me, now + on).z > now.z - 1;
-    if (far >= lands && flat && leap_clears(seen, s, me, now, full)) return true;
+    if (stands && flat && leap_clears(seen, s, me, now, full)) return true;
     was = now;
   }
   return false;
@@ -201,16 +259,14 @@ bool leaps_later(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3
 // Whether walking on along `on` a few steps brings him to a floor such a hop goes from.
 bool paces_up(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3f on) {
   Vec3f was = settled(s, me, at);
-  float lands = 0;
+  Sail sail;
   for (int i = 0; i <= kPaces; i++) {
     const float far = kStep * static_cast<float>(i);
     const Vec3f now = settled(s, me, at + on * far);
     if (now.z < was.z - kStepDown || beam_across(seen.beams, was, now)) return false;
-    const float drop = was.z - now.z;
-    if (drop > 1) lands = far + kHop * std::sqrt(2 * drop / kGravity);
+    const bool stands = sail.stands(far, now.z, was.z, kHop);
     const bool flat = settled(s, me, now + on * kStep).z > now.z - 1;
-    if (far >= lands && flat && hop_clears(seen, s, me, now, on, i == 0 ? 0 : kHop / 2))
-      return true;
+    if (stands && flat && hop_clears(seen, s, me, now, on, i == 0 ? 0 : kHop / 2)) return true;
     was = now;
   }
   return false;
@@ -260,6 +316,88 @@ Vec3f aside_for_run(const SeenBeams& seen, const BotView& s, int me, Vec3f at, V
     }
   }
   return {};
+}
+
+// Whether he can walk straight from `a` to `b`: no wall, no drop deeper than a stair, no beam.
+bool walks_straight(const SeenBeams& seen, const BotView& s, int me, Vec3f a, Vec3f b) {
+  const Vec3f way{b.x - a.x, b.y - a.y, 0};
+  const float length = std::sqrt(way.x * way.x + way.y * way.y);
+  const int steps = 1 + static_cast<int>(length / kStep);
+  Vec3f was = a;
+  for (int i = 1; i <= steps; i++) {
+    const Vec3f to = a + way * (static_cast<float>(i) / static_cast<float>(steps));
+    bool went = false;
+    for (const float lift : {0.0f, kStairUp}) {
+      const Vec3f up{0, 0, lift};
+      const sh::HullTrace tr = sh::trace_move(s.sv, was + up, sh::kPlayerMins, sh::kPlayerMaxs,
+                                              {to.x, to.y, was.z + lift}, sh::kTraceNormal, me);
+      if (tr.startsolid || tr.fraction < 1) continue;
+      went = true;
+      const Vec3f now = settled(s, me, tr.endpos);
+      if (now.z < was.z - kStepDown || beam_across(seen.beams, was, now)) return false;
+      was = now;
+      break;
+    }
+    if (!went) return false;
+  }
+  return true;
+}
+
+// Whether, creeping from `at` to `spot`, he comes off a step so near it that he is still in the air
+// over it (jail1's trench: off its rim, 20 units up, he came down in the laser behind the place).
+bool sails_past(const BotView& s, int me, Vec3f at, Vec3f spot) {
+  const Vec3f way{at.x - spot.x, at.y - spot.y, 0};
+  const float far = std::sqrt(way.x * way.x + way.y * way.y);
+  for (int i = 1; i <= kSailSteps; i++) {
+    const float back = kStandInch * static_cast<float>(i);
+    if (back > far) return false;
+    const Vec3f there = spot + way * (back / far);
+    const float high = settled(s, me, {there.x, there.y, at.z}).z - spot.z;
+    if (high > 1 && back < kCreeps * std::sqrt(2 * high / kGravity)) return true;
+  }
+  return false;
+}
+
+// Whether a hop from a stand at `at`, the key along `on` held from the start, comes down over a
+// beam and clear of every other; and as well a little faster, should he not have stood quite still.
+bool stand_clears(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3f on) {
+  return steers(seen, s, me, at, on, 0, kLeap, true, 1) != kNoKey &&
+         steers(seen, s, me, at, on, kStands / 2, kLeap, true, 1) != kNoKey;
+}
+
+// A place near `at` to hop along `on` from a stand: a hop from there, or a few units short of it or
+// past it, comes down over a beam and clear of every other. The nearest he can walk straight to
+// (jail1's hall: two lasers under a flight of stairs, a crossed pair behind them; a run sails off
+// the stairs into the first, a stand on the floor below them clears it every time).
+bool find_stand(const SeenBeams& seen, const BotView& s, int me, Vec3f at, Vec3f on,
+                BeamStand& stand) {
+  const Vec3f along{-on.y, on.x, 0};
+  float nearest = -1;
+  for (int k = 0; k <= 2 * kStandAside; k++) {
+    const int lane = (k + 1) / 2;
+    const float shift = kStandWide * static_cast<float>(lane) * (k % 2 == 0 ? 1.0f : -1.0f);
+    if (nearest >= 0 && std::fabs(shift) >= nearest) break;
+    for (int i = -kStandBack; i <= kStandOn; i++) {
+      const float far = kStandStep * static_cast<float>(i);
+      const float off = std::sqrt(far * far + shift * shift);
+      if (nearest >= 0 && off >= nearest) continue;
+      const Vec3f from = settled(s, me, at + along * shift + on * far);
+      if (!beam_across(seen.beams, from, from + on * kStandHop)) continue;
+      const auto hops = [&](float more) {
+        const Vec3f there = settled(s, me, from + on * more);
+        return std::fabs(there.z - from.z) < 1 && !beam_across(seen.beams, there, there) &&
+               stand_clears(seen, s, me, there, on);
+      };
+      if (!hops(0) || !hops(kStandSlack) || !hops(-kStandSlack) ||
+          !walks_straight(seen, s, me, at, from) || sails_past(s, me, at, from))
+        continue;
+      stand.spot = from;
+      stand.on = on;
+      nearest = off;
+      break;
+    }
+  }
+  return nearest >= 0;
 }
 
 // The way straight across the beam that `keys` lead him into, or theirs where he goes along it: a
@@ -422,6 +560,14 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   const bool grounded = (d.flags & sh::kFlagOnGround) != 0;
   if (grounded && t - seen.leapt_at > kDown_s) seen.leaps_until = -1e9;  // down again
+  // Off the floor otherwise (a blast, a hop pressed before he saw it): steered down as a leap is.
+  if (!grounded && walks && t >= seen.leaps_until && d.velocity.z > kThrown) {
+    seen.leaps_until = t + kFlight_s;
+    seen.leap = {};
+    seen.leans = {};
+    seen.stand.leg = BeamStand::Leg::none;
+    seen.stand.looked_until = t;
+  }
   if (!grounded && t < seen.leaps_until) {
     // He flies as he left the floor (keys held would push him on into the next one), unless that
     // is what comes down in one: he left it faster or slower than he meant, and holds back or
@@ -429,14 +575,18 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     const Vec3f on{d.velocity.x, d.velocity.y, 0};
     const float pace = std::sqrt(on.x * on.x + on.y * on.y);
     const Vec3f ahead = pace > kStands ? on * (1 / pace) : seen.leap * (1 / kHop);
-    const float key = steers(seen, s, me, d.origin, ahead, pace, d.velocity.z, false, 1);
-    // (None helps: what he held already, or slower at the least, to stop the sooner.)
-    if (key != kNoKey)
-      seen.leans = key;
-    else if (seen.leans == 0)
-      seen.leans = -1;
+    // (What he holds already first, or a hop from a stand would come down where it began. No key
+    // on or back helps: one to a side, off the end of a beam or into the gap beside it.)
+    if (const Flight f = flight(seen, s, me, d.origin, on, d.velocity.z, seen.leans);
+        !f.down || f.meets) {
+      const float key = steers(seen, s, me, d.origin, ahead, pace, d.velocity.z, false, 1);
+      if (key != kNoKey)
+        seen.leans = ahead * key;
+      else
+        leans_aside(seen, s, me, d.origin, on, d.velocity.z, seen.leans);
+    }
     const sh::ViewAxes view = sh::angle_vectors({0, cmd.angles.y, 0});
-    const Vec3f way = ahead * (seen.leans * kKeys);
+    const Vec3f way = seen.leans * kKeys;
     cmd.forward = static_cast<int16_t>(way.x * view.forward.x + way.y * view.forward.y);
     cmd.side = static_cast<int16_t>(way.x * view.right.x + way.y * view.right.y);
     return true;
@@ -447,6 +597,11 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
   const auto press = [&](Vec3f way) {  // the keys along `way`, a whole key's length
     cmd.forward = static_cast<int16_t>(way.x * look.forward.x + way.y * look.forward.y);
     cmd.side = static_cast<int16_t>(way.x * look.right.x + way.y * look.right.y);
+  };
+  // On along `way` at a walk: a key is all or nothing and lands late, so it is tapped (held, it had
+  // him at 250 units/s by jail1's stairs, and he sailed off them into the first laser).
+  const auto pace_on = [&](Vec3f way) {
+    press(run.x * way.x + run.y * way.y < kHop / 2 ? way * kKeys : Vec3f{});
   };
   if (beam_across(seen.beams, d.origin, d.origin)) {
     const Vec3f away = off_beam(seen.beams, d.origin);
@@ -459,6 +614,59 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     press(seen.leap);  // straight on until the key takes him off
     cmd.buttons |= sh::kButtonJump;
     return true;
+  }
+  // A place to hop from: walked to, faced, and hopped from once he stands.
+  if (BeamStand& stand = seen.stand; stand.leg != BeamStand::Leg::none) {
+    const Vec3f to{stand.spot.x - d.origin.x, stand.spot.y - d.origin.y, 0};
+    const float far = std::sqrt(to.x * to.x + to.y * to.y);
+    const float pace = std::sqrt(run.x * run.x + run.y * run.y);
+    if (t > stand.until || !walks) {
+      stand.leg = BeamStand::Leg::none;
+      stand.looked_until = t;
+    } else {
+      cmd.buttons &= static_cast<uint8_t>(~(sh::kButtonJump | sh::kButtonAttack));
+      cmd.forward = 0;
+      cmd.side = 0;
+      if (stand.leg == BeamStand::Leg::walk) stand.yaw = cmd.angles.y;
+      if (far > (stand.leg == BeamStand::Leg::walk ? kStandThere : kStandLeft)) {
+        // Crouched, as one creeps up to a laser: a stair at a walk he would sail off, into it.
+        stand.leg = BeamStand::Leg::walk;
+        const Vec3f way = to * (1 / far);
+        cmd.up = kCrouch;
+        // The keys let go as soon as he slides there by himself, a hand's lag reckoned in.
+        const float along = std::fmax(run.x * way.x + run.y * way.y, 0.0f);
+        const float slides = along * kKeyLate_s + along * along / kSlows;
+        if (pace > kCrept)
+          press(run * (-kKeys / pace));
+        else if (slides < far)
+          press(way * kKeys);
+        return true;
+      }
+      stand.leg = BeamStand::Leg::turn;
+      cmd.up = kCrouch;
+      const float yaw =
+          static_cast<float>(ge::core::libm::atan2(stand.on.y, stand.on.x) * kDegrees);
+      const float left = std::remainder(yaw - stand.yaw, 360.0f);
+      stand.yaw = std::fabs(left) <= kStandTurn ? yaw : stand.yaw + std::copysign(kStandTurn, left);
+      cmd.angles = {0, stand.yaw, 0};
+      if (pace > kStands / 2) {
+        press(run * (-kKeys / pace));
+      } else if (grounded && stand.yaw == yaw) {
+        stand.leg = BeamStand::Leg::none;
+        if (stand_clears(seen, s, me, d.origin, stand.on)) {
+          cmd.up = 0;
+          cmd.buttons |= sh::kButtonJump;
+          seen.leap = stand.on * kKeys;
+          seen.leaps_until = t + kFlight_s;
+          seen.leapt_at = t;
+          seen.leans = stand.on;
+          seen.run_until = t;
+        } else {
+          stand.looked_until = t;
+        }
+      }
+      return true;
+    }
   }
   if (t < seen.back_until) {
     // (Another may lie behind him: jail1's, 96 units apart. No nearer it than he can stop.)
@@ -491,6 +699,20 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
        flight(seen, s, me, d.origin, keys * (kFullPace / kReach)).meets))
     cmd.buttons &= static_cast<uint8_t>(~sh::kButtonJump);
   const float speed = std::sqrt(run.x * run.x + run.y * run.y);
+  // A place to hop from a stand looked for, along `way`: taken from the next command on.
+  const auto takes_stand = [&](Vec3f way) {
+    if (t < seen.stand.looked_until || speed > kTooFast) return false;
+    seen.stand.looked_until = t + kStandAgain_s;
+    Vec3f across = square_on(seen.beams, s, me, d.origin, way * (kWalksUp / kShort));
+    across = across * (1 / std::sqrt(across.x * across.x + across.y * across.y));
+    if (!find_stand(seen, s, me, d.origin, across, seen.stand)) return false;
+    seen.stand.leg = BeamStand::Leg::walk;
+    seen.stand.until = t + kStand_s;
+    cmd.forward = 0;
+    cmd.side = 0;
+    cmd.buttons &= static_cast<uint8_t>(~sh::kButtonJump);
+    return true;
+  };
   // One ahead that a run at it does not clear (another close behind it) is walked up to from afar,
   // to be hopped at that pace: braked only as he got to it, he came off jail1's stair into it.
   if (walks && grounded && wish > 0 && !runs_in && !keys_in && t >= seen.run_until) {
@@ -498,12 +720,13 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     const bool ahead = runs_into(seen.beams, s, me, d.origin, d.origin + way * kWalksUp, walks);
     const float along = run.x * way.x + run.y * way.y;
     if (ahead && !leaps_later(seen, s, me, d.origin, along > kRunUp ? run : way * kFullPace)) {
+      if (takes_stand(way)) return true;
       cmd.buttons &= static_cast<uint8_t>(~sh::kButtonJump);
       if (speed > kTooFast) {
         press(run * (-kKeys / speed));
         seen.braked_at = t;
       } else {
-        press(way * kHop);
+        pace_on(way);
         seen.paces_until = t + kPaces_s;
       }
       return true;
@@ -536,10 +759,11 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
       seen.leaps_until = t + kFlight_s;
       seen.leapt_at = t;
       seen.leap = way;
-      seen.leans = 0;
+      seen.leans = {};
       seen.run_until = t;
       press(seen.leap);
     };
+    if (!fast && takes_stand(keys * (1 / kReach))) return true;
     // From a walk or a stand: the hop as soon as it clears, else on to where one does.
     const Vec3f on = square_on(seen.beams, s, me, d.origin, keys);
     if (const float pace = run.x * on.x + run.y * on.y;
@@ -584,7 +808,7 @@ bool beams_hold(SeenBeams& seen, const BotView& s, int me, bool walks, double t,
     if ((!fast || paced) && keys_in && paces_up(seen, s, me, d.origin, on)) {
       seen.paces_until = t + kPaces_s;
       cmd.buttons &= static_cast<uint8_t>(~sh::kButtonJump);
-      press(on * kHop);
+      pace_on(on);
       return true;
     }
     // Too near it to gather that pace before the place: a step or two back first (between jail1's

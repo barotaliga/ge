@@ -216,3 +216,40 @@ TEST(a_shot_past_a_barrel_may_meet_it_beside_the_line_or_behind_the_target) {
   CHECK(!sb::near_shot(eye, foe, {-40, 0, 0}, 48));  // behind him
   CHECK(!sb::near_shot(eye, eye, {10, 0, 0}, 48));
 }
+
+TEST(among_barrels_on_several_sides_he_steps_where_they_reach_him_least) {
+  Floor h;
+  std::vector<int> barrels{h.shot};
+  for (int i = 0; i < 2; i++) barrels.push_back(sh::spawn_edict(h.bench.sv));
+  h.view->world.entities.resize(static_cast<size_t>(h.bench.sv.num_edicts));
+  // Two ahead to the left and right, one close behind him: the pushes all but cancel out.
+  const sh::Vec3f at[] = {{70, 70, 24}, {70, -70, 24}, {-60, 0, 24}};
+  for (size_t i = 0; i < barrels.size(); i++) {
+    sh::WorldEntity& w = h.view->world.entities[static_cast<size_t>(barrels[i])];
+    w.free = false;
+    w.modelindex = 4;
+    w.origin = at[i];
+  }
+  sh::MoveCmd cmd;
+  CHECK(sb::step_off_bursts(*h.f, sb::BotView(*h.view), 1, cmd));
+  // Back and to a side, past the one behind him.
+  CHECK_MSG(cmd.side != 0, "forward " + std::to_string(cmd.forward));
+  // None about: nothing to step off.
+  for (const int b : barrels) h.view->world.entities[static_cast<size_t>(b)].free = true;
+  CHECK(!sb::step_off_bursts(*h.f, sb::BotView(*h.view), 1, cmd));
+}
+
+TEST(what_stands_behind_a_barrel_is_shot_at_from_out_of_its_blast) {
+  Floor h;
+  sh::WorldEntity& w = h.view->world.entities[static_cast<size_t>(h.shot)];
+  w.free = false;
+  w.modelindex = 4;
+  bool near = false;
+  const auto before = [&](float x, float y) {
+    w.origin = {x, y, 24};
+    return sb::burst_before(*h.f, sb::BotView(*h.view), 1, {0, 0, 46}, {400, 0, 40}, near);
+  };
+  CHECK(before(100, 10) && near);
+  CHECK(before(300, 10) && !near);
+  CHECK(!before(100, 90) && !near);
+}

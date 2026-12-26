@@ -106,6 +106,11 @@ void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
 float click_wide(const BotWeapon& w, float d, double slack, float tol);
 // How far over its origin the monster aimed at has its middle (`BotArsenal::middle`), units.
 float foe_middle(const Fighter& f, const ge::shooterbots::BotView& s);
+// How much higher he aims at the one in his sight whose middle a sill keeps from his gun: held
+// under his eye, it meets what he looks over (bunk1's low guard post: fifteen seconds of shells
+// into the ledge before a guard whose chest he saw over it). The lowest height whose line is clear,
+// 0 when the one he aims at is, or none is. For a gun that hits at once or flies straight.
+float over_sill(const Fighter& f, const ge::shooterbots::BotView& s, int me, float dz);
 // How far the gun he fires has climbed (`BotWeapon::climb`), degrees the view is pulled down by:
 // against monsters only, as the game climbs it. By his ammunition: a round gone is one more in a
 // row, none for `kClimbOver_s` and it is level again.
