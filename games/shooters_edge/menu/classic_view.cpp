@@ -54,9 +54,9 @@ std::string sentence(std::string_view s) {
   return out;
 }
 
-bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
+bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit) {
   const ClassicPages* pages = pen.art.pages;
-  return pages != nullptr && pages->word != nullptr && pages->word(pen, id, x, y, lit, tone);
+  return pages != nullptr && pages->word != nullptr && pages->word(pen, id, x, y, lit);
 }
 
 float carved_width(const ClassicArt& art, std::string_view id) {
@@ -306,7 +306,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
         continue;
       }
       const std::string s = sentence(it.text);
-      pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), y, false);
+      pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), y, rows_alt(art));
       continue;
     }
     std::string label = sentence(it.text);
@@ -314,7 +314,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
     if (cols.line_x > 0) {  // a whole line as its text stands (a save's comment), then its cursor
       label = it.text;
       if (label.size() > cols.line_chars) label.resize(cols.line_chars);
-      pen.text(label, cols.line_x, y, false, alpha);
+      pen.text(label, cols.line_x, y, rows_alt(art), alpha);
       if (static_cast<int>(i) == page.focus)
         pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)),
                   cols.cursor_x, y);
@@ -344,7 +344,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
       const bool typing = it.kind == ui::ItemKind::text && static_cast<int>(i) == page.focus;
       const size_t room = cols.value_chars - (typing && cols.value_chars > 0 ? 1 : 0);
       if (v.size() > room) v = typing ? v.substr(v.size() - room) : v.substr(0, room);
-      pen.text(v, cols.value_x, y, false, alpha);
+      pen.text(v, cols.value_x, y, rows_alt(art), alpha);
       if (typing)  // the classic typing cursor after the last letter
         pen.glyph(static_cast<uint8_t>(10 + (static_cast<int>(std::floor(t * 4)) & 1)),
                   cols.value_x + 8 * static_cast<float>(v.size()), y);

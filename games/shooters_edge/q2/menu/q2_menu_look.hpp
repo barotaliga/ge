@@ -65,10 +65,9 @@ void draw_q2_root(const ClassicPen& pen, const ge::ui::Page& page, double t);
 std::string_view banner_of(std::string_view page);
 bool banner_title(const ClassicPen& pen, std::string_view title, float y);
 void q2_classic_title(const ClassicPen& pen, const ClassicTitle& title);
-// A row's word on a tag built from the plates' letters (`ClassicPages::word`; SELECT GAME, DEMOS,
-// HELP and the games' names in its capitals), and its width; none on other art.
-bool q2_classic_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit,
-                     Tone tone);
+// A row's word on a tag built from the plates' letters (`ClassicPages::word`; SELECT GAME, DEMOS
+// and HELP in its capitals), and its width; none on other art.
+bool q2_classic_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit);
 float q2_classic_word_width(const ClassicArt& art, std::string_view id);
 // Tag or banner pieces (q2_plate_letters.hpp) drawn from classic (x, y).
 void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y);

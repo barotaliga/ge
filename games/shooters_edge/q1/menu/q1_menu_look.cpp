@@ -153,20 +153,12 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
 }
 
 // The rows and names the strips have no words for, set in their carved letters by code
-// (q1_carved_letters.hpp). The games' names are spelt letter by letter: the tree names neither
-// game.
-constexpr char kQ1Name[] = {'Q', 'u', 'a', 'k', 'e'};
-constexpr char kQ2Name[] = {'Q', 'u', 'a', 'k', 'e', ' ', 'i', 'i'};
-constexpr char kQ3Name[] = {'Q', 'u', 'a', 'k', 'e', ' ', 'i', 'i', 'i'};
+// (q1_carved_letters.hpp).
 struct LetterWord {
   std::string_view row, text;
 };
-constexpr LetterWord kLetterWords[] = {{"demos", "Demos"},
-                                       {"games", "Select Game"},
-                                       {"ranked", "Ranked Game"},
-                                       {"game-q1", std::string_view(kQ1Name, std::size(kQ1Name))},
-                                       {"game-q2", std::string_view(kQ2Name, std::size(kQ2Name))},
-                                       {"game-q3", std::string_view(kQ3Name, std::size(kQ3Name))}};
+constexpr LetterWord kLetterWords[] = {
+    {"demos", "Demos"}, {"games", "Select Game"}, {"ranked", "Ranked Game"}};
 // Row `id`'s word in the strips' cut letters, or empty.
 std::string_view letter_word(const ClassicArt& art, std::string_view id) {
   if (art.letters.empty() || !art.of("q1")) return {};
@@ -176,10 +168,9 @@ std::string_view letter_word(const ClassicArt& art, std::string_view id) {
 }
 
 // `text` in the art's cut letters, its line's top left at (x, y), classic px.
-void set_letters(const ClassicPen& pen, std::string_view text, float x, float y,
-                 Tone tone = Tone::full) {
+void set_letters(const ClassicPen& pen, std::string_view text, float x, float y) {
   const ClassicArt& art = pen.art;
-  const std::map<char, ui::Image>& set = toned(art.letters, tone);
+  const std::map<char, ui::Image>& set = art.letters;
   std::vector<float> xs;
   carved_layout(art, text, &xs);
   for (size_t i = 0; i < text.size(); i++) {
@@ -196,11 +187,11 @@ void set_letters(const ClassicPen& pen, std::string_view text, float x, float y,
 }
 
 // The hook's row word: in the strips' cut letters, else none.
-bool word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
+bool word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit) {
   (void)lit;  // the strips' letters have no lit look
   const std::string_view text = letter_word(pen.art, id);
   if (text.empty()) return false;
-  set_letters(pen, text, x, y, tone);
+  set_letters(pen, text, x, y);
   return true;
 }
 
@@ -317,7 +308,8 @@ const ClassicPages& q1_classic_pages() {
                                   .columns = columns,
                                   .question = &kQuitBox,
                                   .setup_still = setup_still,
-                                  .help_pages = q1_help_pages};
+                                  .help_pages = q1_help_pages,
+                                  .rows_alt = true};
   return pages;
 }
 
