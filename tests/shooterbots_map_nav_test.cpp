@@ -11,7 +11,7 @@
 // ge:keywords pit-lip func_rotating wheel ladder ladder_climb_clear overhang boss2
 // ge:keywords blade_sweep blade new_plat_ride func_new_plat dissolution
 // ge:keywords sunk_step sunk_stair sinking-stair pillar e1m6 e1m3 wait-forever
-// ge:keywords push_links updraft held_under fan-shaft hangar2
+// ge:keywords teleport_links leaps_into push_links updraft held_under fan-shaft hangar2
 // ge:keywords clear_take_offs subway-tracks ware1 hung_bridge belt_car conveyor-belt
 // ge:skill shooterbots testing
 #include <cmath>
@@ -28,6 +28,8 @@
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
+#include "shooter/rules_world.hpp"
+#include "shooter/server.hpp"
 #include "shooter_loop_bench.hpp"
 #include "shooterbots/nav.hpp"
 
@@ -35,6 +37,15 @@ namespace {
 
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;
+
+// The least a BotView reads.
+struct TeleView {
+  explicit TeleView(const sh::Server& server) : sv(server) {}
+  const sh::Server& sv;
+  sh::RulesWorld world;
+  std::vector<std::string> models{""}, sounds{""};
+  std::string map_name = "test";
+};
 
 // Node 0 on the pit's floor (origin 24 over it at 864), node 1 on the crusher's top where it
 // rests (909), node 2 on the floor beside the pit.
@@ -1006,4 +1017,44 @@ TEST(an_updraft_is_walked_into_from_where_no_ceiling_is_over_him) {
   g.nodes[1].origin = {0, 100, 24};  // no other place to step in: that side after all
   const std::vector<sb::NavExtraLink> only = links();
   CHECK(only.size() == 1 && only[0].from == 0);
+}
+
+// dm6's teleporter by its high spawn: people leap off the ledge into it. The way round and down
+// took a second longer.
+TEST(a_teleporter_under_a_ledge_is_leapt_into) {
+  using ge::test::loop::box;
+  const sh::ModelData map = sh::build_brush_model({box({-512, -256, -16}, {512, 256, 0}),
+                                                   box({-512, -256, 0}, {0, 256, 168}),
+                                                   box({296, -256, 0}, {312, 256, 256})});
+  const sh::ModelData trigger = sh::build_brush_model({box({200, -24, 0}, {240, 24, 118})});
+  sh::MapSpec spec;
+  spec.models = {map.model(), trigger.model()};
+  sh::MoveWorld world;
+  sb::map_world(spec.models[0], world);
+  std::vector<sb::EntityBlock> blocks;
+  std::string error;
+  CHECK_MSG(sb::parse_entity_text("{ \"classname\" \"trigger_teleport\" \"model\" \"*1\" "
+                                  "\"target\" \"t\" } { \"classname\" "
+                                  "\"info_teleport_destination\" \"targetname\" \"t\" "
+                                  "\"origin\" \"-400 0 192\" }",
+                                  blocks, error),
+            error);
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  ge::test::loop::Bench bench;
+  bench.start();
+  const TeleView view{bench.sv};
+  const std::vector<sb::NavExtraLink> links = sb::map_nav_parts::teleport_links(
+      sb::BotView(view), g, spec, blocks, world, sh::MoveSettings{}, true);
+  int leaps = 0;
+  for (const sb::NavExtraLink& l : links) {
+    if (l.teleport) continue;
+    leaps++;
+    const sh::Vec3f from = g.nodes[static_cast<size_t>(l.from)].origin;
+    const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+    CHECK(from.z > 180 && to.z < 40);  // off the ledge, to the trigger's floor
+    CHECK(l.time_s > 0 && l.time_s < 0.9f);
+    CHECK(l.kind == sb::NavKind::drop || l.kind == sb::NavKind::jump);
+  }
+  CHECK_MSG(leaps > 0, std::to_string(leaps));
 }

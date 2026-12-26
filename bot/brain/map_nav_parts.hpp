@@ -173,7 +173,8 @@ int64_t mark_dead_pits(const NavGraph& g, const std::vector<uint8_t>& trap,
 std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,
                                          const ge::shooter::MapSpec& spec,
                                          const std::vector<EntityBlock>& blocks,
-                                         const ge::shooter::MoveWorld& world, bool client_view);
+                                         const ge::shooter::MoveWorld& world,
+                                         const ge::shooter::MoveSettings& move, bool client_view);
 
 // Whether he stands at `at` on the map's own floor (`world`'s solid 0), a sill over the bridge
 // whose top is `top`: hangar1's bridge slides in under the landings at both its ends, and those

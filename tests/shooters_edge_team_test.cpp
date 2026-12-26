@@ -186,6 +186,12 @@ TEST(a_weapon_drill_fires_only_its_weapon) {
         doubles += c.fired;
         CHECK_MSG(c.fired % 14 == 0, p.name + "'s double fired " + std::to_string(c.fired) +
                                          " pellets, not a whole number of shots");
+      } else if (w == static_cast<int>(cn::HitWeapon::scatter)) {
+        // The gun he comes back with is his until the server's frame ends and the drill takes it:
+        // a shot of 6 pellets at most for each time he came back.
+        CHECK_MSG(c.fired <= int64_t{6} * p.deaths, p.name + "'s scattergun fired " +
+                                                        std::to_string(c.fired) + " over " +
+                                                        std::to_string(p.deaths) + " deaths");
       } else {
         CHECK_MSG(c.fired == 0, p.name + "'s " +
                                     cn::hit_weapon_name(static_cast<cn::HitWeapon>(w)) + " fired " +

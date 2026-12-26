@@ -40,6 +40,7 @@ constexpr int32_t kItQuad = 4194304;   // the quad's IT_ bit
 constexpr int32_t kItPent = 1048576;   // the shield's
 constexpr double kTired = 0.2;         // its worth meanwhile, as a share
 constexpr double kWait_s = 20;         // an item back within this is worth going to wait for
+constexpr double kStandsAbout_s = 4;   // in a small match, a wait by its spot worth no less, s
 constexpr double kArriveSpare_s = 3;   // (`arrive`) a timed key item met this early
 constexpr double kCircuitShare = 0.5;  // (`circuit`) the next key item's score counted at this
 constexpr double kCircuitWait_s = 40;  // (`circuit`) and only one back within this
@@ -123,6 +124,9 @@ double raw_value(const ItemSpot& it, const Stats& st) {
   // Full is the game's own most a player carries where it is under kAmmoMax: a box at that is
   // left lying (Quake II's 50 slugs, grenades and rockets), so a bot that wanted it stood on it.
   const float most = a < kMaxAmmo && arsenal.ammo_max[a] > 0 ? arsenal.ammo_max[a] : kAmmoMax;
+  // At the most he carries the game leaves it lying: nothing (a duellist with his rockets full
+  // stood on the box by dm4's quad for as long as nothing better showed, up to 106 s).
+  if (have >= most) return 0;
   const float full = std::fmin(kAmmoMax, most), stock = std::fmin(kRocketsStock, most);
   // Rockets are stocked for the launcher still to come, as people stock them: worth something to
   // a player who has neither launcher yet.
@@ -325,6 +329,10 @@ int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Sta
         f.features[sb::Feature::arrive] && key && !heal && it.timed ? kArriveSpare_s : 0;
     const double had = std::fmax(run, wait - early);  // when it has it
     double sc = v / (1 + had);
+    // STOOD ABOUT FOR: a wait past what a duellist stands (people are in one place for ten seconds
+    // and more for 2 to 4 % of a duel) is worth less the longer it is.
+    if (const double idle = wait - run; idle > kStandsAbout_s && small_match(f))
+      sc *= kStandsAbout_s / idle;
     // (`circuit`) A ROUND BY THE CLOCK: a key item is worth a share of the best key item it could
     // have next from there (its time back, the run between them), so two due together draw it.
     if (f.features[sb::Feature::circuit] && key && !heal) {
@@ -430,6 +438,8 @@ static const char* no_way_bar(const Fighter& f, int32_t i, double t) {
   if (!there) return "not known there";
   if (route_lost(f, i, t)) return "its route lost";
   if (left_to_people(f, i)) return "a person's";
+  // (`best_item` won't have it: turned aside for, it was given up again at the next thought.)
+  if (f.trap && (*f.trap)[static_cast<size_t>(it.node)]) return "no way back out of it";
   const bool way_known = f.reach_at < 0 || f.reach.reached(it.node);
   return way_known ? nullptr : "not reached";
 }

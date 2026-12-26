@@ -4,15 +4,20 @@
 //
 // ge:summary The map nav's teleporters: which are in the game, where each is touched and lands
 // ge:keywords map_teleports teleport-links teleport_links teleport_dest walled_off trigger_teleport
+// ge:keywords leaps_into flight_into jump-into-teleporter
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/trace.hpp"
 
@@ -103,12 +108,71 @@ bool walled_off(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& s
   return false;
 }
 
+// How long a player leaving `from` at a run toward `to`, off its edge or by a jump, is in the air
+// before he is well inside the trigger `box`, seconds; 0 when he comes down first.
+float flight_into(const sh::MoveWorld& world, const sh::MoveSettings& move, sh::Vec3f from,
+                  sh::Vec3f to, bool jump, const ModelBox& box) {
+  constexpr float kWell = 6;       // this far into it, every way: late hands miss an edge
+  constexpr float kFlight = 0.9f;  // at most, seconds
+  constexpr uint8_t kMsec = 13;
+  const float dx = to.x - from.x, dy = to.y - from.y;
+  const float d = std::sqrt(dx * dx + dy * dy);
+  sh::MoveState s;
+  s.origin = from;
+  s.maxspeed = move.maxspeed;
+  s.velocity = {dx / d * move.maxspeed, dy / d * move.maxspeed, 0};
+  sh::MoveCmd c;
+  c.msec = kMsec;
+  c.angles = {0, sb::pilot_parts::yaw_at(from, to), 0};
+  c.forward = static_cast<int16_t>(move.maxspeed);
+  c.buttons = jump ? sh::kButtonJump : 0;
+  bool aloft = false;
+  float t = 0;
+  while (t < kFlight) {
+    sh::player_move(s, c, move, world);
+    c.buttons = 0;
+    t += static_cast<float>(kMsec) * 0.001f;
+    aloft = aloft || s.ground < 0;
+    const sh::Vec3f o = s.origin;
+    if (aloft && o.x + 16 - kWell > box.mins.x && o.x - 16 + kWell < box.maxs.x &&
+        o.y + 16 - kWell > box.mins.y && o.y - 16 + kWell < box.maxs.y &&
+        o.z + 32 - kWell > box.mins.z && o.z - 24 + kWell < box.maxs.z)
+      return t;
+    if (aloft && s.ground >= 0) return 0;  // down short of it
+  }
+  return 0;
+}
+
+// LEAPS INTO A TELEPORTER: off a ledge over it, straight into its trigger in the air, where walking
+// round and down to it takes seconds more (dm6's, off the ledge by its high spawn: people leap it).
+// A drop or a jump to node `pad`, which stands in the trigger `box`, from each node over it whose
+// flight at a run touches the trigger first.
+void leaps_into(const sb::NavGraph& g, const sh::MoveWorld& world, const sh::MoveSettings& move,
+                int32_t pad, const ModelBox& box, std::vector<sb::NavExtraLink>& out) {
+  constexpr float kOver = 40, kFar = 320, kNear = 64;  // the ledge over the pad's floor; its reach
+  const sh::Vec3f to = g.nodes[static_cast<size_t>(pad)].origin;
+  for (size_t a = 0; a < g.nodes.size(); a++) {
+    const sh::Vec3f from = g.nodes[a].origin;
+    const float dx = to.x - from.x, dy = to.y - from.y;
+    const float d = std::sqrt(dx * dx + dy * dy);
+    if (from.z < to.z + kOver || d > kFar || d < kNear) continue;
+    for (const sb::NavKind kind : {sb::NavKind::drop, sb::NavKind::jump}) {
+      const float t = flight_into(world, move, from, to, kind == sb::NavKind::jump, box);
+      if (t <= 0) continue;
+      out.push_back(
+          {static_cast<int32_t>(a), pad, kind, t, kind == sb::NavKind::jump ? move.maxspeed : 0});
+      break;
+    }
+  }
+}
+
 }  // namespace
 
 std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, sb::NavGraph& g,
                                              const ge::shooter::MapSpec& spec,
                                              const std::vector<sb::EntityBlock>& blocks,
-                                             const sh::MoveWorld& world, bool client_view) {
+                                             const sh::MoveWorld& world,
+                                             const sh::MoveSettings& move, bool client_view) {
   std::vector<sb::NavExtraLink> out;
   for (const sb::EntityBlock& b : blocks) {
     if (!teleporter_in_game(s, spec, b, client_view)) continue;
@@ -166,7 +230,19 @@ std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, 
       e.teleport = true;
       out.push_back(e);
     }
-    if (out.size() > had) continue;
+    if (out.size() > had) {
+      // (into the node nearest its middle)
+      const float mx = (box.mins.x + box.maxs.x) / 2, my = (box.mins.y + box.maxs.y) / 2;
+      const auto off = [&](const sb::NavExtraLink& e) {
+        const sh::Vec3f o = g.nodes[static_cast<size_t>(e.from)].origin;
+        return std::fabs(o.x - mx) + std::fabs(o.y - my);
+      };
+      const auto pad = std::min_element(
+          out.begin() + static_cast<std::ptrdiff_t>(had), out.end(),
+          [&](const sb::NavExtraLink& p, const sb::NavExtraLink& q) { return off(p) < off(q); });
+      leaps_into(g, world, move, pad->from, box, out);
+      continue;
+    }
     // None touches it (a thin one on a pit's end wall, the last node a step short: e1m6's spike
     // pit held him for the whole map): a node of its own where the nearest node within
     // kTeleportReach, walked toward it, first touches it, linked both ways to that node.
@@ -206,6 +282,7 @@ std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, 
     sb::NavExtraLink e{id, to, sb::NavKind::walk, 0.1f};
     e.teleport = true;
     out.push_back(e);
+    leaps_into(g, world, move, id, box, out);
   }
   return out;
 }

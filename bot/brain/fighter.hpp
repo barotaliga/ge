@@ -135,6 +135,7 @@ struct ItemSpot {
   bool watched = false;       // and the item there with it
   bool stays =
       false;  // a weapon under `Fighter::weapons_stay`: `present` while this player lacks it
+  double bare_s = -1;  // since when he stands on its empty spot, a weapon said to stay (-1: not)
   // (`itemglance`, knowledge.hpp) a pass by its spot under way, and whether it is looked at in it
   bool glance_pass = false, glance_want = false;
   int32_t stand_node = -2;  // (`holdpoint`) where a holder stands off it (-1 none, -2 not sought)
@@ -534,6 +535,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   const BotArsenal* arsenal = nullptr;
   std::vector<ItemSpot> items;
   bool weapons_stay = false;  // the server's rules leave a taken weapon lying (its serverinfo)
+  bool weapons_go = false;    // but he found one's spot empty: here they are taken (knowledge.cpp)
   // (a party beside people, party.hpp `party_leave_items`) by item: left to a person who needs it
   // more; never gone for while marked
   std::vector<uint8_t> left_to_people;
