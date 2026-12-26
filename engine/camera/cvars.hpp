@@ -20,6 +20,9 @@
 //   v_body_ahead v_body_neck v_body_hide   wu   the eyes ahead of the body's middle, the neck's
 //                                       base under the eyes, the hidden head's depth (0: the
 //                                       game's)
+//   v_breath v_jolt               share   the breathing head (camera/breath.hpp) and what blasts,
+//                                       blows and hard landings do to it (camera/jolt.hpp); only
+//                                       when a game asks
 //
 // The cvars are BOUND to a `CameraCvars` in their own units, so a set (a cfg, the console, the
 // command line) writes a field and the camera never looks a name up. `apply_camera_cvars` turns
@@ -33,7 +36,7 @@
 // ge:keywords cl_camera cam_chase_dist fov_speed cam_blend v_motion v_shake comfort world-unit
 // ge:keywords add_camera_cvars apply_camera_cvars apply_first_person_cvars camera-cvars
 // ge:keywords camera-defaults v_body v_body_ahead v_body_neck v_body_hide own_body_of own-body
-// ge:keywords v_breath breathing
+// ge:keywords v_breath breathing v_jolt
 // ge:skill camera console
 // ge:test tests/camera_cvars_test.cpp
 #pragma once
@@ -74,6 +77,9 @@ struct CameraDefaults {
   // The breathing head's row (v_breath); false: none. `breath` is its default scale.
   bool breath_rows = false;
   double breath = 0;
+  // The jolt's row (v_jolt); false: none. `jolt` is its default strength.
+  bool jolt_rows = false;
+  double jolt = 0;
   // The rung `cl_camera` starts on; empty: no `cl_camera` (the game names its view its own way).
   std::string_view camera = {};
   std::string_view ladder_names = {};  // the rungs, for cl_camera's help
@@ -99,6 +105,7 @@ struct CameraCvars {
   double body_ahead = 0, body_neck = 0, body_hide = 0;  // units; 0: `body_base`'s
   OwnBody body_base = {};                               // the game's build (CameraDefaults::body)
   double breath = 0;  // v_breath: the breathing head's scale (times v_motion)
+  double jolt = 0;    // v_jolt: the jolt's strength (times v_motion)
   std::string camera;
   console::Cvar* camera_cvar = nullptr;  // null when the game did not ask for cl_camera
   uint32_t camera_seen = 0;              // the revision of cl_camera last applied

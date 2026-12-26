@@ -8,15 +8,21 @@
 // row's top frequency, a comfort of 0 that moves the picture, or a display rate that changes the
 // path fails.
 //
-// ge:summary Lab: trauma shake by size, comfort and display rate: charts, peaks, calm, frequency
+// THE JOLT (engine/camera/jolt.hpp), what a fight does to a first-person head: the pitch, the roll
+// and the eye's height through a blast at four distances, a blow of 40 from four sides and a
+// landing at four speeds. A further blast that shakes as much as a nearer one, or a jolt still
+// moving two seconds on, fails.
+//
+// ge:summary Lab: trauma shake by size, comfort and rate; the jolt of blasts, blows and landings
 // ge:keywords lab camera shake trauma comfort motion-sickness explosion landing frequency decay
-// ge:keywords frame-rate wave
+// ge:keywords frame-rate wave jolt blast distance blow hard-landing dip v_jolt
 // ge:skill camera labs
-// ge:test tests/camera_shake_test.cpp
+// ge:test tests/camera_shake_test.cpp tests/camera_jolt_test.cpp
 #include <cmath>
 #include <string>
 #include <vector>
 
+#include "camera/jolt.hpp"
 #include "camera/shake.hpp"
 #include "camera_sketch.hpp"
 #include "core/math.hpp"
@@ -82,6 +88,98 @@ double frequency(const Line& l, double until_s) {
     if ((l.roll[k - 1] < 0) != (l.roll[k] < 0)) ++crossings;
   }
   return until_s > 0 ? crossings / (2 * until_s) : 0;
+}
+
+// One thing that happens to the head, and what it is called.
+struct Knock {
+  std::string label;
+  cam::JoltBlast blast{.size = 0};
+  ge::core::Vec3 dir{0, 0, 0};
+  double blow = 0, fall_mps = 0;
+};
+
+// One kind of knock in its sizes: a chart of the measure that shows it best, the peaks tabled.
+void jolt_sheet(gl::Lab& lab, const std::string& id, const std::string& what,
+                const std::vector<Knock>& knocks, std::vector<std::vector<std::string>>& rows) {
+  const cam::JoltRow row;
+  const double hz = 120;
+  gl::LineChart lc;
+  const bool lands = id == "landing";
+  lc.frame = {"THE JOLT: " + what, "at 0.5 s, 120 Hz, strength 1", "t (s)",
+              lands ? "eye (cm)" : "roll (deg)"};
+  lc.spikes = false;
+  lc.marks = {{kBlowAt, id}};
+  double before = -1;
+  for (const Knock& k : knocks) {
+    cam::JoltState st = cam::make_jolt(1);
+    std::vector<double> t, shown;
+    double pitch = 0, roll = 0, down = 0, late = 0;
+    for (int f = 1; f <= static_cast<int>(kSeconds * hz); ++f) {
+      const double at = f / hz;
+      if (f == static_cast<int>(kBlowAt * hz)) {
+        cam::jolt_blast(st, k.blast);
+        cam::jolt_blow(row, st, k.dir, k.blow, 0);
+        cam::jolt_landing(row, st, k.fall_mps);
+      }
+      const cam::ShakeOut o = cam::step_jolt(row, st, {0, 0, 0}, 0, 1 / hz, 1);
+      t.push_back(at);
+      shown.push_back(lands ? o.up * 100 : o.roll * kDeg);
+      if (std::fabs(o.pitch) > std::fabs(pitch)) pitch = o.pitch;
+      if (std::fabs(o.roll) > std::fabs(roll)) roll = o.roll;
+      down = std::fmax(down, -o.up);
+      if (at > kSeconds - 0.1) late = std::fmax(late, std::fabs(o.pitch) + std::fabs(o.roll));
+    }
+    lc.traces.push_back({k.label, t, shown});
+    std::string name = k.label;
+    for (char& c : name) c = c == ' ' || c == '/' ? '-' : c;
+    const std::string key = "jolt." + id + "." + name;
+    lab.metric(key + ".peak-pitch", pitch * kDeg, "deg");
+    lab.metric(key + ".peak-roll", roll * kDeg, "deg");
+    lab.metric(key + ".dip", down * 100, "cm");
+    rows.push_back(
+        {id, k.label, sk::num(pitch * kDeg, 2), sk::num(roll * kDeg, 2), sk::num(down * 100, 1)});
+    const double turn = std::fabs(pitch) + std::fabs(roll);
+    if (id == "blast" && before >= 0 && turn > 0 && turn >= before) {
+      lab.fail(key + ": shakes as much as a nearer blast",
+               "Read jolt_felt in engine/camera/jolt.cpp (skill: camera).");
+    }
+    before = turn;
+    if (late * kDeg > 0.05) {
+      lab.fail(key + ": still moving two seconds on",
+               "Read step_jolt's springs in engine/camera/jolt.cpp (skill: camera).");
+    }
+  }
+  const gl::Chart c = gl::line_chart(lc);
+  lab.shot({"jolt-" + id,
+            c.title,
+            "What a first-person view does after it, at v_jolt 1.",
+            lands ? "nothing for an ordinary jump, a deeper and never a longer dip for a harder one"
+                  : "the near and the hard ones furthest, all of them still within a second",
+            {}},
+           gl::to_picture(c.plot));
+}
+
+void run_jolt(gl::Lab& lab) {
+  std::vector<std::vector<std::string>> rows;
+  std::vector<Knock> blasts, blows, landings;
+  for (const double m : {1.0, 4.0, 8.0, 12.0}) {
+    // Off to the right of a head looking along +z.
+    blasts.push_back({.label = sk::num(m, 0) + " m",
+                      .blast = {.at = {m, 0, 0}, .reach_m = 12, .length_s = 0.8}});
+  }
+  blows.push_back({.label = "front", .dir = {0, 0, -1}, .blow = 40});
+  blows.push_back({.label = "back", .dir = {0, 0, 1}, .blow = 40});
+  blows.push_back({.label = "right", .dir = {-1, 0, 0}, .blow = 40});
+  blows.push_back({.label = "left", .dir = {1, 0, 0}, .blow = 40});
+  for (const double v : {7.0, 10.0, 14.0, 20.0}) {
+    landings.push_back({.label = sk::num(v, 0) + " m/s", .fall_mps = v});
+  }
+  jolt_sheet(lab, "blast", "A BLAST BY DISTANCE, REACH 12 M", blasts, rows);
+  jolt_sheet(lab, "blow", "A BLOW OF 40 BY SIDE", blows, rows);
+  jolt_sheet(lab, "landing", "A LANDING BY SPEED", landings, rows);
+  lab.table({"the jolt: how far each knock takes the view",
+             {"knock", "case", "peak-pitch-deg", "peak-roll-deg", "dip-cm"},
+             rows});
 }
 
 void run(gl::Lab& lab) {
@@ -203,15 +301,18 @@ void run(gl::Lab& lab) {
       "The reference shake row: yaw and pitch 0.035 rad, roll 0.05 rad and 0.04 m at full "
       "shake, trauma lost at 1.2 a second, shake = trauma squared, the fastest wave 7 Hz. "
       "frequency is the roll's, from its zero crossings while the trauma is strong.");
+  run_jolt(lab);
 }
 
 const gl::LabSpec kSpec{
     "camera-shake",
     gl::LabKind::scenario,
     "engine",
-    "engine/camera/shake.hpp (trauma, its decay, the waves, the comfort scale)",
+    "engine/camera/shake.hpp (trauma, its decay, the waves, the comfort scale) and jolt.hpp "
+    "(blasts, "
+    "blows, landings)",
     "camera",
-    "What does a blow's trauma do to the picture at each comfort setting and display rate?",
+    "What do a blast, a blow and a landing do to the picture, by size, distance and comfort?",
     {},
     "",
     run,
