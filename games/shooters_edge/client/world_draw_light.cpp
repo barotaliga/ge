@@ -6,7 +6,7 @@
 //
 // ge:summary The room's light at a point for smoke and gas; the living sky; the cloud water mirrors
 // ge:keywords light_at gas_light_at flashes_in_view as_faces_lit lit_living living_light_at
-// ge:keywords smoke-light black-smoke encode_clouds_in_water water-mirror clouds.seen
+// ge:keywords smoke-light black-smoke encode_clouds_in_water water-mirror clouds-in-water
 // ge:skill render shooter
 // ge:test tests/shooters_edge_living_test.cpp
 #include <algorithm>

@@ -18,6 +18,7 @@
 #include "bake/trace.hpp"
 #include "brush/lights.hpp"
 #include "brush/survey.hpp"
+#include "core/libm/libm.hpp"
 
 namespace ge::brush {
 
@@ -417,7 +418,7 @@ bool likely_place(const Map& map, const Faces& f, const Heights& own, const V3& 
   double best = kFarM;
   for (int k = 0; k < 8; ++k) {
     const double turn = k * 0.78539816339744831;
-    const V3 way = {std::cos(turn), 0, std::sin(turn)};
+    const V3 way = {core::libm::cos(turn), 0, core::libm::sin(turn)};
     const bake::Hit h = f.along(light, way, kLikelyAsideM);
     if (!h.hit() || double(h.t) >= best) continue;
     const V3& n = f.normal[h.tri];
