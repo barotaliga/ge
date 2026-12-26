@@ -132,4 +132,13 @@ TEST(a_maps_walls_say_what_is_hung) {
   CHECK(suits_lamps(m));
   face(1, 200);
   CHECK(!suits_lamps(m));
+  // A version 47 map's crypts are stone too, and the snow round a castle is neither.
+  m.textures[1].name = "textures/crypt/wall_01";
+  CHECK(suits_lamps(m));
+  m.version = 47;
+  CHECK(!suits_lamps(m));
+  m.textures.push_back({});
+  m.textures[2].name = "textures/snow_sd/ground";
+  face(2, 900);
+  CHECK(!suits_lamps(m));
 }

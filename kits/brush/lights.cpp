@@ -71,6 +71,40 @@ bool engine_dir(const double q[3], double out[3]) {
   return true;
 }
 
+// A version 47 map's light, as its compile reads it (lights.hpp).
+struct Light47 {
+  double value = 300;
+  bool straight = true;  // falls in a straight line, else by the distance's square
+  double fade = 1;       // straight: how many times as fast
+};
+
+// False for one that lights no wall: a figures' own (`lightJunior`), and one that takes light away.
+bool read_47(const Entity& e, Light47* out) {
+  constexpr int kSquare = 1, kDarkCone = 4, kDark = 8;
+  if (e.get("classname") == "lightJunior") return false;
+  const int flags = int(number(e.get("spawnflags"), 0));
+  if ((flags & (e.get("target").empty() ? kDark : kDarkCone)) != 0) return false;
+  double v = number(e.get("light"), 0);
+  if (v == 0) v = number(e.get("_light"), 0);
+  out->value = v == 0 ? 300 : v;
+  out->straight = (flags & kSquare) == 0;
+  std::string fade = e.get("fade");
+  std::replace(fade.begin(), fade.end(), ',', '.');  // one map writes 0,25
+  if (const double f = number(fade, 1); out->straight && f > 0) out->fade = std::max(f, 0.05);
+  return out->value > 0;
+}
+
+// The cone of a 46 or 47 map's light aimed from `dist` units off: the cosines of its full part and
+// of its edge.
+void cone_46(const Entity& e, double dist, double cosine[2]) {
+  const double wide = std::max(number(e.get("radius"), 64), 1.0) + 16;
+  cosine[0] = libm::cos(libm::atan2(std::max(wide - 32, 0.0), dist));
+  cosine[1] = libm::cos(libm::atan2(wide, dist));
+}
+
+constexpr double kPointScale = 7500;         // a 46 or 47 map's `light` to its strength
+constexpr double kLinearScale = 1.0 / 8000;  // and to its straight light's
+
 }  // namespace
 
 std::vector<LightEntity> light_entities(const Map& map) {
@@ -87,7 +121,11 @@ std::vector<LightEntity> light_entities(const Map& map) {
     if (cls.rfind("light", 0) != 0) continue;
     double o[3];
     if (!vec3(e.get("origin"), o)) continue;
-    const int falloff = int(number(e.get("delay"), kLinear));
+    Light47 as47;
+    const bool is47 = map.version == 47;
+    if (is47 && !read_47(e, &as47)) continue;
+    const int falloff =
+        is47 ? (as47.straight ? kLinear : kInverse2) : int(number(e.get("delay"), kLinear));
     if (falloff == kFloor || !e.get("_surface").empty()) continue;
     LightEntity l;
     l.entity = size_t(&e - map.entities.data());
@@ -95,7 +133,14 @@ std::vector<LightEntity> light_entities(const Map& map) {
     const float f[3] = {float(o[0]), float(o[1]), float(o[2])};
     to_engine(f, l.pos);
     l.value = number(e.get("light"), 300);
-    const double wait = std::max(number(e.get("wait"), 1), 0.1);
+    double wait = std::max(number(e.get("wait"), 1), 0.1);
+    if (is47) {
+      // Straight: from its value to nothing at value / fade. By the square: its value there.
+      wait = as47.fade;
+      l.value = as47.value * kPointScale *
+                (as47.straight ? kLinearScale : 1 / (kMatchUnits * kMatchUnits));
+      l.gain = 1 / (wait * wait);
+    }
     l.reach = l.value / wait * kUnitM;
     if (falloff != kLinear && l.value > 0) {
       // The value at kMatchUnits / wait units, matched there by an inverse square: the strength a
@@ -159,6 +204,11 @@ std::vector<LightEntity> light_entities(const Map& map) {
       for (int k = 0; k < 3; ++k) l.dir[k] = aim[k];
       l.cone_cos[0] = libm::cos(soft / 2 * kDeg);
       l.cone_cos[1] = libm::cos(cone / 2 * kDeg);
+      if (const auto t = named.find(e.get("target")); is47 && t != named.end()) {
+        double d2 = 0;
+        for (size_t k = 0; k < 3; ++k) d2 += (t->second[k] - o[k]) * (t->second[k] - o[k]);
+        cone_46(e, std::max(std::sqrt(d2), 1.0), l.cone_cos);
+      }
     }
     out.push_back(l);
   }
@@ -185,7 +235,8 @@ std::vector<LightEntity> light_entities(const Map& map) {
 bake::Light bake_light_of(const LightEntity& l, double strength) {
   bake::Light b;
   for (int k = 0; k < 3; ++k) b.pos[k] = l.pos[k];
-  const double half = l.value * kUnitM / 2;
+  // Half of where a straight one ends (its `gain`: how a 47 map's `fade` moves that end).
+  const double half = l.value * kUnitM / 2 * (l.match_m > 0 ? 1 : std::sqrt(l.gain));
   // The near limit: within it the light no longer grows as one over the distance's square, so
   // a torch on a wall lights it about as brightly as the classic's straight fall-off does there
   // (half again its brightest) and not a white blot; the strength grows to keep the match at half
@@ -218,14 +269,12 @@ namespace {
 
 // The bake's unit is a lightmap byte of 128; a map unit is kUnitM metres.
 constexpr double kPerByte = 1.0 / 128;
-constexpr double kPointScale = 7500;         // an entity's `light` to its strength
-constexpr double kLinearScale = 1.0 / 8000;  // and to its straight light's
-constexpr double kNearUnits = 16;            // no nearer than this, as the compile holds it
-constexpr double kAreaScale = 0.25;          // a face's strength x area to its light's
-constexpr double kSkyScale = 0.75;           // a lit sky's strength to the open sky's light
-constexpr double kBacksplashShare = 0.05;    // a whole face's light thrown from in front of it
-constexpr double kBacksplashUnits = 23;      // that far out
-constexpr double kReachMax = 64;             // m
+constexpr double kNearUnits = 16;          // no nearer than this, as the compile holds it
+constexpr double kAreaScale = 0.25;        // a face's strength x area to its light's
+constexpr double kSkyScale = 0.75;         // a lit sky's strength to the open sky's light
+constexpr double kBacksplashShare = 0.05;  // a whole face's light thrown from in front of it
+constexpr double kBacksplashUnits = 23;    // that far out
+constexpr double kReachMax = 64;           // m
 
 // How long the arrow `a` is: the square root of its dot with itself.
 double reach_of(const double a[3]) {
@@ -306,6 +355,11 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
     double v = number(e.get("light"), 0);
     if (v == 0) v = number(e.get("_light"), 0);
     if (v == 0) v = 300;
+    Light47 as47;
+    const bool is47 = map.version == 47;
+    if (is47 && !read_47(e, &as47)) continue;
+    if (is47) v = as47.value;
+    const bool straight = is47 ? as47.straight : (int(number(e.get("spawnflags"), 0)) & 1) != 0;
     double colour[3] = {1, 1, 1}, given[3];
     if (vec3(e.get("_color"), given)) {
       const double top = std::max({given[0], given[1], given[2]});
@@ -313,31 +367,33 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
         for (int k = 0; k < 3; ++k) colour[k] = std::max(given[k], 0.0) / top;
     }
     out.entities++;
-    if ((int(number(e.get("spawnflags"), 0)) & 1) != 0) {
+    bake::Light b;
+    if (straight) {
       // Straight: the first game's own fall-off at the compile's scale.
       LightEntity l;
       const float f[3] = {float(o[0]), float(o[1]), float(o[2])};
       to_engine(f, l.pos);
       l.value = v * kPointScale * kLinearScale;
-      l.reach = l.value * kUnitM;
+      l.reach = l.value / as47.fade * kUnitM;
+      l.gain = 1 / (as47.fade * as47.fade);
       const double luma = 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2];
       for (int k = 0; k < 3; ++k) l.colour[k] = luma > 0 ? colour[k] / luma : 1;
-      out.lights.push_back(bake_light_of(l));
-      continue;
+      b = bake_light_of(l);
+      if (!is47) {
+        out.lights.push_back(b);
+        continue;
+      }
+    } else {
+      b = point_46(o, colour, v * kPointScale, kNearUnits);
     }
-    bake::Light b = point_46(o, colour, v * kPointScale, kNearUnits);
     if (const auto t = named.find(e.get("target")); t != named.end()) {
       const double q[3] = {t->second[0] - o[0], t->second[1] - o[1], t->second[2] - o[2]};
       double aim[3];
       const double dist = std::max(reach_of(q), 1.0);
       if (engine_dir(q, aim)) {
-        const double radius = std::max(number(e.get("radius"), 64), 1.0);
-        const double outer = libm::atan2(radius + 16, dist);
-        const double inner = libm::atan2(std::max(radius + 16 - 32, 0.0), dist);
         b.kind = bake::LightKind::spot;
         for (int k = 0; k < 3; ++k) b.dir[k] = aim[k];
-        b.cone_cos[0] = libm::cos(inner);
-        b.cone_cos[1] = libm::cos(outer);
+        cone_46(e, dist, b.cone_cos);
       }
     }
     out.lights.push_back(b);
