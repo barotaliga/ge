@@ -570,6 +570,16 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
     r.files = {};
     return false;
   }
+  // Quake II's capture the flag under everything (`cr_grapple`, `cr_techs`): only what it alone
+  // holds, the hook, the cable and the techs with their sounds, comes from it.
+  if (const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
+      !state.flag_basedir.empty() && q2 != nullptr &&
+      !ge::vfs::add_game(&r.files.vfs, state.flag_basedir, std::string(kFlagFolder), &why,
+                         load_order_of(*q2).layout)) {
+    error = "Classic remix could not open Quake II's capture the flag: " + why;
+    r.files = {};
+    return false;
+  }
   // The further games' files under the other's (`RemixState::more`), each as the other's are laid.
   for (const KnownGame& g : state.more) {
     const ge::classic::content::Profile* p = ge::classic::content::find_profile(g.id);
@@ -616,7 +626,7 @@ std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame
   std::string why;
   if (!open_remix(r, st, played, basedir, game, why, multiplayer)) return why;
   if (!st.on) return st.why;
-  return remix_on_line(st);
+  return remix_on_line(st) + (st.why.empty() ? "" : " " + st.why);
 }
 
 bool remix_monsters(std::string_view text, std::string_view played, std::string_view to,

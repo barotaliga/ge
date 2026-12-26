@@ -118,9 +118,9 @@ Played played_now(const cl::Listen& l) {
   for (const ge::console::Cvar* v : std::as_const(l.server->cvars).sorted())
     if (!v->value.empty()) out.settings[v->name] = v->value;  // set empty is as never set
   for (const auto& name : l.server->models) out.models.emplace_back(name);
-  for (const char* key :
-       {"cr_enabled", "cr_items", "cr_items_look", "cr_player", "cr_physics", "cr_player_collision",
-        "cr_sounds", "cr_monsters", "cr_announcer", "cr_awards", "cr_bots"})
+  for (const char* key : {"cr_enabled", "cr_items", "cr_items_look", "cr_player", "cr_physics",
+                          "cr_player_collision", "cr_sounds", "cr_monsters", "cr_announcer",
+                          "cr_awards", "cr_bots", "cr_grapple", "cr_techs"})
     out.info +=
         std::string(key) + "=" + shooters_edge::server::info_value(l.server->serverinfo, key) + " ";
   return out;
@@ -143,7 +143,9 @@ constexpr Part kParts[] = {{"cr_items", &cl::RemixSettings::items},
                            {"cr_awards", &cl::RemixSettings::awards},
                            {"cr_bots", &cl::RemixSettings::bots},
                            {"cr_hurt", &cl::RemixSettings::hurt},
-                           {"cr_hitsound", &cl::RemixSettings::hitsound}};
+                           {"cr_hitsound", &cl::RemixSettings::hitsound},
+                           {"cr_grapple", &cl::RemixSettings::grapple},
+                           {"cr_techs", &cl::RemixSettings::techs}};
 
 // The same map started again with the remix at `s`, as the window does.
 void next_map(cl::Listen& l, cl::RemixFiles& r, const cl::RemixSettings& s, std::string_view played,
@@ -151,6 +153,7 @@ void next_map(cl::Listen& l, cl::RemixFiles& r, const cl::RemixSettings& s, std:
   r.played = std::string(played);
   r.state.on = s.enabled;
   r.state.other = lent;
+  r.state.flag_basedir = "q2";
   cl::remix_dress(r, s, played);
   cl::wear_lines(l.opt, r, {});
   std::string error;
@@ -197,8 +200,14 @@ void round_trips(cl::Listen& l, std::string_view played) {
         for (const Part& part : kParts)
           if (part.value != stays.value) s.*part.value = lent;
         next_map(l, r, s, played, lent);
+        // Quake II's grapple and techs are named to have them in its other matches too: off is
+        // empty.
         for (const Part& part : kParts)
-          if (part.value != stays.value) s.*part.value = back;
+          if (part.value != stays.value)
+            s.*part.value = part.name == std::string_view("cr_grapple") ||
+                                    part.name == std::string_view("cr_techs")
+                                ? std::string()
+                                : back;
         next_map(l, r, s, played, lent);
         std::string what(played);
         what.append(", ").append(lent).append("'s parts then \"").append(back);

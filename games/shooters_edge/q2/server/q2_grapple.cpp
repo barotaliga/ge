@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_q2_grapple_test.cpp
 #include "shooters_edge/q2/server/q2_grapple.hpp"
 
+#include <utility>
+
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
 
 namespace shooters_edge::server {
@@ -16,13 +18,11 @@ namespace {
 
 constexpr int kHand = int(SqWeapon::grapple);
 constexpr double kStaysUp_s = 1e6;  // it flies until it meets something
-constexpr double kSoftLanding_s = 0.2;
-constexpr sh::Vec3f kCableFrom{16, 16, -8};  // ahead, to the gun's side, and up from his eyes
 
 enum Sample : uint8_t { kThrown, kBites, kDraws, kHangs, kComesBack, kSamples };
-constexpr const char* kHeard[kSamples] = {
-    "weapons/grapple/grfire.wav", "weapons/grapple/grhit.wav", "weapons/grapple/grpull.wav",
-    "weapons/grapple/grhang.wav", "weapons/grapple/grreset.wav"};
+constexpr const char* kHeard[kSamples] = {gc::kQ2HookFiles.thrown, gc::kQ2HookFiles.bites,
+                                          gc::kQ2HookFiles.draws, gc::kQ2HookFiles.hangs,
+                                          gc::kQ2HookFiles.comes_back};
 
 float loudness(const Q2Player& p) { return p.silencer_shots > 0 ? 0.2f : 1.0f; }
 
@@ -39,7 +39,13 @@ Q2Missile* hook_of(Q2Server& s, int slot) {
   return m.live && m.kind == SqShot::grapple && m.owner == slot ? &m : nullptr;
 }
 
-bool bites(const Q2GrappleSeat& g) { return g.hook == Q2Hook::bitten || g.hook == Q2Hook::hanging; }
+bool bites(const Q2GrappleSeat& g) { return gc::q2_hook_holds(g.hook); }
+
+using Axes = gc::ShotAxes<sh::Vec3f>;
+Axes axes_of(const Q2Player& p) {
+  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
+  return {ax.forward, ax.right, ax.up};
+}
 
 void bite(Q2Server& s, Q2Missile& m, const Line& at) {
   Q2GrappleSeat& g = s.players[m.owner].grapple;
@@ -76,10 +82,9 @@ void meet(Q2Server& s, Q2Missile& m, const Line& l) {
 void show_cable(Q2Server& s, int slot, const Q2Missile& m) {
   const Q2Player& p = s.players[slot];
   const sh::Vec3f feet = unpack(p.move.origin);
-  const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-  const sh::Vec3f hand = ax.forward * kCableFrom.x + ax.right * (kCableFrom.y * gun_side(s, slot)) +
-                         sh::Vec3f{0, 0, p.view_height + kCableFrom.z};
-  if (sh::length(m.origin - feet - hand) < kHookNear) return;
+  const sh::Vec3f hand =
+      gc::q2_hook_cable_from(axes_of(p), float(gun_side(s, slot)), float(p.view_height));
+  if (sh::length(m.origin - feet - hand) < gc::kQ2HookNear) return;
   line_effect(s, "te_grapple_cable", feet, m.origin, slot + 1);
   s.out.events.back().offset = hand;
 }
@@ -92,7 +97,7 @@ bool grapple_has(const Q2Server& s, int slot) { return bites(s.players[slot].gra
 
 bool grapple_breaks_fall(const Q2Server& s, int slot) {
   return grapple_has(s, slot) ||
-         s.level_time <= s.players[slot].grapple.let_go_at + kSoftLanding_s + 0.001;
+         s.level_time <= s.players[slot].grapple.let_go_at + gc::kQ2HookSoft_s + 0.001;
 }
 
 void grapple_let_go(Q2Server& s, int slot) {
@@ -121,7 +126,7 @@ void grapple_fire(Q2Server& s, int slot) {
   m->owner = slot;
   m->weapon = kHand;
   m->origin = start;
-  m->velocity = ax.forward * kHookSpeed;
+  m->velocity = ax.forward * gc::kQ2HookSpeed;
   m->damage = row.damage_dm;
   m->dies_at = s.level_time + kStaysUp_s;
   p.grapple = Q2GrappleSeat{.hook = Q2Hook::flying, .missile = int(m - s.missiles)};
@@ -191,14 +196,30 @@ void grapple_pull(Q2Server& s, int slot) {
   if (m == nullptr) return grapple_let_go(s, slot);
   sh::Vec3f way = m->origin - unpack(p.move.origin) - sh::Vec3f{0, 0, p.view_height};
   const float off = sh::normalize(way);
-  if (off < kHookNear && p.grapple.hook == Q2Hook::bitten) {
-    p.grapple.hook = Q2Hook::hanging;
+  const Q2Hook was = std::exchange(p.grapple.hook, gc::q2_hook_drawn(p.grapple.hook, off));
+  if (was != p.grapple.hook) {
     p.move.flags |= gc::kSqNoPrediction;  // he sways where he hangs: no client guesses it
     heard_from(s, slot, kHangs);
   }
-  sh::Vec3f v = way * kHookSpeed;
-  v.z -= static_cast<float>(s.cvars.find("sv_gravity")->number) * p.gravity * 0.1f;
-  pack(p.move.velocity, v);
+  const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number) * p.gravity;
+  pack(p.move.velocity, gc::q2_hook_pull(way, gravity));
+}
+
+bool grapple_command(Q2Server& s, int slot, std::string_view word) {
+  if (word != "hook" && word != "unhook") return false;
+  Q2Player& p = s.players[slot];
+  const ge::console::Cvar* asked = s.cvars.find("sv_grapple");
+  if (!s.hooks || asked->value.empty()) {
+    if (word == "hook") fight_print(s, slot, "There is no grapple in this match.\n", 2);
+    return true;
+  }
+  if (word == "unhook") {
+    if (p.grapple.on_key) grapple_let_go(s, slot);
+  } else if (fightable(s, slot) && p.hand.weapon != kHand) {
+    grapple_fire(s, slot);
+    p.grapple.on_key = p.grapple.hook != Q2Hook::none;
+  }
+  return true;
 }
 
 }  // namespace shooters_edge::server

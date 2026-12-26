@@ -184,11 +184,11 @@ void fight_death_drops(Q2Server& s, int slot) {
   Toss out[6];
   int n = 0;
   if (r.item != nullptr && r.ammo != SqAmmo::none && p.body.ammo[static_cast<int>(r.ammo)] > 0)
-    out[n++] = {0, sq_item(r.item, s.opt.pack), 0};
+    out[n++] = {0, sq_item(r.item, s.things), 0};
   const auto on = [&](const char* name) { return s.cvars.find(name)->on(); };
   const auto timed = [&](bool wanted, double until, const char* item) {
     if (wanted && until > s.level_time + 1)
-      out[n++] = {until - s.level_time, sq_item(item, s.opt.pack), 0};
+      out[n++] = {until - s.level_time, sq_item(item, s.things), 0};
   };
   for (const SqPower& pw : sq_powers())
     timed((pw.drop_dmflag != 0 && fight_dmflag(s, pw.drop_dmflag)) ||
@@ -318,7 +318,7 @@ void fight_touch_drops(Q2Server& s, int slot) {
 Q2Drop* fight_toss(Q2Server& s, int slot, int item) { return toss(s, slot, item, 0); }
 
 Q2Drop* fight_drop_at(Q2Server& s, sh::Vec3f at, const std::string& classname) {
-  const int item = sq_item(classname, s.opt.pack);
+  const int item = sq_item(classname, s.things);
   if (item < 0) return nullptr;
   for (Q2Drop& d : s.drops) {
     if (d.live) continue;

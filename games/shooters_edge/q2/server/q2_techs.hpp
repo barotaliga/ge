@@ -1,15 +1,9 @@
-// THE TECHS of capture the flag on our Quake II server: four lasting powers, one of each on the
-// map and one to a player, who keeps his until he throws it down or falls.
-//
-//   Disruptor Shield   half the harm that got past his armour
-//   Power Amplifier    twice the harm he does
-//   Time Accel         his weapons work twice as fast
-//   AutoDoc            his health and the armour he wears grow back, to 150 each
+// THE TECHS on our Quake II server: capture the flag's four lasting powers, or any match's
+// (`sv_techs q2`), one of each on the map and one to a player, who keeps his until he throws it
+// down or falls. What each does is every game's (q2/defs/q2_tech_rules.hpp).
 //
 // A tech lies as a dropped item (`Q2Server::drops`), so what draws, moves and saves one does it for
-// these too. `techs_frame` keeps the set whole: one that nobody holds and that lies nowhere (the
-// level just started, or its minute on the floor is over) is thrown up from a deathmatch start
-// picked at random. `dmflags` 524288 plays without them.
+// these too. `techs_frame` keeps the set whole. `dmflags` 524288 plays without them.
 //
 // ge:summary Quake II's four techs: placed, taken, thrown down, and what each does for its owner
 // ge:keywords q2-techs techs disruptor-shield power-amplifier time-accel autodoc item_tech1
@@ -21,14 +15,15 @@
 #include <cstdint>
 #include <span>
 
+#include "shooters_edge/q2/defs/q2_tech_rules.hpp"
+
 namespace shooters_edge::server {
 
 struct Q2Drop;
 struct Q2Server;
 
-// In the order of the item rows' `amount`, from 1.
-enum class Q2Tech : uint8_t { none, shield, amplifier, accel, autodoc };
-inline constexpr int kQ2Techs = 4;
+using ge::classic::kQ2Techs;
+using ge::classic::Q2Tech;  // the item rows' `amount`
 
 // What the rules keep of a player's tech (`Q2Player::tech`), beside the item he holds. Level
 // times, s.
@@ -38,7 +33,7 @@ struct Q2TechSeat {
   double heals_at = 0;    // the AutoDoc's next dose
 };
 
-bool techs_on(const Q2Server& s);
+bool techs_on(const Q2Server& s);  // whether the set is laid out
 bool tech_item(int item);
 Q2Tech tech_of(const Q2Server& s, int slot);
 int tech_item_of(const Q2Server& s, int slot);  // its item row, -1 none

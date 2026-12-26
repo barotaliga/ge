@@ -85,6 +85,8 @@ constexpr Choice kRemixSounds[] = {{"OWN", ""},
                                    {"WOLFENSTEIN", "rtcw"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
 constexpr Choice kRemixVoice[] = {{"OWN", ""}, {"QUAKE III ARENA", "q3"}};
+// The grapple and the techs: Quake II's capture the flag alone has them.
+constexpr Choice kRemixFlag[] = {{"OWN", ""}, {"QUAKE II", "q2"}};
 
 // The menu, page by page. A row's `needs` dims it while the console knows no such name.
 constexpr Entry kEntries[] = {
@@ -545,6 +547,25 @@ constexpr Entry kEntries[] = {
      .needs = "cr_items",
      .target = Target::client,
      .choices = kRemixItems},
+    {.page = "remix",
+     .id = "cr_grapple",
+     .text = "GRAPPLE",
+     .kind = ItemKind::choice,
+     .hint =
+         "A hook on a cable that draws you to what it bites, on a key of its own, from the next "
+         "map. Needs Quake II's capture the flag.",
+     .needs = "cr_grapple",
+     .target = Target::client,
+     .choices = kRemixFlag},
+    {.page = "remix",
+     .id = "cr_techs",
+     .text = "TECHS",
+     .kind = ItemKind::choice,
+     .hint = "Four lasting powers lie on the map, one to a player, from the next map. Needs Quake "
+             "II's capture the flag.",
+     .needs = "cr_techs",
+     .target = Target::client,
+     .choices = kRemixFlag},
     {.page = "remix",
      .id = "cr_monsters",
      .text = "MONSTERS",

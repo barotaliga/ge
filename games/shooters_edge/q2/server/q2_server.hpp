@@ -780,6 +780,11 @@ struct Q2Server : RulesCommon {
   // Quake's weapons fired whole (classic remix's `cr_items q1`, the `sv_wear q1` the rules wear,
   // q2_quake_arms.hpp): Quake's eight held in place of these rules' own. Read as a map starts.
   SqArsenal worn_arms = SqArsenal::own;
+  // Whether there is a hook to throw and a set of techs about: capture the flag's, or classic
+  // remix's in any match (`sv_grapple`, `sv_techs`); and the pack whose items and weapons are
+  // counted and drawn, `opt.pack` or capture the flag's for them. Read as a map starts.
+  bool hooks = false, techs = false;
+  gc::Q2Pack things = gc::Q2Pack::base;
   bool worn_ours = false;  // our own things in the game's places (`sv_wear se`, q2_own_arms.hpp)
   // Another game's lent things in the game's places (q2_lent_arms.hpp), null none; and the fire of
   // a lent flamethrower. Read as a map starts.

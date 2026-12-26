@@ -31,7 +31,8 @@ namespace shooters_edge::server::rules::arena {
 #define SE_ARENA_FIELDS(X) \
   X(map, kTypeString)      \
   X(mangle, kTypeVector)   \
-  X(count, kTypeFloat)
+  X(count, kTypeFloat)     \
+  X(items2, kTypeFloat)
 
 // THE ARENA'S OWN FUNCTIONS by name (the C++ `main_hook` is the program's `main`).
 #define SE_ARENA_FUNCTIONS(X)                         \
