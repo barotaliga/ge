@@ -771,6 +771,12 @@ void shut_unstarted(WayThrough& w, const sb::NavGraph& g, const ge::shooterbots:
           const sb::NavLink& l = g.links[static_cast<size_t>(li)];
           const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
           if (l.mover == c.door || !way_link_in_box(n.origin, to, lo, hi, true)) continue;
+          // (Through its box, clear of its shape or over it a step at a time: bunk1's sagging
+          // bridge.)
+          if (std::ranges::any_of(w.clear_of, [&](const WayThrough::Crossing& x) {
+                return x.link == li && x.door == c.door;
+              }))
+            continue;
           // (Straight off its side stays open: he swims pressed flat against it, his node inside.
           // Not past its corner: hangar2's channel, squeezed by and never back.)
           if (way_link_in_box((n.origin + to) * 0.5f, to, lo, hi, false)) {

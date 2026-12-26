@@ -101,6 +101,19 @@ TEST(he_stays_behind_it_for_as_long_as_that_monsters_fire_lasts) {
   CHECK(!h.cover(12.8, cmd));
 }
 
+TEST(a_post_the_fight_gets_nowhere_from_is_left) {
+  Hall h(true);
+  sh::MoveCmd cmd;
+  CHECK(h.cover(10, cmd));
+  h.f->nowhere_foe = h.foe;
+  h.f->nowhere_s = 11;
+  CHECK(h.cover(20, cmd));
+  h.f->nowhere_s = 13;  // neither has hurt the other for so long: the route has the feet
+  CHECK(!h.cover(21, cmd));
+  h.f->nowhere_foe = h.foe + 1;  // that was another's
+  CHECK(h.cover(22, cmd));
+}
+
 TEST(with_the_axe_alone_he_goes_on_where_his_way_leads) {
   Hall h(true);
   h.f->range_fall = true;

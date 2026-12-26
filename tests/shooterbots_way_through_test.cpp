@@ -134,6 +134,39 @@ TEST(a_plan_holds_while_a_train_bears_him_across) {
   CHECK(!sb::way_ride_replans({}, false, 5));  // up a ladder
 }
 
+TEST(the_clocks_stop_while_he_waits_for_a_train_and_not_for_ever) {
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover train;
+  train.ent = 9;
+  train.model = &kModel;
+  train.stops = {{0, 0, 0}, {192, 0, 0}};
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].links = 1;
+  sb::NavLink onto;
+  onto.to = 1;
+  onto.mover = 9;
+  g.links = {onto};
+  g.movers = {train};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::wait;
+  const auto stood = [&](double seconds) {  // how far the step's clock was put on
+    sb::WayThrough w;
+    w.step_since = 100;
+    for (int i = 0; i <= static_cast<int>(seconds); i++) sb::way_waits_ride(w, p, {}, 100 + i);
+    return w.step_since - 100;
+  };
+  CHECK(stood(20) == 20);
+  CHECK(stood(200) == sb::kWayRideWait_s);
+  g.movers[0].calls.resize(1);  // a lift he has to call
+  CHECK(stood(20) == 0);
+  g.movers[0].calls.clear();
+  p.mode = sb::PilotMode::walk;
+  CHECK(stood(20) == 0);
+}
+
 TEST(a_chase_runs_on_through_a_short_break_and_not_through_another_monster_or_a_long_one) {
   CHECK(sb::way_prey_run(10, 7, 7, 10.5) == 0.5);  // chased last plan
   CHECK(sb::way_prey_run(10, 7, 7, 11.5) == 1.5);  // an explore between: still the same spell

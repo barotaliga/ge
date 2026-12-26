@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <set>
@@ -107,11 +108,14 @@ std::string q2_gear_text(const sv::SqBody& body, gc::Q2Pack pack) {
 namespace {
 
 // A level change's map string ("eou1_.cin+*bunk1$start"): the map it enters ("" none: a picture
-// or a film alone), and whether it begins a new unit.
-std::string change_target(const std::string& text, bool& new_unit) {
+// or a film alone), whether it begins a new unit and the start it names there.
+std::string change_target(const std::string& text, bool& new_unit, std::string* place = nullptr) {
   std::string part = text;
   if (const size_t plus = part.rfind('+'); plus != std::string::npos) part = part.substr(plus + 1);
-  if (const size_t d = part.find('$'); d != std::string::npos) part = part.substr(0, d);
+  if (const size_t d = part.find('$'); d != std::string::npos) {
+    if (place != nullptr) *place = part.substr(d + 1);
+    part = part.substr(0, d);
+  }
   new_unit = !part.empty() && part[0] == '*';
   if (new_unit) part = part.substr(1);
   const size_t dot = part.rfind('.');
@@ -120,6 +124,19 @@ std::string change_target(const std::string& text, bool& new_unit) {
     if (ext == ".cin" || ext == ".pcx") return "";
   }
   return part;
+}
+
+// A map's entities; false when it does not load or read.
+bool map_entities(sv::MapLoader load, void* ctx, const std::string& name,
+                  std::vector<ge::brush::Entity>& ents) {
+  sv::MapSpec map;
+  std::string error;
+  if (!load(ctx, name, map, error)) return false;
+  if (map.brushes != nullptr) {
+    ents = map.brushes->entities;
+    return true;
+  }
+  return ge::brush::parse_entities(map.entities, &ents, &error);
 }
 
 }  // namespace
@@ -137,16 +154,9 @@ std::vector<std::string> q2_campaign_order(sv::MapLoader load, void* ctx,
     }
     const std::string name = unit.front();
     unit.pop_front();
-    sv::MapSpec map;
-    std::string error;
-    if (!load(ctx, name, map, error)) continue;
-    order.push_back(name);
     std::vector<ge::brush::Entity> ents;
-    if (map.brushes != nullptr) {
-      ents = map.brushes->entities;
-    } else if (!ge::brush::parse_entities(map.entities, &ents, &error)) {
-      continue;
-    }
+    if (!map_entities(load, ctx, name, ents)) continue;
+    order.push_back(name);
     for (const ge::brush::Entity& e : ents) {
       if (e.get("classname") != "target_changelevel") continue;
       bool new_unit = false;
@@ -156,6 +166,22 @@ std::vector<std::string> q2_campaign_order(sv::MapLoader load, void* ctx,
     }
   }
   return order;
+}
+
+std::vector<Q2ComingIn> q2_coming_in(sv::MapLoader load, void* ctx, const std::string& from,
+                                     const std::string& to) {
+  std::vector<Q2ComingIn> out;
+  std::vector<ge::brush::Entity> ents;
+  if (!map_entities(load, ctx, from, ents)) return out;
+  for (const ge::brush::Entity& e : ents) {
+    if (e.get("classname") != "target_changelevel") continue;
+    Q2ComingIn in;
+    bool new_unit = false;
+    if (change_target(e.get("map"), new_unit, &in.place) != to) continue;
+    std::sscanf(std::string(e.get("origin")).c_str(), "%f %f %f", &in.at.x, &in.at.y, &in.at.z);
+    out.push_back(std::move(in));
+  }
+  return out;
 }
 
 }  // namespace shooters_edge::bots

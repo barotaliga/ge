@@ -235,16 +235,12 @@ void map_frame(Q2Server& s) {
   if (s.tenth) targets_frame(s);  // the specials step with the 10 Hz world
 }
 
-namespace {
-
-// How far a brush trigger's field reaches past its brush, units: its bounds are kept a unit wide,
-// and both it and whoever comes by are linked a unit wider again, so a player pressed flat against
-// a case with a trigger let into it sets it off (strike's receptacle for the airstrike marker, a
-// thirty-second of a unit out of his reach before). One of Quake's teleporters is as its own.
 float field_past(const Q2Entity& e) {
   constexpr float kPast = 3;
   return e.trigger && e.modelindex > 0 && class_of(e) != kQuakeTeleporter ? kPast : 0;
 }
+
+namespace {
 
 bool in_trigger(const Q2Entity& e, sh::Vec3f lo, sh::Vec3f hi) {
   const float r = field_past(e);

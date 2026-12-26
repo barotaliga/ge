@@ -7,6 +7,7 @@
 // ge:keywords mark_dead_pits dead-pit no-way-out pit fall trap harm brink campaign
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_dead_pits_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -86,6 +87,15 @@ int64_t mark_dead_pits(const NavGraph& g, const std::vector<uint8_t>& trap,
     if (!dead) continue;
     for (const int32_t p : all) pit[static_cast<size_t>(p)] = 1;
   }
+  // Whether a fall from `from` down to `to` passes a thing to touch, all of it well under his feet
+  // (a lid over the hole is not).
+  const auto passes = [&](const Vec3f& from, const Vec3f& to) {
+    return std::any_of(use.begin(), use.end(), [&](const NavBox& b) {
+      return b.maxs.z <= from.z + kPlayerMins.z - kUsable && b.maxs.z > to.z &&
+             to.x + kPlayerMaxs.x > b.mins.x && to.x + kPlayerMins.x < b.maxs.x &&
+             to.y + kPlayerMaxs.y > b.mins.y && to.y + kPlayerMins.y < b.maxs.y;
+    });
+  };
   // Only what falls alone lead to: a floor walked or climbed onto is an end of the map's own, and
   // so is all that floor leads on to.
   all.clear();
@@ -98,7 +108,14 @@ int64_t mark_dead_pits(const NavGraph& g, const std::vector<uint8_t>& trap,
           g.links[static_cast<size_t>(a.first_link) + static_cast<size_t>(k)].to);
       if (pit[to] == 0) continue;
       if (a.origin.z - g.nodes[to].origin.z >= kDeepFall) {
-        fallen[to] = 1;
+        // One whose fall passes something that touches him is no pit but the way there (base2's
+        // exit, hung half way down the shaft under its two hatches).
+        if (passes(a.origin, g.nodes[to].origin)) {
+          pit[to] = 2;
+          all.push_back(static_cast<int32_t>(to));
+        } else {
+          fallen[to] = 1;
+        }
       } else if (harm[n] == 0) {
         pit[to] = 2;
         all.push_back(static_cast<int32_t>(to));

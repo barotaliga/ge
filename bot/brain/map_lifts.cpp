@@ -9,6 +9,7 @@
 // ge:summary The map nav's falls down a touch-called plat's shaft, cut; a conveyor belt's cars told
 // ge:keywords map_lifts cut_lift_falls plat shaft fall by_touch lift e4m8 belt_car conveyor-belt
 // ge:keywords tag_sunk_falls sinking-pillar jail4 cut_held_rides held_down e3m4
+// ge:keywords cut_car_walls lift-car railing mine3
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
@@ -21,6 +22,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/pilot_movers.hpp"
+#include "shooter/world.hpp"
 
 namespace ge::shooterbots {
 
@@ -82,6 +84,40 @@ int64_t cut_held_rides(NavGraph& g, std::span<const NavMover> movers) {
     return std::ranges::any_of(movers,
                                [&](const NavMover& m) { return m.held_down && m.ent == l.mover; });
   });
+}
+
+int64_t cut_car_walls(NavGraph& g, std::span<const LiftCar> cars, std::vector<uint8_t>& walled) {
+  walled.assign(g.nodes.size(), 0);
+  constexpr float kStep = 18;   // his feet lifted by a step
+  constexpr float kUnder = 48;  // the car's floor at most this far under his middle
+  // His box in from its sides by a quarter: against a rail he stands clear of it, over it not.
+  const Vec3f lo{-12, -12, -24 + kStep}, hi{12, 12, 32};
+  int64_t cut = 0;
+  for (const LiftCar& car : cars) {
+    const auto meets = [&](Vec3f from, Vec3f to) {
+      const ge::shooter::HullTrace tr = ge::shooter::solid_box_trace(car.solid, from, lo, hi, to);
+      return tr.startsolid || tr.allsolid || tr.fraction < 1;
+    };
+    const auto rides = [&](const NavNode& n) {
+      return n.mover == car.ent && !meets(n.origin, n.origin) &&
+             meets(n.origin, n.origin - Vec3f{0, 0, kUnder});
+    };
+    if (std::ranges::none_of(g.nodes, rides)) continue;
+    for (size_t n = 0; n < g.nodes.size(); n++)
+      if (g.nodes[n].mover == car.ent && meets(g.nodes[n].origin, g.nodes[n].origin)) walled[n] = 1;
+    cut += cut_links(g, [&](const NavNode& n, const NavLink& l) {
+      const NavNode& to = g.nodes[static_cast<size_t>(l.to)];
+      if (l.kind != NavKind::walk ||
+          (l.mover != car.ent && n.mover != car.ent && to.mover != car.ent))
+        return false;
+      const float top = std::max(n.origin.z, to.origin.z);
+      const Vec3f b{to.origin.x, to.origin.y, top};
+      // From a node that is in its wall itself he may still leave.
+      const Vec3f a{n.origin.x, n.origin.y, top};
+      return meets(b, b) || (!meets(a, a) && meets(a, b));
+    });
+  }
+  return cut;
 }
 
 int64_t tag_sunk_falls(NavGraph& g, std::span<const NavMover> movers) {

@@ -898,8 +898,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (!down && me.z >= B.z - kLadderOver && !s.onground && t - p.best_s > kLadderHangs_s &&
           length(s.velocity) < kSlow)
         p.ladder_past = true;
+      // One left sideways: let go of over the floor beside it, and that floor reached in the fall.
+      if (l.leave_z != 0)
+        p.ladder_past =
+            me.z >= B.z - kLadderOver && (p.ladder_past || s.onground || me.z >= l.leave_z);
       const bool over = down ? (s.onground || s.waterlevel >= 2) && me.z <= B.z + kLadderFootNear
-                             : me.z >= B.z - kLadderOver && !p.ladder_past;
+                             : me.z >= B.z - kLadderOver && p.ladder_past == (l.leave_z != 0);
       w.yaw = unwrap(over ? yaw_at(me, B) : l.face, p.yaw);
       w.pitch = over ? 0.f : down ? kLadderPitch : -kLadderPitch;
       w.forward = 1;
@@ -1220,6 +1224,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       replanned = true;
       replan(p, s);
       because = "fell off the way: plan again from down here";
+    } else if (borne_past(p, s, l, a, b) && plan_from(p, s) != a) {
+      replanned = true;
+      replan(p, s);
+      because = "borne past the stop he steps off at: plan again from this one";
     } else if (transfer_hop(p, s, l, a, b, msec, w)) {
       because = "the far platform stands beside him: hop across";
     } else if ((wet_wait || mover_in_way(p, s, l, a, b)) && p.mode != PilotMode::air) {
@@ -1332,7 +1340,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
             if (go >= best) continue;
             // Never clear of it off an edge (e3m4's rim, stepped off into the well each time the
             // train came by).
-            if (crush == nullptr && s.onground && !floor_all_along(s, sides[i] * go)) continue;
+            if (crush == nullptr && s.onground && !floor_all_along(s, sides[i] * go, kClearDrop))
+              continue;
             const HullTrace tr = player_trace(*s.world, s.origin, s.origin + sides[i] * go);
             if (!tr.startsolid && tr.fraction >= 1) {
               best = go;
@@ -1342,6 +1351,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         }
         w.yaw = unwrap(heading(away.x, away.y), p.yaw);
         w.forward = 0.5f;
+        if (crush == nullptr) clear_on_floor(p, s, away, w);
         if (crush != nullptr) {
           // Coming down on him: run out at once whatever way he faces, the view held (turned
           // first, the keys still forward ran him on into it, facing the plat he had waited
@@ -1681,7 +1691,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         p.mode = PilotMode::walk;
       // (`board_free`) Onto a moving platform standing at its stop (no mover in the way): the walk
       // the move proved, crack and all, is left to the keys.
-      if (p.set.board_free && boards_platform(g, l, a, b)) p.brink_free = true;
+      if (p.set.board_free && (boards_platform(g, l, a, b) || leaves_platform(p, s, l, a, b)))
+        p.brink_free = true;
       // The harm itself, where the nav kept the only way off (`nav_close_harm`): waded. The same
       // for a proved walk through slime at the ankles, from a step before it on: the guard held him
       // a step short of the one link that goes in (e4m5's lift in a slime pool: eight minutes).
@@ -1707,9 +1718,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       p.ledge = eased < 1 && p.set.fall_walk > 0;
       if (p.ledge && s.onground) p.ledge_s = p.clock_s;
       if (p.ledge)  // its corners turned at, not cut
-        // (Where a ride goes to is no corner of the way: mine4's lift ends 736 off across its pit.)
-        target = corner_target(
-            s, B, l2 != nullptr && l2->kind != NavKind::ride ? node(g, after_next).origin : B);
+        // (Where a ride or a jump goes to is no corner of the way: mine4's lift ends 736 off across
+        // its pit; hangar2's jump off a ferry, walked at from the middle of it, over its side.)
+        target = corner_target(s, B,
+                               l2 != nullptr && l2->kind != NavKind::ride && !leaps(l2->kind)
+                                   ? node(g, after_next).origin
+                                   : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
       // At the lip of a way down past harm he looks where he comes down: with the view kept off the
@@ -1876,6 +1890,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const NavLink* pl = link_of(g, p.route[q], p.route[q + 1]);
     platform_ahead = pl != nullptr && pl->stop >= 0;
   }
+  if (wait_off_lip(p, s, w)) because = "waiting at a lip: stopped, and back from it";
   hold_rim(p, s, dt, w);
   if (lifted_off_his_way(p, s, dt)) {
     w.forward = w.side = 0;
