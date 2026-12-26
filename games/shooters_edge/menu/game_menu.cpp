@@ -356,30 +356,21 @@ void GameMenu::show_demos() {
 }
 
 void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
-  if (in.up || in.down || in.left || in.right) cue(ui::MenuCue::move);
-  switch (demos_.input(in)) {
-    case DemosAction::into:
-      cue(ui::MenuCue::enter);
-      return;
-    case DemosAction::out:
-      cue(ui::MenuCue::back);
-      return;
-    case DemosAction::pick_folder:
-      cue(ui::MenuCue::enter);
-      demo_folder_ask_ = true;
-      return;
-    case DemosAction::leave:
-      cue(ui::MenuCue::back);
-      in_demos_ = false;
-      refresh_main(host);
-      return;
-    case DemosAction::play:
-      demo_ask_ = demos_.chosen();
-      if (con_ != nullptr) con_->print("demos: " + demo_ask_ + ": " + demos_.facts());
-      hide();
-      return;
-    case DemosAction::none:
-      return;
+  const bool steps = in.up || in.down || in.left || in.right;
+  if (steps) cue(ui::MenuCue::move);
+  const DemosAction did = demos_.input(in);
+  if (did == DemosAction::into || did == DemosAction::pick_folder) cue(ui::MenuCue::enter);
+  if (did == DemosAction::out || did == DemosAction::leave) cue(ui::MenuCue::back);
+
+  demo_folder_ask_ = demo_folder_ask_ || did == DemosAction::pick_folder;
+  if (did == DemosAction::play) {
+    demo_ask_ = demos_.chosen();
+    if (con_ != nullptr) con_->print("demos: " + demo_ask_ + ": " + demos_.facts());
+    hide();
+  }
+  if (did == DemosAction::leave) {
+    in_demos_ = false;
+    refresh_main(host);
   }
 }
 

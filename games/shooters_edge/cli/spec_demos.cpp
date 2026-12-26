@@ -4,7 +4,8 @@
 // ge:summary Shooter's Edge's player CLI's demos commands: play, pack, convert, split, export,
 // ge:summary merge
 // ge:keywords secli demos demos-play demos-pack demos-unpack ged replay-v2 demos-split demos-merge
-// ge:keywords demos-show scoreboard geds demo-series demos-timeline demos-convert demos-export map-pack
+// ge:keywords demos-show scoreboard geds demo-series demos-timeline demos-convert demos-export
+// ge:keywords map-pack
 // ge:skill shooter agent-interface
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"

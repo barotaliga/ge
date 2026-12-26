@@ -17,7 +17,7 @@
 // and read on a thread that gives way to the game, and the page lists them by name until then.
 //
 // ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
-// ge:keywords demo-library demo index scan recordings folders DemoLibrary show_game packed facts
+// ge:keywords demo-library demo index scan recordings folders demo_library show_game packed facts
 // ge:keywords recording_of read_recording demo_folders pause
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_library_test.cpp

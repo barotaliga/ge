@@ -138,9 +138,11 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   if (board_up()) {
-    // The game's own board while it holds them all: the ones past its last line would be lost.
-    const auto held = board()->teamplay ? 12u : 14u;
-    if (art.pages != nullptr && art.pages->board != nullptr && board()->rows.size() <= held) {
+    // The game's own board while it holds every player: those past its last line would be lost.
+    const int held = board()->teamplay ? 12 : 14;
+    const auto played =
+        std::ranges::count_if(board()->rows, [](const ScoreRow& r) { return !r.spectator; });
+    if (art.pages != nullptr && art.pages->board != nullptr && played <= held) {
       list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)},
                 ui::hex(0x000000, 0.75f));
       (board()->teamplay ? draw_team_scoreboard : draw_scoreboard)(list, art, width, height,
