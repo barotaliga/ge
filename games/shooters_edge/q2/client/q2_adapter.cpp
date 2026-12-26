@@ -174,7 +174,6 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
   if (!out.menu.glyphs.empty() && out.menu.find("m_main_game") != nullptr) {
     out.menu.game = "q2";
     out.menu.screen = 240;
-    out.menu.game_rows = {.name = 32, .ease = 12, .edition = 2};  // its own plate a game
   }
   shooters_edge::menu::cut_plate_letters(&out.menu, plates);
   return out;

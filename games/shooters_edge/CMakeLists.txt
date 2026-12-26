@@ -434,12 +434,6 @@ target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net g
                                             ge_classic ge_morph ge_overview
                                             ge_assets ge_play shooters_edge_hud)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_menu)
-# SELECT GAME's pictures of the games' names, by content profile (menu/games_page.cpp).
-include(${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake)
-foreach(name classic q2 q3)
-  ge_embed_binary(shooters_edge_menu se_game_name_${name}
-                  ${CMAKE_CURRENT_SOURCE_DIR}/menu/art/${name}.png)
-endforeach()
 
 # Its app half (app/): the picture's game side over the engine's passes and the brush world's
 # renderer: the effects (trails, bursts, dynamic lights, the screen's blend) and the looks. It

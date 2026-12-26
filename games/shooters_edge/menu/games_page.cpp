@@ -1,29 +1,18 @@
-// The SELECT GAME page: the names' pictures, the keys, the rows in both looks (games_page.hpp).
+// The SELECT GAME page: its two lists, the keys, the rows in both looks (games_page.hpp).
 //
-// ge:summary The SELECT GAME page: name pictures decoded once, keys, modern and classic rows
-// ge:keywords menu select-game games-page name-picture embedded png cards classic
+// ge:summary The SELECT GAME page: the games' list, a game's own list, keys, both looks' rows
+// ge:keywords menu select-game games-page submenu lines scroll cards classic
 // ge:skill ui
-// ge:test tests/shooters_edge_menu_test.cpp
+// ge:test tests/shooters_edge_menu_games_page_test.cpp
 #include "shooters_edge/menu/games_page.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <map>
-#include <optional>
-#include <span>
 
-#include "assets/image.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/classic_pages.hpp"
 #include "ui/font.hpp"
-
-// The names' pictures, compiled in (CMakeLists.txt: ge_embed_binary).
-extern const unsigned char se_game_name_classic[];
-extern const std::size_t se_game_name_classic_size;
-extern const unsigned char se_game_name_q2[];
-extern const std::size_t se_game_name_q2_size;
-extern const unsigned char se_game_name_q3[];
-extern const std::size_t se_game_name_q3_size;
 
 namespace shooters_edge::menu {
 
@@ -32,21 +21,21 @@ namespace {
 namespace ui = ge::ui;
 
 constexpr std::string_view kTitle = "SELECT GAME";
-constexpr std::string_view kAdd = "ADD GAME";
 // The games are named on this page, so it says once whose they are (docs/shooters-edge.md § The
 // games' names).
 constexpr std::string_view kNotTheirs = "Shooter's Edge is not made or endorsed by id Software.";
 constexpr std::string_view kNotTheirsShort = "Not made or endorsed by id Software.";
 
-ui::Image decoded(const unsigned char* bytes, std::size_t size) {
-  ui::Image img;
-  const std::optional<ge::assets::Image> png =
-      ge::assets::decode_png(std::span<const uint8_t>(bytes, size));
-  if (!png) return img;
-  img.width = png->width;
-  img.height = png->height;
-  img.rgba = png->rgba;
-  return img;
+// The classic page's rows: their step, and the foot they stop above (two lines of a note at 172).
+constexpr float kClassicStep = 12, kClassicFoot = 172;
+constexpr int kClassicFits = static_cast<int>((kClassicFoot - 4 - kListTop) / kClassicStep);
+
+std::string cased(std::string_view s, bool capitals) {
+  std::string out(s);
+  for (char& c : out)
+    if (capitals ? c >= 'a' && c <= 'z' : c >= 'A' && c <= 'Z')
+      c = static_cast<char>(capitals ? c - 'a' + 'A' : c - 'A' + 'a');
+  return out;
 }
 
 std::string fit(const ui::Font& font, std::string_view text, float size, float width) {
@@ -55,57 +44,107 @@ std::string fit(const ui::Font& font, std::string_view text, float size, float w
   return std::string(text.substr(0, m)) + "...";
 }
 
-// A row's tone: the game playing in colour, the one remixed in half, the rest grey.
-Tone tone_of(const GameRow& g) {
-  return g.playing ? Tone::full : g.remixed ? Tone::half : Tone::grey;
-}
-
-// `img` drawn `h` px tall at (x, y), its width kept in proportion, times `tint`; returns that
-// width.
-float picture(ui::DrawList& list, const ui::Image& img, float x, float y, float h,
-              float opacity = 1, ui::Color tint = {1, 1, 1, 1}) {
-  if (img.empty()) return 0;
-  const float w = h * static_cast<float>(img.width) / static_cast<float>(img.height);
-  ui::Box b;
-  b.fill = ui::solid(tint);
-  b.rect = {x, y, w, h};
-  b.image = &img;
-  b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
-  b.feather = 0;
-  b.opacity = opacity;
-  list.box(b);
-  return w;
+std::string game_name(const std::string& id) {
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(id);
+  return p != nullptr ? std::string(p->what) : id;
 }
 
 }  // namespace
 
-const ui::Image& game_name_picture(std::string_view id) {
-  static const std::map<std::string_view, ui::Image> kNames = {
-      {"q1", decoded(se_game_name_classic, se_game_name_classic_size)},
-      {"q2", decoded(se_game_name_q2, se_game_name_q2_size)},
-      {"q3", decoded(se_game_name_q3, se_game_name_q3_size)}};
-  static const ui::Image kNone;
-  const auto it = kNames.find(id);
-  return it == kNames.end() ? kNone : it->second;
+std::vector<GameLine> GamesPage::lines() const {
+  std::vector<GameLine> out;
+  for (size_t i = 0; i < rows_.size(); i++) {
+    const GameRow& g = rows_[i];
+    const int row = static_cast<int>(i);
+    if (!game_.empty()) {
+      if (g.id != game_) continue;
+      if (g.pack.empty())
+        out.push_back({.text = "Original " + game_name(g.id),
+                       .brief = "Original game",
+                       .playing = g.playing,
+                       .row = row});
+      else
+        out.push_back({.text = g.pack_name, .playing = g.playing, .row = row});
+      continue;
+    }
+    if (!g.pack.empty()) {  // on its game's own list; the game counts as playing with it
+      if (g.playing && !out.empty()) out.back().playing = true;
+      continue;
+    }
+    GameLine l{.text = game_name(g.id), .playing = g.playing, .remixed = g.remixed, .row = row};
+    if (!g.edition.empty()) {
+      l.brief = l.text;
+      l.text += " (" + cased(g.edition, false) + ")";
+    }
+    out.push_back(std::move(l));
+  }
+  if (game_.empty()) out.push_back({.text = "Add game"});
+  return out;
+}
+
+int GamesPage::line_playing() const {
+  const std::vector<GameLine> all = lines();
+  const auto at = std::ranges::find_if(all, [](const GameLine& l) { return l.playing; });
+  return at == all.end() ? 0 : static_cast<int>(at - all.begin());
+}
+
+void GamesPage::show_list(std::string game, int focus) {
+  game_ = std::move(game);
+  selected_ = focus;
+  first_ = 0;
+  cells_.clear();  // the last list's boxes
 }
 
 void GamesPage::open() {
   if (lister_) rows_ = lister_();
-  selected_ = 0;
-  for (size_t i = 0; i < rows_.size(); i++)
-    if (rows_[i].playing) selected_ = static_cast<int>(i);
+  show_list({}, 0);
+  selected_ = line_playing();
+}
+
+void GamesPage::open_playing() {
+  open();
+  const auto at = std::ranges::find_if(rows_, [](const GameRow& g) { return g.playing; });
+  if (at == rows_.end()) return;
+  show_list(at->id, 0);
+  selected_ = line_playing();
+}
+
+int GamesPage::first_line(int fits) {
+  const int n = static_cast<int>(lines().size());
+  if (selected_ < first_) first_ = selected_;
+  if (selected_ >= first_ + fits) first_ = selected_ - fits + 1;
+  first_ = std::clamp(first_, 0, std::max(0, n - fits));
+  return first_;
+}
+
+std::string GamesPage::range_words(int first, int fits) const {
+  const int n = static_cast<int>(lines().size());
+  if (n <= fits) return {};
+  return std::to_string(first + 1) + "-" + std::to_string(std::min(n, first + fits)) + " of " +
+         std::to_string(n);
 }
 
 int GamesPage::hit(float x, float y) const {
   for (size_t i = 0; i < cells_.size(); i++)
-    if (cells_[i].contains(x, y)) return static_cast<int>(i);
+    if (cells_[i].w > 0 && cells_[i].contains(x, y)) return static_cast<int>(i);
   return -1;
 }
 
 GamesAction GamesPage::input(const ui::MenuInput& in) {
-  if (in.back) return GamesAction::leave;
-  if (in.up) selected_ = (selected_ + count() - 1) % count();
-  if (in.down) selected_ = (selected_ + 1) % count();
+  const std::vector<GameLine> all = lines();
+  const int n = static_cast<int>(all.size());
+  if (in.back) {
+    if (game_.empty()) return GamesAction::leave;
+    const std::string from = game_;
+    show_list({}, 0);
+    const std::vector<GameLine> games = lines();
+    for (size_t i = 0; i < games.size(); i++)
+      if (games[i].row >= 0 && rows_[static_cast<size_t>(games[i].row)].id == from)
+        selected_ = static_cast<int>(i);
+    return GamesAction::out;
+  }
+  if (in.up) selected_ = (selected_ + n - 1) % n;
+  if (in.down) selected_ = (selected_ + 1) % n;
   bool pick = in.accept;
   if (in.pointer_moved || in.click) {
     const int at = hit(in.pointer_x, in.pointer_y);
@@ -118,18 +157,21 @@ GamesAction GamesPage::input(const ui::MenuInput& in) {
   }
   if (!pick) return GamesAction::none;
   note_.clear();
-  if (selected_ >= static_cast<int>(rows_.size())) {
-    chosen_ = {};
-    return GamesAction::browse;
+  const GameLine& line = all[static_cast<size_t>(selected_)];
+  chosen_ = line.row < 0 ? GameRow{} : rows_[static_cast<size_t>(line.row)];
+  if (chosen_.install.empty()) return GamesAction::browse;
+  if (game_.empty()) {
+    show_list(chosen_.id, 0);
+    selected_ = line_playing();
+    return GamesAction::into;
   }
-  chosen_ = rows_[static_cast<size_t>(selected_)];
-  if (chosen_.playing) return GamesAction::leave;
-  return chosen_.install.empty() ? GamesAction::browse : GamesAction::open;
+  return chosen_.playing ? GamesAction::leave : GamesAction::open;
 }
 
 void GamesPage::draw(ui::DrawList& list, int width, int height, const ui::MenuStyle& style) {
   problems_.clear();
-  cells_.clear();
+  const std::vector<GameLine> all = lines();
+  cells_.assign(all.size(), {});
   const float w = static_cast<float>(width), h = static_cast<float>(height);
   const float s = std::min(w, h) / 720.0f;
   const bool portrait = h > w;
@@ -144,73 +186,37 @@ void GamesPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float title_base = margin + title;
   list.text(bold, title, margin, title_base, kTitle, style.text, ui::Align::left, style.tracking);
 
-  // A card a game: its name's picture (the game playing in the accent's colour, the one remixed
-  // half way to it, the rest grey), its edition under it. Each row's height at its ease and at
-  // its tightest: when the games and their packs at ease run into the foot, every row gives up
-  // the same share of its slack, so two games with all their packs end above it on a 720-line
-  // screen.
+  // A card a row, as many as end above the foot's two lines.
   const float foot_base = h - margin * 0.6f;
   const float top = title_base + line * 1.4f, bottom = foot_base - line * 2.3f;
-  const auto kind = [&](int i) {
-    const bool game = i < static_cast<int>(rows_.size());
-    return !game ? 2 : rows_[static_cast<size_t>(i)].pack.empty() ? 0 : 1;  // game, pack, add
-  };
-  const auto tall = [&](int k, float share) {
-    const float ease = k == 0 ? std::max(108 * s, word * 4.8f) : std::max(word * 2.6f, 52 * s);
-    const float tight = k == 0 ? word * 3.4f : word * 2.0f;
-    return tight + (ease - tight) * share;
-  };
-  const auto gap = [&](float share) { return (4 + 6 * share) * s; };
-  float at_ease = 0, at_tightest = 0;
-  for (int i = 0; i < count(); i++) {
-    at_ease += tall(kind(i), 1) + gap(1);
-    at_tightest += tall(kind(i), 0) + gap(0);
-  }
-  const float room = bottom - top;
-  const float share = at_ease <= room       ? 1.0f
-                      : at_tightest >= room ? 0.0f
-                                            : (room - at_tightest) / (at_ease - at_tightest);
-  float y = top;
-  for (int i = 0; i < count(); i++) {
-    const bool game = i < static_cast<int>(rows_.size());
-    const bool pack = game && !rows_[static_cast<size_t>(i)].pack.empty();
-    const float ch = tall(kind(i), share);
-    const ui::Rect cell{margin, y, inner, ch};
-    cells_.push_back(cell);
+  const float tall = std::max(word * 2.6f, 52 * s), gap = 10 * s;
+  const int fits = std::max(1, static_cast<int>((bottom - top + gap) / (tall + gap)));
+  const int first = first_line(fits);
+  const int last = std::min(static_cast<int>(all.size()), first + fits);
+  const float pad = 22 * s, size = word * 1.1f;
+  for (int i = first; i < last; i++) {
+    const GameLine& l = all[static_cast<size_t>(i)];
+    const ui::Rect cell{margin, top + (tall + gap) * static_cast<float>(i - first), inner, tall};
+    cells_[static_cast<size_t>(i)] = cell;
     const bool on = i == selected_;
     list.rect(cell, on ? style.accent : style.slab, style.radius * s);
-    const float pad = 22 * s;
-    y += ch + gap(share);
-    if (!game) {
-      list.text(bold, word * 1.1f, cell.x + pad, cell.y + ch * 0.5f + word * 0.4f, kAdd,
-                on ? style.text_focus : style.text, ui::Align::left, style.tracking);
-      continue;
-    }
-    const GameRow& g = rows_[static_cast<size_t>(i)];
-    if (pack) {  // a mission pack: its title, set in under its game's card
-      list.text(bold, word * 1.1f, cell.x + pad * 2, cell.y + ch * 0.5f + word * 0.4f, g.pack_name,
-                on          ? style.text_focus
-                : g.playing ? style.accent_hi
-                            : style.text,
-                ui::Align::left, style.tracking);
-      continue;
-    }
-    // The name in the card's upper part, the edition's line in its lower: both inside the card
-    // at any height between its tightest and its ease.
-    const ui::Image& name = game_name_picture(g.id);
-    const ui::Color grey{0.62f, 0.62f, 0.62f, 1};
-    const ui::Color c = style.accent_hi;
-    const ui::Color tint =
-        g.playing   ? c
-        : g.remixed ? ui::Color{(c.r + grey.r) / 2, (c.g + grey.g) / 2, (c.b + grey.b) / 2, 1}
-                    : grey;
-    const float ny = cell.y + ch * 0.16f, name_h = ch * 0.44f;
-    const float nw = picture(list, name, cell.x + pad, ny, name_h, 1, tint);
-    if (nw <= 0) list.text(bold, title, cell.x + pad, ny + title, g.id, tint);
-    if (!g.edition.empty())
-      list.text(small, word, cell.x + pad, cell.y + ch * 0.86f, g.edition,
-                on ? style.text_focus : style.text_dim);
+    const ui::Color lit = style.accent_hi, plain = style.text;
+    const ui::Color half{(lit.r + plain.r) / 2, (lit.g + plain.g) / 2, (lit.b + plain.b) / 2, 1};
+    std::string text = cased(l.text, true);
+    const auto wide = [&] {
+      return bold.advance(text, size) + style.tracking * static_cast<float>(text.size());
+    };
+    if (wide() > inner - 2 * pad && !l.brief.empty()) text = cased(l.brief, true);
+    list.text(bold, size, cell.x + pad, cell.y + tall * 0.5f + word * 0.4f,
+              fit(bold, text, size, inner - 2 * pad),
+              on          ? style.text_focus
+              : l.playing ? lit
+              : l.remixed ? half
+                          : plain,
+              ui::Align::left, style.tracking);
   }
+  if (const std::string range = range_words(first, fits); !range.empty())
+    list.text(small, word, margin + inner, title_base, range, style.text_dim, ui::Align::right);
 
   // The foot: why the last folder did not load, over whose the games are.
   list.text(small, word, margin, foot_base, fit(small, kNotTheirs, word, w - 2 * margin),
@@ -218,82 +224,42 @@ void GamesPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   if (!note_.empty())
     list.text(small, word, margin, foot_base - line * 1.3f, fit(small, note_, word, w - 2 * margin),
               style.accent_hi);
-  if (y > bottom + gap(share) + 0.5f)
-    problems_.push_back("the games run into the foot at " + std::to_string(width) + "x" +
-                        std::to_string(height));
+  if (top + tall > bottom + 0.5f)
+    problems_.push_back("no row of SELECT GAME fits above its foot at " + std::to_string(width) +
+                        "x" + std::to_string(height));
 }
 
 void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int width, int height,
                              double t) {
   problems_.clear();
-  cells_.clear();
+  const std::vector<GameLine> all = lines();
+  cells_.assign(all.size(), {});
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
-  classic_list_frame(pen, "games", "games", "SELECT GAME");
+  classic_list_frame(pen, "games", "games", kTitle);
+  // The rows in the set the game's menus write theirs in, the one playing in the other, one
+  // remixed fainter in that.
   const float x = kListLeft + 8;
-  // A game: its name's picture as tall as the set's rows say (`ClassicArt::game_rows`), in
-  // colour for the game playing, half for the one remixed, grey for the rest; its edition in the
-  // glyphs under it. Then ADD GAME in the big glyphs.
-  const float name_h = art.game_rows.name;
-  const float edition = art.game_rows.edition;  // the edition's line under the name
-  // Each row's step at its ease and at its tightest (the glyphs 8 px tall touching): when the
-  // games and their packs at ease run into the foot, every step gives up the same share of its
-  // slack, so two games with all their packs still end above it.
-  const auto kind = [&](int i) {
-    const bool game = i < static_cast<int>(rows_.size());
-    return !game ? 2 : rows_[static_cast<size_t>(i)].pack.empty() ? 0 : 1;  // game, pack, add
-  };
-  const auto step = [&](int k, float share) {
-    const float ease = k == 0 ? name_h + art.game_rows.ease + 8 : k == 1 ? 16.0f : 12.0f;
-    const float tight = k == 0 ? name_h + edition + 8 : 10.0f;
-    return tight + (ease - tight) * share;
-  };
-  const float room = (note_.empty() ? 180.0f : 172.0f) - 2 - kListTop;
-  float at_ease = 0, at_tightest = 0;
-  for (int i = 0; i < count(); i++) {
-    at_ease += step(kind(i), 1);
-    at_tightest += step(kind(i), 0);
+  const auto chars = static_cast<size_t>((kListRight - x) / art.glyph_width);
+  const int first = first_line(kClassicFits);
+  const int last = std::min(static_cast<int>(all.size()), first + kClassicFits);
+  for (int i = first; i < last; i++) {
+    const GameLine& g = all[static_cast<size_t>(i)];
+    const float y = kListTop + kClassicStep * static_cast<float>(i - first);
+    cells_[static_cast<size_t>(i)] =
+        pen.at(kListLeft, y - (kClassicStep - 8) / 2, kListRight - kListLeft, kClassicStep);
+    if (i == selected_) classic_cursor(pen, y, t);
+    const std::string& text = g.text.size() > chars && !g.brief.empty() ? g.brief : g.text;
+    pen.text(fit_chars(glyph_safe(text), chars), x, y, rows_alt(art) != (g.playing || g.remixed),
+             g.remixed && !g.playing ? 0.7f : 1.0f);
   }
-  const float share = at_ease <= room       ? 1.0f
-                      : at_tightest >= room ? 0.0f
-                                            : (room - at_tightest) / (at_ease - at_tightest);
-  if (at_tightest > room)
-    problems_.push_back("the games run into the foot on the classic page (" +
-                        std::to_string(count()) + " rows)");
-  float y = kListTop;
-  for (int i = 0; i < count(); i++) {
-    const bool game = i < static_cast<int>(rows_.size());
-    const bool pack = game && !rows_[static_cast<size_t>(i)].pack.empty();
-    const float tall = step(kind(i), share);
-    cells_.push_back(pen.at(kListLeft, y, kListRight - kListLeft, tall));
-    if (i == selected_) classic_cursor(pen, game && !pack ? y + name_h / 2 - 4 : y, t);
-    if (!game) {
-      pen.text("Add game", x, y, true);
-      break;
-    }
-    const GameRow& g = rows_[static_cast<size_t>(i)];
-    if (pack) {  // a mission pack: its title in the glyphs, set in under its game
-      pen.text(glyph_safe(g.pack_name), x + 16, y, g.playing);
-      y += tall;
-      continue;
-    }
-    // The name cut from the menu strips' own carved letters where they were measured, else its
-    // picture.
-    const ui::Image& name = game_name_picture(g.id);
-    const ui::Rect r = pen.at(x, y, 0, 20);
-    const Tone tone = tone_of(g);
-    const float shade = tone == Tone::full ? 1.0f : tone == Tone::half ? 0.8f : 0.62f;
-    if (!carve_word(pen, "game-" + g.id, x + 4, y, i == selected_, tone) &&
-        picture(list, name, r.x, r.y, r.h, 1, {shade, shade, shade, 1}) <= 0)
-      pen.text(g.id, x, y + 6, false);
-    // The edition under the name, clear of the Q's tail (row 23 of the carved line).
-    if (!g.edition.empty()) pen.text(glyph_safe(g.edition), x, y + name_h + edition, false);
-    y += tall;
-  }
+  if (const std::string range = range_words(first, kClassicFits); !range.empty())
+    pen.text(range, kListRight - art.glyph_width * static_cast<float>(range.size()),
+             kClassicFoot - 10, true);
   // Why the last folder did not load (two lines at most), else whose the games are.
   const auto foot_chars = static_cast<size_t>((kListRight - kFootLeft) / art.glyph_width);
-  two_rows(pen, note_, kFootLeft, 172, foot_chars, false);
-  if (note_.size() <= foot_chars) pen.text(kNotTheirsShort, kFootLeft, 180, true);
+  two_rows(pen, note_, kFootLeft, kClassicFoot, foot_chars, false);
+  if (note_.size() <= foot_chars) pen.text(kNotTheirsShort, kFootLeft, kClassicFoot + 8, true);
 }
 
 }  // namespace shooters_edge::menu
