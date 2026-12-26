@@ -134,7 +134,8 @@ TEST(the_fire_fades_through_every_colour_with_no_jump) {
   // Seen at 60 pictures a second the fire never loses a quarter of its light from one to the next
   // once its flash is over, so it is a fade; on a clock four times faster it was two pictures.
   const r::Blast b = ground_blast(0, 0, 3);
-  for (double t = 0.15; t < 0.6; t += 1.0 / 60) {
+  for (int frame = 9; frame < 36; ++frame) {
+    const double t = frame / 60.0;
     const double now = r::flash_at(b, t).candela, next = r::flash_at(b, t + 1.0 / 60).candela;
     CHECK(next < now && next > 0.75 * now);
   }
