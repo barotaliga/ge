@@ -105,7 +105,6 @@ struct WorldDraw {
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
-  bool tint_over = false;    // this frame draws `tinted_2d` in the 2D's place
   bool sky_rows = false;     // its game keeps a table of its maps' skies (ClientModule::sky_rows)
   bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
@@ -228,7 +227,8 @@ struct WorldDraw {
   TeleView tele;  // the view through a teleporter (r_teleports_view)
   gr::FrameHistory history;
   gr::Post post[2];
-  // The 2D with the software renderers' whole-screen tint over it, kept for its room.
+  // The 2D with the software renderers' whole-screen tint over it, drawn in the 2D's place; empty
+  // in a frame with none.
   ge::ui::DrawList tinted_2d;
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
   // once on the read's thread.

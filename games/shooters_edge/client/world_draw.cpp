@@ -1007,12 +1007,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // the tint goes over the 2D, and the picture under it is left plain. (Not on an HDR output,
     // whose 2D is laid in light: the view alone is tinted there.)
     static constexpr double kPlain[4] = {0, 0, 0, 0};
-    f.tint_over = p == 0 && f.picture->software() && overlay.size() > 0 && g_hdr_white <= 0;
-    if (f.tint_over) {
+    bool over = p == 0 && f.picture->software() && overlay.size() > 0 && g_hdr_white <= 0;
+    if (over) {
       f.tinted_2d = overlay;
-      f.tint_over = tint_whole_screen(f.tinted_2d, tints.flat, int(f.out_w), int(f.out_h));
+      over = tint_whole_screen(f.tinted_2d, tints.flat, int(f.out_w), int(f.out_h));
     }
-    gr::set_post_blend(d, f.post[p], f.tint_over ? kPlain : tints.flat);
+    if (!over) f.tinted_2d.begin(int(f.out_w), int(f.out_h));
+    gr::set_post_blend(d, f.post[p], over ? kPlain : tints.flat);
     gr::set_post_edge_blend(d, f.post[p], tints.edge, f.picture->damage_frac);
   }
   // The sharpen after the upscale or the smoothing (r_scale_sharpen), off with neither.
@@ -1277,7 +1278,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const bool xray = f.xray.mode != 0 && f.xray.triangles > 0;
     if (ui) {
       f.ui.hdr_white = static_cast<float>(g_hdr_white);
-      gr::prepare_ui(d, f.ui, f.tint_over ? f.tinted_2d : overlay, f.out_w, f.out_h);
+      gr::prepare_ui(d, f.ui, f.tinted_2d.size() > 0 ? f.tinted_2d : overlay, f.out_w, f.out_h);
     }
     const bool tris = f.tris.count >= 2;  // r_showtris: over the picture, under the 2D
     gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target,
