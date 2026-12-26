@@ -374,7 +374,7 @@ Heights own_heights(const Map& map, const Faces& f, std::span<const LightEntity>
     if (way[1] < -0.9) put(ceilings, at(mid, way, 0.2));
   }
   const auto share = [](std::vector<double>& row, double of) {
-    const auto k = std::ptrdiff_t(of * double(row.size() - 1) + 0.5);
+    const auto k = std::ptrdiff_t(std::floor(of * double(row.size() - 1) + 0.5));
     std::nth_element(row.begin(), row.begin() + k, row.end());
     return row[size_t(k)];
   };

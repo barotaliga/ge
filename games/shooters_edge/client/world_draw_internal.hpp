@@ -208,7 +208,6 @@ struct WorldDraw {
   std::string metalfx_why = "its pass did not build";
   gr::Sky skypass;
   gr::CloudPass clouds;
-  bool clouds_in_water = false;  // the water's mirror holds a cloud (encode_clouds_in_water)
   gr::Bloom bloom;
   // The scene kept a frame for the faces' reflections (r_reflections), and the last frame's camera
   // its march steps through.
@@ -332,8 +331,9 @@ struct WorldDraw {
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
-  bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
-  bool from_above = false;  // the level seen from above (the live map's fly-down)
+  bool own_sky = false;          // the view's sky as the caller dressed it (the title's)
+  bool from_above = false;       // the level seen from above (the live map's fly-down)
+  bool clouds_in_water = false;  // the water's mirror holds a cloud (encode_clouds_in_water)
   // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
   // are made for it (else the temporal FSR resolve stands in); the log was told it is missing or
   // failed.
