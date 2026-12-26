@@ -8,8 +8,9 @@
 // game data. With `--game=<folder>` (holding `baseq2` and `ctf`) it is played on `--map` by the
 // window's listen server and drawn over the player's view as the window draws it: PRIVATE pictures.
 //
-// ge:summary Lab: Quake II's capture the flag: the menu, a carrier, the scoreboard, techs, the grapple
-// ge:keywords lab se-q2-ctf q2-ctf capture-the-flag flag carrier scoreboard team-menu q2-techs grapple
+// ge:summary Lab: Quake II capture the flag: menu, carrier, scoreboard, techs, grapple
+// ge:keywords lab se-q2-ctf q2-ctf capture-the-flag flag carrier scoreboard team-menu
+// ge:keywords q2-techs grapple
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_q2_ctf_test.cpp
 #include <cmath>
