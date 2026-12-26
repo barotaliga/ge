@@ -55,7 +55,7 @@ bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error
     const size_t piece = std::min<size_t>(kToldEvery, out->size() - at);
     in.read(reinterpret_cast<char*>(out->data() + at), std::streamsize(piece));
     at += piece;
-    if (told) told(at);
+    if (told && at < out->size()) told(at);
   }
   if (!in) {
     *error = "could not read all of " + p.string() + "; the disc or drive may be failing";

@@ -70,7 +70,7 @@ std::error_code put_file(const fs::path& to, std::span<const uint8_t> bytes,
           bytes.subspan(at, std::min<size_t>(kToldEvery, bytes.size() - at));
       file.write(reinterpret_cast<const char*>(piece.data()), std::streamsize(piece.size()));
       at += piece.size();
-      if (told) told(at);
+      if (told && at < bytes.size()) told(at);
     }
     file.close();
     if (!file) {

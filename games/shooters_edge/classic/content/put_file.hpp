@@ -18,7 +18,8 @@
 
 namespace ge::classic::content {
 
-// Told how many of a file's bytes are through, every kToldEvery of them, for a progress bar.
+// Told how many of a file's bytes are through, every kToldEvery of them while
+// there are more to come, for a progress bar.
 using BytesTold = std::function<void(uint64_t)>;
 inline constexpr uint64_t kToldEvery = uint64_t(4) << 20;
 

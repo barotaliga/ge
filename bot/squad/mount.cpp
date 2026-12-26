@@ -20,17 +20,19 @@ const cl::SearchPath* mounted(Mount& m, const std::string& gamedir) {
     std::string why;
     m.files = {};
     const cl::Profile& row = m.content != nullptr ? *m.content : cl::q1_profile();
-    m.open = cl::open_game_dir(m.basedir, gamedir, m.files, why, row);
+    constexpr bool kMultiplayer = true;  // a bot joins a multiplayer server: that program's packs
+    m.open = cl::open_game_dir(m.basedir, gamedir, m.files, why, row, kMultiplayer);
     // A server's game folder the player does not have (a match mod's): the multiplayer client's
     // folder every such server shares (where downloaded maps go) over the base game's, else the
     // base game's alone.
     if (!m.open && !row.multiplayer_dir.empty()) {
       m.files = {};
-      m.open = cl::open_game_dir(m.basedir, std::string(row.multiplayer_dir), m.files, why, row);
+      m.open = cl::open_game_dir(m.basedir, std::string(row.multiplayer_dir), m.files, why, row,
+                                 kMultiplayer);
     }
     if (!m.open) {
       m.files = {};
-      m.open = cl::open_game_dir(m.basedir, "", m.files, why, row);
+      m.open = cl::open_game_dir(m.basedir, "", m.files, why, row, kMultiplayer);
     }
     m.gamedir = gamedir;
   }

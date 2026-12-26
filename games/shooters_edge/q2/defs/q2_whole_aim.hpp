@@ -3,7 +3,7 @@
 // up to a degree nearer due east and nearer level than the crosshair. Bolts, rockets and the rail
 // go straight. A host of the shared shots (q2_shots.hpp) hands these axes out as its `turned`.
 //
-// ge:summary The axes of an aim cut to whole degrees, as Quake II cuts a bullet's, pellet's, grenade's
+// ge:summary The axes of an aim cut to whole degrees, as Quake II cuts a bullet's, a pellet's
 // ge:keywords q2_whole_axes whole-degrees aim bullets pellets grenade off-crosshair turned aimfix
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q2_shots_test.cpp

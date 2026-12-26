@@ -215,7 +215,7 @@ TEST(import_tells_the_share_of_a_large_pack_as_its_bytes_go) {
     CHECK_MSG(content::import_game((src / from).string(), data.string(), &r, &error, opts), error);
     std::ifstream in(data / "q1/id1/pak0.pak", std::ios::binary);
     CHECK(std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {}) == large);
-    CHECK_MSG(told.size() >= 7 && told.back() == 1.0, std::to_string(told.size()));
+    CHECK_MSG(told.size() == 6 && told.back() == 1.0, std::to_string(told.size()));
     for (size_t i = 1; i < told.size(); i++) CHECK(told[i] >= told[i - 1] && told[i] <= 1);
   }
 }

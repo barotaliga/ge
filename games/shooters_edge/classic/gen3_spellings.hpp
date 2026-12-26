@@ -8,7 +8,8 @@
 // ge:keywords gen3 spellings synonym config-names cl_freelook s_volume com_maxfps cg_fov r_gamma
 // ge:keywords cg_drawgun cg_thirdperson vstr key-spelling joy1 aux1 hex-key-name
 // ge:keywords cg_viewsize viewsize bind_gen3_view_size com_introplayed
-// ge:keywords cl_freezedemo logfile +button1 +button4 numbered-buttons held-button take_gen3_buttons
+// ge:keywords cl_freezedemo logfile numbered-buttons button1 button4 held-button
+// ge:keywords take_gen3_buttons add_gen3_buttons
 // ge:skill classic console
 // ge:test tests/classic_gen3_spellings_test.cpp
 #pragma once

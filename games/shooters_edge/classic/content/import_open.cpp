@@ -117,7 +117,7 @@ bool read_disc_file(const vfs::Disc& disc, const vfs::DiscFile& f, std::vector<u
     run.size = static_cast<uint32_t>(std::min<uint64_t>(kToldEvery, f.size - out->size()));
     if (!disc.read_file(run, &piece, error)) return false;
     out->insert(out->end(), piece.begin(), piece.end());
-    if (told) told(out->size());
+    if (told && out->size() < f.size) told(out->size());
   }
   return true;
 }
