@@ -122,8 +122,9 @@ leaves no chips round it, tiling stays, the colour shrinks back.
 - A faint mark one texel wide against a strong grain (a nail in a plank, the joint of two boards) can
   be taken for grain and fade.
 - Crowded machinery (gauges, keys and lamps a texel or two wide, side by side) comes out soft in the
-  middle, and a small square may bow: the reader has seen too little of it. That needs motifs in the
-  painter and a new run, not another rule.
+  middle. The reader has trained on such walls (`painter/electronics.cpp`), which straightened frames,
+  bars and crosses but not the crowd: where parts a texel wide touch, the source does not say which is
+  which, and the reader gives their mean.
 - It costs time: a texture of 256 x 256 grown 4 times takes about 7 seconds of one core and 280 MB,
   one of 64 x 64 under a second. The time goes with the texels, nearly all of it in the reader. It is
   work for a cache made once, not for a map's load.
