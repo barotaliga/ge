@@ -524,7 +524,7 @@ TEST(every_classic_game_installed_lends_the_others_its_maps_and_parts) {
   cl::RemixFiles r;
   for (const auto& [name, value] : cl::own_server_remix(r))
     CHECK_MSG(value.empty() || value == "0" || name == "cr_expansions", name);
-  CHECK(cl::own_server_remix(r).size() == 5);
+  CHECK(cl::own_server_remix(r).size() == 7);
 #if SE_BUILT_Q3
   // Ours need no other game, and a mod's rules or an off switch are the caller's to weigh.
   r.ours = pf::own_remix("q3");
@@ -540,8 +540,8 @@ TEST(every_classic_game_installed_lends_the_others_its_maps_and_parts) {
   CHECK(set[0] == std::make_pair(std::string("sv_wear"), std::string("q1")));
   CHECK(set[1] == std::make_pair(std::string("sv_physics"), std::string("q1")));
   CHECK(set[2] == std::make_pair(std::string("sv_body"), std::string("q1")));
-  CHECK(set[3] == std::make_pair(std::string("cr_enabled"), std::string("1")));
-  CHECK(set[5] == std::make_pair(std::string("fs_basedir_q1"), std::string("/games/one")));
+  CHECK(set[5] == std::make_pair(std::string("cr_enabled"), std::string("1")));
+  CHECK(set[7] == std::make_pair(std::string("fs_basedir_q1"), std::string("/games/one")));
   r.mod_rules = true;  // a mod's own rules keep their weapons
   CHECK(cl::own_server_remix(r)[0].second.empty());
 #endif

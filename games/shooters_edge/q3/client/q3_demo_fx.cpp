@@ -5,6 +5,7 @@
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_demo_fx_test.cpp
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -302,6 +303,19 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       m.fuse_at = fuse_end(shot.origin, shot.angles, false);
     }
     fx.missiles.push_back(m);
+  }
+  // Quake II's grapple (classic remix): its cable, told anew each frame.
+  for (const Q3SceneLine& line : scene.lines) {
+    if (!line.cable) continue;
+    Effect cable;
+    cable.kind = EffectKind::named_trail;
+    cable.name = kHookCable;
+    cable.entity = line.owner + 1;
+    cable.at = line.from;
+    cable.end = line.to;
+    for (const Q3SceneFigure& fig : scene.figures)
+      if (fig.client == line.owner) cable.way = line.from - fig.origin;
+    fx.effects.push_back(cable);
   }
   if (fx.game_bolts.size() > 256) fx.game_bolts.clear();
   // Each missile's stretch since it was last seen (none the frame it is first seen, or when the

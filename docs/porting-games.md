@@ -697,11 +697,13 @@ the skill's lessons before the first edit.
 - Things the players carry and the map holds that only one game has (Quake II's grapple and techs:
   `cr_grapple`, `cr_techs`) are that game's rules as small functions over a host's calls in its
   `defs/` (`q2/defs/q2_hook.hpp`, `q2_tech_rules.hpp`), run by its own server and by each server the
-  remix lends them to (Quake's: `q1/server/rules_common_flag.cpp`). The server lines `sv_grapple` and
+  remix lends them to (Quake's: `q1/server/rules_common_flag.cpp`; Quake III Arena's:
+  `q3/server/q3_flag_things.hpp`). The server lines `sv_grapple` and
   `sv_techs` switch them from the next map, `flag_things_of` says which played games' rules have
   them, their files are read from Quake II's `ctf` folder, the cable is one effect every window
   draws (`client/hook_cable.hpp`), and the tech carried shows in a place the played game's own bar
-  has for such a thing (Quake's four runes).
+  has for such a thing (Quake's four runes; the right-hand side, under the item held for use, in
+  Quake III Arena).
 - A part only one game has (Quake III Arena's announcer and its awards: `cr_announcer`,
   `cr_awards`) is that game's rules as data and small functions in its `defs/`
   (`games/shooters_edge/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the

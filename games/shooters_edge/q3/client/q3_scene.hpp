@@ -164,6 +164,7 @@ struct Q3SceneShot {
   ge::shooter::Vec3f launch{};    // units a second: the way it left, kept while it arcs
   bool resting = false;           // it lies where it stopped
   int32_t team = 0;               // a mine's: the side of whoever laid it
+  int32_t model = 0;  // Quake II's hook (classic remix): its numbered model, on its own cable
 };
 
 // A beam the server places (a laser): a straight line from `from` to `to`.
@@ -234,6 +235,7 @@ struct Q3SceneLine {
   ge::shooter::Vec3f from{};
   ge::shooter::Vec3f to{};
   bool struck = false;  // told as cut short by what it met: a lent bolt, whose rules traced it
+  bool cable = false;   // the hook's line is Quake II's cable, the shared effects' to draw
   bool fire = false;    // a lent flamethrower's stream in the lightning gun's place, not a bolt
 };
 

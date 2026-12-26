@@ -25,6 +25,24 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return "
                    "to Castle Wolfenstein's; se: Shooter's Edge's own, in the slots they have a "
                    "weapon for"});
+  c.add({.name = "sv_grapple",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose grapple the players have, a hook on a cable that draws them to what it "
+                 "bites, thrown by the key of +hook whatever weapon is up, from the next map "
+                 "(classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": the game's own, which lies only where a map puts it (the default); q2: "
+                   "Quake II's in every match",
+         .related = "sv_techs sv_wear"});
+  c.add({.name = "sv_techs",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose techs lie on the map, four lasting powers of which a player carries one, "
+                 "from the next map (classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": none (the default); q2: Quake II's in every match but the ladder's",
+         .related = "sv_grapple sv_wear"});
   c.add({.name = "sv_physics",
          .fallback = "",
          .flags = con::kServer,

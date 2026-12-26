@@ -118,6 +118,7 @@ enum class Q3Touch : uint8_t {
   obelisk,       // a harvest's base: cubes brought in
   mine_trigger,  // the room a mine watches
   portal,        // a portal's way in
+  tech,          // one of Quake II's techs (classic remix)
   count
 };
 
@@ -206,7 +207,8 @@ struct Q3Ent {
   const ge::shooter::HitRules* hits = nullptr;
   // Another game's grenade: how it comes off a wall (null: the game's own, by its flags).
   const ge::classic::Q3OtherBounce* other_bounce = nullptr;
-  int32_t knock = -1;  // a missile's own hit pushes by these points (below 0: its damage)
+  bool lent_hook = false;  // Quake II's hook thrown from a key (classic remix, q3_flag_things.hpp)
+  int32_t knock = -1;      // a missile's own hit pushes by these points (below 0: its damage)
   // Quake II's BFG ball: its lasers next strike at this level time (0: not a ball), and it
   // bursts on all its owner and it can both see.
   int32_t lasers_at = 0;

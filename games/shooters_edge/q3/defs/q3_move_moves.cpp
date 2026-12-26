@@ -213,7 +213,8 @@ void ladder_move(Q3Step& s) {
   q3_carry(s, sh::CollideMedium::rungs, false);
 }
 
-// The grapple's pull: toward the hook, 16 short of it along the view, at 800 (slower within 100).
+// The grapple's pull: toward the hook, 16 short of it along the view, at 800, or at
+// the speed the player state names for another game's hook (slower within 100).
 void grapple_move(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
   Vec3f v = s.forward * -16.0f;
@@ -224,7 +225,8 @@ void grapple_move(Q3Step& s) {
   if (vlen <= 100)
     vel = vel * (10 * vlen);
   else
-    vel = vel * 800.0f;
+    vel = vel * (ps.stats[kQ3StatHookSpeed] > 0 ? static_cast<float>(ps.stats[kQ3StatHookSpeed])
+                                                : 800.0f);
   q3_put(ps.velocity, vel);
   s.ground_plane = false;
 }

@@ -29,6 +29,7 @@
 
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace shooters_edge::server {
@@ -239,12 +240,13 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
                   (mate && !own && !g.set.friendly_fire && !wide) || q3_mine_spares(g, target, hit),
       .worn = g.set.worn_items,
   };
-  const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
+  gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
   // The caller's direction comes back at unit length (scaled once, as the push was), unless the
   // player was noclipping: nothing reaches one, and the direction is left as it came.
   if (hit.dir && !c.noclip) sh::normalize(*hit.dir);
   if (hurt.suit) q3_add_event(g, target, gc::kQ3EvPowerupBattleSuit, 0);
   if (!hurt.landed) return 0;
+  hurt.take = q3_tech_lets_through(g, target, hurt.take);
   if (g.set.debug_damage) {
     // The time, whom it struck, the health before, what it takes and what the armour kept.
     q3_print(g, std::to_string(g.level.time) + ": client:" + std::to_string(target.s.number) +
@@ -366,6 +368,7 @@ void q3_die_player(Q3Game& g, Q3Ent& self, const Q3Kill& how) {
   else
     q3_toss_client_items(g, self);
   q3_drop_persistent(g, self);
+  q3_tech_lost(g, self);
   if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, self);
 
   // The scores, for the dead and for whoever watches him.
@@ -392,6 +395,16 @@ void q3_damage(Q3Game& g, Q3Ent& target, Q3Strike hit) {
   }
   Q3Ent& by = g.ents[attacker];
   if (g.set.game_type == gc::kQ3GameObelisk && q3_obelisk_spared(g, target, by)) return;
+  if (const int32_t does = by.is_client ? q3_tech_does(g, by, hit.damage) : hit.damage;
+      does != hit.damage) {
+    // A tech's harm pushes no harder than the blow without it: his handicap and the most count.
+    if (hit.knock < 0) {
+      const int32_t whole =
+          &by == &target ? hit.damage : hit.damage * q3_dealer_most(g.client_of(by).ps) / 100;
+      hit.knock = std::min(whole, static_cast<int32_t>(hit.hits->push_most));
+    }
+    hit.damage = does;
+  }
   const int32_t take =
       target.is_client ? strike_player(g, target, by, hit) : strike_thing(g, target, by, hit);
   if (!take) return;

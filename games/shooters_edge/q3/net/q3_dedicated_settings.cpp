@@ -42,8 +42,10 @@ void bind_other_games(Game& g) {
   constexpr const char* kValues =
       "\"\": this game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return to Castle "
       "Wolfenstein's";
+  constexpr const char* kFlagValues = "\"\": this game's own (the default); q2: Quake II's";
   struct Word {
     std::string_view name, help, related;
+    const char* values = kValues;
   };
   constexpr Word kWords[] = {
       {.name = "cr_items",
@@ -57,14 +59,24 @@ void bind_other_games(Game& g) {
       {.name = "cr_player_collision",
        .help = "Whose boxes the players stand and crouch in while cr_enabled is on, from the next "
                "map: sets sv_body.",
-       .related = "cr_enabled cr_physics sv_body"}};
+       .related = "cr_enabled cr_physics sv_body"},
+      {.name = "cr_grapple",
+       .help = "Whose grapple the players throw by the key of +hook while cr_enabled is on, from "
+               "the next map: sets sv_grapple.",
+       .related = "cr_enabled cr_techs sv_grapple",
+       .values = kFlagValues},
+      {.name = "cr_techs",
+       .help = "Whose techs lie on the map, one to a player, while cr_enabled is on, from the next "
+               "map: sets sv_techs.",
+       .related = "cr_enabled cr_grapple sv_techs",
+       .values = kFlagValues}};
   for (size_t i = 0; i < std::size(kWords); i++)
     g.cvars.bind({.name = kWords[i].name,
                   .fallback = "",
                   .flags = con::kServer,
                   .help = kWords[i].help,
                   .kind = con::CvarKind::text,
-                  .values = kValues,
+                  .values = kWords[i].values,
                   .related = kWords[i].related},
                  &g.remix_words[i]);
   for (size_t i = 0; i < std::size(g.installs); i++) {
@@ -121,8 +133,9 @@ void tell_remix(Game& g) {
 // set by the rules' own name holds until then.
 void take_remix_words(Game& g, bool in_map) {
   tell_remix(g);
-  constexpr const char* kTold[] = {"sv_wear", "sv_physics", "sv_body"};
-  constexpr const char* kNames[] = {"cr_items", "cr_physics", "cr_player_collision"};
+  constexpr const char* kTold[] = {"sv_wear", "sv_physics", "sv_body", "sv_grapple", "sv_techs"};
+  constexpr const char* kNames[] = {"cr_items", "cr_physics", "cr_player_collision", "cr_grapple",
+                                    "cr_techs"};
   for (size_t i = 0; i < std::size(kTold); i++) {
     const std::string now = g.remix && g.remix_words[i] != "q3" ? g.remix_words[i] : "";
     if (now == g.remix_worn[i]) continue;

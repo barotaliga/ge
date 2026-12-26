@@ -144,7 +144,14 @@ enum Q3Stat : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's
   kQ3StatMaxHealth,
   kQ3StatPersistent,  // Team Arena's persistent power held: its row's index in the item table
   kQ3StatArmourTier,  // another game's armour worn (classic remix): its tier; 0 the game's own
+  // Quake II's grapple and techs (classic remix): the speed his hook pulls at (0: this game's
+  // own), and the tech he carries (classic::Q2Tech; 0: none).
+  kQ3StatHookSpeed,
+  kQ3StatTech,
 };
+
+// Quake II's Time Accel as `kQ3StatTech` tells it (classic::Q2Tech::accel).
+inline constexpr int32_t kQ3TechAccel = 3;
 
 // The slots of a player state's `persistant`, kept through a death.
 enum Q3Persistant : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state

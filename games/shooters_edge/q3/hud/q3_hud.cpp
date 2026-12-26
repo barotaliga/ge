@@ -669,6 +669,7 @@ void q3_hud_layout(const Q3HudInput& in, std::vector<Q3HudOp>& out) {
     weapon_bar(b);
     held(Q3Anchor::right);
     b.picture(in.holdable_icon, kRight - kIcon, (kQ3FieldHeight - kIcon) / 2, kIcon, kIcon);
+    b.picture(in.tech_icon, kRight - kIcon, (kQ3FieldHeight + kIcon) / 2, kIcon, kIcon);
     held(Q3Anchor::centre);
     reward(b);
   }
