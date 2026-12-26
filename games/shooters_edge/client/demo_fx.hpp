@@ -48,7 +48,8 @@ struct DemoFx {
   std::unordered_map<int32_t, int32_t> game_shots;
   // The scene's time each player's held beam was last sent (a game's lines, sent anew each frame).
   std::unordered_map<int32_t, int32_t> game_beams;
-  std::unordered_map<int32_t, int32_t> game_saws;  // when each saw held to a wall last bit it
+  std::unordered_map<int32_t, int32_t> game_alight;  // when each burning body's flames were sent
+  std::unordered_map<int32_t, int32_t> game_saws;    // when each saw held to a wall last bit it
   // The scene's time each flying shot was last seen (a game's missiles, for the stretch each
   // flew since: its bubbles under water).
   std::unordered_map<int32_t, int32_t> game_flown;

@@ -554,6 +554,9 @@ void q3_client_end_frame(Q3Game& g, Q3Ent& e) {
   const bool silent = now - c.last_cmd_time > kSilentMs;
   e.s.flags = silent ? e.s.flags | gc::kQ3EfConnection : e.s.flags & ~gc::kQ3EfConnection;
   c.ps.stats[gc::kQ3StatHealth] = e.health;
+  const bool alight = now < c.alight_until && e.health > 0;
+  c.ps.entity_flags =
+      alight ? c.ps.entity_flags | gc::kQ3EfAlight : c.ps.entity_flags & ~gc::kQ3EfAlight;
   const bool frying = e.water_level && (e.water_type & kGoo);
   c.ps.loop_sound = frying ? g.level.sound_fry : 0;
   if (c.ps.entity_flags & gc::kQ3EfTicking)  // a mine stuck on him

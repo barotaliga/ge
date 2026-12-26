@@ -316,6 +316,8 @@ TEST(the_fire_burns_on) {
   const int32_t held = d.lost();
   CHECK_MSG(held > 0, std::to_string(held));
   CHECK(d.anna().ammo[gc::kQ3LightningGun] < 50);
+  const auto alight = [&] { return (d.g().clients[1].ps.entity_flags & gc::kQ3EfAlight) != 0; };
+  CHECK(alight());  // his body's flames, which every player sees
   d.tick(0, gc::kQ3LightningGun, 80);
   CHECK_MSG(d.lost() > held, std::to_string(d.lost()) + " after " + std::to_string(held));
 }

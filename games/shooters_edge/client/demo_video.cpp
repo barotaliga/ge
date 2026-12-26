@@ -499,6 +499,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   for (const std::string& line : mounted) ge::core::output::status("demovideo: " + line);
   t.demo.track = o.track;
   t.start.track = o.track;
+  t.demo.named_effects = t.start.named_effects = o.named_effects;
   t.smooth = o.lerp;
   t.lerp.curve = o.curve;
   report.found = t.found;
