@@ -70,7 +70,6 @@ bool shot_at(A& q, int32_t foe);
 float points(A& q, const gc::roster::Attack& a);
 Vec3 gun_at(A& q, int run, Fire fire, int n, int barrel = 0);
 // Missile `g` made a grenade: it bounces, and bursts for `dmg` on a body or 2.5 s on.
-constexpr float kLobUp = 200;  // u/s a lob is thrown up by
 int32_t lobbed(A& q, int32_t g, float dmg);
 // One shot of `a` outside an attack (a duck's, the run's); and attack `slot` begun.
 void shoot_once(A& q, const gc::roster::Attack& a);

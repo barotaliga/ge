@@ -493,5 +493,6 @@ bool teleport_takes(A& q, int32_t who) {
   return q.is(q.i(who, q.L.f.classname), "player") & (q.f(who, q.L.f.health) > 0);
 }
 void teleport_arrived(A& q, int32_t who) { telefrag(q, who); }
+bool teleport_flashes(A& q) { return quake_rules(q); }
 
 }  // namespace shooters_edge::server::rules::arena

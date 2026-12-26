@@ -56,6 +56,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
+#include "shooters_edge/q2/defs/q2_whole_aim.hpp"
 
 namespace ge::classic::q2_acts {
 
@@ -147,16 +148,27 @@ bool goes_on(const M& m, H& h, const Attack& a) {
 
 // ---- The shots ----
 
-// A shot from `from` at `target`, spread `across` and `up` at 8192.
+// The axes from `from` to `to` cut to whole degrees, as the game cuts a shot before it spreads it:
+// the host's own way where it has one (a rules package links no sine).
+template <class H>
+auto whole_axes([[maybe_unused]] H& h, sh::Vec3f from, sh::Vec3f to) {
+  if constexpr (requires { h.turned(from, to); })
+    return h.turned(from, to);
+  else
+    return q2_whole_axes(from, to);
+}
+
+// A shot from `from` at `target`, spread `across` and `up` at 8192 about its aim cut to whole
+// degrees; with no spread it goes straight at the target.
 template <class H>
 sh::Vec3f spread(H& h, float across, float up, sh::Vec3f from, sh::Vec3f target) {
   sh::Vec3f dir = target - from;
   sh::normalize(dir);
   if (across == 0 && up == 0) return dir;
-  const sh::ViewAxes ax = h.axes(h.yaw_to(dir));
+  const auto ax = whole_axes(h, from, target);
   const float right = h.crandom() * across;  // the draws in a fixed order: one a statement
   const float above = h.crandom() * up;
-  const sh::Vec3f end = from + dir * kFar + ax.right * right + ax.up * above;
+  const sh::Vec3f end = from + ax.forward * kFar + ax.right * right + ax.up * above;
   sh::Vec3f out = end - from;
   sh::normalize(out);
   return out;
@@ -238,7 +250,7 @@ void shoot(M& m, H& h, const Attack& a, int n) {
       for (int i = 0; i < a.count; i++) h.bolt(a, from, aim(h, a, from));
       return;
     case Fire::grenade:
-      h.grenade(a, from, aim(h, a, h.lob_from(from)));
+      h.grenade(a, from, a.level ? h.axes(h.yaw()).forward : aim(h, a, h.lob_from(from)));
       return;
     case Fire::rockets:
       for (int i = 0; i < barrels; i++) {

@@ -28,10 +28,14 @@ gr::BeamLook laser_look(float width_m, const float rgb[3]) {
   a.pull = 1;
   a.filaments = 1;
   a.strike_hz = 0;
+  a.crinkle_m = 0;
+  a.crawl = 0;
+  // A band of its colour, seen through: all sheath, whose light keeps its colour (a core whitens
+  // toward its middle, and a red laser read as a pale thread).
   a.core_m = width_m;
-  a.glow_m = width_m * 1.5f;
-  a.core_keys = 0.3f;  // seen through, as bright as a lit wall at the classic's 0.3
-  a.glow_keys = 0.05f;
+  a.core_keys = a.core_cd = 0;
+  a.glow_m = width_m * 1.8f;
+  a.glow_keys = 0.45f;
   for (int k = 0; k < 3; ++k) a.core_rgb[k] = a.glow_rgb[k] = a.light_rgb[k] = rgb[k];
   a.flash = 0;
   a.flicker = 0;
@@ -48,7 +52,9 @@ gr::BeamLook laser_look(float width_m, const float rgb[3]) {
 gr::BeamLook q2_rail_trail_look(float width_m, float radius_m, const float rgb[3], float fade_s) {
   gr::BeamLook a = laser_look(width_m, rgb);
   a.core_keys = 1;  // as bright as a lit wall, seen through at its edge
+  a.glow_m = width_m * 1.5f;
   a.glow_keys = 0.1f;
+  a.crinkle_m = 0.03f;
   a.release_s = fade_s > 0.01f ? fade_s : 0.01f;
   if (radius_m > 0) {  // the spiral: one thin line circling the core
     a.step_m = 0.06f;

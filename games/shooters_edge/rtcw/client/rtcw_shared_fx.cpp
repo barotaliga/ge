@@ -274,8 +274,10 @@ void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
 
 // Each hook's cable from its owner's hand, told anew each frame; none this near.
 void tell_hooks(const RtcwScene& scene, DemoFx& fx) {
+  fx.hooks.clear();
 #if SE_BUILT_Q2
   for (const RtcwSceneHook& hook : scene.hooks) {
+    fx.hooks.push_back({hook.owner + 1, {hook.at[0], hook.at[1], hook.at[2]}});
     const auto who = std::ranges::find(scene.figures, hook.owner, &RtcwSceneFigure::entity);
     if (who == scene.figures.end()) continue;
     const auto view = ge::shooter::angle_vectors({who->angles[0], who->angles[1], who->angles[2]});

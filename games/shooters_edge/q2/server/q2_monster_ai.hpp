@@ -223,7 +223,8 @@ void gz_row(const Q2Server& s, const Q2Monster& m, ge::shooter::WorldEntity& r);
 // ---- Ground Zero's changes to the base monsters (q2_gz_base_monsters.cpp) ----
 // Each does nothing outside Ground Zero.
 // A shot of attack `a` from `from` taken the pack's way (the maiden's and the tanks' rockets, the
-// hornet's volley; a soldier's shot held when another stands in the line); true when taken.
+// hornet's volley, the gunner's grenades fanned out; a soldier's shot held when another stands in
+// the line); true when taken.
 bool gz_base_shoot(Q2Server& s, Q2Monster& m, const Attack& a, sh::Vec3f from);
 // The share of a soldier's own spread kept (half on hard and nightmare; else all).
 float gz_base_spread(const Q2Server& s, const Q2Monster& m);

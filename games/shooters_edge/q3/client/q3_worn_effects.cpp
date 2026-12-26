@@ -21,9 +21,8 @@
 #include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/speck_size.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#if SE_REMIX_Q2_Q3
 #include "shooters_edge/q2/defs/q2_hook.hpp"
-#endif
+#include "shooters_edge/q3/client/q3_own_items.hpp"
 
 namespace shooters_edge::client {
 namespace {
@@ -153,6 +152,12 @@ void add_q3_specks(ca::Q3MeshList& list, const ba::SceneEye& eye,
 }
 
 void Q3WornEffects::read_look(const ThingsRead& r, const char* name, Look& out) {
+  if (Q3Thing own; name == std::string_view(ge::classic::kQ2HookFiles.cable) &&
+                   q3_read_own_thing(r, "shot_links", Q3OwnPlace::shot, own)) {
+    out.solid = out.faded = {-1};  // in the material it was read with
+    out.skins.push_back(std::move(own));
+    return;
+  }
   cc::OpenedModel opened;
   std::string error;
   if (!cc::open_model(*r.files, name, opened, error)) return;

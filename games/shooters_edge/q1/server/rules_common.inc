@@ -67,6 +67,9 @@ void q2_hand_drop(A& q);
 void q2_weapon_precache(A& q);
 bool q2_obituary(A& q, int32_t targ, int32_t attacker);
 void q2_footsteps(A& q);
+// The view axes set along `way` with the fractions of a degree dropped toward level and toward due
+// east, as Quake II cuts an aim before it spreads a shot.
+void q2_whole_vectors(A& q, Vec3 way);
 // common_q3_arms: Quake III Arena's weapons whole, when the arsenal's rows name them
 bool q3_weapon_frame(A& q);
 void q3_weapon_precache(A& q);
@@ -183,6 +186,7 @@ int32_t spawn_point(A& q);
 void give_inventory(A& q);
 void player_respawn(A& q);
 bool teleport_takes(A& q, int32_t who);
+bool teleport_flashes(A& q);  // a flash at each end, one of the five sounds, and the hum
 void teleport_arrived(A& q, int32_t who);
 void note_frag(A& q, int32_t killer, int32_t killed);
 void missile_now(A& q, int32_t m);

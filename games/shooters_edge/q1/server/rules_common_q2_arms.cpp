@@ -243,13 +243,8 @@ struct Rounds {
     }
     return {};
   }
-  // The fractions of a degree dropped toward level and toward due east, as the game does.
   Axes turned(Vec3 from, Vec3 to) const {
-    const auto whole = [](float turn) {
-      return static_cast<float>(static_cast<int>(turn > 180 ? turn - 360 : turn));
-    };
-    const Vec3 way = q.vectoangles(to + from * -1.0f);
-    q.makevectors({-whole(way.x), whole(way.y), 0});
+    q2_whole_vectors(q, to + from * -1.0f);
     return view_axes(q);
   }
   void splash(const gc::Q2Surface<Vec3>& in) const {
@@ -527,6 +522,14 @@ void hand_step(A& q, float w, int a, bool attack) {
 }
 
 }  // namespace
+
+void q2_whole_vectors(A& q, Vec3 way) {
+  const auto whole = [](float turn) {
+    return static_cast<float>(static_cast<int>(turn > 180 ? turn - 360 : turn));
+  };
+  const Vec3 angles = q.vectoangles(way);
+  q.makevectors({-whole(angles.x), whole(angles.y), 0});
+}
 
 bool q2_weapon_frame(A& q) {
   if (!on(q.g(g_q2_arms))) return false;

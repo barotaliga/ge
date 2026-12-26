@@ -21,6 +21,17 @@
 
 namespace shooters_edge::client {
 
+void hold_hook(HeldState& s, bool shot, double t, view::HandInput& in) {
+  const view::Weapon game = in.weapon;
+  const auto grapple = static_cast<view::Weapon>(s.hook.place);
+  if (s.hook.place < 0) return;
+  if (shot && in.weapon != grapple) s.hook.gun = true;
+  if (s.show < 0 && shows_hook(s.hook, t)) in.weapon = grapple;
+  in.hook_out = s.hook.out && in.weapon == grapple;
+  in.hook_runs = s.hook.runs;
+  if (in.weapon == grapple && game != grapple) in.fired = false;
+}
+
 namespace {
 
 constexpr double kDegRad = 0.017453292519943295;
@@ -194,6 +205,7 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   s.q2_frame = frame;
   s.q2_weapon = w;
   if (in.fired) ++s.shots;
+  hold_hook(s, in.fired, t, in);
   view::HandFrame f = view::step_hand(s.hand, in, settings, models, v.pose, dt, v.motion);
   const auto held = static_cast<size_t>(f.weapon);
   if (held < models.size() && static_cast<int>(held) == w) {
@@ -215,6 +227,18 @@ view::HandFrame step_q2_arms_held(const Listen& l, const PlayerState& p, const V
   s.recorded_weapon = w;
   gun_look(settings, models, f);
   return f;
+}
+
+// The recording's or the joined server's player fired `game` since the last step.
+bool demo_shot(const DemoState& s, const HeldState& h, int game, int now_frame) {
+  if (h.own_shots >= 0 && s.own_shots > h.own_shots) return true;
+  const auto slot = static_cast<size_t>(s.player);
+  if (third_generation(s.format))
+    return s.player >= 0 && slot < s.fired.size() && h.shot_at >= 0 && s.fired[slot] > h.shot_at;
+  if (now_frame == h.last_frame || h.last_frame < 0) return false;
+  return s.module != nullptr && s.module->demo_fires != nullptr
+             ? s.module->demo_fires(game, h.last_frame, now_frame)
+             : now_frame != 0;
 }
 
 view::HandFrame listen_hand(const Listen& l, const PlayerState& p, const ViewState& v, HeldState& s,
@@ -243,6 +267,7 @@ view::HandFrame listen_hand(const Listen& l, const PlayerState& p, const ViewSta
   in.air = v.breathing.air;  // the breath held under water, as the head's
   const float attack = field_named(l, p.entity, "attack_finished");
   const double now = l.server ? l.server->sv.time : 0;
+  hold_hook(s, attack > s.attack_finished && static_cast<double>(attack) > now + 1e-3, t, in);
   in.fired = !p.dead && in.weapon == game && attack > s.attack_finished &&
              static_cast<double>(attack) > now + 1e-3;
   s.attack_finished = attack;
@@ -283,7 +308,8 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
 int own_pack_place(size_t pack, size_t held) {
   constexpr size_t kEight = static_cast<size_t>(view::kWeapons);
   if (pack >= std::size(view::kPackKinds)) return -1;
-  if (pack < kOwnPackGuns && held > kEight + pack) return static_cast<int>(kEight + pack);
+  // One past the eight alone is our grapple (own_held.hpp): the packs' come all three.
+  if (pack < kOwnPackGuns && held >= kEight + kOwnPackGuns) return static_cast<int>(kEight + pack);
   return static_cast<int>(view::kPackKinds[pack]);
 }
 
@@ -337,6 +363,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   in.weapon = settings.gun_model >= 0 ? static_cast<view::Weapon>(settings.gun_model)
               : h.show >= 0           ? static_cast<view::Weapon>(h.show)
                                       : game;
+  hold_hook(h, demo_shot(s, h, static_cast<int>(game), now_frame), t, in);
   in.place.look_yaw = pose.yaw;
   in.place.look_pitch = pose.pitch;
   in.place.grounded = true;

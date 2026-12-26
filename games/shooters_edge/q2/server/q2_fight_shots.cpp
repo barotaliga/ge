@@ -101,8 +101,8 @@ float gun_side(const Q2Server& s, int slot) {
 
 // `aimfix` 1: a shot from `from` turned onto the point a line from the eye along `forward` meets
 // within 8192 units (walls, glass, doors, players and monsters; not the shooter); `forward` as
-// it was when the line meets nothing, and always with `aimfix` 0. Its bullets, pellets and
-// grenades then keep their aim's fractions of a degree too (`RoundWorld::turned`).
+// it was when the line meets nothing, and always with `aimfix` 0. Its bullets and pellets
+// (and a grenade's loft) then keep their aim's fractions of a degree too (`RoundWorld::turned`).
 sh::Vec3f muzzle_aim(Q2Server& s, int slot, sh::Vec3f from, sh::Vec3f forward) {
   if (!aims_true(s)) return forward;
   const Q2Player& p = s.players[slot];
@@ -192,7 +192,7 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
       RoundWorld throws{s};
       throws.whole = !aims_true(s);
       const Axes way = throws.turned({}, ax.forward);
-      reckoning_trap_launch(s, *m, way.forward, way.right, way.up, speed);
+      reckoning_trap_launch(s, *m, ax.forward, way.right, way.up, speed);
       break;
     }
     default:  // the BFG's ball

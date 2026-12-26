@@ -1,7 +1,7 @@
 // kits/brush/fittings.hpp: a light hanging in a box room gets a lamp on the ceiling and moves into
 // it; under a sky or far below the ceiling the wall beside it takes the lamp, at least a head's
 // height over the floor; a light by a lamp texture, a dim one and an aimed one stay; lights side by
-// side share one lamp; a map of another family is left alone.
+// side share one lamp; a map its faces light gets fewer; none hangs at a map's own model or flame.
 //
 // ge:summary Test: places for lamps where a map's lights hang unseen, the lights moved there
 // ge:keywords test fit_lamps fitting ceiling-lamp wall-lamp r_lamps fitted-key
@@ -163,9 +163,48 @@ TEST(no_torch_is_hung_by_one_of_the_maps_own) {
   CHECK(fit_lamps(&far, glows(), Fitting::torch).empty());
 }
 
-TEST(another_family_is_left_alone) {
+// 38: its faces light it, so its faint lights stay and one lamp serves those a room apart.
+TEST(a_map_lit_by_its_faces_gets_fewer_lamps) {
   Map m = room(200);
   m.family = Family::v38;
-  light(m, "0 0 120", "200");
-  CHECK(fit_lamps(&m, glows()).empty());
+  light(m, "0 0 150", "200");
+  light(m, "150 0 150", "150");  // 3.75 m off
+  light(m, "-200 -200 120", "70");
+  const auto lamps = fit_lamps(&m, glows());
+  CHECK(lamps.size() == 1 && lamps[0].lights == 2);
+}
+
+// 46: a model by the light is the mapper's own lamp; a deep blue is no torch's.
+TEST(a_light_at_a_model_or_in_a_teams_colour_stays) {
+  Map m = room(200);
+  m.family = Family::v46;
+  light(m, "200 0 120", "50");
+  CHECK(fit_lamps(&m, glows(), Fitting::torch).size() == 1);
+
+  Map blue = room(200);
+  blue.family = Family::v46;
+  light(blue, "200 0 120", "50");
+  blue.entities[0].pairs.push_back({"_color", "0.3 0.5 1"});
+  CHECK(fit_lamps(&blue, glows(), Fitting::torch).empty());
+
+  Map held = room(200);
+  held.family = Family::v46;
+  light(held, "200 0 120", "50");
+  const float r[4][3] = {{210, 0, 110}, {214, 0, 110}, {214, 0, 114}, {210, 0, 114}};
+  const float n[3] = {0, 1, 0};
+  quad(held, kWall, SurfaceKind::mesh, r, n);
+  CHECK(fit_lamps(&held, glows(), Fitting::torch).empty());
+}
+
+TEST(no_torch_is_hung_by_a_flame_the_map_shows) {
+  Map m = room(200);
+  m.family = Family::v46;
+  light(m, "200 0 120", "50");
+  m.textures.push_back({});
+  m.textures.back().name = "textures/sfx/flame1";
+  m.textures.back().clear = true;
+  const float r[4][3] = {{310, 60, 110}, {318, 60, 110}, {318, 60, 130}, {310, 60, 130}};
+  const float n[3] = {0, 1, 0};
+  quad(m, uint32_t(m.textures.size() - 1), SurfaceKind::planar, r, n);
+  CHECK(fit_lamps(&m, glows(), Fitting::torch).empty());
 }

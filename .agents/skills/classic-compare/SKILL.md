@@ -86,6 +86,8 @@ compare by the game's own recordings and pictures.
    (`--packs` holds `id1/` or `baseq2/`: give ours the same packs the original ran). It runs
    the original (`scripts/original.sh`, outputs in `build/classic-compare/<name>/original/`),
    then the `se-original` lab on ours.
+   A **remixed Quake campaign** plays by our own C++ rules, not the pack's program: hold those with
+   `-- --rules=own`.
 3. **Read** `previews/se-original/index.md`: the side-by-side picture (`side`), the move chart
    (`moves`), the table of every entity paired by class and nearest place (each place at each
    time, the units moved, health, footing, a verdict of `same`, `DIFFERS` or `ONLY OURS`), and

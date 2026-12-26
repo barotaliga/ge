@@ -49,6 +49,7 @@ namespace shooters_edge::server::rules::campaign {
   X(search_time, kTypeFloat)    \
   X(attack_state, kTypeFloat)   \
   X(walk_step, kTypeFloat)      \
+  X(roster_row, kTypeFloat)     \
   X(run_step, kTypeFloat)       \
   X(anim_step, kTypeFloat)      \
   X(fr_stand, kTypeVector)      \
@@ -297,6 +298,7 @@ namespace shooters_edge::server::rules::campaign {
   X(hknight_pain, "hknight_pain")                     \
   X(monster_hell_knight, "monster_hell_knight")       \
   X(boss_ball_touch, "boss_ball_touch")               \
+  X(arrival_touch, "arrival_touch")                   \
   X(boss_think, "boss_think")                         \
   X(boss_use, "boss_use")                             \
   X(boss_sink, "boss_sink")                           \

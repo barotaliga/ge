@@ -34,7 +34,10 @@ constexpr double kRingM = 0.25;     // the rings of spots tried round the first
 constexpr int kRings = 4;
 constexpr double kUnderCeilingM = 0.5;      // a wall lamp's middle under the ceiling, at least
 constexpr double kUnderCeilingFireM = 1.0;  // and a torch's: its flame stands 0.65 m
-constexpr double kWallCost = 0.6;  // m a wall is farther than it is: a ceiling is a lamp's place
+constexpr double kFixtureM = 1.2;    // a light this near a model set into the map is that model's
+constexpr double kPaleShare = 0.3;   // the least of a lamp's red and green to its brightest
+constexpr double kFireGreen = 0.15;  // and of a fire's green to its red
+constexpr double kWallCost = 0.6;    // m a wall is farther than it is: a ceiling is a lamp's place
 
 V3 at(const V3& p, const V3& d, double k) {
   return {p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k};
@@ -48,6 +51,40 @@ double apart(const V3& a, const V3& b) {
   return std::sqrt(dot(d, d));
 }
 V3 v3(const double p[3]) { return {p[0], p[1], p[2]}; }
+
+// Whether a 46 map's face shows its picture once and whole, two metres or more of it: a stained
+// window, a carved relief, a banner. No one bolts a lamp to it.
+bool shows_a_picture(const Map& map, const Surface& s) {
+  constexpr double kSize = 2 / kUnitM, kWholeLeast = 0.9, kWholeMost = 1.1;
+  double lo[5], hi[5];
+  std::fill(lo, lo + 5, 1e30), std::fill(hi, hi + 5, -1e30);
+  for (uint32_t i = 0; i < s.count; ++i) {
+    const Vertex& v = map.vertices[map.indices[s.first + i]];
+    const double at[5] = {v.pos[0], v.pos[1], v.pos[2], v.st[0], v.st[1]};
+    for (int k = 0; k < 5; ++k) lo[k] = std::min(lo[k], at[k]), hi[k] = std::max(hi[k], at[k]);
+  }
+  const auto whole = [&](double shown) { return shown > kWholeLeast && shown < kWholeMost; };
+  const double wide = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
+  return whole(hi[3] - lo[3]) && whole(hi[4] - lo[4]) && wide >= kSize;
+}
+
+// Where a 46 map's own flames burn (their pictures, `flame_fire_name`): engine m, one a face.
+std::vector<V3> own_flames(const Map& map) {
+  std::vector<V3> out;
+  if (map.family != Family::v46) return out;
+  for (const Surface& s : map.surfaces) {
+    if (s.count == 0 || s.texture >= map.textures.size()) continue;
+    if (!flame_fire_name(map.textures[s.texture].name)) continue;
+    V3 mid = {0, 0, 0};
+    for (uint32_t i = 0; i < s.count; ++i) {
+      double p[3];
+      to_engine(map.vertices[map.indices[s.first + i]].pos, p);
+      mid = at(mid, v3(p), 1.0 / s.count);
+    }
+    out.push_back(mid);
+  }
+  return out;
+}
 
 // The map's faces to look along: which of them a lamp may be bolted to, and each one's normal.
 struct Faces {
@@ -69,11 +106,14 @@ struct Faces {
       const Surface& sf = map.surfaces[s];
       const bool named = sf.texture < map.textures.size();
       const Liquid liquid = named ? map.textures[sf.texture].liquid : Liquid::none;
-      if (liquid == Liquid::water) continue;  // light passes it
+      if (liquid == Liquid::water) continue;                  // light passes it
+      if (named && map.textures[sf.texture].clear) continue;  // and a flame, a beam, a grate
       const bool plain =
           named && s >= first && s < end && sf.kind == SurfaceKind::planar &&
           liquid == Liquid::none && !map.textures[sf.texture].sky &&
           !map.textures[sf.texture].name.starts_with('{') &&
+          !(map.family == Family::v46 && shows_a_picture(map, sf)) &&
+          !(sf.alpha >= 0 && sf.alpha < 1) &&
           glow_of(map.textures[sf.texture],
                   sf.texture < glows.size() ? glows[sf.texture] : TextureGlow{}) == Glow::none;
       for (uint32_t i = 0; i + 3 <= sf.count; i += 3) {
@@ -229,29 +269,59 @@ bool wall_place(const Faces& f, const V3& light, bool torch, Place* out, double*
   return *cost < kFarM;
 }
 
+// Whether `at` (engine m) stands within kFixtureM of a model set into the map (46): a chandelier, a
+// torch's holder or a lamp the mapper put there for the light, whatever its material says.
+bool by_a_model(const Map& map, const V3& at) {
+  for (const Surface& s : map.surfaces) {
+    if (s.kind != SurfaceKind::mesh) continue;
+    for (uint32_t i = 0; i < s.count; ++i) {
+      double p[3];
+      to_engine(map.vertices[map.indices[s.first + i]].pos, p);
+      if (apart(v3(p), at) < kFixtureM) return true;
+    }
+  }
+  return false;
+}
+
+// Whether a fitting could give a light of this colour: fire is redder than all else, and a lamp's
+// glass is never deep red, green or blue.
+bool could_give(const double c[3], bool torch) {
+  const double top = std::max({c[0], c[1], c[2]});
+  return torch ? c[0] >= top && c[1] >= kFireGreen * top : std::min(c[0], c[1]) >= kPaleShare * top;
+}
+
 }  // namespace
 
 std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows, Fitting what) {
   std::vector<LampFitting> out;
-  if (map->family != Family::v29 && map->family != Family::bsp2) return out;
   const std::vector<LightEntity> lights = light_entities(*map);
   const std::vector<SourcedLight> sorted = sort_lights(*map, lights_at(lights), glows);
   const bool torch = what == Fitting::torch;
-  const double join = torch ? kTorchJoinM : kFitJoinM;
+  // 38 and 46: lit by their faces, the entities between them many and faint.
+  const bool faces_light = map->family == Family::v38 || map->family == Family::v46;
+  const double join = torch || faces_light ? kTorchJoinM : kFitJoinM;
+  const double least = map->family == Family::v38   ? kFitLeast38
+                       : map->family == Family::v46 ? kFitLeast46
+                                                    : kFitLeast;
   std::vector<size_t> bare;  // the lights nothing near gives
   for (size_t i = 0; i < lights.size(); ++i) {
     const LightEntity& l = lights[i];
     const SourcedLight& s = sorted[i];
-    if (l.spot || l.fitted || l.value < kFitLeast) continue;
+    if (l.spot || l.fitted || l.value < least) continue;
+    if (faces_light && !could_give(l.colour, torch)) continue;
     const bool far =
         s.kind == LightSource::lamp && s.handed && apart(v3(l.pos), v3(s.at)) > kFitFarM;
-    if (s.kind == LightSource::fill || far) bare.push_back(i);
+    if ((s.kind == LightSource::fill || far) && !by_a_model(*map, v3(l.pos))) bare.push_back(i);
   }
   if (bare.empty()) return out;
   std::stable_sort(bare.begin(), bare.end(),
                    [&](size_t a, size_t b) { return lights[a].value > lights[b].value; });
   const Faces faces(*map, glows);
+  const std::vector<V3> flames = own_flames(*map);
   const auto by_a_fire = [&](const V3& from) {
+    if (std::any_of(flames.begin(), flames.end(),
+                    [&](const V3& f) { return apart(from, f) < join && faces.sees(from, f); }))
+      return true;
     return std::any_of(lights.begin(), lights.end(), [&](const LightEntity& o) {
       return o.flame && apart(from, v3(o.pos)) < join && faces.sees(from, v3(o.pos));
     });
@@ -279,7 +349,11 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
       const auto beside = [&](const LightEntity& o) {
         return o.flame && apart(p.pos, v3(o.pos)) < kTorchApartM;
       };
-      if (torch && std::any_of(lights.begin(), lights.end(), beside)) continue;
+      if (by_a_model(*map, p.pos)) continue;
+      const auto by_flame = [&](const V3& o) { return apart(p.pos, o) < kTorchApartM; };
+      if (torch && (std::any_of(lights.begin(), lights.end(), beside) ||
+                    std::any_of(flames.begin(), flames.end(), by_flame)))
+        continue;
       LampFitting f;
       std::copy_n(p.pos.data(), 3, f.pos);
       std::copy_n(p.normal.data(), 3, f.normal);

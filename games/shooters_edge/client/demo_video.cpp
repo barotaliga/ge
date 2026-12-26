@@ -45,6 +45,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/q2/defs/q2_hook.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #endif
@@ -186,6 +187,7 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
   const bool q2 = s.format == DemoFormat::q2;
   const auto put = [&](int entity, const DemoEntity& e) {
     if (e.model <= 0 || (e.model >= models && !(q2 && e.model == kQ2OwnLook))) return;
+    if (q2 && (e.render_fx & kBeamRender) != 0) return;  // a laser (scene_lasers): no model
     if (e.own_drawn) return;  // the game's own scene draws it (a Quake III item)
     if (entity_hidden(hidden_entities(), entity,
                       e.model < models ? s.models[static_cast<size_t>(e.model)] : std::string()))
@@ -333,7 +335,13 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   q2_stream_blend(s, out);
   out.effect_models = static_cast<int>(s.models.size());
   out.beam_model = listed_model(s.models, "progs/beam.mdl");
+  out.hook_model = listed_model(s.models, ge::classic::kQ2HookFiles.hook);
+  out.hooks = fx.hooks;
   demo_placed(s, out.models, fx.draw_own, fx.own_alpha);
+  if (out.game_fx->world_lasers)
+    scene_lasers(s, out.beams);
+  else
+    out.beams.clear();
   // His own body from his eyes (v_body): step_fx draws it off his place (`placed_of`), a game's
   // own drawer by `FxFrame::body`.
   out.body = fx.body.on && !fx.draw_own ? fx.body : OwnBodyCut{};

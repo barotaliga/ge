@@ -63,6 +63,7 @@ std::string made_for(std::initializer_list<std::span<const se::WeaponLook>> sets
 
 std::string make() { return made_for({se::weapon_looks(), se::more_looks()}); }
 std::string make_packs() { return made_for({se::pack_looks()}); }
+std::string make_tools() { return made_for({se::tool_looks()}); }
 
 const ge::assets::DataSpec kSpec{
     "se_view", "the held weapons' scale, shoulders, arm and offsets (view/weapons.hpp)", make};
@@ -73,5 +74,9 @@ GE_ASSET_DATA(kSpec);
 const ge::assets::DataSpec kPackSpec{
     "se_view_packs", "se_view's, for the mission packs' and Wolfenstein's weapons", make_packs};
 GE_ASSET_DATA(kPackSpec);
+
+// And for the tools that are no game's weapon by number (the grapple).
+const ge::assets::DataSpec kToolSpec{"se_view_tools", "se_view's, for the grapple", make_tools};
+GE_ASSET_DATA(kToolSpec);
 
 }  // namespace

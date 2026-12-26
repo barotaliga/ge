@@ -950,6 +950,8 @@ inline constexpr int kQ3Strings = 0;
   X(trigger_touch, "trigger_touch")                                 \
   X(trigger_use, "trigger_use")                                     \
   X(teleport_touch, "teleport_touch")                               \
+  X(teleport_use, "teleport_use")                                   \
+  X(teleport_shut, "teleport_shut")                                 \
   X(push_touch, "push_touch")                                       \
   X(hurt_ready, "hurt_ready")                                       \
   X(hurt_touch, "hurt_touch")                                       \

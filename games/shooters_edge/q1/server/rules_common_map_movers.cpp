@@ -305,9 +305,22 @@ void trigger_once(A& q) {
   trigger_shootable(q);
 }
 
-// Sends what the variant lets it to the destination named by .target, even a moving one.
+// A teleporter with a name works for 0.2 s after each use, and takes even what stands still in it:
+// how a map brings out the monsters waiting in a closed room.
+void teleport_use(A& q) {
+  q.set_f(q.self(), q.L.f.nextthink, q.time() + 0.2f);
+  q.set_i(q.self(), q.L.f.think, q.fn(fn_teleport_shut));
+  q.set_gf(q.L.g.force_retouch, 2);
+}
+void teleport_shut(A&) {}
+
+// Sends what the variant lets it to the destination named by .target, even a moving one. A monster
+// arrives as it left, turned the destination's way; a player is thrown out of it.
 void teleport_touch(A& q) {
+  const int32_t me = q.self();
+  if (!q.is(q.i(me, q.L.f.targetname), "") & (q.f(me, q.L.f.nextthink) < q.time())) return;
   if (!teleport_takes(q, q.other())) return;
+  use_targets(q);
   const int32_t dest = q.find(q.world(), q.L.f.targetname, q.i(q.self(), q.L.f.target));
   if (dest == 0) {
     q.objerror({q.s(s_teleporter_no_destination), q.i(q.self(), q.L.f.target)});
@@ -315,31 +328,37 @@ void teleport_touch(A& q) {
   }
   q.makevectors(q.v(dest, q.L.f.angles));
   const int32_t o = q.other();
-  // Quake's rules: a flash where the player leaves and one 32 ahead of where they arrive.
-  if (quake_rules(q)) {
+  // Quake's rules: a flash where they leave and one 32 ahead of where they arrive.
+  if (teleport_flashes(q)) {
     quake_flash(q, q.v(o, q.L.f.origin));
     quake_flash(q, q.v(dest, q.L.f.origin) + q.v_forward() * 32);
   }
   q.setorigin(o, q.v(dest, q.L.f.origin));
   q.set_v(o, q.L.f.angles, q.v(dest, q.L.f.angles));
-  q.set_f(o, q.L.f.fixangle, 1);
-  q.set_v(o, q.L.f.velocity, q.v_forward() * 300);
-  q.set_f(o, q.L.f.teleport_time, q.time() + 0.7f);
-  const float flags = q.f(o, q.L.f.flags);
-  q.set_f(o, q.L.f.flags, flags - band(flags, kFlOnground));
-  if (!quake_rules(q)) q.sound(o, kChanVoice, q.s(s_r_tele1_wav), 1, kAttnNorm);
+  if (q.is(q.i(o, q.L.f.classname), "player")) {
+    q.set_f(o, q.L.f.fixangle, 1);
+    q.set_v(o, q.L.f.velocity, q.v_forward() * 300);
+    q.set_f(o, q.L.f.teleport_time, q.time() + 0.7f);
+    const float flags = q.f(o, q.L.f.flags);
+    q.set_f(o, q.L.f.flags, flags - band(flags, kFlOnground));
+  }
+  if (!teleport_flashes(q)) q.sound(o, kChanVoice, q.s(s_r_tele1_wav), 1, kAttnNorm);
   teleport_arrived(q, q.other());
 }
 
 void trigger_teleport(A& q) {
   trigger_start(q);
   // Quake's rules: a teleporter hums from its middle unless spawnflag 2 keeps it quiet.
-  if (quake_rules(q) && (band(q.f(q.self(), q.L.f.spawnflags), 2) == 0)) {
+  if (teleport_flashes(q) && (band(q.f(q.self(), q.L.f.spawnflags), 2) == 0)) {
     const Vec3 mid = (q.v(q.self(), q.L.f.mins) + q.v(q.self(), q.L.f.maxs)) * 0.5f;
     q.precache_sound(q.s(s_hum1_wav));
     q.ambientsound(mid, q.s(s_hum1_wav), 0.5f, kAttnStatic);
   }
+  if (teleport_flashes(q))
+    for (const St s : {s_r_tele1_wav, s_r_tele2_wav, s_r_tele3_wav, s_r_tele4_wav, s_r_tele5_wav})
+      q.precache_sound(q.s(s));
   q.set_i(q.self(), q.L.f.touch, q.fn(fn_teleport_touch));
+  q.set_i(q.self(), q.L.f.use, q.fn(fn_teleport_use));
   if (q.is(q.i(q.self(), q.L.f.target), "")) q.objerror({q.s(s_teleporter_needs_target)});
 }
 

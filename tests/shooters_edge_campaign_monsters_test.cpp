@@ -386,7 +386,7 @@ TEST(a_hound_on_a_path_walks_it_corner_to_corner) {
 )");
   // The player, in, hides from monsters (no-target) so the hound only walks.
   CHECK_MSG(g.frame(), g.error);
-  g.set(1, g.f().flags, g.field(1, g.f().flags) + 128);
+  g.s().sv.edicts[1].flags += 128;
   const int dog = g.find("monster_dog");
   float furthest = -1000;
   int goal = g.entity_of(dog, g.f().goalentity), turns = 0;

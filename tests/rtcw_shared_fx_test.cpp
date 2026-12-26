@@ -15,10 +15,15 @@
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace {
 
@@ -193,3 +198,32 @@ TEST(every_borrowed_weapon_has_a_number_of_its_own_and_a_gun_its_games_fire) {
     for (const cl::RtcwWornLook& look : cl::rtcw_worn_looks(id))
       if (look.arm == "super shotgun") CHECK_MSG(cl::rtcw_worn_fire(look) >= 0, std::string(id));
 }
+
+#if SE_BUILT_Q2
+TEST(a_hook_out_is_told_each_frame_with_its_owner_and_its_cable_only_from_a_little_way_off) {
+  cl::RtcwScene scene;
+  scene.time_ms = 1000;
+  scene.figures = {body_of(4)};
+  cl::RtcwSceneHook hook;
+  hook.owner = 4;
+  hook.at[0] = 300;
+  scene.hooks = {hook};
+  cl::DemoFx fx;
+  told(scene, fx);
+  CHECK(fx.hooks.size() == 1 && fx.hooks[0].owner == 5 && fx.hooks[0].at.x == 300);
+  CHECK(fx.effects.size() == 1 && fx.effects[0].entity == 5 && fx.effects[0].end.x == 300);
+  // At his hand there is no room for a cable, and the hand still has to know that it is out.
+  scene.hooks[0].at[0] = 10;
+  scene.hooks[0].at[2] = 40;
+  told(scene, fx);
+  CHECK(fx.hooks.size() == 1 && fx.effects.size() == 1);
+  scene.hooks.clear();
+  told(scene, fx);
+  CHECK(fx.hooks.empty());
+}
+
+TEST(the_lent_hook_flies_as_ours_and_is_no_gun_on_the_ground) {
+  const cl::RtcwOwnThing* row = cl::rtcw_own_thing(gc::kQ2HookFiles.hook);
+  CHECK(row != nullptr && row->flies == "shot_hook" && row->lies.empty() && !row->gun);
+}
+#endif

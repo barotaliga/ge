@@ -45,6 +45,7 @@
 #include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_native_ents.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
@@ -653,4 +654,37 @@ TEST(q2_server_is_listed_under_the_games_id) {
   CHECK(g.protocol != 0);
   CHECK(g.protocol == ge::net::protocol_id("shooters_edge", 1));
   CHECK(g.fill_status != nullptr);
+}
+
+// A laser of the map reaches who joins with both its ends, whatever protocol he speaks: its far
+// end is where it burns the wall, never where it starts. Our native rows carry it too.
+TEST(a_joined_client_is_sent_where_a_laser_ends) {
+  for (const int protocol : {34, 36}) {
+    auto r = rig({}, "lan",
+                 hall({entity({{"classname", "target_laser"},
+                               {"origin", "-300 300 30"},
+                               {"angle", "0"},
+                               {"spawnflags", "3"}})}));  // on, red
+    cn::Q2ClientConfig cc;
+    cc.protocol = protocol;
+    cn::Q2ClientEnd& c = join(*r, cc);
+    run(*r, 300);
+    const std::string at = std::to_string(protocol) + ": " + c.refused;
+    CHECK_MSG(c.stage == cn::ClientStage::active, at);
+    int lasers = 0;
+    for (const cl::DemoEntity& e : c.demo.state.entities) {
+      if (!e.present || (e.render_fx & 128) == 0) continue;
+      lasers++;
+      CHECK_MSG(e.origin.x == -300 && e.beam_end.x > 1000, at + std::to_string(e.beam_end.x));
+    }
+    CHECK_MSG(lasers == 1, at + std::to_string(lasers));
+  }
+  sv::Q2EntityState st;
+  st.present = true;
+  st.renderfx = 128;
+  st.old_origin[0] = 8184;
+  double row[cn::kQ2RowFields];
+  cn::q2_native_row(40, st, row);
+  int number = 0;
+  CHECK(cn::q2_native_row_state(row, number).old_origin[0] == 8184 && number == 40);
 }

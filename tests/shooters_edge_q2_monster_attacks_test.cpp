@@ -38,6 +38,7 @@ struct World {
   const gc::roster::Kind& k;
   float far = 300;
   double t = 0;
+  float aside = 0, above = 0;  // how far its foe stands to the left and up
   float yaw_now = 0, rolls = 0.5f;
   int hard = 1;
   bool lives = true, seen = true;
@@ -61,7 +62,7 @@ struct World {
     if (turns) yaw_now = yaw;
   }
   bool foe_lives() const { return lives; }
-  sh::Vec3f foe() const { return {far, 0, 0}; }
+  sh::Vec3f foe() const { return {far, aside, above}; }
   static void foe_box(sh::Vec3f& lo, sh::Vec3f& hi) { lo = {-16, -16, -24}, hi = {16, 16, 32}; }
   sh::Vec3f mark(float lead) const { return foe() + foe_speed * lead; }
   bool sees_foe() const { return seen; }
@@ -240,6 +241,22 @@ TEST(the_choice_follows_range_and_wait) {
   lost.rolls = 0;
   acts::choose(lost.m, lost);
   CHECK(lost.said.empty());
+}
+
+// The gunner's bullets fly about their aim cut to whole degrees: turned 0.7 off due east its foe
+// is shot at as if at 0.
+TEST(a_bullet_leaves_along_a_whole_degree_and_a_gunner_s_grenade_level) {
+  World w("monster_gunner");
+  w.aside = 300 * 0.0122178f;  // 0.7 degrees
+  w.above = 60;
+  played(w, 2);
+  CHECK(count(w, "bullet") > 0);
+  const float rise = sh::angle_vectors({-11, 0, 0}).forward.z;  // 11.3 degrees up, cut to 11
+  for (const sh::Vec3f& d : w.dirs) CHECK(d.y == 0 && std::fabs(d.z - rise) < 1e-4f);
+  w.dirs.clear();
+  played(w, 3);
+  CHECK(!w.dirs.empty());
+  for (const sh::Vec3f& d : w.dirs) CHECK(d.x > 0.99f && d.z == 0);  // not up at him
 }
 
 // A gunner's duck: down, held low a second, up again; on hard a high draw lobs one grenade as it

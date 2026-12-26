@@ -32,17 +32,56 @@ bool teleport_takes(A& q, int32_t who) {
   return band(q.f(who, q.L.f.flags), kFlMonster) != 0;
 }
 
-// Arriving inside anything that takes damage kills it, whatever its health.
+bool teleport_flashes(A&) { return true; }
+
+namespace {
+
+bool may_burst(A& q, int32_t e) { return on(q.f(e, q.L.f.takedamage)) && q.f(e, q.L.f.health) > 0; }
+
+// `e` stands where `who` came out: it dies, whatever its health; but a monster that comes out on a
+// player bursts itself, and the player lives.
+void burst_at_exit(A& q, int32_t who, int32_t e) {
+  const bool spares = is_player(q, e) && !is_player(q, who);
+  const int32_t dies = spares ? who : e;
+  if (!may_burst(q, dies)) return;
+  q.set_i(dies, f_deathtype, q.s(s_telefragged));
+  damage(q, dies, spares ? e : who, spares ? e : who, 50000);
+}
+
+}  // namespace
+
+// The exit holds for 0.2 s after an arrival: what walks into it then dies as if it had stood there.
+void arrival_touch(A& q) {
+  const int32_t who = q.i(q.self(), q.L.f.owner);
+  if (q.other() != who && may_burst(q, q.other())) burst_at_exit(q, who, q.other());
+}
+
+// Arriving inside anything that takes damage kills it; and one who arrives while the exit still
+// holds for the one before dies as well, so two sent to one place at once kill each other.
 void teleport_arrived(A& q, int32_t who) {
-  int32_t e = q.findradius(q.v(who, q.L.f.origin), 400);
+  const Vec3 at = q.v(who, q.L.f.origin);
+  const Vec3 mins = q.v(who, q.L.f.mins), maxs = q.v(who, q.L.f.maxs);
+  int32_t held_by = 0;
+  int32_t e = q.findradius(at, 400);
   while (e != 0) {
-    if ((e != who) & (q.f(e, q.L.f.takedamage) != 0) & (q.f(e, q.L.f.health) > 0) &
-        boxes_meet(q, e, who)) {
-      q.set_i(e, f_deathtype, q.s(s_telefragged));
-      damage(q, e, who, who, 50000);
+    const int32_t next = q.i(e, q.L.f.chain);  // a death may search the world again
+    if (e != who && boxes_meet(q, e, who)) {
+      if (q.i(e, q.L.f.touch) == q.fn(fn_arrival_touch) && q.i(e, q.L.f.owner) != who)
+        held_by = q.i(e, q.L.f.owner);
+      else if (may_burst(q, e))
+        burst_at_exit(q, who, e);
     }
-    e = q.i(e, q.L.f.chain);
+    e = next;
   }
+  const int32_t exit = q.spawn();
+  q.set_f(exit, q.L.f.solid, kSolidTrigger);
+  q.set_i(exit, q.L.f.owner, who);
+  q.set_i(exit, q.L.f.touch, q.fn(fn_arrival_touch));
+  q.setsize(exit, mins - Vec3{1, 1, 1}, maxs + Vec3{1, 1, 1});
+  q.setorigin(exit, at);
+  q.set_i(exit, q.L.f.think, q.fn(fn_remove_self));
+  q.set_f(exit, q.L.f.nextthink, q.time() + 0.2f);
+  if (held_by != 0 && may_burst(q, who)) burst_at_exit(q, held_by, who);
 }
 
 // THE LAVA BOSS (monster_boss): out of the lava when used; three strikes of lightning. A ball of

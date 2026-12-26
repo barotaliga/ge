@@ -103,7 +103,7 @@ inline constexpr Kind kBaseKinds[] = {
                   .loop = 0.8f,
                   .again = 0.5f,
                   .lead = -0.2f},
-                 // Four grenades 0.3 s apart.
+                 // Four grenades 0.3 s apart, level: it only turns to him.
                  {.fire = Fire::grenade,
                   .damage = 50,
                   .damage_max = 50,
@@ -111,7 +111,8 @@ inline constexpr Kind kBaseKinds[] = {
                   .windup = 0.4f,
                   .every = 0.3f,
                   .loop = 1.0f,
-                  .shots = 4}},
+                  .shots = 4,
+                  .level = true}},
      .search = {"gunner/gunsrch1.wav"}},
     {.classname = "monster_berserk",
      .name = "a berserker",

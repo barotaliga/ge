@@ -1,7 +1,8 @@
-// QUAKE II'S AIM IN WHOLE DEGREES: before the game spreads a bullet, a pellet or a thrown grenade
-// it turns the way it was aimed into a yaw and a pitch without their fractions, so the shot leaves
-// up to a degree nearer due east and nearer level than the crosshair. Bolts, rockets and the rail
-// go straight. A host of the shared shots (q2_shots.hpp) hands these axes out as its `turned`.
+// QUAKE II'S AIM IN WHOLE DEGREES: before the game spreads a bullet or a pellet, a player's or a
+// monster's, it turns the way it was aimed into a yaw and a pitch without their fractions, so the
+// shot leaves up to a degree nearer due east and nearer level than the aim. A thrown grenade keeps
+// its aim: only its loft and scatter are taken about the cut one. Bolts, rockets and the rail go
+// straight. A host of the shared shots (q2_shots.hpp) hands these axes out as its `turned`.
 //
 // ge:summary The axes of an aim cut to whole degrees, as Quake II cuts a bullet's, a pellet's
 // ge:keywords q2_whole_axes whole-degrees aim bullets pellets grenade off-crosshair turned aimfix

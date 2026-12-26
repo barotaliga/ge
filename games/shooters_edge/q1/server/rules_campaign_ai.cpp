@@ -376,6 +376,19 @@ void anim_tick(A& q) {
   q.set_f(me, q.L.f.frame, f);
 }
 
+namespace {
+
+// How far the frame shown carries it: one of Quake's kinds by its own stride, any other evenly.
+float stride(A& q, bool runs) {
+  const int32_t me = q.self();
+  const int row = static_cast<int>(q.f(me, f_roster_row));
+  if (row > 0)
+    return ge::classic::q1_step(ge::classic::kQ1Monsters[row - 1], runs, q.f(me, q.L.f.frame));
+  return q.f(me, runs ? f_run_step : f_walk_step);
+}
+
+}  // namespace
+
 // THE STATES as thinks: one step every 0.1 s at the kind's distances.
 void monster_stand(A& q) {
   const int32_t me = q.self();
@@ -388,14 +401,14 @@ void monster_walk(A& q) {
   const int32_t me = q.self();
   set_think(q, me, fn_monster_walk, q.time() + 0.1f);
   frame_loop(q, q.v(me, f_fr_walk));
-  ai_walk(q, q.f(me, f_walk_step));
+  ai_walk(q, stride(q, false));
 }
 
 void monster_run(A& q) {
   const int32_t me = q.self();
   set_think(q, me, fn_monster_run, q.time() + 0.1f);
   frame_loop(q, q.v(me, f_fr_run));
-  ai_run(q, q.f(me, f_run_step));
+  ai_run(q, stride(q, true));
 }
 
 // BEING HURT. By anything but itself or its enemy, it turns on the attacker, unless he is of its

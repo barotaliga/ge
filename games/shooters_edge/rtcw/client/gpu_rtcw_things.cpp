@@ -896,7 +896,10 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
       at.frame = at.before = 0;
       return place_model(f, *shot, at);
     }
-  if (const RtcwWornModel* lent = worn_.flag_thing(told.model); lent != nullptr) {
+  // Quake II's hook and techs. A hook of ours stands for the hook, and needs none of its files.
+  const RtcwWornModel* our_hook = told.hook ? own_.flies(told.model) : nullptr;
+  if (const RtcwWornModel* lent = our_hook != nullptr ? our_hook : worn_.flag_thing(told.model);
+      lent != nullptr) {
     constexpr float kShows = 0.6f;  // the least light it is found by, as in its own game
     return place_model(f, *lent, told, kShows);
   }
