@@ -56,7 +56,7 @@ def ceiling(p, plain=False):
         return c.done()
     # A hoop halfway up the dome and a boss where the ribs meet.
     c.add(np.hypot(np.maximum(dome - 0.6, 0), p[:, 2] - 12.6) - 1.2, PLATE)
-    c.add(lathe(p, (0, 0, 0), [(0, 16.6), (3.6, 16.6), (3.0, 19.0), (0, 19.8)], 0.3), EDGE)
+    c.add(lathe(p, (0, 0, 0), [(0, 16.6), (3.6, 16.6), (3.0, 19.0), (0, 19.8)], 0.3), PLATE)
     for i in range(6):
         w = (i + 0.5) * k
         c.add(ball(p, (27.8 * np.cos(w), 27.8 * np.sin(w), 3.4), 1.7), BRASS)
@@ -132,5 +132,5 @@ ITEMS = [each
          for at, f, lo, hi in (("ceiling", ceiling, (-33, -33, -1), (33, 33, 22)),
                                ("wall", wall, (-36, -19, -1), (36, 19, 22)))
          for kind, burns in (("warm", WARM), ("cold", COLD))
-         for each in pair(f"lamp_{at}_{kind}", f, lo, hi, 0.62, 1300, 300, burns, 16.0, 0.30)]
+         for each in pair(f"lamp_{at}_{kind}", f, lo, hi, 0.62, 1300, 300, burns, 16.0, 0.50)]
 ITEMS += pair("torch_wall", torch, (-12, -7, -1), (43, 7, 36), 0.42, 1000, 260, EMBER, 3.0, 0.06)
