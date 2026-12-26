@@ -75,6 +75,7 @@ struct Q3ClientMirror : SquadMirror {
   int player_model = 0, rocket_model = 0, grenade_model = 0;
   int32_t solids_of = -1;  // the snapshot `solids` was filled from
   double last_now = -1;
+  int32_t blow_event = -1;  // the last blow his client was told of (-1: none yet)
 
   bool start(const SquadMap& map, std::string& error) override;
   void update() override;

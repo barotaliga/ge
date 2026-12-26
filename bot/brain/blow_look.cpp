@@ -1,6 +1,7 @@
 // Turning to a hit (blow_look.hpp).
 //
 // ge:summary The bearing of a blow, its moment, and the look down it (`blowlook`)
+// ge:keywords blow-kick blow_spot view-kick
 // ge:keywords blow_bearing blow_note blow_look blowlook turn-to-hit behind
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_blow_look_test.cpp
@@ -30,6 +31,10 @@ constexpr double kRoundStep_s = 0.45;  // a look round: three turns, each this l
 constexpr float kRoundTurn = 120;      // and this far, degrees: nowhere is left out
 constexpr float kFallFast = 400;       // falling faster than this, units/s, the landing hurts
 constexpr double kFell_s = 0.3;        // and its hurt is told within this
+constexpr float kRunPitch = 0.002f;    // Quake II tilts the view by the run's speed on, degrees,
+constexpr float kRunRoll = 0.005f;     // and aside
+constexpr float kKicked = 1;           // a kick past this is a blow's: a stride's sway is less
+constexpr float kBlowOff = 320;        // a blow whose way alone is known came from so far, units
 constexpr float kEye = 22;
 constexpr float kFace = 80;  // over a boss's origin: where its throws leave it
 
@@ -45,6 +50,24 @@ bool blow_bearing(sh::Vec3f self, float yaw, sh::Vec3f from, sh::Vec3f& at) {
   while (off < -180) off += 360;
   if (std::fabs(off) < kInView) return false;
   at = {self.x + d.x / flat * kLookAway, self.y + d.y / flat * kLookAway, self.z + kEye};
+  return true;
+}
+
+sh::Vec3f blow_spot(sh::Vec3f self, sh::Vec3f toward) {
+  const float len = std::sqrt(sh::dot(toward, toward));
+  return len > 0 ? self + toward * (kBlowOff / len) : self;
+}
+
+bool BlowKick::read(float vigour, sh::Vec3f self, sh::Vec3f velocity, float yaw, sh::Vec3f kick,
+                    sh::Vec3f& from) {
+  const bool hurt = vigour < had;
+  had = vigour;
+  if (!hurt) return false;
+  const sh::ViewAxes view = sh::angle_vectors({0, yaw, 0});
+  const float down = kick.x - sh::dot(velocity, view.forward) * kRunPitch;
+  const float right = kick.z - sh::dot(velocity, view.right) * kRunRoll;
+  if (down * down + right * right < kKicked * kKicked) return false;
+  from = blow_spot(self, view.right * right - view.forward * down);
   return true;
 }
 

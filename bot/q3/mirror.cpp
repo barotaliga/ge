@@ -3,6 +3,7 @@
 // ge:skill bots net shooter
 #include "bot/q3/mirror.hpp"
 
+#include "bot/brain/blow_look.hpp"
 #include "bot/q3/ctf_q3.hpp"
 
 #include <algorithm>
@@ -346,6 +347,19 @@ void Q3ClientMirror::update() {
     x.view_ofs = {0, 0, static_cast<float>(ps->view_height)};
     if (me + 1 >= sv.num_edicts) sv.num_edicts = me + 2;
     numbers_of(*ps, s.world.clients[me].numbers);
+    // Which side he was hit from since the last snapshot: told as the way the blow went.
+    hurt_from.clear();
+    if (seen.damage_event != blow_event) {
+      const bool first = blow_event < 0;
+      blow_event = seen.damage_event;
+      constexpr int32_t kNoWay = 255;  // both bytes: the world's own harm
+      if (!first && (seen.damage_yaw != kNoWay || seen.damage_pitch != kNoWay)) {
+        const auto degrees = [](int32_t byte) { return static_cast<float>(byte) * (360.0f / 256); };
+        const sh::Vec3f went =
+            sh::angle_vectors({degrees(seen.damage_pitch), degrees(seen.damage_yaw), 0}).forward;
+        hurt_from.push_back(ge::shooterbots::blow_spot(x.origin, went * -1.0f));
+      }
+    }
     sv.clients[static_cast<size_t>(me)].active = true;
     s.world.clients[me].active = true;
   }

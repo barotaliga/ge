@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_team_test.cpp
 #include "bot/brain/launcher_fire.hpp"
 
+#include "bot/brain/fighter_parts.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -25,6 +27,9 @@ namespace ai = ge::ai;
 
 namespace {
 
+constexpr float kGunUnder = 8;        // the gun under his eye, units
+constexpr float kOverChest = 14;      // over a sill he aims at the chest,
+constexpr float kOverHead = 26;       // or the head: so far over the middle, units
 constexpr int32_t kItQuad = 4194304;  // the quad's IT_ bit
 constexpr float kMuzzleSway = 12;     // how far beside his line a shot may leave on the run, units
 constexpr float kBlastLast = 100;     // the nearest one with no other gun loaded, units
@@ -428,6 +433,22 @@ float foe_middle(const Fighter& f, const sb::BotView& s) {
   if (f.arsenal->middle == nullptr || e <= s.sv.set.maxclients || e >= s.sv.num_edicts) return 0;
   const auto mi = static_cast<size_t>(s.sv.edicts[static_cast<size_t>(e)].modelindex);
   return mi > 0 && mi < s.models.size() ? f.arsenal->middle(s.models[mi]) : 0;
+}
+
+float over_sill(const Fighter& f, const sb::BotView& s, int me, float dz) {
+  for (const sb::Contact& k : f.bot.senses.contacts) {
+    if (k.ent != f.bot.target || !k.visible) continue;
+    const sh::Vec3f o = s.world.entities[static_cast<size_t>(me)].origin;
+    const sh::Vec3f gun{o.x, o.y, o.z + f.bot.senses.set.view_height - kGunUnder};
+    const sh::Vec3f him = at_of(k.seen);
+    // (The shot flies along his view, so as far under where he aims as the gun is under his eye.)
+    for (const float up : {0.f, kOverChest, kOverHead})
+      if (fighter_parts::clear_line(s, gun,
+                                    {him.x, him.y, him.z + f.bot.aim_up + dz + up - kGunUnder}))
+        return up;
+    break;
+  }
+  return 0;
 }
 
 float gun_climb(Fighter& f, const BotWeapon* held, const Stats& st, double t) {

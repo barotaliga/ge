@@ -3,10 +3,12 @@
 // him has none, and an aim in hand is not taken from him.
 //
 // ge:summary Tests the turn to an unseen hit: which blows have a bearing, when the look is set
+// ge:keywords test blow-kick blow_spot view-kick
 // ge:keywords test blow_look blow_bearing blowlook hit behind turn damage-direction
 // ge:skill shooterbots bots testing
 #include "bot/brain/blow_look.hpp"
 
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -105,4 +107,26 @@ TEST(a_hit_by_what_is_gone_turns_him_all_round_and_a_hard_landing_does_not) {
   CHECK(left);
   CHECK(right);
   CHECK(ahead);
+}
+
+TEST(the_side_of_a_blow_is_read_off_the_kick_of_his_view) {
+  sb::BlowKick blow;
+  const sh::Vec3f self{100, 100, 24}, still;
+  sh::Vec3f from;
+  CHECK(!blow.read(100, self, still, 0, {0, 0, 0}, from));
+  // Looking east: hit from the south, his view rolls right; from the west, it is thrown forward.
+  CHECK(blow.read(97, self, still, 0, {0, 0, 1.5f}, from));
+  CHECK(from.y < self.y - 100 && std::fabs(from.x - self.x) < 1);
+  CHECK(blow.read(94, self, still, 0, {1.5f, 0, 0}, from));
+  CHECK(from.x < self.x - 100 && std::fabs(from.y - self.y) < 1);
+  CHECK(!blow.read(94, self, still, 0, {1.2f, 0, 0}, from));  // the kick fading, no new hit
+  // The tilt of his own run to the right is none of it: what is left came from before him.
+  CHECK(blow.read(90, self, {0, -300, 0}, 0, {-1.5f, 0, 1.5f}, from));
+  CHECK(from.x > self.x + 100 && std::fabs(from.y - self.y) < 1);
+  CHECK(!blow.read(88, self, {0, -300, 0}, 0, {0, 0, 1.5f}, from));  // slime: no kick
+}
+
+TEST(a_blow_known_by_its_way_alone_lies_some_steps_down_it) {
+  const sh::Vec3f at = sb::blow_spot({10, 20, 30}, {0, 2, 0});
+  CHECK(at.x == 10 && at.y > 200 && at.z == 30);
 }

@@ -56,6 +56,7 @@ constexpr double kHeldUp_s = 0.5;  // for this long, he standing still
 constexpr float kPushing = 60;     // slower than this against it he is stopped by it, units/s
 constexpr float kTouch = 12;       // it is this near his box on the way he presses, units
 constexpr float kBackOff = 96;     // backed off its face this far, off the plate before it, units
+constexpr float kRoomAt = 48;      // a fight's steps toward it stop short of the plate by this
 constexpr double kBackMost_s = 6;  // for this long at most,
 constexpr double kBackAgain_s = 1.5;  // and then this long to run on under it
 constexpr double kDeg = 180.0 / ge::core::kPi;
@@ -508,11 +509,23 @@ bool crusher_back(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& c
     f.crusher_again = t + kBackAgain_s;
     return false;
   }
-  cmd.forward = cmd.side = 0;
   const sh::Vec3f off = across_from(e);
-  if (std::max(off.x, off.y) >= kBackOff) return true;  // off its plate: watched till it is up
-  // Straight away from its face.
   const bool on_x = off.x >= off.y;
+  if (std::max(off.x, off.y) >= kBackOff) {  // off its plate: watched till it is up
+    // In a fight his feet are the fight's, but not back onto the plate (jail1's gate: he stood
+    // before it five seconds, an infantryman's gun on him).
+    if (f.range_fall && f.bot.aiming && (cmd.forward != 0 || cmd.side != 0)) {
+      const sh::Vec3f to = along(
+          cmd.angles.y + ge::core::libm::atan2(-static_cast<double>(cmd.side), cmd.forward) * kDeg);
+      const float in = on_x ? (self.origin.x < e.absmin.x ? to.x : -to.x)
+                            : (self.origin.y < e.absmin.y ? to.y : -to.y);
+      if (in <= 0 || std::max(off.x, off.y) >= kBackOff + kRoomAt) return false;
+    }
+    cmd.forward = cmd.side = 0;
+    return true;
+  }
+  cmd.forward = cmd.side = 0;
+  // Straight away from its face.
   const double away = on_x ? (self.origin.x < e.absmin.x ? 180.0 : 0.0)
                            : (self.origin.y < e.absmin.y ? -90.0 : 90.0);
   const int k = static_cast<int>(std::lround(std::remainder(away - cmd.angles.y, 360.0) / 45)) & 7;

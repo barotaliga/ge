@@ -1471,6 +1471,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
           }
         break;
       }
+  } else if (held && !held->blast && !f.bot.lob && !dead) {
+    f.bot.aim_dz += sb::over_sill(f, s, me, f.bot.aim_dz);
   }
 
   if (f.escort.leader >= 0) escort_sense(f, s, me, t);
@@ -1740,11 +1742,15 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   if (!dead && !f.bot.pilot.pilot.crushing) button_poke_cmd(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "poke");
   if (!dead) floor_trap_cmd(f, s, me, cmd);
-  const bool taken = dead || harm_out(f, s, me, t, cmd);
-  f.stepped_clear = !taken && mover_dodge(f, s, me, t, cmd);
-  f.backing |= f.stepped_clear ||
-               (!taken && !crusher_back(f, s, me, t, cmd) && shot_dodge(f, s, me, t, cmd));
   keys_mark(f, cmd, keys_was, "trap");
+  const bool taken = dead || harm_out(f, s, me, t, cmd);
+  keys_mark(f, cmd, keys_was, "harm");
+  f.stepped_clear = !taken && mover_dodge(f, s, me, t, cmd);
+  keys_mark(f, cmd, keys_was, "mover");
+  const bool crushed = !taken && !f.stepped_clear && crusher_back(f, s, me, t, cmd);
+  keys_mark(f, cmd, keys_was, "crusher");
+  f.backing |= f.stepped_clear || (!taken && !crushed && shot_dodge(f, s, me, t, cmd));
+  keys_mark(f, cmd, keys_was, "shots");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);
   if (!dead) f.backing |= train_by(f, s, me, t, cmd) || car_boarded(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "escort");
