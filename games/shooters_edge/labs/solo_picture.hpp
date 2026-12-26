@@ -21,7 +21,8 @@
 #include "brush/read.hpp"
 #include "lab/raster.hpp"
 #include "overview/plate.hpp"
-#include "shooterbots/solo_run.hpp"
+#include "play/level_run.hpp"
+#include "shooter/trace.hpp"
 #include "vfs/palette.hpp"
 
 namespace shooters_edge::labs {
@@ -113,10 +114,16 @@ inline ov::Floors solo_floors(const ge::brush::Map& m, const ov::Frame& fr,
   return out;
 }
 
-// The trail of `r` over the map in `file`; false with the reason in `*error`.
+// What is drawn of a run: the way that got through, where he died, and whether he got out.
+struct SoloDrawn {
+  std::span<const ge::shooter::Vec3f> trail;
+  std::span<const ge::play::LevelDeath> died;
+  bool out = false;
+};
+
+// `r` over the map in `file`; false with the reason in `*error`.
 inline bool solo_picture(std::span<const uint8_t> file, const ge::vfs::Palette* palette,
-                         const ge::shooterbots::SoloReport& r, int most_px, gl::Picture* out,
-                         std::string* error) {
+                         const SoloDrawn& r, int most_px, gl::Picture* out, std::string* error) {
   ge::brush::Map m;
   if (!ge::brush::read_bsp(file, &m, error)) return false;
   double lo[3], hi[3];
@@ -145,11 +152,13 @@ inline bool solo_picture(std::span<const uint8_t> file, const ge::vfs::Palette* 
       gl::draw_line(*out, x(a), y(a), x(b), y(b), pass == 0 ? dark : c, pass == 0 ? 6 : 3);
     }
   const gl::Rgba red{235, 40, 40, 255}, green{70, 220, 90, 255}, white{255, 255, 255, 255};
-  for (const Vec3f& p : r.died)
+  for (const ge::play::LevelDeath& d : r.died) {
+    const auto px = static_cast<double>(fr.px(d.at[0])), py = static_cast<double>(fr.py(d.at[1]));
     for (int pass = 0; pass < 2; pass++)
       for (const double way : {-1.0, 1.0})
-        gl::draw_line(*out, x(p) - 7, y(p) - 7 * way, x(p) + 7, y(p) + 7 * way,
-                      pass == 0 ? dark : red, pass == 0 ? 6 : 3);
+        gl::draw_line(*out, px - 7, py - 7 * way, px + 7, py + 7 * way, pass == 0 ? dark : red,
+                      pass == 0 ? 6 : 3);
+  }
   if (!r.trail.empty()) {
     gl::fill_disc(*out, x(r.trail.front()), y(r.trail.front()), 10, dark);
     gl::fill_disc(*out, x(r.trail.front()), y(r.trail.front()), 7, green);
