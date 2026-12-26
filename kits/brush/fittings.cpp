@@ -55,16 +55,17 @@ V3 v3(const double p[3]) { return {p[0], p[1], p[2]}; }
 // Whether a 46 map's face shows its picture once and whole, two metres or more of it: a stained
 // window, a carved relief, a banner. No one bolts a lamp to it.
 bool shows_a_picture(const Map& map, const Surface& s) {
-  constexpr double kSize = 2 / kUnitM, kWhole[2] = {0.9, 1.1};
-  double lo[5] = {1e30, 1e30, 1e30, 1e30, 1e30}, hi[5] = {-1e30, -1e30, -1e30, -1e30, -1e30};
+  constexpr double kSize = 2 / kUnitM, kWholeLeast = 0.9, kWholeMost = 1.1;
+  double lo[5], hi[5];
+  std::fill(lo, lo + 5, 1e30), std::fill(hi, hi + 5, -1e30);
   for (uint32_t i = 0; i < s.count; ++i) {
     const Vertex& v = map.vertices[map.indices[s.first + i]];
     const double at[5] = {v.pos[0], v.pos[1], v.pos[2], v.st[0], v.st[1]};
     for (int k = 0; k < 5; ++k) lo[k] = std::min(lo[k], at[k]), hi[k] = std::max(hi[k], at[k]);
   }
-  const auto whole = [&](int k) { return hi[k] - lo[k] > kWhole[0] && hi[k] - lo[k] < kWhole[1]; };
+  const auto whole = [&](double shown) { return shown > kWholeLeast && shown < kWholeMost; };
   const double wide = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
-  return whole(3) && whole(4) && wide >= kSize;
+  return whole(hi[3] - lo[3]) && whole(hi[4] - lo[4]) && wide >= kSize;
 }
 
 // Where a 46 map's own flames burn (their pictures, `flame_fire_name`): engine m, one a face.
