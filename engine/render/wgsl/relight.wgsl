@@ -352,7 +352,8 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
       let rg = unpack2x16float(relight_live[at_node]);
       more += vec3f(rg, unpack2x16float(relight_live[at_node + 1u]).x) * w.x * w.y;
     }
-    rest = max(rest + more * (lean.w * kRelightOpenMost * gain), vec3f());
+    let past = select(gain, 1.0, relight.rows.x != 0u);  // the tiles' gain is on it already
+    rest = max(rest + more * (lean.w * kRelightOpenMost * past), vec3f());
   }
   let from_way = lean.xyz;
   let facing = max(dot(from_way, flat_n), 0.35);

@@ -83,6 +83,11 @@ struct Holes {
   float open = 0;              // the share of it that is holes, 0..1
 };
 
+// The box a part that moves (a door) fills where it stands shut, m.
+struct DoorBox {
+  float low[3] = {0, 0, 0}, high[3] = {0, 0, 0};
+};
+
 struct Scene {
   std::vector<float> positions;        // xyz a vertex, m
   std::vector<uint32_t> indices;       // three a triangle
@@ -91,6 +96,9 @@ struct Scene {
   // One a triangle, 1: it TAKES light and stops none, for a face that may be gone a moment later (a
   // door's, a lift's); no ray meets it. Empty, or past its end: every face stops light.
   std::vector<uint8_t> tri_open;
+  // The doors, shut: the light is worked out as if they stood open, and what of it passes each box
+  // is remembered, so a door that shuts takes it away (relight/doors.hpp).
+  std::vector<DoorBox> doors;
   // Faces with holes. All three empty: no face has any.
   std::vector<float> uvs;  // two a vertex: its place in the picture
   std::vector<uint32_t>

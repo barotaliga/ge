@@ -1637,8 +1637,17 @@ out at the pixel, every frame, from the lamps as they are now.
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
   door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
-  to that lamp by them, a little softly at the edge. A lamp near no door asks nothing. What goes
-  round by the walls still passes a closed door.
+  to that lamp by them, a little softly at the edge. A lamp near no door asks nothing.
+- **What goes round by the walls** stops at a shut door too, where the scene names the box each door
+  fills shut (`bake::Scene::doors`, `relight/doors.hpp`). The field is still worked out with every door
+  open, and remembers what came through each: a link that crosses a door's box is sent by a stand-in
+  of the tile it meets (`Field::through`, with the light it sent as built), and a lamp that reaches a
+  tile by a door is noted (`Field::door_lamps`). A frame lays the doors it is given over those boxes
+  (`render/relight_doors.hpp`): a doorway is as open as the share of its box none of them fills, and
+  the live bounce takes the rest away, over the few frames any change of light takes. A way through
+  two doors needs both open. The game hands over every door, in sight or not, or the light comes back
+  into a room while nobody looks. Not yet: figures, pools and fog behind a shut door are lit as if it
+  stood open, and the sun and a rocket's bounce pass it.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own. The narrow flat faces of a curve share what each was given
@@ -1684,7 +1693,9 @@ out at the pixel, every frame, from the lamps as they are now.
   more apart. `build_pool` names each point's six strongest lamps with how much of each comes
   through, by shadow rays, and what the walls and the sky send down on it; a point in rock shows
   its nearest open neighbour. A frame's `light_pool` is then a few products a point, so a pool
-  flickers and goes dark with its lamps, and a guest asks one ray at every other point.
+  flickers and goes dark with its lamps, and a guest asks one ray at every other point. A point
+  knows what it gets of each piece of the sky too, straight and off the walls that see it, so given
+  the sky as it is drawn now it follows the hour and the clouds as the walls do.
   `show_pool` opens the dark as the walls are opened and packs it for the body's own uniform
   (`set_water_light`, `set_liquid_light`), so no pass binds anything more. In the shaders `room_at`
   gives it where the one grey `room` stood: scum, foam, the liquid's own colour, its haze and

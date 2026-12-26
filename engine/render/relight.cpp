@@ -14,6 +14,7 @@
 #include "relight/lattice.hpp"
 #include "relight/store.hpp"
 #include "render/relight_bounce.wgsl.hpp"
+#include "render/relight_doors.hpp"
 #include "render/relight_guests.hpp"
 #include "render/relight_guests.wgsl.hpp"
 #include "render/relight_ways.hpp"
@@ -147,11 +148,11 @@ void create_relight(gpu::Device& device, gpu::PipelineSet& pipelines, Relight& r
                   {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::storage_read,
                    Slot::storage_read, Slot::storage, Slot::storage, Slot::store_rgba8},
                   wgpu::ShaderStage::Compute);
-  r.bounce_layout =
-      make_layout(device, "relight.bounce",
-                  {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::storage_read,
-                   Slot::storage_read, Slot::storage_read, Slot::storage, Slot::storage},
-                  wgpu::ShaderStage::Compute);
+  r.bounce_layout = make_layout(
+      device, "relight.bounce",
+      {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::storage_read,
+       Slot::storage_read, Slot::storage_read, Slot::storage, Slot::storage, Slot::storage_read},
+      wgpu::ShaderStage::Compute);
   wgpu::ComputePipelineDescriptor c{};
   c.label = "relight.guests";
   c.layout = make_pipeline_layout(device, "relight.guests", {r.guests_layout, trace});
@@ -166,6 +167,12 @@ void create_relight(gpu::Device& device, gpu::PipelineSet& pipelines, Relight& r
   c.label = "relight.gather";
   c.compute.entryPoint = "gather_main";
   r.p_gather = pipelines.add_compute(device, c);
+  c.label = "relight.through";
+  c.compute.entryPoint = "through_main";
+  r.p_through = pipelines.add_compute(device, c);
+  c.label = "relight.door_lamps";
+  c.compute.entryPoint = "door_lamps_main";
+  r.p_door_lamps = pipelines.add_compute(device, c);
   r.shade_atlas =
       make_texture(device, "relight.shades", kRelightShadeSide, kRelightShadeSide, 1,
                    wgpu::TextureFormat::Depth32Float,
@@ -185,6 +192,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.sky_built = r.sky_sent = field.dome;
   r.bounce_left = 0;
   r.changed = true;
+  set_relight_gates(device, r, field);
   // The book: the sheets' tables, then the tiles.
   std::vector<uint32_t> book(relight::lent_table(field));
   const auto first_tile = static_cast<uint32_t>(book.size());
@@ -246,10 +254,12 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
                            uint64_t{kRelightPairs} * kRelightWays * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
-  r.sent = make_buffer(device, "relight.sent", uint64_t{field.senders()} * 8 + 16, BU::Storage);
+  r.sent = make_buffer(device, "relight.sent", (field.senders() + uint64_t{r.through}) * 8 + 16,
+                       BU::Storage);
   r.jobs =
       make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 32, BU::Storage);
-  r.changes = make_buffer(device, "relight.changes", lamps.size() * 16 + 16, BU::Storage);
+  r.changes = make_buffer(device, "relight.changes",
+                          (lamps.size() + relight_gate_rows(r)) * 16 + 16, BU::Storage);
   r.lamps = make_buffer(device, "relight.lamps", (lamps.size() + 1) * sizeof(GpuLamp), BU::Storage);
   r.info = make_buffer(device, "relight.info", sizeof(GpuInfo), BU::Uniform);
 
@@ -278,6 +288,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   u.counts[1] = r.nodes;
   u.counts[2] = first_tile;
   u.counts[3] = (r.tiles + r.nodes) * 2;
+  u.rows[0] = field.sent_held ? 1 : 0;
   u.info[0] = r.tiles * 2;
   u.info[2] = static_cast<uint32_t>(lamps.size());
   u.info[3] = u.counts[3] + kept_words;
@@ -307,7 +318,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
       {r.info, r.jobs, r.grounds, r.sheets, r.book, r.live, r.means, r.guest_pages.CreateView()});
   r.bounce_group =
       make_group(device, "relight.bounce", r.bounce_layout,
-                 {r.info, r.grounds, r.book, r.changes, r.means, r.links, r.live, r.sent});
+                 {r.info, r.grounds, r.book, r.changes, r.means, r.links, r.live, r.sent, r.gates});
 }
 
 RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle) {
@@ -619,6 +630,7 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   stage_bodies(r, figures, place);
   u.sizes_c[2] = r.settings.bright;
   u.sizes_c[3] = r.settings.dark;
+  r.changed = turn_relight_doors(r, doors) || r.changed;
   if (r.changed || !guests.empty()) {
     if (r.bounce_left == 0) r.bounce_sends = false;
     r.bounce_left = kBounceTail;
@@ -627,6 +639,7 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   bool off = false;
   for (const std::vector<float>* levels : {&r.level, &r.glow_level})
     for (const float l : *levels) off = off || std::fabs(l - 1) > 1e-4f;
+  off = off || relight_doors_shut(r);
   off = off || (r.sky_sent && r.sky_sent->light != r.sky_built->light);
   r.stats.guests = static_cast<uint32_t>(guests.size());
   r.stats.pairs = static_cast<uint32_t>(r.pairs.size());
@@ -651,10 +664,11 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   if (!r.staged_jobs.empty())
     device.queue.WriteBuffer(r.jobs, 0, r.staged_jobs.data(), r.staged_jobs.size() * 4);
   if (r.changed) {
-    std::vector<float> changes(r.still.size() * 4 + 4, 0);
+    std::vector<float> changes(r.still.size() * 4, 0);
     for (size_t i = 0; i < r.still.size(); i++)
       for (size_t k = 0; k < 3; k++)
         changes[i * 4 + k] = static_cast<float>(r.still[i].colour[k]) * (r.level[i] - 1);
+    stage_relight_gates(r, changes);
     device.queue.WriteBuffer(r.changes, 0, changes.data(), changes.size() * 4);
     // What glows and the sky send their change themselves, behind the tiles.
     std::vector<uint32_t> sent;
@@ -690,13 +704,22 @@ void encode_relight(const Relight& r, const gpu::PipelineSet& pipelines, const T
     pass.End();
   }
   if (!r.stats.bounce) return;
-  const uint32_t count = r.bounce_sends ? r.tiles : r.nodes;
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "relight.bounce");
   pass.SetBindGroup(0, r.bounce_group);
-  pass.SetPipeline(pipelines.compute(r.bounce_sends ? r.p_send : r.p_gather));
-  pass.DispatchWorkgroups((std::min(count, kBounceRow) + 63) / 64,
-                          (count + kBounceRow - 1) / kBounceRow);
-  rec.current().dispatches++;
+  const auto each = [&](uint32_t pipeline, uint32_t count) {
+    if (count == 0) return;
+    pass.SetPipeline(pipelines.compute(pipeline));
+    pass.DispatchWorkgroups((std::min(count, kBounceRow) + 63) / 64,
+                            (count + kBounceRow - 1) / kBounceRow);
+    rec.current().dispatches++;
+  };
+  if (r.bounce_sends) {
+    each(r.p_send, r.tiles);
+    each(r.p_door_lamps, r.door_tiles);
+  } else {
+    each(r.p_through, r.through);
+    each(r.p_gather, r.nodes);
+  }
   pass.End();
 }
 

@@ -63,7 +63,7 @@ struct RelightBody {
 struct RelightInfo {
   counts: vec4u,   // tiles, nodes, the tiles' first word in the book, the guest
                    // pages' first in the live buffer
-  rows: vec4u,     // x, y spare, 1 when the bounce is live, 1 when a tile has guests
+  rows: vec4u,     // x 1 when the tiles send past their gain (relight/field.hpp's sent_held), y spare, 1 when the bounce is live, 1 when a tile has guests
   info: vec4u,     // x the nodes' first word in the live buffer, y jobs, z lamps, w the first
                    // figures' ways in the live buffer (relight_ways.hpp)
   sizes_a: vec4f,  // one over the pages' atlas (w, h), one over the rest's

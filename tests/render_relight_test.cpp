@@ -20,6 +20,7 @@
 #include "check.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu_support.hpp"
+#include "relight_two_rooms.hpp"
 #include "render/post.hpp"
 #include "render/trace.hpp"
 
@@ -66,6 +67,7 @@ b::Scene box() {
 }
 
 struct World {
+  std::vector<r::RelightDoor> doors;
   b::Scene scene = box();
   rl::Field field;
   ge::gpu::PipelineSet pipelines;
@@ -94,7 +96,7 @@ std::vector<float> run(ge::gpu::Device& d, World& w, float level, std::vector<b:
   for (int f = 0; f < frames; f++) {
     w.rec.begin_frame(d);
     r::set_relight_levels(w.relight, std::vector<float>{level});
-    r::prepare_relight(d, w.relight, guests, {}, seen);
+    r::prepare_relight(d, w.relight, guests, {}, seen, w.doors);
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     r::encode_relight(w.relight, w.pipelines, w.trace, w.rec, e);
     w.rec.end_frame(e);
@@ -270,6 +272,59 @@ TEST(the_sky_can_change) {
   double rest = 0;
   for (const float x : run(*d, w, 1, {}, 48)) rest += std::fabs(double{x});
   CHECK_MSG(rest < moved * 0.02, "noon again is off by " + std::to_string(rest / moved));
+  CHECK(d->errors.load() == 0u);
+}
+
+// A door between two rooms shuts: the corners come to what they would hold had the doorway been
+// walled up, with the lamp behind it on or half down; ajar they hold something between; open again
+// the light is back.
+TEST(a_shut_door_holds_the_bounce_back) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  w.scene = ge::test::two_rooms(false);
+  w.scene.doors.push_back(ge::test::kDoorway);
+  CHECK(make(*d, w));
+  rl::Spec spec;
+  spec.occlusion = 0;
+  const b::Scene walled_up = ge::test::two_rooms(true);
+  const rl::Field walled = rl::build_field(walled_up, spec);
+  // What a corner of the dark room, off the doorway, holds with the doorway walled up; by place.
+  const auto dark = [&](const rl::Node& n) { return n.p[0] > 0.3f && std::fabs(n.p[2]) < 1.9f; };
+  double had = 0, want = 0;
+  for (const rl::Node& n : w.field.nodes) had += dark(n) ? double{n.light[1]} : 0;
+  for (const rl::Node& n : walled.nodes) want += dark(n) ? double{n.light[1]} : 0;
+  CHECK_MSG(want < had * 0.02, "walled up it holds " + std::to_string(want / had));
+  const auto held = [&](float level, int frames) {
+    const std::vector<float> now = run(*d, w, level, {}, frames);
+    double sum = 0, lamp_side = 0;
+    for (size_t n = 0; n < w.field.nodes.size(); n++) {
+      const double light = double{w.field.nodes[n].light[1]} + double{now[n * 3 + 1]};
+      if (dark(w.field.nodes[n])) sum += std::fabs(light);
+      if (w.field.nodes[n].p[0] < -0.3f) lamp_side += light;
+    }
+    return std::pair{sum / had, lamp_side};
+  };
+  const b::DoorBox& at = ge::test::kDoorway;
+  r::RelightDoor door;
+  std::copy_n(at.low, 3, door.low);
+  std::copy_n(at.high, 3, door.high);
+  double lamp_open = 0, lamp_walled = 0;
+  for (const rl::Node& n : w.field.nodes) lamp_open += n.p[0] < -0.3f ? double{n.light[1]} : 0;
+  for (const rl::Node& n : walled.nodes) lamp_walled += n.p[0] < -0.3f ? double{n.light[1]} : 0;
+  w.doors = {door};
+  const auto shut = held(1, 48);
+  CHECK_MSG(shut.first < 0.05, "behind the shut door " + std::to_string(shut.first));
+  CHECK_MSG(near(shut.second / lamp_walled, 1, 0.03),
+            "before it " + std::to_string(shut.second / lamp_walled) + ", open " +
+                std::to_string(lamp_open / lamp_walled));
+  CHECK_MSG(held(0.5f, 48).first < 0.05, "a lamp half down shines through the shut door");
+  w.doors[0].low[1] += 1.1f;  // half way up
+  w.doors[0].high[1] += 1.1f;
+  const double ajar = held(1, 48).first;
+  CHECK_MSG(ajar > 0.3 && ajar < 0.7, "half open it holds " + std::to_string(ajar));
+  w.doors.clear();
+  CHECK_MSG(near(held(1, 48).first, 1, 0.02), "open again the light is not back");
   CHECK(d->errors.load() == 0u);
 }
 

@@ -13,6 +13,7 @@
 #include "relight/body.hpp"
 #include "relight/crew.hpp"
 #include "relight/lattice.hpp"
+#include "relight/sky_seen.hpp"
 
 namespace ge::relight {
 
@@ -150,8 +151,9 @@ void find_lamps(const Asked& a, const double p[3], const double wide[2], PoolPoi
   out.full = static_cast<float>(full);
 }
 
-// What the walls and the sky over `p` put on a level face: rays spread by their share of it.
-void find_room(const Asked& a, const double p[3], double room[3]) {
+// What the walls and the sky over `p` put on a level face: rays spread by their share of it. `sky`
+// (null: no dome) gets how much of it hangs on each of the sky's pieces.
+void find_room(const Asked& a, const double p[3], double room[3], PoolLight::Pieces* sky) {
   const int rays = std::max(a.spec.rays, 8);
   double c = 1, s = 0;
   for (int r = 0; r < rays; r++) {
@@ -172,7 +174,10 @@ void find_room(const Asked& a, const double p[3], double room[3]) {
     float shown[3] = {0, 0, 0};
     if (m.sky && !a.spec.day) continue;
     if (m.sky && a.field.dome) {
-      std::copy_n(a.field.dome->light[static_cast<size_t>(bake::dome_piece(way))].data(), 3, shown);
+      const auto piece = static_cast<size_t>(bake::dome_piece(way));
+      std::copy_n(a.field.dome->light[piece].data(), 3, shown);
+      if (sky != nullptr)
+        for (float& c : (*sky)[piece]) c += 1.0f / static_cast<float>(rays);
     } else if (m.sky) {
       for (size_t k = 0; k < 3; k++)
         shown[k] = a.field.learnt.lamps.empty() ? a.scene.sky[k]
@@ -182,13 +187,20 @@ void find_room(const Asked& a, const double p[3], double room[3]) {
       for (int k = 0; k < 3; k++) at[k] = p[k] + way[k] * double{hit.t};
       const uint32_t t = tile_under(a.field, a.field.tri_sheet[hit.tri], at, on);
       if (t != kNone) given_back(a.field, a.scene, t, {}, shown);
+      if (t != kNone && sky != nullptr) {
+        const Tile& tile = a.field.tiles[t];
+        sky_seen(a.field, t, [&](size_t piece, double share) {
+          for (size_t k = 0; k < 3; k++)
+            (*sky)[piece][k] += static_cast<float>(share * double{tile.albedo[k]} / rays);
+        });
+      }
     }
     for (int k = 0; k < 3; k++) room[k] += (double{shown[k]} + double{m.emit[k]}) / rays;
   }
 }
 
 void ask_point(const Asked& a, const double at[2], const double wide[2], uint16_t self,
-               PoolPoint& out) {
+               PoolPoint& out, PoolLight::Pieces* sky) {
   out.lamp.fill(kNoLamp);
   out.share.fill(0);
   out.of = kNoLamp;
@@ -197,7 +209,7 @@ void ask_point(const Asked& a, const double at[2], const double wide[2], uint16_
   out.of = self;
   double room[3] = {0, 0, 0}, extra[3] = {0, 0, 0};
   find_lamps(a, p, wide, out, extra);
-  find_room(a, p, room);
+  find_room(a, p, room, sky);
   const double under[3] = {at[0], a.spec.level - kLift, at[1]};
   out.gain = static_cast<float>(gain_under(a.field, a.tree, under));
   for (size_t k = 0; k < 3; k++)
@@ -305,6 +317,10 @@ PoolLight build_pool(const Field& field, const bake::Scene& scene, const bake::B
     pool.colour.push_back(c);
   }
   pool.points.resize(spot_of(0, pool.nz, pool.nx));
+  if (field.dome) {
+    pool.dome = *field.dome;
+    pool.sky.resize(pool.points.size());  // zeroed
+  }
   const double step[2] = {size[0] / (pool.nx - 1), size[1] / (pool.nz - 1)};
   const double in[2] = {std::min(kInset, 0.25 * size[0]), std::min(kInset, 0.25 * size[1])};
   crew(pool.points.size(), spec.workers == 0 ? crew_size() : spec.workers, spec.stop,
@@ -315,7 +331,8 @@ PoolLight build_pool(const Field& field, const bake::Scene& scene, const bake::B
                                             spec.box[0] + in[0], spec.box[2] - in[0]),
                                  std::clamp(place(spec.box[1], spec.box[3], z, pool.nz),
                                             spec.box[1] + in[1], spec.box[3] - in[1])};
-           ask_point(a, at, step, static_cast<uint16_t>(i), pool.points[i]);
+           ask_point(a, at, step, static_cast<uint16_t>(i), pool.points[i],
+                     pool.sky.empty() ? nullptr : &pool.sky[i]);
          }
        });
   if (told(spec.stop) || !lend(pool, step)) return {};
@@ -324,8 +341,9 @@ PoolLight build_pool(const Field& field, const bake::Scene& scene, const bake::B
 
 void light_pool(const PoolLight& pool, std::span<const float> levels,
                 std::span<const bake::Light> guests, const bake::Scene& scene,
-                const bake::Bvh* tree, std::vector<float>& out) {
+                const bake::Bvh* tree, std::vector<float>& out, const bake::SkyDome* sky) {
   out.assign(pool.points.size() * 3, 0.0f);
+  const bool turned = sky != nullptr && !pool.sky.empty() && sky->light != pool.dome.light;
   for (size_t i = 0; i < pool.points.size(); i++) {
     const PoolPoint& p = pool.points[i];
     if (p.of != i) continue;
@@ -339,7 +357,12 @@ void light_pool(const PoolLight& pool, std::span<const float> levels,
       now += e * std::max(c[0], std::max(c[1], c[2]));
     }
     const float room = (now + 1e-6f) / (p.full + 1e-6f);
-    for (size_t k = 0; k < 3; k++) to[k] += p.room[k] * room;
+    std::array<float, 3> all = p.room;
+    if (turned)
+      for (size_t piece = 0; piece < sky->light.size(); piece++)
+        for (size_t k = 0; k < 3; k++)
+          all[k] += pool.sky[i][piece][k] * (sky->light[piece][k] - pool.dome.light[piece][k]);
+    for (size_t k = 0; k < 3; k++) to[k] += std::max(all[k], 0.0f) * room;
   }
   for (size_t i = 0; i < pool.points.size(); i++) {
     const size_t of = pool.points[i].of;
