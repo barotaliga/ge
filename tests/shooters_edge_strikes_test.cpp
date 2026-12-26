@@ -6,7 +6,8 @@
 //
 // ge:summary Tests: a round's hit as an engine strike: its round, its way, its wall, its pellets
 // ge:keywords test strike strike_map strike_effect struck_round nail pellet hole r_hits r_decals
-// ge:keywords strike_blast_mark crater blast_under_water globe surface_near drawn_lights curved-wall
+// ge:keywords strike_blast_mark crater blast_under_water globe
+// ge:keywords surface_near drawn_lights curved-wall
 // ge:skill render shooter testing
 #include <cmath>
 #include <memory>
