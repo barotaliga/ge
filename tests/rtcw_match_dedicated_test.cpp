@@ -302,6 +302,13 @@ TEST(the_server_is_a_match_or_the_campaign_by_its_map) {
   gn::Status st;
   game.fill_status(made, st);
   CHECK(st.map == "mp_hall" && st.mode == "objective" && st.max_players == 8);
+  // Its players with their sides, and the sides' scores, as a hub draws its scoreboard from them.
+  CHECK(st.teams.size() == 2 && st.teams[0].name == "axis" && st.teams[1].name == "allies");
+  CHECK(st.players.size() == 1);
+  if (st.players.size() == 1) {
+    CHECK(st.players[0].name == "Fritz" && st.players[0].flags == gn::kPlayerBot);
+    CHECK_MSG(st.players[0].team == "axis" || st.players[0].team == "allies", st.players[0].team);
+  }
   game.destroy(made);
 }
 

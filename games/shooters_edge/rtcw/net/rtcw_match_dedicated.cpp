@@ -8,6 +8,8 @@
 #include "shooters_edge/classic/match_log.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -29,6 +31,7 @@
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -485,13 +488,33 @@ void fill_status(const void* game, ge::net::Status& st) {
   st.mode = type_name(g.serve.rules.set.game_type);
   st.max_players = g.config.host.server.max_clients;
   st.locked = sv::rtcw_match_asks_password(g.serve.rules.set);
-  for (size_t n = 0; n < g.serve.rules.seats.size() && g.serve.running; ++n) {
-    if (!g.serve.rules_has(int(n))) continue;
-    ge::net::StatusPlayer p;
-    p.name = g.serve.rules.seats[n].name;
-    p.score = g.serve.rules_score(int(n));
-    p.ping_ms = uint16_t(std::clamp(g.serve.rules.seats[n].ping, 0, 999));
-    st.players.push_back(std::move(p));
+  if (!g.serve.running) return;
+  const sv::RtcwGameRules& r = g.serve.rules;
+  constexpr size_t kTextSideScores = 6;
+  constexpr int32_t kMinuteMs = 60000;
+  constexpr std::string_view kSides[] = {"axis", "allies"};
+  for (size_t side = 0; side < std::size(kSides); ++side) {
+    ge::net::StatusTeam& t = st.teams.emplace_back();
+    t.name = kSides[side];
+    t.score = std::atoi(r.texts[kTextSideScores + side].c_str());
+  }
+  // As its scoreboard has them: best first, the watchers last.
+  for (const int slot : sv::rtcw_match_ranks(r)) {
+    if (!g.serve.rules_has(slot)) continue;
+    const auto n = size_t(slot);
+    const sv::RtcwSeat& seat = r.seats[n];
+    const sv::RtcwMatchPlayer& f = r.match.players[n];
+    ge::net::StatusPlayer& p = st.players.emplace_back();
+    p.name = seat.name;
+    // One who watches another carries that player's numbers; his own are kept apart.
+    p.score = f.watching != sv::RtcwWatching::kNone ? f.kept[size_t(sv::kRtcwKeptScore)]
+                                                    : g.serve.rules_score(slot);
+    p.ping_ms = uint16_t(std::clamp(seat.ping, 0, 999));
+    p.minutes = uint16_t(std::clamp((r.game.level_time - f.entered_at) / kMinuteMs, 0, 9999));
+    if (seat.team == sv::kRtcwTeamAxis || seat.team == sv::kRtcwTeamAllies)
+      p.team = kSides[size_t(seat.team - sv::kRtcwTeamAxis)];
+    if (seat.team == sv::kRtcwTeamSpectator) p.flags |= ge::net::kPlayerSpectator;
+    if (g.serve.bots && g.serve.bots->all[n].in) p.flags |= ge::net::kPlayerBot;
   }
 }
 
