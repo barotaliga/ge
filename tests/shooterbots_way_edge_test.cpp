@@ -227,6 +227,23 @@ TEST(pinned_under_a_ledge_of_the_shaft_he_steps_back_to_the_lifts_middle) {
   CHECK(!sb::way_pinned_on_mover(sb::BotView(v), 1));
 }
 
+TEST(pinned_at_the_lifts_middle_already_his_keys_stay_his) {
+  // fact2's train at rest, a slope beside it: walked to its middle he was held there for good.
+  Shaft t({lb::box({-120, -200, 57}, {-10, 200, 90})});
+  const sb::WayThrough w;
+  const int lift = t.bench.spawn_box({10, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
+  t.bench.ent(lift).modelindex = 1;
+  t.bench.ent(1).origin = {5, 0, 24};
+  View v(t.bench.sv);
+  CHECK(sb::way_pinned_on_mover(sb::BotView(v), 1));
+  sh::MoveCmd cmd{};
+  cmd.forward = -400;
+  CHECK_MSG(
+      !sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400,
+      "a player at the middle of a lift at rest was held there (way_hold_on_mover in "
+      "way_hands.cpp)");
+}
+
 TEST(a_hole_under_a_shallow_lid_is_through_it_and_the_floor_beside_it_is_not) {
   // e4m2's trap door over a teleporter: a unit of floor, the place under it barely a step down.
   const ge::shooter::Vec3f lo{311, -193, 751}, hi{393, 1, 769};

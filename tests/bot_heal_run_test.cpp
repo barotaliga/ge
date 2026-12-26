@@ -113,6 +113,16 @@ TEST(a_foe_on_the_straight_line_but_off_the_way_there_does_not_keep_him) {
   CHECK(r.run(20) == 0);
 }
 
+TEST(in_a_campaign_a_box_the_guard_stands_behind_is_not_run_for) {
+  Room match(3, 4);
+  match.foe({1000, 0, 24});  // past the east box, off the way that bends to it
+  CHECK(match.run(20) == 0);
+  Room campaign(3, 4);
+  campaign.f->range_fall = true;
+  campaign.foe({1000, 0, 24});
+  CHECK(campaign.run(20) == 1);
+}
+
 TEST(a_foe_beside_or_behind_him_is_run_from) {
   Room beside(3, 4);
   beside.foe({20, -90, 24});
