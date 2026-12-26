@@ -242,6 +242,19 @@ TEST(bake_stops_when_told) {
   const Lightmap ran = bake_scene(s, o);
   CHECK(!ran.stopped && ran.rgb == plain.rgb && ran.dir == plain.dir);
 
+  ge::core::SideJob job;  // watched, and beside a game: the same bits
+  o.stop = nullptr;
+  o.leg = job.leg();
+  CHECK(bake_scene(s, o).rgb == plain.rgb && job.share() == 1);
+  o.beside_a_game = true;
+  const Lightmap beside = bake_scene(s, o);
+  CHECK(beside.rgb == plain.rgb && beside.dir == plain.dir && beside.direct == plain.direct);
+  job.give_up();
+  CHECK(bake_scene(s, o).stopped);
+  o.leg = {};
+  o.beside_a_game = false;
+  o.stop = &stop;
+
   o.samples = 4000;  // minutes of rays, were it to run to its end
   o.bounces = 50;
   Stats stats;
