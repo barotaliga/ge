@@ -539,7 +539,8 @@ void commands_cvars(Q2Server& s) {
                .fallback = "0",
                .flags = con::kServer,
                .help = "Whether a player's shots fly from the gun to the point the crosshair is "
-                       "on, rather than straight ahead from the gun.",
+                       "on, rather than straight ahead from the gun, bullets, pellets and "
+                       "grenades up to a degree off it.",
                .values = "0: straight ahead, as the game was made (the default); 1: onto the "
                          "crosshair's point",
                .related = "hand"});

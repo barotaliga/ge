@@ -248,6 +248,26 @@ TEST(aimfix_turns_a_shot_from_the_gun_onto_the_point_the_eye_looks_at) {
             std::to_string(aimed.y) + " " + std::to_string(aimed.z));
 }
 
+// A launched grenade leaves along the aim cut to whole degrees: looking 2.6 up it flies as at 2,
+// and with `aimfix 1` as at 2.6. Its scatter is 10 units a second at most.
+TEST(a_grenade_leaves_along_a_whole_degree_unless_aimfix) {
+  const auto rise = [](const char* fix) {
+    auto a = facing(200);
+    a->r.console(std::string("aimfix ") + fix);
+    give(*a, sv::SqWeapon::grenade_launcher, 5);
+    a->p(1).move.origin[1] = 200 * 8;  // nothing for aimfix to turn the shot onto but the far wall
+    run(*a, 1, sh::kButtonAttack, -2.6f);
+    for (const sv::Q2Missile& m : a->s().missiles)
+      if (m.live) return m.velocity;
+    CHECK_MSG(false, "no grenade in flight");
+    return sh::Vec3f{};
+  };
+  // Both draw the same scatter, so what is between them is the cut and the turn onto the point.
+  const sh::Vec3f cut = rise("0"), aimed = rise("1");
+  const float degrees = (aimed.z - cut.z) / 600 * 57.2958f;
+  CHECK_MSG(degrees > 0.6f && degrees < 1.1f, std::to_string(degrees));
+}
+
 // The gun is held on the side the player's `hand` says: 0 right of the eye, 1 left, 2 under it.
 TEST(a_shot_leaves_the_gun_on_the_side_the_hand_setting_says) {
   const auto across = [](const char* hand) {
