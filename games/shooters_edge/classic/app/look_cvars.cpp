@@ -22,6 +22,7 @@
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
+#include "render/explosion_cvars.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
 
 namespace ge::classic::look {
@@ -51,6 +52,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .max = 4,
             .values = "0: none; 0..4: that many times the classic's (0.2 the default)"},
            &picture.fx_lights));
+  ge::classic::classic_mode(gr::add_blast_cvars(cv, picture.smoke_speed, gc::kArchive));
   bind(cv,
        {.name = "scr_centertime",
         .flags = gc::kArchive,

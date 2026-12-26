@@ -95,6 +95,18 @@ namespace ba = ge::brush::app;
 namespace sv = shooters_edge::server;
 namespace gr = ge::render;
 
+// Our held weapon over a 46 map's classic picture (world_held_classic.cpp).
+struct HeldClassic {
+  bool made = false;
+  gr::FrameGroup frame;
+  ge::gpu::Target picture;  // the weapon alone, clear round it, the view's size
+  wgpu::Texture depth;
+  wgpu::TextureView depth_view;
+  gr::UiPass over;    // lays it over the frame
+  ge::ui::Image key;  // what `over` knows the picture by
+  ge::ui::DrawList list;
+};
+
 struct WorldDraw {
   const look::Picture* picture = nullptr;
   bool has_map = false;
@@ -315,6 +327,7 @@ struct WorldDraw {
   bool has_held = false;
   bool held_fresh = true;
   bool held_room = false;  // whether the held weapon reflects the room's cube (`room`)
+  HeldClassic held_classic;
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
@@ -565,6 +578,13 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                                const ge::render::FrameView& view, bool engine_fire,
                                const FxFrame& fx, std::span<const effects::Light> moment);
+
+// The weapon in hand `held` drawn over a 46 map's classic picture on `target`, when it is ours to
+// draw and not the picture's own (world_held_classic.cpp).
+void encode_held_classic(ge::gpu::Device& d, WorldDraw& f, const ge::render::FrameView& view,
+                         const FxFrame& fx, const shooters_edge::view::HandFrame* held,
+                         double hdr_white, wgpu::CommandEncoder& encoder,
+                         const wgpu::TextureView& target);
 
 // The frame's hits handed to the strikes' pass and the pass made ready (world_draw_strikes.cpp).
 void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,

@@ -86,6 +86,7 @@ inline constexpr int kMostMovingShadows = 4;
 struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a window, read by name
   bool classic = false;     // vid_classic: the classic drawing, else the modern
   double fx_lights = 0.2;   // r_fx_lights: the dynamic lights' strength, the classic's 1
+  double smoke_speed = 1;   // r_explosions_smoke_speed: how fast a blast's smoke clears, 1 as made
   double fx_glow = 0.15;    // r_fx_glow: the glowing particles' light, the classic's 1
   double bloom = 0.08;      // r_bloom_strength: the bloom's share, 0 none
   double lava_glow = 0.02;  // r_lava_glow: the lava's light on the walls round it, 0 none

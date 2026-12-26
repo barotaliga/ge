@@ -218,11 +218,11 @@ void prepare_players_xray(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
 }
 
 // A 46 MAP'S CLASSIC PICTURE as the frame: its materials' own draw at the surface's size, shown
-// as the display showed it, the overlay over it. The player's `gamma` (under 1 brightens) is the
-// display's turned over.
+// as the display showed it, the weapon in hand (when it is ours to draw) and the overlay over it.
+// The player's `gamma` (under 1 brightens) is the display's turned over.
 void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view,
-                          const FxFrame& fx, const ge::ui::DrawList& overlay,
-                          const wgpu::TextureView& target) {
+                          const FxFrame& fx, const shooters_edge::view::HandFrame* held,
+                          const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
   GE_ZONE("world.classic_picture");
   f.rec.begin_frame(d);
   const double gamma = f.picture->gamma > 0 ? 1.0 / f.picture->gamma : 1.0;
@@ -248,6 +248,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
     prepare_players_xray(d, f, view, fx, {}, depth, {box.x, box.y, box.w, box.h});
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);
   }
+  encode_held_classic(d, f, view, fx, held, g_hdr_white, e, target);
   if (overlay.size() > 0) {
     f.ui.hdr_white = static_cast<float>(g_hdr_white);
     gr::prepare_ui(d, f.ui, overlay, f.out_w, f.out_h);
@@ -352,7 +353,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   f.seen = seen;
   // A 46 map in the classic look: the whole frame is its materials' picture.
   if (f.materials && materials_classic(*f.materials)) {
-    if (f.warm_cubes < 0) draw_classic_picture(d, f, view, fx, overlay, target);
+    if (f.warm_cubes < 0) draw_classic_picture(d, f, view, fx, held, overlay, target);
     return;
   }
   // The map's own sky (its pick), keeping the eye and the look the caller set.
