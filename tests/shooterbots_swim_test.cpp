@@ -103,6 +103,21 @@ TEST(no_exit_no_way) {
   CHECK(!sb::swim_next(f, pool().g, {600, 0, -150}, to));
 }
 
+// A box of more cells than are worth looking through gets no field at once, and an empty field is
+// dry everywhere.
+TEST(a_map_past_the_most_cells_gets_no_field) {
+  sb::NavGraph g = pool().g;
+  g.lo = {-10000, -10000, -2200};
+  g.hi = {10000, 10000, 2200};
+  sb::SwimField f;
+  const uint8_t exits[1] = {1};
+  sb::build_swim(pool().world, g, exits, sb::SwimSettings{}, f);
+  CHECK(f.wet == 0 && f.next.empty() && f.wet_cells.empty());
+  CHECK(!sb::swim_wet(f, {600, 0, -150}));
+  sh::Vec3f to;
+  CHECK(!sb::swim_next(f, g, {600, 0, -150}, to));
+}
+
 TEST(a_field_is_built_the_same_twice) {
   sb::SwimField a, b;
   const uint8_t exits[1] = {1};

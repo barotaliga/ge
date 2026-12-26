@@ -7,6 +7,7 @@
 // ge:keywords test ctf capture-the-flag ctf_role ctf_target carrier escort defend recover
 // ge:skill bots testing
 #include <array>
+#include <string>
 #include <vector>
 
 #include "bot/brain/ctf.hpp"
@@ -14,6 +15,7 @@
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/team.hpp"
 #include "check.hpp"
+#include "shooter_loop_bench.hpp"
 
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;
@@ -267,4 +269,45 @@ TEST(a_member_with_only_its_starting_gun_arms_first_unless_it_carries_or_recover
   CHECK(!sb::ctf_arms_first(sb::CtfRole::attack, 2.0f));  // the launcher
   CHECK(!sb::ctf_arms_first(sb::CtfRole::carry, 1.0f));
   CHECK(!sb::ctf_arms_first(sb::CtfRole::recover, 1.0f));
+}
+
+// A match map whose spawn rooms drop into it: past the drop the whole map has no way back on
+// foot, a trap to every other goal, and a side refused its own part's place stood still there.
+TEST(a_part_is_gone_to_past_a_drop_with_no_way_back) {
+  namespace lb = ge::test::loop;
+  lb::Bench bench;
+  bench.start({lb::box({-512, -512, -64}, {2512, 512, 0})});
+  struct View {
+    const sh::Server& sv;
+    sh::RulesWorld world;
+    std::vector<std::string> models{"", "world"}, sounds{""};
+    std::string map_name = "test";
+  } seen{bench.sv, {}};
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {1500, 0, 24};
+  g.nodes[1].origin = {0, 0, 24};  // home, down the drop
+  g.cols = g.rows = 1;             // one column over both
+  g.lo = {0, 0, 0};
+  g.col_first = {0};
+  g.col_n = {2};
+  const std::vector<uint8_t> trap = {0, 1};
+  sb::CtfView v = view();
+  sb::Team tm;
+  sb::Fighter f;
+  f.slot = 0;
+  f.team = &tm;
+  f.ctf = &v;
+  f.trap = &trap;
+  f.reach_from = 0;
+  f.objective = 7;
+  f.bot.pilot.pilot.g = &g;
+  v.theirs.state = sb::CtfFlagState::carried;  // by him: home it goes
+  v.theirs.carrier = 1;
+  const sb::BotArsenal arsenal;
+  sb::Stats st;
+  f.arsenal = st.arsenal = &arsenal;
+  CHECK(sb::ctf_goal(f, sb::BotView(seen), st, {1500, 0, 24}, 1, nullptr));
+  CHECK_MSG(f.goal_node == 1, "the part's place past the drop is refused: go_to's trap check");
+  CHECK(f.objective == 7);  // the map's own way is kept
 }

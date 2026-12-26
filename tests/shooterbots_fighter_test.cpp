@@ -126,3 +126,17 @@ TEST(the_lip_before_a_platform_not_here_yet_is_stopped_at_sooner) {
   CHECK(here > 0);
   CHECK(away > here);
 }
+
+// Told as "sg", a pistol or a rifle was a shotgun to the team: a status names only the guns a team
+// has a word for.
+TEST(a_status_names_a_shotgun_only_where_one_is_carried) {
+  Armed a;
+  a.guns[0].curve = sb::WeaponCurve::scatter;  // a pistol: no double shares its rounds
+  a.guns[0].ammo = 1;
+  a.guns[1].curve = sb::WeaponCurve::double_;
+  CHECK(sb::status_of(a.st).weapon.empty());
+  a.guns[0].ammo = 0;  // the single of the double's shells
+  CHECK(sb::status_of(a.st).weapon == "sg");
+  a.st.items = 3;
+  CHECK(sb::status_of(a.st).weapon == "ssg");
+}

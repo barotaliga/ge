@@ -35,6 +35,10 @@ struct ModelBox {
 // The angles a turning bridge met lying down already started from: none it can have.
 constexpr ge::shooter::Vec3f kTurnedDown{1e9F, 1e9F, 1e9F};
 ModelBox model_box(const ge::shooter::MapSpec& spec, int m);
+// Whether `b` is a wall for good: a func_wall nothing names (nothing turns it off or takes it
+// away). In a version 46 map a func_static is one too, and a func_explosive only explosives break
+// (spawnflag 32), but for the one a match is about (64: dynamite's objective is a way on).
+bool plain_wall(const EntityBlock& b, bool v46);
 // The edict the mod made of inline model `model`, or -1.
 int edict_of(const BotView& s, const char* model);
 // Inline model `m` as a solid of the nav's world standing at `origin`.
@@ -129,9 +133,10 @@ std::vector<NavExtraLink> leaf_drops(const BotView& s, const ge::shooter::MapSpe
                                      const ge::shooter::MoveWorld& w,
                                      const std::vector<uint8_t>& harm, std::vector<int>& doors);
 
-// The climbs up every ladder of version 38 map `m` (map_nav_ladders.cpp); `doors` gets the doors
-// that start open and lift a ladder into place once they are used (`MapNav::ladder_doors`), `lids`
-// the climbs under a turning leaf still shut over them, which are none of the climbs returned.
+// The climbs up every ladder of version 38 or 46 map `m` (map_nav_ladders.cpp); `doors` gets the
+// doors that start open and lift a ladder into place once they are used (`MapNav::ladder_doors`),
+// `lids` the climbs under a turning leaf still shut over them, which are none of the climbs
+// returned.
 std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, const ge::brush::Map& m,
                                        const std::vector<EntityBlock>& blocks,
                                        std::vector<int32_t>& doors,
