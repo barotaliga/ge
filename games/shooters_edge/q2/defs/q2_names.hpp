@@ -1,7 +1,7 @@
 // A CLASS NAME'S ROW IN A FEW COMPARES: the Quake II server asks what kind an entity is by its
 // class name many times a frame (every monster against every trigger, every row of the world),
 // and a scan of a table of names compared one by one cost two fifths of a campaign's server
-// frame (docs/perf.md § Quake II's class names).
+// frame (docs/perf.md § The single-player campaigns).
 //
 // - **The table** is a list of names and values, built once into 256 chains keyed by a name's
 //   length, first and last letter; a lookup walks one chain, comparing the length first.

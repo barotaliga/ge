@@ -363,11 +363,11 @@ void gz_things_frame(Q2Server& s) {
 
 void gz_things_rows(Q2Server& s) {
   RulesWorld& w = s.world;
-  for (size_t n = 0; n < s.entities.size(); n++) {
-    const Q2Entity& e = s.entities[n];
+  for (const int32_t n : roster(s).packs) {
+    const Q2Entity& e = s.entities[size_t(n)];
     const Thing t = thing_of(e.classname);
     if (t != kCore && t != kBlackLight && t != kOrb) continue;
-    const size_t row = size_t(map_row(static_cast<int>(n)));
+    const size_t row = size_t(map_row(n));
     if (row >= w.entities.size()) continue;
     WorldEntity& r = w.entities[row];
     r.free = e.gone || e.hidden;

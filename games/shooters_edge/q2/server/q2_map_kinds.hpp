@@ -99,7 +99,7 @@ struct Mover {
 };
 
 // The kind a class name is; kNone for any other. The movers' frame asks it of every entity, so
-// the names are a table built once (docs/perf.md § Quake II's class names).
+// the names are a table built once (docs/perf.md § The single-player campaigns).
 inline Class class_of_name(std::string_view c) {
   static constexpr std::pair<std::string_view, Class> kClasses[] = {
       {"func_door", kDoor},
@@ -190,7 +190,7 @@ void map_loops(Q2Server& s);
 int loop_now(const Q2Entity& e, int i);
 
 // Starts team `master`'s frame: what to put back should a part be blocked.
-void team_begin(const Q2Server& s, TeamFrame& t, int master);
+void team_begin(Q2Server& s, TeamFrame& t, int master);
 
 // A part of team `t` was blocked: everything back as it was, every part's think a frame later.
 void team_undo(Q2Server& s, TeamFrame& t);

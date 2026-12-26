@@ -18,6 +18,7 @@
 #include "brush/app/draw_data.hpp"
 #include "brush/app/draw_data_internal.hpp"
 #include "brush/app/material_scene.hpp"
+#include "brush/app/palette_cells.hpp"
 #include "brush/app/warp_grid.hpp"
 #include "brush/bytes.hpp"
 #include "brush/lights.hpp"
@@ -117,8 +118,6 @@ bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const u
   const size_t light = size_t(256) * kColormapRows, blend = size_t(256) * kBlendRows;
   const bool blended = rows.size() >= light + blend;
   const size_t count = light + 256 + (blended ? blend : 0);
-  scene.colormap.width = 256;
-  scene.colormap.height = uint32_t(count / 256);
   Texels level(count * 4, uint8_t{0});
   for (size_t i = 0; i < count; ++i) {
     const uint8_t idx = i < light         ? rows[i]
@@ -127,6 +126,12 @@ bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const u
     for (size_t c = 0; c < 3; ++c) level[i * 4 + c] = palette[size_t(idx) * 3 + c];
     level[i * 4 + 3] = 255;
   }
+  if (blended) {  // what the mix asks of each pixel: which index a colour is
+    const std::vector<uint8_t> cells = palette_cells(palette.first(768));
+    level.insert(level.end(), cells.begin(), cells.end());
+  }
+  scene.colormap.width = 256;
+  scene.colormap.height = uint32_t(level.size() / 1024);
   scene.colormap.levels.push_back(std::move(level));
   return true;
 }

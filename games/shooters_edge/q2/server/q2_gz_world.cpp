@@ -32,7 +32,7 @@ bool gz_used(Q2Server& s, Q2Entity& e) {
   // then on (its touch field live, or shot open when it has health), which no trigger uses again.
   if (gz_inactive(s, e)) {
     e.spawnflags = (e.spawnflags & ~8192) | kGzWoken;
-    const int master = e.team_master >= 0 ? e.team_master : -1;
+    const int master = e.team_master >= 0 ? int(e.team_master) : -1;
     for (Q2Entity& f : s.entities)
       if (f.classname == "door_field" && f.owner >= 0 && f.owner == master) f.trigger = true;
     return true;

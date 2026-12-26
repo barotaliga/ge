@@ -26,6 +26,8 @@ constexpr int kMaxBumps = 4;
 constexpr int kMaxPlanes = 5;
 
 Edict& ent(Server& sv, int e) { return sv.edicts[static_cast<size_t>(e)]; }
+// To read alone: an entity passed over leaves no mark (edict_pool.hpp).
+const Edict& read(const Server& sv, int e) { return sv.edicts[static_cast<size_t>(e)]; }
 
 // velocity.z -= factor x sv_gravity x dt: the product in float, times dt in double, the
 // difference in double rounded to float.
@@ -75,9 +77,9 @@ void physics_noclip(Server& sv, int e, double dt) {
 bool run_think(Server& sv, int e, double dt) {
   if (sv.set.physics != nullptr) return sv.set.physics->run_think(sv, e, dt);
   for (;;) {
-    Edict& ed = ent(sv, e);
-    const float thinktime = ed.nextthink;
+    const float thinktime = read(sv, e).nextthink;
     if (thinktime <= 0 || static_cast<double>(thinktime) > sv.time + dt) return true;
+    Edict& ed = ent(sv, e);
     const float used =
         static_cast<double>(thinktime) < sv.time ? static_cast<float>(sv.time) : thinktime;
     ed.nextthink = 0;
@@ -86,10 +88,10 @@ bool run_think(Server& sv, int e, double dt) {
     sv.g.other = 0;
     sv.counts.thinks++;
     call_program(sv, ed.think);
-    if (ent(sv, e).free) return false;
+    if (read(sv, e).free) return false;
     // Again within this frame only when the think made progress (never on the single-player
     // clock: one think a frame).
-    if (sv.set.single_player_clock || !(ent(sv, e).nextthink > used)) return true;
+    if (sv.set.single_player_clock || !(read(sv, e).nextthink > used)) return true;
   }
 }
 
@@ -139,11 +141,14 @@ void physics_toss(Server& sv, int e, double dt, HullTrace* last) {
   }
   if (!run_think(sv, e, dt)) return;
   {
-    Edict& ed = ent(sv, e);
+    const Edict& ed = read(sv, e);
     // On the single-player clock a resting thing stays put whatever its speed, until a pusher
     // or the program takes the floor from it.
-    if (ed.velocity.z > 0 && !sv.set.single_player_clock) ed.flags &= ~kFlagOnGround;
-    if ((ed.flags & kFlagOnGround) != 0) return;
+    if (ed.velocity.z > 0 && !sv.set.single_player_clock) {
+      ent(sv, e).flags &= ~kFlagOnGround;
+    } else if ((ed.flags & kFlagOnGround) != 0) {
+      return;
+    }
   }
   bound_velocity(sv, e);
   Edict& ed = ent(sv, e);
@@ -241,7 +246,7 @@ int fly_move(Server& sv, int e, float time, HullTrace* wall) {
       if (wall != nullptr) *wall = tr;
     }
     impact(sv, e, tr.ent);
-    if (ent(sv, e).free) return answer;
+    if (read(sv, e).free) return answer;
 
     time -= time * tr.fraction;
     if (struck.count >= kMaxPlanes) return halt(kStuck);
@@ -264,9 +269,9 @@ void physics_step(Server& sv, int e, double dt) {
       add_gravity(sv, ed, dt);
       bound_velocity(sv, e);
       fly_move(sv, e, static_cast<float>(dt));
-      if (ent(sv, e).free) return;
+      if (read(sv, e).free) return;
       link_edict(sv, e, true);
-      if (ent(sv, e).free) return;
+      if (read(sv, e).free) return;
       if ((ent(sv, e).flags & kFlagOnGround) != 0 && hitsound)
         start_sound(sv, e, 0, kSoundLand, 1, 1, true);
     }
@@ -277,9 +282,9 @@ void physics_step(Server& sv, int e, double dt) {
 
 void run_entity(Server& sv, int e, double dt) {
   if (sv.set.physics != nullptr) return sv.set.physics->run_entity(sv, e, dt);
-  Edict& ed = ent(sv, e);
+  const Edict& ed = read(sv, e);
   if (ed.free || ed.last_run == sv.time) return;
-  ed.last_run = sv.time;
+  sv.edicts.bookkeeping()[e].last_run = sv.time;
   switch (ed.movetype) {
     case kMovetypePush:
       physics_pusher(sv, e, dt);
@@ -328,7 +333,8 @@ void physics_frame(Server& sv, double frametime) {
 
   // num_edicts is read each turn: an entity spawned this frame runs this frame.
   for (int i = 0; i < sv.num_edicts; i++) {
-    if (ent(sv, i).free) continue;
+    sv.edicts.shut();  // between two entities' turns nobody holds one (edict_pool.hpp)
+    if (read(sv, i).free) continue;
     if (sv.g.force_retouch != 0) link_edict(sv, i, true);
     if (i >= 1 && i <= sv.set.maxclients) {
       if (sv.set.single_player_clock && sv.set.playermove == PlayerMove::original)
@@ -338,6 +344,7 @@ void physics_frame(Server& sv, double frametime) {
     run_entity(sv, i, frametime);
     run_new_missile(sv);
   }
+  sv.edicts.open_all();  // whoever called may hold one
   if (sv.g.force_retouch != 0) sv.g.force_retouch = sv.g.force_retouch - 1;
 }
 
