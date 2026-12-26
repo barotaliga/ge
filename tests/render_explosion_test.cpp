@@ -9,16 +9,19 @@
 //
 // ge:summary Tests for explosions: looks, knobs, the fireball, flash, births, scorch, the draw
 // ge:keywords test render explosion fireball flash sparks scorch stage draw knobs preset
+// ge:keywords burn_time smoke_speed fireball_among fade
 // ge:skill render testing
 #include <cmath>
 #include <vector>
 
 #include "check.hpp"
+#include "console/cvar.hpp"
 #include "core/heightfield.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
 #include "gpu_support.hpp"
 #include "render/explosion.hpp"
+#include "render/explosion_cvars.hpp"
 #include "render/explosions.hpp"
 #include "render/frame.hpp"
 #include "render/post.hpp"
@@ -88,7 +91,7 @@ TEST(a_rocket_and_a_grenade_differ_where_they_should) {
   r::set_knob(slow, "fire_time", 1.5);
   r::Blast c = ground_blast(0, 0, 4), d = c;
   c.look = &slow;
-  CHECK(r::fireball_at(c, 1).fire > 3 * r::fireball_at(d, 1).fire);
+  CHECK(r::fireball_at(c, 1).fire > 2 * r::fireball_at(d, 1).fire);
   CHECK_BITS(r::fireball_at(c, 1).smoke, r::fireball_at(d, 1).smoke);
 }
 
@@ -127,11 +130,81 @@ TEST(a_fireball_swells_rises_cools_and_turns_to_smoke) {
   CHECK_BITS(again.core_k, f1.core_k);
 }
 
+TEST(the_fire_fades_through_every_colour_with_no_jump) {
+  // Seen at 60 pictures a second the fire never loses a quarter of its light from one to the next
+  // once its flash is over, so it is a fade; on a clock four times faster it was two pictures.
+  const r::Blast b = ground_blast(0, 0, 3);
+  for (int frame = 9; frame < 36; ++frame) {
+    const double t = frame / 60.0;
+    const double now = r::flash_at(b, t).candela, next = r::flash_at(b, t + 1.0 / 60).candela;
+    CHECK(next < now && next > 0.75 * now);
+  }
+  const double burn = r::burn_time(b);
+  CHECK(burn > 0.6 && burn < r::blast_life(b));
+  CHECK(r::fireball_at(b, 0.4).fire > 0.5 * r::fireball_at(b, 0).fire);
+  CHECK(r::fireball_at(b, burn).fire == 0 && r::flash_at(b, burn).candela == 0);
+  // Smoke alone (a puff of dust) has no burn.
+  r::BlastLook dust = r::default_look();
+  r::set_knob(dust, "fire", 0);
+  r::Blast c = b;
+  c.look = &dust;
+  CHECK(r::burn_time(c) == 0 && r::fireball_at(c, 0.1).fire == 0);
+}
+
+TEST(a_puff_inside_a_blast_cools_with_it_and_does_not_flash) {
+  r::BlastLook small = r::default_look();
+  r::set_knob(small, "radius", 0.4 * r::default_look().radius_m);
+  std::vector<r::Blast> all{ground_blast(0, 0, 3), ground_blast(0.4, 0, 3)};
+  all[1].look = &small;
+  all[1].born_s = 0.1;
+  // Hardly there as it goes off, then no hotter than the blast it is a part of.
+  CHECK(r::fireball_among(all, 1, 0.105).fire < 0.1);
+  for (const double t : {0.15, 0.3, 0.6}) {
+    CHECK(r::fireball_among(all, 1, t).core_k <= r::fireball_at(all[0], t).core_k);
+    CHECK(r::fireball_among(all, 1, t).core_k < r::fireball_at(all[1], t).core_k);
+  }
+  // The big one is its own, and so is a small one too late, too far off, or as big.
+  CHECK_BITS(r::fireball_among(all, 0, 0.2).fire, r::fireball_at(all[0], 0.2).fire);
+  const auto alone = [&](const r::Blast& other) {
+    const std::vector<r::Blast> two{all[0], other};
+    const double t = other.born_s + 0.05;
+    return r::fireball_among(two, 1, t).core_k == r::fireball_at(other, t).core_k;
+  };
+  r::Blast late = all[1], far = all[1], equal = all[1];
+  late.born_s = 0.8;
+  far.at[0] += 5;
+  equal.look = nullptr;
+  CHECK(alone(late) && alone(far) && alone(equal) && !alone(all[1]));
+}
+
+TEST(the_smoke_clears_as_fast_as_the_player_asks_and_the_fire_burns_as_long) {
+  r::Blast b = ground_blast(0, 0, 3), quick = b, slow = b;
+  quick.smoke_speed = 2;
+  slow.smoke_speed = 0.5;
+  CHECK_BITS(r::blast_life(quick), 0.5 * r::blast_life(b));
+  CHECK_BITS(r::blast_life(slow), 2 * r::blast_life(b));
+  const double t = 0.6 * r::blast_life(b);
+  CHECK(r::fireball_at(quick, t).smoke == 0);
+  CHECK(r::fireball_at(slow, t).smoke > r::fireball_at(b, t).smoke);
+  CHECK_BITS(r::fireball_at(quick, 0.4).fire, r::fireball_at(b, 0.4).fire);
+  // However fast, never gone before its fire is out.
+  quick.smoke_speed = 1000;
+  CHECK(r::blast_life(quick) >= r::burn_time(quick));
+  // The setting a game registers writes the number its blasts are given.
+  ge::console::Cvars cvars;
+  double speed = 0;
+  r::add_blast_cvars(cvars, speed);
+  CHECK(speed == 1);
+  cvars.set("r_explosions_smoke_speed", "2.5", ge::console::Source::local);
+  CHECK(speed == 2.5);
+}
+
 TEST(the_flash_is_white_hot_then_orange_and_dies_with_the_fire) {
   const r::Blast b = ground_blast(0, 0, 3);
   const r::Flash early = r::flash_at(b, 0.03), late = r::flash_at(b, 0.6);
   CHECK(early.candela > 1e5);
-  CHECK(late.candela < early.candela * 0.05);
+  CHECK(late.candela > 0 && late.candela < early.candela * 0.1);
+  CHECK(r::flash_at(b, r::burn_time(b) + 0.001).candela == 0);
   CHECK(early.colour[2] / early.colour[0] > late.colour[2] / std::max(late.colour[0], 1e-6f));
   CHECK(r::flash_at(b, r::blast_life(b) + 1).candela == 0);
   CHECK(early.range_m == r::look_of(b).light_range_m);
