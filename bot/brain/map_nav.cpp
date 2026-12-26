@@ -1159,7 +1159,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   if (stopped()) return false;
   out.movers = out.graph.movers;  // (a platform's stops at the floors it passes)
   std::vector<sb::NavExtraLink> teleports =
-      teleport_links(s, out.graph, spec, blocks, out.world, set.client_view);
+      teleport_links(s, out.graph, spec, blocks, out.world, out.move, set.client_view);
   const std::vector<sb::NavExtraLink> pushes =
       push_links(out.graph, spec, blocks, out.world, out.move);
   teleports.insert(teleports.end(), pushes.begin(), pushes.end());
