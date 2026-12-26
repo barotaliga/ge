@@ -3737,7 +3737,9 @@ where smoke shows (two toward the light; none in pure fire). On the software
 adapter at 640 x 360 (`gpu-explosion`, the pass's own timestamps), a frame of the yard costs about
 42 ms; one blast 10 m ahead (3% of the screen) costs the pass about 1 ms, 32 at once 1.2 ms (most of
 them small and far), and one filling the whole screen 1.9 ms, since dense smoke ends the march early
-(about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
+(about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A burning
+ball costs more than that since M132 (at 320 x 180: 1.4 to 2.2 ms near by, 2.4 to 3.1 filling the
+screen, of a 30 ms frame; 32 at once 3.9 to 4.7), for as long as it burns; its smoke costs what it did. A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
 
 **The coarse march.** Smoke has nothing as fine as a pixel to show, so from a render 640 px wide up
