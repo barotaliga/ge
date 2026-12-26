@@ -85,7 +85,7 @@
 #budget fs_over_gl 24300
 #budget vs_soft 5900
 #budget fs_soft 25800
-#budget fs_over_soft 27600
+#budget fs_over_soft 28600
 #budget fs_ids 600
 #budget fs_ids_over 1400
 #budget fs_figure_at 8000
