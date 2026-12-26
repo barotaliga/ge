@@ -141,6 +141,7 @@ bool sq_turns(int item) {
   const std::string_view name = it.classname;
   switch (it.kind) {
     case SqKind::ammo:
+    case SqKind::flag:
       return false;
     case SqKind::health:
       return name == "item_adrenaline" || name == "item_ancient_head";
@@ -180,6 +181,7 @@ SqBody sq_new_body(gc::Q2Pack pack) {
   carry(b, kBaseCarried);
   if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) carry(b, kReckoningCarried);
   if (pack == gc::Q2Pack::ground_zero) carry(b, kGroundZeroCarried);
+  if (pack == gc::Q2Pack::ctf) b.selected++;  // the blaster's number, past the grapple's
   return b;
 }
 
@@ -231,6 +233,8 @@ bool sq_pick_up(int item, SqBody& b, bool deathmatch, int skill, double now, int
     }
     case SqKind::pack:
       return take_pack(it, b);
+    case SqKind::flag:  // the side's rules take it (q2_ctf.hpp)
+      return false;
   }
   return false;
 }

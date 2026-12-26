@@ -43,6 +43,7 @@
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/q2_bar_plan.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -200,33 +201,6 @@ std::shared_ptr<const br::Map> hall(std::string& error) {
   return map;
 }
 
-// The program's drawing as a plan: a box a picture (24 px, a digit 16 x 24), its name, the text.
-gl::Picture plan(const std::vector<hud::LayoutOp>& ops, int w, int h) {
-  gl::Picture p = gl::create_picture(w, h, {24, 26, 32});
-  for (const hud::LayoutOp& op : ops) {
-    if (op.kind == hud::LayoutOp::Kind::text) {
-      gl::draw_text(p, op.x, op.y, op.text,
-                    op.alt ? gl::Rgba{240, 170, 60} : gl::Rgba{230, 230, 230});
-      continue;
-    }
-    if (op.kind == hud::LayoutOp::Kind::fill) {
-      gl::fill_rect(p, op.x, op.y, op.w, op.h, gl::Rgba{op.rgba[0], op.rgba[1], op.rgba[2]});
-      continue;
-    }
-    const bool digit = op.name.rfind("num_", 0) == 0 || op.name.rfind("anum_", 0) == 0;
-    const int bw = digit ? 16 : 24;
-    const gl::Rgba c = op.name == "field_3"             ? gl::Rgba{120, 40, 40}
-                       : op.name.rfind("anum_", 0) == 0 ? gl::Rgba{200, 120, 40}
-                       : digit                          ? gl::Rgba{90, 150, 90}
-                                                        : gl::Rgba{70, 100, 160};
-    gl::fill_rect(p, op.x + 1, op.y + 1, bw - 2, 22, c);
-    const std::string label =
-        digit ? op.name.substr(op.name.find('_') + 1, 1) : op.name.substr(0, 4);
-    gl::draw_text(p, op.x + 3, op.y + 8, label, {255, 255, 255});
-  }
-  return p;
-}
-
 void report(gl::Lab& lab, const sv::Q2Server& s, const Moment& m) {
   const int16_t* st = s.world.clients[0].numbers.stats;
   for (int k : {1, 3, 5, 10, 12, 14, 15})
@@ -288,7 +262,7 @@ void run(gl::Lab& lab) {
                     std::to_string(w) + " x " + std::to_string(h) + " screen.",
                 kMoments[m].look_for,
                 {{"moment", kMoments[m].id}}},
-               plan(bar.ops, w, h));
+               shooters_edge::labs::q2_bar_plan(bar.ops, w, h));
     }
     return;
   }

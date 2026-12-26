@@ -7,6 +7,7 @@
 // ge:keywords stats
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q2_wire_test.cpp
+#include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/q2/server/q2_wire_internal.hpp"
 
 namespace shooters_edge::server {
@@ -177,9 +178,13 @@ void ConfigViews::read(const RulesCommon& c, const Q2WireOptions& opt) {
     cs[kCsItems + i] = c.world.item_names[i];
   for (int i = 0; i < kLightStyles && i < kWorldLightStyles; i++)
     cs[size_t(kCsLights) + size_t(i)] = c.world.lightstyles[i];
-  for (int s = 0; s < sh::kMaxClients; s++)
-    if (c.world.clients[s].active)
-      cs[size_t(kCsSkins) + size_t(s)] = spelt(c.world.clients[s].name + "\\male/grunt");
+  for (int s = 0; s < sh::kMaxClients; s++) {
+    const WorldClient& wc = c.world.clients[s];
+    if (!wc.active) continue;
+    cs[size_t(kCsSkins) + size_t(s)] =
+        spelt(wc.name + "\\" + ge::classic::q2_plain_look(info_value(wc.userinfo, "skin")));
+    if (c.world.names_apart) cs[size_t(ge::classic::protocol::kQ2Cs.general) + size_t(s)] = wc.name;
+  }
 }
 
 void config_strings(const RulesCommon& c, const Q2WireOptions& opt, std::vector<std::string>& cs) {
@@ -243,6 +248,7 @@ Q2EntityState entity_state(const RulesCommon& c, int n) {
       s.model[1] = 255;
       s.skin |= place << 8;
     }
+    s.model[2] = wire_model(e.worn_model);
   }
   s.effects = static_cast<uint32_t>(e.effects);
   s.renderfx = static_cast<uint32_t>(e.render_fx);

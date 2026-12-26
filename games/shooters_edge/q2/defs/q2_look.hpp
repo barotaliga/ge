@@ -126,6 +126,11 @@ int q2_texture_frame(uint32_t effects, int frame, double t);
 // ("male/disguise"); a look with no folder, "male/disguise".
 std::string q2_disguised(std::string_view look);
 
+// The look a player's figure is drawn in, its bad names replaced: no `/` → "male/grunt"; an empty
+// figure → "male"; a skin or figure not of letters, digits, `_` and `-` → "male/grunt"
+// ("female/athena" for the figure "female").
+std::string q2_plain_look(std::string_view look);
+
 // A picture the server names by its list's name: a name after a slash is a path in the game's
 // files ("/models/x/skin.pcx"), any other is under `pics/` as a .pcx ("i_health").
 std::string q2_picture_path(std::string_view name);

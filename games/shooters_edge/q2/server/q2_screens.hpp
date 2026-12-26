@@ -35,7 +35,8 @@ namespace shooters_edge::server {
 
 struct Q2Server;
 
-inline constexpr uint8_t kScreenNone = 0, kScreenScores = 1, kScreenHelp = 2;
+inline constexpr uint8_t kScreenNone = 0, kScreenScores = 1, kScreenHelp = 2,
+                         kScreenMenu = 3;      // capture the flag's (q2_ctf.hpp)
 inline constexpr size_t kLayoutMost = 1023;    // the longest layout a client keeps
 inline constexpr int kSqInventorySlots = 256;  // the inventory message's counts
 

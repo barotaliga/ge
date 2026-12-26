@@ -84,7 +84,8 @@ std::string lock_refusal(const gsv::Lobby& l, const std::string& name);
 
 struct WarmupHold {
   bool held = false;
-  std::string fraglimit = "0", timelimit = "0";  // the configured values while held
+  // The configured values while held (the last where the game counts captures).
+  std::string fraglimit = "0", timelimit = "0", capturelimit = "0";
 };
 // The limits held at 0 while `match` is false, and given back once it is true.
 void warmup_hold(WarmupHold& h, const RulesRunner& rules, bool match);
