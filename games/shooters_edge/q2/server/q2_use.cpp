@@ -14,6 +14,7 @@
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
+#include "shooters_edge/q2/server/q2_screens.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
@@ -73,9 +74,12 @@ bool fight_use(Q2Server& s, int slot, int item) {
   }
   if (it.kind != SqKind::powerup) return false;
   if (s.opt.pack == gc::Q2Pack::ground_zero &&
-      (gz_use_sphere(s, slot, item) || gz_use_decoy(s, slot, item)))
+      (gz_use_sphere(s, slot, item) || gz_use_decoy(s, slot, item))) {
+    check_selection(s, slot);
     return true;
+  }
   p.body.counts[item]--;
+  check_selection(s, slot);
   const auto extend = [&s, &it](double& until) {
     until = std::max(until, s.level_time) + it.amount;
   };

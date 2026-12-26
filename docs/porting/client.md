@@ -107,6 +107,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Two ears for headphones (`s_hrtf`, Quake II's `al_hrtf`): the far ear later, softer and duller | Quake II's later client | `engine/audio/synth.hpp`'s `binaural`, `client/room_ear.hpp` |
 | The folder the game writes in (`+set fs_homedir`) | Quake II's later client, any game's here | `client/take_in.hpp` |
 | A hit's flash as a frame round the view's edge (`v_damagecshift_frac`; Quake 0, its flat flash) | Quake II's later client, every classic game's here | `engine/render/post.hpp`'s `set_post_edge_blend`, `app/look.hpp`'s `toned_tints`, `q2/server/q2_blend.hpp` |
+| The software look's tint over the whole screen, the bars and the console with the view (`vid_ref soft`) | Every software renderer's | `client/screen_2d.hpp`'s `tint_whole_screen`, laid last by `client/world_draw.cpp` |
 | The user info sent again the moment a setting in it changes (name, skin, hand, fov, msg) | Quake II's later client; Quake's colours, rate and password before | `q2/net/q2_remote.hpp`'s `q2_user_info_moved`, `net/remote.cpp`'s `user_info_step` |
 | Typed history kept to a length (`con_history`) | Quake II's client | `engine/console/view.hpp` |
 | The string commands (`alias_in`, `cvar_in`, `set_bind_str`, `hash` ...), `msg_trigger` levels, `$triggermatch` | Quake's later clients | `engine/console/script_strings.cpp`, `script.cpp` |

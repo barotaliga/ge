@@ -172,6 +172,25 @@ const ge::hud::CrosshairSettings* shown_crosshair(shooters_edge::hud::Hud& hud) 
   return cross >= 0 && hud.layout[static_cast<size_t>(cross)].place.show ? &hud.crosshair : nullptr;
 }
 
+namespace {
+
+// The classic look's letters lie on its bars as the game drew them: with no shadow under them.
+ge::hud::Style without_shadow(const shooters_edge::hud::Hud& hud, ge::hud::Style look) {
+  if (hud.look == shooters_edge::hud::look_name(shooters_edge::hud::Look::classic))
+    look.shadow.a = 0;
+  return look;
+}
+
+}  // namespace
+
+bool tint_whole_screen(ge::ui::DrawList& dl, const double rgba[4], int width, int height) {
+  if (rgba[3] <= 0) return false;
+  dl.rect({0, 0, static_cast<float>(width), static_cast<float>(height)},
+          {static_cast<float>(rgba[0]), static_cast<float>(rgba[1]), static_cast<float>(rgba[2]),
+           static_cast<float>(rgba[3])});
+  return true;
+}
+
 float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const shooters_edge::hud::Status& status,
                      const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
@@ -179,7 +198,8 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
   shooters_edge::hud::fill_hud(hud, status, art);
   const ge::hud::Frame f = hud.layout.frame(width, height, shooters_edge::hud::hud_style());
   const size_t under = dl.size();
-  const float inset = hud_inset(draw_hud_2d(dl, hud.layout, f, look, s), height);
+  const float inset =
+      hud_inset(draw_hud_2d(dl, hud.layout, f, without_shadow(hud, look), s), height);
   // Quake's cl_sbar_fill: the tiles beside the bars, sized by where they were drawn, put under the
   // HUD (scr_draw2d 1 and 0 draw no bar, so none).
   const size_t fill = dl.size();
@@ -195,7 +215,7 @@ bool draw_status_over(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud, const 
   shooters_edge::hud::fill_hud(hud, *over->status, *over->art);
   shooters_edge::hud::keep_bars_only(hud);
   const ge::hud::Frame f = hud.layout.frame(width, height, shooters_edge::hud::hud_style());
-  draw_hud_2d(dl, hud.layout, f, shooters_edge::hud::hud_style(*over->art), s);
+  draw_hud_2d(dl, hud.layout, f, without_shadow(hud, shooters_edge::hud::hud_style(*over->art)), s);
   return true;
 }
 

@@ -11,7 +11,7 @@
 // ge:summary The 2D switch and the frame-time graph every classic game shares, their cvars and draw
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
 // ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect view_box
-// ge:keywords draw_view_border backtile tiled-border
+// ge:keywords tint_whole_screen palette-tint quad-tint draw_view_border backtile tiled-border
 // ge:keywords screen_scale scr_scale centre-print centerprint console-letters
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
@@ -90,6 +90,11 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
 // was drawn, for the view over the bars.
 bool draw_status_over(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud, const WornOver* over,
                       const Screen2D& s, int width, int height);
+// THE WHOLE SCREEN'S TINT, a colour (sRGB, 0..1) and its share: the software renderers tinted by
+// their palette, so a power, a blow or the water round the eye coloured the bars and the letters
+// with the view. The world's drawing lays it over the 2D under `vid_ref soft` (world_draw.cpp),
+// last in the list. Returns whether there was any.
+bool tint_whole_screen(ge::ui::DrawList& dl, const double rgba[4], int width, int height);
 // The classic look's centre print (Hud::console_centre), as the classic games printed it: each
 // line cut at 40 letters and drawn in the console's own letters and size, a third of the way
 // down, crisp (ge::classic::draw_game_centre). Nothing while the HUD's look is another (its table's

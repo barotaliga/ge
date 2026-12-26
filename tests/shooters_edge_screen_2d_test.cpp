@@ -4,6 +4,7 @@
 //
 // ge:summary Tests the shared scr_draw2d and scr_timegraph cvars, the graph and the HUD's 2D switch
 // ge:keywords view_rect view_box viewsize draw_view_border
+// ge:keywords tint_whole_screen
 // ge:keywords scr_draw2d scr_timegraph r_timegraph scr_debuggraph draw_hud_2d
 // ge:skill ui
 #include "shooters_edge/client/screen_2d.hpp"
@@ -118,4 +119,15 @@ TEST(the_border_round_a_smaller_view_is_tiled_once_and_never_over_it) {
     CHECK(b.uv.x + b.uv.w <= 128 && b.uv.y + b.uv.h <= 128);
   }
   CHECK_MSG(area == float(kWide * kHigh - view.w * view.h), std::to_string(area));
+}
+
+TEST(the_whole_screens_tint_is_laid_last_over_the_bars_and_only_when_there_is_one) {
+  ge::ui::DrawList dl;
+  dl.begin(640, 480);
+  dl.rect({0, 456, 320, 24}, {1, 1, 1, 1});  // a bar
+  const double none[4] = {1, 0, 0, 0}, quad[4] = {0, 0, 1, 0.25};
+  CHECK(!cl::tint_whole_screen(dl, none, 640, 480) && dl.size() == 1);
+  CHECK(cl::tint_whole_screen(dl, quad, 640, 480) && dl.size() == 2);
+  const ge::ui::Rect all = dl.cmds()[1].box.rect;
+  CHECK(all.x == 0 && all.y == 0 && all.w == 640 && all.h == 480);
 }

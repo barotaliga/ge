@@ -13,11 +13,15 @@
 // folder) they are staged on `--map` played on the window's listen server and each is drawn over
 // the player's view as the window draws it, in the game's pictures: PRIVATE pictures only.
 //
+// With `--install=<folder> --original=<folder>` (labs/original_hud.sh runs it so) none of that is
+// drawn: our server runs the lines each of the original's moments was staged with, and the bar it
+// sends is held to the original's picture.
+//
 // ge:summary Lab: Quake II's status bar: stats, program and pictures over the player's view
 // `--letters=<install>` writes the bar's words in Quake's letters there, as classic
 // remix's `cr_menu q1` does (client/remix_pictures.hpp).
 //
-// ge:keywords cr_menu
+// ge:keywords cr_menu original compare-original hold_to_original
 // ge:keywords lab se-q2-hud q2 status-bar stats layout pickup timer flash deathmatch
 // ge:keywords power-shield q2-hud screenshot scoreboard help-computer inventory
 // ge:skill ui labs
@@ -43,6 +47,7 @@
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/hud_original.hpp"
 #include "shooters_edge/labs/q2_bar_plan.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -213,7 +218,94 @@ void report(gl::Lab& lab, const sv::Q2Server& s, const Moment& m) {
   }
 }
 
+const ge::progs::Progs& baseline() {
+  static const ge::progs::Progs progs = [] {
+    ge::progs::Progs p;
+    std::string why;
+    cl::baseline_progs(p, why);
+    return p;
+  }();
+  return progs;
+}
+
+// QUAKE II'S BAR HELD TO THE ORIGINAL'S: our server runs the console lines each moment was staged
+// with, as long before the picture as the original's did, and the bar it sends is drawn as the
+// window draws it over the original's own view.
+void hold_to_original(gl::Lab& lab) {
+  constexpr double kStagedAgo = 1.5;  // s: from the lines to the picture (original_hud.sh)
+  const pf::GameProfile& game = *pf::find_game("q2");
+  const ge::classic::content::Profile& content = pf::content_of(game);
+  // The keys of the game's own config that name what the moments hold.
+  static const std::map<std::string, std::string> kKeys = {
+      {"1", "use Blaster"}, {"2", "use Shotgun"}, {"9", "use Railgun"}};
+  std::string error;
+  cl::SearchPath files;
+  if (!cl::open_game_dir(lab.arg("install"), std::string(content.base_dir), files, error, content))
+    return lab.fail(error, "Pass --install=<the folder holding " + std::string(content.base_dir) +
+                               "/pak0.pak>. Skill: shooter.");
+  ge::hud::CrosshairSettings crosshair;
+  ge::console::Console con;
+  ge::hud::add_crosshair_cvars(con.cvars(), crosshair);
+  cl::GameCvarValues cvars;
+  cvars.screens = cl::make_game_screens({.files = &files,
+                                         .shared_2d = &cvars.screen_2d,
+                                         .rules_view = &cvars.rules_view,
+                                         .console = &con});
+  cl::add_game_cvars(con, cvars, game, {.files = &files, .crosshair = &crosshair});
+  con.execute("crosshair 1; " + lab.arg("hudcvars"));  // the agent tool's own: a cross
+  ge::classic::labs::HudHeld held(lab, "Quake II");
+  for (const ge::classic::labs::HudMoment& m :
+       ge::classic::labs::hud_moments(lab, lab.arg("original"))) {
+    cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
+    opt.console = {"deathmatch 0", "sv_cheats 1"};
+    cl::Listen l;
+    std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, m.text("map"), error);
+    if (!map || !cl::listen_start(l, baseline(), std::move(map), opt, error))
+      return lab.fail(error, "Check the packs hold the moment's map. Skill: shooter.");
+    sv::Q2Server& s = *sv::q2_of(*l.rules);
+    const auto until = [&](double level_time) {
+      for (int i = 0; i < 4000 && s.level_time < level_time; i++) cl::listen_frame(l, {});
+    };
+    until(m.number("time") - kStagedAgo);
+    for (const std::string& line : m.lines) {
+      const std::string word = "weapon ";  // the agent tool's --weapon: given, with rounds, used
+      if (line.rfind(word, 0) == 0) {
+        l.rules->client_command(0, "give " + line.substr(word.size()));
+        l.rules->client_command(0, "give ammo");
+        l.rules->client_command(0, "use " + line.substr(word.size()));
+      } else {
+        l.rules->client_command(0, line);
+      }
+    }
+    until(m.number("time"));
+    cl::Q2Bar bar;
+    bar.files = &files;
+    bar.binds = &kKeys;
+    bar.now = 0.4;  // the cursor's off half, as pictured
+    bar.screen = &cl::q2_screen_of(cvars.screens)->screen;
+    bar.shared_2d = &cvars.screen_2d;
+    const int w = m.bare.width, h = m.bare.height;
+    cl::run_q2_bar(bar, s.world, 0, s.frame_number, w, h);
+    cl::add_q2_screen(bar, 0, "", w, h);
+    ge::ui::DrawList dl;
+    dl.begin(w, h);
+    cl::draw_q2_crosshair(dl, bar, crosshair, w, h);
+    cl::draw_q2_bar(dl, bar, cl::q2_bar_scale(bar, w, h));
+    ge::ui::Image canvas;
+    canvas.width = w, canvas.height = h, canvas.rgba = m.bare.rgba;
+    ge::ui::render(dl, canvas);
+    gl::Picture ours{w, h, std::move(canvas.rgba)};
+    const float* rules = s.world.clients[0].numbers.blend;
+    const double tint[4] = {rules[0], rules[1], rules[2], rules[3]};
+    ge::classic::labs::tint_drawn(m, tint, ours);
+    held.hold(m, ours);
+    cl::listen_stop(l);
+  }
+  held.finish();
+}
+
 void run(gl::Lab& lab) {
+  if (!lab.arg("original").empty()) return hold_to_original(lab);
   const auto size = lab.arg_nums("size");
   const int w = size.size() > 0 ? static_cast<int>(size[0]) : 640;
   const int h = size.size() > 1 ? static_cast<int>(size[1]) : 480;
@@ -283,12 +375,7 @@ void run(gl::Lab& lab) {
     lab.note("No GPU adapter on this machine: no pictures.");
     return;
   }
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
-    std::string why;
-    cl::baseline_progs(p, why);
-    return p;
-  }();
+  const ge::progs::Progs& progs = baseline();
   const std::string map_name = lab.arg("map");
   cl::ClassicPictures letters;  // `--letters`: Quake's glyph sheet, as cr_charset q1 sets
   if (const std::string& other = lab.arg("letters"); !other.empty()) {
@@ -414,7 +501,11 @@ const gl::LabSpec kSpec{
      {"hudcvars", "",
       "the crosshair's cvars (crosshair, crosshair_color, crosshair_size, crosshair_alpha) and "
       "the screen's (scr_scale, scr_draw2d, scr_alpha, scr_lag_draw...)"},
-     {"trouble", "0", "with --game, 1: the server's answers stopped (the `net` picture)"}},
+     {"trouble", "0", "with --game, 1: the server's answers stopped (the `net` picture)"},
+     {"install", "", "with --original: the folder holding Quake II's base folder"},
+     {"original", "",
+      "a folder of the original's status bars (labs/original_hud.sh): ours held to them, and "
+      "nothing else drawn"}},
     "",
     run,
 };
