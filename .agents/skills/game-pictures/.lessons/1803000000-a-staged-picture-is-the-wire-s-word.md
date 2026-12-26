@@ -12,3 +12,5 @@ concepts: [se-stage, stage-hooks, recording, named-effects, coop, pure, debug-bu
   `pure_files`, or it is dropped as if its files were wrong.
 - Many maps are dark away from their lamps, and flames light nobody: pick a body's place by looking at
   it once without `--burn`. A Quake III picture takes over five minutes in a debug build.
+- Return to Castle Wolfenstein tells a player who types to his own side alone: the hook puts the camera
+  on the bodies' side, or `--sign` shows nothing. Its night maps are dark: brighten a copy to look.
