@@ -160,7 +160,9 @@ sh::Vec3f floor_goes(const ge::shooterbots::BotView& s, const sb::NavGraph& g, i
 void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
   sb::Pilot& p = f.bot.pilot.pilot;
   p.floor_goes = p.g != nullptr ? floor_goes(s, *p.g, me) : sh::Vec3f{};
-  if (f.bridges.empty()) return;
+  // The doors that open only from their other side, for a match (a campaign's plan has its own).
+  const bool one_way = p.g != nullptr && !p.g->one_way.empty() && !f.items_once;
+  if (f.bridges.empty() && !one_way) return;
   bool changed = !f.bridges_seen;
   f.bridges_seen = true;
   // (`trapbutton`) the links through a trap's button shut but for the one it means to press
@@ -242,6 +244,7 @@ void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
       const std::vector<sb::NavExtraLink>& no = b.in ? b.lost : b.gone;
       shut.insert(shut.end(), no.begin(), no.end());
     }
+  if (one_way) shut.insert(shut.end(), g.one_way.begin(), g.one_way.end());
   floor_trap_shut(f, shut);  // the teleporters onto a floor trap's floor while it is away
   f.goal_node = -1;          // planned again
   if (f.features[sb::Feature::bridgeseen]) f.reach_at = -1;  // and where it can get to

@@ -375,6 +375,22 @@ TEST(a_run_into_a_wall_that_slides_it_off_the_lip_is_braked) {
   CHECK(bg.fall_in && bg.changed);
 }
 
+// The void round q3dm17's platforms: no floor in it, and the trigger that kills lies 1,750 units
+// down, deeper than any pit's floor is looked for.
+TEST(a_void_with_its_killing_trigger_far_below_is_kept_off) {
+  Bench b;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0})});
+  sb::NavGraph g = graph({{-16, -64, 24}, {-16, 64, 24}, {-600, 0, 24}}, {});
+  const sh::Vec3f lip{-24, 0, 24}, out{16, 0, 24};
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));  // no trigger: nothing is known to be there
+  g.hurt_boxes = {{{-2048, -2048, -2400}, {2048, 2048, -1730}}};
+  CHECK(sb::over_harm(b.sv, lip, out, -1, &g));
+  CHECK(!sb::over_harm(b.sv, {-600, 0, 24}, {-560, 0, 24}, -1, &g));  // the platform's floor
+  CHECK(sb::fall_into_harm(b.sv, {-40, 0, 24}, {320, 0, 0}, 80, -1, &g));
+  g.hurt_boxes = {{{1500, -2048, -2400}, {2048, 2048, -1730}}};  // not under him
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));
+}
+
 // A pit with no lava in it, its floor a trigger that kills (Ground Zero's rboss): the contents
 // show nothing, so only the nav's `hurt` nodes on its floor keep him off the lip.
 TEST(a_dry_pit_a_killing_trigger_fills_is_kept_off_by_its_box) {
