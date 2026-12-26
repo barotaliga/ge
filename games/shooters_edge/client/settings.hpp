@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "console/console.hpp"
@@ -49,6 +50,11 @@
 #include "shooters_edge/menu/game_menu.hpp"
 
 namespace shooters_edge::client {
+
+// The line under the series config's first: what a game's own files set is not in it. A file
+// without it is an older build's, which saved Quake II's `cl_run 0` as the player's for every game
+// (`without_older_leftovers`, install_configs.cpp).
+inline constexpr std::string_view kSeriesMark = "// each game's own defaults are left out";
 
 // `<basedir>/<game>/settings`.
 std::filesystem::path settings_dir(const std::string& basedir, const std::string& game);
