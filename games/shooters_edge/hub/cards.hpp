@@ -12,19 +12,25 @@
 //   Quake II's frags bare with the words in its second (green) set;
 // - **the still's camera** (`still_view`): the map's intermission spot as the game's rules pick it
 //   (Quake's `info_intermission` by its `mangle`, Quake II's `info_player_intermission` by its
-//   `angles`; the first one, so the still is the same every time), else the first deathmatch
-//   spawn, else the player's start, at the eye's height over it, looking the way it faces.
+//   `angles`; the first one, so the still is the same every time), turned to the entity it names
+//   as its `target` when it names one (a camera with no angles of its own, as many of Quake III
+//   Arena's are), else the first deathmatch spawn, else the player's start, at the eye's height
+//   over it, looking the way it faces;
+// - **maps from elsewhere** (`hub_also_reads`): a map the content lacks is looked for in the folder
+//   the hub's fetched maps of that game come into (map_fetch.hpp), loose or as its own pack.
 //
 // ge:summary Shooter's Edge's half of the hub's match cards: the game, its content, charset, camera
 // ge:keywords hub match-card still intermission info_intermission info_player_intermission mangle
 // ge:keywords conchars charset card-look game-of content hub_game_of still_view hub_card_look
 // ge:keywords hub_browse_query browse hub_games
+// ge:keywords camera-target target-position fetched-maps hub_also_reads open_hub_map also_read
 // ge:skill net shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp
 #pragma once
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "brush/map.hpp"
 #include "hub/card.hpp"
@@ -49,6 +55,15 @@ ge::net::ServerQuery hub_browse_query();
 // `game`'s install under `content` opened into `out`. False with the reason.
 bool open_hub_content(std::string_view content, std::string_view game, SearchPath& out,
                       std::string& error);
+
+// `folder` holds maps of `game` too (`<folder>/maps/<map>.bsp`, or the map's own pack there): the
+// engine's `HubStills::also_read`. The folder may be filled later. Any thread.
+void hub_also_reads(std::string_view game, std::string_view folder);
+
+// The file of `map` of `game`, out of its install under `content`, else out of the folder told of;
+// `files` is what the map draws from. Empty with the reason when neither holds it.
+std::vector<uint8_t> open_hub_map(std::string_view content, std::string_view game,
+                                  std::string_view map, SearchPath& files, std::string& error);
 
 // The board's look for `game` from its packs under `content`. False with the reason.
 bool hub_card_look(std::string_view content, std::string_view game, ge::hub::CardLook& out,
