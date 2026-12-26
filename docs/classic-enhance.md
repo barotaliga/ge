@@ -420,6 +420,10 @@ over the light or the wall beside it, warm or cold as the light is, the glass fl
 light's style. Every other map gets wall torches: a burning flame, the light a flame's colour. A
 Quake III map is a base or a castle by what most of its walls are named for, and most of its lights
 already stand at a lamp, a torch or a model the map shows, so few of ours hang there.
+No torch burns under water: a light lying in a liquid only softens the room round it, whatever
+`r_lamps` says, and a torch by a pool hangs clear of it. A pool that mirrors the map
+(`r_water_quality high`, the quality steps from 9) mirrors the lamps, the fires, the players and the items
+too (`brush/app/water_figures.hpp`).
 `brush/fittings.hpp` finds a flat, clear place, never lower than a head's height on a wall, and moves
 the light into it in the renderer's copy of the map; torches are fewer, each taking the lights within
 5 m, and none hangs within 3 m of one of the map's own. `client/hung_lamps.hpp` draws the nearest 64

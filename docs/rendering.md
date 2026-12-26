@@ -298,7 +298,8 @@ The order, with what each stage is for:
    Max), and `water.under` redraws the picture as seen through the water, the underside laid in where the
    eye's ray meets it first (`render/underwater.hpp`). A game that draws its world again for the
    water (a classic map's `bsp.views`: a planar mirror in the pool's plane, the view up from under
-   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`). A classic
+   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`), the models
+   and the fires laid into the mirror by depth ("water.figures", `brush/app/water_figures.hpp`). A classic
    map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
    map, which reads it.
    A lava's own air (`render/lava_air.hpp`, `docs/liquids.md` § The air over a lava): the melt's map after
