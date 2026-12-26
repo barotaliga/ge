@@ -464,6 +464,13 @@ struct Listen {
   // window opened, and the last one counted.
   int64_t hurts = 0;
   int64_t q2_hurt_frame = -1;
+  // What struck the player where the rules send a view of their own (Quake II's: q2_own_kick.hpp),
+  // for v_jolt, and what of the view they send is their own hit kick and landing dip (degrees;
+  // units), left out while v_jolt is on.
+  HeadKnocks knocks;
+  std::shared_ptr<void> own_kick;
+  sh::Vec3f own_kick_angles;
+  float own_dip = 0;
   double cshift[4] = {130, 80, 50, 0};  // v_cshift: the tint in open air (red, green, blue, of 255)
   // The sounds the server started for the player (the protocol's sound message to slot 0) since
   // the window last played them (listen_sound.hpp empties it), and the map's looping sounds.
