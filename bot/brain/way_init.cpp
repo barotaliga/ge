@@ -632,7 +632,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       if (std::strcmp(cn, "func_train") == 0 && round_its_button(e, name)) continue;
       if (sb::hurt_gate(blocks, b)) {
         w.fields.push_back(e);
-        w.field_boxes.push_back(way_hurt_box(g, s.sv.edicts[static_cast<size_t>(e)]));
+        const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+        w.field_boxes.push_back(way_hurt_box(g, d.absmin, d.absmax));
       }
       gone_walls.push_back(e);
       {  // (its rest)
@@ -706,7 +707,21 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
                                                : uint8_t{0});
         if (fl.sinks > 0) {
           w.fields.push_back(e);
-          w.field_boxes.push_back(way_hurt_box(g, s.sv.edicts[static_cast<size_t>(e)]));
+          // Its box at rest: a map come back to finds the pool down at its bed (fact1's: held to
+          // where it lay, the dry bed stayed a pit to the feet and he stood on it to the end).
+          w.field_boxes.push_back(way_hurt_box(g, fl.box.mins, fl.box.maxs));
+          // And the killing field over it that goes by its name: off with it, and no longer there
+          // to be seen on a map come back to (fact1's other pool, stood in to the end).
+          for (const sb::EntityBlock& d : blocks) {
+            const char* by = sb::block_value(d, "targetname");
+            const char* dm = sb::block_value(d, "model");
+            if (by == nullptr || dm == nullptr || std::strcmp(by, name) != 0 ||
+                !sb::hurt_gate(blocks, d))
+              continue;
+            const auto field = sb::map_nav_parts::model_box(spec, std::atoi(dm + 1));
+            w.fields.push_back(e);
+            w.field_boxes.push_back(way_hurt_box(g, field.mins, field.maxs));
+          }
         }
         for (const int32_t n : fl.nodes) w.node_door[static_cast<size_t>(n)] = e;
       }

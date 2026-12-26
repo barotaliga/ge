@@ -23,11 +23,14 @@ constexpr double kWeakRun_s = 6, kDyingRun_s = 10;  // and the run he makes for 
 constexpr double kKnown_s = 3;                      // a foe seen this lately stands where he was
 constexpr float kAtTheBox = 120;                    // a foe this near the box has it, units
 constexpr float kBeside = 72;                       // and one this near the way there bars it
-constexpr double kHold_s = 12;                      // a box not had in this is given up,
-constexpr double kTired_s = 15;                     // and none run for this long
+constexpr float kSameWay = 0.7f;  // the cosine under which box and foe are one way
+constexpr float kNearerFoe = 48;  // and that much nearer him at the box, units
+constexpr double kHold_s = 12;    // a box not had in this is given up,
+constexpr double kTired_s = 15;   // and none run for this long
 
 // Someone he would run into on the way: standing at the box, or beside a node of the way there and
-// nearer it than he is. One off to the side or behind him is run from, however near the box he is.
+// nearer it than he is, or a monster he runs at to get there, box and monster the same way. One off
+// to the side or behind him is run from, however near the box he is.
 bool foe_in_the_way(const Fighter& f, const ItemSpot& box, ge::shooter::Vec3f at, double t) {
   const NavGraph& g = *f.bot.pilot.pilot.g;
   for (const Contact& k : f.bot.senses.contacts) {
@@ -35,6 +38,13 @@ bool foe_in_the_way(const Fighter& f, const ItemSpot& box, ge::shooter::Vec3f at
     const ge::shooter::Vec3f foe{static_cast<float>(k.seen.x), static_cast<float>(k.seen.y),
                                  static_cast<float>(k.seen.z)};
     if (dist(foe, box.at) < kAtTheBox) return true;
+    // (bunk1's hall: three small boxes between the guard he had in sight and him, and beside them
+    // two more guards waiting for whoever came for one.)
+    const ge::shooter::Vec3f to = box.at - at, away = foe - at;
+    const float along = to.x * away.x + to.y * away.y;
+    if (f.range_fall && dist(foe, box.at) + kNearerFoe < dist(foe, at) &&
+        along > kSameWay * dist(box.at, at) * dist(foe, at))
+      return true;
     for (int32_t n = box.node; n >= 0; n = f.reach.prev(n)) {
       const ge::shooter::Vec3f node = g.nodes[static_cast<size_t>(n)].origin;
       const float off = dist(foe, node);
