@@ -100,25 +100,21 @@ std::string lock_refusal(const gsv::Lobby& l, const std::string& name) {
 }
 
 void warmup_hold(WarmupHold& h, const RulesRunner& rules, bool match) {
-  if (!rules) return;
-  if (match) {
-    if (!h.held) return;
-    rules.console("fraglimit " + h.fraglimit);
-    rules.console("timelimit " + h.timelimit);
-    h.held = false;
-    return;
+  if (!rules || (match && !h.held)) return;
+  const std::pair<const char*, std::string*> limits[] = {
+      {"fraglimit", &h.fraglimit}, {"timelimit", &h.timelimit}, {"capturelimit", &h.capturelimit}};
+  for (const auto& [name, kept] : limits) {
+    if (rules->cvars.find(name) == nullptr) continue;  // a limit this game has not got
+    const std::string now = rule_text(rules, name);
+    if (match) {
+      rules.console(std::string(name) + " " + *kept);
+      continue;
+    }
+    // A value set meanwhile is the one the match gets.
+    if (!h.held || now != "0") *kept = now;
+    if (now != "0") rules.console(std::string(name) + " 0");
   }
-  const std::string frags = rule_text(rules, "fraglimit"), time = rule_text(rules, "timelimit");
-  if (!h.held) {
-    h.fraglimit = frags;
-    h.timelimit = time;
-    h.held = true;
-  } else {  // a value set meanwhile is the one the match gets
-    if (frags != "0") h.fraglimit = frags;
-    if (time != "0") h.timelimit = time;
-  }
-  if (frags != "0") rules.console("fraglimit 0");
-  if (time != "0") rules.console("timelimit 0");
+  h.held = !match;
 }
 
 void timeout_hold(const gsv::TimeoutBook& b, RulesRunner& rules, bool& held) {

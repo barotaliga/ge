@@ -195,6 +195,7 @@ void fill_world(NativeQ2& s) {
     row.absmax = vec3(e->absmax);
     row.modelindex = row_model(s, e->s.model[0]);
     row.carried_model = row_model(s, e->s.model[1]);
+    row.worn_model = row_model(s, e->s.model[2]);
     row.frame = e->s.frame;
     row.skin = player ? 0 : e->s.skin;
     row.effects = static_cast<int>(e->s.effects);

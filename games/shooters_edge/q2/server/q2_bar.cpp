@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/server/q2_screens.hpp"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <span>
 #include <string>
@@ -204,6 +205,23 @@ constexpr Numbered kGroundZero[] = {
     {"item_health", "i_health", "Health"},
 };
 
+// Capture the flag's: the grapple ahead of the weapons, the flags and the techs after the rest.
+constexpr auto kCtf = [] {
+  constexpr Numbered kGrapple{"weapon_grapple", "w_grapple", "Grapple"};
+  constexpr Numbered kLast[] = {
+      {"item_flag_team1", "i_ctf1", "Red Flag"},   {"item_flag_team2", "i_ctf2", "Blue Flag"},
+      {"item_tech1", "tech1", "Disruptor Shield"}, {"item_tech2", "tech2", "Power Amplifier"},
+      {"item_tech3", "tech3", "Time Accel"},       {"item_tech4", "tech4", "AutoDoc"}};
+  std::array<Numbered, kSqItemNumbers + 1 + std::size(kLast)> out{};
+  size_t n = 0;
+  for (const Numbered& row : kNumbered) {
+    if (std::string_view(row.classname) == "weapon_blaster") out[n++] = kGrapple;
+    out[n++] = row;
+  }
+  for (const Numbered& row : kLast) out[n++] = row;
+  return out;
+}();
+
 // Each pack's list (q2_pack.hpp), in its own order: the base game's until a pack's rows land.
 std::span<const Numbered> numbered(gc::Q2Pack pack) {
   switch (pack) {
@@ -211,6 +229,8 @@ std::span<const Numbered> numbered(gc::Q2Pack pack) {
       return kReckoning;
     case gc::Q2Pack::ground_zero:
       return kGroundZero;
+    case gc::Q2Pack::ctf:
+      return kCtf;
     case gc::Q2Pack::base:
       break;
   }
@@ -382,7 +402,8 @@ std::string sq_bar_program(bool match) {
 
 void bar_start(Q2Server& s) {
   RulesWorld& w = s.world;
-  w.status_bar = sq_bar_program(s.cvars.find("deathmatch")->on());
+  w.status_bar = ctf_on(s) ? std::string(kBottom) + kHelp + kTimerMatch + ctf_bar_program()
+                           : sq_bar_program(s.cvars.find("deathmatch")->on());
   w.images.assign(1, std::string());
   const auto add = [&](std::string_view name) {
     if (name.empty() || std::find(w.images.begin(), w.images.end(), name) != w.images.end()) return;
@@ -400,6 +421,7 @@ void bar_start(Q2Server& s) {
     icons[n] = std::move(it.icon);
   }
   add("i_help");
+  ctf_bar_start(s);
   for (size_t n = 1; n < list.size(); n++)
     s.item_images[n] = static_cast<int16_t>(image(s, icons[n]));
 }
@@ -462,6 +484,7 @@ void bar_rows(Q2Server& s) {
     const bool dead = !p.alive && !s.clients[i].spectator;  // a spectator is not dead
     if (p.screen != kScreenNone || (match && (dead || s.intermission_at > 0))) st[13] |= 1;
     if (p.inven_open && p.alive) st[13] |= 2;  // a screen over the bar (q2_screens.hpp)
+    ctf_stats(s, i, st);
   }
   // A spectator's flag, and a chaser's view of his target's bar (every player's filled first).
   for (int i = 0; i < sh::kMaxClients; i++)

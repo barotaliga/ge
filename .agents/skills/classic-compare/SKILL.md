@@ -126,6 +126,15 @@ things and the HUD are left out of both. Give it the packs the original's checko
 - **A new game** adds a row to the script's `case` (its checkout, its folder, its words for hiding
   the weapon) and one to the lab's `kRows` when the lab draws its maps itself.
 
+## The status bar
+
+`games/shooters_edge/labs/original_hud.sh --game=q1|q2|q3 --install=<folder>` holds a game's HUD to the
+original's: each moment (a fresh start, hurt, a power running) staged in the original, its frame kept
+with and without the HUD, ours drawn over the bare one from the same state and scored on the HUD's own
+pixels, worst first. Run it before and after a change to a classic bar. Quake and Quake II score 100 %
+in every moment, so anything less there is a fault; `docs/goals/M77cs.md` says what is left in Quake III
+Arena. A new moment is a line in the script's table. `--keep` scores again without the original.
+
 ## Clocks and steps
 
 - Both originals run on a fixed step here (`--fixed`), so a scenario repeats exactly. Ours repeats
@@ -174,6 +183,7 @@ another place, a different health or footing, or still in one game and moving in
 | --- | --- |
 | The originals' tools (`agentshot.py`, `agent_ents`, `agent_at`, `setpos`) | the originals' checkouts, documented in each one's `AGENTS.md` |
 | Running an original, outputs normalised | `scripts/original.sh` |
+| A game's status bar, moment by moment | `games/shooters_edge/labs/original_hud.sh`, `hud_original.hpp`, `hud_fit.hpp` |
 | Our side and the comparison | `games/shooters_edge/labs/gpu_se_original_lab.cpp` (`se-original`) |
 | A map from many spots | `games/shooters_edge/labs/original_tour.sh`, `map_tour.hpp`, `gpu_se_map_tour_lab.cpp` (`se-map-tour`) |
 | Scenarios | `scenarios/` |

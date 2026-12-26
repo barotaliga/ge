@@ -244,6 +244,7 @@ double nearest_player(const Q2Server& s, sh::Vec3f p, int skip) {
 // else, or with none, the
 // first `info_player_start`; else the map's origin.
 const Q2Entity* spawn_spot(Q2Server& s, int slot) {
+  if (const Q2Entity* base = ctf_start_spot(s, slot)) return base;
   if (deathmatch(s)) {
     std::vector<const Q2Entity*> spots;
     for (const Q2Entity& e : s.entities)
@@ -447,6 +448,7 @@ bool match_removed(const Q2Server& s, const SqItem& it) {
 bool dm_left_out(const Q2Server& s, int item) {
   if (s.opt.pack == gc::Q2Pack::ground_zero && gz_left_out(s, item)) return true;  // in every mode
   if (item >= 0 && gz_tag_left_out(s, item)) return true;  // the tag token, outside tag
+  if (ctf_flag_item(item)) return !ctf_on(s);              // the flags, in plain deathmatch
   if (item < 0 || !deathmatch(s)) return false;
   if (fight_midair(s)) return true;  // nothing lies on the map in midair
   const SqItem& it = kSqItems[item];
@@ -583,6 +585,7 @@ void touch_items(Q2Server& s, int slot) {
       item.gone = true;
       continue;
     }
+    if (ctf_touch(s, slot, item.item, nullptr) != CtfTouch::not_ours) continue;
     const SqItem& it = kSqItems[item.item];
     // A weapon that stays (`dmflags` 4; always in coop) is refused to one who holds it, and stays
     // when taken; in coop with `coop_pickup_weapons` a holder may take a copy nobody has yet.

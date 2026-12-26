@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "server/match.hpp"
+#include "shooter/flag_rules.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
@@ -419,11 +420,7 @@ void q3_teleport_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f an
 
 bool q3_same_team(const Q3Game& g, const Q3Ent& a, const Q3Ent& b);
 // What each team deed is worth: the base game's points or Team Arena's.
-struct Q3TeamPoints {
-  int32_t capture, flag_brought_back, carrier_killed, carrier_avenged, base_held, carrier_guarded,
-      assist_by_return, assist_by_kill, mates, taking;
-};
-const Q3TeamPoints& q3_team_points(const Q3Game& g);
+const sh::FlagPoints& q3_team_points(const Q3Game& g);
 // Points for a side, the call (scored, took the lead, tied) made at `at` for everyone.
 void q3_team_score(Q3Game& g, sh::Vec3f at, int32_t team, int32_t points);
 // Every player of `team` gestures.

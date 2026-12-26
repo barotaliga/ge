@@ -57,6 +57,7 @@ bool fight_teammates(const Q2Server& s, int a, int b) {
 
 bool fight_skin_mates(const Q2Server& s, int a, int b) {
   if (a < 0 || b < 0 || a >= sh::kMaxClients || b >= sh::kMaxClients) return false;
+  if (ctf_on(s)) return ctf_mates(s, a, b);
   if (!(fight_anyflag(s, 64) || fight_anyflag(s, 128))) return false;
   const bool by_model = fight_anyflag(s, 128);
   const std::string ta = team_part(info(s, a, "skin"), by_model);

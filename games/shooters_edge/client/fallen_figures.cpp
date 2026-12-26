@@ -350,9 +350,7 @@ std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br
   f.placed.clear();
   for (const Placed& p : placed) {
     // What it carried goes with it: a weapon of its own model is the item its game drops.
-    const int of = p.entity >= kPlateEntity     ? p.entity - kPlateEntity
-                   : p.entity >= kCarriedEntity ? p.entity - kCarriedEntity
-                                                : p.entity;
+    const int of = p.entity >= kCarriedEntity ? p.entity % kCarriedEntity : p.entity;
     if (of > 0 && fallen_of(f.bodies, of) >= 0) continue;
     f.placed.push_back(p);
   }

@@ -296,6 +296,7 @@ bool fight_limits(Q2Server& s) {
   if (minutes > 0 && s.level_time >= minutes * 60) why = "Timelimit hit.";
   for (int i = 0; i < sh::kMaxClients && why.empty() && frags > 0; i++)
     if (s.clients[i].active && s.players[i].frags >= float(frags)) why = "Fraglimit hit.";
+  if (why.empty() && ctf_limit(s)) why = "Capturelimit hit.";
   if (why.empty()) return false;
   print_all(s, why + "\n", 2);  // at the high level
   q2_logged(s, gc::log_over(why));
@@ -424,6 +425,8 @@ void fight_kill(Q2Server& s, int slot, int killer, int weapon) {
                                                              : "world"}));
   }
   print_all(s, line + "\n");
+  ctf_killed(s, slot, killer);
+  ctf_let_go(s, slot);
   q2_mods_death(s, slot, killer);
   const sh::Vec3f at = unpack(p.move.origin);
   if (p.health < kGibHealth) {  // thrown apart: the body is gone, his head left

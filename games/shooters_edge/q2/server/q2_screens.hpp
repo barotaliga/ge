@@ -35,13 +35,18 @@ namespace shooters_edge::server {
 
 struct Q2Server;
 
-inline constexpr uint8_t kScreenNone = 0, kScreenScores = 1, kScreenHelp = 2;
+inline constexpr uint8_t kScreenNone = 0, kScreenScores = 1, kScreenHelp = 2,
+                         kScreenMenu = 3;      // capture the flag's (q2_ctf.hpp)
 inline constexpr size_t kLayoutMost = 1023;    // the longest layout a client keeps
 inline constexpr int kSqInventorySlots = 256;  // the inventory message's counts
 
 // The scoreboard's program as player `viewer` sees it (`killer`'s block tagged; -1 none).
 std::string q2_scoreboard(const Q2Server& s, int viewer, int killer);
 
+// The selection kept while he holds one of its item, else stepped on to the next he can use: before
+// `invuse` and `invdrop`, and once a powerup is used or a thing dropped (his last quad used shows
+// the blaster's icon, not the quad's).
+void check_selection(Q2Server& s, int slot);
 // A player's command the screens answer (`score`, `help`, `putaway`, `inven`, the selection
 // commands); false for others.
 bool screens_command(Q2Server& s, int slot, const std::string& cmd);

@@ -63,13 +63,6 @@ void step_selection(Q2Player& p, int way, Steps k, gc::Q2Pack pack) {
   p.body.selected = -1;
 }
 
-// The check before using or dropping: the selection kept while he holds one, else stepped on.
-void check_selection(Q2Player& p, gc::Q2Pack pack) {
-  if (p.body.selected > 0 && sq_count(p.body, p.body.selected, pack) > 0) return;
-  if (p.body.selected < 0) return;
-  step_selection(p, 1, Steps::usable, pack);
-}
-
 // The counts the inventory message carries, by item number.
 std::vector<int16_t> counts_of(const SqBody& b, gc::Q2Pack pack) {
   std::vector<int16_t> out(kSqInventorySlots, 0);
@@ -87,7 +80,16 @@ void show_scores(Q2Server& s, int slot, int killer) {
 
 }  // namespace
 
+void check_selection(Q2Server& s, int slot) {
+  Q2Player& p = s.players[slot];
+  const gc::Q2Pack pack = s.opt.pack;
+  if (p.body.selected > 0 && sq_count(p.body, p.body.selected, pack) > 0) return;
+  if (p.body.selected < 0) return;
+  step_selection(p, 1, Steps::usable, pack);
+}
+
 std::string q2_scoreboard(const Q2Server& s, int viewer, int killer) {
+  if (ctf_on(s)) return ctf_scoreboard(s);
   std::vector<int> order;
   for (int i = 0; i < sh::kMaxClients; i++)
     if (s.clients[i].active && !s.clients[i].spectator) order.push_back(i);
@@ -124,6 +126,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
     p.inven_open = false;
     return true;
   }
+  if (ctf_menu_command(s, slot, cmd)) return true;
   if (cmd == "inven") {
     p.screen = kScreenNone;
     p.inven_open = !p.inven_open;
@@ -145,7 +148,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
     }
   if (cmd == "invuse" || cmd == "invdrop") {
     const bool use = cmd == "invuse";
-    check_selection(p, s.opt.pack);
+    check_selection(s, slot);
     if (p.body.selected < 0)
       fight_print(s, slot, use ? "No item to use.\n" : "No item to drop.\n");
     else
@@ -187,6 +190,7 @@ void screens_frame(Q2Server& s) {
     if (!s.clients[i].active) continue;
     if (p.screen == kScreenScores)
       p.layout = q2_scoreboard(s, i, s.intermission_at > 0 ? -1 : p.killer);
+    if (p.screen == kScreenMenu) ctf_menu_draw(s, i);
     if (p.screen == kScreenHelp) {  // the help computer's counts live, and its news read
       p.layout = campaign_help_screen(s);
       p.help_seen = s.help_changed;
@@ -207,6 +211,8 @@ void screens_died(Q2Server& s, int slot) {
 void screens_spawned(Q2Server& s, int slot) {
   s.players[slot].screen = kScreenNone;
   s.players[slot].inven_open = false;
+  if (s.players[slot].ctf.asked && ctf_on(s) && ctf_side(s, slot) == CtfSide::none)
+    ctf_menu_open(s, slot);
 }
 
 void screens_intermission(Q2Server& s) {

@@ -95,7 +95,8 @@ std::vector<Row> table() {
     gh::ElementSpec c = on_bar(ibar_ammo, "ibar_ammo", Kind::strip, 0,
                                "the inventory bar's four ammunition counts", "ibar");
     c.strip = strip(48, 8);
-    c.strip.text_at = Anchor::top_right, c.strip.text_dx = -18;
+    // The last digit ends 34 art px into its box, 4 before the ammunition's icon.
+    c.strip.text_at = Anchor::top_right, c.strip.text_dx = -14;
     put(ibar_ammo, c, kClassic);
   }
   {

@@ -337,10 +337,11 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
 
 const BotArsenal& q2_arsenal(gc::Q2Pack pack) {
   // One a pack, built once and never moved: its spans point into it.
-  static std::array<Q2Arsenal, 3> all = {make_q2(gc::Q2Pack::base), make_q2(gc::Q2Pack::reckoning),
-                                         make_q2(gc::Q2Pack::ground_zero)};
-  static const std::array<BotArsenal, 3> arsenals = [] {
-    std::array<BotArsenal, 3> out;
+  static std::array<Q2Arsenal, gc::kQ2Packs> all = {
+      make_q2(gc::Q2Pack::base), make_q2(gc::Q2Pack::reckoning), make_q2(gc::Q2Pack::ground_zero),
+      make_q2(gc::Q2Pack::ctf)};
+  static const std::array<BotArsenal, gc::kQ2Packs> arsenals = [] {
+    std::array<BotArsenal, gc::kQ2Packs> out;
     for (size_t k = 0; k < out.size(); k++) {
       all[k].tables = shooters_edge::profiles::ItemTables{all[k].rows, {}, {}, {}};
       out[k] = all[k].arsenal;

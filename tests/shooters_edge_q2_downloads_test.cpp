@@ -16,6 +16,7 @@
 #include "morph/model.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/q2/net/q2_downloads.hpp"
 #include "shooters_edge/q2/net/q2_fetch.hpp"
 
@@ -105,9 +106,9 @@ TEST(joining_fetches_the_level_stage_by_stage) {
   CHECK(!cn::q2_fetch_path_ok("players/../config.cfg"));  // never up
   CHECK(!cn::q2_fetch_path_ok("maps/q2dm1.exe"));         // not a kind of file it fetches
   CHECK(cn::q2_fetch_path_ok("maps/q2dm1.bsp"));
-  CHECK(cn::q2_fetch_look("female/bad skin") == "female/athena");
-  CHECK(cn::q2_fetch_look("/viper") == "male/viper");
-  CHECK(cn::q2_fetch_look("cyborg") == "male/grunt");
+  CHECK(ge::classic::q2_plain_look("female/bad skin") == "female/athena");
+  CHECK(ge::classic::q2_plain_look("/viper") == "male/viper");
+  CHECK(ge::classic::q2_plain_look("cyborg") == "male/grunt");
 }
 
 TEST(the_download_switches_gate_each_kind_of_file) {
