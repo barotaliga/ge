@@ -20,6 +20,8 @@
 #include <string>
 #include <vector>
 
+#include "assets/image.hpp"
+#include "core/math.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -181,12 +183,14 @@ gl::Picture draw(ge::gpu::Device& d, Scene& s, const LampBlock& look, const Shot
   return gl::Picture{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
 }
 
-double linear_of(double level) {
-  const double v = level / 255;
-  return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-}
+// The level a display shows this much light at, a part of a level too: read back off the 256
+// levels' own light.
 double level_of(double light) {
-  return 255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * std::pow(light, 1 / 2.4) - 0.055);
+  int hi = 1;
+  while (hi < 255 && ge::assets::srgb_to_linear(static_cast<uint8_t>(hi)) < light) ++hi;
+  const double a = ge::assets::srgb_to_linear(static_cast<uint8_t>(hi - 1));
+  const double b = ge::assets::srgb_to_linear(static_cast<uint8_t>(hi));
+  return hi - 1 + std::clamp((light - a) / (b - a), 0.0, 1.0);
 }
 
 // The picture with nothing lost: kSide x kSide draws, each aside by a part of an output pixel,
@@ -211,7 +215,8 @@ Truth truth_of(ge::gpu::Device& d, Scene& full, const LampBlock& look, const Sho
     one.y += (row + 0.5) / kSide - 0.5;
     const gl::Picture p = draw(d, full, look, one, static_cast<uint64_t>(k), true);
     for (size_t i = 0; i < n; ++i) {
-      for (size_t c = 0; c < 3; ++c) t.level[i * 3 + c] += linear_of(p.rgba[i * 4 + c]);
+      for (size_t c = 0; c < 3; ++c)
+        t.level[i * 3 + c] += ge::assets::srgb_to_linear(p.rgba[i * 4 + c]);
       t.lo[i] = std::fmin(t.lo[i], p.rgba[i * 4 + 1]);
       t.hi[i] = std::fmax(t.hi[i], p.rgba[i * 4 + 1]);
     }
@@ -258,7 +263,7 @@ Score score(const gl::Picture& p, const Truth& t, const Shot& at, double radius)
           const double shown = (p.rgba[i * 4 + 1] - t.lo[i]) / range;
           stepped += shown < 0.1 || shown > 0.9 ? 1 : 0;
         }
-      } else if (std::hypot(x + 0.5 - at.x, y + 0.5 - at.y) < radius && inside(t, p, x, y)) {
+      } else if (ge::core::hypot(x + 0.5 - at.x, y + 0.5 - at.y) < radius && inside(t, p, x, y)) {
         ++glass;
         s.glass_off += off;
       }
