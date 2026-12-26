@@ -2,7 +2,7 @@
 title: Clear a staged player's spawn turn, or his view is off by it
 date: 2026-12-26
 scope: games/shooters_edge/labs
-concepts: [listen_frame, delta_angles, forced, view, staging, q2-ctf]
+concepts: [listen-frame, delta-angles, forced, view, staging, q2-ctf]
 ---
 
 A lab that places a player by hand and sets `Listen::view` in the same frame he spawns looks past its
