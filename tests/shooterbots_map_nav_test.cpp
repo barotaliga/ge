@@ -1052,7 +1052,7 @@ TEST(a_teleporter_under_a_ledge_is_leapt_into) {
     leaps++;
     const sh::Vec3f from = g.nodes[static_cast<size_t>(l.from)].origin;
     const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
-    CHECK(from.z > 180 && to.z < 40);      // off the ledge, to the trigger's floor
+    CHECK(from.z > 180 && to.z < 40);  // off the ledge, to the trigger's floor
     CHECK(l.time_s > 0 && l.time_s < 0.9f);
     CHECK(l.kind == sb::NavKind::drop || l.kind == sb::NavKind::jump);
   }
