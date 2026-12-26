@@ -74,75 +74,42 @@ bool leap_test(Q2Server& s, Q2Monster& m) {
 // The attack chosen this frame, if any (q2-monsters.md § Choosing to attack;
 // q2-monsters-full.md for the kinds with their own test).
 #if SE_BUILT_Q1
-// One of Quake's choosing (q1_monster_mind.hpp), facing him: its own test, else the usual one, by
-// Quake's ranges and chances; a blow, a leap (its ranged slot), a charge or a shot.
-void quake_choose(Q2Server& s, Q2Monster& m) {
-  const Q2Entity& e = body(s, m);
+// Quake's mind (q1_mind::choose) asked about one of Quake's monsters here: he is in reach of a shot
+// and faced already (`choose` below).
+struct QuakeChooser {
+  Q2Server& s;
+  Q2Monster& m;
   const Kind& k = kind(m);
-  const sh::Vec3f at = foe_at(s, m.enemy);
-  const float dist = sh::length(at - e.origin);
-  const float rise = std::abs(at.z - e.origin.z);
-  const bool ready = !(s.level_time + 0.001 < m.attack_finished);
-  const q1_mind::Range r = q1_mind::range_of(sh::length(foe_eye(s, m.enemy) - eye(e, k)));
-  const auto roll = [&] { return static_cast<float>(random01(s)); };
-  switch (q1_mind::test_of(k.classname)) {
-    case q1_mind::Test::hound:
-    case q1_mind::Test::fiend: {
-      if (r == q1_mind::Range::melee) {
-        begin_attack(s, m, 0);
-        return;
-      }
-      const q1_mind::Leap& l = q1_mind::test_of(k.classname) == q1_mind::Test::hound
-                                   ? q1_mind::kHoundLeap
-                                   : q1_mind::kFiendLeap;
-      if (!q1_mind::leaps(l, rise, dist) || !ready) return;
-      m.attack_finished = s.level_time + l.refire;
-      begin_attack(s, m, 2);
-      return;
-    }
-    case q1_mind::Test::knight:
-      if (dist <= q1_mind::kKnightReach) begin_attack(s, m, 0);
-      return;
-    case q1_mind::Test::death_knight:
-      if (dist <= q1_mind::kKnightReach) {
-        begin_attack(s, m, 0);
-        return;
-      }
-      if (!ready) return;
-      if (dist <= q1_mind::kChargeReach && rise <= q1_mind::kChargeRise) {  // the charge: at him
-        m.attack_finished = s.level_time + q1_mind::kChargeRefire;
-        begin_attack(s, m, kQuakeCharge);
-        return;
-      }
-      break;
-    case q1_mind::Test::spawn:
-      if (r <= q1_mind::Range::near) begin_attack(s, m, 2);
-      return;
-    case q1_mind::Test::scrag: {  // straight or sliding, and its own chances
-      if (!ready) return;
-      const q1_mind::ScragTurn t = q1_mind::scrag_check(r, true, roll);
-      if (t.mode != q1_mind::Mode::keep) m.slide = t.mode == q1_mind::Mode::slide;
-      if (!t.attack) return;
-      const bool sliding = m.slide;
-      begin_attack(s, m, pick_ranged(s, m, dist));
-      m.slide = sliding;  // its mode is set again when the spit ends
-      m.spat = true;
-      return;
-    }
-    case q1_mind::Test::usual:
-      break;
+  sh::Vec3f apart = foe_at(s, m.enemy) - body(s, m).origin;
+  q1_mind::Range range() const {
+    return q1_mind::range_of(sh::length(foe_eye(s, m.enemy) - eye(body(s, m), k)));
   }
-  q1_mind::Shot shot;
-  shot.range = r;
-  shot.has_melee = k.melee[0].fire != Fire::none;
-  shot.has_missile = k.missile[0].fire != Fire::none;
-  shot.ready = ready;
-  const q1_mind::Act act = q1_mind::check_attack(shot, roll);
-  if (act == q1_mind::Act::melee) {
-    begin_attack(s, m, 0);
-  } else if (act == q1_mind::Act::missile) {
-    m.attack_finished = s.level_time + q1_mind::kRefire * roll();
-    begin_attack(s, m, pick_ranged(s, m, dist));
+  float dist() const { return sh::length(apart); }
+  float rise() const { return std::abs(apart.z); }
+  bool ready() const { return !(s.level_time + 0.001 < m.attack_finished); }
+  bool sees() const { return true; }
+  bool clear(bool) const { return true; }
+  bool has_melee() const { return k.melee[0].fire != Fire::none; }
+  bool has_missile() const { return k.missile[0].fire != Fire::none; }
+  float roll() const { return static_cast<float>(random01(s)); }
+};
+
+// Its choice begun: a blow, a leap (its ranged slot), a charge or a shot.
+void quake_choose(Q2Server& s, Q2Monster& m) {
+  using Do = q1_mind::Choice::Do;
+  const QuakeChooser h{s, m};
+  const q1_mind::Test test = q1_mind::test_of(h.k.classname);
+  const q1_mind::Choice c = q1_mind::choose(test, h);
+  if (c.mode != q1_mind::Mode::keep) m.slide = c.mode == q1_mind::Mode::slide;
+  if (c.wait >= 0) m.attack_finished = s.level_time + c.wait;
+  const bool sliding = m.slide;
+  if (c.act == Do::blow) begin_attack(s, m, 0);
+  if (c.act == Do::leap) begin_attack(s, m, 2);
+  if (c.act == Do::charge) begin_attack(s, m, kQuakeCharge);
+  if (c.act == Do::missile) begin_attack(s, m, pick_ranged(s, m, h.dist()));
+  if (test == q1_mind::Test::scrag && c.act == Do::missile) {
+    m.slide = sliding;  // its mode is set again when the spit ends
+    m.spat = true;
   }
 }
 #endif  // SE_BUILT_Q1

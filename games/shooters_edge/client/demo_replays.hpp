@@ -18,6 +18,10 @@
 // watcher's), its timeline laid on the match's by the game's clock. `watched_demo` is the
 // watcher's own either way: the broadcast's new blocks go there.
 //
+// WHOSE EYES. The player whose moment it is, unless he was dead by its last kill (his grenade went
+// off after him): then whoever that kill met, since the dead man's view is the floor
+// (`replay_eye`).
+//
 // THE CAMERA is the watcher's again after a replay. Autotrack and the top fragger stand aside while
 // one is on; a player picked during one is who is watched after it.
 //
@@ -101,6 +105,9 @@ void take_skip_key(DemoPlayback& p, std::span<bool> pressed);
 
 // When the player in `slot` last fought by `until_s`: hurt, killing or dying; -1 when never.
 double last_fight_s(const DemoScan& scan, int slot, double until_s);
+
+// The player whose eyes show moment `h`.
+int replay_eye(const DemoScan& scan, const ge::replay::Highlight& h);
 
 // One frame of a recording before its own step: the replay's step, or nothing when the recording
 // plays as ever. `length_s` is the recording's.

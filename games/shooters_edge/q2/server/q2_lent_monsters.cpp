@@ -33,7 +33,6 @@ using namespace detail::q2_lent;
 namespace {
 
 constexpr std::string_view kLentClass = "lent/";  // `lent/<game>/<name>`: its class and its model
-constexpr double kMostHidden = 400;               // a hiding place farther off is an old one
 
 // ---- The kinds ----
 
@@ -88,15 +87,6 @@ int told(std::string_view game, const gc::LentMonsters& lent) {
   return static_cast<int>(first);
 }
 
-float draw_of(void* s) { return static_cast<float>(random01(*static_cast<Q2Server*>(s))); }
-
-// How far yaw `a` is from `b`, 0 to 180.
-float apart(float a, float b) {
-  const float d = std::fabs(a - b);
-  const float r = d - 360 * std::floor(d / 360);
-  return r > 180 ? 360 - r : r;
-}
-
 float foe_yaw(const Q2Server& s, int foe) {
   if (foe >= 0) return s.players[foe].view_angles.y;
   const int e = foe_entity(foe);
@@ -117,7 +107,7 @@ struct Body {
   sh::Vec3f to_foe() const { return foe_at(s, m.enemy) - e().origin; }
 
   float now() const { return static_cast<float>(s.level_time); }
-  gc::LentRoll roll() const { return {draw_of, &s}; }
+  gc::LentRoll roll() const { return lent_roll(s); }
 
   bool sense(gc::LentSense& of) const {
     if (m.enemy == -1 || !foe_alive(s, m.enemy)) return false;
@@ -128,8 +118,8 @@ struct Body {
     of.skill = static_cast<int16_t>(skill(s));
     of.dist = sh::length(to);
     of.rise = to.z;
-    of.turned = apart(e().angles.y, yaw);
-    of.watched = apart(foe_yaw(s, m.enemy), yaw + 180);
+    of.turned = gc::lent_apart(e().angles.y, yaw);
+    of.watched = gc::lent_apart(foe_yaw(s, m.enemy), yaw + 180);
     of.sees = reaches(s, m, m.enemy, kOpaque);
     of.clear = of.sees && reaches(s, m, m.enemy, kShotMask);
     of.foe_fired = foe_fired(s, m.enemy);
@@ -176,34 +166,22 @@ struct Body {
     const sh::Vec3f from = at + sh::Vec3f{0, 0, k.eye};
     return map_trace(s, from, {}, {}, foe_eye(s, m.enemy), sh::kSqSolid, m.entity).fraction < 1;
   }
-  // The nearest place out of his sight it can walk straight to, of 16 ways and 3 distances.
-  bool find_cover(sh::Vec3f& spot) const {
-    const sh::Vec3f from = e().origin, up{0, 0, kStepUp};
-    for (const float r : {96.0f, 192.0f, 320.0f})
-      for (int i = 0; i < 16; i++) {
-        const sh::Vec3f at = from + forward_of(22.5f * static_cast<float>(i)) * r;
-        if (!hidden(at) || sweep(s, m, from + up, at + up).fraction < 1) continue;
-        spot = at;
-        return true;
-      }
-    return false;
+  sh::Vec3f at() const { return e().origin; }
+  sh::Vec3f spot() const { return m.lent_spot; }
+  void goes_for(sh::Vec3f p) const { m.lent_spot = p; }
+  static sh::Vec3f ahead(float yaw) { return forward_of(yaw); }
+  bool open(sh::Vec3f p) const {
+    const sh::Vec3f up{0, 0, kStepUp};
+    return sweep(s, m, at() + up, p + up).fraction >= 1;
   }
-  gc::LentCover hide(float step_len) const {
-    if (m.hold) return gc::LentCover::none;
-    const auto flat = [&] {
-      const sh::Vec3f d = m.lent_spot - e().origin;
-      return sh::length(sh::Vec3f{d.x, d.y, 0});
-    };
-    if (double(flat()) > kMostHidden || !hidden(m.lent_spot)) {  // none yet, or he sees into it now
-      sh::Vec3f spot;
-      if (!find_cover(spot)) return gc::LentCover::none;
-      m.lent_spot = spot;
-    }
-    if (flat() <= step_len) return gc::LentCover::there;
-    const float yaw = yaw_to(m.lent_spot - e().origin);
+  bool walks_to(sh::Vec3f p, float step_len) const {
+    const float yaw = yaw_to(p - at());
     m.ideal_yaw = yaw;
     turn(e(), kind(m), yaw);
-    return walks(yaw, step_len) ? gc::LentCover::going : gc::LentCover::none;
+    return walks(yaw, step_len);
+  }
+  gc::LentCover hide(float step_len) const {
+    return m.hold ? gc::LentCover::none : gc::lent_hides(*this, step_len);
   }
 
   void show(int /*frame*/) const {}  // lent_pose shows it, once the frame is done
@@ -240,10 +218,6 @@ double run_s(const gc::LentMonster& k, int run) {
 void shows(const Q2Server& s, Q2Monster& m, int run) {
   m.lent.run_from = 0;
   gc::lent_shows(m.lent, run, static_cast<float>(s.level_time));
-}
-
-int one_death(Q2Server& s, const gc::LentMonster& k) {
-  return k.first_death + std::min(k.deaths - 1, static_cast<int>(random01(s) * k.deaths));
 }
 
 }  // namespace
@@ -345,7 +319,7 @@ void lent_wakes(Q2Server& s, Q2Monster& m, bool saw) {
   const gc::LentMonster* k = lent_row(m.kind);
   if (k == nullptr || m.lent_down != 0) return;
   gc::lent_wakes(m.lent, static_cast<float>(s.level_time), static_cast<float>(body(s, m).health));
-  if (saw) lent_say(s, m, gc::lent_one_of(k->sight, {draw_of, &s}));
+  if (saw) lent_say(s, m, gc::lent_one_of(k->sight, lent_roll(s)));
 }
 
 bool lent_notices(Q2Server& s, const Q2Monster& m, int slot) {
@@ -355,11 +329,11 @@ bool lent_notices(Q2Server& s, const Q2Monster& m, int slot) {
   const sh::Vec3f to = foe_at(s, slot) - e.origin;
   gc::LentGlance g;
   g.dist = sh::length(to);
-  g.turned = apart(e.angles.y, yaw_to(to));
+  g.turned = gc::lent_apart(e.angles.y, yaw_to(to));
   g.skill = static_cast<int16_t>(skill(s));
   g.clear = reaches(s, m, slot, kOpaque);
   g.fired = foe_fired(s, slot);
-  return gc::lent_notices(*k, g, {draw_of, &s});
+  return gc::lent_notices(*k, g, lent_roll(s));
 }
 
 void lent_voice(Q2Server& s, Q2Monster& m, bool walking) {
@@ -370,7 +344,7 @@ void lent_voice(Q2Server& s, Q2Monster& m, bool walking) {
     return;
   }
   if (s.level_time < m.idle_at) return;
-  lent_say(s, m, gc::lent_one_of(k->idle, {draw_of, &s}), kVoice, 2);
+  lent_say(s, m, gc::lent_one_of(k->idle, lent_roll(s)), kVoice, 2);
   m.idle_at = s.level_time + 15 + random01(s) * 15;
 }
 
@@ -445,8 +419,8 @@ void lent_hurt(Q2Server& s, Q2Monster& m, int attacker, int damage, sh::Vec3f di
   b.health = static_cast<float>(e.health);
   b.skill = static_cast<int16_t>(skill(s));
   if (attacker != -1 && foe_alive(s, attacker))
-    b.turned = apart(e.angles.y, yaw_to(foe_at(s, attacker) - e.origin));
-  const gc::LentRoll roll{draw_of, &s};
+    b.turned = gc::lent_apart(e.angles.y, yaw_to(foe_at(s, attacker) - e.origin));
+  const gc::LentRoll roll = lent_roll(s);
   const gc::LentTaken t = gc::lent_struck(*k, m.lent, b, static_cast<float>(s.level_time), roll);
   damage = static_cast<int>(std::lround(b.points * t.share));
   if (damage > 0) {
@@ -466,7 +440,7 @@ void lent_hurt(Q2Server& s, Q2Monster& m, int attacker, int damage, sh::Vec3f di
     return;
   }
   // Down, with nothing to shoot at, for as long as its row has it lie there.
-  const int run = one_death(s, *k);
+  const int run = gc::lent_death_run(*k, lent_roll(s));
   lent_say(s, m, gc::lent_one_of(k->death, roll));
   shows(s, m, run);
   m.lent.doing = gc::kLentNothing;
@@ -481,10 +455,10 @@ void lent_dies(Q2Server& s, Q2Monster& m) {
   const gc::LentMonster* k = lent_row(m.kind);
   if (k == nullptr) return;
   m.lent_down = 0;
-  shows(s, m, one_death(s, *k));
+  shows(s, m, gc::lent_death_run(*k, lent_roll(s)));
   const bool apart_now = float(body(s, m).health) <= k->gib_health;
   lent_say(s, m,
-           apart_now && !k->gibbed.empty() ? k->gibbed : gc::lent_one_of(k->death, {draw_of, &s}));
+           apart_now && !k->gibbed.empty() ? k->gibbed : gc::lent_one_of(k->death, lent_roll(s)));
 }
 
 }  // namespace shooters_edge::server

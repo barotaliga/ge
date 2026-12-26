@@ -206,6 +206,17 @@ double last_fight_s(const DemoScan& scan, int slot, double until_s) {
   return last;
 }
 
+int replay_eye(const DemoScan& scan, const gr::Highlight& h) {
+  // Dead this long, the picture is the floor; less is a blast that took them both.
+  constexpr float kDeadS = 0.3f;
+  for (size_t i = scan.kills.size(); i-- > 0;) {
+    const DemoKill& k = scan.kills[i];
+    if (k.t > h.to_s || k.killer != h.subject || k.victim == h.subject) continue;
+    return k.t >= h.from_s && k.killer_dead_s > kDeadS ? k.victim : h.subject;
+  }
+  return h.subject;
+}
+
 std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double wall_dt_s,
                                             double now_s, double length_s, std::string& error) {
   DemoReplays& r = p.replays;
@@ -231,7 +242,8 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   // At the broadcast's moment the match does not wait: only a quiet spell is taken for one.
   const double patience = r.view.settings.patience_s;
   if (r.on_air) r.view.settings.patience_s = std::numeric_limits<double>::infinity();
-  const gr::LivePlan plan = gr::recording_step(r.view, face, facts);
+  gr::LivePlan plan = gr::recording_step(r.view, face, facts);
+  if (plan.follow >= 0) plan.follow = replay_eye(p.scan, r.view.on);
   r.view.settings.patience_s = patience;
   from_face(p, face);
   if (every_player(t.demo)) aim(r, t.demo, plan.follow);
@@ -289,6 +301,7 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
   facts.highlights = scan.moments();
   const bool was_on = replay_on(r);
   gr::LivePlan plan = gr::live_step(r.view, face, facts);
+  if (plan.follow >= 0) plan.follow = replay_eye(scan.scan(), r.view.on);
   from_face(p, face);
   for (const gr::StepLine& line : plan.lines) {
     if (line.what == gr::StepNote::none_ahead) say.push_back("demo: no highlight after this");

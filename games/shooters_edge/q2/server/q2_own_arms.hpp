@@ -67,9 +67,6 @@ SqShotReport sq_shot_report(int w, int shots, bool ours);
 // any other lights it as a glowing bolt.
 inline constexpr int kSqOwnPlasmaEffects = 0x01000000 | 64;
 
-// How far a blast of ours reaches.
-constexpr float sq_own_blast_reach(const gc::OwnArm& a) { return a.splash > 0 ? a.splash + 40 : 0; }
-
 // Weapon `w`'s runs of frames: the game's, or (`ours` worn) with a fire run as long as our clock:
 // the hand stands one frame ready between two runs, so the run is a frame shorter than the clock. A
 // gun that fires as it is held and the grenade in the hand keep the game's runs. A `lent` weapon's

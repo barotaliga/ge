@@ -1,8 +1,16 @@
 # What pulse_cannon.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build pulse_cannon`; never edit it by hand.
-builder build.py dbb3f3b4b4981a8f
-source ../weapon_kit.py 261a39e5866fb2af
+builder build.py ecfd28f5a0320a04
+source ../weapon_kit.py 1587487eb3c14be6
+source ../held_hand.py 2739b5ac2f71c9d8
+source ../hand_carry.py 13c509617b64e8f2
+source ../hand_pose.py 4ddb467455325f4f
+source ../hand_sculpt.py 45c074deb042ae0e
+source ../arm_sculpt.py e52396846d47a663
+source ../../../kit/sdf.py 6525a75c3e9e816e
+source ../../../kit/charts.py 665e4ed99ad5e4f8
+source ../../../kit/mesh.py eff53b678b3eb1e4
 source ../jpeg_full.py f8a6cf3068425e91
-source ../../forge.py cb09bb6bde284abb
+source ../../forge.py 68bc555c2a1714fc
 source ../../rounds.py 163b6b7f454f2dff
 data se_view_packs 3fbc848e350264a8
 blender 5.2.2

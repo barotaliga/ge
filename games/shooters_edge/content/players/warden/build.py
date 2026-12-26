@@ -15,7 +15,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "../../kit")]
+sys.path[:0] = [HERE, os.path.join(HERE, "../../kit"), os.path.join(HERE, "../../models/view")]
 
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
@@ -34,9 +34,9 @@ ALL = body.PARTS + [body.GUN, body.AXE]
 FPS = 10  # the game's frames a second
 
 # The parts that never move apart: what one hides of another stays hidden, so it is not kept.
-TRUNK_GROUP = ("gambeson", "cuirass", "strap", "cowl", "belt", "trousers", "mail")
+TRUNK_GROUP = ("gambeson", "cuirass", "belt", "trousers", "mail")
 SOLID = {}
-OVER = {"pauldron_left": ("gambeson",), "mantle": ("gambeson",), "greave_l": ("trousers",), "greave_r": ("trousers",),
+OVER = {"pauldron_l": ("gambeson",), "pauldron_r": ("gambeson",), "pelt": ("cuirass", "gambeson"), "greave_l": ("trousers",), "greave_r": ("trousers",),
         "boot_l": ("greave_l",), "boot_r": ("greave_r",), "arm_left": ("fist_l",), "arm_right": ("fist_r",)}
 
 
@@ -103,7 +103,8 @@ def make(pool):
     # The face is looked at most, the soles least.
     share = np.ones(len(t), dtype=np.float32)
     for i, part in enumerate(ALL):
-        k = {"helm": 1.5, "cuirass": 1.1, "gun": 1.0, "trousers": 0.85, "boot_l": 0.9, "boot_r": 0.9, "axe": 0.9}.get(part.name, 1.0)
+        k = {"helm": 1.5, "cuirass": 1.1, "gun": 1.0, "trousers": 0.85, "boot_l": 0.9, "boot_r": 0.9, "axe": 0.9,
+             "fist_l": 1.35, "fist_r": 1.35, "arm_left": 1.2, "arm_right": 1.2}.get(part.name, 1.0)
         share[part_t == i] = k
     uv = unwrap(p, t, share, SIZE)
     n = normals(p, t)

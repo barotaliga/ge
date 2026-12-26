@@ -118,6 +118,61 @@ TEST(the_scrag_slides_near_him_goes_straight_far_and_fires_by_its_own_chances) {
   CHECK(d.used == 6);
 }
 
+// The one choice every rules ask, by the kind's test: he is seen and shot at unless said.
+struct Asked {
+  float away = 0, up = 0;
+  bool waited = true, seen = true, open = true;
+  float draw = 0;
+  int draws = 0;
+  Range range() const { return q1_mind::range_of(away); }
+  float dist() const { return away; }
+  float rise() const { return up; }
+  bool ready() const { return waited; }
+  bool sees() const { return seen; }
+  bool clear(bool) const { return open; }
+  bool has_melee() const { return true; }
+  bool has_missile() const { return true; }
+  float roll() {
+    ++draws;
+    return draw;
+  }
+};
+
+TEST(one_choice_picks_every_kinds_attack) {
+  using Do = q1_mind::Choice::Do;
+  using q1_mind::choose;
+  using q1_mind::Test;
+  Asked near{100};
+  CHECK(choose(Test::hound, near).act == Do::blow);
+  near.open = false;  // no bite, but it sees him: it leaps
+  CHECK(choose(Test::hound, near).act == Do::leap);
+  CHECK(choose(Test::fiend, near).act == Do::blow);
+  Asked off{300};
+  CHECK(choose(Test::hound, off).act == Do::none);
+  CHECK(choose(Test::fiend, off).act == Do::leap);
+  CHECK(choose(Test::fiend, off).wait == q1_mind::kFiendLeap.refire);
+  off.waited = false;
+  CHECK(choose(Test::fiend, off).act == Do::none);
+  CHECK(choose(Test::spawn, off).act == Do::leap);  // it waits for nothing
+  CHECK(choose(Test::knight, off).act == Do::none);
+  Asked level{200};
+  CHECK(choose(Test::death_knight, level).act == Do::charge);
+  level.up = 21;  // over his head: the usual test, a bolt
+  const q1_mind::Choice bolt = choose(Test::death_knight, level);
+  CHECK(bolt.act == Do::missile && bolt.wait == 0.0f && level.draws == 2);
+  level.away = 80;
+  CHECK(choose(Test::death_knight, level).act == Do::blow);
+  CHECK(choose(Test::knight, level).act == Do::blow);
+  Asked scrag{300};
+  scrag.draw = 0.7f;
+  CHECK(choose(Test::scrag, scrag).mode == q1_mind::Mode::slide);
+  scrag.draw = 0.5f;
+  CHECK(choose(Test::scrag, scrag).act == Do::missile);
+  scrag.seen = false;
+  CHECK(choose(Test::scrag, scrag).mode == q1_mind::Mode::keep);
+  CHECK(scrag.draws == 2);
+}
+
 TEST(the_kinds_with_tests_of_their_own_and_who_turns_on_whom) {
   CHECK(q1_mind::test_of("monster_dog") == q1_mind::Test::hound);
   CHECK(q1_mind::test_of("monster_hell_knight") == q1_mind::Test::death_knight);

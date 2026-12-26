@@ -217,8 +217,13 @@ void blast(Q2Server& s, sh::Vec3f at, int attacker, int damage, float radius, in
 Q2Missile* new_missile(Q2Server& s);
 size_t missile_row(const Q2Server& s, const Q2Missile& m);
 void explode(Q2Server& s, Q2Missile& m, sh::Vec3f at, int ignore, int ignore_entity = -1);
-void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::ViewAxes& ax,
-            float h, float v, int damage, int kick, int weapon);
+// `shots` shots of the one of ours player `slot` holds (a rail apart, which is the game's own at
+// our damage), by the code every game fires it with (q2_lent_arms.cpp).
+struct OwnMuzzle {
+  sh::Vec3f middle, eye, muzzle;  // the player's middle, his eyes, the gun's end
+  sh::ViewAxes ax;
+};
+void own_shoot(Q2Server& s, int slot, int shots, const OwnMuzzle& from);
 bool aim_helped_weapon(const Q2Server& s, int slot, int w);
 void tell_bend(Q2Server& s, int slot, int target);
 sh::AimLeeway aim_leeway(const Q2Server& s);

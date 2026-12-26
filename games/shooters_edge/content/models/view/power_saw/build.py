@@ -108,7 +108,7 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.069), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     kit.hand("l", centre=(-0.103, *SIDE), axis=(1, 0, 0), knuckles=(0, 0.6, 1), grip_r=0.0155)
     step = 2 * math.pi / 5
     still = ((0, 0, 0), (0, 0, 0))

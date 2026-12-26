@@ -77,10 +77,10 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     kit.anchor("support", (0, 0.236, BORE_Z - 0.108))
     kit.hand("l", holds="support", centre=(0, 0.236, BORE_Z - 0.108), axis=(0, 0, 1), knuckles=(-1, 0.3, 0),
-             grip_r=0.019, index_curl=1.0)
+             grip_r=0.019)
     still = ((0, 0, 0), (0, 0, 0))
     step = 2 * math.pi / CHAMBERS
     kit.clip("fire", {
@@ -92,8 +92,8 @@ def hold(kit):
     # The drum swung out to the left, two grenades pushed in from the front, the drum shut.
     out = (-0.105, 0.0, -0.020)
     forge.Forge(kit, "rockets").reload((0, 0.236, BORE_Z - 0.108), [
-        {"part": "spare%d" % i, "at": (x - 0.105, 0.150, z - 0.020), "way": (-0.030, 0.090, 0.010),
-         "turn": (-0.35, 0.0, 0.0), "seat": (x, 0.060, z - DRUM_Z + 0.022)}
+        {"part": "spare%d" % i, "like": "spare0", "at": (x - 0.105, 0.150, z - 0.020),
+         "way": (-0.030, 0.090, 0.010), "turn": (-0.35, 0.0, 0.0), "seat": (x, 0.060, z - DRUM_Z + 0.022)}
         for i, (x, z) in enumerate(((0.0, BORE_Z), (-0.038, DRUM_Z + 0.012)))],
         tilt=((0.03, -0.03, 0.0), (0.30, 0.20, -0.10)), opens={"drum": (out, (0, -0.35, 0))},
         far=(-0.20, 0.12, -0.36))

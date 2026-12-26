@@ -71,8 +71,8 @@ constexpr GameReach kReach[] = {
      "q2: its bullets' and pellets' trails through water, as its rules send them; q3: its shots' "
      "and missiles' bubbles under water, each sent as its line"},
     {"r_beams", "WWWWN",
-     "q3: the lightning gun's bolt, sent as its line; rtcw: its lightning is its own branching "
-     "bolt in every look"},
+     "q3: the lightning gun's bolt, sent as its line; rtcw: its own lightning is its branching "
+     "bolt in every look; a borrowed lightning gun's bolt follows the switch"},
     {"r_warps", "WWWWN",
      "q2: its spawn rings (demo1); q3: the dust, the view's warp and its figures dissolving in; "
      "one leaving goes at once, its dust where it stood; rtcw: nobody warps in"},

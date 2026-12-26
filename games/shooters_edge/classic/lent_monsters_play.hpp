@@ -29,7 +29,7 @@
 //
 // ge:summary One think of a lent monster: attack timeline, frames, minds asked, default minds
 // ge:keywords lent-monsters lent_think lent-life lent-body cr_monsters default-mind attack-timeline
-// ge:keywords lent_struck lent_notices lent_wakes flinch
+// ge:keywords lent_struck lent_notices lent_wakes flinch lent_hides cover lent_stream lent_points
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_lent_monsters_test.cpp
 #pragma once
@@ -81,6 +81,72 @@ constexpr LentLife lent_life(const LentNumbers& n) { return std::bit_cast<LentLi
 
 // How a step toward cover went.
 enum class LentCover : uint8_t { going, there, none };
+
+// How far a yaw is from another, 0 to 180.
+inline float lent_apart(float a, float b) {
+  const float d = std::fabs(a - b);
+  const float r = d - 360 * std::floor(d / 360);
+  return r > 180 ? 360 - r : r;
+}
+
+// A step of `step` units toward the nearest place its foe cannot see, of 16 ways and 3 distances,
+// that it can walk straight to: the one it goes for already while that still hides it. A body has
+//
+//   V at(); V spot(); void goes_for(V);    // where it stands, and the place it hides in
+//   V ahead(float yaw);                    // a unit along
+//   bool hidden(V p);                      // he can't see a place its eye would be at
+//   bool open(V p);                        // nothing in the way of a walk there
+//   bool walks_to(V p, float step);        // turns that way, and goes; false when blocked
+inline constexpr float kLentCoverNear = 400;  // a hiding place farther off is an old one
+template <class Body>
+LentCover lent_hides(const Body& b, float step) {
+  const auto from = b.at();
+  auto spot = b.spot();
+  const auto flat = [&] {
+    const float x = spot.x - from.x, y = spot.y - from.y;
+    return std::sqrt(x * x + y * y);
+  };
+  if (flat() > kLentCoverNear || !b.hidden(spot)) {  // none yet, or he sees into it now
+    bool found = false;
+    for (const float r : {96.0f, 192.0f, 320.0f})
+      for (int i = 0; i < 16 && !found; i++) {
+        const auto p = from + b.ahead(22.5f * static_cast<float>(i)) * r;
+        if (!b.hidden(p) || !b.open(p)) continue;
+        spot = p;
+        found = true;
+      }
+    if (!found) return LentCover::none;
+    b.goes_for(spot);
+  }
+  if (flat() <= step) return LentCover::there;
+  return b.walks_to(spot, step) ? LentCover::going : LentCover::none;
+}
+
+// One strike's points: its row's, or anywhere from that to the row's most. Draws either way.
+inline float lent_points(const LentAttack& a, const LentRoll& roll) {
+  const float r = roll.next();
+  return a.damage_most > a.damage ? a.damage + r * (a.damage_most - a.damage) : a.damage;
+}
+
+// A stream of fire, with what its row leaves out: units it burns, s a flame lives, and its width at
+// the end as a share of its reach (the row's `spread`).
+struct LentStream {
+  float reach = 400, life_s = 0.8f, wide = 0.2f;
+};
+inline LentStream lent_stream(const LentAttack& a) {
+  LentStream s;
+  if (a.reach > 0) s.reach = a.reach;
+  if (a.spread > 0) s.wide = a.spread;
+  return s;
+}
+
+// How far a spirit comes round toward its foe a think.
+inline constexpr float kLentSpiritTurns = 0.35f;
+
+// The run it dies by, or lies down by.
+inline int lent_death_run(const LentMonster& k, const LentRoll& roll) {
+  return k.first_death + std::min(k.deaths - 1, int(roll.next() * float(k.deaths)));
+}
 
 // One of three sounds, by one draw; those left empty never chosen.
 inline std::string_view lent_one_of(const std::array<std::string_view, 3>& of,
