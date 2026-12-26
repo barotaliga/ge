@@ -135,7 +135,8 @@ void gun_look(const view::ViewSettings& s, std::span<const ge::viewmodel::HeldMo
               view::HandFrame& f);
 
 // Our grapple in `in`'s hand while his hook is out (held_hook.hpp); `shot`: the game's weapon fired
-// this frame, which puts it back in the picture. Every hand asks it once `in` has the game's weapon.
+// this frame, which puts it back in the picture. Every hand asks it once `in` has the game's
+// weapon.
 void hold_hook(HeldState& s, bool shot, double t, view::HandInput& in);
 
 // The hand after the wall frame of `dt` s at time `t` s, frame_view having brought `v` up to date.

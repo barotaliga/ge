@@ -103,8 +103,12 @@ TEST(what_flies_is_as_long_as_its_kind_and_flies_nose_first_about_its_middle) {
     // What is thrown turns about its body, its fuse or cord standing out behind.
     const bool thrown =
         k.item == std::string_view("shot_bomb") || k.item == std::string_view("shot_grenade");
-    CHECK_MSG(std::fabs(f.min[0] + f.max[0]) < (thrown ? 0.2f : 0.12f) * along,
-              std::string(k.path));
+    // The hook's origin stands on the wall it bites, its point a hand ahead inside it.
+    if (k.item == std::string_view("shot_hook"))
+      CHECK(f.max[0] > 2.5f && f.max[0] < 5 && f.min[0] < -8);
+    else
+      CHECK_MSG(std::fabs(f.min[0] + f.max[0]) < (thrown ? 0.2f : 0.12f) * along,
+                std::string(k.path));
     CHECK(m.flags == 0);  // its trail is the weapon's, not the file's
   }
 }

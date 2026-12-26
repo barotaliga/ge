@@ -34,7 +34,7 @@ inline int chain_links(double length) {
 // chain does.
 inline double chain_share(int i, int n, double length, bool fit, bool still = false) {
   if (length <= 0) return 0;
-  if (still) return std::min(i * kChainStep, length - kChainStep) / length;
+  if (still) return std::clamp(i * kChainStep, 0.0, std::max(length - kChainStep, 0.0)) / length;
   if (!fit) return i * kChainStep / length;
   return n < 2 ? 0 : (length - kChainStep) * i / (n - 1) / length;
 }

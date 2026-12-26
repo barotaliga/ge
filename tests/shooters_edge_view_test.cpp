@@ -131,7 +131,8 @@ TEST(the_upper_arms_stay_out_of_a_wide_view) {
   constexpr double kDeg = ge::core::kPi / 180;
   const std::string dir = std::string(GE_SOURCE_DIR) + "/games/shooters_edge/content/models/view";
   int held = 0;
-  for (const auto looks : {se::weapon_looks(), se::more_looks(), se::pack_looks(), se::tool_looks()}) {
+  for (const auto looks :
+       {se::weapon_looks(), se::more_looks(), se::pack_looks(), se::tool_looks()}) {
     for (const se::WeaponLook& look : looks) {
       vm::HeldModel m;
       std::string error;
@@ -173,8 +174,7 @@ TEST(the_grapples_hand_follows_the_hook) {
   CHECK_MSG(se::load_weapon_model(se::weapon_model_path(dir, look), look, m, &error), error);
   const auto clip = [&](int frame, std::string_view name) {
     const int c = vm::find_held_clip(m, name);
-    return c >= 0 && frame >= m.clips[size_t(c)].first &&
-           frame < m.clips[size_t(c)].first + m.clips[size_t(c)].count;
+    return c >= 0 && frame >= m.clips[size_t(c)].first && frame <= se::run_end(m, c);
   };
   se::Hand hand;
   se::HandInput in;

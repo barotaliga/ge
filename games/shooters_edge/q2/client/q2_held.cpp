@@ -148,7 +148,7 @@ view::HandFrame step_native_held(const server::NativeQ2& ns, const PlayerState& 
   in.q2 = true;
   in.dead = p.dead || w < 0;
   hold_hook(s, false, t, in);  // the library's own shots are its frames' alone
-  in.air = v.breathing.air;  // the breath held under water, as the head's
+  in.air = v.breathing.air;    // the breath held under water, as the head's
   in.place.look_yaw = v.pose.yaw;
   in.place.look_pitch = v.pose.pitch;
   const double vx = p.velocity.x, vy = p.velocity.y;

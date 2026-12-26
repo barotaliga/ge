@@ -23,6 +23,8 @@ constexpr int kCableEntities = -(1 << 24);  // the links' numbers, down from her
 // Map units between two tellings' hooks that are still one's: a tenth of a second of its flight,
 // and what a door it rides may add.
 constexpr float kSameHook = 100;
+// One this near may be his a few slow frames on: his chain then waits for the next telling.
+constexpr float kMaybeHook = 400;
 // A cable no one is named for starts at the player when it starts this near him: the hand's
 // reach and what he moved since it was told.
 constexpr float kInHand = 80;
@@ -39,15 +41,20 @@ bool is_own(const HookCable& c, const sh::Vec3f& me_at, int me_entity) {
 
 // Our chain lasts as long as its hook is seen: between two tellings, and while he hangs so near it
 // that none are told; and it goes with it.
-void follow_hook(const FxState& s, HookCable& c, double t) {
-  for (const HookSeen& k : s.hooks)
-    if (sh::length(k.at - c.to) < kSameHook) {
+void follow_hook(const FxState& s, HookCable& c, int me_entity, double t) {
+  float nearest = kMaybeHook;
+  for (const HookSeen& k : s.hooks) {
+    if (k.owner > 0 && k.owner != me_entity) continue;
+    const float off = sh::length(k.at - c.to);
+    nearest = std::min(nearest, off);
+    if (off < kSameHook || k.owner == me_entity) {
       c.to = k.at;
       c.until = t + kHookCableS;
       c.followed = true;
       return;
     }
-  if (c.followed) c.until = t - 1;
+  }
+  if (c.followed && nearest >= kMaybeHook) c.until = t - 1;
 }
 
 }  // namespace
@@ -87,7 +94,7 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
   const bool ours = s.on.own_things;
   for (HookCable& c : s.hook_cables) {
     const bool mine = is_own(c, me_at, me_entity);
-    if (mine && ours) follow_hook(s, c, t);
+    if (mine && ours) follow_hook(s, c, me_entity, t);
     if (t > c.until) continue;
     if (mine && !c.placed) {
       c.offset = c.from - me_at;
@@ -99,7 +106,9 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
     if (at_gun) from = s.gun_end.at;
     if (const float long_u = sh::length(to - from); ours && long_u > kOwnRing + 1)
       to = to - (to - from) * (kOwnRing / long_u);
-    if (const float long_u = sh::length(to - from); long_u > (ours ? 1 : kHalfLink)) {
+    // Ours has one length: with the hook at the gun's mouth a piece would stand out past them.
+    if (ours && sh::length(to - from) < static_cast<float>(kChainStep)) continue;
+    if (const float long_u = sh::length(to - from); long_u > kHalfLink) {
       // The first link's near end at the gun, not its middle, and the last one's at the hook.
       const sh::Vec3f half = (to - from) * (kHalfLink / long_u);
       from = from + half;

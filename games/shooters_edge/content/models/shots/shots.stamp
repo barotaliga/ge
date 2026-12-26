@@ -1,8 +1,8 @@
 # What shots.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build shots`; never edit it by hand.
-builder build.py 05a4cfd7268f9acc
+builder build.py f79018761766fc06
 source ../view/weapon_kit.py 1587487eb3c14be6
 source ../view/jpeg_full.py f8a6cf3068425e91
 source ../forge.py 68bc555c2a1714fc
 source ../grenade.py 0e01265784704207
-source ../grapnel.py fd43af58ce860f24
+source ../grapnel.py 434f805d13ce1eb0
 blender 5.2.2

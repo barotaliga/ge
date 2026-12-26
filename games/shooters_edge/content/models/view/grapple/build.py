@@ -53,7 +53,10 @@ def reel(s):
             s.rivet("spoke_r%d_%d" % (sx, i), (sx * (HALF + 0.0046), y + (R - 0.0055) * math.cos(a), z + (R - 0.0055) * math.sin(a)),
                     "X" if sx > 0 else "-X", r=0.0040)
     # The chain wound on it: two turns side by side, two links a spoke, each turn a link on.
-    turns = 1 if kit.light else 2
+    if kit.light:  # in another player's hands: a rope's thickness of iron, not its links
+        kit.tube("wound", WOUND + 0.0085, WOUND - 0.0085, 0.030, REEL, s.steel, axis="X", sides=16, bevel=0.0)
+        return
+    turns = 2
     links = SPOKES * 2
     for t in range(turns):
         cx = (t - (turns - 1) / 2) * 0.0245

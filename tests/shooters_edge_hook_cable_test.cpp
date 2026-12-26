@@ -143,12 +143,25 @@ TEST(our_chain_lies_still_and_ends_at_the_hooks_ring) {
   CHECK_MSG(far > 465 && far < 480, std::to_string(far));  // the last link's middle
   // He hangs by it, a stride off: none is told, and the chain stays, its last link at the ring.
   s.hooks = {{0, {480, 0, 0}}};
-  s.gun_end.at = {460, 0, 0};
-  cl::FxFrame hangs, home;
+  s.gun_end.at = {430, 0, 0};
+  cl::FxFrame hangs, beside, home;
   cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 1.1, hangs);
   cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5, hangs);
-  CHECK(hangs.models.size() == 2 && std::abs(hangs.models[1].origin.x - 457) < 2);
-  s.hooks.clear();  // and goes with its hook
+  CHECK(hangs.models.size() == 4 && std::abs(hangs.models[3].origin.x - 457) < 2);
+  s.gun_end.at = {460, 0, 0};  // at the gun's mouth there is no room for one
+  cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5, beside);
+  CHECK(beside.models.empty());
+  // A few slow frames on, the hook is further than one step: the chain stays where it was told.
+  s.gun_end.at = {430, 0, 0};
+  s.hooks = {{0, {660, 0, 0}}};
+  cl::FxFrame slow;
+  cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5.005, slow);
+  CHECK(slow.models.size() == 2);
+  s.hooks = {{1, {900, 0, 0}}};  // told as his: followed however far
+  cl::FxFrame away;
+  cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5.006, away);
+  CHECK(!away.models.empty() && away.models.back().origin.x > 860);
+  s.hooks = {{2, {880, 0, 0}}};  // and goes with its hook, whatever another's does
   cl::draw_hook_cables(s, 77, {440, 0, 0}, 1, 5.01, home);
   CHECK(home.models.empty());
 }

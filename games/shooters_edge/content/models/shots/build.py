@@ -104,15 +104,13 @@ def spike(s):
 def hook(s):
     """The grapple's grapnel (`grapnel.py`), 0.27 m: its point a hand ahead of the origin, which stands on
     the wall it bites; the ring the chain ends at 10 units behind."""
-    grapnel.grapnel(s, "hook", (0, -0.016, 0), size=1.25, shank=0.120)
+    grapnel.grapnel(s, "hook", (0, -0.016, 0), size=1.25, shank=0.120, far=True)
 
 
 def links(s):
     """Twelve links of its chain, one step of client/chain.hpp long (30 units): the next twelve reach on."""
-    s.kit.light, light = True, s.kit.light
     half = 15 / 56
-    grapnel.chain(s, "links", (0, -half, 0), (0, half, 0), 12, 0.0046, s.iron)
-    s.kit.light = light
+    grapnel.chain(s, "links", (0, -half, 0), (0, half, 0), 12, 0.0046, s.iron, light=True)
 
 
 SHOTS = (("shot_rocket", "rockets", rocket), ("shot_bomb", "bombs", bomb),

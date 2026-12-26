@@ -1,5 +1,5 @@
 # What grapple.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build grapple`; never edit it by hand.
-builder build.py 9446aae7c6e99688
+builder build.py c9c8d0bdd2fe144a
 source ../weapon_kit.py 1587487eb3c14be6
 source ../held_hand.py 2739b5ac2f71c9d8
 source ../hand_carry.py 13c509617b64e8f2
@@ -11,6 +11,6 @@ source ../../../kit/charts.py 665e4ed99ad5e4f8
 source ../../../kit/mesh.py eff53b678b3eb1e4
 source ../jpeg_full.py f8a6cf3068425e91
 source ../../forge.py 68bc555c2a1714fc
-source ../../grapnel.py fd43af58ce860f24
+source ../../grapnel.py 434f805d13ce1eb0
 data se_view_tools 87077b48b168f695
 blender 5.2.2

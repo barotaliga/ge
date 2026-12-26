@@ -123,8 +123,8 @@ the others by outline alone; the trail, the light and the blast are the engine's
 | `shot_charge` | planted charge | 15 to 19 with its stake | 900 | tumbles, then lies or stands |
 | `shot_iron` | iron grenade | 7 to 9 | 900 | rolls and bounces as a ball does |
 | `shot_spike` | heavy nailgun | 14 to 18 | 200 | point first; told from the nail by its size and its fins |
-| `shot_hook` | the grapple | 13 to 18 | 1200 | flies point first, then stands in a wall with its origin on it: what bites is a hand ahead of the origin, the ring the chain ends at 10 units behind |
-| `shot_links` | the grapple's chain | 30 to 33 | 800 | one step of `client/chain.hpp`: laid end to end along the way, the next piece's first link reaches into its last |
+| `shot_hook` | the grapple | 13 to 18 | 900 | flies point first, then stands in a wall with its origin on it: what bites is a hand ahead of the origin, the ring the chain ends at 10 units behind |
+| `shot_links` | the grapple's chain | 30 to 33 | 900 | one step of `client/chain.hpp`: laid end to end along the way, the next piece's first link reaches into its last |
 
 - The nose is the way it flies; the origin is the middle of its length, on its axis: a bomb's and a
   grenade's the middle of the body, since they turn about it, the fuse or the cord left out.
