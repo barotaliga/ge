@@ -26,6 +26,7 @@
 #include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_own_things.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 
 #if SE_BUILT_Q2
@@ -221,7 +222,7 @@ void RtcwLeftDrawn::read(const ThingsRead& r) {
   dot_ = g3::kNoMaterial;
 #if SE_BUILT_Q2
   if (std::ranges::find(r.models, ge::classic::kQ2HookFiles.hook) != r.models.end())
-    read_model(r, kLink);
+    if (!rtcw_read_own_shot(r, "shot_links", models_[{kLink, 0}])) read_model(r, kLink);
 #endif
   BothPalettes both = read_both_palettes(*r.files);
   if (both.first.empty()) return;

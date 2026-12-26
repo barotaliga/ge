@@ -6,12 +6,17 @@
 // ge:test tests/rtcw_own_things_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_own_things.hpp"
 
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <iterator>
 
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -81,6 +86,9 @@ constexpr RtcwOwnThing kThings[] = {
     {.file = "models/ammo/dynamite.md3", .flies = "shot_charge"},
     {.file = "models/ammo/grenade1.md3", .flies = "shot_grenade"},
     {.file = "models/ammo/rocket/rocket.md3", .flies = "shot_rocket"},
+#if SE_BUILT_Q2
+    {.file = gc::kQ2HookFiles.hook, .flies = "shot_hook"},  // a match's grapple's (cr_grapple)
+#endif
 
     {.file = "models/powerups/ammo/am9mm_s.md3", .lies = "bullets_small", .size = kBox},
     {.file = "models/powerups/ammo/am9mm_m.md3", .lies = "bullets_large", .size = kBox},

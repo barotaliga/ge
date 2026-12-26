@@ -158,6 +158,7 @@ struct RtcwSceneModel {
   bool shone = false;  // keeps a little light of its own
   bool item = false;   // brightens while it is looked at
   bool flies = false;  // thrown or fired, a smoke apart, which one of the grenades' files is too
+  bool hook = false;   // Quake II's grapple's (cr_grapple)
   ge::gen3::FigureAxes upright{};  // an item's own turn at its own size, on no side and no stand
   bool treasure = false;           // glows when it is looked at
   bool steams = false;             // a hot meal, or a wreck that smokes

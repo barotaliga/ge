@@ -20,11 +20,13 @@ namespace shooters_edge::client {
 
 namespace {
 
-// By the blast's code, RtcwHitKind and one more; what a map asks for burns like a rocket.
+// By the blast's code, RtcwHitKind and one more; what a map asks for burns like a rocket. So does a
+// grenade: this game's own picture of one is a whole ball of fire, which the weak fire of the
+// shared grenade's blast loses in daylight.
 void rtcw_blast_says(const FxState& /*s*/, const FxScene& /*l*/, int code, BlastSays& out) {
   using effects::BlastOf;
-  static constexpr std::array kBlasts{BlastOf::grenade, BlastOf::common, BlastOf::big,
-                                      BlastOf::big,     BlastOf::big,    BlastOf::grenade};
+  static constexpr std::array kBlasts{BlastOf::common, BlastOf::common, BlastOf::big,
+                                      BlastOf::big,    BlastOf::big,    BlastOf::grenade};
   out.known = code > 0;
   if (!out.known) return;
   if (code == kRtcwGreatPlasma) {
