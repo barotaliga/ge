@@ -96,7 +96,7 @@ struct MenuInput {
   // A letter or number key tapped ('a'..'z', '1'..'9') that a page reads as its own key (a filter).
   char letter = 0;
   std::string typed{};  // the text typed this frame (UTF-8), for a text item with the focus
-  bool erase = false;   // BACKSPACE: a text item's last character taken off
+  int erase = 0;        // BACKSPACEs pressed this frame: as many characters off a text item's end
   bool pointer_moved = false;
   bool click = false;         // the pointer's primary button released over where it was pressed
   bool pointer_held = false;  // the pointer's primary button down (a drag: a figure turned)

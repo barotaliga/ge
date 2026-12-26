@@ -237,6 +237,25 @@ TEST(a_recipe_presses_keys_by_name_and_reads_the_page) {
   CHECK(page.find("camera \"CAMERA\" = CHASE") != std::string::npos);
 }
 
+// A slow frame can hold several presses of BACKSPACE: each takes a whole character.
+TEST(every_backspace_of_a_frame_takes_a_letter) {
+  Menu m;
+  Page& p = m.add_page("join");
+  p.items = {{.id = "name", .text = "NAME", .kind = ItemKind::text}};
+  CHECK(m.focus("name"));
+  m.input(MenuInput{.typed = "ab\xc3\xa9x"});
+  std::vector<MenuEvent> ev = m.input(MenuInput{.erase = 2});  // the x and the two-byte letter
+  CHECK(m.focused()->entry == "ab");
+  CHECK(ev.size() == 1 && ev[0].kind == EventKind::changed && ev[0].item == "name");
+  m.input(MenuInput{.typed = "c", .erase = 1});  // the letters go before the typed text comes
+  CHECK(m.focused()->entry == "ac");
+  m.input(MenuInput{.erase = 5});  // more than there is empties it
+  CHECK(m.focused()->entry.empty());
+  CHECK(m.input(MenuInput{.erase = 5}).empty());  // nothing left to take: no change told
+  MenuInput in;
+  CHECK(menu_key("backspace", in) && menu_key("backspace", in) && in.erase == 2);
+}
+
 TEST(a_text_row_takes_typed_words_and_backspace) {
   Menu m;
   Page& p = m.add_page("join");
@@ -260,7 +279,7 @@ TEST(a_text_row_takes_typed_words_and_backspace) {
   m.input(MenuInput{.typed = "abcdef"});
   CHECK(m.focused()->entry == "abcd");
   MenuInput in;
-  CHECK(menu_key("backspace", in) && in.erase);
+  CHECK(menu_key("backspace", in) && in.erase == 1);
   m.move_focus(1);
   CHECK(!m.wants_text());
   CHECK(describe_page(m).find("address \"ADDRESS\" = abcd") != std::string::npos);
