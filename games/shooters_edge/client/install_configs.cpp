@@ -155,6 +155,35 @@ bool run_path(con::Console& c, const fs::path& path) {
   return true;
 }
 
+// A series config an older build wrote (no `kSeriesMark`) without its `cl_run 0`: Quake II's own
+// default.cfg says that, and those builds saved it as the player's, so every game walked. One the
+// player chose comes back the same way once, and is kept from the next save on.
+std::string without_older_leftovers(const std::string& text) {
+  if (!text.starts_with(con::kSavedHeader) || text.find(kSeriesMark) != std::string::npos)
+    return text;
+  std::string out;
+  out.reserve(text.size());
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    const std::string line = text.substr(at, end - at);
+    at = end + 1;
+    // The value, then the help a save writes beside it.
+    const std::vector<std::string> w = con::tokenize(line);
+    const bool walks = w.size() >= 2 && w[0] == "cl_run" && std::atof(w[1].c_str()) == 0;
+    out += (walks ? std::string() : line) + "\n";
+  }
+  return out;
+}
+
+// The series' config at `path` run to its end; false when it is not there.
+bool run_series_path(con::Console& c, const fs::path& path) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) return false;
+  const std::string text{std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+  run_text(c, without_older_leftovers(text), path.string());
+  return true;
+}
+
 // `name` found on the console's search path and run; false when it is not there.
 bool run_named(con::Console& c, std::string_view name, ConfigsRun& out) {
   std::string text;
@@ -468,7 +497,7 @@ void run_global_settings(con::Console& c, const std::string& basedir, const std:
   const KeptKeys console_keys = keep_console_keys(c);
   ge::classic::put_back_defaults(c);
   const auto run_series = [&] {
-    for (const fs::path& f : series.files) run_path(c, f);
+    for (const fs::path& f : series.files) run_series_path(c, f);
   };
   if (series.outside)
     series.outside(run_series);
@@ -555,7 +584,8 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
     c.binds().keep_defaults();  // the game's own keys: the series' config holds only the player's
     c.keep_alias_defaults();    // and its own aliases (default.cfg's demo loop, newgame)
     const auto run_series = [&] {
-      for (const fs::path& f : series.files) run_file(f);
+      for (const fs::path& f : series.files)
+        if (run_series_path(c, f)) out.files.push_back(f.string());
     };
     if (series.outside)
       series.outside(run_series);
