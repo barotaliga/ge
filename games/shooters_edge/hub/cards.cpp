@@ -14,6 +14,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "vfs/palette.hpp"
 
@@ -26,6 +27,23 @@ std::string hub_game_of(const ge::net::Status& s) {
   for (const auto& [k, v] : s.keys)
     if (k == "*game" && pf::find_game(v) != nullptr) return v;
   return "";
+}
+
+ge::net::ServerQuery hub_browse_query() {
+  const net::NetModule* home = net::home_net_module();
+  if (home == nullptr || home->asks.query == nullptr) return {};
+  ge::net::ServerQuery q = home->asks.query();
+  if (q.read_status == nullptr) return q;
+  // A plain function pointer carries nothing: it asks for the home game, one a build, again.
+  q.read_status = [](const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
+    const net::NetModule* m = net::home_net_module();
+    if (!m->asks.query().read_status(data, size, out)) return false;
+    for (const auto& [k, v] : out.keys)
+      if (k == "*game" && pf::find_game(v) != nullptr) return true;
+    out.keys.insert(out.keys.begin(), {"*game", m->id});
+    return true;
+  };
+  return q;
 }
 
 bool open_hub_content(std::string_view content, std::string_view game, SearchPath& out,
