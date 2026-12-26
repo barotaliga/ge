@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "console/cfg.hpp"
 #include "console/console.hpp"
 #include "shooter/controls.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -627,6 +628,37 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   CHECK(bound(q1.con, "1") == "use Blaster");
   CHECK(bound(q1.con, "f").empty());
   CHECK(q1.con.binds().changes().empty());
+}
+
+// Older builds saved Quake II's own `cl_run 0` in the series' config, so every game walked. Such a
+// file's is passed over; one the player chooses since is saved, and stands at the next start.
+TEST(quake_ii_s_walk_in_an_older_save_is_not_the_player_s_choice) {
+  const ge::classic::content::Profile& three = ge::classic::content::kProfiles[2];
+  const std::string base(three.base_dir);
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_run";
+  ge::test::clear_dir(root);
+  write(root / base / "default.cfg", "unbindall\n");
+  const fs::path series = root / "series" / "config.cfg";
+  write(series, std::string(ge::console::kSavedHeader) +
+                    "\ncl_run       \"0\"  // Whether you always run.\nsensitivity \"5\"\n");
+  const cl::SeriesConfig run_series{{series}, {}, {}};
+  const auto runs = [&root, &base, &three, &series, &run_series](const std::string& typed) {
+    Marks q3;
+    ge::shooter::Controls hands;
+    ge::shooter::add_control_cvars(q3.con, hands);
+    q3.con.set_search_path(cl::config_dirs(root.string(), base, three));
+    (void)cl::start_configs(q3.con, root.string(), base, three, {}, run_series);
+    CHECK(hands.sensitivity == 5);
+    const bool ran = hands.run;
+    q3.con.execute(typed);
+    CHECK(cl::save_settings(q3.con, series));
+    return ran;
+  };
+  CHECK(runs(""));
+  CHECK(runs("cl_run 0"));  // saved as his
+  CHECK(!runs(""));
+  CHECK(!runs("cl_run 1"));
+  CHECK(runs(""));
 }
 
 // A key the player bound to a game's own spelling of a held button (Quake II's and Quake III's

@@ -67,6 +67,7 @@ struct NquakePreset {
   bool on = false;       // `cfg_nquake`, bound in Quake's layer (client/cvar_layers.cpp)
   bool laid = false;     // the pack ran while it was on, this session
   bool cleared = false;  // off, and its leftovers looked for since the player's files were read
+  bool mended = false;   // earlier builds' bad defaults looked for since the files ran
   int passed_over = 0;   // the last run's lines for settings this game does not have
 
   // Before the player's files: the pack when they, or the setting as it stands (a change to Quake
