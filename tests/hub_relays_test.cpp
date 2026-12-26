@@ -66,6 +66,7 @@ struct Fake {
   std::vector<long> dead;
   long next_pid = 100;
   bool refuse = false;
+  std::vector<int> taken;  // ports another program has
 };
 
 Relays pool(Fake& f, int most) {
@@ -83,6 +84,11 @@ Relays pool(Fake& f, int most) {
   r.alive = [&f](long pid) {
     for (long d : f.dead)
       if (d == pid) return false;
+    return true;
+  };
+  r.free = [&f](int port) {
+    for (int t : f.taken)
+      if (t == port) return false;
     return true;
   };
   r.stop = [&f](long pid) { f.stopped.push_back(pid); };
@@ -117,6 +123,17 @@ void answer(Poller& p, const RelayRun& run, int viewers) {
 }
 
 }  // namespace
+
+TEST(a_port_another_program_has_is_passed_over) {
+  Fake f;
+  f.taken = {27970, 27972};
+  Relays r = pool(f, 1);
+  Poller p = poller();
+  std::string error;
+  const RelayRun* run = relays_want(r, p, p.nodes[0], 1 * kS, error);
+  CHECK(run != nullptr && run->port == 27974 && run->web_port == 27975);
+  CHECK(!f.spawned.empty() && f.spawned[0][1] == "--port=27974");
+}
 
 TEST(starts_on_first_ask_and_renews) {
   Fake f;

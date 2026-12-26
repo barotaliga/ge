@@ -297,7 +297,8 @@ void encode_world_glass(ge::gpu::Device& d, WorldDraw& f, wgpu::CommandEncoder& 
   into.hdr_view = mirror.colour_view;
   into.depth_view = mirror.depth_view;
   into.motion_view = mirror.motion_view;
-  draw_mirrored_models(f.models, f.pipelines, f.rec, e, into, f.glass_figures_frame);
+  draw_mirrored_models(f.models, f.pipelines, f.rec, e, into, f.glass_figures_frame,
+                       "glass.figures", 0, 1, true);
   if (f.materials)  // a 46 map's game draws its own figures (world_things.hpp)
     encode_materials_mirror(d, *f.materials, f.pipelines, f.rec, e, mirror, f.frame);
 }

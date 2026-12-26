@@ -177,6 +177,7 @@ bool local_connect(LocalPipe& p, const std::string& path, std::string* error) {
   }
   no_sigpipe(h);
   set_nonblocking(h);
+  keep_from_children(h);
   p.handle = h;
   return true;
 }
@@ -230,6 +231,7 @@ bool local_listen(LocalListener& l, const std::string& path, std::string* error)
                            "); next: check the directory exists and is writable");
   }
   set_nonblocking(h);
+  keep_from_children(h);
   l.handle = h;
   l.path = path;
   return true;
@@ -249,6 +251,7 @@ bool local_accept(LocalListener& l, LocalPipe& out) {
   if (h < 0) return false;
   no_sigpipe(h);
   set_nonblocking(h);
+  keep_from_children(h);
   out = LocalPipe{};
   out.handle = h;
   return true;

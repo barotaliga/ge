@@ -298,7 +298,8 @@ The order, with what each stage is for:
    Max), and `water.under` redraws the picture as seen through the water, the underside laid in where the
    eye's ray meets it first (`render/underwater.hpp`). A game that draws its world again for the
    water (a classic map's `bsp.views`: a planar mirror in the pool's plane, the view up from under
-   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`). A classic
+   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`), the models
+   and the fires laid into the mirror by depth ("water.figures", `brush/app/water_figures.hpp`). A classic
    map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
    map, which reads it.
    A lava's own air (`render/lava_air.hpp`, `docs/liquids.md` § The air over a lava): the melt's map after
@@ -1691,9 +1692,8 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 `gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
 
 **In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
-Quake, QuakeWorld, Quake II and Quake III Arena and off in Return to Castle Wolfenstein (version 47
-maps, not held to it yet) while `r_living` is -1, as every level of `r_quality` over 0 sets it; what
-the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
+Quake, QuakeWorld, Quake II, Quake III Arena and Return to Castle Wolfenstein while `r_living` is
+-1, as every level of `r_quality` over 0 sets it; what the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
 shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none under 4
 (`r_shadows_live` 0), then one, two from 6, three from 8, four at 10.
 

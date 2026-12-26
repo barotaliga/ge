@@ -347,8 +347,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const bool modern = look::look_of(picture) != look::Look::classic;
   const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   std::future<CachedLight> rebake;
-  if (picture.ce.rebake && !cache.empty() &&
-      !living_wanted(look::look_of(picture), map.file, picture))
+  if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part.begin(read_zone(5));
@@ -378,10 +377,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "; the game's own items are drawn. next: put the content folder "
                              "beside the program");
   // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
-  const bool lamps =
-      picture.lamps > 0.5 && living_wanted(look::look_of(picture), map.file, picture);
+  const bool relit = living_wanted(look::look_of(picture), picture);
+  const LampMode lamps = relit ? lamp_mode(picture.lamps) : LampMode::none;
   std::string no_lamps;
-  if (lamps) load.lamps = r->lamp_set = ge::classic::own_items(kLampSet, &no_lamps);
+  if (lamps != LampMode::none)
+    load.lamps = r->lamp_set =
+        ge::classic::own_items(lamp_set_for(bsp_version(map.file)), &no_lamps);
+  load.game_torch = ge::brush::family_of(map.file) < ge::brush::Family::v38;
   if (!no_lamps.empty())
     ge::core::output::status(
         "shooters_edge: r_lamps: " + no_lamps +
@@ -515,8 +517,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
-  if (r->lamp_set != nullptr) {
-    r->lamps = hang_lamps(r->scene);
+  if (relit) {
+    r->lamps = hang_lamps(r->scene, r->lamp_set != nullptr ? lamps : LampMode::none);
     if (!r->lamps.empty())
       ge::core::output::status("shooters_edge: r_lamps: " + std::to_string(r->lamps.size()) +
                                " lamps hung in " + map.name);
@@ -548,7 +550,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
     r->scene.map.light_grid =
         ge::brush::floor_light_grid(ge::brush::make_light_probe(r->scene.map), r->scene.map);
-  if (living_wanted(look::look_of(picture), r->scene.map, picture))
+  if (living_wanted(look::look_of(picture), picture))
     r->lights = by_materials ? living_materials(r->scene.map, materials_book(*r->materials), files)
                              : living_skies(r->scene.map, pictures, map_palette);
   if (r->materials &&

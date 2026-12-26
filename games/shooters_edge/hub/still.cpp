@@ -32,18 +32,6 @@ namespace pf = shooters_edge::profiles;
 
 namespace {
 
-// The map's file out of the game's packs. Empty when there is none.
-std::vector<uint8_t> map_file(std::string_view content, std::string_view game, std::string_view map,
-                              cl::SearchPath& files, std::string& error) {
-  const pf::GameProfile* g = pf::find_game(game);
-  if (g == nullptr || !open_hub_content(content, game, files, error)) return {};
-  std::vector<uint8_t> store;
-  const std::span<const uint8_t> bytes =
-      cl::find_file(files, ge::classic::content::asset_path(pf::content_of(*g).maps, map), store);
-  if (bytes.empty()) error = "the packs hold no map '" + std::string(map) + "'";
-  return {bytes.begin(), bytes.end()};
-}
-
 uint64_t fnv(uint64_t h, const void* data, size_t n) {
   const auto* p = static_cast<const uint8_t*>(data);
   for (size_t i = 0; i < n; i++) h = (h ^ p[i]) * 1099511628211ull;
@@ -60,7 +48,7 @@ std::string still_key(std::string_view content, std::string_view game, std::stri
                       int width, int height) {
   cl::SearchPath files;
   std::string error;
-  const std::vector<uint8_t> bytes = map_file(content, game, map, files, error);
+  const std::vector<uint8_t> bytes = open_hub_map(content, game, map, files, error);
   if (bytes.empty()) return "";
   uint64_t h = 14695981039346656037ull;
   h = fnv(h, bytes.data(), bytes.size());
@@ -75,7 +63,7 @@ std::string still_key(std::string_view content, std::string_view game, std::stri
 bool draw_still(std::string_view content, std::string_view game, std::string_view map, int width,
                 int height, std::vector<uint8_t>& rgba, std::string& error) {
   cl::SearchPath files;
-  std::vector<uint8_t> bytes = map_file(content, game, map, files, error);
+  std::vector<uint8_t> bytes = open_hub_map(content, game, map, files, error);
   if (bytes.empty()) return false;
   ge::brush::Map read;
   if (!ge::brush::read_bsp(bytes, &read, &error)) return false;

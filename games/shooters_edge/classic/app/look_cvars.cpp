@@ -364,21 +364,21 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: no; 1: a small glow of their colour, throwing no shadow (the modern look's)",
         .related = "r_light_sources"},
        &picture.light_accents);
-  bind(cv,
-       {.name = "r_lamps",
-        .flags = gc::kArchive,
-        .help = "Whether lamps and torches hang where the map lights a room from an empty spot in "
-                "the air, in "
-                "the modern look. They are only seen: nothing bumps into one.",
-        .min = 0,
-        .max = 1,
-        .values =
-            "0: the map's own lamps alone; 1: in a base map (all of Quake II's) a caged lamp on "
-            "the ceiling or the wall nearest each light without one, in a castle a torch on the "
-            "wall, "
-            "and the light comes from it (the modern look's)",
-        .related = "r_light_sources r_living"},
-       &picture.lamps);
+  bind(
+      cv,
+      {.name = "r_lamps",
+       .flags = gc::kArchive,
+       .help = "Where lamps and torches hang in a map that lights its rooms from empty spots in "
+               "the air, in the modern look. They are only seen: nothing bumps into one.",
+       .min = 0,
+       .max = 2,
+       .values =
+           "0: none, the map's own lamps alone shine, and a room without one keeps a soft light "
+           "that throws no shadows; 1: at every light, on the nearest ceiling or wall; 2: only "
+           "where someone would hang one, as high as the map's own, and a light with no such place "
+           "goes out (the modern look's)",
+       .related = "r_light_sources r_living"},
+      &picture.lamps);
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_figure_shadows",
@@ -467,8 +467,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                     "it loads, and the painted light shows until it is ready.",
             .min = -1,
             .max = 1,
-            .values = "-1: what suits the game: on in Quake, QuakeWorld, Quake II and Quake III "
-                      "Arena, off in Return to Castle Wolfenstein (the default); 0: the light "
+            .values = "-1: what suits the game: on in every one (the default); 0: the light "
                       "painted on the walls; 1: the lamps' own light",
             .related = "r_living_mood r_raytrace r_rebake"},
            &picture.living),

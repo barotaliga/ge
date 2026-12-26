@@ -45,6 +45,9 @@ constexpr size_t kMoversLit = 20;
 // How far off a brush model's side its room's light is asked, and how far it moves before it is
 // asked again (m).
 constexpr double kSideOff = 0.3, kMoverStep = 0.5;
+// The sky's light is read this often (s), and in every frame while the clock stands (a paused
+// game's settings): it moves far slower than a fast screen's frames.
+constexpr double kSkyEveryS = 1.0 / 65;
 constexpr float kSkyMoved = 0.04f;  // of its light: a change of the sky a standing door shows
 // A brush model this near where it rests is lit as at rest, and past the second not at all so, m.
 constexpr double kAtRest = 0.05, kOffRest = 0.5;
@@ -584,7 +587,9 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   lamp_levels(*l.light, styles, &l.levels);
   if (!l.light->world.scene.dome) {
     l.sky.reset();
-  } else if (o.living_sky > 0 || !l.sky) {
+  } else if (!l.sky ||
+             (o.living_sky > 0 && (dt <= 0 || std::fabs(view.time_s - l.sky_s) >= kSkyEveryS))) {
+    l.sky_s = view.time_s;
     const r::SkyLampSpec lamp = sky_lamp_spec(o.living_sky);
     const r::SkyLight& now = r::update_sky_lamp(l.sky_lamp, view, lamp);
     l.sky = sky_on_map(now, view, o.sky_tint);

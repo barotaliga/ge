@@ -331,8 +331,9 @@ struct WorldDraw {
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
-  bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
-  bool from_above = false;  // the level seen from above (the live map's fly-down)
+  bool own_sky = false;          // the view's sky as the caller dressed it (the title's)
+  bool from_above = false;       // the level seen from above (the live map's fly-down)
+  bool clouds_in_water = false;  // the water's mirror holds a cloud (encode_clouds_in_water)
   // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
   // are made for it (else the temporal FSR resolve stands in); the log was told it is missing or
   // failed.
@@ -612,6 +613,10 @@ void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // Whether the map is lit by its own lamps this frame (r_living): what is drawn beside its faces
 // then takes `living_at`'s light, not the lightmaps' (figures_living.hpp).
 bool lit_living(const WorldDraw& f);
+// After the sky's passes: the cloud a water mirrors (render/clouds.hpp's encode_clouds_seen), made
+// anew while one on the screen does (`wanted`), and taken away once the sky has none (`clouds`).
+void encode_clouds_in_water(WorldDraw& f, wgpu::CommandEncoder& e, const gr::FrameView& view,
+                            bool clouds, bool wanted);
 // The sky its living light is worked out under and shown by, with the frame's options `o`.
 LivingSky living_sky(const WorldDraw& f, const ba::Options& o, const LivingLook& lit);
 // `living_at`'s light (figures_living.hpp), read once for a place and the way it faces and kept two

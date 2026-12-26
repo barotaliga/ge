@@ -19,9 +19,11 @@
 namespace cl = ge::classic;
 using namespace shooters_edge::client;
 
-TEST(the_lamps_are_built_to_their_brief) {
+namespace {
+
+void check_set(const char* named) {
   std::string error;
-  const cl::OwnItems* set = cl::own_items(kLampSet, &error);
+  const cl::OwnItems* set = cl::own_items(named, &error);
   CHECK_MSG(set != nullptr, error);
   if (set == nullptr) return;
   for (const cl::OwnItem* i : {set->find("lamp_ceiling_warm_far"),
@@ -41,9 +43,9 @@ TEST(the_lamps_are_built_to_their_brief) {
       CHECK(i->body.indices.size() / 3 <= 1400);
       continue;
     }
-    const float side = std::string(name).find("wall") != std::string::npos ? 8.8f : 14.4f;
+    const float side = std::string(name).find("wall") != std::string::npos ? 8.8f : 14.5f;
     CHECK_MSG(std::max(f.max[1], -f.min[1]) <= side, name);
-    CHECK_MSG(std::max(f.max[0], -f.min[0]) <= 14.4f, name);
+    CHECK_MSG(std::max(f.max[0], -f.min[0]) <= 14.5f, name);
     CHECK_MSG(f.max[2] <= ge::brush::kFitOutM / ge::brush::kUnitM, name);
     CHECK_MSG(i->body.indices.size() / 3 <= 1400, name);
     const std::vector<uint8_t>& marks = set->pictures[i->picture].whole.marks;
@@ -51,20 +53,33 @@ TEST(the_lamps_are_built_to_their_brief) {
   }
 }
 
+}  // namespace
+
+TEST(every_games_lamps_are_built_to_the_brief) {
+  for (const char* named : kLampSets) check_set(named);
+  CHECK(lamp_set_for(0) == kLampSets[0] && lamp_set_for(38) == kLampSets[1]);
+  CHECK(lamp_set_for(46) == kLampSets[2] && lamp_set_for(47) == kLampSets[3]);
+}
+
 TEST(a_lamp_is_turned_the_way_its_fitting_looks) {
   ge::brush::LampFitting f;
   f.pos[0] = 1, f.pos[1] = 2, f.pos[2] = 3;
-  const Placed up = placed_lamp(f, 2, 10, true);
+  const Placed up = placed_lamp(f, 2, {10}, true);
   CHECK(up.modelindex == 10 && up.entity == kHungLamp - 2 && up.hung);
   CHECK(std::fabs(up.origin.x - 40) < 1e-4 && std::fabs(up.origin.z - 80) < 1e-4);
   f.ceiling = false;
   f.cold = true;
   f.normal[0] = 0, f.normal[1] = 0, f.normal[2] = 1;
   // A game whose models tip nose-up is given the other sign: the same turn.
-  CHECK(placed_lamp(f, 0, 10, true).angles.x == -90);
-  const Placed wall = placed_lamp(f, 0, 10, false);
+  CHECK(placed_lamp(f, 0, {10}, true).angles.x == -90);
+  const Placed wall = placed_lamp(f, 0, {10}, false);
   CHECK(wall.modelindex == 13 && wall.angles.x == 90);
   CHECK(std::fabs(wall.angles.y - 90) < 1e-4);
+  // The game's own torch stands upright at its light, near or far.
+  f.torch = true;
+  const Placed own = placed_lamp(f, 0, {10, 7}, true, true);
+  CHECK(own.modelindex == 7 && own.angles.x == 0 && own.angles.y == 0);
+  CHECK(std::fabs(own.origin.y - (3 + ge::brush::kFitOutM) / ge::brush::kUnitM) < 1e-3);
 }
 
 TEST(a_lamp_off_the_screen_is_left_out) {

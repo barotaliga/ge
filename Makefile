@@ -94,7 +94,8 @@ run:
 # with three bots (on dm2 of QUAKE_DIR, Quake's install, when there is one), a TV node watching it (its browser stream on TCP 27951), a forward that takes
 # browsers' pages to the servers here (WebTransport on UDP 4433, WebSocket on TCP 4434), a proxy
 # in front of the server on 27700; the TV node and the forward report to the hub's master
-# (HUB_MASTER). ARGS=--help lists a tool's flags; any ARGS replace the defaults whole.
+# (HUB_MASTER). The bots are clients of their own (sebot, docs/sebot.md): SERVER_BOTS of them join
+# once the server is up and leave with it (0: none). ARGS=--help lists a tool's flags; any ARGS replace the defaults whole.
 TOOLS := hub server tv forward proxy
 TOOL_TARGET_hub := shooters_edge_hub_bin
 TOOL_TARGET_server := shooters_edge_dedicated
@@ -108,11 +109,12 @@ TOOL_EXE_proxy := seproxy
 HUB_MASTER ?= 127.0.0.1:27900
 # Quake's install (the folder holding id1/): the server's game and the hub's packs.
 QUAKE_DIR ?= $(wildcard $(HOME)/Games/Quake)
-TOOL_ARGS_server := --port=27500 --bots=3 $(if $(QUAKE_DIR),--root=$(QUAKE_DIR) --map=dm2)
+TOOL_ARGS_server := --port=27500 $(if $(QUAKE_DIR),--root=$(QUAKE_DIR) --map=dm2)
 TOOL_ARGS_tv := --port=27950 --watch=127.0.0.1:27500 --web=27951 --master=$(HUB_MASTER)
 TOOL_ARGS_forward := --port=27800 --allow=127.0.0.1:27500-27505,127.0.0.1:27910,127.0.0.1:27960 \
   --webtransport=4433 --websocket=4434 --master=$(HUB_MASTER)
 TOOL_ARGS_proxy := --port=27700 --server=127.0.0.1:27500
+SERVER_BOTS ?= 3
 .PHONY: $(addprefix build\:,$(TOOLS) web) $(addprefix run\:,$(TOOLS))
 
 $(addprefix build\:,$(TOOLS)): build\:%:
@@ -123,7 +125,15 @@ $(addprefix build\:,$(TOOLS)): build\:%:
 
 # The build step is a sub-make, not a prerequisite: macOS's make 3.81 does not resolve an escaped
 # colon in a static pattern's prerequisite.
-$(addprefix run\:,server tv forward proxy): run\:%:
+# The server keeps the shell's process id (exec), so the bots' --parent is the server's.
+run\:server:
+	@$(MAKE) --no-print-directory build:server $(if $(ARGS),,$(if $(filter-out 0,$(SERVER_BOTS)),sebot))
+	cd build/$(RUN_PRESET) || exit 1; $(if $(ARGS),,$(if $(filter-out 0,$(SERVER_BOTS)),(sleep 2; \
+	  exec ./sebot connect 127.0.0.1:27500 --count=$(SERVER_BOTS) --team= \
+	  $(if $(QUAKE_DIR),--basedir=$(QUAKE_DIR)) --parent=$$$$) & )) \
+	  exec ./sesv $(or $(ARGS),$(TOOL_ARGS_server))
+
+$(addprefix run\:,tv forward proxy): run\:%:
 	@$(MAKE) --no-print-directory build:$*
 	cd build/$(RUN_PRESET) && ./$(TOOL_EXE_$*) $(or $(ARGS),$(TOOL_ARGS_$*))
 

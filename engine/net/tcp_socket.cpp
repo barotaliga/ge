@@ -25,6 +25,7 @@ bool prepare(Handle h) {
 #if defined(SO_NOSIGPIPE)
   setsockopt(h, SOL_SOCKET, SO_NOSIGPIPE, reinterpret_cast<const char*>(&one), sizeof one);
 #endif
+  keep_from_children(h);
   return set_nonblocking(h);
 }
 
@@ -107,6 +108,7 @@ bool tcp_listen(TcpListener& l, const Address& bind, std::string* error) {
     if (error) *error = os_error("socket()", last_error());
     return false;
   }
+  keep_from_children(h);
   int one = 1;  // a restarted host takes its port back at once
   setsockopt(h, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&one), sizeof one);
   v6_only(h, sa);

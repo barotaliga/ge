@@ -12,6 +12,8 @@
 #include "hub/pages.hpp"
 #include "hub/spec.hpp"
 #include "hub/watch.hpp"
+#include "net/tcp_socket.hpp"
+#include "net/udp_socket.hpp"
 #include "server/process.hpp"
 
 namespace ge::hub {
@@ -38,15 +40,22 @@ void set_failed(Relays& r, const gn::Address& server, std::string why) {
   if (r.failed.size() > 64) r.failed.erase(r.failed.begin());
 }
 
-// The first free pair of ports from the config's first.
+constexpr int kPairs = 32;  // pairs of ports looked at past the pool's own
+
+// The first pair of ports from the config's first that neither a run nor another program has.
 int free_port(const Relays& r) {
-  for (int i = 0; i < std::max(r.config.most, 1); i++) {
+  for (int i = 0; i < std::max(r.config.most, 1) + kPairs; i++) {
     const int port = r.config.first_port + 2 * i;
     const bool used = std::any_of(r.runs.begin(), r.runs.end(),
                                   [&](const RelayRun& x) { return x.port == port; });
-    if (!used) return port;
+    if (!used && port + 1 <= 65535 && r.free(port)) return port;
   }
   return 0;
+}
+
+void stop_node(Relays& r, long pid) {
+  r.stop(pid);
+  ge::server::keeper_drop(r.keeper, pid);
 }
 
 }  // namespace
@@ -54,7 +63,24 @@ int free_port(const Relays& r) {
 void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec) {
   r.config = config;
   if (!r.args) r.args = spec.relay_args;
+  if (!r.free) {
+    r.free = [](int port) {
+      gn::UdpSocket node;
+      gn::TcpListener web;
+      gn::Address at;
+      const bool open = gn::parse_address("0.0.0.0:" + std::to_string(port), at) &&
+                        gn::udp_open(node, at, nullptr) &&
+                        gn::parse_address("0.0.0.0:" + std::to_string(port + 1), at) &&
+                        gn::tcp_listen(web, at, nullptr);
+      gn::udp_close(node);
+      gn::tcp_close_listener(web);
+      return open;
+    };
+  }
   if (!r.spawn) {
+    std::string why;
+    if (!ge::server::keeper_open(r.keeper, why))
+      r.said.push_back("a hub that is killed will leave its TV nodes running: " + why);
     r.spawn = [](const std::vector<std::string>& argv, const std::string& log, long& pid,
                  std::string& error) {
       return ge::server::spawn_detached(argv, "", log, pid, error);
@@ -92,11 +118,17 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
                                : "the server names no relay broadcasting its match";
     return nullptr;
   }
-  const int port = static_cast<int>(r.runs.size()) < r.config.most ? free_port(r) : 0;
-  if (port == 0) {
+  if (static_cast<int>(r.runs.size()) >= r.config.most) {
     r.stats.refused++;
     error = "this hub already carries " + std::to_string(r.runs.size()) +
             " broadcasts, as many as it may (hub_relays); try again when one ends";
+    return nullptr;
+  }
+  const int port = free_port(r);
+  if (port == 0) {
+    r.stats.refused++;
+    error = "every port from " + std::to_string(r.config.first_port) +
+            " on is taken by another program (hub_relay_port)";
     return nullptr;
   }
   // `server` lives in the poller's list, which the pin below may move: copied first.
@@ -125,6 +157,7 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
     set_failed(r, at, error);
     return nullptr;
   }
+  ge::server::keeper_add(r.keeper, pid);
   RelayRun run;
   run.server = at;
   run.id = ask.relay.id;
@@ -135,7 +168,7 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   run.started_us = now_us;
   run.wanted_us = now_us;
   if (!poller_pin(p, run.node, now_us)) {
-    r.stop(pid);
+    stop_node(r, pid);
     error = "the hub lists as many nodes as it may, so it cannot ask the relay's TV node";
     r.said.push_back("relay for " + gn::to_string(at) + " stopped at once: " + error);
     set_failed(r, at, error);
@@ -172,7 +205,7 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     } else {
       return false;
     }
-    r.stop(x.pid);
+    stop_node(r, x.pid);
     poller_unpin(p, x.node);
     r.said.push_back(
         "relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
@@ -185,12 +218,13 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
 
 void relays_stop_all(Relays& r, Poller& p) {
   for (const RelayRun& x : r.runs) {
-    r.stop(x.pid);
+    stop_node(r, x.pid);
     poller_unpin(p, x.node);
     r.said.push_back("relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
                      " stopped: the hub is ending");
   }
   r.runs.clear();
+  ge::server::keeper_close(r.keeper);
 }
 
 bool relay_answer(Relays& r, Poller& p, const HubSpec& spec, std::string_view target,
