@@ -611,8 +611,15 @@ void pointer_own(const void* art, ui::DrawList& list, float x, float y, const Ow
 }  // namespace detail::q3_look
 
 const OwnLook& q3_look() {
-  static const OwnLook look{load_own,  draw_own,  figure_own, lists_own,  servers_own,
-                            games_own, demos_own, nullptr,    pointer_own};
+  static const OwnLook look{.load = [](const FindFile& find) { return load_enhanced(find, {}); },
+                            .draw = draw_own,
+                            .figure = figure_own,
+                            .lists = lists_own,
+                            .servers = servers_own,
+                            .games = games_own,
+                            .demos = demos_own,
+                            .pointer = pointer_own,
+                            .load_enhanced = load_enhanced};
   return look;
 }
 

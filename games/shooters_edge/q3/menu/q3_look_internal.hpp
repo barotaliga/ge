@@ -324,7 +324,8 @@ inline ui::Rect figure_own(const OwnLookFrame& frame) {
           kFigure.h * l.scale};
 }
 
-inline std::shared_ptr<const void> load_own(const FindFile& find, const PictureUpgrade& upgrade) {
+inline std::shared_ptr<const void> load_enhanced(const FindFile& find,
+                                                 const PictureUpgrade& upgrade) {
   return load_q3_menu_art(find, upgrade);
 }
 

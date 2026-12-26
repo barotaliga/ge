@@ -57,7 +57,8 @@ menu::WornLook take_menu_look(const SearchPath& files, std::string_view game,
   if (look == nullptr || look->load == nullptr) return {};
   // The look reads some pictures only once they are asked for, so it keeps the files.
   const auto kept = std::make_shared<const SearchPath>(files);
-  return {look, look->load(
+  return {look, load_look(
+                    *look,
                     [kept](std::string_view path, std::vector<uint8_t>& store) {
                       return ge::classic::content::find_file(*kept, path, store);
                     },

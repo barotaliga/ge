@@ -316,8 +316,7 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
   and gets a side one drawn pixel wide. Lettering that is a painting itself (the first game's big
   numbers, the menus' plaques, words with a glow) stays with the grower, which draws it better.
 
-The menus and consoles of the third game and Return to Castle Wolfenstein read the same copies
-(`OwnLook::load`'s `upgrade`, `picture_upgrade` in `classic/picture_opener.hpp`): their letters are
+The third game's menus and console read the same copies (`OwnLook::load_enhanced`, `picture_upgrade` in `classic/picture_opener.hpp`): their letters are
 cut from the pack's own sheets, so they stand at the same places with the copies or without.
 
 Shooter's Edge's window reads them by their names (`cached_picture` in `cached.hpp`) when

@@ -108,7 +108,8 @@ void GameMenu::load_own_art() {
   own_art_.reset();
   const OwnLook* own = table_ != nullptr ? game_table(*table_).look : nullptr;
   if (own == nullptr || own->load == nullptr || own_files_ == nullptr) return;
-  own_art_ = own->load(
+  own_art_ = load_look(
+      *own,
       [files = own_files_](std::string_view path, std::vector<uint8_t>& store) {
         const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
         if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
