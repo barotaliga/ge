@@ -167,8 +167,8 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   the session that snaps, records and steps every input, the line protocol, the plain-text
   input log, replay, the state at a step, the divergence search, the bench (the pilot's run
   replayed and timed step by step and zone by zone, with its allocations: `ge bench`,
-  `ge profile`, `ge mem`), a log replayed with the decision trace on (`ge why`), and the `play`
-  executable's main. It depends on `engine/core`, `engine/ai` and `engine/prof`; a game's
+  `ge profile`, `ge mem`), a log replayed with the decision trace on (`ge why`), a level
+  played to its end with saves (`level_run.hpp`), and the `play` executable's main. It depends on `engine/core`, `engine/ai` and `engine/prof`; a game's
   `play` target links it and `ge` runs it.
 - **`engine/replay`**: replays (`ge::replay`, `docs/replays.md`): a run watched again off its
   input log from any moment. The keyframes are the game's own `Run::clone`s, kept every few

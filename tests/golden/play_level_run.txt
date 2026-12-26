@@ -1,0 +1,6 @@
+# The sample level (engine/play/sample_level.hpp) at skills 0 to 3, seed 7, plan abE: name, end,
+# goals done, beats, trail, then the trail as each goal was first reached (level_report.hpp).
+skill-0 left 3 513 26175b38ea9a18ad 1:3d0d7a009d8638d4 2:ca531119f75d5c4d
+skill-1 left 3 2839 96cf8006b8f5f665 1:3d0d7a009d8638d4 2:907859b948fc03eb
+skill-2 left 3 6979 aed88f8e90777f72 1:3d0d7a009d8638d4 2:be3e49ab7b9c44c8
+skill-3 left 3 3342 f9879686e19888fe 1:11415acefdf747ef 2:db90b339982736d2
