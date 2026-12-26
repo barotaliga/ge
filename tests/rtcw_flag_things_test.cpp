@@ -106,8 +106,8 @@ TEST(a_hook_flies_as_a_thing_of_its_owners) {
   const gc::RtcwEntityState& told = m.r().game.ents[size_t(m.thrown)].s;
   CHECK(told.other_entity == 0);
   CHECK(told.model > 0);
-  const auto [x, y, z] = told.pos.delta;
-  CHECK(std::abs(std::hypot(x, y, z) - 650) < 1);
+  const float* way = told.pos.delta;
+  CHECK(std::abs(std::hypot(way[0], way[1], way[2]) - 650) < 1);
 }
 
 TEST(a_hook_that_bites_carries_him_to_the_wall_unhurt) {

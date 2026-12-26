@@ -111,8 +111,8 @@ TEST(a_player_is_drawn_by_its_look_unless_it_is_hidden_or_unknown) {
 #if SE_BUILT_Q2
 TEST(a_lent_hook_is_known_by_the_number_the_server_gave_it) {
   std::vector<std::string> texts = level_texts();
-  constexpr int32_t kHook = 7;
-  texts[size_t(gc::rtcw_mp_text(32) + kHook)] = gc::kQ2HookFiles.hook;
+  constexpr int32_t kHook = 7, kText = gc::rtcw_mp_text(32) + kHook;
+  texts[size_t{kText}] = gc::kQ2HookFiles.hook;
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kMulti, 2);
   gc::RtcwEntityState hook = told(90, 0);
   hook.model = kHook;
