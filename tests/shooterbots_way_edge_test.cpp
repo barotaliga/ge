@@ -7,7 +7,7 @@
 //
 // ge:summary Tests the pit's lip: a step off onto a floor with no node braked, a route down let be
 // ge:keywords test way_edge pit-lip ledge fall landing nav_nearest space
-// ge:keywords way_hold_on_mover way_ground_mover lift-middle boss1
+// ge:keywords way_hold_on_mover way_carried_out way_ground_mover lift-middle boss1
 // ge:skill shooterbots bots testing
 #include <memory>
 #include <string>
@@ -113,6 +113,7 @@ TEST(a_step_off_a_walkway_on_his_own_route_down_is_let_be) {
 
 TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
   Shaft t;
+  const sb::WayThrough w;
   // A lift under him (its top at his feet, its middle 60 units east), rising: no solid, no move
   // type, no ground entity, as Quake II's rules leave the mirror; the box is all there is.
   const int lift = t.bench.spawn_box({40, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
@@ -125,7 +126,7 @@ TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
   cmd.angles = {0, 0, 0};
   cmd.forward = -400;  // roaming off it, west, and jumping
   cmd.buttons = sh::kButtonJump;
-  CHECK_MSG(sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd),
+  CHECK_MSG(sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd),
             "a player with no goal on a rising lift was not held on it (way_hold_on_mover in "
             "way_hands.cpp)");
   CHECK(cmd.forward > 0 && (cmd.buttons & sh::kButtonJump) == 0);  // east, to its middle
@@ -133,16 +134,50 @@ TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
   t.bench.ent(1).origin = {40, 0, 24};
   cmd = {};
   cmd.forward = 400;
-  CHECK(sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == 0);
+  CHECK(sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd) && cmd.forward == 0);
   // A goal of his own, or the lift at rest: his keys are his.
   t.bench.ent(1).origin = {-20, 0, 24};
   t.f->objective = 3;
   cmd = {};
   cmd.forward = -400;
-  CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
+  CHECK(!sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd) &&
+        cmd.forward == -400);
   t.f->objective = -1;
   t.bench.ent(lift).velocity = {};
-  CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
+  CHECK(!sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd) &&
+        cmd.forward == -400);
+}
+
+TEST(on_the_lift_the_way_outs_button_started_he_stays) {
+  // train's last lift: its button aboard, the way out over its top. It rose, he walked off it back
+  // to the button below, and stood under it from then on.
+  Shaft t;
+  const int lift = t.bench.spawn_box({-20, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
+  t.bench.ent(lift).modelindex = 1;
+  t.bench.ent(lift).velocity = {0, 0, 75};
+  View v(t.bench.sv);
+  const int32_t at = sb::nav_nearest(t.nav.graph, {-60, 0, 24});
+  CHECK(at >= 0);
+  t.nav.graph.nodes[static_cast<size_t>(at)].origin.z = 4;  // the car has come up 20 since
+  t.f->objective = at;
+  sb::WayThrough w;
+  sb::WayStep out;
+  out.kind = sb::WayKind::button;
+  out.leaves = true;
+  out.node = at;
+  w.steps = {out};
+  w.step = 0;
+  sh::MoveCmd cmd{};
+  cmd.forward = -400;
+  CHECK_MSG(sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd) && cmd.forward == 0,
+            "he was let walk off the lift that carries him out (way_carried_out in way_hands.cpp)");
+  const auto held = [&] { return sb::way_carried_out(w, t.nav.graph, sb::BotView(v), 1); };
+  CHECK(held());
+  w.steps[0].leaves = false;  // a button like any other
+  CHECK(!held());
+  w.steps[0].leaves = true;
+  t.bench.ent(lift).velocity = {};  // not started, or there
+  CHECK(!held());
 }
 
 TEST(a_still_lift_under_the_way_out_over_his_head_is_waited_on) {
@@ -177,6 +212,7 @@ TEST(pinned_under_a_ledge_of_the_shaft_he_steps_back_to_the_lifts_middle) {
   // lab's second elevator: he stood against the shaft's wall, a ledge of it over his head stopped
   // the lift, and with the lift at rest he pressed on toward his goal for the rest of the map.
   Shaft t({lb::box({-120, -200, 57}, {-10, 200, 90})});
+  const sb::WayThrough w;
   const int lift = t.bench.spawn_box({40, 0, 0}, {-100, -50, -8}, {100, 50, 0}, 0, 0);
   t.bench.ent(lift).modelindex = 1;
   View v(t.bench.sv);
@@ -184,7 +220,7 @@ TEST(pinned_under_a_ledge_of_the_shaft_he_steps_back_to_the_lifts_middle) {
   t.f->objective = 3;
   sh::MoveCmd cmd{};
   cmd.forward = -400;
-  CHECK_MSG(sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward > 0,
+  CHECK_MSG(sb::way_hold_on_mover(w, t.nav.graph, *t.f, sb::BotView(v), 1, cmd) && cmd.forward > 0,
             "a player pinned between a lift and a ledge was not walked to the lift's middle "
             "(way_pinned_on_mover in way_hands.cpp)");
   t.bench.ent(1).origin = {40, 0, 24};  // at its middle there is room: his goal is his again

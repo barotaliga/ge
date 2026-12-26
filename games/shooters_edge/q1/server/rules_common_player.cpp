@@ -254,6 +254,7 @@ void player_die(A& q) {
   }
   q.set_i(me, q.L.f.weaponmodel, 0);
   q.set_f(me, q.L.f.effects, 0);
+  flag_dies(q, me);
   if (!midair_on(q)) drop_on_death(q);  // no pack lies on the map in midair; powers kept till now
   if (on(q.f(me, f_invisible_finished))) q.setmodel(me, q.s(s_player_mdl));
   q.set_f(me, f_super_damage_finished, 0);
@@ -306,6 +307,7 @@ void PlayerPreThink(A& q) {
     return;
   }
   player_water(q);
+  flag_before(q);
   player_body(q);
   player_jump(q);
 }
@@ -340,6 +342,7 @@ void player_fall(A& q) {
 void PlayerPostThink(A& q) {
   const int32_t me = q.self();
   if ((q.f(me, q.L.f.deadflag) != kDeadNo) | (q.g(g_match_over) != 0)) return;
+  if (flag_soft_landing(q)) q.set_f(me, f_fall_speed, 0);
   if (quake_rules(q) & (q.cvar(q.s(s_sv_falldamage)) == 0)) {
     quake_land(q);
   } else {
@@ -351,6 +354,7 @@ void PlayerPostThink(A& q) {
   q2_footsteps(q);  // classic remix's `cr_sounds q2`: Quake II's footsteps
   power_frame(q);
   if (quake_rules(q)) quake_power_frame(q);
+  flag_after(q);
   q.set_f(q.self(), q.L.f.dmg_take, 0);
 }
 
@@ -383,6 +387,7 @@ void ClientDisconnect(A& q) {
     say_all(q, kPrintHigh, {told});
     q.sound(me, kChanBody, q.s(s_tornoff2_wav), 1, kAttnNone);
   }
+  flag_dies(q, me);
   q.set_i(me, q.L.f.classname, q.s(s_disconnected));
   q.set_f(me, q.L.f.takedamage, kDamageNo);
   q.set_f(me, q.L.f.solid, kSolidNot);
@@ -399,6 +404,7 @@ void player_precache(A& q) {
       q.precache_sound(q.s(s));
   if (q.cvar(q.s(s_sv_falldamage)) != 0) q.precache_sound(q.s(s_land2_wav));  // player_fall
   gib_precache(q);
+  flag_precache(q);
   if (quake_rules(q)) quake_precache(q);
 }
 

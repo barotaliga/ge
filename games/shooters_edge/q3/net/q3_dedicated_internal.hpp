@@ -104,8 +104,9 @@ struct Game {
   std::string fault_told;         // the rules' fault the core was told of
   ge::gen3::ToldMasters masters;  // gen3/masters.hpp
   // `cr_items`, `cr_physics` and `cr_player_collision`: the remix's words for `sv_wear`,
-  // `sv_physics` and `sv_body`, which they set while `cr_enabled` is on (`take_remix_words`).
-  std::string remix_words[3], remix_worn[3];
+  // `sv_physics` and `sv_body`, and `cr_grapple` and `cr_techs` for `sv_grapple` and `sv_techs`,
+  // which they set while `cr_enabled` is on (`take_remix_words`).
+  std::string remix_words[5], remix_worn[5];
   std::string remix_said;  // the remix and installs the console was last told of (`tell_remix`)
   bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
   bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered

@@ -106,6 +106,9 @@ struct Q3Settings {
   // Another game's weapons in the slots (the server's `sv_wear`, read as a map starts;
   // q3_worn_arms.hpp); null: the game's own.
   const Q3Wear* wear = nullptr;
+  // Whose grapple and whose techs a match has (the server's `sv_grapple` and `sv_techs`, read as a
+  // map starts; q3_flag_things.hpp): "q2", or "" the game's own.
+  std::string grapple, techs;
   // Its armour, health and ammunition in the items' places (q3/defs/q3_worn_items.hpp; the wear's
   // own); null: the game's own.
   const gc::Q3WornItems* worn_items = nullptr;
@@ -246,7 +249,8 @@ struct Q3Client {
   bool worn_left_barrel = false;
   int32_t worn_run = 0, worn_run_time = 0;
   int32_t worn_ball_at = 0;
-  int32_t lent_cut_at = 0;  // the command time a worn blade's cut lands (0: none swung)
+  int32_t lent_cut_at = 0;   // the command time a worn blade's cut lands (0: none swung)
+  int32_t alight_until = 0;  // level time his body burns until (`q3_set_alight`)
   int32_t switch_team_time = 0;
   int32_t time_residual = 0;
   // Team Arena: the persistent power held (its item entity; -1: none), and the ammo regen's
@@ -257,6 +261,12 @@ struct Q3Client {
   // dropped and whose way in he still holds (0: none).
   int32_t invulnerable_until = 0;
   int32_t portal_id = 0;
+  // Quake II's grapple and techs (q3_flag_things.hpp): no fall hurts until then after letting go;
+  // his tech is next heard, and he next told he has one, then (level times); the AutoDoc's next
+  // dose, in seconds of the level.
+  int32_t hook_soft_until = -1;
+  int32_t tech_heard_at = 0, tech_told_at = 0;
+  double tech_heals_s = 0;
 };
 
 struct Q3Level {
@@ -282,7 +292,8 @@ struct Q3Level {
   // type was set before this one ended.
   int32_t game_type = 0;
   bool new_session = false;
-  bool restarted = false;  // waiting for the restart it asked for
+  bool hooks = false, techs = false;  // Quake II's grapple and techs are on this map
+  bool restarted = false;             // waiting for the restart it asked for
   // The gravity the map's world names: the server's setting from the next frame on. Empty once
   // taken.
   std::string world_gravity;

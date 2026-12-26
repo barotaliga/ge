@@ -393,6 +393,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
           take_flame_line(l, s, e, t);
           break;
         }
+        if (take_hook_cable(s, e, t)) break;  // a grapple's, in any game
         Effect wet;
         if (e.line && !wet_cut(l, s, e, wet)) break;  // a line's under water, or nothing
         const Effect& trail = e.line ? wet : e;

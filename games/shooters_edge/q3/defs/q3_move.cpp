@@ -263,6 +263,8 @@ void weapon(Q3Step& s) {
                         : held == kQ3PowerAmmoRegen || ps.powerups[kQ3PowerHaste] ? kQ3HasteRefire
                                                                                   : 1;
   ps.weapon_time += quicker == 1 ? add : static_cast<int32_t>(static_cast<float>(add) / quicker);
+  // Quake II's Time Accel carried (classic remix): this shot's wait is half.
+  if (ps.stats[kQ3StatTech] == kQ3TechAccel) ps.weapon_time -= ps.weapon_time / 2;
 }
 
 void torso_animation(Q3Step& s) {

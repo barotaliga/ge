@@ -129,6 +129,17 @@ std::vector<NavExtraLink> slit_drops(NavGraph& g, const ge::shooter::MoveWorld& 
                                      ge::shooter::Vec3f lo, ge::shooter::Vec3f hi,
                                      const std::vector<uint8_t>& harm);
 
+// The drops through the holes in the map's own floors that are hardly wider than a player (q3dm13's
+// over its red armour), into the parts of the graph its main part does not lead to: `main` one byte
+// a node, 1 where it does. Noted in `g.slits` as `slit_drops`' are.
+std::vector<NavExtraLink> floor_slits(NavGraph& g, const ge::shooter::MoveWorld& w,
+                                      const std::vector<uint8_t>& main,
+                                      const std::vector<uint8_t>& harm);
+
+// The links into the doors that only a trigger on their other side opens (map_nav_one_way.cpp).
+std::vector<NavExtraLink> one_way_links(const NavGraph& g, const ge::shooter::MapSpec& spec,
+                                        const std::vector<EntityBlock>& blocks);
+
 // The drops through the holes that turning leaves lie over (a `func_door_rotating` hinged along the
 // floor, shut and flat until used: base2's two over the shaft its exit lies in), in world `w`
 // without any of them; `doors` gets each drop's leaf.

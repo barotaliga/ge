@@ -20,7 +20,7 @@ namespace shooters_edge::client {
 struct Q2FxState {
   // QUAKE II'S MODEL EFFECTS in the classic look (q2_model_fx.hpp): the explosions' balls, the
   // bolts' flares, the bullets' smoke and flashes, the BFG's bursts, at most kModels (the
-  // oldest taken by a new one); its cables (a monster's drain or line, the grapple) by their
+  // oldest taken by a new one); its cables (a monster's drain or line) by their
   // source, each until `until` (the picture's clock); the BFG's lasers until theirs.
   static constexpr size_t kModels = 256;
   std::vector<Q2ModelFx> models;
@@ -28,8 +28,6 @@ struct Q2FxState {
   struct Cable {
     int entity = 0;
     sh::Vec3f from, to;  // map units
-    sh::Vec3f offset;    // the grapple's start off its holder (the player's own drawn origin)
-    bool ctf = false;    // the grapple's segment, else a monster's
     double until = 0;
   };
   std::vector<Cable> cables;

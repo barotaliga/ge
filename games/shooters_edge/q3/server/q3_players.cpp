@@ -34,6 +34,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_antilag.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
@@ -614,6 +615,8 @@ void q3_client_disconnect(Q3Game& g, int32_t n) {
     flash.s.client = e.s.client;
     q3_toss_client_items(g, e);
     q3_drop_persistent(g, e);
+    q3_hook_let_go(g, e);
+    q3_tech_lost(g, e);
     if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, e);
   }
 

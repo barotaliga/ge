@@ -308,7 +308,7 @@ void weapon_list(Q2Server& s, int slot, const std::vector<std::string>& w, bool 
   if (n == p.hand.weapon) return;  // prefweap: the one in hand already
   fight_command(s, slot, "use", kSqWeapons[n].name);
   if (cycle && list.size() > 2 && p.hand.pending == n && kSqWeapons[n].item != nullptr) {
-    p.picked = sq_item_number(sq_item(kSqWeapons[n].item, s.opt.pack), s.opt.pack);
+    p.picked = sq_item_number(sq_item(kSqWeapons[n].item, s.things), s.things);
     p.picked_at = s.level_time - (3.0 - 0.7);  // the bar's pickup line shows 3 s
   }
 }
@@ -697,15 +697,14 @@ bool commands_refuse_item(Q2Server& s, int slot, bool use, const std::string& na
   const Q2Player& p = s.players[slot];
   const int w = sq_weapon_named(name, s.worn_arms);
   const int item = sq_item_named(name);
-  if (!use && ctf_on(s) && (name == "tech" || tech_item(item))) return false;  // q2_techs.hpp's
+  if (!use && s.techs && (name == "tech" || tech_item(item))) return false;  // q2_techs.hpp's
   if (w < 0 && item < 0) {
     fight_print(s, slot, "unknown item: " + name + "\n");
     return true;
   }
   const SqKind kind = w >= 0 ? SqKind::weapon : kSqItems[item].kind;
   const int row =
-      w >= 0 ? (kSqWeapons[w].item != nullptr ? sq_item(kSqWeapons[w].item, s.opt.pack) : -1)
-             : item;
+      w >= 0 ? (kSqWeapons[w].item != nullptr ? sq_item(kSqWeapons[w].item, s.things) : -1) : item;
   const bool able =
       use ? kind == SqKind::weapon || kind == SqKind::powerup || kind == SqKind::power_armour
           : fight_droppable(s, row);
@@ -743,7 +742,8 @@ bool commands_run(Q2Server& s, int slot, const std::string& line) {
     say(s, slot, at == std::string::npos ? std::string() : line.substr(at), cmd == "say_team");
   } else if (cmd == "players") {
     players(s, slot);
-  } else if (s.intermission_at > 0 || ctf_command(s, slot, cmd, rest)) {
+  } else if (s.intermission_at > 0 || ctf_command(s, slot, cmd, rest) ||
+             grapple_command(s, slot, cmd)) {
     // between levels the rest wait for the next one, the unknown word's chat too; or it was a
     // side's word (q2_ctf.hpp)
   } else if (cmd == "give") {

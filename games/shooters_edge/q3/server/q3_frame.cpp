@@ -31,6 +31,7 @@
 
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_antilag.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 #include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -220,6 +221,7 @@ void q3_game_start(Q3Game& g, std::string_view entities, const Q3Collide& map, i
     for (const std::string_view gulp : {"sound/player/gurp1.wav", "sound/player/gurp2.wav"})
       q3_sound_index(g, gulp);
   }
+  q3_flag_start(g);
   q3_swap_team_textures(g);
 }
 
@@ -255,6 +257,7 @@ void q3_game_frame(Q3Game& g, int32_t time) {
     if (g.ents[n].in_use) q3_client_end_frame(g, g.ents[n]);
 
   q3_lent_frame(g);
+  q3_flag_frame(g);
   q3_lag_keep(g);
 
   q3_check_warmup(g);
@@ -327,6 +330,8 @@ void q3_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {
       return;
     case Q3Touch::item:
       return q3_touch_item(g, self, other);
+    case Q3Touch::tech:
+      return q3_tech_touch(g, self, other);
     case Q3Touch::obelisk:
       return q3_obelisk_touch(g, self, other);
     case Q3Touch::mine_trigger:

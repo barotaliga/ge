@@ -581,7 +581,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           const sb::Pilot& bp = b.f.bot.pilot.pilot;
           if (!bp.climbing) unwedge(b.wedge, b.f, s, me, t, b.cmds[2], way_held(bp), &b.way);
           if (way_edge(*m.nav, b.f, s, me, b.cmds[2])) um.edges++;
-          way_hold_on_mover(b.f, s, me, b.cmds[2]);
+          way_hold_on_mover(b.way, m.nav->graph, b.f, s, me, b.cmds[2]);
         }
         if (opt.beside && k > 0 && sb::party_give_way(*m.nav, s, me, people.humans, b.cmds[2]))
           um.helper_gave_way++;

@@ -171,8 +171,10 @@ bool Q3Things::read(const ThingsRead& r) {
     const std::string& name = r.models[n];
     if (name.empty() || name[0] == '*') continue;
     auto thing = std::make_unique<Thing>();
-    if (!q3_read_thing(r, name, *thing)) continue;
+    if (!q3_read_any_thing(r, name, *thing)) continue;
     prop_size_ = prop_size_.larger(q3_size_of(thing->model));
+    // Another game's may fly as a shot: Quake II's hook (classic remix).
+    if (!name.ends_with(".md3")) shot_size_ = shot_size_.larger(q3_size_of(thing->model));
     props_[n] = std::move(thing);
   }
   // With no figure read the items, the shots and the viewer's own weapon are drawn all the same.

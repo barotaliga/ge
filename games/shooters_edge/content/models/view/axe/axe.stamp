@@ -1,5 +1,5 @@
 # What axe.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build axe`; never edit it by hand.
-builder build.py 21121588242f6bd4
+builder build.py 404ea7ee0590c3ec
 source ../weapon_kit.py 1587487eb3c14be6
 source ../held_hand.py 2739b5ac2f71c9d8
 source ../hand_carry.py 13c509617b64e8f2

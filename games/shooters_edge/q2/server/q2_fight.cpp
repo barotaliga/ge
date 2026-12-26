@@ -49,24 +49,24 @@ void fight_precache(Q2Server& s) {
     return static_cast<int>(s.models.size()) - 1;
   };
   for (int w = 0; w < kSqWeaponCount; w++)
-    if (sq_weapon_plays(w, s.opt.pack, s.worn_arms))
+    if (sq_weapon_plays(w, s.things, s.worn_arms))
       s.weapon_models[w] = model(kSqWeapons[w].view_model);
   // The weapons as others see them carried: names a client takes from the player's own model
   // folder ("#" and the file), in the order a client numbers them from 1 (the skin's high byte).
   for (const Carried& c : kCarried)
-    if (gc::q2_pack_has(s.opt.pack, c.pack))
+    if (gc::q2_pack_has(s.things, c.pack))
       s.carried_models[static_cast<int>(c.weapon)] = model(c.name);
   for (int k = 0; k < kSqShotKinds; k++)
-    if (sq_shot_flies(k, s.opt.pack, s.worn_arms)) s.missile_models[k] = model(kSqShotModels[k]);
+    if (sq_shot_flies(k, s.things, s.worn_arms)) s.missile_models[k] = model(kSqShotModels[k]);
   gibs_precache(s);
-  if (sq_weapon_plays(int(SqWeapon::plasma_beam), s.opt.pack, s.worn_arms))
+  if (sq_weapon_plays(int(SqWeapon::plasma_beam), s.things, s.worn_arms))
     s.beam_lit_model = model(kSqBeamLit);
   const auto add_sound = [&s](const char* name) {
     if (std::find(s.sounds.begin(), s.sounds.end(), name) == s.sounds.end())
       s.sounds.emplace_back(name);
   };
   for (int w = 0; w < kSqWeaponCount; w++)
-    if (sq_weapon_plays(w, s.opt.pack, s.worn_arms)) add_sound(kSqWeapons[w].sound);
+    if (sq_weapon_plays(w, s.things, s.worn_arms)) add_sound(kSqWeapons[w].sound);
   if (s.worn_arms == SqArsenal::quake)
     for (const char* name : kQuakeArmSounds) add_sound(name);
   if (s.worn_arms == SqArsenal::arena)
@@ -76,7 +76,7 @@ void fight_precache(Q2Server& s) {
        {kClick, kBoom, kGrenadeBoom, kBounce, kHandBounce, kFuse, kGib, kSqHandSound[0].sample,
         kSqHandSound[1].sample, kSqHandSound[2].sample, kSqHandSound[3].sample})
     add_sound(name);
-  if (gc::q2_pack_has(s.opt.pack, gc::Q2Pack::reckoning))  // its trap's, its dual fire's
+  if (gc::q2_pack_has(s.things, gc::Q2Pack::reckoning))  // its trap's, its dual fire's
     for (const char* name : {"weapons/trapsuck.wav", "weapons/trapdown.wav", "items/quadfire1.wav",
                              "items/quadfire2.wav"})
       add_sound(name);
@@ -84,9 +84,9 @@ void fight_precache(Q2Server& s) {
   for (const char* name : kBodySounds) add_sound(name);
   for (int k = 0; k < kSqLoops; k++) {
     if (k >= kSqBaseLoops && k < kSqReckoningLoops &&
-        !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::reckoning))
+        !gc::q2_pack_has(s.things, gc::Q2Pack::reckoning))
       continue;
-    if (k >= kSqReckoningLoops && !gc::q2_pack_has(s.opt.pack, gc::Q2Pack::ground_zero)) continue;
+    if (k >= kSqReckoningLoops && !gc::q2_pack_has(s.things, gc::Q2Pack::ground_zero)) continue;
     add_sound(kLoops[k]);
     s.loop_sounds[k] =
         static_cast<int>(std::find(s.sounds.begin(), s.sounds.end(), kLoops[k]) - s.sounds.begin());

@@ -28,6 +28,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_past.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
@@ -488,7 +489,9 @@ void rtcw_match_put_on_side(RtcwGameRules& r, std::string_view word, std::string
 }
 
 void rtcw_match_give_up(RtcwGameRules& r, int slot) {
-  state_of(r, slot).stats[gc::kRtcwStatHealth] = 0;
+  gc::RtcwPlayerState& ps = state_of(r, slot);
+  ps.stats[gc::kRtcwStatHealth] = 0;
+  ps.persistant[kRtcwMpKeptMountedGun] = 0;
   rtcw_match_die(r, {.target = slot, .attacker = slot, .cause = gc::kRtcwMpDeathSuicide});
 }
 
@@ -573,6 +576,7 @@ void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body) {
   if (rtcw_match_in_limbo(r, slot)) return;
   gc::RtcwPlayerState& ps = state_of(r, slot);
   RtcwMatchPlayer& f = fighter_of(r, slot);
+  ps.persistant[kRtcwMpKeptMountedGun] = 0;  // no gun is manned in the next life
   std::ranges::copy(ps.persistant, f.kept.begin());
   if (leave_body) {
     rtcw_match_leave_gun(r, slot);

@@ -42,6 +42,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -108,6 +109,9 @@ struct ItemSpot {
   float amount = 0;                    // health given, or ammunition (doubled by spawnflags 1)
   float weight = 1;      // how much it matters on this map, as the player rates it (knowledge.hpp)
   float respawn_s = 20;  // gone this long once taken
+  // Not out yet when he joined (`ItemRow::late_s`): no entity until one with this model is seen.
+  float late_s = 0;
+  std::string_view model;
   // The winners' share of its pickups on this map (the game's book, map_book.hpp `ItemWorth`) in
   // duels and in team games; 0 unknown.
   float won_duel = 0, won_team = 0;

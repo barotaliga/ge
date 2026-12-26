@@ -594,6 +594,10 @@ void Q3Things::add_wounds(const Q3Scene& scene) {
 
 void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneShot& shot) {
   if (shot.weapon <= gc::kQ3WeaponNone || shot.weapon >= gc::kQ3TeamArenaWeaponCount) return;
+  // Quake II's hook (classic remix): the model its entity names.
+  const Thing* const named = shot.model > 0 && size_t(shot.model) < props_.size()
+                                 ? props_[size_t(shot.model)].get()
+                                 : nullptr;
   if (!fits(shot_size_.times(2))) return;
   const CastsNone none(list_);  // nothing that flies as a shot casts a shadow
   // Another game's missile in the slot's place: its own model, along the way it flies.
@@ -616,9 +620,10 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
     }
     return;
   }
-  if (worn == nullptr && !missile_read_[size_t(shot.weapon)]) return;
+  if (worn == nullptr && named == nullptr && !missile_read_[size_t(shot.weapon)]) return;
   const bool blue = shot.weapon == gc::kQ3ProxLauncher && shot.team == gc::kQ3TeamBlue;
-  const Thing& missile = worn != nullptr           ? worn->missile
+  const Thing& missile = named != nullptr          ? *named
+                         : worn != nullptr         ? worn->missile
                          : blue && blue_mine_read_ ? blue_mine_
                                                    : missiles_[size_t(shot.weapon)];
   ca::Q3ModelOnFrame on;
@@ -635,6 +640,7 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   for (size_t a = 0; a < 3; ++a) {
     for (size_t k = 0; k < 3; ++k) on.place.axis[a][k] = axis[a][k];
   }
+  if (named != nullptr) on.place = place_of(shot.origin, ge::shooter::angle_vectors(shot.angles));
   // A mine at rest is drawn by its entity's own turn, not along the way it flew.
   if (shot.resting && shot.weapon == gc::kQ3ProxLauncher)
     on.place = place_of(shot.origin, ge::shooter::angle_vectors(shot.angles));

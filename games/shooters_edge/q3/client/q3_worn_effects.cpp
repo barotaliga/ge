@@ -21,6 +21,9 @@
 #include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/speck_size.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#if SE_REMIX_Q2_Q3
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace shooters_edge::client {
 namespace {
@@ -33,7 +36,17 @@ namespace gr = ge::render;
 constexpr double kRadians = 3.14159265358979323846 / 180.0;
 constexpr int kMostSkins = 8;          // of one effect model
 constexpr uint32_t kMostPlaced = 96;   // the effects' models and sprites in a frame
+constexpr uint32_t kMostLinks = 512;   // the grapples' cables' links in a frame
 constexpr double kLongestStep = 0.25;  // s: a longer wait between frames moves no speck farther
+
+// Whether Quake II's hook is among the models a match numbers.
+bool throws_hook([[maybe_unused]] std::span<const std::string> models) {
+#if SE_REMIX_Q2_Q3
+  return std::ranges::find(models, ge::classic::kQ2HookFiles.hook) != models.end();
+#else
+  return false;
+#endif
+}
 
 // How a picture of ours meets the frame.
 enum class Blend : uint8_t { solid, cut, over, dots };
@@ -185,21 +198,28 @@ void Q3WornEffects::read(const ThingsRead& r, const std::vector<Q3WornSet>& sets
   };
   const bool q1 = wears("q1"), q2 = wears("q2");
   any_ = q1 || q2;
-  if (!any_) return;
+  hooked_ = throws_hook(r.models);
+  if (!any_ && !hooked_) return;
   Q3ThingSize largest{1, 4, 6};
   for (size_t m = 0; m < looks_.size(); ++m) {
     const std::string_view name = kEffectModels[m];
-    if (name.starts_with("progs/") ? !q1 : !q2) continue;
+    const bool cable = hooked_ && m == size_t(EffectModel::hook_segment);
+    if (!cable && (name.starts_with("progs/") ? !q1 : !q2)) continue;
     if (m == size_t(EffectModel::place_q1) || m == size_t(EffectModel::place_q2) ||
         m == size_t(EffectModel::figure_q2))
       continue;  // heads and a figure, no effect
     read_look(r, kEffectModels[m], looks_[m]);
     for (const Q3Thing& t : looks_[m].skins) largest = largest.larger(q3_size_of(t.model));
   }
+  room_ = largest.times(2 * kMostPlaced);
+  if (hooked_) {
+    for (const Q3Thing& t : looks_[size_t(EffectModel::hook_segment)].skins)
+      room_ += q3_size_of(t.model).times(2 * kMostLinks);
+  }
+  if (!any_) return;
   if (q1) palette_ = read_both_palettes(*r.files).first;
   sharp_ = own_material(r, "worn_fx/sharp_dot", Blend::dots, dot_picture(true));
   soft_ = own_material(r, "worn_fx/soft_dot", Blend::dots, dot_picture(false));
-  room_ = largest.times(2 * kMostPlaced);
   room_ += {1, uint32_t(kQ3SpeckMost * 4), uint32_t(kQ3SpeckMost * 6)};
 }
 
@@ -266,23 +286,26 @@ void Q3WornEffects::add_placed(const ThingsFrame& f, const Placed& p, const Look
 
 void Q3WornEffects::add(const ThingsFrame& f, const server::Q3Wear* wear,
                         const ca::Q3FrameEyes& eyes, ca::Q3MeshList& list) {
-  if (!any_ || !f.classic || f.fx == nullptr || wear == nullptr) return;
-  const bool quake = wear->id == "q1";
-  if (!quake && wear->id != "q2") return;
+  if (!f.classic || f.fx == nullptr) return;
+  const bool quake = wear != nullptr && wear->id == "q1";
+  const bool worn = any_ && (quake || (wear != nullptr && wear->id == "q2"));
+  if (!worn && !hooked_) return;
   const double now = double(f.eye->seconds), dt = now - last_s_;
   last_s_ = now;
   if (dt < 0 || dt > 1) quakes_.live.clear(), flying_.clear();  // the clock was moved
   const bool casts = std::exchange(list.casts, false);
-  uint32_t placed = 0;
+  uint32_t placed = 0, links = 0;
   for (const Placed& p : f.fx->models) {
     const int m = p.modelindex - f.fx->effect_models;
     if (m < 0 || size_t(m) >= looks_.size() || p.alpha <= 0) continue;
+    if (!worn && m != int(EffectModel::hook_segment)) continue;
     const Look& look = looks_[size_t(m)];
     if (look.pictures.empty() && look.skins.empty()) continue;
-    if (++placed > kMostPlaced) break;
+    if (m == int(EffectModel::hook_segment) ? ++links > kMostLinks : ++placed > kMostPlaced)
+      continue;
     add_placed(f, p, look, eyes, list);
   }
-  if (f.picture == nullptr || f.picture->particles) {
+  if (worn && (f.picture == nullptr || f.picture->particles)) {
     step_specks(f, quake, std::clamp(dt, 0.0, kLongestStep));
     SpeckView sight;
     for (int k = 0; k < 3; ++k) {

@@ -148,6 +148,43 @@ TEST(a_key_over_the_lip_is_let_go_of_and_a_key_along_it_kept) {
   CHECK(c.forward == sh::quantize_axis(320));
 }
 
+TEST(a_hop_that_comes_down_in_the_pit_is_let_go_of_and_one_that_lands_dry_is_not) {
+  // lab's button over the slime: a hop in a fight, 90 units from the lip, the keys toward it.
+  Bench b;
+  pit(b);
+  const sb::NavGraph g =
+      graph({{-48, 0, 24}, {-16, 0, 24}, {16, 0, -104}, {48, 0, -104}, {-600, 0, 24}}, {});
+  const sh::Vec3f at{-60, 0, 24};
+  const auto hops = [&](float yaw, sh::Vec3f velocity, bool hop) {
+    sh::MoveCmd c = keys(yaw, 320, 0);
+    c.buttons = sh::kButtonJump;
+    sb::brink_guard(b.sv, g, -1, at, velocity, c, false, {}, {.hop = hop});
+    return (c.buttons & sh::kButtonJump) != 0;
+  };
+  CHECK_MSG(!hops(0, {}, true),
+            "a hop carried by the keys into the lava was pressed (hop_off_ledge in brink.cpp)");
+  CHECK(hops(0, {}, false));  // a match's bot, whose hops nothing else holds here
+  CHECK(hops(180, {}, true));
+  CHECK(!hops(180, {200, 0, 0}, true));  // the run carries him in, whatever he presses
+}
+
+TEST(a_hop_that_slides_along_a_wall_into_the_pit_is_known_for_one) {
+  // lab's button stands in a bay a stride wide, open over the slime: a hop across it meets the
+  // bay's side and slides along it, out over the lip.
+  Bench b;
+  sh::Brush lava = box({0, -1024, -128}, {512, 1024, -64});
+  lava.contents = sh::kContentsLava;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({-1024, -1024, -192}, {1024, 1024, -128}),
+           lava, box({-1024, 24, 0}, {0, 1024, 256}), box({-1024, -1024, 0}, {0, -24, 256})});
+  const sb::NavGraph g =
+      graph({{-48, 0, 24}, {-16, 0, 24}, {16, 0, -104}, {48, 0, -104}, {-600, 0, 24}}, {});
+  const sh::MoveCmd away = keys(180, 320, 0);
+  CHECK_MSG(sb::hop_into_harm(b.sv, g, -1, {-60, 0, 24}, {200, 80, 0}, away),
+            "a hop that slides along a wall into the lava was called dry (flies_over_harm in "
+            "brink.cpp)");
+  CHECK(!sb::hop_into_harm(b.sv, g, -1, {-60, 0, 24}, {-200, 80, 0}, away));
+}
+
 TEST(a_crack_his_way_leads_over_is_run_across_with_room_and_stepped_back_from_without) {
   // Two floors that meet at a corner over lava: 14 units of it on the line between them (yaw 45),
   // twice that a step beside it.
@@ -373,6 +410,22 @@ TEST(a_run_into_a_wall_that_slides_it_off_the_lip_is_braked) {
   sh::MoveCmd c = keys(90, 320, 0);
   const sb::BrinkGuard bg = sb::brink_guard(b.sv, g, -1, at, run, c, true);
   CHECK(bg.fall_in && bg.changed);
+}
+
+// The void round q3dm17's platforms: no floor in it, and the trigger that kills lies 1,750 units
+// down, deeper than any pit's floor is looked for.
+TEST(a_void_with_its_killing_trigger_far_below_is_kept_off) {
+  Bench b;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0})});
+  sb::NavGraph g = graph({{-16, -64, 24}, {-16, 64, 24}, {-600, 0, 24}}, {});
+  const sh::Vec3f lip{-24, 0, 24}, out{16, 0, 24};
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));  // no trigger: nothing is known to be there
+  g.hurt_boxes = {{{-2048, -2048, -2400}, {2048, 2048, -1730}}};
+  CHECK(sb::over_harm(b.sv, lip, out, -1, &g));
+  CHECK(!sb::over_harm(b.sv, {-600, 0, 24}, {-560, 0, 24}, -1, &g));  // the platform's floor
+  CHECK(sb::fall_into_harm(b.sv, {-40, 0, 24}, {320, 0, 0}, 80, -1, &g));
+  g.hurt_boxes = {{{1500, -2048, -2400}, {2048, 2048, -1730}}};  // not under him
+  CHECK(!sb::over_harm(b.sv, lip, out, -1, &g));
 }
 
 // A pit with no lava in it, its floor a trigger that kills (Ground Zero's rboss): the contents

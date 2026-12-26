@@ -199,7 +199,12 @@ void q3_lent_turn(Q3Game& g, Q3Ent& e) {
   q3_worn_cut_lands(g, e, *wear->arm[gc::kQ3Gauntlet]);
 }
 
+void q3_set_alight(Q3Game& g, Q3Ent& e, int32_t ms) {
+  g.client_of(e).alight_until = g.level.time + ms;
+}
+
 void q3_lent_frame(Q3Game& g) {
+  constexpr int32_t kAlightMs = 150;  // told anew each frame: past the next one, and no longer
   const LentArm* arm = q3_lent_arm(g.set.wear, gc::kQ3LightningGun);
   if (arm == nullptr || arm->shot != LentShot::flame) return;
   std::vector<FireBody> bodies;
@@ -242,7 +247,7 @@ void q3_lent_frame(Q3Game& g) {
                    .inflictor = by,
                    .attacker = by});
       },
-      [](const FireBody&) {});
+      [&](const FireBody& b) { q3_set_alight(g, g.ents[b.number], kAlightMs); });
 }
 
 }  // namespace shooters_edge::server

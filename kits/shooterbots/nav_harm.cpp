@@ -144,6 +144,13 @@ bool nav_hurt_at(const NavGraph& g, Vec3f p) {
   return false;
 }
 
+bool nav_hurt_under(const NavGraph& g, Vec3f p, float floor_z) {
+  return std::any_of(g.hurt_boxes.begin(), g.hurt_boxes.end(), [&](const NavBox& b) {
+    return !box_off(g, b) && p.x > b.mins.x && p.x < b.maxs.x && p.y > b.mins.y && p.y < b.maxs.y &&
+           b.maxs.z < p.z && b.maxs.z > floor_z;
+  });
+}
+
 int64_t nav_mark_harm(NavGraph& g, std::span<const uint8_t> harm, float reach) {
   if (harm.size() != g.nodes.size()) return 0;
   g.harm.assign(harm.begin(), harm.end());

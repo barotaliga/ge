@@ -20,6 +20,7 @@
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
 // ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
 // ge:keywords round_open_leaf carried_to_goal slid_with
+// ge:keywords pilot_cars_away runs_out end-stop
 // ge:keywords over_pit_rim leave_pit pit stands_in_fall pillar drop_pace
 // ge:skill shooterbots testing
 #include "bot/brain/pilot_movers.hpp"
@@ -1712,4 +1713,51 @@ TEST(off_a_platform_onto_a_floor_nothing_further_on_is_braked_for) {
   CHECK(!pp::leaves_platform(p, s, 1, 0));  // from the floor onto it
   p.set.lip_walk = 0;
   CHECK(!pp::leaves_platform(p, s, 0, 1));  // a match's bot brakes as ever
+}
+
+TEST(a_platform_that_stays_at_its_last_stop_is_boarded_nowhere_else_once_there) {
+  // ware2's crane, called once: he waited where it had started for the rest of the map.
+  sb::NavGraph g;
+  g.nodes.resize(4);
+  g.nodes[0].origin = {-96, 0, 24};  // the floor by its first stop, and its top there
+  g.nodes[1].origin = {0, 0, 24};
+  g.nodes[2].origin = {300, 0, 24};  // its top at the last, and the floor by it
+  g.nodes[3].origin = {396, 0, 24};
+  g.nodes[1].mover = g.nodes[2].mover = 7;
+  g.nodes[1].stop = 0;
+  g.nodes[2].stop = 1;
+  g.links.resize(2);
+  g.links[0].to = 1;
+  g.links[1].to = 2;
+  g.nodes[0].links = g.nodes[3].links = 1;
+  g.nodes[3].first_link = 1;
+  sb::NavMover crane;
+  crane.ent = 7;
+  crane.absmin = {-64, -64, -16};
+  crane.absmax = {64, 64, 0};
+  crane.travel = {300, 0, 0};
+  crane.stops = {{0, 0, 0}, {300, 0, 0}};
+  crane.end_stop = 1;
+  static const sb::BrushModel model{};
+  crane.model = &model;
+  CHECK(sb::runs_out(crane));
+  g.movers = {crane};
+  sb::Pilot p;
+  p.g = &g;
+  sb::Pilot::MoverSeen seen;
+  seen.ent = 7;
+  const auto cut = [&](float x) {
+    seen.at = crane.absmin + Vec3f{x, 0, 0};
+    seen.z = seen.at.z;
+    p.movers_seen[0] = seen;
+    std::vector<int32_t> links;
+    sb::pilot_cars_away(p, nullptr, &links);
+    return links;
+  };
+  CHECK(cut(0).empty());    // still to go: both are waited at
+  CHECK(cut(150).empty());  // on its way
+  CHECK_MSG(cut(300) == std::vector<int32_t>{0},
+            "gone for good, it is still boarded where it started (cars_away in pilot_plan.cpp)");
+  g.movers[0].end_stop = -1;  // one that goes to and fro comes round again
+  CHECK(cut(300).empty());
 }

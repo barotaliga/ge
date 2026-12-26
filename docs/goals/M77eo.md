@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **The third generation's last shared names**: the numbered buttons, for every game on the kit
 Exit: `+button1` and `+button4` are held in a joined game's moves in Quake III Arena and Return to Castle Wolfenstein alike, from `games/shooters_edge/classic/gen3_spellings`
 Labs: none (`tests/classic_gen3_spellings_test.cpp`)
@@ -14,5 +14,5 @@ out here, so no game has a setting the others lost.
 walk), `add_gen3_button` any other by its number, and `take_gen3_buttons` gives a join's move those held
 and those tapped since the last move. Quake III Arena's join reads them; its own copy is gone.
 
-Next, in Return to Castle Wolfenstein's module (GPL-3.0): call `add_gen3_buttons` and add
-`take_gen3_buttons()` to the move in `rtcw/net/rtcw_remote.cpp`, then close the row and its ledger lines.
+Return to Castle Wolfenstein's join reads them the same way (`rtcw/net/rtcw_remote.cpp`), held by
+`tests/rtcw_remote_test.cpp`.

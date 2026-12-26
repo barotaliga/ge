@@ -105,6 +105,25 @@ void register_cvars(Q2Server& s) {
                .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's "
                          "weapons; rtcw: Return to Castle Wolfenstein's; se: Shooter's Edge's own, "
                          "in the places they have one for"});
+  s.cvars.add({.name = "sv_grapple",
+               .fallback = "",
+               .flags = con::kServer,
+               .help = "Whose grapple the players have, a hook on a cable that draws them to what "
+                       "it bites, from the next map (classic remix). It is held as a weapon and "
+                       "thrown by the key of +hook too.",
+               .kind = con::CvarKind::text,
+               .values = "\"\": the game's own, which is capture the flag's alone (the default); "
+                         "q2: Quake II's in every match",
+               .related = "sv_techs sv_wear"});
+  s.cvars.add({.name = "sv_techs",
+               .fallback = "",
+               .flags = con::kServer,
+               .help = "Whose techs lie on the map, four lasting powers of which a player carries "
+                       "one, from the next map (classic remix).",
+               .kind = con::CvarKind::text,
+               .values = "\"\": the game's own, which are capture the flag's alone (the default); "
+                         "q2: Quake II's in every match",
+               .related = "sv_grapple sv_wear dmflags"});
   s.cvars.add({.name = "sv_body",
                .fallback = "",
                .flags = con::kServer,
@@ -357,7 +376,9 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
   p.respawn_time = respawn ? s.level_time : 0;  // a first placing counts from the map's start
   p.pressed = 0;
   p.view_angles = {0, yaw, 0};
-  p.body = sq_new_body(s.opt.pack);
+  p.body = sq_new_body(s.things);
+  if (s.things == gc::Q2Pack::ctf && !s.hooks)
+    p.body.counts[sq_item("weapon_grapple", s.things)] = 0;    // the techs alone
   if (s.worn_arms == SqArsenal::quake) sq_quake_body(p.body);  // Quake's weapons
   if (s.worn_arms == SqArsenal::arena) sq_arena_body(p.body);  // Quake III Arena's
   if (s.worn_ours) sq_own_body(p.body);                        // our own

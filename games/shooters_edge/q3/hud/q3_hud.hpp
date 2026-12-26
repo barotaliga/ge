@@ -161,6 +161,7 @@ struct Q3HudInput {
   std::array<std::string_view, kQ3HudSlots> weapon_icon{}, weapon_name{}, ammo_model{};
   std::array<std::string_view, kQ3HudSlots> power_icon{};
   std::string_view holdable_icon;
+  std::string_view tech_icon;  // Quake II's tech carried (classic remix's cr_techs), or ""
   std::array<std::string_view, 4> flag_model{}, flag_icon{};  // by `flag`
   // The match.
   int game_type = 0;  // 0 free for all, 1 tournament, 3 team, 4 capture the flag

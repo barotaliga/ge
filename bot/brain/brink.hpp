@@ -59,7 +59,8 @@ struct BrinkGuard {
 struct BrinkHand {
   float late_s = 0;    // its keys land this late: the stop is asked for that much before the lip
   float thin_run = 0;  // the pace on a thin floor, the pit on most sides of him
-  float drop = 0;  // a floor further under him than this is a pit too, for the hand's stop alone
+  float drop = 0;    // a floor further under him than this is a pit too, for the hand's stop alone
+  bool hop = false;  // a jump whose arc comes down in the harm, or off his ledge, is let go of
   // The platform his way goes onto next (its entity, -1: none): one that only passes by is no floor
   // to be carried out onto, gone again before he is over it.
   int32_t board = -1;
@@ -70,6 +71,11 @@ struct BrinkHand {
   // of them, narrow only on the line the way was proven along, is crossed on that line at a run.
   const Vec3f* way[3] = {};
 };
+
+// Whether a jump pressed now, at the run `velocity` or as `cmd`'s keys carry him from the spot,
+// comes down in the harm `g` knows.
+bool hop_into_harm(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,
+                   const MoveCmd& cmd);
 
 // Keeps player `me` (at `origin`, moving `velocity`, its feet free) out of the harm `g` knows
 // (`NavGraph::harm`): `cmd`'s forward and side keys (under its view's yaw) lose their share along

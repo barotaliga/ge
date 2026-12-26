@@ -200,3 +200,39 @@ TEST(a_low_gravity_jump_onto_a_roof_starts_outside_and_not_under_it) {
   for (const sb::NavExtraLink& l : b.links)
     CHECK(h.g.nodes[static_cast<size_t>(l.from)].origin.x < 0);
 }
+
+// Out of a pool every jump is refused before it is flown (Quake II's lab): no way out, and never
+// one to the floor that happens to lie at the map's origin, where an unflown proof ends.
+TEST(a_jump_refused_in_deep_water_is_no_way_out_to_the_maps_origin) {
+  sh::Brush water = box({-512, -128, -200}, {-64, 128, 0});
+  water.contents = sh::kContentsWater;
+  const std::vector<sh::Brush> brushes = {
+      box({-544, -160, -264}, {288, 160, -200}),  // the pool's floor, and the cellar's past a wall
+      box({-64, -128, -200}, {-32, 128, 400}),    // the wall
+      box({-32, -128, -40}, {256, 128, -24}),     // the hall over the cellar, the origin in it
+      box({-544, -160, -264}, {-512, 160, 400}), box({256, -160, -264}, {288, 160, 400}),
+      box({-544, -160, -264}, {288, -128, 400}), box({-544, 128, -264}, {288, 160, 400}),
+      box({-544, -160, 400}, {288, 160, 432}),   water};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-544, -160, -264};
+  world.solids[0].maxs = {288, 160, 432};
+  world.count = 1;
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  const int32_t hall = sb::nav_nearest(g, {0, 0, 0});
+  CHECK_MSG(hall >= 0 && g.nodes[static_cast<size_t>(hall)].origin.z > -10, "no floor at 0 0 0");
+  std::vector<uint8_t> reached(g.nodes.size(), 0);
+  size_t pool = 0;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    reached[n] = g.nodes[n].origin.x < -64 ? 1 : 0;
+    pool += reached[n];
+  }
+  CHECK(pool > 0);
+  const sb::NavBreakout b = sb::nav_break_out(world, sh::MoveSettings{}, g, reached);
+  CHECK_MSG(b.tried > 0, "nothing was tried");
+  CHECK_MSG(b.links.empty(), std::to_string(b.links.size()) + " ways out of a walled pool");
+}

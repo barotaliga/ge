@@ -773,7 +773,8 @@ struct Pilot {
   std::vector<NavExtraLink> cut_all;  // cut and shut_links together, for the route
   // (an ELEVATOR) The links onto an elevator's top from beside it, by the stop each boards it at,
   // found once for graph `car_ons_g`; those at a floor the car stands away from now are cut from
-  // each plan (it moves only for its rider: a way that boards it there waits for good).
+  // each plan (it moves only for its rider: a way that boards it there waits for good). And those
+  // of a platform that stays at its last stop.
   struct CarOn {
     int32_t ent = -1, stop = -1, li = -1;  // li: the link's index in the graph
     NavExtraLink link;

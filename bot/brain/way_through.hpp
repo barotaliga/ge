@@ -588,8 +588,14 @@ bool way_pinned_on_mover(const ge::shooterbots::BotView& s, int me);
 // second elevator stood under him in mid-shaft for the rest of the map. True when it set the keys.
 constexpr float kHoldMiddle = 16;  // within this of a mover's middle he stands still, units
 constexpr float kHoldKey = 200;    // and is walked there at this key, units/s
-bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
-                       sh::MoveCmd& cmd);
+// And one the way out's button has started up under him (train's last lift: he walked off it as it
+// rose, back to the button below, and stood under it for the rest of the map).
+bool way_hold_on_mover(const WayThrough& w, const ge::shooterbots::NavGraph& g, const Fighter& f,
+                       const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd);
+// Whether he stands on a car on its way up whose floor held the node of his step, a button that
+// leaves the map.
+bool way_carried_out(const WayThrough& w, const ge::shooterbots::NavGraph& g,
+                     const ge::shooterbots::BotView& s, int me);
 // The node a player standing on touches the box from, nearest its middle; else the nearest a step
 // beyond it; else one under it that a fall through it lands on; else none.
 int32_t way_node_in(const ge::shooterbots::NavGraph& g, sh::Vec3f lo, sh::Vec3f hi,

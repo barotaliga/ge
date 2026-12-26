@@ -98,3 +98,36 @@ TEST(an_empty_spot_under_his_feet_tells_him_that_weapons_do_not_stay) {
   stand(10.6);
   CHECK(!f->items[0].present);  // waited for now, as any other item
 }
+
+// Quake III Arena's quad comes in half a minute and more after the start: known from the map, its
+// entity met only once it is there.
+TEST(an_item_that_comes_in_late_is_due_at_its_time_and_known_once_it_is_seen) {
+  ge::test::loop::Bench bench;
+  bench.start();
+  View view{bench.sv};
+  const auto f = std::make_unique<sb::Fighter>();
+  sb::ItemSpot quad;
+  quad.kind = sb::ItemKind::quad;
+  quad.ent = -1;
+  quad.at = {600, 0, 24};
+  quad.late_s = 60;
+  quad.model = "gun";
+  f->items.push_back(quad);
+  sb::knowledge_init(*f);
+  CHECK(!f->items[0].present);
+  Armed a;
+  f->arsenal = &a.arsenal;
+  const int me = bench.spawn_box({0, 0, 24}, {-16, -16, -24}, {16, 16, 32}, sh::kSolidSlidebox,
+                                 sh::kMovetypeWalk);
+  view.world.entities.resize(static_cast<size_t>(me) + 1);
+  view.world.entities[static_cast<size_t>(me)].origin = {0, 0, 24};
+  sb::knowledge_update(*f, sb::BotView(view), me, {0, 0, 46}, a.st, 10);
+  CHECK(f->items[0].back_at == 70 && f->items[0].ent < 0);
+  sb::ViewEntity seen;
+  seen.ent = 9;
+  seen.modelindex = 1;
+  seen.origin = {600, 8, 40};
+  f->bot.view.entities.push_back(seen);
+  sb::knowledge_update(*f, sb::BotView(view), me, {0, 0, 46}, a.st, 71);
+  CHECK(f->items[0].ent == 9);
+}

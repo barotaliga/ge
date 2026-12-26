@@ -95,6 +95,9 @@ struct DemoVideoOptions {
   // is then ignored.
   bool autotrack = false;
   AutotrackSettings autotrack_set;
+  // The recording keeps our own server's named effects as a live stream does
+  // (`Demo::named_effects`): a lab's own, never a file a player has.
+  bool named_effects = false;
   bool hud = true;
   const GameAdapter* game = nullptr;   // whose recordings it opens (null: the home game's)
   const XraySettings* xray = nullptr;  // players through walls (demo_xray); null none

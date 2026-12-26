@@ -51,7 +51,7 @@ constexpr const char* ctf_name(CtfSide side) {
 
 enum class CtfFlagAt : uint8_t { home, dropped, carried };
 
-inline constexpr int kCtfPictures = 15;
+inline constexpr int kCtfPictures = 11;
 
 // What the rules keep of a player in capture the flag (`Q2Player::ctf`): kept through his deaths
 // and the maps. Times are level time, s; 0 never.
@@ -86,6 +86,10 @@ void ctf_cvars(Q2Server& s);
 void ctf_begin(Q2Server& s);
 void ctf_ready(Q2Server& s);
 bool ctf_on(const Q2Server& s);
+// The grapple and the techs, which any match may have (`sv_grapple`, `sv_techs`): what this map
+// plays with, before its entities are read, and their sounds once they are.
+void ctf_things(Q2Server& s);
+void ctf_things_heard(Q2Server& s);
 
 // SIDES.
 CtfSide ctf_side(const Q2Server& s, int slot);
@@ -126,7 +130,8 @@ bool ctf_banner(std::string_view classname);
 bool ctf_banner_spawn(Q2Server& s, int i);
 
 // SCREENS.
-std::string ctf_bar_program();  // the bar's part of its own, after the rows every game shows
+const char* tech_bar_program();  // the tech a player has, in any match with techs
+std::string ctf_bar_program();   // the bar's part of its own, after the rows every game shows
 void ctf_bar_start(Q2Server& s);
 // The bar's own slots of player `slot`, over what every game fills.
 void ctf_stats(const Q2Server& s, int slot, int16_t* stats);

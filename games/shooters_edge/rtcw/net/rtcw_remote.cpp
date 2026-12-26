@@ -13,6 +13,7 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "gen3/oob.hpp"
+#include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
@@ -79,6 +80,7 @@ RtcwCommand hands_move(const Remote& r, const RtcwJoined<kRelease>& q, int32_t n
   if ((buttons & sh::kButtonJump) != 0) move.up_move = int8_t(kKeys.run);
   if ((buttons & sh::kButtonAttack) != 0) down |= gc::kRtcwButtonAttack;
   if ((buttons & sh::kButtonUse) != 0) down |= gc::kRtcwButtonActivate;
+  down |= ge::classic::take_gen3_buttons() & (gc::kRtcwButtonTalk | gc::kRtcwButtonWalking);
   move.buttons = uint8_t(down);
   cl::rtcw_hands_command(cl::rtcw_own_hands(), move);
   if (me.persistant[gc::rtcw_player_look(kRelease).gun_kept] != 0)

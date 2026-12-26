@@ -88,6 +88,15 @@ if(TARGET shooters_edge_q3_netclient)
   list(APPEND SEBOT_GAMES q3)
 endif()
 
+# `bot_rtcw`: Return to Castle Wolfenstein's multiplayer (rtcw/squad_rtcw.hpp): its network client,
+# its mirror (rtcw/mirror.hpp) and what a bot does for its side's objectives (rtcw/work_rtcw.hpp).
+if(TARGET shooters_edge_rtcw_netclient)
+  add_library(bot_rtcw STATIC rtcw/arsenal_rtcw.cpp rtcw/mirror.cpp rtcw/squad_rtcw.cpp rtcw/work_rtcw.cpp)
+  target_link_libraries(bot_rtcw PUBLIC bot_squad shooters_edge_rtcw_netclient)
+  set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_rtcw)
+  list(APPEND SEBOT_GAMES rtcw)
+endif()
+
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 if(TARGET bot_q1)

@@ -90,6 +90,9 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
   // A trap is no landing, unless he starts from one: e3m6 has islands in a lava basin, every one a
   // trap, and the lift out is reached over the next.
   const auto landed = [&](const NavProof& pr, int32_t from) {
+    // A jump from deep in water is refused before it is flown: its end is the map's origin, no
+    // landing (Quake II's lab: "ways out" of a pool to the hall that lies there, for good).
+    if (pr.time_s <= 0) return -1;
     const int32_t q = nav_nearest(g, pr.end);
     if (q < 0 || reached[static_cast<size_t>(q)] || !usable(static_cast<size_t>(q))) return -1;
     if (avoid.size() == g.nodes.size() && avoid[static_cast<size_t>(q)] &&

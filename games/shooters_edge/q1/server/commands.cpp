@@ -328,7 +328,8 @@ static CommandResult run_client_command(QcServer& s, int slot, const std::string
   if (w.count == 0) return CommandResult::bad;
   const std::string cmd = pg::word(w, 0);
   const std::string args = w.args;
-  if (listed(kFixed, cmd.c_str())) {
+  // `drop` alone leaves the server; `drop tech` is a word of the game's.
+  if (listed(kFixed, cmd.c_str()) && (cmd != "drop" || w.count == 1)) {
     run_server_command(s, slot, w);
     return CommandResult::server;
   }

@@ -57,6 +57,16 @@ bool harm_at(const Server& sv, const NavGraph* g, Vec3f origin) {
          (g != nullptr && (nav_hurt_at(*g, origin) || nav_harm_floor(*g, origin)));
 }
 
+// Whether a fall from `at` ends in a killing trigger far under it, with no floor on the way (the
+// void round q3dm17's platforms, its trigger 1,750 units down).
+bool falls_to_hurt(const Server& sv, const NavGraph* g, Vec3f at, int me) {
+  if (g == nullptr || g->hurt_boxes.empty()) return false;
+  constexpr float kVoid = 8192;
+  const HullTrace down = trace_move(sv, at, kPlayerMins, kPlayerMaxs, {at.x, at.y, at.z - kVoid},
+                                    kTraceNoMonsters, me);
+  return !down.startsolid && nav_hurt_under(*g, at, down.endpos.z);
+}
+
 // Whether a fall from `from` to rest at `rest` is one into a hole (`NavGraph::hole`), a known
 // pit's near: any other gap in what the walk knows is no pit (mine4's button beside one).
 bool hole_at(const Server& sv, const NavGraph& g, Vec3f from, Vec3f rest) {
@@ -108,9 +118,31 @@ bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
   return !down.startsolid && down.fraction >= 1;
 }
 
+// Whether a flight of `dx`, `dy` across from `from` passes over the harm in its second half: the
+// keys turned back in the air bring a hop down short of its end. A wall slides it along its face,
+// as the move does (lab's button in its bay over the slime: the sweep stopped at the bay's side,
+// over the ledge, where he slid on out of it).
+bool flies_over_harm(const Server& sv, const NavGraph& g, Vec3f from, float dx, float dy, int me) {
+  constexpr int kParts = 8;  // the flight looked at in this many steps
+  Vec3f p = from, v{dx / kParts, dy / kParts, 0};
+  for (int i = 0; i < kParts; i++) {
+    const HullTrace h = trace_move(sv, p, kPlayerMins, kPlayerMaxs, p + v, kTraceNoMonsters, me);
+    if (h.startsolid) return false;
+    p = h.endpos;
+    if (h.fraction < 1) {
+      const float into = v.x * h.plane.normal.x + v.y * h.plane.normal.y;
+      v = {v.x - h.plane.normal.x * into, v.y - h.plane.normal.y * into, 0};
+    }
+    if (i >= kParts / 2 - 1 && over_harm(sv, p, p, me, &g)) return true;
+  }
+  return false;
+}
+
 // Whether a jump pressed on a ledge comes down past it: as he runs now, or as his keys carry him
 // from the spot (`wx`, `wy`: the wish), with no floor within `drop` where it lands (mine's high
 // ledge: a hop at the turn, the keys on the old line, and he went over).
+// With no `drop`: past it into the harm (lab's button over the slime: a hop in a fight, the keys
+// back from the button, and he lay in a pool no way leads out of).
 bool hop_off_ledge(const Server& sv, const NavGraph& g, Vec3f origin, Vec3f velocity, float wx,
                    float wy, float drop, int me) {
   constexpr float kKeyed = 220;   // the pace the keys bring a hop from the spot to, units/s
@@ -121,6 +153,7 @@ bool hop_off_ledge(const Server& sv, const NavGraph& g, Vec3f origin, Vec3f velo
   const float rise = up * up / (2 * g.move.gravity);
   const Vec3f top{origin.x, origin.y, origin.z + rise};
   const auto lands_out = [&](float vx, float vy) {
+    if (drop <= 0) return flies_over_harm(sv, g, top, vx * air_s, vy * air_s, me);
     return over_drop(sv, top, {top.x + vx * air_s, top.y + vy * air_s, top.z}, drop + rise, me);
   };
   const float wish = std::sqrt(wx * wx + wy * wy);
@@ -214,8 +247,8 @@ Crossing crack_crossing(const Server& sv, const NavGraph& g, int me, Vec3f at, V
 bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g) {
   const HullTrace go = trace_move(sv, from, kPlayerMins, kPlayerMaxs, to, kTraceNoMonsters, me);
   if (go.startsolid) return false;
-  Vec3f rest;  // no floor near: not a pit this guard knows
-  if (!comes_down(sv, go.endpos, me, rest)) return false;
+  Vec3f rest;  // no floor near: not a pit this guard knows, but for a map's void with its trigger
+  if (!comes_down(sv, go.endpos, me, rest)) return falls_to_hurt(sv, g, go.endpos, me);
   return harm_at(sv, g, rest) || (g != nullptr && hole_at(sv, *g, from, rest));
 }
 
@@ -272,7 +305,17 @@ bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground
       flew = true;
     }
   }
-  return false;
+  return flew && falls_to_hurt(sv, g, p, me);
+}
+
+bool hop_into_harm(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,
+                   const MoveCmd& cmd) {
+  if (!nav_harm_near(g, origin, g.hole > 0 ? kHoleNear : kNear)) return false;
+  const double yaw = cmd.angles.y * (core::kPi / 180.0);
+  const float fx = static_cast<float>(core::libm::cos(yaw)),
+              fy = static_cast<float>(core::libm::sin(yaw));
+  return hop_off_ledge(sv, g, origin, velocity, cmd.forward * fx + cmd.side * fy,
+                       cmd.forward * fy - cmd.side * fx, 0, me);
 }
 
 BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,
@@ -299,8 +342,11 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
   const float rx = fy, ry = -fx;
   float wx = cmd.forward * fx + cmd.side * rx, wy = cmd.forward * fy + cmd.side * ry;
   const float want_x = wx, want_y = wy;
-  if (hand.drop > 0 && (cmd.buttons & kButtonJump) != 0 &&
-      hop_off_ledge(sv, g, origin, velocity, wx, wy, hand.drop, me)) {
+  const auto hops_off = [&](float drop) {
+    return hop_off_ledge(sv, g, origin, velocity, wx, wy, drop, me);
+  };
+  if ((cmd.buttons & kButtonJump) != 0 &&
+      ((hand.drop > 0 && hops_off(hand.drop)) || (hand.hop && near && hops_off(0)))) {
     cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~kButtonJump);
     out.changed = true;
   }

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/read.hpp"
@@ -111,7 +112,11 @@ inline std::unique_ptr<Match> match(const char* setting = kNoTechs,
   o.pack = pack;
   m->r = sv::q2_runner(sv::make_q2_server(o));
   m->r.console("deathmatch 1");
-  if (*setting != 0) m->r.console(setting);
+  for (std::string_view rest = setting; !rest.empty();) {  // settings apart by `;`
+    const size_t end = std::min(rest.find(';'), rest.size());
+    m->r.console(std::string(rest.substr(0, end)));
+    rest.remove_prefix(std::min(end + 1, rest.size()));
+  }
   load(*m);
   const char* const names[kPlayers] = {"Ana", "Bea", "Cy", "Dan"};
   for (int i = 0; i < kPlayers; i++) {
@@ -130,6 +135,9 @@ inline void step_to(Match& m, int i, float x, float y = 0) {
   o[2] = 24 * 8 + 1;
   run(m, 0.12);
 }
+
+// The last one in, whom no later one's arrival on his spot has killed.
+inline constexpr int kLast = kPlayers - 1;
 
 inline bool heard(const Match& m, const std::string& part,
                   sv::EventKind kind = sv::EventKind::print) {

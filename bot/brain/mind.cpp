@@ -551,6 +551,7 @@ SayStatus status_of(const Stats& st) {
   // so a status names none: a pistol or a rifle told as "sg" was wrong.
   bool dbl = false, single = false;
   for (const BotWeapon& w : a.weapons) {
+    single |= w.curve == WeaponCurve::tight && (st.items & w.bit) != 0;
     if (w.curve != WeaponCurve::double_) continue;
     dbl |= (st.items & w.bit) != 0;
     for (const BotWeapon& o : a.weapons)

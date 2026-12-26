@@ -265,7 +265,7 @@ if(PROJECT_IS_TOP_LEVEL)
   endforeach()
   # The standalone bots (bot/, docs/sebot.md): built where a game module they play is.
   if(TARGET shooters_edge_q1_netclient OR TARGET shooters_edge_q2_netclient OR
-     TARGET shooters_edge_q3_netclient)
+     TARGET shooters_edge_q3_netclient OR TARGET shooters_edge_rtcw_netclient)
     add_subdirectory(bot)
   endif()
   # Each game's licence by the modules it builds, printed and written as BUILD-LICENCE.txt.

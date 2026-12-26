@@ -478,6 +478,7 @@ game already in follows this; a new game adds its own files to these lines.
 | --- | --- |
 | Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`). Apart: a server or recording that tells nothing is worked out afterwards from the played game's events (`client/world_fx_lent.cpp`), since there is nothing else to go by |
 | Shots on the server | `q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp`, `q3/defs/q3_shots.hpp` and, for a weapon told as a row (`LentArm`), `classic/lent_shots.hpp`, fired over a host each rules is (`Shots`, `Rounds`, `Lines`, `RowShots` or `LentShots` in the file that fires them there; Return to Castle Wolfenstein's `rtcw/server/rtcw_worn_q*_shots.cpp`). Apart: Return to Castle Wolfenstein's own weapons at home keep their own shots, with rules a lent row does not have (through bodies, off shields, sway, lag compensation); the rows it lends are filled from the same tables |
+| The grapple and the techs | `q2/defs/q2_hook.hpp`, `q2/defs/q2_tech_rules.hpp` and the cable, `client/hook_cable.hpp`. Apart: how the hook flies and what it hits is each server's own missile |
 | Monsters | Their minds, Quake's and Quake II's attacks (`q1/defs/q1_monster_attacks.hpp`, `q2/defs/q2_monster_attacks.hpp`), deaths and gibs (`q1/defs/q1_monster_deaths.hpp`, `q2/defs/q2_monster_deaths.hpp`, `q2_gib_rules.hpp`); a lent monster's mind, hiding, strikes and numbers are `classic/lent_monsters_play.hpp`'s. Apart: each host's files (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) are the body it moves in that game's world |
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a
@@ -693,6 +694,16 @@ the skill's lessons before the first edit.
   under the played game's that hides it (`vfs::find_below`), and what one game makes on the server
   and the other does not (Quake II's footsteps) is made by the played rules from the shared logic
   (`games/shooters_edge/q2/defs/q2_view.hpp`'s `step_q2_stride`) when the server's `cr_sounds` names that game.
+- Things the players carry and the map holds that only one game has (Quake II's grapple and techs:
+  `cr_grapple`, `cr_techs`) are that game's rules as small functions over a host's calls in its
+  `defs/` (`q2/defs/q2_hook.hpp`, `q2_tech_rules.hpp`), run by its own server and by each server the
+  remix lends them to (Quake's: `q1/server/rules_common_flag.cpp`; Quake III Arena's:
+  `q3/server/q3_flag_things.hpp`). The server lines `sv_grapple` and
+  `sv_techs` switch them from the next map, `flag_things_of` says which played games' rules have
+  them, their files are read from Quake II's `ctf` folder, the cable is one effect every window
+  draws (`client/hook_cable.hpp`), and the tech carried shows in a place the played game's own bar
+  has for such a thing (Quake's four runes; the right-hand side, under the item held for use, in
+  Quake III Arena).
 - A part only one game has (Quake III Arena's announcer and its awards: `cr_announcer`,
   `cr_awards`) is that game's rules as data and small functions in its `defs/`
   (`games/shooters_edge/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the
