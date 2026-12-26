@@ -348,7 +348,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   std::future<CachedLight> rebake;
   if (picture.ce.rebake && !cache.empty() &&
-      !living_wanted(look::look_of(picture), map.file, picture))
+      !living_wanted(look::look_of(picture), picture))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part.begin(read_zone(5));
@@ -378,7 +378,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "; the game's own items are drawn. next: put the content folder "
                              "beside the program");
   // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
-  const bool relit = living_wanted(look::look_of(picture), map.file, picture);
+  const bool relit = living_wanted(look::look_of(picture), picture);
   const LampMode lamps = relit ? lamp_mode(picture.lamps) : LampMode::none;
   std::string no_lamps;
   if (lamps != LampMode::none)
@@ -551,7 +551,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
     r->scene.map.light_grid =
         ge::brush::floor_light_grid(ge::brush::make_light_probe(r->scene.map), r->scene.map);
-  if (living_wanted(look::look_of(picture), r->scene.map, picture))
+  if (living_wanted(look::look_of(picture), picture))
     r->lights = by_materials ? living_materials(r->scene.map, materials_book(*r->materials), files)
                              : living_skies(r->scene.map, pictures, map_palette);
   if (r->materials &&

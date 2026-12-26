@@ -1691,9 +1691,8 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 `gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
 
 **In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
-Quake, QuakeWorld, Quake II and Quake III Arena and off in Return to Castle Wolfenstein (version 47
-maps, not held to it yet) while `r_living` is -1, as every level of `r_quality` over 0 sets it; what
-the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
+Quake, QuakeWorld, Quake II, Quake III Arena and Return to Castle Wolfenstein while `r_living` is
+-1, as every level of `r_quality` over 0 sets it; what the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
 shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none under 4
 (`r_shadows_live` 0), then one, two from 6, three from 8, four at 10.
 

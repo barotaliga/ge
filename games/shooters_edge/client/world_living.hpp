@@ -69,18 +69,13 @@ void fog_tint(const LivingLook& look, const double colour[3], double tint[3]);
 // The `colour` of a fog whose light is not worked out yet: what it would give back of the `light`
 // round the eye (whites), never more than the colour its map gave it.
 void waiting_fog(const double light[3], const double tint[3], double colour[3]);
-// Whether `map` is lit so where the world is drawn in `look` (the picture's may have changed under
+// Whether a map is lit so where the world is drawn in `look` (the picture's may have changed under
 // it): only in the modern look and never under r_raytrace (rays keep the light they were made
-// for); there as r_living says, and where the player never set
-// it (-1), in every map but a version 47 one, whose light has not been held to it yet.
-bool living_wanted(ge::classic::look::Look look, const ge::brush::Map& map,
-                   const ge::classic::look::Picture& picture);
+// for); there as r_living says, and in every map where the player never set it (-1).
+bool living_wanted(ge::classic::look::Look look, const ge::classic::look::Picture& picture);
 // The version of a map's file by its four letters and the number after them; 0 for the first
 // family's, whose files start with the version itself.
 int32_t bsp_version(std::span<const uint8_t> map_file);
-// The same from a map's file before it is read (its head says which version it is).
-bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
-                   const ge::classic::look::Picture& picture);
 
 struct Living {
   Living() = default;

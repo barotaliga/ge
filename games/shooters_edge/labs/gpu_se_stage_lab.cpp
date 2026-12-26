@@ -474,7 +474,7 @@ void smoke(gl::Lab& lab, const fs::path& scratch) {
     if (fs::exists(root)) {
       s.root = root.string();
       if (!cl::open_game_dir(s.root, "", files, error,
-                             shooters_edge::profiles::content_of(*profile))) {
+                             shooters_edge::profiles::content_of(*profile), true)) {
         lab.fail(who + error, "Read the reason above. Skill: classic.");
         return;
       }
@@ -511,8 +511,9 @@ void run(gl::Lab& lab) {
   if (profile == nullptr) return;
   cl::SearchPath files;
   std::string error;
+  // A staged level is a match with several players joined: the packs of the multiplayer order.
   if (!cl::open_game_dir(stage.root, "", files, error,
-                         shooters_edge::profiles::content_of(*profile))) {
+                         shooters_edge::profiles::content_of(*profile), true)) {
     lab.fail(error, "Pass --basedir=<the folder that holds the game folder>. Skill: shooter.");
     return;
   }

@@ -125,8 +125,7 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
 }
 
 namespace {
-constexpr int32_t kPaintedVersion = 47;  // the maps that keep their painted light by default
-constexpr int32_t kDarkSkyVersion = 47;  // and whose open ground is painted dark
+constexpr int32_t kDarkSkyVersion = 47;  // the maps whose open ground is painted dark
 }  // namespace
 
 LivingLook living_look(const gb::Map& map, const ge::classic::look::Picture& picture) {
@@ -153,17 +152,9 @@ void waiting_fog(const double light[3], const double tint[3], double colour[3]) 
   for (int k = 0; k < 3; k++) colour[k] = std::min(colour[k], std::max(light[k], 0.0) * tint[k]);
 }
 
-namespace {
-bool wanted(ge::classic::look::Look look, int32_t version,
-            const ge::classic::look::Picture& picture) {
+bool living_wanted(ge::classic::look::Look look, const ge::classic::look::Picture& picture) {
   if (look != ge::classic::look::Look::modern || picture.raytrace > 0.5) return false;
-  return picture.living < 0 ? version != kPaintedVersion : picture.living > 0.5;
-}
-}  // namespace
-
-bool living_wanted(ge::classic::look::Look look, const gb::Map& map,
-                   const ge::classic::look::Picture& picture) {
-  return wanted(look, map.version, picture);
+  return picture.living < 0 || picture.living > 0.5;
 }
 
 int32_t bsp_version(std::span<const uint8_t> map_file) {
@@ -171,11 +162,6 @@ int32_t bsp_version(std::span<const uint8_t> map_file) {
   if (map_file.size() >= 8 && std::memcmp(map_file.data(), "IBSP", 4) == 0)
     std::memcpy(&version, map_file.data() + 4, sizeof version);
   return version;
-}
-
-bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
-                   const ge::classic::look::Picture& picture) {
-  return wanted(look, bsp_version(map_file), picture);
 }
 
 void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look,
