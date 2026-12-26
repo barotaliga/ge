@@ -12,7 +12,9 @@
 // to know which one is under way and whether it gets on: a goal that takes longer than
 // `goal_s` of the level's time, with no `progress`, is stuck, and the run goes back to before it
 // began. A save carries the time its goal had already taken, and a return restores it: deaths buy a
-// goal no extra time.
+// goal no extra time. That clock goes back with him, so one who dies early at the same goal over
+// and over never uses it up: `goal_played_s` limits what is PLAYED, every failed try counted, since
+// the run last got further than it ever had. Past it the goal is stuck in the same way.
 //
 // THE SAME SAVE MUST NOT END THE SAME WAY: a run is deterministic, so going back and doing the same
 // again dies again. `go_back` is told to let `wait_s` pass first, longer each time that save is
@@ -104,10 +106,11 @@ class LevelGame {
 
 struct LevelRules {
   SaveRules saves;
-  double wait_s = 0.9;   // of waiting for each time a save has been returned to
-  double goal_s = 240;   // the longest at one goal without progress
-  int most_stuck = 2;    // times it goes back for that; once more ends the run
-  double most_s = 1800;  // the longest way through a level, on its own clock
+  double wait_s = 0.9;       // of waiting for each time a save has been returned to
+  double goal_s = 240;       // the longest at one goal without progress
+  double goal_played_s = 0;  // the longest played, returns included, with nothing new; 0: no limit
+  int most_stuck = 2;        // times it goes back for either; once more ends the run
+  double most_s = 1800;      // the longest way through a level, on its own clock
   int most_returns = 600;
   bool whole = true;                  // false: the run proves nothing (he cannot be hurt)
   const LevelStart* start = nullptr;  // part of the way in (then the run is not whole either)
