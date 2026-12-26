@@ -74,6 +74,11 @@ enum LightGroup : uint8_t {
 // there (2.3 times as bright on the screen; 4 made it 1.6), and the player's setting still scales
 // it. The classic look keeps the classic's own flash.
 inline constexpr double kMuzzleBoost = 9;
+// THE MODERN LOOK'S EXPLOSION, for the same reason: at r_fx_lights' default a rocket's blast in dm3
+// barely showed on the floor under it. With this it lights floor, walls and ceiling for as long as
+// its fire burns, and a wall beside it keeps its picture (9 washed it out, 3 left the ceiling
+// dark).
+inline constexpr double kExplosionBoost = 6;
 // The pack's palette, 256 RGB triples (gfx/palette.lmp); empty: each index a grey of its number.
 using Palette = std::span<const uint8_t>;
 
