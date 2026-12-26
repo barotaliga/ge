@@ -62,16 +62,15 @@ constexpr int kind_named_scan(std::string_view classname, Q2Pack pack) {
 // campaign's frame (docs/perf.md § Quake II's class names).
 inline int kind_named_lookup(std::string_view classname, Q2Pack pack) {
   using Rows = std::vector<std::pair<std::string_view, int>>;
-  static const auto kTables = [] {
-    std::array<Rows, 3> rows;
-    for (size_t p = 0; p < rows.size(); p++)
-      for (int k = 0; k < kKindCount; k++)
-        if (kKinds[k].classname != nullptr)
-          rows[p].emplace_back(kKinds[k].classname,
-                               kind_named_scan(kKinds[k].classname, static_cast<Q2Pack>(p)));
-    return std::array<NameTable<int>, 3>{NameTable<int>(rows[0], -1), NameTable<int>(rows[1], -1),
-                                         NameTable<int>(rows[2], -1)};
-  }();
+  static const auto kTables = []<size_t... P>(std::index_sequence<P...>) {
+    const auto rows = [](Q2Pack p) {
+      Rows out;
+      for (const Kind& k : kKinds)
+        if (k.classname != nullptr) out.emplace_back(k.classname, kind_named_scan(k.classname, p));
+      return out;
+    };
+    return std::array{NameTable<int>(rows(static_cast<Q2Pack>(P)), -1)...};
+  }(std::make_index_sequence<kQ2Packs>{});
   return kTables[static_cast<size_t>(pack)](classname);
 }
 

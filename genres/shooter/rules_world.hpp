@@ -60,6 +60,8 @@ struct WorldEntity {
   // A second model drawn with it, at its place and on its frame (a player's carried weapon): the
   // model list's index; 0 none.
   int carried_model = 0;
+  // A third, the same way: what a player wears on his back (the flag he carries); 0 none.
+  int worn_model = 0;
   // A box that stops moves (Quake II's teleporter discs): `mins`..`maxs` is sent as its solid,
   // so a client predicts against it.
   bool solid_box = false;
@@ -165,6 +167,9 @@ struct RulesWorld {
   std::string status_bar;
   std::vector<std::string> images;
   std::vector<std::string> item_names;
+  // The bar names players without their looks: their names alone, sent beside (Quake II's general
+  // strings, by slot).
+  bool names_apart = false;
 
   // Rewritten when they change (a string is copied only when it differs).
   std::string lightstyles[kWorldLightStyles];

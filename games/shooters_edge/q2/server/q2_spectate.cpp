@@ -174,6 +174,8 @@ bool try_switch(Q2Server& s, int slot, bool on) {
 bool spectate_wish(const Q2Server& s, int slot) {
   const std::string& v = info(s, slot, "spectator");
   const bool held = slot >= 0 && slot < 32 && ((s.held_out >> slot) & 1u) != 0;
+  // Capture the flag's watchers are those with no side, whatever their user info says.
+  if (ctf_on(s)) return held || ctf_side(s, slot) == CtfSide::none;
   return deathmatch(s) && (held || (!v.empty() && v != "0"));
 }
 
@@ -193,6 +195,7 @@ void spectate_frame(Q2Server& s, bool placed[]) {
     if (s.level_time + 0.001 < p.respawn_time + kSwitchAfter) continue;
     const bool on = p.want_spectator;
     if (!try_switch(s, i, on)) continue;
+    if (on) ctf_let_go(s, i);
     s.clients[i].spectator = on;
     p.frags = 0;
     p.chase = -1;
@@ -224,6 +227,10 @@ bool spectate_command(Q2Server& s, int slot, const sh::MoveCmd& c) {
   const float a[3] = {c.angles.x, c.angles.y, c.angles.z};
   for (int i = 0; i < 3; i++) p.cmd_angles[i] = short_angle(a[i]);
   return true;
+}
+
+void spectate_chase(Q2Server& s, int slot) {
+  if (slot >= 0 && slot < sh::kMaxClients && s.clients[slot].spectator) start_chase(s, slot);
 }
 
 void spectate_stop(Q2Server& s, int slot) {
@@ -264,7 +271,7 @@ void spectate_stats(const Q2Server& s, int slot, int16_t* stats) {
     stats[13] = layouts;
     stats[16] = static_cast<int16_t>(kQ2PlayerSkins + p.chase);
   }
-  stats[17] = 1;
+  stats[ctf_on(s) ? 31 : 17] = 1;  // where the bar's own program looks for it
 }
 
 }  // namespace shooters_edge::server

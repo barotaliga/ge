@@ -328,18 +328,23 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
     if (weapon == kSqByCrush) p.crush_spared_at = s.level_time;
     return;
   }
+  // Capture the flag: a mate's blow pushes and wears the armour (not with `dmflags` 262144), no
+  // more.
+  const bool mates = !past_invulnerable && attacker != target && ctf_mates(s, attacker, target);
   // What he sees of it: its points and push kick the view toward where it came from.
-  gc::q2_view_blow(p.view, damage, along ? knockback : 0, dir * -1.0f);
+  if (!mates) gc::q2_view_blow(p.view, damage, along ? knockback : 0, dir * -1.0f);
   int saved = 0;
-  if (!no_armour) {
+  if (!no_armour && !(mates && fight_anyflag(s, 262144))) {
     if (along) saved += fight_power_save(s, target, dir, damage);
     const int armour = sq_armour_save(p.body, damage - saved, energy);
     saved += armour;
     if (armour > 0) mark_hit(s, p, 2, armour);
   }
+  if (mates) return;
   if (damage - saved > 0) mark_hit(s, p, 1, damage - saved);
   fight_dealt(s, attacker, target + 1, damage);
   stats_blow(s, attacker, target, weapon, damage);
+  ctf_struck(s, attacker, target);
   p.health -= float(damage - saved);
   if (p.health <= 0) {
     p.health = std::max(p.health, -999.0f);

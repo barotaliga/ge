@@ -58,6 +58,22 @@ bool in_match(const Q2Match& m) { return !m.on || m.lobby.phase == gs::LobbyPhas
 
 size_t team_index(gs::Team t) { return t == gs::Team::blue ? 1 : 0; }
 
+// Capture the flag: the rules' sides are the lobby's teams.
+bool flags_played(const Q2Match& m) {
+  const sv::Q2Server* game = sv::q2_of(*m.rules);
+  return game != nullptr && sv::ctf_on(*game);
+}
+gs::Team team_of_side(sv::CtfSide side) {
+  return side == sv::CtfSide::red    ? gs::Team::red
+         : side == sv::CtfSide::blue ? gs::Team::blue
+                                     : gs::Team::none;
+}
+sv::CtfSide side_of_team(gs::Team team) {
+  return team == gs::Team::red    ? sv::CtfSide::red
+         : team == gs::Team::blue ? sv::CtfSide::blue
+                                  : sv::CtfSide::none;
+}
+
 gs::Team seat_team(const Q2Match& m, int i) {
   const gs::LobbySeat& s = m.lobby.seats[static_cast<size_t>(i)];
   return s.used ? s.team : gs::Team::none;
@@ -173,6 +189,7 @@ gs::MatchScore score_turn(Q2Match& m, int64_t& deaths) {
   std::vector<gs::ScoredPlayer> players;
   sv::Q2Server* game = sv::q2_of(*m.rules);
   if (game == nullptr) return {};
+  const bool flags = m.teams_on && sv::ctf_on(*game);  // the captures decide, not the frags
   for (int i = 0; i < kSlots && i < sh::kMaxClients && i < gs::kLobbySeats; i++) {
     const auto k = static_cast<size_t>(i);
     if (!m.lobby.seats[k].used) continue;
@@ -185,16 +202,24 @@ gs::MatchScore score_turn(Q2Match& m, int64_t& deaths) {
     m.frags_seen[k] = static_cast<int64_t>(p.frags);
     const gs::Team team = m.lobby.seats[k].team;
     players.push_back({m.teams_on ? gs::team_name(team) : m.lobby.seats[k].name,
-                       static_cast<int64_t>(p.frags), true});
+                       flags ? 0 : static_cast<int64_t>(p.frags), true});
   }
-  if (m.teams_on)  // the teams' frags of those who left still count
+  if (m.teams_on)  // the captures, or the frags of those who left: they still count
     for (const gs::Team team : {gs::Team::red, gs::Team::blue})
-      players.push_back({gs::team_name(team), m.team_left[team_index(team)], false});
+      players.push_back(
+          {gs::team_name(team),
+           flags ? int64_t{game->ctf.captures[team_index(team)]} : m.team_left[team_index(team)],
+           false});
   return gs::match_score(players, m.teams_on);
 }
 
-// Each team's score: its players' frags, those who left included.
+// Each team's score: its captures where flags are played for, else its players' frags, those who
+// left included.
 std::array<int64_t, 2> team_scores(const Q2Match& m) {
+  if (flags_played(m)) {
+    const auto& c = sv::q2_of(*m.rules)->ctf.captures;
+    return {int64_t{c[team_index(gs::Team::red)]}, int64_t{c[team_index(gs::Team::blue)]}};
+  }
   std::array<int64_t, 2> out = m.team_left;
   for (int i = 0; i < kSlots && i < gs::kLobbySeats; i++)
     if (const gs::Team team = seat_team(m, i); team != gs::Team::none)
@@ -253,13 +278,35 @@ bool keep_stats(Q2Match& m) {
   return true;
 }
 
+// Capture the flag: each seat's team follows its player's side, and the player the team the lobby
+// gave him (a shuffle, a captain's pick), whichever moved last.
+void sides_turn(Q2Match& m) {
+  sv::Q2Server& game = *sv::q2_of(*m.rules);
+  for (int i = 0; i < kSlots && i < sh::kMaxClients && i < gs::kLobbySeats; i++) {
+    const auto k = static_cast<size_t>(i);
+    gs::LobbySeat& seat = m.lobby.seats[k];
+    const sv::CtfSide side = sv::ctf_side(game, i);
+    if (seat.used && side == m.sides_seen[k] && seat.team != gs::Team::none &&
+        seat.team != team_of_side(side))
+      sv::ctf_join(game, i, side_of_team(seat.team));
+    m.sides_seen[k] = sv::ctf_side(game, i);
+    if (seat.used) seat.team = team_of_side(m.sides_seen[k]);
+  }
+}
+
 // The teams as the server's settings and the dmflags say: on or off, names, sizes, looks worn.
 void teams_turn(Q2Match& m) {
   const auto flags = static_cast<int64_t>(number(m, "dmflags"));
-  m.teams_on = m.on && (flags & (64 | 128)) != 0;
+  const bool for_flags = m.on && flags_played(m);
+  m.teams_on = for_flags || (m.on && (flags & (64 | 128)) != 0);
   m.lobby.settings.teams = m.teams_on;
   gs::TeamsSettings& ts = m.teams.settings;
-  for (size_t i = 0; i < 2; i++) {  // a setting changed wins over a captain's name
+  if (for_flags) {  // the sides' own names; the settings' come back with another game
+    for (const sv::CtfSide side : sv::kCtfSides)
+      ts.names[team_index(team_of_side(side))] = sv::ctf_name(side);
+    m.team_names_set.fill({});
+  }
+  for (size_t i = 0; i < 2 && !for_flags; i++) {  // a setting changed wins over a captain's name
     const std::string set = text(m, i == 0 ? "g_team_a_name" : "g_team_b_name").substr(0, 15);
     if (set != m.team_names_set[i]) {
       m.team_names_set[i] = set;
@@ -270,8 +317,10 @@ void teams_turn(Q2Match& m) {
   ts.allow_pick = number(m, "g_tdm_allow_pick") != 0;
   ts.names_locked = number(m, "g_locked_names") != 0;
   if (!m.teams_on) return;
+  if (for_flags) sides_turn(m);
   gs::teams_tick(m.teams, m.lobby);
   say_book(m, m.teams.said, m.teams.to);
+  if (for_flags) return;  // a side wears its own colour
   const std::string skins[2] = {text(m, "g_team_a_skin"), text(m, "g_team_b_skin")};
   for (int i = 0; i < kSlots && i < sh::kMaxClients; i++) {
     const gs::Team team = seat_team(m, i);
@@ -299,6 +348,7 @@ void team_moves(Q2Match& m) {
     m.held_out &= ~bit;
     if (game != nullptr) sv::spectate_hold(*game, mv.slot, false);
     m.rules->user_info(mv.slot, "spectator", "0");
+    if (flags_played(m)) sv::ctf_join(*game, mv.slot, side_of_team(mv.team));
   }
   m.teams.moves.clear();
 }
@@ -550,6 +600,9 @@ bool hook(void* ctx, int slot, const std::string& line) {
         return true;
       }
     }
+    // A side is picked from the rules, which start him at its base: never the lobby's word.
+    if (flags_played(m) && (line == "team" || line.starts_with("team ")))
+      return m.prior != nullptr && m.prior(m.prior_ctx, slot, line);
     if (m.teams_on && c.stage == Q2Slot::active) {
       const gs::TeamsCaller tc{slot, gs::referee_is(m.referee, slot), &all};
       if (gs::teams_command(m.teams, m.lobby, tc, line, rules_time(m))) {
@@ -662,7 +715,9 @@ void make_report(Q2Match& m, const std::string& map) {
   ge::net::MatchReport r = stats_report(m, m.last_stats, m.last_names, &slots);
   if (r.players.empty()) return;
   const int seated = static_cast<int>(r.players.size());
-  r.mode = m.teams_on ? (seated <= 4 ? "2on2" : "4on4") : (seated <= 2 ? "1on1" : "ffa");
+  r.mode = flags_played(m) ? "ctf"
+           : m.teams_on    ? (seated <= 4 ? "2on2" : "4on4")
+                           : (seated <= 2 ? "1on1" : "ffa");
   r.map = map;
   const double played = (*m.rules)->sv.time;
   r.duration_ms = static_cast<int64_t>(ge::core::num::round(played * 1000));
@@ -690,6 +745,7 @@ void make_report(Q2Match& m, const std::string& map) {
   ge::net::report_sort_players(r);  // the best first, the rivals following their places
   // How it ended: a limit reached, else a side gone, else broken off.
   const double fraglimit = number(m, "fraglimit"), timelimit = number(m, "timelimit");
+  const bool limit_captured = flags_played(m) && sv::ctf_limit(*sv::q2_of(*m.rules));
   int sides = 0;
   if (m.teams_on) {
     for (const ge::net::ReportTeam& t : r.teams)
@@ -703,7 +759,7 @@ void make_report(Q2Match& m, const std::string& map) {
   }
   r.ended = ge::net::MatchEnd::broken;
   if ((fraglimit > 0 && double(most) >= fraglimit) ||
-      (timelimit > 0 && played >= timelimit * 60 - 0.5))
+      (timelimit > 0 && played >= timelimit * 60 - 0.5) || limit_captured)
     r.ended = ge::net::MatchEnd::limit;
   else if (sides < 2)
     r.ended = ge::net::MatchEnd::forfeit;

@@ -124,7 +124,8 @@ void say(Q2Server& s, int slot, std::string text, bool team) {
   if (text.empty()) return;
   // A text that starts with a double quote loses its first and its last character.
   if (text.front() == '"') text = text.size() >= 2 ? text.substr(1, text.size() - 2) : "";
-  const bool teams = fight_anyflag(s, 64) || fight_anyflag(s, 128) || s.clients[slot].spectator;
+  const bool teams =
+      fight_anyflag(s, 64) || fight_anyflag(s, 128) || ctf_on(s) || s.clients[slot].spectator;
   team = team && teams;
   if (!flood_ok(s, slot)) return;
   if (s.match_log.on)
@@ -706,6 +707,10 @@ bool commands_refuse_item(Q2Server& s, int slot, bool use, const std::string& na
   const bool able =
       use ? kind == SqKind::weapon || kind == SqKind::powerup || kind == SqKind::power_armour
           : fight_droppable(s, row);
+  if (!use && ctf_flag_item(row)) {
+    fight_print(s, slot, "The flag stays with you until you score or fall.\n");
+    return true;
+  }
   if (!able) {
     fight_print(s, slot, use ? "Item is not usable.\n" : "Item is not dropable.\n");
     return true;
@@ -738,6 +743,8 @@ bool commands_run(Q2Server& s, int slot, const std::string& line) {
     players(s, slot);
   } else if (s.intermission_at > 0) {
     // the rest wait for the next level, the unknown word's chat too
+  } else if (ctf_command(s, slot, cmd, rest)) {
+    // a side's word (q2_ctf.hpp)
   } else if (cmd == "give") {
     if (cheats_allowed(s, slot) && !rest.empty()) give(s, slot, w, rest);
   } else if (cmd == "god") {

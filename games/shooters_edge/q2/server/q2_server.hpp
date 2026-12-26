@@ -82,6 +82,7 @@
 #include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_ctf.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
@@ -517,6 +518,7 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   int said_next = 0;
   double quiet_until = 0;
   double load_asked_at = -1;  // single player's death: when a button asked for the load menu
+  Q2CtfSeat ctf;              // capture the flag's (q2_ctf.hpp)
 };
 
 // A shot in flight (a bolt, a grenade, a rocket, the BFG's ball), moved each rules frame.
@@ -748,6 +750,7 @@ struct Q2Server : RulesCommon {
   int tag_holder = -1, tag_kills = 0;
   double tag_move_at = 0;
   bool tag_moved = false;
+  Q2Ctf ctf;  // capture the flag (q2_ctf.hpp)
   Q2Body bodies[kQ2Bodies];
   Q2Gib gibs[kQ2Gibs];
   int next_gib = 0;                   // the gib slot the next piece takes

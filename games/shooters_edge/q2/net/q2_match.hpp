@@ -94,7 +94,8 @@ struct Q2Match {  // NOLINT(clang-analyzer-optin.performance.Padding): one a ser
   ge::server::Coaches coaches;
   const ge::server::VoteBook* votes = nullptr;  // the players' votes (no coach election beside one)
   ge::server::Referee referee;
-  bool teams_on = false;                         // a team match (`dmflags` 64 or 128)
+  bool teams_on = false;  // a team match (`dmflags` 64 or 128, or capture the flag)
+  std::array<sv::CtfSide, 32> sides_seen{};      // capture the flag: the rules' sides last read
   std::array<std::string, 2> team_names_set;     // the settings' names last read
   std::array<int8_t, 32> joining{};              // the team an invite or a pick seats a slot on
   std::array<int64_t, 32> frags_seen{};          // a seat's frags at the last frame
