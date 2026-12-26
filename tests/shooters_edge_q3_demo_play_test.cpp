@@ -356,28 +356,28 @@ TEST(a_far_falls_cry_holds_back_a_cry_of_pain_right_after) {
 
 TEST(a_blow_and_a_far_fall_are_told_to_the_view_and_v_jolt_takes_their_kicks_place) {
   // 100 ms apart from 9000: falling at 9000, down at 9100, struck from his right at 9200, slime
-  // (both bytes 255: no way) at 9300.
+  // (both bytes 255: no way) at 9400.
   const auto play = [](double strength, std::vector<float>& eyes, std::vector<float>& rolls) {
     cl::set_view_jolt_strength(strength);
     cl::Demo d;
     std::string error;
-    CHECK(cl::open_demo(commanded(std::vector<std::vector<std::string>>(4),
+    CHECK(cl::open_demo(commanded(std::vector<std::vector<std::string>>(5),
                                   [](cn::Q3PlayerState& me, size_t k) {
                                     me.ground_entity = k == 0 ? gc::kQ3EntityNone : 1022;
                                     me.velocity[2] = k == 0 ? -700.0f : 0.0f;
                                     if (k == 1)
                                       me.events[0] = gc::kQ3EvFallFar, me.event_sequence = 1;
                                     if (k < 2) return;
-                                    me.damage_event = int(k) - 1;
+                                    me.damage_event = k < 4 ? 1 : 2;
                                     me.damage_count = 40;
                                     // The way to the source: his right, -y as he looks along +x.
                                     if (k == 2)
                                       gc::q3_blow_bytes({0, 100, 0}, me.damage_yaw,
                                                         me.damage_pitch);
-                                    if (k == 3) me.damage_yaw = me.damage_pitch = 255;
+                                    if (k == 4) me.damage_yaw = me.damage_pitch = 255;
                                   }),
                         d, error));
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 5; k++) {
       CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
       eyes.push_back(d.state.eye.z);
       rolls.push_back(d.state.kick.z);
@@ -394,9 +394,9 @@ TEST(a_blow_and_a_far_fall_are_told_to_the_view_and_v_jolt_takes_their_kicks_pla
     CHECK(k->last[1].kind == cl::HeadKnock::Kind::blow && k->last[1].amount == 40);
     CHECK(k->last[1].way.y > 0.99f);  // it went to his left
   }
-  CHECK(eyes[2] < held_eyes[2] && held_eyes[2] == held_eyes[0]);      // its own dip, and none
-  CHECK(std::fabs(rolls[2]) + std::fabs(rolls[3]) > 1);               // its own kick...
-  CHECK(std::fabs(held_rolls[2]) + std::fabs(held_rolls[3]) < 0.5f);  // ...and none
+  CHECK(eyes[2] < held_eyes[2] && held_eyes[2] == held_eyes[0]);  // its own dip, and none
+  CHECK(std::fabs(rolls[3]) > 1);                                 // its own kick...
+  CHECK(std::fabs(held_rolls[3]) < 0.5f);                         // ...and none
 }
 
 TEST(a_crouch_glides_the_eye_and_a_step_run_ahead_glides_it_up) {

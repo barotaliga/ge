@@ -15,6 +15,6 @@ Left:
 - **Return to Castle Wolfenstein's own part**, in a session of its licence: its blows and landings told
   through `DemoState::knocks`, its own kick and dip left out while `view_jolt_strength()` is over 0.
   Its blasts are felt already.
-- **The strength** was judged on films; the owner has the last word on it.
+- **The strength** was judged on films (`se-stage --stand=1 --keep=`); the owner has the last word on it.
 - **Blood on the lens** is not built: it is a picture over the view, not a motion of it, and waits to be
   asked for.

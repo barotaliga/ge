@@ -59,7 +59,8 @@ struct Q2OwnShare {
 // The next frame. The blow or the landing it tells goes to `knocks`.
 Q2OwnShare step_q2_own_kick(Q2OwnKick& k, const Q2SentView& now, HeadKnocks& knocks);
 
-// The one kept in `slot` (Listen::own_kick, Demo::q2_own_kick), made on first use.
+// The one kept in `slot` (Listen::own_kick, Demo::q2_own_kick), made on first use; a slot shared
+// with a copy of its holder gets its own.
 Q2OwnKick& q2_own_kick_in(std::shared_ptr<void>& slot);
 
 }  // namespace shooters_edge::client

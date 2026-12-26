@@ -86,6 +86,33 @@ Seen struck(const cl::DemoBlow& blow, double scale) {
 
 }  // namespace
 
+TEST(a_third_generation_game_s_view_feels_blasts_blows_and_landings) {
+  // Its state lists no player where the eye is: the view is the reader's own.
+  const auto most = [](int health, bool blast) {
+    cl::DemoEyes e;
+    e.jolt.scale = 1;
+    cl::DemoState s = standing(0, 1);
+    s.format = cl::DemoFormat::q3;
+    s.players[0].present = false;
+    s.stats[cl::kStatHealth] = health;
+    double turned = 0;
+    for (int i = 0; i < 72; i++) {
+      s.time = i / 72.0;
+      s.frames = i + 1;
+      if (i == 5 && blast)
+        cl::blast_on(e.jolt, cl::engine_point(s.eye), cl::BlastFeel::common);
+      if (i == 5 && !blast) cl::knock_blow(s.knocks, {0, 1, 0}, 40);  // from his right
+      const ge::render::FrameView v = cl::demo_eyes_view(s, s, e, cam::classic_first_person(0.025),
+                                                         nullptr, {}, 1.5, s.time, s.time);
+      if (std::fabs(v.roll) > std::fabs(turned)) turned = v.roll;
+    }
+    return turned;
+  };
+  CHECK_MSG(most(100, false) < -1 * kDeg, std::to_string(most(100, false) / kDeg));
+  CHECK(std::fabs(most(100, true)) > 0.3 * kDeg);
+  CHECK(most(0, false) == 0 && most(0, true) == 0);  // dead: still
+}
+
 TEST(a_blast_is_felt_by_how_near_it_is_and_by_its_kind) {
   const double near = blast_turn(80, cl::BlastFeel::common),
                mid = blast_turn(240, cl::BlastFeel::common);
@@ -195,6 +222,14 @@ Walk walk(sh::Vec3f velocity, bool struck) {
 }
 
 }  // namespace
+
+TEST(a_recording_copied_to_read_ahead_leaves_the_first_its_own_blow) {
+  std::shared_ptr<void> slot;
+  cl::q2_own_kick_in(slot).pitch = 3;
+  std::shared_ptr<void> ahead = slot;
+  cl::q2_own_kick_in(ahead).pitch = 7;
+  CHECK(cl::q2_own_kick_in(slot).pitch == 3 && cl::q2_own_kick_in(ahead).pitch == 7);
+}
 
 TEST(quake_ii_s_own_kick_and_dip_are_found_in_its_view_and_nothing_else_is) {
   for (const sh::Vec3f velocity :

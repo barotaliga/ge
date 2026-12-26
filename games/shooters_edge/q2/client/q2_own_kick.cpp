@@ -81,7 +81,11 @@ Q2OwnShare step_q2_own_kick(Q2OwnKick& k, const Q2SentView& now, HeadKnocks& kno
 }
 
 Q2OwnKick& q2_own_kick_in(std::shared_ptr<void>& slot) {
-  if (!slot) slot = std::make_shared<Q2OwnKick>();
+  // A recording copied to read ahead of the picture goes on by itself from here.
+  if (!slot)
+    slot = std::make_shared<Q2OwnKick>();
+  else if (slot.use_count() > 1)
+    slot = std::make_shared<Q2OwnKick>(*static_cast<const Q2OwnKick*>(slot.get()));
   return *static_cast<Q2OwnKick*>(slot.get());
 }
 

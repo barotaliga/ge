@@ -95,6 +95,7 @@ struct DemoEyes {
   ViewJolt jolt{};                  // v_jolt; its strength the window's (`view`), else the
                                     // caller's (a video's); kept across a cut
   ge::camera::Vec3 jolt_at{};       // his feet at the last look, m: a jump of them is a teleport
+  double jolt_clock = -1;           // `clock`, for eyes no player of the list holds
   OwnBreath breathing{};            // the breathing head's state (v_breath)
   OwnBodyCut body{};                // his own body as the last look saw it (v_body; off: not seen)
 };

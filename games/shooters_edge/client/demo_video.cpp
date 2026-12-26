@@ -697,6 +697,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   DemoEyes eyes;
   eyes.behind = o.behind;
   eyes.jolt.scale = o.jolt;
+  set_view_jolt_strength(o.jolt);  // what the readers leave out of the game's own view for it
   const ge::camera::FirstPersonRow classic_row =
       ge::camera::classic_first_person(ge::brush::kUnitM);
   for (int64_t k = 0;; k++) {
