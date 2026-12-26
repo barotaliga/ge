@@ -19,6 +19,7 @@
 //
 // ge:summary The grapple's cable drawn as links in every game: taken from the server, kept, placed
 // ge:keywords grapple cable hook hook-cable te_grapple_cable take_hook_cable draw_hook_cables
+// ge:keywords lay_own_cable_again
 // ge:keywords cr_grapple segment links chain muzzle
 // ge:skill shooter render
 // ge:test tests/shooters_edge_hook_cable_test.cpp
@@ -32,6 +33,7 @@
 namespace shooters_edge::client {
 
 struct FxState;
+struct Placed;
 struct FxFrame;
 struct Effect;
 
@@ -65,5 +67,10 @@ const HookCable* own_hook_cable(const FxState& s, const ge::shooter::Vec3f& me_a
 // origin as drawn and `me_entity` his number (0: no player's view).
 void draw_hook_cables(FxState& s, int segment, const ge::shooter::Vec3f& me_at, int me_entity,
                       double t, FxFrame& out);
+
+// His own cable of this frame, laid from where his gun was a frame ago, laid again from where
+// `gun_end` is now: `models` is the list draw_hook_cables added it to. The hand is stepped after
+// the effects (hand_fx), and a gun that swings would leave its cable beside it.
+void lay_own_cable_again(FxState& s, std::vector<Placed>& models);
 
 }  // namespace shooters_edge::client

@@ -19,6 +19,7 @@
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/classic/content/struck.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -281,6 +282,7 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   fx.hand_tip_drawn = s.own_shots.has_muzzle;
   fx.hand_tip = s.own_shots.muzzle;
   s.gun_end = {s.own_shots.has_muzzle, s.own_shots.muzzle, s.own_shots.has_muzzle};
+  lay_own_cable_again(s, fx.models);  // from this frame's gun, however far it swung since the last
   barrel_wisp(s, hand.drawn && hand.lowered < 1, hand.flashing, hand.muzzle_at, t, fx);
   held_cases(s, f, hand, t, fx);
   if (heard != nullptr) hear_fx(fx, *heard, most);

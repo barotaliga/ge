@@ -57,6 +57,28 @@ void follow_hook(const FxState& s, HookCable& c, int me_entity, double t) {
   if (c.followed && nearest >= kMaybeHook) c.until = t - 1;
 }
 
+// One cable's links from the gun (or the hand) at `from` to its hook at `to`.
+void lay_links(const FxState& s, int segment, sh::Vec3f from, sh::Vec3f to, ge::core::Rng& roll,
+               int& entity, std::vector<Placed>& into) {
+  const bool ours = s.on.own_things;
+  if (const float long_u = sh::length(to - from); ours && long_u > kOwnRing + 1)
+    to = to - (to - from) * (kOwnRing / long_u);
+  // Ours has one length: with the hook at the gun's mouth a piece would stand out past them.
+  if (ours && sh::length(to - from) < static_cast<float>(kChainStep)) return;
+  if (const float long_u = sh::length(to - from); long_u > kHalfLink) {
+    // The first link's near end at the gun, not its middle, and the last one's at the hook.
+    const sh::Vec3f half = (to - from) * (kHalfLink / long_u);
+    from = from + half;
+    to = to + half;
+  }
+  Chain chain;
+  chain.modelindex = segment;
+  chain.fit = chain.no_shadow = true;
+  chain.still = ours;
+  chain.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
+  place_chain(from, to, chain, roll, entity, into);
+}
+
 }  // namespace
 
 const HookCable* own_hook_cable(const FxState& s, const sh::Vec3f& me_at, int me_entity, double t) {
@@ -88,6 +110,7 @@ bool take_hook_cable(FxState& s, const Effect& e, double t) {
 
 void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_entity, double t,
                       FxFrame& out) {
+  s.own_laid = {};
   if (s.hook_cables.empty()) return;
   ge::core::Rng roll = ge::core::make_rng(s.seed++);
   int entity = kCableEntities;
@@ -101,26 +124,29 @@ void draw_hook_cables(FxState& s, int segment, const sh::Vec3f& me_at, int me_en
       c.placed = true;
     }
     sh::Vec3f from = mine ? me_at + c.offset : c.from;
-    sh::Vec3f to = c.to;
-    const bool at_gun = mine && s.gun_end.drawn;
-    if (at_gun) from = s.gun_end.at;
-    if (const float long_u = sh::length(to - from); ours && long_u > kOwnRing + 1)
-      to = to - (to - from) * (kOwnRing / long_u);
-    // Ours has one length: with the hook at the gun's mouth a piece would stand out past them.
-    if (ours && sh::length(to - from) < static_cast<float>(kChainStep)) continue;
-    if (const float long_u = sh::length(to - from); long_u > kHalfLink) {
-      // The first link's near end at the gun, not its middle, and the last one's at the hook.
-      const sh::Vec3f half = (to - from) * (kHalfLink / long_u);
-      from = from + half;
-      to = to + half;
-    }
-    Chain chain;
-    chain.modelindex = segment;
-    chain.fit = chain.no_shadow = true;
-    chain.still = ours;
-    chain.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
-    place_chain(from, to, chain, roll, entity, out.models);
+    if (mine && s.gun_end.drawn) from = s.gun_end.at;
+    FxState::OwnLaid laid{
+        .segment = segment, .to = c.to, .roll = roll, .entity = entity, .first = out.models.size()};
+    lay_links(s, segment, from, c.to, roll, entity, out.models);
+    laid.count = out.models.size() - laid.first;
+    if (mine) s.own_laid = laid;
   }
+}
+
+void lay_own_cable_again(FxState& s, std::vector<Placed>& models) {
+  FxState::OwnLaid laid = s.own_laid;
+  if (laid.count == 0 || !s.gun_end.drawn || laid.first + laid.count > models.size()) return;
+  std::vector<Placed> links;
+  lay_links(s, laid.segment, s.gun_end.at, laid.to, laid.roll, laid.entity, links);
+  const size_t both = std::min(links.size(), laid.count);
+  const auto at = models.begin() + static_cast<std::ptrdiff_t>(laid.first);
+  std::copy_n(links.begin(), both, at);
+  if (links.size() < laid.count)
+    models.erase(at + static_cast<std::ptrdiff_t>(both),
+                 at + static_cast<std::ptrdiff_t>(laid.count));
+  else
+    models.insert(models.end(), links.begin() + static_cast<std::ptrdiff_t>(both), links.end());
+  s.own_laid = {};
 }
 
 }  // namespace shooters_edge::client

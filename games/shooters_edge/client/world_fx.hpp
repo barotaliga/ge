@@ -495,6 +495,16 @@ struct FxState {
   // its first effect and dropped with the map's effects; a moved state takes it along.
   std::unique_ptr<void, GameFxFree> game_fx;
   std::vector<HookCable> hook_cables;  // the grapples' cables up (hook_cable.hpp)
+  // His own cable as laid this frame: its links are `count` of the frame's models from `first`,
+  // and what lays the same links again from another place (lay_own_cable_again).
+  struct OwnLaid {
+    int segment = 0;
+    ge::shooter::Vec3f to{};
+    ge::core::Rng roll{};
+    int entity = 0;
+    size_t first = 0, count = 0;
+  };
+  OwnLaid own_laid;
   // The hooks in the world on the last step, and the player whose view it is (0 none) and where he
   // is drawn: what the grapple in his hand goes by (held_hook.hpp).
   std::vector<HookSeen> hooks;

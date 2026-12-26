@@ -137,6 +137,35 @@ TEST(the_muzzle_a_frame_old_is_carried_with_the_eye) {
   CHECK(!s.gun_end.by_hand);
 }
 
+// The hand is stepped after the effects: his cable is laid again from where it holds the gun now,
+// the same links with nothing else moved.
+TEST(his_cable_is_laid_again_from_the_gun_as_it_is_now) {
+  for (const V gun : {V{40, 30, 0}, V{200, 0, 0}, V{0, -60, 0}}) {
+    cl::FxState now, late;  // the gun known in time, and a frame late
+    cl::FxFrame right, out;
+    out.models.resize(3);
+    for (cl::FxState* s : {&now, &late}) {
+      s->on.own_things = true;
+      CHECK(cl::take_hook_cable(*s, told(1, {10, 0, 0}, {400, 0, 0}, {10, 0, 0}), 1));
+    }
+    now.gun_end = {.drawn = true, .at = gun};
+    cl::draw_hook_cables(now, 77, {0, 0, 0}, 1, 1, right);
+    late.gun_end = {.drawn = true, .at = {40, 0, 0}};
+    cl::draw_hook_cables(late, 77, {0, 0, 0}, 1, 1, out);
+    out.models.emplace_back().modelindex = 5;  // his own figure, added since
+    late.gun_end.at = gun;
+    cl::lay_own_cable_again(late, out.models);
+    CHECK(out.models.size() == right.models.size() + 4);
+    std::erase_if(out.models, [](const cl::Placed& m) { return m.modelindex != 77; });
+    CHECK(out.models.size() == right.models.size());
+    for (size_t i = 0; i < right.models.size() && i < out.models.size(); ++i)
+      CHECK(ge::shooter::length(out.models[i].origin - right.models[i].origin) < 0.01f);
+    out.models.clear();
+    cl::lay_own_cable_again(late, out.models);  // once a frame
+    CHECK(out.models.empty());
+  }
+}
+
 // Ours is a chain (`cr_items se`): its links lie still, one step apart from the gun, and end at the
 // ring behind the hook.
 TEST(our_chain_lies_still_and_ends_at_the_hooks_ring) {
