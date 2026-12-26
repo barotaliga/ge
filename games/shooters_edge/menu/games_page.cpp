@@ -237,7 +237,8 @@ void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   classic_list_frame(pen, "games", "games", kTitle);
-  // The rows in the glyphs, the one playing in the sheet's second set, one remixed fainter in it.
+  // The rows in the set the game's menus write theirs in, the one playing in the other, one
+  // remixed fainter in that.
   const float x = kListLeft + 8;
   const auto chars = static_cast<size_t>((kListRight - x) / art.glyph_width);
   const int first = first_line(kClassicFits);
@@ -249,7 +250,7 @@ void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
         pen.at(kListLeft, y - (kClassicStep - 8) / 2, kListRight - kListLeft, kClassicStep);
     if (i == selected_) classic_cursor(pen, y, t);
     const std::string& text = g.text.size() > chars && !g.brief.empty() ? g.brief : g.text;
-    pen.text(fit_chars(glyph_safe(text), chars), x, y, g.playing || g.remixed,
+    pen.text(fit_chars(glyph_safe(text), chars), x, y, rows_alt(art) != (g.playing || g.remixed),
              g.remixed && !g.playing ? 0.7f : 1.0f);
   }
   if (const std::string range = range_words(first, kClassicFits); !range.empty())

@@ -308,7 +308,8 @@ const ClassicPages& q1_classic_pages() {
                                   .columns = columns,
                                   .question = &kQuitBox,
                                   .setup_still = setup_still,
-                                  .help_pages = q1_help_pages};
+                                  .help_pages = q1_help_pages,
+                                  .rows_alt = true};
   return pages;
 }
 

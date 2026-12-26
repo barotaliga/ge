@@ -273,6 +273,11 @@ struct ClassicPages {
   // How many help pictures `art` holds for HELP, which LEFT and RIGHT turn through; may be null
   // (HELP drawn as words).
   int (*help_pages)(const ClassicArt& art) = nullptr;
+  // The set of the glyph sheet the game's menus write their rows, values and lists in: true its
+  // second (codes + 128), white then kept for notices and the row that stands out; false its first.
+  bool rows_alt = false;
 };
+// `ClassicPages::rows_alt` of the game whose art this is (false with no game's pages).
+inline bool rows_alt(const ClassicArt& art) { return art.pages != nullptr && art.pages->rows_alt; }
 
 }  // namespace shooters_edge::menu
