@@ -7,12 +7,15 @@
 //
 // ge:summary A textured mesh rastered small on the CPU: a cut-out icon or a figure at its size
 // ge:keywords overview figure icon raster cut-out three-quarter draw_figure draw_icon live-map
-// ge:keywords turntable draw_turned smooth-shading player-page
+// ge:keywords turntable draw_turned smooth-shading player-page mesh-light ambient direct
+// ge:keywords texture-filter mip-chain trilinear item-picture
 // ge:skill map-design ui
-// ge:test tests/overview_plate_test.cpp
+// ge:test tests/overview_mesh_picture_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "ui/image.hpp"
@@ -40,6 +43,18 @@ ge::ui::Image draw_icon(const Mesh& m, int size, double azimuth_deg, double elev
 ge::ui::Image draw_figure(const Mesh& m, int size, double yaw_deg, double pitch_deg,
                           double elevation_deg, double px_per_unit);
 
+// A LIGHT THE CALLER SETS, in place of the picture's own key light and rim: a point's texel times
+// clamp(ambient + direct * max(0, n.l), 0, 1), n its smooth normal and l the way to the light.
+struct MeshLight {
+  // The space `to_light` is given in. `kPicture`: x to the right, y up and z out of the picture
+  // to the eye, so the light stands still while the mesh turns under it. `kMesh`: the mesh's own
+  // axes before the turn, so the light turns with it.
+  enum class Space : uint8_t { kPicture, kMesh };
+  float ambient = 0.5f, direct = 0.5f;
+  std::array<double, 3> to_light = {0, 0, 1};  // any length; all zero is no direct light
+  Space space = Space::kPicture;
+};
+
 // A FIGURE ON A TURNTABLE (a player page's figure): `m` turned to `yaw_deg` and seen from the south
 // from `elevation_deg` above, `px_per_unit` px a unit, its origin at (`origin_x`, `origin_y`) of
 // the picture (fractions of its width and height), shaded smoothly (each vertex's normal the mean
@@ -50,7 +65,12 @@ struct TurnView {
   double yaw_deg = 0, elevation_deg = 8, px_per_unit = 1;
   double origin_x = 0.5, origin_y = 0.5;
   int supersample = 2;
-  float bright = 1.3f;
+  float bright = 1.3f;             // of the picture's own light; `light` takes no part of it
+  std::optional<MeshLight> light;  // unset: the picture's own key light and rim
+  // The texture read for its size in the picture: averaged down where many texels fall in a pixel
+  // (a mip chain, linear in a level and between two), blended where a texel covers many. Off: the
+  // nearest texel, which shows as grain on a large texture drawn small.
+  bool filtered = false;
 };
 ge::ui::Image draw_turned(const Mesh& m, const TurnView& v);
 
