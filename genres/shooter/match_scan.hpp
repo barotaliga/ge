@@ -122,6 +122,7 @@ struct MatchKill {
   Launch launch = Launch::none;  // what it throws (none: no killer, or no launcher in hand)
   float distance = 0;            // killer to victim, units
   float rocket_flight = 0;       // the rocket's flight, units (0: none matched)
+  float killer_dead_s = 0;       // how long he had been dead himself (0: he lived)
   Vec3f killer_at, victim_at;
   bool shot = false;  // a missile or grenade was matched to the kill
   Vec3f shot_from, shot_to;
@@ -187,6 +188,7 @@ class MatchScan {
     std::array<int32_t, kMatchSlots> weapons{};
     std::array<Launch, kMatchSlots> launches{};
     std::array<double, kMatchSlots> jumped{};
+    std::array<float, kMatchSlots> dead_s{};
     Vec3f victim_at;
     bool airborne = false;
     int stack = 0, stack_armour = 0;
@@ -209,6 +211,7 @@ class MatchScan {
 
   std::array<std::vector<Past>, kMatchSlots> past_;
   std::array<bool, kMatchSlots> was_dead_{};
+  std::array<double, kMatchSlots> lived_{};  // when each was last seen alive
   std::array<int32_t, kMatchSlots> was_health_{};
   std::array<int32_t, kMatchSlots> alive_weapon_{}, alive_items_{}, alive_rockets_{};
   std::array<int32_t, kMatchSlots> was_frags_{};
