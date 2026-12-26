@@ -30,30 +30,57 @@
 
 namespace shooters_edge::client {
 
-inline constexpr float kLampGlow = 3.0f;          // what burns in it, painted dark, in whites
-inline constexpr const char* kLampSet = "lamps";  // content/models/lamps/
+// THREE WAYS (r_lamps, `LampMode`):
+//   none     no lamp is hung, and a light nothing shows shines no more: what it gave the walls is
+//            theirs to throw back, soft and without a shadow (brush/fittings.hpp's soften_unseen)
+//   every    a lamp at each such light, wherever the nearest ceiling or wall is
+//   likely   a lamp only where one would have been hung (brush/fittings.hpp's Hang::likely); a
+//            light with no such place is put out, one beside a real lamp is that lamp's soft light
+// THE GAME'S OWN TORCH (kGameTorch) hangs in place of ours where its files hold one: upright at its
+// light, as the maps set theirs.
+//
+inline constexpr float kLampGlow = 3.0f;  // what burns in it, painted dark, in whites
+// The game's own torch, in the files of the maps' first family.
+inline constexpr const char* kGameTorch = "progs/flame.mdl";
 inline constexpr size_t kLampKinds = 5;  // a ceiling's and a wall's, each warm or cold; a torch
 inline constexpr double kLampFarM = 6;   // from here the kind's far model, a fifth of its triangles
 inline constexpr double kLampMirrorM = 12;
 inline constexpr size_t kLampsDrawn = 64;  // the nearest; the figures keep their room
+
+// Each game's lamps are in its own style (content/models/<set>/): caged and rusted, a war factory's
+// cast steel, an arena's thorned iron and bronze, a 1940s bunker's enamel and field grey.
+inline constexpr const char* kLampSets[] = {"lamps", "lamps_foundry", "lamps_gothic",
+                                            "lamps_works"};
+// The set for a map of that version (`bsp_version`; world_living.hpp).
+const char* lamp_set_for(int32_t version);
 
 // Whether caged electric lamps are of `map`'s world: a base (its `worldtype` 2, or tubes and no
 // torch), not a castle or a rune temple, whose lights want fire. Every 38 map is one; a 46 map is
 // one unless most of its walls are of a castle's texture sets.
 bool suits_lamps(const ge::brush::Map& map);
 
+enum class LampMode : uint8_t { none, every, likely };
+LampMode lamp_mode(double r_lamps);
+
 // Finds where the lamps hang in `scene`'s map and moves its lights into them, in the map's copy and
 // in Scene::lights. Caged lamps where they suit the
 // map (`suits_lamps`), else wall torches, each with its fire (PointLight::fire). Before
 // sort_scene_lights.
-std::vector<ge::brush::LampFitting> hang_lamps(ge::brush::app::Scene& scene);
+std::vector<ge::brush::LampFitting> hang_lamps(ge::brush::app::Scene& scene,
+                                               LampMode mode = LampMode::every);
 
 // Which of the kinds a fitting is, 0..kLampKinds - 1 (in the order `lamp_kinds` lists them).
 size_t lamp_kind_of(const ge::brush::LampFitting& f);
 
-// The lamp of `f` as a thing to draw: `first` the kinds' first (WorldModels::lamp_kinds), the
-// far ones kLampKinds after the near.
-Placed placed_lamp(const ge::brush::LampFitting& f, size_t index, uint32_t first,
+// The model kinds that are hung: the first of ours (WorldModels::lamp_kinds) and the game's own
+// torch (WorldModels::game_torch; kNone: ours hangs).
+struct LampModels {
+  uint32_t first = ModelKind::kNone;
+  uint32_t torch = ModelKind::kNone;
+};
+
+// The lamp of `f` as a thing to draw, the far ones of ours kLampKinds after the near.
+Placed placed_lamp(const ge::brush::LampFitting& f, size_t index, const LampModels& models,
                    bool alias_pitch_up, bool far = false);
 
 // Whether a lamp at `at` (engine m) may be on the screen (`aspect` its width over its height), or
@@ -65,9 +92,10 @@ bool lamp_in_view(const ge::render::FrameView& view, double aspect, const double
 // the nearest kLampsDrawn, in `out`, each glass as bright as its light's style is now
 // (`styles`: BspDraw::light_styles); `drawn` itself where there are none.
 std::span<const Placed> with_lamps(const ge::brush::Map& map,
-                                   std::span<const ge::brush::LampFitting> lamps, uint32_t first,
-                                   bool alias_pitch_up, const ge::render::FrameView& view,
-                                   double aspect, std::span<const std::string> styles,
+                                   std::span<const ge::brush::LampFitting> lamps,
+                                   const LampModels& models, bool alias_pitch_up,
+                                   const ge::render::FrameView& view, double aspect,
+                                   std::span<const std::string> styles,
                                    std::span<const Placed> drawn, std::vector<Placed>& out);
 
 }  // namespace shooters_edge::client

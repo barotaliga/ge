@@ -324,7 +324,10 @@ inline ui::Rect figure_own(const OwnLookFrame& frame) {
           kFigure.h * l.scale};
 }
 
-inline std::shared_ptr<const void> load_own(const FindFile& find) { return load_q3_menu_art(find); }
+inline std::shared_ptr<const void> load_enhanced(const FindFile& find,
+                                                 const PictureUpgrade& upgrade) {
+  return load_q3_menu_art(find, upgrade);
+}
 
 std::string plain(std::string_view said);
 std::string column(std::string text, size_t n, bool ends = false);

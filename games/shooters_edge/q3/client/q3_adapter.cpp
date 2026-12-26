@@ -42,6 +42,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/loop_law.hpp"
+#include "shooters_edge/classic/picture_opener.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -120,9 +121,12 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   if (!sheet || !under || under->width <= 0 || under->height <= 0) return out;
   std::optional<ge::assets::Image> over = content::open_picture(files, "gfx/misc/console02.tga");
   if (over && (over->width <= 0 || over->height <= 0)) over.reset();
-  out.menu.console_glyphs.width = sheet->width;
-  out.menu.console_glyphs.height = sheet->height;
-  out.menu.console_glyphs.rgba = std::move(sheet->rgba);
+  if (ge::classic::picture_upgrade(out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
+                                              &out.menu.console_glyphs) == 0) {
+    out.menu.console_glyphs.width = sheet->width;
+    out.menu.console_glyphs.height = sheet->height;
+    out.menu.console_glyphs.rgba = std::move(sheet->rgba);
+  }
   out.menu.console_style = ge::gen3::console_style(ge::ui::hex(0xff0000));  // a red foot
   out.menu.console_glyph_width = ge::gen3::kConsoleGlyphWidth;
   auto layers = std::make_shared<ConsoleLayers>();

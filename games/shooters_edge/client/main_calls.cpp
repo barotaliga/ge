@@ -54,6 +54,7 @@
 #include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
+#include "shooters_edge/classic/picture_opener.hpp"
 #include "shooters_edge/classic/video_modes.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/cinematic.hpp"
@@ -639,6 +640,8 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
   auto& game_menu = r.early.game_menu;
   for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
   game_menu.set_art(std::move(pics.menu));
+  game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
+                                           : ge::classic::picture_upgrade(pics.cache));
   game_menu.wear(std::move(pics.menu_look));
   shooters_edge::menu::classic_console(game_menu.art(), con_look);
   classic_art = std::move(pics.hud);

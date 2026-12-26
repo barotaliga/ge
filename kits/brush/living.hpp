@@ -43,6 +43,9 @@ struct LivingInput {
   // The lamps that stand where the map's lightmap knew none (a torch hung for a light in the air,
   // brush/fittings.hpp), among `light`'s too: the wall round each was painted without it.
   std::vector<bake::Light> hung;
+  // The map's lights that were put out (brush/fittings.hpp's `lights_off`), not among `light`'s:
+  // the paint still holds what they gave.
+  std::vector<bake::Light> off;
 };
 
 struct LivingLight {
@@ -65,6 +68,13 @@ relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain 
 inline constexpr double kHungPoolM = 4.0;
 relight::MoodSample mood_with_hung(relight::MoodSample mood, const MapScene& world,
                                    const bake::Bvh& tree, std::span<const bake::Light> hung);
+
+// `mood` without what each of `off` gave the faces it sees, where `lit` are the lights that stay: a
+// face keeps the share of its paint that is theirs, or what is left once the others' light is
+// taken away, whichever is more (a strength read a little wrong never blacks out a lit wall).
+relight::MoodSample mood_without(relight::MoodSample mood, const MapScene& world,
+                                 const bake::Bvh& tree, std::span<const bake::Light> off,
+                                 std::span<const bake::Light> lit);
 
 // AN AIMED LIGHT CLOSE BEFORE WHAT IT POINTS AT. A map's maker aims a strong light at a wall a step
 // away to wash it, and the lightmap's coarse grain and its limit made a soft patch of it. Lit by

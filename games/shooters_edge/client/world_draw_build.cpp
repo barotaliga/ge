@@ -258,7 +258,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::set_bsp_trace(d, f.bsp, read.trace);          // r_raytrace's world, before the pipelines
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
     ba::Options first = look::world_options(in, {}, made);
-    first.living = living_wanted(in, f.scene.map, made);
+    first.living = living_wanted(in, made);
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(first, f.scene));
     ba::free_uploaded(f.scene);
@@ -316,6 +316,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
   load.lamps = f.lamp_set;
+  load.game_torch = f.scene.map.family < ge::brush::Family::v38;
   load.own_weapons = f.own_weapons;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)

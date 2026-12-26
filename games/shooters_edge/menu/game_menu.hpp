@@ -117,6 +117,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const std::string& attract() const { return attract_; }
   // The classic pictures (empty: the classic look is not offered).
   void set_art(ClassicArt art);
+  // Classic-enhance's copies for the game's own look (menu/own_look.hpp), whose pictures are read
+  // again with them; an empty one: the pack's own.
+  void set_upgrade(PictureUpgrade upgrade);
   // Another game's own look worn over this game's pages (classic remix's `cr_menu`), or taken off
   // (an empty one).
   void wear(WornLook look) { worn_ = std::move(look); }
@@ -282,6 +285,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ge::console::Console* con_ = nullptr;
   std::string look_ = "auto";
   ClassicArt art_;
+  void load_own_art();
+  const ge::vfs::SearchPath* own_files_ = nullptr;  // set_table's
+  PictureUpgrade upgrade_;
   std::shared_ptr<const void> own_art_;  // the game's own look's pictures; null: it has none
   WornLook worn_;                        // another game's look worn in its place
   // The look the pages are drawn in while `own()`, and its pictures (null: none).

@@ -44,7 +44,10 @@ inline constexpr float kTagLeft = 19, kTagRight = 13, kMetalStrip = 120, kTagSpa
 
 // Cuts every letter, both ends and the metal from `art`'s tags into `art->letters` (and from their
 // lit copies into `art->letters_lit`) when the tags are the measured ones; leaves them otherwise.
-void cut_plate_letters(ClassicArt* art);
+// `classic` holds the five tags as the pack has them, which say whose ink each pixel is (`art`
+// itself when its pictures are not enhanced copies).
+void cut_plate_letters(ClassicArt* art, const ClassicArt& classic);
+inline void cut_plate_letters(ClassicArt* art) { cut_plate_letters(art, *art); }
 
 // `text` on a tag: '[' + its letters' cells + ']'; each cell's left edge (classic px) into `xs`
 // when it is given, `text.size() + 2` of them (the left end first); the tag's width, 0 when a

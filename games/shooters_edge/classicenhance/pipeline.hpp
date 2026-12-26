@@ -87,8 +87,8 @@ bool stage_named(const std::string& name, Stage* out);
 inline constexpr int kTextureStageVersion = 6;
 inline constexpr int kSoundStageVersion = 1;
 // 2: each picture also enhanced (enhance_picture); 3: drawn by the grower; 4, 5: as the textures'
-// 5, 6.
-inline constexpr int kPictureStageVersion = 5;
+// 5, 6; 6: letters traced (letters.hpp).
+inline constexpr int kPictureStageVersion = 6;
 
 // What the pipeline reports while it works (progress.hpp's board reads it): a stage started
 // (with its item count), an item done, a stage finished, skipped or failed.

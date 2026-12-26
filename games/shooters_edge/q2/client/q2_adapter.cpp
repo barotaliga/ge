@@ -152,11 +152,15 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     out.menu.pictures.emplace("conback", picture("conback", std::move(back)));
   uint64_t print = 0xcbf29ce484222325ULL;
   int printed = 0;
+  shooters_edge::menu::ClassicArt plates;  // the printed ones as the pack has them
   for (size_t i = 0; i < std::size(kMenuPictures); i++) {
     const bool printing = i < kPrinted;
     ge::ui::Image pic = pcx_picture(files, kMenuPictures[i], 255, printing ? &print : nullptr);
     if (pic.empty()) continue;
-    if (printing) printed++;
+    if (printing) {
+      printed++;
+      plates.pictures.emplace(std::string(kMenuPictures[i]), pic);
+    }
     out.menu.pictures.emplace(std::string(kMenuPictures[i]),
                               picture(kMenuPictures[i], std::move(pic)));
   }
@@ -171,7 +175,7 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     out.menu.game = "q2";
     out.menu.screen = 240;
   }
-  shooters_edge::menu::cut_plate_letters(&out.menu);
+  shooters_edge::menu::cut_plate_letters(&out.menu, plates);
   return out;
 }
 

@@ -19,6 +19,7 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/menu/classic_art.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 
@@ -28,6 +29,7 @@ struct OwnScreenOpen {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's (null: none loaded)
   ge::console::Console* console = nullptr;                  // the player's
   std::string_view words;                                   // what `menu_own` was given
+  PictureUpgrade upgrade = {};                              // classic-enhance's copies
 };
 
 struct OwnScreen {

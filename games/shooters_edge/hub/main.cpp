@@ -2,7 +2,8 @@
 // protocol, its modes in the order its community ranks them, frags as the score, and the classic
 // status query, so `--browse-master` lists the classic servers already running
 // (engine/hub/browse.hpp), each live match's card its map's still under its board in the game's
-// own charset (hub/cards.hpp, hub/still.hpp; --content), and each demo's content pack names only
+// own charset (hub/cards.hpp, hub/still.hpp; --content), its pages in the game's own look
+// (hub/looks.hpp), and each demo's content pack names only
 // the files the demo draws from (client/demo_content.hpp), and a map played in the page its own
 // (client/play_content.hpp: the Play page). Built as `sehub` at the build's root by `ge_add_hub`;
 // `--help` lists its flags, and hub.cfg sets them (engine/hub/config.hpp; `make run:hub`). A
@@ -38,6 +39,7 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
 #include "shooters_edge/hub/relay_names.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -116,6 +118,17 @@ ge::hub::HubSpec spec() {
                  int(game.size()), game.data());
     return false;
   };
+  // Each game's own look on the pages (hub/looks.hpp). A game with no row wears none.
+  s.stills.skin = [](std::string_view content, std::string_view game, ge::hub::GameSkin& out) {
+    if (shooters_edge::hub::hub_look(game) == nullptr) return false;
+    std::string error;
+    if (shooters_edge::hub::hub_skin(content, game, out, error)) return true;
+    std::fprintf(stderr, "sehub: %.*s has the plain pages: %s; next: check --content=%.*s/%.*s\n",
+                 int(game.size()), game.data(), error.c_str(), int(content.size()), content.data(),
+                 int(game.size()), game.data());
+    return false;
+  };
+  s.stills.also_read = shooters_edge::hub::hub_also_reads;
 #if defined(SE_HUB_STILLS)
   s.stills.key = shooters_edge::hub::still_key;
   s.stills.render = [](std::string_view content, std::string_view game, std::string_view map,

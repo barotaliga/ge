@@ -256,31 +256,20 @@ TEST(a_flash_lights_the_smoke_it_sees) {
 }
 
 // The modern look lights every game's maps by their lamps unless the player says no; the classic
-// look and rays never do, and a version 47 map only when the player asks.
+// look and rays never do.
 TEST(the_modern_look_is_lit_by_its_lamps) {
   ge::classic::look::Picture picture;
-  ge::brush::Map map;
   using ge::classic::look::Look;
-  for (const int32_t version : {29, 38, 46}) {
-    map.version = version;
-    picture.living = -1;
-    CHECK(living_wanted(Look::modern, map, picture));
-    picture.living = 0;
-    CHECK(!living_wanted(Look::modern, map, picture));
-  }
-  map.version = 47;
   picture.living = -1;
-  CHECK(!living_wanted(Look::modern, map, picture));
-  // The same answer off the file's first bytes, before the map is read.
-  const std::vector<uint8_t> painted = {'I', 'B', 'S', 'P', 47, 0, 0, 0}, other = {29, 0, 0, 0};
-  CHECK(!living_wanted(Look::modern, painted, picture));
-  CHECK(living_wanted(Look::modern, other, picture));
+  CHECK(living_wanted(Look::modern, picture));
+  picture.living = 0;
+  CHECK(!living_wanted(Look::modern, picture));
   picture.living = 1;
-  CHECK(living_wanted(Look::modern, map, picture));
+  CHECK(living_wanted(Look::modern, picture));
   picture.raytrace = 1;
-  CHECK(!living_wanted(Look::modern, map, picture));
+  CHECK(!living_wanted(Look::modern, picture));
   picture.raytrace = 0;
-  CHECK(!living_wanted(Look::classic, map, picture));
+  CHECK(!living_wanted(Look::classic, picture));
 }
 
 // A map with no lamp to be lit by keeps its painted light: the work ends with none, and no error.
