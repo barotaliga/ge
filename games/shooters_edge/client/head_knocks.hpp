@@ -4,7 +4,8 @@
 // and drowning have no side), a landing at the speed the feet met the floor with.
 //
 // ge:summary The blows and landings a game tells its player's view, for v_jolt to move the head by
-// ge:keywords HeadKnocks HeadKnock knock_blow knock_landing head-knock view-jolt v_jolt blow landing
+// ge:keywords head-knocks knock_blow knock_landing head-knock view-jolt v_jolt blow landing
+// ge:keywords view_jolt_strength set_view_jolt_strength
 // ge:skill camera shooter
 // ge:test tests/shooters_edge_view_jolt_test.cpp
 #pragma once
@@ -48,6 +49,15 @@ inline void knock_blow(HeadKnocks& k, ge::shooter::Vec3f way, float points) {
 }
 inline void knock_landing(HeadKnocks& k, float fall_ups) {
   knock(k, {HeadKnock::Kind::landing, {}, fall_ups});
+}
+
+// The strength of the jolt on the player's own view now, for a game's code that has no view at
+// hand: v_jolt times v_motion as last applied, 0 in classic mode and before any view is set up.
+// Here, not in view_jolt.cpp, so a program that only joins servers links it with no view.
+inline double view_jolt_strength_now = 0;
+inline double view_jolt_strength() { return view_jolt_strength_now; }
+inline void set_view_jolt_strength(double strength) {
+  view_jolt_strength_now = strength > 0 ? strength : 0;
 }
 
 }  // namespace shooters_edge::client

@@ -2,13 +2,12 @@
 // tell it: a blast is felt by how near it is and by its kind; a blow tips a watched player's head
 // AWAY from where it came from, a fall's or slime's harm (from the middle of the map) not at all,
 // and at a strength of 0 the view is the game's own, bit for bit; dead or cut, all is still.
-// Quake II's own hit kick and landing dip are found in the view its server sends
-// (q2_own_kick.hpp): what is left once they are taken off is the view of the same walk with no
-// blow and no fall in it, and running, strafing and shooting alone are never taken for either.
+// Quake II's own kick, taken out of its view: tests/shooters_edge_q2_own_kick_test.cpp.
 //
-// ge:summary Tests: blasts, blows and landings on a game's view; Quake II's own kick taken off
-// ge:keywords test v_jolt view-jolt blast blow landing HeadKnocks q2-own-kick damage-kick
+// ge:summary Tests: blasts, blows and landings on a game's view
+// ge:keywords test v_jolt view-jolt blast blow landing head-knocks damage-kick
 // ge:skill shooter camera testing
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -18,10 +17,6 @@
 #include "shooters_edge/client/told_shots.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/view_jolt.hpp"
-#if SE_BUILT_Q2
-#include "shooters_edge/q2/client/q2_own_kick.hpp"
-#include "shooters_edge/q2/defs/q2_view.hpp"
-#endif
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
@@ -99,8 +94,7 @@ TEST(a_third_generation_game_s_view_feels_blasts_blows_and_landings) {
     for (int i = 0; i < 72; i++) {
       s.time = i / 72.0;
       s.frames = i + 1;
-      if (i == 5 && blast)
-        cl::blast_on(e.jolt, cl::engine_point(s.eye), cl::BlastFeel::common);
+      if (i == 5 && blast) cl::blast_on(e.jolt, cl::engine_point(s.eye), cl::BlastFeel::common);
       if (i == 5 && !blast) cl::knock_blow(s.knocks, {0, 1, 0}, 40);  // from his right
       const ge::render::FrameView v = cl::demo_eyes_view(s, s, e, cam::classic_first_person(0.025),
                                                          nullptr, {}, 1.5, s.time, s.time);
@@ -181,81 +175,3 @@ TEST(knocks_are_read_once_a_kick_turned_off_feels_no_blow_and_the_dead_are_still
   cl::knocks_on(j, k, 0);
   CHECK(turn(true) > 0.02);
 }
-
-#if SE_BUILT_Q2
-namespace {
-
-// Quake II's view of three seconds of running at `velocity`, a rules frame at a time; a blow of 40
-// from his right at frame 8 and a fall at frame 18 when `struck`.
-struct Walk {
-  std::vector<ge::classic::Q2View> views;
-  std::vector<cl::Q2OwnShare> own;
-  cl::HeadKnocks knocks;
-};
-Walk walk(sh::Vec3f velocity, bool struck) {
-  Walk w;
-  ge::classic::Q2ViewState st;
-  cl::Q2OwnKick k;
-  int stock = 100;
-  for (int i = 0; i < 30; i++) {
-    ge::classic::Q2ViewIn in;
-    in.velocity = velocity;
-    in.view_angles = {0, 90, 0};  // looking along +y: his right is +x
-    const bool blow = struck && i == 8, falling = struck && (i == 16 || i == 17),
-               land = struck && i == 18;
-    if (blow) ge::classic::q2_view_blow(st, 40, 60, {100, 0, 0}), stock -= 40;
-    if (falling) in.on_ground = false, in.velocity.z = -600;
-    if (land) ge::classic::q2_view_fall(st, 36);
-    in.health = static_cast<float>(stock);
-    w.views.push_back(ge::classic::step_q2_view(st, {}, in));
-    w.own.push_back(cl::step_q2_own_kick(k,
-                                         {.time = 5 + i * 0.1,
-                                          .kick = w.views.back().kick,
-                                          .view_angles = in.view_angles,
-                                          .velocity = in.velocity,
-                                          .on_ground = in.on_ground,
-                                          .hurt = blow,
-                                          .stock = stock},
-                                         w.knocks));
-  }
-  return w;
-}
-
-}  // namespace
-
-TEST(a_recording_copied_to_read_ahead_leaves_the_first_its_own_blow) {
-  std::shared_ptr<void> slot;
-  cl::q2_own_kick_in(slot).pitch = 3;
-  std::shared_ptr<void> ahead = slot;
-  cl::q2_own_kick_in(ahead).pitch = 7;
-  CHECK(cl::q2_own_kick_in(slot).pitch == 3 && cl::q2_own_kick_in(ahead).pitch == 7);
-}
-
-TEST(quake_ii_s_own_kick_and_dip_are_found_in_its_view_and_nothing_else_is) {
-  for (const sh::Vec3f velocity :
-       {sh::Vec3f{0, 0, 0}, sh::Vec3f{0, 300, 0}, sh::Vec3f{300, 0, 0}, sh::Vec3f{-200, 220, 0}}) {
-    const Walk calm = walk(velocity, false), hit = walk(velocity, true);
-    CHECK(calm.knocks.taken == 0);
-    for (const cl::Q2OwnShare& o : calm.own) CHECK(o.kick.x == 0 && o.kick.z == 0 && o.eye == 0);
-    if (hit.knocks.taken != 2) {
-      CHECK_MSG(false, std::to_string(hit.knocks.taken) + " knocks told");
-      continue;
-    }
-    const cl::HeadKnock &blow = hit.knocks.last[0], &land = hit.knocks.last[1];
-    CHECK(blow.kind == cl::HeadKnock::Kind::blow && blow.amount == 40);
-    CHECK_MSG(blow.way.x < 0 && std::fabs(blow.way.y) < 0.35f * std::fabs(blow.way.x),
-              std::to_string(blow.way.x) + " " + std::to_string(blow.way.y));  // to his left
-    CHECK(land.kind == cl::HeadKnock::Kind::landing && land.amount == 600);
-    double worst = 0, eye = 0;
-    for (size_t i = 0; i < hit.views.size(); i++) {
-      const sh::Vec3f left = hit.views[i].kick - hit.own[i].kick - calm.views[i].kick;
-      worst = std::max({worst, std::fabs(double(left.x)), std::fabs(double(left.z))});
-      eye = std::max(
-          eye, std::fabs(double(hit.views[i].offset.z - hit.own[i].eye - calm.views[i].offset.z)));
-    }
-    // The stride's own step in the frame of the blow or the landing goes with them: a degree.
-    CHECK_MSG(worst < 1.5, std::to_string(worst) + " degrees left");
-    CHECK_MSG(eye < 1.5, std::to_string(eye) + " units left");
-  }
-}
-#endif

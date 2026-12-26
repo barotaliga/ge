@@ -23,8 +23,6 @@ constexpr ge::camera::JoltBlast kCommonBlast{.reach_m = 12, .length_s = 0.8, .si
 constexpr ge::camera::JoltBlast kGreatBlast{.reach_m = 25, .length_s = 1.4, .size = 1.5};
 constexpr float kMiddleUnits = 4;  // how near the map's middle counts as it
 
-double strength_now = 0;
-
 }  // namespace
 
 void blast_on(ViewJolt& j, ge::core::Vec3 at, BlastFeel feel) {
@@ -73,8 +71,5 @@ bool blow_has_place(sh::Vec3f from, const sh::BrushModel* world) {
   return std::abs(off.x) > kMiddleUnits || std::abs(off.y) > kMiddleUnits ||
          std::abs(off.z) > kMiddleUnits;
 }
-
-double view_jolt_strength() { return strength_now; }
-void set_view_jolt_strength(double strength) { strength_now = std::max(strength, 0.0); }
 
 }  // namespace shooters_edge::client

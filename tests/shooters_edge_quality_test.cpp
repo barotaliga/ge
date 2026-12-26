@@ -192,8 +192,8 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
 }
 
 // The classic view has no breath, no jolt and no body of your own: classic mode holds v_breath,
-// v_jolt and v_body at 0 and refuses a change; classic mode off, the default is back, or the change the player asked
-// for while it was held.
+// v_jolt and v_body at 0 and refuses a change; classic mode off, the default is back, or the change
+// the player asked for while it was held.
 TEST(classic_mode_holds_the_breath_the_jolt_and_the_body_off) {
   Window w;
   CHECK(w.camera.breath == 1 && !w.camera.body);  // the modern default breathes

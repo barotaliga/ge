@@ -19,8 +19,8 @@
 //   (`ViewJolt::blows`).
 //
 // ge:summary v_jolt: a game's blasts, blows and hard landings handed to the jolt on its view
-// ge:keywords v_jolt view-jolt jolt_view HeadKnocks HeadKnock knock_blow knock_landing blast_on
-// ge:keywords view_jolt_strength screen-shake explosion-shake damage-kick landing-dip hit-feel
+// ge:keywords v_jolt view-jolt jolt_view head-knocks knock_blow knock_landing blast_on
+// ge:keywords screen-shake explosion-shake damage-kick landing-dip hit-feel
 // ge:skill camera shooter
 // ge:test tests/shooters_edge_view_jolt_test.cpp
 #pragma once
@@ -62,10 +62,5 @@ void jolt_view(ViewJolt& j, bool alive, bool cut, double dt, ge::camera::Pose& p
 // Whether a blow from `from` (map units) came from a place: harm by the world itself (a fall,
 // slime, drowning) is told as from the middle of the map, and has no side to tip the head to.
 bool blow_has_place(ge::shooter::Vec3f from, const ge::shooter::BrushModel* world);
-
-// The strength of the jolt on the player's own view now, for a game's code that has no view at
-// hand: v_jolt times v_motion as last applied, 0 in classic mode and before any view is set up.
-double view_jolt_strength();
-void set_view_jolt_strength(double strength);
 
 }  // namespace shooters_edge::client

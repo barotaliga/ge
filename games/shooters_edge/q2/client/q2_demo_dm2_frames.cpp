@@ -6,7 +6,7 @@
 // ge:keywords q2 dm2 frame playerinfo packetentities configstring baseline sound varint
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_q2_test.cpp
-#include "shooters_edge/client/view_jolt.hpp"
+#include "shooters_edge/client/head_knocks.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2_internal.hpp"
 #include "shooters_edge/q2/client/q2_own_kick.hpp"
 

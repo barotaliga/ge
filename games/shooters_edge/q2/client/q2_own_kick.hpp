@@ -16,9 +16,9 @@
 //
 // ge:summary Quake II's hit kick and landing dip told apart in the view its server sends
 // ge:keywords q2 kick-angles hit-kick damage-kick fall-kick landing-dip v_jolt view-jolt
-// ge:keywords step_q2_own_kick Q2OwnKick blow direction from-the-stream
+// ge:keywords step_q2_own_kick q2-own-kick blow direction from-the-stream
 // ge:skill classic shooter camera
-// ge:test tests/shooters_edge_view_jolt_test.cpp
+// ge:test tests/shooters_edge_q2_own_kick_test.cpp
 #pragma once
 
 #include <memory>
