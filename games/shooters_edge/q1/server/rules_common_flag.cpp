@@ -104,8 +104,8 @@ void hook_cable(A& q, int32_t p) {
   q.set_f(p, f_hook_told, q.time() + static_cast<float>(gc::kQ2HookCable_s));
   q.makevectors(q.v(p, q.L.f.v_angle));
   const gc::ShotAxes<Vec3> view{q.v_forward(), q.v_right(), q.v_up()};
-  const Vec3 hand = q.v(p, q.L.f.origin) +
-                    gc::q2_hook_cable_from(view, 1.0f, q.v(p, q.L.f.view_ofs).z);
+  const Vec3 hand =
+      q.v(p, q.L.f.origin) + gc::q2_hook_cable_from(view, 1.0f, q.v(p, q.L.f.view_ofs).z);
   const Vec3 hook = q.v(q.i(p, f_hook), q.L.f.origin);
   if (q.vlen(hook - hand) < gc::kQ2HookNear) return;
   q.trailparticles(p, q.particleeffectnum(name_at(q, gc::kQ2HookCable)), hand, hook);
@@ -212,8 +212,8 @@ void tech_hurries(A& q, int32_t p) {
 
 void flag_precache(A& q) {
   q.set_g(g_hooks, q.is(q.cvar_string(name_at(q, "sv_grapple")), "q2") ? 1.0f : 0.0f);
-  q.set_g(g_techs, q.deathmatch() != 0 && q.is(q.cvar_string(name_at(q, "sv_techs")), "q2") ? 1.0f
-                                                                                           : 0.0f);
+  q.set_g(g_techs,
+          q.deathmatch() != 0 && q.is(q.cvar_string(name_at(q, "sv_techs")), "q2") ? 1.0f : 0.0f);
   if (on(q.g(g_hooks))) {
     const gc::Q2HookFiles& f = gc::kQ2HookFiles;
     q.precache_model(name_at(q, f.hook));
@@ -240,8 +240,8 @@ void flag_before(A& q) {
   const int32_t me = q.self();
   if (hook_of(q, me) == gc::Q2Hook::none) return;
   if (gc::q2_hook_holds(hook_of(q, me))) {
-    const Vec3 to = q.v(q.i(me, f_hook), q.L.f.origin) -
-                    (q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs));
+    const Vec3 to =
+        q.v(q.i(me, f_hook), q.L.f.origin) - (q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs));
     const float off = q.vlen(to);
     const gc::Q2Hook was = hook_of(q, me), now = gc::q2_hook_drawn(was, off);
     if (now != was) {
@@ -276,8 +276,8 @@ bool flag_obituary(A& q, int32_t targ, int32_t attacker) {
   const int32_t how = q.i(targ, f_deathtype);
   if (!on(q.g(g_hooks)) || !q.is(how, gc::kQ2HookKills)) return false;
   say_all(q, kPrintMedium,
-          {q.i(targ, q.L.f.netname), q.s(s_space), how, q.s(s_space),
-           q.i(attacker, q.L.f.netname), name_at(q, gc::kQ2HookKillsTail), q.s(s_nl)});
+          {q.i(targ, q.L.f.netname), q.s(s_space), how, q.s(s_space), q.i(attacker, q.L.f.netname),
+           name_at(q, gc::kQ2HookKillsTail), q.s(s_nl)});
   return true;
 }
 
@@ -288,9 +288,7 @@ bool flag_soft_landing(A& q) {
 
 void flag_dies(A& q, int32_t p) {
   hook_away(q, p);
-  const auto fling = [&] {
-    return static_cast<float>(gc::kQ2TechFling) * (2 * q.random() - 1);
-  };
+  const auto fling = [&] { return static_cast<float>(gc::kQ2TechFling) * (2 * q.random() - 1); };
   if (tech_of(q, p) == gc::Q2Tech::none) return;
   const float x = fling(), y = fling();
   tech_lost(q, p, {x, y, gc::kQ2TechHop});

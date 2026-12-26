@@ -506,7 +506,8 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
 
 namespace {
 
-// The game whose grapple or techs a match has, `asked` by its setting: a mod's rules keep their own.
+// The game whose grapple or techs a match has, `asked` by its setting: a mod's rules keep their
+// own.
 std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
                                 std::string_view played) {
   const bool there = r.state.on && !r.state.flag_basedir.empty() && !r.mod_rules;
@@ -614,8 +615,7 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (const std::string_view worn = monsters_worn_over(r);
       !worn.empty() && !profiles::renames_monsters(r.played))
     lines.push_back("set sv_monsters \"" + std::string(worn) + "\"");
-  if (!r.grapple.empty())
-    lines.push_back("set sv_grapple \"" + std::string(r.grapple) + "\"");
+  if (!r.grapple.empty()) lines.push_back("set sv_grapple \"" + std::string(r.grapple) + "\"");
   if (!r.techs.empty()) lines.push_back("set sv_techs \"" + std::string(r.techs) + "\"");
   // Another game's sounds on rules without footsteps: theirs too, at each stride of a run.
   if ((r.heard == "q2" && r.played != "q2") ||

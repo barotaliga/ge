@@ -35,7 +35,8 @@ TEST(the_cable_starts_at_the_gun) {
 }
 
 TEST(each_tech_does_its_own_thing) {
-  CHECK(gc::q2_tech_does(Q2Tech::amplifier, 20) == 40 && gc::q2_tech_does(Q2Tech::shield, 20) == 20);
+  CHECK(gc::q2_tech_does(Q2Tech::amplifier, 20) == 40 &&
+        gc::q2_tech_does(Q2Tech::shield, 20) == 20);
   CHECK(gc::q2_tech_shields(Q2Tech::shield, 1) && !gc::q2_tech_shields(Q2Tech::accel, 1));
   CHECK(gc::q2_tech_pace(Q2Tech::accel) == 2 && gc::q2_tech_pace(Q2Tech::none) == 1);
 }

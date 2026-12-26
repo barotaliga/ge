@@ -131,7 +131,7 @@ bool ctf_banner_spawn(Q2Server& s, int i);
 
 // SCREENS.
 const char* tech_bar_program();  // the tech a player has, in any match with techs
-std::string ctf_bar_program();  // the bar's part of its own, after the rows every game shows
+std::string ctf_bar_program();   // the bar's part of its own, after the rows every game shows
 void ctf_bar_start(Q2Server& s);
 // The bar's own slots of player `slot`, over what every game fills.
 void ctf_stats(const Q2Server& s, int slot, int16_t* stats);

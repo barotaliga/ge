@@ -18,12 +18,12 @@
 
 namespace ge::classic {
 
-inline constexpr float kQ2HookSpeed = 650;       // units/s, the hook's flight and its owner's pull
-inline constexpr float kQ2HookNear = 64;         // units: he hangs, and the cable is not drawn
-inline constexpr int kQ2HookHurts = 10;          // points, to what can be hurt
-inline constexpr double kQ2HookSoft_s = 0.2;     // after letting go no fall hurts, this long
-inline constexpr double kQ2HookCable_s = 0.1;    // the cable is told this often
-inline constexpr float kQ2HookSag_s = 0.1f;      // of falling, taken off the pull's rise
+inline constexpr float kQ2HookSpeed = 650;     // units/s, the hook's flight and its owner's pull
+inline constexpr float kQ2HookNear = 64;       // units: he hangs, and the cable is not drawn
+inline constexpr int kQ2HookHurts = 10;        // points, to what can be hurt
+inline constexpr double kQ2HookSoft_s = 0.2;   // after letting go no fall hurts, this long
+inline constexpr double kQ2HookCable_s = 0.1;  // the cable is told this often
+inline constexpr float kQ2HookSag_s = 0.1f;    // of falling, taken off the pull's rise
 
 enum class Q2Hook : uint8_t { none, flying, bitten, hanging };
 
@@ -46,9 +46,9 @@ struct Q2HookFiles {
   const char *hook, *cable;                                 // models: the hook, one link
 };
 inline constexpr Q2HookFiles kQ2HookFiles{
-    "weapons/grapple/grfire.wav",        "weapons/grapple/grhit.wav",
-    "weapons/grapple/grpull.wav",        "weapons/grapple/grhang.wav",
-    "weapons/grapple/grreset.wav",       "models/weapons/grapple/hook/tris.md2",
+    "weapons/grapple/grfire.wav",  "weapons/grapple/grhit.wav",
+    "weapons/grapple/grpull.wav",  "weapons/grapple/grhang.wav",
+    "weapons/grapple/grreset.wav", "models/weapons/grapple/hook/tris.md2",
     "models/ctf/segment/tris.md2"};
 
 // Where the cable starts, off its owner's origin: ahead, to the gun's side (`side` 1 right, -1

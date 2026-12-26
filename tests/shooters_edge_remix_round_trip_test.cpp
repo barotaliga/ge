@@ -118,10 +118,9 @@ Played played_now(const cl::Listen& l) {
   for (const ge::console::Cvar* v : std::as_const(l.server->cvars).sorted())
     if (!v->value.empty()) out.settings[v->name] = v->value;  // set empty is as never set
   for (const auto& name : l.server->models) out.models.emplace_back(name);
-  for (const char* key :
-       {"cr_enabled", "cr_items", "cr_items_look", "cr_player", "cr_physics", "cr_player_collision",
-        "cr_sounds", "cr_monsters", "cr_announcer", "cr_awards", "cr_bots",
-        "cr_grapple", "cr_techs"})
+  for (const char* key : {"cr_enabled", "cr_items", "cr_items_look", "cr_player", "cr_physics",
+                          "cr_player_collision", "cr_sounds", "cr_monsters", "cr_announcer",
+                          "cr_awards", "cr_bots", "cr_grapple", "cr_techs"})
     out.info +=
         std::string(key) + "=" + shooters_edge::server::info_value(l.server->serverinfo, key) + " ";
   return out;
@@ -201,7 +200,8 @@ void round_trips(cl::Listen& l, std::string_view played) {
         for (const Part& part : kParts)
           if (part.value != stays.value) s.*part.value = lent;
         next_map(l, r, s, played, lent);
-        // Quake II's grapple and techs are named to have them in its other matches too: off is empty.
+        // Quake II's grapple and techs are named to have them in its other matches too: off is
+        // empty.
         for (const Part& part : kParts)
           if (part.value != stays.value)
             s.*part.value = part.name == std::string_view("cr_grapple") ||

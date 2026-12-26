@@ -49,9 +49,9 @@ enum Slot : uint8_t {
 };
 
 // The pictures, by `Q2Ctf::pictures`. A side's three flag pictures stand in `CtfFlagAt`'s order.
-constexpr const char* kPictures[kCtfPictures] = {
-    "i_ctf1", "i_ctf1d", "i_ctf1t", "i_ctf2", "i_ctf2d", "i_ctf2t", "i_ctfj", "ctfsb1",
-    "ctfsb2", "sbfctf1", "sbfctf2"};
+constexpr const char* kPictures[kCtfPictures] = {"i_ctf1",  "i_ctf1d", "i_ctf1t", "i_ctf2",
+                                                 "i_ctf2d", "i_ctf2t", "i_ctfj",  "ctfsb1",
+                                                 "ctfsb2",  "sbfctf1", "sbfctf2"};
 enum Picture : uint8_t { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9 };
 
 constexpr double kBlinks_s = 5;    // the scorers' flag, after a capture

@@ -31,11 +31,11 @@ inline constexpr std::string_view kHookCable = "te_grapple_cable";
 inline constexpr double kHookCableS = 0.2;  // s a telling holds
 
 struct HookCable {
-  int entity = 0;                // whose, 0 not told
-  ge::shooter::Vec3f from, to;   // map units: the hand, the hook
-  ge::shooter::Vec3f offset;     // the hand off his origin, for the player's own
-  bool placed = false;           // `offset` is known
-  double until = 0;              // the picture's clock
+  int entity = 0;               // whose, 0 not told
+  ge::shooter::Vec3f from, to;  // map units: the hand, the hook
+  ge::shooter::Vec3f offset;    // the hand off his origin, for the player's own
+  bool placed = false;          // `offset` is known
+  double until = 0;             // the picture's clock
 };
 
 // Keeps the cable `e` tells of; false when it is another effect.

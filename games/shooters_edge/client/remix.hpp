@@ -129,7 +129,8 @@ inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play &
 
 // `cr_enabled`, `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`, `cr_sounds`,
 // `cr_announcer`, `cr_awards`, `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`,
-// `cr_hurt`, `cr_hitsound`, `cr_grapple`, `cr_techs`, `cr_expansions` and the balance's, writing `out`.
+// `cr_hurt`, `cr_hitsound`, `cr_grapple`, `cr_techs`, `cr_expansions` and the balance's, writing
+// `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -148,7 +149,7 @@ struct RemixState {
   // Quake II's install while `cr_grapple` or `cr_techs` asks for its things and it holds them (its
   // capture the flag's folder, `kFlagFolder`), else "": their models and sounds are read there.
   std::string flag_basedir;
-  std::string why;              // when off but enabled: what is missing, in the game's words
+  std::string why;  // when off but enabled: what is missing, in the game's words
 };
 
 // Whether the settings ask for our own things (`cr_items se`, profiles/own_remix.hpp), which needs

@@ -222,8 +222,8 @@ TEST(each_tech_does_in_quake_what_it_does_in_quake_ii) {
     return 400 - m.f("health");
   };
   const float plain = hurt(3), shield = hurt(1), amplified = hurt(2);
-  const std::string all = std::to_string(plain) + " " + std::to_string(shield) + " " +
-                          std::to_string(amplified);
+  const std::string all =
+      std::to_string(plain) + " " + std::to_string(shield) + " " + std::to_string(amplified);
   CHECK_MSG(plain > 20 && std::fabs(shield - plain / 2) <= 3, all);
   CHECK_MSG(std::fabs(amplified - plain * 2) <= 6, all);
 }

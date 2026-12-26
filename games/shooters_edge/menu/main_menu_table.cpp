@@ -551,8 +551,9 @@ constexpr Entry kEntries[] = {
      .id = "cr_grapple",
      .text = "GRAPPLE",
      .kind = ItemKind::choice,
-     .hint = "A hook on a cable that draws you to what it bites, on a key of its own, from the next "
-             "map. Needs Quake II's capture the flag.",
+     .hint =
+         "A hook on a cable that draws you to what it bites, on a key of its own, from the next "
+         "map. Needs Quake II's capture the flag.",
      .needs = "cr_grapple",
      .target = Target::client,
      .choices = kRemixFlag},

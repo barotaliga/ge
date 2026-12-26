@@ -62,8 +62,8 @@ constexpr bool q2_tech_shields(Q2Tech his, float damage) {
 // How many times as fast his weapons work.
 constexpr int q2_tech_pace(Q2Tech his) { return his == Q2Tech::accel ? 2 : 1; }
 
-// The AutoDoc's dose at `now`: 5 points of health and 5 of the armour he wears, each up to 150. True
-// when it did something; `heals_at` is then when the next is due.
+// The AutoDoc's dose at `now`: 5 points of health and 5 of the armour he wears, each up to 150.
+// True when it did something; `heals_at` is then when the next is due.
 template <class Points, class Armour>
 constexpr bool q2_tech_dose(Points& health, Armour& armour, double& heals_at, double now) {
   if (now + 0.001 < heals_at) return false;

@@ -378,7 +378,7 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
   p.view_angles = {0, yaw, 0};
   p.body = sq_new_body(s.things);
   if (s.things == gc::Q2Pack::ctf && !s.hooks)
-    p.body.counts[sq_item("weapon_grapple", s.things)] = 0;  // the techs alone
+    p.body.counts[sq_item("weapon_grapple", s.things)] = 0;    // the techs alone
   if (s.worn_arms == SqArsenal::quake) sq_quake_body(p.body);  // Quake's weapons
   if (s.worn_arms == SqArsenal::arena) sq_arena_body(p.body);  // Quake III Arena's
   if (s.worn_ours) sq_own_body(p.body);                        // our own

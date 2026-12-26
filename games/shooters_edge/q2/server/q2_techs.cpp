@@ -54,7 +54,8 @@ void place(Q2Server& s, int item) {
   if (starts.empty()) return;
   const Q2Entity& from = *starts[ge::core::pick_index(s.rng, starts.size())];
   const float yaw = static_cast<float>(ge::core::int_in(s.rng, 0, 359));
-  Q2Drop* d = fight_drop_at(s, from.origin + sh::Vec3f{0, 0, gc::kQ2TechAbove}, kSqItems[item].classname);
+  Q2Drop* d =
+      fight_drop_at(s, from.origin + sh::Vec3f{0, 0, gc::kQ2TechAbove}, kSqItems[item].classname);
   if (d == nullptr) return;  // every row for things thrown is in use: the next frame's
   d->velocity = sh::angle_vectors({0, yaw, 0}).forward * gc::kQ2TechDrift;
   d->velocity.z = gc::kQ2TechHop;
@@ -174,7 +175,8 @@ int tech_harm_felt(Q2Server& s, int target, int damage) {
 void tech_fired(Q2Server& s, int slot) {
   const Q2Tech tech = tech_of(s, slot);
   if (tech == Q2Tech::amplifier)
-    hear(s, slot, s.players[slot].quad_until > s.level_time ? gc::kQ2TechAmplifiedQuad : sound_of(tech));
+    hear(s, slot,
+         s.players[slot].quad_until > s.level_time ? gc::kQ2TechAmplifiedQuad : sound_of(tech));
   else if (tech == Q2Tech::accel)
     hear(s, slot, sound_of(tech));
 }
