@@ -3,7 +3,8 @@
 // the player's own from the weapon he sees, or from him as he is drawn.
 //
 // ge:summary Tests the grapple's cable: kept by holder or hook, laid as links, the player's own
-// ge:keywords test watch_hook held-hook grapple cable hook-cable take_hook_cable draw_hook_cables links
+// ge:keywords test watch_hook held-hook grapple cable hook-cable take_hook_cable
+// ge:keywords draw_hook_cables links
 // ge:skill shooter testing
 #include <algorithm>
 #include <cmath>

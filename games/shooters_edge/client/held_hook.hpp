@@ -9,7 +9,7 @@
 // told once he hangs by it.
 //
 // ge:summary Our grapple in the hand while the player's own hook is out, and its catch
-// ge:keywords held-grapple watch_hook HeldHook hook-out reel off-hand-hook cr_grapple cr_items
+// ge:keywords held-grapple watch_hook held-hook hook-out reel off-hand-hook cr_grapple cr_items
 // ge:skill held-weapons shooter
 // ge:test tests/shooters_edge_hook_cable_test.cpp
 #pragma once
