@@ -124,6 +124,7 @@ struct FrameFog;
 namespace shooters_edge::client {
 
 struct Q3Scene;    // a game module's own (q3/client/q3_scene.hpp)
+struct DemoState;  // demo.hpp
 struct GameScene;  // any other game's (client_module.hpp)
 struct ThingsRead;
 class WorldThings;
@@ -235,8 +236,11 @@ struct SceneBeam {
   int width = 4;
   uint32_t colours = 0;
 };
-// The beam rows the rules show (world_lasers.cpp), and each drawn as a held beam this frame.
+inline constexpr int kBeamRender = 128;  // Quake II's render bit for a beam entity (a laser)
+// The beam rows shown (world_lasers.cpp), by the rules of a game played here or by the stream of
+// one joined or recorded, and each drawn as a held beam this frame.
 void scene_lasers(const Listen& l, std::vector<SceneBeam>& out);
+void scene_lasers(const DemoState& s, std::vector<SceneBeam>& out);
 void laser_beams(const std::vector<SceneBeam>& beams, uint32_t seed,
                  const std::vector<uint8_t>& palette, double t, std::vector<HeldBeam>& out);
 

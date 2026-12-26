@@ -39,8 +39,8 @@ namespace shooters_edge::net {
 // 2: entities on the node's snapshots; 3: QuakeWorld's moves on the replication inputs; 4: its
 // other players on the snapshots; 5: the classic channel's compact header
 // (shooters_edge/classic/protocol/channel.hpp § CARRIED); 6: Quake II's moves on the replication
-// inputs; 7: svc ge_moved in 16 bits
-inline constexpr uint32_t kNativeVersion = 7;
+// inputs; 7: svc ge_moved in 16 bits; 8: a laser's far end in Quake II's entity rows
+inline constexpr uint32_t kNativeVersion = 8;
 
 // The node's channels beyond the tunnel's (net/tunnel.hpp § THE GAME'S OWN CHANNELS): the
 // entities' snapshots down and the acks up (replication, net/replicate.hpp).

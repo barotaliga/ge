@@ -26,3 +26,13 @@ bounds 16 to 64 units a frame, 32.7 in the mean, where ours ran 18). Quake's cam
 Quake II's rules and Return to Castle Wolfenstein's, which move a body evenly, take the mean.
 `classic-compare` with `--rules=own` on e1m2, e1m3, e1m4, e1m6, e1m7, e2m5, e3m3 and e4m3 at skill 1: every
 monster is in both, and after 5 to 8 s nearly all stand within 20 units of the original's (60 at most).
+
+**Quake II's lasers for who joins or watches.** They were drawn only in a game played on the same machine.
+`scene_lasers` now reads a stream's entities too, so a joined server, a recording, TV and the web viewer
+show them. Our server also sent every laser with its far end where it starts, after its first frame, to
+the original's clients as to ours: the classic frame keeps a beam's end now, and the native rows carry it
+(`kNativeVersion` 8). Recordings our servers made before this hold no far end, so their lasers stay unseen.
+Held by `tests/shooters_edge_q2_wire_test.cpp` and `tests/shooters_edge_q2_net_ours_test.cpp`.
+Beside the original on base3 (its own recording played by ours) they were also a pale, wavy thread, in a
+game played here too: `laser_look` draws the original's straight band in the laser's colour now. At
+`r_quality 0` it is still our glowing band, not the original's flat see-through one to the pixel.

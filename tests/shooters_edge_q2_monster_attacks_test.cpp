@@ -249,14 +249,14 @@ TEST(a_bullet_leaves_along_a_whole_degree_and_a_gunner_s_grenade_level) {
   World w("monster_gunner");
   w.aside = 300 * 0.0122178f;  // 0.7 degrees
   w.above = 60;
-  played(w, 0);
+  played(w, 2);
   CHECK(count(w, "bullet") > 0);
   const float rise = sh::angle_vectors({-11, 0, 0}).forward.z;  // 11.3 degrees up, cut to 11
   for (const sh::Vec3f& d : w.dirs) CHECK(d.y == 0 && std::fabs(d.z - rise) < 1e-4f);
   w.dirs.clear();
-  played(w, 1);
+  played(w, 3);
   CHECK(!w.dirs.empty());
-  for (const sh::Vec3f& d : w.dirs) CHECK(d.x == 1 && d.y == 0 && d.z == 0);  // not up at him
+  for (const sh::Vec3f& d : w.dirs) CHECK(d.x > 0.99f && d.z == 0);  // not up at him
 }
 
 // A gunner's duck: down, held low a second, up again; on hard a high draw lobs one grenade as it

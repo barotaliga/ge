@@ -41,7 +41,7 @@ inline br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs)
   return e;
 }
 
-inline std::shared_ptr<const br::Map> hall() {
+inline std::shared_ptr<const br::Map> hall(const std::vector<br::Entity>& more = {}) {
   br::BrushWorld w;
   w.models.resize(1);
   auto& m = w.models[0];
@@ -54,6 +54,7 @@ inline std::shared_ptr<const br::Map> hall() {
       {{"classname", "info_player_deathmatch"}, {"origin", "-400 -400 24"}, {"angle", "0"}}));
   w.entities.push_back(entity(
       {{"classname", "info_player_deathmatch"}, {"origin", "400 400 24"}, {"angle", "180"}}));
+  w.entities.insert(w.entities.end(), more.begin(), more.end());
   std::vector<uint8_t> bytes;
   std::string error;
   CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
