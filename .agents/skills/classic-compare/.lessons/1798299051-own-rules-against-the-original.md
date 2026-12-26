@@ -2,7 +2,7 @@
 title: Hold our own campaign rules to the original with --rules=own
 date: 2026-12-26
 scope: games/shooters_edge/q1/server, games/shooters_edge/labs/gpu_se_original_lab.cpp
-concepts: se-original rules-own remixed campaign walk_steps stride teleport
+concepts: [se-original, own-rules, remixed-campaign, stride, teleport]
 ---
 
 A run on the pack's own program says nothing about a remixed campaign, which plays by our C++ rules.
