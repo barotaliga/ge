@@ -91,6 +91,7 @@ void move_to(sv::Q2Player& p, sh::Vec3f at) {
     p.move.delta_angles[k] = 0;  // he looks where the lab says, not turned as he spawned
   }
   p.forced = false;
+  p.on_ground = true;  // the two who send no commands are never told
 }
 
 // Where a player stands `far` units from `at` along `yaw`, on the floor; false when a wall is
