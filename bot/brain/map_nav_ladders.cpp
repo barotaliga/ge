@@ -363,6 +363,26 @@ sb::NavExtraLink climb_aside(const ge::shooterbots::BotView& s, const sb::NavGra
   return e;
 }
 
+// The swim nodes beside ladder `L` a swimmer takes it from: beside each face, the highest there are
+// (a byte a node). The ones under them swim up to those.
+std::vector<uint8_t> highest_swum(const sb::NavGraph& g, const LadderBox& L) {
+  constexpr float kLevel = 8;  // nodes of one height, units
+  std::vector<uint8_t> out(g.nodes.size(), 0);
+  const auto face_of = [&](size_t n) {
+    const sh::Vec3f o = g.nodes[n].origin;
+    if (!g.nodes[n].swim || o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) return -1;
+    return static_cast<int>(face_beside(L, o, kLadderBeside));
+  };
+  float high[4] = {-1e30f, -1e30f, -1e30f, -1e30f};  // by the face, a quarter turn each
+  for (size_t n = 0; n < g.nodes.size(); n++)
+    if (const int f = face_of(n); f >= 0)
+      high[f / 90] = std::max(high[f / 90], g.nodes[n].origin.z);
+  for (size_t n = 0; n < g.nodes.size(); n++)
+    if (const int f = face_of(n); f >= 0 && g.nodes[n].origin.z >= high[f / 90] - kLevel)
+      out[n] = 1;
+  return out;
+}
+
 }  // namespace
 
 namespace map_nav_parts {
@@ -371,7 +391,7 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
                                            const ge::brush::Map& m,
                                            const std::vector<sb::EntityBlock>& blocks,
                                            std::vector<int32_t>& doors,
-                                           std::vector<MapNav::LidClimb>& lids) {
+                                           std::vector<MapNav::LidClimb>& lids, bool swimmers) {
   constexpr float kOverhead = 64;  // a door's ladder reaches at most this over the floor it goes to
   std::vector<sb::NavExtraLink> out;
   std::vector<LadderBox> all = ladder_boxes(m, brushes_in_game(s, m, blocks));
@@ -382,7 +402,8 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
       doors.push_back(L.door);
   for (const LadderBox& L : all) {
     if (L.maxs.z - L.mins.z < kLadderMin) continue;
-    if (L.door < 0) climbs_down(s, g, L, out);
+    if (L.door < 0 && !swimmers) climbs_down(s, g, L, out);
+    const std::vector<uint8_t> top = swimmers ? highest_swum(g, L) : std::vector<uint8_t>{};
     // The climb from node `a`, facing `face`, given its link: whether there is one.
     const auto climb = [&](size_t a, float face) {
       const sh::Vec3f o = g.nodes[a].origin;
@@ -431,6 +452,7 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
     bool climbed = false;
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const sh::Vec3f o = g.nodes[a].origin;
+      if (swimmers && !top[a]) continue;
       if (o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) continue;
       // Beside one face, and which way it faces (the heading into the ladder).
       const float face = face_beside(L, o, kLadderBeside);
@@ -439,13 +461,14 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
     // None to its top: up it to a floor beside it.
     for (size_t a = 0; a < g.nodes.size() && !climbed && L.door < 0; a++) {
       const sh::Vec3f o = g.nodes[a].origin;
+      if (swimmers && !top[a]) continue;
       if (o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) continue;
       const float face = face_beside(L, o, kLadderBeside);
       if (face < 0) continue;
       if (const sb::NavExtraLink e = climb_aside(s, g, L, static_cast<int32_t>(a), face); e.to >= 0)
         out.push_back(e);
     }
-    for (size_t a = 0; a < g.nodes.size() && !climbed && L.door < 0; a++) {
+    for (size_t a = 0; a < g.nodes.size() && !climbed && !swimmers && L.door < 0; a++) {
       const sh::Vec3f o = g.nodes[a].origin;
       if (g.nodes[a].swim || std::fabs(o.z + sh::kPlayerMins.z - L.mins.z) > kLadderFoot) continue;
       const float face = face_beside(L, o, kLadderNiche);

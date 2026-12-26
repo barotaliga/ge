@@ -1351,6 +1351,12 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   const std::unique_ptr<sh::MoveWorld> down = sb::pillars_down(out.world, out.bridges);
   swim_set.down = down.get();
   out.swim_nav = sb::nav_add_swim(out.world, graph, out.wet, swim_set);
+  if (spec.brushes && graph.swim_first >= 0) {
+    const std::vector<sb::NavExtraLink> ladders = ladder_links(
+        s, graph, *spec.brushes, blocks, out.ladder_doors, out.lid_climbs, /*swimmers=*/true);
+    sb::nav_add_links(graph, ladders);
+    out.ladder_links += static_cast<int64_t>(ladders.size());
+  }
   out.floods = map_nav_parts::flood_nodes(s, spec, out.world, blocks, graph);
   for (MapNav::Flood& pool : map_nav_parts::sinking_pools(s, spec, out.tracer.get(), blocks, graph))
     out.hurt_boxes.push_back(pool.box), out.floods.push_back(std::move(pool));

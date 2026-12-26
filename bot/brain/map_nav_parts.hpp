@@ -136,11 +136,12 @@ std::vector<NavExtraLink> leaf_drops(const BotView& s, const ge::shooter::MapSpe
 // The climbs up every ladder of version 38 or 46 map `m` (map_nav_ladders.cpp); `doors` gets the
 // doors that start open and lift a ladder into place once they are used (`MapNav::ladder_doors`),
 // `lids` the climbs under a turning leaf still shut over them, which are none of the climbs
-// returned.
+// returned. With `swimmers`, once the water is in the graph: the climbs up from the water alone,
+// for a ladder that begins in mid water, its foot out of reach of the pool's floor.
 std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, const ge::brush::Map& m,
                                        const std::vector<EntityBlock>& blocks,
                                        std::vector<int32_t>& doors,
-                                       std::vector<MapNav::LidClimb>& lids);
+                                       std::vector<MapNav::LidClimb>& lids, bool swimmers = false);
 
 // The jumps from one moving platform to another, each where it stops (map_nav_transfers.cpp).
 std::vector<NavExtraLink> platform_transfers(const NavGraph& g, const ge::shooter::MoveWorld& world,
