@@ -27,7 +27,7 @@ struct ToldMasters {
 };
 
 struct MastersNow {
-  std::span<const std::string> names;  // "host[:port]" each, "" none
+  std::span<const std::string> names;  // "host[:port]" each, "" or "none" none
   uint16_t port = 27950;               // a name's without one
   std::string_view game_word;          // the game's name to a master
   bool listed = true;                  // false: the names are looked up, nobody is told

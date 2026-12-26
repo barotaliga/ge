@@ -101,9 +101,10 @@ float gun_side(const Q2Server& s, int slot) {
 
 // `aimfix` 1: a shot from `from` turned onto the point a line from the eye along `forward` meets
 // within 8192 units (walls, glass, doors, players and monsters; not the shooter); `forward` as
-// it was when the line meets nothing, and always with `aimfix` 0.
+// it was when the line meets nothing, and always with `aimfix` 0. Its bullets, pellets and
+// grenades then keep their aim's fractions of a degree too (`RoundWorld::turned`).
 sh::Vec3f muzzle_aim(Q2Server& s, int slot, sh::Vec3f from, sh::Vec3f forward) {
-  if (s.cvars.find("aimfix")->integer() == 0) return forward;
+  if (!aims_true(s)) return forward;
   const Q2Player& p = s.players[slot];
   const sh::Vec3f eye = unpack(p.move.origin) + sh::Vec3f{0, 0, p.view_height};
   const sh::Vec3f far = eye + forward * 8192.0f;
@@ -161,6 +162,7 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
     case SqShot::grenade:
     case SqShot::hand_grenade: {
       RoundWorld draws{s};
+      draws.whole = !aims_true(s);
       m->velocity = gc::q2_grenade_throw(draws, axes_of(ax), speed);
       m->dies_at = s.level_time + fuse;
       m->radius_damage = damage;
@@ -186,9 +188,13 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
       m->radius_damage = splash;
       m->radius = 120;
       break;
-    case SqShot::trap:
-      reckoning_trap_launch(s, *m, ax.forward, ax.right, ax.up, speed);
+    case SqShot::trap: {  // thrown as a grenade is
+      RoundWorld throws{s};
+      throws.whole = !aims_true(s);
+      const Axes way = throws.turned({}, ax.forward);
+      reckoning_trap_launch(s, *m, way.forward, way.right, way.up, speed);
       break;
+    }
     default:  // the BFG's ball
       m->velocity = ax.forward * gc::kQ2BfgSpeed;
       m->dies_at = s.level_time + 20;
@@ -333,19 +339,22 @@ struct Muzzle {
   sh::Vec3f origin, eye, start;
   sh::ViewAxes ax;
   sh::Vec3f along, view_forward;
+  bool helped = false;  // the aim help bent it
 };
 
 // A player's rounds out of that muzzle.
 struct GunRounds : PlayerRounds {
   const Muzzle& m;
-  GunRounds(const PlayerRounds& rounds, const Muzzle& muzzle) : PlayerRounds(rounds), m(muzzle) {}
+  GunRounds(const PlayerRounds& rounds, const Muzzle& muzzle) : PlayerRounds(rounds), m(muzzle) {
+    if (m.helped) whole = false;  // bent onto a player: a degree off would miss him again
+  }
 
   Barrel barrel(float turn) {
     if (turn == 0) return {m.origin, m.start, axes_of(m.ax)};
     sh::ViewAxes half = sh::angle_vectors(s.players[slot].view_angles + sh::Vec3f{0, turn, 0});
     half.forward = sh::aim_bend_dir(half.forward, m.view_forward, m.along);
     // aimfix: each half from the gun on its own turned axes, onto its own point.
-    const bool fix = s.cvars.find("aimfix")->integer() != 0;
+    const bool fix = aims_true(s);
     const sh::Vec3f from =
         fix ? m.eye + half.forward * m.row.forward + half.right * (m.row.right * gun_side(s, slot))
             : m.start;
@@ -389,6 +398,7 @@ void fire(Q2Server& s, int slot, int shots) {
   const sh::Vec3f view_forward = ax.forward;
   if (sprays || r.shot == SqShot::pellets || r.shot == SqShot::bullet || r.shot == SqShot::rail)
     ax.forward = helped_forward(s, slot, w, eye, ax.forward);
+  const bool helped = !(ax.forward == view_forward);
   sh::Vec3f start = eye + ax.forward * r.forward + ax.right * (r.right * gun_side(s, slot));
   if (w == int(SqWeapon::hyperblaster)) {  // the frame that fired is the one before the hand's
     const gc::Q2Ring ring = gc::q2_hyper_ring(p.hand.frame - 1);
@@ -425,7 +435,7 @@ void fire(Q2Server& s, int slot, int shots) {
       const LagScope lag(s, slot);
       const int push =
           r.shot == SqShot::rail ? (dm ? gc::kQ2RailKickDm : gc::kQ2RailKickSp) * quad : kick;
-      const Muzzle muzzle{s, slot, r, origin, eye, start, ax, along, view_forward};
+      const Muzzle muzzle{s, slot, r, origin, eye, start, ax, along, view_forward, helped};
       GunRounds gun(PlayerRounds(s, slot, damage, push, w, gc::q2_wall_effect(id)), muzzle);
       if (r.shot == SqShot::rail)
         gc::q2_rail(gun, gun.barrel(0));

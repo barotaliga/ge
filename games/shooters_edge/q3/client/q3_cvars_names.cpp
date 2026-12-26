@@ -16,8 +16,6 @@
 
 namespace shooters_edge::client {
 
-using namespace detail::q3_cvars;
-
 void add_q3_config_names(con::Console& c) {
   con::Cvars& v = c.cvars();
   // Yourself seen from behind: free to switch in this game, the camera 40 units back; its range
@@ -141,11 +139,10 @@ void add_q3_config_names(con::Console& c) {
   c.add_command_synonym("+button2", "+use");
   c.add_command_synonym("-button2", "-use");
   // The rest a join's moves carry while held: the third is the gesture, the others by number.
-  add_q3_held_button(c, "gesture", 3, "Your figure makes its gesture");
+  ge::classic::add_gen3_button(c, "gesture", 3, "Your figure makes its gesture");
   c.add_command_synonym("+button3", "+gesture");
   c.add_command_synonym("-button3", "-gesture");
-  add_q3_held_button(c, "button1", 1, "Shows the chat balloon over your figure");
-  add_q3_held_button(c, "button4", 4, "Walks: quiet steps, the legs at a walk");
+  ge::classic::add_gen3_buttons(c);
   constexpr std::array<std::string_view, 6> kOrders = {"Says yes to the team",
                                                        "Says no to the team",
                                                        "Tells the team you go for the flag",
@@ -153,8 +150,8 @@ void add_q3_config_names(con::Console& c) {
                                                        "Tells the team you patrol",
                                                        "Asks the team to follow you"};
   for (int n = 5; n <= 14; ++n)
-    add_q3_held_button(c, "button" + std::to_string(n), n,
-                       n <= 10 ? kOrders[size_t(n - 5)] : "A button a mod may read");
+    ge::classic::add_gen3_button(c, "button" + std::to_string(n), n,
+                                 n <= 10 ? kOrders[size_t(n - 5)] : "A button a mod may read");
 }
 
 std::string q3_unbound_line(std::string_view key) {

@@ -19,7 +19,7 @@ void look_up(ToldMasters& told, const MastersNow& now, std::vector<std::string>&
   told.names.clear();
   told.beats.next_ms = 0;
   for (const std::string& name : now.names) {
-    if (name.empty()) continue;
+    if (name.empty() || name == "none") continue;
     said.push_back("Looking up the master " + name + ".");
     ge::net::Address to;
     std::string why;

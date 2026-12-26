@@ -20,6 +20,7 @@
 #include <string>
 
 #include "assets/sha256.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
@@ -34,9 +35,11 @@ namespace detail::content_import {
 
 std::string lower(std::string_view s);
 
-bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error);
+bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error,
+                const BytesTold& told = {});
 
-bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string* error);
+bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string* error,
+                 const BytesTold& told = {});
 
 std::string parent_of(std::string_view p);
 

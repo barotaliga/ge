@@ -69,6 +69,13 @@ TEST(status_shows_the_map_the_people_and_then_the_bots) {
   CHECK(m.said[0] == "map: toyland");
   CHECK(m.said[3].starts_with("  0     0 CNCT Ann                 250 127.0.0.1:27960 "));
   CHECK(m.said[4].starts_with("  1    12 CNCT ^1Bob"));
+  // The rate each is served at, not the one asked: no limit on this machine, `max_rate` outside.
+  CHECK(m.said[3].ends_with(" 99999"));
+  m.server.end.slots[1].rate = 25000;
+  m.server.end.config.max_rate = 8000;
+  m.server.end.config.lan_force_rate = false;
+  m.server.end.slots[0].rate = 5000;
+  CHECK(m.type("status") && m.said[3].ends_with("  5000") && m.said[4].ends_with("  8000"));
   CHECK(m.said[5] == "  2    -3    0 Cyd                   0 bot                       0     0");
   CHECK(gn::server_people(m.server.end) == 2);
 }
@@ -160,7 +167,7 @@ TEST(the_rotation_goes_round_only_when_asked) {
 TEST(the_masters_are_looked_up_when_named_and_told_when_it_is_time) {
   gn::ToldMasters told;
   ge::net::Transport nowhere;  // nothing leaves it
-  const Lines names = {"", "10.1.1.1:27950"};
+  const Lines names = {"", "none", "10.1.1.1:27950"};
   gn::MastersNow now{.names = names, .game_word = "Toy-1", .max_clients = 4};
   Lines said;
   gn::masters_beat(told, now, nowhere, 1000000, said);
