@@ -157,8 +157,17 @@ constexpr WeaponLook kPackLooks[] = {
 
 std::span<const WeaponLook> pack_looks() { return kPackLooks; }
 
+// clang-format off
+constexpr WeaponLook kToolLooks[] = {
+    {"grapple",           0.34, {0.11, -0.17, 0.10}, 0.8, 0.5, 0.0, {0, 0, 0}, 0.0f, 0.0f, Weapon::grenade_launcher, false, "", ""},
+};
+// clang-format on
+
+std::span<const WeaponLook> tool_looks() { return kToolLooks; }
+
 const WeaponLook* look_named(std::string_view name) {
-  for (std::span<const WeaponLook> looks : {weapon_looks(), more_looks(), pack_looks()})
+  for (std::span<const WeaponLook> looks :
+       {weapon_looks(), more_looks(), pack_looks(), tool_looks()})
     for (const WeaponLook& look : looks)
       if (look.name == name) return &look;
   return nullptr;
@@ -259,6 +268,24 @@ void anchor_arms(vm::HeldModel& out, const ge::assets::Model& source, const Weap
           static_cast<float>(kShoulderDropM * kBuiltScale) * out.anchor[v];
 }
 
+// A thrower's muzzle: its barrel's mouth and not the hook that stands in it, so the cable leaves
+// the gun when the hook has. The front-most of what is where it was once the hook is thrown.
+void muzzle_behind_hook(vm::HeldModel& m) {
+  constexpr float kStays = 0.01f, kDeep = 0.005f;  // m, as drawn
+  const std::vector<float>& home = m.frames[static_cast<size_t>(m.rest)].positions;
+  const std::vector<float>& thrown =
+      m.frames[static_cast<size_t>(run_end(m, vm::find_held_clip(m, "fire")))].positions;
+  std::vector<uint32_t> stays;
+  float front = -1e9f;
+  for (size_t v = 0; v * 3 + 2 < home.size(); ++v) {
+    if (std::abs(thrown[v * 3 + 2] - home[v * 3 + 2]) > kStays) continue;
+    stays.push_back(static_cast<uint32_t>(v));
+    front = std::max(front, home[v * 3 + 2]);
+  }
+  std::erase_if(stays, [&](uint32_t v) { return home[size_t{v} * 3 + 2] < front - kDeep; });
+  if (!stays.empty()) m.muzzle_vertices = std::move(stays);
+}
+
 int most_poses(std::string_view clip) { return clip == "reload" ? kReloadPoses : kFirePoses; }
 
 }  // namespace
@@ -294,6 +321,7 @@ bool load_weapon_model(const std::string& path, const WeaponLook& look, vm::Held
   vm::fit_mount(out, mount, &weapon);
   if (hands) {
     vm::mark_hands(out, r.model, ".hand");
+    if (vm::find_held_clip(out, kCatchClip) >= 0) muzzle_behind_hook(out);
     anchor_arms(out, r.model, look);
   }
   if (weapon_only) {

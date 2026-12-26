@@ -295,7 +295,9 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     fx.game_figures.push_back({fig.entity + 1, fig.origin, fig.pose.view[1], !fig.pose.dead});
     if (fig.own) fx.game_own = fig.entity + 1;
   }
+  fx.hooks.clear();
   for (const Q3SceneShot& shot : scene.shots) {
+    if (shot.hook) fx.hooks.push_back({shot.owner + 1, shot.origin});
     if (!shot.hook && q3_worn_fx(scene.wear, shot.weapon)) {
       fx.missiles.push_back(worn_missile(scene, shot, fx));
       continue;

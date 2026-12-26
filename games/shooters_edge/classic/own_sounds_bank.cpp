@@ -9,6 +9,7 @@
 // ge:test tests/classic_own_sounds_test.cpp
 #include "shooters_edge/classic/own_sounds.hpp"
 #include "shooters_edge/classic/own_sounds_arms.hpp"
+#include "shooters_edge/classic/own_sounds_grapple.hpp"
 #include "shooters_edge/classic/own_sounds_guns.hpp"
 #include "shooters_edge/classic/own_sounds_items.hpp"
 #include "shooters_edge/classic/own_sounds_packs.hpp"
@@ -688,6 +689,31 @@ constexpr OwnSound kSounds[] = {
      .voices = kOverheat,
      .seconds = 1.0f,
      .level_db = -18},
+    {.name = "grapple_thrown",
+     .what = "a short charge, and a chain tearing off its reel after it",
+     .voices = kGrappleThrown,
+     .seconds = 0.6f,
+     .level_db = -12},
+    {.name = "grapple_bites",
+     .what = "claws driven into stone",
+     .voices = kGrappleBites,
+     .seconds = 0.35f,
+     .level_db = -13},
+    {.name = "grapple_draws",
+     .what = "a ratchet taking up speed: he is on his way",
+     .voices = kGrappleDraws,
+     .seconds = 0.9f,
+     .level_db = -18},
+    {.name = "grapple_hangs",
+     .what = "the pawl holds and the chain creaks tight",
+     .voices = kGrappleHangs,
+     .seconds = 0.4f,
+     .level_db = -18},
+    {.name = "grapple_home",
+     .what = "iron slammed back into iron",
+     .voices = kGrappleHome,
+     .seconds = 0.35f,
+     .level_db = -15},
 };
 
 }  // namespace

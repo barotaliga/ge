@@ -11,6 +11,9 @@
 //   game's (never held). Quake's packs reuse ours of the eight where they can (`own_pack_place`):
 //   a model is then in the set once, whichever of the two guns is held. Quake III Arena's: one for
 //   each of its nine, and Team Arena's three after them when it is played.
+// - THE GRAPPLE (`OwnHeld::grapple`): in Quake II's set where its capture the flag has it, in
+//   another game's after the rest while the match has one (`cr_grapple`), shown while the player's
+//   hook is out (held_hook.hpp).
 // - BOTH SETS ARE KEPT: a world is made with one of them (`held_for_world`) and drawn until the
 //   next one is ready, so the hand follows the world drawn (`holds_own`), not the choice.
 //
@@ -39,15 +42,17 @@ struct OwnHeld {
   std::string of;      // the game it was read for, by its rules' id
   // Its looks, a place each (view::Hand::looks); null where the place keeps the game's.
   std::vector<const view::WeaponLook*> looks;
+  int grapple = -1;   // our grapple's place, where the match has one (-1: none)
   uint32_t ours = 0;  // some of `models` alone are ours, a bit each; the rest the game's (0: all)
 };
 
 // The one of ours in each of `game`'s weapons' places (its rules' id), in their order: a mission
 // pack's too where `held`, the game's own set, has them, null for a place that has none. `packs`:
-// Quake III Arena's, whose window has no set of the game's to ask, plays Team Arena.
+// Quake III Arena's, whose window has no set of the game's to ask, plays Team Arena. `grapple`: the
+// match has one, whatever is held.
 std::vector<const view::WeaponLook*> own_looks(std::string_view game,
                                                std::span<const ge::viewmodel::HeldModel> held = {},
-                                               bool packs = false);
+                                               bool packs = false, bool grapple = false);
 
 // True when ours take the place of `game`'s `held` set; `own`: its rules play with our things.
 bool own_held_asked(bool own, const GameAdapter& game,
@@ -57,7 +62,7 @@ bool own_held_asked(bool own, const GameAdapter& game,
 // `held`, the game's. `packs`: a mission pack is played (content/files.hpp).
 std::span<const ge::viewmodel::HeldModel> held_for_world(
     OwnHeld& kept, bool own, const GameAdapter& game, std::span<const std::string> dirs,
-    std::span<const ge::viewmodel::HeldModel> held, bool packs = false);
+    std::span<const ge::viewmodel::HeldModel> held, bool packs = false, bool grapple = false);
 
 // `world` was made with ours.
 bool holds_own(const OwnHeld& own, const WorldDraw& world);

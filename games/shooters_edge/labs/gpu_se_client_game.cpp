@@ -484,13 +484,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     const std::string ours[] = {lab.arg("models")};
     cl::held_for_world(own_held, looks[1].own_things, draw_game, ours, weapons,
                        ge::classic::content::plays_mission_pack(
-                           files, *ge::classic::content::find_profile(draw_game.game->id)));
+                           files, *ge::classic::content::find_profile(draw_game.game->id)),
+                       !remix.grapple.empty());
     if (!own_held.models.empty()) {
       weapons = own_held.models;
       weapon_names.clear();
       held.hand.at_eye = own_held.ours != 0;
       held.hand.ours = own_held.ours;
       held.hand.looks = own_held.looks;
+      held.hook.place = own_held.grapple;
     }
   } else if (warp && !shooters_edge::view::load_weapon_models(lab.arg("models"), weapons, &error)) {
     lab.note("no weapon is drawn: " + error);
@@ -610,6 +612,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     t += 0.013;
     cl::frame_view(l, shown, 1, t, 0.013);
     cl::step_fx(l, shown, fx_state, t, 0.013, fx);
+    cl::watch_hook(held.hook, fx_state, t);
     if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
   }
   // `--say`: lines the player types at the console (`vote fraglimit 30;vote rules`), half a second
@@ -737,6 +740,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cmd.impulse = 0;
       t += 0.013;
       cl::frame_view(l, shown, 1, t, 0.013);
+      cl::watch_hook(held.hook, fx_state, t);
       if (in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
     }
   }
@@ -771,6 +775,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       t += 0.013;
       cl::frame_view(l, shown, 1, t, 0.013);
       cl::step_fx(l, shown, fx_state, t, 0.013, fx);
+      cl::watch_hook(held.hook, fx_state, t);
       if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
       lend(cl::frame_view(l, shown, 0, t, 0));
       cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
@@ -894,6 +899,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           const shooters_edge::view::HandFrame* film_hand = nullptr;
           if (in_hand) {
             film_t += step;
+            cl::watch_hook(held.hook, fx_state, film_t);
             hand = cl::step_held(l, shown, held, view_settings, weapons, film_t, step);
             lend(on);
             film_hand = hand.drawn ? &hand : nullptr;
@@ -966,6 +972,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           fx_state.models = &cl::world_models(*world[film_side]);
         }
         cl::step_fx(l, shown, fx_state, t, 0.013, fx);
+        cl::watch_hook(held.hook, fx_state, t);
         if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
         lend(cl::frame_view(l, shown, 0, t, 0));
         cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);

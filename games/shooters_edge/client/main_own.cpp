@@ -382,6 +382,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // The classic look's weapon moves as the game first moved it (view/hand.hpp).
   view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
+  cl::watch_hook(in_hand.hook, fx_state, drawn_t);  // our grapple while his hook is out
   auto hand = cl::step_held(listen, shown, in_hand, view_settings, set.models, drawn_t, drawn_dt);
   if (listen.server != nullptr) {
     cl::quick_hand(controls.quick, hand);
