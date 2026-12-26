@@ -19,7 +19,39 @@ namespace shooters_edge::client {
 
 namespace br = ge::brush;
 
+namespace {
+
+// Whether most of a 46 map is built of a castle's textures: its sets are named for what they are.
+bool of_stone(const br::Map& map) {
+  constexpr std::string_view kStone[] = {"gothic", "stone", "castle", "church", "medieval"};
+  double stone = 0, all = 0;
+  for (const br::Surface& s : map.surfaces) {
+    if (s.kind != br::SurfaceKind::planar || s.texture >= map.textures.size()) continue;
+    const br::Texture& t = map.textures[s.texture];
+    if (t.sky || t.liquid != br::Liquid::none) continue;
+    double area = 0;
+    for (uint32_t i = 0; i + 3 <= s.count; i += 3) {
+      const float* a = map.vertices[map.indices[s.first + i]].pos;
+      const float* b = map.vertices[map.indices[s.first + i + 1]].pos;
+      const float* c = map.vertices[map.indices[s.first + i + 2]].pos;
+      const double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+      const double v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+      area += std::hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                         u[0] * v[1] - u[1] * v[0]);
+    }
+    all += area;
+    if (std::any_of(std::begin(kStone), std::end(kStone),
+                    [&t](std::string_view word) { return t.name.find(word) != std::string::npos; }))
+      stone += area;
+  }
+  return stone > all / 2;
+}
+
+}  // namespace
+
 bool suits_lamps(const br::Map& map) {
+  if (map.family == br::Family::v38) return true;  // every one a base
+  if (map.family == br::Family::v46) return !of_stone(map);
   if (map.entities.empty()) return false;
   const std::string_view type = map.entities[0].get("worldtype");
   if (!type.empty()) return type == "2";
