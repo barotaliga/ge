@@ -214,6 +214,10 @@ constexpr double kHeldArmM = 0.20;
 // The share of the way from the shoulder to that cuff that stays with the shoulder whole: the
 // upper arm, whose cut end would show in the picture's corner.
 constexpr double kUpperShare = 0.4;
+// How far under the shoulder it was built from an arm is drawn, true metres, easing to nothing at
+// the cuff: a wide lens (110 across at 4:3) sees the sleeve of the built arm along the bottom of
+// the picture and, with the gun to a side, a piece of it alone in the corner.
+constexpr double kShoulderDropM = 0.10;
 
 // How firmly each vertex of the arms stays with the body (`HeldModel::anchor`): 1 at the shoulder,
 // where the look's offset has it from the grip at the model's origin, easing to 0 at the cuff. The
@@ -248,6 +252,11 @@ void anchor_arms(vm::HeldModel& out, const ge::assets::Model& source, const Weap
       out.anchor[v] =
           static_cast<float>(1 - ge::core::smoothstep(kUpperShare, 1.0, from_shoulder(v) / reach));
   }
+  // The shoulder lower in every pose: the hands and the gun stay where they are.
+  for (vm::HeldFrame& frame : out.frames)
+    for (size_t v = 0; v < out.anchor.size(); ++v)
+      frame.positions[v * 3 + 1] -=
+          static_cast<float>(kShoulderDropM * kBuiltScale) * out.anchor[v];
 }
 
 int most_poses(std::string_view clip) { return clip == "reload" ? kReloadPoses : kFirePoses; }
