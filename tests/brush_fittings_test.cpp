@@ -208,3 +208,25 @@ TEST(no_torch_is_hung_by_a_flame_the_map_shows) {
   quad(m, uint32_t(m.textures.size() - 1), SurfaceKind::planar, r, n);
   CHECK(fit_lamps(&m, glows(), Fitting::torch).empty());
 }
+
+// 47: its lights read by that version's rules, and one with a `corona` by it is seen already.
+TEST(a_version_47_maps_lamps_go_by_what_its_lights_give) {
+  const auto lit = [](const char* value, const char* fade, const char* corona) {
+    Map m = room(200);
+    m.family = Family::v46;
+    m.version = 47;
+    light(m, "0 0 150", value);
+    m.entities.back().pairs.emplace_back("fade", fade);
+    if (*corona != 0) {
+      Entity e;
+      e.pairs = {{"classname", "corona"}, {"origin", corona}};
+      m.entities.push_back(e);
+    }
+    return fit_lamps(&m, glows()).size();
+  };
+  CHECK(lit("250", "1", "") == 1);
+  CHECK(lit("100", "1", "") == 0);     // ends before it reaches a room
+  CHECK(lit("100", "0.25", "") == 1);  // goes four times as far
+  CHECK(lit("250", "1", "20 0 150") == 0);
+  CHECK(lit("250", "1", "100 0 40") == 1);
+}

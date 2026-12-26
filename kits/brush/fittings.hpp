@@ -6,8 +6,8 @@
 //
 // WHICH LIGHTS (`fit_lamps`): a `light` entity that light_sources.hpp's sort leaves a fill, or
 // would hand to a lamp more than kFitFarM away. One at a lamp's texture, a torch, a globe, one
-// handed to the sky or a glowing pool, one aimed (a spot), one at a model set into the map (46: the
-// mapper's own lamp or torch) and one too dim to be a lamp (kFitLeast) stay.
+// handed to the sky or a glowing pool, one aimed (a spot), one at a model or a `corona` set into
+// the map (46: the mapper's own lamp or torch) and one too dim to be a lamp (kFitLeast) stay.
 //
 // WHERE. The strongest first; one that sees a lamp already hung within kFitJoinM hangs in that one.
 // A map its faces light (38, 46) has many faint lights between them: there one lamp serves every

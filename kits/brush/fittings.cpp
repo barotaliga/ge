@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <numeric>
+#include <string_view>
 #include <vector>
 
 #include "bake/trace.hpp"
@@ -68,13 +69,20 @@ bool shows_a_picture(const Map& map, const Surface& s) {
   return whole(hi[3] - lo[3]) && whole(hi[4] - lo[4]) && wide >= kSize;
 }
 
-// Where a 46 map's own flames burn (their pictures, `flame_fire_name`): engine m, one a face.
+// Whether a 46 map's material of this name is a fire: a flame the modern look burns as gas
+// (`flame_fire_name`), or one that keeps its picture: a candle's, a fireplace's, a torch's embers.
+bool shows_fire(std::string_view name) {
+  return flame_fire_name(name) || name.starts_with("textures/sfx/c_flame_") ||
+         name.find("/fireplace") != name.npos || name.find("/torch_ember") != name.npos;
+}
+
+// Where a 46 map's own flames burn (`shows_fire`): engine m, one a face.
 std::vector<V3> own_flames(const Map& map) {
   std::vector<V3> out;
   if (map.family != Family::v46) return out;
   for (const Surface& s : map.surfaces) {
     if (s.count == 0 || s.texture >= map.textures.size()) continue;
-    if (!flame_fire_name(map.textures[s.texture].name)) continue;
+    if (!shows_fire(map.textures[s.texture].name)) continue;
     V3 mid = {0, 0, 0};
     for (uint32_t i = 0; i < s.count; ++i) {
       double p[3];
@@ -270,8 +278,18 @@ bool wall_place(const Faces& f, const V3& light, bool torch, Place* out, double*
 }
 
 // Whether `at` (engine m) stands within kFixtureM of a model set into the map (46): a chandelier, a
-// torch's holder or a lamp the mapper put there for the light, whatever its material says.
+// torch's holder or a lamp the mapper put there for the light, whatever its material says. Or of a
+// `corona` (47), the glare set round a flame or a lamp the map's own picture shows.
 bool by_a_model(const Map& map, const V3& at) {
+  for (const Entity& e : map.entities) {
+    float f[3];
+    if (e.get("classname") != "corona" ||
+        std::sscanf(e.get("origin").c_str(), "%f %f %f", &f[0], &f[1], &f[2]) != 3)
+      continue;
+    double p[3];
+    to_engine(f, p);
+    if (apart(v3(p), at) < kFixtureM) return true;
+  }
   for (const Surface& s : map.surfaces) {
     if (s.kind != SurfaceKind::mesh) continue;
     for (uint32_t i = 0; i < s.count; ++i) {
@@ -281,6 +299,15 @@ bool by_a_model(const Map& map, const V3& at) {
     }
   }
   return false;
+}
+
+// The value a light must have the least of to get a lamp (kFitLeast*). A version 47 map's straight
+// lights and its few by the square are told alike by what they give 128 units off, as a 46 map's.
+double told(const Map& map, const LightEntity& l) {
+  constexpr double kOff = 128, kOf46 = kOff * kOff / 7500;
+  if (map.version != 47) return l.value;
+  if (l.match_m > 0) return l.value * kOf46;
+  return l.value * std::max(1 - kOff * kUnitM / l.reach, 0.0) * kOf46;
 }
 
 // Whether a fitting could give a light of this colour: fire is redder than all else, and a lamp's
@@ -307,15 +334,16 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
   for (size_t i = 0; i < lights.size(); ++i) {
     const LightEntity& l = lights[i];
     const SourcedLight& s = sorted[i];
-    if (l.spot || l.fitted || l.value < least) continue;
+    if (l.spot || l.fitted || told(*map, l) < least) continue;
     if (faces_light && !could_give(l.colour, torch)) continue;
     const bool far =
         s.kind == LightSource::lamp && s.handed && apart(v3(l.pos), v3(s.at)) > kFitFarM;
     if ((s.kind == LightSource::fill || far) && !by_a_model(*map, v3(l.pos))) bare.push_back(i);
   }
   if (bare.empty()) return out;
-  std::stable_sort(bare.begin(), bare.end(),
-                   [&](size_t a, size_t b) { return lights[a].value > lights[b].value; });
+  std::stable_sort(bare.begin(), bare.end(), [&](size_t a, size_t b) {
+    return told(*map, lights[a]) > told(*map, lights[b]);
+  });
   const Faces faces(*map, glows);
   const std::vector<V3> flames = own_flames(*map);
   const auto by_a_fire = [&](const V3& from) {
