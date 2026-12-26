@@ -127,6 +127,7 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   if (ps.move_type == gc::kRtcwMoveDead || r.match.round.shown_ms != 0) return;
   const int32_t killer = is_player(r, blow.attacker) ? blow.attacker : gc::kRtcwEntityWorld;
   const bool by_hand = blow.cause == gc::kRtcwMpDeathSuicide;
+  rtcw_flag_leaves(r, blow.target);
   ps.move_type = gc::kRtcwMoveDead;
   RtcwEnt& told = rtcw_tell(r, e.r.origin, kRtcwSpEventObituary);
   told.s.event_parm = blow.cause;
@@ -195,7 +196,7 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   if (is_player(r, blow.attacker) && !own && !dead)
     state_of(r, blow.attacker).persistant[kKeptHits] += friends ? -blow.damage : blow.damage;
 
-  int32_t take = std::max(blow.damage, 1);
+  int32_t take = rtcw_tech_does(r, blow.attacker, std::max(blow.damage, 1));
   if (!dead && driven && finds_head(r, blow)) {
     take = gc::rtcw_mp_head_take(take);
     if ((ps.entity_flags & kRtcwFlagHatOff) == 0)
@@ -208,6 +209,7 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
     ps.stats[gc::kRtcwStatArmor] -= kept;
     take -= kept;
   }
+  if (!dead) take = rtcw_tech_lets_through(r, blow.target, take);
   RtcwWounds& w = r.wounds[size_t(blow.target)];
   w.taken += take;
   w.way = driven || blow.staggers ? blow.way : e.r.origin;

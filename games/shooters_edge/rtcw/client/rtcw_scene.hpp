@@ -95,6 +95,7 @@ struct RtcwSceneBook {
   std::vector<RtcwColumn> columns;            // its snow and bubbles
   std::vector<RtcwHung> hung;                 // what hangs on another's tag
   int32_t bat = 0;                            // the model a bat is drawn as
+  int32_t hook = 0;                           // Quake II's grapple's (cr_grapple), 0 none thrown
 };
 
 // The book of a level: `texts` are the configstrings as the release numbers them, `brush_models`
@@ -173,6 +174,12 @@ struct RtcwSceneModel {
   ge::gen3::FigureAxes instead_axes{};
 };
 
+// A grapple's hook out in the world (Quake II's, lent), and who threw it.
+struct RtcwSceneHook {
+  int32_t entity = 0, owner = 0;
+  float at[3] = {};
+};
+
 struct RtcwSceneBrush {
   int32_t entity = 0, brush = 0;
   float origin[3] = {}, angles[3] = {};
@@ -199,6 +206,7 @@ struct RtcwScene : GameScene {
   int32_t looks = 0;  // the book's rows of figures, met yet or not
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
+  std::vector<RtcwSceneHook> hooks;
   std::vector<ge::classic::RtcwNozzle> flames;  // fire traps and what burns by itself
   std::vector<RtcwBoltSource> coils;            // that throw lightning
   std::vector<RtcwColumn> columns;              // of snow and bubbles

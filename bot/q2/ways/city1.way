@@ -1,3 +1,7 @@
 # city1: the buttons, keys and triggers that open the way, in order, and the way out.
-key -1428 608 448   # the data spinner: city2's red door asks for it
-exit -2028 196 164  # to city2, by the upper way
+trigger -1204 202 358   # slides the big bridge out from under him, off its west end
+key -1428 608 448       # the data spinner: city2's red door asks for it
+button -1457 760 452    # a shot: the wall behind it opens
+button -1432 760 392    # opens the small door across
+button -1131 792 432    # behind it: the bridge comes back
+exit -2028 196 164      # to city2, by the upper way, over the bridge

@@ -93,6 +93,8 @@ class RtcwLentThings final : public WorldThings {
     if (held) {
       gun.weapon = told.weapon;
       gun.mouth = hand_.pose().muzzle.origin;
+      muzzle_.end_drawn = true;
+      std::ranges::copy(gun.mouth, std::begin(muzzle_.end));
     }
     const RtcwGlowEye eye = rtcw_glow_eye(*f.eye);
     fx_.step(f, gun, eye, now_ms);

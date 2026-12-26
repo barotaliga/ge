@@ -70,10 +70,10 @@ class RtcwLeftDrawn {
  public:
   // Nothing where the packs open hold neither game.
   void read(const ThingsRead& r);
-  static ge::brush::app::MeshRoom room();
+  ge::brush::app::MeshRoom room() const;
   const std::map<std::pair<int, int>, RtcwWornModel>& models() const { return models_; }
   // `listed`: the models before the shared list's own (kEffectModels). In the enhanced look
-  // (`classic` false) there is nothing to draw.
+  // (`classic` false) only a grapple's cable is drawn.
   void step(const FxFrame& fx, int listed, int32_t now_ms, const RtcwGlowEye& eye, bool classic);
   std::span<const RtcwLeftModel> standing() const { return standing_; }
   std::span<const ge::brush::app::MovingLight> lights() const { return lights_; }

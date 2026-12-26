@@ -7,11 +7,14 @@
 // ge:skill shooterbots bots testing
 #include "bot/brain/way_flood.hpp"
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "bot/brain/entities.hpp"
+#include "bot/brain/fighter.hpp"
 #include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/way_through.hpp"
 #include "check.hpp"
 #include "shooter_loop_bench.hpp"
 
@@ -132,6 +135,37 @@ TEST(the_bed_of_a_pool_of_lava_that_sinks_is_shut_until_it_is_down) {
   CHECK(found.size() == 1 && found[0].ent == lava && found[0].sinks == 240);
   CHECK(found[0].nodes == (std::vector<int32_t>{2}));  // the pit's bed, not the floor round it
   CHECK(pools("").empty());  // nothing ever lets it down: harm like any other
+}
+
+// Fact 1 come back to: its pool lies at its bed and the killing field over it is gone, so neither
+// box may be looked for where it is now; both go by the pool from there on.
+TEST(a_pool_found_sunk_takes_its_box_and_its_killing_field_off_with_it) {
+  Pit pit(0);
+  sh::MapSpec spec;
+  spec.entities =
+      "{ \"classname\" \"func_water\" \"model\" \"*1\" \"targetname\" \"t77\" \"angle\" \"-2\" } "
+      "{ \"classname\" \"trigger_hurt\" \"model\" \"*2\" \"targetname\" \"t77\" \"dmg\" \"200\" "
+      "\"spawnflags\" \"2\" } "
+      "{ \"classname\" \"trigger_relay\" \"target\" \"t77\" \"targetname\" \"t1\" }";
+  spec.models.resize(3);
+  spec.models[1].mins = {-128, -128, -256};
+  spec.models[1].maxs = {128, 128, -8};
+  spec.models[2].mins = {-128, -128, 0};
+  spec.models[2].maxs = {128, 128, 8};
+  pit.view.models = {"", "world", "*1"};
+  const int lava = pit.bench.spawn_box({0, 0, -240}, {-128, -128, -256}, {128, 128, -8},
+                                       sh::kSolidBsp, sh::kMovetypePush);
+  pit.bench.ent(lava).modelindex = 2;
+  sb::MapNav::Flood pool;
+  pool.ent = lava;
+  pool.box = {spec.models[1].mins, spec.models[1].maxs};
+  pool.sinks = 240;
+  pit.nav.floods = {pool};
+  pit.nav.graph.hurt_boxes = {{spec.models[2].mins, spec.models[2].maxs}, pool.box};
+  const auto f = std::make_unique<sb::Fighter>();
+  sb::way_init(pit.way, *f, pit.nav, sb::BotView(pit.view), spec);
+  CHECK(pit.way.fields == (std::vector<int32_t>{lava, lava}));
+  CHECK(pit.way.field_boxes == (std::vector<int32_t>{1, 0}));
 }
 
 TEST(water_over_a_dry_map_is_a_movers) {
