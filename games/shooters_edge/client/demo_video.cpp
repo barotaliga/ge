@@ -45,8 +45,8 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
-#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_hook.hpp"
+#if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #endif
 

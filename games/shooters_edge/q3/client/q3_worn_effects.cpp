@@ -21,10 +21,8 @@
 #include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/speck_size.hpp"
 #include "shooters_edge/client/world_fx.hpp"
-#if SE_REMIX_Q2_Q3
 #include "shooters_edge/q2/defs/q2_hook.hpp"
 #include "shooters_edge/q3/client/q3_own_items.hpp"
-#endif
 
 namespace shooters_edge::client {
 namespace {
