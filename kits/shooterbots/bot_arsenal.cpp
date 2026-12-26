@@ -90,6 +90,8 @@ double weapon_score(const BotWeapon& w, float d, bool far) {
       return 20;
     case WeaponCurve::double_:  // its spread is wider than a man past a few hundred units
       return d < 250 ? 60 : d < 350 ? 30 : 3;
+    case WeaponCurve::tight:
+      return d < 350 ? 62 : d < 550 ? 48 : 12;
     case WeaponCurve::spiker:
       return 35;
     case WeaponCurve::heavy:
