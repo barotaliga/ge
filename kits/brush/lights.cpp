@@ -616,4 +616,9 @@ std::vector<PanelLight> panel_lights(const Map& map) {
   return out;
 }
 
+bool lamp_model_47(const Map& map, const Surface& s) {
+  return map.version == 47 && s.kind == SurfaceKind::mesh && s.texture < map.textures.size() &&
+         map.textures[s.texture].name.starts_with("models/mapobjects/light/");
+}
+
 }  // namespace ge::brush

@@ -40,9 +40,10 @@ plugin's layout and rules.
   (`solo_level`: the things of its level with their links, his body, his guns) and is given back
   keys. `solo_player` works out what opens what from the links, fights, heals, reloads
   (`solo_seek`, `solo_fight`; what he keeps is `solo_mind`). `solo_plan` is a level's steps as
-  text, only for what the links do not say: most levels need `leave`. `solo_run` plays a level with
-  saves and loads, hashes the trail, and lists what is in reach and what shuts off the rest
-  (`solo_reach`). What failed is tried another way (a press from another near place, a leap missed
+  text, only for what the links do not say: most levels need `leave`. The engine runs
+  him through a level with saves (`engine/play/level_run.hpp`, docs/labs.md § Level labs) as the
+  `LevelGame` of `games/shooters_edge/labs/solo_game.hpp`; `solo_reach` lists what is in reach and
+  what shuts off the rest. `solo_run` is the older loop: nothing new is built on it (M77dh). What failed is tried another way (a press from another near place, a leap missed
   too often left out of his ways by `WayShun`); what shuts him off is asked a little a turn
   (`WayBarAsk`); what of the level cost him a game he is told after the load (`SoloPlayer::undoing`,
   `heed`) and keeps from. Judge a change over three seeds, never one. A host may also tell a gun's `heat`, a foe's gun `spun_up` and a view `doomed` (no
@@ -95,7 +96,8 @@ plugin's layout and rules.
   (`--game=<basedir>/<folder> --as=q1|q2 --map=a,b`; `--trip=N` tells one trip leg by leg).
 - **After a change to the solo player, the way search or a campaign's rules, play the levels**:
   `campaign-play --game=<pak or release zip> --as=q1|q2 --first=e1m1 --levels=7 --skill=0` (also
-  `--first=e1m8`, and `--first=demo1 --levels=4` at skills 0 and 1). The `golden` column says `same`
-  or `MOVED`. A moved trail that still ends `out` is recorded anew in `labs/solo_plans.hpp`; CI has
-  no packs and plays only the box hall.
+  `--first=e1m8`, and `--first=demo1 --levels=4` at skills 0 and 1). Seeds 1, 2 and 3 have kept
+  rows: the lab says whether each run is the same or moved, and fails on one that no longer ends.
+  Rows that moved and still end are kept anew in `labs/solo_plans.hpp` (`--keep=1` prints them); CI
+  has no packs and plays only the box hall.
 - Tests: `tests/shooterbots_<file>_test.cpp`; goldens `tests/golden/shooterbots_*.txt`.

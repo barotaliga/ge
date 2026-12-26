@@ -188,6 +188,9 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
   if (map.family == Family::v46) {
     // The faces' own pieces are the compile's many; here they are panels.
     std::vector<SurfaceLight> sky, panels;
+    // A version 47 map paints its hour by its sun: a low warm one, a moon. Ours has another.
+    if (map.version == 47 && lights != nullptr && lights->sun.set && lights->sun.intensity > 0)
+      in.dome.reset();
     if (lights != nullptr) sky = panels = lights->by_texture;
     for (SurfaceLight& s : sky)
       if (!s.sky) s = {};

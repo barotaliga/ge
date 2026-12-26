@@ -239,8 +239,9 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
   LivingLight out;
   const auto told = [&spec] { return spec.stop && spec.stop->load(std::memory_order_relaxed); };
   if (told()) return out;
-  out.world = map_scene(map, input.light,
-                        {.world_only = true, .resting = true, .dark_panels = input.panels});
+  out.world = map_scene(
+      map, input.light,
+      {.world_only = true, .resting = true, .dark_panels = input.panels, .pass_lamps = true});
   bake::Scene& scene = out.world.scene;
   if (std::none_of(scene.materials.begin(), scene.materials.end(),
                    [](const bake::Material& m) { return m.sky; }))

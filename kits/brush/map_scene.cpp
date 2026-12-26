@@ -14,6 +14,8 @@
 #include <string>
 #include <utility>
 
+#include "brush/lights.hpp"
+
 namespace ge::brush {
 
 namespace {
@@ -151,6 +153,7 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
     const Texture* t = s.texture < map.textures.size() ? &map.textures[s.texture] : nullptr;
     if (s.kind == SurfaceKind::liquid) left[si] = t == nullptr || glow_of(t->liquid) == 0;
     if (options.pass_clear && t != nullptr && t->clear && !t->sky) left[si] = 1;
+    if (options.pass_lamps && lamp_model_47(map, s)) left[si] = 1;
   }
   std::vector<uint8_t> open(map.surfaces.size(), 0);  // those that take light and stop none
   if (options.world_only) {

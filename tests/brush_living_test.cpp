@@ -7,6 +7,7 @@
 // ge:skill testing brush
 #include "brush/living.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -73,6 +74,23 @@ TEST(living_scene_world_only) {
     CHECK(s >= uint32_t(m.models[0].first_surface));
     CHECK(s < uint32_t(m.models[0].first_surface) + uint32_t(m.models[0].surface_count));
   }
+}
+
+// A version 47 map's lamp models are left out where asked, and nothing else is.
+TEST(living_scene_passes_the_lamps_models) {
+  Map m = fixture_map();
+  m.surfaces[0].kind = SurfaceKind::mesh;
+  m.textures.push_back({});
+  m.textures.back().name = "models/mapobjects/light/pendant2";
+  m.surfaces[0].texture = uint32_t(m.textures.size() - 1);
+  const auto holds = [&](int version) {
+    m.version = version;
+    const MapScene w = map_scene(m, input_of(m).light, {.pass_lamps = true});
+    CHECK(std::find(w.surface.begin(), w.surface.end(), 1u) != w.surface.end());
+    return std::find(w.surface.begin(), w.surface.end(), 0u) != w.surface.end();
+  };
+  CHECK(holds(46));
+  CHECK(!holds(47));
 }
 
 // An even lightmap answers its own brightness, 128 the light's 1, at every flat face's middle.
