@@ -216,11 +216,12 @@ void run(ge::lab::Lab& lab) {
       // Held, not a toy and not the whole picture (a built weapon at its true size in hands covers
       // more than a toy-scale one did); the muzzle (the tip) on the screen.
       // Centred, a gun is seen down its length and covers less.
-      const double least = centre ? 0.01 : 0.03;
+      // The melee weapon stands low on either side, most of its haft under the picture's edge.
+      const double least = centre || look.upright ? 0.01 : 0.03;
       if (share < least || share > 0.4) {
         ++problems;
         lab.note(key + ": it covers " + c[1] + " of the picture (stated " +
-                 (centre ? "0.01" : "0.03") + "..0.4)");
+                 (least < 0.03 ? "0.01" : "0.03") + "..0.4)");
       }
       if (!look.upright && (at[0] < 0.02 || at[0] > 0.98 || at[1] < 0.02 || at[1] > 0.98)) {
         ++problems;

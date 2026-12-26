@@ -95,12 +95,11 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     # The left hand under the fore-end, its palm up.
     rest = (0, 0.236, BORE_Z - 0.014)
     kit.anchor("support", rest)
-    kit.hand("l", centre=rest, axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.0265, holds="support",
-             index_curl=1.0, grip="cradle")
+    kit.hand("l", centre=rest, axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.0265, holds="support", grip="cradle")
     still = ((0, 0, 0), (0, 0, 0))
     kit.clip("fire", {
         "body": [(0.0, *still), (0.0334, (-0.0004, -0.0085, 0.0012), (0.010, 0, -0.003)), (0.1, *still)],

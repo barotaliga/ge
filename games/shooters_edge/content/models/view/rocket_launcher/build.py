@@ -95,10 +95,9 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     kit.anchor("support", (0, 0.215, -0.044))
-    kit.hand("l", holds="support", centre=(0, 0.215, -0.044), axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019,
-             index_curl=1.0)
+    kit.hand("l", holds="support", centre=(0, 0.215, -0.044), axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019)
     still = ((0, 0, 0), (0, 0, 0))
     back = ((0, -0.180, 0), (0, 0, 0))
     kit.clip("fire", {
@@ -109,7 +108,7 @@ def hold(kit):
     # The door let down, a rocket laid in through it.
     forge.Forge(kit, "rockets").reload((0, 0.215, -0.044), [
         {"part": "spare", "at": (-0.076, 0.150, TUBE_Z - 0.006), "way": (-0.080, 0.0, -0.010),
-         "seat": (-0.020, 0.0, 0.0)}],
+         "seat": (-0.062, 0.0, 0.0), "slips": (0.042, 0.0, 0.0)}],
         tilt=((0.03, -0.02, -0.03), (0.10, 0.26, -0.04)),
         opens={"door": ((0, 0, 0), (0, -2.0, 0))}, far=(-0.24, 0.10, -0.34))
 

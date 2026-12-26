@@ -2,6 +2,14 @@
 # In the forge style (../../STYLE.md); built by `ge asset build night_rifle`.
 builder: build.py
 source: ../weapon_kit.py
+source: ../held_hand.py
+source: ../hand_carry.py
+source: ../hand_pose.py
+source: ../hand_sculpt.py
+source: ../arm_sculpt.py
+source: ../../../kit/sdf.py
+source: ../../../kit/charts.py
+source: ../../../kit/mesh.py
 source: ../jpeg_full.py
 source: ../../forge.py
 source: ../../rounds.py

@@ -3,23 +3,24 @@
 # tall, the arms held 50 degrees below level. `PARTS` lists them with the box each is meshed in,
 # its cell, how many triangles it keeps and the bones that move it (rig.py).
 #
-# ge:summary The warden figure's sculpt: helm, cuirass, pauldrons, limbs, belt, cloth and boots as SDFs
+# ge:summary The warden figure's sculpt: helm, cuirass, pelt, pauldrons, limbs, belt, cloth and boots as SDFs
 # ge:keywords player-figure warden sculpt armour helm cuirass pauldron greave boot cloth belt sdf
 # ge:skill assets
 
 import numpy as np
 
+from arms import Arms
 from sdf import (Clay, Frame, ball, both, box, cloud, cut, dot, egg, join, length, limb, noise,
                  poly, rod, smooth, unit, v)
 from shapes import band, barrel, dents, keyed, rolled
 
 (IRON, PLATE, QUILT, TROUSER, LEATHER, STRAP, FUR, BRASS, MAIL, GLOW, WRAP, DARK, COWL, SOLE,
- GUNMETAL, WOOD, EDGE) = range(1, 18)
+ GUNMETAL, WOOD, EDGE, SACK) = range(1, 19)
 
 # The joints the sculpt is built round (the left side; the right is its mirror).
-SHOULDER = v(0, 21, 144)
-ELBOW = v(-1, 40, 122)
-WRIST = v(3, 57, 102)
+SHOULDER = v(0, 22.5, 144)
+ELBOW = v(-1, 41.5, 122)
+WRIST = v(3, 58.5, 102)
 HIP = v(0, 10.5, 93)
 KNEE = v(1.5, 13.5, 50)
 ANKLE = v(-2, 15, 10)
@@ -34,8 +35,8 @@ def rivets(clay, p, spots, r, mat=BRASS):
 
 
 TRUNK = [
-    (84, 0.0, 12.5, 17.5), (94, 0.0, 13.0, 17.5), (106, 0.5, 12.0, 15.5), (116, 0.8, 13.0, 17.0),
-    (130, 0.5, 15.5, 21.0), (141, -0.8, 14.5, 20.5), (148, -1.5, 11.0, 15.0), (156, -0.5, 7.0, 7.5),
+    (84, 0.0, 13.0, 18.2), (94, 0.0, 13.4, 18.2), (106, 0.5, 12.8, 16.8), (116, 0.8, 13.8, 18.6),
+    (130, 0.5, 16.4, 23.2), (141, -0.8, 15.6, 23.0), (148, -1.5, 12.4, 17.5), (156, -0.5, 8.5, 9.0),
 ]
 
 
@@ -100,37 +101,33 @@ def helm(p):
     return c.done()
 
 
-def cowl(p):
-    """The heavy cloth wound round the neck, its folds and its loose end over the left breast."""
-    c = Clay(p)
-    a = np.arctan2(p[:, 1], p[:, 0])
-    for i, (zz, rx, ry, r, tilt) in enumerate(((150.2, 11.4, 13.6, 3.4, 0.10), (153.6, 10.0, 11.4, 3.0, -0.07),
-                                                (147.0, 12.6, 15.8, 2.7, 0.02))):
-        lift = tilt * p[:, 1] - 0.16 * p[:, 0] + 0.7 * np.sin(2 * a + i * 1.7)
-        rad = np.hypot((p[:, 0] + 0.8) / rx, p[:, 1] / ry)
-        d = np.hypot((rad - 1) * min(rx, ry), (p[:, 2] - zz - lift) * 0.9) - r
-        d += 0.45 * np.sin(5 * a + p[:, 2] * 0.9 + i) * 0.5 + 0.35 * np.sin(11 * a - p[:, 2] * 1.3 + 2 * i) * 0.5
-        c.add(d, COWL, 0.8)
-    return c.done()
-
-
 # ---- the torso ----
 
 
 def gambeson(p):
-    """The quilted coat under the plate: the trunk, the shoulders and the sleeves to the elbow."""
-    y = np.abs(p[:, 1])
-    q = p.copy()
-    q[:, 1] = y
-    d = trunk(p)
-    arm = limb(q, SHOULDER + v(0, -3, 0), ELBOW + v(0, 1, -1), 8.8, 6.6)
-    t = np.clip(dot(q - SHOULDER, unit(ELBOW - SHOULDER)), 0, 31)
-    # Rolls of quilting round the sleeve, the cloth gathered at the elbow.
-    arm = arm - 0.55 * np.abs(np.sin(t * 0.62)) - 0.5 * noise(q, 4.0, 5)
-    d = join(d, arm, 5.0)
+    """The quilted coat under the plate, and the sackcloth sleeves out of its shoulders."""
+    q = p * v(1, 1, 1)
+    q[:, 1] = np.abs(p[:, 1])
+    body = trunk(p)
+    arm = limb(q, SHOULDER + v(0, -3, 0), ELBOW + v(0, 1, -1), 10.6, 9.4)
+    t = dot(q - SHOULDER, unit(ELBOW - SHOULDER))
+    if Clay.fine:
+        fold = np.where(p[:, 1] > 0, ARMS.folds(p, 1), ARMS.folds(p, -1))
+        arm = arm - 0.40 * fold * smooth(0, 6, t)
+    d = join(body, arm, 5.0)
     d = np.maximum(d, 100 - p[:, 2])
-    m = np.full(len(p), QUILT, dtype=np.int16)
+    m = np.where((arm < body) & (t > 5.5), SACK, QUILT).astype(np.int16)
     return d, m
+
+
+def breast(p):
+    """What the breastplate is beaten to: two breasts pressed out, the shoulder blades behind."""
+    x, z = p[:, 0], p[:, 2]
+    q = p.copy()
+    q[:, 1] = np.abs(p[:, 1])
+    d = trunk(p) - 1.6 - 1.4 * smooth(9, 0, q[:, 1]) * smooth(2, 9, x) * smooth(108, 128, z)
+    d = join(d, egg(q, (7.0, 9.6, 131.5), (11.8, 11.4, 9.8)), 4.0)
+    return join(d, egg(q, (-8.6, 10.2, 134), (9.6, 10.5, 11.0)), 5.0)
 
 
 def cuirass(p):
@@ -138,13 +135,9 @@ def cuirass(p):
     y, z, x = np.abs(p[:, 1]), p[:, 2], p[:, 0]
     q = p.copy()
     q[:, 1] = y
-    base = trunk(p) - 1.6 - 1.4 * smooth(9, 0, y) * smooth(2, 9, x) * smooth(108, 128, z)
-    # Two breasts pressed into the plate, the shoulder blades behind.
-    base = join(base, egg(q, (6.5, 8.6, 131.5), (11.2, 10.2, 9.8)), 4.0)
-    base = join(base, egg(q, (-8.0, 9.0, 134), (9.2, 9.5, 11.0)), 5.0)
-    base = base + dents(p, 7.0, 0.8, 11)
+    base = breast(p) + dents(p, 7.0, 0.8, 11)
     hole = np.hypot(np.hypot((q[:, 0] + 0.5) / 1.05, z - 143.5), 0) - 10.8
-    hole = np.where(y > 11, hole, np.maximum(hole, 11 - y))
+    hole = np.where(y > 13, hole, np.maximum(hole, 13 - y))
     neck = 1.0 * (z - 147.5 - 0.10 * y) + 0.13 * x
     # The upper plate ends in a shallow point; the lower one comes out from under it.
     hem = 119.5 - 4.5 * smooth(13, 0, y) * smooth(-2, 4, x) - z
@@ -164,196 +157,79 @@ def cuirass(p):
         c.add(np.maximum(np.hypot(f[:, 0] - s, f[:, 1]) - 0.62, np.maximum(np.abs(base - 1.6) - 0.5, -x)), BRASS, fine=True)
     for yy, zz in ((4, 119.6), (8.5, 121.2), (13, 122.6), (17, 122.8)):
         c.add(np.maximum(np.hypot(y - yy, z - zz) - 0.62, np.abs(base - 1.0) - 0.5), BRASS, fine=True)
-    # Gouges raked across the left breast.
-    for i in range(3):
-        g = Frame((15, 9.5 + i * 2.2, 131 - i * 0.7), x=(0, 0.42, 0.9), z=(1, 0, 0)).into(p)
-        w = 0.42 * (1 - (g[:, 0] / (7.5 - i)) ** 2)
-        c.carve(np.maximum(np.maximum(np.abs(g[:, 1]) - w, 0.25 - base), -x), IRON, fine=True)
+    # One old cut across the left breast, never beaten out.
+    g = Frame((15, 11.5, 130.0), x=(0, 0.80, 0.60), z=(1, 0, 0)).into(p)
+    cut = 0.45 * (1 - (g[:, 0] / 6.5) ** 2)
+    c.carve(np.maximum(np.maximum(np.abs(g[:, 1]) - cut, 0.25 - base), -x), IRON, fine=True)
     return c.done()
 
 
-def strap(p):
-    """A bandolier from the right shoulder to the left hip, its shells in loops across the front."""
+def pelt(p):
+    """A wolf's pelt over both shoulders and the upper back, high round the neck, drawn shut on the
+    breast by a strap between two iron discs."""
     c = Clay(p)
-    x, y, z = p[:, 0], p[:, 1], p[:, 2]
-    base = trunk(p) - 1.6 - 1.4 * smooth(9, 0, np.abs(y)) * smooth(2, 9, x) * smooth(108, 128, z)
+    x, z = p[:, 0], p[:, 2]
     q = p.copy()
-    q[:, 1] = np.abs(y)
-    base = join(base, egg(q, (6.5, 8.6, 131.5), (11.2, 10.2, 9.8)), 4.0)
-    base = join(base, egg(q, (-8.0, 9.0, 134), (9.2, 9.5, 11.0)), 5.0) - 1.3
-    n = unit((0, 0.80, 0.62))
-    line = dot(p - v(0, 0, 127), n)
-    along = dot(p - v(0, 0, 127), unit((0, 0.62, -0.80)))
-    edge = np.maximum(np.abs(line) - 2.9, np.maximum(z - 150, 100 - z))
-    c.add(band(base, edge, 0.65, 0.3), STRAP)
-    front = x > 0
-    for i in range(-3, 6):
-        a = along - i * 3.3 - 1.0
-        s = np.hypot(a, base - 1.35) - 1.12
-        s = np.where(front, np.maximum(s, np.abs(line - 0.3) - 3.4), 50)
-        c.add(s, BRASS)
-        s = np.where(front, np.maximum(np.hypot(a, base - 1.35) - 1.35, np.abs(line + 0.4) - 1.1), 50)
-        c.add(s, STRAP)
+    q[:, 1] = np.abs(p[:, 1])
+    if Clay.fine:
+        fall = noise(p, (2.2, 2.2, 7.0), 31) * 2.2 + noise(p, (1.1, 1.1, 3.6), 32) * 1.2
+    else:
+        fall = 1.8 + 1.2 * (noise(p, (5.0, 5.0, 11.0), 34) - 0.5)
+    hem = np.interp(x, [-14, 2, 14], [125.0, 134.0, 137.5]).astype(np.float32) + 5.0 * noise(p, (3.6, 3.6, 40), 33)
+    top = z - 152.0 + 0.24 * x
+    coat = both(breast(p) - 1.6 - fall, np.maximum(hem - z, top), 1.5)
+    ring = np.hypot(np.hypot((x + 1.6) / 11.6, q[:, 1] / 14.2) - 1, 0) * 11.8
+    ring = np.hypot(ring, (z - 149.6 + 0.24 * x) * 0.85) - 3.4 - fall
+    c.add(join(coat, ring, 3.0) * 0.85, FUR)
+    base = breast(p) - 3.6
+    c.add(band(base, np.maximum(np.maximum(np.abs(z - 141.5) - 1.3, q[:, 1] - 9.5), -x), 0.6, 0.25, 2.5), STRAP)
+    disc = np.maximum(np.hypot(q[:, 1] - 9.0, z - 141.5) - 2.9, -x)
+    c.add(band(base - 0.6, disc, 0.8, 0.35, 2.5), IRON)
+    c.add(band(base - 1.4, np.maximum(np.hypot(q[:, 1] - 9.0, z - 141.5) - 1.0, -x), 0.6, 0.3), BRASS, fine=True)
     return c.done()
 
 
-def pauldron_left(p):
-    """Three lames over the left shoulder and a plate raised against the neck."""
+def pauldron(p, side):
+    """Three broad lames over a shoulder, a keel over the first and a rim standing up at the neck."""
+    q = p * v(1, side, 1)
     c = Clay(p)
-    x, y, z = p[:, 0], p[:, 1], p[:, 2]
-    f = Frame((0, 23, 145), x=(1, 0, 0), z=(0, 0.42, 0.91)).into(p)
-    for i in range(3):
-        r = (15.4 - 1.3 * i, 14.4 - 1.2 * i, 13.0 - 1.0 * i)
-        at = (0, 5.2 * i, -4.6 * i)
-        s = egg(f, at, r) + dents(p, 5.0, 0.6, 21 + i)
-        drop = f[:, 2] - at[2]
-        e = np.maximum(-drop - 0.6 * i - 0.010 * f[:, 0] ** 2, at[1] - 11.5 + 0.8 * i - f[:, 1])
-        c.add(band(s, e, 0.75, 0.3, WORN), PLATE if i == 0 else IRON)
-        c.add(rolled(s, e + 0.5, 0.95), EDGE)
-        for xx in (-8.5, 8.5):
-            c.add(ball(f, (xx, at[1] + 4.5, at[2] + 8.6 - 0.5 * i), 0.85), BRASS, fine=True)
-    # The neck plate.
-    s = np.hypot(np.hypot(x + 0.5, (y - 4) * 0.72), 0) - 14.6
-    top = 160.5 - 0.10 * (x - 2) ** 2 * 0.35
-    e = np.maximum(np.maximum(z - top, 149 - z), 11.0 - y)
-    e = np.maximum(e, np.abs(x) - 10.5)
-    s2 = s - 0.10 * (z - 150)
-    c.add(band(s2, e, 0.8, 0.3, 2.0), PLATE)
-    c.add(rolled(s2, np.where(z > 150, e + 0.4, 5), 0.95), EDGE)
-    # A spine of iron down the first lame.
-    s = egg(f, (0, 0, 0), (15.4, 14.4, 13.0))
-    c.add(band(s - 0.4, np.maximum(np.abs(f[:, 0]) - 1.7, np.maximum(-f[:, 2] + 1, -f[:, 1] - 8)), 1.0, 0.4, WORN), IRON)
-    # One corner of the last lame is broken away.
-    c.carve(ball(f, (10.0, 16.5, -13.0), 5.2) + 1.2 * noise(p, 1.8, 9), EDGE)
-    return c.done()
-
-
-def mantle(p):
-    """A pelt thrown over the right shoulder, held by a leather cap."""
-    c = Clay(p)
-    q = p.copy()
-    q[:, 1] = -p[:, 1]
-    x, y, z = q[:, 0], q[:, 1], q[:, 2]
-    f = Frame((0, 21, 145), x=(1, 0, 0), z=(0, 0.36, 0.93)).into(q)
-    fall = noise(q, (2.2, 2.2, 7.0), 31) * 2.6 + noise(q, (1.1, 1.1, 3.6), 32) * 1.3
-    if not Clay.fine:
-        fall = 2.2 + 1.6 * (noise(q, (4.0, 4.0, 11.0), 34) - 0.5)
-    d = egg(f, (0, 1.0, -2.0), (14.5, 14.5, 11.5)) - fall + 1.0
-    under = trunk(p) - 2.6
-    d = join(d, both(egg(f, (0, -9, 1), (15.0, 9.5, 8.0)) - fall, -under - 6), 4.0)
-    ragged = f[:, 2] + 7.5 + 3.8 * noise(q, (3.2, 3.2, 40), 33)
-    d = both(d, -ragged, 0.6)
-    c.add(d * 0.8, FUR)
-    cap = egg(f, (0, 2.0, 0.6), (11.4, 11.0, 11.4))
-    e = np.maximum(-f[:, 2] + 3.0, -10.5)
-    c.add(band(cap - 1.2, e, 0.7, 0.3), LEATHER)
-    c.add(rolled(cap - 1.2, e + 0.3, 0.75), STRAP)
-    c.add(ball(f, (0, 2.0, 13.2), 2.0), BRASS)
-    for a in np.arange(0, 6.28, 0.785):
-        c.add(ball(f, (9.6 * np.cos(a), 2.0 + 9.3 * np.sin(a), 6.6), 0.7), BRASS, fine=True)
+    f = Frame((0, 25.5, 145.5), x=(1, 0, 0), z=(0, 0.40, 0.92)).into(q)
+    x, y, z = f[:, 0], f[:, 1], f[:, 2]
+    for i in (2, 1, 0):
+        r = (16.8 - 1.5 * i, 15.6 - 1.0 * i, 12.6 - 0.6 * i)
+        at = (0, 5.0 * i, -5.0 * i)
+        s = egg(f, at, r) + dents(p, 8.0, 0.5, 21 + i + (side > 0) * 5)
+        # Each comes to a blunt point outward and lies over the next.
+        e = np.maximum(at[2] + 0.4 + 0.016 * x**2 - z, -11.0 + at[1] - y)
+        c.add(band(s, e, 0.9, 0.35, WORN), PLATE if i == 0 else IRON)
+        c.add(rolled(s - 0.1, e + 0.6, 1.15), EDGE)
+        for xx in (-9.0, 9.0):
+            c.add(ball(f, (xx, at[1] + 5.0, at[2] + 7.6 - 0.3 * i), 0.95), BRASS, fine=True)
+    s = egg(f, (0, 0, 0), (16.8, 15.6, 12.6))
+    c.add(band(s - 0.6, np.maximum(np.abs(x) - 2.0, np.maximum(1.5 - z, -y - 10)), 1.1, 0.4, WORN), IRON)
+    for yy, zz in ((-4.0, 13.1), (4.5, 13.0), (10.5, 10.1)):
+        c.add(ball(f, (0, yy, zz), 1.5), EDGE)
+    rim = np.maximum(np.abs(x) - 11.0 + 0.10 * np.maximum(z - 9, 0) ** 2, np.abs(y + 10.2 + 0.18 * (z - 8)) - 0.8)
+    c.add(np.maximum(rim, np.maximum(z - 15.5 + 0.03 * x**2, 5.0 - z)) - 0.3, IRON)
     return c.done()
 
 
 # ---- the arms (the left as built; the right mirrored) ----
 
 
-def fore(q):
-    """Points in the forearm's frame: x from the elbow to the wrist, y the back of the arm, z up
-    the thumb's side."""
-    f = Frame(ELBOW, x=WRIST - ELBOW, y=(0.1, 0.75, 0.65))
-    return f.into(q)
+# The held weapons' own arms (arms.py), on his joints; `BACK` the way the arm's back faces.
+BACK = (0.1, 0.75, 0.65)
+ARMS = Arms(SHOULDER, ELBOW, WRIST, BACK)
 
 
-FORE = float(np.linalg.norm(WRIST - ELBOW))
-
-
-def sleeve(f):
-    t = f[:, 0]
-    r = np.interp(t, [-4, 3, 10, FORE - 3, FORE + 2], [6.2, 6.6, 6.4, 4.3, 3.9]).astype(np.float32)
-    return np.hypot(f[:, 1] * 1.04, f[:, 2]) - r
-
-
-def arm_right(p):
-    """The right forearm: a steel vambrace, a couter over the elbow."""
-    q = p * v(1, -1, 1)
-    f = fore(q)
-    c = Clay(p)
-    t = f[:, 0]
-    s = sleeve(f)
-    c.add(np.maximum(s, np.maximum(-t - 5, t - FORE - 1)), QUILT)
-    s2 = s - 1.0 + dents(p, 4.0, 0.5, 41)
-    e = np.maximum(5.0 - 2.0 * smooth(-2, 6, f[:, 1]) - t, t - FORE + 1.0)
-    c.add(band(s2, e, 0.7, 0.25, 3.0), IRON)
-    c.add(rolled(s2, e + 0.3, 0.85), EDGE)
-    c.add(band(s2 - 0.7, np.maximum(np.abs(f[:, 2] - 0.0) - 1.3, np.maximum(-f[:, 1], np.maximum(6 - t, t - FORE + 3))), 0.7, 0.3, 3.0), IRON)
-    for tt in (9.5, 17.5):
-        c.add(band(s2 - 0.8, np.abs(t - tt) - 1.0, 0.45, 0.2, 3.0), STRAP)
-    # The couter sits where the elbow points: behind and out.
-    g = np.stack([t, (f[:, 1] - f[:, 2]) * 0.7071, (f[:, 1] + f[:, 2]) * 0.7071], 1)
-    k = egg(g, (-1.0, 2.2, 0), (6.8, 6.6, 7.2)) + dents(p, 3.5, 0.4, 42)
-    c.add(band(k, np.maximum(-g[:, 1] + 1.0, -9), 0.7, 0.3, WORN), IRON)
-    c.add(rolled(k, -g[:, 1] + 1.4, 0.85), EDGE)
-    c.add(ball(g, (-1.0, 8.9, 0), 1.3), BRASS)
-    return c.done()
-
-
-def arm_left(p):
-    """The left forearm: a leather bracer over linen wraps, a strap at the elbow."""
-    f = fore(p)
-    c = Clay(p)
-    t = f[:, 0]
-    s = sleeve(f)
-    c.add(np.maximum(s, np.maximum(-t - 5, t - FORE + 1)), QUILT)
-    turn = np.arctan2(f[:, 2], f[:, 1]) / 6.2832
-    roll = np.abs(((t * 0.42 + turn) % 1.0) - 0.5) * 2
-    w = s - 0.55 - 0.45 * roll
-    c.add(np.maximum(w, np.maximum(FORE - 7.5 - t, t - FORE - 1.6)), WRAP)
-    c.add(np.maximum(w, np.maximum(-t - 1, t - 5.5)), WRAP)
-    s2 = s - 1.1
-    e = np.maximum(4.2 - t, t - FORE + 6.0)
-    c.add(band(s2, e, 0.65, 0.3, 3.0), LEATHER)
-    c.add(rolled(s2, e + 0.3, 0.7), STRAP)
-    for tt in (7.5, 12.0, 16.5):
-        c.add(band(s2 - 0.75, np.abs(t - tt) - 0.95, 0.4, 0.2, 3.0), STRAP)
-        c.add(box(f, (tt, 4.0, 5.2), (1.3, 1.0, 0.8), 0.3), BRASS)
-    # Iron splints along the back of the arm.
-    for a in (-0.75, 0.0, 0.75):
-        g = np.abs(np.arctan2(f[:, 2], f[:, 1]) - a) * 5.5 - 1.0
-        c.add(band(s2 - 0.9, np.maximum(g, np.maximum(5.5 - t, t - FORE + 7.5)), 0.6, 0.25, 3.0), IRON)
-    return c.done()
-
-
-# A fist closed round a grip: the grip's axis is the hand frame's z, 7.4 cm past the wrist.
-GRIP = 7.6
-HAND = 1.12  # the fists stand a little larger than life, to be read from across a room
+def bracer(p, side):
+    d, iron = ARMS.bracer(p, side)
+    return d, np.where(iron, IRON, LEATHER).astype(np.int16)
 
 
 def fist(p, side):
-    q = p * v(1, side, 1)
-    f = Frame(WRIST, x=WRIST - ELBOW, y=(0.1, 0.75, 0.65)).into(q) / HAND
-    c = Clay(p)
-    x, y, z = f[:, 0], f[:, 1], f[:, 2]
-    # The back of the hand and the palm, the fingers folded over in front.
-    palm = box(f, (4.6, 1.6, 0.0), (4.2, 2.6, 4.5), 1.6)
-    c.add(limb(f, (-1.5, 0, 0), (2.5, 0.8, 0), 3.7, 3.6), LEATHER)
-    c.add(palm, LEATHER, 1.5)
-    for i in range(4):
-        zz = 3.7 - 2.45 * i
-        k = 1.36 - 0.07 * abs(i - 1)
-        reach = 8.8 - 0.35 * abs(i - 1)
-        a, b, e, g = (reach - 1.2, 2.9, zz), (reach + 1.4, 0.3, zz), (reach - 0.2, -2.4, zz), (reach - 3.4, -2.5, zz)
-        fin = join(limb(f, a, b, k, k), join(limb(f, b, e, k, k * 0.95), limb(f, e, g, k * 0.95, k * 0.85), 0.2), 0.2)
-        c.add(fin, LEATHER, 0.25)
-    thumb = join(limb(f, (2.6, -0.5, 4.2), (6.0, -3.4, 5.0), 1.75, 1.6), limb(f, (6.0, -3.4, 5.0), (9.0, -3.6, 3.2), 1.55, 1.3), 0.4)
-    c.add(thumb, LEATHER, 0.4)
-    # A plate over the back of the hand with studs on the knuckles, the cuff's hem.
-    back = box(f, (4.2, 3.3, 0.0), (3.4, 1.3, 4.2), 0.7)
-    c.add(back, IRON if side < 0 else STRAP)
-    for i in range(4):
-        c.add(ball(f, (8.4, 4.2, 3.7 - 2.45 * i), 1.05), IRON)
-    c.add(np.maximum(np.abs(np.hypot(y, z) - 4.3) - 0.75, np.abs(x + 0.8) - 1.3) - 0.2, STRAP)
-    d, m = c.done()
-    return d * HAND, m
+    d, iron = ARMS.glove(p, side)
+    return d, np.where(iron, IRON, LEATHER).astype(np.int16)
 
 
 # ---- the hips and the legs ----
@@ -363,12 +239,12 @@ def trousers(p):
     y, z = np.abs(p[:, 1]), p[:, 2]
     q = p.copy()
     q[:, 1] = y
-    thigh = limb(q, HIP + v(0, 0.3, -1), KNEE + v(-0.5, 0, 4), 10.6, 8.0)
-    shin = limb(q, KNEE + v(-0.8, 0, 2), ANKLE + v(-0.5, 0, 16), 7.6, 6.2)
+    thigh = limb(q, HIP + v(0, 0.3, -1), KNEE + v(-0.5, 0, 4), 11.6, 8.8)
+    shin = limb(q, KNEE + v(-0.8, 0, 2), ANKLE + v(-0.5, 0, 16), 8.2, 6.9)
     d = join(thigh, shin, 3.0)
     # Folds hanging from the hip and bunched over the boot and behind the knee.
     fold = np.sin(z * 0.55 + 2.2 * np.sin(np.arctan2(q[:, 1] - 12, q[:, 0]) * 2) + 3 * noise(q, 9.0, 51))
-    d = d - 0.75 * fold * (0.35 + 0.65 * smooth(70, 45, z)) - 0.9 * noise(q, (4.0, 4.0, 9.0), 52)
+    d = d - 0.6 * fold * (0.35 + 0.65 * smooth(70, 45, z)) - 0.4 * noise(q, (4.0, 4.0, 9.0), 52)
     seat = both(np.maximum(trunk(p) + 0.8, z - 101), 88 - z, 5.0)
     d = join(d, seat, 4.0)
     return np.maximum(d, z - 100), np.full(len(p), TROUSER, dtype=np.int16)
@@ -377,9 +253,11 @@ def trousers(p):
 def mail(p):
     """A skirt of mail from the belt to the upper thigh, open at the front for the loincloth."""
     z = p[:, 2]
-    r = barrel(p, z, [(78, 0, 17.6, 23.6), (88, 0, 15.8, 21.0), (102, 0.2, 13.2, 17.2)])
+    r = barrel(p, z, [(76, 0, 20.2, 26.6), (88, 0, 17.6, 23.4), (102, 0.2, 13.8, 18.4)])
     r = r - 0.6 * np.sin(np.arctan2(p[:, 1], p[:, 0]) * 9) * smooth(100, 82, z)
-    hem = 80.5 + 1.6 * np.sin(np.arctan2(p[:, 1], p[:, 0]) * 7) + 2.0 * noise(p, 4, 61)
+    # Pressed flat beneath the cloth behind, which would otherwise be pierced by a fold.
+    r = r + 1.8 * smooth(14.0, 11.5, np.abs(p[:, 1])) * smooth(-4, -10, p[:, 0]) * smooth(94, 89, z)
+    hem = 79.0 + 1.6 * np.sin(np.arctan2(p[:, 1], p[:, 0]) * 7) + 2.0 * noise(p, 4, 61)
     e = np.maximum(hem - z, z - 101)
     return band(r, e, 0.6, 0.2), np.full(len(p), MAIL, dtype=np.int16)
 
@@ -397,9 +275,9 @@ def belt(p):
     c.add(plate, IRON)
     c.add(box(np.stack([x - 16.6, np.abs(y), tilt], 1), (0, 3.2, 0), (0.7, 0.7, 3.7), 0.3), BRASS)
     c.add(ball(np.stack([x, np.abs(y), np.abs(tilt)], 1), (17.0, 4.8, 2.5), 0.5), BRASS, fine=True)
-    # Pouches on both hips and a roll behind.
-    for at, half, turn in (((9.5, 16.0, 97.5), (3.4, 2.6, 4.6), (0.55, 0.85, 0)), ((1.5, 20.6, 97.5), (3.6, 2.6, 4.8), (0, 1, 0)),
-                           ((8.5, -17.0, 97.5), (3.8, 2.8, 5.0), (0.55, -0.85, 0)), ((-8.5, -17.5, 98), (3.4, 2.4, 4.2), (-0.5, -0.85, 0))):
+    # A pair of pouches before and behind either hip, and a roll behind.
+    for at, half, turn in (((10.0, 16.5, 97.5), (3.6, 2.7, 4.8), (0.55, 0.85, 0)), ((10.0, -16.5, 97.5), (3.6, 2.7, 4.8), (0.55, -0.85, 0)),
+                           ((-9.0, 17.8, 97.8), (3.6, 2.5, 4.5), (-0.5, 0.85, 0)), ((-9.0, -17.8, 97.8), (3.6, 2.5, 4.5), (-0.5, -0.85, 0))):
         f = Frame(at, x=(-turn[1], turn[0], 0) if turn[1] > 0 else (turn[1], -turn[0], 0), z=(0, 0, 1)).into(p)
         body = box(f, (0, 0, 0), half, 1.3) - 0.5 * noise(p, 3, 71)
         c.add(body, LEATHER)
@@ -416,14 +294,14 @@ def cloth(p, back):
     """The torn cloth hanging from the belt, before (0) or behind (1)."""
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     s = -1.0 if back else 1.0
-    low, wide = (52.0, 11.5) if back else (56.0, 8.6)
+    low, wide = (52.0, 12.0) if back else (55.0, 9.0)
     t = np.clip((99 - z) / (99 - low), 0, 1)
-    sheet = s * x - (15.6 + 3.4 * t) - 1.1 * np.sin(y * 0.62 + 0.6 + 2.2 * back) * (0.3 + 0.9 * t) + 0.018 * y * y * (1 - t)
-    hem = low + 5.5 * noise(p, (50, 2.6, 50), 81 + back) + 5.0 * np.abs(np.sin(y * 0.36 + 1.1)) + 2 * back
+    sheet = s * x - (17.0 + 4.6 * t) - 1.1 * np.sin(y * 0.62 + 0.6 + 2.2 * back) * (0.3 + 0.9 * t) + 0.018 * y * y * (1 - t)
+    hem = low + 3.5 * noise(p, (50, 2.6, 50), 81 + back) + 0.030 * y * y + 2 * back
     e = np.maximum(np.maximum(hem - z, z - 101), np.abs(y) - wide - 1.6 * t + 0.8 * noise(p, (50, 50, 3), 83))
     # A long tear up from the hem.
-    tear = np.abs(y - (2.5 - 6 * back) - 0.12 * (z - 60)) - 0.055 * (low + 21 - z)
-    e = np.maximum(e, -np.maximum(tear, z - low - 21))
+    tear = np.abs(y - (2.5 - 6 * back) - 0.12 * (z - 60)) - 0.040 * (low + 14 - z)
+    e = np.maximum(e, -np.maximum(tear, z - low - 14))
     d = band(sheet, e, 0.75, 0.3)
     return d * 0.85, np.full(len(p), TROUSER, dtype=np.int16)
 
@@ -458,7 +336,7 @@ def greave(p, side):
     f = shin_frame(q)
     c = Clay(p)
     x, y, z = f[:, 0], f[:, 1], f[:, 2]
-    r = np.interp(z, [-38, -30, -14, -4], [6.5, 6.6, 8.4, 8.0]).astype(np.float32)
+    r = np.interp(z, [-38, -30, -14, -4], [7.0, 7.2, 9.1, 8.7]).astype(np.float32)
     s = np.hypot(x * 0.93 + 0.3, y) - r - 0.9 * smooth(4, 0, np.abs(y)) * smooth(0, 4, x) + dents(p, 5.0, 0.6, 101 if side > 0 else 102)
     e = np.maximum(np.maximum(-31.5 - z, z + 4.5 - 1.8 * smooth(6, 0, np.abs(y))), -x - 1.0)
     c.add(band(s, e, 0.8, 0.3), IRON)
@@ -467,13 +345,13 @@ def greave(p, side):
         c.add(np.maximum(np.abs(z - zz) - 1.3, np.abs(s - 0.2) - 0.6), STRAP)
         c.add(box(f, (-7.0 if zz == -11 else -6.0, 4.6, zz), (1.0, 1.5, 1.5), 0.4), BRASS)
     # The cop: a domed plate with a keel and a fan at its outer side, a lame above and below.
-    k = egg(f, (1.8, 0, 1.8), (8.8, 8.3, 8.2)) - 0.9 * smooth(3, 0, np.abs(y)) + dents(p, 4.0, 0.5, 103)
+    k = egg(f, (1.8, 0, 1.8), (9.6, 9.1, 8.6)) - 0.9 * smooth(3, 0, np.abs(y)) + dents(p, 4.0, 0.5, 103)
     ke = np.maximum(-x - 0.5, np.abs(z - 1.8) - 6.6)
     c.add(band(k, ke, 0.8, 0.35), IRON)
     c.add(rolled(k, ke + 0.5, 0.95), EDGE)
     fan = np.hypot(np.hypot(x + 0.5, z - 1.8), 0) - 5.6 - 0.6 * np.abs(np.sin(np.arctan2(z - 1.8, x + 0.5) * 3))
-    c.add(band(y - 8.6 + 0.03 * (x**2), fan, 0.7, 0.3), IRON)
-    c.add(ball(f, (-0.5, 9.4, 1.8), 1.4), BRASS)
+    c.add(band(y - 9.4 + 0.03 * (x**2), fan, 0.7, 0.3), IRON)
+    c.add(ball(f, (-0.5, 10.2, 1.8), 1.4), BRASS)
     return c.done()
 
 
@@ -600,26 +478,24 @@ def pair(name, f, lo, hi, cell, keep, bones):
     for s, t in ((1, "l"), (-1, "r")):
         a, b = (lo[1], hi[1]) if s > 0 else (-hi[1], -lo[1])
         out.append(Part(f"{name}_{t}", lambda p, s=s: f(p, s), (lo[0], a, lo[2]), (hi[0], b, hi[2]), cell, keep,
-                        [x + "_" + t if x in ("hand", "shin", "foot", "thigh", "fore", "upper") else x for x in bones]))
+                        [x + "_" + t if x in ("hand", "shin", "foot", "thigh", "fore", "upper", "pauld") else x for x in bones]))
     return out
 
 
 PARTS = [
     Part("helm", helm, (-17, -15, 150), (18, 15, 189), 0.4, 1000, ["head"]),
-    Part("cowl", cowl, (-18, -21, 140), (17, 21, 162), 0.6, 420, ["chest", "neck"]),
-    Part("gambeson", gambeson, (-20, -52, 99), (20, 52, 158), 0.8, 760, ["spine", "chest", "upper_l", "upper_r", "fore_l", "fore_r"]),
-    Part("cuirass", cuirass, (-22, -26, 98), (24, 26, 153), 0.6, 1000, ["chest", "spine"]),
-    Part("strap", strap, (-24, -26, 98), (26, 26, 152), 0.5, 420, ["chest", "spine"]),
-    Part("pauldron_left", pauldron_left, (-18, 6, 128), (18, 46, 164), 0.5, 680, ["upper_l", "chest"]),
-    Part("mantle", mantle, (-20, -44, 126), (20, -4, 166), 0.6, 520, ["upper_r", "chest"]),
-    Part("arm_left", arm_left, (-12, 30, 90), (14, 66, 134), 0.45, 420, ["fore_l"]),
-    Part("arm_right", arm_right, (-13, -66, 90), (14, -28, 134), 0.45, 440, ["fore_r"]),
-    *pair("fist", fist, (-9, 48, 84), (17, 76, 112), 0.35, 460, ["hand"]),
+    Part("gambeson", gambeson, (-21, -55, 99), (21, 55, 158), 0.8, 760, ["spine", "chest", "upper_l", "upper_r", "fore_l", "fore_r"]),
+    Part("cuirass", cuirass, (-23, -28, 98), (25, 28, 153), 0.6, 1000, ["chest", "spine"]),
+    Part("pelt", pelt, (-27, -30, 118), (25, 30, 166), 0.6, 760, ["chest", "neck"]),
+    *pair("pauldron", pauldron, (-20, 9, 124), (20, 50, 166), 0.5, 640, ["pauld"]),
+    Part("arm_left", lambda p: bracer(p, 1), (-17, 26, 83), (20, 74, 139), 0.45, 360, ["fore_l"]),
+    Part("arm_right", lambda p: bracer(p, -1), (-17, -74, 83), (20, -26, 139), 0.45, 360, ["fore_r"]),
+    *pair("fist", fist, (-14, 45, 76), (23, 83, 117), 0.22, 520, ["hand"]),
     Part("trousers", trousers, (-22, -29, 20), (20, 29, 102), 0.8, 760, ["pelvis", "thigh_l", "thigh_r", "shin_l", "shin_r"]),
-    Part("mail", mail, (-22, -28, 76), (22, 28, 103), 0.6, 360, ["pelvis", "thigh_l", "thigh_r"]),
+    Part("mail", mail, (-24, -31, 74), (24, 31, 103), 0.6, 380, ["pelvis", "thigh_l", "thigh_r"]),
     Part("belt", belt, (-25, -26, 88), (21, 27, 112), 0.5, 700, ["pelvis"]),
-    Part("cloth_front", lambda p: cloth(p, 0), (8, -16, 50), (26, 16, 103), 0.5, 200, ["pelvis", "cloth_f"]),
-    Part("cloth_back", lambda p: cloth(p, 1), (-26, -18, 46), (-8, 18, 103), 0.5, 220, ["pelvis", "cloth_b"]),
+    Part("cloth_front", lambda p: cloth(p, 0), (10, -17, 49), (30, 17, 103), 0.5, 200, ["pelvis", "cloth_f"]),
+    Part("cloth_back", lambda p: cloth(p, 1), (-30, -18, 46), (-10, 18, 103), 0.5, 220, ["pelvis", "cloth_b"]),
     *pair("tasset", tasset, (-14, 2, 68), (22, 32, 104), 0.5, 260, ["pelvis", "thigh"]),
     *pair("greave", greave, (-14, 1, 14), (18, 27, 64), 0.5, 420, ["shin"]),
     *pair("boot", boot, (-14, 5, -1), (24, 29, 27), 0.5, 480, ["foot", "shin"]),

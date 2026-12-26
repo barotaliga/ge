@@ -78,8 +78,10 @@ colour alone, so the colour must stand by itself.
 A player may hold a weapon to the right, in the middle or to the left (the picture mirrored), and
 higher or lower. So each weapon is finished on its top and both its sides, reads from straight
 behind (its crest, its ammunition or its coil show over the top), and its arms stay out of the
-picture's edges at every one of those places. The arms are the warden's: a brown leather glove with
-iron over its knuckles, a leather bracer splinted with iron, a sackcloth sleeve.
+picture's edges at every one of those places. The arms: a brown leather glove, stitched along its fingers,
+patched where the thumb forks, rubbed pale on its knuckles and tips and strapped at the wrist; a
+leather bracer laced on its inner side, splinted with iron along its back and buckled twice; a
+creased sackcloth sleeve.
 
 ## Never
 

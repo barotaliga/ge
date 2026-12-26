@@ -78,7 +78,7 @@ def colours(part, p, n, m, sharp, sky):
             rgb[s] = mix(c, SOOT, 0.35 * crease + 0.55 * groove[s])
         elif k == b.FUR:
             strand = noise(p[s], (0.45, 0.45, 5.0), seed + 31) * 0.65 + noise(p[s], (0.25, 0.25, 2.5), seed + 32) * 0.35
-            c = mix(tone((0.040, 0.029, 0.021)), tone((0.250, 0.195, 0.135)), smooth(0.25, 0.85, strand + 0.25 * sharp[s]))
+            c = mix(tone((0.036, 0.027, 0.020)), tone((0.300, 0.235, 0.165)), smooth(0.25, 0.85, strand + 0.25 * sharp[s]))
             rgb[s] = c * (0.65 + 0.6 * big[s])[:, None]
         elif k == b.WRAP:
             weave = 0.5 + 0.5 * np.sin(p[s] @ unit((0.2, 0.7, 0.68)) * 14.0)
@@ -107,7 +107,7 @@ def colours(part, p, n, m, sharp, sky):
             rgb[s] = mix(under, SOOT, 0.35 * smooth(0.0, 0.5, chip) * smooth(1.0, 0.5, chip))
             paint = chip < 0.5
             kind[np.flatnonzero(s)[paint]] = SHIRT
-            light[s] = 0.50 + 0.34 * (mid[s] - 0.45) + 0.12 * (fine[s] - 0.5) + 0.20 * ridge[s] - 0.40 * groove[s] - 0.34 * smooth(0.42, 0.70, big[s])
+            light[s] = 0.50 + 0.34 * (mid[s] - 0.45) + 0.12 * (fine[s] - 0.5) + 0.20 * ridge[s] - 0.40 * groove[s] - 0.16 * smooth(0.42, 0.70, big[s])
         elif k in (b.QUILT, b.COWL, b.TROUSER):
             u, w = p[s] @ unit((0.15, 0.75, 0.65)), p[s] @ unit((0.2, -0.65, 0.75))
             weave = 0.5 * np.sin(u * 9.0) * np.sin(w * 9.0)
@@ -122,11 +122,20 @@ def colours(part, p, n, m, sharp, sky):
             if k == b.TROUSER:
                 l = l - 0.05
                 patch = smooth(0.60, 0.66, cloud(p[s], 7.0, seed + 71, 2))
-                l = l - 0.13 * patch
-            l = l - 0.30 * smooth(0.45, 0.72, big[s])
+                l = l - 0.06 * patch
+            l = l - 0.13 * smooth(0.45, 0.72, big[s])
             light[s] = l
             kind[s] = PANTS if k == b.TROUSER else SHIRT
             rgb[s] = tone((0.10, 0.08, 0.06)) * (l * 2)[:, None]
+        elif k == b.SACK:
+            for side in (1, -1):
+                w = np.flatnonzero(s)[(p[s, 1] > 0) == (side > 0)]
+                rgb[w] = tone(b.ARMS.paint("sleeve", p[w], n[w], side))
+    if part.name.startswith(("arm_", "fist_")):  # as the held weapons' arms are painted
+        side = 1 if part.name in ("arm_left", "fist_l") else -1
+        rgb = tone(b.ARMS.paint(part.name.split("_")[0], p, n, side))
+        # Seen from across a hall: the studs, splints and worn seams brought out of the dark hide.
+        rgb = mix(rgb * 1.35, BARE, 0.55 * (m == b.IRON) * ridge + 0.10 * ridge)
     # Mud and soot from the ground up.
     if part.name not in ("gun", "axe"):
         low = smooth(46, 4, p[:, 2] + 16 * (mid - 0.5)) * smooth(0.30, 0.62, mid + 0.35 * smooth(20, 0, p[:, 2]))
