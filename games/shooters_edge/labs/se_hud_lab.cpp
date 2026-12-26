@@ -22,9 +22,13 @@
 // checked at every size and pictured at the first. Last, a PLAYER'S HUD CONFIG (`--cfg=<file>`,
 // a sample by default): the modern look before and after it, every element it names moved or gone.
 //
+// `--install=<folder> --original=<folder>` (labs/original_hud.sh runs it so) draws none of that:
+// Quake's own status bar, from the packs under the install, held to the original's pictures.
+//
 // ge:summary Lab: Shooter's Edge's six HUD looks and their options at five screen sizes
 // ge:keywords lab hud se-hud shooter status-bar classic modern compact looks viewports
 // ge:keywords hud_sbar hud_vitals hud_guns arena tactical minimal
+// ge:keywords original compare-original hold_to_original
 // ge:keywords free-art layout-problems screenshot hud-config player-cfg configured
 // ge:skill ui labs
 // ge:test tests/shooters_edge_hud_test.cpp
@@ -39,9 +43,15 @@
 #include "core/num_text.hpp"
 #include "hud/layout.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/labs/hud_original.hpp"
 #include "shooters_edge/labs/viewports.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "ui/raster.hpp"
 
@@ -244,7 +254,100 @@ const gh::Placed* placed_named(const std::vector<gh::Placed>& placed, std::strin
   return nullptr;
 }
 
+// How long before its picture a moment was staged, s, and the items a level starts with (the
+// axe, the shotgun, the shells).
+constexpr double kStagedAgo = 0.85;
+constexpr double kFlashS = 1;  // a gun flashes so long when it is had
+constexpr uint32_t kFirstItems = 4096 | 1 | 256;
+
+// The original's state as the window's status: the counts and the items word its program holds.
+se::Status status_of(const ge::classic::labs::HudMoment& m) {
+  se::Status s;
+  s.t = m.number("time");
+  s.health = static_cast<int>(m.number("health"));
+  s.armour = static_cast<int>(m.number("armor"));
+  s.current_ammo = static_cast<int>(m.number("ammo.current"));
+  s.ammo = {static_cast<int>(m.number("ammo.shells")), static_cast<int>(m.number("ammo.nails")),
+            static_cast<int>(m.number("ammo.rockets")), static_cast<int>(m.number("ammo.cells"))};
+  const auto items = static_cast<uint32_t>(m.number("items"));
+  const auto has = [&](int bit) { return (items >> bit & 1) != 0; };
+  s.items = items;
+  s.owned = static_cast<uint8_t>(items & 0x7f);  // the guns: the word's first seven bits
+  s.armour_class = has(15)   ? se::ArmourClass::heavy
+                   : has(14) ? se::ArmourClass::medium
+                   : has(13) ? se::ArmourClass::light
+                             : se::ArmourClass::none;
+  static constexpr const char* kHeld[] = {// the agent tool has no name for the axe
+                                          "none",           "shotgun",      "supershotgun",
+                                          "nailgun",        "supernailgun", "grenadelauncher",
+                                          "rocketlauncher", "lightning"};
+  for (int k = 0; k < 8; ++k)
+    if (m.text("weapon") == kHeld[k]) s.weapon = static_cast<se::Weapon>(k);
+  s.key_silver = has(17), s.key_gold = has(18);
+  const auto power = [&](se::Power p, int bit) {
+    if (has(bit)) s.power_s[static_cast<size_t>(p)] = 28;
+  };
+  power(se::Power::cloak, 19), power(se::Power::shield, 20);
+  power(se::Power::suit, 21), power(se::Power::damage, 22);
+  return s;
+}
+
+// QUAKE'S STATUS BAR HELD TO THE ORIGINAL'S: the window's own drawing at quality 0 from each
+// moment's state, in the pictures of the packs under `--install`.
+void hold_to_original(ge::lab::Lab& lab) {
+  const auto& game = shooters_edge::profiles::q1_game();
+  const auto& content = shooters_edge::profiles::content_of(game);
+  shooters_edge::client::SearchPath files;
+  std::string error;
+  se::HudArt art;
+  const se::FileFind find = [&](std::string_view path, std::vector<uint8_t>& store) {
+    return shooters_edge::client::find_file(files, path, store);
+  };
+  if (!shooters_edge::client::open_game_dir(lab.arg("install"), std::string(content.base_dir),
+                                            files, error, content) ||
+      !se::classic_art_from_packs(find, &art, &error))
+    return lab.fail(error, "pass --install=<the folder holding Quake's base folder>. Skill: ui.");
+  art.finish();
+  ge::classic::labs::HudHeld held(lab, "Quake");
+  for (const ge::classic::labs::HudMoment& m :
+       ge::classic::labs::hud_moments(lab, lab.arg("original"))) {
+    se::Hud hud = se::make_hud();
+    ge::console::Console console;
+    se::add_cvars(console, hud);
+    console.execute("hud_style classic; crosshair 0");
+    hud.classic_picture = true;
+    hud.sbar_fill = 1;
+    const se::Status status = status_of(m);
+    // A gun just given flashes: what he came with is seen first, the rest rose with the lines.
+    se::Status before = status;
+    before.t -= kStagedAgo + kFlashS;
+    before.items &= kFirstItems;
+    se::fill_hud(hud, before, art);
+    before.t += kFlashS;
+    before.items = status.items;
+    se::fill_hud(hud, before, art);
+    ui::Image img;
+    img.width = m.bare.width, img.height = m.bare.height, img.rgba = m.bare.rgba;
+    ui::DrawList dl;
+    dl.begin(img.width, img.height);
+    shooters_edge::client::ScreenGraph graph;
+    shooters_edge::client::draw_status_2d(dl, hud, status, art, se::hud_style(art), {}, graph,
+                                          status.t, img.width, img.height);
+    ui::render(dl, img);
+    ge::lab::Picture ours = picture_of(std::move(img));
+    shooters_edge::effects::Screen screen;
+    screen.classic = true;
+    shooters_edge::effects::take_powers(screen, static_cast<int>(status.items));
+    double tint[4];
+    shooters_edge::effects::screen_blend(screen, tint, {});
+    ge::classic::labs::tint_drawn(m, tint, ours);
+    held.hold(m, ours);
+  }
+  held.finish();
+}
+
 void run(ge::lab::Lab& lab) {
+  if (!lab.arg("original").empty()) return hold_to_original(lab);
   const gh::Style style = se::hud_style();
   // The free set always; the player's classic pictures too when the flag names their folder.
   std::vector<std::pair<std::string, se::HudArt>> sets;
@@ -475,7 +578,11 @@ const ge::lab::LabSpec kSpec{
       "classic pictures too (never committed or published beyond a private page)"},
      {"cfg", "",
       "a player's HUD config (hud_ settings) pictured before and after; the lab's own "
-      "sample config by default"}},
+      "sample config by default"},
+     {"install", "", "with --original: the folder holding Quake's base folder"},
+     {"original", "",
+      "a folder of the original's status bars (labs/original_hud.sh): Quake's own bar held to "
+      "them, and nothing else drawn"}},
     "--viewports=1280x720,390x844",
     run,
 };

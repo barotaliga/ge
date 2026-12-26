@@ -19,6 +19,7 @@
 #include "shooters_edge/q2/server/q2_gz.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_powers.hpp"
+#include "shooters_edge/q2/server/q2_screens.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace shooters_edge::server {
@@ -152,6 +153,7 @@ bool fight_drop(Q2Server& s, int slot, int item) {
       if (d == nullptr) return false;
       d->count = n;
       held -= n;
+      check_selection(s, slot);
       return true;
     }
     default: {  // a powerup, a key, power armour: one thrown
@@ -163,6 +165,7 @@ bool fight_drop(Q2Server& s, int slot, int item) {
       }
       if (toss(s, slot, item, 0) == nullptr) return false;
       p.body.counts[item]--;
+      check_selection(s, slot);
       return true;
     }
   }
