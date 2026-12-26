@@ -184,6 +184,10 @@ bool read_place(const ThingsRead& r, const RtcwOwnThing& row, Place place, RtcwW
 
 }  // namespace
 
+bool rtcw_read_own_shot(const ThingsRead& r, std::string_view name, RtcwWornModel& out) {
+  return read_place(r, {.flies = name}, Place::kFlies, out);
+}
+
 void RtcwOwnThings::read(const ThingsRead& r, int32_t number, std::string_view file) {
   const RtcwOwnThing* row = rtcw_own_thing(file);
   if (row == nullptr) return;
