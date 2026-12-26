@@ -1,14 +1,14 @@
 // THE MENU'S CARVED LETTERS, ONE PICTURE EACH: the classic menu's strips (`mainmenu`, `sp_menu`)
 // set their rows' words in carved capitals and small capitals. A row or a name the strips have no
-// words for (SELECT GAME, DEMOS, the games' names on SELECT GAME) is written in those letters by
-// code: when the pack loads, every letter the table knows is cut out of the strips into its own
-// picture, each piece of it holding only the letter's own pixels (a speck a piece's box caught of
-// a neighbour, a part under `kSpeck` pixels, is left out), and set on the strips' common line; a
-// letter the strips hold in one size only is made in the other by doubling or dropping its
-// straightest rows and columns (the A from the a, the h from the H), the F from the E and the I;
-// and the three in neither size are pieced from others (the B an I and two half O's, the X two
-// leaned I's crossed, the Z a leaned I under the E's bars), their small capitals shrunk from them;
-// `carved_layout` lays a word out from them, spaced as the strips space theirs.
+// words for (SELECT GAME, DEMOS) is written in those letters by code: when the pack loads, every
+// letter the table knows is cut out of the strips into its own picture, each piece of it holding
+// only the letter's own pixels (a speck a piece's box caught of a neighbour, a part under `kSpeck`
+// pixels, is left out), and set on the strips' common line; a letter the strips hold in one size
+// only is made in the other by doubling or dropping its straightest rows and columns (the A from
+// the a, the h from the H), the F from the E and the I; and the three in neither size are pieced
+// from others (the B an I and two half O's, the X two leaned I's crossed, the Z a leaned I under
+// the E's bars), their small capitals shrunk from them; `carved_layout` lays a word out from them,
+// spaced as the strips space theirs.
 //
 // The table was measured on one set of strips, named by their print (`ClassicArt::strip_print`);
 // on any other set no letter is cut and the caller writes the word in the glyph sheet instead.

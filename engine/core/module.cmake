@@ -7,7 +7,7 @@ set(GE_LIBM_VENDORED
   engine/core/libm/fdlibm_exp_log.cpp)
 add_library(ge_core STATIC ${GE_LIBM_VENDORED} engine/core/libm/pow.cpp
   engine/core/solar.cpp engine/core/moon.cpp engine/core/output.cpp engine/core/num_text.cpp engine/core/parallel.cpp
-  engine/core/thread_name.cpp engine/core/replace_file.cpp engine/core/read_file.cpp
+  engine/core/thread_name.cpp engine/core/side_work.cpp engine/core/replace_file.cpp engine/core/read_file.cpp
   engine/core/shared_file.cpp
   engine/core/json_read.cpp engine/core/json_write.cpp engine/core/inflate.cpp
   engine/core/deflate.cpp)

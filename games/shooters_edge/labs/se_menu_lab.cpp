@@ -211,9 +211,11 @@ constexpr PageShot kPages[] = {
      "The root: SELECT GAME first, then SINGLE PLAYER, MULTIPLAYER, DEMOS, OPTIONS, HELP and "
      "QUIT, the focus on MULTIPLAYER."},
     {"games", "",
-     "SELECT GAME: each game added by the picture of its name and its edition, the game playing "
-     "in colour, the one remix plays it with half, then ADD GAME, which asks for a game's "
-     "folder."},
+     "SELECT GAME: each game added, a row of its name and edition, the game playing lit, the one "
+     "remix plays it with half, then ADD GAME, which asks for a game's folder."},
+    {"game-list", "",
+     "SELECT GAME, one game's own list: the original game, then its mission packs; "
+     "more than fit scroll with the focus and never reach the foot."},
     {"single", "",
      "SINGLE PLAYER: NEW GAME runs `newgame` (the packs' single-player program from the map "
      "start); LOAD and SAVE open the save slots."},
@@ -387,16 +389,24 @@ void run(ge::lab::Lab& lab) {
       if (classic && art != "fixture") g.host.files = &pack_files;
       int dimmed = 0, rows = 0;
       for (const PageShot& ps : kPages) {
-        if (std::string_view(ps.page) == "games")
+        const bool game_list = std::string_view(ps.page) == "game-list";  // under "games"
+        if (game_list || std::string_view(ps.page) == "games")
           g.menu.games().set_lister([] {
             return std::vector<sm::GameRow>{
-                {.id = "q1", .install = "/games/classic", .edition = "Registered", .playing = true},
+                {.id = "q1", .install = "/games/classic", .edition = "Full game", .playing = true},
+                {.id = "q1", .install = "/games/classic", .pack = "a", .pack_name = "First Pack"},
+                {.id = "q1", .install = "/games/classic", .pack = "b", .pack_name = "Second Pack"},
                 {.id = "q2", .install = "/games/q2", .edition = "Full game", .remixed = true},
                 {.id = "q3", .install = "/games/q3"}};
           });
         // NEW GAME's question is opened from the single-player page, so its NO goes back there.
         const bool asked = std::string_view(ps.page) == "newgame";
-        g.menu.show(g.host, asked ? "single" : ps.page);
+        g.menu.show(g.host, asked ? "single" : game_list ? "games" : ps.page);
+        if (game_list) {
+          ge::ui::MenuInput enter;
+          enter.accept = true;
+          g.menu.update(enter, false, g.host, 0);
+        }
         if (asked) g.menu.main().open("newgame");
         if (*ps.focus) g.menu.main().focus(ps.focus);
         if (std::string_view(ps.page) == "setup") g.menu.update({}, false, g.host, 0);  // figure

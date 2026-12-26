@@ -15,6 +15,7 @@
 #include "bake/trace.hpp"
 #include "core/parallel.hpp"
 #include "core/prng.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::bake {
 
@@ -22,6 +23,7 @@ namespace {
 
 constexpr double kPi = 3.141592653589793;
 constexpr double kBias = 0.01;         // m: rays start this far off their face
+constexpr double kRays = 0.98;         // of a bake's time, tracing; the rest fills and smooths
 constexpr double kInsideShare = 0.25;  // a luxel whose rays meet more backs than this is inside
 
 double lum(const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
@@ -224,7 +226,8 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   out.direct.assign(texels * 3, 0.0f);
   if (texels == 0) return out;
   const auto stopped = [&] {
-    return options.stop != nullptr && options.stop->load(std::memory_order_relaxed);
+    return options.leg.given_up() ||
+           (options.stop != nullptr && options.stop->load(std::memory_order_relaxed));
   };
   const auto given_up = [] {
     Lightmap none;
@@ -309,8 +312,28 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   const size_t count = luxels.size();
   std::vector<double> dsum(count * 3, 0.0), dlum(count, 0.0);  // the direct light's direction
 
+  // Each stage's stretch of the whole, by the rays it traces a luxel: a gather ray's hit asks for
+  // no light of its own, so a pass costs its samples, and the direct light a ray a light a sample.
+  const double direct_cost = static_cast<double>(std::max(1, options.light_samples)) *
+                             static_cast<double>(std::max<size_t>(scene.lights.size(), 1));
+  const double pass_cost = std::max(1, options.samples);
+  const double whole = direct_cost + pass_cost * options.bounces;
+  // The luxels' rays: on the pool, or as side work in pieces of a row's worth.
+  const auto over_luxels = [&](double from, double cost, auto&& body) {
+    if (!options.beside_a_game) {
+      core::parallel_bands(count, workers, body);
+      options.leg.go_on((from + cost) / whole * kRays);
+      return;
+    }
+    constexpr size_t kPiece = 64;
+    core::run_pieces((count + kPiece - 1) / kPiece,
+                     {.beside_a_game = true, .most = options.workers},
+                     options.leg.part(from / whole * kRays, (from + cost) / whole * kRays),
+                     [&](size_t i) { body(i * kPiece, std::min(count, (i + 1) * kPiece)); });
+  };
+
   // DIRECT.
-  core::parallel_bands(count, workers, [&](size_t lo, size_t hi) {
+  over_luxels(0, direct_cost, [&](size_t lo, size_t hi) {
     uint64_t r = 0;
     for (size_t i = lo; i < hi && !stopped(); i++) {
       core::Rng rng = core::make_rng(mix(mix(options.seed, static_cast<uint32_t>(i)), 0));
@@ -383,7 +406,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   std::vector<uint8_t> inside(count, 0);
   const int samples = std::max(1, options.samples);
   for (int pass = 0; pass < options.bounces; pass++) {
-    core::parallel_bands(count, workers, [&](size_t lo, size_t hi) {
+    over_luxels(direct_cost + pass * pass_cost, pass_cost, [&](size_t lo, size_t hi) {
       uint64_t r = 0;
       for (size_t i = lo; i < hi && !stopped(); i++) {
         const Luxel& l = luxels[i];
@@ -538,6 +561,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
       (state[luxels[i].atlas] == 1 ? stats->luxels : stats->filled)++;
     stats->rays = rays.load();
   }
+  options.leg.go_on(1);
   return out;
 }
 

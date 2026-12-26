@@ -39,16 +39,8 @@ struct TagWord {
 };
 // The same rows on Quake II's tags (q2_plate_letters.hpp), in its capitals as its own tags have
 // them.
-constexpr char kQ1Tag[] = {'Q', 'U', 'A', 'K', 'E'};
-constexpr char kQ2Tag[] = {'Q', 'U', 'A', 'K', 'E', ' ', 'I', 'I'};
-constexpr char kQ3Tag[] = {'Q', 'U', 'A', 'K', 'E', ' ', 'I', 'I', 'I'};
-constexpr TagWord kTagWords[] = {{"demos", "DEMOS"},
-                                 {"games", "SELECT GAME"},
-                                 {"help", "HELP"},
-                                 {"ranked", "RANKED GAME"},
-                                 {"game-q1", std::string_view(kQ1Tag, std::size(kQ1Tag))},
-                                 {"game-q2", std::string_view(kQ2Tag, std::size(kQ2Tag))},
-                                 {"game-q3", std::string_view(kQ3Tag, std::size(kQ3Tag))}};
+constexpr TagWord kTagWords[] = {
+    {"demos", "DEMOS"}, {"games", "SELECT GAME"}, {"help", "HELP"}, {"ranked", "RANKED GAME"}};
 
 // Row `id`'s word on Quake II's tags, or empty.
 std::string_view tag_word(const ClassicArt& art, std::string_view id) {
@@ -60,16 +52,15 @@ std::string_view tag_word(const ClassicArt& art, std::string_view id) {
 
 // `text` on a tag, its top left at (x, y), classic px; from the lit tags' letters when `lit` and
 // they have them.
-void set_tag(const ClassicPen& pen, std::string_view text, float x, float y, bool lit,
-             Tone tone = Tone::full) {
-  draw_pieces(pen, tag_pieces(pen.art, text, lit, nullptr, tone), x, y);
+void set_tag(const ClassicPen& pen, std::string_view text, float x, float y, bool lit) {
+  draw_pieces(pen, tag_pieces(pen.art, text, lit, nullptr), x, y);
 }
 
 // The hook's row word: on a tag built from the plates' letters, else none.
-bool tag_hook(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
+bool tag_hook(const ClassicPen& pen, std::string_view id, float x, float y, bool lit) {
   const std::string_view text = tag_word(pen.art, id);
   if (text.empty()) return false;
-  set_tag(pen, text, x, y, lit, tone);
+  set_tag(pen, text, x, y, lit);
   return true;
 }
 
@@ -157,9 +148,8 @@ void q2_classic_title(const ClassicPen& pen, const ClassicTitle& t) {
   pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 0, true);
 }
 
-bool q2_classic_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit,
-                     Tone tone) {
-  return tag_hook(pen, id, x, y, lit, tone);
+bool q2_classic_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit) {
+  return tag_hook(pen, id, x, y, lit);
 }
 
 float q2_classic_word_width(const ClassicArt& art, std::string_view id) {

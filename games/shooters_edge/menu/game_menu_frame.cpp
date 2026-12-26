@@ -237,6 +237,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
         return;
       case Outcome::games:
         show_games();
+        if (e.item == "mods") games_.open_playing();  // the game's own list
         return;
       case Outcome::pack:
         start_pack(pack_row_folder(e.page, e.item));

@@ -410,13 +410,17 @@ void place_own_bubbles(FxState& s, int effect_models, double t, FxFrame& out) {
 
 std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
                                              bool coloured, std::vector<effects::Light>& keep) {
-  const auto changes = [&](const effects::Light& l) {
-    return !coloured || (modern && l.group == effects::kLightMuzzle);
+  const auto boost = [&](const effects::Light& l) {
+    return !modern                               ? 1.0
+           : l.group == effects::kLightMuzzle    ? effects::kMuzzleBoost
+           : l.group == effects::kLightExplosion ? effects::kExplosionBoost
+                                                 : 1.0;
   };
+  const auto changes = [&](const effects::Light& l) { return !coloured || boost(l) != 1; };
   if (std::none_of(lights.begin(), lights.end(), changes)) return lights;
   keep.assign(lights.begin(), lights.end());
   for (effects::Light& l : keep) {
-    if (modern && l.group == effects::kLightMuzzle) l.boost *= effects::kMuzzleBoost;
+    l.boost *= boost(l);
     if (!coloured) {
       const double y = std::max({l.colour[0], l.colour[1], l.colour[2]});
       l.colour[0] = l.colour[1] = l.colour[2] = y;

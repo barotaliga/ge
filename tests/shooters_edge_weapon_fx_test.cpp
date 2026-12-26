@@ -106,6 +106,15 @@ TEST(a_blasts_light_follows_its_fire_and_goes_out) {
   CHECK(fx::blast_light(blasts[0], 0.4, &later));
   CHECK(later.colour[0] < first.colour[0]);
   CHECK(!fx::blast_light(blasts[0], 3.0, &gone));
+  // Fire's orange from its first moment to its last flames, never the deep red that only a red wall
+  // shows: green at least a sixth of red as light (told as it is seen: the square root).
+  CHECK(first.group == fx::kLightExplosion && first.colour[0] > 4);
+  for (const double t : {0.0, 0.1, 0.2, 0.3, 0.4}) {
+    fx::Light l;
+    CHECK(fx::blast_light(blasts[0], t, &l));
+    CHECK(6 * l.colour[1] * l.colour[1] > l.colour[0] * l.colour[0]);
+    CHECK(l.colour[0] >= l.colour[1] && l.colour[1] > l.colour[2]);
+  }
 }
 
 // The other blasts are kin of the common one: the big one the same ball larger and throwing more,
@@ -154,7 +163,9 @@ TEST(a_bfgs_blast_is_green_plasma_that_throws_only_its_motes) {
     CHECK(p.v[1] >= 0 && p.size < 0.07f);  // off the floor it burst on, each a thread or a mote
   }
   fx::Light l;
-  CHECK(fx::blast_light(great[0], 0.02, &l) && l.colour[1] > 4 * l.colour[0]);
+  CHECK(fx::blast_light(great[0], 0.02, &l));
+  // Four times the green as light (told as it is seen: the square root).
+  CHECK(l.colour[1] * l.colour[1] > 4 * l.colour[0] * l.colour[0]);
   gr::Strike crater;
   CHECK(!gr::strike_blast(great[0], crater));  // its burnt dish is the round's own strike
 }

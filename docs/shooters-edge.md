@@ -2086,7 +2086,7 @@ every pass, and judged by captioned screenshots:
   `make lab LAB=se-client ARGS="--game=<folder> --map=<name>"` draws a pack's map in
   both looks, for private pictures only. The `se-world` lab pictures every named view in both. The player sets the picture with
   cvars: `vid_classic` (classic mode: 1 the classic look, 0 the modern), and for the modern look `r_fx_lights` (the light the
-  effects throw, default 0.2 of the classic's), `r_fx_glow` (a spark's glow, default 0.15) and
+  effects throw, default 0.2 of the classic's; a gun's flash and an explosion are boosted over it), `r_fx_glow` (a spark's glow, default 0.15) and
   `r_bloom_strength` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
   and `r_slime_glow` (the slime's faint green light, default 1), `r_lava_bright` (the lava's own glow, times its default) and
   `r_slime_fumes` (how high the fumes stand over the slime, times its default, 0 none); the modern's exposure and bloom
@@ -2239,13 +2239,15 @@ why it is no demo. BACKSPACE goes up a folder, LEFT and RIGHT through the places
 
 **A classic game in its own look, picked from SELECT GAME (M18k2).** SELECT GAME is the main
 menu's first row, so ENTER on a fresh start goes straight to it (`menu_games`;
-`menu/games_page.hpp`). It shows each classic game the content profiles know by a picture of its
-name (`menu/art/<id>.png`, embedded; the names are pictures, never words in the tree), the
-install its `fs_basedir_<id>` names (`client/installs.hpp`) and that
-install's edition, read from its packs the moment it is picked (the profile's `full_game` file
-found or not: Shareware or Registered, Quake II's Demo or Full game). ENTER on a game with an
-install set opens it; on one never found, or FIND ANOTHER INSTALL, the window's folder chooser,
-and the folder is taken by whichever game's base folder it holds (`install_of`). Picked, a game starts as the
+`menu/games_page.hpp`). It lists the classic games whose
+install its `fs_basedir_<id>` names (`client/installs.hpp`), a row of ordinary text each: the
+game's name and the install's edition ("Quake (full game)"; without the profile's `full_game` file,
+Quake's shareware, every other game's demo). ENTER on a game opens its own list: "Original
+Quake", then its mission packs by their names (never its mods, which the console's `gamedir`
+plays); ENTER there opens that one, and ESCAPE goes back to the games. Rows that do not fit scroll
+with the focus, so neither list reaches the foot's line about whose the games are. ADD GAME, the
+last row, is the window's
+folder chooser, and the folder is taken by whichever game's base folder it holds (`install_of`). Picked, a game starts as the
 classic games start (`client/game_start.hpp`): the menu goes, the console covers the screen with the
 packs added, and once the game's first recording plays (or its first map has loaded) the console
 slides up at `scr_conspeed`, the game's own name and unit for the speed (Quake's lines a
@@ -2257,7 +2259,7 @@ recording, and closes it again, and nothing modern is left on screen: the consol
 game's glyph sheet over its own console background (`menu/classic_console.hpp`, the engine's
 `ui::sheet_font`), the HUD's words in the same sheet (`hud::hud_style(art)`), and DEMOS, JOIN A
 GAME and SELECT GAME are drawn in the game's letters under carved titles (`menu/classic_pages.hpp`;
-SELECT GAME's own row, DEMOS and the two games' names on it set by code in the strips' carved letters:
+SELECT GAME's own row and title and DEMOS set by code in the strips' carved letters:
 `q1/menu/q1_carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
 pack loads, dropping any speck of a neighbour a letter's box caught, and a word is laid out from them
 on one 20 px line with a pixel between letters). Lab `se-attract` draws
@@ -2272,8 +2274,7 @@ down the left, a plate for each row, the lit plate and the spinning cursor on th
 Each page under it has its banner over the top. SELECT GAME and DEMOS have no plate of
 their own, so each is built from the other plates' letters cut out as see-through ink, the
 missing ones pieced from them, laid on a tag of the banners' dirty metal as wide as the word
-(`q2/menu/q2_plate_letters.hpp`, held to the plates' print). SELECT GAME's title and the two games'
-names on it are built the same way. The lobby and the scoreboard stay
+(`q2/menu/q2_plate_letters.hpp`, held to the plates' print). The lobby and the scoreboard stay
 modern in Quake II until their pictures are read.
 
 **Bots on the simulation (M18r).** A bot is a client of the server like any player. Its only

@@ -400,6 +400,8 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 - Threads only in a bake whose every output is a pure function of its index
   (`core::parallel_bands`, `engine/core/parallel.hpp`): the same bits on any number of
   workers, held by `tests/core_parallel_test.cpp` and every map digest. Never in a step.
+  Work of seconds beside a running game (a bot map, a rebaked light) goes on threads of its own
+  that give way to it (`core::run_pieces`, `engine/core/side_work.hpp`), by the same promise.
 - Iteration order is explicit. No `unordered_map` iteration feeds a result. Sorting
   uses `std::stable_sort`: equal keys keep their order, and that order is part of the
   result.

@@ -330,27 +330,22 @@ void GameMenu::show_games() {
 
 void GameMenu::update_games(const ui::MenuInput& in, Host& host) {
   if (in.up || in.down) cue(ui::MenuCue::move);
-  switch (games_.input(in)) {
-    case GamesAction::leave:
-      cue(ui::MenuCue::back);
-      in_games_ = false;
-      refresh_main(host);
-      return;
-    case GamesAction::open:
-      game_ask_ = {.asked = true,
-                   .browse = false,
-                   .id = games_.chosen().id,
-                   .install = games_.chosen().install,
-                   .pack = games_.chosen().pack};
-      cue(ui::MenuCue::enter);
-      return;
-    case GamesAction::browse:
-      cue(ui::MenuCue::enter);
-      game_ask_ = {
-          .asked = true, .browse = true, .id = games_.chosen().id, .install = {}, .pack = {}};
-      return;
-    case GamesAction::none:
-      return;
+  const GamesAction did = games_.input(in);
+  if (did == GamesAction::none) return;
+  const bool left = did == GamesAction::leave;
+  cue(left || did == GamesAction::out ? ui::MenuCue::back : ui::MenuCue::enter);
+  if (left) {
+    in_games_ = false;
+    refresh_main(host);
+  } else if (did == GamesAction::open || did == GamesAction::browse) {
+    // The window's to do: the row's game opened, or a folder asked for.
+    const GameRow row = games_.chosen();
+    const bool browse = did == GamesAction::browse;
+    game_ask_ = {.asked = true,
+                 .browse = browse,
+                 .id = row.id,
+                 .install = browse ? std::string() : row.install,
+                 .pack = browse ? std::string() : row.pack};
   }
 }
 
