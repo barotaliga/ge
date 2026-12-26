@@ -117,6 +117,47 @@ TEST(the_gpu_walk_answers_every_ray_as_the_cpu_tracer_does) {
   CHECK(d.errors.load() == 0);
 }
 
+// Every other box a cage: both walks look the same place of the same picture up.
+TEST(the_gpu_walk_goes_through_the_same_holes) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::bake::Scene s = scattered();
+  ge::core::Rng rng = ge::core::make_rng(11);
+  for (size_t v = 0; v < s.positions.size() / 3 * 2; ++v)
+    s.uvs.push_back(static_cast<float>(ge::core::next(rng) * 6.0 - 3.0));
+  for (const uint32_t size : {7u, 16u}) {  // one whose rows start inside a number
+    ge::bake::Holes h{size, size + 2, {}, 0.5f};
+    for (uint32_t t = 0; t < size * (size + 2); ++t)
+      h.stops.push_back(ge::core::next(rng) < 0.5 ? 1 : 0);
+    s.holes.push_back(h);
+  }
+  for (size_t t = 0; t < s.triangles(); ++t) {
+    const size_t box = t / 12;
+    s.tri_holes.push_back(box % 2 == 0 ? ge::bake::kNoHoles : static_cast<uint32_t>(box / 2 % 2));
+  }
+  const ge::bake::Bvh bvh = ge::bake::build_bvh(s);
+  const ge::bake::Bvh solid = ge::bake::build_bvh(scattered());
+  r::TraceScene scene;
+  r::create_trace_scene(d, scene, r::pack_trace(bvh));
+  const auto rays = rays_through(2000);
+  const auto nearest = r::probe_trace(d, scene, rays, false);
+  const auto any = r::probe_trace(d, scene, rays, true);
+  int through = 0, wrong = 0;
+  for (size_t i = 0; i < rays.size(); ++i) {
+    const ge::bake::Ray ray = cpu_ray(rays[i]);
+    const ge::bake::Hit h = ge::bake::closest_hit(bvh, ray);
+    const ge::bake::Hit was = ge::bake::closest_hit(solid, ray);
+    through += was.hit() && (!h.hit() || h.t > was.t) ? 1 : 0;
+    const bool same = h.hit() == nearest[i].hit() && h.hit() == any[i].hit() &&
+                      (!h.hit() || std::fabs(h.t - nearest[i].t) <= 1e-3f * std::max(1.0f, h.t));
+    wrong += same ? 0 : 1;
+  }
+  CHECK(through > 100);
+  CHECK(wrong <= 2);  // a ray through a texel's very edge may fall either side
+  CHECK(d.errors.load() == 0);
+}
+
 // A ray made of a surface that isn't there passes every box test: left to walk, one such pixel
 // visits the whole tree and holds the frame for a third of a second.
 TEST(a_ray_that_is_no_number_visits_nothing) {

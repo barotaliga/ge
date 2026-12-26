@@ -80,9 +80,13 @@ struct Took {
 bake::Scene without_sky(const bake::Scene& s) {
   bake::Scene out;
   out.positions = s.positions;
+  out.uvs = s.uvs;
+  out.holes = s.holes;
   for (size_t t = 0; t < s.triangles(); t++) {
     if (s.materials[s.tri_material[t]].sky || !s.stops(t)) continue;
     for (int c = 0; c < 3; c++) out.indices.push_back(s.indices[t * 3 + c]);
+    if (!s.holes.empty())
+      out.tri_holes.push_back(t < s.tri_holes.size() ? s.tri_holes[t] : bake::kNoHoles);
   }
   return out;
 }
@@ -381,7 +385,7 @@ struct Solver {
     const auto reach = static_cast<float>(spec.occlusion);
     if (reach <= 0) return;
     faces_near(solid, sheet, pts, reach, near);
-    if (near.size() == 0) return;
+    if (near.empty()) return;
     static const auto dirs = hemisphere(kNearRays);
     for (int k = 0; k < kRestAll; k++) {
       const int own = (k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2;

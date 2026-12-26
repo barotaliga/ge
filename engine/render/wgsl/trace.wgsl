@@ -12,6 +12,12 @@ struct TraceNode {
   hi: vec4f,  // xyz the high corner; w (its bits) the triangle count, 0 for an inner node
 }
 
+// A still triangle: xyz of its first corner and its two edges. One with holes names, in v0.w, the
+// record past the triangles that says where it is in its picture (0: it is solid):
+// - v0 the first corner's place and the way to the second's; e1.xy the way to the third's, e1.zw
+//   the picture's texels across and down; e2.x the first record of its picture;
+// - a picture's records hold its texels row by row, sixteen to a number, 1 where light stops.
+// They lie in the triangles' own array, so a tracing pass binds nothing more.
 struct TraceTri {
   v0: vec4f,
   e1: vec4f,
@@ -77,6 +83,31 @@ fn trace_triangle(tri: TraceTri, o: vec3f, d: vec3f, t_min: f32, t_max: f32) -> 
   }
   let t = dot(tri.e2.xyz, q) * inv;
   return select(kTraceMiss, t, t > t_min && t < t_max);
+}
+
+// Whether light goes through the triangle where the ray meets it, `t` along (bake::passes).
+fn trace_passes(tri: TraceTri, o: vec3f, d: vec3f, t: f32) -> bool {
+  if (tri.v0.w == 0.0) {
+    return false;
+  }
+  let p = o + d * t - tri.v0.xyz;
+  let aa = dot(tri.e1.xyz, tri.e1.xyz);
+  let ab = dot(tri.e1.xyz, tri.e2.xyz);
+  let bb = dot(tri.e2.xyz, tri.e2.xyz);
+  let pa = dot(p, tri.e1.xyz);
+  let pb = dot(p, tri.e2.xyz);
+  let inv = 1.0 / max(aa * bb - ab * ab, 1e-20);
+  let b1 = (bb * pa - ab * pb) * inv;
+  let b2 = (aa * pb - ab * pa) * inv;
+  let cut = trace_tris[u32(tri.v0.w)];
+  let uv = fract(cut.v0.xy + cut.v0.zw * b1 + cut.e1.xy * b2);
+  let at = min(vec2u(uv * cut.e1.zw), vec2u(cut.e1.zw) - 1u);
+  let texel = at.y * u32(cut.e1.z) + at.x;
+  let word = texel / 16u;
+  let rec = trace_tris[u32(cut.e2.x) + word / 12u];
+  let k = word % 12u;
+  let row = select(select(rec.e2, rec.e1, k < 8u), rec.v0, k < 4u);
+  return ((u32(row[k % 4u]) >> (texel % 16u)) & 1u) == 0u;
 }
 
 // A capsule's distance along the ray within (t_min, t_max), or kTraceMiss: the nearer of the
@@ -164,7 +195,9 @@ fn trace_any(o: vec3f, d: vec3f, t_min: f32, t_max: f32) -> bool {
     let count = bitcast<u32>(n.hi.w);
     if (count > 0u) {
       for (var i = first; i < first + count; i++) {
-        if (trace_triangle(trace_tris[i], o, d, t_min, t_max) < kTraceMiss) {
+        let tri = trace_tris[i];
+        let t = trace_triangle(tri, o, d, t_min, t_max);
+        if (t < kTraceMiss && !trace_passes(tri, o, d, t)) {
           return true;
         }
       }
@@ -218,8 +251,9 @@ fn trace_nearest(o: vec3f, d: vec3f, t_min: f32, t_max_in: f32) -> TraceHit {
     let count = bitcast<u32>(n.hi.w);
     if (count > 0u) {
       for (var i = first; i < first + count; i++) {
-        let t = trace_triangle(trace_tris[i], o, d, t_min, t_max);
-        if (t < t_max) {
+        let tri = trace_tris[i];
+        let t = trace_triangle(tri, o, d, t_min, t_max);
+        if (t < t_max && !trace_passes(tri, o, d, t)) {
           t_max = t;
           best_tri = i;
         }

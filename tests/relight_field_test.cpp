@@ -195,6 +195,40 @@ TEST(the_edge_holds_the_share_of_the_lamp_seen) {
   CHECK(worst < 0.4);
 }
 
+// The wall a fence of bars 0.5 m wide and as far apart, 0.1 m from face to face: the floor behind
+// it is lit in stripes, bright and dark, and all of it by half as much as with no wall. Only its
+// picture is thin, so the fence throws bars and no board's shade.
+TEST(a_fence_throws_the_shadow_of_its_bars) {
+  b::Scene s = room();
+  for (size_t v = 0; v < s.positions.size(); v += 3) {
+    s.uvs.push_back(s.positions[v + 2]);
+    s.uvs.push_back(s.positions[v + 1]);
+  }
+  s.holes.push_back({2, 1, {1, 0}, 0.5f});
+  s.tri_holes.assign(s.triangles(), b::kNoHoles);
+  for (size_t t = 4; t < 8; t++) s.tri_holes[t] = 0;
+  s.lights[0].radius = 0.02;
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  double sum = 0, off = 0;
+  int n = 0, dark = 0, bright = 0;
+  for (double z = -2; z < 2; z += 0.05) {
+    const double x = 1.6, dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
+    const double d = std::sqrt(dx * dx + 9 + dz * dz);
+    const double whole = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
+    const double got = lamp_part(f, s, tree, x, z) / whole;
+    off += std::fabs(got - share_by_rays(s, tree, x, z));
+    dark += got < 0.05 ? 1 : 0;
+    bright += got > 0.95 ? 1 : 0;
+    sum += got;
+    n++;
+  }
+  CHECK(dark > n / 5);
+  CHECK(bright > n / 5);
+  CHECK(near(sum / n, 0.45, 0.1));
+  CHECK(off / n < 0.08);
+}
+
 TEST(the_same_field_whatever_the_workers) {
   const b::Scene s = room();
   rl::Spec one = lamps_alone(), four = lamps_alone();

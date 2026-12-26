@@ -12,13 +12,16 @@
 // Light leaving a surface (what a gather ray carries) is shown / π, so the units close: the
 // irradiance integral of a radiance L over the hemisphere, cosine-weighted, is π × L.
 //
+// HOLES. A face may wear a picture that is partly not there; a ray asks the picture where it meets
+// the face, so a tree throws a tree's shadow (`Holes`).
+//
 // GEOMETRY. Metres, y up (the engine's frame). Triangles are one-sided for light: a face lit is
 // lit on the side its winding faces (counter-clockwise seen from in front). A charted triangle
 // lies in its chart's plane (charts are planar; `chart.hpp` plans them).
 //
 // ge:summary What a light bake reads: triangles, materials, charts, lights, the sky
 // ge:keywords bake lightmap light-bake scene material albedo emit emissive sky light point-light
-// ge:keywords spot-light sun chart luxel irradiance units
+// ge:keywords cutout alpha-test fence foliage holes tri_holes uvs spot-light sun chart luxel irradiance units
 // ge:skill render
 // ge:test tests/bake_bake_test.cpp
 #pragma once
@@ -32,6 +35,7 @@
 namespace ge::bake {
 
 inline constexpr uint32_t kNoChart = 0xffffffffu;
+inline constexpr uint32_t kNoHoles = 0xffffffffu;
 
 struct Material {
   float albedo[3] = {0.5f, 0.5f, 0.5f};  // the share of light a face sends on, linear
@@ -69,6 +73,15 @@ struct Chart {
   uint32_t x = 0, y = 0;           // in the atlas (pack_charts)
 };
 
+// A picture that is partly not there (a fence, a grate, a branch's leaves): light goes through its
+// holes. It repeats both ways; picture coordinate (0, 0) is texel (0, 0)'s outer corner and 1 is one
+// repeat. A face with holes stops light, where its picture is, from both sides, like any other.
+struct Holes {
+  uint32_t width = 0, height = 0;
+  std::vector<uint8_t> stops;  // one a texel, row by row: 1 stops light, 0 is a hole
+  float open = 0;              // the share of it that is holes, 0..1
+};
+
 struct Scene {
   std::vector<float> positions;        // xyz a vertex, m
   std::vector<uint32_t> indices;       // three a triangle
@@ -77,6 +90,10 @@ struct Scene {
   // One a triangle, 1: it TAKES light and stops none, for a face that may be gone a moment later (a
   // door's, a lift's); no ray meets it. Empty, or past its end: every face stops light.
   std::vector<uint8_t> tri_open;
+  // Faces with holes. All three empty: no face has any.
+  std::vector<float> uvs;           // two a vertex: its place in the picture
+  std::vector<uint32_t> tri_holes;  // one a triangle, into `holes`; kNoHoles, or past its end: solid
+  std::vector<Holes> holes;
   std::vector<Material> materials;
   std::vector<Light> lights;
   std::vector<Chart> charts;
@@ -90,6 +107,14 @@ struct Scene {
     return dome ? dome->light[static_cast<size_t>(dome_piece(d))].data() : sky;
   }
   size_t triangles() const { return indices.size() / 3; }
+  // The holes of a triangle that has a picture to look them up in; null: it is solid.
+  const Holes* holes_of(size_t triangle) const {
+    if (triangle >= tri_holes.size() || tri_holes[triangle] >= holes.size()) return nullptr;
+    if (uvs.size() / 2 < positions.size() / 3) return nullptr;
+    const Holes& h = holes[tri_holes[triangle]];
+    const bool whole = h.width > 0 && h.height > 0 && h.stops.size() == size_t{h.width} * h.height;
+    return whole ? &h : nullptr;
+  }
   bool stops(size_t triangle) const { return triangle >= tri_open.size() || !tri_open[triangle]; }
 };
 

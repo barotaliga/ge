@@ -84,6 +84,29 @@ bool intersect(const float* p, const float o[3], const float d[3], float t_min, 
   return true;
 }
 
+// The faces with holes and the pictures they look them up in, in leaf order.
+void cut_holes(const Scene& scene, Bvh& bvh) {
+  for (size_t i = 0; i < bvh.tris.size(); i++) {
+    const uint32_t t = bvh.tris[i];
+    if (scene.holes_of(t) == nullptr) continue;
+    if (bvh.cut.empty()) {
+      bvh.cut.assign(bvh.tris.size(), kNoHoles);
+      bvh.holes = scene.holes;
+    }
+    const float* uv[3];
+    for (size_t c = 0; c < 3; c++) uv[c] = &scene.uvs[size_t{scene.indices[size_t{t} * 3 + c]} * 2];
+    Bvh::CutFace f{};
+    for (int k = 0; k < 2; k++) {
+      f.uv[k] = uv[0][k];
+      f.du[k] = uv[1][k] - uv[0][k];
+      f.dv[k] = uv[2][k] - uv[0][k];
+    }
+    f.holes = scene.tri_holes[t];
+    bvh.cut[i] = static_cast<uint32_t>(bvh.cut_faces.size());
+    bvh.cut_faces.push_back(f);
+  }
+}
+
 void inverse(const float d[3], float inv[3]) {
   for (int k = 0; k < 3; k++) inv[k] = 1.0f / d[k];
 }
@@ -198,7 +221,23 @@ Bvh build_bvh(const Scene& scene) {
       p[6 + k] = v[2][k] - v[0][k];
     }
   }
+  cut_holes(scene, bvh);
   return bvh;
+}
+
+bool passes(const Bvh& bvh, size_t i, float b1, float b2) {
+  if (i >= bvh.cut.size() || bvh.cut[i] == kNoHoles) return false;
+  const Bvh::CutFace& f = bvh.cut_faces[bvh.cut[i]];
+  const Holes& h = bvh.holes[f.holes];
+  const uint32_t size[2] = {h.width, h.height};
+  uint32_t at[2];
+  for (int k = 0; k < 2; k++) {
+    const float x = f.uv[k] + f.du[k] * b1 + f.dv[k] * b2;
+    const float in = (x - std::floor(x)) * static_cast<float>(size[k]);
+    // A place that is no number reads the first texel.
+    at[k] = in > 0 ? std::min(static_cast<uint32_t>(in), size[k] - 1) : 0;
+  }
+  return h.stops[size_t{at[1]} * h.width + at[0]] == 0;
 }
 
 Hit closest_hit(const Bvh& bvh, const Ray& ray) {
@@ -218,7 +257,8 @@ Hit closest_hit(const Bvh& bvh, const Ray& ray) {
         float t, b1, b2;
         bool front;
         if (intersect(&bvh.prim[size_t{i} * 9], ray.o, ray.d, ray.t_min, t_max, &t, &b1, &b2,
-                      &front)) {
+                      &front) &&
+            !passes(bvh, i, b1, b2)) {
           t_max = t;
           hit = {bvh.tris[i], t, b1, b2, front};
         }
@@ -252,7 +292,8 @@ bool occluded(const Bvh& bvh, const Ray& ray) {
         float t, b1, b2;
         bool front;
         if (intersect(&bvh.prim[size_t{i} * 9], ray.o, ray.d, ray.t_min, ray.t_max, &t, &b1, &b2,
-                      &front)) {
+                      &front) &&
+            !passes(bvh, i, b1, b2)) {
           return true;
         }
       }

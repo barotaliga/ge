@@ -122,6 +122,7 @@ bool outside(const Shaft& s, const float* prim) {
 template <class Out>
 void collect(const bake::Bvh& tree, Out&& skip_node, const auto& skip_face, Blockers& out) {
   out.clear();
+  out.tree = &tree;
   if (tree.tris.empty()) return;
   uint32_t stack[kStack];
   int top = 0;
@@ -132,7 +133,13 @@ void collect(const bake::Bvh& tree, Out&& skip_node, const auto& skip_face, Bloc
     if (n.count > 0) {
       for (uint32_t i = n.first; i < n.first + n.count; i++) {
         const float* prim = &tree.prim[size_t{i} * 9];
-        if (!skip_face(prim)) out.add(prim);
+        if (skip_face(prim)) continue;
+        if (tree.cut.empty() || tree.cut[i] == bake::kNoHoles) {
+          out.solid.add(prim);
+        } else {
+          out.cut.add(prim);
+          out.tri.push_back(i);
+        }
       }
     } else if (top + 2 <= kStack) {
       stack[top++] = n.first + 1;
@@ -142,7 +149,7 @@ void collect(const bake::Bvh& tree, Out&& skip_node, const auto& skip_face, Bloc
 }
 
 // The blockers that come within `reach` of the tile put first; how many they are.
-size_t beside_first(const float c[4][3], float reach, Blockers& b) {
+size_t beside_first(const float c[4][3], float reach, FaceRows& b) {
   float lo[3], hi[3];
   for (int k = 0; k < 3; k++) {
     lo[k] = std::min({c[0][k], c[1][k], c[2][k], c[3][k]}) - reach;
@@ -182,61 +189,91 @@ const std::array<std::array<float, 2>, kMostSamples>& disc_points(int count) {
   return sets[count <= 8 ? 0 : count <= 16 ? 1 : count <= 32 ? 2 : 3];
 }
 
-}  // namespace
+constexpr size_t kLane = 16;
 
-bool blocked(const Blockers& b, size_t count, size_t& last, const float o[3], const float d[3],
-             float t0, float t1) {
+// Whether one of the faces `at` .. `at` + kLane (none past `count`) crosses the line.
+bool lane_crossed(const FaceRows& b, size_t at, size_t count, const float o[3], const float d[3],
+                  float t0, float t1) {
   const float *vx = b.row[0].data(), *vy = b.row[1].data(), *vz = b.row[2].data();
   const float *ax = b.row[3].data(), *ay = b.row[4].data(), *az = b.row[5].data();
   const float *bx = b.row[6].data(), *by = b.row[7].data(), *bz = b.row[8].data();
-  constexpr size_t kLane = 16;
-  auto lane = [&](size_t at) {
-    const size_t end = std::min(count, at + kLane);
-    int any = 0;
-    for (size_t i = at; i < end; i++) {
-      const float qx = d[1] * bz[i] - d[2] * by[i], qy = d[2] * bx[i] - d[0] * bz[i],
-                  qz = d[0] * by[i] - d[1] * bx[i];
-      const float det = ax[i] * qx + ay[i] * qy + az[i] * qz;
-      // Every test is multiplied through by det's sign, so nothing divides.
-      const float sg = det < 0 ? -1.0f : 1.0f, ad = det * sg;
-      const float sx = (o[0] - vx[i]) * sg, sy = (o[1] - vy[i]) * sg, sz = (o[2] - vz[i]) * sg;
-      const float u = sx * qx + sy * qy + sz * qz;
-      const float rx = sy * az[i] - sz * ay[i], ry = sz * ax[i] - sx * az[i],
-                  rz = sx * ay[i] - sy * ax[i];
-      const float v = d[0] * rx + d[1] * ry + d[2] * rz;
-      const float t = bx[i] * rx + by[i] * ry + bz[i] * rz;
-      any |= static_cast<int>(ad > 1e-12f) & static_cast<int>(u >= 0) & static_cast<int>(v >= 0) &
-             static_cast<int>(u + v <= ad) & static_cast<int>(t > t0 * ad) &
-             static_cast<int>(t < t1 * ad);
-    }
-    return any != 0;
-  };
+  const size_t end = std::min(count, at + kLane);
+  int any = 0;
+  for (size_t i = at; i < end; i++) {
+    const float qx = d[1] * bz[i] - d[2] * by[i], qy = d[2] * bx[i] - d[0] * bz[i],
+                qz = d[0] * by[i] - d[1] * bx[i];
+    const float det = ax[i] * qx + ay[i] * qy + az[i] * qz;
+    // Every test is multiplied through by det's sign, so nothing divides.
+    const float sg = det < 0 ? -1.0f : 1.0f, ad = det * sg;
+    const float sx = (o[0] - vx[i]) * sg, sy = (o[1] - vy[i]) * sg, sz = (o[2] - vz[i]) * sg;
+    const float u = sx * qx + sy * qy + sz * qz;
+    const float rx = sy * az[i] - sz * ay[i], ry = sz * ax[i] - sx * az[i],
+                rz = sx * ay[i] - sy * ax[i];
+    const float v = d[0] * rx + d[1] * ry + d[2] * rz;
+    const float t = bx[i] * rx + by[i] * ry + bz[i] * rz;
+    any |= static_cast<int>(ad > 1e-12f) & static_cast<int>(u >= 0) & static_cast<int>(v >= 0) &
+           static_cast<int>(u + v <= ad) & static_cast<int>(t > t0 * ad) &
+           static_cast<int>(t < t1 * ad);
+  }
+  return any != 0;
+}
+
+struct Crossing {
+  float t = -INFINITY, b1 = 0, b2 = 0;  // t in the line's lengths; -inf: it misses the face
+};
+
+Crossing cross_face(const FaceRows& b, size_t i, const float o[3], const float d[3]) {
+  const float a[3] = {b.row[3][i], b.row[4][i], b.row[5][i]};
+  const float c[3] = {b.row[6][i], b.row[7][i], b.row[8][i]};
+  const float q[3] = {d[1] * c[2] - d[2] * c[1], d[2] * c[0] - d[0] * c[2],
+                      d[0] * c[1] - d[1] * c[0]};
+  const float det = dot3(a, q);
+  if (det > -1e-12f && det < 1e-12f) return {};
+  const float inv = 1 / det;
+  const float s[3] = {o[0] - b.row[0][i], o[1] - b.row[1][i], o[2] - b.row[2][i]};
+  const float u = dot3(s, q) * inv;
+  const float r[3] = {s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2],
+                      s[0] * a[1] - s[1] * a[0]};
+  const float v = dot3(d, r) * inv, t = dot3(c, r) * inv;
+  if (!(u >= 0 && v >= 0 && u + v <= 1)) return {};
+  return {t, u, v};
+}
+
+}  // namespace
+
+bool blocked(const FaceRows& b, size_t count, size_t& last, const float o[3], const float d[3],
+             float t0, float t1) {
   // What stood in the last ray's way most often stands in this one's.
-  if (last < count && lane(last)) return true;
+  if (last < count && lane_crossed(b, last, count, o, d, t0, t1)) return true;
   for (size_t at = 0; at < count; at += kLane) {
-    if (at == last || !lane(at)) continue;
+    if (at == last || !lane_crossed(b, at, count, o, d, t0, t1)) continue;
     last = at;
     return true;
   }
   return false;
 }
 
+bool blocked_by_cut(const Blockers& b, const float o[3], const float d[3], float t0, float t1) {
+  const size_t count = b.cut.size();
+  for (size_t at = 0; at < count; at += kLane) {
+    if (!lane_crossed(b.cut, at, count, o, d, t0, t1)) continue;
+    for (size_t i = at; i < std::min(count, at + kLane); i++) {
+      const Crossing x = cross_face(b.cut, i, o, d);
+      if (x.t > t0 && x.t < t1 && !bake::passes(*b.tree, b.tri[i], x.b1, x.b2)) return true;
+    }
+  }
+  return false;
+}
+
 float nearest_block(const Blockers& b, const float o[3], const float d[3], float t0, float t1) {
   float best = t1;
-  for (size_t i = 0; i < b.size(); i++) {
-    const float a[3] = {b.row[3][i], b.row[4][i], b.row[5][i]};
-    const float c[3] = {b.row[6][i], b.row[7][i], b.row[8][i]};
-    const float q[3] = {d[1] * c[2] - d[2] * c[1], d[2] * c[0] - d[0] * c[2],
-                        d[0] * c[1] - d[1] * c[0]};
-    const float det = dot3(a, q);
-    if (det > -1e-12f && det < 1e-12f) continue;
-    const float inv = 1 / det;
-    const float s[3] = {o[0] - b.row[0][i], o[1] - b.row[1][i], o[2] - b.row[2][i]};
-    const float u = dot3(s, q) * inv;
-    const float r[3] = {s[1] * a[2] - s[2] * a[1], s[2] * a[0] - s[0] * a[2],
-                        s[0] * a[1] - s[1] * a[0]};
-    const float v = dot3(d, r) * inv, t = dot3(c, r) * inv;
-    if (u >= 0 && v >= 0 && u + v <= 1 && t > t0 && t < best) best = t;
+  for (size_t i = 0; i < b.solid.size(); i++) {
+    const float t = cross_face(b.solid, i, o, d).t;
+    if (t > t0 && t < best) best = t;
+  }
+  for (size_t i = 0; i < b.cut.size(); i++) {
+    const Crossing x = cross_face(b.cut, i, o, d);
+    if (x.t > t0 && x.t < best && !bake::passes(*b.tree, b.tri[i], x.b1, x.b2)) best = x.t;
   }
   return best;
 }
@@ -265,7 +302,7 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
   collect(
       tree, [&](const bake::BvhNode& b) { return outside(shaft, b); },
       [&](const float* prim) { return outside(shaft, prim); }, found);
-  if (found.size() == 0) return Seen::whole;
+  if (found.empty()) return Seen::whole;
 
   const float dist = std::sqrt(dot3(ray.d, ray.d));
   float axis[3], x[3], y[3];
@@ -284,7 +321,7 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
   y[1] = axis[2] * x[0] - axis[0] * x[2];
   y[2] = axis[0] * x[1] - axis[1] * x[0];
 
-  const size_t beside = beside_first(c, round, found);
+  const size_t beside = beside_first(c, round, found.solid);
   size_t last = 0, last_beside = 0;
   auto open = [&](const float p[3], float dx, float dy) {
     float o[3], d[3], to[3], off[3];
@@ -297,7 +334,8 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
     // the lamp stands for one there.
     const float side = dot3(n, to) + dot3(n, off) < 0 ? -1.0f : 1.0f;
     for (int k = 0; k < 3; k++) d[k] = to[k] + off[k] * side;
-    return !blocked(found, found.size(), last, o, d, 1e-6f, 0.9995f);
+    return !blocked(found.solid, found.solid.size(), last, o, d, 1e-6f, 0.9995f) &&
+           !blocked_by_cut(found, o, d, 1e-6f, 0.9995f);
   };
   const int total = samples <= 8 ? 8 : samples <= 16 ? 16 : samples <= 32 ? 32 : 64;
   const auto& disc = disc_points(total);
@@ -323,7 +361,7 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
       at[k] = p[k] + step[k];
     }
     const auto& to = disc[static_cast<size_t>(s)];
-    const bool back = beside > 0 && blocked(found, beside, last_beside, from, step, -0.15f, 1);
+    const bool back = beside > 0 && blocked(found.solid, beside, last_beside, from, step, -0.15f, 1);
     return open(back ? p : at, to[0], to[1]);
   };
   if (hit.hit()) {

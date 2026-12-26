@@ -7,7 +7,7 @@
 // ge:summary A shaft from a tile to a lamp: the faces inside it, and the share of the lamp each
 // ge:summary point sees
 // ge:keywords relight shaft shaft-culling occluder visibility soft-shadow penumbra area-light
-// ge:keywords samples
+// ge:keywords samples cutout holes foliage
 // ge:skill render perf
 // ge:test tests/relight_field_test.cpp
 #pragma once
@@ -23,7 +23,7 @@ namespace ge::relight {
 inline constexpr float kLift = 0.01f;  // m: rays start this far off their face
 
 // Faces as nine rows of numbers, so a ray meets eight at a time.
-struct Blockers {
+struct FaceRows {
   std::vector<float> row[9];  // corner xyz, first edge xyz, second edge xyz
   void clear() {
     for (auto& r : row) r.clear();
@@ -34,10 +34,25 @@ struct Blockers {
   }
 };
 
+struct Blockers {
+  FaceRows solid;
+  FaceRows cut;               // faces with holes: a ray that meets one asks its picture
+  std::vector<uint32_t> tri;  // each cut face's place in the tree's leaf order
+  const bake::Bvh* tree = nullptr;
+  void clear() {
+    solid.clear();
+    cut.clear();
+    tri.clear();
+  }
+  bool empty() const { return solid.size() == 0 && cut.size() == 0; }
+};
+
 // Whether one of the first `count` faces crosses the line from `o` along `d` within (t0, t1), t in
 // d's lengths. `last` is the caller's, 0 to begin with: where the last crossing was, tried first.
-bool blocked(const Blockers& b, size_t count, size_t& last, const float o[3], const float d[3],
+bool blocked(const FaceRows& b, size_t count, size_t& last, const float o[3], const float d[3],
              float t0, float t1);
+// Whether a face with holes stops the line, where its picture is.
+bool blocked_by_cut(const Blockers& b, const float o[3], const float d[3], float t0, float t1);
 // The nearest crossing's t, or t1.
 float nearest_block(const Blockers& b, const float o[3], const float d[3], float t0, float t1);
 
