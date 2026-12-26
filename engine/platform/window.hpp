@@ -33,7 +33,13 @@
 #include <string_view>
 #include <vector>
 
+namespace ge::input {
+struct Queue;
+}
+
 namespace ge::platform {
+
+class Devices;  // devices.hpp
 
 // What the GPU's surface is made from. Exactly the handles of `kind` are set.
 struct NativeWindow {
@@ -157,6 +163,8 @@ class Window {
   explicit Window(std::unique_ptr<Impl> impl);
   friend std::unique_ptr<Window> open_window(const WindowDesc& desc);
   friend void poll_input(Window& window, InputSnapshot& input);
+  friend void poll_input(Window& window, InputSnapshot& input, Devices& devices,
+                         input::Queue& queue);
   friend void set_relative_mouse(Window& window, bool on, bool raw);
   friend bool relative_mouse(const Window& window);
   friend bool set_pointer_shown(Window& window, bool shown);
