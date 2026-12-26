@@ -152,7 +152,7 @@ fills, as it does today, so no licence tier is crossed.
 
 ## Order of work
 
-1. **Now, inside M145**: the shared weapon, item, shot and monster descriptions say state and time and
+1. **Done, inside M145**: the shared weapon, item, shot and monster descriptions say state and time and
    leave the picture to the lender's drawer. No sprite is drawn. The monster piece moves the
    pairing from columns to parts.
 2. **M61a**, with Doom's port: the `sprite` kind of picture in the hand, on the floor and in flight;
