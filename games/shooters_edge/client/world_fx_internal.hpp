@@ -87,9 +87,9 @@ constexpr float kNearSurfaceU = 40;
 
 // A map of brushes (the 38 family) has no clip hulls to trace: the face a line through `at` from
 // `back` units behind it along `dir` crosses there (face_hit), its normal (engine axes) and how far
-// off it `at` is, square to it.
+// off it `at` is, square to it; `behind`, asked for, as face_hit's.
 bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& dir, float back,
-                     double normal[3], double* off_m);
+                     double normal[3], double* off_m, bool* behind = nullptr);
 
 bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], double* off_m);
 // The same along the way the shot that flew nearest `at` was going, which says which face it met;

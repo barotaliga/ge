@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "bake/scene.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::bake {
 
@@ -52,10 +53,17 @@ struct Options {
   // Set by another thread to give the bake up (a window closing). Looked at before every luxel and
   // every chart, so the bake returns within a few luxels' rays; nullptr: it runs to its end.
   const std::atomic<bool>* stop = nullptr;
+  // For a bake someone watches, or one that runs while a game does (core/side_work.hpp): how far it
+  // is (by the stage on the pool, by the piece beside a game), giving it up, and `beside_a_game` to
+  // run it at the lowest priority. With neither it runs on the shared pool. The same bits every
+  // way.
+  core::Leg leg;
+  bool beside_a_game = false;
 };
 
 struct Lightmap {
-  bool stopped = false;  // given up by Options::stop: no size and no luxels, nothing to keep
+  bool stopped =
+      false;  // given up by Options::stop or `leg`: no size and no luxels, nothing to keep
   uint32_t width = 0, height = 0;
   std::vector<float> rgb;  // irradiance, 3 a luxel, the scene's units (shown = albedo × E)
   // 4 a luxel: x, y, z the light's mean direction (world, pointing TO the light), its length the

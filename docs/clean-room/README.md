@@ -50,3 +50,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `campaign-player/` | the bot that plays any shooter's single-player levels, and its runner (M77dg, M77dm) | audited: seven comments resembled in part, reworded; no code resembled |
 | `level-runner/` | the engine's level played with saves, built from answers 5 and 20 to 31 of `campaign-player/` (M77dh) | audited: the wording of three comments, a header and a printed text resembled, reworded; no resemblance since |
 | `campaign-habits/` | fifteen habits of that bot: what failed tried another way, cover, closing in, loading, when not to save (M77gp) | audited: the wording of four remarks and a name resembled, changed; no resemblance since |
+| `work-beside-a-game/` | long work on threads of its own beside a running game, its share and giving it up, in the engine (M77ee) | audited: two comments, two names and two test counts to change, changed; no resemblance otherwise |

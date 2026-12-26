@@ -1713,3 +1713,19 @@ archives), release build in the container, three runs of each build alternated, 
 
 The after figures count 0.37 GB of mapped pages, which the system takes back when memory is short.
 Windows refuses to replace a mapped file, so there an archive is read whole, once.
+
+## Long work beside a game (M77ee)
+
+`labs side-work` in the 4-core container, release flags: a stand-in for a game's frame (3 ms on its
+own thread, 12 ms of one core on the shared pool, sixty a second) with a long job beside it. The
+median of three runs of 900 frames; a frame is late past 16.7 ms.
+
+| Beside the frames | Median | 95th | 99th | Late | The job got |
+| --- | --- | --- | --- | --- | --- |
+| nothing | 6.5 ms | 8.3 ms | 12.9 ms | 0.3% | - |
+| the job on every thread, usual priority | 13.1 ms | 17.2 ms | 22.9 ms | 18.2% | 3.0 cores |
+| on half the threads, usual priority | 9.3 ms | 10.1 ms | 14.7 ms | 0.4% | 2.0 cores |
+| on every thread, lowest priority (what `beside_a_game` does) | 6.1 ms | 9.7 ms | 10.3 ms | 0.0% | 3.0 cores |
+
+With `--memory`, where frame and job both wade through 8 MB a thread, every way costs more (the
+machine's memory is shared whatever the priority) and the order at the frame's end is the same.

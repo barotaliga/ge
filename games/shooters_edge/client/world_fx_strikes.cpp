@@ -138,17 +138,26 @@ struct Struck {
 };
 
 // The map's face there; the shot's own line first, else (a line that is only a guess passes the
-// face by) the one nearest the point along the axes.
+// face by) the first met along the axes, one met from its front before any met from behind (a
+// curved wall is met both ways).
 bool face_there(const ge::brush::Map& m, const sh::Vec3f& from, const sh::Vec3f& at, Struck& f) {
   if (face_hit(m, from, at, &f.texture, &f.normal, &f.surface, f.light, f.st, &f.on)) return true;
+  bool found = false;
   for (int axis = 0; axis < 3; ++axis)
     for (const float sign : {-1.0f, 1.0f}) {
       sh::Vec3f back = at;
       (axis == 0 ? back.x : axis == 1 ? back.y : back.z) += sign * kNearFaceU;
-      if (face_hit(m, back, at, &f.texture, &f.normal, &f.surface, f.light, f.st, &f.on))
-        return true;
+      Struck met;
+      bool behind = false;
+      if (!face_hit(m, back, at, &met.texture, &met.normal, &met.surface, met.light, met.st,
+                    &met.on, &behind) ||
+          (behind && found))
+        continue;
+      f = met;
+      found = true;
+      if (!behind) return true;
     }
-  return false;
+  return found;
 }
 
 // The missile that flew at `at` a frame ago, a point behind it on its line into `from`.
