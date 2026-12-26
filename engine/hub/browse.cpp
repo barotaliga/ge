@@ -7,7 +7,11 @@
 #include "hub/browse.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <string_view>
+#include <utility>
 
+#include "hub/api.hpp"
 #include "net/master.hpp"
 
 namespace ge::hub {
@@ -27,6 +31,20 @@ gn::StatusPhase phase_of(const std::string& state) {
     return gn::StatusPhase::intermission;
   }
   return gn::StatusPhase::playing;
+}
+
+// A team's colour, which a classic answer does not carry: a colour's own name is that colour, any
+// other team (a clan's tag) one of a set by its order in the answer.
+uint32_t team_rgb(std::string_view team, size_t order) {
+  std::string t = plain_text(team);
+  for (char& c : t) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+  constexpr std::pair<std::string_view, uint32_t> kNamed[] = {
+      {"red", 0xd8402f},    {"blue", 0x3a74e0}, {"blu", 0x3a74e0},  {"yell", 0xe0b02c},
+      {"yellow", 0xe0b02c}, {"gren", 0x3fa34d}, {"green", 0x3fa34d}};
+  for (const auto& [name, rgb] : kNamed)
+    if (t == name) return rgb;
+  constexpr uint32_t kOther[] = {0xe07b28, 0x2aa7b8, 0x9a62d6, 0xc7517e};
+  return kOther[order % std::size(kOther)];
 }
 
 }  // namespace
@@ -52,7 +70,9 @@ gn::Status status_of(const gn::ServerInfo& info) {
     if (p.spectator || p.team.empty()) continue;
     auto t = std::find_if(s.teams.begin(), s.teams.end(),
                           [&](const gn::StatusTeam& x) { return x.name == p.team; });
-    if (t == s.teams.end()) t = s.teams.insert(s.teams.end(), gn::StatusTeam{p.team, 0, 0});
+    if (t == s.teams.end())
+      t = s.teams.insert(s.teams.end(),
+                         gn::StatusTeam{p.team, 0, team_rgb(p.team, s.teams.size())});
     t->score += p.frags;
   }
   if (s.teams.size() < 2) s.teams.clear();  // one team named is no team game

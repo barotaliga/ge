@@ -22,8 +22,9 @@ std::string head(const HubSpec& spec, const std::string& title, bool refresh);
 std::string head(const HubSpec& spec, const std::string& title, bool refresh, int every_s);
 // The nav bar, `on` the word of the page shown.
 std::string nav(const HubSpec& spec, const char* on);
-// The foot and the body's end.
-std::string foot();
+// The foot and the body's end; `game_links`: the page has links into the game (link.hpp), so it
+// watches for one that opens nothing and says what is missing.
+std::string foot(bool game_links = false);
 // A record's scoreboard: the teams, then the players by score.
 std::string scoreboard_html(const HubSpec& spec, const net::Status& s);
 // An HTML answer, cacheable for `max_age_s`.

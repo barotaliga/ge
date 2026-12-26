@@ -148,10 +148,15 @@ build\:web:
 # 27800, pages on 4433 and 4434, listed on the hub's master, any destination), so every server
 # card, this machine's and the community's, shows Play here. HUB_FORWARD=0 leaves it out (then
 # make run:forward is the one that reaches only this machine's servers).
+# With HUB_LINKS=1 (the default) it builds the game and its command line too and registers the
+# pages' Join, Spectate and Open in the game links with this machine (secli link register; each
+# run points them at this build): without that a browser does nothing on them. HUB_LINKS=0 leaves
+# the machine's links as they are.
 # make run:hub HUB_CFG=~/my-hub.cfg ARGS=--http=8080 runs another.
 HUB_CFG ?= games/shooters_edge/hub/hub.cfg
 HUB_WEB ?= 1
 HUB_FORWARD ?= 1
+HUB_LINKS ?= 1
 HUB_PAKS ?= $(if $(QUAKE_DIR),$(QUAKE_DIR)/id1)
 # Game folders whose loose files (the community's maps in qw/maps, which its servers and its
 # relays' recordings play) the hub takes over the packs: linked beside the viewer by their names
@@ -162,6 +167,11 @@ HUB_FORWARD_ARGS := --port=27800 --open --webtransport=4433 --websocket=4434 --m
 run\:hub:
 	@$(MAKE) --no-print-directory build:hub build:tv $(if $(filter 1,$(HUB_FORWARD)),build:forward) \
 	  $(if $(filter 1,$(HUB_WEB)),build:web)
+	@if [ "$(HUB_LINKS)" = 1 ]; then \
+	  cmake --build --preset $(RUN_PRESET) --target shooters_edge shooters_edge_cli && \
+	  { build/$(RUN_PRESET)/secli link register || \
+	    echo "make run:hub: the pages' Join and Spectate links could not be registered on this machine, so they open nothing; Play here still plays in the page" >&2; }; \
+	fi
 	@if [ "$(HUB_WEB)" = 1 ]; then \
 	  mkdir -p $(HUB_VIEWER) && find $(HUB_VIEWER) -maxdepth 1 -type l -delete && \
 	  for f in $(abspath build/web/shooters_edge_viewer)/*; do ln -s "$$f" $(HUB_VIEWER)/; done && \

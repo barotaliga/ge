@@ -1,5 +1,6 @@
 // games/shooters_edge/hub/cards.hpp: the game half of the hub's match cards. A record names its
-// classic game by its `*game` key (Quake's when it names none or one not known); a map's still is
+// classic game by its `*game` key (none when it names none or one not known; a browsed server's is
+// the home game's, whose masters list it); a map's still is
 // taken from its first intermission spot by its `mangle` (Quake) or `angles` (Quake II), else the
 // first deathmatch spawn at the eye's height looking its `angle`, else the player's start, else
 // the world's middle.
@@ -9,7 +10,10 @@
 // ge:skill net testing
 #include "shooters_edge/hub/cards.hpp"
 
+#include <cstring>
+
 #include "check.hpp"
+#include "hub/browse.hpp"
 
 namespace sh = shooters_edge::hub;
 
@@ -30,6 +34,26 @@ TEST(game_of_reads_the_records_key) {
   CHECK(sh::hub_game_of(s) == "q2");
   s.keys = {{"*game", "../q9"}};
   CHECK(sh::hub_game_of(s).empty());
+}
+
+// A community server says its mod and its map and never the game: its record is Quake's all the
+// same, whatever it sends more of than a record keeps, and one that names its game keeps that.
+TEST(a_browsed_server_is_of_the_home_game) {
+  const ge::net::ServerQuery q = sh::hub_browse_query();
+  if (q.read_status == nullptr) return;  // a build whose home game has no browse
+  const auto game = [&](const std::string& keys) {
+    const std::string a = std::string("\xff\xff\xff\xffn", 5) + keys + "\n";
+    ge::net::ServerInfo info;
+    if (!q.read_status(reinterpret_cast<const uint8_t*>(a.data()), a.size(), info))
+      return std::string("refused");
+    return sh::hub_game_of(ge::hub::status_of(info));
+  };
+  CHECK(game("\\hostname\\cup duel\\*gamedir\\ktx\\map\\dm4\\maxclients\\2") == "q1");
+  std::string many = "\\hostname\\long\\map\\dm3";
+  for (int i = 0; i < 40; ++i) many += "\\k" + std::to_string(i) + "\\1";
+  CHECK(game(many) == "q1");
+  CHECK(game("\\hostname\\ours\\map\\q2dm1\\*game\\q2") == "q2");
+  CHECK(game("\\hostname\\odd\\map\\dm2\\*game\\../q9") == "q1");
 }
 
 TEST(still_view_prefers_the_intermission_spot) {

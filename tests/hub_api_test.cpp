@@ -175,8 +175,11 @@ TEST(api_text_is_valid_utf8) {
   CHECK(plain_text("DeepFrag Dallas:28501\x87") == "DeepFrag Dallas:28501");
   CHECK(plain_text("\xc4\xe5\xe5\xf0") == "Deep");  // the coloured letters as letters
   CHECK(plain_text("caf\xc3\xa9 \xe2\x82\xac") == "caf\xc3\xa9 \xe2\x82\xac");  // UTF-8 kept
-  CHECK(plain_text("\xed\xa0\x80x") == "m x");  // a surrogate is no sequence
-  CHECK(plain_text("\xc3") == "C");             // a cut sequence neither
+  CHECK(plain_text("\xed\xa0\x80x") == "m (x");  // a surrogate is no sequence
+  CHECK(plain_text("\xc3") == "C");              // a cut sequence neither
+  CHECK(plain_text("\x90\x93\x92\x91 \x10"
+                   "a\x11\x13") == "[10] [a]1");      // brackets and digits
+  CHECK(plain_text("a\tb\nc\x7f\x07") == "a\tb\nc");  // a tab and a line end stay
   Poller p = sample();
   p.nodes[0].status.name = "Frag\x87\xd3\xe5\xf2\xf6\xe5\xf2";
   p.nodes[0].status.players[0].name = "\x90\xe2\xef\xf4\x91";
@@ -185,5 +188,5 @@ TEST(api_text_is_valid_utf8) {
   for (size_t i = 0; i < body.size(); i++) CHECK(static_cast<unsigned char>(body[i]) < 0x80);
   FlatJson j = read(body);
   CHECK(j["servers.2.name"].text == "FragServer");
-  CHECK(j["servers.2.players.0.name"].text == "bot");
+  CHECK(j["servers.2.players.0.name"].text == "[bot]");
 }

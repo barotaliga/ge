@@ -167,6 +167,13 @@ TEST(an_answer_reads_into_a_record) {
   CHECK(s.teams.size() == 2 && s.teams[0].name == "red" && s.teams[0].score == 25);
   CHECK(s.teams[1].name == "blue" && s.teams[1].score == 11);
   CHECK(s.keys.size() == 2 && s.keys[0].first == "hostname");
+  // The answer has no team colours: a colour's name is that colour, a clan's tag one of a set.
+  CHECK(s.teams[0].colour >> 16 > (s.teams[0].colour & 0xff));  // red
+  CHECK((s.teams[1].colour & 0xff) > s.teams[1].colour >> 16);  // blue
+  gn::ServerInfo clans;
+  clans.roster = {{"a", "abc", 3, 0, false}, {"b", "xyz", 4, 0, false}};
+  const gn::Status c = status_of(clans);
+  CHECK(c.teams[0].colour != 0 && c.teams[1].colour != 0 && c.teams[0].colour != c.teams[1].colour);
   gn::ServerInfo one;
   one.state = "Standby";
   one.roster = {{"a", "red", 3, 0, false}, {"b", "red", 4, 0, false}};

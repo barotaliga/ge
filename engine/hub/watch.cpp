@@ -123,11 +123,25 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   const auto wasm_size = fs::file_size(fs::path(site.viewer_dir) / (name + ".wasm"), ec);
   h += "<canvas id=\"view\" width=\"1280\" height=\"720\"></canvas>";
   h += "<progress id=\"viewer-bar\" max=\"1\" value=\"0\"></progress>";
-  h += "<p class=\"small\" id=\"viewer-status\">Loading the viewer...</p>";
+  h += "<p class=\"small\" id=\"viewer-status\">Downloading the game...</p>";
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list +
        "]};</script>";
+  // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
+  // standing, as if it were still at it: say that it stopped, at what, and what it said last.
+  h +=
+      "<script>(function(){var line=document.getElementById(\"viewer-status\"),said=\"\","
+      "over=false;Module.printErr=function(t){said=String(t);console.error(t);};"
+      "function stopped(why){if(over)return;over=true;var at=line.textContent.trim();"
+      "var words=said||String(why&&why.message||why||\"\");"
+      "document.getElementById(\"viewer-bar\").hidden=true;line.className=\"none stopped\";"
+      "line.textContent=\"The game stopped\"+(at?\" at \\u201c\"+at+\"\\u201d\":\"\")+"
+      "(words?\": \"+words.slice(0,240):\"\")+\". Load the page again to retry, or open it in the "
+      "game with the button below.\";}"
+      "Module.onAbort=stopped;"
+      "addEventListener(\"error\",function(e){if(e.error||e.message)stopped(e.error||e.message);});"
+      "addEventListener(\"unhandledrejection\",function(e){stopped(e.reason);});})();</script>";
   h += "<script>(function(){var bar=document.getElementById(\"viewer-bar\"),"
        "line=document.getElementById(\"viewer-status\"),total=" +
        std::to_string(ec ? 0 : wasm_size) +
@@ -143,16 +157,20 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "game below.\";return;}"
        "function start(){var s=document.createElement(\"script\");s.src=\"/viewer/" +
        name +
-       ".js\";document.body.appendChild(s);}"
+       ".js\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
+       "could not be loaded from this hub. Load the page again to "
+       "retry.\";};document.body.appendChild(s);}"
        "fetch(\"/viewer/" +
        name +
        ".wasm\").then(function(r){if(!r.ok||!r.body)throw 0;var rd=r.body.getReader();"
        "function step(){return rd.read().then(function(d){if(d.done)return;parts.push(d.value);"
        "got+=d.value.length;if(total){bar.max=total;bar.value=Math.min(got,total);}"
-       "line.textContent=\"Loading the viewer... \"+mb(got)+(total?\" of \"+mb(total):\"\")+"
+       "line.textContent=\"Downloading the game (once)... \"+mb(got)+(total?\" of "
+       "\"+mb(total):\"\")+"
        "\" MB\";return step();});}return step();}).then(function(){var b=new Uint8Array(got),"
        "at=0;parts.forEach(function(p){b.set(p,at);at+=p.length;});Module.wasmBinary=b;"
-       "bar.hidden=true;start();},function(){bar.hidden=true;start();});})();</script></div>";
+       "bar.hidden=true;line.textContent=\"Downloaded. Starting the "
+       "game...\";start();},function(){bar.hidden=true;start();});})();</script></div>";
   return h;
 }
 
@@ -293,7 +311,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     }
     h += "</ul>";
   }
-  h += "</aside></main>" + foot();
+  h += "</aside></main>" + foot(true);
   if (gate.refresh_s > 0) return wait_page(spec, title, top, std::move(h), gate.refresh_s);
   return html(200, std::move(h), kPageRefreshS);
 }
@@ -358,7 +376,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     if (!pl.team.empty()) h += " <small>" + html_escape(pl.team) + "</small>";
     h += "</li>";
   }
-  h += "</ul></aside></main>" + foot();
+  h += "</ul></aside></main>" + foot(true);
   if (gate.refresh_s > 0) return wait_page(spec, title, top, std::move(h), gate.refresh_s);
   return html(200, std::move(h), gate.html.empty() ? 3600 : 0);
 }
@@ -488,7 +506,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
        html_escape(gn::to_string(server)) + "\">Join in the game</a></p>";
   h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s) + "</aside></main>" +
-       foot();
+       foot(true);
   if (gate.refresh_s > 0) return wait_page(spec, s.name, top, std::move(h), gate.refresh_s);
   return html(200, std::move(h), kPageRefreshS);
 }
