@@ -81,6 +81,26 @@ TEST(escape_covers_markup_and_quotes) {
   CHECK(html_escape("plain") == "plain");
 }
 
+// A classic server's own bytes never reach a page as they are: each would be a broken character.
+TEST(names_in_a_games_own_letters_are_readable) {
+  CHECK(html_escape("\xc4\xe5\xe5\xf0<\x90\x93\x91>") == "Deep&lt;[1]&gt;");
+  Poller p = sample();
+  p.nodes[0].status.name = "\xd3\xe5\xf2\xf6\xe5\xf2 \x12\x13";
+  p.nodes[0].status.players[0].name = "\x8d\xe2\xef\xf4";
+  for (const std::string& h : {servers_page(p, spec(), "", 0), players_page(p, spec(), 0),
+                               scoreboard_page(spec(), p.nodes[0])}) {
+    CHECK(has(h, "Server 01") && !has(h, "\xf6\xe5") && !has(h, "\xef\xf4"));
+  }
+}
+
+// An empty server is one to join as well, and a link that opens nothing says so.
+TEST(an_empty_server_has_the_ways_in) {
+  const std::string h = servers_page(sample(), spec(), "", 0);
+  const std::string rest = h.substr(at(h, "Empty Hall"));
+  CHECK(has(rest, "test-game://join/") && has(rest, "test-game://spectate/"));
+  CHECK(has(h, "Join or Spectate does nothing?") && !has(h, "<script"));
+}
+
 TEST(routes_answer_pages_api_css_and_404) {
   const Poller p = sample();
   const HubSpec s = spec();

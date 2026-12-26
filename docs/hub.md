@@ -17,7 +17,7 @@ generic: one hub program for every game on the engine, the game supplying only i
 
 | Page | What it shows | Refreshed |
 | --- | --- | --- |
-| Servers | A card per server with anyone on it: the map's picture, the mode, the phase and time left, the scoreboard (players or teams), spectators and broadcast viewers, the address, the country, and buttons: Join, Spectate, Watch | Every 5 s while the page is open |
+| Servers | A card per server with anyone on it: the map's picture, the mode, the phase and time left, the scoreboard (players or teams), spectators and broadcast viewers, the address, the country, and buttons: Join, Spectate, Play here, Watch; the empty servers under them with the same ways in | Every 5 s while the page is open |
 | Watch | One live match: the game's own picture in the page (the web viewer), its scoreboard, the other live matches beside it sorted by interest | The broadcast's own pace |
 | Players | Every person on every server: name, playing or watching, where, and the links | Every 5 s |
 | Demos | The archive: filters by mode, map, player, team, tag, server and age; 15 a page; scores hidden until asked; Play, Download, Share | On demand |
@@ -211,6 +211,12 @@ port 27000) shows at `http://localhost:28080/`, and a match a community relay st
 in the page through a TV node the hub starts (`hub_relays`; `setv` is built beside the hub). A
 community's hub sets `hub_servers ""` and `hub_demos ""` and names its masters.
 
+**Join and Spectate on this machine.** A browser does nothing at all on a link whose scheme no
+program has taken, so `make run:hub` also builds the game and its command line and registers the
+links (`secli link register`, § Open in the game; `HUB_LINKS=0` leaves the machine's links alone).
+A page cannot tell that a link opened nothing without script, so every page with such links says in
+its foot what to do on a computer that does not know them.
+
 **Watching and playing on this machine** (M101). `make run:hub` first builds the web viewer and
 player (`make build:web`: the `web` preset, Emscripten installed once into `.cache/deps/emsdk` by
 `tools/emsdk.sh`), links their files and the packs of `HUB_PAKS` (a folder holding `pak0.pak`,
@@ -273,6 +279,8 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | Its games | One viewer plays either classic game's recordings: the format is read off the demo's bytes (Shooter's Edge's `client/demo.hpp`), and the world is drawn with that game's palette and models. Quake II's demo pack's own recording plays from a 9.7 MB content pack |
 | Its controls | Seek, speed, pause, whom to follow and free camera, through the transport the native replay player already has (`engine/replay`); clip links (`?t=from-to:who`) |
 | The page glue | The few lines of script a page needs to start the viewer, hand it the stream's address and wire the buttons: platform glue, kept as small as the platform allows, as Apple's and Android's app shells are |
+| When it stops | The page counts the download, then shows the viewer's own step (`#viewer-status`: the files, the map, the picture). A viewer that ends by itself (an abort, an error nobody caught) would leave its last step standing as if still at it, so the page takes those (`Module.onAbort`, `error`, `unhandledrejection`) and says that the game stopped, at which step and what it said last |
+| One thread | A hub page is one thread: the browser gives shared memory only to an isolated page, and Emscripten's C library then refuses every `std::thread` and `std::async`, which ends the program. A web viewer therefore brings its own `pthread_create` (`engine/web/inline_threads.cpp`): the work runs at once on the page's thread, whole, and is over when the call returns, so a fork and join, or a bake handed out beside the frames, gives the same bits later. A worker that waits to be woken cannot work there; its wait stops the viewer with those words |
 | A secure page | A browser gives WebGPU only to a SECURE page: https, or `localhost` on the hub's own machine. Plain http on any other host, `0.0.0.0` with it, has no WebGPU, so the page checks `isSecureContext` and `navigator.gpu` before it fetches the viewer and says which page to open instead. A hub bound to every address prints `http://localhost:<port>/`, and a request whose Host is `0.0.0.0` (or `[::]`) is redirected there (307, `local_host` in `engine/hub/http.hpp`). A hub read across a network needs the operator's https proxy (§ Hosting it) for its pictures |
 | Content rights | A hub serves only content its operator may share. For Quake that is the free pack and the operator's own; a level whose content the hub may not serve is shown in the installed game instead |
 
@@ -327,6 +335,8 @@ is made again and the page goes on; failed, or no source, the page says the hub 
 map, with the reason. The game steps its fetches every turn of the hub's loop (`HubSpec::
 map_step`) and checks what it fetches (size caps, only maps' kinds, plain names); only a map's own
 name (letters, digits, `_-+.`) is handed to it (`tests/hub_map_backends_test.cpp`).
+A record need not say which game it is of (a classic server's own status answer has no such key):
+its map is asked of every game the hub plays, in `HubSpec::games`' order.
 
 IN THE GAME'S WINDOW. The Watch page's "Open in the game" hands the player's client a
 `<game>://tv/<node>/<stream>` link; Shooter's Edge's game CLI turns it into `se -tv <host:port>`,

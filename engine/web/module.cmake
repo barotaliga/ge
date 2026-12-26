@@ -8,6 +8,7 @@ set(GE_WEB_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/viewer_args.cpp
 if(GE_WEB)
   list(APPEND GE_WEB_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/browser.cpp
        ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/fetch_files.cpp
+       ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/inline_threads.cpp
        ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/page_audio.cpp)
 endif()
 add_library(ge_web STATIC ${GE_WEB_SOURCES})

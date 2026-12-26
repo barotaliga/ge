@@ -81,6 +81,27 @@ void note(FetchLog& log, std::string_view game, std::string_view map, const MapW
   log.going.erase(it);
 }
 
+// What the hub's games say of `map`. A record that does not say which game it is of (a classic
+// server's own status need not) is asked of every game in turn: the first that has the map or is
+// fetching it answers, else the first that says why it could not come.
+MapWanted ask(const HubSpec& spec, std::string_view game, const std::string& map) {
+  if (!spec.map_wanted || !map_fetch_name_ok(map)) return {};
+  std::vector<std::string> games = {std::string(game)};
+  if (game.empty() && !spec.games.empty()) games = spec.games;
+  MapWanted first;
+  for (const std::string& g : games) {
+    MapWanted w = spec.map_wanted(g, map);
+    {
+      FetchLog& log = fetch_log();
+      const std::lock_guard<std::mutex> hold(log.lock);
+      note(log, g, map, w);
+    }
+    if (w.state == MapWant::fetching || w.state == MapWant::ready) return w;
+    if (first.state == MapWant::none) first = std::move(w);
+  }
+  return first;
+}
+
 }  // namespace
 
 std::vector<std::string> map_fetch_lines(const HubSpec& spec, int64_t now_us) {
@@ -178,13 +199,7 @@ MapGate map_gate(const HubSpec& spec, std::string_view game,
   MapGate lacking;  // the first map the hub does not have
   bool all_ready = true;
   for (const std::string& map : missing) {
-    const MapWanted w =
-        spec.map_wanted && map_fetch_name_ok(map) ? spec.map_wanted(game, map) : MapWanted{};
-    {
-      FetchLog& log = fetch_log();
-      const std::lock_guard<std::mutex> hold(log.lock);
-      note(log, game, map, w);
-    }
+    const MapWanted w = ask(spec, game, map);
     if (w.state == MapWant::fetching) {
       g.state = MapWant::fetching;
       g.map = map;
@@ -200,9 +215,10 @@ MapGate map_gate(const HubSpec& spec, std::string_view game,
       lacking.state = w.state;
       lacking.map = map;
       lacking.html = "<p class=\"none\">This hub does not have the map <b>" + html_escape(map) +
-                     "</b>, so the picture may not be drawn here" +
-                     (w.state == MapWant::failed && !w.reason.empty() ? ": " + html_escape(w.reason)
-                                                                      : std::string()) +
+                     "</b>, so the picture may not be drawn here: " +
+                     (w.state != MapWant::failed ? "it knows no web address to fetch maps from"
+                      : w.reason.empty()         ? "its map sources did not have it"
+                                                 : html_escape(w.reason)) +
                      ".</p>";
     }
   }

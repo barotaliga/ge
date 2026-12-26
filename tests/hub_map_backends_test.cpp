@@ -255,6 +255,24 @@ TEST(map_gate_reads_every_lacking_map) {
   CHECK(map_gate(spec(nullptr), "q1", {"a"}).state == MapWant::none);
 }
 
+// A record that does not say its game (a classic server's own status): every game is asked in
+// order.
+TEST(a_map_of_an_unknown_game_is_asked_of_every_game) {
+  Game g;
+  HubSpec s = spec(&g);
+  s.games = {"q1", "q2"};
+  s.map_wanted = [&](std::string_view game, std::string_view) {
+    g.asked.push_back(std::string(game));
+    return game == "q2" ? MapWanted{MapWant::fetching, 10, "maps.example", ""}
+                        : MapWanted{MapWant::failed, 0, "", "not there"};
+  };
+  CHECK(map_gate(s, "", {"far"}).state == MapWant::fetching);
+  CHECK(g.asked == (std::vector<std::string>{"q1", "q2"}));
+  const MapGate known = map_gate(s, "q1", {"far"});  // a known game is asked alone
+  CHECK(known.state == MapWant::failed && has(known.html, "not there") && g.asked.size() == 3);
+  map_fetch_log_reset();
+}
+
 // A live broadcast of a match on a map the packs lack: the Watch page waits while it is fetched,
 // then hands the viewer every pack and the map's own pack after them (the viewer finds a map in a
 // folder beside the packs only so).

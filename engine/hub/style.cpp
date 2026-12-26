@@ -1,7 +1,7 @@
 // The hub's one stylesheet (`/style.css`): every page's look, light or dark as the reader's system
 // asks, in the game's look (`HubSpec::look` on the page's root: the engine's own by default,
 // `arena` or `alpine`). A look is only colour tokens; the shapes are the same for every game, so a
-// new look is one more block of tokens here. Pages carry no script for it: a phone, a browser
+// new look is one more block of tokens here. The looks need no script: a phone, a browser
 // without script and a search engine read the same page.
 //
 // ge:summary The hub's stylesheet: tokens per look and theme, header, cards, map banners, tables
@@ -106,7 +106,7 @@ text-shadow:0 2px 12px rgba(0,0,0,.35);overflow-wrap:anywhere}
 .phase{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;
 background:rgba(0,0,0,.4);font:600 12px/1 var(--display);text-transform:uppercase;letter-spacing:.08em;
 white-space:nowrap;font-variant-numeric:tabular-nums}
-.card h2{margin:14px 16px 0;font-size:20px;line-height:1.15}.card h2 small{color:var(--hot);font-size:12px}
+.card h2{margin:14px 16px 0;font-size:20px;line-height:1.15;overflow-wrap:anywhere}.card h2 small{color:var(--hot);font-size:12px}
 .meta{margin:4px 16px 0;color:var(--dim);font-size:14px}
 .meta b{color:var(--ink);text-transform:uppercase;font:700 13px var(--display);letter-spacing:.06em}
 .teambar{display:flex;height:6px;margin:12px 16px 0;border-radius:3px;overflow:hidden;gap:2px}
@@ -137,7 +137,10 @@ ul.empty code{font:12px var(--mono);opacity:.8}
 ul.empty{padding:0;list-style:none;display:grid;gap:8px;
 grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 ul.empty li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
-color:var(--dim)}
+color:var(--dim);overflow-wrap:anywhere}ul.empty .act{margin:10px 0 2px}
+/* what to do when a link into the game opens nothing */
+.linkhelp{max-width:1280px;margin:26px auto 0;padding:0 16px;box-sizing:border-box;font-size:13px;color:var(--dim)}
+.linkhelp b{color:var(--ink)}
 .overlay{max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 margin:16px;overflow:hidden;box-shadow:var(--shadow)}.overlay table.score{margin-bottom:12px}
 /* the lists: players, demos, numbers */
@@ -161,6 +164,7 @@ form.search input:focus,form.search select:focus,.acct input:focus{outline:2px s
 color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px;border-color:var(--accent)}
 label.without{color:var(--dim);font-size:14px;align-self:center}
 main.stats h2,main.watch h2,main.radar h2{font-size:32px;line-height:1.05;margin:6px 0 6px}
+main h2,.meta,ul.also li,table.score td:first-child{overflow-wrap:anywhere}
 main.stats h3{margin:26px 0 10px}main.stats form.search{margin-top:12px}main.acct h2{font-size:30px}main.watch .meta{margin:0 0 12px}.tiles{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;
 min-width:108px;display:grid;gap:2px;box-shadow:var(--shadow)}
@@ -190,6 +194,8 @@ box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
 #viewer-status{position:absolute;left:0;right:0;bottom:0;margin:0;padding:8px 12px;color:#e8e8e8;
 background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13px}#viewer-status:empty{display:none}
+#viewer-status.stopped{top:0;display:flex;align-items:center;justify-content:center;max-width:none;
+padding:24px 12%;background:rgba(0,0,0,.82);font-size:15px;overflow-wrap:anywhere}
 #viewer-bar{position:absolute;left:12px;right:12px;bottom:44px;width:calc(100% - 24px);height:6px;
 appearance:none;border:0;border-radius:3px;background:#333}
 #viewer-bar::-webkit-progress-bar{background:#333;border-radius:3px}
