@@ -18,6 +18,7 @@
 #include "core/num_text.hpp"
 #include "gen3/oob.hpp"
 #include "shooter/collision_sets.hpp"
+#include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
@@ -69,9 +70,7 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   if (buttons & sh::kButtonJump) move.up_move = 127;
   if (buttons & sh::kButtonAttack) move.buttons |= gc::kQ3ButtonAttack;
   if (buttons & sh::kButtonUse) move.buttons |= gc::kQ3ButtonUseHoldable;
-  client::Q3HeldButtons& numbered = client::q3_held_buttons();
-  move.buttons |= (numbered.held | numbered.pressed) & kNumberedButtons;
-  numbered.pressed = 0;
+  move.buttons |= ge::classic::take_gen3_buttons() & kNumberedButtons;
   // Anything held is "any key" to the rules: it brings a dead player back and ends a wait. Keys a
   // console, a menu or a chat line has are not held; the talk button says one is up.
   const bool any =

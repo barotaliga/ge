@@ -23,6 +23,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/q1/net/qw_coop_game.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
@@ -289,4 +290,14 @@ TEST(a_client_logs_in_on_the_windows_coop_game) {
   CHECK(g.visitor.playernum >= 0);
   if (g.visitor.playernum < 0) return;
   CHECK(se::info_get(g.visitor.userinfos[g.visitor.playernum], "*auth") == "Niclas");
+}
+
+// Settings that ask for coop the original's way start a match; the server says what starts it.
+TEST(a_match_asked_for_as_coop_says_how_the_campaign_starts) {
+  ge::server::ServerConfig c;
+  CHECK(se::coop_hint(c).empty());
+  c.rules = {{"deathmatch", "0"}, {"coop", "1"}};
+  CHECK(se::coop_hint(c).find("sv_coop to 1") != std::string::npos);
+  c.rules["sv_coop"] = "1";
+  CHECK(se::coop_hint(c).empty());
 }

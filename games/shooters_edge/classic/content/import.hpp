@@ -68,6 +68,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "vfs/disc.hpp"
 
@@ -78,7 +79,11 @@ struct TreeFile {
   std::string path;  // '/' separated from the source's top
   uint64_t size = 0;
   int64_t stamp = 0;  // its last write time on disk (the clock's ticks); 0 inside an image
-  std::function<bool(std::vector<uint8_t>*, std::string*)> read;
+  // Its bytes, read whole; `told` as they come (from a folder or a disc image).
+  std::function<bool(std::vector<uint8_t>*, std::string*, const BytesTold&)> reader;
+  bool read(std::vector<uint8_t>* out, std::string* error, const BytesTold& told = {}) const {
+    return reader(out, error, told);
+  }
 };
 
 struct Tree {
@@ -164,7 +169,8 @@ struct ImportOptions {
   bool taken_only = false;
   // Called as the take-in goes, for a progress bar: what it is doing in the player's words
   // ("Copying Quake", "Taking Quake's music") and the share of it done, 0 to 1: the files by their
-  // bytes (every size is known before the first is copied), the music by its tracks.
+  // bytes, told while each goes (every size is known before the first is copied), the music by its
+  // tracks.
   std::function<void(const std::string& what, double share)> share;
   // Tells a first pack under another folder's name by its digest (a test's fixtures); empty: the
   // content profiles' own mission packs.

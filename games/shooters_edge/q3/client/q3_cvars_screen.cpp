@@ -14,8 +14,6 @@
 
 namespace shooters_edge::client {
 
-using namespace detail::q3_cvars;
-
 namespace {
 
 // A switch: its name, default, what it asks and what its values mean.
@@ -452,11 +450,6 @@ bool& q3_force_figures() {
 Q3PlaySwitches& q3_play_switches() {
   static Q3PlaySwitches on;
   return on;
-}
-
-Q3HeldButtons& q3_held_buttons() {
-  static Q3HeldButtons held;
-  return held;
 }
 
 }  // namespace shooters_edge::client

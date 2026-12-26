@@ -12,8 +12,6 @@
 
 namespace shooters_edge::client {
 
-using namespace detail::q3_cvars;
-
 void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q3_config_names(c);
   add_q3_orbit(c);

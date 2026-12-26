@@ -195,6 +195,31 @@ TEST(import_copies_a_store_install_and_its_music_files) {
   CHECK(fs::exists(data / "q1/music/track03.flac"));
 }
 
+// One large pack, from a folder and from a disc image: its share is told while it goes, never back.
+TEST(import_tells_the_share_of_a_large_pack_as_its_bytes_go) {
+  std::vector<uint8_t> large;
+  std::string error;
+  std::vector<uint8_t> level(size_t{9} << 20);
+  for (size_t i = 0; i < level.size(); i++) level[i] = uint8_t(i * 7 + (i >> 12));
+  vfs::write_pak({{"maps/start.bsp", level}}, &large, &error);
+  const fs::path src = fresh("large");
+  save(src / "folder/id1/pak0.pak", large);
+  save(src / "disc.iso", vfs::write_iso({{"id1/pak0.pak", large}}, true));
+  for (const char* from : {"folder", "disc.iso"}) {
+    const fs::path data = fresh("large_data");
+    std::vector<double> told;
+    content::ImportOptions opts;
+    opts.music = false;
+    opts.share = [&](const std::string&, double v) { told.push_back(v); };
+    content::ImportReport r;
+    CHECK_MSG(content::import_game((src / from).string(), data.string(), &r, &error, opts), error);
+    std::ifstream in(data / "q1/id1/pak0.pak", std::ios::binary);
+    CHECK(std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {}) == large);
+    CHECK_MSG(told.size() >= 7 && told.back() == 1.0, std::to_string(told.size()));
+    for (size_t i = 1; i < told.size(); i++) CHECK(told[i] >= told[i - 1] && told[i] <= 1);
+  }
+}
+
 // An install whose game folder is a link to a folder elsewhere (kept on another disk) is taken in
 // as if the folder were its own.
 TEST(import_follows_a_game_folder_that_is_a_link) {

@@ -51,7 +51,8 @@ bool holds(const fs::path& file, std::span<const uint8_t> bytes) {
 
 }  // namespace
 
-std::error_code put_file(const fs::path& to, std::span<const uint8_t> bytes) {
+std::error_code put_file(const fs::path& to, std::span<const uint8_t> bytes,
+                         const BytesTold& told) {
   static std::atomic<uint32_t> count{0};
   std::error_code ec;
   if (to.has_parent_path()) {
@@ -64,7 +65,13 @@ std::error_code put_file(const fs::path& to, std::span<const uint8_t> bytes) {
   std::error_code ignored;
   {
     std::ofstream file(part, std::ios::binary | std::ios::trunc);
-    file.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    for (size_t at = 0; at < bytes.size() && file;) {
+      const std::span<const uint8_t> piece =
+          bytes.subspan(at, std::min<size_t>(kToldEvery, bytes.size() - at));
+      file.write(reinterpret_cast<const char*>(piece.data()), std::streamsize(piece.size()));
+      at += piece.size();
+      if (told) told(at);
+    }
     file.close();
     if (!file) {
       fs::remove(part, ignored);

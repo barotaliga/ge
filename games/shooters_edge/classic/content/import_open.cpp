@@ -65,7 +65,7 @@ void open_installers(Tree* t) {
       added.push_back({at.empty() ? name : std::string(at).append("/").append(name), e.size, 0,
                        // A reader that throws (out of memory) ends the import.
                        // NOLINTNEXTLINE(bugprone-exception-escape)
-                       [bytes, e](std::vector<uint8_t>* out, std::string* err) {
+                       [bytes, e](std::vector<uint8_t>* out, std::string* err, const BytesTold&) {
                          return vfs::lha_unpack(*bytes, e, out, err);
                        }});
     }
@@ -94,11 +94,31 @@ bool open_zip(const std::string& path, Tree* out, std::string* error) {
     if (name.empty() || name.back() == '/') continue;
     // A reader that throws (out of memory) ends the import.
     // NOLINTNEXTLINE(bugprone-exception-escape)
-    out->files.push_back({name, e.size, 0, [bytes, e](std::vector<uint8_t>* b, std::string* err) {
-                            return vfs::zip_unpack(*bytes, e, b, err);
-                          }});
+    out->files.push_back(
+        {name, e.size, 0, [bytes, e](std::vector<uint8_t>* b, std::string* err, const BytesTold&) {
+           return vfs::zip_unpack(*bytes, e, b, err);
+         }});
   }
   out->image_stamp = stamp_of(path);
+  return true;
+}
+
+// A disc's file, a run of sectors at a time so a large one is told as it comes.
+bool read_disc_file(const vfs::Disc& disc, const vfs::DiscFile& f, std::vector<uint8_t>* out,
+                    std::string* error, const BytesTold& told) {
+  constexpr uint32_t kSector = 2048;
+  static_assert(kToldEvery % kSector == 0);
+  out->clear();
+  out->reserve(f.size);
+  std::vector<uint8_t> piece;
+  vfs::DiscFile run = f;
+  while (out->size() < f.size) {
+    run.extent = f.extent + static_cast<uint32_t>(out->size() / kSector);
+    run.size = static_cast<uint32_t>(std::min<uint64_t>(kToldEvery, f.size - out->size()));
+    if (!disc.read_file(run, &piece, error)) return false;
+    out->insert(out->end(), piece.begin(), piece.end());
+    if (told) told(out->size());
+  }
   return true;
 }
 
@@ -109,9 +129,11 @@ bool open_image(const std::string& path, Tree* out, std::string* error) {
   for (const vfs::DiscFile& f : disc->files) {
     // A reader that throws (out of memory) ends the import.
     // NOLINTNEXTLINE(bugprone-exception-escape)
-    out->files.push_back({f.path, f.size, 0, [disc, f](std::vector<uint8_t>* b, std::string* e) {
-                            return disc->read_file(f, b, e);
-                          }});
+    out->files.push_back(
+        {f.path, f.size, 0,
+         [disc, f](std::vector<uint8_t>* b, std::string* e, const BytesTold& told) {
+           return read_disc_file(*disc, f, b, e, told);
+         }});
   }
   out->disc = disc;
   return true;
@@ -190,7 +212,9 @@ bool open_tree(const std::string& path, Tree* out, std::string* error, const std
            static_cast<int64_t>(it->last_write_time(ec).time_since_epoch().count()),
            // A reader that throws (out of memory) ends the import.
            // NOLINTNEXTLINE(bugprone-exception-escape)
-           [p](std::vector<uint8_t>* b, std::string* e) { return read_whole(p, b, e); }});
+           [p](std::vector<uint8_t>* b, std::string* e, const BytesTold& told) {
+             return read_whole(p, b, e, told);
+           }});
     }
     // A disk lists a folder in any order: by name, one folder is taken in alike everywhere.
     std::sort(out->files.begin(), out->files.end(),

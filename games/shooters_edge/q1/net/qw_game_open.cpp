@@ -482,6 +482,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!open_map(*g, c.map, g->map, g->rules, error)) return nullptr;
   g->remix_run.on = cl::server_remix_lines(g->remix);
   if (!g->remix_said.empty()) g->rules->console.push_back(g->remix_said);
+  if (g->host == nullptr && top_mod(folders).empty())  // a mod may well play coop by its own rules
+    if (std::string hint = coop_hint(c); !hint.empty())
+      g->rules->console.push_back(std::move(hint));
   if (!open_room(*g, error)) return nullptr;
   g->vote.settings = gs::vote_settings(c);
   g->timeout.settings = gs::timeout_settings(c);

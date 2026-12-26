@@ -7,6 +7,7 @@
 #include "shooters_edge/classic/gen3_spellings.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -194,6 +195,42 @@ void add_gen3_spellings(con::Console& c) {
   spell_settings(c.cvars());
   spell_commands(c);
   add_program_names(c);
+}
+
+namespace {
+
+struct HeldButtons {
+  int32_t held = 0;     // down now
+  int32_t pressed = 0;  // went down since the last move was made
+};
+
+HeldButtons& held_buttons() {
+  static HeldButtons b;
+  return b;
+}
+
+}  // namespace
+
+int32_t take_gen3_buttons() {
+  HeldButtons& b = held_buttons();
+  return b.held | std::exchange(b.pressed, 0);
+}
+
+void add_gen3_button(con::Console& c, const std::string& name, int bit, std::string_view does) {
+  if (c.has_command("+" + name)) return;
+  const int32_t mask = int32_t{1} << bit;
+  c.add_command("+" + name, "+" + name + ": " + std::string(does) + " while held.",
+                [mask](con::Console&, const con::Args&) {
+                  held_buttons().held |= mask;
+                  held_buttons().pressed |= mask;
+                });
+  c.add_command("-" + name, "-" + name + ": Lets the button go.",
+                [mask](con::Console&, const con::Args&) { held_buttons().held &= ~mask; });
+}
+
+void add_gen3_buttons(con::Console& c) {
+  add_gen3_button(c, "button1", 1, "Shows the chat balloon over your figure");
+  add_gen3_button(c, "button4", 4, "Walks: quiet steps, the legs at a walk");
 }
 
 std::string gen3_key_spelling(std::string_view part) {

@@ -88,16 +88,6 @@ float& q3_doppler_strength();
 void add_q3_orbit(ge::console::Console& c);
 void q3_orbit_step(ge::console::Cvars& v, int time_ms, int& next_ms);
 
-// The game's numbered buttons the window holds, bit n for `+button<n>` (3 the gesture, 4 the
-// walk, 5..10 the team's orders, 11..14 free for a mod): every join's moves carry them, and one
-// pressed and let go between two moves still reaches the next. One for the program, as the
-// keyboard is.
-struct Q3HeldButtons {
-  int32_t held = 0;     // down now
-  int32_t pressed = 0;  // went down since the last move was made
-};
-Q3HeldButtons& q3_held_buttons();
-
 // `cg_forceModel`: every player drawn as one figure (q3_demo_play.cpp's reader writes it).
 bool& q3_force_figures();
 

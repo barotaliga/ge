@@ -41,7 +41,8 @@ std::string lower(std::string_view s) {
   return o;
 }
 
-bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error) {
+bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error,
+                const BytesTold& told) {
   std::ifstream in(p, std::ios::binary);
   if (!in) {
     *error = "could not read " + p.string() + "; check that it is there and can be read";
@@ -50,7 +51,12 @@ bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error
   in.seekg(0, std::ios::end);
   out->resize(size_t(in.tellg()));
   in.seekg(0);
-  in.read(reinterpret_cast<char*>(out->data()), std::streamsize(out->size()));
+  for (size_t at = 0; at < out->size() && in;) {
+    const size_t piece = std::min<size_t>(kToldEvery, out->size() - at);
+    in.read(reinterpret_cast<char*>(out->data() + at), std::streamsize(piece));
+    at += piece;
+    if (told) told(at);
+  }
   if (!in) {
     *error = "could not read all of " + p.string() + "; the disc or drive may be failing";
     return false;
@@ -73,9 +79,10 @@ void clear_left_behind(const fs::path& to) {
   }
 }
 
-bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string* error) {
+bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string* error,
+                 const BytesTold& told) {
   clear_left_behind(p);
-  const std::error_code ec = put_file(p, bytes);
+  const std::error_code ec = put_file(p, bytes, told);
   if (!ec) return true;
   *error = "could not write " + p.string() + " (" + ec.message() +
            "); check that the game's data folder can be written and the disk has room";
@@ -373,7 +380,8 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
         if (t.path == f.pack_file)
           singles.emplace_back(folder + "/" + classic::content::pack_name(*game, 0), &t);
   }
-  const auto put = [&](const std::string& rel, const std::vector<uint8_t>& bytes) {
+  const auto put = [&](const std::string& rel, const std::vector<uint8_t>& bytes,
+                       const BytesTold& told = {}) {
     say("copying " + rel);
     if (same_file(dir / rel, bytes)) {
       out->same.push_back(rel);
@@ -383,7 +391,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       std::error_code ec;
       fs::remove(dir / taken_name(out->packs, out->base), ec);
     }
-    if (!write_whole(dir / rel, bytes, error)) return false;
+    if (!write_whole(dir / rel, bytes, error, told)) return false;
     out->copied.push_back(rel);
     return true;
   };
@@ -422,14 +430,23 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   share(copying, 0);
   std::vector<std::pair<std::string, std::vector<uint8_t>>> base_packs;  // for music
   for (const Pick& p : picks) {
+    // Reading a file is half its share and writing it the other half, told as its bytes go.
+    const auto half = [&](uint64_t before) {
+      return [&, before](uint64_t bytes) {
+        if (total > 0)
+          share(copying, (static_cast<double>(done) +
+                          static_cast<double>(std::min(before + bytes, 2 * p.file->size)) / 2) /
+                             static_cast<double>(total));
+      };
+    };
     std::vector<uint8_t> bytes;
-    if (!p.file->read(&bytes, error)) return false;
+    if (!p.file->read(&bytes, error, half(0))) return false;
     if (is_archive(p.rel) && !reads_as_archive(bytes)) {  // never over the good one taken before
       *error = p.file->path + " is damaged or cut short, so " + std::string(game->what) +
                " was not copied; copy the game's files again from where you got them";
       return false;
     }
-    if (!put(p.rel, bytes)) return false;
+    if (!put(p.rel, bytes, half(p.file->size))) return false;
     done += p.file->size;
     share(copying, total == 0 ? 1.0 : static_cast<double>(done) / static_cast<double>(total));
     if (p.base_pack) base_packs.emplace_back(p.rel, std::move(bytes));
@@ -493,7 +510,8 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     const std::string above = lower(parent_of(folder));
     const std::string top = lp.empty() ? "" : lp.substr(0, lp.size() - 1);
     if (above != top && last_part(above) != base) continue;  // another game's or a mod's music
-    found.push_back({f.path, kind, f.read});
+    found.push_back(
+        {f.path, kind, [&f](std::vector<uint8_t>* b, std::string* e) { return f.read(b, e); }});
   }
   for (const auto& [name, bytes] : base_packs) {
     vfs::Pak pak;

@@ -25,6 +25,7 @@
 #include "shooter/demo_transport.hpp"
 #include "shooter/mouse_feel.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/listen_record.hpp"
@@ -615,21 +616,15 @@ TEST(a_config_written_for_the_game_sets_ours_and_vstr_runs_a_settings_value) {
   CHECK(volume == 1);
   // The numbered button is the held item's use, where the window has one.
   // The third button is the gesture, held while its key is.
-  client::Q3HeldButtons& held = client::q3_held_buttons();
-  held = {};
-  c.execute("+button3\n");
-  CHECK(held.held == 1 << 3 && held.pressed == 1 << 3);
-  c.execute("-button3\n");
-  CHECK(held.held == 0);
   // The rest by number: the talk balloon, the walk, the team's orders and a mod's own.
-  for (const int n : {1, 4, 5, 10, 14}) {
-    held = {};
+  const auto taken = [] { return ge::classic::take_gen3_buttons(); };
+  taken();
+  for (const int n : {1, 3, 4, 5, 10, 14}) {
     c.execute("+button" + std::to_string(n) + "\n");
-    CHECK_MSG(held.held == 1 << n, std::to_string(n));
+    CHECK_MSG(taken() == 1 << n && taken() == 1 << n, std::to_string(n));
     c.execute("-button" + std::to_string(n) + "\n");
-    CHECK(held.held == 0);
+    CHECK(taken() == 0);
   }
-  held = {};
 }
 
 TEST(the_lens_is_held_at_90_where_the_server_fixes_it_and_at_the_end) {

@@ -11,15 +11,21 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <span>
 #include <string_view>
 #include <system_error>
 
 namespace ge::classic::content {
 
+// Told how many of a file's bytes are through, every kToldEvery of them, for a progress bar.
+using BytesTold = std::function<void(uint64_t)>;
+inline constexpr uint64_t kToldEvery = uint64_t(4) << 20;
+
 // Write `bytes` to `to`, making its folder. No error when the file holds them afterwards; else what
 // went wrong, with the temporary file removed and the old file as it was.
-std::error_code put_file(const std::filesystem::path& to, std::span<const uint8_t> bytes);
+std::error_code put_file(const std::filesystem::path& to, std::span<const uint8_t> bytes,
+                         const BytesTold& told = {});
 std::error_code put_file(const std::filesystem::path& to, std::string_view text);
 
 }  // namespace ge::classic::content
