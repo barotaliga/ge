@@ -110,6 +110,7 @@ struct VoiceStanding;
 struct ViewState;
 struct Demo;
 struct DemoArchive;
+struct DemoBoard;
 class DemoRecord;
 struct Missile;
 struct Listen;
@@ -172,6 +173,9 @@ struct ClientModule {
   bool (*demo_begin)(std::span<const uint8_t> bytes, Demo& out) = nullptr;
   // The next frame of a recording `demo_begin` began.
   DemoRead (*demo_next)(Demo& d, std::string& error) = nullptr;
+  // What the game knows of how a match stands past the shared state, put on the board a recording
+  // is listed with (demo_board.hpp): its scores, its teams' own, its mode. Null: nothing more.
+  void (*demo_board)(const DemoState& s, DemoBoard& b) = nullptr;
   // Its formats told only by their first bytes, tried after every module's `demo_begin` (and on
   // a voice recording, which none of those take): `out` begun from `bytes` (a header it reads
   // taken off), 1 begun, 0 none of its formats, -1 refused (`error`); and the next frame of one.

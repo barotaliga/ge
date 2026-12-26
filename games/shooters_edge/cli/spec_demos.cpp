@@ -4,7 +4,7 @@
 // ge:summary Shooter's Edge's player CLI's demos commands: play, pack, convert, split, export,
 // ge:summary merge
 // ge:keywords secli demos demos-play demos-pack demos-unpack ged replay-v2 demos-split demos-merge
-// ge:keywords geds demo-series demos-timeline demos-convert demos-export map-pack
+// ge:keywords demos-show scoreboard geds demo-series demos-timeline demos-convert demos-export map-pack
 // ge:skill shooter agent-interface
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"
@@ -25,6 +25,7 @@
 #include "capture/screenshot.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classicenhance/cli/commands.hpp"
@@ -44,6 +45,7 @@
 #include "shooters_edge/client/coop_mode.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_board.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/client/demo_export.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
@@ -144,6 +146,61 @@ bool write_bytes(const fs::path& f, std::span<const uint8_t> bytes) {
 }
 
 std::string kib(size_t bytes) { return std::to_string((bytes + 512) / 1024) + " KiB"; }
+
+// What each recording is of and how it ended, as the DEMOS page lists it (client/demo_board.hpp).
+int cmd_demos_show(gc::Ctx& ctx) {
+  if (ctx.words.empty())
+    return gc::refuse(ctx, 2, "demos show takes a recording's name or file, or several",
+                      "secli demos (lists them)");
+  if (!gc::need_places(ctx)) return 1;
+  std::vector<std::string> rows;
+  std::string text;
+  for (const std::string& word : ctx.words) {
+    const fs::path file = find_demo_file(ctx, word);
+    if (file.empty())
+      return gc::refuse(ctx, 1, "no recording is called '" + word + "'", "secli demos");
+    cl::DemoBoard b;
+    std::string why;
+    if (!cl::read_demo_board_file(file.string(), b, why)) {
+      rows.push_back(json_obj({{"file", json_str(file.string())}, {"error", json_str(why)}}));
+      text += file.filename().string() + ": " + why + "\n";
+      continue;
+    }
+    const auto plain = [](const std::string& s) { return ge::classic::plain_text(s); };
+    const int length = static_cast<int>(b.length_s);
+    const std::string minutes = std::to_string(length / 60) + ":" + (length % 60 < 10 ? "0" : "") +
+                                std::to_string(length % 60);
+    std::vector<std::string> teams, players;
+    text += file.filename().string() + "\n  " + b.map + "  " + b.mode + "  " + minutes +
+            (b.server.empty() ? "" : "  " + b.server) + "\n";
+    for (const cl::DemoTeamScore& t : b.teams) {
+      teams.push_back(json_obj({{"name", json_str(plain(t.name))}, {"score", json_num(t.score)}}));
+      text += "  " + plain(t.name) + " " + std::to_string(t.score) + "\n";
+    }
+    for (const size_t i : menu::score_order(b.board)) {
+      const menu::ScoreRow& r = b.board.rows[i];
+      players.push_back(json_obj({{"name", json_str(plain(r.name))},
+                                  {"team", json_str(plain(r.team))},
+                                  {"score", json_num(r.score)},
+                                  {"spectator", ge::core::json_bool(r.spectator)}}));
+      text += "    " + (r.spectator ? std::string("watching") : std::to_string(r.score)) + "  " +
+              plain(r.name) + (r.team.empty() ? "" : "  (" + plain(r.team) + ")") + "\n";
+    }
+    rows.push_back(json_obj({{"file", json_str(file.string())},
+                             {"game", json_str(b.game)},
+                             {"map", json_str(b.map)},
+                             {"title", json_str(plain(b.title))},
+                             {"mode", json_str(b.mode)},
+                             {"server", json_str(b.server)},
+                             {"recorder", json_str(plain(b.recorder))},
+                             {"start", json_num(static_cast<long long>(b.start_s))},
+                             {"seconds", json_num(length)},
+                             {"teams", json_arr(teams)},
+                             {"players", json_arr(players)}}));
+  }
+  return gc::answer(ctx, json_obj({{"demos", json_arr(rows)}}), text,
+                    std::to_string(rows.size()) + " read", "secli demos play <name> watches one");
+}
 
 int cmd_map_pack(gc::Ctx& ctx) {
   if (!gc::need_places(ctx)) return 1;

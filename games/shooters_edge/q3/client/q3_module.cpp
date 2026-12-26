@@ -71,12 +71,14 @@ const profiles::RemixArms* lent_arms(std::string_view items) {
 
 }  // namespace
 
+void q3_demo_board(const DemoState& s, DemoBoard& b);  // q3_demo_board.cpp
 extern const ClientModule q3_client_module;
 const ClientModule q3_client_module{
     .id = "q3",
     .demo_unwrap = &Q3DemoEyes::unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
+    .demo_board = &q3_demo_board,
     .sample_recording = &q3_sample_recording,
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
