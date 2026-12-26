@@ -34,7 +34,7 @@ TracePack empty_pack() {
   return p;
 }
 
-constexpr size_t kRecord = 12;       // numbers a record of TracePack::tris
+constexpr size_t kRecord = 12;        // numbers a record of TracePack::tris
 constexpr size_t kTexelsNumber = 16;  // texels of a mask in one number, held exactly
 
 // The faces with holes put after the triangles: a record a face, then each picture's texels.

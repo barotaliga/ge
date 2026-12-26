@@ -74,8 +74,8 @@ struct Chart {
 };
 
 // A picture that is partly not there (a fence, a grate, a branch's leaves): light goes through its
-// holes. It repeats both ways; picture coordinate (0, 0) is texel (0, 0)'s outer corner and 1 is one
-// repeat. A face with holes stops light, where its picture is, from both sides, like any other.
+// holes. It repeats both ways; picture coordinate (0, 0) is texel (0, 0)'s outer corner and 1 is
+// one repeat. A face with holes stops light, where its picture is, from both sides, like any other.
 struct Holes {
   uint32_t width = 0, height = 0;
   std::vector<uint8_t> stops;  // one a texel, row by row: 1 stops light, 0 is a hole
@@ -91,8 +91,9 @@ struct Scene {
   // door's, a lift's); no ray meets it. Empty, or past its end: every face stops light.
   std::vector<uint8_t> tri_open;
   // Faces with holes. All three empty: no face has any.
-  std::vector<float> uvs;           // two a vertex: its place in the picture
-  std::vector<uint32_t> tri_holes;  // one a triangle, into `holes`; kNoHoles, or past its end: solid
+  std::vector<float> uvs;  // two a vertex: its place in the picture
+  std::vector<uint32_t>
+      tri_holes;  // one a triangle, into `holes`; kNoHoles, or past its end: solid
   std::vector<Holes> holes;
   std::vector<Material> materials;
   std::vector<Light> lights;

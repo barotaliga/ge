@@ -840,6 +840,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   }
   for (size_t k = 0; k < 3; k++) from.sky[k] = scene.sky[k];
   const Learnt said = from;
+  const Kin kin = find_kin(given.lights);
   Learnt at = said;
   Field field;
   Solver s(scene, wide, mood, field);
@@ -873,7 +874,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
     }
   };
   const auto fit = [&] {
-    learn_lamps(tiles, from, spec.learn, at, spec.stop);
+    learn_lamps(tiles, kin, from, spec.learn, at, spec.stop);
     for (size_t n = 0; n < s.still.size(); n++)
       for (size_t k = 0; k < 3; k++)
         s.still[n][k] += s.open_sky[n] * static_cast<float>(at.sky[k] - scene.sky[k]);
@@ -887,7 +888,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
     bounce();
     fit();
   }
-  learn_falling(tiles, scene.lights, spec.learn, at, spec.stop);
+  learn_falling(tiles, kin, scene.lights, spec.learn, at, spec.stop);
   if (s.stopped()) return at;
   for (size_t i = 0; i < scene.lights.size(); i++) {
     scene.lights[i].core = at.lamps[i].core;
@@ -901,7 +902,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   see();
   if (s.stopped()) return at;
   // Before the bounce, which one lamp far too strong would whiten for all its neighbours.
-  forget_unseen(tiles, said, at);
+  forget_unseen(tiles, kin, said, at);
   for (int pass = 0; pass < kPasses; pass++) {
     bounce();
     fit();

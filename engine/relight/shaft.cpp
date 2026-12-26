@@ -361,7 +361,8 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
       at[k] = p[k] + step[k];
     }
     const auto& to = disc[static_cast<size_t>(s)];
-    const bool back = beside > 0 && blocked(found.solid, beside, last_beside, from, step, -0.15f, 1);
+    const bool back =
+        beside > 0 && blocked(found.solid, beside, last_beside, from, step, -0.15f, 1);
     return open(back ? p : at, to[0], to[1]);
   };
   if (hit.hit()) {
