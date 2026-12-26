@@ -160,7 +160,8 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                   });
 
   // The next map's rules, as the classic games keep them: `deathmatch 1; map dm6` hosts a match,
-  // `map e1m1` with both 0 (as a window starts) plays the game's single player. A line for the
+  // `map e1m1` with both 0 (as a window starts, but for nQuake's settings, which start with
+  // deathmatch 1) plays the game's single player. A line for the
   // server, read when the next map starts (game_folder.hpp's `start_map`).
   for (const char* word : {"deathmatch", "coop"})
     con.add_command(
@@ -173,10 +174,11 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
             listen.opt.console.push_back(std::string(word) + " " + a[1]);
             return;
           }
-          // Until rules are set the next map is the single player's: 0.
           const bool set = std::string_view(word) == "coop" || client::listen_rules_set(listen.opt);
           c.print("\"" + std::string(word) + "\" is \"" +
-                  (set ? client::listen_setting(listen.opt, word, "0") : "0") + "\"");
+                  (set ? client::listen_setting(listen.opt, word, "0")
+                       : std::string(client::unasked_rules(listen.opt).substr(11))) +
+                  "\"");
         });
 
   con.add_command(

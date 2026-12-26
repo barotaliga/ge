@@ -235,6 +235,7 @@ FrameEnd main_frame(MainRun& r) {
   cl::start_apply_speed(console, game_start);
   view_settings.lerp = picture.lerp_models;  // r_lerpmodels: the held weapon's frames too
   nquake.check(console);  // cfg_nquake turned on (the command line, the console): laid now
+  listen.opt.match_unasked = nquake.plays_match(console);
   shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
   music.held = cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
   ge::audio::music_frame(music, synth, console);

@@ -99,10 +99,6 @@ struct MoveSettings {
   // (speedjump_assist.hpp) take. The move never reads it: it is told in the server info, and a
   // client with `cl_speedjump 1` strafes for its player at this share (0: not at all).
   float speedjump = 0;
-  // pm_teleporthold: how long after a teleport the player cannot steer back into it, s (0: not
-  // held). The move never reads it: the server and a client that was told it filter the commands
-  // (teleport_hold.hpp).
-  float teleport_hold = 0;
   bool slidefix = false;  // pm_slidefix: downward speed kept on the ground
   bool airstep = false;   // pm_airstep: steps climbed in the air (a console sets
                           // pm_pground with it)

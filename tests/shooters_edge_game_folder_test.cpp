@@ -493,6 +493,25 @@ TEST(map_with_no_rules_set_plays_the_single_player) {
   CHECK(!cl::start_map(match, c, stub_map("first"), error));
   CHECK_MSG(error.find("server game") != std::string::npos, error);
   CHECK(match.campaign_host == nullptr);
+  // nQuake's settings: a map named with no rules set is a deathmatch; the player's own rules, a
+  // coop game and a pack turned off again still give the single player's.
+  cl::ListenOptions pack;
+  CHECK(cl::unasked_rules(pack) == "deathmatch 0");
+  pack.match_unasked = true;
+  cl::unasked_rules_line(pack);
+  CHECK(!cl::listen_rules_set(pack) && !cl::wants_campaign(pack));
+  pack.match_unasked = false;
+  cl::unasked_rules_line(pack);
+  CHECK(!cl::listen_rules_set(pack) && cl::wants_campaign(pack));
+  pack.match_unasked = true;
+  pack.console.emplace_back("coop 1");
+  cl::unasked_rules_line(pack);
+  CHECK(cl::wants_campaign(pack));
+  pack.console.emplace_back("coop 0");
+  cl::unasked_rules_line(pack);
+  CHECK(!cl::wants_campaign(pack));
+  pack.console.emplace_back("deathmatch 0");  // the player's, or `newgame`'s
+  CHECK(cl::listen_rules_set(pack) && cl::wants_campaign(pack));
   match.opt.console = {"deathmatch 2", "deathmatch 1"};
   CHECK(cl::listen_setting(match.opt, "deathmatch", "0") == "1");
   CHECK(cl::listen_setting(match.opt, "coop", "0") == "0");

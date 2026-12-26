@@ -193,6 +193,10 @@ std::function<void(std::span<const fs::path>)> preset_under(void* state, con::Co
   return static_cast<NquakePreset*>(state)->under(c);
 }
 void preset_check(void* state, con::Console& c) { static_cast<NquakePreset*>(state)->check(c); }
+// nQuake is QuakeWorld's bundle: a map it is asked for is a deathmatch. In Quake alone.
+bool preset_plays_match(void* state, const con::Console& c) {
+  return static_cast<NquakePreset*>(state)->on && c.cvars().find(kNquakeCvar) != nullptr;
+}
 
 }  // namespace
 
@@ -200,6 +204,7 @@ const ConfigPreset kNquakePreset{.make = &preset_make,
                                  .free = &preset_free,
                                  .on = &preset_on,
                                  .under = &preset_under,
-                                 .check = &preset_check};
+                                 .check = &preset_check,
+                                 .plays_match = &preset_plays_match};
 
 }  // namespace shooters_edge::client

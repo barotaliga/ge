@@ -27,13 +27,14 @@
 // Charted: the angle off his facing frame by frame through the teleport, at each latency.
 //
 // THE WAY BACK IN (with a map's --basedir): where another teleporter's mouth stands close behind
-// the exit, he then holds backward for 10 s, with `pm_teleporthold` 0 and at our own rules' time:
-// how many times he goes through, how much of the time his body stands on one of the exits (where
-// whoever comes through next meets him), and the largest correction his window drew.
+// the exit, he then holds backward for 10 s, on QuakeWorld's move and on Quake's own (which counts
+// backward as nothing for 0.7 s after a teleport): how many times he goes through, how much of the
+// time his body stands on one of the exits (where whoever follows him is telefragged), and the
+// largest correction his window drew.
 //
 // ge:summary Lab: walking through a teleporter joined to a server: control kept frame by frame
 // ge:keywords lab se-teleport teleport teleporter control lag-teleport cl_pext_lagteleport
-// ge:keywords cl_predict_teleport predict-teleport pm_teleporthold hold-back telefrag
+// ge:keywords cl_predict_teleport predict-teleport hold-back telefrag
 // ge:keywords setangle in-flight-commands prediction correction turn latency frames-lost
 // ge:skill net labs
 // ge:test tests/classic_lag_turn_test.cpp
@@ -139,15 +140,16 @@ const char* mode_name(Mode m) {
 }
 
 bool open_session(Session& s, Map& m, double latency_ms, Mode mode, std::string& error,
-                  const char* hold = nullptr) {
+                  const char* move = nullptr) {
   if (!sv::baseline_mod(s.progs, error)) return false;
   sv::QcServerOptions so;
   so.loop.max_edicts = 2048;
   s.qc = sv::make_qc_server(s.progs, so, error);
-  if (!s.qc || !sv::load_map(*s.qc, m.spec, error)) return false;
+  if (!s.qc) return false;
+  if (move != nullptr) sv::qc_runner_over(*s.qc).console(std::string("sv_playermove ") + move);
+  if (!sv::load_map(*s.qc, m.spec, error)) return false;
   s.rules = sv::qc_runner_over(*s.qc);
   if (m.loaded) sv::use_map_sets(*s.rules, m.loaded->bsp);
-  if (hold != nullptr) s.rules.console(std::string("pm_teleporthold ") + hold);
   gn::LinkConditions link;
   gn::conditions_preset("lan", link);
   link.latency_ms = latency_ms;
@@ -290,13 +292,13 @@ struct Back {
   double worst_correction = 0;
 };
 
-// Walking into `tl` as `walk` does, then holding backward for kBackS with `pm_teleporthold` as
-// `hold` sets it (null: the rules' own).
-Back hold_back(Map& m, sh::Vec3f start, float yaw, double latency_ms, const char* hold, int fps) {
+// Walking into a teleporter as `walk` does, then holding backward for kBackS, `sv_playermove` being
+// `move`.
+Back hold_back(Map& m, sh::Vec3f start, float yaw, double latency_ms, const char* move, int fps) {
   Back out;
   Session s;
   std::string error;
-  if (!open_session(s, m, latency_ms, Mode::predicted, error, hold)) return out;
+  if (!open_session(s, m, latency_ms, Mode::predicted, error, move)) return out;
   const int64_t window_us = 1000000 / fps;
   int64_t wall = 0;
   const cn::QwClientEnd& end = shooters_edge::net::q1_join(s.remote).end;
@@ -539,20 +541,19 @@ void run(gl::Lab& lab) {
   lab.table(t);
   if (m.loaded) {
     gl::LabTable b{"holding backward for " + to_fixed(kBackS, 0) + " s from the exit",
-                   {"one way ms", "pm_teleporthold", "times through", "time on an exit",
+                   {"one way ms", "sv_playermove", "times through", "time on an exit",
                     "worst correction (units)"},
                    {}};
     for (const double ms : latencies)
-      for (const char* hold : {"0", static_cast<const char*>(nullptr)}) {
-        const Back r = hold_back(m, start, yaw, ms, hold, fps);
+      for (const char* move : {"arena", "original"}) {
+        const Back r = hold_back(m, start, yaw, ms, move, fps);
         if (!r.ok) {
           lab.fail("se-teleport: holding back at " + to_fixed(ms, 0) + " ms he never went through",
-                   "next: build/debug/tests/shooter_teleport_hold_test. Skill: shooter.");
+                   "next: build/debug/tests/shooters_edge_remote_play_test. Skill: shooter.");
           return;
         }
-        b.rows.push_back({to_fixed(ms, 0), hold != nullptr ? hold : "the rules' own",
-                          std::to_string(r.through), to_fixed(100 * r.on_exit, 0) + "%",
-                          to_fixed(r.worst_correction, 1)});
+        b.rows.push_back({to_fixed(ms, 0), move, std::to_string(r.through),
+                          to_fixed(100 * r.on_exit, 0) + "%", to_fixed(r.worst_correction, 1)});
       }
     lab.table(b);
   }
