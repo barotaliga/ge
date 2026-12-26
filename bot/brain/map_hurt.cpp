@@ -266,6 +266,10 @@ int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes) {
           for (float z = top - 32; l.kind == NavKind::drop && !hit && z > B.z - 32; z -= 32)
             hit = meets({A.x + dx * f, A.y + dy * f, z < B.z ? B.z : z});
         }
+        // A jump down comes down over its landing: mine1's into the shaft under the rock crusher's
+        // drums went through them.
+        for (float z = top - 32; l.kind == NavKind::jump && !hit && z > B.z; z -= 32)
+          hit = meets({B.x, B.y, z});
         // A fall lands past its node: on its floor up to `kDropCarry` on (rboss's grinder pit,
         // its strip 100 units past the ring a drop off the lip was meant for).
         const float len = std::sqrt(dx * dx + dy * dy);

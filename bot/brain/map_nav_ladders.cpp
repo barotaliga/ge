@@ -225,6 +225,19 @@ std::vector<LadderBox> door_ladders(const ge::shooterbots::BotView& s, const ge:
   return out;
 }
 
+// Whether edict `e` is a leaf that turns off its hole when its name is fired, shut until then.
+bool turning_lid(const ge::shooterbots::BotView& s, const std::vector<sb::EntityBlock>& blocks,
+                 int32_t e) {
+  if (e <= 0) return false;
+  return std::any_of(blocks.begin(), blocks.end(), [&](const sb::EntityBlock& b) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* model = sb::block_value(b, "model");
+    return cn != nullptr && model != nullptr && std::strcmp(cn, "func_door_rotating") == 0 &&
+           !map_nav_parts::start_open(b) && sb::block_value(b, "targetname") != nullptr &&
+           way_parts::edict_of(s, model) == e;
+  });
+}
+
 // The face of ladder `L` that `o` is beside, within `near` of it, as the heading into it, or -1.
 float face_beside(const LadderBox& L, sh::Vec3f o, float near) {
   const float ox = o.x < L.mins.x ? L.mins.x - o.x : o.x > L.maxs.x ? o.x - L.maxs.x : 0;
@@ -292,6 +305,52 @@ void climbs_down(const ge::shooterbots::BotView& s, const sb::NavGraph& g, const
   }
 }
 
+// The climb up ladder `L` (one of the world's) from node `a`, facing `face`, left SIDEWAYS: a
+// ladder that goes on up past the floor beside it into a wall has no floor at its top (cool1's, out
+// of the bottom of its shaft: the ledge is 36 under the top, a step to the right). He lets go
+// `kLeaveOver` above that floor, his box clear up to there, across to it and down on it. `to` is -1
+// where there is none.
+sb::NavExtraLink climb_aside(const ge::shooterbots::BotView& s, const sb::NavGraph& g,
+                             const LadderBox& L, int32_t a, float face) {
+  constexpr float kLeaveOver = 44;  // let go this far over the floor beside it, units
+  constexpr float kHangs = 12;      // his feet this far under the ladder's top still hang on it
+  constexpr float kReach = 48;      // across to a node, in the fall from there
+  constexpr float kOff = 16.25f;    // the box's half width, and a little
+  const auto at = [&](int32_t n) { return g.nodes[static_cast<size_t>(n)].origin; };
+  const sh::Vec3f o = at(a);
+  sb::NavExtraLink e{a, -1, sb::NavKind::walk, 0};
+  e.ladder = true;
+  e.face = face;
+  float best = kReach * kReach;
+  for (size_t b = 0; b < g.nodes.size(); b++) {
+    const sh::Vec3f t = g.nodes[b].origin;
+    const float up = t.z + kLeaveOver;
+    if (g.nodes[b].swim || t.z < o.z + kLadderMin || up + sh::kPlayerMins.z > L.maxs.z - kHangs)
+      continue;
+    sh::Vec3f hung{(L.mins.x + L.maxs.x) / 2, (L.mins.y + L.maxs.y) / 2, up};
+    if (face == 0.f || face == 180.f)
+      hung.x = face == 0.f ? L.mins.x - kOff : L.maxs.x + kOff;
+    else
+      hung.y = face == 90.f ? L.mins.y - kOff : L.maxs.y + kOff;
+    const float d = (t.x - hung.x) * (t.x - hung.x) + (t.y - hung.y) * (t.y - hung.y);
+    if (d >= best) continue;
+    const auto clear = [&](sh::Vec3f from, sh::Vec3f to) {
+      const sh::HullTrace tr = sh::trace_move(s.sv, from, sh::kPlayerMins, sh::kPlayerMaxs, to,
+                                              sh::kTraceNoMonsters, -1);
+      return !tr.startsolid && !tr.allsolid && tr.fraction >= 1;
+    };
+    const sh::Vec3f over{t.x, t.y, up};
+    if (!clear({hung.x, hung.y, o.z}, hung) || !clear(hung, over) ||
+        !clear(over, t + sh::Vec3f{0, 0, 1}))
+      continue;
+    best = d;
+    e.to = static_cast<int32_t>(b);
+    e.leave_z = up;
+    e.time_s = 1.0f + (up - o.z) / sh::kLadderSpeed;
+  }
+  return e;
+}
+
 }  // namespace
 
 namespace map_nav_parts {
@@ -299,7 +358,8 @@ namespace map_nav_parts {
 std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, const sb::NavGraph& g,
                                            const ge::brush::Map& m,
                                            const std::vector<sb::EntityBlock>& blocks,
-                                           std::vector<int32_t>& doors) {
+                                           std::vector<int32_t>& doors,
+                                           std::vector<MapNav::LidClimb>& lids) {
   constexpr float kOverhead = 64;  // a door's ladder reaches at most this over the floor it goes to
   std::vector<sb::NavExtraLink> out;
   std::vector<LadderBox> all = ladder_boxes(m, brushes_in_game(s, m, blocks));
@@ -314,10 +374,13 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
     // The climb from node `a`, facing `face`, given its link: whether there is one.
     const auto climb = [&](size_t a, float face) {
       const sh::Vec3f o = g.nodes[a].origin;
-      int32_t met = -1;
+      int32_t met = -1, lid = -1;
       if (!ladder_climb_clear(s.sv, L.mins, L.maxs, o, face, &met) &&
-          std::find(L.with.begin(), L.with.end(), met) == L.with.end())
-        return false;  // (a lid that opens with the ladder's door is out of the way by then)
+          std::find(L.with.begin(), L.with.end(), met) == L.with.end()) {
+        // (A lid that opens with the ladder's door is out of the way by then.)
+        if (!turning_lid(s, blocks, met)) return false;
+        lid = met;
+      }
       int32_t best = -1;
       float best_d = 1e30f;
       for (size_t b = 0; b < g.nodes.size(); b++) {
@@ -325,7 +388,7 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
         const sh::Vec3f t = nb.origin;
         const float under = L.door >= 0 ? kOverhead : 18;
         if (nb.swim || t.z < L.maxs.z - under || t.z > L.maxs.z + kLadderAbove) continue;
-        if (L.door >= 0) {  // over it and on, the way he faces on it
+        if (L.door >= 0 || lid >= 0) {  // over it and on, the way he faces on it
           const float on = face == 0.f     ? t.x - L.maxs.x
                            : face == 90.f  ? t.y - L.maxs.y
                            : face == 180.f ? L.mins.x - t.x
@@ -347,7 +410,10 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
       e.ladder = true;
       e.face = face;
       e.mover = L.door;
-      out.push_back(e);
+      if (lid >= 0)
+        lids.push_back({e, lid});
+      else
+        out.push_back(e);
       return true;
     };
     bool climbed = false;
@@ -357,6 +423,15 @@ std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, co
       // Beside one face, and which way it faces (the heading into the ladder).
       const float face = face_beside(L, o, kLadderBeside);
       if (face >= 0 && climb(a, face)) climbed = true;
+    }
+    // None to its top: up it to a floor beside it.
+    for (size_t a = 0; a < g.nodes.size() && !climbed && L.door < 0; a++) {
+      const sh::Vec3f o = g.nodes[a].origin;
+      if (o.z < L.mins.z - kLadderFoot || o.z > L.maxs.z - kLadderMin) continue;
+      const float face = face_beside(L, o, kLadderBeside);
+      if (face < 0) continue;
+      if (const sb::NavExtraLink e = climb_aside(s, g, L, static_cast<int32_t>(a), face); e.to >= 0)
+        out.push_back(e);
     }
     for (size_t a = 0; a < g.nodes.size() && !climbed && L.door < 0; a++) {
       const sh::Vec3f o = g.nodes[a].origin;

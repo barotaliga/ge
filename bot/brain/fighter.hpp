@@ -509,6 +509,17 @@ struct FoeCover {
   bool running = false;  // off its claws, to `post`
 };
 
+// A train across his way, let by (train_by.hpp).
+struct TrainBy {
+  ge::shooter::Vec3f spot, bound;  // the place aside; the one on his way that it must leave
+  double shoved = 0, seen = -1e9;  // seconds against its face; when last
+  double until = -1e9, again = -1e9;
+  int32_t ent = 0;            // the train; 0: none
+  int jam = 0;                // one that he rides and that never waits, where it stood last
+  ge::shooter::Vec3f jam_at;  // (`car_jammed`), its place then
+  double jam_since = 0;       // and since when
+};
+
 // THE OPENING it looks into as it runs (openings.hpp): its direction's bin (-1: none), the spot off
 // the eye, and when it is worked out again.
 struct Opening {
@@ -815,7 +826,8 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   bool backing = false;
   bool dance_on = true;  // walking up to the monster he fights, else backing off (foe_dance.hpp)
   FoeCover cover;
-  int32_t crusher = 0;          // the one that stands in his way, backed off (mover_dodge.hpp)
+  int32_t crusher = 0;  // the one that stands in his way, backed off (mover_dodge.hpp)
+  TrainBy train;
   double crusher_until = -1e9;  // no longer than this,
   double crusher_again = -1e9;  // and no other before this
   double held_car = 0;          // a train held up by him since (`car_boarded`); 0: none
@@ -837,9 +849,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // harm node, or the feet not free; else the ways round into a pit, +10 the run heading in,
   // +20 instead its flight landing in (`brinkfall`), +100 the keys changed).
   int32_t brink_note = -1;
-  double brinked_at = -10;  // when the brink guard last changed the keys, `now`
-  SeenBeams beams;          // the lasers he knows of (beams.hpp)
-  double lip_since = -1;    // (`thinfloor`) kept at a lip by the guard since then, `now` (-1: not)
+  double brinked_at = -10;        // when the brink guard last changed the keys, `now`
+  ge::shooter::Vec3f brink_spot;  // where it has held him since `brink_since` (`held_at_lip`)
+  double brink_since = 0, brink_last = -10;  // and when it last did
+  SeenBeams beams;                           // the lasers he knows of (beams.hpp)
+  double lip_since = -1;  // (`thinfloor`) kept at a lip by the guard since then, `now` (-1: not)
   ge::shooter::Vec3f lip_from;              // and where it first held him
   std::vector<ge::shooter::Vec3f> lip_way;  // the way round the lip he goes (brink.hpp
                                             // `way_round_lip`), its next spot first

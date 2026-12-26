@@ -213,6 +213,12 @@ int way_chart_step(WayThrough& w, const Fighter& f, double t,
     // way out he went back the length of the map for the button of a door long behind him).
     if (st.again && on_from(k)) continue;
     const bool open = st.node >= 0 && w.search.reached(st.node);
+    // A place he can no longer get to, the way on from it open, is behind him: he came by another
+    // way (hangar2's hatch: down through the one beside it, then for good without a next stop).
+    if (!open && way_place(st) && on_from(k)) {
+      st.ever = true;
+      continue;
+    }
     if (w.log && (w.chart_at != static_cast<int>(k) || w.chart_open != open)) {
       char b[160];
       std::snprintf(b, sizeof b, "  chart: stop %zu of %zu at %.1f s: %s (node %d%s)", k + 1,
@@ -310,7 +316,7 @@ bool way_chart_wades(WayThrough& w, const Fighter& f, const MapNav& nav, int32_t
 }
 
 std::string way_chart_line(const Fighter& f, const WayStep& st) {
-  const char* word = st.name == "place" && st.kind == WayKind::trigger ? "go" : nullptr;
+  const char* word = way_place(st) ? "go" : nullptr;
   for (const KindWord& k : kWords)
     if (word == nullptr && (way_exit(st) ? k.kind == WayKind::exit : k.kind == st.kind))
       word = k.word;

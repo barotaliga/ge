@@ -33,6 +33,7 @@ constexpr float kEye = 22;
 constexpr float kStepDown = 18;
 constexpr float kRunOff = 280;  // run off until this far, units
 constexpr float kKeys = 320;
+constexpr double kPostNowhere_s = 12;  // seconds in its sight at a post, nothing told
 constexpr int kWays = 16;
 
 float flat(sh::Vec3f a, sh::Vec3f b) {
@@ -212,6 +213,12 @@ bool foe_cover(Fighter& f, const BotView& s, int me, float yaw, sh::MoveCmd& cmd
     return true;
   }
   c.running = false;
+  // A post from which the fight gets nowhere is left: the bolts no danger to him there, nor his
+  // shots to it (command's tank in its doorway: the two stood so for thirteen minutes).
+  if (f.nowhere_foe == foe && f.nowhere_s > kPostNowhere_s) {
+    c.at_post = c.to_post = false;
+    return false;
+  }
   if (t >= c.look_at) {
     c.look_at = t + kAgain_s;
     sh::Vec3f spot;

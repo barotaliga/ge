@@ -731,6 +731,8 @@ struct Pilot {
   Vec3f harm_from, harm_to;     // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit
+  float long_run = 0;      // a run-up longer than the proof's, for one over either (0: its own)
+  int long_held_ms = 0;    // and how long he has stood short of its start
   int lip_brake_ms = 0;    // braking at a jump's lip this long, the keys down
   bool off_jump = false;   // a jump's run over lava or slime heads off its line: the brink guard's
   // A CURVE ON THE GROUND this command (a circle jump's, a run to a gap's lip): the keys it means,
@@ -819,6 +821,13 @@ void pilot_unchain(Pilot& p);
 // off the links cut, missed, given up and onto a bridge still in; empty when there is none. A
 // caller weighing a choice of ways (a door's errand, `errandworth`) plans as the pilot would.
 NavRoute pilot_way(Pilot& p, int32_t from, int32_t goal);
+// The step ahead given up on as a jump missed twice is: the first drop or leap of the next two
+// links, or the walk he is on. The route goes with it, for one planned round.
+void pilot_give_up_step(Pilot& p);
+// THE JUMPS GIVEN UP ON FORGIVEN, for want of a way from node `from` to `goal`: all but the last
+// one (and those beside it) when the others are enough for a way. All of them at once, and he went
+// round and round e2m5 by the one jump he always missed, past a walk round it.
+void pilot_forgive(Pilot& p, int32_t from, int32_t goal);
 // (an ELEVATOR) The links that board an elevator at a floor its car stands away from now, as the
 // pilot cuts them from his plans: appended to `away`, and their indices in the graph to `links`.
 void pilot_cars_away(Pilot& p, std::vector<NavExtraLink>* away, std::vector<int32_t>* links);

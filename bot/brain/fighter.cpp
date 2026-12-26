@@ -36,6 +36,7 @@
 #include "bot/brain/shot_dodge.hpp"
 #include "bot/brain/spam.hpp"
 #include "bot/brain/team.hpp"
+#include "bot/brain/train_by.hpp"
 #include "bot/brain/watch.hpp"
 #include "bot/brain/water.hpp"
 #include "bot/brain/way_through.hpp"
@@ -680,15 +681,15 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
             ? std::span<const sb::NavExtraLink>(f.bot.pilot.pilot.shut_links)
             : std::span<const sb::NavExtraLink>();
     // As a plan starts (e4m7's shut gate: from the node in its doorway he could reach nothing).
-    const int32_t from = sb::pilot_parts::beside_shut(g, sb::nav_nearest(g, self.origin),
-                                                      self.origin, shut, shut_links);
+    const int32_t from = sb::pilot_parts::beside_shut(
+        g, sb::nav_nearest(g, self.origin), self.origin, shut, shut_links,
+        (self.flags & sh::kFlagOnGround) == 0 && self.waterlevel >= 2);
     f.reach_n = sb::nav_reach(g, from, f.reach, f.bot.pilot.pilot.set.jumper, shut, shut_links);
     f.reach_at = t;
     f.reach_from = from;
     f.reach_where = self.origin;
     if (f.reach_n > 1) f.field_node = from;  // (`fields`) where its ways are read from
-    // (`errandreach`) A reach of its own node at most (in the air over a shaft, no node near) is
-    // not known yet: worked out again at the next think, not read as nowhere to go.
+    // (`errandreach`) Its own node at most (in the air over a shaft): worked out again next think.
     if (f.features[sb::Feature::errandreach] && f.reach_n <= 1) f.reach_at = -1;
   }
   bool escaping = false;  // on the way out of a pocket: no other goal this think
@@ -1741,7 +1742,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
                (!taken && !crusher_back(f, s, me, t, cmd) && shot_dodge(f, s, me, t, cmd));
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);
-  if (!dead) f.backing |= car_boarded(f, s, me, t, cmd);
+  if (!dead) f.backing |= train_by(f, s, me, t, cmd) || car_boarded(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "escort");
 
   // The trigger: a contact in sight, the view on the aim within the weapon's width at the range.

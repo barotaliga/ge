@@ -51,6 +51,11 @@ constexpr int kDoorToggle = 32;  // a door's flag: it stays where a press sends 
 // A door that starts open (spawnflags 1) stays where it spawned until a button moves it: a plate
 // over a pit, a wall drawn aside.
 bool start_open(const EntityBlock& b);
+// The doors of a brush map (Quake II's) shut where the map drew them that open straight up, by far
+// enough to be a lift (`cut_car_walls` tells which are).
+std::vector<LiftCar> rising_doors(const BotView& s, const ge::shooter::MapSpec& spec,
+                                  ge::brush::BrushTracer* tracer,
+                                  const std::vector<EntityBlock>& blocks);
 // Where such a door (drawn from `lo` to `hi`, its map text `b`) lies when it is open, of one found
 // at `at`: there, but for one that stands where the map drew it, shut since on a visit before
 // (city3's barrier, raised behind him the first time through: with no floor known where it sinks
@@ -116,11 +121,21 @@ std::vector<NavExtraLink> slit_drops(NavGraph& g, const ge::shooter::MoveWorld& 
                                      ge::shooter::Vec3f lo, ge::shooter::Vec3f hi,
                                      const std::vector<uint8_t>& harm);
 
+// The drops through the holes that turning leaves lie over (a `func_door_rotating` hinged along the
+// floor, shut and flat until used: base2's two over the shaft its exit lies in), in world `w`
+// without any of them; `doors` gets each drop's leaf.
+std::vector<NavExtraLink> leaf_drops(const BotView& s, const ge::shooter::MapSpec& spec,
+                                     const std::vector<EntityBlock>& blocks, NavGraph& g,
+                                     const ge::shooter::MoveWorld& w,
+                                     const std::vector<uint8_t>& harm, std::vector<int>& doors);
+
 // The climbs up every ladder of version 38 map `m` (map_nav_ladders.cpp); `doors` gets the doors
-// that start open and lift a ladder into place once they are used (`MapNav::ladder_doors`).
+// that start open and lift a ladder into place once they are used (`MapNav::ladder_doors`), `lids`
+// the climbs under a turning leaf still shut over them, which are none of the climbs returned.
 std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, const ge::brush::Map& m,
                                        const std::vector<EntityBlock>& blocks,
-                                       std::vector<int32_t>& doors);
+                                       std::vector<int32_t>& doors,
+                                       std::vector<MapNav::LidClimb>& lids);
 
 // The jumps from one moving platform to another, each where it stops (map_nav_transfers.cpp).
 std::vector<NavExtraLink> platform_transfers(const NavGraph& g, const ge::shooter::MoveWorld& world,
