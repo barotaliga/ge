@@ -21,7 +21,8 @@
 //
 // ge:summary What a light bake reads: triangles, materials, charts, lights, the sky
 // ge:keywords bake lightmap light-bake scene material albedo emit emissive sky light point-light
-// ge:keywords cutout alpha-test fence foliage holes tri_holes uvs spot-light sun chart luxel irradiance units
+// ge:keywords cutout alpha-test fence foliage holes tri_holes
+// ge:keywords uvs spot-light sun chart luxel irradiance units
 // ge:skill render
 // ge:test tests/bake_bake_test.cpp
 #pragma once

@@ -10,7 +10,8 @@
 //
 // ge:summary Tests for the light field: open, behind a wall, the edge, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
-// ge:keywords kin lampshade cutout fence stop cancel carry_body learn_lamps share_round_bends determinism workers
+// ge:keywords kin lampshade cutout fence stop
+// ge:keywords cancel carry_body learn_lamps share_round_bends determinism workers
 // ge:skill render testing
 #include "relight/field.hpp"
 

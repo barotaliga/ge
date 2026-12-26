@@ -2,7 +2,7 @@
 title: A new field of bake::Scene must reach every copy the solver makes of the scene
 date: 2026-12-26
 scope: engine/relight/solve.cpp, engine/bake/scene.hpp
-concepts: [relight, bake-scene, without_sky, holes, tree, copy]
+concepts: [relight, bake-scene, sky-less-tree, holes, tree, copy]
 ---
 
 `relight` builds two trees, and the one its lamps' rays walk comes from `without_sky`, which copies
