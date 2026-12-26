@@ -1,6 +1,6 @@
 // DEMOS in the loaded classic game's letters (demos_page.hpp): the search and the folder over the
-// list, the recordings, the selected one's board under them, its day and server at the foot; and the
-// board over the whole screen in those letters, for a game whose look has no board of its own.
+// list, the recordings, the selected one's board under them, its day and server at the foot; and
+// the board over the whole screen in those letters, for a game whose look has no board of its own.
 //
 // ge:summary DEMOS on the classic screen in the game's glyph sheet, with the small and full board
 // ge:keywords menu classic demos draw_classic search folders small-board full-board glyph-rows
@@ -26,9 +26,9 @@ using ge::replay::RecordingFacts;
 
 constexpr float kSearchY = kListTop, kFolderY = kListTop + 10, kRowsTop = kListTop + 24;
 constexpr int kFits = 8;
-constexpr float kBoardTop = kRowsTop + 8 * kFits + 12;
+constexpr float kBoardTop = kRowsTop + 8 * kFits + 10;
 constexpr int kBoardLines = 4;
-constexpr float kNoteY = 172, kKeysY = 190;
+constexpr float kNoteY = 173, kKeysY = 190;
 
 std::string padded(std::string s, size_t n) {
   s = fit_chars(glyph_safe(s), n);
@@ -83,9 +83,9 @@ void small_board(const ClassicPen& pen, const Scoreboard& b, const RecordingFact
 }
 
 // The board over the whole screen: what was played over it, the teams, then every player with his
-// score, ping and minutes, those who watched last.
+// score, ping and minutes, those who watched last; UP and DOWN when they are more than it holds.
 void full_board(const ClassicPen& pen, const Scoreboard& b, const RecordingFacts& f,
-                const std::string& about) {
+                const std::string& about, DemosPage& page) {
   pen.dl.rect({0, 0, static_cast<float>(pen.dl.width()), static_cast<float>(pen.dl.height())},
               ui::hex(0x000000, 0.75f));
   const float gw = pen.art.glyph_width;
@@ -94,7 +94,7 @@ void full_board(const ClassicPen& pen, const Scoreboard& b, const RecordingFacts
     const std::string t = fit_chars(glyph_safe(s), wide);
     pen.text(t, std::floor((320 - gw * static_cast<float>(t.size())) / 2), y, alt);
   };
-  centred(plain_text(f.map_title.empty() ? f.map : f.map_title), 8, false);
+  centred(played_on(f), 8, false);
   centred(about, 18, true);
   float y = 32;
   if (f.teamplay)
@@ -111,20 +111,21 @@ void full_board(const ClassicPen& pen, const Scoreboard& b, const RecordingFacts
   y += 10;
   const std::vector<size_t> order = score_order(b);
   const auto lines = static_cast<size_t>((184 - y) / 8);
-  for (size_t k = 0; k < order.size() && k < lines; k++, y += 8) {
+  const auto first =
+      static_cast<size_t>(page.board_row(static_cast<int>(lines), static_cast<int>(order.size())));
+  for (size_t k = first; k < order.size() && k < first + lines; k++, y += 8) {
     const ScoreRow& r = b.rows[order[k]];
-    if (k + 1 == lines && order.size() > lines) {
-      pen.text("and " + std::to_string(order.size() - k) + " more", x, y, true);
-      break;
-    }
     std::string row = r.spectator ? " watching       "
-                                  : right(std::to_string(r.score), 5) + right(std::to_string(r.ping_ms), 5) +
+                                  : right(std::to_string(r.score), 5) +
+                                        right(std::to_string(r.ping_ms), 5) +
                                         right(std::to_string(r.minutes), 5) + " ";
     row += padded(plain_text(r.name), name);
     if (f.teamplay && !r.spectator) row += " " + fit_chars(glyph_safe(plain_text(r.team)), 4);
     pen.text(row, x, y, !r.spectator);
   }
-  centred("space or esc closes  enter plays", kKeysY, true);
+  centred(order.size() > lines ? "up/down more  space closes  enter plays"
+                               : "space or esc closes  enter plays",
+          kKeysY, true);
 }
 
 }  // namespace
@@ -137,13 +138,15 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const ClassicLayout l = classic_screen(art, width, height);
   const ClassicPen pen{list, art, l};
   if (board_up()) {
-    if (art.pages != nullptr && art.pages->board != nullptr) {
+    // The game's own board while it holds them all: the ones past its last line would be lost.
+    const auto held = board()->teamplay ? 12u : 14u;
+    if (art.pages != nullptr && art.pages->board != nullptr && board()->rows.size() <= held) {
       list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)},
                 ui::hex(0x000000, 0.75f));
       (board()->teamplay ? draw_team_scoreboard : draw_scoreboard)(list, art, width, height,
                                                                    *board(), board_view_);
     } else {
-      full_board(pen, *board(), *selection(), about());
+      full_board(pen, *board(), *selection(), about(), *this);
     }
     set_boxes({}, {}, {});
     return;
@@ -189,7 +192,7 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   const bool blink = typing && (static_cast<int>(std::floor(t * 4)) & 1) == 0;
   pen.text("search:", x, kSearchY, rows_alt(art));
   if (words.empty() && !typing)
-    pen.text("map, player, team, date", x + 8 * wide, kSearchY, true, 0.6f);
+    pen.text("map, player, date", x + 8 * wide, kSearchY, true, 0.6f);
   else
     pen.text(fit_chars(words, chars - 9, true) + (blink ? "\x0b" : ""), x + 8 * wide, kSearchY,
              false);
@@ -203,7 +206,10 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   button(kListRight - place_w, kFolderY, place_w / 2, DemosPress::prev_place);
   button(kListRight - place_w / 2, kFolderY, place_w / 2, DemosPress::next_place);
 
-  constexpr size_t kMap = 8;
+  // The maps' column no wider than the maps in view, so the scores have what is left.
+  size_t map = 3;
+  for (int r = first; r < count() && r < first + kFits; r++)
+    map = std::clamp(line(r).map.size(), map, size_t{8});
   for (int r = first; r < count() && r < first + kFits; r++) {
     const DemoLine d = line(r);
     const float y = kRowsTop + 8 * static_cast<float>(r - first);
@@ -214,9 +220,9 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
       pen.text(fit_chars(glyph_safe(d.ended), chars), x, y, rows_alt(art), dim);
       continue;
     }
-    pen.text(padded(d.map, kMap), x, y, true, dim);
-    pen.text(fit_chars(glyph_safe(d.ended), chars - kMap - 1), x + wide * (kMap + 1), y,
-             rows_alt(art), dim);
+    pen.text(padded(d.map, map), x, y, true, dim);
+    pen.text(fit_chars(glyph_safe(d.ended), chars - map - 1),
+             x + wide * static_cast<float>(map + 1), y, rows_alt(art), dim);
   }
   if (count() == 0) {
     pen.text(search().empty() ? "No demos here yet." : "No demo matches.", x, kRowsTop + 8, false);
@@ -230,15 +236,15 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
   // The selected one's board, and what it is at the foot.
   if (const Scoreboard* b = board(); b != nullptr) {
     small_board(pen, *b, *selection(), x, chars);
-    buttons.push_back({pen.at(x, kBoardTop, kListRight - x, 9 + 8 * kBoardLines), DemosPress::board});
+    buttons.push_back(
+        {pen.at(x, kBoardTop, kListRight - x, 9 + 8 * kBoardLines), DemosPress::board});
   }
   if (!note().empty())
     two_rows(pen, note(), kFootLeft, kNoteY, foot_chars, false);
   else
     two_rows(pen, about(), kFootLeft, kNoteY, foot_chars, true);
-  pen.text(typing ? "enter to the list  esc clears"
-                  : "enter play  space scores  f find",
-           kFootLeft, kKeysY, true);
+  pen.text(typing ? "enter to the list  esc clears" : "enter play  space scores  f find", kFootLeft,
+           kKeysY, true);
   set_boxes(std::move(cells), std::move(buttons), std::move(problems));
 }
 

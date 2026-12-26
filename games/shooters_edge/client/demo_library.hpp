@@ -1,0 +1,92 @@
+// THE LOADED GAME'S RECORDINGS KEPT KNOWN: the engine's library (replay/library.hpp) told what this
+// game's recordings are called, how one is read (demo_board.hpp: its last level's scoreboard, the
+// map, the day) and where they lie, for DEMOS in the menu (menu/demos_page.hpp) and the console's
+// `demo_find`. One library for the window; another game loaded turns it to that game's.
+//
+//   DemoLibrary demos;                         // outlives the menu and the console
+//   demos.attach(console, menu.demos(), prefs);
+//   demos.show_game(adapter, files.vfs, folder);   // at the start and after every switch
+//   demos.start();                                 // never in a measured run
+//   ... each frame: demos.frame(a level is played with the menu down);
+//
+// THE FOLDERS (`demo_folders`) are the player's and the same in every game; each game lists the
+// kinds it plays there, and a recording of another game's says so. What was read is kept in
+// `<prefs>/recordings/<game>.recordings`.
+//
+// THE RECORDINGS IN THE GAME'S PACKS are no files: their bytes are taken once the page is opened
+// and read on a thread that gives way to the game, and the page lists them by name until then.
+//
+// ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
+// ge:keywords demo-library demo index scan recordings folders DemoLibrary show_game packed facts
+// ge:keywords recording_of read_recording demo_folders pause
+// ge:skill replay shooter
+// ge:test tests/shooters_edge_demo_library_test.cpp
+#pragma once
+
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "core/side_work.hpp"
+#include "replay/library.hpp"
+#include "replay/library_settings.hpp"
+#include "vfs/search.hpp"
+
+namespace ge::console {
+class Console;
+}
+namespace shooters_edge::menu {
+class DemosPage;
+}
+
+namespace shooters_edge::client {
+
+struct DemoBoard;
+struct GameAdapter;
+
+// A board's words and figures as the library keeps them: the names as the game writes them, a
+// client recording's own player where nobody else is told.
+void recording_of(DemoBoard board, ge::replay::RecordingFacts& out);
+// The library's reader for `game`.
+ge::replay::RecordingReader recording_reader(const GameAdapter& game);
+
+class DemoLibrary {
+ public:
+  DemoLibrary() = default;
+  ~DemoLibrary() { drop_packed(); }
+  DemoLibrary(const DemoLibrary&) = delete;
+  DemoLibrary& operator=(const DemoLibrary&) = delete;
+
+  // The setting and commands on `con`, the library shown by `page`; `prefs` the player's settings
+  // folder ("": nothing is kept between launches). All outlive this but `prefs`.
+  void attach(ge::console::Console& con, menu::DemosPage& page, const std::string& prefs);
+  // The game loaded: its recordings from now on, in `folder` (its install) and the player's
+  // folders, and those in `files`' packs.
+  void show_game(const GameAdapter& game, const ge::vfs::SearchPath& files,
+                 const std::string& folder);
+  void start() { library_.start(); }
+  // One frame: no file is begun while `playing`; the packs' recordings go to the page once read.
+  void frame(bool playing);
+  // The packs' recordings read before it returns (a lab's picture of them).
+  void finish_packed();
+
+  ge::replay::RecordingLibrary& library() { return library_; }
+
+ private:
+  struct Packed;
+  void read_packed();
+  void drop_packed();
+  void show_packed();
+
+  menu::DemosPage* page_ = nullptr;
+  std::string index_;
+  std::shared_ptr<const GameAdapter> game_;  // a copy: the window switches its own
+  const ge::vfs::SearchPath* files_ = nullptr;
+  bool playing_ = false;
+  std::shared_ptr<Packed> packed_;
+  ge::replay::LibrarySettings settings_;
+  ge::replay::RecordingLibrary library_;  // last: its threads end first
+};
+
+}  // namespace shooters_edge::client

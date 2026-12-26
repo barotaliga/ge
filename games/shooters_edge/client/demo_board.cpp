@@ -7,6 +7,7 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_board_test.cpp
 #include "shooters_edge/client/demo_board.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 
 #include <algorithm>
 #include <array>
@@ -269,7 +270,8 @@ bool read_demo_board(const Demo& opened, DemoBoard& out) {
   return true;
 }
 
-bool read_demo_board_file(const std::string& path, DemoBoard& out, std::string& why) {
+bool read_demo_board_file(const std::string& path, DemoBoard& out, std::string& why,
+                          const GameAdapter* game) {
   out = DemoBoard{};
   std::vector<uint8_t> bytes;
   std::error_code ec;
@@ -281,10 +283,19 @@ bool read_demo_board_file(const std::string& path, DemoBoard& out, std::string& 
     why = "Can't open it. Check that the game may read it.";
     return false;
   }
+  return read_demo_board_bytes(
+      std::move(bytes), std::filesystem::path(path).filename().generic_string(), out, why, game);
+}
+
+bool read_demo_board_bytes(std::vector<uint8_t> bytes, std::string_view name, DemoBoard& out,
+                           std::string& why, const GameAdapter* game) {
+  out = DemoBoard{};
   ge::replay::Meta meta;
   if (ge::replay::is_stream(bytes)) meta = ge::replay::ged_meta(bytes);
   Demo d;
-  if (!open_demo(std::move(bytes), d, why)) {
+  if (game != nullptr) {  // its own reader, which says itself when the recording is another's
+    if (!game->open_demo(*game, std::move(bytes), d, why)) return false;
+  } else if (!open_demo(std::move(bytes), d, why)) {
     why = "Not a recording this game plays: " + why;
     return false;
   }
@@ -297,9 +308,7 @@ bool read_demo_board_file(const std::string& path, DemoBoard& out, std::string& 
     if (key == "mode" && !value.empty()) out.mode = value;
     if (key == "server" && !value.empty()) out.server = plain_text(value);
   }
-  if (out.start_s == 0)
-    out.start_s =
-        demo_day_name(std::filesystem::path(path).filename().generic_string()).value_or(0);
+  if (out.start_s == 0) out.start_s = demo_day_name(name).value_or(0);
   return true;
 }
 

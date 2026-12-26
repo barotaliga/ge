@@ -19,11 +19,14 @@ namespace shooters_edge::menu {
 namespace {
 
 using ge::classic::plain_text;
+using ge::replay::ReadState;
+using ge::replay::RecordedPlayer;
 using ge::replay::RecordingFacts;
-using ge::replay::RecordingPlayer;
-using ge::replay::RecordingRead;
 
-std::string two(const std::string& a, int64_t x, int64_t y, const std::string& b) {
+// "name 21 - 9 name", or "name - name" where the recording tells no scores.
+std::string two(const std::string& a, int32_t x, int32_t y, const std::string& b) {
+  if (x == ge::replay::kNoFigure || y == ge::replay::kNoFigure)
+    return plain_text(a) + " - " + plain_text(b);
   return plain_text(a) + " " + std::to_string(x) + " - " + std::to_string(y) + " " + plain_text(b);
 }
 
@@ -31,7 +34,7 @@ std::string two(const std::string& a, int64_t x, int64_t y, const std::string& b
 // not say.
 std::string day_words(const RecordingFacts& f) {
   namespace ch = std::chrono;
-  const int64_t t = f.start_s != 0 ? f.start_s : f.written_s;
+  const int64_t t = f.when_s();
   if (t == 0) return {};
   const int64_t wall = t + ge::replay::local_utc_offset(t);
   const ch::year_month_day d{ch::floor<ch::days>(ch::sys_seconds(ch::seconds(wall)))};
@@ -52,15 +55,16 @@ std::string length_words(int64_t duration_ms) {
 std::string ended_words(const RecordingFacts& f) {
   if (f.teamplay && f.teams.size() == 2)
     return two(f.teams[0].name, f.teams[0].score, f.teams[1].score, f.teams[1].name);
-  std::vector<const RecordingPlayer*> played;
-  for (const RecordingPlayer& p : f.players)
+  std::vector<const RecordedPlayer*> played;
+  for (const RecordedPlayer& p : f.players)
     if (!p.spectator) played.push_back(&p);
   if (played.empty()) return {};
-  std::ranges::stable_sort(played, std::ranges::greater{}, &RecordingPlayer::score);
-  const RecordingPlayer& best = *played.front();
+  std::ranges::stable_sort(played, std::ranges::greater{}, &RecordedPlayer::score);
+  const RecordedPlayer& best = *played.front();
   if (played.size() == 1) return plain_text(best.name);
   if (played.size() == 2) return two(best.name, best.score, played[1]->score, played[1]->name);
-  return plain_text(best.name) + " " + std::to_string(best.score) + ", " +
+  return plain_text(best.name) +
+         (best.score == ge::replay::kNoFigure ? "" : " " + std::to_string(best.score)) + ", " +
          std::to_string(played.size()) + " players";
 }
 
@@ -72,7 +76,7 @@ Scoreboard kept_board(const RecordingFacts& f) {
     b.seconds = static_cast<int>(f.duration_ms / 1000 % 60);
   }
   const auto told = [](int v) { return v == ge::replay::kNoFigure ? 0 : v; };
-  for (const RecordingPlayer& p : f.players) {
+  for (const RecordedPlayer& p : f.players) {
     ScoreRow r;
     r.name = p.name;
     r.team = f.teamplay ? p.team : std::string();
@@ -89,7 +93,7 @@ DemoLine DemosPage::line(int i) const {
   DemoLine l;
   const RecordingFacts* f = row(i);
   if (f == nullptr) return l;
-  l.refused = f->read == RecordingRead::refused;
+  l.refused = f->read == ReadState::refused;
   l.day = day_words(*f);
   l.map = plain_text(f->map);
   l.mode = plain_text(f->mode);
@@ -101,16 +105,20 @@ DemoLine DemosPage::line(int i) const {
   return l;
 }
 
+std::string played_on(const RecordingFacts& f) {
+  return plain_text(f.map_title.empty() ? f.map : f.map_title);
+}
+
 std::string DemosPage::about() const {
   const RecordingFacts* f = selection();
   if (f == nullptr) return {};
-  if (f->read == RecordingRead::refused) return f->why;
+  if (f->read == ReadState::refused) return f->why;
   std::string out;
   const auto add = [&](const std::string& s) {
     if (!s.empty()) out += (out.empty() ? "" : "  ") + s;
   };
   add(day_words(*f));
-  add(plain_text(f->map_title.empty() ? f->map : f->map_title));
+  if (!board_) add(played_on(*f));
   add(plain_text(f->mode));
   add(length_words(f->duration_ms));
   add(plain_text(f->server));

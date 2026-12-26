@@ -1,5 +1,5 @@
-// DEMOS in the modern menu's look (demos_page.hpp): the search box, SELECT FOLDER and the place in a
-// row, the recordings under them, the selected one's board beside the list (under it on a tall
+// DEMOS in the modern menu's look (demos_page.hpp): the search box, SELECT FOLDER and the place in
+// a row, the recordings under them, the selected one's board beside the list (under it on a tall
 // screen), what it is and the keys at the foot; and the folders' list.
 //
 // ge:summary DEMOS in the modern look: search box, folder and place, the list, the board beside it
@@ -64,7 +64,8 @@ void board_panel(const Kit& k, const ui::Rect& box, const Scoreboard& b, const R
   const auto row = [&](const ui::Font& font, const std::string& name, const std::string& score,
                        ui::Color c) {
     const float w = font.advance(score, k.word);
-    k.dl.text(font, k.word, box.x + pad, y, fit(font, name, k.word, right - box.x - pad - w - pad), c);
+    k.dl.text(font, k.word, box.x + pad, y, fit(font, name, k.word, right - box.x - pad - w - pad),
+              c);
     k.dl.text(font, k.word, right, y, score, c, ui::Align::right);
     y += line;
   };
@@ -93,11 +94,6 @@ void board_panel(const Kit& k, const ui::Rect& box, const Scoreboard& b, const R
 }  // namespace
 
 void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuStyle& style) {
-  if (board_up()) {
-    draw_modern_board(list, width, height, *board(), board()->teamplay);
-    set_boxes({}, {}, {});
-    return;
-  }
   std::vector<ui::Rect> cells;
   std::vector<DemosButton> buttons;
   std::vector<std::string> problems;
@@ -114,6 +110,15 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float word = k.word, line = word * 1.6f, title = style.title_size * ts;
   const float margin = (portrait ? 24.0f : 48.0f) * s, inner = w - 2 * margin;
   list.rect({0, 0, w, h}, ui::hex(0x000000, 0.66f));
+  if (board_up()) {
+    draw_modern_board(list, width, height, *board(), board()->teamplay);
+    list.text(small, word * 0.8f, w * 0.5f, h - 4 * s,
+              fit(small, upper(played_on(*selection())) + "   SPACE OR ESC CLOSE   ENTER PLAY",
+                  word * 0.8f, inner),
+              style.text_dim, ui::Align::center);
+    set_boxes({}, {}, {});
+    return;
+  }
   const float title_base = margin + title;
   list.text(bold, title, margin, title_base, in_folders() ? "DEMO FOLDERS" : "DEMOS", style.text,
             ui::Align::left, style.tracking);
@@ -149,7 +154,8 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
         list.text(bold, word, cell.x + 12 * s, mid + word * 0.36f, f.name, c);
         continue;
       }
-      list.text(bold, word, cell.x + 12 * s, mid - word * 0.25f, fit(bold, f.name, word, inner - 24 * s), c);
+      list.text(bold, word, cell.x + 12 * s, mid - word * 0.25f,
+                fit(bold, f.name, word, inner - 24 * s), c);
       list.text(small, word * 0.85f, cell.x + 12 * s, mid + word * 0.95f,
                 fit_left(small, f.path, word * 0.85f, inner - 24 * s), on ? c : style.text_dim);
     }
@@ -195,7 +201,8 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   list.text(small, word, where.x + where.w * 0.5f, k.base(where),
             fit(small, place, word, where.w - 12 * s), style.text, ui::Align::center);
   buttons.push_back({{where.x, where.y, where.w / 2, where.h}, DemosPress::prev_place});
-  buttons.push_back({{where.x + where.w / 2, where.y, where.w / 2, where.h}, DemosPress::next_place});
+  buttons.push_back(
+      {{where.x + where.w / 2, where.y, where.w / 2, where.h}, DemosPress::next_place});
 
   // The list, and the board's room beside or under it.
   const float top = y + bar_h + line * 0.6f, bottom = facts_base - line * 1.2f;
@@ -245,13 +252,15 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
     list.text(small, word * 0.85f, margin + list_w, list_bottom + word * 0.95f, upper(range),
               style.text_dim, ui::Align::right);
   if (b != nullptr) {
-    const ui::Rect panel = portrait ? ui::Rect{margin, bottom - under_h + line * 0.4f, inner, under_h - line * 0.4f}
-                                    : ui::Rect{margin + list_w + 2 * gap, top, side_w, bottom - top};
+    const ui::Rect panel =
+        portrait ? ui::Rect{margin, bottom - under_h + line * 0.4f, inner, under_h - line * 0.4f}
+                 : ui::Rect{margin + list_w + 2 * gap, top, side_w, bottom - top};
     board_panel(k, panel, *b, *selection());
     buttons.push_back({panel, DemosPress::board});
   }
-  foot(about(), typing ? "TYPE TO SEARCH   ENTER TO THE LIST   ESC CLEAR"
-                       : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   LEFT/RIGHT FOLDER   ESC BACK");
+  foot(about(),
+       typing ? "TYPE TO SEARCH   ENTER TO THE LIST   ESC CLEAR"
+              : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   LEFT/RIGHT FOLDER   ESC BACK");
   if (top + row_h > list_bottom)
     problems.push_back("no row fits under the search at " + std::to_string(width) + "x" +
                        std::to_string(height));

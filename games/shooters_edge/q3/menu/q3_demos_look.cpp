@@ -1,20 +1,23 @@
-// DEMOS in Quake III Arena's own layout (q3_look.hpp): the banner over the frames, the recordings
-// in three columns of fourteen in the small letters (the picked one on its bar, pulsing yellow),
-// NO DEMOS FOUND. when there are none, the arrows under them turning the place the list is from
-// (its name over the list), BACK and PLAY in the corners, what the check said over the arrows.
-// The boxes drawn go back to the page (`DemosPage::set_boxes`), so the pointer works on them.
+// DEMOS in Quake III Arena's own layout (q3_look.hpp): the banner over the frames, the search and
+// the folder over the list, the recordings in the small letters (the picked one on its bar,
+// pulsing yellow), its scores under the list, the arrows turning the place the list is from, BACK
+// and PLAY in the corners. SELECT FOLDER's list in the same letters, and the board over the whole
+// screen under the board's own SCORE PING TIME NAME. The boxes drawn go back to the page
+// (`DemosPage::set_boxes`), so the pointer works on them.
 //
 // ge:summary DEMOS drawn in Quake III Arena's own layout, its boxes handed back to the page
-// ge:keywords q3-menu demos demo-browser three-columns arrows play-button places draw
+// ge:keywords q3-menu demos demo-browser search folders scoreboard arrows play-button places draw
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 
@@ -32,15 +35,20 @@ constexpr float kBannerTop = 16;
 constexpr float kFrameW = 256, kFrameTop = 78, kFrameTall = 329;
 constexpr ui::Rect kFrameLeft{0, kFrameTop, kFrameW, kFrameTall};
 constexpr ui::Rect kFrameRight{kScreenW - kFrameW - 8, kFrameTop - 2, kFrameW, kFrameTall + 5};
-// The list: three columns of fourteen lines from (118, 130), a name sixteen letters wide, the
-// columns nineteen letters apart.
-constexpr float kListLeft = 118, kListTop = 130, kNameFit = 16, kColumnStep = 19 * kSmallW;
-constexpr int kColumns = 3, kLines = 14, kFits = kColumns * kLines;
-constexpr float kPlaceTop = kListTop - kSmallH - 10;          // the place's name over the list
-constexpr float kNoteTop = kListTop + kLines * kSmallH + 12;  // the check's words under it
-constexpr ui::Rect kArrows{kMiddle - 64, 400, 128, 48};
+// Everything between the frames stands on one left edge, `kChars` small letters wide.
+constexpr float kLeft = 84;
+constexpr size_t kChars = 59;
+constexpr float kRight = kLeft + kSmallW * static_cast<float>(kChars);
+constexpr float kSearchTop = 76, kFolderTop = kSearchTop + 18, kListTop = kFolderTop + 24;
+constexpr int kFits = 11;
+constexpr float kRangeTop = kListTop + kFits * kSmallH;
+constexpr float kBoardTop = kRangeTop + 20;
+constexpr int kBoardLines = 3;
+constexpr float kNoteTop = 384;
+constexpr ui::Rect kArrows{kMiddle - 64, 404, 128, 48};
+constexpr float kKeysTop = 458;
 constexpr ui::Rect kBack{0, 416, 128, 64}, kPlay{kScreenW - 128, 416, 128, 64};
-constexpr size_t kNoteFit = 60;
+constexpr size_t kFootFit = 46;  // letters between BACK and PLAY
 
 constexpr ui::Color kRed = ui::hex(0xff0000), kOrange = ui::hex(0xff6e00);
 constexpr ui::Color kYellow = ui::hex(0xffff00), kWhite = ui::hex(0xffffff);
@@ -53,23 +61,120 @@ ui::Color shade(ui::Color c, float k, float alpha = 1) {
 
 std::string capitals(std::string_view s) {
   std::string out;
-  for (const char c : s)
+  for (const char c : ge::classic::plain_text(s))
     if (std::isprint(static_cast<unsigned char>(c)) != 0)
       out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
   return out;
 }
 
-// A row as the list shows it: a folder ends in '/', the parent is "..", all in capitals.
-std::string shown(const ge::vfs::FolderEntry& e) {
-  std::string name = e.name == ".." ? std::string("..") : capitals(e.name);
-  if (e.folder && e.name != "..") name += '/';
-  if (name.size() > size_t(kNameFit)) name.resize(size_t(kNameFit));
-  return name;
+std::string cut(std::string s, size_t n) {
+  if (s.size() > n) s.resize(n);
+  return s;
 }
 
-void centred_small(const Q3Pen& pen, const Q3MenuArt& art, std::string text, float y, ui::Color c) {
-  if (text.size() > kNoteFit) text = "..." + text.substr(text.size() - (kNoteFit - 3));
-  pen.small(art.small, text, kMiddle - static_cast<float>(text.size()) * kSmallW / 2, y, c);
+// The end of a text too long: what was typed last, a folder's own name.
+std::string tail(const std::string& s, size_t n) {
+  return s.size() <= n ? s : "..." + s.substr(s.size() - (n - 3));
+}
+
+std::string padded(std::string s, size_t n) {
+  s = cut(std::move(s), n);
+  s.resize(n, ' ');
+  return s;
+}
+
+std::string right(const std::string& s, size_t n) {
+  return s.size() >= n ? s : std::string(n - s.size(), ' ') + s;
+}
+
+struct Look {
+  ui::DrawList& list;
+  const Q3Pen& pen;
+  const Q3MenuArt& art;
+  ui::Color lit;
+
+  void small(const std::string& s, float x, float y, ui::Color c) const {
+    pen.small(art.small, s, x, y, c);
+  }
+  void centred(const std::string& s, float y, ui::Color c) const {
+    small(s, kMiddle - static_cast<float>(s.size()) * kSmallW / 2, y, c);
+  }
+  void to_right(const std::string& s, float x, float y, ui::Color c) const {
+    small(s, x - static_cast<float>(s.size()) * kSmallW, y, c);
+  }
+  // A line's box, on its bar when it is the picked one.
+  ui::Rect cell(float x, float y, size_t chars, bool on) const {
+    const ui::Rect box = pen.at(x - 2, y, static_cast<float>(chars) * kSmallW + 4, kSmallH);
+    if (on) list.rect(box, kBar);
+    return box;
+  }
+};
+
+// The picked recording's scores in two columns: the two sides, else the best first.
+void small_board(const Look& k, const Scoreboard& b, const ge::replay::RecordingFacts& f) {
+  constexpr size_t kHalf = kChars / 2 - 1;
+  const bool sides = f.teamplay && f.teams.size() == 2;
+  std::array<std::vector<size_t>, 2> columns;
+  std::vector<size_t> played;
+  for (const size_t i : score_order(b))
+    if (!b.rows[i].spectator) played.push_back(i);
+  for (size_t n = 0; n < played.size(); n++) {
+    const size_t side = sides ? size_t{b.rows[played[n]].team == f.teams[1].name}
+                              : size_t{n >= std::min<size_t>(kBoardLines, (played.size() + 1) / 2)};
+    columns[side].push_back(played[n]);
+  }
+  for (size_t c = 0; c < 2; c++) {
+    const float x = kLeft + static_cast<float>(c * (kHalf + 2)) * kSmallW;
+    float y = kBoardTop;
+    const auto row = [&](const std::string& name, int score, ui::Color colour) {
+      k.small(right(std::to_string(score), 4) + "  " + cut(capitals(name), kHalf - 6), x, y,
+              colour);
+      y += kSmallH;
+    };
+    if (sides) row(f.teams[c].name, f.teams[c].score, kWhite);
+    int left = sides ? kBoardLines - 1 : kBoardLines;
+    for (const size_t i : columns[c]) {
+      if (left-- == 0) break;
+      row(b.rows[i].name, b.rows[i].score, kOrange);
+    }
+  }
+}
+
+void full_board(const Look& k, DemosPage& page, const Scoreboard& b,
+                const ge::replay::RecordingFacts& f, const std::string& about) {
+  k.centred(cut(capitals(about), 76), 70, kWhite);
+  float y = 94;
+  if (f.teamplay)
+    for (const ge::replay::RecordedTeam& t : f.teams) {
+      if (y > 94 + 3 * kSmallH) break;
+      k.centred(cut(capitals(t.name), 40) + "  " + std::to_string(t.score), y, kYellow);
+      y += kSmallH + 2;
+    }
+  y += 8;
+  constexpr size_t kName = 28, kTeam = 12;
+  const float x = kMiddle - kSmallW * static_cast<float>(21 + kName + (f.teamplay ? kTeam : 0)) / 2;
+  k.small(
+      "SCORE   PING   TIME  NAME" + std::string(f.teamplay ? padded("", kName - 4) + "TEAM" : ""),
+      x, y, kRed);
+  y += kSmallH + 4;
+  const std::vector<size_t> order = score_order(b);
+  const auto lines = static_cast<size_t>((440 - y) / kSmallH);
+  const auto first =
+      static_cast<size_t>(page.board_row(static_cast<int>(lines), static_cast<int>(order.size())));
+  for (size_t n = first; n < order.size() && n < first + lines; n++, y += kSmallH) {
+    const ScoreRow& r = b.rows[order[n]];
+    std::string row = r.spectator ? " SPECT              "
+                                  : right(std::to_string(r.score), 5) +
+                                        right(std::to_string(r.ping_ms), 7) +
+                                        right(std::to_string(r.minutes), 7) + "  ";
+    row.resize(21, ' ');
+    row += padded(capitals(r.name), kName);
+    if (f.teamplay && !r.spectator) row += cut(capitals(r.team), kTeam);
+    k.small(row, x, y, r.spectator ? shade(kOrange, 0.7f) : kWhite);
+  }
+  k.centred(order.size() > lines ? "UP AND DOWN FOR MORE   SPACE CLOSES   ENTER PLAYS"
+                                 : "SPACE OR ESC CLOSES   ENTER PLAYS",
+            kKeysTop, kOrange);
 }
 
 }  // namespace
@@ -80,78 +185,127 @@ void draw_q3_demos(ui::DrawList& list, DemosPage& page, const Q3MenuArt& art,
   const Q3Pen pen{list, l};
   const float pulse =
       0.5f + 0.5f * static_cast<float>(ge::core::libm::sin(frame.t * 1000.0 / 75.0));
+  const Look k{list, pen, art, shade(kYellow, 0.8f + 0.2f * pulse)};
   list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)},
             frame.in_level ? shade(kBlack, 1, 0.6f) : kBlack);
+  const std::string_view title = page.board_up()     ? "SCORES"
+                                 : page.in_folders() ? "FOLDERS"
+                                                     : "DEMOS";
+  const bool plate = art.banner.ready() && art.banner.spells(title);
+  const Q3Letters& head = plate ? art.banner : art.words;
+  if (page.board_up()) {
+    pen.words(head, title, kMiddle - head.width(title) / 2, kBannerTop, 1, plate ? kWhite : kRed);
+    full_board(k, page, *page.board(), *page.selection(),
+               played_on(*page.selection()) + "  " + page.about());
+    page.set_boxes({}, {}, {});
+    return;
+  }
   pen.picture(art.find("frame2_l"), kFrameLeft);
   pen.picture(art.find("frame1_r"), kFrameRight);
-  constexpr std::string_view kTitle = "DEMOS";
-  const bool plate = art.banner.ready() && art.banner.spells(kTitle);
-  const Q3Letters& head = plate ? art.banner : art.words;
-  pen.words(head, kTitle, kMiddle - head.width(kTitle) / 2, kBannerTop, 1, plate ? kWhite : kRed);
+  pen.words(head, title, kMiddle - head.width(title) / 2, kBannerTop, 1, plate ? kWhite : kRed);
 
-  // The place the list is from, the arrows turning it.
-  const std::vector<std::string> places = page.place_names();
-  const int here = page.place();
-  const std::string place = here >= 0 && here < static_cast<int>(places.size())
-                                ? capitals(places[static_cast<size_t>(here)])
-                                : std::string("ELSEWHERE");
-  centred_small(pen, art, place, kPlaceTop, kWhite);
-
-  // The rows, a column of fourteen at a time; none: the game's words on the first line's bar.
   std::vector<ui::Rect> cells;
-  std::vector<std::string> problems;
-  const int first = page.first_row(kFits);
-  const std::vector<ge::vfs::FolderEntry>& rows = page.rows();
-  const int n = static_cast<int>(rows.size());
-  const int picked = page.selected();
-  const ui::Color lit = shade(kYellow, 0.8f + 0.2f * pulse);
-  for (int r = first; r < n && r < first + kFits; ++r) {
-    const int k = r - first;
-    const float x = kListLeft + kColumnStep * static_cast<float>(k / kLines);
-    const float y = kListTop + kSmallH * static_cast<float>(k % kLines);
-    cells.push_back(pen.at(x - 2, y, kNameFit * kSmallW, kSmallH + 2));
-    const bool on = r == picked;
-    if (on) list.rect(cells.back(), kBar);
-    pen.small(art.small, shown(rows[static_cast<size_t>(r)]), x, y, on ? lit : kOrange);
-  }
-  const bool files = std::any_of(rows.begin(), rows.end(),
-                                 [](const ge::vfs::FolderEntry& e) { return !e.folder; });
-  if (n == 0) {
-    constexpr std::string_view kNone = "NO DEMOS FOUND.";
-    list.rect(pen.at(kListLeft - 2, kListTop, kNameFit * kSmallW, kSmallH + 2), kBar);
-    pen.small(art.small, kNone, kListLeft, kListTop, lit);
-  } else if (n > kFits) {
-    const std::string more = std::to_string(first + 1) + "-" +
-                             std::to_string(std::min(n, first + kFits)) + " OF " +
-                             std::to_string(n);
-    pen.small(art.small, more,
-              kListLeft + kColumnStep * kColumns - kColumnStep + kNameFit * kSmallW -
-                  static_cast<float>(more.size()) * kSmallW,
-              kListTop + kLines * kSmallH, kOrange);
-  }
-
-  // What the check said, else the picked recording's whole path.
-  if (!page.note().empty())
-    centred_small(pen, art, page.note(), kNoteTop, kOrange);
-  else if (const ge::vfs::FolderEntry* sel = page.selection(); sel != nullptr && !sel->folder)
-    centred_small(pen, art, sel->path, kNoteTop, shade(kOrange, 0.7f));
-
-  // The arrows, BACK, and PLAY while a recording is picked.
   std::vector<DemosButton> buttons;
-  pen.picture(art.find("arrows_horz_0"), kArrows);
-  buttons.push_back(
-      {pen.at(kArrows.x, kArrows.y, kArrows.w / 2, kArrows.h), DemosPress::prev_place});
-  buttons.push_back({pen.at(kArrows.x + kArrows.w / 2, kArrows.y, kArrows.w / 2, kArrows.h),
-                     DemosPress::next_place});
+  const auto button = [&](const ui::Rect& r, DemosPress p) {
+    buttons.push_back({pen.at(r.x, r.y, r.w, r.h), p});
+  };
   pen.picture(art.find("back_0"), kBack);
-  buttons.push_back({pen.at(kBack.x, kBack.y, kBack.w, kBack.h), DemosPress::leave});
-  if (const ge::vfs::FolderEntry* sel = page.selection(); sel != nullptr && !sel->folder) {
+  button(kBack, DemosPress::back);
+
+  if (page.in_folders()) {
+    k.small("DEMOS IN THESE FOLDERS ARE LISTED AND SEARCHED:", kLeft, kSearchTop, kWhite);
+    constexpr int kFolderFits = 8;
+    const int first = page.first_row(kFolderFits);
+    for (int r = first; r < page.count() && r < first + kFolderFits; r++) {
+      const DemoFolder& f = page.folders()[static_cast<size_t>(r)];
+      const float y = kFolderTop + 10 + static_cast<float>(r - first) * (2 * kSmallH + 2);
+      const bool on = r == page.selected();
+      cells.push_back(pen.at(kLeft - 2, y, kRight - kLeft + 4, 2 * kSmallH));
+      if (on) list.rect(cells.back(), kBar);
+      k.small(cut(capitals(f.name), kChars), kLeft, y, on ? k.lit : kOrange);
+      if (!f.path.empty())
+        k.small(tail(capitals(f.path), kChars), kLeft, y + kSmallH, shade(kOrange, 0.7f));
+    }
+    if (!page.note().empty()) k.centred(tail(capitals(page.note()), 76), kNoteTop, kWhite);
+    const DemoFolder& at = page.folders()[static_cast<size_t>(page.selected())];
+    k.centred(at.path.empty() ? "ENTER ADDS A FOLDER"
+              : at.own        ? "THE GAME'S OWN FOLDER"
+                              : "ENTER CHANGES   DEL REMOVES",
+              kKeysTop, kOrange);
+    page.set_boxes(std::move(cells), std::move(buttons), {});
+    return;
+  }
+
+  // The search and the folder over the list.
+  const int picked = page.selected();
+  const bool typing = picked == DemosPage::kSearch;
+  const ui::Rect find = k.cell(kLeft, kSearchTop, kChars, typing);
+  k.small("SEARCH:", kLeft, kSearchTop, typing ? k.lit : kOrange);
+  const float words_at = kLeft + 8 * kSmallW;
+  if (page.search().empty() && !typing)
+    k.small("MAP, PLAYER, TEAM, SCORE OR DATE", words_at, kSearchTop, shade(kOrange, 0.6f));
+  else
+    k.small(tail(capitals(page.search()), kChars - 9) + (typing && pulse > 0.5f ? "_" : ""),
+            words_at, kSearchTop, kWhite);
+  buttons.push_back({find, DemosPress::search});
+  const bool on_folders = picked == DemosPage::kFolders;
+  buttons.push_back({k.cell(kLeft, kFolderTop, 13, on_folders), DemosPress::folders});
+  k.small("SELECT FOLDER", kLeft, kFolderTop, on_folders ? k.lit : kOrange);
+  k.to_right(cut(capitals(page.place_name()), 40), kRight, kFolderTop, kWhite);
+
+  // The recordings; none: the game's words on the first line's bar.
+  const int first = page.first_row(kFits);
+  constexpr size_t kDay = 12, kMap = 11, kMode = 7;
+  for (int r = first; r < page.count() && r < first + kFits; r++) {
+    const DemoLine d = page.line(r);
+    const float y = kListTop + kSmallH * static_cast<float>(r - first);
+    const bool on = r == picked;
+    cells.push_back(k.cell(kLeft, y, kChars, on));
+    const ui::Color c = on ? k.lit : shade(kOrange, d.refused ? 0.6f : 1.0f);
+    const std::string head_words = padded(d.day, kDay);
+    if (d.map.empty())
+      k.small(head_words + cut(capitals(d.ended), kChars - kDay), kLeft, y, c);
+    else
+      k.small(head_words + padded(capitals(d.map), kMap - 1) + " " +
+                  padded(capitals(d.mode), kMode - 1) + " " +
+                  cut(capitals(d.ended), kChars - kDay - kMap - kMode),
+              kLeft, y, c);
+  }
+  if (page.count() == 0) {
+    k.cell(kLeft, kListTop, 16, true);
+    k.small("NO DEMOS FOUND.", kLeft, kListTop, k.lit);
+    k.small(page.search().empty() ? "SELECT FOLDER ADDS THE FOLDERS YOURS ARE IN."
+                                  : "FEWER WORDS FIND MORE.",
+            kLeft, kListTop + 2 * kSmallH, kOrange);
+  }
+  const std::string state = page.state_words();
+  const std::string range = page.range_words(first, kFits);
+  k.to_right(capitals(range.empty() || state.ends_with("read") ? state : range), kRight,
+             kRangeTop + 2, shade(kOrange, 0.7f));
+
+  // The picked one's scores, and what it is; what the check said instead when it refused.
+  if (const Scoreboard* b = page.board(); b != nullptr) {
+    small_board(k, *b, *page.selection());
+    button({kLeft, kBoardTop, kRight - kLeft, kSmallH * kBoardLines}, DemosPress::board);
+  }
+  if (!page.note().empty())
+    k.centred(tail(capitals(page.note()), 76), kNoteTop, kWhite);
+  else
+    k.centred(cut(capitals(page.about()), 76), kNoteTop, kOrange);
+
+  pen.picture(art.find("arrows_horz_0"), kArrows);
+  button({kArrows.x, kArrows.y, kArrows.w / 2, kArrows.h}, DemosPress::prev_place);
+  button({kArrows.x + kArrows.w / 2, kArrows.y, kArrows.w / 2, kArrows.h}, DemosPress::next_place);
+  if (page.selection() != nullptr) {
     pen.picture(art.find("play_0"), kPlay);
     pen.picture(art.find("play_1"), kPlay, shade(kWhite, 1, pulse));
-    buttons.push_back({pen.at(kPlay.x, kPlay.y, kPlay.w, kPlay.h), DemosPress::open});
+    button(kPlay, DemosPress::play);
   }
-  if (n > 0 && !files && !page.in_packs() && first == 0 && n > kFits)
-    problems.push_back("DEMOS lists more folders than one page holds and no recordings");
+  const std::string keys =
+      typing ? "ENTER TO THE LIST   ESC CLEARS" : "SPACE SCORES   F SEARCH   O ORDER";
+  k.centred(keys, kKeysTop, kOrange);
+  std::vector<std::string> problems;
+  if (keys.size() > kFootFit) problems.push_back("the keys run into BACK and PLAY");
   page.set_boxes(std::move(cells), std::move(buttons), std::move(problems));
 }
 

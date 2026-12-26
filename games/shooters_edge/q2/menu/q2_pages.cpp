@@ -191,6 +191,7 @@ constexpr Entry kQ2[] = {
      .hint = "Pick the game you play and find it on this computer."},
     opens("main", "single", "game", "single"),
     opens("main", "multi", "multiplayer", "multi"),
+    {.page = "main", .id = "demos", .text = "demos", .needs = "playdemo"},
     opens("main", "options", "options", "options"),
     opens("main", "video", "video", "video"),
     {.page = "main", .id = "quit", .text = "quit", .opens = "quit"},

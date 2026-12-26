@@ -12,6 +12,9 @@
 #include <utility>
 
 #include "console/console.hpp"
+#include "replay/demo_name.hpp"
+#include "replay/library_search.hpp"
+#include "replay/library_settings.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 
 namespace shooters_edge::menu {
@@ -59,36 +62,44 @@ void DemosPage::add_cvars(ge::console::Console& con) {
        .flags = ge::console::kArchive,
        .help = "The order DEMOS lists the recordings in.",
        .kind = ge::console::CvarKind::integer,
-       .min = -3,
-       .max = 3,
+       .min = -gr::kRecordingOrders,
+       .max = gr::kRecordingOrders,
        .values = "-2: newest first (the default); 2: oldest first; 1: by name, A to Z; -1: Z to A; "
-                 "3: smallest first; -3: largest first; 0: by name"},
+                 "3: smallest first; -3: largest first; 4: by map; 5: shortest first; -5: longest "
+                 "first; 0: by name"},
       &order_);
 }
 
 void DemosPage::set_packed(std::vector<gr::RecordingFacts> demos) {
-  packed_ = std::move(demos);
+  std::vector<gr::RecordingRef> list;
+  for (gr::RecordingFacts& f : demos) {
+    const int64_t ahead = gr::local_utc_offset(f.when_s());
+    list.push_back(gr::make_recording(std::move(f), ge::classic::plain_text, ahead));
+  }
+  const auto before = std::exchange(packed_, gr::make_rows(std::move(list), 0));  // listed yet
   gather(true);
 }
 
 void DemosPage::read_folders() {
   folders_.clear();
-  if (!own_folder_.empty())
-    folders_.push_back({"GAME FOLDER", own_folder_, true});
+  if (!own_folder_.empty()) folders_.push_back({"GAME FOLDER", own_folder_, true});
   if (con_ != nullptr)
-    for (const std::string& path : gr::demo_folders(*con_)) folders_.push_back({folder_name(path), path});
+    if (const ge::console::Cvar* v = con_->cvars().find("demo_folders"); v != nullptr)
+      for (const std::string& path : gr::folder_words(v->value))
+        folders_.push_back({folder_name(path), path});
   folders_.push_back({"ADD FOLDER", {}});
   folder_at_ = std::clamp(folder_at_, 0, static_cast<int>(folders_.size()) - 1);
 }
 
 int DemosPage::places() const {
   const int folders = static_cast<int>(folders_.size()) - 1;  // ADD FOLDER is none
-  return 1 + std::max(0, folders) + (packed_.empty() ? 0 : 1);
+  return 1 + std::max(0, folders) + (packed_ != nullptr && packed_->size() > 0 ? 1 : 0);
 }
 
 std::string DemosPage::place_name() const {
   if (place_ <= 0) return "ALL DEMOS";
-  if (place_ < static_cast<int>(folders_.size())) return folders_[static_cast<size_t>(place_ - 1)].name;
+  if (place_ < static_cast<int>(folders_.size()))
+    return folders_[static_cast<size_t>(place_ - 1)].name;
   return "IN THE GAME";
 }
 
@@ -102,6 +113,7 @@ void DemosPage::turn_place(int by) {
 }
 
 void DemosPage::open() {
+  opened_ = true;
   read_folders();
   place_ = 0;
   in_folders_ = board_ = false;
@@ -116,34 +128,38 @@ void DemosPage::open() {
 // The rows that answer the search in the place up, the selected recording kept selected when it is
 // still among them.
 void DemosPage::gather(bool again) {
-  const gr::RecordingRows now = library_ != nullptr ? library_->rows() : gr::RecordingRows{};
+  const auto now = library_ != nullptr ? library_->rows() : nullptr;
+  const uint64_t number = now != nullptr ? now->number : 0;
   const std::string made_for =
       std::to_string(place_) + "|" + std::to_string(order_) + "|" + search_;
-  if (!again && now.change == made_from_ && made_for == made_for_) return;
+  if (!again && number == made_from_ && made_for == made_for_) return;
   std::string kept;
-  if (at_ >= 0 && at_ < static_cast<int>(listed_.size()) && made_for == made_for_)
+  // The newest stays under the cursor until the player moves it or reads a board.
+  if ((at_ > 0 || (at_ == 0 && board_)) && at_ < static_cast<int>(listed_.size()) &&
+      made_for == made_for_)
     kept = listed_[static_cast<size_t>(at_)].facts->path;
-  made_from_ = now.change;
+  made_from_ = number;
   made_for_ = made_for;
   rows_ = now;
   board_of_ = nullptr;
   listed_.clear();
-  const auto order = static_cast<gr::RecordingOrder>(order_ == 0 ? 1 : order_);
-  const auto add = [&](const std::vector<gr::RecordingFacts>& from, bool packed,
-                       const std::string& folder) {
-    for (const gr::RecordingHit& h : gr::search_recordings(from, search_, order)) {
+  const int order = order_ == 0 ? int{gr::kByName} : order_;
+  const auto add = [&](const gr::RecordingRows& from, bool packed, const std::string& folder) {
+    for (const gr::RecordingHit& h :
+         gr::search_recordings(from, search_, order, gr::player_today())) {
       const gr::RecordingFacts& f = from[h.row];
       if (folder.empty() || under(f.path, folder)) listed_.push_back({&f, packed});
     }
   };
   const bool folder_up = place_ > 0 && place_ < static_cast<int>(folders_.size());
   const std::string folder = folder_up ? folders_[static_cast<size_t>(place_ - 1)].path : "";
-  if ((place_ == 0 || folder_up) && rows_.rows != nullptr) add(*rows_.rows, false, folder);
-  if (place_ == 0 || !folder_up) add(packed_, true, {});
+  if ((place_ == 0 || folder_up) && rows_ != nullptr) add(*rows_, false, folder);
+  if (!folder_up && packed_ != nullptr) add(*packed_, true, {});
   if (!kept.empty())
     for (size_t i = 0; i < listed_.size(); i++)
       if (listed_[i].facts->path == kept) at_ = static_cast<int>(i);
-  if (at_ >= static_cast<int>(listed_.size())) at_ = std::max(0, static_cast<int>(listed_.size()) - 1);
+  if (at_ >= static_cast<int>(listed_.size()))
+    at_ = std::max(0, static_cast<int>(listed_.size()) - 1);
 }
 
 int DemosPage::count() const {
@@ -175,6 +191,10 @@ int DemosPage::first_row(int fits) {
   return first = std::clamp(first, 0, std::max(0, count() - fits));
 }
 
+int DemosPage::board_row(int fits, int rows) {
+  return board_first_ = std::clamp(board_first_, 0, std::max(0, rows - fits));
+}
+
 std::string DemosPage::range_words(int first, int fits) const {
   if (count() <= fits) return {};
   return std::to_string(first + 1) + "-" + std::to_string(std::min(count(), first + fits)) +
@@ -183,8 +203,9 @@ std::string DemosPage::range_words(int first, int fits) const {
 
 std::string DemosPage::state_words() const {
   const gr::LibraryState s = library_ != nullptr ? library_->state() : gr::LibraryState{};
-  if (s.working && s.found == 0) return "looking for demos";
-  if (s.working) return std::to_string(s.read + s.refused) + " of " + std::to_string(s.found) + " read";
+  if (s.at_work && s.found == 0) return "looking for demos";
+  if (s.at_work)
+    return std::to_string(s.read + s.refused) + " of " + std::to_string(s.found) + " read";
   const size_t n = listed_.size();
   return std::to_string(n) + (n == 1 ? " demo" : " demos");
 }
@@ -205,21 +226,22 @@ std::string DemosPage::pick_from() const {
 bool DemosPage::folder_picked(const std::string& path, const std::string& why) {
   if (!why.empty()) note_ = why;
   if (path.empty() || con_ == nullptr) return false;
-  std::string error;
-  const bool change = picking_ >= 0 && picking_ < static_cast<int>(folders_.size());
-  const bool ok = change ? gr::demo_folder_change(*con_, folders_[static_cast<size_t>(picking_)].path,
-                                                  path, &error)
-                         : gr::demo_folder_add(*con_, path, &error);
+  // The setting holds the player's own folders alone, in this list's order.
+  const auto own = static_cast<int>(std::ranges::count_if(folders_, &DemoFolder::own));
+  const bool change = picking_ >= own && picking_ < static_cast<int>(folders_.size());
+  const bool ok =
+      path != own_folder_ && (change ? gr::change_recording_folder(
+                                           con_->cvars(), static_cast<size_t>(picking_ - own), path)
+                                     : gr::add_recording_folder(con_->cvars(), path));
   picking_ = -1;
   if (!ok) {
-    note_ = error;
+    note_ = path + " is searched already.";
     return false;
   }
   note_ = "Searching " + path + ".";
   read_folders();
   for (size_t i = 0; i < folders_.size(); i++)
     if (folders_[i].path == path) folder_at_ = static_cast<int>(i);
-  if (library_ != nullptr) library_->refresh();
   gather(true);
   return true;
 }
@@ -249,6 +271,7 @@ DemosAction DemosPage::show_board() {
   }
   board_ = true;
   board_view_ = {};
+  board_first_ = 0;
   return DemosAction::into;
 }
 
@@ -298,16 +321,12 @@ DemosAction DemosPage::input_folders(const ui::MenuInput& in) {
   folder_at_ = std::clamp(folder_at_, 0, n - 1);
   const DemoFolder& f = folders_[static_cast<size_t>(folder_at_)];
   if (in.del && !f.path.empty() && !f.own && con_ != nullptr) {
-    std::string error;
     const std::string gone = f.path;
-    if (!gr::demo_folder_remove(*con_, gone, &error)) {
-      note_ = error;
-      return DemosAction::none;
-    }
+    const auto own = static_cast<int>(std::ranges::count_if(folders_, &DemoFolder::own));
+    gr::remove_recording_folder(con_->cvars(), static_cast<size_t>(folder_at_ - own));
     note_ = gone + " is no longer searched. Its files are left alone.";
     read_folders();
     place_ = 0;
-    if (library_ != nullptr) library_->refresh();
     gather(true);
     return DemosAction::none;
   }
@@ -328,6 +347,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
       gather();
       return DemosAction::none;
     }
+    search_.clear();  // kept while a demo it found is watched, not for another visit
     return DemosAction::leave;
   }
   if (at_ == kSearch && (!in.typed.empty() || in.erase > 0)) {
@@ -346,7 +366,8 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
     }
     if (in.letter == 'o' && con_ != nullptr) {
       const auto at = std::ranges::find(kOrders, order_);
-      const size_t next = at == kOrders.end() ? 0 : static_cast<size_t>(at - kOrders.begin() + 1) % kOrders.size();
+      const size_t next =
+          at == kOrders.end() ? 0 : static_cast<size_t>(at - kOrders.begin() + 1) % kOrders.size();
       con_->cvars().set("menu_demo_sort", std::to_string(kOrders[next]), ge::console::Source::code);
       gather();
       return DemosAction::none;
@@ -394,6 +415,7 @@ DemosAction DemosPage::input(const ui::MenuInput& in) {
       board_ = false;
       return DemosAction::out;
     }
+    board_first_ = std::max(0, board_first_ + (in.down ? 1 : 0) - (in.up ? 1 : 0));
     return in.accept ? play() : DemosAction::none;
   }
   board_ = false;

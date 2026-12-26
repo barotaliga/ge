@@ -38,6 +38,8 @@
 
 namespace shooters_edge::client {
 
+struct GameAdapter;
+
 struct DemoTeamScore {
   std::string name;
   int score = 0;
@@ -60,8 +62,13 @@ struct DemoBoard {
 // listed by what was read; false only when no level was met.
 bool read_demo_board(const Demo& opened, DemoBoard& out);
 // The file at `path`, any game's this build plays, packed or not, with the day out of its name when
-// it has no other. False with why it is no demo.
-bool read_demo_board_file(const std::string& path, DemoBoard& out, std::string& why);
+// it has no other; with `game`, that game's own alone. False with why it is no demo. Any number of
+// threads may read at once.
+bool read_demo_board_file(const std::string& path, DemoBoard& out, std::string& why,
+                          const GameAdapter* game = nullptr);
+// The same of a recording's bytes, `name` its file's.
+bool read_demo_board_bytes(std::vector<uint8_t> bytes, std::string_view name, DemoBoard& out,
+                           std::string& why, const GameAdapter* game = nullptr);
 
 // The day and hour in a match's `matchdate:` line, or in a file's name; unix s by this machine's
 // zone, nothing when there is none.

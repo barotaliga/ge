@@ -66,10 +66,10 @@ struct DemosButton {
 
 // One recording as every look writes it, in plain letters.
 struct DemoLine {
-  std::string day;    // "2008-02-24"
-  std::string map;    // "dm2", "" unknown
-  std::string mode;   // "4on4"
-  std::string ended;  // "koff 203 - 187 =sa=", or the file's name
+  std::string day;       // "2008-02-24"
+  std::string map;       // "dm2", "" unknown
+  std::string mode;      // "4on4"
+  std::string ended;     // "koff 203 - 187 =sa=", or the file's name
   bool named = false;    // `ended` is the file's name
   bool refused = false;  // no recording this game reads
 };
@@ -98,6 +98,8 @@ class DemosPage {
   void set_check(Check check) { check_ = std::move(check); }
 
   void open();
+  // It has been opened since the start: what costs a moment (the packs' recordings read) begins.
+  bool opened() const { return opened_; }
   DemosAction input(const ge::ui::MenuInput& in);
   // The search row has the keyboard: letters typed are its words.
   bool wants_text() const { return !in_folders_ && !board_ && at_ == kSearch; }
@@ -130,19 +132,23 @@ class DemosPage {
   std::string state_words() const;
   const std::string& note() const { return note_; }
   // The selected recording (null on the rows over the list), its board (null: it tells no scores),
-  // its day, mode, length and server in a line, and whether the board has the whole screen.
+  // its day, map (its board has that as a title), mode, length and server in a line, and whether
+  // the board has the whole screen.
   const ge::replay::RecordingFacts* selection() const { return row(in_folders_ ? -1 : at_); }
   const Scoreboard* board() const;
   std::string about() const;
   bool board_up() const { return board_ && board() != nullptr; }
   BoardView& board_view() { return board_view_; }
+  // The first of `rows` players a whole-screen board with room for `fits` draws: UP and DOWN move
+  // it.
+  int board_row(int fits, int rows);
   // The rows' boxes from the first row drawn, the look's buttons, and what it found wrong.
   void set_boxes(std::vector<ge::ui::Rect> rows, std::vector<DemosButton> buttons,
                  std::vector<std::string> problems);
 
  private:
   struct Listed {
-    const ge::replay::RecordingFacts* facts = nullptr;
+    const ge::replay::RecordingFacts* facts = nullptr;  // in `rows_` or `packed_`
     bool packed = false;
   };
   void gather(bool again = false);
@@ -160,10 +166,10 @@ class DemosPage {
   ge::replay::RecordingLibrary* library_ = nullptr;
   Check check_;
   std::string own_folder_;
-  std::vector<ge::replay::RecordingFacts> packed_;
+  std::shared_ptr<const ge::replay::RecordingRows> packed_;
   int order_ = -2;  // menu_demo_sort
 
-  ge::replay::RecordingRows rows_;  // the library's list this page was made from
+  std::shared_ptr<const ge::replay::RecordingRows> rows_;  // the library's list `listed_` is off
   std::vector<Listed> listed_;
   uint64_t made_from_ = 0;
   std::string made_for_;  // the search, place and order `listed_` answers
@@ -171,12 +177,14 @@ class DemosPage {
   int place_ = 0;  // 0 all, then `folders_`, then the packs
   int at_ = 0, first_ = 0;
 
+  bool opened_ = false;
   bool in_folders_ = false;
   std::vector<DemoFolder> folders_;
   int folder_at_ = 0, folder_first_ = 0;
   int picking_ = -1;  // the folder being changed; -1 one added
 
   bool board_ = false;
+  int board_first_ = 0;
   BoardView board_view_;
   mutable const ge::replay::RecordingFacts* board_of_ = nullptr;
   mutable Scoreboard board_rows_;
@@ -194,5 +202,8 @@ std::string ended_words(const ge::replay::RecordingFacts& f);
 Scoreboard kept_board(const ge::replay::RecordingFacts& f);
 // "10:18".
 std::string length_words(int64_t duration_ms);
+
+// What a recording was played on: its map's own title, else the map's name.
+std::string played_on(const ge::replay::RecordingFacts& f);
 
 }  // namespace shooters_edge::menu

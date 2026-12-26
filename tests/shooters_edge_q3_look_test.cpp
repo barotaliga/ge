@@ -573,43 +573,56 @@ TEST(player_model_packs_the_heads_left_and_the_figure_stands_tall) {
   CHECK(figure.h >= 300 && figure.x > 324);
 }
 
-// DEMOS as the game lays it out: three columns of fourteen from (118, 130), the boxes drawn go
-// back to the page, so a click picks a row, PLAY plays it and BACK leaves.
-TEST(demos_stand_in_three_columns_and_its_boxes_are_pressed) {
+// DEMOS in the game's letters: the boxes drawn go back to the page, so a click picks a row and a
+// second one plays it, PLAY plays it, SPACE's board takes the screen and BACK leaves.
+TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
   const auto art = sm::load_q3_menu_art(find);
   CHECK(art != nullptr && sm::q3_look().demos != nullptr);
   if (art == nullptr) return;
   sm::DemosPage page;
-  std::vector<ge::vfs::FolderEntry> rows;
-  for (int k = 1; k <= 20; ++k)
-    rows.push_back({.name = "d" + std::to_string(k) + ".dm_68",
-                    .path = "demos/d" + std::to_string(k) + ".dm_68"});
+  std::vector<ge::replay::RecordingFacts> rows;
+  for (int k = 1; k <= 20; ++k) {
+    ge::replay::RecordingFacts f;
+    f.path = "demos/d" + std::to_string(k) + ".dm_68";
+    f.name = "d" + std::to_string(k) + ".dm_68";
+    f.start_s = 1704110400 + 86400 * k;
+    f.map = "arena";
+    f.players = {{.name = "ada", .team = {}, .score = 20},
+                 {.name = "eli", .team = {}, .score = 11}};
+    f.read = ge::replay::ReadState::ok;
+    rows.push_back(std::move(f));
+  }
   page.set_packed(std::move(rows));
-  page.set_player_places({{"NOWHERE", "/nonexistent-q3-look-test"}});
   page.open();
-  ge::ui::MenuInput right;
-  right.right = true;
-  page.input(right);
-  CHECK(page.in_packs());
   DrawList list;
-  list.begin(640, 480);
   const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
-  sm::draw_q3_demos(list, page, *art, frame);
-  CHECK(page.problems().empty());
-  // The fifteenth recording heads the second column; a click there picks it.
-  ge::ui::MenuInput click;
-  click.click = click.pointer_moved = true;
-  click.pointer_x = 118 + 19 * 8 + 4;
-  click.pointer_y = 130 + 4;
-  CHECK(page.input(click) == sm::DemosAction::play);
-  CHECK(page.chosen() == "demos/d15.dm_68");
-  // PLAY in the right corner plays the one picked; BACK in the left one leaves.
-  sm::draw_q3_demos(list, page, *art, frame);
-  click.pointer_x = 640 - 64;
-  click.pointer_y = 450;
-  CHECK(page.input(click) == sm::DemosAction::play);
-  click.pointer_x = 64;
-  CHECK(page.input(click) == sm::DemosAction::leave);
+  const auto draw = [&] {
+    list.begin(640, 480);
+    sm::draw_q3_demos(list, page, *art, frame);
+    CHECK(page.problems().empty());
+  };
+  draw();
+  const auto click = [&](float x, float y) {
+    ge::ui::MenuInput in;
+    in.click = in.pointer_moved = true;
+    in.pointer_x = x, in.pointer_y = y;
+    return page.input(in);
+  };
+  const float third = 118 + 2 * 16 + 4;  // the third line down, the newest being the first
+  CHECK(click(200, third) == sm::DemosAction::none);
+  CHECK(page.selection() != nullptr && page.selection()->name == "d18.dm_68");
+  draw();
+  ge::ui::MenuInput space;
+  space.letter = ' ', space.accept = true;
+  CHECK(page.input(space) == sm::DemosAction::into && page.board_up());
+  draw();
+  CHECK(page.input(space) == sm::DemosAction::out && !page.board_up());
+  draw();
+  CHECK(click(200, third) == sm::DemosAction::play);
+  CHECK(page.chosen() == "demos/d18.dm_68");
+  draw();
+  CHECK(click(640 - 64, 450) == sm::DemosAction::play);
+  CHECK(click(64, 450) == sm::DemosAction::leave);
 }
 
 // PLAYER SETTINGS as the game lays it out: NAME, HANDICAP and EFFECTS three big lines apart from
