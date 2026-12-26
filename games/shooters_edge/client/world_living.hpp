@@ -75,6 +75,9 @@ void waiting_fog(const double light[3], const double tint[3], double colour[3]);
 // it (-1), in every map but a version 47 one, whose light has not been held to it yet.
 bool living_wanted(ge::classic::look::Look look, const ge::brush::Map& map,
                    const ge::classic::look::Picture& picture);
+// The version of a map's file by its four letters and the number after them; 0 for the first
+// family's, whose files start with the version itself.
+int32_t bsp_version(std::span<const uint8_t> map_file);
 // The same from a map's file before it is read (its head says which version it is).
 bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
                    const ge::classic::look::Picture& picture);

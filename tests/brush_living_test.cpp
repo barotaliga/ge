@@ -224,6 +224,35 @@ TEST(living_hung_lamp_counts_as_painted) {
   CHECK(dark > 0);
 }
 
+// A light put out takes its own light off the paint of what it saw, never more than its share
+// beside the lights that stay; with none put out the paint is untouched.
+TEST(living_light_put_out_leaves_the_paint) {
+  const Map m = fixture_map();
+  const MapScene w = map_scene(m, input_of(m).light, {.world_only = true});
+  const ge::bake::Bvh tree = ge::bake::build_bvh(w.scene);
+  const auto paint = map_mood(m, w);
+  size_t seen = 0;
+  for (size_t t = 0; t < w.surface.size(); t++) {
+    double p[3], out[3];
+    float was[3], gone[3], shared[3];
+    middle_of(w, t, p);
+    if (!paint(uint32_t(t), p, was) || was[0] <= 0) continue;
+    if (m.surfaces[w.surface[t]].kind != SurfaceKind::planar) continue;
+    to_engine(m.vertices[w.scene.indices[t * 3]].nrm, out);
+    ge::bake::Light l;
+    for (size_t k = 0; k < 3; k++) l.pos[k] = p[k] + out[k] / kUnitM * 0.3;
+    l.colour[0] = l.colour[1] = l.colour[2] = 100;
+    l.core = 0.5;
+    const std::vector<ge::bake::Light> off = {l}, none;
+    CHECK(mood_without(paint, w, tree, off, none)(uint32_t(t), p, gone));
+    CHECK(mood_without(paint, w, tree, off, off)(uint32_t(t), p, shared));
+    CHECK(gone[0] < 1e-3f * was[0]);
+    CHECK(std::fabs(shared[0] - was[0] / 2) < 1e-3f * was[0]);
+    seen++;
+  }
+  CHECK(seen > 0);
+}
+
 // A strong light aimed at a wall a step away lights it softly and no brighter than kBeamMost; one
 // that points down a room, a panel's and a bulb are left as the map has them.
 TEST(living_aimed_light_close_to_a_wall_is_eased) {

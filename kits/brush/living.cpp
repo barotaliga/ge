@@ -118,42 +118,101 @@ relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain)
   };
 }
 
+namespace {
+
+// The unit normal of a triangle of `world`, by its winding; false for one of no area.
+bool normal_of(const MapScene& world, uint32_t tri, double n[3]) {
+  double c[3][3];
+  for (size_t i = 0; i < 3; i++)
+    for (size_t k = 0; k < 3; k++)
+      c[i][k] = world.scene.positions[size_t{world.scene.indices[size_t{tri} * 3 + i]} * 3 + k];
+  for (size_t k = 0; k < 3; k++) {
+    const size_t a = (k + 1) % 3, b = (k + 2) % 3;
+    n[k] = (c[1][a] - c[0][a]) * (c[2][b] - c[0][b]) - (c[1][b] - c[0][b]) * (c[2][a] - c[0][a]);
+  }
+  const double len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  if (!(len > 0)) return false;
+  for (size_t k = 0; k < 3; k++) n[k] /= len;
+  return true;
+}
+
+}  // namespace
+
 relight::MoodSample mood_with_hung(relight::MoodSample mood, const MapScene& world,
                                    const bake::Bvh& tree, std::span<const bake::Light> hung) {
   if (!mood || hung.empty()) return mood;
-  return [mood = std::move(mood), &world, &tree, hung](uint32_t tri, const double p[3],
-                                                       float rgb[3]) {
+  return
+      [mood = std::move(mood), &world, &tree, hung](uint32_t tri, const double p[3], float rgb[3]) {
+        if (!mood(tri, p, rgb)) return false;
+        double n[3];
+        if (!normal_of(world, tri, n)) return true;
+        for (const bake::Light& l : hung) {
+          const double to[3] = {l.pos[0] - p[0], l.pos[1] - p[1], l.pos[2] - p[2]};
+          const double d2 = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
+          const double facing = to[0] * n[0] + to[1] * n[1] + to[2] * n[2];
+          if (d2 >= kHungPoolM * kHungPoolM || d2 < 1e-6) continue;
+          // Either way round: a lamp behind a face is hidden by it.
+          const double d = std::sqrt(d2), near = std::max(l.core, l.radius);
+          const double side = facing < 0 ? -1 : 1;
+          bake::Ray r;
+          for (size_t k = 0; k < 3; k++) {
+            r.o[k] = static_cast<float>(p[k] + n[k] * side * 0.01);
+            r.d[k] = static_cast<float>(to[k] / d);
+          }
+          r.t_min = 1e-3f;
+          r.t_max = static_cast<float>(d - 0.02);
+          if (bake::occluded(tree, r)) continue;
+          const double fade = 1 - d2 / (kHungPoolM * kHungPoolM);
+          const double gives = std::fabs(facing) / d / (d2 + near * near) * fade * fade;
+          for (size_t k = 0; k < 3; k++) rgb[k] += static_cast<float>(l.colour[k] * gives);
+        }
+        return true;
+      };
+}
+
+relight::MoodSample mood_without(relight::MoodSample mood, const MapScene& world,
+                                 const bake::Bvh& tree, std::span<const bake::Light> off,
+                                 std::span<const bake::Light> lit) {
+  if (!mood || off.empty()) return mood;
+  return [mood = std::move(mood), &world, &tree, off, lit](uint32_t tri, const double p[3],
+                                                           float rgb[3]) {
     if (!mood(tri, p, rgb)) return false;
-    double c[3][3], n[3];
-    for (size_t i = 0; i < 3; i++)
-      for (size_t k = 0; k < 3; k++)
-        c[i][k] = world.scene.positions[size_t{world.scene.indices[size_t{tri} * 3 + i]} * 3 + k];
-    for (size_t k = 0; k < 3; k++) {
-      const size_t a = (k + 1) % 3, b = (k + 2) % 3;
-      n[k] = (c[1][a] - c[0][a]) * (c[2][b] - c[0][b]) - (c[1][b] - c[0][b]) * (c[2][a] - c[0][a]);
-    }
-    const double len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-    if (!(len > 0)) return true;
-    for (const bake::Light& l : hung) {
-      const double to[3] = {l.pos[0] - p[0], l.pos[1] - p[1], l.pos[2] - p[2]};
-      const double d2 = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
-      const double facing = (to[0] * n[0] + to[1] * n[1] + to[2] * n[2]) / len;
-      if (d2 >= kHungPoolM * kHungPoolM || d2 < 1e-6) continue;
-      // Either way round: a lamp behind a face is hidden by it.
-      const double d = std::sqrt(d2), near = std::max(l.core, l.radius);
-      const double side = facing < 0 ? -1 : 1;
-      bake::Ray r;
-      for (size_t k = 0; k < 3; k++) {
-        r.o[k] = static_cast<float>(p[k] + n[k] / len * side * 0.01);
-        r.d[k] = static_cast<float>(to[k] / d);
+    double n[3];
+    if (!normal_of(world, tri, n)) return true;
+    const auto given = [&](std::span<const bake::Light> by) {
+      double sum = 0;
+      for (const bake::Light& l : by) {
+        if (l.kind == bake::LightKind::sun) continue;
+        const double to[3] = {l.pos[0] - p[0], l.pos[1] - p[1], l.pos[2] - p[2]};
+        const double d = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+        if (d < 1e-3 || (l.reach > 0 && d >= l.reach)) continue;
+        const double facing = (to[0] * n[0] + to[1] * n[1] + to[2] * n[2]) / d;
+        double gives = relight::lamp_fall(l, d) * std::max({l.colour[0], l.colour[1], l.colour[2]});
+        if (l.kind == bake::LightKind::spot) {
+          const double c = -(to[0] * l.dir[0] + to[1] * l.dir[1] + to[2] * l.dir[2]) / d;
+          const double wide = std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6);
+          gives *= std::clamp((c - l.cone_cos[1]) / wide, 0.0, 1.0);
+        }
+        gives *= std::fabs(facing);
+        if (gives < 1e-4) continue;
+        const double side = facing < 0 ? -1 : 1;
+        bake::Ray r;
+        for (size_t k = 0; k < 3; k++) {
+          r.o[k] = static_cast<float>(p[k] + n[k] * side * 0.01);
+          r.d[k] = static_cast<float>(to[k] / d);
+        }
+        r.t_min = 1e-3f;
+        r.t_max = static_cast<float>(d - 0.02);
+        if (!bake::occluded(tree, r)) sum += gives;
       }
-      r.t_min = 1e-3f;
-      r.t_max = static_cast<float>(d - 0.02);
-      if (bake::occluded(tree, r)) continue;
-      const double fade = 1 - d2 / (kHungPoolM * kHungPoolM);
-      const double gives = std::fabs(facing) / d / (d2 + near * near) * fade * fade;
-      for (size_t k = 0; k < 3; k++) rgb[k] += static_cast<float>(l.colour[k] * gives);
-    }
+      return sum;
+    };
+    const double gone = given(off);
+    if (gone <= 0) return true;
+    const double stays = given(lit), had = std::max({rgb[0], rgb[1], rgb[2]});
+    if (had <= 0) return true;
+    const double keep = std::max(stays / (stays + gone), 1 - gone / had);
+    for (size_t k = 0; k < 3; k++) rgb[k] *= static_cast<float>(keep);
     return true;
   };
 }
@@ -221,6 +280,11 @@ std::string living_key(const Map& map, const MapScene& world, const LivingInput&
   k.add_all(map.light_rgb);
   k.add(uint64_t{input.hung.size()});
   for (const bake::Light& l : input.hung) k.add_all(l.pos);  // the rest is among the lamps'
+  for (const bake::Light& l : input.off) {
+    k.add_all(l.pos);
+    k.add_all(l.colour);
+    k.add(l.reach);
+  }
   char name[48];
   std::snprintf(name, sizeof name, "field-%u-%016llx", relight::kFieldVersion,
                 static_cast<unsigned long long>(save::xxh64(k.bytes.data(), k.bytes.size())));
@@ -268,8 +332,9 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
     }
     relight::MoodSample mood;
     if (!map.light_rgb.empty())
-      mood = mood_with_hung(map_mood(map, out.world, input.mood_gain), out.world, out.tree,
-                            input.hung);
+      mood = mood_with_hung(mood_without(map_mood(map, out.world, input.mood_gain), out.world,
+                                         out.tree, input.off, out.world.scene.lights),
+                            out.world, out.tree, input.hung);
     out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
     if (told()) {  // cut short, or whole and wanted by nobody: neither is kept
       out.field = {};

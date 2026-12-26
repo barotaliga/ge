@@ -166,13 +166,16 @@ bool living_wanted(ge::classic::look::Look look, const gb::Map& map,
   return wanted(look, map.version, picture);
 }
 
-bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
-                   const ge::classic::look::Picture& picture) {
-  // Four letters, then the version; the first family's files start with the version itself.
+int32_t bsp_version(std::span<const uint8_t> map_file) {
   int32_t version = 0;
   if (map_file.size() >= 8 && std::memcmp(map_file.data(), "IBSP", 4) == 0)
     std::memcpy(&version, map_file.data() + 4, sizeof version);
-  return wanted(look, version, picture);
+  return version;
+}
+
+bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
+                   const ge::classic::look::Picture& picture) {
+  return wanted(look, bsp_version(map_file), picture);
 }
 
 void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look,

@@ -316,6 +316,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
   load.lamps = f.lamp_set;
+  load.game_torch = f.scene.map.family < ge::brush::Family::v38;
   load.own_weapons = f.own_weapons;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)

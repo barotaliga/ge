@@ -341,6 +341,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.figure_kinds = std::move(read.figure_kinds);
   m.vweps = read.vweps;
   m.lamp_kinds = read.lamp_kinds;
+  m.game_torch = read.game_torch;
   m.glow_disc = read.glow_disc;
   m.map_flare = read.map_flare;
   m.signs = read.signs;

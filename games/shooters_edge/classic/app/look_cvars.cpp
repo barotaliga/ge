@@ -365,16 +365,15 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_lamps",
         .flags = gc::kArchive,
-        .help = "Whether lamps and torches hang where the map lights a room from an empty spot in "
-                "the air, in "
-                "the modern look. They are only seen: nothing bumps into one.",
+        .help = "Where lamps and torches hang in a map that lights its rooms from empty spots in "
+                "the air, in the modern look. They are only seen: nothing bumps into one.",
         .min = 0,
-        .max = 1,
+        .max = 2,
         .values =
-            "0: the map's own lamps alone; 1: in a base map (all of Quake II's) a caged lamp on "
-            "the ceiling or the wall nearest each light without one, in a castle a torch on the "
-            "wall, "
-            "and the light comes from it (the modern look's)",
+            "0: none, the map's own lamps alone shine, and a room without one keeps a soft light "
+            "that throws no shadows; 1: at every light, on the nearest ceiling or wall (the modern "
+            "look's); 2: only where someone would hang one, as high as the map's own, and a light "
+            "with no such place goes out",
         .related = "r_light_sources r_living"},
        &picture.lamps);
   ge::classic::classic_mode(

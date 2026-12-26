@@ -17,6 +17,7 @@
 
 #include "bake/trace.hpp"
 #include "brush/lights.hpp"
+#include "brush/survey.hpp"
 
 namespace ge::brush {
 
@@ -317,6 +318,126 @@ bool wall_place(const Faces& f, const V3& light, bool torch, Place* out, double*
   return *cost < kFarM;
 }
 
+// HOW HIGH A MAP HANGS ITS OWN LAMPS (m over the floor under them): between `low` and `high` on its
+// walls, and no higher than `top` on its ceilings. Its maker's eye for it, the middle three fifths
+// of what is there; with fewer than kTellingLamps of a kind, what suits a torch or a lamp anywhere.
+struct Heights {
+  double low, high, top;
+};
+
+constexpr size_t kTellingLamps = 3;
+
+double over_floor(const Faces& f, const V3& p) { return f.way_clear(p, {0, -1, 0}, kFarM); }
+
+Heights own_heights(const Map& map, const Faces& f, std::span<const LightEntity> lights,
+                    std::span<const V3> flames, std::span<const Box> own,
+                    std::span<const TextureGlow> glows, bool torch) {
+  constexpr double kMost = 6;  // past it, it lights a hall from a tower
+  std::vector<double> walls, ceilings;
+  const auto put = [&](std::vector<double>& row, const V3& p) {
+    if (const double h = over_floor(f, p); h > 0.5 && h < kMost) row.push_back(h);
+  };
+  if (torch) {
+    for (const LightEntity& l : lights)
+      if (l.flame && !l.large && !l.fitted) put(walls, v3(l.pos));
+    for (const V3& p : flames) put(walls, p);
+  }
+  for (const Box& b : own) put(walls, at(at({0, 0, 0}, b.lo, 0.5), b.hi, 0.5));
+  for (const Surface& s : map.surfaces) {
+    if (torch || s.kind != SurfaceKind::planar || s.count < 3 || s.texture >= map.textures.size())
+      continue;
+    if (glow_of(map.textures[s.texture],
+                s.texture < glows.size() ? glows[s.texture] : TextureGlow{}) != Glow::lamp)
+      continue;
+    V3 mid = {0, 0, 0};
+    double n[3];
+    for (uint32_t i = 0; i < s.count; ++i) {
+      double p[3];
+      to_engine(map.vertices[map.indices[s.first + i]].pos, p);
+      mid = at(mid, v3(p), 1.0 / s.count);
+    }
+    to_engine(map.vertices[map.indices[s.first]].nrm, n);
+    const V3 way = {n[0] / kUnitM, n[1] / kUnitM, n[2] / kUnitM};
+    if (std::fabs(way[1]) < 0.3) put(walls, at(mid, way, 0.2));
+    if (way[1] < -0.9) put(ceilings, at(mid, way, 0.2));
+  }
+  const auto share = [](std::vector<double>& row, double of) {
+    const auto k = std::ptrdiff_t(of * double(row.size() - 1) + 0.5);
+    std::nth_element(row.begin(), row.begin() + k, row.end());
+    return row[size_t(k)];
+  };
+  Heights h = {torch ? 1.9 : kFitHeadM, torch ? 2.6 : 2.9, 4.5};
+  if (walls.size() >= kTellingLamps) {
+    h.low = std::max(share(walls, 0.2), 1.6);
+    h.high = std::max(share(walls, 0.8), h.low);
+  }
+  if (ceilings.size() >= kTellingLamps) h.top = std::max(share(ceilings, 0.8), 3.0);
+  return h;
+}
+
+// Whether one could stand on the floor under `p`: level, and nothing lies over it that burns or
+// drowns.
+bool a_floor_under(const Map& map, const Faces& f, const V3& p) {
+  const bake::Hit h = f.along(p, {0, -1, 0}, kFarM);
+  if (!h.hit() || f.normal[h.tri][1] < 0.7) return false;
+  const double y = p[1] - double(h.t) + 0.1;
+  const float foot[3] = {float(p[0] / kUnitM), float(p[2] / kUnitM), float(y / kUnitM)};
+  const Cell c = cell_at(map, foot);
+  return c != Cell::water && c != Cell::slime && c != Cell::lava;
+}
+
+// Where someone would have hung a lamp to light what `light` lights: on a ceiling no higher than
+// the map's own hang, whole for a metre round it; or on a wall over a floor he could stand on, at
+// the map's own height.
+bool likely_place(const Map& map, const Faces& f, const Heights& own, const V3& light, bool torch,
+                  Place* out) {
+  double cost = 0;
+  Place up;
+  if (!torch && ceiling_place(f, light, &up, &cost)) {
+    const V3 under = at(up.pos, up.normal, kStandM);
+    bool whole = over_floor(f, under) <= own.top + kStandM && a_floor_under(map, f, under);
+    for (int k = 0; k < 4 && whole; ++k) {
+      const V3 q = at(under, {k < 2 ? 2.0 * k - 1 : 0, 0, k < 2 ? 0 : 2.0 * k - 5}, 1);
+      whole = f.sees(under, q) && std::fabs(f.way_clear(q, {0, 1, 0}, 1) - kStandM) < kFlatM;
+    }
+    if (whole) {
+      *out = up;
+      return true;
+    }
+  }
+  const double lid = torch ? kUnderCeilingFireM : kUnderCeilingM;
+  double best = kFarM;
+  for (int k = 0; k < 8; ++k) {
+    const double turn = k * 0.78539816339744831;
+    const V3 way = {std::cos(turn), 0, std::sin(turn)};
+    const bake::Hit h = f.along(light, way, kLikelyAsideM);
+    if (!h.hit() || double(h.t) >= best) continue;
+    const V3& n = f.normal[h.tri];
+    if (std::fabs(n[1]) > 0.001 || dot(n, way) > -0.7) continue;
+    Place p;
+    p.ceiling = false;
+    p.normal = n;
+    p.pos = at(light, way, double(h.t));
+    const V3 front = at(p.pos, n, kFitOutM);
+    if (!a_floor_under(map, f, front)) continue;
+    const double high = over_floor(f, front), head = high + f.way_clear(front, {0, 1, 0}, kFarM);
+    const double hangs = std::min(std::clamp(high, own.low, own.high), head - lid);
+    if (hangs < std::min(own.low, kFitHeadM) - 0.01) continue;
+    p.pos[1] += hangs - high;
+    const double meant = p.pos[1];
+    if (!settle(f, light, &p) || std::fabs(p.pos[1] - meant) > kRingM + 0.01) continue;
+    *out = p;
+    best = double(h.t);
+  }
+  return best < kFarM;
+}
+
+// The light of `entity` taken out of the lights, its class kept behind `mark`.
+void take_out(Map* map, size_t entity, const char* mark) {
+  for (auto& [key, value] : map->entities[entity].pairs)
+    if (key == "classname") value.insert(0, mark);
+}
+
 // Whether `at` (engine m) stands within kFixtureM of a model set into the map (46): a chandelier, a
 // torch's holder or a lamp the mapper put there for the light, whatever its material says. Or of a
 // `corona` (47), the glare set round a flame or a lamp the map's own picture shows.
@@ -359,7 +480,9 @@ bool could_give(const double c[3], bool torch) {
 
 }  // namespace
 
-std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows, Fitting what) {
+std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows, Fitting what,
+                                   Hang hang) {
+  const bool likely = hang == Hang::likely;
   std::vector<LampFitting> out;
   const std::vector<LightEntity> lights = light_entities(*map);
   const std::vector<Box> own = own_lamps_47(*map);
@@ -371,7 +494,7 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
   const bool torch = what == Fitting::torch;
   // 38 and 46: lit by their faces, the entities between them many and faint.
   const bool faces_light = map->family == Family::v38 || map->family == Family::v46;
-  const double join = torch || faces_light ? kTorchJoinM : kFitJoinM;
+  const double join = torch || faces_light || likely ? kTorchJoinM : kFitJoinM;
   const double least = map->family == Family::v38   ? kFitLeast38
                        : map->family == Family::v46 ? kFitLeast46
                                                     : kFitLeast;
@@ -399,6 +522,8 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
       return o.flame && apart(from, v3(o.pos)) < join && faces.sees(from, v3(o.pos));
     });
   };
+  const Heights heights =
+      likely ? own_heights(*map, faces, lights, flames, own, glows, torch) : Heights{};
   for (const size_t i : bare) {
     const LightEntity& l = lights[i];
     const V3 from = v3(l.pos);
@@ -415,9 +540,14 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
     if (in == nullptr) {
       Place up, side;
       double up_cost = 0, side_cost = 0;
-      const bool has_up = !torch && ceiling_place(faces, from, &up, &up_cost);
-      const bool has_side = wall_place(faces, from, torch, &side, &side_cost);
-      if (!has_up && !has_side) continue;
+      const bool has_up = likely ? likely_place(*map, faces, heights, from, torch, &up)
+                                 : !torch && ceiling_place(faces, from, &up, &up_cost);
+      const bool has_side = !likely && wall_place(faces, from, torch, &side, &side_cost);
+      if (!has_up && !has_side) {
+        if (likely && sorted[i].kind == LightSource::fill && l.style < kSwitched)
+          take_out(map, l.entity, kOffLight);
+        continue;
+      }
       const Place& p = !has_side || (has_up && up_cost <= side_cost) ? up : side;
       const auto beside = [&](const LightEntity& o) {
         return o.flame && apart(p.pos, v3(o.pos)) < kTorchApartM;
@@ -450,6 +580,45 @@ std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
     pairs.emplace_back(kFittedKey, torch ? kFittedTorch : "1");
   }
   return out;
+}
+
+size_t soften_unseen(Map* map, std::span<const TextureGlow> glows) {
+  const std::vector<LightEntity> lights = light_entities(*map);
+  const std::vector<SourcedLight> sorted = sort_lights(*map, lights_at(lights), glows);
+  const std::vector<Box> own = own_lamps_47(*map);
+  size_t n = 0;
+  for (size_t i = 0; i < lights.size(); ++i) {
+    const LightEntity& l = lights[i];
+    if (sorted[i].kind != LightSource::fill || l.fitted || l.style >= kSwitched) continue;
+    const V3 p = v3(l.pos);
+    if (by_a_model(*map, p) ||
+        std::any_of(own.begin(), own.end(), [&](const Box& b) { return b.apart(p) < kOwnLampM; }))
+      continue;
+    take_out(map, l.entity, kSoftLight);
+    ++n;
+  }
+  return n;
+}
+
+Map lights_off(const Map& map) {
+  Map off;
+  off.family = map.family;
+  off.version = map.version;
+  bool any = false;
+  for (const Entity& e : map.entities) {
+    const bool out = e.get("classname").starts_with(kOffLight);
+    any = any || out;
+    off.entities.push_back(e);
+    for (auto& [key, value] : off.entities.back().pairs) {
+      if (key != "classname") continue;
+      if (out)
+        value.erase(0, std::string_view(kOffLight).size());
+      else if (value.starts_with("light"))
+        value.insert(0, kSoftLight);
+    }
+  }
+  if (!any) off.entities.clear();
+  return off;
 }
 
 }  // namespace ge::brush

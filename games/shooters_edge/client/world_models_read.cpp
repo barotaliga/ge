@@ -45,6 +45,7 @@
 #include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/hung_lamps.hpp"
 #include "shooters_edge/client/lent_figures.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
@@ -455,6 +456,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     if (load.vweps[i] == "-") m.vweps.dashes |= 1u << i;
     if (climbs) not_drawn("model", load.vweps[i], "a visible weapon's name leaves the game folder");
   }
+  // The game's own torch for the lights of a map of its family (hung_lamps.hpp), on every map.
+  const bool own_torch = load.lamps != nullptr && load.game_torch;
+  if (own_torch) names.emplace_back(kGameTorch);
   // A listed file the pack lacks is made from the game's own figure
   // (shooters_edge/classic/vweps.hpp), read once.
   std::optional<mo::Model> figure;
@@ -747,6 +751,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   if (load.lamps != nullptr) {  // the room's lamps, after every name's kind
     m.lamp_kinds = lamp_kinds(*load.lamps, morphs, lamp_pictures, m.kinds);
     m.brush_of.resize(m.kinds.size(), 0);
+    if (own_torch && m.kinds[names.size() - 1].is == ModelKind::Is::alias)
+      m.game_torch = uint32_t(names.size() - 1);
   }
   m.ahead = start_cache_skins(load.memo, std::move(cache_skins));
   const auto falls = [](const ModelKind& k) { return k.makeup.valid(); };
