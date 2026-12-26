@@ -43,6 +43,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   if (!s.load_file.empty() && !q2_load_begin(s, error)) return false;
   if (s.map != nullptr) q2_logged(s, gc::log_ends());
   ctf_begin(s);
+  ctf_things(s);
   q2_leave(s);  // the level left kept for a return within its unit, or the unit's forgotten
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
@@ -92,7 +93,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
         e.origin.x == -1504 && e.origin.y == 512 && e.origin.z == 72)
       e.origin.z = 64;
     if (s.opt.pack == gc::Q2Pack::ground_zero) e.classname = std::string(gz_classname(e.classname));
-    e.item = sq_item(e.classname, s.opt.pack);
+    e.item = sq_item(e.classname, s.things);
     if (e.item >= 0) e.team = b.get_any_case("team");
     inhibited.push_back(left_out(s, e.spawnflags) ? 1 : 0);
     e.gone = inhibited.back() != 0 || dm_left_out(s, e.item);
@@ -124,7 +125,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   }
   s.item_models.assign(size_t(kSqItemCount), 0);  // every item's, for those a player drops
   for (int i = 0; i < kSqItemCount; i++) {
-    if (!gc::q2_pack_has(s.opt.pack, kSqItems[i].pack)) continue;  // a pack's under it alone
+    if (!gc::q2_pack_has(s.things, kSqItems[i].pack)) continue;  // a pack's under it alone
     const std::string model = kSqItems[i].model;
     const auto found = std::find(s.models.begin(), s.models.end(), model);
     s.item_models[size_t(i)] = static_cast<int>(found - s.models.begin());
@@ -163,6 +164,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   });
   map_spawn(s);
   ctf_ready(s);
+  ctf_things_heard(s);
   monster_spawn(s);
   actor_spawn(s);  // an actor's own health (q2_actor.hpp)
   q2_count_lines(s, static_cast<int>(std::count(inhibited.begin(), inhibited.end(), 1)));

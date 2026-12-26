@@ -19,6 +19,7 @@
 #include <array>
 
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_hook.hpp"
 
 namespace shooters_edge::server {
 
@@ -422,7 +423,7 @@ std::string sq_obituary(const std::string& victim, const std::string& killer, bo
       words = "got too close to", tail = "'s proximity mine";
       break;
     case int(SqWeapon::grapple):
-      words = "was caught by", tail = "'s grapple";
+      words = gc::kQ2HookKills, tail = gc::kQ2HookKillsTail;
       break;
     case kSqByAmBomb:
       words = "was nuked by", tail = "'s antimatter bomb";

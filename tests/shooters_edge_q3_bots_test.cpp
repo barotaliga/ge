@@ -115,6 +115,21 @@ TEST(quake_iii_arenas_arsenal_reads_its_weapons_and_items) {
   CHECK(mega != nullptr && mega->kind == sb::ItemKind::mega);
   const sb::ItemRow* red = sb::item_row(a.tables->items, "item_armor_body", 0);
   CHECK(red != nullptr && red->kind == sb::ItemKind::armor3);
+  // The powers come in some time into a match, not at its start.
+  const sb::ItemRow* quad = sb::item_row(a.tables->items, "item_quad", 0);
+  CHECK(quad != nullptr && quad->late_s > 0 && quad->model[0] != 0);
+  CHECK(red->late_s == 0);
+}
+
+TEST(quake_iii_arenas_plasma_gun_and_shotgun_are_rated_by_what_they_do_there) {
+  const bt::BotArsenal& a = bt::q3_arsenal();
+  const auto score = [&](int32_t weapon, float dist) {
+    return sb::weapon_score(*bt::weapon_row(a, 1 << weapon), dist);
+  };
+  for (const float d : {150.f, 400.f, 550.f})
+    CHECK(score(gc::kQ3PlasmaGun, d) > score(gc::kQ3Machinegun, d));
+  CHECK(score(gc::kQ3Shotgun, 200) > score(gc::kQ3Machinegun, 200));
+  CHECK(score(gc::kQ3Shotgun, 900) < score(gc::kQ3Machinegun, 900));  // its pellets spread wide
 }
 
 TEST(quake_iii_arenas_entities_reach_the_pool_the_bots_read) {

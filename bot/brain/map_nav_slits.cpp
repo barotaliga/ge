@@ -3,9 +3,11 @@
 // (hangar2's two hatches in the floor of its fan room, 40 units wide, the only way on). The hole is
 // found by letting the player's box fall through it with the door gone; whoever stands at its rim
 // drops from the line down its middle (`NavGraph::slits`, taken by `slit_middle` in the pilot).
+// The same for a hole that lies open in the map's own floor (`floor_slits`), looked for only over
+// what the main part of the graph does not lead to.
 //
 // ge:summary The nav's drops through floor doors too narrow for a node, and the holes' middles
-// ge:keywords nav hatch slit narrow-hole floor-door slit_drops nav_slit drop trapdoor
+// ge:keywords nav floor_slits hatch slit narrow-hole floor-door slit_drops nav_slit drop trapdoor
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
@@ -15,6 +17,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <map>
+#include <utility>
 #include <vector>
 
 #include "bot/brain/map_nav_parts.hpp"
@@ -84,6 +88,96 @@ std::vector<NavExtraLink> slit_drops(NavGraph& g, const ge::shooter::MoveWorld& 
     out.push_back({static_cast<int32_t>(n), under, NavKind::drop,
                    off(o, in) / kWalk_ups + 0.3f + fall / 800});
     g.slits.push_back({static_cast<int32_t>(n), under, in});
+  }
+  return out;
+}
+
+namespace {
+
+// The open hole round `at` (a player's middle over it), felt for every 4 units in the square
+// `kFelt` round it: its box, or nothing when it is as wide as a grid step both ways (a node's own
+// drop finds that one) or no hole at all.
+struct Hole {
+  ge::shooter::Vec3f lo, hi;
+  bool narrow = false;
+};
+Hole hole_round(const ge::shooter::MoveWorld& w, ge::shooter::Vec3f at, float fall_min) {
+  constexpr int kStep = 4, kFelt = 32;
+  constexpr float kNarrow = 28;  // the middle has less than this to stand in, one way or the other
+  Hole h{at, at, false};
+  for (int i = -kFelt; i <= kFelt; i += kStep)
+    for (int j = -kFelt; j <= kFelt; j += kStep) {
+      const ge::shooter::Vec3f p{at.x + static_cast<float>(i), at.y + static_cast<float>(j), at.z};
+      const ge::shooter::HullTrace d = ge::shooter::player_trace(w, p, {p.x, p.y, p.z - fall_min});
+      if (d.startsolid || d.fraction < 1) continue;
+      h.lo = {std::min(h.lo.x, p.x), std::min(h.lo.y, p.y), at.z};
+      h.hi = {std::max(h.hi.x, p.x), std::max(h.hi.y, p.y), at.z};
+    }
+  h.narrow = std::min(h.hi.x - h.lo.x, h.hi.y - h.lo.y) < kNarrow;
+  return h;
+}
+
+}  // namespace
+
+std::vector<NavExtraLink> floor_slits(NavGraph& g, const ge::shooter::MoveWorld& w,
+                                      const std::vector<uint8_t>& main,
+                                      const std::vector<uint8_t>& harm) {
+  using ge::shooter::Vec3f;
+  constexpr float kFallMin = 64, kFallMax = 480;  // how far down the floor under it lies
+  constexpr float kRim = 40;                      // the hole's middle from who stands at its rim
+  constexpr float kLevel = 18;                    // a step
+  constexpr int kStep = 4, kAround = 24;          // felt for over each node under it, units
+  constexpr float kOver = 28;                     // a player's middle over his feet, and a little
+  std::map<std::pair<int32_t, int32_t>, std::vector<int32_t>> over;  // the main part's, by column
+  for (size_t n = 0; n < g.nodes.size() && n < main.size(); n++)
+    if (main[n] != 0 && !g.nodes[n].swim && (n >= harm.size() || harm[n] == 0))
+      over[{g.nodes[n].col, g.nodes[n].row}].push_back(static_cast<int32_t>(n));
+  std::vector<NavExtraLink> out;
+  std::vector<Vec3f> found;  // the holes had, by their middles
+  // The hole over node `u` that who stands on node `n` steps to: its middle in `at`.
+  const auto hole_over = [&](Vec3f u, Vec3f n, Vec3f& at) {
+    for (int i = -kAround; i <= kAround; i += kStep)
+      for (int j = -kAround; j <= kAround; j += kStep) {
+        const Vec3f p{u.x + static_cast<float>(i), u.y + static_cast<float>(j), n.z};
+        const float dx = p.x - n.x, dy = p.y - n.y;
+        if (dx * dx + dy * dy > kRim * kRim) continue;
+        const ge::shooter::HullTrace go = ge::shooter::player_trace(w, n, p);
+        if (go.startsolid || go.fraction < 1) continue;
+        const ge::shooter::HullTrace down =
+            ge::shooter::player_trace(w, p, {p.x, p.y, u.z - kLevel});
+        if (down.startsolid || std::fabs(down.endpos.z - u.z) > kLevel) continue;
+        at = p;
+        return true;
+      }
+    return false;
+  };
+  for (size_t k = 0; k < g.nodes.size() && k < main.size(); k++) {
+    const NavNode under = g.nodes[k];
+    if (main[k] != 0 || under.swim || (k < harm.size() && harm[k] != 0)) continue;
+    const bool had = std::any_of(found.begin(), found.end(), [&](Vec3f f) {
+      return std::fabs(f.x - under.origin.x) < 2 * kRim &&
+             std::fabs(f.y - under.origin.y) < 2 * kRim;
+    });
+    for (int32_t c = under.col - 1; c <= under.col + 1 && !had; c++)
+      for (int32_t r = under.row - 1; r <= under.row + 1; r++) {
+        const auto col = over.find({c, r});
+        if (col == over.end()) continue;
+        for (const int32_t n : col->second) {
+          const Vec3f o = g.nodes[static_cast<size_t>(n)].origin;
+          const float fall = o.z - under.origin.z;
+          Vec3f at;
+          if (fall < kFallMin || fall > kFallMax || !hole_over(under.origin, o, at)) continue;
+          const Hole h = hole_round(w, at, kFallMin);
+          if (!h.narrow) continue;
+          const std::vector<NavExtraLink> drops =
+              slit_drops(g, w, {h.lo.x, h.lo.y, o.z - kOver}, {h.hi.x, h.hi.y, o.z - kOver}, harm);
+          if (drops.empty()) continue;
+          out.insert(out.end(), drops.begin(), drops.end());
+          found.push_back(at);
+          c = under.col + 1, r = under.row + 1;  // one hole a node
+          break;
+        }
+      }
   }
   return out;
 }

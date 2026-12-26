@@ -9,15 +9,18 @@
 #include "shooters_edge/q2/server/q2_ctf.hpp"
 
 #include <algorithm>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "core/prng.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_grapple.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 #include "shooters_edge/q2/server/q2_spectate.hpp"
+#include "shooters_edge/q2/server/q2_techs.hpp"
 
 namespace shooters_edge::server {
 
@@ -108,6 +111,25 @@ void ctf_begin(Q2Server& s) {
 }
 
 bool ctf_on(const Q2Server& s) { return s.ctf.on; }
+
+void ctf_things(Q2Server& s) {
+  const auto asked = [&s](const char* setting) { return s.cvars.find(setting)->value == "q2"; };
+  const gc::Q2Pack pack = s.opt.pack;
+  const bool here = pack == gc::Q2Pack::base || pack == gc::Q2Pack::ctf;  // a mission pack has none
+  s.hooks = here && (pack == gc::Q2Pack::ctf || asked("sv_grapple"));
+  s.techs = here && (s.ctf.on || asked("sv_techs"));
+  s.things = s.hooks || s.techs ? gc::Q2Pack::ctf : pack;
+}
+
+void ctf_things_heard(Q2Server& s) {
+  const auto list = [&s](std::span<const char* const> samples) {
+    for (const char* name : samples)
+      if (std::find(s.sounds.begin(), s.sounds.end(), name) == s.sounds.end())
+        s.sounds.emplace_back(name);
+  };
+  if (s.techs) list(tech_sounds());
+  if (s.hooks) list(grapple_sounds());
+}
 
 CtfSide ctf_side(const Q2Server& s, int slot) {
   if (!s.ctf.on || slot < 0 || slot >= sh::kMaxClients || !s.clients[slot].active)

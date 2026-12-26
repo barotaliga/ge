@@ -44,6 +44,7 @@
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_shots.hpp"
 #include "shooters_edge/q3/server/q3_antilag.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 #include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_shot_internal.hpp"
@@ -534,6 +535,7 @@ void q3_fire_weapon(Q3Game& g, Q3Ent& e) {
   const int32_t weapon = e.s.weapon;
   const gc::Q3Arm& arm = gc::q3_arm(weapon);
   const Q3LagScope lag(g, e);
+  q3_tech_fired(g, e);
   Shot shot = take_aim(g, e);
   const profiles::WeaponRow* worn =
       g.set.wear != nullptr && weapon >= 0 && weapon < gc::kQ3WeaponCount ? g.set.wear->arm[weapon]
@@ -580,6 +582,7 @@ Q3Ent& q3_launch_missile(Q3Game& g, Q3Ent& owner, int32_t weapon, sh::Vec3f star
 void q3_weapon_hook_free(Q3Game& g, Q3Ent& hook) {
   Q3Client& owner = g.clients[hook.parent];
   owner.ps.move_flags &= ~gc::kQ3MfGrapplePull;
+  owner.ps.stats[gc::kQ3StatHookSpeed] = 0;
   owner.hook = -1;
   q3_free(g, hook);
 }

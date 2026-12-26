@@ -11,6 +11,7 @@
 
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
 
 namespace shooters_edge::client {
@@ -56,6 +57,7 @@ Effect effect_of(const DemoEffect& d) {
     case DemoEffectKind::named_trail:
       e.kind = EffectKind::named_trail;
       e.name = d.name;
+      if (e.name == kHookCable) e.way = d.way;  // the hand off its holder
       break;
     case DemoEffectKind::burst:
       e.kind = EffectKind::burst;

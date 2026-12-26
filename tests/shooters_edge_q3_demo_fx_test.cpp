@@ -16,6 +16,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
@@ -73,6 +74,30 @@ TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_balls_leave_only_a_
   CHECK(fx.missiles[0].origin.x == 70.0f);
 }
 
+TEST(another_games_hook_is_told_as_the_shared_cable_from_its_owner_while_it_flies) {
+  cl::Q3Scene scene;
+  scene.time_ms = 1000;
+  scene.figures.push_back({.entity = 2, .client = 2, .origin = {0, 0, 24}});
+  scene.shots.push_back(
+      {.weapon = gc::kQ3GrapplingHook, .owner = 2, .origin = {400, 0, 50}, .model = 7});
+  cl::q3_scene_lines(scene);
+  CHECK(scene.lines.size() == 1u);
+  CHECK(scene.lines[0].cable);
+  cl::DemoFx fx;
+  cl::q3_scene_fx(scene, fx);
+  const auto told = std::ranges::find(fx.effects, cl::kHookCable, &cl::Effect::name);
+  CHECK(told != fx.effects.end());
+  if (told == fx.effects.end()) return;
+  CHECK(told->kind == cl::EffectKind::named_trail);  // what the shared loop takes a cable as
+  CHECK(told->entity == 3);
+  CHECK(told->end.x == 400.0f);
+  // The game's own hook in flight has no line yet, and never this one.
+  scene.lines.clear();
+  scene.shots[0].model = 0;
+  cl::q3_scene_lines(scene);
+  CHECK(scene.lines.empty());
+}
+
 TEST(our_saw_bites_every_tenth_of_a_second_it_is_held_and_our_bomb_burns_its_fuse) {
   cl::Q3Scene scene;
   scene.wear = shooters_edge::server::q3_wear("se");
@@ -113,6 +138,25 @@ TEST(our_saw_bites_every_tenth_of_a_second_it_is_held_and_our_bomb_burns_its_fus
   scene.time_ms = 1500;
   cl::q3_scene_fx(scene, fx);
   CHECK(bites() == 2 && !fx.missiles.back().fuse);
+}
+
+TEST(a_burning_body_throws_its_flames_ten_times_a_second_until_it_is_dead) {
+  cl::Q3Scene scene;
+  cl::Q3SceneFigure fig;
+  fig.entity = fig.client = 3;
+  fig.marks = gc::kQ3EfAlight;
+  scene.figures = {fig};
+  cl::DemoFx fx;
+  const auto flames = [&] {
+    return std::ranges::count_if(fx.effects,
+                                 [](const cl::Effect& e) { return e.name == "ge_burning"; });
+  };
+  for (scene.time_ms = 1000; scene.time_ms < 1500; scene.time_ms += 25) cl::q3_scene_fx(scene, fx);
+  CHECK_MSG(flames() == 5, std::to_string(flames()));
+  scene.figures[0].pose.dead = true;
+  scene.time_ms = 2000;
+  cl::q3_scene_fx(scene, fx);
+  CHECK_MSG(flames() == 5, std::to_string(flames()));
 }
 
 TEST(a_blast_is_taken_once_however_many_frames_show_it_and_again_after_a_seek_back) {

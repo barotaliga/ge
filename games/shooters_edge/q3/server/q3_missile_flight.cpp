@@ -22,6 +22,7 @@
 #include <cstdint>
 
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
@@ -172,6 +173,7 @@ void land_hook(Q3Game& g, Q3Ent& hook, const gc::Q3Trace& hit, const Q3Ent& othe
   gc::Q3PlayerState& pulled = g.clients[hook.parent].ps;
   pulled.move_flags |= gc::kQ3MfGrapplePull;
   gc::q3_put(pulled.grapple_point, at);
+  q3_hook_bit(g, hook);
   for (Q3Ent* stays : {&hook, &puff}) q3_link(g.space, *stays);
 }
 
@@ -199,7 +201,10 @@ void strike(Q3Game& g, Q3Ent& m, gc::Q3Trace hit) {
                .hits = set_of(m),
                .knock = m.knock});
   }
-  if (m.s.weapon == gc::kQ3GrapplingHook) return land_hook(g, m, hit, other);
+  if (m.s.weapon == gc::kQ3GrapplingHook) {
+    if (q3_hook_met(g, m, other.take_damage)) return;
+    return land_hook(g, m, hit, other);
+  }
   if (m.s.weapon == gc::kQ3ProxLauncher) return q3_mine_land(g, m, hit, other);
 
   const int32_t facing = q3_dir_byte(hit.normal);
@@ -236,6 +241,7 @@ void q3_run_missile(Q3Game& g, Q3Ent& m) {
   q3_link(g.space, m);
   if (hit.fraction != 1) {
     if (!takes_mark(hit)) {
+      if (q3_hook_met(g, m, true)) return;  // the sky takes a thrown hook
       // Swallowed: a hook's owner may throw another.
       if (Q3Client* owner = q3_player(g, m.parent); owner && owner->hook == m.s.number)
         owner->hook = -1;

@@ -38,5 +38,7 @@ const ge::classic::LentArm* q3_lent_arm(const Q3Wear* wear, int weapon);
 void q3_lent_turn(Q3Game& g, Q3Ent& e);
 // A game frame: the fire flies on.
 void q3_lent_frame(Q3Game& g);
+// Player `e`'s body shown burning until `ms` from now (`kQ3EfAlight`): the look alone, no harm.
+void q3_set_alight(Q3Game& g, Q3Ent& e, int32_t ms);
 
 }  // namespace shooters_edge::server

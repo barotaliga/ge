@@ -281,6 +281,7 @@ void StartFrame(A& q) {
     return;
   }
   clock_frame(q);
+  flag_world_frame(q);
   if ((q.g(g_timelimit) != 0) & (q.time() >= q.g(g_timelimit) * 60)) {
     end_match(q, q.s(s_timelimit_hit));
     return;

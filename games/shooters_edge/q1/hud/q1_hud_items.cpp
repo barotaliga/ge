@@ -84,7 +84,6 @@ void armagon_bar(const Status& s, const PackArt& art, const Hud& hud, ItemsBar& 
   b.items = {bar_cell(&art.armagon_item[0], has_bit(w, 24)),
              bar_cell(&art.armagon_item[1], has_bit(w, 25))};
   b.keys_on_bar = true;
-  b.runes = static_cast<uint8_t>(w >> 28 & 15u);
 }
 
 void eternity_bar(const Status& s, const PackArt& art, const HudArt& base, ItemsBar& b) {
@@ -146,12 +145,15 @@ ItemsBarFill filled_from(PackArt pictures) {
   auto art = std::make_shared<const PackArt>(std::move(pictures));
   return [art](const Status& s, const HudArt& base, const Hud& hud, ItemsBar& b) {
     if (art->pack == Pack::armagon) armagon_bar(s, *art, hud, b);
-    if (art->pack == Pack::eternity) eternity_bar(s, *art, base, b);
+    if (art->pack == Pack::eternity) {
+      eternity_bar(s, *art, base, b);  // whose own things lie in the runes' bits
+      return;
+    }
+    b.runes = static_cast<uint8_t>(b.runes | (s.items >> 28 & 15u));
     // The ammunition icon off the word's ammunition bits (8-11, shells first) as the program sets
     // them, a pack's own weapon in hand included.
-    if (art->pack != Pack::eternity)
-      for (size_t k = 0; k < kAmmoKinds && b.ammo == nullptr; ++k)
-        if (has_bit(s.items, 8 + static_cast<int>(k))) b.ammo = &base.ammo[k];
+    for (size_t k = 0; k < kAmmoKinds && b.ammo == nullptr; ++k)
+      if (has_bit(s.items, 8 + static_cast<int>(k))) b.ammo = &base.ammo[k];
   };
 }
 

@@ -68,7 +68,7 @@ void hold(Q2Server& s, int slot) {
 void throw_token(Q2Server& s, int slot) {
   s.tag_holder = -1;
   s.tag_kills = 0;
-  const int token = sq_item("dm_tag_token", s.opt.pack);
+  const int token = sq_item("dm_tag_token", s.things);
   Q2Drop* d = token >= 0 ? fight_toss(s, slot, token) : nullptr;
   if (d == nullptr) return;
   d->owner = -1;
@@ -210,7 +210,7 @@ bool gz_tag_holder(const Q2Server& s, int slot) { return gz_tag_on(s) && s.tag_h
 
 void gz_tag_frame(Q2Server& s) {
   if (!gz_tag_on(s) || s.tag_move_at <= 0 || s.level_time + 0.001 < s.tag_move_at) return;
-  const int token = sq_item("dm_tag_token", s.opt.pack);
+  const int token = sq_item("dm_tag_token", s.things);
   Q2Drop* d = nullptr;
   for (Q2Drop& k : s.drops)
     if (k.live && k.item == token) d = &k;
@@ -257,10 +257,10 @@ bool gz_random_respawn(Q2Server& s, Q2Entity& e) {
   const auto by_odds = [&](std::initializer_list<std::pair<const char*, double>> odds) {
     double roll = ge::core::next(s.rng);
     for (const auto& [name, p] : odds) {
-      if (roll < p) return sq_item(name, s.opt.pack);
+      if (roll < p) return sq_item(name, s.things);
       roll -= p;
     }
-    return sq_item(odds.begin()->first, s.opt.pack);
+    return sq_item(odds.begin()->first, s.things);
   };
   int to = -1;
   if (it.kind == SqKind::health || cn == "item_adrenaline") {
@@ -277,7 +277,7 @@ bool gz_random_respawn(Q2Server& s, Q2Entity& e) {
     for (int i = 0; i < kSqItemCount; i++) {
       const SqItem& o = kSqItems[i];
       const std::string_view on = o.classname;
-      if (o.kind != it.kind || !gc::q2_pack_has(s.opt.pack, o.pack)) continue;
+      if (o.kind != it.kind || !gc::q2_pack_has(s.things, o.pack)) continue;
       if (on == "weapon_disintegrator" || on == "ammo_disruptor" || on == "dm_tag_token" ||
           on == "item_bandolier" || on == "item_pack" || on == "item_ancient_head" ||
           on == "item_adrenaline")

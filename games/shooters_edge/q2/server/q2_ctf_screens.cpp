@@ -49,10 +49,10 @@ enum Slot : uint8_t {
 };
 
 // The pictures, by `Q2Ctf::pictures`. A side's three flag pictures stand in `CtfFlagAt`'s order.
-constexpr const char* kPictures[kCtfPictures] = {
-    "i_ctf1", "i_ctf1d", "i_ctf1t", "i_ctf2", "i_ctf2d", "i_ctf2t", "i_ctfj", "ctfsb1",
-    "ctfsb2", "sbfctf1", "sbfctf2", "tech1",  "tech2",   "tech3",   "tech4"};
-enum Picture : uint8_t { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9, kTechs = 11 };
+constexpr const char* kPictures[kCtfPictures] = {"i_ctf1",  "i_ctf1d", "i_ctf1t", "i_ctf2",
+                                                 "i_ctf2d", "i_ctf2t", "i_ctfj",  "ctfsb1",
+                                                 "ctfsb2",  "sbfctf1", "sbfctf2"};
+enum Picture : uint8_t { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9 };
 
 constexpr double kBlinks_s = 5;    // the scorers' flag, after a capture
 constexpr int kLooksEvery = 3;     // frames between looks for a name
@@ -137,9 +137,10 @@ constexpr int kChoiceCount = static_cast<int>(std::size(kChoices));
 
 }  // namespace
 
+const char* tech_bar_program() { return "if 26 yb -129 xr -26 pic 26 endif "; }
+
 std::string ctf_bar_program() {
-  return "xr -50 yt 2 num 3 14 "
-         "if 26 yb -129 xr -26 pic 26 endif "
+  return std::string("xr -50 yt 2 num 3 14 ") + tech_bar_program() +
          "yb -102 if 17 xr -26 pic 17 endif xr -62 num 2 18 "
          "if 22 yb -104 xr -28 pic 22 endif "
          "yb -75 if 19 xr -26 pic 19 endif xr -62 num 2 20 "
@@ -165,6 +166,8 @@ void ctf_bar_start(Q2Server& s) {
 }
 
 void ctf_stats(const Q2Server& s, int slot, int16_t* stats) {
+  if (const int tech = tech_item_of(s, slot); tech >= 0)
+    stats[kTech] = s.item_images[size_t(sq_item_number(tech, s.things))];
   if (!s.ctf.on) return;
   const auto& pics = s.ctf.pictures;
   const Q2CtfSeat& me = s.players[slot].ctf;
@@ -183,8 +186,6 @@ void ctf_stats(const Q2Server& s, int slot, int16_t* stats) {
   }
   if (me.carries != CtfSide::none && lit(s))
     stats[kCarried] = pics[size_t(kFlags) + 3 * ctf_index(me.carries)];
-  if (const Q2Tech tech = tech_of(s, slot); tech != Q2Tech::none)
-    stats[kTech] = pics[size_t(kTechs) + size_t(tech) - 1];
   stats[kRedCrowd] = crowded(s, CtfSide::red) ? 1 : 0;
   stats[kBlueCrowd] = crowded(s, CtfSide::blue) ? 1 : 0;
   if (me.names && me.looked_at >= 0 && s.clients[me.looked_at].active) {

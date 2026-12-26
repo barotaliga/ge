@@ -277,13 +277,13 @@ struct Shown {
   std::string name, icon;
 };
 Shown shown(const Q2Server& s, int n) {
-  const Numbered& r = *row_of(n, s.opt.pack);
+  const Numbered& r = *row_of(n, s.things);
   Shown out{r.name, r.icon};
   const std::string_view cn = r.classname;
   const auto place = [&](SqArsenal arsenal) {  // the arsenal's weapon in the item's place
     const int first = sq_arsenal_first(arsenal);
     for (int w = first; w < first + sq_arsenal_size(arsenal); w++)
-      if (sq_weapon_number(w, s.opt.pack) == n) return w;
+      if (sq_weapon_number(w, s.things) == n) return w;
     return -1;
   };
   if (s.worn_ours) {
@@ -300,7 +300,7 @@ Shown shown(const Q2Server& s, int n) {
     int skin = 0;
     if (const int w = s.worn_arms != SqArsenal::own ? place(s.worn_arms) : -1; w >= 0)
       model = kSqWeapons[w].view_model;
-    else if (const int item = sq_item(cn, s.opt.pack); item >= 0)
+    else if (const int item = sq_item(cn, s.things); item >= 0)
       model = worn_model(s, item, skin);
     if (model.empty() || (s.looks.empty() && s.worn_arms == SqArsenal::own)) return out;
     label = profiles::thing_label(model, skin, lent);
@@ -403,13 +403,14 @@ std::string sq_bar_program(bool match) {
 void bar_start(Q2Server& s) {
   RulesWorld& w = s.world;
   w.status_bar = ctf_on(s) ? std::string(kBottom) + kHelp + kTimerMatch + ctf_bar_program()
-                           : sq_bar_program(s.cvars.find("deathmatch")->on());
+                           : sq_bar_program(s.cvars.find("deathmatch")->on()) +
+                                 (s.techs ? tech_bar_program() : "");
   w.images.assign(1, std::string());
   const auto add = [&](std::string_view name) {
     if (name.empty() || std::find(w.images.begin(), w.images.end(), name) != w.images.end()) return;
     w.images.emplace_back(name);
   };
-  const auto list = numbered(s.opt.pack);
+  const auto list = numbered(s.things);
   add("i_health");
   w.item_names.assign(list.size(), std::string());
   s.item_images.assign(list.size(), int16_t{0});
@@ -431,7 +432,7 @@ void bar_rows(Q2Server& s) {
   if (w.images.empty()) return;
   const bool flash_on = (s.frame_number & 8) != 0;
   const bool match = s.cvars.find("deathmatch")->on();
-  const gc::Q2Pack pack = s.opt.pack;
+  const gc::Q2Pack pack = s.things;
   for (int i = 0; i < sh::kMaxClients; i++) {
     if (!s.clients[i].active) continue;
     const Q2Player& p = s.players[i];

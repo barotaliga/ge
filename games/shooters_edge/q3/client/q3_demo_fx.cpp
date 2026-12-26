@@ -5,6 +5,7 @@
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_demo_fx_test.cpp
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -103,6 +104,24 @@ int32_t weapon_at(const Q3Scene& scene, const Vec3f& muzzle) {
     if (const float off = ge::shooter::length(fig.origin - muzzle); off < nearest)
       held = fig.weapon, nearest = off;
   return held;
+}
+
+// Flames off each burning body (`kQ3EfAlight`), told ten times a second as the other games' rules
+// tell theirs.
+void bodies_alight(const Q3Scene& scene, DemoFx& fx) {
+  constexpr int32_t kResendMs = 100;
+  constexpr float kMiddle = 4;  // units: a standing body's middle over its origin
+  for (const Q3SceneFigure& fig : scene.figures) {
+    if ((fig.marks & gc::kQ3EfAlight) == 0 || fig.pose.dead) continue;
+    int32_t& sent = fx.game_alight[fig.entity];
+    if (scene.time_ms >= sent && scene.time_ms - sent < kResendMs) continue;
+    sent = scene.time_ms;
+    Effect flames;
+    flames.kind = EffectKind::named;
+    flames.name = "ge_burning";
+    flames.at = fig.origin + Vec3f{0, 0, kMiddle};
+    fx.effects.push_back(flames);
+  }
 }
 
 // Whether the bolt `shot` is the blaster's, whose bolts alone leave specks behind them (the
@@ -303,6 +322,19 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     }
     fx.missiles.push_back(m);
   }
+  // Quake II's grapple (classic remix): its cable, told anew each frame.
+  for (const Q3SceneLine& line : scene.lines) {
+    if (!line.cable) continue;
+    Effect cable;
+    cable.kind = EffectKind::named_trail;
+    cable.name = kHookCable;
+    cable.entity = line.owner + 1;
+    cable.at = line.from;
+    cable.end = line.to;
+    for (const Q3SceneFigure& fig : scene.figures)
+      if (fig.client == line.owner) cable.way = line.from - fig.origin;
+    fx.effects.push_back(cable);
+  }
   if (fx.game_bolts.size() > 256) fx.game_bolts.clear();
   // Each missile's stretch since it was last seen (none the frame it is first seen, or when the
   // clock ran back): its bubbles where that was under water.
@@ -435,6 +467,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
   }
   if (fx.game_beams.size() > 256) fx.game_beams.clear();
   saws_held(scene, fx);
+  bodies_alight(scene, fx);
   // Each shot of a gun that throws cases, once: a flash at the gun's point along the view.
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.fired_ms != 0 || q3_flash_case(fig.weapon, false) == nullptr) continue;

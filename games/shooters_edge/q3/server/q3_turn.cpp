@@ -36,6 +36,7 @@
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 #include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -227,6 +228,7 @@ void settle(Turn& t) {
 
 void fall(Turn& t, int32_t damage) {
   if (t.e.s.type != gc::kQ3KindPlayer || (t.g.set.dm_flags & kQ3DfNoFalling)) return;
+  if (q3_hook_softens(t.g, t.e)) return;
   t.e.pain_debounce_time = t.g.level.time + kQuietPainMs;  // the fall's own sound, not a pain's
   q3_damage(t.g, t.e, {.damage = damage, .means = gc::kQ3MeansFalling});
 }
@@ -292,7 +294,8 @@ void run(Turn& t) {
   gc::Q3PlayerState& ps = c.ps;
   const int32_t held = t.cmd.buttons;
   // Letting go of attack lets the grapple go.
-  if (ps.weapon == gc::kQ3GrapplingHook && c.hook >= 0 && !(held & gc::kQ3ButtonAttack))
+  if (ps.weapon == gc::kQ3GrapplingHook && c.hook >= 0 && !g.ents[c.hook].lent_hook &&
+      !(held & gc::kQ3ButtonAttack))
     q3_weapon_hook_free(g, g.ents[c.hook]);
 
   const int32_t events_before = ps.event_sequence;
@@ -344,6 +347,7 @@ void run(Turn& t) {
   act_on_events(t, events_before);
   q3_fire_charged(g, e);
   q3_lent_turn(g, e);
+  q3_tech_turn(g, e);
   q3_link(g.space, e);
   if (!c.noclip) q3_touch_triggers(g, e);
   e.r.origin = gc::q3_vec(ps.origin);
@@ -554,6 +558,9 @@ void q3_client_end_frame(Q3Game& g, Q3Ent& e) {
   const bool silent = now - c.last_cmd_time > kSilentMs;
   e.s.flags = silent ? e.s.flags | gc::kQ3EfConnection : e.s.flags & ~gc::kQ3EfConnection;
   c.ps.stats[gc::kQ3StatHealth] = e.health;
+  const bool alight = now < c.alight_until && e.health > 0;
+  c.ps.entity_flags =
+      alight ? c.ps.entity_flags | gc::kQ3EfAlight : c.ps.entity_flags & ~gc::kQ3EfAlight;
   const bool frying = e.water_level && (e.water_type & kGoo);
   c.ps.loop_sound = frying ? g.level.sound_fry : 0;
   if (c.ps.entity_flags & gc::kQ3EfTicking)  // a mine stuck on him

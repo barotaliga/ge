@@ -57,6 +57,16 @@ bool harm_at(const Server& sv, const NavGraph* g, Vec3f origin) {
          (g != nullptr && (nav_hurt_at(*g, origin) || nav_harm_floor(*g, origin)));
 }
 
+// Whether a fall from `at` ends in a killing trigger far under it, with no floor on the way (the
+// void round q3dm17's platforms, its trigger 1,750 units down).
+bool falls_to_hurt(const Server& sv, const NavGraph* g, Vec3f at, int me) {
+  if (g == nullptr || g->hurt_boxes.empty()) return false;
+  constexpr float kVoid = 8192;
+  const HullTrace down = trace_move(sv, at, kPlayerMins, kPlayerMaxs, {at.x, at.y, at.z - kVoid},
+                                    kTraceNoMonsters, me);
+  return !down.startsolid && nav_hurt_under(*g, at, down.endpos.z);
+}
+
 // Whether a fall from `from` to rest at `rest` is one into a hole (`NavGraph::hole`), a known
 // pit's near: any other gap in what the walk knows is no pit (mine4's button beside one).
 bool hole_at(const Server& sv, const NavGraph& g, Vec3f from, Vec3f rest) {
@@ -214,8 +224,8 @@ Crossing crack_crossing(const Server& sv, const NavGraph& g, int me, Vec3f at, V
 bool over_harm(const Server& sv, Vec3f from, Vec3f to, int me, const NavGraph* g) {
   const HullTrace go = trace_move(sv, from, kPlayerMins, kPlayerMaxs, to, kTraceNoMonsters, me);
   if (go.startsolid) return false;
-  Vec3f rest;  // no floor near: not a pit this guard knows
-  if (!comes_down(sv, go.endpos, me, rest)) return false;
+  Vec3f rest;  // no floor near: not a pit this guard knows, but for a map's void with its trigger
+  if (!comes_down(sv, go.endpos, me, rest)) return falls_to_hurt(sv, g, go.endpos, me);
   return harm_at(sv, g, rest) || (g != nullptr && hole_at(sv, *g, from, rest));
 }
 
@@ -272,7 +282,7 @@ bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground
       flew = true;
     }
   }
-  return false;
+  return flew && falls_to_hurt(sv, g, p, me);
 }
 
 BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,

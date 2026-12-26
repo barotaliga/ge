@@ -23,20 +23,11 @@ namespace rules = detail::q2_server;
 namespace {
 
 constexpr int kNoTechs = 524288;  // dmflags
-constexpr double kFirst_s = 2;    // into the level they come
-constexpr double kLies_s = 60;    // on the floor before it tries another place
-constexpr double kTellEvery_s = 2;
-constexpr double kHeardEvery_s = 1;
-constexpr double kDoseEvery_s = 0.5;  // a dose of health, and one of armour, each takes this long
-constexpr int kDose = 5, kHealsTo = 150;
-constexpr float kHop = 300;  // units a second up, as it is thrown
-constexpr float kDrift = 100;
-constexpr float kAbove = 16;  // units over the start it is thrown from
 
-constexpr const char* kSounds[] = {"ctf/tech1.wav", "ctf/tech2.wav", "ctf/tech3.wav",
-                                   "ctf/tech4.wav", "ctf/tech2x.wav"};
-constexpr const char* kAmplifiedQuad = kSounds[kQ2Techs];
-constexpr const char* sound_of(Q2Tech tech) { return kSounds[int(tech) - 1]; }
+constexpr const char* kSounds[] = {gc::kQ2TechRows[0].sound, gc::kQ2TechRows[1].sound,
+                                   gc::kQ2TechRows[2].sound, gc::kQ2TechRows[3].sound,
+                                   gc::kQ2TechAmplifiedQuad};
+constexpr const char* sound_of(Q2Tech tech) { return gc::q2_tech_row(tech).sound; }
 
 int item_of(Q2Tech tech) {
   for (int i = 0; i < kSqItemCount; i++)
@@ -63,50 +54,51 @@ void place(Q2Server& s, int item) {
   if (starts.empty()) return;
   const Q2Entity& from = *starts[ge::core::pick_index(s.rng, starts.size())];
   const float yaw = static_cast<float>(ge::core::int_in(s.rng, 0, 359));
-  Q2Drop* d = fight_drop_at(s, from.origin + sh::Vec3f{0, 0, kAbove}, kSqItems[item].classname);
+  Q2Drop* d =
+      fight_drop_at(s, from.origin + sh::Vec3f{0, 0, gc::kQ2TechAbove}, kSqItems[item].classname);
   if (d == nullptr) return;  // every row for things thrown is in use: the next frame's
-  d->velocity = sh::angle_vectors({0, yaw, 0}).forward * kDrift;
-  d->velocity.z = kHop;
-  d->dies_at = s.level_time + kLies_s;
+  d->velocity = sh::angle_vectors({0, yaw, 0}).forward * gc::kQ2TechDrift;
+  d->velocity.z = gc::kQ2TechHop;
+  d->dies_at = s.level_time + gc::kQ2TechLies_s;
 }
 
 void hear(Q2Server& s, int slot, const char* sample) {
   Q2TechSeat& seat = s.players[slot].tech;
-  if (s.level_time < seat.heard_at + kHeardEvery_s) return;
+  if (s.level_time < seat.heard_at + gc::kQ2TechHeardEvery_s) return;
   seat.heard_at = s.level_time;
   fight_item_sound(s, slot, sample);
 }
 
 void dose(Q2Server& s, int slot) {
   Q2Player& p = s.players[slot];
-  if (s.level_time + 0.001 < p.tech.heals_at) return;
-  double busy = 0;
-  if (p.health < float(kHealsTo)) {
-    p.health = std::min(p.health + float(kDose), float(kHealsTo));
-    busy += kDoseEvery_s;
-  }
-  int& armour = p.body.armour_count;
-  if (p.body.armour != SqArmour::none && armour > 0 && armour < kHealsTo) {
-    armour = std::min(armour + kDose, kHealsTo);
-    busy += kDoseEvery_s;
-  }
-  if (busy <= 0) return;
-  p.tech.heals_at = s.level_time + busy;
-  hear(s, slot, sound_of(Q2Tech::autodoc));
+  int none = 0;
+  int& armour = p.body.armour != SqArmour::none ? p.body.armour_count : none;
+  if (gc::q2_tech_dose(p.health, armour, p.tech.heals_at, s.level_time))
+    hear(s, slot, sound_of(Q2Tech::autodoc));
 }
+
+// The server as the set's keeper (q2_techs_whole).
+struct Keeper {
+  Q2Server& s;
+  bool tech_about(Q2Tech t) const {
+    const int item = item_of(t);
+    return held_by_anyone(s, item) || lies_somewhere(s, item);
+  }
+  void tech_place(Q2Tech t) { place(s, item_of(t)); }
+};
 
 }  // namespace
 
 std::span<const char* const> tech_sounds() { return kSounds; }
 
-bool techs_on(const Q2Server& s) { return ctf_on(s) && !fight_anyflag(s, kNoTechs); }
+bool techs_on(const Q2Server& s) { return s.techs && !fight_anyflag(s, kNoTechs); }
 
 bool tech_item(int item) {
   return item >= 0 && item < kSqItemCount && kSqItems[item].kind == SqKind::tech;
 }
 
 int tech_item_of(const Q2Server& s, int slot) {
-  if (slot < 0 || slot >= sh::kMaxClients || !ctf_on(s)) return -1;
+  if (slot < 0 || slot >= sh::kMaxClients || !s.techs) return -1;
   const SqBody& b = s.players[slot].body;
   for (int i = 0; i < kSqItemCount; i++)
     if (b.counts[i] > 0 && tech_item(i)) return i;
@@ -119,11 +111,8 @@ Q2Tech tech_of(const Q2Server& s, int slot) {
 }
 
 void techs_frame(Q2Server& s) {
-  if (!ctf_on(s)) return;
-  for (int t = 1; t <= kQ2Techs && techs_on(s) && s.level_time >= kFirst_s; t++) {
-    const int item = item_of(static_cast<Q2Tech>(t));
-    if (!held_by_anyone(s, item) && !lies_somewhere(s, item)) place(s, item);
-  }
+  if (!s.techs) return;
+  if (Keeper k{s}; techs_on(s)) gc::q2_techs_whole(k, s.level_time);
   for (int i = 0; i < sh::kMaxClients; i++)
     if (s.clients[i].active && s.players[i].alive && tech_of(s, i) == Q2Tech::autodoc) dose(s, i);
 }
@@ -133,9 +122,9 @@ bool tech_touch(Q2Server& s, int slot, const Q2Drop& drop, bool& taken) {
   if (!tech_item(drop.item)) return false;
   Q2Player& p = s.players[slot];
   if (tech_of(s, slot) != Q2Tech::none) {
-    if (s.level_time >= p.tech.told_at + kTellEvery_s) {
+    if (s.level_time >= p.tech.told_at + gc::kQ2TechToldEvery_s) {
       p.tech.told_at = s.level_time;
-      fight_print(s, slot, "One tech at a time. Drop yours to take this one.\n", 2);
+      fight_print(s, slot, gc::kQ2TechOneEach, 2);
     }
     return true;
   }
@@ -156,7 +145,7 @@ void tech_drop(Q2Server& s, int slot) {
   }
   Q2Drop* d = fight_toss(s, slot, item);
   if (d == nullptr) return;
-  d->dies_at = s.level_time + kLies_s;
+  d->dies_at = s.level_time + gc::kQ2TechLies_s;
   s.players[slot].body.counts[item] = 0;
 }
 
@@ -166,20 +155,19 @@ void tech_lost(Q2Server& s, int slot) {
   s.players[slot].body.counts[item] = 0;
   Q2Drop* d = fight_toss(s, slot, item);
   if (d == nullptr) return;  // placed anew by the next frame
-  constexpr int kFling = 300;
   d->owner = -1;
   d->takeable_at = 0;
-  d->velocity.x = static_cast<float>(ge::core::int_in(s.rng, -kFling, kFling));
-  d->velocity.y = static_cast<float>(ge::core::int_in(s.rng, -kFling, kFling));
-  d->dies_at = s.level_time + kLies_s;
+  d->velocity.x = static_cast<float>(ge::core::int_in(s.rng, -gc::kQ2TechFling, gc::kQ2TechFling));
+  d->velocity.y = static_cast<float>(ge::core::int_in(s.rng, -gc::kQ2TechFling, gc::kQ2TechFling));
+  d->dies_at = s.level_time + gc::kQ2TechLies_s;
 }
 
 int tech_harm_done(const Q2Server& s, int attacker, int damage) {
-  return tech_of(s, attacker) == Q2Tech::amplifier ? damage * 2 : damage;
+  return static_cast<int>(gc::q2_tech_does(tech_of(s, attacker), static_cast<float>(damage)));
 }
 
 int tech_harm_felt(Q2Server& s, int target, int damage) {
-  if (damage <= 0 || tech_of(s, target) != Q2Tech::shield) return damage;
+  if (!gc::q2_tech_shields(tech_of(s, target), float(damage))) return damage;
   hear(s, target, sound_of(Q2Tech::shield));
   return damage / 2;
 }
@@ -187,7 +175,8 @@ int tech_harm_felt(Q2Server& s, int target, int damage) {
 void tech_fired(Q2Server& s, int slot) {
   const Q2Tech tech = tech_of(s, slot);
   if (tech == Q2Tech::amplifier)
-    hear(s, slot, s.players[slot].quad_until > s.level_time ? kAmplifiedQuad : sound_of(tech));
+    hear(s, slot,
+         s.players[slot].quad_until > s.level_time ? gc::kQ2TechAmplifiedQuad : sound_of(tech));
   else if (tech == Q2Tech::accel)
     hear(s, slot, sound_of(tech));
 }

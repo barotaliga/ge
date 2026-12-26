@@ -44,6 +44,9 @@ void q3_read(const ge::shooter::PlayerNumbers& n, Stats& st) {
   for (int k = 0; k < kMaxAmmo; k++) st.ammo[k] = n.stock[k];
 }
 
+// A power first comes out half a minute to a minute into a match: looked for from here on, s.
+constexpr float kPowerFirst_s = 60;
+
 int no_monster(std::string_view) { return 0; }
 
 // The game's items as the bots' rows: armour by its amount, health (the mega health and the small
@@ -83,6 +86,8 @@ std::vector<shooters_edge::profiles::ItemRow> q3_rows() {
         keep = it.tag == gc::kQ3PowerQuad || it.tag == gc::kQ3PowerBattleSuit;
         r.kind = it.tag == gc::kQ3PowerQuad ? ItemKind::quad : ItemKind::pent;
         r.respawn_s = gc::kQ3ReturnPower;
+        r.late_s = kPowerFirst_s;
+        r.model = it.models[0];
         break;
       default:
         keep = false;
@@ -108,12 +113,12 @@ struct Q3Use {
 constexpr Q3Use kQ3Uses[] = {
     {gc::kQ3Gauntlet, 0, 0, 32, 64, true, false, WeaponCurve::blade, 0, 1, 0},
     {gc::kQ3Machinegun, 0, 0, 20, 1500, true, false, WeaponCurve::hitscan, 20, 1.1f, 1},
-    {gc::kQ3Shotgun, 0, 0, 32, 600, false, false, WeaponCurve::double_, 40, 1.3f, 0},
+    {gc::kQ3Shotgun, 0, 0, 32, 600, false, false, WeaponCurve::tight, 40, 1.3f, 0},
     {gc::kQ3GrenadeLauncher, 700, -20, 40, 500, false, true, WeaponCurve::lob, 35, 1.4f, 2},
     {gc::kQ3RocketLauncher, 900, -20, 96, 1200, false, true, WeaponCurve::rocket, 80, 2, 3},
     {gc::kQ3LightningGun, 0, 0, 24, 768, true, false, WeaponCurve::beam, 70, 1.8f, 4},
     {gc::kQ3Railgun, 0, 0, 12, 4000, false, false, WeaponCurve::rail, 85, 2, 0},
-    {gc::kQ3PlasmaGun, 2000, 0, 32, 1000, true, true, WeaponCurve::spiker, 60, 1.6f, 1},
+    {gc::kQ3PlasmaGun, 2000, 0, 32, 1000, true, true, WeaponCurve::heavy, 60, 1.6f, 1},
     {gc::kQ3Bfg, 2000, -20, 128, 1500, false, true, WeaponCurve::big_blast, 100, 2, 3},
 };
 

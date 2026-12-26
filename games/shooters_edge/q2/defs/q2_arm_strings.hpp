@@ -24,13 +24,15 @@
 #include <string_view>
 
 #include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#include "shooters_edge/q2/defs/q2_tech_rules.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
 
 namespace ge::classic {
 
 namespace q2s {
 
-inline constexpr int kMost = 96;
+inline constexpr int kMost = 128;
 
 struct List {
   std::array<const char*, kMost> at{};
@@ -70,6 +72,15 @@ constexpr List build() {
   // and its four default steps.
   l.add("g_footsteps");
   for (const char* s : kQ2Footsteps) l.add(s);
+  // The grapple and the techs (`cr_grapple q2`, `cr_techs q2`): their files, names and words.
+  for (const char* s :
+       {"sv_grapple", "sv_techs", "sv_gravity", kQ2HookFiles.thrown, kQ2HookFiles.bites,
+        kQ2HookFiles.draws, kQ2HookFiles.hangs, kQ2HookFiles.comes_back, kQ2HookFiles.hook,
+        kQ2HookCable, kQ2HookKills, kQ2HookKillsTail, kQ2HookNone, kQ2TechAmplifiedQuad,
+        kQ2TechTaken, kQ2TechOneEach})
+    l.add(s);
+  for (const Q2TechRow& t : kQ2TechRows)
+    for (const char* s : {t.classname, t.name, t.model, t.sound}) l.add(s);
   return l;
 }
 

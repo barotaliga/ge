@@ -30,6 +30,8 @@ std::vector<Waiting> waiting_parts(const RemixSettings& s) {
           {"cr_monsters", s.enabled ? s.monsters : ""},
           {"cr_player_collision", s.enabled ? s.collision : ""},
           {"cr_bots", s.enabled ? s.bots : ""},
+          {"cr_grapple", s.enabled ? s.grapple : ""},
+          {"cr_techs", s.enabled ? s.techs : ""},
           {"cr_expansions", s.expansions || !s.enabled ? "1" : "0"},
           {"cr_items_strong_min", std::to_string(balance.strong_min)},
           {"cr_items_strong_share", std::to_string(balance.strong_share)},
@@ -79,6 +81,8 @@ RemixSettings live_remix(const RemixSettings& taken, const RemixSettings& now) {
   s.monsters = at_start.monsters;
   s.collision = at_start.collision;
   s.bots = at_start.bots;
+  s.grapple = at_start.grapple;
+  s.techs = at_start.techs;
   s.balance = at_start.balance;
   if (taken.enabled) s.expansions = taken.expansions;
   return s;

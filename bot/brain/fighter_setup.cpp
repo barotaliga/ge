@@ -261,7 +261,8 @@ void fighter_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
         it.at = mid;
       }
     }
-    if (it.ent < 0) continue;
+    if (it.ent < 0 && it.late_s <= 0) continue;
+    if (it.ent < 0) it.at = origin;
     it.node = sb::nav_nearest(g, {it.at.x, it.at.y, it.at.z + 24});
     it.label = it.name + "@" + std::to_string(static_cast<int>(origin.x)) + "," +
                std::to_string(static_cast<int>(origin.y));
@@ -273,13 +274,13 @@ void fighter_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
   // the gun. The nearer of two that took one entity keeps it.
   for (size_t i = 0; i < f.items.size(); i++)
     for (size_t j = 0; j < f.items.size(); j++)
-      if (i != j && f.items[i].ent == f.items[j].ent &&
+      if (i != j && f.items[i].ent >= 0 && f.items[i].ent == f.items[j].ent &&
           (across[j] < across[i] || (across[j] == across[i] && j < i)))
-        f.items[i].ent = -1;
+        f.items[i].ent = -1, f.items[i].late_s = 0;
   {
     size_t kept = 0;
     for (size_t i = 0; i < f.items.size(); i++)
-      if (f.items[i].ent >= 0) {
+      if (f.items[i].ent >= 0 || f.items[i].late_s > 0) {
         // Never an item moved onto itself: a string moved into itself is left empty by some
         // standard libraries, which lost every kept item's label.
         if (kept != i) f.items[kept] = std::move(f.items[i]);

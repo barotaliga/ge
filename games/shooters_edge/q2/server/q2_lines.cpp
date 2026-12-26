@@ -253,7 +253,7 @@ bool spawnable(const Q2Server& s, std::string_view c) {
       (c == "trigger_teleport" || c == "info_teleport_destination"))
     return true;
   return std::binary_search(std::begin(kSpawnable), std::end(kSpawnable), c) ||
-         monster_class(c, s.opt.pack) || sq_item(c, s.opt.pack) >= 0 ||
+         monster_class(c, s.opt.pack) || sq_item(c, s.things) >= 0 ||
          (s.opt.pack == gc::Q2Pack::reckoning &&
           std::find(std::begin(kReckoningSpawnable), std::end(kReckoningSpawnable), c) !=
               std::end(kReckoningSpawnable)) ||
@@ -331,7 +331,7 @@ void q2_spawn_lines(Q2Server& s, const std::vector<char>& inhibited) {
                        : c + " doesn't have a spawn function");
       e.gone = true;
     } else if ((monster_class(c, s.opt.pack) || c == "turret_driver") && !dm(s) && has("item") &&
-               sq_item(b.get_any_case("item"), s.opt.pack) < 0) {
+               sq_item(b.get_any_case("item"), s.things) < 0) {
       say(s, std::string(c)
                  .append(" at ")
                  .append(at)
@@ -386,7 +386,7 @@ void q2_spawn_lines(Q2Server& s, const std::vector<char>& inhibited) {
       const std::string item = b.get_any_case("item");
       if (item.empty())
         say(s, "no key item for trigger_key at " + at);
-      else if (sq_item(item, s.opt.pack) < 0)
+      else if (sq_item(item, s.things) < 0)
         say(s,
             std::string("item ").append(item).append(" not found for trigger_key at ").append(at));
       if (e.target.empty()) say(s, "trigger_key at " + at + " has no target");
