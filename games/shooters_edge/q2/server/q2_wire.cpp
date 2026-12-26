@@ -229,7 +229,8 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
     const bool fresh = !was.present || w.last_frame < 0;
     const Q2EntityState& base =
         fresh ? (w.baselines[size_t(n)].present ? w.baselines[size_t(n)] : zero) : was;
-    std::memcpy(s.old_origin, base.origin, sizeof s.old_origin);
+    if ((s.renderfx & kBeam) == 0)  // a beam's holds its far end
+      std::memcpy(s.old_origin, base.origin, sizeof s.old_origin);
     if (ext) {
       q2_entity_for_ext(w, n, base, s);
       if (!s.present) {

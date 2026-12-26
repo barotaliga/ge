@@ -115,15 +115,17 @@ TEST(a_round_spreads_across_then_up_by_its_draws) {
   CHECK(near(w.struck[0].end.z, -gc::kQ2ShotgunSpreadV / 4));
 }
 
-// The spread falls about the aim cut to whole degrees; a grenade is thrown along it too.
-TEST(a_round_and_a_grenade_leave_along_the_aim_as_it_was_cut) {
+// The spread falls about the aim cut to whole degrees; a grenade keeps its aim, and only its loft
+// and scatter are taken about the cut one.
+TEST(a_round_leaves_along_the_cut_aim_and_a_grenade_along_its_own) {
   World w;
   w.wall = 1e6f;
   w.looks = {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}};
   gc::q2_round(w, w.barrel(0), 300, 500);
   CHECK(w.struck.size() == 1 && near(w.struck[0].end.y, gc::kQ2ShotRange));
+  w.draws = {0, 0, 0, 1};  // the round's two, then the loft's and the scatter's
   const V v = gc::q2_grenade_throw(w, kAhead, 600);
-  CHECK(v.x == 0 && v.y == 600 && v.z == 200);
+  CHECK(v.x == 610 && v.y == 0 && v.z == 200);
 }
 
 TEST(an_aim_is_cut_toward_level_and_toward_due_east) {

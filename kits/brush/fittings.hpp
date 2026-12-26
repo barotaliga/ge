@@ -6,11 +6,13 @@
 //
 // WHICH LIGHTS (`fit_lamps`): a `light` entity that light_sources.hpp's sort leaves a fill, or
 // would hand to a lamp more than kFitFarM away. One at a lamp's texture, a torch, a globe, one
-// handed to the sky or a glowing pool, one aimed (a spot) and one too dim to be a lamp (kFitLeast)
-// stay.
+// handed to the sky or a glowing pool, one aimed (a spot), one at a model set into the map (46: the
+// mapper's own lamp or torch) and one too dim to be a lamp (kFitLeast) stay.
 //
 // WHERE. The strongest first; one that sees a lamp already hung within kFitJoinM hangs in that one.
-// Else the nearest fit place it sees is taken, of
+// A map its faces light (38, 46) has many faint lights between them: there one lamp serves every
+// light within kTorchJoinM, and a light deeply coloured (a team's blue, an alarm's red) stays: no
+// such fitting gives it. Else the nearest fit place it sees is taken, of
 // - **the ceiling** straight above, to kFitUpM, drawn to the middle of a passage or a small room;
 // - **a wall** along eight ways, to kFitAsideM, at the light's height but over a head
 //   (kFitHeadM) and clear of the ceiling.
@@ -51,6 +53,8 @@ inline constexpr double kFitUpM = 6.0;     // the highest ceiling, over the ligh
 inline constexpr double kFitAsideM = 3.2;  // the farthest wall
 inline constexpr double kFitHeadM = 2.1;   // a wall lamp's middle over the floor below it, at least
 inline constexpr double kFitLeast = 60;    // a light's value, at least
+inline constexpr double kFitLeast38 = 80;  // the same in a 38 map, its faces' light between them
+inline constexpr double kFitLeast46 = 35;  // and in a 46 one, whose lights fall by the square
 inline constexpr double kFitOutM = 0.28;   // the light in front of the lamp's back: past its glass
 
 inline constexpr double kTorchJoinM = 5.0;   // lights this near a torch are its own
@@ -74,7 +78,7 @@ struct LampFitting {
   uint32_t lights = 0;            // how many lights hang in it
 };
 
-// Finds the places in `map` (29 and BSP2; none in another family) and moves the lights there;
+// Finds the places in `map` and moves the lights there;
 // `glows` one a Map::textures entry, as sort_lights'.
 std::vector<LampFitting> fit_lamps(Map* map, std::span<const TextureGlow> glows,
                                    Fitting what = Fitting::lamp);

@@ -103,3 +103,33 @@ TEST(only_a_base_gets_electric_lamps) {
   CHECK(!suits_lamps(map(nullptr, {"light_fluoro", "light_torch_small_walltorch"})));
   CHECK(!suits_lamps(map(nullptr, {"light"})));
 }
+
+// A 38 map is a base; a 46 one is what most of its walls are named for.
+TEST(a_maps_walls_say_what_is_hung) {
+  ge::brush::Map m;
+  m.entities.push_back({});
+  m.family = ge::brush::Family::v38;
+  CHECK(suits_lamps(m));
+  m.family = ge::brush::Family::v46;
+  m.textures.resize(2);
+  m.textures[0].name = "textures/base_wall/metal";
+  m.textures[1].name = "textures/gothic_block/blocks";
+  const auto face = [&m](uint32_t texture, float size) {
+    ge::brush::Surface s;
+    s.texture = texture;
+    s.first = uint32_t(m.indices.size());
+    s.count = 3;
+    const float at[3][3] = {{0, 0, 0}, {size, 0, 0}, {0, size, 0}};
+    for (const auto& p : at) {
+      ge::brush::Vertex v;
+      for (int k = 0; k < 3; ++k) v.pos[k] = p[k];
+      m.indices.push_back(uint32_t(m.vertices.size()));
+      m.vertices.push_back(v);
+    }
+    m.surfaces.push_back(s);
+  };
+  face(0, 100);
+  CHECK(suits_lamps(m));
+  face(1, 200);
+  CHECK(!suits_lamps(m));
+}

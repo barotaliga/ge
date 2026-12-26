@@ -26,6 +26,8 @@ constexpr double kPanelShown = 128.0;  // a lightmap byte's worth of the bake's 
 constexpr double kLampWide = 0.25;     // m: a lamp's half width at most, for its shadows' edges
 constexpr double kLampOut = 4;         // map units a panel's lamp stands out of its wall
 
+double luma_of(const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+
 // `c`'s hue in linear light, its brightest channel kept: the later families' compiles multiply
 // their lights' colours as they are shown.
 template <class T>
@@ -124,10 +126,7 @@ void tint_bulbs(const std::vector<LightEntity>& bulbs, std::span<const bake::Lig
       near = &p;
     }
     if (near == nullptr) continue;
-    const auto luma = [](const double c[3]) {
-      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    };
-    const double of = luma(near->colour), has = luma(lamps[i].colour);
+    const double of = luma_of(near->colour), has = luma_of(lamps[i].colour);
     for (int k = 0; k < 3 && of > 0; k++) lamps[i].colour[k] = near->colour[k] * has / of;
   }
 }
@@ -197,6 +196,19 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
     Map46Lights m = map46_bake_lights(map, sky, lights != nullptr ? &lights->sun : nullptr);
     lamps = std::move(m.lights);
     for (bake::Light& l : lamps) linear_hue(l.colour);
+    for (const LightEntity& e : light_entities(map)) {
+      if (!e.fitted) continue;
+      const auto it = std::find_if(lamps.begin(), lamps.end(), [&e](const bake::Light& l) {
+        return std::equal(l.pos, l.pos + 3, e.pos);
+      });
+      if (it == lamps.end()) continue;
+      const auto [least, most] = std::minmax({it->colour[0], it->colour[1], it->colour[2]});
+      if (e.torch && least > 0.9 * most) {  // a white one burns a flame's colour, as bright
+        const double has = luma_of(it->colour), of = luma_of(e.colour);
+        for (int k = 0; k < 3 && of > 0; k++) it->colour[k] = e.colour[k] * has / of;
+      }
+      in.hung.push_back(*it);
+    }
     for (int k = 0; k < 3; k++) in.light.sky[k] = m.sky[k];
     linear_hue(in.light.sky);
     for (SurfaceLight& s : panels) linear_hue(s.colour);

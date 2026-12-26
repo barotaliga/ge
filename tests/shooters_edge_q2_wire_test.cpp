@@ -28,6 +28,7 @@
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/q2/client/q2_bar.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
 #include "shooters_edge/q2/net/q2_tv.hpp"
@@ -54,7 +55,7 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
   return e;
 }
 
-std::shared_ptr<const br::Map> hall() {
+std::shared_ptr<const br::Map> hall(const std::vector<br::Entity>& more = {}) {
   br::BrushWorld w;
   w.models.resize(2);
   auto& m = w.models[0];
@@ -70,6 +71,7 @@ std::shared_ptr<const br::Map> hall() {
   w.entities.push_back(entity(
       {{"classname", "info_player_deathmatch"}, {"origin", "400 400 24"}, {"angle", "225"}}));
   w.entities.push_back(entity({{"classname", "info_player_start"}, {"origin", "0 0 24"}}));
+  w.entities.insert(w.entities.end(), more.begin(), more.end());
   std::vector<uint8_t> bytes;
   std::string error;
   CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
@@ -79,12 +81,12 @@ std::shared_ptr<const br::Map> hall() {
   return map;
 }
 
-sv::RulesRunner start() {
+sv::RulesRunner start(const std::vector<br::Entity>& more = {}) {
   sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
   r.console("deathmatch 1");
   sv::MapSpec map;
   map.name = "hall";
-  map.brushes = hall();
+  map.brushes = hall(more);
   std::string error;
   CHECK_MSG(r.start(map, error), error);
   return r;
@@ -632,6 +634,43 @@ TEST(a_player_entering_and_leaving_flashes_on_the_wire) {
   CHECK_MSG(got.find("sq_login:2 ") != std::string::npos, got);
   CHECK_MSG(got.find("sq_logout:2 ") != std::string::npos, got);
   CHECK_MSG(heard == 2, std::to_string(heard));
+}
+
+// A laser of the map is drawn off the stream (a recording, a server joined) as in a game played
+// here: a beam to the wall it burns, four units wide, in its red, and no model in its place.
+TEST(a_laser_is_drawn_off_the_stream) {
+  sv::RulesRunner r = start({entity({{"classname", "target_laser"},
+                                     {"origin", "-300 300 30"},
+                                     {"angle", "0"},
+                                     {"spawnflags", "3"}})});  // on, red
+  sv::Q2Server& s = *sv::q2_of(r);
+  r.connect(0, "eve", false, false);
+  sv::Q2Recorder rec;
+  sv::q2_record_start(rec, *r, 0, {});
+  uint32_t seq = 0;
+  for (int t = 0; t < 200; t++) {
+    sh::Packet p;
+    p.client = 0;
+    p.sequence = ++seq;
+    p.cmds[0] = p.cmds[1] = p.cmds[2] = cmd(0, 0);
+    r.frame(&p, 1);
+    sv::q2_record_frame(rec, *r, static_cast<int32_t>(s.frame_number), &s.players[0].move);
+  }
+  sv::q2_record_stop(rec);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(rec.bytes, d, error), error);
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  cl::FxScene scene;
+  cl::demo_fx_scene(d.state, cl::DemoFx{}, nullptr, ge::render::FrameView{}, scene);
+  CHECK_MSG(scene.beams.size() == 1, std::to_string(scene.beams.size()));
+  if (scene.beams.size() != 1) return;
+  const cl::SceneBeam& b = scene.beams[0];
+  CHECK(b.from.x == -300 && b.from.y == 300 && b.from.z == 30);
+  CHECK_MSG(b.to.x > 500 && b.to.y == 300, std::to_string(b.to.x));
+  CHECK(b.width == 4 && b.colours == 0xF2F2F0F0u);
+  for (const cl::Placed& p : scene.models) CHECK(p.entity != b.entity);
 }
 
 // The hit report (temporary entity 128, one short: the points dealt) goes only to a viewer that

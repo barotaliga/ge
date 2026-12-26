@@ -38,7 +38,8 @@ inline constexpr double kLampMirrorM = 12;
 inline constexpr size_t kLampsDrawn = 64;  // the nearest; the figures keep their room
 
 // Whether caged electric lamps are of `map`'s world: a base (its `worldtype` 2, or tubes and no
-// torch), not a castle or a rune temple, whose lights want fire.
+// torch), not a castle or a rune temple, whose lights want fire. Every 38 map is one; a 46 map is
+// one unless most of its walls are of a castle's texture sets.
 bool suits_lamps(const ge::brush::Map& map);
 
 // Finds where the lamps hang in `scene`'s map and moves its lights into them, in the map's copy and

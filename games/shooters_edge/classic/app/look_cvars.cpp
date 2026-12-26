@@ -373,8 +373,9 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .min = 0,
         .max = 1,
         .values =
-            "0: the map's own lamps alone; 1: in Quake's base maps a caged lamp on the ceiling "
-            "or the wall nearest each light without one, in its other maps a torch on the wall, "
+            "0: the map's own lamps alone; 1: in a base map (all of Quake II's) a caged lamp on "
+            "the ceiling or the wall nearest each light without one, in a castle a torch on the "
+            "wall, "
             "and the light comes from it (the modern look's)",
         .related = "r_light_sources r_living"},
        &picture.lamps);

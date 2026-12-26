@@ -178,14 +178,14 @@ void q2_rail(Host& h, const Q2Barrel<Vec>& b) {
   }
 }
 
-// How a grenade leaves the launcher (or the hand, at its own `speed`): along the aim cut to whole
-// degrees, lofted and scattered, up drawn before across.
+// How a grenade leaves the launcher (or the hand, at its own `speed`): along the aim itself, lofted
+// and scattered about the aim cut to whole degrees, up drawn before across.
 template <class Host, class Vec>
 Vec q2_grenade_throw(Host& h, const Q2Axes<Vec>& aim, float speed) {
   const float up = kQ2GrenadeLift + h.crandom() * kQ2GrenadeScatter;
   const float across = h.crandom() * kQ2GrenadeScatter;
   const Q2Axes<Vec> way = h.turned(Vec{}, aim.forward);
-  return way.forward * speed + way.up * up + way.right * across;
+  return aim.forward * speed + way.up * up + way.right * across;
 }
 
 // What a rocket's own hit adds to its 100 for a draw `unit` in 0..1: a whole number, 0 to 20.
