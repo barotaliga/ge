@@ -1,19 +1,18 @@
 // LAB `campaign-play`: can a player get through a game's own single-player levels, start to finish?
-// The solo player (kits/shooterbots/solo_run.hpp) plays the player's own packs level by level, each
-// begun with what he carried out of the one before, by a list of steps a level (solo_plans.hpp) and
-// what he finds out himself. A game is one adapter (solo_q1.hpp, solo_q2.hpp); this file knows
-// nothing of any.
+// The solo player plays the player's own packs level by level, each begun with what he carried out
+// of the one before, by a list of steps a level (solo_plans.hpp) and what he finds out himself. The
+// engine runs it, with saves (engine/play/level_run.hpp; docs/labs.md § Level labs), over
+// solo_game.hpp. A game is one adapter (solo_q1.hpp, solo_q2.hpp); this file knows nothing of any.
 //
-// The table, a level a row: out or not and why, how long by the level's clock and with all that was
-// played in vain, saves, loads, where he died most, the trail's hash and whether it is the golden
-// one. Pictures: each level's own floors from above with his trail, where he died, where he got
-// out.
+// The tables: each level's run, what it did against the kept one, and who killed him where. A level
+// that ended and does not any more fails the lab. `--keep=1` prints the rows to keep. Pictures:
+// each level's own floors from above with his trail, where he died, where he got out.
 // `--reach=1` plays nothing: it lists what can be got to from the start and what shuts the rest
 // off, which is what a plan is written from.
 //
 // ge:summary Lab: a game's single-player levels played start to exit by a bot, with goldens
 // ge:keywords lab campaign-play level-play
-// ge:keywords solo campaign episode e1m1 demo1 trail golden reach saves
+// ge:keywords solo campaign episode e1m1 demo1 trail golden kept-rows reach saves level_run
 // ge:keywords quake quake2 play-through real-maps
 // ge:skill shooterbots labs
 // ge:test tests/shooters_edge_solo_q1_test.cpp
@@ -25,14 +24,18 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "play/level_report.hpp"
+#include "play/level_run.hpp"
 #include "shooterbots/solo_plan.hpp"
 #include "shooterbots/solo_run.hpp"
 #include "shooterbots/way_world.hpp"
+#include "shooters_edge/labs/solo_game.hpp"
 #include "shooters_edge/labs/solo_picture.hpp"
 #include "shooters_edge/labs/solo_plans.hpp"
 #include "shooters_edge/labs/solo_q1.hpp"
@@ -41,21 +44,17 @@
 namespace {
 
 namespace gl = ge::lab;
+namespace play = ge::play;
 namespace sb = ge::shooterbots;
 namespace sl = shooters_edge::labs;
 using ge::core::num::to_fixed;
 
 struct Played {
-  std::string map;
-  int skill = 0;
-  sb::SoloReport report;
+  std::string map, row;  // `row`: the name its run is kept by
+  play::LevelResult run;
+  std::vector<sb::Vec3f> way;
+  std::vector<sl::SoloKillers> killers;
 };
-
-std::string hex(uint64_t v) {
-  char out[24];
-  std::snprintf(out, sizeof out, "%016llx", static_cast<unsigned long long>(v));
-  return out;
-}
 
 std::string at(ge::shooter::Vec3f p) {
   return to_fixed(p.x, 0) + " " + to_fixed(p.y, 0) + " " + to_fixed(p.z, 0);
@@ -115,13 +114,11 @@ void list_reach(gl::Lab& lab, Game& game) {
   lab.table(c);
 }
 
-void say_line(void* ctx, const std::string& line) {
-  std::fprintf(static_cast<std::FILE*>(ctx), "%s\n", line.c_str());
-}
+void say_line(const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }
 
 // Levels played one after another from the one the game is in.
 template <typename Game>
-std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, int skill) {
+std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, const std::string& dice) {
   std::vector<Played> out;
   std::vector<std::string> been;
   for (int i = 0; i < levels; i++) {
@@ -131,7 +128,7 @@ std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, int skill)
     been.push_back(p.map);
     if (const auto times = std::ranges::count(been, been.back()); times > 1)
       p.map += "." + std::to_string(times);
-    p.skill = skill;
+    p.row = been[0] + ">" + p.map + dice;
     sb::SoloPlan plan;
     std::string error;
     const std::string typed = lab.arg("steps");
@@ -141,21 +138,17 @@ std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, int skill)
       lab.fail("campaign-play: the steps of " + p.map + ": " + error, "next: solo_plans.hpp");
       return out;
     }
-    sb::SoloRules rules;
-    rules.trail = true;
-    rules.step_s = static_cast<float>(lab.arg_num("step-s"));
-    rules.played_s = static_cast<float>(lab.arg_num("level-s"));
-    if (lab.arg("say") == "1") {
-      rules.say = &say_line;
-      rules.say_ctx = stderr;
-    }
-    p.report = sb::solo_run(game.host(), plan, rules);
+    const sb::SoloHost host = game.host();
+    sl::SoloLevelGame level(host, plan, lab.arg("say") == "1" ? &say_line : nullptr);
+    p.run = play::play_level(level, sl::solo_rules(lab.arg_num("step-s"), lab.arg_num("level-s")));
+    p.way = level.way();
+    p.killers = level.killers();
     out.push_back(p);
-    std::fprintf(stderr, "%s: %s %s, %.0f s (%.0f played), %d loads, trail %s\n", p.map.c_str(),
-                 p.report.out ? "out" : "NOT OUT:", p.report.why_not.c_str(),
-                 static_cast<double>(p.report.level_s), static_cast<double>(p.report.played_s),
-                 p.report.loads, hex(p.report.trail_hash).c_str());
-    if (!p.report.out || i + 1 == levels) break;
+    std::fprintf(stderr, "%s: %s%s, %.0f s (%.0f played), %d returns\n", p.row.c_str(),
+                 play::level_end_name(p.run.end),
+                 p.run.why.empty() ? "" : (": " + p.run.why).c_str(), p.run.level_s, p.run.played_s,
+                 p.run.returns);
+    if (p.run.end != play::LevelEnd::left || i + 1 == levels) break;
     if (!game.next_level()) {
       lab.fail("campaign-play: " + game.error, "next: read the error");
       break;
@@ -165,34 +158,37 @@ std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, int skill)
 }
 
 void report(gl::Lab& lab, const std::vector<Played>& all) {
-  gl::LabTable t{"each level",
-                 {"level", "out", "why not", "steps", "level s", "played s", "saves", "loads",
-                  "stuck", "died most", "health", "ways", "trail", "golden"},
-                 {}};
-  double out = 0, loads = 0, played = 0;
+  std::vector<std::pair<std::string, play::LevelResult>> runs;
+  gl::LabTable held{"against the kept runs", {"run", "is"}, {}};
+  gl::LabTable killers{"what killed him", {"run", "step", "at", "by", "times"}, {}};
+  double out = 0, returns = 0, played = 0;
   for (const Played& p : all) {
-    const sb::SoloReport& r = p.report;
-    out += r.out ? 1 : 0;
-    loads += r.loads;
-    played += r.played_s;
-    std::string worst;
-    if (!r.deaths.empty())
-      worst =
-          std::to_string(r.deaths[0].times) + " at " + at(r.deaths[0].at) + " by " + r.deaths[0].by;
-    const uint64_t golden = sl::solo_golden(all[0].map, p.map, p.skill);
-    t.rows.push_back({p.map, r.out ? "yes" : "no", r.why_not,
-                      std::to_string(r.steps) + "/" + std::to_string(r.of), to_fixed(r.level_s, 1),
-                      to_fixed(r.played_s, 1), std::to_string(r.saves), std::to_string(r.loads),
-                      std::to_string(r.stuck), worst, to_fixed(r.health, 0), std::to_string(r.ways),
-                      hex(r.trail_hash),
-                      golden == 0              ? "-"
-                      : golden == r.trail_hash ? "same"
-                                               : "MOVED"});
+    runs.emplace_back(p.row, p.run);
+    out += p.run.end == play::LevelEnd::left ? 1 : 0;
+    returns += p.run.returns;
+    played += p.run.played_s;
+    for (size_t i = 0; i < std::min<size_t>(p.killers.size(), 3); i++) {
+      const sl::SoloKillers& k = p.killers[i];
+      killers.rows.push_back(
+          {p.row, std::to_string(k.goal), at(k.at), k.by, std::to_string(k.times)});
+    }
+    if (!p.run.why.empty()) lab.note(p.row + ": " + p.run.why);
+    const auto now = play::level_row(p.row, p.run);
+    if (now && lab.arg("keep") == "1") std::fprintf(stderr, "keep: %s\n", to_text(*now).c_str());
+    // Steps of one's own are another run than the kept one.
+    const auto kept = play::read_level_row(sl::solo_kept(p.row));
+    if (!now || !kept || !lab.arg("steps").empty()) continue;
+    const play::Held h = play::hold_level(*kept, *now);
+    held.rows.push_back({p.row, h.text});
+    if (h.hold == play::Hold::broken)
+      lab.fail("campaign-play: " + h.text, "next: `--say=1` on that level, then the picture");
   }
-  lab.table(t);
+  lab.table(play::runs_table(runs));
+  if (!held.rows.empty()) lab.table(held);
+  if (!killers.rows.empty()) lab.table(killers);
   lab.metric("levels.played", static_cast<double>(all.size()), "count");
   lab.metric("levels.out", out, "count");
-  lab.metric("loads", loads, "count");
+  lab.metric("returns", returns, "count");
   lab.metric("played_s", played, "s");
 }
 
@@ -209,7 +205,8 @@ void draw(gl::Lab& lab, const std::vector<Played>& all, const std::vector<uint8_
     const ge::vfs::PakEntry* map = ge::vfs::pak_find(pak, file.c_str());
     if (map == nullptr || !lab.wants(p.map)) continue;
     gl::Picture picture;
-    if (!sl::solo_picture(ge::vfs::pak_file(content, *map), coloured ? &colours : nullptr, p.report,
+    if (!sl::solo_picture(ge::vfs::pak_file(content, *map), coloured ? &colours : nullptr,
+                          {p.way, p.run.deaths, p.run.end == play::LevelEnd::left},
                           static_cast<int>(lab.arg_num("px")), &picture, &error)) {
       std::string what = "campaign-play: ";
       what += file;
@@ -220,26 +217,27 @@ void draw(gl::Lab& lab, const std::vector<Played>& all, const std::vector<uint8_
     }
     lab.shot(
         {p.map,
-         p.map + " PLAYED " + (p.report.out ? "TO ITS EXIT" : "AND NOT GOT OUT OF"),
+         p.map + " PLAYED " +
+             (p.run.end == play::LevelEnd::left ? "TO ITS EXIT" : "AND NOT GOT OUT OF"),
          "The way he went, from above: orange where he began (the green disc), yellow where he "
          "ended (the white ring: he got out). A red cross: he died there and went on from a save.",
          "a trail that goes through no wall and ends at the level's exit",
-         {{"skill", std::to_string(p.skill)},
-          {"level time", to_fixed(p.report.level_s, 0) + " s"},
-          {"deaths", std::to_string(p.report.died.size())}}},
+         {{"run", p.row},
+          {"level time", to_fixed(p.run.level_s, 0) + " s"},
+          {"deaths", std::to_string(p.run.deaths.size())}}},
         picture);
   }
 }
 
 template <typename Game>
-void play_game(gl::Lab& lab, Game& game, const std::vector<uint8_t>* content,
-               const ge::vfs::Pak* pak) {
+void play_game(gl::Lab& lab, Game& game, const std::string& dice,
+               const std::vector<uint8_t>* content, const ge::vfs::Pak* pak) {
   if (lab.arg("reach") == "1") {
     list_reach(lab, game);
     return;
   }
-  const std::vector<Played> all = play_levels(lab, game, static_cast<int>(lab.arg_num("levels")),
-                                              static_cast<int>(lab.arg_num("skill")));
+  const std::vector<Played> all =
+      play_levels(lab, game, static_cast<int>(lab.arg_num("levels")), dice);
   report(lab, all);
   if (pak != nullptr) draw(lab, all, *content, *pak);
   if (lab.arg("reach") == "2") list_reach(lab, game);
@@ -263,7 +261,7 @@ void run(gl::Lab& lab) {
     else if (!game->begin(std::move(bytes), first.empty() ? "demo1" : first, skill))
       lab.fail("campaign-play: " + game->error, "next: check --first");
     else
-      play_game(lab, *game, &game->content(), &game->pak());
+      play_game(lab, *game, "." + std::to_string(skill), &game->content(), &game->pak());
     return;
   }
   const auto seed = static_cast<uint32_t>(lab.arg_num("seed"));
@@ -287,14 +285,15 @@ void run(gl::Lab& lab) {
     lab.fail("campaign-play: " + game->error, "next: check --first");
     return;
   }
-  play_game(lab, *game, &packs.content, packs.content.empty() ? nullptr : &packs.pak);
+  play_game(lab, *game, "." + std::to_string(skill) + "." + std::to_string(seed), &packs.content,
+            packs.content.empty() ? nullptr : &packs.pak);
 }
 
 const gl::LabSpec kSpec{
     "campaign-play",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/shooterbots/solo_run.hpp over each classic game's own campaign",
+    "engine/play/level_run.hpp and the solo player over each classic game's own campaign",
     "shooterbots",
     "Does a player who walks, fights, heals and works the switches get through a game's own "
     "single-player levels, from the start to the exit?",
@@ -306,8 +305,8 @@ const gl::LabSpec kSpec{
         {"skill", "1", "the campaign's skill (0..3)"},
         {"seed", "1", "the campaign's seed"},
         {"steps", "", "steps instead of the level's own, `;` between them"},
-        {"step-s", "400", "played at one step before it is given up, s"},
-        {"level-s", "3600", "played in one level before it is given up, s"},
+        {"step-s", "400", "of the level's clock at one step with nothing new set going, s"},
+        {"level-s", "3600", "the longest way through a level, s"},
         {"reach", "0",
          "1: only what can be got to from the start and what shuts the rest off; 2: from where he "
          "ends"},
@@ -315,6 +314,7 @@ const gl::LabSpec kSpec{
         {"at", "", "with --reach: from this place instead, x y z"},
         {"wait-s", "0.5", "with --reach: so long after he is there, s"},
         {"say", "0", "1: what he does, a line a second, on stderr"},
+        {"keep", "0", "1: print each run's row for solo_plans.hpp on stderr"},
     },
     "--levels=1",
     run,
