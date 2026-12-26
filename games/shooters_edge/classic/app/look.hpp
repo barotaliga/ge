@@ -118,10 +118,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_light_accents: 1 the bright details (a red button, a rune, an exit sign) light the walls
   // round them in their own colour, with no shadow; 0 none. Read with the map.
   double light_accents = 1;
-  // r_lamps, under the living light (client/hung_lamps.hpp): 1 (the default) hangs a lamp of our own
-  // at every light of the map with nothing seen to give it; 2 only where one would hang, and puts
-  // out the rest; 0 none: such lights glow softly and cast no shadow. Read with the map.
-  double lamps = 1;
+  // r_lamps, under the living light (client/hung_lamps.hpp): 1 hangs a lamp of our own at every
+  // light of the map with nothing seen to give it; 2 (the default) only where one would hang, and
+  // puts out the rest; 0 none: such lights glow softly and cast no shadow. Read with the map.
+  double lamps = 2;
   // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
   // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
   // none (the figures' shadows on the floors and walls stay)

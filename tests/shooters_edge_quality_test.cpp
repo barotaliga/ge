@@ -122,6 +122,7 @@ TEST(every_level_over_zero_lights_the_rooms_by_their_lamps) {
   Window w;
   w.con.execute("r_quality 1");
   CHECK(w.picture.living == -1);
+  CHECK(w.picture.lamps == 2);  // hung only where a lamp belongs
   w.con.execute("r_living 0");
   CHECK(w.picture.living == 0 && gc::preset_level(w.con.cvars(), sm::quality_table()) == -1);
   w.con.execute("r_quality 9");

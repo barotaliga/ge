@@ -347,8 +347,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const bool modern = look::look_of(picture) != look::Look::classic;
   const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   std::future<CachedLight> rebake;
-  if (picture.ce.rebake && !cache.empty() &&
-      !living_wanted(look::look_of(picture), picture))
+  if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part.begin(read_zone(5));

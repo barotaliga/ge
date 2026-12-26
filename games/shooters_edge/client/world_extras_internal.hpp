@@ -12,10 +12,10 @@
 #include <vector>
 
 #include "brush/app/bsp_flames.hpp"
-#include "brush/app/water_figures.hpp"
 #include "brush/app/bsp_liquids.hpp"
 #include "brush/app/bsp_pools_living.hpp"
 #include "brush/app/bsp_views.hpp"
+#include "brush/app/water_figures.hpp"
 #include "render/flame.hpp"
 #include "render/liquid.hpp"
 #include "render/liquid_wade.hpp"
@@ -116,8 +116,8 @@ struct WorldExtras {
 // This frame's slimes and lavas as the renderer draws them, into `x.pools` and `x.lavas`
 // (world_extras_acid.cpp).
 void find_pools(WorldExtras& x);
-// The mirrors' passes and buffers, after the flames' own; then each frame's, after the views and the
-// fires; then drawn, after the views (world_extras_mirror.cpp).
+// The mirrors' passes and buffers, after the flames' own; then each frame's, after the views and
+// the fires; then drawn, after the views (world_extras_mirror.cpp).
 void create_mirrored(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldExtras& x,
                      const wgpu::BindGroupLayout& frame, const ge::render::Sky& sky);
 void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const ge::render::FrameView& view,

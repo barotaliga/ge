@@ -1224,8 +1224,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;
     bool flames_later = false;
     if (f.extras)
-      flames_later = encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over,
-                                   f.models);
+      flames_later =
+          encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over, f.models);
     else if (over)
       ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_world_portals(f, e);

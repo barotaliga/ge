@@ -1,11 +1,11 @@
 // THE MODELS IN A POOL'S MIRROR (bsp_views.hpp): the planar mirror is the map alone, so a lamp on
-// the wall, a player on the bank or an item over the floor would be missing from the water under it.
-// They are drawn into it here.
+// the wall, a player on the bank or an item over the floor would be missing from the water under
+// it. They are drawn into it here.
 //
 // A mirror turns every triangle's front to its back, and the engine's models leave their backs out.
-// So they are drawn as a pane of glass mirrors them (render/glass.hpp's GlassMirror: the eye's image
-// with left for right as well, which turns the fronts to the front again), over a cleared picture
-// of the mirror's size, and laid into the mirror the right way round by their depth
+// So they are drawn as a pane of glass mirrors them (render/glass.hpp's GlassMirror: the eye's
+// image with left for right as well, which turns the fronts to the front again), over a cleared
+// picture of the mirror's size, and laid into the mirror the right way round by their depth
 // (water_figures.wgsl). One picture serves every pool of a frame, one after the other. Only for an
 // eye over the water: from under it the surface mirrors what is in the pool.
 //

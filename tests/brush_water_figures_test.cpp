@@ -19,8 +19,8 @@ namespace gr = ge::render;
 void seen(const float m[16], const double p[3], double out[3]) {
   double c[4];
   for (int r = 0; r < 4; ++r)
-    c[r] = double(m[r]) * p[0] + double(m[4 + r]) * p[1] + double(m[8 + r]) * p[2] +
-           double(m[12 + r]);
+    c[r] =
+        double(m[r]) * p[0] + double(m[4 + r]) * p[1] + double(m[8 + r]) * p[2] + double(m[12 + r]);
   for (int k = 0; k < 3; ++k) out[k] = c[k] / c[3];
 }
 

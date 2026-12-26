@@ -789,8 +789,8 @@ void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                    const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);
 // The models and their blended sprites alone over a cleared picture (`targets`), as a pane of glass
-// mirrors them (world_draw_glass.cpp) or a pool (world_extras_mirror.cpp): part `part` of `parts` of
-// the pass `name`. `shadows`: no pass before it this frame has made the models' own.
+// mirrors them (world_draw_glass.cpp) or a pool (world_extras_mirror.cpp): part `part` of `parts`
+// of the pass `name`. `shadows`: no pass before it this frame has made the models' own.
 void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const ge::render::FrameTargets& targets,

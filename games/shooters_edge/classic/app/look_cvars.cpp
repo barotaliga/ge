@@ -364,20 +364,21 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: no; 1: a small glow of their colour, throwing no shadow (the modern look's)",
         .related = "r_light_sources"},
        &picture.light_accents);
-  bind(cv,
-       {.name = "r_lamps",
-        .flags = gc::kArchive,
-        .help = "Where lamps and torches hang in a map that lights its rooms from empty spots in "
-                "the air, in the modern look. They are only seen: nothing bumps into one.",
-        .min = 0,
-        .max = 2,
-        .values =
-            "0: none, the map's own lamps alone shine, and a room without one keeps a soft light "
-            "that throws no shadows; 1: at every light, on the nearest ceiling or wall (the modern "
-            "look's); 2: only where someone would hang one, as high as the map's own, and a light "
-            "with no such place goes out",
-        .related = "r_light_sources r_living"},
-       &picture.lamps);
+  bind(
+      cv,
+      {.name = "r_lamps",
+       .flags = gc::kArchive,
+       .help = "Where lamps and torches hang in a map that lights its rooms from empty spots in "
+               "the air, in the modern look. They are only seen: nothing bumps into one.",
+       .min = 0,
+       .max = 2,
+       .values =
+           "0: none, the map's own lamps alone shine, and a room without one keeps a soft light "
+           "that throws no shadows; 1: at every light, on the nearest ceiling or wall; 2: only "
+           "where someone would hang one, as high as the map's own, and a light with no such place "
+           "goes out (the modern look's)",
+       .related = "r_light_sources r_living"},
+      &picture.lamps);
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_figure_shadows",

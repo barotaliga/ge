@@ -404,8 +404,8 @@ comes from. `r_lamps` (the modern look's, under the living light) says what is d
 - `0`: no lamp. A light with nothing to show for it shines no more: the walls it painted throw that
   light back, softly, from everywhere, and nothing throws a shadow by it (`soften_unseen`). What the
   player sees burn (a lamp, a torch, the sky, lava) shines as before.
-- `1` (the default): a lamp of our own at each, on the nearest ceiling or wall.
-- `2`: only where someone would have hung one: on a wall as high over the floor as the map hangs its
+- `1`: a lamp of our own at each, on the nearest ceiling or wall.
+- `2` (the default): only where someone would have hung one: on a wall as high over the floor as the map hangs its
   own lamps and torches, over a floor one can stand on, or on a ceiling no higher than the map's own
   hang. A light with no such place goes out, and what it painted with it; one beside a real lamp or
   torch is that lamp's soft light. The rooms look different, and more as if someone lit them.
