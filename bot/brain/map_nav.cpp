@@ -106,6 +106,17 @@ sh::Vec3f origin_of(const char* org) {
   return o;
 }
 
+bool plain_wall(const EntityBlock& b, bool v46) {
+  const char* cn = block_value(b, "classname");
+  if (!cn || block_value(b, "targetname")) return false;
+  if (std::strcmp(cn, "func_wall") == 0) return true;
+  if (!v46) return false;
+  if (std::strcmp(cn, "func_static") == 0) return true;
+  if (std::strcmp(cn, "func_explosive") != 0) return false;
+  const char* flags = block_value(b, "spawnflags");
+  return flags != nullptr && (std::atoi(flags) & (32 | 64)) == 32;
+}
+
 }  // namespace map_nav_parts
 
 namespace {
@@ -209,19 +220,19 @@ bool big_block(const ModelBox& bm) {
   return d.x >= 32 && d.y >= 32 && d.z >= 32;
 }
 
-// The plain walls standing in the map (a func_wall nothing names: nothing turns it off or takes it
-// away) as solids of the nav's world: left out, its links ran through them (bunk1's walls that seal
-// its deathmatch shortcuts in single player sent him into one for minutes). A wall with a name is
-// the way's to bar until it is gone (way_through's gates). Big buttons stand in it too, and
-// the discs that turn slowly (`slow_disc`).
+// The plain walls standing in the map (`plain_wall`) as solids of the nav's world: left out, its
+// links ran through them (bunk1's walls that seal its deathmatch shortcuts in single player sent
+// him into one for minutes). A wall with a name is the way's to bar until it is gone (way_through's
+// gates). Big buttons stand in it too, and the discs that turn slowly (`slow_disc`).
 void add_walls(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                ge::brush::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
                sh::MoveWorld& world) {
+  const bool v46 = spec.brushes && spec.brushes->family == ge::brush::Family::v46;
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
     const char* model = sb::block_value(b, "model");
     if (!cn || !model || model[0] != '*') continue;
-    const bool wall = std::strcmp(cn, "func_wall") == 0 && !sb::block_value(b, "targetname");
+    const bool wall = map_nav_parts::plain_wall(b, v46);
     const bool button = std::strcmp(cn, "func_button") == 0;
     const bool wheel = std::strcmp(cn, "func_rotating") == 0;
     if (!wall && !button && !wheel) continue;
