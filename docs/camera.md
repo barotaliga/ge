@@ -281,6 +281,23 @@ three times more on each gasp, so after a half-minute run the eye heaves nearly 
 breath and calms over the next minute (`camera-breath` lab). `BreathState::volume` (0..1) is
 what a game swells its figure's chest by. Movement is rhythmic; nothing in it is random.
 
+### The jolt (`JoltRow`)
+
+What a fight does to a first-person head (`engine/camera/jolt.hpp`, `v_jolt`). A game tells it what
+happened, steps it once a frame and puts its offset on the pose it already made (`place_shake`), so
+it sits on any game's own view, a rules' view sent by a server too:
+
+| What happened | What it does |
+| --- | --- |
+| **A blast** (a place, a reach, a length, a size) | felt by size × (1 − distance / reach)², read against the eye every frame, so running from it takes the shake away; smooth waves up to 9 Hz that rise in 0.03 s and die over its length, and the head rocked away from it once. Blasts at once add as energies and press against the most |
+| **A blow** (its direction, its damage) | the head goes with it: from the front it is thrown back, from the right it rolls left side down, the eye 2.5 cm the same way at the most; a spring at its furthest after 0.1 s and still after half a second; 40 points tip about 3 degrees of roll or 1.5 of pitch, and no pile of blows passes 5.5 and 2.5 |
+| **A landing** (the fall speed) | nothing to 7.5 m/s, over an ordinary jump; past it the eyes sink (at most 18 cm) and the view nods down with them |
+
+The picture moves, never the aim, so the pitch and the yaw, which take the crosshair off the true
+aim while they last, are kept small and the roll carries the tip. A game with a hit kick of its own
+leaves that out while the jolt is on, or the two pull against each other. At `v_jolt` 0, or with
+nothing happened, the pose keeps its bits. `camera-shake` charts it.
+
 ### Boom (`Boom`): the chase camera
 
 A lens on an arm that stands behind the subject on a yaw that FOLLOWS the way it travels, at a
@@ -560,6 +577,7 @@ binding; every row inside the engine is in metres, seconds and radians.
 | `v_shake` | 0..1 | the shakes alone |
 | `v_body` | 0/1 | the player's own body under the first-person eye, the eye carried on a neck (registered only when a game sets `CameraDefaults::body_rows`) |
 | `v_breath` | 0..4 | the breathing head, times `v_motion` (registered only when a game sets `CameraDefaults::breath_rows`) |
+| `v_jolt` | 0..2 | what blasts, blows and hard landings do to the view, times `v_motion` (registered only when a game sets `CameraDefaults::jolt_rows`) |
 | `v_body_ahead`, `v_body_neck`, `v_body_hide` | world units | the eyes ahead of the body's middle, the neck's base under the eyes, the cut under the eye (0: the game's build) |
 
 They live in `engine/camera/cvars.hpp`. `add_camera_cvars` registers them on a console with a
@@ -583,7 +601,7 @@ horizon that rolls; `camera-shake` holds the shakes still at comfort 0.
 | `camera-follow` | Does every follower give the same path at every frame rate, and what are its step and ramp responses? | the responses charted at 30–240 Hz and with long frames; the worst gap between rates |
 | `camera-rigs` | What does each rig do through each scripted subject (walk, run, strafe, jump, long fall, stairs, crouch, a skid turn, a cliff drop, a teleport)? | eye, angles and fov over time as charts; the subject's path and the eye's from the side and from above; the subject's place in the frame; jerk; ground and obstacle clearance; `gl::find_teleports` on the eye |
 | `camera-transitions` | Is every edit continuous where it should be and instant where it should be? | each edit between each pair of rigs while the subject moves fast: the eye's speed and the look's rate across the switch, the overshoot, the floor; filmstrips |
-| `camera-shake` | Does a shake have the shape and the size it should, and does comfort take it away? | trauma envelopes, the per-axis motion and its frequency content, at comfort 1, 0.5 and 0 |
+| `camera-shake` | Does a shake have the shape and the size it should, and does comfort take it away? How far do a blast by distance, a blow by side and a landing by speed take the view? | trauma envelopes, the per-axis motion and its frequency content, at comfort 1, 0.5 and 0; the jolt's roll and dip charted and its peaks tabled |
 | `camera-world` (Fall Line, GPU) | What does each rung of Fall Line's ladder SHOW at the named moments of a run, and does any lens stand inside a trunk or the snow? | each rung's picture over seed 38 at the start, the hardest carve, the biggest jump, its landing, the closest pass to the trees and a straight run through the densest wood; the camera key's hand-overs as strips; every lens's least height over the snow and least gap to bark over the whole run; in the woods the trees each lens sees through, and on every sheet the share of him each outside lens sees (`--see-through=0`: the trees drawn whole, the before) |
 | `camera-machines` (Fall Line, GPU) | What does each rung of the snowmobile's, the helicopter's and the paramotor's ladders show at the moments of an outing, is the picture handed over on and off without a jump, and does any lens stand inside a trunk or the snow? | each machine's four rungs at four moments of the bot's outing on seed 38 (the board, the climb, the air and the hop off; the lift-off, the cruise, the bank and the drop; the launch, the turn, the height and the landing); every hand-over on and off as a strip on the worn rung and the chase; every lens's least height over the snow, least gap to bark and largest step through a hand-over past his own |
 | `camera-director` (Fall Line, GPU) | Does the film camera draw the director's cut with him in every frame, each shot one continuous move, is every lens planted where it sees its moment, and does the broadcast cut between trackside lenses by its rules? | the cut of the bot's race on seed 38 played through the film camera, a strip a shot, and the first shot through every lens; the share of each shot's stretch its lens sees, him in frame and in sight, the most the lens turns in a frame, its least height over the snow; the broadcast's lenses, cuts, cuts across his line, least hold and share in sight, its first cuts before and after; a timeline of the film's shots and the broadcast's live lens |

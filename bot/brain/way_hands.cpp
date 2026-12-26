@@ -618,14 +618,16 @@ bool way_carried_out(const WayThrough& w, const NavGraph& g, const ge::shooterbo
 
 bool way_hold_on_mover(const WayThrough& w, const NavGraph& g, const Fighter& f,
                        const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd) {
-  if ((f.objective >= 0 || !way_on_moving(s, me)) && !way_pinned_on_mover(s, me) &&
-      !way_carried_out(w, g, s, me))
-    return false;
+  const bool carried = (f.objective < 0 && way_on_moving(s, me)) || way_carried_out(w, g, s, me);
+  if (!carried && !way_pinned_on_mover(s, me)) return false;
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sh::Edict& m = s.sv.edicts[static_cast<size_t>(way_ground_mover(s, me))];
   const double dx = (m.absmin.x + m.absmax.x) * 0.5 - e.origin.x;
   const double dy = (m.absmin.y + m.absmax.y) * 0.5 - e.origin.y;
   const double len = std::sqrt(dx * dx + dy * dy);
+  // Pinned, he is walked only as far as the middle: held there too, on a platform at rest, he stood
+  // against the slope beside it for good (fact2's, 700 s).
+  if (!carried && len < kHoldMiddle) return false;
   cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
   cmd.up = 0;
   if (len < kHoldMiddle) {

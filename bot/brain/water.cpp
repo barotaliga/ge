@@ -151,6 +151,14 @@ bool in_harm(const BotView& s, sh::Vec3f origin, int waterlevel) {
   return liquid == sh::kContentsLava || liquid == sh::kContentsSlime;
 }
 
+bool afloat(const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
+  if (s.world.entities[static_cast<size_t>(me)].waterlevel < 2 ||
+      f.bot.pilot.pilot.mode != PilotMode::idle)
+    return false;
+  cmd.buttons |= sh::kButtonJump;
+  return true;
+}
+
 bool under_lid(const Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
   constexpr float kLidNear = 48;  // over him within this, units
   const ge::shooter::WorldEntity& body = s.world.entities[static_cast<size_t>(me)];

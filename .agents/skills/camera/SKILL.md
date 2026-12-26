@@ -1,6 +1,6 @@
 ---
 name: camera
-description: "Use for engine/camera in gameengine2 and anything about how a game is seen: the pose and the renderer's roll, the followers (second-order by frequency, damping and response; the half-life spring; the dead band), the subject a game fills and the world it queries, the rigs (first person with view height, step smoothing, bob, strafe roll, view kick, punch and landing dip; the boom with yaw follow, lift, incline, composition, the sense of speed, the fall look, pull-in and push-off; the mounted head on a neck; orbit, planted and free), trauma shake and comfort, transitions (cut, blend, inertialize) and warm rigs, the camera stack and its ladder, the scripted subjects, and the camera-follow, camera-rigs, camera-transitions, camera-shake and camera-world labs; Fall Line's ladder (games/fall_line/camera); the M26 rows."
+description: "Use for engine/camera in gameengine2 and anything about how a game is seen: the pose and the renderer's roll, the followers (second-order by frequency, damping and response; the half-life spring; the dead band), the subject a game fills and the world it queries, the rigs (first person with view height, step smoothing, bob, strafe roll, view kick, punch and landing dip; the boom with yaw follow, lift, incline, composition, the sense of speed, the fall look, pull-in and push-off; the mounted head on a neck; orbit, planted and free), trauma shake and comfort, the jolt (blasts by distance, blows, hard landings), transitions (cut, blend, inertialize) and warm rigs, the camera stack and its ladder, the scripted subjects, and the camera-follow, camera-rigs, camera-transitions, camera-shake and camera-world labs; Fall Line's ladder (games/fall_line/camera); the M26 rows."
 ---
 
 # The camera
@@ -20,6 +20,8 @@ rigs and calls `update` once a display frame.
 | `camera/subject.hpp` | `Subject` and its `Moment`s (landing, hit, shot, explosion, teleport) |
 | `camera/world.hpp` | `World`: the ground, the clear share of a lens's line, the obstacles near |
 | `camera/shake.hpp` | Trauma shake and the smooth `wave` every buzz is made of |
+| `camera/breath.hpp` | The breathing head, any first-person view (`v_breath`) |
+| `camera/jolt.hpp` | What blasts, blows and hard landings do to a first-person head (`v_jolt`) |
 | `camera/first_person.hpp` | The eyes: view height, steps, bob, strafe roll, kick, punch, dip, zoom, sway |
 | `camera/boom.hpp` | The boom: yaw follow, lift, incline, composition, speed, fall look, clearance |
 | `camera/mounted.hpp` | A lens worn by the body: the head on a neck |
@@ -74,4 +76,5 @@ rigs and calls `update` once a display frame.
   `follow.cpp` runs it; `stray` is the number to hold.
 - **`camera-transitions`** (scenario): every edit between rungs mid-carve. `switch-kick` must
   stay near 0 for a blend and an inertialized change, and `landed` within the duration.
-- **`camera-shake`** (scenario): trauma by size, comfort and display rate.
+- **`camera-shake`** (scenario): trauma by size, comfort and display rate; the jolt of blasts by
+  distance, blows by side and landings by speed.

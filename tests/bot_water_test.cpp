@@ -6,7 +6,18 @@
 // ge:keywords test water air air_near drowning gap ceiling
 // ge:skill bots testing
 #include "bot/brain/water.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "bot/brain/fighter.hpp"
 #include "check.hpp"
+#include "shooter/rules_world.hpp"
+#include "shooter/server.hpp"
+#include "shooter/usercmd.hpp"
+#include "shooter_loop_bench.hpp"
 
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;
@@ -37,6 +48,15 @@ struct World {
         return b.contents;
     return sh::kContentsEmpty;
   }
+};
+
+// The least a BotView reads.
+struct View {
+  explicit View(const sh::Server& server) : sv(server) {}
+  const sh::Server& sv;
+  sh::RulesWorld world;
+  std::vector<std::string> models{""}, sounds{""};
+  std::string map_name = "test";
 };
 
 }  // namespace
@@ -88,4 +108,21 @@ TEST(the_air_ahead_on_a_flooded_way_is_timed) {
   CHECK(sb::air_ahead_s(open, g, route, 3, {310, 0, -80}) < all);
   route.pop_back();
   CHECK(sb::air_ahead_s(open, g, route, 1, {30, 0, -80}) < 0);  // no air on it
+}
+
+TEST(with_nowhere_to_go_he_swims_up_and_stays_there) {
+  ge::test::loop::Bench bench;
+  bench.start();
+  View view{bench.sv};
+  view.world.entities.resize(2);
+  const auto f = std::make_unique<sb::Fighter>();
+  f->bot.pilot.pilot.mode = sb::PilotMode::idle;
+  sh::MoveCmd cmd;
+  view.world.entities[1].waterlevel = 1;
+  CHECK(!sb::afloat(*f, sb::BotView(view), 1, cmd) && cmd.buttons == 0);
+  view.world.entities[1].waterlevel = 2;
+  CHECK(sb::afloat(*f, sb::BotView(view), 1, cmd) && (cmd.buttons & sh::kButtonJump) != 0);
+  cmd.buttons = 0;
+  f->bot.pilot.pilot.mode = sb::PilotMode::swim;  // his route has the keys
+  CHECK(!sb::afloat(*f, sb::BotView(view), 1, cmd) && cmd.buttons == 0);
 }
