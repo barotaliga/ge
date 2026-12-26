@@ -16,6 +16,7 @@
 #include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/world_things.hpp"
 
 namespace cl = shooters_edge::client;
 using V = ge::shooter::Vec3f;
@@ -121,6 +122,19 @@ TEST(the_muzzle_a_frame_old_is_carried_with_the_eye) {
   eye.yaw = 1.5707963267948966;  // clockwise from above: along the map's x
   cl::carry_own_muzzle(s, eye);
   CHECK(ge::shooter::length(s.gun_end.at - V{87, 0, -8}) < 0.01f);
+  // A weapon the game draws tells its end a frame late: brought up to this eye. One the window's
+  // own hand told this frame stands.
+  cl::OwnHandFire hand;
+  cl::ThingsMuzzle gun;
+  gun.end_drawn = true;
+  gun.end[0] = 57, gun.end[1] = 30, gun.end[2] = -8;
+  cl::FxFrame out;
+  s.gun_end.by_hand = true;
+  cl::own_muzzle_fx(hand, cl::no_fx(), gun, {}, s, out);
+  CHECK(ge::shooter::length(s.gun_end.at - V{87, 0, -8}) < 0.01f);
+  cl::own_muzzle_fx(hand, cl::no_fx(), gun, {}, s, out);
+  CHECK(ge::shooter::length(s.gun_end.at - V{87, 0, -8}) < 0.01f);
+  CHECK(!s.gun_end.by_hand);
 }
 
 // Ours is a chain (`cr_items se`): its links lie still, one step apart from the gun, and end at the

@@ -342,11 +342,14 @@ struct FxState {
   struct GunEnd {
     bool drawn = false;
     ge::shooter::Vec3f at;
+    bool by_hand = false;  // told this frame by the window's own hand (hand_fx)
   };
   GunEnd gun_end;
   // The eye `own_shots.muzzle` and `gun_end` were drawn with, a frame ago: they move and turn with
   // the eye from there, so a beam or a cable stays on the gun however fast he flies.
-  ge::camera::Pose muzzle_eye;
+  // `muzzle_eye_was`: the eye before it, which a game that draws his weapon itself told its end
+  // for.
+  ge::camera::Pose muzzle_eye, muzzle_eye_was;
   bool muzzle_eye_known = false;
   // The map's place points (`loc_draw` stands a marker at each within reach of where the player
   // is, place_names.hpp); null: none. Set by the caller.

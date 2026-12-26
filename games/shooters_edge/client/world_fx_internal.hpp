@@ -44,6 +44,9 @@ void begin_own_shots(const FxScene& l, FxState& s);
 // The muzzle and the gun's end drawn a frame ago (FxState::own_shots, gun_end), moved and turned
 // with the eye to `eye`.
 void carry_own_muzzle(FxState& s, const ge::camera::Pose& eye);
+// A point held in the hand (map units), drawn for the eye `from`, where the eye `to` has it.
+ge::shooter::Vec3f moved_with_eye(const ge::shooter::Vec3f& p, const ge::camera::Pose& from,
+                                  const ge::camera::Pose& to);
 // step_fx's stages, in the order it runs them (world_fx.cpp's step_fx).
 void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed& self,
                     bool has_self, std::vector<Missile>& missiles);
