@@ -424,7 +424,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   // r_living: the map's own lamps light it once their light is worked out.
   if (f.has_map) {
-    o.living = living_wanted(lk, f.scene.map, *f.picture);
+    o.living = living_wanted(lk, *f.picture);
     const LivingLook lit = living_look(f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, lit, living_sky(f, o, lit), o);
   }

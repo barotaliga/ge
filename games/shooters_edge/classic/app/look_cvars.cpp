@@ -467,8 +467,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                     "it loads, and the painted light shows until it is ready.",
             .min = -1,
             .max = 1,
-            .values = "-1: what suits the game: on in Quake, QuakeWorld, Quake II and Quake III "
-                      "Arena, off in Return to Castle Wolfenstein (the default); 0: the light "
+            .values = "-1: what suits the game: on in every one (the default); 0: the light "
                       "painted on the walls; 1: the lamps' own light",
             .related = "r_living_mood r_raytrace r_rebake"},
            &picture.living),

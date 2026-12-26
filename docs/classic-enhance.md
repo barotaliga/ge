@@ -173,7 +173,7 @@ about 0.1 in linear light), so their true bounce is about a twentieth of the dir
 read a little darker and more contrasted than under the stand-in, with the walls' colour in their
 shadows. Off, the stand-in. It is seen only with the living light off (`r_living 0`): under it the
 game does not read the rebake, and `classicenhance run` makes one only when `--only` names
-`lightmaps`, or for a game whose maps keep their painted light (`Profile::painted_light`).
+`lightmaps`.
 
 ## The texture enhancer
 

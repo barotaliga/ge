@@ -30,7 +30,7 @@
 //  10 the edges smoothed by the resolve that keeps the finest detail (r_scale_smooth 3); the
 //     figures' shadows from four lamps, the faintest ones too.
 //
-// THE PAINTED LIGHT'S ROWS (r_living 0, r_raytrace, Return to Castle Wolfenstein) climb beside
+// THE PAINTED LIGHT'S ROWS (r_living 0, r_raytrace) climb beside
 // them and do nothing under the lamps' own light, which has its own of each: the contact shade from
 // 7 (r_ao), the figures' shadows from 7 and soft from 9 (r_shadows_live_quality), the moving
 // lights throwing the map's shadows from 8 (r_shadows_moving), every map light throwing the

@@ -308,8 +308,8 @@ static int run_main(int argc, char** argv) {
     at = comma + 1;
   }
   // The rebaked light, minutes of work a map, is seen only with the living light off (r_living 0):
-  // made when it is asked for by name, or for a game whose maps keep their painted light.
-  const bool rebake = !opts.only.empty() || src.profile == nullptr || src.profile->painted_light;
+  // made when it is asked for by name, or for a pack of no game known here.
+  const bool rebake = !opts.only.empty() || src.profile == nullptr;
   if (!rebake)
     for (const Stage s : kStages)
       if (s != Stage::lightmaps) opts.only.push_back(s);
