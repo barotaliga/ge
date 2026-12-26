@@ -132,9 +132,10 @@ struct ThingsHead;
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
-  float flakes = 1;     // the share of its flakes a body built at a dry pad throws (r_particles)
-  bool warps = false;   // r_warps: a player's teleport and spawn as dust (warps.hpp)
-  double arrival = 0;   // r_arrival under r_warps: the own arrival's warp of the view, 0 none
+  double smoke_speed = 1;  // r_explosions_smoke_speed: how fast a blast's smoke clears, 1 as made
+  float flakes = 1;        // the share of its flakes a body built at a dry pad throws (r_particles)
+  bool warps = false;      // r_warps: a player's teleport and spawn as dust (warps.hpp)
+  double arrival = 0;      // r_arrival under r_warps: the own arrival's warp of the view, 0 none
   bool decals = false;  // r_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
   // r_flares, r_bubbles: the pack's flare and bubble sprites drawn as the engine's (the models'
   // `prepare_models`, through classic-enhance's replacement table).
