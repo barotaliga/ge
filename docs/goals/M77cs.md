@@ -17,12 +17,12 @@ The HUD's own pixels within 4 levels of the original's (software look, 640x480):
 | --- | --- | --- |
 | Quake | 12 | 100 % in every one |
 | Quake II | 8 | 100 % in every one |
-| Quake III Arena | 7 | 100 % watching; 80 to 86 % playing |
+| Quake III Arena | 7 | 100 % watching; 80 to 86 % playing (85 to 91 % since M77cs2) |
 
 Faults it found, fixed: Quake's ammunition counts stood 4 art pixels left and had a shadow; the
 pentagram's 666 was not red; under `vid_ref soft` a power's or a blow's tint left the bar out (Quake,
 Quake II); Quake II's selected item stayed on a powerup used up or thrown.
 
-Left in Quake III Arena: the head, the ammunition box and the armour turned as models are lit too hard and
-drawn too sharp (row M77cs2); the head looks about at random, so it never matches whole. On purpose: the
-team band over parts of the view past white, and the last pixel of the flags' boxes.
+Left in Quake III Arena: the head looks about at random, so it never matches whole (the light on the
+turning models was row M77cs2). On purpose: the team band over parts of the view past white, and the
+last pixel of the flags' boxes.

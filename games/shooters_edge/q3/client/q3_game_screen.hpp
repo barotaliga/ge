@@ -125,6 +125,7 @@ class Q3GameScreen final : public GameScreen {
   const server::Q3MapLevel& level_named(const std::string& map) const;
   ge::classic::content::MaterialSet materials_;
   bool materials_read_ = false;
+  const void* sun_of_ = nullptr;  // the map surfaces the figures' sun was read from
   int last_time_ = 0, last_client_ = -1;
   int orbit_next_ = 0;   // when the circling camera next steps (q3_orbit_step)
   int board_up_at_ = 0;  // ms: when the board's fade began (0: not since it went away)

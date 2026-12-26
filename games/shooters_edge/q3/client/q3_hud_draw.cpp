@@ -120,7 +120,8 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
       case hud::Q3HudOp::Kind::figure: {
         const int tall = std::clamp(static_cast<int>(std::lround(op.h * fit.sy)), 1, kFigureMost);
         const ge::ui::Image* turned =
-            figures != nullptr ? q3_hud_figure(*figures, art, op, place++, tall) : nullptr;
+            figures != nullptr ? q3_hud_figure(*figures, art, op, place, tall) : nullptr;
+        ++place;
         if (turned == nullptr) {
           whole(q3_figure_picture(art, op.fallback), op);
           break;

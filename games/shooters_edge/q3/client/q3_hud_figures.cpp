@@ -1,20 +1,19 @@
-// ge:summary Quake III Arena's HUD figures: the mesh, painted stages, the eye's view, the cache
-// ge:keywords q3 hud figure q3_hud_figure q3_figure_mesh q3_figure_view turned-model cpu-raster
+// ge:summary Quake III Arena's HUD figures: the models read, the pose before the eye, the cache
+// ge:keywords q3 hud figure q3_hud_figure q3_figure_built q3_figure_pose turned-model cpu-raster
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q3_hud_figures_test.cpp
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <optional>
 #include <utility>
 
+#include "morph/skin_file.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/own_icons.hpp"
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
 
@@ -27,8 +26,10 @@ namespace content = ge::classic::content;
 
 constexpr std::string_view kPlayers = "models/players/";
 constexpr float kHeadFills = 0.7F, kOtherFills = 0.5F;
-constexpr float kBright = 1.7F;  // the drawer's light is behind the figure: its front lifted
-constexpr float kFar = 1.0e6F;   // where a point behind the eye is put
+// The light where there is no world, in parts of a texel's own colour: 150 all round and 32 more
+// that everything gets, and 150 from the sun, against a full light of 255.
+constexpr float kAmbient = 182.0F / 255.0F, kSun = 150.0F / 255.0F;
+constexpr float kFar = 1.0e6F;  // where a point of a mesh behind the eye is put
 
 bool is_head(std::string_view model) {
   return model.starts_with(kPlayers) && model.ends_with("/head.md3");
@@ -45,153 +46,22 @@ std::string head_skin_file(std::string_view model, std::string_view flat) {
   return name;
 }
 
-// One side of a blend for a channel: the factor the script names, from the colour laid (`src`)
-// and the colour under it (`dst`), 0..1 each.
-float factor(ge::brush::Factor f, const float* src, const float* dst, int channel) {
-  using F = ge::brush::Factor;
-  switch (f) {
-    case F::zero:
-      return 0;
-    case F::dst_colour:
-      return dst[channel];
-    case F::one_minus_dst_colour:
-      return 1 - dst[channel];
-    case F::src_colour:
-      return src[channel];
-    case F::one_minus_src_colour:
-      return 1 - src[channel];
-    case F::src_alpha:
-      return src[3];
-    case F::one_minus_src_alpha:
-      return 1 - src[3];
-    case F::dst_alpha:
-      return dst[3];
-    case F::one_minus_dst_alpha:
-      return 1 - dst[3];
-    case F::unset:
-    case F::one:
-    case F::src_alpha_saturate:
-      break;
-  }
-  return 1;
+// The file `path` of the packs, enhanced where the player's cache has it: a figure's coordinates
+// are shares of its picture, so a finer one wraps it the same.
+std::optional<ge::ui::Image> picture_file(Q3HudArt& art, std::string_view path) {
+  auto opened = content::open_picture(*art.files, path);
+  if (!opened) return std::nullopt;
+  ge::assets::Image big;
+  if (!art.cache.empty() &&
+      ge::classic::cached_skin(art.cache, path, opened->width, opened->height, &big) > 0)
+    *opened = std::move(big);
+  ge::ui::Image image;
+  image.width = opened->width, image.height = opened->height;
+  image.rgba = std::move(opened->rgba);
+  return image;
 }
 
-// The stages of a material that have a picture file the packs hold.
-struct Laid {
-  const ge::brush::Stage* stage;
-  const ge::ui::Image* image;
-  bool mirrored;  // laid by what the surface mirrors, not by its own coordinates
-};
-
-}  // namespace
-
-ge::ui::Image q3_paint_material(const ge::brush::Material& m, const Q3FigurePicture& picture) {
-  std::vector<Laid> laid;
-  const ge::ui::Image* canvas = nullptr;  // the first picture laid by the surface's coordinates
-  for (const ge::brush::Stage& stage : m.stages) {
-    const ge::brush::Layer& layer = stage.layers[0];
-    if (!stage.active) break;
-    if (layer.frames.empty() || layer.lightmap ||
-        layer.frames[0].kind != ge::brush::PictureKind::file) {
-      continue;
-    }
-    const ge::ui::Image* image = picture(layer.frames[0].name);
-    if (image == nullptr || image->empty()) continue;
-    const bool mirrored = layer.coords == ge::brush::CoordsFrom::environment;
-    if (!mirrored && canvas == nullptr) canvas = image;
-    laid.push_back({&stage, image, mirrored});
-  }
-  ge::ui::Image out;
-  if (laid.empty()) return out;
-  if (canvas == nullptr) return *laid[0].image;  // mirrors only: the first as it is
-  out.width = canvas->width, out.height = canvas->height;
-  out.rgba.assign(canvas->rgba.size(), 0);
-  // A mirrored picture stands as its mean colour: what a small figure shows of it.
-  std::vector<std::array<float, 4>> mean(laid.size(), {0, 0, 0, 1});
-  for (size_t s = 0; s < laid.size(); ++s) {
-    if (!laid[s].mirrored) continue;
-    double sum[3] = {0, 0, 0};
-    const std::vector<uint8_t>& px = laid[s].image->rgba;
-    for (size_t i = 0; i + 3 < px.size(); i += 4)
-      for (size_t c = 0; c < 3; ++c) sum[c] += px[i + c];
-    const double count = std::max(1.0, static_cast<double>(px.size()) / 4.0) * 255.0;
-    for (size_t c = 0; c < 3; ++c) mean[s][c] = static_cast<float>(sum[c] / count);
-  }
-  const bool cut = laid[0].stage->alpha_test != ge::brush::AlphaTest::none && !laid[0].mirrored;
-  for (int y = 0; y < out.height; ++y) {
-    for (int x = 0; x < out.width; ++x) {
-      float dst[4] = {0, 0, 0, 1};
-      for (size_t s = 0; s < laid.size(); ++s) {
-        float src[4] = {mean[s][0], mean[s][1], mean[s][2], 1};
-        if (!laid[s].mirrored) {
-          const ge::ui::Image& from = *laid[s].image;
-          const size_t at = (static_cast<size_t>(y * from.height / out.height) * from.width +
-                             static_cast<size_t>(x * from.width / out.width)) *
-                            4;
-          for (size_t c = 0; c < 4; ++c) src[c] = static_cast<float>(from.rgba[at + c]) / 255.0F;
-        }
-        const ge::brush::Stage& stage = *laid[s].stage;
-        const bool plain = !stage.blended() || s == 0;
-        float mixed[4];
-        for (int c = 0; c < 4; ++c) {
-          mixed[c] = plain ? src[c]
-                           : src[c] * factor(stage.src, src, dst, c) +
-                                 dst[c] * factor(stage.dst, src, dst, c);
-        }
-        for (int c = 0; c < 4; ++c) dst[c] = std::clamp(mixed[c], 0.0F, 1.0F);
-      }
-      uint8_t* to = &out.rgba[(static_cast<size_t>(y) * out.width + static_cast<size_t>(x)) * 4];
-      for (int c = 0; c < 3; ++c) to[c] = static_cast<uint8_t>(std::lround(dst[c] * 255.0F));
-      to[3] = cut ? static_cast<uint8_t>(std::lround(dst[3] * 255.0F)) : 255;
-    }
-  }
-  return out;
-}
-
-namespace {
-
-// The picture a material of the packs is drawn with on a figure: its script's stages painted
-// into one (kept in `figures`), else the picture file of its name.
-const ge::ui::Image* material_picture(Q3HudFigures& figures, Q3HudArt& art,
-                                      std::string_view material) {
-  if (material.empty()) return nullptr;
-  const auto file = [&](std::string_view name) -> const ge::ui::Image* {
-    // The file itself, never the script of the same name: a stage names a picture.
-    const std::string key = "file:" + std::string(name);
-    auto it = art.pictures.find(key);
-    if (it == art.pictures.end()) {
-      Q3HudPicture read;
-      if (auto opened = content::open_picture(*art.files, name)) {
-        // The enhanced skin in its place (q3_hud_draw.hpp's `cache`): a figure's uvs are shares
-        // of its picture, so a finer one wraps it the same.
-        ge::assets::Image big;
-        if (!art.cache.empty() &&
-            ge::classic::cached_skin(art.cache, name, opened->width, opened->height, &big) > 0)
-          *opened = std::move(big);
-        read.image.width = opened->width, read.image.height = opened->height;
-        read.image.rgba = std::move(opened->rgba);
-      }
-      it = art.pictures.emplace(key, std::move(read)).first;
-    }
-    return it->second.image.empty() ? nullptr : &it->second.image;
-  };
-  const ge::brush::Material* m = art.materials != nullptr ? art.materials->find(material) : nullptr;
-  if (m == nullptr || m->file.empty() || !m->fault.empty()) return file(material);
-  // A glow (every stage added to what is under it) only lights what is behind it: the drawer
-  // has no blending, so it is left out rather than drawn as a solid sheet.
-  const bool glow = !m->stages.empty() &&
-                    std::all_of(m->stages.begin(), m->stages.end(), [](const ge::brush::Stage& st) {
-                      return st.src == ge::brush::Factor::one && st.dst == ge::brush::Factor::one;
-                    });
-  if (glow) return nullptr;
-  auto it = figures.painted.find(material);
-  if (it == figures.painted.end())
-    it = figures.painted.emplace(std::string(material), q3_paint_material(*m, file)).first;
-  return it->second.empty() ? nullptr : &it->second;
-}
-
-Q3HudFigures::Built build(Q3HudFigures& figures, Q3HudArt& art, std::string_view model,
-                          std::string_view flat) {
+Q3HudFigures::Built build(Q3HudArt& art, std::string_view model, std::string_view flat) {
   Q3HudFigures::Built out;
   if (art.files == nullptr) return out;
   if (art.own_things) {
@@ -201,46 +71,95 @@ Q3HudFigures::Built build(Q3HudFigures& figures, Q3HudArt& art, std::string_view
     if (ours.empty()) ours = ge::classic::own_icon_of("q3", flat);
     if (!ours.empty()) {
       out.mesh = ge::classic::own_icon_mesh(ours, true);
-      out.box = q3_figure_box(out.mesh);
+      out.box = q3_figure_box(out.mesh.pos, out.mesh.idx);
       if (!out.mesh.idx.empty()) return out;
     }
   }
   content::Q3Model file;
   std::string error;
-  if (!content::open_q3_model(*art.files, std::string(model), file, error)) return out;
+  if (!content::open_q3_model(*art.files, std::string(model), file, error) || file.levels.empty())
+    return out;
   ge::morph::SkinFile skin;
   if (const std::string name = head_skin_file(model, flat); !name.empty()) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> text = content::find_file(*art.files, name, store);
     skin = ge::morph::read_skin_file({reinterpret_cast<const char*>(text.data()), text.size()});
   }
-  out.mesh = q3_figure_mesh(file.levels[0], skin.pairs.empty() ? nullptr : &skin,
-                            [&](std::string_view m) { return material_picture(figures, art, m); });
-  out.box = q3_figure_box(out.mesh);
+  out.model = menu::q3_banner_of(
+      file.levels[0],
+      [&](std::string_view name) -> const ge::brush::Material* {
+        const ge::brush::Material* m =
+            art.materials != nullptr ? art.materials->find(name) : nullptr;
+        return m != nullptr && !m->file.empty() && m->fault.empty() ? m : nullptr;
+      },
+      [&](std::string_view path) { return picture_file(art, path); }, false,
+      skin.pairs.empty() ? nullptr : &skin);
+  // Its box is that of what covers: light over it reaches past the thing itself.
+  std::vector<uint32_t> covering;
+  for (const menu::Q3BannerPart& part : out.model.parts)
+    if (part.covers())
+      covering.insert(covering.end(), out.model.idx.begin() + part.first,
+                      out.model.idx.begin() + part.first + part.count);
+  out.box = q3_figure_box(out.model.pos, covering.empty() ? out.model.idx : covering);
   return out;
+}
+
+// `mesh` at `pose`, lit: the flat drawer shown its points as the eye sees them, each keeping its
+// size at the thing's own distance, so its shape (and so its shading) is true.
+ge::ui::Image draw_mesh(ge::overview::Mesh mesh, const menu::Q3BannerPose& pose, int width,
+                        int height) {
+  const double ahead = std::max(1.0, pose.origin[0]);
+  // The drawer has one scale: heights are brought to the width's.
+  const double squeeze = (pose.reach_w * height) / (pose.reach_h * width);
+  for (size_t v = 0; v + 2 < mesh.pos.size(); v += 3) {
+    double e[3];
+    for (size_t k = 0; k < 3; ++k) {
+      e[k] = pose.origin[k];
+      for (size_t i = 0; i < 3; ++i) e[k] += static_cast<double>(mesh.pos[v + i]) * pose.axis[i][k];
+    }
+    const double near = ahead / e[0];
+    const bool seen = e[0] >= 1;
+    mesh.pos[v] = seen ? static_cast<float>(-e[1] * near) : kFar;
+    mesh.pos[v + 1] = seen ? static_cast<float>(e[0]) : kFar;
+    mesh.pos[v + 2] = seen ? static_cast<float>(squeeze * e[2] * near) : kFar;
+  }
+  // The two lights together pass a full one, which the drawer's own stops at: drawn as much
+  // darker, and the picture lifted by the same afterwards.
+  const float full = pose.ambient + pose.direct;
+  ge::overview::TurnView view;
+  view.width = width, view.height = height;
+  view.elevation_deg = 0;
+  view.px_per_unit = 0.5 * width / (pose.reach_w * ahead);
+  view.filtered = true, view.supersample = 1;
+  view.light = {.ambient = pose.ambient / full,
+                .direct = pose.direct / full,
+                .to_light = {-pose.to_light[1], pose.to_light[2], -pose.to_light[0]}};
+  ge::ui::Image image = ge::overview::draw_turned(mesh, view);
+  for (size_t i = 0; i < image.rgba.size(); ++i)
+    if (i % 4 != 3)
+      image.rgba[i] = static_cast<uint8_t>(
+          std::lround(std::min(static_cast<float>(image.rgba[i]) * full, 255.0F)));
+  return image;
 }
 
 }  // namespace
 
-ge::overview::Mesh q3_figure_mesh(const ge::morph::Model& model, const ge::morph::SkinFile* skin,
-                                  const Q3FigurePicture& picture) {
-  return ge::classic::skinned_mesh(model, 0, skin, picture);
-}
-
-Q3FigureBox q3_figure_box(const ge::overview::Mesh& mesh) {
+Q3FigureBox q3_figure_box(std::span<const float> pos, std::span<const uint32_t> idx) {
   Q3FigureBox box;
-  for (size_t v = 0; v + 2 < mesh.pos.size(); v += 3)
+  bool first = true;
+  for (const uint32_t v : idx) {
+    if (size_t{v} * 3 + 2 >= pos.size()) continue;
     for (size_t axis = 0; axis < 3; ++axis) {
-      const float p = mesh.pos[v + axis];
-      box.lo[axis] = v == 0 ? p : std::min(box.lo[axis], p);
-      box.hi[axis] = v == 0 ? p : std::max(box.hi[axis], p);
+      const float p = pos[size_t{v} * 3 + axis];
+      box.lo[axis] = first ? p : std::min(box.lo[axis], p);
+      box.hi[axis] = first ? p : std::max(box.hi[axis], p);
     }
+    first = false;
+  }
   return box;
 }
 
-double q3_figure_view(const ge::overview::Mesh& mesh, const Q3FigureBox& box,
-                      const hud::Q3HudOp& op, bool head, int size, std::vector<float>& seen) {
-  // Where the model's origin stands from the eye: ahead, to the left, up.
+menu::Q3BannerPose q3_figure_pose(const Q3FigureBox& box, const hud::Q3HudOp& op, bool head) {
   float ahead = op.away, left = 0, up = op.lift;
   if (ahead <= 0) {
     const float tall = box.hi[2] - box.lo[2];
@@ -248,24 +167,36 @@ double q3_figure_view(const ge::overview::Mesh& mesh, const Q3FigureBox& box,
     left = 0.5F * (box.lo[1] + box.hi[1]);
     up = -0.5F * (box.lo[2] + box.hi[2]);
   }
-  ahead = std::max(ahead, 1.0F);
   const sh::ViewAxes turn = sh::angle_vectors({op.pitch, op.yaw, 0});
-  seen.resize(mesh.pos.size());
-  for (size_t v = 0; v + 2 < mesh.pos.size(); v += 3) {
-    // The point turned with the model (its axes: forward, left, up), then set before the eye.
-    const float x = mesh.pos[v], y = mesh.pos[v + 1], z = mesh.pos[v + 2];
-    const float depth = ahead + x * turn.forward.x - y * turn.right.x + z * turn.up.x;
-    const float side = left + x * turn.forward.y - y * turn.right.y + z * turn.up.y;
-    const float high = up + x * turn.forward.z - y * turn.right.z + z * turn.up.z;
-    if (depth < 1) {
-      seen[v] = kFar, seen[v + 1] = kFar, seen[v + 2] = kFar;
-      continue;
-    }
-    // The eye's own narrowing with distance, worked into the point: the drawer is flat.
-    const float near = ahead / depth;
-    seen[v] = -side * near, seen[v + 1] = depth, seen[v + 2] = high * near;
+  const sh::Vec3f axes[3] = {turn.forward, {-turn.right.x, -turn.right.y, -turn.right.z}, turn.up};
+  menu::Q3BannerPose pose;
+  pose.origin[0] = std::max(ahead, 1.0F), pose.origin[1] = left, pose.origin[2] = up;
+  for (size_t i = 0; i < 3; ++i)
+    pose.axis[i][0] = axes[i].x, pose.axis[i][1] = axes[i].y, pose.axis[i][2] = axes[i].z;
+  pose.reach_w = pose.reach_h = kQ3FigureHalfTan;
+  return pose;
+}
+
+sh::Vec3f q3_figure_sun(const ge::brush::MaterialBook& book,
+                        std::span<const ge::brush::Texture> textures) {
+  sh::Vec3f to_sun = kQ3NoSun;
+  for (const ge::brush::Texture& t : textures) {
+    const ge::brush::Material* m = book.find(t.name);
+    if (m == nullptr || m->refused() || !m->sun.set) continue;
+    // Its heading round the map and its height over the horizon, in degrees.
+    const sh::ViewAxes way = sh::angle_vectors({-m->sun.elevation, m->sun.degrees, 0});
+    to_sun = way.forward;
   }
-  return static_cast<double>(size) / (2.0 * static_cast<double>(ahead * kQ3FigureHalfTan));
+  return to_sun;
+}
+
+ge::ui::Image q3_draw_figure(const Q3HudFigures::Built& built, menu::Q3BannerPose pose,
+                             const sh::Vec3f& to_sun, int width, int height, double seconds) {
+  if (width <= 0 || height <= 0 || !(pose.reach_w > 0) || !(pose.reach_h > 0)) return {};
+  pose.ambient = kAmbient, pose.direct = kSun;
+  pose.to_light[0] = to_sun.x, pose.to_light[1] = to_sun.y, pose.to_light[2] = to_sun.z;
+  if (!built.mesh.idx.empty()) return draw_mesh(built.mesh, pose, width, height);
+  return menu::draw_q3_banner(built.model, pose, width, height, seconds);
 }
 
 const Q3HudFigures::Built* q3_figure_built(Q3HudFigures& figures, Q3HudArt& art,
@@ -273,38 +204,7 @@ const Q3HudFigures::Built* q3_figure_built(Q3HudFigures& figures, Q3HudArt& art,
   std::string key(model);
   if (is_head(model)) key += '|', key += flat;
   auto it = figures.built.find(key);
-  if (it == figures.built.end())
-    it = figures.built.emplace(key, build(figures, art, model, flat)).first;
-  return it->second.mesh.idx.empty() ? nullptr : &it->second;
-}
-
-const menu::Q3Banner* q3_figure_glow(Q3HudFigures& figures, Q3HudArt& art, std::string_view model) {
-  auto it = figures.glows.find(model);
-  if (it == figures.glows.end()) {
-    menu::Q3Banner glow;
-    content::Q3Model file;
-    std::string error;
-    if (art.files != nullptr && art.materials != nullptr &&
-        content::open_q3_model(*art.files, std::string(model), file, error) &&
-        !file.levels.empty()) {
-      glow = menu::q3_banner_of(
-          file.levels[0],
-          [&](std::string_view name) -> const ge::brush::Material* {
-            const ge::brush::Material* m = art.materials->find(name);
-            return m != nullptr && !m->file.empty() && m->fault.empty() ? m : nullptr;
-          },
-          [&](std::string_view path) -> std::optional<ge::ui::Image> {
-            auto opened = content::open_picture(*art.files, path);
-            if (!opened) return std::nullopt;
-            ge::ui::Image img;
-            img.width = opened->width, img.height = opened->height;
-            img.rgba = std::move(opened->rgba);
-            return img;
-          },
-          true);
-    }
-    it = figures.glows.emplace(std::string(model), std::move(glow)).first;
-  }
+  if (it == figures.built.end()) it = figures.built.emplace(key, build(art, model, flat)).first;
   return it->second.ready() ? &it->second : nullptr;
 }
 
@@ -333,23 +233,19 @@ const ge::ui::Image* q3_hud_figure(Q3HudFigures& figures, Q3HudArt& art, const h
   while (figures.shown.size() <= static_cast<size_t>(place)) figures.shown.emplace_back();
   Q3HudFigures::Shown& shown = figures.shown[static_cast<size_t>(place)];
   if (shown.key == key && shown.size == size && shown.yaw == op.yaw && shown.pitch == op.pitch &&
-      shown.away == op.away && shown.lift == op.lift) {
+      shown.away == op.away && shown.lift == op.lift && shown.to_sun == figures.to_sun &&
+      (shown.seconds == art.seconds || !built.model.moves())) {
     return &shown.image;
   }
-  ge::overview::Mesh seen;
-  seen.st = built.mesh.st, seen.rect = built.mesh.rect, seen.idx = built.mesh.idx;
-  seen.tex = built.mesh.tex, seen.tw = built.mesh.tw, seen.th = built.mesh.th;
-  ge::overview::TurnView view;
-  view.bright = kBright;
-  view.width = size, view.height = size;
-  view.elevation_deg = 0;
-  view.px_per_unit = q3_figure_view(built.mesh, built.box, op, is_head(op.name), size, seen.pos);
   const uint64_t revision = shown.image.revision + 1;  // a GPU copy is uploaded again
-  shown.image = ge::overview::draw_turned(seen, view);
+  shown.image = q3_draw_figure(built, q3_figure_pose(built.box, op, is_head(op.name)),
+                               figures.to_sun, size, size, art.seconds);
   shown.image.revision = revision;
   shown.key = std::move(key);
   shown.size = size;
   shown.yaw = op.yaw, shown.pitch = op.pitch, shown.away = op.away, shown.lift = op.lift;
+  shown.to_sun = figures.to_sun;
+  shown.seconds = art.seconds;
   ++figures.drawn;
   return &shown.image;
 }

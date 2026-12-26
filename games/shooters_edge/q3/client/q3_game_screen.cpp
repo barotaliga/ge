@@ -179,6 +179,7 @@ void Q3GameScreen::pictures(const ClassicPictures& pics) {
   loading = {};
   figures = {};
   hosted_figures_ = {};
+  sun_of_ = nullptr;
   if (!art.own_things) return;
   constexpr int kOwnIcon = 128;  // texels a side: twice the packs' own
   for (const ge::classic::OwnIconRow& row : ge::classic::own_icon_rows())
@@ -505,6 +506,14 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     art.materials = &materials_.book;
     materials_read_ = true;
   }
+  // The figures are lit by the sun of the map being played.
+  if (shared_2d_ != nullptr && shared_2d_->world != nullptr) {
+    const std::vector<ge::brush::Texture>& worn = shared_2d_->world->map.textures;
+    if (sun_of_ != worn.data()) {
+      sun_of_ = worn.data();
+      figures.to_sun = hosted_figures_.to_sun = q3_figure_sun(materials_.book, worn);
+    }
+  }
   // Over whichever HUD is drawn, as the game's client draws them after its client game: the line
   // naming the recording being written, and the graph along the bottom (timegraph, debuggraph).
   const auto engine_lines = [&] {
@@ -517,6 +526,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   art.keep_shape = on.wide;  // cg_widehud, read each frame
   if (draw_hosted(dl, *view, width, height)) return engine_lines(), true;
   q3_hosted_sounds_end(view->stream);  // our HUD: our sounds
+  art.seconds = 0.001 * time;          // its pictures move on the match's clock
   draw_q3_view_border(dl, art, view_share, width, height);
   // The frame rate: the frames drawn over the last half second of the window's clock.
   ++fps_frames_;
