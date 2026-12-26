@@ -591,9 +591,9 @@ void string_command(QwServer& s, int slot, const std::string& line) {
   auto signon_ok = [&] { return !stale && c.state == ConnState::connected; };
   // A command filter (server/cmdfilter.hpp) refuses any line but the signon's and the downloads'.
   const bool protocol = cmd == "new" || cmd == "pext" || cmd == "soundlist" || cmd == "modellist" ||
-                        cmd == "prespawn" || cmd == "spawn" || cmd == "begin" || cmd == "drop" ||
-                        cmd == "download" || cmd == "nextdl" || cmd == "stopdownload" ||
-                        cmd == "stopdl";
+                        cmd == "prespawn" || cmd == "spawn" || cmd == "begin" ||
+                        (cmd == "drop" && w.count == 1) || cmd == "download" || cmd == "nextdl" ||
+                        cmd == "stopdownload" || cmd == "stopdl";
   if (const ge::server::CmdFilter* f =
           protocol ? nullptr : ge::server::cmdfilter_match(s.cmd_filters, line)) {
     s.counts.filtered++;
@@ -633,7 +633,7 @@ void string_command(QwServer& s, int slot, const std::string& line) {
     if (signon_ok()) cmd_spawn(s, slot, std::atoi(pg::word(w, 2)));
   } else if (cmd == "begin") {
     if (signon_ok()) cmd_begin(s, slot);
-  } else if (cmd == "drop") {
+  } else if (cmd == "drop" && w.count == 1) {  // `drop tech` is a word of the game's
     qw_drop(s, slot, "left the server");
   } else if (cmd == "pings") {
     for (int j = 0; j < sh::kMaxClients; j++)

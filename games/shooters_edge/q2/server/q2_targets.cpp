@@ -57,7 +57,7 @@ bool targets_spawn(Q2Server& s, int i) {
       return true;
     }
     case kKey:
-      e.needs = sq_item(key(s, e, "item"), s.opt.pack);
+      e.needs = sq_item(key(s, e, "item"), s.things);
       if (e.needs < 0 || e.target.empty()) e.gone = true;  // said at load (q2_lines.cpp)
       add_sound(s, "misc/keytry.wav");
       add_sound(s, "misc/keyuse.wav");
@@ -213,7 +213,7 @@ bool targets_spawn(Q2Server& s, int i) {
     case kSpawner: {
       const std::string made = e.target;
       if (monster_class(made,
-                        s.opt.pack)) {  // its monsters wait unseen, each a map entity of its own
+                        s.things)) {  // its monsters wait unseen, each a map entity of its own
         if (deathmatch(s)) return true;
         Q2Entity spare;
         spare.classname = made;

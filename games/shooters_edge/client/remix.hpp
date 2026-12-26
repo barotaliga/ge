@@ -96,6 +96,8 @@ struct RemixSettings {
   std::string bots;      // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
   std::string hurt;      // cr_hurt: "" the played game's, q3 Quake III Arena's blood on the view
   std::string hitsound;  // cr_hitsound: "" the played game's, q3 Quake III Arena's hit beep
+  std::string grapple;   // cr_grapple: "" the played game's own, q2 Quake II's grapple
+  std::string techs;     // cr_techs: "" the played game's own, q2 Quake II's four techs
   profiles::RemixBalance
       balance;             // cr_items_strong_min, cr_items_strong_share, cr_items_pool_radius
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
@@ -104,12 +106,13 @@ struct RemixSettings {
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_player, cr_physics,
 // cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots,
-// cr_player_collision, cr_hurt, cr_hitsound.
-using RemixParts = std::array<std::string, 14>;
+// cr_player_collision, cr_hurt, cr_hitsound, cr_grapple, cr_techs.
+using RemixParts = std::array<std::string, 16>;
 inline RemixParts remix_parts(const RemixSettings& s) {
   return {s.items,    s.player,    s.physics,   s.sounds,    s.over_mods ? "1" : "0",
           s.monsters, s.menu,      s.crosshair, s.announcer, s.awards,
-          s.bots,     s.collision, s.hurt,      s.hitsound};
+          s.bots,     s.collision, s.hurt,      s.hitsound,  s.grapple,
+          s.techs};
 }
 
 // Whether `s` asks for a part that is the player's screen alone, whatever level is on it: the menu,
@@ -126,7 +129,7 @@ inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play &
 
 // `cr_enabled`, `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`, `cr_sounds`,
 // `cr_announcer`, `cr_awards`, `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`,
-// `cr_hurt`, `cr_hitsound`, `cr_expansions` and the balance's, writing `out`.
+// `cr_hurt`, `cr_hitsound`, `cr_grapple`, `cr_techs`, `cr_expansions` and the balance's, writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -142,6 +145,9 @@ struct RemixState {
   std::string other_basedir;    // its install
   std::vector<KnownGame> more;  // the full games past it, their maps playable too
   bool expansions = true;       // cr_expansions: the other game's mission packs mounted too
+  // Quake II's install while `cr_grapple` or `cr_techs` asks for its things and it holds them (its
+  // capture the flag's folder, `kFlagFolder`), else "": their models and sounds are read there.
+  std::string flag_basedir;
   std::string why;              // when off but enabled: what is missing, in the game's words
 };
 
@@ -152,6 +158,17 @@ inline bool asks_ours(const RemixSettings& s) {
 }
 // Whether they ask for anything of another game's by name.
 bool asks_others(const RemixSettings& s);
+// Whether they ask for the grapple or the techs, which are Quake II's capture the flag's and played
+// in Quake II's other matches too.
+inline bool asks_flag_things(const RemixSettings& s) {
+  return s.enabled && (!s.grapple.empty() || !s.techs.empty());
+}
+// Quake II's capture the flag as it is installed: a folder beside its base game's.
+inline constexpr std::string_view kFlagFolder = "ctf";
+// Quake II's install among those the window or the server knows, as `RemixState::flag_basedir`;
+// `why` says what is missing when the things are asked for and it holds none.
+std::string flag_install(const RemixSettings& s, std::span<const KnownGame> games,
+                         std::string& why);
 
 // The classic games this computer knows: the played one at `played_basedir`, the others from
 // their `fs_basedir_<id>` in `base` (installs.hpp), each with its edition; a game whose matches
@@ -261,6 +278,9 @@ struct RemixFiles {
   // he hears when his shot hurts someone (`cr_hitsound`), both `voice_game`'s rule
   // (client/remix_hurt.hpp): "" while off or the played game's own.
   std::string_view hurt, hitsound;
+  // The game whose grapple the players have (`cr_grapple`) and whose techs lie on the map
+  // (`cr_techs`), the server lines `sv_grapple` and `sv_techs`: "" the played game's own rules.
+  std::string_view grapple, techs;
   // A mod's own module plays the rules (its qwprogs.qvm), or a mission pack's own program plays
   // its campaign (`rules_keep_own`): it sets the weapons, the HUD's numbers and the physics, so
   // `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
@@ -271,16 +291,22 @@ struct RemixFiles {
   }
   // True while the weapons held are not the game's own (cr_items, or another game's rules).
   bool wears_items() const { return worn != nullptr || looks != nullptr || arms != nullptr; }
-  // True while the server reads the other game's files: wearing, or `cr_monsters` naming the other
-  // game (its monsters' models and sounds).
-  bool from_files() const { return wearing() || (!monsters.empty() && monsters != played); }
+  // True while the server reads the other game's files: wearing, the grapple or the techs, or
+  // `cr_monsters` naming the other game (its monsters' models and sounds).
+  bool from_files() const {
+    return wearing() || flag_things() || (!monsters.empty() && monsters != played);
+  }
+  // True while the grapple or the techs are Quake II's capture the flag's.
+  bool flag_things() const { return !grapple.empty() || !techs.empty(); }
   // Where a level's world and its models are read: the remix's `files` for another game's map
   // (`theirs`) or while the server names models of another game's, else the game's `own`.
   const SearchPath& level_from(const SearchPath& own, bool theirs) const {
     return state.on && (theirs || from_files()) ? files : own;
   }
   // True while a sound may be heard from the other game's files: wearing, or `cr_sounds` naming it.
-  bool heard_from_files() const { return wearing() || (!heard.empty() && heard != played); }
+  bool heard_from_files() const {
+    return wearing() || flag_things() || (!heard.empty() && heard != played);
+  }
   // How many of the first sources the game heard owns (DemoSounds::hear_as's `theirs`): the other
   // game's while the sounds are its, else 0.
   size_t heard_theirs() const {
@@ -297,6 +323,7 @@ struct RemixFiles {
     worn = nullptr, looks = nullptr, ours = nullptr, figure = nullptr, physics = nullptr,
     heard = {}, things_heard = false, body = {};
     menu = {}, charset = {}, voice = {}, awards = {}, hurt = {}, hitsound = {};
+    grapple = {}, techs = {};
   }
   // True while a base game's campaign needs the engine's own campaign rules: they wear the other
   // game's weapons, or ours, by the arsenal's rows (`cr_items`) and run its monsters

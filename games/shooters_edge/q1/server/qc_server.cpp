@@ -110,6 +110,16 @@ constexpr ModSetting kModSettings[] = {
      "arena: the predicted move; original: the server's own step; auto: original for a "
      "single-player program, else arena (the default)",
      con::CvarKind::text, true, false, "sv_physics"},
+    {"sv_grapple", "",
+     "Whose grapple the players have, a hook on a cable that draws them to what it bites, from the "
+     "next map (classic remix). The key of +hook throws it.",
+     "\"\": none, as Quake has none (the default); q2: Quake II's", con::CvarKind::text, false, false,
+     "sv_techs"},
+    {"sv_techs", "",
+     "Whose techs lie on the map in deathmatch, four lasting powers of which a player carries one, "
+     "from the next map (classic remix).",
+     "\"\": none, as Quake has none (the default); q2: Quake II's", con::CvarKind::text, false, false,
+     "sv_grapple deathmatch"},
     {"sv_idealpitchscale", "0.8",
      "How far a single-player program tilts the view on a slope, in degrees a unit of step.",
      "0: no tilt; N: that many degrees (0.8 the default)", con::CvarKind::number, false, false,

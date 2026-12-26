@@ -27,7 +27,7 @@ bool q2_named_trail(const FxScene& l, FxState& s, const Effect& e, const double 
 // QUAKE II'S MODEL EFFECTS in the classic look (q2/client/q2_world_fx.cpp, q2_model_fx.hpp): the
 // pool's effects of kind `code` at `at` off a face along `way` (map units); a blast of kind `code`
 // (its specks unless `no_specks`, its ball or burst and its light; false: not one of Quake II's
-// own, drawn as any game's); a monster's or the grapple's cable held for 0.2 s by its source (false
+// own, drawn as any game's); a monster's cable held for 0.2 s by its source (false
 // for any other effect); the BFG's laser; and each frame every live one placed as a model (the
 // cables' segments, `me` the player's own origin for his own) and lit, the lasers as strips.
 void q2_model_fx(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t);

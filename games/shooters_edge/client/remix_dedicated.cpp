@@ -178,10 +178,14 @@ std::string open_as(RemixFiles& r, const RemixSettings& s,
     if (check_game_folder(at, &g.basedir, &why, *p) && edition_of(g.basedir, *p) == Edition::full)
       st.more.push_back(std::move(g));
   }
+  std::vector<KnownGame> there = st.more;
+  there.push_back({st.other, st.other_basedir, Edition::full});
+  there.push_back({std::string(played), root, Edition::full});
+  st.flag_basedir = flag_install(s, there, st.why);
   if (!open_remix(r, st, played, root, game, why)) return off(why);
   r.mod_rules = mod_rules;
   remix_dress(r, s, played);
-  return remix_on_line(st);
+  return remix_on_line(st) + (st.why.empty() ? "" : " " + st.why);
 }
 
 // The cr_ rules and the installs of `rules`, those left empty dropped.

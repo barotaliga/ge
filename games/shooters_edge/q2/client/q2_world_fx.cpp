@@ -139,8 +139,7 @@ bool q2_enhance_pack_hit(FxState& s, int code, const double p[3], const double n
 }
 
 bool q2_cable(FxState& s, const Effect& e, double t) {
-  const bool ctf = e.name == "te_grapple_cable";
-  if (!ctf && e.name != "te_parasite_attack" && e.name != "te_medic_cable_attack") return false;
+  if (e.name != "te_parasite_attack" && e.name != "te_medic_cable_attack") return false;
   auto c = std::find_if(q2_fx(s).cables.begin(), q2_fx(s).cables.end(),
                         [&](const Q2FxState::Cable& k) { return k.entity == e.entity; });
   if (c == q2_fx(s).cables.end()) {
@@ -151,8 +150,6 @@ bool q2_cable(FxState& s, const Effect& e, double t) {
   c->entity = e.entity;
   c->from = e.at;
   c->to = e.end;
-  c->ctf = ctf;
-  c->offset = ctf ? e.way : sh::Vec3f{0, 0, 0};
   c->until = t + kQ2CableS;
   return true;
 }
@@ -301,15 +298,11 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
   // Their roll's seed taken only while one is up: another game's effects keep their own seeds.
   ge::core::Rng roll = ge::core::make_rng(q2_fx(s).cables.empty() ? 0 : s.seed++);
   for (const Q2FxState::Cable& c : q2_fx(s).cables) {
-    sh::Vec3f from = c.from;
-    if (me_entity > 0 && c.entity == me_entity)  // the player's own: from him as drawn
-      from = {me.origin.x + c.offset.x, me.origin.y + c.offset.y, me.origin.z + c.offset.z};
     Chain chain;
-    chain.modelindex =
-        first + static_cast<int>(c.ctf ? Q2FxModel::ctf_segment : Q2FxModel::segment);
+    chain.modelindex = first + static_cast<int>(Q2FxModel::segment);
     chain.fit = chain.no_shadow = true;
     chain.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
-    place_chain(from, c.to, chain, roll, entity, out.models);
+    place_chain(c.from, c.to, chain, roll, entity, out.models);
   }
   q2_draw_held(s, first, me, me_entity, t, entity, out);
   // The BFG's lasers, a tenth of a second each: a crackling green arc (r_beams), else a strip 4

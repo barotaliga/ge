@@ -102,6 +102,7 @@
 #include "shooters_edge/client/both_palettes.hpp"
 #include "shooters_edge/client/chain.hpp"
 #include "shooters_edge/client/creature_fx.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
 #include "shooters_edge/client/own_beam.hpp"
@@ -479,6 +480,7 @@ struct FxState {
   // A game module's own effects (Quake II's: q2/client/q2_fx_state.hpp), made by the module on
   // its first effect and dropped with the map's effects; a moved state takes it along.
   std::unique_ptr<void, GameFxFree> game_fx;
+  std::vector<HookCable> hook_cables;  // the grapples' cables up (hook_cable.hpp)
   // Quake II's bubbles as the engine's bubble sprites (r_bubbles): each from its trail, born at.
   struct OwnBubble {
     effects::RisingBubble b;

@@ -25,6 +25,7 @@ constexpr Control kControls[] = {
     {"+right", "TURN RIGHT"},        {"weapnext", "NEXT WEAPON"},     {"weapprev", "PREV WEAPON"},
     {"+movedown", "SWIM DOWN"},      {"+moveup", "SWIM UP"},          {"messagemode", "CHAT"},
     {"messagemode2", "TEAM CHAT"},   {"messagemode3", "CHAT NEARBY"}, {"+voice", "TALK TO ALL"},
+    {"+hook", "GRAPPLE"},
     {"+voice_team", "TALK TO TEAM"}, {"+voice_near", "TALK NEARBY"},  {"+lookup", "LOOK UP"},
     {"+lookdown", "LOOK DOWN"},      {"centerview", "CENTER VIEW"},   {"+mlook", "MOUSE LOOK"},
     {"+klook", "KEYBOARD LOOK"},

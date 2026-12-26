@@ -80,6 +80,11 @@ constexpr std::string_view kHurtValues =
     "\"\": the played game's own (the default: none in Quake or Quake II); q3: Quake III "
     "Arena's";
 
+// The grapple and the techs are Quake II's capture the flag's alone.
+constexpr std::string_view kFlagValues =
+    "\"\": the played game's own rules (the default); q2: Quake II's, whose capture the flag must "
+    "be installed";
+
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   // The server's settings (M18u13c): the window's own match plays them and tells them to everyone
   // who joins (`remix_info_lines`); kept in the player's config for the next match hosted.
@@ -236,6 +241,26 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kHurtValues,
               .related = "cr_hurt cr_announcer"},
              &out->hitsound);
+  cvars.bind({.name = "cr_grapple",
+              .fallback = "",
+              .flags = kServerSetting,
+              .help = "Whose grapple the players have under classic remix, a hook on a cable that "
+                      "draws them to what it bites, thrown and held by the key of +hook, from the "
+                      "next map.",
+              .kind = ge::console::CvarKind::text,
+              .values = kFlagValues,
+              .related = "cr_techs cr_items +hook"},
+             &out->grapple);
+  cvars.bind({.name = "cr_techs",
+              .fallback = "",
+              .flags = kServerSetting,
+              .help = "Whose techs lie on the map under classic remix, lasting powers of which a "
+                      "player carries one until he falls, from the next map: half the harm taken, "
+                      "twice the harm done, weapons twice as fast, or health that grows back.",
+              .kind = ge::console::CvarKind::text,
+              .values = kFlagValues,
+              .related = "cr_grapple cr_items"},
+             &out->techs);
   cvars.bind({.name = "cr_expansions",
               .fallback = "1",
               .flags = kServerSetting,
@@ -335,9 +360,24 @@ bool asks_others(const RemixSettings& s) {
   for (const std::string* part :
        {&rest.items, &rest.player, &rest.physics, &rest.collision, &rest.sounds, &rest.monsters,
         &rest.menu, &rest.crosshair, &rest.announcer, &rest.awards, &rest.bots, &rest.hurt,
-        &rest.hitsound})
+        &rest.hitsound, &rest.grapple, &rest.techs})
     if (!part->empty()) return true;
   return !asks_ours(s);  // `cr_enabled 1` alone asks for the other games' maps
+}
+
+std::string flag_install(const RemixSettings& s, std::span<const KnownGame> games,
+                         std::string& why) {
+  if (!asks_flag_things(s)) return "";
+  for (const KnownGame& g : games) {
+    std::error_code ec;
+    if (g.id == "q2" && !g.basedir.empty() &&
+        std::filesystem::is_directory(std::filesystem::path(g.basedir) / kFlagFolder, ec))
+      return g.basedir;
+  }
+  why =
+      "The grapple and the techs stay out: they come with Quake II's capture the flag, the folder "
+      "ctf beside baseq2 in Quake II's own.";
+  return "";
 }
 
 RemixState remix_check(const RemixSettings& s, std::string_view played,
@@ -383,6 +423,7 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
         profiles::find_game(g.id) != nullptr)
       st.more.push_back(g);
   st.expansions = s.expansions;
+  st.flag_basedir = flag_install(s, games, st.why);
   return st;
 }
 
@@ -463,6 +504,19 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
   return campaign && content.campaign != nullptr && !r.pack.empty();
 }
 
+namespace {
+
+// The game whose grapple or techs a match has, `asked` by its setting: a mod's rules keep their own.
+std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
+                                std::string_view played) {
+  const bool there = r.state.on && !r.state.flag_basedir.empty() && !r.mod_rules;
+  // The rules that throw the hook and lay the techs down.
+  const bool plays = played == "q1" || played == "q2";
+  return there && plays && asked == "q2" ? "q2" : std::string_view();
+}
+
+}  // namespace
+
 bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played) {
   const profiles::RemixArsenal* worn = r.mod_rules ? nullptr : worn_arsenal(s, r.state, played);
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
@@ -497,6 +551,8 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view bots = voice_game(s.bots, r.state, played);
   const std::string_view hurt = voice_game(s.hurt, r.state, played);
   const std::string_view hitsound = voice_game(s.hitsound, r.state, played);
+  const std::string_view grapple = flag_things_of(s.grapple, r, played);
+  const std::string_view techs = flag_things_of(s.techs, r, played);
   const std::string_view body = worn_body(s, r.state, played, r.mod_rules);
   // Another game's things are taken with its sounds, unless `cr_sounds` names a third game's.
   const bool things = (worn != nullptr || looks != nullptr || arms != nullptr) &&
@@ -505,11 +561,14 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
       figure == r.figure && physics == r.physics && heard == r.heard && monsters == r.monsters &&
       menu == r.menu && charset == r.charset && crosshair == r.crosshair && voice == r.voice &&
       awards == r.awards && bots == r.bots && body == r.body && hurt == r.hurt &&
-      hitsound == r.hitsound && things == r.things_heard)
+      hitsound == r.hitsound && grapple == r.grapple && techs == r.techs &&
+      things == r.things_heard)
     return false;
   r.body = body;
   r.hurt = hurt;
   r.hitsound = hitsound;
+  r.grapple = grapple;
+  r.techs = techs;
   r.bots = bots;
   r.voice = voice;
   r.awards = awards;
@@ -555,6 +614,9 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (const std::string_view worn = monsters_worn_over(r);
       !worn.empty() && !profiles::renames_monsters(r.played))
     lines.push_back("set sv_monsters \"" + std::string(worn) + "\"");
+  if (!r.grapple.empty())
+    lines.push_back("set sv_grapple \"" + std::string(r.grapple) + "\"");
+  if (!r.techs.empty()) lines.push_back("set sv_techs \"" + std::string(r.techs) + "\"");
   // Another game's sounds on rules without footsteps: theirs too, at each stride of a run.
   if ((r.heard == "q2" && r.played != "q2") ||
       ((r.heard == "rtcw" || r.heard == "q3") && r.played == "q1"))
@@ -625,6 +687,9 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   tell("cr_announcer", r.voice);
   tell("cr_awards", r.awards);
   tell("cr_bots", r.bots);
+  // Told by a Quake II server too: only its capture the flag has them by its own rules.
+  if (!r.grapple.empty()) out.push_back("serverinfo cr_grapple " + std::string(r.grapple));
+  if (!r.techs.empty()) out.push_back("serverinfo cr_techs " + std::string(r.techs));
   return out;
 }
 
@@ -642,6 +707,8 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
     if (k == "cr_announcer") s.announcer = v;
     if (k == "cr_awards") s.awards = v;
     if (k == "cr_bots") s.bots = v;
+    if (k == "cr_grapple") s.grapple = v;
+    if (k == "cr_techs") s.techs = v;
   }
   return s;
 }

@@ -209,6 +209,7 @@ enum class EffectModel : uint8_t {
   place_q2,
   figure_q2,
   q2_fx,
+  hook_segment = q2_fx + 5,  // a grapple's cable (hook_cable.hpp)
   bubble = q2_fx + 9
 };
 inline constexpr const char* kEffectModels[] = {"progs/s_explod.spr",
