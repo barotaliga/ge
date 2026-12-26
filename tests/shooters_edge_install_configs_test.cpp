@@ -633,8 +633,7 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
 // Older builds saved Quake II's own `cl_run 0` in the series' config, so every game walked. Such a
 // file's is passed over; one the player chooses since is saved, and stands at the next start.
 TEST(quake_ii_s_walk_in_an_older_save_is_not_the_player_s_choice) {
-  const ge::classic::content::Profile& three = ge::classic::content::kProfiles[2];
-  const std::string base(three.base_dir);
+  const std::string base(ge::classic::content::kProfiles[2].base_dir);
   const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_run";
   ge::test::clear_dir(root);
   write(root / base / "default.cfg", "unbindall\n");
@@ -642,7 +641,8 @@ TEST(quake_ii_s_walk_in_an_older_save_is_not_the_player_s_choice) {
   write(series, std::string(ge::console::kSavedHeader) +
                     "\ncl_run       \"0\"  // Whether you always run.\nsensitivity \"5\"\n");
   const cl::SeriesConfig run_series{{series}, {}, {}};
-  const auto runs = [&root, &base, &three, &series, &run_series](const std::string& typed) {
+  const auto runs = [&](const std::string& typed) {
+    const ge::classic::content::Profile& three = ge::classic::content::kProfiles[2];
     Marks q3;
     ge::shooter::Controls hands;
     ge::shooter::add_control_cvars(q3.con, hands);
