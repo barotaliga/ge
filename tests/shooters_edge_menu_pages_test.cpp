@@ -205,14 +205,13 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   w.con.execute("menu_games");
   g.update({}, false, host, 0.016);
   CHECK(g.open() && g.in_games() && listed == 1);
-  // The names are pictures, never words: each game's decodes, an unknown id's is empty.
-  CHECK(!sm::game_name_picture("q1").rgba.empty());
-  CHECK(!sm::game_name_picture("q2").rgba.empty());
-  CHECK(!sm::game_name_picture("q3").rgba.empty());
-  CHECK(sm::game_name_picture("other").rgba.empty());
-  // The cursor starts on the game playing; ENTER on it goes back to the root.
-  MenuInput accept;
+  // The cursor starts on the game playing; ENTER opens its own list, and ENTER on the original
+  // playing goes back to the root.
+  MenuInput accept, back;
   accept.accept = true;
+  back.back = true;
+  g.update(accept, false, host, 0.016);
+  CHECK(g.in_games() && g.games().game() == "q1");
   g.update(accept, false, host, 0.016);
   CHECK(!g.in_games() && g.main().top().id == "main");
   CHECK(!g.take_game().asked);
@@ -222,10 +221,14 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   down.down = true;
   g.update(down, false, host, 0.016);
   g.update(accept, false, host, 0.016);
+  CHECK(!g.take_game().asked && g.games().game() == "q2");
+  g.update(accept, false, host, 0.016);
   sm::GameMenu::GameAsk ask = g.take_game();
   CHECK(ask.asked && !ask.browse && ask.id == "q2" && ask.install == "/b/game");
   CHECK(!g.take_game().asked);  // once
-  // ADD GAME, the last row: the folder chooser.
+  // ESCAPE back to the games, on the game left; ADD GAME, the last row: the folder chooser.
+  g.update(back, false, host, 0.016);
+  CHECK(g.in_games() && g.games().game().empty() && g.games().selected() == 1);
   g.update(down, false, host, 0.016);
   g.update(accept, false, host, 0.016);
   ask = g.take_game();
@@ -445,10 +448,8 @@ TEST(both_looks_lay_every_page_out_clean) {
   CHECK(art.strip_print != 0 && art.letters.empty());
   const auto letters = [](const sm::ClassicArt& a, const DrawList& dl) {
     int n = 0;
-    // The carved letters at every tone (SELECT GAME greys the games not playing).
     for (const auto& c : dl.cmds())
-      for (const sm::Tone tone : {sm::Tone::full, sm::Tone::half, sm::Tone::grey})
-        for (const auto& [ch, img] : sm::toned(a.letters, tone)) n += c.box.image == &img ? 1 : 0;
+      for (const auto& [ch, img] : a.letters) n += c.box.image == &img ? 1 : 0;
     return n;
   };
   const auto root = [&](const sm::ClassicArt& a, const ge::ui::Image* img) {
@@ -475,8 +476,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   CHECK(root(pack, &pack.glyphs).first < root(art, &art.glyphs).first);
   CHECK(sm::carved_text_width(pack, "Demos") > 0 && sm::carved_text_width(pack, "Demos!") == 0);
 
-  // SELECT GAME's title and the games' names: a picture a letter, five for Quake and
-  // seven for Quake II's (its numeral); the stand-in's draw none and fall back to the pictures.
+  // SELECT GAME's title: a picture a letter; the games under it are rows of the glyph sheet.
   const auto names = [&](const sm::ClassicArt& a) {
     sm::GamesPage page;
     page.set_games({{.id = "q1", .install = "/a"}, {.id = "q2", .install = "/b"}});
@@ -488,7 +488,7 @@ TEST(both_looks_lay_every_page_out_clean) {
     return letters(quake, dl);
   };
   CHECK(names(art) == 0);
-  CHECK(names(pack) == 10 + 5 + 7);
+  CHECK(names(pack) == 10);
 
   // A speck a letter's box catches of a neighbour is left out: the u here a 5 px square and a
   // 2 px speck beside it in Quit's u box.

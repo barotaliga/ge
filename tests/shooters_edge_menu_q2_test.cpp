@@ -120,7 +120,6 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
     art.pictures.emplace(b, make_image(275, 32, hex(0x505050)));
   art.game = "q2";  // what Quake II's adapter says of its plates
   art.screen = 240;
-  art.game_rows = {.name = 32, .ease = 12, .edition = 2};
   CHECK(art.of("q2") && !art.loaded() && art.menu_ready());
   CHECK(art.screen_height() == 240);
   CHECK(sm::banner_of("options") == "m_banner_options" && sm::banner_of("help").empty());
@@ -213,9 +212,8 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
         40 + 17 * 12 + 16 * 5 + 12 + 8 + 39);
   CHECK(sm::banner_layout(art, "DEMOS", nullptr) == 0);  // no letters cut
 
-  // A page under the root takes its banner; SELECT GAME's title is on a banner and the names on
-  // tags: the title's 10 letters over 2 strips of metal, Quake's 5 letters, its ends and
-  // a strip, Quake II's 7 letters, its ends and 2 strips (a space draws nothing).
+  // A page under the root takes its banner; SELECT GAME's title is on a banner, its 10
+  // letters over 2 strips of metal (a space draws nothing); the games are rows of the glyph sheet.
   g.show(host, "options");
   {
     DrawList dl;
@@ -233,9 +231,8 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   int pieces = 0;
   for (const auto& c : dl.cmds())
     for (const auto* set : {&pack.letters, &pack.letters_lit})
-      for (const sm::Tone tone : {sm::Tone::full, sm::Tone::half, sm::Tone::grey})
-        for (const auto& [ch, img] : sm::toned(*set, tone)) pieces += c.box.image == &img ? 1 : 0;
-  CHECK(pieces == 12 + 8 + 11);
+      for (const auto& [ch, img] : *set) pieces += c.box.image == &img ? 1 : 0;
+  CHECK(pieces == 12);
 }
 
 TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {

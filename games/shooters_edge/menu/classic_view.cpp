@@ -54,9 +54,9 @@ std::string sentence(std::string_view s) {
   return out;
 }
 
-bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit, Tone tone) {
+bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit) {
   const ClassicPages* pages = pen.art.pages;
-  return pages != nullptr && pages->word != nullptr && pages->word(pen, id, x, y, lit, tone);
+  return pages != nullptr && pages->word != nullptr && pages->word(pen, id, x, y, lit);
 }
 
 float carved_width(const ClassicArt& art, std::string_view id) {

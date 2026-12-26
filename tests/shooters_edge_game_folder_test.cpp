@@ -370,7 +370,7 @@ TEST(each_game_keeps_its_own_install_and_reads_as_its_edition) {
   CHECK(cl::edition_of(full.string(), classic) == cl::Edition::full);
   CHECK(cl::edition_of((shareware / "gone").string(), classic) == cl::Edition::unknown);
   CHECK(cl::edition_words(cl::Edition::shareware, classic) == "Shareware");
-  CHECK(cl::edition_words(cl::Edition::full, classic) == "Registered");
+  CHECK(cl::edition_words(cl::Edition::full, classic) == "Full game");
 }
 
 TEST(the_file_words_link_over_the_game_s_files) {

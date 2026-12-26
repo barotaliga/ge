@@ -664,13 +664,30 @@ void run(gl::Lab& lab) {
                           std::to_string(menu.top().items.size()), std::to_string(shown)});
     lab.metric(std::string(s.id) + ".shown", shown, "count");
   }
-  // SELECT GAME drawn by the look itself, the game playing in focus, one pack under its game.
-  {
+  // SELECT GAME drawn by the look itself: the games, the one playing in focus, then its own list
+  // with more packs than fit, scrolled to the last.
+  for (const bool own_list : {false, true}) {
     sm::GamesPage games;
-    games.set_games({{.id = "q1", .install = "quake", .edition = "Shareware"},
-                     {.id = "q2", .install = "quake2"},
-                     {.id = "q3", .install = "quake3", .playing = true}});
+    std::vector<sm::GameRow> rows = {
+        {.id = "q1", .install = "quake", .edition = "Shareware"},
+        {.id = "q2", .install = "quake2"},
+        {.id = "q3", .install = "quake3", .edition = "Full game", .playing = true},
+        {.id = "q3", .install = "quake3", .pack = "missionpack", .pack_name = "Team Arena"}};
+    for (int k = 1; k <= 20; ++k)
+      rows.push_back({.id = "q3",
+                      .install = "quake3",
+                      .pack = "pack" + std::to_string(k),
+                      .pack_name = "Pack " + std::to_string(k)});
+    games.set_games(std::move(rows));
     games.open();
+    if (own_list) {
+      ui::MenuInput in;
+      in.accept = true;
+      games.input(in);
+      in = {};
+      in.up = true;  // from the first round to the last
+      games.input(in);
+    }
     ui::DrawList list;
     list.begin(width, height);
     sm::draw_q3_games(list, games, *art, {width, height, t, false, false});
@@ -679,13 +696,17 @@ void run(gl::Lab& lab) {
     gl::Picture shot;
     shot.width = img.width, shot.height = img.height;
     shot.rgba = std::move(img.rgba);
-    lab.shot({"games", "SELECT GAME IN THE GAME'S LETTERS",
-              "SELECT GAME drawn by the look: the banner over the two frames, each game's name "
-              "centred with its edition under it in the small proportional capitals, ADD GAME "
-              "in the red capitals, whose the games are along the rights line.",
-              "the game playing lit and pulsing, the others dimmer, a dark red foot", inputs},
+    lab.shot({own_list ? "game-list" : "games",
+              own_list ? "ONE GAME'S OWN LIST, SCROLLED" : "SELECT GAME IN THE GAME'S LETTERS",
+              own_list ? "The original game, its mission pack and twenty more: sixteen rows show, "
+                         "scrolled to the last, which rows those are under them."
+                       : "SELECT GAME drawn by the look: the banner over the two frames, each game "
+                         "and its edition a row of the small letters, ADD GAME last, whose the "
+                         "games are along the rights line.",
+              "the focused row yellow behind its arrow, no row on the dark red foot", inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
-    lab.metric("games.problems", static_cast<double>(games.problems().size()), "count");
+    lab.metric(own_list ? "game-list.problems" : "games.problems",
+               static_cast<double>(games.problems().size()), "count");
   }
   {
     // The recordings' page the look draws itself: none to list, then the game's own recordings.

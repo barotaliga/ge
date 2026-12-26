@@ -331,6 +331,12 @@ void GameMenu::show_games() {
 void GameMenu::update_games(const ui::MenuInput& in, Host& host) {
   if (in.up || in.down) cue(ui::MenuCue::move);
   switch (games_.input(in)) {
+    case GamesAction::into:
+      cue(ui::MenuCue::enter);
+      return;
+    case GamesAction::out:
+      cue(ui::MenuCue::back);
+      return;
     case GamesAction::leave:
       cue(ui::MenuCue::back);
       in_games_ = false;

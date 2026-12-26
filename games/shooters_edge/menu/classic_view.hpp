@@ -144,13 +144,12 @@ struct ClassicPen {
   }
 };
 
-// A row's word the pack's pictures have no words for (`demos`, a game's name) in the game's own
+// A row's word the pack's pictures have no words for (`demos`) in the game's own
 // letters (`ClassicPages::word`: Quake's cut from its strips, Quake II's on a tag built from its
 // plates), its top left at (x, y) classic px; false when the game has none for it (the caller
-// writes it in big glyphs). `lit`: its focused look; `tone`: its colour kept (all, half, none).
-// `carved_width` is its width in classic px, 0 when there is none.
-bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit = false,
-                Tone tone = Tone::full);
+// writes it in big glyphs). `lit`: its focused look. `carved_width` is its width in
+// classic px, 0 when there is none.
+bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit = false);
 float carved_width(const ClassicArt& art, std::string_view id);
 
 // The bare classic screen (no page) on a `width` x `height` screen: scaled and centred.
@@ -255,9 +254,8 @@ struct ClassicPages {
   // right of what the title hook draws down the left; may be null (0: no such edge).
   float (*label_left)(const ClassicArt& art, std::string_view page) = nullptr;
   // A row's word (`carve_word`) in the game's own letters at classic (x, y), `lit` its focused
-  // look, at `tone`; false when it has none for the row. May be null (the shell has no letters).
-  bool (*word)(const ClassicPen& pen, std::string_view id, float x, float y, bool lit,
-               Tone tone) = nullptr;
+  // look; false when it has none for the row. May be null (the shell has no letters).
+  bool (*word)(const ClassicPen& pen, std::string_view id, float x, float y, bool lit) = nullptr;
   // That word's width, classic px; 0 when it has none. Null with `word`.
   float (*word_width)(const ClassicArt& art, std::string_view id) = nullptr;
   // The game's own scoreboard (scoreboard.hpp); null: the shell's modern board.
