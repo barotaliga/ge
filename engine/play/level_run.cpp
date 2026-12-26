@@ -66,8 +66,8 @@ class Player {
   std::optional<LevelResult> judge() {
     if (now_.left) return finish(LevelEnd::left, "");
     if (!now_.fault.empty()) {
-      return finish(LevelEnd::fault,
-                    now_.fault + "; next: mend the level's plan at goal " + named(now_.goal));
+      return finish(LevelEnd::fault, now_.fault + "; next: correct entry " + named(now_.goal) +
+                                         " of the list the bot works through");
     }
     if (still_ > kFrozenBeats) {
       return finish(LevelEnd::frozen, "the level's clock stood still at " +
