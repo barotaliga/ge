@@ -20,7 +20,6 @@ struct Blast {
   axis: vec4f,    // the stretch's axis (unit); the stretch (1: a ball)
   side: vec4f,    // the first prong's way (unit, square to the axis); the prongs (0: none)
   light: vec4f,   // the local light on it, whites; the share of the sun and the sky reaching it
-  burn: vec4f,    // the pull upward, 0..1; the fire's light on its smoke; the ring's turn, rad; 1: fire
 }
 
 struct ExplosionParams {
@@ -72,10 +71,8 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
                b.light.rgb * (PI * white_luminance());
   out.white = kWhiteKey / max(exposure(), 1e-20);
   out.fire_dimmed = fire_dimmed(out.white);
-  out.fire_in = fire_dyed(fire_light(mix(kBlackbodyLoK, b.state.x, 0.7), out.fire_dimmed),
-                          dye_of(b), 0.5);
-  out.fire_in = fire_shown(out.fire_in, out.white * kSmokeWhites) * b.burn.y *
-                min(4.0 * b.state.y, 1.0);
+  out.fire_in = fire_dyed(fire_light(mix(kBlackbodyLoK, b.state.x, 0.85), out.fire_dimmed),
+                          dye_of(b), 0.5) * b.state.y * 0.8;
   let c = kCorners[vid];
   if (b.more.x > 0.5) {
     out.position = vec4f(c, 0.5, 1.0);
@@ -157,54 +154,14 @@ struct Gas {
   m: f32,      // the fray's noise
 }
 
-// The noise's grain runs square to its axes and a ball cut by it square on comes out as a box, so a
-// fire reads it turned off all three.
-const kTilt = mat3x3f(vec3f(0.36, 0.48, -0.8), vec3f(-0.8, 0.6, 0.0), vec3f(0.48, 0.64, 0.6));
-
-// THE RING: a fireball turns over like a smoke ring, up through its heart and down its sides. The
-// noise at `qs` is read where that gas was before the ring turned it by `turn` (most on the ring,
-// half a radius out, and less away from it).
-fn turned(qs: vec3f, across: vec3f, along: f32, axis: vec3f, turn: f32) -> vec3f {
-  if (turn == 0.0) {
-    return qs;
-  }
-  let rho = length(across);
-  let d = vec2f(rho - 0.55, along);
-  // None on the axis itself, where there is no way out to turn toward.
-  let a = turn * exp(-2.5 * dot(d, d)) * min(3.0 * rho, 1.0);
-  let s = sin(a);
-  let c = cos(a);
-  let out = max(0.55 + c * d.x - s * d.y, 0.0);
-  return across * (out / max(rho, 1e-3)) + axis * (s * d.x + c * d.y);
-}
-
-// How much fuel the gas at `g` has, about 0..1: it burns while that is over the front, which climbs
-// as the share alight falls. The noise deals it, the ball's depth and (for a fire pulled upward)
-// its height add to it, so the skin goes out first and the top last.
-fn fuel_of(b: Blast, g: Gas, stretch: f32) -> f32 {
-  return 0.4 + 2.0 * (g.n - 0.5) + 1.2 * (g.m - 0.5) + 0.35 * clamp(g.shape, 0.0, 1.0) +
-         0.3 * b.burn.x * g.along / stretch;
-}
-// What the smoke beside a flame gives back of its light past its own albedo: soot glowing hot in it
-// and the light bounced on from puff to puff.
-const kFireDeep = 0.16;
-const kFrontSoft = 0.1;   // the front's half width, in fuel
-const kFrontGlow = 1.0;   // how far off the front, in fuel, the smoke still shines by it
-
 fn gas_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: vec3f,
           side_b: vec3f, fine: bool) -> Gas {
   var g: Gas;
   g.along = dot(q, axis);
-  var across = q - g.along * axis;
-  // A fire pulled upward stands on a narrower foot.
-  across *= 1.0 + b.burn.x * (0.75 - 0.75 * smoothstep(-1.1, 0.3, g.along / stretch));
+  let across = q - g.along * axis;
   let qs = across + axis * (g.along / stretch);
   g.r = length(qs);
-  var qn = turned(qs, across, g.along / stretch, axis, b.burn.z);
-  if (b.burn.w > 0.5) {
-    qn = kTilt * qn;
-  }
-  let n = textureSampleLevel(cloud_noise, linear_repeat, qn * b.shape.z + flow, 0.0).rg;
+  let n = textureSampleLevel(cloud_noise, linear_repeat, qs * b.shape.z + flow, 0.0).rg;
   g.n = n.r;
   g.m = 0.5;
   g.shape = 1.0 - g.r + b.shape.x * (n.g - 0.5) + b.shape.y * (1.4 * (n.r - 0.5) + 0.5);
@@ -213,7 +170,7 @@ fn gas_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: ve
     return g;
   }
   if (fine) {
-    g.m = textureSampleLevel(cloud_noise, linear_repeat, qn.zxy * (b.shape.z * kFine) - flow * 1.7,
+    g.m = textureSampleLevel(cloud_noise, linear_repeat, qs.zxy * (b.shape.z * kFine) - flow * 1.7,
                              0.0).r;
   }
   g.shape = 1.0 - g.r + b.shape.x * (n.g - 0.5) + b.shape.y * (1.4 * (n.r - 0.5) + (g.m - 0.5));
@@ -263,19 +220,6 @@ const kFlameWhites = 110.0;
 const kFlameHue = 1.45;
 // Burning powder's own colour over the heat's: the salts in it burn yellow.
 const kFlameSalts = vec3f(1.0, 1.35, 0.5);
-// A blast's burning fuel, a little of the same.
-const kFireSalts = vec3f(1.0, 1.0, 0.45);
-// The most a burning parcel shows, in the picture's whites. A fire's own light is ten times that,
-// and clipped at white it is a pink-white blob without a flame in it, however dark the room.
-// So the hottest shows a little over white and the cooler lanes well under it, in the colour of
-// their own heat.
-const kFireWhites = 2.2;
-// The fire's light on a white thing in it, in the picture's whites: what its smoke is lit by.
-const kSmokeWhites = 3.0;
-fn fire_shown(light: vec3f, whites: f32) -> vec3f {
-  let most = max(light.r, max(light.g, light.b)) / max(whites, 1e-20);
-  return light * ((1.0 - exp(-most)) / max(most, 1e-4));
-}
 fn flame(b: Blast, ray: vec3f, t0: f32, t1: f32, seed: vec2f, white: f32) -> vec3f {
   let axis = b.axis.xyz;
   let stretch = max(b.axis.w, 1.0);
@@ -360,18 +304,12 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let fire = b.state.y;
   let smoke = b.state.z;
   let age = b.state.w;
-  let presence = fire + 0.7 * smoke * (1.0 - fire);
-  let shine = min(b.more.z, 1.0);  // 1 in the flash, which shows past white, then a flame's
-  let front = mix(1.0 + 3.0 * kFrontSoft, -3.0 * kFrontSoft, fire);
-  var rise = vec3f(0.0, -age * b.shape.w * b.shape.z, 0.0);
-  if (b.burn.w > 0.5) {
-    rise = kTilt * rise;
-  }
-  let flow = b.look.xyz + rise;
+  let presence = fire + 0.7 * smoke;
+  let flow = b.look.xyz + vec3f(0.0, -age * b.shape.w * b.shape.z, 0.0);
   let side_a = b.side.xyz;
   let side_b = cross(axis, side_a);
-  // A flame has finer edges than smoke: a quarter more steps while it burns.
-  let steps = select(kSteps, kSteps + kSteps / 4u, fire > 0.0);
+  // A burning ball a quarter more steps than smoke: its parcels differ far more in light.
+  let steps = select(kSteps, kSteps + kSteps / 4u, fire > 0.02);
   let dt = (t1 - t0) / f32(steps);
   let sun = frame.sun.xyz;
   let sun_in = in.sun_in;
@@ -390,9 +328,10 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let reach2 = reach * reach * 1.002;
   var trans = 1.0;
   var light = vec3f(0.0);
+  // The light the step before gave (w: 1 once there was one). Half of it is blended in, so what a
+  // pixel shows is less the luck of where the jitter put its steps: no stipple as the fire cools.
+  var was = vec4f(0.0);
   var t = t0 + dt * jitter(seed);
-  var was = vec4f(0.0);  // a step ago: the light the gas gave; 1: it was fire
-  var last = 1e3;  // the fuel past the front a step ago (over 100: no gas there)
   for (var i = 0u; i < steps; i++) {
     let q = (ray * t - centre) * inv;
     let qs = squeeze(q, axis, stretch);
@@ -401,34 +340,24 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
       continue;
     }
     let g = gas_at(b, q, axis, stretch, flow, side_a, side_b, true);
-    // Alight, or burnt out: each parcel of the gas is one or the other, but at the front between.
-    var burning = 0.0;
-    var beside = 0.0;
-    if (fire > 0.0) {
-      let past = fuel_of(b, g, stretch) - front;
-      // The front is thinner than a step, so it is read as wide as the fuel changed over the step:
-      // the share of the step alight, not the luck of where the jitter put it.
-      let soft = kFrontSoft + 1.0 * min(abs(past - last), 0.6) * step(last, 100.0);
-      burning = smoothstep(-soft, soft, past);
-      beside = smoothstep(-kFrontGlow, 0.0, past);
-      last = past;
-    }
-    let density = clamp(g.shape * kEdge, 0.0, 1.0) * mix(0.7 * smoke, 1.0, burning);
+    let density = clamp(g.shape * kEdge, 0.0, 1.0) * presence;
     if (density > 0.0) {
       let sigma = density * kExtinction * inv;
       let a = 1.0 - exp(-sigma * dt);
-      // Hottest deep inside, cooler at the front and toward the billows' tips; the noise cuts dark
-      // lanes of soot through it.
-      let heat = burning * clamp(0.3 + 0.5 * g.shape + 2.8 * (g.n - 0.5) + 2.8 * (g.m - 0.5),
-                                 0.15, 1.0);
+      // Hot deep inside and while it burns, cooler toward the billows' tips; the noise cuts dark
+      // lanes of soot through it. (A flame is hotter at its base, by the muzzle.)
+      let base = 1.0 - 0.45 * clamp(g.along / stretch, 0.0, 1.0) * step(1.001, stretch);
+      let heat = clamp(g.shape * 2.0 + 1.4 * (g.n - 0.5) + 0.9 * (g.m - 0.5), 0.0, 1.0) * fire *
+                 base;
       let kelvin = kBlackbodyLoK + (core_k - kBlackbodyLoK) * heat;
-      let smoky = 1.0 - burning * min(1.5 * heat, 1.0);
+      let burning = fire / max(presence, 1e-4);
+      let smoky = 1.0 - burning * heat;
       var scatter = vec3f(0.0);
       if (smoky > 0.02) {
         // The smoke toward the key light: the ball's own chord that way (the big shade: the side
         // away from the light dark, the side toward it bright) and two reads of the billows at
         // 0.25 and 0.6 radii (the lobes' own shade on each other); toward the up sky the chord
-        // alone, and so toward the fire at the centre.
+        // alone; toward the fire at the centre one read half way in.
         // No sun on it (a closed room, night): nothing to shade, so none of the key's reads.
         let thick = presence * kExtinction;
         var to_key = 0.0;
@@ -438,31 +367,27 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
           to_key = thick * (0.3 * chord(q, key) + 0.2 * k1 + 0.25 * k2);
         }
         let to_sky = thick * 0.3 * chord(q, vec3f(0.0, 1.0, 0.0));
+        var to_core = 0.0;
+        if (fire > 0.01) {
+          let c1 = cover_at(b, q * 0.5, axis, stretch, flow, side_a, side_b);
+          to_core = c1 * thick * 0.5 * g.r;
+        }
         // Beer's law for the first scattering, and a softer one for the light scattered on through
         // the rest (the later orders reach in further: the shade never goes black).
         let lit = 0.7 * exp(-to_key) + 0.3 * exp(-0.25 * to_key);
         let skylit = 0.6 * exp(-to_sky) + 0.4 * exp(-0.25 * to_sky);
-        let glow = exp(-0.4 * thick * g.r);
+        let glow = exp(-to_core);
         scatter = b.soot.rgb / PI * (sun_in * lit + sky_in * skylit) +
-                  (b.soot.rgb + kFireDeep) * fire_in *
-                      max(glow * clamp(1.2 - g.r, 0.0, 1.0) * fire, beside * beside);
+                  b.soot.rgb * fire_in * glow * clamp(1.2 - g.r, 0.0, 1.0);
       }
       var source = scatter * smoky;
       if (heat > 0.0) {  // smoke gone cold gives no light of its own
-        let hot = fire_light(kelvin, in.fire_dimmed) * (b.more.z * heat);
-        if (b.more.w > 0.0) {
-          source += fire_dyed(hot, dye, heat);
-        } else {
-          // The flash is white all through; a flame's cool lanes are dark.
-          let whites = mix(heat * heat, 1.0, 0.6 * shine * shine) * (0.6 + 3.0 * shine * shine);
-          source += fire_shown(hot * kFireSalts, in.white * kFireWhites * whites);
-        }
+        source += fire_dyed(fire_light(kelvin, in.fire_dimmed), dye, heat) *
+                  (b.more.z * burning * heat);
       }
-      // The light between this read and the last, as half of each: a step's worth of flame, not a
-      // point of it.
       let own = source;
       source = mix(source, was.rgb, 0.5 * was.w);
-      was = vec4f(own, f32(fire > 0.0));
+      was = vec4f(own, 1.0);
       light += trans * a * source;
       trans *= 1.0 - a;
       if (trans < 0.01) {

@@ -15,22 +15,20 @@
 //   counts by its square, times by its square root).
 // - THE FIREBALL (`fireball_at`) is one ball of hot gas turning into smoke: it swells to its
 //   radius in a few `grow_s` (r = R (1 - e^(-t/grow))^(1/2)), then keeps growing as smoke (by
-//   `smoke_grow` of R); it rises as hot air does (by `rise` of R a second once going). IT BURNS
-//   OUT PARCEL BY PARCEL, never all at once: `fire` is the SHARE of its gas still alight, from the
-//   look's own at the start to none at kBurnOver `fire_s`, and the renderer puts out the parcels
-//   with the least fuel first, so what still burns is as bright as ever while it breaks into
-//   tongues and licks. What burns is at `core_k` as it goes off, settles to a flame's heat over
-//   `cool_s` and falls to `cool_k` only as the last goes out. A fire draws itself up as it burns
-//   (`climb`: the ball taller, over a narrower foot, its top the last alight) and lights the smoke
-//   beside it (`glow`). The SMOKE (`smoke`) climbs over `smoke_in_s` and thins away by `smoke_s`,
-//   sooner or later by the blast's `smoke_speed`. Off a surface it starts a third of its radius out
-//   along the surface's normal, a hemisphere rather than a ball buried in the wall. A blast thrown
+//   `smoke_grow` of R); it rises as hot air does (by `rise` of R a second once going); its core
+//   cools from `core_k` toward `cool_k` (T = cool + (core - cool) e^(-u/cool_s)); its FIRE share
+//   (`fire` at its start) falls as e^(-u/fire_s) and is out by kBurnOver `fire_s`, where u is the
+//   fire's own clock, a fourth as fast as the blast's once the flash is over: slow enough that
+//   white, orange, red and smoke are each seen in turn. Its SMOKE share (`smoke`) climbs over
+//   `smoke_in_s` and thins away by `smoke_s`, sooner or later by its `smoke_speed`. Off a surface
+//   it starts a third of its radius out along the surface's normal, a hemisphere rather than a ball
+//   buried in the wall. A blast thrown
 //   (`v`, a muzzle's puff) is carried on at its speed, slowing as e^(-t/kBlastDragS).
 // - THE FLASH (`flash_at`) is the light the fireball gives its surroundings: a point at its
 //   centre whose luminous intensity is the glowing ball's (its disc, pi r^2, times its core's
-//   blackbody luminance times the share alight times `flash`, wavering as flames do), in the core's
-//   blackbody colour, reaching `light_range_m`. So the flash is white-hot for a few hundredths of a
-//   second and an orange glow a moment later, and a game hands it to the local lights every frame.
+//   blackbody luminance times the fire share times `flash`), in the core's blackbody colour,
+//   reaching `light_range_m`. So the flash is white-hot for a few hundredths of a second and an
+//   orange glow a moment later, and a game hands it to the local lights every frame.
 // - WHAT IT THROWS (`blast_births`, all at the moment it goes off, dealt off the blast's seed):
 //   SPARKS (white-hot specks flung out fast, cooling to red as they fall) and DEBRIS (dark
 //   chunks on ballistic arcs, `debris_hot` of them still glowing); off a surface, into the half
@@ -46,7 +44,7 @@
 // ge:keywords render explosion blast fireball smoke flash sparks debris scorch grenade
 // ge:keywords rocket effect sprite-replacement blast_looks blast_look_by_id blast_knobs set_knob
 // ge:keywords knobs preset fireball_at flash_at blast_births scorch_of blast_life blast-light
-// ge:keywords indoor-smoke lit-smoke burn_time smoke_speed climb burn-out
+// ge:keywords indoor-smoke lit-smoke burn_time smoke_speed fireball_among puff
 // ge:skill render
 // ge:test tests/render_explosion_test.cpp
 #pragma once
@@ -68,13 +66,11 @@ struct BlastLook {
   double rise = 0.9;         // how fast it rises once going, radii a second
   // The fire.
   double fire = 1;       // how much of the ball burns at the start, 0..1
-  double fire_s = 0.5;   // how long it burns: the last lick goes out at kBurnOver of these, s
+  double fire_s = 0.5;   // its e-folding time on its own clock: seen about this long, s
   double core_k = 2300;  // the core's heat as it goes off, K
   double cool_k = 1300;  // the heat it cools toward, K
   double cool_s = 0.5;   // the heat's e-folding time, s
   double flash = 0.5;    // the ball's glow as a share of a blackbody's (the flash's light)
-  double climb = 0.5;    // how far it burns upward: the ball drawn up over a narrower foot, 0..1
-  double glow = 1;       // how strongly the fire lights the smoke round it, 0..3
   // A burst that is no hot body's (a plasma's): its gas and its flash glow in this linear colour,
   // as bright as the heat above would be, white in the thick of it. All zero: the heat's own.
   float fire_rgb[3] = {0, 0, 0};
@@ -141,11 +137,11 @@ struct Blast {
   double smoke_speed = 1;
 };
 inline constexpr double kSmokeSpeedMin = 0.1, kSmokeSpeedMax = 10;
-inline constexpr double kBurnOver = 2.4;    // the last of the fire is out at this many `fire_s`
+inline constexpr double kBurnOver = 3;      // the last of the fire is out at this many `fire_s`
 inline constexpr double kBlastDragS = 0.3;  // the air's e-folding time on a thrown blast, s
 inline const BlastLook& look_of(const Blast& b) { return b.look ? *b.look : default_look(); }
 
-// How long the blast is seen, s: until its smoke has cleared, and never before its fire is out.
+// How long the blast is seen, s: until its smoke has cleared, never before its fire is out.
 double blast_life(const Blast& b);
 // How long it burns, s (0: a look with no fire).
 double burn_time(const Blast& b);
@@ -153,15 +149,17 @@ double burn_time(const Blast& b);
 struct Fireball {
   double centre[3];  // world, m
   double radius_m;
-  double stretch;  // its height over its width, 1 up: a fire drawn up as it burns
-  double core_k;   // the temperature of what burns, K
-  double fire;     // the share of its gas still burning, 0..1
-  double shine;    // what burns shines this share of a blackbody: 1 in the flash, then a flame's
-  double smoke;    // the smoke's density, 0..2
+  double core_k;  // the core's temperature, K
+  double fire;    // the share still burning, 0..1
+  double smoke;   // the smoke's density, 0..2
   double age_s;
   bool alive;  // false before it goes off and once its life is over
 };
 Fireball fireball_at(const Blast& b, double now_s);
+// Blast `which` as it is drawn among the others. A smaller blast that goes off inside a bigger one
+// in the same moment (a puff a game lays round it) is a part of that fire: it comes in softly, as
+// hot as the big one is by then, and cools with it, instead of flashing white in front of it.
+Fireball fireball_among(std::span<const Blast> blasts, size_t which, double now_s);
 
 struct Flash {
   double at[3];     // world, m

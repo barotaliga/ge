@@ -12,7 +12,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "core/libm/libm.hpp"
 #include "render/blackbody.hpp"
 #include "render/explosions.wgsl.hpp"
 #include "render/explosions_up.wgsl.hpp"
@@ -35,10 +34,6 @@ struct Params {
 
 // The noise's tiles per fireball radius at billow_size 1.
 constexpr double kNoiseTiles = 0.3;
-
-// How far a burning ball turns over like a smoke ring in its life, up through its heart and down
-// its sides, rad.
-constexpr double kRingTurn = 1.1;
 
 // The most one blast throws (a large one at a big scale stops here).
 constexpr size_t kMostBirths = 512;
@@ -173,29 +168,20 @@ struct Ball {
   float fire_rgb[3] = {0, 0, 0};  // its own colour in place of the heat's; all 0: none
   double billows, fray, billow_size, roll;
   double soot[3] = {0, 0, 0};
-  double climb = 0, fire_glow = 0, ring = 0;  // GpuBlast::burn's
-  bool burns = false;                         // a blast with a fire in it, burnt out or not
-  bool thin = false;                          // a flame that hides nothing: it only adds its light
+  bool thin = false;  // a flame that hides nothing: it only adds its light
   BlastLight light;
 };
 
-Ball ball_of(const Blast& b, double now_s) {
-  const Fireball f = fireball_at(b, now_s);
+Ball ball_of(std::span<const Blast> blasts, size_t which, double now_s) {
+  const Blast& b = blasts[which];
+  const Fireball f = fireball_among(blasts, which, now_s);
   const BlastLook& k = look_of(b);
   Ball o{};
   for (int i = 0; i < 3; ++i) o.centre[i] = f.centre[i];
   o.radius_m = f.radius_m;
-  o.stretch = f.stretch;
   o.core_k = f.core_k;
   o.fire = f.fire;
   o.smoke = f.smoke;
-  if (k.fire > 0) {
-    o.burns = true;
-    o.climb = k.climb;
-    o.fire_glow = k.glow;
-    o.glow = f.shine;
-    o.ring = kRingTurn * -core::libm::expm1(-f.age_s * (0.6 + k.roll));
-  }
   o.age_s = f.age_s;
   o.seed = b.seed;
   o.billows = k.billows;
@@ -322,7 +308,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     if (blast ? !alive_at(blasts[i], view.time_s) : !alive_at(fires[i - nb], view.time_s)) {
       continue;
     }
-    const Ball o = blast ? ball_of(blasts[i], view.time_s) : ball_of(fires[i - nb], view.time_s);
+    const Ball o = blast ? ball_of(blasts, i, view.time_s) : ball_of(fires[i - nb], view.time_s);
     const double bound = kBlastBound * o.radius_m * o.stretch;
     double rel[3];
     for (int k = 0; k < 3; ++k) rel[k] = o.centre[k] - view.eye[k];
@@ -353,7 +339,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
   ex.rect_count = 0;
   for (uint32_t n = 0; n < ex.drawn; ++n) {
     const auto [dist, i] = ex.order[ex.drawn - 1 - n];
-    const Ball o = i < nb ? ball_of(blasts[i], view.time_s) : ball_of(fires[i - nb], view.time_s);
+    const Ball o = i < nb ? ball_of(blasts, i, view.time_s) : ball_of(fires[i - nb], view.time_s);
     GpuBlast& g = ex.staged[n];
     for (int k = 0; k < 3; ++k) g.centre[k] = static_cast<float>(o.centre[k] - view.eye[k]);
     g.centre[3] = static_cast<float>(o.radius_m);
@@ -392,10 +378,6 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.side[3] = static_cast<float>(o.prongs);
     for (int c = 0; c < 3; ++c) g.light[c] = o.light.lit[c];
     g.light[3] = static_cast<float>(o.light.sky);
-    g.burn[0] = static_cast<float>(o.climb);
-    g.burn[1] = static_cast<float>(o.fire_glow);
-    g.burn[2] = static_cast<float>(o.ring);
-    g.burn[3] = o.burns ? 1 : 0;
     double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
     cover(g, cam, width, height, lo, hi);
     // Two pixels more each way: the laying over reads the half-size texels round a pixel.

@@ -27,11 +27,18 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr uint32_t kBirthSalt = 0x9e3779b9u;
 constexpr uint32_t kScorchSalt = 0x7f4a7c15u;
 
-// How bright a burning ball's flames are once the flash is over, a share of a blackbody's.
-constexpr double kFlameShine = 0.3;
+// The fire's own clock: its heat and share fall as e^(-burnt/s) of the look's times, where
+// `burnt` runs at a fourth of the blast's clock after a head start of kFlashS (over the first
+// twentieth of a second). A blackbody dims a hundredfold over the first half of those times, so on
+// the blast's own clock the fire was white and then gone, two pictures; at this pace every colour
+// between them is seen, and the head start keeps the white flash as short as it was.
+constexpr double kBurnPace = 0.25;
+constexpr double kFlashS = 0.03, kFlashOverS = 0.05;
 
-// How much taller than wide a fire of full `climb` ends.
-constexpr double kClimbTall = 0.9;
+// What makes a blast a part of a bigger one's fire (`fireball_among`): this share of its size at
+// most, born this soon after it, inside its ball; and how fast its fire and its smoke come in, s.
+constexpr double kPartSize = 0.75, kPartWithinS = 0.3;
+constexpr double kPartFireS = 0.08, kPartSmokeS = 0.3;
 
 // The engine's presets: the common blast, then the ones a content table picks for a kind of
 // weapon or a size. Each is the default look with what makes it itself changed.
@@ -120,7 +127,6 @@ constexpr BlastLook kPlasma{.id = "explosion.plasma",
                             .cool_k = 2050,
                             .cool_s = 0.3,
                             .flash = 0.6,
-                            .climb = 0,
                             .fire_rgb = {0.06f, 1.0f, 0.12f},
                             .smoke = 0.015,
                             .smoke_in_s = 0.1,
@@ -136,7 +142,7 @@ constexpr BlastLook kPlasma{.id = "explosion.plasma",
                             .light_range_m = 20};
 constexpr std::array<BlastLook, 6> kLooks{kCommon, kRocket, kGrenade, kSmall, kLarge, kPlasma};
 
-constexpr std::array<BlastKnob, 28> kKnobs{{
+constexpr std::array<BlastKnob, 26> kKnobs{{
     {"radius", "m", "the fireball's radius once swollen", &BlastLook::radius_m, nullptr, 0.1, 20},
     {"grow", "s", "how fast it swells (the swell's time constant)", &BlastLook::grow_s, nullptr,
      0.01, 1},
@@ -144,7 +150,7 @@ constexpr std::array<BlastKnob, 28> kKnobs{{
      &BlastLook::smoke_grow, nullptr, 0, 2},
     {"rise", "radii/s", "how fast it rises once going", &BlastLook::rise, nullptr, 0, 4},
     {"fire", "", "how much of the ball burns at the start", &BlastLook::fire, nullptr, 0, 1},
-    {"fire_time", "s", "how long it burns (the last lick is out at 2.4 of these)",
+    {"fire_time", "s", "how long the fire lasts: about as long as this, then red",
      &BlastLook::fire_s, nullptr, 0.05, 5},
     {"heat", "K", "the core's heat as it goes off (white over 2500, orange at 1800)",
      &BlastLook::core_k, nullptr, 900, 3200},
@@ -153,8 +159,6 @@ constexpr std::array<BlastKnob, 28> kKnobs{{
     {"cool_time", "s", "how fast its heat falls", &BlastLook::cool_s, nullptr, 0.05, 5},
     {"flash", "", "how bright its light is, a share of a blackbody's", &BlastLook::flash, nullptr,
      0, 1},
-    {"climb", "", "how far the fire burns upward", &BlastLook::climb, nullptr, 0, 1},
-    {"glow", "", "how strongly the fire lights its smoke", &BlastLook::glow, nullptr, 0, 3},
     {"smoke", "", "how thick the smoke is", &BlastLook::smoke, nullptr, 0, 2},
     {"smoke_build", "s", "how long the smoke takes to build", &BlastLook::smoke_in_s, nullptr, 0.02,
      3},
@@ -235,7 +239,7 @@ bool set_knob(BlastLook& look, std::string_view name, double value) {
 
 double burn_time(const Blast& b) {
   const BlastLook& k = look_of(b);
-  return k.fire > 0 ? kBurnOver * k.fire_s * std::sqrt(b.scale) : 0;
+  return k.fire > 0 ? kBurnOver * k.fire_s : 0;
 }
 
 double blast_life(const Blast& b) {
@@ -263,18 +267,37 @@ Fireball fireball_at(const Blast& b, double now_s) {
   // Thrown (a muzzle's puff): carried on, slowing in the air.
   const double carried = -kBlastDragS * lm::expm1(-tc / kBlastDragS);
   for (int i = 0; i < 3; ++i) f.centre[i] += b.v[i] * carried;
-  // The share alight falls steadily to none at the end of the burn. What burns settles from the
-  // flash's heat to a flame's, half way to what it cools toward, and falls the rest as it goes out.
-  const double burn = burn_time(b), u = burn > 0 ? std::min(tc / burn, 1.0) : 1;
-  f.fire = k.fire * (1 - u) * std::sqrt(1 - u);
-  const double held = 0.5 + 0.5 * lm::exp(-tc / k.cool_s);
-  f.core_k = k.cool_k + (k.core_k - k.cool_k) * held * (1 - u * u * u * u);
-  // A flame is thin soot, not the solid body the flash is.
-  f.shine = kFlameShine + (1 - kFlameShine) * lm::exp(-tc / (0.35 * k.cool_s));
-  // Drawn up over the burn, its foot left where it stood.
-  f.stretch = 1 + kClimbTall * k.climb * k.fire * smoothstep(0, 0.8, u) * (burn > 0 ? 1 : 0);
-  f.centre[1] += 0.7 * (f.stretch - 1) * f.radius_m;
+  const double burnt = kBurnPace * tc - kFlashS * lm::expm1(-tc / kFlashOverS);
+  const double burn = burn_time(b);
+  f.core_k = k.cool_k + (k.core_k - k.cool_k) * lm::exp(-burnt / k.cool_s);
+  // What has gone cold is smoke's to show: the last of it is out by `burn`.
+  f.fire =
+      burn > 0 ? k.fire * lm::exp(-burnt / k.fire_s) * (1 - smoothstep(0.4 * burn, burn, tc)) : 0;
   f.smoke = k.smoke * -lm::expm1(-tc / k.smoke_in_s) * (1 - smoothstep(0.35 * life, life, tc));
+  return f;
+}
+
+Fireball fireball_among(std::span<const Blast> blasts, size_t which, double now_s) {
+  const Blast& b = blasts[which];
+  Fireball f = fireball_at(b, now_s);
+  const double own = look_of(b).radius_m * b.scale;
+  const Blast* whole = nullptr;
+  for (const Blast& o : blasts) {
+    const double big = look_of(o).radius_m * o.scale;
+    if (o.born_s >= b.born_s || big * kPartSize < own) continue;
+    if (whole && o.born_s <= whole->born_s) continue;  // the newest one's: it is that fire's part
+    if (b.born_s - o.born_s > kPartWithinS || !(look_of(o).fire > 0)) continue;
+    double d2 = 0;
+    for (int k = 0; k < 3; ++k) d2 += (o.at[k] - b.at[k]) * (o.at[k] - b.at[k]);
+    if (d2 > big * big) continue;
+    whole = &o;
+  }
+  if (!whole) return f;
+  const Fireball w = fireball_at(*whole, now_s);
+  f.core_k = std::min(f.core_k, w.core_k);
+  f.fire = smoothstep(0, kPartFireS, f.age_s) *
+           std::min(f.fire, look_of(b).fire * w.fire / look_of(*whole).fire);
+  f.smoke *= smoothstep(0, kPartSmokeS, f.age_s);
   return f;
 }
 
@@ -282,20 +305,19 @@ Flash flash_at(const Blast& b, double now_s) {
   const Fireball f = fireball_at(b, now_s);
   Flash out{};
   for (int i = 0; i < 3; ++i) out.at[i] = f.centre[i];
-  const HeatLight c = heat_light(f.core_k);
-  for (int i = 0; i < 3; ++i) out.colour[i] = c.rgb[i];
   const BlastLook& k = look_of(b);
+  // As hot as the ball shows: the renderer's gas cools with its burning share too, so the room goes
+  // orange and dark with the fire in it, not after it.
+  const double left = k.fire > 0 ? f.fire / k.fire : 0;
+  const HeatLight c = heat_light(kBlackbodyLoK + (f.core_k - kBlackbodyLoK) * left);
+  for (int i = 0; i < 3; ++i) out.colour[i] = c.rgb[i];
   const double own = 0.2126 * k.fire_rgb[0] + 0.7152 * k.fire_rgb[1] + 0.0722 * k.fire_rgb[2];
   // A light's colour has the luminance 1; a deep blue's would be fourteen, so it is held at four.
   if (own > 0) {
     for (int i = 0; i < 3; ++i)
       out.colour[i] = k.fire_rgb[i] / static_cast<float>(std::max(own, 0.25));
   }
-  // Flames waver: two slow beats off the seed, once the first burst is over.
-  const double beat = lm::sin(31 * f.age_s + b.seed % 7) + lm::sin(47 * f.age_s + b.seed % 5);
-  const double waver = 1 + 0.12 * beat * smoothstep(0.1, 0.3, f.age_s);
-  out.candela =
-      f.alive ? kPi * f.radius_m * f.radius_m * c.cd * f.fire * f.shine * k.flash * waver : 0;
+  out.candela = f.alive ? kPi * f.radius_m * f.radius_m * c.cd * f.fire * k.flash : 0;
   out.range_m = k.light_range_m * b.scale;
   out.radius_m = std::max(0.5 * f.radius_m, 0.05);
   return out;

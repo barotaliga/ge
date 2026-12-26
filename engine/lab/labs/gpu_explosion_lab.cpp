@@ -220,10 +220,9 @@ void run(gl::Lab& lab) {
        "The common blast (\"explosion\") on the dirt 10 m ahead, under a sun 34 degrees up, "
        "at nine moments of its life; the march's jitter settled over " +
            std::to_string(settle) + " frames as the resolve settles it.",
-       "a white-hot core swelling in a twentieth of a second, sparks streaking out; then a fire "
-       "that BURNS: tongues as bright as before breaking up and licking upward for a second "
-       "while the smoke rolls out round them, lit orange beside the flames; then grey smoke "
-       "lit on its sunward side, rising and thinning away",
+       "a white-hot core swelling in a twentieth of a second, sparks streaking out; then one fire "
+       "cooling evenly, yellow, orange and dull red each seen in turn, its smoke lit by it as it "
+       "builds; then grey smoke lit on its sunward side, rising and thinning away",
        {{"look", std::string(chosen.id)}}},
       sheet_of(sequence(*device, s, shown, moments, 0.6, settle), labels, 3), Det::measured);
   if (lab.wants("dusk"))
@@ -231,8 +230,8 @@ void run(gl::Lab& lab) {
               "THE SAME BLAST AT DUSK",
               "As above, under a sun 3 degrees below the horizon: the eye adapted to the dusk, "
               "so the fire is far brighter than its surroundings.",
-              "the fireball blown white-yellow, then flames breaking up over a second, the smoke "
-              "round them glowing orange and going dark as they die, the sparks bright red streaks",
+              "the fireball blown white-yellow, then orange and red in turn, no two moments a jump "
+              "apart, the smoke in it glowing until it is out, the sparks bright red streaks",
               {{"look", std::string(chosen.id)}}},
              sheet_of(sequence(*device, s, shown, moments, -0.05, settle), labels, 3),
              Det::measured);
@@ -294,8 +293,7 @@ void run(gl::Lab& lab) {
     const Sweep sweeps[] = {{"fire", 0.25, 1, 0.15},        {"fire_time", 0.2, 1.4, 0.6},
                             {"heat", 1600, 3000, 0.08},     {"smoke", 0.3, 1.8, 1},
                             {"smoke_albedo", 0.05, 0.6, 1}, {"billows", 0.15, 1.4, 0.5},
-                            {"billow_size", 0.5, 2.2, 0.5}, {"fray", 0, 0.8, 0.5},
-                            {"climb", 0, 1, 0.8},           {"glow", 0, 2, 0.5}};
+                            {"billow_size", 0.5, 2.2, 0.5}, {"fray", 0, 0.8, 0.5}};
     std::vector<gl::Picture> pics;
     std::vector<std::string> names;
     pics.reserve(2 * std::size(sweeps));

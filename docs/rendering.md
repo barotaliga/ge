@@ -3640,10 +3640,10 @@ to cost little and to read as fire and smoke rather than as a flat sprite.
 pure functions of the `Blast` (where and when it went off, its look, its scale, its seed, whether
 it went off against a surface) and the clock, so a replay, a lab and two clients see the same
 fireball. **One code draws every blast; what tells a rocket from a grenade, or one game's blast from
-another's, is its LOOK** (`BlastLook`): 28 knobs, each named, explained and ranged in
+another's, is its LOOK** (`BlastLook`): 26 knobs, each named, explained and ranged in
 `blast_knobs()` and set by name with `set_knob` (clamped). They cover the fireball (its radius, how
 fast it swells, how much it grows as smoke, how fast it rises), the fire (how much burns, for how
-long, how far it burns upward, how strongly it lights its own smoke, how hot it starts, what it cools toward and how fast, how bright its light), the smoke (how
+long, how hot it starts, what it cools toward and how fast, how bright its light), the smoke (how
 thick, how fast it builds, how long it lasts, how pale it is and its tint: soot, dust, steam), the
 shape (how deep the billows cut, their size, the fray at the edge, how fast it rolls), what it throws
 (sparks: how many, how fast, how long, how hot; debris: how many, how many still glowing) and what it
@@ -3655,54 +3655,45 @@ a fat cloud of pale brown dust, many chunks of debris, hanging longer), `explosi
 nothing and is gone in a third of a second); a game copies one, turns its knobs and points its blasts at its own, and the
 `gpu-explosion` lab's `--look` and `--set=knob=value,...` show any of them. The shader reads the
 shape and the smoke's colour per blast, so many looks in one frame cost nothing more. The fireball swells to its radius in about a fifth of a second, grows on
-slowly as smoke, rises as hot air does, and cools from about 2300 K toward orange while its fuel
-burns out and its smoke climbs and thins away over 3 to 5 s (§ The fire burns, below). Its colour and brightness are
+slowly as smoke, rises as hot air does, and cools from about 2300 K toward a dull red while its
+burning share falls and its smoke climbs and thins away over 3 to 5 s (§ One fade, below). Its colour and brightness are
 a blackbody's (`engine/render/blackbody.hpp`: Planck's law against the CIE 1931 colour matching
 functions, the absolute luminance a perfect radiator has), so the fire sits in the sun's units: blown
 white for a few hundredths of a second, orange, then red, and far brighter against a dusk the eye
 has adapted to than against a sunlit yard. The flash a game hands its local lights
-(`flash_at`) is the glowing ball's own luminous intensity (its disc times its core's blackbody
-luminance times what still burns, about 1.5 million cd at its peak), in the core's colour. What it
+(`flash_at`) is the glowing ball's own luminous intensity (its disc times a blackbody's luminance at
+the heat it shows times what still burns, about 1.6 million cd at its peak), in that heat's colour. What it
 throws (`blast_births`, dealt off its seed at the moment it goes off) is white-hot sparks that cool
 to red as they fall and dark debris, some still glowing; off a surface they fly into the half space
 it faces. The scorch it leaves (`scorch_of`) is its kind's size times its scale, turned and picked
 off the seed, for a game to press with `engine/detail`'s scorch decal (none for a look whose
 scorch is 0).
 
-**The fire burns (M132).** A fire that dims all over from its first instant reads as a blink, however
-long its tail is: what is left after a fifth of a second is too dim to see. So a blast's fire is
-fuel that burns out A PARCEL AT A TIME, each as bright as its heat until it is gone. Every parcel
-has its own store (`fuel_of` in `explosions.wgsl`: more in the core, the rest by the billows'
-noise), and the burning share the CPU hands over (`Fireball::fire`, from 1 to nothing over
-`burn_time`, 2.4 times the look's `fire_s`: about a second for the common blast) is the front that
-passes through them. A parcel the front has not reached is flame, one it is passing is a thin edge
-of dull red, one it has passed is smoke, so the ball breaks up into tongues and pockets that go out
-one by one inside the smoke they leave.
+**One fade, not two pictures (M132).** A blackbody's light falls a hundredfold while its heat falls
+by a third, so a fire cooling at an even rate is white, and then it is gone: filmed frame by frame
+the fireball was one white picture for a tenth of a second and a smoke picture from a fifth on. So
+the fire has its own clock (`fireball_at`): a head start of 0.03 s over the flash, which stays as
+short and as white as ever, then a fourth of the blast's own pace. White, yellow, orange, red and
+smoke are each on the screen for several frames, over a little under half a second for a rocket.
+The shapes, the size and the smoke are untouched. The last of the fire is out by `burn_time`
+(3 times the look's `fire_s`), and from one frame to the next, at 60 a second, the light never
+drops by a quarter (`tests/render_explosion_test.cpp`).
 
-Fire burns UPWARD: while it burns the ball stands taller than it is wide (`Fireball::stretch`, by
-the look's `climb`), narrower at its foot, and the gas rolls as a smoke ring does, up through the
-middle and down the outside, faster near the core. The turn has no direction on the axis itself, so
-it is eased to none there; without that a streak stands up the middle of the ball.
+A game that lays smaller blasts round a big one (puffs, a twentieth of a second apart) had each of
+them flash white in front of a fire already orange: the second half of the same blink. **A small
+blast that goes off inside a bigger one within 0.3 s is a part of its fire** (`fireball_among`): it
+comes in over 0.08 s, its smoke over 0.3, at the big one's heat, and cools with it. One as big, later
+or farther off is its own blast.
 
-The fire LIGHTS ITS SMOKE: a parcel of smoke takes the glow of the fire round it by how much of its
-own neighbourhood still burns, through the smoke between (Beer's law, as the lamps' light), times
-the look's `glow`. Smoke beside a flame is lit orange, smoke behind a lobe is dark, and it all goes
-out with the last lick. The light on the room (`flash_at`) lasts as long and wavers as the fire does. It falls to a third once the
-flash is over (`Fireball::shine`): a flame is thin soot, not the solid body the flash is.
+The fire lights its own smoke: what it gives the smoke round it goes with its heat and with the
+share still burning, dimmed by the smoke between. A burning ball takes a quarter more steps than
+smoke, and each step gives half of the last one's light too, since a fire that cools for longer
+shows the march's jitter as a stipple for longer.
 
-What is SHOWN of it is held to the picture's white. A blackbody at 2000 K is ten times brighter than
-a white wall in the sun, and clipped it is a pink-white blob with no flame in it; that passed while
-the fire was a flash. So a parcel shows at most about two whites by its own heat (`fire_shown`), the
-cool lanes well under one, and the smoke's light has a cap of its own. The noise is read turned off
-its axes (`kTilt`), which cut the ball square, and a burning ball takes a quarter more steps,
-each read as wide as the fuel changed over it, so the thin front between flame and smoke has no
-dots.
-
-**How fast the smoke clears is the player's** (`r_explosions_smoke_speed`, 1 as made, 2 twice as
+**How fast the smoke clears is the player's** (`r_explosions_smoke_speed`: 1 as made, 2 twice as
 fast, 0.5 half as fast; `engine/render/explosion_cvars.hpp` registers it for a game, which hands it
 to its blasts as `Blast::smoke_speed`). It hurries only the smoke: the fire burns as long whatever it
-says, and a blast never ends before its fire does. A look with `fire` 0 (dust off a wall) has none
-of this.
+says, and a blast never ends before its fire does.
 
 **The light round it (M47c).** A blast's smoke is lit by what reaches it, `Blast::light`
 (`BlastLight`): the share of the sun and the sky (1 in the open air, the default) and the local
@@ -3721,7 +3712,7 @@ still burning emits its temperature's blackbody light, its noise cutting dark la
 the fire; the rest is smoke of its look's albedo and tint lit by the sun, the sky and the fire inside
 it, each THROUGH THE SMOKE BETWEEN: toward the key light (the sun as far as it reaches, else straight
 down, a room's lamps and the open sky) the ball's own chord that way plus two reads of the billows at
-0.25 and 0.6 radii, toward the sky the chord alone, and so toward the core, each
+0.25 and 0.6 radii, toward the sky the chord alone, toward the core one read half way in, each
 through Beer's law mixed with a softer law for the later scatterings. So the underside and the far
 side sit in their own shade, the lobes shade each other and the fire glows out through the thin
 parts: a cloud with depth, where light that took no account of the smoke drew a flat grey disc
@@ -3733,13 +3724,11 @@ particle pool's (§ Particles and figures): a particle with a `kelvin` glows as 
 toward 700 K by e every `cool_s`.
 
 **The cost.** The pass runs only on the pixels a ball covers, two fetches a step, and three more
-where smoke shows (two toward the light; none in pure fire). On the software
+where smoke shows (two toward the light, one toward the core while it burns; none in pure fire). On the software
 adapter at 640 x 360 (`gpu-explosion`, the pass's own timestamps), a frame of the yard costs about
 42 ms; one blast 10 m ahead (3% of the screen) costs the pass about 1 ms, 32 at once 1.2 ms (most of
 them small and far), and one filling the whole screen 1.9 ms, since dense smoke ends the march early
-(about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A burning
-ball costs more than that since M132 (at 320 x 180: 1.4 to 2.2 ms near by, 2.4 to 3.1 filling the
-screen, of a 30 ms frame; 32 at once 3.9 to 4.7), for as long as it burns; its smoke costs what it did. A real
+(about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
 
 **The coarse march.** Smoke has nothing as fine as a pixel to show, so from a render 640 px wide up

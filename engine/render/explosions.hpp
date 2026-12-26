@@ -88,10 +88,8 @@ struct GpuBlast {
   float axis[4];    // the stretch's axis (unit); the stretch, its length over its width (1: none)
   float side[4];    // where the first prong points (unit, square to the axis); the prongs (0: none)
   float light[4];   // the local light on it, whites (BlastLight::lit); the sun's and sky's share
-  float burn[4];  // the pull upward, 0..1; the fire's light on its smoke; the ring's turn, rad; 1:
-                  // fire
 };
-static_assert(sizeof(GpuBlast) == 160, "match explosions.wgsl's Blast");
+static_assert(sizeof(GpuBlast) == 144, "match explosions.wgsl's Blast");
 
 // A shot's flame this frame: the shot and the muzzle's pose of this frame.
 struct MuzzleFire {

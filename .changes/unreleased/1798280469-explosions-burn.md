@@ -1,6 +1,6 @@
 ---
 type: Changed
-title: Explosions burn instead of blinking
+title: An explosion's fire fades smoothly into smoke
 ---
 
-A blast's fire now burns out piece by piece over about a second: it licks upward, rolls, breaks into tongues and turns into smoke, where it used to dim all at once in a fifth of a second. The fire lights the smoke round it as long as it burns.
+The same explosion, but its fire now cools through white, yellow, orange and red into smoke over a little under half a second. It used to be white and then smoke, like two pictures. Small puffs inside a blast cool with it instead of flashing white in front of it, and the fire lights its own smoke more.
