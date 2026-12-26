@@ -132,7 +132,7 @@ inline std::string name_of(const Q2Server& s, int slot) {
 
 inline Class class_of(std::string_view c) { return class_of_name(c); }
 
-inline Class class_of(const Q2Entity& e) { return class_of(e.classname); }
+inline Class class_of(const Q2Entity& e) { return Class(e.classname.map_class()); }
 
 inline bool is_door(Class c) { return c == kDoor || c == kDoorRotating; }
 inline bool is_ship(const Q2Entity& e) {

@@ -14,6 +14,7 @@ namespace shooters_edge::server {
 using namespace detail::q2_fight;
 
 void fight_missiles(Q2Server& s) {
+  list_blockers(s);
   const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   for (Q2Missile& m : s.missiles) {
     if (!m.live || gz_missile(s, m) || grapple_missile(s, m) || quake_missile(s, m) ||

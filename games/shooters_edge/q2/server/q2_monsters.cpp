@@ -595,6 +595,7 @@ void monster_frame(Q2Server& s) {
   s.touch_upto = s.entities.size();
   s.touch_listed = true;
   for (size_t i = 0; i < s.monsters.size(); i++) {
+    list_blockers(s);  // what his traces can meet, as the ones before him left it
     Q2Monster& m = s.monsters[i];
     if (kind(m).prop) {  // the commander's body: falls, and after a use slumps, frame by frame
       if (kind(m).keep && m.used_at >= 0 && s.level_time + 0.001 >= m.used_at + 2.2 &&

@@ -14,7 +14,8 @@
 //     changes the map) and both press attack through the intermission: the next map is the exit's,
 //     both players are on it, alive, with the weapons they carried.
 // The table, a map a row: each step's outcome, the next map, the program's faults and the last
-// one's text. Without `--game` (the smoke run) the coop hall with its exit, twice over.
+// one's text. `--seconds=<n>` times the server's frame on each map instead. Without `--game` (the
+// smoke run) the coop hall with its exit, twice over.
 //
 // ge:summary Lab: co-op on every campaign map: joins, a death, a leave and rejoin, the exit
 // ge:keywords lab se-coop-sweep coop sweep every-map join leave rejoin kill respawn exit
@@ -24,6 +25,8 @@
 // Its fixtures are Quake's (its rules, maps or recordings): a build without Quake has no such lab
 // (SE_GAMES).
 #if SE_BUILT_Q1
+#include <algorithm>
+#include <chrono>
 #include <memory>
 #include <span>
 #include <sstream>
@@ -454,6 +457,41 @@ Row sweep_map(const pg::Progs& progs, const sv::CampaignOptions& co, const std::
   return done(r);
 }
 
+// THE FRAME'S COST (`--seconds`): one player alone on the map, not to be hurt, firing where he
+// stands so that whoever hears him wakes; every host frame of the program timed.
+struct Cost {
+  std::string error;
+  double mean_us = 0, p99_us = 0, worst_us = 0;
+  int entities = 0;
+};
+Cost frame_cost(const pg::Progs& progs, sv::CampaignOptions co, const std::string& map,
+                int frames) {
+  Cost c;
+  co.settings.push_back("coop 0");
+  Sweep w;
+  if (!sv::campaign_new_game(w.c, progs, co, map, c.error)) return c;
+  sv::campaign_join(w.c, 0, "one");
+  if (!w.run(kSecond, false, c.error)) return c;
+  if (w.c.server) w.c.server.client_command(0, "god");
+  std::vector<double> us;
+  us.reserve(static_cast<size_t>(frames));
+  for (int f = 0; f < frames; f++) {
+    const auto from = std::chrono::steady_clock::now();
+    if (!w.run(1, true, c.error)) return c;
+    const std::chrono::duration<double, std::micro> took = std::chrono::steady_clock::now() - from;
+    us.push_back(took.count());
+    c.mean_us += took.count() / frames;
+  }
+  std::sort(us.begin(), us.end());
+  if (!us.empty()) {
+    c.p99_us = us[us.size() * 99 / 100];
+    c.worst_us = us.back();
+  }
+  if (sv::QcServer* s = w.qs())
+    for (const sh::Edict& e : s->sv.edicts) c.entities += e.free ? 0 : 1;
+  return c;
+}
+
 // "n of m by both" with n == m.
 bool keys_all(const std::string& keys) {
   const size_t of = keys.find(" of ");
@@ -522,6 +560,25 @@ void run(gl::Lab& lab) {
     return;
   }
 
+  if (const int seconds = static_cast<int>(lab.arg_num("seconds")); seconds > 0) {
+    gl::LabTable cost{"the server's frame by map, one player firing (measured)",
+                      {"map", "entities", "mean us", "p99 us", "worst us"},
+                      {}};
+    double sum = 0;
+    for (const std::string& m : maps) {
+      const Cost c = frame_cost(*progs, co, m, seconds * kSecond);
+      const auto us = [](double v) { return ge::core::num::to_fixed(v, 0); };
+      if (!c.error.empty()) lab.note(m + ": " + c.error);
+      cost.rows.push_back(
+          {m, std::to_string(c.entities), us(c.mean_us), us(c.p99_us), us(c.worst_us)});
+      sum += c.mean_us;
+    }
+    lab.table(cost, gl::Det::measured);
+    lab.metric("frame_us_mean", maps.empty() ? 0 : sum / static_cast<double>(maps.size()), "us",
+               gl::Det::measured);
+    return;
+  }
+
   gl::LabTable t{"each map in co-op",
                  {"map", "both in", "a death", "leave, rejoin", "keys", "the finale", "the exit",
                   "next", "on the next map", "faults", "last fault"},
@@ -566,6 +623,9 @@ const gl::LabSpec kSpec{
          "campaign's maps"},
         {"skill", "1", "the campaign's skill (0..3)"},
         {"seed", "1", "the campaign's seed"},
+        {"seconds", "0",
+         "time the server's frame instead: this many seconds on each map, one player firing where "
+         "he stands (needs --game)"},
     },
     "",
     run,

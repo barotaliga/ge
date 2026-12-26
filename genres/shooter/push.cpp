@@ -16,6 +16,8 @@ namespace {
 constexpr float kThinkMoveEpsilon = 1.0f / 64;  // a think's move worth pushing, units
 
 Edict& ent(Server& sv, int e) { return sv.edicts[static_cast<size_t>(e)]; }
+// To read alone: an entity passed over leaves no mark (edict_pool.hpp).
+const Edict& read(const Server& sv, int e) { return sv.edicts[static_cast<size_t>(e)]; }
 
 bool zero(Vec3f v) { return v.x == 0 && v.y == 0 && v.z == 0; }
 
@@ -67,7 +69,7 @@ bool push_move_swept(Server& sv, int pusher, Vec3f move) {
   int num_moved = 0;
   for (int e = 1; e < sv.num_edicts; e++) {
     {
-      const Edict& c = ent(sv, e);
+      const Edict& c = read(sv, e);
       if (c.free || c.movetype == kMovetypePush || c.movetype == kMovetypeNone ||
           c.movetype == kMovetypeNoclip)
         continue;
@@ -131,7 +133,7 @@ bool push_move(Server& sv, int pusher, Vec3f move) {
   int num_moved = 0;
   for (int e = 1; e < sv.num_edicts; e++) {
     {
-      const Edict& c = ent(sv, e);
+      const Edict& c = read(sv, e);
       if (c.free || c.movetype == kMovetypePush || c.movetype == kMovetypeNone ||
           c.movetype == kMovetypeNoclip)
         continue;
@@ -185,21 +187,21 @@ bool push_move(Server& sv, int pusher, Vec3f move) {
 void physics_pusher(Server& sv, int e, double dt) {
   if (sv.set.physics != nullptr) return sv.set.physics->physics_pusher(sv, e, dt);
   const auto fdt = static_cast<float>(dt);
-  const float oldltime = ent(sv, e).ltime;
-  const float thinktime = ent(sv, e).nextthink;
+  const float oldltime = read(sv, e).ltime;
+  const float thinktime = read(sv, e).nextthink;
   float movetime = fdt;
   if (thinktime < oldltime + fdt) {
     movetime = thinktime - oldltime;
     if (movetime < 0) movetime = 0;
   }
   if (movetime != 0) {
-    const Vec3f v = ent(sv, e).velocity;
+    const Vec3f v = read(sv, e).velocity;
     // A still pusher only keeps time; a moving one keeps time only when its push went through.
     if (zero(v) || push_move(sv, e, v * movetime)) ent(sv, e).ltime = ent(sv, e).ltime + movetime;
   }
-  if (ent(sv, e).free) return;
+  if (read(sv, e).free) return;
 
-  if (thinktime > oldltime && thinktime <= ent(sv, e).ltime) {
+  if (thinktime > oldltime && thinktime <= read(sv, e).ltime) {
     const Vec3f oldorg = ent(sv, e).origin;
     ent(sv, e).nextthink = 0;
     sv.g.time = static_cast<float>(sv.time);
@@ -207,7 +209,7 @@ void physics_pusher(Server& sv, int e, double dt) {
     sv.g.other = 0;
     sv.counts.thinks++;
     call_program(sv, ent(sv, e).think);
-    if (ent(sv, e).free) return;
+    if (read(sv, e).free) return;
     const Vec3f move = ent(sv, e).origin - oldorg;
     if (length(move) > kThinkMoveEpsilon && !sv.set.single_player_clock) {
       set_origin(sv, e, oldorg);  // back, relinked, so the push starts from where it was

@@ -6,6 +6,8 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <utility>
 
 #include "brush/trace.hpp"
@@ -39,10 +41,20 @@ bool overlap(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
          ahi.z > blo.z;
 }
 
-// Whether anything traced can meet `e`: most of a map's entities are neither solid nor a box.
-bool can_meet(const Q2Entity& e) { return !e.gone && (e.solid || e.box || e.pad != 0); }
+// The entities to ask, by number in the map's order: a move's own list, the kept list of what can
+// stop a trace while it is current (q2_blockers.hpp), else every one (`list` null).
+struct Asked {
+  const int32_t* list = nullptr;
+  size_t count = 0;
+  [[nodiscard]] size_t at(size_t n) const { return list != nullptr ? size_t(list[n]) : n; }
+};
+Asked asked_of(const Q2Server& s, const MapWorld* only) {
+  if (only != nullptr) return {only->meets.data(), size_t(only->count)};
+  if (blockers_current(s)) return {s.blockers.list.data(), s.blockers.list.size()};
+  return {nullptr, s.entities.size()};
+}
 
-// The trace, over the entities `meets` names (null: every one).
+// The trace, over the entities `only` names (null: every one).
 ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec3f start,
                                 sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end, int32_t mask,
                                 int skip) {
@@ -77,9 +89,9 @@ ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec
       sh::Vec3f{std::max(start.x, end.x) + maxs.x, std::max(start.y, end.y) + maxs.y,
                 std::max(start.z, end.z) + maxs.z} +
       sh::Vec3f{1, 1, 1};
-  const size_t count = only != nullptr ? size_t(only->count) : s.entities.size();
-  for (size_t at = 0; at < count; at++) {
-    const size_t i = only != nullptr ? size_t(only->meets[at]) : at;
+  const Asked asked = asked_of(s, only);
+  for (size_t at = 0; at < asked.count; at++) {
+    const size_t i = asked.at(at);
     const Q2Entity& e = s.entities[i];
     if (!can_meet(e)) continue;
     const int32_t meets = e.corpse ? sh::kSqDeadMonster : sh::kSqMonster;
@@ -154,9 +166,9 @@ int32_t contents_over(const Q2Server& s, const MapWorld* only, sh::Vec3f p) {
   if (s.tracer == nullptr) return 0;
   const float q[3] = {p.x, p.y, p.z};
   int32_t c = s.tracer->contents(q);
-  const size_t count = only != nullptr ? size_t(only->count) : s.entities.size();
-  for (size_t at = 0; at < count; at++) {
-    const Q2Entity& e = s.entities[only != nullptr ? size_t(only->meets[at]) : at];
+  const Asked asked = asked_of(s, only);
+  for (size_t at = 0; at < asked.count; at++) {
+    const Q2Entity& e = s.entities[asked.at(at)];
     if (e.gone || !e.solid || e.modelindex <= 0) continue;
     if (!overlap(p, p, abs_min(e), abs_max(e)) || !brush(e)) continue;
     sh::Vec3f l = p - e.origin;
@@ -183,6 +195,51 @@ int32_t world_contents(void* ctx, sh::Vec3f p) {
 
 }  // namespace
 
+bool can_meet(const Q2Entity& e) { return !e.gone && (e.solid || e.box || e.pad != 0); }
+
+#ifndef NDEBUG
+namespace {
+
+// A debug build looks at every entity after all: one that can stop a trace and is not listed was
+// written past its `Blocks`.
+void check_list(const Q2Server& s) {
+  size_t at = 0;
+  for (size_t i = 0; i < s.entities.size(); i++) {
+    if (!can_meet(s.entities[i])) continue;
+    while (at < s.blockers.list.size() && size_t(s.blockers.list[at]) < i) at++;
+    if (at < s.blockers.list.size() && size_t(s.blockers.list[at]) == i) continue;
+    std::fprintf(stderr,
+                 "q2 blockers: entity %zu (%s) can stop a trace and is not listed; next: find what "
+                 "sets its solid, box, pad or gone without the field's own assignment\n",
+                 i, s.entities[i].classname.c_str());
+    std::abort();
+  }
+}
+
+}  // namespace
+#endif
+
+bool blockers_current(const Q2Server& s) {
+  const Q2Blockers& b = s.blockers;
+  const bool current = b.made_at == block_changes.load(std::memory_order_relaxed) &&
+                       b.entities == s.entities.data() && b.count == s.entities.size();
+#ifndef NDEBUG
+  if (current) check_list(s);
+#endif
+  return current;
+}
+
+void list_blockers(Q2Server& s) {
+  if (blockers_current(s)) return;
+  Q2Blockers& b = s.blockers;
+  b.made_at = block_changes.load(std::memory_order_relaxed);
+  b.entities = s.entities.data();
+  b.count = s.entities.size();
+  b.list.clear();
+  for (size_t i = 0; i < s.entities.size(); i++)
+    if (can_meet(s.entities[i])) b.list.push_back(static_cast<int32_t>(i));
+}
+
 ge::classic::Q2Trace map_trace(const Q2Server& s, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
                                sh::Vec3f end, int32_t mask, int skip) {
   return trace_over(s, nullptr, start, mins, maxs, end, mask, skip);
@@ -192,7 +249,9 @@ int32_t map_contents(const Q2Server& s, sh::Vec3f p) { return contents_over(s, n
 
 ge::classic::Q2World MapWorld::world() {
   count = 0;
-  for (size_t i = 0; i < s->entities.size(); i++) {
+  const Asked asked = asked_of(*s, nullptr);
+  for (size_t at = 0; at < asked.count; at++) {
+    const size_t i = asked.at(at);
     if (!can_meet(s->entities[i])) continue;
     if (size_t(count) == meets.size()) {
       count = -1;

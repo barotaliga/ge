@@ -190,7 +190,7 @@ void map_loops(Q2Server& s);
 int loop_now(const Q2Entity& e, int i);
 
 // Starts team `master`'s frame: what to put back should a part be blocked.
-void team_begin(const Q2Server& s, TeamFrame& t, int master);
+void team_begin(Q2Server& s, TeamFrame& t, int master);
 
 // A part of team `t` was blocked: everything back as it was, every part's think a frame later.
 void team_undo(Q2Server& s, TeamFrame& t);

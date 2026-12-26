@@ -164,10 +164,10 @@ void gz_decoys_frame(Q2Server& s) {
 }
 
 void gz_decoy_rows(Q2Server& s) {
-  for (size_t i = 0; i < s.entities.size(); i++) {
-    const Q2Entity& e = s.entities[i];
+  for (const int32_t i : roster(s).packs) {
+    const Q2Entity& e = s.entities[size_t(i)];
     if (!is_decoy(e)) continue;
-    const size_t row = size_t(map_row(static_cast<int>(i)));
+    const size_t row = size_t(map_row(i));
     if (row >= s.world.entities.size()) continue;
     WorldEntity& r = s.world.entities[row];
     r.free = e.gone;

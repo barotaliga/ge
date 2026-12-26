@@ -118,7 +118,7 @@ inline Kind kind_of(std::string_view c) {
   static const ge::classic::NameTable<Kind> kTable(kKinds, kNone);
   return kTable(c);
 }
-inline Kind kind_of(const Q2Entity& e) { return kind_of(e.classname); }
+inline Kind kind_of(const Q2Entity& e) { return Kind(e.classname.target_kind()); }
 
 // The still figures: model, box, and the frames they loop at 10 a second.
 struct Figure {

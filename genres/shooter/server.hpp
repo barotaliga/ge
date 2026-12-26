@@ -39,6 +39,7 @@
 
 #include "shooter/area.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooter/edict_pool.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/program.hpp"
 #include "shooter/world.hpp"
@@ -164,8 +165,8 @@ struct RanCommand {
 
 struct Server {
   ServerSettings set;
-  std::vector<Edict> edicts;  // reserved to set.max_edicts; [0] the world
-  int num_edicts = 1;         // slots in use (free ones included)
+  EdictPool edicts;    // set.max_edicts of them; [0] the world (edict_pool.hpp: its marks)
+  int num_edicts = 1;  // slots in use (free ones included)
   AreaTree area;
   std::vector<BrushModel> models;  // by modelindex; [0] none, [1] the world
   // A map of the version 38 family, which has no clip hulls: when set, the world is traced and

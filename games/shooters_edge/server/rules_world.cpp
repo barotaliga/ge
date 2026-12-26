@@ -33,6 +33,13 @@ void pool_from_rows(const RulesWorld& w, sh::Server& sv) {
   for (size_t i = 0; i < rows; i++) {
     const WorldEntity& row = w.entities[i];
     sh::Edict& e = sv.edicts[i];
+    // Free on both sides and standing where it stood (most of a map's rows): nothing to mirror. At
+    // the world's origin, where a slot never mirrored stands too, the model tells them apart.
+    if (row.free && e.free && row.origin.x == e.origin.x && row.origin.y == e.origin.y &&
+        row.origin.z == e.origin.z &&
+        (row.origin.x != 0 || row.origin.y != 0 || row.origin.z != 0 ||
+         row.modelindex == e.modelindex))
+      continue;
     e.free = row.free;
     e.origin = row.origin;
     e.velocity = row.velocity;

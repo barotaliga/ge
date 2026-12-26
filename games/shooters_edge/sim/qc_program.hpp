@@ -88,7 +88,8 @@ struct QcProgram {
   // what is there). `full_mirror` copies every entity each call, for the exactness tests.
   std::vector<MirrorBytes> mirrored;
   std::vector<uint8_t> agree;
-  int32_t mirror_count = 0;  // the entities in use at the last pass in
+  const ge::shooter::EdictPool* watched = nullptr;  // the pool that memory is of
+  int32_t mirror_count = 0;                         // the entities in use at the last pass in
   bool full_mirror = false;
   OptionalFields fields;
   sh::Program hooks;     // the hook numbers, filled at creation
