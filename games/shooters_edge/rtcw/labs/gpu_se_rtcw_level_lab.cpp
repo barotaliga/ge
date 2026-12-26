@@ -35,6 +35,7 @@
 #include "gen3/space.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
+#include "lab/gif.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
@@ -914,6 +915,24 @@ void run(gl::Lab& lab) {
                 "where the map puts them; doors fill their frames",
                 {}},
                ours, Det::measured);
+      // The film: its last moments again from there, each played moment drawn twice.
+      const auto film = size_t(std::max(lab.arg_num("film"), 0.0) * 1000) / size_t(kStepMs);
+      if (film == 0) continue;
+      Fights again;
+      std::vector<gl::Picture> frames;
+      const size_t from = level.scenes.size() - std::min(film, level.scenes.size());
+      for (size_t n = 0; n < level.scenes.size(); ++n) {
+        cl::RtcwScene moment = held > 0 ? as_seen(level.scenes[n]) : level.scenes[n];
+        draw(again, eye, moment);
+        for (int half = 0; n >= from && half < 2; ++half) {
+          if (half > 0) moment.time_ms += kStepMs / 2, draw(again, eye, moment);
+          ge::gpu::Image shown = ge::gpu::read_now(d, out);
+          frames.push_back({int(shown.width), int(shown.height), std::move(shown.rgba)});
+        }
+      }
+      constexpr int kFrameCs = 3;  // a little slower than it was
+      lab.attach("film-" + eye.id + "-" + look + ".gif", gl::encode_gif_frames(frames, kFrameCs),
+                 Det::measured);
     }
   }
 }
@@ -954,6 +973,8 @@ const gl::LabSpec kSpec{
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
+        {"film", "0",
+         "the last moments each eye saw are kept as a moving picture too, this long, seconds"},
         {"back", "0", "and the picture is of this long before the last moment played, seconds"},
         {"break", "",
          "every one of this class (misc_spotlight, misc_mg42, func_explosive, props_*) is broken "
