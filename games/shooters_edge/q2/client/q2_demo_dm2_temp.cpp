@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_demo_q2_test.cpp
 #include "shooters_edge/q2/client/q2_demo_dm2_internal.hpp"
 
+#include "shooters_edge/client/hook_cable.hpp"
+
 namespace shooters_edge::client {
 
 using namespace detail::q2_demo_dm2;
@@ -195,7 +197,7 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
     case 24: {  // the grapple: entity, start, end, offset; its cable from the start plus the offset
       e.entity = m.i16();
       line(DemoEffectKind::named_trail);
-      e.name = "te_grapple_cable";
+      e.name = kHookCable;
       e.way = pos(m);
       e.at = e.at + e.way;
       break;

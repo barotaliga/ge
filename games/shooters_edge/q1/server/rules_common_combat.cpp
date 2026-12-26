@@ -44,6 +44,7 @@ void score_death(A& q, int32_t targ, int32_t attacker) {
       q.set_f(attacker, q.L.f.frags, q.f(attacker, q.L.f.frags) + 1);
     }
     note_frag(q, attacker, targ);
+    if (flag_obituary(q, targ, attacker)) return;
     if (q2_obituary(q, targ, attacker)) return;  // a Quake II weapon's own words
     if (q3_obituary(q, targ, attacker)) return;  // a Quake III Arena weapon's own
     if (!q.is(told, "")) {
@@ -114,7 +115,7 @@ bool quake_damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float
     q.set_f(targ, q.L.f.items, items - band(items, kItArmorAll));
   }
   q.set_f(targ, q.L.f.armorvalue, q.f(targ, q.L.f.armorvalue) - saved);
-  const float taken = q.ceil(amount - saved);
+  const float taken = flag_lets_through(q, targ, q.ceil(amount - saved));
   q.set_f(targ, q.L.f.dmg_take, q.f(targ, q.L.f.dmg_take) + taken);
   q.set_f(targ, q.L.f.dmg_save, q.f(targ, q.L.f.dmg_save) + saved);
   q.set_i(targ, q.L.f.dmg_inflictor, inflictor);
@@ -149,7 +150,7 @@ bool quake_damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float
 
 // damage(targ, inflictor, attacker, damage): `damage` points from `attacker` through `inflictor`.
 void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points) {
-  float amount = points;
+  float amount = flag_does(q, attacker, points);
   // A body that still takes blows after its death (Quake II's monsters' corpses in the campaign,
   // campaign_q2_kinds.cpp): the blow off its health, then its own `th_hurt` (a gib past its gib
   // health). Nothing else is done to it: no armour, push or pain.
@@ -221,7 +222,7 @@ void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float point
     q.set_f(targ, q.L.f.items, items - band(items, kItArmorAll));
   }
   q.set_f(targ, q.L.f.armorvalue, q.f(targ, q.L.f.armorvalue) - saved);
-  const float taken = q.ceil(amount - saved);
+  const float taken = flag_lets_through(q, targ, q.ceil(amount - saved));
   q.set_f(targ, q.L.f.dmg_take, q.f(targ, q.L.f.dmg_take) + taken);
   q.set_f(targ, q.L.f.dmg_save, q.f(targ, q.L.f.dmg_save) + saved);
   q.set_i(targ, q.L.f.dmg_inflictor, inflictor);

@@ -26,9 +26,10 @@
 //   rocket's ball; the disruptor's burst a darkening light of 150 for a tenth, no model.
 // - THE PLAYER'S SAY: `cl_disable_explosions` leaves a rocket's or a grenade's ball out but keeps
 //   its light; `cl_dlight_hacks` 2 starts those lights at 200.
-// - CABLES: a parasite's drain, a medic's line and the grapple are a segment model laid as a
-//   fitted chain (world_fx.hpp's `place_chain`, the one Quake's bolts are laid by loose), each
-//   link at a new roll every frame; one lives 0.2 s unless sent again.
+// - CABLES: a parasite's drain and a medic's line (the grapple's is every game's,
+//   client/hook_cable.hpp) are a segment model laid as a fitted chain (world_fx.hpp's
+//   `place_chain`, the one Quake's bolts are laid by loose), each link at a new roll every frame;
+//   one lives 0.2 s unless sent again.
 //
 // Facts: porting/shooters-edge/q2-client-te.md.
 //

@@ -103,6 +103,7 @@ constexpr Choice kRemixSounds[] = {
     {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Wolfenstein", "rtcw"}};
 // The announcer and the awards: Quake III Arena's alone, or the played game's own.
 constexpr Choice kRemixVoice[] = {{"own", ""}, {"Quake III Arena", "q3"}};
+constexpr Choice kRemixFlag[] = {{"own", ""}, {"Quake II", "q2"}};
 constexpr Choice kRemixOnOff[] = {{"no", "0"}, {"yes", "1"}};
 
 // A toggle of client cvar `id`.
@@ -517,6 +518,8 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_enabled", "remix", kRemixOnOff),
     spin("remix", "cr_expansions", "mission packs", kRemixOnOff),
     spin("remix", "cr_items", "items", kRemixItems),
+    spin("remix", "cr_grapple", "grapple", kRemixFlag),
+    spin("remix", "cr_techs", "techs", kRemixFlag),
     spin("remix", "cr_monsters", "monsters", kRemixMonsters),
     spin("remix", "cr_player", "player figures", kRemixMoves),
     spin("remix", "cr_player_collision", "player boxes", kRemixMoves),

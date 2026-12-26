@@ -364,6 +364,8 @@ struct NavBox {
   Vec3f mins, maxs;
 };
 
+struct NavExtraLink;  // (below)
+
 struct NavGraph {
   NavSettings set;
   MoveSettings move;  // the move its links were proven with; the pilot flies with it
@@ -422,6 +424,9 @@ struct NavGraph {
   // The boxes of the triggers that kill (map_nav.hpp's `hurt_boxes`): pits the world's contents do
   // not show, which the brink guard keeps off (`nav_hurt_at`); empty: none.
   std::vector<NavBox> hurt_boxes;
+  // The links into doors that only a trigger on their other side opens (map_nav_parts.hpp's
+  // `one_way_links`): no way for a match's players.
+  std::vector<NavExtraLink> one_way;
   // Which of them are off now, one for each (a field its name turned off: the way through sets it
   // as it sees one gone; shared by the bots of a match). Null: all of them stand for good.
   std::shared_ptr<std::vector<std::atomic<uint8_t>>> hurt_off;
@@ -648,6 +653,9 @@ int32_t nav_floor_node(const NavGraph& g, Vec3f p);
 // Whether a player standing at `p` (16 round, 24 down, 32 up) touches one of `NavGraph::hurt_boxes`
 // (a pit a killing trigger fills, which no contents show).
 bool nav_hurt_at(const NavGraph& g, Vec3f p);
+// Whether one lies under `p` and over height `floor_z` (the void round a map in the air: far below,
+// no floor between).
+bool nav_hurt_under(const NavGraph& g, Vec3f p, float floor_z);
 // Whether the move's air keys carry a flight (an air acceleration with no cap on the wish: Quake
 // II's): forward in the air gains speed toward the way, and a key let go there is a flight lost.
 inline bool air_carries(const MoveSettings& m) { return m.air_wish_cap <= 0 && m.air_accel > 0; }

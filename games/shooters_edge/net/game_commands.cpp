@@ -61,6 +61,17 @@ void add_server_commands(ge::console::Console& con, client::Listen& l, Remote& r
                       c.print("You need to be in a game for that.");
                   });
   con.set_command_related("cmd", "complete");
+  // The grapple's key in every game (`cr_grapple`): the rules throw the hook and let it go.
+  const auto hook = [&l, &r](const char* word) {
+    return [&l, &r, word](Con&, const Args&) { (void)send_game_command(l, r, word); };
+  };
+  con.add_command(
+      "+hook",
+      "+hook: Throws the grapple's hook, and holds on while the key is down, in a match "
+      "that has one (cr_grapple).",
+      hook("hook"));
+  con.add_command("-hook", "-hook: Lets the grapple go.", hook("unhook"));
+  con.set_command_related("+hook", "cr_grapple");
   con.add_command("sb_favourite",
                   "sb_favourite: Keeps the server you are on among your favourites, the servers "
                   "JOIN A GAME always asks (sb_servers).",

@@ -41,10 +41,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.moveright | +moveright / -moveright | Held: sidestep right | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.speed | +speed / -speed | Held: toggles walk and run against cl_run | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.attack | +attack / -attack | Held: fire the weapon (primary fire) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | partial | waits for the shared layer: row M77eo |
+| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | done | `add_gen3_buttons` (`classic/gen3_spellings`), into a join's move in `rtcw_remote.cpp` |
 | cmd.useitem | +useitem / -useitem | Held: use the selected inventory item (SP holdables) | engine | done | rtcw/client/rtcw_own_hands |
 | cmd.salute | +salute / -salute | Held: the salute/gesture button | game | done | rtcw/client/rtcw_own_hands |
-| cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | missing | waits for the shared layer: row M77eo |
+| cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | done | as `+button1` |
 | cmd.activate | +activate / -activate | Held: use/open what is in front (doors, buttons, pick up) | game | done | rtcw/client/rtcw_own_hands |
 | cmd.kick | +kick / -kick | held: kick (pushes doors and objects) | game | done | rtcw/client/rtcw_own_hands |
 | cmd.sprint | +sprint / -sprint | Held: sprint while stamina lasts | game | done | rtcw/client/rtcw_own_hands |
@@ -182,9 +182,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.debuggraph | debuggraph | Draws the debug graph (default 0, CHEAT) | engine | done | in the game's window a spelling of scr_debuggraph |
 | cvar.fs_game | fs_game | The mod folder loaded over main (registered again by the menus' client side) (default "", INIT SYSTEMINFO) | engine | done | `games/shooters_edge/client/args.cpp`: a launcher's `+set fs_game <folder>` is taken as `-game <folder>` |
 | cvar.g_missionstats | g_missionStats | Read-only: the mission statistics string shown after a level (default 0, ROM) | game | not-taken | the board at a level's exit has the numbers from the server (`rtcw/hud/rtcw_hud_exit`), no setting between |
-| cvar.graphheight | graphheight | Height of the timing graph (default 32, CHEAT) | engine | missing | waits for the shared layer: row M77eo |
-| cvar.graphscale | graphscale | Scale of the timing graph (default 1, CHEAT) | engine | missing | waits for the shared layer: row M77eo |
-| cvar.graphshift | graphshift | Shift of the timing graph (default 0, CHEAT) | engine | missing | waits for the shared layer: row M77eo |
+| cvar.graphheight | graphheight | Height of the timing graph (default 32, CHEAT) | engine | not-taken | no game has it: the settings round (M119b) dropped it everywhere, and a config that holds it still loads |
+| cvar.graphscale | graphscale | Scale of the timing graph (default 1, CHEAT) | engine | not-taken | no game has it: the settings round (M119b) dropped it everywhere, and a config that holds it still loads |
+| cvar.graphshift | graphshift | Shift of the timing graph (default 0, CHEAT) | engine | not-taken | no game has it: the settings round (M119b) dropped it everywhere, and a config that holds it still loads |
 | cvar.handicap | handicap | Userinfo: handicap percent (default 100, USERINFO ARCHIVE) | engine | done | `rtcw/net/rtcw_remote.cpp`: told to the server with the player's name |
 | cvar.head | head | Userinfo: head model name (default default, USERINFO ARCHIVE) | game | not-taken | the server dresses a player by side and class; it is told the game's own default |
 | cvar.m_filter | m_filter | Average mouse input over two frames (default 0, ARCHIVE) | engine | done | genres/shooter/mouse_feel.cpp (verify: matched by name) |
@@ -366,7 +366,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.s_doppler | s_doppler | Doppler shift on moving sounds (default 1, ARCHIVE) | engine | done | engine/audio/channels.cpp (verify: matched by name) |
 | cvar.s_initsound | s_initsound | Start the sound system at all (default 1) | engine | done | in the game's window a spelling of s_enable |
 | cvar.s_khz | s_khz | Mixing rate, kHz (default 22, ARCHIVE) | engine | not-taken | decided for this technology: our design: one 48 kHz mix (`engine/audio/voice.hpp`) |
-| cvar.s_mixahead | s_mixahead | Seconds of sound mixed ahead (SP 0.5, MP 0.2) (default SP 0.5, ARCHIVE; MP 0.2, ARCHIVE) | engine | missing | waits for the shared layer: row M77eo |
+| cvar.s_mixahead | s_mixahead | Seconds of sound mixed ahead (SP 0.5, MP 0.2) (default SP 0.5, ARCHIVE; MP 0.2, ARCHIVE) | engine | not-taken | no game has it: the settings round (M119b) dropped it everywhere, and a config that holds it still loads |
 | cvar.s_mixprestep | s_mixPreStep | Seconds mixed per step ahead of the play position (default 0.05, ARCHIVE) | engine | not-taken | decided for this technology: our design: the audio device asks for what it needs (`engine/platform/`) |
 | cvar.s_musicvolume | s_musicvolume | Music volume (default 0.25, ARCHIVE) | engine | done | engine/audio/music_console.cpp (verify: matched by name) |
 | cvar.s_mute | s_mute | Silences all sound (default 0, TEMP) | game | not-taken | our design: `volume 0`, or `s_enable 0` |

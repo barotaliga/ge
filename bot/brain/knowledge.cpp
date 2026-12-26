@@ -66,6 +66,20 @@ float own_dist(sh::Vec3f at, sh::Vec3f self) {
   return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// An item that was not out yet when he joined: its time from now, and its entity once one of its
+// model is sent at its spot.
+void late_come(const Fighter& f, const ge::shooterbots::BotView& s, ItemSpot& it, double t) {
+  constexpr float kAtSpot = 48;  // the entity's origin from the map's place, across, units
+  if (it.back_at <= 0) it.back_at = t + it.late_s;
+  for (const sb::ViewEntity& v : f.bot.view.entities) {
+    if (v.modelindex <= 0 || static_cast<size_t>(v.modelindex) >= s.models.size() ||
+        s.models[static_cast<size_t>(v.modelindex)] != it.model)
+      continue;
+    const float dx = v.origin.x - it.at.x, dy = v.origin.y - it.at.y;
+    if (dx * dx + dy * dy < kAtSpot * kAtSpot) it.ent = v.ent;
+  }
+}
+
 }  // namespace
 
 bool parse_vec(const char* text, sh::Vec3f& out) {
@@ -84,6 +98,8 @@ bool item_of(const char* cn, int spawnflags, ItemSpot& it, const BotArsenal& a) 
   if (r->sets_kind) it.kind = r->kind;
   if (r->amount >= 0) it.amount = r->amount * (r->doubles && (spawnflags & 1) != 0 ? 2.f : 1.f);
   if (r->respawn_s >= 0) it.respawn_s = r->respawn_s;
+  it.late_s = r->late_s;
+  it.model = r->model;
   if (r->weapon != 0) it.weapon = r->weapon;
   it.role = role_of(a, it.weapon);
   it.name = r->name.empty() ? std::string(cn) : std::string(r->name);
@@ -146,8 +162,8 @@ const char* item_call(const ItemSpot& it) { return it.call; }
 
 void knowledge_init(Fighter& f) {
   for (ItemSpot& it : f.items) {
-    it.present = true;  // every item stands at the match's start, as every player knows
-    it.confirmed = true;
+    // Every item stands at the match's start, as every player knows, but the late ones.
+    it.present = it.confirmed = it.ent >= 0;
     it.timed = false;
     it.known = f.sense != MapSense::novice;
     it.sightings = 0;
@@ -340,11 +356,11 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
   const sh::Vec3f angles{f.bot.pitch, f.bot.yaw, 0};
   for (size_t i = 0; i < f.items.size(); i++) {
     ItemSpot& it = f.items[i];
-    if (it.ent < 0) continue;
+    if (it.ent < 0) late_come(f, s, it, t);
     bool sent = false;
     for (const sb::ViewEntity& v : f.bot.view.entities) sent |= v.ent == it.ent;
     // Its own pickup is not undone by the view still sending it a frame or two after the bar rose.
-    if (t - it.mine_at < kOwnLag_s || hidden_there(s, it.ent)) sent = false;
+    if (t - it.mine_at < kOwnLag_s || (it.ent >= 0 && hidden_there(s, it.ent))) sent = false;
     // The spot in sight (as a player's middle, a little over the floor), or underfoot.
     const bool underfoot = dist(it.at, self) < kOwnPickup;
     const sh::Vec3f spot{it.at.x, it.at.y, it.at.z + 8};

@@ -93,7 +93,9 @@ inline constexpr int kQ3Strings = 0;
   X(blow_pellets, kTypeFloat)      \
   X(q2_steps, kTypeFloat)          \
   X(q3_arms, kTypeFloat)           \
-  X(arsenal_by_row, kTypeFloat)
+  X(arsenal_by_row, kTypeFloat)    \
+  X(hooks, kTypeFloat)             \
+  X(techs, kTypeFloat)
 
 // THE FIELDS after the form's, in the QC's order (the server finds `maxspeed`, `gravity` and
 // `attack_finished` by name; a map's "light" key fills `light_lev`).
@@ -174,7 +176,18 @@ inline constexpr int kQ3Strings = 0;
   X(q2_bob_step, kTypeFloat)           \
   X(q2_stride_next, kTypeFloat)        \
   X(q3_arm, kTypeFloat)                \
-  X(q3_ready, kTypeFloat)
+  X(q3_ready, kTypeFloat)              \
+  X(hook, kTypeEntity)                 \
+  X(hook_state, kTypeFloat)            \
+  X(hook_soft, kTypeFloat)             \
+  X(hook_told, kTypeFloat)             \
+  X(tech, kTypeFloat)                  \
+  X(tech_heals, kTypeFloat)            \
+  X(tech_heard, kTypeFloat)            \
+  X(tech_told, kTypeFloat)             \
+  X(tech_left, kTypeFloat)             \
+  X(tech_due, kTypeFloat)              \
+  X(tech_hand, kTypeFloat)
 
 // THE STRINGS the rules store or pass, both variants'.
 #define SE_RULES_STRINGS(X)                                                                        \
@@ -987,7 +1000,11 @@ inline constexpr int kQ3Strings = 0;
   X(teleporttrain_next, "teleporttrain_next")                       \
   X(teleporttrain_use, "teleporttrain_use")                         \
   X(misc_teleporttrain, "misc_teleporttrain")                       \
-  X(item_weapon, "item_weapon")
+  X(item_weapon, "item_weapon")                                     \
+  X(GE_ClientCommand, "GE_ClientCommand")                           \
+  X(hook_touch, "hook_touch")                                       \
+  X(hook_rides, "hook_rides")                                       \
+  X(tech_touch, "tech_touch")
 
 // WORDS AS THE BYTECODE TESTS THEM. A condition on a float (IF / IFNOT) tests the word, so -0 is
 // true; `!x`, `&&` and `||` compare as floats (and evaluate both sides: the rules ask both

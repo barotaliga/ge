@@ -71,6 +71,16 @@ void q2_footsteps(A& q);
 bool q3_weapon_frame(A& q);
 void q3_weapon_precache(A& q);
 bool q3_obituary(A& q, int32_t targ, int32_t attacker);
+// common_flag: Quake II's grapple and techs (`sv_grapple`, `sv_techs`)
+void flag_precache(A& q);
+void flag_world_frame(A& q);  // the set of techs kept whole
+void flag_before(A& q);       // before `self`'s move: the hook draws him in
+void flag_after(A& q);        // after it: his tech's doing on himself
+bool flag_obituary(A& q, int32_t targ, int32_t attacker);  // a kill by the hook, told
+bool flag_soft_landing(A& q);  // no fall hurts `self` now
+void flag_dies(A& q, int32_t p);
+float flag_does(A& q, int32_t attacker, float points);       // his harm, as his tech makes it
+float flag_lets_through(A& q, int32_t targ, float taken);  // what his tech leaves of a blow
 // common_flame: the flamethrower, a slot whose row fires `flame`
 bool flame_weapon_frame(A& q);
 // A flame as it is thrown: its reach, how long it burns, its width at the end, the harm of a touch

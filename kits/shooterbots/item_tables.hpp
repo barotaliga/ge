@@ -63,6 +63,10 @@ struct ItemRow {
   float respawn_s = -1;     // -1: the default
   int32_t weapon = 0;       // a weapon's bit (0: none)
   std::string_view name{};  // empty: the class name
+  // One the server puts out only this long into the match (Quake III's powers), s, and the model it
+  // is known by then; 0: it lies there from the start.
+  float late_s = 0;
+  std::string_view model{};
 };
 
 struct ItemWords {

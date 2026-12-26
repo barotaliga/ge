@@ -69,6 +69,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
       ge::classic::add_target_words(c, rtcw_target_words(ours->match), b.console_view);
     }
   ge::classic::add_gen3_spellings(c);
+  ge::classic::add_gen3_buttons(c);
   ge::console::set_game_key_names(&ge::classic::gen3_key_spelling);
 }
 

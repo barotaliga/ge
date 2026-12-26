@@ -239,6 +239,22 @@ TEST(quake_twos_rounds_land_by_the_step_and_count_as_one_blow) {
   y.fire(gc::kRtcwMpWeaponVenom, 3);  // the chaingun at full speed
   CHECK_MSG(y.health(2) == 900 - 48 - 18, std::to_string(y.health(2)));
 }
+
+TEST(quake_twos_grenades_leave_about_a_whole_degree) {
+  Yard y("q2");
+  y.stand(2, -300);
+  y.ps(0).view_angles[1] = 1.9f;
+  constexpr int kThrown = 40;  // each a little to a side by chance: the middle of them tells
+  double middle = 0;
+  for (int n = 0; n < kThrown; ++n) {
+    y.fire(gc::kRtcwMpWeaponGrenadeLauncher);
+    const auto& flies = y.rules->game.ents[size_t(y.rules->missiles.back().entity)];
+    middle += double(flies.s.pos.delta[1]) / double(flies.s.pos.delta[0]) / kThrown;
+  }
+  middle *= 57.29578;
+  CHECK(y.rules->missiles.size() == size_t(kThrown));
+  CHECK_MSG(middle > 0.7 && middle < 1.3, std::to_string(middle));
+}
 #endif
 
 #if SE_BUILT_Q3

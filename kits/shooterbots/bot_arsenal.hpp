@@ -44,6 +44,7 @@ enum class WeaponCurve : uint8_t {
   blade,      // only at arm's length
   scatter,    // flat, weak
   double_,    // close, its spread wider than a man past a few hundred units
+  tight,      // close and middle: a scatter gun whose pellets stay together to a room's length
   spiker,     // flat
   heavy,      // better near
   lob,        // a bouncing blast at a room's range (its own splash too near)

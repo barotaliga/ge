@@ -176,8 +176,6 @@ void ctf_ready(Q2Server& s) {
     if (std::find(names.begin(), names.end(), name) == names.end()) names.emplace_back(name);
   };
   for (const char* sample : {kTakenSound, kBackSound, kCaptureSound}) list(s.sounds, sample);
-  for (const char* sample : tech_sounds()) list(s.sounds, sample);
-  for (const char* sample : grapple_sounds()) list(s.sounds, sample);
 }
 
 CtfTouch ctf_touch(Q2Server& s, int slot, int item, const Q2Drop* drop) {

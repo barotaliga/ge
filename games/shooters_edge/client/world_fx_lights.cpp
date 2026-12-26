@@ -320,7 +320,10 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     spr.origin = b.map_at;
     out.models.push_back(spr);
   }
-  l.arms_fx->draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
+  const int me_entity = l.own > 0 ? l.me.entity : 0;
+  l.arms_fx->draw_model_fx(s, l.effect_models, l.me, me_entity, t, out);
+  draw_hook_cables(s, effect_model(l.effect_models, EffectModel::hook_segment), l.me.origin,
+                   me_entity, t, out);
   step_cases(l, s, t, out);  // the guns' spent cases (r_shells)
   {
     GE_ZONE("fallen.blood");

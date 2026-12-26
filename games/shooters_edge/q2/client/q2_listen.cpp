@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
@@ -104,7 +105,7 @@ bool q2_listen_named(Listen& l, const sv::NetEvent& ev, Effect& e) {
     }
     return true;
   }
-  if (ev.kind == sv::EventKind::trail_effect && ev.text == "te_grapple_cable") {
+  if (ev.kind == sv::EventKind::trail_effect && ev.text == kHookCable) {
     e.kind = EffectKind::named_trail;
     e.entity = ev.ent;
     e.way = ev.offset;

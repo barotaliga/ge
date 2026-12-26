@@ -82,7 +82,7 @@ void show_scores(Q2Server& s, int slot, int killer) {
 
 void check_selection(Q2Server& s, int slot) {
   Q2Player& p = s.players[slot];
-  const gc::Q2Pack pack = s.opt.pack;
+  const gc::Q2Pack pack = s.things;
   if (p.body.selected > 0 && sq_count(p.body, p.body.selected, pack) > 0) return;
   if (p.body.selected < 0) return;
   step_selection(p, 1, Steps::usable, pack);
@@ -130,7 +130,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
   if (cmd == "inven") {
     p.screen = kScreenNone;
     p.inven_open = !p.inven_open;
-    if (p.inven_open) p.inventory = counts_of(p.body, s.opt.pack);
+    if (p.inven_open) p.inventory = counts_of(p.body, s.things);
     return true;
   }
   static constexpr struct {
@@ -143,7 +143,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
   for (const auto& st : kSteps)
     if (cmd == st.name) {
       if (spectate_step(s, slot, st.way)) return true;  // a chaser steps to another player
-      step_selection(p, st.way, st.steps, s.opt.pack);
+      step_selection(p, st.way, st.steps, s.things);
       return true;
     }
   if (cmd == "invuse" || cmd == "invdrop") {
@@ -153,7 +153,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
       fight_print(s, slot, use ? "No item to use.\n" : "No item to drop.\n");
     else
       fight_command(s, slot, use ? "use" : "drop",
-                    std::string(sq_numbered(p.body.selected, s.opt.pack).name));
+                    std::string(sq_numbered(p.body.selected, s.things).name));
     return true;
   }
   if (cmd == "score" || cmd == "help") p.inven_open = false;
@@ -183,7 +183,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
 void screens_frame(Q2Server& s) {
   for (int i = 0; i < sh::kMaxClients; i++)  // an open inventory's counts, every frame
     if (s.clients[i].active && s.players[i].inven_open)
-      s.players[i].inventory = counts_of(s.players[i].body, s.opt.pack);
+      s.players[i].inventory = counts_of(s.players[i].body, s.things);
   if (s.frame_number % kRefresh != 0) return;
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2Player& p = s.players[i];

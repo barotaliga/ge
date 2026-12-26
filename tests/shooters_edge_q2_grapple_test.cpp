@@ -131,4 +131,34 @@ TEST(no_fall_hurts_him_on_the_hook_nor_just_after) {
   CHECK(!sv::grapple_breaks_fall(m->s(), 0));
 }
 
+TEST(any_match_may_have_the_grapple_in_the_hand_and_on_a_key) {
+  auto m = match("sv_grapple q2", gc::Q2Pack::base);
+  CHECK(!m->s().ctf.on && !m->s().techs);
+  CHECK(sv::sq_holds(m->p(kLast).body, kGrapple));
+  CHECK(m->p(kLast).hand.weapon == int(SqWeapon::blaster));
+  step_to(*m, kLast, 700);
+  m->r.client_command(kLast, "hook");
+  run(*m, 1.6);
+  CHECK(m->p(kLast).grapple.hook == Q2Hook::hanging);
+  CHECK_MSG(x_of(*m, kLast) > kWallX - 40, std::to_string(x_of(*m, kLast)));
+  CHECK(m->p(kLast).hand.weapon == int(SqWeapon::blaster));
+  m->r.client_command(kLast, "unhook");
+  CHECK(!sv::grapple_has(m->s(), kLast));
+  step_to(*m, kLast, 500);
+  m->r.client_command(kLast, "use Grapple");
+  run(*m, 2);
+  m->buttons[kLast] = sh::kButtonAttack;
+  run(*m, 0.3);
+  CHECK(m->p(kLast).grapple.hook == Q2Hook::flying);
+}
+
+TEST(the_key_does_nothing_where_the_match_took_no_grapple) {
+  auto m = match("", gc::Q2Pack::base);
+  m->r.client_command(0, "hook");
+  CHECK(hooks(*m) == 0 && heard(*m, "There is no grapple in this match."));
+  auto flags = match();  // capture the flag's own is held in the hand alone
+  flags->r.client_command(0, "hook");
+  CHECK(hooks(*flags) == 0);
+}
+
 }  // namespace

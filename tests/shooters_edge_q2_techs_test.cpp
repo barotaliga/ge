@@ -140,4 +140,27 @@ TEST(the_autodoc_heals_to_150_and_mends_the_armour_worn) {
             std::to_string(p.health) + " " + std::to_string(p.body.armour_count));
 }
 
+TEST(any_match_may_have_the_techs) {
+  auto m = match("sv_techs q2", gc::Q2Pack::base);
+  CHECK(!m->s().ctf.on && !m->s().hooks);
+  CHECK(!sv::sq_holds(m->p(kLast).body, int(sv::SqWeapon::grapple)));
+  run(*m, 2.2);
+  for (const Q2Tech t : kAll) {  // one of each, on the floor or with who stands where it fell
+    int held = 0;
+    for (int i = 0; i < kPlayers; i++) held += sv::tech_of(m->s(), i) == t;
+    CHECK(lying(*m, t) + held == 1);
+  }
+  m = match("sv_techs q2;dmflags 524288", gc::Q2Pack::base);
+  give(*m, kLast, Q2Tech::amplifier);
+  CHECK(sv::tech_of(m->s(), kLast) == Q2Tech::amplifier);
+  run(*m, 0.12);
+  CHECK(m->s().world.images[size_t(m->s().world.clients[kLast].numbers.stats[26])] == "tech2");
+  CHECK(m->s().world.status_bar.find("if 26") != std::string::npos);
+  int other = 0;
+  while (!m->p(other).alive) other++;
+  CHECK(other != kLast && hurt(*m, other, kLast, 20) == 40);
+  kill(*m, kLast, -1);
+  CHECK(lying(*m, Q2Tech::amplifier) == 1);
+}
+
 }  // namespace

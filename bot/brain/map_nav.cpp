@@ -1564,10 +1564,28 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   find_main();
   // The pockets it does not reach, and those that reach none of it back, bridged by the links the
   // build never tries (shooterbots/nav.hpp `nav_bridge_pockets`); the main part found again.
-  if (out.main_n > 0) {
+  const auto main_nodes = [&] {
     std::vector<uint8_t> main(graph.nodes.size());
     for (size_t n = 0; n < main.size(); n++)
       main[n] = out.main.reached(static_cast<int32_t>(n)) ? 1 : 0;
+    return main;
+  };
+  if (out.main_n > 0) {
+    // What the core leads to: a start spot's own reach takes in the pocket it stands in (q3dm13's
+    // red armour lies beside one, and nothing led there).
+    const std::vector<uint8_t> core = sb::nav_core(graph, main_nodes());
+    std::vector<uint8_t> led(graph.nodes.size(), 0);
+    ge::ai::Search from_core;
+    if (const auto first = std::find(core.begin(), core.end(), uint8_t{1}); first != core.end()) {
+      sb::nav_reach(graph, static_cast<int32_t>(first - core.begin()), from_core);
+      for (size_t n = 0; n < led.size(); n++)
+        led[n] = from_core.reached(static_cast<int32_t>(n)) ? 1 : 0;
+    }
+    const std::vector<sb::NavExtraLink> holes =
+        map_nav_parts::floor_slits(graph, out.world, led, out.harm);
+    sb::nav_add_links(graph, holes);
+    if (!holes.empty()) find_main();
+    std::vector<uint8_t> main = main_nodes();
     // A rocket jump only into a pocket that holds an item.
     std::vector<uint8_t> wanted(graph.nodes.size(), 0);
     for (const sb::EntityBlock& b : blocks) {
@@ -1727,6 +1745,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   out.brink_links = sb::nav_mark_harm(graph, out.harm);
   graph.hurt_boxes = out.hurt_boxes;
   graph.mild_beams = map_nav_parts::mild_beams(blocks);
+  graph.one_way = map_nav_parts::one_way_links(graph, spec, blocks);
   if (!graph.hurt_boxes.empty())
     graph.hurt_off = std::make_shared<std::vector<std::atomic<uint8_t>>>(graph.hurt_boxes.size());
   out.side_brink_links = sb::nav_mark_side_harm(graph, out.world);

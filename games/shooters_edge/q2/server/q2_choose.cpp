@@ -37,7 +37,7 @@ bool fightable(const Q2Server& s, int i) {
 // The weapon called `name` that plays under the server's pack; -1 none.
 int weapon_named(const Q2Server& s, std::string_view name) {
   const int w = sq_weapon_named(name, s.worn_arms);
-  return sq_weapon_plays(w, s.opt.pack, s.worn_arms) ? w : -1;
+  return sq_weapon_plays(w, s.things, s.worn_arms) ? w : -1;
 }
 
 // The weapon a thrown ammunition is (the grenades, The Reckoning's traps); -1 none.
@@ -141,9 +141,9 @@ void fight_took(Q2Server& s, int slot, int item, int before) {
   const SqItem& it = kSqItems[item];
   const bool dm = deathmatch(s);
   // The status bar's pickup (3 s), and the item selected when it has a use.
-  p.picked = sq_item_number(item, s.opt.pack);
+  p.picked = sq_item_number(item, s.things);
   p.picked_at = s.level_time;
-  if (sq_numbered(p.picked, s.opt.pack).selects) p.body.selected = p.picked;
+  if (sq_numbered(p.picked, s.things).selects) p.body.selected = p.picked;
   if (it.kind == SqKind::power_armour && dm && p.body.counts[item] == 1) p.power_on = true;
   if (it.kind == SqKind::powerup && dm && (s.cvars.find("dmflags")->integer() & 16) != 0)
     fight_use(s, slot, item);  // instant items
@@ -187,14 +187,14 @@ bool fight_command(Q2Server& s, int slot, const std::string& cmd, const std::str
   }
   if (cmd == "drop") {
     const int item = sq_item_named(arg);
-    if (ctf_on(s) && (arg == "tech" || tech_item(item))) {
+    if (s.techs && (arg == "tech" || tech_item(item))) {
       tech_drop(s, slot);
       return true;
     }
     const int w = weapon_named(s, arg);
     fight_drop(
         s, slot,
-        w >= 0 && kSqWeapons[w].item != nullptr ? sq_item(kSqWeapons[w].item, s.opt.pack) : item);
+        w >= 0 && kSqWeapons[w].item != nullptr ? sq_item(kSqWeapons[w].item, s.things) : item);
     return true;
   }
   if (cmd != "weapnext" && cmd != "weapprev") return false;
@@ -209,7 +209,7 @@ bool fight_command(Q2Server& s, int slot, const std::string& cmd, const std::str
     if (sq_can_fire(p.body, w)) {
       fight_choose(s, slot, w);
       if (quick && p.hand.pending == w && kSqWeapons[w].item != nullptr) {
-        p.picked = sq_item_number(sq_item(kSqWeapons[w].item, s.opt.pack), s.opt.pack);
+        p.picked = sq_item_number(sq_item(kSqWeapons[w].item, s.things), s.things);
         p.picked_at = s.level_time - 2.1;
       }
       break;

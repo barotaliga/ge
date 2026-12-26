@@ -415,7 +415,7 @@ bool remix_sync(MainRun& r, bool starting) {
   if (!starting && played.current(now, theirs)) return true;
   const cl::RemixSettings asked = starting ? now : cl::live_remix(played.of(theirs).taken, now);
   if (starting) remix.balance = r.early.remix_settings.balance;  // the next map read weighs by them
-  const auto open = std::pair(asked.enabled, asked.expansions);
+  const auto open = std::tuple(asked.enabled, asked.expansions, cl::asks_flag_things(asked));
   const bool same_files = open == remix_open && remix_for == args.basedir;
   const bool changed = cl::remix_parts(asked) != remix_items;
   if (!same_files || changed ||
