@@ -87,9 +87,8 @@ constexpr double kHeardChase_s = 2;   // and one heard this long ago is gone aft
 constexpr float kCornered = 350;      // units: an enemy in sight this near is fought (the double's
                                       // range: a back turned on him this close is shot)
 constexpr float kCowardCornered = 192;  // a coward still runs from one farther than this
-constexpr double kImpulseGap_s = 0.5;
-// (`rlback`) a weapon asked for lands within this (the launcher's refire and the raise), s
-constexpr double kAskLands_s = 1.0;
+// Farther than this from where its reach was worked out, it is worked out again at once, units.
+constexpr float kReachMoved = 512;
 constexpr float kAimChest = 16;
 constexpr float kHoldLook = 700;  // (`holdra`) a holder this near its armour keeps its view on it
                                   // // (`aimclear`) his chest over his origin, units
@@ -548,53 +547,6 @@ bool team_goal(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, s
   return false;
 }
 
-// The weapon: the best loaded at `range`, asked for by its impulse; a blast weapon only while
-// `blast_ok` (a companion's foe far enough from every player, companion.hpp).
-void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* why,
-                   bool blast_ok = true, bool now = false) {
-  // The last shots for a button in reach (`Bot::foes_wait`): the gun for it, whatever foe
-  // stands by (e4m8's pit: the axe kept up for a zombie, ten minutes at the button with 3 nails).
-  const bool for_button = f.bot.foes_wait;
-  if (for_button) range = 400;
-  const auto score = [&](int32_t i) {
-    const BotWeapon& w = f.arsenal->weapons[static_cast<size_t>(i)];
-    if (!blast_ok && w.blast) return -1.0;
-    // (`blastsafe`) a blast at an enemy this near would burst at its shooter
-    if (w.blast &&
-        range < (w.bit == f.arsenal->lob ? f.lob_room : f.blast_near) + blast_margin(f, st, w) &&
-        f.features[sb::Feature::blastsafe])
-      return spends(f, st, w) ? 1.0 : -1.0;
-    if (f.foe_undead && !for_button && spends(f, st, w)) return undead_score(w);
-    return spends(f, st, w) ? weapon_score(w, range, f.range_fall) : -1.0;
-  };
-  const std::span<const BotWeapon> weapons = f.arsenal->weapons;
-  const auto name = [&](int32_t i) { return weapons[static_cast<size_t>(i)].name; };
-  int32_t w = ai::pick_best(static_cast<int32_t>(weapons.size()), score, why, "weapon", name,
-                            "the best loaded at the range");
-  // A trained net at the hands (net_pilot.hpp) names the weapon people fire with here: taken
-  // when this bot may fire it (loaded, and a blast only while one is allowed).
-  for (int32_t i = 0; f.net_slot > 0 && i < static_cast<int32_t>(weapons.size()); ++i)
-    if (weapons[static_cast<size_t>(i)].number == f.net_slot && score(i) > 0) {
-      w = i;
-      if (why) why->choose(name(i), "the trained net's weapon here");
-      break;
-    }
-  if (w >= 0) {
-    const BotWeapon& best = weapons[static_cast<size_t>(w)];
-    // (`rlback`) The launcher, best with him past the blast's reach: asked for at once, and a
-    // lesser weapon asked for and not yet in hand (it lands when the launcher's refire is over)
-    // asked back, unless the launcher was the last ask.
-    const bool back = f.features[sb::Feature::rlback] && best.bit == f.arsenal->launcher &&
-                      range >= f.blast_near && f.asked_weapon != best.number;
-    const bool pending = back && best.bit == st.weapon && t - f.impulse_at < kAskLands_s;
-    if ((best.bit != st.weapon || pending) && loaded(st, best) &&
-        (now || back || t - f.impulse_at >= kImpulseGap_s)) {
-      f.want_weapon = best.number;
-      f.hid = false;
-    }
-  }
-}
-
 // The pilot on a scripted way (`NavKind::script`, a trick's route) this step.
 bool on_script(const sb::Pilot& p) {
   if (p.g == nullptr || p.k + 1 >= p.route.size()) return false;
@@ -663,7 +615,9 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                    : 0;
 
   // Where it can get to from here, worked out once a second (a teleporter or a drop is one way).
-  if (f.reach_at < 0 || t - f.reach_at >= 1) {
+  // and at once when he stands far from there: spawned or carried off by a teleporter, he would
+  // choose his first item by the runs from the place he left.
+  if (f.reach_at < 0 || t - f.reach_at >= 1 || dist(f.reach_where, self.origin) > kReachMoved) {
     const sb::NavGraph& g = *f.bot.pilot.pilot.g;
     // Rocket jumps only while it can afford one: the launcher and a rocket, the health for the
     // blast (about half a rocket's 120), a player who moves well enough to try (nav.hpp). Grenade
@@ -731,6 +685,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     f.reach_n = sb::nav_reach(g, from, f.reach, f.bot.pilot.pilot.set.jumper, shut, shut_links);
     f.reach_at = t;
     f.reach_from = from;
+    f.reach_where = self.origin;
     if (f.reach_n > 1) f.field_node = from;  // (`fields`) where its ways are read from
     // (`errandreach`) A reach of its own node at most (in the air over a shaft, no node near) is
     // not known yet: worked out again at the next think, not read as nowhere to go.

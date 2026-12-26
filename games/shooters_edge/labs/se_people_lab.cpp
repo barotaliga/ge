@@ -218,8 +218,11 @@ struct Sample {
   int slot = 0;
   sh::Vec3f at;
   bool wet = false, under = false, faced = false;
+  bool clear = false;                         // an enemy in a clear line, on his screen or not
+  float yaw = 0;                              // his view's
   float speed = -1;                           // -1: not moved since a sample alive
   int32_t items = 0, health = 0, armour = 0;  // his stats then (items: the item bits)
+  int32_t weapon = 0, rounds = 0;  // the weapon held (its bit), the rounds of all four kinds
 };
 
 // An event, for `--events`: a key item taken ('p', `kind` the item kind, `at` the item's spot,
@@ -989,9 +992,13 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
         sm.wet = wet;
         sm.under = sh::point_contents(world, eye) <= sh::kContentsWater;
         sm.faced = cone;
+        sm.clear = view;
+        sm.yaw = p.angles.y;
         if (static_cast<size_t>(i) < d.player_stats.size()) {
           const auto& st = d.player_stats[static_cast<size_t>(i)];
           sm.items = st[cl::kStatItems];
+          sm.weapon = st[cl::kStatActiveWeapon];
+          for (size_t k = 0; k < 4; k++) sm.rounds += st[static_cast<size_t>(cl::kStatShells) + k];
           sm.health = st[cl::kStatHealth];
           sm.armour = st[cl::kStatArmour];
         }
@@ -1163,7 +1170,8 @@ void run(gl::Lab& lab) {
   });
   if (const std::string to = lab.arg("samples"); !to.empty()) {
     std::string tsv =
-        "recording\tt\tslot\tname\tteam\tx\ty\tz\twet\tunder\tfaced\tspeed\titems\thealth\tarmour"
+        "recording\tt\tslot\tname\tteam\tx\ty\tz\twet\tunder\tfaced\tspeed\titems\thealth\tarmour\t"
+        "clear\tyaw\tweapon\trounds"
         "\n";
     for (size_t i = 0; i < n; i++) {
       const Read& r = reads[i];
@@ -1182,7 +1190,9 @@ void run(gl::Lab& lab) {
               std::string(sm.wet ? "1" : "0"), std::string(sm.under ? "1" : "0"),
               std::string(sm.faced ? "1" : "0"),
               sm.speed < 0 ? std::string("-") : to_fixed(sm.speed, 0), std::to_string(sm.items),
-              std::to_string(sm.health), std::to_string(sm.armour)}) {
+              std::to_string(sm.health), std::to_string(sm.armour),
+              std::string(sm.clear ? "1" : "0"), to_fixed(sm.yaw, 0), std::to_string(sm.weapon),
+              std::to_string(sm.rounds)}) {
           tsv += cell;
           tsv += '\t';
         }
