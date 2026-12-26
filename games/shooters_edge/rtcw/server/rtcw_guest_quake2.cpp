@@ -1,6 +1,6 @@
 // Quake II's monsters' attacks and deaths in this campaign (rtcw_guest_acts.hpp).
 //
-// ge:summary Quake II's shared monster attack code run by a guest here, its choice, guns and deaths
+// ge:summary Quake II's shared monster attack code run by a guest here: choice, guns, ducks, deaths
 // ge:keywords rtcw classic-remix sv_monsters guest q2_acts q2_death soldier tank gladiator parasite
 // ge:skill classic shooter
 // ge:test tests/rtcw_campaign_guest_test.cpp
@@ -31,12 +31,19 @@ const gc::roster::Kind& roster_row(const RtcwGuestActor& who) {
   return gc::roster::kKinds[static_cast<size_t>(at < 0 ? 0 : at)];
 }
 
+const gc::roster::Duck* duck_of(std::string_view name) {
+  for (const gc::roster::Duck& d : gc::roster::kDucks)
+    if (name == d.classname) return &d;
+  return nullptr;
+}
+
 struct InWolfenstein {
   const RtcwGuestActor& who;
   const gc::roster::Kind& of;
 
   gc::Q2Stance stance() const {
     const RtcwGuestNow& g = who.mine();
+    if (g.duck.duck_frame >= 0) return gc::Q2Stance::ducked;
     if (g.attack < 0)
       return g.run_frame < mind::kDyingShotSecond ? gc::Q2Stance::falling : gc::Q2Stance::fallen;
     const gc::RtcwGuestRun& other = who.attack().runs[1];
@@ -116,6 +123,13 @@ struct InWolfenstein {
   void leap(sh::Vec3f speed) { who.jumps(speed); }
   void line(sh::Vec3f from, sh::Vec3f to) { goes(What::kTongue, of.missile[0], from, to); }
 
+  bool has_foe() const { return who.enemy != nullptr; }
+  void turn_to_foe() const { who.turn_to_enemy(); }
+  void walk(float dist) const { who.mine().strides = dist * 10; }
+  // Its box is the character's: it crouches as he does, for as long as `ducked` says.
+  static void duck_box(bool /*down*/) {}
+  double duck_low(double /*kept*/) const { return now() + mind::kDuckLow; }
+
   // What none of those who stand here has: no body of theirs calls them.
   static void ball(const Attack&, sh::Vec3f, sh::Vec3f) {}
   static void beam(const Attack&, int) {}
@@ -165,6 +179,46 @@ RtcwGuestLeap rtcw_quake2_guest_leap(const RtcwGuestActor& who) {
   return to;
 }
 
+bool rtcw_quake2_guest_dodges(const RtcwGuestActor& who, sh::Vec3f shooter, float dist,
+                              float speed) {
+  RtcwGuestNow& g = who.mine();
+  InWolfenstein here{who, roster_row(who)};
+  const auto roll = [&here] { return here.roll(); };
+  if (!mind::dodge_offered(here.skill(), roll) || duck_of(who.row().name) == nullptr) return false;
+  sh::Vec3f to = shooter - who.origin();
+  sh::normalize(to);
+  if (sh::dot(to, here.axes(who.facing()).forward) <= mind::kInFront || !mind::dodges(roll))
+    return false;
+  const std::string_view name = who.row().name;
+  const mind::DuckPlan p =
+      mind::duck_plan(name.starts_with("monster_soldier"), name == "monster_brain", here.skill(),
+                      here.now(), mind::dodge_eta(dist, who.ps().maxs[0], speed), roll);
+  if (p.hold >= 0) g.duck.duck_hold = p.hold;
+  if (g.duck.duck_frame >= 0 && g.duck.duck_shoot == p.shoots) return false;  // it goes on
+  g.duck.duck_frame = 0;
+  g.duck.duck_fresh = true;
+  g.duck.duck_shoot = p.shoots;
+  return true;
+}
+
+RtcwGuestDucks rtcw_quake2_guest_ducks(const RtcwGuestActor& who) {
+  RtcwGuestNow& g = who.mine();
+  InWolfenstein here{who, roster_row(who)};
+  const std::string_view name = who.row().name;
+  const gc::roster::Duck* d = g.duck.duck_shoot ? &gc::roster::kDuckShoot : duck_of(name);
+  if (d == nullptr) {
+    g.duck = {};
+    return {};
+  }
+  const int32_t frame = d->first + g.duck.duck_frame;
+  g.strides = 0;
+  g.loops = 0;
+  g.aimed = false;
+  const bool lasts = acts::duck(g.duck, g, here, *d, name);
+  if (!lasts) g.duck = {};
+  return {frame, lasts};
+}
+
 void rtcw_quake2_guest_dies(const RtcwGuestActor& who) {
   InWolfenstein here{who, roster_row(who)};
   const RtcwGuestNow& g = who.mine();
@@ -188,6 +242,8 @@ RtcwGuestDeath rtcw_quake2_guest_death(std::string_view name, int32_t damage, in
 bool rtcw_quake2_guest_chooses(const RtcwGuestActor&) { return false; }
 bool rtcw_quake2_guest_steps(const RtcwGuestActor&) { return false; }
 RtcwGuestLeap rtcw_quake2_guest_leap(const RtcwGuestActor&) { return {}; }
+bool rtcw_quake2_guest_dodges(const RtcwGuestActor&, sh::Vec3f, float, float) { return false; }
+RtcwGuestDucks rtcw_quake2_guest_ducks(const RtcwGuestActor&) { return {}; }
 void rtcw_quake2_guest_dies(const RtcwGuestActor&) {}
 RtcwGuestDeath rtcw_quake2_guest_death(std::string_view, int32_t, int32_t, ge::core::Rng&) {
   return {};

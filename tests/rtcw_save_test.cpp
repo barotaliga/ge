@@ -80,6 +80,14 @@ TEST(a_level_loaded_plays_on_as_the_one_that_never_stopped) {
   CHECK(stayed.r->campaign.faults.empty());
 }
 
+TEST(a_guests_duck_goes_on_in_a_loaded_level) {
+  Busy h;
+  h.r->campaign.guests[1].duck = {3, true, true, true, 12.5};
+  stop_and_go_on(h);
+  const sv::RtcwGuestDuck& d = h.r->campaign.guests[1].duck;
+  CHECK(d.duck_frame == 3 && d.duck_fresh && d.duck_shoot && d.ducked && d.duck_hold == 12.5);
+}
+
 TEST(the_player_comes_back_to_his_body_and_the_level_waits_for_him) {
   Busy t;
   t.yaw = 90;

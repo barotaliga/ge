@@ -36,47 +36,53 @@ namespace {
 
 constexpr double kFired = 9.5, kThrown = 10, kGibbed = 11, kStreak = 29;
 
+// `outlived`: slot 1 dies between his second rocket and its hit.
+std::vector<uint8_t> write_match(bool outlived) {
+  cl::MatchScript s;
+  s.frame_s = static_cast<float>(kFrame);
+  s.frames = 800;
+  const auto frame = [](double t) { return static_cast<size_t>(std::lround(t / kFrame)); };
+  const size_t n = static_cast<size_t>(s.frames);
+  const std::array<sh::Vec3f, 4> home{
+      sh::Vec3f{40, 40, 24}, {100, 200, 24}, {430, 240, 24}, {400, 40, 24}};
+  for (size_t k = 0; k < 4; k++) {
+    cl::MatchPlayer p;
+    p.name = "p" + std::to_string(k);
+    p.origins.assign(n, home[k]);
+    p.health.assign(n, 100);
+    p.armour.assign(n, 0);
+    p.weapon.assign(n, 32);
+    p.frags.assign(n, 0);
+    s.players.push_back(p);
+  }
+  const auto kill = [&](int victim, double t) {
+    for (size_t i = frame(t); i < std::min(n, frame(t + 1.5)); i++)
+      s.players[static_cast<size_t>(victim)].health[i] = -60;
+    for (size_t i = frame(t); i < n; i++) s.players[1].frags[i]++;
+  };
+  const auto rocket = [&](double from, double to, sh::Vec3f end) {
+    s.rockets.push_back(
+        {static_cast<int>(frame(from)), static_cast<int>(frame(to)), {100, 200, 40}, end});
+  };
+  rocket(kFired, kThrown, {430, 240, 20});
+  for (size_t i = frame(kThrown); i <= frame(kGibbed); i++) {
+    const float u = static_cast<float>(static_cast<double>(i) * kFrame - kThrown);
+    s.players[2].origins[i].z = 24 + 620 * u - 400 * u * u;
+  }
+  rocket(kGibbed - 0.4, kGibbed, {430, 240, 230});
+  kill(2, kGibbed);
+  kill(2, kStreak - 9);
+  kill(3, kStreak - 6);
+  kill(2, kStreak - 3);
+  kill(3, kStreak);
+  if (outlived)
+    for (size_t i = frame(kGibbed - 0.5); i < frame(kGibbed + 1.5); i++)
+      s.players[1].health[i] = -60;
+  return cl::write_multiview_match(s);
+}
+
 const std::vector<uint8_t>& match_bytes() {
-  static const std::vector<uint8_t> bytes = [] {
-    cl::MatchScript s;
-    s.frame_s = static_cast<float>(kFrame);
-    s.frames = 800;
-    const auto frame = [](double t) { return static_cast<size_t>(std::lround(t / kFrame)); };
-    const size_t n = static_cast<size_t>(s.frames);
-    const std::array<sh::Vec3f, 4> home{
-        sh::Vec3f{40, 40, 24}, {100, 200, 24}, {430, 240, 24}, {400, 40, 24}};
-    for (size_t k = 0; k < 4; k++) {
-      cl::MatchPlayer p;
-      p.name = "p" + std::to_string(k);
-      p.origins.assign(n, home[k]);
-      p.health.assign(n, 100);
-      p.armour.assign(n, 0);
-      p.weapon.assign(n, 32);
-      p.frags.assign(n, 0);
-      s.players.push_back(p);
-    }
-    const auto kill = [&](int victim, double t) {
-      for (size_t i = frame(t); i < std::min(n, frame(t + 1.5)); i++)
-        s.players[static_cast<size_t>(victim)].health[i] = -60;
-      for (size_t i = frame(t); i < n; i++) s.players[1].frags[i]++;
-    };
-    const auto rocket = [&](double from, double to, sh::Vec3f end) {
-      s.rockets.push_back(
-          {static_cast<int>(frame(from)), static_cast<int>(frame(to)), {100, 200, 40}, end});
-    };
-    rocket(kFired, kThrown, {430, 240, 20});
-    for (size_t i = frame(kThrown); i <= frame(kGibbed); i++) {
-      const float u = static_cast<float>(static_cast<double>(i) * kFrame - kThrown);
-      s.players[2].origins[i].z = 24 + 620 * u - 400 * u * u;
-    }
-    rocket(kGibbed - 0.4, kGibbed, {430, 240, 230});
-    kill(2, kGibbed);
-    kill(2, kStreak - 9);
-    kill(3, kStreak - 6);
-    kill(2, kStreak - 3);
-    kill(3, kStreak);
-    return cl::write_multiview_match(s);
-  }();
+  static const std::vector<uint8_t> bytes = write_match(false);
   return bytes;
 }
 
@@ -165,6 +171,21 @@ TEST(a_recording_shows_the_air_gib_again_and_goes_on_where_it_stopped) {
   // Not a second time; the streak later has its own.
   CHECK(w.to_replay());
   CHECK(of_kind(w.moment(), "streak"));
+}
+
+// A dead man's view is the floor: the one he killed shows it.
+TEST(a_kill_by_one_already_dead_is_seen_by_its_victim) {
+  replay_watch::Watched w(write_match(true), 0);
+  CHECK(w.to_replay());
+  CHECK(of_kind(w.moment(), "air-kill") && w.moment().subject == 1);
+  while (w.on()) {
+    CHECK(w.t.demo.track == 2 && w.t.demo.state.player == 2);
+    w.step();
+  }
+  CHECK(w.t.demo.track == 0);
+  CHECK(w.to_replay());  // the streak he lived through is his own
+  CHECK(of_kind(w.moment(), "streak"));
+  CHECK(w.t.demo.track == 1);
 }
 
 TEST(a_replay_is_skipped_asked_for_and_turned_off) {
