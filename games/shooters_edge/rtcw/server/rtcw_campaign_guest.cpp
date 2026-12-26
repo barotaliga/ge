@@ -1,15 +1,17 @@
 // Quake's and Quake II's monsters over the campaign's characters (rtcw_campaign_guest.hpp).
 //
-// ge:summary A guest monster's attacks taken and stepped, its flinches, deaths and frames
+// ge:summary A guest monster's attacks taken and stepped, its ducks, flinches, deaths and frames
 // ge:keywords rtcw classic-remix sv_monsters guest attack step leap flinch pose frame
 // ge:skill classic shooter
 // ge:test tests/rtcw_campaign_guest_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "gen3/bot_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_guest_acts.hpp"
@@ -67,6 +69,7 @@ void plays(RtcwGuestNow& g, const Run& run, int32_t held, int32_t now) {
 void stops(RtcwGuestNow& g) {
   g.attack = -1;
   g.leapt = false;
+  g.duck = {};
   g.run_last = -1;
 }
 
@@ -267,14 +270,59 @@ void rtcw_campaign_guest_goes_on(const RtcwThinker& t) {
   strides(t, who);
 }
 
+void rtcw_campaign_guest_offered(RtcwGame& game, RtcwCampaign& c, int32_t shooter, sh::Vec3f from,
+                                 sh::Vec3f speed) {
+  constexpr float kReach = 8192;
+  const auto of_quake2 = [](const RtcwGuestNow& g) {
+    return g.guest != 0 && gc::rtcw_guest(g.guest).game == "q2";
+  };
+  const float fast = sh::length(speed);
+  if (game.space == nullptr || fast <= 0 || std::ranges::none_of(c.guests, of_quake2)) return;
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(shooter)];
+  const sh::Vec3f eye{ps.origin[0], ps.origin[1],
+                      ps.origin[2] + static_cast<float>(ps.view_height)};
+  const RtcwTrace met =
+      ge::gen3::space_trace(*game.space, game.ents.data(), eye, {}, {},
+                            eye + speed * (kReach / fast), shooter, gc::rtcw_mask_shot(true));
+  if (met.fraction >= 1 || met.entity < 0 || met.entity >= kRtcwWatchSlots) return;
+  const auto at = static_cast<size_t>(met.entity);
+  RtcwGuestNow& g = c.guests[at];
+  if (!of_quake2(g) || g.leapt || game.clients[at].stats[gc::kRtcwStatHealth] <= 0) return;
+  const sh::Vec3f shooter_at{ps.origin[0], ps.origin[1], ps.origin[2]};
+  if (!rtcw_quake2_guest_dodges({game, c, met.entity}, shooter_at, sh::length(met.end - from),
+                                fast))
+    return;
+  g.attack = -1;
+  g.run_last = -1;
+  g.thought_at = game.level_time - kFrameMs;  // at its next think
+}
+
+bool rtcw_campaign_guest_ducks(const RtcwThinker& t) {
+  RtcwGuestNow& g = now_of(t);
+  if (g.duck.duck_frame < 0) return false;
+  const RtcwGuestActor who = actor(t);
+  if (t.now() >= g.thought_at + kFrameMs) {
+    g.thought_at = t.now();
+    const RtcwGuestDucks d = rtcw_quake2_guest_ducks(who);
+    plays(g, {d.frame, d.frame}, -1, t.now());
+  }
+  t.fight().crouched = g.duck.ducked;
+  if (g.strides == 0 || t.bots().lib == nullptr) return true;
+  const sh::Vec3f ahead = sh::angle_vectors({0, who.facing(), 0}).forward;
+  t.think().pace = std::abs(g.strides) / row_of(t).run;
+  ge::gen3::bot_move(t.bots().lib->hands[t.at()], g.strides < 0 ? ahead * -1.0F : ahead,
+                     ge::gen3::kBotMostSpeed);
+  return true;
+}
+
 void rtcw_campaign_guest_feels(const RtcwThinker& t, const RtcwHurt& hurt) {
   RtcwGuestNow& g = now_of(t);
-  if (g.feels_at > t.now()) return;
+  if (g.feels_at > t.now() || g.duck.ducked) return;
   const gc::RtcwGuestFlinch f = gc::rtcw_guest_flinches(
       g.guest, hurt.take, t.ps().stats[gc::kRtcwStatHealth], t.game.skill, t.game.anims.rng);
   g.feels_at = t.now() + f.wait_ms;
   heard(t.game, t.slot, f.cry);
-  if (!f.run.set() || g.leapt) return;
+  if (!f.run.set() || g.leapt || g.duck.duck_frame >= 0) return;  // going down it only cries out
   stops(g);
   plays(g, f.run, -1, t.now());
   t.mood().pause_until = std::max(t.mood().pause_until, t.now() + f.held_ms);
@@ -339,8 +387,10 @@ void rtcw_campaign_guests_shown(RtcwGame& game, RtcwCampaign& c) {
       continue;
     }
     if (c.thinks[at].func != RtcwCastFunc::kOwnMove && g.attack >= 0) stops(g);  // called away
-    s.frame = g.run_last >= 0 ? run_frame(g, now)
-                              : gait_frame(g, row, game.clients[at], now - game.previous_time);
+    const bool ducks = g.duck.duck_frame >= 0 && g.run_last >= 0;
+    s.frame = ducks             ? g.run_frame
+              : g.run_last >= 0 ? run_frame(g, now)
+                                : gait_frame(g, row, game.clients[at], now - game.previous_time);
   }
 }
 

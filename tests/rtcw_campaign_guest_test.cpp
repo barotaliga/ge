@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
 namespace gc = ge::classic;
+namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using F = sv::RtcwCastFunc;
 using rtcw_pit::Pit;
@@ -102,6 +103,45 @@ TEST(a_guest_with_a_gun_sends_its_shots_from_afar) {
     CHECK_MSG(shots >= rounds, std::string(w.row().name) + " " + w.now());
     // it fights with nothing of the character's own
     CHECK((w.command().buttons & 1) == 0);
+  }
+}
+
+// A rocket flown at Quake II's soldier from in front, over and over: one in four is ducked from, by
+// the frames of his duck, his body down in the middle of it and up again after.
+TEST(a_soldier_of_quake_2_ducks_from_a_rocket) {
+  constexpr sh::Vec3f kFrom{300, 0, 40}, kRocket{-1000, 0, 0};
+  Guest w("ai_soldier", 300, "q2");
+  sv::RtcwGuestNow& g = w.c.guests[1];
+  int ducks = 0;
+  constexpr int kTries = 80;
+  for (int i = 0; i < kTries; ++i) {
+    w.c.drives[1].view.y = w.c.drives[1].ideal.y = 0;
+    sv::rtcw_campaign_guest_offered(w.game, w.c, 0, kFrom, kRocket);
+    if (g.duck.duck_frame < 0) continue;
+    ++ducks;
+    const int32_t first = g.duck.duck_shoot ? 30 : 45, last = g.duck.duck_shoot ? 38 : 49;
+    bool went_down = false;
+    for (int s = 0; s < 80 && g.duck.duck_frame >= 0; ++s) {
+      w.step();
+      CHECK_MSG(w.frame() >= first && w.frame() <= last, std::to_string(w.frame()));
+      went_down = went_down || (g.duck.ducked && (w.command().up_move < 0));
+    }
+    CHECK(went_down && g.duck.duck_frame < 0);
+    w.run(1000);
+  }
+  CHECK_MSG(ducks > kTries / 10 && ducks < kTries / 2, std::to_string(ducks));
+}
+
+TEST(nobody_ducks_from_behind_or_beside_the_line) {
+  Guest w("ai_soldier", 300, "q2");
+  const sv::RtcwGuestNow& g = w.c.guests[1];
+  for (int i = 0; i < 60; ++i) {
+    w.c.drives[1].view.y = 0;
+    sv::rtcw_campaign_guest_offered(w.game, w.c, 0, {300, 0, 40}, {0, 1000, 0});
+    CHECK(g.duck.duck_frame < 0);
+    w.c.drives[1].view.y = 180;
+    sv::rtcw_campaign_guest_offered(w.game, w.c, 0, {300, 0, 40}, {-1000, 0, 0});
+    CHECK(g.duck.duck_frame < 0);
   }
 }
 

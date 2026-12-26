@@ -15,6 +15,7 @@
 #include "gen3/path.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_barrels.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
@@ -334,6 +335,9 @@ RtcwEnt& rtcw_missile_send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlig
   if (m.charge->laid) e.r.contents = gc::kRtcwCorpse;
   g3::space_link(r.space, e);
   r.missiles.push_back(m);
+  if (r.game.single() && m.shooter == 0 && go.path.kind == gc::kRtcwTrLinear)
+    rtcw_campaign_guest_offered(r.game, r.campaign, m.shooter, go.at,
+                                {go.path.delta[0], go.path.delta[1], go.path.delta[2]});
   return e;
 }
 

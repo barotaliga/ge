@@ -240,34 +240,41 @@ Guests all_guests() {
 
 #if SE_BUILT_Q1 && SE_BUILT_Q2
 
+// What the shared choice asks. Nothing solid stands between them: it is asked in sight only.
+struct Asked {
+  const RtcwGuest& guest;
+  const RtcwGuestView& view;
+  core::Rng& dice;
+
+  shooters_edge::server::q1_mind::Range range() const {
+    return shooters_edge::server::q1_mind::range_of(view.eyes);
+  }
+  float dist() const { return view.away; }
+  float rise() const { return view.rise; }
+  bool ready() const { return view.ready; }
+  static bool sees() { return true; }
+  static bool clear(bool /*surface*/) { return true; }
+  bool has_melee() const { return guest.attacks[0].there; }
+  bool has_missile() const { return guest.attacks[kRtcwGuestBlows].there; }
+  float roll() const { return static_cast<float>(core::next(dice)); }
+};
+
 int32_t picks_q1(const RtcwGuest& g, const RtcwGuestView& v, core::Rng& dice, int32_t& wait_ms) {
   namespace mind = shooters_edge::server::q1_mind;
-  const auto roll = [&dice] { return static_cast<float>(core::next(dice)); };
-  const mind::Test test = mind::test_of(g.name);
-  const mind::Range range = mind::range_of(v.eyes);
-  const bool swordsman = test == mind::Test::knight || test == mind::Test::death_knight;
-  if (swordsman && v.away <= mind::kKnightReach) return 0;
-  if (test == mind::Test::knight) return -1;
-  if (test == mind::Test::fiend) {
-    if (range == mind::Range::melee) return 0;
-    if (!v.ready || !mind::leaps(mind::kFiendLeap, v.rise, v.away)) return -1;
-    wait_ms = ms(mind::kFiendLeap.refire);
-    return kRtcwGuestBlows;
+  const mind::Choice to = mind::choose(mind::test_of(g.name), Asked{g, v, dice});
+  if (to.wait >= 0) wait_ms = ms(to.wait);
+  switch (to.act) {
+    case mind::Choice::Do::none:
+      return -1;
+    case mind::Choice::Do::blow:
+      return 0;
+    case mind::Choice::Do::charge:
+      return kRtcwGuestCharge;
+    case mind::Choice::Do::leap:
+    case mind::Choice::Do::missile:
+      return kRtcwGuestBlows;
   }
-  if (swordsman && v.ready && v.away <= mind::kChargeReach && v.rise <= mind::kChargeRise) {
-    wait_ms = ms(mind::kChargeRefire);
-    return kRtcwGuestCharge;
-  }
-  mind::Shot shot;
-  shot.range = range;
-  shot.has_melee = !swordsman && g.attacks[0].there;
-  shot.has_missile = g.attacks[kRtcwGuestBlows].there;
-  shot.ready = v.ready;
-  const mind::Act act = mind::check_attack(shot, roll);
-  if (act == mind::Act::melee) return 0;
-  if (act == mind::Act::none) return -1;
-  wait_ms = ms(mind::kRefire * roll());
-  return kRtcwGuestBlows;
+  return -1;
 }
 
 RtcwGuestFlinch flinches_q1(const RtcwGuest& g, int32_t health, int32_t skill, core::Rng& dice) {

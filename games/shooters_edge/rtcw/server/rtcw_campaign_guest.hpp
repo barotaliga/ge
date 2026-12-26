@@ -49,6 +49,12 @@ bool rtcw_campaign_guest_attacks(const RtcwThinker& t);
 // One think of the attack under way.
 void rtcw_campaign_guest_goes_on(const RtcwThinker& t);
 
+// `shooter` has sent a missile from `from` with `speed`: the first guest on its line may duck.
+void rtcw_campaign_guest_offered(RtcwGame& game, RtcwCampaign& c, int32_t shooter,
+                                 ge::shooter::Vec3f from, ge::shooter::Vec3f speed);
+// One think of its duck, which goes before all else it does: false when it is in none.
+bool rtcw_campaign_guest_ducks(const RtcwThinker& t);
+
 void rtcw_campaign_guest_feels(const RtcwThinker& t, const RtcwHurt& hurt);
 // `hit` left it no health: which of its deaths it dies, or that it comes apart.
 void rtcw_campaign_guest_falls(RtcwGame& game, RtcwCampaign& c, int32_t slot, const RtcwFatal& hit,

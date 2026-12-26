@@ -28,7 +28,8 @@ namespace save = ge::save;
 constexpr uint32_t kHead = save::tag("RWHD"), kLevel = save::tag("RWLV");
 // 2: Quake II's fire run in the hands and a borrowed blow on its way.
 // 3: which barrel of a borrowed nailgun is next.
-constexpr uint16_t kChunkVersion = 3;
+// 4: a guest monster's duck.
+constexpr uint16_t kChunkVersion = 4;
 constexpr double kMsPerSecond = 1000;
 
 // The file opened, its game, its versions and its head checked.
