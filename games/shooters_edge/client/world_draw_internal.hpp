@@ -325,9 +325,9 @@ struct WorldDraw {
   double lit_read_s = -1;  // the clock of the frame `lit_reads` counts for
   int lit_reads = 0;       // places in the air read this frame
   bool has_held = false;
-  HeldClassic held_classic;
   bool held_fresh = true;
   bool held_room = false;  // whether the held weapon reflects the room's cube (`room`)
+  HeldClassic held_classic;
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
