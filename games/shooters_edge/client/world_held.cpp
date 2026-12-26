@@ -87,6 +87,9 @@ constexpr size_t kHeldCandidates = 12;
 // A moment's light this near the eye is the player's own flash, the hand's.
 constexpr double kOwnFlashM = 0.9;
 
+// The share of it that a room's walls send back to the gun, on every side.
+constexpr double kFlashBack = 0.2;
+
 // THE SIGHT: lines from the grip to the light's middle and to four points round it across the line,
 // its source's size out (at least kLeastSourceM: a bulb's glass); a line ends kSightShortU map
 // units short of the light, so a lamp set into its wall still sees the room. The share seen eases
@@ -256,6 +259,19 @@ size_t room_lights(WorldDraw& f, std::span<const effects::Light> moment, const d
   return first;
 }
 
+// THE ROOM'S ANSWER TO THE PLAYER'S OWN SHOT: the flash burns ahead of the gun, on the faces the
+// eye does not see; what the eye sees of the gun is lit by the walls the flash lit. Added to the
+// light from every side.
+void own_flash_back(std::span<const effects::Light> moment, const double eye[3], vm::Probe& probe) {
+  for (const effects::Light& m : moment) {
+    if (m.group != effects::kLightMuzzle || m.radius <= 0) continue;
+    const double d[3] = {m.pos[0] - eye[0], m.pos[1] - eye[1], m.pos[2] - eye[2]};
+    if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] >= kOwnFlashM * kOwnFlashM) continue;
+    for (int k = 0; k < 3; ++k)
+      probe.ambient[k] += static_cast<float>(kFlashBack * m.colour[k] * m.boost);
+  }
+}
+
 }  // namespace
 
 gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
@@ -373,6 +389,7 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
     // r_living: the lamps it sees and the room round it, in place of the floor's painted light.
     if (living) {
       living_held(f.held_living, *f.bsp.living, gun, view.time_s, probe, f.held_lights);
+      own_flash_back(moment, view.eye, probe);
       level = std::max({probe.ambient[0], probe.ambient[1], probe.ambient[2]});
       for (const vm::PointLight& l : f.held_lights) {
         const double d[3] = {l.position[0] - gun[0], l.position[1] - gun[1],
