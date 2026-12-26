@@ -172,8 +172,9 @@ struct Ball {
   BlastLight light;
 };
 
-Ball ball_of(const Blast& b, double now_s) {
-  const Fireball f = fireball_at(b, now_s);
+Ball ball_of(std::span<const Blast> blasts, size_t which, double now_s) {
+  const Blast& b = blasts[which];
+  const Fireball f = fireball_among(blasts, which, now_s);
   const BlastLook& k = look_of(b);
   Ball o{};
   for (int i = 0; i < 3; ++i) o.centre[i] = f.centre[i];
@@ -307,7 +308,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     if (blast ? !alive_at(blasts[i], view.time_s) : !alive_at(fires[i - nb], view.time_s)) {
       continue;
     }
-    const Ball o = blast ? ball_of(blasts[i], view.time_s) : ball_of(fires[i - nb], view.time_s);
+    const Ball o = blast ? ball_of(blasts, i, view.time_s) : ball_of(fires[i - nb], view.time_s);
     const double bound = kBlastBound * o.radius_m * o.stretch;
     double rel[3];
     for (int k = 0; k < 3; ++k) rel[k] = o.centre[k] - view.eye[k];
@@ -338,7 +339,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
   ex.rect_count = 0;
   for (uint32_t n = 0; n < ex.drawn; ++n) {
     const auto [dist, i] = ex.order[ex.drawn - 1 - n];
-    const Ball o = i < nb ? ball_of(blasts[i], view.time_s) : ball_of(fires[i - nb], view.time_s);
+    const Ball o = i < nb ? ball_of(blasts, i, view.time_s) : ball_of(fires[i - nb], view.time_s);
     GpuBlast& g = ex.staged[n];
     for (int k = 0; k < 3; ++k) g.centre[k] = static_cast<float>(o.centre[k] - view.eye[k]);
     g.centre[3] = static_cast<float>(o.radius_m);

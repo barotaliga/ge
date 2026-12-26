@@ -72,7 +72,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   out.white = kWhiteKey / max(exposure(), 1e-20);
   out.fire_dimmed = fire_dimmed(out.white);
   out.fire_in = fire_dyed(fire_light(mix(kBlackbodyLoK, b.state.x, 0.85), out.fire_dimmed),
-                          dye_of(b), 0.5) * b.state.y * 0.35;
+                          dye_of(b), 0.5) * b.state.y * 0.8;
   let c = kCorners[vid];
   if (b.more.x > 0.5) {
     out.position = vec4f(c, 0.5, 1.0);
@@ -308,7 +308,9 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let flow = b.look.xyz + vec3f(0.0, -age * b.shape.w * b.shape.z, 0.0);
   let side_a = b.side.xyz;
   let side_b = cross(axis, side_a);
-  let dt = (t1 - t0) / f32(kSteps);
+  // A burning ball a quarter more steps than smoke: its parcels differ far more in light.
+  let steps = select(kSteps, kSteps + kSteps / 4u, fire > 0.02);
+  let dt = (t1 - t0) / f32(steps);
   let sun = frame.sun.xyz;
   let sun_in = in.sun_in;
   let sky_in = in.sky_in;
@@ -326,8 +328,11 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let reach2 = reach * reach * 1.002;
   var trans = 1.0;
   var light = vec3f(0.0);
+  // The light the step before gave (w: 1 once there was one). Half of it is blended in, so what a
+  // pixel shows is less the luck of where the jitter put its steps: no stipple as the fire cools.
+  var was = vec4f(0.0);
   var t = t0 + dt * jitter(seed);
-  for (var i = 0u; i < kSteps; i++) {
+  for (var i = 0u; i < steps; i++) {
     let q = (ray * t - centre) * inv;
     let qs = squeeze(q, axis, stretch);
     if (dot(qs, qs) >= reach2) {
@@ -380,6 +385,9 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
         source += fire_dyed(fire_light(kelvin, in.fire_dimmed), dye, heat) *
                   (b.more.z * burning * heat);
       }
+      let own = source;
+      source = mix(source, was.rgb, 0.5 * was.w);
+      was = vec4f(own, 1.0);
       light += trans * a * source;
       trans *= 1.0 - a;
       if (trans < 0.01) {
