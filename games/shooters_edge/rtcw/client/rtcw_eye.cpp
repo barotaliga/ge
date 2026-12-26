@@ -97,7 +97,6 @@ float dot(const std::array<float, 3>& a, const std::array<float, 3>& b) {
 }
 
 void take_blow(RtcwEye& eye, const gc::RtcwPlayerState& ps, int32_t now_ms, ge::core::Rng& rng) {
-  constexpr int32_t kNowhere = 255;  // both directions: a fall, a drowning
   const auto free = std::find_if(eye.splats.begin(), eye.splats.end(), [&](const RtcwSplat& s) {
     return s.from_ms + s.for_ms < now_ms || s.size == 0;
   });
@@ -108,12 +107,10 @@ void take_blow(RtcwEye& eye, const gc::RtcwPlayerState& ps, int32_t now_ms, ge::
 
   RtcwSplat splat{.from_ms = now_ms, .size = kick};
   float front = 1, left = 0;
-  const bool placed = ps.damage_yaw != kNowhere || ps.damage_pitch != kNowhere;
+  float way[3];
+  const bool placed = rtcw_blow_way(ps, way);
   if (placed) {
-    constexpr float kByte = 360.0f / 255.0f;
-    const float angles[3] = {float(ps.damage_pitch) * kByte, float(ps.damage_yaw) * kByte, 0};
-    std::array<float, 3> from = gen3::figure_axes(angles)[0];
-    for (float& c : from) c = -c;
+    const std::array<float, 3> from = {-way[0], -way[1], -way[2]};
     front = dot(from, eye.axes[0]);
     left = dot(from, eye.axes[1]);
     const float level = std::max(std::sqrt(front * front + left * left), 0.1f);
@@ -213,7 +210,8 @@ void lie_dead(const gc::RtcwPlayerState& ps, RtcwEyeView* v) {
 void stand(RtcwEye& eye, const gc::StrideFeel& feel, const RtcwEyeNow& now, RtcwEyeView* v) {
   const gc::RtcwPlayerState& ps = *now.ps;
   settle_kick(eye, now.frame_ms);
-  const float blow = blow_share(eye, now.now_ms);
+  const float blow = now.jolted ? 0 : blow_share(eye, now.now_ms);
+  const float landing = now.jolted ? 0 : landing_now(eye, now.now_ms);
   gc::StrideMotion moved;
   moved.angles = {eye.kick[0] + blow * eye.blow_pitch, eye.kick[1],
                   eye.kick[2] + blow * eye.blow_roll};
@@ -225,7 +223,7 @@ void stand(RtcwEye& eye, const gc::StrideFeel& feel, const RtcwEyeNow& now, Rtcw
   v->angles[0] += moved.angles.x + now.sway_pitch;
   v->angles[1] += moved.angles.y + now.sway_yaw;
   v->angles[2] += moved.angles.z;
-  v->origin[2] += float(ps.view_height) + moved.lift + landing_now(eye, now.now_ms) -
+  v->origin[2] += float(ps.view_height) + moved.lift + landing -
                   left_of(eye.crouch, eye.crouched_ms, kCrouchMs, now.now_ms) -
                   left_of(eye.step, eye.stepped_ms, kStepMs, now.now_ms);
   if (ps.lean == 0) return;
@@ -261,7 +259,7 @@ RtcwHeldSway sway_of(const RtcwEye& eye, const RtcwEyeNow& now, const RtcwEyeVie
 
 }  // namespace
 
-void rtcw_eye_land(RtcwEye& eye, RtcwFall fall, const float (&at)[3], int32_t now_ms) {
+void rtcw_eye_land(RtcwEye& eye, RtcwFall fall, const float (&at)[3], int32_t now_ms, bool shakes) {
   struct Hit {
     float dip, shake;
   };
@@ -269,7 +267,16 @@ void rtcw_eye_land(RtcwEye& eye, RtcwFall fall, const float (&at)[3], int32_t no
   const Hit& hit = kHits[size_t(fall)];
   eye.landing = hit.dip;
   eye.landed_ms = now_ms;
-  if (hit.shake > 0) rtcw_eye_shake(eye, hit.shake, 200, at, 200, now_ms);
+  if (shakes && hit.shake > 0) rtcw_eye_shake(eye, hit.shake, 200, at, 200, now_ms);
+}
+
+bool rtcw_blow_way(const gc::RtcwPlayerState& ps, float (&way)[3]) {
+  constexpr int32_t kNowhere = 255;  // both directions
+  if (ps.damage_yaw == kNowhere && ps.damage_pitch == kNowhere) return false;
+  constexpr float kByte = 360.0f / 255.0f;
+  const float angles[3] = {float(ps.damage_pitch) * kByte, float(ps.damage_yaw) * kByte, 0};
+  std::ranges::copy(gen3::figure_axes(angles)[0], way);
+  return true;
 }
 
 void rtcw_eye_step(RtcwEye& eye, float height, int32_t now_ms) {

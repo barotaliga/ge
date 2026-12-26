@@ -16,7 +16,9 @@
 //
 // THE TEXT: every string is valid UTF-8 (`plain_text`): a server of a classic game sends its own
 // charset's bytes, whose high bit picks the same letter in another colour; such a byte that is not
-// part of a UTF-8 sequence is written as that letter, and one with no letter is left out.
+// part of a UTF-8 sequence is written as that letter, the charset's own brackets and digits (its
+// first 32 glyphs) as theirs, and one with no letter is left out. The pages write every name
+// through the same function (`html_escape`).
 //
 // ge:summary The hub's JSON API: servers by interest, one server, streams, nodes, masters
 // ge:keywords hub api json v1 servers streams nodes masters filter mode interest cors cache 404

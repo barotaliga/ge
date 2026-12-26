@@ -237,12 +237,12 @@ Edition edition_of(const std::string& basedir, const ge::classic::content::Profi
 }
 
 std::string_view edition_words(Edition e, const ge::classic::content::Profile& content) {
-  const bool q2 = content.id != ge::classic::content::q1_profile().id;
+  const bool q1 = content.id == ge::classic::content::q1_profile().id;
   switch (e) {
     case Edition::shareware:
-      return q2 ? "Demo" : "Shareware";
+      return q1 ? "Shareware" : "Demo";
     case Edition::full:
-      return q2 ? "Full game" : "Registered";
+      return "Full game";
     case Edition::unknown:
       break;
   }

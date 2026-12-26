@@ -19,7 +19,7 @@
 // - **Which edition** (`edition_of`): the base game's places asked by their packs' directories
 //   alone (vfs `game_has_file`, nothing mounted), the profile's full-game file found in them or
 //   not (`full_game`: a picture only the full game's packs hold), so an install reads as the
-//   shareware game or the registered one the moment it is picked.
+//   shareware game or the full one the moment it is picked.
 //
 // ge:summary The game played and each classic game's install as settings, and their editions
 // ge:keywords installs select-game fs_basegame fs_basedir base-game bind_base_game read_base_game
@@ -113,8 +113,8 @@ enum class Edition : uint8_t { unknown, shareware, full };
 // Which edition the install at `basedir` of `content` is: unknown when its base folder is missing.
 Edition edition_of(const std::string& basedir, const ge::classic::content::Profile& content);
 
-// The edition in the game's words for the player ("Shareware", "Registered"; Quake II's "Demo",
-// "Full game").
+// The edition in the game's words for the player ("Full game"; the part released free "Shareware"
+// for Quake, "Demo" for the others).
 std::string_view edition_words(Edition e, const ge::classic::content::Profile& content);
 
 // What the first run's page says under its rows when no game this build plays was found (the
@@ -126,11 +126,11 @@ std::string first_run_note();
 // `base`, the folder still holding it), in the profiles' order; the game `playing` (a profile id,
 // "" none) is one of them, from `playing_install`; `remixed` those classic remix plays it with
 // (none while it is off). Each with its edition. A game never added is not listed: ADD GAME adds
-// it. Under a game's row, a row for each of its mission packs that install holds (`<install>/<pack
+// it. After a game's row, a row for each of its mission packs that install holds (`<install>/<pack
 // folder>/` with its first pack), the one playing when `playing_folder` (the game folder playing
-// over the install) is the pack's. Mods are not listed (Niclas, 2026-12-10: "only show expansions
-// in the select game menu, don't show mods"): the console's `gamedir` plays them
-// (install_search.hpp).
+// over the install) is the pack's. The page lists them on the game's own list
+// (menu/games_page.hpp). Mods are not listed (Niclas, 2026-12-10 and 2026-12-26: only expansions):
+// the console's `gamedir` plays them (install_search.hpp).
 std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::string_view playing,
                                                     const std::string& playing_install,
                                                     std::span<const std::string> remixed = {},

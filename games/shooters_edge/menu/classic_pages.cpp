@@ -135,7 +135,7 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
       continue;
     }
     const std::string size = lower(gv::size_text(e.bytes));
-    pen.text(fit_chars(glyph_safe(e.name), list_chars - size.size() - 1), x, y, false);
+    pen.text(fit_chars(glyph_safe(e.name), list_chars - size.size() - 1), x, y, rows_alt(art));
     text_right(pen, size, kListRight, y, true);
   }
   if (!in_packs_ && browser_.files() == 0 && n < kFits) {
@@ -199,13 +199,13 @@ void ServersPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int wi
     cells_.push_back(pen.at(kListLeft, y, kListRight - kListLeft, 8));
     if (r == selected_) classic_cursor(pen, y, t);
     const std::string name = (in.locked ? "*" : "") + glyph_safe(printable(in.name));
-    pen.text(fit_chars(name, kName), x, y, false);
+    pen.text(fit_chars(name, kName), x, y, rows_alt(art));
     pen.text(fit_chars(glyph_safe(printable(in.map)), kMap), kMapX, y, true);
     const bool full = in.max_players > 0 && in.players >= in.max_players;
     text_right(pen, std::to_string(in.players) + "/" + std::to_string(in.max_players), kPlayersEnd,
                y, !full);
     text_right(pen, ping_words(rows_[static_cast<size_t>(r)], std::min(e.ping_ms, 999)), kListRight,
-               y, false);
+               y, rows_alt(art));
   }
   if (n == 0) {
     const float y = kRowsTop + 16;

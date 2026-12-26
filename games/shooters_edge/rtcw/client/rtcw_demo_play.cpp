@@ -284,6 +284,7 @@ void list_entities(DemoState& s, Play& p, const RtcwDemoView& v) {
 RtcwEyeNow eye_now(const RtcwDemoView& v, int32_t now_ms, int32_t frame_ms, float (&held)[3],
                    float (&turned)[3]) {
   RtcwEyeNow now{.ps = &v.player, .now_ms = now_ms, .frame_ms = frame_ms};
+  now.jolted = view_jolt_strength() > 0;
   for (const Entity& e : v.entities) {
     if (v.player.view_locked != 0 && e.number == v.player.view_locked_entity) {
       place_at(e, now_ms, held, turned);
@@ -307,6 +308,8 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
     constexpr int32_t kRedMs = 500;
     p.hud.hurt_until = p.time_ms + kRedMs;
     p.hud.hurt_pitch = own.blow_pitch;
+    if (float way[3]; rtcw_blow_way(v.player, way))
+      knock_blow(s.knocks, {way[0], way[1], way[2]}, float(v.player.damage_count));
   }
   p.damage_event = v.player.damage_event;
   v.sway = eye.weapon;
@@ -602,6 +605,11 @@ void loops_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
   }
 }
 
+// How fast he falls, for when he lands: the state that tells the landing stands on the ground.
+void fall_seen(Play& p, const Player& ps) {
+  if (ps.ground_entity == gc::kRtcwEntityNone) p.falling = std::max(0.0F, -ps.velocity[2]);
+}
+
 void read_shot(DemoState& s, Play& p, const Shot& shot) {
   const int32_t frame_ms = p.time_ms > 0 ? shot.time_ms - p.time_ms : kFirstFrameMs;
   p.time_ms = shot.time_ms;
@@ -636,6 +644,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
     take_entity_events(s, p, e, at);
   }
   take_own_events(s, p, ps);
+  fall_seen(p, ps);
   own_state_heard(s, p, ps);
   effects_heard(s, p);
   std::bitset<gc::kRtcwMaxEntities> here;
@@ -868,6 +877,7 @@ void rtcw_look_ahead(Demo& d, const gc::RtcwPlayerState& ahead, ge::shooter::Vec
   v.player = ahead;
   v.player.origin[0] = at.x, v.player.origin[1] = at.y, v.player.origin[2] = at.z;
   hear_own_ahead(d.state, *p, ahead);
+  fall_seen(*p, ahead);
   RunOn& run = p->run_on;
   if (!std::exchange(run.on, true)) run.eye_ms = p->time_ms;
   const int32_t now_ms = std::max(ahead.command_time, run.eye_ms);

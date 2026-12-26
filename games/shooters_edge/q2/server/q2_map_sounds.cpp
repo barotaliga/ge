@@ -42,7 +42,7 @@ void map_loops(Q2Server& s) {
   for (Q2Entity& e : s.entities) {
     e.loop = 0;
     if (e.gone) continue;
-    switch (class_of_name(e.classname)) {
+    switch (Class(e.classname.map_class())) {
       case kDoor:
       case kDoorRotating:
         for (const char* one : {door_sample(s, e, true), door_sample(s, e, false)})
@@ -86,7 +86,7 @@ void map_loops(Q2Server& s) {
 // first; a speaker while on; a pad always.
 int loop_now(const Q2Entity& e, int i) {
   if (e.loop == 0 || e.gone) return 0;
-  switch (class_of_name(e.classname)) {
+  switch (Class(e.classname.map_class())) {
     case kDoor:
     case kDoorRotating:
     case kPlat:

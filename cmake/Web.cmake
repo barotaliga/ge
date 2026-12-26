@@ -7,7 +7,8 @@
 # makes `<game>_viewer.js` and `<game>_viewer.wasm` (or NAME's) in `<build>/<game>_viewer/`, each with a gzip
 # copy beside it (`.gz`, cmake/WebGzip.cmake), and the moon's face the wasm leaves out (`moon.data`,
 # cmake/WebMoonFace.cmake), the folder a hub's `--viewer=<dir>` serves. The C++ waits (a fetch, a paint, the GPU's) suspend through JSPI,
-# so the viewer is a plain loop in `main`; memory grows as the packs need.
+# so the viewer is a plain loop in `main`; memory grows as the packs need. A page has one thread:
+# one started anywhere runs at once on it (engine/web/inline_threads.cpp, the wait wrapped below).
 include_guard(GLOBAL)
 
 function(ge_add_web_viewer game)
@@ -23,7 +24,7 @@ function(ge_add_web_viewer game)
   target_link_libraries(${target} PRIVATE ge_web ${arg_LIBS})
   target_compile_definitions(${target} PRIVATE ${arg_DEFINES})
   target_link_options(${target} PRIVATE -sJSPI -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB
-    -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=1MB -sENVIRONMENT=web -sEXIT_RUNTIME=0
+    -Wl,--wrap=pthread_cond_wait -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=1MB -sENVIRONMENT=web -sEXIT_RUNTIME=0
     -sEXPORTED_FUNCTIONS=_main,_malloc,_free)
   set_target_properties(${target} PROPERTIES OUTPUT_NAME ${target} SUFFIX ".js"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${game}_viewer)

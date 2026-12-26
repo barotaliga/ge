@@ -68,23 +68,34 @@ void entity(Io& io, Q2Entity& e) {
   io(e.touched_at);
   io(e.until);
   io(e.tick_at);
-  for (std::string* t : {&e.classname, &e.targetname, &e.target, &e.model, &e.message,
-                         &e.killtarget, &e.team, &e.pathtarget, &e.noise, &e.map})
+  const auto counted = [&io](auto& f, auto v) {  // a field that counts its changes, set whole
+    io(v);
+    f = v;
+  };
+  counted(e.classname, std::string(e.classname));
+  for (std::string* t : {&e.targetname, &e.target}) io(*t);
+  counted(e.model, std::string(e.model));
+  for (std::string* t : {&e.message, &e.killtarget, &e.team, &e.pathtarget, &e.noise, &e.map})
     io(*t);
-  for (int* n : {&e.modelindex, &e.spawnflags, &e.item, &e.block, &e.owner}) io(*n);
+  for (int* n : {&e.modelindex, &e.spawnflags}) io(*n);
+  counted(e.item, int(e.item));
+  for (int* n : {&e.block, &e.owner}) io(*n);
   for (float* f : {&e.speed, &e.accel, &e.decel, &e.wait, &e.lip, &e.delay, &e.random}) io(*f);
-  for (int* n : {&e.dmg, &e.health, &e.max_health, &e.sounds, &e.state, &e.team_master, &e.think,
-                 &e.activator, &e.frames})
-    io(*n);
+  for (int* n : {&e.dmg, &e.health, &e.max_health, &e.sounds, &e.state}) io(*n);
+  counted(e.team_master, int(e.team_master));
+  for (int* n : {&e.think, &e.activator, &e.frames}) io(*n);
   for (float* f : {&e.rest, &e.now_speed, &e.next_speed, &e.top, &e.decel_span}) io(*f);
   for (int* n : {&e.arrive, &e.count, &e.frame, &e.needs, &e.aim}) io(*n);
   for (sh::Vec3f* v :
        {&e.origin, &e.angles, &e.mins, &e.maxs, &e.dir, &e.closed, &e.open, &e.velocity, &e.dest,
         &e.avelocity, &e.adest, &e.closed_angles, &e.open_angles, &e.axis})
     v3(io, *v);
-  for (bool* b : {&e.hidden, &e.gone, &e.solid, &e.trigger, &e.moved, &e.last, &e.accelerated,
-                  &e.turns, &e.box, &e.on})
-    io(*b);
+  io(e.hidden);
+  counted(e.gone, bool(e.gone));
+  counted(e.solid, bool(e.solid));
+  for (bool* b : {&e.trigger, &e.moved, &e.last, &e.accelerated, &e.turns}) io(*b);
+  counted(e.box, bool(e.box));
+  io(e.on);
   io.since(3, e.coop_taken, false);
   io.since(5, e.corpse, false);
 }

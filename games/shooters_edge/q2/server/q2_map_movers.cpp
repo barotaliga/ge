@@ -291,7 +291,7 @@ void door_go_down(Q2Server& s, Q2Entity& e) {
 // A use of a door: the team opens (or, a toggle, closes when open or opening).
 void door_use(Q2Server& s, Q2Entity& e, int activator) {
   if (gz_smart_water_use(s, e, activator)) return;  // Ground Zero's rising lava
-  const int master = e.team_master >= 0 ? e.team_master : index_of(s, e);
+  const int master = e.team_master >= 0 ? int(e.team_master) : index_of(s, e);
   if (index_of(s, e) != master) return;  // a use on a slave does nothing
   const bool toggle = (e.spawnflags & 32) != 0;
   const bool close = toggle && (e.state == kGoing || e.state == kAtSecond);

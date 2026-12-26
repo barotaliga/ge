@@ -142,6 +142,12 @@ size_t utf8_run(std::string_view s, size_t i) {
   return 0;
 }
 
+// The classic charset's first 32 glyphs as the letters they look like (a blank: a glyph with
+// none): the slider's ends, the brackets, the small gold digits, dots, arrows and rules, which
+// players write their names in.
+constexpr std::string_view kLowGlyphs = "(=)  .        ..[]0123456789.---";
+static_assert(kLowGlyphs.size() == 32);
+
 std::string text(std::string_view s) { return json_str(plain_text(s)); }
 
 }  // namespace
@@ -152,7 +158,13 @@ std::string plain_text(std::string_view s) {
   for (size_t i = 0; i < s.size();) {
     const auto c = static_cast<unsigned char>(s[i]);
     if (c < 0x80) {
-      out += s[i++];
+      // A tab and the line ends are text; the rest below a space are the charset's own glyphs.
+      if (c >= 0x20 || c == '\t' || c == '\n' || c == '\r') {
+        if (c != 0x7f) out += s[i];
+      } else if (const char g = kLowGlyphs[c]; g != ' ') {
+        out += g;
+      }
+      i++;
       continue;
     }
     if (const size_t n = utf8_run(s, i); n > 0) {
@@ -161,7 +173,8 @@ std::string plain_text(std::string_view s) {
       continue;
     }
     const unsigned low = c & 0x7fu;
-    if (low >= 0x20 && low < 0x7f) out += static_cast<char>(low);
+    const char g = low < 0x20 ? kLowGlyphs[low] : static_cast<char>(low);
+    if (low < 0x20 ? g != ' ' : low < 0x7f) out += g;
     i++;
   }
   return out;

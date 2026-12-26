@@ -14,12 +14,14 @@ namespace {
 constexpr float kStep = 0.1f;  // one 10 Hz frame
 }  // namespace
 
-void team_begin(const Q2Server& s, TeamFrame& t, int master) {
+void team_begin(Q2Server& s, TeamFrame& t, int master) {
   t = {};
   t.master = master;
   bool moving = false;  // a team at rest has nothing to undo
-  for (const Q2Entity& e : s.entities)
+  for (const int32_t i : roster(s).teamed) {
+    const Q2Entity& e = s.entities[size_t(i)];
     moving = moving || (e.team_master == master && e.arrive != kNoAct);
+  }
   if (!moving) return;
   for (const Q2Entity& e : s.entities) {
     t.where.emplace_back(e.origin, e.angles);

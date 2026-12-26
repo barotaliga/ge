@@ -475,19 +475,23 @@ TEST(select_game_is_the_looks_own_and_its_rows_are_pressed) {
     in.pointer_y = 2 * y;
     return games.input(in);
   };
-  // The rows stand centred between the frames, top to bottom, each name a line of the red
-  // capitals: a click on the first line picks the first game, on the last ADD GAME.
-  CHECK(click(320, 175) == sm::GamesAction::open && games.chosen().id == "q1");
-  CHECK(click(320, 305) == sm::GamesAction::browse);
+  // The four rows stand centred between the frames, 20 apart from y 204: a click on the first
+  // opens its game's own list, whose one row is the original game.
+  CHECK(click(320, 214) == sm::GamesAction::into && games.game() == "q1");
+  sm::draw_q3_games(list, games, *art, frame);
+  CHECK(click(320, 244) == sm::GamesAction::open && games.chosen().id == "q1");
+  games.open();
+  sm::draw_q3_games(list, games, *art, frame);
+  CHECK(click(320, 274) == sm::GamesAction::browse);
   CHECK(click(40, 240) == sm::GamesAction::none);
-  // Twenty packs run past the frames, and the page says so.
-  std::vector<sm::GameRow> many;
-  many.reserve(20);
+  // Twenty packs scroll: sixteen rows at most, none under the frames' foot.
+  std::vector<sm::GameRow> many = {{.id = "q1", .install = "quake", .playing = true}};
   for (int i = 0; i < 20; ++i)
     many.push_back({.id = "q1", .install = "quake", .pack = "p", .pack_name = "Pack"});
   games.set_games(std::move(many));
+  games.open_playing();
   sm::draw_q3_games(list, games, *art, frame);
-  CHECK(!games.problems().empty());
+  CHECK(games.lines().size() == 21 && games.range_words(0, 16) == "1-16 of 21");
 }
 
 // ARENA SERVERS' game column: the mod a server runs, else the game type's short name, and the

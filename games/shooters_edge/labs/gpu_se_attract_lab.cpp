@@ -6,7 +6,7 @@
 // recording (`--demo`, demo1) to `--frame` and draws over that frame, each a picture:
 //
 //   menu      the classic root, SELECT GAME first, its focus
-//   games     SELECT GAME: the games by their names' pictures, the one playing, its edition
+//   games     SELECT GAME: the games as rows of the glyph sheet, the one playing lit
 //   start     a game picked: the console over the screen with its packs added
 //   sliding   the game up: the console sliding up at scr_conspeed over the recording
 //   watched   ESCAPE: the menu closed, the recording watched (no play bar: it is the game's own)
@@ -270,10 +270,9 @@ void run(gl::Lab& lab) {
     accept.accept = true;
     menu.update(accept, false, host, 1 / 60.0);
     shot("games", "SELECT GAME",
-         "SELECT GAME in the classic look: each game's name cut from the menu strips' own carved "
-         "letters (its picture on other strips), the one playing marked with its edition and "
-         "install, the other not found yet.",
-         "two names in the menu's carved letters; the first marked playing; the cursor on it",
+         "SELECT GAME in the classic look: each game a row of the game's small letters, the one "
+         "playing in the second set, ADD GAME last.",
+         "two games' names in the glyph sheet; the first in the other colour; the cursor on it",
          [&](ge::ui::DrawList& dl) { menu.draw(dl, iw, ih, t); });
     menu.show(host, "options");
     menu.settle();

@@ -45,6 +45,7 @@ void run_command(Q2Server& s, int slot, const sh::MoveCmd& c) {
   ge::classic::q2_feel(pm, q2_move_feel(s, slot));
   if (s.clients[slot].protocol != 0)  // a stock client's flight, as it predicts it
     ge::classic::q2_fly_for_protocol(pm, s.clients[slot].protocol);
+  list_blockers(s);
   MapWorld mw{&s, p.alive ? sh::kSqMaskPlayerSolid : sh::kSqMaskDeadSolid};
   const bool was_on_ground = p.on_ground;
   ge::classic::q2_move(pm, mw.world());
@@ -549,6 +550,7 @@ void mirror_pool(Q2Server& s) {
     s.sv.world_trace = &pool_trace;
   }
   pool_from_rows(w, s.sv);
+  list_blockers(s);  // for whoever traces the finished frame (the bots, the listen's view)
   // A live monster blocks as its box (the bots' senses take only a solid one as a foe; a body
   // lying dead does not block).
   for (const Q2Monster& m : s.monsters) {
@@ -558,18 +560,17 @@ void mirror_pool(Q2Server& s) {
       s.sv.edicts[row].solid = sh::kSolidSlidebox;
   }
   // How fast a mover turns, which the rows do not carry: a lever tipping over is stepped clear of.
-  for (size_t n = 0; n < s.entities.size(); n++) {
-    const Q2Entity& e = s.entities[n];
-    const size_t row = size_t(map_row(static_cast<int>(n)));
-    if (row < w.entities.size() && !e.gone && e.model.starts_with('*'))
-      s.sv.edicts[row].avelocity = e.avelocity;
+  for (const int32_t n : roster(s).brushes) {
+    const Q2Entity& e = s.entities[size_t(n)];
+    const size_t row = size_t(map_row(n));
+    if (row < w.entities.size() && !e.gone) s.sv.edicts[row].avelocity = e.avelocity;
   }
   // A hurting field stands as its box while it is there, though nothing draws it: the bots' way
   // waits on one something removes (boss1's before its wall button, gone once a plate is pressed).
-  for (size_t n = 0; n < s.entities.size(); n++) {
-    const Q2Entity& f = s.entities[n];
-    const size_t row = size_t(map_row(static_cast<int>(n)));
-    if (f.gone || f.classname != "trigger_hurt" || row >= w.entities.size()) continue;
+  for (const int32_t n : roster(s).hurts) {
+    const Q2Entity& f = s.entities[size_t(n)];
+    const size_t row = size_t(map_row(n));
+    if (f.gone || row >= w.entities.size()) continue;
     if (!f.trigger) continue;  // turned off by its name (ware1's tracks, dead once the cube is out)
     sh::Edict& e = s.sv.edicts[row];
     if (!e.free) continue;
