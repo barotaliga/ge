@@ -8,6 +8,7 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 
 #include "shooters_edge/client/drawn_sounds.hpp"
+#include "shooters_edge/client/view_jolt.hpp"
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 
@@ -111,8 +112,10 @@ void read_snapshot(Demo& d, Play& p) {
     s.frags[size_t(me.client)] = me.persistant[gc::kQ3PersScore];
 
   take_own_events(s, p, me, snap.server_time);
+  if (me.velocity[2] < 0 && me.ground_entity == gc::kQ3EntityNone) p.falling = -me.velocity[2];
   // A hard landing dips the eye; a picture between snapshots glides it on from there.
-  if (p.landed != 0) s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
+  if (p.landed != 0 && !(view_jolt_strength() > 0))  // v_jolt dips it in its place
+    s.eye.z += gc::q3_land_dip(p.land_dip, snap.server_time - p.landed);
   // A crouch or standing up glides the eye to its new height.
   if (p.height_read && me.view_height != p.height)
     p.ducked = snap.server_time, p.duck_change = float(me.view_height - p.height);
@@ -133,9 +136,13 @@ void read_snapshot(Demo& d, Play& p) {
     s.started.push_back(sound);
   }
   // A new blow kicks the view; the stride, the run and the blow move it, the dead view lies.
-  if (me.damage_event != p.damage_seen && me.damage_count > 0)
+  if (me.damage_event != p.damage_seen && me.damage_count > 0) {
     p.blow = gc::q3_blow(me.damage_yaw, me.damage_pitch, me.damage_count,
                          me.stats[gc::kQ3StatHealth], s.angles, snap.server_time);
+    if (const ge::shooter::Vec3f way = gc::q3_blow_way(me.damage_yaw, me.damage_pitch);
+        way.x != 0 || way.y != 0 || way.z != 0)
+      knock_blow(s.knocks, way, float(me.damage_count));
+  }
   p.damage_seen = me.damage_event;
   s.kick = {};
   if (!s.intermission) {
@@ -472,6 +479,8 @@ int q3_hear_ahead(Demo& d, const gc::Q3PlayerState& ahead) {
     }
   };
   const int started = ge::gen3::own_events_ahead(p->own, ahead, gc::kQ3EventBits, felt);
+  if (ahead.velocity[2] < 0 && ahead.ground_entity == gc::kQ3EntityNone)
+    p->falling = -ahead.velocity[2];
   if (p->height_ahead_read && ahead.view_height != p->height_ahead) {
     p->ducked_ahead = ahead.command_time;
     p->duck_change_ahead = float(ahead.view_height - p->height_ahead);
@@ -489,7 +498,9 @@ int32_t q3_flash_ahead_ms(const Demo& d, int32_t time_ms) {
 float q3_eye_glide(const Demo& d, int32_t time_ms) {
   if (d.state.format != DemoFormat::q3 || !d.module_state.state) return 0;
   const auto& p = *static_cast<const Play*>(d.module_state.state.get());
-  float at = p.landed != 0 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed) : 0;
+  float at = p.landed != 0 && !(view_jolt_strength() > 0)
+                 ? gc::q3_land_dip(p.land_dip, time_ms - p.landed)
+                 : 0;
   at -= gc::q3_glide_left(p.step_change, time_ms - p.stepped, gc::kQ3StepGlideMs);
   at -= gc::q3_glide_left(p.duck_change_ahead, time_ms - p.ducked_ahead, gc::kQ3DuckGlideMs);
   return at;

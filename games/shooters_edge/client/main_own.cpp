@@ -350,6 +350,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   ready_fx(fx_state);
   fx_state.lent = cl::world_lent(world.get());
   fx_state.on = cl::fx_switches(picture);  // the enhanced weapon effects, by their switches
+  fx_state.jolt = &shown.jolt;             // v_jolt: the blasts felt
   fx_state.held = behind > 0 ? nullptr : &view_settings;  // his shots from his moved gun
   cl::step_fx(listen, shown, fx_state, drawn_t, drawn_dt, fx);
   if (behind > cl::kOwnFigureUnits && fx.has_self) {  // fading as a wall pushes the camera in
