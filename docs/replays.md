@@ -925,6 +925,7 @@ environment or the game's own settings, never hard-coded in the engine.
 | `stream` | Does an RTMP session to a test ingest in the lab carry every frame, does the bitrate follow a narrowed link and recover, and is the key never printed? | M23e |
 | `replay-sync` | How near the truth does the sync place each kind of recording of a made match (server clock, shared events, players seen twice, a fast clock, a late start), and how much of the match is confirmed for a switch of eye? | M23n |
 | `replay-commands` | Do the commands every player ran come back from a recording bit for bit, from the start and from any block alone, and what does a minute of them cost by the number of players? | M84a |
+| `recordings` | How long do the list, its index on disk and a search take among many recordings, and does each search find what it should? | M149a |
 | `spectate` | Do spectators through a relay over every network preset step to the player's digest, how late, and at how many bytes a second? | M23f |
 | `se-highlights` | Which moments of a demo are worth watching again, does the finder find each one, and does the play bar show them where they happened? | M23i |
 | `discord` | Against a stand-in Discord client in the lab: the handshake, the activity set and cleared, a join request answered? | M23g |

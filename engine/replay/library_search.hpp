@@ -18,7 +18,7 @@
 //
 // ge:summary A player's search words matched against a list of recordings, in the order asked for
 // ge:keywords demo search find filter recordings words quotes exclude date-range today yesterday
-// ge:keywords score result map: player: team: server: mode: date: score: search_recordings
+// ge:keywords score result map player team server mode search_recordings
 // ge:skill replay
 // ge:test tests/replay_library_search_test.cpp
 #pragma once

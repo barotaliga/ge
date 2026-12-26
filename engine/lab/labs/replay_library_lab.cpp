@@ -92,6 +92,7 @@ void run(ge::lab::Lab& lab) {
   for (size_t i = 0; i < count; i++) made.push_back(a_match(rng, i, people));
 
   std::vector<const KeptRecording*> all;
+  all.reserve(made.size());
   for (const KeptRecording& k : made) all.push_back(&k);
   std::vector<uint8_t> bytes;
   const double write_ms = best_ms(3, [&] { bytes = write_library_index("lab", all); });

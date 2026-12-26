@@ -14,7 +14,7 @@
 //
 // ge:summary What a recording tells of itself, and an unchanging list of recordings ready to search
 // ge:keywords recording recordings demo demos facts players teams scores scoreboard rows snapshot
-// ge:keywords RecordingFacts RecordingRows kNoFigure plain-letters accents case-fold orders
+// ge:keywords recording-facts recording-rows no-figure plain-letters accents case-fold orders
 // ge:skill replay
 // ge:test tests/replay_library_search_test.cpp
 #pragma once

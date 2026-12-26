@@ -31,7 +31,7 @@
 //
 // ge:summary The recordings library: folders walked, recordings read beside the game, kept known
 // ge:keywords demo demos recordings library folders scan index background newest-first refresh
-// ge:keywords pause RecordingLibrary set_reader set_folders rows snapshot run_now demo-browser
+// ge:keywords pause recording-library set_reader set_folders rows snapshot run_now demo-browser
 // ge:skill replay
 // ge:test tests/replay_library_test.cpp
 #pragma once
