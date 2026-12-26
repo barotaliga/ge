@@ -98,6 +98,21 @@ std::vector<double> run_moves(cn::Q2HandRun& r, int moves, int msec, auto attack
   return at;
 }
 
+TEST(the_grapples_hand_waits_on_its_throw_until_attack_is_let_go) {
+  cn::Q2HandRun r;
+  r.hand.weapon = int(sv::SqWeapon::grapple);
+  r.hand.state = sv::SqHandState::firing;
+  r.hand.frame = sv::kSqWeapons[r.hand.weapon].last_activate + 1;
+  r.held = true;
+  cn::Q2HandShot shots[8];
+  int n = 0;
+  for (int i = 1; i <= 100; i++) n += cn::q2_hand_move(r, i * 0.02, true, shots, 8);
+  CHECK(n == 1 && shots[0].shot);
+  CHECK(r.hand.frame == sv::kSqWeapons[r.hand.weapon].last_fire);
+  for (int i = 101; i <= 115; i++) cn::q2_hand_move(r, i * 0.02, false, shots, 8);
+  CHECK(r.hand.state == sv::SqHandState::ready);
+}
+
 TEST(a_press_fires_at_once_mid_frame_and_held_fire_steps_with_the_server_s_frames) {
   for (const bool latch : {true, false}) {
     cn::Q2HandRun r = ready_run(kRocket, 5, latch);

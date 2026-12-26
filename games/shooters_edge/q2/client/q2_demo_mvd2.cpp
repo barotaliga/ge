@@ -623,6 +623,7 @@ struct Mvd2ToQ2 final : ConvertStream {
       case server::SqShot::defender_sphere:  // spheres are no weapon's shot
       case server::SqShot::hunter_sphere:
       case server::SqShot::vengeance_sphere:
+      case server::SqShot::grapple:  // nor does the hook ask for a slot
         return 0;
     }
     return 0;

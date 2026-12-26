@@ -58,6 +58,8 @@ enum class SqWeapon : uint8_t {
   plasma_beam,
   disruptor,
   tesla,
+  // Capture the flag's (q2_grapple.hpp).
+  grapple,
   // Quake's eight (q2_quake_arms.hpp), fired whole by these rules when they wear Quake's things
   // (classic remix's `cr_items q1`): then they alone are held, in Quake's order.
   q1_axe,
@@ -80,7 +82,7 @@ enum class SqWeapon : uint8_t {
   q3_plasma,
   q3_bfg,
 };
-inline constexpr int kSqWeaponCount = 37;
+inline constexpr int kSqWeaponCount = 38;
 inline constexpr int kSqQuakeFirst = int(SqWeapon::q1_axe);
 inline constexpr int kSqArenaFirst = int(SqWeapon::q3_gauntlet);
 // Whether weapon `w` is one of Quake's, or one of Quake III Arena's.
@@ -136,6 +138,7 @@ enum class SqShot : uint8_t {
   defender_sphere,
   hunter_sphere,
   vengeance_sphere,
+  grapple,  // capture the flag's hook (q2_grapple.cpp)
   // Quake's (q2_quake_arms.hpp): the spike and the super spike, the grenade that bursts on what
   // it touches, the rocket.
   q1_spike,
@@ -149,7 +152,7 @@ enum class SqShot : uint8_t {
   q3_plasma,
   q3_bfg,
 };
-inline constexpr int kSqShotKinds = 33;
+inline constexpr int kSqShotKinds = 34;
 inline constexpr int kSqQuakeShotFirst = int(SqShot::q1_spike);
 inline constexpr int kSqArenaShotFirst = int(SqShot::q3_grenade);
 // Whether shot kind `k` is one of Quake's, or one of Quake III Arena's.
@@ -165,14 +168,15 @@ constexpr bool sq_arena_shot(SqShot k) { return SE_BUILT_Q3 && int(k) >= kSqAren
 // Quake's spikes none, its grenade the grenade's smoke, its rocket the rocket's; Quake III
 // Arena's grenade and rocket the same, its plasma the blue bolt's, its BFG's ball the BFG's.
 inline constexpr int kSqShotEffects[kSqShotKinds] = {
-    8,  0, 0, 32, 16, 0,  128 | 0x2000, 32, 0x00100000, 0x00400000, 0x01000000 | 0x2000,
-    16, 8, 0, 0,  32, 32, 0x04000000,   32, 0,          0,          8 | 0x04000000,
-    0,  0, 0, 0,  0,  32, 16,           32, 16,         0x00400000, 128 | 0x2000};
+    8,           0, 0, 32, 16, 0,  128 | 0x2000, 32, 0x00100000, 0x00400000, 0x01000000 | 0x2000,
+    16,          8, 0, 0,  32, 32, 0x04000000,   32, 0,          0,          8 | 0x04000000,
+    0,           0, 0, 0,  0,  0,  32,           16, 32,         16,         0x00400000,
+    128 | 0x2000};
 // The render flag each kind is drawn with (8 full bright: the ion ripper's bolt, the flechette;
 // 0x8000 seen through IR goggles: Ground Zero's mines and bomb; its spheres both).
 inline constexpr int kSqShotRender[kSqShotKinds] = {
     0, 0,      0, 0, 0, 0,          0,          0,          8, 0, 0, 0, 0, 0, 8, 0x8000, 0x8000,
-    0, 0x8000, 0, 0, 0, 8 | 0x8000, 8 | 0x8000, 8 | 0x8000, 0, 0, 0, 0, 0, 0, 0, 0};
+    0, 0x8000, 0, 0, 0, 8 | 0x8000, 8 | 0x8000, 8 | 0x8000, 0, 0, 0, 0, 0, 0, 0, 0,      0};
 
 struct SqWeaponRow {       // NOLINT(clang-analyzer-optin.performance.Padding): a table
   const char* name;        // the name a player reads and `use` takes
@@ -393,6 +397,9 @@ inline constexpr SqWeaponRow kSqWeapons[kSqWeaponCount] = {
      gc::Q2Pack::ground_zero},
     {"Tesla", "ammo_tesla", "models/weapons/v_tesla/tris.md2", "weapons/hgrent1a.wav",
      SqAmmo::tesla, 1, 0, 8, 32, 32, 1, 2, SqShot::tesla, 3, 3, 8, 0, -4, gc::Q2Pack::ground_zero},
+    // Capture the flag's: the hook leaves on frame 6, and the hand waits on 9 while it is out.
+    {"Grapple", "weapon_grapple", "models/weapons/grapple/tris.md2", "weapons/grapple/grfire.wav",
+     SqAmmo::none, 0, 5, 9, 31, 36, 6, 6, SqShot::grapple, 10, 10, 1, 24, 8, gc::Q2Pack::ctf},
 #if SE_BUILT_Q1
     // Quake's (q2_quake_arms.hpp).
     sq_quake_row(0, "Axe", nullptr, SqAmmo::none, 5, SqShot::pellets),

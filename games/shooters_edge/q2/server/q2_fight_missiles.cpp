@@ -16,8 +16,8 @@ using namespace detail::q2_fight;
 void fight_missiles(Q2Server& s) {
   const float gravity = static_cast<float>(s.cvars.find("sv_gravity")->number);
   for (Q2Missile& m : s.missiles) {
-    if (!m.live || gz_missile(s, m) || quake_missile(s, m) || arena_missile(s, m) ||
-        lent_missile(s, m))
+    if (!m.live || gz_missile(s, m) || grapple_missile(s, m) || quake_missile(s, m) ||
+        arena_missile(s, m) || lent_missile(s, m))
       continue;  // theirs, by their rules
     if (s.level_time + 0.001 >= m.dies_at) {
       if (grenade(m.kind))

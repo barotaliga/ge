@@ -174,10 +174,10 @@ const profiles::RemixArms* lent_arms(std::string_view items) {
 // as %1 and the killer as %2. The feed's word for each weapon is its short name.
 void obituaries(ge::shooter::ObituaryBook& book) {
   static constexpr const char* kWords[] = {
-      "bl",      "sg",  "ssg",  "mg",   "cg",        "gl",  "rl",   "hb",   "rg",       "bfg",
-      "grenade", "ion", "phal", "trap", "chainfist", "etf", "prox", "beam", "disr",     "tesla",
-      "axe",     "sg",  "ssg",  "ng",   "sng",       "gl",  "rl",   "lg",   "gauntlet", "mg",
-      "sg",      "gl",  "rl",   "lg",   "rg",        "pg",  "bfg"};
+      "bl",      "sg",  "ssg",  "mg",   "cg",        "gl",  "rl",   "hb",   "rg",   "bfg",
+      "grenade", "ion", "phal", "trap", "chainfist", "etf", "prox", "beam", "disr", "tesla",
+      "grapple", "axe", "sg",   "ssg",  "ng",        "sng", "gl",   "rl",   "lg",   "gauntlet",
+      "mg",      "sg",  "gl",   "rl",   "lg",        "rg",  "pg",   "bfg"};
   static_assert(std::size(kWords) == server::kSqWeaponCount, "a word for every weapon");
   std::vector<std::string> seen;
   const auto add = [&](int weapon, const char* word, bool self) {

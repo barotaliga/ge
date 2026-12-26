@@ -362,6 +362,7 @@ void map_list_touch(Q2Server& s) {
 bool map_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir, bool splash,
                 const sh::Vec3f* point) {
   if (e < 0 || size_t(e) >= s.entities.size()) return false;
+  damage = tech_harm_done(s, attacker, damage);
   if (class_of(s.entities[size_t(e)]) == kNone && targets_damage(s, e, attacker, damage))
     return true;
   if (s.entities[size_t(e)].box || monster_index(s, e) >= 0)

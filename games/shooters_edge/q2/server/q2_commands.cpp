@@ -696,6 +696,7 @@ bool commands_refuse_item(Q2Server& s, int slot, bool use, const std::string& na
   const Q2Player& p = s.players[slot];
   const int w = sq_weapon_named(name, s.worn_arms);
   const int item = sq_item_named(name);
+  if (!use && ctf_on(s) && (name == "tech" || tech_item(item))) return false;  // q2_techs.hpp's
   if (w < 0 && item < 0) {
     fight_print(s, slot, "unknown item: " + name + "\n");
     return true;

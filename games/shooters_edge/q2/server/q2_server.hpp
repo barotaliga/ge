@@ -83,9 +83,11 @@
 #include "shooters_edge/q2/defs/q2_view.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_ctf.hpp"
+#include "shooters_edge/q2/server/q2_grapple.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
+#include "shooters_edge/q2/server/q2_techs.hpp"
 #include "shooters_edge/server/lent_fire.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -519,6 +521,8 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   double quiet_until = 0;
   double load_asked_at = -1;  // single player's death: when a button asked for the load menu
   Q2CtfSeat ctf;              // capture the flag's (q2_ctf.hpp)
+  Q2TechSeat tech;            // and its techs' (q2_techs.hpp)
+  Q2GrappleSeat grapple;      // his hook (q2_grapple.hpp)
 };
 
 // A shot in flight (a bolt, a grenade, a rocket, the BFG's ball), moved each rules frame.

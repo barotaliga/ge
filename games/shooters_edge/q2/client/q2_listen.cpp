@@ -104,6 +104,15 @@ bool q2_listen_named(Listen& l, const sv::NetEvent& ev, Effect& e) {
     }
     return true;
   }
+  if (ev.kind == sv::EventKind::trail_effect && ev.text == "te_grapple_cable") {
+    e.kind = EffectKind::named_trail;
+    e.entity = ev.ent;
+    e.way = ev.offset;
+    e.at = ev.origin + ev.offset;
+    e.end = {ev.values[0], ev.values[1], ev.values[2]};
+    l.effects.push_back(std::move(e));
+    return true;
+  }
   // The bubbles along a round's way under the surface, a beam's the second kind.
   if (ev.kind == sv::EventKind::trail_effect && ev.text.starts_with(gc::kQ2Bubbles)) {
     e.kind = EffectKind::named_trail;

@@ -231,6 +231,7 @@ sh::Vec3f led_velocity(Q2Server& s, int slot, int w, sh::Vec3f start, sh::Vec3f 
                        float gravity, sh::Vec3f view_forward);
 sh::Vec3f helped_forward(Q2Server& s, int slot, int w, sh::Vec3f eye, sh::Vec3f forward);
 sh::Vec3f muzzle_aim(Q2Server& s, int slot, sh::Vec3f from, sh::Vec3f forward);
+float gun_side(const Q2Server& s, int slot);
 float machinegun_climb(const Q2Server& s, int slot);
 void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, float speed);
 void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f start,

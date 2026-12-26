@@ -1,15 +1,16 @@
 // LAB `se-q2-ctf`: QUAKE II'S CAPTURE THE FLAG ON OUR SERVER (q2/server/q2_ctf.hpp). One round is
 // staged and pictured as a player of the red side sees it: the menu a newcomer picks his side from,
-// his base with its flag and a mate, the blue player who has just taken it, and the scoreboard once
-// red has brought blue's home.
+// his base with its flag and a mate, the blue player who has just taken it, the scoreboard once red
+// has brought blue's home, the four techs, and the grapple with its hook in a wall.
 //
 // Without `--game` the round is played on a hall built here and each moment is a plan of what the
 // bar's program draws, with the captures, points and stats as deterministic metrics, so CI needs no
 // game data. With `--game=<folder>` (holding `baseq2` and `ctf`) it is played on `--map` by the
 // window's listen server and drawn over the player's view as the window draws it: PRIVATE pictures.
 //
-// ge:summary Lab: Quake II's capture the flag: the join menu, the base, a carrier, the scoreboard
-// ge:keywords lab se-q2-ctf q2-ctf capture-the-flag flag carrier scoreboard team-menu q2ctf1
+// ge:summary Lab: Quake II capture the flag: menu, carrier, scoreboard, techs, grapple
+// ge:keywords lab se-q2-ctf q2-ctf capture-the-flag flag carrier scoreboard team-menu
+// ge:keywords q2-techs grapple
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_q2_ctf_test.cpp
 #include <cmath>
@@ -40,6 +41,7 @@
 #include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_ctf.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
@@ -77,6 +79,11 @@ constexpr Moment kMoments[] = {
      "his name under the crosshair"},
     {"scores", "The scoreboard after a capture",
      "two columns: red with 1 capture and its players' points, blue with none"},
+    {"techs", "The four techs by the flag",
+     "the four techs lying round the flag's stand, and the Power Amplifier's picture on the bar: "
+     "he holds that one"},
+    {"grapple", "The grapple, its hook in the far wall",
+     "the cable from his gun's side to the hook past the flag, its links end to end"},
 };
 
 enum Player : uint8_t { kMe, kMate, kFoe, kPlayers };
@@ -148,6 +155,9 @@ void take(sv::Q2Server& s, int slot, CtfSide flag) {
       nullptr);
 }
 
+// What he holds down as the frames run.
+uint8_t buttons_of(int m) { return m == 5 ? sh::kButtonAttack : 0; }
+
 // Moment `m`, from the one before it; `step` runs a frame of the rules.
 template <typename Step>
 bool stage(sv::RulesRunner& r, sv::Q2Server& s, int m, float range, Places& at, Step step) {
@@ -161,7 +171,7 @@ bool stage(sv::RulesRunner& r, sv::Q2Server& s, int m, float range, Places& at, 
   } else if (m == 2) {
     take(s, kFoe, CtfSide::red);
     at.aim = aim_at(at.me, at.foe);
-  } else {
+  } else if (m == 3) {
     sv::ctf_let_go(s, kFoe);  // he drops it, red brings it back and blue's own with it
     for (sv::Q2Drop& d : s.drops) {
       if (!d.live || !sv::ctf_flag_item(d.item)) continue;
@@ -171,8 +181,22 @@ bool stage(sv::RulesRunner& r, sv::Q2Server& s, int m, float range, Places& at, 
     take(s, kMe, CtfSide::blue);
     take(s, kMe, CtfSide::red);
     r.client_command(kMe, "score");
+  } else if (m == 4) {
+    r.client_command(kMe, "score");  // the scoreboard away
+    const sh::Vec3f flag = s.entities[size_t(s.ctf.base[0])].origin;
+    at.aim = aim_at(at.me, flag);
+    for (sv::Q2Drop& d : s.drops) d.live = false;
+    const float side[4][2] = {{36, 36}, {36, -36}, {-36, 36}, {-36, -36}};
+    for (int k = 0; k < 4; k++) {
+      const std::string name = "item_tech" + std::to_string(k + 1);
+      sv::fight_drop_at(s, {flag.x + side[k][0], flag.y + side[k][1], flag.z + 8}, name.c_str());
+    }
+    s.players[kMe].body.counts[sv::sq_item("item_tech2", gc::Q2Pack::ctf)] = 1;
+  } else {
+    r.client_command(kMe, "use Grapple");
   }
-  for (int i = 0; i < 40; i++) {
+  const int frames = m == 5 ? 160 : 40;  // the grapple's coming up, and the hook's way
+  for (int i = 0; i < frames; i++) {
     move_to(s.players[kMe], at.me);
     move_to(s.players[kMate], at.mate);
     move_to(s.players[kFoe], at.foe);
@@ -185,10 +209,11 @@ void report(gl::Lab& lab, const sv::Q2Server& s, const Moment& m) {
   const std::string id = m.id;
   const int16_t* st = s.world.clients[kMe].numbers.stats;
   lab.metric(id + ".red-captures", s.ctf.captures[0], "count");
+  lab.metric(id + ".hook", double(int(s.players[kMe].grapple.hook)), "count");
   lab.metric(id + ".blue-captures", s.ctf.captures[1], "count");
   for (int i = 0; i < kPlayers; i++)
     lab.metric(id + "." + kNames[i] + "-points", double(s.players[i].frags), "count");
-  for (const int k : {17, 19, 22, 23}) {
+  for (const int k : {17, 19, 22, 23, 26}) {
     const int v = st[k];
     lab.note(id + ": stat " + std::to_string(k) + " = " +
              (v > 0 && size_t(v) < s.world.images.size() ? s.world.images[size_t(v)] : "-"));
@@ -235,10 +260,12 @@ void run_plans(gl::Lab& lab, int w, int h) {
     return;
   }
   uint32_t sequence = 0;
+  uint8_t held = 0;
   const auto step = [&] {
     sh::Packet pk;
     pk.client = kMe;
     pk.sequence = ++sequence;
+    for (sh::MoveCmd& c : pk.cmds) c.buttons = held;
     pk.cmds[0].msec = pk.cmds[1].msec = pk.cmds[2].msec = 13;
     r.frame(&pk, 1);
   };
@@ -247,6 +274,7 @@ void run_plans(gl::Lab& lab, int w, int h) {
   sv::Q2Server& s = *sv::q2_of(r);
   Places at;
   for (int m = 0; m < int(std::size(kMoments)); m++) {
+    held = buttons_of(m);
     if (!stage(r, s, m, 200, at, step)) {
       lab.fail(kNoPlace, kNoPlaceNext);
       return;
@@ -307,10 +335,12 @@ void run(gl::Lab& lab) {
   }
   constexpr double kTic = 0.013;
   double t = 0;
+  uint8_t held = 0;
   const auto step = [&] {
     sh::MoveCmd cmd;
     cmd.msec = 13;
     cmd.angles = l.view;
+    cmd.buttons = held;
     cl::listen_frame(l, cmd);
     t += kTic;
   };
@@ -333,8 +363,10 @@ void run(gl::Lab& lab) {
       ge::gpu::create_target(*device, "se-q2-ctf.final", uint32_t(w), uint32_t(h));
   cl::ViewState shown;
   cl::FxState fx_state;
+  fx_state.models = &cl::world_models(*frame);
   Places at;
   for (int m = 0; m < int(std::size(kMoments)); m++) {
+    held = buttons_of(m);
     if (!stage(*l.rules, s, m, static_cast<float>(lab.arg_num("range")), at, [&] {
           if (m > 0) l.view = at.aim;
           step();

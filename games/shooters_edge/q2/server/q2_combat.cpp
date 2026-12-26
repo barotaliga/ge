@@ -131,6 +131,15 @@ bool sq_choose(SqHand& hand, const SqBody& body, int w) {
   return hand.pending >= 0;
 }
 
+bool sq_hook_hand(SqHand& hand, bool attack) {
+  if (hand.weapon != int(SqWeapon::grapple) || hand.state != SqHandState::firing) return false;
+  const SqWeaponRow& row = kSqWeapons[hand.weapon];
+  if (attack) return hand.frame >= row.last_fire;
+  hand.state = SqHandState::ready;
+  hand.frame = row.last_fire + 1;
+  return true;
+}
+
 SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infinite, int swap,
                     uint32_t idle_draw) {
   swap = swap > 1 ? swap : 1;
@@ -411,6 +420,9 @@ std::string sq_obituary(const std::string& victim, const std::string& killer, bo
       break;
     case int(SqWeapon::prox_launcher):
       words = "got too close to", tail = "'s proximity mine";
+      break;
+    case int(SqWeapon::grapple):
+      words = "was caught by", tail = "'s grapple";
       break;
     case kSqByAmBomb:
       words = "was nuked by", tail = "'s antimatter bomb";

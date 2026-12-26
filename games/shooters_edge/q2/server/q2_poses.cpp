@@ -256,6 +256,12 @@ void pose_player(Q2Server& s, int slot) {
   } else if (shot) {
     start(p, P::attack, ducked ? f::kCrouchAttack : f::kAttack);
   }
+  if (!pl.on_ground && pl.grapple.hook != Q2Hook::none && p.priority <= P::jump) {
+    p.priority = P::basic;  // his hook out, he stands still in the air: no jump
+    p.frame = f::kStand.first;
+    p.end = f::kStand.last;
+    return;
+  }
   if (!pl.on_ground && p.priority <= P::gesture) {  // in the air
     p.priority = P::jump;
     if (p.frame != f::kJump.first + 1) p.frame = f::kJump.first - 1;

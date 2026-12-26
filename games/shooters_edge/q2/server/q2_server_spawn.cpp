@@ -448,6 +448,7 @@ bool match_removed(const Q2Server& s, const SqItem& it) {
 bool dm_left_out(const Q2Server& s, int item) {
   if (s.opt.pack == gc::Q2Pack::ground_zero && gz_left_out(s, item)) return true;  // in every mode
   if (item >= 0 && gz_tag_left_out(s, item)) return true;  // the tag token, outside tag
+  if (tech_item(item)) return true;                        // the match places them (q2_techs.hpp)
   if (ctf_flag_item(item)) return !ctf_on(s);              // the flags, in plain deathmatch
   if (item < 0 || !deathmatch(s)) return false;
   if (fight_midair(s)) return true;  // nothing lies on the map in midair
@@ -658,7 +659,9 @@ void item_frame(Q2Server& s) {
     }
     Q2Entity& mega = s.entities[size_t(p.mega)];
     if (p.alive && p.health > float(p.body.max_health)) {
-      if (s.level_time + 0.001 >= p.drained_at + 1) {
+      if (tech_of(s, static_cast<int>(&p - s.players)) == Q2Tech::autodoc) {
+        p.drained_at = s.level_time;  // the AutoDoc holds it up
+      } else if (s.level_time + 0.001 >= p.drained_at + 1) {
         p.health -= 1;
         p.drained_at = s.level_time;
       }

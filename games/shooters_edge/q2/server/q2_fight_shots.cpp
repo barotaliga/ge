@@ -18,10 +18,10 @@ namespace detail::q2_fight {
 
 // Quake II's weapons by the names the aim help's lists use (shot_help.hpp).
 constexpr const char* kSqAimNames[kSqWeaponCount] = {
-    "blaster", "sg", "ssg", "mg",   "cg",  "gl",  "rl",   "hb", "rg",       "bfg",
-    "hg",      "ir", "ph",  "trap", "cf",  "etf", "prox", "pb", "dis",      "tesla",
-    "axe",     "sg", "ssg", "ng",   "sng", "gl",  "rl",   "lg", "gauntlet", "mg",
-    "sg",      "gl", "rl",  "lg",   "rg",  "pg",  "bfg"};
+    "blaster", "sg",  "ssg", "mg",   "cg", "gl",  "rl",   "hb", "rg",  "bfg",
+    "hg",      "ir",  "ph",  "trap", "cf", "etf", "prox", "pb", "dis", "tesla",
+    "grapple", "axe", "sg",  "ssg",  "ng", "sng", "gl",   "rl", "lg",  "gauntlet",
+    "mg",      "sg",  "gl",  "rl",   "lg", "rg",  "pg",   "bfg"};
 
 // Whether the aim help acts for `slot`'s shot of weapon `w`: granted, and the weapon allowed.
 bool aim_helped_weapon(const Q2Server& s, int slot, int w) {
@@ -365,6 +365,7 @@ void fire(Q2Server& s, int slot, int shots) {
   const int w = p.hand.weapon;
   const gc::Q2Pack pack = kSqWeapons[w].pack;
   if (sq_lent_arm(s.lent, w) != nullptr) return lent_fire(s, slot, shots);
+  if (w == int(SqWeapon::grapple)) return grapple_fire(s, slot);
   if (pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
   if (sq_quake_weapon(w)) return quake_fire(s, slot, shots);
   if (sq_arena_weapon(w)) return arena_fire(s, slot, shots);

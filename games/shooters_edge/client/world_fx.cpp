@@ -890,8 +890,8 @@ void place_chain(const sh::Vec3f& from, const sh::Vec3f& to, const Chain& c, ge:
   const double len = ge::core::hypot3(d.x, d.y, d.z);
   if (len < (c.fit ? 1e-6 : 1)) return;
   const float yaw = static_cast<float>(std::atan2(d.y, d.x) * 180 / ge::core::kPi);
-  const float pitch =
-      static_cast<float>(std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y)) * 180 / ge::core::kPi);
+  const double rise = std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y)) * 180 / ge::core::kPi;
+  const auto pitch = static_cast<float>(c.pitch_up ? rise : -rise);
   const int n = chain_links(len);
   for (int i = 0; i < n; ++i) {
     Placed seg;

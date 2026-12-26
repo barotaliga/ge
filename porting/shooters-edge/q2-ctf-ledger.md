@@ -71,32 +71,32 @@ Counts: `make ledger` counts this ledger's rows by section and the missing rows 
 | scr.menu | the join menu | red, blue, chase camera, how many are on each | done | screens `ctf_menu_*` |
 | scr.menu-credits | the menu's credits page | the authors' names | not-taken | the names are in the game's own files, which the player has |
 | scr.watching | a watcher's bar | says so, and whom he follows | done | screens, q2_spectate.cpp |
-| scr.tech | the tech held | its icon on the bar | missing | rank 1: with the techs |
+| scr.tech | the tech held | its icon on the bar | done | `ctf_stats` |
 
 ## Techs
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| tech.shield | Disruptor Shield | halves the harm taken | missing | rank 1 |
-| tech.power | Power Amplifier | doubles the harm done | missing | rank 1 |
-| tech.haste | Time Accel | weapons fire twice as fast | missing | rank 1 |
-| tech.regen | AutoDoc | health and armour grow back to 150 | missing | rank 1 |
-| tech.place | where they are | one of each at a random spot, moved every minute left alone | missing | rank 1 |
-| tech.one | one each | a second is refused with a line | missing | rank 1 |
-| tech.drop | `drop tech`, death | thrown down for others | missing | rank 1 |
-| tech.off | dmflags 524288 | no techs on the map | missing | rank 1 |
+| tech.shield | Disruptor Shield | halves the harm taken | done | `q2_techs` |
+| tech.power | Power Amplifier | doubles the harm done | done | `q2_techs` |
+| tech.haste | Time Accel | weapons fire twice as fast | done | `q2_techs`: the hand steps twice while it fires |
+| tech.regen | AutoDoc | health and armour grow back to 150 | done | `q2_techs` |
+| tech.place | where they are | one of each at a random spot, moved every minute left alone | done | `q2_techs` |
+| tech.one | one each | a second is refused with a line | done | `q2_techs` |
+| tech.drop | `drop tech`, death | thrown down for others | done | `q2_techs` |
+| tech.off | dmflags 524288 | no techs on the map | done | `q2_techs` |
 
 ## Grapple
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| grap.weapon | the Grapple | every player's second weapon from the start, no ammunition | missing | rank 1 |
-| grap.hook | the hook | flies, holds a wall or a player, and hurts the one it holds | missing | rank 1 |
-| grap.pull | the pull | draws the player to the hook and lets him hang there; let go with the trigger | missing | rank 1 |
-| grap.cable | the cable | drawn from hand to hook | missing | rank 1: our client draws it already |
-| grap.sounds | its sounds | fire, pull, hang, hit, let go | missing | rank 1 |
-| grap.fall | no falling harm on the hook | nor for two frames after | missing | rank 1 |
-| grap.offhand | with another weapon in hand | the hook stays | missing | rank 1 |
+| grap.weapon | the Grapple | every player's second weapon from the start, no ammunition | done | `q2_grapple`; it is his with `ctf 0` too, as in the original |
+| grap.hook | the hook | flies, holds a wall or a player, and hurts the one it holds | done | `grapple_missile`: a man takes 10 and is not held |
+| grap.pull | the pull | draws the player to the hook and lets him hang there; let go with the trigger | done | `grapple_pull` |
+| grap.cable | the cable | drawn from hand to hook | done | `te_grapple_cable`, drawn by our client |
+| grap.sounds | its sounds | fire, pull, hang, hit, let go | done | `grapple_sounds` |
+| grap.fall | no falling harm on the hook | nor for two frames after | done | `grapple_breaks_fall` |
+| grap.offhand | with another weapon in hand | the hook stays | done | `grapple_hand` |
 
 ## World and items
 

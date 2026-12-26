@@ -114,6 +114,7 @@ void fight_spawn(Q2Server& s, int slot) {
   p.gibbed = false;
   p.hurt_by = -1;
   p.hunter_cam = -1;
+  p.grapple = {};
   p.view = {};
   quake_arms_spawn(s, slot);
   arena_arms_spawn(s, slot);
@@ -207,6 +208,7 @@ bool body_frame(Q2Server& s, int slot) {
   else if (p.on_ground)
     delta = vz - p.old_fall;
   p.old_fall = vz;
+  if (grapple_breaks_fall(s, slot)) return true;
   delta = delta * delta * 0.0001f;
   if (p.water_level == 3) return true;
   if (p.water_level == 2) delta *= 0.25f;
@@ -342,8 +344,12 @@ void fight_step(Q2Server& s, int slot, bool attack) {
   const int swap = s.cvars.find("g_swap_speed")->integer();
   if (const ge::console::Cvar* fast = s.cvars.find("g_fast_weap_switch"); fast != nullptr)
     sq_hand_hasten(p.hand, fast->integer());
-  // Dual fire (q2_powers.hpp) steps the hand twice a frame, every weapon but the thrown ones.
-  const int steps = p.dual_fire_until > s.level_time && !sq_thrown(p.hand.weapon) ? 2 : 1;
+  // Dual fire (q2_powers.hpp) and the Time Accel (q2_techs.hpp) step the hand twice a frame, every
+  // weapon but the thrown ones and the grapple's throw.
+  if (grapple_hand(s, slot, attack)) return;
+  const bool twice = p.dual_fire_until > s.level_time || tech_of(s, slot) == Q2Tech::accel;
+  const bool hook = p.hand.weapon == int(SqWeapon::grapple) && p.hand.state == SqHandState::firing;
+  const int steps = twice && !sq_thrown(p.hand.weapon) && !hook ? 2 : 1;
   for (int i = 0; i < steps; i++) {
     const SqStep step = fight_hand_step(s, slot, attack, fight_anyflag(s, 8192) || fight_midair(s),
                                         swap > 1 && swap < 65535 ? swap : 1);
@@ -352,6 +358,7 @@ void fight_step(Q2Server& s, int slot, bool attack) {
       throw_grenade(s, slot, step.throw_speed, step.fuse_left);
     else if (step.shots > 0)
       fire(s, slot, step.shots);
+    if (step.shots > 0) tech_fired(s, slot);
   }
 }
 

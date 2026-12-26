@@ -98,6 +98,7 @@ enum class TeBody : uint8_t {
   splash,
   line,
   entity_line,
+  cable,
   count,
   lightning,
   id_point,
@@ -137,6 +138,7 @@ constexpr TeName kTeNames[] = {
     {"te_laser_sparks", 15, TeBody::splash, 0},  // the colour the laser's event carries
     {"te_parasite_attack", 16, TeBody::entity_line, 0},
     {"te_medic_cable_attack", 19, TeBody::entity_line, 0},
+    {"te_grapple_cable", 24, TeBody::cable, 0},
     {"te_bfg_explosion", 20, TeBody::point, 0},
     {"te_bfg_bigexplosion", 21, TeBody::point, 0},
     {"te_boss_teleport", 22, TeBody::point, 0},
