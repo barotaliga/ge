@@ -39,7 +39,7 @@ void bind_other_games(Game& g) {
                 .values = "1: played (the default); 0: their base games' maps alone",
                 .related = "cr_enabled"},
                &g.remix_packs);
-  constexpr const char* kValues =
+  static constexpr const char* kValues =
       "\"\": this game's own (the default); q1: Quake's; q2: Quake II's; rtcw: Return to Castle "
       "Wolfenstein's";
   constexpr const char* kFlagValues = "\"\": this game's own (the default); q2: Quake II's";

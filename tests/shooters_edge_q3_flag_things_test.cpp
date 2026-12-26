@@ -32,7 +32,7 @@ namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
-enum : int32_t { kShield = 1, kAmplifier, kAccel, kAutodoc };
+enum : uint8_t { kShield = 1, kAmplifier, kAccel, kAutodoc };
 
 // A room 1024 square and 512 high about the origin, its floor at 0.
 struct Room {
