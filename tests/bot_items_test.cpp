@@ -45,6 +45,7 @@ struct Armed {
     arsenal.weapons = guns;
     arsenal.launcher = kLauncher;
     arsenal.launcher_ammo = 0;
+    arsenal.item_ammo = [](sb::ItemKind) { return 0; };
     arsenal.ammo_max[0] = 100;
     st.arsenal = &arsenal;
     st.health = 100;
@@ -60,17 +61,17 @@ TEST(a_box_of_what_he_is_full_of_is_worth_nothing) {
   box.present = true;
   a.st.items = kLauncher;
   a.st.ammo[0] = 99;
-  CHECK(sb::item_value(box, a.st) > 0);
+  CHECK(sb::fighter_parts::item_value(box, a.st) > 0);
   a.st.ammo[0] = 100;
-  CHECK(sb::item_value(box, a.st) == 0);
+  CHECK(sb::fighter_parts::item_value(box, a.st) == 0);
   a.st.items = 0;  // nor to one without the gun yet
-  CHECK(sb::item_value(box, a.st) == 0);
+  CHECK(sb::fighter_parts::item_value(box, a.st) == 0);
 }
 
 TEST(an_empty_spot_under_his_feet_tells_him_that_weapons_do_not_stay) {
   ge::test::loop::Bench bench;
   bench.start();
-  const View view{bench.sv};
+  View view{bench.sv};
   const auto f = std::make_unique<sb::Fighter>();
   Armed a;
   f->arsenal = &a.arsenal;
@@ -85,7 +86,8 @@ TEST(an_empty_spot_under_his_feet_tells_him_that_weapons_do_not_stay) {
   f->items.push_back(gun);
   const int me = bench.spawn_box({0, 0, 24}, {-16, -16, -24}, {16, 16, 32}, sh::kSolidSlidebox,
                                  sh::kMovetypeWalk);
-  f->bot.view.origin = {0, 0, 24};
+  view.world.entities.resize(static_cast<size_t>(me) + 1);
+  view.world.entities[static_cast<size_t>(me)].origin = {0, 0, 24};
   const auto stand = [&](double t) {
     sb::knowledge_update(*f, sb::BotView(view), me, {0, 0, 46}, a.st, t);
   };

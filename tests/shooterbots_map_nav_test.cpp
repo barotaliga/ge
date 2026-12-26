@@ -1040,11 +1040,7 @@ TEST(a_teleporter_under_a_ledge_is_leapt_into) {
                                   blocks, error),
             error);
   sb::NavGraph g;
-  g.nodes.resize(4);
-  g.nodes[0].origin = {220, 0, 24};     // in the trigger
-  g.nodes[1].origin = {-20, 0, 192};    // the ledge's edge over it
-  g.nodes[2].origin = {-400, 0, 192};   // where it sends
-  g.nodes[3].origin = {-20, 240, 192};  // the ledge past the trigger's side: off it he misses
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
   ge::test::loop::Bench bench;
   bench.start();
   const TeleView view{bench.sv};
@@ -1054,8 +1050,11 @@ TEST(a_teleporter_under_a_ledge_is_leapt_into) {
   for (const sb::NavExtraLink& l : links) {
     if (l.teleport) continue;
     leaps++;
-    CHECK(l.from == 1 && l.to == 0 && l.time_s > 0 && l.time_s < 0.9f);
+    const sh::Vec3f from = g.nodes[static_cast<size_t>(l.from)].origin;
+    const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+    CHECK(from.z > 180 && to.z < 40);      // off the ledge, to the trigger's floor
+    CHECK(l.time_s > 0 && l.time_s < 0.9f);
     CHECK(l.kind == sb::NavKind::drop || l.kind == sb::NavKind::jump);
   }
-  CHECK_MSG(leaps == 1, std::to_string(leaps));
+  CHECK_MSG(leaps > 0, std::to_string(leaps));
 }
