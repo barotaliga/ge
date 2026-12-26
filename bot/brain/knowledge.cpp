@@ -239,6 +239,8 @@ void map_weights(Fighter& f) {
       it.weight = std::clamp(won / 0.5f, 0.7f, 1.6f);
 }
 
+constexpr double kBare_s = 0.3;  // an empty spot stood on this long is no late frame, s
+
 ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me, sh::Vec3f eye,
                           const Stats& st, double t) {
   ItemNews news;
@@ -249,7 +251,8 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
     pack_now |= v.modelindex > 0 && static_cast<size_t>(v.modelindex) < s.models.size() &&
                 s.models[static_cast<size_t>(v.modelindex)] == "progs/backpack.mdl" &&
                 dist(v.origin, self) < kOwnReach;
-  for (ItemSpot& it : f.items) it.stays = f.weapons_stay && it.kind == ItemKind::weapon;
+  for (ItemSpot& it : f.items)
+    it.stays = f.weapons_stay && !f.weapons_go && it.kind == ItemKind::weapon;
   const Stats was = f.bar;
   f.bar = st;
   if (was.health > 0 && st.health > 0) {
@@ -381,6 +384,15 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
       it.timed = false;
     }
     it.watched = looks && sent;
+    // Stood on the spot of a weapon he lacks, and none there: this server's do not stay, whatever
+    // its mode says (an arena's own rules), and he waits for one as for any other item.
+    if (!it.stays || !underfoot || sent || (st.items & it.weapon) != 0) {
+      it.bare_s = -1;
+    } else if (it.bare_s < 0) {
+      it.bare_s = t;
+    } else if (t - it.bare_s > kBare_s) {
+      f.weapons_go = true;
+    }
     // One that stays is there for whoever lacks it, whoever took it; its owner gets nothing there.
     if (it.stays) {
       it.present = it.confirmed = (st.items & it.weapon) == 0;

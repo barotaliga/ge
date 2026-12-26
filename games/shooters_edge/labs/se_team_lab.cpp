@@ -218,6 +218,9 @@ void run(gl::Lab& lab) {
   o.latency_ms = lab.arg_num("latency");
   o.antilag = lab.arg_num("antilag") != 0;
   o.deathmatch = static_cast<int>(lab.arg_num("deathmatch"));
+  // A game's own map under Quake's own rules, as a server on its data plays it (the weapons stay in
+  // mode 3; the arena's rules take them away for a time).
+  if (!basedir.empty()) o.settings.emplace_back("localinfo rules q1");
   o.lead_lag = lab.arg_num("lead") != 0;
   {
     // A weapon drill: its name in the hit table, the mod's bit for it (qw_hits.hpp's order).
