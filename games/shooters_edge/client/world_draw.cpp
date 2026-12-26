@@ -514,8 +514,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   if (f.has_map) f.behind_sky.see(f.scene.map, sky_last && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
+  // A version 47 map's air ends in the very colour the map gives it, dark on a dark night: no light
+  // is added to it.
+  const bool own_air = f.has_map && f.scene.map.version == 47 && games_air(f, fx);
   light_air_fog(d, f, view,
-                !in_fog                                         ? FogLight::none
+                !in_fog || own_air                              ? FogLight::none
                 : o.living                                      ? FogLight::living
                 : lk == look::Look::modern && !games_air(f, fx) ? FogLight::eye
                                                                 : FogLight::none);

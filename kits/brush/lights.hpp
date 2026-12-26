@@ -175,4 +175,8 @@ inline constexpr double kPieceUnits = 128;
 Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_texture,
                               const Sun* sun);
 
+// Whether surface `s` is of a lamp's model a version 47 map set into itself (a pendant's shade, a
+// cage), lit by its corners. A lamp's light stands within it or by it.
+bool lamp_model_47(const Map& map, const Surface& s);
+
 }  // namespace ge::brush
