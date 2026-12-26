@@ -124,6 +124,8 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Open in the game"));
   CHECK(has(a.body, "7 watching · 30 s behind"));
   CHECK(has(a.body, "id=\"viewer-status\""));
+  // A viewer that stops says so on the page: its abort, an error, a promise nobody caught.
+  CHECK(has(a.body, "Module.onAbort=stopped") && has(a.body, "unhandledrejection"));
   // No WebGPU off a secure page: the line says so and names the page to open, before any fetch.
   CHECK(has(a.body, "if(!window.isSecureContext||!navigator.gpu)"));
   CHECK(a.body.find("isSecureContext") < a.body.find("fetch(\"/viewer/"));
@@ -158,7 +160,7 @@ TEST(the_watch_page_says_why_there_is_no_picture) {
   Site none;
   Answer a;
   CHECK(watch_answer(sample(true), spec(), "/watch/10.0.0.5:28000/2", 0, none, a));
-  CHECK(a.code == 200 && !has(a.body, "<canvas") && !has(a.body, "<script"));
+  CHECK(a.code == 200 && !has(a.body, "<canvas") && !has(a.body, "Module="));
   CHECK(has(a.body, "does not serve the game's viewer"));
   Site site;
   site.viewer_dir = viewer_dir(true).string();

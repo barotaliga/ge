@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "hub/api.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/radar.hpp"
@@ -39,6 +41,14 @@ const char* phase_word(gn::StatusPhase p) {
   }
   return "";
 }
+
+// A LINK INTO THE GAME (Join, Spectate, Open in the game; link.hpp) that opens nothing: a browser
+// says nothing when no program on the computer knows the link's scheme, so the button looks dead.
+// Every page with such links says what to do about it in its foot.
+constexpr std::string_view kLinkHelp =
+    "<p class=\"linkhelp\"><b>Join or Spectate does nothing?</b> They start the game on this "
+    "computer, which has to know these links first: install the game and run its command line once "
+    "with <code>link register</code>.</p>";
 
 std::string clock(int32_t seconds) {
   if (seconds < 0) return "";
@@ -83,8 +93,9 @@ std::string nav(const HubSpec& spec, const char* on) {
          "</nav></header>\n";
 }
 
-std::string foot() {
-  return "<footer>Read-only and public. The same data as JSON: <a href=\"/v1/servers\">/v1/servers"
+std::string foot(bool game_links) {
+  return (game_links ? std::string(kLinkHelp) : std::string()) +
+         "<footer>Read-only and public. The same data as JSON: <a href=\"/v1/servers\">/v1/servers"
          "</a>.</footer>\n</body></html>\n";
 }
 
@@ -153,6 +164,17 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s) {
   return h + "</table>";
 }
 
+// The ways onto a server, the same for a full one and an empty one: Join and Spectate open the
+// game on this computer (link.hpp), Play here plays in the page when a forwarder reaches it.
+std::string ways_in(const HubSpec& spec, const std::string& addr, bool page_forward) {
+  const std::string scheme = link_scheme(spec.id), at = html_escape(addr);
+  std::string h = "<a class=\"btn\" href=\"" + scheme + "://join/" + at +
+                  "\">Join</a><a class=\"btn\" href=\"" + scheme + "://spectate/" + at +
+                  "\">Spectate</a>";
+  if (page_forward) h += "<a class=\"btn play\" href=\"/join/" + at + "\">Play here</a>";
+  return h;
+}
+
 // `page_forward`: a forwarder takes a browser page to this server (Play here opens /join/...).
 // `stills`: the card's top is its picture (the map's still, the board in the game's charset) when
 // the game has a board's look, the HTML board left out.
@@ -202,12 +224,7 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
     h += "<p class=\"watchers\">" + std::to_string(c.spectators) + " spectating · " +
          std::to_string(c.viewers) + " watching</p>";
   }
-  const std::string scheme = link_scheme(spec.id);
-  h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme + "://join/" + html_escape(addr) +
-       "\">Join</a><a class=\"btn\" href=\"" + scheme + "://spectate/" + html_escape(addr) +
-       "\">Spectate</a>";
-  if (page_forward)
-    h += "<a class=\"btn play\" href=\"/join/" + html_escape(addr) + "\">Play here</a>";
+  h += "<p class=\"act\">" + ways_in(spec, addr, page_forward);
   for (const gn::StatusStream& st : s.streams) {
     h += "<a class=\"btn watch\" href=\"" + watch_path(st.node, st.stream) + "\">Watch</a>";
     break;
@@ -241,7 +258,10 @@ Answer html(int code, std::string body, int max_age_s) {
   return a;
 }
 
-std::string html_escape(std::string_view s) {
+// Every name a page writes comes through here, so this is where it becomes UTF-8 (`plain_text`): a
+// classic server's bytes as they are would each show as a broken character.
+std::string html_escape(std::string_view raw) {
+  const std::string s = plain_text(raw);
   std::string out;
   out.reserve(s.size());
   for (char c : s) {
@@ -310,13 +330,14 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
     h += "<h3>Empty servers</h3><ul class=\"empty\">";
     for (const auto& r : empty) {
       const gn::Status& s = r.second->status;
+      const std::string addr = gn::to_string(r.second->address);
       h += "<li><b>" + html_escape(s.name) + "</b> " + html_escape(s.mode) + " · " +
-           html_escape(s.map) + " · <code>" + html_escape(gn::to_string(r.second->address)) +
-           "</code></li>";
+           html_escape(s.map) + " · <code>" + html_escape(addr) + "</code><p class=\"act\">" +
+           ways_in(spec, addr, poller_page_forward(p, r.second->address) != nullptr) + "</p></li>";
     }
     h += "</ul>";
   }
-  return h + "</main>" + foot();
+  return h + "</main>" + foot(true);
 }
 
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us) {
@@ -490,7 +511,7 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     if (page.page < page.pages) h += "<a href=\"" + with_page(page.page + 1) + "\">older</a>";
     h += "</p>";
   }
-  return h + "</main>" + foot();
+  return h + "</main>" + foot(true);
 }
 
 Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,

@@ -13,7 +13,8 @@
 // THE NOTICE (`map_gate`): for the maps a pack lacks, the game is asked in turn; a map on its way
 // makes the page wait ("Fetching the map <map> from <source>: <k> kB so far") and refresh each
 // second; a map that came makes the caller build the pack again; one that failed, or a game with
-// no source, leaves the page as it was with a line saying the hub does not have the map.
+// no source, leaves the page as it was with a line saying the hub does not have the map and why. A
+// record that does not say which game it is of is asked of every game the hub plays, in order.
 //
 // Only a map's own name reaches the game: letters, digits, '_', '-', '+' and '.', no folder.
 //
