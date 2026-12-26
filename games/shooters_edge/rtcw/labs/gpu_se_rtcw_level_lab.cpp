@@ -922,7 +922,7 @@ void run(gl::Lab& lab) {
       std::vector<gl::Picture> frames;
       const size_t from = level.scenes.size() - std::min(film, level.scenes.size());
       for (size_t n = 0; n < level.scenes.size(); ++n) {
-        cl::RtcwScene moment = held > 0 ? as_seen(level.scenes[n]) : level.scenes[n];
+        cl::RtcwScene moment = as_seen(level.scenes[n]);
         draw(again, eye, moment);
         for (int half = 0; n >= from && half < 2; ++half) {
           if (half > 0) moment.time_ms += kStepMs / 2, draw(again, eye, moment);
