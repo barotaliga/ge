@@ -838,6 +838,10 @@ against the same originals.
 | Quake II `demo2`, 480x270 | software | 1712 | 243% | 788 |
 | Quake II `demo2`, 480x270 | GL | 1996 | 783% | 842 |
 
+Quake II `demo2` at 480x270 in the software look, both games timed again side by side that evening
+(four runs each): 1730 fps against the original's 894, 193%, no frame over 1.7 ms. Ours drew
+offscreen and the original filled a hidden window, so that pair is not quite like for like.
+
 The container's numbers, and the Mac's before the classic look's frame was cut:
 
 | Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / best original on the Mac |
@@ -1656,7 +1660,13 @@ most in Quake II's palette, so a colour is found in 3 reads and its cell's list,
 as before. Two million colours named the same index as the whole search. `bsp.liquids` on the
 software adapter, `se-client --spans=6` at 640x360 beside a build, two rounds each: that pool 137
 and 137 to 35 and 34 ms; waste1, with little slime in the view, 3.4 and 3.8 to 5.2 and 4.3 ms.
-Eleven classic pictures of five maps are the same to the byte.
+Eleven classic pictures of five maps are the same to the byte. On the M3 Max, 2560x1440, the display
+off, two runs of each build, no pixel different:
+
+| Eye, yaw 90 | GPU span | `bsp.liquids` |
+| --- | --- | --- |
+| `319,680,-236` | 7.63 to 4.12 ms | 4.81 to 1.30 ms |
+| `319,680,-296`, under water | 8.24 to 4.27 ms | 5.43 to 1.48 ms |
 
 ## A large map's first frame
 
