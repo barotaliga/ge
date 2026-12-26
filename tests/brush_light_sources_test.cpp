@@ -362,3 +362,29 @@ TEST(under_a_sky_that_lights_no_lamp_stands_in_for_it) {
   CHECK(!shut.dome.has_value());
   CHECK(shut.light.lights.size() == living_lamps(m, albedo, room_glows()).light.lights.size());
 }
+
+// A version 47 map whose sky names a sun keeps it under a sky of ours; a version 46 map's goes, and
+// so does a version 47 map's sky with none.
+TEST(a_version_47_maps_sun_stays_under_our_sky) {
+  Map m = room();
+  m.family = Family::v46;
+  const std::vector<std::array<float, 3>> albedo(m.textures.size(), {0.5f, 0.5f, 0.5f});
+  ge::bake::SkyDome dome;
+  for (auto& piece : dome.light) piece = {1, 1, 1};
+  const auto suns = [&](int version, bool set) {
+    m.version = version;
+    MaterialLights lights;
+    lights.by_texture.resize(m.textures.size());
+    lights.by_texture[2].sky = true;
+    lights.by_texture[2].strength = 50;
+    lights.sun = {set, {1, 0.8f, 0.5f}, set ? 100.f : 0.f, 45, 30};
+    const LivingInput in = living_lamps(m, albedo, room_glows(), &lights, dome);
+    size_t n = 0;
+    for (const ge::bake::Light& l : in.light.lights) n += l.kind == ge::bake::LightKind::sun;
+    CHECK(in.dome.has_value() == (n == 0));
+    return n;
+  };
+  CHECK(suns(46, true) == 0);
+  CHECK(suns(47, true) == 1);
+  CHECK(suns(47, false) == 0);
+}

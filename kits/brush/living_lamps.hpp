@@ -11,7 +11,8 @@
 //
 // UNDER A SKY OF OURS the whole drawn sky is one lamp (LivingInput::dome), so none of what stood in
 // for it is there: the lights hung under a sky's face, but those with a light style of their own (a
-// storm's flashes), and a 46 map's sun.
+// storm's flashes), and a 46 map's sun. A version 47 map whose sky names a sun keeps it and its
+// sky's own light, whatever sky is seen: its rooms and yards are painted to that hour.
 //
 // A tile of the field names its few strongest lamps, so what one lamp can stand for is one lamp:
 // faces of one texture facing one way are joined where they lie close together (`lit_panels`), a

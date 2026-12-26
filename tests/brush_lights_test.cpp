@@ -313,6 +313,63 @@ TEST(a_46_map_is_lit_by_its_entities_its_lit_faces_its_sky_and_its_sun) {
 
 namespace {
 
+// What `l` gives a face turned to it `units` off, in lightmap bytes.
+double bytes_at(const ge::bake::Light& l, double units) {
+  const double d = units * kUnitM;
+  return 128 * l.colour[1] / (d * d + l.core * l.core);
+}
+
+}  // namespace
+
+// A version 47 map's lights: straight unless bit 1 is set, `fade`, the cone of either kind, and the
+// ones that light no wall left out.
+TEST(a_version_47_maps_lights_are_read_by_its_own_rules) {
+  Map m;
+  m.family = Family::v46;
+  m.version = 47;
+  const auto put = [&m](std::vector<std::pair<std::string, std::string>> more,
+                        const char* kind = "light") {
+    std::vector<std::pair<std::string, std::string>> pairs = {
+        {"classname", kind}, {"origin", "0 0 0"}, {"_color", "1 1 1"}};
+    pairs.insert(pairs.end(), more.begin(), more.end());
+    m.entities.push_back(entity(pairs));
+  };
+  put({{"light", "250"}});
+  put({{"light", "20"}, {"spawnflags", "1"}});
+  put({{"light", "80"}, {"fade", "0,25"}});
+  put({{"light", "300"}, {"target", "floor"}, {"radius", "48"}});
+  put({{"light", "250"}}, "lightJunior");
+  put({{"light", "250"}, {"spawnflags", "8"}});                       // takes light away
+  put({{"light", "250"}, {"spawnflags", "4"}, {"target", "floor"}});  // so does a cone
+  m.entities.push_back(
+      entity({{"classname", "target_position"}, {"targetname", "floor"}, {"origin", "0 0 -64"}}));
+  const Map46Lights out = map46_bake_lights(m, {}, nullptr);
+  const std::vector<LightEntity> read = light_entities(m);
+  CHECK(out.entities == 4 && out.lights.size() == 4 && read.size() == 4);
+  if (out.lights.size() != 4 || read.size() != 4) return;
+  // Straight: half of what it starts with (0.9375 of its value) half way to its end.
+  CHECK(std::fabs(bytes_at(out.lights[0], 117.1875) - 117.1875) < 0.1);
+  CHECK(std::fabs(read[0].reach - 234.375 * kUnitM) < 1e-6);
+  // By the square: value x 7500 / distance^2.
+  CHECK(std::fabs(bytes_at(out.lights[1], 128) - 20 * 7500 / 16384.0) < 0.2);
+  // `fade` a quarter: from 75 to nothing at 300 units, a decimal comma read as a point.
+  CHECK(std::fabs(bytes_at(out.lights[2], 150) - 37.5) < 0.1);
+  CHECK(std::fabs(read[2].reach - 300 * kUnitM) < 1e-6);
+  // Aimed: 64 units wide at the target 64 off, both readings the same.
+  CHECK(out.lights[3].kind == ge::bake::LightKind::spot && read[3].spot);
+  CHECK(std::fabs(out.lights[3].cone_cos[1] - std::sqrt(0.5)) < 1e-9);
+  CHECK(read[3].cone_cos[1] == out.lights[3].cone_cos[1]);
+  // The same light by either road.
+  for (size_t i : {size_t{0}, size_t{2}, size_t{3}})
+    CHECK(std::fabs(bytes_at(ge::brush::bake_light_of(read[i]), 100) -
+                    bytes_at(out.lights[i], 100)) < 0.1);
+  // As version 46 the first is by the square, and all seven are lights.
+  m.version = 46;
+  CHECK(map46_bake_lights(m, {}, nullptr).entities == 7);
+}
+
+namespace {
+
 // A version 38 ceiling at z 256 with three lamp squares facing down (two side by side, one far
 // off), a lamp in the sky and a lamp on the water: only the ceiling's are panels.
 Map lamp_38() {

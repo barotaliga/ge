@@ -63,7 +63,8 @@ struct LightEntity {
   bool large = false;  // a large flame: a brazier's on the floor (a flame too)
   bool globe = false;  // a globe: a lamp the game draws as a glowing sprite at it
   int style = 0;       // the entity's light style number
-  // The light a metre off over a straight fall-off's of the same value (1 for a straight one).
+  // The light a metre off over a straight fall-off's of the same value (1 for a straight one, but
+  // a version 47 map's that `fade` stretches: 1 / fade^2).
   double gain = 1;
   // m: where a falling light is matched, and its near limit; 0 for a straight one.
   double match_m = 0, near_m = 0;
@@ -146,6 +147,13 @@ std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, doub
 //   (`sky`: three quarters of its strength under an open sky).
 // - **Its sky's sun** (`Sun`, the sky material's): the colour scaled to unit length times its
 //   intensity, from the yaw `degrees` (0 east, 90 north) and the `elevation` (90 overhead).
+// A VERSION 47 MAP'S ENTITIES are read by rules of their own, here and in light_entities: the
+// `spawnflags` bit 1 is turned round (set: by the distance's square; clear: straight, the common
+// kind); `fade` is how many times as fast a straight one falls, so it ends at its reach / fade; one
+// aimed at a `target` is a cone whichever way it falls; a `lightJunior` lights figures and no wall,
+// and one that takes light away (bit 4 of a cone's, 8 of any other's) has no lamp: both left out.
+// Not kept: a straight light there lights a face alike however it is turned (unless bit 2 or an
+// `angle` says otherwise), where a bake's light weakens on a face aslant.
 struct SurfaceLight {
   double strength = 0;           // 0: the texture's faces light nothing
   double subdivide = 0;          // map units; 0: the compile's own (faces whole)
@@ -166,5 +174,9 @@ inline constexpr double kPieceUnits = 128;
 // entry (missing rows light nothing); `sun` is the sky's, or null.
 Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_texture,
                               const Sun* sun);
+
+// Whether surface `s` is of a lamp's model a version 47 map set into itself (a pendant's shade, a
+// cage), lit by its corners. A lamp's light stands within it or by it.
+bool lamp_model_47(const Map& map, const Surface& s);
 
 }  // namespace ge::brush

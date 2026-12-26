@@ -425,6 +425,26 @@ report: the RunReport (finish, time, gates, crashes, digest) + the control tape
   `ge diverge` at exactly that step, naming the fields that differ (the skier's yaw rate first).
   The protocol carries only what a player could know, so an agent's playtest is a player's run.
 
+## Level labs: a bot through a whole level, with saves
+
+A lab that plays a game's levels to their end is built on `engine/play/level_run.hpp`, never on a
+loop of its own. The game hands in a `LevelGame` (one fixed beat with its bot, how things stand, its
+state kept and set back) and gets the rest: saves in quiet moments, the way back after a death or
+from a goal that is never done, a run begun part of the way in, and a reason for every run that does
+not end. A state holds the level, the players and the bot; what the bot has learnt of the ground may
+stay out of it.
+
+- **Rows are kept, not digests**: `level_row` writes one line a level and skill, and `hold_level`
+  says whether a new run is the same, moved but still gets through, or broken. The lab fails on
+  broken; the change that moves a run keeps the new row.
+- **The tables are shared** (`level_report.hpp`): runs, goals, where the bot died, what can be
+  reached and what shuts off the rest. A game's lab adds only what is its own.
+- **Writing a plan**: print `reach_table` from the start; the nearest thing with a way is most
+  often the next goal, and `barriers` names the doors that shut off the most.
+
+`labs level-run` shows it on a small level drawn in letters (`engine/play/sample_level.hpp`), which
+is also the shortest `LevelGame` to copy.
+
 ## The labs
 
 A lab is listed in one place: its `LabSpec`, beside its subject (id, kind, owner, subject, skill

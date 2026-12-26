@@ -208,3 +208,71 @@ TEST(no_torch_is_hung_by_a_flame_the_map_shows) {
   quad(m, uint32_t(m.textures.size() - 1), SurfaceKind::planar, r, n);
   CHECK(fit_lamps(&m, glows(), Fitting::torch).empty());
 }
+
+// 47: its lights read by that version's rules, and one with a `corona` by it is seen already.
+TEST(a_version_47_maps_lamps_go_by_what_its_lights_give) {
+  const auto lit = [](const char* value, const char* fade, const char* corona) {
+    Map m = room(200);
+    m.family = Family::v46;
+    m.version = 47;
+    light(m, "0 0 150", value);
+    m.entities.back().pairs.emplace_back("fade", fade);
+    if (*corona != 0) {
+      Entity e;
+      e.pairs = {{"classname", "corona"}, {"origin", corona}};
+      m.entities.push_back(e);
+    }
+    return fit_lamps(&m, glows()).size();
+  };
+  CHECK(lit("250", "1", "") == 1);
+  CHECK(lit("100", "1", "") == 0);     // ends before it reaches a room
+  CHECK(lit("100", "0.25", "") == 1);  // goes four times as far
+  CHECK(lit("250", "1", "20 0 150") == 0);
+  CHECK(lit("250", "1", "100 0 40") == 1);
+}
+
+// 47: nothing is bolted to a crate, a window or a wall behind a banner.
+TEST(a_version_47_maps_props_take_no_lamp) {
+  const auto lit = [](const char* wall, bool banner) {
+    Map m = room(400);
+    m.family = Family::v46;
+    m.version = 47;
+    m.textures[kWall].name = wall;
+    if (banner) {
+      m.textures.push_back({});
+      m.textures.back().name = "textures/props/flag_l_m01";
+      m.textures.back().clear = true;
+      const float c[4][3] = {{312, -120, 0}, {312, 120, 0}, {312, 120, 300}, {312, -120, 300}};
+      const float n[3] = {-1, 0, 0};
+      quad(m, 3, SurfaceKind::planar, c, n);
+      m.models[0].surface_count = uint32_t(m.surfaces.size());
+    }
+    light(m, "260 0 60", "250");
+    return fit_lamps(&m, std::vector<TextureGlow>(m.textures.size())).size();
+  };
+  CHECK(lit("textures/stone/wall", false) == 1);
+  CHECK(lit("textures/props/box_m01", false) == 0);
+  CHECK(lit("textures/lights_off/window_m02", false) == 0);
+  CHECK(lit("textures/stone/wall", true) == 0);
+}
+
+// 47: a light within 110 units of a lamp the map shows is that lamp's.
+TEST(a_version_47_maps_own_lamps_need_no_other) {
+  const auto lit = [](const char* name, SurfaceKind kind, float x) {
+    Map m = room(200);
+    m.family = Family::v46;
+    m.version = 47;
+    m.textures.push_back({});
+    m.textures.back().name = name;
+    const float c[4][3] = {{x, -8, 180}, {x + 16, -8, 180}, {x + 16, 8, 180}, {x, 8, 180}};
+    const float n[3] = {0, 0, -1};
+    quad(m, 3, kind, c, n);
+    m.models[0].surface_count = uint32_t(m.surfaces.size());
+    light(m, "0 0 150", "250");
+    return fit_lamps(&m, std::vector<TextureGlow>(m.textures.size())).size();
+  };
+  CHECK(lit("models/mapobjects/light/pendant2", SurfaceKind::mesh, 90) == 0);
+  CHECK(lit("textures/lights/mlight_10k", SurfaceKind::planar, 90) == 0);
+  CHECK(lit("models/mapobjects/light/pendant2", SurfaceKind::mesh, 200) == 1);
+  CHECK(lit("models/mapobjects/tree/pine", SurfaceKind::mesh, 90) == 1);
+}

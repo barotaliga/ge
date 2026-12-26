@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -24,11 +25,19 @@ namespace {
 // Whether most of a 46 map is built of a castle's textures: its sets are named for what they are.
 bool of_stone(const br::Map& map) {
   constexpr std::string_view kStone[] = {"gothic", "stone", "castle", "church", "medieval"};
+  // A version 47 map's castles name their walls by the place; the snow round one is no wall.
+  constexpr std::string_view kStone47[] = {"crypt", "cathedr", "graveyard", "chat"};
+  constexpr std::string_view kGround47[] = {"snow", "terrain"};
+  const auto any_of = [](std::span<const std::string_view> words, std::string_view name) {
+    return std::ranges::any_of(words,
+                               [name](std::string_view w) { return name.find(w) != name.npos; });
+  };
   double stone = 0, all = 0;
   for (const br::Surface& s : map.surfaces) {
     if (s.kind != br::SurfaceKind::planar || s.texture >= map.textures.size()) continue;
     const br::Texture& t = map.textures[s.texture];
     if (t.sky || t.liquid != br::Liquid::none) continue;
+    if (map.version == 47 && any_of(kGround47, t.name)) continue;
     double area = 0;
     for (uint32_t i = 0; i + 3 <= s.count; i += 3) {
       const float* a = map.vertices[map.indices[s.first + i]].pos;
@@ -40,9 +49,7 @@ bool of_stone(const br::Map& map) {
                          u[0] * v[1] - u[1] * v[0]);
     }
     all += area;
-    if (std::any_of(std::begin(kStone), std::end(kStone),
-                    [&t](std::string_view word) { return t.name.find(word) != std::string::npos; }))
-      stone += area;
+    if (any_of(kStone, t.name) || (map.version == 47 && any_of(kStone47, t.name))) stone += area;
   }
   return stone > all / 2;
 }
