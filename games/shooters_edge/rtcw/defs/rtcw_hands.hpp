@@ -36,6 +36,7 @@
 // ge:test tests/rtcw_hands_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
@@ -124,6 +125,10 @@ void rtcw_aim_spread_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
 inline void rtcw_hands_step(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
                             const RtcwMoveRules& rules, const RtcwBodyAnim& anim, int32_t msec,
                             int32_t water_level) {
+  // The Time Accel: what the hands wait for comes in half the time; a lit fuse burns as ever.
+  if (ps.stats[kRtcwStatTech] == kRtcwTechAccel)
+    for (int32_t* waits : {&ps.weapon_time, &ps.weapon_delay})
+      if (*waits > 0) *waits = std::max(*waits - msec, 1);
   if (rules.release == RtcwRelease::kMulti)
     rtcw_hands_step_mp(ps, keep, m, rules, anim, msec, water_level);
   else

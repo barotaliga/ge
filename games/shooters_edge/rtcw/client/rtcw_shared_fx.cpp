@@ -14,11 +14,18 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
+#include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+
+#if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_hook.hpp"
+#endif
 
 namespace shooters_edge::client {
 
@@ -265,6 +272,28 @@ void tell_shots(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   fx.game_shots = std::move(counts);
 }
 
+// Each hook's cable from its owner's hand, told anew each frame; none this near.
+void tell_hooks(const RtcwScene& scene, DemoFx& fx) {
+#if SE_BUILT_Q2
+  for (const RtcwSceneHook& hook : scene.hooks) {
+    const auto who = std::ranges::find(scene.figures, hook.owner, &RtcwSceneFigure::entity);
+    if (who == scene.figures.end()) continue;
+    const auto view = ge::shooter::angle_vectors({who->angles[0], who->angles[1], who->angles[2]});
+    const ge::classic::ShotAxes<ge::shooter::Vec3f> axes{view.forward, view.right, view.up};
+    Effect cable;
+    cable.kind = EffectKind::named_trail;
+    cable.name = kHookCable;
+    cable.entity = hook.owner + 1;
+    cable.at = ge::shooter::Vec3f{who->origin[0], who->origin[1], who->origin[2]} +
+               gc::q2_hook_cable_from(axes, 1, gc::kRtcwViewStand);
+    cable.end = {hook.at[0], hook.at[1], hook.at[2]};
+    if (ge::shooter::length(cable.end - cable.at) >= gc::kQ2HookNear) fx.effects.push_back(cable);
+  }
+#else
+  (void)scene, (void)fx;
+#endif
+}
+
 }  // namespace
 
 void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
@@ -281,6 +310,7 @@ void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   rtcw_tell_worn_arcs(scene, fx);
   rtcw_tell_guest_arcs(scene, fx);
   tell_shots(scene, from, fx);
+  tell_hooks(scene, fx);
 }
 
 void rtcw_effects_frame(const DemoState& s, DemoFx& fx) {
