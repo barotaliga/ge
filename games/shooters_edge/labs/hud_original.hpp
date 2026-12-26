@@ -12,8 +12,8 @@
 //   held.finish();  // the table, worst first
 //
 // ge:summary HUD labs' original: a folder of the original's moments read, ours scored beside each
-// ge:keywords lab hud original hud_moments HudHeld status-bar compare-original
-// ge:keywords original_hud.sh side-by-side bare-frame se-hud se-q2-hud se-q3-hud
+// ge:keywords lab hud original hud_moments status-bar compare-original
+// ge:keywords original-hud side-by-side bare-frame se-hud se-q2-hud se-q3-hud
 // ge:skill classic-compare labs ui
 #pragma once
 

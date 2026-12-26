@@ -4,7 +4,7 @@
 // and once where it should be.
 //
 // ge:summary The HUD score: how far ours is from the original's over the pixels either drew
-// ge:keywords hud_fit HudFit hud-pixels within-4 within-16 mean apart bare-frame picture-score
+// ge:keywords hud_fit hud-pixels within-4 within-16 mean apart bare-frame picture-score
 // ge:keywords compare-original status-bar
 // ge:skill classic-compare labs
 // ge:test tests/shooters_edge_hud_fit_test.cpp

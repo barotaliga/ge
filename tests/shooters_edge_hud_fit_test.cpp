@@ -3,7 +3,7 @@
 // is off.
 //
 // ge:summary Test of the HUD score: only the HUD's own pixels count, a missing piece shows
-// ge:keywords test hud_fit HudFit within-4 bare-frame original
+// ge:keywords test hud_fit within-4 bare-frame original
 // ge:skill classic-compare testing
 #include "check.hpp"
 #include "lab/raster.hpp"
@@ -38,6 +38,6 @@ TEST(a_piece_left_out_shows_and_a_small_level_does_not) {
   CHECK(fit.top == 2);
   CHECK(fit.right == 35);
   CHECK(fit.bottom == 12);
-  CHECK(int(apart.rgba[(5 * 40 + 32) * 4]) == 230);  // red where it is missing
-  CHECK(int(apart.rgba[(22 * 40 + 6) * 4]) == 0);    // black where they agree
+  CHECK(int(apart.rgba[size_t(5 * 40 + 32) * 4]) == 230);  // red where it is missing
+  CHECK(int(apart.rgba[size_t(22 * 40 + 6) * 4]) == 0);    // black where they agree
 }

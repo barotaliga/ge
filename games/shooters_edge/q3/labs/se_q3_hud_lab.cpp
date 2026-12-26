@@ -30,6 +30,7 @@
 // ge:keywords enhanced-cache connecting-screen cr_items remix worn-icons
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <span>
@@ -571,7 +572,7 @@ void hold_to_original(gl::Lab& lab) {
   art.materials = &materials.book;
   cl::labs::HudHeld held(lab, "Quake III Arena");
   for (const cl::labs::HudMoment& m : cl::labs::hud_moments(lab, lab.arg("original"))) {
-    const int now = static_cast<int>(m.number("time") * 1000 + 0.5), then = now - kStagedAgo;
+    const int now = static_cast<int>(std::lround(m.number("time") * 1000)), then = now - kStagedAgo;
     cl::Q3PlayerState ps{};
     ps.stats[cl::kQ3StatHealth] = 125, ps.stats[cl::kQ3StatWeapons] = 6;
     ps.weapon = cl::kQ3Machinegun;

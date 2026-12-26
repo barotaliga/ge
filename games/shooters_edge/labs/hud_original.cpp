@@ -1,11 +1,12 @@
 // The original's HUD moments read, and ours scored beside them (hud_original.hpp).
 //
 // ge:summary HUD labs' original: the moments' files read, ours pictured beside each and tabled
-// ge:keywords lab hud original hud_moments HudHeld apart strip refdef png flat-json
+// ge:keywords lab hud original hud_moments apart strip refdef png flat-json
 // ge:skill classic-compare labs ui
 #include "shooters_edge/labs/hud_original.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -50,27 +51,26 @@ std::string HudMoment::text(std::string_view key) const {
 }
 
 std::vector<HudMoment> hud_moments(lab::Lab& lab, const std::string& folder) {
-  static constexpr const char* kAgain =
-      "next: take the original's pictures with games/shooters_edge/labs/original_hud.sh";
   std::vector<fs::path> files;
   std::error_code ec;
   for (const fs::directory_entry& e : fs::directory_iterator(folder, ec))
     if (e.path().extension() == ".json") files.push_back(e.path());
   std::sort(files.begin(), files.end());
-  if (files.empty()) lab.fail("no moment of the original in " + folder, kAgain);
+  if (files.empty())
+    lab.fail("no moment of the original in " + folder, "next: run original_hud.sh");
   std::vector<HudMoment> out;
   for (const fs::path& file : files) {
     HudMoment m;
     m.name = file.stem().string();
     std::string error;
     if (!core::read_flat(slurp(file), m.state, error, true)) {
-      lab.fail(file.string() + " is not a state: " + error, kAgain);
+      lab.fail(file.string() + " is not a state: " + error, "next: run original_hud.sh");
       continue;
     }
     const auto beside = [&](const std::string& end) { return file.parent_path() / (m.name + end); };
     std::optional<lab::Picture> frame = picture_at(beside(".png"));
     if (!frame) {
-      lab.fail(beside(".png").string() + " is not a picture", kAgain);
+      lab.fail(beside(".png").string() + " is not a picture", "next: run original_hud.sh");
       continue;
     }
     m.original = std::move(*frame);
@@ -102,7 +102,7 @@ void tint_drawn(const HudMoment& m, const double rgba[4], lab::Picture& ours) {
     const bool view = i / 4 < size_t(m.strip) * size_t(m.original.width);
     if (view && px[0] == under[0] && px[1] == under[1] && px[2] == under[2]) continue;
     for (int c = 0; c < 3; ++c)
-      px[c] = static_cast<uint8_t>(px[c] + (rgba[c] * 255 - px[c]) * rgba[3] + 0.5);
+      px[c] = static_cast<uint8_t>(std::lround(px[c] + (rgba[c] * 255 - px[c]) * rgba[3]));
   }
 }
 
