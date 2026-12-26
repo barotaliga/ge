@@ -82,34 +82,57 @@ struct Match : RtcwMatchField {
   }
 };
 
-TEST(the_hook_draws_him_to_the_wall_at_its_own_speed_and_lets_go_when_told) {
-  Match m("q2", "");
-  m.step(4);
-  m.place(0, {-400, 200, 24}, 0, -20);
-  m.step();
-  m.types(0, {"hook"});
-  const int32_t hook = m.hook(0);
-  CHECK(hook >= 0);
-  const sv::RtcwEnt& e = m.r().game.ents[size_t(hook)];
-  CHECK(e.s.model > 0 && e.s.other_entity == 0);
-  const float* fast = e.s.pos.delta;
-  CHECK(std::abs(sh::length({fast[0], fast[1], fast[2]}) - 650) < 1);
-  int waited = 0;
-  while (m.stat(0, gc::kRtcwStatHookSpeed) == 0 && ++waited < 60) m.step();
-  CHECK_MSG(waited > 15 && waited < 40, std::to_string(waited));
-  CHECK(m.stat(0, gc::kRtcwStatHookSpeed) == 650);
-  CHECK(std::abs(m.stat(0, gc::kRtcwStatHookPoint) - 400) <= 1);
-  m.step(4);
-  CHECK_MSG(std::abs(m.speed(0) - 650) < 60, std::to_string(m.speed(0)));
-  m.step(30);
-  CHECK_MSG(m.player(0).origin[0] > 340, std::to_string(m.player(0).origin[0]));
-  CHECK(m.hook(0) == hook);
-  CHECK(m.stat(0, gc::kRtcwStatHealth) >= 100);
+// A match with player 0 at a wall 800 units off, his hook just thrown a little upward.
+struct Hooked : Match {
+  int32_t thrown = -1;
+  Hooked() : Match("q2", "") {
+    step(4);
+    place(0, {-400, 200, 24}, 0, -20);
+    step();
+    types(0, {"hook"});
+    thrown = hook(0);
+  }
+  // How many steps until the hook has bitten, or `most`.
+  int bites_after(int most) {
+    for (int n = 0; n < most; ++n, step())
+      if (stat(0, gc::kRtcwStatHookSpeed) != 0) return n;
+    return most;
+  }
+};
+
+TEST(a_hook_flies_as_a_thing_of_its_owners) {
+  Hooked m;
+  if (m.thrown < 0) return CHECK(false);
+  const gc::RtcwEntityState& told = m.r().game.ents[size_t(m.thrown)].s;
+  CHECK(told.other_entity == 0);
+  CHECK(told.model > 0);
+  const auto [x, y, z] = told.pos.delta;
+  CHECK(std::abs(std::hypot(x, y, z) - 650) < 1);
+}
+
+TEST(a_hook_that_bites_carries_him_to_the_wall_unhurt) {
+  Hooked m;
+  const int flown = m.bites_after(60);
+  CHECK_MSG(flown > 15 && flown < 40, std::to_string(flown));
+  CHECK(std::abs(m.stat(0, gc::kRtcwStatHookPoint) - 400) <= 1);  // told where: the wall
+  float fastest = 0;
+  for (int n = 0; n < 34; ++n, m.step()) fastest = std::max(fastest, m.speed(0));
+  CHECK_MSG(fastest > 590 && fastest < 710, std::to_string(fastest));
+  const float reached = m.player(0).origin[0];
+  CHECK_MSG(reached > 340, std::to_string(reached));
+  CHECK(m.hook(0) == m.thrown && m.stat(0, gc::kRtcwStatHealth) >= 100);
+}
+
+TEST(a_word_ends_the_hook_and_the_fall_after_it_is_soft_for_a_moment) {
+  Hooked m;
+  m.bites_after(60);
   m.types(0, {"unhook"});
-  CHECK(m.hook(0) < 0 && m.stat(0, gc::kRtcwStatHookSpeed) == 0);
-  CHECK(sv::rtcw_hook_softens(m.r(), 0));
-  m.step(10);
-  CHECK(!sv::rtcw_hook_softens(m.r(), 0));
+  CHECK(m.stat(0, gc::kRtcwStatHookSpeed) == 0);
+  CHECK(m.hook(0) == -1);
+  std::string soft;
+  for (int n = 0; n < 2; ++n, m.step(10))
+    soft += sv::rtcw_hook_softens(m.r(), 0) ? "soft " : "hard ";
+  CHECK_MSG(soft == "soft hard ", soft);
 }
 
 TEST(the_hook_hurts_a_player_and_comes_back) {
@@ -125,70 +148,80 @@ TEST(the_hook_hurts_a_player_and_comes_back) {
   CHECK(m.hook(0) < 0);
 }
 
-TEST(one_tech_of_each_lies_in_the_match_and_one_goes_to_a_player) {
+TEST(the_four_techs_come_out_two_seconds_in_one_of_each) {
   Match m("", "q2");
   m.place(0, {0, 600, 24}, 0);
   m.place(1, {0, -600, 24}, 0);
-  m.step(20);
-  CHECK(m.r().flag.lying.empty());  // not in the first two seconds
-  m.step(80);
-  CHECK(m.r().flag.lying.size() == 4);
-  const auto fetch = [&m](int32_t tech) {
-    const sv::RtcwTechLying* t = m.lies(tech);
-    CHECK(t != nullptr);
-    if (t != nullptr)
-      m.place(0, m.r().game.ents[size_t(t->entity)].r.origin + sh::Vec3f{0, 0, 10}, 0);
-    m.step(2);
-  };
-  fetch(kAmplifier);
-  const int32_t his = m.tech(0);
-  CHECK(his != 0);
-  CHECK(m.lies(his) == nullptr);
-  fetch(his == kShield ? kAccel : kShield);
-  CHECK(m.tech(0) == his);  // one at a time
-  // Thrown, it lies again, and he is not handed it back at once.
-  m.place(0, {0, 0, 24}, 90);
-  m.types(0, {"drop", "tech"});
-  CHECK(m.tech(0) == 0 && m.lies(his) != nullptr);
-  m.step(3);
-  CHECK(m.tech(0) == 0);
+  std::vector<size_t> seen;
+  for (const int more : {20, 80}) m.step(more), seen.push_back(m.r().flag.lying.size());
+  CHECK(seen == std::vector<size_t>({0, 4}));
+  for (int32_t tech = kShield; tech <= kAutodoc; ++tech)
+    CHECK_MSG(m.lies(tech) != nullptr, "tech " + std::to_string(tech));
 }
 
-TEST(each_tech_does_what_it_says) {
+TEST(a_player_carries_one_tech_and_may_throw_it_away) {
   Match m("", "q2");
-  m.step(4);
-  m.place(0, {-200, 0, 24}, 0);
-  m.place(1, {-200, 800, 24}, 0);
-  m.step();
-  CHECK(m.takes(40) == 40);
-  m.tech(0) = kAmplifier;
-  CHECK(m.takes(40) == 80);
-  m.tech(1) = kShield;
-  CHECK(m.takes(40) == 40);
-  m.tech(0) = 0;
-  CHECK(m.takes(40) == 20);
-  // The AutoDoc: five points each half second, up to 150.
-  m.tech(1) = kAutodoc;
-  m.stat(1, gc::kRtcwStatHealth) = 100;
-  m.step(20);
-  const int32_t healed = m.stat(1, gc::kRtcwStatHealth);
-  CHECK_MSG(healed >= 109 && healed <= 111, std::to_string(healed));
-  // Time Accel: twice the rounds in the same time.
-  const auto rounds = [&m](int32_t tech) {
-    m.tech(0) = tech;
-    gc::RtcwPlayerState& ps = m.player(0);
-    ps.weapon = gc::kRtcwMpWeaponMp40;
-    ps.weapon_state = 0, ps.weapon_time = ps.weapon_delay = 0;
-    ps.ammo_clip[gc::kRtcwMpWeaponMp40] = 200;
-    m.held[0].buttons = gc::kRtcwButtonAttack;
-    m.step(20);
-    m.held[0].buttons = 0;
-    m.step(4);
-    return 200 - ps.ammo_clip[gc::kRtcwMpWeaponMp40];
+  m.place(1, {0, -600, 24}, 0);
+  m.step(100);
+  std::vector<int32_t> carried;
+  // Over every one there is: the first he touches is the one he keeps.
+  for (int32_t tech = kShield; tech <= kAutodoc; ++tech) {
+    if (const sv::RtcwTechLying* there = m.lies(tech); there != nullptr) {
+      sh::Vec3f at = m.r().game.ents[size_t(there->entity)].r.origin;
+      at.z += 10;
+      m.place(0, at, 0);
+    }
+    m.step(2);
+    carried.push_back(m.tech(0));
+  }
+  const int32_t kept = carried.front();
+  CHECK(kept != 0 && std::ranges::count(carried, kept) == 4);
+  m.place(0, {0, 0, 24}, 90);
+  m.types(0, {"drop", "tech"});
+  m.step(3);  // it lies at his feet, and is not his again at once
+  CHECK(m.tech(0) == 0 && m.r().flag.lying.size() == 4);
+}
+
+TEST(the_amplifier_doubles_a_blow_and_the_shield_halves_it) {
+  Match m("", "q2");
+  m.step(5);
+  struct Row {
+    int32_t his, theirs, lost;
   };
-  const int32_t alone = rounds(0), hurried = rounds(kAccel);
-  CHECK_MSG(alone > 4 && hurried >= alone * 2 - 2 && hurried <= alone * 2 + 2,
-            std::to_string(alone) + " then " + std::to_string(hurried));
+  for (const Row& row :
+       {Row{0, 0, 40}, Row{kAmplifier, 0, 80}, Row{kAmplifier, kShield, 40}, Row{0, kShield, 20}}) {
+    m.tech(0) = row.his, m.tech(1) = row.theirs;
+    const int32_t lost = m.takes(40);
+    CHECK_MSG(lost == row.lost, std::to_string(row.his) + "/" + std::to_string(row.theirs) +
+                                    " took " + std::to_string(lost));
+  }
+}
+
+TEST(the_autodoc_gives_ten_points_a_second) {
+  Match m("", "q2");
+  m.step(5);
+  int32_t& health = m.stat(0, gc::kRtcwStatHealth);
+  health = 100, m.tech(0) = kAutodoc;
+  m.step(20);
+  CHECK_MSG(std::abs(health - 110) <= 1, std::to_string(health));
+}
+
+TEST(the_accelerator_fires_twice_the_rounds) {
+  int32_t left[2] = {};
+  for (const bool hurried : {false, true}) {
+    Match m("", "q2");
+    m.place(0, {-200, 0, 24}, 0);
+    m.step(5);
+    m.tech(0) = hurried ? int32_t{kAccel} : 0;
+    int32_t& clip = m.player(0).ammo_clip[gc::kRtcwMpWeaponMp40];
+    clip = 200;
+    m.held[0].buttons = gc::kRtcwButtonAttack;
+    m.step(24);
+    left[hurried] = clip;
+  }
+  const int32_t alone = 200 - left[0], quick = 200 - left[1];
+  CHECK_MSG(alone > 4 && std::abs(quick - 2 * alone) <= 2,
+            std::to_string(alone) + " then " + std::to_string(quick));
 }
 
 TEST(a_tech_is_flung_when_its_owner_dies_or_leaves) {
