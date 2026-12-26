@@ -453,8 +453,9 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
         if (b.more.w > 0.0) {
           source += fire_dyed(hot, dye, heat);
         } else {
-          source += fire_shown(hot * kFireSalts, in.white * kFireWhites * heat * heat *
-                                                     (0.6 + 3.0 * shine * shine));
+          // The flash is white all through; a flame's cool lanes are dark.
+          let whites = mix(heat * heat, 1.0, 0.6 * shine * shine) * (0.6 + 3.0 * shine * shine);
+          source += fire_shown(hot * kFireSalts, in.white * kFireWhites * whites);
         }
       }
       // The light between this read and the last, as half of each: a step's worth of flame, not a
