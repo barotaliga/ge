@@ -160,4 +160,11 @@ inline BrinkHand brink_hand(const Fighter& f, int flags, sh::Vec3f at) {
 // lost). Whether it changed the keys.
 bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd);
 
+// THE WEAPON (fighter_weapon.cpp): the best loaded at `range`, asked for by its number, at most
+// one in `kImpulseGap_s` (`now`: at once); a blast weapon only while `blast_ok` (a companion's foe
+// far enough from every player, companion.hpp).
+inline constexpr double kImpulseGap_s = 0.5;
+void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* why,
+                   bool blast_ok = true, bool now = false);
+
 }  // namespace ge::shooterbots::fighter_parts

@@ -60,9 +60,11 @@ constexpr double kHotSpot_s = 60;    // two danger spots this lately near an ite
 constexpr double kMegaHealBonus = 10;   // the mega's worth to a healer over the health it gives
 constexpr double kBaseHeal = 1.4;       // health in the team's base is worth this more to a healer
 constexpr double kLauncherWorth = 240;  // the launcher lacked: worth a long run
-constexpr double kLobWorth = 80;        // (`lobtake`) the lob lacked, the launcher carried
-constexpr float kRocketsLow = 25;       // a launcher with fewer rockets than this wants more
-constexpr float kRocketsStock = 50;     // rockets stocked with no launcher yet, up to this
+// The beam lacked, in a small match: worth as much as the launcher, there or about to come back.
+constexpr double kBeamWorth = 240, kBeamComing = 120;
+constexpr double kLobWorth = 80;           // (`lobtake`) the lob lacked, the launcher carried
+constexpr float kRocketsLow = 25;          // a launcher with fewer rockets than this wants more
+constexpr float kRocketsStock = 50;        // rockets stocked with no launcher yet, up to this
 constexpr double kRocketsStockWorth = 15;  // and worth this from none
 constexpr float kOnTheWayRise = 40;        // a short goal's floor within this of the player's
 constexpr float kArmed = 1.35f;            // arms over a second shotgun's or a light gun's
@@ -207,6 +209,16 @@ double arming_share(const ItemSpot& it, const Stats& st, double v) {
   return 0;
 }
 
+// The beam (one that lands as it is fired) not carried, in a small match. People have it for 65 to
+// 73 % of a duel on a map with one.
+bool beam_lacked(const Fighter& f, const Stats& st, const ItemSpot& it) {
+  if (it.kind != ItemKind::weapon || f.arsenal->beam == 0 || it.weapon != f.arsenal->beam ||
+      (st.items & it.weapon) != 0 || !small_match(f))
+    return false;
+  const BotWeapon* w = weapon_row(*f.arsenal, it.weapon);
+  return w != nullptr && w->shot_speed <= 0;
+}
+
 }  // namespace
 
 bool gun_had(const Fighter& f, const Stats& st, int32_t i) {
@@ -284,6 +296,7 @@ int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Sta
     if (heal && it.kind == ItemKind::mega) v = std::fmax(0.f, 100 - st.health) + kMegaHealBonus;
     if (v <= 0) return 0.0;
     if (arming) v = arming_share(it, st, v);
+    if (!heal && beam_lacked(f, st, it)) v = std::fmax(v, it.present ? kBeamWorth : kBeamComing);
     // The team's base (the map plan's) is where a hurt player falls back to.
     if (heal && f.plan && f.plan->base >= 0 && plan_area_of(*f.plan, it.node) == f.plan->base)
       v *= kBaseHeal;
