@@ -22,11 +22,12 @@ Labs: `se-rtcw-deaths`, `se-rtcw-level`, `se-rtcw-world`
   one by its colours, and a grey night came out blood red so. Assault's row turns its sky's last glow to where
   the game has it, between the hills (`SkyRow::light_yaw`).
 
-- **The living light and fog (M129, M138): measured, and left off by default.** Fourteen maps drawn with
-  `r_living 1` and 0. Indoors (crypt1, xlabs, end) the living light is deeper. Outdoors our sky as the map's
-  lamp burns the picture out (`living_look`'s `sky` of 46; 5 comes near the painted light), a few lamps glare
-  (village1's far gate, forest's gatepost), and even at 5 the maps lose the coloured sun and moon light and
-  the long shadows they were painted with. So these maps keep their painted light unless `r_living 1`.
+- **The living light (M129): on by default, the owner's choice (2026-12-26).** It was first measured and left
+  off: outdoors our sky as the map's lamp burned the picture out, a few lamps glared, and the maps lost
+  their coloured sun. The shared light has since been put right for these maps, and thirty-three places in
+  eight maps were drawn again beside the original. What is left: village1's shaded snow is grey where the
+  paint is blue. The cost in software at quality 9: a frame of escape2 117 to 177 ms, of forest 103 to 133 ms
+  (`se-rtcw-world --frames`), and a map's first play works the light out in the background.
 
 - **Burning and rising bodies.** The flames go with the falling body. A medic's patient and a zombie get up
   out of the body where it lies (`rtcw/client/rtcw_getting_up`): turned and moved as one piece into their
@@ -36,6 +37,4 @@ Labs: `se-rtcw-deaths`, `se-rtcw-level`, `se-rtcw-world`
 
 **Left to shared code**
 
-- One lamp a map that the living light learns far too bright (village1's gate, forest's gatepost), in
-  `engine/relight`.
 - The shared muzzle flame's dark star in daylight (`engine/render/muzzle.hpp`).

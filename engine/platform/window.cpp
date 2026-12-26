@@ -13,6 +13,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "platform/devices_sdl.hpp"
+#include "platform/pointer_hide.hpp"
 #include "platform/raw_mouse.hpp"
 #include "platform/x11_errors.hpp"
 
@@ -44,11 +45,72 @@ struct FolderPick {
   std::string path, error;
 };
 
+// What was asked of the pointer, and whether we hold it hidden outright (pointer_hide.hpp).
+struct PointerHold {
+  bool unwanted = false;
+  bool hidden = false;
+};
+
 struct Window::Impl {
   SDL_Window* window = nullptr;
   SDL_MetalView metal_view = nullptr;
   FolderPick pick;
+  PointerHold pointer;
 };
+
+namespace {
+
+#if defined(__APPLE__)
+id shared_app() {
+  using SharedApp = id (*)(id, SEL);
+  return reinterpret_cast<SharedApp>(objc_msgSend)(
+      reinterpret_cast<id>(objc_getClass("NSApplication")), sel_registerName("sharedApplication"));
+}
+
+// NSCursor's `hide` and `unhide`, which count: each hide is paid back by one unhide.
+void tell_cursor(const char* what) {
+  using Tell = void (*)(id, SEL);
+  reinterpret_cast<Tell>(objc_msgSend)(reinterpret_cast<id>(objc_getClass("NSCursor")),
+                                       sel_registerName(what));
+}
+
+bool app_active() {
+  using IsActive = BOOL (*)(id, SEL);
+  const id app = shared_app();
+  return app != nullptr &&
+         reinterpret_cast<IsActive>(objc_msgSend)(app, sel_registerName("isActive")) != 0;
+}
+
+// Over the window's own area, asked of the system: the pointer may never have moved since the
+// window opened under it. The title bar is outside.
+bool pointer_over(SDL_Window* window) {
+  float x = 0, y = 0;
+  int left = 0, top = 0, width = 0, height = 0;
+  SDL_GetGlobalMouseState(&x, &y);
+  if (!SDL_GetWindowPosition(window, &left, &top) || !SDL_GetWindowSize(window, &width, &height))
+    return false;
+  const float in_x = x - static_cast<float>(left), in_y = y - static_cast<float>(top);
+  return in_x >= 0 && in_y >= 0 && in_x < static_cast<float>(width) &&
+         in_y < static_cast<float>(height);
+}
+
+void keep_pointer_hidden(SDL_Window* window, PointerHold& hold, bool shaken) {
+  if (!hold.unwanted && !hold.hidden) return;
+  const PointerFacts now{
+      .unwanted = hold.unwanted,
+      .in_front = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 && app_active(),
+      .over = pointer_over(window),
+      .relative = SDL_GetWindowRelativeMouseMode(window),
+      .shaken = shaken};
+  const PointerStep step = follow_pointer(hold.hidden, now);
+  if (step == PointerStep::give_back || step == PointerStep::hide_anew) tell_cursor("unhide");
+  if (step == PointerStep::hide || step == PointerStep::hide_anew) tell_cursor("hide");
+}
+#else
+void keep_pointer_hidden(SDL_Window*, PointerHold&, bool) {}  // SDL_HideCursor holds elsewhere
+#endif
+
+}  // namespace
 
 int run_app(int argc, char** argv, int (*body)(int argc, char** argv)) {
   return SDL_RunApp(argc, argv, body, nullptr);
@@ -63,6 +125,8 @@ bool display_available() {
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 Window::~Window() {
+  impl_->pointer.unwanted = false;
+  if (impl_->window) keep_pointer_hidden(impl_->window, impl_->pointer, false);
   if (impl_->metal_view) SDL_Metal_DestroyView(impl_->metal_view);
   if (impl_->window) SDL_DestroyWindow(impl_->window);
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -105,11 +169,8 @@ std::unique_ptr<Window> open_window(const WindowDesc& desc) {
   // back): the app is made the active one first.
 #if defined(__APPLE__)
   if (!desc.hidden) {
-    using SharedApp = id (*)(id, SEL);
     using Activate = void (*)(id, SEL, BOOL);
-    const id app = reinterpret_cast<SharedApp>(objc_msgSend)(
-        reinterpret_cast<id>(objc_getClass("NSApplication")),
-        sel_registerName("sharedApplication"));
+    const id app = shared_app();
     if (app != nullptr)
       reinterpret_cast<Activate>(objc_msgSend)(app, sel_registerName("activateIgnoringOtherApps:"),
                                                YES);
@@ -153,7 +214,8 @@ void Window::pixel_size(int& width, int& height) const {
 
 namespace {
 
-void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* queue) {
+// Whether what came may have brought a hidden pointer back (pointer_hide.hpp).
+bool pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* queue) {
   in.pressed.fill(false);
   in.quit = in.focus_lost = in.focus_gained = in.resized = false;
   if (devices) {
@@ -161,6 +223,7 @@ void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
     devices_raw_begin(*devices, relative_mouse(window));
     SDL_UpdateJoysticks();
   }
+  bool shaken = false;
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
     if (devices) devices_event(*devices, e, *queue);
@@ -200,9 +263,18 @@ void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
         break;
       case SDL_EVENT_WINDOW_FOCUS_GAINED:
         in.focus_gained = true;
+        shaken = true;
         break;
       case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         in.resized = true;
+        shaken = true;
+        break;
+      case SDL_EVENT_WINDOW_SHOWN:
+      case SDL_EVENT_WINDOW_RESTORED:
+      case SDL_EVENT_WINDOW_MOUSE_ENTER:
+      case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+      case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+        shaken = true;
         break;
       default:
         break;
@@ -211,15 +283,20 @@ void pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
   if (devices) devices_end(*devices, *queue);
   window.pixel_size(in.width_px, in.height_px);
   if (queue) queue->read_ns = SDL_GetTicksNS();  // the events' clock, for their ages
+  return shaken;
 }
 
 }  // namespace
 
-void poll_input(Window& window, InputSnapshot& in) { pump(window, in, nullptr, nullptr); }
+void poll_input(Window& window, InputSnapshot& in) {
+  const bool shaken = pump(window, in, nullptr, nullptr);
+  keep_pointer_hidden(window.impl_->window, window.impl_->pointer, shaken);
+}
 
 void poll_input(Window& window, InputSnapshot& in, Devices& devices, input::Queue& queue) {
   GE_ZONE("input");
-  pump(window, in, &devices, &queue);
+  const bool shaken = pump(window, in, &devices, &queue);
+  keep_pointer_hidden(window.impl_->window, window.impl_->pointer, shaken);
 }
 
 void set_relative_mouse(Window& window, bool on, bool raw) {
@@ -247,7 +324,10 @@ bool relative_mouse(const Window& window) {
 bool set_pointer_shown(Window& window, bool shown) {
   if (window.impl_ == nullptr || window.impl_->window == nullptr) return false;
   // The pointer's visibility is one setting for the whole program in SDL; a game has one window.
-  return shown ? SDL_ShowCursor() : SDL_HideCursor();
+  window.impl_->pointer.unwanted = !shown;
+  const bool done = shown ? SDL_ShowCursor() : SDL_HideCursor();
+  keep_pointer_hidden(window.impl_->window, window.impl_->pointer, false);
+  return done;
 }
 
 bool pointer_shown(const Window& window) {

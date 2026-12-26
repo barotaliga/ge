@@ -377,8 +377,8 @@ TEST(a_config_s_unbindall_keeps_the_console_key_in_the_console) {
 }
 
 // A pack's default.cfg that moves on the arrows (A looks up, the right button sidesteps) leaves
-// the window's move keys, its number keys and its lookspring as they were, and F12 takes a
-// screenshot; its other keys and its mouse speed stand.
+// the window's move keys, its number keys, its lookspring and always run as they were, and F12
+// takes a screenshot; its other keys and its mouse speed stand.
 TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
@@ -389,7 +389,7 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   const std::string defaults =
       "unbindall\nbind a +lookup\nbind mouse2 +strafe\nbind up +forward\nbind 7 \"use Rocket "
       "Launcher\"\nset sensitivity 3\n"
-      "set lookspring 1\n";
+      "set lookspring 1\nset cl_run\t\t\t0\n";
   CHECK_MSG(
       ge::vfs::write_pak({{"default.cfg", {defaults.begin(), defaults.end()}}}, &pack, &error),
       error);
@@ -412,8 +412,19 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   // F12 takes a screenshot in every game, over the pack's unbindall.
   CHECK(con.binds().get(ge::console::BindMode::game, "f12") == "screenshot");
   CHECK(!c.lookspring);  // the window's own default kept over the pack's lookspring 1
+  CHECK(c.run);          // and always run over its cl_run 0
   const std::string saved = con.save_text({.binds = false});
   CHECK_MSG(saved.find("lookspring") == std::string::npos, saved);  // and not the player's choice
+  CHECK_MSG(saved.find("cl_run") == std::string::npos, saved);
+  // A player who chose to walk walks again at the next start.
+  con.execute("cl_run 0\n");
+  write(cl::settings_dir(root.string(), base) / "config.cfg", con.save_text({.binds = false}));
+  ge::console::Console again;
+  ge::shooter::Controls walks;
+  ge::shooter::add_control_cvars(again, walks);
+  again.set_search_path(cl::config_dirs(root.string(), base, two));
+  (void)cl::start_configs(again, root.string(), base, two, {});
+  CHECK(!walks.run);
   // Its mouse speed is a classic config's number: 3 times 0.022 degrees a count.
   CHECK(std::fabs(ge::shooter::yaw_per_count(c) - 0.066) < 1e-9);
   ge::input::InputState in;

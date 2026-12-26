@@ -194,6 +194,12 @@ const gs::ServerGame& rtcw_server_game() {
   return game;
 }
 
+server::RtcwGameRules& rtcw_server_rules(void* game) {
+  const Chosen& c = of(game);
+  return c.plays == &rtcw_match_game() ? rtcw_match_serve(c.game).rules
+                                       : rtcw_campaign_serve(c.game).rules;
+}
+
 bool rtcw_is_match(const gs::ServerConfig& config) {
   if (config.map.starts_with("mp_") || is_other_games(config)) return true;
   const auto type = config.rules.find("g_gametype");

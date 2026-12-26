@@ -10,9 +10,11 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "core/prng.hpp"
+#include "render/blackbody.hpp"
 #include "render/impact.hpp"
 #include "shooters_edge/app/weapon_fx_internal.hpp"
 
@@ -621,20 +623,37 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
   }
 }
 
+// A blast's light at its middle in its first moment, its strongest channel's.
+constexpr double kBlastLevel = 5.6;
+
 bool blast_light(const gr::Blast& b, double now_s, Light* out) {
   const gr::Fireball f = gr::fireball_at(b, now_s);
   if (!f.alive) return false;
-  const gr::Flash flash = gr::flash_at(b, now_s);
-  // The flash's share of its first moment, and a glow that falls away after it (the embers and
-  // the hot smoke), gone by kExplosionLight.
+  // The fire's colour as it is seen: the heart's heat, or the blast's own colour where it has one.
+  // The ball stays yellow to its end, so its light does too: told by the whole ball's mean heat it
+  // was a deep red from the first frame, which no wall that is not red shows.
+  const gr::BlastLook& look = gr::look_of(b);
+  std::array<double, 3> hue{};
+  for (size_t i = 0; i < 3; ++i) hue[i] = static_cast<double>(look.fire_rgb[i]);
+  double top = std::max({hue[0], hue[1], hue[2]});
+  if (top <= 0) {
+    const gr::HeatLight heat = gr::heat_light(f.core_k);
+    for (size_t i = 0; i < 3; ++i) hue[i] = static_cast<double>(heat.rgb[i]);
+    top = std::max({hue[0], hue[1], hue[2]});
+  }
+  // Brightest at once, down with its fire and faster than it (the fire cools as it burns out); then
+  // a glow that falls away after it (the embers and the hot smoke), gone by kExplosionLight.
   const double age = now_s - b.born_s;
   const double tail = age < kExplosionLight ? 1 - age / kExplosionLight : 0;
-  const double k = std::max(f.fire, 0.35 * tail);
+  const double left = look.fire > 0 ? f.fire / look.fire : 0;
+  const double k = std::max(f.fire * left, 0.35 * tail);
   if (k <= 0.01) return false;
   for (int i = 0; i < 3; ++i) out->pos[i] = f.centre[i];
-  out->radius = gr::look_of(b).light_range_m * b.scale * (0.6 + 0.4 * k);
-  const double level = 2.6 * k;
-  for (int i = 0; i < 3; ++i) out->colour[i] = level * flash.colour[i];
+  out->radius = look.light_range_m * b.scale * (0.6 + 0.4 * k);
+  // A moment's light is told as the display shows it, a weak channel nearer the strong one than it
+  // is as light (figures_living.cpp's `as_light` takes it back).
+  for (size_t i = 0; i < 3; ++i)
+    out->colour[i] = kBlastLevel * k * std::sqrt(std::max(hue[i], 0.0) / top);
   out->group = kLightExplosion;
   out->casts = true;  // a blast round a corner lights only what it sees (the high shadow stop)
   return true;

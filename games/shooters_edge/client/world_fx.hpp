@@ -112,6 +112,7 @@
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/signs.hpp"
 #include "shooters_edge/client/thrown_fire.hpp"
+#include "shooters_edge/client/view_jolt.hpp"
 #include "shooters_edge/client/warps.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/xray.hpp"
@@ -380,6 +381,9 @@ struct FxState {
   // The rounds that drew blood and the explosions of the last kBlowKeepS (fallen_blows.hpp): what
   // pushes a dead body.
   std::vector<BodyBlow> blows;
+  // The player's view, shaken by the blasts taken (view_jolt.hpp), set by the caller each frame;
+  // null: a view that is nobody's eyes.
+  ViewJolt* jolt = nullptr;
   std::vector<SlugLine> slugs;  // the slug guns' lines of the last kSlugSameS: their blows beams'
   // A map of brushes' tracer for the dead bodies' limbs (Quake II's family) and the rounds sent
   // as lines (Effect::line), built for the map it names on the first frame there.
@@ -1213,6 +1217,8 @@ enum class FxStage : uint8_t {
 struct BlastSays {
   bool no_specks = false, no_ball = false, known = false;
   effects::BlastOf of = effects::BlastOf::common;
+  // What it was where `known` is false: how hard it is felt (view_jolt.hpp), not how it is drawn.
+  effects::BlastOf felt = effects::BlastOf::common;
 };
 
 // What a game says of the lights and the blasts' clock this frame (FxModule's `lights_say`): how
@@ -1454,9 +1460,9 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
 
 // THE MOMENT'S LIGHTS AS A FRAME DRAWS THEM: `lights` as they are, or copied into `keep` and
 // changed there: in the modern look (`modern`) a gun's flash (effects::kLightMuzzle) boosted by
-// effects::kMuzzleBoost, so a shot lights the room it is fired in; with the light's colour off
-// (`coloured` false: r_colored_lights, look.hpp's `lights_coloured`) every one a grey of its
-// brightest channel.
+// effects::kMuzzleBoost and an explosion (effects::kLightExplosion) by effects::kExplosionBoost, so
+// each lights the room it goes off in; with the light's colour off (`coloured` false:
+// r_colored_lights, look.hpp's `lights_coloured`) every one a grey of its brightest channel.
 std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
                                              bool coloured, std::vector<effects::Light>& keep);
 

@@ -61,15 +61,16 @@ constexpr float kShortU = 8;
 constexpr float kStruckU = 96;  // how near a blast its missile flew a frame ago
 
 bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& dir, float back,
-                     double normal[3], double* off_m) {
+                     double normal[3], double* off_m, bool* behind) {
   const sh::Vec3f from = {at.x - dir.x * back, at.y - dir.y * back, at.z - dir.z * back};
   uint32_t texture = 0;
   sh::Vec3f n{}, on{};
   ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
   float light[3], st[2];
   // A rocket goes off up to 13 units short of the face it met: looked for a step on as well.
-  if (!face_hit(m.bsp.map, from, at, &texture, &n, &sc, light, st, &on) &&
-      !face_hit(m.bsp.map, from, sh::mad(at, kShortU, dir), &texture, &n, &sc, light, st, &on))
+  if (!face_hit(m.bsp.map, from, at, &texture, &n, &sc, light, st, &on, behind) &&
+      !face_hit(m.bsp.map, from, sh::mad(at, kShortU, dir), &texture, &n, &sc, light, st, &on,
+                behind))
     return false;
   engine_dir(n, normal);
   *off_m =
@@ -79,15 +80,19 @@ bool brush_face_near(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& d
 
 bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], double* off_m) {
   if (m.bsp.world.models.empty()) {  // brushes: the nearest face a few units off along an axis
-    bool found = false;
+    // A curved wall is met from its back as well, by the line that comes out of it: a face met from
+    // the front goes before every one met from behind, or a blast would stand inside the wall.
+    bool found = false, found_behind = false;
     for (int axis = 0; axis < 3; ++axis)
       for (const float sign : {-1.0f, 1.0f}) {
         const sh::Vec3f dir = {axis == 0 ? sign : 0.0f, axis == 1 ? sign : 0.0f,
                                axis == 2 ? sign : 0.0f};
         double n[3], off = 0;
-        if (!brush_face_near(m, at, dir, kNearSurfaceU, n, &off) || (found && off >= *off_m))
-          continue;
+        bool behind = false;
+        if (!brush_face_near(m, at, dir, kNearSurfaceU, n, &off, &behind)) continue;
+        if (found && (behind != found_behind ? behind : off >= *off_m)) continue;
         found = true;
+        found_behind = behind;
         *off_m = off;
         std::copy(n, n + 3, normal);
       }
@@ -546,6 +551,20 @@ void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const Blast
   if (says.no_ball || wet) s.blasts.resize(first);  // and no ball of fire
 }
 
+// How hard a blast of kind `of` is felt by the eyes near it (v_jolt).
+BlastFeel blast_feel(fx::BlastOf of) {
+  switch (of) {
+    case fx::BlastOf::plasma:
+      return BlastFeel::none;
+    case fx::BlastOf::big:
+    case fx::BlastOf::huge:
+    case fx::BlastOf::great_plasma:
+      return BlastFeel::great;
+    default:
+      return BlastFeel::common;
+  }
+}
+
 // The explosions: a burst once, then a light while it fades.
 void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
   if (l.explosions.size() < s.explosions_seen) {  // a new map
@@ -575,18 +594,24 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const uint8_t said =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     const bool worn = l.game_fx->shots_enhanced_only && (said & kWornBlast) != 0;
-    if (l.game_fx->shots_enhanced_only && !worn && !s.on.explosions) continue;  // its own blasts
     const ge::camera::Vec3 at = engine_point(l.explosions[s.explosions_seen]);
-    double p[3];
-    put(at, p);
     // The game's word on it by its kind: its specks or its ball left out, what it burns as.
     const uint8_t code = worn ? said & ~kWornBlast : said;
     const FxModule& own = l.game_fx->shots_enhanced_only && !worn ? *l.game_fx : *l.arms_fx;
+    BlastSays says;
+    own.blast_says(s, l, code, says);
+    if (s.jolt != nullptr) {
+      std::optional<BlastFeel> feel;
+      if (s.explosions_seen < l.explosion_told.size())
+        feel = l.explosion_told[s.explosions_seen].feel;
+      blast_on(*s.jolt, at, feel ? *feel : blast_feel(says.known ? says.of : says.felt));
+    }
+    if (l.game_fx->shots_enhanced_only && !worn && !s.on.explosions) continue;  // its own blasts
+    double p[3];
+    put(at, p);
     s.blows.push_back(blast_blow(p, t));  // what pushes a dead body (v_ragdoll)
     if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     out.portals.blasts.push_back({p[0], p[1], p[2]});
-    BlastSays says;
-    own.blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {

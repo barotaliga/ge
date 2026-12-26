@@ -43,11 +43,14 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.body = own_body_build("q1");
   d.breath_rows = true;  // v_breath: the head breathing, harder after running (camera/breath.hpp)
   d.breath = 1;
+  d.jolt_rows = true;  // v_jolt: blasts, blows and hard landings felt (view_jolt.hpp)
+  d.jolt = 1;
   ge::camera::add_camera_cvars(c, out, d);
-  // The classic look has neither: classic mode (vid_classic 1) holds both off, in every mode
+  // The classic look has none of them: classic mode (vid_classic 1) holds them off, in every mode
   // (local, joined, demos, TV), wherever this console's view is drawn.
   ge::classic::classic_mode("v_body", "0");    // your own body in your eyes (camera/own_body.hpp)
   ge::classic::classic_mode("v_breath", "0");  // the breathing head (camera/breath.hpp)
+  ge::classic::classic_mode("v_jolt", "0");    // the jolt (camera/jolt.hpp)
   if (ge::console::Cvar* lens = c.find("fov")) lens->related = "r_viewmodel_fov +zoom";
   c.bind({.name = "v_viewheight",
           .fallback = "0",
@@ -209,6 +212,9 @@ void apply_view_cvars(const ge::camera::CameraCvars& c, ViewState& v) {
   v.gun_kick = c.gunkick;
   v.motion = c.motion;  // v_motion: the share of the motion you did not command, in every mode
   v.breath = c.breath;  // v_breath
+  v.jolt.scale = c.jolt * c.motion;                    // v_jolt
+  v.jolt.blows = c.kickpitch != 0 || c.kickroll != 0;  // the kick turned off: no blows either
+  set_view_jolt_strength(v.jolt.scale);
   auto period = [](double cycle) { return cycle > 0 ? kTau / cycle : 0.0; };
   v.row.idle_pitch_share = -c.idle_level[0];
   v.row.idle_yaw_share = -c.idle_level[1];
@@ -241,6 +247,10 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   std::erase_if(v.blasts, [&](const Blast& b) { return t - b.t > kBlastS; });
 
   const PlayerState me = player_state(l);
+  const sh::BrushModel* world =
+      l.map != nullptr && l.map->from_file && !l.map->bsp.world.models.empty()
+          ? &l.map->bsp.world.models[0]
+          : nullptr;
   // The rules' own view (Quake II's): the bob, the tilts and the kicks are theirs, so the rig
   // adds none; it eases a step up as Quake II's client does, 20 units at most over a tenth.
   ge::camera::FirstPersonRow row = v.row;
@@ -340,6 +350,7 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
       s.pos = {s.pos.x - (d.x - o.x), s.pos.y - (d.y - o.y), s.pos.z - (d.z - o.z)};
     }
   }
+  if (jolting(v.jolt)) row.kick_pitch = row.kick_roll = 0;  // v_jolt tips the head in its place
   // The blows since the last look, each tipping the view toward its source by its count.
   if (l.blows.size() < v.blows_seen) v.blows_seen = 0;  // a new map
   for (; v.blows_seen < l.blows.size(); v.blows_seen++) {
@@ -350,11 +361,16 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
     if (len > 0) dir = {dir.x / len, dir.y / len, dir.z / len};
     ge::camera::add_moment(s, ge::camera::Moment::hit,
                            std::max(kKickCountMin, 0.5 * b.armor + 0.5 * b.blood), dir);
+    if (blow_has_place(b.from, world))
+      blow_on(v.jolt, me.origin - b.from, b.armor + b.blood, s.look_yaw);
   }
   if (l.forced) ge::camera::add_moment(s, ge::camera::Moment::teleport, 0);
-  if (s.grounded && !v.was_grounded)
-    ge::camera::add_moment(s, ge::camera::Moment::landing,
-                           -static_cast<double>(v.fall_speed) * ge::brush::kUnitM);
+  knocks_on(v.jolt, l.knocks, s.look_yaw);
+  if (s.grounded && !v.was_grounded) {
+    const double fall_mps = -static_cast<double>(v.fall_speed) * ge::brush::kUnitM;
+    ge::camera::add_moment(s, ge::camera::Moment::landing, fall_mps);
+    ge::camera::jolt_landing(v.jolt.row, v.jolt.state, fall_mps);
+  }
   v.was_grounded = s.grounded;
   v.fall_speed = me.velocity.z;
   ge::render::FrameView view;
@@ -409,6 +425,10 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
                            d = engine_point({me.eye_nudge, me.eye_nudge, me.eye_nudge});
     v.pose.eye = {v.pose.eye.x + d.x - o.x, v.pose.eye.y + d.y - o.y, v.pose.eye.z + d.z - o.z};
   }
+  // What blasts, blows and hard landings do to the head (v_jolt), before the body and the held
+  // weapon are placed by it.
+  jolt_view(v.jolt, l.server != nullptr && me.entity > 0 && !me.dead && !intermission, l.forced, dt,
+            v.pose);
   // Your own body (v_body): the eye moved from the body's middle line onto its head, which bends
   // forward on the neck as it looks down; the figure drawn below the neck, facing the look.
   v.body_cut = {};
@@ -416,10 +436,6 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
     v.body_cut = place_own_body(v.body_build, v.pose);
   // The breathing head (v_breath): alive, its pace from how hard he has run, held under water.
   if (l.server != nullptr && me.entity > 0 && !me.dead && !intermission) {
-    const sh::BrushModel* world =
-        l.map != nullptr && l.map->from_file && !l.map->bsp.world.models.empty()
-            ? &l.map->bsp.world.models[0]
-            : nullptr;
     breathe(v.breathing, v.breath * v.motion, ge::core::hypot(me.velocity.x, me.velocity.y),
             me.on_ground, me.velocity.z, eye_under_liquid(world, me.origin + me.view_ofs), dt,
             v.pose);

@@ -63,6 +63,10 @@ struct StageHooks {
   std::string_view break_server = "";
   // A line said hangs no sign: the game shows one while a player types instead.
   bool sign_typed = false;
+  // Typed by the camera's player when he can be hurt, so he lives through a hit or two.
+  const char* armour = nullptr;
+  // s between two lines a player types: a server that drops the lines of one who types faster.
+  double word_gap = 0;
   // Asked of the camera's client as it joins: its recording keeps what only our own client draws
   // (null: the game's recordings keep everything).
   void (*keep_all)(shooters_edge::net::Remote& camera) = nullptr;

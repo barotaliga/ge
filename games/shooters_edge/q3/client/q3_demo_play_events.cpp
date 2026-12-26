@@ -6,6 +6,7 @@
 // ge:keywords q3 demo entity-event general-sound announcer warnings own-view
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
+#include "shooters_edge/client/view_jolt.hpp"
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
 #include "shooters_edge/q3/client/q3_heard.hpp"
 #include "shooters_edge/q3/server/q3_lent_wear.hpp"
@@ -114,9 +115,11 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
   if ((h.event == gc::kQ3EvItemPickup || h.event == gc::kQ3EvGlobalItemPickup) && h.parm > 0 &&
       p.picked.size() < kPickedKept)
     p.picked.push_back({h.parm, h.at, time});
-  if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0)
+  if (const float dip = gc::q3_fall_dip(h.event); h.own && dip != 0) {
     p.landed = time, p.land_dip = dip;  // the watched player's view dips
-  if (p.hosted) return;                 // the mod's client game starts its own
+    knock_landing(s.knocks, p.falling);
+  }
+  if (p.hosted) return;  // the mod's client game starts its own
   if (q3_play_switches().debug_events) s.prints.push_back({2, event_line(h.entity, h.event)});
   if (!q3_play_switches().footsteps &&
       (h.event == gc::kQ3EvFootstep || h.event == gc::kQ3EvFootstepMetal ||
@@ -398,7 +401,7 @@ gc::Q3ViewMotion motion_of(const Play& p, const gc::Q3PlayerState& me, ge::shoot
   in.crouched = (me.move_flags & gc::kQ3MfDucked) != 0;
   in.dead = me.stats[gc::kQ3StatHealth] <= 0;
   in.dead_yaw = float(me.stats[gc::kQ3StatDeadYaw]);
-  in.blow = p.blow;
+  if (!(view_jolt_strength() > 0)) in.blow = p.blow;  // v_jolt tips the head in its place
   in.now_ms = time;
   return gc::q3_view_motion(in, q3_view_feel());
 }
