@@ -225,6 +225,7 @@ void drive_back(RtcwGameRules& r, int32_t slot) {
 
 // `said`: the shot event's own word.
 void fire(RtcwGameRules& r, int32_t slot, int32_t said) {
+  rtcw_flag_fired(r, slot);
   if (rtcw_worn_fire(r, slot, said)) return;
   if (!r.game.single()) {
     rtcw_match_fire(r, slot);

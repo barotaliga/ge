@@ -134,9 +134,9 @@ bool leaf_opens(const RtcwGameRules& r, const RtcwDoorPart& door) {
 
 // Something else about a brush than its box that changes what it stops.
 int32_t state_of(const RtcwShared& box, WayZoneKind kind, bool zoned) {
-  int32_t state = zoned ? int32_t(kind) + 1 : 0;
-  for (int i = 0; i < 3; ++i) state = state * 1009 + int32_t(std::lround(box.angles[i] * 8));
-  return state;
+  uint32_t state = zoned ? uint32_t(kind) + 1 : 0;  // wraps
+  for (int i = 0; i < 3; ++i) state = state * 1009 + uint32_t(std::lround(box.angles[i] * 8));
+  return int32_t(state);
 }
 
 // Whether it swings over a place that hurts now and then: he waits for it and goes by, and no way
