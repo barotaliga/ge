@@ -115,11 +115,32 @@ TEST(touching_letters_part_at_the_thinnest_ink_and_pieces_join) {
 
 TEST(the_look_loads_through_the_menus_hooks_or_not_at_all) {
   CHECK(sm::q3_menu().look == &sm::q3_look());
-  CHECK(sm::q3_look().load(find) != nullptr);
-  CHECK(sm::q3_look().load(find_nothing) == nullptr);
+  CHECK(sm::q3_look().load(find, {}) != nullptr);
+  CHECK(sm::q3_look().load(find_nothing, {}) == nullptr);
   const auto art = sm::load_q3_menu_art(find);
   CHECK(art != nullptr && art->words.spells("SINGLE PLAYER") && art->glow.ready());
   CHECK(art->banner.spells("GAME OPTIONS") && !art->flames.ready() && art->logo.empty());
+}
+
+TEST(larger_copies_of_the_letters_stand_where_the_packs_own_do) {
+  // Every picture has a copy four times as large, of another colour, with no letter in it: the
+  // letters are cut from the pack's own.
+  const sm::PictureUpgrade copies = [](std::string_view, int w, int h, Image* out) {
+    *out = ge::ui::make_image(w * 4, h * 4, ge::ui::Color{0, 0, 1, 1});
+    return uint32_t{4};
+  };
+  const auto own = sm::load_q3_menu_art(find), large = sm::load_q3_menu_art(find, copies);
+  CHECK(own != nullptr && large != nullptr);
+  if (own == nullptr || large == nullptr) return;
+  CHECK(own->words.density == 1 && large->words.density == 4 && large->banner.density == 4);
+  CHECK(large->words.sheet.width == own->words.sheet.width * 4);
+  CHECK(large->words.width("SINGLE PLAYER") == own->words.width("SINGLE PLAYER"));
+  CHECK(large->words.cell('S')->x == own->words.cell('S')->x);
+  // The list pages' titles and letters are of one density, so they keep their size too.
+  CHECK(large->lists.density == own->lists.density * 4);
+  const Image *title = own->lists.find("list_servers"), *copy = large->lists.find("list_servers");
+  CHECK(title != nullptr && copy != nullptr);
+  if (title != nullptr && copy != nullptr) CHECK(copy->width == title->width * 4);
 }
 
 // The look worn by another game's menu (`cr_menu q3`): the pages keep their rows and their focus
@@ -353,7 +374,7 @@ TEST(the_list_pages_are_written_in_the_looks_small_letters) {
     return at != fixture.end() ? std::span<const uint8_t>(at->second) : std::span<const uint8_t>();
   };
   const sm::OwnLook& look = sm::q3_look();
-  const std::shared_ptr<const void> art = look.load(find);
+  const std::shared_ptr<const void> art = look.load(find, {});
   CHECK(art != nullptr && look.lists != nullptr);
   if (art == nullptr || look.lists == nullptr) return;
   const sm::ClassicArt* lists = look.lists(art.get());
@@ -744,7 +765,7 @@ TEST(the_games_own_pointer_is_drawn_centred_on_the_mouse_at_32_screen_px) {
   };
   const sm::OwnLook& look = sm::q3_look();
   CHECK(look.pointer != nullptr);
-  const std::shared_ptr<const void> art = look.load(finder);
+  const std::shared_ptr<const void> art = look.load(finder, {});
   CHECK(art != nullptr);
   if (art == nullptr || look.pointer == nullptr) return;
   // A 1280 x 960 window: the 640 x 480 screen twice over, the pointer 64 window px square.
@@ -761,6 +782,6 @@ TEST(the_games_own_pointer_is_drawn_centred_on_the_mouse_at_32_screen_px) {
   // while the look draws, so this is the menu's own call, not a lost pointer).
   DrawList none;
   none.begin(1280, 960);
-  look.pointer(look.load(find).get(), none, 600, 400, {1280, 960, 0, false, false});
+  look.pointer(look.load(find, {}).get(), none, 600, 400, {1280, 960, 0, false, false});
   CHECK(none.cmds().empty());
 }

@@ -48,4 +48,19 @@ gen3::OpenPicture picture_opener(const content::SearchPath& files, std::filesyst
   };
 }
 
+std::function<uint32_t(std::string_view name, int w, int h, ui::Image* out)> picture_upgrade(
+    std::filesystem::path cache) {
+  return [cache = std::move(cache)](std::string_view name, int w, int h, ui::Image* out) {
+    if (cache.empty() || w <= 0 || h <= 0) return uint32_t{0};
+    assets::Image big;
+    const uint32_t scale =
+        cached_picture(cache, name, static_cast<uint32_t>(w), static_cast<uint32_t>(h), &big);
+    if (scale == 0) return scale;
+    out->width = big.width;
+    out->height = big.height;
+    out->rgba = std::move(big.rgba);
+    return scale;
+  };
+}
+
 }  // namespace ge::classic

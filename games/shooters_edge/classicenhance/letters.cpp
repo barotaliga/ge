@@ -1,0 +1,496 @@
+// Following an ink's outline, cutting its steps, and filling it (letters.hpp).
+//
+// ge:summary The letter tracer: inks told apart, outlines followed and cut, filled and shaded
+// ge:keywords trace_glyph trace_glyph_sheet outline ring side step corner cut coverage shade ink
+// ge:skill classicenhance
+// ge:test tests/shooters_edge_classicenhance_letters_test.cpp
+#include "shooters_edge/classicenhance/letters.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <utility>
+#include <vector>
+
+namespace ge::classicenhance {
+
+namespace {
+
+constexpr int kSide = 16;        // glyphs across a sheet, and down it
+constexpr int kFine = 4;         // samples across a drawn pixel, and down it
+constexpr float kTip = 0.10f;    // how much of a corner's tip is taken off, in texels
+constexpr float kBend = 0.5f;    // how far along a side a slight turn starts to bend
+constexpr float kReach = 1.5f;   // how far a texel's shade spreads, in texels
+constexpr float kShadow = 0.6f;  // a shadow is darker than this share of its letter's darkest texel
+
+struct Point {
+  float x = 0, y = 0;
+};
+Point operator+(Point a, Point b) { return {a.x + b.x, a.y + b.y}; }
+Point operator-(Point a, Point b) { return {a.x - b.x, a.y - b.y}; }
+Point operator*(Point a, float k) { return {a.x * k, a.y * k}; }
+float length(Point a) { return std::sqrt(a.x * a.x + a.y * a.y); }
+
+// The texels of one ink in a glyph, with a margin of `kMargin` texels that say what lies past it.
+constexpr int kMargin = 2;
+struct Shape {
+  int w = 0, h = 0;  // the glyph's
+  std::vector<uint8_t> in;
+  Shape(int width, int height)
+      : w(width), h(height), in(size_t(width + 2 * kMargin) * size_t(height + 2 * kMargin)) {}
+  size_t at(int x, int y) const {
+    return size_t(y + kMargin) * size_t(w + 2 * kMargin) + size_t(x + kMargin);
+  }
+  bool has(int x, int y) const {
+    if (x < -kMargin || y < -kMargin || x >= w + kMargin || y >= h + kMargin) return false;
+    return in[at(x, y)] != 0;
+  }
+};
+
+// Whether a glyph goes on past each of its sides.
+struct Joins {
+  bool across = false, down = false;
+};
+
+void run_on(Shape& s, Joins joins) {
+  for (int y = -kMargin; y < s.h + kMargin; y++)
+    for (int x = -kMargin; x < s.w + kMargin; x++) {
+      const int cx = std::clamp(x, 0, s.w - 1), cy = std::clamp(y, 0, s.h - 1);
+      if (cx == x && cy == y) continue;
+      if ((cx != x && !joins.across) || (cy != y && !joins.down)) continue;
+      s.in[s.at(x, y)] = s.in[s.at(cx, cy)];
+    }
+}
+
+// A straight side of an outline: which way it goes (0 east, 1 south, 2 west, 3 north; the ink on
+// its right), and how many texels.
+struct Side {
+  int way = 0, length = 0;
+};
+struct Ring {
+  int x = 0, y = 0;  // where the first side starts
+  std::vector<Side> sides;
+};
+constexpr int kDx[4] = {1, 0, -1, 0}, kDy[4] = {0, 1, 0, -1};
+
+// Every outline of `s`. Two texels that touch by a corner alone are one stroke.
+std::vector<Ring> outlines(const Shape& s) {
+  const int x0 = -kMargin, y0 = -kMargin, across = s.w + 2 * kMargin + 1,
+            down = s.h + 2 * kMargin + 1;
+  // Whether a side one texel long leaves lattice point (x, y) that way.
+  const auto leaves = [&](int x, int y, int way) {
+    switch (way) {
+      case 0:
+        return s.has(x, y) && !s.has(x, y - 1);
+      case 1:
+        return s.has(x - 1, y) && !s.has(x, y);
+      case 2:
+        return s.has(x - 1, y - 1) && !s.has(x - 1, y);
+      default:
+        return s.has(x, y - 1) && !s.has(x - 1, y - 1);
+    }
+  };
+  std::vector<uint8_t> walked(size_t(across) * size_t(down) * 4);
+  const auto mark = [&](int x, int y, int way) -> uint8_t& {
+    return walked[(size_t(y - y0) * size_t(across) + size_t(x - x0)) * 4 + size_t(way)];
+  };
+  std::vector<Ring> rings;
+  for (int y = y0; y < y0 + down; y++)
+    for (int x = x0; x < x0 + across; x++)
+      for (int first = 0; first < 4; first++) {
+        // Started at a corner, so its first side is whole.
+        if (!leaves(x, y, first) || mark(x, y, first) != 0) continue;
+        if (leaves(x - kDx[first], y - kDy[first], first)) continue;
+        Ring ring{x, y, {}};
+        int px = x, py = y, way = first;
+        while (mark(px, py, way) == 0) {
+          mark(px, py, way) = 1;
+          if (ring.sides.empty() || ring.sides.back().way != way) ring.sides.push_back({way, 0});
+          ring.sides.back().length++;
+          px += kDx[way], py += kDy[way];
+          // Left first: across a corner two texels share, the stroke goes on.
+          for (const int turn : {3, 0, 1})
+            if (leaves(px, py, (way + turn) % 4)) {
+              way = (way + turn) % 4;
+              break;
+            }
+        }
+        rings.push_back(std::move(ring));
+      }
+  return rings;
+}
+
+// The outline with its steps cut and its slight turns bent.
+std::vector<Point> cut(const Ring& ring) {
+  const size_t n = ring.sides.size();
+  const auto side = [&](size_t i) { return ring.sides[i % n]; };
+  // Which way the outline turns after side `i`: true to the right, round the ink.
+  const auto right = [&](size_t i) { return (side(i + 1).way - side(i).way + 4) % 4 == 1; };
+  const auto between = [&](size_t i) { return right(i) != right(i + n - 1); };
+  const auto one = [&](size_t i) { return side(i).length == 1 && between(i); };
+  // The step up to a serif or a stub a texel thick is no slope: `end` is the stub's end, `past` the
+  // side beyond it, `root` the one the stub stands on, `then` the side after `past`.
+  const auto stub = [&](size_t end, size_t past, size_t root, size_t then) {
+    const bool sticks_out = side(end).length == 1 && !between(end) && right(end);
+    return sticks_out && !one(root) && (one(past) || (!between(past) && !one(then)));
+  };
+  const auto single = [&](size_t i) {
+    return one(i) && !stub(i + 1, i + 2, i + n - 1, i + 3) &&
+           !stub(i + n - 1, i + 2 * n - 2, i + 1, i + 2 * n - 3);
+  };
+  // A longer side between two single ones is a step too: a flatter stair.
+  const auto step = [&](size_t i) {
+    return single(i) || (side(i).length <= 3 && between(i) && single(i + 1) && single(i + n - 1));
+  };
+  // How much of side `i` goes to its corner with a step whose far side is `far`: in a stair as much
+  // as the stair is flat, at a lone notch half a texel.
+  const auto gives = [&](size_t i, size_t far) {
+    const float most = step(far) ? 1.0f : 0.5f;
+    return std::min({float(side(i).length) / 2, float(side(far).length) / 2, most});
+  };
+  std::vector<Point> corners;
+  Point at{float(ring.x), float(ring.y)};
+  for (size_t i = 0; i < n; i++) {
+    const Point along{float(kDx[side(i).way]), float(kDy[side(i).way])};
+    const Point next{float(kDx[side(i + 1).way]), float(kDy[side(i + 1).way])};
+    at = at + along * float(side(i).length);
+    float before = kTip, after = kTip;
+    if (step(i) || step(i + 1)) {
+      before = step(i) ? float(side(i).length) / 2 : gives(i, i + 2);
+      after = step(i + 1) ? float(side(i + 1).length) / 2 : gives(i + 1, i + n - 1);
+    }
+    corners.push_back(at - along * before);
+    corners.push_back(at + next * after);
+  }
+  // Points on top of each other go.
+  std::vector<Point> line;
+  for (const Point p : corners)
+    if (line.empty() || length(p - line.back()) > 0.01f) line.push_back(p);
+  while (line.size() > 1 && length(line.front() - line.back()) <= 0.01f) line.pop_back();
+  if (line.size() < 3) return {};
+  // A turn of less than about sixty degrees bends.
+  std::vector<Point> out;
+  for (size_t i = 0; i < line.size(); i++) {
+    const Point p = line[i], in = p - line[(i + line.size() - 1) % line.size()],
+                away = line[(i + 1) % line.size()] - p;
+    const float a = length(in), b = length(away);
+    const float straight = (in.x * away.x + in.y * away.y) / (a * b);
+    const float reach = kBend * std::min(a, b);
+    if (straight < 0.45f || straight > 0.999f || reach < 0.05f) {
+      out.push_back(p);
+      continue;
+    }
+    const Point from = p - in * (reach / a), to = p + away * (reach / b);
+    for (int k = 0; k <= 4; k++) {
+      const float t = float(k) / 4;
+      out.push_back(from * ((1 - t) * (1 - t)) + p * (2 * t * (1 - t)) + to * (t * t));
+    }
+  }
+  return out;
+}
+
+// How much of each pixel of the glyph drawn `scale` times larger `s` covers, 0..1.
+std::vector<float> coverage(const Shape& s, int scale) {
+  const int w = s.w * scale, h = s.h * scale;
+  std::vector<float> out(size_t(w) * size_t(h));
+  std::vector<std::vector<Point>> lines;
+  for (const Ring& ring : outlines(s)) lines.push_back(cut(ring));
+  const float fine = 1.0f / float(scale * kFine);
+  std::vector<float> crossings;
+  for (int row = 0; row < h * kFine; row++) {
+    const float y = (float(row) + 0.5f) * fine;
+    crossings.clear();
+    for (const std::vector<Point>& line : lines)
+      for (size_t i = 0; i < line.size(); i++) {
+        const Point a = line[i], b = line[(i + 1) % line.size()];
+        if ((a.y <= y) == (b.y <= y)) continue;
+        crossings.push_back(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y));
+      }
+    std::sort(crossings.begin(), crossings.end());
+    float* to = &out[size_t(row / kFine) * size_t(w)];
+    for (size_t i = 0; i + 1 < crossings.size(); i += 2) {
+      // Exact along the row, in pixels.
+      const float from = std::clamp(crossings[i] * float(scale), 0.0f, float(w)),
+                  till = std::clamp(crossings[i + 1] * float(scale), 0.0f, float(w));
+      for (int x = int(from); x < w && float(x) < till; x++)
+        to[x] += (std::min(till, float(x + 1)) - std::max(from, float(x))) / float(kFine);
+    }
+  }
+  return out;
+}
+
+using Colour = std::array<float, 3>;
+
+// The shade of an ink at a place: its texels' colours, the near ones most.
+struct Shades {
+  const assets::Image* from = nullptr;
+  int x0 = 0, y0 = 0;
+  const Shape* ink = nullptr;
+  // False when no texel of the ink is near.
+  bool at(float x, float y, Colour* out) const {
+    Colour sum{};
+    float all = 0;
+    for (float reach : {kReach, 2 * kReach}) {
+      const int r = int(reach) + 1, cx = int(std::floor(x)), cy = int(std::floor(y));
+      for (int ty = std::max(cy - r, 0); ty <= std::min(cy + r, ink->h - 1); ty++)
+        for (int tx = std::max(cx - r, 0); tx <= std::min(cx + r, ink->w - 1); tx++) {
+          if (!ink->has(tx, ty)) continue;
+          const float dx = float(tx) + 0.5f - x, dy = float(ty) + 0.5f - y;
+          const float near = 1 - (dx * dx + dy * dy) / (reach * reach);
+          if (near <= 0) continue;
+          const float weight = near * near;
+          const uint8_t* c =
+              &from->rgba[(size_t(y0 + ty) * size_t(from->width) + size_t(x0 + tx)) * 4];
+          for (size_t k = 0; k < 3; k++) sum[k] += weight * float(c[k]);
+          all += weight;
+        }
+      if (all > 0) break;
+    }
+    if (all <= 0) return false;
+    for (size_t k = 0; k < 3; k++) (*out)[k] = sum[k] / all;
+    return true;
+  }
+};
+
+float lightness(const uint8_t* c) {
+  return 0.3f * float(c[0]) + 0.59f * float(c[1]) + 0.11f * float(c[2]);
+}
+
+// The lightness that parts the letter from its shadow: the middle of the widest gap between two
+// neighbours whose darker one is a shadow's, else below every texel (one ink).
+float parting(std::vector<float> lights) {
+  std::sort(lights.begin(), lights.end());
+  float widest = 0, at = -1;
+  for (size_t i = 0; i + 1 < lights.size(); i++) {
+    const float gap = lights[i + 1] - lights[i];
+    if (gap > widest && lights[i] < kShadow * lights[i + 1])
+      widest = gap, at = (lights[i + 1] + lights[i]) / 2;
+  }
+  return at;
+}
+
+// The glyph of `from` at (x0, y0), `w` x `h` texels, drawn into `to`.
+void trace_into(const assets::Image& from, int x0, int y0, int w, int h, Joins joins, int scale,
+                assets::Image* to) {
+  const auto texel = [&](int x, int y) {
+    return &from.rgba[(size_t(y0 + y) * size_t(from.width) + size_t(x0 + x)) * 4];
+  };
+  std::vector<float> lights;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++)
+      if (texel(x, y)[3] > 127) lights.push_back(lightness(texel(x, y)));
+  if (lights.empty()) return;
+  const float apart = parting(std::move(lights));
+  Shape all(w, h), letter(w, h), shadow(w, h);
+  bool two = false;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+      if (texel(x, y)[3] <= 127) continue;
+      const bool dark = lightness(texel(x, y)) < apart;
+      all.in[all.at(x, y)] = 1;
+      (dark ? shadow : letter).in[all.at(x, y)] = 1;
+      two = two || dark;
+    }
+  const Shades of_letter{&from, x0, y0, &letter}, of_shadow{&from, x0, y0, &shadow};
+  run_on(all, joins);
+  run_on(letter, joins);
+  const std::vector<float> top = coverage(letter, scale);
+  const std::vector<float> whole = two ? coverage(all, scale) : top;
+  for (int y = 0; y < h * scale; y++)
+    for (int x = 0; x < w * scale; x++) {
+      const size_t i = size_t(y) * size_t(w * scale) + size_t(x);
+      const float px = (float(x) + 0.5f) / float(scale), py = (float(y) + 0.5f) / float(scale);
+      const float cover = std::max(top[i], whole[i]);
+      Colour light{}, dark{};
+      float share = 1;  // of the letter's ink in what is seen here
+      const bool lit = of_letter.at(px, py, &light);
+      if (two) {
+        // Where the two outlines cut a step apart, what the letter leaves of its own texel is its.
+        const bool own = letter.has(int(px), int(py));
+        const bool shaded = of_shadow.at(px, py, &dark);
+        share = cover > 0 ? top[i] / cover : (own ? 1.0f : 0.0f);
+        if (!shaded) share = 1;
+        if (!lit) share = 0;
+      } else if (!lit) {
+        continue;
+      }
+      uint8_t* out =
+          &to->rgba[(size_t(y0 * scale + y) * size_t(to->width) + size_t(x0 * scale + x)) * 4];
+      for (size_t k = 0; k < 3; k++)
+        out[k] = uint8_t(std::lround(light[k] * share + dark[k] * (1 - share)));
+      out[3] = uint8_t(std::lround(255 * std::clamp(cover, 0.0f, 1.0f)));
+    }
+}
+
+// Whether a glyph's side meets the next one's: the pieces lines, boxes and sliders are built from
+// are the sheet's first sixteen and the slider's three, in both of its sets; any other glyph that
+// runs from one side of its cell to the other in the same rows (an underscore) goes on too.
+Joins joins_of(const assets::Image& sheet, int code, int cw, int ch) {
+  if ((code & 127) < 16) return {true, true};
+  if (code >= 128 && code < 131) return {true, false};
+  const int x0 = code % kSide * cw, y0 = code / kSide * ch;
+  const auto seen = [&](int x, int y) {
+    return sheet.rgba[(size_t(y0 + y) * size_t(sheet.width) + size_t(x0 + x)) * 4 + 3] > 127;
+  };
+  bool any = false, same = true;
+  for (int y = 0; y < ch; y++) {
+    any = any || seen(0, y);
+    same = same && seen(0, y) == seen(cw - 1, y);
+    for (int x = 0; x < cw; x++) same = same && seen(x, y) == seen(0, y);
+  }
+  return {any && same, false};
+}
+
+constexpr float kEdge = 0.75f;  // how wide a smooth letter's side is drawn, in drawn pixels
+
+// The four weights of a cubic past four samples, `t` of the way between the middle two: near them
+// rather than through them, so a slope's grey texels are one straight side and no scallops.
+std::array<float, 4> cubic(float t) {
+  const float u = 1 - t;
+  const auto far = [](float v) { return v * v * (7.0f / 18 * v - 1.0f / 3); };
+  const auto near = [](float v) { return 8.0f / 9 + v * v * (7.0f / 6 * v - 2); };
+  return {far(u), near(t), near(u), far(t)};
+}
+
+// 0 to 1 with no speed at either end, and 0 below: a texel keeps its own colour over most of
+// itself.
+float eased(float v) { return v > 0 ? v * v * (3 - 2 * v) : 0; }
+
+// A cell of a sheet whose letters fade at their sides: how much of a texel the letter covers says
+// where in it the side runs, so the side is where the coverage between the texels crosses halfway
+// from what is around it to what the stroke reaches.
+void sharpen_into(const assets::Image& from, int x0, int y0, int w, int h, int scale,
+                  assets::Image* to) {
+  const auto texel = [&](int x, int y) {
+    x = std::clamp(x, 0, w - 1), y = std::clamp(y, 0, h - 1);
+    return &from.rgba[(size_t(y0 + y) * size_t(from.width) + size_t(x0 + x)) * 4];
+  };
+  // The least and the most a texel's neighbourhood covers.
+  std::vector<float> least(size_t(w) * size_t(h)), most(least.size());
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+      uint8_t lo = 255, hi = 0;
+      for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+          const uint8_t a = texel(x + dx, y + dy)[3];
+          lo = std::min(lo, a), hi = std::max(hi, a);
+        }
+      const size_t i = size_t(y) * size_t(w) + size_t(x);
+      least[i] = lo, most[i] = hi;
+    }
+  const auto smooth = [&](const std::vector<float>& of, int x, int y, float tx, float ty) {
+    const auto at = [&](int ax, int ay) {
+      return of[size_t(std::clamp(ay, 0, h - 1)) * size_t(w) + size_t(std::clamp(ax, 0, w - 1))];
+    };
+    return (at(x, y) * (1 - tx) + at(x + 1, y) * tx) * (1 - ty) +
+           (at(x, y + 1) * (1 - tx) + at(x + 1, y + 1) * tx) * ty;
+  };
+  for (int y = 0; y < h * scale; y++)
+    for (int x = 0; x < w * scale; x++) {
+      const float px = (float(x) + 0.5f) / float(scale) - 0.5f,
+                  py = (float(y) + 0.5f) / float(scale) - 0.5f;
+      const int tx = int(std::floor(px)), ty = int(std::floor(py));
+      const std::array<float, 4> across = cubic(px - float(tx)), down = cubic(py - float(ty));
+      const std::array<float, 4> slope_x = cubic(px - float(tx) + 0.01f),
+                                 slope_y = cubic(py - float(ty) + 0.01f);
+      float cover = 0, gx = 0, gy = 0, weight = 0;
+      Colour sum{}, plain{};
+      for (int k = 0; k < 16; k++) {
+        const size_t i = size_t(k % 4), j = size_t(k / 4);
+        const uint8_t* c = texel(tx - 1 + k % 4, ty - 1 + k / 4);
+        const float a = float(c[3]), share = across[i] * down[j];
+        cover += share * a;
+        gx += (slope_x[i] - across[i]) * down[j] * a * 100;
+        gy += across[i] * (slope_y[j] - down[j]) * a * 100;
+        // The colour of what is seen: the four texels around, so a pattern in the letter stays as
+        // fine as it was painted, and those further off only where the four are clear.
+        const float dx = std::fabs(float(tx - 1 + k % 4) - px),
+                    dy = std::fabs(float(ty - 1 + k / 4) - py);
+        const float close =
+            eased(1 - dx) * eased(1 - dy) + 0.01f * std::max(0.0f, 1 - (dx * dx + dy * dy) / 4);
+        weight += close * a;
+        for (size_t c3 = 0; c3 < 3; c3++) {
+          sum[c3] += close * a * float(c[c3]);
+          plain[c3] += share * float(c[c3]);
+        }
+      }
+      const float lo = smooth(least, tx, ty, px - float(tx), py - float(ty)),
+                  hi = smooth(most, tx, ty, px - float(tx), py - float(ty));
+      float a = std::clamp(cover, 0.0f, 255.0f);
+      // How far the side is, in drawn pixels.
+      const float steep = std::sqrt(gx * gx + gy * gy) / float(scale);
+      if (hi - lo > 24) {
+        const float away = (cover - (lo + hi) / 2) / std::max(steep, 1.0f);
+        const float part = std::clamp(0.5f + away / (2 * kEdge), 0.0f, 1.0f);
+        a = lo + (hi - lo) * part;
+      }
+      uint8_t* out =
+          &to->rgba[(size_t(y0 * scale + y) * size_t(to->width) + size_t(x0 * scale + x)) * 4];
+      for (size_t k = 0; k < 3; k++)
+        out[k] =
+            uint8_t(std::lround(std::clamp(weight > 0 ? sum[k] / weight : plain[k], 0.0f, 255.0f)));
+      out[3] = uint8_t(std::lround(a));
+    }
+}
+
+// Whether a picture's letters fade at their sides: more than a few texels part seen through.
+bool fades(const assets::Image& i) {
+  size_t part = 0, seen = 0;
+  for (size_t t = 3; t < i.rgba.size(); t += 4) {
+    part += i.rgba[t] > 24 && i.rgba[t] < 232;
+    seen += i.rgba[t] > 24;
+  }
+  return part * 20 > seen;
+}
+
+// A cell's rim, one drawn pixel wide, cleared on the sides the glyph does not run on past. A cell
+// is drawn filtered, which mixes half a pixel of the cells around it into its own sides: a letter
+// that stands on its cell's top would show as a thin line under the letter above it in the sheet.
+constexpr int kLeastRim = 4;  // below, a pixel is too much of a texel to give up
+
+struct Cell {
+  int x = 0, y = 0, w = 0, h = 0;
+};
+
+void clear_rim(const Cell& cell, Joins joins, assets::Image* out) {
+  const auto clear = [&](int x, int y) {
+    out->rgba[(size_t(y) * size_t(out->width) + size_t(x)) * 4 + 3] = 0;
+  };
+  for (int x = cell.x; x < cell.x + cell.w && !joins.down; x++)
+    clear(x, cell.y), clear(x, cell.y + cell.h - 1);
+  for (int y = cell.y; y < cell.y + cell.h && !joins.across; y++)
+    clear(cell.x, y), clear(cell.x + cell.w - 1, y);
+}
+
+}  // namespace
+
+assets::Image trace_glyph_sheet(const assets::Image& sheet, int scale) {
+  assets::Image out{sheet.width * scale, sheet.height * scale, {}};
+  out.rgba.assign(size_t(out.width) * size_t(out.height) * 4, 0);
+  const int cw = sheet.width / kSide, ch = sheet.height / kSide;
+  const bool soft = fades(sheet);
+  for (int code = 0; code < kSide * kSide; code++) {
+    const int x = code % kSide * cw, y = code / kSide * ch;
+    const Joins joins = joins_of(sheet, code, cw, ch);
+    if (soft)
+      sharpen_into(sheet, x, y, cw, ch, scale, &out);
+    else
+      trace_into(sheet, x, y, cw, ch, joins, scale, &out);
+    if (scale >= kLeastRim) clear_rim({x * scale, y * scale, cw * scale, ch * scale}, joins, &out);
+  }
+  return out;
+}
+
+assets::Image trace_glyph(const assets::Image& glyph, int scale) {
+  assets::Image out{glyph.width * scale, glyph.height * scale, {}};
+  out.rgba.assign(size_t(out.width) * size_t(out.height) * 4, 0);
+  if (fades(glyph))
+    sharpen_into(glyph, 0, 0, glyph.width, glyph.height, scale, &out);
+  else
+    trace_into(glyph, 0, 0, glyph.width, glyph.height, {}, scale, &out);
+  return out;
+}
+
+}  // namespace ge::classicenhance

@@ -440,39 +440,60 @@ Canvas lay(const Recipe& r, const std::array<Owners, 5>& own) {
 constexpr std::array<float, 4> kRim = {1.0f, 1.0f, 0.6f, 0.25f};
 
 // The cell's picture: its ink and the rim around it coloured from `s`'s tags (the recess's colour
-// where a pixel is another letter's), see-through elsewhere.
+// where a pixel is another letter's), see-through elsewhere. Between the classic pixels both the
+// rim and the recess's colour run smoothly, so an enhanced letter has no steps round it.
 ui::Image paint(const Canvas& cv, const Sheet& s) {
   const int d = s.d;
   ui::Image out;
   out.width = cv.w * d;
   out.height = kLine * d;
   out.rgba.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4, 0);
+  const auto inside = [&cv](int x, int y) { return x >= 0 && y >= 0 && x < cv.w && y < kLine; };
+  std::vector<float> rim(cv.px.size(), 0), own(cv.px.size(), 0);
   for (int y = 0; y < kLine; y++)
     for (int x = 0; x < cv.w; x++) {
       int dist = 99;
       for (int b = -3; b <= 3; b++)
         for (int a = -3; a <= 3; a++)
-          if (x + a >= 0 && y + b >= 0 && x + a < cv.w && y + b < kLine &&
-              cv.at(x + a, y + b).kind == kCore)
+          if (inside(x + a, y + b) && cv.at(x + a, y + b).kind == kCore)
             dist = std::min(dist, std::max(std::abs(a), std::abs(b)));
-      if (dist >= static_cast<int>(kRim.size())) continue;
-      const Px& p = cv.at(x, y);
-      const bool own = p.kind == kCore || p.kind == kGround;
-      const auto alpha = static_cast<uint8_t>(255 * kRim[static_cast<size_t>(dist)]);
-      for (int b = 0; b < d; b++)
-        for (int a = 0; a < d; a++) {
-          const size_t to = offset(out, x * d + a, y * d + b);
-          for (size_t c = 0; c < 3; c++) {
-            float v = s.recess[c];
-            if (own) {
-              const ui::Image& src = *s.plate[p.plate];
-              v = static_cast<float>(src.rgba[offset(src, p.x * d + a, p.y * d + b) + c]) *
-                  s.shade[p.plate];
-            }
-            out.rgba[to + c] = static_cast<uint8_t>(std::min(255.0f, v + 0.5f));
-          }
-          out.rgba[to + 3] = alpha;
+      const size_t i = idx(x, y, cv.w);
+      if (dist < static_cast<int>(kRim.size())) rim[i] = kRim[static_cast<size_t>(dist)];
+      const Kind kind = cv.at(x, y).kind;
+      own[i] = kind == kCore || kind == kGround ? 1.0f : 0.0f;
+    }
+  // `of` at a drawn pixel's middle, between the classic pixels' middles.
+  const auto between = [&](const std::vector<float>& of, int px, int py) {
+    const float fx = (static_cast<float>(px) + 0.5f) / static_cast<float>(d) - 0.5f,
+                fy = (static_cast<float>(py) + 0.5f) / static_cast<float>(d) - 0.5f;
+    const int x = static_cast<int>(std::floor(fx)), y = static_cast<int>(std::floor(fy));
+    const float tx = fx - static_cast<float>(x), ty = fy - static_cast<float>(y);
+    const auto at = [&](int a, int b) { return inside(a, b) ? of[idx(a, b, cv.w)] : 0.0f; };
+    return (at(x, y) * (1 - tx) + at(x + 1, y) * tx) * (1 - ty) +
+           (at(x, y + 1) * (1 - tx) + at(x + 1, y + 1) * tx) * ty;
+  };
+  for (int py = 0; py < out.height; py++)
+    for (int px = 0; px < out.width; px++) {
+      const float alpha = between(rim, px, py);
+      if (alpha <= 0) continue;
+      const Px& p = cv.at(px / d, py / d);
+      // How much of the tag's own colour shows: all of it on the ink, none past the ground's edge.
+      float part = 0;
+      if (p.kind == kCore)
+        part = 1;
+      else if (p.kind == kGround)
+        part = std::clamp(2 * between(own, px, py) - 1, 0.0f, 1.0f);
+      const size_t to = offset(out, px, py);
+      const ui::Image& src = *s.plate[p.plate];
+      for (size_t c = 0; c < 3; c++) {
+        float v = s.recess[c];
+        if (part > 0) {
+          const uint8_t from = src.rgba[offset(src, p.x * d + px % d, p.y * d + py % d) + c];
+          v += (static_cast<float>(from) * s.shade[p.plate] - v) * part;
         }
+        out.rgba[to + c] = static_cast<uint8_t>(std::min(255.0f, v + 0.5f));
+      }
+      out.rgba[to + 3] = static_cast<uint8_t>(255 * alpha);
     }
   return out;
 }
@@ -600,7 +621,7 @@ void metal_run(const ui::Image* strip, float from, float to, std::vector<TagPiec
 
 }  // namespace
 
-void cut_plate_letters(ClassicArt* art) {
+void cut_plate_letters(ClassicArt* art, const ClassicArt& classic) {
   art->letters.clear();
   art->letters_lit.clear();
   if (art->strip_print != kPlatePrint) return;
@@ -609,14 +630,18 @@ void cut_plate_letters(ClassicArt* art) {
   if (banner == nullptr || banner->width < (kMetalFrom + 2 * kMetalHalf) * d ||
       banner->height < kLine * d)
     return;
+  // Whose ink each pixel is, and which lines a small letter drops, are told on the pack's own
+  // pixels: an enhanced copy's shades differ enough to leave specks of shadow behind.
+  const int own_d = std::max(1, static_cast<int>(classic.density));
   std::array<Owners, 5> own;
   for (size_t k = 0; k < 5; k++) {
-    const ui::Image* img = art->find(plate_cells()[k].name);
-    if (img == nullptr || img->height < kLine * d) return;
-    own[k] = owners(*img, plate_cells()[k], d);
+    const ui::Image* img = classic.find(plate_cells()[k].name);
+    if (img == nullptr || img->height < kLine * own_d) return;
+    own[k] = owners(*img, plate_cells()[k], own_d);
   }
+  const Sheet shapes = sheet_of(classic, "", own);
   const Sheet plain = sheet_of(*art, "", own), lit = sheet_of(*art, "_sel", own);
-  if (!plain.ok) return;
+  if (!plain.ok || !shapes.ok) return;
   const float steel = surface(banner, d, kMetalFrom, kMetalFrom + kMetalHalf);
   const std::vector<Recipe> all = recipes();
   for (const Sheet* s : {&plain, &lit}) {
@@ -632,7 +657,7 @@ void cut_plate_letters(ClassicArt* art) {
       const Canvas cap = lay(r, own);
       set.emplace(r.c, paint(cap, *s));
       set.emplace(static_cast<char>(r.c - 'A' + 'a'),
-                  paint(shrink(cap, shrink_lines(cap, plain)), *s));
+                  paint(shrink(cap, shrink_lines(cap, shapes)), *s));
     }
   }
 }

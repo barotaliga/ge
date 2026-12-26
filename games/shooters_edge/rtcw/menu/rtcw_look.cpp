@@ -36,7 +36,8 @@ constexpr int32_t kNormalPoints = 16, kSmallPoints = 12, kBigPoints = 24;
 // Where the player page's figure stands: right of the rows, inside the window.
 constexpr ui::Rect kFigure{440, 170, 100, 240};
 
-std::optional<ui::Image> open_picture(const FindFile& find, std::string_view path) {
+std::optional<ui::Image> open_picture(const FindFile& find, const PictureUpgrade& upgrade,
+                                      std::string_view path) {
   std::string stem(path);
   if (const size_t dot = stem.rfind('.');
       dot != std::string::npos && stem.find('/', dot) == stem.npos)
@@ -50,6 +51,7 @@ std::optional<ui::Image> open_picture(const FindFile& find, std::string_view pat
                      : ge::assets::decode_tga(bytes, nullptr, ge::assets::TgaRows::from_bottom);
     if (!read || read->width <= 0 || read->height <= 0) continue;
     ui::Image out;
+    if (upgrade && upgrade(stem, read->width, read->height, &out) > 0) return out;
     out.width = read->width;
     out.height = read->height;
     out.rgba = std::move(read->rgba);
@@ -92,7 +94,9 @@ gn::ScreenField field_of(const OwnLookFrame& frame) {
   return f;
 }
 
-std::shared_ptr<const void> load(const FindFile& find) { return load_rtcw_look(find); }
+std::shared_ptr<const void> load(const FindFile& find, const PictureUpgrade& upgrade) {
+  return load_rtcw_look(find, upgrade);
+}
 
 void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLookFrame& frame,
           std::vector<ui::Rect>* hits) {
@@ -151,7 +155,8 @@ void pointer(const void* art, ui::DrawList& list, float x, float y, const OwnLoo
 
 }  // namespace
 
-std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find) {
+std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find,
+                                                  const PictureUpgrade& upgrade) {
   auto art = std::make_shared<RtcwLookArt>();
   if (!open_font(find, kNormalPoints, art->fonts.normal) ||
       !open_font(find, kSmallPoints, art->fonts.small))
@@ -164,8 +169,10 @@ std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find) {
     art->materials = ge::brush::read_materials({&script, 1});
   }
   art->book.materials = &art->materials;
-  art->book.open = [find](const std::string& path) { return open_picture(find, path); };
-  if (const std::optional<ui::Image> sheet = open_picture(find, kListLetters))
+  art->book.open = [find, upgrade](const std::string& path) {
+    return open_picture(find, upgrade, path);
+  };
+  if (const std::optional<ui::Image> sheet = open_picture(find, upgrade, kListLetters))
     art->lists = list_letters(*sheet);
   return art;
 }

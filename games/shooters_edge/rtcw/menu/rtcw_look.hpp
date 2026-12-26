@@ -50,7 +50,8 @@ struct RtcwLookArt {
 };
 
 // The look read through `find`: null when the packs' menu letters are missing.
-std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find);
+std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find,
+                                                  const PictureUpgrade& upgrade = {});
 
 // A page laid out: what is drawn in order, and each item's box on the field (empty: not shown).
 struct RtcwLookPage {

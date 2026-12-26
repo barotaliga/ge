@@ -90,15 +90,9 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
   }
   main_ = build_menu(*table_, select_game_, packs_);
   save_pictures_.clear();
-  // The game's own look, its pictures read from the same files.
-  own_art_.reset();
-  if (const OwnLook* own = game_table(*table_).look;
-      own != nullptr && own->load != nullptr && files != nullptr)
-    own_art_ = own->load([files](std::string_view path, std::vector<uint8_t>& store) {
-      const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
-      if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
-      return std::span<const uint8_t>(store);
-    });
+  own_files_ = files;
+  upgrade_ = {};  // the last game's
+  load_own_art();
   // A mod's own menus, when the game has the hook and the mod carries them.
   own_screen_.reset();
   hosted_.reset();
@@ -107,6 +101,26 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
       hook != nullptr && game_files_ != nullptr && con_ != nullptr)
     hosted_ = hook->start({.files = game_files_, .console = con_});
   return *table_;
+}
+
+// The game's own look, its pictures read from the files its pages came from.
+void GameMenu::load_own_art() {
+  own_art_.reset();
+  const OwnLook* own = table_ != nullptr ? game_table(*table_).look : nullptr;
+  if (own == nullptr || own->load == nullptr || own_files_ == nullptr) return;
+  own_art_ = own->load(
+      [files = own_files_](std::string_view path, std::vector<uint8_t>& store) {
+        const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
+        if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
+        return std::span<const uint8_t>(store);
+      },
+      upgrade_);
+}
+
+void GameMenu::set_upgrade(PictureUpgrade upgrade) {
+  if (!upgrade && !upgrade_) return;
+  upgrade_ = std::move(upgrade);
+  load_own_art();
 }
 
 void GameMenu::set_select_game(bool on) {
@@ -273,7 +287,8 @@ void GameMenu::open_own_screen() {
     if (con_ != nullptr) con_->print("This game has no screen of its own to show.");
     return;
   }
-  own_screen_ = hook->open({.files = game_files_, .console = con_, .words = own_words_});
+  own_screen_ =
+      hook->open({.files = game_files_, .console = con_, .words = own_words_, .upgrade = upgrade_});
   if (own_screen_) open_ = true;
 }
 

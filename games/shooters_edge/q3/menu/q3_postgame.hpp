@@ -171,7 +171,7 @@ struct Q3PostgameArt {
   std::map<std::string, ge::ui::Image, std::less<>> pictures;  // by path, ending dropped
   const ge::ui::Image* find(std::string_view path) const;
 };
-Q3PostgameArt q3_postgame_art(const FindFile& find);
+Q3PostgameArt q3_postgame_art(const FindFile& find, const PictureUpgrade& upgrade = {});
 void q3_postgame_draw(const Q3PostgameScreen& s, const Q3PostgameArt& art, ge::ui::DrawList& list,
                       const OwnLookFrame& frame);
 

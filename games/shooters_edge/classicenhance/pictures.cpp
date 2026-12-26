@@ -2,7 +2,7 @@
 //
 // ge:summary Reads the pack's wad pictures and gfx/*.lmp files, colours them and draws them large
 // ge:keywords classicenhance pictures wad lmp conchars palette transparent rgba enhance_picture
-// ge:keywords glyph-sheet cells drawn alpha
+// ge:keywords glyph-sheet drawn alpha lettering_of
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_pictures_test.cpp
 #include "shooters_edge/classicenhance/pictures.hpp"
@@ -12,33 +12,18 @@
 #include <utility>
 
 #include "assets/pcx.hpp"
+#include "shooters_edge/classicenhance/letters.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {
 
 namespace {
 
-constexpr int kSheetSide = 128;  // the font sheet: 16 x 16 cells of 8 x 8
+constexpr int kSheetSide = 128;  // the wad's font sheet: 16 x 16 cells of 8 x 8
 
 std::string lower(std::string s) {
   for (char& c : s) c = (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
   return s;
-}
-
-// Texels of its own edge round each glyph's cell while a sheet is drawn: with the next cell's, more
-// than the drawing reaches across.
-constexpr int kApart = 4;
-
-// `from`'s texels at the places `x_of` and `y_of` give, `w` x `h` of them.
-template <typename X, typename Y>
-assets::Image picked(const assets::Image& from, int w, int h, const X& x_of, const Y& y_of) {
-  assets::Image out{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4)};
-  for (int y = 0; y < h; y++) {
-    const uint8_t* row = &from.rgba[size_t(y_of(y)) * size_t(from.width) * 4];
-    uint8_t* to = &out.rgba[size_t(y) * size_t(w) * 4];
-    for (int x = 0; x < w; x++) std::memcpy(to + size_t(x) * 4, row + size_t(x_of(x)) * 4, 4);
-  }
-  return out;
 }
 
 assets::Image drawn_large(const assets::Image& img, int scale, const EnhanceOptions& o) {
@@ -133,34 +118,31 @@ assets::Image picture_rgba(const vfs::IndexedPicture& picture, const classic::Pa
   return img;
 }
 
-assets::Image enhance_picture(const PackPicture& p, const classic::Palette& palette,
-                              const EnhanceOptions& o) {
-  const bool sheet =
-      p.name == "conchars" && p.picture.width == kSheetSide && p.picture.height == kSheetSide;
-  return enhance_picture(picture_rgba(p.picture, palette, p.transparent), sheet, o);
+Lettering lettering_of(std::string_view name) {
+  const std::string_view stem = name.substr(name.rfind('/') + 1);  // npos + 1 is 0
+  if (stem.ends_with("chars")) return Lettering::sheet;
+  // The third family's proportional capitals (their glow, a blur, is no lettering), its menu fonts
+  // and its status bar's numbers; Quake II's status bar's numbers, outlined a texel wide.
+  if (stem.starts_with("font") && (stem.ends_with("_prop") || name.starts_with("fonts/")))
+    return Lettering::loose;
+  if (name.starts_with("gfx/2d/numbers/")) return Lettering::loose;
+  if (name.starts_with("pics/num_") || name.starts_with("pics/anum_")) return Lettering::loose;
+  return Lettering::none;
 }
 
-assets::Image enhance_picture(const assets::Image& img, bool glyph_sheet, const EnhanceOptions& o) {
+assets::Image enhance_picture(const PackPicture& p, const classic::Palette& palette,
+                              const EnhanceOptions& o) {
+  return enhance_picture(picture_rgba(p.picture, palette, p.transparent), lettering_of(p.name), o);
+}
+
+assets::Image enhance_picture(const assets::Image& img, Lettering letters,
+                              const EnhanceOptions& o) {
   if (img.width <= 0 || img.height <= 0) return {};
-  if (!glyph_sheet || img.width % 16 != 0 || img.height % 16 != 0)
-    return drawn_large(img, fitted_scale(img.width, img.height, o.scale), o);
-  // A font sheet: its cells set apart, drawn as one picture, and put back together.
-  const int cw = img.width / 16, ch = img.height / 16;
-  const int pw = cw + 2 * kApart, ph = ch + 2 * kApart;
-  const int k = fitted_scale(16 * pw, 16 * ph, o.scale);
-  const auto apart = [](int at, int cell) {
-    const int pitch = cell + 2 * kApart;
-    return at / pitch * cell + std::clamp(at % pitch - kApart, 0, cell - 1);
-  };
-  const auto together = [k](int at, int cell) {
-    return at / (cell * k) * (cell + 2 * kApart) * k + kApart * k + at % (cell * k);
-  };
-  const assets::Image spread = picked(
-      img, 16 * pw, 16 * ph, [&](int x) { return apart(x, cw); },
-      [&](int y) { return apart(y, ch); });
-  return picked(
-      drawn_large(spread, k, o), img.width * k, img.height * k,
-      [&](int x) { return together(x, cw); }, [&](int y) { return together(y, ch); });
+  const int scale = fitted_scale(img.width, img.height, o.scale);
+  if (letters == Lettering::sheet && img.width % 16 == 0 && img.height % 16 == 0)
+    return trace_glyph_sheet(img, scale);
+  if (letters != Lettering::none) return trace_glyph(img, scale);
+  return drawn_large(img, scale, o);
 }
 
 }  // namespace ge::classicenhance

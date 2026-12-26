@@ -40,9 +40,10 @@ struct OwnLookFrame {
 
 struct OwnLook {
   // The look's pictures read through `find`; null when the files do not carry them (the menu
-  // keeps the engine's look). A null hook: the look draws in the classic set's own pictures
+  // keeps the engine's look), classic-enhance's copies in the place of those `upgrade` has. A
+  // null hook: the look draws in the classic set's own pictures
   // (`classic` below), the menu's classic look with the game's own places.
-  std::shared_ptr<const void> (*load)(const FindFile& find);
+  std::shared_ptr<const void> (*load)(const FindFile& find, const PictureUpgrade& upgrade);
   // The page up drawn from what `load` returned; `hits` filled index for index with the page's
   // items (an empty box: a row not drawn).
   void (*draw)(const void* art, ge::ui::DrawList& list, const ge::ui::Menu& menu,

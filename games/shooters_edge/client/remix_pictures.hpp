@@ -47,7 +47,8 @@ bool take_crosshair(const SearchPath& files, std::string_view game, ClassicPictu
 
 // The game `game`'s own menu look with its pictures read from `files` (kept for the look's life);
 // empty when its menu is a classic set or the files do not hold it.
-menu::WornLook take_menu_look(const SearchPath& files, std::string_view game);
+menu::WornLook take_menu_look(const SearchPath& files, std::string_view game,
+                              const std::filesystem::path& cache = {});
 
 // `into`'s glyph sheet (a set at `density`) as `sheet` (from a set at `from`), scaled to the
 // density; false (and `into` kept) when the sheet is empty or its density does not divide it.

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/picture_opener.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/remix_names.hpp"
 #include "shooters_edge/hud/own_art.hpp"
@@ -48,16 +49,19 @@ void take_console(menu::ClassicArt& into, menu::ClassicArt& from) {
 
 }  // namespace
 
-menu::WornLook take_menu_look(const SearchPath& files, std::string_view game) {
+menu::WornLook take_menu_look(const SearchPath& files, std::string_view game,
+                              const std::filesystem::path& cache) {
   const GameAdapter& theirs = adapter_of(game);
   if (theirs.game == nullptr || theirs.game->id != game || theirs.menu == nullptr) return {};
   const menu::OwnLook* look = theirs.menu(theirs).look;
   if (look == nullptr || look->load == nullptr) return {};
   // The look reads some pictures only once they are asked for, so it keeps the files.
   const auto kept = std::make_shared<const SearchPath>(files);
-  return {look, look->load([kept](std::string_view path, std::vector<uint8_t>& store) {
-            return ge::classic::content::find_file(*kept, path, store);
-          })};
+  return {look, look->load(
+                    [kept](std::string_view path, std::vector<uint8_t>& store) {
+                      return ge::classic::content::find_file(*kept, path, store);
+                    },
+                    ge::classic::picture_upgrade(cache))};
 }
 
 bool remixed_crosshair(const RemixFiles& remix, ClassicPictures& pics) {
@@ -99,7 +103,7 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
   if (is_other(remix, remix.menu)) {
     const SearchPath theirs = files_of(remix, remix.menu);
     other = load_classic_pictures(theirs, enhance, {}, &adapter_of(remix.menu));
-    own.menu_look = take_menu_look(theirs, remix.menu);
+    own.menu_look = take_menu_look(theirs, remix.menu, other.cache);
   }
   if (own.menu_look) {
     // A menu that is no classic set: its look over the pages, its console's letters and background.

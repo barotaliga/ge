@@ -77,6 +77,9 @@ struct Q3Letters {
   ge::ui::Image sheet;
   std::array<Cell, 128> cells{};
   float height = 0;  // a row's height, px
+  // How many of the sheet's pixels one px of the cells is: 1 the pack's own, more for
+  // classic-enhance's copy in its place.
+  float density = 1;
 
   bool ready() const { return !sheet.empty() && height > 0; }
   // The cell `c` is drawn from (a small letter its capital), or null.
@@ -181,9 +184,11 @@ std::string q3_medal_count(int n);
 // named with no ending either; none when the files lack it or it does not read.
 std::optional<ge::ui::Image> q3_picture(const FindFile& find, std::string_view path);
 
-// The look's pictures through `find`; null when the capitals or the small letters are missing or
-// do not cut.
-std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find);
+// The look's pictures through `find`, the letters and the menu's pictures as `upgrade` has them;
+// null when the capitals or the small letters are missing or do not cut. The letters are always cut
+// from the pack's own sheets, so they stand at the same places whatever `upgrade` has.
+std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find,
+                                                  const PictureUpgrade& upgrade = {});
 
 struct Q3Layout {
   float scale = 1;     // window px a screen px
