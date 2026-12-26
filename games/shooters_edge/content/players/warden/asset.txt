@@ -4,6 +4,7 @@
 # figure is read by its builder. Built by `ge asset build warden`.
 builder: build.py
 source: body.py
+source: arms.py
 source: rig.py
 source: moves.py
 source: paint.py
@@ -13,4 +14,7 @@ source: ../../kit/charts.py
 source: ../../kit/mesh.py
 source: ../../kit/light.py
 source: ../../kit/palette.py
+source: ../../models/view/hand_pose.py
+source: ../../models/view/hand_sculpt.py
+source: ../../models/view/arm_sculpt.py
 budget-kib: 4096

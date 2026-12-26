@@ -80,7 +80,7 @@ inline constexpr int kWeapons = 8;
 // pose holds every vertex, and the weapons a game holds at once, eleven in Quake II, share one GPU
 // buffer of at most 128 MiB.
 inline constexpr int kFirePoses = 8;
-inline constexpr int kReloadPoses = 7;
+inline constexpr int kReloadPoses = 13;
 
 // THE BUILT WEAPONS' ARMS (content/models/view/weapon_kit.py, fed by the `se_view` data set): one
 // body for every weapon. Each built weapon and the arms holding it are drawn at kBuiltScale of

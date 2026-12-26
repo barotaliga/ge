@@ -88,10 +88,9 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     kit.anchor("support", (0, 0.215, -0.048))
-    kit.hand("l", holds="support", centre=(0, 0.215, -0.048), axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019,
-             index_curl=1.0)
+    kit.hand("l", holds="support", centre=(0, 0.215, -0.048), axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019)
     kit.clip("fire", {"ring": [(0.0, (0, 0, 0), (0, 0, 0)),
                                (0.1, (0, 0, 0), (0, 2 * math.pi / 3, 0))]}, ease="linear")
     # The spent cell lifted out of its cradles, a lit one laid in.

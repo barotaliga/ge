@@ -1,14 +1,17 @@
 # The axe's builder (held weapon 1), in the forge style (../../STYLE.md): the warden's bearded axe. A
 # wooden haft, its grip wound with leather like every gun's, rope under the head, a black iron wedge
 # of a blade ground bright along its edge with a plate riveted on each cheek, a square spike behind.
-# It takes no ammunition, so it carries no paint. Built upright (+Z up, the edge toward -Y), then turned to how a hand holds it
-# ready to strike: spun a little so the blade's face shows, leant forward and in toward the middle of
-# the view, and turned round into the kit's frame (the edge toward +Y, away from the eye).
+# It takes no ammunition, so it carries no paint. Built upright (+Z up, the edge toward -Y), then
+# turned to how a hand holds it low and ready: the edge ahead and about 27 degrees in toward the
+# middle of the view, leant forward and in, and turned round into the kit's frame (the edge toward
+# +Y, away from the eye). At rest the head stands in the lower half of the view, right of the
+# middle, and the hand is under the picture (`WeaponLook::offset_m`).
 #
 # THE CLIP `fire` is the blow, led by the arm: the axe and the arm turn together about the right
-# shoulder, raised and drawn out to the right, then brought down and across to strike low in front
-# of the view, and back to rest by the time the next blow may fall (refire 0.5 s); the body turns
-# into the blow and carries them. The wrist stays as it holds; the elbow bends by IK.
+# shoulder, raised and cocked back to the right, then brought down edge first and across the view,
+# and back to rest by the time the next blow may fall (refire 0.5 s); the body turns into the blow
+# and the shoulder goes down and back with it, so the sleeve's cut end stays out of the picture.
+# The wrist stays as it holds; the elbow bends by IK.
 #
 # ge:summary The axe's Blender builder: the bearded axe's haft, grip, blade, plates and spike, the blow's clip
 # ge:keywords shooters-edge axe melee bearded-axe forge builder blender shaft blade spike clip
@@ -29,9 +32,9 @@ import weapon_kit as wk  # noqa: E402
 SIZE = 0.74  # drawn as a 0.75 m axe, built as a 0.55 m one
 UP = (math.pi / 2, 0, 0)  # a hull along Y stood up along Z: its z is then minus Y
 
-# Held ready: spun so the blade's face shows, leant forward and in toward the view's middle.
-HOLD = (Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(0.36, 4, "Y") @
-        Matrix.Rotation(0.22, 4, "X") @ Matrix.Rotation(0.55, 4, "Z"))
+# Held low and ready: leant forward and in toward the view's middle, the edge ahead and a little in.
+HOLD = (Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(0.34, 4, "Y") @
+        Matrix.Rotation(0.32, 4, "X") @ Matrix.Rotation(0.48, 4, "Z"))
 
 
 # The edge from its horn to its beard (y, z), and how deep the stone has ground it back from there.
@@ -126,21 +129,20 @@ def parts(kit):
 def hold(kit):
     # The right hand round the grip, the knuckles out to the right and forward (the built frame:
     # right is -X, away -Y, before HOLD turns it round); its elbow out to the right and down.
-    kit.hand("r", centre=(0.0, 0.0, 0.115 * SIZE), axis=(0, 0, 1), knuckles=(-1, -0.55, 0),
+    kit.hand("r", centre=(0.0, 0.0, 0.115 * SIZE), axis=(0, 0, 1), knuckles=(-0.30, -0.95, 0),
              grip_r=0.019 * SIZE, pole=(1.0, -0.3, -1.0))
     # The axe swings with the arm about the right shoulder, and the body (the torso) carries both.
     kit.groups["body"]["pivot"] = "shoulder_r"
     kit.groups["body"]["parent"] = "torso"
     kit.clip("fire", {
         # About the shoulder (x right, y away, z up): raised and drawn out to the right, then
-        # brought down and across to the left to strike low in front, the elbow reaching through
-        # it, and back.
+        # brought down and across to the left, the elbow reaching through it, and back.
         "body": [
             (0.00, (0, 0, 0), (0, 0, 0)),
-            (0.09, (0.00, -0.02, 0.01), (0.10, 0.04, -0.06)),
-            (0.18, (0.00, 0.04, -0.01), (-0.17, -0.08, 0.22)),
-            (0.25, (0.00, 0.04, -0.015), (-0.21, -0.10, 0.25)),
-            (0.35, (0.00, 0.02, -0.01), (-0.09, -0.04, 0.11)),
+            (0.09, (0.04, -0.02, 0.14), (0.30, 0.08, -0.04)),
+            (0.18, (-0.02, 0.10, 0.18), (-0.18, -0.18, 0.36)),
+            (0.25, (-0.06, 0.11, 0.15), (-0.32, -0.28, 0.46)),
+            (0.35, (-0.03, 0.05, 0.05), (-0.14, -0.12, 0.20)),
             (0.48, (0, 0, 0), (0, 0, 0)),
         ],
         # The body turns into the blow: back to the right on the draw, round to the left and down
@@ -148,8 +150,8 @@ def hold(kit):
         "torso": [
             (0.00, (0, 0, 0), (0, 0, 0)),
             (0.09, (0.01, -0.02, 0.01), (0.02, 0, -0.10)),
-            (0.20, (-0.02, 0.03, -0.02), (-0.06, 0, 0.14)),
-            (0.32, (-0.01, 0.02, -0.01), (-0.03, 0, 0.07)),
+            (0.20, (-0.02, -0.05, -0.11), (-0.03, 0, 0.13)),
+            (0.32, (-0.01, -0.01, -0.04), (-0.02, 0, 0.07)),
             (0.48, (0, 0, 0), (0, 0, 0)),
         ],
     })

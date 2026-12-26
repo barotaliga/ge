@@ -9,6 +9,7 @@
 import numpy as np
 
 import body
+from arms import GRIP, SLANT
 from sdf import smooth, unit
 
 MIRROR = np.array([1, -1, 1], dtype=np.float64)
@@ -61,18 +62,14 @@ def weights(part, p):
         return {part.name: one}
     if part.name == "helm":
         return {"head": one}
-    if part.name == "cowl":
+    if part.name == "pelt":
         up = smooth(149, 157, z)
-        return {"chest": 1 - up * 0.8, "neck": up * 0.8}
-    if part.name in ("cuirass", "strap"):
+        return {"chest": 1 - up * 0.5, "neck": up * 0.5}
+    if part.name == "cuirass":
         up = smooth(106, 121, z)
         return {"chest": up, "spine": 1 - up}
-    if part.name == "pauldron_left":
-        neck = smooth(17, 13, y) * smooth(146, 150, z)
-        return {"pauld_l": 1 - neck, "chest": neck}
-    if part.name == "mantle":
-        neck = smooth(-22, -9, y)
-        return {"pauld_r": 1 - neck, "chest": neck}
+    if part.name.startswith("pauldron"):
+        return {"pauld_" + side: one}
     if part.name in ("arm_left", "arm_right"):
         return {"fore_l" if part.name == "arm_left" else "fore_r": one}
     if part.name.startswith("fist"):
@@ -176,7 +173,10 @@ def hand_bind(side):
     return r
 
 
-GRIP_AT = np.array([body.GRIP * body.HAND + 0.6, 0.0, 0.0])
+# Where a grip lies in that frame, whose y is out of the back of the left hand and the palm of the right.
+GRIP_AT = {"l": np.array(GRIP["l"]), "r": np.array(GRIP["r"]) * (1, -1, 1)}
+# The hand from the grip's own frame, whose z runs along what is held: it lies aslant in the palm.
+SLANTED = {s: turn(0, a, 0) for s, a in SLANT.items()}
 
 
 def two_bone(a, goal, l1, l2, pole):
@@ -203,6 +203,11 @@ ELBOW_OUT = np.array([-0.68, 0.55, 0.48])
 KNEE_OUT = np.array([1.0, 0.12, 0.0])
 
 
+# A wrist's easy bend in degrees, how much further it goes down a blow, away from the thumb, and how
+# much of what is past that is still bent.
+EASY, BLOW, GIVE = 25.0, 22.0, 0.3
+
+
 def limb_turns(j0, j1, j2, p0, p1, p2, out_way, hinge_fallback):
     """The turns of a limb's two bones from its rest joints to its posed ones, by its hinge."""
     out = []
@@ -224,6 +229,30 @@ def grounded(pel, bone, angle, step):
             break
         angle -= 3 * step
     return angle
+
+
+def eased(q, axe, ch):
+    """The axe's place with the wrist that swings it bent no further than a wrist goes: past
+    that the axe gives way and turns with the hand."""
+    sh, eb, wr = (joint(b + "r") for b in ("upper_", "fore_", "hand_"))
+    a = (ch @ np.append(sh, 1))[:3]
+    pole = ch[:3, :3] @ np.asarray(q["er"], dtype=np.float64)
+    r0, p0 = turn(*q["gr_axe"][3:]), np.asarray(q["gr_axe"][:3], dtype=np.float64)
+    spot = (axe @ np.append(p0, 1))[:3]
+    first, k = axe[:3, :3], float(q["hr_axe"][0]) * (1 - float(q["limp"][0]))
+    r = first
+    for _ in range(12):
+        hand = r @ r0 @ SLANTED["r"]
+        mid, end = two_bone(a, spot - hand @ GRIP_AT["r"], np.linalg.norm(eb - sh), np.linalg.norm(wr - eb), pole)
+        u = (end - mid) / np.linalg.norm(end - mid)
+        x = (first @ r0 @ SLANTED["r"])[:, 0]
+        bend = np.arccos(np.clip(x @ u, -1, 1))
+        n = np.cross(x, u)
+        n = n / max(np.linalg.norm(n), 1e-6)
+        down = max(np.cross(n, x) @ (first @ r0 @ SLANTED["r"])[:, 2], 0)
+        over = max(bend - np.radians(EASY + BLOW * down), 0) * (1 - GIVE) * k
+        r = blend([r, axis_turn(n, over) @ first], [0.4, 0.6])
+    return mat(r, spot - r @ p0)
 
 
 def solve(q):
@@ -252,6 +281,8 @@ def solve(q):
         rs = [ch[:3, :3] @ r0, r0, r0]
         ps = [mid + ch[:3, :3] @ p0, mid + p0, p0]
         m[w] = mat(blend(rs, k), sum(p * a for p, a in zip(ps, k)))
+    if float(q["hr_axe"][0]) > 0 and float(q["limp"][0]) < 1:
+        m["axe"] = eased(q, m["axe"], ch)
     # The arms.
     for side in "lr":
         sh, eb, wr = (joint(b + side) for b in ("upper_", "fore_", "hand_"))
@@ -261,8 +292,8 @@ def solve(q):
             k = float(q["h" + side + "_" + w][0])
             if k > 0:
                 r0, p0 = turn(*q["g" + side + "_" + w][3:]), np.asarray(q["g" + side + "_" + w][:3])
-                hr = m[w][:3, :3] @ r0
-                spots.append((m[w] @ np.append(p0, 1))[:3] - hr @ GRIP_AT)
+                hr = m[w][:3, :3] @ r0 @ SLANTED[side]
+                spots.append((m[w] @ np.append(p0, 1))[:3] - hr @ GRIP_AT[side])
                 turns.append(hr)
                 ks.append(k)
         rest = max(0.0, 1 - sum(ks))
@@ -296,10 +327,10 @@ def solve(q):
         w = q["holds"]
         r0, p0 = turn(*q["gr_" + w][3:]), np.asarray(q["gr_" + w][:3], dtype=np.float64)
         hr = m["hand_r"][:3, :3] @ hand_bind("r")
-        rw = hr @ r0.T
+        rw = hr @ (r0 @ SLANTED["r"]).T
         spot = (m["hand_r"] @ np.append(joint("hand_r"), 1))[:3]
         r = blend([m[w][:3, :3], rw], [1 - clutch, clutch])
-        m[w] = mat(r, (1 - clutch) * m[w][:3, 3] + clutch * (spot + hr @ GRIP_AT - rw @ p0))
+        m[w] = mat(r, (1 - clutch) * m[w][:3, 3] + clutch * (spot + hr @ GRIP_AT["r"] - rw @ p0))
     # The legs.
     swing = {}
     for side in "lr":
