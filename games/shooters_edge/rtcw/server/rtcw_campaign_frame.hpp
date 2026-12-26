@@ -265,6 +265,16 @@ struct RtcwCompany {
   int32_t asked_at = kRtcwNever;  // ms: the player last gave it an order
 };
 
+// A guest's duck from a shot, named as Quake II's shared code names it (its `Q2Ducking`; seconds of
+// level time).
+struct RtcwGuestDuck {
+  int32_t duck_frame = -1;  // the duck's frame; -1: it does not duck
+  bool duck_fresh = false;  // not played yet: a held one is shown again, still
+  bool duck_shoot = false;  // it fires from down there
+  bool ducked = false;      // it is down
+  double duck_hold = 0;     // it stays low until
+};
+
 // The older game's monster a character stands as (rtcw_campaign_guest.hpp; ms of level time).
 struct RtcwGuestNow {
   // The attack in hand, named as the older games' shared code names it (rtcw_guest_acts.hpp); its
@@ -292,6 +302,7 @@ struct RtcwGuestNow {
   bool bursts = false;   // it came apart, `fell_by` how hard by its game's own measure
   int32_t fell_by = 0;
   float gait = 0;  // ms into its walk, run or stand
+  RtcwGuestDuck duck;
 };
 
 // What a guest let go, for the game to do after each frame. The lines of one shot come one after

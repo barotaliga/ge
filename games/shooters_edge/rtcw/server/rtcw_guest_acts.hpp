@@ -75,6 +75,16 @@ bool rtcw_quake_guest_steps(const RtcwGuestActor& who);
 // Whether it began one.
 bool rtcw_quake2_guest_chooses(const RtcwGuestActor& who);
 bool rtcw_quake2_guest_steps(const RtcwGuestActor& who);
+// A shot of an enemy's reaches it from `dist` off at `speed`: whether it ducks from it now. What it
+// was doing is cut short.
+bool rtcw_quake2_guest_dodges(const RtcwGuestActor& who, ge::shooter::Vec3f shooter, float dist,
+                              float speed);
+// One tenth of its duck: the frame of its model it shows, and whether the duck goes on.
+struct RtcwGuestDucks {
+  int32_t frame = 0;
+  bool lasts = false;
+};
+RtcwGuestDucks rtcw_quake2_guest_ducks(const RtcwGuestActor& who);
 // What it fires as it falls, at the frame it shows.
 void rtcw_quake2_guest_dies(const RtcwGuestActor& who);
 // The death a blow of `damage` gives one of Quake II's with `ways` of them.
