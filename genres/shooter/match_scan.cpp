@@ -24,6 +24,7 @@ float dist(Vec3f a, Vec3f b) {
 
 void MatchScan::level(const std::array<int32_t, kMatchSlots>& frags) {
   was_dead_.fill(false);
+  lived_.fill(0);
   was_health_.fill(0);
   alive_weapon_.fill(0);
   alive_items_.fill(0);
@@ -93,6 +94,7 @@ MatchScan::Death MatchScan::death_of(const MatchFrame& f, int victim) const {
     if (dd.seen[js]) dd.origins[js] = f.player[js].origin;
     dd.weapons[js] = f.player[js].active;
     dd.launches[js] = f.player[js].launch;
+    if (was_dead_[js]) dd.dead_s[js] = static_cast<float>(now - lived_[js]);
   }
   dd.jumped = jumped_;
   dd.victim_weapon = alive_weapon_[ks];
@@ -162,6 +164,7 @@ void MatchScan::frame(const MatchFrame& f, bool find_deaths) {
     was_dead_[ks] = dead;
     if (health >= 0) was_health_[ks] = health;
     if (!dead) {
+      lived_[ks] = now;
       if (p.active >= 0) alive_weapon_[ks] = p.active;
       if (p.items >= 0) alive_items_[ks] = p.items;
       if (p.rockets >= 0) alive_rockets_[ks] = p.rockets;
@@ -296,6 +299,7 @@ void MatchScan::settle(const Death& dd) {
     const size_t ks = static_cast<size_t>(k.killer);
     k.killer_active = dd.weapons[ks];
     k.killer_at = dd.origins[ks];
+    k.killer_dead_s = dd.dead_s[ks];
     if (dd.seen[ks]) k.distance = dist(k.killer_at, dd.victim_at);
     k.telefrag = dd.was_told ? dd.told.telefrag
                              : dd.seen[ks] && k.distance <= kTelefragReach &&
