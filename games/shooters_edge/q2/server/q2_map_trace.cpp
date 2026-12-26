@@ -6,11 +6,12 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <utility>
 
 #include "brush/trace.hpp"
+#include "core/output.hpp"
 #include "shooter/turned.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -208,10 +209,10 @@ void check_list(const Q2Server& s) {
     if (!can_meet(s.entities[i])) continue;
     while (at < s.blockers.list.size() && size_t(s.blockers.list[at]) < i) at++;
     if (at < s.blockers.list.size() && size_t(s.blockers.list[at]) == i) continue;
-    std::fprintf(stderr,
-                 "q2 blockers: entity %zu (%s) can stop a trace and is not listed; next: find what "
-                 "sets its solid, box, pad or gone without the field's own assignment\n",
-                 i, s.entities[i].classname.c_str());
+    ge::core::output::error(
+        "q2 blockers: entity " + std::to_string(i) + " (" + std::string(s.entities[i].classname) +
+        ") can stop a trace and is not listed; next: find what sets its solid, box, pad or gone "
+        "without the field's own assignment");
     std::abort();
   }
 }

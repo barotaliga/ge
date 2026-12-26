@@ -7,9 +7,9 @@
 #include "shooters_edge/q2/server/q2_roster.hpp"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 
+#include "core/output.hpp"
 #include "shooters_edge/q2/server/q2_map_kinds.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_targets_internal.hpp"
@@ -65,10 +65,9 @@ void check(const Q2Server& s) {
   if (now.items == r.items && now.brushes == r.brushes && now.hurts == r.hurts &&
       now.teamed == r.teamed && now.drawn == r.drawn && now.packs == r.packs)
     return;
-  std::fputs(
+  ge::core::output::error(
       "q2_roster: an entity changed its kind unseen; next: set its classname, model, item or "
-      "team_master through its own assignment (q2_roster.hpp)\n",
-      stderr);
+      "team_master through its own assignment (q2_roster.hpp)");
   std::abort();
 }
 #endif

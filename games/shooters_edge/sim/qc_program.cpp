@@ -8,11 +8,12 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <utility>
 
+#include "core/output.hpp"
 #include "progs/file.hpp"
 #include "progs/layout.hpp"
 
@@ -212,10 +213,10 @@ void check_passed(const QcProgram& q, size_t from, size_t to) {
   const ge::shooter::EdictPool& pool = q.sv->edicts;
   for (size_t k = from; k < to; k++) {
     if (q.live[k] == 0 ? pool[k].free : !pool[k].free && same(pool[k], q.mirrored[k])) continue;
-    std::fprintf(stderr,
-                 "qc_program: entity %zu changed without a mark; next: find the Edict reference "
-                 "held across EdictPool::shut (the physics frame's loop) and take it again after\n",
-                 k);
+    ge::core::output::error(
+        "qc_program: entity " + std::to_string(k) +
+        " changed without a mark; next: find the Edict reference held across EdictPool::shut "
+        "(the physics frame's loop) and take it again after");
     std::abort();
   }
 }
