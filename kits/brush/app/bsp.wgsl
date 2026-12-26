@@ -287,7 +287,7 @@ struct Mover {
 // The room round the eye (render/room_probe.hpp, r_reflections_probe), or a 1-texel blank cube.
 @group(2) @binding(18) var room_probe: texture_cube<f32>;
 // The software look's palette indices (draw_data.hpp's Scene::palette_indices: an index / 255 a texel, in
-// the atlas's places and mips) and its colourmap (Scene::colormap: 256 x 64, row 0 the brightest).
+// the atlas's places and mips) and its colourmap (Scene::colormap: 256 wide, row 0 the brightest).
 @group(2) @binding(19) var palette_indices: texture_2d<f32>;
 @group(2) @binding(20) var colormap: texture_2d<f32>;
 // The software look's word a vertex (bsp_draw.hpp's soft_face_mips): its face's level in the low
@@ -1328,16 +1328,38 @@ const kPaletteRow = 64;
 // The colourmap's first row of the game's blend table (draw_data.hpp's kBlendRow).
 const kBlendRow = 65;
 
-// The palette index whose colour is nearest `c` (linear, as the colourmap loads).
+// The colourmap's first row of the palette's cells (palette_cells.hpp), and the cells' cube.
+const kCellsRow = 321;
+const kCells = 16;
+const kCellsTop = 1.03;
+
+fn soft_cell_texel(n: i32) -> vec4f {
+  return textureLoad(colormap, vec2i(n & 255, kCellsRow + (n >> 8u)), 0);
+}
+fn soft_byte(t: vec4f) -> i32 { return i32(t.a * 255.0 + 0.5); }
+
+// The palette index whose colour is nearest `c` (linear, as the colourmap loads), the first of
+// equals: out of the few its cell of the colour cube keeps, or out of all past the cube.
 fn soft_index(c: vec3f) -> i32 {
+  let heads = 2 * kCells * kCells * kCells;
+  var first = heads;
+  var count = 256;
+  if (all(c < vec3f(kCellsTop))) {
+    let k = min(vec3i(sqrt(max(c, vec3f(0.0)) / kCellsTop) * f32(kCells)), vec3i(kCells - 1));
+    let head = 2 * (k.x + kCells * (k.y + kCells * k.z));
+    first += soft_byte(soft_cell_texel(head)) + 256 * soft_byte(soft_cell_texel(head + 1));
+    count = soft_byte(soft_cell_texel(first));
+    first++;
+  }
   var best = 0;
   var least = 1e30;
-  for (var i = 0; i < 256; i++) {
-    let d = textureLoad(colormap, vec2i(i, kPaletteRow), 0).rgb - c;
+  for (var i = 0; i < count; i++) {
+    let t = soft_cell_texel(first + i);
+    let d = t.rgb - c;
     let e = dot(d, d);
     if (e < least) {
       least = e;
-      best = i;
+      best = soft_byte(t);
     }
   }
   return best;

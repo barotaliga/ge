@@ -1646,6 +1646,18 @@ median of three runs of each build in swapped order (`se-client --spans=120`, th
 
 The picture is the same to the pixel there and in 54 pictures from eleven maps.
 
+**What index a colour is.** A liquid's face goes through the game's blend table by palette index, and
+each of its pixels searched the palette for two colours, its own and the one behind: 512 texture
+reads. base1's pool filling the view (M3 Max, 2560x1440, `319,680,-236`, yaw 90) spent 4.83 ms of the
+classic look's 7.65 there, more than the modern look's whole frame (5.01). The colourmap now carries the palette's
+cells (`kits/brush/app/palette_cells.hpp`): each cell of a 16 x 16 x 16 cube of colours lists the
+indices that are nearest to some colour in it, 3.1 on average and 29 at the most in Quake II's
+palette, so a colour is found in 3 reads and its cell's list, the first of equals as before. Two
+million colours named the same index as the whole search. `bsp.liquids`
+on the software adapter, `se-client --spans=6` at 640x360 beside a build, two rounds each: that
+pool 137 and 137 to 35 and 34 ms; waste1, with little slime in the view, 3.4 and 3.8 to 5.2 and
+4.3 ms. Eleven classic pictures of five maps are the same to the byte.
+
 ## A large map's first frame
 
 2026-12-24. `mge2m1`, one of the newest Quake maps, was drawn 42.9 s after it was asked for on the

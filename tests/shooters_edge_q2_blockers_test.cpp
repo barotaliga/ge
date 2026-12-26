@@ -90,8 +90,8 @@ TEST(a_walk_of_the_items_meets_one_added_on_the_way) {
   const auto s = std::make_unique<Q2Server>();
   s->entities.resize(4);
   s->entities[2].item = 0;
-  CHECK_EQ(next_item(*s, 0), 2);
+  CHECK(next_item(*s, 0) == 2);
   s->entities.emplace_back().item = 1;
-  CHECK_EQ(next_item(*s, 3), 4);
-  CHECK_EQ(next_item(*s, 5), -1);
+  CHECK(next_item(*s, 3) == 4);
+  CHECK(next_item(*s, 5) == -1);
 }
