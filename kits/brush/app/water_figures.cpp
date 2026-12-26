@@ -7,7 +7,7 @@
 #include "brush/app/water_figures.hpp"
 
 #include "brush/app/water_figures.wgsl.hpp"
-#include "gpu/shader.hpp"
+#include "gpu/pipeline.hpp"
 
 namespace ge::brush::app {
 namespace r = ge::render;
