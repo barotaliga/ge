@@ -4,7 +4,8 @@ button 188 -1536 -592  # opens the door at 192 -1408 -360
 button 920 953 -732    # lets go of the field before the data CD
 key 864 1000 -712      # the data CD, for the card readers
 button -304 156 -730   # a card reader: opens the doors to the west half
-go -160 856 -1088      # through the round door and the flooded pipe, and up in the pool
+button -1416 612 -858   # lets go of the field across the cell with the hole down to the pipe
+go -160 856 -1088      # down the hole and through the flooded pipe, and up in the pool
 button -610 736 -614   # the crusher over the hanging prisoner, who falls for the security pass
 key -848 936 -617      # the security pass
 exit 184 1296 -616     # to jail3

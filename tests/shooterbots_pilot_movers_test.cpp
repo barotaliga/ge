@@ -318,6 +318,103 @@ TEST(a_rider_waits_at_the_rim_of_a_raft_that_is_nearest_the_floor_he_steps_off_o
   CHECK(w.forward == 0 && w.side == 0);
 }
 
+TEST(a_rider_borne_past_his_stop_plans_again_where_the_train_stands_and_not_while_it_runs) {
+  // e3m4's train over the well: he lined up for a jump off its first stop, and it had gone on to
+  // the next, a step from where he was going.
+  static const sb::BrushModel model{};
+  sb::NavMover train;
+  train.ent = 41;
+  train.model = &model;
+  train.absmin = {-64, -64, -16};
+  train.absmax = {64, 64, 0};
+  train.stops = {{0, 0, 0}, {192, 0, 0}};
+  train.stop_wait_s = {4, 4};
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[0].mover = 41;
+  g.nodes[1].origin = {288, 0, 24};
+  g.movers = {train};
+  sb::NavLink off;
+  off.to = 1;
+  off.kind = sb::NavKind::jump;
+  off.mover = 41;
+  off.stop = 0;
+  sb::Pilot p;
+  p.g = &g;
+  p.clock_s = 10;
+  p.mode = sb::PilotMode::wait;
+  p.set.lip_walk = 1;
+  const auto borne = [&](float at, double still_s) {
+    sb::NavMover now = train;
+    now.absmin.x += at;
+    now.absmax.x += at;
+    const std::vector<sb::NavMover> movers = {now};
+    sb::Pilot::MoverSeen seen;
+    seen.ent = 41;
+    seen.at_s = p.clock_s - still_s;
+    p.movers_seen[0] = seen;
+    sb::PilotSense s;
+    s.origin = {at, 0, 24};
+    s.onground = true;
+    s.movers = movers;
+    return pp::borne_past(p, s, off, 0, 1);
+  };
+  CHECK(borne(192, 2));
+  CHECK(!borne(192, 0));  // it only passes
+  CHECK(!borne(0, 2));    // at the stop he steps off at
+  CHECK(!borne(96, 2));   // held up between them
+  p.set.lip_walk = 0;     // a match
+  CHECK(!borne(192, 2));
+  p.set.lip_walk = 1;
+  g.movers[0].stop_wait_s = {4, 0};  // a corner it goes round
+  CHECK(!borne(192, 2));
+}
+
+TEST(who_waits_at_a_lip_steps_back_from_it_and_goes_aside_only_along_the_floor) {
+  const auto box = [](Vec3f lo, Vec3f hi) {
+    ge::shooter::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  const ge::shooter::ModelData floor =
+      ge::shooter::build_brush_model({box({-256, -256, -64}, {0, 256, 0})});
+  const ge::shooter::BrushModel map = floor.model();
+  ge::shooter::MoveWorld world;
+  sb::map_world(map, world);
+  sb::Pilot p;
+  p.mode = sb::PilotMode::wait;
+  p.set.lip_walk = 1;
+  sb::PilotSense s;
+  s.world = &world;
+  s.onground = true;
+  s.origin = {8, 0, 24};  // facing east, his middle past the edge
+  pp::Want w;
+  CHECK(pp::wait_off_lip(p, s, w));
+  CHECK(w.forward < 0);
+  s.origin = {-100, 0, 24};
+  w = {};
+  CHECK(!pp::wait_off_lip(p, s, w));
+  p.set.lip_walk = 0;
+  s.origin = {8, 0, 24};
+  CHECK(!pp::wait_off_lip(p, s, w));
+  // Out of a lift's way: along the floor, and not over its edge.
+  p.set.lip_walk = 1;
+  s.origin = {-8, 0, 24};
+  w.forward = 1;
+  pp::clear_on_floor(p, s, {-1, 0, 0}, w);
+  CHECK(w.forward < -0.9f);
+  w.forward = 1;
+  pp::clear_on_floor(p, s, {1, 0, 0}, w);
+  CHECK(w.forward == 0 && w.side == 0);
+  s.origin.z = 24 + 40;  // up on a plat over the hall's floor: down beside it
+  s.origin.x = -100;
+  w.forward = 1;
+  pp::clear_on_floor(p, s, {-1, 0, 0}, w);
+  CHECK(w.forward < -0.9f);
+}
+
 TEST(a_walk_onto_a_moving_platform_from_off_it_boards_it_and_one_across_its_top_does_not) {
   // boss1's train between its two stops over the lava, the ledge (node 0), its top (1, 2).
   sb::NavGraph g;
@@ -340,6 +437,153 @@ TEST(a_walk_onto_a_moving_platform_from_off_it_boards_it_and_one_across_its_top_
   CHECK(!pp::boards_platform(g, jump, 0, 1));  // a jump is the gap's to guard
   g.movers[0].stops.resize(1);                 // one stop: a plat, not a moving platform
   CHECK(!pp::boards_platform(g, onto, 0, 1));
+}
+
+TEST(a_run_off_a_moving_platforms_top_is_free_of_the_guard_till_it_has_sunk) {
+  // ware2's: off its highest stop, 88 up, over a slit to the floor at 24.
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {720, -644, 88};
+  g.nodes[0].mover = 372;
+  g.nodes[1].origin = {736, -768, 24};
+  sb::NavMover train;
+  train.ent = 372;
+  train.stops = {{0, 0, 252}, {0, -128, 252}};
+  static const sb::BrushModel model{};
+  train.model = &model;
+  g.movers = {train};
+  sb::NavLink off;
+  off.kind = sb::NavKind::walk;
+  off.mover = 372;
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.origin = {726, -650, 80};
+  CHECK(pp::leaves_platform(p, s, off, 0, 1));
+  CHECK(!pp::leaves_platform(p, s, off, 1, 0));  // onto it
+  s.origin.z = 30;
+  CHECK(!pp::leaves_platform(p, s, off, 0, 1));  // gone down with it
+  s.origin.z = 80;
+  g.nodes[1].mover = 372;
+  CHECK(!pp::leaves_platform(p, s, off, 0, 1));  // across its top
+}
+
+TEST(a_step_off_a_platform_waits_for_nothing_once_he_is_past_its_edge) {
+  // ware2's platform gone on from the stop while he is in the air beside it, and on the ledge.
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {720, -644, 88};
+  g.nodes[0].mover = 372;
+  g.nodes[1].origin = {736, -768, 24};
+  static const sb::BrushModel model{};
+  sb::NavMover rest;
+  rest.ent = 372;
+  rest.model = &model;
+  rest.absmin = {688, -708, 40};
+  rest.absmax = {752, -580, 64};
+  rest.stops = {{0, 0, 0}, {0, 512, 0}};
+  g.movers = {rest};
+  sb::NavMover gone = rest;
+  gone.absmin.y += 64;
+  gone.absmax.y += 64;
+  const std::vector<sb::NavMover> movers = {gone};
+  sb::NavLink off;
+  off.to = 1;
+  off.mover = 372;
+  off.stop = 0;
+  sb::Pilot p;
+  p.g = &g;
+  p.set.board_free = true;
+  sb::PilotSense s;
+  s.movers = movers;
+  s.origin = {730, -640, 88};
+  s.onground = true;
+  CHECK(pp::mover_in_way(p, s, off, 0, 1));  // on it still: it left the stop with him
+  s.origin = {730, -720, 70};
+  s.onground = false;
+  CHECK(!pp::mover_in_way(p, s, off, 0, 1));  // in the air past its edge
+  s.origin = {736, -760, 24};
+  s.onground = true;
+  CHECK(!pp::mover_in_way(p, s, off, 0, 1));  // down there
+}
+
+TEST(a_lift_that_never_stands_still_is_left_as_it_passes_the_floor) {
+  // fact2's car up its shaft, the floor (its top at 0) to the east, its lintel at 128.
+  const auto box = [](Vec3f lo, Vec3f hi) {
+    ge::shooter::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  const ge::shooter::ModelData shaft = ge::shooter::build_brush_model(
+      {box({48, -64, -512}, {256, 64, 0}), box({48, -64, 128}, {256, 64, 512})});
+  const ge::shooter::BrushModel map = shaft.model();
+  ge::shooter::MoveWorld world;
+  sb::map_world(map, world);
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[0].mover = 119;
+  g.nodes[1].origin = {96, 0, 24};
+  static const sb::BrushModel model{};
+  sb::NavMover rest;
+  rest.ent = 119;
+  rest.model = &model;
+  rest.speed = 100;
+  rest.absmin = {-48, -48, -16};
+  rest.absmax = {48, 48, 0};
+  rest.stops = {{0, 0, 0}, {0, 0, 512}};
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  const auto off = [&](float up) {
+    sb::NavMover now = rest;
+    now.absmin.z += up;
+    now.absmax.z += up;
+    const std::vector<sb::NavMover> movers = {now};
+    sb::PilotSense s;
+    s.world = &world;
+    s.movers = movers;
+    s.onground = true;
+    s.origin = {0, 0, 24 + up};
+    return pp::steps_off_now(p, s, rest, g.nodes[1]);
+  };
+  CHECK(!off(-120));  // far under it yet
+  CHECK(off(-30));    // run at: a step up by the time he is at the edge
+  CHECK(off(0));
+  CHECK(off(60));    // past it, and dropped onto it
+  CHECK(!off(80));   // his head at the lintel
+  CHECK(!off(200));  // gone by
+}
+
+TEST(a_node_under_a_belts_slab_is_reached_on_the_slab) {
+  // ware2's ramp: the nodes on the ramp, small trains with their tops 14 over it.
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  g.nodes[0].origin = {1216, -800, 101};
+  static const sb::BrushModel model{};
+  sb::NavMover slab;
+  slab.ent = 379;
+  slab.model = &model;
+  slab.absmin = {1184, -824, 67};
+  slab.absmax = {1248, -776, 91};
+  slab.stops = {{0, 0, 0}, {64, 0, 16}};
+  g.movers = {slab};
+  sb::Pilot p;
+  p.g = &g;
+  p.route = {0};
+  p.set.board_free = true;
+  sb::PilotSense s;
+  s.movers = g.movers;
+  s.origin = {1214, -797, 115};
+  s.onground = true;
+  CHECK(pp::reached(p, s, 0));
+  s.origin.z = 125;
+  CHECK(!pp::reached(p, s, 0));  // over it, on something else
+  s.origin.z = 115;
+  g.movers.clear();
+  s.movers = {};
+  CHECK(!pp::reached(p, s, 0));  // on no belt
 }
 
 TEST(a_jump_onto_a_pump_is_flown_to_land_while_it_is_down) {
@@ -573,6 +817,56 @@ TEST(before_a_shut_door_he_starts_from_the_floor_on_his_own_side_of_it) {
   CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) == 2);
   g.nodes[2].origin.z = -40;
   CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) != 2);
+}
+
+TEST(a_swimmer_pressed_to_a_shut_gate_starts_from_the_water_on_his_side) {
+  // train's: the water's cells 32 apart through a gate, the one in it his nearest.
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  std::vector<sb::NavExtraLink> links;
+  for (int32_t i = 0; i < 3; i++) {
+    g.nodes[static_cast<size_t>(i)].origin = {0, static_cast<float>(32 * i), -100};
+    g.nodes[static_cast<size_t>(i)].swim = true;
+  }
+  for (const auto& [a, b] : {std::pair{0, 1}, {1, 0}, {1, 2}, {2, 1}})
+    links.push_back({a, b, sb::NavKind::swim, 1});
+  sb::nav_add_links(g, links);
+  for (sb::NavLink& l : g.links) l.mover = 7;
+  sb::NavNode off;  // on south, away from the gate
+  off.origin = {0, -32, -100};
+  off.swim = true;
+  g.nodes.push_back(off);
+  const sb::NavExtraLink on[] = {{0, 3, sb::NavKind::swim, 1}, {3, 0, sb::NavKind::swim, 1}};
+  sb::nav_add_links(g, on);
+  const int32_t shut[1] = {7};
+  CHECK(pp::beside_shut(g, 1, {0, 20, -100}, shut, {}, true) == 0);
+  CHECK(pp::beside_shut(g, 1, {0, 20, -100}, shut) == 1);  // on his feet no water is a start
+}
+
+TEST(a_step_the_guard_never_lets_him_take_is_missed_and_so_are_those_beside_it) {
+  // A walk, then a drop: given up on, the drop is off his ways and the walk is not.
+  sb::NavGraph g;
+  g.nodes.resize(4);
+  for (int32_t i = 0; i < 4; i++)
+    g.nodes[static_cast<size_t>(i)].origin = {static_cast<float>(200 * i), 0, i < 2 ? 280.f : 24.f};
+  const sb::NavExtraLink links[] = {
+      {0, 1, sb::NavKind::walk, 1}, {1, 2, sb::NavKind::drop, 1}, {2, 3, sb::NavKind::walk, 1}};
+  sb::nav_add_links(g, links);
+  sb::Pilot p;
+  p.g = &g;
+  p.set.give_up = p.set.jumper.cuts_all = true;  // as a campaign's bot has it
+  p.route = {0, 1, 2, 3};
+  p.mode = sb::PilotMode::walk;
+  CHECK(!sb::pilot_way(p, 0, 3).nodes.empty());
+  sb::pilot_give_up_step(p);
+  CHECK(p.route.empty() && p.mode == sb::PilotMode::idle);
+  CHECK(!sb::pilot_way(p, 0, 1).nodes.empty());
+  CHECK(sb::pilot_way(p, 0, 3).nodes.empty());
+  // Forgiven only where nothing else leads on: it is the last one missed, and the only way.
+  sb::pilot_forgive(p, 0, 1);
+  CHECK(sb::pilot_way(p, 0, 3).nodes.empty());
+  sb::pilot_forgive(p, 0, 3);
+  CHECK(!sb::pilot_way(p, 0, 3).nodes.empty());
 }
 
 TEST(of_a_lift_that_goes_on_level_only_the_straight_leg_by_him_is_in_the_way) {
@@ -1044,6 +1338,30 @@ TEST(a_climber_under_a_beam_beside_the_ladder_drops_back_into_its_line) {
   w.forward = 1;
   pp::ladder_line(s, {0, 0, 24}, 90, w);
   CHECK(w.forward == 1 && !w.duck);
+}
+
+// bunk1's ladder stands free in its shaft: he came down in the corner behind it, 40 beside it and
+// 56 past its foot, and pressed south and east at it there for seven minutes.
+TEST(behind_a_ladder_or_beside_it_he_goes_to_its_foot_first) {
+  sb::PilotSense s;
+  s.onground = true;
+  const auto asked = [&](Vec3f at) {
+    s.origin = at;
+    pp::Want w;
+    w.yaw = 270;
+    w.forward = 1;
+    w.jump = true;
+    pp::ladder_line(s, {0, 8, 24}, 270, w);
+    return w;
+  };
+  pp::Want w = asked({0, -48, 24});  // behind it
+  CHECK(!w.jump && w.forward == 1 && std::fabs(std::remainder(w.yaw - 90, 360.f)) < 1);
+  w = asked({-40, 8, 24});  // beside it
+  CHECK(!w.jump && w.forward == 1 && std::fabs(std::remainder(w.yaw, 360.f)) < 1);
+  w = asked({0, -4, 24});  // before it: up
+  CHECK(w.jump && w.forward == 1 && w.yaw == 270);
+  s.onground = false;
+  CHECK(asked({-40, 8, 60}).jump);  // on it, or flying at it: as before
 }
 
 // fact2's conveyor belt, faster than half his run: he feels it pull and hops.

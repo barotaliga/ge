@@ -260,6 +260,7 @@ struct MapNav {
     ge::shooterbots::NavKind kind = ge::shooterbots::NavKind::drop;  // or a swim up from below
     // A walk over a ramp swung up (map_nav_parts.hpp `swung_spans`): `rest` its angles then.
     bool span = false;
+    bool leaf = false;  // a leaf that turns down off its hole: `rest` its angles while shut
   };
   std::vector<Hatch> hatches;
   int64_t teleport_links = 0, closed_links = 0, harm_links = 0;
@@ -269,10 +270,18 @@ struct MapNav {
   int64_t draft_falls = 0;   // falls down into an updraft, cut (`cut_draft_falls`)
   int64_t lift_falls = 0;    // falls down a plat's shaft, cut (`cut_lift_falls`)
   int64_t held_rides = 0;    // rides up on a lift its own field holds down (`cut_held_rides`)
+  int64_t car_walls = 0;     // ways through a lift car's walls and rails, cut (`cut_car_walls`)
   int64_t ladder_links = 0;  // climbs up a ladder (Quake II's, `NavLink::ladder`)
   // The doors that start open, a ladder on them let down out of reach: it is there to climb once
   // they are used (hangar2's, up out of the water by the button on the ledge over it).
   std::vector<int32_t> ladder_doors;
+  // The climbs under a turning leaf shut over the ladder's top (mine3's, up out of the water to
+  // the lever over the bridge): made with the hatches, open once `door` has turned.
+  struct LidClimb {
+    ge::shooterbots::NavExtraLink link;
+    int32_t door = -1;
+  };
+  std::vector<LidClimb> lid_climbs;
   // The water a mover raises in a pit (Quake II's `func_water`): the nodes of its top once it is
   // up, no way across till then. `drawn_up`: the map draws it raised and it starts sunk.
   struct Flood {
@@ -476,7 +485,7 @@ bool push_carries_into(const HurtBox& push, int angle, const HurtBox& kill);
 // player's box into a killing box: rboss's electric strip in a pit's
 // floor lies between nodes on either side of it, and a walk across it killed him. How many cut.
 // A drop's landing too: on its floor up to `kDropCarry` on past its node, where a fall at a
-// run carries on.
+// run carries on; and a jump down's all the way down over its landing.
 constexpr float kDropCarry = 96;
 int64_t cut_hurt_links(NavGraph& g, const std::vector<HurtBox>& boxes);
 
@@ -486,6 +495,17 @@ int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers);
 // Cuts the rides up on a lift that stays down while he is on it (`NavMover::held_down`): the way
 // is down its shaft and out at the bottom. Returns how many.
 int64_t cut_held_rides(NavGraph& g, std::span<const NavMover> movers);
+// A door that may be a lift: its edict, and its solid where it stands.
+struct LiftCar {
+  int32_t ent = -1;
+  ge::shooter::Solid solid;
+};
+// Cuts the ways through the walls and railings of the `cars`, doors that rise with whoever stands
+// on their floor (mine3's lift out: open on one side, a post at two corners, knee-high rails). The
+// nav walks where a door stands as if it were not there, and he pressed at the rail from the side.
+// A door with no floor of its own to stand on is no car and keeps its ways. Returns how many;
+// `walled` marks the nodes in the walls themselves, which no later bridge may land on.
+int64_t cut_car_walls(NavGraph& g, std::span<const LiftCar> cars, std::vector<uint8_t>& walled);
 // Tells each fall or walk through a pillar that sinks when called (`NavMover::sinks`), where it
 // stands raised, that mover (`NavLink::mover`), so the pilot waits for it to go down. The nav's
 // proofs hold it sunk, its top level with the floor they land on. Returns how many.

@@ -240,6 +240,26 @@ TEST(a_walk_whose_side_step_falls_into_lava_far_below_is_marked_and_one_further_
   CHECK(!g.links[1].brink_side);  // 120 in: a side step lands on the ledge
 }
 
+TEST(a_bridge_over_slime_is_one_floor_and_the_pool_beside_it_is_not) {
+  // lab's broken walk 180 over its pool: a jump that lands along on it has crossed.
+  std::vector<sh::Brush> brushes = {box({-512, -512, -256}, {512, 512, -200}),
+                                    box({-256, -32, -16}, {256, 32, 0}),
+                                    box({-512, -512, -200}, {512, 512, -150})};
+  brushes[2].contents = sh::kContentsSlime;
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-512, -512, -256};
+  world.solids[0].maxs = {512, 512, 0};
+  world.count = 1;
+  const sb::NavGraph g;
+  CHECK(sb::pilot_parts::one_floor(g, world, {-200, 0, 24}, {200, 0, 24}));
+  CHECK(!sb::pilot_parts::one_floor(g, world, {200, 0, 24}, {400, 0, 24}));        // off its end
+  CHECK(!sb::pilot_parts::one_floor(g, world, {0, 200, -176}, {100, 200, -176}));  // in the slime
+}
+
 TEST(a_walk_along_a_beam_over_a_deep_pit_is_a_lip_and_one_on_a_wide_floor_or_by_a_wall_is_not) {
   // e1m6's spike pit: a beam 16 wide (x -8..8, its top at 0) over a pit 200 deep, a wide floor
   // west of x -256 (top at 0), and a ledge 16 wide along a wall (x 248..264, the wall east of it).
@@ -543,6 +563,20 @@ TEST(on_a_lid_over_a_trench_the_way_starts_at_the_floor_beside_it) {
   CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, open, true) == 0);
   g.nodes[0].origin.z = g.nodes[2].origin.z = 100;  // no floor at his height
   CHECK(sb::pilot_parts::off_lid(g, 1, {8, -8, 24}, lid) == 1);
+}
+
+TEST(on_a_slab_sunk_under_him_the_way_starts_at_the_floor_beside_it) {
+  // e2m7's stair of slabs a button raises: the node nearest him is on the raised one, 40 over him.
+  const sb::NavGraph g = graph({{0, -64, 16}, {0, 0, 64}, {0, 90, -80}, {48, 0, 16}}, {{1, 3}});
+  const auto open = [](sh::Vec3f, sh::Vec3f) { return true; };
+  CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 24}, open) == 3);
+  // A wall on that side: the floor on the other.
+  const auto walled = [](sh::Vec3f, sh::Vec3f b) { return b.x < 24; };
+  CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 24}, walled) == 0);
+  // Raised, he stands at the node's own height; and with no way off it none is made up.
+  CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 64}, open) == -1);
+  const auto shut = [](sh::Vec3f, sh::Vec3f) { return false; };
+  CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 24}, shut) == -1);
 }
 
 TEST(a_wheel_that_turns_under_a_floor_hurts_nobody_on_it) {

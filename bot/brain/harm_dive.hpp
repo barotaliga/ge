@@ -11,6 +11,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "bot/brain/harm_out.hpp"
@@ -30,6 +31,13 @@ std::vector<ge::shooter::Vec3f> dive_out(
 std::vector<ge::shooter::Vec3f> floor_out(
     const NavGraph& g, const std::function<bool(ge::shooter::Vec3f, ge::shooter::Vec3f)>& clear,
     ge::shooter::Vec3f at);
+
+// Where he waits for the lift his way out ends on (at `end`) while it is raised, its top at `top`
+// of it now: the floor nearest `self` that is not under it. None: it is down, or no lift. A plat
+// stays up as long as he is in its shaft: he hung under e2m5's in the slime to the end of the map.
+std::optional<ge::shooter::Vec3f> off_the_lift(const NavGraph& g,
+                                               const std::function<float(const NavMover&)>& top,
+                                               ge::shooter::Vec3f end, ge::shooter::Vec3f self);
 
 // The keys and the view (`yaw`, `pitch`: turned a command's worth) of a swimmer at `self` along
 // `way`, which gives up the places he has reached. False: nothing left of it.

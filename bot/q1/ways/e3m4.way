@@ -6,9 +6,9 @@ trigger 1764 -576 -20
 button 2340 -1512 -128
 trigger 144 -576 -220
 button -352 -1252 -34  # shot
-button -112 -836 -208  # shot
 button -192 -1152 -268  # shot
 trigger 224 -1284 -192
 button 224 -1794 -192
+go 296 -2000 200  # off the lift at the top
 trigger 672 -1572 200
 exit 672 268 72

@@ -997,6 +997,30 @@ void poke_trigger(Fighter& f, const ge::shooterbots::BotView& s, int me, const B
     cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
 }
 
+// PRESSED FROM A LIFT IT CALLS: back out of the button's hole before the car takes him up. Leaning
+// into it as the car left, he had his head under the hole's edge, and the car, stopped on him, went
+// back down and stayed (e3m4's lift to the exit: he got off it, and the way out was never found
+// again). True when the keys are taken.
+bool back_off_face(const ge::shooterbots::BotView& s, int me, const sb::Pilot& p, sh::Vec3f self,
+                   const ButtonSpot& b, sh::MoveCmd& cmd) {
+  constexpr float kClear = 32;  // his middle this far out from the button's: clear of its hole
+  if (p.set.lip_walk <= 0 || b.shoot || (b.push.x == 0 && b.push.y == 0)) return false;
+  const sh::Edict& he = s.sv.edicts[static_cast<size_t>(me)];
+  if ((he.flags & sh::kFlagOnGround) == 0 || he.groundentity <= 0) return false;
+  const sh::Edict& car = s.sv.edicts[static_cast<size_t>(he.groundentity)];
+  if (car.velocity.z <= 0) return false;
+  const float out = (b.at.x - self.x) * b.push.x + (b.at.y - self.y) * b.push.y;
+  if (out >= kClear || out < 0) return false;
+  const sh::Vec3f to{self.x - b.push.x * kClear, self.y - b.push.y * kClear, self.z};
+  if (to.x < car.absmin.x || to.y < car.absmin.y || to.x > car.absmax.x || to.y > car.absmax.y)
+    return false;
+  const double yaw = static_cast<double>(cmd.angles.y) * (ge::core::kPi / 180);
+  const double c = ge::core::libm::cos(yaw), sn = ge::core::libm::sin(yaw);
+  cmd.forward = static_cast<int16_t>(-320 * (b.push.x * c + b.push.y * sn));
+  cmd.side = static_cast<int16_t>(-320 * (b.push.x * sn - b.push.y * c));
+  return true;
+}
+
 // The keys onto button `b` (a touch presses it), what his run carries him counted: pressed
 // straight at it he ran past a plate in the floor and round it, 40 units off, until a throw
 // knocked him from e1m7's ledge.
@@ -1031,6 +1055,7 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
       route_drops(f.bot.pilot.pilot))
     return;
   const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
+  if (back_off_face(s, me, f.bot.pilot.pilot, self, b, cmd)) return;
   // One that turns on the teleporter round him for a moment: not before he is in it (e3m7's, shot
   // on the way down into the pit, was over again as he landed).
   if (b.within && !way_parts::touches(self, b.in_lo, b.in_hi)) return;

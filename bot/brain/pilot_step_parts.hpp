@@ -81,10 +81,11 @@ inline bool level(const NavGraph& g, int32_t a, int32_t b, bool slopes) {
 }
 
 // The player stands at the height of the segment a..b where it lies `f` along it (a stair's step
-// or a ramp's slope between two nodes is no more than a step off the line between them).
-inline bool on_height(const PilotSense& s, Vec3f a, Vec3f b, float f) {
+// or a ramp's slope between two nodes is no more than a step off the line between them), `up` more
+// over it on a slab that lies on that floor.
+inline bool on_height(const PilotSense& s, Vec3f a, Vec3f b, float f, float up = 0) {
   const float dz = s.origin.z - (a.z + (b.z - a.z) * f);
-  return dz <= kStandUp + 2 && dz >= -kStepHeight - 2;
+  return dz <= kStandUp + 2 + up && dz >= -kStepHeight - 2;
 }
 
 struct Want {
@@ -204,6 +205,9 @@ void hop_land_side(Pilot& p, const PilotSense& s, float err, float vh, float spe
 void missed_jump(Pilot& p, NavExtraLink j);
 // Its way over lava or slime, however far under.
 bool over_harm(const NavGraph& g, const MoveWorld* world, Vec3f S, Vec3f T);
+// A floor that does no harm all the way from `a` to `b`, a step up or down at most: a bridge over
+// slime is one (lab's, 180 over the pool: what lies far under it does not count).
+bool one_floor(const NavGraph& g, const MoveWorld& world, Vec3f a, Vec3f b);
 float flip_lead_s(const Pilot& p);
 // About to land at `B` from a jump, well off the way to the next jump's far side `next`: true with
 // the braking keys pressed early enough to bite at the touchdown (a person lands on a narrow ledge

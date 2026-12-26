@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "bot/brain/beams.hpp"
 #include "bot/brain/way_bosses.hpp"
+#include "bot/brain/way_charge.hpp"
 #include "bot/brain/way_exits.hpp"
 #include "bot/brain/way_gates.hpp"
 #include "bot/brain/way_keys.hpp"
@@ -43,6 +44,7 @@ namespace {
 
 constexpr float kGateWide = 64;      // an explosive narrower both ways is no way's gate, units
 constexpr float kPlateThick = 16;    // a door this thin lying flat is a floor's plate, units
+constexpr float kStepOver = 18;      // the move steps up this far, units
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
 constexpr int kToggleDoor = 32;      // a door's flag: it stays where a press sends it
 constexpr float kSillRoom = 4;  // a jump up lands on a sill before a shut gate this wide, units
@@ -155,6 +157,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.held_shut_was.clear();
   w.held_trap.clear();
   w.crossings.clear();
+  w.clear_of.clear();
   w.walls.clear();
   w.raised.clear();
   w.met.clear();
@@ -984,6 +987,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
             opens(target, st.doors) || way_stops_push(blocks, sb::block_value(b, "killtarget"));
         for (const std::string& blown : way_blown_names(blocks, target))
           st.opens = opens(blown.c_str(), st.doors) || st.opens;
+        for (const std::string& blown : way_charge_names(blocks, target))
+          st.opens = opens(blown.c_str(), st.doors) || st.opens;
         way_draft_rides(w, g, spec, blocks, sb::block_value(b, "killtarget"), st.button);
         if (target) st.target = target;
         st.lock = way_lock_item(blocks, target);  // a card reader: jail4's
@@ -1199,7 +1204,18 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         // target in his hands, and took the way back).
         if (shape.count > 0 && l.kind == sb::NavKind::walk) {
           const sh::HullTrace past = sh::player_trace(shape, n.origin, to);
-          if (past.fraction >= 1 && !past.startsolid) continue;
+          if (past.fraction >= 1 && !past.startsolid) {
+            w.clear_of.push_back({li, static_cast<int32_t>(a), e});
+            continue;
+          }
+          // Nor is one he walks up onto and over, a step at a time: bunk1's sagging bridge, a train
+          // that waits for its button and is the floor of the only way on till then.
+          const sh::Vec3f step{0, 0, kStepOver};
+          const sh::HullTrace over = sh::player_trace(shape, n.origin + step, to + step);
+          if (over.fraction >= 1 && !over.startsolid) {
+            w.clear_of.push_back({li, static_cast<int32_t>(a), e});
+            continue;
+          }
         }
         if (w.node_door[static_cast<size_t>(l.to)] == e || on_sill || through ||
             hits(n.origin, to) ||
@@ -1353,6 +1369,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   way_exit_links(w, g);  // an exit is walked into only as the step he is on
   way_key_monsters(w, s, blocks);
   way_key_bearers(w, s, blocks);
+  way_charge_steps(w, blocks);
 }
 
 }  // namespace ge::shooterbots

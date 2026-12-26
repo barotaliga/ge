@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "bot/brain/way_charge.hpp"
 #include "bot/brain/way_gates.hpp"
 #include "bot/brain/way_parts.hpp"
 
@@ -59,6 +60,16 @@ int way_key_come(const BotView& s, sh::Vec3f from) {
 void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s) {
   constexpr float kMoved = 32, kTall = 32, kWide = 16, kUnder = 24;
   for (WayStep& st : w.steps) {
+    if (way_is_charge(st)) {
+      if (st.done || st.ent >= 0) continue;
+      st.ent = way_charge_come(st, s);
+      if (st.ent < 0) continue;
+      const sh::Edict& d = s.sv.edicts[static_cast<size_t>(st.ent)];
+      st.lo = d.absmin;
+      st.hi = d.absmax;
+      st.node = way_node_in(g, st.lo, st.hi, true);
+      continue;
+    }
     if (st.comes && !st.done) {
       if (st.ent < 0) st.ent = way_key_come(s, st.lo);
       if (st.ent < 0) continue;

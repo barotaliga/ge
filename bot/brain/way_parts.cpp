@@ -864,7 +864,10 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
   const auto clear = [&](sh::Vec3f a, sh::Vec3f b) {
     const sh::HullTrace tr =
         sh::trace_move(s.sv, a, {-16, -16, -24}, {16, 16, 32}, b, sh::kTraceNoMonsters, me);
-    return !tr.startsolid && (tr.fraction >= 1 || tr.ent <= 0);
+    if (tr.startsolid) return false;
+    if (tr.fraction >= 1 || tr.ent <= 0) return true;
+    // (A turning wheel's blade is gone a moment on: mine1's drill, in the hole of its bowl.)
+    return length(s.sv.edicts[static_cast<size_t>(tr.ent)].avelocity) > 0;
   };
   // Proven at the server's gravity (the graph's at the game's usual: e1m8's is an eighth of it,
   // and its ledges are reached by its long jumps only).
@@ -960,6 +963,37 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
   w.plan_at = -1;
   w.broke_out += static_cast<int64_t>(b.links.size());
   return static_cast<int64_t>(b.links.size());
+}
+
+void way_waits_ride(WayThrough& w, const sb::Pilot& p, sh::Vec3f self, double t) {
+  if (way_parts::dist(self, w.still_at) > kWayStill) w.ride_waited = 0;
+  const auto comes_by = [&](size_t k) {
+    if (p.g == nullptr || k + 1 >= p.route.size()) return false;
+    const sb::NavNode& n = p.g->nodes[static_cast<size_t>(p.route[k])];
+    for (int32_t i = 0; i < n.links; i++) {
+      const sb::NavLink& l = p.g->links[static_cast<size_t>(n.first_link) + static_cast<size_t>(i)];
+      if (l.to != p.route[k + 1] || l.mover < 0) continue;
+      const auto m = std::find_if(p.g->movers.begin(), p.g->movers.end(),
+                                  [&](const sb::NavMover& x) { return x.ent == l.mover; });
+      return m != p.g->movers.end() && sb::moving_platform(*m) && m->calls.empty();
+    }
+    return false;
+  };
+  const bool waits =
+      (p.mode == sb::PilotMode::wait || p.lift_braked) && (comes_by(p.k) || comes_by(p.k + 1));
+  if (!waits) {
+    w.ride_tick = -1;
+    return;
+  }
+  const double ran = w.ride_tick >= 0 ? t - w.ride_tick : 0;
+  w.ride_tick = t;
+  if (w.ride_waited + ran > kWayRideWait_s) return;
+  w.ride_waited += ran;
+  w.step_since += ran;
+  w.prey_since += ran;
+  w.explore_since += ran;
+  if (w.still_since >= 0) w.still_since += ran;
+  w.prey_tick = w.prey_tick >= 0 ? w.prey_tick + ran : -1;
 }
 
 }  // namespace ge::shooterbots

@@ -50,6 +50,22 @@ Vec3f slit_middle(const NavGraph& g, int32_t a, int32_t b, Vec3f at) {
   return to;
 }
 
+namespace {
+
+// On a slab of a belt that runs over the floor (ware2's ramp of small trains, their tops 14 units
+// over the ramp the nodes lie on): how much higher over a node's height he may stand and have
+// reached it still, units. By the nodes' own measure he had passed none of them, and turned back
+// for the first each time the belt bore him on, until he was off the ramp's side.
+float slab_up(const Pilot& p, const PilotSense& s) {
+  constexpr float kSlab = 10;
+  if (!p.set.board_free || !s.onground) return 0;
+  for (const NavMover& m : p.g->movers)
+    if (moving_platform(m) && aboard(p, s, m.ent)) return kSlab;
+  return 0;
+}
+
+}  // namespace
+
 bool reached(const Pilot& p, const PilotSense& s, int32_t n) {
   const NavNode& b = node(*p.g, n);
   if (pool_floor(b) && over_floor(p, s, b.origin.z))  // a pool's floor node, swum over
@@ -76,7 +92,8 @@ bool reached(const Pilot& p, const PilotSense& s, int32_t n) {
   if (across(s.origin, b.origin) > p.set.arrive) return false;
   const float dz = s.origin.z - b.origin.z;
   if (b.mover >= 0) return on_mover_top(p, s, b.mover);
-  return dz <= kStandUp && dz >= -kStandUp;
+  if (dz < -kStandUp) return false;
+  return dz <= kStandUp || dz <= kStandUp + slab_up(p, s);
 }
 
 // Whether the link route[k] -> route[k + 1] is done. A walk on through its end (the next link a
@@ -93,6 +110,11 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
     const NavMover* rest = mover_of(g.movers, l->mover);
     const NavMover* now = mover_of(s.movers, l->mover);
     if (rest == nullptr || now == nullptr || !moving_platform(*rest)) return false;
+    // (Left at that stop, and it won't stand there: done as soon as he can run off it.)
+    if (p.set.board_free && l2 && l2->kind == NavKind::walk &&
+        node(g, p.route[k + 2]).mover != l->mover && never_waits(*rest) &&
+        steps_off_now(p, s, *rest, node(g, p.route[k + 2])))
+      return true;
     const Vec3f d = platform_at(*rest, *now) - rest->stops[static_cast<size_t>(l->stop)];
     return aboard(p, s, l->mover) && d.x * d.x + d.y * d.y + d.z * d.z <= kPlatformAt * kPlatformAt;
   }
@@ -140,7 +162,8 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
     const bool swum =
         pool_floor(node(g, a)) && pool_floor(node(g, b)) &&
         over_floor(p, s, node(g, a).origin.z + (node(g, b).origin.z - node(g, a).origin.z) * f);
-    if (!swum && !on_height(s, node(g, a).origin, node(g, b).origin, f)) return false;
+    if (!swum && !on_height(s, node(g, a).origin, node(g, b).origin, f, slab_up(p, s)))
+      return false;
     // (a walker keeping a lane off the line passes a node as far off it as the lane is)
     const float lane = p.offset < 0 ? -p.offset : p.offset;
     return across(s.origin, node(g, b).origin) <= p.set.arrive + lane ||
@@ -149,7 +172,16 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
   // A moving platform's top node the way leaves it from (a jump or a step off at its stop) is
   // reached at its place, not anywhere aboard: boarded at its near end, he jumped for boss1's
   // ledge from there, 200 units short, into the lava.
+  // (One that passes the stop without waiting is left from wherever he stands on it, as soon as the
+  // way off is open: he had walked to the node's place on it first, and was carried by.)
   const NavNode& nb = node(g, b);
+  if (p.set.board_free && l2 && nb.stop >= 0 && l2->kind == NavKind::walk &&
+      node(g, p.route[k + 2]).mover != nb.mover) {
+    const NavMover* rest = mover_of(g.movers, nb.mover);
+    if (rest != nullptr && moving_platform(*rest) && never_waits(*rest) &&
+        steps_off_now(p, s, *rest, node(g, p.route[k + 2])))
+      return true;
+  }
   if (l2 && nb.stop >= 0 && l2->kind != NavKind::ride &&
       node(g, p.route[k + 2]).mover != nb.mover && across(s.origin, nb.origin) > p.set.arrive)
     return false;
@@ -184,7 +216,8 @@ bool nearer_on(const Pilot& p, const PilotSense& s) {
   float f = 0;
   const float there = off_segment(s.origin, node(g, b).origin, node(g, c).origin, &f);
   if (doored && f <= 0) return false;
-  return there + 1 < here && (swum || on_height(s, node(g, b).origin, node(g, c).origin, f));
+  return there + 1 < here &&
+         (swum || on_height(s, node(g, b).origin, node(g, c).origin, f, slab_up(p, s)));
 }
 
 // The point `target` moved off the route's line by the walker's lane (PilotSettings::lane): the

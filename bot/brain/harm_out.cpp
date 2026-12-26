@@ -200,6 +200,20 @@ bool harm_out(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) 
     f.dive = floor_out(*p.g, clear, self.origin);
     if (f.dive.empty()) f.floor_again = t + kDiveAgain_s;
   }
+  if (!f.dive.empty()) {
+    const auto top = [&](const NavMover& m) {
+      return s.sv.edicts[static_cast<size_t>(m.ent)].absmax.z;
+    };
+    if (const auto off = off_the_lift(*p.g, top, f.dive.back(), self.origin)) {
+      std::vector<sh::Vec3f> aside{*off, *off};  // (twice: no bank to jump up onto)
+      if (!dive_keys(aside, self.origin, f.bot.yaw, f.bot.pitch, cmd)) {
+        cmd.forward = cmd.side = 0;
+        cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
+      }
+      f.stats.harm_outs++;
+      return true;
+    }
+  }
   const bool on_way =
       !leaping && f.dive.empty() && t - f.harm_since < kRoute_s && out >= 0 && !bank_nearer &&
       (p.mode == PilotMode::walk || p.mode == PilotMode::swim || p.mode == PilotMode::hop) &&

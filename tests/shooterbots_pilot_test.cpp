@@ -11,6 +11,7 @@
 // ge:keywords test pilot route jump run-up ride plat door wait barred strafe-jump hands golden
 // ge:keywords rocket-jump flip standing-flip look-ahead foresee other-players
 // ge:skill shooter bots testing
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -483,6 +484,86 @@ TEST(a_jump_over_a_deep_pit_begun_beside_its_line_is_lined_up_first) {
   s.onground = false;  // held still off it, on what carries no weight
   begin({-24, 0, 24});
   CHECK(p.mode == sb::PilotMode::run_up || p.mode == sb::PilotMode::jump);
+}
+
+// Beside a pit in a campaign: the view is turned down the jump before a key is pressed, and one
+// held off the run-up's start is run from where he stands, not pushed at for good.
+TEST(a_run_up_he_is_held_short_of_is_run_from_where_he_stands) {
+  FlipRoom room({FlipRoom::box({-512, -256, -576}, {640, 256, -512}),
+                 FlipRoom::box({-512, -256, -512}, {0, 256, 0}),
+                 FlipRoom::box({128, -256, -512}, {640, 256, 0})},
+                {-512, -256, -576}, {640, 256, 256}, {-256, 0, 24});
+  sb::PilotSettings set;
+  set.backstep = true;
+  set.lip_jump = true;
+  set.lip_walk = 100;
+  sb::Pilot p;
+  sb::pilot_init(p, room.g, set, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.world = &room.world;
+  s.onground = true;
+  s.origin = {-24, 0, 24};
+  CHECK(sb::pilot_go(p, sb::nav_nearest(room.g, {256, 0, 24}), s));
+  p.mode = sb::PilotMode::walk;
+  s.origin = {-40, 14, 24};
+  sb::pilot_step(p, s, pr::kPilotMsec);  // to the walk's jump, which is lined up
+  sh::Vec3f way = p.harm_to - p.harm_from;
+  way.z = 0;
+  sh::normalize(way);
+  const sh::Vec3f aside = sh::Vec3f{-way.y, way.x, 0} * 14;
+  s.origin = p.harm_from - way * 40 + aside;
+  sb::pilot_face(p, 180);
+  const sh::MoveCmd turn = sb::pilot_step(p, s, pr::kPilotMsec);
+  CHECK(p.mode == sb::PilotMode::run_up);
+  CHECK_MSG(turn.forward == 0 && turn.side == 0, "a key was held while the view swung round");
+  // He never moves, whatever he presses: a lip beside him keeps him where he is, a stride short of
+  // the start and beside the jump's line.
+  s.origin = p.harm_from - way * 27 + aside;
+  bool ran = false;
+  for (int ms = 0; ms < 1500 && !ran; ms += pr::kPilotMsec) {
+    sb::pilot_step(p, s, pr::kPilotMsec);
+    ran = p.mode == sb::PilotMode::jump;
+  }
+  CHECK_MSG(ran, std::string("still lining up: ") + p.because);
+}
+
+// The longer run-up a campaign's jump over a drop is given (e2m5's ledge, a miss most of a minute's
+// way round) is run from where it brings him to its speed, not from two strides short of there.
+TEST(a_longer_run_up_over_a_drop_is_not_begun_short_of_its_speed) {
+  FlipRoom room({FlipRoom::box({-512, -256, -576}, {640, 256, -512}),
+                 FlipRoom::box({-512, -256, -512}, {0, 256, 0}),
+                 FlipRoom::box({128, -256, -512}, {640, 256, 0})},
+                {-512, -256, -576}, {640, 256, 256}, {-256, 0, 24});
+  sb::PilotSettings set;
+  set.backstep = true;
+  set.lip_jump = true;
+  set.lip_walk = 100;
+  const auto begun = [&](float back) {  // whether he runs, standing `back` of the run-up behind it
+    sb::Pilot p;
+    sb::pilot_init(p, room.g, set, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+    sb::PilotSense s;
+    s.world = &room.world;
+    s.onground = true;
+    s.origin = {-24, 0, 24};
+    CHECK(sb::pilot_go(p, sb::nav_nearest(room.g, {256, 0, 24}), s));
+    p.mode = sb::PilotMode::walk;
+    s.origin = {-40, 0, 24};
+    sb::pilot_step(p, s, pr::kPilotMsec);  // to the walk's jump, which is lined up
+    CHECK_MSG(p.long_run > 0, "the jump over the pit was given no longer run-up");
+    sh::Vec3f way = p.harm_to - p.harm_from;
+    way.z = 0;
+    sh::normalize(way);
+    s.origin = p.harm_from - way * (back * p.long_run);
+    p.mode = sb::PilotMode::run_up;
+    sb::pilot_face(p, std::atan2(way.y, way.x) * 57.29578f);
+    for (int ms = 0; ms < 200; ms += pr::kPilotMsec) {
+      sb::pilot_step(p, s, pr::kPilotMsec);
+      if (p.mode == sb::PilotMode::jump) return true;
+    }
+    return false;
+  };
+  CHECK_MSG(begun(1), "he does not run from the run-up's own point");
+  CHECK_MSG(!begun(0.5f), "he runs from half the run-up, short of the jump's speed");
 }
 
 // A button let into the floor stands a few units proud: stepping down off it on a jump's run he
