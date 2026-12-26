@@ -399,15 +399,15 @@ void sharpen_into(const assets::Image& from, int x0, int y0, int w, int h, int s
       Colour sum{}, plain{};
       for (int k = 0; k < 16; k++) {
         const size_t i = size_t(k % 4), j = size_t(k / 4);
-        const uint8_t* c = texel(tx - 1 + k % 4, ty - 1 + k / 4);
+        const int cx = tx - 1 + k % 4, cy = ty - 1 + k / 4;
+        const uint8_t* c = texel(cx, cy);
         const float a = float(c[3]), share = across[i] * down[j];
         cover += share * a;
         gx += (slope_x[i] - across[i]) * down[j] * a * 100;
         gy += across[i] * (slope_y[j] - down[j]) * a * 100;
         // The colour of what is seen: the four texels around, so a pattern in the letter stays as
         // fine as it was painted, and those further off only where the four are clear.
-        const float dx = std::fabs(float(tx - 1 + k % 4) - px),
-                    dy = std::fabs(float(ty - 1 + k / 4) - py);
+        const float dx = std::fabs(float(cx) - px), dy = std::fabs(float(cy) - py);
         const float close =
             eased(1 - dx) * eased(1 - dy) + 0.01f * std::max(0.0f, 1 - (dx * dx + dy * dy) / 4);
         weight += close * a;

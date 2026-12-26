@@ -106,8 +106,8 @@ void draw_q3_demos(ui::DrawList& list, DemosPage& page, const Q3MenuArt& art,
   const int picked = page.selected();
   const ui::Color lit = shade(kYellow, 0.8f + 0.2f * pulse);
   for (int r = first; r < n && r < first + kFits; ++r) {
-    const int k = r - first;
-    const float x = kListLeft + kColumnStep * static_cast<float>(k / kLines);
+    const int k = r - first, column = k / kLines;
+    const float x = kListLeft + kColumnStep * static_cast<float>(column);
     const float y = kListTop + kSmallH * static_cast<float>(k % kLines);
     cells.push_back(pen.at(x - 2, y, kNameFit * kSmallW, kSmallH + 2));
     const bool on = r == picked;
