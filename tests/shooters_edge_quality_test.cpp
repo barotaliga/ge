@@ -191,15 +191,17 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   CHECK(w.con.output()[w.con.output().size() - 3].find("auto: the level") != std::string::npos);
 }
 
-// The classic view has no breath and no body of your own: classic mode holds v_breath and v_body
-// at 0 and refuses a change; classic mode off, the default is back, or the change the player asked
-// for while it was held.
-TEST(classic_mode_holds_the_breath_and_the_body_off) {
+// The classic view has no breath, no jolt and no body of your own: classic mode holds v_breath,
+// v_jolt and v_body at 0 and refuses a change; classic mode off, the default is back, or the change
+// the player asked for while it was held.
+TEST(classic_mode_holds_the_breath_the_jolt_and_the_body_off) {
   Window w;
   CHECK(w.camera.breath == 1 && !w.camera.body);  // the modern default breathes
+  CHECK(w.camera.jolt == 1);                      // and feels a blast
   w.con.execute("vid_classic 1");
-  CHECK(w.camera.breath == 0 && !w.camera.body);
+  CHECK(w.camera.breath == 0 && w.camera.jolt == 0 && !w.camera.body);
   w.con.execute("vid_classic 0");
+  CHECK(w.camera.jolt == 1);
   CHECK_MSG(w.camera.breath == 1, std::to_string(w.camera.breath));  // the default, back
   CHECK(w.con.cvars().find("v_breath")->is_default());
   w.con.execute("vid_classic 1");

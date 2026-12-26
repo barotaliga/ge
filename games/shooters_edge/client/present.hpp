@@ -43,6 +43,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/rules_view.hpp"
+#include "shooters_edge/client/view_jolt.hpp"
 
 namespace shooters_edge::client {
 
@@ -113,6 +114,7 @@ struct ViewState {
   OwnBodyCut body_cut{};
   double breath = 0;  // v_breath: the breathing head's scale (apply_view_cvars), 0 off
   OwnBreath breathing;
+  ViewJolt jolt;  // v_jolt: what blasts, blows and hard landings do to the eye (view_jolt.hpp)
 };
 
 // The camera's cvars a player turns (v_bob, v_bob_cycle, v_bob_up, v_rollangle, v_rollspeed,

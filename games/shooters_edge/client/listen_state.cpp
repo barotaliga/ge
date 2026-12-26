@@ -29,6 +29,7 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/view_jolt.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -59,6 +60,10 @@ PlayerState player_state(const Listen& l) {
     p.view_ofs = {n.view_offset[0], n.view_offset[1], n.view_offset[2]};
     p.kick = {n.kick[0], n.kick[1], n.kick[2]};
     p.fov = n.fov;
+    if (view_jolt_strength() > 0) {  // v_jolt in place of the rules' hit kick and landing dip
+      p.kick = p.kick - l.own_kick_angles;
+      p.view_ofs.z -= l.own_dip;
+    }
     p.own_walk = n.own_walk;
   }
   if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->clock != nullptr)

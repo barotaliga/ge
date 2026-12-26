@@ -56,7 +56,10 @@ class Player {
       const double dt = now_.level_s - before_s;
       out_.played_s += std::max(dt, 0.0);
       still_ = dt > 0 ? 0 : still_ + 1;
-      if (now_.held) goal_began_s_ += dt;
+      if (now_.held) {
+        goal_began_s_ += dt;
+        gained_played_s_ += std::max(dt, 0.0);
+      }
       if (auto done = judge()) return *std::move(done);
     }
   }
@@ -76,7 +79,7 @@ class Player {
     }
     if (!now_.alive || now_.lost) {
       out_.deaths.push_back({now_.goal, now_.level_s, now_.at});
-      return go_back(shelf_.after_death());
+      return played_out() ? stuck() : go_back(shelf_.after_death());
     }
     if (now_.level_s > rules_.most_s) {
       return finish(LevelEnd::no_time, "still at goal " + named(now_.goal) + " after " +
@@ -90,26 +93,38 @@ class Player {
       progress_ = now_.progress;
       goal_began_s_ = now_.level_s;
     }
-    if (now_.level_s - goal_began_s_ > rules_.goal_s) {
-      out_.stuck++;
-      if (out_.stuck > rules_.most_stuck) {
-        out_.reach = game_.reach();
-        std::string shut;
-        for (const Barrier& b : barriers(out_.reach)) {
-          shut +=
-              "; " + b.name + " shuts off " + std::to_string(b.places) +
-              (b.opened_by.empty() ? ", opened by nothing in reach" : ", opened by " + b.opened_by);
-        }
-        return finish(LevelEnd::stuck,
-                      "goal " + named(goal_) + " was never done, last from " + place(now_.at) +
-                          shut +
-                          "; next: put what opens the way before it in the plan, or watch the bot "
-                          "there when nothing is shut");
-      }
-      return go_back(shelf_.before_goal(goal_entered_s_));
-    }
+    if (goal_ == furthest_ && progress_ > gained_) gain();
+    if (now_.level_s - goal_began_s_ > rules_.goal_s || played_out()) return stuck();
     consider_save();
     return std::nullopt;
+  }
+
+  // Further than the run has ever been.
+  void gain() {
+    gained_ = progress_;
+    gained_played_s_ = out_.played_s;
+  }
+
+  bool played_out() const {
+    return rules_.goal_played_s > 0 && out_.played_s - gained_played_s_ > rules_.goal_played_s;
+  }
+
+  // Back to before the goal began, or the end of the run.
+  std::optional<LevelResult> stuck() {
+    out_.stuck++;
+    gained_played_s_ = out_.played_s;  // the next try has its own time
+    if (out_.stuck <= rules_.most_stuck) return go_back(shelf_.before_goal(goal_entered_s_));
+    out_.reach = game_.reach();
+    std::string shut;
+    for (const Barrier& b : barriers(out_.reach)) {
+      shut += "; " + b.name + " shuts off " + std::to_string(b.places) +
+              (b.opened_by.empty() ? ", opened by nothing in reach" : ", opened by " + b.opened_by);
+    }
+    return finish(LevelEnd::stuck,
+                  "goal " + named(goal_) + " was never done, last from " + place(now_.at) +
+                      worst() + shut +
+                      "; next: put what opens the way before it in the plan, or watch the bot "
+                      "there when nothing is shut");
   }
 
   void enter_goal() {
@@ -118,6 +133,7 @@ class Player {
     progress_ = now_.progress;
     if (goal_ <= furthest_) return;
     furthest_ = goal_;
+    gain();
     out_.marks.push_back({goal_, now_.level_s, trail_.value()});
   }
 
@@ -203,7 +219,9 @@ class Player {
   double goal_entered_s_ = 0;  // when it came under way
   double goal_began_s_ = 0;    // the start of its patience: later, after progress or a scene
   double progress_ = 0;
-  double rested_s_ = 0;  // the last save or return
+  double gained_ = 0;           // the most progress ever at the furthest goal
+  double gained_played_s_ = 0;  // what had been played when that was gained
+  double rested_s_ = 0;         // the last save or return
   double last_threat_s_ = 0;
   int64_t still_ = 0;  // beats since the level's clock last moved
 };

@@ -111,6 +111,7 @@ struct DemoVideoOptions {
   // `view_row` (null: the classic row); false: the eye as recorded.
   bool classic_view = true;
   const ge::camera::FirstPersonRow* view_row = nullptr;
+  double jolt = 0;            // v_jolt times v_motion: what blasts, blows and landings do to it
   float behind = 0;           // cam_thirdperson's distance behind the player, units (0: his eyes)
   float volume = 0.5f;        // the game's sounds, under the voices
   float voice_volume = 1.5f;  // the players' voices, over the game as voice chat is

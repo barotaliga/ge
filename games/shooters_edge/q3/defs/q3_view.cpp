@@ -73,6 +73,13 @@ float q3_blow_kick(int32_t damage, int32_t health) {
   return std::clamp(float(damage) * scale, 5.0f, 10.0f);
 }
 
+sh::Vec3f q3_blow_way(int32_t yaw_byte, int32_t pitch_byte) {
+  if (yaw_byte == kNoWay && pitch_byte == kNoWay) return {};
+  return sh::angle_vectors(
+             {float(pitch_byte) / 255.0f * 360.0f, float(yaw_byte) / 255.0f * 360.0f, 0})
+      .forward;
+}
+
 Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
                    sh::Vec3f view_angles, int32_t now_ms) {
   const float kick = q3_blow_kick(damage, health);
@@ -82,14 +89,11 @@ Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t
     b.pitch = -kick;
     return b;
   }
-  // The bytes give the way toward whoever struck; the blow pushes the other way.
-  const sh::Vec3f push =
-      sh::angle_vectors({float(pitch_byte) / 255.0f * 360.0f, float(yaw_byte) / 255.0f * 360.0f, 0})
-          .forward *
-      -1.0f;
+  // Its own kick tips the view toward whoever struck: against the way the blow went.
+  const sh::Vec3f source = q3_blow_way(yaw_byte, pitch_byte) * -1.0f;
   const sh::ViewAxes view = sh::angle_vectors(view_angles);
-  b.roll = -kick * sh::dot(push, view.right);
-  b.pitch = -kick * sh::dot(push, view.forward);
+  b.roll = -kick * sh::dot(source, view.right);
+  b.pitch = -kick * sh::dot(source, view.forward);
   return b;
 }
 

@@ -275,6 +275,10 @@ void entered(Listen& l) {
   l.explosion_codes.clear();
   l.explosion_told.clear();
   l.blows.clear();
+  l.knocks = {};
+  l.own_kick.reset();
+  l.own_kick_angles = {};
+  l.own_dip = 0;
   l.effects.clear();
   l.entries++;
   l.remix_on = listen_remix_lines(l);

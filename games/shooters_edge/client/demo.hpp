@@ -80,6 +80,7 @@
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/client/head_knocks.hpp"
 #include "shooters_edge/client/lerp_spans.hpp"
 #include "shooters_edge/net/voice_out.hpp"
 #if SE_BUILT_Q2
@@ -431,6 +432,9 @@ struct DemoState {
   // and how many in all since the demo was opened, so a look after several frames misses none.
   std::vector<DemoBlow> blows;
   int64_t blows_taken = 0;
+  // What else struck the view's player, for v_jolt (head_knocks.hpp): Quake II's and Quake III
+  // Arena's blows and landings (Quake's blows are `blows`, its landings read off the move).
+  HeadKnocks knocks;
   // The deaths the game told of (DemoNotice): the last `kKeptNotices` and how many in all.
   std::vector<DemoNotice> notices;
   int64_t notices_taken = 0;
@@ -736,6 +740,7 @@ struct Demo {
   // Quake II format: each kept frame's player state (by frame number mod 16, `ring` beside it
   // holding the entity list), the players the server takes, and the first frame read.
   std::array<Q2View, 16> views;
+  std::shared_ptr<void> q2_own_kick;  // its hit kick told apart (q2/client/q2_own_kick.hpp)
   int max_clients = 0;
   bool framed = false;
   // Quake II format read off a live connection (q2/net/q2_client.hpp): the lines the server
