@@ -130,9 +130,9 @@ void jolt_sheet(gl::Lab& lab, const std::string& id, const std::string& what,
       if (at > kSeconds - 0.1) late = std::fmax(late, std::fabs(o.pitch) + std::fabs(o.roll));
     }
     lc.traces.push_back({k.label, t, shown});
-    std::string name = k.label;
-    for (char& c : name) c = c == ' ' || c == '/' ? '-' : c;
-    const std::string key = "jolt." + id + "." + name;
+    std::string key = "jolt.";
+    key.append(id).append(".").append(k.label);
+    for (char& c : key) c = c == ' ' || c == '/' ? '-' : c;
     lab.metric(key + ".peak-pitch", pitch * kDeg, "deg");
     lab.metric(key + ".peak-roll", roll * kDeg, "deg");
     lab.metric(key + ".dip", down * 100, "cm");
