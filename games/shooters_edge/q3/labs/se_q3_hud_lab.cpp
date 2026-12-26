@@ -33,11 +33,14 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "assets/image.hpp"
+#include "brush/read.hpp"
 #include "hud/net_graph.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -241,7 +244,8 @@ std::vector<Scene> scenes(bool flat) {
 int g_screen_w = 640, g_screen_h = 480;
 
 gl::Picture draw(const std::vector<hud::Q3HudOp>& ops, client::Q3HudArt& art,
-                 const ge::assets::Image* backdrop, int& missing) {
+                 const ge::assets::Image* backdrop, int& missing,
+                 ge::shooter::Vec3f to_sun = client::kQ3NoSun) {
   const int w = backdrop != nullptr ? backdrop->width : g_screen_w;
   const int h = backdrop != nullptr ? backdrop->height : g_screen_h;
   ui::Image target = ui::make_image(w, h, ui::Color{0.09F, 0.1F, 0.12F, 1});
@@ -249,6 +253,7 @@ gl::Picture draw(const std::vector<hud::Q3HudOp>& ops, client::Q3HudArt& art,
   ui::DrawList dl;
   dl.begin(w, h);
   static client::Q3HudFigures figures;  // the models read once for every picture of the run
+  figures.to_sun = to_sun;
   client::draw_q3_hud(dl, art, ops, w, h, &figures);
   const float sx = static_cast<float>(w) / hud::kQ3FieldWidth;
   const float sy = static_cast<float>(h) / hud::kQ3FieldHeight;
@@ -570,6 +575,23 @@ void hold_to_original(gl::Lab& lab) {
   client::Q3HudArt art;
   art.files = &files;
   art.materials = &materials.book;
+  // The figures wear the sun of the moment's map.
+  std::map<std::string, ge::shooter::Vec3f, std::less<>> suns;
+  const auto sun_of = [&](const std::string& name) {
+    const auto [it, fresh] = suns.try_emplace(name, client::kQ3NoSun);
+    ge::brush::Map map;
+    std::vector<uint8_t> unpacked;
+    std::string why;
+    if (fresh) {
+      if (ge::brush::read_bsp(cl::content::find_file(files, "maps/" + name + ".bsp", unpacked),
+                              &map, &why))
+        it->second = client::q3_figure_sun(materials.book, map.textures);
+      else
+        lab.fail("se-q3-hud: the map " + name + " does not read: " + why,
+                 "next: run original_hud.sh --game=q3 on an install that holds the map");
+    }
+    return it->second;
+  };
   cl::labs::HudHeld held(lab, "Quake III Arena");
   for (const cl::labs::HudMoment& m : cl::labs::hud_moments(lab, lab.arg("original"))) {
     const int now = static_cast<int>(std::lround(m.number("time") * 1000)), then = now - kStagedAgo;
@@ -602,14 +624,16 @@ void hold_to_original(gl::Lab& lab) {
     in.faces = faces();
     in.game_type = static_cast<int>(m.number("gametype"));
     in.leader = 0, in.frag_limit = 20;
+    if (flags) in.faces[0].head_icon = "models/players/sarge/icon_blue";  // the team's skin
     if (flags) in.runner_up = 0, in.capture_limit = 8, in.red_flag = 0, in.blue_flag = 0;
     if (!watching) in.select_since = then, in.selected = ps.weapon;  // the weapon bar is up
     std::vector<hud::Q3HudOp> ops;
     hud::q3_hud_layout(in, ops);
+    art.seconds = 0.001 * now;
     ge::assets::Image behind;
     behind.width = m.bare.width, behind.height = m.bare.height, behind.rgba = m.bare.rgba;
     int missing = 0;
-    held.hold(m, draw(ops, art, &behind, missing),
+    held.hold(m, draw(ops, art, &behind, missing, sun_of(m.text("map"))),
               "The head looks about at random in the game, so it never matches.");
   }
   held.finish();

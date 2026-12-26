@@ -36,10 +36,32 @@ constexpr double kSway = 5, kSwayRound = 5 * 2 * kPi;  // degrees either way, se
 float wrap(float v) { return v - std::floor(v); }
 float turn_sine(double turns) { return static_cast<float>(lm::sin(turns * 2 * kPi)); }
 
-// A wave now: its base alone when it has no cycle this draws (only the sine is asked of it).
+// A wave now: its base alone when it has no cycle, or a random one.
 float wave_now(const br::Wave& w, double t) {
-  if (w.cycle != br::Cycle::sine) return w.base;
-  return w.base + w.amplitude * turn_sine(w.phase + t * w.frequency);
+  const double turns = w.phase + t * w.frequency;
+  const auto part = static_cast<float>(turns - std::floor(turns));
+  float cycle = 0;
+  switch (w.cycle) {
+    case br::Cycle::sine:
+      cycle = turn_sine(turns);
+      break;
+    case br::Cycle::square:
+      cycle = part < 0.5F ? 1.0F : -1.0F;
+      break;
+    case br::Cycle::triangle:  // up to one, down through none to minus one, and back
+      cycle = part < 0.25F ? 4 * part : part < 0.75F ? 2 - 4 * part : 4 * part - 4;
+      break;
+    case br::Cycle::saw:
+      cycle = part;
+      break;
+    case br::Cycle::inverse_saw:
+      cycle = 1 - part;
+      break;
+    case br::Cycle::none:
+    case br::Cycle::noise:
+      break;
+  }
+  return w.base + w.amplitude * cycle;
 }
 
 // A stage's picture as the fill reads it: its size, whether both sides are powers of two (a wrap
@@ -54,10 +76,10 @@ Texels texels_of(const ui::Image& img) {
   return {img.rgba.data(), img.width, img.height, power(img.width) && power(img.height)};
 }
 
-// `tex`'s colour at (s, t) in pictures, repeating, between its four nearest pixels, each channel
-// 0..255, added to `lit` times `bright`. The coordinates are kept within a few thousand pictures
+// `tex`'s colour and alpha at (s, t) in pictures, repeating, between its four nearest pixels, each
+// channel 0..255. The coordinates are kept within a few thousand pictures
 // of zero by the stages' moves, so a fixed shift keeps them positive.
-inline void add_colour(const Texels& tex, float s, float t, float bright, float lit[3]) {
+inline void read_colour(const Texels& tex, float s, float t, float out[4]) {
   constexpr float kShift = 4096;
   const float x = (s + kShift) * static_cast<float>(tex.w) - 0.5f;
   const float y = (t + kShift) * static_cast<float>(tex.h) - 0.5f;
@@ -81,11 +103,11 @@ inline void add_colour(const Texels& tex, float s, float t, float bright, float 
   const uint8_t* q10 = top + static_cast<size_t>(x1) * 4;
   const uint8_t* q01 = low + static_cast<size_t>(x0) * 4;
   const uint8_t* q11 = low + static_cast<size_t>(x1) * 4;
-  const float k00 = (1 - ax) * (1 - ay) * bright, k10 = ax * (1 - ay) * bright;
-  const float k01 = (1 - ax) * ay * bright, k11 = ax * ay * bright;
-  for (int c = 0; c < 3; ++c)
-    lit[c] += k00 * static_cast<float>(q00[c]) + k10 * static_cast<float>(q10[c]) +
-              k01 * static_cast<float>(q01[c]) + k11 * static_cast<float>(q11[c]);
+  const float k00 = (1 - ax) * (1 - ay), k10 = ax * (1 - ay);
+  const float k01 = (1 - ax) * ay, k11 = ax * ay;
+  for (int c = 0; c < 4; ++c)
+    out[c] = k00 * static_cast<float>(q00[c]) + k10 * static_cast<float>(q10[c]) +
+             k01 * static_cast<float>(q01[c]) + k11 * static_cast<float>(q11[c]);
 }
 
 // A vertex's coordinates into a stage's picture at `t`: its own or the eye's mirror image, then
@@ -152,6 +174,40 @@ std::array<float, 2> stage_coords(const Q3BannerLayer& layer, const float pos[3]
   return {s, v};
 }
 
+// A stage's `colour` (0..255 and its alpha, read above) times `bright` laid on `lit` as it says.
+inline void lay(const Q3BannerLayer& layer, const float colour[4], float bright, float lit[3]) {
+  const float weight = layer.by_alpha ? colour[3] / 255.0F : 1.0F;
+  const float keeps = layer.adds ? 1.0F : layer.by_alpha ? 1.0F - weight : 0.0F;
+  for (int c = 0; c < 3; ++c) {
+    if (layer.tints)
+      lit[c] *= std::min(colour[c] * bright, 255.0F) / 255.0F;
+    else
+      lit[c] = lit[c] * keeps + colour[c] * bright * weight;
+  }
+}
+
+// How many times halved a stage's picture is read: the copy whose texels come nearest to a
+// pixel's size, by a triangle's corners on the screen and their coordinates over the distance.
+size_t halvings(const Q3BannerLayer& layer, const std::array<const float*, 3>& at,
+                const std::array<std::array<float, 3>, 3>& corner, float inv) {
+  if (layer.smaller.empty()) return 0;
+  float s[3], t[3];
+  for (size_t i = 0; i < 3; ++i) {
+    s[i] = at[i][0] / corner[i][2] * static_cast<float>(layer.picture.width);
+    t[i] = at[i][1] / corner[i][2] * static_cast<float>(layer.picture.height);
+  }
+  const float x1 = corner[1][0] - corner[0][0], x2 = corner[2][0] - corner[0][0];
+  const float y1 = corner[1][1] - corner[0][1], y2 = corner[2][1] - corner[0][1];
+  const float s1 = s[1] - s[0], s2 = s[2] - s[0], t1 = t[1] - t[0], t2 = t[2] - t[0];
+  const float sx = (s1 * y2 - s2 * y1) * inv, sy = (s2 * x1 - s1 * x2) * inv;
+  const float tx = (t1 * y2 - t2 * y1) * inv, ty = (t2 * x1 - t1 * x2) * inv;
+  // Halved once more each time the texels a pixel crosses pass the middle between two sizes.
+  float crossed = std::max(sx * sx + tx * tx, sy * sy + ty * ty);
+  size_t times = 0;
+  while (crossed > 2 && times < layer.smaller.size()) crossed /= 4, ++times;
+  return times;
+}
+
 struct Corner {
   float x = 0, y = 0, w = 0;  // the picture's px, and one over the distance ahead (0: behind)
 };
@@ -208,30 +264,49 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
   std::vector<float> nearest(pixels, 0.0f);  // one over the distance of what covers a pixel
   std::vector<uint8_t> covered(pixels, 0);
   std::vector<float> coords;  // a stage's, two a vertex, each over the vertex's distance
+  // The light on each vertex, over its distance too.
+  std::vector<float> light(count, 0.0f);
+  const bool normals = banner.normal.size() == banner.pos.size();
+  double to_light[3] = {0, 0, 0};
+  const double* tl = pose.to_light;
+  const double away = std::sqrt(tl[0] * tl[0] + tl[1] * tl[1] + tl[2] * tl[2]);
+  for (int i = 0; i < 3 && away > 0; ++i)
+    to_light[i] = (tl[0] * ax[i][0] + tl[1] * ax[i][1] + tl[2] * ax[i][2]) / away;
+  for (size_t i = 0; i < count; ++i) {
+    double facing = 0;
+    for (size_t k = 0; k < 3 && normals; ++k)
+      facing += static_cast<double>(banner.normal[i * 3 + k]) * to_light[k];
+    light[i] =
+        (pose.ambient + pose.direct * static_cast<float>(std::max(0.0, facing))) * corners[i].w;
+  }
   // Parts that cover first, then the light over them.
   for (const bool covering : {true, false}) {
     for (const Q3BannerPart& part : banner.parts) {
       if (part.layers.empty() || part.covers() != covering) continue;
       const size_t stages = part.layers.size();
+      const size_t end = std::min<size_t>(part.first + part.count, banner.idx.size());
+      if (part.first >= end) continue;
+      // The points its triangles use: the rest need no coordinates.
+      const auto [least, most] =
+          std::minmax_element(banner.idx.begin() + part.first, banner.idx.begin() + end);
+      const size_t from = *least, upto = std::min<size_t>(count, size_t{*most} + 1);
       coords.assign(count * 2 * stages, 0.0f);
       std::vector<float> bright(stages, 1.0f), steps(stages * 2), now(stages * 2);
       std::vector<Texels> pictures(stages);
       for (size_t l = 0; l < stages; ++l) {
         const Q3BannerLayer& layer = part.layers[l];
-        if (!layer.picture.empty()) pictures[l] = texels_of(layer.picture);
         if (layer.wave.cycle != br::Cycle::none)
           bright[l] = std::clamp(wave_now(layer.wave, t), 0.0f, 1.0f);
-        for (size_t i = 0; i < count; ++i) {
+        bright[l] *= layer.gain;
+        for (size_t i = from; i < upto; ++i) {
           static constexpr float kToEye[3] = {-1, 0, 0};
-          const float* n =
-              banner.normal.size() == banner.pos.size() ? &banner.normal[i * 3] : kToEye;
+          const float* n = normals ? &banner.normal[i * 3] : kToEye;
           const std::array<float, 2> at =
               stage_coords(layer, &banner.pos[i * 3], n, &banner.st[i * 2], eye, t);
           coords[(l * count + i) * 2] = at[0] * corners[i].w;
           coords[(l * count + i) * 2 + 1] = at[1] * corners[i].w;
         }
       }
-      const size_t end = std::min<size_t>(part.first + part.count, banner.idx.size());
       for (size_t f = part.first; f + 2 < end; f += 3) {
         const uint32_t ia = banner.idx[f], ib = banner.idx[f + 1], id = banner.idx[f + 2];
         if (ia >= count || ib >= count || id >= count) continue;
@@ -240,7 +315,7 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
         const Corner& d = corners[id];
         if (a.w <= 0 || b.w <= 0 || d.w <= 0) continue;
         const float area = (b.x - a.x) * (d.y - a.y) - (d.x - a.x) * (b.y - a.y);
-        if (std::fabs(area) < 1e-6f) continue;
+        if (std::fabs(area) < 1e-6f || (part.one_side && area > 0)) continue;
         const int x0 = std::max(0, static_cast<int>(std::floor(std::min({a.x, b.x, d.x}))));
         const int x1 = std::min(width - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, d.x}))));
         const int y0 = std::max(0, static_cast<int>(std::floor(std::min({a.y, b.y, d.y}))));
@@ -256,12 +331,19 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
           const float* cd = &coords[(l * count + id) * 2];
           steps[l * 2] = da * ca[0] + db * cb[0] + dd * cd[0];
           steps[l * 2 + 1] = da * ca[1] + db * cb[1] + dd * cd[1];
+          const Q3BannerLayer& layer = part.layers[l];
+          if (layer.picture.empty()) continue;
+          const size_t times = halvings(layer, {ca, cb, cd},
+                                        {{{a.x, a.y, a.w}, {b.x, b.y, b.w}, {d.x, d.y, d.w}}}, inv);
+          pictures[l] = texels_of(times == 0 ? layer.picture : layer.smaller[times - 1]);
         }
+        const float dlight = da * light[ia] + db * light[ib] + dd * light[id];
         for (int y = y0; y <= y1; ++y) {
           const float py = static_cast<float>(y) + 0.5f, px = static_cast<float>(x0) + 0.5f;
           float ka = ((b.x - px) * (d.y - py) - (d.x - px) * (b.y - py)) * inv;
           float kb = ((d.x - px) * (a.y - py) - (a.x - px) * (d.y - py)) * inv;
           float w = ka * a.w + kb * b.w + (1 - ka - kb) * d.w;
+          float shone = ka * light[ia] + kb * light[ib] + (1 - ka - kb) * light[id];
           for (size_t l = 0; l < stages; ++l) {
             const float* ca = &coords[(l * count + ia) * 2];
             const float* cb = &coords[(l * count + ib) * 2];
@@ -271,18 +353,45 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
             now[l * 2 + 1] = ka * ca[1] + kb * cb[1] + kd * cd[1];
           }
           size_t at = static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x0);
-          for (int x = x0; x <= x1; ++x, ++at, ka += da, kb += db, w += dw) {
-            const bool inside = ka >= 0 && kb >= 0 && ka + kb <= 1 && w >= nearest[at];
+          // The stretch of the row the three edges leave, a pixel wider each way: the test inside
+          // settles its ends.
+          float first = 0, last = static_cast<float>(x1 - x0);
+          const auto edge = [&](float k, float step) {
+            if (step > 0)
+              first = std::max(first, -k / step - 1);
+            else if (step < 0)
+              last = std::min(last, -k / step + 1);
+            else if (k < 0)
+              last = -1;
+          };
+          edge(ka, da), edge(kb, db), edge(1 - ka - kb, dd);
+          if (last < first) continue;
+          const int skip = static_cast<int>(first);
+          const auto over = static_cast<float>(skip);
+          ka += over * da, kb += over * db, w += over * dw, shone += over * dlight;
+          for (size_t l = 0; l < stages * 2; ++l) now[l] += over * steps[l];
+          at += static_cast<size_t>(skip);
+          for (int x = x0 + skip; x <= x0 + static_cast<int>(last);
+               ++x, ++at, ka += da, kb += db, w += dw, shone += dlight) {
+            bool inside = ka >= 0 && kb >= 0 && ka + kb <= 1 && w >= nearest[at];
             if (inside) {
               const float far = 1.0f / w;
               float lit[3] = {0, 0, 0};
               for (size_t l = 0; l < stages; ++l) {
                 if (pictures[l].rgba == nullptr) continue;
-                if (!part.layers[l].adds) lit[0] = lit[1] = lit[2] = 0;
-                add_colour(pictures[l], now[l * 2] * far, now[l * 2 + 1] * far, bright[l], lit);
+                float colour[4];
+                read_colour(pictures[l], now[l * 2] * far, now[l * 2 + 1] * far, colour);
+                if (l == 0 && part.cut && colour[3] < 127.5F) {
+                  inside = false;
+                  break;
+                }
+                const float by = part.layers[l].lit ? bright[l] * shone * far : bright[l];
+                lay(part.layers[l], colour, by, lit);
               }
               float* out = &sum[at * 3];
-              if (covering) {
+              if (!inside) {
+                // Cut away: what is behind shows.
+              } else if (covering) {
                 nearest[at] = w;
                 covered[at] = 1;
                 for (size_t ch = 0; ch < 3; ++ch) out[ch] = lit[ch];
@@ -318,8 +427,36 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
 
 namespace {
 
+// `layer`'s picture halved again and again, each pixel the mean of the four it stands for.
+void halve(Q3BannerLayer& layer) {
+  for (;;) {
+    const ui::Image& from = layer.smaller.empty() ? layer.picture : layer.smaller.back();
+    if (from.width <= 1 && from.height <= 1) return;
+    ui::Image to;
+    to.width = std::max(1, from.width / 2), to.height = std::max(1, from.height / 2);
+    to.rgba.resize(static_cast<size_t>(to.width) * static_cast<size_t>(to.height) * 4);
+    const auto at = [&from](int x, int y) {
+      return &from.rgba[(static_cast<size_t>(std::min(y, from.height - 1)) *
+                             static_cast<size_t>(from.width) +
+                         static_cast<size_t>(std::min(x, from.width - 1))) *
+                        4];
+    };
+    size_t o = 0;
+    for (int y = 0; y < to.height; ++y)
+      for (int x = 0; x < to.width; ++x) {
+        const uint8_t* four[4] = {at(x * 2, y * 2), at(x * 2 + 1, y * 2), at(x * 2, y * 2 + 1),
+                                  at(x * 2 + 1, y * 2 + 1)};
+        for (int c = 0; c < 4; ++c)
+          to.rgba[o++] =
+              static_cast<uint8_t>((four[0][c] + four[1][c] + four[2][c] + four[3][c]) >> 2);
+      }
+    layer.smaller.push_back(std::move(to));
+  }
+}
+
 // A material's stage as the drawer works it; nothing when the stage has no picture the files hold.
-std::optional<Q3BannerLayer> layer_of(const Q3BannerPicture& picture, const br::Stage& stage) {
+std::optional<Q3BannerLayer> layer_of(const Q3BannerPicture& picture, const br::Stage& stage,
+                                      bool mipmaps) {
   const br::Layer& from = stage.layers[0];
   if (!stage.active || from.frames.empty()) return std::nullopt;
   Q3BannerLayer out;
@@ -332,16 +469,36 @@ std::optional<Q3BannerLayer> layer_of(const Q3BannerPicture& picture, const br::
     out.picture = ui::make_image(1, 1, ui::hex(0xffffff));
   }
   out.adds = stage.dst == br::Factor::one;
+  out.by_alpha = stage.src == br::Factor::src_alpha;
+  out.tints = (stage.src == br::Factor::dst_colour && stage.dst == br::Factor::zero) ||
+              (stage.src == br::Factor::zero && stage.dst == br::Factor::src_colour);
+  out.lit = stage.colour == br::ColourFrom::diffuse_light;
+  switch (stage.colour) {  // the rest stand at half, which the screen brings back to one
+    case br::ColourFrom::identity:
+    case br::ColourFrom::exact_vertex:
+    case br::ColourFrom::entity:
+    case br::ColourFrom::constant:
+      out.gain = 2;
+      break;
+    case br::ColourFrom::one_minus_entity:
+    case br::ColourFrom::one_minus_vertex:
+      out.gain = 0;
+      break;
+    default:
+      break;
+  }
   out.mirrored = from.coords == br::CoordsFrom::environment;
   out.moves = from.moves;
   if (stage.colour == br::ColourFrom::wave) out.wave = stage.colour_wave;
+  if (mipmaps) halve(out);
   return out;
 }
 
 }  // namespace
 
 Q3Banner q3_banner_of(const ge::morph::Model& model, const Q3BannerMaterial& material,
-                      const Q3BannerPicture& picture, bool light_only) {
+                      const Q3BannerPicture& picture, bool light_only,
+                      const ge::morph::SkinFile* skin) {
   Q3Banner out;
   if (model.frames.empty() || model.surfaces.empty()) return out;
   const ge::morph::Frame& frame = model.frames.front();
@@ -354,29 +511,37 @@ Q3Banner q3_banner_of(const ge::morph::Model& model, const Q3BannerMaterial& mat
       ge::morph::unpack_normal(frame.packed_normals[i], &out.normal[i * 3]);
   }
   for (const ge::morph::Surface& surface : model.surfaces) {
-    if (surface.materials.empty()) continue;
-    std::string name = surface.materials.front();
+    std::string name(ge::morph::surface_material(surface, skin, 0));
+    if (name.empty()) continue;
     if (const size_t dot = name.rfind('.'); dot != std::string::npos) name.resize(dot);
     std::transform(name.begin(), name.end(), name.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    Q3BannerPart part{surface.first_index, surface.index_count, {}};
+    Q3BannerPart part{surface.first_index, surface.index_count, {}, false, true};
     const br::Material* m = material(name);
     if (m != nullptr && m->scripted && !m->refused()) {
       for (const br::Stage& stage : m->stages) {
-        if (std::optional<Q3BannerLayer> layer = layer_of(picture, stage))
+        if (std::optional<Q3BannerLayer> layer = layer_of(picture, stage, !m->no_mipmaps))
           part.layers.push_back(std::move(*layer));
         if (m->combine != br::Combine::add || stage.layers[1].frames.empty() || part.layers.empty())
           continue;
         // A second layer added to the first: drawn as a stage of its own over it.
         br::Stage second = stage;
         second.layers[0] = stage.layers[1];
-        if (std::optional<Q3BannerLayer> layer = layer_of(picture, second)) {
+        if (std::optional<Q3BannerLayer> layer = layer_of(picture, second, !m->no_mipmaps)) {
           layer->adds = part.layers.back().adds;
           part.layers.push_back(std::move(*layer));
         }
       }
+      part.one_side = m->cull == br::Cull::front;
+      part.cut = !m->stages.empty() && m->stages[0].alpha_test != br::AlphaTest::none;
+      // The first stage of a part that covers has nothing of its own under it.
+      if (part.covers()) part.layers.front().by_alpha = part.layers.front().tints = false;
     } else if (std::optional<ui::Image> img = picture(name + ".tga")) {
-      part.layers.push_back({std::move(*img), false, false, {}, {}});
+      Q3BannerLayer alone;
+      alone.picture = std::move(*img);
+      alone.lit = true;
+      halve(alone);
+      part.layers.push_back(std::move(alone));
     }
     if (light_only && std::any_of(part.layers.begin(), part.layers.end(),
                                   [](const Q3BannerLayer& l) { return !l.adds; }))

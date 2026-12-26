@@ -189,7 +189,7 @@ ge::overview::Mesh skinned_mesh(const ge::morph::Model& model, int frame,
          ++v) {
       out.pos.insert(out.pos.end(), {at[v * 3], at[v * 3 + 1], at[v * 3 + 2]});
       out.st.insert(out.st.end(),
-                    {model.st[v * 2] * w, static_cast<float>(sheet.top) + model.st[v * 2 + 1] * h});
+                    {model.st[v * 2] * w, model.st[v * 2 + 1] * h});  // within its rectangle
       out.rect.insert(out.rect.end(), {0, static_cast<float>(sheet.top), w, h});
     }
     for (uint32_t i = surface.first_index; i < surface.first_index + surface.index_count; ++i)

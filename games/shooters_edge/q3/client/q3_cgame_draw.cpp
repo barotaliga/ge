@@ -65,8 +65,6 @@ float along(const ge::shooter::Vec3f& v, const ge::shooter::Vec3f& axis) {
 }
 
 constexpr float kDegrees = 57.2957795F;
-constexpr float kBright = 1.7F;  // the drawer's light is behind the figure: its front lifted
-constexpr float kFar = 1.0e6F;   // where a point behind the eye is put
 
 // `image` kept as the `place`th figure picture of the frame and laid over the view's square.
 void show(ge::ui::DrawList& dl, Q3HudFigures& figures, const Q3CgameScene& scene,
@@ -87,45 +85,11 @@ void show(ge::ui::DrawList& dl, Q3HudFigures& figures, const Q3CgameScene& scene
   dl.box(b);
 }
 
-// A thing's covering surfaces turned and lit as the HUD's figures are.
-void draw_turned_thing(ge::ui::DrawList& dl, Q3HudFigures& figures,
-                       const Q3HudFigures::Built& built, const Q3CgameScene& scene,
-                       const Q3CgameThing& t, float half_tan, float squeeze, int& place) {
-  // Every point placed by the thing's axes, then seen from the view's eye: ahead, to the left,
-  // up; the eye's narrowing worked into the points for the flat drawer.
-  ge::overview::Mesh seen;
-  seen.st = built.mesh.st, seen.rect = built.mesh.rect, seen.idx = built.mesh.idx;
-  seen.tex = built.mesh.tex, seen.tw = built.mesh.tw, seen.th = built.mesh.th;
-  const std::vector<float>& pos = built.mesh.pos;
-  seen.pos.resize(pos.size());
-  for (size_t v = 0; v + 2 < pos.size(); v += 3) {
-    const float x = pos[v], y = pos[v + 1], z = pos[v + 2];
-    const ge::shooter::Vec3f d{
-        t.origin.x + x * t.axis[0].x + y * t.axis[1].x + z * t.axis[2].x - scene.origin.x,
-        t.origin.y + x * t.axis[0].y + y * t.axis[1].y + z * t.axis[2].y - scene.origin.y,
-        t.origin.z + x * t.axis[0].z + y * t.axis[1].z + z * t.axis[2].z - scene.origin.z};
-    const float depth = along(d, scene.axis[0]);
-    if (depth < 1) {
-      seen.pos[v] = seen.pos[v + 1] = seen.pos[v + 2] = kFar;
-      continue;
-    }
-    seen.pos[v] = -along(d, scene.axis[1]) / depth;
-    seen.pos[v + 1] = depth;
-    seen.pos[v + 2] = squeeze * along(d, scene.axis[2]) / depth;
-  }
-  ge::overview::TurnView view;
-  view.bright = kBright;
-  view.width = scene.w, view.height = scene.h;
-  view.elevation_deg = 0;
-  view.px_per_unit = 0.5 * static_cast<double>(scene.w) / static_cast<double>(half_tan);
-  show(dl, figures, scene, ge::overview::draw_turned(seen, view), place);
-}
-
-// A thing's surfaces that only add light, drawn as light at the view's clock: see-through where
-// none falls, so the 2D layer under the view shows through as the game's added light lets it.
-void draw_glow_thing(ge::ui::DrawList& dl, Q3HudFigures& figures, const menu::Q3Banner& glow,
-                     const Q3CgameScene& scene, const Q3CgameThing& t, float half_tan,
-                     float half_tan_y, int& place) {
+// A thing at the view's clock, lit as the HUD's figures are; its light alone is see-through, so
+// the 2D layer under the view shows through as the game's added light lets it.
+void draw_thing(ge::ui::DrawList& dl, Q3HudFigures& figures, const Q3HudFigures::Built& built,
+                const Q3CgameScene& scene, const Q3CgameThing& t, float half_tan, float half_tan_y,
+                int& place) {
   menu::Q3BannerPose pose;
   const ge::shooter::Vec3f d{t.origin.x - scene.origin.x, t.origin.y - scene.origin.y,
                              t.origin.z - scene.origin.z};
@@ -134,8 +98,11 @@ void draw_glow_thing(ge::ui::DrawList& dl, Q3HudFigures& figures, const menu::Q3
     for (size_t i = 0; i < 3; ++i) pose.axis[i][k] = along(t.axis[i], scene.axis[k]);
   }
   pose.reach_w = half_tan, pose.reach_h = half_tan_y;
+  const ge::shooter::Vec3f to_sun{along(figures.to_sun, scene.axis[0]),
+                                  along(figures.to_sun, scene.axis[1]),
+                                  along(figures.to_sun, scene.axis[2])};
   const double clock = 0.001 * static_cast<double>(scene.time) + t.material_time;
-  ge::ui::Image image = menu::draw_q3_banner(glow, pose, scene.w, scene.h, clock);
+  ge::ui::Image image = q3_draw_figure(built, pose, to_sun, scene.w, scene.h, clock);
   if (!image.empty()) show(dl, figures, scene, std::move(image), place);
 }
 }  // namespace
@@ -147,10 +114,6 @@ int draw_q3_cgame_figures(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt&
   const float half_tan = std::tan(0.5F * scene.fov_x / kDegrees);
   const float half_tan_y = std::tan(0.5F * scene.fov_y / kDegrees);
   if (!(half_tan > 0) || !(half_tan_y > 0)) return 0;
-  // The drawer has one scale: a view whose fields of view do not keep the square's shape has its
-  // heights scaled to the width's.
-  const float squeeze =
-      (half_tan * static_cast<float>(scene.h)) / (half_tan_y * static_cast<float>(scene.w));
   for (const Q3CgameThing& t : scene.things) {
     if (t.kind != 0) continue;
     const std::string model(name_of(module, Q3CgameName::model, t.model));
@@ -163,14 +126,11 @@ int draw_q3_cgame_figures(ge::ui::DrawList& dl, Q3HudFigures& figures, Q3HudArt&
              std::string(skin.substr(at + 6, skin.size() - at - 11));
     const Q3HudFigures::Built* built =
         model.empty() ? nullptr : q3_figure_built(figures, art, model, flat);
-    const menu::Q3Banner* glow = model.empty() ? nullptr : q3_figure_glow(figures, art, model);
-    if (built == nullptr && glow == nullptr) {
+    if (built == nullptr) {
       ++missing;
       continue;
     }
-    if (built != nullptr)
-      draw_turned_thing(dl, figures, *built, scene, t, half_tan, squeeze, place);
-    if (glow != nullptr) draw_glow_thing(dl, figures, *glow, scene, t, half_tan, half_tan_y, place);
+    draw_thing(dl, figures, *built, scene, t, half_tan, half_tan_y, place);
   }
   return missing;
 }
