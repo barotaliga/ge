@@ -1132,6 +1132,10 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   // A map whose worldspawn sets its own gravity (space's is an eighth of the usual): walked, fallen
   // and jumped under it, a flight given as much longer as it lasts.
   sb::NavSettings set = asked;
+  // A door in a version 46 map stands anywhere, not on the grid: one with less room than the grid's
+  // spacing fell between two columns, and the way in led over the jump through a window that the
+  // bots missed for a whole match. Measured on both games of that family.
+  if (spec.brushes && spec.brushes->family == ge::brush::Family::v46) set.squeeze = true;
   const char* own = blocks.empty() ? nullptr : sb::block_value(blocks[0], "gravity");
   const float gravity = own != nullptr ? static_cast<float>(std::atof(own)) : 0.f;
   if (gravity > 0 && out.move.gravity > 0) {

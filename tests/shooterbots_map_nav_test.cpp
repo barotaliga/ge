@@ -16,6 +16,7 @@
 // ge:skill shooterbots testing
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -443,6 +444,52 @@ TEST(a_version_46_ladder_is_told_by_its_side_and_not_by_its_contents) {
   };
   CHECK(climbs(1, 0x8) == 1);
   CHECK(climbs(1 | 0x20000000, 0) == 0);
+}
+
+// A door 48 wide leaves a player's middle 16 of room, half the grid's 32: wherever it stands
+// against the grid's columns, a version 46 map's nav walks through it.
+TEST(a_door_narrower_than_the_grid_is_walked_through_in_a_version_46_map) {
+  namespace lb = ge::test::loop;
+  for (const float at : {0.f, 8.f, 16.f, 24.f}) {
+    ge::brush::BrushWorld world;
+    world.models.resize(1);
+    const auto add = [&](sh::Vec3f lo, sh::Vec3f hi) {
+      const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
+      world.models[0].push_back(ge::brush::box_brush(a, b));
+    };
+    add({-256, -256, -16}, {256, 256, 0});
+    add({-8, -256, 0}, {8, at - 24, 256});
+    add({-8, at + 24, 0}, {8, 256, 256});
+    std::vector<uint8_t> bytes;
+    std::string error;
+    CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error, ge::brush::Family::v46), error);
+    const auto map = std::make_shared<ge::brush::Map>();
+    CHECK_MSG(ge::brush::read_bsp(bytes, map.get(), &error), error);
+    sh::MapSpec spec;
+    spec.brushes = map;
+    lb::Bench bench;
+    bench.start({lb::box({-256, -256, -16}, {256, 256, 0})});
+    View view(bench.sv);
+    const auto nav = std::make_unique<sb::MapNav>();
+    CHECK_MSG(sb::build_map_nav(sb::BotView(view), spec, sb::MapBook{}, "info_player_deathmatch",
+                                *nav, error),
+              error);
+    const sb::NavGraph& g = nav->graph;
+    std::vector<int32_t> open{sb::nav_nearest(g, {-128, 0, 24})};
+    std::vector<bool> seen(g.nodes.size(), false);
+    bool east = false;
+    while (!open.empty()) {
+      const int32_t n = open.back();
+      open.pop_back();
+      if (n < 0 || seen[static_cast<size_t>(n)]) continue;
+      seen[static_cast<size_t>(n)] = true;
+      const sb::NavNode& node = g.nodes[static_cast<size_t>(n)];
+      east |= node.origin.x > 64;
+      for (int32_t k = 0; k < node.links; k++)
+        open.push_back(g.links[static_cast<size_t>(node.first_link) + static_cast<size_t>(k)].to);
+    }
+    CHECK_MSG(east, "no way through the door at y " + std::to_string(at));
+  }
 }
 
 // mine3's lift out: a floor, a rail along its west side and a post at a corner. He goes in by its

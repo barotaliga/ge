@@ -22,13 +22,22 @@ game's own Axis bots:
 | depot | 24 : 21 | - | the East Gate blown, the forward area taken twice |
 | beach | 10 : 27 | 4 | both ways through the sea wall blown |
 | assault | -2 : 20 | - | the Allies hold it, with more deaths than kills |
-| base | 0 : 2 | 0 | nothing blown: see below |
+| base | 0 : 2 | 0 | nothing blown then: see below |
 
-**Left, in the brain every game's bots share (GPL-2.0-or-later).** On base they fall into the pool and
-stay: its ways out are two ladders that begin in mid water, and the map nav makes its ladder links
-before the water has nodes (`bot/brain/map_nav.cpp`). On beach those
-with nothing to blow up walk against the sea wall till it is down: a way through a standing wall is
-planned like any other.
+**base, after the shared brain's fixes** (the pool's ladders that begin in mid water, a door narrower
+than the grid, steps given up on forgiven when no way is left). Six minutes each, the same lab, the
+narrow doors off and on:
+
+| Match | Score, ours : the game's | Charges armed | Blown |
+| --- | --- | --- | --- |
+| seed 1, off | -3 : 0 | 0 | nothing |
+| seed 1, on | 19 : 3 | 1 | the South Radar |
+| seed 2, off | 5 : 12 | 0 | nothing |
+| seed 2, on | 15 : 0 | 3 | the North Radar, the South Radar |
+
+**Left, in the brain every game's bots share (GPL-2.0-or-later).** On beach those with nothing to blow
+up walk against the sea wall till it is down: a way through a standing wall is planned like any
+other.
 
 Found on the way: a player shot down at a mounted gun by two blows in one frame kept the gun's mark
 into the next life and could not walk (`rtcw_match_to_limbo`, `tests/rtcw_match_mounted_test.cpp`).
