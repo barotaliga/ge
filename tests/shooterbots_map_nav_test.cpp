@@ -356,6 +356,39 @@ TEST(a_climb_under_a_turning_leaf_waits_for_the_leaf) {
   CHECK(climbs("func_door_rotating", lids).size() == 1 && lids.empty());
 }
 
+// A ladder that begins in mid water, its foot far over the pool's floor: nobody stands beside it,
+// so it is climbed from the water, from the highest place beside it.
+TEST(a_ladder_that_begins_in_mid_water_is_climbed_by_a_swimmer) {
+  namespace lb = ge::test::loop;
+  constexpr int kLadder = 0x20000000;
+  ge::brush::BrushWorld world;
+  world.models.resize(1);
+  const float a[3] = {60, -32, -200}, b[3] = {64, 32, 256};
+  world.models[0].push_back(ge::brush::box_brush(a, b, kLadder, "world/wall"));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error), error);
+  ge::brush::Map map;
+  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+  lb::Bench bench;
+  bench.start(
+      {lb::box({-512, -512, -464}, {512, 512, -400}), lb::box({64, -512, -400}, {512, 512, 256})});
+  View view(bench.sv);
+  sb::NavGraph g;
+  g.nodes.resize(4);
+  g.nodes[0].origin = {20, 0, -376};  // the floor, too far under its foot
+  g.nodes[1].origin = {30, 0, -48};
+  g.nodes[2].origin = {30, 0, -16};
+  g.nodes[1].swim = g.nodes[2].swim = true;
+  g.nodes[3].origin = {96, 0, 280};
+  std::vector<int32_t> doors;
+  std::vector<sb::MapNav::LidClimb> lids;
+  const std::vector<sb::NavExtraLink> up =
+      sb::map_nav_parts::ladder_links(sb::BotView(view), g, map, {}, doors, lids, true);
+  CHECK_MSG(up.size() == 1, "climbs out of the water: " + std::to_string(up.size()));
+  if (up.size() == 1) CHECK(up[0].from == 2 && up[0].to == 3 && up[0].ladder);
+}
+
 // Walls that stand for good in a version 46 map, func_static and a wall only explosives
 // break, are walls to the nav; dynamite's objective stays a way on, and a named one is the way's.
 TEST(a_wall_for_good_is_told_from_a_way_that_opens) {
