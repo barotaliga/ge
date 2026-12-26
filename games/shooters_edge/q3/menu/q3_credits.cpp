@@ -123,13 +123,15 @@ std::shared_ptr<void> open_screen(const OwnScreenOpen& o) {
   up->credits = up->error.empty();
   up->console = o.console;
   const ge::classic::content::SearchPath* files = o.files;
-  up->art = load_q3_menu_art([files](std::string_view path, std::vector<uint8_t>& store) {
-    store.clear();
-    if (files != nullptr)
-      if (const ge::vfs::FileRef* f = ge::vfs::find(files->vfs, path))
-        if (!ge::vfs::read(files->vfs, *f, &store, nullptr)) store.clear();
-    return std::span<const uint8_t>(store);
-  });
+  up->art = load_q3_menu_art(
+      [files](std::string_view path, std::vector<uint8_t>& store) {
+        store.clear();
+        if (files != nullptr)
+          if (const ge::vfs::FileRef* f = ge::vfs::find(files->vfs, path))
+            if (!ge::vfs::read(files->vfs, *f, &store, nullptr)) store.clear();
+        return std::span<const uint8_t>(store);
+      },
+      o.upgrade);
   return up;
 }
 

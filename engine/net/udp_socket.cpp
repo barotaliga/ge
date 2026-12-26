@@ -41,6 +41,7 @@ bool udp_open(UdpSocket& s, const Address& bind, std::string* error) {
     return false;
   }
   const auto handle = static_cast<intptr_t>(h);
+  keep_from_children(h);
   v6_only(h, sa);
   allow_broadcast(h, sa);
   const bool nonblocking = set_nonblocking(h);

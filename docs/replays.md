@@ -785,6 +785,34 @@ recording format, how it seeks and plays a step, its highlight scan, and the wor
   face. The bar's title, the overlay clock and its place, and the highlight list's lines are
   helpers beside them.
 
+## The recordings library (M149)
+
+A player's recordings lie in a few folders and count in the thousands, and a file's name says little.
+`RecordingLibrary` (`engine/replay/library.hpp`) knows what is in them. A game gives it a reader of its
+own recordings (path in, `RecordingFacts` out: map, players, teams, scores, when, how long); the rest
+is any game's.
+
+- **Beside the game.** The walk and the reading are side work at the lowest priority
+  (`engine/core/side_work.hpp`), four files at once, since a reader may unpack a whole match. The menu
+  asks `rows()` every frame and gets the same unchanging list until there is a longer one. During a
+  match `pause(true)` begins no file.
+- **Listed first, read after.** The walk puts every file in the list by name; then they are read,
+  newest first. A file written within the last five seconds waits: it may still be growing.
+- **Known by size and time.** The index (`<game>.recordings`) keeps what was read. It is replaced
+  whole, now and then during a long scan and at its end. Damaged, or from another reader version, it
+  is no index and everything is read again. A folder that does not open now keeps its recordings in
+  the index, unlisted.
+- **The search** (`library_search.hpp`) takes a player's words: each must be found, a part is enough,
+  capitals and accents do not matter; `map:`, `player:`, `team:`, `date:`, `score:` and others look in
+  one place, `-` leaves out. All words are written out in plain letters when a recording is read, all
+  in one run of text, and a word is looked for by its rarest letter. The orders are worked out with the
+  list, so nothing is sorted while a player types.
+- **Settings.** `demo_folders`, `demo_folder_add`, `demo_folder_remove`, `demo_find` and `demo_index`
+  (`library_settings.hpp`). The game's own folders are always searched and never written there.
+
+Measured (`labs recordings`, -O2, the container's four cores, 10,000 recordings, 4 MB of words): the
+index read in 13 ms, the list made in 16 ms on the library's thread, a search about 1 ms a word.
+
 ## Timedemo (M85)
 
 `timedemo 1` set when a recording starts plays it as fast as frames can be drawn: each drawn frame
@@ -897,6 +925,7 @@ environment or the game's own settings, never hard-coded in the engine.
 | `stream` | Does an RTMP session to a test ingest in the lab carry every frame, does the bitrate follow a narrowed link and recover, and is the key never printed? | M23e |
 | `replay-sync` | How near the truth does the sync place each kind of recording of a made match (server clock, shared events, players seen twice, a fast clock, a late start), and how much of the match is confirmed for a switch of eye? | M23n |
 | `replay-commands` | Do the commands every player ran come back from a recording bit for bit, from the start and from any block alone, and what does a minute of them cost by the number of players? | M84a |
+| `recordings` | How long do the list, its index on disk and a search take among many recordings, and does each search find what it should? | M149a |
 | `spectate` | Do spectators through a relay over every network preset step to the player's digest, how late, and at how many bytes a second? | M23f |
 | `se-highlights` | Which moments of a demo are worth watching again, does the finder find each one, and does the play bar show them where they happened? | M23i |
 | `discord` | Against a stand-in Discord client in the lab: the handshake, the activity set and cleared, a join request answered? | M23g |

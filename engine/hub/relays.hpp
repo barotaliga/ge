@@ -8,15 +8,16 @@
 // plays it in the page like any other.
 //
 // THE POOL: at most `most` relays run at once, each on two ports of its own from `first_port`
-// (the node's, then its browser stream's). A relay is pinned on the poller (poller_pin), so it is
-// asked for its record with no master between. It is stopped, and its ports freed, once it has had
-// no viewer and no page asking for it for `idle_us`, once its process ends, or when it has not
-// answered `start_us` after it was started (the error stays on the server's row until the next
-// ask, so the page says why).
+// (the node's, then its browser stream's), the next pair where another program has one of them. A
+// relay is pinned on the poller (poller_pin), so it is asked for its record with no master between.
+// It is stopped, and its ports freed, once it has had no viewer and no page asking for it for
+// `idle_us`, once its process ends, or when it has not answered `start_us` after it was started
+// (the error stays on the server's row until the next ask, so the page says why).
 //
 //   relays_want(r, p, server, now)   the server's relay started, or the one running; why not
 //   relays_update(r, p, now)         idle, dead and silent relays stopped; viewers keep them
-//   relays_stop_all(r, p)            every relay stopped (the hub's end)
+//   relays_stop_all(r, p)            every relay stopped (the hub's end; a hub that is killed
+//                                    leaves that to its keeper, server/keeper.hpp)
 //   relay_answer(r, p, spec, target, now, out)   `/relay/<server>`: wait, then on to its Watch
 //
 // The process calls are the caller's (`spawn`, `alive`, `stop`), so a test runs the pool with no
@@ -39,6 +40,7 @@
 #include "hub/poller.hpp"
 #include "net/address.hpp"
 #include "net/server_list.hpp"
+#include "server/keeper.hpp"
 
 namespace ge::hub {
 
@@ -98,6 +100,11 @@ struct Relays {
       spawn;
   std::function<bool(long pid)> alive;
   std::function<void(long pid)> stop;
+  // Whether nobody on this computer has `port`, the node's (UDP), nor the one after it (TCP).
+  std::function<bool(int port)> free;
+  // Ends the nodes when the hub ends, killed or not (relays_init opens it with the engine's own
+  // process calls).
+  server::Keeper keeper;
 };
 
 // The pool set from the config and the game's spec; its process calls are the engine's

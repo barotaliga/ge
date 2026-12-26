@@ -151,6 +151,29 @@ TEST(a_castles_light_moves_into_a_torch_on_a_wall) {
   }
 }
 
+// Water up to 100 units: a light in it glows softly with no torch over it, and one over it gets a
+// torch that burns clear of it.
+TEST(no_torch_burns_under_water) {
+  Map m = room(200);
+  Plane level;
+  level.n[2] = 1, level.d = 100;
+  m.planes.push_back(level);
+  Node split;
+  split.child[0] = -1, split.child[1] = -2;
+  m.nodes.push_back(split);
+  m.leaves.resize(2);
+  m.leaves[0].contents = -1;
+  m.leaves[1].contents = -3;
+  light(m, "200 0 60", "200");
+  light(m, "-200 0 104", "200");
+  const auto torches = fit_lamps(&m, glows(), Fitting::torch);
+  CHECK(torches.size() == 1);
+  if (torches.size() != 1) return;
+  CHECK(torches[0].pos[0] < 0 && torches[0].pos[1] > 110 * kUnitM);
+  CHECK(m.entities[0].get("classname") == "_soft:light");
+  CHECK(light_entities(m).size() == 1);
+}
+
 TEST(no_torch_is_hung_by_one_of_the_maps_own) {
   Map m = room(200);
   light(m, "200 0 120", "200");
@@ -161,6 +184,52 @@ TEST(no_torch_is_hung_by_one_of_the_maps_own) {
   Map far = room(200);
   light(far, "0 0 120", "200");  // out of reach of every wall
   CHECK(fit_lamps(&far, glows(), Fitting::torch).empty());
+}
+
+// Under Hang::likely a lamp hangs as high over the floor as the map's own do, a ceiling higher than
+// theirs takes none, and a light with no wall in reach goes out and is told of by `lights_off`.
+TEST(a_likely_lamp_hangs_as_high_as_the_maps_own) {
+  Map m = room(400);
+  light(m, "200 0 260", "200");
+  for (const char* at : {"-300 -200 60", "-300 0 64", "-300 200 68"}) {
+    Entity own;
+    own.pairs = {{"classname", "light_torch_small_walltorch"}, {"origin", at}};
+    m.entities.push_back(own);
+  }
+  Map strange = m;
+  const auto every = fit_lamps(&strange, glows(), Fitting::torch);
+  CHECK(every.size() == 1 && every[0].pos[1] > 4);
+  const auto torches = fit_lamps(&m, glows(), Fitting::torch, Hang::likely);
+  CHECK(torches.size() == 1);
+  if (torches.size() != 1) return;
+  CHECK(std::fabs(torches[0].pos[0] - 320 * kUnitM) < 1e-3);
+  CHECK(torches[0].pos[1] > 1.5 && torches[0].pos[1] < 1.9);
+  CHECK(lights_off(m).entities.empty());
+}
+
+TEST(a_light_nobody_would_hang_a_lamp_for_goes_out) {
+  Map m = room(200);
+  light(m, "0 0 120", "200");  // under a ceiling 5 m up, 8 m from every wall
+  light(m, "200 0 120", "200");
+  light(m, "0 0 100", "200");  // the game switches it
+  m.entities.back().pairs.push_back({"style", "33"});
+  const auto lamps = fit_lamps(&m, glows(), Fitting::torch, Hang::likely);
+  CHECK(lamps.size() == 1);
+  const auto left = light_entities(m);
+  CHECK(left.size() == 2 && left[0].fitted && left[1].style == 33);
+  const auto off = light_entities(lights_off(m));
+  CHECK(off.size() == 1 && off[0].value == 200 && off[0].pos[0] == 0);
+}
+
+// With no lamp a light in the air shines no more, and one at a lamp's texture does.
+TEST(a_light_with_nothing_to_show_is_softened) {
+  Map m = room(400, kLamp);
+  light(m, "0 0 380", "200");
+  light(m, "200 0 40", "200");  // further from the lamp over it than it reaches
+  CHECK(soften_unseen(&m, glows()) == 1);
+  const auto left = light_entities(m);
+  CHECK(left.size() == 1 && std::fabs(left[0].pos[1] - 380 * kUnitM) < 1e-3);
+  CHECK(lights_off(m).entities.empty());
 }
 
 // 38: its faces light it, so its faint lights stay and one lamp serves those a room apart.

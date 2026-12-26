@@ -63,6 +63,10 @@ inline bool set_nonblocking(Handle h) {
   u_long nb = 1;
   return ioctlsocket(h, FIONBIO, &nb) == 0;
 }
+// A program this one starts does not get the socket: it would hold the port after we are gone.
+inline void keep_from_children(Handle h) {
+  SetHandleInformation(reinterpret_cast<HANDLE>(h), HANDLE_FLAG_INHERIT, 0);
+}
 constexpr int kNoSignal = 0;
 #else
 using SockLen = socklen_t;
@@ -77,6 +81,8 @@ inline void close_handle(intptr_t h) { ::close(static_cast<int>(h)); }
 inline bool set_nonblocking(Handle h) {
   return fcntl(h, F_SETFL, fcntl(h, F_GETFL, 0) | O_NONBLOCK) == 0;
 }
+// A program this one starts does not get the socket: it would hold the port after we are gone.
+inline void keep_from_children(Handle h) { fcntl(h, F_SETFD, FD_CLOEXEC); }
 #if defined(MSG_NOSIGNAL)
 constexpr int kNoSignal = MSG_NOSIGNAL;  // a write to a closed stream is an error, not SIGPIPE
 #else

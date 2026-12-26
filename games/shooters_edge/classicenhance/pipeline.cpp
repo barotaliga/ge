@@ -682,10 +682,9 @@ bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunO
         job.item + " " + std::to_string(picture->width) + " " + std::to_string(picture->height);
     job.dir = dir_of(dir, path);
     job.before = std::move(*picture);
-    // A glyph sheet ("gfx/2d/bigchars") is 16 x 16 cells.
-    const std::string_view stem = std::string_view(job.name).substr(job.name.rfind('/') + 1);
-    const bool sheet = stem.size() >= 5 && stem.substr(stem.size() - 5) == "chars";
-    job.make = [&job, sheet, &o] { return enhance_picture(job.before, sheet, o.textures); };
+    job.make = [&job, &o] {
+      return enhance_picture(job.before, lettering_of(job.name), o.textures);
+    };
   }
   if (!draw_pictures(jobs, o.textures.workers, false, "# name width height\n", dir, rep, r, error))
     return false;

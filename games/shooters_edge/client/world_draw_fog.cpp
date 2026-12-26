@@ -133,7 +133,7 @@ gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFra
 
 bool brings_lit_fog(const WorldDraw& f) {
   return f.has_map && f.picture->ce.fog && f.fog.density > 0 &&
-         living_wanted(look::look_of(*f.picture), f.scene.map, *f.picture);
+         living_wanted(look::look_of(*f.picture), *f.picture);
 }
 
 void create_air_fog(ge::gpu::Device& d, WorldDraw& f) {

@@ -122,6 +122,27 @@ TEST(the_look_loads_through_the_menus_hooks_or_not_at_all) {
   CHECK(art->banner.spells("GAME OPTIONS") && !art->flames.ready() && art->logo.empty());
 }
 
+TEST(larger_copies_of_the_letters_stand_where_the_packs_own_do) {
+  // Every picture has a copy four times as large, of another colour, with no letter in it: the
+  // letters are cut from the pack's own.
+  const sm::PictureUpgrade copies = [](std::string_view, int w, int h, Image* out) {
+    *out = ge::ui::make_image(w * 4, h * 4, ge::ui::Color{0, 0, 1, 1});
+    return uint32_t{4};
+  };
+  const auto own = sm::load_q3_menu_art(find), large = sm::load_q3_menu_art(find, copies);
+  CHECK(own != nullptr && large != nullptr);
+  if (own == nullptr || large == nullptr) return;
+  CHECK(own->words.density == 1 && large->words.density == 4 && large->banner.density == 4);
+  CHECK(large->words.sheet.width == own->words.sheet.width * 4);
+  CHECK(large->words.width("SINGLE PLAYER") == own->words.width("SINGLE PLAYER"));
+  CHECK(large->words.cell('S')->x == own->words.cell('S')->x);
+  // The list pages' titles and letters are of one density, so they keep their size too.
+  CHECK(large->lists.density == own->lists.density * 4);
+  const Image *title = own->lists.find("list_servers"), *copy = large->lists.find("list_servers");
+  CHECK(title != nullptr && copy != nullptr);
+  if (title != nullptr && copy != nullptr) CHECK(copy->width == title->width * 4);
+}
+
 // The look worn by another game's menu (`cr_menu q3`): the pages keep their rows and their focus
 // under one id the look knows nothing of, so none is laid out as a page of its own game's; the
 // root stays the root; a question in the lines of a box is asked in one.

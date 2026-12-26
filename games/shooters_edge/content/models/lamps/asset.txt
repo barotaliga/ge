@@ -4,6 +4,7 @@
 # Built by `ge asset build lamps`.
 builder: build.py
 source: sculpt.py
+source: ../../kit/lamp_kit.py
 source: ../../kit/item_bake.py
 source: ../../kit/item_coat.py
 source: ../../kit/fittings.py

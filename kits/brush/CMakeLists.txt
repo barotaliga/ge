@@ -9,5 +9,5 @@ if(TARGET ge_brush_app)
     app/bsp_runs.wgsl
     app/material.wgsl app/material_white.wgsl app/material_show.wgsl app/material_under.wgsl
     app/material_lines.wgsl app/cast_shadows.wgsl app/living_shades.wgsl app/material_sheet.wgsl
-    app/sky_behind.wgsl)
+    app/sky_behind.wgsl app/water_figures.wgsl)
 endif()
