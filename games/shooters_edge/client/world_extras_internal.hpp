@@ -43,11 +43,13 @@ struct WorldExtras {
   // Each water body's top and underside as the map has them (surface_of), made when first asked.
   std::vector<std::array<std::optional<ge::brush::app::PoolSurface>, 2>> surfaces;
   ge::render::Water water;
-  ge::render::Underwater under;    // the view from under the water's level
-  double motes = 0;                // the pool look's own specks, before r_water_specks
-  double warp = 0;                 // the pool look's own wobble, before r_waterwarp
-  ge::brush::app::BspViews views;  // the map drawn again for the water: its mirror, the view up
-  ge::render::WaterViews handed;   // what the water was last handed of them
+  ge::render::Underwater under;  // the view from under the water's level
+  double motes = 0;              // the pool look's own specks, before r_water_specks
+  double warp = 0;               // the pool look's own wobble, before r_waterwarp
+  // The map drawn again for the water, a set for each level of it with pictures of its own
+  // (render/water_views.hpp): its mirror, the view up; and what the water was last handed of them.
+  std::array<ge::brush::app::BspViews, ge::render::kWaterViewSets> views;
+  std::array<ge::render::WaterViews, ge::render::kWaterViewSets> handed;
   const ge::brush::app::BspDraw* bsp =
       nullptr;                 // this frame's (prepare_extras), for the views' pass
   double wind = -1, from = 0;  // the air the waves were last laid under (m/s, rad)

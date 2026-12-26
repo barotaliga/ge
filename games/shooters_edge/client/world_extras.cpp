@@ -101,7 +101,7 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     x.world.world.wakes.viscosity = ge::water::kPondViscosity;
     x.world.world.wakes.steepest = ge::water::kRippleSteepest;
     ba::add_bsp_liquids(d, x.water, x.liquids, x.world, x.rows);
-    ba::create_bsp_views(d, x.views, frame, sky);
+    for (ba::BspViews& views : x.views) ba::create_bsp_views(d, views, frame, sky);
     // The liquid slots in the order add_bsp_liquids made them: every body that is not water and
     // whose row is known.
     for (size_t i = 0; i < x.world.kinds.size(); ++i) {
@@ -130,9 +130,11 @@ WorldExtrasPtr create_extras(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines
 void bind_extras_targets(ge::gpu::Device& d, WorldExtras& x, const gr::FrameTargets& targets) {
   gr::create_water_targets(d, x.water, targets);
   gr::bind_underwater(d, x.under, x.water);
-  ba::create_bsp_view_targets(d, x.views, targets.width, targets.height);
-  x.handed = {};
-  gr::set_water_views(d, x.water, x.handed);
+  for (size_t k = 0; k < x.views.size(); ++k) {
+    ba::size_bsp_views(x.views[k], targets.width, targets.height);
+    x.handed[k] = {};
+    gr::set_water_views(d, x.water, x.handed[k], int(k));
+  }
   x.height = targets.height;
   gr::create_liquid_targets(d, x.liquids, targets);
   gr::bind_flame_targets(d, x.flames, targets);
@@ -182,7 +184,7 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
     const bool in_plan = plan[0] <= e[0] && e[0] <= plan[2] && plan[1] <= e[2] && e[2] <= plan[3];
     return !pool.hidden && in_plan && over >= 0 && over <= gr::kWaterlineBand + 0.25;
   };
-  const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) >= 0;
+  const bool wet = x.scene && ba::eye_water_body(x.scene->map, x.world, e) != -1;
   if (v2 && on.water && (wet || std::any_of(x.water.bodies.begin(), x.water.bodies.end(), band)))
     options.pvs = false;
   // The pools the lights shine through (bsp.wgsl's across_pools): the drawn water bodies, the
@@ -226,81 +228,52 @@ const ba::PoolSurface& surface_of(WorldExtras& x, size_t i, bool over) {
   return *kept;
 }
 
-// The body the water's views are drawn for this frame: with the eye in the water, the nearest
-// surface over it; else the one that fills the most of the view (pool_in_view), of those over
-// whose level the eye stands or under whose underside it stands (`underside`: a pool hung over
-// open air, seen from the air under it); none of them found in sight, the
-// nearest that may be (pool_may_show; -1: none drawn, or none that may). Not the nearest first: a
-// pool behind the eye or past a wall took the mirror from the one looked at, whose water then
-// showed the room's flat light, bright patches in a dark hall.
-int view_body(WorldExtras& x, const gr::FrameView& view, const float view_proj[16], int eye_in,
-              bool& underside) {
-  underside = false;
-  if (eye_in >= 0) {
-    // In the water: the surface nearest the eye of those over it, its top's box at its level (in
-    // a flooded passage, the pool the eye is swimming toward once it is the nearer surface,
-    // whichever the eye is counted in).
-    int near = eye_in;
-    double near_d = 1e300;
-    for (size_t i = 0; i < x.water.bodies.size(); ++i) {
+// The levels of water that have a mirror and a view up this frame, the map drawn again for each and
+// handed to the water (render/water_views.hpp's choice, by what is seen; none unless `planar`). A
+// pool the map's visibility rules out is kept from it: until a frame has been drawn of it, the
+// choice can only take it to show.
+void draw_water_views(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& view,
+                      const gr::FrameUniforms& uniforms, int eye_in, bool planar) {
+  gr::WaterPicks picks;
+  if (planar) {
+    std::vector<size_t> past;
+    // An eye in the water is asked nothing: a map's visibility often stops at the water's surface.
+    for (size_t i = 0; eye_in == -1 && i < x.water.bodies.size(); ++i) {
       const gr::Water::Slot& s = x.water.bodies[i];
-      if (s.hidden || view.eye[1] >= s.staged.info[0] || view.eye[1] <= s.floor) continue;
-      const double dx =
-          std::max({s.staged.box[0] - view.eye[0], 0.0, view.eye[0] - s.staged.box[2]});
-      const double dz =
-          std::max({s.staged.box[1] - view.eye[2], 0.0, view.eye[2] - s.staged.box[3]});
-      const double dy = s.staged.info[0] - view.eye[1];
-      const double d = dx * dx + dz * dz + dy * dy;
-      if (d < near_d) {
-        near_d = d;
-        near = int(i);
-      }
+      if (s.hidden) continue;
+      const bool over = view.eye[1] > s.staged.info[0];
+      if (!ba::pool_may_show(x.scene->map, surface_of(x, i, over), uniforms.view_proj, view.eye))
+        past.push_back(i);
     }
-    return near;
+    for (const size_t i : past) x.water.bodies[i].hidden = true;
+    picks = gr::pick_water_views(d, x.water, view, eye_in);
+    for (const size_t i : past) x.water.bodies[i].hidden = false;
+  } else if (x.water.picker.on) {
+    x.water.picker = {};
   }
-  // The mirror stays with the pool it was last drawn for until another fills this much more of the
-  // view, so an eye between two pools does not switch it back and forth.
-  constexpr double kKeep = 1.25;
-  constexpr double kReach2 = 60 * 60;  // m^2: past 60 m a pool's reflection is a few pixels
-  struct Pool {
-    int body;
-    bool under;
-    double d2;
-  };
-  std::vector<Pool> pools;
-  for (size_t i = 0; i < x.water.bodies.size(); ++i) {
-    const gr::Water::Slot& s = x.water.bodies[i];
-    const double level = s.staged.info[0];
-    const bool over = view.eye[1] > level;
-    if (s.hidden || (!over && (!s.draw.open_below || view.eye[1] >= s.floor))) continue;
-    const double dx = std::max({s.staged.box[0] - view.eye[0], 0.0, view.eye[0] - s.staged.box[2]});
-    const double dz = std::max({s.staged.box[1] - view.eye[2], 0.0, view.eye[2] - s.staged.box[3]});
-    const double dy = view.eye[1] - (over ? level : s.floor);
-    const double d2 = dx * dx + dz * dz + dy * dy;
-    if (d2 < kReach2 &&
-        ba::pool_may_show(x.scene->map, surface_of(x, i, over), view_proj, view.eye))
-      pools.push_back({static_cast<int>(i), !over, d2});
-  }
-  const Pool* best = nullptr;
-  double most = 0;
-  if (pools.size() > 1) {
-    for (const Pool& p : pools) {
-      double seen = ba::pool_in_view(x.scene->map, surface_of(x, size_t(p.body), !p.under),
-                                     view_proj, view.eye);
-      if (p.body == x.views.body) seen *= kKeep;
-      if (seen > most) {
-        most = seen;
-        best = &p;
-      }
+  for (size_t k = 0; k < picks.size(); ++k) {
+    const auto [body, below, share] = picks[k];
+    const float no_box[4] = {0, 0, 0, 0};
+    const float* box = no_box;
+    double level = 0, top = 0;
+    if (body >= 0) {
+      const gr::Water::Slot& s = x.water.bodies[size_t(body)];
+      box = s.staged.box;
+      top = s.staged.info[0];
+      // From the air under a pool's underside: the mirror in its floor's plane, the view up from
+      // its top.
+      level = below && eye_in == -1 ? s.floor : top;
     }
+    ba::prepare_bsp_views(d, x.views[k], uniforms, body, level, below, box, top);
+    const gr::WaterViews now = ba::water_views(x.views[k]);
+    gr::WaterViews& was = x.handed[k];
+    if (now.body != was.body || now.below != was.below || now.has_up != was.has_up ||
+        now.level != was.level) {
+      was = now;
+      gr::set_water_views(d, x.water, was, int(k));
+    }
+    gr::set_water_up_view(x.water, now.up_view_proj, int(k));
   }
-  if (best == nullptr) {
-    for (const Pool& p : pools)
-      if (best == nullptr || p.d2 < best->d2) best = &p;
-  }
-  if (best == nullptr) return -1;
-  underside = best->under;
-  return best->body;
 }
 
 namespace {
@@ -370,22 +343,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
                      .reflect = stop >= Stop::medium,
                      .shore = stop >= Stop::medium};
   const bool planar = v2 && on.water && stop == Stop::high;
-  bool underside = false;
-  const int body = planar ? view_body(x, view, uniforms.view_proj, eye_in, underside) : -1;
-  const double top = body >= 0 ? x.water.bodies[size_t(body)].staged.info[0] : 0;
-  // From under a pool's underside: the mirror in its floor's plane, the view up from its top.
-  const double level = underside ? x.water.bodies[size_t(body)].floor : top;
-  const float no_box[4] = {0, 0, 0, 0};
-  const float* box = body >= 0 ? x.water.bodies[size_t(body)].staged.box : no_box;
-  ba::prepare_bsp_views(d, x.views, uniforms, body, level, body >= 0 && (eye_in >= 0 || underside),
-                        box, top);
-  const gr::WaterViews handed = ba::water_views(x.views);
-  if (handed.body != x.handed.body || handed.below != x.handed.below ||
-      handed.has_up != x.handed.has_up || handed.level != x.handed.level) {
-    x.handed = handed;
-    gr::set_water_views(d, x.water, x.handed);
-  }
-  gr::set_water_up_view(x.water, handed.up_view_proj);
+  draw_water_views(d, x, view, uniforms, eye_in, planar);
   // A slot whose first ring is done is handed its rings again without it.
   for (size_t i = 0; i < x.water.bodies.size(); ++i) {
     const gr::Water::Slot& slot = x.water.bodies[i];
