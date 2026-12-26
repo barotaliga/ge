@@ -299,6 +299,20 @@ into `build/<preset>/hub-content/` by game id and passes that as `--content`. A 
 fetched for its viewer gets its still too: the game is told the folder (`HubStills::also_read`),
 and a map the content lacks is looked for again a minute later.
 
+### The scores on a card
+
+A card that wears a look shows the scores over the map's picture, as the game's own scoreboard
+shows them (`engine/hub/board.hpp`). The game says what stands where, in its screen's units:
+`HubStills::board(game, status, BoardSheet&)` fills a list of letters, pictures (by their name in
+`GameSkin::pictures`) and fills. The page draws them over the darkened still, scaled to its width,
+and the picture grows with the rows, so a full server is never cut. Letters are the skin's sheet,
+or one the item names. The hook runs at every page view: a pure function of the record, which has
+the names, scores, pings, teams and who is watching; a column it cannot fill is left out.
+
+A game with a look and no board of its own has the plain one: the teams' totals, a line, a row a
+player by score, who is watching at the foot. A card without a look keeps its list of players, and
+a server nobody plays on shows its map alone.
+
 ## Watching in a browser
 
 A hub page shows a match with the ENGINE ITSELF: a viewer built from the same C++ as the game,
