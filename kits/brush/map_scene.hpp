@@ -40,6 +40,9 @@ struct MapSceneOptions {
   // A lamp's panels glow not: their light is among the lights already. And a 38 map's sky faces
   // that give no light are a dark wall, not the sky.
   bool dark_panels = false;
+  // The lamps' own models (`lamp_model_47`) left out: a shade a hand from its lamp takes and stops
+  // what no tile can hold, and its map lit it by its corners.
+  bool pass_lamps = false;
 };
 
 // Where a brush model stands while nothing has moved it: off where the file draws it by `off` (m).

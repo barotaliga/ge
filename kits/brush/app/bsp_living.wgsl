@@ -8,7 +8,8 @@
 // Only these entries reach any of it, so no other look's shader holds a word of it, and these hold
 // nothing of the rebake, the cubes or the figures' own pass.
 // Nearly every pixel is a wall's, which is lit by its sheet alone: the set `walls` draws those with
-// no word of a mover's or a painted face's light in it, and the set without it draws those two.
+// no word of a mover's, a painted or a map-lit face's light in it, and the set without it draws
+// those.
 //
 // ge:summary The brush world's faces lit by the living light: vs_living, fs_living, a mover's body
 // ge:keywords bsp brush relight living-light vs_living fs_living world-shader mover-body bump
@@ -22,6 +23,8 @@ const kMoverFace = -2;
 const kCurveFace = -3;
 // A face its map's material lights full (no lightmap in it: a coil, a sign): drawn as painted.
 const kPaintedFace = -4;
+// One the light leaves to its map (a lamp's own model): what the compile put on it, and no more.
+const kMapLitFace = -5;
 // A face the light knows nothing of (no sheet, a mover past the bodies a frame holds).
 const kLostLight = 0.2;
 // A glowing texel's own light, times its colour as painted.
@@ -61,7 +64,7 @@ fn vs_living(v: VsIn, place: LivingPlace, @builtin(vertex_index) vi: u32,
   var o = vs_modern_of(v, select(vi, 0u, own != 0u));
   let box = place.box;
 #if walls
-  if (mover_row != 0u || box.w == kCurveFace || box.w == kPaintedFace) {
+  if (mover_row != 0u || box.w == kCurveFace || box.w <= kPaintedFace) {
     o.clip = kClippedAway;
   }
   return LivingIo(o.clip, o.world, o.st, o.nrm, o.rect, o.kind, o.highlight, place.cell, box);

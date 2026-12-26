@@ -8,13 +8,13 @@ The engine half is built: `engine/camera/jolt.hpp` (docs/camera.md § The jolt),
 
 The games' half is built for Quake, QuakeWorld, Quake II and Quake III Arena
 (`games/shooters_edge/client/view_jolt.hpp`): on in the modern look, held at 0 in classic mode (so at
-`r_quality 0`), the game's own hit kick and landing dip left out while it is on.
+`r_quality 0`), the game's own hit kick and landing dip left out while it is on. Its
+strength, `v_jolt 1`, was chosen by the owner off side-by-side films (`se-stage --stand=1 --keep=`).
 
 Left:
 
 - **Return to Castle Wolfenstein's own part**, in a session of its licence: its blows and landings told
   through `DemoState::knocks`, its own kick and dip left out while `view_jolt_strength()` is over 0.
   Its blasts are felt already.
-- **The strength** was judged on films (`se-stage --stand=1 --keep=`); the owner has the last word on it.
 - **Blood on the lens** is not built: it is a picture over the view, not a motion of it, and waits to be
   asked for.

@@ -12,8 +12,10 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "play/level_run.hpp"
 #include "shooterbots/solo_plan.hpp"
 #include "shooterbots/solo_run.hpp"
+#include "shooters_edge/labs/solo_game.hpp"
 #include "shooters_edge/labs/solo_q2.hpp"
 #include "vfs/pak.hpp"
 
@@ -88,15 +90,21 @@ std::unique_ptr<sl::SoloQ2> begin(std::vector<std::pair<std::string, std::vector
   return game;
 }
 
-sb::SoloReport play(sl::SoloQ2& game, const char* steps) {
+struct Ran {
+  ge::play::LevelResult run;
+  sb::Vec3f last;  // where he stood at its end
+};
+
+Ran play(sl::SoloQ2& game, const char* steps) {
   sb::SoloPlan plan;
   std::string error;
   CHECK_MSG(sb::solo_plan(steps, &plan, &error), error);
-  sb::SoloRules rules;
-  rules.trail = true;
-  rules.trail_every = 0;  // every turn, so the last is where he left
-  rules.played_s = 90;
-  return sb::solo_run(game.host(), plan, rules);
+  const sb::SoloHost host = game.host();
+  sl::SoloLevelGame level(host, plan);
+  Ran out{ge::play::play_level(level, sl::solo_rules(60, 90)), {}};
+  out.last = level.view().me.at;
+  CHECK_MSG(out.run.end == ge::play::LevelEnd::left, out.run.why);
+  return out;
 }
 
 }  // namespace
@@ -118,12 +126,10 @@ TEST(a_unit_is_played_through_the_key_before_its_lock_and_the_button_before_its_
                {{"classname", "func_button"}, {"target", "gate"}, {"angle", "90"}, {"wait", "-1"}});
   second.exit({440, -60, 0}, {500, 60, 96}, "out", "*after");
   const auto game = begin({{"first", first.bytes()}, {"second", second.bytes()}});
-  const sb::SoloReport a = play(*game, "leave");
-  CHECK_MSG(a.out, a.why_not);
+  play(*game, "leave");
   CHECK_MSG(game->next_level(), game->error);
   CHECK(game->map() == "second");
-  const sb::SoloReport b = play(*game, "leave");
-  CHECK_MSG(b.out, b.why_not);
+  play(*game, "leave");
 }
 
 TEST(he_leaves_by_the_way_out_he_means_and_walks_round_the_other) {
@@ -131,9 +137,7 @@ TEST(he_leaves_by_the_way_out_he_means_and_walks_round_the_other) {
   room.exit({-100, -160, 0}, {100, 160, 96}, "near", "wrong");
   room.exit({440, -60, 0}, {500, 60, 96}, "far", "right");
   const auto game = begin({{"room", room.bytes()}});
-  const sb::SoloReport r = play(*game, "leave far");
-  CHECK_MSG(r.out, r.why_not);
-  CHECK(!r.trail.empty() && r.trail.back().x > 400);
+  CHECK(play(*game, "leave far").last.x > 400);
 }
 
 TEST(a_lift_with_a_cage_round_it_takes_him_to_the_floor_above) {
@@ -147,6 +151,5 @@ TEST(a_lift_with_a_cage_round_it_takes_him_to_the_floor_above) {
   room.solid(lift, {0, -64, 320}, {128, 64, 328});
   room.exit({440, -60, 192}, {500, 60, 290}, "out", "after");
   const auto game = begin({{"room", room.bytes()}});
-  const sb::SoloReport r = play(*game, "leave");
-  CHECK_MSG(r.out, r.why_not);
+  play(*game, "leave");
 }

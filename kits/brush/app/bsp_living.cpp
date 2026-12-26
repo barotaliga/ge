@@ -17,6 +17,7 @@
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
+#include "brush/lights.hpp"
 #include "brush/survey.hpp"
 #include "prof/zones.hpp"
 #include "shader/features.hpp"
@@ -33,6 +34,7 @@ constexpr std::string_view kEntries[] = {"vs_living", "fs_living"};
 constexpr int32_t kMoverFace = -2;
 constexpr int32_t kCurveFace = -3;  // and its kCurveFace
 constexpr int32_t kPaintedFace = -4;
+constexpr int32_t kMapLitFace = -5;
 // A light of the moment sees a brush model when it sees this near to its middle, m: the middle of a
 // door may lie in its frame.
 constexpr double kMoverSide = 0.6;
@@ -149,14 +151,29 @@ void mark_painted(const Scene& scene, std::vector<Place>& places) {
       places[v].box[3] = kPaintedFace;
 }
 
-// The indices of the solid faces the walls' shader leaves out: the brush models' and the painted.
+// The lamps' own models, which the light left out (`MapSceneOptions::pass_lamps`): lit as their map
+// lit them.
+void mark_lamp_models(const Scene& scene, std::vector<Place>& places) {
+  const size_t faces = std::min(scene.face_runs.size(), scene.map.surfaces.size());
+  for (size_t f = 0; f < faces; ++f) {
+    if (!lamp_model_47(scene.map, scene.map.surfaces[f])) continue;
+    const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
+    for (uint32_t i = first; i < first + count; ++i) {
+      int32_t& kind = places[scene.indices[i]].box[3];
+      if (kind != kPaintedFace) kind = kMapLitFace;
+    }
+  }
+}
+
+// The indices of the solid faces the walls' shader leaves out: the brush models', the painted and
+// those lit as their map lit them.
 std::vector<uint32_t> other_faces(const Scene& scene, std::span<const Place> places) {
   std::vector<uint32_t> out;
   const std::vector<uint8_t> moves = of_models(scene);
   for (size_t i = 0; i + 2 < scene.indices.size(); i += 3) {
     const uint32_t v = scene.indices[i];
     if ((scene.vertices[v].kind & 0xffu) != kSolid) continue;
-    if (moves[v] != 0 || places[v].box[3] == kPaintedFace)
+    if (moves[v] != 0 || places[v].box[3] == kPaintedFace || places[v].box[3] == kMapLitFace)
       out.insert(out.end(), &scene.indices[i], &scene.indices[i] + 3);
   }
   return out;
@@ -501,6 +518,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
+  mark_lamp_models(*d.scene, places);
   std::vector<DrawVertex> corners;
   l.loose.assign(d.scene->map.surfaces.size(), 0);
   const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners, l.loose);
