@@ -7,7 +7,9 @@
 // ge:test tests/shooters_edge_nquake_test.cpp
 #include "shooters_edge/q1/client/nquake.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <fstream>
@@ -61,6 +63,21 @@ std::string lower(std::string_view s) {
     if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
   return out;
 }
+
+// `text` as setting `v` keeps it: a number held to the setting's range, a whole one rounded.
+std::string as_kept(const con::Cvar& v, const std::string& text) {
+  char* end = nullptr;
+  double x = std::strtod(text.c_str(), &end);
+  if (v.kind == con::CvarKind::text || end == text.c_str()) return text;
+  if (v.kind == con::CvarKind::boolean) return x != 0 ? "1" : "0";
+  if (v.kind == con::CvarKind::integer) x = std::round(x);
+  return con::number_text(std::clamp(x, v.min, v.max));
+}
+
+// What earlier builds' pack said and an older save may still keep, as the settings held it: a bob
+// of no length, which shook the walking eye twenty times a second wherever the bob was on.
+constexpr std::pair<const char*, const char*> kBadDefaults[] = {{"v_bob_cycle", "0.05"},
+                                                                {"v_bob_up", "0.01"}};
 
 // `text` without its aliases named as one of this game's own commands (`+zoom`, `+rjump`: the game
 // does them itself, and its binds reach them), each counted in `passed_over`; the lines kept blank
@@ -131,7 +148,9 @@ int drop_nquake_leftovers(con::Console& c) {
     for (const con::Line& line : con::split_commands(std::string(f.text))) {
       std::vector<std::string> w = con::tokenize(line.text);
       if (!w.empty() && (lower(w[0]) == "set" || lower(w[0]) == "seta")) w.erase(w.begin());
-      if (w.size() == 2 && c.cvars().drop_leftover(scope, w[0], w[1])) ++dropped;
+      if (w.size() != 2) continue;
+      const con::Cvar* v = c.cvars().find(w[0]);
+      if (v != nullptr && c.cvars().drop_leftover(scope, w[0], as_kept(*v, w[1]))) ++dropped;
     }
   return dropped;
 }
@@ -160,7 +179,7 @@ bool nquake_in_files(std::span<const fs::path> files, bool otherwise) {
 void NquakePreset::under_player(con::Console& c, std::span<const fs::path> files) {
   // Quake's alone: in another game the setting is not there, whatever the shared config says.
   const con::Cvar* set = c.cvars().find(kNquakeCvar);
-  cleared = false;
+  cleared = mended = false;
   if (set == nullptr || !nquake_in_files(files, set->on())) return;
   passed_over = run_nquake(c);
   laid = true;
@@ -172,6 +191,11 @@ std::function<void(std::span<const fs::path>)> NquakePreset::under(con::Console&
 
 void NquakePreset::check(con::Console& c) {
   const bool here = c.cvars().find(kNquakeCvar) != nullptr;
+  if (here && !mended) {  // with the pack on or off
+    for (const auto& [name, value] : kBadDefaults)
+      c.cvars().drop_leftover(c.cvars().scope(), name, value);
+    mended = true;
+  }
   if (!on || !here) {
     laid = false;
     if (here && !cleared) drop_nquake_leftovers(c);

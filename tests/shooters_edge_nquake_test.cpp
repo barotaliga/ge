@@ -11,11 +11,13 @@
 #include <string>
 #include <vector>
 
+#include "camera/cvars.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/install_configs.hpp"
+#include "shooters_edge/client/present.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "temp_dir.hpp"
 
@@ -203,6 +205,34 @@ TEST(what_an_older_save_kept_of_the_pack_goes_while_it_is_off) {
   p.under_player(c, {});
   p.check(c);
   CHECK(value("r_muzzleflash") == 1);
+}
+
+// Earlier builds' pack gave the bob no length, kept as the setting's least: with the bob on, the
+// eye shook twenty times a second as the player walked. nQuake has no bob, and the length it says
+// now is Quake's own; what an older save kept goes, with the pack on or off.
+TEST(nquake_has_no_bob_and_an_older_save_s_never_shakes_the_walk) {
+  for (const bool on : {true, false}) {
+    con::Console c;
+    player_console(c);
+    ge::camera::CameraCvars camera;
+    cl::add_view_camera_cvars(c.cvars(), camera);
+    c.cvars().add_synonym("cl_bob", "v_bob");
+    c.cvars().add_synonym("cl_bobcycle", "v_bob_cycle");
+    c.cvars().add_synonym("cl_bobup", "v_bob_up");
+    c.cvars().set_scope("id1");
+    c.append("seta id1:v_bob 0\nseta id1:v_bob_cycle 0.05\nseta id1:v_bob_up 0.01\n",
+             con::Source::local, {"config.cfg", 1});
+    (void)c.run();
+    CHECK(camera.bob == 0 && camera.bobcycle == 0.05);
+    cl::NquakePreset p;
+    p.on = on;
+    p.check(c);
+    CHECK(camera.bob == (on ? 0 : 0.02) && camera.bobcycle == 0.6 && camera.bobup == 0.5);
+    c.execute("v_bob 0.02; v_bob_cycle 0");  // no length asked for: no bob
+    cl::ViewState eyes;
+    cl::apply_view_cvars(camera, eyes);
+    CHECK(eyes.row.bob == 0);
+  }
 }
 
 // Another game's settings run with Quake's setting held in the shared config: the pack stays out of
