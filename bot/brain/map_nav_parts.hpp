@@ -50,6 +50,10 @@ ge::shooter::Vec3f origin_of(const char* org);
 // The inline models `spec` has, the world's with them.
 size_t model_count(const ge::shooter::MapSpec& spec);
 
+// The box of the field a player touches to call `b`, a floor that sinks, down; false without one.
+bool call_field(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
+                const EntityBlock& b, ModelBox& out);
+
 // THE FLOORS THAT SINK OR RISE (map_nav_sinks.cpp).
 constexpr int kDoorToggle = 32;  // a door's flag: it stays where a press sends it
 // A door that starts open (spawnflags 1) stays where it spawned until a button moves it: a plate

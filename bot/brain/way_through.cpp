@@ -544,8 +544,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     from = sb::pilot_parts::off_lid(g, from, self, clear);
     // On a slab sunk under him: from the floor beside it, or the button that raises it is on no
     // way.
-    if (const int32_t below = sb::pilot_parts::off_ledge(g, from, self, clear); below >= 0)
-      from = below;
+    constexpr float kRimStep = 18;  // the move's step: a rim this far over him is walked onto
+    int32_t below = sb::pilot_parts::off_ledge(g, from, self, clear);
+    if (below < 0) below = sb::pilot_parts::off_ledge(g, from, self, clear, kRimStep, kRimStep);
+    if (below >= 0) from = below;
   }
   // None near (in the air, falling: `end` starts him high over its water): the nearest node at all
   // within kWayAfloat, the one below him first, so the plan has somewhere to start.

@@ -562,6 +562,9 @@ struct Pilot {
   float wait_s = 0;            // waiting at a mover this long
   Vec3f wait_at{};             // where the mover waited for stood when the wait began
   float open_still_s = 0;      // an open door waited for: how long it has stood still, s
+  // When something other than himself last kept him from his link's jump (`clock_s`): a gate that
+  // rests open seen shut on it, a monster where it comes down.
+  double thwarted_s = -1e30;
   // The platform the next link boards as last seen: which, where, the way it last moved (one
   // step's) and how long it has stood (`watch_platform`).
   int32_t plat_seen = -1;
@@ -731,6 +734,7 @@ struct Pilot {
   Vec3f harm_from, harm_to;     // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit
+  bool drop_jump = false;  // in a campaign: or a drop under it, or behind its landing
   float long_run = 0;      // a run-up longer than the proof's, for one over either (0: its own)
   int long_held_ms = 0;    // and how long he has stood short of its start
   int lip_brake_ms = 0;    // braking at a jump's lip this long, the keys down
@@ -769,7 +773,8 @@ struct Pilot {
   std::vector<NavExtraLink> cut_all;  // cut and shut_links together, for the route
   // (an ELEVATOR) The links onto an elevator's top from beside it, by the stop each boards it at,
   // found once for graph `car_ons_g`; those at a floor the car stands away from now are cut from
-  // each plan (it moves only for its rider: a way that boards it there waits for good).
+  // each plan (it moves only for its rider: a way that boards it there waits for good). And those
+  // of a platform that stays at its last stop.
   struct CarOn {
     int32_t ent = -1, stop = -1, li = -1;  // li: the link's index in the graph
     NavExtraLink link;

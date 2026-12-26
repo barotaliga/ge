@@ -23,6 +23,7 @@
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/way_parts.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -992,6 +993,27 @@ TEST(nobody_falls_down_the_shaft_of_a_plat_a_touch_calls) {
   CHECK(g.nodes[1].links == 1 && g.links[static_cast<size_t>(g.nodes[1].first_link)].to == 2);
 }
 
+// e4m4's: down at rest its slab is level with the ledge beside it, over a hole with a floor.
+TEST(nobody_falls_into_the_hole_under_a_plat_through_its_slab) {
+  sb::NavGraph g;
+  for (const sh::Vec3f at : {sh::Vec3f{-48, 0, 136}, {-16, 0, 24}, {-112, 0, 24}}) {
+    sb::NavNode n;
+    n.origin = at;
+    g.nodes.push_back(n);
+  }
+  const sb::NavExtraLink links[] = {
+      {0, 1, sb::NavKind::drop, 1}, {0, 2, sb::NavKind::drop, 1}, {1, 2, sb::NavKind::walk, 1}};
+  sb::nav_add_links(g, links);
+  sb::NavMover plat;
+  plat.absmin = {-47, -55, 105};
+  plat.absmax = {47, 55, 119};
+  plat.travel = {0, 0, 96};
+  plat.by_touch = true;
+  CHECK(sb::cut_lift_falls(g, {&plat, 1}) == 1);  // not the drop beside it, nor the walk under it
+  CHECK(g.nodes[0].links == 1 && g.links[static_cast<size_t>(g.nodes[0].first_link)].to == 2);
+  CHECK(g.nodes[1].links == 1);
+}
+
 TEST(a_lift_its_own_field_holds_down_takes_nobody_up) {
   // e3m4's by the ferries' room: a door that sinks 186, its field from its top to the pit's floor.
   sh::MapSpec spec;
@@ -1034,6 +1056,27 @@ TEST(a_lift_its_own_field_holds_down_takes_nobody_up) {
   CHECK(g.nodes[0].links == 1 && g.links[static_cast<size_t>(g.nodes[0].first_link)].to == 2);
 }
 
+TEST(the_field_a_player_touches_to_call_a_floor_down_is_found) {
+  sh::MapSpec spec;
+  spec.models.resize(3);
+  spec.models[2].mins = {-2047, 1041, 153};
+  spec.models[2].maxs = {-2033, 1167, 167};
+  std::vector<sb::EntityBlock> blocks(2);
+  blocks[0].pairs = {{"classname", "func_door"}, {"targetname", "t"}, {"model", "*1"}};
+  const auto field = {std::pair<const char*, const char*>{"classname", "trigger_multiple"},
+                      {"target", "t"},
+                      {"model", "*2"}};
+  blocks[1].pairs.assign(field.begin(), field.end());
+  sb::map_nav_parts::ModelBox box;
+  CHECK(sb::map_nav_parts::call_field(spec, blocks, blocks[0], box) && box.mins.x == -2047);
+  blocks[1].pairs.push_back({"spawnflags", "768"});  // left out of some skills
+  CHECK(sb::map_nav_parts::call_field(spec, blocks, blocks[0], box));
+  blocks[1].pairs.back() = {"spawnflags", "1"};  // shot at, not touched
+  CHECK(!sb::map_nav_parts::call_field(spec, blocks, blocks[0], box));
+  blocks[1].pairs.back() = {"health", "20"};
+  CHECK(!sb::map_nav_parts::call_field(spec, blocks, blocks[0], box));
+}
+
 TEST(a_fall_through_a_pillar_that_sinks_waits_for_it) {
   // jail4's pillar *24: sunk its top is level with the floor below, raised it fills the fall.
   sb::NavGraph g;
@@ -1055,6 +1098,47 @@ TEST(a_fall_through_a_pillar_that_sinks_waits_for_it) {
   CHECK(sb::way_parts::way_link_mover(g, 0, 1) == 7);
   CHECK(sb::way_parts::way_link_mover(g, 1, 0) == -1);  // no such link
   CHECK(sb::tag_sunk_falls(g, {&pillar, 1}) == 0);      // told once
+  // A teleporter's link sets him down past it (e4m4's: he stood on the pad's edge for good).
+  for (sb::NavLink& l : g.links) {
+    l.mover = -1;
+    l.teleport = true;
+  }
+  CHECK(sb::tag_sunk_falls(g, {&pillar, 1}) == 0);
+}
+
+TEST(a_lift_only_its_top_calls_is_barred_and_its_pits_floor_is_not) {
+  // e3m2's *30: raised for good over the pit he fell into, and the way out a walk under it.
+  sb::NavGraph g;
+  for (const sh::Vec3f at : {sh::Vec3f{0, 0, 24}, {32, 0, 24}, {64, 0, 24}, {32, 0, 328}}) {
+    sb::NavNode n;
+    n.origin = at;
+    g.nodes.push_back(n);
+  }
+  g.nodes[1].mover = g.nodes[3].mover = 7;
+  const sb::NavExtraLink links[] = {{0, 1, sb::NavKind::walk, 0.1f},
+                                    {1, 2, sb::NavKind::walk, 0.1f},
+                                    {1, 3, sb::NavKind::ride, 2}};
+  sb::nav_add_links(g, links);
+  for (sb::NavLink& l : g.links) l.mover = 7;
+  sb::NavMover lift;
+  lift.ent = 7;
+  lift.absmin = {0, -32, 0};
+  lift.absmax = {64, 32, 176};
+  lift.travel = {0, 0, 276};
+  lift.sinks = true;
+  g.movers = {lift};
+  ge::ai::Search search;
+  const int32_t barred[] = {7};
+  CHECK(sb::nav_route(g, 0, 2, search, 1, barred).nodes.empty());  // one that comes back down
+  g.movers[0].top_called = true;
+  CHECK(sb::nav_route(g, 0, 2, search, 1, barred).nodes.size() == 3);
+  CHECK(sb::nav_route(g, 0, 3, search, 1, barred).nodes.empty());  // its ride stays barred
+  sb::Pilot p;
+  CHECK(sb::pilot_parts::still_waits(p, &g.movers[0]) == 1);
+  p.set.lip_walk = 0.5f;  // a campaign: nobody up there to call it
+  CHECK(sb::pilot_parts::still_waits(p, &g.movers[0]) == 0);
+  g.movers[0].top_called = false;
+  CHECK(sb::pilot_parts::still_waits(p, &g.movers[0]) > 1);
 }
 
 TEST(a_subway_platforms_edge_is_jumped_from_and_its_tracks_still_harm) {

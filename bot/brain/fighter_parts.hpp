@@ -137,6 +137,7 @@ inline BrinkHand brink_hand(const Fighter& f, int flags, sh::Vec3f at) {
                  .step_to = walks && f.features[Feature::thinfloor]
                                 ? &p.g->nodes[static_cast<size_t>(p.route[p.k + 1])].origin
                                 : nullptr};
+  hand.hop = p.set.lip_walk > 0;
   // A platform to board that is not here yet: its lip is stopped at in good time, the whole of what
   // a hand takes from one key to the other (e3m4's trains over their well: he slid off its edge
   // some ten times a map).

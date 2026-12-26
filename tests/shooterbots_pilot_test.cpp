@@ -486,6 +486,33 @@ TEST(a_jump_over_a_deep_pit_begun_beside_its_line_is_lined_up_first) {
   CHECK(p.mode == sb::PilotMode::run_up || p.mode == sb::PilotMode::jump);
 }
 
+// Up onto a kerb with the floor right under the jump: the drop behind the kerb is seen in a
+// campaign, where a flight over it is braked (e2m5's hall).
+TEST(a_drop_behind_the_kerb_a_jump_lands_on_is_seen_in_a_campaign) {
+  for (const float lip_walk : {0.f, 100.f}) {
+    FlipRoom room({FlipRoom::box({-512, -256, -264}, {640, 256, -200}),
+                   FlipRoom::box({-512, -256, -200}, {0, 256, 0}),
+                   FlipRoom::box({0, -256, -200}, {64, 256, 32})},
+                  {-512, -256, -264}, {640, 256, 256}, {-256, 0, 24});
+    sb::PilotSettings set;
+    set.backstep = true;
+    set.lip_walk = lip_walk;
+    sb::Pilot p;
+    sb::pilot_init(p, room.g, set, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+    sb::PilotSense s;
+    s.origin = {-48, 0, 24};
+    s.onground = true;
+    s.world = &room.world;
+    CHECK(sb::pilot_go(p, sb::nav_nearest(room.g, {32, 0, 56}), s));
+    for (int i = 0; i < 40 && !p.airborne; i++) {
+      s.origin.x += 1;
+      sb::pilot_step(p, s, pr::kPilotMsec);
+    }
+    CHECK(!p.deep_jump);
+    CHECK(p.drop_jump == (lip_walk > 0));
+  }
+}
+
 // Beside a pit in a campaign: the view is turned down the jump before a key is pressed, and one
 // held off the run-up's start is run from where he stands, not pushed at for good.
 TEST(a_run_up_he_is_held_short_of_is_run_from_where_he_stands) {

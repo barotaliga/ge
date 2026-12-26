@@ -142,6 +142,17 @@ bool stands_in_fall(Vec3f a, Vec3f b, Vec3f mins, Vec3f maxs) {
          lo.z + kPlayerMins.z < maxs.z - kSkin && hi.z + kPlayerMaxs.z > mins.z + kSkin;
 }
 
+// Whether the way from `a` to `b` runs over the top of mover `now` and falls clear of its side: it
+// is no wall in that fall (e4m4's raised gate: he stood on it for minutes at a time, the drop down
+// behind it waiting for it to sink). A campaign's bot only.
+bool falls_beside(const Pilot& p, Vec3f a, Vec3f b, const NavMover& now) {
+  constexpr float kSkin = 2;
+  if (p.set.lip_walk <= 0 || a.z + kPlayerMins.z < now.absmax.z - kSkin) return false;
+  return b.x + kPlayerMins.x >= now.absmax.x - kSkin ||
+         b.x + kPlayerMaxs.x <= now.absmin.x + kSkin ||
+         b.y + kPlayerMins.y >= now.absmax.y - kSkin || b.y + kPlayerMaxs.y <= now.absmin.y + kSkin;
+}
+
 bool aboard(const Pilot& p, const PilotSense& s, int32_t ent) {
   const NavMover* rest = mover_of(p.g->movers, ent);
   const NavMover* now = mover_of(s.movers, ent);
@@ -150,6 +161,11 @@ bool aboard(const Pilot& p, const PilotSense& s, int32_t ent) {
   return on_mover_top(p, s, ent) && s.origin.x + kPlayerMaxs.x > now->absmin.x &&
          s.origin.x + kPlayerMins.x < now->absmax.x && s.origin.y + kPlayerMaxs.y > now->absmin.y &&
          s.origin.y + kPlayerMins.y < now->absmax.y;
+}
+
+bool leaves_platform(const Pilot& p, const PilotSense& s, int32_t a, int32_t b) {
+  const int32_t m = p.set.lip_walk > 0 ? node(*p.g, a).mover : -1;
+  return m >= 0 && node(*p.g, b).mover != m && aboard(p, s, m);
 }
 
 // Whether the link's mover keeps the pilot at its start now. A ride's plat away from its rest
@@ -497,6 +513,12 @@ bool off_what_floats(Pilot& p, const PilotSense& s, Vec3f to, Want& w) {
   return false;
 }
 
+float still_waits(const Pilot& p, const NavMover* rest) {
+  constexpr float kStillWaits = 6;
+  if (rest == nullptr || !rest->top_called) return kStillWaits;
+  return p.set.lip_walk > 0 ? 0.f : 1.f;
+}
+
 bool never_waits(const NavMover& m) {
   return std::none_of(m.stop_wait_s.begin(), m.stop_wait_s.end(), [](float w) { return w > 0; });
 }
@@ -518,6 +540,15 @@ void watch_platform(Pilot& p, const PilotSense& s, int32_t ent, float dt) {
   } else {
     p.plat_still_s += dt;
   }
+}
+
+void watch_gate(Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
+  const NavMover* rest = l.mover >= 0 ? mover_of(p.g->movers, l.mover) : nullptr;
+  const NavMover* now = l.mover >= 0 ? mover_of(s.movers, l.mover) : nullptr;
+  if (rest == nullptr || now == nullptr || ridden(*rest)) return;
+  if (length(now->absmin - rest->absmin) < 1) return;
+  const Vec3f from = node(*p.g, a).origin, to = node(*p.g, b).origin;
+  if (!leaf_in_way(from, to, false, rest->absmin, rest->absmax)) p.thwarted_s = p.clock_s;
 }
 
 namespace {
@@ -728,7 +759,8 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     // fills, and stood on it for the rest of the map). On its way down he steps on and rides.
     if (rest->sinks && up > kRideRest && silent(p, l.mover) && nb.mover != l.mover &&
         nb.origin.z + kPlayerMins.z < now->absmax.z - kStepHeight &&
-        stands_in_fall(na.origin, nb.origin, now->absmin, now->absmax)) {
+        stands_in_fall(na.origin, nb.origin, now->absmin, now->absmax) &&
+        !falls_beside(p, na.origin, nb.origin, *now)) {
       // (A walk along its foot, a few units under it, is gone round it all the same.)
       const Vec3f by = pillar_aside(p, s, l, a, b);
       return by.x == 0 && by.y == 0;
@@ -1100,6 +1132,7 @@ float ride_middle(const Pilot& p, const PilotSense& s, int32_t mover, bool lift,
   constexpr float kSmallPlat = 96;  // a plat no wider than this either way is a small one, units
   constexpr float kNearTop = 32;    // carried up this near the top: on to the top node, units
   constexpr float kStill = 20;      // stood still on within this of the middle, units
+  constexpr float kUnderRim = 4;    // and this near the spot while a rim is over his head
   const NavMover* m = mover_of(s.movers, mover);
   if (m == nullptr) return p.set.arrive;
   const Vec3f mid{(m->absmin.x + m->absmax.x) * 0.5f, (m->absmin.y + m->absmax.y) * 0.5f, top.z};
@@ -1121,7 +1154,50 @@ float ride_middle(const Pilot& p, const PilotSense& s, int32_t mover, bool lift,
       return std::max(kStill, narrow * 0.25f);
     }
   }
+  // Under the rim of the hole his plat goes up through, the hole open over the spot he rides at:
+  // on till his own head is clear of it (e1m4's: 11 units short of the spot, near enough, the plat
+  // turned back under him two hundred times).
+  if (lift && p.set.lip_walk > 0 && s.world != nullptr && top.z - s.origin.z > kNearTop) {
+    const auto open_over = [&](Vec3f at) {
+      const HullTrace up =
+          player_trace(*s.world, {at.x, at.y, s.origin.z + 1}, {at.x, at.y, top.z});
+      return !up.startsolid && up.fraction >= 1;
+    };
+    if (!open_over(s.origin) && open_over(spot)) return kUnderRim;
+  }
   return p.set.arrive;
+}
+
+bool to_call_field(const Pilot& p, const PilotSense& s, int32_t m, Want& w) {
+  constexpr float kNear = 256;  // the field walked to from this near, units
+  constexpr float kDown = 200;  // and dropped to from this high, off the raised floor's top
+  constexpr float kIn = 8;      // his box this far into it
+  const NavMover* rest = m >= 0 ? mover_of(p.g->movers, m) : nullptr;
+  const NavMover* now = m >= 0 ? mover_of(s.movers, m) : nullptr;
+  if (p.set.lip_walk <= 0 || rest == nullptr || now == nullptr || s.world == nullptr ||
+      !s.onground || rest->call_lo.x >= rest->call_hi.x ||
+      now->absmin.z - rest->absmin.z <= kRideRest || !silent(p, m))
+    return false;
+  const Vec3f lo = rest->call_lo, hi = rest->call_hi;
+  // The nearest spot he touches it from.
+  const Vec3f go{
+      std::clamp(s.origin.x, lo.x + kPlayerMins.x + kIn, hi.x + kPlayerMaxs.x - kIn) - s.origin.x,
+      std::clamp(s.origin.y, lo.y + kPlayerMins.y + kIn, hi.y + kPlayerMaxs.y - kIn) - s.origin.y,
+      0};
+  const float far = across({}, go);
+  if (far > kNear) return false;
+  const Vec3f spot = s.origin + go;
+  const HullTrace there = player_trace(*s.world, s.origin, spot);
+  const HullTrace down = player_trace(*s.world, spot, {spot.x, spot.y, spot.z - kDown});
+  if (there.startsolid || there.fraction < 1 || !floor_all_along(s, go, kDown) ||
+      down.endpos.z + kPlayerMins.z >= hi.z || down.endpos.z + kPlayerMaxs.z <= lo.z)
+    return false;
+  if (far > 1) {
+    const double rel = static_cast<double>(heading(go.x, go.y) - p.yaw) * (core::kPi / 180);
+    w.forward = static_cast<float>(core::libm::cos(rel));
+    w.side = static_cast<float>(-core::libm::sin(rel));
+  }
+  return true;
 }
 
 bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w) {
@@ -1339,7 +1415,10 @@ int32_t ledge_under(const Pilot& p, const PilotSense& s, int32_t from) {
     return !tr.startsolid && tr.fraction >= 1;
   };
   // Off a sunk slab over a step: the stair's next slab is in the world raised too.
-  return off_ledge(*p.g, from, s.origin, clear, sunk != nullptr ? kStepHeight : 0.f);
+  const int32_t below = off_ledge(*p.g, from, s.origin, clear, sunk != nullptr ? kStepHeight : 0.f);
+  return below >= 0 || p.set.lip_walk <= 0
+             ? below
+             : off_ledge(*p.g, from, s.origin, clear, kStepHeight, kStepHeight);
 }
 
 int32_t plan_from(const Pilot& p, const PilotSense& s) {
@@ -1385,21 +1464,38 @@ int32_t plan_from(const Pilot& p, const PilotSense& s) {
   // keeps him from its first link (`lost`): the nearest by the columns alone was across a wall
   // under dm2's other plat, and planned from there he planned again every other command.
   const NavGraph& g = *p.g;
-  int32_t best = -1;
+  // (None so near, a campaign's looks further: backed into the corner of bunk1's raised plat's
+  // shaft, 138 from the floor outside it, he had no way at all to the end of the map.)
+  constexpr float kWideShaft = 192;
+  // Nor one whose every way on is through that mover while it is shut to him: the floor just
+  // outside bunk1's plat is swept by it too.
+  const auto in_use = [&](int32_t b) { return b == m; };
+  const bool barred =
+      p.set.lip_walk > 0 && (std::any_of(p.shut.begin(), p.shut.end(), in_use) ||
+                             std::any_of(std::begin(p.barred), std::end(p.barred), in_use));
+  const auto led_through = [&](const NavNode& c) {
+    for (int32_t k = 0; k < c.links; k++)
+      if (g.links[static_cast<size_t>(c.first_link) + static_cast<size_t>(k)].mover != m)
+        return false;
+    return true;
+  };
+  int32_t best = -1, wide = -1;
   float best_d = p.set.lost * p.set.lost;
+  float wide_d = p.set.lip_walk > 0 && s.onground ? kWideShaft * kWideShaft : 0;
   for (size_t k = 0; k < g.nodes.size(); k++) {
     const NavNode& c = g.nodes[k];
     if (c.mover == m || c.ride == m || (c.swim && !(left && s.waterlevel >= 2))) continue;
     const Vec3f d = c.origin - s.origin;
     if (!c.swim && (d.z > kStepHeight || d.z < -kStepHeight)) continue;
     const float dd = dot(d, d);
-    if (dd >= best_d) continue;
+    if (dd >= best_d && (best >= 0 || dd >= wide_d)) continue;
+    if (barred && led_through(c)) continue;
     const HullTrace tr = player_trace(*s.world, s.origin + over, c.origin + over);
     if (tr.startsolid || tr.fraction < 1) continue;
-    best = static_cast<int32_t>(k);
-    best_d = dd;
+    (dd < best_d ? best : wide) = static_cast<int32_t>(k);
+    (dd < best_d ? best_d : wide_d) = dd;
   }
-  return best >= 0 ? best : from;
+  return best >= 0 ? best : wide >= 0 ? wide : from;
 }
 
 void ladder_line(const PilotSense& s, Vec3f A, float face, Want& w) {

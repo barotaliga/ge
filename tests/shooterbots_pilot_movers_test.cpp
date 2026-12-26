@@ -20,6 +20,7 @@
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
 // ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
 // ge:keywords round_open_leaf carried_to_goal slid_with
+// ge:keywords pilot_cars_away runs_out end-stop
 // ge:keywords over_pit_rim leave_pit pit stands_in_fall pillar drop_pace
 // ge:skill shooterbots testing
 #include "bot/brain/pilot_movers.hpp"
@@ -1614,4 +1615,149 @@ TEST(up_on_a_raised_lift_he_steps_off_its_open_side_to_the_floor_his_route_follo
   s.movers = movers;
   s.origin.z = 24;
   CHECK(pp::off_raised_lift(p, s) == 0);
+}
+
+TEST(a_jump_knocked_back_by_a_gate_that_slams_is_not_given_up) {
+  // e4m2's *28: open till he is under it, then down on him; two misses shut the only way for good.
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {160, 0, 24};
+  g.nodes[0].links = 1;
+  sb::NavLink l;
+  l.to = 1;
+  l.kind = sb::NavKind::jump;
+  l.mover = 5;
+  g.links = {l};
+  sb::NavMover gate;
+  gate.ent = 5;
+  gate.absmin = {70, -64, 128};
+  gate.absmax = {90, 64, 256};
+  g.movers = {gate};
+  const auto cut_after_two = [&](float down, float lip) {
+    sb::Pilot p;
+    p.g = &g;
+    p.set.lip_walk = lip;
+    p.clock_s = 10;
+    sb::NavMover now = gate;
+    now.absmin.z -= down;
+    now.absmax.z -= down;
+    std::vector<sb::NavMover> movers = {now};
+    sb::PilotSense s;
+    s.movers = movers;
+    pp::watch_gate(p, s, l, 0, 1);
+    for (int i = 0; i < 2; i++) pp::missed_jump(p, {0, 1, l.kind, 1});
+    return !p.cut.empty();
+  };
+  CHECK(!cut_after_two(128, 0.5f));
+  CHECK(cut_after_two(0, 0.5f));  // at its rest, open: his own miss
+  CHECK(cut_after_two(128, 0));   // a match's bot gives it up as ever
+}
+
+TEST(a_jump_a_monster_on_its_landing_kept_him_from_is_no_miss) {
+  // e4m8's lift: a knight across the shaft, and the only way off its top cut for four minutes.
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {128, 0, 24};
+  g.nodes[0].links = 1;
+  sb::NavLink l;
+  l.to = 1;
+  l.kind = sb::NavKind::jump;
+  g.links = {l};
+  const sb::OtherBox knight[] = {{{130, 10, 24}, {}}};
+  for (const bool there : {true, false}) {
+    sb::Pilot p;
+    p.g = &g;
+    p.set.lip_walk = 0.5f;
+    p.deep_jump = true;
+    p.clock_s = 10;
+    sb::PilotSense s;
+    if (there) s.monsters = knight;
+    bool now = true;
+    pp::Want w;
+    CHECK((pp::landing_held(p, s, g.nodes[1].origin, 0.01f, now, w) != nullptr) == there);
+    CHECK(now == !there);
+    p.clock_s = 11;
+    for (int i = 0; i < 2; i++) pp::missed_jump(p, {0, 1, l.kind, 1});
+    CHECK(p.cut.empty() == there);
+  }
+}
+
+TEST(off_a_platform_onto_a_floor_nothing_further_on_is_braked_for) {
+  // e3m6's two rafts: he braked on the first for the second and was carried to and fro.
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {80, 0, 24};
+  g.nodes[2].origin = {40, 0, 24};
+  g.nodes[0].mover = g.nodes[2].mover = 7;
+  sb::NavMover raft;
+  raft.ent = 7;
+  raft.absmin = {-64, -64, -16};
+  raft.absmax = {64, 64, 0};
+  raft.travel = {0, 300, 0};
+  raft.stops = {{0, 0, 24}, {0, 300, 24}};
+  static const sb::BrushModel model{};
+  raft.model = &model;
+  g.movers = {raft};
+  sb::Pilot p;
+  p.g = &g;
+  p.set.lip_walk = 0.5f;
+  sb::PilotSense s;
+  s.movers = g.movers;
+  s.origin = {0, 0, 24};
+  s.onground = true;
+  CHECK(pp::leaves_platform(p, s, 0, 1));
+  CHECK(!pp::leaves_platform(p, s, 0, 2));  // across its own top
+  CHECK(!pp::leaves_platform(p, s, 1, 0));  // from the floor onto it
+  p.set.lip_walk = 0;
+  CHECK(!pp::leaves_platform(p, s, 0, 1));  // a match's bot brakes as ever
+}
+
+TEST(a_platform_that_stays_at_its_last_stop_is_boarded_nowhere_else_once_there) {
+  // ware2's crane, called once: he waited where it had started for the rest of the map.
+  sb::NavGraph g;
+  g.nodes.resize(4);
+  g.nodes[0].origin = {-96, 0, 24};  // the floor by its first stop, and its top there
+  g.nodes[1].origin = {0, 0, 24};
+  g.nodes[2].origin = {300, 0, 24};  // its top at the last, and the floor by it
+  g.nodes[3].origin = {396, 0, 24};
+  g.nodes[1].mover = g.nodes[2].mover = 7;
+  g.nodes[1].stop = 0;
+  g.nodes[2].stop = 1;
+  g.links.resize(2);
+  g.links[0].to = 1;
+  g.links[1].to = 2;
+  g.nodes[0].links = g.nodes[3].links = 1;
+  g.nodes[3].first_link = 1;
+  sb::NavMover crane;
+  crane.ent = 7;
+  crane.absmin = {-64, -64, -16};
+  crane.absmax = {64, 64, 0};
+  crane.travel = {300, 0, 0};
+  crane.stops = {{0, 0, 0}, {300, 0, 0}};
+  crane.end_stop = 1;
+  static const sb::BrushModel model{};
+  crane.model = &model;
+  CHECK(sb::runs_out(crane));
+  g.movers = {crane};
+  sb::Pilot p;
+  p.g = &g;
+  sb::Pilot::MoverSeen seen;
+  seen.ent = 7;
+  const auto cut = [&](float x) {
+    seen.at = crane.absmin + Vec3f{x, 0, 0};
+    seen.z = seen.at.z;
+    p.movers_seen[0] = seen;
+    std::vector<int32_t> links;
+    sb::pilot_cars_away(p, nullptr, &links);
+    return links;
+  };
+  CHECK(cut(0).empty());    // still to go: both are waited at
+  CHECK(cut(150).empty());  // on its way
+  CHECK_MSG(cut(300) == std::vector<int32_t>{0},
+            "gone for good, it is still boarded where it started (cars_away in pilot_plan.cpp)");
+  g.movers[0].end_stop = -1;  // one that goes to and fro comes round again
+  CHECK(cut(300).empty());
 }

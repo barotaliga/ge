@@ -110,10 +110,10 @@ constexpr float kRetargetSlack_s = 0.25f;
 bool way_open(const NavGraph& g, std::span<const int32_t> nodes, std::span<const int32_t> barred,
               std::span<const NavExtraLink> cut, std::span<const NavExtraLink> shut,
               const NavJumper& j) {
-  const auto bars = [&](int32_t m) {
+  const auto bars = [&](int32_t m, const NavLink& l) {
     if (m < 0) return false;
     for (const int32_t b : barred)
-      if (b == m) return true;
+      if (b == m) return !nav_under_raised(g, l, m);
     return false;
   };
   const auto in = [](std::span<const NavExtraLink> list, int32_t a, int32_t b) {
@@ -123,7 +123,7 @@ bool way_open(const NavGraph& g, std::span<const int32_t> nodes, std::span<const
   };
   for (size_t i = 0; i + 1 < nodes.size(); i++) {
     const NavLink* l = link_of(g, nodes[i], nodes[i + 1]);
-    if (l == nullptr || bars(l->mover) || bars(g.nodes[static_cast<size_t>(l->to)].mover))
+    if (l == nullptr || bars(l->mover, *l) || bars(g.nodes[static_cast<size_t>(l->to)].mover, *l))
       return false;
     if ((l->mover >= 0 || l->gap || j.cuts_all) && in(cut, nodes[i], nodes[i + 1])) return false;
     if (in(shut, nodes[i], nodes[i + 1])) return false;
@@ -132,7 +132,9 @@ bool way_open(const NavGraph& g, std::span<const int32_t> nodes, std::span<const
   return true;
 }
 
-// (an ELEVATOR) The links onto an elevator's top at a floor it stands away from now (`car_ons`).
+// (an ELEVATOR) The links onto an elevator's top at a floor it stands away from now (`car_ons`),
+// and onto a platform that has run to its last stop at any other (ware2's crane, called once: he
+// waited where it had started for the rest of the map, the walk round to its charge longer).
 void cars_away(Pilot& p, std::vector<NavExtraLink>* away, std::vector<int32_t>* links) {
   const NavGraph& g = *p.g;
   if (p.car_ons_g != p.g) {
@@ -144,7 +146,7 @@ void cars_away(Pilot& p, std::vector<NavExtraLink>* away, std::vector<int32_t>* 
         const NavLink& l = g.links[li];
         const NavNode& nb = node(g, l.to);
         const NavMover* m = nb.stop >= 0 ? mover_of(g.movers, nb.mover) : nullptr;
-        if (m != nullptr && elevator(*m) && g.nodes[a].mover != nb.mover)
+        if (m != nullptr && (elevator(*m) || runs_out(*m)) && g.nodes[a].mover != nb.mover)
           p.car_ons.push_back({nb.mover,
                                nb.stop,
                                static_cast<int32_t>(li),
@@ -157,6 +159,18 @@ void cars_away(Pilot& p, std::vector<NavExtraLink>* away, std::vector<int32_t>* 
     for (const Pilot::MoverSeen& v : p.movers_seen)
       if (v.ent == c.ent) seen = &v;
     if (m == nullptr || seen == nullptr) continue;
+    if (runs_out(*m)) {
+      const Vec3f stands = m->rest + (seen->at - m->absmin);
+      const auto there = [&](int32_t stop) {
+        const Vec3f d = m->stops[static_cast<size_t>(stop)] - stands;
+        return dot(d, d) <= kAtFloor * kAtFloor;
+      };
+      if (there(m->end_stop) && !there(c.stop)) {
+        if (away) away->push_back(c.link);
+        if (links) links->push_back(c.li);
+      }
+      continue;
+    }
     const float at = m->rest.z + (seen->z - m->absmin.z);
     bool standing = false;  // at a floor (one on its way arrives somewhere: nothing is cut)
     for (const Vec3f& st : m->stops) standing = standing || std::fabs(at - st.z) <= kAtFloor;

@@ -61,6 +61,13 @@ int64_t cut_lift_falls(NavGraph& g, std::span<const NavMover> movers) {
     for (const NavMover& m : movers) {
       if (!m.by_touch || m.travel.z < kFall) continue;
       const float top = m.absmax.z + m.travel.z;
+      // Into the hole under it, through its slab: only with it up could he, and it is down before
+      // he is off it and back (e4m4's: he rode it up and down for a minute at a time).
+      constexpr float kIn = 2;  // his box this far in over the slab's edge comes down on it
+      if (from.z - 24 > m.absmin.z && to.z + 32 < m.absmin.z && to.x + 16 > m.absmin.x + kIn &&
+          to.x - 16 < m.absmax.x - kIn && to.y + 16 > m.absmin.y + kIn &&
+          to.y - 16 < m.absmax.y - kIn)
+        return true;
       // From off it he waits for it to go down: his box clear of its field holds nothing up.
       if (from.x + 16 <= m.absmin.x + kInset || from.x - 16 >= m.absmax.x - kInset ||
           from.y + 16 <= m.absmin.y + kInset || from.y - 16 >= m.absmax.y - kInset)
@@ -128,7 +135,8 @@ int64_t tag_sunk_falls(NavGraph& g, std::span<const NavMover> movers) {
       for (int32_t k = 0; k < n.links; k++) {
         NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
         const NavNode& to = g.nodes[static_cast<size_t>(l.to)];
-        if (l.mover >= 0 || n.mover == m.ent || to.mover == m.ent ||
+        // (A teleporter's sets him down past whatever stands on the line there: e4m4's floor door.)
+        if (l.mover >= 0 || l.teleport || n.mover == m.ent || to.mover == m.ent ||
             (l.kind != NavKind::walk && l.kind != NavKind::drop && l.kind != NavKind::jump) ||
             !pilot_parts::stands_in_fall(n.origin, to.origin, m.absmin + m.travel,
                                          m.absmax + m.travel))

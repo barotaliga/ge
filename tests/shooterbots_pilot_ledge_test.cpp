@@ -220,6 +220,17 @@ TEST(a_ledge_he_fell_off_is_walked_slowly_the_next_time) {
   at({200, 32, 24});
   at({210, 90, -168});
   CHECK(p.falls == 1);
+  // Quake's campaign walks there too, and nowhere else; a match's bot never does.
+  for (const float lip : {0.5f, 0.f}) {
+    p.falls = 0;
+    p.set.fall_walk = 0;
+    p.set.lip_walk = lip;
+    p.route = {sb::nav_nearest(beam.g, {200, 32, 24}), l.to};
+    l.kind = sb::NavKind::walk;
+    CHECK(at({200, 32, 24}) == 1);
+    at({210, 90, -168});
+    CHECK((at({200, 32, 24}) < 0.5f) == (lip > 0));
+  }
 }
 
 TEST(a_pocket_a_little_too_deep_to_step_out_of_is_jumped_out_of) {

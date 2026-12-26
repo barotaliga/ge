@@ -17,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+#include "bot/brain/brink.hpp"
 #include "bot/brain/dodge.hpp"
 #include "bot/brain/launcher_fire.hpp"
 #include "bot/brain/way_bosses.hpp"
@@ -410,7 +411,11 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
   // Held up by a body (a monster, a barrel), he steps round it but never jumps onto it: a jump
   // there left him standing on a pack of soldiers' heads in base1, as no person would.
   const int body = body_against(s, me);
-  if (side != 0 && body < 0 && static_cast<int>((t - w.still_since) * 4) % 4 == 0)
+  // Nor off a ledge into the harm under it: the shove's step was looked at, the jump goes further
+  // (lab's button over the slime: he lay in a pool no way leads out of for the rest of the map).
+  const NavGraph* g = f.bot.pilot.pilot.g;
+  if (side != 0 && body < 0 && static_cast<int>((t - w.still_since) * 4) % 4 == 0 &&
+      (g == nullptr || !hop_into_harm(s.sv, *g, me, e.origin, e.velocity, cmd)))
     cmd.buttons |= sh::kButtonJump;
   // Held up by a monster that is no fight of his (a zombie walking its beat in e1m3's corridor,
   // never his target): shot down out of the way, as a person would, while he steps round it.
@@ -588,9 +593,25 @@ bool way_pinned_on_mover(const ge::shooterbots::BotView& s, int me) {
          room((m.absmin.x + m.absmax.x) * 0.5f, (m.absmin.y + m.absmax.y) * 0.5f);
 }
 
-bool way_hold_on_mover(const Fighter& f, const ge::shooterbots::BotView& s, int me,
-                       sh::MoveCmd& cmd) {
-  if ((f.objective >= 0 || !way_on_moving(s, me)) && !way_pinned_on_mover(s, me)) return false;
+bool way_carried_out(const WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s,
+                     int me) {
+  constexpr float kStarted = 1;  // the car lifts him this far over the button's node, units
+  if (w.step < 0 || static_cast<size_t>(w.step) >= w.steps.size()) return false;
+  const WayStep& st = w.steps[static_cast<size_t>(w.step)];
+  if (st.kind != WayKind::button || !st.leaves || st.node < 0) return false;
+  const int k = way_ground_mover(s, me);
+  if (k < 0) return false;
+  const sh::Edict& m = s.sv.edicts[static_cast<size_t>(k)];
+  const sh::Vec3f from = g.nodes[static_cast<size_t>(st.node)].origin;
+  return m.velocity.z > 0 && s.sv.edicts[static_cast<size_t>(me)].origin.z > from.z + kStarted &&
+         from.x > m.absmin.x && from.x < m.absmax.x && from.y > m.absmin.y && from.y < m.absmax.y;
+}
+
+bool way_hold_on_mover(const WayThrough& w, const NavGraph& g, const Fighter& f,
+                       const ge::shooterbots::BotView& s, int me, sh::MoveCmd& cmd) {
+  if ((f.objective >= 0 || !way_on_moving(s, me)) && !way_pinned_on_mover(s, me) &&
+      !way_carried_out(w, g, s, me))
+    return false;
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sh::Edict& m = s.sv.edicts[static_cast<size_t>(way_ground_mover(s, me))];
   const double dx = (m.absmin.x + m.absmax.x) * 0.5 - e.origin.x;

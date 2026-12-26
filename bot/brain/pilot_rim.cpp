@@ -124,8 +124,13 @@ float fall_s(float down, float vz, float gravity) {
   return (vz + std::sqrt(std::fmax(0.f, vz * vz + 2 * gravity * down))) / gravity;
 }
 
+namespace {
+// A campaign's bot walks where he fell before; a match's keeps his pace.
+bool remembers_falls(const Pilot& p) { return p.set.fall_walk > 0 || p.set.lip_walk > 0; }
+}  // namespace
+
 void note_fall(Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {
-  if (p.set.fall_walk <= 0 || !s.onground) return;
+  if (!remembers_falls(p) || !s.onground) return;
   if (p.ledge_at.z - s.origin.z > kDeepFall && s.waterlevel == 0 &&
       across(p.ledge_at, s.origin) < kFellFar)
     p.fell_at[p.falls++ % kFellKept] = p.ledge_at;
@@ -173,7 +178,7 @@ float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const Na
   }
   if (!s.onground)
     return p.set.fall_walk > 0 && p.clock_s - p.ledge_s < kLedgeAir_s ? p.set.fall_walk : 1.f;
-  for (int32_t n = 0; p.set.fall_walk > 0 && n < std::min(p.falls, kFellKept); n++)
+  for (int32_t n = 0; remembers_falls(p) && n < std::min(p.falls, kFellKept); n++)
     if (length(p.fell_at[n] - s.origin) < kFellNear) return kFellPace;
   if (p.set.fall_walk > 0 && s.waterlevel < 2 && s.maxspeed > 0) {
     const bool now = l.kind == NavKind::drop;
@@ -268,7 +273,8 @@ int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear
   return best;
 }
 
-int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, float over) {
+int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, float over,
+                  float rise) {
   constexpr float kAside = 96;  // the floor below looked for this far aside
   constexpr float kUnder = 96;  // and this far under him
   constexpr float kOver = 4;    // the node over him more than this past a step up
@@ -280,7 +286,7 @@ int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& cle
   for (size_t k = 0; k < g.nodes.size(); k++) {
     const NavNode& c = g.nodes[k];
     const float dz = at.z - c.origin.z, d = across(at, c.origin);
-    if (c.swim || c.mover >= 0 || dz < 0 || dz > kUnder || d >= best_d) continue;
+    if (c.swim || c.mover >= 0 || dz < -rise || dz > kUnder || d >= best_d) continue;
     const Vec3f high{c.origin.x, c.origin.y, at.z + over};
     if (!clear(at + Vec3f{0, 0, over}, high) || !clear(high, c.origin + Vec3f{0, 0, 1})) continue;
     best = static_cast<int32_t>(k);
@@ -578,7 +584,8 @@ float kept_ledge(const Pilot& p, Vec3f at) {
 bool fly_back(const MoveSettings& move, const Pilot& p, const PilotSense& s, Vec3f B, int msec,
               Want& w) {
   constexpr float kSlides = 24;     // a floor there this much further on holds him, units
-  constexpr float kUnder = 24;      // and one no further under `B`'s, units
+  constexpr float kUnder = 24;      // and one no further under `B`'s, units,
+  constexpr float kClimbed = 90;    // or this far where only a long way back is at stake
   constexpr float kNoBrake = 60;    // slower than this he comes down where he is, units/s
   constexpr float kNearView = 32;   // nearer than this across, the view is left where it is
   constexpr double kPressed = 0.5;  // a key counts as down past this much of its axis
@@ -616,9 +623,10 @@ bool fly_back(const MoveSettings& move, const Pilot& p, const PilotSense& s, Vec
   const float on = kSlides / speed;
   const Vec3f past{o.x + v.x * t, o.y + v.y * t, B.z + 1};
   if (across(o, past) <= across(o, B)) return false;
+  const float under = p.harm_far || p.deep_jump ? kUnder : kClimbed;
   const auto held = [&](Vec3f at) {
     return player_trace(*s.world, {B.x, B.y, B.z + 1}, at).fraction < 1 ||
-           player_trace(*s.world, at, {at.x, at.y, at.z - kUnder}).fraction < 1;
+           player_trace(*s.world, at, {at.x, at.y, at.z - under}).fraction < 1;
   };
   if (held(past) && held({past.x + v.x * on, past.y + v.y * on, past.z})) return false;
   w.yaw = across(s.origin, B) > kNearView ? unwrap(yaw_at(s.origin, B), p.yaw) : p.yaw;

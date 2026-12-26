@@ -163,6 +163,8 @@ struct NavMover {
   bool sinks = false;
   // One of those called only by a trigger in its car at the top: from the bottom nobody calls it.
   bool top_called = false;
+  // The field whose touch calls it down, if one does (no box: lo.x == hi.x).
+  Vec3f call_lo{}, call_hi{};
   // One whose own field fills its shaft and calls it down as long as he stands in it: it takes him
   // down and never up again.
   bool held_down = false;
@@ -211,6 +213,11 @@ inline float passing_s(const NavMover& m, size_t k) {
 }
 // Whether it is an elevator (a moving platform sent from floor to floor by its rider's buttons).
 inline bool elevator(const NavMover& m) { return moving_platform(m) && !m.calls.empty(); }
+// Whether it is one that runs to a last stop and stays there.
+inline bool runs_out(const NavMover& m) {
+  return moving_platform(m) && !elevator(m) && m.end_stop >= 0 &&
+         static_cast<size_t>(m.end_stop) < m.stops.size();
+}
 // A ridden mover as a solid of a move's world, its model standing at `origin`.
 Solid mover_solid(const NavMover& m, Vec3f origin);
 
@@ -600,6 +607,11 @@ struct NavRoute {
 double nav_fastest(const NavGraph& g);
 // Clears `g`'s kept `nav_fastest` after a link's time or a node's place changed in place.
 inline void nav_links_changed(NavGraph& g) { g.fastest_at = nullptr; }
+
+// Whether `l` is a walk over the floor under `mover`, a lift called only from its top: with it
+// raised for good its ride is barred, its pit's floor is not (e3m2's, the only way out of it a
+// walk to the teleporter beside it).
+bool nav_under_raised(const NavGraph& g, const NavLink& l, int32_t mover);
 
 // The quickest way from node `from` to node `to` (A* on the proofs' times, the heuristic the
 // straight distance at the fastest speed any link has); links through a mover cost

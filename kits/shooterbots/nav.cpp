@@ -1162,6 +1162,16 @@ int32_t nav_nearest(const NavGraph& g, Vec3f p) {
   return best;
 }
 
+bool nav_under_raised(const NavGraph& g, const NavLink& l, int32_t mover) {
+  constexpr float kStep = 18;
+  if (l.kind != NavKind::walk) return false;
+  for (const NavMover& m : g.movers)
+    if (m.ent == mover)
+      return m.top_called &&
+             g.nodes[static_cast<size_t>(l.to)].origin.z + kPlayerMins.z < m.absmax.z - kStep;
+  return false;
+}
+
 NavRoute nav_route(const NavGraph& g, int32_t from, int32_t to, ai::Search& search,
                    float mover_penalty_s, std::span<const int32_t> barred,
                    std::span<const NavExtraLink> cut, const NavJumper& jumper,
@@ -1181,10 +1191,10 @@ NavRoute nav_route(const NavGraph& g, int32_t from, int32_t to, ai::Search& sear
       if (c.from == a && c.to == b) return true;
     return false;
   };
-  auto is_barred = [&](int32_t m) {
+  auto is_barred = [&](int32_t m, const NavLink& l) {
     if (m < 0) return false;
     for (const int32_t b : barred)
-      if (b == m) return true;
+      if (b == m) return !nav_under_raised(g, l, m);
     return false;
   };
   NavRoute r;
@@ -1205,7 +1215,7 @@ NavRoute nav_route(const NavGraph& g, int32_t from, int32_t to, ai::Search& sear
           // A shut door is crossed neither by a link it is tagged on nor into a node inside it
           // (a link that crosses two doors carries one of them); a cut link (a door's leaf
           // across it, a gap trick given up) is not taken.
-          if (is_barred(l.mover) || is_barred(g.nodes[static_cast<size_t>(l.to)].mover) ||
+          if (is_barred(l.mover, l) || is_barred(g.nodes[static_cast<size_t>(l.to)].mover, l) ||
               ((l.mover >= 0 || l.gap || jumper.cuts_all) && !cut.empty() && is_cut(a, l.to)) ||
               (shut_to != 0 && is_shut(a, l.to)) ||
               !(jumper.takes(l) || jumper.builds_to(l, search.cost(a))))

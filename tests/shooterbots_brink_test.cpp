@@ -148,6 +148,43 @@ TEST(a_key_over_the_lip_is_let_go_of_and_a_key_along_it_kept) {
   CHECK(c.forward == sh::quantize_axis(320));
 }
 
+TEST(a_hop_that_comes_down_in_the_pit_is_let_go_of_and_one_that_lands_dry_is_not) {
+  // lab's button over the slime: a hop in a fight, 90 units from the lip, the keys toward it.
+  Bench b;
+  pit(b);
+  const sb::NavGraph g =
+      graph({{-48, 0, 24}, {-16, 0, 24}, {16, 0, -104}, {48, 0, -104}, {-600, 0, 24}}, {});
+  const sh::Vec3f at{-60, 0, 24};
+  const auto hops = [&](float yaw, sh::Vec3f velocity, bool hop) {
+    sh::MoveCmd c = keys(yaw, 320, 0);
+    c.buttons = sh::kButtonJump;
+    sb::brink_guard(b.sv, g, -1, at, velocity, c, false, {}, {.hop = hop});
+    return (c.buttons & sh::kButtonJump) != 0;
+  };
+  CHECK_MSG(!hops(0, {}, true),
+            "a hop carried by the keys into the lava was pressed (hop_off_ledge in brink.cpp)");
+  CHECK(hops(0, {}, false));  // a match's bot, whose hops nothing else holds here
+  CHECK(hops(180, {}, true));
+  CHECK(!hops(180, {200, 0, 0}, true));  // the run carries him in, whatever he presses
+}
+
+TEST(a_hop_that_slides_along_a_wall_into_the_pit_is_known_for_one) {
+  // lab's button stands in a bay a stride wide, open over the slime: a hop across it meets the
+  // bay's side and slides along it, out over the lip.
+  Bench b;
+  sh::Brush lava = box({0, -1024, -128}, {512, 1024, -64});
+  lava.contents = sh::kContentsLava;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({-1024, -1024, -192}, {1024, 1024, -128}),
+           lava, box({-1024, 24, 0}, {0, 1024, 256}), box({-1024, -1024, 0}, {0, -24, 256})});
+  const sb::NavGraph g =
+      graph({{-48, 0, 24}, {-16, 0, 24}, {16, 0, -104}, {48, 0, -104}, {-600, 0, 24}}, {});
+  const sh::MoveCmd away = keys(180, 320, 0);
+  CHECK_MSG(sb::hop_into_harm(b.sv, g, -1, {-60, 0, 24}, {200, 80, 0}, away),
+            "a hop that slides along a wall into the lava was called dry (flies_over_harm in "
+            "brink.cpp)");
+  CHECK(!sb::hop_into_harm(b.sv, g, -1, {-60, 0, 24}, {-200, 80, 0}, away));
+}
+
 TEST(a_crack_his_way_leads_over_is_run_across_with_room_and_stepped_back_from_without) {
   // Two floors that meet at a corner over lava: 14 units of it on the line between them (yaw 45),
   // twice that a step beside it.
@@ -593,6 +630,15 @@ TEST(on_a_slab_sunk_under_him_the_way_starts_at_the_floor_beside_it) {
   CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 64}, open) == -1);
   const auto shut = [](sh::Vec3f, sh::Vec3f) { return false; };
   CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 24}, shut) == -1);
+}
+
+TEST(in_a_pit_a_step_deep_with_no_node_the_way_starts_on_the_floor_beside_it) {
+  // e1m4's, under its train: floored in the nav by the train's top, he stood on its bed for good.
+  const sb::NavGraph g = graph({{0, 0, 64}, {48, 0, 34}}, {});
+  const auto open = [](sh::Vec3f, sh::Vec3f) { return true; };
+  CHECK(sb::pilot_parts::off_ledge(g, 0, {0, 0, 24}, open) == -1);
+  CHECK(sb::pilot_parts::off_ledge(g, 0, {0, 0, 24}, open, 18, 18) == 1);
+  CHECK(sb::pilot_parts::off_ledge(g, 0, {0, 0, 10}, open, 18, 18) == -1);  // too deep to step out
 }
 
 TEST(a_wheel_that_turns_under_a_floor_hurts_nobody_on_it) {

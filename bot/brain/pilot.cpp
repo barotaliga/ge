@@ -89,7 +89,6 @@ constexpr float kTryKin = 72;   // (`giveup`) a jump's run-ups counted together,
 constexpr int kRunUpTries = 4;  // a jump lined up for this many times and never made is given up
 constexpr float kClear = 4;     // a player waits this far clear of a mover's box, units
 constexpr double kTouch_s = 1;  // a door at its rest waited at this long is walked into, s
-constexpr float kStillWaits = 6;  // a ridden mover not moved in this many `wait_s` is barred
 constexpr float kCrushSlow =
     60;  // running out from under a mover slower than this is held, units/s
 constexpr double kCrushHeld_s = 0.2;   // and held this long: out of its next side, s
@@ -392,6 +391,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const int32_t after_next = p.k + 2 < p.route.size() ? p.route[p.k + 2] : -1;
     const NavLink* l2 = after_next >= 0 ? link_of(g, b, after_next) : nullptr;
     watch_platform(p, s, l.mover, dt);
+    watch_gate(p, s, l, a, b);
     // (`swim_waits`) In the water with a lift over the node swum to (parked over the pool's floor
     // it is boarded from): waited for clear of it as a walker does, never swum round.
     const int32_t under = swum_under(p, s, b);
@@ -1407,6 +1407,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         w.forward = 1;
         because = "a door at its rest: walked into for a touch";
       }
+      if (crush == nullptr && to_call_field(p, s, waited, w))
+        because = "to the field that calls it";
       const NavMover* rest = mover_of(g.movers, l.mover);
       const bool door = rest == nullptr || !ridden(*rest);
       // A door away from its rest is open and still in the way: the way planned through the rest
@@ -1421,10 +1423,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         replan(p, s);
         because = "waited too long at an open door: round its leaf";
       } else if ((door ? p.wait_s > p.set.wait_s
-                       : p.wait_s > (rest != nullptr && rest->top_called ? 1 : kStillWaits) *
-                                        p.set.wait_s &&
-                             now_m != nullptr && now_m->absmin.x == p.wait_at.x &&
-                             now_m->absmin.y == p.wait_at.y && now_m->absmin.z == p.wait_at.z) &&
+                       : p.wait_s > still_waits(p, rest) * p.set.wait_s && now_m != nullptr &&
+                             now_m->absmin.x == p.wait_at.x && now_m->absmin.y == p.wait_at.y &&
+                             now_m->absmin.z == p.wait_at.z) &&
                  !is_barred(p, l.mover)) {
         // A ridden mover too, still all the long wait: hip1m5's sinking pillar opens to a shot
         // fired from beyond it, so he stood at it for minutes.
@@ -1554,7 +1555,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                    (p.harm_far || p.deep_jump || small_platform(p)) &&
                    fly_home(g.move, p, s, mid_landing(s, B), w)) {
           because = "in the air: the keys bringing the landing onto the target";
-        } else if (p.set.air_home && l.kind == NavKind::jump && (p.harm_far || p.deep_jump) &&
+        } else if (p.set.air_home && l.kind == NavKind::jump &&
+                   (p.harm_far || p.deep_jump || p.drop_jump) &&
                    fly_back(g.move, p, s, B, msec, w)) {
           because = "in the air: braking, the landing is past the ledge";
         } else if (!p.set.air_steer || speed < kAirSlow || err_abs > kAirGiveUp) {
@@ -1759,7 +1761,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       bool lift_brake = false;
       const bool rim = l2 != nullptr && drops_to_platform(p, *l2);
       if ((p.set.lift_brake || rim) && s.onground && l2 != nullptr && l2->mover >= 0 &&
-          mover_in_way(p, s, *l2, b, after_next)) {
+          mover_in_way(p, s, *l2, b, after_next) && !leaves_platform(p, s, a, b)) {
         const float v = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
         // A moving platform stepped down onto off a rim (e2m4's ring over the pit) is waited for a
         // step back from it: at the rim the brink's guard sent him back, again and again.

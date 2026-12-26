@@ -73,6 +73,7 @@ constexpr float kRetreatBelow = 50;        // health plus armour's protection: w
 constexpr float kStrongAgain = 80;         // and strong again at this
 constexpr double kChase_s = 3;             // a contact lost this long ago is still chased
 constexpr float kBladeReach = 200;         // a reach under this is a blade's (`outreach`)
+constexpr float kBladeNear = 100;          // and a foe this near is one it can hit
 constexpr double kOutReach_s = 5;          // a foe in sight past it this long: not fought
 constexpr double kModeBeat_s = 0.5;        // a person's beat: a mode held this long (`beat`)
 constexpr double kShotWait_s = 0.15;       // a rocket jump's shot waits this long for the jump key
@@ -896,7 +897,10 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // (`outreach`) A blade alone loaded, and the foe in sight kept past its reach for kOutReach_s:
   // not a fight it can make (e1m4: a monster across the pit held with the axe for nine minutes).
   const bool blade_only = sb::loaded_reach(st) < kBladeReach;
-  if (!blade_only || !seen_now || dist(eye, at_of(c->seen)) <= kBladeReach)
+  // (A campaign's: past the blade itself. e4m8's knight across a lift's shaft walked in and out of
+  // the longer one, and the fight held him there for 400 s of every run.)
+  const float swing = f.ledge_guard ? kBladeNear : kBladeReach;
+  if (!blade_only || !seen_now || dist(eye, at_of(c->seen)) <= swing)
     f.unreached_at = -1;
   else if (f.unreached_at < 0)
     f.unreached_at = t;
