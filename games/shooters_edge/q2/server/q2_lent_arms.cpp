@@ -16,6 +16,7 @@
 
 #include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
+#include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
@@ -408,7 +409,44 @@ struct LentShots : fight::PlayerRounds {
   }
 };
 
+// Ours by the place each stands in, as the shared shots read them: the rows every game has.
+constexpr LentArm kOwnShots[] = {
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(1, gc::kOwnInQ2[0])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(2, gc::kOwnInQ2[1])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(3, gc::kOwnInQ2[2])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(4, gc::kOwnInQ2[3])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(5, gc::kOwnInQ2[4])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(6, gc::kOwnInQ2[5])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(7, gc::kOwnInQ2[6])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(8, gc::kOwnInQ2[7])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(9, gc::kOwnInQ2[8])),
+    profiles::lent_detail::shot_of(profiles::own_detail::own_in_slot(10, gc::kOwnInQ2[9])),
+};
+
+// One of ours: what flies is the missile of the weapon it stands for.
+struct OwnShots : LentShots {
+  using LentShots::LentShots;
+  void throws(LentShot, const gc::LentThrow<sh::Vec3f>& t) {
+    fight::launch(s, slot, kSqWeapons[weapon].shot, middle, muzzle, ax, 0, quad, weapon, 0, 0, 0,
+                  &t);
+  }
+};
+
 }  // namespace
+
+void fight::own_shoot(Q2Server& s, int slot, int shots, const OwnMuzzle& at) {
+  const int w = s.players[slot].hand.weapon;
+  SqLentArm own;
+  own.row = &kOwnShots[w];
+  OwnShots host(s, slot, w, own, fight_multiplier(s, s.players[slot]));
+  host.middle = at.middle;
+  host.muzzle = at.muzzle;
+  host.ax = at.ax;
+  const Line out = shoot_line(s, at.eye, at.muzzle, 1u << slot);
+  const sh::Vec3f from = LentShots::clear(out) ? at.muzzle : at.eye;
+  const LagScope lag(s, slot);  // the others where he saw them
+  for (int i = 0; i < shots; i++) gc::lent_shoot(host, *own.row, from, axes_of(at.ax));
+}
 
 void lent_fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];

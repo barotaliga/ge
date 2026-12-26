@@ -15,6 +15,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -245,8 +246,12 @@ TEST(what_flies_carries_our_numbers) {
     CHECK_MSG(flew != nullptr, g.ours);
     if (flew == nullptr) continue;
     CHECK_MSG(std::fabs(flew->velocity.x - a.speed) < 12, std::to_string(flew->velocity.x));
+    // Thrown as in every other game: straight along the aim, a grenade with its rise and no more.
+    const bool lobbed = a.shot == gc::OwnShot::grenade;
+    CHECK_MSG(std::fabs(flew->velocity.y) < 6, std::to_string(flew->velocity.y));
+    if (lobbed) CHECK(flew->velocity.z > gc::kLentRise - 40 && flew->velocity.z <= gc::kLentRise);
     CHECK_MSG(flew->radius_damage == static_cast<int>(a.splash) &&
-                  std::fabs(flew->radius - sv::sq_own_blast_reach(a)) < 0.5f,
+                  std::fabs(flew->radius - gc::lent_blast_reach(a.splash)) < 0.5f,
               g.ours);
   }
 }

@@ -217,6 +217,37 @@ TEST(its_numbers_bring_the_same_monster_back) {
   }
 }
 
+// Where it hides, asked by both hosts: the nearest place out of sight it can walk to, kept while it
+// still hides it, and none when nothing does.
+TEST(it_hides_in_the_nearest_place_he_cannot_see) {
+  namespace sh = ge::shooter;
+  struct Hider {
+    sh::Vec3f& me;
+    sh::Vec3f& kept;
+    float wall;  // he sees no place past x = wall
+    bool shut;   // something stands in every way
+    sh::Vec3f at() const { return me; }
+    sh::Vec3f spot() const { return kept; }
+    void goes_for(sh::Vec3f p) const { kept = p; }
+    static sh::Vec3f ahead(float yaw) { return yaw == 0 ? sh::Vec3f{1, 0, 0} : sh::Vec3f{0, 1, 0}; }
+    bool hidden(sh::Vec3f p) const { return p.x > wall; }
+    bool open(sh::Vec3f) const { return !shut; }
+    bool walks_to(sh::Vec3f, float step) const {
+      me.x += step;
+      return true;
+    }
+  };
+  sh::Vec3f me{}, kept{};
+  CHECK(gc::lent_hides(Hider{me, kept, 150, true}, 20) == gc::LentCover::none);
+  CHECK(gc::lent_hides(Hider{me, kept, 150, false}, 20) == gc::LentCover::going);
+  CHECK(kept.x == 192.0f);  // 96 is still in sight
+  int steps = 1;
+  while (steps < 20 && gc::lent_hides(Hider{me, kept, 150, false}, 20) == gc::LentCover::going)
+    steps++;
+  CHECK(steps == 9);  // the last step would pass it
+  CHECK(gc::lent_hides(Hider{me, kept, 1000, false}, 20) == gc::LentCover::none);
+}
+
 TEST(the_table_names_a_lent_monster_for_each_part) {
   CHECK(pf::monster_as("monster_army", "rtcw") == "ai_soldier");
   CHECK(pf::monster_as("monster_mutant", "rtcw") == "ai_loper");
