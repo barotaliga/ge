@@ -285,6 +285,7 @@ void Q3EffectMeshes::drip(Draw& d, const Kept& kept) {
 
 void Q3EffectMeshes::line(Draw& d, const Q3SceneLine& line, bool begins) {
   if (line.weapon == gc::kQ3Shotgun && !begins) return;
+  if (line.cable) return;                     // Quake II's: links, the shared effects'
   if (line.weapon == gc::kQ3GrapplingHook) {  // the hook's line: the bolt, end to end
     ba::PlacedMesh mesh;
     mesh.material = uint32_t(materials_.bolt);

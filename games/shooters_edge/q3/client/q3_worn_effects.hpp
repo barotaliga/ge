@@ -74,6 +74,7 @@ class Q3WornEffects {
   std::vector<ge::render::Particle> flying_, shown_;
   double last_s_ = 0;
   bool any_ = false;
+  bool hooked_ = false;  // Quake II's grapple is on this map (`cr_grapple`): its cable is drawn
   Q3ThingSize room_;
 };
 

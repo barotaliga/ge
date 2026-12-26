@@ -86,7 +86,8 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
                              .velocity = gc::q3_rate_at(e.pos, scene.time_ms),
                              .launch = {e.pos.delta[0], e.pos.delta[1], e.pos.delta[2]},
                              .resting = e.pos.kind == gc::kQ3TrStationary,
-                             .team = e.generic1});
+                             .team = e.generic1,
+                             .model = e.weapon == gc::kQ3GrapplingHook ? e.model : 0});
       break;
     case gc::kQ3KindGeneral:
     case gc::kQ3KindMover: {
@@ -199,7 +200,7 @@ void q3_scene_lines(Q3Scene& scene) {
   // eye.
   constexpr float kHookNear = 64, kHookUnderEye = 6;
   for (const Q3SceneShot& s : scene.shots) {
-    if (!s.hook) continue;
+    if (!s.hook && s.model <= 0) continue;  // Quake II's is on its cable as it flies too
     for (const Q3SceneFigure& f : scene.figures) {
       if (f.entity != s.owner) continue;
       const Vec3f up =
@@ -207,8 +208,11 @@ void q3_scene_lines(Q3Scene& scene) {
       const Vec3f from =
           ge::shooter::mad(f.origin + Vec3f{0, 0, float(kStandingEye)}, -kHookUnderEye, up);
       if (ge::shooter::length(s.origin - from) >= kHookNear)
-        scene.lines.push_back(
-            {.weapon = gc::kQ3GrapplingHook, .owner = f.client, .from = from, .to = s.origin});
+        scene.lines.push_back({.weapon = gc::kQ3GrapplingHook,
+                               .owner = f.client,
+                               .from = from,
+                               .to = s.origin,
+                               .cable = s.model > 0});
       break;
     }
   }

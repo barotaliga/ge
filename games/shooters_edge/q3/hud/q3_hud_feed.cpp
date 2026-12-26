@@ -8,10 +8,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <string>
 #include <utility>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
@@ -295,6 +297,12 @@ void q3_hud_fill(const Q3HudMemory& m, const cl::Q3PlayerState& ps, int time, Q3
   in.holdable_icon = held > 0 && static_cast<size_t>(held) < items.size()
                          ? items[static_cast<size_t>(held)].icon
                          : std::string_view{};
+#if SE_REMIX_Q2_Q3
+  constexpr std::string_view kTechs[] = {"", "pics/tech1.pcx", "pics/tech2.pcx", "pics/tech3.pcx",
+                                         "pics/tech4.pcx"};
+  if (const auto tech = static_cast<size_t>(ps.stats[cl::kQ3StatTech]); tech < std::size(kTechs))
+    in.tech_icon = kTechs[tech];
+#endif
   in.attacker = ps.persistant[cl::kQ3PersAttacker];
   in.aimed_at = m.aimed_at, in.aimed_since = m.aimed_since;
 

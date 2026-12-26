@@ -512,7 +512,7 @@ std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
                                 std::string_view played) {
   const bool there = r.state.on && !r.state.flag_basedir.empty() && !r.mod_rules;
   // The rules that throw the hook and lay the techs down.
-  const bool plays = played == "q1" || played == "q2";
+  const bool plays = played == "q1" || played == "q2" || played == "q3";
   return there && plays && asked == "q2" ? "q2" : std::string_view();
 }
 
@@ -637,6 +637,8 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
       {"sv_wear", std::string(wear)},
       {"sv_physics", std::string(physics)},
       {"sv_body", std::string(r.state.on ? r.body : std::string_view())},
+      {"sv_grapple", std::string(r.state.on ? r.grapple : std::string_view())},
+      {"sv_techs", std::string(r.state.on ? r.techs : std::string_view())},
       {"cr_enabled", r.state.on ? "1" : "0"},
       {"cr_expansions", r.state.expansions ? "1" : "0"}};
   // A game that draws ours and keeps its rules: its server says so to who joins.

@@ -32,6 +32,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include "shooters_edge/q3/server/q3_commands_internal.hpp"
+#include "shooters_edge/q3/server/q3_flag_things.hpp"
 
 #include <optional>
 
@@ -195,6 +196,12 @@ constexpr Command kCommands[] = {
     {"kill", kill},
     {"teamtask", team_task},
     {"levelshot", level_shot},
+    {"hook", [](const Typed& t) { q3_hook_throw(t.g, t.e); }},
+    {"unhook", [](const Typed& t) { q3_hook_let_go(t.g, t.e); }},
+    {"drop",
+     [](const Typed& t) {
+       if (t.word(1) == "tech") q3_tech_drop(t.g, t.e);
+     }},
     {"follow", follow},
     {"follownext", [](const Typed& t) { q3_follow_cycle(t.g, t.e, 1); }},
     {"followprev", [](const Typed& t) { q3_follow_cycle(t.g, t.e, -1); }},
