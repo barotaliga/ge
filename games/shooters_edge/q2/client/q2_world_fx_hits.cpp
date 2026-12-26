@@ -209,6 +209,7 @@ void q2_blast_says(const FxState& /*s*/, const FxScene& l, int code, BlastSays& 
   const fx::BlastOf of = fx::q2_blast_of(code);
   out.known = l.q2_arms || of == fx::BlastOf::plasma || of == fx::BlastOf::great_plasma;
   if (out.known) out.of = of;
+  out.felt = of;
 }
 
 void q2_lights_say(const FxState& s, LightsSay& out) {

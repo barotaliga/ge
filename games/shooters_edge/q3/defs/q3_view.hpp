@@ -11,10 +11,9 @@
 //   lowers the view); along its right x `cg_runroll` rolls it (a strafe right lowers the right
 //   side).
 // - A BLOW (`q3_blow`): its kick is the damage, scaled by 40 / the health at 40 health or more,
-//   held to 5..10 degrees. From a known way (the state's two bytes: the way
-//   toward whoever struck) it pitches and rolls the view the way the blow pushes; with no way (a
-//   fall, the world's own harm) it only pitches up. The kick goes out over 100 ms and comes back
-//   over 400 ms.
+//   held to 5..10 degrees. From a known way (the state's two bytes: the way the blow went) it
+//   pitches and rolls the view by where it came from; with no way (a fall, the world's own harm) it
+//   only pitches up. The kick goes out over 100 ms and comes back over 400 ms.
 // - DEAD: none of the above; the view lies rolled 40 degrees, looks 15 degrees up and turns to
 //   the yaw the state gives (toward the killer).
 //
@@ -63,8 +62,11 @@ Q3BlowPlace q3_blow_place(int32_t yaw_byte, int32_t pitch_byte, ge::shooter::Vec
 // The two bytes the state tells a blow going along `way` (map units) by, a 256th of a turn each.
 void q3_blow_bytes(ge::shooter::Vec3f way, int32_t& yaw_byte, int32_t& pitch_byte);
 
-// A blow of `damage` from the way the state's two bytes give (toward whoever struck; both 255: no
-// way), taken at `health`, as the view at `view_angles` (degrees) feels it.
+// The way a blow the state's two bytes give went (a unit step in the map's axes); zero: no way.
+ge::shooter::Vec3f q3_blow_way(int32_t yaw_byte, int32_t pitch_byte);
+
+// A blow of `damage` from the way the state's two bytes give (the way it went; both 255: no way
+// known), taken at `health`, as the view at `view_angles` (degrees) feels it.
 Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,
                    ge::shooter::Vec3f view_angles, int32_t now_ms);
 

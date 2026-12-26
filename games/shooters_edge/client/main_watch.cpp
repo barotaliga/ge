@@ -565,6 +565,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // and an explosion drawn on the wall clock would be over before its first frame.
   if (drawn_remote) view.time_s = fx_t;
   // His own shots from the gun he moved, while the view is his eyes (own_shots.hpp).
+  bench_fx_state.jolt = &demo_eyes.jolt;  // v_jolt: the blasts felt
   bench_fx_state.held = (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
                             ? nullptr
                             : &view_settings;

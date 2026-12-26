@@ -21,6 +21,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
+#include "shooters_edge/q2/client/q2_own_kick.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
@@ -182,6 +183,29 @@ bool q2_listen_point(Listen& l, const sv::NetEvent& ev, Effect& e) {
   return true;
 }
 
+// The rules' hit kick and landing dip told apart in the view they made this frame, for v_jolt.
+void watch_own_kick(Listen& l, const sv::Q2Server& sq) {
+  const sv::Q2Player& me = sq.players[0];
+  const sv::PlayerNumbers& n = l.server->world.clients[0].numbers;
+  const PlayerState seen = player_state(l);
+  HeadKnocks told;
+  const Q2OwnShare own =
+      step_q2_own_kick(q2_own_kick_in(l.own_kick),
+                       {.time = static_cast<double>(sq.frame_number) * 0.1,
+                        .kick = {n.kick[0], n.kick[1], n.kick[2]},
+                        .view_angles = seen.v_angle,
+                        .velocity = seen.velocity,
+                        .on_ground = seen.on_ground,
+                        .hurt = me.hit_frame == sq.frame_number && me.hit_bits != 0,
+                        .alive = !seen.dead,
+                        .stock = static_cast<int>(n.health + n.armour)},
+                       told);
+  for (const HeadKnock& one : told.last)  // his landings are read off his move (present.cpp)
+    if (one.kind == HeadKnock::Kind::blow) knock(l.knocks, one);
+  l.own_kick_angles = own.kick;
+  l.own_dip = own.eye;
+}
+
 void q2_listen_frame_fx(Listen& l, const sv::RulesCommon& s) {
   // Quake II's world, once a rules frame: an item back throws its glow, a teleporter's pad its
   // rising specks (Quake II's own arrivals, effects.hpp), as a joined client draws them.
@@ -195,6 +219,7 @@ void q2_listen_frame_fx(Listen& l, const sv::RulesCommon& s) {
   }
   if (sq->frame_number == l.q2_fx_frame) return;
   l.q2_fx_frame = sq->frame_number;
+  watch_own_kick(l, *sq);
   for (int n = 1; n < s.world.entity_count && size_t(n) < s.world.entities.size(); n++) {
     const sh::WorldEntity& w = s.world.entities[size_t(n)];
     if (w.free) continue;

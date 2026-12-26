@@ -696,6 +696,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   report.from_s = from;
   DemoEyes eyes;
   eyes.behind = o.behind;
+  eyes.jolt.scale = o.jolt;
+  set_view_jolt_strength(o.jolt);  // what the readers leave out of the game's own view for it
   const ge::camera::FirstPersonRow classic_row =
       ge::camera::classic_first_person(ge::brush::kUnitM);
   for (int64_t k = 0;; k++) {
@@ -776,6 +778,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
       fx_state.effects_seen = demo_fx.effects.size();
     }
     fx_state.models = &client::world_models(*world);
+    fx_state.jolt = &eyes.jolt;
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
     if (k == 0 && from > 0) fx_begin_within(scene, fx_state);
@@ -950,6 +953,11 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.xray = &playback.xray;  // a recording is watched: demo_xray as in the window
   if (const ge::console::Cvar* c = console.cvars().find("v_deathcam"))  // as in the window
     o.death_cam = c->integer();
+  const auto share_of = [&console](const char* name) {
+    const ge::console::Cvar* c = console.cvars().find(name);
+    return c != nullptr ? c->number : 0.0;
+  };
+  o.jolt = share_of("v_jolt") * share_of("v_motion");
   DemoVideoReport r;
   std::string error;
   const auto shown = [](int64_t frame, double t, const ge::lab::Picture&) {
