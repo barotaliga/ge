@@ -129,6 +129,10 @@ in the list of values:
 > 1: on (default)
 ```
 
+A pack may also say what a map named with no rules set is (`HomePreset::plays_match`): with
+nQuake's settings on, `map dm3` in Quake is a deathmatch, and `deathmatch 0`, `coop 1`, `newgame`
+or a menu's choice still give the single player's or a coop game.
+
 **Saving one part** (`Console::save_text(SaveScope)`, `cfg.hpp`): the binds or not, and only the
 settings of the layers a filter accepts, each with the value it has there (a set-aside `own`
 definition's kept value; a `same` setting in the layer that first registered it). A series of

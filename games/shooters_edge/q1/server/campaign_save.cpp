@@ -29,13 +29,13 @@ constexpr uint32_t kCamp = save::tag("CAMP");
 constexpr uint32_t kQsrv = save::tag("QSRV");
 constexpr uint32_t kLoop = save::tag("LOOP");
 constexpr uint32_t kQcvm = save::tag("QCVM");
-constexpr uint16_t kChunkVersion = 3;  // 2: a static's size (QSRV); 3: a teleport's hold (LOOP)
+constexpr uint16_t kChunkVersion = 4;  // 2: a static's size (QSRV); 3 kept two fields 4 dropped
 
 // A field added to one of these is a field the save must walk (below): the sizes say so.
 static_assert(sizeof(sh::Edict) == 304, "a field added to Edict: walk it in `edict` below");
 // (`speedjump` and `aimhelp` are not walked: the user info sets them again; nor `aim_helped`,
 // a count the players list shows, nor `speed_cut_ms`, a count the cheat check reads.)
-static_assert(sizeof(sh::ClientSlot) == 136, "a field added to ClientSlot: walk it in `slot`");
+static_assert(sizeof(sh::ClientSlot) == 128, "a field added to ClientSlot: walk it in `slot`");
 static_assert(sizeof(sh::Globals) == 24, "a field added to Globals: walk it in `loop` below");
 
 // The program a save was written by: its crc, its sizes and a hash of its code and initial
@@ -126,8 +126,12 @@ void slot(Io& io, sh::ClientSlot& c) {
   io(c.any_packet);
   cmd(io, c.last_cmd);
   io(c.jump_held);
-  io.since(3, c.tele_hold.left_ms, 0);
-  io.since(3, c.tele_hold.yaw, 0.0f);
+  if (io.version() == 3) {  // a time in ms and a yaw version 4 dropped
+    int32_t ms = 0;
+    float yaw = 0;
+    io.until(4, ms);
+    io.until(4, yaw);
+  }
   v3(io, c.ground_normal);
   io(c.speed_bank_ms);
   io(c.speed_check_time);
