@@ -77,11 +77,10 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     rest = (0, 0.206, BORE_Z - 0.080)
     kit.anchor("support", rest)
-    kit.hand("l", holds="support", centre=rest, axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019,
-             index_curl=1.0)
+    kit.hand("l", holds="support", centre=rest, axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019)
     still = ((0, 0, 0), (0, 0, 0))
     kit.clip("fire", {
         "plunger": [(0.0, *still), (0.0334, (0, -0.036, 0), (0, 0, 0)), (0.1, *still)],

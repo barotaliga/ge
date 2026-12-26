@@ -6,6 +6,7 @@
 // ge:keywords q2 fight shots hitscan pellets railgun missiles grenade-throw weapon-kick aim-help
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_fight_test.cpp
+#include "shooters_edge/classic/lent_shots.hpp"
 #include "shooters_edge/q2/server/q2_fight_internal.hpp"
 #include "shooters_edge/q2/server/q2_round_host.hpp"
 
@@ -14,14 +15,6 @@ namespace shooters_edge::server {
 using namespace detail::q2_fight;
 
 namespace detail::q2_fight {
-
-// One round of a weapon of ours or another game's, on this game's own terms.
-void bullet(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f start, const sh::ViewAxes& ax,
-            float h, float v, int damage, int kick, int weapon) {
-  const LagScope lag(s, slot);
-  PlayerRounds rounds(s, slot, damage, kick, weapon, gc::kQ2HitBullet);
-  gc::q2_round(rounds, Barrel{origin, start, axes_of(ax)}, h, v);
-}
 
 // Quake II's weapons by the names the aim help's lists use (shot_help.hpp).
 constexpr const char* kSqAimNames[kSqWeaponCount] = {
@@ -140,25 +133,9 @@ void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, floa
   monster_dodge(s, l.mover, slot, sh::length(l.end - start), speed, l.end);
 }
 
-// What missile `m` is when `a`, one of ours, fired it: its speed, life, hit and blast; a
-// grenade keeps the lift and the scatter the game threw it with.
-void own_flight(const Q2Server& s, Q2Missile& m, const gc::OwnArm& a, const sh::ViewAxes& ax,
-                int quad) {
-  const bool lofted = grenade(m.kind);
-  if (m.kind != SqShot::hand_grenade) {  // a throw of the hand keeps its strength and its fuse
-    m.velocity =
-        lofted ? m.velocity + ax.forward * (a.speed - gc::kQ2GrenadeSpeed) : ax.forward * a.speed;
-    m.dies_at = s.level_time + static_cast<double>(a.life_s);
-  }
-  m.radius_damage = static_cast<int>(a.splash) * quad;
-  m.damage = lofted ? m.radius_damage : static_cast<int>(a.damage) * quad;
-  m.radius = a.splash > 0 ? a.splash + 40 : 0;
-  if (s.worn_ours && m.kind == SqShot::bolt) m.effects = kSqOwnPlasmaEffects;
-}
-
 // A missile from `start` along the axes; the hand grenade's `speed` and `fuse` are its throw's.
 // The phalanx's `splash` is its ball's own (the first ball's ×4 under the quad, the second's not).
-// `lent`: a lent weapon's throw, which says all of its flight and its blast.
+// `lent`: the throw of a lent weapon or one of ours, which says all of its flight and its blast.
 void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f start,
             const sh::ViewAxes& ax, int damage, int quad, int weapon, float speed, double fuse,
             int splash, const gc::LentThrow<sh::Vec3f>* lent) {
@@ -219,8 +196,6 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
       m->radius = gc::kQ2BfgRadius;
       break;
   }
-  if (const gc::OwnArm* a = s.worn_ours ? sq_own_arm(weapon) : nullptr)
-    own_flight(s, *m, *a, ax, quad);
   if (lent != nullptr) {  // the quad does not widen it
     m->velocity = lent->velocity;
     m->dies_at = s.level_time + static_cast<double>(lent->life_s);
@@ -228,6 +203,10 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
     // What strikes a body is the grenade's own blast.
     m->damage = lent->falls ? m->radius_damage : static_cast<int>(lent->hit) * quad;
     m->radius = lent->reach;
+  }
+  if (const gc::OwnArm* a = s.worn_ours ? sq_own_arm(weapon) : nullptr) {
+    if (kind == SqShot::bolt) m->effects = kSqOwnPlasmaEffects;
+    if (kind == SqShot::hand_grenade) m->radius = gc::lent_blast_reach(a->splash);
   }
   // The aim help's lead (a thrown grenade falls; the rest fly straight).
   const float fall = grenade(kind) ? float(s.cvars.find("sv_gravity")->number) : 0.0f;
@@ -284,7 +263,7 @@ void throw_grenade(Q2Server& s, int slot, float speed, double fuse) {
     m->weapon = kSqByHeldGrenade;
     m->origin = origin;
     m->radius_damage = damage;
-    m->radius = ours != nullptr ? sq_own_blast_reach(*ours) : 165;
+    m->radius = ours != nullptr ? gc::lent_blast_reach(ours->splash) : 165;
     explode(s, *m, origin, -1);
     return;
   }
@@ -435,12 +414,8 @@ void fire(Q2Server& s, int slot, int shots) {
   if (quad > 1) body_sound(s, slot, kItemChannel, fight_multiplier_sound(quad));
   if (!machinegun) weapon_kick(s, slot, w, view_forward);
   stats_shot(s, slot, w, r.shot == SqShot::bullet ? shots : 1);
-  if (sprays) {  // one cone, its width a share of the way flown
-    const float wide = ours->spread * kRange;
-    for (int i = 0; i < ours->count; i++)
-      bullet(s, slot, origin, start, ax, wide, wide, damage, kick, w);
-    return;
-  }
+  if (ours != nullptr && r.shot != SqShot::rail && r.shot != SqShot::hand_grenade)
+    return own_shoot(s, slot, sprays ? 1 : shots, {origin, eye, start, ax});
   switch (r.shot) {
     case SqShot::pellets:
     case SqShot::bullet:

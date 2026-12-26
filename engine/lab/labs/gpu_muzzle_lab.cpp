@@ -299,7 +299,8 @@ void run(gl::Lab& lab) {
                "racing off; every flame gone within a tenth of a second, the smoke drifting");
   through_life(0.6, {0.01, 0.03, 0.1, 0.6}, "fire-day", "ONE SHOT OF EACH, BY DAY",
                "As above under a sun 34 degrees up, at four moments.",
-               "the same flames dimmer against the day, the smoke lit on its sunward side");
+               "the same flames as bright against the day, none a dark smudge, the smoke lit on "
+               "its sunward side");
 
   // From the side: the barrel's line across the view, 1.4 m off.
   {

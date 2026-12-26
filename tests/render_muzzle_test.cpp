@@ -135,6 +135,8 @@ TEST(staging_draws_a_flame_stretched_along_its_barrel) {
   CHECK(near.axis[2] == 1.0f && near.axis[3] > 2);
   CHECK(near.look[3] > near.centre[3] * near.axis[3]);               // its bound holds its length
   CHECK(ex.staged[0].axis[3] == 1.0f && ex.staged[0].side[3] == 0);  // the blast is a ball
+  // The flame is thin: it adds its light and hides nothing. The blast is gas that covers.
+  CHECK(near.soot[3] == 1.0f && ex.staged[0].soot[3] == 0);
   // Once its life is over nothing is staged for it.
   v.time_s = 0.5;
   r::stage_explosions(ex, {}, v, 160, 90, std::span<const r::MuzzleFire>(&fire, 1));

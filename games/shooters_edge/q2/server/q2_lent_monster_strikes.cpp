@@ -33,11 +33,7 @@ namespace fight = detail::q2_fight;
 
 namespace {
 
-constexpr float kSpiritTurns = 0.35f;  // how far a spirit comes round toward its foe a think
-constexpr float kTurnsOver = 10;       // units over its prey's middle one that turns at him aims
-constexpr float kFlameReach = 400;     // units a stream burns when its row doesn't say
-constexpr float kFlameLife = 0.8f;     // s a flame burns, likewise
-constexpr float kFlameWide = 0.2f;     // its width at the end, a share of its reach, likewise
+constexpr float kTurnsOver = 10;  // units over its prey's middle one that turns at him aims
 constexpr float kFar = 8192;
 constexpr float kBeyond = 40;  // a blast reaches its points and this far
 
@@ -134,7 +130,7 @@ void turns(const Q2Server& s, Q2Missile& p) {
   p.think_at = s.level_time + double(gc::kLentThink);
   const float speed = sh::length(p.velocity);
   const sh::Vec3f to = unit(mind::foe_eye(s, p.prey) - p.origin);
-  p.velocity = unit(unit(p.velocity) + to * kSpiritTurns) * speed;
+  p.velocity = unit(unit(p.velocity) + to * gc::kLentSpiritTurns) * speed;
 }
 
 // One that turns straight at its prey every so often (Quake's homing ball), gone when he is dead.
@@ -155,9 +151,10 @@ gc::LentArm arm_of(const LentAttack& a) {
   arm.refire_s = a.every_s;
   arm.damage = a.damage;
   arm.splash = a.splash > 0 ? a.splash : a.damage;
-  arm.reach = a.reach > 0 ? a.reach : kFlameReach;
-  arm.life_s = kFlameLife;
-  arm.spread = a.spread > 0 ? a.spread : kFlameWide;
+  const gc::LentStream f = gc::lent_stream(a);
+  arm.reach = f.reach;
+  arm.life_s = f.life_s;
+  arm.spread = f.wide;
   return arm;
 }
 
@@ -174,10 +171,7 @@ Q2MonsterFire& fire_of(Q2Server& s, int kind, int attack) {
 
 namespace detail::q2_lent {
 
-float lent_points(Q2Server& s, const LentAttack& a) {
-  const float r = static_cast<float>(monster_ai::random01(s));  // drawn either way
-  return a.damage_most > a.damage ? a.damage + r * (a.damage_most - a.damage) : a.damage;
-}
+float lent_points(Q2Server& s, const LentAttack& a) { return gc::lent_points(a, lent_roll(s)); }
 
 void lent_throws(Q2Server& s, const Q2Monster& m, const LentAttack& a, int place, int cause,
                  sh::Vec3f from, sh::Vec3f dir, float harm) {

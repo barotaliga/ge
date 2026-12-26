@@ -90,12 +90,11 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     # The left hand under the wood, its palm up.
     rest = (0, 0.222, 0.0240)
     kit.anchor("support", rest)
-    kit.hand("l", centre=rest, axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.0225, holds="support",
-             index_curl=1.0, grip="cradle")
+    kit.hand("l", centre=rest, axis=(0, 1, 0), knuckles=(0.7, 0, -0.7), grip_r=0.0225, holds="support", grip="cradle")
     still = ((0, 0, 0), (0, 0, 0))
     up, back = (0, -1.05, 0), (0, -0.074, 0)
     kit.clip("fire", {
@@ -105,8 +104,9 @@ def hold(kit):
                  (0.82, (0, 0, 0), up), (0.94, *still), (1.18, *still)],
     })
     rounds.smith(kit, "rifle").reload(rest, [
-        {"part": "clip", "at": (-0.026, CLIP_Y, BORE_Z + 0.034), "way": (-0.060, 0.0, 0.070),
-         "turn": (0.30, 0.30, 0.0)}], tilt=((0.02, -0.02, 0.0), (0.12, 0.34, 0.0)),
+        {"part": "clip", "at": (-0.056, CLIP_Y + 0.010, BORE_Z + 0.044), "way": (-0.070, 0.0, 0.040),
+         "turn": (0.35, 0.31, 0.0), "seat": (-0.026, 0, 0.040), "slips": (0.026, 0, -0.040), "wide": True}],
+        tilt=((0.02, -0.02, 0.0), (0.12, 0.34, 0.0)),
         opens={"bolt": (back, up)})
 
 

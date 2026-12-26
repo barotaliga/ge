@@ -26,7 +26,8 @@
 # wear and dirt in it; the engine's own light (engine/viewmodel/light.hpp) does the shading.
 #
 # THE HANDS AND ARMS (`hand`) are ONE body for every weapon: the same gloves, cuffs, sleeves, sizes
-# and materials, coarse on purpose, the left the right's mirror. An arm is a chain of rigid nodes
+# and materials, the left the right's mirror. The hand itself is `held_hand.py`'s: a sculpt closed on
+# the weapon's own surface, its palm on the grip and its forefinger on the trigger. An arm is a chain of rigid nodes
 # jointed where a body is: the SHOULDER (a `torso` node, still unless a clip moves it, as an axe's
 # swing does), the ELBOW and the WRIST. Its shoulder is where the game's view has it for this
 # weapon (the `se_view` data set: the shoulders from the eye, the weapon's offset and the one scale
@@ -67,13 +68,19 @@
 
 import contextlib
 import math
+import os
+import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
 import ge_asset
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "kit"))
+import held_hand  # noqa: E402
 
 # Two of these a row with the atlas's one-texel gutters, four rows: eight weapons fill the view-model
 # atlas (render/morph.hpp's kMorphAtlasSize, 4096, packed by pack_morph_atlas).
@@ -84,7 +91,7 @@ BAKE_SAMPLES = 16
 EDGE_ROUND = 0.0016  # every edge is this round in the normal map, m
 GLOW_STRENGTH = 4.0  # a lamp's light over a white surface's, so it blooms
 CLOSE_TEXELS = 2.4  # the most the parts nearest the eye get
-SLEEVE_TEXELS = 0.35  # a sleeve's texels a metre against the weapon's
+ARM_TEXELS = {"_upper": 0.25, "_fore": 0.65}  # the arms' texels a metre against the weapon's
 UNSEEN_TEXELS = 0.14  # and those of a face inside others
 TURNED_TEXELS = 0.34  # of one in the open, but turned from the eye that holds it
 MOVING_TEXELS = 0.45  # and of such a face on a part that moves
@@ -464,65 +471,13 @@ def _gray(g, v):
 
 # ── The hands and arms: one body for every weapon ──
 
-GLOVE = None
-SLEEVE = None
-CUFF = None
-SPLINT = None
-
-
-def _hand_materials():
-    global GLOVE, SLEEVE, CUFF, SPLINT
-    if GLOVE is None:
-        GLOVE = surface("glove", (0.075, 0.041, 0.022), mottle=0.30, mottle_scale=45, rough=0.66,
-                        cast=0.00014, streak=0.10, streak_axis="Z", wear=(0.215, 0.135, 0.080),
-                        wear_amount=0.55, wear_width=0.003, chip_scale=140, cavity=0.80)
-        SLEEVE = surface("sleeve", (0.215, 0.175, 0.120), mottle=0.38, mottle_scale=22, rough=0.95,
-                         weave=(330.0, "Y"), cavity=0.75)
-        CUFF = surface("cuff", (0.040, 0.024, 0.015), mottle=0.25, rough=0.7,
-                       wear=(0.17, 0.10, 0.06), wear_amount=0.4, cavity=0.7)
-        SPLINT = surface("splint", (0.075, 0.072, 0.073), mottle=0.25, mottle_scale=40, rough=0.5,
-                         metal=0.6, wear=(0.33, 0.315, 0.295), wear_amount=0.6, wear_width=0.003,
-                         scratch=0.5, dents=0.0012, rust=((0.150, 0.050, 0.018), 0.4),
-                         bare=(0.32, 1.0), cavity=0.7)
-    return GLOVE, SLEEVE, CUFF
 
 
 # The body's sizes, true metres: the same on every weapon (the arm's lengths and the shoulders come
 # from the game, the `se_view` data set).
-FINGER_R = (0.0100, 0.0102, 0.0096, 0.0085)  # index, middle, ring, little
-FINGER_LEN = (0.085, 0.092, 0.087, 0.070)     # knuckle to tip
-FINGER_AT = (0.028, 0.009, -0.010, -0.028)   # along the grip, index first
-PALM_HALF = 0.040
-PALM_THICK = 0.014
-WRIST_R = (0.029, 0.022)
-# How obliquely a grip crosses the palm, as the wrist's place along the grip from the knuckles (m;
-# further is more oblique): a POWER grip (a handle, a pistol grip) crosses at about 70 deg to the
-# forearm, a CRADLE (a fore-end or a pump lying along the palm) anywhere from about 30 to 60. The
-# kit tries each and keeps the one whose arm is most natural.
-WRIST_ALONG = {"power": (-0.024, -0.034, -0.046),
-               "cradle": (-0.060, -0.075, -0.090, -0.105, -0.120, -0.135)}
-UPPER_R = (0.050, 0.046, 0.043)  # the upper arm's radius at the shoulder, the middle, the elbow
-FORE_R = (0.041, 0.036, 0.030)   # the forearm's at the elbow, the middle, the wrist
 ARM_AWAY = 4.0  # the arm's segments are built this far off along X, out of the bake's shadows
 DEFAULTS = {"scale": 0.5, "shoulders": {"r": [0.19, -0.24, -0.06], "l": [-0.19, -0.24, -0.06]},
             "upper_arm": 0.30, "forearm": 0.27}
-
-
-class _Frame:
-    """A grip's frame: `a` along it (toward the index's end), `e1` toward the knuckles' side, `e2`
-    the way the fingers go first (round the front); a point at angle phi round the grip is
-    cos(phi) e1 + sin(phi) e2, so the fingers wrap from phi 15 deg to past 180."""
-
-    def __init__(self, centre, axis, knuckles):
-        self.c = Vector(centre)
-        self.a = Vector(axis).normalized()
-        k = Vector(knuckles)
-        self.e1 = (k - self.a * k.dot(self.a)).normalized()
-        self.e2 = self.a.cross(self.e1).normalized()
-
-    def at(self, phi_deg, radius, along):
-        p = math.radians(phi_deg)
-        return self.c + (self.e1 * math.cos(p) + self.e2 * math.sin(p)) * radius + self.a * along
 
 
 def _sweep(bm, path, sides=8, up=None, cap_start=True, cap_end=True):
@@ -632,7 +587,7 @@ def _arm_angles(s, e, w, distal, radial, right, up, fwd, side):
 
 
 # How far inside the ranges `_spare_arm` brings a free hand's arm, degrees.
-SPARE_DEG = 2.0
+SPARE_DEG = 3.5
 
 
 def _excess(a, lim):
@@ -649,131 +604,51 @@ def _excess(a, lim):
             over(a["forearm_twist"], -lim["forearm_twist_max"], lim["forearm_twist_max"]))
 
 
-def _ik(s, w, l1, l2, judge, prev=None, steps=96):
-    """The elbow between shoulder `s` and wrist `w` for arms of `l1` and `l2`: every place on
-    its circle tried, `judge(elbow)` scoring each (lower is better), the place nearest `prev`
-    (an angle on the circle) winning a near tie so a clip never jumps. Returns the elbow, its
-    angle and how far the wrist is past the arm's reach (0: it reaches)."""
+# The places tried on an elbow's circle, and what a frame's turn along it costs (`_elbow_path`).
+ELBOWS = 96
+ELBOW_TURN = 300.0
+
+
+def _ring(s, w, l1, l2, down):
+    """The elbow's circle between shoulder `s` and wrist `w` for arms of `l1` and `l2`, as a function
+    of the angle from `down` (where the elbow hangs of itself), and how far the wrist is past the
+    arm's reach (0: it reaches)."""
     d_vec = w - s
     d = d_vec.length
     u = d_vec / d
     dc = min(max(d, abs(l1 - l2) + 1e-4), l1 + l2 - 1e-4)
     a = (l1 * l1 - l2 * l2 + dc * dc) / (2 * dc)
     h = math.sqrt(max(l1 * l1 - a * a, 0.0))
-    ref = Vector((0, 0, -1)) if abs(u.z) < 0.95 else Vector((1, 0, 0))
-    p1 = (ref - u * ref.dot(u)).normalized()
+    p1 = (down - u * down.dot(u)).normalized()
     p2 = u.cross(p1)
-    best = None
-    for k in range(steps):
-        t = 2 * math.pi * k / steps
-        e = s + u * a + (p1 * math.cos(t) + p2 * math.sin(t)) * h
-        cost = judge(e)
-        if prev is not None:
-            gap = abs((t - prev + math.pi) % (2 * math.pi) - math.pi)
-            cost += 2.0 * gap
-        if best is None or cost < best[0]:
-            best = (cost, e, t)
-    return best[1], best[2], max(0.0, d - (l1 + l2)), best[0]
+    return lambda t: s + u * a + (p1 * math.cos(t) + p2 * math.sin(t)) * h, max(0.0, d - (l1 + l2))
 
 
-def _hand_points(frame, grip_r, along):
-    """The wrist and the knuckles' middle of the right hand on `frame`'s grip (what the hold
-    search judges, and where `_hand_mesh` puts them)."""
-    wrist = frame.at(-95, grip_r + 0.050, along)
-    knuckles = (frame.at(15, grip_r + 0.012, FINGER_AT[0]) +
-                frame.at(15, grip_r + 0.012, FINGER_AT[3])) / 2
-    return wrist, knuckles
-
-
-def _hand_mesh(kit, prefix, frame, grip_r, index_curl, along):
-    """The glove's parts round `frame`'s grip (the right hand); returns the wrist and the
-    knuckles' middle."""
-    glove, _, _ = _hand_materials()
-
-    def add(part, path, sides=8, up=None, caps=(True, True), mat=None):
-        bm = bmesh.new()
-        _sweep(bm, path, sides, up, caps[0], caps[1])
-        kit._add(prefix + "_" + part, bm, mat or glove, 0.0)
-
-    for i in range(4):
-        r = FINGER_R[i]
-        ring = grip_r + r * 0.95
-        reach = FINGER_LEN[i] / ring * (index_curl if i == 0 else 1.0)
-        path = []
-        for k in range(7):
-            u = k / 6
-            bulge = 1.08 if k in (0, 3, 5) else 1.0
-            taper = 1.0 - 0.18 * u
-            path.append((frame.at(15 + math.degrees(reach) * u, ring, FINGER_AT[i]),
-                         r * bulge * taper, r * 0.9 * bulge * taper))
-        add("finger%d" % i, path, sides=6, up=frame.a)
-    # The grip crosses the palm obliquely, as in any power grip: from the index's knuckle to the
-    # heel of the hand on the little finger's side, about 70 deg to the forearm, so the wrist sits
-    # toward the little finger's end of the grip, not straight behind it.
-    wrist, knuckles = _hand_points(frame, grip_r, along)
-    slab = [(frame.at(12, grip_r + 0.0105, 0.0), PALM_HALF, PALM_THICK),
-            (frame.at(-35, grip_r + 0.0125, along * 0.25), PALM_HALF, PALM_THICK * 1.15),
-            (frame.at(-72, grip_r + 0.0205, along * 0.6), PALM_HALF * 0.86,
-             PALM_THICK * 1.4),
-            (wrist, WRIST_R[0], WRIST_R[1])]
-    add("palm", slab, sides=8, up=frame.a)
-    # Iron over the knuckles, and a plate riveted to the glove's back behind them.
-    add("knuckles", [(frame.at(17, grip_r + 0.0170, FINGER_AT[0] + 0.008), 0.0085, 0.0072),
-                     (frame.at(16, grip_r + 0.0182, FINGER_AT[3] - 0.006), 0.0080, 0.0070)],
-        sides=6, mat=SPLINT)
-    add("back", [(frame.at(-4, grip_r + 0.0245, along * 0.08), PALM_HALF * 0.80, 0.0050),
-                 (frame.at(-34, grip_r + 0.0275, along * 0.28), PALM_HALF * 0.72, 0.0056),
-                 (frame.at(-58, grip_r + 0.0320, along * 0.50), PALM_HALF * 0.50, 0.0050)],
-        sides=6, up=frame.a, mat=SPLINT)
-    # The thumb grows out of the heel of the hand on the index's side, thick there, and lies round
-    # the back of the grip as far as it reaches: a hand seen from behind (carrying a shell in a
-    # reload) shows its root.
-    thumb = []
-    root = along * 0.6 + PALM_HALF * 0.86 * 0.62
-    tip = min(FINGER_AT[0] + 0.012, root + 0.062)
-    for k in range(8):
-        u = k / 7
-        e = u * u * (3 - 2 * u)
-        r = 0.0118 * (1 - 0.22 * u) * (1 + 0.62 * (1 - u) ** 2.5)
-        thumb.append((frame.at(-62 - 133 * u ** 1.15, grip_r + 0.012 + 0.014 * (1 - u) ** 2,
-                               root + (tip - root) * e), r, r * 0.9))
-    add("thumb", thumb, sides=6, up=frame.a)
-    return wrist, knuckles
-
-
-def _segment(kit, name, length, radii, away, end_cap, cuff=False):
-    """An arm's segment along +Y from its joint (0 .. length), built `away` m off along X for the
-    bake: the sleeve, rounded where the next joint turns, a glove's cuff at a wrist."""
-    _, sleeve, cuff_mat = _hand_materials()
-    r0, r1, r2 = radii
-    rings = [(-0.012, away, 0, r0 * 0.92, r0 * 0.85), (0.0, away, 0, r0, r0 * 0.94),
-             (length * 0.5, away, 0, r1, r1 * 0.94), (length - 0.01, away, 0, r2, r2 * 0.94)]
-    if end_cap:
-        rings += [(length + 0.012, away, 0, r2 * 0.9, r2 * 0.85),
-                  (length + 0.026, away, 0, r2 * 0.55, r2 * 0.5)]
-    kit.loft(name, rings, sleeve, sides=10)
-    if cuff:
-        kit.loft(name + "_cuff", [(length - 0.050, away, 0, r2 * 1.06, r2 * 1.0),
-                                  (length - 0.004, away, 0, r2 * 1.12, r2 * 1.06),
-                                  (length + 0.004, away, 0, r2 * 0.95, r2 * 0.9)],
-                 cuff_mat, sides=10)
-        # The bracer: a leather wrap, iron splints along the arm's back, two straps over them.
-        at = lambda y: r0 + (r2 - r0) * y / length  # noqa: E731
-        y0, y1 = length * 0.40, length - 0.040
-        kit.loft(name + "_bracer", [(y0, away, 0, at(y0) * 1.07, at(y0) * 1.02),
-                                    (y1, away, 0, at(y1) * 1.12, at(y1) * 1.06)], cuff_mat, sides=12)
-        for i in range(5):
-            a = math.radians(90 + (i - 2) * 38)
-            ra, rb = at(y0) * 1.09, at(y1) * 1.14
-            ca, sa = math.cos(a), math.sin(a)
-            tilt = math.atan2(rb - ra, y1 - y0)
-            kit.box("%s_splint%d" % (name, i), (0.0125, y1 - y0 - 0.014, 0.005),
-                    (away + ca * (ra + rb) / 2, (y0 + y1) / 2, sa * (ra + rb) / 2 * 0.95), SPLINT,
-                    bevel=0.0012, rot=(tilt * sa, math.pi / 2 - a, 0))
-        for i, y in enumerate((y0 + 0.022, y1 - 0.022)):
-            kit.loft("%s_strap%d" % (name, i), [(y - 0.007, away, 0, at(y) * 1.22, at(y) * 1.16),
-                                                (y + 0.007, away, 0, at(y) * 1.22, at(y) * 1.16)],
-                     cuff_mat, sides=12)
+def _elbow_path(costs, first):
+    """The elbow's angle at each of a clip's frames, from the score of every place on its circle
+    (`costs`, a row a frame): the best path of them all, where a quick turn costs more than a slow
+    one, so the elbow swings and never jumps. It starts and ends at `first`, the rest."""
+    n, k = costs.shape
+    step = 2 * math.pi / k
+    turns = range(-8, 9)
+    at0 = int(round(first / step)) % k
+    best = np.full(k, 1e9)
+    best[at0] = 0.0
+    came = np.zeros((n, k), dtype=int)
+    for f in range(1, n):
+        ways = np.stack([np.roll(best, d) + ELBOW_TURN * (d * step) ** 2 for d in turns])
+        came[f] = np.argmin(ways, 0)
+        best = ways.min(0) + costs[f]
+    path, i = [0] * n, at0
+    for f in range(n - 1, 0, -1):
+        path[f] = d = turns[came[f][i]]
+        i = (i - d) % k
+    path = first + np.cumsum(path) * step
+    # Between the places tried: a mean over the frames round each, held at both ends.
+    way = np.pad(path, 4, mode="edge")
+    weights = np.exp(-(np.arange(-4, 5) / 2.0) ** 2 / 2)
+    ends = np.minimum(1.0, np.minimum(np.arange(n), np.arange(n)[::-1]) / 4.0)
+    return path + (np.convolve(way, weights / weights.sum(), mode="valid") - path) * ends
 
 
 def _ease(keys, t, linear=False):
@@ -840,7 +715,9 @@ class Kit:
         self.clips = []
         self.apart = []
         self.anchors = []
+        self.reload = None  # what the free hand brings (hand_carry.Reload)
         self.arms = []
+        self.sculpts = []  # the pieces of the arms (held_hand.Piece)
         self.uneven = 0.0  # how far a hand-made outline strays, m: every part but the hands'
         self.size = 1.0  # the weapon's parts (never the hands) scaled by this as they are added
         self.tex = (TEX_W, TEX_H)
@@ -1093,73 +970,52 @@ class Kit:
         turn = {"Y": (0, 0, 0), "X": (0, 0, -math.pi / 2), "Z": (math.pi / 2, 0, 0)}[ax]
         return self.lathe(name, prof, loc, mat, ax, 12, 0.0, turn, closed=True)
 
-    def hand(self, side, centre, axis, knuckles, grip_r, index_curl=1.0, holds="body",
-             pole=None, turn_range=60, grip="power"):
+    def hand(self, side, centre, axis, knuckles, grip_r, holds="body", pole=None, turn_range=78,
+             grip="power"):
         """The body's `side` ("r" or "l") hand holding a grip of radius `grip_r` whose axis runs
         through `centre` along `axis` (toward the index's end), the knuckles toward `knuckles` (a
         direction off the axis); the fingers wrap round the front from there and the thumb round
         the back. The hand then settles on the grip: turned about its axis, within `turn_range`
         degrees of `knuckles`, and for its kind of `grip` crossing the palm more or less obliquely
-        ("power": a handle, a pistol grip; "cradle": a fore-end or a pump lying along the palm), to
-        where its arm is most natural; `finish` settles and builds it and reports the hold. Its arm
+        ("power": a handle, a haft; "pistol": the grip `forge.grip` makes, the thumb's fork behind
+        it and the forefinger on its trigger; "cradle": a fore-end or a pump lying along the palm),
+        to where its arm is most natural. There it closes on the weapon's parts as they are
+        (`held_hand.close_on`); `finish` builds it and reports the hold. Its arm
         runs from the shoulder, its elbow leaning toward `pole` (default out to its side and down),
         in the weapon's held frame (after `finish`'s turn). It rides the part it
         `holds`. The left hand is the right one built at the mirror place and mirrored, so the two
         are the same hand."""
         mirror = side == "l"
         away = ARM_AWAY * (2 if mirror else 1)
-        with self.group("hand_%s_upper" % side, parent=None):
-            _segment(self, "hand_%s_upper" % side, self.view["upper_arm"], UPPER_R, away, True)
-        with self.group("hand_%s_fore" % side, parent=None):
-            _segment(self, "hand_%s_fore" % side, self.view["forearm"], FORE_R, away + 0.5,
-                     False, cuff=True)
+        for part, off in (("upper", away), ("fore", away + 0.5)):
+            with self.group("hand_%s_%s" % (side, part), parent=None):
+                held_hand.build_arm(self, self.current, side, off)
         if pole is None:
             pole = (-1.0 if mirror else 1.0, -0.2, -1.0)
         self.arms.append({"side": side, "holds": holds, "centre": Vector(centre),
                           "axis": Vector(axis).normalized(), "knuckles": Vector(knuckles),
-                          "grip_r": grip_r, "index_curl": index_curl, "grip": grip,
+                          "grip_r": grip_r, "grip": grip,
                           "pole": Vector(pole), "pole_m": Vector(pole).normalized(),
                           "turn_range": int(turn_range),
                           "away": {"upper": away, "fore": away + 0.5}})
-
-    def _frame_of(self, arm, turn_deg):
-        """The right hand's grip frame for `arm` turned `turn_deg` about its axis: at the mirror
-        place for a left hand (built as the right one there, then mirrored)."""
-        flip = (lambda v: Vector((-v[0], v[1], v[2]))) if arm["side"] == "l" else Vector
-        k = Matrix.Rotation(math.radians(turn_deg), 3, arm["axis"]) @ arm["knuckles"]
-        return _Frame(flip(arm["centre"]), flip(arm["axis"]), flip(k)), flip
 
     def _settle_hands(self, m):
         """Each hand settled on its grip, then built: every turn about the grip's axis within its
         range and every obliquity its kind of grip allows tried, judged by its arm at rest from
         its shoulder (`_solve`), the most natural kept. `m` takes the built frame to the held."""
+        solid = held_hand.solid(self.parts)
         for arm in self.arms:
             best = None
-            for along in WRIST_ALONG[arm["grip"]]:
-                for turn in range(-arm["turn_range"], arm["turn_range"] + 1, 3):
-                    frame, flip = self._frame_of(arm, turn)
-                    w, k = _hand_points(frame, arm["grip_r"], along)
-                    w, k = flip(w), flip(k)
-                    h = _basis(m @ k - m @ w, m.to_3x3() @ arm["axis"], m @ w)
+            for oblique in held_hand.OBLIQUE[arm["grip"]]:
+                for turn in held_hand.turns(arm):
+                    w, k, a = held_hand.stand(arm, turn, oblique)
+                    h = _basis(m @ k - m @ w, m.to_3x3() @ a, m @ w)
                     cost = self._solve(arm, h, self.torso_rest)["cost"]
                     if best is None or cost < best[0] - 1e-9:
-                        best = (cost, along, turn)
-            _, along, turn = best
-            arm["turned"], arm["along"] = turn, along
-            frame, flip = self._frame_of(arm, turn)
-            first = len(self.parts)
+                        best = (cost, oblique, turn)
+            _, arm["oblique"], arm["turned"] = best
             with self.group("hand_" + arm["side"], parent=None):
-                w, k = _hand_mesh(self, "hand_" + arm["side"], frame, arm["grip_r"],
-                                  arm["index_curl"], along)
-            if arm["side"] == "l":
-                for o in self.parts[first:]:
-                    bm = bmesh.new()
-                    bm.from_mesh(o.data)
-                    bmesh.ops.scale(bm, vec=(-1, 1, 1), verts=bm.verts)
-                    bmesh.ops.reverse_faces(bm, faces=bm.faces)
-                    bm.to_mesh(o.data)
-                    bm.free()
-            arm["wrist"], arm["mid"] = flip(w), flip(k)
+                arm["wrist"], arm["mid"], arm["across"] = held_hand.build(self, arm, solid)
 
     def _body(self, m):
         """The torso at rest (its stance about the shoulders' middle) and the shoulders with it,
@@ -1216,6 +1072,8 @@ class Kit:
         self._final_material(obj, name, pictures)
         nodes = self._split(obj, name)
         self._rest(nodes, name, m)
+        if self.reload is not None:
+            self.reload.settle(self, nodes)
         self._animate(nodes)
         print("weapon-kit: %s: %d triangles, %d vertices, %d nodes, %d clips" %
               (name, tris, verts, len(nodes), len(self.clips)))
@@ -1327,7 +1185,7 @@ class Kit:
             hand = "hand_" + s
             w = m @ arm["wrist"]
             k = m @ arm["mid"]
-            a = (m.to_3x3() @ arm["axis"]).normalized()
+            a = (m.to_3x3() @ arm["across"]).normalized()
             h = _basis(k - w, a, w)
             nodes[hand].data.transform(h.inverted())
             for seg in ("upper", "fore"):
@@ -1340,10 +1198,10 @@ class Kit:
         worlds = self._pose(self.world)
         for arm in self.arms:
             a = arm["last"]
-            print("weapon-kit: the %s hand settled %+d deg round its grip, the wrist %.3f along it; "
+            print("weapon-kit: the %s hand settled %+d deg round its grip, %d deg across it; "
                   "the arm at rest: elbow %.0f deg bent pointing %.0f (0 down, 90 out), wrist %.0f "
                   "back %.0f thumbward, twist %.0f, shoulder up %.0f swing %.0f%s" %
-                  (arm["side"], arm["turned"], arm["along"], a["elbow_flex"], a["elbow_roll"], a["wrist_extension"],
+                  (arm["side"], arm["turned"], arm["oblique"], a["elbow_flex"], a["elbow_roll"], a["wrist_extension"],
                    a["wrist_radial"], a["forearm_twist"], a["shoulder_elevation"],
                    a["shoulder_yaw"], "" if "over" not in arm else
                    "  OUT OF RANGE by %.0f" % arm["over"]))
@@ -1356,22 +1214,21 @@ class Kit:
             o.matrix_basis = (worlds[p].inverted() @ worlds[g]) if p is not None else worlds[g]
         self.rest_world = worlds
 
-    def _solve(self, arm, h, torso, prev=None):
+    def _solve(self, arm, h, torso, at=None, lim=None):
         """Arm `arm`'s elbow for the hand at `h` with the body at `torso` (its world): the place on
-        the elbow's circle inside the arm's ranges (viewmodel/arm.hpp) with the most natural arm,
-        near `prev` (the last frame's angle). Returns the shoulder, the elbow, its angle, how far
-        past its reach, the angles and the score."""
+        the elbow's circle inside the arm's ranges (viewmodel/arm.hpp) with the most natural arm, or
+        the one at the angle `at`. Returns the shoulder, the elbow, its angle, how far past its
+        reach, the angles, the score and every place's (`costs`, without `at`)."""
         s = arm["side"]
         torso0 = self.torso_rest
         sh = torso @ torso0.inverted() @ self.shoulders[s]
         w = h.translation
-        l1, l2 = self.view["upper_arm"], self.view["forearm"]
         turn = torso.to_3x3()  # the body's own axes: its stance and its motion
         right, up, fwd = (_view(turn @ Vector(v)) for v in ((1, 0, 0), (0, 0, 1), (0, 1, 0)))
         distal = _view(h.to_3x3() @ Vector((0, 1, 0)))
         radial = _view(h.to_3x3() @ Vector((1, 0, 0)))
         side = 1.0 if s == "r" else -1.0
-        lim = self.view.get("limits", LIMITS)
+        lim = lim or self.view.get("limits", LIMITS)
         pole = (torso.to_3x3() @ torso0.to_3x3().inverted() @ arm["pole_m"]).normalized()
 
         def angles(e):
@@ -1389,20 +1246,39 @@ class Kit:
                 cost += weight * (d * 0.1) ** 2
             return cost
 
-        e, theta, short, cost = _ik(sh, w, l1, l2, judge, prev)
-        return {"sh": sh, "e": e, "theta": theta, "short": short, "ang": angles(e),
-                "cost": cost + 200.0 * short, "pole": pole, "lim": lim}
+        elbow, short = _ring(sh, w, self.view["upper_arm"], self.view["forearm"], pole)
+        costs = None
+        if at is None:
+            costs = np.array([judge(elbow(2 * math.pi * k / ELBOWS)) for k in range(ELBOWS)])
+            at = 2 * math.pi * int(np.argmin(costs)) / ELBOWS
+        e = elbow(at)
+        return {"sh": sh, "e": e, "theta": at, "short": short, "ang": angles(e), "costs": costs,
+                "cost": judge(e) + 200.0 * short, "pole": pole, "lim": lim}
 
-    def _pose(self, world):
+    def strain(self, arm, h):
+        """How far out of its ranges `arm` is at the best with its hand at `h`, deg."""
+        r = self._solve(arm, h, self.torso_rest, lim=self._inside())
+        return _excess(r["ang"], r["lim"]) + 1000.0 * r["short"]
+
+    def _path(self, arm, worlds):
+        """The angles of `arm`'s elbow through a clip (`worlds`, a frame each), a little inside its
+        ranges."""
+        return _elbow_path(np.stack([self._solve(arm, w[arm["holds"]] @ self.hold[arm["side"]],
+                                                 w["torso"], lim=self._inside())["costs"]
+                                     for w in worlds]),
+                           arm["rest_theta"])
+
+    def _pose(self, world, frame=None):
         """The arms' worlds added to `world` (the weapon's and the torso's): each hand on what it
-        holds, its elbow by IK from its shoulder."""
+        holds, its elbow by IK from its shoulder: the best place, or a clip's at `frame`."""
         out = dict(world)
         for arm in self.arms:
             s = arm["side"]
             hand = "hand_" + s
             h = out[arm["holds"]] @ self.hold[s]
-            r = self._solve(arm, h, out["torso"], arm.get("theta"))
-            arm["theta"] = r["theta"]
+            r = self._solve(arm, h, out["torso"], None if frame is None else arm["path"][frame])
+            if frame is None:
+                arm["rest_theta"] = r["theta"]
             if r["short"] > 0.003:
                 arm["short"] = max(arm.get("short", 0.0), r["short"])
             ang = r["ang"]
@@ -1419,26 +1295,33 @@ class Kit:
             out[hand] = h
         return out
 
+    def _inside(self):
+        """The arm's ranges drawn in by SPARE_DEG."""
+        return {k: v + (SPARE_DEG if k.endswith("_min") else -SPARE_DEG)
+                for k, v in self.view.get("limits", LIMITS).items()}
+
     def _spare_arm(self, arm, worlds):
         """A free hand's own turn through a clip (it holds a moving place, `anchor`): wherever its
         path takes the arm out of its ranges the hand is turned a little about its hold until it is
         back inside, the turns smoothed over the frames round them, so it moves as an arm would."""
         s, held = arm["side"], arm["holds"]
         n = len(worlds)
-        lim = {k: v + (SPARE_DEG if k.endswith("_min") else -SPARE_DEG)
-               for k, v in self.view.get("limits", LIMITS).items()}
+        lim = self._inside()
         turns = [Vector((0, 0, 0)) for _ in range(n)]
 
-        def solve(f, turn, theta):
-            h = (worlds[f][held] @ self.hold[s] @
-                 Euler(turn, "XYZ").to_matrix().to_4x4())
-            r = self._solve(arm, h, worlds[f]["torso"], theta)
-            return _excess(r["ang"], lim), r["theta"]
+        def turned(f, turn):
+            hold = self.hold[s]  # about the hold, in the hand's own axes
+            return dict(worlds[f], **{held: worlds[f][held] @ hold @ Euler(turn, "XYZ").to_matrix()
+                                      .to_4x4() @ hold.inverted()})
 
-        for _ in range(12):
-            theta, clean = arm.get("theta"), True
+        def solve(f, turn):
+            h = worlds[f][held] @ self.hold[s] @ Euler(turn, "XYZ").to_matrix().to_4x4()
+            return _excess(self._solve(arm, h, worlds[f]["torso"], path[f])["ang"], lim)
+
+        for _ in range(16):
+            path, clean = self._path(arm, [turned(f, turns[f]) for f in range(n)]), True
             for f in range(n):
-                over, there = solve(f, turns[f], theta)
+                over = solve(f, turns[f])
                 step = 0.12
                 while over > 0 and step > 0.02 and 0 < f < n - 1:
                     clean = False
@@ -1447,13 +1330,12 @@ class Kit:
                         for sign in (-step, step):
                             turn = turns[f].copy()
                             turn[axis] += sign
-                            tries.append((*solve(f, turn, theta), tuple(turn)))
+                            tries.append((solve(f, turn), tuple(turn)))
                     best = min(tries)
                     if best[0] < over - 0.05:
-                        over, there, turns[f] = best[0], best[1], Vector(best[2])
+                        over, turns[f] = best[0], Vector(best[1])
                     else:
                         step /= 2
-                theta = there
             if clean:
                 break
             weights = [math.exp(-(k / 3.0) ** 2 / 2) for k in range(-8, 9)]
@@ -1461,34 +1343,40 @@ class Kit:
                           for k, w in zip(range(-8, 9), weights)), Vector((0, 0, 0))) /
                      sum(weights) * min(1.0, f / 6, (n - 1 - f) / 6) for f in range(n)]
         for f in range(n):
-            # About the hold, in the hand's own axes.
-            hold = self.hold[s]
-            worlds[f][held] = (worlds[f][held] @ hold @
-                               Euler(turns[f], "XYZ").to_matrix().to_4x4() @ hold.inverted())
+            worlds[f][held] = turned(f, turns[f])[held]
+
+    def ordered(self):
+        """The weapon's moving parts, parents before children."""
+        order = []
+        while len(order) < len(self.world):
+            for g in self.world:
+                if g not in order and (self.parent[g] is None or self.parent[g] in order):
+                    order.append(g)
+        return order
+
+    @staticmethod
+    def moved(local, d, r):
+        """A part's place `local` in its parent offset by `d` and turned by `r` in the parent's axes,
+        about the part's own pivot, on top of its rest turn (a torso's stance)."""
+        return (Matrix.Translation(local.translation + Vector(d)) @
+                Euler(r, "XYZ").to_matrix().to_4x4() @ local.to_3x3().to_4x4())
 
     def _animate(self, nodes):
         """Each clip keyed on every node at every frame (60 a second): the weapon's parts by their
         keys, smoothstepped; the arms by IK; pushed down as an NLA track of the clip's name."""
         scene = bpy.context.scene
         scene.render.fps = 60
-        rest_theta = {a["side"]: a.get("theta") for a in self.arms}
         for arm in self.arms:
             arm.pop("short", None)
             arm.pop("bend", None)
             arm.pop("over", None)
-        order = []  # parents before children
-        while len(order) < len(self.world):
-            for g in self.world:
-                if g not in order and (self.parent[g] is None or self.parent[g] in order):
-                    order.append(g)
+        order = self.ordered()
         for name, keys, ease in self.clips:
             for g in keys:
                 if g not in self.world:
                     raise SystemExit("weapon_kit: clip %s keys %s, which is no part" % (name, g))
             last = max(k[-1][0] for k in keys.values())
             frames = int(round(last * 60))
-            for arm in self.arms:
-                arm["theta"] = rest_theta[arm["side"]]
             prev = {}
             poses = []
             for f in range(frames + 1):
@@ -1500,18 +1388,22 @@ class Kit:
                     local = (self.world[p].inverted() @ rest) if p is not None else rest
                     if g in keys:
                         d, r, size[g] = _ease(keys[g], t, ease == "linear")
-                        # Offset and turned in the parent's axes, about the part's own pivot, on
-                        # top of its rest turn (a torso's stance).
-                        local = (Matrix.Translation(local.translation + d) @
-                                 Euler(r, "XYZ").to_matrix().to_4x4() @
-                                 local.to_3x3().to_4x4())
+                        local = self.moved(local, d, r)
                     world[g] = (world[p] @ local) if p is not None else local
                 poses.append((world, size))
+            brings = self.reload if name == "reload" else None
+            if brings is not None:
+                for f, (world, _) in enumerate(poses):
+                    world[brings.arm["holds"]] = brings.anchor(f / 60, world["body"])
             for arm in self.arms:
                 if arm["holds"] in self.anchors:
                     self._spare_arm(arm, [world for world, _ in poses])
+                arm["path"] = self._path(arm, [world for world, _ in poses])
             for f, (world, size) in enumerate(poses):
-                worlds = self._pose(world)
+                worlds = self._pose(world, f)
+                if brings is not None:
+                    brings.place(f / 60, worlds, size)
+                    brings.bend(f / 60, f)
                 for g, o in nodes.items():
                     p = self.parent[g]
                     basis = (worlds[p].inverted() @ worlds[g]) if p is not None else worlds[g]
@@ -1521,7 +1413,8 @@ class Kit:
                     prev[g] = rot
                     o.location = loc
                     o.rotation_quaternion = rot
-                    if any(len(k) > 3 for k in keys.get(g, ())):
+                    if any(len(k) > 3 for k in keys.get(g, ())) or \
+                            (brings is not None and g in brings.spares):
                         o.scale = (size[g],) * 3
                         o.keyframe_insert(data_path="scale", frame=f)
                     o.keyframe_insert(data_path="location", frame=f)
@@ -1571,7 +1464,9 @@ class Kit:
         bm = bmesh.new()
         mats = []
         face_groups = []
+        self.first_face = {}  # where each group's first part begins in the joined mesh
         for (me, mat), p_group in zip(meshes, groups):
+            self.first_face.setdefault(p_group, len(face_groups))
             face_groups.extend([self.order.index(p_group)] * len(me.polygons))
         for me, mat in meshes:
             if mat.name not in [m.name for m in mats]:
@@ -1606,6 +1501,8 @@ class Kit:
         bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0,
                                  area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode="OBJECT")
+        for piece in self.sculpts:
+            held_hand.lay_charts(obj, piece, self.first_face[piece.group])
         self._pack(obj)
 
     def _pack(self, obj):
@@ -1619,9 +1516,10 @@ class Kit:
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         uv = bm.loops.layers.uv.active
-        # Bare cloth needs fewer texels than the weapon: the sleeves give some of theirs up.
+        # The arms lie farther off than the weapon: they give some of their texels up.
         group = bm.faces.layers.int["ge_group"]
-        sleeves = {i for i, g in enumerate(self.order) if g.endswith(("_upper", "_fore"))}
+        arms = {i: share for i, g in enumerate(self.order)
+                for end, share in ARM_TEXELS.items() if g.endswith(end)}
         islands = bmesh_utils.bmesh_linked_uv_islands(bm, uv)
         solid = BVHTree.FromBMesh(bm)
         boxes = []
@@ -1631,7 +1529,7 @@ class Kit:
             y0 = min(p.y for p in pts)
             w = max(p.x for p in pts) - x0
             h = max(p.y for p in pts) - y0
-            share = SLEEVE_TEXELS if faces[0][group] in sleeves else \
+            share = arms[faces[0][group]] if faces[0][group] in arms else \
                 self._open(faces, solid) if self.from_afar else \
                 self._near(faces, solid, faces[0][group] > 0)
             for f in faces:
@@ -1757,10 +1655,13 @@ class Kit:
         scene.render.bake.use_clear = True
         mats = list(obj.data.materials)
         glows = any(m.get("ge_glows") for m in mats)
+        pictures = {}
 
-        def bake(kind):
+        def bake(kind, fine=None):
+            """`kind`'s picture of the whole weapon, or the hands' sculpts (`fine`) laid into it."""
             img = bpy.data.images.new(obj.name + "_" + kind, self.tex[0], self.tex[1], alpha=False)
             img.colorspace_settings.name = "sRGB" if kind in ("colour", "glow") else "Non-Color"
+            how = {"use_clear": True, **(fine.how if fine else {})}
             for m in mats:
                 nt = m.node_tree
                 t = nt.nodes["bake_target"]
@@ -1769,16 +1670,29 @@ class Kit:
                 out = [n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial"][0]
                 nt.links.new(nt.nodes[m["ge_" + kind]].outputs[0], out.inputs["Surface"])
             if kind == "relief":
-                bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT")
+                bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", **how)
             else:
-                bpy.ops.object.bake(type="EMIT")
-            if kind == "glow":
-                img.pack()
-                return img
-            return _as_jpeg(img, 90 if kind == "colour" else self.grain_quality)
+                bpy.ops.object.bake(type="EMIT", **how)
+            if fine:
+                fine.lay_over(pictures[kind], img)
+            else:
+                pictures[kind] = img
 
         kinds = ("colour", "surface", "relief") + (("glow",) if glows else ())
-        return {kind: bake(kind) for kind in kinds}
+        for kind in kinds:
+            bake(kind)
+        if self.arms:
+            moved = {g: ARM_AWAY * (3 + i) for i, g in enumerate(self.apart)}
+            hands = held_hand.FineBake(obj, self.sculpts, [self.order.index(p.group) for p in self.sculpts],
+                                       moved)
+            for kind in kinds:
+                bake(kind, hands)
+            hands.done()
+        if glows:
+            pictures["glow"].pack()
+        for kind in kinds[:3]:
+            pictures[kind] = _as_jpeg(pictures[kind], 90 if kind == "colour" else self.grain_quality)
+        return pictures
 
     def _final_material(self, obj, name, pictures):
         mat = bpy.data.materials.new(name)

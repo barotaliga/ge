@@ -284,30 +284,43 @@ bool look_for_target(A& q) {
   return true;
 }
 
-// THE DECISION TO ATTACK, the default: a clear line to the enemy, then the melee blow in melee
-// range, else a ranged attack by chance when its cooldown has passed and the enemy is not far.
-bool check_attack(A& q) {
+// THE DECISION TO ATTACK: the mind's (q1_mind::choose), asked about this monster and its enemy.
+namespace {
+struct Chooser {
+  A& q;
+  int32_t me = q.self(), foe = q.i(me, q.L.f.enemy);
+  Vec3 apart() const { return q.v(foe, q.L.f.origin) - q.v(me, q.L.f.origin); }
+  q1_mind::Range range() const { return static_cast<q1_mind::Range>(range_to(q, foe)); }
+  float dist() const { return q.vlen(apart()); }
+  float rise() const { return q.fabs(apart().z); }
+  bool ready() const { return !(q.time() < q.f(me, f_attack_finished)); }
+  bool sees() const { return can_see(q, foe); }
+  bool clear(bool surface) const {
+    q.traceline(eye(q, me), eye(q, foe), 0, me);
+    const bool crossed = (q.gf(q.L.g.trace_inopen) != 0) & (q.gf(q.L.g.trace_inwater) != 0);
+    return !(surface && crossed) && q.gi(q.L.g.trace_ent) == foe;
+  }
+  bool has_melee() const { return q.i(me, f_th_melee) != 0; }
+  bool has_missile() const { return q.i(me, f_th_missile) != 0; }
+  float roll() const { return q.random(); }
+};
+}  // namespace
+
+// What it does: a blow and a shot are set to begin here; a leap, a charge and a scrag's course are
+// its kind's to begin.
+q1_mind::Choice monster_chooses(A& q, q1_mind::Test test) {
+  using Do = q1_mind::Choice::Do;
   const int32_t me = q.self();
-  const int32_t enemy = q.i(me, q.L.f.enemy);
-  q.traceline(eye(q, me), eye(q, enemy), 0, me);
-  if ((q.gf(q.L.g.trace_inopen) != 0) & (q.gf(q.L.g.trace_inwater) != 0)) return false;
-  if (q.gi(q.L.g.trace_ent) != q.i(me, q.L.f.enemy)) return false;
-  q1_mind::Shot shot;
-  shot.range = static_cast<q1_mind::Range>(range_to(q, q.i(me, q.L.f.enemy)));
-  shot.has_melee = q.i(me, f_th_melee) != 0;
-  shot.has_missile = q.i(me, f_th_missile) != 0;
-  shot.ready = !(q.time() < q.f(me, f_attack_finished));
-  const q1_mind::Act act = q1_mind::check_attack(shot, [&q] { return q.random(); });
-  if (act == q1_mind::Act::melee) {
-    q.set_f(me, f_attack_state, kAsMelee);
-    return true;
-  }
-  if (act == q1_mind::Act::missile) {
-    q.set_f(me, f_attack_state, kAsMissile);
-    q.set_f(me, f_attack_finished, q.time() + q1_mind::kRefire * q.random());
-    return true;
-  }
-  return false;
+  const q1_mind::Choice c = q1_mind::choose(test, Chooser{q});
+  if (c.wait >= 0) q.set_f(me, f_attack_finished, q.time() + c.wait);
+  if (c.act == Do::blow) q.set_f(me, f_attack_state, kAsMelee);
+  if (c.act == Do::missile) q.set_f(me, f_attack_state, kAsMissile);
+  return c;
+}
+
+// The usual test, for the kinds with none of their own.
+bool check_attack(A& q) {
+  return monster_chooses(q, q1_mind::Test::usual).act != q1_mind::Choice::Do::none;
 }
 
 // A melee blow: within 60 units of the enemy and seen, `n` random numbers summed times `factor`.

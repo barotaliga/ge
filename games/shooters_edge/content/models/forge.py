@@ -16,6 +16,7 @@ import math
 
 import bmesh
 
+import hand_carry
 import weapon_kit as wk
 
 IRON = (0.064, 0.061, 0.062)
@@ -586,56 +587,30 @@ class Forge:
         at     where the hand is with the part home (the built frame)
         way    from there, where it comes in from
         takes  it takes the spent one away first; else `part` is a spare kept inside the weapon
-               (small until the hand has it, gone again once it is in)
+               (it waits in the hand's sleeve and stays where it is put, inside)
         turn   the hand's own turn while it brings it, for the arm's ease (rad)
         seat   a spare's place when it is in, from its place at rest
+        slips  how much further in it goes once it is home, out of sight (`seat` in the port). A part
+               with `takes` stands out by `seat` while it is held, and `slips` is the way back
+        wide   the hand looks for its hold from every side, not only near `at` and `turn`
+        like   the part before this one it is held as (one more of the same)
 
-        `tilt` is the body's (offset, turn)."""
-        def sub(a, b):
-            return tuple(x - y for x, y in zip(a, b))
-
-        def add(a, b):
-            return tuple(x + y for x, y in zip(a, b))
-
-        self.kit.carried("hand_l", *[t["part"] for t in trips if not t.get("takes")])
-        zero, small = (0, 0, 0), 0.02
-        hand, clip = [(0.0, zero, zero)], {}
+        `at` and `turn` are where to start looking: the hand closes on the part there as it can
+        (hand_carry.py). `tilt` is the body's (offset, turn)."""
+        zero = (0, 0, 0)
         t = 0.12
-        hand.append((t, zero, zero))
         for trip in trips:
-            home = sub(trip["at"], rest)
-            away, near = sub(far, trip["at"]), trip["way"]
-            seat, turn = trip.get("seat", zero), trip.get("turn", zero)
-            part = [(0.0, zero, zero, 1.0)]
             if trip.get("takes"):
-                hand += [(t + 0.14, home, turn), (t + 0.18, home, turn),
-                         (t + 0.26, add(home, near), turn)]
-                part += [(t + 0.18, zero, zero, 1.0), (t + 0.26, near, zero, 1.0)]
+                trip.update(grab=t + 0.14, pull=t + 0.18, out=t + 0.26)
                 t += 0.26
-            else:
-                part += [(0.02, zero, zero, small), (t + 0.10, add(seat, away), zero, small)]
             t += 0.18
-            hand += [(t, add(home, away), turn), (t + 0.05, add(home, away), turn),
-                     (t + 0.23, add(home, near), turn), (t + 0.32, home, turn),
-                     (t + 0.36, home, turn)]
-            size = 1.0 if trip.get("takes") else small
-            part += [(t, add(seat, away), zero, size), (t + 0.05, add(seat, away), zero, 1.0),
-                     (t + 0.23, add(seat, near), zero, 1.0), (t + 0.32, seat, zero, 1.0)]
+            trip.update(far=t, back=t + 0.05, near=t + 0.23, home=t + 0.32, go=t + 0.36)
             t += 0.36
-            if not trip.get("takes"):
-                part += [(t, seat, zero, small)]
-            clip[trip["part"]] = part
-        shut = t
         end = t + 0.26
-        hand += [(t + 0.18, zero, zero), (end, zero, zero)]
-        for trip in trips:
-            part = clip[trip["part"]]
-            if not trip.get("takes"):
-                part += [(end - 0.04, zero, zero, small)]
-            part += [(end, zero, zero, 1.0)]
-        clip["support"] = hand
-        clip["body"] = [(0.0, zero, zero), (0.16, *tilt), (shut + 0.02, *tilt), (end, zero, zero)]
+        self.kit.carried("hand_l", *[t["part"] for t in trips if not t.get("takes")])
+        self.kit.reload = hand_carry.Reload(rest, trips, tilt, opens or {}, far, end)
+        clip = {"body": [(0.0, zero, zero), (0.16, *tilt), (t + 0.02, *tilt), (end, zero, zero)]}
         for name, there in (opens or {}).items():
-            clip[name] = [(0.0, zero, zero), (0.08, zero, zero), (0.22, *there), (shut, *there),
-                          (shut + 0.16, zero, zero), (end, zero, zero)]
+            clip[name] = [(0.0, zero, zero), (0.08, zero, zero), (0.22, *there), (t, *there),
+                          (t + 0.16, zero, zero), (end, zero, zero)]
         self.kit.clip("reload", clip)

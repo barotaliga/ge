@@ -26,7 +26,7 @@
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
-// ge:keywords pool_in_view pool_may_show pool_surface pool_in_set mirror-pick
+// ge:keywords pool_may_show pool_surface pool_in_set mirror-pick
 // ge:skill brush water render
 #pragma once
 
@@ -237,7 +237,8 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
                      const LiquidWorld& world, const LiquidRows& rows);
 // The body the eye is in when the map says it is in a liquid (`map`'s leaf at the eye, engine
 // metres): the water body whose box holds it, or the nearest over it (a flooded passage beyond
-// the top's box); -1 in the air or in lava or slime. render/water.hpp's `prepare_water` takes it.
+// the top's box); `render::kEyeInWater` in water with none of them over it; -1 in the air or in
+// lava or slime. render/water.hpp's `prepare_water` takes it.
 int eye_water_body(const Map& map, const LiquidWorld& world, const double eye[3]);
 // What the map alone says of a pool's surface: the plane y = `level` over `box` (x0, z0, x1, z1,
 // m). Made once a pool (it asks every leaf of the map) and kept for those below, asked each frame.
@@ -259,10 +260,5 @@ bool pool_in_set(const Map& map, const PoolSurface& pool, const double eye[3]);
 // pool draws no mirror.
 bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_proj[16],
                    const double eye[3]);
-// How much of the view a pool fills (its solid angle, sr, about): each wet part of it counted
-// where `view_proj` (camera-relative metres to clip) shows it and no wall stands between it and
-// `eye` (m). 0: out of sight. Which pool a frame's one planar mirror is worth drawing for.
-double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],
-                    const double eye[3]);
 
 }  // namespace ge::brush::app

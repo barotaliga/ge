@@ -84,10 +84,10 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     kit.anchor("support", (0, 0.292, TUBE_Z - 0.002), parent="pump")
     kit.hand("l", centre=(0, 0.292, TUBE_Z - 0.002), axis=(0, 1, 0), knuckles=(0.7, 0, -0.7),
-             grip_r=0.024, holds="support", index_curl=0.95, grip="cradle")
+             grip_r=0.024, holds="support", grip="cradle")
     kit.clip("fire", {
         "body": [(0.00, (0, 0, 0), (0, 0, 0)), (0.04, (0, -0.012, 0.004), (0.05, 0, 0)),
                  (0.14, (0, 0, 0), (0, 0, 0)), (0.48, (0, 0, 0), (0, 0, 0))],
@@ -98,8 +98,9 @@ def hold(kit):
     # Two shells pushed in at the port, one after the other.
     port = (-0.044, 0.022, 0.000)
     forge.Forge(kit, "shells").reload((0, 0.292, TUBE_Z - 0.002), [
-        {"part": "spare%d" % i, "at": port, "way": (-0.045, -0.030, -0.020), "turn": (0.35, 0.0, 0.35),
-         "seat": (-0.030, 0.056 - y, -0.006)} for i, y in enumerate((0.240, 0.312))],
+        {"part": "spare%d" % i, "like": "spare0", "at": port,
+         "way": (-0.045, -0.030, -0.020), "turn": (0.35, 0.0, 0.35), "seat": (-0.030, 0.056 - y, -0.006),
+         "slips": (0.032, 0, 0)} for i, y in enumerate((0.240, 0.312))],
         tilt=((0.0, 0.020, 0.015), (0.24, 0.42, 0.0)))
 
 

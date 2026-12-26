@@ -15,6 +15,7 @@
 #include <string_view>
 
 #include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
+#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/server/rules_common_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
@@ -413,6 +414,7 @@ bool in_front(A& q, int32_t targ);
 bool face_enemy(A& q);
 void found_target(A& q);
 bool look_for_target(A& q);
+q1_mind::Choice monster_chooses(A& q, q1_mind::Test test);
 bool check_attack(A& q);
 void melee_blow_n(A& q, float n, float factor);
 void melee_blow(A& q, float factor);

@@ -211,12 +211,14 @@ void create_bsp_views(gpu::Device& device, BspViews& views, const wgpu::BindGrou
   }
 }
 
-void create_bsp_view_targets(gpu::Device& device, BspViews& views, uint32_t width,
-                             uint32_t height) {
-  make_view(device, views.mirror, "bsp.views.mirror", std::max(1u, width / 2),
-            std::max(1u, height / 2));
-  const uint32_t up = std::clamp(height / 2, 64u, kUpSize);
-  make_view(device, views.up, "bsp.views.up", up, up);
+void size_bsp_views(BspViews& views, uint32_t width, uint32_t height) {
+  views.width = width;
+  views.height = height;
+  for (BspView* v : {&views.mirror, &views.up}) {
+    v->width = v->height = 0;
+    v->colour = v->motion = v->mask = v->depth = nullptr;
+    v->colour_view = v->motion_view = v->mask_view = v->depth_view = nullptr;
+  }
 }
 
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUniforms& main, int body,
@@ -224,9 +226,16 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
   views.body = body;
   views.below = below;
   views.level = level;
-  views.mirror.on = body >= 0 && views.mirror.width > 0;
+  views.mirror.on = body >= 0 && views.width > 0;
   views.up.on = views.mirror.on && below;
   if (!views.mirror.on) return;
+  if (views.mirror.width == 0)
+    make_view(device, views.mirror, "bsp.views.mirror", std::max(1u, views.width / 2),
+              std::max(1u, views.height / 2));
+  if (views.up.on && views.up.width == 0) {
+    const uint32_t side = std::clamp(views.height / 2, 64u, kUpSize);
+    make_view(device, views.up, "bsp.views.up", side, side);
+  }
   const auto h = static_cast<float>(level);
   {
     float vp[16], inv[16];
@@ -261,16 +270,20 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
   }
 }
 
-void encode_bsp_views(const BspDraw& draw, const BspViews& views, const gpu::PipelineSet& pipelines,
-                      r::FrameRecorder& rec, wgpu::CommandEncoder& encoder) {
-  const int parts = (views.mirror.on ? 1 : 0) + (views.up.on ? 1 : 0);
+void encode_bsp_views(const BspDraw& draw, std::span<const BspViews> sets,
+                      const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                      wgpu::CommandEncoder& encoder) {
+  int parts = 0;
+  for (const BspViews& views : sets) parts += (views.mirror.on ? 1 : 0) + (views.up.on ? 1 : 0);
   if (parts == 0) {
     rec.compute(encoder, "bsp.views").End();
     return;
   }
   int part = 0;
-  if (views.mirror.on) draw_view(draw, views.mirror, pipelines, rec, encoder, part++, parts);
-  if (views.up.on) draw_view(draw, views.up, pipelines, rec, encoder, part++, parts);
+  for (const BspViews& views : sets) {
+    if (views.mirror.on) draw_view(draw, views.mirror, pipelines, rec, encoder, part++, parts);
+    if (views.up.on) draw_view(draw, views.up, pipelines, rec, encoder, part++, parts);
+  }
 }
 
 void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe& probe,

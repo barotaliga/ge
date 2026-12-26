@@ -98,11 +98,10 @@ def parts(kit):
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-             grip_r=0.018, index_curl=0.52)
+             grip_r=0.018, grip="pistol")
     rest = (0, 0.206, BORE_Z - 0.122)
     kit.anchor("support", rest)
-    kit.hand("l", holds="support", centre=rest, axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019,
-             index_curl=1.0)
+    kit.hand("l", holds="support", centre=rest, axis=(0, 0, 1), knuckles=(-1, 0.3, 0), grip_r=0.019)
     still = ((0, 0, 0), (0, 0, 0))
     kit.clip("fire", {
         "body": [(0.00, *still), (0.05, (0, -0.030, 0.008), (0.09, 0, 0)), (0.28, *still), (0.78, *still)],
@@ -111,7 +110,7 @@ def hold(kit):
         "handle": [(0.00, *still), (0.26, *still), (0.36, (0, -0.052, 0), (0, 0, 0)), (0.54, *still), (0.78, *still)],
     })
     rounds.smith(kit, "slugs").reload(rest, [
-        {"part": "slugs", "takes": True, "at": (-0.078, 0.044, 0.050), "way": (-0.110, 0.0, -0.010),
+        {"part": "slugs", "takes": True, "at": (-0.078, 0.062, 0.046), "way": (-0.110, 0.030, -0.020),
          "turn": (0.30, 0.20, 0.0)}], tilt=((0.02, -0.01, -0.02), (0.10, 0.24, 0.0)))
 
 

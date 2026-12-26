@@ -3760,8 +3760,11 @@ while it cools and its burning share falls. In the shader the ray is squeezed al
 the bound is an ellipsoid round the flame and the march spends its steps on fire, not air; the
 noise read in squeezed space streaks the billows along the barrel. Prongs are petals round the
 axis (`cos(prongs·phi)`), cut deeper away from it, and turned per shot off its seed. The flame is
-hotter at its base. `glow` scales its emission below a blackbody's, because a flame's thin gas
-radiates far less than a solid radiator at its temperature. The smoke and the sparks stay in the
+hotter at its base, pale yellow there and orange at its tips. **It only adds light.** Its gas is
+far too thin to hide what is behind it, so its cover is 0 and no pixel gets darker for it, by day or
+in the dark, and its brightness is a share of the picture's white (`glow` times 110 through its
+heart) whatever the room's light. Drawn as an explosion's thick gas at a blackbody's true light it
+was a dark smudge in every lit room. The smoke and the sparks stay in the
 world. `smoke_of` is a `Blast` born where the muzzle was when the shot went off, carried by its
 `v` and slowed by the air (e^(-t/0.3 s), `kBlastDragS`). `throw_shot` throws the sparks into the
 particle pool in a cone down the barrel. `muzzle_flash_at` is the flame's light for the local
