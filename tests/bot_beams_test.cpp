@@ -6,6 +6,7 @@
 // ge:skill shooterbots bots testing
 #include "bot/brain/beams.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -244,8 +245,9 @@ TEST(a_leap_that_would_come_down_in_one_is_held_back_in_the_air) {
   CHECK(keys(270) < 0);
 }
 
-// From a stand before two 96 units apart a walking hop has room between them, where a run has none.
-TEST(two_with_room_between_are_walked_up_to_and_hopped) {
+// Two 96 units apart leave a run no room to come down between them: he creeps up crouched, stands
+// and hops from there.
+TEST(two_with_room_between_are_crept_up_to_and_hopped_from_a_stand) {
   Hall h;
   const int other = h.bench.spawn_box({236, 200, 10}, {0, 0, 0}, {0, 0, 0}, sh::kSolidNot, 0);
   h.view.world.entities.resize(static_cast<size_t>(h.bench.sv.num_edicts));
@@ -258,19 +260,27 @@ TEST(two_with_room_between_are_walked_up_to_and_hopped) {
     w.beam_end = {x, -200, 10};
   }
   h.note(1);
-  h.bench.ent(1).flags = sh::kFlagOnGround;
-  h.bench.ent(1).origin = {70, 0, 24};
-  sh::MoveCmd cmd;
-  cmd.forward = 400;
-  CHECK(sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, 1, cmd));
-  CHECK_MSG((cmd.buttons & sh::kButtonJump) == 0 && cmd.forward > 100 && cmd.forward < 200,
-            "walked up to");
-  h.bench.ent(1).origin = {84, 0, 24};
-  h.bench.ent(1).velocity = {160, 0, 0};
-  cmd = {};
-  cmd.forward = 400;
-  CHECK(sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, 1.1, cmd));
-  CHECK_MSG((cmd.buttons & sh::kButtonJump) != 0 && cmd.forward < 200, "and hopped at that pace");
+  sh::Edict& him = h.bench.ent(1);
+  him.flags = sh::kFlagOnGround;
+  him.origin = {70, 0, 24};
+  bool crept = false, hopped = false;
+  constexpr float kStep_s = 0.0125f;
+  for (int k = 0; k < 400 && !hopped; k++) {
+    sh::MoveCmd cmd;
+    cmd.forward = 400;
+    sb::beams_hold(h.seen, sb::BotView(h.view), 1, true, 1 + k * 0.0125, cmd);
+    crept = crept || cmd.up < 0;
+    hopped = (cmd.buttons & sh::kButtonJump) != 0;
+    if (hopped) break;
+    // A step of the floor's: the keys' pace, a crouch's being the slower, taken up in some steps.
+    const float pace = cmd.up < 0 ? 100.0f : 200.0f;
+    const float wish = cmd.forward > 0 ? pace : cmd.forward < 0 ? -pace : 0.0f;
+    him.velocity.x += std::clamp(wish - him.velocity.x, -20.0f, 20.0f);
+    him.origin.x += him.velocity.x * kStep_s;
+    CHECK(him.origin.x + 16 < 140);
+  }
+  CHECK_MSG(hopped, "he stood before them at " + std::to_string(him.origin.x));
+  CHECK_MSG(crept && std::fabs(him.velocity.x) < 60, "from a stand, not on the run");
 }
 
 // jail1: a guard stood in a laser and kept it off the bot, who walked on past him, and it had him

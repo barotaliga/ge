@@ -3,6 +3,7 @@
 // how near and at what range the weapon for a foe is chosen.
 //
 // ge:summary Tests the trigger let go while a blast is asked for, the lob's room, the range kept
+// ge:keywords test over_sill gun-line sill
 // ge:keywords test blast_ask_held blast_room weapon_range lob grenade own-splash weapon-change
 // ge:skill shooterbots bots testing
 #include "bot/brain/launcher_fire.hpp"
@@ -393,4 +394,29 @@ TEST(a_boss_is_aimed_at_its_middle) {
   CHECK(sb::foe_middle(*r.f, sb::BotView(*r.view)) == 36);
   r.f->bot.target = 1;  // a player
   CHECK(sb::foe_middle(*r.f, sb::BotView(*r.view)) == 0);
+}
+
+TEST(over_a_sill_he_aims_at_what_his_gun_can_reach) {
+  // Him east of a sill, a guard beyond it on a floor `up` over his.
+  const auto aims = [](float sill, float up) {
+    lb::Bench bench;
+    bench.start(
+        {lb::box({-1024, -1024, -64}, {1024, 1024, 0}), lb::box({80, -200, 0}, {96, 200, sill})});
+    View view(bench.sv);
+    view.world.entities.resize(static_cast<size_t>(bench.sv.num_edicts) + 1);
+    view.world.entities[1].free = false;
+    view.world.entities[1].origin = {0, 0, 24};
+    const auto f = std::make_unique<sb::Fighter>();
+    sb::Contact c;
+    c.ent = f->bot.target = 2;
+    c.visible = true;
+    c.seen.x = 200;
+    c.seen.z = 24 + up;
+    f->bot.senses.contacts.push_back(c);
+    return sb::over_sill(*f, sb::BotView(view), 1, 0);
+  };
+  CHECK(aims(16, 0) == 0);  // his middle is clear of it
+  const float chest = aims(32, 0), head = aims(38, 0);
+  CHECK_MSG(chest > 0 && head > chest, "over the sill, no higher than it asks");
+  CHECK(aims(120, 0) == 0);  // nothing of him to be hit
 }
