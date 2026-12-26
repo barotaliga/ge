@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "ai/why.hpp"
@@ -241,7 +242,12 @@ bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, doubl
   if (r == CtfRole::defend && apart(to, me) < 300) return false;
   const int32_t n = nav_nearest(*f.bot.pilot.pilot.g, to);
   if (n < 0) return false;
+  // His part's place is a way through the map (`Fighter::objective`), so gone to past a drop with
+  // no way back too: where a side drops out of its spawn rooms into the match, all of the map is
+  // one, and refused, the whole side stood still.
+  const int32_t kept = std::exchange(f.objective, n);
   fighter_parts::go_to(f, n, -1, to);
+  f.objective = kept;
   if (why) {
     why->decide("ctf");
     why->choose(ctf_role_name(r), "its part in the team's capture the flag");
