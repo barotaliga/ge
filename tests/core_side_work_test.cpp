@@ -99,7 +99,9 @@ TEST(a_job_given_up_starts_no_more_and_gives_no_result) {
       if (i == 5) job.give_up();
     });
     CHECK(end == Ended::given_up);
-    CHECK(ran < 1000);
+    // With one at work none begins after it; among several the rest may all be done before it says
+    // so.
+    if (how.most == 1) CHECK(ran == 6);
     CHECK(job.share() < 1);
     CHECK(!job.leg().go_on(0.5));
   }
@@ -135,7 +137,9 @@ TEST(a_piece_that_throws_reaches_the_caller_after_all_have_ended) {
       said = e.what();
     }
     CHECK(said == "piece 3");
-    CHECK(ran < 1000);
+    // With one at work none begins after it; among several the rest may all be done before it is
+    // caught.
+    if (how.most == 1) CHECK(ran == 4);
   }
 }
 
