@@ -596,6 +596,7 @@ void add_standing(Told& t) {
   if (t.type == Type::kGeneral && t.s.model != 0 && t.s.model == t.book.hook) {
     RtcwSceneHook& hook = t.out.hooks.emplace_back();
     hook.entity = t.s.number, hook.owner = t.s.other_entity;
+    m.hook = true;
     std::copy_n(t.origin, 3, hook.at);
   }
   m.casts = true;

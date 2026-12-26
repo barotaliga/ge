@@ -33,6 +33,9 @@
 
 namespace shooters_edge::client {
 
+// Our shot `name` as it flies, for a drawer of its own; false: ours are not worn, or have none.
+bool rtcw_read_own_shot(const ThingsRead& r, std::string_view name, RtcwWornModel& out);
+
 class RtcwOwnThings {
  public:
   // The level's model `number`, the game's file `file`: ours in its place where there is one.
