@@ -166,6 +166,26 @@ TEST(every_end_has_its_reason) {
     CHECK_BITS(g.waits[1], 1.8);
   }
   {
+    Scripted g;  // dies early every time: only what is played tells that he gets nowhere
+    g.dies_at = 35;
+    g.progress_every = 10;
+    LevelRules rules;
+    rules.goal_played_s = 400;
+    const LevelResult r = play_level(g, rules);
+    CHECK(r.end == LevelEnd::stuck);
+    CHECK(r.stuck == 3);
+    CHECK(r.played_s > 1200 && r.played_s < 1400);
+    CHECK(r.why.find("deaths at goal 0") != std::string::npos);
+  }
+  {
+    Scripted g;  // slow, but always something new
+    g.leaves_at = 1700;
+    g.progress_every = 200;
+    LevelRules rules;
+    rules.goal_played_s = 210;
+    CHECK(play_level(g, rules).end == LevelEnd::left);
+  }
+  {
     Scripted g;
     g.dies_at = 35;
     g.refuses = true;
