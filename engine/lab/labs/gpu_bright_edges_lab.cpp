@@ -206,8 +206,9 @@ Truth truth_of(ge::gpu::Device& d, Scene& full, const LampBlock& look, const Sho
   for (int k = 0; k < kSide * kSide; ++k) {
     Shot one = at;
     one.jitter = false;
-    one.x += (k % kSide + 0.5) / kSide - 0.5;
-    one.y += (k / kSide + 0.5) / kSide - 0.5;
+    const int column = k % kSide, row = k / kSide;
+    one.x += (column + 0.5) / kSide - 0.5;
+    one.y += (row + 0.5) / kSide - 0.5;
     const gl::Picture p = draw(d, full, look, one, static_cast<uint64_t>(k), true);
     for (size_t i = 0; i < n; ++i) {
       for (size_t c = 0; c < 3; ++c) t.level[i * 3 + c] += linear_of(p.rgba[i * 4 + c]);
