@@ -9,6 +9,7 @@
 // ge:keywords choose_weapon weapon-choice beam launcher lightning range blast_ok rlback impulse
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_fighter_weapon_test.cpp
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -34,6 +35,16 @@ constexpr float kBeamTaken = 520, kBeamHeld = 620;
 // What it is worth there: over the launcher's best (`weapon_score`).
 constexpr double kBeamWorth = 92;
 
+// Where a swap takes time (`BotWeapon::raise_s`) the gun in hand is kept until another is the
+// better one this much nearer and this much farther as well: a guard stepping to and fro across the
+// range where two guns change places had him swap each time and hardly fire (bunk1: 208 swaps in
+// nine minutes of fighting, half of them undone within 2.5 s).
+constexpr float kKeptBand = 1.3f;
+// And the swap is asked for once its last shot's reload is nearly over, s: it begins no sooner, and
+// cannot be called back (a guard walked in from 340 units to 220 meanwhile, and the scatter gun was
+// put away as he came into its range).
+constexpr double kSwapAhead_s = 0.25;
+
 // `w` a beam (one that lands as it is fired) and the foe within its reach.
 bool beam_range(const Fighter& f, const Stats& st, const BotWeapon& w, float range) {
   return w.bit == f.arsenal->beam && w.shot_speed <= 0 &&
@@ -48,6 +59,9 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
   // stands by (e4m8's pit: the axe kept up for a zombie, ten minutes at the button with 3 nails).
   const bool for_button = f.bot.foes_wait;
   if (for_button) range = 400;
+  const BotWeapon* hand = weapon_row(*f.arsenal, st.weapon);
+  const bool slow_hand = hand != nullptr && hand->raise_s > 0;
+  if (slow_hand && !now && blast_ok && loaded(st, *hand) && f.ready_at - t > kSwapAhead_s) return;
   const auto score = [&](int32_t i) {
     const BotWeapon& w = f.arsenal->weapons[static_cast<size_t>(i)];
     if (!blast_ok && w.blast) return -1.0;
@@ -58,7 +72,11 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
       return spends(f, st, w) ? 1.0 : -1.0;
     if (f.foe_undead && !for_button && spends(f, st, w)) return undead_score(w);
     if (!f.range_fall && beam_range(f, st, w, range) && spends(f, st, w)) return kBeamWorth;
-    return spends(f, st, w) ? weapon_score(w, range, f.range_fall) : -1.0;
+    if (!spends(f, st, w)) return -1.0;
+    if (!slow_hand) return weapon_score(w, range, f.range_fall);
+    const double nearer = weapon_score(w, range / kKeptBand, f.range_fall);
+    const double farther = weapon_score(w, range * kKeptBand, f.range_fall);
+    return w.bit == st.weapon ? std::fmax(nearer, farther) : std::fmin(nearer, farther);
   };
   const std::span<const BotWeapon> weapons = f.arsenal->weapons;
   const auto name = [&](int32_t i) { return weapons[static_cast<size_t>(i)].name; };

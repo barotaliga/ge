@@ -1502,8 +1502,12 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   // Not with a wounded one still close, unless he is weak himself.
   const bool finishing =
       wounded >= 0 && w.prey >= 0 && fighter_parts::strength(stats_now) >= kWayFinishFit;
-  const int32_t tend =
-      arm >= 0 || takes_first || finishing || doomed ? -1 : way_tend(w, f, s, stats_now, t, reach);
+  // Nor while he goes to call the lift he waits for: bunk1's, up to a health box, was waited for by
+  // its unpressed button for fourteen seconds a box, one box after another.
+  const bool calls = w.calling >= 0 && w.step == w.calling;
+  const int32_t tend = arm >= 0 || takes_first || finishing || doomed || calls
+                           ? -1
+                           : way_tend(w, f, s, stats_now, t, reach);
   const int32_t was = f.objective;
   f.bearer = way_bears(w, w.prey) ? w.prey : -1;
   // Something to do is no idle time (`way_idle`).

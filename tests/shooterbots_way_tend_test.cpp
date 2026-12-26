@@ -106,3 +106,18 @@ TEST(an_item_he_falls_off_the_way_to_twice_is_left) {
   sb::way_tend_fall(w, -600, 60);
   CHECK(w.tend_falls[3] == 0);
 }
+
+TEST(a_walk_through_places_he_has_not_been_counts_for_more) {
+  sb::WayThrough w;
+  w.search.reset(4);
+  w.search.seed(0);
+  for (int32_t n = 1; n < 4; n++) w.search.reach(n, n, n - 1);
+  w.seen.assign(4, 1);
+  CHECK(sb::way_tend_walk(w, 3) == 3);  // all of it known: as long as it is
+  w.seen[2] = 0;
+  const double part = sb::way_tend_walk(w, 3);
+  CHECK(part > 3);
+  CHECK(sb::way_tend_walk(w, 1) == 1);  // what lies past the box does not matter
+  w.seen[3] = 0;
+  CHECK(sb::way_tend_walk(w, 3) > part);
+}

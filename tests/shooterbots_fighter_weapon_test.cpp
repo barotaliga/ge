@@ -80,3 +80,50 @@ TEST(a_beam_whose_bolts_fly_is_no_such_beam) {
   a.guns[1].shot_speed = 1000;
   CHECK(a.asked(kLauncher, 400) == 0);
 }
+
+namespace {
+
+// Two guns that change places at some range, a swap taking `raise_s`.
+struct Slow : Armed {
+  explicit Slow(double raise_s) {
+    guns[0].blast = false;
+    guns[0].shot_speed = 0;
+    guns[0].range = 1500;
+    guns[0].curve = sb::WeaponCurve::hitscan;
+    guns[1].range = 350;
+    guns[1].curve = sb::WeaponCurve::double_;
+    guns[0].raise_s = guns[1].raise_s = static_cast<float>(raise_s);
+    arsenal.launcher = arsenal.beam = 0;
+  }
+  // How far off the foe is when the first gun is asked for with the second in hand, and back.
+  int out() { return edge(kBeam, 7); }
+  int in() { return edge(kLauncher, 0); }
+
+ private:
+  int edge(int32_t held, int number) {
+    int range = 40;
+    while (range < 1500 && asked(held, static_cast<float>(range)) != number) range += 10;
+    return range;
+  }
+};
+
+}  // namespace
+
+TEST(a_gun_slow_to_swap_is_kept_across_the_range_where_two_change_places) {
+  Slow quick(0), slow(0.5);
+  CHECK(quick.out() > 40 && quick.out() < 1500);
+  CHECK(quick.out() - quick.in() <= 10);
+  CHECK_MSG(slow.out() >= quick.out() * 5 / 4, "the gun in hand is let go as soon as it is second");
+  CHECK_MSG(slow.in() <= quick.in() * 4 / 5, "the other gun is taken up as soon as it is first");
+}
+
+TEST(a_slow_swap_is_asked_for_when_the_reload_is_nearly_over) {
+  Slow a(0.5);
+  a.f.ready_at = 11;  // `asked` is at 10 s
+  CHECK(a.asked(kBeam, 1400) == 0);
+  a.f.ready_at = 10.1;
+  CHECK(a.asked(kBeam, 1400) == 7);
+  a.f.ready_at = 11;
+  a.st.ammo[1] = 0;  // nothing in it: at once
+  CHECK(a.asked(kBeam, 1400) == 7);
+}
