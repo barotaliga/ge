@@ -1,0 +1,17 @@
+# Lamps in the style of a war factory: cast angular housings, slab glass and square bars, worn paint.
+# The same ten things as ../lamps, by ../lamps/SPEC.md.
+# Built by `ge asset build lamps_foundry`.
+builder: build.py
+source: sculpt.py
+source: ../../kit/lamp_kit.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 4096

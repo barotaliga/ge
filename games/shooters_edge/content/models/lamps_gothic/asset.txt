@@ -1,0 +1,17 @@
+# Lamps in the style of a gothic arena: thorned iron and bronze round blown glass, and a fire basket.
+# The same ten things as ../lamps, by ../lamps/SPEC.md.
+# Built by `ge asset build lamps_gothic`.
+builder: build.py
+source: sculpt.py
+source: ../../kit/lamp_kit.py
+source: ../../kit/item_bake.py
+source: ../../kit/item_coat.py
+source: ../../kit/fittings.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 4096

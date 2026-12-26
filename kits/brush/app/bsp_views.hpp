@@ -27,7 +27,7 @@
 //
 // One set (`BspViews`) a level of water: the caller asks render/water_views.hpp which levels show
 // this frame, up to `kWaterViewSets` of them, and keeps a set for each. All their passes are
-// "bsp.views", timed as one; the models (the players, the items) are not in them.
+// "bsp.views", timed as one; the models are laid in after it (water_figures.hpp).
 //
 // ge:summary The map drawn again for its water: the planar mirror in a pool's plane, the view up
 // ge:keywords bsp water planar-mirror planar-reflection mirror view-up snell-window bsp-views

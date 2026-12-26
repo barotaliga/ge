@@ -14,6 +14,7 @@
 #include <string>
 #include <utility>
 
+#include "brush/fittings.hpp"
 #include "brush/srgb.hpp"
 
 namespace ge::brush {
@@ -182,6 +183,9 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
                          std::span<const TextureGlow> glows, const MaterialLights* lights,
                          const std::optional<bake::SkyDome>& dome) {
   LivingInput in;
+  if (const Map off = lights_off(map); !off.entities.empty())
+    in.off = map.family == Family::v46 ? map46_bake_lights(off, {}, nullptr).lights
+                                       : map_bake_lights(off);
   if (dome && shows_sky(map)) in.dome = dome;
   in.light.albedo = std::move(albedo);
   std::vector<bake::Light>& lamps = in.light.lights;

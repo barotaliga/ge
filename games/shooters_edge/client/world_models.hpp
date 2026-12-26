@@ -319,6 +319,8 @@ struct ModelLoad {
   // Our lamps for the map's unseen lights (r_lamps, hung_lamps.hpp); null: none. Kept past the
   // read.
   const ge::classic::OwnItems* lamps = nullptr;
+  // The game's own torch is read beside them for a map of the first family (kGameTorch).
+  bool game_torch = false;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
@@ -516,6 +518,7 @@ struct WorldModels {
   std::unordered_map<int, Lit> lit;        // by entity
   bool quiet_guns = false;                 // InPlace::guns, as last drawn
   uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
+  uint32_t game_torch = ModelKind::kNone;  // the game's own torch, hung in place of ours
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
@@ -591,6 +594,7 @@ struct ModelsRead {
   std::vector<std::string> player_frames;  // the game's figure's frames' names, in order
   Vweps vweps;
   uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
+  uint32_t game_torch = ModelKind::kNone;  // the game's own torch, hung in place of ours
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;
@@ -784,12 +788,14 @@ void own_figure(const Placed* self, int own, const ge::render::FrameView& view, 
 void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                    const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);
-// "glass.figures": the models and their blended sprites alone over a cleared picture (`targets`),
-// as a pane of glass mirrors them (world_draw_glass.cpp).
+// The models and their blended sprites alone over a cleared picture (`targets`), as a pane of glass
+// mirrors them (world_draw_glass.cpp) or a pool (world_extras_mirror.cpp): part `part` of `parts`
+// of the pass `name`. `shadows`: no pass before it this frame has made the models' own.
 void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const ge::render::FrameTargets& targets,
-                          const ge::render::FrameGroup& frame);
+                          const ge::render::FrameGroup& frame, std::string_view name, int part,
+                          int parts, bool shadows);
 void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);

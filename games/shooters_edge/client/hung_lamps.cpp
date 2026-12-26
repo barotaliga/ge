@@ -71,13 +71,38 @@ bool suits_lamps(const br::Map& map) {
   return tubes;
 }
 
-std::vector<br::LampFitting> hang_lamps(br::app::Scene& scene) {
+const char* lamp_set_for(int32_t version) {
+  return kLampSets[version == 38 ? 1 : version == 46 ? 2 : version == 47 ? 3 : 0];
+}
+
+LampMode lamp_mode(double r_lamps) {
+  return r_lamps < 0.5 ? LampMode::none : r_lamps < 1.5 ? LampMode::every : LampMode::likely;
+}
+
+std::vector<br::LampFitting> hang_lamps(br::app::Scene& scene, LampMode mode) {
   const bool torches = !suits_lamps(scene.map);
-  std::vector<br::LampFitting> lamps = br::fit_lamps(
-      &scene.map, br::app::atlas_glows(scene), torches ? br::Fitting::torch : br::Fitting::lamp);
-  if (lamps.empty()) return lamps;
-  // The scene's first lights are the map's light entities, in their order.
+  const std::vector<br::TextureGlow> glows = br::app::atlas_glows(scene);
+  const std::vector<br::LightEntity> before = br::light_entities(scene.map);
+  std::vector<br::LampFitting> lamps;
+  if (mode != LampMode::none)
+    lamps = br::fit_lamps(&scene.map, glows, torches ? br::Fitting::torch : br::Fitting::lamp,
+                          mode == LampMode::likely ? br::Hang::likely : br::Hang::every);
+  if (mode != LampMode::every) br::soften_unseen(&scene.map, glows);
+  // The scene's first lights are the map's light entities, in their order: those taken out of the
+  // map's go from there too.
   const std::vector<br::LightEntity> lights = br::light_entities(scene.map);
+  if (lights.size() < before.size() && before.size() <= scene.lights.size()) {
+    size_t to = 0, next = 0;
+    for (size_t i = 0; i < scene.lights.size(); ++i) {
+      if (i < before.size()) {
+        if (next >= lights.size() || lights[next].entity != before[i].entity) continue;
+        ++next;
+      }
+      scene.lights[to++] = scene.lights[i];
+    }
+    scene.lights.resize(to);
+  }
+  if (lamps.empty()) return lamps;
   for (size_t i = 0; i < lights.size() && i < scene.lights.size(); ++i) {
     if (!lights[i].fitted) continue;
     br::app::PointLight& l = scene.lights[i];
@@ -103,15 +128,22 @@ size_t lamp_kind_of(const br::LampFitting& f) {
   return f.torch ? 4u : (f.ceiling ? 0u : 2u) + (f.cold ? 1u : 0u);
 }
 
-Placed placed_lamp(const br::LampFitting& f, size_t index, uint32_t first, bool alias_pitch_up,
-                   bool far) {
+Placed placed_lamp(const br::LampFitting& f, size_t index, const LampModels& models,
+                   bool alias_pitch_up, bool far) {
   Placed p;
   p.entity = kHungLamp - int(index);
-  p.modelindex = int(first + lamp_kind_of(f) + (far ? kLampKinds : 0));
+  p.modelindex = int(models.first + lamp_kind_of(f) + (far ? kLampKinds : 0));
   p.hung = p.no_shadow = true;
   for (int k = 0; k < 3; ++k) p.hung_on[k] = float(f.normal[k]);
   p.origin = {float(f.pos[0] / br::kUnitM), float(f.pos[2] / br::kUnitM),
               float(f.pos[1] / br::kUnitM)};
+  if (f.torch && models.torch != ModelKind::kNone) {
+    p.modelindex = int(models.torch);
+    p.origin[0] += float(f.normal[0] * br::kFitOutM / br::kUnitM);
+    p.origin[1] += float(f.normal[2] * br::kFitOutM / br::kUnitM);
+    p.origin[2] += float(f.normal[1] * br::kFitOutM / br::kUnitM);
+    return p;
+  }
   // The model shines along its own up, and on a wall its back (-x) is up.
   if (f.ceiling) {
     p.angles = {180, 0, 0};
@@ -137,11 +169,11 @@ bool lamp_in_view(const ge::render::FrameView& view, double aspect, const double
 }
 
 std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampFitting> lamps,
-                                   uint32_t first, bool alias_pitch_up,
+                                   const LampModels& models, bool alias_pitch_up,
                                    const ge::render::FrameView& view, double aspect,
                                    std::span<const std::string> styles,
                                    std::span<const Placed> drawn, std::vector<Placed>& out) {
-  if (lamps.empty() || first == ModelKind::kNone) return drawn;
+  if (lamps.empty() || models.first == ModelKind::kNone) return drawn;
   const auto cluster = [&](const double at[3]) {
     const float p[3] = {float(at[0] / br::kUnitM), float(at[2] / br::kUnitM),
                         float(at[1] / br::kUnitM)};
@@ -168,8 +200,9 @@ std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampF
   out.assign(drawn.begin(), drawn.end());
   for (size_t i = 0; i < n; ++i) {
     const br::LampFitting& f = lamps[near[i].second];
-    out.push_back(placed_lamp(f, near[i].second, first, alias_pitch_up,
+    out.push_back(placed_lamp(f, near[i].second, models, alias_pitch_up,
                               near[i].first > kLampFarM * kLampFarM));
+    if (out.back().modelindex == int(models.torch)) continue;  // the fire on it is its light
     const bool known = f.style >= 0 && size_t(f.style) < styles.size();
     out.back().glow =
         kLampGlow *

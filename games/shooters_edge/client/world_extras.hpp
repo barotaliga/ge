@@ -185,18 +185,25 @@ inline constexpr double kUnderReach = 3;
 inline constexpr double kUnderClear = 0.35;
 // The shortest ripple a pool keeps, m (water/wake.hpp's Wakes::shortest): a few centimetres.
 inline constexpr double kRippleShortestM = 0.04;
+// After prepare_extras: whether a water on the screen mirrors the sky. `overhead`: only one with
+// sky straight over some of it, which shows it with no sky in view.
+bool mirrors_sky(const WorldExtras& x, bool overhead);
 // Nothing see-through or liquid is on the screen: no face of `over` (null: none), no water.
 bool nothing_between(const WorldExtras& x, const ge::brush::app::BspDraw* over);
-// After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
-// (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
-// see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face
-// is seen through it, never drawn over it. True: nothing see-through or liquid is on the screen,
-// and the flames are left for the pass the smoke and the sparks share (`draw_extras_flames`).
+// After prepare_extras: whether a pool the eye is over mirrors the room this frame, the models in
+// it (encode_extras) and the player's own figure too.
+bool mirrors_figures(const WorldExtras& x);
+// After the world's veil: the water's views of the map and `models` in them, the flames, `over`'s
+// see-through faces (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the
+// liquids. The see-through faces after the flames, as the engine's water is: a flame behind a
+// teleporter's face is seen through it, never drawn over it. True: nothing see-through or liquid is
+// on the screen, and the flames are left for the pass the smoke and the sparks share
+// (`draw_extras_flames`).
 [[nodiscard]] bool encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                                  ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                                  const ge::render::FrameTargets& targets,
                                  const ge::render::FrameGroup& frame,
-                                 const ge::brush::app::BspDraw* over);
+                                 const ge::brush::app::BspDraw* over, const WorldModels& models);
 void draw_extras_flames(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                         ge::render::OverPass& over, const wgpu::BindGroup& frame);
 
