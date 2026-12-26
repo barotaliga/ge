@@ -109,6 +109,10 @@ bool call_beside(Pilot& p, const PilotSense& s, Want& w);
 // Keeps what the platform `ent` (-1: none) does while he waits for it: the way it moves, how long
 // it has stood.
 void watch_platform(Pilot& p, const PilotSense& s, int32_t ent, float dt);
+// A GATE THAT RESTS OPEN and slams shut on whoever comes near (e4m2's, a trigger either side of
+// it): seen away from its rest on link `l` from `a` to `b`, kept in `thwarted_s`, and a jump missed
+// under it is no miss (`missed_jump`). Two of them cut the only way through and he turned back.
+void watch_gate(Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 
 // The keys while he waits for mover `ent` at node `a`: in the water he keeps to the surface (he
 // sank to the bottom under e4m4's raft), and on a platform under way he walks along its top to
@@ -147,6 +151,10 @@ bool on_mover_top(const Pilot& p, const PilotSense& s, int32_t ent);
 bool drops_to_platform(const Pilot& p, const NavLink& l);
 // Whether the player stands on ridden mover `ent`'s top, inside its box: aboard it.
 bool aboard(const Pilot& p, const PilotSense& s, int32_t ent);
+// Whether the link from `a` to `b` takes a campaign's bot off the platform he stands on: nothing
+// further on is braked for then, as it carries him off meanwhile (e3m6's two rafts, seven minutes
+// ridden on the one for want of the other).
+bool leaves_platform(const Pilot& p, const PilotSense& s, int32_t a, int32_t b);
 // Two moving platforms on one track (e2m4's two on the ring over its pit): where the one his route
 // boards next is not there and the other is, he takes that one, the route put on it (whichever
 // comes first, as a person does; he let each pass while he waited for the other, for minutes).
@@ -187,6 +195,10 @@ std::optional<bool> passing_in_step(const Pilot& p, const PilotSense& s, const N
 // it stood there, it was gone again before he was over it). Nothing for any other link or mover.
 std::optional<bool> stepping_in_step(const Pilot& p, const PilotSense& s, const NavLink& l,
                                      int32_t a, int32_t b);
+// How many `wait_s` a ridden mover that stands still is waited for before it is barred: a lift
+// called only from its top, raised, one, and none in a campaign, where nobody is up there to call
+// it (e3m2's: his way from the pit turned from node to node, each a wait begun anew).
+float still_waits(const Pilot& p, const NavMover* rest);
 // Whether a platform waits at none of its stops.
 bool never_waits(const NavMover& m);
 // Carried by one platform past another that stands at its stop, within a hop of its nearest edge: a
@@ -264,6 +276,11 @@ bool sinks(const NavGraph& g, int32_t m);
 // near it he stands still, units.
 float ride_middle(const Pilot& p, const PilotSense& s, int32_t mover, bool lift, Vec3f top,
                   Vec3f& spot);
+
+// Waiting for floor `m`, one that sinks, raised and still, with the field that calls it down near
+// (`NavMover::call_lo`): the keys into that field, off the floor's own top too (e4m4's gate, which
+// he stood on and before for half a minute at a time). A campaign's bot only.
+bool to_call_field(const Pilot& p, const PilotSense& s, int32_t m, Want& w);
 
 // Waiting at the foot of a raised lift (`m`) with another player under it: he stands in that one's
 // way out, and the lift turns back up off him each time it comes down. The keys step him back from

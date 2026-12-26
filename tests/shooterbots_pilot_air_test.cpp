@@ -182,6 +182,32 @@ TEST(a_jump_over_a_pit_is_steered_to_come_down_on_its_target_where_the_air_lets_
   CHECK(!sb::pilot_parts::fly_home(q2, p, s, home, w));
 }
 
+// Where only a climb back is at stake, a floor a little under the ledge holds him too (e2m5's
+// second jump round its hall, braked at its start for a floor 32 lower and dropped into the hall);
+// over lava it does not.
+TEST(a_landing_on_a_floor_a_little_lower_is_braked_for_over_lava_alone) {
+  sh::ModelData data = sh::build_brush_model({box({-512, -512, -320}, {1024, 512, -256}),
+                                              box({160, -64, -256}, {240, 64, 0}),
+                                              box({240, -64, -256}, {900, 64, -40})});
+  sh::BrushModel model = data.model();
+  sh::MoveWorld world;
+  sh::client_world(model, nullptr, 0, nullptr, 0, world);
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  sb::Pilot p;
+  sb::pilot_init(p, g, sb::PilotSettings{}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  const sh::MoveSettings quake;
+  sb::PilotSense s;
+  s.world = &world;
+  s.origin = {0, 0, 60};
+  s.velocity = {480, 0, 200};
+  sb::pilot_parts::Want w;
+  p.drop_jump = true;
+  CHECK(!sb::pilot_parts::fly_back(quake, p, s, {200, 0, 24}, 13, w));
+  p.harm_far = true;
+  CHECK(sb::pilot_parts::fly_back(quake, p, s, {200, 0, 24}, 13, w));
+}
+
 // Quake's air adds no speed and takes it off: a jump too long for the ledge is braked, one that
 // comes down on it, or against the wall behind it, is left alone.
 TEST(a_jump_that_would_land_past_its_ledge_in_quakes_air_is_braked) {

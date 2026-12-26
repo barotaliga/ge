@@ -26,6 +26,10 @@ double way_tend_worth(const ItemSpot& it, const Stats& now);
 int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats& now, double t,
                  const std::function<bool(int32_t)>& reach);
 
+// He sets out for the item `ent` once more: false when he has done so too often without ever coming
+// to it (e4m8's box behind monsters: to it and back for two minutes, each sight of them a turn).
+bool way_tend_start(WayThrough& w, int ent);
+
 // His speed upward at a plan: falling hard with an item gone to a moment ago, he fell off the way
 // there. Counted once a fall, and the item left for good at the second.
 void way_tend_fall(WayThrough& w, float up_speed, double t);

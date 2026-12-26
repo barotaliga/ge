@@ -579,6 +579,15 @@ TEST(on_a_slab_sunk_under_him_the_way_starts_at_the_floor_beside_it) {
   CHECK(sb::pilot_parts::off_ledge(g, 1, {0, 0, 24}, shut) == -1);
 }
 
+TEST(in_a_pit_a_step_deep_with_no_node_the_way_starts_on_the_floor_beside_it) {
+  // e1m4's, under its train: floored in the nav by the train's top, he stood on its bed for good.
+  const sb::NavGraph g = graph({{0, 0, 64}, {48, 0, 34}}, {});
+  const auto open = [](sh::Vec3f, sh::Vec3f) { return true; };
+  CHECK(sb::pilot_parts::off_ledge(g, 0, {0, 0, 24}, open) == -1);
+  CHECK(sb::pilot_parts::off_ledge(g, 0, {0, 0, 24}, open, 18, 18) == 1);
+  CHECK(sb::pilot_parts::off_ledge(g, 0, {0, 0, 10}, open, 18, 18) == -1);  // too deep to step out
+}
+
 TEST(a_wheel_that_turns_under_a_floor_hurts_nobody_on_it) {
   // hangar2's fan under the grate at the bottom of its shaft: 12 units below the feet.
   Bench b;

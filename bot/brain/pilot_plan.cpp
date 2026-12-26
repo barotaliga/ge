@@ -110,10 +110,10 @@ constexpr float kRetargetSlack_s = 0.25f;
 bool way_open(const NavGraph& g, std::span<const int32_t> nodes, std::span<const int32_t> barred,
               std::span<const NavExtraLink> cut, std::span<const NavExtraLink> shut,
               const NavJumper& j) {
-  const auto bars = [&](int32_t m) {
+  const auto bars = [&](int32_t m, const NavLink& l) {
     if (m < 0) return false;
     for (const int32_t b : barred)
-      if (b == m) return true;
+      if (b == m) return !nav_under_raised(g, l, m);
     return false;
   };
   const auto in = [](std::span<const NavExtraLink> list, int32_t a, int32_t b) {
@@ -123,7 +123,7 @@ bool way_open(const NavGraph& g, std::span<const int32_t> nodes, std::span<const
   };
   for (size_t i = 0; i + 1 < nodes.size(); i++) {
     const NavLink* l = link_of(g, nodes[i], nodes[i + 1]);
-    if (l == nullptr || bars(l->mover) || bars(g.nodes[static_cast<size_t>(l->to)].mover))
+    if (l == nullptr || bars(l->mover, *l) || bars(g.nodes[static_cast<size_t>(l->to)].mover, *l))
       return false;
     if ((l->mover >= 0 || l->gap || j.cuts_all) && in(cut, nodes[i], nodes[i + 1])) return false;
     if (in(shut, nodes[i], nodes[i + 1])) return false;

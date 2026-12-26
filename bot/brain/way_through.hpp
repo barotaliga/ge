@@ -465,6 +465,7 @@ struct WayThrough {
   int tend_last = -1;
   double tend_last_at = 0;
   std::vector<uint8_t> tend_falls;
+  std::vector<uint8_t> tend_starts;  // how often he has set out for each
   double arm_tick = 0;
   std::vector<double> arm_spent;
   std::vector<uint8_t> arm_left;

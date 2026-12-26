@@ -43,6 +43,7 @@ constexpr float kStillJump = 20;  // a standing jump up into an updraft: slower 
 constexpr float kAcross =
     100;  // a standing jump: carried across its line faster is a slide, units/s
 constexpr float kStillAt = 12;      // and this near its foot, units
+constexpr float kPastKerb = 64;     // the drop behind a landing is looked for this far past it
 constexpr float kLongRun = 72;      // the longest run-up taken over a drop, units,
 constexpr float kLongUnder = 96;    // the drop it is taken over, at the least: a way back round,
 constexpr float kRunStep = 8;       // the floor behind it felt for this far at a time,
@@ -235,6 +236,11 @@ void missed_jump(Pilot& p, NavExtraLink j) {
   // (off the landing node, by the tube's top) is no fault of the jump. Cut, it shut off e3m5's
   // upper floors from below for the rest of the map.
   if (const NavLink* l = link_of(*p.g, j.from, j.to); l != nullptr && l->updraft) return;
+  // Nor one something kept him from a moment ago: a gate that slammed on him (`watch_gate`), which
+  // the next try finds open, or a monster where it comes down (`landing_held`; e4m8's lift, its
+  // top's only way off cut so again and again for four minutes).
+  constexpr double kThwarted_s = 3;
+  if (p.set.lip_walk > 0 && p.clock_s - p.thwarted_s < kThwarted_s) return;
   int times = 0;
   for (const NavExtraLink& e : p.short_jumps) times += e.from == j.from && e.to == j.to ? 1 : 0;
   if (p.short_jumps.size() < 256) p.short_jumps.push_back(j);
@@ -406,6 +412,7 @@ const char* landing_held(Pilot& p, const PilotSense& s, Vec3f T, float dt, bool&
   // run-up as well: one begun is broken off, never run on over the edge.
   if ((p.harm_far || p.deep_jump) && p.land_held_s < kHeld_s && landing_taken(s, T)) {
     p.land_held_s += dt;
+    p.thwarted_s = p.clock_s;  // lined up again after it: no miss of his
     now = false;
     w.jump = false;
     // Waited for standing, the view and the trigger the fight's; lined up again after it.
@@ -770,8 +777,11 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // he takes the floor there is behind it (e2m5's crate: 11 units short of the far ledge each
     // time, and the hall round again).
     p.long_run = 0;
-    if (plain && p.set.lip_walk > 0 && s.world != nullptr &&
-        (p.harm_far || over_drop(*s.world, S, T, kLongUnder)))
+    const bool over = s.world != nullptr && over_drop(*s.world, S, T, kLongUnder);
+    // Or up onto a kerb with the drop behind it (e2m5's round its hall: flown over seven times).
+    p.drop_jump = p.set.lip_walk > 0 && s.world != nullptr &&
+                  (over || over_drop(*s.world, T, T + dir * (2 * kPastKerb), kLongUnder));
+    if (plain && p.set.lip_walk > 0 && s.world != nullptr && (p.harm_far || over))
       for (int i = 1; run_up + kRunStep * static_cast<float>(i) <= kLongRun; i++) {
         const float r = run_up + kRunStep * static_cast<float>(i);
         if (!room_to_run_up(*s.world, S, T, r)) break;

@@ -857,6 +857,10 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       mv.sinks = !from_on;  // (called from on it, it stands down there)
       mv.top_called = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
                       called_from_top(spec, blocks, b, bm, way);
+      if (ModelBox field; mv.sinks && map_nav_parts::call_field(spec, blocks, b, field)) {
+        mv.call_lo = field.mins;
+        mv.call_hi = field.maxs;
+      }
       mv.held_down = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
                      map_nav_parts::held_down(spec, blocks, b, bm, way);
     }

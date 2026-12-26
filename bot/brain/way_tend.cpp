@@ -25,6 +25,7 @@ constexpr double kMega_s = 15, kArmour_s = 10, kGun_s = 12, kAmmo_s = 5;
 constexpr double kFallNoted_s = 3;  // a fall is his way's this long after he was last on it
 constexpr float kFalling = 350;     // and at least this fast, units/s: 80 units down
 constexpr int kFallsLeft = 2;       // an item fallen on the way to this often is left
+constexpr int kStartsLeft = 8;      // and one he has set out for this often and never come to
 constexpr double kKept = 1.5;       // the one he is on its way to: worth this much more
 
 double health_worth(const ItemSpot& it, const Stats& now) {
@@ -55,6 +56,11 @@ void way_tend_fall(WayThrough& w, float up_speed, double t) {
   if (++w.tend_falls[e] < kFallsLeft) return;
   w.arm_left[e] = 1;
   w.stats.given_up++;
+}
+
+bool way_tend_start(WayThrough& w, int ent) {
+  const auto e = static_cast<size_t>(ent);
+  return e >= w.tend_starts.size() || ++w.tend_starts[e] <= kStartsLeft;
 }
 
 double way_tend_worth(const ItemSpot& it, const Stats& now) {
@@ -98,8 +104,10 @@ int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats&
   }
   if (best == nullptr) return -1;
   if (const auto e = static_cast<size_t>(best->ent); e < w.arm_spent.size()) {
+    // A fight that breaks off his walk each time stops its clock, so the starts are counted too.
     if (best->ent == was) w.arm_spent[e] += t - tick;
-    if (w.arm_spent[e] > kWayGiveUp_s + 2 * w.search.cost(best->node)) {
+    if (w.arm_spent[e] > kWayGiveUp_s + 2 * w.search.cost(best->node) ||
+        (best->ent != was && !way_tend_start(w, best->ent))) {
       w.arm_left[e] = 1;
       w.stats.given_up++;
       return -1;

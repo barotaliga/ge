@@ -110,8 +110,11 @@ int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear
 // nearest him the one on the floor over a step up: the nearest floor below he drops to straight
 // off it, or the pilot walks at the wall under the one above (bunk1's shaft, half a minute and more
 // each time he missed its lift). -1: no such ledge, or no such floor. `over`: the way out looked
-// at this far above him, units.
-int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, float over = 0);
+// at this far above him, units. `rise`: a floor up to this far over him is one too, stepped up onto
+// (e1m4's pit under its train, floored to the nav by the train's top: his way out is the rim, 16
+// over him).
+int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, float over = 0,
+                  float rise = 0);
 
 // A node standing in lava or slime itself.
 bool nav_harm_at(const NavGraph& g, int32_t node);

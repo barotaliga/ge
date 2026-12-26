@@ -76,6 +76,15 @@ TEST(a_gun_he_lacks_and_ammunition_he_is_short_of_are_worth_a_detour) {
   CHECK(m.worth(sb::ItemKind::nails) == 0);  // no gun fires them
 }
 
+TEST(an_item_he_sets_out_for_again_and_again_is_left) {
+  sb::WayThrough w;
+  w.tend_starts.assign(8, 0);
+  int starts = 0;
+  while (starts < 100 && sb::way_tend_start(w, 5)) starts++;
+  CHECK(starts >= 4 && starts <= 12);
+  CHECK(sb::way_tend_start(w, 3));  // another one's count is its own
+}
+
 TEST(an_item_he_falls_off_the_way_to_twice_is_left) {
   sb::WayThrough w;
   w.tend_falls.assign(8, 0);

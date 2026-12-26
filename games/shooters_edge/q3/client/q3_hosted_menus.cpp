@@ -227,7 +227,7 @@ bool update(void* menus, const ge::ui::MenuInput& in, double dt) {
   if (in.down) press(m, ge::gen3::kKeyyDown);
   if (in.left) press(m, ge::gen3::kKeyyLeft);
   if (in.right) press(m, ge::gen3::kKeyyRight);
-  for (int n = in.erase; n > 0; n--) press(m, ge::gen3::kKeyyBackspace);
+  if (in.erase) press(m, ge::gen3::kKeyyBackspace);
   if (in.del) press(m, ge::gen3::key_number("DEL"));
   for (const char c : in.typed)
     if (static_cast<unsigned char>(c) >= 32 && static_cast<unsigned char>(c) < 127)

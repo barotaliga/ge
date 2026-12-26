@@ -207,6 +207,28 @@ bool called_from_top(const ge::shooter::MapSpec& spec, const std::vector<EntityB
   return callers > 0;
 }
 
+bool call_field(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
+                const EntityBlock& b, ModelBox& out) {
+  constexpr int kNoTouch = 7;  // the flags of one shot at, or that monsters alone or nobody wakes
+  const char* name = block_value(b, "targetname");
+  for (const EntityBlock& t : blocks) {
+    const char* tg = block_value(t, "target");
+    const char* cn = block_value(t, "classname");
+    const char* tm = block_value(t, "model");
+    const char* flags = block_value(t, "spawnflags");
+    if (name == nullptr || tg == nullptr || std::strcmp(tg, name) != 0 || cn == nullptr ||
+        std::strcmp(cn, "trigger_multiple") != 0 || block_value(t, "targetname") ||
+        block_value(t, "health") || (flags != nullptr && (std::atoi(flags) & kNoTouch) != 0) ||
+        tm == nullptr || tm[0] != '*')
+      continue;
+    const int tk = std::atoi(tm + 1);
+    if (tk <= 0 || static_cast<size_t>(tk) >= model_count(spec)) continue;
+    out = model_box(spec, tk);
+    return true;
+  }
+  return false;
+}
+
 bool held_down(const ge::shooter::MapSpec& spec, const std::vector<EntityBlock>& blocks,
                const EntityBlock& b, const ModelBox& bm, float way) {
   constexpr float kRim = 32;  // a field this far in from the car's sides still touches all on it

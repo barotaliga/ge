@@ -49,7 +49,7 @@ void type_in_row(const ge::input::Queue& queue, const ge::input::InputState& hel
     if (e.type != ge::input::EventType::key || e.v[0] == 0) continue;
     if (e.code == key::backspace) {
       if (mi.typed.empty())
-        ++mi.erase;
+        mi.erase = true;
       else  // a letter typed in this same frame, taken off again
         drop_last(mi.typed);
     }
