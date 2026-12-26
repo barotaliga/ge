@@ -22,7 +22,7 @@ items = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(items)
 
 WEAPONS = ("pistol", "machine_gun", "minigun", "plasma_rifle", "railgun", "room_clearer", "hand_grenade",
-           "power_saw")
+           "power_saw", "grapple")
 
 
 def start(s, large):

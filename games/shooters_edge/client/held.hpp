@@ -33,6 +33,7 @@
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/held_cloak.hpp"
+#include "shooters_edge/client/held_hook.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
 #include "shooters_edge/client/present.hpp"
@@ -106,6 +107,7 @@ struct HeldState {
   // (r_viewmodel_lastfired: shown while the player idles; -1 none).
   bool recording = false;
   int last_fired = -1, last_fired_player = -1;
+  HeldHook hook;    // our grapple, while his hook is out (held_hook.hpp)
   HeldCloak cloak;  // glass while the player is unseen (held_cloak.hpp)
 };
 
@@ -131,6 +133,11 @@ int start_drawn(const ge::viewmodel::HeldModel& m, StartHand& s, int weapon, int
 // The developer's look (`gun_next`, `gun_prev`): the frame asked shown still, held to the model's.
 void gun_look(const view::ViewSettings& s, std::span<const ge::viewmodel::HeldModel> models,
               view::HandFrame& f);
+
+// Our grapple in `in`'s hand while his hook is out (held_hook.hpp); `shot`: the game's weapon fired
+// this frame, which puts it back in the picture. Every hand asks it once `in` has the game's
+// weapon.
+void hold_hook(HeldState& s, bool shot, double t, view::HandInput& in);
 
 // The hand after the wall frame of `dt` s at time `t` s, frame_view having brought `v` up to date.
 // `models` is load_weapon_models's set (none: the hand still switches and kicks, with no flash).

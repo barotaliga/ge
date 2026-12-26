@@ -249,6 +249,15 @@ TEST(the_settings_need_quake_iis_capture_the_flag) {
   games[0].basedir = (root / "quake2").string();
   std::string why;
   CHECK(cl::flag_install(s, games, why).empty() && !why.empty());
+  // Our own grapple needs none of its files; its techs do.
+  why.clear();
+  s.items = "se";
+  CHECK(cl::flag_install(s, games, why).empty() && !why.empty());
+  why.clear();
+  s.techs.clear();
+  CHECK(cl::flag_install(s, games, why).empty() && why.empty());
+  s.items.clear();
+  s.techs = "q2";
   put(root / "quake2/ctf/ctf/tech1.wav");
   why.clear();
   cl::RemixState state;
@@ -265,5 +274,16 @@ TEST(the_settings_need_quake_iis_capture_the_flag) {
   CHECK(r.grapple == "q2" && r.techs == "q2");
   s.techs.clear();
   CHECK(cl::remix_dress(r, s, "q1") && r.grapple == "q2" && r.techs.empty());
+  r.state.flag_basedir.clear();
+  cl::remix_dress(r, s, "q1");
+  CHECK(r.grapple.empty());
+  s.items = "se";
+  // In every game whose rules throw it.
+  for (const char* played : {"q1", "q2", "q3", "rtcw"}) {
+    cl::remix_dress(r, s, played);
+    CHECK_MSG(r.grapple == "q2", std::string(played));
+  }
+  cl::remix_dress(r, s, "doom");
+  CHECK(r.grapple.empty());
   fs::remove_all(root);
 }

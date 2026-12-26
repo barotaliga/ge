@@ -375,7 +375,8 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   }
   hand.wanted = in.weapon;
   const Weapon before = hand.held;
-  if (in.fired && !in.dead && (hand.held != hand.wanted || hand.place.lowered > 0)) {
+  const bool throws = in.hook_out && hand.held != hand.wanted;  // the grapple, thrown from any hand
+  if (!in.dead && (throws || (in.fired && (hand.held != hand.wanted || hand.place.lowered > 0)))) {
     // The simulation fires the new weapon at once: the old one is gone, and the new one is rushed
     // up from low in the picture (or from where it is, already on its way up), firing as it comes.
     if (hand.held != hand.wanted && s.switch_s > 0)
@@ -393,6 +394,8 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     hand.settle_t = -1;
     hand.spent = false;
     hand.reload_t = -1;
+    hand.hook_out = in.hook_out;
+    hand.hook_t = in.hook_out ? kHookThrownS : -1;
   }
 
   const bool at_eye = !hand.is_ours(hand.held);
@@ -473,7 +476,9 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     f.frame_a = f.frame_b = m.rest;  // at rest unless a shot's frames say otherwise
     const int clip = vm::find_held_clip(m, "fire");
     const vm::HeldClip* c = clip >= 0 ? &m.clips[static_cast<size_t>(clip)] : nullptr;
-    if (c != nullptr && c->frame_a_shot && c->count > 0) {
+    if (vm::find_held_clip(m, kCatchClip) >= 0) {
+      step_hook(hand, m, in, dt, f);
+    } else if (c != nullptr && c->frame_a_shot && c->count > 0) {
       if (in.fired) {
         // Drawn from the frame the last shot turned to, or from where it settles back to rest
         // (the rest frame itself once settled).
@@ -562,6 +567,26 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
 
   aim_hand(hand, s, models, view, f);
   return f;
+}
+
+void step_hook(Hand& hand, const vm::HeldModel& m, const HandInput& in, double dt, HandFrame& f) {
+  const int thrown = vm::find_held_clip(m, "fire"), caught = vm::find_held_clip(m, kCatchClip);
+  if (thrown < 0 || caught < 0) return;
+  if (in.hook_out != hand.hook_out) {
+    hand.hook_out = in.hook_out;
+    hand.hook_t = 0;
+  }
+  if (hand.hook_t < 0) return;
+  run_frames(m, hand.hook_out ? thrown : caught, hand.hook_t, f.frame_a, f.frame_b, f.frame_t);
+  if (!hand.hook_out) {
+    hand.hook_t += dt;
+    if (hand.hook_t > run_s(m, caught)) hand.hook_t = -1;
+  } else if (hand.hook_t < kHookThrownS) {
+    hand.hook_t += dt;
+  } else if (const double step = run_s(m, thrown) - kHookThrownS; step > 0) {
+    const double at = hand.hook_t - kHookThrownS + dt * in.hook_runs;
+    hand.hook_t = kHookThrownS + at - step * std::floor(at / step);
+  }
 }
 
 void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFrame& f) {

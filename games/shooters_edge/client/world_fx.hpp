@@ -342,11 +342,14 @@ struct FxState {
   struct GunEnd {
     bool drawn = false;
     ge::shooter::Vec3f at;
+    bool by_hand = false;  // told this frame by the window's own hand (hand_fx)
   };
   GunEnd gun_end;
   // The eye `own_shots.muzzle` and `gun_end` were drawn with, a frame ago: they move and turn with
   // the eye from there, so a beam or a cable stays on the gun however fast he flies.
-  ge::camera::Pose muzzle_eye;
+  // `muzzle_eye_was`: the eye before it, which a game that draws his weapon itself told its end
+  // for.
+  ge::camera::Pose muzzle_eye, muzzle_eye_was;
   bool muzzle_eye_known = false;
   // The map's place points (`loc_draw` stands a marker at each within reach of where the player
   // is, place_names.hpp); null: none. Set by the caller.
@@ -492,6 +495,11 @@ struct FxState {
   // its first effect and dropped with the map's effects; a moved state takes it along.
   std::unique_ptr<void, GameFxFree> game_fx;
   std::vector<HookCable> hook_cables;  // the grapples' cables up (hook_cable.hpp)
+  // The hooks in the world on the last step, and the player whose view it is (0 none) and where he
+  // is drawn: what the grapple in his hand goes by (held_hook.hpp).
+  std::vector<HookSeen> hooks;
+  int hook_me = 0;
+  sh::Vec3f hook_me_at{};
   // Quake II's bubbles as the engine's bubble sprites (r_bubbles): each from its trail, born at.
   struct OwnBubble {
     effects::RisingBubble b;
@@ -902,10 +910,12 @@ struct FxScene {
   // The effects the loop's hooks ask (its hits, blasts, trails, lights): the running game's, or
   // Quake II's while another game's rules fire its weapons whole (`q2_arms`).
   const FxModule* arms_fx = &no_fx();
-  int effect_models = 0;       // where the effects' own models start (EffectModel)
-  int beam_model = -1;         // the model list's `progs/beam.mdl` (the grappling beam's), -1 none
-  std::vector<Placed> models;  // every entity to draw (not the local player)
-  float q2_blend[4] = {};      // Quake II's tint over the view, the rules' own
+  int effect_models = 0;  // where the effects' own models start (EffectModel)
+  int beam_model = -1;    // the model list's `progs/beam.mdl` (the grappling beam's), -1 none
+  int hook_model = -1;    // and the grapple's hook's (q2_hook.hpp), -1 none
+  std::span<const HookSeen> hooks;  // the hooks in the world where the game tells whose they are
+  std::vector<Placed> models;       // every entity to draw (not the local player)
+  float q2_blend[4] = {};           // Quake II's tint over the view, the rules' own
   // The same without the damage flash and the flash alone, where the rules keep it apart (our
   // server's, an extended recording's); all 0 where they do not, the flash in `q2_blend`.
   float q2_apart[4] = {}, q2_damage[4] = {};

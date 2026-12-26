@@ -15,6 +15,7 @@ Every sound and model in this directory, the pack it came from, its author and i
 | `models/arms/arms.glb` | `models/arms/build.py` |
 | `models/view/automatic_rifle/automatic_rifle.glb` | `models/view/automatic_rifle/build.py` |
 | `models/view/flamethrower/flamethrower.glb` | `models/view/flamethrower/build.py` |
+| `models/view/grapple/grapple.glb` | `models/view/grapple/build.py` |
 | `models/view/heavy_pistol/heavy_pistol.glb` | `models/view/heavy_pistol/build.py` |
 | `models/view/iron_grenade/iron_grenade.glb` | `models/view/iron_grenade/build.py` |
 | `models/view/mine_launcher/mine_launcher.glb` | `models/view/mine_launcher/build.py` |
