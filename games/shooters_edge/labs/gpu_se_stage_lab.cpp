@@ -295,7 +295,8 @@ struct Seen {
   double seconds = 0;  // the recording's length, s
 };
 
-bool look_back(const Played& p, double staged, Seen& out, std::string& error) {
+bool look_back(const Played& p, const sl::StageHooks& hooks, double staged, Seen& out,
+               std::string& error) {
   cl::Demo d;
   if (!cl::open_demo(p.recording, d, error)) return false;
   d.named_effects = true;
@@ -314,6 +315,7 @@ bool look_back(const Played& p, double staged, Seen& out, std::string& error) {
     int64_t alight = 0;
     for (; told < fx.effects.size(); ++told)
       alight += fx.effects[told].name == "ge_burning" ? 1 : 0;
+    if (hooks.alight != nullptr) alight += hooks.alight(d.state);
     burns.emplace_back(d.state.time, alight);
   }
   out.seconds = d.state.time - first;
@@ -484,7 +486,7 @@ void smoke(gl::Lab& lab, const fs::path& scratch) {
     s.radius = 600;
     Played p;
     Seen seen;
-    if (!play(s, hooks, files, scratch, p, error) || !look_back(p, s.seconds, seen, error)) {
+    if (!play(s, hooks, files, scratch, p, error) || !look_back(p, hooks, s.seconds, seen, error)) {
       lab.fail(who + error, "Read the reason above. Skill: net.");
       return;
     }
@@ -518,7 +520,7 @@ void run(gl::Lab& lab) {
   Played p;
   Seen seen;
   if (!play(stage, *sl::stage_hooks(stage.game), files, scratch, p, error) ||
-      !look_back(p, stage.seconds, seen, error)) {
+      !look_back(p, *sl::stage_hooks(stage.game), stage.seconds, seen, error)) {
     lab.fail("se-stage: " + stage.map + ": " + error, "Read the reason above. Skill: net.");
     return;
   }

@@ -177,7 +177,9 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
       out.flames.push_back(fire);
     return !lit && t - f.t >= fx::kMonsterMuzzleS * 1.5;  // its fire's time over too
   });
-  // The enhanced blasts and puffs while they are seen, their main balls' light while it lasts.
+  // The enhanced blasts and puffs while they are seen, their main balls' light while it lasts. The
+  // player's setting is told to those in the air too, so a change shows on smoke already hanging.
+  for (ge::render::Blast& b : s.blasts) b.smoke_speed = s.on.smoke_speed;
   std::erase_if(s.blasts, [&](const ge::render::Blast& b) {
     return t - b.born_s > ge::render::blast_life(b) || t < b.born_s - 1;
   });

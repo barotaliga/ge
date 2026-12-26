@@ -340,6 +340,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   const ge::classic::Replacement* blast =
       ge::classic::replacement_of(kEffectModels[size_t(EffectModel::explosion)]);
   s.explosions = picture.ce.explosions && blast != nullptr && blast->effect == "explosion";
+  s.smoke_speed = picture.smoke_speed;
   s.trails = picture.ce.trails;
   s.beams = picture.ce.beams;
   s.hits = picture.ce.hits;

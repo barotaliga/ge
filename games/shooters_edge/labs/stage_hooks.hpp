@@ -29,6 +29,10 @@ namespace shooters_edge::net {
 struct Remote;
 }  // namespace shooters_edge::net
 
+namespace shooters_edge::client {
+struct DemoState;
+}  // namespace shooters_edge::client
+
 namespace shooters_edge::labs {
 
 // One thing near a spot that was used or broken.
@@ -62,6 +66,9 @@ struct StageHooks {
   // Asked of the camera's client as it joins: its recording keeps what only our own client draws
   // (null: the game's recordings keep everything).
   void (*keep_all)(shooters_edge::net::Remote& camera) = nullptr;
+  // How many bodies the camera's client sees burning in this frame, in a game that sends no
+  // `ge_burning` for it (null: it does).
+  int (*alight)(const shooters_edge::client::DemoState& seen) = nullptr;
   // A small level of our own written as an install under `root`, for a run with no paks: a hall
   // with a door or a button and, where the game has such a thing, something that breaks.
   // Its map's name; "" with the reason in `error`.
