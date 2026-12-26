@@ -28,6 +28,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
@@ -359,15 +360,17 @@ TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   // Nothing held: no bits.
   CHECK_MSG(sent() == 0, std::to_string(sent()));
   // A numbered button pressed and let go between two moves still reaches the next one.
-  shooters_edge::client::Q3HeldButtons& held = shooters_edge::client::q3_held_buttons();
-  held.pressed |= 1 << 7;
+  ge::console::Console keys;
+  for (const int n : {3, 7, 11})
+    ge::classic::add_gen3_button(keys, "b" + std::to_string(n), n, "A button");
+  keys.execute("+b7; -b7\n");
   s.run(0.05);
-  CHECK(held.pressed == 0);                        // taken by a move
+  CHECK(ge::classic::take_gen3_buttons() == 0);    // taken by a move
   CHECK_MSG(sent() == 0, std::to_string(sent()));  // and the moves after it have it no more
-  held.held = 1 << 3;                              // the gesture, held
+  keys.execute("+b3\n");                           // the gesture, held
   s.run(0.05);
   CHECK_MSG(sent() == (gc::kQ3ButtonGesture | gc::kQ3ButtonAny), std::to_string(sent()));
-  held.held = 0;
+  keys.execute("-b3\n");
   // Walking: the walk's bit, a key at half the run, and no "any key" for the walk alone.
   s.remote.walking = true;
   s.run(0.05);
@@ -379,10 +382,10 @@ TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   s.remote.walking = false;
   // The console up: the talk button, and no "any key" though a button is held.
   s.remote.keys_caught = true;
-  held.held = 1 << 11;
+  keys.execute("+b11\n");
   s.run(0.05);
   CHECK_MSG(sent() == ((1 << 11) | gc::kQ3ButtonTalk), std::to_string(sent()));
-  held.held = 0;
+  keys.execute("-b11\n");
   s.remote.keys_caught = false;
   remote_disconnect(s.remote);
   CHECK(!con.cvars().cheats_held());  // let go with the join

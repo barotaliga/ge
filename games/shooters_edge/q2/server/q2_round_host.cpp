@@ -8,6 +8,7 @@
 
 #include <string>
 
+#include "shooters_edge/q2/defs/q2_whole_aim.hpp"
 #include "shooters_edge/q2/server/q2_lent_arms.hpp"
 
 namespace shooters_edge::server::detail::q2_fight {
@@ -18,6 +19,8 @@ constexpr int32_t kLava = 8, kSlime = 16, kWater = 32;  // what a point holds (m
 constexpr int32_t kLiquids = kWater | kSlime | kLava;
 
 }  // namespace
+
+bool aims_true(const Q2Server& s) { return s.cvars.find("aimfix")->integer() != 0; }
 
 bool breaks(const Q2Server& s, int e) {
   return e >= 0 && monster_index(s, e) < 0 && s.entities[static_cast<size_t>(e)].health > 0;
@@ -44,7 +47,8 @@ gc::Q2Surface<sh::Vec3f> RoundWorld::surface(sh::Vec3f from, sh::Vec3f to) const
   return {kind, in.end, in.normal};
 }
 
-Axes RoundWorld::turned(sh::Vec3f from, sh::Vec3f to) {
+Axes RoundWorld::turned(sh::Vec3f from, sh::Vec3f to) const {
+  if (whole) return gc::q2_whole_axes(from, to);
   float yaw = 0, pitch = 0;
   sh::aim_angles(from, to, yaw, pitch);
   return axes_of(sh::angle_vectors({pitch, yaw, 0}));

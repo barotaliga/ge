@@ -20,6 +20,10 @@ namespace ge::shooterbots {
 
 namespace {
 
+// A map's box past this many cells (10000 units a side at 32) gets no swim grid: more of them than
+// its nav is worth waiting for (a match map of 36M took eight minutes), or sham bounds.
+constexpr size_t kMostCells = size_t{1} << 25;
+
 constexpr float kStepUp = 18;     // stepped up without a climb
 constexpr float kSinkPitch = 89;  // a swimmer's view pitched down to sink out of the water
 
@@ -195,6 +199,10 @@ void build_swim(const MoveWorld& world, const NavGraph& g, std::span<const uint8
   if (f.nx <= 0 || f.ny <= 0 || f.nz <= 0) return;
   const size_t n =
       static_cast<size_t>(f.nx) * static_cast<size_t>(f.ny) * static_cast<size_t>(f.nz);
+  if (n > kMostCells) {
+    f = SwimField{};
+    return;
+  }
   f.next.assign(n, -1);
   f.exit_node.assign(n, -1);
   f.steps.assign(n, 0);
@@ -302,9 +310,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
   const int32_t nz = static_cast<int32_t>(std::ceil((g.hi.z - g.lo.z) / cell)) + 1;
   if (nx <= 0 || ny <= 0 || nz <= 0 || g.swim_first >= 0) return out;
   const size_t n = static_cast<size_t>(nx) * static_cast<size_t>(ny) * static_cast<size_t>(nz);
-  // A box past 32M cells (10000 units a side at 32) is a map's sham bounds, not its water: no swim
-  // grid rather than one past memory.
-  if (n > (size_t{1} << 25)) return out;
+  if (n > kMostCells) return out;
   const auto index = [&](int32_t i, int32_t j, int32_t k) {
     return (static_cast<size_t>(k) * static_cast<size_t>(ny) + static_cast<size_t>(j)) *
                static_cast<size_t>(nx) +

@@ -356,6 +356,62 @@ TEST(a_climb_under_a_turning_leaf_waits_for_the_leaf) {
   CHECK(climbs("func_door_rotating", lids).size() == 1 && lids.empty());
 }
 
+// Walls that stand for good in a version 46 map, func_static and a wall only explosives
+// break, are walls to the nav; dynamite's objective stays a way on, and a named one is the way's.
+TEST(a_wall_for_good_is_told_from_a_way_that_opens) {
+  const auto wall = [](std::vector<std::pair<std::string, std::string>> pairs, bool v46) {
+    sb::EntityBlock b;
+    b.pairs = std::move(pairs);
+    return sb::map_nav_parts::plain_wall(b, v46);
+  };
+  CHECK(wall({{"classname", "func_wall"}}, false));
+  CHECK(!wall({{"classname", "func_wall"}, {"targetname", "t1"}}, false));
+  CHECK(wall({{"classname", "func_static"}}, true));
+  CHECK(!wall({{"classname", "func_static"}, {"targetname", "t1"}}, true));
+  CHECK(!wall({{"classname", "func_static"}}, false));
+  CHECK(wall({{"classname", "func_explosive"}, {"spawnflags", "32"}}, true));
+  CHECK(!wall({{"classname", "func_explosive"}, {"spawnflags", "96"}}, true));
+  CHECK(!wall({{"classname", "func_explosive"}}, true));
+  CHECK(!wall({{"classname", "func_explosive"}, {"spawnflags", "32"}}, false));
+}
+
+// A version 46 map's ladder is told by a surface flag on its side; the contents bit that means a
+// ladder in a version 38 one only lets light through there, so a grate with it is climbed by
+// nobody.
+TEST(a_version_46_ladder_is_told_by_its_side_and_not_by_its_contents) {
+  namespace lb = ge::test::loop;
+  lb::Bench bench;
+  bench.start({lb::box({-512, -512, -64}, {512, 512, 0}), lb::box({64, -512, 0}, {512, 512, 256})});
+  View view(bench.sv);
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {20, 0, 24};
+  g.nodes[1].origin = {96, 0, 280};
+  const auto climbs = [&](int32_t contents, int32_t side) {
+    ge::brush::BrushWorld world;
+    world.models.resize(1);
+    const auto add = [&](sh::Vec3f lo, sh::Vec3f hi, int32_t c, int32_t flags) {
+      const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
+      auto brush = ge::brush::box_brush(a, b, c, "world/wall" + std::to_string(flags));
+      for (auto& s : brush.sides) s.flags = flags;
+      world.models[0].push_back(brush);
+    };
+    add({-512, -512, -64}, {512, 512, 0}, 1, 0);
+    add({64, -512, 0}, {512, 512, 256}, 1, 0);
+    add({60, -32, 0}, {64, 32, 256}, contents, side);
+    std::vector<uint8_t> bytes;
+    std::string error;
+    CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error, ge::brush::Family::v46), error);
+    ge::brush::Map map;
+    CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+    std::vector<int32_t> doors;
+    std::vector<sb::MapNav::LidClimb> lids;
+    return sb::map_nav_parts::ladder_links(sb::BotView(view), g, map, {}, doors, lids).size();
+  };
+  CHECK(climbs(1, 0x8) == 1);
+  CHECK(climbs(1 | 0x20000000, 0) == 0);
+}
+
 // mine3's lift out: a floor, a rail along its west side and a post at a corner. He goes in by its
 // open side, not over the rail. A plain door that rises has no floor of its own: the way through
 // where it stands is the way through it once it is open, and stays.

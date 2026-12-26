@@ -72,3 +72,15 @@ TEST(the_programs_own_names_stand_and_the_freeze_holds_a_demo) {
   c.execute("cl_freezeDemo 1; cl_freezeDemo 0; logfile 2\n");
   CHECK(held == std::vector<std::string>({"1", "0"}) && log == 2);
 }
+
+TEST(a_numbered_button_is_in_the_moves_while_held_and_a_tap_reaches_one) {
+  con::Console c;
+  gc::add_gen3_buttons(c);
+  gc::add_gen3_button(c, "gesture", 3, "Your figure makes its gesture");
+  c.execute("+button1\n");
+  CHECK(gc::take_gen3_buttons() == 1 << 1 && gc::take_gen3_buttons() == 1 << 1);
+  c.execute("+button4; -button4; +gesture; -gesture\n");  // between two moves
+  CHECK(gc::take_gen3_buttons() == (1 << 1 | 1 << 3 | 1 << 4));
+  c.execute("-button1\n");
+  CHECK(gc::take_gen3_buttons() == 0);
+}

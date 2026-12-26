@@ -64,6 +64,9 @@ struct CoopGame {
 
 // True when the settings ask for a coop campaign (`sv_coop` 1).
 bool coop_asked(const ge::server::ServerConfig& c);
+// What a dedicated server says when its settings ask for coop the original's way (`coop 1` or
+// `deathmatch 0`) and not by `sv_coop`, so a match starts; "" when they do not.
+std::string coop_hint(const ge::server::ServerConfig& c);
 // The coop campaign on its first map: from the folder under `c.root` (its
 // single-player program and maps), or, when `program` is given, that program on the maps
 // `supply` hands out. Null with `error` (what, and the next action).

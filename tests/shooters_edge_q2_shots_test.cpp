@@ -12,6 +12,7 @@
 #include "check.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q2/defs/q2_shots.hpp"
+#include "shooters_edge/q2/defs/q2_whole_aim.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
@@ -26,6 +27,7 @@ constexpr Axes kAhead{{1, 0, 0}, {0, -1, 0}, {0, 0, 1}};
 
 // Looking along +x: bodies at `bodies`, a wall at `wall`, water from `water` on.
 struct World {
+  Axes looks = kAhead;  // what an aim comes back as, cut to whole degrees
   struct Met {
     float fraction = 1;
     int body = -1;  // -1: the wall
@@ -61,7 +63,7 @@ struct World {
     return {
         gc::Q2Liquid::water, from + (to - from) * ((water - from.x) / (to.x - from.x)), {-1, 0, 0}};
   }
-  static Axes turned(V, V) { return kAhead; }
+  Axes turned(V, V) const { return looks; }
   void splash(const gc::Q2Surface<V>& in) { splashes.push_back(in.at); }
   void bubbles(V, V) { bubbled++; }
   void strike(const Met& m, V) { struck.push_back(m); }
@@ -111,6 +113,33 @@ TEST(a_round_spreads_across_then_up_by_its_draws) {
   gc::q2_round(w, w.barrel(0), gc::kQ2ShotgunSpreadH, gc::kQ2ShotgunSpreadV);
   CHECK(w.struck.size() == 1 && near(w.struck[0].end.y, -gc::kQ2ShotgunSpreadH / 2));
   CHECK(near(w.struck[0].end.z, -gc::kQ2ShotgunSpreadV / 4));
+}
+
+// The spread falls about the aim cut to whole degrees; a grenade is thrown along it too.
+TEST(a_round_and_a_grenade_leave_along_the_aim_as_it_was_cut) {
+  World w;
+  w.wall = 1e6f;
+  w.looks = {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}};
+  gc::q2_round(w, w.barrel(0), 300, 500);
+  CHECK(w.struck.size() == 1 && near(w.struck[0].end.y, gc::kQ2ShotRange));
+  const V v = gc::q2_grenade_throw(w, kAhead, 600);
+  CHECK(v.x == 0 && v.y == 600 && v.z == 200);
+}
+
+TEST(an_aim_is_cut_toward_level_and_toward_due_east) {
+  const auto cut = [](float pitch, float yaw) {
+    return gc::q2_whole_axes({}, sh::angle_vectors({pitch, yaw, 0}).forward);
+  };
+  const auto is = [](const Axes& a, float pitch, float yaw) {
+    const sh::ViewAxes b = sh::angle_vectors({pitch, yaw, 0});
+    return a.forward == b.forward && a.right == b.right && a.up == b.up;
+  };
+  CHECK(is(cut(2.6f, 134.7f), 2, 134));
+  CHECK(is(cut(-2.6f, -45.3f), -2, -45));
+  CHECK(is(cut(0, 0), 0, 0) && is(cut(0, 90), 0, 90) && is(cut(0, 45), 0, 45));
+  // Due west the sine of a half turn is a hair below nothing, so the look falls a degree short, as
+  // the game's does.
+  CHECK(is(cut(0, 180), 0, -179));
 }
 
 TEST(what_stands_before_the_muzzle_takes_the_round_undrawn) {

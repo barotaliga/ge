@@ -82,6 +82,14 @@ bool coop_asked(const gs::ServerConfig& c) {
   return std::atoi(rule(c, "sv_coop", "0").c_str()) != 0;
 }
 
+std::string coop_hint(const gs::ServerConfig& c) {
+  const bool meant = std::atoi(rule(c, "coop", "0").c_str()) != 0 ||
+                     std::atoi(rule(c, "deathmatch", "1").c_str()) == 0;
+  if (!meant || coop_asked(c)) return {};
+  return "This is a match, with no monsters: deathmatch and coop don't start the campaign here. "
+         "To play it together, set sv_coop to 1 and start the server again.";
+}
+
 std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& error,
                                     const ge::progs::Progs* program, CoopMapSupply supply) {
   auto g = std::make_unique<CoopGame>();

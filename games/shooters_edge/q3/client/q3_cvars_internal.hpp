@@ -39,21 +39,4 @@ inline constexpr double kQ3MouseMoveScale = 320.0 / 127.0;
 // m_forward and m_side in the game's unit, written to the move's settings in theirs.
 void add_q3_mouse_moves(con::Cvars& v);
 
-namespace detail::q3_cvars {
-// `+<name>` and `-<name>`: the game's numbered button `bit` held in every join's moves.
-inline void add_q3_held_button(con::Console& c, const std::string& name, int bit,
-                               std::string_view does) {
-  if (c.has_command("+" + name)) return;
-  c.add_command("+" + name, "+" + name + ": " + std::string(does) + " while held.",
-                [bit](con::Console&, const con::Args&) {
-                  Q3HeldButtons& b = q3_held_buttons();
-                  b.held |= 1 << bit;
-                  b.pressed |= 1 << bit;
-                });
-  c.add_command("-" + name, "-" + name + ": Lets the button go.",
-                [bit](con::Console&, const con::Args&) { q3_held_buttons().held &= ~(1 << bit); });
-}
-
-}  // namespace detail::q3_cvars
-
 }  // namespace shooters_edge::client

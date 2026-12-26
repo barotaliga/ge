@@ -70,6 +70,7 @@ constexpr float kLadderBeside = 40, kLadderTop = 64, kLadderAbove = 64, kLadderF
 constexpr float kLadderNiche = 88;
 constexpr float kLadderMin = 48;  // a ladder this tall or more is climbed (a lower one is a step)
 constexpr int32_t kLadderContents = 0x20000000;
+constexpr int32_t kLadderSide = 0x8;  // a version 46 map's: a surface flag on a side
 
 struct LadderBox {
   sh::Vec3f mins, maxs;
@@ -137,11 +138,22 @@ std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge
   return brushes_of(m, models);
 }
 
+// Whether brush `b` is a ladder: by its contents, but in a version 46 map by a side's surface flag
+// (there the contents bit says only that light passes, as through every window and grate).
+bool ladder_brush(const ge::brush::Map& m, const ge::brush::Brush& b) {
+  if (m.family != ge::brush::Family::v46) return (b.contents & kLadderContents) != 0;
+  for (uint32_t k = 0; k < b.sides; k++) {
+    const size_t si = static_cast<size_t>(b.first_side) + k;
+    if (si < m.brush_sides.size() && (m.brush_sides[si].flags & kLadderSide) != 0) return true;
+  }
+  return false;
+}
+
 std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<uint8_t>& in) {
   std::vector<LadderBox> boxes;
   for (size_t bi = 0; bi < m.brushes.size(); bi++) {
     const ge::brush::Brush& b = m.brushes[bi];
-    if (!(b.contents & kLadderContents) || !in[bi]) continue;
+    if (!in[bi] || !ladder_brush(m, b)) continue;
     LadderBox box{{-1e9f, -1e9f, -1e9f}, {1e9f, 1e9f, 1e9f}};
     for (uint32_t k = 0; k < b.sides; k++) {
       const size_t si = static_cast<size_t>(b.first_side) + k;

@@ -547,10 +547,17 @@ SayStatus status_of(const Stats& st) {
                    : st.armortype > 0      ? "ga"
                                            : "";
   const BotArsenal& a = *st.arsenal;
-  bool dbl = false;
-  for (const BotWeapon& w : a.weapons) dbl |= w.curve == WeaponCurve::double_ && (st.items & w.bit);
+  // The double, and the single gun that spends its shells. Any other gun has no word a team knows,
+  // so a status names none: a pistol or a rifle told as "sg" was wrong.
+  bool dbl = false, single = false;
+  for (const BotWeapon& w : a.weapons) {
+    if (w.curve != WeaponCurve::double_) continue;
+    dbl |= (st.items & w.bit) != 0;
+    for (const BotWeapon& o : a.weapons)
+      single |= o.curve == WeaponCurve::scatter && o.ammo == w.ammo && (st.items & o.bit) != 0;
+  }
   out.weapon = (st.items & a.launcher) ? "rl" : (st.items & a.beam) ? "lg" : "";
-  if (out.weapon.empty()) out.weapon = (st.items & a.lob) ? "gl" : dbl ? "ssg" : "sg";
+  if (out.weapon.empty()) out.weapon = (st.items & a.lob) ? "gl" : dbl ? "ssg" : single ? "sg" : "";
   out.quad = (st.items & kItQuad) != 0;
   return out;
 }
@@ -759,6 +766,11 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
   }
   if (!s.status.weapon.empty()) {
     m.has_rl = s.status.weapon == "rl";
+    m.weapon_t = t;
+  }
+  // A whole status that names no gun: he has none worth a word, so no launcher any more.
+  if (s.status.health >= 0 && s.status.weapon.empty()) {
+    m.has_rl = false;
     m.weapon_t = t;
   }
   if (s.status.health >= 0) m.armour = protection_of(s.status);

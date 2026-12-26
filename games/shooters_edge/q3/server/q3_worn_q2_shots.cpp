@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "shooters_edge/q2/defs/q2_shots.hpp"
+#include "shooters_edge/q2/defs/q2_whole_aim.hpp"
 #include "shooters_edge/q3/server/q3_antilag.hpp"
 #include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_shot_internal.hpp"
@@ -63,11 +64,7 @@ struct Rounds {
                                                                   : gc::Q2Liquid::lava;
     return {kind, in.end, in.normal};
   }
-  static Axes turned(sh::Vec3f from, sh::Vec3f to) {
-    float yaw = 0, pitch = 0;
-    sh::aim_angles(from, to, yaw, pitch);
-    return axes_of(sh::angle_vectors({pitch, yaw, 0}));
-  }
+  static Axes turned(sh::Vec3f from, sh::Vec3f to) { return gc::q2_whole_axes(from, to); }
   // The window draws a round's way through water itself.
   static void splash(const gc::Q2Surface<sh::Vec3f>&) {}
   static void bubbles(sh::Vec3f, sh::Vec3f) {}

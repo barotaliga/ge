@@ -61,6 +61,7 @@
 // ge:test tests/gen3_server_end_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -352,6 +353,16 @@ BrowseFacts server_browse_facts(const ServerEnd<G>& end);
 bool this_machine(const ge::net::Address& a);
 // Whether `a` is on the server's own network: a private, link-local or loopback address.
 bool on_own_network(const ge::net::Address& a);
+
+// The bytes a second `slot` is served at: what it asked for, held to `max_rate`; on the server's
+// own network with `lan_force_rate`, kUnpacedRate, the figure that stands for no limit.
+inline constexpr int32_t kUnpacedRate = 99999;
+template <class G>
+int32_t served_rate(const ServerEnd<G>& end, const ServerSlot<G>& slot) {
+  if (end.config.lan_force_rate && on_own_network(slot.address)) return kUnpacedRate;
+  const int32_t most = end.config.max_rate;
+  return most > 0 ? std::min(slot.rate, std::max(1000, most)) : slot.rate;
+}
 
 // One datagram from `from` at the server's clock `now_ms`.
 template <class G>

@@ -11,8 +11,10 @@
 //   float crandom();                    a draw in -1..1 from the rules' stream
 //   bool liquid(Vec at);                whether the point is in water, slime or lava
 //   Q2Surface<Vec> surface(from, to);   where a line from the dry enters a liquid
-//   Q2Axes<Vec> turned(Vec from, to);   the axes looking from one point to another (a rules
-//                                       package links no sine, so the host makes them)
+//   Q2Axes<Vec> turned(Vec from, to);   the axes looking from one point to another, the look cut
+//                                       to whole degrees as the game cuts it (`q2_whole_axes`,
+//                                       q2_whole_aim.hpp; a rules package links no sine, so the
+//                                       host makes them)
 //   void splash(const Q2Surface<Vec>&); void bubbles(Vec from, Vec to);
 //   void strike(const Met&, Vec dir);   a round's end: the blow, or the mark on the wall
 //   Q2Barrel<Vec> barrel(float turn);   the muzzle and the aim, the view turned `turn` degrees
@@ -113,14 +115,15 @@ void q2_round_to(Host& h, Vec start, Vec end, Vec dir, float across, float up) {
   if (wet) h.bubbles(wet_from, h.end(met));
 }
 
-// One round out of `b`, spread `across` and `up` at its reach. A muzzle past a wall or a body gives
-// that the round, and nothing is drawn for it.
+// One round out of `b`, spread `across` and `up` at its reach about its aim cut to whole degrees,
+// so a shot lands up to a degree off the crosshair; the blow is dealt along the aim itself. A
+// muzzle past a wall or a body gives that the round, and nothing is drawn for it.
 template <class Host, class Vec>
 void q2_round(Host& h, const Q2Barrel<Vec>& b, float across, float up) {
   const auto met = h.line(b.reach_from, b.start);
   if (h.clear(met))
-    q2_round_to(h, b.start, q2_spread_end(h, b.start, b.aim, across, up), b.aim.forward, across,
-                up);
+    q2_round_to(h, b.start, q2_spread_end(h, b.start, h.turned(Vec{}, b.aim.forward), across, up),
+                b.aim.forward, across, up);
   else
     h.strike(met, b.aim.forward);
 }
@@ -175,13 +178,14 @@ void q2_rail(Host& h, const Q2Barrel<Vec>& b) {
   }
 }
 
-// How a grenade leaves the launcher (or the hand, at its own `speed`): lofted and scattered, up
-// drawn before across.
+// How a grenade leaves the launcher (or the hand, at its own `speed`): along the aim cut to whole
+// degrees, lofted and scattered, up drawn before across.
 template <class Host, class Vec>
 Vec q2_grenade_throw(Host& h, const Q2Axes<Vec>& aim, float speed) {
   const float up = kQ2GrenadeLift + h.crandom() * kQ2GrenadeScatter;
   const float across = h.crandom() * kQ2GrenadeScatter;
-  return aim.forward * speed + aim.up * up + aim.right * across;
+  const Q2Axes<Vec> way = h.turned(Vec{}, aim.forward);
+  return way.forward * speed + way.up * up + way.right * across;
 }
 
 // What a rocket's own hit adds to its 100 for a draw `unit` in 0..1: a whole number, 0 to 20.

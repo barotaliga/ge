@@ -117,7 +117,7 @@ void say_status(const ServerEnd<G>& end, const ServerDesk& desk, std::vector<std
                                                                 : std::to_string(slot.ping),
                                slot.name, ge::net::to_string(slot.address),
                                std::max(0, end.now_ms - slot.last_packet_ms),
-                               int32_t(slot.channel.qport), slot.rate}));
+                               int32_t(slot.channel.qport), served_rate(end, slot)}));
   }
   for (int n = 0; n < int(end.slots.size()); n++)  // the bots after the people: no address
     if (holds_bot(end, n))
