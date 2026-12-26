@@ -224,8 +224,8 @@ inline constexpr std::string_view kOwnInQ1Packs[] = {
     "ricochet_gun",  "power_saw",        "mine_launcher",   "nailgun",
     "heavy_nailgun", "grenade_launcher", "rocket_launcher", "lightning_gun"};
 inline constexpr std::string_view kOwnInQ2Packs[] = {
-    "ricochet_gun",  "pulse_cannon",  "planted_charge", "power_saw",     "nailgun",
-    "mine_launcher", "lightning_gun", "pulse_cannon",   "planted_charge"};
+    "ricochet_gun",  "pulse_cannon",  "planted_charge", "power_saw",      "nailgun",
+    "mine_launcher", "lightning_gun", "pulse_cannon",   "planted_charge", "grapple"};
 inline constexpr std::string_view kOwnInQ3Packs[] = {"nailgun", "mine_launcher", "minigun"};
 // The sixteen Return to Castle Wolfenstein's weapons are held as, whose rules keep their own
 // numbers too; its module's `demo_weapon` answers a place in this order.

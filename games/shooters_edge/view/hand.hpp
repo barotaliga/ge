@@ -214,6 +214,10 @@ struct Hand {
   double still_t = 0;    // s since its fire clip ended
   double reload_t = -1;  // s into the `reload` clip (-1: not loading)
   int take = 0;          // the `fire` clip's take the last shot plays (a swing of two)
+  // THE HOOK of a weapon with a `catch` clip (kCatchClip): whether it is out, and s into the
+  // clip that shows it (`fire` while it is out, `catch` as it comes home; -1: home, at rest).
+  bool hook_out = false;
+  double hook_t = -1;
   ge::core::Rng takes = ge::core::make_rng(0x5a1e);  // picks a take when the game does not say
   // The models are a classic game's own (GameAdapter::held_weapons), authored at the eye: placed
   // by `eye_row`, never on a look's offset.
@@ -254,6 +258,10 @@ struct HandInput {
   // (0..1; below 0: not loading), and the hand starts none of its own.
   bool rules_reload = false;
   double reload = -1;
+  // The hook of a grapple in this hand is out, and how its reel turns: 1 paying out, 0 still, -1
+  // winding him in.
+  bool hook_out = false;
+  double hook_runs = 0;
 };
 
 struct HandFrame {
@@ -286,6 +294,13 @@ struct HandFrame {
 HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& settings,
                     std::span<const vm::HeldModel> models, const ge::camera::Pose& view, double dt,
                     double motion = 1.0);
+
+// THE HOOK: a weapon whose model has a `catch` clip throws one and gets it back. No shot plays
+// it: `in.hook_out` does. Thrown from the hand, `fire` runs from its start; from kHookThrownS on it
+// is a step of the reel that ends as it began, played over and over as the reel turns
+// (`in.hook_runs`) for as long as the hook is out; then `catch` once.
+inline constexpr double kHookThrownS = 0.20;  // s into `fire` (content/models/view/grapple's kLoop)
+void step_hook(Hand& hand, const vm::HeldModel& m, const HandInput& in, double dt, HandFrame& f);
 
 // The `reload` clip on the frames `f` draws, for a hand at rest (above); `step_hand` steps it.
 void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFrame& f);

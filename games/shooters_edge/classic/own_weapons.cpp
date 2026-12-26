@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "assets/gltf.hpp"
+#include "shooters_edge/q2/defs/q2_hook.hpp"
 
 namespace ge::classic {
 
@@ -95,6 +96,7 @@ constexpr Row kCarried2[] = {
     {"#w_plauncher.md2", "mine_launcher"},
     {"#w_disrupt.md2", "pulse_cannon"},
     {"#w_chainfist.md2", "power_saw"},
+    {"#w_grapple.md2", "grapple"},
 };
 constexpr float kPlacedOver = 15;
 constexpr Row kBoxes[] = {
@@ -121,6 +123,8 @@ constexpr Row kShots[] = {
     {"models/objects/rocket/tris.md2", "shot_rocket"},
     {"models/objects/grenade/tris.md2", "shot_bomb"},
     {"models/objects/grenade2/tris.md2", "shot_grenade"},
+    {kQ2HookFiles.hook, "shot_hook"},  // the grapple's, whichever game it is thrown in
+    {kQ2HookFiles.cable, "shot_links"},
     {"progs/lspike.mdl", "shot_spike"},  // the second kinds of Dissolution of Eternity's
     {"progs/mervup.mdl", "shot_bomb"},
     {"progs/rockup.mdl", "shot_rocket"},
