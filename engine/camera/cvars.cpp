@@ -155,6 +155,20 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
             .values = "0: a still view; 1: as a body breathes; 0..4: that much"},
            &out.breath);
   }
+  if (d.jolt_rows) {
+    const std::string fallback = text(d.jolt);
+    c.bind({.name = "v_jolt",
+            .fallback = fallback,
+            .flags = kPlayer,
+            .help = "How hard a fight moves your view: an explosion shakes it, less the further "
+                    "away it is, a hit tips your head away from where it came from, and a hard "
+                    "landing dips it. Your aim itself is never moved.",
+            .kind = con::CvarKind::number,
+            .min = 0,
+            .max = 2,
+            .values = "0: none of it; 1: as made; 0..2: that much"},
+           &out.jolt);
+  }
   if (!d.camera.empty()) {
     // One entry a rung, each its own name (console/words.hpp).
     std::string values;
@@ -191,7 +205,8 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
       {"v_body_ahead", "v_body v_body_neck"},
       {"v_body_neck", "v_body v_body_ahead"},
       {"v_body_hide", "v_body"},
-      {"v_breath", "v_motion v_body"}};
+      {"v_breath", "v_motion v_body"},
+      {"v_jolt", "v_motion v_kicktime"}};
   // Only the names this game registered: a first-person game has no follow rows (v_shake), so its
   // help never points at a setting it lacks.
   for (const auto& [word, related] : kRelated) {
