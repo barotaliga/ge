@@ -2,7 +2,8 @@
 // console to the blasts drawn, those already in the air too.
 //
 // ge:summary Test: r_explosions_smoke_speed reaches every blast in the air and how long it is kept
-// ge:keywords test blast smoke r_explosions_smoke_speed fx_switches step_fx classic_mode vid_classic
+// ge:keywords test blast smoke r_explosions_smoke_speed fx_switches step_fx classic_mode
+// ge:keywords vid_classic
 // ge:skill testing shooter
 #include <cstddef>
 #include <string>
