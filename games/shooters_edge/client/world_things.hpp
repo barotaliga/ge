@@ -98,6 +98,10 @@ struct ThingsMuzzle {
   float at[3] = {0, 0, 0};
   float dir[3] = {1, 0, 0};  // along the barrel
   float up[3] = {0, 0, 1};
+  // The end of whatever weapon he was drawn holding (map units), any weapon and whether or not the
+  // shared fire burns on it: where his grapple's cable leaves (FxState::gun_end).
+  bool end_drawn = false;
+  float end[3] = {0, 0, 0};
 };
 
 // The gun a game draws in the viewer's own hands, left out of its last frame for the glass drawn in

@@ -1,6 +1,6 @@
 // The grapple's cable every game draws (client/hook_cable.hpp): kept a fifth of a second after it
 // was last told, by its holder or, unnamed, by its hook; laid as links from the hand to the hook,
-// the player's own from him as he is drawn.
+// the player's own from the weapon he sees, or from him as he is drawn.
 //
 // ge:summary Tests the grapple's cable: kept by holder or hook, laid as links, the player's own
 // ge:keywords test grapple cable hook-cable take_hook_cable draw_hook_cables links
@@ -8,9 +8,11 @@
 #include <algorithm>
 #include <string>
 
+#include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/hook_cable.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_fx_internal.hpp"
 
 namespace cl = shooters_edge::client;
 using V = ge::shooter::Vec3f;
@@ -86,4 +88,34 @@ TEST(the_players_own_cable_starts_at_him_as_he_is_drawn) {
   s.hook_cables.clear();
   cl::take_hook_cable(s, told(0, {20, 300, 0}, {600, 300, 0}), 1);
   CHECK(laid(s, 1, {0, 0, 0}, 1).from_x < 40);
+}
+
+TEST(the_players_own_cable_starts_at_the_end_of_the_weapon_he_sees) {
+  cl::FxState s;
+  s.gun_end = {.drawn = true, .at = {90, 0, 0}};
+  // From the weapon, and another's stays as told.
+  cl::take_hook_cable(s, told(1, {20, 0, 0}, {600, 0, 0}), 1);
+  CHECK(laid(s, 1, {0, 0, 0}, 1).from_x > 85);
+  CHECK(laid(s, 1, {0, 0, 0}, 2).from_x < 40);
+  // The hand told as well.
+  cl::take_hook_cable(s, told(1, {20, 0, 0}, {600, 0, 0}, {20, 0, 0}), 1);
+  CHECK(laid(s, 1, {0, 0, 0}, 1).from_x > 85);
+  // No weapon in the picture.
+  s.gun_end.drawn = false;
+  CHECK(laid(s, 1, {0, 0, 0}, 1).from_x < 40);
+}
+
+// The muzzle is known from the frame before: it goes with the eye, moved and turned.
+TEST(the_muzzle_a_frame_old_is_carried_with_the_eye) {
+  cl::FxState s;
+  ge::camera::Pose eye;
+  cl::carry_own_muzzle(s, eye);
+  const V ahead = {0, 30, -8};  // heading 0 looks along the map's y
+  s.gun_end = {.drawn = true, .at = ahead};
+  eye.eye.x = 57 * ge::brush::kUnitM;
+  cl::carry_own_muzzle(s, eye);
+  CHECK(ge::shooter::length(s.gun_end.at - V{57, 30, -8}) < 0.01f);
+  eye.yaw = 1.5707963267948966;  // clockwise from above: along the map's x
+  cl::carry_own_muzzle(s, eye);
+  CHECK(ge::shooter::length(s.gun_end.at - V{87, 0, -8}) < 0.01f);
 }

@@ -3,7 +3,7 @@
 // rules, whose code it is (q2/defs/q2_hook.hpp, q2/defs/q2_tech_rules.hpp); this file is the
 // classic rules' side, the hook as one of their missiles and the techs as things on their map.
 //
-// - **The hook** flies from the player's side when he says `hook` (the key of `+hook`), whatever
+// - **The hook** flies from the player's gun when he says `hook` (the key of `+hook`), whatever
 //   weapon he holds, and stays out until `unhook`, his death or something it can hurt: that it
 //   hurts and leaves. Anywhere else but the sky it bites, a door or a lift taking it along, and
 //   draws him in each frame. No fall hurts while it holds or just after.
@@ -77,9 +77,9 @@ void hook_fire(A& q, int32_t p) {
   hook_away(q, p);
   q.makevectors(q.v(p, q.L.f.v_angle));
   const Vec3 ahead = q.v_forward(), origin = q.v(p, q.L.f.origin);
-  const Vec3 side = q.v_right() * 8.0f + Vec3{0, 0, q.v(p, q.L.f.view_ofs).z - 6};
+  const Vec3 low = {0, 0, q.v(p, q.L.f.view_ofs).z - 6};  // under his eyes, where his gun is
   // A wall between him and the hand: the hook starts short of it, and meets it at once.
-  q.traceline(origin + Vec3{0, 0, q.v(p, q.L.f.view_ofs).z}, origin + ahead * 24.0f + side, 1, p);
+  q.traceline(origin + Vec3{0, 0, q.v(p, q.L.f.view_ofs).z}, origin + ahead * 24.0f + low, 1, p);
   const Vec3 from = q.gv(q.L.g.trace_endpos) - ahead;
   const int32_t h = q.spawn();
   q.set_i(h, q.L.f.owner, p);
@@ -105,7 +105,7 @@ void hook_cable(A& q, int32_t p) {
   q.makevectors(q.v(p, q.L.f.v_angle));
   const gc::ShotAxes<Vec3> view{q.v_forward(), q.v_right(), q.v_up()};
   const Vec3 hand =
-      q.v(p, q.L.f.origin) + gc::q2_hook_cable_from(view, 1.0f, q.v(p, q.L.f.view_ofs).z);
+      q.v(p, q.L.f.origin) + gc::q2_hook_cable_from(view, 0.0f, q.v(p, q.L.f.view_ofs).z);
   const Vec3 hook = q.v(q.i(p, f_hook), q.L.f.origin);
   if (q.vlen(hook - hand) < gc::kQ2HookNear) return;
   q.trailparticles(p, q.particleeffectnum(name_at(q, gc::kQ2HookCable)), hand, hook);

@@ -337,6 +337,17 @@ struct FxState {
   // behind him). His own shots are drawn from the gun he moved (own_shots.hpp).
   const view::ViewSettings* held = nullptr;
   OwnShots own_shots;
+  // The end of the weapon he was last drawn holding, in either look and in every game (map units):
+  // his grapple's cable leaves it (hook_cable.hpp).
+  struct GunEnd {
+    bool drawn = false;
+    ge::shooter::Vec3f at;
+  };
+  GunEnd gun_end;
+  // The eye `own_shots.muzzle` and `gun_end` were drawn with, a frame ago: they move and turn with
+  // the eye from there, so a beam or a cable stays on the gun however fast he flies.
+  ge::camera::Pose muzzle_eye;
+  bool muzzle_eye_known = false;
   // The map's place points (`loc_draw` stands a marker at each within reach of where the player
   // is, place_names.hpp); null: none. Set by the caller.
   const PlaceNames* places = nullptr;
