@@ -13,6 +13,7 @@
 #if SE_BUILT_Q2  // the whole file: Quake II's monsters, in a build with Quake II
 
 #include "shooters_edge/q2/defs/q2_monster_attacks.hpp"
+#include "shooters_edge/q2/defs/q2_shots.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 
@@ -93,6 +94,11 @@ struct Acts {
     return {kit(q.v_forward()), kit(q.v_right()), kit(q.v_up())};
   }
 
+  gc::Q2Axes<sh::Vec3f> turned(sh::Vec3f from, sh::Vec3f to) {
+    q2_whole_vectors(q, own(to - from));
+    return {kit(q.v_forward()), kit(q.v_right()), kit(q.v_up())};
+  }
+
   sh::Vec3f muzzle(const Attack& a, int n, int barrel) {
     return kit(gun_at(q, run, a.fire, n, barrel));
   }
@@ -117,7 +123,10 @@ struct Acts {
     q.set_i(b, f_deathtype, q.s(s_lasered));
   }
   void grenade(const Attack& a, sh::Vec3f from, sh::Vec3f dir) {
-    lobbed(q, thrown(kSqGrenade, from, dir, a.speed, 0, kLobUp), static_cast<float>(a.damage));
+    const int32_t g = thrown(kSqGrenade, from, dir, a.speed, 0, 0);
+    const gc::Q2Axes<sh::Vec3f> aim{.forward = dir, .right = {}, .up = {}};
+    q.set_v(g, q.L.f.velocity, own(gc::q2_grenade_throw(*this, aim, a.speed)));
+    lobbed(q, g, static_cast<float>(a.damage));
   }
   void rocket(const Attack& a, sh::Vec3f from, sh::Vec3f dir) {
     const int32_t r = thrown(kSqRocket, from, dir, a.speed > 0 ? a.speed : 500, 0, 0);

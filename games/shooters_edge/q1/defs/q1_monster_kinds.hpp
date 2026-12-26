@@ -7,7 +7,9 @@
 // - **What it is**: health, the box, the body (walks, flies or swims), its model, its head and
 //   the other models it throws, every sound it may make, the calls it makes on sight (one, or one
 //   of four drawn), its death call.
-// - **How it moves**: a walking and a running step a tenth of a second.
+// - **How it moves**: how far each frame of its walk and its run carries it, a frame a tenth of a
+//   second (a hound bounds 64 in one and 16 in another), measured off the game's own monsters; and
+//   the mean step, for rules that move a body evenly.
 // - **Its frames**: each state's first and last frame in its model (stand, walk, run, melee,
 //   missile, leap, pain, two deaths); a state it lacks is unset.
 // - **Its death**: below `gib` health it is thrown apart (at or below -1000 never), what its
@@ -19,7 +21,7 @@
 // ge:keywords q1 monsters roster monster-kinds campaign cr_monsters remix monster-frames
 // ge:keywords monster_army monster_dog monster_knight monster_ogre monster_zombie monster_wizard
 // ge:keywords monster_fish monster_demon1 monster_shambler monster_shalrath monster_enforcer
-// ge:keywords monster_tarbaby monster_hell_knight q1-monster-kinds
+// ge:keywords monster_tarbaby monster_hell_knight q1-monster-kinds walk_steps run_steps stride
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q1_monster_kinds_test.cpp
 #pragma once
@@ -27,6 +29,7 @@
 #include "shooters_edge/q1/defs/q1_built.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -53,15 +56,29 @@ struct Q1MonsterKind {  // NOLINT(clang-analyzer-optin.performance.Padding): row
   std::array<std::string_view, 4> sight{};  // one of the set ones, drawn when more than one
   std::string_view death{}, pain{}, gib_noise{};
   float gib = 0;            // thrown apart below this health; at or below kQ1NeverGibbed, never
-  float walk = 0, run = 0;  // steps a tenth of a second
-  Q1Frames stand{}, walk_frames{}, run_frames{}, melee{}, missile{}, leap{}, pain_frames{},
-      death_frames{}, death2{};
+  float walk = 0, run = 0;  // steps a tenth of a second, the mean of `walk_steps` and `run_steps`
+  Q1Frames stand{}, walk_frames{};
+  std::array<int8_t, 25> walk_steps{};  // units each walking frame carries it; none: each `walk`
+  Q1Frames run_frames{};
+  std::array<int8_t, 25> run_steps{};
+  Q1Frames melee{}, missile{}, leap{}, pain_frames{}, death_frames{}, death2{};
   float death_solid = 0;  // what its corpse stays solid for; 0 the usual
   Q1Drop drop = Q1Drop::none;
   bool gib_first = false;              // its gibs fly before its head
   float blast_share = 0;               // the share of a blast it takes; 0 all of it
   float pain_wait = 0, pain_hold = 0;  // s before the next pain; frames a flinch holds it
 };
+
+// How far its walk (`runs`: its run) carries it in `frame` of its model.
+constexpr float q1_step(const Q1MonsterKind& k, bool runs, float frame) {
+  const Q1Frames& r = runs ? k.run_frames : k.walk_frames;
+  const auto& steps = runs ? k.run_steps : k.walk_steps;
+  const float even = runs ? k.run : k.walk;
+  bool uneven = false;
+  for (const int8_t s : steps) uneven = uneven || s != 0;
+  if (!uneven || frame < r.first || frame > r.last) return even;
+  return static_cast<float>(steps[static_cast<size_t>(frame - r.first)]);
+}
 
 inline constexpr float kQ1NeverGibbed = -1000;
 
@@ -77,11 +94,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "soldier/death1.wav",
      .pain = "soldier/pain1.wav",
      .gib = -35,
-     .walk = 1,
-     .run = 12,
+     .walk = 1.833f,
+     .run = 10.88f,
      .stand = {0, 7},
      .walk_frames = {90, 113},
+     .walk_steps = {1, 1, 1, 1, 2, 3, 4, 4, 2, 2, 2, 1, 0, 1, 1, 1, 3, 3, 3, 3, 2, 1, 1, 1},
      .run_frames = {73, 80},
+     .run_steps = {11, 15, 10, 10, 8, 15, 10, 8},
      .missile = {81, 89},
      .pain_frames = {40, 45},
      .death_frames = {8, 17},
@@ -105,10 +124,11 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .pain = "dog/dpain1.wav",
      .gib = -35,
      .walk = 8,
-     .run = 18,
+     .run = 32.67f,
      .stand = {69, 77},
      .walk_frames = {78, 85},
      .run_frames = {48, 59},
+     .run_steps = {16, 32, 32, 20, 64, 32, 16, 32, 32, 20, 64, 32},
      .melee = {0, 7},
      .leap = {60, 68},
      .pain_frames = {26, 31},
@@ -128,11 +148,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "knight/kdeath.wav",
      .pain = "knight/khurt.wav",
      .gib = -40,
-     .walk = 3,
+     .walk = 3.071f,
      .run = 14,
      .stand = {0, 8},
      .walk_frames = {53, 66},
+     .walk_steps = {3, 2, 3, 4, 3, 3, 3, 4, 3, 3, 2, 3, 4, 3},
      .run_frames = {9, 16},
+     .run_steps = {16, 20, 13, 7, 16, 20, 14, 6},
      .melee = {17, 27},
      .pain_frames = {28, 30},
      .death_frames = {76, 85},
@@ -156,11 +178,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "ogre/ogdth.wav",
      .pain = "ogre/ogpain1.wav",
      .gib = -80,
-     .walk = 2,
-     .run = 14,
+     .walk = 2.688f,
+     .run = 13.5f,
      .stand = {0, 8},
      .walk_frames = {9, 24},
+     .walk_steps = {3, 2, 2, 2, 2, 5, 3, 2, 3, 1, 2, 3, 3, 3, 3, 4},
      .run_frames = {25, 32},
+     .run_steps = {9, 12, 8, 22, 16, 4, 13, 24},
      .melee = {33, 46},
      .missile = {61, 66},
      .pain_frames = {67, 71},
@@ -184,11 +208,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .pain = "zombie/z_pain.wav",
      .gib_noise = "zombie/z_gib.wav",
      .gib = 0,
-     .walk = 1,
-     .run = 6,
+     .walk = 0.6842f,
+     .run = 2.667f,
      .stand = {0, 14},
      .walk_frames = {15, 33},
+     .walk_steps = {0, 2, 3, 2, 1, 0, 0, 0, 0, 0, 2, 2, 1, 0, 0, 0, 0, 0, 0},
      .run_frames = {34, 51},
+     .run_steps = {1, 1, 0, 1, 2, 3, 4, 4, 2, 0, 0, 0, 2, 4, 6, 7, 3, 8},
      .missile = {52, 64},
      .pain_frames = {91, 102},
      .pain_wait = 1,
@@ -254,11 +280,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "demon/ddeath.wav",
      .pain = "demon/dpain1.wav",
      .gib = -80,
-     .walk = 8,
-     .run = 20,
+     .walk = 7.125f,
+     .run = 23.67f,
      .stand = {0, 12},
      .walk_frames = {13, 20},
+     .walk_steps = {8, 6, 6, 7, 4, 6, 10, 10},
      .run_frames = {21, 26},
+     .run_steps = {20, 15, 36, 20, 15, 36},
      .melee = {54, 68},
      .leap = {27, 38},
      .pain_frames = {39, 44},
@@ -280,11 +308,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "shambler/sdeath.wav",
      .pain = "shambler/shurt2.wav",
      .gib = -60,
-     .walk = 8,
-     .run = 20,
+     .walk = 8.167f,
+     .run = 21.33f,
      .stand = {0, 16},
      .walk_frames = {17, 28},
+     .walk_steps = {10, 9, 9, 5, 6, 12, 8, 3, 13, 9, 7, 7},
      .run_frames = {29, 34},
+     .run_steps = {20, 24, 20, 20, 24, 20},
      .melee = {35, 46},
      .missile = {65, 76},
      .pain_frames = {77, 82},
@@ -308,11 +338,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "shalrath/death.wav",
      .pain = "shalrath/pain.wav",
      .gib = -90,
-     .walk = 6,
-     .run = 6,
+     .walk = 2.917f,
+     .run = 2.917f,
      .stand = {23, 34},
      .walk_frames = {23, 34},
+     .walk_steps = {5, 6, 4, 0, 0, 0, 0, 5, 6, 5, 0, 4},
      .run_frames = {23, 34},
+     .run_steps = {5, 6, 4, 0, 0, 0, 0, 5, 6, 5, 0, 4},
      .missile = {0, 10},
      .pain_frames = {11, 15},
      .death_frames = {16, 22},
@@ -333,11 +365,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "enforcer/death1.wav",
      .pain = "enforcer/pain1.wav",
      .gib = -35,
-     .walk = 2,
-     .run = 14,
+     .walk = 2.562f,
+     .run = 12.12f,
      .stand = {0, 6},
      .walk_frames = {7, 22},
+     .walk_steps = {2, 4, 4, 3, 1, 2, 2, 1, 2, 4, 4, 1, 2, 3, 4, 2},
      .run_frames = {23, 30},
+     .run_steps = {18, 14, 7, 12, 14, 14, 7, 11},
      .missile = {31, 40},
      .pain_frames = {66, 69},
      .death_frames = {41, 54},
@@ -354,11 +388,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .sounds = {"blob/death1.wav", "blob/hit1.wav", "blob/land1.wav", "blob/sight1.wav"},
      .sight = {"blob/sight1.wav"},
      .gib = kQ1NeverGibbed,
-     .walk = 2,
-     .run = 2,
+     .walk = 1.2f,
+     .run = 1.2f,
      .stand = {0, 24},
      .walk_frames = {0, 24},
+     .walk_steps = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
      .run_frames = {25, 49},
+     .run_steps = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
      .leap = {50, 59}},
     {.classname = "monster_hell_knight",
      .name = "a death knight",
@@ -373,11 +409,13 @@ inline constexpr Q1MonsterKind kQ1Monsters[] = {
      .death = "hknight/death1.wav",
      .pain = "hknight/pain1.wav",
      .gib = -40,
-     .walk = 2,
-     .run = 16,
+     .walk = 3.3f,
+     .run = 19,
      .stand = {0, 8},
      .walk_frames = {9, 28},
+     .walk_steps = {2, 5, 5, 4, 4, 2, 2, 3, 3, 4, 3, 4, 6, 2, 2, 4, 3, 3, 3, 2},
      .run_frames = {29, 36},
+     .run_steps = {20, 25, 18, 16, 14, 25, 21, 13},
      .melee = {112, 121},
      .missile = {155, 165},
      .leap = {63, 78},

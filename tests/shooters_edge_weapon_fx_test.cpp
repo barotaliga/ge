@@ -388,3 +388,12 @@ TEST(quake_twos_rail_trail_beams_take_its_colour_width_and_fade) {
   const gr::BeamLook spiral = fx::q2_rail_trail_look(0.05f, 0.075f, red, 0);
   CHECK(spiral.braid_m == 0.075f && spiral.twist > 0 && spiral.release_s > 0);
 }
+
+// A laser is a straight band in its colour, with no core: a core whitens, so a red one read pale.
+TEST(a_laser_is_a_straight_band_in_its_colour) {
+  const float red[3] = {1, 0, 0};
+  const ge::render::BeamLook a = shooters_edge::effects::laser_look(0.1f, red);
+  CHECK(a.crinkle_m == 0 && a.wander == 0 && a.crawl == 0);
+  CHECK(a.core_keys == 0 && a.core_cd == 0);
+  CHECK(a.glow_keys > 0 && a.glow_rgb[0] == 1 && a.glow_rgb[1] == 0 && a.glow_rgb[2] == 0);
+}

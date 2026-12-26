@@ -5,6 +5,8 @@
 // ge:summary Tests Quake's monster roster: lookups, rows, pain, Quake II's rows built from it
 // ge:keywords q1 monsters roster monster-kinds test cr_monsters remix
 // ge:skill testing shooter
+#include <cmath>
+#include <string>
 #include <string_view>
 
 #include "check.hpp"
@@ -46,6 +48,22 @@ TEST(pain_reads_the_rows) {
   CHECK(pain_of("monster_shalrath").wait == 3 && pain_of("monster_zombie").frames == 0);
   CHECK(pain_of("monster_army").wait == 1 && pain_of("monster_army").frames == 3);
   CHECK(pain_of("monster_tarbaby").wait == 0 && pain_of("monster_soldier").wait == 0);
+}
+
+TEST(each_frame_of_a_stride_carries_it_as_far_as_measured) {
+  const gc::Q1MonsterKind& dog = *gc::q1_monster("monster_dog");
+  CHECK(gc::q1_step(dog, true, 48) == 16 && gc::q1_step(dog, true, 52) == 64);
+  CHECK(gc::q1_step(dog, false, 80) == 8);  // it walks evenly
+  // The mean the rules that move a body evenly read is its own strides'.
+  for (const gc::Q1MonsterKind& k : gc::kQ1Monsters)
+    for (const bool runs : {false, true}) {
+      const gc::Q1Frames& r = runs ? k.run_frames : k.walk_frames;
+      float all = 0;
+      for (int f = static_cast<int>(r.first); f <= static_cast<int>(r.last); f++)
+        all += gc::q1_step(k, runs, static_cast<float>(f));
+      const float mean = all / (r.last - r.first + 1);
+      CHECK_MSG(std::fabs(mean - (runs ? k.run : k.walk)) < 0.01f, std::string(k.classname));
+    }
 }
 
 TEST(quake_ii_s_rows_of_quake_s_kinds_are_the_roster_s) {

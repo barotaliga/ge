@@ -116,6 +116,7 @@ struct Attack {
   float rise = 250;                       // a leap's speed up
   const char* cry = nullptr;              // its sound as it starts (a spin-up, a chest opening)
   int splash = 0;                         // a missile's splash (0 its shot's own)
+  bool level = false;                     // thrown level the way it faces, aimed at nobody
   bool swung = false;                     // a burst swung across its facing and back (`gun_swing`)
 };
 

@@ -1,24 +1,22 @@
-// Quake II's lasers in the window: the beam rows the rules show (their render bit), each drawn as
-// a held beam in either look, its colour one of its four palette shades picked again each frame.
+// Quake II's lasers in the window: the beam rows the rules or the stream shows (their render bit),
+// each drawn as a held beam in either look, its colour one of its four palette shades picked again
+// each frame.
 //
 // ge:summary Quake II's lasers: the beam rows gathered and drawn as held beams in a shade a frame
 // ge:keywords laser target-laser beam-entity render-beam held-beam palette-shade
 // ge:skill render shooter
-// ge:test tests/shooters_edge_q2_targets_test.cpp
+// ge:test tests/shooters_edge_q2_wire_test.cpp
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "brush/map.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 
 namespace shooters_edge::client {
-
-namespace {
-constexpr int kBeamRender = 128;  // Quake II's render bit for a beam entity (a laser)
-}  // namespace
 
 void scene_lasers(const Listen& l, std::vector<SceneBeam>& out) {
   out.clear();
@@ -26,6 +24,16 @@ void scene_lasers(const Listen& l, std::vector<SceneBeam>& out) {
   for (size_t e = 1; e < l.server->world.entities.size(); e++) {
     const sv::WorldEntity& row = l.server->world.entities[e];
     if (row.free || (row.render_fx & kBeamRender) == 0) continue;
+    out.push_back({static_cast<int>(e), row.origin, row.beam_end, row.frame,
+                   static_cast<uint32_t>(row.skin)});
+  }
+}
+
+void scene_lasers(const DemoState& s, std::vector<SceneBeam>& out) {
+  out.clear();
+  for (size_t e = 1; e < s.entities.size(); e++) {
+    const DemoEntity& row = s.entities[e];
+    if (!row.present || (row.render_fx & kBeamRender) == 0) continue;
     out.push_back({static_cast<int>(e), row.origin, row.beam_end, row.frame,
                    static_cast<uint32_t>(row.skin)});
   }

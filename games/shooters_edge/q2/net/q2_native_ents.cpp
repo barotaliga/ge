@@ -41,13 +41,15 @@ enum Field : uint8_t {
   kScale,
   kLoopVolume,
   kLoopAttenuation,
-  kFieldCount,
+  kEndX,  // a beam's far end (a laser); 0 for any other entity
+  kFieldCount = kEndX + 3,
 };
 static_assert(kFieldCount == kQ2RowFields);
 
 constexpr int kRows = sv::kQ2Entities;
 constexpr uint32_t kRemove = 1u << 6, kNumberShort = 1u << 8;  // an entry's flags
-constexpr uint8_t kFrameId = 20;                               // the frame's message
+constexpr uint32_t kBeam = 128;   // the render effect whose old origin is the beam's far end
+constexpr uint8_t kFrameId = 20;  // the frame's message
 
 gn::FieldSpec count(int bits) {
   gn::FieldSpec f;
@@ -142,6 +144,10 @@ gn::Schema q2_native_ents_schema() {
   s.spec[kScale] = count(8);
   s.spec[kLoopVolume] = count(8);
   s.spec[kLoopAttenuation] = count(8);
+  for (int k = 0; k < 3; k++) {
+    s.spec[kEndX + k] = signed24();
+    s.spec[kEndX + k].extrapolate = false;
+  }
   s.input_size = kQ2NativeMoveBytes;  // a move (no step: the rules run it)
   return s;
 }
@@ -165,6 +171,7 @@ void q2_native_row(int number, const sv::Q2EntityState& st, double* row) {
   row[kScale] = st.scale;
   row[kLoopVolume] = st.loop_volume;
   row[kLoopAttenuation] = st.loop_attenuation;
+  for (int k = 0; k < 3; k++) row[kEndX + k] = (st.renderfx & kBeam) != 0 ? st.old_origin[k] : 0;
 }
 
 sv::Q2EntityState q2_native_row_state(const double* row, int& number) {
@@ -190,6 +197,8 @@ sv::Q2EntityState q2_native_row_state(const double* row, int& number) {
   st.scale = static_cast<uint8_t>(u(kScale));
   st.loop_volume = static_cast<uint8_t>(u(kLoopVolume));
   st.loop_attenuation = static_cast<uint8_t>(u(kLoopAttenuation));
+  if ((st.renderfx & kBeam) != 0)
+    for (int k = 0; k < 3; k++) st.old_origin[k] = static_cast<int32_t>(row[kEndX + k]);
   return st;
 }
 
@@ -358,7 +367,8 @@ bool q2_native_ents_splice(Q2NativeEntsClient& e, sv::Q2Wire& wire, std::vector<
     }
     const bool fresh = !was.present;
     const sv::Q2EntityState base = fresh ? every_field_off(s) : was;
-    if (!fresh) std::memcpy(s.old_origin, was.origin, sizeof s.old_origin);
+    if (!fresh && (s.renderfx & kBeam) == 0)  // a beam's holds its far end
+      std::memcpy(s.old_origin, was.origin, sizeof s.old_origin);
     if (wire.opt.protocol != 34) {
       sv::q2_entity_for_ext(wire, n, base, s);
       if (!s.present) {

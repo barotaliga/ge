@@ -2,8 +2,8 @@
 // shooter's gun range (shooter/gun_range.hpp): each gun is held on a wall 1900 units off and then
 // on a body, and its rounds, rate, muzzle, spread and damage are laid beside the game's own, read
 // off the game firing. The aim is level and due east, whole degrees, where the game's cut of a
-// bullet's way to whole degrees changes nothing; `--aim=2.6,4.7` shows the cut (its bullets,
-// pellets and grenades land up to a degree off, the rest straight), `--aimfix=1` lifts it.
+// bullet's way to whole degrees changes nothing; `--aim=2.6,4.7` shows the cut (its bullets
+// and pellets land up to a degree off, the rest straight), `--aimfix=1` lifts it.
 //
 // ge:summary Lab: Quake II's guns on the range: rounds, rate, spread, damage beside the game's own
 // ge:keywords lab gun-range q2 weapons spread rate-of-fire chaingun hyperblaster compare-original
@@ -82,10 +82,10 @@ void cut_shake(sh::RangeNumbers& g, float yaw) {
   g.rms_right = static_cast<float>(std::sqrt(kWide * kWide / 3 + var));
 }
 
-// The game's own at an aim of `aim` (pitch down, yaw): its bullets, pellets and grenades fly as
+// The game's own at an aim of `aim` (pitch down, yaw): its bullets and pellets fly as
 // from the whole degree below, so their middle lies the fractions to the right and up. Read off the
 // game at (2.6, 134.7): 90 to 100 right and 73 to 92 up at 8192, where the fractions say 100
-// and 86.
+// and 86. A grenade keeps its aim (ten thrown at 134.7: 134.6 in the mean).
 std::vector<sh::RangeGun> guns_aimed(sh::Vec3f aim, bool aimfix) {
   std::vector<sh::RangeGun> guns = kGuns;
   const auto off = [](float degrees) {
@@ -94,7 +94,8 @@ std::vector<sh::RangeGun> guns_aimed(sh::Vec3f aim, bool aimfix) {
                               static_cast<double>(sh::kRangeWall));
   };
   for (sh::RangeGun& g : guns) {
-    const bool cut = g.original.rms_right > 0;  // the ones that spread
+    // The ones that spread, thrown grenades apart.
+    const bool cut = g.original.rms_right > 0 && g.name != "Grenade Launcher";
     if (aimfix) {  // every line onto the eye's own point; a grenade's lob stays
       g.original.right = 0;
       if (g.name == "HyperBlaster") g.original.wide_up = g.original.rms_up = 0;  // its ring too

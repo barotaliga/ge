@@ -240,7 +240,7 @@ TEST(quake_twos_rounds_land_by_the_step_and_count_as_one_blow) {
   CHECK_MSG(y.health(2) == 900 - 48 - 18, std::to_string(y.health(2)));
 }
 
-TEST(quake_twos_grenades_leave_about_a_whole_degree) {
+TEST(quake_twos_grenades_keep_their_true_aim) {
   Yard y("q2");
   y.stand(2, -300);
   y.ps(0).view_angles[1] = 1.9f;
@@ -253,7 +253,7 @@ TEST(quake_twos_grenades_leave_about_a_whole_degree) {
   }
   middle *= 57.29578;
   CHECK(y.rules->missiles.size() == size_t(kThrown));
-  CHECK_MSG(middle > 0.7 && middle < 1.3, std::to_string(middle));
+  CHECK_MSG(middle > 1.6 && middle < 2.2, std::to_string(middle));  // aimed at 1.9, not 1
 }
 #endif
 

@@ -48,7 +48,7 @@ namespace shooters_edge::net {
 
 struct Q2NetServer;
 
-inline constexpr int kQ2RowFields = 23;
+inline constexpr int kQ2RowFields = 26;
 inline constexpr int kQ2NativeTickHz =
     40;  // nominal: one goes each rules frame (10 to 60 a second)
 

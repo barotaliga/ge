@@ -501,7 +501,8 @@ void fight_monster_launch(Q2Server& s, int from, SqShot kind, sh::Vec3f start, s
                                : kind == SqShot::heat_rocket ? 1e6  // no end but a wall
                                                              : 8000.0 / double(speed));
   if (kind == SqShot::grenade) {  // a radius of its damage and 40
-    m->velocity.z += 200;
+    MonsterRound throws(s, from, damage, 0, cause);
+    m->velocity = gc::q2_grenade_throw(throws, Axes{.forward = dir, .right = {}, .up = {}}, speed);
     m->radius_damage = damage;
     m->radius = float(damage + 40);
   } else if (kind == SqShot::rocket) {  // a splash of its damage within its damage and 20
