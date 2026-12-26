@@ -75,9 +75,7 @@ ge::hub::HubSpec spec() {
   s.look = "arena";
   s.http_port = 28080;
   // The classic servers already out there: the home game's (the first SE_GAMES names).
-  if (const shooters_edge::net::NetModule* home = shooters_edge::net::home_net_module();
-      home != nullptr && home->asks.query != nullptr)
-    s.browse = home->asks.query();
+  s.browse = shooters_edge::hub::hub_browse_query();
   // A browsed server's match on a relay of the community's (engine/hub/relays.hpp): `setv`
   // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
   // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
