@@ -1,7 +1,7 @@
 // A mesh drawn small on the CPU (mesh_picture.hpp).
 //
 // ge:summary A textured mesh rastered small on the CPU: a cut-out icon or a figure at its size
-// ge:keywords overview figure icon raster cut-out
+// ge:keywords overview figure icon raster cut-out mesh-light mip-chain trilinear
 // ge:skill map-design ui
 #include "overview/mesh_picture.hpp"
 
@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <utility>
 #include <vector>
 
 #include "core/libm/libm.hpp"
@@ -52,6 +53,85 @@ std::vector<double> smooth_normals(const Mesh& m, const std::vector<float>& wx,
   return at;
 }
 
+// One rectangle of a texture averaged down by halves to one texel, each level its colour as
+// stored (0..1), three a texel.
+struct MipChain {
+  struct Level {
+    int w = 0, h = 0;
+    std::vector<float> rgb;
+  };
+  std::vector<Level> levels;
+};
+
+// `from` at half its size each way (at least one texel), every texel the mean of what it covers,
+// so an odd size loses no row.
+MipChain::Level halved(const MipChain::Level& from) {
+  MipChain::Level to{.w = std::max(1, from.w / 2), .h = std::max(1, from.h / 2), .rgb = {}};
+  to.rgb.resize(size_t(to.w) * size_t(to.h) * 3);
+  const double kx = double(from.w) / to.w, ky = double(from.h) / to.h;
+  for (int y = 0; y < to.h; ++y)
+    for (int x = 0; x < to.w; ++x) {
+      double sum[3] = {0, 0, 0}, weight = 0;
+      for (int j = int(y * ky); j < from.h && j < (y + 1) * ky; ++j)
+        for (int i = int(x * kx); i < from.w && i < (x + 1) * kx; ++i) {
+          const double in = (std::min(i + 1.0, (x + 1) * kx) - std::max(double(i), x * kx)) *
+                            (std::min(j + 1.0, (y + 1) * ky) - std::max(double(j), y * ky));
+          const float* p = &from.rgb[(size_t(j) * size_t(from.w) + size_t(i)) * 3];
+          for (int q = 0; q < 3; ++q) sum[q] += in * p[q];
+          weight += in;
+        }
+      for (int q = 0; q < 3; ++q)
+        to.rgb[(size_t(y) * size_t(to.w) + size_t(x)) * 3 + size_t(q)] = float(sum[q] / weight);
+    }
+  return to;
+}
+
+// The chain of the rectangle `rc` (x y w h) of `m`'s texture.
+MipChain mip_chain(const Mesh& m, const std::array<int, 4>& rc) {
+  MipChain chain;
+  MipChain::Level top{.w = rc[2], .h = rc[3], .rgb = {}};
+  top.rgb.resize(size_t(top.w) * size_t(top.h) * 3);
+  for (int y = 0; y < top.h; ++y)
+    for (int x = 0; x < top.w; ++x) {
+      const size_t from = (size_t(std::clamp(rc[1] + y, 0, m.th - 1)) * size_t(m.tw) +
+                           size_t(std::clamp(rc[0] + x, 0, m.tw - 1))) *
+                          4;
+      for (size_t q = 0; q < 3; ++q)
+        top.rgb[(size_t(y) * size_t(top.w) + size_t(x)) * 3 + q] = m.tex[from + q] / 255.0f;
+    }
+  chain.levels.push_back(std::move(top));
+  while (chain.levels.back().w > 1 || chain.levels.back().h > 1)
+    chain.levels.push_back(halved(chain.levels.back()));
+  return chain;
+}
+
+// `chain` at (`s`, `t`) texels of its top level, repeating, `lod` levels down: linear in each of
+// the two levels around it and between them.
+void read_filtered(const MipChain& chain, double s, double t, double lod, float out[3]) {
+  const double last = double(chain.levels.size() - 1);
+  lod = std::clamp(lod, 0.0, last);
+  const auto low = size_t(lod);
+  const double between = lod - double(low);
+  double sum[3] = {0, 0, 0};
+  for (size_t k = 0; k < 2; ++k) {
+    const double share = k == 0 ? 1 - between : between;
+    if (share <= 0) continue;
+    const MipChain::Level& l = chain.levels[low + k];
+    const double x = wrap(s * l.w / chain.levels[0].w - 0.5, l.w);
+    const double y = wrap(t * l.h / chain.levels[0].h - 0.5, l.h);
+    const int x0 = std::min(int(x), l.w - 1), y0 = std::min(int(y), l.h - 1);
+    const double fx = x - x0, fy = y - y0;
+    for (int j = 0; j < 2; ++j)
+      for (int i = 0; i < 2; ++i) {
+        const double w = share * (i == 0 ? 1 - fx : fx) * (j == 0 ? 1 - fy : fy);
+        const float* p =
+            &l.rgb[(size_t((y0 + j) % l.h) * size_t(l.w) + size_t((x0 + i) % l.w)) * 3];
+        for (int q = 0; q < 3; ++q) sum[q] += w * p[q];
+      }
+  }
+  for (int q = 0; q < 3; ++q) out[q] = float(sum[q]);
+}
+
 // How a picture is laid out and shaded beyond its view: its size, where the origin falls (a
 // fraction of the width and of the height; fitted pictures ignore it), the dark rim, and smooth
 // shading (each vertex's normal the mean of its faces' at its place) in place of flat.
@@ -60,6 +140,8 @@ struct PictureFrame {
   double origin_x = 0.5, origin_y = 0.5;
   bool rim = true;
   bool smooth = false;
+  const MeshLight* light = nullptr;  // the caller's light, in place of the key light and rim
+  bool filtered = false;             // the texture read through its mip chain
 };
 
 // `m` seen from `azimuth_deg` round z and `elevation_deg` up, `kSS` samples a pixel each way:
@@ -125,6 +207,23 @@ ui::Image raster(const Mesh& m, const PictureFrame& f, double azimuth_deg, doubl
   const double key[3] = {-0.35, 0.45, 0.82};
   // Smooth shading: each vertex's normal the sum of the faces' (by area) meeting at its place, so
   // a seam's copies of a point share one.
+  // The caller's light, as a unit vector to it in the turned mesh's axes; zero with none.
+  double to_light[3] = {0, 0, 0};
+  if (f.light != nullptr) {
+    const std::array<double, 3>& l = f.light->to_light;
+    if (f.light->space == MeshLight::Space::kPicture) {
+      for (int q = 0; q < 3; ++q) to_light[q] = l[0] * r[q] + l[1] * u[q] + l[2] * d[q];
+    } else {
+      const double x = pcos * l[0] - psin * l[2];
+      to_light[0] = yc * x - ys * l[1];
+      to_light[1] = ys * x + yc * l[1];
+      to_light[2] = psin * l[0] + pcos * l[2];
+    }
+    const double len = std::sqrt(to_light[0] * to_light[0] + to_light[1] * to_light[1] +
+                                 to_light[2] * to_light[2]);
+    for (double& q : to_light) q = len > 1e-12 ? q / len : 0;
+  }
+  std::map<std::array<int, 4>, MipChain> chains;  // by rectangle, made as a face first needs one
   std::vector<double> vn;
   if (f.smooth) vn = smooth_normals(m, wx, wy, wz);
   for (size_t t = 0; t + 2 < m.idx.size(); t += 3) {
@@ -140,9 +239,15 @@ ui::Image raster(const Mesh& m, const PictureFrame& f, double azimuth_deg, doubl
     const double nl = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     if (nl < 1e-12) continue;
     for (double& q : n) q /= nl;
-    if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0)
+    const bool from_behind = n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0;
+    if (from_behind)
       for (double& q : n) q = -q;
     const auto shade_of = [&](const double* nn) {
+      if (f.light != nullptr) {
+        const double facing =
+            std::max(0.0, nn[0] * to_light[0] + nn[1] * to_light[1] + nn[2] * to_light[2]);
+        return float(std::clamp(f.light->ambient + f.light->direct * facing, 0.0, 1.0));
+      }
       const double lambert = std::max(0.0, nn[0] * key[0] + nn[1] * key[1] + nn[2] * key[2]);
       const double rim =
           ge::core::libm::pow(1 - std::fabs(nn[0] * d[0] + nn[1] * d[1] + nn[2] * d[2]), 3.0);
@@ -152,6 +257,31 @@ ui::Image raster(const Mesh& m, const PictureFrame& f, double azimuth_deg, doubl
     const uint32_t vv[3] = {a, b, c};
     const double area = (sx[b] - sx[a]) * (sy[c] - sy[a]) - (sx[c] - sx[a]) * (sy[b] - sy[a]);
     if (std::fabs(area) < 1e-12) continue;
+    // The face's mip chain, and how far down it a pixel of the picture reads: the longer of the
+    // texels crossed by a pixel's step to the right and by one down.
+    const MipChain* chain = nullptr;
+    double lod = 0;
+    if (f.filtered && m.tw > 0) {
+      const float* rc = &m.rect[size_t(a) * 4];
+      const std::array<int, 4> key_rect = {int(rc[0]), int(rc[1]), std::max(1, int(rc[2])),
+                                           std::max(1, int(rc[3]))};
+      auto at = chains.find(key_rect);
+      if (at == chains.end()) at = chains.emplace(key_rect, mip_chain(m, key_rect)).first;
+      chain = &at->second;
+      const double right[3] = {(sy[b] - sy[c]) / area, (sy[c] - sy[a]) / area,
+                               (sy[a] - sy[b]) / area};
+      const double down[3] = {(sx[c] - sx[b]) / area, (sx[a] - sx[c]) / area,
+                              (sx[b] - sx[a]) / area};
+      double step[4] = {0, 0, 0, 0};
+      for (int q = 0; q < 3; ++q) {
+        const float* st = &m.st[size_t(vv[q]) * 2];
+        step[0] += right[q] * st[0], step[1] += right[q] * st[1];
+        step[2] += down[q] * st[0], step[3] += down[q] * st[1];
+      }
+      const double texels = kSS * std::sqrt(std::max(step[0] * step[0] + step[1] * step[1],
+                                                     step[2] * step[2] + step[3] * step[3]));
+      if (texels > 1) lod = ge::core::libm::log2(texels);
+    }
     const int x0 = std::max(0, int(std::min({sx[a], sx[b], sx[c]})));
     const int x1 = std::min(S - 1, int(std::max({sx[a], sx[b], sx[c]})) + 1);
     const int y0 = std::max(0, int(std::min({sy[a], sy[b], sy[c]})));
@@ -173,13 +303,17 @@ ui::Image raster(const Mesh& m, const PictureFrame& f, double azimuth_deg, doubl
           double s = 0, tt = 0;
           for (int q = 0; q < 3; ++q)
             s += w[q] * m.st[size_t(vv[q]) * 2], tt += w[q] * m.st[size_t(vv[q]) * 2 + 1];
-          const float* rc = &m.rect[size_t(a) * 4];
-          const auto X = int(rc[0] + wrap(s, std::max(1.0f, rc[2])));
-          const auto Y = int(rc[1] + wrap(tt, std::max(1.0f, rc[3])));
-          const uint8_t* p = &m.tex[(size_t(std::clamp(Y, 0, m.th - 1)) * size_t(m.tw) +
-                                     size_t(std::clamp(X, 0, m.tw - 1))) *
-                                    4];
-          tc[0] = p[0] / 255.0f, tc[1] = p[1] / 255.0f, tc[2] = p[2] / 255.0f;
+          if (chain != nullptr) {
+            read_filtered(*chain, s, tt, lod, tc);
+          } else {
+            const float* rc = &m.rect[size_t(a) * 4];
+            const auto X = int(rc[0] + wrap(s, std::max(1.0f, rc[2])));
+            const auto Y = int(rc[1] + wrap(tt, std::max(1.0f, rc[3])));
+            const uint8_t* p = &m.tex[(size_t(std::clamp(Y, 0, m.th - 1)) * size_t(m.tw) +
+                                       size_t(std::clamp(X, 0, m.tw - 1))) *
+                                      4];
+            tc[0] = p[0] / 255.0f, tc[1] = p[1] / 255.0f, tc[2] = p[2] / 255.0f;
+          }
         }
         float shade = flat;
         if (f.smooth) {  // the vertices' normals across the face, turned to the eye's side
@@ -190,7 +324,10 @@ ui::Image raster(const Mesh& m, const PictureFrame& f, double azimuth_deg, doubl
           const double l = std::sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]);
           if (l > 1e-12) {
             for (double& q : nn) q /= l;
-            if (nn[0] * d[0] + nn[1] * d[1] + nn[2] * d[2] < 0)
+            // Under the caller's light the whole face turns over or none of it: near an outline a
+            // smooth normal leans away from the eye, and turned back alone it would catch the
+            // light.
+            if (f.light != nullptr ? from_behind : nn[0] * d[0] + nn[1] * d[1] + nn[2] * d[2] < 0)
               for (double& q : nn) q = -q;
             shade = shade_of(nn);
           }
@@ -269,7 +406,9 @@ ui::Image draw_turned(const Mesh& m, const TurnView& v) {
                        .origin_x = v.origin_x,
                        .origin_y = v.origin_y,
                        .rim = false,
-                       .smooth = true};
+                       .smooth = true,
+                       .light = v.light ? &*v.light : nullptr,
+                       .filtered = v.filtered};
   return raster(m, f, -90, v.elevation_deg, v.yaw_deg, 0, std::max(v.px_per_unit, 1e-3),
                 std::clamp(v.supersample, 1, 4), v.bright);
 }
