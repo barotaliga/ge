@@ -12,6 +12,7 @@
 #include <iterator>
 #include <vector>
 
+#include "shooters_edge/q2/hud/q2_score_blocks.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_campaign.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
@@ -25,7 +26,8 @@ namespace gc = ge::classic;
 
 namespace {
 
-constexpr int kRows = 12;     // the blocks shown
+constexpr int kRows = 12;  // the blocks shown
+constexpr int kColumnBlocks = 6;
 constexpr int kRefresh = 32;  // frames between a scoreboard's rewrites
 constexpr int kMinuteFrames = 600;
 
@@ -95,27 +97,23 @@ std::string q2_scoreboard(const Q2Server& s, int viewer, int killer) {
     if (s.clients[i].active && !s.clients[i].spectator) order.push_back(i);
   std::stable_sort(order.begin(), order.end(),
                    [&](int a, int b) { return s.players[a].frags > s.players[b].frags; });
-  std::string out;
-  for (int r = 0; r < static_cast<int>(order.size()) && r < kRows; r++) {
-    const int i = order[static_cast<size_t>(r)];
-    const int x = r >= 6 ? 160 : 0;
-    const int y = 32 + 32 * (r % 6);
-    char row[160];
-    int n = 0;
-    if (gz_tag_holder(s, i))  // Ground Zero's tag: the token's holder, over the others
-      n = std::snprintf(row, sizeof row, "xv %d yv %d picn tag3 ", x + 32, y);
-    else if (i == viewer || i == killer)
-      n = std::snprintf(row, sizeof row, "xv %d yv %d picn %s ", x + 32, y,
-                        i == viewer ? "tag1" : "tag2");
+  if (order.size() > kRows) order.resize(kRows);
+  std::vector<hud::Q2ScoreBlock> rows;
+  for (const int i : order) {
     const double in_game = std::max(0.0, s.level_time - s.clients[i].entered_at);
     const auto frames = static_cast<int64_t>(in_game * 10.0 + 1e-6);
-    std::snprintf(row + n, sizeof row - size_t(n), "client %d %d %d %d %d %d ", x, y, i,
-                  static_cast<int>(s.players[i].frags), std::min(s.clients[i].ping_ms, 9999),
-                  static_cast<int>(frames / kMinuteFrames));
-    if (out.size() + std::char_traits<char>::length(row) > kLayoutMost) break;
-    out += row;
+    // Ground Zero's tag: the token's holder, over the others.
+    const char* tag = gz_tag_holder(s, i) ? "tag3"
+                      : i == viewer       ? "tag1"
+                      : i == killer       ? "tag2"
+                                          : nullptr;
+    rows.push_back({.client = i,
+                    .score = static_cast<int>(s.players[i].frags),
+                    .ping = s.clients[i].ping_ms,
+                    .minutes = static_cast<int>(frames / kMinuteFrames),
+                    .tag = tag});
   }
-  return out;
+  return hud::q2_score_blocks(rows, kColumnBlocks, kLayoutMost);
 }
 
 bool screens_command(Q2Server& s, int slot, const std::string& cmd) {

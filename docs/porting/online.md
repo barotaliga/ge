@@ -44,10 +44,14 @@ engine's; a game brings only its protocol's few lines.
    record its servers send, community servers' included; `skin` gives its letters, its console's
    picture, a tile and its colours from its packs; `render` draws a map from the camera its match
    ends on, aimed at the camera's target when it has one, else from a spawn; `board` lays its
-   scoreboard over that picture as the game does (§ The scores on a card there). Nothing from a pack
+   scoreboard over that picture as the game does (§ The scores on a card there). In
+   Shooter's Edge that is `GameAdapter::hub_board` (`games/shooters_edge/client/hub_board.hpp`): the
+   game's own scoreboard code run on the server's record, never a second layout, and what a record
+   does not tell left out with its heading. Have the game's `fill_status` tell the sides, minutes
+   and team scores its board shows. Nothing from a pack
    is committed. In Shooter's Edge the look is one row of `kHubLooks`
-   (`games/shooters_edge/hub/looks.hpp`), file names and colours. Check it with a front page holding a
-   match of each game, and the game's own tab.
+   (`games/shooters_edge/hub/looks.hpp`), file names and colours. Check it with a front page holding
+   a match of each game, and the game's own tab.
 
 ## Brought and left behind
 
