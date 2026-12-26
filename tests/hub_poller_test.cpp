@@ -136,6 +136,18 @@ TEST(poller_sees_a_record_change) {
   CHECK(w.poller.serial > serial);
 }
 
+TEST(poller_gives_a_team_without_a_colour_one) {
+  World w(quick());
+  w.add(10, NodeKind::game, 0, 1).status.teams = {
+      {"red", 1, 0}, {"clan", 2, 0}, {"blue", 3, 0x123456}};
+  w.run_s(3);
+  const HubNode* n = poller_find(w.poller, sim_address(10, 27500));
+  CHECK(n && n->status.teams.size() == 3);
+  if (!n || n->status.teams.size() != 3) return;
+  CHECK(n->status.teams[0].colour == 0xd8402fu && n->status.teams[1].colour != 0);
+  CHECK(n->status.teams[2].colour == 0x123456u);  // a told one is kept
+}
+
 TEST(poller_asks_a_busy_node_more_often) {
   World w(quick());
   w.add(10, NodeKind::game, 2, 0);

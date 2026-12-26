@@ -128,9 +128,10 @@ TEST(servers_page_orders_by_interest_and_escapes) {
   const Poller p = sample();
   const std::string h = servers_page(p, spec(), "", 0);
   CHECK(has(h, "Big &lt;Four&gt;") && !has(h, "Big <Four>"));
-  CHECK(at(h, "Big &lt;Four&gt;") < at(h, "Quiet Duel"));  // full and human first
-  CHECK(at(h, "Quiet Duel") < at(h, "Bot Pit"));           // bots last among the live
-  CHECK(at(h, "Empty servers") < at(h, "Empty Hall"));     // the empty ones after
+  CHECK(at(h, "Big &lt;Four&gt;") < at(h, "Quiet Duel"));              // full and human first
+  CHECK(at(h, "Quiet Duel") < at(h, "Bot Pit"));                       // bots last among the live
+  CHECK(has(h, "6 bots playing · ") && !has(h, "0 / 8 playing · 6"));  // bots alone
+  CHECK(at(h, "Empty servers") < at(h, "Empty Hall"));                 // the empty ones after
   CHECK(at(h, "Bot Pit") < at(h, "Empty servers"));
   CHECK(has(h, "test-game://join/") && has(h, "test-game://spectate/"));
   CHECK(has(h, "href=\"/watch/sim:20:28000/3\">Watch</a>"));  // the Watch page

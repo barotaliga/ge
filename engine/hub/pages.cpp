@@ -226,9 +226,14 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
          "</span>" + board + "</div>";
   }
   h += "<h2>" + letters_html(skin, s.name) + (s.locked ? " <small>locked</small>" : "") + "</h2>";
-  h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
-       std::to_string(c.people - c.bots) + " / " + std::to_string(s.max_players) + " playing";
-  if (c.bots) h += " · " + std::to_string(c.bots) + " bots";
+  h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · ";
+  const std::string bots = std::to_string(c.bots) + (c.bots == 1 ? " bot" : " bots");
+  if (c.bots > 0 && c.people == c.bots) {
+    h += bots + " playing · " + std::to_string(s.max_players) + " places";
+  } else {
+    h += std::to_string(c.people - c.bots) + " / " + std::to_string(s.max_players) + " playing";
+    if (c.bots) h += " · " + bots;
+  }
   if (s.country[0]) h += " · " + html_escape(s.country);
   h += "</p>";
   // The teams' bar: each team's share of the scores, in its colour (two teams or more).
