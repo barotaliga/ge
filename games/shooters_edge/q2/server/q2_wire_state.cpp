@@ -119,6 +119,12 @@ bool write_temp_entity(Out& o, const NetEvent& e, bool quake_looks) {
       point(e.origin);
       point(end);
       break;
+    case TeBody::cable:  // its holder, his origin, the hook, then the cable's start off him
+      o.i16(std::clamp(e.ent, 0, kQ2Entities - 1));
+      point(e.origin);
+      point(end);
+      point(e.offset);
+      break;
     case TeBody::id_point:  // an id (the event's `level`), then the point
       o.i16(e.level & 0x7fff);
       point(e.origin);

@@ -51,7 +51,7 @@ constexpr const char* ctf_name(CtfSide side) {
 
 enum class CtfFlagAt : uint8_t { home, dropped, carried };
 
-inline constexpr int kCtfPictures = 11;
+inline constexpr int kCtfPictures = 15;
 
 // What the rules keep of a player in capture the flag (`Q2Player::ctf`): kept through his deaths
 // and the maps. Times are level time, s; 0 never.
@@ -114,7 +114,7 @@ CtfTouch ctf_touch(Q2Server& s, int slot, int item, const Q2Drop* drop);
 void ctf_struck(Q2Server& s, int attacker, int target);
 // `slot` killed by `killer` (-1 the world), after the frag was counted: what else it earns.
 void ctf_killed(Q2Server& s, int slot, int killer);
-// He is dead, gone or watching: the flag he had falls where he was.
+// He is dead, gone or watching: the flag and the tech he had fall where he was.
 void ctf_let_go(Q2Server& s, int slot);
 void ctf_frame(Q2Server& s);
 // Whether the captures end the level (`capturelimit`).

@@ -78,6 +78,7 @@ void run_command(Q2Server& s, int slot, const sh::MoveCmd& c) {
     return;
   }
   fight_moved(s, slot, was_on_ground, pm.cmd.up);
+  grapple_pull(s, slot);
   touch_items(s, slot);
   map_touch(s, slot);
   if (c.impulse >= 1 && c.impulse <= kSqWeaponCount)
@@ -335,6 +336,7 @@ void rules_frame(Q2Server& s) {
   fight_drops(s);
   gz_tag_frame(s);
   ctf_frame(s);
+  techs_frame(s);
   gibs_frame(s);
   for (int i = 0; i < sh::kMaxClients; i++) {  // the hands no command stepped this frame
     Q2Player& p = s.players[i];

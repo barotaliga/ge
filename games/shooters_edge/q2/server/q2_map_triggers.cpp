@@ -30,6 +30,7 @@ void trigger_fire(Q2Server& s, Q2Entity& e, int activator) {
 
 void place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles) {
   Q2Player& p = s.players[slot];
+  grapple_let_go(s, slot);
   pack(p.move.origin, origin + sh::Vec3f{0, 0, 10});
   for (int32_t& v : p.move.velocity) v = 0;
   p.move.flags |= ge::classic::kSqTimeTeleport;

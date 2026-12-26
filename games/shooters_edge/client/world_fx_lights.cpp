@@ -254,6 +254,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     // The classic bolt: its model every 30 units from the root while short of the end, each
     // turned to a fresh roll every frame (the bolt's crackle).
     Chain c;
+    c.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
     c.modelindex = b.listed >= 0 ? b.listed : l.effect_models + static_cast<int>(b.model);
     // The player's own starts at his origin under the drawn eye, so the first link is hidden by the
     // gun and the bolt comes out at its tip; or from the gun's muzzle (own_shots.hpp).

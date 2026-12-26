@@ -19,6 +19,7 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge_q2_ctf_rig.hpp"
 
 namespace {
 
@@ -26,119 +27,11 @@ namespace br = ge::brush;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
+using namespace ctf_rig;
 using sv::CtfFlagAt;
 using sv::CtfSide;
 
-constexpr float kRedX = -900, kBlueX = 900;  // the flags' places on the hall's middle line
-
-br::Entity entity(const char* classname, float x, float y, const char* angle = "0") {
-  br::Entity e;
-  e.pairs = {{"classname", classname},
-             {"origin", std::to_string(x) + " " + std::to_string(y) + " 24"},
-             {"angle", angle}};
-  return e;
-}
-
-// A long hall: a base at each end, two deathmatch spots in the middle.
-std::shared_ptr<const br::Map> hall() {
-  br::BrushWorld w;
-  w.models.resize(1);
-  const float lo[3] = {-1024, -256, -16}, hi[3] = {1024, 256, 0};
-  w.models[0].push_back(br::box_brush(lo, hi, sh::kSqSolid, "world/floor"));
-  for (const float x : {-300.f, 300.f}) {
-    w.entities.push_back(entity("info_player_deathmatch", x, 180));
-    w.entities.push_back(entity("info_player_deathmatch", x, -180));
-  }
-  for (const float y : {-200.f, -140.f, 140.f, 200.f}) {
-    w.entities.push_back(entity("info_player_team1", -700, y));
-    w.entities.push_back(entity("info_player_team2", 700, y, "180"));
-  }
-  w.entities.push_back(entity("item_flag_team1", kRedX, 0));
-  w.entities.push_back(entity("item_flag_team2", kBlueX, 0));
-  std::vector<uint8_t> bytes;
-  std::string error;
-  auto map = std::make_shared<br::Map>();
-  CHECK(br::write_brush_world(w, &bytes, &error) && br::read_bsp(bytes, map.get(), &error));
-  return map;
-}
-
-constexpr int kPlayers = 4;
-
-struct Match {
-  sv::RulesRunner r;
-  uint32_t sequence = 0;
-  sv::Q2Server& s() const { return *sv::q2_of(r); }
-  sv::Q2Player& p(int i) const { return s().players[i]; }
-};
-
-void load(Match& m) {
-  sv::MapSpec map;
-  map.name = "hall";
-  map.brushes = hall();
-  std::string error;
-  CHECK_MSG(m.r.start(map, error), error);
-}
-
-void run(Match& m, double seconds) {
-  for (int i = 0; i < static_cast<int>(seconds / 0.013) + 1; i++) {
-    sh::Packet packets[kPlayers];
-    int n = 0;
-    ++m.sequence;
-    for (int c = 0; c < kPlayers; c++) {
-      if (!m.s().clients[c].active) continue;
-      packets[n].client = c;
-      packets[n].sequence = m.sequence;
-      sh::MoveCmd cmd;
-      cmd.msec = 13;
-      packets[n].cmds[0] = packets[n].cmds[1] = packets[n].cmds[2] = cmd;
-      n++;
-    }
-    m.r.frame(packets, n);
-  }
-}
-
-// Red: 0 and 1. Blue: 2 and 3.
-std::unique_ptr<Match> match(const char* setting = "", gc::Q2Pack pack = gc::Q2Pack::ctf) {
-  auto m = std::make_unique<Match>();
-  sv::Q2ServerOptions o;
-  o.pack = pack;
-  m->r = sv::q2_runner(sv::make_q2_server(o));
-  m->r.console("deathmatch 1");
-  if (*setting != 0) m->r.console(setting);
-  load(*m);
-  const char* const names[kPlayers] = {"Ana", "Bea", "Cy", "Dan"};
-  for (int i = 0; i < kPlayers; i++) {
-    m->r.connect(i, names[i], false, false);
-    if (m->s().ctf.on) m->r.client_command(i, i < 2 ? "team red" : "team blue");
-  }
-  run(*m, 0.1);
-  return m;
-}
-
-// Onto the middle line at `x`, and a frame for what he touches there.
-void step_to(Match& m, int i, float x, float y = 0) {
-  int32_t* o = m.p(i).move.origin;
-  o[0] = static_cast<int32_t>(x * 8);
-  o[1] = static_cast<int32_t>(y * 8);
-  o[2] = 24 * 8 + 1;
-  run(m, 0.12);
-}
-
 CtfFlagAt flag(const Match& m, CtfSide side) { return m.s().ctf.flag[sv::ctf_index(side)]; }
-
-bool heard(const Match& m, const std::string& part, sv::EventKind kind = sv::EventKind::print) {
-  const auto& events = m.s().out.events;
-  return std::any_of(events.begin(), events.end(), [&](const sv::NetEvent& e) {
-    return e.kind == kind && e.text.find(part) != std::string::npos;
-  });
-}
-
-void kill(Match& m, int slot, int killer) {
-  m.p(slot).body.armour_count = 0;
-  m.p(slot).invulnerable_until = 0;
-  sv::fight_hurt(m.s(), slot, killer, {1, 0, 0}, 1000, 0, 0);
-  CHECK(!m.p(slot).alive);
-}
 
 }  // namespace
 
@@ -169,7 +62,7 @@ TEST(a_newcomer_watches_and_picks_a_side_from_the_menu) {
 }
 
 TEST(bots_and_dmflags_131072_seat_a_newcomer_on_the_smaller_side_at_once) {
-  auto m = match("dmflags 131072");
+  auto m = match("dmflags 655360");
   CHECK(sv::ctf_players(m->s(), CtfSide::red) == 2 && sv::ctf_players(m->s(), CtfSide::blue) == 2);
   m->r.client_command(1, "team blue");
   CHECK(sv::ctf_players(m->s(), CtfSide::blue) == 3);
@@ -305,7 +198,7 @@ TEST(who_is_looked_at_is_named) {
 
 TEST(a_mate_is_never_hurt_and_dmflags_262144_spares_his_armour_too) {
   for (const bool spares : {false, true}) {
-    auto m = match(spares ? "dmflags 262144" : "");
+    auto m = match(spares ? "dmflags 786432" : ctf_rig::kNoTechs);
     for (const int i : {1, 2}) {
       m->p(i).body.armour = sv::SqArmour::body;
       m->p(i).body.armour_count = 100;

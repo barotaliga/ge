@@ -41,6 +41,7 @@ enum Slot : uint8_t {
   kInBlue,
   kRedHeader,
   kBlueHeader,
+  kTech = 26,
   kNamed = 27,
   kBlueCrowd = 28,
   kNamedColour = 29,
@@ -48,10 +49,10 @@ enum Slot : uint8_t {
 };
 
 // The pictures, by `Q2Ctf::pictures`. A side's three flag pictures stand in `CtfFlagAt`'s order.
-constexpr const char* kPictures[kCtfPictures] = {"i_ctf1",  "i_ctf1d", "i_ctf1t", "i_ctf2",
-                                                 "i_ctf2d", "i_ctf2t", "i_ctfj",  "ctfsb1",
-                                                 "ctfsb2",  "sbfctf1", "sbfctf2"};
-enum Picture : uint8_t { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9 };
+constexpr const char* kPictures[kCtfPictures] = {
+    "i_ctf1", "i_ctf1d", "i_ctf1t", "i_ctf2", "i_ctf2d", "i_ctf2t", "i_ctfj", "ctfsb1",
+    "ctfsb2", "sbfctf1", "sbfctf2", "tech1",  "tech2",   "tech3",   "tech4"};
+enum Picture : uint8_t { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9, kTechs = 11 };
 
 constexpr double kBlinks_s = 5;    // the scorers' flag, after a capture
 constexpr int kLooksEvery = 3;     // frames between looks for a name
@@ -182,6 +183,8 @@ void ctf_stats(const Q2Server& s, int slot, int16_t* stats) {
   }
   if (me.carries != CtfSide::none && lit(s))
     stats[kCarried] = pics[size_t(kFlags) + 3 * ctf_index(me.carries)];
+  if (const Q2Tech tech = tech_of(s, slot); tech != Q2Tech::none)
+    stats[kTech] = pics[size_t(kTechs) + size_t(tech) - 1];
   stats[kRedCrowd] = crowded(s, CtfSide::red) ? 1 : 0;
   stats[kBlueCrowd] = crowded(s, CtfSide::blue) ? 1 : 0;
   if (me.names && me.looked_at >= 0 && s.clients[me.looked_at].active) {

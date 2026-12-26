@@ -70,6 +70,7 @@ inline constexpr const char* kSqShotModels[kSqShotKinds] = {"models/objects/lase
                                                             "models/items/defender/tris.md2",
                                                             "models/items/hunter/tris.md2",
                                                             "models/items/vengnce/tris.md2",
+                                                            "models/weapons/grapple/hook/tris.md2",
                                                             "progs/spike.mdl",
                                                             "progs/s_spike.mdl",
                                                             "progs/grenade.mdl",
@@ -89,9 +90,10 @@ inline constexpr gc::Q2Pack kSqShotPacks[kSqShotKinds] = {
     gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
     gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
     gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero, gc::Q2Pack::ground_zero,
-    gc::Q2Pack::ground_zero, gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::ground_zero, gc::Q2Pack::ctf,         gc::Q2Pack::base,
     gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
-    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base};
+    gc::Q2Pack::base,        gc::Q2Pack::base,        gc::Q2Pack::base,
+    gc::Q2Pack::base};
 // Whether shot kind `k` flies under `pack` with `worn`'s weapons held: another game's last, each
 // registered only while its weapons are worn.
 constexpr bool sq_shot_flies(int k, gc::Q2Pack pack, SqArsenal worn) {
@@ -170,6 +172,10 @@ struct SqStep {
   double fuse_left = 0;
 };
 
+// The grapple's hand while its hook is out: held on the last frame of its throw as long as attack
+// is, and at rest once it is let go. True: that was its step.
+bool sq_hook_hand(SqHand& hand, bool attack);
+
 // Steps the hand once (`attack` held this frame, `now` the level time); ammo is taken from `body`
 // for each shot it asks for. `infinite`: shots take no ammo. `swap`: the frames a lower or a raise
 // advances a step (g_swap_speed; 1 the classic pace). `idle_draw`: whether a ready hand rests on
@@ -191,6 +197,7 @@ inline constexpr ge::classic::Q2ArmPauses kSqPackPauses[] = {
     {{35, 0, 0, 0}},           // plasma beam
     {{14, 19, 23, 0}},         // disruptor
     {{21, 0, 0, 0}},           // tesla
+    {{10, 18, 27, 0}},         // grapple
 };
 inline constexpr int kSqPackPauseCount =
     static_cast<int>(sizeof(kSqPackPauses) / sizeof(kSqPackPauses[0]));
@@ -202,7 +209,7 @@ constexpr const ge::classic::Q2ArmPauses& sq_pauses(int w) {
   return pack >= 0 && pack < kSqPackPauseCount ? kSqPackPauses[pack] : ge::classic::kQ2NoPauses;
 }
 static_assert(int(SqWeapon::ion_ripper) == ge::classic::kQ2ArmCount &&
-                  int(SqWeapon::tesla) == ge::classic::kQ2ArmCount + kSqPackPauseCount - 1,
+                  int(SqWeapon::grapple) == ge::classic::kQ2ArmCount + kSqPackPauseCount - 1,
               "kSqPackPauses follows SqWeapon's pack rows");
 
 // A match server's faster weapon switch (`g_fast_weap_switch`), before the hand's step: `mode` 1

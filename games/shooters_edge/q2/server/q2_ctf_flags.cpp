@@ -21,6 +21,7 @@
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
+#include "shooters_edge/q2/server/q2_techs.hpp"
 
 namespace shooters_edge::server {
 
@@ -175,6 +176,8 @@ void ctf_ready(Q2Server& s) {
     if (std::find(names.begin(), names.end(), name) == names.end()) names.emplace_back(name);
   };
   for (const char* sample : {kTakenSound, kBackSound, kCaptureSound}) list(s.sounds, sample);
+  for (const char* sample : tech_sounds()) list(s.sounds, sample);
+  for (const char* sample : grapple_sounds()) list(s.sounds, sample);
 }
 
 CtfTouch ctf_touch(Q2Server& s, int slot, int item, const Q2Drop* drop) {
@@ -272,6 +275,8 @@ void ctf_killed(Q2Server& s, int slot, int killer) {
 }
 
 void ctf_let_go(Q2Server& s, int slot) {
+  tech_lost(s, slot);
+  grapple_let_go(s, slot);
   Q2Player& p = s.players[slot];
   const CtfSide flag = p.ctf.carries;
   if (!s.ctf.on || flag == CtfSide::none) return;

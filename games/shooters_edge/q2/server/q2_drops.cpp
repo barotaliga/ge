@@ -104,6 +104,7 @@ bool coop_stays(int item) {
 
 bool fight_droppable(const Q2Server& s, int item) {
   if (item < 0 || item >= kSqItemCount) return false;
+  if (sq_weapon_of_item(item) == int(SqWeapon::grapple)) return false;  // his for good
   switch (kSqItems[item].kind) {
     case SqKind::weapon:
     case SqKind::ammo:
@@ -276,6 +277,10 @@ void fight_touch_drops(Q2Server& s, int slot) {
     }
     if (const CtfTouch flag = ctf_touch(s, slot, d.item, &d); flag != CtfTouch::not_ours) {
       if (flag == CtfTouch::taken) d.live = false;
+      continue;
+    }
+    if (bool taken = false; tech_touch(s, slot, d, taken)) {
+      if (taken) d.live = false;
       continue;
     }
     const SqItem& it = kSqItems[d.item];

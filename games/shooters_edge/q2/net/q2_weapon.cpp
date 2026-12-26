@@ -53,6 +53,7 @@ int32_t frame_of(double at) { return static_cast<int32_t>(std::floor(at / kFrame
 // One step of the rules, what it made written to `out` when it shot or played a frame sound.
 int step_once(Q2HandRun& r, bool attack, double at, int32_t frame, Q2HandShot* out, int room) {
   const int weapon = r.hand.weapon, was = r.hand.frame;
+  if (sv::sq_hook_hand(r.hand, attack)) return 0;  // a hook met by now is the server's to say
   const bool ready = r.hand.state == sv::SqHandState::ready;
   const bool was_firing = r.hand.state == sv::SqHandState::firing;
   // Short of a shot: unless every weapon is known, the server's choice of the next is not

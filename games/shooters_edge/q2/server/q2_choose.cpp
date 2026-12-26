@@ -187,6 +187,10 @@ bool fight_command(Q2Server& s, int slot, const std::string& cmd, const std::str
   }
   if (cmd == "drop") {
     const int item = sq_item_named(arg);
+    if (ctf_on(s) && (arg == "tech" || tech_item(item))) {
+      tech_drop(s, slot);
+      return true;
+    }
     const int w = weapon_named(s, arg);
     fight_drop(
         s, slot,

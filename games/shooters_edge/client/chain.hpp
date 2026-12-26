@@ -21,6 +21,8 @@ struct Chain {
   int modelindex = 0;
   bool fit = false;
   bool no_shadow = false;
+  bool pitch_up =
+      true;  // a positive pitch tips the link's far end up (WorldModels::alias_pitch_up)
 };
 inline int chain_links(double length) {
   return length > 0 ? static_cast<int>(std::ceil(length / kChainStep)) : 0;

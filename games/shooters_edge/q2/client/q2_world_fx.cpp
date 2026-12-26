@@ -308,6 +308,7 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
     chain.modelindex =
         first + static_cast<int>(c.ctf ? Q2FxModel::ctf_segment : Q2FxModel::segment);
     chain.fit = chain.no_shadow = true;
+    chain.pitch_up = s.models == nullptr || s.models->alias_pitch_up;
     place_chain(from, c.to, chain, roll, entity, out.models);
   }
   q2_draw_held(s, first, me, me_entity, t, entity, out);

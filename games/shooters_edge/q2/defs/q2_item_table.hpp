@@ -30,6 +30,7 @@ enum class SqKind : uint8_t {
   key,
   pack,
   flag,  // capture the flag's: `amount` the side whose it is (1 red, 2 blue)
+  tech,  // capture the flag's lasting powers: `amount` which (q2_techs.hpp's `Q2Tech`)
 };
 
 // The ammo kinds, in the HUD's order; then each pack's (q2_pack.hpp): The Reckoning's mag slugs
@@ -217,6 +218,15 @@ inline constexpr SqItem kSqItems[] = {
     {"item_flag_team1", "Red Flag", "players/male/flag1.md2", "ctf/flagtk.wav", SqKind::flag, 1,
      SqAmmo::none, 0, gc::Q2Pack::ctf},
     {"item_flag_team2", "Blue Flag", "players/male/flag2.md2", "ctf/flagtk.wav", SqKind::flag, 2,
+     SqAmmo::none, 0, gc::Q2Pack::ctf},
+    {"weapon_grapple", "Grapple", "", "", SqKind::weapon, 0, SqAmmo::none, 0, gc::Q2Pack::ctf},
+    {"item_tech1", "Disruptor Shield", "models/ctf/resistance/tris.md2", "items/pkup.wav",
+     SqKind::tech, 1, SqAmmo::none, 0, gc::Q2Pack::ctf},
+    {"item_tech2", "Power Amplifier", "models/ctf/strength/tris.md2", "items/pkup.wav",
+     SqKind::tech, 2, SqAmmo::none, 0, gc::Q2Pack::ctf},
+    {"item_tech3", "Time Accel", "models/ctf/haste/tris.md2", "items/pkup.wav", SqKind::tech, 3,
+     SqAmmo::none, 0, gc::Q2Pack::ctf},
+    {"item_tech4", "AutoDoc", "models/ctf/regeneration/tris.md2", "items/pkup.wav", SqKind::tech, 4,
      SqAmmo::none, 0, gc::Q2Pack::ctf},
 };
 // An item's box, a map's or a dropped one's: 15 units each way. A player feels it from two units

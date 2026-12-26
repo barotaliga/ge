@@ -17,9 +17,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "core/prng.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/chain.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_enhance_fx.hpp"
 #include "shooters_edge/q2/client/q2_temp_fx.hpp"
 
@@ -116,6 +118,20 @@ TEST(a_chain_is_a_link_every_30_units_fitted_or_loose) {
   CHECK(near(cl::chain_share(3, 4, 100, true) * 100, 70));
   CHECK(near(cl::chain_share(1, 4, 100, true) * 100, 70.0 / 3));
   CHECK(near(cl::chain_share(3, 4, 100, false) * 100, 90));
+}
+
+TEST(a_chains_links_tip_toward_its_far_end_in_each_games_own_sense) {
+  // 45 degrees up: a positive pitch raises Quake's models, and drops Quake II's.
+  for (const bool pitch_up : {true, false}) {
+    std::vector<cl::Placed> links;
+    ge::core::Rng roll = ge::core::make_rng(1);
+    int entity = -1;
+    cl::Chain c;
+    c.pitch_up = pitch_up;
+    cl::place_chain({0, 0, 0}, {50, 0, 50}, c, roll, entity, links);
+    CHECK(links.size() == 3);
+    for (const cl::Placed& l : links) CHECK(near(l.angles.x, pitch_up ? 45 : -45));
+  }
 }
 
 TEST(a_splash_of_sparks_crackles_and_a_lasers_sparks_keep_their_colour) {

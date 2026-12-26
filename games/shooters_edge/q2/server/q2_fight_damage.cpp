@@ -313,6 +313,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
     pack(p.move.velocity, unpack(p.move.velocity) + dir * push);
   }
   if (damage == 0) return;  // the push lands
+  damage = tech_harm_done(s, attacker, damage);
   // Ground Zero's spheres: a defender halves the blow before anything else saves any of it.
   const int by = attacker >= 0 ? attacker : s.blow_from >= 0 ? -2 - s.blow_from : -1;
   if (s.opt.pack == gc::Q2Pack::ground_zero) damage = gz_sphere_hurt(s, target, by, damage);
@@ -341,11 +342,12 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
     if (armour > 0) mark_hit(s, p, 2, armour);
   }
   if (mates) return;
-  if (damage - saved > 0) mark_hit(s, p, 1, damage - saved);
+  const int felt = tech_harm_felt(s, target, damage - saved);
+  if (felt > 0) mark_hit(s, p, 1, felt);
   fight_dealt(s, attacker, target + 1, damage);
   stats_blow(s, attacker, target, weapon, damage);
   ctf_struck(s, attacker, target);
-  p.health -= float(damage - saved);
+  p.health -= float(felt);
   if (p.health <= 0) {
     p.health = std::max(p.health, -999.0f);
     p.killing_blow = damage;

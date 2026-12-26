@@ -261,7 +261,8 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
         !to_slot(e, w.slot))
       continue;
     if (cut && !q2_sight_hears(w, ear, e.origin)) continue;
-    if (block.size() + 18 + 13 > cap) break;                          // a sound's room kept too
+    if (block.size() + (e.text == "te_grapple_cable" ? 22 : 18) + 13 > cap)
+      break;                                                          // a sound's room kept too
     if (e.text == "te_damage_dealt" && !w.opt.hit_reports) continue;  // a stock client has none
     if (!write_flash(o, e)) write_temp_entity(o, e, w.opt.quake_looks);
   }
