@@ -152,7 +152,10 @@ struct Shots {
     where += v.name();
     for (const std::string& p : w.menu.problems()) {
       problems++;
-      lab.fail(where + ": " + p,
+      std::string fault = where;
+      fault += ": ";
+      fault += p;
+      lab.fail(fault,
                "fix the page's layout in games/shooters_edge/menu/demos_modern.cpp, "
                "demos_classic.cpp or the game's own look; rerun `make lab LAB=se-demos`. Skill: "
                "ui.");
@@ -161,8 +164,7 @@ struct Shots {
     ui::render(dl, img);
     ge::lab::Picture pic;
     pic.width = img.width, pic.height = img.height, pic.rgba = std::move(img.rgba);
-    lab.shot({where, title, caption, look_for, {{"viewport", v.name()}, {"look", look}}},
-             std::move(pic), det);
+    lab.shot({where, title, caption, look_for, {{"viewport", v.name()}, {"look", look}}}, pic, det);
   }
 
   // DEMOS walked as a player walks it, a picture of each stop.
@@ -209,7 +211,8 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   cl::SearchPath files;
   if (content == nullptr ||
       !cl::open_game_dir(install, cl::game_of(install, *content), files, error, *content)) {
-    lab.fail(error, "Pass --basedir=<the folder your game is installed in>. Skill: shooter.");
+    lab.fail(error,
+             "run make lab LAB=se-demos ARGS=--basedir=<your game's folder>. Skill: shooter.");
     return;
   }
   const cl::GameAdapter& adapter = cl::adapter_of(content->id);
@@ -219,7 +222,7 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   w.demos.attach(w.con, w.menu.demos(), {});
   w.con.execute("demo_folders \"" + [&] {
     std::vector<std::string> dirs;
-    const std::string all = lab.arg("dir");
+    const std::string& all = lab.arg("dir");
     for (size_t at = 0; at <= all.size();) {
       const size_t end = std::min(all.find(';', at), all.size());
       dirs.push_back(all.substr(at, end - at));
@@ -286,8 +289,9 @@ void run(ge::lab::Lab& lab) {
   sm::ClassicArt art;
   std::string error;
   if (!sm::load_q1_menu_art(find, &art, &error)) {
-    lab.fail("the menu's classic pictures did not load: " + error,
-             "check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp");
+    lab.fail(
+        "the menu's classic pictures did not load: " + error,
+        "see q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
     return;
   }
   w.host.table = &w.menu.set_table(sm::q1_menu());

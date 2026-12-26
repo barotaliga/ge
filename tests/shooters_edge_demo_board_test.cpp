@@ -77,7 +77,7 @@ TEST(demo_board_day_comes_from_the_matchs_line_or_the_name) {
   CHECK(!cl::demo_day_line("the match begins\n"));
   CHECK(wall(cl::demo_day_name("20080812-002118_duel_dm6.ged")) == kNight);
   CHECK(wall(cl::demo_day_name("4on4_sa_vs_koff[dm2]240208-2130.mvd")) == kSunday - 47);
-  CHECK(wall(cl::demo_day_name("2008-08-12_a_vs_b_dm6.qwd")) == kNight - 1278 + 12 * 3600);
+  CHECK(wall(cl::demo_day_name("2008-08-12_a_vs_b_dm6.qwd")) == kNight - 1278 + int64_t{12} * 3600);
   CHECK(!cl::demo_day_name("duel_a_vs_b[dm6]99_tmp458.mvd"));
   CHECK(!cl::demo_day_name("2008-13-41_a.qwd"));
 }

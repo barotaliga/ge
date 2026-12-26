@@ -143,8 +143,8 @@ std::optional<int64_t> unix_of(const Clock& c) {
                              ch::day(static_cast<unsigned>(c.day))};
   if (!d.ok() || c.year < 1996 || c.year > 2100 || c.hour > 23 || c.minute > 59 || c.second > 60)
     return {};
-  const int64_t wall = int64_t{ch::sys_days(d).time_since_epoch().count()} * 86400 + c.hour * 3600 +
-                       c.minute * 60 + c.second;
+  const int64_t wall = int64_t{ch::sys_days(d).time_since_epoch().count()} * 86400 +
+                       int64_t{c.hour} * 3600 + int64_t{c.minute} * 60 + c.second;
   return wall - ge::replay::local_utc_offset(wall);
 }
 
