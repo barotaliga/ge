@@ -13,10 +13,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <vector>
 
 #include "bot/brain/map_nav_parts.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "shooter/trace.hpp"
 #include "shooter/world.hpp"
 
@@ -82,6 +84,34 @@ std::vector<NavExtraLink> slit_drops(NavGraph& g, const ge::shooter::MoveWorld& 
     out.push_back({static_cast<int32_t>(n), under, NavKind::drop,
                    off(o, in) / kWalk_ups + 0.3f + fall / 800});
     g.slits.push_back({static_cast<int32_t>(n), under, in});
+  }
+  return out;
+}
+
+std::vector<NavExtraLink> leaf_drops(const BotView& s, const ge::shooter::MapSpec& spec,
+                                     const std::vector<EntityBlock>& blocks, NavGraph& g,
+                                     const ge::shooter::MoveWorld& w,
+                                     const std::vector<uint8_t>& harm, std::vector<int>& doors) {
+  constexpr int kStartOpen = 1, kAlong = 64 | 128;  // hinged along x or along y
+  constexpr float kThick = 24;                      // a leaf is this thick or less, units
+  std::vector<NavExtraLink> out;
+  for (const EntityBlock& b : blocks) {
+    const char* cn = block_value(b, "classname");
+    const char* model = block_value(b, "model");
+    const char* sf = block_value(b, "spawnflags");
+    const int flags = sf != nullptr ? std::atoi(sf) : 0;
+    if (cn == nullptr || model == nullptr || model[0] != '*' ||
+        std::strcmp(cn, "func_door_rotating") != 0 || (flags & kAlong) == 0 ||
+        (flags & kStartOpen) != 0 || block_value(b, "targetname") == nullptr)
+      continue;
+    const ModelBox box = model_box(spec, std::atoi(model + 1));
+    const int e = way_parts::edict_of(s, model);
+    if (!box.ok || e < 0 || box.maxs.z - box.mins.z > kThick) continue;
+    const ge::shooter::Vec3f at = s.sv.edicts[static_cast<size_t>(e)].origin;
+    for (const NavExtraLink& l : slit_drops(g, w, at + box.mins, at + box.maxs, harm)) {
+      out.push_back(l);
+      doors.push_back(e);
+    }
   }
   return out;
 }

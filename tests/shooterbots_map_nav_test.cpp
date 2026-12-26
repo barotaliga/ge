@@ -23,6 +23,8 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/way_parts.hpp"
+#include "brush/read.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
@@ -219,7 +221,20 @@ TEST(a_walk_across_a_killing_strip_is_cut_and_one_beside_it_stays) {
   pit.links = {drop};
   pit.nodes[0].links = 1;
   CHECK(sb::cut_hurt_links(pit, strip) == 1);
+  // A jump over the strip's hall down to a floor under the strip comes down through it.
+  pit.nodes[0].origin = {-200, 1400, 1100};
+  pit.nodes[1].origin = {-200, 900, 200};
+  sb::NavLink jump = drop;
+  jump.kind = sb::NavKind::jump;
+  pit.links = {jump};
+  pit.nodes[0].links = 1;
+  CHECK(sb::cut_hurt_links(pit, strip) == 1);
+  pit.nodes[1].origin = {-200, 1300, 200};
+  pit.links = {jump};
+  pit.nodes[0].links = 1;
+  CHECK(sb::cut_hurt_links(pit, strip) == 0);
   // Away from it, it does not.
+  pit.nodes[0].origin = {-200, 690, 624};
   pit.nodes[1].origin = {-200, 620, 472};
   pit.links = {drop};
   pit.nodes[0].links = 1;
@@ -260,6 +275,178 @@ TEST(a_ladder_under_an_overhang_is_not_climbed_and_one_clear_to_its_top_is) {
   CHECK_MSG(!sb::ladder_climb_clear(shut.sv, {60, -32, 0}, {64, 32, 256}, foot, 0.f),
             "a ladder under a ledge reads as clear: the climber's box is no longer swept up its "
             "face (ladder_climb_clear in map_nav.cpp)");
+}
+
+namespace {
+
+struct View {
+  explicit View(const sh::Server& server) : sv(server) {}
+  const sh::Server& sv;
+  sh::RulesWorld world;
+  std::vector<std::string> models{"", "world"}, sounds{""};
+  std::string map_name = "test";
+};
+
+}  // namespace
+
+// mine3's ladder out of the water: a leaf that turns lies shut over it. The climb is kept apart
+// with the leaf's door, for when it has turned; under anything else that is shut there is none.
+TEST(a_climb_under_a_turning_leaf_waits_for_the_leaf) {
+  namespace lb = ge::test::loop;
+  constexpr int kLadder = 0x20000000;
+  ge::brush::BrushWorld world;
+  world.models.resize(1);
+  const auto add = [&](sh::Vec3f lo, sh::Vec3f hi, int contents) {
+    const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
+    world.models[0].push_back(ge::brush::box_brush(a, b, contents, "world/wall"));
+  };
+  add({-512, -512, -64}, {512, 512, 0}, 1);
+  add({64, -512, 0}, {512, 512, 256}, 1);
+  add({60, -32, 0}, {64, 32, 256}, kLadder);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error), error);
+  ge::brush::Map map;
+  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+
+  lb::Bench bench;
+  bench.start({lb::box({-512, -512, -64}, {512, 512, 0}), lb::box({64, -512, 0}, {512, 512, 256})},
+              {{lb::box({-40, -40, 180}, {60, 40, 190})}});
+  const int leaf = sh::spawn_edict(bench.sv);
+  sh::Edict& d = bench.ent(leaf);
+  d.solid = sh::kSolidBsp;
+  d.movetype = sh::kMovetypePush;
+  d.modelindex = 2;
+  sh::set_size(bench.sv, leaf, {-40, -40, 180}, {60, 40, 190});
+  sh::set_origin(bench.sv, leaf, {0, 0, 0});
+  View view(bench.sv);
+  view.models.push_back("*1");
+
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {20, 0, 24};
+  g.nodes[1].origin = {96, 0, 280};
+  const auto climbs = [&](const char* classname, std::vector<sb::MapNav::LidClimb>& lids) {
+    std::vector<sb::EntityBlock> blocks(1);
+    blocks[0].pairs = {{"classname", classname}, {"model", "*1"}, {"targetname", "lever"}};
+    std::vector<int32_t> doors;
+    return sb::map_nav_parts::ladder_links(sb::BotView(view), g, map, blocks, doors, lids);
+  };
+  std::vector<sb::MapNav::LidClimb> lids;
+  CHECK(climbs("func_door_rotating", lids).empty());
+  CHECK_MSG(lids.size() == 1, "the climb under the leaf is lost: " + std::to_string(lids.size()));
+  if (lids.size() == 1)
+    CHECK(lids[0].door == leaf && lids[0].link.from == 0 && lids[0].link.to == 1 &&
+          lids[0].link.ladder);
+  lids.clear();
+  CHECK(climbs("func_wall", lids).empty() && lids.empty());
+  // Out of the way, it is a climb like any other.
+  sh::set_origin(bench.sv, leaf, {-300, 0, 0});
+  CHECK(climbs("func_door_rotating", lids).size() == 1 && lids.empty());
+}
+
+// mine3's lift out: a floor, a rail along its west side and a post at a corner. He goes in by its
+// open side, not over the rail. A plain door that rises has no floor of its own: the way through
+// where it stands is the way through it once it is open, and stays.
+TEST(a_lift_cars_railing_is_no_way_in_and_its_open_side_is) {
+  namespace br = ge::brush;
+  const auto box = [](sh::Vec3f a, sh::Vec3f b) {
+    const float lo[3] = {a.x, a.y, a.z}, hi[3] = {b.x, b.y, b.z};
+    return br::box_brush(lo, hi, 1, "world/floor");
+  };
+  const auto links_left = [&](const std::vector<br::WorldBrush>& car, uint8_t in_wall) {
+    br::BrushWorld w;
+    w.models.resize(2);
+    w.models[0].push_back(box({-512, -512, -64}, {512, 512, 0}));
+    w.models[1] = car;
+    std::vector<uint8_t> bytes;
+    std::string error;
+    br::Map map;
+    CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+    CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+    br::BrushTracer tracer(map);
+    const int e = 7;
+    sb::NavGraph g;
+    g.nodes.resize(4);
+    g.nodes[3].origin = {-56, 56, 24};  // in its corner post
+    g.nodes[0].origin = {-82, 0, 24};   // beside the rail
+    g.nodes[1].origin = {0, 0, 26};     // in the car
+    g.nodes[2].origin = {0, -82, 24};   // before its open side
+    for (sb::NavNode& n : g.nodes) n.mover = e;
+    const auto link = [](int32_t to) {
+      sb::NavLink l;
+      l.to = to;
+      l.kind = sb::NavKind::walk;
+      return l;
+    };
+    g.links = {link(1), link(0), link(2), link(1)};
+    g.nodes[0].links = 1;
+    g.nodes[1].first_link = 1;
+    g.nodes[1].links = 2;
+    g.nodes[2].first_link = 3;
+    g.nodes[2].links = 1;
+    const sb::LiftCar cars[] = {
+        {e, sh::brushes_solid(tracer, 1, {}, {-64, -64, 0}, {64, 64, 200})}};
+    std::vector<uint8_t> walled;
+    const int64_t cut = sb::cut_car_walls(g, cars, walled);
+    CHECK(walled == (std::vector<uint8_t>{0, 0, 0, in_wall}));
+    CHECK(cut + static_cast<int64_t>(g.links.size()) == 4);
+    std::vector<int32_t> left;
+    left.reserve(g.nodes.size());
+    for (const sb::NavNode& n : g.nodes) left.push_back(n.links);
+    return left;
+  };
+  const std::vector<int32_t> car =
+      links_left({box({-64, -64, 0}, {64, 64, 2}), box({-64, -64, 18}, {-48, 48, 34}),
+                  box({-64, 48, 2}, {-48, 64, 200})},
+                 1);
+  CHECK_MSG(car == (std::vector<int32_t>{0, 1, 1, 0}),
+            "the rail is walked through, or the open side shut (cut_car_walls)");
+  CHECK(links_left({box({-64, -8, 0}, {64, 8, 200})}, 0) == (std::vector<int32_t>{1, 2, 1, 0}));
+}
+
+// cool1's ladder out of the bottom of its shaft: it runs on up a blank wall past a ledge beside it.
+// The climb ends on that ledge, let go of over it; walled off from the ladder there is none.
+TEST(a_ladder_with_no_floor_at_its_top_is_left_onto_the_ledge_beside_it) {
+  namespace lb = ge::test::loop;
+  constexpr int kLadder = 0x20000000;
+  ge::brush::BrushWorld world;
+  world.models.resize(1);
+  const auto add = [&](sh::Vec3f lo, sh::Vec3f hi, int contents) {
+    const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
+    world.models[0].push_back(ge::brush::box_brush(a, b, contents, "world/wall"));
+  };
+  add({-512, -512, -64}, {512, 512, 0}, 1);
+  add({64, -512, 0}, {512, 512, 512}, 1);
+  add({60, -20, 0}, {64, 20, 256}, kLadder);
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error), error);
+  ge::brush::Map map;
+  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {40, 0, 24};
+  g.nodes[1].origin = {40, 40, 212};
+  const auto climbs = [&](bool walled) {
+    std::vector<sh::Brush> solid = {lb::box({-512, -512, -64}, {512, 512, 0}),
+                                    lb::box({64, -512, 0}, {512, 512, 512}),
+                                    lb::box({-64, 32, 0}, {64, 300, 188})};
+    if (walled) solid.push_back(lb::box({-64, 18, 188}, {64, 22, 400}));
+    lb::Bench bench;
+    bench.start(solid);
+    View view(bench.sv);
+    std::vector<int32_t> doors;
+    std::vector<sb::MapNav::LidClimb> lids;
+    return sb::map_nav_parts::ladder_links(sb::BotView(view), g, map, {}, doors, lids);
+  };
+  const std::vector<sb::NavExtraLink> up = climbs(false);
+  CHECK_MSG(up.size() == 1, std::to_string(up.size()) + " climbs, one onto the ledge wanted");
+  if (up.size() == 1)
+    CHECK(up[0].from == 0 && up[0].to == 1 && up[0].ladder && up[0].face == 0 &&
+          up[0].leave_z == 256);
+  CHECK(climbs(true).empty());
 }
 
 // boss2's gallery blade: 128 across and 8 deep, turned round z at its middle; its model built

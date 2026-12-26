@@ -283,6 +283,7 @@ struct NavLink {
   // `face` (degrees, into the ladder), forward held with the view up, until over its top.
   bool ladder = false;
   float face = 0;
+  float leave_z = 0;  // and one left sideways onto a floor beside it: from this height (0: its top)
   // A moving platform's link (onto it, off it, or a ride on it): the stop the platform stands at
   // for it (onto and off: then; a ride: where it ends), or -1.
   int32_t stop = -1;
@@ -497,6 +498,7 @@ struct NavExtraLink {
   bool hot = false;       // a blast jump a hot file recorded (NavLink::hot)
   bool ladder = false;    // a climb up a ladder (NavLink::ladder)
   float face = 0;         // and the heading into its face (NavLink::face)
+  float leave_z = 0;      // and the height it is left sideways at (NavLink::leave_z)
   int32_t stop = -1;      // a moving platform's stop it is for (NavLink::stop)
   bool deadly = false;    // over lava or slime (NavLink::deadly)
 };
@@ -702,6 +704,10 @@ int32_t nav_add_lifted(NavGraph& g);
 // round gets a stop more for each floor of `nodes` its top passes level with, beside a run straight
 // up or down (never past 32 stops). One that waits anywhere, or an elevator, is left as it is.
 void nav_pass_floors(NavMover& m, std::span<const NavNode> nodes);
+// Where a player stands on a platform's top, its box `lo` to `hi` in `there`, when no column of the
+// grid is held up there (ware2's two are frames round a hole a player wide): the spot in `at` with
+// the most room to stand all round it, nearest the middle among those; false when there is none.
+bool nav_frame_spot(const ge::shooter::MoveWorld& there, Vec3f lo, Vec3f hi, Vec3f& at);
 
 // REPAIRING POCKETS (`nav_bridge_pockets`): after the build (and the water, the teleporters),
 // a POCKET is a set of nodes, joined by links among themselves, that the map's main part (the

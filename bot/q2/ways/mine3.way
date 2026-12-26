@@ -1,2 +1,4 @@
-# mine3: the buttons, keys and triggers that open the way, in order, and the way out.
-exit 324 -3228 -520  # to mine2
+# mine3: under water to the hatch over the lever, back, over the bridge and down the lift.
+trigger -440 -16 -688   # opens the hatch at -488 -16 -536
+trigger -472 320 -468   # lowers the bridge at -800 433 -518, opens the door at -345 -1606 -716
+button -1252 1473 -515    # the service elevator to fact1

@@ -70,6 +70,30 @@ bool start_open(const EntityBlock& b) {
   return sf && (std::atoi(sf) & 1) != 0;
 }
 
+std::vector<LiftCar> rising_doors(const BotView& s, const sh::MapSpec& spec,
+                                  ge::brush::BrushTracer* tracer,
+                                  const std::vector<EntityBlock>& blocks) {
+  constexpr float kLift = 128;  // a car's walls and what it goes up by, units
+  std::vector<LiftCar> out;
+  if (!spec.brushes || tracer == nullptr) return out;
+  for (const EntityBlock& b : blocks) {
+    const char* cn = block_value(b, "classname");
+    const char* an = block_value(b, "angle");
+    const char* model = block_value(b, "model");
+    if (!cn || std::strcmp(cn, "func_door") != 0 || !an || std::atoi(an) != -1 || !model ||
+        model[0] != '*' || start_open(b))
+      continue;
+    const int m = std::atoi(model + 1);
+    if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
+    const ModelBox bm = model_box(spec, m);
+    const int e = edict_of(s, model);
+    if (e < 0 || bm.maxs.z - bm.mins.z < kLift) continue;
+    if (sh::length(s.sv.edicts[static_cast<size_t>(e)].origin) < 1)
+      out.push_back({e, model_solid(spec, tracer, m, {})});
+  }
+  return out;
+}
+
 sh::Vec3f door_open_place(const EntityBlock& b, sh::Vec3f lo, sh::Vec3f hi, sh::Vec3f at,
                           float spread) {
   if (!start_open(b) || sh::length(at) >= 1) return at;

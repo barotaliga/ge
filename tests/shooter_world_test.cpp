@@ -165,6 +165,28 @@ TEST(brushes_free_box_contents_and_point_trace) {
   CHECK(q.fraction == 1);
 }
 
+TEST(a_brush_model_holds_nothing_past_its_own_bounds) {
+  br::BrushWorld w;
+  w.models.resize(2);
+  w.models[0].push_back(wbox(-512, -512, -16, 512, 512, 0, sh::kSqSolid));
+  w.models[1].push_back(wbox(-64, -64, 0, 64, 64, 128, sh::kSqWater));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  br::Map map;
+  CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+  CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+  br::BrushTracer tracer(map);
+  sh::MoveWorld world;
+  world.solids[0] = sh::brushes_solid(tracer, 0, {}, {-512, -512, -16}, {512, 512, 0});
+  // The model moved 200 to the east, its bounds ending short of what its tree counts as inside.
+  world.solids[1] = sh::brushes_solid(tracer, 1, {200, 0, 0}, {-64, -64, 0}, {64, 32, 128});
+  world.count = 2;
+  CHECK(sh::brush_bits_at(world, {200, 0, 64}) == sh::kSqWater);
+  CHECK(sh::brush_bits_at(world, {200, 48, 64}) == 0);
+  CHECK(sh::brush_bits_at(world, {0, 0, 64}) == 0);
+  CHECK(sh::brush_bits_at(world, {0, 0, -8}) == sh::kSqSolid);  // the world's own has no such end
+}
+
 namespace {
 
 // The same floor of metal (surface flag 0x1000) as a version 46 map, a slick arch lying on it

@@ -497,6 +497,49 @@ TEST(a_ladder_higher_than_its_floor_is_climbed_over_its_top) {
   CHECK_MSG(z >= 300, "he hung on the ladder at " + std::to_string(z) + ", level with its floor");
 }
 
+// A ladder left sideways onto a floor beside it under its top (cool1's, out of its shaft): he
+// climbs past that floor to the height it is let go of, then goes across and stays with it in the
+// fall.
+TEST(a_ladder_left_sideways_is_let_go_of_over_the_floor_beside_it) {
+  sb::NavGraph g;
+  g.nodes.resize(2);
+  g.nodes[0].origin = {0, 0, 24};
+  g.nodes[1].origin = {0, 40, 212};
+  sb::NavLink l;
+  l.to = 1;
+  l.ladder = true;
+  l.kind = sb::NavKind::walk;
+  l.time_s = 2;
+  l.leave_z = 256;
+  g.links = {l};
+  g.nodes[0].links = 1;
+  g.lo = {-64, -64, 0};
+  g.hi = {64, 64, 512};
+  sb::Pilot p;
+  sb::pilot_init(p, g, {}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.maxspeed = 300;
+  p.goal = 1;
+  p.route = {0, 1};
+  p.mode = sb::PilotMode::walk;
+  float let_go = 0;
+  for (float z = 24; z < 300 && let_go == 0; z += 2) {
+    s.origin = {0, 0, z};
+    s.velocity = {0, 0, 154};
+    s.onground = z < 25;
+    sb::pilot_step(p, s, 13);
+    if (!p.climbing) let_go = z;
+  }
+  CHECK_MSG(let_go == 256, "he let go of the ladder at " + std::to_string(let_go));
+  s.origin = {0, 12, 230};  // falling, not over the floor yet
+  s.velocity = {0, 90, -120};
+  sb::pilot_step(p, s, 13);
+  CHECK_MSG(!p.climbing, "back at the ladder in the fall onto the floor beside it");
+  s.origin = {0, 10, 190};  // past it: up the ladder again
+  sb::pilot_step(p, s, 13);
+  CHECK(p.climbing);
+}
+
 TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {
   const Beam beam(16);
   sb::Pilot p;

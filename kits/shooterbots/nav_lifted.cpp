@@ -8,11 +8,13 @@
 //
 // And the platforms that never stand still (fact2's two, round and round a shaft past two
 // halls): a stop is added at each floor beside a run straight up or down, where the top passes
-// level with it, so the build finds the step on and the step off there.
+// level with it, so the build finds the step on and the step off there. One that is a frame round a
+// hole (ware2's) is stood on at its rim (`nav_frame_spot`).
 //
 // ge:summary Rides on a platform that rises through the floor or water he stands in: lifted by it
 // ge:keywords nav lifted platform func-train rises through-floor wait-over ride nav_add_lifted
 // ge:keywords nav_pass_floors paternoster passing-platform
+// ge:keywords nav_frame_spot frame-platform hole-in-the-middle
 // ge:skill shooterbots
 // ge:test tests/shooterbots_nav_gaps_test.cpp
 #include <algorithm>
@@ -21,6 +23,7 @@
 #include <vector>
 
 #include "core/math.hpp"
+#include "shooter/world.hpp"
 #include "shooterbots/nav.hpp"
 
 namespace ge::shooterbots {
@@ -76,6 +79,47 @@ void nav_pass_floors(NavMover& m, std::span<const NavNode> nodes) {
   if (stops.size() == ns) return;
   m.stops = std::move(stops);
   m.stop_wait_s.assign(m.stops.size(), 0.f);
+}
+
+bool nav_frame_spot(const ge::shooter::MoveWorld& there, Vec3f lo, Vec3f hi, Vec3f& at) {
+  constexpr float kEach = 8;  // a spot every so often, units
+  constexpr int kMost = 16;   // spots a side: a wider top has columns of its own on it
+  const float stand = hi.z - kPlayerMins.z;
+  const int nx = static_cast<int>((hi.x - lo.x) / kEach) + 1;
+  const int ny = static_cast<int>((hi.y - lo.y) / kEach) + 1;
+  if (nx > kMost || ny > kMost) return false;
+  const auto spot = [&](int i, int j) {
+    return Vec3f{lo.x + kEach * static_cast<float>(i), lo.y + kEach * static_cast<float>(j), stand};
+  };
+  const auto cell = [&](int i, int j) {
+    return static_cast<size_t>(j) * static_cast<size_t>(nx) + static_cast<size_t>(i);
+  };
+  std::vector<uint8_t> held(cell(0, ny), 0);
+  for (int j = 0; j < ny; j++)
+    for (int i = 0; i < nx; i++) {
+      const Vec3f p = spot(i, j);
+      const ge::shooter::HullTrace down =
+          ge::shooter::player_trace(there, {p.x, p.y, stand + 1}, {p.x, p.y, stand - 1});
+      held[cell(i, j)] = !down.startsolid && down.fraction < 1;
+    }
+  const Vec3f mid = (lo + hi) * 0.5f;
+  int most = 0;
+  float near = 0;
+  for (int j = 0; j < ny; j++)
+    for (int i = 0; i < nx; i++) {
+      if (held[cell(i, j)] == 0) continue;
+      int room = 0;
+      for (int b = std::max(j - 1, 0); b <= std::min(j + 1, ny - 1); b++)
+        for (int a = std::max(i - 1, 0); a <= std::min(i + 1, nx - 1); a++)
+          room += held[cell(a, b)];
+      const Vec3f p = spot(i, j);
+      const float d = (p.x - mid.x) * (p.x - mid.x) + (p.y - mid.y) * (p.y - mid.y);
+      if (room < most || (room == most && d >= near)) continue;
+      most = room;
+      near = d;
+      at = p;
+    }
+  return most > 0;
 }
 
 int32_t nav_add_lifted(NavGraph& g) {

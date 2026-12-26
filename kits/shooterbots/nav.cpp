@@ -846,6 +846,49 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       };
       const int32_t mid_i = middle(g.lo.x, lo.x, hi.x, i0, i1);
       const int32_t mid_j = middle(g.lo.y, lo.y, hi.y, j0, j1);
+      // A node on its top at column (i, j), and the steps on and off beside it at this stop:
+      // whether there are any.
+      const auto stood_on = [&](Vec3f on, int32_t i, int32_t j) {
+        NavNode t;
+        t.origin = on;
+        t.col = i;
+        t.row = j;
+        t.mover = m.ent;
+        t.ride = m.ent;
+        t.stop = static_cast<int32_t>(k);
+        const int32_t ti = static_cast<int32_t>(g.nodes.size());
+        g.nodes.push_back(t);
+        edge.push_back(0);
+        out.emplace_back();
+        tops[k].push_back({t.origin - m.stops[k], ti});
+        bool steps = false;
+        // On and off beside it, with the platform at this stop.
+        each_column(t, 1, [&](int32_t, int32_t, int32_t b) {
+          const NavNode& nb = g.nodes[static_cast<size_t>(b)];
+          if (nb.mover == m.ent) return;
+          for (int dir = 0; dir < 2; dir++) {
+            const size_t from = dir == 0 ? static_cast<size_t>(b) : static_cast<size_t>(ti);
+            const int32_t to = dir == 0 ? ti : b;
+            const float rise = g.nodes[static_cast<size_t>(to)].origin.z - g.nodes[from].origin.z;
+            if (rise > kJumpUp) continue;
+            Try tries[1 + std::size(jumps)];
+            int n = 0;
+            tries[n++] = walk;
+            if (rise > kStepHeight)
+              for (int q = 0; q < njumps; q++) tries[n++] = jumps[q];
+            const size_t before = out[from].size();
+            prove_in(there, from, to, tries, n, out[from]);
+            if (out[from].size() > before) {
+              out[from].back().mover = m.ent;
+              out[from].back().stop = static_cast<int32_t>(k);
+              out[from].back().time_s += passing_s(m, k);
+              docked[k] |= out[from].back().kind == NavKind::walk;
+              steps = true;
+            }
+          }
+        });
+        return steps;
+      };
       for (int32_t i = i0; i <= i1; i++)
         for (int32_t j = j0; j <= j1; j++) {
           if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) continue;
@@ -867,44 +910,20 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
             for (const Vec3f& f : floors)
               if (f.z >= stand - 2 && f.z <= stand + 2) on = &f;
           }
-          if (on == nullptr) continue;
-          NavNode t;
-          t.origin = *on;
-          t.col = i;
-          t.row = j;
-          t.mover = m.ent;
-          t.ride = m.ent;
-          t.stop = static_cast<int32_t>(k);
-          const int32_t ti = static_cast<int32_t>(g.nodes.size());
-          g.nodes.push_back(t);
-          edge.push_back(0);
-          out.emplace_back();
-          tops[k].push_back({t.origin - m.stops[k], ti});
-          // On and off beside it, with the platform at this stop.
-          each_column(t, 1, [&](int32_t, int32_t, int32_t b) {
-            const NavNode& nb = g.nodes[static_cast<size_t>(b)];
-            if (nb.mover == m.ent) return;
-            for (int dir = 0; dir < 2; dir++) {
-              const size_t from = dir == 0 ? static_cast<size_t>(b) : static_cast<size_t>(ti);
-              const int32_t to = dir == 0 ? ti : b;
-              const float rise = g.nodes[static_cast<size_t>(to)].origin.z - g.nodes[from].origin.z;
-              if (rise > kJumpUp) continue;
-              Try tries[1 + std::size(jumps)];
-              int n = 0;
-              tries[n++] = walk;
-              if (rise > kStepHeight)
-                for (int q = 0; q < njumps; q++) tries[n++] = jumps[q];
-              const size_t before = out[from].size();
-              prove_in(there, from, to, tries, n, out[from]);
-              if (out[from].size() > before) {
-                out[from].back().mover = m.ent;
-                out[from].back().stop = static_cast<int32_t>(k);
-                out[from].back().time_s += passing_s(m, k);
-                docked[k] |= out[from].back().kind == NavKind::walk;
-              }
-            }
-          });
+          if (on != nullptr) stood_on(*on, i, j);
         }
+      // A frame with a hole through its middle, as wide as he is, holds nobody on any column.
+      // One with no floor beside it leads nowhere: borne up there he took it for the place he
+      // stands at, with no way on (fact2's car, run up under its shaft's roof).
+      Vec3f on;
+      if (tops[k].empty() && nav_frame_spot(there, lo, hi, on) &&
+          !stood_on(on, static_cast<int32_t>((on.x - g.lo.x) / set.spacing),
+                    static_cast<int32_t>((on.y - g.lo.y) / set.spacing))) {
+        g.nodes.pop_back();
+        edge.pop_back();
+        out.pop_back();
+        tops[k].pop_back();
+      }
     }
     // Across a gap at each stop: a running jump off its top to a floor a few columns off that
     // nothing else reaches, and back onto its top, landing anywhere on it (boss1's ferries over
@@ -1293,6 +1312,7 @@ void nav_add_links(NavGraph& g, std::span<const NavExtraLink> extra) {
       l.hot = e.hot;
       l.ladder = e.ladder;
       l.face = e.face;
+      l.leave_z = e.leave_z;
       l.stop = e.stop;
       links.push_back(l);
     }

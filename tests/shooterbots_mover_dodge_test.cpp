@@ -259,6 +259,26 @@ TEST(a_crusher_coming_down_is_left) {
   CHECK(cmd.forward != 0 || cmd.side != 0);
 }
 
+// mine4's ledge under its crusher, a shaft beside it: the step clear is one along the ledge.
+TEST(a_step_clear_of_a_crusher_is_not_one_into_a_deep_pit) {
+  Floor x;
+  x.bench = {};
+  // A ledge 48 wide, running east and west, 600 over the floors either side of it.
+  x.bench.start({lb::box({-1024, -24, -600}, {1024, 24, 0}),
+                 lb::box({-1024, -1024, -664}, {1024, 1024, -600})});
+  x.mover = sh::spawn_edict(x.bench.sv);
+  sh::Edict& me = x.bench.sv.edicts[1];
+  me.origin = {0, 0, 24.03125f};
+  me.flags |= sh::kFlagOnGround;
+  x.g.crushers = {x.mover};
+  x.f->bot.pilot.pilot.set.lip_walk = 100;
+  sh::MoveCmd cmd;
+  cmd.angles.y = 90;  // looking out over the pit
+  CHECK(x.step({0, 0, 160}, {0, 0, -100}, cmd));
+  CHECK_MSG(cmd.forward == 0 && cmd.side != 0,
+            "the step clear of the crusher was one off the ledge: read deep_beside");
+}
+
 TEST(he_does_not_run_in_under_a_crusher_on_its_way_down) {
   Floor x;
   sh::MoveCmd ahead;

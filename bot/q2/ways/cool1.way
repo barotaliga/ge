@@ -1,0 +1,5 @@
+# cool1 (Cooling Facility): the buttons and triggers that open the way, in order, and the way out.
+button -2040 -128 -288  # draws the cover off the shaft at -1444 -270 -424
+trigger -452 -1572 -702 # down the shaft and through the pools: starts the first piston
+button -272 -1754 -436  # up the piston: starts the two above it
+exit -384 600 -452      # up those two, through the offices and down the drain, to power2

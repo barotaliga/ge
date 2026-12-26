@@ -1,0 +1,14 @@
+# bunk1 (Ammo Depot): the buttons that open the way, in order, and the way out.
+button 416 -642 -16     # opens the double door at 128 -224 64
+button -512 450 -160    # brings the lift at -960 -64 down
+button -512 -24 240     # up it: opens the floor at -512 588 -16
+go -896 1000 -19        # over the hanging bridge, while it hangs there
+button -1343 1122 72    # shot: the force field off
+button -1280 872 32     # blows the wall at -984 330 up
+button -1760 1390 -96   # opens the door at -1664 1472 -64
+button -1535 1824 -88   # the lift up
+button -2242 1824 320   # the other lift, down
+button -1346 1280 112   # opens the double door at -224 1344 128
+button -64 574 112      # the lift up beside it
+button -1662 0 312      # opens the turning door at -1728 44 148
+exit -3128 1464 172     # to ware1

@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -18,6 +20,7 @@ namespace ge::shooterbots {
 
 namespace {
 
+constexpr float kStepUp = 18;     // stepped up without a climb
 constexpr float kSinkPitch = 89;  // a swimmer's view pitched down to sink out of the water
 
 // Where in a cell's column a player's origin is wet and free, a share of the cell off its centre:
@@ -172,6 +175,11 @@ MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec, const MoveSettings* s
   if (s.waterlevel >= 3) c.buttons = kButtonJump;
   const float bank = exit.z + kPlayerMins.z;  // the floor the exit node stands on
   if (set != nullptr && s.waterlevel == 2 && bank > s.origin.z + set->waterjump_open)
+    c.buttons = kButtonJump;
+  // On the floor of a shallow, up off it: the water jump wants the air over the bank's lip, which
+  // from down there can be the water's own top inch (hangar2's sewer, below its stairs).
+  if (set != nullptr && s.waterlevel == 2 && s.ground != -1 &&
+      bank > s.origin.z + kPlayerMins.z + kStepUp)
     c.buttons = kButtonJump;
   return c;
 }
@@ -572,6 +580,46 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
     extra.push_back({static_cast<int32_t>(a), best, NavKind::swim, s});
     out.falls++;
   };
+  // Water he swims in with his feet at its floor, too shallow for a cell (hangar2's sewer, 40 units
+  // under the stairs out of it: no jump from it and no swim node by it): its floor's nodes, by
+  // their column, and the climb out from the nearest that proves it.
+  std::vector<std::vector<int32_t>> shallows(static_cast<size_t>(nx) * static_cast<size_t>(ny));
+  for (size_t b = 0; b < floors; b++) {
+    const Vec3f p = g.nodes[b].origin;
+    const int64_t c = cell_of(p);
+    if (c < 0 || g.swim_node[static_cast<size_t>(c)] >= 0 || !swum_at(world, p)) continue;
+    shallows[static_cast<size_t>(c) % shallows.size()].push_back(static_cast<int32_t>(b));
+  }
+  const auto out_of_shallows = [&](size_t a, Vec3f o) {
+    const auto ci = static_cast<int32_t>(std::floor((o.x - g.lo.x) / cell));
+    const auto cj = static_cast<int32_t>(std::floor((o.y - g.lo.y) / cell));
+    const auto reach = static_cast<int32_t>(std::ceil(set.exit_reach / cell));
+    std::vector<std::pair<float, int32_t>> by;
+    for (int32_t j = std::max(cj - reach, 0); j <= std::min(cj + reach, ny - 1); j++)
+      for (int32_t i = std::max(ci - reach, 0); i <= std::min(ci + reach, nx - 1); i++)
+        for (const int32_t b :
+             shallows[static_cast<size_t>(j) * static_cast<size_t>(nx) + static_cast<size_t>(i)]) {
+          const Vec3f d = o - g.nodes[static_cast<size_t>(b)].origin;
+          const float dd = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+          if (d.z > kStepUp && d.z <= set.climb && dd <= set.exit_reach) by.push_back({dd, b});
+        }
+    std::sort(by.begin(), by.end());
+    for (size_t x = 0; x < by.size() && static_cast<int>(x) < set.exit_tries; x++) {
+      const NavNode& b = g.nodes[static_cast<size_t>(by[x].second)];
+      bool joined = false;
+      for (int32_t k = 0; k < b.links; k++)
+        joined = joined || g.links[static_cast<size_t>(b.first_link) + static_cast<size_t>(k)].to ==
+                               static_cast<int32_t>(a);
+      if (joined) return;
+      if (against_current(world, b.origin, o)) continue;
+      out.proofs++;
+      const float s = out_time(world, set.move, b.origin, o, set.prove_s);
+      if (s < 0) continue;
+      extra.push_back({by[x].second, static_cast<int32_t>(a), NavKind::swim, s});
+      out.exits++;
+      return;
+    }
+  };
   // A dry edge and the water under it: out by the proven climb, in off the edge.
   const auto span = static_cast<int32_t>(std::ceil(set.exit_reach / cell)) + 1;
   struct Near {
@@ -599,6 +647,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           if (dd <= set.exit_reach) near.push_back({dd, w, place(i, j, k)});
         }
     if (near.empty()) {
+      out_of_shallows(a, o);
       fall_ins(a, o);
       continue;
     }
@@ -626,6 +675,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
     // No climb out from here (a ledge a swimmer cannot climb: base1's pool room's), but off its
     // edge into the water under it all the same: in by the nearest, the way back out elsewhere.
     if (!out_proven) {
+      out_of_shallows(a, o);
       size_t in = 0;
       while (in < near.size() && !open_from(world, o, near[in].at)) in++;
       if (in == near.size()) continue;

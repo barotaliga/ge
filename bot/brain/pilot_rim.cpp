@@ -162,6 +162,15 @@ Vec3f slid_with(const Pilot& p, Vec3f at, Vec3f target) {
 
 float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {
   if (p.floor_slides()) return 1;
+  // Off a platform that passes the floor without waiting: at a run, or it is past the opening
+  // before he is through it (fact2's cars, over their deep shaft).
+  if (p.set.board_free && l.kind == NavKind::walk && l.mover >= 0 &&
+      node(*p.g, l.to).mover != l.mover) {
+    const NavMover* m = mover_of(p.g->movers, l.mover);
+    if (m != nullptr && moving_platform(*m) && never_waits(*m) &&
+        steps_off_now(p, s, *m, node(*p.g, l.to)))
+      return 1;
+  }
   if (!s.onground)
     return p.set.fall_walk > 0 && p.clock_s - p.ledge_s < kLedgeAir_s ? p.set.fall_walk : 1.f;
   for (int32_t n = 0; p.set.fall_walk > 0 && n < std::min(p.falls, kFellKept); n++)
@@ -253,6 +262,27 @@ int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear
     const float dz = c.origin.z - at.z, d = across(at, c.origin);
     if (c.swim || c.links == 0 || dz > kStepHeight || dz < -kStepHeight || d >= best_d) continue;
     if (!clear(at + up, c.origin + up)) continue;
+    best = static_cast<int32_t>(k);
+    best_d = d;
+  }
+  return best;
+}
+
+int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, float over) {
+  constexpr float kAside = 96;  // the floor below looked for this far aside
+  constexpr float kUnder = 96;  // and this far under him
+  constexpr float kOver = 4;    // the node over him more than this past a step up
+  if (from < 0) return -1;
+  const NavNode& n = node(g, from);
+  if (n.swim || n.origin.z <= at.z + kStepHeight + kOver) return -1;
+  int32_t best = -1;
+  float best_d = kAside;
+  for (size_t k = 0; k < g.nodes.size(); k++) {
+    const NavNode& c = g.nodes[k];
+    const float dz = at.z - c.origin.z, d = across(at, c.origin);
+    if (c.swim || c.mover >= 0 || dz < 0 || dz > kUnder || d >= best_d) continue;
+    const Vec3f high{c.origin.x, c.origin.y, at.z + over};
+    if (!clear(at + Vec3f{0, 0, over}, high) || !clear(high, c.origin + Vec3f{0, 0, 1})) continue;
     best = static_cast<int32_t>(k);
     best_d = d;
   }
@@ -492,6 +522,41 @@ float way_floor(const Pilot& p, Vec3f at, float reach) {
     if (l == nullptr || l->kind != NavKind::walk) return kNoPit;
   }
   return lowest - kLedgeDrop;
+}
+
+bool wait_off_lip(const Pilot& p, const PilotSense& s, Want& w) {
+  constexpr float kStill = 40;      // slower than this he stands, units/s
+  constexpr float kSlide_s = 0.2f;  // a slide goes on about this long, the hand's time in it, s
+  constexpr float kMiddle = 17;     // this far that way his box is off a floor that ends under him
+  constexpr float kBack = 0.3f;     // the share of the run he steps back at
+  if (p.set.lip_walk <= 0 || p.mode != PilotMode::wait || s.world == nullptr || s.waterlevel >= 2 ||
+      w.jump || nav_on_mover_top(s.movers, s.origin))
+    return false;
+  const float speed = across({}, s.velocity);
+  if (speed > kStill) {
+    const float on = kSlide_s + kMiddle / speed;
+    if (!falls_deep(*s.world, s.origin, s.velocity.x * on, s.velocity.y * on, 0)) return false;
+    brake_keys(p, s, w);
+    return true;
+  }
+  if (!s.onground || w.forward != 0 || w.side != 0) return false;
+  Vec3f away;
+  for (int k = 0; k < 8; k++) {
+    const double a = k * (core::kPi / 4);
+    const float x = static_cast<float>(core::libm::cos(a)),
+                y = static_cast<float>(core::libm::sin(a));
+    if (!falls_deep(*s.world, s.origin, x * kMiddle, y * kMiddle, 0)) continue;
+    away.x -= x;
+    away.y -= y;
+  }
+  const float far = across({}, away);
+  if (far < 0.5f ||
+      falls_deep(*s.world, s.origin, away.x / far * kMiddle, away.y / far * kMiddle, 0))
+    return false;
+  const double rel = static_cast<double>(heading(away.x, away.y) - p.yaw) * (core::kPi / 180);
+  w.forward = kBack * static_cast<float>(core::libm::cos(rel));
+  w.side = -kBack * static_cast<float>(core::libm::sin(rel));
+  return true;
 }
 
 float kept_ledge(const Pilot& p, Vec3f at) {

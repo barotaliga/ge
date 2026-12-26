@@ -265,6 +265,37 @@ TEST(a_button_leaves_a_fall_onto_a_ledge_to_the_route) {
   CHECK(cmd.forward > 0);  // on level ground the button has his keys
 }
 
+// e3m4's lift: he leaned on its button all the way up, and the edge of the button's hole over his
+// head held the lift.
+TEST(on_a_rising_lift_he_backs_off_the_button_he_pressed) {
+  Room r(500);
+  sb::ButtonSpot b;
+  b.ent = 3;
+  b.at = {20, 0, 46};
+  b.push = {1, 0, 0};
+  r.f->button_spots.push_back(b);
+  r.f->poke = 0;
+  r.f->poke_until = 100;
+  r.f->poke_looked = true;
+  r.f->bot.pilot.pilot.set.lip_walk = 1;
+  const auto car = static_cast<size_t>(sh::spawn_edict(r.bench.sv));
+  sh::Edict& he = r.bench.sv.edicts[1];
+  he.origin = {0, 0, 24};
+  he.flags |= sh::kFlagOnGround;
+  he.groundentity = static_cast<int>(car);
+  r.bench.sv.edicts[car].absmin = {-64, -64, -16};
+  r.bench.sv.edicts[car].absmax = {64, 64, 0};
+  r.view->world.entities.resize(static_cast<size_t>(r.bench.sv.num_edicts));
+  const auto keys = [&](float rise) {
+    r.bench.sv.edicts[car].velocity = {0, 0, rise};
+    sh::MoveCmd cmd;
+    sb::button_poke_cmd(*r.f, sb::BotView(*r.view), 1, 10, cmd);
+    return cmd.forward;
+  };
+  CHECK(keys(0) > 0);  // pressed while it stands
+  CHECK(keys(100) < 0);
+}
+
 TEST(a_plate_in_the_floor_is_not_run_past) {
   Room r(500);
   sb::ButtonSpot b;
