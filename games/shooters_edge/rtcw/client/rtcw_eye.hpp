@@ -24,6 +24,10 @@
 // - **A match's shake**, told by the server when a shell lands: one at a time, the newest; a harder
 //   one lasts longer, and it swings less and less until it ends.
 //
+// With v_jolt on (`RtcwEyeNow::jolted`) the shared jolt tips the head at a blow and dips it at a
+// landing (client/view_jolt.hpp), so this eye leaves both out; the blood, the red and the held
+// weapon's own dip stay.
+//
 // Dead, the view lies on its side and looks at who did it; with the level over it stands still.
 //
 // ge:summary Return to Castle Wolfenstein's first-person view: kick, blow, stride, landing, shake
@@ -84,7 +88,9 @@ struct RtcwEye {
 // How hard the ground was hit (the player's fall events, in their order).
 enum class RtcwFall : uint8_t { kSoft, kHurt10, kHurt15, kHurt25, kHurt50 };
 
-void rtcw_eye_land(RtcwEye& eye, RtcwFall fall, const float (&at)[3], int32_t now_ms);
+// `shakes`: a hard one also trembles the view.
+void rtcw_eye_land(RtcwEye& eye, RtcwFall fall, const float (&at)[3], int32_t now_ms,
+                   bool shakes = true);
 void rtcw_eye_step(RtcwEye& eye, float height, int32_t now_ms);
 // `rocks`: the campaign's rocket launcher also shakes who fires it; a match's does not.
 void rtcw_eye_shot(RtcwEye& eye, int32_t weapon, const float (&at)[3], ge::core::Rng& rng,
@@ -109,7 +115,11 @@ struct RtcwEyeNow {
   float rumble = 0;                      // the strongest rumble the level's own things make
   const float* holder_at = nullptr;      // the entity that locks the view: its place
   const float* holder_angles = nullptr;  // and its angles
+  bool jolted = false;                   // v_jolt moves the head at blows and landings
 };
+
+// The way the last blow travelled (unit); false: it came from no place (a fall, a drowning).
+bool rtcw_blow_way(const ge::classic::RtcwPlayerState& ps, float (&way)[3]);
 
 struct RtcwEyeView {
   float origin[3] = {};

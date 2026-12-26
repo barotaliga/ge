@@ -107,6 +107,8 @@ struct Play final : DemoModuleState {
   gc::RtcwMoveKeep keep;
   Entity own;  // the watched player as an entity
   RtcwEye eye;
+  float falling =
+      0;  // the watched player's speed downward when last off the ground, units a second
   ge::core::Rng rng{1};
   RtcwStepTurn step;
   RtcwOwnSounds own_sounds;

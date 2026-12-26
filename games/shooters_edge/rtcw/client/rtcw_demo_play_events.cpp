@@ -195,16 +195,19 @@ void water_fog(Play& p, bool under) {
 }
 
 // What the player feels and is told of their own.
-void own_felt(Play& p, const Happened& h) {
+void own_felt(DemoState& s, Play& p, const Happened& h) {
   constexpr float kRise = 4;
   const int32_t e = h.event;
   const int32_t now = h.ahead_ms != 0 ? h.ahead_ms : p.time_ms;
   // Between snapshots the eye is drawn from one height to the next: only a run ahead jumps.
   if (e >= kStepUp && e <= kStepUpLast && h.ahead_ms != 0)
     rtcw_eye_step(p.eye, kRise * float(e - kStepUp + 1), now);
-  if (e == kFallSoft) rtcw_eye_land(p.eye, RtcwFall::kSoft, h.at, now);
-  if (e >= kFallHurt && e <= kFallHurtLast)
-    rtcw_eye_land(p.eye, RtcwFall(e - kFallHurt + 1), h.at, now);
+  const bool hurts = e >= kFallHurt && e <= kFallHurtLast;
+  if (e == kFallSoft || hurts) {
+    rtcw_eye_land(p.eye, hurts ? RtcwFall(e - kFallHurt + 1) : RtcwFall::kSoft, h.at, now,
+                  !(view_jolt_strength() > 0));
+    knock_landing(s.knocks, std::exchange(p.falling, 0.0F));
+  }
   if (e >= gc::kRtcwSpEventFire && e <= gc::kRtcwSpEventFireLast) {
     p.shot_ms = now;
     p.second_pistol = e != gc::kRtcwSpEventFireLeft;
@@ -343,8 +346,9 @@ void event_heard(DemoState& s, Play& p, const Happened& h) {
     start_sound(s, p, c.worn ? rtcw_guest_sound(c.name) : c.name, channel, c.from, h, c.ahead);
     if (c.after_s > 0 && !s.started.empty()) s.started.back().delay = c.after_s;
   }
+  const bool jolted = view_jolt_strength() > 0;  // a blast is felt through v_jolt then
   for (const RtcwCueShake& k : heard.shakes)
-    rtcw_eye_shake(p.eye, k.strength, k.for_ms, h.at, k.radius, p.time_ms);
+    if (!k.blast || !jolted) rtcw_eye_shake(p.eye, k.strength, k.for_ms, h.at, k.radius, p.time_ms);
 }
 
 }  // namespace
@@ -428,10 +432,11 @@ void take_happened(DemoState& s, Play& p, const Happened& h) {
     if (h.event == kBlownApart && e.number < kClients) p.torn.set(size_t(e.number));
   }
   if (h.event == kRumble) return rtcw_eye_rattle(p.eye, e.angles[0], e.angles[1], p.rng);
+  if (h.event == kConcussion && view_jolt_strength() > 0) return;
   if (h.event == kConcussion) return rtcw_eye_blast(p.eye, distance_of(s, h), p.rng);
   if (h.event == kBodyHit && p.release == gc::RtcwRelease::kSingle && e.other_entity == s.player)
     ++p.fight.hits;
-  if (h.own) own_felt(p, h);
+  if (h.own) own_felt(s, p, h);
   if (h.event <= kSwimLast && !rtcw_own_view().footsteps) return;
   event_heard(s, p, h);
 }
