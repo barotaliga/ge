@@ -8,6 +8,8 @@
 // from his eye: where someone coming that way first shows. Spots within `kSameSpot_deg` of one
 // another are one. Worked out once for the node he stands on, again when he stands on another.
 //
+// RUNNING, he looks into the opening his way comes to next (openings.hpp).
+//
 // THE CHOICE: each spot is watched for a while (`kWatchMin_s` to `kWatchMax_s`, drawn off his own
 // stream), then another; a sound heard lately turns him to the spot nearest its direction.
 //

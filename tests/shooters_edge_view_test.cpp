@@ -29,6 +29,7 @@
 #include "shooters_edge/view/held_run.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "viewmodel/arm.hpp"
+#include "viewmodel/raster.hpp"
 
 namespace {
 
@@ -122,6 +123,44 @@ TEST(a_gun_moved_by_the_player_leaves_the_shoulders_behind) {
   s.centre = 1;
   se::gun_moved_m(se::weapon_look(se::Weapon::shotgun), s, moved);
   CHECK(moved[1] > 0 && moved[1] < se::kCentreMostRaiseM);
+}
+
+// A wide lens must not find the upper arm: at rest in every place (centred, right, left) nothing of
+// it is in the picture, up to 110 across at 4:3. Seen, it is a piece of sleeve alone in a corner.
+TEST(the_upper_arms_stay_out_of_a_wide_view) {
+  constexpr double kDeg = ge::core::kPi / 180;
+  const std::string dir = std::string(GE_SOURCE_DIR) + "/games/shooters_edge/content/models/view";
+  int held = 0;
+  for (const auto looks : {se::weapon_looks(), se::more_looks(), se::pack_looks()}) {
+    for (const se::WeaponLook& look : looks) {
+      vm::HeldModel m;
+      std::string error;
+      CHECK(se::load_weapon_model(se::weapon_model_path(dir, look), look, m, &error));
+      std::vector<uint32_t> upper;
+      for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+        const uint32_t* v = &m.indices[t];
+        if (m.anchor[v[0]] > 0.9f && m.anchor[v[1]] > 0.9f && m.anchor[v[2]] > 0.9f)
+          upper.insert(upper.end(), v, v + 3);
+      }
+      held += upper.empty() ? 0 : 1;
+      m.indices = upper;
+      for (const int centre : {1, 0, -1}) {
+        se::ViewSettings s;
+        s.centre = centre;
+        vm::PlaceState state;
+        const vm::Placement at = vm::frame_viewmodel(se::held_row(look, s), {}, state, 1.0 / 60);
+        for (const double fov : {90.0, 110.0}) {
+          const double fov_y = ge::camera::fov_y_of(fov * kDeg, 4.0 / 3.0);
+          const double seen = vm::held_coverage(m, at, fov_y, 160, 90);
+          if (seen > 0)
+            std::printf("%s at centre %d, fov %.0f: its upper arm covers %.4f of the picture\n",
+                        std::string(look.name).c_str(), centre, fov, seen);
+          CHECK(seen == 0);
+        }
+      }
+    }
+  }
+  CHECK(held == 28);
 }
 
 // render/viewmodel.cpp packs every frame's vertices (32 bytes each) in one storage buffer, and a

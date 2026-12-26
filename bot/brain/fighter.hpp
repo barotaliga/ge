@@ -508,6 +508,14 @@ struct FoeCover {
   bool running = false;  // off its claws, to `post`
 };
 
+// THE OPENING it looks into as it runs (openings.hpp): its direction's bin (-1: none), the spot off
+// the eye, and when it is worked out again.
+struct Opening {
+  int bin = -1;
+  sh::Vec3f off;
+  double again_at = -1e9;
+};
+
 struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a match, read by name
   // Ordered by size, largest first, so the struct packs tight.
   sb::Bot bot;
@@ -635,6 +643,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   double climb_since = -1;       // when `climb_out` began its try at the edge (-1: none)
   double climb_rest_until = -1;  // and the view the aim's again till then (the edge held)
   int32_t reach_from = -1;       // and the node it was worked out from (where it stood)
+  sh::Vec3f reach_where;         // and the spot
   double said_at = -1e9;         // its last team message
   double called_at = -1e9;       // its last enemy callout
   double under_since = -1;       // when its head last went under the water (-1: not under)
@@ -847,6 +856,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   ge::ai::Search watch_search;
   int32_t watch_node = -1, watch_pick = -1;
   double watch_until = 0, watch_at = -1e9;
+  Opening opening;  // the opening it looks into as it runs (openings.hpp)
   sb::DodgeSkill dodge_k;
   FightMode mode = FightMode::roam;
   Role role = Role::free;
