@@ -196,8 +196,8 @@ void run(gl::Lab& lab) {
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
     placeholders(lab,
-                 {"day", "dusk", "rocket-grenade", "presets", "knobs", "wall", "flash", "scorch",
-                  "stain", "inside", "field", "steps"},
+                 {"day", "dusk", "rocket-grenade", "presets", "knobs", "smoke-speed", "wall",
+                  "flash", "scorch", "stain", "inside", "field", "steps"},
                  w, h);
     return;
   }
@@ -209,32 +209,36 @@ void run(gl::Lab& lab) {
   }
   const gr::Blast centre = blast_at(kMid, 0, 110, 7);
   const gr::Blast shown = blast_at(kMid, 0, 110, 7, &chosen);
-  const std::vector<double> moments = {0.02, 0.06, 0.12, 0.25, 0.45, 0.8, 1.3, 2.1, 3.2};
+  const std::vector<double> moments = {0.02, 0.08, 0.2, 0.4, 0.6, 0.85, 1.2, 2.0, 3.0};
   std::vector<std::string> labels;
   labels.reserve(moments.size());
   for (const double m : moments) labels.push_back(fixed(m, 2) + " S");
 
-  lab.shot({"day",
-            "A BLAST THROUGH ITS LIFE, BY DAY",
-            "The common blast (\"explosion\") on the dirt 10 m ahead, under a sun 34 degrees up, "
-            "at nine moments of its life; the march's jitter settled over " +
-                std::to_string(settle) + " frames as the resolve settles it.",
-            "a white-hot core swelling in a twentieth of a second, sparks streaking out; the "
-            "ball orange then dull red as it cools, its edge rolling in billows; grey smoke "
-            "lit on its sunward side rising and thinning away; nothing left at the end",
-            {{"look", std::string(chosen.id)}}},
-           sheet_of(sequence(*device, s, shown, moments, 0.6, settle), labels, 3), Det::measured);
-  lab.shot({"dusk",
-            "THE SAME BLAST AT DUSK",
-            "As above, under a sun 3 degrees below the horizon: the eye adapted to the dusk, "
-            "so the fire is far brighter than its surroundings.",
-            "the fireball blown white-yellow and glowing long, the sparks bright red streaks, "
-            "the smoke dark against the sky, the embers glowing a dull red in it",
-            {{"look", std::string(chosen.id)}}},
-           sheet_of(sequence(*device, s, shown, moments, -0.05, settle), labels, 3), Det::measured);
+  lab.shot(
+      {"day",
+       "A BLAST THROUGH ITS LIFE, BY DAY",
+       "The common blast (\"explosion\") on the dirt 10 m ahead, under a sun 34 degrees up, "
+       "at nine moments of its life; the march's jitter settled over " +
+           std::to_string(settle) + " frames as the resolve settles it.",
+       "a white-hot core swelling in a twentieth of a second, sparks streaking out; then a fire "
+       "that BURNS: tongues as bright as before breaking up and licking upward for a second "
+       "while the smoke rolls out round them, lit orange beside the flames; then grey smoke "
+       "lit on its sunward side, rising and thinning away",
+       {{"look", std::string(chosen.id)}}},
+      sheet_of(sequence(*device, s, shown, moments, 0.6, settle), labels, 3), Det::measured);
+  if (lab.wants("dusk"))
+    lab.shot({"dusk",
+              "THE SAME BLAST AT DUSK",
+              "As above, under a sun 3 degrees below the horizon: the eye adapted to the dusk, "
+              "so the fire is far brighter than its surroundings.",
+              "the fireball blown white-yellow, then flames breaking up over a second, the smoke "
+              "round them glowing orange and going dark as they die, the sparks bright red streaks",
+              {{"look", std::string(chosen.id)}}},
+             sheet_of(sequence(*device, s, shown, moments, -0.05, settle), labels, 3),
+             Det::measured);
 
   // A rocket's and a grenade's blast: one code, two looks, through their lives.
-  {
+  if (lab.wants("rocket-grenade")) {
     const std::vector<double> at = {0.04, 0.15, 0.4, 1.0, 2.2};
     std::vector<gl::Picture> pics;
     std::vector<std::string> names;
@@ -258,7 +262,7 @@ void run(gl::Lab& lab) {
   }
 
   // Every preset at a fifth and at 1.2 s.
-  {
+  if (lab.wants("presets")) {
     const auto looks = gr::blast_looks();
     std::vector<gl::Picture> pics;
     std::vector<std::string> names;
@@ -281,7 +285,7 @@ void run(gl::Lab& lab) {
   }
 
   // The knobs, each at its two ends, on the common blast at 0.5 s.
-  {
+  if (lab.wants("knobs")) {
     struct Sweep {
       const char* knob;
       double lo, hi;
@@ -290,7 +294,8 @@ void run(gl::Lab& lab) {
     const Sweep sweeps[] = {{"fire", 0.25, 1, 0.15},        {"fire_time", 0.2, 1.4, 0.6},
                             {"heat", 1600, 3000, 0.08},     {"smoke", 0.3, 1.8, 1},
                             {"smoke_albedo", 0.05, 0.6, 1}, {"billows", 0.15, 1.4, 0.5},
-                            {"billow_size", 0.5, 2.2, 0.5}, {"fray", 0, 0.8, 0.5}};
+                            {"billow_size", 0.5, 2.2, 0.5}, {"fray", 0, 0.8, 0.5},
+                            {"climb", 0, 1, 0.8},           {"glow", 0, 2, 0.5}};
     std::vector<gl::Picture> pics;
     std::vector<std::string> names;
     pics.reserve(2 * std::size(sweeps));
@@ -316,8 +321,32 @@ void run(gl::Lab& lab) {
              sheet_of(pics, names, 4), Det::measured);
   }
 
+  // How fast the smoke clears (Blast::smoke_speed), the player's setting.
+  if (lab.wants("smoke-speed")) {
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> names;
+    for (const double speed : {0.5, 1.0, 2.0, 4.0}) {
+      gr::Blast b = blast_at(kMid, 0, 112, 7);
+      b.smoke_speed = speed;
+      gr::clear_particles(*device, s.particles);
+      for (const double m : {0.5, 1.5, 2.6}) {
+        pics.push_back(settled(*device, s, eye_at(kMid, 1.7, 100, 0.03, 0.6, m, 0), {b}, settle));
+        names.push_back("SPEED " + fixed(speed, 1) + " " + fixed(m, 1) + " S");
+      }
+    }
+    lab.shot(
+        {"smoke-speed",
+         "HOW FAST THE SMOKE CLEARS",
+         "The common blast 12 m ahead at r_explosions_smoke_speed 0.5, 1 (the default), 2 and "
+         "4, at 0.5, 1.5 and 2.6 s.",
+         "the same fire in every row at 0.5 s; the smoke thick and still there at 0.5, thinning "
+         "at 1, all but gone by 1.5 s at 2, gone with the fire at 4",
+         {}},
+        sheet_of(pics, names, 3), Det::measured);
+  }
+
   // Against the wall's foot: clipped by the wall and the ground.
-  {
+  if (lab.wants("wall")) {
     gr::Blast b = blast_at(kMid, 0.3, kWallZ - 1.0, 21);
     b.normal[1] = 0;
     b.normal[2] = -1;  // off the wall's face, toward the eye
@@ -339,7 +368,7 @@ void run(gl::Lab& lab) {
 
   // THE FLASH IN THE WORLD: a blast 8 m short of the wall, by day and at night, its flash a local
   // light (flash_lights) lighting the floor round it and the wall's face.
-  {
+  if (lab.wants("flash")) {
     const std::vector<gr::Blast> bl = {blast_at(kMid, 0, kWallZ - 8, 31)};
     const double eye[4] = {kMid - 4, 1.7, kWallZ - 28, -0.02};
     const std::vector<double> at = {0.03, 0.1, 0.3, 1.0};
@@ -366,7 +395,7 @@ void run(gl::Lab& lab) {
 
   // THE SCORCH: one blast on the floor and one at the wall's foot, their marks pressed with the
   // decals (render/marks.hpp) as they go off, the embers glowing and cooling, the soot left.
-  {
+  if (lab.wants("scorch")) {
     gr::Blast foot = blast_at(kMid + 3, 0.3, kWallZ - 1.0, 41, nullptr, 0.4);
     foot.normal[1] = 0;
     foot.normal[2] = -1;
@@ -400,7 +429,7 @@ void run(gl::Lab& lab) {
   // THE STAIN UNDER THE SMOKE: blood on the floor before a blast goes off, one pool behind the
   // blast's smoke as the eye sees it and one beside it, nearer the eye and clear of the smoke. The
   // smoke hides the pool behind it as it hides the floor, and leaves the near one seen.
-  {
+  if (lab.wants("stain")) {
     const gr::Blast b = blast_at(kMid, 0, kWallZ - 12, 47);
     const double eye[4] = {kMid, 2.0, kWallZ - 22, -0.1};
     const ge::detail::Vec3 behind{kMid, 0, kWallZ - 8.5}, before{kMid - 3.2, 0, kWallZ - 17.5};
@@ -543,7 +572,7 @@ void run(gl::Lab& lab) {
   }
 
   // THE STEPS: 6, 10 and 16 through a ball, on scenes of their own.
-  {
+  if (lab.wants("steps")) {
     std::vector<gl::Picture> pics;
     std::vector<std::string> names;
     pics.reserve(3);

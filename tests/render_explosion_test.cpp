@@ -8,17 +8,19 @@
 // nothing once its life is over, with no validation error.
 //
 // ge:summary Tests for explosions: looks, knobs, the fireball, flash, births, scorch, the draw
-// ge:keywords test render explosion fireball flash sparks scorch stage draw knobs preset
+// ge:keywords test burn smoke_speed render explosion fireball flash sparks scorch stage draw knobs preset
 // ge:skill render testing
 #include <cmath>
 #include <vector>
 
 #include "check.hpp"
+#include "console/cvar.hpp"
 #include "core/heightfield.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
 #include "gpu_support.hpp"
 #include "render/explosion.hpp"
+#include "render/explosion_cvars.hpp"
 #include "render/explosions.hpp"
 #include "render/frame.hpp"
 #include "render/post.hpp"
@@ -127,11 +129,60 @@ TEST(a_fireball_swells_rises_cools_and_turns_to_smoke) {
   CHECK_BITS(again.core_k, f1.core_k);
 }
 
+TEST(the_fire_burns_out_a_share_at_a_time_and_is_drawn_upward) {
+  const r::Blast b = ground_blast(0, 0, 3);
+  const double burn = r::burn_time(b);
+  CHECK(burn > 0.9 && burn < r::blast_life(b));
+  // Half way through the burn a good share is still alight, as hot as a flame, not a dull red.
+  const r::Fireball half = r::fireball_at(b, 0.5 * burn);
+  CHECK(half.fire > 0.3 && half.fire < 0.7);
+  CHECK(half.core_k > 1750);
+  CHECK(r::fireball_at(b, burn + 0.001).fire == 0);
+  CHECK(r::flash_at(b, burn + 0.001).candela == 0);
+  // Taller than wide by the end, its foot no higher for it; a look that does not climb stays a
+  // ball.
+  const r::Fireball tall = r::fireball_at(b, burn);
+  CHECK(tall.stretch > 1.2 && r::fireball_at(b, 0.01).stretch < 1.01);
+  r::BlastLook round = r::default_look();
+  r::set_knob(round, "climb", 0);
+  r::Blast c = b;
+  c.look = &round;
+  CHECK(r::fireball_at(c, burn).stretch == 1);
+  // Smoke alone (a puff of dust) has no burn and is no taller.
+  r::set_knob(round, "climb", 1);
+  r::set_knob(round, "fire", 0);
+  CHECK(r::burn_time(c) == 0 && r::fireball_at(c, 1).stretch == 1);
+}
+
+TEST(the_smoke_clears_as_fast_as_the_player_asks_and_the_fire_burns_as_long) {
+  r::Blast b = ground_blast(0, 0, 3), quick = b, slow = b;
+  quick.smoke_speed = 2;
+  slow.smoke_speed = 0.5;
+  CHECK_BITS(r::blast_life(quick), 0.5 * r::blast_life(b));
+  CHECK_BITS(r::blast_life(slow), 2 * r::blast_life(b));
+  const double t = 0.6 * r::blast_life(b);
+  CHECK(r::fireball_at(quick, t).smoke == 0);
+  CHECK(r::fireball_at(slow, t).smoke > r::fireball_at(b, t).smoke);
+  CHECK_BITS(r::fireball_at(quick, 0.4).fire, r::fireball_at(b, 0.4).fire);
+  // However fast, never gone before its fire is out.
+  quick.smoke_speed = 1000;
+  CHECK(r::blast_life(quick) >= r::burn_time(quick));
+  // The setting a game registers writes the number its blasts are given.
+  ge::console::Cvars cvars;
+  double speed = 0;
+  r::add_blast_cvars(cvars, speed);
+  CHECK(speed == 1);
+  cvars.set("r_explosions_smoke_speed", "2.5", ge::console::Source::local);
+  CHECK(speed == 2.5);
+}
+
 TEST(the_flash_is_white_hot_then_orange_and_dies_with_the_fire) {
   const r::Blast b = ground_blast(0, 0, 3);
   const r::Flash early = r::flash_at(b, 0.03), late = r::flash_at(b, 0.6);
   CHECK(early.candela > 1e5);
-  CHECK(late.candela < early.candela * 0.05);
+  // The burst is bright and brief; the fire after it lights the room far less, until it is out.
+  CHECK(late.candela > 0 && late.candela < early.candela * 0.5);
+  CHECK(r::flash_at(b, r::burn_time(b) + 0.001).candela == 0);
   CHECK(early.colour[2] / early.colour[0] > late.colour[2] / std::max(late.colour[0], 1e-6f));
   CHECK(r::flash_at(b, r::blast_life(b) + 1).candela == 0);
   CHECK(early.range_m == r::look_of(b).light_range_m);
