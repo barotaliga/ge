@@ -4,10 +4,12 @@
 // it into a history at the OUTPUT size. Each output pixel:
 //
 // - reconstructs this frame's colour from the 3x3 render pixels nearest it, each weighed by its
-//   sample's distance (the jitter undone) and by the inverse of its exposed brightness, so a
-//   lone bright sample cannot flicker;
-// - reprojects the history by the motion target (render/frame.hpp; the motion at the nearest
-//   depth of the 3x3, so an edge moves with its foreground) and samples it Catmull-Rom;
+//   sample's distance (the jitter undone), each as bright as a display shows it (`shown` in
+//   taa.wgsl): mixed as light, a pixel with a sliver of a lamp far past white in it would be all
+//   lamp, a stair step, and a lone bright sample would flicker;
+// - reprojects the history (shown the same way) by the motion target (render/frame.hpp; the
+//   motion at the nearest depth of the 3x3, so an edge moves with its foreground) and samples it
+//   Catmull-Rom;
 // - clips the history into the box of the 3x3's colours (YCoCg, mean +- kTaaClipGamma sigma), so
 //   what is no longer there is not ghosted;
 // - temporal FSR (`temporal_fsr`): Lanczos-2 weights clamped to the 3x3's range, the history

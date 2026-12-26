@@ -324,6 +324,7 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   target_compile_definitions(labs PRIVATE GE_MOD_DIR="${PROJECT_BINARY_DIR}/mods")
   if(GE_GPU)
     # A GPU lab's own shader (the eye lab's hall, drawn over its frame).
+    ge_embed_wgsl(labs engine/lab/labs/gpu_bright_edges.wgsl)
     ge_embed_wgsl(labs engine/lab/labs/gpu_eye_hall.wgsl)
     ge_embed_wgsl(labs engine/lab/labs/gpu_relight_world.wgsl)
     ge_embed_wgsl(labs engine/lab/labs/gpu_glass_world.wgsl)
