@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 
@@ -138,6 +139,22 @@ TEST(one_who_dies_or_goes_has_let_go) {
   f.player(0).stats[gc::kRtcwStatHealth] = 0;
   f.frames(50);
   CHECK(f.gun().user == -1 && f.kept(0) == 0);
+}
+
+TEST(one_struck_down_at_it_walks_in_the_next_life) {
+  Field f;
+  f.man(0);
+  f.play(0, 4000, 0);  // past the guard of a fresh spawn
+  CHECK(f.kept(0) == 1);
+  const int32_t health = f.player(0).stats[gc::kRtcwStatHealth];
+  // Two blows in one frame: the second finds it dead, with no frame between to let go of the gun.
+  for (const int32_t damage : {health + 40, 115})
+    sv::rtcw_match_harm(*f.rules, {.target = 0, .attacker = 1, .damage = damage});
+  CHECK(sv::rtcw_match_in_limbo(*f.rules, 0));
+  CHECK(f.kept(0) == 0);
+  for (int i = 0; i < 1200 && f.player(0).stats[gc::kRtcwStatHealth] <= 0; ++i) f.frames(50);
+  f.frames(100);
+  CHECK(f.player(0).stats[gc::kRtcwStatHealth] > 0 && f.kept(0) == 0);
 }
 
 TEST(an_engineer_mends_a_broken_gun) {
