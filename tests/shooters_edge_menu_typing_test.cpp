@@ -30,7 +30,7 @@ TEST(letters_go_into_the_row_and_move_nothing) {
   MenuInput mi{.down = true, .accept = true, .refresh = true, .letter = 'e'};
   shooters_edge::client::type_in_row(q, held, {}, mi);
   CHECK(mi.typed == "s \xC3\xA5");
-  CHECK(!mi.down && !mi.accept && !mi.refresh && mi.letter == 0 && !mi.erase);
+  CHECK(!mi.down && !mi.accept && !mi.refresh && mi.letter == 0 && mi.erase == 0);
   // The arrows and ENTER still press.
   q.events = {in::key_event(0, 1, in::key::enter, true)};
   MenuInput enter{.up = true, .accept = true};
@@ -40,12 +40,22 @@ TEST(letters_go_into_the_row_and_move_nothing) {
   q.events = {in::key_event(0, 1, in::key::backspace, true, true)};
   MenuInput back;
   shooters_edge::client::type_in_row(q, held, {}, back);
-  CHECK(back.erase);
+  CHECK(back.erase == 1);
+  // Two presses in one slow frame take two off; past the letters of that frame, the row's own.
+  const in::Event press = in::key_event(0, 1, in::key::backspace, true);
+  q.events = {press, press};
+  MenuInput two;
+  shooters_edge::client::type_in_row(q, held, {}, two);
+  CHECK(two.erase == 2);
+  q.events = {letter('a'), press, press};
+  MenuInput past;
+  shooters_edge::client::type_in_row(q, held, {}, past);
+  CHECK(past.erase == 1 && past.typed.empty());
   // After a letter of the same slow frame it takes that letter off.
   q.events = {letter('a'), letter(0xE5), in::key_event(0, 1, in::key::backspace, true)};
   MenuInput slow;
   shooters_edge::client::type_in_row(q, held, {}, slow);
-  CHECK(!slow.erase && slow.typed == "a");
+  CHECK(slow.erase == 0 && slow.typed == "a");
 }
 
 TEST(letters_of_every_length_are_utf8) {
