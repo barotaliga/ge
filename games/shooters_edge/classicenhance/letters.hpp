@@ -26,7 +26,8 @@
 //
 // ge:summary Bitmap letters drawn large by tracing their outlines: straight sides, steps as slopes
 // ge:keywords letter glyph font conchars bigchars trace outline contour vectorize pixel-art stair
-// ge:keywords ink shadow corner slope glyph-sheet upscale text charset sharpen soft-edge proportional
+// ge:keywords ink shadow corner slope glyph-sheet upscale text charset sharpen soft-edge
+// ge:keywords proportional
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_letters_test.cpp
 #pragma once
