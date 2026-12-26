@@ -228,7 +228,7 @@ lists its flags; any `ARGS` replace the defaults):
 
 | Target | Program | Started with no ARGS as |
 | --- | --- | --- |
-| `run:server` | `sesv` | the dedicated server on 27500 with three bots, on dm2 of `QUAKE_DIR` when it is set |
+| `run:server` | `sesv` | the dedicated server on 27500, and three bots (`sebot`) that join it and leave with it (`SERVER_BOTS=0`: none), on dm2 of `QUAKE_DIR` when it is set |
 | `run:tv` | `setv` | a TV node watching 127.0.0.1:27500, its browser stream on TCP 27951, listed on the master: the live match's Watch page |
 | `run:forward` | `sefwd` | a forward on 27800 to the servers here, WebTransport on UDP 4433 and WebSocket on TCP 4434, listed on the master: a server card's Play here |
 | `run:proxy` | `seproxy` | the near and far proxy in one process on 27700 in front of 127.0.0.1:27500 |
@@ -332,7 +332,8 @@ record (its `source`: the server's address) lays the broadcast on the server's c
 the reader on to the Watch page, which plays it like any other. The node is kept while anyone
 watches through it and stopped after `hub_relay_idle` seconds (120) with no viewer and no ask; one
 that ends, or does not answer within 30 s, is stopped and its reason stays on the server's page
-with a Try again, which is the only ask that starts it again. Each start, refusal and stop is one
+with a Try again, which is the only ask that starts it again. The nodes end with the hub, also when it
+is killed (`engine/server/keeper.hpp`), and a pair of ports another program has is passed over. Each start, refusal and stop is one
 line of the hub's log (`Relays::said`), and so is each map fetch begun, in or failed
 (`map_fetch_lines`). The Watch page of a match on a map the packs beside the viewer lack fetches it
 first (MAPS THE HUB LACKS); a map in a folder beside the packs (a fetched one) is handed to the

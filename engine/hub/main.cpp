@@ -606,9 +606,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     rc.program = ge::server::program_path(ge::server::self_dir(argv[0]), spec.relay_program);
     relays_init(relays, rc, spec);
     http.relays = true;
-    std::printf("%s_hub: up to %d relays' broadcasts carried by %s on ports %d-%d\n",
-                spec.id.c_str(), o.relays, rc.program.c_str(), o.relay_port,
-                o.relay_port + 2 * o.relays - 1);
+    std::printf("%s_hub: up to %d relays' broadcasts carried by %s on ports from %d\n",
+                spec.id.c_str(), o.relays, rc.program.c_str(), o.relay_port);
   }
   // The paths the process answers itself: the relays' recordings, then the hub's own relays.
   if (relay_demos_on || http.relays) {
