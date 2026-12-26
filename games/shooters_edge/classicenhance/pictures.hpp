@@ -14,14 +14,17 @@
 // ENHANCED (`enhance_picture`), a picture is drawn anew larger by the textures' grower
 // (texture.hpp), as a drawing: every line of it is meant, none of it is grain. It ends at its sides
 // and never wraps, what is seen through takes the colour beside it, so no fringe shows, and its
-// outline is drawn as the slope or the ring its texels stood for. The font sheet's cells are set
-// apart before it is drawn, so no glyph bleeds into the next.
+// outline is drawn as the slope or the ring its texels stood for.
+//
+// LETTERS ARE TRACED INSTEAD (letters.hpp): the font sheets, the menus' fonts and most status bars'
+// numbers (`lettering_of`). The grower takes a small letter for a bumpy surface and rounds it off;
+// its outline, followed, keeps every side straight and every glyph to its own cell.
 //
 // A HUD draws the result at `scale` picture pixels an art pixel, filtered.
 //
 // ge:summary The pack's 2D pictures (gfx.wad and gfx/*.lmp) read, turned into RGBA and drawn large
 // ge:keywords classicenhance pictures wad lmp status-bar hud menu conchars palette transparent
-// ge:keywords enhance_picture upscale 2d-art glyph-sheet alpha bleed charset
+// ge:keywords enhance_picture upscale 2d-art glyph-sheet alpha charset lettering_of lettering
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_pictures_test.cpp
 #pragma once
@@ -61,9 +64,13 @@ assets::Image picture_rgba(const vfs::IndexedPicture& picture, const classic::Pa
 // RGBA, sRGB, the see-through texels at alpha 0 carrying their neighbours' colours.
 assets::Image enhance_picture(const PackPicture& picture, const classic::Palette& palette,
                               const EnhanceOptions& options = {});
-// A full-colour picture (`rgba`, alpha 0 see-through) drawn the same way; `glyph_sheet`: a
-// font sheet of 16 x 16 cells, set apart so no glyph bleeds into the next.
-assets::Image enhance_picture(const assets::Image& rgba, bool glyph_sheet,
+// What a picture holds, by the name the cache keeps it under: no letters (or letters that are a
+// painting themselves, as Quake's numbers and the menus' plaques), a font sheet of 16 x 16 cells,
+// or letters laid out some other way.
+enum class Lettering : uint8_t { none, sheet, loose };
+Lettering lettering_of(std::string_view name);
+// A full-colour picture (`rgba`, alpha 0 see-through) drawn the same way.
+assets::Image enhance_picture(const assets::Image& rgba, Lettering letters,
                               const EnhanceOptions& options = {});
 
 }  // namespace ge::classicenhance

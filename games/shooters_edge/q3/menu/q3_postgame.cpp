@@ -364,9 +364,9 @@ const ui::Image* Q3PostgameArt::find(std::string_view path) const {
   return at != pictures.end() ? &at->second : nullptr;
 }
 
-Q3PostgameArt q3_postgame_art(const FindFile& find) {
+Q3PostgameArt q3_postgame_art(const FindFile& find, const PictureUpgrade& upgrade) {
   Q3PostgameArt art;
-  art.look = load_q3_menu_art(find);
+  art.look = load_q3_menu_art(find, upgrade);
   const auto keep = [&](std::string_view path) {
     if (std::optional<ui::Image> img = q3_picture(find, path))
       art.pictures.emplace(std::string(path), std::move(*img));
@@ -578,13 +578,15 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
     if (const int next = q3_next_level(ladder, level, won, scores); next >= 0)
       up->screen.next_line = q3_arena_line(ladder.levels[size_t(next)]->map);
   const ge::classic::content::SearchPath* files = o.files;
-  up->art = q3_postgame_art([files](std::string_view path, std::vector<uint8_t>& store) {
-    store.clear();
-    if (files != nullptr)
-      if (const ge::vfs::FileRef* f = ge::vfs::find(files->vfs, path))
-        if (!ge::vfs::read(files->vfs, *f, &store, nullptr)) store.clear();
-    return std::span<const uint8_t>(store);
-  });
+  up->art = q3_postgame_art(
+      [files](std::string_view path, std::vector<uint8_t>& store) {
+        store.clear();
+        if (files != nullptr)
+          if (const ge::vfs::FileRef* f = ge::vfs::find(files->vfs, path))
+            if (!ge::vfs::read(files->vfs, *f, &store, nullptr)) store.clear();
+        return std::span<const uint8_t>(store);
+      },
+      o.upgrade);
   return up;
 }
 

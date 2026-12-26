@@ -71,7 +71,18 @@ struct OwnLook {
   // window hides the system's pointer while it is drawn. Null: the system's pointer shows.
   void (*pointer)(const void* art, ge::ui::DrawList& list, float x, float y,
                   const OwnLookFrame& frame) = nullptr;
+  // `load` with classic-enhance's copies in the place of the pictures `upgrade` has. Null: the
+  // look always wears the pack's own pictures. Called through `load_look`.
+  std::shared_ptr<const void> (*load_enhanced)(const FindFile& find,
+                                               const PictureUpgrade& upgrade) = nullptr;
 };
+
+// The look's pictures, enhanced where it can wear them; null when it has none of its own.
+inline std::shared_ptr<const void> load_look(const OwnLook& look, const FindFile& find,
+                                             const PictureUpgrade& upgrade) {
+  if (look.load_enhanced != nullptr && upgrade) return look.load_enhanced(find, upgrade);
+  return look.load != nullptr ? look.load(find) : nullptr;
+}
 
 // ANOTHER GAME'S LOOK WORN OVER THE PLAYED GAME'S PAGES (classic remix's `cr_menu`,
 // client/remix_pictures.hpp): the look and what its `load` read from its own game's files. A look

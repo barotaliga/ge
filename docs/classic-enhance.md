@@ -306,8 +306,18 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
   drawn at the textures' scale (4) by the same grower, told that the picture is a drawing: every
   line of it is meant and none is grain, so lettering and faces come out clean. It ends at its sides
   instead of wrapping, what is seen through takes the colour beside it, so no fringe shows, and its
-  outline is drawn as the slope or the ring its texels stood for. The font sheet's cells are set
-  apart before it is drawn, so no glyph reaches into its neighbour.
+  outline is drawn as the slope or the ring its texels stood for.
+- **Letters** are not read by the grower, which takes a small letter for a bumpy surface and rounds
+  it off. The font sheets, the menus' fonts and most status bars' numbers (`lettering_of`) are drawn
+  by their outlines, each glyph in its own cell
+  (`games/shooters_edge/classicenhance/letters.hpp`). A hard-edged glyph of eight texels a side is
+  traced: a straight stroke stays straight and as wide as it was, a stair becomes a slope, and the
+  letter lies over its own shadow. A glyph drawn at a finer size with fading sides keeps its shape
+  and gets a side one drawn pixel wide. Lettering that is a painting itself (the first game's big
+  numbers, the menus' plaques, words with a glow) stays with the grower, which draws it better.
+
+The third game's menus and console read the same copies (`OwnLook::load_enhanced`, `picture_upgrade` in `classic/picture_opener.hpp`): their letters are
+cut from the pack's own sheets, so they stand at the same places with the copies or without.
 
 Shooter's Edge's window reads them by their names (`cached_picture` in `cached.hpp`) when
 `scr_upscale` is on (the default): its classic status bar, the counts and the crosshair in the

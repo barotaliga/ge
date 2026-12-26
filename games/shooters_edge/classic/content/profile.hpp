@@ -251,7 +251,7 @@ inline constexpr ReleasePack kRtcwReleases[] = {
      "bb6ee2302de55cd35a3145b790e43958fa92a98d3494b9fa96b457d030b0c05d", 2},
 };
 
-inline constexpr std::string_view kRtcwMorePictures[] = {"icons/", "ui/", "levelshots/"};
+inline constexpr std::string_view kRtcwMorePictures[] = {"fonts/", "icons/", "ui/", "levelshots/"};
 
 inline constexpr Profile kProfiles[] = {
     {
