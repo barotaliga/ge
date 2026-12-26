@@ -21,6 +21,7 @@
 // ge:test tests/hub_card_test.cpp
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <map>
 #include <memory>
@@ -32,6 +33,7 @@
 
 #include "hub/api.hpp"
 #include "hub/card.hpp"
+#include "hub/skin.hpp"
 #include "hub/spec.hpp"
 
 namespace ge::hub {
@@ -41,6 +43,7 @@ struct StillsConfig {
   std::string content;            // the game's content (HubStills' hooks read it)
   int width = 960, height = 540;  // a still's size, and a card's
   bool thread = true;             // draw on a worker (false: only `make_waiting` draws)
+  int lacking_s = 60;             // a map the content lacks is looked for again after this
 };
 
 // Whether `name` may name a file (a map's or a game's).
@@ -61,6 +64,12 @@ class Stills {
   std::vector<uint8_t> still_file(std::string_view game, std::string_view map) const;
   // The board's look for `game` (read once); null when the game has none.
   const CardLook* look(std::string_view game) const;
+  // The game's own look for the pages (read once; skin.hpp): what its `skin` hook gives, its
+  // letters the board's charset when the hook leaves them out; null when it gives none.
+  const GameSkin* skin(std::string_view game) const;
+  // Whether `game`'s content holds `map`. A yes is kept; a no is asked again after `lacking_s`,
+  // since the hub may have fetched the map meanwhile (`HubStills::also_read`).
+  bool holds(std::string_view game, std::string_view map) const;
   // Every still asked for and not made, drawn now on this thread. The count drawn.
   int make_waiting();
   // Stills drawn and refused since the start (a status line's).
@@ -70,6 +79,7 @@ class Stills {
  private:
   struct Entry;
   void work();
+  bool holds_locked(std::string_view game, std::string_view map) const;
   bool make(Entry& e, const std::string& game, const std::string& map);
 
   HubStills game_;
@@ -78,6 +88,12 @@ class Stills {
   mutable std::condition_variable wake_;
   mutable std::map<std::string, std::shared_ptr<Entry>> entries_;  // "<game>/<map>"
   mutable std::map<std::string, std::unique_ptr<CardLook>> looks_;
+  mutable std::map<std::string, std::unique_ptr<GameSkin>> skins_;
+  struct Held {
+    bool held = false;
+    std::chrono::steady_clock::time_point asked;
+  };
+  mutable std::map<std::string, Held> held_;  // "<game>/<map>"
   mutable std::vector<std::string> queue_;
   mutable std::thread worker_;
   bool stop_ = false;

@@ -25,8 +25,10 @@ std::string nav(const HubSpec& spec, const char* on);
 // The foot and the body's end; `game_links`: the page has links into the game (link.hpp), so it
 // watches for one that opens nothing and says what is missing.
 std::string foot(bool game_links = false);
-// A record's scoreboard: the teams, then the players by score.
-std::string scoreboard_html(const HubSpec& spec, const net::Status& s);
+// A record's scoreboard: the teams, then the players by score; the names in `skin`'s letters when
+// the page or the card wears one (skin.hpp).
+std::string scoreboard_html(const HubSpec& spec, const net::Status& s,
+                            const GameSkin* skin = nullptr);
 // An HTML answer, cacheable for `max_age_s`.
 Answer html(int code, std::string body, int max_age_s);
 // A map's banner hue (0..359), the same for a name on every page and every hub.

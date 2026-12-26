@@ -39,6 +39,12 @@ engine's; a game brings only its protocol's few lines.
    so nothing is tried there.
 3. Its match report's columns.
 4. Its `HubSpec` (modes, words), its live map and radar for the hub.
+5. **Its own look on the hub** (`docs/hub.md` § A look per game). Every game keeps its own; none
+   borrows another's. In the game's row of the hub's stills: `game_of` names the game for every
+   record its servers send, community servers' included; `skin` gives its letters, its console's
+   picture, a tile and its colours from its packs; `render` draws a map from the camera its match
+   ends on, aimed at the camera's target when it has one, else from a spawn. Nothing from a pack is
+   committed. Check it with a front page holding a match of each game, and the game's own tab.
 
 ## Brought and left behind
 
