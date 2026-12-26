@@ -2808,15 +2808,23 @@ a stand-in vendor in `gpu_d3d12_side_upscale_test` where Dawn draws with Direct3
 **As built (M7c)** (`render/taa.hpp`): the jitter is the Halton (2, 3) cycle, centred, of
 8 points at full size and `ceil(8 / scale²)` (at most 32) below it, applied to the projection
 as a sub-pixel shift (`fill_uniforms`'s `jitter_px`). The resolve is one compute pass at the
-output's size. Each output pixel reconstructs the frame from the 3 × 3 render pixels nearest
-it, each weighed by a Gaussian of its sample's distance with the jitter undone and by the
-inverse of its exposed brightness (`frame.wgsl`'s `exposure`, now shared with post); it takes
-the motion at the nearest depth of the 3 × 3, samples the history Catmull-Rom (five bilinear
-taps) and clips it into the YCoCg box of mean ± 1.25 σ; it blends 10 % of the new frame,
+output's size. **Every colour in it is mixed as a display shows it** (`shown` in `taa.wgsl`:
+exposed by `frame.wgsl`'s `exposure`, then its peak bent below 1 past 0.76, as post's shoulder
+does) and unbent only when it is stored. Mixed as light, a pixel with a sliver of a lamp several
+times past white in it is all lamp, so the lamp's edge keeps its stair steps however many samples
+cross it, and moving, it grows into its dark frame a little every frame. Each output pixel
+reconstructs the frame from the 3 × 3 render pixels nearest it, each weighed by a Gaussian of its
+sample's distance with the jitter undone; it takes the motion at the nearest depth of the 3 × 3,
+samples the history Catmull-Rom (the 4 × 4 pixels round the place without their corners, each
+loaded and bent before it is mixed, which a filtered tap cannot do; one load where nothing moved)
+held to what the nearest four show, and clips it into the YCoCg box of mean ± 1.25 σ; it blends 10 % of the new frame,
 more where the reactive mask asks, all of it off the screen or after a reset, and while the
 history is young a plain running mean, so a still converges in one cycle. Two histories
 ping-pong; post reads the one written. On a cut the game calls `reset_taa` and drops its
-`FrameHistory` (`fall_line::app::cut`). The `taa` lab flies a camera and measures the moving
+`FrameHistory` (`fall_line::app::cut`). The `gpu-bright-edges` lab holds the edges of a lamp three
+times past white behind dark bars against 64 draws averaged, still and sliding, at full and half
+size: under 1 % of the pixels an edge crosses are steps in either temporal way (mixed as light it
+was 7 to 39 % for the Gaussian, 34 to 66 % for the Lanczos window). The `taa` lab flies a camera and measures the moving
 frame against the converged still (on seed 38's vista at 40 m/s turning 20°/s: 0.45 levels
 mean, 0.9 % of pixels off by more than 8, thin lines along moving ridges) and a single
 jittered frame against it (0.78 levels, 2.3 %). At 50 % scale the `world` lab's views are
@@ -2845,13 +2853,16 @@ post, in one of five ways (`r_scale_smooth`):
   sharpen as 1. Every adapter runs it, the software one included.
 - **Rebuilt over time with fine detail held** (3, M105e): `TaaSettings::temporal_fsr`, the
   jittered TAA-U with the open FSR 2 algorithm's ideas (MIT) in its resolve: each window pixel
-  reconstructed from the 3x3 by a Lanczos-2 lobe and clamped to their range (no ringing); a
-  depth history beside the colour (R32Float, ping-ponged) whose farthest depth over the previous
-  3x3 tells an uncovered surface, where the colour history is dropped; thin bright features
+  reconstructed from the 3x3 by a Lanczos-2 lobe and clamped to their range (no ringing; at full
+  size the lobe is a little wider, `kFullSize`, for a jitter cycle holds the picture there by itself
+  and the sharpening after a sharper one carves a bright edge back into steps); a
+  depth history beside the colour (R32Float, ping-ponged) whose farthest depth over five pixels
+  there (each the nearest of its own 3x3) tells an uncovered surface, where the colour history is dropped; thin bright features
   (contrast over 1.6 against the 3x3) locked in the history's alpha so the clamp spares them,
   fading by 0.85 a frame and broken where the depth says the surface changed; and the new frame's
   share scaled by the nearest sample's weight. A still settles in a few frames like TAA-U's, and
-  the fine detail it keeps measured 15 to 21 % above TAA-U's on Quake's e1m1 at half size.
+  the fine detail it keeps measured 15 to 21 % above TAA-U's on Quake's e1m1 at half size, and 16
+  to 22 % at full size.
 - **Rebuilt by MetalFX** (4, M105f): on Apple's GPUs, the jittered frame handed to MetalFX's
   temporal scaler in the resolve's place (`render/metalfx.hpp`): the inputs packed in the frame's
   encoder, that encoder submitted, the scale run on the Metal side device, and the rest of the
