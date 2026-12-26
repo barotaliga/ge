@@ -63,13 +63,6 @@ void step_selection(Q2Player& p, int way, Steps k, gc::Q2Pack pack) {
   p.body.selected = -1;
 }
 
-// The check before using or dropping: the selection kept while he holds one, else stepped on.
-void check_selection(Q2Player& p, gc::Q2Pack pack) {
-  if (p.body.selected > 0 && sq_count(p.body, p.body.selected, pack) > 0) return;
-  if (p.body.selected < 0) return;
-  step_selection(p, 1, Steps::usable, pack);
-}
-
 // The counts the inventory message carries, by item number.
 std::vector<int16_t> counts_of(const SqBody& b, gc::Q2Pack pack) {
   std::vector<int16_t> out(kSqInventorySlots, 0);
@@ -86,6 +79,14 @@ void show_scores(Q2Server& s, int slot, int killer) {
 }
 
 }  // namespace
+
+void check_selection(Q2Server& s, int slot) {
+  Q2Player& p = s.players[slot];
+  const gc::Q2Pack pack = s.opt.pack;
+  if (p.body.selected > 0 && sq_count(p.body, p.body.selected, pack) > 0) return;
+  if (p.body.selected < 0) return;
+  step_selection(p, 1, Steps::usable, pack);
+}
 
 std::string q2_scoreboard(const Q2Server& s, int viewer, int killer) {
   std::vector<int> order;
@@ -145,7 +146,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
     }
   if (cmd == "invuse" || cmd == "invdrop") {
     const bool use = cmd == "invuse";
-    check_selection(p, s.opt.pack);
+    check_selection(s, slot);
     if (p.body.selected < 0)
       fight_print(s, slot, use ? "No item to use.\n" : "No item to drop.\n");
     else

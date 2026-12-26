@@ -20,9 +20,13 @@
 // worn (classic remix's `cr_items`): its names and icons in the weapon bar, beside the rounds and
 // on the pickup's line, as the game's screen puts them (q3/client/q3_worn_names.hpp).
 //
+// `--install=<folder> --original=<folder>` (labs/original_hud.sh runs it so) draws none of that:
+// the HUD of each of the original's moments, held to its picture.
+//
 // ge:summary The se-q3-hud lab: Quake III Arena's HUD staged moment by moment, drawn with the packs
 // ge:keywords lab se-q3-hud q3 hud status-bar weapon-bar powerups scores warm-up spectator pk3
 // ge:keywords backdrop outlined-places q3_hud_layout draw_q3_hud q3_hud_fill recording game-screen
+// ge:keywords original compare-original hold_to_original
 // ge:keywords enhanced-cache connecting-screen cr_items remix worn-icons
 // ge:skill labs ui
 // ge:test tests/shooters_edge_q3_hud_test.cpp
@@ -38,9 +42,12 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/labs/hud_original.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/client/q3_connect.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
@@ -542,7 +549,73 @@ void recording(gl::Lab& lab, const cl::content::SearchPath& files, client::Q3Hud
   joined_and_recorded(lab, bytes, art, frames / 2, inputs);
 }
 
+// QUAKE III ARENA'S HUD HELD TO THE ORIGINAL'S: each moment's player state built from the
+// original's state file, fed as the client feeds it and drawn over the original's own view. What
+// the file does not hold (a power, the thing held, whose team) is the moment's by its name.
+void hold_to_original(gl::Lab& lab) {
+  // The shipped game centres its messages round row 144. The original's checkout compiles the
+  // game's code again, and that compiler works 480 * 0.30 out as 143: a row too high in its
+  // pictures.
+  constexpr int kCentreY = 143;
+  constexpr int kStagedAgo = 750;  // ms: from the console lines to the picture (original_hud.sh)
+  const auto& content =
+      shooters_edge::profiles::content_of(*shooters_edge::profiles::find_game("q3"));
+  cl::content::SearchPath files;
+  std::string error;
+  if (!client::open_game_dir(lab.arg("install"), std::string(content.base_dir), files, error,
+                             content))
+    return lab.fail(error, "next: pass --install=<the folder holding baseq3>");
+  const cl::content::MaterialSet materials = cl::content::open_materials(files);
+  client::Q3HudArt art;
+  art.files = &files;
+  art.materials = &materials.book;
+  cl::labs::HudHeld held(lab, "Quake III Arena");
+  for (const cl::labs::HudMoment& m : cl::labs::hud_moments(lab, lab.arg("original"))) {
+    const int now = static_cast<int>(m.number("time") * 1000 + 0.5), then = now - kStagedAgo;
+    cl::Q3PlayerState ps{};
+    ps.stats[cl::kQ3StatHealth] = 125, ps.stats[cl::kQ3StatWeapons] = 6;
+    ps.weapon = cl::kQ3Machinegun;
+    hud::Q3HudMemory memory;
+    hud::q3_hud_see(memory, ps, then - 50);
+    ps.stats[cl::kQ3StatHealth] = static_cast<int>(m.number("health"));
+    ps.stats[cl::kQ3StatArmor] = static_cast<int>(m.number("armor"));
+    ps.stats[cl::kQ3StatWeapons] = static_cast<int>(m.number("weapons_owned"));
+    ps.weapon = static_cast<int>(m.number("weapon_num"));
+    for (int w = cl::kQ3Gauntlet; w < cl::kQ3WeaponCount; ++w)
+      ps.ammo[w] = static_cast<int>(m.number("ammo.by_weapon." + std::to_string(w - 1)));
+    const bool flags = m.name == "flags", watching = m.name == "watching";
+    if (m.name == "quad") ps.powerups[cl::kQ3PowerQuad] = then + 30000;
+    if (m.name == "holdable")
+      ps.stats[cl::kQ3StatHoldable] = cl::q3_find_item(cl::kQ3ItemHoldable, cl::kQ3HoldMedkit);
+    if (flags) ps.persistant[cl::kQ3PersTeam] = cl::kQ3TeamBlue;
+    if (watching) ps.persistant[cl::kQ3PersTeam] = cl::kQ3TeamSpectator;
+    hud::q3_hud_see(memory, ps, then);
+    if (flags)
+      hud::q3_hud_centre(memory, "UnnamedPlayer^7 joined the blue team.\n", then, kCentreY);
+    if (watching)
+      hud::q3_hud_centre(memory, "UnnamedPlayer^7 joined the spectators.\n", then, kCentreY);
+    hud::q3_hud_see(memory, ps, now);
+    hud::Q3HudInput in;
+    hud::q3_hud_names(in);
+    hud::q3_hud_fill(memory, ps, now, in);
+    in.faces = faces();
+    in.game_type = static_cast<int>(m.number("gametype"));
+    in.leader = 0, in.frag_limit = 20;
+    if (flags) in.runner_up = 0, in.capture_limit = 8, in.red_flag = 0, in.blue_flag = 0;
+    if (!watching) in.select_since = then, in.selected = ps.weapon;  // the weapon bar is up
+    std::vector<hud::Q3HudOp> ops;
+    hud::q3_hud_layout(in, ops);
+    ge::assets::Image behind;
+    behind.width = m.bare.width, behind.height = m.bare.height, behind.rgba = m.bare.rgba;
+    int missing = 0;
+    held.hold(m, draw(ops, art, &behind, missing),
+              "The head looks about at random in the game, so it never matches.");
+  }
+  held.finish();
+}
+
 void run(gl::Lab& lab) {
+  if (!lab.arg("original").empty()) return hold_to_original(lab);
   cl::content::SearchPath files;
   cl::content::MaterialSet materials;
   client::Q3HudArt art;
@@ -656,7 +729,11 @@ const gl::LabSpec kSpec{
      {"backdrop-moments", "", "a PNG the passing moments are drawn over"},
      {"backdrop-flags", "", "a PNG the flag game is drawn over"},
      {"backdrop-warm-up", "", "a PNG the warm-up is drawn over"},
-     {"backdrop-watching", "", "a PNG the watcher's screen is drawn over"}},
+     {"backdrop-watching", "", "a PNG the watcher's screen is drawn over"},
+     {"install", "", "with --original: the folder holding baseq3"},
+     {"original", "",
+      "a folder of the original's HUD (labs/original_hud.sh): ours held to it, and nothing else "
+      "drawn"}},
     "",
     run,
 };

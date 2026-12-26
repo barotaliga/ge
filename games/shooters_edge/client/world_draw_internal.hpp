@@ -227,6 +227,10 @@ struct WorldDraw {
   TeleView tele;  // the view through a teleporter (r_teleports_view)
   gr::FrameHistory history;
   gr::Post post[2];
+  // The software renderers' whole-screen tint this frame: the 2D with the tint over it (kept for
+  // its room), and whether it is drawn in the 2D's place.
+  ge::ui::DrawList tinted_2d;
+  bool tint_over = false;
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
   // once on the read's thread.
   std::vector<float> classic_grade;

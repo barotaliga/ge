@@ -343,7 +343,7 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   at(sbar_armour_icon).image = armour_pic;
   at(sbar_armour).sheet = &art.sheet;
   at(sbar_armour).value = armour_figure;
-  at(sbar_armour).alt = !shield && low_armour;
+  at(sbar_armour).alt = shield || low_armour;  // the pentagram's 666 is red
   at(sbar_face).image = face_of(s, art);
   {
     // The keys moved onto the bar, a team border over the portrait: a game's items word's fill.

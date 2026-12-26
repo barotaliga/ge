@@ -304,6 +304,7 @@ TEST(invuse_uses_the_selected_item_and_says_when_there_is_none) {
   b.selected = 23;
   CHECK(g->r.client_command(0, "invuse") == sv::CommandResult::mod);
   CHECK(g->p(0).quad_until > g->s().level_time && b.counts[sv::sq_item("item_quad")] == 0);
+  CHECK(b.selected == sv::kSqBlasterNumber);  // his last one used: stepped on to what he holds
   b.selected = -1;
   const int64_t before = g->s().out.events_total;
   CHECK(g->r.client_command(0, "invuse") == sv::CommandResult::mod);

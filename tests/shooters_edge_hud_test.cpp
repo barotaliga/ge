@@ -534,7 +534,7 @@ TEST(the_classic_figures_turn_to_the_alarm_sheet_when_low_and_the_shield_shows_6
   CHECK(content(hud, "sbar_ammo").alt);
   s.power_s[1] = 20;  // the shield
   se::fill_hud(hud, s, art());
-  CHECK(content(hud, "sbar_armor").value == "666" && !content(hud, "sbar_armor").alt);
+  CHECK(content(hud, "sbar_armor").value == "666" && content(hud, "sbar_armor").alt);
   CHECK(content(hud, "sbar_armor_icon").image == &art().armour_shield);
 }
 
