@@ -9,6 +9,7 @@
 
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_shots.hpp"
+#include "shooters_edge/q2/defs/q2_whole_aim.hpp"
 #endif
 
 namespace shooters_edge::server {
@@ -52,11 +53,7 @@ struct Rounds {
                                                                 : Q2Liquid::lava;
     return {kind, in.end, in.normal};
   }
-  static Axes turned(Vec from, Vec to) {
-    float yaw = 0, pitch = 0;
-    sh::aim_angles(from, to, yaw, pitch);
-    return axes_at({pitch, yaw, 0});
-  }
+  static Axes turned(Vec from, Vec to) { return ge::classic::q2_whole_axes(from, to); }
   static void splash(const ge::classic::Q2Surface<Vec>&) {}
   static void bubbles(Vec, Vec) {}
   void strike(const Met& m, Vec) {

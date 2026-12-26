@@ -140,10 +140,13 @@ set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum
     q2/client/q2_demo_hidden
     q2/client/q2_flash_fx q2/server/q2_wire_ext q2/server/q2_wire_limits q2/server/q2_wire_codec
     q2/server/q2_flash q2/server/q2_arms_names q2/server/q2_sweep_box q2/defs/q2_poses)
+set(se_netclient_rtcw rtcw/net/rtcw_net_client rtcw/net/rtcw_packs rtcw/net/rtcw_ahead
+    rtcw/server/rtcw_server_message rtcw/server/rtcw_delta rtcw/server/rtcw_space
+    rtcw/server/rtcw_script_mover rtcw/server/rtcw_script_entity)
 set(se_netclient_files ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_out.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/client_stage.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client/demo_stream.cpp)
 set(se_netclients)
-foreach(id q1 q2 q3)
+foreach(id q1 q2 q3 rtcw)
   if(NOT id IN_LIST se_module_ids)
     continue()
   endif()

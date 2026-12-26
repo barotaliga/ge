@@ -20,8 +20,10 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "console/console.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
@@ -343,6 +345,18 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
   sounds.clear();
   for (const std::string& h : w.heard) sounds.append(h).append(" ");
   CHECK_MSG(w.sounded("luger") == shots, std::to_string(shots) + " shots: " + sounds);
+
+  // The numbered buttons go with his moves: the balloon stands over him while the first is held.
+  constexpr int32_t kBalloon = 0x1000;
+  ge::console::Console console;
+  gc::add_gen3_buttons(console);
+  CHECK((me.entity_flags & kBalloon) == 0);
+  console.execute("+button1\n");
+  w.run(0.3);
+  CHECK((me.entity_flags & kBalloon) != 0);
+  console.execute("-button1\n");
+  w.run(0.3);
+  CHECK((me.entity_flags & kBalloon) == 0);
 }
 
 #if SE_BUILT_Q1

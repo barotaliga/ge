@@ -23,6 +23,8 @@ The original, fired level and at (2.6, 134.7) with its own shots logged, agrees,
 the machinegun's shake of 0.7 degrees goes with the cut, so held at a whole degree its bullets lie 37 to
 38 thousandths off at most, not 49.
 
-**Left.** Return to Castle Wolfenstein's rules firing Quake II's guns hand out the uncut aim
-(`rtcw/server/rtcw_worn_q2_shots.cpp`, `turned`: one line, that module's own licence). Quake II's monsters
-aim their bullets, pellets and grenades true, where the original cuts theirs as well.
+Return to Castle Wolfenstein's rules firing Quake II's guns take the same cut
+(`rtcw/server/rtcw_worn_q2_shots.cpp`).
+
+**Left.** Quake II's monsters aim their bullets, pellets and grenades true, where the original cuts
+theirs as well.

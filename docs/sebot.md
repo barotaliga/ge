@@ -34,7 +34,7 @@ It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), 
 | --- | --- |
 | `bot/brain/` | The brain every game's bots share: the fighter, the mind, the nav and the map's nav built from its file, the pilot, the senses, aim, dodge, talk, the trained nets and the where head |
 | `bot/squad/` | The squad every game's bots play in (`bot_squad`): the team, its nav and areas off the map file, its picture, its feed, over the seam a game fills (`squad_client.hpp`) |
-| `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`): its row of the seam (`squad_<id>`), its network client turned into a bot's world (the mirror), its arsenal, its move for the nav |
+| `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`, `rtcw`): its row of the seam (`squad_<id>`), its network client turned into a bot's world (the mirror), its arsenal, its move for the nav |
 | `bot/cli/` | The `sebot` program: `connect`, `train`, `status`, the console on stdin |
 | `bot/<id>/labs/` | A game's bots' labs: a server and `sebot` in one process on the simulated network, left out with the module |
 | `bot/train/` | The offline trainer (Python, run on its own, never in a game) |
@@ -45,7 +45,7 @@ answers that this `sebot` cannot play that game. `make sebot` builds the program
 engine's libraries it uses, the kits and each module's network client library
 (`shooters_edge_<id>_netclient`), and nothing of a game's window, HUD, recordings or server.
 
-`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`, `q3`; by default the first
+`sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`, `q3`, `rtcw`; by default the first
 built), on that game's port when the address names none.
 
 ## A game's module
@@ -80,6 +80,24 @@ own numbers) and the `SquadMirror` it makes (the bot's world off what that clien
   A bot's recording is the game's own (`.dm_68`). Not yet: sounds (the game sends events) and
   another player's weapon. These are the shared bots on a Quake III Arena server; the game's own
   bots are another thing (below).
+
+- **Return to Castle Wolfenstein** (`bot/rtcw/`, GPL-3.0-or-later, so a `sebot` built with it goes
+  out under that licence): the client end as in Quake III Arena, joined to a multiplayer match.
+  With no team named the bots even the sides out; each side's first is an engineer, then a medic, a
+  lieutenant, a second engineer and a soldier, whoever is there counted. **The objectives**
+  (`work_rtcw.hpp`) are read off the map's file (the grounds that dynamite opens, the documents and
+  where they are wanted, the flags on their poles) and followed through what the client is sent.
+  Four times a second a bot picks the job worth most to its side, class and place: dynamite laid,
+  armed or disarmed, documents stolen, carried or brought home, a flag taken, a teammate revived,
+  its own ground guarded. The brain walks it there as it walks a flag home, and fights on the way;
+  at the place the hands take over (the tool out, the view on the spot, the button held). A pane
+  or planks in the way are shot, a door is pressed, a lever is worked where a scripted gate holds
+  them up, a low opening is stooped under (this game's body stands a head taller than the nav's),
+  and two held up in one doorway each take a step another way. A job that gets nowhere for eight
+  seconds rests for twenty. A fallen bot waits six seconds for a medic before it asks for the next wave. The
+  nav of one of its maps takes a minute or two to build (30 to 40 thousand nodes), and a bot
+  stands where it appeared until then. The game's own match bots stay in its module and sit on
+  its server.
 
 Nothing under `games/` includes or links `bot/`. `bot/` links the games' network client libraries
 and the kits (the dependency runs one way).
@@ -272,6 +290,8 @@ The benchmarks hold `sebot` against each game's best-known bots, on our server, 
 faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
 `addbot` and joins the sebots over links of a set ping, in a duel, a free for all or team
 deathmatch, and counts each side's frags; a sweep over maps, skills and seeds sums its metrics.
+`sebot-rtcw-versus` (`bot/rtcw/labs/`) sets a side of sebots against the game's own bots on one of
+its maps and counts the objectives blown up, the charges armed and each side's score.
 `sebot-q1-versus` (`bot/q1/labs/`) does it for a QuakeWorld mod with bots of its own (Frogbot):
 the mod's program on our server, its settings and key presses given as flags, one duel a run.
 When sebot loses a benchmark, why the other bot plays that part better is found out and its
