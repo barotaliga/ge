@@ -16,7 +16,7 @@
 //
 // ge:summary Quake II's grapple: the hook thrown, what it bites, the pull, letting go, the cable
 // ge:keywords q2-grapple grapple grappling-hook hook cable pull weapon_grapple off-hand-hook q2-ctf
-// ge:keywords te_grapple_cable sv_grapple cr_grapple +hook
+// ge:keywords te_grapple_cable sv_grapple cr_grapple
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_grapple_test.cpp
 #pragma once
