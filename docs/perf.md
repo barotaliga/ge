@@ -821,6 +821,23 @@ original's own.
 | Quake II `demo2`, 480x270 | software | 704 | 1137 | 162% | 463 |
 | Quake II `demo2`, 480x270 | GL | 255 | 1371 | 538% | 546 |
 
+Again on 2026-12-26 (main at c292e1b2, the same Mac, `r_quality 0`, medians of three): the share is
+against the same originals.
+
+| Demo, size | Renderer | Ours, fps | Share | Ours, slowest 1% |
+| --- | --- | --- | --- | --- |
+| Quake `demo1`, 1280x720 | software | 1210 | 343% | 651 |
+| Quake `demo1`, 1280x720 | GL | 1696 | 176% | 713 |
+| Quake II `demo1`, 1280x720 | software | 1173 | 396% | 598 |
+| Quake II `demo1`, 1280x720 | GL | 1817 | 696% | 772 |
+| Quake II `demo2`, 1280x720 | software | 1145 | 426% | 585 |
+| Quake II `demo2`, 1280x720 | GL | 1730 | 671% | 717 |
+| Quake III `four`, 1280x720 | GL | 1668 | 386% | 757 |
+| Quake II `demo1`, 480x270 | software | 1809 | 243% | 866 |
+| Quake II `demo1`, 480x270 | GL | 2099 | 772% | 1029 |
+| Quake II `demo2`, 480x270 | software | 1712 | 243% | 788 |
+| Quake II `demo2`, 480x270 | GL | 1996 | 783% | 842 |
+
 The container's numbers, and the Mac's before the classic look's frame was cut:
 
 | Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / best original on the Mac |
@@ -1006,13 +1023,44 @@ every monster's touch (104 maps, 20 s each) found none missing:
 | --- | --- | --- | --- | --- |
 | A listen server reads the window's game folder in place instead of copying it whole (about 190 MB of packs) at every map's start; Quake's listen too | 5.8 → 3.4 (−42%) | 4.4 → 2.4 (−47%) | 5.4 → 3.0 (−45%) | `games/shooters_edge/q1/net/qw_game_open.cpp` |
 
-### Quake II's class names
+### The rules' frame against the originals
 
-What is left in Quake II's frame after the tables and the leftovers (valgrind's callgrind over the
-listen frames of four base maps): the map's trace (27 %: each trace asks every entity whether it
-blocks; a list of the blockers needs every write of `box`, `pad` and `solid` kept to it), the rows
-of the world (`fill_rows`, 31 %: each entity's class looked up by name again each frame), the
-replication's tick and quantizing in the engine (11 %).
+A demo runs no monsters, so the 95% line above says nothing of a campaign. This is the server's own
+frame with the monsters awake, on one container: the originals' profiled as they play each map, ours
+by `labs se-coop-sweep --game=<Quake> --seconds=10` (its table "The server's frame by map") and
+`labs se-q2-map-sweep --game=<Quake II> --seconds=5`, before and after run in turn. Two rounds each,
+idle machine, microseconds a frame.
+
+| Quake map | Original | Ours before | Ours after |
+| --- | --- | --- | --- |
+| `start` | 34 | 14-15 | 13 |
+| `e1m1` | 46 | 26-27 | 16-17 |
+| `e1m3` | 64 | 87-91 | 47-49 |
+| `e2m7` | 83 | 113 | 41-45 |
+| `e4m3` | 76 | 110-112 | 39 |
+
+| Quake II map | Original, a second of play | 95% of its pace at our 40 frames a second | Ours before | Ours after |
+| --- | --- | --- | --- | --- |
+| `base1` | 4.6 ms | 121 | 73-88 | 52-53 |
+| `bunk1` | 5.5 ms | 144 | 170 | 124-126 |
+| `city3` | 6.0 ms | 158 | 198-207 | 138-144 |
+| `lab` | 4.9 ms | 129 | 189-192 | 125-136 |
+| `power2` | 4.5 ms | 120 | 152-163 | 104-108 |
+
+(Quake II's original runs its frame about 71 times a second and ours 40, so the pace is compared by
+the second. Ours is the whole listen frame, the network's end and the local client in it.)
+
+| Change | Where |
+| --- | --- |
+| Quake: the pool marks an entity the loop may have written (`EdictPool`: a byte an entity), and the QC mirror passes over eight unmarked and agreeing entities at a time instead of comparing each one's bytes at every think and touch | `genres/shooter/edict_pool.hpp`, `games/shooters_edge/sim/qc_program.cpp` |
+| Quake II: what can stop a trace is listed; the four fields that decide it count their changes, so a trace knows whether the list still holds without a look at the entities | `games/shooters_edge/q2/server/q2_blockers.hpp` |
+| Quake II: a class name carries the kinds it is, and the items, brushes, hurting fields, teams and drawn specials are listed, made again only when a name, an item or a team changed; most of the frame was cache misses, a dozen walks over every entity to find a few | `games/shooters_edge/q2/server/q2_roster.hpp` |
+| Quake II: a free row that stands where it stood is not mirrored into the pool again | `games/shooters_edge/server/rules_world.cpp` |
+
+Every run was the same before and after: Quake's campaign on our rules and on the game's own
+program, Quake II's co-op sweep, its saves (the mission packs' too), a unit played by the script and
+the shooter labs' digests. A debug build makes each kept list again at every ask, compares each
+entity passed over, and stops at a difference.
 
 ### The QC mirror
 

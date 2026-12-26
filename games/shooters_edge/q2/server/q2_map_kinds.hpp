@@ -99,7 +99,7 @@ struct Mover {
 };
 
 // The kind a class name is; kNone for any other. The movers' frame asks it of every entity, so
-// the names are a table built once (docs/perf.md § Quake II's class names).
+// the names are a table built once (docs/perf.md § The single-player campaigns).
 inline Class class_of_name(std::string_view c) {
   static constexpr std::pair<std::string_view, Class> kClasses[] = {
       {"func_door", kDoor},

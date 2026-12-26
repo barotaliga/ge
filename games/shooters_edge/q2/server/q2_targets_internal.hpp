@@ -70,7 +70,7 @@ enum Kind : uint8_t {
 };
 
 // Asked of every entity many times a frame, so the names are a table built once (docs/perf.md
-// § Quake II's class names).
+// § The single-player campaigns).
 inline Kind kind_of(std::string_view c) {
   static constexpr std::pair<std::string_view, Kind> kKinds[] = {
       {"trigger_key", kKey},
