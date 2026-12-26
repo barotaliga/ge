@@ -785,6 +785,34 @@ recording format, how it seeks and plays a step, its highlight scan, and the wor
   face. The bar's title, the overlay clock and its place, and the highlight list's lines are
   helpers beside them.
 
+## The recordings library (M149)
+
+A player's recordings lie in a few folders and count in the thousands, and a file's name says little.
+`RecordingLibrary` (`engine/replay/library.hpp`) knows what is in them. A game gives it a reader of its
+own recordings (path in, `RecordingFacts` out: map, players, teams, scores, when, how long); the rest
+is any game's.
+
+- **Beside the game.** The walk and the reading are side work at the lowest priority
+  (`engine/core/side_work.hpp`), four files at once, since a reader may unpack a whole match. The menu
+  asks `rows()` every frame and gets the same unchanging list until there is a longer one. During a
+  match `pause(true)` begins no file.
+- **Listed first, read after.** The walk puts every file in the list by name; then they are read,
+  newest first. A file written within the last five seconds waits: it may still be growing.
+- **Known by size and time.** The index (`<game>.recordings`) keeps what was read. It is replaced
+  whole, now and then during a long scan and at its end. Damaged, or from another reader version, it
+  is no index and everything is read again. A folder that does not open now keeps its recordings in
+  the index, unlisted.
+- **The search** (`library_search.hpp`) takes a player's words: each must be found, a part is enough,
+  capitals and accents do not matter; `map:`, `player:`, `team:`, `date:`, `score:` and others look in
+  one place, `-` leaves out. All words are written out in plain letters when a recording is read, all
+  in one run of text, and a word is looked for by its rarest letter. The orders are worked out with the
+  list, so nothing is sorted while a player types.
+- **Settings.** `demo_folders`, `demo_folder_add`, `demo_folder_remove`, `demo_find` and `demo_index`
+  (`library_settings.hpp`). The game's own folders are always searched and never written there.
+
+Measured (`labs recordings`, -O2, the container's four cores, 10,000 recordings, 4 MB of words): the
+index read in 13 ms, the list made in 16 ms on the library's thread, a search about 1 ms a word.
+
 ## Timedemo (M85)
 
 `timedemo 1` set when a recording starts plays it as fast as frames can be drawn: each drawn frame

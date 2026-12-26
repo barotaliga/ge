@@ -1,0 +1,46 @@
+// A SEARCH THROUGH RECORDINGS, as a player types it: every word must be found, a part of a word is
+// enough, and capitals and accents do not matter.
+//
+//   dm3 quad            the words anywhere: name, map, map's title, players, teams, server, mode,
+//                       date
+//   "red alert"         one text
+//   -bots               leaves out what has it
+//   map:dm3             in that one place; also name: title: player: team: server: mode:
+//   30-12  30:12        the result, either way round, of two teams or of a duel's two players (or
+//                       that text anywhere)
+//   score:100           someone or some team had it; score:>100, score:<0, score:30-12
+//   2004  2004-03  march 2004  today  yesterday
+//   date:2004-03        played then; date:2004..2006, date:2004-03-19.., date:..yesterday
+//
+// A word half typed (`map:`, a lone `-`) asks for nothing yet, and a place nobody knows (`foo:x`)
+// is plain text. A word costs about a millisecond among ten thousand recordings (`labs
+// recordings`).
+//
+// ge:summary A player's search words matched against a list of recordings, in the order asked for
+// ge:keywords demo search find filter recordings words quotes exclude date-range today yesterday
+// ge:keywords score result map: player: team: server: mode: date: score: search_recordings
+// ge:skill replay
+// ge:test tests/replay_library_search_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "replay/library_rows.hpp"
+
+namespace ge::replay {
+
+struct RecordingHit {
+  uint32_t row = 0;
+  uint16_t fields = 0;  // where the words were found: a bit per RecordingField
+  bool in(RecordingField f) const { return (fields >> f & 1) != 0; }
+};
+
+// `order`: a RecordingOrder, or the same below zero from its other end (-2: newest first).
+// `today`: the player's own day as days since 1970; `player_today()` for now.
+std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::string_view words,
+                                            int order, int64_t today);
+int64_t player_today();
+
+}  // namespace ge::replay
