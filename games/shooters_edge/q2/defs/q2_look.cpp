@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_q2_look_test.cpp
 #include "shooters_edge/q2/defs/q2_look.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
@@ -164,6 +165,23 @@ std::string q2_custom_skin(uint32_t render_fx, int skin, std::span<const std::st
       images[size_t(skin)].empty())
     return {};
   return q2_picture_path(images[size_t(skin)]);
+}
+
+std::string q2_plain_look(std::string_view look) {
+  const auto plain = [](std::string_view s) {
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) {
+      return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+             c == '_' || c == '-';
+    });
+  };
+  const std::string_view kUsual = "male/grunt";
+  const size_t slash = look.find_first_of("/\\");
+  if (slash == std::string_view::npos) return std::string(kUsual);
+  const std::string_view skin = look.substr(slash + 1);
+  const std::string_view figure = slash == 0 ? std::string_view("male") : look.substr(0, slash);
+  if (!plain(skin)) return std::string(figure == "female" ? "female/athena" : kUsual);
+  if (!plain(figure)) return std::string(kUsual);
+  return std::string(figure) + "/" + std::string(skin);
 }
 
 std::string q2_disguised(std::string_view look) {

@@ -93,6 +93,16 @@ TEST(a_balcony_boxed_in_by_the_graph_gets_its_long_jump_out_and_no_link_moves) {
   CHECK_MSG(h.reaches_far_floor(balcony), "the long jump is not in the graph's reach");
 }
 
+// Marked as harm (mine1's beam half way down a shaft), the balcony is still where he is.
+TEST(a_balcony_marked_as_harm_is_left_from_all_the_same) {
+  Hall h;
+  const std::vector<uint8_t> reached = h.reached_from({-200, 0, 536});
+  h.g.harm.assign(h.g.nodes.size(), 0);
+  for (size_t n = 0; n < reached.size(); n++) h.g.harm[n] = reached[n];
+  const sb::NavBreakout b = sb::nav_break_out(h.world, sh::MoveSettings{}, h.g, reached);
+  CHECK_MSG(!b.links.empty(), "no way out of a place marked as harm was looked for");
+}
+
 namespace {
 
 // A ledge 200 over the floor (the floor's top 0 west of x 160, the ledge's top 200 east of it),

@@ -19,8 +19,9 @@
 // the MD4 of the whole map file, its four little-endian words XORed, as signed decimal, measured
 // on the demo pack's map), 32 + 1 `maps/<map>.bsp`, the runner's models one place up (its `*1`
 // at 32 + 2, as the game numbers them), its sounds at 288 + n, its light styles at 800 + n and
-// each active client's `name\male/grunt` at 1312 + slot. A model index on the wire is the
-// runner's plus one for the same reason. The layouts are in porting/shooters-edge/q2-demo.md.
+// each active client's `name\model/skin` (his user info's, `male/grunt` when it names none) at 1312
+// + slot. A model index on the wire is the runner's plus one for the same reason. The layouts are
+// in porting/shooters-edge/q2-demo.md.
 //
 // The status bar: the rules' own (rules_world.hpp's `status_bar`, with its pictures at image
 // strings 544 + n and its item names at 1056 + n) and every one of the player's 32 stats; for

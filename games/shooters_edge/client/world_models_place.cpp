@@ -384,6 +384,17 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
       w.carried = 0;
       out.push_back(w);
     }
+    // What it wears (the flag on its back), the same way, out of its bearer's shell.
+    const int worn =
+        !qc && size_t(e) < s.world.entities.size() ? s.world.entities[size_t(e)].worn_model : 0;
+    if (worn > 0 && worn < models) {
+      Placed w = p;
+      w.entity = e + kWornEntity;
+      w.modelindex = worn;
+      w.skin = w.carried = 0;
+      w.shell = false;
+      out.push_back(w);
+    }
   }
   for (size_t i = 0; i < s.statics.size(); i++) {
     const sv::StaticEntity& st = s.statics[i];

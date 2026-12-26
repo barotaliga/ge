@@ -40,4 +40,13 @@ std::string q2_gear_text(const server::SqBody& body, gc::Q2Pack pack);
 std::vector<std::string> q2_campaign_order(server::MapLoader load, void* ctx,
                                            const std::string& first);
 
+// One of `from`'s level changes that leads to `to`: the start it names there ("" the map's own)
+// and where the change stands in `from`.
+struct Q2ComingIn {
+  std::string place;
+  ge::shooter::Vec3f at{};
+};
+std::vector<Q2ComingIn> q2_coming_in(server::MapLoader load, void* ctx, const std::string& from,
+                                     const std::string& to);
+
 }  // namespace shooters_edge::bots

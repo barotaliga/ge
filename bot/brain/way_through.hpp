@@ -166,6 +166,7 @@ struct WayStep {
   // shuts again behind him is pressed kWayPresses times, not each time it shuts (e4m5's, 28 times
   // in five minutes, the door to the exit's key lock never tried).
   int presses = 0;
+  bool in_pad = false;  // a button that turns on the teleporter he stands in now
   bool was_done = false;
   bool again = false;            // pressed before, to be pressed again for want of anything to do
   int tries = 0;                 // (`complete`) times it was left
@@ -184,6 +185,10 @@ struct WayStep {
 
 // An exit: a trigger walked through, or a button pressed, that changes the level.
 inline bool way_exit(const WayStep& st) { return st.kind == WayKind::exit || st.leaves; }
+// A place the chart names (`go`): nothing to press there, only passed.
+inline bool way_place(const WayStep& st) {
+  return st.kind == WayKind::trigger && st.name == "place";
+}
 
 struct WayStats {
   int64_t plans = 0, by_kind[kWayKinds] = {}, steps_done = 0, left = 0;
@@ -277,6 +282,9 @@ struct WayThrough {
     int door = -1;
   };
   std::vector<Crossing> crossings;
+  // The links inside such a wall's box that its shape leaves free, past it or a step at a time over
+  // it.
+  std::vector<Crossing> clear_of;
   // The drops through a floor door (MapNav::hatches) shut now (it rests over its hole): their
   // links, and at the last plan.
   std::vector<int32_t> hatch_shut, hatch_shut_was;
@@ -462,6 +470,8 @@ struct WayThrough {
   std::vector<uint8_t> arm_left;
   sh::Vec3f still_at;         // (`complete`) where he last moved from with work to do
   double still_since = -1;    // and since when (-1: no work, or moving)
+  double ride_tick = -1;      // his last plan spent waiting for a ride that comes by itself
+  double ride_waited = 0;     // and how long he has waited at this place (`way_waits_ride`)
   double hopeful_until = -1;  // (`complete`) nothing to do: every door taken as open until then
   std::vector<double> found_shut;  // by `locked`: hoped open in vain, till when no hope is on it
   std::vector<double> prey_left;
@@ -715,6 +725,12 @@ bool way_take(const WayThrough& w, const Fighter& f, const ge::shooterbots::BotV
 // turns to and from every plan (jail1's infantry behind the bars, an explore between) is chased
 // all along; one who was another's moment ago starts at nothing.
 double way_prey_run(double tick, int last, int prey, double t);
+// WAITING FOR A RIDE THAT COMES BY ITSELF (a train on its loop) is no time wasted on what he is on:
+// the clocks that leave a step, a monster and a stand stop meanwhile, up to kWayRideWait_s at one
+// place. e3m4's two trains pass a landing every 24 s, and every errand over the well was left on
+// its rim a moment before one came.
+constexpr double kWayRideWait_s = 45;
+void way_waits_ride(WayThrough& w, const ge::shooterbots::Pilot& p, sh::Vec3f self, double t);
 // Whether one riding a mover (or a ladder, not `carried`) since `since` seconds plans again, the
 // mover going at `borne`: soon on one that stands, late on one going up or down, never on one that
 // bears him across. Halfway no node of its own is near, and the plan made there began on the ledge

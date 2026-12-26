@@ -103,6 +103,21 @@ TEST(quake_ii_order_follows_the_unit_before_the_next_unit) {
   CHECK(order == (std::vector<std::string>{"a", "b", "c", "d"}));
 }
 
+TEST(quake_ii_comes_in_where_the_earlier_maps_change_says) {
+  Maps maps;
+  maps["a"] =
+      room({{{"classname", "target_changelevel"}, {"map", "b$gate"}, {"origin", "8 -16 24"}},
+            change("b"),
+            change("c$other")});
+  const std::vector<bt::Q2ComingIn> in = bt::q2_coming_in(&load, &maps, "a", "b");
+  CHECK(in.size() == 2);
+  if (in.size() == 2) {
+    CHECK(in[0].place == "gate" && in[0].at.x == 8 && in[0].at.y == -16 && in[0].at.z == 24);
+    CHECK(in[1].place.empty());
+  }
+  CHECK(bt::q2_coming_in(&load, &maps, "missing", "b").empty());
+}
+
 TEST(quake_ii_arrives_with_the_earlier_maps_guns_keys_and_what_their_monsters_left) {
   Maps maps;
   maps["a"] = room({{{"classname", "weapon_shotgun"}, {"origin", "0 100 16"}},

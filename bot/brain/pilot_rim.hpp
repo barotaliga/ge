@@ -66,6 +66,12 @@ float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const Na
 // same turn a dozen times in five minutes).
 void note_fall(Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2);
 
+// WAITING AT A LIP (`lip_walk`): no key asked for and a deep fall beside him or on the way he still
+// slides: `w` stops him, then steps him back until the floor is under his middle; true when it
+// does. e3m4's ledge over its well ends 14 units short of the node on it: he came to it at a walk,
+// waited for the train there, slid off and swam round again, minutes a map.
+bool wait_off_lip(const Pilot& p, const PilotSense& s, Want& w);
+
 // The target an eased walk holds: its link's end `b`, and `c`, the next one's, once he is at `b` or
 // abreast of it. Held to the last, the node behind him turned him round at every corner, and the
 // swing took him over the lip (city1's climb).
@@ -99,6 +105,13 @@ using ClearWay = std::function<bool(Vec3f, Vec3f)>;
 // `door`: he is known to stand on a shut one, whatever `clear` says of the way down through it.
 int32_t off_lid(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear,
                 bool door = false);
+
+// ON A LEDGE BETWEEN TWO FLOORS (a rail's foot, a sill, a slab of a stair sunk under him), the node
+// nearest him the one on the floor over a step up: the nearest floor below he drops to straight
+// off it, or the pilot walks at the wall under the one above (bunk1's shaft, half a minute and more
+// each time he missed its lift). -1: no such ledge, or no such floor. `over`: the way out looked
+// at this far above him, units.
+int32_t off_ledge(const NavGraph& g, int32_t from, Vec3f at, const ClearWay& clear, float over = 0);
 
 // A node standing in lava or slime itself.
 bool nav_harm_at(const NavGraph& g, int32_t node);

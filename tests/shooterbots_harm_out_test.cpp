@@ -256,3 +256,26 @@ TEST(the_way_along_the_floor_ends_on_the_first_dry_node_by_time) {
   CHECK(sb::floor_out(g, open, {10, 0, 300}).empty());  // too far over the floor to take it
   CHECK(sb::floor_out(g, [](sh::Vec3f, sh::Vec3f) { return false; }, {10, 0, 60}).empty());
 }
+
+TEST(a_raised_lift_over_the_slime_is_waited_for_from_beside_its_shaft) {
+  static const sh::BrushModel kModel{};
+  sb::NavMover plat;
+  plat.model = &kModel;
+  plat.absmin = {-64, 0, -336};
+  plat.absmax = {64, 128, -280};
+  sb::NavGraph g;
+  g.movers = {plat};
+  for (const float y : {64.f, -8.f, -40.f}) {  // under it, under its edge, clear of it
+    sb::NavNode n;
+    n.origin = {0, y, -256};
+    g.nodes.push_back(n);
+  }
+  float top = 64;
+  const auto now = [&](const sb::NavMover&) { return top; };
+  const sh::Vec3f up{0, 64, 88}, self{0, 60, -180};
+  const auto off = sb::off_the_lift(g, now, up, self);
+  CHECK(off && off->y == -40);
+  CHECK(!sb::off_the_lift(g, now, {200, 64, 88}, self));  // his way out goes up no lift
+  top = -280;                                             // down: onto it
+  CHECK(!sb::off_the_lift(g, now, up, self));
+}

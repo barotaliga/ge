@@ -19,6 +19,9 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/own_icons.hpp"
 #include "shooters_edge/classic/thing_picture.hpp"
+#include "shooters_edge/q2/defs/q2_limits.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::client {
 
@@ -219,9 +222,13 @@ std::string_view q2_world_string(const server::RulesWorld& w, int index, std::st
   if (index >= hud::kLayoutSkins && index < hud::kLayoutSkins + ge::shooter::kMaxClients) {
     const server::WorldClient& c = w.clients[index - hud::kLayoutSkins];
     if (!c.active) return {};
-    scratch = c.name + "\\male/grunt";
+    scratch = c.name + "\\" + ge::classic::q2_plain_look(server::info_value(c.userinfo, "skin"));
     return scratch;
   }
+  // The players' names alone, for a bar that shows them so (`names_apart`).
+  constexpr int kNames = ge::classic::protocol::kQ2Cs.general;
+  if (index >= kNames && index < kNames + ge::shooter::kMaxClients)
+    return w.clients[index - kNames].name;
   return {};
 }
 

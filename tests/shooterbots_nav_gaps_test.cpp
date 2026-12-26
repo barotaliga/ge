@@ -19,6 +19,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
+#include "shooter/world.hpp"
 #include "shooterbots/nav_gaps.hpp"
 
 namespace sh = ge::shooter;
@@ -250,4 +251,29 @@ TEST(the_longest_running_jump_over_a_pit_is_a_way_only_when_asked) {
   };
   CHECK(!over(false));
   CHECK_MSG(over(true), "the pit has no jump over it: read prove_link's kLandShort in nav.cpp");
+}
+
+TEST(a_platform_that_is_a_frame_round_a_hole_is_stood_on_at_its_rim) {
+  // ware2's: 64 across, the hole in its middle a player wide, which no column of the grid found.
+  const std::vector<sh::Brush> frame = {
+      box({-32, -32, -8}, {-20, 32, 0}), box({20, -32, -8}, {32, 32, 0}),
+      box({-20, -32, -8}, {20, -20, 0}), box({-20, 20, -8}, {20, 32, 0})};
+  const sh::HullData point = sh::build_point_hull(frame);
+  const sh::HullData clip = sh::build_box_hull(frame, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld there;
+  there.solids[0].point_hull = point.hull();
+  there.solids[0].clip_hull = clip.hull();
+  const sh::Vec3f lo = there.solids[0].mins = {-32, -32, -8};
+  const sh::Vec3f hi = there.solids[0].maxs = {32, 32, 0};
+  there.count = 1;
+  const auto held = [&](sh::Vec3f p) {
+    return sh::player_trace(there, p, {p.x, p.y, p.z - 2}).fraction < 1;
+  };
+  CHECK(!held({0, 0, 25}));  // through the hole
+  sh::Vec3f at;
+  CHECK(sb::nav_frame_spot(there, lo, hi, at));
+  CHECK(at.z == 24 && held({at.x, at.y, 25}));
+  // Nothing under him, and a top too wide to be looked over here.
+  CHECK(!sb::nav_frame_spot(there, {200, 200, -8}, {264, 264, 0}, at));
+  CHECK(!sb::nav_frame_spot(there, {-512, -512, -8}, {512, 512, 0}, at));
 }

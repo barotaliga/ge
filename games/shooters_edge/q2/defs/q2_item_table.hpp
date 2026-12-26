@@ -20,7 +20,17 @@ namespace shooters_edge::server {
 
 namespace gc = ge::classic;
 
-enum class SqKind : uint8_t { armour, power_armour, weapon, ammo, health, powerup, key, pack };
+enum class SqKind : uint8_t {
+  armour,
+  power_armour,
+  weapon,
+  ammo,
+  health,
+  powerup,
+  key,
+  pack,
+  flag,  // capture the flag's: `amount` the side whose it is (1 red, 2 blue)
+};
 
 // The ammo kinds, in the HUD's order; then each pack's (q2_pack.hpp): The Reckoning's mag slugs
 // and traps, Ground Zero's flechettes, prox mines, teslas and the disruptor's rounds.
@@ -203,6 +213,11 @@ inline constexpr SqItem kSqItems[] = {
      SqKind::key, 0, SqAmmo::none, 0, gc::Q2Pack::ground_zero},
     {"key_nuke", "Antimatter Bomb", "models/weapons/g_nuke/tris.md2", "items/pkup.wav", SqKind::key,
      0, SqAmmo::none, 0, gc::Q2Pack::ground_zero},
+    // Capture the flag's (q2/server/q2_ctf.hpp).
+    {"item_flag_team1", "Red Flag", "players/male/flag1.md2", "ctf/flagtk.wav", SqKind::flag, 1,
+     SqAmmo::none, 0, gc::Q2Pack::ctf},
+    {"item_flag_team2", "Blue Flag", "players/male/flag2.md2", "ctf/flagtk.wav", SqKind::flag, 2,
+     SqAmmo::none, 0, gc::Q2Pack::ctf},
 };
 // An item's box, a map's or a dropped one's: 15 units each way. A player feels it from two units
 // farther out, since Quake II holds every body a unit larger all round than it is, the item's box

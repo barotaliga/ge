@@ -260,7 +260,8 @@ bool spawnable(const Q2Server& s, std::string_view c) {
          (s.opt.pack == gc::Q2Pack::ground_zero &&
           (std::find(std::begin(kGroundZeroSpawnable), std::end(kGroundZeroSpawnable), c) !=
                std::end(kGroundZeroSpawnable) ||
-           gz_thing(c)));
+           gz_thing(c))) ||
+         (s.opt.pack == gc::Q2Pack::ctf && ctf_banner(c));
 }
 
 }  // namespace

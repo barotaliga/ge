@@ -1,7 +1,7 @@
 // What a Quake II client fetches on joining, stage by stage (q2_fetch.hpp).
 //
 // ge:summary Quake II's files fetched on joining, stage by stage: the lists from a level's names
-// ge:keywords download-order fetch-stages q2_fetch_path_ok q2_fetch_look
+// ge:keywords download-order fetch-stages q2_fetch_path_ok
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_fetch.hpp"
@@ -12,6 +12,7 @@
 
 #include "brush/read.hpp"
 #include "morph/read.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 
 namespace shooters_edge::net {
 
@@ -20,10 +21,6 @@ namespace {
 bool name_char(char ch) {
   const auto u = static_cast<unsigned char>(ch);
   return std::isalnum(u) != 0 || ch == '_' || ch == '-';
-}
-
-bool plain_name(std::string_view s) {
-  return !s.empty() && std::all_of(s.begin(), s.end(), name_char);
 }
 
 bool ends_with(std::string_view s, std::string_view tail) {
@@ -84,17 +81,6 @@ bool q2_fetch_path_ok(std::string_view path) {
   return std::find(kKinds.begin(), kKinds.end(), ext) != kKinds.end();
 }
 
-std::string q2_fetch_look(std::string_view look) {
-  const size_t slash = look.find_first_of("/\\");
-  if (slash == std::string_view::npos) return "male/grunt";
-  std::string figure(look.substr(0, slash));
-  const std::string skin(look.substr(slash + 1));
-  if (figure.empty()) figure = "male";
-  if (!plain_name(skin)) return figure == "female" ? "female/athena" : "male/grunt";
-  if (!plain_name(figure)) return "male/grunt";
-  return figure + "/" + skin;
-}
-
 std::vector<std::string> q2_fetch_models(const client::DemoState& s) {
   Lister l;
   if (s.models.size() > 1 && !s.models[1].empty()) l.add(s.models[1]);
@@ -139,7 +125,7 @@ std::vector<std::string> q2_fetch_level(const client::DemoState& s, const Q2Fetc
     });
   for (const std::string& raw : s.looks) {
     if (raw.empty()) continue;
-    const std::string look = q2_fetch_look(raw);
+    const std::string look = ge::classic::q2_plain_look(raw);
     const size_t slash = look.find('/');
     const std::string dir = "players/" + look.substr(0, slash) + "/";
     const std::string skin = look.substr(slash + 1);

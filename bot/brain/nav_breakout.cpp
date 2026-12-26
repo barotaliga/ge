@@ -42,11 +42,16 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
     return nd.mover < 0 && nd.ride < 0 && nd.stop < 0 && !nd.swim &&
            (g.harm.empty() || g.harm[n] == 0);
   };
-  std::vector<int32_t> in, off;
+  std::vector<int32_t> in, off, harmed;
   for (size_t n = 0; n < g.nodes.size(); n++) {
-    if (!usable(n)) continue;
-    (reached[n] ? in : off).push_back(static_cast<int32_t>(n));
+    if (usable(n))
+      (reached[n] ? in : off).push_back(static_cast<int32_t>(n));
+    else if (reached[n] && g.nodes[n].mover < 0 && g.nodes[n].ride < 0 && g.nodes[n].stop < 0)
+      harmed.push_back(static_cast<int32_t>(n));
   }
+  // In a place marked as harm, a pit no way leads out of: from where he is (mine1's beam under its
+  // fan, half way down a shaft).
+  if (in.empty()) in = harmed;
   out.reached = static_cast<int32_t>(in.size());
   out.unreached = static_cast<int32_t>(off.size());
   // Under a lighter gravity (e1m8's) a jump up runs on a long way before it is as high as its
@@ -232,6 +237,7 @@ void nav_append_links(NavGraph& g, std::span<const NavExtraLink> extra) {
     l.gap = e.gap;
     l.ladder = e.ladder;
     l.face = e.face;
+    l.leave_z = e.leave_z;
     g.links.push_back(l);
     n.links++;
   }

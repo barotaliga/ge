@@ -38,6 +38,9 @@ bool spectate_command(Q2Server& s, int slot, const ge::shooter::MoveCmd& c);
 // Player `slot`'s chase ended: he flies free from where the camera was.
 void spectate_stop(Q2Server& s, int slot);
 
+// A watcher's chase started on the first player there is; with none he is told so.
+void spectate_chase(Q2Server& s, int slot);
+
 // `invnext` (`dir` 1) and `invprev` (-1) while chasing: the next or previous player. False when
 // he is not chasing (the command then selects items as usual).
 bool spectate_step(Q2Server& s, int slot, int dir);

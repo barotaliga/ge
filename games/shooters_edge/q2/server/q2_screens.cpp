@@ -89,6 +89,7 @@ void check_selection(Q2Server& s, int slot) {
 }
 
 std::string q2_scoreboard(const Q2Server& s, int viewer, int killer) {
+  if (ctf_on(s)) return ctf_scoreboard(s);
   std::vector<int> order;
   for (int i = 0; i < sh::kMaxClients; i++)
     if (s.clients[i].active && !s.clients[i].spectator) order.push_back(i);
@@ -125,6 +126,7 @@ bool screens_command(Q2Server& s, int slot, const std::string& cmd) {
     p.inven_open = false;
     return true;
   }
+  if (ctf_menu_command(s, slot, cmd)) return true;
   if (cmd == "inven") {
     p.screen = kScreenNone;
     p.inven_open = !p.inven_open;
@@ -188,6 +190,7 @@ void screens_frame(Q2Server& s) {
     if (!s.clients[i].active) continue;
     if (p.screen == kScreenScores)
       p.layout = q2_scoreboard(s, i, s.intermission_at > 0 ? -1 : p.killer);
+    if (p.screen == kScreenMenu) ctf_menu_draw(s, i);
     if (p.screen == kScreenHelp) {  // the help computer's counts live, and its news read
       p.layout = campaign_help_screen(s);
       p.help_seen = s.help_changed;
@@ -208,6 +211,8 @@ void screens_died(Q2Server& s, int slot) {
 void screens_spawned(Q2Server& s, int slot) {
   s.players[slot].screen = kScreenNone;
   s.players[slot].inven_open = false;
+  if (s.players[slot].ctf.asked && ctf_on(s) && ctf_side(s, slot) == CtfSide::none)
+    ctf_menu_open(s, slot);
 }
 
 void screens_intermission(Q2Server& s) {

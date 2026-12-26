@@ -65,29 +65,27 @@ constexpr Side kSides[gc::kQ3TeamCount] = {
 };
 
 // What each deed is worth: the base game's points, and Team Arena's, the same deeds worth more.
-constexpr Q3TeamPoints kBasePoints{.capture = 5,
-                                   .flag_brought_back = 1,
-                                   .carrier_killed = 2,
-                                   .carrier_avenged = 2,
-                                   .base_held = 1,
-                                   .carrier_guarded = 1,
-                                   .assist_by_return = 1,
-                                   .assist_by_kill = 2,
-                                   .mates = 0,
-                                   .taking = 0};
-constexpr Q3TeamPoints kTeamArenaPoints{.capture = 100,
-                                        .flag_brought_back = 10,
-                                        .carrier_killed = 20,
-                                        .carrier_avenged = 5,
-                                        .base_held = 10,
-                                        .carrier_guarded = 2,
-                                        .assist_by_return = 10,
-                                        .assist_by_kill = 10,
-                                        .mates = 25,
-                                        .taking = 10};
+constexpr sh::FlagPoints kBasePoints{.capture = 5,
+                                     .flag_brought_back = 1,
+                                     .carrier_killed = 2,
+                                     .carrier_avenged = 2,
+                                     .base_held = 1,
+                                     .carrier_guarded = 1,
+                                     .assist_by_return = 1,
+                                     .assist_by_kill = 2,
+                                     .mates = 0,
+                                     .taking = 0};
+constexpr sh::FlagPoints kTeamArenaPoints{.capture = 100,
+                                          .flag_brought_back = 10,
+                                          .carrier_killed = 20,
+                                          .carrier_avenged = 5,
+                                          .base_held = 10,
+                                          .carrier_guarded = 2,
+                                          .assist_by_return = 10,
+                                          .assist_by_kill = 10,
+                                          .mates = 25,
+                                          .taking = 10};
 constexpr float kGuardedWithin = 1000.0f;
-constexpr float kGrudgeMs = 8000.0f, kAssistMs = 10000.0f;
-constexpr float kForgiven = -5.0f;
 constexpr int32_t kTakingCalledEveryMs = 10000, kStateEveryMs = 1000;
 constexpr int kStateRows = 32;
 
@@ -251,36 +249,47 @@ std::string_view guarded_class(const Q3Game& g, int32_t home) {
   return kSides[home].flag_class;
 }
 
-// The kill was near the killer's own flag at its base, or near a mate carrying the other side's.
-void guard_bonus(const Kill& k, int32_t carried_by_mates) {
+// Where a kill is measured from: the killer's own flag at its base (what his side guards) and the
+// first mate carrying the other side's flag, -1 for none. With no flag at its base neither bonus is
+// earned.
+struct Guard {
+  int32_t base = -1, carrier = -1;
+};
+Guard guard_of(const Kill& k, int32_t carried_by_mates) {
   Q3Game& g = k.g;
+  Guard at;
   const int32_t home = k.killer.sess.team;
-  if (!has_a_flag(home)) return;
-  int32_t carrier = -1;
-  for (int32_t n = 0; n < g.level.max_clients && carrier < 0; ++n)
-    if (g.ents[n].in_use && g.clients[n].ps.powerups[carried_by_mates]) carrier = n;
+  if (!has_a_flag(home) || home == k.dead.sess.team) return at;
   const std::string_view held = guarded_class(g, home);
-  int32_t base = q3_find_class(g, -1, held);
-  while (base >= 0 && (g.ents[base].flags & kQ3FlDroppedItem)) base = q3_find_class(g, base, held);
-  if (base < 0) return;
+  at.base = q3_find_class(g, -1, held);
+  while (at.base >= 0 && (g.ents[at.base].flags & kQ3FlDroppedItem))
+    at.base = q3_find_class(g, at.base, held);
+  for (int32_t n = 0; n < g.level.max_clients && at.carrier < 0; ++n)
+    if (g.ents[n].in_use && g.clients[n].ps.powerups[carried_by_mates]) at.carrier = n;
+  return at;
+}
 
-  const sh::Vec3f flag = g.ents[base].r.origin, fell = k.victim.r.origin, stood = k.by.r.origin;
-  const bool sides_differ = home != k.dead.sess.team;
-  const float killer_off_flag = sh::length(stood - flag);
-  const auto near = [&](float away, sh::Vec3f hub, sh::Vec3f seen) {
-    return away < kGuardedWithin && q3_sees(g.space, hub, seen);
-  };
-  if (sides_differ &&
-      (near(sh::length(fell - flag), flag, fell) || near(killer_off_flag, flag, stood)))
-    return k.defended(q3_team_points(g).base_held, &Q3TeamNotes::base_defense);
-  if (carrier < 0 || &g.ents[carrier] == &k.by) return;
-  // Near the carrier is measured the way it always was: the killer's distance to the carrier
-  // counts when the carrier sees the victim, and the killer's distance to the flag when the
-  // carrier sees the killer.
-  const sh::Vec3f mate = g.ents[carrier].r.origin;
-  if (sides_differ &&
-      (near(sh::length(stood - mate), mate, fell) || near(killer_off_flag, mate, stood)))
-    k.defended(q3_team_points(g).carrier_guarded, &Q3TeamNotes::carrier_defense);
+bool guards(const Kill& k, float away, sh::Vec3f hub, sh::Vec3f seen) {
+  return away < kGuardedWithin && q3_sees(k.g.space, hub, seen);
+}
+
+bool near_flag(const Kill& k, const Guard& at) {
+  if (at.base < 0) return false;
+  const sh::Vec3f flag = k.g.ents[at.base].r.origin;
+  const sh::Vec3f fell = k.victim.r.origin, stood = k.by.r.origin;
+  return guards(k, sh::length(fell - flag), flag, fell) ||
+         guards(k, sh::length(stood - flag), flag, stood);
+}
+
+// Near the carrier is measured the way it always was: the killer's distance to the carrier counts
+// when the carrier sees the victim, and the killer's distance to the flag when the carrier sees
+// the killer.
+bool near_carrier(const Kill& k, const Guard& at) {
+  if (at.base < 0 || at.carrier < 0 || &k.g.ents[at.carrier] == &k.by) return false;
+  const sh::Vec3f flag = k.g.ents[at.base].r.origin, mate = k.g.ents[at.carrier].r.origin;
+  const sh::Vec3f fell = k.victim.r.origin, stood = k.by.r.origin;
+  return guards(k, sh::length(stood - mate), mate, fell) ||
+         guards(k, sh::length(stood - flag), mate, stood);
 }
 
 // A dropped flag touched by one of its own side goes home.
@@ -305,14 +314,16 @@ void share_capture(Q3Game& g, Q3Ent& scorer, sh::Vec3f at) {
     Q3Client& m = g.clients[n];
     Q3TeamNotes& notes = m.pers.team_notes;
     if (m.sess.team != c.sess.team) {
-      notes.last_hurt_carrier = kForgiven;
+      notes.last_hurt_carrier = 0;
       continue;
     }
     if (n != scorer.s.number) q3_add_score(g, mate, at, q3_team_points(g).mates);
     int32_t helped = 0;
-    if (notes.last_returned_flag + kAssistMs > now)
+    const sh::FlagHelp help =
+        sh::flag_help(notes.last_returned_flag, notes.last_fragged_carrier, now);
+    if (help.returned)  // the return alone when he did both
       helped = q3_team_points(g).assist_by_return;
-    else if (notes.last_fragged_carrier + kAssistMs > now)
+    else if (help.killed_carrier)
       helped = q3_team_points(g).assist_by_kill;
     else
       continue;
@@ -394,7 +405,7 @@ bool q3_same_team(const Q3Game& g, const Q3Ent& a, const Q3Ent& b) {
   return g.client_of(a).sess.team == g.client_of(b).sess.team;
 }
 
-const Q3TeamPoints& q3_team_points(const Q3Game& g) {
+const sh::FlagPoints& q3_team_points(const Q3Game& g) {
   return g.set.team_arena ? kTeamArenaPoints : kBasePoints;
 }
 
@@ -428,17 +439,30 @@ void q3_team_frag_bonuses(Q3Game& g, Q3Ent& victim, int32_t /*inflictor*/, int32
   const int32_t carried = g.set.game_type == gc::kQ3GameOneFlag
                               ? gc::kQ3PowerNeutralFlag
                               : kSides[red_died ? kBlue : kRed].flag_power;
-  if (k.dead.ps.powerups[carried]) return carrier_killed(k);
-  if (g.set.game_type == gc::kQ3GameHarvester && k.dead.ps.generic1 > 0)
+  // Harvester's cubes are carried as a flag is, and pay by how many.
+  if (!k.dead.ps.powerups[carried] && g.set.game_type == gc::kQ3GameHarvester &&
+      k.dead.ps.generic1 > 0)
     return skull_carrier_killed(k, k.dead.ps.generic1);
 
   float& grudge = k.dead.pers.team_notes.last_hurt_carrier;
-  if (grudge != 0 && static_cast<float>(g.level.time) - grudge < kGrudgeMs) {
-    k.defended(q3_team_points(g).carrier_avenged, &Q3TeamNotes::carrier_defense);
-    grudge = 0;
-    return;
+  const bool owed = sh::flag_recent(grudge, g.level.time, sh::kFlagGrudgeMs);
+  const Guard at = guard_of(k, carried_by_mates);
+  switch (sh::flag_kill(
+      k.dead.ps.powerups[carried] != 0, owed, [&] { return near_flag(k, at); },
+      [&] { return near_carrier(k, at); })) {
+    case sh::FlagKill::carrier_killed:
+      return carrier_killed(k);
+    case sh::FlagKill::carrier_avenged:
+      k.defended(q3_team_points(g).carrier_avenged, &Q3TeamNotes::carrier_defense);
+      grudge = 0;
+      return;
+    case sh::FlagKill::base_held:
+      return k.defended(q3_team_points(g).base_held, &Q3TeamNotes::base_defense);
+    case sh::FlagKill::carrier_guarded:
+      return k.defended(q3_team_points(g).carrier_guarded, &Q3TeamNotes::carrier_defense);
+    case sh::FlagKill::none:
+      return;
   }
-  guard_bonus(k, carried_by_mates);
 }
 
 void q3_team_check_hurt_carrier(Q3Game& g, Q3Ent& victim, Q3Ent& attacker) {
@@ -499,15 +523,21 @@ int32_t q3_team_pickup(Q3Game& g, Q3Ent& flag, Q3Ent& other) {
       capture(g, flag, other, c.sess.team, gc::kQ3PowerNeutralFlag);
     return 0;
   }
-  if (team != c.sess.team) {
-    take(g, flag, other, team);
-    return -1;
-  }
   const int32_t prize = kSides[c.sess.team == kRed ? kBlue : kRed].flag_power;
-  if (flag.flags & kQ3FlDroppedItem)
-    bring_back(g, flag, other, team);
-  else if (c.ps.powerups[prize])
-    capture(g, flag, other, team, prize);
+  switch (sh::flag_touch(team == c.sess.team, (flag.flags & kQ3FlDroppedItem) != 0,
+                         c.ps.powerups[prize] != 0)) {
+    case sh::FlagTouch::take:
+      take(g, flag, other, team);
+      return -1;
+    case sh::FlagTouch::bring_back:
+      bring_back(g, flag, other, team);
+      break;
+    case sh::FlagTouch::capture:
+      capture(g, flag, other, team, prize);
+      break;
+    case sh::FlagTouch::nothing:
+      break;
+  }
   return 0;
 }
 

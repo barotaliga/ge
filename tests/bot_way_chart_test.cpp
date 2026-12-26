@@ -238,6 +238,28 @@ TEST(a_button_pressed_before_is_no_stop_with_the_way_on_past_it_open) {
   CHECK(sb::way_chart_step(*w, *f, 2) == 0);
 }
 
+// hangar2's hatch: he fell through the one beside the place the chart names, and with no way back
+// up to it he had no next stop for the rest of the run, the next one open before him.
+TEST(a_place_he_cannot_get_back_to_is_behind_him_with_the_way_on_open) {
+  auto nav = std::make_unique<sb::MapNav>();
+  row(*nav);
+  auto f = std::make_unique<sb::Fighter>();
+  auto w = std::make_unique<sb::WayThrough>();
+  w->steps = {step(sb::WayKind::trigger, {0, 0, 24}, 0),
+              step(sb::WayKind::trigger, {400, 0, 24}, 2)};
+  w->steps[0].name = "place";
+  w->chart = {0, 1};
+  sb::way_parts::reach_past(nav->graph, 1, {}, std::vector<int32_t>(3, -1), {}, w->search);
+  CHECK(sb::way_chart_step(*w, *f, 1) == 1 && w->steps[0].ever);
+  // A real trigger is waited for, and so is the place with no way on past it.
+  w->steps[0].ever = false;
+  w->steps[0].name = "trigger_once";
+  CHECK(sb::way_chart_step(*w, *f, 2) == -1 && !w->steps[0].ever);
+  w->steps[0].name = "place";
+  w->steps[1].node = -1;
+  CHECK(sb::way_chart_step(*w, *f, 3) == -1 && !w->steps[0].ever);
+}
+
 TEST(slime_to_the_ankles_is_waded_once_no_door_can_open_the_next_stop) {
   auto nav = std::make_unique<sb::MapNav>();
   row(*nav);

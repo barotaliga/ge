@@ -41,11 +41,6 @@ bool q2_fetch_path_ok(std::string_view path);
 // The path as asked for: back slashes made forward, `./` dropped, lower-cased.
 std::string q2_fetch_path(std::string_view path);
 
-// The look a player's figure is drawn in, its bad names replaced: no `/` → "male/grunt"; an empty
-// figure → "male"; a skin or figure not of letters, digits, `_` and `-` → "male/grunt"
-// ("female/athena" for a bad skin on the female figure).
-std::string q2_fetch_look(std::string_view look);
-
 // Stage 1: the map, then the level's models.
 std::vector<std::string> q2_fetch_models(const client::DemoState& s);
 // Stage 2: the models' skins and frames (read through `read`), the sounds, the pictures, the

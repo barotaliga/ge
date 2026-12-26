@@ -334,6 +334,7 @@ void rules_frame(Q2Server& s) {
   fight_missiles(s);
   fight_drops(s);
   gz_tag_frame(s);
+  ctf_frame(s);
   gibs_frame(s);
   for (int i = 0; i < sh::kMaxClients; i++) {  // the hands no command stepped this frame
     Q2Player& p = s.players[i];
@@ -345,6 +346,7 @@ void rules_frame(Q2Server& s) {
   lent_monsters_frame(s);
   for (int i = 0; i < sh::kMaxClients; i++)  // the bodies' frames, once the frame is done
     if (s.clients[i].active && !s.clients[i].spectator) pose_player(s, i);
+  ctf_look_frame(s);
   commands_frame(s);  // a completed switch leaves the last weapon for `weaplast`
   for (int i = 0; i < sh::kMaxClients; i++)  // and what each sees of it, and its tint
     if (s.clients[i].active) {
@@ -505,6 +507,7 @@ void fill_rows(Q2Server& s) {
   monster_rows(s);
   targets_rows(s);
   fight_rows(s);
+  ctf_rows(s);
   fight_power_frame(s);
   bar_rows(s);
   mirror_pool(s);

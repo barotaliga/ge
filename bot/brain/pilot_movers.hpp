@@ -71,6 +71,12 @@ Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32
 // is that step for one mover.
 Vec3f pillar_by(const Pilot& p, const PilotSense& s, const NavMover& rest, int32_t a, int32_t b);
 Vec3f pillar_aside(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
+// (`lip_walk`) Stepping clear of a mover, `away`, beside a fall: the view held, for the keys pushed
+// him off e3m4's rim while it still turned, and no key at all where the floor ends that way. A drop
+// of up to kClearDrop is none: up on e3m2's plat, half its height over the hall, he stood in his
+// own way for the rest of the map.
+constexpr float kClearDrop = 64;
+void clear_on_floor(const Pilot& p, const PilotSense& s, Vec3f away, Want& w);
 // Standing in a pit no wider than the mover over it (box `lo`..`hi`), its rim over a step's height
 // all round: the way out over the rim nearest to him, by a jump (`jump`), or along the pit to where
 // one clears it (`along`: the way over is narrower than the pit). `none` with a side open at his
@@ -119,15 +125,25 @@ void wait_afloat(Pilot& p, const PilotSense& s, int32_t ent, int32_t a, Want& w)
 bool stands_in_fall(ge::shooter::Vec3f a, ge::shooter::Vec3f b, ge::shooter::Vec3f mins,
                     ge::shooter::Vec3f maxs);
 
+// Whether he can step off the platform `m` he is carried on onto the floor `to` stands on now: that
+// floor a step over him (by the time he is at the edge) or a drop under him, the way out open at
+// his height and a little above it (it carries him on while he runs), and floor from the platform's
+// edge on. One that never stands still at the floor is left like this, as a person leaves it
+// (fact2's cars: waited for at the stop's height, one carried him on up into the top of its shaft
+// and stalled on him there for good). Till the last moment it is open: a monster in the way out is
+// passed over its head.
+bool steps_off_now(const Pilot& p, const PilotSense& s, const NavMover& m, const NavNode& to);
+
 // Each ridden mover's height noted, and when it moved (`Pilot::movers_seen`): once a command.
 void see_movers(Pilot& p, const PilotSense& s);
 // Whether ridden mover `m` has not moved for a beat (a plat's wait at its rest is silent).
 bool silent(const Pilot& p, int32_t m);
 // Whether the player stands on mover `ent`'s top as it is now (true for one that is not ridden).
 bool on_mover_top(const Pilot& p, const PilotSense& s, int32_t ent);
-// (`ledgestop`) Whether link `l` drops off a rim by a moving platform (a train's car), which comes
-// and goes by itself; not by a lift, whose shaft it would drop down (e1m1's, waited for beside its
-// top at rest for good: the button that sends it down is over it).
+// (`ledgestop`) Whether link `l` drops off a rim by a moving platform (a train's car), or steps
+// level onto one in a campaign (e3m4's over the well), which comes and goes by itself; not by a
+// lift, whose shaft it would drop down (e1m1's, waited for beside its top at rest for good: the
+// button that sends it down is over it).
 bool drops_to_platform(const Pilot& p, const NavLink& l);
 // Whether the player stands on ridden mover `ent`'s top, inside its box: aboard it.
 bool aboard(const Pilot& p, const PilotSense& s, int32_t ent);
@@ -138,6 +154,10 @@ void board_the_nearer(Pilot& p, const PilotSense& s);
 // Whether the link a -> b's mover keeps the pilot at its start now.
 // Where moving platform `rest` (the nav's) stands now, `now` its box as the player sees it.
 Vec3f platform_at(const NavMover& rest, const NavMover& now);
+// Whether the moving platform he rides has left the stop the next link steps off at, and stands at
+// another: the way on is worked out from there. Lining up for a jump off e3m4's train he was borne
+// on to its next stop, a step from where he was going, and waited there for the first to come by.
+bool borne_past(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Whether a rider's run at `spot`, `d` across from him, takes him there with the keys let go.
 bool coasts_to(const PilotSense& s, Vec3f spot, float d);
 // (`belthop`) Whether the ground under him carries him back against his run (a conveyor belt), felt
@@ -146,8 +166,9 @@ bool belt_drags(Pilot& p, const PilotSense& s, float dt);
 // (`belthop`) Hops along a belt that carries him back, unless he stands for a platform (waiting for
 // it, on it, or with one coming up on his way): whether it did.
 bool hop_the_belt(Pilot& p, const PilotSense& s, float dt, bool platform_ahead, Want& w);
-// Whether there is floor under him, a step up or down at most, all along `go` from where he is.
-bool floor_all_along(const PilotSense& s, Vec3f go);
+// Whether there is floor under him, a step up or `down_to` down at most, all along `go` from where
+// he is.
+bool floor_all_along(const PilotSense& s, Vec3f go, float down_to = 20);
 // Whether a moving platform goes straight up or down between two stops (more than a step): if so,
 // `lo` and `hi` are its box over that leg, the one nearest `by` where it has several.
 bool rises(const NavMover& m, Vec3f by, Vec3f& lo, Vec3f& hi);
@@ -196,6 +217,10 @@ bool carried_to_goal(const Pilot& p, const PilotSense& s);
 // Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
 // (what the move proved at its stop: `board_free` keeps the brink guard off it).
 bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
+// Whether `l` runs off a moving platform's top onto a floor (ware2's, off its highest stop over a
+// slit to the ledge under it), he still about as high as the stop it was proved from: the guard,
+// which saw only the slit, turned him back on the edge and he sank with the platform, each round.
+bool leaves_platform(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // The same with the raised-plat check (`under_plat`) on or off whatever the settings say: a
 // swimmer's (`swim_waits`) always looks for a lift over the node it swims to.
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b,
@@ -248,9 +273,10 @@ bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w);
 // Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side
 // of it to start from, not one every way off which is through the door (e2m3's trap: he stood
 // before it for minutes with no way anywhere). `cut`: links no plan takes just now, shut the same
-// (an open leaf stands across them). `from` itself otherwise.
+// (an open leaf stands across them); `swims`: he floats, so the water's cells beside him do.
+// `from` itself otherwise.
 int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const int32_t> shut,
-                    std::span<const NavExtraLink> cut = {});
+                    std::span<const NavExtraLink> cut = {}, bool swims = false);
 // On a ladder (from its foot node at `A`, faced at yaw `face`), under its top: kept in front of
 // the node across its face, and come to at a run along the face, stopped before a foot is put on
 // it.

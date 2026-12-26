@@ -70,7 +70,14 @@ Vec3f in_model(const Solid& s, Vec3f p) {
   return turned(s.angles) ? to_model(p - s.origin, s.angles) : p - s.origin;
 }
 
+// A brush model says nothing about a place outside its own bounds: its tree is cut from that box,
+// so it may count all that lies past one of the box's sides as inside it (hangar2's ladder door: a
+// ladder everywhere north of it, and no swimmer could kick himself out of the water there).
 int32_t solid_bits(const Solid& s, Vec3f p) {
+  if (s.model != 0) {
+    const Vec3f lo = s.origin + s.mins, hi = s.origin + s.maxs;
+    if (p.x < lo.x || p.y < lo.y || p.z < lo.z || p.x > hi.x || p.y > hi.y || p.z > hi.z) return 0;
+  }
   const Vec3f q = in_model(s, p);
   const float at[3] = {q.x, q.y, q.z};
   return s.tracer->contents(at, s.model);

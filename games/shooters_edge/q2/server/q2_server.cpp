@@ -42,6 +42,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   // A load asked (q2_save.hpp) sets the save's game first.
   if (!s.load_file.empty() && !q2_load_begin(s, error)) return false;
   if (s.map != nullptr) q2_logged(s, gc::log_ends());
+  ctf_begin(s);
   q2_leave(s);  // the level left kept for a return within its unit, or the unit's forgotten
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
@@ -161,6 +162,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
     return q2_same_name(e.classname, "light") && e.targetname.empty();
   });
   map_spawn(s);
+  ctf_ready(s);
   monster_spawn(s);
   actor_spawn(s);  // an actor's own health (q2_actor.hpp)
   q2_count_lines(s, static_cast<int>(std::count(inhibited.begin(), inhibited.end(), 1)));
@@ -255,7 +257,7 @@ void sq_connect(void* r, int slot, const std::string& name, bool spectator, bool
   }
   // Seated again after a level change (the network server's `begin`): the slot the rules kept
   // through the change is his, placed on the new map with what he carried and his score.
-  if (c.active && c.spectator == spectator && c.bot == bot && s.map != nullptr) {
+  if (c.active && (ctf_on(s) || c.spectator == spectator) && c.bot == bot && s.map != nullptr) {
     set_info(c.userinfo, "name", name);
     fill_rows(s);
     if ((s.entered_told & (1u << slot)) == 0) announce_entry(s, slot);  // said at the load
@@ -276,7 +278,9 @@ void sq_connect(void* r, int slot, const std::string& name, bool spectator, bool
   s.players[slot] = Q2Player{};
   s.players[slot].time_budget_ms = kTimeBudgetMs;
   s.players[slot].want_spectator = spectator && deathmatch(s);
+  if (spectator && ctf_on(s)) set_info(c.userinfo, "spectator", "1");  // what the seat goes by
   if (s.map != nullptr) q2_mods_connect(s, slot);
+  ctf_arrived(s, slot);
   if (s.map != nullptr) spawn_player(s, slot, false);
   if (s.map != nullptr) fill_rows(s);
   if (s.map != nullptr) announce_entry(s, slot);
@@ -292,6 +296,7 @@ void sq_drop(void* r, int slot) {
   if (s.map != nullptr && s.clients[slot].active)
     fight_print(s, -1, info_name(s, slot) + " disconnected\n", 2);
   if (s.map != nullptr && s.clients[slot].active) gz_tag_left(s, slot);
+  if (s.map != nullptr && s.clients[slot].active) ctf_let_go(s, slot);
   if (s.clients[slot].active) q2_logged(s, gc::log_leaves(slot));
   s.clients[slot] = ClientInfo{};
   pool_slot(s, slot).speedjump = false;
@@ -458,7 +463,13 @@ void sq_user_info(void* r, int slot, const std::string& key, const std::string& 
   if (key == "name" && value != info_name(s, slot))
     q2_logged(s, gc::log_known(slot, "n\\" + value));
   set_info(s.clients[slot].userinfo, key, value);
-  if (key == "spectator") s.players[slot].want_spectator = spectate_wish(s, slot);
+  if (key == "spectator") {
+    // In capture the flag watching is having no side: asked for, his is given up.
+    if (ctf_side(s, slot) != CtfSide::none && !value.empty() && value != "0")
+      ctf_join(s, slot, CtfSide::none);
+    s.players[slot].want_spectator = spectate_wish(s, slot);
+  }
+  if (key == "skin") ctf_dress(s, slot);
   if (key == "cl_speedjump") pool_slot(s, slot).speedjump = value == "1";  // the easy jump's ask
   if (key == kAimHelpKey) pool_slot(s, slot);  // the grant lands on a seat the pool keeps
   note_aim_help_info(s, slot, key, value);
@@ -549,6 +560,7 @@ std::unique_ptr<Q2Server> make_q2_server(const Q2ServerOptions& opt) {
   s->rng = ge::core::make_rng(opt.seed);
   register_cvars(*s);
   if (opt.pack == gc::Q2Pack::ground_zero) gz_cvars(*s);
+  if (opt.pack == gc::Q2Pack::ctf) ctf_cvars(*s);
   add_aim_help(*s);
   s->console.push_back("==== InitGame ====");
   return s;

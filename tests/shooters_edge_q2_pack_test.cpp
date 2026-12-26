@@ -28,7 +28,7 @@ TEST(each_pack_plays_from_its_own_folder) {
   CHECK(gc::q2_pack_of_folder("/games/quake2/rogue/") == gc::Q2Pack::ground_zero);
   CHECK(gc::q2_pack_of_folder("C:\\Quake2\\xatrix") == gc::Q2Pack::reckoning);
   CHECK(gc::q2_pack_of_folder("baseq2") == gc::Q2Pack::base);
-  CHECK(gc::q2_pack_of_folder("ctf") == gc::Q2Pack::base);
+  CHECK(gc::q2_pack_of_folder("ctf") == gc::Q2Pack::ctf);
   CHECK(gc::q2_pack_of_folder("") == gc::Q2Pack::base);
   CHECK(gc::q2_pack_name(gc::Q2Pack::ground_zero) == "Ground Zero");
   CHECK(gc::q2_pack_name(gc::Q2Pack::reckoning) == "The Reckoning");

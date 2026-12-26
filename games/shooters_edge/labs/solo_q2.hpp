@@ -442,6 +442,9 @@ class SoloQ2 {
     const server::Q2Entity& e = q.entities[static_cast<size_t>(i)];
     const std::string_view name = e.classname;
     sb::SoloThing t = row(q, i, Kind::zone);
+    const float past = server::field_past(e);  // it feels him this far off its brush
+    t.lo = t.lo - Vec3f{past, past, past};
+    t.hi = t.hi + Vec3f{past, past, past};
     if (name == "trigger_hurt") {
       if (e.trigger)
         bodies_.zone(t, sb::WayZoneKind::risk,

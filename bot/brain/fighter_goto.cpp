@@ -16,6 +16,7 @@
 #include "bot/brain/bot.hpp"
 #include "bot/brain/brink.hpp"
 #include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/perch.hpp"
 #include "shooterbots/bot_arsenal.hpp"
 
 namespace sb = ge::shooterbots;
@@ -243,6 +244,29 @@ bool goes_round_lip(Fighter& f, const BotView& s, int me, double t, bool held, s
 
 }  // namespace
 
+namespace {
+
+// HELD AT A LIP or before a laser, in a campaign: the guard has kept him on one spot of a walk for
+// kHeld_s, so the step ahead is one he will never take. It is missed, and the way planned round it:
+// he stood there to the end of the map (city2's lasers, e3m7's shelf by the lava).
+void held_at_lip(Fighter& f, Vec3f at, double t) {
+  constexpr double kHeld_s = 4, kLetGo_s = 0.5;
+  constexpr float kSpot = 24;
+  Pilot& p = f.bot.pilot.pilot;
+  const Vec3f d = at - f.brink_spot;
+  if (p.set.lip_walk <= 0 || p.mode != PilotMode::walk) return;
+  if (t - f.brink_last > kLetGo_s || dot(d, d) > kSpot * kSpot) {
+    f.brink_spot = at;
+    f.brink_since = t;
+  } else if (t - f.brink_since > kHeld_s) {
+    f.brink_since = t;
+    pilot_give_up_step(p);
+  }
+  f.brink_last = t;
+}
+
+}  // namespace
+
 bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd) {
   f.brink_note = -1;
   const NavGraph* g = f.bot.pilot.pilot.g;
@@ -251,17 +275,23 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
   const auto goal = static_cast<size_t>(f.bot.pilot.pilot.goal);  // (-1: none)
   f.beams.bound.reset();
   if (goal < g->nodes.size()) f.beams.bound = g->nodes[goal].origin;
+  // On a still fan's top, in a campaign: off it, whatever its edge looks like (perch.hpp; mine1's
+  // shaft, where he stood on the fan to the end of the map).
   const PilotMode pm = f.bot.pilot.pilot.mode;
+  if (f.bot.pilot.pilot.set.lip_walk > 0 && (pm == PilotMode::idle || pm == PilotMode::arrived) &&
+      perch_keys(s, *g, me, cmd))
+    return true;
   const bool flies = pm == PilotMode::run_up || pm == PilotMode::jump || pm == PilotMode::air;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   if (beams_hold(f.beams, s, me, !flies, t, cmd)) {
     // Waiting for one that swings to go by he is not stuck: the walk he waits to take stays his way
     // (boss1's plate: left for blocked, his way back off it was a leap over the slime).
     constexpr double kWaits_s = 15;  // no more than some rounds of it, s
     if (f.beams.waited_at >= t && t - f.beams.waits_since < kWaits_s)
       f.bot.pilot.pilot.best_s = static_cast<float>(f.bot.pilot.pilot.stats.time_s);
+    held_at_lip(f, d.origin, t);
     return true;
   }
-  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
   f.keys.across = !f.lip_way.empty() && goes_round_lip(f, s, me, t, false, cmd);
   if (f.keys.across) return false;
   // On his feet and no key held, or none left him by the guard: not on a ramp over lava.
@@ -282,6 +312,7 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
   f.keys.across = goes_round_lip(f, s, me, t, bg.changed, cmd);
   if (!bg.changed || f.keys.across) return false;
   f.stats.brink++;
+  held_at_lip(f, d.origin, t);
   f.brinked_at = t;
   stands_on_ramp();
   return true;

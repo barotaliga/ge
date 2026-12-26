@@ -59,6 +59,7 @@ namespace shooters_edge::server {
 
 namespace sh = ge::shooter;
 
+struct Q2Entity;
 struct Q2Server;
 
 // The models the map's own points show (the disc of a teleporter, its exits and the deathmatch
@@ -78,6 +79,12 @@ void map_frame(Q2Server& s);
 // The triggers and pads player `slot`'s box overlaps after his move, and the door brushes he
 // leans on (a door's message).
 void map_touch(Q2Server& s, int slot);
+
+// How far a brush trigger's field reaches past its brush, units: its bounds are kept a unit wide,
+// and both it and whoever comes by are linked a unit wider again, so a player pressed flat against
+// a case with a trigger let into it sets it off (strike's receptacle for the airstrike marker, a
+// thirty-second of a unit out of his reach before). One of Quake's teleporters is as its own.
+float field_past(const Q2Entity& e);
 
 // An activator that is nobody at all: not a player (-1 is that) and not the entity firing. A
 // put-off use handed it says `Think_Delay with no activator` on the console.
@@ -162,7 +169,6 @@ void map_revisit(Q2Server& s);
 // trigger's spawn and use (true for any trigger_gravity: its use is done), a player's touch after
 // his move; a barrel's liquids each frame; a dead blocker's crush, the rising plats' bad areas, a
 // blocked walker's ride (true when it sent a plat its way).
-struct Q2Entity;
 struct Q2Monster;
 void gz_push_spawn(Q2Server& s, Q2Entity& e);
 bool gz_push_use(Q2Server& s, Q2Entity& e);

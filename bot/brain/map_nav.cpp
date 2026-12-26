@@ -976,6 +976,19 @@ ModelBox placed_box(const ge::shooter::MapSpec& spec, const sb::EntityBlock& b, 
   return box;
 }
 
+// Whether a push named `name` that stands at `push` and blows at `angle` carries him into one of
+// the killing boxes `gates`, and something takes it away by that name.
+bool removed_with(const std::vector<sb::EntityBlock>& blocks, const char* name,
+                  const std::vector<sb::HurtBox>& gates, const sb::HurtBox& push, int angle) {
+  const bool goes = std::any_of(blocks.begin(), blocks.end(), [&](const sb::EntityBlock& b) {
+    const char* kills = sb::block_value(b, "killtarget");
+    return kills != nullptr && std::strcmp(kills, name) == 0;
+  });
+  return goes && std::any_of(gates.begin(), gates.end(), [&](const sb::HurtBox& kill) {
+           return sb::push_carries_into(push, angle, kill);
+         });
+}
+
 // The killing triggers' boxes (`HurtBox`): a `trigger_hurt` brush whose `dmg` reaches
 // `kHurtKills`, not one that starts off (flag 1) waiting for its name.
 // Those something takes away (`hurt_gate`) go into `gates` instead.
@@ -1073,18 +1086,24 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
   const size_t kills = out.size();
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
-    if (!cn || std::strcmp(cn, "trigger_push") != 0 || sb::block_value(b, "targetname")) continue;
+    if (!cn || std::strcmp(cn, "trigger_push") != 0) continue;
+    const char* name = sb::block_value(b, "targetname");
     const char* angle = sb::block_value(b, "angle");
     const char* model = sb::block_value(b, "model");
     if (!angle || !model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
     if (!box.ok) continue;
     const sb::HurtBox push{box.mins, box.maxs};
-    for (size_t k = 0; k < kills; k++)
+    for (size_t k = 0; name == nullptr && k < kills; k++)
       if (out[k].near && sb::push_carries_into(push, std::atoi(angle), out[k])) {
         out.push_back(push);
         break;
       }
+    // One of a name the killing box shares, gone with it at one stroke, blows till then (space's
+    // two air locks, open to the dark: he stepped in to set the alarm off and was carried out).
+    // Its lock is no way on, open or shut: harm for good.
+    if (name != nullptr && removed_with(blocks, name, gates, push, std::atoi(angle)))
+      out.push_back(push);
   }
   return out;
 }
@@ -1151,7 +1170,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   sb::nav_add_links(out.graph, teleports);
   if (spec.brushes) {
     const std::vector<sb::NavExtraLink> ladders =
-        ladder_links(s, out.graph, *spec.brushes, blocks, out.ladder_doors);
+        ladder_links(s, out.graph, *spec.brushes, blocks, out.ladder_doors, out.lid_climbs);
     sb::nav_add_links(out.graph, ladders);
     out.ladder_links = static_cast<int64_t>(ladders.size());
   }
@@ -1253,6 +1272,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   // LAVA AND SLIME: a floor node standing in either (a shallow pool at the feet too: it burns
   // there as well) harms whoever goes there; no way leads into one (the links out are kept: a
   // player knocked in walks out).
+  std::vector<uint8_t> walled;  // the nodes in the walls of a lift car
   {
     sb::NavGraph& g = out.graph;
     out.harm.assign(g.nodes.size(), 0);
@@ -1296,6 +1316,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     out.hurt_links = sb::cut_hurt_links(g, hurts);
     out.lift_falls = sb::cut_lift_falls(g, out.movers);
     out.held_rides = sb::cut_held_rides(g, out.movers);
+    out.car_walls = sb::cut_car_walls(
+        g, map_nav_parts::rising_doors(s, spec, out.tracer.get(), blocks), walled);
     out.draft_falls = cut_draft_falls(g, spec, blocks, out.move);
     out.wade_links = sb::nav_wade_links(g, out.harm, out.shallow);
     out.harm_links = sb::nav_close_harm(g, out.harm);
@@ -1464,6 +1486,19 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
         trap_of.push_back(trap ? 1 : 0);
       }
     }
+    const size_t lids = drops.size();
+    for (const sb::NavExtraLink& l :
+         map_nav_parts::leaf_drops(s, spec, blocks, out.graph, out.world, out.harm, door_of)) {
+      drops.push_back(l);
+      rest_of.push_back({});  // the angles it is drawn at
+      trap_of.push_back(0);
+    }
+    for (const MapNav::LidClimb& c : out.lid_climbs) {
+      drops.push_back(c.link);
+      door_of.push_back(c.door);
+      rest_of.push_back({});  // the angles it is drawn at
+      trap_of.push_back(0);
+    }
     out.world.count = count;
     sb::nav_add_links(out.graph, drops);
     for (size_t k = 0; k < drops.size(); k++) {
@@ -1473,7 +1508,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
         const sb::NavLink& l = out.graph.links[li];
         if (l.to == drops[k].to && l.kind == drops[k].kind) {
           out.hatches.push_back({static_cast<int32_t>(li), drops[k].from, drops[k].to, door_of[k],
-                                 rest_of[k], trap_of[k] != 0, drops[k].kind});
+                                 rest_of[k], trap_of[k] != 0, drops[k].kind, false, k >= lids});
           break;
         }
       }
@@ -1529,7 +1564,9 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     }
     sb::NavBridgeSettings bs;
     bs.wanted = wanted;
-    bs.avoid = out.harm;
+    std::vector<uint8_t> avoid = out.harm;
+    for (size_t k = 0; k < walled.size(); k++) avoid[k] = avoid[k] || walled[k] ? 1 : 0;
+    bs.avoid = avoid;
     out.bridges_made = sb::nav_bridge_pockets(out.world, out.move, graph, main, bs);
     find_main();
   }

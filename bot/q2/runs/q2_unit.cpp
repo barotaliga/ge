@@ -20,6 +20,7 @@
 #include "bot/brain/features.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_body.hpp"
+#include "bot/brain/way_book.hpp"
 #include "bot/brain/way_chart.hpp"
 #include "bot/brain/way_flood.hpp"
 #include "bot/brain/way_parts.hpp"
@@ -73,6 +74,30 @@ std::string bare(const std::string& asked) {
   if (!m.empty() && m[0] == '*') m.erase(0, 1);
   if (const size_t d = m.find('$'); d != std::string::npos) m.resize(d);
   return m;
+}
+
+// The start he comes in at on `to` from the map `from`: the one named after it, else the one
+// `from`'s change to `to` names, the change its chart leads to when several do (mine2 names three
+// ways into mine3 and none after itself: he was put in a corner shut off until the bridge falls).
+// With several and a chart that leads by none of them, `from` as it is: the map's own start.
+std::string place_in(const UnitOptions& opt, const std::string& from, const std::string& to) {
+  void* const ctx = opt.gear_ctx != nullptr ? opt.gear_ctx : opt.load_ctx;
+  constexpr float kChartNear = 256;  // the chart's way out is one of them this near it
+  const std::vector<Q2ComingIn> ins = q2_coming_in(opt.load, ctx, from, to);
+  const auto same = [&](const Q2ComingIn& in) { return in.place == from; };
+  if (ins.empty() || std::any_of(ins.begin(), ins.end(), same)) return from;
+  std::vector<std::string> faults;
+  const std::vector<sb::ChartStop> stops = sb::way_chart_read(sb::built_in_way("q2", from), faults);
+  if (ins.size() == 1) return ins.front().place;
+  if (stops.empty()) return from;
+  const auto off = [&](const Q2ComingIn& in) {
+    const sh::Vec3f& e = stops.back().at;
+    const float x = in.at.x - e.x, y = in.at.y - e.y, z = in.at.z - e.z;
+    return x * x + y * y + z * z;
+  };
+  const auto best = std::min_element(ins.begin(), ins.end(),
+                                     [&](const auto& a, const auto& b) { return off(a) < off(b); });
+  return off(*best) < kChartNear * kChartNear ? best->place : from;
 }
 
 // A pilot with no way to his goal this long forgets the links he gave up on, s.
@@ -256,7 +281,7 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
   sh::Vec3f aim;
   for (size_t i = 0; i < q.entities.size(); i++) {
     const sv::Q2Entity& e = q.entities[i];
-    const bool prisoner = e.classname == "misc_insane" && e.solid && !e.gone && e.health > 0;
+    const bool prisoner = e.classname == "misc_insane" && e.box && !e.gone && e.health > 0;
     const bool body = prisoner || (e.classname == "misc_deadsoldier" && e.box && !e.gone);
     // One only named (a crate a trigger blows up, base3's by its first hall) takes no blows.
     const bool named_only = (e.spawnflags & 1) == 0 && !e.targetname.empty();
@@ -322,6 +347,9 @@ bool way_break(const sv::Q2Server& q, const sv::RulesCommon& s, int ent, Breakin
     cmd.buttons &= ~sh::kButtonAttack;
     return true;
   }
+  // And the one in hand kept: the fight's own choice had the launcher out again before a shot was
+  // fired, back and forth till the crate was given up on (fact1's, a gladiator behind them).
+  cmd.impulse = 0;
   cmd.buttons |= sh::kButtonAttack;
   return true;
 }
@@ -397,6 +425,10 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     r.error = "run_q2_unit: gear on arrival: " + r.error;
     return r;
   }
+  // He comes in at the start named after `first`'s `$`, as by the exit that names it.
+  std::string place;
+  if (const size_t d = opt.first.find('$'); d != std::string::npos)
+    place = place_in(opt, opt.first.substr(d + 1), bare(opt.first));
   sv::Q2ServerOptions so;
   so.clients_take_view = true;
   so.pack = opt.pack;
@@ -414,9 +446,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     r.error = "run_q2_unit: " + opt.first + ": " + r.error;
     return r;
   }
-  // He comes in at the start named after `first`'s `$`, as by the exit that names it.
-  if (const size_t d = opt.first.find('$'); d != std::string::npos)
-    sv::q2_of(rules)->spawn_name = opt.first.substr(d + 1);
+  if (opt.first.find('$') != std::string::npos) sv::q2_of(rules)->spawn_name = place;
   rules.connect(0, "player", false, false);
   for (size_t k = 0; k < opt.partners.size(); k++)
     rules.connect(static_cast<int>(k) + 1, "partner" + std::to_string(k + 1), false, false);
@@ -532,7 +562,12 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         const sh::MoveCmd his = b.cmds[2];
         way_dive(b.way, *m.nav, s, me, b.cmds[2]);
         way_reach_in(b.way, *m.nav, s, me, b.cmds[2]);
-        if (way_break(*q, s, me, b.breaking, t, b.cmds[2])) {
+        // Not on a jump's run or in the air: shooting turns him off it and stops him short (lab's
+        // broken walk over the pool, a pane behind him in sight: he fell in for good).
+        const sb::PilotMode at = b.f.bot.pilot.pilot.mode;
+        const bool leaping =
+            at == sb::PilotMode::run_up || at == sb::PilotMode::jump || at == sb::PilotMode::air;
+        if (!leaping && way_break(*q, s, me, b.breaking, t, b.cmds[2])) {
           um.breaks++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
         } else if (b.f.stepped_clear) {

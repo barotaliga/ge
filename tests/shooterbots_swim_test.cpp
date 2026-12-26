@@ -214,6 +214,37 @@ TEST(a_bank_too_high_for_the_games_water_jump_is_no_way_out) {
             "Quake II's move should climb a bank 12 over the water");
 }
 
+// hangar2's sewer: water to the waist, too shallow for a swim cell, under a bank no step or jump
+// from its floor gets up. The floor's own node is where the climb out starts.
+TEST(a_shallow_is_climbed_out_of_from_its_floor) {
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -512, -320}, {200, 512, 0}),
+      box(sh::kContentsSolid, {200, -512, -320}, {1024, 512, -64}),
+      box(sh::kContentsWater, {200, -512, -64}, {1024, 512, -12})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.count = 1;
+  sb::NavGraph g = pool().g;
+  g.lo.z = -316;  // the cells' centres at -44 (in the floor) and -12 (out of the water)
+  sb::NavNode floor;
+  floor.origin = {224, 0, -40};
+  g.nodes.push_back(floor);
+  sb::SwimNavSettings q2;
+  q2.move.swimscale = 0.5;
+  q2.move.waterjump = 350;
+  q2.move.waterjump_reach = 30;
+  q2.move.waterjump_lip = 4;
+  q2.move.waterjump_open = 20;
+  const std::vector<uint8_t> wet_floor(g.nodes.size(), 0);
+  sb::nav_add_swim(world, g, wet_floor, q2);
+  ge::ai::Search search;
+  CHECK_MSG(!sb::nav_route(g, 1, 0, search).nodes.empty(),
+            "no way up out of the shallow from its floor");
+}
+
 // A graph over a sham box (a map that gives its world 99999 every way) gets no swim grid rather
 // than one past memory.
 TEST(a_sham_world_box_gets_no_swim_grid) {

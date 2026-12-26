@@ -30,6 +30,7 @@ Q2Pack q2_pack_of_folder(std::string_view folder) {
     folder.remove_prefix(cut + 1);
   if (same(folder, "xatrix")) return Q2Pack::reckoning;
   if (same(folder, "rogue")) return Q2Pack::ground_zero;
+  if (same(folder, "ctf")) return Q2Pack::ctf;
   return Q2Pack::base;
 }
 
@@ -39,6 +40,8 @@ std::string_view q2_pack_start_map(Q2Pack pack) {
       return "xswamp";
     case Q2Pack::ground_zero:
       return "rmine1";
+    case Q2Pack::ctf:
+      return "q2ctf1";
     case Q2Pack::base:
       break;
   }
@@ -51,6 +54,8 @@ std::string_view q2_pack_name(Q2Pack pack) {
       return "The Reckoning";
     case Q2Pack::ground_zero:
       return "Ground Zero";
+    case Q2Pack::ctf:
+      return "Capture the Flag";
     case Q2Pack::base:
       break;
   }

@@ -91,9 +91,9 @@ struct Rig {
   int64_t now = 0;
 };
 
-std::unique_ptr<Rig> rig(const gs::ServerConfig& c) {
+std::unique_ptr<Rig> rig(const gs::ServerConfig& c, const sv::Q2ServerOptions& o = {}) {
   auto r = std::make_unique<Rig>();
-  r->rules = sv::q2_runner(sv::make_q2_server({}));
+  r->rules = sv::q2_runner(sv::make_q2_server(o));
   r->rules.console("deathmatch 1");
   r->rules.console("fraglimit 10");
   sv::MapSpec map;
@@ -587,4 +587,48 @@ TEST(a_map_change_on_a_server_with_no_network_ends_no_match) {
   cn::q2_match_map_change(m, true, 0);
   ge::net::MatchReport report;
   CHECK(!cn::q2_match_report(m, report));
+}
+
+// Capture the flag under the lobby: the sides are its teams, picked in the rules' own words, the
+// capture limit waits for the match with the others, and the captures name the winner.
+TEST(capture_the_flag_plays_under_the_lobby_with_its_sides_as_the_teams) {
+  gs::ServerConfig c;
+  c.lobby = 1;
+  c.countdown_s = 3;
+  sv::Q2ServerOptions o;
+  o.pack = ge::classic::Q2Pack::ctf;
+  auto r = rig(c, o);
+  r->rules.console("capturelimit 3");
+  join(*r, "Ana");
+  join(*r, "Ben");
+  run(*r, 200);
+  CHECK(r->match.teams_on);
+  CHECK(!r->match.lobby.seats[0].used);  // watching until a side is picked
+  cn::q2_client_command(*r->clients[0], "team red");
+  cn::q2_client_command(*r->clients[1], "team blue");
+  run(*r, 100);
+  CHECK(r->match.lobby.seats[0].team == gs::Team::red);
+  CHECK(r->match.lobby.seats[1].team == gs::Team::blue);
+  CHECK(r->rules->cvars.find("capturelimit")->value == "0");
+  // The lobby moves a player: his side follows.
+  std::swap(r->match.lobby.seats[0].team, r->match.lobby.seats[1].team);
+  run(*r, 10);
+  sv::Q2Server& s = *sv::q2_of(r->rules);
+  CHECK(sv::ctf_side(s, 0) == sv::CtfSide::blue && sv::ctf_side(s, 1) == sv::CtfSide::red);
+  CHECK(r->match.lobby.seats[0].team == gs::Team::blue);
+  cn::q2_client_command(*r->clients[0], "ready");
+  cn::q2_client_command(*r->clients[1], "ready");
+  run(*r, 600);
+  CHECK(r->match.lobby.phase == gs::LobbyPhase::match);
+  CHECK(r->rules->cvars.find("capturelimit")->value == "3");
+  sv::Q2Server& played = *sv::q2_of(r->rules);
+  CHECK(sv::ctf_side(played, 0) == sv::CtfSide::blue);
+  r->rules->pending_map.clear();  // as the restart it asked for leaves it
+  played.ctf.captures[0] = 3;
+  run(*r, 30);
+  CHECK(played.intermission_at > 0);
+  gn::MatchReport report;
+  CHECK(cn::q2_match_report(r->match, report));
+  CHECK(report.mode == "ctf" && report.ended == gn::MatchEnd::limit);
+  CHECK(report.teams.size() == 2 && report.teams[0].score == 3 && report.teams[0].name == "RED");
 }

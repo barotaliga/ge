@@ -45,6 +45,8 @@ constexpr double kHop_s = 0.1;       // a hop's key, down and up again, s
 constexpr double kOnIt_s = 0.25;     // the way he took last is his this long
 constexpr float kNever = 1000;
 constexpr float kRun = 320;       // his run on the keys, units/s
+constexpr float kDeepLook = 96;   // a step clear is looked at this far on for a pit
+constexpr float kDeep = 256;      // this deep
 constexpr float kUnderfoot = 18;  // a top this far over his feet lifts him
 constexpr float kRoom = 4;        // the room he keeps to it, units
 // A car held up by him (`car_boarded`).
@@ -367,6 +369,19 @@ bool tipping_left(const BotView& s, const sh::Edict& self, int me, sh::MoveCmd& 
   return false;
 }
 
+// A step that way goes over the edge of a deep pit (mine4's ledge under its crusher: the step clear
+// of it was one down a shaft no way leads out of).
+bool deep_beside(const sh::Server& sv, sh::Vec3f from, sh::Vec3f run, int me) {
+  const sh::Vec3f over = from + run * (kDeepLook / std::max(sh::length(run), 1.f));
+  const sh::HullTrace there =
+      sh::trace_move(sv, from, sh::kPlayerMins, sh::kPlayerMaxs, over, sh::kTraceNoMonsters, me);
+  const sh::Vec3f lip = there.endpos;
+  const sh::HullTrace down =
+      sh::trace_move(sv, lip, sh::kPlayerMins, sh::kPlayerMaxs, {lip.x, lip.y, lip.z - kDeep},
+                     sh::kTraceNoMonsters, me);
+  return !there.startsolid && !down.startsolid && down.fraction >= 1;
+}
+
 }  // namespace
 
 bool mover_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
@@ -429,6 +444,7 @@ bool mover_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
   for (int k = 0; k < 8; k++) {
     const double way = cmd.angles.y + 45.0 * k;
     if (!dodge_clear(s.sv, self.origin, static_cast<float>(way + 90), 1, me)) continue;
+    if (p.set.lip_walk > 0 && deep_beside(s.sv, self.origin, along(way), me)) continue;
     const float at = first(along(way));
     const double off = pressed ? std::fabs(std::remainder(way - wish, 360.0)) : 0;
     if (at < best || (at == best && (!took || off >= best_off))) continue;
@@ -520,7 +536,9 @@ bool car_boarded(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
       if (e.free || up < 2 || up > kUnderfoot + 1) continue;  // its box is a unit larger
       const float x = std::max(e.absmin.x - self.origin.x, self.origin.x - e.absmax.x);
       const float y = std::max(e.absmin.y - self.origin.y, self.origin.y - e.absmax.y);
-      if (std::max(x, y) < sh::kPlayerMaxs.x + kHeldUp) car = &e;
+      // (Within it by more than half his box he is aboard: the floor of fact2's cars lies under
+      // their rim, and he was kept from running off one as it passed his floor.)
+      if (std::max(x, y) > 0 && std::max(x, y) < sh::kPlayerMaxs.x + kHeldUp) car = &e;
       if (car != nullptr) break;
     }
   if (car == nullptr) {

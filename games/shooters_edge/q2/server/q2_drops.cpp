@@ -277,6 +277,10 @@ void fight_touch_drops(Q2Server& s, int slot) {
       d.live = false;
       continue;
     }
+    if (const CtfTouch flag = ctf_touch(s, slot, d.item, &d); flag != CtfTouch::not_ours) {
+      if (flag == CtfTouch::taken) d.live = false;
+      continue;
+    }
     const SqItem& it = kSqItems[d.item];
     const bool power = d.power_left > 0 || d.shots > 0;
     const int grenades = p.body.ammo[static_cast<int>(it.ammo)];  // its kind's before

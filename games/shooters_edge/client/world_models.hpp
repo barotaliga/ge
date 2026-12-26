@@ -244,6 +244,8 @@ inline constexpr int kCarriedEntity = 1 << 20;
 inline constexpr int kPlateEntity = 1 << 21;  // a power screen's plate: its bearer + this
 // A fallen body nobody is any more (its player lives again): this plus its place.
 inline constexpr int kFallenEntity = 1 << 22;
+// What a player wears (the flag on his back): its bearer plus this.
+inline constexpr int kWornEntity = 1 << 23;
 
 // v_body (own_body.hpp): the player's own figure as drawn from his eyes: `self` stood upright,
 // turned to the cut's yaw, cut above its height, its shadow left to `self`.

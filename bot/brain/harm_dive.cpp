@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <optional>
 #include <queue>
 #include <utility>
 
@@ -159,6 +160,31 @@ std::vector<sh::Vec3f> floor_out(const NavGraph& g,
     }
   }
   return way;
+}
+
+std::optional<sh::Vec3f> off_the_lift(const NavGraph& g,
+                                      const std::function<float(const NavMover&)>& top,
+                                      sh::Vec3f end, sh::Vec3f self) {
+  const auto over = [](const NavMover& m, sh::Vec3f p, float half) {
+    return p.x + half > m.absmin.x && p.x - half < m.absmax.x && p.y + half > m.absmin.y &&
+           p.y - half < m.absmax.y;
+  };
+  const float feet = self.z + sh::kPlayerMins.z;
+  for (const NavMover& m : g.movers) {
+    if (!ridden(m) || !over(m, end, 0) || top(m) <= feet + kStride) continue;
+    float near = 4 * kBeside * kBeside;
+    std::optional<sh::Vec3f> off;
+    for (const NavNode& n : g.nodes) {
+      const sh::Vec3f d = n.origin - self;
+      if (d.z > kStride || d.z < -kFloorDown || over(m, n.origin, sh::kPlayerMaxs.x)) continue;
+      const float far = d.x * d.x + d.y * d.y;
+      if (far >= near) continue;
+      near = far;
+      off = n.origin;
+    }
+    return off;
+  }
+  return std::nullopt;
 }
 
 bool dive_keys(std::vector<sh::Vec3f>& way, sh::Vec3f self, float& yaw, float& pitch,

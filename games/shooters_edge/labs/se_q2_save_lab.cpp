@@ -385,6 +385,7 @@ void run(gl::Lab& lab) {
         second = "xsewer1";
         break;
       case gc::Q2Pack::base:
+      case gc::Q2Pack::ctf:  // no campaign of its own: the base game's
         break;
     }
     std::vector<uint8_t> store;

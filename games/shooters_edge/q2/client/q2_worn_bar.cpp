@@ -168,8 +168,8 @@ hud::Status q2_joined_status(const DemoState& s, double t) {
   };
   // The server's list numbered as the game's own is (its keys where they stand): then an item goes
   // by its number, since a server that wears another game's things names them that game's way.
-  constexpr gc::Q2Pack kPacks[] = {gc::Q2Pack::base, gc::Q2Pack::reckoning,
-                                   gc::Q2Pack::ground_zero};
+  constexpr gc::Q2Pack kPacks[] = {gc::Q2Pack::base, gc::Q2Pack::reckoning, gc::Q2Pack::ground_zero,
+                                   gc::Q2Pack::ctf};
   const gc::Q2Pack* own_list = nullptr;
   for (const gc::Q2Pack& pack : kPacks)
     if (s.item_names.size() == static_cast<size_t>(server::sq_numbers(pack)))
