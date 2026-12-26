@@ -91,6 +91,7 @@ struct Play final : DemoModuleState {
   // The watched player's last hard landing: when (0 never) and how far it dips the view.
   int32_t landed = 0;
   float land_dip = 0;
+  float falling = 0;  // his speed downward when last seen off the ground, units/s
   // The eye's glides: a crouch's change of height as the snapshots show it, and the run ahead's
   // own step up and change of height (when each began, 0 never, and how far).
   int32_t ducked = 0, ducked_ahead = 0, stepped = 0;

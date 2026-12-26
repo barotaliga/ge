@@ -94,7 +94,10 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     const bool* view_kick = e.view_kick;
     const float behind = e.behind, side = e.side, up = e.up;
     const bool lock_pos = e.lock_pos;
+    const double jolt_scale = e.jolt.scale;
     e = DemoEyes{};
+    e.jolt.scale = jolt_scale;
+    skip_knocks(e.jolt, read.knocks);
     e.view = view;
     e.view_kick = view_kick;
     e.behind = behind;
@@ -105,6 +108,10 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     e.levels = drawn.levels;
     e.player = drawn.player;
     e.blows_seen = read.blows_taken;  // what was taken before is not shown
+  }
+  if (e.view != nullptr) {
+    e.jolt.scale = e.view->jolt.scale;
+    e.jolt.blows = e.view->jolt.blows;
   }
   const double dt = cut ? 0 : std::min(clock_s - e.clock, kMostEyesStep);
   e.clock = clock_s;
@@ -149,6 +156,7 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
   // v_viewheight's lift), as present.cpp does for its rules' view.
   const bool own_motion = drawn.format == DemoFormat::q2 || third_generation(drawn.format);
   if (own_motion) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
+  if (jolting(e.jolt)) row.kick_pitch = row.kick_roll = 0;  // v_jolt tips the head in its place
   // The stride view (v_stride) walks the eye in place of the rig's bob and strafe roll.
   const bool striding = e.view != nullptr && e.view->stride.view && !own_motion;
   if (striding) row.bob = row.roll_angle = 0;
@@ -177,11 +185,16 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     if (len > 0) dir = {dir.x / len, dir.y / len, dir.z / len};
     ge::camera::add_moment(s, ge::camera::Moment::hit,
                            std::max(kKickCountMin, 0.5 * b.armor + 0.5 * b.blood), dir);
+    if (blow_has_place(b.from, world))
+      blow_on(e.jolt, origin - b.from, b.armor + b.blood, s.look_yaw);
   }
   if (cut) ge::camera::add_moment(s, ge::camera::Moment::teleport, 0);
-  if (s.grounded && !e.was_grounded)
-    ge::camera::add_moment(s, ge::camera::Moment::landing,
-                           -static_cast<double>(e.fall_speed) * ge::brush::kUnitM);
+  knocks_on(e.jolt, read.knocks, s.look_yaw);
+  if (s.grounded && !e.was_grounded) {
+    const double fall_mps = -static_cast<double>(e.fall_speed) * ge::brush::kUnitM;
+    ge::camera::add_moment(s, ge::camera::Moment::landing, fall_mps);
+    if (!own_motion) ge::camera::jolt_landing(e.jolt.row, e.jolt.state, fall_mps);  // told above
+  }
   e.was_grounded = s.grounded;
   e.fall_speed = velocity.z;
 
@@ -231,6 +244,12 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
     pose.pitch += engine_pitch(a.x + k.x) - engine_pitch(a.x);
     pose.roll += k.z * kDeg;
   }
+  // What blasts, blows and hard landings do to his head (v_jolt), seen from his own eyes.
+  const ge::camera::Vec3 off{s.pos.x - e.jolt_at.x, s.pos.y - e.jolt_at.y, s.pos.z - e.jolt_at.z};
+  const double moved = ge::core::hypot3(off.x, off.y, off.z);
+  const bool put = moved > kEyeSnapUnits * ge::brush::kUnitM && moved > kMostRunMps * dt;
+  e.jolt_at = s.pos;
+  jolt_view(e.jolt, !dead && !gib && !drawn.intermission && !(e.behind > 0), cut || put, dt, pose);
   // His own body (v_body): the eye onto the figure's head, which bends on its neck as he looks
   // down; the figure drawn below the neck. Alive, in first person, out of an intermission.
   e.body = {};

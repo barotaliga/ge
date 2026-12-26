@@ -47,6 +47,7 @@
 #include "shooters_edge/client/arms_kick.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/own_body.hpp"
+#include "shooters_edge/client/view_jolt.hpp"
 
 namespace shooters_edge::client {
 
@@ -55,6 +56,7 @@ struct ViewState;  // present.hpp
 inline constexpr float kGroundProbe = 2;      // units: how far under the feet a floor counts
 inline constexpr float kFloorNormal = 0.7f;   // the steepest floor stood on (its normal's z)
 inline constexpr float kMostStepUnits = 64;   // a frame's move farther than this is no move
+inline constexpr double kMostRunMps = 75;     // m/s: a player moved faster was put there
 inline constexpr double kMostEyesStep = 0.2;  // the rig's longest step, s
 
 // What a game joined knows of its own player better than a recording (its prediction).
@@ -90,6 +92,9 @@ struct DemoEyes {
   bool lock_pos = false;  // cam_lockpos: the third-person camera stays, turned to the player
   bool locked = false;    // `locked_at` holds where it stays
   double locked_at[3] = {0, 0, 0};  // engine metres
+  ViewJolt jolt{};                  // v_jolt; its strength the window's (`view`), else the
+                                    // caller's (a video's); kept across a cut
+  ge::camera::Vec3 jolt_at{};       // his feet at the last look, m: a jump of them is a teleport
   OwnBreath breathing{};            // the breathing head's state (v_breath)
   OwnBodyCut body{};                // his own body as the last look saw it (v_body; off: not seen)
 };
