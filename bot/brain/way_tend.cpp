@@ -19,13 +19,15 @@ using fighter_parts::item_value;
 
 namespace {
 
-constexpr double kDying_s = 45, kWeak_s = 25, kHurt_s = 8, kScratch_s = 3;  // walks to a health box
+constexpr double kDying_s = 60, kWeak_s = 40, kHurt_s = 15,
+                 kScratch_s = 3;                      // walks to a health box
 constexpr float kDying = 40, kWeak = 60, kHurt = 80;  // with less health and armour than this
 constexpr double kMega_s = 15, kArmour_s = 10, kGun_s = 12, kAmmo_s = 5;
 constexpr double kFallNoted_s = 3;  // a fall is his way's this long after he was last on it
 constexpr float kFalling = 350;     // and at least this fast, units/s: 80 units down
 constexpr int kFallsLeft = 2;       // an item fallen on the way to this often is left
 constexpr int kStartsLeft = 8;      // and one he has set out for this often and never come to
+constexpr double kUnseen = 2;       // a second's walk where he has not been: this many more
 constexpr double kKept = 1.5;       // the one he is on its way to: worth this much more
 
 double health_worth(const ItemSpot& it, const Stats& now) {
@@ -47,6 +49,13 @@ double ammo_worth(const ItemSpot& it, const Stats& now) {
 }
 
 }  // namespace
+
+double way_tend_walk(const WayThrough& w, int32_t node) {
+  double walk = w.search.cost(node);
+  for (int32_t n = node, p = w.search.prev(n); p >= 0; n = p, p = w.search.prev(n))
+    if (!w.seen[static_cast<size_t>(n)]) walk += kUnseen * (w.search.cost(n) - w.search.cost(p));
+  return walk;
+}
 
 void way_tend_fall(WayThrough& w, float up_speed, double t) {
   const auto e = static_cast<size_t>(w.tend_last);
@@ -94,8 +103,9 @@ int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats&
     const auto e = static_cast<size_t>(it.ent);
     if (e < w.arm_left.size() && w.arm_left[e] != 0) continue;
     const double worth = way_tend_worth(it, now) * (it.ent == was ? kKept : 1);
-    const double walk = w.search.cost(it.node);
-    if (worth <= 0 || walk >= worth * best_part) continue;
+    if (worth <= 0 || w.search.cost(it.node) >= worth * best_part) continue;
+    const double walk = way_tend_walk(w, it.node);
+    if (walk >= worth * best_part) continue;
     // Nothing he could do without is worth a leap over lava (e3m3's cells, up past its lava).
     if (const NavGraph* g = f.bot.pilot.pilot.g; g != nullptr && way_leaps_harm(w, *g, it.node))
       continue;

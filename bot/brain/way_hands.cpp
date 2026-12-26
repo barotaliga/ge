@@ -258,6 +258,7 @@ namespace {
 // A body that blocks as a box (a monster, a barrel; not a player) alive against him: its box within
 // kWayAgainst of his.
 constexpr float kWayAgainst = 8;
+constexpr double kRests_s = 0.5;     // no key down for longer than this: he waits, s
 constexpr double kPinned_s = 4;      // not moved at all this long: long commands (`long_pull`), s
 constexpr float kPinnedIn = 1;       // or by less than this, units
 constexpr int kPullTicks = 4;        // the time of this many
@@ -369,7 +370,15 @@ void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, do
     w.pinned_since = t;
     w.pull_ms = w.pulls = 0;
   }
-  if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
+  // Standing with no key down he waits, and is not stuck (fact1's drawbridge, waited for three
+  // seconds: the first step off after it was a jump, past the bridge into the lava).
+  const bool rests = cmd.forward == 0 && cmd.side == 0;
+  if (!rests)
+    w.rests_since = -1;
+  else if (w.rests_since < 0)
+    w.rests_since = t;
+  const bool waits = rests && t - w.rests_since > kRests_s;
+  if (held || waits || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
     w.still_since = t;
     return;
