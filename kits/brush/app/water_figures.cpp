@@ -36,13 +36,22 @@ void create_water_figures(gpu::Device& device, gpu::PipelineSet& pipelines, Wate
   depth.depthCompare = wgpu::CompareFunction::Greater;  // reversed-z: nearer is greater
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "water.figures";
-  desc.layout = r::make_pipeline_layout(device, "water.figures", {f.layout});
+  desc.layout = r::make_pipeline_layout(device, "water.figures", {frame, f.layout});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_main";
   desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
   desc.depthStencil = &depth;
   desc.fragment = &fragment;
   f.pipeline = pipelines.add_render(device, desc);
+  // The flames' picture added, the mirror's alpha (what it holds) kept.
+  wgpu::BlendState add{};
+  add.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::One, wgpu::BlendFactor::One};
+  add.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
+  colour.blend = &add;
+  fragment.entryPoint = "fs_fires";
+  desc.label = "water.fires";
+  desc.depthStencil = nullptr;
+  f.fires = pipelines.add_render(device, desc);
 }
 
 void turn_to_water(r::FrameUniforms& block, const r::FrameView& view, double level,
@@ -82,7 +91,7 @@ int prepare_water_figures(gpu::Device& device, WaterFigures& f, std::span<const 
   return on;
 }
 
-void lay_water_figures(const WaterFigures& f, const BspViews& views,
+void lay_water_figures(const WaterFigures& f, size_t pool, const BspViews& views,
                        const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, std::string_view name, int part, int parts) {
   wgpu::RenderPassColorAttachment colour{};
@@ -99,19 +108,35 @@ void lay_water_figures(const WaterFigures& f, const BspViews& views,
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, name, part, parts);
   pass.SetPipeline(pipelines.render(f.pipeline));
-  pass.SetBindGroup(0, f.group);
+  pass.SetBindGroup(0, f.at[pool].frame);
+  pass.SetBindGroup(1, f.group);
   pass.Draw(3);
   ++rec.current().draws;
   pass.End();
 }
 
-r::FrameTargets mirror_targets(const BspViews& views) {
-  r::FrameTargets t;
-  t.width = views.mirror.width;
-  t.height = views.mirror.height;
-  t.hdr_view = views.mirror.colour_view;
+void lay_water_fires(const WaterFigures& f, size_t pool, const BspViews& views,
+                     const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                     wgpu::CommandEncoder& encoder, std::string_view name, int part, int parts) {
+  wgpu::RenderPassColorAttachment colour{};
+  colour.view = views.mirror.colour_view;
+  colour.loadOp = wgpu::LoadOp::Load;
+  colour.storeOp = wgpu::StoreOp::Store;
+  wgpu::RenderPassDescriptor desc{};
+  desc.colorAttachmentCount = 1;
+  desc.colorAttachments = &colour;
+  wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, name, part, parts);
+  pass.SetPipeline(pipelines.render(f.fires));
+  pass.SetBindGroup(0, f.at[pool].frame);
+  pass.SetBindGroup(1, f.group);
+  pass.Draw(3);
+  ++rec.current().draws;
+  pass.End();
+}
+
+r::FrameTargets fire_targets(const WaterFigures& f, const BspViews& views) {
+  r::FrameTargets t = f.picture;
   t.depth_view = views.mirror.depth_view;
-  t.motion_view = views.mirror.motion_view;
   t.motion_read = false;
   return t;
 }

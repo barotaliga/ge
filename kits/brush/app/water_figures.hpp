@@ -42,7 +42,7 @@ struct WaterFigures {
   std::array<Pool, render::kWaterViewSets> at;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;  // over the picture
-  uint32_t pipeline = 0;
+  uint32_t pipeline = 0, fires = 0;
   uint32_t width = 0, height = 0;  // the picture's
   render::FrameTargets picture;
 };
@@ -57,11 +57,17 @@ int prepare_water_figures(gpu::Device& device, WaterFigures& figures,
 // The block of the eye's image in the level `level` m, left for right (render/glass.hpp).
 void turn_to_water(render::FrameUniforms& block, const render::FrameView& view, double level,
                    render::GlassMirror& mirror);
-// The picture into the mirror of `views`: a pass counted as part `part` of `parts` of `name`.
-void lay_water_figures(const WaterFigures& figures, const BspViews& views,
+// The picture into the mirror of `views`, which is pool `pool`'s: a pass counted as part `part` of
+// `parts` of `name`. What shines in it goes in brighter than the screen shows it (the shader's
+// kShineMore), or a lamp's image in water seen from above would be too faint to see.
+void lay_water_figures(const WaterFigures& figures, size_t pool, const BspViews& views,
                        const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, std::string_view name, int part, int parts);
-// The mirror's own picture as a frame's targets, for what is blended over it (the flames).
-render::FrameTargets mirror_targets(const BspViews& views);
+// The flames of a pool: drawn over nothing into `fire_targets` (the shared picture again, after the
+// models are laid in, over the mirror's own depth), then added to the mirror by lay_water_fires.
+render::FrameTargets fire_targets(const WaterFigures& figures, const BspViews& views);
+void lay_water_fires(const WaterFigures& figures, size_t pool, const BspViews& views,
+                     const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
+                     wgpu::CommandEncoder& encoder, std::string_view name, int part, int parts);
 
 }  // namespace ge::brush::app

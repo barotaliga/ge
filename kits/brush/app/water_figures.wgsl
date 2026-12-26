@@ -3,12 +3,20 @@
 // nearer than the walls there. Its depth goes in with it, for the ways the water marches through
 // the mirror and the flames' stop.
 //
+// A lamp or a flame is held on the screen to a few times a white face, where a real one is hundreds
+// of times as bright. Water shows a thirtieth of what stands steeply over it, so by what the screen
+// shows its image would vanish: what shines goes into the mirror kShineMore times as bright.
+//
 // ge:summary Lays a turned picture of the figures into a pool's planar mirror, by depth
-// ge:keywords water-figures planar-mirror figures frag-depth turned-picture
+// ge:keywords water-figures planar-mirror figures frag-depth turned-picture mirrored-glow kShineMore
 // ge:skill brush render water
 
-@group(0) @binding(0) var figures: texture_2d<f32>;
-@group(0) @binding(1) var figures_depth: texture_depth_2d;
+#include "render/wgsl/frame.wgsl"
+
+const kShineMore = 4.0;
+
+@group(1) @binding(0) var figures: texture_2d<f32>;
+@group(1) @binding(1) var figures_depth: texture_depth_2d;
 
 struct LaidIn {
   @location(0) colour: vec4f,
@@ -30,7 +38,15 @@ fn fs_main(@builtin(position) at: vec4f) -> LaidIn {
     discard;
   }
   var o: LaidIn;
-  o.colour = vec4f(textureLoad(figures, at_image, 0).rgb, 1.0);
+  let c = textureLoad(figures, at_image, 0).rgb;
+  let whites = max(c.r, max(c.g, c.b)) / max(white_luminance(), 1e-9);
+  o.colour = vec4f(c * mix(1.0, kShineMore, smoothstep(1.5, 2.5, whites)), 1.0);
   o.depth = z;
   return o;
+}
+
+// The flames, drawn from the eye's image over nothing: added to the mirror.
+@fragment
+fn fs_fires(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  return vec4f(textureLoad(figures, vec2i(at.xy), 0).rgb * kShineMore, 0.0);
 }

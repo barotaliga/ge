@@ -53,7 +53,7 @@ void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
     const wgpu::TextureView& depth = x.views[k].mirror.depth_view;
     if (x.mirror_flames_over[k] == depth.Get()) continue;
     x.mirror_flames_over[k] = depth.Get();
-    gr::bind_flame_targets(d, f, ba::mirror_targets(x.views[k]));
+    gr::bind_flame_targets(d, f, ba::fire_targets(x.figures, x.views[k]));
   }
 }
 
@@ -62,22 +62,22 @@ void encode_mirrored(const WorldExtras& x, const WorldModels& models,
                      wgpu::CommandEncoder& e) {
   int parts = 0;
   for (size_t k = 0; k < x.views.size(); ++k)
-    if (x.figures.at[k].mirror.on) parts += 2 + (x.mirror_flames[k].count > 0 ? 1 : 0);
+    if (x.figures.at[k].mirror.on) parts += 2 + (x.mirror_flames[k].count > 0 ? 2 : 0);
   if (parts == 0) return rec.idle(e, kPass);
   int part = 0;
   for (size_t k = 0; k < x.views.size(); ++k) {
     if (!x.figures.at[k].mirror.on) continue;
     draw_mirrored_models(models, pipelines, rec, e, x.figures.picture, x.figures.at[k].frame, kPass,
                          part++, parts, false);
-    ba::lay_water_figures(x.figures, x.views[k], pipelines, rec, e, kPass, part++, parts);
+    ba::lay_water_figures(x.figures, k, x.views[k], pipelines, rec, e, kPass, part++, parts);
     if (x.mirror_flames[k].count == 0) continue;
-    const gr::FrameTargets into = ba::mirror_targets(x.views[k]);
+    const gr::FrameTargets into = ba::fire_targets(x.figures, x.views[k]);
     wgpu::RenderPassColorAttachment colours[2]{};
     colours[0].view = into.hdr_view;
     colours[1].view = into.motion_view;
-    colours[0].loadOp = wgpu::LoadOp::Load;
+    for (auto& c : colours) c.loadOp = wgpu::LoadOp::Clear;
     colours[0].storeOp = wgpu::StoreOp::Store;
-    gr::motion_ops(colours[1], into);
+    colours[1].storeOp = wgpu::StoreOp::Discard;
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = into.depth_view;
     depth.depthReadOnly = true;
@@ -88,6 +88,7 @@ void encode_mirrored(const WorldExtras& x, const WorldModels& models,
     gr::OverPass over{rec, e, into, kPass, rec.render_part(e, desc, kPass, part++, parts)};
     gr::draw_flames(x.mirror_flames[k], pipelines, over, x.views[k].mirror.frame);
     over.end();
+    ba::lay_water_fires(x.figures, k, x.views[k], pipelines, rec, e, kPass, part++, parts);
   }
 }
 
