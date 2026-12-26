@@ -59,7 +59,7 @@ constexpr int kind_named_scan(std::string_view classname, Q2Pack pack) {
 
 // `kind_named_scan` answered from a table built once per pack: the server asks it of every
 // entity's class name many times a frame, and the scan's string compares cost a fifth of a
-// campaign's frame (docs/perf.md § Quake II's class names).
+// campaign's frame (docs/perf.md § The single-player campaigns).
 inline int kind_named_lookup(std::string_view classname, Q2Pack pack) {
   using Rows = std::vector<std::pair<std::string_view, int>>;
   static const auto kTables = []<size_t... P>(std::index_sequence<P...>) {

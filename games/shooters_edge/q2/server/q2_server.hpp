@@ -81,11 +81,13 @@
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/defs/q2_pack.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
+#include "shooters_edge/q2/server/q2_blockers.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_ctf.hpp"
 #include "shooters_edge/q2/server/q2_grapple.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_poses.hpp"
+#include "shooters_edge/q2/server/q2_roster.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
 #include "shooters_edge/q2/server/q2_techs.hpp"
 #include "shooters_edge/server/lent_fire.hpp"
@@ -115,37 +117,43 @@ struct alignas(64) Q2Entity {
   int spawnflags = 0;
   // An item (q2_items.hpp's row, -1 none): dropped to the floor at the start, taken by a
   // player's touch, hidden until its respawn in deathmatch, gone otherwise.
-  int item = -1;
+  Listed<int> item = -1;  // (`Listed`: what the lists by kind go by, q2_roster.hpp)
   // Drawn as a teleporter's disc though a trigger or a point: 1 the pad (skin 1, its rising
   // specks), 2 its exit (skin 0); 0 neither.
-  int pad = 0;
-  bool hidden = false, gone = false;
-  bool solid = false;    // a brush that stops moves and shots (a mover, a wall present)
-  bool trigger = false;  // touched when a living player's box overlaps it
-  bool box = false;      // a box that stops what is traced against monsters (a living monster)
-  bool corpse = false;   // its box a dead monster's: shots meet it, moves pass it
-  bool turns = false;    // a turning mover
-  // Times (level time; 0 none): an item's respawn, a mover's next action, the last touch that
-  // counted (a field's once a second), a running effect's end and its next tick
+  Blocks<int> pad = 0;  // (`Blocks`: what a trace can meet, q2_blockers.hpp)
+  bool hidden = false;
+  Blocks<bool> gone = false;
+  Blocks<bool> solid = false;  // a brush that stops moves and shots (a mover, a wall present)
+  bool trigger = false;        // touched when a living player's box overlaps it
+  Blocks<bool> box = false;  // a box that stops what is traced against monsters (a living monster)
+  bool corpse = false;       // its box a dead monster's: shots meet it, moves pass it
+  bool turns = false;        // a turning mover
+  // The loop it makes while it runs (a mover moving, a speaker on, a pad always): the sound
+  // list's index, set as the map starts (q2_map.cpp's `map_loops`); 0 none.
+  int loop = 0;
+  // (The line ends here.) Times (level time; 0 none): an item's respawn, a mover's next action, the
+  // last touch that counted (a field's once a second), a running effect's end and its next tick
   // (q2_targets.hpp).
   double respawn_at = 0;
   int64_t back_frame = -1;  // the rules frame an item showed again (its entity event); -1 none
   double think_at = 0;
   double touched_at = -100;
   double until = 0, tick_at = 0;
-  std::string classname, targetname, target, model;
+  Q2Name classname;
+  Q2Text model;
+  std::string targetname, target;
   // The map's movers and triggers (q2_map.hpp).
   std::string message, killtarget, team, pathtarget, noise, map;
   int block = -1;  // its block in the map's entity text; -1 one the rules made (a door's field)
   int owner = -1;  // a field's or a trigger's mover
   float speed = 0, accel = 0, decel = 0, wait = 0, lip = 0, delay = 0, random = 0;
   int dmg = 0, health = 0, max_health = 0, sounds = 0;
-  int state = 0;         // a mover's: 0 at rest closed, 1 opening, 2 open, 3 closing
-  int team_master = -1;  // the first of its team; -1 none
-  int think = 0;         // which action (q2_map.cpp)
-  int activator = -1;    // the slot that set it going (a train's, a delayed use's)
-  int frames = 0;        // the plain move's whole frames left
-  float rest = 0;        // the plain move's remainder; the accelerated move's distance left
+  int state = 0;                 // a mover's: 0 at rest closed, 1 opening, 2 open, 3 closing
+  Listed<int> team_master = -1;  // the first of its team; -1 none
+  int think = 0;                 // which action (q2_map.cpp)
+  int activator = -1;            // the slot that set it going (a train's, a delayed use's)
+  int frames = 0;                // the plain move's whole frames left
+  float rest = 0;                // the plain move's remainder; the accelerated move's distance left
   float now_speed = 0, next_speed = 0, top = 0, decel_span = 0;  // per frame
   // Past 10 frames a second (`sv_fps`): the tenth's move and turn still to make, spread over its
   // frames (q2_map.cpp's split_push); `split` once they are taken for this tenth.
@@ -166,11 +174,8 @@ struct alignas(64) Q2Entity {
   sh::Vec3f avelocity, adest, closed_angles, open_angles, axis;
   bool coop_taken = false;  // a staying weapon some coop player has taken (coop_pickup_weapons)
   bool picked = false;      // taken, and to come back (Ground Zero's `randomrespawn` swaps it)
-  // The loop it makes while it runs (a mover moving, a speaker on, a pad always): the sound
-  // list's index, set as the map starts (q2_map.cpp's `map_loops`); 0 none.
-  int loop = 0;
-  bool moved = false;  // a plat: it has had a move (its use is spent)
-  bool last = false;   // the next push is the move's last
+  bool moved = false;       // a plat: it has had a move (its use is spent)
+  bool last = false;        // the next push is the move's last
   bool accelerated = false;
   bool on = false;  // a laser's, a conveyor's or a looping speaker's on
 };
@@ -701,6 +706,8 @@ struct Q2Server : RulesCommon {
   std::vector<int> touch_pads, touch_triggers;
   size_t touch_upto = 0;
   bool touch_listed = false;
+  Q2Blockers blockers;  // the entities a trace can meet (q2_blockers.hpp)
+  Q2Roster lists;       // and by kind; read through `roster` (q2_roster.hpp)
   Q2Player players[sh::kMaxClients];
   // A bit a slot the server's match keeps on the sidelines (a newcomer to a match closed to him,
   // q2_spectate.hpp's `spectate_hold`): his wish to play is not taken until it is cleared.

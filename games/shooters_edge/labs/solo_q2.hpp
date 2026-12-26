@@ -297,7 +297,7 @@ class SoloQ2 {
     const server::Q2Entity& e = q.entities[static_cast<size_t>(i)];
     if (!e.solid || e.hidden) return;
     sb::SoloThing t = row(q, i, Kind::door);
-    const int first = e.team_master >= 0 ? e.team_master : i;
+    const int first = e.team_master >= 0 ? int(e.team_master) : i;
     const server::Q2Entity& lead = q.entities[static_cast<size_t>(first)];
     const bool moves = e.state == kGoing || e.state == kComing;
     const bool begins_open = e.classname != "func_door_secret" && (e.spawnflags & 1) != 0;

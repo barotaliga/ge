@@ -163,6 +163,13 @@ HUB_PAKS ?= $(if $(QUAKE_DIR),$(QUAKE_DIR)/id1)
 # (the hub mounts folders beside the packs once M102's engine half lands).
 HUB_GAME_DIRS ?= $(if $(QUAKE_DIR),$(wildcard $(QUAKE_DIR)/qw))
 HUB_VIEWER := build/$(RUN_PRESET)/hub-viewer
+# The installs the hub's own pictures come from: each map drawn once for its matches' cards, and
+# each game's letters, console picture and colours for its pages (docs/hub.md § A look per game).
+# Those that are there are linked by game id in HUB_CONTENT; a game with none has the plain pages.
+QUAKE2_DIR ?= $(HOME)/Games/Quake 2
+QUAKE3_DIR ?= $(HOME)/Games/Quake 3
+RTCW_DIR ?= $(HOME)/Games/rtcw
+HUB_CONTENT := build/$(RUN_PRESET)/hub-content
 HUB_FORWARD_ARGS := --port=27800 --open --webtransport=4433 --websocket=4434 --master=$(HUB_MASTER)
 run\:hub:
 	@$(MAKE) --no-print-directory build:hub build:tv $(if $(filter 1,$(HUB_FORWARD)),build:forward) \
@@ -182,11 +189,15 @@ run\:hub:
 	  [ -n "$$(find -L $(HUB_VIEWER) -maxdepth 1 -type f \( -iname '*.pak' -o -iname '*.pk3' \) | head -1)" ] || \
 	    echo "make run:hub: NO GAME PACKS beside the viewer (HUB_PAKS='$(HUB_PAKS)' holds no .pak or .pk3), so the Demos, Watch and Play pages have nothing to draw; next: HUB_PAKS=<folder holding pak0.pak>, or QUAKE_DIR=<folder holding id1>" >&2; \
 	fi
+	@mkdir -p $(HUB_CONTENT); \
+	hold() { if [ -d "$$2/$$3" ]; then ln -sfn "$$(cd "$$2" && pwd)" "$(HUB_CONTENT)/$$1"; fi; }; \
+	hold q1 "$(QUAKE_DIR)" id1; hold q2 "$(QUAKE2_DIR)" baseq2; \
+	hold q3 "$(QUAKE3_DIR)" baseq3; hold rtcw "$(RTCW_DIR)" main
 	cd build/$(RUN_PRESET) && \
 	  $(if $(filter 1,$(HUB_FORWARD)),{ ./sefwd $(HUB_FORWARD_ARGS) > forward.log 2>&1 & fwd=$$!; \
 	    trap 'kill $$fwd 2>/dev/null' EXIT INT TERM; \
 	    echo "make run:hub: a forward for Play here (sefwd, pid $$fwd, log build/$(RUN_PRESET)/forward.log)"; } &&) \
-	  ./sehub --cfg=$(abspath $(HUB_CFG)) \
+	  ./sehub --cfg=$(abspath $(HUB_CFG)) --content=$(abspath $(HUB_CONTENT)) \
 	  $(if $(filter 1,$(HUB_WEB)),--viewer=$(abspath $(HUB_VIEWER))) $(ARGS)
 
 run\:%:

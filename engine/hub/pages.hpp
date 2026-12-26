@@ -66,9 +66,11 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
 // The pages one by one (tests and the lab call them).
 // With `stills` each live match's card is its picture (card.hpp) when the game has a board's look.
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
-                         int64_t now_us, const Stills* stills = nullptr, bool relays = false);
-std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us);
-std::string scoreboard_page(const HubSpec& spec, const HubNode& n);
+                         int64_t now_us, const Stills* stills = nullptr, bool relays = false,
+                         std::string_view game = "");
+std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
+                         const Stills* stills = nullptr);
+std::string scoreboard_page(const HubSpec& spec, const HubNode& n, const Stills* stills = nullptr);
 // The Demos page: the search form, a row a demo (scores folded away until asked), the pages.
 std::string demos_page(const Site& site, const HubSpec& spec, std::string_view target);
 const std::string& hub_stylesheet();

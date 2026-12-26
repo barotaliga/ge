@@ -60,6 +60,7 @@ std::shared_ptr<const CardPicture> Stills::still(std::string_view game,
   std::lock_guard<std::mutex> l(mu_);
   auto it = entries_.find(id);
   if (it == entries_.end()) {
+    if (game_.key && !holds_locked(game, map)) return nullptr;
     entries_.emplace(id, std::make_shared<Entry>());
     queue_.push_back(id);
     if (config_.thread && !worker_.joinable())
@@ -87,6 +88,41 @@ const CardLook* Stills::look(std::string_view game) const {
     it = looks_.emplace(std::string(game), std::move(look)).first;
   }
   return it->second.get();
+}
+
+const GameSkin* Stills::skin(std::string_view game) const {
+  if (!game_.skin || !still_name_ok(game)) return nullptr;
+  const CardLook* board = look(game);
+  std::lock_guard<std::mutex> l(mu_);
+  auto it = skins_.find(std::string(game));
+  if (it == skins_.end()) {
+    auto skin = std::make_unique<GameSkin>();
+    if (!game_.skin(config_.content, game, *skin)) {
+      skin.reset();
+    } else if (skin->letters.width < 16 && board != nullptr) {
+      skin->letters = board->charset;
+    }
+    if (skin && skin->letters.width < 16) skin.reset();
+    it = skins_.emplace(std::string(game), std::move(skin)).first;
+  }
+  return it->second.get();
+}
+
+bool Stills::holds(std::string_view game, std::string_view map) const {
+  if (!game_.key || !still_name_ok(game) || !still_name_ok(map)) return false;
+  std::lock_guard<std::mutex> l(mu_);
+  return holds_locked(game, map);
+}
+
+bool Stills::holds_locked(std::string_view game, std::string_view map) const {
+  const auto now = std::chrono::steady_clock::now();
+  const auto [it, fresh] = held_.try_emplace(std::string(game) + "/" + std::string(map));
+  Held& h = it->second;
+  if (fresh || (!h.held && now - h.asked >= std::chrono::seconds(config_.lacking_s))) {
+    h.held = !game_.key(config_.content, game, map, config_.width, config_.height).empty();
+    h.asked = now;
+  }
+  return h.held;
 }
 
 int Stills::made() const {

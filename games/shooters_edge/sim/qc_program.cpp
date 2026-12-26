@@ -8,8 +8,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#include <string>
+#include <utility>
 
+#include "core/output.hpp"
 #include "progs/file.hpp"
 #include "progs/layout.hpp"
 
@@ -73,7 +77,7 @@ int ref_number(int32_t value, int32_t step, int32_t count) {
 }
 
 void mirror_in(QcProgram& q, const Plan& p, int e) {
-  const sh::Edict& d = q.sv->edicts[static_cast<size_t>(e)];
+  const sh::Edict& d = std::as_const(q.sv->edicts)[static_cast<size_t>(e)];
   const pg::LayoutFields& fl = p.fl;
   const OptionalFields& of = p.of;
   const int32_t step = p.step;
@@ -116,7 +120,8 @@ void mirror_in(QcProgram& q, const Plan& p, int e) {
 
 // The loop's own (absmin, absmax: link_edict's) are not read back.
 void mirror_out(QcProgram& q, const Plan& p, int e) {
-  sh::Edict& d = q.sv->edicts[static_cast<size_t>(e)];
+  // The mirror's own copy: no mark (whether the two agree after it, the caller works out).
+  sh::Edict& d = q.sv->edicts.bookkeeping()[e];
   const pg::LayoutFields& fl = p.fl;
   const OptionalFields& of = p.of;
   const int32_t step = p.step, count = p.count;
@@ -178,6 +183,10 @@ void free_rule(QcProgram& q, int e) {
 // untouched (`Vm::touched`: every write through a field pointer, STOREP, a clear), copying in
 // and out writes what is there already, so both are passed over. Any other case copies, exactly
 // as the full mirror (`full_mirror`) does, and the next pass learns the pair afresh.
+// WHAT IS NOT EVEN COMPARED: an entity nobody has held writable since it was last found equal (the
+// pool's marks, shooter/edict_pool.hpp), its record untouched, is as it was. A pass tests that for
+// eight entities at once, so a call that touched two entities of six hundred looks at two; a debug
+// build compares the passed over too and stops at one that did change (`check_passed`).
 // The loop's entity from its first field on: every value the mirror carries lies in it (the pool's
 // bookkeeping before it does not), so one compare of these bytes says whether any changed.
 constexpr size_t kKeptFrom = offsetof(sh::Edict, origin);
@@ -191,32 +200,81 @@ bool same(const sh::Edict& d, const Packed& p) {
          0;
 }
 
+uint64_t eight(const uint8_t* p) {
+  uint64_t w = 0;
+  std::memcpy(&w, p, sizeof w);
+  return w;
+}
+
+#ifndef NDEBUG
+// An entity passed over must be what the mirror last saw: one that is not was written through a
+// reference kept past `EdictPool::shut`.
+void check_passed(const QcProgram& q, size_t from, size_t to) {
+  const ge::shooter::EdictPool& pool = q.sv->edicts;
+  for (size_t k = from; k < to; k++) {
+    if (q.live[k] == 0 ? pool[k].free : !pool[k].free && same(pool[k], q.mirrored[k])) continue;
+    ge::core::output::error(
+        "qc_program: entity " + std::to_string(k) +
+        " changed without a mark; next: find the Edict reference held across EdictPool::shut "
+        "(the physics frame's loop) and take it again after");
+    std::abort();
+  }
+}
+#endif
+
+// The first entity from `k` on that a pass must look at, before `count`.
+size_t next_unsettled(const QcProgram& q, size_t k, size_t count) {
+  if (q.full_mirror) return k;
+  const uint8_t* marks = q.sv->edicts.marks();
+  const uint8_t* touched = q.vm.touched.data();
+  const uint8_t* agree = q.agree.data();
+  const size_t from = k;
+  constexpr uint64_t kAll = 0x0101010101010101ull;
+  while (k + 8 <= count && (eight(marks + k) | eight(touched + k) | (eight(agree + k) ^ kAll)) == 0)
+    k += 8;
+  while (k < count && marks[k] == 0 && touched[k] == 0 && agree[k] != 0) k++;
+#ifndef NDEBUG
+  check_passed(q, from, k);
+#endif
+  (void)from;
+  return k;
+}
+
 // Every entity in use into the VM: one the loop allocated since is cleared first, one it freed
 // gets the free rule; one whose record and values still agree is passed over (above).
 void sync_entities_in(QcProgram& q) {
   sh::Server& sv = *q.sv;
+  if (!sv.edicts.watch(&q) || q.watched != &sv.edicts)
+    std::fill(q.agree.begin(), q.agree.end(), uint8_t{0});
+  q.watched = &sv.edicts;
+  const sh::Server& at = sv;
   // Fewer entities in use change how an entity reference past them reads back: learn afresh.
   if (sv.num_edicts < q.mirror_count) std::fill(q.agree.begin(), q.agree.end(), uint8_t{0});
   q.mirror_count = sv.num_edicts;
   q.vm.num_entities = sv.num_edicts;
   const Plan plan = plan_of(q);
-  for (int e = 0; e < sv.num_edicts; e++) {
-    const size_t k = static_cast<size_t>(e);
-    const bool used = !sv.edicts[k].free || e == 0;
+  const size_t count = static_cast<size_t>(sv.num_edicts);
+  for (size_t k = next_unsettled(q, 0, count); k < count; k = next_unsettled(q, k + 1, count)) {
+    const int e = static_cast<int>(k);
+    const bool used = !at.edicts[k].free || e == 0;
     uint8_t& was = q.live[k];
     const bool same_life = (was != 0) == used;
     if (used && was == 0) pg::clear_entity(q.vm, e);
     if (!used && was != 0) free_rule(q, e);
     was = used ? 1 : 0;
-    if (!used) {
-      q.agree[k] = 0;
+    if (!used) {  // free on both sides: nothing to carry until it is handed out or cleared again
+      q.agree[k] = 1;
+      q.vm.touched[k] = 0;
+      sv.edicts.settle(k);
       continue;
     }
     if (!q.full_mirror && same_life && q.agree[k] != 0 && q.vm.touched[k] == 0 &&
-        same(sv.edicts[k], q.mirrored[k]))
+        same(at.edicts[k], q.mirrored[k])) {
+      sv.edicts.settle(k);
       continue;
+    }
     mirror_in(q, plan, e);
-    pack(sv.edicts[k], q.mirrored[k]);
+    pack(at.edicts[k], q.mirrored[k]);
     q.agree[k] = 0;
     q.vm.touched[k] = 0;
   }
@@ -244,15 +302,20 @@ int global_entity(QcProgram& q, int ofs) {
 void sync_out(QcProgram& q) {
   sh::Server& sv = *q.sv;
   const Plan plan = plan_of(q);
-  for (int e = 1; e < sv.num_edicts; e++) {
-    const size_t k = static_cast<size_t>(e);
-    if (q.live[k] == 0 || sv.edicts[k].free) continue;
+  const sh::Server& at = sv;
+  const size_t count = static_cast<size_t>(sv.num_edicts);
+  for (size_t k = next_unsettled(q, 1, count); k < count; k = next_unsettled(q, k + 1, count)) {
+    if (q.live[k] == 0 || at.edicts[k].free) continue;
     const bool clean = q.vm.touched[k] == 0;
-    if (!q.full_mirror && clean && q.agree[k] != 0 && same(sv.edicts[k], q.mirrored[k])) continue;
-    mirror_out(q, plan, e);
+    if (!q.full_mirror && clean && q.agree[k] != 0 && same(at.edicts[k], q.mirrored[k])) {
+      sv.edicts.settle(k);
+      continue;
+    }
+    mirror_out(q, plan, static_cast<int>(k));
     // Copied in, untouched since, and the loop's values as copied in after this copy out: the
     // record and the entity now agree both ways.
-    q.agree[k] = clean && same(sv.edicts[k], q.mirrored[k]) ? 1 : 0;
+    q.agree[k] = clean && same(at.edicts[k], q.mirrored[k]) ? 1 : 0;
+    if (q.agree[k] != 0) sv.edicts.settle(k);
   }
   sv.g.self = global_entity(q, q.layout->g.self);
   sv.g.other = global_entity(q, q.layout->g.other);

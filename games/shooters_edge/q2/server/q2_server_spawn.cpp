@@ -558,7 +558,8 @@ void drop_items(Q2Server& s) {
   }
   // Item teams (items sharing a `team`): every member hidden as they land, and 0.1 s later the
   // team's first entity (when it is an item) shows one of them at random.
-  for (size_t i = 0; i < s.entities.size(); i++) {
+  for (int n = next_item(s, 0); n >= 0; n = next_item(s, n + 1)) {
+    const auto i = static_cast<size_t>(n);
     Q2Entity& e = s.entities[i];
     if (e.item < 0 || e.team.empty()) continue;
     e.hidden = true;

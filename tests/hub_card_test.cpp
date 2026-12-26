@@ -181,11 +181,11 @@ TEST(stills_are_kept_by_key_and_drawn_again_when_it_changes) {
     CHECK(s.still("q1", "dm2") == nullptr);  // asked
     CHECK(s.still("q1", "e1m9") == nullptr);
     CHECK(s.still("q1", "../dm2") == nullptr);
-    CHECK(s.make_waiting() == 2 && drawn == 1);
-    CHECK(s.made() == 1 && s.refused() == 1);
+    CHECK(s.make_waiting() == 1 && drawn == 1);  // a map the content lacks is not queued
+    CHECK(s.made() == 1 && s.refused() == 0);
     const auto pic = s.still("q1", "dm2");
     CHECK(pic && pic->width == 64 && pic->height == 36);
-    CHECK(s.still("q1", "e1m9") == nullptr && s.make_waiting() == 0);  // refused once, not again
+    CHECK(s.still("q1", "e1m9") == nullptr && s.make_waiting() == 0);
     CHECK(fs::exists(dir / "q1" / "dm2-k0001.jpg"));
     // The routes: the still's file, and the card of a node on that map.
     Poller p;
@@ -221,6 +221,20 @@ TEST(stills_are_kept_by_key_and_drawn_again_when_it_changes) {
     (void)s.still("q1", "dm2");
     CHECK(s.make_waiting() == 1 && drawn == 2);
     CHECK(fs::exists(dir / "q1" / "dm2-k0002.jpg") && !fs::exists(dir / "q1" / "dm2-k0001.jpg"));
+  }
+  {
+    // A map that comes in while the hub runs (fetched) is found by a later ask.
+    std::string fetched;
+    game.key = [&](std::string_view, std::string_view, std::string_view, int, int) {
+      return fetched;
+    };
+    c.lacking_s = 0;
+    Stills s(game, c);
+    CHECK(s.still("q1", "aerowalk") == nullptr && s.make_waiting() == 0);
+    CHECK(!s.holds("q1", "aerowalk"));
+    fetched = "k0003";
+    CHECK(s.still("q1", "aerowalk") == nullptr && s.make_waiting() == 1);
+    CHECK(s.still("q1", "aerowalk") != nullptr && s.holds("q1", "aerowalk"));
   }
   ge::test::clear_dir(dir);
 }

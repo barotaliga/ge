@@ -488,13 +488,10 @@ void targets_rows(Q2Server& s) {
   gz_decoy_rows(s);
   gz_things_rows(s);
   RulesWorld& w = s.world;
-  for (size_t n = 0; n < s.entities.size(); n++) {
-    const Q2Entity& e = s.entities[n];
+  for (const int32_t n : roster(s).drawn) {
+    const Q2Entity& e = s.entities[size_t(n)];
     const Kind k = kind_of(e);
-    if (k != kBarrel && k != kDeadSoldier && k != kFigure && k != kCharacter && k != kExplosive &&
-        k != kObject && k != kBomb && k != kShip && k != kLaser && k != kMalLaser)
-      continue;
-    const size_t row = size_t(map_row(static_cast<int>(n)));
+    const size_t row = size_t(map_row(n));
     if (row >= w.entities.size()) continue;
     WorldEntity& r = w.entities[row];
     if (k == kLaser || k == kMalLaser) {  // a beam to where it landed, seen through, while on

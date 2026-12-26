@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -17,6 +19,7 @@
 #include "hub/page_parts.hpp"
 #include "hub/radar.hpp"
 #include "hub/relay_demos.hpp"
+#include "hub/skin.hpp"
 #include "hub/stills.hpp"
 #include "hub/watch.hpp"
 
@@ -145,33 +148,41 @@ std::string sum_count(size_t n, const char* one, const char* many) {
 }
 
 // The scoreboard: the teams' lines, then the players' rows.
-std::string scoreboard(const HubSpec& spec, const gn::Status& s) {
+std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin* skin) {
   std::string h = "<table class=\"score\">";
   if (!s.teams.empty()) {
     for (const gn::StatusTeam& t : s.teams) {
-      h += "<tr class=\"team\"><td>" + colour_dot(t.colour) + html_escape(t.name) + "</td><td>" +
-           std::to_string(t.score) + "</td><td></td></tr>";
+      char colour[32];
+      std::snprintf(colour, sizeof colour, " style=\"--t:#%06x\"", t.colour & 0xffffffu);
+      h += "<tr class=\"team\"" + std::string(colour) + "><td>" + colour_dot(t.colour) +
+           letters_html(skin, t.name) + "</td><td>" +
+           letters_html(skin, std::to_string(t.score), true) + "</td><td></td></tr>";
     }
   }
   h += "<tr class=\"cols\"><th>name</th><th>" + html_escape(spec.score) + "</th><th>ping</th></tr>";
   for (const gn::StatusPlayer* p : ranked(spec, s)) {
-    std::string name = html_escape(p->name);
+    std::string name = letters_html(skin, p->name);
     if (!p->team.empty()) name += " <small>" + html_escape(p->team) + "</small>";
     if (p->flags & gn::kPlayerBot) name += " <small class=\"bot\">bot</small>";
-    h += "<tr><td>" + name + "</td><td>" + std::to_string(p->score) + "</td><td>" +
-         (p->flags & gn::kPlayerBot ? std::string("-") : std::to_string(p->ping_ms)) + "</td></tr>";
+    h += "<tr><td>" + name + "</td><td>" + letters_html(skin, std::to_string(p->score)) +
+         "</td><td>" +
+         letters_html(skin, p->flags & gn::kPlayerBot ? "-" : std::to_string(p->ping_ms)) +
+         "</td></tr>";
   }
   return h + "</table>";
 }
 
 // The ways onto a server, the same for a full one and an empty one: Join and Spectate open the
 // game on this computer (link.hpp), Play here plays in the page when a forwarder reaches it.
-std::string ways_in(const HubSpec& spec, const std::string& addr, bool page_forward) {
+std::string ways_in(const HubSpec& spec, const std::string& addr, bool page_forward,
+                    const GameSkin* skin = nullptr) {
   const std::string scheme = link_scheme(spec.id), at = html_escape(addr);
-  std::string h = "<a class=\"btn\" href=\"" + scheme + "://join/" + at +
-                  "\">Join</a><a class=\"btn\" href=\"" + scheme + "://spectate/" + at +
-                  "\">Spectate</a>";
-  if (page_forward) h += "<a class=\"btn play\" href=\"/join/" + at + "\">Play here</a>";
+  std::string h = "<a class=\"btn\" href=\"" + scheme + "://join/" + at + "\">" +
+                  letters_html(skin, "Join") + "</a><a class=\"btn\" href=\"" + scheme +
+                  "://spectate/" + at + "\">" + letters_html(skin, "Spectate") + "</a>";
+  if (page_forward)
+    h += "<a class=\"btn play\" href=\"/join/" + at + "\">" + letters_html(skin, "Play here") +
+         "</a>";
   return h;
 }
 
@@ -185,24 +196,33 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
   const gn::Status& s = n.status;
   const Counts c = counts(s);
   const std::string addr = gn::to_string(n.address);
-  const std::string game = stills && spec.stills.game_of ? spec.stills.game_of(s) : std::string();
-  const bool pictured = stills != nullptr && stills->look(game) != nullptr;
+  const std::string game = skin_game(spec, stills, s);
+  const GameSkin* skin = stills ? stills->skin(game) : nullptr;
+  // A game's own look is the page's: the map's picture with the board under it in the game's
+  // letters. Without one the board is drawn into the picture (card.hpp).
+  const bool pictured = skin == nullptr && stills != nullptr && stills->look(game) != nullptr;
   // Asked now, so it is drawn (or read from the disk) by the next refresh; the picture's address
   // names whether the still was there, so the page asks again once it is.
-  const bool still = pictured && stills->still(game, s.map) != nullptr;
-  std::string h = "<article class=\"card phase-" + std::string(phase_word(s.phase)) + "\">";
+  const bool still = (pictured || skin) && stills->still(game, s.map) != nullptr;
+  std::string h = "<article class=\"card phase-" + std::string(phase_word(s.phase)) +
+                  (skin ? " " + skin_class(game) : std::string()) + "\">";
   if (pictured) {
     h += "<img class=\"shot\" src=\"/card/" + html_escape(addr) +
          ".jpg?v=" + std::to_string(n.changes) + (still ? "s" : "") +
          "\" width=\"960\" height=\"540\" alt=\"" + html_escape(s.mode) + " on " +
          html_escape(s.map) + "\">";
   } else {
-    h += "<div class=\"map\" style=\"--h:" + std::to_string(map_hue(s.map)) +
-         "\"><span class=\"mapname\">" + html_escape(s.map) + "</span><span class=\"phase" +
-         (s.phase == gn::StatusPhase::playing ? " live" : "") + "\">" + phase_word(s.phase) +
-         (s.time_left_s >= 0 ? " " + clock(s.time_left_s) : std::string()) + "</span></div>";
+    h += "<div class=\"map" + std::string(still ? " shot" : "") +
+         "\" style=\"--h:" + std::to_string(map_hue(s.map)) +
+         (still ? ";--shot:url(/still/" + game + "/" + s.map + ".jpg)" : std::string()) +
+         "\"><span class=\"mapname\">" + letters_html(skin, s.map, true) +
+         "</span><span class=\"phase" + (s.phase == gn::StatusPhase::playing ? " live" : "") +
+         "\">" +
+         letters_html(skin, phase_word(s.phase) +
+                                (s.time_left_s >= 0 ? " " + clock(s.time_left_s) : std::string())) +
+         "</span></div>";
   }
-  h += "<h2>" + html_escape(s.name) + (s.locked ? " <small>locked</small>" : "") + "</h2>";
+  h += "<h2>" + letters_html(skin, s.name) + (s.locked ? " <small>locked</small>" : "") + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        std::to_string(c.people - c.bots) + " / " + std::to_string(s.max_players) + " playing";
   if (c.bots) h += " · " + std::to_string(c.bots) + " bots";
@@ -219,21 +239,36 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
     }
     h += "</div>";
   }
-  if (!pictured) h += scoreboard(spec, s);
+  if (!pictured) h += scoreboard(spec, s, skin);
   if (c.spectators || c.viewers) {
     h += "<p class=\"watchers\">" + std::to_string(c.spectators) + " spectating · " +
          std::to_string(c.viewers) + " watching</p>";
   }
-  h += "<p class=\"act\">" + ways_in(spec, addr, page_forward);
+  h += "<p class=\"act\">" + ways_in(spec, addr, page_forward, skin);
   for (const gn::StatusStream& st : s.streams) {
-    h += "<a class=\"btn watch\" href=\"" + watch_path(st.node, st.stream) + "\">Watch</a>";
+    h += "<a class=\"btn watch\" href=\"" + watch_path(st.node, st.stream) + "\">" +
+         letters_html(skin, "Watch") + "</a>";
     break;
   }
   if (s.streams.empty() && relays && !n.relays.empty())
-    h += "<a class=\"btn watch\" href=\"/relay/" + html_escape(addr) + "\">Watch</a>";
+    h += "<a class=\"btn watch\" href=\"/relay/" + html_escape(addr) + "\">" +
+         letters_html(skin, "Watch") + "</a>";
   h += "<a class=\"small\" href=\"/scoreboard/" + html_escape(addr) + "\">overlay</a></p>";
   h += "<p class=\"addr\"><code>" + html_escape(addr) + "</code></p></article>\n";
   return h;
+}
+
+// The games on now as tabs, `on` the one picked ("": all of them).
+std::string game_tabs(const Stills* stills, const std::set<std::string>& games,
+                      std::string_view on) {
+  std::string h = "<div class=\"filters games\"><a href=\"/\"" +
+                  std::string(on.empty() ? " class=\"on\"" : "") + ">All games</a>";
+  for (const std::string& g : games) {
+    const GameSkin* skin = stills ? stills->skin(g) : nullptr;
+    h += "<a href=\"/?game=" + html_escape(g) + "\"" + (g == on ? " class=\"on\"" : "") + ">" +
+         html_escape(skin && !skin->name.empty() ? skin->name : g) + "</a>";
+  }
+  return h + "</div>";
 }
 
 }  // namespace
@@ -245,8 +280,8 @@ int map_hue(std::string_view map) {
   return static_cast<int>(h % 360u);
 }
 
-std::string scoreboard_html(const HubSpec& spec, const gn::Status& s) {
-  return scoreboard(spec, s);
+std::string scoreboard_html(const HubSpec& spec, const gn::Status& s, const GameSkin* skin) {
+  return scoreboard(spec, s, skin);
 }
 
 Answer html(int code, std::string body, int max_age_s) {
@@ -289,14 +324,18 @@ std::string html_escape(std::string_view raw) {
 }
 
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
-                         int64_t now_us, const Stills* stills, bool relays) {
+                         int64_t now_us, const Stills* stills, bool relays, std::string_view game) {
   std::vector<std::pair<int64_t, const HubNode*>> live, empty;
   int people = 0, broadcasts = 0;
+  std::set<std::string> games;  // the games on now: a tab each, and their looks on the page
   for (const HubNode& n : p.nodes) {
     if (!n.have) continue;
     if (n.kind == gn::NodeKind::tv) broadcasts++;
     if (n.kind != gn::NodeKind::game) continue;
     if (!mode.empty() && n.status.mode != mode) continue;
+    const std::string plays = skin_game(spec, stills, n.status);
+    if (!plays.empty()) games.insert(plays);
+    if (!game.empty() && plays != game) continue;
     const Counts c = counts(n.status);
     people += c.people - c.bots;
     (c.people > 0 || c.spectators > 0 ? live : empty).emplace_back(interest(spec, n, now_us), &n);
@@ -309,11 +348,13 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
   std::sort(empty.begin(), empty.end(), order);
 
   std::string h = head(spec, "Servers", true) + nav(spec, "Servers") + "<main>";
-  h += "<div class=\"filters\"><a href=\"/\"" + std::string(mode.empty() ? " class=\"on\"" : "") +
-       ">All</a>";
+  if (games.size() > 1 || !game.empty()) h += game_tabs(stills, games, game);
+  const std::string of_game = game.empty() ? "" : "game=" + html_escape(game);
+  h += "<div class=\"filters\"><a href=\"/" + (of_game.empty() ? "" : "?" + of_game) + "\"" +
+       std::string(mode.empty() ? " class=\"on\"" : "") + ">All</a>";
   for (const HubMode& m : spec.modes) {
-    h += "<a href=\"/?mode=" + html_escape(m.name) + "\"" +
-         (m.name == mode ? " class=\"on\"" : "") + ">" + html_escape(m.name) + "</a>";
+    h += "<a href=\"/?mode=" + html_escape(m.name) + (of_game.empty() ? "" : "&amp;" + of_game) +
+         "\"" + (m.name == mode ? " class=\"on\"" : "") + ">" + html_escape(m.name) + "</a>";
   }
   h += "</div>";
   h += "<p class=\"sum\">" + sum_count(live.size() + empty.size(), " server", " servers") +
@@ -337,10 +378,24 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
     }
     h += "</ul>";
   }
-  return h + "</main>" + foot(true);
+  h += "</main>" + foot(true);
+  // One game's page wears its look whole; on a mixed one each card wears its own.
+  if (const std::string one = !game.empty()       ? std::string(game)
+                              : games.size() == 1 ? *games.begin()
+                                                  : std::string();
+      stills && stills->skin(one)) {
+    wear_page(h, one);
+  } else if (stills) {
+    std::string links;
+    for (const std::string& g : games)
+      if (stills->skin(g)) links += skin_link(g);
+    h.insert(h.find("</head>"), links);
+  }
+  return h;
 }
 
-std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us) {
+std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
+                         const Stills* stills) {
   struct Row {
     const gn::StatusPlayer* player;
     const HubNode* node;
@@ -364,29 +419,40 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us) {
        "</p>";
   h += "<table class=\"players\"><tr><th>name</th><th>doing</th><th>server</th><th>mode</th><th>" +
        html_escape(spec.score) + "</th></tr>";
+  std::set<std::string> worn;  // each row in its own game's look
   for (const Row& r : rows) {
+    const std::string game = skin_game(spec, stills, r.node->status);
+    const GameSkin* skin = stills ? stills->skin(game) : nullptr;
+    if (skin) worn.insert(game);
     const uint8_t f = r.player->flags;
     const char* doing = (f & gn::kPlayerBot)         ? "bot"
                         : (f & gn::kPlayerViewer)    ? "watching"
                         : (f & gn::kPlayerSpectator) ? "spectating"
                                                      : "playing";
-    h += "<tr><td>" + html_escape(r.player->name) + "</td><td class=\"" + doing + "\">" + doing +
+    h += (skin ? "<tr class=\"" + skin_class(game) + "\"><td>" : std::string("<tr><td>")) +
+         letters_html(skin, r.player->name) + "</td><td class=\"" + doing + "\">" + doing +
          "</td><td><a href=\"/scoreboard/" + html_escape(gn::to_string(r.node->address)) + "\">" +
-         html_escape(r.node->status.name) + "</a></td><td>" + html_escape(r.node->status.mode) +
-         "</td><td>" + std::to_string(r.player->score) + "</td></tr>";
+         letters_html(skin, r.node->status.name) + "</a></td><td>" +
+         html_escape(r.node->status.mode) + "</td><td>" + std::to_string(r.player->score) +
+         "</td></tr>";
   }
   h += "</table>";
+  for (const std::string& g : worn) h.insert(h.find("</head>"), skin_link(g));
   if (rows.empty()) h += "<p class=\"none\">Nobody is on a server right now.</p>";
   return h + "</main>" + foot();
 }
 
-std::string scoreboard_page(const HubSpec& spec, const HubNode& n) {
+std::string scoreboard_page(const HubSpec& spec, const HubNode& n, const Stills* stills) {
   const gn::Status& s = n.status;
-  std::string h = head(spec, s.name, true) + "<main class=\"overlay\">";
-  h += "<h2>" + html_escape(s.name) + "</h2><p class=\"meta\">" + html_escape(s.mode) + " · " +
-       html_escape(s.map) + " · " + phase_word(s.phase) +
+  const std::string game = skin_game(spec, stills, s);
+  const GameSkin* skin = stills ? stills->skin(game) : nullptr;
+  std::string h = head(spec, said_name(skin, s.name), true);
+  if (skin) h.insert(h.find("</head>"), skin_link(game));
+  h += "<main class=\"overlay" + (skin ? " " + skin_class(game) : std::string()) + "\">";
+  h += "<h2>" + letters_html(skin, s.name) + "</h2><p class=\"meta\">" + html_escape(s.mode) +
+       " · " + html_escape(s.map) + " · " + phase_word(s.phase) +
        (s.time_left_s >= 0 ? " " + clock(s.time_left_s) : std::string()) + "</p>";
-  h += scoreboard(spec, s);
+  h += scoreboard(spec, s, skin);
   return h + "</main></body></html>\n";
 }
 
@@ -533,12 +599,15 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   if (path == "/demos") return html(200, demos_page(site, spec, target), 30);
   if (path == "/" || path.empty()) {
-    return html(
-        200, servers_page(p, spec, query_param(target, "mode"), now_us, site.stills, site.relays),
-        kPageRefreshS);
+    return html(200,
+                servers_page(p, spec, query_param(target, "mode"), now_us, site.stills, site.relays,
+                             query_param(target, "game")),
+                kPageRefreshS);
   }
   if (Answer a; stills_answer(p, spec, site.stills, path, a)) return a;
-  if (path == "/players") return html(200, players_page(p, spec, now_us), kPageRefreshS);
+  if (Answer a; skin_answer(site.stills, path, a)) return a;
+  if (path == "/players")
+    return html(200, players_page(p, spec, now_us, site.stills), kPageRefreshS);
   if (path == "/style.css") {
     Answer a = html(200, hub_stylesheet(), 3600);
     a.type = "text/css";
@@ -549,7 +618,7 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
     gn::Address a;
     const HubNode* n =
         gn::parse_address(path.substr(kBoard.size()), a) ? poller_find(p, a) : nullptr;
-    if (n && n->have) return html(200, scoreboard_page(spec, *n), kPageRefreshS);
+    if (n && n->have) return html(200, scoreboard_page(spec, *n, site.stills), kPageRefreshS);
   }
   return html(404,
               head(spec, "Not found", false) + nav(spec, "") +

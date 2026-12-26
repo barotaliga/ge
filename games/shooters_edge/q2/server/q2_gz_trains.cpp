@@ -44,7 +44,7 @@ float number(const Q2Server& s, const Q2Entity& e, const char* name, float fallb
 }
 
 bool rides(const Q2Entity& e) {
-  const Class c = class_of_name(e.classname);
+  const Class c = Class(e.classname.map_class());
   return c != kTrain && c != kDoor && c != kDoorRotating && c != kRotating;
 }
 
@@ -69,7 +69,8 @@ void gz_train_teams(Q2Server& s) {
   for (size_t i = 0; i < s.entities.size(); i++) {
     const Q2Entity& t = s.entities[i];
     // A train with a team is its own team's master by then (q2_map.cpp's link_doors).
-    if (t.gone || t.team.empty() || class_of_name(t.classname) != kTrain || t.team_master != int(i))
+    if (t.gone || t.team.empty() || Class(t.classname.map_class()) != kTrain ||
+        t.team_master != int(i))
       continue;
     for (Q2Entity& m : s.entities)
       if (!m.gone && m.team == t.team && m.team_master < 0 && rides(m))
@@ -83,13 +84,13 @@ void gz_movers_frame(Q2Server& s) {
   for (Q2Entity& m : s.entities) {  // a train's riders take its velocity for this frame's push
     if (m.gone || m.team_master < 0 || !rides(m)) continue;
     const Q2Entity& t = s.entities[size_t(m.team_master)];
-    if (class_of_name(t.classname) != kTrain) continue;
+    if (Class(t.classname.map_class()) != kTrain) continue;
     m.velocity = t.arrive != kNoAct ? t.velocity : sh::Vec3f{};
     m.moved = true;
   }
   if (!s.tenth) return;
   for (Q2Entity& e : s.entities) {  // the fans that ramp, a step every 0.1 s
-    if (e.gone || (e.spawnflags & kAccelFan) == 0 || class_of_name(e.classname) != kRotating)
+    if (e.gone || (e.spawnflags & kAccelFan) == 0 || Class(e.classname.map_class()) != kRotating)
       continue;
     if (e.state == kGoing) {
       e.now_speed = std::min(e.now_speed + e.accel, e.speed);

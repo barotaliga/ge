@@ -568,6 +568,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     }
     std::printf("%s_hub: maps the hub lacks%s fetched into %s\n", spec.id.c_str(),
                 game.empty() ? "" : (" of " + game).c_str(), fetched_dir(o.viewer, game).c_str());
+    if (stills && spec.stills.also_read)  // ... and their pictures drawn from there
+      spec.stills.also_read(game, fetched_dir(o.viewer, game));
   }
   for (const std::string& line : map_backends_start(spec, o.map_backends, o.viewer))
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());

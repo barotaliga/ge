@@ -39,11 +39,17 @@ void take_side(sv::RtcwGameRules& r, int slot) {
     sv::rtcw_rules_typed(r, slot, {"team", "r", "0", "0", "0", "0", "0"});
 }
 
-std::vector<std::string> arm(int) { return {"team r 0 0 0 0 0", "give all"}; }
+constexpr const char* kTakeSide = "team r 0 0 0 0 0";
+
+std::vector<std::string> arm(int) { return {kTakeSide, "give all"}; }
 
 void place(void* state, int slot, sh::Vec3f origin, float yaw, float pitch) {
   sv::RtcwGameRules& r = rules_of(state);
   if (slot > 0 && !r.game.single()) take_side(r, slot);
+  if (!r.game.single()) {  // past the warmup's count, through which nothing hurts
+    r.rounds.stage = sv::RtcwStage::kFight;
+    r.match.count_ends_ms = 0;
+  }
   sv::RtcwEnt& e = r.game.ents[size_t(slot)];
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   ge::gen3::space_unlink(r.space, e);
@@ -53,7 +59,9 @@ void place(void* state, int slot, sh::Vec3f origin, float yaw, float pitch) {
   // Some signs are told to a player's own side alone: the camera, on none, counts as the bodies'.
   if (slot == 0) ps.persistant[kSide] = sv::kRtcwTeamAxis;
   sv::rtcw_turn_view(r, slot, {pitch, yaw, 0});
-  r.campaign.marks[size_t(slot)].unharmed = true;  // a side taken late gives a new body
+  // A side taken late gives a new body. The camera on a side is one who stands and can be hurt.
+  if (slot > 0) r.campaign.marks[size_t(slot)].unharmed = true;
+  ps.powerups[gc::kRtcwPowerInvulnerable] = 0;  // the shield of one who has just entered
   e.r.origin = origin;
   sv::rtcw_show_player(r, slot, true);
 }
@@ -105,6 +113,8 @@ const bool kAdded = sl::add_stage_game({
     .burn = &burn,
     .near = &near,
     .sign_typed = true,
+    .armour = kTakeSide,  // who watches is on no side: he floats and nothing harms him
+    .word_gap = 1.1,      // more than a line a second is dropped
     .alight = &alight,
     .fixture =
         [](const std::filesystem::path& root, std::string& error) {

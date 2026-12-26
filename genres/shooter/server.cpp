@@ -6,6 +6,9 @@
 // ge:skill shooter
 // ge:test tests/shooter_server_test.cpp
 #include "shooter/server.hpp"
+
+#include <utility>
+
 #include "shooter/world.hpp"
 
 namespace ge::shooter {
@@ -16,6 +19,9 @@ constexpr float kItemGrow = 15;      // an item's trigger box, grown sideways, u
 constexpr float kLinkGrow = 1;       // every other box, grown on every axis, units
 constexpr double kReuseAfter = 0.5;  // a freed slot is reused after this long, s
 constexpr double kReuseAlways = 2;   // ... or at once before the map's time reaches this, s
+
+// To read alone: an entity passed over leaves no mark (edict_pool.hpp).
+const Edict& read(const Server& sv, int e) { return sv.edicts[static_cast<size_t>(e)]; }
 
 void reset(Edict& e) {
   Edict fresh;
@@ -60,7 +66,7 @@ int spawn_edict(Server& sv) {
   const int first = sv.set.first_dynamic > 0 ? sv.set.first_dynamic : sv.set.maxclients + 1;
   if (sv.num_edicts < first) sv.num_edicts = first;
   for (int i = first; i < sv.num_edicts; i++) {
-    const Edict& e = sv.edicts[static_cast<size_t>(i)];
+    const Edict& e = read(sv, i);
     if (e.free && (e.freetime < kReuseAlways || sv.time - e.freetime > kReuseAfter)) {
       reset(sv.edicts[static_cast<size_t>(i)]);
       return i;
@@ -87,7 +93,7 @@ void free_edict(Server& sv, int e) {
   ed.freetime = static_cast<float>(sv.time);
 }
 
-void unlink_edict(Server& sv, int e) { area_unlink(sv.area, sv.edicts.data(), e); }
+void unlink_edict(Server& sv, int e) { area_unlink(sv.area, sv.edicts.bookkeeping(), e); }
 
 void link_edict(Server& sv, int e, bool touch_triggers) {
   unlink_edict(sv, e);
@@ -108,7 +114,7 @@ void link_edict(Server& sv, int e, bool touch_triggers) {
     }
   }
   if (ed.solid == kSolidNot) return;
-  area_link(sv.area, sv.edicts.data(), e);
+  area_link(sv.area, sv.edicts.bookkeeping(), e);
   if (touch_triggers) touch_links(sv, e);
 }
 
@@ -122,15 +128,14 @@ void touch_node(Server& sv, int e, int32_t n) {
   int list[kMaxEdicts];
   int count = 0;
   const AreaNode& node = sv.area.nodes[n];
-  for (int32_t t = node.triggers.head; t != -1 && count < kMaxEdicts;
-       t = sv.edicts[static_cast<size_t>(t)].link_next)
+  for (int32_t t = node.triggers.head; t != -1 && count < kMaxEdicts; t = read(sv, t).link_next)
     list[count++] = t;
   for (int i = 0; i < count; i++) {
     const int t = list[i];
     if (t == e) continue;
-    const Edict& trig = sv.edicts[static_cast<size_t>(t)];
+    const Edict& trig = read(sv, t);
     if (trig.free || trig.touch == kNoFunc || trig.solid != kSolidTrigger) continue;
-    const Edict& ed = sv.edicts[static_cast<size_t>(e)];
+    const Edict& ed = read(sv, e);
     if (ed.free) return;
     if (ed.absmin.x > trig.absmax.x || ed.absmin.y > trig.absmax.y || ed.absmin.z > trig.absmax.z ||
         ed.absmax.x < trig.absmin.x || ed.absmax.y < trig.absmin.y || ed.absmax.z < trig.absmin.z)
@@ -143,11 +148,10 @@ void touch_node(Server& sv, int e, int32_t n) {
   }
   const AreaNode& at = sv.area.nodes[n];
   if (at.axis < 0) return;
-  const Edict& ed = sv.edicts[static_cast<size_t>(e)];
+  const Edict& ed = read(sv, e);
   if (ed.free) return;
   if (ed.absmax[at.axis] > at.dist) touch_node(sv, e, at.children[0]);
-  if (sv.edicts[static_cast<size_t>(e)].absmin[at.axis] < at.dist)
-    touch_node(sv, e, at.children[1]);
+  if (read(sv, e).absmin[at.axis] < at.dist) touch_node(sv, e, at.children[1]);
 }
 
 }  // namespace
@@ -162,14 +166,14 @@ void touch_links(Server& sv, int e) {
   }
   // Listed first, then touched: a touch may relink anything (this entity included).
   int list[kMaxEdicts];
-  const Edict& ed = sv.edicts[static_cast<size_t>(e)];
-  const int n = area_list(sv.area, sv.edicts.data(), ed.absmin, ed.absmax, AreaKind::triggers, list,
-                          kMaxEdicts);
+  const Edict& ed = read(sv, e);
+  const int n = area_list(sv.area, std::as_const(sv.edicts).data(), ed.absmin, ed.absmax,
+                          AreaKind::triggers, list, kMaxEdicts);
   const int old_self = sv.g.self, old_other = sv.g.other;
   for (int i = 0; i < n; i++) {
     const int t = list[i];
     if (t == e) continue;
-    const Edict& trig = sv.edicts[static_cast<size_t>(t)];
+    const Edict& trig = read(sv, t);
     if (trig.free || trig.touch == kNoFunc || trig.solid != kSolidTrigger) continue;
     sv.g.self = t;
     sv.g.other = e;
@@ -185,7 +189,7 @@ void impact(Server& sv, int e1, int e2) {
   const int old_self = sv.g.self, old_other = sv.g.other;
   sv.g.time = static_cast<float>(sv.time);
   {
-    const Edict& a = sv.edicts[static_cast<size_t>(e1)];
+    const Edict& a = read(sv, e1);
     if (a.touch != kNoFunc && a.solid != kSolidNot) {
       sv.g.self = e1;
       sv.g.other = e2;
@@ -194,7 +198,7 @@ void impact(Server& sv, int e1, int e2) {
     }
   }
   {
-    const Edict& b = sv.edicts[static_cast<size_t>(e2)];
+    const Edict& b = read(sv, e2);
     if (b.touch != kNoFunc && b.solid != kSolidNot) {
       sv.g.self = e2;
       sv.g.other = e1;
@@ -280,7 +284,7 @@ uint64_t server_hash(const Server& sv) {
   f.add(sv.time);
   f.add(sv.num_edicts);
   for (int i = 0; i < sv.num_edicts; i++) {
-    const Edict& e = sv.edicts[static_cast<size_t>(i)];
+    const Edict& e = read(sv, i);
     f.add(static_cast<uint8_t>(e.free ? 1 : 0));
     if (e.free) continue;
     f.vec(e.origin);

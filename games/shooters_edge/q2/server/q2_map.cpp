@@ -263,6 +263,7 @@ void map_touch(Q2Server& s, int slot) {
     const bool in_field =
         e.trigger &&
         (class_of(e) == kDoorField ? meets(lo, hi, abs_min(e), abs_max(e)) : in_trigger(e, lo, hi));
+    if (!in_field && (e.trigger || !e.solid)) continue;
     const bool saw = class_of(e) == kRotating && (e.spawnflags & 16) != 0;
     // (A saw's box is as wide every way as it turns: only the blade itself cuts. lab's killed him
     // walking past it, a stride off.)
@@ -382,7 +383,7 @@ bool map_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir, boo
     button_press(s, d, attacker);
     return true;
   }
-  const int master = d.team_master >= 0 ? d.team_master : e;
+  const int master = d.team_master >= 0 ? int(d.team_master) : e;
   for (Q2Entity& m : s.entities)  // the team's health back, and no more damage until it closes
     if (&m == &d || m.team_master == master) m.health = 0;
   door_use(s, s.entities[size_t(master)], attacker);

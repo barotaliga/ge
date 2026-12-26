@@ -801,7 +801,8 @@ TEST(the_colormap_resolves_each_row_through_the_palette_and_refuses_a_short_one)
   tall.resize(rows.size() + size_t(ba::kBlendRows) * 256);
   for (size_t i = rows.size(); i < tall.size(); i++) tall[i] = uint8_t((i * 7) & 255);
   CHECK(ba::set_colormap(s, tall, palette));
-  CHECK(s.colormap.height == ba::kColormapRows + 1 + ba::kBlendRows);
+  CHECK(s.colormap.height > ba::kCellsRow);  // and the palette's cells under it
+  CHECK(s.colormap.levels[0].size() == size_t(s.colormap.height) * 1024);
   for (size_t r : {size_t(0), size_t(100), size_t(255)}) {
     const size_t at = ((size_t(ba::kBlendRow) + r) * 256 + 9) * 4;
     const size_t idx = tall[rows.size() + r * 256 + 9];

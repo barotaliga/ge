@@ -9,6 +9,9 @@
 // ge:keywords phone-width tokens
 // ge:skill net
 // ge:test tests/hub_pages_test.cpp
+#include <cstdio>
+#include <string>
+
 #include "hub/pages.hpp"
 
 namespace ge::hub {
@@ -234,8 +237,43 @@ nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{p
 table.demos th:nth-child(3),table.demos td:nth-child(3),table.demos th:nth-child(5),
 table.demos td:nth-child(5){display:none}table.demos .act{flex-direction:column;align-items:flex-start}
 table.players td,table.players th,table.demos td,table.demos th{padding:8px}}
+/* a game's own look (skin.cpp): its letters, and the shapes its pages take */
+.banner{display:none;height:150px;border-bottom:3px solid var(--line)}
+.gl{line-height:1.25}.gl b{display:inline-flex;flex-wrap:wrap;max-width:100%;vertical-align:middle}
+.gl i{display:inline-block;width:1em;height:1em;overflow:hidden;color:transparent;font:inherit;line-height:1;
+font-size:max(var(--gl,16px),8px);background-size:16em 16em;-webkit-mask-size:16em 16em;mask-size:16em 16em;
+background-position:var(--g);-webkit-mask-position:var(--g);mask-position:var(--g)}
+.gl i.sp{background:none!important;-webkit-mask:none!important;mask:none!important;width:.7em}
+.gl .c0{--c:#666}.gl .c1{--c:#ff3b3b}.gl .c2{--c:#3bff3b}.gl .c3{--c:#ffff3b}.gl .c4{--c:#4a6cff}
+.gl .c5{--c:#3bffff}.gl .c6{--c:#ff3bff}.gl .c7{--c:#fff}
+html.skin{--radius:0;--shadow:none}
+.skin.card,.skin .card{border-width:2px;border-radius:0;color:var(--ink);background:var(--panel)}
+html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
+.skin p a,.skin .addr a,.skin .small a{color:var(--dim)}
+.skin .btn{border-radius:0;border-width:2px;background:rgba(0,0,0,.45);padding:8px 10px;box-shadow:none}
+.skin .btn.watch,.skin .btn.play{background:var(--accent);border-color:var(--accent);box-shadow:none}
+.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
+.map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
+.skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}
+html.skin main.watch h2{--gl:24px}
+.skin tr.team td{background:linear-gradient(90deg,var(--t),color-mix(in srgb,var(--t) 25%,transparent))}
+.skin tr.team .dot{display:none}.skin .viewer,.skin main.watch aside{border-radius:0}
+tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing{color:var(--dim)}
+.overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}
+.filters.games{margin-bottom:10px}.skin .filters a{border-radius:0}
+.skin table.score td{border-radius:0!important}
 )css";
-  return css;
+  // Each byte's cell in a 16 x 16 sheet: column c % 16, row c / 16.
+  static const std::string all = [] {
+    std::string cells = css;
+    for (int c = 0; c < 256; c++) {
+      char rule[48];
+      std::snprintf(rule, sizeof rule, ".g%02x{--g:%dem %dem}", c, -(c % 16), -(c / 16));
+      cells += rule;
+    }
+    return cells + "\n";
+  }();
+  return all;
 }
 
 }  // namespace ge::hub
