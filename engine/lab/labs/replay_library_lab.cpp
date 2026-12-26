@@ -1,0 +1,155 @@
+// LAB `recordings`: the recordings library (engine/replay/library.hpp) with as many recordings as
+// a player who never deletes one. Made-up matches (players, teams, maps, dates over twenty years)
+// are put in an index, read back, made into a list and searched; how many each search finds is in
+// the digest, how long each step takes is MEASURED. Run it on the release preset: among ten
+// thousand a word is to cost about 1 ms, and reading their index less than 100 ms.
+//
+// ge:summary Lab: ten thousand recordings indexed, read back and searched, each step timed
+// ge:keywords lab bench recordings demo library search index ten-thousand timing
+// ge:skill replay labs perf
+// ge:test tests/replay_library_search_test.cpp
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/num_text.hpp"
+#include "core/prng.hpp"
+#include "lab/lab.hpp"
+#include "replay/library_index.hpp"
+#include "replay/library_search.hpp"
+
+namespace {
+
+using namespace ge::replay;
+using ge::lab::Det;
+using Clock = std::chrono::steady_clock;
+
+double ms_since(Clock::time_point t0) {
+  return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+}
+
+template <class Fn>
+double best_ms(int times, const Fn& fn) {
+  double best = 1e9;
+  for (int i = 0; i < times; i++) {
+    const auto t0 = Clock::now();
+    fn();
+    best = std::min(best, ms_since(t0));
+  }
+  return best;
+}
+
+std::string a_name(ge::core::Rng& rng) {
+  constexpr const char* kParts[] = {"ra", "mi", "to", "Ka", "el", "vor", "Ny", "å", "x", "zed"};
+  std::string out;
+  for (int i = 0, n = 2 + static_cast<int>(ge::core::next(rng) * 3); i < n; i++)
+    out += kParts[static_cast<size_t>(ge::core::next(rng) * 10)];
+  return out;
+}
+
+KeptRecording a_match(ge::core::Rng& rng, size_t i, const std::vector<std::string>& people) {
+  const auto pick = [&](size_t n) { return static_cast<size_t>(ge::core::next(rng) * double(n)); };
+  KeptRecording k;
+  k.stamp = static_cast<int64_t>(i) * 977;
+  RecordingFacts& f = k.facts;
+  f.map = "map" + std::to_string(pick(60));
+  f.map_title = "The Halls of " + people[pick(60)];
+  f.server = "server" + std::to_string(pick(40)) + ".example";
+  f.start_s = 1072915200 + static_cast<int64_t>(ge::core::next(rng) * 20 * 365 * 86400.0);
+  f.written_s = f.start_s + 1200;
+  f.duration_ms = 600000 + static_cast<int64_t>(pick(600000));
+  f.bytes = 1000000 + pick(20000000);
+  f.format = "sample";
+  f.game = "sample";
+  f.read = ReadState::ok;
+  f.teamplay = pick(2) == 1;
+  const size_t players = f.teamplay ? 8 : 2;
+  f.mode = f.teamplay ? "4on4" : "duel";
+  if (f.teamplay)
+    f.teams = {{"red", static_cast<int32_t>(pick(250))}, {"blue", static_cast<int32_t>(pick(250))}};
+  for (size_t p = 0; p < players; p++) {
+    RecordedPlayer who;
+    who.name = people[pick(people.size())];
+    who.team = f.teamplay ? (p % 2 == 0 ? "red" : "blue") : "";
+    who.score = static_cast<int32_t>(pick(80)) - 3;
+    f.players.push_back(std::move(who));
+  }
+  f.name = f.mode + "_" + f.players[0].name + "_vs_" + f.players[1].name + "_" + f.map + ".rec";
+  f.path = "/recordings/" + std::to_string(i) + "/" + f.name;
+  return k;
+}
+
+void run(ge::lab::Lab& lab) {
+  const auto count = static_cast<size_t>(lab.arg_num("count"));
+  ge::core::Rng rng{38};
+  std::vector<std::string> people(400);
+  for (std::string& p : people) p = a_name(rng);
+  std::vector<KeptRecording> made;
+  made.reserve(count);
+  for (size_t i = 0; i < count; i++) made.push_back(a_match(rng, i, people));
+
+  std::vector<const KeptRecording*> all;
+  all.reserve(made.size());
+  for (const KeptRecording& k : made) all.push_back(&k);
+  std::vector<uint8_t> bytes;
+  const double write_ms = best_ms(3, [&] { bytes = write_library_index("lab", all); });
+  std::vector<KeptRecording> back;
+  bool good = false;
+  const double read_ms = best_ms(3, [&] { good = read_library_index(bytes, "lab", back); });
+  lab.metric("index.bytes", double(bytes.size()), "B");
+  lab.metric("index.read-back", good && back.size() == count ? 1 : 0, "");
+  lab.metric("index.write", write_ms, "ms", Det::measured);
+  lab.metric("index.read", read_ms, "ms", Det::measured);
+
+  std::vector<RecordingRef> refs;
+  const double words_ms = best_ms(1, [&] {
+    for (KeptRecording& k : back) refs.push_back(make_recording(std::move(k.facts), {}, 0));
+  });
+  std::shared_ptr<const RecordingRows> rows;
+  const double list_ms = best_ms(3, [&] { rows = make_rows(refs, 1); });
+  lab.metric("words.all", words_ms, "ms", Det::measured);
+  lab.metric("list.make", list_ms, "ms", Det::measured);
+
+  constexpr std::pair<const char*, const char*> kAsked[] = {
+      {"nothing", ""},
+      {"one-letter", "e"},
+      {"map", "map7"},
+      {"player", "player:kael"},
+      {"several", "duel ra 2009 -server3"},
+      {"date", "date:2004..2006"},
+      {"score", "score:>200"},
+      {"result", "30-12"},
+      {"no-such", "zzzzz"},
+      {"quoted", "\"the halls of\" team:red"}};
+  ge::lab::LabTable table{"searches", {"asked", "words", "found", "ms"}, {}};
+  double worst = 0;
+  for (const auto& [name, words] : kAsked) {
+    std::vector<RecordingHit> hits;
+    const double ms =
+        best_ms(5, [&, w = words] { hits = search_recordings(*rows, w, -kByDate, 20000); });
+    worst = std::max(worst, ms);
+    lab.metric("found." + std::string(name), double(hits.size()), "");
+    table.rows.push_back(
+        {name, words, std::to_string(hits.size()), ge::core::num::to_fixed(ms, 3)});
+  }
+  lab.table(std::move(table), Det::measured);
+  lab.metric("search.worst", worst, "ms", Det::measured);
+}
+
+const ge::lab::LabSpec kSpec{
+    "recordings",
+    ge::lab::LabKind::bench,
+    "engine",
+    "engine/replay/library.hpp",
+    "replay",
+    "How long do a player's recordings take to come off the disk's index and to be searched?",
+    {{"count", "10000", "how many recordings"}},
+    "--count=500",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace
