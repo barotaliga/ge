@@ -89,7 +89,9 @@ inline constexpr int kReloadPoses = 13;
 // (right, up, forward), the same for every weapon: they move only with the body (an axe's swing).
 // They sit 6 cm higher and 10 cm further forward than a body's (0.24 below and 0.06 behind the
 // eye): with the anatomy's own, the hands holding a shouldered gun fall below the bottom of the
-// view. The shoulders are never seen, and every joint still keeps its human range.
+// view. The shoulders are never seen (once read, an arm is drawn from a shoulder 10 cm lower, so a
+// wide lens finds no sleeve: weapons.cpp's kShoulderDropM), and every joint still keeps its human
+// range.
 inline constexpr double kBuiltScale = 0.5;
 inline constexpr double kShoulderM[2][3] = {{0.19, -0.18, 0.04}, {-0.19, -0.18, 0.04}};  // r, l
 inline constexpr double kUpperArmM = 0.32;  // shoulder to elbow

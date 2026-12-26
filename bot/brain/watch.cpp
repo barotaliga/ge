@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "bot/brain/map_plan.hpp"
+#include "bot/brain/openings.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -127,6 +128,26 @@ void watch_look(Fighter& f, const ge::shooterbots::BotView& s, int me, bool dead
                        f.mind.claim >= 0 && !(f.bot.circleaim && f.bot.pilot.pilot.circling_now);
   f.bot.look = false;
   f.bot.look_by = nullptr;
+  // Running with no one about, in a match: into the opening his way comes to next (openings.hpp).
+  // A campaign's player has the ledges and traps of his way to look at.
+  const bool running = pm == sb::PilotMode::walk || pm == sb::PilotMode::hop;
+  if (!dead && running && !f.items_once && f.mode == FightMode::roam && !f.unlocking &&
+      f.escort.leader < 0 && s.world.entities[static_cast<size_t>(me)].waterlevel < 2) {
+    const sh::Vec3f at = s.world.entities[static_cast<size_t>(me)].origin;
+    const sh::Vec3f eye{at.x, at.y, at.z + f.bot.senses.set.view_height};
+    sh::Vec3f spot;
+    if (opening_look(f, s, me, at, eye, t, spot)) {
+      f.bot.look = true;
+      f.bot.look_at = spot;
+      f.bot.look_by = "opening";
+      f.stats.watching++;
+      if (why) {
+        why->decide("watch");
+        why->choose("opening", "the opening his way comes to next");
+      }
+      return;
+    }
+  }
   if (!dead && (standing || holding) && f.mode == FightMode::roam && !f.unlocking &&
       f.escort.leader < 0 && s.world.entities[static_cast<size_t>(me)].waterlevel < 2) {
     const sh::Vec3f at = s.world.entities[static_cast<size_t>(me)].origin;
