@@ -1,8 +1,15 @@
 // THE GRAPPLE'S CABLE, one for every game whose players throw a hook (Quake II's capture the flag,
 // and classic remix's `cr_grapple` in the others): a server tells where a cable runs ten times a
 // second, from the hand to the hook, and it is drawn until a fifth of a second after the last
-// telling as a chain of links (client/chain.hpp), each at a new roll every frame. The player's own
-// starts at him as he is drawn, not where the server last had him.
+// telling as a chain of links (client/chain.hpp), each at a new roll every frame.
+//
+// THE PLAYER'S OWN starts at the end of the weapon he sees, whatever weapon that is
+// (FxState::gun_end): a grapple's own model needs nothing more than its barrel.
+// With no weapon in the picture it starts beside him, as he is drawn.
+//
+// A MODEL OF OUR OWN goes in by its file: the hook and the link are `q2_hook.hpp`'s kQ2HookFiles,
+// the link 32 units long along x with its origin in the middle; the held grapple's barrel is found
+// as every held weapon's is.
 //
 // A server that names whose cable it is keys it by him; one that does not (a named trail on the
 // QuakeWorld wire) has it known by its hook: a cable whose far end lies near the last one's is the
@@ -11,7 +18,7 @@
 //
 // ge:summary The grapple's cable drawn as links in every game: taken from the server, kept, placed
 // ge:keywords grapple cable hook hook-cable te_grapple_cable take_hook_cable draw_hook_cables
-// ge:keywords cr_grapple segment links chain
+// ge:keywords cr_grapple segment links chain muzzle
 // ge:skill shooter render
 // ge:test tests/shooters_edge_hook_cable_test.cpp
 #pragma once

@@ -278,6 +278,7 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   own_shots_muzzle(s.own_shots, hand.drawn && hand.lowered < 1, hand.muzzle_at);
   fx.hand_tip_drawn = s.own_shots.has_muzzle;
   fx.hand_tip = s.own_shots.muzzle;
+  s.gun_end = {s.own_shots.has_muzzle, s.own_shots.muzzle};
   barrel_wisp(s, hand.drawn && hand.lowered < 1, hand.flashing, hand.muzzle_at, t, fx);
   held_cases(s, f, hand, t, fx);
   if (heard != nullptr) hear_fx(fx, *heard, most);
@@ -312,6 +313,7 @@ ge::render::MuzzlePose carry_muzzle(OwnHandFire& h, const ThingsMuzzle& muzzle,
 
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
                    const ge::render::FrameView& view, FxState& s, FxFrame& out) {
+  if (muzzle.end_drawn) s.gun_end = {true, {muzzle.end[0], muzzle.end[1], muzzle.end[2]}};
   if (h.game != &game) {  // another game loaded: its own guns' looks
     h = {};
     h.game = &game;

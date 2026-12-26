@@ -215,7 +215,12 @@ class Q3Things final : public WorldThings {
   ba::MeshRoom room() const override { return room_; }
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
-  ThingsMuzzle own_muzzle() const override { return own_muzzle_; }
+  ThingsMuzzle own_muzzle() const override {
+    ThingsMuzzle m = own_muzzle_;
+    m.end_drawn = tip_drawn_now_;
+    m.end[0] = tip_now_.x, m.end[1] = tip_now_.y, m.end[2] = tip_now_.z;
+    return m;
+  }
   ThingsGun glass_gun() const override { return glass_gun_; }
   // Lent to another game's rules (q3_lent_scene.hpp), their dead are not ours to lay down.
   const FallenBodies* fallen() const override { return lent_ ? nullptr : &fallen_.bodies(); }

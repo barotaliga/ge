@@ -781,8 +781,28 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   own_shots_end(s.own_shots);
 }
 
+void carry_own_muzzle(FxState& s, const ge::camera::Pose& eye) {
+  const auto carried = [&](const sh::Vec3f& p) {
+    const float map[3] = {p.x, p.y, p.z};
+    double at[3];
+    ge::brush::to_engine(map, at);
+    float held[3];
+    ge::viewmodel::world_to_view(s.muzzle_eye, at, held);
+    ge::viewmodel::view_to_world(eye, held, at);
+    const double u = 1 / ge::brush::kUnitM;
+    return sh::Vec3f{float(at[0] * u), float(at[2] * u), float(at[1] * u)};
+  };
+  if (s.muzzle_eye_known) {
+    if (s.own_shots.has_muzzle) s.own_shots.muzzle = carried(s.own_shots.muzzle);
+    if (s.gun_end.drawn) s.gun_end.at = carried(s.gun_end.at);
+  }
+  s.muzzle_eye = eye;
+  s.muzzle_eye_known = true;
+}
+
 void begin_own_shots(const FxScene& l, FxState& s) {
   const double u = 1 / ge::brush::kUnitM;
+  carry_own_muzzle(s, l.pose);
   const ge::camera::Vec3 f = ge::camera::look_forward(l.pose.yaw, l.pose.pitch);
   const sh::Vec3f eye = {float(l.pose.eye.x * u), float(l.pose.eye.z * u), float(l.pose.eye.y * u)};
   const sh::Vec3f forward = {float(f.x), float(f.z), float(f.y)};
