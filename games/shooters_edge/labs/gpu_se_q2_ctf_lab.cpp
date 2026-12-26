@@ -79,14 +79,14 @@ constexpr Moment kMoments[] = {
      "two columns: red with 1 capture and its players' points, blue with none"},
 };
 
-enum Player : int { kMe, kMate, kFoe, kPlayers };
+enum Player : uint8_t { kMe, kMate, kFoe, kPlayers };
 constexpr const char* kNames[kPlayers] = {"Ana", "Bea", "Cy"};
 constexpr float kHull[3] = {16, 24, 32};  // a player's half width, his feet and head off his middle
 
 void move_to(sv::Q2Player& p, sh::Vec3f at) {
   const float c[3] = {at.x, at.y, at.z};
   for (int k = 0; k < 3; k++) {
-    p.move.origin[k] = static_cast<int32_t>(std::lround(c[k] * 8));
+    p.move.origin[k] = static_cast<int32_t>(std::ceil(c[k] * 8));
     p.move.velocity[k] = 0;
     p.move.delta_angles[k] = 0;  // he looks where the lab says, not turned as he spawned
   }
@@ -105,7 +105,7 @@ bool beside(const sv::Q2Server& s, sh::Vec3f at, double yaw, float far, sh::Vec3
   if (sv::map_trace(s, from, mins, maxs, to, sh::kSqSolid).fraction < 1) return false;
   const auto down = sv::map_trace(s, to, mins, maxs, {to.x, to.y, to.z - 80}, sh::kSqSolid);
   if (down.fraction >= 1) return false;
-  out = {to.x, to.y, to.z + (-80) * static_cast<float>(down.fraction) + 0.25f};
+  out = {to.x, to.y, to.z + (-80) * static_cast<float>(down.fraction)};
   return std::abs(out.z - at.z) < kLevel;
 }
 

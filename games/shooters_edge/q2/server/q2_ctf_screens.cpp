@@ -31,7 +31,7 @@ namespace {
 
 // The bar's slots, from 17 up. The match's text slot (28) and the warning's (30) say which side
 // has too many players; 31 is a watcher's own flag (17 in the other games).
-enum Slot : int {
+enum Slot : uint8_t {
   kRedFlag = 17,
   kRedCaptures,
   kBlueFlag,
@@ -51,7 +51,7 @@ enum Slot : int {
 constexpr const char* kPictures[kCtfPictures] = {"i_ctf1",  "i_ctf1d", "i_ctf1t", "i_ctf2",
                                                  "i_ctf2d", "i_ctf2t", "i_ctfj",  "ctfsb1",
                                                  "ctfsb2",  "sbfctf1", "sbfctf2"};
-enum Picture : int { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9 };
+enum Picture : uint8_t { kFlags = 0, kJoined = 6, kHeaders = 7, kSmallFlags = 9 };
 
 constexpr double kBlinks_s = 5;    // the scorers' flag, after a capture
 constexpr int kLooksEvery = 3;     // frames between looks for a name
@@ -178,7 +178,7 @@ void ctf_stats(const Q2Server& s, int slot, int16_t* stats) {
     // Between levels the winners' header blinks; both do when neither won.
     const CtfSide won = s.intermission_at > 0 && lit(s) ? ahead(s) : ctf_other(side);
     stats[kRedHeader + k] =
-        won == side || won == CtfSide::none ? int16_t{0} : pics[size_t(kHeaders + k)];
+        won == side || won == CtfSide::none ? int16_t{0} : pics[kHeaders + size_t(k)];
   }
   if (me.carries != CtfSide::none && lit(s))
     stats[kCarried] = pics[size_t(kFlags) + 3 * ctf_index(me.carries)];

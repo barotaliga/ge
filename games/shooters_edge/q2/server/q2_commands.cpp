@@ -741,10 +741,9 @@ bool commands_run(Q2Server& s, int slot, const std::string& line) {
     say(s, slot, at == std::string::npos ? std::string() : line.substr(at), cmd == "say_team");
   } else if (cmd == "players") {
     players(s, slot);
-  } else if (s.intermission_at > 0) {
-    // the rest wait for the next level, the unknown word's chat too
-  } else if (ctf_command(s, slot, cmd, rest)) {
-    // a side's word (q2_ctf.hpp)
+  } else if (s.intermission_at > 0 || ctf_command(s, slot, cmd, rest)) {
+    // between levels the rest wait for the next one, the unknown word's chat too; or it was a
+    // side's word (q2_ctf.hpp)
   } else if (cmd == "give") {
     if (cheats_allowed(s, slot) && !rest.empty()) give(s, slot, w, rest);
   } else if (cmd == "god") {
