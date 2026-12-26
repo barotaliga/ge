@@ -283,7 +283,10 @@ bool brink_hold(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
     return true;
   const bool flies = pm == PilotMode::run_up || pm == PilotMode::jump || pm == PilotMode::air;
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
-  if (beams_hold(f.beams, s, me, !flies, t, cmd)) {
+  const float faced = cmd.angles.y;
+  const bool held = beams_hold(f.beams, s, me, !flies, t, cmd);
+  if (cmd.angles.y != faced) f.bot.yaw = cmd.angles.y;  // turned to a leap's lane: his view follows
+  if (held) {
     // Waiting for one that swings to go by he is not stuck: the walk he waits to take stays his way
     // (boss1's plate: left for blocked, his way back off it was a leap over the slime).
     constexpr double kWaits_s = 15;  // no more than some rounds of it, s

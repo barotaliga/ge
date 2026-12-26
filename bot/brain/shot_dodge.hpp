@@ -44,4 +44,14 @@ bool near_shot(ge::shooter::Vec3f eye, ge::shooter::Vec3f target, ge::shooter::V
 bool burst_on_line(const Fighter& f, const BotView& s, int me, double t, ge::shooter::Vec3f eye,
                    ge::shooter::Vec3f target);
 
+// The keys on `cmd` off what bursts when it is shot (barrels) and has him in its blast, toward the
+// place near by that lies the least deep in all their blasts. False with none better than here.
+bool step_off_bursts(const Fighter& f, const BotView& s, int me, ge::shooter::MoveCmd& cmd);
+
+// Whether a shot from `eye` at `target` meets what bursts on its way, `near` when one of those has
+// him in its blast (power1's wall behind five barrels, shot at from among them: dead at full
+// health). From out of their blast it is shot at gladly.
+bool burst_before(const Fighter& f, const BotView& s, int me, ge::shooter::Vec3f eye,
+                  ge::shooter::Vec3f target, bool& near);
+
 }  // namespace ge::shooterbots

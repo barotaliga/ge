@@ -86,6 +86,10 @@ float ramp_rise(sh::Vec3f v, float run, float look) {
   return v.z / run * look + kRampStep;
 }
 
+// A fight's side steps while a lift or a door is waited for: this far about the place he waits at,
+// and looked this far ahead, units.
+constexpr float kWaitRoam = 72, kWaitStep = 24;
+
 // (`range_fall`) A fight stood in this long with not a shot that told is one to leave, seconds of
 // a foe in sight; one out of sight this long is a new fight.
 constexpr double kNowhere_s = 10, kNowhereGone_s = 10;
@@ -178,7 +182,14 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       if (k.ent == f.bot.target && k.visible) in_sight = true;
     // With `press` the feet go on while the aim holds where he was (a peek, a corner): people's
     // do not stop for an enemy out of sight a moment.
-    if (free_feet && (in_sight || pressing)) {
+    // WAITING FOR A LIFT OR A DOOR under fire he side-steps too, near where he waits (bunk1: stood
+    // still at a lift's top, a guard's machine gun emptied into him from two steps off).
+    const sb::Pilot& wp = f.bot.pilot.pilot;
+    const bool waiting = f.range_fall && pm == sb::PilotMode::wait && in_sight &&
+                         f.bot.target > s.sv.set.maxclients && wp.g != nullptr &&
+                         wp.k < wp.route.size() && wp.route[wp.k] >= 0 &&
+                         (s.world.entities[static_cast<size_t>(me)].flags & sh::kFlagOnGround) != 0;
+    if ((free_feet && (in_sight || pressing)) || waiting) {
       // (`goalfeet`) The route's keys under the aimed view, before the dodge has them.
       const int16_t route_f = cmd.forward, route_s = cmd.side;
       const bool routing =
@@ -186,9 +197,17 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       const sh::Vec3f me_at = s.world.entities[static_cast<size_t>(me)].origin;
       const float yaw = f.bot.yaw;
       const int was = f.dodge.dir;
-      const int dir =
-          sb::dodge_step(f.dodge, f.dodge_k, t, sb::dodge_clear(s.sv, me_at, yaw, -1, me),
-                         sb::dodge_clear(s.sv, me_at, yaw, 1, me));
+      const auto side_free = [&](int side) {
+        if (!sb::dodge_clear(s.sv, me_at, yaw, side, me)) return false;
+        if (!waiting) return true;
+        const double a = yaw * (ge::core::kPi / 180.0);
+        const float step = kWaitStep * static_cast<float>(side);
+        const sh::Vec3f post = wp.g->nodes[static_cast<size_t>(wp.route[wp.k])].origin;
+        const float dx = me_at.x + step * static_cast<float>(ge::core::libm::sin(a)) - post.x;
+        const float dy = me_at.y - step * static_cast<float>(ge::core::libm::cos(a)) - post.y;
+        return dx * dx + dy * dy < kWaitRoam * kWaitRoam;
+      };
+      const int dir = sb::dodge_step(f.dodge, f.dodge_k, t, side_free(-1), side_free(1));
       if (dir != was && was != 0 && dir != 0) f.stats.dodge_turns++;
       if (dir != 0) {
         cmd.side = sh::quantize_axis(static_cast<float>(dir) * 320 * f.dodge_k.press);
@@ -196,7 +215,7 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       }
       // The press: the forward key drawn for a stretch with the side (`press`), in a fight only.
       int32_t press = 0;
-      if (pressing && f.mode != FightMode::retreat && !f.item_first) {
+      if (pressing && f.mode != FightMode::retreat && !f.item_first && !waiting) {
         if (t >= f.press_until) {
           const Stats st = read_stats(s, me, *f.arsenal);
           const bool rl = st.weapon != 0 && st.weapon == f.arsenal->launcher &&

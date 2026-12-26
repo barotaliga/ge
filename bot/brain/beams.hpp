@@ -47,6 +47,15 @@ struct SeenBeam {
   bool swings = false;  // its end moves: timed, not stopped before (beam_swing.hpp)
 };
 
+// A place to hop over a beam from, from a stand: walked to, his view brought round, and hopped.
+struct BeamStand {
+  enum class Leg : uint8_t { none, walk, turn };
+  Leg leg = Leg::none;
+  ge::shooter::Vec3f spot, on;               // where, and the way he hops
+  float yaw = 0;                             // the view on its way round, degrees
+  double until = -1e9, looked_until = -1e9;  // given up then; and none looked for before
+};
+
 struct SeenBeams {
   std::vector<SeenBeam> beams;
   std::vector<SwingBeam> swings;                 // those of them whose end moves
@@ -58,8 +67,9 @@ struct SeenBeams {
   double leapt_at = -1e9;                        // the leap's key was pressed, still on the floor
   double paces_until = -1e9;                     // walking up to one, for a hop at that pace
   double braked_at = -1e9;                       // his keys held against his run, last
-  float leans = 0;                               // the key held in the air: on (1) or back (-1)
+  ge::shooter::Vec3f leans;                      // the key held in the air, a unit vector or part
   ge::shooter::Vec3f back, leap;                 // the way back and the leap's keys
+  BeamStand stand;
 };
 
 // Whether the line `from`..`to` runs through the box `lo`..`hi`.

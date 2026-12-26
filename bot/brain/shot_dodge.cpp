@@ -6,7 +6,9 @@
 // ge:test tests/shooterbots_shot_dodge_test.cpp
 #include "bot/brain/shot_dodge.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "bot/brain/dodge.hpp"
 #include "bot/brain/fighter_parts.hpp"
@@ -40,7 +42,13 @@ constexpr double kOnward_s =
 constexpr double kAway_s = 0.4;   // his own is this long in getting clear of him, s
 constexpr float kOwn = 64;        // first seen this near his eye, it is one he threw himself, units
 constexpr float kAcross = 0.38f;  // an axis is pressed with this much of the way along it
-constexpr float kNoWay = 0.05f;   // barrels all round him pull this little to one side: no way out
+constexpr float kBurstStep = 64;  // off barrels he looks for a place this far from him, units
+constexpr float kBurstRim = 48;   // he keeps so much further off than a blast reaches: his
+                                  // footwork carried him back in as it went off (power1)
+constexpr float kBurstEdge = 16;  // and holds his shot till so far past it, units
+constexpr float kBurstLess = 8;   // that lies so much less deep in their blasts, units
+constexpr int kBurstWays = 8;     // of so many ways
+constexpr float kBurstFar = 320;  // past its blast's reach, one before what he shoots at counts yet
 constexpr double kFaced_s = 1;    // a monster out of sight for less than this still fights him, s
 constexpr double kLeft_s = 0.15;  // so long after a step out of a barrel's blast he is leaving it
 constexpr float kBurstBeside = 48;  // a shot passing this near a barrel may meet it, units
@@ -191,9 +199,11 @@ bool leave_lying(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
 }
 
 // What in the world bursts when it is shot with him inside its blast, in plain line of him:
-// `visit(middle, room, far)` for each, its middle, its blast's reach and how far off he is.
+// `visit(middle, room, far)` for each, its middle, its blast's reach and how far off he is. Those
+// up to `more` past their blast's reach too.
 template <class Visit>
-void bursts_round(const Fighter& f, const BotView& s, sh::Vec3f self, const Visit& visit) {
+void bursts_round(const Fighter& f, const BotView& s, sh::Vec3f self, const Visit& visit,
+                  float more = 0) {
   for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
     const ge::shooter::WorldEntity& w = s.world.entities[static_cast<size_t>(e)];
     if (w.free || w.modelindex <= 0 || static_cast<size_t>(w.modelindex) >= s.models.size())
@@ -203,7 +213,7 @@ void bursts_round(const Fighter& f, const BotView& s, sh::Vec3f self, const Visi
     const sh::Vec3f middle = w.origin + (w.mins + w.maxs) * 0.5f;
     const sh::Vec3f off = self - middle;
     const float far = std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z);
-    if (far < room && far >= 1 && clear_line(s, self, middle)) visit(middle, room, far);
+    if (far < room + more && far >= 1 && clear_line(s, self, middle)) visit(middle, room, far);
   }
 }
 
@@ -216,21 +226,9 @@ bool leave_burst(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cm
   bool faced = false;
   for (const Contact& k : f.bot.senses.contacts)
     faced |= k.ent == f.bot.target && (k.visible || t - k.seen.at < kFaced_s);
-  if (!faced) return false;
-  const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
-  sh::Vec3f away;
-  bursts_round(f, s, self, [&](sh::Vec3f middle, float room, float far) {
-    away = away + (self - middle) * ((room - far) / (room * far));
-  });
-  if (flat(away) < kNoWay) return false;
-  const double out = ge::core::libm::atan2(away.y, away.x) * kDeg;
-  for (const double turn : {0.0, 45.0, -45.0, 90.0, -90.0}) {
-    if (!dodge_clear(s.sv, self, static_cast<float>(out + turn + 90), 1, me)) continue;
-    run_along(cmd, out + turn);
-    f.burst_left = t;
-    return true;
-  }
-  return false;
+  if (!faced || !step_off_bursts(f, s, me, cmd)) return false;
+  f.burst_left = t;
+  return true;
 }
 
 }  // namespace
@@ -255,15 +253,63 @@ bool near_shot(sh::Vec3f eye, sh::Vec3f target, sh::Vec3f at, float within) {
   return off.x * off.x + off.y * off.y + off.z * off.z < within * within;
 }
 
+bool step_off_bursts(const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
+  if (f.arsenal->burst_room == nullptr) return false;
+  struct Burst {
+    sh::Vec3f at;
+    float room;
+  };
+  std::vector<Burst> round;
+  const sh::Vec3f self = s.world.entities[static_cast<size_t>(me)].origin;
+  bursts_round(
+      f, s, self,
+      [&](sh::Vec3f middle, float room, float) { round.push_back({middle, room + kBurstRim}); },
+      kBurstStep);
+  // What all of them would do to him at `spot`, in units deep in their blasts.
+  const auto deep = [&](sh::Vec3f spot) {
+    float sum = 0;
+    for (const Burst& b : round) sum += std::max(0.0f, b.room - sh::length(spot - b.at));
+    return sum;
+  };
+  float least = deep(self) - kBurstLess;
+  double best = 0;
+  bool found = false;
+  for (int k = 0; k < kBurstWays; k++) {
+    const double out = k * (360.0 / kBurstWays);
+    const sh::ViewAxes ax = sh::angle_vectors({0, static_cast<float>(out), 0});
+    const float there = deep(self + ax.forward * kBurstStep);
+    if (there >= least || !dodge_clear(s.sv, self, static_cast<float>(out + 90), 1, me)) continue;
+    least = there;
+    best = out;
+    found = true;
+  }
+  if (found) run_along(cmd, best);
+  return found;
+}
+
+bool burst_before(const Fighter& f, const BotView& s, int me, sh::Vec3f eye, sh::Vec3f target,
+                  bool& near) {
+  near = false;
+  if (f.arsenal->burst_room == nullptr) return false;
+  bool met = false;
+  bursts_round(
+      f, s, s.world.entities[static_cast<size_t>(me)].origin,
+      [&](sh::Vec3f middle, float room, float far) {
+        if (!near_shot(eye, target, middle, kBurstBeside)) return;
+        met = true;
+        near = near || far < room + kBurstEdge;
+      },
+      kBurstFar);
+  return met;
+}
+
 bool burst_on_line(const Fighter& f, const BotView& s, int me, double t, sh::Vec3f eye,
                    sh::Vec3f target) {
-  if (t - f.burst_left > kLeft_s || f.arsenal->burst_room == nullptr) return false;
-  bool met = false;
-  bursts_round(f, s, s.world.entities[static_cast<size_t>(me)].origin,
-               [&](sh::Vec3f middle, float, float) {
-                 met = met || near_shot(eye, target, middle, kBurstBeside);
-               });
-  return met;
+  if (!f.range_fall) return false;
+  bool near = false;
+  if (!burst_before(f, s, me, eye, target, near) || !near) return false;
+  sh::MoveCmd out;
+  return t - f.burst_left <= kLeft_s || step_off_bursts(f, s, me, out);
 }
 
 bool shot_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {

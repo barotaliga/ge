@@ -1,0 +1,5 @@
+# jail1: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -856 -648 -44  # opens the door at -728 68 -8, and the lasers come on
+button -728 125 -37    # turns the lasers off
+button -2624 -640 404  # opens the way down at -2144 148 176
+exit -2144 424 -48     # to jail2
