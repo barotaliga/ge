@@ -15,7 +15,6 @@ using namespace detail::q2_fight;
 namespace {
 
 constexpr int kHand = int(SqWeapon::grapple);
-constexpr int kGunChannel = 1;
 constexpr double kStaysUp_s = 1e6;  // it flies until it meets something
 constexpr double kSoftLanding_s = 0.2;
 constexpr sh::Vec3f kCableFrom{16, 16, -8};  // ahead, to the gun's side, and up from his eyes
