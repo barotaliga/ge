@@ -118,22 +118,6 @@ std::string both_names(const Page& pen, const std::string& who, float room) {
   return names[0] + std::string(kVs) + names[1];
 }
 
-// The game's menu backdrop covering the window, its shape kept.
-void backdrop(Page& pen, float wide, float high, bool in_level) {
-  const ui::Rect all{0, 0, wide, high};
-  if (in_level) {
-    pen.fill(all, {0, 0, 0, 0.75f});
-    return;
-  }
-  pen.fill(all, {0, 0, 0, 1});
-  const float by = std::max(wide / kFieldWide, high / ge::gen3::kFieldHigh);
-  const float w = kFieldWide * by, h = ge::gen3::kFieldHigh * by;
-  pen.picture("menu_select", {(wide - w) / 2, (high - h) / 2, w, h});
-  pen.picture("BLACKGRAD", {0, 0, wide, 70});
-  pen.picture("BLACKGRAD", {0, high - 70, wide, -70});
-  pen.fill(all, {0, 0, 0, 0.35f});
-}
-
 // BACK and PLAY in the window's lower corners with the keys between them, or over them where the
 // window is narrow. Returns where that begins.
 float foot_line(Laid& to, bool plays, bool pressed, const std::vector<std::string>& keys) {
@@ -542,7 +526,7 @@ RtcwDemosLook rtcw_look_demos(DemosPage& page, const MenuFonts& fonts, const Own
   out.scale = std::min(w / kLeastWide, h / kLeastHigh);
   Page pen(fonts, out.pieces);
   Laid to{pen, out, w / out.scale, h / out.scale};
-  backdrop(pen, to.wide, to.high, frame.in_level);
+  whole_backdrop(pen, to.wide, to.high, frame.in_level);
   if (page.board_up()) {
     whole_scores(to, page);
     return out;

@@ -198,8 +198,10 @@ void run(lab::Lab& l) {
     return;
   }
   shooters_edge::labs::rtcw_lab_files(l.arg("content"), true, match, error);
-  const auto find = [&files](std::string_view path, std::vector<uint8_t>& store) {
-    return ge::classic::content::find_file(files, path, store);
+  const auto find = [&files, &match](std::string_view path, std::vector<uint8_t>& store) {
+    const auto bytes = ge::classic::content::find_file(files, path, store);
+    // The pictures of the maps servers play are multiplayer's.
+    return bytes.empty() ? ge::classic::content::find_file(match, path, store) : bytes;
   };
   const auto art = menu::load_rtcw_look(find);
   if (art == nullptr) {

@@ -139,19 +139,23 @@ void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLo
 
 void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLookFrame& frame) {
   const auto& look = *static_cast<const RtcwLookArt*>(art);
-  RtcwServersLook laid = rtcw_look_servers(page, look.fonts, frame);
-  const gn::ScreenField field = field_of(frame);
+  const float scale = rtcw_sheet_scale(frame);
+  gn::ScreenField sheet;  // the field's own shape, so that nothing on it is moved or clipped
+  sheet.wide = gn::kFieldWide * scale, sheet.high = gn::kFieldHigh * scale;
   look.book.seconds = frame.t;
-  gn::draw_menu_pieces(list, look.book, look.fonts, laid.pieces, field);
-  const gn::NamedPicture* shot =
-      laid.map.empty() ? nullptr : gn::named_picture(look.book, kMapPictures + laid.map);
-  if (shot == nullptr) shot = gn::named_picture(look.book, kMapPictures + kNoMapPicture);
-  if (shot != nullptr)
-    gn::draw_named_picture(list, look.book, *shot, field.place(laid.map_at), 0, 0, 1, 1,
-                           {1, 1, 1, 1});
-  for (ui::Rect& r : laid.rows) r = field.place(r);
-  for (ge::browser::LookButton& b : laid.buttons) b.box = field.place(b.box);
-  page.take_layout(std::move(laid.rows), std::move(laid.buttons));
+  rtcw_look_servers(
+      list, page, look.fonts, frame,
+      [&](const gn::MenuPiece& p) {
+        gn::draw_menu_pieces(list, look.book, look.fonts, {&p, 1}, sheet);
+      },
+      [&](const std::string& map, const ui::Rect& box) {
+        const gn::NamedPicture* shot =
+            map.empty() ? nullptr : gn::named_picture(look.book, kMapPictures + map);
+        if (shot == nullptr) shot = gn::named_picture(look.book, kMapPictures + kNoMapPicture);
+        if (shot == nullptr) return false;
+        gn::draw_named_picture(list, look.book, *shot, box, 0, 0, 1, 1, {1, 1, 1, 1});
+        return true;
+      });
 }
 
 void demos(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
