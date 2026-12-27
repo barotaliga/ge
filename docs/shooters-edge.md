@@ -1704,7 +1704,8 @@ through the clean room. A piece that needs GPL code is built in a GPL directory 
 
 **One licence per session.** A session that reads GPL source writes code only in directories of
 that same licence: Quake's GPL-2.0-or-later source for GPL-2.0-or-later code, never MPL code and
-never a GPL-3.0 module; Doom 3's GPL-3.0 source for Doom 3's own module and nowhere else. The read
+never a GPL-3.0 module; Doom 3's GPL-3.0 source for Doom 3's own module and nowhere else. Only this
+tree's own GPL-2.0-or-later code, never an original's, may also be read for a GPL-3.0 module. The read
 is recorded (`node tools/lift.mjs read`, and the read hook on its own), `make precheck` refuses
 code changed elsewhere, and `make gpl-audit` holds every MPL file against the listed GPL sources
 (`lift` skill). So a classic game's port reads its source freely inside the shooter's code, and
