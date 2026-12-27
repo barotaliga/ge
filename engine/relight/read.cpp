@@ -1,6 +1,7 @@
 // The field read back at a point: the shader's sums on the CPU, and a lamp as the field has it.
 //
-// ge:summary Defines field_light, lamp_fall, field_lamp: the field's light at a point of a face, as the shader sums it
+// ge:summary Defines field_light, lamp_fall, field_lamp:
+// ge:summary the field's light at a point of a face, as the shader sums it
 // ge:keywords relight field_light cpu-twin read bilinear
 // ge:skill render testing
 // ge:test tests/relight_field_test.cpp

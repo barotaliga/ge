@@ -10,8 +10,8 @@
 // only when a door before it comes, goes or moves. A door keeps its number for as long as it
 // stands where it is, whatever order the frame's doors are handed over in.
 //
-// ge:summary The doors each way from a lamp, a byte each on its square of ways, kept while they rest
-// ge:keywords relight door shadow direction-map cell stage_door_ways RelightDoorWays per-pixel-cost
+// ge:summary The doors each way from a lamp, a byte each on its square, kept while they rest
+// ge:keywords relight door shadow direction-map cell stage_door_ways per-pixel-cost
 // ge:skill render
 // ge:test tests/render_relight_door_ways_test.cpp
 #pragma once
