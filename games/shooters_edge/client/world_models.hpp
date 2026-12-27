@@ -389,8 +389,8 @@ struct ModelKind {
   // of the figure's frames (`frames` counts those); empty: a model with the frames of its own.
   std::vector<ge::classic::HeldPose> held_at;
   // Drawn for Quake's players (a `model` naming its folder): the frame of its own drawn
-  // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
-  // same frame.
+  // for each frame of the game's figure, by the frames' names (classic/figure_frames.hpp); empty:
+  // the same frame.
   std::vector<int> frame_map;
   // The skin-only model its picture is in: a weapon of a figure's folder, a model a figure of
   // our own stands in for (ModelLoad::own_figure: one picture for them all), or an item of our own

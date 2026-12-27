@@ -33,7 +33,8 @@ jobs:
         # -Wstringop-overflow and -Warray-bounds misfire on inlined library code under -Werror.
         os: ${{ fromJSON(inputs.linux && '["ubuntu-24.04","macos-latest","windows-2025"]' || '["macos-latest","windows-2025"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # The whole tree on three or four cores: over an hour where the cache has little of it.
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
