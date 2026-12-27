@@ -43,6 +43,7 @@
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hub_board.hpp"
 #include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
@@ -200,7 +201,8 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
                            .open_demo = open_recording,
-                           .drawn = &kDrawn};
+                           .drawn = &kDrawn,
+                           .hub_board = &kRtcwHubBoard};
 
 }  // namespace
 

@@ -18,7 +18,9 @@
 
 #include "gen3/lines.hpp"
 #include "gen3/oob.hpp"
+#include "gen3/vm_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/net/gen3_file_words.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
@@ -308,6 +310,8 @@ bool console_line(void* game, const std::string& line) {
       load_save(g, words[1]);
     return true;
   }
+  if (gen3_file_line(g.files, words, g.said) || g3::vm_line(words, "qagame", nullptr, g.said))
+    return true;
   if (!g.serve.running) return false;
   g.serve.serve_console(line);
   const bool taken = g.serve.asked.empty() || g.serve.asked.back() != line;

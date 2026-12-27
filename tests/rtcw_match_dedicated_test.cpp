@@ -183,6 +183,50 @@ TEST(a_match_is_kept_at_a_number_of_players) {
   CHECK(m.type("bot_minplayers 1"));
   m.run(3);
   CHECK(m.kind.seated(m.game) == 1);
+  // The other spelling; and with no bots allowed they are gone from the next map on.
+  CHECK(m.type("bot_miniplayers 3"));
+  m.run(3);
+  CHECK(m.kind.seated(m.game) == 3);
+  CHECK(m.type("bot_enable 0"));
+  m.run(1);
+  CHECK(m.kind.seated(m.game) == 3);
+  CHECK(m.type("map mp_yard"));
+  m.run(2);
+  CHECK(m.kind.seated(m.game) == 0);
+  CHECK(m.type("addbot Fritz"));
+  CHECK_MSG(m.told("Bots are not allowed here"), m.said);
+  CHECK(m.kind.seated(m.game) == 0);
+}
+
+TEST(bots_think_as_often_as_told) {
+  const fs::path root = write_maps("ge_rtcw_match_think");
+  gs::ServerConfig c = on(root);
+  c.rules["bot_minplayers"] = "2";
+  c.rules["bot_thinktime"] = "200";  // a cheat
+  c.cheats = 1;
+  Match m(c);
+  if (m.game == nullptr) return;
+  m.run(3);
+  CHECK(m.serve().bots && m.serve().bots->think_ms == 200);
+  CHECK(m.serve().bots->held.size() == 2);
+  const int32_t thought = m.serve().bots->last_ms;
+  m.run(0.1);
+  const int32_t since = m.serve().rules.game.level_time - m.serve().bots->last_ms;
+  CHECK(since < 200 && (since > 0 || m.serve().bots->last_ms > thought));
+  // Their commands go on in between.
+  CHECK(m.serve().bots->held[0].command.server_time == m.serve().rules.game.level_time);
+}
+
+TEST(the_files_are_asked_for_on_the_console) {
+  const fs::path root = write_maps("ge_rtcw_match_files");
+  Match m(on(root));
+  if (m.game == nullptr) return;
+  CHECK(m.type("path"));
+  CHECK_MSG(m.told("main"), m.said);
+  CHECK(m.type("fdir *mp_yard*"));
+  CHECK_MSG(m.told("mp_yard.bsp"), m.said);
+  CHECK(m.type("vminfo"));
+  CHECK_MSG(m.told("qagame"), m.said);
 }
 
 TEST(the_match_s_log_is_added_to_a_file) {
@@ -302,6 +346,13 @@ TEST(the_server_is_a_match_or_the_campaign_by_its_map) {
   gn::Status st;
   game.fill_status(made, st);
   CHECK(st.map == "mp_hall" && st.mode == "objective" && st.max_players == 8);
+  // Its players with their sides, and the sides' scores, as a hub draws its scoreboard from them.
+  CHECK(st.teams.size() == 2 && st.teams[0].name == "axis" && st.teams[1].name == "allies");
+  CHECK(st.players.size() == 1);
+  if (st.players.size() == 1) {
+    CHECK(st.players[0].name == "Fritz" && st.players[0].flags == gn::kPlayerBot);
+    CHECK_MSG(st.players[0].team == "axis" || st.players[0].team == "allies", st.players[0].team);
+  }
   game.destroy(made);
 }
 

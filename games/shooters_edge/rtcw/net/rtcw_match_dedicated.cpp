@@ -8,15 +8,21 @@
 #include "shooters_edge/classic/match_log.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "gen3/bot_server.hpp"
 #include "gen3/lines.hpp"
 #include "gen3/match_log.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
+#include "gen3/vm_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/net/gen3_file_words.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
@@ -29,6 +35,7 @@
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -44,6 +51,7 @@ namespace {
 
 constexpr const char* kFirstMatchMap = "mp_beach";
 constexpr int64_t kPassUs = 5000;
+constexpr int32_t kBotThinkMs = 50;
 
 using Words = std::vector<std::string>;
 
@@ -73,17 +81,23 @@ struct Game {
 Game& of(void* g) { return *static_cast<Game*>(g); }
 const Game& of(const void* g) { return *static_cast<const Game*>(g); }
 
+// What this game's bots have of the shared settings: they never chat, read no character's files,
+// and neither blast jump nor throw a hook; they think each frame of the server.
+g3::BotServerDefaults bots_have() {
+  return {.think_ms = kBotThinkMs,
+          .rocket_jumps = false,
+          .without = {"bot_nochat", "bot_fastchat", "bot_rocketjump", "bot_grapple",
+                      "bot_reloadcharacters"}};
+}
+
+// The bots' settings as they stand, handed to the roster and to the bots.
+void set_bots(Game& g) {
+  g.roster.set = g3::bot_server_settings(g.cvars, bots_have());
+  if (g.serve.bots) g.serve.bots->think_ms = g.roster.set.think_ms;
+}
+
 void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
-  v.bind({.name = "bot_minplayers",
-          .fallback = "0",
-          .flags = con::kServer | con::kServerInfo,
-          .help = "How many players the match is kept at, with bots where people are missing.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = kRtcwMaxClients,
-          .values = "0: no bots but those added by name (the default); a number of players",
-          .related = "addbot g_spSkill"},
-         &roster.least);
+  g3::add_bot_server_settings(v, bots_have());
   v.bind({.name = "g_spSkill",
           .fallback = "2",
           .flags = con::kServer,
@@ -176,6 +190,9 @@ int32_t type_on(Game& g, const RtcwServeLevel& level) {
   return type_for(g, level.name, std::atoi(flags.c_str()));
 }
 
+// The settings that are cheats follow the map's word on them.
+void allow_cheats(Game& g, bool on) { g.cvars.set("sv_cheats", on ? "1" : "0", con::Source::code); }
+
 bool start_map(Game& g, const std::string& name, bool cheats) {
   std::string why;
   if (rtcw_campaign_map(g.files, name)) {
@@ -190,6 +207,7 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   }
   const int32_t type = type_on(g, *fresh);
   g.cvars.set("g_gametype", std::to_string(type), con::Source::code);
+  allow_cheats(g, cheats);
   sv::rtcw_match_settings_start(g.cvars, g.serve.settings_told);
   sv::RtcwRulesSettings& set = g.serve.rules.set;
   set.cheats = cheats;
@@ -214,6 +232,7 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   g.owner.desk.map = g.level->name;
   g.said.push_back(ok ? "Playing " + g.level->name + "."
                       : g.level->name + " cannot be played: " + g.serve.fault + ".");
+  set_bots(g);
   if (ok) rtcw_roster_level(g.roster, g.serve, g.level->name, g.said);
   return ok;
 }
@@ -264,7 +283,9 @@ bool run_own(Game& g, const std::string& line) {
   else if (is("addbot"))
     rtcw_roster_add(g.roster, g.serve, words, g.said);
   else
-    return g3::server_line(g.serve.host.end, g.owner.desk, words, g.said) ||
+    return gen3_file_line(g.files, words, g.said) ||
+           g3::vm_line(words, "qagame", nullptr, g.said) ||
+           g3::server_line(g.serve.host.end, g.owner.desk, words, g.said) ||
            g3::setting_line(g.cvars, words, g.said);
   return true;
 }
@@ -297,6 +318,7 @@ void pass(Game& g, int64_t now_us) {
   g.serve.serve_frame(now_us);
   look_after(g);
   keep_log(g);
+  set_bots(g);
   rtcw_roster_frame(g.roster, g.serve, g.said);
   rtcw_owner_after(
       g.owner, g.serve, now_us, g.serve.host.socket == &g.idle,
@@ -318,6 +340,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
   g.open = true;
   g.serve.host.end.game_folder = g.told.mod;
   g.serve.host.end.make_room = [&g](int slot) { return rtcw_serve_bot_leaves(g.serve, slot); };
+  allow_cheats(g, g.config.rules.cheats);
   set_rules(g, g.told);
   if (!start_map(g, g.first_map, g.config.rules.cheats)) {
     error = g.said.empty() ? "The map cannot be played." : g.said.back();
@@ -485,13 +508,34 @@ void fill_status(const void* game, ge::net::Status& st) {
   st.mode = type_name(g.serve.rules.set.game_type);
   st.max_players = g.config.host.server.max_clients;
   st.locked = sv::rtcw_match_asks_password(g.serve.rules.set);
-  for (size_t n = 0; n < g.serve.rules.seats.size() && g.serve.running; ++n) {
-    if (!g.serve.rules_has(int(n))) continue;
-    ge::net::StatusPlayer p;
-    p.name = g.serve.rules.seats[n].name;
-    p.score = g.serve.rules_score(int(n));
-    p.ping_ms = uint16_t(std::clamp(g.serve.rules.seats[n].ping, 0, 999));
-    st.players.push_back(std::move(p));
+  if (!g.serve.running) return;
+  const sv::RtcwGameRules& r = g.serve.rules;
+  constexpr size_t kTextSideScores = 6;
+  constexpr int32_t kMinuteMs = 60000;
+  constexpr std::string_view kSides[] = {"axis", "allies"};
+  for (size_t side = 0; side < std::size(kSides); ++side) {
+    ge::net::StatusTeam& t = st.teams.emplace_back();
+    t.name = kSides[side];
+    t.score = std::atoi(r.texts[kTextSideScores + side].c_str());
+  }
+  // As its scoreboard has them: best first, the watchers last.
+  for (const int slot : sv::rtcw_match_ranks(r)) {
+    if (!g.serve.rules_has(slot)) continue;
+    const auto n = size_t(slot);
+    const sv::RtcwSeat& seat = r.seats[n];
+    const sv::RtcwMatchPlayer& f = r.match.players[n];
+    ge::net::StatusPlayer& p = st.players.emplace_back();
+    p.name = seat.name;
+    // One who watches another carries that player's numbers; his own are kept apart.
+    p.score = f.watching != sv::RtcwWatching::kNone ? f.kept[size_t(sv::kRtcwKeptScore)]
+                                                    : g.serve.rules_score(slot);
+    p.ping_ms = uint16_t(std::clamp(seat.ping, 0, 999));
+    p.minutes = uint16_t(std::clamp((r.game.level_time - f.entered_at) / kMinuteMs, 0, 9999));
+    if (seat.team == sv::kRtcwTeamAxis || seat.team == sv::kRtcwTeamAllies)
+      p.team = kSides[size_t(seat.team - sv::kRtcwTeamAxis)];
+    if (seat.team == sv::kRtcwTeamSpectator) p.flags |= ge::net::kPlayerSpectator;
+    const bool says_bot = !g3::info_get(seat.info, gc::protocol::kInfoBotKey).empty();
+    if (says_bot || (g.serve.bots && g.serve.bots->all[n].in)) p.flags |= ge::net::kPlayerBot;
   }
 }
 

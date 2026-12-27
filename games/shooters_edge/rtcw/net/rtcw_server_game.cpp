@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "gen3/server_names.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/rules_settings.hpp"
@@ -150,13 +151,10 @@ gs::ServerGame made() {
   }();
   s.rules = rules.data();
   s.rule_count = int(rules.size());
-  // A setting and a command of ours the game's own configs spell another way.
-  static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
-  s.names = kNames;
-  s.name_count = int(std::size(kNames));
-  static constexpr gs::CommandName kCommands[] = {{"cvar_restart", "resetall"}};
-  s.command_names = kCommands;
-  s.command_name_count = int(std::size(kCommands));
+  s.names = ge::gen3::kServerSettingNames;
+  s.name_count = int(std::size(ge::gen3::kServerSettingNames));
+  s.command_names = ge::gen3::kServerCommandNames;
+  s.command_name_count = int(std::size(ge::gen3::kServerCommandNames));
   s.create = create;
   s.destroy = destroy;
   s.frame_seconds = Hand<&gs::ServerGame::frame_seconds>::on;
