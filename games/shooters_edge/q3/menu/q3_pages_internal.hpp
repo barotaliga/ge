@@ -42,6 +42,8 @@ constexpr Choice kCrosshairs[] = {{"NONE", "0"}, {"A", "1"}, {"B", "2"}, {"C", "
                                   {"D", "4"},    {"E", "5"}, {"F", "6"}, {"G", "7"},
                                   {"H", "8"},    {"I", "9"}, {"J", "10"}};
 // How long a spent shell lies, in milliseconds: gone at once, or the game's two and a half seconds.
+// The mouse pointer: the menu names the numbers (menu/pointers.hpp).
+constexpr Choice kPointers[] = {{"ORIGINAL", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 constexpr Choice kFilters[] = {{"BILINEAR", "GL_LINEAR_MIPMAP_NEAREST"},
                                {"TRILINEAR", "GL_LINEAR_MIPMAP_LINEAR"}};
 constexpr Choice kRates[] = {{"<= 28.8K", "2500"},

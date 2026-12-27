@@ -417,14 +417,15 @@ bool held(const Entry& e, const Host& host) {
   return c != nullptr && c->lock != nullptr && c->lock->fixed;
 }
 
-// The mouse pointer's row: the system's arrow, then the game's pointers by their names, in the
-// order of the row's values 0, 1, 2 ...; dimmed when the game offers none.
+// The mouse pointer's row: the one the game was made with, then the game's pointers by their names,
+// in the order of the row's values 0, 1, 2 ...; dimmed when the game offers none.
 void pointer_row(ge::ui::Item& it, const Host& host) {
-  const size_t offered = host.pointers != nullptr ? host.pointers->size() : 0;
+  const size_t offered = host.pointers != nullptr ? host.pointers->offered.size() : 0;
   if (offered == 0) it.disabled = true;
   if (it.choices.empty()) return;
   it.choices.resize(1);
-  for (size_t i = 0; i < offered; i++) it.choices.push_back((*host.pointers)[i].name);
+  if (host.pointers != nullptr && host.pointers->drawn) it.choices[0] = "ORIGINAL";
+  for (size_t i = 0; i < offered; i++) it.choices.push_back(host.pointers->offered[i].name);
   double x = 0;
   const int value =
       ge::console::parse_number(host_value(host, "m_pointer"), x) ? static_cast<int>(x) : 0;

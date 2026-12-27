@@ -196,6 +196,12 @@ rules (`docs/porting/demos.md` § Action replays and autotrack).
   and words of a finished recording pause, skip, slow and hop. S skips the replay on, R shows the last
   moment again, a pause holds a replay and a jump ends it. In a live match B or the bar's button goes
   back to live, and so does a jump to the newest moment or catching up at more than the match's pace.
+- **Joining in the middle, and falling behind** (the shooters' `demo_replays.hpp`, `kLostLiveS`). A
+  viewer who joins is sent the level from its start, so what he missed is there to go back to; the
+  picture goes to what is on now at once, and nothing from before he came replays by itself. A
+  picture that fell 6 s behind (a page in the background) goes to live the same way.
+- **Whom a live match of every player is seen through**: the hottest player, as autotrack picks him,
+  until the watcher picks one; and again when that one leaves.
 
 | | A live match (`live_step`) | A recording (`recording_step`) |
 | --- | --- | --- |
