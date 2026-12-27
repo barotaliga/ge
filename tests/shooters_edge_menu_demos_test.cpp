@@ -40,6 +40,11 @@ bool read_line(const std::string& path, gr::RecordingFacts& out, std::string& wh
   }
   out.teamplay = out.mode == "2on2";
   while (in >> word) {
+    if (word[0] == '@') {  // when it was played, and whose eyes it has
+      out.start_s = std::stoll(word.substr(1));
+      in >> out.recorder;
+      continue;
+    }
     gr::RecordedPlayer p;
     if (out.teamplay) {
       p.team = word;
@@ -249,14 +254,14 @@ TEST(demos_are_watched_from_a_highlight_or_through_a_players_eyes) {
   w.open();
   w.letter('h');  // nobody reads the recordings: nothing opens
   CHECK(!w.page().in_panel());
-  sm::DemosStory story;
+  ge::shooter::MatchStory story;
   w.page().set_stories(
-      [&story](const std::string&, bool) -> const sm::DemosStory& { return story; });
+      [&story](const std::string&, bool) -> const ge::shooter::MatchStory& { return story; });
   w.letter('h');
   CHECK(w.page().in_panel() && w.page().panel_rows().empty() && !w.page().panel_note().empty());
   w.key(&MenuInput::accept);  // still being read
   CHECK(w.menu.take_demo().empty());
-  story.state = sm::DemosStory::State::ready;
+  story.state = ge::shooter::MatchStory::State::ready;
   story.moments = {{65, 58, 0, 1, "ada", "takes the lead"}, {132, 122, 4, 1, "eli", "quad"}};
   story.players = {{0, "ada", "red", 21}, {4, "eli", "blue", 9}};
   CHECK(w.page().panel_rows().size() == 2 && w.page().panel_rows()[0].at == "1:05");
@@ -265,6 +270,21 @@ TEST(demos_are_watched_from_a_highlight_or_through_a_players_eyes) {
   CHECK(w.menu.take_demo().ends_with("new.dem"));
   sm::DemosStart from = w.menu.take_demo_start();
   CHECK(from.at_s == 122 && from.slot == 4);
+
+  w.open();
+  w.letter('h');
+  CHECK(w.page().timeline() == nullptr);  // no score is known
+  story.length_s = 200;
+  story.sides = {{"red", {{0, 0}, {60, 1}, {150, 21}}}, {"blue", {{0, 0}, {80, 9}}}};
+  w.page().panel_rows();
+  ge::ui::DrawList list;
+  w.page().draw_match(list, {100, 50, 400, 80}, 1);
+  MenuInput click;
+  click.click = true;
+  click.pointer_x = 300;
+  click.pointer_y = 60;
+  w.press(click);  // half way through the match
+  CHECK(!w.menu.take_demo().empty() && w.menu.take_demo_start().at_s == 100);
 
   w.open();
   w.letter('h');
@@ -318,6 +338,49 @@ TEST(demos_keep_favourites_tags_and_where_one_was_stopped) {
   w.open();
   w.letter('b');
   CHECK(!w.menu.take_demo().empty() && w.menu.take_demo_start().at_s == 0);
+}
+
+TEST(demos_of_one_match_or_series_belong_together) {
+  World w;
+  w.put("game/one.dem", "halls 1on1 ada 12 gus 10 @1200000000");
+  w.put("game/two-a.dem", "tower 1on1 ada 8 gus 15 @1200000900 ada");
+  w.put("game/two-g.dem", "tower 1on1 ada 8 gus 15 @1200000930 gus");
+  w.put("game/three.dem", "yard 1on1 ada 20 gus 1 @1200001800");
+  gr::MyMatches mine;
+  mine.set_names(std::vector<std::string>{"Ada"});
+  w.page().set_mine(&mine);
+  w.library.run_now();
+  w.open();
+  w.letter('f');
+  w.type("gus 2008");
+  w.key(&MenuInput::accept);
+  CHECK_MSG(w.page().count() == 3, w.rows());  // the match recorded twice is one row
+  CHECK(w.page().series_goes_on(0) && w.page().series_goes_on(1) && !w.page().series_goes_on(2));
+  w.key(&MenuInput::down);
+  CHECK_MSG(w.page().about().find("you lost  series of 3  recorded 2 times") != std::string::npos,
+            w.page().about());
+  w.letter('g');
+  CHECK(w.page().in_panel() && w.page().panel_rows().size() == 5);
+  CHECK_MSG(w.page().panel_title() == "ada 2-1 gus", w.page().panel_title());
+  CHECK(w.page().panel_selected() == 1);  // the match it was opened on
+  CHECK(w.page().panel_rows()[1].words == "tower  15-8" && w.page().panel_rows()[1].who == "gus");
+  CHECK(w.page().panel_rows()[4].words == "gus's view" ||
+        w.page().panel_rows()[3].words == "gus's view");
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::accept);
+  CHECK(w.menu.take_demo().ends_with("three.dem"));
+
+  w.open();  // his own, by map and by opponent
+  w.letter('m');
+  const auto& rows = w.page().panel_rows();
+  CHECK(!rows.empty() && rows[0].at == "6" && rows[0].who == "4-2");
+  w.key(&MenuInput::right);
+  CHECK_MSG(w.page().panel_rows()[1].words == "gus" && w.page().panel_rows()[1].who == "2-1",
+            w.page().panel_rows()[1].words + " " + w.page().panel_rows()[1].who);
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::accept);
+  CHECK(!w.page().in_panel() && w.page().count() == 3);
+  CHECK_MSG(w.page().search() == "is:mine \"gus\" 1on1", w.page().search());
 }
 
 TEST(demos_columns_are_moved_hidden_and_remembered) {

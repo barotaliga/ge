@@ -2335,11 +2335,17 @@ order (`menu_demo_sort`). C, or a press on the heads, arranges the columns besid
 and RIGHT move one, ENTER hides or shows it; `menu_demo_columns`, `menu/demos_columns.cpp`).
 H lists the selected one's highlights beside the list (what the play bar marks, runs of kills with a
 power carried, the lead changing hands; `client/demo_story.hpp` reads them beside the menu), LEFT
-and RIGHT one player's, and ENTER watches from there; P lists its players, and ENTER watches the
+and RIGHT one player's, and ENTER watches from there; over them stands the match's timeline
+(`genres/shooter/match_timeline.hpp`: each side's score as a line, the powers held as bars, the highlights as
+ticks), where a press watches from that moment. P lists its players, and ENTER watches the
 match through the eyes of one. L makes it a favourite, T types its tags and a note (`#final a
 note`), and how far it was watched is kept: ENTER goes on where it was stopped, B plays it from the
 start (`menu/demos_marks.cpp` over docs/replays.md's marks, in `recordings.marks` in the preferences
-folder; the search's `tag:`, `note:` and `is:favourite`, `is:new`, `is:started`, `is:watched`). A
+folder; the search's `tag:`, `note:` and `is:favourite`, `is:new`, `is:started`, `is:watched`). M sums the player's own matches, won and lost by map or, with LEFT and RIGHT, by opponent, and ENTER
+lists them (`is:mine`, `is:won`, `is:lost`); he goes by `name` and the names in `demo_my_names`. A
+match recorded several times is one row, its fullest recording, and the matches of a series stand
+joined at the list's edge; G lists the series' maps with who won each, then the match's other
+recordings (`menu/demos_mine.cpp` over docs/replays.md's groups). A
 picture of the map stands behind the scores: the packs' own (Quake III Arena's `levelshots`), else
 one the game's program draws once from the map's intermission view, beside the window at the lowest
 priority (`-mapstill <map> <file>`), and keeps in `map-pictures/` in the player's data folder

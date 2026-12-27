@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "shooter/match_timeline.hpp"
+
 namespace shooters_edge::menu {
 
 namespace {
@@ -115,6 +117,21 @@ void picks_panel(const LetterSheet& s, const ui::Rect& box, DemosPage& page,
   const std::vector<DemosPanelRow>& rows = page.panel_rows();
   if (const std::string note = page.panel_note(); !note.empty())
     s.put(cut_text(k.plain(note), n), x, y, LetterInk::faded);
+  if (const ge::shooter::MatchStory* m = page.timeline(); m != nullptr && end - y > 14 * k.pitch) {
+    float at = x;
+    for (size_t i = 0; i < m->sides.size(); i++) {  // whose line is whose
+      const std::string words =
+          k.plain(m->sides[i].name) + " " + std::to_string(m->sides[i].scores.back().score);
+      if (at + s.wide(words.size() + 2) > x + s.wide(n)) break;
+      s.list.rect({at, y, k.w, k.h}, ge::shooter::side_color(*m, i));
+      s.put(words, at + 1.5f * k.w, y, LetterInk::value);
+      at += s.wide(words.size() + 3);
+    }
+    y += k.pitch * 1.5f;
+    const float tall = std::floor(std::min(9 * k.pitch, (end - y) * 0.35f));
+    page.draw_match(s.list, {x, y, s.wide(n), tall}, std::max(1.0f, std::floor(k.h / 8)));
+    y += tall + k.pitch;
+  }
   const int fits = std::max(1, static_cast<int>((end - y) / k.pitch));
   const int first = page.panel_row(fits);
   for (int i = first; i < static_cast<int>(rows.size()) && i < first + fits; i++, y += k.pitch) {
@@ -273,6 +290,9 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
     const DemoLine d = page.line(r);
     const bool on = r == picked;
     const ui::Rect box = s.row(s.left, y, room.w, on);
+    if (page.series_goes_on(r))  // joined to the next: one series
+      list.rect({s.left - k.w * 0.75f, y + k.h / 2, std::max(1.0f, k.w / 8), k.pitch},
+                ui::hex(0xffffff, 0.45f));
     if (!panel_up) cells.push_back(box);
     const LetterInk ink = on                       ? LetterInk::lit
                           : d.refused || d.watched ? LetterInk::faded

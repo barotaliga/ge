@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooter/match_timeline.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/score_modern.hpp"
@@ -103,13 +104,32 @@ void picks_panel(const Kit& k, const ui::Rect& box, float tall, DemosPage& page,
   if (const std::string note = page.panel_note(); !note.empty())
     k.dl.text(k.small, k.word, box.x + pad, box.y + tall * 1.5f,
               fit(k.small, note, k.word, box.w - 2 * pad), k.style.text_dim);
-  const int fits = std::max(1, static_cast<int>((box.h - tall - pad) / tall));
+  float top = box.y + tall;
+  if (const ge::shooter::MatchStory* m = page.timeline(); m != nullptr && box.h > 9 * tall) {
+    float at = box.x + pad;
+    const float base = top + k.word;
+    for (size_t i = 0; i < m->sides.size(); i++) {  // whose line is whose
+      const std::string words =
+          m->sides[i].name + " " + std::to_string(m->sides[i].scores.back().score);
+      const float wide = k.word + 6 * s + k.small.advance(words, k.word);
+      if (at + wide > box.right() - pad) break;
+      k.dl.rect({at, base - k.word * 0.75f, k.word * 0.75f, k.word * 0.75f},
+                ge::shooter::side_color(*m, i), 2 * s);
+      k.dl.text(k.small, k.word, at + k.word + 2 * s, base, words, k.style.text);
+      at += wide + 14 * s;
+    }
+    const float high = std::min(5 * tall, box.h * 0.3f);
+    page.draw_match(k.dl, {box.x + pad, base + 8 * s, box.w - 2 * pad, high},
+                    std::max(1.0f, 1.2f * s));
+    top = base + 8 * s + high + 10 * s;
+  }
+  const int fits = std::max(1, static_cast<int>((box.bottom() - top - pad) / tall));
   const int first = page.panel_row(fits);
   const float at_w = k.small.advance("00:00", k.word);
   for (int i = first; i < static_cast<int>(rows.size()) && i < first + fits; i++) {
     const DemosPanelRow& r = rows[static_cast<size_t>(i)];
-    const ui::Rect cell{box.x + 6 * s, box.y + tall * static_cast<float>(i - first + 1),
-                        box.w - 12 * s, tall - 4 * s};
+    const ui::Rect cell{box.x + 6 * s, top + tall * static_cast<float>(i - first), box.w - 12 * s,
+                        tall - 4 * s};
     const bool on = i == page.panel_selected();
     cells.push_back(cell);
     if (on) k.dl.rect(cell, k.style.accent, k.style.radius * s);
@@ -288,6 +308,8 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
     const bool on = r == selected();
     if (!in_columns() && !in_panel()) cells.push_back(cell);
     chip(cell, on);
+    if (series_goes_on(r))  // joined to the next: one series
+      list.rect({margin - 7 * s, cell.y + cell.h / 2, 2 * s, row_h}, style.accent);
     const ui::Color c = on                       ? style.text_focus
                         : d.refused || d.watched ? style.text_dim
                                                  : style.text;
