@@ -90,9 +90,9 @@ void columns_panel(RecordingsPage& page, ui::PagePen& pen, const Rect& box,
   std::vector<PageRow> rows;
   rows.reserve(all.size());
   for (const RecordingsPage::ColumnRow& c : all)
-    rows.push_back({.cells = {head_of(c.column), !c.shown    ? "HIDDEN"
-                                                 : c.no_room ? "NO ROOM"
-                                                             : ""},
+    rows.push_back({.cells = {pen.told(head_of(c.column)), !c.shown    ? "HIDDEN"
+                                                           : c.no_room ? "NO ROOM"
+                                                                       : ""},
                     .faded = !c.shown});
   boxes.rows = pen.table({box.x, box.y + 1.2f * line, box.w, box.h - 1.2f * line},
                          {{.id = "head", .head = "", .rests = true}, {.id = "is", .head = ""}},
@@ -104,9 +104,7 @@ void list_view(RecordingsPage& page, ListPage& p, RecordingsPage::Boxes& boxes) 
   p.title = "DEMOS";
   p.standing = standing(page);
   p.typed = page.tagging() ? page.tag_words() : page.words();
-  p.hint = page.tagging()  ? "#tags and a note"
-           : page.typing() ? "a map, a player, a team, a score or a date"
-                           : "F to find a demo";
+  p.hint = page.tagging() ? "#tags and a note" : "player, map, team, score or date";
   p.typing = page.typing();
   p.buttons = {{"FOLDERS", page.on_folders()}, {page.place(), false}};
   int at = 0;
@@ -151,6 +149,9 @@ RecordingsPage::Boxes given_back(const ui::PageBoxes& drew, RecordingsPage::Boxe
                                  bool arranging) {
   boxes.search = drew.search;
   if (!arranging) boxes.rows = drew.rows;
+  for (const ui::PageBoxes::Head& h : drew.heads)
+    for (const RecordingsPage::ColumnRow& c : read_columns(h.id))
+      if (c.shown) boxes.heads.emplace_back(c.column, h.at);
   if (drew.buttons.size() == 2) {
     boxes.folders = drew.buttons[0];
     boxes.place = drew.buttons[1];

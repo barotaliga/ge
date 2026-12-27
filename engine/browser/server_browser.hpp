@@ -112,6 +112,9 @@ struct BrowserGame {
   // typed text in place of the page's; a longer name ("SHIFT+ENTER") is only told, and the game
   // sets the key's field in `BrowserInput` itself.
   std::vector<std::pair<Press, std::string>> keys;
+  // In the look at one server UP and DOWN pick a player, for a board that lists them down, and LEFT
+  // and RIGHT the server. False: the other way round.
+  bool players_by_rows{false};
   net::Transport* list_net{nullptr};
   net::Transport* rendezvous_net{nullptr};
   net::Transport* forwarder_net{nullptr};
@@ -139,7 +142,7 @@ struct BrowserInput {
   int saved{-1};         // the saved filter pressed (the key 1 is 0), -1 none
   int filter{-1};        // the game's filter pressed, -1 none
   bool find{false};      // to the search line
-  bool panel{false};     // TAB: the filters
+  bool panel{false};     // V, or a game's TAB: the filters
   bool preview{false};   // SPACE: the server's match
   bool columns{false};   // C: the columns' own list
   bool friended{false};  // the player picked in the preview: a friend, or no longer
@@ -151,10 +154,9 @@ struct BrowserInput {
   bool remove{false};  // DELETE: the typed words go
   // The text typed this frame, a space with it. On the search line it is the words; elsewhere the
   // page reads its own letters off it, so a game hands over either these or the fields above for a
-  // letter, never both: / or F find, W watch, A wait, B favourite, S save, R refresh, O the sort
-  // turned, E M P empty, mode and ping (P in the preview: friend), J quick join, X routes, C the
-  // columns, 1 to 9
-  // the saved filters.
+  // letter, never both: / or F find, T watch, Q wait, L favourite, K save, V the filters, R
+  // refresh, O the sort turned, E M P empty, mode and ping, N in the preview friend, J quick join,
+  // X routes, C the columns, 1 to 9 the saved filters.
   std::string typed;
   int wheel{0};  // rows down
   ui::Vec2 pointer;
@@ -350,6 +352,8 @@ class ServerBrowser {
   // Whether W can watch any server here, and X look for ways through others.
   bool can_watch() const;
   bool knows_routes() const;
+  bool can_wait() const;  // for a place on the picked server: it is full
+  bool searched() const;  // words narrow the list
 
   struct State;
 

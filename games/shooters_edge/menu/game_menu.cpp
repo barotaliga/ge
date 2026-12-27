@@ -419,6 +419,17 @@ void GameMenu::show_servers() {
   if (!servers_.open() && con_ != nullptr) con_->print("join a game: " + servers_.note());
 }
 
+// A full server waited for (Q on JOIN A GAME) is asked on with the page closed, and joined once a
+// place on it is free.
+void GameMenu::wait_for_place() {
+  if (!in_servers_ && (servers_.waiting() || servers_.quick_joining())) servers_.frame(dt_);
+  const std::optional<ge::net::Address> open = servers_.take_opened();
+  if (!open || con_ == nullptr) return;
+  const std::string address = ge::net::to_string(*open);
+  con_->print("A place is free on " + address + ": joining it.");
+  con_->append("connect " + address + "\n");
+}
+
 void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
   servers_.frame(dt_);
   if (in.up || in.down || in.left || in.right) cue(ui::MenuCue::move);
@@ -431,7 +442,7 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
       else
         refresh_main(host);
       return;
-    case ge::browser::BrowserResult::join:  // the page has said `connect` on the console
+    case ge::browser::BrowserResult::join:  // the console has the command: a join, or a watch
       if (servers_.hide_on_join()) hide();  // sb_autohide
       return;
     case ge::browser::BrowserResult::door:

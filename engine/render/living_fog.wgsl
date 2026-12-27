@@ -108,9 +108,7 @@ fn lamp_share(l: RelightLamp, near2: f32, p: vec3f, d: vec3f, size: f32) -> f32 
   }
   let w = to / sqrt(max(d2, 1e-6));
   var fall = near * near / (d2 + max(near2, size * size));
-  if (l.kind == kRelightSpot) {
-    fall *= smooth01((-dot(w, l.dir) - l.cone1) / (l.cone0 - l.cone1));
-  }
+  fall *= relight_cone(l, w);
   // Within its near limit there is no one direction to it.
   let c = dot(d, w) * d2 / (d2 + max(near2, size * size));
   return 0.25 * fall * lobe(c);

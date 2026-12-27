@@ -425,14 +425,16 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   - `list`. F, `/`, or UP from the first row (where the look draws a search line: a `Press::find`
     box) goes to the search line. There the text typed is the words, narrowing at once; ENTER or
     DOWN goes back to the list, DELETE empties it, and ESC empties it before it leaves the page.
-  - `preview`, on SPACE: the picked server's match. UP and DOWN go on to the next server, LEFT and
-    RIGHT along its players (`preview_order`, `preview_player`), P makes the one picked a friend.
-  - `filters`, on TAB: `filter_rows()` with `filter_selected()`, LEFT and RIGHT to change.
+  - `preview`, on SPACE, and SPACE back: the picked server's match. UP and DOWN go on to the next
+    server, LEFT and RIGHT along its players (`preview_order`, `preview_player`); with
+    `BrowserGame::players_by_rows` UP and DOWN take the players and LEFT and RIGHT the servers. N
+    makes the player picked a friend.
+  - `filters`, on V or TAB: `filter_rows()` with `filter_selected()`, LEFT and RIGHT to change.
   - `columns`, on C: every column; UP and DOWN choose, LEFT and RIGHT move, ENTER hides or shows,
     each change kept in `sb_columns` at once. The last one shown stays.
 
   A game gives the page the text typed (`BrowserInput::typed`) and the named keys; off the search
-  line the page reads its letters itself: W watches, A waits, B keeps a favourite, S saves the typed
+  line the page reads its letters itself: T spectates, Q waits, L keeps a favourite, K keeps the typed
   words under a free number (or frees the number that has them), R refreshes, O turns the sort, E, M
   and P filter, J joins the best server, X turns the routes on and off, C opens the columns,
   1 to 9 turn the saved searches on and off. `BrowserGame::keys` names a game's own key for any of

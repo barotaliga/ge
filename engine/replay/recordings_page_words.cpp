@@ -13,8 +13,8 @@ namespace ge::replay {
 namespace {
 constexpr std::string_view kGap = "   ";
 // They act in a narrow window too, untold.
-constexpr std::string_view kLeftOut[] = {"M MY MATCHES", "O ORDER", "C COLUMNS",
-                                         "V VIDEO",      "X SHARE", "E SHOW THE VIDEO"};
+constexpr std::string_view kLeftOut[] = {"M MINE",  "O ORDER",      "C COLUMNS",   "V VIDEO",
+                                         "X SHARE", "V STOP VIDEO", "E SHOW VIDEO"};
 
 void add(std::string& line, std::string_view part) {
   if (part.empty()) return;
@@ -25,11 +25,14 @@ void add(std::string& line, std::string_view part) {
 
 std::string RecordingsPage::foot() const {
   const State& st = *st_;
+  const RecordingFacts* f = st.picked();
+  const RecordingFilm film = f != nullptr ? st.film_of(*f) : RecordingFilm{};
+  if (film.state == RecordingFilm::State::waiting || film.state == RecordingFilm::State::making)
+    return film.words;
   if (st.setup.films.line)
-    if (std::string film = st.setup.films.line(); !film.empty()) return film;
+    if (std::string line = st.setup.films.line(); !line.empty()) return line;
   if (st.view == RecordingsView::columns) return {};
   if (st.view == RecordingsView::folders) return st.net_foot(nullptr);
-  const RecordingFacts* f = st.picked();
   if (std::string net = st.net_foot(f); !net.empty()) return net;
   if (f == nullptr) return {};
   if (f->read == ReadState::refused) return f->why;
@@ -69,6 +72,7 @@ std::string RecordingsPage::foot() const {
     for (const std::string& t : m->tags) add(out, "#" + t);
     add(out, m->note);
   }
+  if (film.state == RecordingFilm::State::made) add(out, film.words);
   add(out, plain(f->server));
   if (const int site = st.site_of(*f); site >= 0)
     add(out, "at " + st.setup.net->sites()[static_cast<size_t>(site)].shown);
@@ -82,39 +86,40 @@ std::vector<std::string> RecordingsPage::keys(bool few) const {
   const bool film = st.setup.films.make != nullptr;
   std::string_view back = "ESC BACK";
   if (st.view == RecordingsView::board) {
-    all = {"ENTER PLAY", "UP/DOWN SCROLL"};
+    all = {"ENTER PLAY"};
+    if (st.scrolls) all.emplace_back("UP/DOWN SCROLL");
+    back = "SPACE BACK";
   } else if (st.view == RecordingsView::folders) {
     const bool site = st.folder_at > st.folders.size() ||
                       (st.folder_at < st.folders.size() && st.folders[st.folder_at].site);
     if (typing()) {
-      all = {"ENTER ADD IT"};
-      back = "ESC LEAVE IT";
+      all = {"ENTER ADD"};
+      back = "ESC CANCEL";
     } else {
-      all = {site ? "ENTER TYPE AN ADDRESS" : "ENTER CHOOSE A FOLDER",
-             "DELETE TAKES IT OFF THE LIST"};
+      all = {site ? "ENTER ADDRESS" : "ENTER CHOOSE", "DELETE REMOVE"};
     }
   } else if (st.view == RecordingsView::columns) {
-    all = {"LEFT/RIGHT MOVE", "ENTER SHOW OR HIDE"};
-    back = "ESC DONE";
+    all = {"LEFT/RIGHT MOVE", "ENTER HIDE"};
+    back = "C DONE";
   } else if (tagging()) {
-    all = {"ENTER KEEP", "#WORD IS A TAG, THE REST A NOTE"};
-    back = "ESC LEAVE IT";
+    all = {"ENTER KEEP"};
+    back = "ESC CANCEL";
   } else if (typing()) {
-    all = {"ENTER TO THE LIST", "A MAP, PLAYER, TEAM, SCORE OR DATE"};
-    if (!st.words.empty()) back = "ESC CLEARS";
+    all = {"ENTER LIST"};
+    if (!st.words.empty()) back = "ESC CLEAR";
   } else if (st.side != RecordingsSide::scores) {
     switch (st.side) {
       case RecordingsSide::moments:
-        all = {"ENTER WATCH FROM THERE", "LEFT/RIGHT WHOSE"};
+        all = {"ENTER WATCH", "LEFT/RIGHT WHOSE"};
         break;
       case RecordingsSide::players:
-        all = {"ENTER WATCH THROUGH THEM"};
+        all = {"ENTER WATCH"};
         break;
       case RecordingsSide::record:
-        all = {"ENTER LIST THEM", "LEFT/RIGHT MAPS OR OPPONENTS"};
+        all = {"ENTER LIST", st.side_opponents ? "LEFT/RIGHT MAPS" : "LEFT/RIGHT OPPONENTS"};
         break;
       case RecordingsSide::share:
-        all = {"ENTER MAKE IT"};
+        all = {"ENTER MAKE"};
         break;
       default:
         all = {"ENTER PLAY"};
@@ -124,26 +129,28 @@ std::vector<std::string> RecordingsPage::keys(bool few) const {
   } else {
     const bool goes_on = f != nullptr && st.goes_on_at(*f) > 0;
     if (f != nullptr)
-      all.emplace_back(goes_on             ? "ENTER GO ON"
-                       : st.on_the_net(*f) ? "ENTER FETCH AND PLAY"
-                                           : "ENTER PLAY");
-    if (goes_on) all.emplace_back("B FROM THE START");
+      all.emplace_back(goes_on ? "ENTER GO ON" : st.on_the_net(*f) ? "ENTER FETCH" : "ENTER PLAY");
+    if (goes_on) all.emplace_back("B FROM START");
     if (f != nullptr) all.emplace_back("SPACE SCORES");
-    all.emplace_back("F FIND");
+    all.emplace_back("F SEARCH");
     all.emplace_back("TAB FOLDERS");
     if (f != nullptr) {
       if (st.has_side(RecordingsSide::moments)) all.insert(all.end(), {"H MOMENTS", "P PLAYERS"});
       if (st.marks() != nullptr) all.insert(all.end(), {"L FAVOURITE", "T TAGS"});
       all.emplace_back("G TOGETHER");
     }
-    if (st.has_side(RecordingsSide::record)) all.emplace_back("M MY MATCHES");
+    if (st.has_side(RecordingsSide::record)) all.emplace_back("M MINE");
     all.insert(all.end(), {"O ORDER", "C COLUMNS"});
     if (f != nullptr) {
-      if (film) all.emplace_back("V VIDEO");
+      const RecordingFilm::State s = st.film_of(*f).state;
+      if (film)
+        all.emplace_back(s == RecordingFilm::State::waiting || s == RecordingFilm::State::making
+                             ? "V STOP VIDEO"
+                             : "V VIDEO");
       all.emplace_back("X SHARE");
     }
-    if (st.setup.reveal && st.setup.films.file && !st.setup.films.file().empty())
-      all.emplace_back("E SHOW THE VIDEO");
+    if (f != nullptr && st.setup.reveal && !st.film_of(*f).file.empty())
+      all.emplace_back("E SHOW VIDEO");
   }
   if (few)
     std::erase_if(all, [](const std::string& k) {

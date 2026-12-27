@@ -47,7 +47,7 @@ PageBoxes draw_look_page(DrawList& out, const PageLetters& letters, const LookPa
   DrawList unseen;
   unseen.begin(out.width(), out.height());
   PagePen probe(unseen, letters, f);
-  const float keys_top = draw_page_keys(probe, in, page.keys, page.news) - line * 0.2f;
+  const float keys_top = draw_page_keys(probe, in, page.keys).y - line * 0.2f;
   const float foot = keys_top - (page.foot.empty() ? 0 : line);
   out.rect({f.x, foot - line * 0.4f, f.w, f.bottom() - foot + line * 0.4f}, kBand);
 
@@ -62,7 +62,8 @@ PageBoxes draw_look_page(DrawList& out, const PageLetters& letters, const LookPa
     pen.words({in.x, y}, in.w, page.standing, LetterRole::lit);
   }
   if (!page.foot.empty()) pen.words({in.x, foot}, in.w, page.foot, LetterRole::value);
-  draw_page_keys(pen, in, page.keys, page.news);
+  const Rect news = draw_page_keys(pen, in, page.keys);
+  pen.words({news.x, news.y}, news.w, page.news, LetterRole::lit);
 
   PageBoxes boxes;
   const Rect board{in.x, f.y + band + line * 0.5f, in.w,

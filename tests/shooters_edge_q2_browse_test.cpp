@@ -58,6 +58,7 @@ TEST(a_status_reply_reads_its_info_and_its_players) {
   CHECK(info.locked);
   CHECK_MSG(info.players == 2, std::to_string(info.players));
   CHECK(info.roster.size() == 2);
+  CHECK(!info.roster[0].bot && !info.roster[1].bot);
   if (info.roster.size() == 2) {
     CHECK(info.roster[0].name == "Some Player" && info.roster[0].frags == 12 &&
           info.roster[0].ping_ms == 48);

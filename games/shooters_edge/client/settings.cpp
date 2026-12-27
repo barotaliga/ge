@@ -238,7 +238,7 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
          .kind = ge::console::CvarKind::text,
          .values = "\"\" or 0: play (the default); 1: watch; TEXT: watch a server that "
                    "asks its spectators for that password",
-         .related = "connect password"},
+         .related = "observe connect password"},
         &info.spectator);
     con.cvars().bind({.name = "msg",
                       .fallback = "1",

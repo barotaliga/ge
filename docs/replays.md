@@ -893,6 +893,10 @@ is any game's.
   whole, now and then during a long scan and at its end. Damaged, or from another reader version, it
   is no index and everything is read again. A folder that does not open now keeps its recordings in
   the index, unlisted.
+- **Another game's files.** Games may share an ending or a folder. The reader answers false with
+  `ReadState::elsewhere`, and the file is known, not opened again, and in no list, search or count.
+  In a folder that has shown one, a file not read yet is listed only once it is known to be this
+  game's.
 - **The search** (`library_search.hpp`) takes a player's words: each must be found, a part is enough,
   capitals and accents do not matter; `map:`, `player:`, `team:`, `date:`, `score:` and others look in
   one place, `-` leaves out. A date is read in the ways people write it, whole or in part, the day

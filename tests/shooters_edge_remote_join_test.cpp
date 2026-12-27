@@ -558,6 +558,42 @@ TEST(connect_reads_the_windows_files_as_they_are_when_the_join_needs_them) {
   cn::remote_disconnect(r);
 }
 
+TEST(observe_joins_to_watch_and_leaves_the_players_own_setting) {
+  ge::console::Console con;
+  std::string spectator;
+  con.cvars().bind(
+      {.name = "spectator", .fallback = "", .help = "", .kind = ge::console::CvarKind::text},
+      &spectator);
+  cn::Remote r;
+  cn::add_remote_commands(con, r);
+  std::vector<std::string> alone;
+  con.set_unknown([&](const ge::console::Args& a) {
+    alone.push_back(a.raw);
+    return true;
+  });
+  const auto run = [&](const std::string& line) {
+    con.execute(line, ge::console::Source::local);
+    return shooters_edge::net::q1_join(r).end.cfg.spectator;
+  };
+  CHECK(!run("connect 127.0.0.1:27599"));
+  CHECK(run("observe 127.0.0.1:27599"));
+  CHECK(r.asked == std::string("observe 127.0.0.1:27599"));
+  CHECK(spectator.empty());
+  CHECK(run("reconnect"));                // comes back to watch
+  CHECK(!run("spectator 0; reconnect"));  // to play, as asked since
+  CHECK(run("observe 127.0.0.1:27599"));
+  CHECK(!run("spectator 0; reconnect"));
+  CHECK(run("observe 127.0.0.1:27599"));
+  CHECK(!run("connect 127.0.0.1:27599"));
+  // A password for the spectators, kept in the setting, is still sent.
+  CHECK(run("spectator hush; observe 127.0.0.1:27599"));
+  CHECK(shooters_edge::net::q1_join(r).end.cfg.spectator_password == std::string("hush"));
+  // Alone it is the server's own word.
+  run("observe");
+  CHECK(alone == std::vector<std::string>{"observe"});
+  cn::remote_disconnect(r);
+}
+
 TEST(a_map_the_window_lacks_is_fetched_before_it_asks_to_spawn) {
   // The server's map is not in the window's files: the window fetches it after the lists and
   // before `prespawn`, so the map's checksum it sends is the server's and it is let in.

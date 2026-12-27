@@ -200,6 +200,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // letters typed (menu_typing.hpp), which then move nothing.
   bool wants_text() const {
     if (in_demos_) return open_ && !theirs_ && demos_.wants_text();
+    if (in_servers_) return open_ && !theirs_ && servers_.wants_text();
     return open_ && !theirs_ && !on_own_page() && waiting_.empty() && main_.wants_text();
   }
 
@@ -308,6 +309,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void update_gallery(const ge::ui::MenuInput& in, Host& host);
   void show_servers();
   void update_page(const ge::ui::MenuInput& real, bool escape, Host& host, double dt);
+  void wait_for_place();
   void update_servers(const ge::ui::MenuInput& in, Host& host);
   void show_demos();
   void update_demos(const ge::ui::MenuInput& in, Host& host);
