@@ -108,6 +108,10 @@ std::vector<uint8_t> faces_with_holes(const Scene& s) {
 void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, const Scene& scene,
                 const wgpu::BindGroupLayout& frame, uint32_t looks) {
   d.scene = &scene;
+  d.narrow = device.limits.maxSampledTexturesPerShaderStage < kWideTextures;
+  d.layout_reads = !d.narrow                                              ? ~0u
+                   : (looks & (kLooksModern | kLooksRays | kLooksLiving)) ? kNarrowModern
+                                                                          : kNarrowClassic;
   if (!d.trace.group) r::create_trace_scene(device, d.trace, r::build_trace({}, {}));
   // The indices by kind, so a mode draws the ranges it wants, each kind's faces in the map's
   // order; a face is a chunk of the cull (bsp_cull.hpp), and a solid curved patch one chunk a
@@ -409,7 +413,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
 
   using r::Slot;
   const auto both = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
-  d.layout = make_bsp_layout(device, "bsp");
+  d.layout = make_bsp_layout(device, "bsp", d.layout_reads);
   d.face_ids_blank = r::make_texture(device, "bsp.ids.blank", 1, 1, 1, kFaceIdFormat,
                                      wgpu::TextureUsage::TextureBinding);
   if (soft_scene(
