@@ -94,6 +94,7 @@
 #include "shooters_edge/client/join_shown.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
 #include "shooters_edge/net/join_config.hpp"
+#include "shooters_edge/net/join_game.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -219,6 +220,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // Joined by `observe`: the value `spectator` had then. `reconnect` comes back to watch while it
   // still has it; a `spectator` set since (by hand or by the server) decides instead.
   std::optional<std::string> observed;
+  JoinGame join_game;     // which game that server plays, asked beside the join (join_game.hpp)
   std::string ask_again;  // `asked`, to run next frame in the game just opened (remote_leave_game)
   std::string why;        // why it dropped
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (remote_rulesets.hpp)

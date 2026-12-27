@@ -22,6 +22,7 @@
 // ge:summary Return to Castle Wolfenstein's menu look: the engine's pages in the packs' pictures
 // ge:keywords rtcw menu own-look rtcw_look rtcw_look_page root strip window rows main-menu
 // ge:keywords rtcw_look_servers rtcw_look_demos demo-browser server-browser ingame-menu blackgrad
+// ge:keywords rtcw_look_server server-preview
 // ge:keywords gold-line flame-logo
 // ge:keywords fontimage pointer enhanced-letters load_enhanced
 // ge:skill ui gen3
@@ -75,6 +76,11 @@ using RtcwMapPicture = std::function<bool(const std::string& map, const ge::ui::
 void rtcw_look_servers(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
                        const OwnLookFrame& frame, const RtcwPut& put,
                        const RtcwMapPicture& picture);
+
+// The look at one server of that list over the whole window (`draw_server_preview`), its words in
+// the sheet's letters; the board on it is the game's own (hub/rtcw_hub_board.cpp).
+void rtcw_look_server(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
+                      const OwnLookFrame& frame, const RtcwPut& put);
 
 // DEMOS laid out over the whole window, not the field: what is drawn in order, the shown rows' (the
 // columns' while they are arranged) and the buttons' boxes, `scale` pixels to a unit from the

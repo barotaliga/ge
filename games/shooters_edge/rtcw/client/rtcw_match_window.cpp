@@ -101,7 +101,7 @@ void RtcwMatchWindow::read(const g3::ScriptOpen& open) {
 void RtcwMatchWindow::close() {
   pages.close();
   films_ = {};
-  joined_ = called_ = false;
+  joined_ = called_ = played_ = false;
   told.clear();
 }
 
@@ -119,12 +119,14 @@ void RtcwMatchWindow::follow(const RtcwDemoView& view, int32_t now_ms) {
   }
   const int32_t side = me.persistant[kKeptSide];
   side_ = (me.move_flags & gc::kRtcwFlagFollow) != 0 ? 0 : side;
+  played_ = played_ || (side_ != 0 && side_ != hud::kRtcwWatchers);
   pages.tell(view.match.texts, view.match.page_chat);
   const bool over = me.move_type == gc::kRtcwMoveIntermission;
   const bool begins = view.match.texts && view.match.texts->counts_to != 0;
   const bool wanted =
       !over && ((me.move_flags & gc::kRtcwFlagLimbo) != 0 || side == hud::kRtcwWatchers || begins);
   if (std::exchange(called_, wanted) == wanted || !pops_up) return;
+  if (wanted && view.watches && !played_) return;  // his key still opens it
   if (wanted)
     open_sides();
   else if (pages.sides_up())

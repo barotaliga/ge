@@ -532,6 +532,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   BspLiving& l = *d.living;
   l.light = std::move(light);
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
+  l.fires = lamp_fires(l.light->world.scene.lights, d.scene->lights);
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
   mark_lamp_models(*d.scene, places);
@@ -598,6 +599,23 @@ void living_options(Options& o) {
   o.ao = 0;
 }
 
+// The shadows a fire throws stir with its flame; r_flicker off, it stands still as its light does.
+static void sway_fires(BspDraw& d, const Options& o, double t_s) {
+  BspLiving& l = *d.living;
+  l.sway.clear();
+  if (o.flicker) {
+    FireLook look;
+    look.bonfires = o.bonfires;
+    look.pace = o.fire_pace;
+    for (size_t i = 0; i < l.fires.size(); ++i) {
+      if (l.fires[i] < 0) continue;
+      l.sway.resize(l.fires.size());
+      fire_sway(d.scene->lights[size_t(l.fires[i])], t_s, look, l.sway[i].data());
+    }
+  }
+  r::set_relight_sway(l.relight, l.sway);
+}
+
 void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   if (!living_now(d, o)) return;
   GE_ZONE("bsp.living");
@@ -629,6 +647,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.relight.settings.pairs_a_figure = uint32_t(std::max(o.living_shades, 0));
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
+  sway_fires(d, o, view.time_s);
   l.figures.clear();
   std::copy_n(&view.eye[0], 3, l.eye);
   seat_movers(d, view);

@@ -56,6 +56,7 @@ struct RtcwOwnHalf {
   int32_t lives = -1;         // a match's count of his lives in the last snapshot
   sh::Vec3f view_was;         // the hands' angles after the last step
   bool view_known = false;
+  bool watches = false;                            // joined to watch
   std::vector<client::RtcwSwitch> heard;           // changes of weapon to be heard this frame
   std::shared_ptr<client::RtcwDemoView> view_own;  // the drawn view with the player's own part
   std::shared_ptr<ge::brush::BrushTracer> tracer;  // the level the window loaded

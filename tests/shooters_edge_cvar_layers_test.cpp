@@ -286,8 +286,8 @@ TEST(every_setting_a_player_chooses_is_saved) {
 TEST(q2_crosshair_is_its_own_and_the_first_games_comes_back) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
-  v.set("crosshair", "5", con::Source::local);  // Quake's: a ring
-  CHECK(w.hud.crosshair.mark == 5 && !w.hud.crosshair.pictures);
+  v.set("crosshair", "0", con::Source::local);  // Quake's: none
+  CHECK(w.hud.crosshair.mark == 0 && !w.hud.crosshair.pictures);
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
@@ -309,8 +309,8 @@ TEST(q2_crosshair_is_its_own_and_the_first_games_comes_back) {
   v.set("vid_flip_on_switch", "1", con::Source::local);        // its spelling of the same setting
   CHECK(w.minimize);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.crosshair = &w.hud.crosshair});
-  CHECK(v.find("crosshair")->layer != "game:q2" && v.find("crosshair")->value == "5");
-  CHECK(w.hud.crosshair.mark == 5 && !w.hud.crosshair.pictures);
+  CHECK(v.find("crosshair")->layer != "game:q2" && v.find("crosshair")->value == "0");
+  CHECK(w.hud.crosshair.mark == 0 && !w.hud.crosshair.pictures);
   CHECK(v.find("vid_gamma") == nullptr);
   CHECK(v.find("scr_centertime")->value == "2");
   CHECK(v.find("vid_flip_on_switch") == nullptr);
@@ -493,7 +493,7 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
-  v.set("crosshair", "5", con::Source::local);  // Quake's ring
+  v.set("crosshair", "0", con::Source::local);  // Quake's: none
   cl::switch_game_cvars(w.console, w.game, *q2,
                         {.crosshair = &w.hud.crosshair,
                          .controls = &w.controls,
@@ -505,7 +505,7 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   const auto outside = [](std::string_view l) { return !cl::is_game_layer(l); };
   const std::string series = w.console.save_text({.binds = true, .layers = outside});
   const std::string own = w.console.save_text({.binds = false, .layers = cl::is_game_layer});
-  CHECK_MSG(series.find("\ncrosshair \"5\"") != std::string::npos, series);
+  CHECK_MSG(series.find("\ncrosshair \"0\"") != std::string::npos, series);
   CHECK_MSG(series.find("\ngamma \"0.8\"") != std::string::npos, series);
   CHECK(series.find("vid_gamma") == std::string::npos);
   // Not set by the player: left out (a save writes only changed settings), so neither Quake's
@@ -515,7 +515,7 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   CHECK(own.find("gamma") == std::string::npos && own.find("\nbind ") == std::string::npos);
   CHECK(own.find("scr_centertime") == std::string::npos);
 
-  // Read back with Quake II loaded: the series' ring is Quake's, Quake II keeps 3.
+  // Read back with Quake II loaded: the series' 0 is Quake's, Quake II keeps 3.
   Window again(pr::kGameProfiles[0]);
   cl::switch_game_cvars(again.console, again.game, *q2, {.crosshair = &again.hud.crosshair});
   again.console.cvars().set("crosshair", "2", con::Source::local);  // from the install's config
@@ -530,8 +530,8 @@ TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   CHECK(again.picture.gamma == 0.8);
   cl::switch_game_cvars(again.console, again.game, pr::kGameProfiles[0],
                         {.crosshair = &again.hud.crosshair});
-  CHECK(again.console.cvars().find("crosshair")->value == "5");
-  CHECK(again.hud.crosshair.mark == 5 && !again.hud.crosshair.pictures);
+  CHECK(again.console.cvars().find("crosshair")->value == "0");
+  CHECK(again.hud.crosshair.mark == 0 && !again.hud.crosshair.pictures);
 }
 
 // A GAME'S OWN VALUE (console/cvar.hpp § SCOPES): in a config, a game's spelling stands over our

@@ -56,6 +56,7 @@ struct RecordingsPage::State {
   int32_t order = -kByDate, found_order = -kByDate;
   uint64_t found_marks = 0;
   size_t at = 0, top = 0, fits = 10;
+  bool held = false;  // the player picked this row: it stays picked wherever more rows move it
   Focus focus = Focus::rows;
   RecordingsView view = RecordingsView::list;
   std::vector<Place> places;
