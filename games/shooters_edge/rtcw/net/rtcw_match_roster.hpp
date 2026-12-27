@@ -25,6 +25,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/side_work.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/bot_server.hpp"
 #include "gen3/botmap.hpp"
@@ -40,13 +41,13 @@ struct RtcwBotMapMade {
 
 // A bot map being made on a thread of its own; let go of, it is given up.
 struct RtcwBotMapBuild {
-  std::shared_ptr<ge::gen3::BotMapWatch> watch = std::make_shared<ge::gen3::BotMapWatch>();
+  std::shared_ptr<ge::core::SideJob> job = std::make_shared<ge::core::SideJob>();
   std::future<RtcwBotMapMade> made;
 
   RtcwBotMapBuild() = default;
   RtcwBotMapBuild(const RtcwBotMapBuild&) = delete;
   RtcwBotMapBuild& operator=(const RtcwBotMapBuild&) = delete;
-  ~RtcwBotMapBuild() { watch->stop = true; }
+  ~RtcwBotMapBuild() { job->give_up(); }
 };
 
 struct RtcwRoster {

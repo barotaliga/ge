@@ -118,30 +118,33 @@ std::unique_ptr<RtcwBotMapBuild> bot_map_for(const RtcwRoster& roster) {
   const bool foreign = !held.contains(file) && roster.other && roster.other(roster.map, theirs);
   if (foreign) held[file] = std::string(theirs.begin(), theirs.end());
   auto build = std::make_unique<RtcwBotMapBuild>();
-  std::packaged_task<RtcwBotMapMade()> make([held = std::move(held), keep = roster.keep,
-                                             map = roster.map, watch = build->watch, foreign] {
-    RtcwBotMapMade out;
-    const auto read = [&held](const std::string& path, std::string& bytes) {
-      const auto it = held.find(path);
-      if (it == held.end()) return false;
-      bytes = it->second;
-      return true;
-    };
-    out.aas = std::make_unique<g3::Aas>();
-    std::string why;
-    if (sv::rtcw_bot_map_for(map, read, keep, *out.aas, out.said, why, watch.get(), foreign) ==
-        g3::BotMapFrom::none) {
-      out.aas.reset();
-      out.said.push_back("The bots stay where they are on " + map + ": " + why + ".");
-    }
-    return out;
-  });
+  std::packaged_task<RtcwBotMapMade()> make(
+      [held = std::move(held), keep = roster.keep, map = roster.map, job = build->job, foreign] {
+        RtcwBotMapMade out;
+        const auto read = [&held](const std::string& path, std::string& bytes) {
+          const auto it = held.find(path);
+          if (it == held.end()) return false;
+          bytes = it->second;
+          return true;
+        };
+        out.aas = std::make_unique<g3::Aas>();
+        std::string why;
+        if (sv::rtcw_bot_map_for(map, read, keep, *out.aas, out.said, why, job.get(), foreign) ==
+            g3::BotMapFrom::none) {
+          out.aas.reset();
+          out.said.push_back("The bots stay where they are on " + map + ": " + why + ".");
+        }
+        return out;
+      });
   build->made = make.get_future();
   // Nobody waits for the thread: once its map is given up it ends within a moment, by itself.
   if (roster.waits)
     make();
   else
-    std::thread(std::move(make)).detach();
+    std::thread([make = std::move(make)]() mutable {
+      ge::core::give_way();  // a match runs beside it
+      make();
+    }).detach();
   return build;
 }
 
