@@ -112,6 +112,17 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   if(GE_SANITIZE)
     target_compile_options(ge_flags INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(ge_flags INTERFACE -fsanitize=address,undefined)
+    # The null and the alignment check guard every load, and each carries 32 bytes of its own for
+    # its message: 1.7 GB in the labs, enough to grow a program into the sanitizer's shadow memory,
+    # where it never starts. As traps they carry none, and objects are a third of the size. The
+    # address sanitizer answers a trap ("ILL", with the stack by file and line: SIGILL is its own
+    # through cmake/sanitizer_options.cpp).
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag(-fsanitize-trap=null,alignment GE_HAS_SANITIZE_TRAP)
+    if(GE_HAS_SANITIZE_TRAP)
+      target_compile_options(ge_flags INTERFACE -fsanitize-trap=null,alignment)
+      target_sources(ge_flags INTERFACE $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${CMAKE_CURRENT_SOURCE_DIR}/cmake/sanitizer_options.cpp>)
+    endif()
     # A sanitizer build is run far more than it is stepped through, so it is optimized lightly and
     # keeps line tables only (the sanitizers' stacks still name file and line): the labs run in half
     # the time and the objects take half the disk (docs/perf.md). GE_DEBUGGER gives both up.

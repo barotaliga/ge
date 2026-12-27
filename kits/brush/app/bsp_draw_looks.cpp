@@ -46,8 +46,13 @@ namespace detail::bsp_draw {
 
 // The sets a scene's load can make of the ones asked for: the software look's only where the
 // scene holds its data, the GL look's in its place where not.
-uint32_t sets_of(uint32_t looks, const Scene& scene) {
+uint32_t sets_of(uint32_t looks, const BspDraw& d) {
+  const Scene& scene = *d.scene;
   if ((looks & kLooksSoft) != 0 && !soft_scene(scene)) looks = (looks & ~kLooksSoft) | kLooksGl;
+  if (d.narrow) {
+    if ((looks & kLooksRays) != 0) looks |= kLooksModern;
+    looks &= d.layout_reads == kNarrowModern ? kLooksModern | kLooksLiving : kLooksGl | kLooksSoft;
+  }
   return looks & (kLooksAll | kLooksLiving);
 }
 
@@ -136,13 +141,13 @@ uint32_t looks_for(const Options& options, const Scene& scene) {
 
 bool world_looks_made(const BspDraw& d, uint32_t looks) {
   const uint32_t asked =
-      d.scene != nullptr ? sets_of(looks, *d.scene) : looks & (kLooksAll | kLooksLiving);
+      d.scene != nullptr ? sets_of(looks, d) : looks & (kLooksAll | kLooksLiving);
   return (asked & ~d.looks_made) == 0;
 }
 
 uint32_t looks_staged(const BspDraw& d) {
   const uint32_t set = looks_of(world_look(d));
-  return set == kLooksModern && d.staged.glow[1] > 0.5f ? kLooksRays : set;
+  return set == kLooksModern && !d.narrow && d.staged.glow[1] > 0.5f ? kLooksRays : set;
 }
 
 uint32_t world_draw(const BspDraw& d) {
@@ -159,7 +164,8 @@ uint32_t world_live(const BspDraw& d) {
 }
 
 bool world_classed(const BspDraw& d) {
-  return d.options.cull && looks_staged(d) == kLooksModern && world_look(d) == WorldLook::modern;
+  return !d.narrow && d.options.cull && looks_staged(d) == kLooksModern &&
+         world_look(d) == WorldLook::modern;
 }
 
 uint32_t world_solid(const BspDraw& d, FaceClass c) {
@@ -191,7 +197,7 @@ bool world_look_made(const BspDraw& d) {
 
 void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, uint32_t looks) {
   if (d.scene == nullptr) return;
-  const uint32_t add = sets_of(looks, *d.scene) & ~d.looks_made;
+  const uint32_t add = sets_of(looks, d) & ~d.looks_made;
   if (add == 0) return;
   // What every one of the world's pipelines shares: the vertex's nine fields, the frame's group
   // and the map's, the depth written nearer-wins.
@@ -203,7 +209,8 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   // r_virtual_textures: the streamed atlas's group (3) beside the map's, its reads in the text (the
   // shader's `vt` feature) and its pipelines under labels of their own.
   const bool vt = static_cast<bool>(d.pages);
-  const wgpu::BindGroupLayout frame = r::frame_layout(device, r::kFrameGround);
+  const wgpu::BindGroupLayout frame =
+      r::frame_layout(device, d.narrow ? r::kFrameWalls : r::kFrameGround);
   const wgpu::PipelineLayout layout =
       vt ? r::make_pipeline_layout(device, "bsp.draw.vt",
                                    {frame, d.trace.layout, d.layout, d.pages->layout()})
@@ -232,7 +239,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
         entries.push_back(entry);
     };
     for (const WorldEntry& e : world_entries()) {
-      if (looks_of(e.look) != looks_bit) continue;
+      if (looks_of(e.look) != looks_bit || (d.narrow && modern && !e.over)) continue;
       reach(e.vertex);
       reach(e.fragment);
     }
@@ -240,7 +247,11 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kIdsEntry);
       reach(kIdsOverEntry);
     }
-    if (modern) {
+    if (modern && d.narrow) {
+      reach("vs_baked");
+      reach(kViewDepthEntry);
+      reach(kPlainEntry);
+    } else if (modern) {
       reach(kFigureAtEntry);
       reach(kViewDepthEntry);
       reach(kFiguresVertex);
@@ -295,10 +306,24 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     wgpu::DepthStencilState equal = depth;
     equal.depthWriteEnabled = wgpu::OptionalBool::False;
     equal.depthCompare = wgpu::CompareFunction::Equal;
+    // The faces' depth alone, and the sky's faces, of any modern set.
+    const auto add_depth = [&](const wgpu::ColorTargetState(&colours)[3]) {
+      wgpu::ColorTargetState none[3] = {colours[0], colours[1], colours[2]};
+      for (auto& c : none) c.writeMask = wgpu::ColorWriteMask::None;
+      d.p_depth = pipeline("bsp.draw.depth", "vs_modern", kViewDepthEntry, none, depth);
+      // The sky's faces as walls (bsp_sky_wall.hpp): marked where they are the nearest thing, and
+      // their depth alone, put back over the sky.
+      wgpu::ColorTargetState mask_target{};
+      mask_target.format = wgpu::TextureFormat::R8Unorm;
+      const wgpu::ShaderModule mark = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky.mask");
+      d.p_sky_mask =
+          pipeline("bsp.sky.mask", "vs_modern", "fs_mark", {&mask_target, 1}, equal, false, &mark);
+      d.p_sky_wall = pipeline("bsp.sky.wall", "vs_modern", kViewDepthEntry, {}, depth);
+    };
     // The look's pass, and its see-through pass (`over`: blended over the world by the faces'
     // alpha, the depth tested and kept, the motion and the mask left as the world wrote them).
     for (const WorldEntry& e : world_entries()) {
-      if (looks_of(e.look) != looks_bit) continue;
+      if (looks_of(e.look) != looks_bit || (d.narrow && modern && !e.over)) continue;
       wgpu::ColorTargetState colours[3] = {};
       colours[0].format = r::kHdrFormat;
       colours[1].format = r::kMotionFormat;
@@ -319,7 +344,15 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       auto& made = e.over ? d.p_liquid : traced ? d.p_traced : d.p_draw;
       made[size_t(e.look)] = pipeline(e.label, e.vertex, e.fragment, colours, pass_depth, !e.over);
     }
-    if (modern) {
+    if (modern && d.narrow) {
+      wgpu::ColorTargetState colours[3] = {};
+      colours[0].format = r::kHdrFormat;
+      colours[1].format = r::kMotionFormat;
+      colours[2].format = wgpu::TextureFormat::R8Unorm;
+      d.p_others = pipeline("bsp.draw.plain", "vs_baked", kPlainEntry, colours, equal);
+      d.p_draw[size_t(WorldLook::modern)] = d.p_draw[size_t(WorldLook::lit)] = d.p_others;
+      add_depth(colours);
+    } else if (modern) {
       // The figures' own pass (BspDraw::figure_at): the faces' depth and points, the light the
       // figures hide at each (one triangle over the screen, no depth).
       wgpu::ColorTargetState at_target{};
@@ -365,17 +398,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
                                            kClassEntries[c], colours, equal, false, &solid);
         }
       }
-      wgpu::ColorTargetState none[3] = {colours[0], colours[1], colours[2]};
-      for (auto& c : none) c.writeMask = wgpu::ColorWriteMask::None;
-      d.p_depth = pipeline("bsp.draw.depth", "vs_modern", kViewDepthEntry, none, depth);
-      // The sky's faces as walls (bsp_sky_wall.hpp): marked where they are the nearest thing, and
-      // their depth alone, put back over the sky.
-      wgpu::ColorTargetState mask_target{};
-      mask_target.format = wgpu::TextureFormat::R8Unorm;
-      const wgpu::ShaderModule mark = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky.mask");
-      d.p_sky_mask =
-          pipeline("bsp.sky.mask", "vs_modern", "fs_mark", {&mask_target, 1}, equal, false, &mark);
-      d.p_sky_wall = pipeline("bsp.sky.wall", "vs_modern", kViewDepthEntry, {}, depth);
+      add_depth(colours);
       wgpu::ColorTargetState rays_target{};
       rays_target.format = kRaysFormat;
       if (traced)
@@ -687,24 +710,28 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
   if (d.living && d.living->layout)
     d.living->group = make("bsp.living", d.rebake_bounce.CreateView(), blank, blank, blank, blank,
                            d.living->layout, d.living->reads);
-  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays, d.layout);
-  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank, d.layout);
+  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays, d.layout,
+                 d.layout_reads);
+  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank, d.layout,
+                     d.layout_reads);
   d.figure_half_group = d.figure_group = {};
   if (d.figure_at_view) {
     d.figure_half_group = make("bsp.figures.half", d.rebake_bounce.CreateView(), blank, blank,
-                               d.figure_at_view, blank, d.layout);
+                               d.figure_at_view, blank, d.layout, d.layout_reads);
     d.figure_group = make("bsp.figures", d.rebake_bounce.CreateView(), blank, d.figure_half_view,
-                          d.figure_at_view, blank, d.layout);
+                          d.figure_at_view, blank, d.layout, d.layout_reads);
   }
   // "bsp.rays": the last frame's target where the face numbers stand (22), the points (24).
   d.rays_group = {};
   if (d.figure_at_view && d.rays_history_view)
     d.rays_group = make("bsp.rays", d.rebake_bounce.CreateView(), d.rays_history_view, blank,
-                        d.figure_at_view, blank, d.layout);
+                        d.figure_at_view, blank, d.layout, d.layout_reads);
   if (d.scene_copy_view)
-    d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank, rays, d.layout);
+    d.scene_group =
+        make("bsp.scene", d.scene_copy_view, faces, hidden, blank, rays, d.layout, d.layout_reads);
   if (d.tele_window)
-    d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank, rays, d.layout);
+    d.tele_group =
+        make("bsp.tele", d.tele_window, faces, hidden, blank, rays, d.layout, d.layout_reads);
 }
 
 }  // namespace detail::bsp_draw
