@@ -1650,7 +1650,10 @@ out at the pixel, every frame, from the lamps as they are now.
   (`render/relight_doors.hpp`): a doorway is as open as the share of its box none of them fills, and
   the live bounce takes the rest away, over the few frames any change of light takes. A way through
   two doors needs both open. The game hands over every door, in sight or not, or the light comes back
-  into a room while nobody looks. Not yet: figures, pools and fog behind a shut door are lit as if it
+  into a room while nobody looks. `kits/brush` keeps the box each `func_door` was last seen to
+  fill (shut, before it is first seen) and hands that over while the game leaves the door out of its
+  frame (`place_doors`); a door a map removes out of the player's sight therefore counts as shut until
+  the map is loaded again. Not yet: figures, pools and fog behind a shut door are lit as if it
   stood open, and the sun and a rocket's bounce pass it.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour

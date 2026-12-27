@@ -419,7 +419,26 @@ TEST(living_door_fills_its_box) {
   m.models[0].surface_count = 6;
   CHECK(fills_its_box(m, 0));
 
+  // The same as a door built round a point of its own: the box it fills when it is shut. A wall
+  // that may go is no door, and a grate holds nothing back.
+  m.models.push_back(m.models[0]);
+  CHECK(shut_doors(m).model.empty());
+  Entity e;
+  e.pairs = {{"classname", "func_door_rotating"}, {"model", "*1"}, {"origin", "100 0 10"}};
+  m.entities.push_back(e);
+  const ShutDoors shut = shut_doors(m);
+  CHECK(shut.model == std::vector<uint32_t>{1} && shut.boxes.size() == 1);
+  const float low[3] = {100, 10, 0}, high[3] = {108, 106, 64};
+  for (size_t k = 0; k < 3 && !shut.boxes.empty(); ++k) {
+    CHECK(std::fabs(shut.boxes[0].low[k] - low[k] * float(kUnitM)) < 1e-4f);
+    CHECK(std::fabs(shut.boxes[0].high[k] - high[k] * float(kUnitM)) < 1e-4f);
+  }
+  m.entities[0].pairs[0].second = "func_wall";
+  CHECK(shut_doors(m).model.empty());
+  m.entities[0].pairs[0].second = "func_door";
+
   m.textures[0].name = "{grate";
+  CHECK(shut_doors(m).model.empty());
   CHECK(!fills_its_box(m, 0));
   m.textures[0].name = "door01";
   m.surfaces[3].alpha = 0.5f;
