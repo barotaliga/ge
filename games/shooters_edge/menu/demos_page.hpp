@@ -69,7 +69,8 @@ enum class DemosPress : uint8_t {
   search,
   folders,
   board,
-  video
+  video,
+  columns
 };
 struct DemosButton {
   ge::ui::Rect box;
@@ -81,10 +82,24 @@ struct DemoLine {
   std::string day;       // "2008-02-24"
   std::string map;       // "dm2", "" unknown
   std::string mode;      // "4on4"
-  std::string ended;     // "koff 203 - 187 =sa=", or the file's name
-  bool named = false;    // `ended` is the file's name
+  std::string who;       // "SR vs TST", "ada and 5 more", or the file's name
+  std::string score;     // "524-345", the best's where many played, "" none told
+  std::string ended;     // both in one: "SR vs TST 524-345"
+  bool named = false;    // `who` is the file's name
   bool refused = false;  // no recording this game reads
 };
+
+// THE LIST'S COLUMNS, in the order the player keeps them (`menu_demo_columns`), those left out
+// kept too so that they can be shown again.
+enum class DemosColumn : uint8_t { date, who, map, score, mode };
+inline constexpr int kDemosColumns = 5;
+struct DemosColumnRow {
+  DemosColumn column = DemosColumn::date;
+  bool shown = true;
+};
+std::string_view demos_column_name(DemosColumn c);
+// What a line writes in a column.
+const std::string& demos_cell(const DemoLine& line, DemosColumn c);
 
 // One row of the folders' list: a folder, or ADD FOLDER last (`path` empty).
 struct DemoFolder {
@@ -97,7 +112,7 @@ class DemosPage {
   // The rows over the list, as `selected()` names them.
   static constexpr int kSearch = -2, kFolders = -1;
 
-  // Registers `menu_demo_sort` on `con`, which must outlive the page.
+  // Registers `menu_demo_sort` and `menu_demo_columns` on `con`, which must outlive the page.
   void add_cvars(ge::console::Console& con);
   // The recordings searched; null: only the packs'. It must outlive the page.
   void set_library(ge::replay::RecordingLibrary* library) { library_ = library; }
@@ -121,7 +136,7 @@ class DemosPage {
   bool opened() const { return opened_; }
   DemosAction input(const ge::ui::MenuInput& in);
   // The search row has the keyboard: letters typed are its words.
-  bool wants_text() const { return !in_folders_ && !board_ && at_ == kSearch; }
+  bool wants_text() const { return !in_folders_ && !in_columns_ && !board_ && at_ == kSearch; }
   // The demo to play or make a video of (after DemosAction::play and video) or the video to show
   // (after show_video), and what the check said of it.
   const std::string& chosen() const { return chosen_; }
@@ -146,6 +161,12 @@ class DemosPage {
   const ge::replay::RecordingFacts* row(int i) const;
   DemoLine line(int i) const;
   const std::vector<DemoFolder>& folders() const { return folders_; }
+  // The columns being arranged (C, or a press on their heads) beside the list, which shows each
+  // change at once: UP and DOWN pick one, LEFT and RIGHT move it, ENTER hides or shows it. The
+  // boxes a look hands back (`set_boxes`) are then these rows'.
+  bool in_columns() const { return in_columns_; }
+  const std::vector<DemosColumnRow>& columns();
+  int column_selected() const { return column_at_; }
   std::string place_name() const;
   const std::string& search() const { return search_; }
   // How far the library is ("812 of 3000 read"), or how many are listed.
@@ -180,6 +201,9 @@ class DemosPage {
   void turn_place(int by);
   void select(int at);
   DemosAction input_list(const ge::ui::MenuInput& in);
+  DemosAction input_columns(const ge::ui::MenuInput& in);
+  void keep_columns();
+  void add_columns_cvar(ge::console::Console& con);
   DemosAction input_folders(const ge::ui::MenuInput& in);
   DemosAction press(DemosPress p);
   DemosAction play();
@@ -194,6 +218,12 @@ class DemosPage {
   std::string own_folder_;
   std::shared_ptr<const ge::replay::RecordingRows> packed_;
   int order_ = -2;  // menu_demo_sort
+
+  std::string columns_setting_;  // menu_demo_columns
+  std::string columns_from_;     // what `columns_` was read from
+  std::vector<DemosColumnRow> columns_;
+  bool in_columns_ = false;
+  int column_at_ = 0;
 
   std::shared_ptr<const ge::replay::RecordingRows> rows_;  // the library's list `listed_` is off
   std::vector<Listed> listed_;
@@ -223,9 +253,12 @@ class DemosPage {
   std::vector<std::string> problems_;
 };
 
-// What a recording's end reads as: the two teams or duellers with their scores, else the best and
-// how many played; "" when it tells nobody.
-std::string ended_words(const ge::replay::RecordingFacts& f);
+// What a recording's end reads as: the two teams or duellers, the winner first, and their scores;
+// else the best, how many more played, and the best's score; "" when it tells nobody.
+struct EndedWords {
+  std::string who, score;
+};
+EndedWords ended_words(const ge::replay::RecordingFacts& f);
 // The board a recording's facts hold, for the games' own boards.
 Scoreboard kept_board(const ge::replay::RecordingFacts& f);
 // "10:18".

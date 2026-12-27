@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "shooters_edge/classic/glyph_caption.hpp"
@@ -205,7 +206,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
       {{where.x + where.w / 2, where.y, where.w / 2, where.h}, DemosPress::next_place});
 
   // The list, and the board's room beside or under it.
-  const float top = y + bar_h + line * 0.6f, bottom = facts_base - line * 1.2f;
+  const float top = y + bar_h + line * 1.1f, bottom = facts_base - line * 1.2f;
   const Scoreboard* b = board();
   const float side_w = portrait ? 0 : std::floor(inner * 0.3f);
   const float under_h = portrait ? std::floor((bottom - top) * 0.4f) : 0;
@@ -213,28 +214,61 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float list_bottom = bottom - (portrait ? under_h + gap : 0);
   const int fits = std::max(1, static_cast<int>((list_bottom - top) / row_h));
   const int first = first_row(fits);
-  const float day_w = portrait ? 0 : small.advance("2008-08-28  ", word) + 8 * s;
-  const float map_w = small.advance("aerowalk  ", word) + 8 * s;
-  const float mode_w = portrait ? 0 : small.advance("8on8  ", word) + 16 * s;
+  // The player's columns, who played having what the others leave; a tall screen has no room for
+  // the date and the mode.
+  struct Column {
+    DemosColumn what;
+    float x, w;
+  };
+  std::vector<Column> across;
+  float others = 0;
+  for (const DemosColumnRow& c : columns()) {
+    const bool wide = c.column == DemosColumn::date || c.column == DemosColumn::mode;
+    if (!c.shown || (portrait && wide)) continue;
+    const std::string_view widest = c.column == DemosColumn::date    ? "2008-08-28  "
+                                    : c.column == DemosColumn::map   ? "aerowalk  "
+                                    : c.column == DemosColumn::score ? "524-345  "
+                                                                     : "8on8  ";
+    const float cw = c.column == DemosColumn::who ? 0 : small.advance(widest, word) + 8 * s;
+    across.push_back({c.column, 0, cw});
+    others += cw;
+  }
+  const float cells_w = list_w - 24 * s;
+  float col_x = margin + 12 * s;
+  for (Column& c : across) {
+    if (c.what == DemosColumn::who) c.w = std::max(word, cells_w - others);
+    c.x = col_x;
+    col_x += c.w;
+    if (count() > 0)
+      list.text(small, word * 0.85f, c.x, top - word * 0.35f,
+                upper(std::string(demos_column_name(c.what))), style.text_dim);
+  }
+  if (count() > 0 && !in_columns())
+    buttons.push_back({{margin, top - word * 1.2f, list_w, word * 1.2f}, DemosPress::columns});
   for (int r = first; r < count() && r < first + fits; r++) {
     const DemoLine d = this->line(r);
     const ui::Rect cell{margin, top + static_cast<float>(r - first) * row_h, list_w, row_h - 4 * s};
     const bool on = r == selected();
-    cells.push_back(cell);
+    if (!in_columns()) cells.push_back(cell);
     chip(cell, on);
     const ui::Color c = on ? style.text_focus : d.refused ? style.text_dim : style.text;
     const ui::Color dim = on ? style.text_focus : style.text_dim;
     const float at = k.base(cell);
-    float x = cell.x + 12 * s;
-    if (day_w > 0) list.text(small, word, x, at, d.day, dim);
-    x += day_w;
-    if (!d.map.empty()) {
-      list.text(bold, word, x, at, fit(bold, d.map, word, map_w - 8 * s), c);
-      x += map_w;
-      if (mode_w > 0) list.text(small, word, x, at, fit(small, d.mode, word, mode_w - 6 * s), dim);
-      x += mode_w;
+    bool named = false;
+    for (const Column& col : across) {
+      if (d.map.empty() && col.what != DemosColumn::date) {  // a file's name over the empty ones
+        float end = cell.right() - 12 * s;
+        for (const Column& after : across)
+          if (after.what == DemosColumn::date && after.x > col.x) end = after.x - 8 * s;
+        if (!std::exchange(named, true))
+          list.text(small, word, col.x, at, fit(small, d.ended, word, end - col.x), c);
+        continue;
+      }
+      const bool loud = col.what == DemosColumn::who || col.what == DemosColumn::score;
+      const ui::Font& font = col.what == DemosColumn::who ? bold : small;
+      list.text(font, word, col.x, at, fit(font, demos_cell(d, col.what), word, col.w - 8 * s),
+                loud ? c : dim);
     }
-    list.text(small, word, x, at, fit(small, d.ended, word, cell.right() - 12 * s - x), c);
   }
   if (count() == 0) {
     const float cy = top + line * 2;
@@ -251,18 +285,42 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   if (const std::string range = range_words(first, fits); !range.empty())
     list.text(small, word * 0.85f, margin + list_w, list_bottom + word * 0.95f, upper(range),
               style.text_dim, ui::Align::right);
-  if (b != nullptr) {
+  if (in_columns() || b != nullptr) {
     const ui::Rect panel =
         portrait ? ui::Rect{margin, bottom - under_h + line * 0.4f, inner, under_h - line * 0.4f}
                  : ui::Rect{margin + list_w + 2 * gap, top, side_w, bottom - top};
-    board_panel(k, panel, *b, *selection());
-    buttons.push_back({panel, DemosPress::board});
+    if (in_columns()) {
+      list.rect(panel, style.slab, style.radius * s);
+      const float tall = std::min(row_h, panel.h / static_cast<float>(kDemosColumns + 1));
+      list.text(bold, word, panel.x + 14 * s, panel.y + tall * 0.5f + word * 0.36f, "COLUMNS",
+                style.text_dim);
+      for (const DemosColumnRow& c : columns()) {
+        const ui::Rect cell{panel.x + 6 * s, panel.y + tall * static_cast<float>(cells.size() + 1),
+                            panel.w - 12 * s, tall - 4 * s};
+        const bool on = static_cast<int>(cells.size()) == column_selected();
+        cells.push_back(cell);
+        if (on) list.rect(cell, style.accent, style.radius * s);
+        const ui::Color ink = on ? style.text_focus : c.shown ? style.text : style.text_dim;
+        list.text(small, word, cell.x + 8 * s, k.base(cell),
+                  upper(std::string(demos_column_name(c.column))), ink);
+        const bool fits_in = std::ranges::find(across, c.column, &Column::what) != across.end();
+        if (!c.shown || !fits_in)
+          list.text(small, word, cell.right() - 8 * s, k.base(cell), c.shown ? "NO ROOM" : "HIDDEN",
+                    ink, ui::Align::right);
+      }
+    } else {
+      board_panel(k, panel, *b, *selection());
+      buttons.push_back({panel, DemosPress::board});
+    }
   }
-  foot(about(),
-       typing ? "TYPE TO SEARCH   ENTER TO THE LIST   ESC CLEAR"
-       : video_saved()
-           ? "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   V VIDEO   E SHOW VIDEO   ESC BACK"
-           : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   V SAVE VIDEO   ESC BACK");
+  foot(
+      about(),
+      in_columns() ? "LEFT/RIGHT MOVE   ENTER HIDE OR SHOW   ESC DONE"
+      : typing     ? "TYPE TO SEARCH   ENTER TO THE LIST   ESC CLEAR"
+      : video_saved()
+          ? "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   C COLUMNS   V VIDEO   E SHOW VIDEO   "
+            "ESC BACK"
+          : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   C COLUMNS   V SAVE VIDEO   ESC BACK");
   if (top + row_h > list_bottom)
     problems.push_back("no row fits under the search at " + std::to_string(width) + "x" +
                        std::to_string(height));

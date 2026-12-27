@@ -2289,7 +2289,8 @@ player's changes it, DELETE takes it off the list (never off the disk). LEFT and
 folder alone. F, or UP past the first row, goes to the search: every word typed must be found
 among a recording's map, players, teams, scores, mode, server, name or day, and `map:`, `player:`,
 `team:`, `date:` hold a word to one of them (docs/replays.md § The recordings library). O turns the
-order (`menu_demo_sort`). The selected one's scores stand beside or under the list; SPACE opens
+order (`menu_demo_sort`). C, or a press on the heads, arranges the columns beside the list (LEFT
+and RIGHT move one, ENTER hides or shows it; `menu_demo_columns`, `menu/demos_columns.cpp`). The selected one's scores stand beside or under the list; SPACE opens
 them over the whole screen, in the game's own scoreboard where it has one that holds them all, and
 SPACE or ESCAPE closes them. ENTER checks the file before anything starts
 (`client/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map) and
@@ -2299,8 +2300,14 @@ The recordings are read once, beside the menu and never while a level is played
 (`client/demo_board.hpp`, the same as `secli demos show`), packed ones too (`.gz`, `.zip`, `.7z`,
 `.xz`, `.zst`, `.tar.gz`: `match.mvd.gz` is a recording, `maps.zip` is not), and what was read is
 kept in `recordings/` in the preferences folder for the next launch. A game lists only its own
-kinds. The page's words are `demos_words.cpp`; the looks `demos_classic.cpp` (any game with a
-glyph sheet), `demos_modern.cpp` and a game's own (`OwnLook::demos`). Pictures: the `se-demos` lab,
+kinds. The page has the whole window, not the menu's 320 x 200 screen: no plaque, frame or logo, a
+row for every line of the window's height (date, who played with the winner first, score, mode,
+map), and the selected one's board beside the list (under it
+where fewer than 74 letters go across). The page's words are `demos_words.cpp`; the layout every
+game with letters of one size shares is `demos_letters.hpp` (a look hands in its letters, its
+title, its mark and its corner buttons), used by `demos_classic.cpp` (any game with a glyph sheet)
+and Quake III Arena's own look (`OwnLook::demos`, `q3/menu/q3_demos_look.cpp`); `demos_modern.cpp`
+is the modern look's. Pictures: the `se-demos` lab,
 with `--basedir= --dir=` for a real install and real recordings.
 
 **A classic game in its own look, picked from SELECT GAME (M18k2).** SELECT GAME is the main

@@ -203,9 +203,9 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     using ge::platform::Key;
     ge::ui::MenuInput mi;
     if (!con_keys.held && was_open) {
-      // the browser's filters (1 to 9 the game's own), the quit box's Y and N, the screenshots
-      // page's O (show in Finder)
-      ge::platform::menu_keys(input, "efmnopvy123456789", mi);
+      // the browser's filters (1 to 9 the game's own), DEMOS, the quit box's Y and N, the
+      // screenshots page's O (show in Finder)
+      ge::platform::menu_keys(input, "cefmnopvy123456789", mi);
       if (input.tapped(Key::space) && game_menu.in_demos()) mi.letter = ' ';  // the board
       if (game_menu.wants_text()) cl::type_in_row(queue, held, con_keys.paste, mi);
       if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys

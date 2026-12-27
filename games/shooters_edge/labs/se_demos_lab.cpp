@@ -176,9 +176,17 @@ struct Shots {
     w.menu.show(w.host, "demos");
     w.press(&ui::MenuInput::down, pick);
     snap(w, v, "list", "THE RECORDINGS",
-         "Every recording by its day, map, mode and how it ended, the newest first; the selected "
+         "Every recording by its day, who played, score, mode and map, the newest first; the "
+         "selected "
          "one's scores and what it is.",
          "the search and SELECT FOLDER over the rows; the selected one's scores");
+    ui::MenuInput c;
+    c.letter = 'c';
+    w.press(c);
+    snap(w, v, "columns", "THE COLUMNS",
+         "C: the list's columns beside it, moved, hidden and shown as the list shows it.",
+         "the five columns where the board stood, the first one lit");
+    w.press(c);
     ui::MenuInput space;
     space.accept = true, space.letter = ' ';
     w.press(space);
