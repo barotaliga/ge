@@ -54,7 +54,8 @@ void lean_on_lamps(relight::Field& field, const bake::Scene& scene, double share
     relight::Tile& tile = field.tiles[t];
     for (size_t c = 0; c < 4; ++c) tile.gain[c] *= static_cast<float>(1 + more[tile.node[c]]);
     for (size_t k = 0; k < kRest; ++k) {
-      const double x = double(k % kSide) / (kSide - 1), y = double(k / kSide) / (kSide - 1);
+      const size_t row = k / kSide;
+      const double x = double(k % kSide) / (kSide - 1), y = double(row) / (kSide - 1);
       const double at[4] = {(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y};
       for (size_t c = 0; c < 3; ++c) {
         double given = 0;
