@@ -19,6 +19,7 @@
 #include "shooters_edge/profiles/built_games.hpp"
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_menu_look.hpp"
+#include "shooters_edge/q3/menu/q3_look.hpp"
 #include "ui/pointer.hpp"
 
 namespace {
@@ -68,7 +69,8 @@ TEST(a_pointer_is_its_kept_columns_turned_about) {
 }
 
 TEST(each_game_offers_what_its_files_hold) {
-  for (const std::span<const sm::PointerRow> rows : {sm::q1_pointers(), sm::q2_pointers()}) {
+  for (const std::span<const sm::PointerRow> rows :
+       {sm::q1_pointers(), sm::q2_pointers(), sm::q3_pointers()}) {
     CHECK(rows.size() == static_cast<size_t>(sm::kPointerChoices));
     const std::vector<sm::OfferedPointer> all = sm::load_pointers(rows, bar_picture);
     CHECK(all.size() == rows.size());
@@ -85,6 +87,17 @@ TEST(each_game_offers_what_its_files_hold) {
   CHECK(sm::pointer_size(1080) == 58 && sm::pointer_size(9000) == ui::kMaxPointerSize);
 }
 
+TEST(a_game_that_draws_its_own_keeps_it_at_0) {
+  ge::console::Console con;
+  sm::GameMenu g;
+  g.add_cvars(con);
+  sm::Host host{.console = &con, .pointers = &g.pointers()};
+  g.set_pointers({sm::load_pointers(sm::q3_pointers(), bar_picture), true});
+  g.show(host, "options");
+  const ui::Item* row = g.main().page("options")->find("m_pointer");
+  CHECK(row->choices[0] == "ORIGINAL" && row->choices[1] == "ROCKET");
+}
+
 TEST(the_row_names_them_and_classic_mode_keeps_the_systems) {
   ge::console::Console con;
   sm::GameMenu g;
@@ -95,20 +108,20 @@ TEST(the_row_names_them_and_classic_mode_keeps_the_systems) {
   CHECK(row() != nullptr && row()->disabled);  // a game that offers none
   CHECK(g.pointer() == nullptr);
 
-  g.set_pointers(sm::load_pointers(sm::q1_pointers(), bar_picture));
+  g.set_pointers({sm::load_pointers(sm::q1_pointers(), bar_picture)});
   g.show(host, "options");
   CHECK(!row()->disabled && row()->choices.size() == 4);
   CHECK(row()->choices[0] == "SYSTEM" && row()->choices[1] == "ROCKET" && row()->choice == 1);
-  CHECK(g.pointer() == &g.pointers()[0]);
+  CHECK(g.pointer() == &g.pointers().offered[0]);
   CHECK(g.main().focus("m_pointer"));
   ui::MenuInput right;
   right.right = true;
   g.update(right, false, host, 0.016);
   CHECK(con.cvars().find("m_pointer")->value == "2");
-  CHECK(row()->choice == 2 && g.pointer() == &g.pointers()[1]);
+  CHECK(row()->choice == 2 && g.pointer() == &g.pointers().offered[1]);
 
   ge::classic::hold_classic_mode(con.cvars(), true);
   CHECK(g.pointer() == nullptr);
   ge::classic::hold_classic_mode(con.cvars(), false);
-  CHECK(g.pointer() == &g.pointers()[1]);
+  CHECK(g.pointer() == &g.pointers().offered[1]);
 }

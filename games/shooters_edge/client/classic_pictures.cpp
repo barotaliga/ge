@@ -21,9 +21,11 @@ ClassicPictures load_classic_pictures(const SearchPath& files, bool enhance,
   ClassicPictures out = g.pictures(g, files, enhance, cache_root);
   if (g.menu != nullptr)
     if (const menu::OwnLook* look = g.menu(g).look; look != nullptr)
-      out.pointers = menu::load_pointers(look->pointers, [&](std::string_view name) {
-        return ge::classic::thing_picture(files, name);
-      });
+      out.pointers = {menu::load_pointers(look->pointers,
+                                          [&](std::string_view name) {
+                                            return ge::classic::thing_picture(files, name);
+                                          }),
+                      look->pointer != nullptr};
   return out;
 }
 
