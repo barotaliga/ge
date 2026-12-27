@@ -42,18 +42,20 @@ struct LitThing {
   bool casts = false;  // one of the casters: its shadow is thrown where its triangles were read
   bool held = false;   // the gun before the viewer's eyes
   float lo[3] = {}, hi[3] = {};  // its box, engine metres
-  float own[3] = {};             // own_light's
+  float own[6][3] = {};          // own_light's
+  float least_light = 1;         // the most of its meshes' (brush/app/material_draw.hpp)
 };
 
 // Those of a frame's things into `out`: the held gun, the casters in their order, then what casts
-// nothing, each run of meshes that stand about one place. None whose meshes ask for no light.
+// nothing, each run of meshes that stand about one place. None whose meshes ask for no light, nor
+// one that keeps the light its game gave it (PlacedMesh::keeps_light) and throws no shadow.
 void lit_things(const ThingsDrawn& drawn, const ge::brush::app::MaterialScene& scene,
                 std::vector<LitThing>& out);
 
 // THE LIGHT THE GAME'S OWN RULE GIVES `t` WHERE IT STANDS (brush/app/grid_light.hpp), the moment's
-// lights left out: what white paint on it shows, taken over the side it lights, in the frame's
-// whites. It is the least the lamps leave it (least_living_light): a player in a dim hall is seen
-// as well as with r_quality 0.
+// lights left out: what white paint shows on a side turned to +x -x +y -y +z -z (the engine's
+// axes), in the frame's whites. It is the least the lamps leave it (least_living_light): a player
+// in a dim hall, or seen against the lamps, is seen as well as with r_quality 0.
 void own_light(const ge::brush::LightGrid& grid, const ge::brush::app::MaterialLook& look,
                LitThing& t);
 

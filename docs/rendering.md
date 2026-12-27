@@ -1625,7 +1625,10 @@ out at the pixel, every frame, from the lamps as they are now.
   it every frame and by those far off every few. 26 rays round the tile's rim and through its middle
   come first, and only a tile they disagree about sends the rest. A tile the frame
   cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
-  rays, after the ones in sight.
+  rays, after the ones in sight. A spot (a flashlight) is a guest like any other: only the tiles in
+  its beam, and 0.1 rad past it so they are ready when it turns, hold it. The shares they keep are
+  without the cone, so a beam that turns where it stands sends no ray; the mean each tile sends
+  round has the cone (`relight_cone`) and is taken again once the beam has turned `stale` rad.
 - **Figures** (`relight/body.hpp`, `render/morph_living.hpp`). A figure is lit by the lamps its feet,
   its middle and its head see and by the room's light from six ways. With a `BodyMemory` it is
   asked for every frame: on the move it looks at a quarter of the room each time and at the still
