@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **A lab that plays levels with saves, for every game**: a run that saves in quiet moments, goes on from a save after a death, and is held to a golden trail
 Exit: `engine/play` (or the lab beside it) runs any game whose state can be kept and set back: it keeps the last few saves, leaves behind one that was died from too often, starts a run part way into a level, lists what can be reached from a place and what shuts off the rest, and hashes the trail; the campaign labs of Quake, Quake II and Return to Castle Wolfenstein are built on it
 Labs: the sample game's, by a level it can die in
@@ -62,5 +62,16 @@ change and after it:
 | Quake II demo, skill 1 | 4 | 4, 4 | 5 | 5 | 676 | 676 | 768 | 768 |
 | **all** | **80** | **80, 80** | **263** | **222** | **18907** | **18931** | **32927** | **30309** |
 
-**Left**: Return to Castle Wolfenstein's kept rows written anew (its lab plays through `solo_run`, so its
-runs moved), by a session of its licence; it may then hand `SoloLevelGame` to `play_level` itself.
+**Return to Castle Wolfenstein's kept runs are written anew.** Its lab plays through `solo_run`, so every
+run moved. All 26 levels end at all four skills, 104 runs of 104, and each trail is in `kGoldens`:
+
+| Skill | Runs | End | Returns | Level time, s | Played, s |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 26 | 26 | 520 | 8177 | 27172 |
+| 1 | 26 | 26 | 296 | 8094 | 14711 |
+| 2 | 26 | 26 | 478 | 8108 | 19152 |
+| 3 | 26 | 26 | 612 | 8725 | 24281 |
+
+One level can weigh as much as the rest: `xlabs` at skill 0 took 338 of its 520 returns, `assault` at skill 3
+217 of 612. The longest run, `baseout` at skill 3, takes 27 minutes on a container's core; all 104 take
+about an hour and a half, three at a time.
