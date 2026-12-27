@@ -39,6 +39,7 @@ struct LivingLook {
   double mood = 0;      // r_living_mood
   double bright = 1.2;  // r_living_bright: a version 29 map halfway to how it was first shown
   double dark = 0;      // r_living_dark
+  double shadows = 0;   // r_living_shadows: LivingInput::lean
   // The share of that light a fog in the air gives back (render::FlatFog::tint): as bright as the
   // walls it hides look by it, so a lit hall's fog glows and a dark one's stays dark.
   double fog = 0.24;
@@ -57,11 +58,13 @@ struct LivingSky {
 
 // What suits `map`, by its family and version, with the player's own settings in their place where
 // they are set
-// (`living_mood` and `living_dark` 0 or more, `living_bright` more than 0). A version 29 map's
-// lights say how bright they are. The later families leave that to the map's compile, so their
-// lamps learn it from the painted light; and those maps are painted with more light in the dark
-// than lamps leave there, so the eye opens for it. A version 47 map's open ground is painted far
-// darker than the rest of its family's: the same sky over it would leave a night as white as noon.
+// (`living_mood`, `living_dark` and `living_shadows` 0 or more, `living_bright` more than 0). A
+// version 29 map's lights say how bright they are. The later families leave that to the map's
+// compile, so their lamps learn it from the painted light; and those maps are painted with more
+// light in the dark than lamps leave there, so the eye opens for it. That light comes from all
+// round and washes out the figures' shadows, so in 38 and 46 maps the lamps take over what they can
+// of it. A version 47 map's open ground is painted far darker than the rest of its family's: the
+// same sky over it would leave a night as white as noon.
 LivingLook living_look(const ge::brush::Map& map, const ge::classic::look::Picture& picture);
 // The share of the light in the air each colour of a fog gives back there (render::FlatFog::tint),
 // leaning to the hue of the `colour` its map gave it: a green mist stays green under white lamps.
@@ -94,10 +97,11 @@ struct Living {
   std::shared_ptr<const ge::brush::LivingLight> draft;
   std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
   double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
+  double shadows = 0;  // and the r_living_shadows
   bool domed = false;  // and whether under a sky of ours (LivingSky::ours)
   // The whole light under the sky asked for, null until it is worked out, and the one under the
   // other sky (ours, or the map's own): a sky turned off and on again has its light back at once.
-  // Both of `mood`.
+  // Both of `mood` and `shadows`.
   std::shared_ptr<const ge::brush::LivingLight> shown, other;
   bool unlit = false;  // no lamp the light can be made from, or no making it here: said once
   bool asked = false;  // this frame wants it, ready or not: its pipelines are made (kLooksLiving)

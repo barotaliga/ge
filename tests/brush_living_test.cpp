@@ -8,6 +8,7 @@
 #include "brush/living.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -19,6 +20,7 @@
 #include <vector>
 
 #include "brush/living_lamps.hpp"
+#include "brush/living_lean.hpp"
 #include "brush/map_scene.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -200,6 +202,49 @@ TEST(living_light_of_the_fixture) {
   CHECK(levels.size() == in.light.lights.size());
   CHECK(std::fabs(levels[0] - std::pow(0.5f, 2.2f)) < 1e-6f);  // half as bright as shown
   for (size_t i = 1; i < levels.size(); i++) CHECK(levels[i] == 1.0f);
+}
+
+// The light leaned on its lamps is as bright and of the same hue, with less of it soft; at 0 not a
+// bit moves, and a face no lamp reaches keeps what it had.
+TEST(living_light_leaned_on_its_lamps) {
+  const Map m = fixture_map();
+  LivingInput in = input_of(m);
+  ge::relight::Spec spec;
+  spec.spacing = 0.25;
+  spec.lamp_samples = 8;
+  spec.gather = 32;
+  spec.bounces = 2;
+  spec.workers = 2;
+  const LivingLight plain = living_light(m, in, spec);
+  LivingLight same = plain;
+  lean_on_lamps(same.field, same.world.scene, 0);
+  CHECK(same.field.rest == plain.field.rest);
+  in.lean = 1;
+  const LivingLight leaned = living_light(m, in, spec);
+  const std::vector<float> out(in.light.lights.size(), 0.0f);  // every lamp out: the soft light
+  double before[3] = {}, after[3] = {}, soft_before = 0, soft_after = 0;
+  for (size_t t = 0; t < plain.world.surface.size(); t++) {
+    if (plain.field.tri_sheet[t] == ge::relight::kNone) continue;
+    double p[3];
+    middle_of(plain.world, t, p);
+    const auto lit = [&](const LivingLight& l, const float* levels) {
+      std::array<float, 3> rgb{};
+      ge::relight::field_light(l.field, l.world.scene, uint32_t(t), p, levels, rgb.data());
+      return rgb;
+    };
+    const auto a = lit(plain, nullptr), b = lit(leaned, nullptr);
+    const auto sa = lit(plain, out.data()), sb = lit(leaned, out.data());
+    for (size_t c = 0; c < 3; c++) {
+      before[c] += double{a[c]};
+      after[c] += double{b[c]};
+      CHECK(sb[c] >= 0 && sb[c] <= sa[c]);
+    }
+    if (a[1] == sa[1] && a[1] > 0) CHECK(b[1] > 0);
+    soft_before += double{sa[1]};
+    soft_after += double{sb[1]};
+  }
+  CHECK(soft_before > 0 && soft_after < 0.9 * soft_before);
+  for (size_t c = 0; c < 3; c++) CHECK(std::fabs(after[c] / before[c] - 1) < 0.05);
 }
 
 // A field is worked out once for one scene and Spec, read back after, and never for another's.

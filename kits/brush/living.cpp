@@ -19,6 +19,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "brush/living_lean.hpp"
 #include "core/libm/libm.hpp"
 #include "relight/store.hpp"
 #include "save/xxh64.hpp"
@@ -355,6 +356,7 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
     }
     if (store) store->write(key, relight::write_field(out.field));
   }
+  lean_on_lamps(out.field, out.world.scene, input.lean);
   return out;
 }
 
