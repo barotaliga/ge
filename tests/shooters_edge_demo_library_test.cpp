@@ -1,6 +1,6 @@
 // The loaded game's recordings kept known for DEMOS (games/shooters_edge/client/demo_library.hpp):
 // a real recording of each game this build plays read off a folder into the library's facts,
-// another game's refused in words, and the packs' own handed to the page.
+// another game's left out of the list, and the packs' own handed to the page.
 //
 // ge:summary Tests: each game's sample recording found, read to its scores and searched
 // ge:keywords test demo-library recording_reader show_game packed finish_packed demo_folders
@@ -52,7 +52,11 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
   for (const cl::ClientModule* m : games) {
     const cl::GameAdapter& adapter = cl::adapter_of(m->id);
     const std::string ext(adapter.game->demo_extensions.front());
+    std::vector<uint8_t> ged;
+    std::string error;
+    CHECK_MSG(cl::pack_demo(m->sample_recording(), ged, error), error);
     put(root / "mine" / ("match-" + std::string(m->id) + ext), m->sample_recording());
+    put(root / "mine" / ("match-" + std::string(m->id) + ".ged"), ged);
   }
   for (const cl::ClientModule* m : games) {
     const std::string id(m->id);
@@ -87,13 +91,11 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
         CHECK_MSG(!f.map.empty() && f.players.size() >= 2 && f.duration_ms > 0, id);
         const auto hits = gr::search_recordings(*rows, "map:" + f.map, -2, gr::player_today());
         CHECK_MSG(!hits.empty(), id);
-      } else if (f.read == gr::ReadState::ok) {
-        CHECK_MSG(false, f.name + " is another game's and was read as " + id + "'s");
       } else {
-        CHECK(!f.why.empty());
+        CHECK_MSG(false, f.name + " is another game's and stands in " + id + "'s list");
       }
     }
-    CHECK_MSG(ok == 1, id);
+    CHECK_MSG(ok == 2, id);  // its own form and ours, in the folder they all share
     CHECK_MSG(menu.demos().count() == rows->size() + 1, id);
   }
   fs::remove_all(root, ec);

@@ -68,7 +68,10 @@ gr::RecordingReader recording_reader(const GameAdapter& game) {
   return [game = std::make_shared<const GameAdapter>(game)](
              const std::string& path, gr::RecordingFacts& out, std::string& why) {
     DemoBoard board;
-    if (!read_demo_board_file(path, board, why, game.get())) return false;
+    if (!read_demo_board_file(path, board, why, game.get())) {
+      if (board.other_game) out.read = gr::ReadState::elsewhere;
+      return false;
+    }
     recording_of(std::move(board), out);
     return true;
   };
