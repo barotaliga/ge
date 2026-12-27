@@ -34,6 +34,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
@@ -115,12 +116,14 @@ struct Window {
   ge::console::Console con;
   sm::GameMenu menu;
   cl::DemoLibrary demos;
+  cl::RemixSettings remix;
   sm::Host host;
   Window() {
     for (const char* c : {"playdemo", "map", "sv", "quit", "connect", "screenshot", "newgame",
                           "load", "save", "disconnect"})
       con.add_command(c, "", [](ge::console::Console&, const ge::console::Args&) {});
     menu.add_cvars(con);
+    cl::bind_remix(con.cvars(), &remix);  // cr_menu
     host = {.console = &con, .maps = {"start", "halls"}};
   }
   void press(const ui::MenuInput& in) { menu.update(in, false, host, 0.016); }
@@ -264,7 +267,7 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   w.demos.finish_packed();
   for (const Viewport& v : viewports) shots.walk(w, v, static_cast<int>(lab.arg_num("pick")), find);
   if (lab.arg("modern") == "1") {
-    w.con.execute("menu_look modern");
+    w.con.execute("cr_menu se");
     shots.look += "-modern";
     for (const Viewport& v : viewports)
       shots.walk(w, v, static_cast<int>(lab.arg_num("pick")), find);

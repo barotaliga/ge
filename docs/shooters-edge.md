@@ -307,7 +307,8 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   the server's console (`sv timelimit 10`, `sv sv_gravity 600`; a setting of the match
   you host also works by its name alone, `timelimit 10`),
   `sensitivity <degrees a mouse count>` (0.066 by default), `m_invert 1` (both cvars, saved
-  with the player's settings), `menu_look auto|classic|modern`, `togglemenu`, `vid_classic 1`
+  with the player's settings), `cr_menu se` (Shooter's Edge's own menus in any
+  game), `togglemenu`, `vid_classic 1`
   (the pack's own picture; `modern`, the default, is our sky, filtered textures, real-time
   lights, water, lava, slime, torch flames and weather) with the picture's other cvars
   (`r_fx_lights`, `r_fx_glow`, `r_bloom_strength`, `r_lava_glow`, `r_slime_glow`; the bloom's from the next
@@ -924,7 +925,7 @@ server's frames go on under it). Its pages are Quake's:
 | SETUP | NAME, SHIRT COLOUR (`topcolor`), PANTS COLOUR (`bottomcolor`): the player's user info, sent to the server as it changes |
 | OPTIONS | CUSTOMIZE CONTROLS, GO TO CONSOLE, RESET TO DEFAULTS, SCREEN SIZE, BRIGHTNESS (`gamma`), MOUSE SPEED (`sensitivity`), MUSIC VOLUME, SOUND VOLUME, INVERT MOUSE (`m_invert`), LOOKSPRING, LOOKSTRAFE, VIDEO OPTIONS, SCREENSHOTS, CLASSIC REMIX, RULESET, SERVER SETTINGS |
 | CUSTOMIZE CONTROLS | ATTACK, MOVE FORWARD, MOVE BACK, STEP LEFT, STEP RIGHT, JUMP, WALK / RUN (`+speed`), SIDESTEP (`+strafe`), TURN LEFT, TURN RIGHT, NEXT WEAPON: each the keys bound to it; ENTER, then the key (BACKSPACE clears, ESCAPE leaves it, a third key replaces both) |
-| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), HUD (`hud_style`), MENU LOOK (`menu_look`), FULLSCREEN, HELD WEAPON |
+| VIDEO | QUALITY (`r_quality`, 0 to 10; only when classic enhance is built in), HUD (`hud_style`), FULLSCREEN, HELD WEAPON |
 | HELD WEAPON | SHOW WEAPON (`r_viewmodel`), HANDS AND ARMS, HELD (`r_viewmodel_center`), SWAY (`r_viewmodel_sway`), MUZZLE FIRE (`r_muzzleflash_smoke`), SPENT SHELLS (`r_shells`) |
 | HELP | no row: the free episode's end shows it (in the classic look, the pack's help pages) |
 | QUIT | YES (`quit`), NO |
@@ -948,12 +949,19 @@ server's frames go on under it). Its pages are Quake's:
   it again when the menu closes.
 - **The settings are kept**: every archived cvar and bind goes to `<game folder>/settings/config.cfg`
   when the menu closes and when the game quits, and is read back at the next start.
-- **Two looks** (`menu_look`): with `auto` (the default) the menu is drawn in the pack's own
+- **Two looks**: the game's own (the default) and Shooter's Edge's (`cr_menu se`, below). In the
+  first the menu is drawn in the pack's own
   pictures whenever the packs on the search path carry them (`gfx/mainmenu.lmp` and the rest,
   coloured by `gfx/palette.lmp`, the glyphs from `gfx.wad`): the plaque, the titles, the strips
   with the spinning cursor, the glyph rows, the help pages and the quit box on the classic
-  320 x 200 screen at a whole-number scale. Without them, or with `menu_look modern`, it is the
+  320 x 200 screen at a whole-number scale. Without them it is the
   engine's menu view over the darkened game. Nothing of the pack is copied or committed.
+- **Shooter's Edge's menus in any game** (`cr_menu se`; OPTIONS ▸ CLASSIC REMIX ▸ MENU): every page of
+  the played game, the one ESCAPE opens in a level, DEMOS, JOIN A GAME, SELECT GAME and the lobby
+  too, drawn in the engine's menu view, with every row the game has. It acts at once and with the
+  remix off (`cr_enabled 0`), is the player's own (no server sets it), and stands a mod's own menus
+  aside. The console keeps the game's letters and background. What is no page of rows stays the
+  game's own: its scoreboard, its loading screen and its report after a level (`menu_own`).
 - **Enhancing has no page**: a game loaded is enhanced in the background at once
   (`fs_enhance_auto 1`), or when the player types `enhance`; the console says when a run starts,
   when it ends and what failed.

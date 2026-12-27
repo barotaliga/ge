@@ -42,8 +42,8 @@ std::string_view GameMenu::first_page(const Host& host) const {
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   update_page(real, escape, host, dt);
   // Back at the root from a page of ours a mod's own menus stood behind: theirs again.
-  if (open_ && hosted_ && !theirs_ && !own_screen_ && !in_gallery_ && !in_servers_ && !in_demos_ &&
-      !in_games_ && main_.at_root())
+  if (open_ && hosted_ && !theirs_ && !ours() && !own_screen_ && !in_gallery_ && !in_servers_ &&
+      !in_demos_ && !in_games_ && main_.at_root())
     show(host, first_page(host));
 }
 
@@ -113,6 +113,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
     if (escape) show(host, first_page(host));
     return;
   }
+  if (theirs_ && ours()) show(host, first_page(host));  // `cr_menu se` typed over a mod's menus
   if (theirs_) {
     if (!game_table(*table_).hosted->update(hosted_.get(), in, dt)) hide();
     return;

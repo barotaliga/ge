@@ -3,7 +3,7 @@
 //
 // ge:summary The main menu's console side: its cvars and its commands (togglemenu, pushmenu,
 // ge:summary popmenu, the looks)
-// ge:keywords menu game-menu add_cvars togglemenu pushmenu popmenu forcemenuoff menu_look cvars
+// ge:keywords menu game-menu add_cvars togglemenu pushmenu popmenu forcemenuoff cvars
 // ge:keywords commands
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
@@ -53,7 +53,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .max = 10,
                     .values = "0: by the window, a quarter smaller than the menu (the default); "
                               "1..10: that many times the game's own size",
-                    .related = "menu_look"},
+                    .related = "cr_menu"},
                    &art_.lobby_scale);
   con.cvars().bind({.name = "hud_scores_scale",
                     .fallback = "0",
@@ -66,15 +66,6 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                               "times the game's own size",
                     .related = "hud_scale"},
                    &art_.scores_scale);
-  con.cvars().bind({.name = "menu_look",
-                    .fallback = "auto",
-                    .flags = ge::console::kArchive,
-                    .help = "The main menu's look.",
-                    .kind = ge::console::CvarKind::text,
-                    .values = "auto: the pack's own pictures when the packs have them (the "
-                              "default); classic: the pack's; modern: ours",
-                    .related = "menu_lobby_scale cr_menu"},
-                   &look_);
   con.cvars().bind({.name = "menu_script",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
@@ -83,7 +74,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: the game's own pages; 1: the script's pages over them (the "
                               "default)",
-                    .related = "menu_look"},
+                    .related = "cr_menu"},
                    &use_script_);
 #if SE_CLASSIC_ENHANCE
   con.cvars().bind({.name = "fs_enhance_auto",

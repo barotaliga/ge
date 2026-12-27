@@ -2,9 +2,10 @@
 // the player's presses, and draw it over the world each frame, in one of two looks:
 //
 // - **classic**: the pack's own pictures (classic_view.hpp), when the packs on the search path
-//   carry the classic menu's art (classic_art.hpp) and `menu_look` is `auto` or `classic`;
-// - **modern**: the engine's menu view (ui/menu_view.hpp) over the darkened game, the game's name
-//   at the top of the column, the dimmed rows' reason in the footer.
+//   carry the classic menu's art (classic_art.hpp), or the game's own look (own_look.hpp);
+// - **modern**: Shooter's Edge's own, the engine's menu view (ui/menu_view.hpp) over the darkened
+//   game, the game's name at the top of the column, the dimmed rows' reason in the footer: with
+//   `cr_menu se` (client/remix.hpp) in any game, and where the packs carry no menu pictures.
 //
 // Classic enhance has no page of its own: a game loaded is enhanced in the background when
 // `fs_enhance_auto` is on (the default), or when the player types `enhance` (`enhance_game`), and
@@ -40,12 +41,12 @@
 //
 // The commands it registers: `togglemenu` (what ESCAPE does), `menu_main`, `menu_options`,
 // `menu_quit`, `menu_screenshots`, `menu_servers`, `menu_demos`, `menu_games` (the menu opened on
-// that page), `menu_own` (the game's own screen, own_screen.hpp) and `enhance`; the cvars
-// `menu_look` (auto, classic, modern) and `fs_enhance_auto` (1: a game loaded is enhanced in the
+// that page), `menu_own` (the game's own screen, own_screen.hpp) and `enhance`; the cvar
+// `fs_enhance_auto` (1: a game loaded is enhanced in the
 // background at once). The game runs on under the menu; the keys go to it.
 //
 // ge:summary The main menu over the game: ESCAPE, the presses, the classic or modern look, enhance
-// ge:keywords menu main-menu escape togglemenu menu_look classic modern look overlay pointer
+// ge:keywords menu main-menu escape togglemenu cr_menu classic modern look overlay pointer
 // ge:keywords classic-enhance enhance job switches help-pages window shooters-edge press_key
 // ge:keywords waiting-key rebind controls enhance_game fs_enhance_auto hold_level_zero
 // ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
@@ -105,7 +106,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameMenu& operator=(const GameMenu&) = delete;
   ~GameMenu();
 
-  // Registers `menu_look`, the menu's commands, the classic-enhance switches and `r_quality`
+  // Registers the menu's commands, the classic-enhance switches and `r_quality`
   // (quality.hpp) on `con`, which must outlive the menu. `recipes` (the window's -recipes): a
   // recipe's commands too, `menu_press`, `menu_select`, `menu_list` and the console's `sleep`
   // (docs/console.md § Recipes); a player's window has none.
@@ -230,10 +231,12 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void settle() { settle_ = true; }
   // The look the menu draws in now.
   bool classic() const;
-  // The game's own look is up (own_look.hpp): its pictures loaded and `menu_look` not `modern`.
+  // The game's own look is up (own_look.hpp): its pictures loaded and `cr_menu` not `se`.
   // Another game's worn over the pages (`wear`) is one; the game's own stands aside for it, and for
   // another game's classic set (`ClassicArt::worn`).
-  bool own() const { return look_art() != nullptr && look_ != "modern"; }
+  bool own() const { return look_art() != nullptr && !ours(); }
+  // `cr_menu se`: Shooter's Edge's own menus in the played game's place, a mod's own among them.
+  bool ours() const;
   // The look draws its own mouse pointer over the page up (the window hides the system's).
   bool draws_pointer() const;
   // The glyph sheet the list pages are written in: the classic set's, the own look's, or null.
@@ -289,7 +292,6 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void update_games(const ge::ui::MenuInput& in, Host& host);
 
   ge::console::Console* con_ = nullptr;
-  std::string look_ = "auto";
   ClassicArt art_;
   void load_own_art();
   const ge::vfs::SearchPath* own_files_ = nullptr;  // set_table's

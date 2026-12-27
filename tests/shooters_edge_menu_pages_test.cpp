@@ -1,8 +1,8 @@
 // Shooter's Edge's main menu, page by page: CUSTOMIZE CONTROLS binding the next key; brightness;
 // classic enhance in the console; SELECT GAME; the classic pictures read from a pack's files and
 // the pages' title pictures; a classic game's console; LOAD and SAVE's slots; SETUP's hostname and
-// figure; a long page scrolling to its focus; both looks laying every page out clean; the menu's
-// size; the ruleset row; classic remix's one page.
+// figure; a long page scrolling to its focus; both looks laying every page out clean; `cr_menu se`;
+// the menu's size; the ruleset row; classic remix's one page.
 //
 // ge:summary Tests the main menu's pages: controls, pictures, load and save, setup, both looks,
 // ge:summary remix
@@ -28,6 +28,8 @@
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -401,6 +403,64 @@ TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
     dl.begin(640, 400);
     g.draw(dl, 640, 400, 0.25);
     CHECK_MSG(g.problems().empty(), row);
+  }
+}
+
+// `cr_menu se`: Shooter's Edge's own menus in a game that has its own, at once and back, over the
+// game's own page in a level too; nothing set, or another game named, leaves the game's own.
+TEST(cr_menu_se_draws_our_own_menus_in_any_game) {
+  const auto files = sm::q1_menu_fixture_files();
+  for (const sm::MenuTable* table : {&sm::q1_menu(), &sm::q2_menu(), &sm::q3_menu()}) {
+    World w;
+    std::string menu;
+    w.con.cvars().bind({.name = "cr_menu", .kind = ge::console::CvarKind::text}, &menu);
+    const auto set = [&](std::string_view to) {
+      w.con.cvars().set("cr_menu", to, ge::console::Source::local);
+    };
+    sm::GameMenu g;
+    g.add_cvars(w.con);
+    sm::Host host{.console = &w.con, .maps = {"start"}, .table = &g.set_table(*table)};
+    sm::ClassicArt art;
+    std::string error;
+    CHECK(sm::load_q1_menu_art(fixture_find(files), &art, &error));
+    g.set_art(art);
+    CHECK_MSG(g.classic(), std::string(table->game));
+    for (const std::string_view page : {std::string_view("main"), table->in_level}) {
+      if (page.empty()) continue;
+      g.show(host, page);
+      const std::string up = g.main().top().id;
+      set("se");
+      CHECK_MSG(!g.classic(), std::string(table->game));
+      CHECK(g.open() && g.main().top().id == up);  // the page stays up in the other look
+      for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{390, 844}}) {
+        DrawList dl;
+        dl.begin(width, height);
+        g.draw(dl, width, height, 0.25);
+        CHECK(dl.size() > 0);
+        for (const std::string& p : g.problems()) CHECK_MSG(false, up + ": " + p);
+      }
+      set("q2");
+      CHECK(g.classic());
+      set("");
+      CHECK(g.classic());
+    }
+  }
+}
+
+// The page that names whose menus are drawn offers Shooter's Edge's in every game of the build: a
+// game ported anew is held to it as soon as its row is in.
+TEST(every_game_s_menu_offers_shooters_edge_s_menus) {
+  namespace cl = shooters_edge::client;
+  CHECK(!cl::client_modules().empty());
+  for (const cl::ClientModule* m : cl::client_modules()) {
+    const cl::GameAdapter& game = cl::adapter_of(std::string_view(m->id));
+    int offered = 0;
+    for (const sm::Entry& e : game.menu(game).entries)
+      if (e.id == "cr_menu")
+        for (const auto& choice : e.choices) offered += choice.value == "se" ? 1 : 0;
+    CHECK_MSG(offered == 1, std::string(m->id) +
+                                ": no row of its menu sets cr_menu se; next: give its table the "
+                                "shared CLASSIC REMIX page (menu/main_menu_table.cpp's)");
   }
 }
 

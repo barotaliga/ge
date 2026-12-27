@@ -142,6 +142,18 @@ TEST(remix_parts_that_need_no_map_started_apply_during_one) {
   CHECK(begun.enabled && begun.items.empty() && begun.monsters.empty() && begun.physics == "q2");
 }
 
+TEST(our_own_menus_ask_nothing_of_the_remix) {
+  cl::RemixSettings s;
+  s.menu = "se";
+  CHECK(!cl::asks_screen(s));
+  CHECK(cl::remix_parts(s) == cl::remix_parts(cl::RemixSettings{}));
+  s.enabled = true;
+  s.items = "se";
+  CHECK(!cl::asks_others(s));  // nor another game's files, beside our own arsenal
+  s.menu = "q2";
+  CHECK(cl::asks_screen(s) && cl::asks_others(s));
+}
+
 TEST(the_console_names_the_remix_settings_that_wait) {
   cl::RemixSettings taken;
   taken.enabled = true;
