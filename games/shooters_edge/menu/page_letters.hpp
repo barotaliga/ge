@@ -19,6 +19,6 @@
 namespace shooters_edge::menu {
 
 // `keep`: what the kit's functions draw through, held as long as the letters are.
-ge::ui::PageLetters lend_letters(LetterKit kit, std::shared_ptr<const void> keep = nullptr);
+ge::ui::PageLetters lend_letters(LetterKit kit, const std::shared_ptr<const void>& keep = nullptr);
 
 }  // namespace shooters_edge::menu

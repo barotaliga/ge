@@ -32,7 +32,7 @@ LetterInk ink_of(ui::LetterRole role) {
 
 }  // namespace
 
-ui::PageLetters lend_letters(LetterKit kit, std::shared_ptr<const void> keep) {
+ui::PageLetters lend_letters(LetterKit kit, const std::shared_ptr<const void>& keep) {
   const auto k = std::make_shared<const LetterKit>(std::move(kit));
   ui::PageLetters l;
   l.high = k->h;
