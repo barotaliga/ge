@@ -96,7 +96,8 @@ class Evening {
       return true;
     };
     lb::play_begin(run_, std::move(asked_), std::move(lines));
-    for (double at = 0; at < until_s; at = double(server_.now_us) * 1e-6) {
+    while (double(server_.now_us) * 1e-6 < until_s) {
+      const double at = double(server_.now_us) * 1e-6;
       gs::server_frame(server_);
       gn::sim_advance(wire_, server_.now_us);
       lb::play_step(run_, at);
