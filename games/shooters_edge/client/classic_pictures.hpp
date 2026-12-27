@@ -55,7 +55,9 @@ struct ClassicPictures {
   bool letters_swapped = false;  // `menu.glyphs` is another game's (classic remix's cr_charset)
   bool own_things = false;       // the rules play with our own things (`cr_items se`): the bar
                                  // shows ours (classic/own_icons.hpp); `hud` already does
-  CrosshairMarks crosshair;      // cr_crosshair's game's marks; empty: the played game's own
+  // The mouse pointers the menu's game offers (menu/pointers.hpp); empty: it offers none.
+  std::vector<menu::OfferedPointer> pointers;
+  CrosshairMarks crosshair;  // cr_crosshair's game's marks; empty: the played game's own
 };
 
 struct GameAdapter;

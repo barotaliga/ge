@@ -10,8 +10,8 @@
 #include <string>
 #include <utility>
 
-#include "console/binds.hpp"
 #include "console/cvar.hpp"
+#include "ui/menu_controls.hpp"
 
 namespace shooters_edge::menu {
 
@@ -53,50 +53,26 @@ const Control* control_of(std::string_view id, std::span<const Control> list) {
 
 namespace {
 
-// The keys bound to any of `spellings` (lower case), in the binds' order.
-std::vector<std::string> keys_of(const ge::console::Binds& binds,
-                                 std::span<const std::string> spellings) {
-  std::vector<std::string> out;
-  for (const auto& [key, cmd] : binds.table(ge::console::BindMode::game))
-    if (std::find(spellings.begin(), spellings.end(), ge::console::lower(cmd)) != spellings.end())
-      out.push_back(key);
-  return out;
-}
-
-// `command` and its older spelling, lower case.
-std::vector<std::string> spellings_of(std::string_view command) {
-  std::vector<std::string> out = {ge::console::lower(command)};
+// `command` as the engine's move: its older spelling with it.
+ge::ui::Move move_of(std::string_view command) {
+  ge::ui::Move move{ge::console::lower(command), {}};
   for (const auto& [now, was] : kOlderSpellings)
-    if (out[0] == now) out.emplace_back(was);
-  return out;
+    if (move.command == now) move.older.emplace_back(was);
+  return move;
 }
 
 }  // namespace
 
-std::vector<std::string> bound_keys(const ge::console::Binds& binds, std::string_view command) {
-  return keys_of(binds, spellings_of(command));
-}
-
 std::vector<std::string> bound_keys(const ge::console::Console& con, std::string_view command) {
-  std::vector<std::string> spellings = spellings_of(command);
-  for (const auto& [name, target] : con.command_synonyms())
-    if (ge::console::lower(target) == spellings[0]) spellings.push_back(ge::console::lower(name));
-  return keys_of(con.binds(), spellings);
+  return ge::ui::keys_of(move_of(command), con);
 }
 
 bool bind_control(ge::console::Console& con, std::string_view command, std::string_view key) {
-  std::string k;
-  if (!ge::console::normalize_key(key, k)) return false;
-  const std::vector<std::string> had = bound_keys(con, command);
-  if (had.size() >= 2)
-    for (const std::string& old : had) con.binds().remove(ge::console::BindMode::game, old);
-  con.binds().set(ge::console::BindMode::game, k, command);
-  return true;
+  return ge::ui::bind_key(move_of(command), key, con);
 }
 
 void unbind_control(ge::console::Console& con, std::string_view command) {
-  for (const std::string& k : bound_keys(con, command))
-    con.binds().remove(ge::console::BindMode::game, k);
+  ge::ui::clear_keys(move_of(command), con);
 }
 
 std::string controls_tab_page(std::string_view tab, bool first) {

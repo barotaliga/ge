@@ -89,9 +89,11 @@
 #include "vfs/partial.hpp"
 #include "vfs/unpack.hpp"
 
-namespace shooters_edge::client {
+namespace ge::replay {
+struct InputTrack;  // keys_trail.hpp
+}
 
-struct DemoKeys;  // demo_keys.hpp
+namespace shooters_edge::client {
 
 namespace sh = ge::shooter;
 
@@ -693,9 +695,9 @@ struct Demo {
   // player's own updates are seen (a player's place goes only to those who could see him); for a
   // pass over every player (mvd_keys.hpp), never for a view.
   bool every_player = false;
-  // The players' input its replay file's commands track holds (demo_keys.hpp; null: none), read
+  // The players' input its replay file's commands track holds (null: none), read
   // when it was opened, for the keys over the demo (`demo_keys`).
-  std::shared_ptr<const DemoKeys> keys;
+  std::shared_ptr<const ge::replay::InputTrack> keys;
   size_t pos = 0;
   // Where the record that began the newest level starts, when the format's reader tells (a
   // multiview recording's, whose frames end a record into the next level); else 0.
