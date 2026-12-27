@@ -277,28 +277,10 @@ bool run_own(Game& g, std::string_view line) {
       g.cvars.set("ui_singleplayeractive", "0", con::Source::code);
     return true;
   }
-  if (ge::gen3::same_word(word, "path")) {  // the search path, the source searched first at the top
-    say_lines(g, gc::content::search_path_text(g.files));
+  if (gen3_file_line(g.files, words, g.said)) return true;
+  if (ge::gen3::vm_line(words, "qagame", g.serve.game ? sv::q3_mod_core(*g.serve.game) : nullptr,
+                        g.said))
     return true;
-  }
-  if (ge::gen3::same_word(word, "dir") || ge::gen3::same_word(word, "fdir") ||
-      ge::gen3::same_word(word, "whereis")) {
-    std::vector<std::string> asked = words;  // the words answer in any case
-    for (char& c : asked[0]) c = char(c | 0x20);
-    std::string out;
-    gc::content::fs_command(g.files, asked, out);
-    say_lines(g, out);
-    return true;
-  }
-  if (ge::gen3::same_word(word, "vminfo") ||
-      ge::gen3::same_word(word, "vmprofile")) {  // q3_vm_words.hpp
-    sv::Q3ModuleCore* module = g.serve.game ? sv::q3_mod_core(*g.serve.game) : nullptr;
-    for (std::string& row : ge::gen3::same_word(word, "vminfo")
-                                ? sv::q3_vm_info("qagame", module)
-                                : sv::q3_vm_profile("qagame", module))
-      g.said.push_back(std::move(row));
-    return true;
-  }
   if (g.own_bots && ge::gen3::same_word(word, "addbot")) {
     // No name: a bot of the list no one plays yet, at the skill a bot is given when none is
     // named (a skill alone picks one: q3/bots/q3_module.cpp).

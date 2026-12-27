@@ -1,7 +1,7 @@
 // LAB `se-q3-vmprofile`: WHERE A MOD'S RULES SPEND THEIR TIME. A mod's compiled rules (`--module`:
 // a pack holding vm/qagame.qvm, or the file itself) play `--seconds` of free for all on `--map`
 // from `--pack` with the bots `--addbot` names, between the server's two `vmprofile` words
-// (q3/server/q3_vm_words.hpp): the first starts the count, the second prints each function's share
+// (kits/gen3/vm_words.hpp): the first starts the count, the second prints each function's share
 // of the instructions run. A function is named from `--symbols` (the module's `qagame.map`, or a
 // pack holding `vm/qagame.map`) when given. The tables are `vminfo` and `vmprofile` as the console
 // prints them; the pictures are the shares as bars and the map from above with the bots' paths.
@@ -10,7 +10,7 @@
 // ge:summary Lab: a hosted Quake III Arena mod's time by function through vminfo and vmprofile
 // ge:keywords lab q3 vmprofile vminfo se-q3-vmprofile qagame module-profile symbol-map q3dm17
 // ge:skill progs labs
-// ge:test tests/shooters_edge_q3_vm_words_test.cpp
+// ge:test tests/gen3_vm_words_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -21,13 +21,13 @@
 
 #include "core/num_text.hpp"
 #include "gen3/text.hpp"
+#include "gen3/vm_words.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -157,7 +157,7 @@ void run(gl::Lab& lab) {
              "Read q3_mod_core in q3/server/q3_mod_host.cpp. Skill: progs.");
     return;
   }
-  const std::vector<std::string> started = sv::q3_vm_profile("qagame", core);
+  const std::vector<std::string> started = ge::gen3::vm_profile("qagame", core);
 
   const double seconds = lab.arg_num("seconds");
   const int32_t end_ms = s.time_ms + static_cast<int32_t>(seconds * 1000);
@@ -183,12 +183,12 @@ void run(gl::Lab& lab) {
   for (const gp::QvmProfileRow& row : rows) total += row.instructions;
   const size_t most = size_t(lab.arg_num("rows"));
   gl::LabTable info{"vminfo", {"line"}, {}};
-  for (const std::string& line : sv::q3_vm_info("qagame", core)) info.rows.push_back({line});
+  for (const std::string& line : ge::gen3::vm_info("qagame", core)) info.rows.push_back({line});
   lab.table(info);
   gl::LabTable profile{
       "vmprofile, typed again after " + fixed(seconds, 0) + " s on " + spec.name, {"line"}, {}};
   for (const std::string& line : started) profile.rows.push_back({"(first) " + line});
-  for (const std::string& line : sv::q3_vm_profile("qagame", core, most))
+  for (const std::string& line : ge::gen3::vm_profile("qagame", core, most))
     profile.rows.push_back({line});
   lab.table(profile);
   lab.metric("functions", static_cast<double>(rows.size()), "functions");
@@ -196,7 +196,7 @@ void run(gl::Lab& lab) {
   if (!rows.empty())
     lab.metric("heaviest-share", 100.0 * double(rows[0].instructions) / double(total), "%");
 
-  const std::map<int32_t, std::string> names = sv::q3_vm_symbols(symbols);
+  const std::map<int32_t, std::string> names = ge::gen3::vm_symbols(symbols);
   lab.shot(
       {"shares",
        "THE MOD'S RULES BY FUNCTION ON " + spec.name,
@@ -233,8 +233,8 @@ void run(gl::Lab& lab) {
 
   if (rows.empty())
     lab.fail("vmprofile counted nothing while the mod's rules played",
-             "Read qvm_profile in kits/progs/qvm.cpp and q3_vm_profile in "
-             "q3/server/q3_vm_words.cpp. Skill: progs.");
+             "Read qvm_profile in kits/progs/qvm.cpp and vm_profile in "
+             "kits/gen3/vm_words.cpp. Skill: progs.");
 }
 
 const gl::LabSpec kSpec{

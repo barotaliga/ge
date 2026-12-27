@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/bot_server.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -181,7 +182,6 @@ Q3BrainArms q3_brain_arms() {
 namespace {
 
 constexpr int32_t kInventorySlots = 256;
-constexpr int32_t kThinkMs = 100, kThinkMostMs = 200;
 constexpr float kItemsEvery = 0.3f;  // seconds between looks at the level's items
 constexpr float kGreetWithin = 8;    // seconds after joining in which a bot may still greet
 
@@ -248,9 +248,8 @@ void lend(Q3Brains& br, const Q3Server& s) {
   ge::gen3::bot_setting_set(b.settings, "g_gametype", std::to_string(s.game.set.game_type));
   // bot_reloadcharacters, as the library is set up: each bot's character, weights and chat read
   // afresh rather than shared.
-  const ge::console::Cvar* fresh = q3_settings_of(s).find("bot_reloadcharacters");
-  ge::gen3::bot_setting_set(b.settings, "bot_reloadcharacters",
-                            fresh != nullptr ? fresh->value : "0");
+  const bool fresh = ge::gen3::bot_server_settings(q3_settings_of(s)).fresh_characters;
+  ge::gen3::bot_setting_set(b.settings, "bot_reloadcharacters", fresh ? "1" : "0");
   br.lent = true;
 }
 
@@ -373,9 +372,7 @@ void report(Q3Server& s, Q3Brains& br, const Q3Mind& m, int slot) {
 // THE CLOCK.
 
 int32_t think_ms(const Q3Server& s) {
-  const ge::console::Cvar* c = q3_settings_of(s).find("bot_thinktime");
-  const int32_t ms = c != nullptr ? static_cast<int32_t>(c->number) : kThinkMs;
-  return std::clamp(ms, 1, kThinkMostMs);
+  return ge::gen3::bot_server_settings(q3_settings_of(s)).think_ms;
 }
 
 // The minds' thoughts spread over a think time.
@@ -929,22 +926,19 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   const ge::console::Cvar* paused = q3_settings_of(s).find("bot_pause");
   if (paused != nullptr && paused->number != 0) return idle;
   if (!ready(br, s)) return idle;
-  const ge::console::Cvar* jumps = q3_settings_of(s).find("bot_rocketjump");
-  br.rocket_jumps = jumps == nullptr || jumps->number != 0;
+  const ge::gen3::BotServerSettings set = ge::gen3::bot_server_settings(q3_settings_of(s));
+  br.rocket_jumps = set.rocket_jumps;
+  br.grapples = set.grapples;
+  br.no_chat = set.no_chat;
+  br.fast_chat = set.fast_chat;
   const ge::console::Cvar* sp_skill = q3_settings_of(s).find("g_spSkill");
   br.sp_skill = sp_skill == nullptr ? 2 : static_cast<int32_t>(sp_skill->number);
-  const ge::console::Cvar* hook = q3_settings_of(s).find("bot_grapple");
-  br.grapples = hook != nullptr && hook->number != 0;
-  const ge::console::Cvar* quiet = q3_settings_of(s).find("bot_nochat");
-  const ge::console::Cvar* fast = q3_settings_of(s).find("bot_fastchat");
-  br.no_chat = quiet != nullptr && quiet->number != 0;
-  br.fast_chat = fast != nullptr && fast->number != 0;
   const ge::console::Cvar* hard = q3_settings_of(s).find("bot_challenge");
   const ge::console::Cvar* doors = q3_settings_of(s).find("bot_predictobstacles");
   br.challenge = hard != nullptr && hard->number != 0;
   br.foresee_doors = doors == nullptr || doors->number != 0;
   br.tricks.on = q3_brain_tricks(q3_settings_of(s));
-  const int32_t every = think_ms(s);
+  const int32_t every = set.think_ms;
   if (br.frame_ms != s.time_ms) {  // the first bot this frame begins the library's
     const int32_t elapsed = br.frame_ms < 0 ? every : s.time_ms - br.frame_ms;
     br.frame_ms = s.time_ms;

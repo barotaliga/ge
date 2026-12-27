@@ -404,9 +404,8 @@ const gs::ServerGame& make() {
     s.base_dir = "baseq3";
     s.rules = all_rules().data();
     s.rule_count = int(all_rules().size());
-    static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
-    s.names = kNames;
-    s.name_count = int(std::size(kNames));
+    s.names = ge::gen3::kServerSettingNames;
+    s.name_count = int(std::size(ge::gen3::kServerSettingNames));
     // Then what the rules and their server bind for themselves (g_speed, timelimit).
     static const std::vector<gs::GameRule> rules = [&s] {
       std::vector<gs::GameRule> all(all_rules().begin(), all_rules().end());
@@ -425,10 +424,8 @@ const gs::ServerGame& make() {
     // The core's `timescale` and `fixedtime` (cheats): the server's frames at the game's speed.
     s.game_speed = true;
     s.speed = speed;
-    // The game's spelling of the core's `resetall`.
-    static constexpr gs::CommandName kCommands[] = {{"cvar_restart", "resetall"}};
-    s.command_names = kCommands;
-    s.command_name_count = int(std::size(kCommands));
+    s.command_names = ge::gen3::kServerCommandNames;
+    s.command_name_count = int(std::size(ge::gen3::kServerCommandNames));
     s.set_seats = set_seats;
     s.hash = hash;
     s.console_lines = console_lines;
