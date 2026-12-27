@@ -106,6 +106,7 @@ struct BorrowedGame {
   std::string install;
   std::string name;     // the game in the player's words
   bool things = false;  // more than its menu, its letters and its marks on the screen
+  bool map = false;     // the map played is one of its own
 };
 
 class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject

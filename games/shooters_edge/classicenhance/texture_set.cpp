@@ -165,7 +165,7 @@ std::string gigabytes(uint64_t bytes) {
 
 // Whether the disk holds what the set writes and leaves the player some; the reason in `*error`.
 bool room_for(const TextureSet& set, const RunOptions& o, const Reports& rep, std::string* error) {
-  constexpr uint64_t kLeft = 1000 * 1000 * 1000;
+  constexpr uint64_t kLeft = uint64_t{1000} * 1000 * 1000;
   std::error_code ec;
   fs::create_directories(set.dir, ec);
   const fs::space_info disk = fs::space(set.dir, ec);

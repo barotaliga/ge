@@ -26,6 +26,12 @@ TEST(a_borrowed_game_is_named_once_with_what_it_lends) {
   const auto screen = sc::borrowed_games(s, state, "q3");
   CHECK(screen.size() == 1 && screen[0].install == "/games/one" && !screen[0].things);
 
+  // A map of another game, alone or of one that lends more; the played game's own is none.
+  const auto map = sc::borrowed_games(s, state, "q3", "q2");
+  CHECK(map.size() == 2 && !map[0].map && map[1].name == "Quake II" && map[1].map);
+  CHECK(!map[1].things && sc::borrowed_games(s, state, "q3", "q1")[0].map);
+  CHECK(!sc::borrowed_games(s, state, "q3", "q3")[0].map);
+
   state.on = false;
   CHECK(sc::borrowed_games(s, state, "q3").empty());
 }

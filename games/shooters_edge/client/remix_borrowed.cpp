@@ -12,7 +12,7 @@
 namespace shooters_edge::client {
 
 std::vector<menu::BorrowedGame> borrowed_games(const RemixSettings& s, const RemixState& state,
-                                               std::string_view played) {
+                                               std::string_view played, std::string_view map_from) {
   std::vector<menu::BorrowedGame> out;
   if (!s.enabled || !state.on) return out;
   std::vector<std::string_view> seen;
@@ -35,6 +35,9 @@ std::vector<menu::BorrowedGame> borrowed_games(const RemixSettings& s, const Rem
   for (const std::string* part : {&s.items, &s.player, &s.sounds, &s.monsters, &s.announcer,
                                   &s.hitsound, &s.grapple, &s.techs})
     lends(*part, true);
+  lends(map_from, false);
+  if (const auto at = std::find(seen.begin(), seen.end(), map_from); at != seen.end())
+    out[size_t(at - seen.begin())].map = true;
   return out;
 }
 

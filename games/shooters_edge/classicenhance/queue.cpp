@@ -41,6 +41,8 @@ std::optional<EnhanceQueue::Leg> EnhanceQueue::next() const {
   std::vector<Leg> legs;
   if (!wants_.borrowed.empty()) legs.push_back({wants_.install, wants_.name, pictures});
   for (const Borrowed& b : wants_.borrowed) legs.push_back({b.install, b.name, pictures});
+  for (const Borrowed& b : wants_.borrowed)  // the walls the player stands among now
+    if (b.map) legs.push_back({b.install, b.name, {Stage::pack, Stage::textures}});
   legs.push_back({wants_.install, wants_.name, all});
   for (const Borrowed& b : wants_.borrowed)
     if (b.things) legs.push_back({b.install, b.name, {Stage::pack, Stage::models, Stage::sounds}});

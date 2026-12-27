@@ -457,8 +457,17 @@ bool remix_sync(MainRun& r, bool starting) {
         !waits.empty())
       console.print(waits);
   played.take(now, theirs, starting);
-  r.early.game_menu.set_borrowed(cl::borrowed_games(asked, remix.state, args.profile));
+  r.early.game_menu.set_borrowed(
+      cl::borrowed_games(asked, remix.state, args.profile, r.late.lent_map));
   return true;
+}
+
+void tell_lent_map(MainRun& r) {
+  const cl::LoadedMap* map = r.bench_map ? r.bench_map.get() : r.early.listen.map.get();
+  if (map == nullptr || map->from_game == r.late.lent_map) return;
+  r.late.lent_map = map->from_game;
+  r.early.game_menu.set_borrowed(
+      cl::borrowed_games(r.remix_now(), r.late.remix.state, r.args.profile, r.late.lent_map));
 }
 
 bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool starting) {

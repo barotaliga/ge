@@ -139,12 +139,12 @@ window enhances the install it opened in the background at once (`fs_enhance_aut
 it is, or when the player types `enhance`, the console saying when it is done. The games it borrows
 from (`cr_menu`, `cr_monsters` and the rest of classic remix) are enhanced with it, since what is
 borrowed is drawn from that game's own cache: `EnhanceQueue` (`queue.hpp`) makes the played game's
-pictures first, then the borrowed ones', then the rest, one run at a time, and `borrowed_games`
-(`client/remix_borrowed.hpp`) says which they are. Every start asks for all of it, so a cache an
-older version drew is made again by itself. The rebaked light is made only with `r_living 0`, the
-one look that reads it. New pictures and textures are worn as soon as their stage is written. Its only row in the game's menu is
-QUALITY on VIDEO; every switch is the console's and the config's (`docs/shooters-edge.md` §
-The main menu).
+pictures first, then the borrowed ones', then the walls of a game whose map is played, then the
+rest, one run at a time, and `borrowed_games` (`client/remix_borrowed.hpp`) says which they are.
+Every start asks for all of it, so a cache an older version drew is made again by itself. The
+rebaked light is made only with `r_living 0`, the one look that reads it. New pictures and textures
+are worn as soon as their stage is written. Its only row in the game's menu is QUALITY on VIDEO;
+every switch is the console's and the config's (`docs/shooters-edge.md` § The main menu).
 
 ## The switches
 

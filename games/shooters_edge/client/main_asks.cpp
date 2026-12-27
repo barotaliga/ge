@@ -320,6 +320,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (elsewhere) heard_here.stop();  // a demo or a server joined is heard instead
   const bool remix_ready =
       remix_sync(!cl::remix_waits(listen.map != nullptr || elsewhere, !next_map.empty()));
+  tell_lent_map(r);
   // A map asked for while a game is copied in waits for its files (the switch keeps it).
   if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready &&
       !copy_in.running()) {  // remix first

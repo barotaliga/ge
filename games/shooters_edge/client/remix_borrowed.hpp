@@ -18,8 +18,10 @@ namespace shooters_edge::client {
 
 // The games `s` takes a part of while `played` is played and the remix stands as `state`, each
 // once, the one with something on the screen first; none while the remix is off. `things` for a
-// game that lends more than the menu, the crosshair, the blood on the view or the awards.
+// game that lends more than the menu, the crosshair, the blood on the view or the awards; `map` for
+// the one whose map is played (`map_from`, LoadedMap::from_game; "" the played game's own map).
 std::vector<menu::BorrowedGame> borrowed_games(const RemixSettings& s, const RemixState& state,
-                                               std::string_view played);
+                                               std::string_view played,
+                                               std::string_view map_from = {});
 
 }  // namespace shooters_edge::client

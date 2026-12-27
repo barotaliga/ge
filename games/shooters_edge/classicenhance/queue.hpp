@@ -44,6 +44,7 @@ struct Borrowed {
   std::string install;  // its folder
   std::string name;     // the game in the player's words
   bool things = false;  // more than what is drawn on the screen: its monsters, items, sounds
+  bool map = false;     // one of its maps is played: its walls and floors
   bool operator==(const Borrowed&) const = default;
 };
 

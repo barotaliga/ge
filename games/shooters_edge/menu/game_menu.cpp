@@ -510,7 +510,7 @@ namespace {
 std::vector<ce::Borrowed> lent_by(const std::vector<BorrowedGame>& games) {
   std::vector<ce::Borrowed> out;
   out.reserve(games.size());
-  for (const BorrowedGame& g : games) out.push_back({g.install, g.name, g.things});
+  for (const BorrowedGame& g : games) out.push_back({g.install, g.name, g.things, g.map});
   return out;
 }
 

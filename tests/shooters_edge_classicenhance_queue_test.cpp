@@ -94,6 +94,17 @@ TEST(the_played_game_and_a_borrowed_menu_are_made_pictures_first) {
   for (const News& n : played_out(q)) CHECK(n.name == "Two" && !n.pictures && n.error.empty());
   CHECK(has(two, "models") && has(two, "sounds") && !has(two, "textures"));
 
+  // One of its maps played: its walls and floors too, before the played game's go on.
+  CHECK(ge::classic::write_record(one, "textures", "older"));
+  wants.borrowed = {{(root / "two").string(), "Two", false, true}};
+  q.start(wants, cache);
+  std::string walls;
+  for (const News& n : played_out(q))
+    if (n.world) walls += n.name + " ";
+  CHECK_MSG(walls.starts_with("Two One"), walls);
+  CHECK(has(two, "textures") && ge::classic::recorded_key(one, "textures") != "older");
+  wants.borrowed[0].map = false;
+
   // The borrowed game's pictures drawn by an older version: a plain start makes those again.
   CHECK(ge::classic::write_record(two, "pictures", "older"));
   q.start(wants, cache);
