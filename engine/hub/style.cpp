@@ -205,10 +205,12 @@ box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
    foot: one line, and a bar that fills or, with no share known, runs */
 .viewer .scene,.skin .viewer .scene{position:absolute;inset:0;min-height:0;aspect-ratio:auto;padding:4% 5% 84px;
 flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px 16px;overflow:hidden}
-.viewer .scene.shot,.skin .viewer .scene.shot{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.3) 30%,rgba(0,0,0,.35) 60%,
+.viewer .scene.shot,.skin .viewer .scene.shot{aspect-ratio:auto;background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.15) 30%,rgba(0,0,0,.2) 60%,
 rgba(0,0,0,.85)),var(--shot) center/cover}
-.scene .mapname{font-size:clamp(24px,5vw,44px);flex:1}.skin .scene .mapname{--gl:32px}
-.scene .board{width:100%;max-width:640px;margin:0 auto}
+.scene .mapname{font-size:clamp(24px,5vw,44px);margin-right:auto}
+.skin main.watch .scene .mapname .gl{--gl:clamp(24px,4vw,40px)}
+.scene .board{flex:0 0 100%;box-sizing:border-box;padding:0 max(0px,calc(50% - 320px))}
+main.watch>.stage>.act{margin:14px 0}
 ul.who{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0;padding:0;font-size:15px}
 .load{position:absolute;left:5%;right:5%;bottom:6%;color:#f2f2f2;text-shadow:0 1px 3px #000}
 .load p{margin:0 0 10px;font-size:15px;line-height:1.35}
@@ -278,7 +280,7 @@ html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .skin p a,.skin .addr a,.skin .small a{color:var(--dim)}
 .skin .btn{border-radius:0;border-width:2px;background:rgba(0,0,0,.45);padding:8px 10px;box-shadow:none}
 .skin .btn.watch,.skin .btn.play{background:var(--accent);border-color:var(--accent);box-shadow:none}
-.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
+:root .skin .map,:root.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
 .skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}
 html.skin main.watch h2{--gl:24px}

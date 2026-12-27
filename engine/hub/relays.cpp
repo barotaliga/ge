@@ -219,12 +219,10 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     std::string why;
     if (!r.alive(x.pid)) {
       r.stats.ended++;
-      why = "the relay's TV node ended (its log is relay-" + std::to_string(x.port) +
-            ".log beside the hub)";
+      why = "the broadcast broke off";
     } else if (!x.answered && now_us - x.started_us > r.config.start_us) {
       r.stats.silent++;
-      why = "the relay's TV node did not answer in time (its log is relay-" +
-            std::to_string(x.port) + ".log beside the hub)";
+      why = "the broadcast did not answer in time";
     } else if (now_us - x.wanted_us > r.config.idle_us) {
       r.stats.stopped_idle++;
     } else {
@@ -235,7 +233,8 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     r.said.push_back(
         "relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
         " stopped: " +
-        (why.empty() ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s" : why));
+        (why.empty() ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s"
+                     : why + " (the TV node's log is relay-" + std::to_string(x.port) + ".log)"));
     if (!why.empty()) set_failed(r, x.server, why);
     return true;
   });
