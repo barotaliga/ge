@@ -21,7 +21,9 @@
 //
 // A session that reads GPL source may write code only under that same licence: GPL-2.0-or-later
 // source for the GPL-2.0-or-later directories, GPL-3.0-or-later source for GPL-3.0-or-later ones,
-// and nothing on the MPL-2.0 side. `read` records it in the checkout (.cache/lift/read.json, never
+// and nothing on the MPL-2.0 side. One direction is open: this repository's OWN GPL-2.0-or-later code
+// (recorded as `--source=ge`) may be read for GPL-3.0-or-later code, which is built on it ("or later";
+// the owner's decision of 2026-12-27). An original project's GPL-2.0 source is not covered. `read` records it in the checkout (.cache/lift/read.json, never
 // committed: a new checkout is a new session); `check` (in `make precheck`) fails every changed
 // code file whose licence is not the one this session read: after reading GPL code, nothing is
 // implemented outside the GPL modules of that licence. Prose (docs, skills, Markdown) and the
@@ -148,9 +150,20 @@ function say(id, what) {
 // The code files a change writes: not prose, which carries facts in our words.
 // The build's lists (CMakeLists.txt, .cmake) only name files and implement nothing, so they pass.
 const CODE = /\.(c|h|cc|cpp|hpp|inc|inl|mjs|js|py|wgsl|sh|qc)$/;
+// What a session read, as `mayWrite` takes it: the licences, this repository's own GPL-2.0-or-later
+// code apart (`OWN`: said as `--source=ge`, never by a hook, which records other trees only).
+export const OWN = "our own GPL-2.0-or-later";
+export const sidesOf = (list) => [...new Set(list.map((r) =>
+  r.licence === "GPL-2.0-or-later" && r.source === "ge" && r.via === "lift read" ? OWN : r.licence))];
 export function mayWrite(read, fileSide) {
-  if (!read.length) return true;
-  return read.every((r) => r === fileSide); // the same licence as every source this session read
+  // The same licence as every source this session read; our own GPL-2.0-or-later code also allows
+  // GPL-3.0-or-later code, and nothing else crosses.
+  return read.every((r) => r === fileSide || r === OWN && /^GPL-[23]\.0-or-later$/.test(fileSide));
+}
+// Where a session that read `sides` may write code, in words.
+export function writable(sides) {
+  const to = ["GPL-2.0-or-later", "GPL-3.0-or-later"].filter((s) => mayWrite(sides, s));
+  return to.length ? `${to.join(" and ")} directories` : "no directory (use another session)";
 }
 function recordRead(args, paths) {
   const spdx = paths[0], id = sessionId();
@@ -165,8 +178,8 @@ function recordRead(args, paths) {
   }
   const list = addReads([{ licence: spdx, source: args.source, via: "lift read", session: id }]);
   say(id, { reads: [...(saidBy(id)?.reads ?? []).filter((r) => r.licence !== spdx || r.source !== args.source), { licence: spdx, source: args.source }] });
-  const sides = [...new Set(list.map((r) => r.licence))];
-  console.log(`lift read: this checkout read ${sides.join(" and ")} source; it may write code only in ${sides.length > 1 ? "no directory (two licences read: use another session)" : sides[0] + " directories"}`);
+  const sides = sidesOf(list);
+  console.log(`lift read: this checkout read ${sides.join(" and ")} source; it may write code only in ${writable(sides)}`);
   return 0;
 }
 function recordNone(id) {
@@ -188,7 +201,7 @@ function recordNone(id) {
 function check(args) {
   const list = reads();
   if (!list.length) { console.log("lift check: no GPL source on record for this checkout (by lift read, the read hook or the transcript sweep)"); return 0; }
-  const sides = [...new Set(list.map((r) => r.licence))];
+  const sides = sidesOf(list);
   const base = args.base ?? "origin/main";
   let mb = "HEAD";
   try { mb = execFileSync("git", ["merge-base", base, "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch {}
@@ -200,7 +213,7 @@ function check(args) {
   if (bad.length) console.error(`lift check: this checkout read ${sides.join(" and ")} source: ${what}`);
   for (const f of bad)
     console.error(`lift check: ${f} is ${licenceOf(join(ROOT, f)).side} code, but this checkout read ${sides.join(" and ")} source; next: revert it here and write it in a session that has not read that source (lift skill § One licence per session)`);
-  if (!bad.length) console.log(`lift check: ok (${changed.length} code files, all ${sides.join(" and ")})`);
+  if (!bad.length) console.log(`lift check: ok (${changed.length} code files, each one a session that read ${sides.join(" and ")} source may write)`);
   return bad.length ? 1 : 0;
 }
 
@@ -220,8 +233,20 @@ function selftest() {
   }
   for (const [read, side, want] of [[[], "MPL-2.0", true], [["GPL-2.0-or-later"], "GPL-2.0-or-later", true],
     [["GPL-2.0-or-later"], "MPL-2.0", false], [["GPL-3.0-or-later"], "GPL-2.0-or-later", false],
-    [["GPL-3.0-or-later"], "GPL-3.0-or-later", true], [["GPL-2.0-or-later", "GPL-3.0-or-later"], "GPL-3.0-or-later", false]]) {
+    [["GPL-3.0-or-later"], "GPL-3.0-or-later", true], [["GPL-2.0-or-later", "GPL-3.0-or-later"], "GPL-3.0-or-later", false],
+    [["GPL-2.0-or-later"], "GPL-3.0-or-later", false], [["GPL-3.0-or-later"], "MPL-2.0", false],
+    // our own GPL-2.0-or-later code: up to GPL-3.0, never to MPL, and it opens nothing for the rest
+    [[OWN], "GPL-3.0-or-later", true], [[OWN], "GPL-2.0-or-later", true], [[OWN], "MPL-2.0", false],
+    [[OWN, "GPL-3.0-or-later"], "GPL-3.0-or-later", true], [[OWN, "GPL-3.0-or-later"], "GPL-2.0-or-later", false],
+    [[OWN, "GPL-3.0-or-later"], "MPL-2.0", false], [[OWN, "GPL-2.0-or-later"], "GPL-3.0-or-later", false]]) {
     if (mayWrite(read, side) !== want) { console.error(`lift selftest: after reading ${read.join("+") || "nothing"}, writing ${side} is ${!want}, want ${want}`); ok = false; }
+  }
+  // Only the session's own `--source=ge` is our code: an original's source, or a tree a hook names, is not.
+  for (const [r, want] of [[{ licence: "GPL-2.0-or-later", source: "ge", via: "lift read" }, OWN],
+    [{ licence: "GPL-2.0-or-later", source: "ge", via: "hook" }, "GPL-2.0-or-later"],
+    [{ licence: "GPL-2.0-or-later", source: "classic", via: "lift read" }, "GPL-2.0-or-later"],
+    [{ licence: "GPL-3.0-or-later", source: "ge", via: "lift read" }, "GPL-3.0-or-later"]]) {
+    if (sidesOf([r])[0] !== want) { console.error(`lift selftest: ${r.source} (${r.licence}, by ${r.via}) counts as ${sidesOf([r])[0]}, want ${want}`); ok = false; }
   }
   if (licenceOf(join(ROOT, "genres/shooter")).side === "MPL-2.0" || licenceOf(join(ROOT, "engine/core")).side !== "MPL-2.0") {
     console.error("lift selftest: the tree's licence line moved (genres/shooter should be GPL, engine/core MPL-2.0); next: update the selftest with the line");

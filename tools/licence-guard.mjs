@@ -43,7 +43,7 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
-import { addReads, mayWrite, reads, saidBy, sessionId, setReads } from "./lift.mjs";
+import { addReads, mayWrite, reads, saidBy, sessionId, setReads, sidesOf, writable } from "./lift.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
 const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
@@ -337,7 +337,6 @@ function changedCode() {
       .filter((f) => f && CODE.test(f));
   } catch { return []; }
 }
-const sidesOf = (list) => [...new Set(list.map((r) => r.licence))];
 
 const CLEAN_ROOM = "the clean room (.agents/skills/clean-room/SKILL.md): a session that has read no GPL source writes it from a reader's answers";
 // The hook's answer to one tool call: { decision: "deny"|"note"|null, text, record }.
@@ -345,7 +344,7 @@ export function judge(tool, input, cwd, { list = reads(), changed = changedCode 
   const sides = sidesOf(list);
   const bad = forbiddenWrites(tool, input, cwd, sides);
   if (bad.length)
-    return { decision: "deny", text: `licence guard: this session read ${sides.join(" and ")} source (${list.map((r) => r.source).join(", ")}; .cache/lift/read.json), so it may change code only in ${sides.length > 1 ? "no directory" : sides[0] + " directories"}. ` +
+    return { decision: "deny", text: `licence guard: this session read ${sides.join(" and ")} source (${list.map((r) => r.source).join(", ")}; .cache/lift/read.json), so it may change code only in ${writable(sides)}. ` +
       bad.map((b) => `${b.path} is ${b.side} code`).join("; ") +
       `. next: leave it to another session; MPL-2.0 code that needs what you read goes through ${CLEAN_ROOM}. Behaviour-only notes in Markdown (docs/clean-room/, a brief) are allowed (lift skill § 0).` };
   const found = gplReads(tool, input, cwd);
@@ -357,7 +356,7 @@ export function judge(tool, input, cwd, { list = reads(), changed = changedCode 
   const what = [...new Set(fresh.map((f) => `${f.source} (${f.licence}: ${f.why})`))].join(", ");
   if (broken.length)
     return { decision: "deny", text: `licence guard: ${fresh[0].path} is GPL source of ${what}. This checkout already changed ${broken.slice(0, 3).map((b) => `${b.f} (${b.side})`).join(", ")}${broken.length > 3 ? ` and ${broken.length - 3} more` : ""}, which a session that read it may not write. next: finish and push that work first, or read this source in another session (lift skill § 0, One licence per session).` };
-  return { decision: "note", record: fresh, text: `licence guard: recorded a read of ${what} in .cache/lift/read.json. This session may now change code only in ${after.length > 1 ? "no directory (two licences read)" : after[0] + " directories"}; MPL-2.0 code goes through ${CLEAN_ROOM}.` };
+  return { decision: "note", record: fresh, text: `licence guard: recorded a read of ${what} in .cache/lift/read.json. This session may now change code only in ${writable(after)}; MPL-2.0 code goes through ${CLEAN_ROOM}.` };
 }
 const asRecord = (f, via, session = sessionId()) => ({ licence: f.licence, source: f.source, via, path: f.path, session });
 
@@ -427,7 +426,9 @@ next: ${id ? "" : "set CLAUDE_CODE_SESSION_ID to this session's id, then "}run t
   node tools/lift.mjs read none
       you have seen no line of GPL source
   node tools/lift.mjs read GPL-2.0-or-later --source=<project>
-      you have seen GPL-2.0-or-later source: once for each project (--source=ge for this repository's own)
+      you have seen GPL-2.0-or-later source: once for each project
+  node tools/lift.mjs read GPL-2.0-or-later --source=ge
+      you have seen this repository's own GPL-2.0-or-later code (GPL-3.0-or-later code may be written after it)
   node tools/lift.mjs read GPL-3.0-or-later --source=<project>
       the same for GPL-3.0-or-later source
 If that shows you changed code under another licence than the one you read, say it all the same: lift check then names the files, and another session writes them. Unsure is not none: tell whoever directs the work (lift skill § 0).`;

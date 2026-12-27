@@ -184,7 +184,8 @@ is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:
   a trace found in older code is listed as open under the roadmap row that rewrites it (`lift`
   skill § 7).
 - **One licence per session.** A session that has read GPL source writes code only in directories
-  of that same tier, never MPL code and never the other GPL tier. Record the read before it
+  of that same tier, never MPL code and never the other GPL tier; only this tree's own GPL-2.0-or-later code
+  (`--source=ge`) may also be read for a GPL-3.0-or-later module. Record the read before it
   (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook records it too), and
   `make precheck` refuses code changed elsewhere (`lift.mjs check`). A lift to the engine found
   on the way is written down as a roadmap row and built by another session.
