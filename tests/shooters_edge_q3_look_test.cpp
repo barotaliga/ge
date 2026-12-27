@@ -419,11 +419,11 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   gn::open_sim_transport(hosts[1], net, gn::sim_address(6, 27960));
   gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
   sm::ServersPage page;
-  page.set_query({toy_status, toy_reply, nullptr, nullptr});
-  page.use_transport(&browser);
-  page.set_lan_ports(27960, 27960);
-  std::string why;
-  CHECK(page.open(&why));
+  page.game.query = {toy_status, toy_reply, nullptr, nullptr};
+  page.game.list_net = &browser;
+  page.game.lan_first = 27960;
+  page.game.lan_last = 27960;
+  CHECK(page.open());
   int64_t now = 0;
   for (int step = 0; step < 90; ++step) {
     now += 16000;
@@ -450,26 +450,26 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
     in.click = true;
     in.pointer_x = 2 * x;
     in.pointer_y = 2 * y;
-    return page.input(in, false);
+    return page.input(in);
   };
   // The second row of servers (rows 16 apart from 192) is selected and joined by a click.
   CHECK(page.selected() == 0);
-  CHECK(click(100, 192 + 16 + 8) == sm::ServersAction::join);
-  CHECK(page.selected() == 1 && !page.chosen().empty());
+  CHECK(click(100, 192 + 16 + 8) == ge::browser::BrowserResult::join);
+  CHECK(page.selected() == 1 && !page.address().empty());
   // What is shown is a row each from 80: the fourth is the full servers' switch.
-  CHECK(!page.hides_full());
-  CHECK(click(300, 80 + 3 * 16 + 8) == sm::ServersAction::none);
-  CHECK(page.hides_full());
+  CHECK(!page.hide_full());
+  CHECK(click(300, 80 + 3 * 16 + 8) == ge::browser::BrowserResult::none);
+  CHECK(page.hide_full());
   sm::draw_q3_servers(list, page, *art, frame);
   // The round buttons along the bottom: fight on the right, the way back on the left, and the
   // doors to the address typed and to a server hosted between them.
-  CHECK(click(576, 448) == sm::ServersAction::join);
-  CHECK(click(64, 448) == sm::ServersAction::leave);
-  CHECK(click(192, 448) == sm::ServersAction::door && page.door() == "specify");
+  CHECK(click(576, 448) == ge::browser::BrowserResult::join);
+  CHECK(click(64, 448) == ge::browser::BrowserResult::leave);
+  CHECK(click(192, 448) == ge::browser::BrowserResult::door && page.door() == "specify");
   sm::draw_q3_servers(list, page, *art, frame);
-  CHECK(click(448, 448) == sm::ServersAction::door && page.door() == "host");
+  CHECK(click(448, 448) == ge::browser::BrowserResult::door && page.door() == "host");
   // A click on nothing does nothing.
-  CHECK(click(320, 300) == sm::ServersAction::none);
+  CHECK(click(320, 300) == ge::browser::BrowserResult::none);
 }
 
 // SELECT GAME the look draws itself: a box a row, the last ADD GAME, each picked by a click.

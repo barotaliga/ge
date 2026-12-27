@@ -53,7 +53,7 @@ struct OwnLook {
   // null when it has none; the hook itself may be null.
   const ClassicArt* (*lists)(const void* art) = nullptr;
   // The server browser drawn whole by the look in place of the list pages' layout: the rows'
-  // and its buttons' boxes handed back to the page (`ServersPage::set_boxes`). May be null.
+  // and its buttons' boxes handed back to the page (`ServersPage::take_layout`). May be null.
   void (*servers)(const void* art, ge::ui::DrawList& list, ServersPage& page,
                   const OwnLookFrame& frame) = nullptr;
   // SELECT GAME drawn whole by the look in place of the list pages' layout, the rows' boxes

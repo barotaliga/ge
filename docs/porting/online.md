@@ -19,7 +19,7 @@ engine's; a game brings only its protocol's few lines.
 | Engine | `engine/web/`, `engine/webtransport/` | A game's viewer in the browser; WebTransport sessions |
 | Engine | `engine/forward/`, `engine/proxy/` | Forward and proxy hops (`docs/tv.md`) |
 | Engine | `engine/services/` | Platform stores: achievements, stats, cloud, presence, Discord (`docs/services.md`) |
-| Shell | `games/shooters_edge/q1/net/qw_browse.hpp`, `menu/servers_page.hpp` | The classic status query and master list feeding the engine's list; the browser page |
+| Shell | `games/shooters_edge/q1/net/qw_browse.hpp`, `menu/servers_page.hpp` | The classic status query and master list feeding the engine's list; the engine's browser page (`engine/browser`) in the games' letters |
 | Shell | `games/shooters_edge/client/listen.hpp`, `lobby_room.hpp`, `lobby_console.hpp`, `host_dedicated.hpp` | The listen server, its lobby, a dedicated server started from the host page |
 | Shell | `games/shooters_edge/hub/`, `web/` | The game's hub binary with its modes and words; the web viewer |
 

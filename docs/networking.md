@@ -287,7 +287,7 @@ for a game that asks for it (`ListedGame::asks_info`, `kits/gen3/server_list.hpp
 master's or a server's host name into an address when the player opens the page.
 
 Shooter's Edge's reader is `games/shooters_edge/q1/net/qw_browse.hpp`; its page is
-MULTIPLAYER ▸ JOIN A GAME (`menu/servers_page.hpp`); the `se-browser` lab runs seven of the game's
+MULTIPLAYER ▸ JOIN A GAME, the engine's (below) in each game's letters (`menu/servers_page.hpp`); the `se-browser` lab runs seven of the game's
 dedicated servers, a master and a silent address on the simulated network and walks the page.
 
 ## The server browser page

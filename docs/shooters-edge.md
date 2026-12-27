@@ -2259,7 +2259,9 @@ everyone returns to it. Joining is from the server browser, an invite (M17j's fr
 address, with NATs crossed by hole punching or the relay (M17e). A client speaking the
 compatible protocol skips the lobby and joins the match, as it would on an existing server.
 
-**The server browser (M18q).** MULTIPLAYER ▸ JOIN A GAME (`menu_servers`) lists the servers on the
+**The server browser (M18q, M150).** MULTIPLAYER ▸ JOIN A GAME (`menu_servers`) is the engine's
+browser (`engine/browser`, docs/networking.md § The server browser page) with what the loaded game
+hands it (`net/game_browse.hpp`), drawn in the game's own letters. It lists the servers on the
 LAN (the status query broadcast to ports 27500 to 27505, `sb_lan`), at the masters (`sb_masters`,
 and the masters the loaded install's own `<folder>/sb/sources.txt` lists), at the community masters
 our own servers announce themselves to (`sb_hubmasters`, the engine's master that `sesv +set
@@ -2277,7 +2279,7 @@ empty says so. A game with marks of its own hands its filters in beside its serv
 (`ServerAsks::filters`, `net/server_asks.hpp`; none by default): each is on a word its servers
 answer with and kept in the game's own setting, the keys 1 to 9 step them, and they are said and
 counted with the four. A game that draws the page by itself reads them (`ServersPage::filters`,
-`filter_words`) and presses one with `ServersPress::filter` and its place in the list. Our server's info carries what a browser lists: `map`,
+`filter_words`) and hands back a `LookButton` with `Press::filter` and its place in the list. Our server's info carries what a browser lists: `map`,
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
 

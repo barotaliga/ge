@@ -393,7 +393,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
       own_backdrop(list, width, height);
       servers_.draw_classic(list, *art, width, height, t);
     } else
-      servers_.draw(list, width, height, style_);
+      servers_.draw(list, style_);
     problems_ = servers_.problems();
     return;
   }

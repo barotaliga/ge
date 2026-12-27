@@ -151,14 +151,15 @@ void server_list(lab::Lab& l, const menu::RtcwLookArt& art, const menu::OwnLookF
     gn::open_sim_transport(theirs[i], net, gn::sim_address(uint32_t(5 + i), kPort));
   ge::console::Console con;
   menu::ServersPage page;
-  page.add_cvars(con);
+  page.attach(con);
   shooters_edge::net::add_rtcw_list_cvars(con.cvars());
-  page.set_query(shooters_edge::net::rtcw_query());
-  page.set_filters(shooters_edge::net::rtcw_list_filters());
-  page.use_transport(&ours);
-  page.set_lan_ports(kPort, kPort);
-  page.open(nullptr);
-  int64_t now = page.now_us();
+  page.game.query = shooters_edge::net::rtcw_query();
+  page.game.filters = shooters_edge::net::rtcw_list_filters();
+  page.game.list_net = &ours;
+  page.game.lan_first = kPort;
+  page.game.lan_last = kPort;
+  page.open();
+  int64_t now = page.clock_us();
   for (int i = 0; i < 60; ++i) {
     now += 16000;
     gn::sim_advance(net, now);
