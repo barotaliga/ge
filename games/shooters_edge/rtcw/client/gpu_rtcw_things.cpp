@@ -71,7 +71,10 @@ constexpr uint32_t kFigures = 32, kModels = 192;
 constexpr uint32_t kFinds = 8;     // the most treasures that glow
 constexpr float kLitOver = 31;     // a figure's light is read this far over its origin
 constexpr float kFigureBall = 48;  // the ball a figure's fog is picked by
-constexpr int32_t kFlashMs = 30;   // a shot's flame and light stay this long
+// The even light of what is its own light (a bolt, a ghost), times the small one: all of its
+// picture's colours.
+constexpr float kOwnLight = 8;
+constexpr int32_t kFlashMs = 30;  // a shot's flame and light stay this long
 // The flags of one with a glass to the eyes, a cigarette in hand and breath to be seen.
 constexpr int32_t kMounted = 0x40;  // at a gun on its stand
 constexpr int32_t kLooking = 0x400000, kSmoking = 0x4000000, kBreathes = 0x400;
@@ -217,7 +220,8 @@ class RtcwThings final : public WorldThings {
   void sort_hits(const RtcwScene& scene);
   ThingsDrawn joined(const ThingsDrawn& lent, bool casts);
 
-  RtcwHeldThings hand_;  // the viewer's own weapon
+  RtcwHeldThings hand_;                       // the viewer's own weapon
+  uint32_t held_first_ = 0, held_count_ = 0;  // its meshes in the frame's list
   RtcwWornThings worn_;
   RtcwOwnThings own_;
   RtcwLeftDrawn left_;                         // by an older game's weapons, in the classic picture
@@ -780,7 +784,8 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
   constexpr float kMapAxes[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   ba::EntityLight light =
       ba::entity_light(f.map->light_grid, *f.look, lit, kMapAxes, list_.lights, 0);
-  if (night_ && told.entity < kClients) rtcw_night_light(light);
+  const bool in_scope = night_ && told.entity < kClients;
+  if (in_scope) rtcw_night_light(light);
   const auto first = static_cast<uint32_t>(list_.size());
   uint32_t cast = 0;
   const std::string* part = nullptr;
@@ -795,6 +800,8 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
     mesh.material = row->second;
     std::copy_n(told.origin, 3, mesh.place.origin);
     mesh.shown = told.own ? uint8_t{2} : uint8_t{0};
+    mesh.keeps_light = in_scope;
+    mesh.least_light = 0;
     mesh.cast = cast;
     std::copy_n(light.toward, 3, mesh.light_from);
     if (!list_.fogs.empty()) mesh.fog = ba::fog_around(list_.fogs, lit, kFigureBall);
@@ -1054,7 +1061,8 @@ void RtcwThings::sort_hits(const RtcwScene& scene) {
 // The frame's meshes, lights and casters with the lending game's after them.
 ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
   const std::span<const ba::PlacedMesh> own = list_.placed();
-  if (lent.meshes.empty()) return {own, lights_, casters_, {}, {}, casts, kCastBatch};
+  if (lent.meshes.empty())
+    return {own, lights_, casters_, {}, {}, casts, kCastBatch, held_first_, held_count_};
   placed_.assign(own.begin(), own.end());
   placed_.insert(placed_.end(), lent.meshes.begin(), lent.meshes.end());
   // What it started now counts from its own clock; the frame's materials run on another.
@@ -1064,7 +1072,12 @@ ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
     c.first += static_cast<decltype(c.first)>(own.size());
     casters_.push_back(c);
   }
-  return {placed_, lights_, casters_, {}, {}, casts, kCastBatch};
+  // One gun is before the eyes: this game's own, or the lender's in its place.
+  if (lent.held_count > 0) {
+    held_first_ = static_cast<uint32_t>(own.size()) + lent.held_first;
+    held_count_ = lent.held_count;
+  }
+  return {placed_, lights_, casters_, {}, {}, casts, kCastBatch, held_first_, held_count_};
 }
 
 // The beams and streaks of the frame, to the first wall or body each meets.
@@ -1121,6 +1134,7 @@ void RtcwThings::place_model(const ThingsFrame& f, const RtcwWornModel& model,
   on.place.axis = told.axes;
   on.lit_at = on.place.origin;
   on.least_light = least_light;
+  on.keeps_light = least_light >= kOwnLight;
   on.material = material;
   on.rise = rise;
   std::ranges::copy(colour, std::begin(on.colour));
@@ -1224,7 +1238,6 @@ void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
 }
 
 void RtcwThings::add_spirits(const ThingsFrame& f) {
-  constexpr float kWhite = 8;  // times the small even light: all there is
   for (const RtcwSpirits::Shown& s : air_.spirits()) {
     const auto kind = static_cast<size_t>(s.kind);
     if (spirits_[kind].lod.levels.empty()) continue;
@@ -1232,7 +1245,7 @@ void RtcwThings::add_spirits(const ThingsFrame& f) {
     std::copy_n(s.at, 3, told.origin);
     told.axes = s.axes;
     // Skulls and ghosts wear the light of no place; a warrior's ghost stands in the level's.
-    const float even = spirit_materials_[kind] < 0 ? 1 : kWhite;
+    const float even = spirit_materials_[kind] < 0 ? 1 : kOwnLight;
     place_model(f, spirits_[kind], told, even, spirit_materials_[kind],
                 {255, 255, 255, static_cast<uint8_t>(std::clamp(s.strength, 0.0f, 1.0f) * 255)});
   }
@@ -1710,7 +1723,6 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     place_model(f, *model, where);
   }
   list_.casts = false;
-  constexpr float kBoltShine = 8;  // a bolt is its own light: all of its picture's colours
   for (const RtcwWornPiece& p : lines_.pieces) {
     RtcwSceneModel where;
     std::ranges::copy(p.at, std::begin(where.origin));
@@ -1718,12 +1730,12 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     if (p.strand != 0) {
       const bool lightning = gc::rtcw_guest(p.strand).game == "q1";  // a tongue is lit as a body is
       if (const RtcwWornModel* strand = worn_.guest_strand(p.strand); strand != nullptr)
-        place_model(f, *strand, where, lightning ? kBoltShine : 0);
+        place_model(f, *strand, where, lightning ? kOwnLight : 0);
       continue;
     }
     const auto of = std::ranges::find(worn_.all(), p.look, &RtcwWornThing::look);
     if (of == worn_.all().end()) continue;
-    place_model(f, of->piece, where, kBoltShine);
+    place_model(f, of->piece, where, kOwnLight);
   }
   for (const RtcwLeftModel& m : left_.standing())
     place_model(f, *m.model, m.at, 1, m.model->look.rows[0][0], m.colour);
@@ -1731,7 +1743,9 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   add_pieces(f, scene->time_ms);
   list_.casts = false;
   add_spirits(f);
+  held_first_ = static_cast<uint32_t>(list_.size());
   hand_.add(scene->hand, f, list_);
+  held_count_ = static_cast<uint32_t>(list_.size()) - held_first_;
   hits_.add_marks(list_, scene->time_ms);
   shades_.add(list_);
   beams_.add_discs(list_);

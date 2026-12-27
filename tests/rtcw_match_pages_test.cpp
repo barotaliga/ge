@@ -12,6 +12,7 @@
 
 #include "check.hpp"
 #include "gen3/keys.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_window.hpp"
 
 namespace {
@@ -144,6 +145,26 @@ TEST(the_game_is_seen_in_the_pages_own_place_while_it_is_up) {
   CHECK(window.view_box(1280, 720).x == 175);
   window.close();
   CHECK(window.view_box(1280, 960).w == 0);
+}
+
+TEST(one_who_joined_to_watch_is_not_asked_for_a_side_until_he_has_played) {
+  gn::PictureBook art;
+  shooters_edge::client::RtcwMatchWindow window(art, nullptr);
+  window.read(page_file);
+  shooters_edge::client::RtcwDemoView view;
+  constexpr size_t kSide = 3;  // where a player's kept counts hold his side
+  const auto opens_for = [&](int32_t side) {
+    view.player.persistant[kSide] = side;
+    window.follow(view, 0);
+    return window.pages.sides_up();
+  };
+  view.watches = true;
+  CHECK(!opens_for(hud::kRtcwWatchers));
+  CHECK(!opens_for(hud::kRtcwAxis));
+  CHECK(opens_for(hud::kRtcwWatchers));
+  window.close();
+  view.watches = false;
+  CHECK(opens_for(hud::kRtcwWatchers));
 }
 
 TEST(a_side_kept_is_not_asked_for_again_and_escape_asks_for_nothing) {

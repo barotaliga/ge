@@ -215,6 +215,28 @@ TEST(the_page_fills_the_window_and_a_press_on_a_filter_steps_it) {
   CHECK(drawn(lan.page, fonts, 1280, 720).saying("friendly fire only") != nullptr);
 }
 
+TEST(space_shows_the_server_alone_with_its_keys_and_its_players) {
+  Lan lan;
+  lan.add("The Beach", "\\status\\Countdown\n7 40 \"Anna\"\n3 0 \"Bo\"");
+  lan.look();
+  CHECK(lan.shown() == Names{"The Beach"});
+  const auto& info = lan.page.list().entries[size_t(lan.page.rows()[0])].info;
+  CHECK(info.state == "Countdown" && info.roster.size() == 2 && info.roster[1].bot);
+  const ge::gen3::MenuFonts fonts = letters();
+  for (const auto& [w, h] : {std::pair{1280, 720}, {640, 480}}) {
+    const menu::OwnLookFrame frame{.width = w, .height = h};
+    std::string all;
+    ge::ui::DrawList list;
+    list.begin(w, h);
+    menu::rtcw_look_server(list, lan.page, fonts, frame, [&](const ge::gen3::MenuPiece& p) {
+      if (p.kind == ge::gen3::MenuPieceKind::text) all += p.text.text + "|";
+    });
+    for (const char* words : {"The Beach", "Countdown", "1/20 playing", "Anna", "enter", "space"})
+      CHECK_MSG(all.find(words) != std::string::npos, all);
+    CHECK(all.find("SPECIFY") == std::string::npos);
+  }
+}
+
 TEST(the_words_at_the_foot_leave_and_ask_for_an_address) {
   Lan lan;
   lan.look();

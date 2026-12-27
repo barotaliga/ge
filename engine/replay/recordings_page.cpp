@@ -29,28 +29,27 @@ constexpr std::array<int32_t, 11> kOrders{-kByDate,  kByDate,  kByName,      -kB
                                           kByLength, -kBySeen, -kByFavourite};
 
 console::CvarSpec order_spec() {
-  return {.name = "menu_demo_sort",
-          .fallback = "-2",
-          .flags = console::kArchive,
-          .help = "The order DEMOS lists the recordings in.",
-          .kind = console::CvarKind::integer,
-          .min = -kRecordingOrders,
-          .max = kRecordingOrders,
-          .values =
-              "-2: newest first (the default); 2: oldest first; 1: by name; 3: smallest "
-              "first; 4: by map; 5: shortest first; -6: watched last first; -7: "
-              "favourites first; a minus turns any of them round"};
+  return {
+      .name = "menu_demo_sort",
+      .fallback = "-2",
+      .flags = console::kArchive,
+      .help = "The order DEMOS lists the recordings in.",
+      .kind = console::CvarKind::integer,
+      .min = -kRecordingOrders,
+      .max = kRecordingOrders,
+      .values =
+          "-2: newest first (the default); 2: oldest first; 1: by name; 3: smallest "
+          "first; 4: by map; 5: shortest first; -6: watched last first; -7: "
+          "favourites first; N: any of these with its sign turned lists it the other way round"};
 }
 
 console::CvarSpec columns_spec() {
   return {.name = "menu_demo_columns",
           .fallback = "date who score mode map",
           .flags = console::kArchive,
-          .help = "The columns DEMOS has, from the left.",
+          .help = "The columns DEMOS has, from the left. One left out is hidden.",
           .kind = console::CvarKind::text,
-          .values =
-              "TEXT: date, who, score, mode and map with spaces between, in any order; one left "
-              "out is hidden"};
+          .values = "TEXT: date, who, score, mode and map with spaces between, in any order"};
 }
 
 bool hit(const ui::Rect& r, ui::Vec2 at) { return r.w > 0 && r.contains(at.x, at.y); }

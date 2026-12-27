@@ -93,7 +93,7 @@ void write_title(const MenuFonts& fonts, const RtcwPut& put, float s, std::strin
                  float x, float y) {
   hand_over(laid(fonts,
                  [&](Page& pen) {
-                   pen.words(hud::rtcw_say(text), x / s, y / s + kTitleTall - 2, kTitleScale,
+                   pen.words(std::string(text), x / s, y / s + kTitleTall - 2, kTitleScale,
                              kPlain, kShadowed);
                  }),
             put);
@@ -121,8 +121,9 @@ ui::PageLetters rtcw_page_letters(const MenuFonts& fonts, const OwnLookFrame& fr
   l.high = kLetterTall * s, l.line = kRowTall * s, l.title = kTitleTall * s;
   l.width = [&fonts, s](std::string_view text) { return s * drawn_width(fonts, text, kRowScale); };
   l.title_width = [&fonts, s](std::string_view text) {
-    return s * drawn_width(fonts, hud::rtcw_say(text), kTitleScale, kNormalFont);
+    return s * drawn_width(fonts, text, kTitleScale, kNormalFont);
   };
+  l.told = [](std::string_view word) { return hud::rtcw_say(word); };
   l.words = [&fonts, put, s](ui::DrawList&, ui::Vec2 at, std::string_view text,
                              ui::LetterRole role) {
     const MenuColour& colour = role == ui::LetterRole::plain   ? kLabel
@@ -190,7 +191,7 @@ LetterKit rtcw_letters(const MenuFonts& fonts, const OwnLookFrame& frame, const 
               put);
   };
   k.title = [&fonts, put, s](std::string_view text, float x, float y) {
-    write_title(fonts, put, s, text, x, y);
+    write_title(fonts, put, s, hud::rtcw_say(text), x, y);
   };
   k.mark = [&fonts, put, s](const ui::Rect& row, float) {
     hand_over(

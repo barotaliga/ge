@@ -180,6 +180,13 @@ ui::PageLetters letters(const void* art, ui::DrawList& list, const OwnLookFrame&
   return lent;
 }
 
+void server_preview(const void* art, ui::DrawList& list, ServersPage& page,
+                    const OwnLookFrame& frame) {
+  const auto& look = *static_cast<const RtcwLookArt*>(art);
+  look.book.seconds = frame.t;
+  rtcw_look_server(list, page, look.fonts, frame, sheet_put(look, list, frame));
+}
+
 ui::Rect figure(const OwnLookFrame& frame) { return field_of(frame).place(kFigure); }
 
 const ClassicArt* lists(const void* art) {
@@ -228,6 +235,7 @@ const OwnLook& rtcw_look() {
                             .lists = lists,
                             .servers = servers,
                             .letters = letters,
+                            .server_preview = server_preview,
                             .pointer = pointer,
                             .load_enhanced = load_enhanced};
   return look;
