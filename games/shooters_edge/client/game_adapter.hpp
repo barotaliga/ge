@@ -113,6 +113,7 @@ struct GameModes {
 };
 
 struct DrawnSwitches;  // drawn_sounds.hpp
+struct HubBoard;       // hub_board.hpp
 
 }  // namespace shooters_edge::client
 namespace ge::classic {
@@ -221,6 +222,9 @@ struct GameAdapter {
   // The same for its sounds that play once (a shot, a step, a door) of attenuation 1, another's
   // that much steeper; null: as the sound message says, gone at 1000 units.
   const ge::classic::LoopLaw* once = nullptr;
+  // Its scoreboard laid out from a server's record, for the hub's match cards (hub_board.hpp);
+  // null: the hub's plain rows.
+  const HubBoard* hub_board = nullptr;
 };
 
 // The home game's adapter: the first client row (client_module.hpp, in SE_GAMES's order) with

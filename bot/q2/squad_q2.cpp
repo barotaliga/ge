@@ -211,6 +211,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   const bool look = j.team.find('/') != std::string::npos;
   if (look) cc.skin = j.team;
   q->team_name = look ? lower(j.team) : j.team;
+  cc.bot = true;
   cc.qport = j.qport;
   cc.hand = 2;  // the gun centred, as who plays to win holds it: a shot goes where the view is
   cc.seed = j.seed;

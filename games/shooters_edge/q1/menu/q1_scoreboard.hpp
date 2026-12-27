@@ -29,6 +29,10 @@
 
 namespace shooters_edge::menu {
 
+// The boards of the scores key at one unit a classic px from (0, 0), as many rows as there are
+// players (no row is left out and none closes up): the teams' over the players' with teamplay.
+void q1_board_whole(ge::ui::DrawList& dl, const ClassicArt& art, const Scoreboard& b);
+
 // Quake's board, for its classic pages (q1_menu_look.hpp).
 const ClassicBoard& q1_board();
 

@@ -1526,6 +1526,25 @@ pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four ro
 | Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
 | Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
 
+A wall with no relief map takes its bumps from its painted texture, and read twelve texels a pixel for
+it; the slope between the four round the pixel says the same (`kits/brush/app/bsp.wgsl`,
+`relief_normal`; forest is at most 6 of 255 apart in any pixel). Return to Castle Wolfenstein, whose
+walls are all such walls, 2026-12-27, the M3 Max at 2560x1440, `r_quality` 9, recorded demos standing
+at six spots, medians of three rounds. The last columns are trials, never merged: what no door stopping
+a lamp, and the walls in one flat light, would bring.
+
+| Spot | Frame, `r_living 0` | Frame before / after | `bsp` before / after | Frame, no doors | Frame, flat light |
+| --- | --- | --- | --- | --- | --- |
+| escape2, first | 3.09 ms | 4.56 / 4.44 ms | 2.39 / 2.27 ms | 3.66 ms | 3.04 ms |
+| escape2, second | 3.21 ms | 3.34 / 3.20 ms | 1.37 / 1.25 ms | 3.18 ms | 2.82 ms |
+| forest, first | 5.75 ms | 5.86 / 5.68 ms | 1.67 / 1.50 ms | 5.51 ms | 5.04 ms |
+| forest, second | 6.08 ms | 7.21 / 6.92 ms | 2.55 / 2.38 ms | 6.49 ms | 5.31 ms |
+| mp_beach, first | 3.19 ms | 3.78 / 3.57 ms | 1.93 / 1.73 ms | 3.25 ms | 2.68 ms |
+| mp_beach, second | 5.19 ms | 5.45 / 5.32 ms | 1.40 / 1.29 ms | 5.26 ms | 4.88 ms |
+
+So the doors are the dearest part left: a lit pixel tests every door in its lamp's reach, and some of
+escape2's lamps have more than 60.
+
 ## The sky as a lamp
 
 What lighting the maps by the drawn sky costs a frame (`docs/rendering.md` § The living light): the

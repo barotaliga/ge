@@ -592,8 +592,9 @@ void status_players(const QwServer& s, std::vector<gn::StatusPlayer>& out) {
     p.ping_ms = static_cast<uint16_t>(ping < 0 ? 0 : ping > 9999 ? 9999 : ping);
     const double minutes = (s.game->sv.time - c.connect_time) / 60;
     p.minutes = static_cast<uint16_t>(minutes < 0 ? 0 : minutes > 65535 ? 65535 : minutes);
-    p.flags = static_cast<uint8_t>((c.local ? gn::kPlayerBot : 0) |
-                                   (c.spectator ? gn::kPlayerSpectator : 0));
+    p.flags = static_cast<uint8_t>(
+        (c.local || !info_get(c.userinfo, sp::kInfoBotKey).empty() ? gn::kPlayerBot : 0) |
+        (c.spectator ? gn::kPlayerSpectator : 0));
     out.push_back(std::move(p));
   }
 }

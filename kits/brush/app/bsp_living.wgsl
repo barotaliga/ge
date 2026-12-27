@@ -195,11 +195,6 @@ fn fs_living(io: LivingIo) -> FsOut {
   c += finish_lit(in, f, painted_light(e * relight.sizes_c.z / bsp.info2.w)) * f.k.white;
 #endif
   var out = f.out;
-  out.colour = vec4f(c, 1.0);
-  // A pixel whose light came out not a number or past a half float: black (compose_modern's guard).
-  let bits = bitcast<vec3u>(c) & vec3u(0x7f800000u);
-  if (any(bits == vec3u(0x7f800000u)) || any(abs(c) > vec3f(6e4))) {
-    out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
-  }
+  out.colour = safe_colour(c);
   return modern_fogged(in, out);
 }

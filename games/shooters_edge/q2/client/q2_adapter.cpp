@@ -33,6 +33,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "shooters_edge/q2/client/q2_hub_board.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "shooters_edge/q2/menu/q2_plate_letters.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -456,7 +457,8 @@ const GameAdapter kQ2{.game = &pf::kGameProfiles[1],
                       .modes = parts::modes,
                       .list_demos = parts::list_demos,
                       .find_demo = parts::find_demo,
-                      .open_demo = open_demo_};
+                      .open_demo = open_demo_,
+                      .hub_board = &kQ2HubBoard};
 
 }  // namespace
 

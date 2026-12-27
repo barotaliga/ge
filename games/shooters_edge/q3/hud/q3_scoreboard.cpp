@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace shooters_edge::hud {
@@ -22,6 +23,8 @@ constexpr float kHeadsY = 86;             // the column heads
 constexpr float kListY = 118;             // the first line
 constexpr float kListEnd = 420;           // the status bar's top: lines stop above it
 constexpr float kTall = 40, kShort = 16;  // a line's height, few players and many
+
+constexpr float kMinutesWide = 5 * kCell;  // the minutes and their gap
 
 // The two forms a line takes.
 struct Form {
@@ -116,9 +119,13 @@ struct Sheet {
     if (r.ping == -1)
       std::snprintf(numbers, sizeof numbers, " connecting    ");
     else if (r.team == 3)
-      std::snprintf(numbers, sizeof numbers, " SPECT %3i %4i ", r.ping, r.minutes);
+      std::snprintf(numbers, sizeof numbers, " SPECT %3i ", r.ping);
     else
-      std::snprintf(numbers, sizeof numbers, "%5i %4i %4i ", r.score, r.ping, r.minutes);
+      std::snprintf(numbers, sizeof numbers, "%5i %4i ", r.score, r.ping);
+    if (r.ping != -1 && in.tells_minutes) {
+      const size_t used = std::strlen(numbers);
+      std::snprintf(numbers + used, sizeof numbers - used, "%4i ", r.minutes);
+    }
     if (r.client == in.client) {
       own_shown = true;
       // Lit in the place's colour: first blue, second red, third yellow, the rest (and anyone
@@ -197,10 +204,14 @@ bool q3_scoreboard_layout(const Q3BoardInput& in, std::vector<Q3HudOp>& out) {
     s.say_centred(
         q3_place_words(in.rank + 1, in.tied) + " place with " + std::to_string(in.own_score), 60);
   }
-  for (const Head& h : kHeads)
-    s.add(Q3HudOp::Kind::picture, h.x, kHeadsY, 64, 32, {1, 1, 1, 1}).name = h.picture;
+  for (const Head& h : kHeads) {
+    const bool minutes = &h == &kHeads[2], name = &h == &kHeads[3];
+    if (minutes && !in.tells_minutes) continue;
+    const float x = name && !in.tells_minutes ? h.x - kMinutesWide : h.x;
+    s.add(Q3HudOp::Kind::picture, x, kHeadsY, 64, 32, {1, 1, 1, 1}).name = h.picture;
+  }
 
-  int room = s.form.most;
+  int room = in.whole ? std::max(1, static_cast<int>(in.rows.size())) : s.form.most;
   float y = kListY;
   if (teams) {
     y += s.form.step / 2;

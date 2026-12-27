@@ -8,10 +8,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/hub_board.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "vfs/palette.hpp"
 #include "vfs/wad.hpp"
@@ -59,6 +65,47 @@ void brighten(ge::hub::CardPicture& p, float gain) {
 // A picture that covers what is under it: the page's ground is behind the look, never through it.
 void cover(ge::hub::CardPicture& p) {
   for (size_t i = 3; i < p.rgba.size(); i += 4) p.rgba[i] = 255;
+}
+
+// What each game's scoreboard needs of its packs, kept from the look's one reading.
+struct Boards {
+  std::mutex lock;
+  std::map<std::string, cl::HubBoardArt, std::less<>> art;
+};
+Boards& boards() {
+  static Boards b;
+  return b;
+}
+
+const cl::HubBoard* board_of(std::string_view game) {
+  const auto* g = shooters_edge::profiles::find_game(game);
+  return g == nullptr ? nullptr : cl::adapter_of(*g).hub_board;
+}
+
+void read_board(std::string_view content, cl::SearchPath& files, std::string_view game,
+                ge::hub::GameSkin& out) {
+  const cl::HubBoard* board = board_of(game);
+  if (board == nullptr) return;
+  cl::HubBoardArt art;
+  std::vector<uint8_t> store;
+  std::string ignored;
+  if (ge::vfs::Palette pal;
+      ge::vfs::read_palette(cl::find_file(files, "gfx/palette.lmp", store), &pal, &ignored))
+    std::copy_n(pal.rgb.begin(), art.palette.size(), art.palette.begin());
+  std::optional<bool> more;  // the modes' folder mounted: asked once a picture is missing
+  for (const cl::HubBoardPicture& p : board->pictures) {
+    ge::hub::CardPicture picture;
+    if (!hub_picture(files, p.file, picture)) {
+      if (!more) more = add_hub_modes(content, game, files);
+      if (!*more || !hub_picture(files, p.file, picture)) continue;
+    }
+    art.pictures[std::string(p.name)] = {static_cast<float>(picture.width),
+                                         static_cast<float>(picture.height)};
+    out.pictures[std::string(p.name)] = std::move(picture);
+  }
+  Boards& kept = boards();
+  const std::lock_guard hold(kept.lock);
+  kept.art[std::string(game)] = std::move(art);
 }
 
 }  // namespace
@@ -127,6 +174,20 @@ bool hub_skin(std::string_view content, std::string_view game, ge::hub::GameSkin
   out.dim = look->dim;
   out.line = look->line;
   out.accent = look->accent;
+  read_board(content, files, game, out);
+  return true;
+}
+
+bool hub_board(std::string_view game, const ge::net::Status& s, ge::hub::BoardSheet& out) {
+  const cl::HubBoard* board = board_of(game);
+  if (board == nullptr) return false;
+  Boards& kept = boards();
+  const std::lock_guard hold(kept.lock);
+  const auto art = kept.art.find(game);
+  if (art == kept.art.end() || !board->layout(s, art->second, out)) return false;
+  if (!board->letters.empty())
+    for (ge::hub::BoardItem& i : out.items)
+      if (i.kind == ge::hub::BoardItem::Kind::letters && i.sheet.empty()) i.sheet = board->letters;
   return true;
 }
 
