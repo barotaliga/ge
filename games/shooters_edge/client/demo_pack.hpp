@@ -16,7 +16,7 @@
 //
 // ge:summary Our packed recording formats' names, and the pick that finds a recording in an archive
 // ge:keywords packed-demo qwdz mvdz qwdvz mvdvz demz zstd archive zip 7z tar-gz readme
-// ge:keywords packed_extension demo_name pick plain_extension listed_extensions packed_demos
+// ge:keywords packed_extension demo_name pick plain_extension packed_demos
 // ge:skill shooter vfs
 // ge:test tests/shooters_edge_qw_record_test.cpp tests/shooters_edge_demo_test.cpp
 #pragma once
@@ -37,9 +37,6 @@ std::string packed_extension(DemoFormat base, bool voice);
 // The plain recording's extension of `base`: `.dem`, `.mvd`, and the client recording's (its
 // voice form's without the `v`).
 std::string plain_extension(DemoFormat base);
-// The extensions the main menu's DEMOS lists: the game's (its profile's `demo_extensions`) and
-// each format's plain one, once each.
-std::vector<std::string> listed_extensions(std::span<const std::string_view> game);
 // The recordings a game ships inside its packs and zips, for DEMOS to list under a place of
 // their own: every file there ending in one of `extensions`, in name order, `path` its name in
 // the packs (what `playdemo` takes) and `name` that without its folders. Loose files are left to

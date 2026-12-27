@@ -57,6 +57,7 @@ struct DemoBoard {
   double length_s = 0;               // the listed level's part of it
   menu::Scoreboard board;            // as each game writes names, its coloured letters kept
   std::vector<DemoTeamScore> teams;  // the best first; empty without teams
+  bool other_game = false;           // refused only because it is another game's than asked for
 };
 
 // The board as it stands in `s` now (a server joined, a demo watched): its map, title, mode, rows

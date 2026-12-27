@@ -313,7 +313,10 @@ bool read_demo_board_bytes(std::vector<uint8_t> bytes, std::string_view name, De
   if (ge::replay::is_stream(bytes)) meta = ge::replay::ged_meta(bytes);
   Demo d;
   if (game != nullptr) {  // its own reader, which says itself when the recording is another's
-    if (!game->open_demo(*game, std::move(bytes), d, why)) return false;
+    if (!game->open_demo(*game, std::move(bytes), d, why)) {
+      out.other_game = d.other_game;
+      return false;
+    }
   } else if (!open_demo(std::move(bytes), d, why)) {
     why = "Not a recording this game plays: " + why;
     return false;

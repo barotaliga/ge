@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
@@ -40,6 +41,8 @@
 #include "ui/image.hpp"
 
 namespace shooters_edge::client {
+
+extern const ClientModule q2_client_module;
 
 namespace gc = ge::classic;
 
@@ -420,11 +423,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
 
 // Its own client recordings (demo.hpp § QUAKE II); another game's are refused.
 bool open_demo_(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  if (!open_demo(std::move(bytes), out, error)) return false;
-  if (out.state.format == DemoFormat::q2) return true;
-  error = "This recording is of another game. Choose that game to watch it.";
-  out = Demo{};
-  return false;
+  return open_own_demo(q2_client_module, std::move(bytes), out, error);
 }
 
 // Quake II's crosshairs: its pictures ch1 to ch3, drawn a pixel for a pixel.

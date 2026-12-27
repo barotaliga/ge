@@ -30,7 +30,7 @@ namespace gr = ge::replay;
 namespace {
 
 // Another number when what is read off a recording changes: every one is then read again.
-constexpr const char* kReader = "board 1";
+constexpr const char* kReader = "board 2";
 constexpr std::chrono::seconds kReadWait{10};  // for the window's next frame
 constexpr double kEndS = 10;                   // watched to this near its end: to its end
 
@@ -239,7 +239,9 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
   std::error_code ec;
   const std::filesystem::path whole = std::filesystem::absolute(folder.empty() ? "." : folder, ec);
   const std::string own = ec ? folder : whole.lexically_normal().string();
-  const std::vector<std::string> kinds = listed_extensions(game.game->demo_extensions);
+  // Its own endings alone. Those two games share (`.ged`) are told apart by what the file holds.
+  const std::vector<std::string> kinds(game.game->demo_extensions.begin(),
+                                       game.game->demo_extensions.end());
   settings_.own = {own};
   library_.set_extensions(kinds);
   library_.set_reader(recording_reader(game), std::string(kReader) + " " + id);
@@ -287,6 +289,7 @@ void DemoLibrary::read_packed() {
     if (f != nullptr && !ge::vfs::read(*files_, *f, &p.bytes[i], &error)) p.bytes[i].clear();
   }
   p.thread = std::thread([&p, game = game_.get()] {
+    std::vector<uint8_t> others(p.facts.size(), 0);
     ge::core::run_pieces(p.facts.size(), {.beside_a_game = true}, p.job.leg(), [&](size_t i) {
       if (p.job.given_up()) return;
       DemoBoard board;
@@ -296,8 +299,13 @@ void DemoLibrary::read_packed() {
         f.read = gr::ReadState::ok;
       } else {
         f.read = gr::ReadState::refused;
+        others[i] = board.other_game ? 1 : 0;
       }
     });
+    size_t kept = 0;  // another game's is no row of this one's
+    for (size_t i = 0; i < p.facts.size(); i++)
+      if (others[i] == 0) std::swap(p.facts[kept++], p.facts[i]);
+    p.facts.resize(kept);
     p.done.store(true, std::memory_order_release);
   });
 }

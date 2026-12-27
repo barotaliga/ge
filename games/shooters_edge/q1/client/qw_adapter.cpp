@@ -37,6 +37,7 @@
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -51,6 +52,8 @@
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
+
+extern const ClientModule q1_client_module;
 
 namespace {
 
@@ -235,11 +238,7 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
 }
 
 bool open_demo_(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  if (!open_demo(std::move(bytes), out, error)) return false;
-  if (out.state.format != DemoFormat::q2) return true;
-  error = "This recording is of another game. Choose that game to watch it.";  // its own assets
-  out = Demo{};
-  return false;
+  return open_own_demo(q1_client_module, std::move(bytes), out, error);
 }
 
 // Quake's one crosshair: the '+' of its glyph sheet, as its status bar's art holds it.

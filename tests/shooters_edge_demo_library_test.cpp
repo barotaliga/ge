@@ -4,6 +4,7 @@
 //
 // ge:summary Tests: each game's sample recording found, read to its scores and searched
 // ge:keywords test demo-library recording_reader show_game packed finish_packed demo_folders
+// ge:keywords other_game open_own_demo shared-folder
 // ge:skill replay shooter testing
 #include <chrono>
 #include <filesystem>
@@ -15,7 +16,9 @@
 #include "console/console.hpp"
 #include "replay/library_search.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_board.hpp"
 #include "shooters_edge/client/demo_library.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -94,4 +97,45 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
     CHECK_MSG(menu.demos().count() == rows->size() + 1, id);
   }
   fs::remove_all(root, ec);
+}
+
+// A folder two games share: the ending they share (.ged, ours) is told by what the file holds, and
+// each game opens its own alone. Nothing is wrong with the other's, so it is no unreadable demo.
+TEST(demo_library_tells_whose_recording_a_shared_ending_is) {
+  std::vector<const cl::ClientModule*> games;
+  for (const cl::ClientModule* m : cl::client_modules())
+    if (m->sample_recording != nullptr) games.push_back(m);
+  for (const cl::ClientModule* of : games) {
+    const std::vector<uint8_t> plain = of->sample_recording();
+    std::vector<uint8_t> ged;
+    std::string error;
+    CHECK_MSG(cl::pack_demo(plain, ged, error), std::string(of->id) + ": " + error);
+    for (const cl::ClientModule* m : games) {
+      const std::string who = std::string(of->id) + "'s asked for by " + std::string(m->id);
+      const cl::GameAdapter& adapter = cl::adapter_of(m->id);
+      for (const std::vector<uint8_t>& bytes : {ged, plain}) {
+        cl::DemoBoard board;
+        std::string why;
+        const bool read = cl::read_demo_board_bytes(bytes, "match.ged", board, why, &adapter);
+        CHECK_MSG(read == (m == of), who + ": " + why);
+        CHECK_MSG(board.other_game == (m != of), who);
+        if (m != of) CHECK_MSG(why.find("another game") != std::string::npos, who + ": " + why);
+      }
+    }
+  }
+}
+
+// What only one game's players record is never looked for by another.
+TEST(demo_library_lists_a_games_own_endings) {
+  const auto takes = [](const cl::GameAdapter& a, std::string_view ending) {
+    for (const std::string_view e : a.game->demo_extensions)
+      if (e == ending) return true;
+    return false;
+  };
+  for (const cl::ClientModule* m : cl::client_modules()) {
+    const cl::GameAdapter& a = cl::adapter_of(m->id);
+    CHECK_MSG(takes(a, ".ged"), std::string(m->id));
+    CHECK_MSG(takes(a, ".mvd") == (m->id == std::string_view("q1")), std::string(m->id));
+    CHECK_MSG(takes(a, ".dem") == (m->id == std::string_view("q1")), std::string(m->id));
+  }
 }

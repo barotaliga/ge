@@ -183,11 +183,7 @@ const menu::MenuTable& own_menu(const GameAdapter&) {
 }
 
 bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  if (!open_demo(std::move(bytes), out, error, &q3_client_module)) return false;
-  if (out.state.format == DemoFormat::q3) return true;
-  error = "This recording is of another game. Choose that game to watch it.";
-  out = Demo{};
-  return false;
+  return open_own_demo(q3_client_module, std::move(bytes), out, error);
 }
 
 // The file a sound's name is read from. A figure's step is the file of the kind its table names

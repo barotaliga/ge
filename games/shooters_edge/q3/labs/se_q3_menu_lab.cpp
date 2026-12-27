@@ -23,6 +23,7 @@
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
+#include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/player_view.hpp"
