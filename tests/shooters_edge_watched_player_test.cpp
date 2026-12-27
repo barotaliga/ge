@@ -1,0 +1,94 @@
+// games/shooters_edge/client/watched_player.hpp: what a hub's page shows of the player it follows:
+// his weapon in the hand and his numbers in the bar, the other player's from the frame the watcher
+// picks him, and neither a hand nor a bar in an intermission.
+//
+// ge:summary Test: a hub page's held weapon and status bar follow the player being watched
+// ge:keywords test web watch watched-player held-weapon status-bar switch-player spectate
+// ge:skill net shooter ui testing
+#include "shooters_edge/client/watched_player.hpp"
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "morph/write.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "vfs/pak.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+using shooters_edge::view::Weapon;
+
+// A game folder holding a palette and the eight held weapons, each the sample model.
+cl::SearchPath weapons() {
+  const cl::GameAdapter& game = cl::home_adapter();
+  const std::vector<uint8_t> model = ge::morph::write_model(ge::morph::sample_model());
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+      {"gfx/palette.lmp", std::vector<uint8_t>(768, 90)}};
+  for (const std::string_view name : game.game->held_weapons)
+    files.emplace_back(std::string(name), model);
+  cl::SearchPath out;
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(files, &pak, &error), error);
+  CHECK_MSG(cl::add_archive(out, "pak0.pak", std::move(pak), error), error);
+  return out;
+}
+
+// The frame seen through slot `player`: the rocket launcher in slot 0's hand, the shotgun in 1's.
+cl::DemoState through(int player) {
+  cl::DemoState s;
+  s.format = cl::DemoFormat::multiview;
+  s.player = player;
+  s.stats[cl::kStatHealth] = player == 0 ? 100 : 40;
+  s.stats[cl::kStatWeapon] = 1;
+  s.stats[cl::kStatActiveWeapon] = player == 0 ? 32 : 1;
+  return s;
+}
+
+// What the bar draws, piece by piece: each box's place and the piece of its picture, each text.
+std::string bar_of(cl::WatchedPlayer& p, const cl::DemoState& s, float& px) {
+  ge::ui::DrawList list;
+  list.begin(640, 360);
+  px = p.bar(list, s, s, 1, 640, 360);
+  std::string out;
+  for (const ge::ui::Cmd& c : list.cmds()) {
+    for (const float v : {c.box.rect.x, c.box.rect.y, c.box.rect.w, c.box.uv.x, c.box.uv.y})
+      out += std::to_string(v) + " ";
+    out += c.text.text + "\n";
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST(the_page_shows_the_followed_players_weapon_and_bar_and_the_next_ones_when_he_is_picked) {
+  const cl::SearchPath files = weapons();
+  cl::WatchedPlayer p;
+  p.open(files, cl::home_adapter());
+  CHECK(p.weapons().size() >= 8);
+  p.level();
+  const ge::render::FrameView view;
+  const auto held = [&](const cl::DemoState& s) {
+    const shooters_edge::view::HandFrame* f = nullptr;
+    for (int i = 0; i < 80; i++) f = p.hand(s, view, i * 0.013, 0.013);  // past the switch
+    return f;
+  };
+  const auto* first = held(through(0));
+  CHECK(first != nullptr && first->drawn && first->weapon == Weapon::rocket_launcher);
+  float px = 0;
+  const std::string his = bar_of(p, through(0), px);
+  CHECK(!his.empty());
+  const auto* next = held(through(1));  // the watcher picks the other one
+  CHECK(next != nullptr && next->drawn && next->weapon == Weapon::shotgun);
+  CHECK(bar_of(p, through(1), px) != his);
+  cl::DemoState over = through(1);
+  over.intermission = true;
+  CHECK(!held(over)->drawn);
+  CHECK(bar_of(p, over, px).empty() && px == 0);
+}

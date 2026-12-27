@@ -93,8 +93,8 @@ void write_title(const MenuFonts& fonts, const RtcwPut& put, float s, std::strin
                  float x, float y) {
   hand_over(laid(fonts,
                  [&](Page& pen) {
-                   pen.words(std::string(text), x / s, y / s + kTitleTall - 2, kTitleScale,
-                             kPlain, kShadowed);
+                   pen.words(std::string(text), x / s, y / s + kTitleTall - 2, kTitleScale, kPlain,
+                             kShadowed);
                  }),
             put);
 }

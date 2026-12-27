@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
 #include "ui/list_page.hpp"
@@ -109,6 +110,21 @@ TEST(a_names_colour_marks_are_left_out) {
   Lent d;
   d.draw();
   CHECK(d.said("Mimmi vs") != nullptr && d.said("^1") == nullptr);
+}
+
+TEST(titles_and_heads_are_told_in_the_language_picked) {
+  shooters_edge::hud::rtcw_language_files([] {
+    return ge::gen3::ScriptOpen([](const std::string& path, std::string& text) {
+      text = R"({ english "Score" german "Punktzahl" } { english "Demos" german "AUFNAHMEN" })";
+      return path == "scripts/translation.cfg";
+    });
+  });
+  shooters_edge::hud::rtcw_language_is(shooters_edge::hud::kRtcwGerman);
+  Lent d;
+  CHECK(d.draw().faults.empty());
+  CHECK(d.said("Punktzahl") != nullptr && d.said("AUFNAHMEN") != nullptr);
+  CHECK(d.said("Score") == nullptr && d.said("DEMOS") == nullptr && d.said("Who") != nullptr);
+  shooters_edge::hud::rtcw_language_is(shooters_edge::hud::kRtcwEnglish);
 }
 
 TEST(back_and_play_stand_in_the_foots_corners_clear_of_the_keys) {

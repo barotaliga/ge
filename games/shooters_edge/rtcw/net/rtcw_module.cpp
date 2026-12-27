@@ -115,6 +115,7 @@ constexpr NetModule campaign_row() {
   m.asks.master_port = kRtcwMasterPort;
   m.asks.rcon = &pack_rcon;
   m.asks.read_rcon = &read_print_packet;
+  m.asks.plays = &rtcw_plays;
   m.asks.watchable = [](const ge::net::ServerInfo&) { return true; };  // all begin by watching
   m.rcon_unjoined = "Join a game first, or set rcon_address, to send rcon commands.";
   m.connect_second = "Only the first word after connect is read.";

@@ -31,6 +31,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,7 @@
 #include "gen3/picture_book.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/own_look.hpp"
+#include "shooters_edge/menu/pointers.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
 #include "ui/menu.hpp"
@@ -80,6 +82,9 @@ void rtcw_look_servers(ge::ui::DrawList& list, ServersPage& page, const ge::gen3
 // the sheet's letters; the board on it is the game's own (hub/rtcw_hub_board.cpp).
 void rtcw_look_server(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
                       const OwnLookFrame& frame, const RtcwPut& put);
+
+// The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
+std::span<const PointerRow> rtcw_pointers();
 
 // The hooks the game's menu table carries (rtcw_menu.hpp).
 const OwnLook& rtcw_look();

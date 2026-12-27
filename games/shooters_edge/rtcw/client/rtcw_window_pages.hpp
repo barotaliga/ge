@@ -56,6 +56,7 @@ class RtcwWindowPages {
   // packs have none.
   bool draw_loading(ge::ui::DrawList& dl, std::string_view map, int width, int height);
 
+  bool pointed = true;  // the game's own pointer is drawn over them
   menu::RtcwPages pages;
   menu::RtcwPages outside;  // what the main menu's files hold: a loading level's page, the credits
 

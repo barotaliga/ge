@@ -177,6 +177,7 @@ and light for every game; the row says what this game's events mean to it.
 | `direct_music`, `demo_fov_y` | Its music's director, its field of view |
 | `pictures`, `remix_reset`, `set_aside` | Told when pictures, the remix or the game loaded change |
 | `module` | Whose screen it is |
+| `pointer_worn` | Told while the system's pointer wears a picked picture: a page then draws no pointer of its own |
 
 ## Its menus: `OwnLook` and `ClassicPages` (step 9)
 
@@ -184,10 +185,13 @@ and light for every game; the row says what this game's events mean to it.
 `load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `server_preview` (a server looked at
 with SPACE), `games`, `letters`, `pointer`, `pointers`, `classic`.
 
-**A game whose menus had no mouse pointer** fills `pointers`: a table of up to three of its status
+**Every game offers mouse pointers** in `pointers`: a table of up to three of its status
 bar's pictures (`menu/pointers.hpp`'s `PointerRow`: the name on the options row, the picture, the
-columns kept, the lean, the brightness) and no code. `m_pointer` picks one, 0 the system's arrow, and
-classic mode holds it there. A game that drew its own fills `pointer` instead and offers none.
+columns kept, the lean, the brightness) and no code. `m_pointer` picks one; 0, which
+classic mode holds, is the pointer the game was made with. A game whose original drew one also fills
+`pointer`, starts on 0 (a `same` row in its cvars) and, on a page of its own over a level
+(`GameScreen`), draws its pointer only while `pointer_worn` is false. A game that drew none starts on
+1, and its 0 is the system's arrow.
 
 `games/shooters_edge/menu/classic_view.hpp`, for a look in the classic picture set: `draw`, `figure`,
 `title`, `label_left`, `word`, `word_width`, `board`, `columns`, `question`, `setup_still`,

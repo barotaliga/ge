@@ -62,7 +62,7 @@ constexpr Choice kRulesets[] = {{"NONE", "default"},
                                 {"QCON", "qcon"},
                                 {"THUNDERDOME", "thunderdome"},
                                 {"MTFL", "mtfl"}};
-// The mouse pointer (`m_pointer`): the system's arrow, then the loaded game's own by their numbers;
+// The mouse pointer (`m_pointer`): the original one, then the loaded game's own by their numbers;
 // the menu names them (pointers.hpp).
 constexpr Choice kPointers[] = {{"SYSTEM", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 static_assert(std::size(kPointers) == kPointerChoices + 1);
@@ -490,7 +490,7 @@ constexpr Entry kEntries[] = {
      .id = "m_pointer",
      .text = "MOUSE POINTER",
      .kind = ItemKind::choice,
-     .hint = "The arrow in the menus: your system's, or one of the game's own.",
+     .hint = "The pointer in the menus: the original, or another of the game's.",
      .needs = "m_pointer",
      .target = Target::client,
      .choices = kPointers},

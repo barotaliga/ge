@@ -21,6 +21,7 @@
 #include "input/state.hpp"
 #include "net/transport.hpp"
 #include "platform/window.hpp"
+#include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
@@ -29,6 +30,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/touch_play.hpp"
+#include "shooters_edge/client/watched_player.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -209,6 +211,8 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   cl::WorldDrawPtr world;
   size_t world_models = 0;
   cl::DemoFx demo_fx;
+  cl::WatchedPlayer own;  // his weapon and his status bar
+  own.open(files, game);
   // The game heard on the page (web/page_audio.hpp), as the window hears a joined game.
   ge::audio::Synth synth;
   cl::DemoHearing hearing(synth);
@@ -268,6 +272,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
         return fail("This hub does not have the map " + s.map + ", so the game cannot be shown.",
                     error);
       world.reset();
+      own.level(false);
       demo_fx = {};
       std::vector<uint8_t> palette = std::move(fx_state.palette);
       fx_state = {};
@@ -290,14 +295,15 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       ge::web::audio_pump(synth, dt);
     }
     if (!world || s.models.size() != world_models) {
-      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look, {}, error,
-                                    {s.models, {}, cl::demo_vweps(s)}, game);
+      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
+                                    own.weapons(), error, {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)
         return fail(
             "This browser's graphics cannot draw this game's world yet. Play it in the game "
             "below.",
             error);
       world_models = s.models.size();
+      ge::web::say(status = "");  // the picture is up: the page takes its loading screen away
     }
     say(locked || touch.seen ? "" : "Click the picture to play. Escape lets the mouse go.");
     if (step != net::RemoteStep::waiting) cl::demo_fx_frame(s, demo_fx);
@@ -306,12 +312,17 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     fx_state.models = &cl::world_models(*world);
     cl::demo_fx_scene(s, demo_fx, map.get(), view, scene);
     cl::step_fx(scene, fx_state, t, dt, fx);
+    const view::HandFrame* hand = own.hand(s, view, t, dt);
+    if (hand != nullptr && hand->flashing)
+      fx.lights.push_back(effects::muzzle_light(hand->flash.position));
     const wgpu::TextureView target = surface.acquire(*device);
     if (!target) continue;
     ge::ui::DrawList overlay;
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
+    own.bar(overlay, s, s, t, static_cast<int>(w), static_cast<int>(h));
+    view.shift_y = own.view_rise(static_cast<int>(h));
     cl::draw_touch(touch, overlay, static_cast<int>(w), static_cast<int>(h));
-    cl::draw_world(*device, *world, view, fx, nullptr, dt, overlay, target);
+    cl::draw_world(*device, *world, view, fx, hand, dt, overlay, target);
     surface.present();
   }
 }

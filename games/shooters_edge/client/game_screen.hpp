@@ -112,6 +112,9 @@ class GameScreen {
   GameScreen& operator=(const GameScreen&) = delete;
 
   const ClientModule* module;  // whose
+  // The system's pointer wears a picture `m_pointer` picked (menu/pointers.hpp), told each frame a
+  // page is up: a page that draws a pointer of its own then draws none (`PageAsk::own_pointer`).
+  bool pointer_worn = false;
 
   // Its own settings back to their defaults: another game is loaded.
   virtual void set_aside() {}

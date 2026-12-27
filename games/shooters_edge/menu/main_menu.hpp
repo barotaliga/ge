@@ -263,7 +263,7 @@ struct Host {
   const std::vector<std::string>* server_maps = nullptr;
   // The mouse pointers the menu's game offers (pointers.hpp; null: none), named on the `m_pointer`
   // row.
-  const std::vector<OfferedPointer>* pointers = nullptr;
+  const PointerSet* pointers = nullptr;
 };
 
 // The command a key row binds: a CUSTOMIZE CONTROLS row's move or an entry's `bind`; "" none.
