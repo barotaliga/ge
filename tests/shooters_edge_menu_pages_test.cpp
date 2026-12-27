@@ -439,8 +439,12 @@ TEST(cr_menu_se_draws_our_own_menus_in_any_game) {
         dl.begin(width, height);
         g.draw(dl, width, height, 0.25);
         CHECK_MSG(dl.size() > 0, page);
-        for (const std::string& p : g.problems())
-          CHECK_MSG(false, std::string(table->game) + " " + page + ": " + p);
+        std::string where(table->game);
+        where.append(" ").append(page).append(": ");
+        for (const std::string& p : g.problems()) {
+          std::string message = where;
+          CHECK_MSG(false, message.append(p));
+        }
       }
     }
     // The page over a level stays up while the look under it changes.
