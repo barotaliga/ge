@@ -51,6 +51,12 @@ std::string hub_cfg_path(const std::vector<std::string>& args);
 // The file at `path` run on the settings in `o`; false with its file, line and the next action.
 bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error);
 
+// `--cfg-trace[=<setting>]`: the settings files `args` read in order with the flags over them, or
+// every place that set `name` and which is in force (console/trace.hpp's words), then the servers
+// folder's files.
+std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& args,
+                          const std::string& name);
+
 // `hub_servers`' words as addresses: `local` the game's own, a range a port each. False with the
 // word and the next action.
 bool hub_server_list(const HubSpec& spec, const std::string& words, std::vector<net::Address>& out,

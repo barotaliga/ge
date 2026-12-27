@@ -20,7 +20,9 @@
 #include "forward/routes.hpp"
 #include "gamecli/commands.hpp"
 #include "net/directory.hpp"
+#include "net/master.hpp"
 #include "net/rendezvous.hpp"
+#include "net/shared_servers.hpp"
 #include "net/transport.hpp"
 #include "net/udp_socket.hpp"
 
@@ -267,13 +269,26 @@ bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::str
   for (const std::string& m : split(ctx.flag("master"), ",")) masters.push_back(m);
   if (try_places(ctx))
     for (const std::string& m : ctx.places.masters) masters.push_back(m);
-  for (const std::string& m : masters) add(m, ask.master_port, config.masters);
+  // The masters every program of the game shares, and the engine's among them.
+  const gn::SharedServers shared = gn::read_shared_servers(shared_folder(ctx));
+  gn::SharedWant want;
+  for (std::string& m : gn::shared_addresses(shared, want)) masters.push_back(std::move(m));
+  for (const std::string& m : masters)
+    if (m.find("://") == std::string::npos) add(m, ask.master_port, config.masters);
+  want.community = true;
+  std::vector<std::string> own = split(player_setting(ctx, "sb_hubmasters", ""), " ,");
+  for (std::string& m : gn::shared_addresses(shared, want)) own.push_back(std::move(m));
+  if (ask.query.protocol != 0)
+    for (const std::string& m : own) add(m, gn::kMasterPort, config.own_masters);
   std::vector<std::string> named = split(player_setting(ctx, "sb_servers", ""), " ,");
   for (const std::string& s : split(ctx.flag("server"), ",")) named.push_back(s);
   for (const std::string& s : named) add(s, ask.default_port, config.servers);
   // The rendezvous's list (the player's sb_rendezvous, or --rendezvous), when the game lists there.
-  const std::string rv =
+  std::string rv =
       ctx.has("rendezvous") ? ctx.flag("rendezvous") : player_setting(ctx, "sb_rendezvous", "");
+  want = {.kind = gn::SharedKind::rendezvous, .game = "", .community = false, .announce = false};
+  if (rv.empty() && !ctx.has("rendezvous"))
+    if (const auto met = gn::shared_addresses(shared, want); !met.empty()) rv = met.front();
   if (rendezvous != nullptr && ask.query.listing != 0 && !rv.empty()) {
     std::string error;
     if (!resolve(rv, gn::kRendezvousPort, *rendezvous, error)) unresolved.push_back(rv);

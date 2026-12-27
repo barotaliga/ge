@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "hub/archive.hpp"
 #include "hub/demo_folders.hpp"
+#include "net/shared_servers.hpp"
 #include "replay/stream.hpp"
 #include "temp_dir.hpp"
 
@@ -191,4 +192,54 @@ TEST(demo_folders_take_recordings_where_they_lie) {
   age(dir / "q1" / "demos" / "live.rec");
   CHECK(demo_folders_scan(f, a, s, now_s(), errors) == 1 && a.rows.size() == 4);
   ge::test::clear_dir(fs::temp_directory_path() / "ge_hub_config_test");
+}
+
+TEST(the_shared_servers_folder_gives_the_hub_the_players_masters) {
+  const fs::path data = scratch("shared");
+  std::string err;
+  ge::net::SharedServer asked, ours;
+  asked.address = "10.0.0.1:27000";
+  ours.address = "10.0.0.2:27900";
+  ours.community = true;
+  const fs::path folder = ge::net::shared_servers_folder(data.string());
+  CHECK(ge::net::write_shared_server(folder, asked, err) &&
+        ge::net::write_shared_server(folder, ours, err));
+  HubSpec spec;
+  spec.data_folder = [data] { return data.string(); };
+  spec.known_masters = [] { return std::vector<std::string>{"10.0.0.7:27000"}; };
+  HubOptions o;
+  CHECK(hub_shared_masters(spec, o).empty());
+  CHECK(o.masters == "10.0.0.2:27900" && o.browse_masters.empty());  // no query of its own
+  spec.browse.status = [](uint8_t*, size_t) -> size_t { return 0; };
+  o = {};
+  hub_shared_masters(spec, o);
+  CHECK_MSG(o.browse_masters == "10.0.0.7:27000 10.0.0.1:27000", o.browse_masters);
+  o = {};  // the hub's own words stand alone, or beside the folder's
+  CHECK(hub_options({"--master=10.0.0.3:27900", "--browse-master=shared,10.0.0.4:27000"}, o, err));
+  hub_shared_masters(spec, o);
+  CHECK(o.masters == "10.0.0.3:27900");
+  CHECK(o.browse_masters == "10.0.0.7:27000 10.0.0.1:27000 10.0.0.4:27000");
+  o = {};
+  o.servers = o.demos = "";
+  spec.data_folder = nullptr;
+  spec.known_masters = nullptr;
+  hub_shared_masters(spec, o);
+  CHECK(!hub_has_work(o, err));  // nothing named anywhere is still nothing to read
+}
+
+TEST(cfg_trace_says_which_file_or_flag_set_a_hub_setting) {
+  const fs::path dir = scratch("trace");
+  write(dir / "hub.cfg", "hub_http 8081\nexec more.cfg\n");
+  write(dir / "more.cfg", "hub_http 8082\nhub_games \"\"\n");
+  const std::vector<std::string> args = {"--cfg=" + (dir / "hub.cfg").string(), "--http=9000",
+                                         "--cfg-trace=hub_http"};
+  HubSpec spec;
+  const std::string one = hub_cfg_trace(spec, args, "hub_http");
+  CHECK_MSG(one.find("hub_http is \"9000\"") == 0, one);
+  CHECK_MSG(one.find("1. hub.cfg line 1: \"8081\"") != std::string::npos, one);
+  CHECK_MSG(one.find("2. more.cfg line 1: \"8082\"") != std::string::npos, one);
+  CHECK_MSG(one.find("> 3. the command line: \"9000\"") != std::string::npos, one);
+  const std::string all = hub_cfg_trace(spec, args, "");
+  const size_t first = all.find("hub.cfg"), second = all.find("more.cfg");
+  CHECK_MSG(first != std::string::npos && second != std::string::npos && first < second, all);
 }

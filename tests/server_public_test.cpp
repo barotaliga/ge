@@ -5,13 +5,17 @@
 // ge:summary Test: an own-protocol server beats to the master and answers status asks
 // ge:keywords test server own-protocol serve master beat status public hook on_public
 // ge:skill net testing
+#include <filesystem>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "net/master.hpp"
 #include "net/packet.hpp"
+#include "net/shared_servers.hpp"
 #include "net/status.hpp"
 #include "server/server.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::net;
 namespace gs = ge::server;
@@ -108,4 +112,50 @@ TEST(own_protocol_server_beats_and_answers) {
   }
   CHECK(master_count(master, game.protocol, kAllKinds) == 0);  // its bye
   CHECK(server_port.on_public == nullptr);
+}
+
+namespace {
+
+// The data folder own_game's servers read: a master to announce to and one only asked.
+std::string shared_data() {
+  return (std::filesystem::temp_directory_path() / "ge_server_public_test").string();
+}
+
+}  // namespace
+
+TEST(a_server_announces_only_to_a_shared_master_that_says_so) {
+  const std::filesystem::path folder = shared_servers_folder(shared_data());
+  ge::test::clear_dir(shared_data());
+  std::string err;
+  SharedServer yes, no, classic;
+  yes.address = "sim:1:27900";
+  yes.community = yes.announce = true;
+  no.address = "sim:2:27900";
+  no.community = true;
+  classic.address = "sim:3:27900";  // the game's own kind: not a beat of the engine's
+  classic.announce = true;
+  yes.name = "yes", no.name = "no", classic.name = "classic";
+  CHECK(write_shared_server(folder, yes, err) && write_shared_server(folder, no, err) &&
+        write_shared_server(folder, classic, err));
+  SimNetwork net = make_sim_network(3, LinkConditions{});
+  Transport port;
+  open_sim_transport(port, net, sim_address(5, 27500));
+  gs::ServerGame game = own_game();
+  {
+    gs::Server s;  // a game with no data folder: `shared` names nobody
+    CHECK(gs::server_open(s, game, gs::ServerConfig{}, &port, nullptr, err));
+    CHECK(s.beat.config.masters.empty());
+  }
+  game.data_folder = shared_data;
+  for (const char* own : {"shared", "", "sim:9:27900"}) {
+    gs::ServerConfig c;
+    c.masters = own;
+    gs::Server s;
+    CHECK_MSG(gs::server_open(s, game, c, &port, nullptr, err), err);
+    const std::vector<Address>& to = s.beat.config.masters;
+    if (*own == '\0') CHECK(to.empty());
+    if (*own != '\0') CHECK(to.size() == 1);
+    if (std::string(own) == "shared") CHECK(to[0] == sim_address(1, 27900));
+    if (std::string(own) == "sim:9:27900") CHECK(to[0] == sim_address(9, 27900));
+  }
 }

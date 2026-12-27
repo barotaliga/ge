@@ -34,6 +34,7 @@
 #include "net/address.hpp"
 #include "net/master.hpp"
 #include "net/rendezvous.hpp"
+#include "net/shared_servers.hpp"
 #include "net/transport.hpp"
 #include "net/udp_socket.hpp"
 #include "server/process.hpp"
@@ -165,6 +166,11 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       out.map_backends[key.substr(15)] = value;
     } else if (key == "--cfg") {
       continue;  // read before the flags (config.hpp)
+    } else if (key == "--shared-servers") {
+      out.shared_folder = value;
+    } else if (key == "--cfg-trace") {
+      out.trace = true;
+      out.trace_name = value;
     } else if (key == "--for") {
       ok = number(value, out.for_s);
     } else if (key == "--status") {
@@ -185,6 +191,26 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
   return true;
 }
 
+std::vector<std::string> hub_shared_masters(const HubSpec& spec, HubOptions& o) {
+  if (o.shared_folder.empty() && spec.data_folder)
+    o.shared_folder = gn::shared_servers_folder(spec.data_folder()).string();
+  if (!gn::names_shared(o.masters) && !gn::names_shared(o.browse_masters)) return {};
+  gn::SharedServers folder = gn::read_shared_servers(o.shared_folder);
+  gn::SharedWant want;
+  want.community = true;
+  o.masters = gn::expand_shared(o.masters, gn::shared_addresses(folder, want));
+  std::vector<std::string> own;
+  if (spec.browse.status) {
+    if (spec.known_masters) own = spec.known_masters();
+    want.community = false;
+    want.game = spec.browse_game;
+    for (std::string& a : gn::shared_addresses(folder, want)) own.push_back(std::move(a));
+    std::erase_if(own, [](const std::string& a) { return a.find("://") != std::string::npos; });
+  }
+  o.browse_masters = gn::expand_shared(o.browse_masters, own);
+  return std::move(folder.problems);
+}
+
 bool hub_has_work(const HubOptions& out, std::string& error) {
   if (!out.masters.empty() || out.help || out.serve_master != 0 || !out.browse_masters.empty() ||
       !out.browse_servers.empty() || !out.accounts.empty() || out.rendezvous != 0 ||
@@ -203,7 +229,13 @@ std::string hub_help(const HubSpec& spec) {
   return spec.game +
          "'s hub: every live server and broadcast its masters list, and its demos, as web pages "
          "and a JSON API.\n"
-         "  --master=<host:port,...>  the masters to read (port 27900 when none is given)\n"
+         "  --master=<host:port,...>  the masters to read (port 27900 when none is given); shared "
+         "(the default) those of the servers folder\n"
+         "  --shared-servers=<dir>    the servers folder every program shares, a file a master "
+         "(default: the player's own, " +
+         (spec.data_folder ? gn::shared_servers_folder(spec.data_folder()).string()
+                           : std::string("which this game has none of")) +
+         ")\n"
          "  --serve-master[=<port>]   run the master here too (port 27900 by default)\n"
          "  --ip=<address>            where both sockets bind (default 0.0.0.0)\n"
          "  --port=<n>                the UDP socket's port (default any)\n"
@@ -273,6 +305,8 @@ std::string hub_help(const HubSpec& spec) {
          "  --cfg=<file>              the settings file read first (default hub.cfg in the "
          "folder the hub starts in): each flag is a setting there, hub_ and the name with _ for "
          "- (hub_http 28080), the flags winning\n"
+         "  --cfg-trace[=<setting>]   say which settings files were read, or every place that set "
+         "one setting and which is in force, and stop\n"
          "  --status=<s>              a status line this often (default 60)\n"
          "  --for=<s>                 stop after this long (default 0: run until killed)\n"
          "Then open http://<ip>:<http>/ in a browser (http://localhost:<http>/ on this machine: a "
@@ -287,8 +321,18 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   seed_map_backends(spec, o);  // each game's hub_map_backends_<game> setting exists for hub.cfg
   // hub.cfg first (config.hpp), then the flags over it.
   const std::string cfg = hub_cfg_path(args);
-  if ((!cfg.empty() && !load_hub_cfg(cfg, o, error)) || !hub_options(args, o, error) ||
-      !hub_has_work(o, error)) {
+  bool ok = (cfg.empty() || load_hub_cfg(cfg, o, error)) && hub_options(args, o, error);
+  if (ok && o.trace) {
+    std::fputs(hub_cfg_trace(spec, args, o.trace_name).c_str(), stdout);
+    return 0;
+  }
+  const bool with_shared = gn::names_shared(o.masters);
+  if (ok) {
+    for (const std::string& line : hub_shared_masters(spec, o))
+      std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
+    ok = hub_has_work(o, error);
+  }
+  if (!ok) {
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
     return 1;
   }
@@ -329,13 +373,11 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     relay_demos_on = false;
   }
   if (relay_demos_on && o.archive.empty()) o.archive = "hub-archive";
-  if (o.masters.empty() && o.serve_master) {
-    o.masters = "127.0.0.1:" + std::to_string(o.serve_master);
-  }
-  if (!gn::master_list(o.masters, pc.masters, error)) {
-    std::fprintf(stderr, "%s_hub: --master: %s\n", spec.id.c_str(), error.c_str());
-    return 1;
-  }
+  if ((o.masters.empty() || with_shared) && o.serve_master)
+    o.masters += " 127.0.0.1:" + std::to_string(o.serve_master);
+  // A master that does not resolve is said and left out, as below: the hub starts offline.
+  for (const std::string& line : browse_words(o.masters, pc.masters))
+    std::fprintf(stderr, "%s_hub: hub_master: %s\n", spec.id.c_str(), line.c_str());
   BrowseConfig bc;
   bc.refresh_us = static_cast<int64_t>(o.browse_s * 1e6);
   // Each word on its own: one that does not resolve is said and left out, so the hub starts

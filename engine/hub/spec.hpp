@@ -124,6 +124,12 @@ struct HubSpec {
   // status record does not: `--browse-master` and `--browse-server` list them (browse.hpp). Empty:
   // the hub reads only the engine's masters.
   net::ServerQuery browse;
+  std::string browse_game;  // the game that query is of, as the shared files name it ("": any)
+  // THE SHARED MASTERS (`shared`, net/shared_servers.hpp): the player's data folder, whose servers
+  // folder the game's browser keeps its masters in, and the masters the game's own install names
+  // for its browser, asked as well. Unset: none.
+  std::function<std::string()> data_folder;
+  std::function<std::vector<std::string>()> known_masters;
   // The content paths a demo (its replay file's bytes) needs, '/'-separated, lower case; a name
   // ending in '/' takes the whole folder. False with the reason when the demo does not read.
   std::function<bool(std::span<const uint8_t> demo, std::vector<std::string>& names,

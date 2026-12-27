@@ -332,8 +332,9 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        -kAny, kAny, "\"\": none (the default); TEXT: its host:port", &c.rendezvous);
   bind("sv_master", masters, latched, "The master servers this server reports itself to.",
        CvarKind::text, -kAny, kAny,
-       "\"\": none, listed by no master (the default); TEXT: host:port addresses with spaces "
-       "between (port 27900 when left out)",
+       "shared: those the files in servers/masters say to announce to, none until one does (the "
+       "default); \"\": none; TEXT: host:port addresses with spaces between (port 27900 when left "
+       "out)",
        &c.masters);
   bind("sv_open_port", open_port, latched,
        "Whether the server asks the home router to forward its game port from the internet, so "

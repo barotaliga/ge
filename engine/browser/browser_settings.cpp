@@ -88,7 +88,8 @@ const std::vector<Setting>& settings() {
        [](Knobs& k) -> Target { return &k.from.lan; }},
       {words("sb_masters", "",
              "The masters JOIN A GAME asks for their servers, beside those the loaded game's own "
-             "server lists name.",
+             "server lists name and the files in servers/masters, where they move when the page "
+             "opens.",
              "\"\": none of your own (the default); TEXT: host:port words with spaces between",
              "sb_servers"),
        [](Knobs& k) -> Target { return &k.from.masters; }},
