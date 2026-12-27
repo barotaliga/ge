@@ -9,7 +9,10 @@
 // camera moved to his; in one player's own recording only what he did himself. The match waits.
 //
 // A LIVE BROADCAST (`watch_live_step`): a second reader (live_scan.hpp) finds the moments in the
-// newest bytes; the picture runs about two seconds behind it.
+// newest bytes; the picture runs about two seconds behind it. A viewer who joins in the middle is
+// sent the level from its start and goes to what is on now at once; a picture that fell
+// `kLostLiveS` behind (a page in the background) does the same. Until the watcher picks a player
+// the view of a match of every player follows the hottest one, as autotrack does.
 //
 // ANOTHER PLAYER'S EYE, LIVE. A broadcast that a game writes out as one player's recording
 // (`ClientModule::live_eye`) has nobody else's view in it. The replay's own recording is made from
@@ -60,6 +63,8 @@ struct TvLive;
 // seen, and not the next right after it.
 inline constexpr double kReplayRestS = 30;   // the least watching between two, s
 inline constexpr double kReplayStaleS = 20;  // a moment older than this is only asked for, s
+// A live picture further behind the newest moment than this goes to live, s.
+inline constexpr double kLostLiveS = 6;
 
 struct DemoReplays {
   DemoReplays() { view.settings.rest_s = kReplayRestS, view.settings.stale_s = kReplayStaleS; }

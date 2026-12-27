@@ -177,6 +177,7 @@ and light for every game; the row says what this game's events mean to it.
 | `direct_music`, `demo_fov_y` | Its music's director, its field of view |
 | `pictures`, `remix_reset`, `set_aside` | Told when pictures, the remix or the game loaded change |
 | `module` | Whose screen it is |
+| `pointer_worn` | Told while the system's pointer wears a picked picture: a page then draws no pointer of its own |
 
 ## Its menus: `OwnLook` and `ClassicPages` (step 9)
 
