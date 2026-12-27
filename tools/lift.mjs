@@ -48,7 +48,8 @@
 //
 // ge:summary Licence gate for moving code between directories: direct, clean room or ask, from
 // ge:summary each side's LICENSE.md, with the copyright lines the code carries
-// ge:keywords lift, licence, gpl, mpl, clean-room, move-code, relicense, taint, gate, stray-lines, seen, correct
+// ge:keywords lift, licence, gpl, mpl, clean-room, move-code, relicense, taint, gate
+// ge:keywords stray-lines, seen, correct
 // ge:skill lift
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
