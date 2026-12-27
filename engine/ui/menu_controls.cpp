@@ -113,8 +113,8 @@ std::optional<size_t> ControlsPage::move_of(std::string_view row_id) const {
   return index;
 }
 
-std::vector<std::string> ControlsPage::keys_of(size_t move, const console::Console& con) const {
-  const std::vector<std::string> names = spellings(moves_[move], con);
+std::vector<std::string> keys_of(const Move& move, const console::Console& con) {
+  const std::vector<std::string> names = spellings(move, con);
   std::vector<std::string> keys;
   for (const auto& entry : con.binds().table(console::BindMode::game)) {
     const std::string said = console::lower(entry.second);
@@ -157,18 +157,28 @@ std::optional<size_t> ControlsPage::handle(const std::vector<MenuEvent>& events)
   return waiting;
 }
 
-bool ControlsPage::bind(size_t move, std::string_view pressed, console::Console& con) const {
+bool bind_key(const Move& move, std::string_view pressed, console::Console& con) {
   std::string key;
-  if (console::normalize_key(pressed, key)) {
-    if (keys_of(move, con).size() > 1) clear(move, con);  // a full row starts again
-    con.binds().set(console::BindMode::game, key, moves_[move].command);
-    return true;
-  }
-  return false;
+  if (!console::normalize_key(pressed, key)) return false;
+  if (keys_of(move, con).size() > 1) clear_keys(move, con);  // a full row starts again
+  con.binds().set(console::BindMode::game, key, move.command);
+  return true;
+}
+
+void clear_keys(const Move& move, console::Console& con) {
+  for (const std::string& k : keys_of(move, con)) con.binds().remove(console::BindMode::game, k);
+}
+
+std::vector<std::string> ControlsPage::keys_of(size_t move, const console::Console& con) const {
+  return ui::keys_of(moves_[move], con);
+}
+
+bool ControlsPage::bind(size_t move, std::string_view pressed, console::Console& con) const {
+  return bind_key(moves_[move], pressed, con);
 }
 
 void ControlsPage::clear(size_t move, console::Console& con) const {
-  for (const std::string& k : keys_of(move, con)) con.binds().remove(console::BindMode::game, k);
+  clear_keys(moves_[move], con);
 }
 
 }  // namespace ge::ui
