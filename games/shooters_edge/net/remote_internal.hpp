@@ -33,6 +33,7 @@
 namespace shooters_edge::net {
 namespace detail::remote {
 double steady_s();
+std::string with_port(const std::string& text, uint16_t port);
 
 }  // namespace detail::remote
 

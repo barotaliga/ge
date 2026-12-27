@@ -137,25 +137,36 @@ void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLo
   for (const ui::Rect& r : page.items) hits->push_back(r.w > 0 ? field.place(r) : ui::Rect{});
 }
 
+// Puts a page's pieces on the field at its own shape, so that nothing is moved or clipped.
+RtcwPut pen(ui::DrawList& list, const RtcwLookArt& look, const OwnLookFrame& frame) {
+  gn::ScreenField sheet;
+  const float scale = rtcw_sheet_scale(frame);
+  sheet.wide = gn::kFieldWide * scale, sheet.high = gn::kFieldHigh * scale;
+  return [&list, &look, sheet](const gn::MenuPiece& p) {
+    gn::draw_menu_pieces(list, look.book, look.fonts, {&p, 1}, sheet);
+  };
+}
+
 void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLookFrame& frame) {
   const auto& look = *static_cast<const RtcwLookArt*>(art);
-  const float scale = rtcw_sheet_scale(frame);
-  gn::ScreenField sheet;  // the field's own shape, so that nothing on it is moved or clipped
-  sheet.wide = gn::kFieldWide * scale, sheet.high = gn::kFieldHigh * scale;
   look.book.seconds = frame.t;
-  rtcw_look_servers(
-      list, page, look.fonts, frame,
-      [&](const gn::MenuPiece& p) {
-        gn::draw_menu_pieces(list, look.book, look.fonts, {&p, 1}, sheet);
-      },
-      [&](const std::string& map, const ui::Rect& box) {
-        const gn::NamedPicture* shot =
-            map.empty() ? nullptr : gn::named_picture(look.book, kMapPictures + map);
-        if (shot == nullptr) shot = gn::named_picture(look.book, kMapPictures + kNoMapPicture);
-        if (shot == nullptr) return false;
-        gn::draw_named_picture(list, look.book, *shot, box, 0, 0, 1, 1, {1, 1, 1, 1});
-        return true;
-      });
+  rtcw_look_servers(list, page, look.fonts, frame, pen(list, look, frame),
+                    [&](const std::string& map, const ui::Rect& box) {
+                      const gn::NamedPicture* shot =
+                          map.empty() ? nullptr : gn::named_picture(look.book, kMapPictures + map);
+                      if (shot == nullptr)
+                        shot = gn::named_picture(look.book, kMapPictures + kNoMapPicture);
+                      if (shot == nullptr) return false;
+                      gn::draw_named_picture(list, look.book, *shot, box, 0, 0, 1, 1, {1, 1, 1, 1});
+                      return true;
+                    });
+}
+
+void server_preview(const void* art, ui::DrawList& list, ServersPage& page,
+                    const OwnLookFrame& frame) {
+  const auto& look = *static_cast<const RtcwLookArt*>(art);
+  look.book.seconds = frame.t;
+  rtcw_look_server(list, page, look.fonts, frame, pen(list, look, frame));
 }
 
 void demos(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
@@ -217,6 +228,7 @@ const OwnLook& rtcw_look() {
                             .figure = figure,
                             .lists = lists,
                             .servers = servers,
+                            .server_preview = server_preview,
                             .demos = demos,
                             .pointer = pointer,
                             .load_enhanced = load_enhanced};
