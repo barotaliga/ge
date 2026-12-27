@@ -135,7 +135,8 @@ class SoloQ1 {
               return true;
             },
             [](void* c) { return self(c).end(); },
-            [](void* c) { return self(c).error; }};
+            [](void* c) { return self(c).error; },
+            [](void* c, Vec3f at) { return self(c).stand(at); }};
   }
 
   bool look(sb::SoloView& v) {
@@ -195,14 +196,15 @@ class SoloQ1 {
     return true;
   }
 
-  // Him somewhere else, for a look at what can be got to from there.
-  void stand(Vec3f at) {
+  // Him somewhere else, for a look at what can be got to from there, or a run begun there.
+  bool stand(Vec3f at) {
     server::QcServer* s = server::qc_of(game.server);
-    if (s == nullptr) return;
+    if (s == nullptr) return false;
     sh::Edict& p = s->sv.edicts[1];
     p.origin = at;
     p.velocity = {};
     sh::link_edict(s->sv, 1, false);
+    return true;
   }
 
   // The map's name, and what the level's rules count.

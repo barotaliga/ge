@@ -42,8 +42,9 @@ plugin's layout and rules.
   (`solo_seek`, `solo_fight`; what he keeps is `solo_mind`). `solo_plan` is a level's steps as
   text, only for what the links do not say: most levels need `leave`. The engine runs
   him through a level with saves (`engine/play/level_run.hpp`, docs/labs.md § Level labs) as the
-  `LevelGame` of `games/shooters_edge/labs/solo_game.hpp`; `solo_reach` lists what is in reach and
-  what shuts off the rest. `solo_run` is the older loop: nothing new is built on it (M77dh). What failed is tried another way (a press from another near place, a leap missed
+  `LevelGame` of `solo_game` (`solo_rules` are the numbers; a command's length and a habit switched off
+  are its options; `start_at` begins at a step or a place); `solo_run` is that in one call, `solo_reach`
+  lists what is in reach and what shuts off the rest. What failed is tried another way (a press from another near place, a leap missed
   too often left out of his ways by `WayShun`); what shuts him off is asked a little a turn
   (`WayBarAsk`); what of the level cost him a game he is told after the load (`SoloPlayer::undoing`,
   `heed`) and keeps from. Judge a change over three seeds, never one. A host may also tell a gun's `heat`, a foe's gun `spun_up` and a view `doomed` (no

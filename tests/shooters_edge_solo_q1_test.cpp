@@ -13,9 +13,9 @@
 #include "check.hpp"
 #include "play/level_run.hpp"
 #include "shooter/brush_contents.hpp"
+#include "shooterbots/solo_game.hpp"
 #include "shooterbots/solo_plan.hpp"
 #include "shooterbots/solo_run.hpp"
-#include "shooters_edge/labs/solo_game.hpp"
 #include "shooters_edge/labs/solo_picture.hpp"
 #include "shooters_edge/labs/solo_plans.hpp"
 #include "shooters_edge/labs/solo_q1.hpp"
@@ -36,8 +36,8 @@ ge::play::LevelResult play(const sb::SoloHost& host) {
   sb::SoloPlan plan;
   std::string error;
   CHECK_MSG(sb::solo_plan(sl::solo_steps("hall"), &plan, &error), error);
-  sl::SoloLevelGame level(host, plan);
-  return ge::play::play_level(level, sl::solo_rules(60, 120));
+  sb::SoloLevelGame level(host, plan);
+  return ge::play::play_level(level, sb::solo_rules(60, 120));
 }
 
 }  // namespace

@@ -13,7 +13,7 @@ to every change of the rules; with them a run ends on every skill.
 level the bot gets through at every skill; with only the save at the start the hardest takes 460
 times as long.
 
-**Quake's and Quake II's half is in** (`games/shooters_edge/labs/solo_game.hpp`: the shared solo player as
+**Quake's and Quake II's half is in** (`kits/shooterbots/solo_game.hpp`: the shared solo player as
 one `LevelGame` over either game's host; `campaign-play`). The lab holds a kept row a level, skill and seed
 (`solo_plans.hpp`) and fails when a level that ended no longer does. Nine seeds of Quake's first episode and
 Quake II's demo at skills 0 and 1, before and after; every run ends:
@@ -39,8 +39,28 @@ Quake II's demo at skills 0 and 1, before and after; every run ends:
 - **Longer in vain, and why**: the patience at a goal runs on the level's own clock, which goes back with
   each return, so dying over and over at one goal is never too long at it. The old loop counted the time
   played and went further back after 400 s. E1M5 is where it shows (one seed: 93 returns in 278 s of level).
-  Wanted of the engine: a limit on the time PLAYED at a goal, returns and all, that counts as stuck.
 
-**Left**: Return to Castle Wolfenstein's campaign lab, made a `LevelGame` with its own loop taken out and its
-kept rows written anew. `kits/shooterbots/solo_run` (the old loop) goes with it: that lab, its tester and the
-solo player's own tests are its last users.
+**One runner, and the old loop is gone.** `kits/shooterbots/solo_run` is one call over the engine's run, and
+the level game moved from the labs into the kit (`solo_game`), so any shooter's campaign lab links it. The
+level game takes a command's length (14 ms; Wolfenstein's frame is 50), begins at any step or place
+(`start_at`; the lab's `--step` and `--from`), and keeps a won fight: when whoever a `slay` step was about is
+dead, that moment is kept beside the last save though others are still at him, and gone back to twice. It
+uses the engine's limit on the time PLAYED at a goal (`goal_played_s`, 400 s). The same 80 runs, before this
+change and after it:
+
+| Levels | Runs | End, before and after | Returns before | Returns after | Level time before, s | after | Played before, s | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| E1M1 | 9 | 9, 9 | 4 | 4 | 865 | 865 | 2628 | 2628 |
+| E1M2 | 9 | 9, 9 | 8 | 8 | 3304 | 3304 | 3601 | 3601 |
+| E1M3 | 9 | 9, 9 | 48 | 48 | 2064 | 2064 | 2651 | 2651 |
+| E1M4 | 9 | 9, 9 | 14 | 14 | 1488 | 1488 | 1693 | 1693 |
+| E1M5 | 9 | 9, 9 | 157 | 116 | 4738 | 4815 | 10261 | 8224 |
+| E1M6 | 9 | 9, 9 | 13 | 14 | 1765 | 1767 | 6666 | 6267 |
+| E1M7 | 9 | 9, 9 | 0 | 0 | 528 | 534 | 528 | 534 |
+| E1M8 | 9 | 9, 9 | 6 | 6 | 2692 | 2692 | 2754 | 2754 |
+| Quake II demo, skill 0 | 4 | 4, 4 | 8 | 7 | 787 | 726 | 1377 | 1189 |
+| Quake II demo, skill 1 | 4 | 4, 4 | 5 | 5 | 676 | 676 | 768 | 768 |
+| **all** | **80** | **80, 80** | **263** | **222** | **18907** | **18931** | **32927** | **30309** |
+
+**Left**: Return to Castle Wolfenstein's kept rows written anew (its lab plays through `solo_run`, so its
+runs moved), by a session of its licence; it may then hand `SoloLevelGame` to `play_level` itself.
