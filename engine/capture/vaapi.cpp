@@ -399,7 +399,7 @@ struct PlatformEncoder::Impl {
     if (ok && (packed & VA_ENC_PACKED_HEADER_SLICE) != 0) {
       size_t bits = 0;
       H264Slice slice{key, frame, idr};
-      slice.qp_delta = l.slice_qp_delta;
+      slice.qp_delta = static_cast<int>(l.slice_qp_delta);
       const std::vector<uint8_t> head = h264_slice_header(stream, slice, bits);
       const std::vector<uint8_t> safe = with_escapes(head);
       ok = add_packed(VAEncPackedHeaderSlice, safe, bits + 8 * (safe.size() - head.size()), e);
@@ -506,7 +506,8 @@ bool PlatformEncoder::open(PlatformCodec c, const PlatformVideoOptions& o, std::
       }
       why = "its first picture carried no parameter sets";
     }
-    error += (error.empty() ? "no platform video encoder: " : "; ") + node + ": " + why;
+    error.append(error.empty() ? "no platform video encoder: " : "; ").append(node);
+    error.append(": ").append(why);
   }
   error += kFallBack;
   return false;

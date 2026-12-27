@@ -137,10 +137,10 @@ TEST(av1_decodes_back_to_its_pictures_above_30_db_and_keys_on_its_interval) {
 
 TEST(av1_at_a_bitrate_holds_it_and_follows_a_new_one) {
   if (!gc::encoders_built()) return;
-  constexpr int kW = 320, kH = 180, kFps = 30;
+  constexpr int kWide = 320, kHigh = 180, kFps = 30;
   gc::Av1Options o;
-  o.width = kW;
-  o.height = kH;
+  o.width = kWide;
+  o.height = kHigh;
   o.fps = kFps;
   o.bitrate = 1'600'000;
   gc::Av1Encoder e;
@@ -152,7 +152,7 @@ TEST(av1_at_a_bitrate_holds_it_and_follows_a_new_one) {
     size_t bytes = 0;
     std::vector<gc::Packet> packets;
     for (int k = 0; k < kFps; k++) {
-      std::vector<uint8_t> f(gc::i420_bytes(kW, kH));
+      std::vector<uint8_t> f(gc::i420_bytes(kWide, kHigh));
       for (uint8_t& b : f) {
         x = x * 1664525 + 1013904223;
         b = static_cast<uint8_t>(96 + (x >> 26));

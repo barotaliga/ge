@@ -8,7 +8,8 @@
 // its step.
 //
 // ge:summary Tests: the video codec by its word, NV12, the fallback, the platform's codecs
-// ge:keywords test h264 hevc videotoolbox media-foundation platform-encoder auto fallback nv12 avcc hvcc decode
+// ge:keywords test h264 hevc videotoolbox media-foundation platform-encoder auto fallback
+// ge:keywords nv12 avcc hvcc decode
 // ge:skill replay testing
 // ge:test tests/capture_platform_video_test.cpp
 #include <algorithm>

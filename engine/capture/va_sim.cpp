@@ -177,6 +177,7 @@ VAStatus wrong(VAStatus s = VA_STATUS_ERROR_INVALID_PARAMETER) {
 
 std::vector<std::string> sim_nodes() {
   std::vector<std::string> out;
+  out.reserve(static_cast<size_t>(g.opt.cards));
   for (int i = 0; i < g.opt.cards; i++) out.push_back("simulated" + std::to_string(i));
   return out;
 }
@@ -522,7 +523,7 @@ VAStatus sim_end(VADisplay, VAContextID) {
       headers.insert(headers.end(), pps.begin(), pps.end());
     }
     H264Slice h{key, pic.frame_num, slice.idr_pic_id};
-    h.qp_delta = slice.slice_qp_delta;
+    h.qp_delta = static_cast<int>(slice.slice_qp_delta);
     slice_head = h264_slice_header(g.stream, h, slice_bits);
   }
   BitWriter b;
