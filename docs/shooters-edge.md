@@ -595,6 +595,7 @@ a marker names it.
 | Up, Down | `demo_speed <x>` | faster or slower: 0.25, 0.5, 1, 2, 4, 8 (any 0..20 by hand) |
 | Page Down, N / Page Up, P | `demo_next`, `demo_prev` | the next or last highlight (a few seconds before it) |
 | Home, End | | the start, the end |
+| V | `demo_video` | the moment saved as a video (§ A demo as a video) |
 | | `demo_highlights [all]` | the tracked player's highlights (or everyone's) in the console |
 | S | `demo_replay_skip` | skip the action replay on |
 | R | `demo_replay` | the last big moment again, in slow motion |
@@ -703,7 +704,24 @@ A played demo's walking monster glides over its strides too
 
 ### A demo as a video
 
-`-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
+**From the game** (`client/video_save.hpp`): V on DEMOS saves the selected demo as a video with its
+sound, and the foot of the page says how far it is; V again stops it, E shows the finished file. V
+while a demo is watched saves that moment: the replay on, else the highlight the playhead is in,
+else the ten seconds before it and the five after. The console's `demo_video` does the same,
+`demo_video all` the whole demo, `demo_video 1:20 1:45` a piece of it, `demo_video stop` stops
+them. The files go in the game folder's `videos/`, named for the demo and the moment
+(`duel-1m20s.webm`), WebM where the encoder is AV1 and MP4 where the platform has its own.
+
+- **It is made beside the game**, by the same program started again with `-demovideo` (below) and
+  `--beside=<pid>`: no window, a device of its own, the lowest priority. The menus and a match keep
+  their frames, one video is made at a time and the others wait, and one whose window is gone ends.
+- **Its settings are video.cfg's** (below), and the `demo_video_` settings typed in this window.
+- **Whose eyes**: a moment has the player watched. A whole multiview recording with nobody picked
+  follows the action (`autotrack`).
+- What is no file as it is watched (a broadcast, one recording of a series) is written to the
+  system's temporary folder first and removed after.
+
+**From the command line.** `-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
 opens (`client/demo_video.hpp`). The demo is played at its own pace on a fixed frame clock of
 `--fps=N` pictures a second (video.cfg's 60 by default; 30, 24, 25 or any rate over 0, fractions too), each
 picture drawn offscreen on the GPU by the window's own world frame: the map
@@ -780,8 +798,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic \
     -demovideo ~/Downloads/match.mvd.gz ~/Movies/airgib.gif --from=4:31 --to=4:39 --fps=15
 ```
 
-What is not drawn yet: the demo's temporary entities (gunshots, blood, explosions) and the
-weapon in hand. `make lab LAB=se-demo-video` records a match and turns it into videos headless
+`make lab LAB=se-demo-video` records a match and turns it into videos headless
 (below).
 
 ### Demos with voice: `.qwdv` and `.mvdv`

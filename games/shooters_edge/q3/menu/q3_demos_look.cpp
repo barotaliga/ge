@@ -301,8 +301,9 @@ void draw_q3_demos(ui::DrawList& list, DemosPage& page, const Q3MenuArt& art,
     pen.picture(art.find("play_1"), kPlay, shade(kWhite, 1, pulse));
     button(kPlay, DemosPress::play);
   }
-  const std::string keys =
-      typing ? "ENTER TO THE LIST   ESC CLEARS" : "SPACE SCORES   F SEARCH   O ORDER";
+  const std::string keys = typing               ? "ENTER TO THE LIST   ESC CLEARS"
+                           : page.video_saved() ? "SPACE SCORES   F SEARCH   V VIDEO   E SHOW IT"
+                                                : "SPACE SCORES   F SEARCH   O ORDER   V VIDEO";
   k.centred(keys, kKeysTop, kOrange);
   std::vector<std::string> problems;
   if (keys.size() > kFootFit) problems.push_back("the keys run into BACK and PLAY");

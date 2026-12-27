@@ -375,7 +375,10 @@ void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
   const bool steps = in.up || in.down || in.left || in.right;
   if (steps) cue(ui::MenuCue::move);
   const DemosAction did = demos_.input(in);
-  if (did == DemosAction::into || did == DemosAction::pick_folder) cue(ui::MenuCue::enter);
+  if (did == DemosAction::into || did == DemosAction::pick_folder || did == DemosAction::video)
+    cue(ui::MenuCue::enter);
+  if (did == DemosAction::video) video_ask_ = demos_.chosen();
+  if (did == DemosAction::show_video) video_shown_ = demos_.chosen();
   if (did == DemosAction::out || did == DemosAction::leave) cue(ui::MenuCue::back);
 
   demo_folder_ask_ = demo_folder_ask_ || did == DemosAction::pick_folder;

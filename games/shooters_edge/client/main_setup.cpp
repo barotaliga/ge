@@ -300,6 +300,7 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   cl::read_configs_from(console, adapter, files);  // `exec` finds a cfg in the game's packs too
   con_view.load_history();                         // the lines typed in the last run
   places.game_dir = std::filesystem::path(args.basedir) / args.game;
+  wire_videos(early);
   early.bot_children.basedir = args.basedir;  // sebot reads the maps from the player's packs
   playback.places = &places;                  // the demo's players' table names their places
   recorder.places = &places.locs;             // a recording keeps the place names it is played with

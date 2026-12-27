@@ -202,6 +202,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   auto& start_attract = r.start_attract;
   auto& window_at = r.window_at;
   auto& t = f.t;
+  videos_frame(r, t);
   // SELECT GAME: a game's install opened at once, or the folder chooser to find one.
   if (shooters_edge::menu::GameMenu::GameAsk ask = game_menu.take_game(); ask.asked) {
     if (ask.browse) ge::platform::pick_folder(*window, "Add game: a game's folder", args.basedir);
