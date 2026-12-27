@@ -2,7 +2,8 @@
 // great wings of light open from his shoulders, feather over feather, each a pale quill in a veil of
 // colour; they beat slowly and their tips lag behind. An item is carried on a pair of its own.
 //
-// - `vs_wings`, `fs_wings`: the feathers; `under_wings`: his body in their light.
+// - `vs_wings`, `fs_wings`: the feathers; `under_wings`: his body in their light;
+//   `feathered`: the weapon in his hands.
 //
 // ge:summary Flight's look: two great beating wings of light, feather over feather
 // ge:keywords powerup flight wings feathers beat angel levitation antigravity
@@ -91,8 +92,38 @@ fn fs_wings(in: WingOut) -> Drawn {
   return drawn(glow * (lit * a * 1.15), a * 0.5, a * 0.5);
 }
 
+// The weapon in his own hands has no wings to show: it is feathered, row under row back from the
+// muzzle and down its sides, with the light of each beat running down the rows.
+fn feathered(b: Body, rest: vec3f, paint: vec3f, lit: f32) -> vec3f {
+  // Along it (its own +x is ahead), and out and down from its ridge.
+  let g = vec2f((abs(rest.z) - rest.y) / 0.024, -rest.x / 0.042);
+  let first = floor(g.y);
+  // The tip of the row before lies over the roots of this one.
+  var row = first - 1.0;
+  var q = vec2f(fract(g.x + 0.5 * row) - 0.5, g.y - row);
+  var room = 0.5 * sqrt(max(1.0 - pow(max(q.y - 0.9, 0.0) / 0.85, 2.0), 0.0)) - abs(q.x);
+  var shade = 1.0;
+  if (room < 0.0) {
+    shade = smoothstep(-0.22, 0.0, -room) * 0.3 + 0.7 * smoothstep(0.0, 0.25, -room);
+    row = first;
+    q = vec2f(fract(g.x + 0.5 * row) - 0.5, g.y - row);
+    room = 0.5 - abs(q.x);
+  }
+  let luck = chance3(vec3u(u32(i32(floor(g.x + 0.5 * row)) + 4096), u32(i32(row) + 4096), 11u));
+  let barb = 0.7 + 0.3 * sin(q.y * 26.0 - abs(q.x) * 30.0 + luck.x * 9.0);
+  let quill = exp(-q.x * q.x * 420.0) * clamp(1.25 - q.y * 0.6, 0.0, 1.0);
+  let rim = smoothstep(0.10, 0.0, room);
+  let run = pow(0.5 + 0.5 * sin(row * 0.42 - powers.time * 2.5 + luck.y * 0.6), 6.0);
+  let glow = b.rgb * (0.12 + 0.60 * rim + 0.55 * run) * barb +
+             mix(b.rgb, b.hot, 0.6) * (0.55 * quill + 0.45 * rim * barb + 0.6 * run * (rim + quill));
+  return paint * 0.25 * shade + glow * (lit * shade);
+}
+
 // His own body, his paint paler and the wings' light on his back and shoulders.
 fn under_wings(b: Body, in: SkinOut, paint: vec3f, lit: f32, to_eye: vec3f) -> vec3f {
+  if (b.worn > 1.5) {
+    return feathered(b, in.rest, paint, lit);
+  }
   let n = normalize(in.normal);
   let rim = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 3.0);
   let behind = clamp(-dot(n, ahead_of(b)) * 0.6 + n.y * 0.5, 0.0, 1.0);
