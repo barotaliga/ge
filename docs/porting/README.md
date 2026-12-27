@@ -26,6 +26,7 @@ The pages do not repeat the rules they stand on; they link them:
 | [`docs/porting-games.md`](../porting-games.md) § One shape for every game | THE TARGET SHAPE: each area's pattern taken from the game that does it best, and where Quake, Quake II and Quake III Arena stand against it (M93) |
 | [`docs/porting-games.md`](../porting-games.md) | THE LAYER RULES: the five layers, where a piece and a setting go, one name one meaning, the bot split, do not over-generalize, improvements offered to every game, extend lift alias (a game's community programs), remix, installs, downloads, Quake II's lessons |
 | [`docs/shooters-edge.md`](../shooters-edge.md) § Adding a classic game: the checklist | THE ORDER of a port's steps, each naming its best example; § The game adapter: the adapter's calls game by game |
+| [`hooks.md`](hooks.md) | EVERY HOOK A NEW GAME FILLS, row by row and step by step, what the player misses when one is left out, and the shared tables that gain a row; a test holds it complete |
 | [`docs/porting-sprite-games.md`](../porting-sprite-games.md) | The sector family's research: the map converted to 3D, sprites, its risks |
 | `port-from-ledger` and `gap-analysis` skills | Building from the game's checklist ledger, writing one for a new game first, and the occasional audit of it |
 | `clean-room` and `lift` skills | Who may read which source for which code (§ Who reads the source): read directly for code of the same licence tier, through a reader in another session for everything else |

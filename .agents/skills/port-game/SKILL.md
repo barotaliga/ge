@@ -16,7 +16,7 @@ names before that step's first edit. Read the lessons first: `make lessons ARGS=
 
 ## 1. The target, before anything
 
-Read these three, in this order. They are the spec. This skill only routes to them:
+Read these four, in this order. They are the spec. This skill only routes to them:
 
 1. `docs/porting-games.md` § The module structure and § One shape for every game. The folders,
    the module rules, and per area the pattern, its best example and where each game stands.
@@ -24,6 +24,9 @@ Read these three, in this order. They are the spec. This skill only routes to th
    naming its best example.
 3. `docs/porting/README.md` and the system page of the step you are on. What is shared and where,
    the hook points, what each game gave every game, and what was left behind.
+4. `docs/porting/hooks.md`: every member of every row a game fills, by step, and the shared tables
+   that gain a row. Copy its lists into the ledger on day one and mark each filled or left out with
+   the reason: a member left null is no error, only something a player never sees.
 
 When a game's column in § One shape says Missing or Needs, that game is in debt (rows M93,
 M106). Copy the area's Best example column, never the game the new one happens to resemble.

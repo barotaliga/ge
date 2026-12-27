@@ -1467,6 +1467,7 @@ and the new game's file is a file of its own in its module beside that example's
 with its test and its lab. The game's source is read directly for code in the GPL directories of
 its own tier, and through the clean room for anything bound for the engine (§ Licensing and the
 clean room). The `port-game` skill walks these steps and routes each to the skill that owns it.
+[`docs/porting/hooks.md`](porting/hooks.md) names every hook the steps fill, one by one.
 
 0. **The ledger and the module.** The game's ledger, in four halves (client, client game and
    menus, rules, server), before its first line of code (`port-from-ledger` skill;
