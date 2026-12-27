@@ -8,7 +8,9 @@
 // ge:keywords test brush bsp torch flame fire bsp_fires flicker-sync bonfire bonfire_sparks
 // ge:keywords fire_flicker fire-pace kfirepace puff_hz flame-puffs
 // ge:skill brush testing
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 #include "brush/app/bsp_flames.hpp"
@@ -169,4 +171,40 @@ TEST(a_large_flame_in_a_lanterns_cage_burns_bigger_but_no_bonfire) {
   ba::bsp_fires(s, 1.0, 2.0, lit, look);
   CHECK(lit[1].height_m == plain[1].height_m);
   CHECK(ba::fire_light_lift(s.lights[2], true) == ba::fire_light_lift(s.lights[2]));
+}
+
+TEST(a_fires_flame_wanders_a_few_centimetres_and_a_lamp_of_glass_stands_still) {
+  const ba::Scene s = three_lights();
+  const ba::FireLook look;
+  float off[3], again[3], far = 0, before[3];
+  ba::fire_sway(s.lights[0], 0, look, before);
+  for (int i = 1; i <= 600; ++i) {
+    ba::fire_sway(s.lights[0], i / 60.0, look, off);
+    for (int k = 0; k < 3; ++k) {
+      far = std::max(far, std::abs(off[k]));
+      CHECK(std::abs(off[k] - before[k]) < 0.015f);  // no jump from one frame to the next
+      before[k] = off[k];
+    }
+  }
+  CHECK(far > 0.03f && far < 0.09f);
+  // The same moment, the same place: a demo watched twice throws the same shadows.
+  ba::fire_sway(s.lights[0], 3.5, look, off);
+  ba::fire_sway(s.lights[0], 3.5, look, again);
+  for (int k = 0; k < 3; ++k) CHECK(off[k] == again[k]);
+  ba::fire_sway(s.lights[1], 3.5, look, off);
+  CHECK(off[0] == 0 && off[1] == 0 && off[2] == 0);
+}
+
+TEST(a_lamp_burns_in_the_fire_it_stands_at) {
+  const ba::Scene s = three_lights();
+  std::vector<ge::bake::Light> lamps(4);
+  lamps[0].pos[0] = 1.2;  // at the torch
+  lamps[1].pos[0] = 0;    // the plain lamp, a metre from the torch
+  lamps[2].pos[0] = 4;    // in the large flame's gas
+  lamps[2].pos[1] = 0.4;
+  lamps[3] = lamps[0];
+  lamps[3].kind = ge::bake::LightKind::sun;
+  const std::vector<int32_t> fires = ba::lamp_fires(lamps, s.lights);
+  CHECK(fires.size() == 4);
+  CHECK(fires[0] == 0 && fires[1] == -1 && fires[2] == 2 && fires[3] == -1);
 }
