@@ -66,14 +66,23 @@ void ask_masters(ServerList& l, int64_t now_us) {
 void send_queries(ServerList& l, int64_t now_us) {
   // A stall (a slow frame) does not save up a burst: at most a few gaps' worth at once.
   l.next_send_us = std::max(l.next_send_us, now_us - 4 * l.config.gap_us);
+  int want = 0;
   for (ServerEntry& e : l.entries) {
-    if (l.next_send_us > now_us) return;
-    if ((e.answered && !e.again) || e.tries >= l.config.tries) continue;
-    if (e.asked_us >= 0 && now_us - e.asked_us < l.config.timeout_us) continue;
-    send_status(l, e.address, now_us);
-    e.tries++;
-    e.asked_us = now_us;
-    l.next_send_us += l.config.gap_us;
+    if (e.answered || e.silent) continue;
+    want = std::max<int>(want, e.want);
+    e.silent = e.tries >= l.config.tries && now_us - e.asked_us >= l.config.timeout_us;
+  }
+  for (; want >= 0; want--) {
+    for (ServerEntry& e : l.entries) {
+      if (l.next_send_us > now_us) return;
+      if ((want > 0 && e.want != want) || (e.answered && !e.again) || e.tries >= l.config.tries)
+        continue;
+      if (e.asked_us >= 0 && now_us - e.asked_us < l.config.timeout_us) continue;
+      send_status(l, e.address, now_us);
+      e.tries++;
+      e.asked_us = now_us;
+      l.next_send_us += l.config.gap_us;
+    }
   }
   // The second question goes out in what is left of the pace, so it holds no server's row back.
   if (l.query.more == nullptr) return;
@@ -157,7 +166,11 @@ void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t 
     return;
   }
   ServerEntry& e = l.entries[static_cast<size_t>(i)];
-  const int64_t sent = e.asked_us;
+  int64_t sent = e.asked_us;
+  if (sent < 0 && l.lan_sent_us >= 0 && now_us - l.lan_sent_us <= l.config.lan_wait_us) {
+    e.from |= kServerFromLan;  // a kept one not asked yet: it answers the broadcast
+    sent = l.lan_sent_us;
+  }
   const bool first = !e.answered;
   if (l.query.more != nullptr && (first || e.again)) {
     e.more.due = true;
@@ -165,8 +178,14 @@ void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t 
     e.more.tries = 0;
     e.more.asked_us = -1;
   }
+  if (info.bots == 0)
+    info.bots = static_cast<int>(
+        std::count_if(info.roster.begin(), info.roster.end(),
+                      [](const ServerPlayer& p) { return p.bot && !p.spectator; }));
   e.answered = true;
   e.again = false;
+  e.kept = false;
+  e.silent = false;
   e.heard_us = now_us;
   e.info = std::move(info);
   e.more.own_keys = e.info.keys.size();
@@ -266,6 +285,26 @@ int server_list_add(ServerList& l, const Address& address, uint8_t from, int64_t
   return static_cast<int>(l.entries.size() - 1);
 }
 
+int server_list_keep(ServerList& l, const Address& address, uint8_t from, const ServerInfo& info,
+                     int ping_ms, KeptStand stand, int64_t now_us) {
+  const size_t had = l.entries.size();
+  const int i = server_list_add(l, address, from, now_us);
+  if (l.entries.size() == had) return i;
+  ServerEntry& e = l.entries.back();
+  e.info = info;
+  e.ping_ms = ping_ms;
+  e.more.own_keys = info.keys.size();
+  e.kept = true;
+  if (stand == KeptStand::holds) {
+    e.answered = true;
+  } else if (stand == KeptStand::quiet) {
+    e.silent = true;
+    e.tries = l.config.tries;
+    e.asked_us = now_us - l.config.timeout_us;
+  }
+  return i;
+}
+
 int server_list_take_listed(ServerList& l, const Directory& d, int64_t now_us) {
   int added = 0;
   for (const DirectoryEntry& de : d.entries) {
@@ -352,13 +391,16 @@ void server_list_view(const ServerList& l, const ServerFilter& filter, ServerSor
     const ServerEntry& e = l.entries[i];
     const ServerInfo& s = e.info;
     if (!(e.from & filter.from)) continue;
-    if (filter.hide_silent && !e.answered && e.session == 0) continue;
-    if (filter.hide_full && s.max_players > 0 && s.players >= s.max_players) continue;
-    const bool empty = s.players + s.spectators == 0;
+    if (filter.hide_silent && !server_entry_stands(e)) continue;
+    if (filter.hide_full && s.max_players > 0 && people(s) >= s.max_players) continue;
+    const bool empty = people(s) + s.spectators == 0;
+    if (filter.hide_only_bots && empty && s.bots > 0) continue;
     if (filter.hide_empty && empty) continue;
     if (filter.hide_not_empty && !empty) continue;
     if (filter.max_ping_ms > 0 && (e.ping_ms < 0 || e.ping_ms > filter.max_ping_ms)) continue;
     if (!filter.mode.empty() && compare_text(s.mode, filter.mode) != 0) continue;
+    if (!filter.game.empty() && compare_text(s.game, filter.game) != 0) continue;
+    if (filter.hide_locked && s.locked) continue;
     if (!filter.name_has.empty() && !has(s.name, filter.name_has) && !has(s.map, filter.name_has) &&
         !has(s.mode, filter.name_has))
       continue;
@@ -377,7 +419,7 @@ void server_list_view(const ServerList& l, const ServerFilter& filter, ServerSor
         break;
       }
       case ServerSort::players:
-        c = a.info.players == b.info.players ? 0 : a.info.players > b.info.players ? -1 : 1;
+        c = people(b.info) - people(a.info);
         break;
       case ServerSort::name:
         break;
@@ -433,8 +475,8 @@ int compare_int(int a, int b) { return a == b ? 0 : a < b ? -1 : 1; }
 
 // The activity's group: 0 playing and not full, 1 full, 2 empty.
 int activity_group(const ServerInfo& s) {
-  if (s.players == 0) return 2;
-  return s.max_players > 0 && s.players >= s.max_players ? 1 : 0;
+  if (people(s) == 0) return 2;
+  return s.max_players > 0 && people(s) >= s.max_players ? 1 : 0;
 }
 
 int compare_column(const ServerEntry& a, const ServerEntry& b, const ServerSortKey& k) {
@@ -451,7 +493,7 @@ int compare_column(const ServerEntry& a, const ServerEntry& b, const ServerSortK
     case ServerColumn::map:
       return compare_text(x.map, y.map);
     case ServerColumn::players:
-      return compare_int(x.players, y.players);
+      return compare_int(people(x), people(y));
     case ServerColumn::mode:
       return compare_text(x.mode, y.mode);
     case ServerColumn::skill:
@@ -464,7 +506,7 @@ int compare_column(const ServerEntry& a, const ServerEntry& b, const ServerSortK
     case ServerColumn::activity: {
       const int ga = activity_group(x), gb = activity_group(y);
       if (ga != gb) return compare_int(ga, gb);
-      return ga == 1 ? compare_int(y.players, x.players) : compare_int(a.ping_ms, b.ping_ms);
+      return ga == 1 ? compare_int(people(y), people(x)) : compare_int(a.ping_ms, b.ping_ms);
     }
   }
   return 0;

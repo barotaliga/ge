@@ -85,7 +85,7 @@ so another community's tools can too.
 
 | Path | Answer |
 | --- | --- |
-| `/v1/servers?mode=&min_clients=&type=` | The status records, sorted by interest; each names the game's own relays broadcasting its match (`relays`: address, stream id, title, viewers, and `watch`, the hub's `/relay/<server>` page when it starts relays). Every string is valid UTF-8: a classic server's byte with the high bit set is written as its letter |
+| `/v1/servers?mode=&min_clients=&type=` | The status records, sorted by interest; each names its game as the stills' paths do (`game`, where a hub shows several) and the game's own relays broadcasting its match (`relays`: address, stream id, title, viewers, and `watch`, the hub's `/relay/<server>` page when it starts relays). Every string is valid UTF-8: a classic server's byte with the high bit set is written as its letter |
 | `/v1/servers/{address}` | One record; 404 when unknown |
 | `/v1/servers/{address}/events` | Server-sent events: the record and its meta changes as they come; 503 past 192 open streams, so the pages keep places |
 | `/v1/streams` | Every live broadcast: node, stream, server, delay, viewers |

@@ -41,7 +41,7 @@
 // ge:keywords net server-list server-browser status-query master-server masters lan broadcast
 // ge:keywords own-masters sv-master info-filter parse_info_filter info_filter_passes requery
 // ge:keywords server_list_requery sort-keys server-column hide-not-empty live-update
-// ge:keywords second-question server-more read_more
+// ge:keywords second-question server-more read_more kept-server server_list_keep people bots want
 // ge:keywords ping refresh filter sort full empty mode map players slots skill join favourites
 // ge:skill net
 // ge:test tests/net_server_list_test.cpp
@@ -72,6 +72,9 @@ struct ServerPlayer {
   int frags = 0;
   int ping_ms = 0;
   bool spectator = false;
+  bool bot = false;                                   // as the reader can tell
+  int minutes = -1;                                   // on the server; -1: not said
+  uint8_t top = kNoColourRow, bottom = kNoColourRow;  // as StatusPlayer's
 };
 
 // What a server says about itself, in the engine's words; the game's reader fills what its
@@ -82,15 +85,22 @@ struct ServerInfo {
   std::string mode;   // the kind of game: "ffa", "team", "coop", "duel", a mod's own word
   std::string game;   // the game or mod folder it runs
   std::string state;  // what the match is doing, when it says ("Countdown", "Standby")
-  int players = 0, max_players = 0;
+  // Bots are among `players`; `bots` says how many, left 0 the roster's are counted. A list, its
+  // filters and its sorts go by `people`.
+  int players = 0, max_players = 0, bots = 0;
   int spectators = 0, max_spectators = 0;
-  int skill = -1;                 // the bots' or the monsters' skill; -1: not said
-  bool locked = false;            // a password is needed
-  std::vector<std::string> mods;  // the mod packages it runs, each "name version"
+  int time_left_s = -1;                 // of the match; -1: not said
+  std::string country;                  // ISO 3166-1 alpha-2; "": not said
+  std::vector<StatusTeam> team_scores;  // as the server says them; none: the roster's sums
+  int skill = -1;                       // the bots' or the monsters' skill; -1: not said
+  bool locked = false;                  // a password is needed
+  std::vector<std::string> mods;        // the mod packages it runs, each "name version"
   std::vector<ServerPlayer> roster;
   ServerKeys keys;                  // every key it sent, in its order
   std::vector<ServerRelay> relays;  // the game's own relays broadcasting this match
 };
+
+inline int people(const ServerInfo& s) { return s.players > s.bots ? s.players - s.bots : 0; }
 
 // THE GAME'S PROTOCOL. Each writer returns the bytes written (at most `cap`); each reader returns
 // false for a datagram that is not its reply.
@@ -157,6 +167,9 @@ struct ServerEntry {
   int64_t asked_us = -1;  // the last query's send; -1 never
   int64_t heard_us = -1;  // the last answer's arrival; -1 never
   bool again = false;     // answered, and asked again (`server_list_requery`)
+  bool kept = false;      // `info` and `ping_ms` are an earlier session's (`server_list_keep`)
+  bool silent = false;    // given up: asked `tries` times in vain
+  uint8_t want = 0;       // 0 to 3: the higher asked first (a browser's rows on the screen)
   ServerMore more;
 };
 
@@ -197,6 +210,13 @@ void server_list_refresh(ServerList& l, int64_t now_us);
 void server_list_update(ServerList& l, int64_t now_us);
 // One server more, queried from the next update (an address typed in); its index.
 int server_list_add(ServerList& l, const Address& address, uint8_t from, int64_t now_us);
+// How a kept server stands (`server_list_keep`): to be asked like any other, heard so lately that
+// its answer still holds, or left unasked as one that was silent when last asked.
+enum class KeptStand : uint8_t { ask, holds, quiet };
+// A server remembered with its last answer, shown while it is asked again: a view hides it as
+// silent only once it is given up. One already in is left as it is. Its index, -1 past `most`.
+int server_list_keep(ServerList& l, const Address& address, uint8_t from, const ServerInfo& info,
+                     int ping_ms, KeptStand stand, int64_t now_us);
 // The games `d` found on the rendezvous's list taken in at their public addresses (after each
 // directory_update; one already in is not added twice): kServerFromRendezvous, the session's id
 // kept, and until it answers, its info and ping what the advert and the directory say (the name,
@@ -242,14 +262,23 @@ std::vector<InfoRule> parse_info_filter(std::string_view text, std::vector<std::
 bool info_filter_passes(const std::vector<InfoRule>& rules,
                         const std::vector<std::pair<std::string, std::string>>& keys);
 
+// Whether there is something of the server to show: its answer, a kept one not given up, or what
+// the rendezvous lists of it.
+inline bool server_entry_stands(const ServerEntry& e) {
+  return e.answered || e.session != 0 || (e.kept && !e.silent);
+}
+
 struct ServerFilter {
-  // Full: the players (watchers not counted) at the slots. Empty: nobody on, players and
-  // watchers both.
-  bool hide_full = false, hide_empty = false, hide_not_empty = false;
-  bool hide_silent = true;     // servers that have not answered (one the rendezvous lists shows)
-  int max_ping_ms = 0;         // 0: any; else hidden when strictly above
-  std::string name_has;        // a part of the name, the map or the mode (ASCII case folded)
-  std::string mode;            // "": every mode
+  // Full: the people (bots and watchers not counted) at the slots. Empty: nobody on, people and
+  // watchers both. Only bots: bots, and nobody else.
+  bool hide_full = false, hide_empty = false, hide_not_empty = false, hide_only_bots = false;
+  bool hide_silent = true;  // servers that have not answered (one the rendezvous lists, or a kept
+                            // one not given up, shows)
+  int max_ping_ms = 0;      // 0: any; else hidden when strictly above
+  std::string name_has;     // a part of the name, the map or the mode (ASCII case folded)
+  std::string mode;         // "": every mode
+  std::string game;         // "": every game or mod folder
+  bool hide_locked = false;
   std::vector<InfoRule> info;  // the info filter's words (`parse_info_filter`); none: every one
   uint8_t from = kServerFromLan | kServerFromMaster | kServerFromNamed | kServerFromCache |
                  kServerFromRendezvous;
@@ -265,7 +294,7 @@ enum class ServerColumn : uint8_t {
   ping,  // the silent last either way
   game,
   map,
-  players,  // the players, watchers not counted
+  players,  // the people, bots and watchers not counted
   mode,
   skill,
   key,       // the info key `ServerSortKey::key`'s value, as text

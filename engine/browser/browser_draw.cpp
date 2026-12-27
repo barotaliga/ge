@@ -1,8 +1,9 @@
 // JOIN A GAME as the engine's modern menu draws it. Every size is a count of grid steps (4 px on
 // a 720 px screen) or a share of the style's type sizes, so the page scales with the frame.
 // Columns are laid out right to left by need, a server's row is one slab, and the bottom
-// carries the selection's facts and roster over the key help. A game's own filters stand in a row
-// of their own over the columns, each under its number key and clickable.
+// carries the selection's facts and roster over the key help. The saved searches, each under its
+// number key, and the game's own filters stand in a row over the columns, clickable. A rule parts
+// the favourites, a friend's servers and the last joined from the rest.
 //
 // ge:summary JOIN A GAME on screen: counts, sized columns, slabs, what an empty list says, footer
 // ge:keywords server-browser draw-browser column-widths narrow-screen row-colours scroll-range
@@ -30,8 +31,23 @@ using net::ServerColumn;
 using ui::Align;
 
 constexpr std::string_view kDot = "  \xc2\xb7  ";
+// The keys told at the foot, the ones a player needs most first: a narrow page leaves out the last
+// ones before the way back.
 constexpr std::string_view kKeysLine =
-    "ENTER JOIN   LEFT/RIGHT/D SORT   F/E/M/P FILTERS   R REFRESH   ESC BACK";
+    "ENTER JOIN   SPACE PREVIEW   F FIND   TAB FILTERS   LEFT/RIGHT/O SORT   B FAVOURITE   "
+    "R REFRESH   ESC BACK";
+
+constexpr std::string_view kTypingLine =
+    "TYPE A PLAYER, MAP, MOD OR MODE   ENTER BACK TO THE LIST   DELETE CLEARS   ESC CLEARS";
+constexpr std::string_view kPreviewLine =
+    "ENTER JOIN   W WATCH   A WAIT   LEFT/RIGHT PLAYER   P FRIEND   UP/DOWN SERVER   ESC BACK";
+constexpr std::string_view kFiltersLine = "LEFT/RIGHT CHANGE   1-9 SAVED FILTERS   ESC BACK";
+
+std::string_view keys_line(const ServerBrowser& page) {
+  if (page.view() == BrowserView::preview) return kPreviewLine;
+  if (page.view() == BrowserView::filters) return kFiltersLine;
+  return page.searching() ? kTypingLine : kKeysLine;
+}
 
 constexpr float kStep = 4;  // one grid step at the 720 px reference
 
@@ -211,31 +227,55 @@ void put_title(const Paper& p, const ServerBrowser& page) {
              Align::right);
 }
 
-// The game's filters in a row, wrapped where they do not fit: the number key, then the filter's
-// name, or what it hides while it hides something. Their boxes go to `into`; the height they took.
-float put_filters(const Paper& p, const ServerBrowser& page, std::vector<LookButton>& into) {
+struct Chip {
+  Press press{};
+  int index{0};
+  std::string words;
+  bool on{false};
+};
+
+// The saved searches by number key, then the game's filters: its name, or what it hides while it
+// hides something.
+std::vector<Chip> filter_chips(const ServerBrowser& page) {
+  std::vector<Chip> chips;
+  int slot = 0;
+  for (const SavedFilter& f : page.saved_filters()) {
+    if (!f.words.empty())
+      chips.push_back(
+          {Press::saved, slot, std::to_string(slot + 1) + "  " + capitals(f.name), f.on});
+    slot++;
+  }
   const int count = static_cast<int>(page.filters().size());
-  if (count == 0) return 0;
+  for (int i = 0; i < count; ++i) {
+    const std::string on = page.filter_words(i);
+    chips.push_back({Press::filter, i,
+                     capitals(on.empty() ? page.filters()[static_cast<size_t>(i)].name : on),
+                     !on.empty()});
+  }
+  return chips;
+}
+
+// The chips in a row, wrapped where they do not fit. Their boxes go to `into`; the height they
+// took.
+float put_filters(const Paper& p, const ServerBrowser& page, std::vector<LookButton>& into) {
+  const std::vector<Chip> chips = filter_chips(page);
+  if (chips.empty()) return 0;
   const float first = p.heads_base();
   const float pitch = p.line() * 1.25f;
   float x = p.edge();
   float base = first;
-  for (int i = 0; i < count; ++i) {
-    const std::string on = page.filter_words(i);
-    const std::string words =
-        (i < 9 ? std::to_string(i + 1) + "  " : std::string()) +
-        capitals(on.empty() ? page.filters()[static_cast<size_t>(i)].name : on);
-    const std::string shown = cut_to(p.light, p.word(), words, p.inner() - p.steps(4));
+  for (const Chip& chip : chips) {
+    const std::string shown = cut_to(p.light, p.word(), chip.words, p.inner() - p.steps(4));
     const float width = p.light.advance(shown, p.word()) + p.steps(4);
     if (x > p.edge() && x + width > p.edge() + p.inner()) {
       x = p.edge();
       base += pitch;
     }
     const ui::Rect box{x, base - p.word() * 1.1f, width, p.word() * 1.55f};
-    p.out.rect(box, on.empty() ? p.look.slab : p.look.accent, p.look.radius * p.unit());
+    p.out.rect(box, chip.on ? p.look.accent : p.look.slab, p.look.radius * p.unit());
     p.out.text(p.light, p.word(), x + p.steps(2), base, shown,
-               on.empty() ? p.look.text_dim : p.look.text_focus);
-    into.push_back({Press::filter, box, {}, i});
+               chip.on ? p.look.text_focus : p.look.text_dim);
+    into.push_back({chip.press, box, {}, chip.index});
     x += width + p.steps(2);
   }
   return base - first + p.line() * 1.6f;
@@ -300,6 +340,19 @@ void put_line(const Paper& p, float baseline, const std::string& words, ui::Colo
              tone);
 }
 
+std::string fitted_keys(const Paper& p, const ServerBrowser& page) {
+  constexpr std::string_view kGap = "   ";
+  std::string line(keys_line(page));
+  while (p.light.advance(line, p.word()) > p.inner()) {
+    const size_t back = line.rfind(kGap);
+    if (back == std::string::npos || back == 0) break;
+    const size_t before = line.rfind(kGap, back - 1);
+    if (before == std::string::npos) break;
+    line.erase(before, back - before);
+  }
+  return line;
+}
+
 // The entry under the highlight, or none when the highlight is off the shown rows.
 const net::ServerEntry* entry_under_cursor(const ServerBrowser& page) {
   const auto at = static_cast<size_t>(page.selected());
@@ -309,8 +362,10 @@ const net::ServerEntry* entry_under_cursor(const ServerBrowser& page) {
 }
 
 void put_footer(const Paper& p, const ServerBrowser& page, bool facts_on) {
-  put_line(p, p.keys_base(), std::string(kKeysLine), p.look.text_dim);
-  const std::string note = page.note();
+  put_line(p, p.keys_base(), fitted_keys(p, page), p.look.text_dim);
+  std::string note = page.note();
+  if (const auto w = page.waiting(); w && note.empty())
+    note = "Waiting for a place on " + printable(w->name) + ". A stops.";
   const net::ServerEntry* e = facts_on ? entry_under_cursor(page) : nullptr;
   if (!note.empty())
     put_line(p, p.facts_base(), note, p.look.accent_hi);
@@ -322,7 +377,7 @@ void put_footer(const Paper& p, const ServerBrowser& page, bool facts_on) {
 std::string under_words(const ServerBrowser& page) {
   if (const int n = page.hidden(); n > 0)
     return std::to_string(n) + (n == 1 ? " server answered" : " servers answered") +
-           " and the filters hide them. F, E, M and P change the filters.";
+           " and the filters hide them. TAB shows the filters.";
   if (page.refreshing()) return "On the LAN and at the masters.";
   if (!page.asks_masters())
     return "None answered on the LAN. Name masters with sb_masters, or servers with sb_servers.";
@@ -355,7 +410,8 @@ struct RowPainter {
     const ui::Rect slab{p.edge(), y, p.inner(), height - p.steps(1)};
     p.out.rect(slab, lit ? p.look.accent : p.look.slab, p.look.radius * p.unit());
     const net::ServerEntry& e = page.list().entries[static_cast<size_t>(index)];
-    const ui::Color strong = lit ? p.look.text_focus : p.look.text;
+    const bool old = page.stale(index);  // as it last was
+    const ui::Color strong = lit ? p.look.text_focus : old ? p.look.text_dim : p.look.text;
     const ui::Color soft = lit ? p.look.text_focus : p.look.text_dim;
     const bool full = e.info.max_players > 0 && e.info.players >= e.info.max_players;
     const float base = slab.y + slab.h / 2 + p.word() * 0.36f;
@@ -377,6 +433,116 @@ struct RowPainter {
 
 }  // namespace
 
+namespace {
+
+// The search line under the title while it has words or takes them; its box is the pointer's.
+void put_search(const Paper& p, const ServerBrowser& page, std::vector<LookButton>& into) {
+  const float base = p.title_base() + p.line() * 1.1f;
+  const bool on = page.searching();
+  const std::string words = page.search() + (on ? "_" : "");
+  const std::string shown = words.empty() ? "F  FIND A PLAYER, MAP, MOD OR MODE" : words;
+  const float width = std::min(p.inner(), p.steps(130));
+  const ui::Rect box{p.edge(), base - p.word() * 1.1f, width, p.word() * 1.55f};
+  p.out.rect(box, on ? p.look.accent : p.look.slab, p.look.radius * p.unit());
+  p.out.text(p.light, p.word(), p.edge() + p.steps(2), base,
+             cut_to(p.light, p.word(), shown, width - p.steps(4)),
+             on              ? p.look.text_focus
+             : words.empty() ? p.look.text_dim
+                             : p.look.text);
+  into.push_back({Press::find, box, {}, -1});
+}
+
+std::string clock_words(int seconds) {
+  const std::string s = std::to_string(seconds % 60);
+  return std::to_string(seconds / 60) + (s.size() < 2 ? ":0" : ":") + s + " LEFT";
+}
+
+// One server's match over the list's place: where it stands, the teams, the players.
+void put_preview(const Paper& p, const ServerBrowser& page, float top, float bottom) {
+  const net::ServerEntry* e = entry_under_cursor(page);
+  if (e == nullptr) return;
+  const int index = page.rows()[static_cast<size_t>(page.selected())];
+  const net::Status now = page.record(index);
+  const ServerFacts facts = page.facts(index);
+  float y = top + p.big() * 0.8f;
+  p.out.text(p.heavy, p.big() * 0.8f, p.edge(), y,
+             cut_to(p.heavy, p.big() * 0.8f, printable(e->info.name), p.inner()), p.look.text);
+  std::vector<std::string> says{capitals(e->info.map), capitals(printable(e->info.mode))};
+  if (now.phase != net::StatusPhase::unknown)
+    says.push_back(capitals(net::status_phase_name(now.phase)));
+  if (now.time_left_s >= 0) says.push_back(clock_words(now.time_left_s));
+  says.push_back(page.latency_text(index) + " MS");
+  if (facts.locked) says.emplace_back("PASSWORD");
+  if (facts.map_missing) says.emplace_back("YOU LACK THE MAP");
+  says.insert(says.end(), facts.needs.begin(), facts.needs.end());
+  if (facts.watchable) says.emplace_back("CAN BE WATCHED");
+  std::erase(says, std::string());
+  y += p.line() * 1.2f;
+  put_line(p, y, joined(says), p.look.text_dim);
+  if (!now.teams.empty()) {
+    std::vector<std::string> sides;
+    sides.reserve(now.teams.size());
+    for (const net::StatusTeam& t : now.teams)
+      sides.push_back(capitals(printable(t.name)) + " " + std::to_string(t.score));
+    y += p.line() * 1.4f;
+    p.out.text(p.heavy, p.word() * 1.3f, p.edge(), y, joined(sides), p.look.text);
+  }
+  y += p.line() * 1.5f;
+  const std::vector<int> order = page.preview_order();
+  if (order.empty()) return put_line(p, y, "Nobody is playing.", p.look.text_dim);
+  const float pitch = p.line() * 1.15f;
+  const float score_at = p.edge() + p.steps(14), name_at = score_at + p.steps(5);
+  const float ping_at = std::min(p.wide - p.edge(), name_at + p.steps(130));
+  for (const int i : order) {
+    if (y > bottom) break;
+    const net::ServerPlayer& who = e->info.roster[static_cast<size_t>(i)];
+    const bool lit = i == page.preview_player();
+    if (lit)
+      p.out.rect({p.edge(), y - p.word() * 1.05f, ping_at + p.steps(3) - p.edge(), pitch},
+                 p.look.accent, p.look.radius * p.unit());
+    const ui::Color tone = lit ? p.look.text_focus : who.spectator ? p.look.text_dim : p.look.text;
+    p.out.text(p.light, p.word(), score_at, y,
+               who.spectator ? "WATCHES" : std::to_string(who.frags), tone, Align::right);
+    std::string name = (page.is_friend(who.name) ? "* " : "") + printable(who.name);
+    if (!who.team.empty()) name += "  (" + printable(who.team) + ")";
+    if (who.bot) name += "  BOT";
+    p.out.text(p.light, p.word(), name_at, y, cut_to(p.light, p.word(), name, p.steps(110)), tone);
+    p.out.text(p.light, p.word(), ping_at, y, who.bot ? "-" : std::to_string(who.ping_ms), tone,
+               Align::right);
+    y += pitch;
+  }
+}
+
+// Every filter as a row: its name, and its value where a look would put it.
+std::vector<ui::Rect> put_filter_rows(const Paper& p, ServerBrowser& page, float top,
+                                      float bottom) {
+  const std::vector<FilterRow> rows = page.filter_rows();
+  const float pitch = std::max(p.word() * 1.9f, p.steps(8.5f));
+  const int fits = std::max(1, static_cast<int>((bottom - top) / pitch));
+  const int first = page.first_row(fits);
+  std::vector<ui::Rect> boxes;
+  for (int r = first; r < std::min(static_cast<int>(rows.size()), first + fits); r++) {
+    const FilterRow& row = rows[static_cast<size_t>(r)];
+    const ui::Rect box{p.edge(), top + pitch * static_cast<float>(r - first),
+                       std::min(p.inner(), p.steps(150)), pitch - p.steps(1)};
+    const bool lit = r == page.filter_selected();
+    p.out.rect(box, lit ? p.look.accent : p.look.slab, p.look.radius * p.unit());
+    const float base = box.y + box.h / 2 + p.word() * 0.36f;
+    p.out.text(p.heavy, p.word(), box.x + p.steps(3), base, capitals(row.name),
+               lit ? p.look.text_focus : p.look.text);
+    p.out.text(p.light, p.word(), box.x + box.w - p.steps(3), base,
+               cut_to(p.light, p.word(), row.value, box.w / 2),
+               lit      ? p.look.text_focus
+               : row.on ? p.look.accent_hi
+                        : p.look.text_dim,
+               Align::right);
+    boxes.push_back(box);
+  }
+  return boxes;
+}
+
+}  // namespace
+
 void ServerBrowser::draw(ui::DrawList& out, const ui::MenuStyle& style) {
   State& st = *st_;
   st.row_boxes.clear();
@@ -385,7 +551,19 @@ void ServerBrowser::draw(ui::DrawList& out, const ui::MenuStyle& style) {
   Paper p{out, style};
   out.rect({0, 0, p.wide, p.high}, ui::hex(0x000000, 0.66f));
   put_title(p, *this);
-  p.tabs = put_filters(p, *this, st.buttons);
+  if (st.view != BrowserView::list) {
+    put_footer(p, *this, false);
+    const float from = p.title_base() + p.line() * (p.upright() ? 2.2f : 1.2f);
+    const float to = (note().empty() ? p.keys_base() : p.facts_base()) - p.line() * 1.4f;
+    if (st.view == BrowserView::preview)
+      put_preview(p, *this, from, to);
+    else
+      st.row_boxes = put_filter_rows(p, *this, from, to);
+    return;
+  }
+  put_search(p, *this, st.buttons);
+  p.tabs = p.line();
+  p.tabs += put_filters(p, *this, st.buttons);
   const std::vector<Column> cols = lay_columns(p, st.k);
   const std::vector<float> at = column_starts(p, cols);
   put_heads(p, cols, at, st.effective_keys());
@@ -404,14 +582,18 @@ void ServerBrowser::draw(ui::DrawList& out, const ui::MenuStyle& style) {
   const RowPainter painter{p, *this, st.k, cols, at};
   for (int r = first; r < last; ++r) {
     const float y = top + pitch * static_cast<float>(r - first);
-    st.row_boxes.push_back(painter.paint(st.rows[static_cast<size_t>(r)], y, pitch, r == st.pick));
+    const int index = st.rows[static_cast<size_t>(r)];
+    st.row_boxes.push_back(painter.paint(index, y, pitch, r == st.pick));
+    if (r > first && group(index) != group(st.rows[static_cast<size_t>(r) - 1]))
+      out.rect({p.edge(), y - p.steps(1), p.inner(), std::max(1.0f, p.steps(0.25f))},
+               style.text_dim);
   }
   if (count > fits)
     out.text(
         p.light, p.word() * 0.85f, p.wide - p.edge(), bottom + p.line() * 0.8f,
         std::to_string(first + 1) + "-" + std::to_string(last) + " OF " + std::to_string(count),
         style.text_dim, Align::right);
-  if (p.light.advance(kKeysLine, p.word()) > p.inner())
+  if (p.light.advance(fitted_keys(p, *this), p.word()) > p.inner())
     st.faults.push_back("the keys are wider than the screen at " + std::to_string(out.width()) +
                         "x" + std::to_string(out.height()));
 }

@@ -302,9 +302,14 @@ forwarders' route finder (above). The game passes in a `BrowserGame` with these 
 - `masters`: the masters its install names.
 - `filters`: the game's own filters (below), at most nine with a key.
 - The LAN ports and the master port.
-- `folder`: the player's folder for the game.
+- `folder` and `id`: the player's folder for the game and the game's name in it; the servers met are
+  kept in `<folder>/servers/<id>.servers`.
+- `words`: how the search reads a decorated name as plain text, and a map's title.
 - `read`: a file reader.
-- For labs, up to three transports that stand in for the page's own sockets.
+- `has_map`, `needs`, `watch`: whether the player has a map, what else a server asks for in words, and
+  the console command that watches its match.
+- `hub_game`: its name at a hub.
+- For labs, up to four transports that stand in for the page's own sockets.
 
 Each frame the game calls `frame` and `input`, then `draw`. A game with its own look calls
 `first_row` and the readers instead, then hands its row boxes and buttons back with
@@ -313,9 +318,12 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
 - **Settings.** `attach` binds every `sb_` setting to a console and adds `connectbr` and
   `observebr`, which join by the fastest route found. Without a console the page keeps the
   settings in its own fields.
-  - Sources: `sb_lan`, `sb_masters`, `sb_hubmasters`, `sb_rendezvous`, `sb_servers`.
+  - People: `sb_friends`, names with a `;` between.
+  - Sources: `sb_lan`, `sb_masters`, `sb_hubmasters`, `sb_hubs`, `sb_rendezvous`, `sb_servers`.
   - Filters: `sb_hidefull`, `sb_hideempty`, `sb_hidenotempty`, `sb_hidedead`, `sb_mode`,
-    `sb_maxping`, `sb_hidehighping` with `sb_pinglimit`, `sb_info_filter`.
+    `sb_mod`, `sb_maxping`, `sb_hidehighping` with `sb_pinglimit`, `sb_hideonlybots`,
+    `sb_hidelocked`, `sb_info_filter`; the saved searches `sb_filter1` to `sb_filter9`, and
+    `sb_filters`, the numbers of those that are on.
   - Columns and facts: `sb_show*`, `sb_status`.
   - Sort: `sb_sortservers`.
   - Asking pace: `sb_liveupdate`; the tries, waits and asks a second are fixed.
@@ -330,6 +338,7 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   - the LAN, one broadcast per port;
   - the community masters (port 27900 by default);
   - the rendezvous's list (port 3478 by default);
+  - the hubs (`sb_hubs`, web addresses), below;
   - the address book (`adr0`, `adr1`, and on).
 
   A master word may be a web list instead: plain text, one address a line, or `+N` or `-N`
@@ -339,24 +348,86 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   - Sort codes, in the order LEFT and RIGHT step through them: `3` ping, `6` players, `1` name,
     `5` map, `m` mode, `4` game, `2` address, `7` frag limit, `8` time limit, `s` skill. A `-`
     sorts every code after it from high to low. O turns that order round.
-  - Filter keys: F hides full servers, E hides empty ones, M steps through the modes the servers
+  - Filter keys: E hides empty servers (`BrowserInput::full` the full ones), M steps through the modes the servers
     name, P steps the ping bound through 50, 100, 150 and 250.
   - A game's own filters (`GameFilter`): each names a word its servers answer with, and choices
     of which value hides a server (or every value but one). A server that does not send the word
     is taken to say the filter's `unsaid`. The player's choice is the game's own setting, which
-    the page reads and writes; the keys 1 to 9 (`BrowserInput::filter`) step it, and the choice in
-    force is named beside the shared filters. The filters live in a `FilterSet`
+    the page reads and writes; a click on its box (`BrowserInput::filter`) and the filters'
+    view step it, and the choice in force is named beside the shared filters. The filters live in a `FilterSet`
     (`engine/browser/game_filter.hpp`), which a page of a game's own takes as it is.
   - The hidden count is the servers that answered but the filters hide.
-- **Kept between sessions.** `sb/cache/<address>.txt` holds each master's last list, written
-  once a refresh is over and asked when the master is silent. Then the player's alias `f_sbrefreshdone` runs.
+- **Kept between sessions** (`engine/browser/server_index.hpp`). Every server met, with its last
+  answer whole, its ping, when it was heard, when a master last named it, how often it stayed silent
+  and when it was joined. An open lays them all in before a packet goes out: `stale(index)` says one
+  has not answered yet, and one that stays silent goes as `sb_hidedead` says. At most 2048; one no
+  master names and that has not answered for 14 days is forgotten, unless it was joined or is a
+  favourite. The file is written on a thread of its own.
+- **Asked gently.** What is known is not asked for again until it has aged:
+
+  | Asked | Again after |
+  | --- | --- |
+  | a master or a web list | 5 minutes; 30 seconds when the player presses R |
+  | a server that answered, or was given up | 30 seconds |
+  | a server silent 5 times running | an hour |
+
+  The selected server is asked first, then those on the screen, then those with people on, then the
+  rest. An open with `use_sources` asks all it names and shows them alone. The `server-browser` lab
+  counts the packets of a first open, a reopen and ten minutes on the page.
+- **The search** (`engine/browser/server_search.hpp`). `set_search` narrows the list to a player's
+  words, under the filters in force: every word must be found, in part, whatever its capitals and
+  accents, and a `-` leaves out.
+  - Bare words look in the name, map, map's title, mode, mod, players, teams and address; `player:`,
+    `map:`, `mod:`, `mode:`, `name:`, `team:`, `address:` and `country:` in one of them.
+  - Figures: `ping:<40`, `players:>0`, and `bots:`, `free:`, `watchers:`, `left:` (minutes).
+  - Marks: `is:playing`, and `favourite`, `recent`, `empty`, `full`, `locked`, `warmup`, `bots`.
+  - Any setting the servers send, by its name: `timelimit:20`, `fraglimit:>20`. One nobody sends is
+    said in `note()`.
+  - `match(index)` says where the words were found and on which player, for a look to show.
+- **Saved searches.** Nine, each `NAME=words` in the search's own words, any number on at once under
+  the typed ones: `toggle_saved`, `save_filter`, `saved_filters`. PLAYERS (`players:>0`) and NEAR
+  (`ping:<60`) come with the page.
+- **Filter rows.** `filter_rows()` gives every filter as a name, a value in words and whether it hides
+  anything, the standing ones and then the game's; `step_filter(row, way)` steps one. A panel
+  draws them and needs to know no filter by name.
+- **Who stands first.** The favourites (what `sb_servers` and the address book name; `toggle_favourite`
+  writes `sb_servers`), then the servers a friend is on, then the last five joined, then the rest,
+  each group by the sort. `group(index)` lets a look draw a line between them. A server's figures,
+  filters and sorts count people, never bots.
+- **A place waited for.** `wait_for(index)` asks that one server every 5 seconds, every 10 after five
+  minutes, for half an hour at most, as long as the game calls `frame`, the page open or not.
+  `take_opened()` gives the address once a player's place is free; `waiting()` says how it stands.
+- **What is known before a join.** `record(index)` is the answer as the engine's status record (phase,
+  time left, teams, players with their pings), the one the hub shows; `facts(index)` says whether the
+  server is locked, runs a map the player lacks, needs something else, and can be watched.
+- **Hubs** (`browser_hubs.cpp`, `hub_servers.hpp`). Each hub in `sb_hubs` is asked
+  `/v1/servers?has_players=1` once a minute while the page is open, and the answer is read on a
+  thread. What it says of a server shows at once, `stale`, as heard when the server told the hub;
+  it never replaces a fresher answer of the server's own, and the server is still asked, for only
+  this machine can measure its ping. The relays and streams a hub names stay with the server
+  (`watch` gets them, `record` holds them). `BrowserGame::hub_game` leaves out other games' servers.
+  `still_url(index)` is the hub's picture of the map, for a player who lacks it.
+- **Three views** (`view()`, `browser_input.cpp`), the keys as DEMOS has them:
+  - `list`. F, `/`, or UP from the first row (where the look draws a search line: a `Press::find`
+    box) goes to the search line. There the text typed is the words, narrowing at once; ENTER or
+    DOWN goes back to the list, DELETE empties it, and ESC empties it before it leaves the page.
+  - `preview`, on SPACE: the picked server's match. UP and DOWN go on to the next server, LEFT and
+    RIGHT along its players (`preview_order`, `preview_player`), P makes the one picked a friend.
+  - `filters`, on TAB: `filter_rows()` with `filter_selected()`, LEFT and RIGHT to change.
+
+  A game gives the page the text typed (`BrowserInput::typed`) and the named keys; off the search
+  line the page reads its letters itself: W watches, A waits, B keeps a favourite, S saves the typed
+  words under a free number (or frees the number that has them), R refreshes, O turns the sort, E, M
+  and P filter, 1 to 9 turn the saved searches on and off.
+- When a refresh is over, the player's alias `f_sbrefreshdone` runs.
 - **Joins.** ENTER, or a click on a row, runs `connect` on the selected server.
   - A match the rendezvous lists and that never answered sits behind a home router. The page
     sets `cl_reach` to reach it.
   - With `sb_findroutes`, the join goes through the forwarders on the fastest route and sets
     `cl_proxyaddr` to their chain.
 - **The look.**
-  - A game's own filters: a row of boxes over the columns, each with its key, lit while it hides.
+  - The search line, then a row of boxes over the columns: the saved searches, each with its key,
+    and the game's own filters, lit while they hide.
   - Title row: the counts, then REFRESHING or the sort, then the filters with the hidden count.
   - Columns: these drop on a narrow screen, in this order: address, game, frag limit, time
     limit, mode, skill.
