@@ -307,7 +307,8 @@ forwarders' route finder (above). The game passes in a `BrowserGame` with these 
 - `words`: how the search reads a decorated name as plain text, and a map's title.
 - `read`: a file reader.
 - `has_map`, `needs`, `watch`: whether the player has a map, what else a server asks for in words, and
-  the console command that watches its match.
+  the console command that watches its match (left out: the console's `observe <address>`, when the
+  game has that command).
 - `hub_game`: its name at a hub.
 - For labs, up to four transports that stand in for the page's own sockets.
 
@@ -316,7 +317,8 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
 `take_layout`.
 
 - **Settings.** `attach` binds every `sb_` setting to a console and adds `connectbr` and
-  `observebr`, which join by the fastest route found. Without a console the page keeps the
+  `observebr`, which join by the fastest route found; `observebr` ends in the console's `observe`,
+  and sets `spectator` before a `connect` only where a game has no such command. Without a console the page keeps the
   settings in its own fields.
   - People: `sb_friends`, names with a `;` between.
   - Sources: `sb_lan`, `sb_masters`, `sb_hubmasters`, `sb_hubs`, `sb_rendezvous`, `sb_servers`.
@@ -397,6 +399,17 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
 - **A place waited for.** `wait_for(index)` asks that one server every 5 seconds, every 10 after five
   minutes, for half an hour at most, as long as the game calls `frame`, the page open or not.
   `take_opened()` gives the address once a player's place is free; `waiting()` says how it stands.
+- **Quick join** (`browser_quick.cpp`): J, or the console's `quickjoin`, joins the best server the
+  search and the filters leave.
+  - It must have answered since the list was last asked for, have a place for a player, and want
+    nothing he lacks (a password, a map, what the game's `needs` names).
+  - One with people on comes before an empty one, then the best ping, by the route when one is
+    found. A favourite or a friend's server counts as 20 ms nearer.
+  - A list never asked for, or not for two minutes, is asked for first: it joins once the answers
+    are in, or after 4 seconds with the best so far. A game calls `frame` while `quick_joining()`,
+    and hands `offer` the game to look for when the page was never opened.
+  - `note()` and the console say what it chose, or how many servers were full, locked or on a map
+    he lacks when none fits.
 - **What is known before a join.** `record(index)` is the answer as the engine's status record (phase,
   time left, teams, players with their pings), the one the hub shows; `facts(index)` says whether the
   server is locked, runs a map the player lacks, needs something else, and can be watched.
@@ -418,11 +431,14 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   A game gives the page the text typed (`BrowserInput::typed`) and the named keys; off the search
   line the page reads its letters itself: W watches, A waits, B keeps a favourite, S saves the typed
   words under a free number (or frees the number that has them), R refreshes, O turns the sort, E, M
-  and P filter, 1 to 9 turn the saved searches on and off.
+  and P filter, J joins the best server, X turns the routes on and off, 1 to 9 turn the saved
+  searches on and off.
 - When a refresh is over, the player's alias `f_sbrefreshdone` runs.
 - **Joins.** ENTER, or a click on a row, runs `connect` on the selected server.
   - A match the rendezvous lists and that never answered sits behind a home router. The page
     sets `cl_reach` to reach it.
+  - `route_words(index)` says what a hop gives a server, "28 through NAME, 52 straight", and nothing
+    where the straight way is as good.
   - With `sb_findroutes`, the join goes through the forwarders on the fastest route and sets
     `cl_proxyaddr` to their chain.
 - **The look.**
