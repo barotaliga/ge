@@ -104,8 +104,15 @@ Above quality 0 a map is lit by what is seen shining in it, not by the light pai
    drawn through materials gives each thing's place and size (`WorldThings`) and
    `client/things_living.hpp` does the rest: a material lit by the level's light grid takes the
    lamps, one that glows or holds its own colour keeps it (`kits/brush/app/material_living.hpp`).
-   No thing falls below the light the game's own rule gives it there (`least_living_light`): lamp
-   and room are raised alike, so a player in a dim hall is seen as well as at quality 0.
+   No side of a thing falls below what the game's own rule gives that side there
+   (`least_living_light`): lamp and room are raised alike, and the room gives what a side then still
+   lacks, so a player in a dim hall or seen against the lamps is seen as well as at quality 0. The
+   game says what it does on purpose with two numbers of the mesh (`ModelOnFrame` in
+   `kits/gen3/app/model_meshes.hpp`, `PlacedMesh`):
+   - `least_light`: how many times the small even light it adds. An item that shines, one the player
+     looks at, a flag: the lamps leave it no less than that.
+   - `keeps_light = true`: the light is the game's alone and no lamp reaches it, as in a night sight
+     where everybody is lit evenly. It still throws its shadow.
 
 Prove it on a dark room, a room with a lamp in view and a yard, each beside quality 0
 (`game-pictures` skill), and with `r_lamps` at each of its values.
