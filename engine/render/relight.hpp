@@ -67,6 +67,9 @@ struct RelightFigure {
   float centre[3] = {0, 0, 0};
   float radius = 0;
   const relight::BodyLight* light = nullptr;
+  // False: no figure's shadow falls on it, its own neither; a door still stops the light. For what
+  // stands inside another's round: the gun in the hands of the player whose eye this is.
+  bool shaded = true;
 };
 
 // What moves and lets no light by, and is no figure: a door, a lift, a train, the box it fills this
