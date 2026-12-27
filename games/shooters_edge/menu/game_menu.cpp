@@ -241,11 +241,17 @@ void GameMenu::show(Host& host, std::string_view page) {
     main_.open(kServerPage);
     server_page_.event({ui::EventKind::opened, std::string(kServerPage), ""}, main_, *host.console);
   }
+  if (StreamPage::owns(page) && host.console != nullptr) {  // `menu_stream`, over OPTIONS
+    refresh_main(host);
+    main_.open("options");
+  }
   if (page != "main" && main_.top().id != page) main_.open(page);
   read_typed(main_, main_.top().id, host);
   refresh_main(host);
   main_.top().focus = -1;
   main_.move_focus(0);
+  if (StreamPage::owns(page) && host.console != nullptr)
+    stream_page_.event({ui::EventKind::opened, std::string(kStreamPage), ""}, main_, *host.console);
   help_page_ = 0;
   open_ = true;
   dress_quit(host);
@@ -296,6 +302,7 @@ void GameMenu::open_own_screen() {
 void GameMenu::hide() {
   own_screen_.reset();
   if (con_ != nullptr) server_page_.leave(*con_);
+  stream_page_.leave();
   if (open_) cue(ui::MenuCue::back);
   open_ = false;
   quit_up_ = false;
@@ -468,6 +475,8 @@ void GameMenu::update_gallery(const ui::MenuInput& in, Host& host) {
 void GameMenu::refresh_main(const Host& host) {
   refresh(main_, host, classic());
   save_pictures_.dress(main_, host, game_files_);
+  if (host.console != nullptr)
+    stream_page_.fill(main_, *host.console, game_table(*table_).lower_words, classic());
 }
 
 #if SE_CLASSIC_ENHANCE

@@ -500,6 +500,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(reload_watch|hung_lamps)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_glass\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(window_stream|stream_picture|main_stream)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(lent_hand|world_fx_lent|pickup_watch|q3_lent_scene|q3_lent_things)\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
@@ -564,6 +565,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_extras.cpp client/world_extras_acid.cpp client/world_extras_mirror.cpp
       client/acid_strikes.cpp
       client/window_frame_gen.cpp client/reload_watch.cpp
+      client/window_stream.cpp client/stream_picture.cpp
       client/hung_lamps.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
       client/world_fx_fire.cpp
@@ -626,7 +628,8 @@ if(GE_GPU AND TARGET ge_brush_app)
                                                         shooters_edge_livemap
                                                         ge_brush_app shooters_edge_enhance ge_render
                                                         ge_ui ge_morph ge_play ge_detail
-                                                        ge_ragdoll ge_gen3_app)
+                                                        ge_ragdoll ge_gen3_app ge_broadcast)
+  ge_embed_wgsl(shooters_edge_client_gpu client/stream_picture.wgsl)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_client_gpu)
 endif()
 # The maps' stills under the hub's match cards (hub/still.cpp): each map drawn from its intermission
@@ -657,7 +660,7 @@ endif()
 if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
-  add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_frame.cpp client/main_setup.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_videos.cpp client/main_discord.cpp client/main_own.cpp client/crash_note.cpp
+  add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_frame.cpp client/main_setup.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_videos.cpp client/main_discord.cpp client/main_stream.cpp client/main_own.cpp client/crash_note.cpp
                  client/window_cvars.cpp
                  client/install_ask.cpp)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se

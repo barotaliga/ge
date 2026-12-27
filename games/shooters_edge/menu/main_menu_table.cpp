@@ -505,6 +505,12 @@ constexpr Entry kEntries[] = {
      .hint = "The screenshots you took with F12: look through them, delete the ones to go.",
      .needs = "screenshot"},
     {.page = "options",
+     .id = "stream",
+     .text = "STREAMING",
+     .hint = "Your game live to Twitch, YouTube or a server of your own.",
+     .opens = "stream",
+     .needs = "stream_service"},
+    {.page = "options",
      .id = "remix",
      .text = "CLASSIC REMIX",
      .hint = "One classic game played with another's maps, items, monsters, looks and moves.",
@@ -946,6 +952,7 @@ constexpr PageTitle kPages[] = {
     {"weapon", "HELD WEAPON"},
     {"remix", "CLASSIC REMIX"},
     {"server", "SERVER SETTINGS"},  // filled from the server's sheet (server_page.hpp)
+    {"stream", "STREAMING"},        // filled from the stream (stream_page.hpp)
     {"help", "HELP"},
     {"quit", "QUIT"},
     {"newgame", "NEW GAME"},

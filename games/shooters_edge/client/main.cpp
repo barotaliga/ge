@@ -580,7 +580,7 @@ int run_main(int argc, char** argv) {
   if (late.frame_gen) {  // vid_framegen: the images asked for after the scene
                          // (window_frame_gen.hpp)
     late.frame_gen->acquire = acquire_image;
-    late.frame_gen->present = [&] { surface.present(); };
+    late.frame_gen->present = [&] { main_window::stream_present(*device, early, late); };
   }
   const auto acquire_frame = [&] {
     if (late.frame_gen)
@@ -594,7 +594,9 @@ int run_main(int argc, char** argv) {
   const auto present_frame = [&] {
     GE_ZONE("frame.present");
     const uint64_t submit_ns = ge::platform::now_ns();
-    if (!cl::frame_gen_presented(late.frame_gen.get())) surface.present();
+    main_window::stream_take(*device, early, late);
+    if (!cl::frame_gen_presented(late.frame_gen.get()))
+      main_window::stream_present(*device, early, late);
     gate.submitted(*device);
     shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
                                            std::exchange(frame_gpu_ms, 0.0));
@@ -710,9 +712,7 @@ int run_main(int argc, char** argv) {
   listen.opt.before_map = [&] { remix_sync(true); };
   ge::platform::DevicesPtr devices = ge::platform::open_devices();
   if (!devices) return 1;
-  const auto pull = [](float* out, int frames, void* user) {
-    static_cast<ge::audio::Synth*>(user)->render(out, frames);
-  };
+  main_window::StreamedSound sounded{&synth, &early.stream};
   // The hearings before the device (closed first: its thread never reads what they free).
   // A demo's sounds, voices and lines; the window's own game's (cl_footsteps, s_ambient over both).
   cl::DemoHearing hearing(synth, &picture.ce.sounds, &picture.q2fx);
@@ -728,8 +728,8 @@ int run_main(int argc, char** argv) {
   cl::VoiceSpeaker voice(synth, base, args.profile, args.basedir, console);  // cr_announcer
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
   cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
-  const std::unique_ptr<ge::platform::AudioOut> speaker =
-      ge::platform::open_audio({.rate = ge::audio::kRate, .pull = pull, .user = &synth});
+  const std::unique_ptr<ge::platform::AudioOut> speaker = ge::platform::open_audio(
+      {.rate = ge::audio::kRate, .pull = main_window::pull_streamed, .user = &sounded});
   cl::add_sound_status_commands(console, speaker ? speaker->driver() : nullptr, synth);
   // The microphone, opened the first time a talk key is held on a server joined (the system asks
   // the player's leave then, never at start) and read every frame after (net/remote.hpp).

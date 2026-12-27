@@ -179,6 +179,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
     asked.accept = in.letter == 'y';
     asked.back = in.letter == 'n';
   }
+  stream_page_.take_typed(main_, asked);  // a stream key never reaches the menu's own rows
   // A menu that stays up with nothing loaded: ESCAPE on its first page is let be, unheard.
   if (host.stays && asked.back && main_.at_root()) return;
   // ESCAPE on the page it opened in a level goes back to the level, not to the root behind it.
@@ -205,6 +206,11 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
     if (ServerPage::owns(e.page) && host.console != nullptr) {  // OPTIONS > SERVER SETTINGS
       server_page_.event(e, main_, *host.console);
       if (e.kind != ui::EventKind::changed) fill_server(host);
+      continue;
+    }
+    if (StreamPage::owns(e.page) && host.console != nullptr) {  // OPTIONS > STREAMING
+      stream_page_.event(e, main_, *host.console);
+      if (e.kind == ui::EventKind::closed) refresh_main(host);
       continue;
     }
     if (e.kind == ui::EventKind::activated)
@@ -254,6 +260,9 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   update_figure(in, host, dt);
   if (host.console != nullptr) {
     server_page_.after(main_, page_before, item_before, *host.console);
+    stream_page_.after(main_, page_before, item_before, *host.console);
+    if (StreamPage::owns(main_.top().id))
+      stream_page_.fill(main_, *host.console, game_table(*table_).lower_words, classic());
     server_page_.tick(dt, *host.console);
     const size_t repo_maps = host.server_maps != nullptr ? host.server_maps->size() : 0;
     if (server_page_.open() && host.sheet != nullptr &&

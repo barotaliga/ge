@@ -128,6 +128,7 @@
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/stream_picture.hpp"
 #include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -141,6 +142,7 @@
 #include "shooters_edge/client/window_cvars.hpp"
 #include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/window_log.hpp"
+#include "shooters_edge/client/window_stream.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
@@ -317,8 +319,9 @@ struct MainEarly {
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
   shooters_edge::menu::GameMenu game_menu;
-  DemoLibrary demos;        // the recordings DEMOS lists and searches (demo_library.hpp)
-  DiscordPresence discord;  // what is played shown on Discord (discord_presence.hpp)
+  DemoLibrary demos;    // the recordings DEMOS lists and searches (demo_library.hpp)
+  WindowStream stream;  // the window streamed live, once the player starts it (window_stream.hpp)
+  DiscordPresence discord;               // what is played shown on Discord (discord_presence.hpp)
   std::optional<GameJoin> discord_join;  // a friend's game to join, once its game is open
   bool discord_opening = false;          // that game was asked for
   VideoSaver videos;                     // demos and moments being saved as videos (video_save.hpp)
@@ -362,6 +365,7 @@ struct MainLate {
   ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
   // vid_framegen: frames made between the drawn ones (null: off or not here).
   std::unique_ptr<shooters_edge::client::WindowFrameGen> frame_gen;
+  StreamPicture stream_picture;  // the shown frames given to a stream, and its light
   double frame_gpu_ms = 0;
   ge::ui::DrawList overlay;
   // The map's place names, read as it starts and made in the game (client/place_names.hpp).
@@ -721,6 +725,20 @@ bool tell_game_opened(MainEarly& early, bool opened);
 // each frame what was asked of the menu and over the demo watched, and what the saver tells.
 void wire_videos(MainEarly& early);
 void videos_frame(MainRun& r, double t);
+// The live stream (main_stream.cpp): its settings and the STREAMING page's calls; each frame its
+// state followed; `stream_take` gives it the shown frame, `stream_present` then draws the light
+// over that frame and puts it up.
+// `pull_streamed` is the audio device's pull, its user a StreamedSound.
+struct StreamedSound {
+  ge::audio::Synth* synth;
+  WindowStream* stream;
+};
+void wire_stream(MainEarly& early);
+void stream_frame(MainRun& r);
+void stream_take(ge::gpu::Device& device, MainEarly& early, MainLate& late);
+void stream_present(ge::gpu::Device& device, MainEarly& early, MainLate& late);
+void pull_streamed(float* out, int frames, void* user);
+
 // Discord (main_discord.cpp): its settings, and each frame what is played told and a friend joined.
 void wire_discord(MainEarly& early);
 void discord_frame(MainRun& r, int64_t now_us);

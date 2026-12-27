@@ -340,6 +340,7 @@ constexpr Entry kQ2[] = {
     opens("moreoptions", "effects", "effects setup", "effects"),
     opens("moreoptions", "screen", "screen setup", "screen"),
     {.page = "moreoptions", .id = "screenshots", .text = "screenshots", .needs = "screenshot"},
+    opens("moreoptions", "stream", "streaming", "stream", "stream_service"),
     opens("moreoptions", "remix", "CLASSIC REMIX", "remix", "cr_enabled"),
     spin("moreoptions", "ruleset", "ruleset", kRulesets),  // changed only while not on a server
     opens("moreoptions", "server", "server settings", "server"),  // server_page.hpp
@@ -573,6 +574,7 @@ constexpr PageTitle kQ2Pages[] = {
     {"moredownloads", "More Download Options"},
     {"remix", "CLASSIC REMIX"},
     {"server", "Server Settings"},
+    {"stream", "Streaming"},
     {"help", "HELP"},
     {"quit", "QUIT"},
     {"newgame", "NEW GAME"},
