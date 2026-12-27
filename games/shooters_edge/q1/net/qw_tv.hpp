@@ -57,6 +57,7 @@
 #include "core/prng.hpp"
 #include "net/address.hpp"
 #include "net/tcp_socket.hpp"
+#include "shooters_edge/net/tv_delay.hpp"
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/q1/net/qw_qtv.hpp"
 
@@ -68,7 +69,7 @@ struct TvConfig {
   std::string server_password;   // the server's stream password (empty: none)
   std::string password;          // the node's own, for its viewers (empty: none)
   std::string source;            // the stream asked for at a relay (`SOURCE`; empty: a server's)
-  double delay_s = 15;           // a record's wait between arriving and going out
+  double delay_s = kTvDelayS;    // a record's wait between arriving and going out
   int max_viewers = 1000;        // at once
   double pending_s = 5;          // a viewer's handshake
   double viewer_timeout_s = 30;  // no bytes taken for this long drops a viewer

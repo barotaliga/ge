@@ -9,8 +9,10 @@
 //
 // A SERVER as the source is one of ours with its TV on (`sv_tvport`): the relay joins that node
 // as a viewer on the engine's TV wire (engine/tv/net_link.hpp) and is sent the stream from the
-// newest keyframe. What it adds to the server's own delay is `delay_s`. A link that closes, a
-// stream that ends or a source silent for `quiet_s` is dialled again after `retry_s`.
+// newest keyframe. What it adds to the server's own delay is `delay_s` (`setv`: nothing
+// unless told, net/tv_delay.hpp). A link that closes, a stream that ends or a source silent for
+// `quiet_s` is dialled again after `retry_s`; a stream that has not begun is not silent: the
+// server holds its first block back by its own delay, and a dead link closes by itself.
 //
 // A SERVER OF THE GAME ITSELF as the source (`gen3_tv_relay_watch`) has no TV port: the relay joins
 // it as a spectator on the game's own protocol and asks to follow a player, again every two
@@ -71,15 +73,16 @@
 #include "net/transport.hpp"
 #include "replay/stream.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
+#include "shooters_edge/net/tv_delay.hpp"
 #include "tv/net_link.hpp"
 
 namespace shooters_edge::net {
 
 struct Gen3TvRelayConfig {
   ge::gen3::TvFaceConfig face;
-  double delay_s = 15;  // added to whatever the source already holds back
-  double retry_s = 5;   // a source lost is dialled again after this long
-  double quiet_s = 15;  // a source that sends nothing this long counts as lost
+  double delay_s = kTvDelayS;  // added to whatever the source already holds back
+  double retry_s = 5;          // a source lost is dialled again after this long
+  double quiet_s = 15;         // a source that sends nothing this long counts as lost
   uint64_t seed = 1;
   std::string server_password;  // a server of the game that asks for one
   // The game's masters the face is listed with: a heartbeat to each when the face opens, when

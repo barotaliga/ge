@@ -172,7 +172,7 @@ void from_server(Gen3TvRelay<C>& r, int64_t now_us) {
     lost = up.watch.error;
   else if (up.watch.ended && r.steps.empty())
     lost = "the broadcast ended";
-  else if (now_us - r.last_bytes_us > us_of(r.config.quiet_s))
+  else if ((r.anchored || !r.steps.empty()) && now_us - r.last_bytes_us > us_of(r.config.quiet_s))
     lost = "the server's TV went quiet";
   else if (std::string why; !read_blocks(r, why))
     lost = "the server's stream could not be read (" + why + ")";
