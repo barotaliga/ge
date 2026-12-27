@@ -17,7 +17,7 @@ procedure.
 | Engine | `engine/server/config.hpp` | The server's settings in layers (`server.md`) |
 | Shooter kit | `genres/shooter/settings.hpp`, `controls.hpp`, `mouse_feel.hpp` | The shooter's shared settings |
 | Engine | `engine/console/ruleset.hpp` | Rulesets: settings locked or kept in a range and commands refused under a named ruleset (`Cvars::lock`, `Console::gate_command`) |
-| Classic | `games/shooters_edge/classic/rulesets.hpp` | Each classic game's book of competition rulesets, the ruleset in user info (`*rsn`, `rsn`), the `f_ruleset` answer |
+| Classic | `games/shooters_edge/classic/rulesets.hpp` | One shared list of everything we add that gives an advantage the original lacks; `competition` in every game and each league's ruleset built on it (§ Rulesets); the ruleset in user info (`*rsn`, `rsn`), the `f_ruleset` answer |
 | Shell | `games/shooters_edge/net/remote_rulesets.hpp` | The ruleset on a server joined: the book by game, locked while joined, the answers said |
 | Shell | `games/shooters_edge/client/cvar_layers.cpp` | `add_first`, `add_q2`: each game's layer and `GameBindings` |
 | Test | `tests/shooters_edge_cvar_layers_test.cpp` | Fails on any undeclared meeting of two layers, for every game |
@@ -56,6 +56,19 @@ procedure.
 - A setting only one game can use lives in that game's layer even when shared code reads it
   (`cl_predict_crouch`, `cl_noskins`, `hand` in Quake II's).
 - A feature one game had and another did not: on in its game, off in the other (`ledger.md`).
+
+## Rulesets
+
+- A new game has `default` and `competition` with no code: its module leaves
+  `rulesets` unanswered and the shared book is its own. It writes a book of its own only for its
+  leagues' rulesets, each `join(kOurs, ...)`, `competition` second. What it owes: its settings
+  page's RULESET row, its server's `sv_ruleset` (`ge::server::ruleset_refusal` at the connect,
+  `ruleset` in the server info) and its player's ruleset in the user info (on `kits/gen3`
+  games the join sends it already). Check with `rulesets competition` in the console that every
+  lock names a setting; what the original game has of its own (its shadows, its see-through
+  water) is not on the list.
+- A NEW SETTING THAT SHOWS OR DOES MORE FOR A PLAYER THAN THE ORIGINAL DID goes on that shared
+  list (`kOurs` in `classic/rulesets.cpp`) in the same change, whichever game it was made for.
 
 ## The common names across the games
 

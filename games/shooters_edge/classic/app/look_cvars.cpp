@@ -193,8 +193,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       bind(cv,
            {.name = "r_ao_radius",
             .flags = gc::kArchive,
-            .help = "How far a wall, a step or a figure still darkens the surface beside it, with "
-                    "r_ao on.",
+            .help = "How far a figure still darkens the floor beside it, with r_ao on; a wall or a "
+                    "step the surface beside it too while r_living is off.",
             .min = 8,
             .max = 256,
             .values = "8..256: that many units (48 the default, about a crate's width)"},
@@ -203,10 +203,12 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       cv,
       {.name = "r_ao_strength",
        .flags = gc::kArchive,
-       .help = "How dark the closed corners and the floor under figures grow, with r_ao on.",
+       .help =
+           "How dark the floor grows close under a figure, with r_ao on; the closed corners too "
+           "while r_living is off.",
        .min = 0,
        .max = 1,
-       .values = "0: no darkening; 0..1: that share of the light a closed corner loses (0.8 the "
+       .values = "0: no darkening; 0..1: that share of the light the closest floor loses (0.8 the "
                  "default)"},
       &picture.ao_strength));
   ge::classic::classic_mode(

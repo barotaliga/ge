@@ -23,6 +23,7 @@
 #include "console/view.hpp"
 #include "net/net_cvars.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -259,6 +260,15 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("con_font")->value == "terminal");
   v.set("r_drawparticles", "0", con::Source::local);  // its rulesets lock this name
   CHECK(v.find("r_particles")->value == "0" && !w.picture.particles);
+  // A name on the rulesets' lists that no setting answers to locks nothing. These are the window's
+  // own, registered outside the layers this test loads; any other name here is a slip.
+  std::string unknown;
+  for (const con::RuleLock& l : ge::classic::qw_rulesets()[1].locks)
+    if (v.find(l.name) == nullptr) unknown += std::string(l.name) + " ";
+  CHECK_MSG(unknown ==
+                "cr_enabled r_viewfrom r_carrier_mark r_player_signs loc_draw r_shadows "
+                "cl_hit_markers ",
+            unknown);
   v.set("cl_net_clientport", "27001", con::Source::local);
   v.set("in_grab_windowed_mouse", "0", con::Source::local);
   CHECK(v.find("net_clientport")->value == "27001" && w.grab == 0);

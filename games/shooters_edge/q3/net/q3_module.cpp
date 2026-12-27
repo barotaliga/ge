@@ -15,8 +15,8 @@
 #include <string>
 #include <vector>
 
-#include "console/ruleset.hpp"
 #include "replay/stream.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/gen3_tv_node.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
@@ -159,7 +159,7 @@ const NetModule q3_net_module{
     .login_by_message = false,
     .stuffed_local = false,
     .proxy_chain = true,
-    .rulesets = [] { return std::span<const ge::console::Ruleset>(); },
+    .rulesets = &ge::classic::competition_rulesets,
     .remote_new = &on_new,
     .remote_free = &on_free,
     .remote_start = &q3_remote_start,

@@ -1760,7 +1760,21 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   plane: its triangles lie on two sheets, and drawn by one of them the other part would be black.
 - **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow
   pass and the lamps' shadow maps are not run. Liquids and what shines by itself keep their light.
-  The ambient occlusion stays: away from the lamps it is all that joins a figure's feet to the floor.
+  So is the ambient occlusion over the picture: the light knows the map's corners itself, and what is
+  left for it is the ground at a figure's feet, which has a cheaper way (the next point).
+- **The shade on the ground under a figure** (`kits/brush/app/ground_shades.hpp`, `ground_shades.wgsl`;
+  Shooter's Edge's `r_ao`). The lamps' shadows say nothing of the light from all sides a body keeps
+  off the floor it stands on, and without it he hangs over it away from the lamps. Each of the 16 nearest
+  figures in sight is drawn once more into the shade atlas, seen straight from below, in a tile of
+  128 texels the lamps' pairs leave free: one more `RelightPair`, so the models' and the things'
+  shades draw it unchanged. A box round his feet then rebuilds each pixel's point from the depth and
+  adds up what his lowest surface over the ground by it covers of the sky (the form factor of a patch
+  h over the point and d beside it, `h^2 / (pi (h^2 + d^2)^2)`; a sole on the floor counts as a cover
+  0.32 m high, the leg it is the end of), 24 patches a pixel, 16 where the picture is smoothed over
+  frames. So it has the body's shape, lies on stairs, and goes by itself as he jumps. It shares the
+  marks' pass, before a game's own figures (Quake III Arena's), after the models; those take a little of it
+  on their legs, less with the height. It goes with the figures' other shadows (`r_shadows_live 0`). The pass over the whole picture it replaces took 0.52 ms at 2560 x 1440
+  on an Apple M3 Max, and 0.33 more in the passes it split.
 - **Until it is ready** the painted light shows, with its figures' shadows and all; a map seen before
   is read from the cache. The same light stays where the lamps' cannot be made: a map with no lamp
   or sky it knows, no thread or memory for the work, a browser without threads. That is one status
@@ -3051,10 +3065,12 @@ boots, and a figure stands on the snow instead of floating over it:
   renderer with no depth prepass (the classic maps', `kits/brush`, drawing colour and depth in
   one pass) runs `ao` after its opaque passes (the map and its models) and then multiplies the
   colour drawn by the sky each pixel sees, read as `sky_seen` reads it; a pixel with no depth (the
-  sky, drawn after) is left alone. Where a game's own figures are drawn later, by its materials
-  (`encode_over`), both passes wait until those are in (`solids_drawn`). It darkens all of a pixel's light, which suits a world lit by
-  its lightmaps, whose light is all bounced. Shooter's Edge's modern look runs it under `r_ao`
-  (`r_ao_strength` 0.8, `r_ao_radius` 48 units). Cost on Quake's demo1 at 960 x 540 on the
+  sky, drawn after) is left alone. Where a game's own figures are drawn by its materials
+  (`encode_over`), what is solid of those goes first (`OverTurn::solids`), the rest after the sky. It
+  darkens all of a pixel's light, which suits a world lit by its lightmaps, whose light is all
+  bounced. Shooter's Edge's modern look runs it under `r_ao` (`r_ao_strength` 0.8, `r_ao_radius` 48
+  units) where the living light is off; with it on, the figures' shade on the ground has its place
+  (`ground_shades.hpp`). Cost on Quake's demo1 at 960 x 540 on the
   software rasterizer: `ao` 12.7 ms and `ao.apply` 3.8 ms; the timedemo's price for the switch
   20.2 ms of a 365 ms median frame (about 5.5 %, the run's noise 7.6 ms).
 

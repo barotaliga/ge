@@ -1554,7 +1554,9 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    [features](porting/features.md) § Seeing). Its row of stage hooks, so `se-stage` pictures any of
    it. Labs as `se-q2-models` and `se-q2-weapon-fx`.
 8. **Its settings** in its module (`q3/client/q3_cvars`, `q3_net_cvars`): every name that meets a
-   lower layer declared `same` or `own` (`docs/porting-games.md` § One name, one meaning).
+   lower layer declared `same` or `own` (`docs/porting-games.md` § One name, one meaning). The
+   `competition` ruleset comes with no code; its menu row and its server's `sv_ruleset` are
+   wired (`docs/porting/settings.md` § Rulesets).
 9. **Its HUD, menus, pictures and sounds**: the status bar and scoreboard in `hud/`
    (`q3/hud/q3_hud`), its pages and look in `menu/` through the `OwnLook` seam
    (`q3/menu/q3_look`), the console font and background, its sounds by name. The engine's

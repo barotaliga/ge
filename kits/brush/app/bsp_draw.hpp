@@ -217,6 +217,9 @@ struct Options {
   // drawn: `encode_ao_apply`): the share of the light a closed corner loses, 0 none (the pass not
   // run), and how far a surface still shades another, m. Read by the frame that draws the map.
   double ao = 0, ao_radius_m = 1.2;
+  // Under the living light, whose own light already knows the corners, `ao` is 0 and this holds
+  // its share: the light a figure keeps off the ground by it (ground_shades.hpp), 0 none.
+  double ground_shade = 0;
   // THE SHADOWS IN THE MAP DRAWN AGAIN FOR ITS WATER (bsp_views.hpp: the mirror, the view up):
   // 2 as the frame's own, 1 the walls' kept cubes alone, 0 none. The views draw no model, so a
   // figure's shadow there would be cast by nothing: 1 by default (the same price as 2, measured

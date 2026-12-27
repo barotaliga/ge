@@ -56,9 +56,13 @@ constexpr Choice kRenderer[] = {{"SOFTWARE", "soft"}, {"OPENGL", "gl"}};
 constexpr Choice kMenuLook[] = {{"AUTO", "auto"}, {"CLASSIC", "classic"}, {"MODERN", "modern"}};
 constexpr Choice kOnOff[] = {{"OFF", "0"}, {"ON", "1"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's QuakeWorld book, in its order).
-constexpr Choice kRulesets[] = {
-    {"NONE", "default"}, {"SMACKDOWN", "smackdown"},     {"SMACKDRIVE", "smackdrive"},
-    {"QCON", "qcon"},    {"THUNDERDOME", "thunderdome"}, {"MTFL", "mtfl"}};
+constexpr Choice kRulesets[] = {{"NONE", "default"},
+                                {"COMPETITION", "competition"},
+                                {"SMACKDOWN", "smackdown"},
+                                {"SMACKDRIVE", "smackdrive"},
+                                {"QCON", "qcon"},
+                                {"THUNDERDOME", "thunderdome"},
+                                {"MTFL", "mtfl"}};
 constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings) is the played game's own, or
 // one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).

@@ -76,10 +76,12 @@
 #include "forward/forward.hpp"
 #include "gen3/text.hpp"
 #include "hud/net_graph.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/gen3_remote_draw.hpp"
 #include "shooters_edge/net/gen3_remote_fetch.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/match_record.hpp"
+#include "shooters_edge/net/remote_rulesets.hpp"
 
 namespace shooters_edge::net {
 
@@ -484,6 +486,9 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
       asked > 0 && asked < 65536)
     cc.qport = uint16_t(asked);  // net_qport: the player's own number
   cc.info = G::user_info(r, cfg);
+  // The ruleset kept, as every game of ours tells its server (classic/rulesets.hpp).
+  if (!cfg.ruleset.empty() && cfg.ruleset != "default")
+    ge::gen3::packet_info_set(cc.info, ge::classic::ruleset_info_key(true), cfg.ruleset);
   if (r.packs_from != nullptr) {
     cc.packs.packs = ge::gen3::packs_mounted(G::kPacks, *r.packs_from);
     ge::gen3::packs_want(cc.packs.packs, *r.packs_from, "");
@@ -618,6 +623,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   const bool fresh = d::read_kept<G>(r, q, said);
   for (const std::string& line : std::exchange(r.demo.stuffed, {})) G::stuffed(r, q, line);
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
+  remote_fair_step(r, st.prints, now_s);  // f_ruleset answered (remote_rulesets.hpp)
   if (fresh) {
     q.frames++;
     gen3_keep_snapshot(r, q, st, now_s);

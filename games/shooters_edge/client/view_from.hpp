@@ -6,6 +6,7 @@
 // - `r_viewfrom` (never saved) draws the world from that place instead of the player's eye; the
 //   game goes on as it was. With `-hidden` and `screenshot` a script takes the picture without a
 //   window on the screen; the server's `setpos` (a cheat) stands the player there too.
+//   Nobody looks from elsewhere while they PLAY on a server (`apply_view_from`'s `playing`).
 // - `getpos` prints the same place three ways to paste back: the `setpos` that stands the player
 //   there (the eye, metres), the se-client lab's `--views=` (the player's origin in the map's
 //   units, yaw and pitch as the map's game turns them) and the `r_viewfrom` line.
@@ -40,8 +41,9 @@ struct ViewFrom {
 void add_view_from(ge::console::Console& con, ViewFrom& v);
 
 // The view about to be drawn on `place`: r_viewfrom's place put in it when one is set, then kept as
-// the one `viewfrom` prints.
-void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place);
+// the one `viewfrom` prints. `playing` a match on a server the player's own eye it stays.
+void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place,
+                     bool playing = false);
 
 // True when `text` names a place (X Y Z HEADING PITCH: metres, y up, and degrees), put in `view`
 // when it is not null. A value that does not (`r_viewfrom 1`) is told off once, as it is set.

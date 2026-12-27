@@ -505,6 +505,31 @@ TEST(the_server_info_says_the_match_s_phase_as_it_moves) {
   CHECK(q3_serve_phase(*serve) == ge::server::LobbyPhase::match);
 }
 
+// sv_ruleset: whoever comes in keeps to the ruleset, a watcher too (they may take a side without
+// connecting again); one already in is not asked again at the next map; the server info names it.
+TEST(a_competition_server_refuses_whoever_keeps_another_ruleset) {
+  namespace sv = shooters_edge::server;
+  std::string error;
+  std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
+  CHECK(hall != nullptr);
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport socket;
+  ge::net::open_sim_transport(socket, net, ge::net::sim_address(0, 27960));
+  auto serve = std::make_unique<Q3Serve>();
+  Q3ServeConfig config;
+  config.ruleset = "competition";
+  CHECK(q3_serve_open(*serve, socket, config, error));
+  CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
+                       sv::q3_brush_collide(*hall->tracer), &hall->map));
+  CHECK(serve->rules_connect(0, "\\name\\a", true)
+            .starts_with("This server requires the competition ruleset."));
+  CHECK(!serve->rules_connect(0, "\\name\\a\\team\\spectator", true).empty());
+  CHECK(serve->rules_connect(0, "\\name\\a\\rsn\\competition", true).empty());
+  CHECK(serve->rules_connect(0, "\\name\\a", false).empty());
+  CHECK(ge::gen3::packet_info_value(serve->host.end.game.strings[kQ3CsServerInfo], "ruleset") ==
+        "competition");
+}
+
 // The menu's pause: a window on this machine that says its menu is up stands the match while it
 // is the only person in, as a game of one's own does; a second person in runs it again, and the
 // one who asked leaving or shutting the menu lets it go.

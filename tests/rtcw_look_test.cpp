@@ -234,6 +234,16 @@ TEST(the_sounds_row_offers_all_three_older_games) {
               std::string(game));
 }
 
+// The shared row is QuakeWorld's leagues; this game has the common ruleset alone.
+TEST(the_ruleset_row_offers_none_and_competition) {
+  const menu::MenuTable& t = menu::rtcw_menu();
+  const auto row = std::ranges::find(t.entries, "ruleset", &menu::Entry::id);
+  CHECK(row != t.entries.end());
+  if (row == t.entries.end()) return;
+  CHECK(row->choices.size() == 2);
+  CHECK(row->choices[0].value == "default" && row->choices[1].value == "competition");
+}
+
 TEST(a_save_is_shown_with_its_mission_s_picture) {
   const menu::MenuTable& t = menu::rtcw_menu();
   const auto named = t.save_pictures("s0", "Mission 3: baseout, 4:05");
