@@ -343,8 +343,8 @@ TEST(starts_and_stops_are_said_for_the_log) {
   CHECK(r.said.size() == 1);
   relays_update(r, p, 61 * kS);  // never answered: silent after 20 s
   CHECK(r.said.size() == 2);
-  CHECK(r.said[1].find("relay for sim:10:27500 on port 27970 stopped: the relay's TV node did "
-                       "not answer") == 0);
+  CHECK(r.said[1].find("relay for sim:10:27500 on port 27970 stopped: the broadcast did not "
+                       "answer in time (the TV node's log is relay-27970.log)") == 0);
   f.refuse = true;
   relays_want(r, p, p.nodes[1], 70 * kS, error);
   CHECK(r.said.size() == 3 && r.said[2].find("did not start") != std::string::npos);

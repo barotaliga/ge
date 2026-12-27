@@ -362,7 +362,8 @@ TEST(a_live_matchs_lacking_map_is_fetched_ahead) {
   sc.thread = false;
   const Stills stills(hooks, sc);
   Game g;
-  const HubSpec s = spec(&g);
+  HubSpec s = spec(&g);
+  s.games = {"q1"};
   Poller p;
   for (const char* map : {"held", "far", "farther", "idle"}) {
     HubNode n;
@@ -375,12 +376,12 @@ TEST(a_live_matchs_lacking_map_is_fetched_ahead) {
   MapsAhead a;
   g.next = {MapWant::fetching, 0, "maps.example", ""};
   maps_ahead(a, s, p, stills, 0);
-  CHECK(a.map == "far" && g.asked == std::vector<std::string>{":far"});
+  CHECK(a.map == "far" && g.asked == std::vector<std::string>{"q1:far"});
   maps_ahead(a, s, p, stills, 5'000'000);
   CHECK(a.map == "far");  // still on its way: the next waits
   g.next = {MapWant::ready, 0, "", ""};
   maps_ahead(a, s, p, stills, 10'000'000);
-  CHECK(a.map.empty() && g.asked.back() == ":farther");
+  CHECK(a.map.empty() && g.asked.back() == "q1:farther");
   const size_t asked = g.asked.size();
   maps_ahead(a, s, p, stills, 15'000'000);
   CHECK(g.asked.size() == asked);  // each asked for once, and nobody plays on `idle`
