@@ -5,7 +5,8 @@
 // thousand a word is to cost about 1 ms, and reading their index less than 100 ms.
 //
 // Then the page a player sees them on (engine/replay/recordings_page.hpp) in pictures: the list,
-// a search, a match's scores and the folders, on a desktop, and the list on a phone held upright.
+// a search, a match's scores and the folders, on a desktop, and the list on a phone held upright;
+// and the same with two sites on the net, one of them a file server the lab runs on this machine.
 //
 // ge:summary Lab: ten thousand recordings indexed, read back and searched, each step timed
 // ge:keywords lab bench recordings demo library search index ten-thousand timing demos-page
@@ -14,13 +15,16 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
+#include "net/file_server.hpp"
 #include "replay/library_index.hpp"
 #include "replay/library_search.hpp"
 #include "replay/recordings_page.hpp"
@@ -122,19 +126,26 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
     story.moments.push_back({i * 61'000 + 40'000, i * 61'000 + 34'000, who,
                              std::to_string(i % 4 + 2) + " in a row", static_cast<float>(i % 4)});
   }
-  story.graph = [](ge::ui::DrawList& out, const ge::ui::Rect& box) {
+  story.graph = [](ge::ui::DrawList& out, const ge::ui::Rect& box, int64_t picked_ms) {
     for (int i = 0; i < 40; i++) {
       const float high = box.h * (0.2f + 0.02f * static_cast<float>((i * 7) % 40));
       out.rect({box.x + box.w * static_cast<float>(i) / 40, box.bottom() - high, box.w / 48, high},
                ge::ui::hex(0x7fb2e5));
     }
+    if (picked_ms >= 0)
+      out.rect({box.x + box.w * static_cast<float>(picked_ms) / 600'000, box.y, 2, box.h},
+               ge::ui::hex(0xffffff));
   };
+  for (const RecordedPlayer& p : matches[0].players)
+    if (story.sides.size() < 2)
+      story.sides.push_back(
+          {p.name, p.score, ge::ui::hex(story.sides.empty() ? 0x7fb2e5 : 0xe59b7f)});
   RecordingsPage page;
   page.add_settings(con.cvars());
   RecordingsSetup setup{.library = &library, .settings = &settings, .cvars = &con.cvars()};
   setup.packed = std::move(matches);
   setup.story = [&](const RecordingFacts&) { return &story; };
-  setup.films.make = [](const RecordingFacts&, int64_t, int64_t, const std::string&) {};
+  setup.films.make = [](const RecordingFacts&, int64_t, int64_t, const std::string&, int) {};
   page.open(std::move(setup));
   const auto press = [&](bool RecordingsInput::*key) {
     RecordingsInput in;
@@ -167,11 +178,99 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
   press(&RecordingsInput::down);
   type(" ");
   picture(lab, page, kDesk, "demos-scores", "ONE MATCH'S SCORES",
-          "the teams first, then the players, the better team's before the other's");
+          "each team with its players under it, the better team first");
   press(&RecordingsInput::back);
   press(&RecordingsInput::folders);
   picture(lab, page, kDesk, "demos-folders", "THE FOLDERS",
           "the game's own, the player's, and a row that adds one");
+}
+
+// The page with sites on the net. The one that answers is a relay's two paths on this machine; the
+// other is a port nobody listens on. Nothing outside this machine is asked.
+void net_pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
+  std::string names;
+  for (size_t i = 0; i < 9; i++)
+    names += "2003-05-0" + std::to_string(i + 1) + "_finals_map" + std::to_string(i % 4) + ".rec\n";
+  ge::net::FileServer server;
+  std::string why;
+  if (!ge::net::file_server_open(
+          server, ge::net::loopback_v4(0), {},
+          [&](const std::string& path, std::vector<uint8_t>& out) {
+            if (path == "demo_filenames") out.assign(names.begin(), names.end());
+            if (path.starts_with("demos/")) out.assign(size_t{3} << 20, 7);
+            return !out.empty();
+          },
+          why)) {
+    lab.note("no pictures of sites on the net: " + why);
+    return;
+  }
+  const std::filesystem::path folder = std::filesystem::temp_directory_path() / "ge_recordings_lab";
+  ge::console::Console con;
+  RecordingLibrary library;
+  LibrarySettings settings{.library = &library, .own = {"/games/sample/demos"}, .folders = ""};
+  add_library_settings(con, settings);
+  NetRecordings net;
+  net.add_settings(con.cvars());
+  const std::string port = std::to_string(server.listener.local.port);
+  con.cvars().set("demo_sources", "relay:127.0.0.1:" + port + ";relay:127.0.0.1:1",
+                  ge::console::Source::local);
+  NetRecordingsSetup from;
+  from.folder = folder.string();
+  from.reading.endings = {".rec"};
+  from.reading.by_name = [](const std::string& name, RecordingFacts& f) {
+    f.map = name.substr(18, 4);
+    f.mode = "duel";
+    f.players.resize(2);
+    f.players[0].name = "ann";
+    f.players[1].name = "bo";
+    f.start_s = 1051700400 + 86400 * (name[9] - '0');
+  };
+  net.set(std::move(from));
+  RecordingsPage page;
+  page.add_settings(con.cvars());
+  RecordingsSetup setup{.library = &library, .settings = &settings, .cvars = &con.cvars()};
+  matches.resize(std::min<size_t>(matches.size(), 6));
+  setup.packed = std::move(matches);
+  setup.net = &net;
+  page.open(std::move(setup));
+  double now_s = 0;
+  RecordingsResult last = RecordingsResult::none;
+  const auto frames = [&](const auto& until) {
+    for (int i = 0; i < 3000 && !until(); i++) {
+      ge::net::file_server_step(server, now_s += 0.001);
+      last = page.input({});
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  };
+  const auto press = [&](bool RecordingsInput::*key) {
+    RecordingsInput in;
+    in.*key = true;
+    page.input(in);
+  };
+  frames([&] { return !net.asking() && page.count() > 9; });
+  press(&RecordingsInput::home);
+  press(&RecordingsInput::down);
+  picture(lab, page, kDesk, "demos-net", "DEMOS ON THE NET IN THE SAME LIST",
+          "the site's demos above the game's own; the foot says where the picked one is");
+  press(&RecordingsInput::accept);
+  const std::string wanted = page.selection() != nullptr ? page.selection()->path : "";
+  frames([&] { return net.fetching(wanted).received > 0; });
+  picture(lab, page, kDesk, "demos-net-coming", "ONE OF THEM ON ITS WAY",
+          "how much of it is here, in the foot");
+  frames([&] { return last == RecordingsResult::play; });
+  press(&RecordingsInput::folders);
+  press(&RecordingsInput::down);
+  picture(lab, page, kDesk, "demos-net-sites", "THE SITES AFTER THE FOLDERS",
+          "how many each lists, the one that does not answer, and a row that adds one");
+  press(&RecordingsInput::accept);
+  RecordingsInput in;
+  in.typed = "archive:old-matches";
+  page.input(in);
+  picture(lab, page, kDesk, "demos-net-address", "AN ADDRESS BEING TYPED",
+          "the address on the line above the list, the keys for it below");
+  ge::net::file_server_close(server);
+  std::error_code bad;
+  std::filesystem::remove_all(folder, bad);
 }
 
 void run(ge::lab::Lab& lab) {
@@ -243,7 +342,10 @@ void run(ge::lab::Lab& lab) {
   }
   lab.table(std::move(table), Det::measured);
   lab.metric("search.worst", worst, "ms", Det::measured);
-  if (shown.size() > 1) pictures(lab, std::move(shown));
+  if (shown.size() > 1) {
+    net_pictures(lab, shown);
+    pictures(lab, std::move(shown));
+  }
 }
 
 const ge::lab::LabSpec kSpec{

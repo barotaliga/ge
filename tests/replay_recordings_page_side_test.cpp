@@ -51,9 +51,13 @@ struct Desk {
   struct Film {
     int64_t from_ms = 0, to_ms = 0;
     std::string name;
+    int player = -1;
   };
   std::vector<Film> films;
   std::string shown;  // in its folder
+  std::string filmed, stopped, filming, refused;
+  RecordingFilm film;
+  bool writes = false;
   Desk() {
     add_library_settings(con, settings);
     page.add_settings(con.cvars());
@@ -62,9 +66,26 @@ struct Desk {
     RecordingsSetup s{.library = &library, .settings = &settings, .cvars = &con.cvars()};
     s.packed = std::move(packed);
     s.story = [this](const RecordingFacts&) { return &story; };
-    s.films.make = [this](const RecordingFacts&, int64_t from, int64_t to, const std::string& n) {
-      films.push_back({from, to, n});
+    s.films.make = [this](const RecordingFacts&, int64_t from, int64_t to, const std::string& n,
+                          int player) { films.push_back({from, to, n, player}); };
+    s.films.standing = [this](const RecordingFacts& f) {
+      return f.name == filmed ? film : RecordingFilm{};
     };
+    s.films.stop = [this](const RecordingFacts& f) { stopped = f.name; };
+    s.films.line = [this] { return filming; };
+    s.check = [this](const RecordingFacts&, std::string& why) {
+      why = refused;
+      return refused.empty();
+    };
+    if (writes)
+      s.write_packed = [](const std::string& path, const std::string& target, std::string& why) {
+        if (path.ends_with("b.rec")) {
+          why = "The pack is damaged.";
+          return false;
+        }
+        std::ofstream(target) << "from " << path;
+        return true;
+      };
     s.reveal = [this](const std::string& path) { shown = path; };
     page.open(std::move(s));
   }
@@ -165,7 +186,7 @@ TEST(a_copy_is_named_for_its_match_and_a_clip_is_its_best_moment) {
   Desk d;
   d.settings.own = {(dir / "demos").string()};
   d.story.state = RecordingStory::State::ready;
-  d.story.moments = {{61'000, 55'000, "ada", "one", 2}, {90'000, 89'000, "bob", "a run: 3", 5}};
+  d.story.moments = {{61'000, 55'000, "ada", "one", 2}, {90'000, 89'000, "bob", "a run: 3", 5, 4}};
   RecordingFacts f = duel("a.rec.gz", "keep", 1'000'000, 20, 10);
   f.path = (dir / "demos" / "a.rec.gz").string();
   d.open({f});
@@ -183,8 +204,74 @@ TEST(a_copy_is_named_for_its_match_and_a_clip_is_its_best_moment) {
   CHECK(d.films.size() == 1);
   if (d.films.empty()) return;
   CHECK(d.films[0].from_ms == 89'000 && d.films[0].to_ms == 97'000);  // eight seconds at least
+  CHECK(d.films[0].player == 4);
   CHECK(d.films[0].name.find(':') == std::string::npos && d.films[0].name.ends_with("a run 3"));
   ge::test::clear_dir(dir);
+}
+
+TEST(a_recording_inside_the_games_files_is_written_out_by_the_game) {
+  const fs::path dir = fs::temp_directory_path() / "ge_recordings_packed";
+  ge::test::clear_dir(dir);
+  fs::create_directories(dir / "demos");
+  Desk d;
+  d.writes = true;
+  d.settings.own = {(dir / "demos").string()};
+  d.open({duel("a.rec", "keep", 2'000'000, 20, 10), duel("b.rec", "well", 1'000'000, 5, 1)});
+  const auto copy = [&] {
+    if (d.page.side() != RecordingsSide::share) d.type("x");
+    d.press(&RecordingsInput::accept);
+    for (int i = 0; i < 500 && d.page.note() == "Copying ..."; i++) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      d.page.refresh();
+    }
+  };
+  copy();
+  CHECK_MSG(d.page.note().starts_with("Copied: ") && fs::file_size(d.shown) > 5, d.page.note());
+  d.press(&RecordingsInput::back);
+  d.press(&RecordingsInput::down);
+  copy();
+  CHECK_MSG(d.page.note() == "The pack is damaged.", d.page.note());
+  ge::test::clear_dir(dir);
+}
+
+TEST(v_asks_for_a_video_takes_it_back_and_says_why_not) {
+  Desk d;
+  d.open({duel("a.rec", "keep", 2'000'000, 20, 10), duel("b.rec", "well", 1'000'000, 5, 1)});
+  d.refused = "Its map is missing.";
+  d.type("v");
+  CHECK(d.films.empty() && d.page.note() == "Its map is missing.");
+  d.refused.clear();
+  d.type("v");
+  CHECK(d.films.size() == 1 && d.films.back().to_ms == -1 && d.films.back().player == -1);
+  d.filmed = "a.rec";
+  d.film = {RecordingFilm::State::making, "making its video, 40 %", ""};
+  d.filming = "making a video of keep";
+  CHECK(d.page.foot() == "making its video, 40 %");
+  d.type("v");
+  CHECK(d.films.size() == 1 && d.stopped == "a.rec");
+  d.press(&RecordingsInput::down);  // another one: asked for, the game has a queue
+  CHECK(d.page.foot() == "making a video of keep");
+  d.type("v");
+  CHECK(d.films.size() == 2);
+  d.press(&RecordingsInput::up);
+  d.film = {RecordingFilm::State::made, "its video is made", "/videos/keep.mkv"};
+  d.filming.clear();
+  CHECK(d.page.foot().find("its video is made") != std::string::npos);
+  d.type("e");
+  CHECK(d.shown == "/videos/keep.mkv");
+}
+
+TEST(the_games_own_recordings_may_come_while_the_page_is_up) {
+  Desk d;
+  d.open({duel("a.rec", "keep", 2'000'000, 20, 10), duel("b.rec", "well", 1'000'000, 5, 1)});
+  d.press(&RecordingsInput::down);
+  d.page.set_packed({duel("c.rec", "yard", 3'000'000, 1, 0), duel("a.rec", "keep", 2'000'000, 2, 1),
+                     duel("b.rec", "well", 1'000'000, 5, 1)});
+  CHECK(d.page.count() == 3 && d.page.selection()->name == "b.rec");
+  d.page.say("The folder window did not open.");
+  CHECK(d.page.note() == "The folder window did not open.");
+  d.press(&RecordingsInput::up);
+  CHECK(d.page.note().empty());
 }
 
 TEST(favourites_tags_and_where_he_stopped_are_kept) {

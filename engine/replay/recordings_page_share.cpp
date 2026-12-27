@@ -64,7 +64,7 @@ std::string shared_name(const RecordingFacts& f, const PlainName& plain,
   return fill_demo_name(as, n);
 }
 
-void RecordingsPage::State::copy_out(const RecordingFacts& f, const std::string& name) {
+void RecordingsPage::State::copy_out(const Found& f, const std::string& name) {
   if (copying.valid()) return;
   if (setup.settings == nullptr || setup.settings->own.empty()) {
     note = "There is no folder of your own to copy it to.";
@@ -76,17 +76,42 @@ void RecordingsPage::State::copy_out(const RecordingFacts& f, const std::string&
   const std::string stem = name.substr(0, name.size() - ending.size());
   note = "Copying ...";
   // A long recording takes the disk a while; the page goes on.
-  copying = std::async(std::launch::async, [from = f.path, into, stem, ending]() -> Copied {
-    std::error_code bad;
-    fs::create_directories(into, bad);
-    const fs::path to = into / free_demo_name(into, stem, {ending});
-    const fs::path whole = to.string() + ending;
-    fs::copy_file(from, whole, fs::copy_options::none, bad);
-    if (!bad) return {whole.string(), ""};
-    std::error_code ignored;
-    fs::remove(whole, ignored);
-    return {"", "It could not be copied: " + bad.message() + "."};
-  });
+  copying =
+      std::async(std::launch::async,
+                 [from = facts(f).path, into, stem, ending,
+                  write = f.in == Found::In::packed ? setup.write_packed : nullptr]() -> Copied {
+                   std::error_code bad;
+                   fs::create_directories(into, bad);
+                   const fs::path to = into / free_demo_name(into, stem, {ending});
+                   const fs::path whole = to.string() + ending;
+                   std::string why;
+                   if (write) {
+                     if (write(from, whole.string(), why)) return {whole.string(), ""};
+                     if (why.empty()) why = "It could not be written.";
+                   } else {
+                     fs::copy_file(from, whole, fs::copy_options::none, bad);
+                     if (!bad) return {whole.string(), ""};
+                     why = "It could not be copied: " + bad.message() + ".";
+                   }
+                   std::error_code ignored;
+                   fs::remove(whole, ignored);
+                   return {"", why};
+                 });
+}
+
+RecordingFilm RecordingsPage::State::film_of(const RecordingFacts& f) const {
+  return setup.films.standing ? setup.films.standing(f) : RecordingFilm{};
+}
+
+// A recording that can't be played can't be filmed, for the same reason.
+void RecordingsPage::State::make_film(const RecordingFacts& f, const Act& a) {
+  std::string why;
+  if (f.read == ReadState::refused)
+    note = f.why.empty() ? "This demo cannot be read." : f.why;
+  else if (setup.check && !setup.check(f, why))
+    note = why.empty() ? "This demo cannot be played." : why;
+  else
+    setup.films.make(f, a.from_ms, a.to_ms, a.words, a.eyes);
 }
 
 void RecordingsPage::State::take_copied() {

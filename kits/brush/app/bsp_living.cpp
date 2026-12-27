@@ -490,10 +490,10 @@ void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   depth.format = r::kDepthFormat;
   depth.depthWriteEnabled = wgpu::OptionalBool::False;
   depth.depthCompare = wgpu::CompareFunction::Equal;
-  const wgpu::PipelineLayout layout = r::make_pipeline_layout(
-      device, "bsp.living",
-      {r::frame_layout(device, r::kFrameGround), vt ? d.pages->layout() : d.trace.layout, l.layout,
-       l.relight.layout});
+  const wgpu::PipelineLayout layout =
+      r::make_pipeline_layout(device, "bsp.living",
+                              {r::frame_layout(device, r::kFrameWalls),
+                               vt ? d.pages->layout() : nullptr, l.layout, l.relight.layout});
   for (int which = 0; which < 4; ++which) {
     const int clear = which & 1;
     const bool wall = which < 2;
@@ -651,10 +651,12 @@ void encode_bsp_living(const BspDraw& d, const gpu::PipelineSet& pipelines, r::F
 }
 
 void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
-                       wgpu::RenderPassEncoder& pass, bool culled, const BspShare* share) {
+                       wgpu::RenderPassEncoder& pass, const r::FrameGroup& frame, bool culled,
+                       const BspShare* share) {
   if (d.range[kSolid][1] == 0) return;
   const BspLiving& l = *d.living;
   pass.SetPipeline(pipelines.render(l.p_solid[d.options.clear_air ? 1 : 0]));
+  pass.SetBindGroup(0, frame.walls);
   if (d.pages) pass.SetBindGroup(1, d.pages->group());
   pass.SetBindGroup(2, l.group);
   pass.SetBindGroup(3, l.relight.group);
@@ -683,6 +685,7 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
   }
   // The groups every other kind is drawn with.
+  pass.SetBindGroup(0, world_frame(d, frame));
   pass.SetBindGroup(1, d.trace.group);
   pass.SetBindGroup(2, d.group);
   if (d.pages) pass.SetBindGroup(3, d.pages->group());

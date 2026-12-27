@@ -1,0 +1,144 @@
+// A SITE WITH RECORDINGS ON THE NET, told by an address a player types, and what the sites of each
+// kind answer when asked for their list. Nothing here goes on the net: net_recordings.hpp asks.
+//
+// THE ADDRESS begins with a word for the kind, and these words stand in players' saved settings:
+//
+//   hub:<host>[:port]                a community's hub (docs/hub.md), http unless it says https://
+//   relay:<host>:<port>              a relay that lists the matches it recorded
+//   archive:<item>[/<folder>]        an item of the Internet Archive
+//   github:<owner>/<repo>[@<ref>][/<folder>]   a repository
+//
+// An item's own page and a repository's own page are taken as they stand in a web browser, and an
+// address with no word is a hub.
+//
+// THE FILE a recording becomes: `<site>/<folder>/<file>` in the folder the game keeps for them. The
+// site is a hub's host, a relay's host and port, the item, or the owner and the repository. The
+// folder is the one the recording is in at the site, as one name; an archive's path stands before
+// the folders inside it; for a hub it is the server. The file has the site's own name for it; a
+// hub's, which has none, is named by when it was played (UTC), mode and map. A second one that
+// would get a name taken in the same list has eight digits of its own after it.
+//
+// ge:summary A site with recordings: its address read, its lists read, each recording's file named
+// ge:keywords demo_sources hub relay internet-archive github demo-list net-demos site address
+// ge:keywords demo_filenames read_site site_questions read_site_list demos-from-the-net
+// ge:skill replay net
+// ge:test tests/replay_recording_site_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "replay/library_rows.hpp"
+#include "vfs/zip.hpp"
+
+namespace ge::replay {
+
+enum class SiteKind : uint8_t { hub, relay, archive, github };
+
+struct RecordingSite {
+  SiteKind kind = SiteKind::hub;
+  std::string words;   // as the setting keeps it, its kind before it
+  std::string shown;   // for the player: the same without the kind
+  std::string host;    // a hub's or a relay's, with its port
+  std::string scheme;  // a hub's, when the address says one: "http" or "https"
+  std::string item;    // an item, or "owner/repo"
+  std::string ref;     // a repository's branch, tag or commit; "" its default branch
+  std::string folder;  // only what lies in it; "" everything
+  std::string keeps;   // the folder its recordings are kept in
+};
+
+// `typed` as a site; false with `why`, a line for the player.
+bool read_site(std::string_view typed, RecordingSite& out, std::string& why);
+// The setting parted at its semicolons, empty parts left out.
+std::vector<std::string> site_words(std::string_view setting);
+
+// One recording an archive holds. `own` is the reader's: what its listing learnt and its taking
+// needs.
+struct ArchivedRecording {
+  std::string name;  // folders and all
+  uint64_t bytes = 0;
+  std::array<uint64_t, 4> own{};
+};
+// A kind of archive read where it lies. Both functions run beside the game, where `from` may wait
+// for the net; it answers false when the bytes do not come, and then so do they.
+struct ArchiveKind {
+  std::string ending;  // ".zip"
+  std::function<bool(const vfs::BytesAt& from, uint64_t size, std::vector<ArchivedRecording>& out,
+                     std::string& why)>
+      list;
+  std::function<bool(const vfs::BytesAt& from, uint64_t size, const ArchivedRecording& which,
+                     std::vector<uint8_t>& out, std::string& why)>
+      take;
+};
+ArchiveKind zip_archives();
+
+// What a game says of its recordings. Used on several threads at once.
+struct SiteReading {
+  std::vector<std::string> endings;  // as vfs::named_as takes them
+  std::string plays;                 // the game, as a hub names it; "" every one's
+  // What a file's name tells of the match, into the reader's fields.
+  std::function<void(const std::string& file_name, RecordingFacts& out)> by_name;
+  std::vector<ArchiveKind> archives;
+  // The two sites with one address each.
+  std::string archive_org = "https://archive.org", github = "https://api.github.com",
+              github_files = "https://raw.githubusercontent.com";
+};
+
+struct SiteRecording {
+  RecordingFacts facts;  // `path` tells it from every other; `name` is the file it becomes
+  std::string folder;    // below the site's; "" none
+  std::string url;       // of the file, or of the archive it is in
+  std::string sha256;    // what it must come to, in lower-case digits; "" not told
+  std::string sha1;      //
+  bool blob = false;     // `sha1` is of the bytes with a repository's own head before them
+  int archive = -1;      // the kind of archive, in `SiteReading::archives`
+  uint64_t archive_bytes = 0;
+  ArchivedRecording inside;
+};
+// An archive whose recordings are not known yet.
+struct SiteArchive {
+  std::string url, path;  // its place at the site
+  uint64_t bytes = 0;
+  int64_t written_s = 0;
+  int kind = 0;
+  std::string sha1;
+  bool blob = false;
+};
+struct SiteListing {
+  std::vector<SiteRecording> recordings;
+  std::vector<SiteArchive> archives;
+  std::string next;  // the list's next page; "" that was all
+};
+
+// One way to ask a site; the next is tried when one gives no list.
+struct SiteQuestion {
+  std::string url;
+  SiteKind answers = SiteKind::hub;
+};
+std::vector<SiteQuestion> site_questions(const RecordingSite& site, const SiteReading& how);
+// The answer's recordings after those in `out`. False with `why` when it is no list.
+bool read_site_list(const RecordingSite& site, const SiteQuestion& asked, std::string_view body,
+                    const SiteReading& how, SiteListing& out, std::string& why);
+// An archive as one row, where its kind is a recording to the game; else nothing.
+void add_whole(const SiteArchive& archive, const SiteReading& how, SiteListing& out);
+// What `kind` found in `archive`, among the rest.
+void add_archived(const SiteArchive& archive, const std::vector<ArchivedRecording>& inside,
+                  const SiteReading& how, SiteListing& out);
+
+// The names in a relay's list that `takes` takes: a line is a name, or a digest and a name.
+std::vector<std::string> relay_list_names(std::string_view body,
+                                          const std::function<bool(std::string_view)>& takes,
+                                          size_t most);
+
+// Recordings that would become the same file told apart: the first keeps its name.
+void part_names(std::vector<SiteRecording>& all);
+// `<site>/<folder>/<file>` of it, with '/' between.
+std::string kept_at(const RecordingSite& site, const SiteRecording& r);
+// A name as a file may have on every system.
+std::string file_name_of(std::string_view name);
+
+}  // namespace ge::replay
