@@ -594,7 +594,6 @@ void living_options(Options& o) {
   o.caster_lights = o.overlay_lights = 0;
   o.moving_casters = 0;
   o.sky_sun = 0;
-  o.ao = 0;
 }
 
 void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {

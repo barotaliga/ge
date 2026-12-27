@@ -815,9 +815,9 @@ bool materials_over_drawn(const WorldMaterials& w) {
 void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
                            wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
-                           const gr::FrameGroup& frame) {
+                           const gr::FrameGroup& frame, const std::function<void()>& solids_drawn) {
   if (!w.made_over) return;
-  ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame);
+  ba::encode_over(device, w.read->over, pipelines, rec, encoder, targets, frame, solids_drawn);
 }
 
 void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const br::Map& map,
