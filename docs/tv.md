@@ -324,6 +324,27 @@ server on the loopback by ranges, fetches each recording and the cache;
 link; the `se-tv-sources` lab does the whole of it against an item written in code, or a real one
 with `--source=<address>`, and draws the page.
 
+## How the delay counts
+
+Viewers are 45 s behind the match in all, however many hops it takes: the first hop that holds it
+back holds it the whole time (`games/shooters_edge/net/tv_delay.hpp`). What `setv` adds by default:
+
+| Source | Held back already | `setv` adds |
+| --- | --- | --- |
+| Quake: `--watch`, or `--server` at a server's own stream port | no | 45 s |
+| Quake: `--server` with `--stream`, one stream of a relay | by that relay | 0 s |
+| Quake II: `--server` (its watcher is a spectator on the live server) | no | 45 s |
+| Quake III Arena and Return to Castle Wolfenstein: `--watch` | no | 45 s |
+| The same: `--server` at our server's TV port (`sv_tvport`) | by `sv_tvdelay` (45 s) | 0 s |
+| Any game: `--demo`, a playlist | a finished match | 0 s |
+
+- `--delay=<s>` is what the node adds whatever its source: over our server's TV port the two are
+  summed. To bring viewers closer to the match there, set `sv_tvdelay`.
+- A node does not ask its source how late it is and top up to 45 s. One that passes a match on
+  reports a delay of 0 for itself, so it would be counted twice.
+- A relay's link to a server's TV port is quiet until the server's own delay has passed. It waits
+  while the link is alive, and only a stream that has begun and stops is dialled again.
+
 ## Tuning in to playlists (M106h5b)
 
 A spectator's client watches a TV node's schedule and its named playlists with
@@ -575,7 +596,7 @@ cut into records under 8000 bytes, which is what a relay takes.
 
 Our TV node's classic face (`games/shooters_edge/q1/net/qw_tv.hpp`) is a relay of its own: it
 dials a stream port (ours or any server's), answers its challenge, reads the records after `BEGIN`
-and holds each for the delay (15 s by default) before it goes to the viewers, who ask the node as a
+and holds each for the delay (45 s by default; § How the delay counts) before it goes to the viewers, who ask the node as a
 relay asks a server, with the node's own password. A connection that falls is dialled again after
 2 s, doubling to an hour. A viewer who joins mid-match is caught up from the match as the node keeps
 it (`qw_mv_state.hpp`): the level's signon as it came, the state messages since (light styles,
@@ -856,7 +877,7 @@ lost packet is sent again, rather than leaving the viewer with a frame it cannot
 data is marked as a recording played (attract loop 1), so the viewer's client does not predict.
 Stuffed lines are taken out, because they were the server's to the watcher.
 
-`setv +set fs_basegame q2 --server=<host:port> --port=27911 --delay=15` runs the relay. An
+`setv +set fs_basegame q2 --server=<host:port> --port=27911` runs the relay. An
 unmodified client of Quake II was measured black-box on the full game's q2dm1:
 
 | Source | What the viewer saw |

@@ -127,12 +127,12 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
     rc.face.name = name;
     rc.face.password = o.password;
     rc.server_password = o.server_password;
-    rc.delay_s = o.delay_s;
+    rc.delay_s = tv_delay(o.delay_s, false);  // a spectator on a live server
     rc.first_qport = start_qport(gn::local_process_id(),
                                  std::chrono::system_clock::now().time_since_epoch().count());
     q2_tv_relay_open(n->relay, n->watcher, n->face, o.server, rc, 0);
     char behind[32];
-    std::snprintf(behind, sizeof(behind), "%.0f", o.delay_s);
+    std::snprintf(behind, sizeof(behind), "%.0f", rc.delay_s);
     said = "Quake II tv on " + gn::to_string(bind) + ", watching " + gn::to_string(o.server) +
            ", " + behind + " s behind";
   }

@@ -192,7 +192,7 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
     WatchTvConfig wc;
     if (!o.name.empty()) wc.name = o.name;
     wc.server_password = o.server_password;
-    wc.delay_s = o.delay_s;
+    wc.delay_s = tv_delay(o.delay_s, false);  // a spectator on a live server
     wc.web_port = static_cast<uint16_t>(o.web_port);
     wc.masters = masters;
     wc.seed = clock_seed();
@@ -203,7 +203,7 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
     }
     n->kind = Kind::watch;
     said = "tv on " + gn::to_string(bind) + ", watching " + gn::to_string(o.watch) + ", " +
-           ge::core::num::to_fixed(o.delay_s, 0) + " s behind" +
+           ge::core::num::to_fixed(wc.delay_s, 0) + " s behind" +
            (o.web_port > 0 ? ", browsers on tcp " + std::to_string(o.web_port) : "") +
            (masters.empty() ? "" : ", listed at the masters");
   } else if (!o.demo.empty()) {
@@ -218,7 +218,8 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
     tc.name = o.name.empty() ? "tv" : o.name;
     tc.server_password = o.server_password;
     tc.password = o.password;
-    tc.delay_s = o.delay_s;
+    // A server's stream port is live; a stream picked by its id is a relay's, held back already.
+    tc.delay_s = tv_delay(o.delay_s, !o.stream.empty());
     tc.source = o.stream;
     if (!tv_open(n->tv, bind, o.server, tc, error)) {
       error = "the TV node did not open on " + gn::to_string(bind) + ": " + error;
@@ -227,7 +228,9 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
     }
     n->kind = Kind::relay;
     said = "tv on " + gn::to_string(n->tv.listener.local) + ", relaying " +
-           (o.stream.empty() ? "" : "stream " + o.stream + " of ") + gn::to_string(o.server);
+           (o.stream.empty() ? "" : "stream " + o.stream + " of ") + gn::to_string(o.server) +
+           ", " + ge::core::num::to_fixed(tc.delay_s, 0) + " s behind" +
+           (o.stream.empty() ? "" : " it");
     if (o.web_port > 0) {
       RelayWebConfig wc;
       if (!o.name.empty()) wc.name = o.name;

@@ -74,14 +74,14 @@ struct Match {
   std::map<int32_t, float> where_second;  // the second player's, the same way
   std::map<int32_t, int64_t> when;
 
-  explicit Match(const char* name) : base(install(name)) {
+  explicit Match(const char* name, double tv_delay_s = 2) : base(install(name)) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
     gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27970));
     gs::ServerConfig c;
     c.root = base.string();
     c.map = "hall";
     c.maxclients = 4;
-    c.tv_delay_s = 2;
+    c.tv_delay_s = tv_delay_s;
     std::string error;
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
     for (int i = 0; i < 2; i++) {
@@ -169,6 +169,43 @@ struct Viewer {
     q3_join_flush(*join, now_us);
   }
 };
+
+// The server's TV sends nothing until its own delay has passed: a relay that came before waits, and
+// does not take the wait for a source gone quiet.
+TEST(a_relay_waits_out_a_servers_own_delay_on_one_link) {
+  Match m("ge_q3_tv_relay_waits", 4);
+  if (m.server.state == nullptr) return;
+  gn::Transport up, face;
+  gn::open_sim_transport(up, m.net, gn::sim_address(5, 27971));
+  gn::open_sim_transport(face, m.net, gn::sim_address(5, 27961));
+  Q3TvRelayConfig rc;
+  rc.delay_s = 0;
+  rc.quiet_s = 1.5;
+  Q3TvRelay relay;
+  q3_tv_relay_open(relay, up, face, m.tv_port.local, rc, m.server.now_us);
+  m.run(3, [&](int64_t now_us) { q3_tv_relay_update(relay, now_us); });
+  CHECK(relay.dials == 1 && !relay.started);
+  m.run(5, [&](int64_t now_us) { q3_tv_relay_update(relay, now_us); });
+  CHECK(relay.dials == 1 && relay.started);
+}
+
+// What the game's TV adds: nothing to a server's TV port, 45 s to a match watched live.
+TEST(the_tv_adds_its_delay_only_to_a_live_match) {
+  const NetModule* module = net_module("q3");
+  if (module == nullptr) return;
+  TvOpen open;
+  open.bind = gn::loopback_v4(47962);
+  open.server = open.watch = gn::loopback_v4(1);
+  for (const bool live : {false, true}) {
+    open.has_server = !live;
+    open.has_watch = live;
+    ModuleTv tv;
+    std::string said, error, next;
+    CHECK_MSG(module->tv_open(open, tv, said, error, next), error);
+    CHECK_MSG(said.find(live ? ", 45 s behind" : ", 0 s behind") != std::string::npos, said);
+    if (tv.node != nullptr) tv.close(tv.node);
+  }
+}
 
 TEST(a_servers_tv_port_is_relayed_to_a_stock_client_behind_both_delays_as_the_match_was) {
   Match m("ge_q3_tv_relay");

@@ -8,6 +8,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <tuple>
 
 #include "brush/map.hpp"
 #include "check.hpp"
@@ -210,6 +211,20 @@ TEST(quakes_row_opens_its_tv_relay_and_routes_the_forward) {
   if (tv.node != nullptr) {
     CHECK(tv.status(tv.node).find("tv: viewers 0") != std::string::npos);
     tv.close(tv.node);
+  }
+  // 45 s behind a live server in all: a relay's stream is held back already, a delay asked for
+  // adds.
+  CHECK_MSG(said.find(", 45 s behind") != std::string::npos, said);
+  for (const auto& [stream, delay, want] :
+       {std::tuple{"3", -1.0, ", 0 s behind"}, std::tuple{"3", 10.0, ", 10 s behind"},
+        std::tuple{"", 0.0, ", 0 s behind"}}) {
+    o.stream = stream;
+    o.delay_s = delay;
+    tv = {};
+    said.clear();
+    CHECK(m->tv_open(o, tv, said, error, next));
+    CHECK_MSG(said.find(want) != std::string::npos, said);
+    if (tv.node != nullptr) tv.close(tv.node);
   }
   const shooters_edge::net::ModuleForward& f = m->forward;
   CHECK(f.port == 30000 && f.face_new != nullptr && f.attach != nullptr);
