@@ -1785,6 +1785,10 @@ fn wall_hit(tri: TraceTri, o: vec3f, d: vec3f, t_max: f32) -> bool {
   let t = wall_t(tri, o, d);
   // Only a face that looks toward the light blocks it, as the shadow maps drawn from the light
   // see only the faces turned to it: a lamp set a little into its wall is not hidden by that wall.
+  // A face with holes stops it from both sides, where its picture is.
+  if (tri.v0.w != 0.0) {
+    return t > kRayStartM && t < t_max && !trace_passes(tri, o, d, t);
+  }
   return t > kRayStartM && t < t_max && dot(cross(tri.e1.xyz, tri.e2.xyz), d) > 0.0;
 }
 
@@ -1863,7 +1867,7 @@ fn world_nearest(o: vec3f, d: vec3f, t_max_in: f32) -> f32 {
     }
     for (var i = first; i < first + count; i++) {
       let t = wall_t(trace_tris[i], o, d);
-      if (t > kRayStartM && t < t_max) {
+      if (t > kRayStartM && t < t_max && !trace_passes(trace_tris[i], o, d, t)) {
         t_max = t;
       }
     }

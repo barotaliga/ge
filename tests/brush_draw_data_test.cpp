@@ -198,6 +198,14 @@ TEST(a_full_colour_pictures_alpha_and_a_fence_textures_holes_make_the_cover) {
     CHECK(cut.textures.levels[0][at] == 200 && cut.textures.levels[0][at + 3] == 0);  // no glow
   }
   CHECK(seen);
+  // The light asks the same holes: the left half open, a step of the map's texels a 64th of it.
+  const std::vector<ge::brush::TextureHoles> cuts = ba::texture_holes(cut);
+  CHECK(cuts.size() == cut.map.textures.size() && ba::texture_holes(own)[0].picture.stops.empty());
+  const ge::bake::Holes& half = cuts[0].picture;
+  CHECK(half.width == 128 && half.height == 128 && half.stops.size() == size_t{128} * 128);
+  if (half.stops.size() == size_t{128} * 128)
+    CHECK(half.stops[10] == 0 && half.stops[120] == 1 && std::fabs(half.open - 0.5f) < 0.02f);
+  CHECK(cuts[0].per_st[0] == 1.0f / 64 && cuts[0].per_st[1] == 1.0f / 64);
   // A game whose brightness works on its pictures: their colours lifted, black and white kept.
   source.picture_gamma = 2;
   ba::Scene lifted;
@@ -235,6 +243,9 @@ TEST(a_full_colour_pictures_alpha_and_a_fence_textures_holes_make_the_cover) {
   size_t zeros = 0;
   for (uint8_t c : fenced.cover.levels[0]) zeros += c == 0;
   CHECK(zeros == 64);
+  size_t worn = 0;
+  for (const ge::brush::TextureHoles& h : ba::texture_holes(fenced)) worn += h.picture.open > 0;
+  CHECK(worn == 1);
 }
 
 TEST(a_full_colour_pictures_enhanced_copy_gives_its_colour_and_relief_by_its_file) {

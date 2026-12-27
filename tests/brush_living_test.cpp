@@ -93,6 +93,32 @@ TEST(living_scene_passes_the_lamps_models) {
   CHECK(!holds(47));
 }
 
+// A face whose texture has holes names its picture and where its corners lie in it; the rest of the
+// scene is whole, and a map with no such texture carries nothing.
+TEST(living_scene_tells_a_fence_from_a_board) {
+  const Map m = fixture_map();
+  LightInput in = input_of(m).light;
+  CHECK(map_scene(m, in).scene.tri_holes.empty());
+  const uint32_t worn = m.surfaces[0].texture;
+  in.holes.resize(worn + 1);
+  in.holes[worn].picture = {.width = 2, .height = 1, .stops = {1, 0}, .open = 0.5f};
+  in.holes[worn].per_st[0] = 0.25f;
+  in.holes[worn].per_st[1] = 0.5f;
+  const MapScene w = map_scene(m, in);
+  CHECK(w.scene.holes.size() == size_t{1});
+  CHECK(w.scene.tri_holes.size() == w.surface.size());
+  for (size_t t = 0; t < w.surface.size(); t++) {
+    const Surface& s = m.surfaces[w.surface[t]];
+    const bool plain = s.kind != SurfaceKind::sky && s.kind != SurfaceKind::liquid;
+    CHECK(w.scene.tri_holes[t] == (s.texture == worn && plain ? 0u : ge::bake::kNoHoles));
+    if (w.scene.tri_holes[t] != 0) continue;
+    CHECK(w.scene.holes_of(t) != nullptr);
+    const size_t v = w.scene.indices[t * 3];
+    CHECK(w.scene.uvs[v * 2] == m.vertices[v].st[0] * 0.25f);
+    CHECK(w.scene.uvs[v * 2 + 1] == m.vertices[v].st[1] * 0.5f);
+  }
+}
+
 // An even lightmap answers its own brightness, 128 the light's 1, at every flat face's middle.
 TEST(living_mood_reads_the_lightmap) {
   Map m = fixture_map();
