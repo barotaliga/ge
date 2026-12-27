@@ -7,6 +7,7 @@
 // ge:keywords commands
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -45,6 +46,19 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                               "sky; TEXT: these recordings, by name",
                     .related = "startdemos"},
                    &attract_);
+  ge::classic::classic_mode(
+      con.cvars().bind({.name = "m_pointer",
+                        .fallback = "1",
+                        .flags = ge::console::kArchive,
+                        .help = "The mouse pointer in the menus: the system's arrow, or a picture "
+                                "of the game's own.",
+                        .min = 0,
+                        .max = kPointerChoices,
+                        .values = "0: the system's arrow; 1: the game's first pointer (the "
+                                  "default); 2, 3: its others (a number past its last: the last)",
+                        .related = "cr_menu"},
+                       &pointer_),
+      "0");
   con.cvars().bind({.name = "menu_lobby_scale",
                     .fallback = "0",
                     .flags = ge::console::kArchive,

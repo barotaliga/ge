@@ -1,24 +1,24 @@
-// Tests: the keys shown over a demo (games/shooters_edge/client/demo_keys.hpp). A client
-// recording's own commands and a packed one's commands track both give the watched player's keys;
-// at a time the last command's moves are the keys lit and the path before it the view's turn, or
-// the pointer's counts where the recording kept them; opening a packed recording reads the track;
-// bytes with no input say why; the drawing draws.
+// Tests: the keys shown over a demo (`demo_keys`, replay/keys_trail.hpp) read off this game's
+// recordings: a client recording's own commands, and a packed one's commands track with the
+// pointer's counts, which opening the recording reads for the window.
 //
-// ge:summary Tests: the keys over a demo read off a recording, a player's at a time, and drawn
-// ge:keywords test demo_keys keys-overlay demo-inputs mouse-path
+// ge:summary Tests: the keys over a demo read off a client recording and a packed one
+// ge:keywords test demo_keys keys-overlay demo-inputs mouse-path recorded_commands
 // ge:skill replay shooter testing
 #include <cmath>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "replay/keys_trail.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_keys.hpp"
+#include "shooters_edge/client/demo_commands.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "ui/draw.hpp"
 
 namespace cl = shooters_edge::client;
+namespace rp = ge::replay;
 
 namespace {
 
@@ -26,75 +26,54 @@ std::vector<uint8_t> walk() {
   return cl::write_client_demo(cl::loop_script("halls", {256, 192, 24}, 120, 600));
 }
 
+double middle_ms(const rp::InputTrack& t) {
+  const size_t middle = t.commands.size() / 2;
+  return static_cast<double>(t.commands[middle].time_ms);
+}
+
 }  // namespace
 
 TEST(a_client_recording_gives_its_players_keys) {
   const std::vector<uint8_t> bytes = walk();
-  cl::DemoKeys keys;
   std::string why;
-  CHECK_MSG(cl::demo_keys_of(bytes, keys, why), why);
-  CHECK(keys.commands.size() >= 600);
-  CHECK(keys.layout.by == "client");
-  const size_t half = keys.commands.size() / 2;
-  const double mid = static_cast<double>(keys.commands[half].time_ms) / 1000.0;
-  const cl::KeysNow now = cl::keys_now(keys, keys.commands.front().command.player, mid);
-  CHECK(now.any);
-  CHECK(now.move[0] > 0);  // the loop walks forward throughout
-  CHECK(!now.path_counts);
-  CHECK(now.path.size() >= 2);
-  CHECK(std::abs(now.path.back().x) > 0);  // the loop's turn moves the path sideways
-
-  // Before the first command, and for a slot that never played: nothing.
-  CHECK(!cl::keys_now(keys, keys.commands.front().command.player, -1).any);
-  CHECK(!cl::keys_now(keys, 31, mid).any);
+  CHECK(!rp::find_input(bytes, {}, why));  // the recording itself has no track
+  const std::optional<rp::InputTrack> keys = rp::find_input(bytes, cl::recording_input(), why);
+  CHECK(keys);
+  if (!keys) return;
+  CHECK(keys->commands.size() >= 600 && keys->layout.by == "client");
+  const ge::hud::KeysPicture now =
+      rp::keys_picture(*keys, keys->commands.front().command.player, middle_ms(*keys));
+  CHECK(now.cross[0]);  // the loop walks forward throughout
+  CHECK(!now.trace_in_counts && now.trace.size() >= 2);
+  CHECK(std::abs(now.trace.back().x) > 0);  // the loop's turn moves the path sideways
 }
 
 TEST(a_packed_recording_with_counts_gives_the_pointers_path) {
   const std::vector<uint8_t> bytes = walk();
-  cl::DemoKeys own;
-  CHECK(cl::recording_keys(bytes, own));
+  std::string why;
+  const std::optional<rp::InputTrack> own = rp::find_input(bytes, cl::recording_input(), why);
+  CHECK(own);
+  if (!own) return;
   cl::DemoPackOptions options;
-  for (size_t i = 0; i < own.commands.size(); i++) options.mouse.push_back({-3, 1});
+  for (size_t i = 0; i < own->commands.size(); i++) options.mouse.push_back({-3, 1});
   std::vector<uint8_t> packed;
   std::string error;
   CHECK_MSG(cl::pack_demo(bytes, packed, error, options), error);
 
-  cl::DemoKeys keys;
-  CHECK(cl::track_keys(packed, keys));
-  CHECK(keys.commands.size() == own.commands.size());
-  const size_t half = keys.commands.size() / 2;
-  const double mid = static_cast<double>(keys.commands[half].time_ms) / 1000.0;
-  const cl::KeysNow now = cl::keys_now(keys, keys.commands.front().command.player, mid);
-  CHECK(now.path_counts);
-  CHECK(now.path.size() >= 3);
-  const ge::ui::Vec2 end = now.path.back();
-  const float n = static_cast<float>(now.path.size() - 1);
-  CHECK(end.x == -3 * n && end.y == 1 * n);
-
   // Opening the packed recording reads the track for the window.
   cl::Demo d;
   CHECK_MSG(cl::open_demo(packed, d, error), error);
-  CHECK(d.keys != nullptr && d.keys->commands.size() == own.commands.size());
-  CHECK(!cl::track_keys(bytes, keys));  // the recording itself has no track
+  CHECK(d.keys != nullptr && d.keys->commands.size() == own->commands.size());
+  if (d.keys == nullptr) return;
+  const ge::hud::KeysPicture now =
+      rp::keys_picture(*d.keys, d.keys->commands.front().command.player, middle_ms(*d.keys));
+  CHECK(now.trace_in_counts && now.trace.size() >= 3);
+  const float n = static_cast<float>(now.trace.size());  // a point a command
+  CHECK(now.trace.back().x == -3 * n && now.trace.back().y == n);
 }
 
 TEST(bytes_without_input_say_why) {
-  cl::DemoKeys keys;
   std::string why;
-  CHECK(!cl::demo_keys_of(std::vector<uint8_t>(64, 7), keys, why));
-  CHECK(!why.empty());
-  CHECK(keys.commands.empty());
-}
-
-TEST(the_keys_are_drawn) {
-  cl::DemoKeys keys;
-  std::string why;
-  CHECK_MSG(cl::demo_keys_of(walk(), keys, why), why);
-  const cl::KeysNow now = cl::keys_now(keys, keys.commands.front().command.player,
-                                       static_cast<double>(keys.commands.back().time_ms) / 1000);
-  ge::ui::DrawList dl;
-  dl.begin(1280, 720);
-  const float h = cl::draw_demo_keys(dl, now, keys, 20, 400, 28, ge::hud::Style{});
-  CHECK(h >= 3 * 28);
-  CHECK(dl.size() > 10);
+  CHECK(!rp::find_input(std::vector<uint8_t>(64, 7), cl::recording_input("none"), why));
+  CHECK(why == "none");
 }
