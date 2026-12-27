@@ -28,6 +28,9 @@
 // kMoonMapMean the albedo against the kind's mean) and the colour over it (128 a byte of 1).
 @group(1) @binding(2) var moon_maps: texture_2d_array<f32>;
 @group(1) @binding(3) var moon_colours: texture_2d_array<f32>;
+// This frame's cloud, lit, its transmittance in alpha (clouds.wgsl's fs_lit), or a texel that lets
+// all through.
+@group(1) @binding(5) var cloud_before: texture_2d<f32>;
 
 // The sun's angular radius, rad.
 const kSunRadius = 0.00465;
@@ -201,10 +204,23 @@ fn glow_below(d: vec3f) -> vec3f {
 const kFlashReach = 40000.0;
 const kDeckOver = 1500.0;
 
+// What a cloud must let through for the sky behind it to be worked out: under it even the sun's disc,
+// some hundred times the white, is a ten-thousandth of it.
+const kHidden = 1e-6;
+
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
   let d = view_ray(frame, in.uv);
   let px = max(length(dpdx(d)), length(dpdy(d)));
+  // BEHIND A CLOUD that lets nothing through nothing is worked out: `clouds` lays the same four
+  // texels over this pixel, and what is under them is multiplied by nothing.
+  let through = textureGather(3, cloud_before, linear_clamp, in.uv);
+  if (all(through <= vec4f(kHidden))) {
+    var hidden_out: FragmentOut;
+    hidden_out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
+    hidden_out.motion = vec4f(screen_motion(frame, vec4f(d, 0.0), in.position.xy), 0.0, 0.0);
+    return hidden_out;
+  }
   // Under the horizon while there is a reach, the horizon's sky (frame.wgsl's `mist_dir`), as where the
   // sky has no horizon at all.
   let h = mist_dir(sky_dir(d));

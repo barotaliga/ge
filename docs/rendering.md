@@ -1991,7 +1991,8 @@ own pace:
 - THE LUMPS (`cloud_shapes.wgsl`, a 128³ volume made by compute at the load): four channels of
   noise whose reads are bent before they are taken, so no lump is round and none lines up with
   the next. A step in clear air is as long as the shape says nothing can lie within it, a step in
-  cloud as short as its light changes, and in the thin skin of a cloud short whatever its light
+  cloud as short as its light changes (past half its light the light is worked out at every other
+  step), and in the thin skin of a cloud short whatever its light
   does: one long step there draws the steps' own rings on every smooth cloud.
 - THE LIGHT, EVERY FRAME ("clouds.lit", at half the picture's size, then "clouds" lays it over
   the frame). A pixel reads the two keys the frame lies between, each moved by the wind's carry and
@@ -2004,7 +2005,14 @@ own pace:
 - WHERE THE EYE IS IN A LAYER there is no dome to see it in: those pixels march their own rays
   (`fs_inside`).
 - THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
-  the cloud goes soft and never square.
+  the cloud goes soft and never square, and what it lost is put back (`torn` in `clouds.wgsl`):
+  three sizes of the cloud's own lumps under the smallest the march reads, off the same noise at the
+  same place, thicken and thin what the ray crosses and stand toward the light or away from it. They
+  stay still in the cloud and go with the wind.
+- BEFORE THE SKY (`encode_clouds_before_sky`). A frame that calls it before `encode_sky` has the
+  cloud lit first, and the sky pass works out no air, galaxy or moon where the four texels the
+  picture reads let nothing through: under a lid the sky costs next to nothing. `encode_clouds`,
+  called after the sky as ever, then only lays the cloud over it. The picture is the same.
 - IN A MIRROR (`encode_clouds_seen`, the pass "clouds.seen", `wgsl/clouded_sky.wgsl`). A game that draws
   water calls it after the clouds: the lit cloud of every direction over the horizon goes onto a
   square of 256 texels a side, copied behind the numbers in the sky's light buffer, which every

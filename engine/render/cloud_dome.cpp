@@ -39,7 +39,7 @@ struct DrawBlock {
   float info[4];
   float order[4];
   struct Layer {
-    float older[4], newer[4], mix[4];
+    float older[4], newer[4], mix[4], carry[4];
   } layers[kCloudLayers];
   MarchBlock inside;
 };
@@ -389,18 +389,10 @@ static int layers_of(const FrameView& view) {
   return view.style.paint.on > 0 ? 0 : std::clamp(view.clouds.count, 0, kCloudLayers);
 }
 
-void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                   const wgpu::BindGroup& frame, const FrameView& view,
-                   const FrameUniforms& block) {
-  const int count = layers_of(view);
-  if (count <= 0) {
-    rec.idle(encoder, "clouds.march");
-    rec.idle(encoder, "clouds.lit");
-    rec.idle(encoder, "clouds");
-    c.keys = {};
-    return;
-  }
+// The march and the light of `count` layers, over 0: all but laying them over the frame.
+static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                       wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                       const FrameView& view, const FrameUniforms& block, int count) {
   make_domes(c, dome_size(c.height, view.clouds.steps), static_cast<uint32_t>(count));
 
   const CloudKey now = key_of(view, block);
@@ -455,6 +447,7 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
     d.mix[1] = k.older.moon ? 1.0f : 0.0f;
     d.mix[2] = k.newer.moon ? 1.0f : 0.0f;
     d.mix[3] = view.eye[1] > l.top_m ? -1.0f : 1.0f;
+    std::ranges::copy(block_of(now, i, c.size).carry, d.carry);
     const double margin = kInsideMargin;
     const bool in = view.eye[1] > l.base_m - margin && view.eye[1] < l.top_m + margin;
     if (in && inside < 0) inside = i;
@@ -479,16 +472,43 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
         *c.device, "clouds.draw", c.draw_layout,
         {c.draw_block, c.depth, c.shapes_view, c.columns_view, c.domes_view, c.lit_view});
   }
+  c.inside = inside;
   if (inside >= 0) {
     rec.idle(encoder, "clouds.lit");
-    draw_over(rec, encoder, "clouds", targets.hdr_view, wgpu::LoadOp::Load,
-              pipelines.render(c.p_inside), frame, c.draw_group);
+  } else {
+    draw_over(rec, encoder, "clouds.lit", c.lit_view, wgpu::LoadOp::Clear,
+              pipelines.render(c.p_lit), frame, c.lit_group);
+  }
+}
+
+void encode_clouds_before_sky(CloudPass& c, Sky& sky, const gpu::PipelineSet& pipelines,
+                              FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                              const wgpu::BindGroup& frame, const FrameView& view,
+                              const FrameUniforms& block) {
+  const int count = layers_of(view);
+  if (count <= 0) return;
+  encode_lit(c, pipelines, rec, encoder, frame, view, block, count);
+  c.before = true;
+  if (c.inside < 0) set_sky_behind(*c.device, sky, c.lit_view);
+}
+
+void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
+                   const wgpu::BindGroup& frame, const FrameView& view,
+                   const FrameUniforms& block) {
+  const int count = layers_of(view);
+  if (count <= 0) {
+    rec.idle(encoder, "clouds.march");
+    rec.idle(encoder, "clouds.lit");
+    rec.idle(encoder, "clouds");
+    c.keys = {};
+    c.before = false;
     return;
   }
-  draw_over(rec, encoder, "clouds.lit", c.lit_view, wgpu::LoadOp::Clear, pipelines.render(c.p_lit),
-            frame, c.lit_group);
+  if (!c.before) encode_lit(c, pipelines, rec, encoder, frame, view, block, count);
+  c.before = false;
   draw_over(rec, encoder, "clouds", targets.hdr_view, wgpu::LoadOp::Load,
-            pipelines.render(c.p_draw), frame, c.draw_group);
+            pipelines.render(c.inside >= 0 ? c.p_inside : c.p_draw), frame, c.draw_group);
 }
 
 void encode_clouds_ahead(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,

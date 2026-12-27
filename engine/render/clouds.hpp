@@ -42,6 +42,8 @@
 
 namespace ge::render {
 
+struct Sky;
+
 // How far past the cut the noise climbs to a full column (0..1 of the noise).
 inline constexpr double kColumnRamp = 0.3;
 // The noise's edge in texels, and its base lattice's cells across the tile.
@@ -148,6 +150,10 @@ struct CloudPass {
   wgpu::Texture lit;
   wgpu::TextureView lit_view;
   CloudKeys keys;
+  // The frame's first half is encoded (`encode_clouds_before_sky`), and the layer the eye is in as
+  // it found it (-1 none).
+  bool before = false;
+  int inside = -1;
   uint32_t p_shapes = 0, p_shapes_mip = 0, p_map = 0, p_march = 0;
   // The lit cloud of every direction over the horizon, kCloudSeenSide a side
   // (`encode_clouds_seen`).
@@ -168,6 +174,14 @@ void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTarge
 void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view, const FrameUniforms& block);
+// THE CLOUD BEFORE THE SKY: "clouds.march" and "clouds.lit" encoded now, before `encode_sky`, which then
+// works out no star, no galaxy and no air where the cloud lets nothing through; `encode_clouds`,
+// called after the sky as ever, then only lays it over the frame. The picture is the same. The depth
+// must be drawn. With no layer, or the eye in one, it leaves all to `encode_clouds`' own order.
+void encode_clouds_before_sky(CloudPass& clouds, Sky& sky, const gpu::PipelineSet& pipelines,
+                              FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                              const wgpu::BindGroup& frame, const FrameView& view,
+                              const FrameUniforms& block);
 // The same for a frame that shows no cloud, in a level that has a sky: the shapes, and a key kept
 // at most kKeyRenew old, a slice of it a frame ("clouds.ahead", no pass when nothing is due), so
 // the frame the sky comes into view has its domes. Call one of the two a frame.

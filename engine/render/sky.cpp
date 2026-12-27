@@ -329,7 +329,8 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
 
   sky.star_layout = make_layout(
       device, "sky.stars",
-      {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array, Slot::uniform},
+      {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array, Slot::uniform,
+       Slot::texture},
       wgpu::ShaderStage::Fragment);
   sky.field_layout =
       make_layout(device, "sky.star_field", {Slot::storage_read}, wgpu::ShaderStage::Vertex);
@@ -342,6 +343,14 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   create_sky_faces(device, sky);
   zone.begin(kDrawShader);
   make_sky_draw(device, pipelines, sky, frame);
+}
+
+// The sky pass's group 1 with `lit` as the cloud before the sky.
+static wgpu::BindGroup star_group_with(gpu::Device& device, const Sky& sky,
+                                       const wgpu::TextureView& lit) {
+  return make_group(device, "sky.stars", sky.star_layout,
+                    {sky_map_view(sky.galaxy, 1), sky.moon.view, sky.moons.albedo_view,
+                     sky.moons.colour_view, sky.paint, lit});
 }
 
 void create_sky_faces(gpu::Device& device, Sky& sky) {
@@ -366,9 +375,26 @@ void create_sky_faces(gpu::Device& device, Sky& sky) {
       make_texture(device, "sky.paint_seen", kCloudSeenSide, kCloudSeenSide, 1, kHdrFormat,
                    wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
   sky.paint_seen_view = sky.paint_seen.CreateView();
-  sky.star_group = make_group(device, "sky.stars", sky.star_layout,
-                              {sky_map_view(sky.galaxy, 1), sky.moon.view, sky.moons.albedo_view,
-                               sky.moons.colour_view, sky.paint});
+  sky.no_cloud = make_texture(device, "sky.no_cloud", 1, 1, 1, wgpu::TextureFormat::RGBA8Unorm,
+                              wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+  sky.no_cloud_view = sky.no_cloud.CreateView();
+  const uint8_t clear[4] = {0, 0, 0, 255};
+  wgpu::TexelCopyTextureInfo to{};
+  to.texture = sky.no_cloud;
+  wgpu::TexelCopyBufferLayout rows{};
+  rows.bytesPerRow = 4;
+  const wgpu::Extent3D one = {1, 1, 1};
+  device.queue.WriteTexture(&to, clear, sizeof clear, &rows, &one);
+  sky.star_group = star_group_with(device, sky, sky.no_cloud_view);
+}
+
+void set_sky_behind(gpu::Device& device, Sky& sky, const wgpu::TextureView& lit) {
+  if (!sky.star_group) return;
+  if (sky.behind_view.Get() != lit.Get()) {
+    sky.behind_view = lit;
+    sky.behind_group = star_group_with(device, sky, lit);
+  }
+  sky.behind = true;
 }
 
 FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
@@ -451,6 +477,7 @@ static void prepare_paint(Sky& sky, const FrameView& view) {
 
 void prepare_sky(Sky& sky, const FrameView& view) {
   const bool painted = view.style.paint.on > 0;
+  sky.behind = false;
   fill_cloud_noise(sky.cloud, view.clouds.count > 0 || painted);
   prepare_paint(sky, view);
   double sun[3];
@@ -622,7 +649,7 @@ void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "sky");
   pass.SetPipeline(pipelines.render(sky.painted ? sky.p_paint : sky.p_draw));
   pass.SetBindGroup(0, frame);
-  pass.SetBindGroup(1, sky.star_group);
+  pass.SetBindGroup(1, sky.behind ? sky.behind_group : sky.star_group);
   pass.Draw(3);
   ++rec.current().draws;
   if (sky.draw_stars) {

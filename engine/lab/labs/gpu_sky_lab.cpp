@@ -90,6 +90,9 @@ constexpr Scene kScenes[] = {
      "towers with cauliflower tops, lit side white, shaded "
      "side blue grey, distance by haze",
      7, 10, 28, false, -1, 75, false, 16, 55, "congestus"},
+    {"scope", "THE HEAPS THROUGH A STRONG SCOPE",
+     "lumps within the lumps, lit on one side, and torn edges; never a soft smear or a square", 7,
+     10, 28, false, -1, 75, false, 12, 6, "congestus"},
     {"low-sun", "LOW SUN INTO THE HEAPS",
      "rims burning toward the sun, gold on the tops, long "
      "depth",
@@ -165,6 +168,7 @@ struct Frame {
   gr::FarLand land;
   gr::SkyStyle world{};  // the kind of sky (render/sky_style.hpp)
   bool has_land = false;
+  bool before = true;  // the cloud lit before the sky, so what it hides is not worked out
   gr::FrameRecorder rec;
   ge::gpu::Target out;
   uint32_t w = 0, h = 0;
@@ -261,6 +265,9 @@ void draw(ge::gpu::Device& d, Frame& f, gr::FrameView v) {
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(f.sky, f.pipelines, f.rec, e);
   gr::encode_far_land(f.land, f.pipelines, f.rec, e, f.targets, f.frame, true);
+  if (f.before) {
+    gr::encode_clouds_before_sky(f.clouds, f.sky, f.pipelines, f.rec, e, f.frame, v, f.staged);
+  }
   gr::encode_sky(f.sky, f.pipelines, f.rec, e, f.targets, f.frame);
   gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, v, f.staged);
   gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, 0);
@@ -364,6 +371,7 @@ void run(gl::Lab& lab) {
     return;
   }
   f.world.floating = lab.arg_num("floating");
+  f.before = lab.arg_bool("before-sky");
   if (const gr::FarLandKind* k = gr::find_far_land(lab.arg("land"))) {
     gr::FarSite site;
     site.radius_m = 60;
@@ -508,6 +516,7 @@ const gl::LabSpec kSpec{
      {"floating", "0", "1: a sky with no horizon, going on below (with --land=none, --world=void)"},
      {"clouds", "", "a stack of cloud kinds in place of each scene's own"},
      {"time", "600", "the scene's clock at its first frame, s"},
+     {"before-sky", "1", "0: the sky worked out behind the thickest cloud too, then covered"},
      {"no-stills", "0", "1: only the film and the cost"},
      {"film", "", "a film's frames: day (noon to noon), or a scene's id"},
      {"film-frames", "240", "how many"},

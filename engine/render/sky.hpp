@@ -112,6 +112,14 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
   uint32_t paint_age = 0;
   wgpu::BindGroupLayout star_layout;
   wgpu::BindGroup star_group;
+  // THE CLOUD BEFORE IT (render/clouds.hpp's `encode_clouds_before_sky`): the cloud lit this frame,
+  // which the sky pass reads to leave out what no light comes through. `no_cloud` is a texel that
+  // lets all through, `behind_group` star_group with the cloud `behind_view` in its place, and
+  // `behind` whether this frame's is it (prepare_sky clears it).
+  wgpu::Texture no_cloud;
+  wgpu::TextureView no_cloud_view, behind_view;
+  wgpu::BindGroup behind_group;
+  bool behind = false;
   CloudNoise cloud;  // the cloud's noise, bound beside the tables (frame.wgsl's 8 and 9)
   // Set before create_sky: the cloud's noise made empty and filled by prepare_sky once the bake
   // thread has made it (render/bakes.hpp), or at once by the first frame with cloud layers, so a
@@ -190,6 +198,9 @@ void prepare_sky(Sky& sky, const FrameView& view);
 // transmittance, multiscatter, view and moon tables prepare decided), "sky.aerial" (the aerial
 // volume) and "sky.shafts" (after the frame block is written: the shafts read its camera and
 // cloud).
+// The sky pass draws behind the lit cloud `lit` this frame (its transmittance in alpha):
+// render/clouds.hpp's `encode_clouds_before_sky` calls it. Nothing before create_sky_faces.
+void set_sky_behind(gpu::Device& device, Sky& sky, const wgpu::TextureView& lit);
 void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder);
 // What the sky's light buffer holds after the last tables' pass (frame.wgsl's SkyLight), read
@@ -205,6 +216,7 @@ SkyLightReading read_sky_light(gpu::Device& device, const Sky& sky);
 
 // The sky pass ("sky"): into the frame's HDR target over its depth (both loaded). Nothing while
 // the faces are not made (`faces_later` without create_sky_faces).
+// With `encode_clouds_before_sky` called first, the pixels a cloud lets nothing through cost nothing.
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                 const wgpu::BindGroup& frame);
