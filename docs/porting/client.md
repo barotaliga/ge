@@ -105,7 +105,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Sound muffled under water (`s_underwater`, off in Quake) | Quake II's client | `engine/audio/synth.hpp`'s muffle, `client/room_ear.hpp` |
 | Speakers swapped (`s_swapstereo`) | both games' later clients | `engine/audio/synth.hpp`'s `swap_stereo`, `client/room_ear.hpp` |
 | Two ears for headphones (`s_hrtf`, Quake II's `al_hrtf`): the far ear later, softer and duller | Quake II's later client | `engine/audio/synth.hpp`'s `binaural`, `client/room_ear.hpp` |
-| The folder the game writes in (`+set fs_homedir`) | Quake II's later client, any game's here | `client/take_in.hpp` |
+| The folder the game writes in (`fs_data`, `fs_data_game`) | Quake II's later client, any game's here | `client/data_folders.hpp` |
 | A hit's flash as a frame round the view's edge (`v_damagecshift_frac`; Quake 0, its flat flash) | Quake II's later client, every classic game's here | `engine/render/post.hpp`'s `set_post_edge_blend`, `app/look.hpp`'s `toned_tints`, `q2/server/q2_blend.hpp` |
 | The software look's tint over the whole screen, the bars and the console with the view (`vid_ref soft`) | Every software renderer's | `client/screen_2d.hpp`'s `tint_whole_screen`, laid last by `client/world_draw.cpp` |
 | The user info sent again the moment a setting in it changes (name, skin, hand, fov, msg) | Quake II's later client; Quake's colours, rate and password before | `q2/net/q2_remote.hpp`'s `q2_user_info_moved`, `net/remote.cpp`'s `user_info_step` |

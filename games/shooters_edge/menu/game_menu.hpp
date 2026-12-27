@@ -84,6 +84,7 @@
 #include "shooters_edge/menu/own_screen.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/menu/question_page.hpp"
 #include "shooters_edge/menu/save_pictures.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -173,6 +174,11 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // one game's build, GAME FOLDER), `note` under its rows saying what to pick. ESCAPE goes back to
   // the main menu, where the row opens the page again.
   void show_setup(Host& host, std::string note);
+  // A question of the window's (question_page.hpp), over whatever is up; its answer, once ("" none
+  // yet).
+  void ask(Host& host, Question question);
+  bool asking() const { return question_page_.asked(); }
+  std::string take_answer() { return question_page_.take_answer(); }
 
   // One frame: `escape` pressed while the menu is closed opens it (so does `togglemenu`); while it
   // is open the presses in `in` (Escape is its `back`) drive it. `dt` steps the animations.
@@ -407,6 +413,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   StreamPage stream_page_;
   ServerPage server_page_;
+  QuestionPage question_page_;
   uint32_t sheet_seen_ = 0;      // the sheet's revision the server pages were last filled from
   size_t server_maps_seen_ = 0;  // how many repository maps they were last filled with
   void fill_server(const Host& host);

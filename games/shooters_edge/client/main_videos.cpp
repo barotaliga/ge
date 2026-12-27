@@ -38,8 +38,10 @@ cl::VideoPlace place_now(const MainRun& r) {
   cl::VideoPlace place{.game = r.args.profile,
                        .basedir = r.args.basedir,
                        .folder = r.args.game,
-                       .home = r.data_root,
+                       .home = r.early.data.folders.root,
                        .videos = (fs::path(r.early.files.own) / "videos").string()};
+  for (const auto& [id, dir] : r.early.data.folders.games)  // a game's own folder (fs_data_game)
+    place.sets.emplace_back("fs_data_" + id, dir);
   // What a video is made with is kept in video.cfg and not in the player's config, so what was
   // typed here goes along.
   for (const std::string_view name : {"demo_video_size", "demo_video_fps", "demo_video_codec",

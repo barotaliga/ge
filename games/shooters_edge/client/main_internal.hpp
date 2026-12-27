@@ -74,6 +74,7 @@
 #include "shooters_edge/client/corners.hpp"
 #include "shooters_edge/client/crash_note.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/data_switch.hpp"
 #include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/client/demo_check.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
@@ -326,6 +327,7 @@ struct MainEarly {
   std::string demo_up;      // the demo being watched at its pace, as asked for; "" none
   bool demo_noted = false;  // where it is was written down as the menu opened over it
   shooters_edge::menu::DemosStart demo_start;  // where the demo DEMOS asked for begins
+  DataSwitch data;      // the data folders, and a change of them (data_switch.hpp)
   WindowStream stream;  // the window streamed live, once the player starts it (window_stream.hpp)
   DiscordPresence discord;               // what is played shown on Discord (discord_presence.hpp)
   std::optional<GameJoin> discord_join;  // a friend's game to join, once its game is open
@@ -508,7 +510,7 @@ struct MainRun {
   shooters_edge::client::BaseGame& base;
   std::string& base_seen;
   shooters_edge::client::TakeIn& copy_in;
-  const std::string& data_root;
+  std::vector<std::filesystem::path>& series;  // the series config's files (client/settings.hpp)
   std::string& folder_ask;
   const std::string& folder_store;  // picked folders' rights (client/install_ask.hpp)
   shooters_edge::client::ListenHearing& heard_here;
@@ -756,6 +758,14 @@ void stream_frame(MainRun& r);
 void stream_take(ge::gpu::Device& device, MainEarly& early, MainLate& late);
 void stream_present(ge::gpu::Device& device, MainEarly& early, MainLate& late);
 void pull_streamed(float* out, int frames, void* user);
+
+// The data folders (main_data.cpp): opened at the start with the series config's files and the game
+// chosen in them, returning an install to take in first ("" none); each frame, a change of them.
+std::string start_folders(DataSwitch& data, Args& args, const std::string& prefs,
+                          const std::vector<FoundInstall>& installs,
+                          std::vector<std::filesystem::path>& series, BaseGame& base);
+void data_frame(MainRun& r);
+std::string setup_note(MainRun& r);  // SELECT GAME's note with no game open: a folder not there
 
 // Discord (main_discord.cpp): its settings, and each frame what is played told and a friend joined.
 void wire_discord(MainEarly& early);

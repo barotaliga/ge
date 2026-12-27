@@ -209,6 +209,13 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       if (e.kind != ui::EventKind::changed) fill_server(host);
       continue;
     }
+    if (QuestionPage::owns(e.page)) {  // the window's question
+      if (question_page_.event(e)) {
+        hide();
+        return;
+      }
+      continue;
+    }
     if (StreamPage::owns(e.page) && host.console != nullptr) {  // OPTIONS > STREAMING
       stream_page_.event(e, main_, *host.console);
       if (e.kind == ui::EventKind::closed) refresh_main(host);

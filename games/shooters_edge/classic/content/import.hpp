@@ -179,6 +179,9 @@ struct ImportOptions {
   // refused naming it before anything is copied (a game whose files are known before the caller
   // can play it).
   std::function<bool(const classic::content::Profile&)> takes;
+  // The folder a game is copied into; empty: `<data_root>/<profile id>`. A game that cannot be
+  // taken in now answers "" with the player's words for why in `*why` (its folder's drive is out).
+  std::function<std::string(const classic::content::Profile&, std::string* why)> place;
 };
 
 // The game in the source at `from` copied into `<data_root>/<profile id>/`; false with what failed
@@ -192,7 +195,9 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
 // still there, those files alone are copied out of it, and the taken file says so: the next call
 // reads only that file. The files copied, relative to `game_dir`; none when there is nothing to do,
 // the source is gone (asked again next time) or was not a folder.
-std::vector<std::string> take_loose_files(const std::string& game_dir);
+// `game`: whose copy it is; null: the game the folder is named after (`<data>/<profile id>`).
+std::vector<std::string> take_loose_files(const std::string& game_dir,
+                                          const classic::content::Profile* game = nullptr);
 
 // The folders on this machine a game may be taken in from: the stores' libraries and the mounted
 // volumes (those that exist).
@@ -220,6 +225,9 @@ struct Offer {
 inline constexpr int kOfferFolders = 4000;
 inline constexpr int kOfferImages = 64;
 inline constexpr uint64_t kOfferImageBytes = uint64_t(1) << 20;
-std::vector<Offer> find_offers(const std::vector<std::string>& roots, const std::string& data_root);
+// `place`: where a game's copy is, when not `<data_root>/<id>` (`ImportOptions::place`).
+std::vector<Offer> find_offers(
+    const std::vector<std::string>& roots, const std::string& data_root,
+    const std::function<std::string(const classic::content::Profile&)>& place = {});
 
 }  // namespace ge::classic::content

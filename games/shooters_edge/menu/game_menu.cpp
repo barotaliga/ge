@@ -208,6 +208,7 @@ void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const
 }
 
 void GameMenu::show(Host& host, std::string_view page) {
+  question_page_.leave();  // another page asked for: the question goes unanswered
   // A mod's own menus: the first page, the one over a level and the quit box are theirs. Any other
   // was asked for by its name (`menu_servers`, a key bound to a page) and is ours.
   theirs_ = hosted_ != nullptr && !ours() &&
@@ -313,6 +314,7 @@ void GameMenu::hide() {
   own_screen_.reset();
   if (con_ != nullptr) server_page_.leave(*con_);
   stream_page_.leave();
+  question_page_.leave();
   if (open_) cue(ui::MenuCue::back);
   open_ = false;
   quit_up_ = false;
@@ -353,6 +355,12 @@ void GameMenu::show_setup(Host& host, std::string note) {
   show(host);
   show_games();
   games_.set_note(std::move(note));
+}
+
+void GameMenu::ask(Host& host, Question question) {
+  show(host, "options");  // one of our own pages, whatever menus the mod loaded has
+  main_.reset();
+  question_page_.ask(main_, std::move(question), game_table(*table_).lower_words);
 }
 
 void GameMenu::show_games() {
