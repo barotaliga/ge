@@ -127,12 +127,16 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
 
 `servers` is the in-game browser's list (`engine/net/server_list.hpp`) on a socket of the CLI's
 own, driven by the wall clock until every reply is in or `--wait` passes: the LAN broadcast, the
-masters (the player's `sb_masters`, the install's lists, `--master`) and the named servers
+masters (the player's `sb_masters`, the shared servers folder's, the install's lists, `--master`) and the named servers
 (`sb_servers`, `--server`). `players` and `server info` ask one server; `rcon` sends the game's
 remote console request (`--password`, else the player's `rcon_password`) and gathers the reply's
 packets. `route <address>` runs the same refresh, then asks every forwarder it found for its list
 and answers the lowest summed ping to the server (`engine/forward/routes.hpp`): straight, or the
 forwarders to go through, nearest first, with the chain the game's route setting takes.
+
+`masters` lists the files of that folder (docs/networking.md § Masters every program shares),
+`masters add <host:port>` keeps one for the game, its servers and the hub (`--type`, `--game`,
+`--name`; `--announce` lists the servers you run there) and `masters remove <name>` takes it out.
 
 The rendezvous's list is read beside them when the game lists there (`ServerQuery::listing`): the
 player's `sb_rendezvous`, or `--rendezvous=<host:port>` (`engine/net/directory.hpp`). A match it

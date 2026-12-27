@@ -28,6 +28,7 @@
 #include "browser/server_search.hpp"
 #include "net/directory.hpp"
 #include "net/http_fetch.hpp"
+#include "net/shared_servers.hpp"
 #include "ui/list_page.hpp"
 
 namespace ge::browser {
@@ -168,6 +169,11 @@ struct ServerBrowser::State {
   uint32_t marks_of(int index) const;
   void rank_round_pick();  // the rows again, the same server picked
   void read_saved();       // the saved searches, when their settings changed (browser_filters.cpp)
+  // The servers folder every program shares (browser_shared.cpp): the player's own lists moved into
+  // it and its files read; then a setting's words with the folder's after them.
+  void open_shared();
+  std::vector<std::string> with_shared(std::string_view words, net::SharedKind kind,
+                                       bool engines = false) const;
   // The hubs (browser_hubs.cpp).
   void name_hubs(const std::vector<std::string>& words);
   void step_hubs();
@@ -225,6 +231,7 @@ struct ServerBrowser::State {
   net::Directory dir;
   std::vector<HttpListing> web;
   std::vector<HubListing> hubs;
+  net::SharedServers shared;
   struct HubWord {  // what only a hub says of a server; its own answer does not wipe it
     std::vector<net::ServerRelay> relays;
     std::vector<net::StatusStream> streams;

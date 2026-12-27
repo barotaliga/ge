@@ -5,6 +5,7 @@
 // service), script.cpp (the console language's guide and live lists), toolkit.cpp (the toolkit's
 // groups, engine/toolkit, which ge runs too).
 // gamecli.cpp's table names them; nothing else calls them.
+// masters.cpp keeps the masters every program shares.
 //
 // ge:summary The engine's game CLI commands, declared for the table in gamecli.cpp
 // ge:keywords gamecli commands settings servers players rcon host join logs path account
@@ -53,6 +54,12 @@ int cmd_server_format(Ctx& ctx);
 int cmd_server_set(Ctx& ctx);
 
 int cmd_servers(Ctx& ctx);
+// masters.cpp: the shared servers folder (net/shared_servers.hpp), `--shared-servers` or the
+// player's own, and its files.
+std::string shared_folder(const Ctx& ctx);
+int cmd_masters(Ctx& ctx);
+int cmd_masters_add(Ctx& ctx);
+int cmd_masters_remove(Ctx& ctx);
 int cmd_server_info(Ctx& ctx);
 int cmd_players(Ctx& ctx);
 int cmd_rcon(Ctx& ctx);

@@ -184,16 +184,21 @@ master and a TV node can share one small machine. The labs run all of it on the 
 **`hub.cfg`** (`engine/hub/config.hpp`, M95) holds its settings, read when it starts in the
 console's language: every flag is a setting named `hub_` and the flag with `_` for `-`
 (`--browse-master` is `hub_browse_master`), and a flag on the command line wins over the file. The
-file is `--cfg=<file>`, else `hub.cfg` in the folder the hub starts in. Three settings say what it
+file is `--cfg=<file>`, else `hub.cfg` in the folder the hub starts in. These settings say what it
 shows:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `hub_games` | `""` (all) | The games whose servers and demos the pages show, of those a game's hub plays (`HubSpec::games`; Shooter's Edge: `q1 q2 q3`). A server's game is its record's (`HubSpec::game_of`), a demo's its header's `variant` word (`HubSpec::demo_game`) |
+| `hub_master`, `hub_browse_master` | `shared` | The engine's masters and the game's own, `host:port` words. `shared` is the servers folder every program of the game shares (docs/networking.md § Masters every program shares), so the hub asks the masters the player's browser asks; `hub_shared_servers` names another folder |
 | `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set |
 | `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
 | `hub_demo_relays` | `""` | Relays whose recordings the Demos page lists (§ Watching in a browser, ANOTHER RELAY'S RECORDINGS): `host:port` words, and `browsed` for every relay a browsed server names; read every `hub_demo_relays_every` seconds (300, at least 10). With no `hub_archive` the fetched ones are kept in `hub-archive` |
 | `hub_map_backends_<game>` | `""` | One a game the hub plays (`hub_map_backends` for a hub of one game): the game's web map sources, a text the engine hands the game unread (§ Watching in a browser, MAPS THE HUB LACKS) |
+
+WHICH FILE SET WHAT. `--cfg-trace` lists the settings files read, in order, and the servers
+folder's; `--cfg-trace=hub_http` every place that set one setting, to what, and which is in force
+(docs/console.md § Which config set it). Both say it and stop.
 
 THE GAME'S OWN SERVERS (`hub_browse_master`, `hub_browse_server`). Each word is resolved on its own:
 one that does not resolve is said on a line ("left out, the others are asked") and the rest are

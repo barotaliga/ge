@@ -147,7 +147,9 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   double tv_delay_s = 45;       // sv_tvdelay: what the TV's spectators see is this old, s
   std::string rcon_password;    // rcon_password: the remote console's (empty: none offered)
   std::string rendezvous;       // sv_rendezvous: the rendezvous to list with (M17r)
-  std::string masters;          // sv_master: the masters to beat to, space-separated
+  // sv_master: the masters to beat to, space-separated; `shared` those of the servers folder every
+  // program shares that ask to be announced to (net/shared_servers.hpp).
+  std::string masters = "shared";
   // A game on its own protocol answers a hub's status asks on its port even with no master to
   // beat to (a hub named it by hand: engine/hub/config.hpp's `hub_servers`). Set by a host whose
   // socket outlives the server (the dedicated process, a window that closes its server first).
@@ -316,7 +318,11 @@ struct ServerGame {
   const char* default_hostname = nullptr;
   // How long a silent client keeps its slot while nothing sets `sv_timeout`, s.
   double default_timeout_s = ServerConfig{}.timeout_s;
-  const char* base_dir = "base";    // the base game directory, whose server.cfg is read first
+  const char* base_dir = "base";  // the base game directory, whose server.cfg is read first
+  // The player's data folder, where the shared servers folder is (`shared` in sv_master). Null:
+  // none.
+  std::string (*data_folder)() = nullptr;
+  const char* shared_game = "";     // the game its files call this one ("": every game's are read)
   const GameRule* rules = nullptr;  // the game's own rules, `rule_count` of them
   int rule_count = 0;
   const SettingName* names = nullptr;  // the game's names for the core's settings, `name_count`
