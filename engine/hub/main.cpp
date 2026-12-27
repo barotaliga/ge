@@ -599,6 +599,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
                 o.demo_relays_every);
   }
   Relays relays;
+  MapsAhead ahead;
   if (browsing && o.relays > 0 && spec.relay_args && !spec.relay_program.empty()) {
     RelayConfig rc;
     rc.most = o.relays;
@@ -606,17 +607,16 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     rc.idle_us = static_cast<int64_t>(o.relay_idle_s * 1e6);
     rc.program = ge::server::program_path(ge::server::self_dir(argv[0]), spec.relay_program);
     relays_init(relays, rc, spec);
-    http.relays = true;
     std::printf("%s_hub: up to %d relays' broadcasts carried by %s on ports from %d\n",
                 spec.id.c_str(), o.relays, rc.program.c_str(), o.relay_port);
   }
-  // The paths the process answers itself: the relays' recordings, then the hub's own relays.
-  if (relay_demos_on || http.relays) {
-    http.own = [&](std::string_view target, int64_t at_us, Answer& out) {
-      return (relay_demos_on && relay_demo_answer(relay_demos, site_spec, target, at_us, out)) ||
-             (http.relays && relay_answer(relays, p, site_spec, target, at_us, out));
-    };
-  }
+  // The paths the process answers itself: the relays' recordings, then a server's Watch page before
+  // it has a broadcast (with no relays it says so: every card opens something).
+  http.relays = true;
+  http.own = [&](std::string_view target, int64_t at_us, Answer& out) {
+    return (relay_demos_on && relay_demo_answer(relay_demos, site_spec, target, at_us, out)) ||
+           relay_answer(relays, p, site_spec, target, at_us, out, http.stills);
+  };
   std::printf("%s_hub: reading %zu master(s) and %zu of the game's own, serving http://%s/\n",
               spec.id.c_str(), pc.masters.size(), bc.masters.size() + bc.servers.size(),
               page_at(gn::to_string(http_at)).c_str());
@@ -646,6 +646,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
       browse_update(browse, p, now, unix_s());
     }
     http.unix_s = unix_s();
+    if (http.stills) maps_ahead(ahead, spec, p, *http.stills, now);
     if (spec.map_step) spec.map_step(now);
     if (relay_demos_on) {
       relay_demos_learn(relay_demos, p);

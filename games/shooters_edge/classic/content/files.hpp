@@ -51,6 +51,7 @@
 #include "progs/localized.hpp"
 #include "shooter/map_pack_slot.hpp"
 #include "shooters_edge/classic/content/map_groups.hpp"
+#include "shooters_edge/classic/content/own_pictures.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/search.hpp"
@@ -97,6 +98,10 @@ struct SearchPath {
   std::shared_ptr<FileLinks> links = std::make_shared<FileLinks>();
   // The map pack open now; dropped when the path is opened again.
   std::shared_ptr<OpenMapPack> map_pack = std::make_shared<OpenMapPack>();
+  // The player's own pictures and texture packs in those folders (own_pictures.hpp), listed when
+  // first asked for; dropped when the path is opened again. Null: they are not looked for, only
+  // what is mounted is (the enhancer reads the game as its packs have it).
+  std::shared_ptr<OwnShelf> own_shelf = std::make_shared<OwnShelf>();
 };
 
 // The base folder `<basedir>/<the content profile's base folder>`, the bundled client's folder over

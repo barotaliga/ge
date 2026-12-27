@@ -5,6 +5,7 @@
 // ge:keywords world-draw read_world sky-box far-land light-probe
 // ge:skill render brush shooter
 #include "shooters_edge/classic/map_look.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/xray.hpp"
 
@@ -445,10 +446,19 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                                 look::look_of(picture) == look::Look::classic && !foreign,
                                 picture.q3fx.flame_pace, material_look, &map_game, &game);
   const bool by_materials = r->materials != nullptr;
-  const std::vector<ge::brush::MapPicture> pictures =
+  std::vector<ge::brush::MapPicture> pictures =
       by_materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
   source.pictures = by_materials ? &materials_pictures(*r->materials) : &pictures;
+  // The maps a player gives with his textures go with the enhanced textures' switch.
+  {
+    std::vector<ge::brush::MapPicture>& read =
+        by_materials ? materials_pictures(*r->materials) : pictures;
+    if (picture.ce.textures)
+      lay_own_maps(read);  // and those he left out, made from his pictures
+    else
+      for (ge::brush::MapPicture& p : read) p.maps = {};
+  }
   if (by_materials) source.picture_gamma = material_look.picture_gamma;
   if (!by_materials && make_things != nullptr)
     r->materials =

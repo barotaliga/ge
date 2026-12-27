@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <utility>
 
 #include "assets/iqm.hpp"
@@ -26,6 +27,8 @@
 #include "morph/read.hpp"
 #include "morph/skeletal.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/own_maps.hpp"
+#include "shooters_edge/classic/content/own_pictures.hpp"
 
 namespace ge::classic::content {
 
@@ -37,30 +40,11 @@ std::string folded(std::string_view s) {
   return out;
 }
 
-// The first picture file of `stems` the files hold, each tried as .png then .tga, read; one that
-// will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,
                                       const std::string& own) {
-  for (const std::string& stem : stems) {
-    for (const char* ext : {".png", ".tga"}) {
-      const std::string path = stem + ext;
-      std::vector<uint8_t> store;
-      const std::span<const uint8_t> bytes = find_file(files, path, store);
-      if (bytes.empty()) continue;
-      std::string why;
-      std::optional<assets::Image> img =
-          ext[1] == 'p' ? assets::decode_png(bytes) : assets::decode_tga(bytes, &why);
-      if (!img || img->width <= 0 || img->height <= 0) {
-        std::string line = "content: " + path + " did not read";
-        if (!why.empty()) line.append(" (").append(why).append(")");
-        line.append("; ").append(own).append(" is drawn");
-        core::output::status(line);
-        continue;
-      }
-      return img;
-    }
-  }
-  return std::nullopt;
+  std::optional<OwnPicture> got = own_picture(files, stems, own);
+  if (!got) return std::nullopt;
+  return std::move(got->image);
 }
 
 namespace {
@@ -108,21 +92,56 @@ std::optional<assets::Image> decode_picture(const std::string& at, std::span<con
   return img;
 }
 
+// The pictures of a map a player's own stood in for (`key_of` their names): where each was found.
+using OwnFound = std::map<std::string, std::string>;
+
+// A picture's name without its ending, as the player's listings hold it.
+std::string key_of(std::string_view name) {
+  const size_t dot = name.rfind('.');
+  const bool ends = dot != std::string_view::npos && name.find('/', dot) == std::string_view::npos;
+  return own_key(ends ? name.substr(0, dot) : name);
+}
+
+// Where a player's own of the full-colour picture `name` is looked for: a map's texture in the
+// textures' places, any other picture under its own name.
+std::vector<std::string> places_over(const SearchPath& files, std::string_view name,
+                                     std::string_view map) {
+  const std::string key = key_of(name);
+  if (key.starts_with("textures/")) return own_places(files, map, key);
+  return {key};
+}
+
+// The player's own picture over the game's full-colour picture `name`, if there is one.
+std::optional<OwnPicture> own_over(const SearchPath& files, std::string_view name,
+                                   std::string_view map) {
+  if (files.pure || !files.own_shelf) return std::nullopt;
+  return own_picture(files, places_over(files, name, map), "the game's own",
+                     theirs_of(files, name));
+}
+
 bool has_texels(const std::optional<assets::Image>& img) {
   return img && img->width > 0 && img->height > 0;
 }
 
 // Pictures by name as `open_picture` reads them, the files found on this thread (the folder
-// listings are its own) and decoded side by side: a 46 map's hundreds of textures.
+// listings are its own) and decoded side by side: a 46 map's hundreds of textures. The player's own
+// for the map stand in, their names in `own`.
 std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
-                                                        std::span<const std::string> names) {
+                                                        std::span<const std::string> names,
+                                                        std::string_view map, OwnFound& own) {
   struct Found {
     std::string at;
     std::vector<uint8_t> store;
     std::span<const uint8_t> bytes;
   };
   std::vector<Found> found(names.size());
+  std::vector<std::optional<assets::Image>> out(names.size());
   for (size_t i = 0; i < names.size(); ++i) {
+    if (std::optional<OwnPicture> mine = own_over(files, names[i], map)) {
+      own.emplace(key_of(names[i]), mine->stem);
+      out[i] = std::move(mine->image);
+      continue;
+    }
     for (std::string& at : picture_tries(names[i])) {
       found[i].bytes = find_file(files, at, found[i].store);
       if (found[i].bytes.empty()) continue;
@@ -130,7 +149,6 @@ std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
       break;
     }
   }
-  std::vector<std::optional<assets::Image>> out(names.size());
   std::vector<uint8_t> refused(names.size(), 0);
   const assets::TgaRows rows = tga_rows(files);
   core::parallel_bands(names.size(), [&](size_t begin, size_t end) {
@@ -153,8 +171,15 @@ std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
 }  // namespace
 
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
-                                          std::string* found, std::string* why) {
+                                          std::string* found, std::string* why, bool* own,
+                                          std::string_view map) {
   if (why != nullptr) why->clear();
+  std::optional<OwnPicture> mine = own_over(files, name, map);
+  if (own != nullptr) *own = mine.has_value();
+  if (mine) {
+    if (found != nullptr) *found = mine->stem;
+    return std::move(mine->image);
+  }
   std::string said;
   for (const std::string& at : picture_tries(name)) {
     std::vector<uint8_t> store;
@@ -183,19 +208,34 @@ bool of_third_family(const SearchPath& files, std::string_view name) {
   return folder == q3->base_dir || content::find_pack(*q3, folder) != nullptr;
 }
 
-// A PNG or TGA in the files standing in for the texture `p.name` of map `map`, read into `p`.
+// The player's own picture for the texture `p.name` of map `map` (own_pictures.hpp), and the maps
+// he gives with it or with the map's own, into `p`.
 void replace_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p) {
-  std::string name = p.name;
-  std::replace(name.begin(), name.end(), '*', '#');
-  const std::string group = files.groups ? group_of(files.groups->maps, map) : "";
-  std::vector<std::string> places = {"textures/" + std::string(map) + "/" + name};
-  if (!group.empty()) places.push_back("textures/" + group + "/" + name);  // map_groups.hpp
-  places.push_back("textures/" + name);
-  std::optional<assets::Image> img = stand_in(files, places, "the map's own " + p.name);
-  if (!img) return;
-  p.rgba = std::move(img->rgba);
-  p.rgba_width = static_cast<uint32_t>(img->width);
-  p.rgba_height = static_cast<uint32_t>(img->height);
+  std::vector<std::string> places = own_places(files, map, p.name);
+  if (std::optional<OwnPicture> mine = own_picture(files, places, "the map's own " + p.name)) {
+    p.rgba_width = static_cast<uint32_t>(mine->image.width);
+    p.rgba_height = static_cast<uint32_t>(mine->image.height);
+    p.rgba = std::move(mine->image.rgba);
+    p.own = true;
+    places.insert(places.begin(), std::move(mine->stem));
+  }
+  p.maps = own_maps(files, places);
+}
+
+// The same for the pictures of a 46 map's materials, read already with the player's own in
+// (`own`): which of them are, and the maps he gives.
+void dress_materials(const SearchPath& files, std::string_view map, const OwnFound& own,
+                     std::vector<brush::MapPicture>& pictures) {
+  for (brush::MapPicture& p : pictures) {
+    if (p.base.empty() || p.rgba.empty()) continue;
+    std::vector<std::string> places = places_over(files, p.base, map);
+    if (const auto mine = own.find(key_of(p.base)); mine != own.end()) {
+      p.own = true;
+      p.file.clear();  // the enhanced copies are of the game's own picture
+      places.insert(places.begin(), mine->second);
+    }
+    p.maps = own_maps(files, places, theirs_of(files, p.base));
+  }
 }
 
 // A mod's skeletal model (`.iqm`): read, posed through its clips into frames (a clip a frame
@@ -241,6 +281,16 @@ bool open_skeletal(const SearchPath& files, const std::string& name, std::span<c
   out.skins.clear();
   if (width > 0 && height > 0) out.skins.push_back(std::move(atlas));
   return true;
+}
+
+// The player's picture at `places` as `out`'s next skin (an empty one: the model's own), and the
+// maps he gives with it.
+void own_skin(const SearchPath& files, std::vector<std::string> places, const std::string& theirs,
+              std::string_view over, OpenedModel& out) {
+  std::optional<OwnPicture> mine = own_picture(files, places, theirs, over);
+  if (mine) places.insert(places.begin(), mine->stem);
+  out.skins.push_back(mine ? std::move(mine->image) : assets::Image{});
+  out.maps.push_back(own_maps(files, places, over));
 }
 
 // A picture the second model family names (a skin, a sprite's frame) read as palette indices; an
@@ -298,13 +348,14 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
   if (kind == ".mdl") {
     if (!morph::read_model(bytes, name, &out.morph, &error)) return false;
     out.form = ModelForm::morph;
-    // A picture beside the model stands in for each of its skins: "<model>_<skin>".
-    out.skins.resize(out.morph.skins.size());
-    for (size_t s = 0; s < out.skins.size(); s++) {
-      const std::string stem[] = {name + "_" + std::to_string(s)};
-      std::optional<assets::Image> img =
-          stand_in(files, stem, "the model's own skin " + std::to_string(s));
-      if (img) out.skins[s] = std::move(*img);
+    // The player's picture stands in for each of its skins: "<model>_<skin>" beside the model, or
+    // the model's plain name and the skin under textures/.
+    const std::string plain = fs::path(name).stem().string();
+    for (size_t s = 0; s < out.morph.skins.size(); s++) {
+      const std::string nth = "_" + std::to_string(s);
+      std::vector<std::string> places = {name, "textures/models/" + plain, "textures/" + plain};
+      for (std::string& place : places) place += nth;
+      own_skin(files, std::move(places), "the model's own skin " + std::to_string(s), "", out);
     }
     return true;
   }
@@ -317,6 +368,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
       if (!named_picture(files, path, name, img)) continue;
       out.morph.skins.push_back(
           {img.width, img.height, std::move(img.indices), 0.0f, int(out.morph.skins.size())});
+      own_skin(files, {key_of(path)}, "the game's own " + path, "", out);
     }
     return true;
   }
@@ -330,7 +382,9 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     for (const std::string& path : out.morph.skin_paths) {
       std::string why;
       std::optional<assets::Image> img;
-      if (!path.empty()) img = open_picture(files, path, nullptr, &why);
+      bool mine = false;
+      if (!path.empty()) img = open_picture(files, path, nullptr, &why, &mine);
+      if (mine) out.own_colours = false;
       if (!img && !path.empty()) {
         std::string said = "content: ";
         said.append(name).append("'s picture ").append(path);
@@ -346,6 +400,9 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
       if (img && own)
         for (size_t i = 3; i < img->rgba.size(); i += 4) img->rgba[i] = 255;
       out.skins.push_back(img ? std::move(*img) : assets::Image{});
+      out.maps.push_back(path.empty()
+                             ? brush::SurfaceMaps{}
+                             : own_maps(files, std::vector{key_of(path)}, theirs_of(files, path)));
     }
     return true;
   }
@@ -446,6 +503,8 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
   // texture files, found by the textures' names in whichever game's files are open, so a map of
   // one game's family draws in another's folder. A picture file of the same name stands in.
   std::vector<brush::MapPicture> out;
+  const HoldFolderListings listed;
+  if (files.own_shelf) refresh_own(files);  // the player's folders as they are now
   if (brush::carries_pictures(map_file)) {
     out = brush::read_map_pictures(map_file);
   } else {
@@ -456,16 +515,24 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
       // A 46 map's textures are materials: each read as the one picture a face shows, with how
       // the face is drawn (brush/material_face.hpp).
       const MaterialSet set = open_materials(files, reads, {}, guests);
-      return brush::material_pictures(
+      OwnFound own;
+      out = brush::material_pictures(
           m, set.book,
-          [&files](std::string_view name, assets::Image* to) {
-            std::optional<assets::Image> img = open_picture(files, name);
+          [&](std::string_view name, assets::Image* to) {
+            bool mine = false;
+            std::string at;
+            std::optional<assets::Image> img = open_picture(files, name, &at, nullptr, &mine, map);
             if (!img) return false;
+            if (mine) own.emplace(key_of(name), at);
             *to = std::move(*img);
             return true;
           },
           light_played,
-          [&files](std::span<const std::string> names) { return open_pictures(files, names); });
+          [&](std::span<const std::string> names) {
+            return open_pictures(files, names, map, own);
+          });
+      if (files.own_shelf) dress_materials(files, map, own, out);
+      return out;
     }
     // Every file's bytes first (a loose file's copied into `store`, which then never grows
     // again), then the views into them.

@@ -13,6 +13,9 @@
 #include <utility>
 
 #include "hub/pages.hpp"
+#include "hub/poller.hpp"
+#include "hub/skin.hpp"
+#include "hub/stills.hpp"
 
 namespace ge::hub {
 
@@ -204,9 +207,13 @@ MapGate map_gate(const HubSpec& spec, std::string_view game,
       g.state = MapWant::fetching;
       g.map = map;
       g.refresh_s = 1;
-      g.html = "<p class=\"sum\">Fetching the map <b>" + html_escape(map) + "</b>" +
-               (w.source.empty() ? std::string() : " from " + html_escape(w.source)) + ": " +
-               kb(w.bytes) + " kB so far. This page opens by itself once it is in.</p>";
+      g.bytes = w.bytes;
+      g.total = w.total;
+      g.html = "Fetching the map" +
+               (w.source.empty() ? std::string() : " from " + html_escape(w.source)) +
+               (w.bytes <= 0   ? "..."
+                : w.total <= 0 ? ": " + kb(w.bytes) + " kB"
+                               : ": " + kb(w.bytes) + " of " + kb(w.total) + " kB");
       return g;
     }
     if (w.state == MapWant::ready) continue;
@@ -228,6 +235,25 @@ MapGate map_gate(const HubSpec& spec, std::string_view game,
     return g;
   }
   return lacking;
+}
+
+void maps_ahead(MapsAhead& a, const HubSpec& spec, const Poller& p, const Stills& stills,
+                int64_t now_us) {
+  constexpr int64_t kEveryUs = 2'000'000;
+  if (!spec.map_wanted || now_us < a.next_us) return;
+  a.next_us = now_us + kEveryUs;
+  if (!a.map.empty() && ask(spec, a.game, a.map).state == MapWant::fetching) return;
+  a.map.clear();
+  for (const HubNode& n : p.nodes) {
+    if (!n.have || n.kind != net::NodeKind::game || n.status.players.empty()) continue;
+    const std::string game = skin_game(spec, &stills, n.status);
+    if (!still_name_ok(n.status.map) || stills.holds(game, n.status.map)) continue;
+    if (!a.asked.insert(game + "/" + n.status.map).second) continue;
+    if (ask(spec, game, n.status.map).state != MapWant::fetching) continue;
+    a.game = game;
+    a.map = n.status.map;
+    return;
+  }
 }
 
 }  // namespace ge::hub

@@ -97,6 +97,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/team_chat.hpp"
@@ -149,6 +150,7 @@ void run(gl::Lab& lab) {
   const auto size = lab.arg_nums("size");
   const uint32_t w = size.size() > 0 ? static_cast<uint32_t>(size[0]) : 960;
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 540;
+  cl::own_maps_at_once(true);  // a player's textures drawn whole in the first picture
   if (!lab.arg("game").empty()) {
     run_game(lab, w, h);
     return;

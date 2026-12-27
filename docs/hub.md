@@ -17,7 +17,7 @@ generic: one hub program for every game on the engine, the game supplying only i
 
 | Page | What it shows | Refreshed |
 | --- | --- | --- |
-| Servers | A card per server with anyone on it: the map's picture, the mode, the phase and time left, the scoreboard (players or teams), spectators and broadcast viewers, the address, the country, and buttons: Join, Spectate, Play here, Watch; the empty servers under them with the same ways in | Every 5 s while the page is open |
+| Servers | A card per server with anyone on it: the map's picture, the mode, the phase and time left, the scoreboard (players or teams), spectators and broadcast viewers, the address, the country, and buttons: Join, Spectate, Play here; pressing the card anywhere else opens its Watch page; the empty servers under them with the same ways in | Every 5 s while the page is open |
 | Watch | One live match: the game's own picture in the page (the web viewer), its scoreboard, the other live matches beside it sorted by interest | The broadcast's own pace |
 | Players | Every person on every server: name, playing or watching, where, and the links | Every 5 s |
 | Demos | The archive: filters by mode, map, player, team, tag, server and age; 15 a page; scores hidden until asked; Play, Download, Share | On demand |
@@ -299,6 +299,21 @@ into `build/<preset>/hub-content/` by game id and passes that as `--content`. A 
 fetched for its viewer gets its still too: the game is told the folder (`HubStills::also_read`),
 and a map the content lacks is looked for again a minute later.
 
+### The loading screen
+
+What stands in the picture's place until the game draws is one screen for every wait
+(`engine/hub/waiting.hpp`): the map's still, or its banner while there is none, the map's name and the
+scores in the game's own letters, one line of what is going on, and a bar that shows its share where
+the size is known and runs where it is not. It carries a visit from the card to the first frame: a TV
+node that starts (`/relay/<server>`), a map being fetched, then the viewer's download and the map's
+load over the canvas. A waiting page asks for itself again and replaces its line and bar in place
+(its refresh is inside `<noscript>`), so nothing blinks between the steps. The viewer clears its line
+when it first draws and the screen goes; what the line says after that is a strip along the
+picture's foot. A match that cannot be shown keeps the same screen with the reason on it.
+
+So that a card has its map's picture, the hub fetches the map of a live match that its content lacks,
+one at a time (`maps_ahead`, from the same sources as MAPS THE HUB LACKS).
+
 ### The scores on a card
 
 A card that wears a look shows the scores over the map's picture, as the game's own scoreboard
@@ -336,14 +351,18 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 ANOTHER RELAY'S BROADCAST (M102, `engine/hub/relays.hpp`). A server the hub reads by the game's
 own status query (`--browse-master`) may name relays that carry its match on the game's own stream
 protocol (QuakeWorld's: the status answer's stream lines), which no page reads. The browse keeps
-them on the server's node (`ServerInfo::relays`: the stream's id, its title, the relay's address,
-its viewers), and when the hub may start relays (`hub_relays`, 4 by default, 0 none) the server's
-card offers Watch at `/relay/<server>`. That page starts the hub's own TV node on the relay
+them on the server's node (`ServerInfo::relays`: the stream's id, its title, the relay's address, or
+its name where the answer names it by one, `net::relay_place`; its viewers). The card of any server
+with no broadcast of the engine's own opens `/relay/<server>`. When the hub may start relays
+(`hub_relays`, 4 by default, 0 none) that page starts the hub's own TV node on the relay
 (`HubSpec::relay_program`, Shooter's Edge's `setv`, with the game's `HubSpec::relay_args`) on two
 ports of its own from `hub_relay_port` (27970: the node's, then its browser stream's), pins it on
-the poller so it is asked for its record with no master between, and refreshes until the node's
-record (its `source`: the server's address) lays the broadcast on the server's card, then sends
-the reader on to the Watch page, which plays it like any other. The node is kept while anyone
+the poller so it is asked for its record with no master between, and waits on the loading screen
+until the node's record (its `source`: the server's address) lays the broadcast on the server's
+card, then sends the reader on to the Watch page, which plays it like any other. A server that names
+no relay is watched by the node itself (`RelayAsk::direct`) where the game can
+(`HubSpec::watch_server`); where nothing can carry the match the page says why, with the ways into
+the game. A full pool gives up the node nobody has watched for longest (20 s or more). The node is kept while anyone
 watches through it and stopped after `hub_relay_idle` seconds (120) with no viewer and no ask; one
 that ends, or does not answer within 30 s, is stopped and its reason stays on the server's page
 with a Try again, which is the only ask that starts it again. The nodes end with the hub, also when it
@@ -389,7 +408,8 @@ A record need not say which game it is of (a classic server's own status answer 
 its map is asked of every game the hub plays, in `HubSpec::games`' order.
 
 IN THE GAME'S WINDOW. The Watch page's "Open in the game" hands the player's client a
-`<game>://tv/<node>/<stream>` link; Shooter's Edge's game CLI turns it into `se -tv <host:port>`,
+`<game>://tv/<node>/<stream>` link (as Join and Spectate do theirs, with `?game=<id>` when the hub
+knows which of the program's games the server plays, so the window opens that one); Shooter's Edge's game CLI turns it into `se -tv <host:port>`,
 and the window joins the TV node over UDP as a native spectator (`engine/tv/net_link.hpp`'s TV
 client) and plays the broadcast as the viewer does, from the same code (Shooter's Edge's
 `client/tv_live.hpp`: the stream unpacked onto a growing demo, opened two blocks in, the last frame

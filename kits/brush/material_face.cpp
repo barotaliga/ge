@@ -835,13 +835,12 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
   out.rgba_width = uint32_t(img.width);
   out.rgba_height = uint32_t(img.height);
   out.rgba = std::move(img.rgba);
-  if (face.layers.empty() && face.glow.empty()) {
-    const size_t dot = face.picture.find_last_of('.');
-    const size_t slash = face.picture.find_last_of('/');
-    out.file = dot != std::string::npos && (slash == std::string::npos || dot > slash)
-                   ? face.picture.substr(0, dot)
-                   : face.picture;
-  }
+  const size_t dot = face.picture.find_last_of('.');
+  const size_t slash = face.picture.find_last_of('/');
+  out.base = dot != std::string::npos && (slash == std::string::npos || dot > slash)
+                 ? face.picture.substr(0, dot)
+                 : face.picture;
+  if (face.layers.empty() && face.glow.empty()) out.file = out.base;
   return out;
 }
 

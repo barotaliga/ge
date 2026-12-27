@@ -108,7 +108,7 @@ MaterialsReadPtr read_things_materials(const SearchPath& files, std::string_view
 ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on,
                                               bool coloured = true);
 // The map's textures, one picture each in the map's order, for the scene's own read.
-const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
+std::vector<ge::brush::MapPicture>& materials_pictures(MaterialsRead& r);
 bool materials_read_classic(const MaterialsRead& r);  // read for the classic picture
 bool materials_read_map(const MaterialsRead& r);      // the map's own (not read_things_materials')
 // The materials read (their book), for what the map reader asks of a texture by name.

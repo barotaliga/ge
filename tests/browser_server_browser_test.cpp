@@ -18,6 +18,7 @@
 
 #include "browser/browser_state.hpp"
 #include "check.hpp"
+#include "console/words.hpp"
 #include "net/sim_network.hpp"
 
 using namespace ge;
@@ -130,6 +131,12 @@ struct Seated {
   const std::string& last_line() { return con.output().back(); }
   void tap(bool BrowserInput::*key) { page.input(pressed(key)); }
 };
+
+TEST(every_setting_the_page_adds_has_words_the_console_reads) {
+  Seated d;
+  for (const console::Cvar* v : d.con.cvars().sorted())
+    CHECK_MSG(console::words_fault(*v).empty(), v->name + ": " + console::words_fault(*v));
+}
 
 TEST(attaching_registers_the_sort_setting_at_busy_first) {
   Seated s;

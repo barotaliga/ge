@@ -330,6 +330,42 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the copyright line the file's data carries (the levels each numbered light style of a map runs through); the five-word phrases in common are that line alone; held by tests/rtcw_game_lights_test.cpp"
+    },
+    {
+      "file": "games/shooters_edge/labs/team_counts.cpp",
+      "name": "report_counts",
+      "level": "fail",
+      "why": "struct: a lab's list of metrics, one call after another adding two teams' counts of a bots' match; the source it is set beside has no such report. Repeated calls of one shape, an idiom"
+    },
+    {
+      "file": "games/shooters_edge/q2/defs/q2_monster_pain_rules.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the greatest 16-bit number and small odds in a table of our own structs; numbers met by chance in a long file of constants on the other side"
+    },
+    {
+      "file": "games/shooters_edge/client/demo_playback.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the keyboard's key numbers as the USB HID usage table gives them (74, 75, 77 to 82). A public standard's numbers"
+    },
+    {
+      "file": "games/shooters_edge/q1/net/qw_admin.cpp",
+      "name": "picture_ext",
+      "level": "warn",
+      "why": "struct: a picture's kind told by its first bytes as the PNG and JPEG formats fix them. A format's data in the only shape such a test has"
+    },
+    {
+      "file": "kits/brush/app/material_over.cpp",
+      "name": "frame_clip_rows",
+      "level": "warn",
+      "why": "struct: four assignments a row that take a matrix apart by its columns, in our own axes and unit. An idiom"
+    },
+    {
+      "file": "kits/brush/app/bsp_views.cpp",
+      "name": "up_matrices",
+      "level": "warn",
+      "why": "struct: a projection and its inverse set entry by entry over zeroed matrices, for a camera looking up with a reversed endless depth. The formula of a projection matrix"
     }
   ]
 }

@@ -211,9 +211,13 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
         out.missing_maps.push_back(map);
       continue;
     }
-    if (spec.file_needs) {
+    if (spec.file_needs || spec.file_needs_in) {
       more.clear();
-      spec.file_needs(n, bytes, more);
+      if (spec.file_needs_in) {
+        spec.file_needs_in(n, bytes, sp, more);
+      } else {
+        spec.file_needs(n, bytes, more);
+      }
       for (std::string& m : more) {
         m = lower(m);
         if (!m.empty() && m.back() != '/' && want.insert(m).second) todo.push_back(m);
