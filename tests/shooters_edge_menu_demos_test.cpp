@@ -140,10 +140,11 @@ TEST(demos_tell_how_each_ended_and_the_newest_is_first) {
   CHECK(w.menu.in_demos());
   CHECK_MSG(w.rows() == "new.dem bad.dem final.dem semi.dem ", w.rows());
   const sm::DemoLine duel = w.page().line(0), bad = w.page().line(1), match = w.page().line(2);
-  CHECK(duel.map == "halls" && duel.mode == "1on1" && duel.ended == "ada 21 - 9 eli");
+  CHECK(duel.map == "halls" && duel.mode == "1on1" && duel.who == "ada vs eli" &&
+        duel.score == "21-9");
   CHECK(duel.day.size() == 10);
   CHECK(bad.refused && bad.named && bad.ended == "bad.dem");
-  CHECK_MSG(match.ended == "red 42 - 34 blue", match.ended);
+  CHECK_MSG(match.ended == "red vs blue 42-34", match.ended);
   w.letter('o');  // the oldest first
   CHECK_MSG(w.rows() == "semi.dem final.dem bad.dem new.dem ", w.rows());
 }
@@ -243,6 +244,32 @@ TEST(demos_ask_for_a_video_of_the_one_selected_and_show_it) {
   CHECK(w.menu.take_video().empty() && w.page().note() == "It is no recording.");
 }
 
+TEST(demos_columns_are_moved_hidden_and_remembered) {
+  World w;
+  const auto kept = [&] { return w.con.cvars().find("menu_demo_columns")->value; };
+  w.open();
+  w.letter('c');
+  CHECK(w.page().in_columns() && w.menu.in_demos());
+  w.key(&MenuInput::down, 3);  // the score
+  w.key(&MenuInput::left, 2);
+  CHECK_MSG(kept() == "date score who map mode", kept());
+  w.key(&MenuInput::accept);  // hidden, and shown again where it was
+  CHECK_MSG(kept() == "date who map mode", kept());
+  w.key(&MenuInput::accept);
+  CHECK_MSG(kept() == "date score who map mode", kept());
+  w.key(&MenuInput::back);  // the columns alone go
+  CHECK(!w.page().in_columns() && w.menu.in_demos());
+  w.con.execute("menu_demo_columns \"map nonsense who\"");
+  const auto& rows = w.page().columns();
+  CHECK(rows.size() == 5 && rows[0].column == sm::DemosColumn::map && rows[0].shown);
+  CHECK(rows[1].column == sm::DemosColumn::who && !rows[2].shown && !rows[4].shown);
+  w.con.execute("menu_demo_columns who");
+  w.letter('c');
+  w.key(&MenuInput::up, 5);
+  w.key(&MenuInput::accept);  // the last one stays
+  CHECK(kept() == "who" && !w.page().note().empty());
+}
+
 TEST(demos_refuse_what_the_check_refuses) {
   World w;
   w.open();
@@ -323,6 +350,9 @@ TEST(demos_are_drawn_at_every_shape_in_both_looks) {
     }
     w.open();
     draw("list");
+    w.letter('c');
+    draw("columns");
+    w.letter('c');
     w.letter(' ');
     draw("board");
     w.letter(' ');

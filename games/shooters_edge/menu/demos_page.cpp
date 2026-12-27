@@ -68,6 +68,7 @@ void DemosPage::add_cvars(ge::console::Console& con) {
                  "3: smallest first; -3: largest first; 4: by map; 5: shortest first; -5: longest "
                  "first; 0: by name"},
       &order_);
+  add_columns_cvar(con);
 }
 
 void DemosPage::set_packed(std::vector<gr::RecordingFacts> demos) {
@@ -116,7 +117,7 @@ void DemosPage::open() {
   opened_ = true;
   read_folders();
   place_ = 0;
-  in_folders_ = board_ = false;
+  in_folders_ = in_columns_ = board_ = false;
   note_.clear();
   facts_.clear();
   if (library_ != nullptr) library_->refresh();
@@ -319,6 +320,10 @@ DemosAction DemosPage::press(DemosPress p) {
       return show_board();
     case DemosPress::video:
       return video();
+    case DemosPress::columns:
+      in_columns_ = true;
+      note_.clear();
+      return DemosAction::into;
   }
   return DemosAction::none;
 }
@@ -394,6 +399,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
       gather();
       return DemosAction::none;
     }
+    if (in.letter == 'c') return press(DemosPress::columns);
     if (in.letter == 'v') return video();
     if (in.letter == 'e' && video_saved()) {
       chosen_ = video_file_;
@@ -447,6 +453,7 @@ DemosAction DemosPage::input(const ui::MenuInput& in) {
     return in.accept ? play() : DemosAction::none;
   }
   board_ = false;
+  if (in_columns_) return input_columns(in);
   if (in.click)
     for (const DemosButton& b : buttons_)
       if (b.box.contains(in.pointer_x, in.pointer_y)) return press(b.press);
