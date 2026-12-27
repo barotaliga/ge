@@ -19,6 +19,7 @@ using ui::PageColumn;
 using ui::PageRow;
 using ui::Rect;
 
+constexpr int kGoesFirst = 100;
 constexpr float kFew = 60;  // figures across: below it the foot tells fewer keys
 
 std::string head_of(RecordingColumn c) {
@@ -37,9 +38,12 @@ std::string head_of(RecordingColumn c) {
   return {};
 }
 
-// `goes`: from the right, so what the player put first stays longest.
+// `goes`: the mode first and the map last; between them from the right, so what the player put
+// first stays longest.
 PageColumn column_of(RecordingColumn c, int goes) {
   const bool who = c == RecordingColumn::who;
+  if (c == RecordingColumn::mode) goes = kGoesFirst;
+  if (c == RecordingColumn::map) goes = -1;
   PageColumn out{.id = std::string(column_name(c)), .head = head_of(c), .goes = goes, .rests = who};
   out.right = c == RecordingColumn::score;
   if (who) out.pair = " vs ";
