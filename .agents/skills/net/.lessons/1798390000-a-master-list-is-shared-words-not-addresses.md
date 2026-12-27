@@ -2,7 +2,7 @@
 title: Give a program's masters setting the word `shared`, and resolve the folder's leniently
 date: 2026-12-27
 scope: engine/net/shared_servers.cpp, engine/hub/main.cpp, engine/server/server.cpp
-concepts: [masters, shared-servers, sv_master, default, offline, announce]
+concepts: [masters, shared-servers, masters-setting, default, offline, announce]
 ---
 
 A setting left at `shared` is not empty, so code that asks "is there a master?" by the setting's
