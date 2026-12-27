@@ -244,6 +244,82 @@ TEST(demos_ask_for_a_video_of_the_one_selected_and_show_it) {
   CHECK(w.menu.take_video().empty() && w.page().note() == "It is no recording.");
 }
 
+TEST(demos_are_watched_from_a_highlight_or_through_a_players_eyes) {
+  World w;
+  w.open();
+  w.letter('h');  // nobody reads the recordings: nothing opens
+  CHECK(!w.page().in_panel());
+  sm::DemosStory story;
+  w.page().set_stories(
+      [&story](const std::string&, bool) -> const sm::DemosStory& { return story; });
+  w.letter('h');
+  CHECK(w.page().in_panel() && w.page().panel_rows().empty() && !w.page().panel_note().empty());
+  w.key(&MenuInput::accept);  // still being read
+  CHECK(w.menu.take_demo().empty());
+  story.state = sm::DemosStory::State::ready;
+  story.moments = {{65, 58, 0, 1, "ada", "takes the lead"}, {132, 122, 4, 1, "eli", "quad"}};
+  story.players = {{0, "ada", "red", 21}, {4, "eli", "blue", 9}};
+  CHECK(w.page().panel_rows().size() == 2 && w.page().panel_rows()[0].at == "1:05");
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::accept);
+  CHECK(w.menu.take_demo().ends_with("new.dem"));
+  sm::DemosStart from = w.menu.take_demo_start();
+  CHECK(from.at_s == 122 && from.slot == 4);
+
+  w.open();
+  w.letter('h');
+  w.key(&MenuInput::right);  // ada's alone
+  CHECK(w.page().panel_rows().size() == 1 && w.page().panel_title() == "highlights of ada");
+  w.letter('p');
+  CHECK(w.page().panel_rows().size() == 2 && w.page().panel_rows()[1].words == "eli");
+  w.key(&MenuInput::back);
+  CHECK(!w.page().in_panel() && w.menu.in_demos());
+  w.letter('p');
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::accept);
+  CHECK(!w.menu.take_demo().empty());
+  from = w.menu.take_demo_start();
+  CHECK(from.at_s == 0 && from.slot == 4);
+}
+
+TEST(demos_keep_favourites_tags_and_where_one_was_stopped) {
+  World w;
+  gr::RecordingMarks marks;
+  w.page().set_marks(&marks);
+  w.open();
+  w.letter('l');
+  CHECK(marks.find(*w.page().row(0))->favourite && w.page().line(0).who == "* ada vs eli");
+  w.letter('t');
+  CHECK(w.page().wants_text() && w.page().typed_label() == "tags and note");
+  w.type("#Final a close one #duel");
+  w.key(&MenuInput::accept);
+  const gr::RecordingMark* m = marks.find(*w.page().row(0));
+  CHECK(!w.page().wants_text() && m->tags.size() == 2 && m->note == "a close one");
+  w.letter('t');  // as it stands, and left as it was
+  CHECK_MSG(w.page().typed() == "#Final #duel a close one", w.page().typed());
+  w.type("x");
+  w.key(&MenuInput::back);
+  CHECK(marks.find(*w.page().row(0))->note == "a close one" && w.menu.in_demos());
+
+  w.letter('f');
+  w.type("tag:final is:favourite");
+  CHECK_MSG(w.rows() == "new.dem ", w.rows());
+  w.key(&MenuInput::back);
+  w.key(&MenuInput::down, 2);
+
+  w.key(&MenuInput::accept);  // new: from its start
+  CHECK(!w.menu.take_demo().empty() && w.menu.take_demo_start().at_s == 0);
+  w.open();
+  marks.change(*w.page().row(0), [](gr::RecordingMark& r) { r.watched_ms = 90000; });
+  CHECK(w.page().keys(false).front() == "enter goes on");
+  CHECK_MSG(w.page().about().find("stopped at 1:30") != std::string::npos, w.page().about());
+  w.key(&MenuInput::accept);
+  CHECK(!w.menu.take_demo().empty() && w.menu.take_demo_start().at_s == 87);
+  w.open();
+  w.letter('b');
+  CHECK(!w.menu.take_demo().empty() && w.menu.take_demo_start().at_s == 0);
+}
+
 TEST(demos_columns_are_moved_hidden_and_remembered) {
   World w;
   const auto kept = [&] { return w.con.cvars().find("menu_demo_columns")->value; };

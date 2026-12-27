@@ -92,6 +92,40 @@ void board_panel(const Kit& k, const ui::Rect& box, const Scoreboard& b, const R
   }
 }
 
+// The selected recording's moments or players in `box`.
+void picks_panel(const Kit& k, const ui::Rect& box, float tall, DemosPage& page,
+                 std::vector<ui::Rect>& cells) {
+  const float s = k.s, pad = 14 * s;
+  k.dl.rect(box, k.style.slab, k.style.radius * s);
+  k.dl.text(k.bold, k.word, box.x + pad, box.y + tall * 0.5f + k.word * 0.36f,
+            fit(k.bold, upper(page.panel_title()), k.word, box.w - 2 * pad), k.style.text_dim);
+  const std::vector<DemosPanelRow>& rows = page.panel_rows();
+  if (const std::string note = page.panel_note(); !note.empty())
+    k.dl.text(k.small, k.word, box.x + pad, box.y + tall * 1.5f,
+              fit(k.small, note, k.word, box.w - 2 * pad), k.style.text_dim);
+  const int fits = std::max(1, static_cast<int>((box.h - tall - pad) / tall));
+  const int first = page.panel_row(fits);
+  const float at_w = k.small.advance("00:00", k.word);
+  for (int i = first; i < static_cast<int>(rows.size()) && i < first + fits; i++) {
+    const DemosPanelRow& r = rows[static_cast<size_t>(i)];
+    const ui::Rect cell{box.x + 6 * s, box.y + tall * static_cast<float>(i - first + 1),
+                        box.w - 12 * s, tall - 4 * s};
+    const bool on = i == page.panel_selected();
+    cells.push_back(cell);
+    if (on) k.dl.rect(cell, k.style.accent, k.style.radius * s);
+    const ui::Color dim = on ? k.style.text_focus : k.style.text_dim;
+    const float x = cell.x + 8 * s, right = cell.right() - 8 * s, y = k.base(cell);
+    k.dl.text(k.small, k.word, x + at_w, y, r.at, dim, ui::Align::right);
+    const float words_x = x + at_w + 10 * s;
+    const std::string words = fit(k.small, r.words, k.word, right - words_x);
+    k.dl.text(k.small, k.word, words_x, y, words, on ? k.style.text_focus : k.style.text);
+    const float who_w = right - words_x - k.small.advance(words, k.word) - 10 * s;
+    if (who_w > 3 * k.word)
+      k.dl.text(k.small, k.word, right, y, fit(k.small, r.who, k.word, who_w), dim,
+                ui::Align::right);
+  }
+}
+
 }  // namespace
 
 void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuStyle& style) {
@@ -112,6 +146,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float margin = (portrait ? 24.0f : 48.0f) * s, inner = w - 2 * margin;
   list.rect({0, 0, w, h}, ui::hex(0x000000, 0.66f));
   if (board_up()) {
+    draw_map(list, {0, 0, w, h}, 0.72f, 0);
     draw_modern_board(list, width, height, *board(), board()->teamplay);
     list.text(small, word * 0.8f, w * 0.5f, h - 4 * s,
               fit(small, upper(played_on(*selection())) + "   SPACE OR ESC CLOSE   ENTER PLAY",
@@ -180,17 +215,19 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float place_w = std::min(inner * 0.5f, small.advance(place, word) + 28 * s);
   const float search_w = portrait ? inner : inner - folder_w - place_w - 2 * gap;
   const ui::Rect box{margin, y, search_w, bar_h};
-  const bool typing = selected() == kSearch;
+  const bool typing = this->typing();
   chip(box, typing);
   buttons.push_back({box, DemosPress::search});
   const ui::Color box_text = typing ? style.text_focus : style.text;
-  if (search().empty() && !typing)
+  if (typed().empty() && !typing)
     list.text(small, word, box.x + 12 * s, k.base(box),
               fit(small, "Search: map, player, team, score, date", word, box.w - 24 * s),
               style.text_dim);
   else
     list.text(small, word, box.x + 12 * s, k.base(box),
-              fit_left(small, search(), word, box.w - 32 * s) + (typing ? "|" : ""), box_text);
+              fit_left(small, (editing_ ? "Tags and note: " : "") + typed(), word, box.w - 32 * s) +
+                  (typing ? "|" : ""),
+              box_text);
   if (portrait) y += bar_h + gap;
   const ui::Rect folder{portrait ? margin : box.right() + gap, y, folder_w, bar_h};
   chip(folder, selected() == kFolders);
@@ -243,15 +280,17 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
       list.text(small, word * 0.85f, c.x, top - word * 0.35f,
                 upper(std::string(columns().name(c.what))), style.text_dim);
   }
-  if (count() > 0 && !in_columns())
+  if (count() > 0 && !in_columns() && !in_panel())
     buttons.push_back({{margin, top - word * 1.2f, list_w, word * 1.2f}, DemosPress::columns});
   for (int r = first; r < count() && r < first + fits; r++) {
     const DemoLine d = this->line(r);
     const ui::Rect cell{margin, top + static_cast<float>(r - first) * row_h, list_w, row_h - 4 * s};
     const bool on = r == selected();
-    if (!in_columns()) cells.push_back(cell);
+    if (!in_columns() && !in_panel()) cells.push_back(cell);
     chip(cell, on);
-    const ui::Color c = on ? style.text_focus : d.refused ? style.text_dim : style.text;
+    const ui::Color c = on                       ? style.text_focus
+                        : d.refused || d.watched ? style.text_dim
+                                                 : style.text;
     const ui::Color dim = on ? style.text_focus : style.text_dim;
     const float at = k.base(cell);
     bool named = false;
@@ -285,7 +324,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   if (const std::string range = range_words(first, fits); !range.empty())
     list.text(small, word * 0.85f, margin + list_w, list_bottom + word * 0.95f, upper(range),
               style.text_dim, ui::Align::right);
-  if (in_columns() || b != nullptr) {
+  if (in_columns() || in_panel() || b != nullptr) {
     const ui::Rect panel =
         portrait ? ui::Rect{margin, bottom - under_h + line * 0.4f, inner, under_h - line * 0.4f}
                  : ui::Rect{margin + list_w + 2 * gap, top, side_w, bottom - top};
@@ -308,19 +347,18 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
           list.text(small, word, cell.right() - 8 * s, k.base(cell), c.shown ? "NO ROOM" : "HIDDEN",
                     ink, ui::Align::right);
       }
+    } else if (in_panel()) {
+      picks_panel(k, panel, std::min(row_h, panel.h / 4), *this, cells);
     } else {
+      draw_map(list, panel, 0.45f, style.radius * s);
       board_panel(k, panel, *b, *selection());
       buttons.push_back({panel, DemosPress::board});
     }
   }
-  foot(
-      about(),
-      in_columns() ? "LEFT/RIGHT MOVE   ENTER HIDE OR SHOW   ESC DONE"
-      : typing     ? "TYPE TO SEARCH   ENTER TO THE LIST   ESC CLEAR"
-      : video_saved()
-          ? "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   C COLUMNS   V VIDEO   E SHOW VIDEO   "
-            "ESC BACK"
-          : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   C COLUMNS   V SAVE VIDEO   ESC BACK");
+  std::string foot_keys;
+  for (const std::string& key : keys(portrait))
+    foot_keys += (foot_keys.empty() ? "" : "   ") + upper(key);
+  foot(about(), foot_keys);
   if (top + row_h > list_bottom)
     problems.push_back("no row fits under the search at " + std::to_string(width) + "x" +
                        std::to_string(height));

@@ -63,8 +63,8 @@ bool flag_like(std::string_view w) {
 }
 
 bool played_live(const Args& a) {
-  return a.timedemo.empty() && a.playdemo.empty() && a.demovideo.empty() && a.manual.empty() &&
-         a.frames == 0 && !a.hidden;
+  return a.timedemo.empty() && a.playdemo.empty() && a.demovideo.empty() && a.mapstill.empty() &&
+         a.manual.empty() && a.frames == 0 && !a.hidden;
 }
 
 bool known_flag(std::string_view word) {
@@ -141,6 +141,11 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
     }
   if (!has_value && name == "demovideo" && i + 2 < argc) {
     a.demovideo = expand_home(argv[++i]);
+    a.video = expand_home(argv[++i]);
+    return Took::flag;
+  }
+  if (!has_value && name == "mapstill" && i + 2 < argc) {
+    a.mapstill = argv[++i];
     a.video = expand_home(argv[++i]);
     return Took::flag;
   }

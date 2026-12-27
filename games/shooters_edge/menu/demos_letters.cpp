@@ -22,6 +22,8 @@ namespace {
 namespace ui = ge::ui;
 using ge::replay::RecordingFacts;
 
+constexpr size_t kFewKeys = 60;  // letters across under which the foot tells the main keys alone
+
 // "one vs two" in `n` letters: the longer name gives way first, so that both are told.
 std::string cut_who(const std::string& s, size_t n) {
   constexpr std::string_view kVs = " vs ";
@@ -100,6 +102,38 @@ void board_panel(const LetterSheet& s, const ui::Rect& box, const Scoreboard& b,
   }
 }
 
+// The selected recording's moments or players, where the board stands otherwise.
+void picks_panel(const LetterSheet& s, const ui::Rect& box, DemosPage& page,
+                 std::vector<ui::Rect>& cells) {
+  const LetterKit& k = s.k;
+  s.list.rect(box, ui::hex(0x000000, 0.45f));
+  const float x = box.x + 2.5f * k.w, end = box.bottom() - k.pitch * 0.5f;
+  const size_t n = s.chars(box.right() - k.w - x);
+  float y = box.y + k.pitch * 0.5f;
+  s.put(cut_text(k.plain(page.panel_title()), n), x, y, LetterInk::label);
+  y += k.pitch * 1.5f;
+  const std::vector<DemosPanelRow>& rows = page.panel_rows();
+  if (const std::string note = page.panel_note(); !note.empty())
+    s.put(cut_text(k.plain(note), n), x, y, LetterInk::faded);
+  const int fits = std::max(1, static_cast<int>((end - y) / k.pitch));
+  const int first = page.panel_row(fits);
+  for (int i = first; i < static_cast<int>(rows.size()) && i < first + fits; i++, y += k.pitch) {
+    const DemosPanelRow& r = rows[static_cast<size_t>(i)];
+    const bool on = i == page.panel_selected();
+    const ui::Rect row{box.x + k.w, y - (k.pitch - k.h) / 2, box.w - 2 * k.w, k.pitch};
+    if (on) k.mark(row, x);
+    cells.push_back(row);
+    s.put(pad_left(r.at, 5), x, y, on ? LetterInk::lit : LetterInk::faded);
+    const std::string words = k.plain(r.words), who = k.plain(r.who);
+    const size_t room = n > 6 ? n - 6 : 0;
+    const size_t for_who =
+        who.empty() || words.size() + 1 >= room ? 0 : std::min(who.size(), room - words.size() - 1);
+    s.put(cut_text(words, room), x + s.wide(6), y, on ? LetterInk::lit : LetterInk::value);
+    if (for_who > 2 || for_who == who.size())
+      s.to_right(cut_text(who, for_who), x + s.wide(n), y, LetterInk::label);
+  }
+}
+
 // The board over the whole window: UP and DOWN when it has more lines than fit.
 void whole_board(const LetterSheet& s, DemosPage& page, int height) {
   const LetterKit& k = s.k;
@@ -131,6 +165,7 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
                         int height, double t, std::vector<DemosButton> more) {
   const LetterSheet s(list, k, width, height);
   if (page.board_up()) {
+    page.draw_map(list, {0, 0, static_cast<float>(width), static_cast<float>(height)}, 0.72f, 0);
     whole_board(s, page, height);
     page.set_boxes({}, {}, {});
     return;
@@ -141,29 +176,11 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
   const float inner = s.right - s.left;
   const size_t across = s.chars(inner);
   const int picked = page.selected();
-  const bool typing = !page.in_folders() && picked == DemosPage::kSearch;
+  const bool typing = page.typing();
   // The title, and the foot: what the selected one is, or what the page has to say, over the keys.
   float y = s.title(page.in_folders() ? "FOLDERS" : "DEMOS");
-  std::vector<std::string_view> keys;
-  if (page.in_folders()) {
-    const DemoFolder& at = page.folders()[static_cast<size_t>(picked)];
-    if (at.path.empty())
-      keys = {"enter adds a folder", "esc back"};
-    else if (at.own)
-      keys = {"the game's own folder", "esc back"};
-    else
-      keys = {"enter changes", "del removes", "esc back"};
-  } else if (page.in_columns()) {
-    keys = {"left/right moves it", "enter hides or shows it", "esc done"};
-  } else if (typing) {
-    keys = {"enter to the list", "esc clears"};
-  } else if (page.video_saved()) {
-    keys = {"enter plays", "space scores", "f search",     "o order",
-            "c columns",   "v video",      "e show video", "esc back"};
-  } else {
-    keys = {"enter plays", "space scores", "f search", "o order",
-            "c columns",   "v save video", "esc back"};
-  }
+  const std::vector<std::string> told = page.keys(across < kFewKeys);
+  const std::vector<std::string_view> keys(told.begin(), told.end());
   const bool news = !page.note().empty();
   const float foot =
       s.foot(news                ? page.note()
@@ -199,14 +216,15 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
   const float tools_w = s.wide(folder.size() + 3 + place.size());
   const float find_w = beside ? inner - tools_w - s.wide(3) : inner;
   buttons.push_back({s.row(s.left, y, find_w, typing), DemosPress::search});
-  s.put(k.plain("search:"), s.left, y, typing ? LetterInk::lit : LetterInk::label);
-  const float words_x = s.left + s.wide(8);
-  const size_t words_n = s.chars(find_w) - 9;
-  if (page.search().empty() && !typing)
+  const std::string label = page.typed_label() + ":";
+  s.put(k.plain(label), s.left, y, typing ? LetterInk::lit : LetterInk::label);
+  const float words_x = s.left + s.wide(label.size() + 1);
+  const size_t words_n = s.chars(find_w) - label.size() - 2;
+  if (page.typed().empty() && !typing)
     s.put(cut_text(k.plain("map, player, team, score or date"), words_n), words_x, y,
           LetterInk::faded);
   else
-    s.put(cut_front(k.plain(page.search()), words_n) +
+    s.put(cut_front(k.plain(page.typed()), words_n) +
               (typing && (static_cast<int>(std::floor(t * 4)) & 1) == 0 ? k.caret : ""),
           words_x, y, LetterInk::value);
   if (!beside) y += k.pitch * 1.25f;
@@ -221,8 +239,9 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
 
   // The list and the board's room beside or under it.
   const float top = y + k.pitch * 1.75f;
-  const ListRoom room = s.room(top, bottom, page.in_columns());
-  if (!page.in_columns() && room.fits < 4)
+  const bool panel_up = page.in_columns() || page.in_panel();
+  const ListRoom room = s.room(top, bottom, panel_up);
+  if (!panel_up && room.fits < 4)
     problems.push_back("fewer than four demos fit at " + std::to_string(width) + "x" +
                        std::to_string(height));
   const int first = page.first_row(room.fits);
@@ -247,16 +266,17 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
   if (page.count() > 0) {
     for (const PlacedColumn& c : columns)
       s.put(k.plain(page.columns().name(c.column)), x_of(c), top, LetterInk::label);
-    if (!page.in_columns())
-      buttons.push_back({{s.left, top, room.w, k.pitch}, DemosPress::columns});
+    if (!panel_up) buttons.push_back({{s.left, top, room.w, k.pitch}, DemosPress::columns});
   }
   y = room.rows;
   for (int r = first; r < last; r++, y += k.pitch) {
     const DemoLine d = page.line(r);
     const bool on = r == picked;
     const ui::Rect box = s.row(s.left, y, room.w, on);
-    if (!page.in_columns()) cells.push_back(box);
-    const LetterInk ink = on ? LetterInk::lit : d.refused ? LetterInk::faded : LetterInk::value;
+    if (!panel_up) cells.push_back(box);
+    const LetterInk ink = on                       ? LetterInk::lit
+                          : d.refused || d.watched ? LetterInk::faded
+                                                   : LetterInk::value;
     bool named = false;
     for (size_t i = 0; i < columns.size(); i++) {
       const PlacedColumn& c = columns[i];
@@ -288,10 +308,13 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
   s.to_right(k.plain(page.range_words(first, room.fits)), s.left + room.w, room.range,
              LetterInk::faded);
   const Scoreboard* b = page.board();
-  if (page.in_columns() || b != nullptr) {
+  if (panel_up || b != nullptr) {
     if (page.in_columns()) {
       s.columns_panel(room.panel, page.columns(), columns, cells);
+    } else if (page.in_panel()) {
+      picks_panel(s, room.panel, page, cells);
     } else if (room.panel.h > 0) {
+      page.draw_map(list, room.panel, 0.45f, 0);
       board_panel(s, room.panel, *b, *page.selection());
       buttons.push_back({room.panel, DemosPress::board});
     }

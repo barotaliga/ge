@@ -105,6 +105,10 @@ DemoLine DemosPage::line(int i) const {
   l.named = e.who.empty();
   l.who = l.named ? f->name : e.who;
   l.score = std::move(e.score);
+  if (const ge::replay::RecordingMark* m = mark(i); m != nullptr) {
+    if (m->favourite) l.who.insert(0, "* ");
+    l.watched = m->finished;
+  }
   l.ended = l.score.empty() ? l.who : l.who + " " + l.score;
   return l;
 }
@@ -125,6 +129,7 @@ std::string DemosPage::about() const {
   if (!board_) add(played_on(*f));
   add(plain_text(f->mode));
   add(length_words(f->duration_ms));
+  add(mark_words());
   add(plain_text(f->server));
   return out;
 }

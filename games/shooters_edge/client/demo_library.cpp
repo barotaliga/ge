@@ -7,6 +7,7 @@
 #include "shooters_edge/client/demo_library.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <utility>
 
@@ -24,6 +25,7 @@ namespace {
 
 // Another number when what is read off a recording changes: every one is then read again.
 constexpr const char* kReader = "board 1";
+constexpr double kEndS = 10;  // watched to this near its end: to its end
 
 }  // namespace
 
@@ -80,9 +82,37 @@ void DemoLibrary::attach(ge::console::Console& con, menu::DemosPage& page,
   page_ = &page;
   if (!prefs.empty()) index_ = (std::filesystem::path(prefs) / "recordings").string();
   library_.set_plain_name([](std::string_view name) { return ge::classic::plain_text(name); });
+  if (!prefs.empty()) marks_.set_file(std::filesystem::path(prefs) / "recordings.marks");
   settings_.library = &library_;
+  settings_.marks = &marks_;
   gr::add_library_settings(con, settings_);
   page.set_library(&library_);
+  page.set_marks(&marks_);
+  page.set_stories([this](const std::string& path, bool packed) -> const menu::DemosStory& {
+    return stories_.of(path, packed);
+  });
+}
+
+void DemoLibrary::watched(const std::string& path, double at_s, double length_s, bool end) {
+  gr::RecordingFacts asked;
+  asked.path = path;
+  asked.name = std::filesystem::path(path).filename().string();
+  const gr::RecordingFacts* of = &asked;
+  const auto rows = library_.rows();
+  if (rows != nullptr)
+    for (const gr::RecordingRef& r : rows->list)
+      if (r->facts.path == path) of = &r->facts;
+  if (packed_ != nullptr && !packed_->thread.joinable())
+    for (const gr::RecordingFacts& f : packed_->facts)
+      if (f.path == path) of = &f;
+  marks_.change(*of, [&](gr::RecordingMark& m) {
+    const bool ended = end || (length_s > 0 && at_s >= length_s - kEndS);
+    m.watched_ms = ended ? 0 : static_cast<int64_t>(at_s * 1000);  // from the start next time
+    m.seen_s = std::chrono::duration_cast<std::chrono::seconds>(
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
+    m.finished = m.finished || ended;  // seen once, it stays seen
+  });
 }
 
 void DemoLibrary::drop_packed() {
@@ -97,6 +127,7 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
   drop_packed();
   game_ = std::make_shared<const GameAdapter>(game);
   files_ = &files;
+  stories_.show_game(game, files);
   const std::string id(game.game->id);
   std::error_code ec;
   const std::filesystem::path whole = std::filesystem::absolute(folder.empty() ? "." : folder, ec);
@@ -149,7 +180,10 @@ void DemoLibrary::read_packed() {
 }
 
 void DemoLibrary::frame(bool playing) {
-  if (playing != playing_) library_.pause(playing_ = playing);
+  if (playing != playing_) {
+    library_.pause(playing_ = playing);
+    if (playing) stories_.stop();  // what is known stays known
+  }
   if (page_ == nullptr || packed_ == nullptr) return;
   if (!packed_->begun && page_->opened()) read_packed();
   if (packed_->thread.joinable() && packed_->done.load(std::memory_order_acquire)) show_packed();

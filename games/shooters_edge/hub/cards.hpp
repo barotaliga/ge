@@ -37,6 +37,7 @@
 #include "net/server_list.hpp"
 #include "net/status.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/map_still.hpp"
 
 namespace shooters_edge::hub {
 
@@ -72,13 +73,7 @@ std::vector<uint8_t> open_hub_map(std::string_view content, std::string_view gam
 bool hub_card_look(std::string_view content, std::string_view game, ge::hub::CardLook& out,
                    std::string& error);
 
-// Where a map's still is taken from, in the map's own frame (units, z up; degrees, pitch down
-// positive), and which entity gave it.
-struct StillView {
-  float origin[3] = {0, 0, 0};
-  float pitch = 0, yaw = 0;
-  std::string from;  // "info_intermission", "info_player_deathmatch", ... ("" none: the centre)
-};
-StillView still_view(const ge::brush::Map& map);
+using client::still_view;  // where a map's still is taken from
+using client::StillView;
 
 }  // namespace shooters_edge::hub
