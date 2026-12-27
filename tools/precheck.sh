@@ -362,8 +362,14 @@ if dead="$(node tools/dead-code.mjs "$build" 2>/dev/null)"; then
     echo "$mine"
   echo "precheck: $(tail -n 1 <<<"$dead")"
 fi
-mapfile -t labs < <("$build/ge" digest --affected --list --preset="$preset" --base="$base" 2>/dev/null |
-  grep -E '^[a-z0-9-]+$' || true)
+# A listing that fails (the labs program does not start) is red, never "no lab reached".
+reached="$(mktemp)"
+list_labs() {
+  "$build/ge" digest --affected --list --preset="$preset" --base="$base" 2>&1 | tee "$reached"
+}
+gate "the labs the change reaches" list_labs || true
+mapfile -t labs < <(grep -E '^[a-z0-9-]+$' "$reached" || true)
+rm -f "$reached"
 if ((${#labs[@]})); then
   gate "digests (${labs[*]})" labs_digests "${labs[@]}" ||
     echo "precheck: a move you meant (a deliberate change of behaviour): $build/ge digest" \
