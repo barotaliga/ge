@@ -129,6 +129,16 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       target_link_options(ge_flags INTERFACE
         $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-no-pie>)
+      # The sanitizer keeps its shadow memory from 0x7fff7000: a program that reaches it never
+      # starts. So programs begin at the lowest address the kernel maps, 2 MB below the default.
+      include(CheckLinkerFlag)
+      get_directory_property(ge_linker_options LINK_OPTIONS)  # the linker cmake/Linker.cmake picked
+      check_linker_flag(CXX "${ge_linker_options};-no-pie;-Wl,--image-base=0x10000"
+        GE_LINKS_AT_LOW_BASE)
+      if(GE_LINKS_AT_LOW_BASE)
+        target_link_options(ge_flags INTERFACE
+          $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-Wl,--image-base=0x10000>)
+      endif()
     endif()
   endif()
   if(GE_ODR_CHECK)
