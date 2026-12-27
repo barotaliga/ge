@@ -16,7 +16,6 @@
 // ge:keywords full-colour q3 pk3 files_textures read-in-place
 // ge:skill classicenhance testing
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -35,6 +34,7 @@
 #include "brush/wal.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "core/side_work.hpp"
 #include "lab/png.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -310,11 +310,11 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   // Cancelled on the first texture of a fresh cache: the stage fails as cancelled and nothing
   // after it runs.
   ge::test::clear_dir(root);
-  std::atomic<bool> stop{false};
-  opts.cancel = &stop;
+  ge::core::SideJob stop;
+  opts.leg = stop.leg();
   seen.clear();
   opts.progress = [&](const ce::Progress& p) {
-    if (p.stage == ce::Stage::textures && p.kind == ce::Progress::Kind::item) stop.store(true);
+    if (p.stage == ce::Stage::textures && p.kind == ce::Progress::Kind::item) stop.give_up();
     seen.push_back(p);
   };
   CHECK(!ce::run_pipeline(src, root, opts, &report, &error));
@@ -326,7 +326,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   const fs::path dir = ge::classic::pack_dir(root, sha);
   CHECK(fs::exists(dir / "textures.partial"));
   CHECK(read_text(dir / "textures.partial").starts_with("key "));
-  opts.cancel = nullptr;
+  opts.leg = {};
   opts.progress = nullptr;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   bool resumed = false;
@@ -355,6 +355,39 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   const ce::BoardView v = job.view();
   CHECK_MSG(v.finished && !v.failed, v.error);
   CHECK(job.report().stages.size() == std::size(ce::kStages));
+  ge::test::clear_dir(root);
+}
+
+TEST(a_run_given_up_inside_a_map_s_light_ends_there_and_keeps_no_file_of_it) {
+  ce::Source src;
+  src.path = "fixture";
+  src.pack = fixture_pack();
+  std::string error;
+  CHECK_MSG(ce::verify_pack(&src, &error, {}), error);
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_given_up";
+  ge::test::clear_dir(root);
+  ge::core::SideJob job;
+  uint32_t items = 0;
+  ce::RunOptions opts;
+  opts.only = {ce::Stage::lightmaps};
+  opts.lightmaps.samples = 4096;  // minutes of work, were it left alone
+  opts.lightmaps.bounces = 4;
+  opts.leg = job.leg();
+  opts.progress = [&](const ce::Progress& p) { items += p.kind == ce::Progress::Kind::item; };
+  // Someone watches the bar and gives up once the first map's light has moved it: the stages before
+  // are two of six.
+  std::thread watcher([&job] {
+    while (job.share() <= 2.0 / 6 + 1e-4) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    job.give_up();
+  });
+  ce::RunReport report;
+  CHECK(!ce::run_pipeline(src, root, opts, &report, &error));
+  watcher.join();
+  CHECK_MSG(error.find("cancelled") != std::string::npos, error);
+  CHECK(items == 0);
+  CHECK(job.share() < 3.0 / 6);
+  for (const auto& file : fs::recursive_directory_iterator(root))
+    CHECK_MSG(file.path().extension() != ".gerb", file.path().string());
   ge::test::clear_dir(root);
 }
 

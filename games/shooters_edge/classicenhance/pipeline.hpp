@@ -31,8 +31,8 @@
 // draws large every picture under the pictures' folder with its alpha as drawn into
 // `pictures/enhanced/<path without the ending>.png` (`cached_picture`'s name).
 //
-// The textures, the skins, the models and the pictures are each made several at once (workers.hpp):
-// the files, the index and the counts are the same as one at a time gives.
+// The textures, the skins, the models and the pictures are each made several at once
+// (core::run_pieces): the files, the index and the counts are the same as one at a time gives.
 //
 // **A release with remade sounds** (a known set marked `remade_sounds`, known_sets.hpp: the
 // remaster, whose sounds are 44.1 kHz 16-bit): its sounds stage writes nothing and records a key
@@ -45,11 +45,11 @@
 // reruns it. `RunOptions::only` runs the named stages alone (the ones before them must have run).
 // A report says per stage whether it ran, what it wrote and how long it took. While it runs it
 // reports each stage's start, items and end to `RunOptions::progress` (progress.hpp draws them),
-// and stops between items once `RunOptions::cancel` is set. A stage cut off between items (the
-// cancel, a kill, a failure) resumes: its journal (`<stage>.partial`, its key and each finished
-// item) lets a rerun with the same key skip every item already written, so a long bake goes on
-// where it stopped; a changed key or `force` starts the stage over. The pack and models stages
-// have no journal.
+// and stops once `RunOptions::leg`'s job is given up: between items, and inside a map's bake. A
+// stage cut off between items (the cancel, a kill, a failure) resumes: its journal
+// (`<stage>.partial`, its key and each finished item) lets a rerun with the same key skip every
+// item already written, so a long bake goes on where it stopped; a changed key or `force` starts
+// the stage over. The pack and models stages have no journal.
 //
 // ge:summary The enhancement pipeline's stages, pack to pictures, into the cache
 // ge:keywords pipeline stage pack textures lightmaps sounds models run skip force cache enhance
@@ -58,7 +58,6 @@
 // ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
 #pragma once
 
-#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -66,6 +65,7 @@
 #include <string>
 #include <vector>
 
+#include "core/side_work.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
@@ -123,8 +123,9 @@ struct RunOptions {
   bool light_played = false;
   // Called with each report, one at a time, from whichever worker made the item; none: no reports.
   std::function<void(const Progress&)> progress;
-  // Checked between items: once true, the stage running fails with "cancelled".
-  const std::atomic<bool>* cancel = nullptr;
+  // Says how far the run is, a stage an equal part of it (core/side_work.hpp); once its job is
+  // given up, the stage running fails with "cancelled".
+  core::Leg leg;
 };
 
 struct StageResult {

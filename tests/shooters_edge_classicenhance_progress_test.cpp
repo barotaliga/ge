@@ -54,6 +54,9 @@ TEST(board_follows_every_stage_to_ready) {
   CHECK(t.state == ce::StageState::running && t.done == 4 && t.total == 8 && t.item == "wall4");
   // Two of six stages' worth: the pack's whole one and half the textures.
   CHECK(v.fraction() == 1.5 / 6);
+  // The job's own word counts where it is further: inside one long item.
+  v.share = 0.4;
+  CHECK(v.fraction() == 0.4);
   // Four items left at 2 s each.
   CHECK(v.left == 8);
   CHECK(v.textures_done == 4 && v.recent.size() == 4 && v.recent.front().name == "wall4");

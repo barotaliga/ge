@@ -22,12 +22,12 @@
 #include "brush/app/warp_grid.hpp"
 #include "brush/bytes.hpp"
 #include "brush/lights.hpp"
-#include "brush/own_threads.hpp"
 #include "brush/read.hpp"
 #include "brush/srgb.hpp"
 #include "brush/survey.hpp"
 #include "core/libm/libm.hpp"
 #include "core/parallel.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::brush::app::detail::draw_data {
 
@@ -292,7 +292,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         relief.size() == own[i].size())
       own_surface[i] = std::move(relief);
   };
-  if (source.replace) on_own_threads(owned, [&](size_t n) { replace_one(largest[n]); });
+  if (source.replace) core::run_pieces(owned, {}, {}, [&](size_t n) { replace_one(largest[n]); });
   {
     // A cycle's frames (its main and alternate ones) at one scale, or none replaced.
     for (const TextureSet& set : anims.sets) {

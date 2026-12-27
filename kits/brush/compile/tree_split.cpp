@@ -14,17 +14,14 @@
 // ge:skill brush perf
 // ge:test tests/brush_compile_test.cpp
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdlib>
-#include <mutex>
 #include <span>
-#include <thread>
 #include <utility>
 #include <vector>
 
 #include "brush/compile/tree.hpp"
-#include "brush/own_threads.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::brush::mapc {
 
@@ -38,6 +35,8 @@ constexpr double kBoxSlack = 1e-6;
 constexpr size_t kManyPieces = 64, kFewPlanes = 48;
 // A node of no more pieces than this is a part built on its own.
 constexpr size_t kPartPieces = 256;
+// Where the walk down to the parts ends, of the tree's whole time.
+constexpr double kTopEnd = 0.3;
 
 // A piece's side: its corners are `corners` from `first` in the stack of corners.
 struct Side {
@@ -151,32 +150,6 @@ BoxReach box_reach(const Stack& st, size_t i, const PlaneD& pl) {
   return {middle, half};
 }
 
-// How far the whole tree is, by the shares of its leaves, and whether the caller wants it still;
-// the caller is only ever asked on its own thread.
-class Asked {
- public:
-  explicit Asked(const Onward& onward) : onward_(onward) {}
-  // Another `share` done; false when the work was given up.
-  bool more(double share) {
-    if (!onward_) return true;
-    double done = 0;
-    {
-      const std::lock_guard<std::mutex> hold(lock_);
-      done = done_ += share;
-    }
-    if (std::this_thread::get_id() == caller_ && !onward_(done)) on_ = false;
-    return on_;
-  }
-  bool on() const { return on_; }
-
- private:
-  const Onward& onward_;
-  const std::thread::id caller_ = std::this_thread::get_id();
-  std::mutex lock_;
-  double done_ = 0;
-  std::atomic<bool> on_{true};
-};
-
 // The nodes of a tree while it is built, as little of each as the walk finds out; what follows from
 // its parent is filled in when it is put in its place.
 struct Cuts {
@@ -190,23 +163,23 @@ struct Cuts {
   std::vector<int> brushes;
 };
 
-// A node left to be built as a tree of its own: its pieces, its box and its share of the time.
+// A node left to be built as a tree of its own: its pieces and its box.
 struct Part {
   int node = 0;  // in the tree above
   Stack pieces;
-  double share = 0;
   Cuts cuts;  // numbered from its own top
 };
 
 class Splitter {
  public:
-  // Nodes go into `cuts`; with `parts` every small enough node is left there, unbuilt.
-  Splitter(const Planes& planes, Cuts* cuts, Asked* asked, std::vector<Part>* parts)
-      : planes_(planes), cuts_(*cuts), asked_(*asked), parts_(parts), seen_(planes.size(), 0) {}
+  // Nodes go into `cuts`; with `parts` every small enough node is left there, unbuilt, and the
+  // walk, on the caller's thread, says how far it is. Given up, it leaves the rest undone.
+  Splitter(const Planes& planes, Cuts* cuts, const core::Leg& leg, std::vector<Part>* parts)
+      : planes_(planes), cuts_(*cuts), leg_(leg), parts_(parts), seen_(planes.size(), 0) {}
 
-  void run(Stack pieces, double share) {
+  void run(Stack pieces) {
     st_ = std::move(pieces);
-    node(0, share);
+    node(0, 1);
   }
 
  private:
@@ -217,8 +190,9 @@ class Splitter {
 
   const Planes& planes_;
   Cuts& cuts_;
-  Asked& asked_;
+  core::Leg leg_;
   std::vector<Part>* parts_;
+  double done_ = 0;             // the shares of the nodes ended
   Stack st_;                    // the walk's: a node's pieces are the ones from `first` to the top
   Stack fronts_;                // a node's front pieces while its back ones are pushed
   std::vector<uint64_t> seen_;  // by plane: the last look at a node's sides that met it
@@ -390,17 +364,17 @@ void Splitter::cut(size_t i, int plane, const PlaneD& pl, int type) {
 }
 
 // The node over the pieces from `first` to the top of the walk's stack, and all below it; `share`
-// is its part of the whole tree's time, split between its children by their pieces.
+// is its part of the walk's time, split between its children by their pieces.
 int Splitter::node(size_t first, double share) {
   const int id = int(cuts_.nodes.size());
   cuts_.nodes.emplace_back();
-  if (!asked_.on()) return id;
+  if (leg_.given_up()) return id;
   if (parts_ != nullptr && st_.chunks.size() - first <= kPartPieces) {
     Part part;
     part.node = id;
-    part.share = share;
     for (size_t i = first; i < st_.chunks.size(); ++i) part.pieces.copy(st_, i);
     parts_->push_back(std::move(part));
+    leg_.go_on(done_ += share);
     return id;
   }
   const int split = choose(first);
@@ -416,7 +390,7 @@ int Splitter::node(size_t first, double share) {
                         cuts_.brushes.end());
     leaf.first_brush = uint32_t(from);
     leaf.brushes = uint32_t(cuts_.brushes.size()) - leaf.first_brush;
-    asked_.more(share);
+    if (parts_ != nullptr) leg_.go_on(done_ += share);
     return id;
   }
   const PlaneD pl = planes_.canonical(split);
@@ -498,7 +472,7 @@ void put_together(const Cuts& top, std::vector<Part>& parts, const Planes& plane
 }  // namespace
 
 bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree,
-                const Onward& onward, size_t threads) {
+                const core::Leg& leg, const core::SideThreads& how) {
   tree->nodes.clear();
   tree->lo = lo;
   tree->hi = hi;
@@ -510,19 +484,16 @@ bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* p
     all.close();
   }
   std::vector<Piece>().swap(pieces);
-  Asked asked(onward);
   Cuts top;
   std::vector<Part> parts;
-  Splitter(*planes, &top, &asked, &parts).run(std::move(all), 1);
-  on_own_threads(
-      parts.size(),
-      [&](size_t i) {
-        Part& part = parts[i];
-        Splitter(*planes, &part.cuts, &asked, nullptr).run(std::move(part.pieces), part.share);
-        part.pieces = {};
-      },
-      threads);
-  if (!asked.on()) return false;
+  Splitter(*planes, &top, leg.part(0, kTopEnd), &parts).run(std::move(all));
+  const auto one = [&](size_t i) {
+    Part& part = parts[i];
+    Splitter(*planes, &part.cuts, leg, nullptr).run(std::move(part.pieces));
+    part.pieces = {};
+  };
+  if (core::run_pieces(parts.size(), how, leg.part(kTopEnd, 1), one) == core::Ended::given_up)
+    return false;
   put_together(top, parts, *planes, tree);
   return true;
 }

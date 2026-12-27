@@ -116,9 +116,11 @@ bool light_map(const brush::Map& map, const std::string& name, const std::filesy
   ro.luxel_m = options.luxel_m;
   ro.bake.samples = options.samples;
   ro.bake.bounces = options.bounces;
+  ro.bake.leg = options.leg;
+  ro.bake.beside_a_game = true;
   brush::Rebaked baked;
   if (!brush::rebake_map(map, in, ro, &baked, error)) {
-    *error = name + ": " + *error;
+    if (!options.leg.given_up()) *error = name + ": " + *error;
     return false;
   }
   const std::vector<uint8_t> file = brush::write_rebaked(baked);

@@ -29,6 +29,7 @@
 #include <span>
 #include <string>
 
+#include "core/side_work.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
@@ -47,6 +48,7 @@ struct ModelOptions {
   // name, one call at a time (the files are made several at once, so in no fixed order); false
   // stops the stage (its error already set by the caller). None: not called.
   std::function<bool(const std::string& name, uint32_t done, uint32_t total)> each;
+  core::Leg leg;       // how far the files are, and giving them up (core/side_work.hpp)
   int skin_scale = 4;  // the skins' scale (1, 2, 4 or 8); the rest of the texture options apply
 };
 

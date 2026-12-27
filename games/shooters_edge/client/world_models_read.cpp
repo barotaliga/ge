@@ -28,9 +28,9 @@
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
 #include "brush/light_probe.hpp"
-#include "brush/own_threads.hpp"
 #include "brush/read.hpp"
 #include "core/output.hpp"
+#include "core/side_work.hpp"
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
@@ -214,7 +214,7 @@ void make_morphs_ahead(const SearchPath& files, std::span<const uint8_t> palette
       if (std::string key = morph_key(name, s); !memo.morphs.contains(key))
         list.push_back({std::move(key), &opened->morph, s, {}});
   }
-  br::on_own_threads(list.size(), [&](size_t n) {
+  ge::core::run_pieces(list.size(), {}, {}, [&](size_t n) {
     list[n].made = models::morph_from_alias(*list[n].model, palette, int(list[n].skin));
   });
   for (Ahead& a : list) memo.morphs.emplace(std::move(a.key), std::move(a.made));

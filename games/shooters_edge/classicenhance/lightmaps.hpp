@@ -35,6 +35,7 @@
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 #include "brush/rebake.hpp"
+#include "core/side_work.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 
 namespace ge::classicenhance {
@@ -79,6 +80,7 @@ struct LightmapOptions {
   double luxel_m = 0.25;  // the classic's are 0.4 m
   int samples = 64;       // gather rays a luxel a pass
   int bounces = 2;
+  core::Leg leg;  // how far it is, and giving it up within a few luxels (core/side_work.hpp)
 };
 
 // The map's light rebaked and written to `dir` as `<name>.gerb`; false with the reason. `stats`

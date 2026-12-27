@@ -12,10 +12,12 @@
 // ge:keywords q3 bot-map aas-build botmap q3_botmap_space test presence crawlway m83c
 // ge:skill bots shooter testing
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -23,6 +25,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "core/prng.hpp"
+#include "core/side_work.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
@@ -928,54 +931,59 @@ TEST(a_bot_map_being_built_can_be_given_up_and_says_how_far_it_is) {
   const sv::Q3BotBlastGear gear = sv::q3_bot_blast_gear();
   std::vector<std::string> said;
 
-  ge::gen3::BotMapWatch left;
-  left.stop = true;
+  ge::core::SideJob left;
+  left.give_up();
   sv::Q3Aas none;
   CHECK(ge::gen3::botmap_for("room", files, settings, gear, none, said, error, &left) ==
         sv::Q3BotMapFrom::none);
-  CHECK(error.find(ge::gen3::kBotMapGivenUp) != std::string::npos);
   CHECK(said.empty() && kept == 0);
-  CHECK(left.done < 1);
+  CHECK(left.share() < 1);
 
-  ge::gen3::BotMapWatch watch;
+  ge::core::SideJob watch;
   sv::Q3Aas watched, alone;
   CHECK(ge::gen3::botmap_for("room", files, settings, gear, watched, said, error, &watch) ==
         sv::Q3BotMapFrom::built);
   CHECK(ge::gen3::botmap_for("room", files, settings, gear, alone, said, error) ==
         sv::Q3BotMapFrom::built);
   CHECK(kept == 2);
-  CHECK(watch.done == 1);
+  CHECK(watch.share() == 1);
   CHECK(ge::gen3::aas_bytes(watched) == ge::gen3::aas_bytes(alone));
 
-  // Each stage given up at any of its asks answers so at once, never asking again.
+  // Each stage given up from another thread, wherever it is by then, ends with nothing to use; one
+  // left alone reads done.
   br::Map map;
   CHECK(br::read_bsp(bsp, &map, &error));
   const auto stops_wherever_asked = [](auto&& stage) {
-    for (int limit = 1; limit < 100000; ++limit) {
-      int asked = 0;
-      bool within = true;
-      const bool whole = stage([&](double share) {
-        within = within && share >= 0 && share <= 1.0001;
-        return ++asked < limit;
+    for (int tenth = -1; tenth < 10; ++tenth) {
+      ge::core::SideJob job;
+      if (tenth < 0) job.give_up();
+      std::atomic<bool> ended{false};
+      std::thread watcher([&] {
+        while (!ended && job.share() < tenth / 10.0) std::this_thread::yield();
+        if (!ended) job.give_up();
       });
-      if (!within || whole != (asked < limit)) return false;
-      if (whole) return limit > 1;
-      if (asked != limit) return false;
+      const bool whole = stage(job.leg());
+      ended = true;
+      watcher.join();
+      // Whole though given up: the word came after its last step.
+      if (whole ? job.share() < 1 : !job.given_up()) return false;
+      if (whole && tenth < 0) return false;
     }
-    return false;
+    ge::core::SideJob left_alone;
+    return stage(left_alone.leg()) && left_alone.share() == 1;
   };
   ge::gen3::BotSpace space;
-  CHECK(stops_wherever_asked([&](const br::mapc::Onward& onward) {
-    return ge::gen3::botmap_space(map, space, error, nullptr, onward);
+  CHECK(stops_wherever_asked([&](const ge::core::Leg& leg) {
+    return ge::gen3::botmap_space(map, space, error, nullptr, leg);
   }));
   ge::gen3::BotAreas areas;
-  CHECK(stops_wherever_asked([&](const br::mapc::Onward& onward) {
-    return ge::gen3::botmap_areas(space, 1, areas, error, onward);
+  CHECK(stops_wherever_asked([&](const ge::core::Leg& leg) {
+    return ge::gen3::botmap_areas(space, 1, areas, error, leg);
   }));
-  CHECK(stops_wherever_asked([&](const br::mapc::Onward& onward) {
+  CHECK(stops_wherever_asked([&](const ge::core::Leg& leg) {
     sv::Q3Aas aas = areas.aas;
     ge::gen3::BotWays ways;
-    return ge::gen3::botmap_ways(aas, map, settings, gear, ways, onward);
+    return ge::gen3::botmap_ways(aas, map, settings, gear, ways, leg);
   }));
 }
 

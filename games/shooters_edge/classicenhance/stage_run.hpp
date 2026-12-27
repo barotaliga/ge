@@ -93,10 +93,12 @@ struct Reports {
             const assets::Image* after = nullptr) {
     done++;
     if (o.progress) o.progress({Progress::Kind::item, stage, done, total, name, before, after});
-    if (o.cancel != nullptr && o.cancel->load()) {
-      *error = "cancelled";
-      return false;
-    }
+    return !cancelled(error);
+  }
+  // Whether the run was given up, with the reason in `*error`.
+  bool cancelled(std::string* error) const {
+    if (!o.leg.given_up()) return false;
+    *error = "cancelled";
     return true;
   }
 };
