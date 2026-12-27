@@ -1,8 +1,9 @@
 # Your own textures
 
 Put your own high-resolution textures in a game's folder and they are drawn in place of the game's.
-It works the same way in Quake, QuakeWorld, Quake II, Quake III and Return to Castle Wolfenstein. Each texture can also bring its
-bumps, its shine and its glow. Whatever you leave out is made from your picture.
+It works the same way in Quake, QuakeWorld, Quake II, Quake III and Return to Castle Wolfenstein.
+Each texture can also bring its bumps, its shine and its glow. Whatever you leave out is made from
+your picture.
 
 ## Where
 
@@ -96,8 +97,8 @@ The bumps, the shine and the glow go with `r_textures_upscale`, so with **QUALIT
 pictures are still drawn, but flat, as the game first drew its own. `r_relief 0` turns off all bumps alone.
 
 Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (`_reflect`) and
-coloured shine. A coloured `_gloss` is read by its brightness. The player and item models of
-Quake III and Wolfenstein take your pictures, but no bumps for them yet, and the pictures of these two
+coloured shine. A coloured `_gloss` is read by its brightness. The player and item models of Quake
+III and Wolfenstein take your pictures, but no bumps for them yet, and the pictures of these two
 games' own menus are always the game's.
 
 ## For agents
