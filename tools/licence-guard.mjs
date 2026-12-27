@@ -18,7 +18,8 @@
 //                        it first and stops when it fails: an agent session with no transcript to
 //                        read, or one without a single tool call, has shown nothing, and nothing
 //                        is never "no reads". It passes then only on the session's own statement
-//                        (`lift.mjs read none`, or `lift.mjs read <spdx> --source=<project>`), made
+//                        (`lift.mjs read none`, `lift.mjs read <spdx> --source=<project>`, or
+//                        `lift.mjs seen --source=ge` for stray lines of our own GPL code), made
 //                        under this session's id. It prints which of the two it stood on. In a
 //                        person's terminal (no Claude Code variable set) it checks nothing and says so.
 //   tree <path>...       which GPL tree a path is in, if any, and why
@@ -28,14 +29,15 @@
 // LICENCE, GPL, gnu.txt, with .txt or .md) names the GNU General Public Licence, or a checkout
 // whose git remote is one of `.agents/skills/lift/gpl-sources.json`'s sources or `checkouts`, or
 // one of the sources fetched into `.cache/gpl-sources/`. This checkout's own code never counts as
-// a read here, though its GPL directories are GPL (the `lift` skill § 1 says when that binds).
+// a read here, though its GPL directories are GPL: a session that opens one of their files says so
+// itself (`lift.mjs read ... --source=ge`), and stray lines of them are not a read (`lift` skill § 0).
 // Running a GPL program (its build, its agent tools) reads no source and records nothing; prose
 // (Markdown, text) in a GPL tree is not source either.
 //
 // ge:summary Claude Code hook and transcript sweep: a GPL source read recorded in the lift marker,
 // ge:summary and a write outside that licence refused
 // ge:keywords lift, licence, gpl, hook, pre-tool-use, taint, read-marker, one-licence-per-session
-// ge:keywords transcript, sweep, guard, statement, read-none, no-transcript
+// ge:keywords transcript, sweep, guard, statement, read-none, no-transcript, stray-lines
 // ge:skill lift
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -43,7 +45,7 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
-import { addReads, mayWrite, reads, saidBy, sessionId, setReads, sidesOf, writable } from "./lift.mjs";
+import { STRAY_HINT, addReads, correctedInWords, inWords, mayWrite, ownRead, reads, saidBy, sessionId, setReads, sidesOf, writable } from "./lift.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
 const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
@@ -346,7 +348,8 @@ export function judge(tool, input, cwd, { list = reads(), changed = changedCode 
   if (bad.length)
     return { decision: "deny", text: `licence guard: this session read ${sides.join(" and ")} source (${list.map((r) => r.source).join(", ")}; .cache/lift/read.json), so it may change code only in ${writable(sides)}. ` +
       bad.map((b) => `${b.path} is ${b.side} code`).join("; ") +
-      `. next: leave it to another session; MPL-2.0 code that needs what you read goes through ${CLEAN_ROOM}. Behaviour-only notes in Markdown (docs/clean-room/, a brief) are allowed (lift skill § 0).` };
+      `. next: leave it to another session; MPL-2.0 code that needs what you read goes through ${CLEAN_ROOM}. Behaviour-only notes in Markdown (docs/clean-room/, a brief) are allowed (lift skill § 0).` +
+      (list.some(ownRead) ? ` And ${STRAY_HINT}.` : "") };
   const found = gplReads(tool, input, cwd);
   if (!found.length) return { decision: null };
   const fresh = found.filter((f) => !list.some((r) => r.licence === f.licence && r.source === f.source));
@@ -421,18 +424,21 @@ const agentSession = () => Object.keys(process.env).some((k) => (k === "CLAUDECO
 // What an agent session is told when nothing shows what it read: every way on, and what counts.
 function askSession(id, why) {
   return `licence-guard sweep: STOPPED. Nothing here shows which original source this session has read (${why}), so the session must say it.
-What counts as read: any line of GPL source that reached you. A file you opened, a line in a search's results, a diff; the original games and this repository's own GPL directories alike (node tools/clean-room.mjs licence <path> names a path's licence).
+What counts as read: any line of an original project's GPL source that reached you (a file you opened, a line in a search's results, a diff), and any of this repository's own GPL files that you opened or changed. Stray lines of our own GPL code in search results or in test and build messages are not a read: say them with \`seen\` (node tools/clean-room.mjs licence <path> names a path's licence).
 next: ${id ? "" : "set CLAUDE_CODE_SESSION_ID to this session's id, then "}run the line that is TRUE for this session, then make precheck again:
   node tools/lift.mjs read none
       you have seen no line of GPL source
   node tools/lift.mjs read GPL-2.0-or-later --source=<project>
       you have seen GPL-2.0-or-later source: once for each project
   node tools/lift.mjs read GPL-2.0-or-later --source=ge
-      you have seen this repository's own GPL-2.0-or-later code (GPL-3.0-or-later code may be written after it)
+      you have opened this repository's own GPL-2.0-or-later code (GPL-3.0-or-later code may be written after it)
+  node tools/lift.mjs seen --source=ge
+      you saw stray lines of our own GPL code and opened or changed none of its files (it binds nothing)
   node tools/lift.mjs read GPL-3.0-or-later --source=<project>
       the same for GPL-3.0-or-later source
 If that shows you changed code under another licence than the one you read, say it all the same: lift check then names the files, and another session writes them. Unsure is not none: tell whoever directs the work (lift skill § 0).`;
 }
+const taken = () => (correctedInWords() ? `; ${correctedInWords()}` : "");
 function sweep(args) {
   const id = args.session || sessionId();
   if (!id && !agentSession()) {
@@ -465,7 +471,8 @@ function sweep(args) {
   if (calls) {
     console.log(`licence-guard sweep: by transcript, ${calls} tool calls: ` + (fresh.length
       ? `recorded ${fresh.map((f) => `${f.source} (${f.licence}, ${f.path})`).join(", ")}`
-      : `no new GPL source read${list.length ? ` (already recorded: ${sidesOf(list).join(", ")})` : ""}`));
+      : `no new GPL source read${list.length ? ` (already recorded: ${sidesOf(list).join(", ")})` : ""}`) +
+      (saidBy(id)?.seen ? `; its own word: ${inWords(saidBy(id))}` : "") + taken());
     return 0;
   }
   const word = saidBy(id);
@@ -474,8 +481,7 @@ function sweep(args) {
     return 1;
   }
   console.log(`licence-guard sweep: by the session's own word, no transcript to check it against: ` +
-    (word.none ? "no GPL source read" : `read ${word.reads.map((r) => `${r.source} (${r.licence})`).join(", ")}`) +
-    `, said ${word.at}. If it has seen GPL source since, record that now: node tools/lift.mjs read <spdx> --source=<project>`);
+    `${inWords(word)}${taken()}, said ${word.at}. If it has seen GPL source since, record that now: node tools/lift.mjs read <spdx> --source=<project>`);
   return 0;
 }
 
@@ -545,6 +551,7 @@ export function selftestCases() {
     C("write", "shell redirect into engine code after a GPL-2 read", "Bash", { command: `cat > ${join(ROOT, "engine/core/new.cpp")} <<'EOF'\nint q;\nEOF` }, g2, "deny"),
     C("write", "sed -i on a Fall Line file after a GPL-2 read", "Bash", { command: `sed -i s/a/b/ games/fall_line/sim/step.cpp` }, g2, "deny"),
     C("write", "Edit a GPL-2 plugin's code after a GPL-3 read", "Edit", { file_path: join(ROOT, "genres/shooter/new_move.cpp") }, g3, "deny"),
+    C("write", "Edit engine code after opening our own GPL-2 code", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, [{ licence: "GPL-2.0-or-later", source: "ge", via: "lift read" }], "deny"),
     C("write", "Edit engine code with nothing read", "Edit", { file_path: join(ROOT, "engine/core/prng.hpp") }, [], "allow"),
   ];
   return { tmp, cases };
@@ -586,6 +593,68 @@ function selftestSaid(tmp, cfg) {
   want("a read is a statement too", sweepAs("no-file"), 0, "read classic (GPL-2.0-or-later)");
   want("`read none` after a read", liftAs("no-file", "read", "none"), 1, "refused");
   want("an old read outlives a new session's `read none`", liftAs("restarted", "read", "none"), 0, "still binds");
+  // Stray lines of our own GPL code: said, printed, binding nothing. Nobody else's code has any.
+  const record = () => JSON.parse(readFileSync(rec, "utf8"));
+  const gpl2 = "GPL-2.0-or-later", why = "--reason=three lines in one search's results";
+  rmSync(dirname(rec), { recursive: true, force: true });
+  want("stray lines said", liftAs("stray", "seen", "--source=ge"), 0, "bind nothing");
+  want("stray lines are a statement", sweepAs("stray"), 0, "saw stray lines of our own GPL code");
+  want("stray lines leave no read", liftAs("stray", "check"), 0, "no GPL source on record");
+  want("`read none` after stray lines", liftAs("stray", "read", "none"), 1, "refused");
+  want("stray lines of an original", liftAs("stray", "seen", "--source=classic"), 1, "is a read");
+  want("stray lines of nothing named", liftAs("stray", "seen"), 2, "is a read");
+  want("stray lines with no session", run("lift.mjs", ["seen", "--source=ge"], {}), 2, "no session id");
+  want("a correction of no entry", liftAs("stray", "correct", "--source=ge", why), 1, "no read of ge on record");
+  // The correction: this session's own `read --source=ge`, with a reason, kept in the record.
+  want("our code recorded as read", liftAs("fix", "read", gpl2, "--source=ge"), 0, "our own GPL-2.0-or-later");
+  want("`seen` alone lifts no read", liftAs("fix", "seen", "--source=ge"), 0, "still binds it");
+  want("a correction with no reason", liftAs("fix", "correct", "--source=ge"), 2, "say why");
+  want("a correction of an original's source", liftAs("fix", "correct", "--source=classic", why), 1, "is a read");
+  want("a correction by another session", liftAs("other", "correct", "--source=ge", why), 1, "not this session's own");
+  want("another session reads our code too", liftAs("other", "read", gpl2, "--source=ge"), 0, "our own GPL-2.0-or-later");
+  want("the correction", liftAs("fix", "correct", "--source=ge", why), 0, "three lines in one search's results");
+  const after = record();
+  if (after.reads.length !== 1 || after.reads[0].session !== "other" || after.corrected?.[0]?.session !== "fix" || !after.corrected[0].reason) {
+    console.error(`licence-guard selftest: a correction took more than its own entry, or left no trace: ${JSON.stringify(after)}`);
+    ok = false;
+  }
+  want("the correction is printed", sweepAs("fix"), 0, "corrected: read ge");
+  want("a corrected session that then opens our code", liftAs("fix", "read", gpl2, "--source=ge"), 0, "our own GPL-2.0-or-later");
+  // What the hook recorded stays, even when the session then says it read `ge`.
+  const hooked = { licence: gpl2, source: "ge", via: "hook", path: "/elsewhere/ge/x.c", session: "hooked" };
+  writeFileSync(rec, JSON.stringify({ reads: [hooked] }));
+  want("a correction of what the hook recorded", liftAs("hooked", "correct", "--source=ge", why), 1, "by hook");
+  liftAs("hooked", "read", gpl2, "--source=ge");
+  want("a correction beside what the hook recorded", liftAs("hooked", "correct", "--source=ge", why), 0, "still read GPL-2.0-or-later source");
+  if (!record().reads.some((r) => r.via === "hook")) { console.error("licence-guard selftest: a correction dropped the hook's entry"); ok = false; }
+  // Originals' source and GPL-3.0 source on the same session's record keep binding.
+  liftAs("mixed", "read", "GPL-3.0-or-later", "--source=doom3");
+  liftAs("mixed", "read", gpl2, "--source=ge");
+  want("a correction leaves other reads", liftAs("mixed", "correct", "--source=ge", why), 0, "GPL-3.0-or-later");
+  liftAs("both", "read", gpl2, "--source=ge");
+  liftAs("both", "read", "GPL-3.0-or-later", "--source=ge");
+  want("a correction that names neither of two entries", liftAs("both", "correct", "--source=ge", why), 2, "name the one");
+  want("a correction of our own GPL-3.0 code", liftAs("both", "correct", "GPL-3.0-or-later", "--source=ge", why), 0, "corrected: read ge (GPL-3.0-or-later)");
+  want("the entry not named still binds", sweepAs("both"), 0, "read ge (GPL-2.0-or-later)");
+  // An entry of the tool's first version names no session: claimed with --mine, and kept as unknown.
+  const oldEntry = { licence: "GPL-3.0-or-later", source: "ge", via: "lift read", at: "2026-12-27T13:59:00.000Z" };
+  const other = { ...oldEntry, session: "other" };
+  writeFileSync(rec, JSON.stringify({ reads: [oldEntry, other, { ...oldEntry, source: "classic" }] }));
+  want("an entry with no session, not claimed", liftAs("old", "correct", "--source=ge", why), 1, "--mine");
+  want("--mine with no reason", liftAs("old", "correct", "--source=ge", "--mine"), 2, "say why");
+  want("--mine on an original's source", liftAs("old", "correct", "--source=classic", "--mine", why), 1, "is a read");
+  want("an entry with no session, claimed", liftAs("old", "correct", "--source=ge", "--mine", why), 0, "its session unknown");
+  const kept = record();
+  if (kept.reads.length !== 2 || kept.reads.some((r) => !r.session && r.source === "ge") || kept.corrected?.length !== 1 ||
+      kept.corrected[0].session || kept.corrected[0].corrected_by !== "old" || kept.corrected[0].at !== oldEntry.at) {
+    console.error(`licence-guard selftest: a claimed entry is not kept as it was, or took another with it: ${JSON.stringify(kept)}`);
+    ok = false;
+  }
+  want("--mine on another session's entry", liftAs("old", "correct", "--source=ge", "--mine", why), 1, "not this session's own");
+  writeFileSync(rec, JSON.stringify({ reads: [{ licence: gpl2, source: "ge", via: "hook", path: "/elsewhere/ge/x.c" }] }));
+  want("--mine on what an old hook recorded", liftAs("old", "correct", "--source=ge", "--mine", why), 1, "by hook");
+  liftAs("mixed", "read", "GPL-3.0-or-later", "--source=doom3");
+  want("the other read is still said", sweepAs("mixed"), 0, "read doom3 (GPL-3.0-or-later)");
   return ok;
 }
 function selftest(args) {
