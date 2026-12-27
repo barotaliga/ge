@@ -4,7 +4,7 @@
 // light they put on the tiles and the links all agree with the field. A figure and a lamp make a
 // pair whose tile holds the figure: its middle in the tile's middle, its near side and its far side
 // inside the depth range; a figure whose light names no lamp makes none. A guest is traced again
-// only when it has gone somewhere.
+// only when it has gone somewhere. A figure behind another is dark, unless it takes no shadow.
 //
 // ge:summary Tests for the living light on the GPU: the live bounce, a guest as a lamp, the pairs
 // ge:keywords test render relight bounce guest-lamp live-light figure pair shade-tile
@@ -23,6 +23,7 @@
 #include "relight_two_rooms.hpp"
 #include "render/post.hpp"
 #include "render/trace.hpp"
+#include "tests/render_relight_figure.wgsl.hpp"
 
 namespace {
 
@@ -427,6 +428,135 @@ TEST(a_pair_holds_its_figure_in_its_tile) {
     CHECK(std::fabs(on[0]) <= 1 && std::fabs(on[1]) <= 1);
     CHECK(on[2] >= -1e-4f && on[2] <= 1.0001f);
   }
+}
+
+// A figure stands between the lamp and another: the second is dark, and lit as if it stood alone
+// where it takes no shadow from the figures.
+TEST(a_figure_behind_another_is_dark_unless_it_takes_no_shadow) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  const double* lamp = w.scene.lights[0].pos;
+  rl::BodyLight light;
+  light.lamp[0] = 0;
+  for (float& s : light.seen[0]) s = 1;
+  std::vector<r::RelightFigure> two(2);
+  for (size_t k = 0; k < 3; k++) {
+    const double way = std::vector<double>{1.2, -1.2, -0.6}[k];
+    two[0].centre[k] = static_cast<float>(lamp[k] + way * 0.7);
+    two[1].centre[k] = static_cast<float>(lamp[k] + way * 1.4);
+  }
+  two[0].radius = 0.35f;
+  two[1].radius = 0.1f;
+  for (r::RelightFigure& f : two) f.light = &light;
+
+  const wgpu::ShaderModule module =
+      ge::gpu::create_shader(*d, ge::wgsl::render_relight_figure, "relight-figure-test");
+  wgpu::DepthStencilState depth{};
+  depth.format = wgpu::TextureFormat::Depth32Float;
+  depth.depthWriteEnabled = true;
+  depth.depthCompare = wgpu::CompareFunction::Less;
+  wgpu::RenderPipelineDescriptor fill{};
+  fill.label = "relight-figure-test.fill";
+  fill.layout = r::make_pipeline_layout(*d, "relight-figure-test.fill", {});
+  fill.vertex.module = module;
+  fill.vertex.entryPoint = "vs_fill";
+  fill.depthStencil = &depth;
+  const wgpu::RenderPipeline p_fill = d->device.CreateRenderPipeline(&fill);
+
+  const wgpu::BindGroupLayout none =
+      r::make_layout(*d, "relight-figure-test.none", {}, wgpu::ShaderStage::Fragment);
+  const wgpu::BindGroup none_group = r::make_group(*d, "relight-figure-test.none", none, {});
+  const wgpu::ConstantEntry at[3] = {{.key = "at_x", .value = double{two[1].centre[0]}},
+                                     {.key = "at_y", .value = double{two[1].centre[1]}},
+                                     {.key = "at_z", .value = double{two[1].centre[2]}}};
+  wgpu::ColorTargetState colour{};
+  colour.format = wgpu::TextureFormat::RGBA32Float;
+  wgpu::FragmentState fragment{};
+  fragment.module = module;
+  fragment.entryPoint = "fs_face";
+  fragment.targetCount = 1;
+  fragment.targets = &colour;
+  wgpu::RenderPipelineDescriptor face{};
+  face.label = "relight-figure-test.face";
+  face.layout =
+      r::make_pipeline_layout(*d, "relight-figure-test.face", {none, none, none, w.relight.layout});
+  face.vertex.module = module;
+  face.vertex.entryPoint = "vs_face";
+  face.vertex.constantCount = 3;
+  face.vertex.constants = at;
+  face.fragment = &fragment;
+  const wgpu::RenderPipeline p_face = d->device.CreateRenderPipeline(&face);
+
+  wgpu::TextureDescriptor td{};
+  td.size = {8, 8, 1};
+  td.format = colour.format;
+  td.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc;
+  const wgpu::Texture out = d->device.CreateTexture(&td);
+  wgpu::BufferDescriptor bd{};
+  bd.size = uint64_t{256} * 8;
+  bd.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
+
+  // The light on the second figure's face, the first drawn into its tile or left out.
+  const auto lit = [&](bool before, bool shaded) {
+    two[1].shaded = shaded;
+    w.rec.begin_frame(*d);
+    r::set_relight_levels(w.relight, std::vector<float>{1});
+    r::prepare_relight(*d, w.relight, {}, two);
+    wgpu::CommandEncoder e = d->device.CreateCommandEncoder();
+    wgpu::RenderPassEncoder pass = r::open_relight_shades(w.relight, w.rec, e);
+    pass.SetPipeline(p_fill);
+    bool cast = false;
+    for (const r::RelightPair& p : w.relight.pairs) {
+      if (p.figure != 0 || !before) continue;
+      const auto side = static_cast<float>(p.side);
+      pass.SetViewport(static_cast<float>(p.x), static_cast<float>(p.y), side, side, 0, 1);
+      pass.Draw(3);
+      cast = true;
+    }
+    pass.End();
+    CHECK(cast == before);
+    wgpu::RenderPassColorAttachment to{};
+    to.view = out.CreateView();
+    to.loadOp = wgpu::LoadOp::Clear;
+    to.storeOp = wgpu::StoreOp::Store;
+    wgpu::RenderPassDescriptor desc{};
+    desc.colorAttachmentCount = 1;
+    desc.colorAttachments = &to;
+    pass = e.BeginRenderPass(&desc);
+    pass.SetPipeline(p_face);
+    for (uint32_t g = 0; g < 3; g++) pass.SetBindGroup(g, none_group);
+    pass.SetBindGroup(3, w.relight.group);
+    pass.Draw(3, 1, 0, 1);
+    pass.End();
+    const wgpu::Buffer back = d->device.CreateBuffer(&bd);
+    wgpu::TexelCopyTextureInfo from{};
+    from.texture = out;
+    wgpu::TexelCopyBufferInfo into{};
+    into.buffer = back;
+    into.layout.bytesPerRow = 256;
+    into.layout.rowsPerImage = 8;
+    e.CopyTextureToBuffer(&from, &into, &td.size);
+    w.rec.end_frame(e);
+    const wgpu::CommandBuffer c = e.Finish();
+    d->queue.Submit(1, &c);
+    w.rec.after_submit(*d);
+    bool mapped = false;
+    ge::gpu::wait(*d,
+                  back.MapAsync(wgpu::MapMode::Read, 0, bd.size, wgpu::CallbackMode::WaitAnyOnly,
+                                [&](wgpu::MapAsyncStatus s, wgpu::StringView) {
+                                  mapped = s == wgpu::MapAsyncStatus::Success;
+                                }));
+    if (!mapped) return -1.0;
+    const auto* px = static_cast<const float*>(back.GetConstMappedRange(0, bd.size));
+    return double{px[4 * 64 + 4 * 4]};  // the middle's red
+  };
+  const double alone = lit(false, true), dark = lit(true, true), free = lit(true, false);
+  CHECK_MSG(alone > 0.5, "alone it holds " + std::to_string(alone));
+  CHECK_MSG(dark < alone * 0.01, "behind the other it holds " + std::to_string(dark));
+  CHECK_MSG(near(free, alone, alone * 1e-4), "unshaded it holds " + std::to_string(free));
+  CHECK(d->errors.load() == 0u);
 }
 
 TEST(a_lamp_asks_the_doors_in_its_reach) {

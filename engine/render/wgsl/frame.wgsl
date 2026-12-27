@@ -29,6 +29,7 @@
 #include "render/wgsl/frame_types.wgsl"
 #include "render/wgsl/atmosphere.wgsl"
 #include "render/wgsl/surface.wgsl"
+#include "render/wgsl/surface_sky.wgsl"
 #include "render/wgsl/lights.wgsl"
 #include "render/wgsl/valley_fog.wgsl"
 

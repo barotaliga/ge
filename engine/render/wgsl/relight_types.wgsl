@@ -56,7 +56,8 @@ struct RelightShade {
 struct RelightBody {
   lamps: vec4u,  // into the still lamps, then the guests; 0xffff none
   seen: vec4u,   // a lamp each: feet, middle, head, 8 bits a share
-  place: vec4f,  // x its middle's height (m, the world's), y one over its half height, z the gain
+  place: vec4f,  // x its middle's height (m, the world's), y one over its half height, z the gain,
+                 // w 1 when no figure's shadow falls on it (RelightFigure::shaded)
   cube: array<vec4f, 6>,  // irradiance toward +x -x +y -y +z -z
 }
 

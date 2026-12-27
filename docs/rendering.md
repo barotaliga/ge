@@ -1265,7 +1265,8 @@ the still bodies and the moving water alike) takes three things from each lamp:
 - its light on the foam.
 
 A street lamp by a lake lays a broken road of light across it at night. The morph models
-(`morph.wgsl`) read the lamps on a matte face. The skier's skinned figure is an instance family,
+(`morph.wgsl`) read the lamps on a matte face; their skin (the burn, the paint's gleam) is
+`wgsl/figure_skin.wgsl`, which reads no frame, so a game's own figure shader can wear it too. The skier's skinned figure is an instance family,
 so it read them already. A GLOWING BODY hands the frame a few lamps of its own:
 `liquid_lamps` (`render/liquid.hpp`) lays a grid of point lights over a lava or glowing slime's
 plan, at most 16 of them. Each lamp is as bright as its cell of surface, its luminance (the open
@@ -1357,7 +1358,8 @@ him there, eight times over), with the metrics `-darker` (the lower half's mean)
 
 ### Materials
 
-**As built (M39b)** (`render/surface.hpp`, `wgsl/surface.wgsl`). One physically based model for
+**As built (M39b)** (`render/surface.hpp`, `wgsl/surface.wgsl`; what the frame's sun and sky give it
+is `wgsl/surface_sky.wgsl`, the one part that reads the frame block). One physically based model for
 every material: a Lambert body weighed by (1 − F) and by how little metal it is, and a GGX lobe
 with the height-correlated Smith visibility and Schlick's Fresnel. A dielectric reflects 0.08 ×
 `spec` head on (0.5 is 4 %), a metal its albedo. The sky in a surface is its radiance along the
