@@ -465,7 +465,8 @@ void GameMenu::update_gallery(const ui::MenuInput& in, Host& host) {
   const bool on_reveal = in.click && gallery_page_.hit_reveal(in.pointer_x, in.pointer_y);
   gi.reveal =
       (in.letter == 'o' || on_reveal) && gallery_.mode() != ge::capture::GalleryMode::confirm;
-  if (in.pointer_moved || in.click) gi.pointed = gallery_page_.hit(in.pointer_x, in.pointer_y);
+  if (in.pointer_moved || in.click)
+    gi.pointed = gallery_page_.hit_entry(in.pointer_x, in.pointer_y).value_or(-1);
   gi.click = in.click && gi.pointed >= 0 && !on_reveal;
   if (in.up || in.down || in.left || in.right) cue(ui::MenuCue::move);
   if (in.accept || gi.click) cue(ui::MenuCue::enter);

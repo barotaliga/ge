@@ -1,7 +1,7 @@
 // CUSTOMIZE CONTROLS' moves and binding them (controls_page.hpp).
 //
 // ge:summary CUSTOMIZE CONTROLS: the moves, the keys bound to each, binding and clearing a move
-// ge:keywords customize-controls bind_control unbind_control bound_keys keys_text
+// ge:keywords customize-controls bind_control unbind_control bound_keys
 // ge:skill ui console input
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/controls_page.hpp"
@@ -82,25 +82,6 @@ std::vector<std::string> bound_keys(const ge::console::Console& con, std::string
   for (const auto& [name, target] : con.command_synonyms())
     if (ge::console::lower(target) == spellings[0]) spellings.push_back(ge::console::lower(name));
   return keys_of(con.binds(), spellings);
-}
-
-std::string keys_text(const std::vector<std::string>& keys) {
-  if (keys.empty()) return "---";
-  const auto shown = [](const std::string& k) {
-    if (k == "mwheelup") return std::string("WHEEL UP");
-    if (k == "mwheeldown") return std::string("WHEEL DN");
-    std::string out;
-    for (char c : k) out += c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-    return out;
-  };
-  // As many as fit the classic value column's glyphs; the first always.
-  std::string out = shown(keys[0]);
-  for (size_t i = 1; i < keys.size(); i++) {
-    const std::string next = out + ", " + shown(keys[i]);
-    if (next.size() > kKeysChars) break;
-    out = next;
-  }
-  return out;
 }
 
 bool bind_control(ge::console::Console& con, std::string_view command, std::string_view key) {

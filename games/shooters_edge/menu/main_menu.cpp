@@ -19,6 +19,7 @@
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
+#include "ui/menu_controls.hpp"
 
 namespace shooters_edge::menu {
 
@@ -592,8 +593,9 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       // The command's first word (`impulse` of `impulse 10`) is what the console must know.
       it.disabled =
           host.console == nullptr || !host_knows(host, c->command.substr(0, c->command.find(' ')));
-      it.choices = {host.console != nullptr ? keys_text(bound_keys(*host.console, c->command))
-                                            : std::string("---")};
+      it.choices = {host.console != nullptr
+                        ? ge::ui::keys_label(bound_keys(*host.console, c->command))
+                        : std::string("---")};
       it.choice = 0;
     }
     if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) page->focus = -1;

@@ -558,7 +558,7 @@ look, its words and its keys are the game's, a hundred lines of layout over it.
   It never runs from a line a server sent.
 
 Shooter's Edge's page is OPTIONS ▸ SCREENSHOTS (`menu_screenshots` opens it from the console;
-`games/shooters_edge/menu/gallery_page.hpp`): the grid with the selected cell ringed and its facts
+drawn by the engine's page below): the grid with the selected cell ringed and its facts
 in the footer, ENTER for the viewer, LEFT and RIGHT through the pictures, DELETE or BACKSPACE (a
 Mac's delete key) to delete after asking, O (or a click on the footer's SHOW IN FINDER,
 EXPLORER on Windows, FILES on Linux) to show the picture selected in its folder, ESC back; an
