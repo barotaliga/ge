@@ -105,7 +105,10 @@ struct RelightGuest {
   bool lit = false;  // it came this frame
   float reach = 0;   // m: past it its light is too faint to see (render/living_fog.hpp)
   float gone = 0;    // m it has gone since the world began: how old a tile's view of it is
-  uint32_t of = 0;   // which guest has had this place
+  // A spot's beam: where it points, its two half angles (rad; half a turn for every other lamp),
+  // and the angle it has turned and widened since the world began: how old a tile's mean of it is.
+  float dir[3] = {0, 0, 0}, full = 0, half = 0, turned = 0;
+  uint32_t of = 0;  // which guest has had this place
 };
 
 // What a tile knows of the guests that light it: its page of the guests' atlas.
@@ -117,6 +120,7 @@ struct RelightView {
   uint8_t who[4] = {kNobody, kNobody, kNobody, kNobody};
   uint32_t of[4] = {0, 0, 0, 0};
   float gone[4] = {0, 0, 0, 0};
+  float turned[4] = {0, 0, 0, 0};
 };
 
 // A lamp whose light somewhere comes by a doorway: into Relight::still, and its gate.

@@ -5,6 +5,7 @@
 // ge:summary Tests the recordings page's panel: moments, players, my matches, series, share, marks
 // ge:keywords test recordings-page demos-page panel-lists highlights my-matches series share marks
 // ge:skill ui replay testing
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -121,6 +122,40 @@ TEST(moments_are_watched_from_where_they_begin) {
   CHECK(d.page.start().from_ms == 84'000 && d.page.start().eyes == -1);
   CHECK(d.press(&RecordingsInput::back) == RecordingsResult::none);  // to the scores
   CHECK(d.page.side() == RecordingsSide::scores);
+}
+
+// Over the graph whole names stand, the leaders first; under it a moment's words come before whose
+// it was.
+TEST(the_graph_names_its_leaders_whole) {
+  Desk d;
+  d.open({duel("a.rec", "keep", 1'000'000, 20, 10)});
+  d.story.state = RecordingStory::State::ready;
+  d.story.sides = {{"the first one", 3, {}}, {"the longest name of all", 40, {}}, {"zoe", 25, {}}};
+  float high = 0;
+  d.story.graph = [&high](ge::ui::DrawList&, const ge::ui::Rect& box, int64_t) { high = box.h; };
+  d.story.moments = {{61'000, 55'000, "ada", "takes four in a row with the rocket", 2},
+                     {90'000, 84'000, "bob", "wins", 5}};
+  d.type("h");
+  std::vector<std::string> said;
+  ge::ui::PageLetters l;
+  l.high = l.title = 16;
+  l.line = 18;
+  l.width = l.title_width = [](std::string_view t) { return 16 * static_cast<float>(t.size()); };
+  l.words = [&](ge::ui::DrawList&, ge::ui::Vec2, std::string_view t, ge::ui::LetterRole) {
+    said.emplace_back(t);
+  };
+  l.name = [](ge::ui::DrawList&, ge::ui::Vec2, std::string_view) {};
+  l.mark = [](ge::ui::DrawList&, const ge::ui::Rect&) {};
+  const auto place = [&](std::string_view t) { return std::find(said.begin(), said.end(), t); };
+  ge::ui::DrawList out;
+  out.begin(1280, 720);
+  d.page.draw(out, l);
+  CHECK(place("the longest name of all 40") != said.end());
+  CHECK(place("the first one 3") == said.end());
+  CHECK(place("wins") != said.end() && place("bob") != said.end());
+  CHECK(place("ada") == said.end());
+  CHECK(high > 18 * 5);
+  CHECK(d.page.problems().empty());
 }
 
 TEST(a_match_is_watched_through_a_player) {

@@ -4,11 +4,12 @@
 // burns. A few rays round the tile's rim and through its middle come first; where they agree the
 // whole tile is lit or dark, where they don't a shadow's edge crosses it and every point sends rays
 // to a round of places over the guest. The shares land in a page the world's shader reads as it does
-// a still lamp's, and each guest's mean over the tile feeds the bounce.
+// a still lamp's, and each guest's mean over the tile feeds the bounce. A beam that only turned sends
+// no ray: its tiles take their means anew from the shares they have.
 //
 // ge:summary Moving lamps' shadows by tile: rays from a tile's points to the guests near it
 // ge:keywords relight guest-lamp rocket-light muzzle-flash moving-light visibility compute rays
-// ge:keywords kept-shadow
+// ge:keywords kept-shadow spot-beam
 // ge:skill render
 #include "render/wgsl/trace.wgsl"
 #include "render/wgsl/relight_types.wgsl"
@@ -154,7 +155,8 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
     let q = dist * g.inv_reach;
     let q4 = q * q * q * q;
     let fall = max(1.0 - q4, 0.0) * max(1.0 - q4, 0.0) / (dist * dist + g.near2);
-    lit[k] = fall * max(relight_facing(g, off, dist), 0.0) * got[k];
+    // The cone is in the mean alone: the shares kept in the page hold however the beam turns.
+    lit[k] = fall * relight_cone(g, to / dist) * max(relight_facing(g, off, dist), 0.0) * got[k];
   }
   share[i] = got;
   light[i] = select(vec4f(-1.0), lit, mine);
