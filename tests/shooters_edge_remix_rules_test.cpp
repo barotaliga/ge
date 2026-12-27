@@ -196,6 +196,23 @@ TEST(cr_menu_names_the_menu_s_and_the_letters_game) {
   CHECK(!cl::take_glyphs(kept, 3, sheet, 2) && kept.width == 512);  // no whole step
   CHECK(cl::take_glyphs(kept, 1, sheet, 1) && kept.width == 128);
 
+  // Quake's gold figures (cells 18 to 27 and their second set) stay over another game's sheet,
+  // which has the pieces of a box there; its letters stay the other game's, at any size of either.
+  for (const int own_side : {128, 512}) {
+    ge::ui::Image own, theirs;
+    own.width = own.height = own_side;
+    own.rgba.assign(static_cast<size_t>(own_side) * own_side * 4, 200);
+    theirs.width = theirs.height = 256;
+    theirs.rgba.assign(size_t{256} * 256 * 4, 9);
+    const auto cell = [&theirs](int code) {
+      return theirs.rgba[(static_cast<size_t>(code / 16 * 16 + 8) * 256 + code % 16 * 16 + 8) * 4];
+    };
+    CHECK(!cl::keep_figures(theirs, own, '0') && cell('0') == 9);  // plain figures: nothing to keep
+    CHECK(cl::keep_figures(theirs, own, 18));
+    CHECK(cell(18) == 200 && cell(27) == 200 && cell(146) == 200 && cell(155) == 200);
+    CHECK(cell(17) == 9 && cell(28) == 9 && cell('0') == 9 && cell(145) == 9 && cell(156) == 9);
+  }
+
   // Quake II's status bar writes its words in the swapped sheet, and in its own when none is.
   cl::Q2Bar bar;
   cl::ClassicPictures pics;
