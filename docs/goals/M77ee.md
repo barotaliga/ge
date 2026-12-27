@@ -24,7 +24,5 @@ of 11.4 (`docs/perf.md` § Work beside a game).
 **Wolfenstein's bot map runs on it too**: its build beside a match gives way first and is given up through
 a `core::SideJob`.
 
-**Left**, two deletions, each by a session of its licence:
-- the adapter `BotMapWatch` in `kits/gen3/botmap.hpp`, which has no user any more (the tests of both games'
-  bot maps pass without it);
-- `bake::Options::stop`, which has no user but its own test: delete both, `leg` does the same.
+**Left**, for a session on the engine: `bake::Options::stop` has no user but its own test; delete both,
+`leg` does the same.
