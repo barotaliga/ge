@@ -11,7 +11,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <string_view>
 
 #include "core/libm/libm.hpp"
@@ -40,7 +39,7 @@ struct DrawBlock {
   float info[4];
   float order[4];
   struct Layer {
-    float older[4], newer[4], mix[4], carry[4];
+    float older[4], newer[4], mix[4];
   } layers[kCloudLayers];
   MarchBlock inside;
 };
@@ -390,10 +389,18 @@ static int layers_of(const FrameView& view) {
   return view.style.paint.on > 0 ? 0 : std::clamp(view.clouds.count, 0, kCloudLayers);
 }
 
-// The march and the light of `count` layers, over 0: all but laying them over the frame.
-static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                       wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
-                       const FrameView& view, const FrameUniforms& block, int count) {
+void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
+                   const wgpu::BindGroup& frame, const FrameView& view,
+                   const FrameUniforms& block) {
+  const int count = layers_of(view);
+  if (count <= 0) {
+    rec.idle(encoder, "clouds.march");
+    rec.idle(encoder, "clouds.lit");
+    rec.idle(encoder, "clouds");
+    c.keys = {};
+    return;
+  }
   make_domes(c, dome_size(c.height, view.clouds.steps), static_cast<uint32_t>(count));
 
   const CloudKey now = key_of(view, block);
@@ -435,8 +442,7 @@ static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRec
   b.info[1] = static_cast<float>(c.size);
   b.info[2] = -1;
   const double between = std::clamp((now.time_s - k.shown_s) / kKeySeconds, 0.0, 1.0);
-  std::array<std::pair<double, int>, kCloudLayers> near;
-  near.fill({std::numeric_limits<double>::infinity(), 0});  // a layer there is not, sorted last
+  std::array<std::pair<double, int>, kCloudLayers> near{};
   int inside = -1;
   for (int i = 0; i < count; ++i) {
     const CloudLayer& l = view.clouds.layers[i];
@@ -449,17 +455,16 @@ static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRec
     d.mix[1] = k.older.moon ? 1.0f : 0.0f;
     d.mix[2] = k.newer.moon ? 1.0f : 0.0f;
     d.mix[3] = view.eye[1] > l.top_m ? -1.0f : 1.0f;
-    std::ranges::copy(block_of(now, i, c.size).carry, d.carry);
     const double margin = kInsideMargin;
     const bool in = view.eye[1] > l.base_m - margin && view.eye[1] < l.top_m + margin;
     if (in && inside < 0) inside = i;
     near[static_cast<size_t>(i)] = {
         in ? 0.0 : std::min(std::abs(l.base_m - view.eye[1]), std::abs(l.top_m - view.eye[1])), i};
   }
-  std::ranges::sort(near);
+  std::sort(near.begin(), near.begin() + count);
   for (size_t i = 0; i < static_cast<size_t>(count); ++i)
     b.order[i] = static_cast<float>(near[i].second);
-  b.info[3] = count > 0 ? static_cast<float>(near[0].first) : 0.0f;
+  b.info[3] = static_cast<float>(near[0].first);
   if (inside >= 0) {
     b.info[2] = static_cast<float>(inside);
     b.inside = block_of(now, inside, c.size);
@@ -474,43 +479,16 @@ static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRec
         *c.device, "clouds.draw", c.draw_layout,
         {c.draw_block, c.depth, c.shapes_view, c.columns_view, c.domes_view, c.lit_view});
   }
-  c.inside = inside;
   if (inside >= 0) {
     rec.idle(encoder, "clouds.lit");
-  } else {
-    draw_over(rec, encoder, "clouds.lit", c.lit_view, wgpu::LoadOp::Clear,
-              pipelines.render(c.p_lit), frame, c.lit_group);
-  }
-}
-
-void encode_clouds_before_sky(CloudPass& c, Sky& sky, const gpu::PipelineSet& pipelines,
-                              FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                              const wgpu::BindGroup& frame, const FrameView& view,
-                              const FrameUniforms& block) {
-  const int count = layers_of(view);
-  if (count <= 0) return;
-  encode_lit(c, pipelines, rec, encoder, frame, view, block, count);
-  c.before = true;
-  if (c.inside < 0) set_sky_behind(*c.device, sky, c.lit_view);
-}
-
-void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                   const wgpu::BindGroup& frame, const FrameView& view,
-                   const FrameUniforms& block) {
-  const int count = layers_of(view);
-  if (count <= 0) {
-    rec.idle(encoder, "clouds.march");
-    rec.idle(encoder, "clouds.lit");
-    rec.idle(encoder, "clouds");
-    c.keys = {};
-    c.before = false;
+    draw_over(rec, encoder, "clouds", targets.hdr_view, wgpu::LoadOp::Load,
+              pipelines.render(c.p_inside), frame, c.draw_group);
     return;
   }
-  if (!c.before) encode_lit(c, pipelines, rec, encoder, frame, view, block, count);
-  c.before = false;
+  draw_over(rec, encoder, "clouds.lit", c.lit_view, wgpu::LoadOp::Clear, pipelines.render(c.p_lit),
+            frame, c.lit_group);
   draw_over(rec, encoder, "clouds", targets.hdr_view, wgpu::LoadOp::Load,
-            pipelines.render(c.inside >= 0 ? c.p_inside : c.p_draw), frame, c.draw_group);
+            pipelines.render(c.p_draw), frame, c.draw_group);
 }
 
 void encode_clouds_ahead(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,

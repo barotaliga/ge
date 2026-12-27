@@ -17,8 +17,6 @@ struct DomeLayer {
   // how far from the older to the newer (0..1), the keys' lights (1 the moon, 0 the sun), and -1
   // for a layer under the eye
   mix: vec4f,
-  // the lumps' tile as MarchLayer's `carry`, for this frame's eye and wind
-  carry: vec4f,
 }
 
 struct Domes {
@@ -114,69 +112,6 @@ fn key_at(d: vec3f, t: f32, shift: vec4f, down: f32) -> vec4f {
   return mix(a, b, share.y);
 }
 
-// THROUGH A SCOPE a dome's texel is many pixels and holds no lump under it, so the cloud would go
-// soft. `v`, a texel read soft, gets back what it lost: the cloud's own lumps, finer than the march
-// reads them, off the same noise at the same place (they stand still in the cloud, and the wind
-// carries them with it). They thicken and thin what the ray crosses, which tears an edge and leaves
-// the deep of it whole, and they stand toward the light or away from it.
-// The pixels a dome's texel covers where the lumps start and where they are whole.
-const kTornFrom = 3.0;
-const kTornWhole = 9.0;
-
-fn torn(v: vec4f, i: i32, d: vec3f, moon: bool) -> vec4f {
-  let share = smoothstep(kTornFrom, kTornWhole, zoomed);
-  if (share <= 0.0 || v.b > 0.999) {
-    return v;
-  }
-  let l = cloud_layer(i);
-  let c = domes_in.layers[i].carry;
-  let dist = v.a * 1000.0;
-  let across = vec3f(l.wind.x, 0.0, -l.wind.y);
-  let along = vec3f(l.wind.y, 0.0, l.wind.x) * l.look.x;
-  let to = vec3f(dot(d, across), d.y, dot(d, along)) * c.z;
-  let laid = vec3f(c.x, -c.y, c.w);
-  // The noise's texels a pixel spans, at the lumps' own size.
-  let foot = dist * 2.9 / (f32(textureDimensions(domes).x) * zoomed) * c.z * kShapeTexels;
-  if (l.form.z > 0.0) {
-    // Ice: finer hairs, along the strands.
-    let q = to * dist + laid;
-    let comb = l.form.z;
-    let hair = textureSampleLevel(shapes, linear_repeat,
-                                  vec3f(q.x * 43.0, 0.37, q.z * mix(27.0, 4.0, comb)), log2(max(foot * 43.0, 1.0))).g;
-    let thin = exp((hair - 0.5) * 2.4 * share);
-    let through = pow(max(v.b, 1e-6), thin);
-    return vec4f(v.rg * (1.0 - through) / max(1.0 - v.b, 1e-4), through, v.a);
-  }
-  let key = select(frame.night_sun.xyz, frame.moon.xyz, moon);
-  let L = vec3f(dot(key, across), key.y, dot(key, along));
-  // The dome knows one smooth distance, and noise read on that surface is drawn out into streaks
-  // where the ray grazes it. A lump is as deep as it is wide, so it is read on a ball round the
-  // eye: the two nearest of the balls each twice the last, one fading into the other.
-  let ball = log2(max(dist, 1.0));
-  var n = 0.0;
-  var lean = 0.0;
-  for (var b = 0; b < 2; b++) {
-    let q = to * exp2(floor(ball) + f32(b)) + laid;
-    var weight = abs(f32(1 - b) - fract(ball));
-    var scale = 11.0;
-    for (var k = 0; k < 3; k++) {
-      let lod = log2(max(foot * scale, 1.0));
-      let at = q * scale + f32(k) * vec3f(0.37, 0.71, 0.13);
-      let here = textureSampleLevel(shapes, linear_repeat, at, lod);
-      let lit_side = textureSampleLevel(shapes, linear_repeat, at + L * 0.035, lod);
-      let h = 0.6 * here.r + 0.4 * here.g;
-      n += weight * (h - 0.5);
-      lean += weight * (h - (0.6 * lit_side.r + 0.4 * lit_side.g));
-      weight *= 0.62;
-      scale *= 2.7;
-    }
-  }
-  let bite = share * mix(0.5, 1.0, l.form.y);
-  let through = select(pow(v.b, exp(2.6 * n * bite)), 0.0, v.b <= 0.0);
-  let kept = (1.0 - through) / max(1.0 - v.b, 1e-4);
-  return vec4f(v.r * kept * exp(clamp(2.2 * lean * bite, -1.0, 0.7)), v.g * kept * exp(0.5 * n * bite), through, v.a);
-}
-
 struct Lit {
   light: vec3f,
   through: f32,
@@ -218,7 +153,8 @@ fn layer_seen(i: i32, d: vec3f, scene: f32) -> Lit {
     return out;
   }
   b = key_at(d, at, k.newer, down);
-  if (mix(a.b, b.b, k.mix.x) > 0.99999) {
+  let through = mix(a.b, b.b, k.mix.x);
+  if (through > 0.99999) {
     return out;
   }
   let dist = mix(a.a, b.a, k.mix.x) * 1000.0;
@@ -228,16 +164,10 @@ fn layer_seen(i: i32, d: vec3f, scene: f32) -> Lit {
     return out;
   }
   var light = vec3f(0.0);
-  var through = 1.0;
   if (k.mix.y == k.mix.z) {
-    let v = torn(mix(a, b, k.mix.x), i, d, k.mix.z > 0.5);
-    light = lit_by(v, i, d, k.mix.z > 0.5);
-    through = v.b;
+    light = lit_by(mix(a, b, k.mix.x), i, d, k.mix.z > 0.5);
   } else {
-    let older = torn(a, i, d, k.mix.y > 0.5);
-    let newer = torn(b, i, d, k.mix.z > 0.5);
-    light = mix(lit_by(older, i, d, k.mix.y > 0.5), lit_by(newer, i, d, k.mix.z > 0.5), k.mix.x);
-    through = mix(older.b, newer.b, k.mix.x);
+    light = mix(lit_by(a, i, d, k.mix.y > 0.5), lit_by(b, i, d, k.mix.z > 0.5), k.mix.x);
   }
   // Under a deck a sheet is the deck: what the ground is lit by, so the two agree.
   let cover = 1.0 - through;

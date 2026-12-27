@@ -2008,14 +2008,7 @@ own pace:
 - WHERE THE EYE IS IN A LAYER there is no dome to see it in: those pixels march their own rays
   (`fs_inside`).
 - THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
-  the cloud goes soft and never square, and what it lost is put back (`torn` in `clouds.wgsl`):
-  three sizes of lumps under the smallest the march reads, off the same noise, thicken and thin what
-  the ray crosses and stand toward the light or away from it. They are read on balls round the eye,
-  not at the cloud's own face, where a grazed base would draw them out into streaks.
-- BEFORE THE SKY (`encode_clouds_before_sky`). A frame that calls it before `encode_sky` has the
-  cloud lit first, and the sky pass works out no air, galaxy or moon where the four texels the
-  picture reads let nothing through: under a lid the sky costs next to nothing. `encode_clouds`,
-  called after the sky as ever, then only lays the cloud over it. The picture is the same.
+  the cloud goes soft and never square.
 - IN A MIRROR (`encode_clouds_seen`, the pass "clouds.seen", `wgsl/clouded_sky.wgsl`). A game that draws
   water calls it after the clouds: the lit cloud of every direction over the horizon goes onto a
   square of 256 texels a side, copied behind the numbers in the sky's light buffer, which every

@@ -106,12 +106,10 @@ rounds of each build in turn, every round the same to 0.1 ms.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | The clouds as key frames of light: a layer marched into a dome of light shares once in 3 s, a band a frame, then blended and lit each frame, in place of a march a frame for the picture; the stars drawn as quads in place of a search of a star map in each pixel | 2.2 → 1.1 (3.1 → 2.1) | 2.4 → 1.5 (3.5 → 2.5) | 1.9 → 1.3 (2.7 → 2.3) | 2.7 → 1.8 (3.6 → 2.7) | 1.5 → 0.6 (2.3 → 1.3) | 0.3 → 0.3 (1.1 → 1.1) | `render/cloud_dome.cpp`, `clouds.wgsl`, `stars.wgsl` |
 
-The cloud lit before the sky (`encode_clouds_before_sky`), so the sky pass works nothing out where no
-light gets by: on the container's software adapter (debug, 1280 x 720, `--bench=24`, `--before-sky=0`
-against 1) the `sky` pass went 12.9 to 8.5 ms under heaps, 12.9 to 9.1 at noon, 12.2 to 9.2 under a lid
-and stayed at 46 to 49 in moonlight, whose cloud is thin; five pictures the same to the last bit. To be
-timed on a hardware GPU. Tried and left out: the march's light worked out at every other step deep in a
-cloud, up to a tenth off the march under heaps, nothing elsewhere, and the picture not the same.
+Tried and left out: the cloud lit before the sky, so the sky pass works nothing out where no light gets
+by. On the software adapter the `sky` pass fell by a quarter to a third; on the M3 Max at 2560 wide it
+fell by 0.02 to 0.13 ms while `clouds.march` and `clouds.lit` rose by more, and every cloudy scene was
+0.08 to 0.30 ms slower. A saving measured on a software adapter is a guess until the GPU has timed it.
 
 What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
 
@@ -1782,5 +1780,7 @@ among 83 doors, each lighting what lies within 8 m, 24,000 ways to what they lig
 | Doors a pixel is tested against, for each lamp that lights it, mean | 60 or so | 0.25 |
 | Lamps worked out again while every door rests | all | none |
 
-Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). The frame is to be
-timed on the hardware GPU.
+Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). On the M3 Max at 2560 x 1440
+(`r_quality 9`, median of three rounds) what the living light adds to a frame of Return to Castle
+Wolfenstein went from 1.13 to 0.78 ms at one spot of escape2, 0.81 to 0.30 in forest and 0.31 to 0.10 on
+mp_beach, every picture the same to the last pixel.
