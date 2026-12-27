@@ -48,7 +48,7 @@ struct ServerAsks {
   // every game (net/join_game.hpp), so a game whose answers another's servers share tells them
   // apart.
   Plays (*plays)(const ge::net::ServerInfo& info) = nullptr;
-  // The port of its servers that answer no status question, known by it alone (0: none).
+  // Its servers at this port answer no status question and are known by the port alone (0: none).
   uint16_t silent_port = 0;
   // The masters an install's own files name (empty: none).
   std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;

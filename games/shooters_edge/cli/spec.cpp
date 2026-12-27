@@ -393,10 +393,10 @@ void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std:
   w.insert(w.end(), {"+connect", address});
 }
 
-// A hub's Spectate link: the window watches this one time, the player's `spectator` left as it is.
+// A hub's Spectate link: the window joins as a spectator (the `spectator` setting it sends).
 void spectate_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
   add_game_words(ctx, w);
-  w.insert(w.end(), {"+observe", address});
+  w.insert(w.end(), {"+set", "spectator", "1", "+connect", address});
 }
 
 // A hub's Watch link ("Open in the game"): the window plays the TV node's live broadcast

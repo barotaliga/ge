@@ -2360,8 +2360,7 @@ one played. Beside every join the server is asked each built game's status quest
 opens that game as SELECT GAME does (`fs_basegame` becomes it) and says the same line again
 (`client/main_join.cpp`). The loaded game's own servers are joined without waiting. An address with
 no port is asked at each game's own port. A game that is not added is said so, SELECT GAME opens to
-add it, and the join goes on once it is there. A hub's link names its game, so the window starts in
-it (docs/gamecli.md § A hub's links).
+add it, and the join goes on once it is there.
 
 **Demos from anywhere (M18k2, M149).** DEMOS on every game's main menu (`menu_demos`,
 `menu/demos_page.hpp`) lists every recording the loaded game knows: those under its own folder,
