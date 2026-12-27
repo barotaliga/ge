@@ -36,9 +36,9 @@ companions, and saves.
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
-| Our rules | `rules/arena.hpp`, `rules/campaign.hpp` (C++ native programs) | `q2/server/q2_server.hpp` and its `q2_*` files (items, combat, fight, map, targets, monsters, poses, campaign, screens, gibs, save) | its arena rules in C++ on a runner | its rules in C++ |
+| Our rules | `rules/arena.hpp`, `rules/campaign.hpp` (C++ native programs) | `q2/server/q2_server.hpp` and its `q2_*` files (items, combat, fight, map, targets, monsters, poses, campaign, screens, gibs, save) | `q3/server/q3_rules.hpp` and its files: the arenas, the team modes, the single-player ladder | its rules in C++ |
 | Community mods | QC bytecode on the VM (`qc_server.hpp`); compiled modules (`qvm_server.hpp`) | its native game library hosted unchanged (`q2/server/q2_native.hpp`) | its compiled modules on the module VM; native libraries | none (its mods are data) |
 | C++ mods | the program seam (`sim/mod_host.hpp`) | laid over its own entities (`q2/server/q2_mods.hpp`) | the seam | the seam |
 | Saves | `campaign_save.hpp`, the classic text save | `q2/server/q2_save.hpp`; a game library's own by its files (`q2/server/q2_native_save.cpp`) | | |
@@ -81,8 +81,8 @@ A game library's single player (a mission pack's) keeps its levels in the unit a
 library's own files packed into the engine's save; a frame cut to what a client sees is open.
 A rotating brush model is one turned brush in every game (`genres/shooter/turned.hpp`): Quake II's
 server and its client's prediction trace it in its own frame, the frame every game draws it
-turned in (Scourge of Armagon's spinners, Quake II's fans and hinged doors). Quake II's single-player playthrough stuck at breakable glass; the third game's module VM
-server for its mods' client half and menus. Quake's single player against the original: the
+turned in (Scourge of Armagon's spinners, Quake II's fans and hinged doors). 
+Quake II's single-player playthrough stuck at breakable glass. Quake's single player against the original: the
 ranked list in `porting/shooters-edge/q1-sp-gaps.md`, every row landed but the two kept by
 choice (the fixed 1/72 s step and co-op switched on during a map). Co-op on every campaign map
 (joins, a death, a leave and rejoin, the keys, the exit, the ending) is held by `se-coop-sweep`.
