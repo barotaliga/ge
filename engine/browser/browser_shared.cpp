@@ -104,9 +104,9 @@ std::vector<std::string> ServerBrowser::State::with_shared(std::string_view word
   return out;
 }
 
-bool ServerBrowser::State::ships(std::string_view address) const {
+bool ServerBrowser::State::ships(std::string_view word) const {
   return std::any_of(shared.all.begin(), shared.all.end(),
-                     [&](const net::SharedServer& o) { return o.shipped && o.address == address; });
+                     [&](const net::SharedServer& o) { return o.shipped && o.address == word; });
 }
 
 }  // namespace ge::browser
