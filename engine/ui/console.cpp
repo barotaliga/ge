@@ -2,6 +2,7 @@
 //
 // ge:summary Builds the console's draw list: panel, background, lines, input, hint, list, notify
 // ge:keywords ui console draw drop-down panel notify suggestion hint cursor
+// ge:keywords busy background-jobs draw_busy draw_bar
 // ge:keywords con_scale foot download-bar remote-prompt wrap line-wrap long-line centre-print
 // ge:skill ui console
 // ge:test tests/ui_console_test.cpp
@@ -138,6 +139,90 @@ Page page_of(const con::ConsoleView& view, const ConsoleStyle& style, float w, f
   if (p.rows.size() > static_cast<size_t>(rows)) p.rows.erase(p.rows.begin(), p.rows.end() - rows);
   p.top = p.bottom - static_cast<float>(p.rows.size()) * p.row;
   return p;
+}
+
+// Where a row of the panel's text goes.
+struct Line {
+  const Font* font = nullptr;
+  float text = 0, row = 0, base = 0;  // the letters' size, the row's height, its baseline
+  float top = 0;                      // the row's top
+  Color track;                        // the bar's empty part
+};
+
+// A bar of `cells` letters of the sheet (its own pieces) or `width` px (rectangles), from `x`:
+// filled to `share`, or, below 0, with a piece of it going to and fro by `time_s`. Returns its
+// width.
+float draw_bar(DrawList& list, const ConsoleStyle& style, const Line& at, float x, int cells,
+               float width, double share, double time_s) {
+  const double turn = std::fmod(time_s * 0.6, 2.0);  // there and back in a little over 3 s
+  const auto to_and_fro = static_cast<float>(turn < 1 ? turn : 2 - turn);
+  const auto done = static_cast<float>(std::clamp(share, 0.0, 1.0));
+  if (style.bar_glyphs) {  // the sheet's own bar and its knob
+    // U+0080..U+0083 (the bar's ends, its middle, its knob) as their UTF-8 bytes: a "\u0080"
+    // is read through MSVC's narrow code page, which has no such characters.
+    std::string bar = "\xC2\x80";
+    for (int i = 0; i < cells; ++i) bar += "\xC2\x81";
+    bar += "\xC2\x82";
+    const float cell = at.font->advance("\xC2\x81", at.text);
+    const float knob = share < 0 ? to_and_fro : done;
+    list.text(*at.font, at.text, x, at.base, bar, style.input);
+    list.text(*at.font, at.text, x + cell * (1 + knob * static_cast<float>(cells - 1)), at.base,
+              "\xC2\x83", style.input);
+    return cell * static_cast<float>(cells + 2);
+  }
+  const float y = at.top + at.row * 0.25f, h = at.row * 0.5f;
+  list.rect({x, y, width, h}, at.track);
+  if (share < 0)
+    list.rect({x + width * 0.75f * to_and_fro, y, width * 0.25f, h}, style.edge);
+  else
+    list.rect({x, y, width * done, h}, style.edge);
+  return width;
+}
+
+// What runs in the background, a row a job down from (right, top): the words, the bar, the share.
+void draw_busy(DrawList& list, const ConsoleStyle& style, const Font& font, float text, float row,
+               float ascent, float s, float right, float top, double time_s) {
+  constexpr double kSoonDone = 0.5;  // s: a job this short is never listed
+  constexpr size_t kMost = 4;
+  if (style.busy == nullptr && !core::anyone_busy()) return;
+  const std::vector<core::BusyRow> jobs =
+      style.busy != nullptr ? *style.busy : core::busy_rows(kSoonDone);
+  if (jobs.empty()) return;
+  constexpr int kCells = 8;
+  const float pad = 6 * s, gap = 10 * s;
+  const float share_w = font.advance("100%", text);
+  const float bar_w =
+      style.bar_glyphs ? font.advance("\xC2\x81", text) * static_cast<float>(kCells + 2) : 110 * s;
+  // The words get what is left of half the panel, the widest of them setting the plate's width.
+  const float most_w = std::max(0.0f, right * 0.5f - bar_w - share_w - 2 * gap);
+  const size_t shown = std::min(jobs.size(), kMost);
+  std::vector<std::string> words;
+  for (size_t i = 0; i < shown; ++i) words.push_back(fitted(font, text, jobs[i].words, most_w));
+  const std::string more =
+      jobs.size() > shown ? "+" + std::to_string(jobs.size() - shown) + " more" : std::string();
+  float words_w = more.empty() ? 0.0f : font.advance(more, text);
+  for (const std::string& w : words) words_w = std::max(words_w, font.advance(w, text));
+  const float bar_x = right - share_w - gap - bar_w, words_x = bar_x - gap;
+  const size_t rows = shown + (more.empty() ? 0 : 1);
+  // A plate nothing shows through: a long line of the scrollback runs on under it.
+  Color plate = style.list_fill;
+  plate.a = 1;
+  list.rect({words_x - words_w - pad, top - pad * 0.5f, right - words_x + words_w + 2 * pad,
+             static_cast<float>(rows) * row + pad},
+            plate, 3 * s);
+  Line at{&font, text, row, 0, top, style.list_lit};
+  for (size_t i = 0; i < shown; ++i, at.top += row) {
+    at.base = at.top + (row + ascent) * 0.5f - 1 * s;
+    list.text(font, text, words_x, at.base, words[i], style.input, Align::right);
+    draw_bar(list, style, at, bar_x, kCells, bar_w, jobs[i].share, time_s);
+    if (jobs[i].share < 0) continue;
+    const int percent = static_cast<int>(std::clamp(jobs[i].share, 0.0, 1.0) * 100);
+    list.text(font, text, right, at.base, std::to_string(percent) + "%", style.list_name,
+              Align::right);
+  }
+  if (!more.empty())
+    list.text(font, text, words_x, at.top + (row + ascent) * 0.5f - 1 * s, more, style.hint,
+              Align::right);
 }
 
 }  // namespace
@@ -297,26 +382,9 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
     list.text(font, text, fx, base, view.foot(), style.hint);
     if (view.foot_progress() >= 0) {
       const double clamped = std::clamp(view.foot_progress(), 0.0, 1.0);
-      const auto share = static_cast<float>(clamped);
       fx += font.advance(view.foot() + " ", text);
-      if (style.bar_glyphs) {  // the sheet's own bar and its knob
-        constexpr int kMiddle = 16;
-        // U+0080..U+0083 (the bar's ends, its middle, its knob) as their UTF-8 bytes: a "\u0080"
-        // is read through MSVC's narrow code page, which has no such characters.
-        std::string bar = "\xC2\x80";
-        for (int i = 0; i < kMiddle; ++i) bar += "\xC2\x81";
-        bar += "\xC2\x82";
-        const float cell = font.advance("\xC2\x81", text);
-        list.text(font, text, fx, base, bar, style.input);
-        list.text(font, text, fx + cell * (1 + share * (kMiddle - 1)), base, "\xC2\x83",
-                  style.input);
-        fx += cell * (kMiddle + 2);
-      } else {
-        const float bw = std::min(w * 0.3f, 240 * s), bh = row * 0.5f, by = input_top - row * 0.75f;
-        list.rect({fx, by, bw, bh}, style.list_fill);
-        list.rect({fx, by, bw * share, bh}, style.edge);
-        fx += bw;
-      }
+      fx += draw_bar(list, style, {&font, text, row, base, input_top - row, style.list_fill}, fx,
+                     16, std::min(w * 0.3f, 240 * s), clamped, time_s);
       const int percent = static_cast<int>(clamped * 100);
       list.text(font, text, fx, base, " " + std::to_string(percent) + "%", style.hint);
     }
@@ -364,6 +432,10 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
     draw_cursor(list, font, cursor_glyph, text, cx, input_top, row, base, s, style.cursor);
   }
   if (view.scroll() > 0) list.text(font, text, w - margin, base, "^ ^ ^", style.edge, Align::right);
+  // The background jobs at the panel's top, sliding in and out with it.
+  const auto drop = static_cast<float>(view.drop());
+  const float above = !view.full() && drop > 0 && drop < 1 ? cover / drop - cover : 0.0f;
+  draw_busy(list, style, font, text, row, ascent, s, w - margin, margin - above, time_s);
   list.pop_clip();
 
   // The suggestions, under the panel's edge from where the name starts.

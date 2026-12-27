@@ -4,6 +4,7 @@
 // ge:test tests/shooters_edge_q3_browse_test.cpp
 #include "shooters_edge/q3/net/q3_list.hpp"
 
+#include <cstdlib>
 #include <string_view>
 
 #include "gen3/server_list.hpp"
@@ -28,6 +29,15 @@ ge::net::ServerQuery q3_query() {
   q.protocol = ge::net::protocol_id("shooters_edge", 1);  // our servers' beats (sv_master)
   q.listing = listing_protocol("q3");                     // the rendezvous's list (sv_rendezvous)
   return q;
+}
+
+Plays q3_plays(const ge::net::ServerInfo& info) {
+  for (const auto& [key, value] : info.keys) {
+    if (key != "protocol") continue;
+    const int p = std::atoi(value.c_str());
+    return (p >= 43 && p <= 48) || (p >= 66 && p <= 71) ? Plays::yes : Plays::no;
+  }
+  return Plays::maybe;
 }
 
 }  // namespace shooters_edge::net

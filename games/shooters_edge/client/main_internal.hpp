@@ -277,6 +277,13 @@ struct ContentRow {
   const ge::classic::content::Profile& operator()() const { return f(); }
 };
 
+// A join waiting for its server's game to be the one loaded (main_join.cpp).
+struct JoinThen {
+  std::string game = {};  // a profile's id
+  std::string line = {};  // the console line said once it is loaded; "" none waits
+  bool adding = false;    // the game is not added: waits while SELECT GAME is up
+};
+
 // The window's first state (declared before its GPU device, so it outlives it), owned by run_main
 // and read by the frame's stages: each a default or a constant to begin with.
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
@@ -327,13 +334,12 @@ struct MainEarly {
   bool demo_noted = false;  // where it is was written down as the menu opened over it
   shooters_edge::menu::DemosStart demo_start;  // where the demo DEMOS asked for begins
   WindowStream stream;  // the window streamed live, once the player starts it (window_stream.hpp)
-  DiscordPresence discord;               // what is played shown on Discord (discord_presence.hpp)
-  std::optional<GameJoin> discord_join;  // a friend's game to join, once its game is open
-  bool discord_opening = false;          // that game was asked for
-  MapPictures map_pictures;              // the picture behind a demo's scores (map_pictures.hpp)
-  std::string map_pictures_of;           // the game they are shown for
-  VideoSaver videos;                     // demos and moments being saved as videos (video_save.hpp)
-  bool demo_folder_asked = false;        // the folder chooser is up for DEMOS
+  DiscordPresence discord;         // what is played shown on Discord (discord_presence.hpp)
+  JoinThen join_then;              // a join waiting for its server's game (main_join.cpp)
+  MapPictures map_pictures;        // the picture behind a demo's scores (map_pictures.hpp)
+  std::string map_pictures_of;     // the game they are shown for
+  VideoSaver videos;               // demos and moments being saved as videos (video_save.hpp)
+  bool demo_folder_asked = false;  // the folder chooser is up for DEMOS
   // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
   shooters_edge::menu::ClassicConsole con_look;
   shooters_edge::menu::BoardView board_view;
@@ -764,6 +770,12 @@ void pull_streamed(float* out, int frames, void* user);
 // Discord (main_discord.cpp): its settings, and each frame what is played told and a friend joined.
 void wire_discord(MainEarly& early);
 void discord_frame(MainRun& r, int64_t now_us);
+
+// Joining opens the server's game (main_join.cpp): each frame, a server that answers as another
+// game's; and `line` said in the game `game` (a profile's id), that game opened first when another
+// is loaded.
+void join_frame(MainRun& r);
+void join_in_game(MainRun& r, const std::string& game, std::string line);
 
 // `startdemos` and `stopdemo` (and `path`), over the frame's state once it is set.
 void add_demo_list_commands(MainEarly& early, MainLate& late, MainRun* const& stages,
