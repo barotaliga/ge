@@ -41,6 +41,7 @@ TEST(a_job_is_listed_while_it_runs) {
 
 TEST(jobs_on_many_threads) {
   std::vector<std::thread> crew;
+  crew.reserve(4);
   for (int t = 0; t < 4; t++)
     crew.emplace_back([] {
       for (int i = 0; i < 200; i++) {
