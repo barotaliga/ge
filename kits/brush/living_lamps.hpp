@@ -14,6 +14,11 @@
 // storm's flashes), and a 46 map's sun. A version 47 map whose sky names a sun keeps it and its
 // sky's own light, whatever sky is seen: its rooms and yards are painted to that hour.
 //
+// ONE LAMP, ONE LIGHT. A mapper piles lights into one lamp to make it brighter (a torch and a plain
+// light in it), and lights nothing shows are handed to the lamp they stand for (light_sources.hpp),
+// four to one. A figure throws the shadows of the few lamps that light it most, so a lamp told four
+// times would leave none for the others: point lights of one style within kOneLampM are one.
+//
 // A tile of the field names its few strongest lamps, so what one lamp can stand for is one lamp:
 // faces of one texture facing one way are joined where they lie close together (`lit_panels`), a
 // long strip cut into a row of lamps kStripUnits apart.
@@ -56,6 +61,7 @@ struct MaterialLights {
 MaterialLights material_lights(const Map& map, const MaterialBook& book,
                                const PictureMean& mean_of);
 
+inline constexpr double kOneLampM = 0.3;    // m: point lights nearer than this are one lamp
 inline constexpr double kStripUnits = 128;  // the longest piece of a panel that is one lamp
 
 // `map`'s lamps, with `albedo` (a texture's mean colour, linear) and the textures' glows. `lights`:

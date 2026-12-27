@@ -1569,6 +1569,10 @@ out at the pixel, every frame, from the lamps as they are now.
   GPU's walk asks the same picture (`trace_passes`), kept after the triangles in their own buffer. A
   scene with none is worked out bit for bit as before in the same time; with a tenth of its faces cut
   out, a map of 45,000 triangles and 2,300 lamps took 89 s instead of 83.
+- **One lamp is one light.** A mapper piles lights into one lamp to make it brighter, up to four. A
+  figure throws the shadows of the few lamps that light it most, and a tile names eight, so the
+  maps' point lights of one style within 30 cm are joined before the field is built
+  (`kits/brush/living_lamps.hpp`, `kOneLampM`): as bright two metres off, the brightest hue kept.
 - **A wide lamp glows on its own wall.** A flame hung 20 cm off a wall is not a point: its light
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
@@ -1771,7 +1775,11 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   adds up what his lowest surface over the ground by it covers of the sky (the form factor of a patch
   h over the point and d beside it, `h^2 / (pi (h^2 + d^2)^2)`; a sole on the floor counts as a cover
   0.32 m high, the leg it is the end of), 24 patches a pixel, 16 where the picture is smoothed over
-  frames. So it has the body's shape, lies on stairs, and goes by itself as he jumps. It shares the
+  frames. So it has the body's shape, lies on stairs, and goes by itself as he jumps. Only the light
+  from all round is held back: each point works out what the lamps and the moving lights the figure
+  is lit by give the floor there, less the figures' own shadows from them, and the shade is weighed by
+  the room's share of the whole (`round_share`). So a torch, a rocket or a gun's flash washes it out from the
+  side, and behind him, where he stands in that light's way, his cast shadow and the shade meet. It shares the
   marks' pass, before a game's own figures (Quake III Arena's), after the models; those take a little of it
   on their legs, less with the height. It goes with the figures' other shadows (`r_shadows_live 0`). The pass over the whole picture it replaces took 0.52 ms at 2560 x 1440
   on an Apple M3 Max, and 0.33 more in the passes it split.

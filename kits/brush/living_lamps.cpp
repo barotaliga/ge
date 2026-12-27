@@ -16,6 +16,7 @@
 
 #include "brush/fittings.hpp"
 #include "brush/srgb.hpp"
+#include "relight/field.hpp"
 
 namespace ge::brush {
 
@@ -26,8 +27,15 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kPanelShown = 128.0;  // a lightmap byte's worth of the bake's unit
 constexpr double kLampWide = 0.25;     // m: a lamp's half width at most, for its shadows' edges
 constexpr double kLampOut = 4;         // map units a panel's lamp stands out of its wall
+constexpr double kJoinedAtM = 2;       // m: where lights joined into one give what they gave apart
 
 double luma_of(const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+
+// How far a colour is from grey, 0..1.
+double tint_of(const double c[3]) {
+  const auto [least, most] = std::minmax({c[0], c[1], c[2]});
+  return most > 0 ? 1 - least / most : 0;
+}
 
 // `c`'s hue in linear light, its brightest channel kept: the later families' compiles multiply
 // their lights' colours as they are shown.
@@ -132,6 +140,51 @@ void tint_bulbs(const std::vector<LightEntity>& bulbs, std::span<const bake::Lig
   }
 }
 
+double off2(const bake::Light& a, const bake::Light& b) {
+  double d2 = 0;
+  for (int k = 0; k < 3; k++) d2 += (a.pos[k] - b.pos[k]) * (a.pos[k] - b.pos[k]);
+  return d2;
+}
+
+// The lights in one lamp as one (living_lamps.hpp): each point light goes into the first of its
+// style within kOneLampM, which stands where the strongest does and gives at kJoinedAtM what they
+// all gave there.
+void join_lamps(LivingInput& in) {
+  std::vector<bake::Light>& lamps = in.light.lights;
+  in.style.resize(lamps.size(), 0);
+  std::vector<double> given(lamps.size());  // what each gives at kJoinedAtM, of its colour
+  size_t kept = 0;
+  for (size_t i = 0; i < lamps.size(); i++) {
+    const bake::Light l = lamps[i];
+    const double gives = relight::lamp_fall(l, kJoinedAtM);
+    size_t at = kept;
+    if (l.kind == bake::LightKind::point && gives > 0)
+      for (size_t j = 0; j < kept && at == kept; j++)
+        if (lamps[j].kind == bake::LightKind::point && given[j] > 0 && in.style[j] == in.style[i] &&
+            off2(lamps[j], l) < kOneLampM * kOneLampM)
+          at = j;
+    if (at == kept) {
+      lamps[kept] = l;
+      in.style[kept] = in.style[i];
+      given[kept++] = gives;
+      continue;
+    }
+    const bake::Light had = lamps[at];
+    const double was = luma_of(had.colour) * given[at], more = luma_of(l.colour) * gives;
+    // One flame has one hue, that of the light in it that has most (relight/fixture.hpp).
+    const bake::Light& hue = tint_of(l.colour) > tint_of(had.colour) ? l : had;
+    bake::Light one = more > was ? l : had;
+    one.reach = had.reach > 0 && l.reach > 0 ? std::max(had.reach, l.reach) : 0;
+    const double now = relight::lamp_fall(one, kJoinedAtM);
+    const double of = std::max(luma_of(hue.colour), 1e-9);
+    for (int k = 0; k < 3; k++) one.colour[k] = hue.colour[k] * (was + more) / (of * now);
+    lamps[at] = one;
+    given[at] = now;
+  }
+  lamps.resize(kept);
+  in.style.resize(kept);
+}
+
 bool shows_sky(const Map& map) {
   return std::any_of(map.surfaces.begin(), map.surfaces.end(), [&map](const Surface& s) {
     return s.kind == SurfaceKind::sky ||
@@ -179,9 +232,11 @@ MaterialLights material_lights(const Map& map, const MaterialBook& book,
   return out;
 }
 
-LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albedo,
-                         std::span<const TextureGlow> glows, const MaterialLights* lights,
-                         const std::optional<bake::SkyDome>& dome) {
+namespace {
+
+LivingInput lamps_as_told(const Map& map, std::vector<std::array<float, 3>> albedo,
+                          std::span<const TextureGlow> glows, const MaterialLights* lights,
+                          const std::optional<bake::SkyDome>& dome) {
   LivingInput in;
   if (const Map off = lights_off(map); !off.entities.empty())
     in.off = map.family == Family::v46 ? map46_bake_lights(off, {}, nullptr).lights
@@ -258,6 +313,16 @@ LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albed
     lamps.resize(kept);
     in.style.resize(kept);
   }
+  return in;
+}
+
+}  // namespace
+
+LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albedo,
+                         std::span<const TextureGlow> glows, const MaterialLights* lights,
+                         const std::optional<bake::SkyDome>& dome) {
+  LivingInput in = lamps_as_told(map, std::move(albedo), glows, lights, dome);
+  join_lamps(in);
   return in;
 }
 
