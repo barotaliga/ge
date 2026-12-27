@@ -84,4 +84,7 @@ int q2_dmflags(const ge::ui::Page& page);
 // The credits' lines in order, a heading's starting with `+` (q2_credits.cpp).
 std::span<const std::string_view> q2_credits();
 
+// The mouse pointers its menus offer (`OwnLook::pointers`, q2_pointers.cpp).
+std::span<const PointerRow> q2_pointers();
+
 }  // namespace shooters_edge::menu

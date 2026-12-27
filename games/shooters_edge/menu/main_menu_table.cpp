@@ -62,6 +62,10 @@ constexpr Choice kRulesets[] = {{"NONE", "default"},
                                 {"QCON", "qcon"},
                                 {"THUNDERDOME", "thunderdome"},
                                 {"MTFL", "mtfl"}};
+// The mouse pointer (`m_pointer`): the system's arrow, then the loaded game's own by their numbers;
+// the menu names them (pointers.hpp).
+constexpr Choice kPointers[] = {{"SYSTEM", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
+static_assert(std::size(kPointers) == kPointerChoices + 1);
 constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings) is the played game's own, or
 // one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).
@@ -482,6 +486,14 @@ constexpr Entry kEntries[] = {
      .hint = "The mouse's sideways moves sidestep instead of turning.",
      .needs = "lookstrafe",
      .target = Target::client},
+    {.page = "options",
+     .id = "m_pointer",
+     .text = "MOUSE POINTER",
+     .kind = ItemKind::choice,
+     .hint = "The arrow in the menus: your system's, or one of the game's own.",
+     .needs = "m_pointer",
+     .target = Target::client,
+     .choices = kPointers},
     {.page = "options",
      .id = "hud_sbar",
      .text = "USE OLD STATUS BAR",

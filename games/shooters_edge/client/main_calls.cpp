@@ -662,6 +662,7 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
   game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
                                            : ge::classic::picture_upgrade(pics.cache));
   game_menu.wear(std::move(pics.menu_look));
+  game_menu.set_pointers(std::move(pics.pointers));
   shooters_edge::menu::classic_console(game_menu.art(), con_look);
   classic_art = std::move(pics.hud);
   classic_art.finish();
@@ -736,6 +737,26 @@ void mic_frame(MainRun& r, double t) {
   }
 }
 
+// The system's pointer dressed as `m_pointer` asks (menu/pointers.hpp), again when the choice, the
+// game or the window's size changes. A menu that draws a pointer of its own hides it, dress and
+// all.
+void dress_pointer(MainRun& r) {
+  const auto& menu = r.early.game_menu;
+  MainLate::PointerWorn now{menu.pointers_read(), menu.pointer(), 0};
+  if (now.which != nullptr)
+    now.size = shooters_edge::menu::pointer_size(
+        static_cast<int>(static_cast<float>(r.h) / r.px_per_unit));
+  if (now == r.late.pointer_worn) return;
+  r.late.pointer_worn = now;
+  ge::ui::PointerPicture made;
+  if (now.which != nullptr) {
+    ge::ui::PointerArt art = now.which->art;
+    art.size = now.size;
+    made = ge::ui::make_pointer(art);
+  }
+  ge::platform::set_pointer_picture(*r.window, made);
+}
+
 // Who has the mouse this frame (input/mouse_capture.hpp): taken, let go, or taken again when the
 // system let relative mode go while the keys hold it.
 void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool page_pointer) {
@@ -767,6 +788,7 @@ void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool page_poi
     const bool drawn = menu.open() ? menu.draws_pointer() : page_pointer;
     if (ge::platform::pointer_shown(*window) == drawn)
       ge::platform::set_pointer_shown(*window, !drawn);
+    dress_pointer(r);
   }
 }
 

@@ -29,4 +29,7 @@ const ClassicPages& q1_classic_pages();
 ClassicLayout q1_strip_layout(const ge::ui::Menu& menu, const ClassicArt& art, int width,
                               int height);
 
+// The mouse pointers its menus offer (`OwnLook::pointers`, q1_pointers.cpp).
+std::span<const PointerRow> q1_pointers();
+
 }  // namespace shooters_edge::menu

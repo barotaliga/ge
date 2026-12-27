@@ -181,8 +181,13 @@ and light for every game; the row says what this game's events mean to it.
 ## Its menus: `OwnLook` and `ClassicPages` (step 9)
 
 `games/shooters_edge/menu/own_look.hpp`. The pages are the engine's; the look says how they are drawn:
-`load`, `load_enhanced`, `draw`, `figure`, `lists`, `server_preview` (a server looked at with SPACE),
-`servers`, `games`, `demos`, `pointer`, `classic`.
+`load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `server_preview` (a server looked at
+with SPACE), `games`, `demos`, `pointer`, `pointers`, `classic`.
+
+**A game whose menus had no mouse pointer** fills `pointers`: a table of up to three of its status
+bar's pictures (`menu/pointers.hpp`'s `PointerRow`: the name on the options row, the picture, the
+columns kept, the lean, the brightness) and no code. `m_pointer` picks one, 0 the system's arrow, and
+classic mode holds it there. A game that drew its own fills `pointer` instead and offers none.
 
 `games/shooters_edge/menu/classic_view.hpp`, for a look in the classic picture set: `draw`, `figure`,
 `title`, `label_left`, `word`, `word_width`, `board`, `columns`, `question`, `setup_still`,

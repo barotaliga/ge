@@ -19,7 +19,7 @@
 // - `demo_bar 0|1|2`: hidden, shown a while after the pointer moves or a key (1), always.
 // - `demo_clock 0|1|2`: none, the time since the demo began, the recording's own clock.
 // - `demo_keys 0|1`: the watched player's held keys and the pointer's path, from a recording that
-//   keeps its players' input (demo_keys.hpp).
+//   keeps its players' input (replay/keys_trail.hpp).
 // - `demo_wait 0|1`: at the end the demo ends, or holds paused on its last frame.
 // - `demo_startup <demo>`: played once at start-up in place of the title's recordings.
 // - `cam_thirdperson 0|1`, `cam_dist <units>`: the player seen from behind; +forward and +back
@@ -68,7 +68,6 @@
 #include "shooter/controls.hpp"
 #include "shooter/demo_transport.hpp"
 #include "shooters_edge/client/demo_autotrack.hpp"
-#include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_record.hpp"
 #include "shooters_edge/client/demo_replays.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
@@ -141,11 +140,11 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   static constexpr int bench_dumps = 1;           // each timedemo's result kept in timedemo.log
   const PlaceNames* places = nullptr;             // the table's `%l` (null: someplace)
   const ge::console::Console* console = nullptr;  // the table's words
-  // The keys over the demo (`demo_keys`, demo_keys.hpp): the watched player's held keys and the
-  // pointer's path, read off the recording the first time they are asked for (`keys_state` 0 not
-  // tried, 1 read, -1 none: the reason said once).
+  // The keys over the demo (`demo_keys`, hud/keys_overlay.hpp): the watched player's held keys and
+  // the pointer's path, read off the recording the first time they are asked for (`keys_state` 0
+  // not tried, 1 read, -1 none: the reason said once).
   int keys_state = 0;
-  std::shared_ptr<const DemoKeys> keys_read;
+  std::shared_ptr<const ge::replay::InputTrack> keys_read;
   int autotrack = 0;    // `cam_autotrack`: the view follows the hottest player
   int hightrack = 0;    // `cam_hightrack`: the view follows the top fragger
   AutotrackPlan plan;   // autotrack's, worked out the first time it is on

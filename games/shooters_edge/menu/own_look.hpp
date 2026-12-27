@@ -17,10 +17,12 @@
 #pragma once
 
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/pointers.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 
@@ -74,6 +76,9 @@ struct OwnLook {
   // window hides the system's pointer while it is drawn. Null: the system's pointer shows.
   void (*pointer)(const void* art, ge::ui::DrawList& list, float x, float y,
                   const OwnLookFrame& frame) = nullptr;
+  // The pointers the game offers in the system's pointer's place (`m_pointer`, pointers.hpp), the
+  // first its default, for a look with no `pointer` of its own. Empty: the system's arrow.
+  std::span<const PointerRow> pointers = {};
   // `load` with classic-enhance's copies in the place of the pictures `upgrade` has. Null: the
   // look always wears the pack's own pictures. Called through `load_look`.
   std::shared_ptr<const void> (*load_enhanced)(const FindFile& find,

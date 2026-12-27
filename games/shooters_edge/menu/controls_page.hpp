@@ -32,10 +32,9 @@ struct Control {
 };
 // The moves every game shares, in the classic page's order.
 std::span<const Control> controls();
-// The keys bound to exactly `command` in the game's binds, in the binds' order.
-std::vector<std::string> bound_keys(const ge::console::Binds& binds, std::string_view command);
-// The same, and the keys bound to any spelling the loaded game has for `command` (its command
-// synonyms: Quake III's `+scores` is the move `+showscores`).
+// The engine's `keys_of`, `bind_key` and `clear_keys` for a command, with its older spelling.
+// The keys bound to `command` or to any spelling the loaded game has for it (its command
+// synonyms: Quake III's `+scores` is the move `+showscores`), in the binds' order.
 std::vector<std::string> bound_keys(const ge::console::Console& con, std::string_view command);
 // `key` (a bind name: `w`, `mouse1`, `mwheelup`) bound to `command`; a move that had two keys
 // already loses them first, as the classic menu does. False when `key` names no key.

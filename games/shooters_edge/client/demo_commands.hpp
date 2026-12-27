@@ -15,16 +15,18 @@
 //
 // ge:summary A client recording's own commands read for the commands track of its packed file
 // ge:keywords demo commands-track client-recording usercmd demo-inputs pack replay-inputs qwd
-// ge:keywords demo_commands command-frame
+// ge:keywords demo_commands command-frame recorded_commands demo_keys keys-overlay
 // ge:skill replay shooter
-// ge:test tests/shooters_edge_demo_commands_test.cpp
+// ge:test tests/shooters_edge_demo_commands_test.cpp tests/shooters_edge_demo_keys_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "replay/commands.hpp"
+#include "replay/keys_trail.hpp"
 
 namespace shooters_edge::client {
 
@@ -40,6 +42,13 @@ struct CommandFrame {
 // False (and nothing in `frames`) for a recording that is no client recording or holds none.
 bool demo_commands(std::span<const uint8_t> recording, ge::replay::CommandLayout& layout,
                    std::vector<CommandFrame>& frames);
+
+// The same commands one after another, each with its time: what the keys over a demo read when the
+// recording has no commands track (`demo_keys`, replay/keys_trail.hpp).
+bool recorded_commands(std::span<const uint8_t> recording, ge::replay::CommandLayout& layout,
+                       std::vector<ge::replay::TimedCommand>& commands);
+// `find_input`'s sources with it; `no_keys` is what a player reads when there are none.
+ge::replay::InputSources recording_input(std::string no_keys = {});
 
 // The frames written onto `track` of `w`, a second of them a block. Times never go back: a frame
 // earlier than the last written is stamped with the last's time.

@@ -417,6 +417,20 @@ bool held(const Entry& e, const Host& host) {
   return c != nullptr && c->lock != nullptr && c->lock->fixed;
 }
 
+// The mouse pointer's row: the system's arrow, then the game's pointers by their names, in the
+// order of the row's values 0, 1, 2 ...; dimmed when the game offers none.
+void pointer_row(ge::ui::Item& it, const Host& host) {
+  const size_t offered = host.pointers != nullptr ? host.pointers->size() : 0;
+  if (offered == 0) it.disabled = true;
+  if (it.choices.empty()) return;
+  it.choices.resize(1);
+  for (size_t i = 0; i < offered; i++) it.choices.push_back((*host.pointers)[i].name);
+  double x = 0;
+  const int value =
+      ge::console::parse_number(host_value(host, "m_pointer"), x) ? static_cast<int>(x) : 0;
+  it.choice = std::clamp(value, 0, static_cast<int>(it.choices.size()) - 1);
+}
+
 // A plain setting's row: its value read into the switch, the choice or the slider.
 void read_setting(const Entry& e, ge::ui::Item& it, const Host& host) {
   std::string v = host_value(host, cvar_of(e));
@@ -509,6 +523,10 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
         for (const std::string_view w : figure_weapons(game_table(table_of(host)).own_figures))
           it.choices.emplace_back(w);
         it.choice = std::clamp(was, 0, static_cast<int>(it.choices.size()) - 1);
+        continue;
+      }
+      if (e->needs == "m_pointer") {
+        pointer_row(it, host);
         continue;
       }
       if (e->page == "host" && e->id == "teamplay") {  // Dissolution's games with its maps
