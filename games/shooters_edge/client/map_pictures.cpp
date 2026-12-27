@@ -14,6 +14,7 @@
 
 #include "lab/png.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -30,6 +31,12 @@ constexpr double kLookS = 0.2;  // the program drawing one is looked at this oft
 // Another number when the pictures are drawn in another way: every one is then drawn again.
 constexpr const char* kDrawn = "1";
 
+size_t map_bytes(const SearchPath& files, const pf::GameProfile& game, const std::string& map) {
+  std::vector<uint8_t> store;
+  return find_file(files, ge::classic::content::asset_path(pf::content_of(game).maps, map), store)
+      .size();
+}
+
 }  // namespace
 
 void MapPictures::show_game(VideoPlace place, const SearchPath& files) {
@@ -38,6 +45,36 @@ void MapPictures::show_game(VideoPlace place, const SearchPath& files) {
   wanted_.clear(), resting_.clear();
   place_ = std::move(place);
   files_ = &files;
+  other_.reset();
+}
+
+const SearchPath* MapPictures::other() {
+  const pf::GameProfile* game = pf::find_game(place_.game);
+  if (game == nullptr || files_ == nullptr) return nullptr;
+  const ge::classic::content::Profile& content = pf::content_of(*game);
+  if (!ge::classic::content::two_programs(content)) return nullptr;
+  if (!other_) {
+    other_.emplace();
+    std::string why;  // the open packs say what is wrong with a folder
+    if (!open_game_dir(place_.basedir, place_.folder, *other_, why, content, !files_->multiplayer))
+      *other_ = {};
+  }
+  return other_->folder.empty() ? nullptr : &*other_;
+}
+
+const SearchPath* MapPictures::holder(const std::string& map) {
+  const pf::GameProfile* game = pf::find_game(place_.game);
+  if (game == nullptr || files_ == nullptr) return nullptr;
+  if (map_bytes(*files_, *game, map) > 0) return files_;
+  const SearchPath* apart = other();
+  return apart != nullptr && map_bytes(*apart, *game, map) > 0 ? apart : nullptr;
+}
+
+bool MapPictures::match_holds(const std::string& map) {
+  const pf::GameProfile* game = pf::find_game(place_.game);
+  if (game == nullptr || files_ == nullptr) return false;
+  const SearchPath* apart = files_->multiplayer ? nullptr : other();
+  return map_bytes(apart != nullptr ? *apart : *files_, *game, map) > 0;
 }
 
 void MapPictures::stop() {
@@ -74,16 +111,14 @@ const ge::ui::Image* MapPictures::of(const std::string& map) {
   return k != nullptr && !k->image.empty() ? &k->image : nullptr;
 }
 
-fs::path MapPictures::file_of(const std::string& map) const {
+fs::path MapPictures::file_of(const std::string& map) {
   const pf::GameProfile* game = pf::find_game(place_.game);
   if (game == nullptr || files_ == nullptr || place_.home.empty()) return {};
   // A map's name out of a recording is somebody else's text: never a path of its own.
   if (map.find_first_of("/\\:") != std::string::npos || map.starts_with('.')) return {};
-  std::vector<uint8_t> store;
-  const size_t bytes =
-      find_file(*files_, ge::classic::content::asset_path(pf::content_of(*game).maps, map), store)
-          .size();
-  if (bytes == 0) return {};
+  const SearchPath* in = holder(map);
+  if (in == nullptr) return {};
+  const size_t bytes = map_bytes(*in, *game, map);
   return fs::path(place_.home) / "map-pictures" / place_.game /
          (map + "-" + std::to_string(bytes) + "-" + kDrawn + ".png");
 }
@@ -123,8 +158,9 @@ void MapPictures::frame(double now, bool playing) {
 
   if (const Known* k = known(want); k == nullptr) {
     if (read(file_of(want), want)) return;
-    if (std::optional<ge::assets::Image> own =
-            ge::classic::content::open_picture(*files_, "levelshots/" + want)) {
+    const SearchPath* in = holder(want);
+    if (std::optional<ge::assets::Image> own = ge::classic::content::open_picture(
+            in != nullptr ? *in : *files_, "levelshots/" + want)) {
       ge::ui::Image image;
       image.width = own->width, image.height = own->height, image.rgba = std::move(own->rgba);
       keep(want, std::move(image), false);

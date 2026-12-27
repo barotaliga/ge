@@ -12,14 +12,20 @@
 // is drawn at a time. A map the game's files do not hold is asked for once. The file is named by
 // the map and its size, so a changed map gets its own.
 //
+// A game with two programs (load_order.hpp's `two_programs`) plays with one's packs open; a map
+// only the other's packs hold is found in those, opened the first time they are needed, so a list
+// of servers shows the matches' maps while the campaign's packs are open.
+//
 // ge:summary A map's picture for the menus: drawn beside the window and kept, else the packs' own
 // ge:keywords map-pictures map_pictures levelshot map-still menu-background picture-cache mapstill
+// ge:keywords two-programs match-files has-map
 // ge:skill shooter ui
 // ge:test tests/shooters_edge_map_pictures_test.cpp
 #pragma once
 
 #include <filesystem>
 #include <list>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,8 +54,12 @@ class MapPictures {
   bool idle() const { return pid_ == 0; }  // none is being drawn
   void stop();                             // the program drawing one, ended
 
+  // Whether the packs a match is played with hold `map`: of a game with two programs the
+  // multiplayer one's, whichever are open.
+  bool match_holds(const std::string& map);
+
   // Where a map's picture is kept; empty: the game's files hold no such map, or nothing is kept.
-  std::filesystem::path file_of(const std::string& map) const;
+  std::filesystem::path file_of(const std::string& map);
 
  private:
   struct Known {
@@ -58,15 +68,20 @@ class MapPictures {
     bool settled = true;  // false: the packs' own, until one is drawn
   };
   const Known* known(const std::string& map);
+  // The other program's files, opened once; null: the game has one program, or they do not open.
+  const SearchPath* other();
+  // The files that hold `map`, the open ones first; null: none.
+  const SearchPath* holder(const std::string& map);
   void keep(const std::string& map, ge::ui::Image image, bool settled = true);
   void settle(const std::string& map);  // no better one is coming
   bool read(const std::filesystem::path& file, const std::string& map);
 
   VideoPlace place_;
   const SearchPath* files_ = nullptr;
-  std::list<Known> known_;  // the last used first
-  std::string wanted_;      // since the last frame
-  std::string resting_;     // wanted since `since_`
+  std::optional<SearchPath> other_;  // the other program's; a folder of "": they did not open
+  std::list<Known> known_;           // the last used first
+  std::string wanted_;               // since the last frame
+  std::string resting_;              // wanted since `since_`
   double since_ = 0, look_ = 0;
   long pid_ = 0;  // drawing `drawing_` into `file_`
   std::string drawing_;

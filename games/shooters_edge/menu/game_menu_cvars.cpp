@@ -250,7 +250,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         }
         for (size_t i = 1; i < a.size(); i++) {
           ui::MenuInput in;
-          if (a[i] == "space") {  // enter everywhere but on DEMOS, which reads the letter first
+          if (a[i] == "space") {  // enter but on DEMOS and JOIN A GAME, which read the letter
             in.accept = true;
             in.letter = ' ';
           } else if (!ui::menu_key(a[i], in)) {

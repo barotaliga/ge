@@ -1,5 +1,6 @@
 // The maps' pictures for the menus (client/map_pictures.hpp): one kept on the disk is read once the
-// map is rested on, a map the files lack has none, and a map's name is never a path.
+// map is rested on, a map the files lack has none, a map's name is never a path, and a game with
+// two programs finds the matches' maps while the campaign's packs are open.
 //
 // ge:summary MapPictures: the kept picture read after a rest, missing maps, hostile names
 // ge:keywords map-pictures map_pictures kept-picture rest hostile-name
@@ -12,8 +13,10 @@
 
 #include "check.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/map_pictures.hpp"
 #include "vfs/search.hpp"
+#include "vfs/zip.hpp"
 
 namespace fs = std::filesystem;
 namespace cl = shooters_edge::client;
@@ -52,6 +55,38 @@ TEST(a_kept_picture_is_read_once_its_map_is_rested_on) {
   for (int k = 0; k < 3; k++) {
     CHECK(pictures.of("tower") == nullptr);  // no such map: none, and nothing started
     pictures.frame(2.0 + k, false);
+  }
+  fs::remove_all(dir);
+}
+
+// Each program of the game leaves the other's packs unmounted: a match's map is known and has its
+// picture's place whichever is open, and a match is never played from the campaign's packs.
+TEST(a_match_s_map_is_found_while_the_campaign_s_packs_are_open) {
+  namespace cc = ge::classic::content;
+  const cc::Profile& game = *cc::find_profile("rtcw");
+  const fs::path dir = fs::temp_directory_path() / "se_map_pictures_two_test";
+  fs::remove_all(dir);
+  const fs::path base = dir / std::string(game.base_dir);
+  fs::create_directories(base);
+  const auto pack = [&base](const char* name, const char* map) {
+    const std::vector<uint8_t> zip =
+        ge::vfs::write_stored_zip({{map, std::vector<uint8_t>{'a', ' ', 'm', 'a', 'p'}}});
+    std::ofstream(base / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+  };
+  pack("sp_pak1.pk3", "maps/escape1.bsp");
+  pack("mp_pak0.pk3", "maps/mp_beach.bsp");
+  for (const bool multiplayer : {false, true}) {
+    cl::SearchPath files;
+    std::string error;
+    CHECK_MSG(cl::open_game_dir(dir.string(), "main", files, error, game, multiplayer), error);
+    cl::MapPictures pictures;
+    CHECK(!pictures.match_holds("mp_beach"));  // no game shown yet
+    pictures.show_game(
+        {.game = "rtcw", .basedir = dir.string(), .folder = "main", .home = dir.string()}, files);
+    CHECK(pictures.match_holds("mp_beach") && !pictures.match_holds("escape1"));
+    CHECK(!pictures.file_of("mp_beach").empty() && !pictures.file_of("escape1").empty());
+    CHECK(!pictures.match_holds("mp_base") && pictures.file_of("mp_base").empty());
   }
   fs::remove_all(dir);
 }
