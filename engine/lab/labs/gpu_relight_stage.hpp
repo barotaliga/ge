@@ -114,6 +114,7 @@ struct Shot {
   float bump = 1, bright = 1, dark = 0;
   float lamps = 1;  // every lamp at this times its level
   double time = 0;  // the lamps' styles
+  double sway = 0;  // every still lamp's flame this far along +x, m
   std::vector<bake::Light> guests;
   std::vector<Figure> figures;
   std::vector<render::RelightDoor> doors;

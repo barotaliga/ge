@@ -101,12 +101,13 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
   while (there != 0u) {
     let s = relight.shades[(l.shades & 255u) + firstTrailingBit(there)];
     there &= there - 1u;
-    let z = dot(q, s.axis.xyz);
+    let seen = q - vec3f(s.range.zw, s.across.w);  // from where its flame stands now
+    let z = dot(seen, s.axis.xyz);
     if (z <= s.range.x) {
       continue;
     }
     let down = cross(s.axis.xyz, s.across.xyz);
-    let p = vec2f(dot(q, s.across.xyz), dot(q, down)) / (z * s.axis.w);
+    let p = vec2f(dot(seen, s.across.xyz), dot(seen, down)) / (z * s.axis.w);
     // The figure's round fills the tile's circle: past it by more than the search, nothing stands.
     let reach = clamp(l.radius * (z - s.range.x) / (z * s.range.x * s.axis.w), 0.02, 0.4);
     if (any(abs(p) >= vec2f(1.0)) || length(p) >= 1.0 + reach) {
@@ -127,10 +128,10 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
     // A wall's zero is known when the shader is built, so all this falls away for it.
     var slope = vec2f();
     if (any(plane != vec3f())) {
-      let off = dot(plane, q);
+      let off = dot(plane, seen);
       slope = vec2f(-dot(plane, s.across.xyz), dot(plane, down)) * sign(off) * f32(depth < 1.0) *
               2 * low * s.axis.w /
-              (size * max(abs(off), 0.02 * length(plane) * length(q) + 1e-20));
+              (size * max(abs(off), 0.02 * length(plane) * length(seen) + 1e-20));
     }
     let own = depth - 0.002 - dot(abs(slope), texel);
     // The mean depth of what stands between, over the disc the lamp's size could reach it through.

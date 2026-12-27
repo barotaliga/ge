@@ -571,6 +571,9 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
     levels[i] =
         shot.lamps * (shot.time > 0 ? relight_scene::style_level(w.styles[i], shot.time) : 1.0f);
   gr::set_relight_levels(s.relight, levels);
+  std::vector<std::array<float, 3>> sway;
+  if (shot.sway != 0) sway.assign(levels.size(), {static_cast<float>(shot.sway), 0, 0});
+  gr::set_relight_sway(s.relight, sway);
   if (shot.dome != nullptr) gr::set_relight_sky(s.relight, *shot.dome);
   stage_figures(d, s, w, field, shot, levels, v);
   if (!s.weapons.empty())

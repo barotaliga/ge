@@ -53,11 +53,12 @@ struct RelightRound {
 // figures' as given. `step` is the share a pair gains or, at half the pace, loses this frame; 1 or
 // more: nothing fades. `holds` is what the last call left, the caller's to keep and to clear for a
 // new world. `wishes` in any order; a lamp not among a figure's wishes lights it no more, and one
-// for which `here` is 0 (by its name) was not there in the last frame, or is gone.
+// for which `here` is 0 (by its name) was not there in the last frame, or is gone. With an `eye`,
+// when more than `most` are wanted those nearest it come first, by worth over distance.
 std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
                                             std::span<const RelightRound> figures,
                                             std::vector<RelightWish> wishes,
                                             std::span<const uint8_t> here, uint32_t each,
-                                            uint32_t most, float step);
+                                            uint32_t most, float step, const float* eye = nullptr);
 
 }  // namespace ge::render
