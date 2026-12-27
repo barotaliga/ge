@@ -21,11 +21,11 @@ namespace {
 
 namespace ui = ge::ui;
 
-// Screen px a glyph's px: whole, about 80 letters across a window lying down and 45 across one
-// standing up; a player's own menu size makes it larger or smaller in step.
+// Screen px a glyph's px: whole, from 80 to 120 letters across a window lying down and 45 across
+// one standing up; a player's own menu size makes it larger or smaller in step.
 float letter_scale(const ClassicArt& art, int width, int height) {
   const float w = static_cast<float>(width), h = static_cast<float>(height);
-  const float fit = w > h ? std::min(w / 640, h / 360) : w / 360;
+  const float fit = w > h ? std::min(w / 800, h / 420) : w / 360;
   float scale = std::max(1.0f, std::floor(fit + 0.4f));
   if (art.scale > 0) {
     const float menu = std::max(1.0f, std::floor(std::min(w / 320, h / art.screen_height())));
