@@ -97,6 +97,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/own_body.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -1220,6 +1221,7 @@ void run(gl::Lab& lab) {
     if (by_rules || bare || cl::q3_worn_fx(wear)) models.names = names;
     if (by_rules && !stood.empty()) models.listed = stood.back().models;
     const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
+    cl::own_maps_at_once(true);  // a player's textures drawn whole in the first picture
     cl::WorldDrawPtr world =
         cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
                               error, models, cl::q3_adapter());

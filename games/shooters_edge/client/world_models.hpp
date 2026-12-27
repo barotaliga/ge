@@ -57,6 +57,7 @@
 #include "brush/app/material_draw.hpp"
 #include "brush/lamp_flares.hpp"
 #include "brush/map.hpp"
+#include "brush/surface_maps.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
 #include "render/morph.hpp"
@@ -601,6 +602,9 @@ struct ModelsRead {
   bool skin_fullbrights = true;       // the game's (GameProfile::skin_fullbrights)
   float map_flares = 1;               // the game's (GameProfile::map_flares)
   std::shared_ptr<SkinsAhead> ahead;  // between start_models and finish_models
+  // The maps a player gives with a model's skin (classic/content/own_maps.hpp), by its entry in
+  // `morphs`: worn when the skins are settled.
+  std::vector<std::pair<uint32_t, ge::brush::SurfaceMaps>> own_maps;
 };
 // Reads `load.names` through `game`'s adapter and `palette`; a file missing or refused is
 // reported once and drawn as nothing.

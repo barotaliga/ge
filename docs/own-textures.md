@@ -1,0 +1,96 @@
+# Your own textures
+
+Put your own high-resolution textures in a game's folder and they are drawn in place of the game's.
+It works the same way in Quake, QuakeWorld, Quake II and Quake III. Each texture can also bring its
+bumps, its shine and its glow. Whatever you leave out is made from your picture.
+
+## Where
+
+Everything goes under the game's own folder in the data folder (type `path` in the console to see
+where the game reads its files; on a Mac it is in
+`~/Library/Application Support/gameengine2/shooters_edge/data/` unless you chose another):
+
+```
+q1/id1/                          Quake and QuakeWorld
+  textures/
+    city4_2.png                  this texture on every map
+    city4_2_norm.png             its bumps (a normal map)
+    city4_2_gloss.png            its shine
+    city4_2_luma.png             what glows on it
+    dm3/
+      city4_2.png                the same texture on dm3 only: it wins there
+    #lava1.png                   a name with * in it is written with #
+    models/
+      player_0.png               a model's first skin
+    my-textures.pk3              a whole pack, left as you got it
+    dm3.pk3                      any name works
+  progs/
+    player.mdl_0.png             a model's first skin, beside the model: the same thing
+q2/baseq2/
+  textures/
+    e1u1/
+      floor1_1.png               Quake II keeps its textures in folders of their own
+      floor1_1_norm.png
+    base1/
+      e1u1/
+        floor1_1.png             on the map base1 only
+q3/baseq3/
+  textures/
+    base_wall/
+      concrete.png               Quake III: a loose file is enough, no pk3 needed
+      concrete_norm.png
+    q3dm17/
+      base_wall/
+        concrete.png             on q3dm17 only
+    my-textures.pk3
+  models/players/sarge/
+    blue.png                     a player's skin
+```
+
+- A picture is `.png`, `.tga` or `.jpg`. It may be up to 8 times as wide and tall as the game's own;
+  a larger one is made smaller to that.
+- **Texture packs** are `.pk3`, `.pak`, `.pkz` or `.zip` files lying in `textures/`. It does not matter
+  how one was packed: `textures/city4_2.png`, `city4_2.png`, `some pack/textures/city4_2.png` and
+  `id1/textures/city4_2.png` inside it all mean `textures/city4_2.png`, and a folder named after a map
+  is for that map. The pack's own name means nothing. Put a `_` first in its name to turn it off.
+- When the same texture is there more than once, the one for the map wins over the one for every map;
+  then a loose file wins over a pack, and of two packs the later by name.
+- Several textures can share one picture: a text file `city4_1.link` that says `city4_2.png`.
+- New files are seen at the next map (or type `r_reload`).
+- A server that checks everyone's files (a pure server) shows only the game's own textures.
+
+## Bumps, shine and glow
+
+Beside `city4_2.png`, with the same name and one of these endings:
+
+| Ending | Also read as | What it is |
+| --- | --- | --- |
+| `_norm` | `_normal` | The normal map: red to the right, green **up**. Its alpha, when it has one, is the height |
+| `_bump` | `_height` | The height as a grey picture, white the top. Without a `_norm` the bumps are made from it |
+| `_gloss` | | The shine: bright is polished, dark is dull |
+| `_rough` | `_roughness` | The same the other way round: white is dull. It wins over `_gloss` |
+| `_luma` | `_glow` | What gives light by itself, in its own colours, on black |
+
+Every one is optional, and each may lie in any of the places the texture itself may. They also work
+alone: `city4_2_norm.png` with no `city4_2.png` gives the game's own texture your bumps. If a normal
+map looks pressed in where it should stand out, its green is the other way: turn that channel over.
+
+**What you leave out is made for you.** When a texture of yours has no bumps or no shine of its own,
+they are made from your picture beside the game, a second or so each, the first time a map uses it;
+the map is drawn again when they are done. They are kept in `own-textures/` in the cache folder, apart
+from the game's own enhanced textures, so running `enhance` never touches yours. A glow is never
+guessed: a wall glows only where `_luma` says so. Water, lava and the sky get no bumps.
+
+The bumps, the shine and the glow go with `r_textures_upscale`, so with **QUALITY 0** your
+pictures are still drawn, but flat, as the game first drew its own. `r_relief 0` turns off all bumps alone.
+
+Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (`_reflect`) and
+coloured shine. A coloured `_gloss` is read by its brightness. Quake III's player and item models
+take your pictures, but no bumps for them yet.
+
+## For agents
+
+`games/shooters_edge/classic/content/own_pictures.hpp` finds the files, `own_maps.hpp` beside it reads
+the maps, `kits/brush/surface_maps.hpp` lays them into a map's atlas, and
+`classicenhance/own_maps.hpp` makes the missing ones (`client/own_maps_job.hpp` runs it beside the
+game). The rows are in [`docs/goals/M152.md`](goals/M152.md).
