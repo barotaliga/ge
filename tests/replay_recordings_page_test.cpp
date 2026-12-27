@@ -7,6 +7,7 @@
 // ge:skill ui replay testing
 #include "replay/recordings_page.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -275,4 +276,81 @@ TEST(every_view_fits_every_screen_and_its_rows_answer_the_pointer) {
   CHECK(d.page.selection()->name == "c.rec");
   CHECK(d.page.input(in) == RecordingsResult::play);
   CHECK(d.page.chosen().name == "c.rec");
+}
+
+TEST(a_press_on_the_heads_the_scores_or_half_a_button_does_what_it_shows) {
+  Desk d;
+  d.open(three());
+  RecordingsPage::Boxes boxes;
+  boxes.rows = {{0, 20, 100, 10}, {0, 30, 100, 10}, {0, 40, 100, 10}};
+  boxes.heads = {{RecordingColumn::date, {0, 10, 40, 10}},
+                 {RecordingColumn::map, {50, 10, 40, 10}}};
+  boxes.scores = {120, 20, 80, 80};
+  boxes.place = {120, 0, 40, 10};
+  const auto click = [&](float x, float y) {
+    d.page.take_boxes(boxes);
+    RecordingsInput in;
+    in.click = true;
+    in.pointer = {x, y};
+    d.page.input(in);
+  };
+  click(60, 15);
+  CHECK(d.page.view() == RecordingsView::columns);
+  CHECK(d.page.column_rows()[d.page.column_selected()].column == RecordingColumn::map);
+  d.press(&RecordingsInput::back);
+  click(150, 50);
+  CHECK(d.page.view() == RecordingsView::board);
+  d.press(&RecordingsInput::back);
+  const std::string first = d.page.place();
+  click(155, 5);
+  const std::string next = d.page.place();
+  CHECK(next != first);
+  click(125, 5);
+  CHECK(d.page.place() == first);
+}
+
+TEST(the_whole_window_holds_the_games_board_or_the_pages_own) {
+  Desk d;
+  RecordingFacts f = match("a.rec", "keep", 1000000);
+  f.teamplay = true;
+  f.teams = {{"red", 10}, {"blue", 20}};
+  for (int i = 0; i < 4; i++) {
+    RecordedPlayer p;
+    p.name = "p" + std::to_string(i);
+    p.team = i % 2 == 0 ? "red" : "blue";
+    p.score = i;
+    p.minutes = 20;
+    f.players.push_back(p);
+  }
+  bool holds = false;
+  int asked = 0;
+  RecordingsSetup setup{.library = &d.library, .settings = &d.settings, .cvars = &d.con.cvars()};
+  setup.packed = {f};
+  setup.board = [&](ge::ui::DrawList&, const ge::ui::Rect&, const RecordingFacts& of) {
+    asked += of.name == "a.rec" ? 1 : 0;
+    return holds;
+  };
+  d.page.open(std::move(setup));
+  d.type(" ");
+  std::vector<std::string> said;
+  const ge::ui::MenuStyle style;
+  ge::ui::PageLetters l = ge::ui::style_letters(style, 1);
+  l.words = [&](ge::ui::DrawList&, ge::ui::Vec2, std::string_view t, ge::ui::LetterRole) {
+    said.emplace_back(t);
+  };
+  ge::ui::DrawList out;
+  out.begin(1280, 720);
+  d.page.draw(out, l);
+  std::vector<std::string> names;
+  for (const std::string& s : said) {
+    const std::string name = s.substr(std::min(s.find_first_not_of(' '), s.size()));
+    if (name == "red" || name == "blue" || name.starts_with("p")) names.push_back(name);
+  }
+  CHECK(asked == 1);
+  CHECK((names == std::vector<std::string>{"blue", "p3", "p1", "red", "p2", "p0"}));
+  CHECK(std::count(said.begin(), said.end(), "TIME") == 1);
+  holds = true;
+  said.clear();
+  d.page.draw(out, l);
+  CHECK(asked == 2 && std::count(said.begin(), said.end(), "TIME") == 0);
 }

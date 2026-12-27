@@ -241,8 +241,14 @@ TEST(the_search_box_shows_the_end_of_what_is_typed_and_the_keys_wrap) {
   CHECK(std::any_of(said.begin(), said.end(), [](const Said& s) {
     return s.text.starts_with("...") && s.text.ends_with("till the end");
   }));
-  CHECK(said_that(said, "ENTER JOIN   SPACE LOOK   F FIND"));
-  CHECK(!said_that(said, "ESC BACK   ENTER JOIN"));
+  std::vector<float> lines;  // each key by its line, and what it does after it
+  for (size_t i = 0; i < said.size(); i++) {
+    if (said[i].role != ui::LetterRole::key) continue;
+    CHECK(i + 1 < said.size() && said[i + 1].role == ui::LetterRole::faded);
+    CHECK(said[i + 1].at.y == said[i].at.y && said[i + 1].at.x > said[i].at.x);
+    lines.push_back(said[i].at.y);
+  }
+  CHECK(lines.size() == p.keys.size() && lines.front() == lines[1] && lines.front() < lines.back());
 }
 
 TEST(a_look_draws_the_games_board_or_says_nobody_is_there) {
@@ -280,4 +286,31 @@ TEST(the_columns_a_player_chose_are_read_and_written) {
   const auto lines = ui::column_choice_lines(two, kColumns, {"name"}, 1);
   CHECK(lines[1].right == "NO ROOM" && lines[1].role == ui::LetterRole::lit);
   CHECK(lines[2].right == "HIDDEN");
+}
+
+TEST(the_foot_keeps_clear_of_its_corners_and_says_which_rows_are_in_view) {
+  std::vector<Said> said;
+  PageLetters l = letters_of(true, said);
+  l.corner_left = 120;
+  l.corner_right = 130;
+  l.corner_high = 60;
+  for (const float w : {1280.0f, 390.0f}) {
+    said.clear();
+    ui::ListPage p = servers(w, 844);
+    p.keys = {"ENTER JOIN", "SPACE LOOK", "ESC BACK"};
+    ui::DrawList out;
+    out.begin(static_cast<int>(w), 844);
+    const ui::PageBoxes boxes = ui::draw_list_page(out, l, p);
+    CHECK_MSG(boxes.faults.empty(), boxes.faults.empty() ? "" : boxes.faults[0]);
+    size_t keys = 0;
+    bool range = false;
+    for (const Said& s : said) {
+      if (s.role == ui::LetterRole::key) keys++;
+      range = range || s.text.ends_with(" of 40");
+      const float end = s.at.x + l.width(s.text);
+      if (s.at.y + l.high < 844 - 60) continue;
+      CHECK_MSG(s.at.x >= 120 && end <= w - 130, s.text);  // in reach of the corners
+    }
+    CHECK(keys == 3 && range);
+  }
 }

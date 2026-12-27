@@ -35,6 +35,7 @@ struct RecordingsPage::State {
     enum class Kind : uint8_t { from, eyes, ask, play, copy, clip } kind = Kind::from;
     int64_t from_ms = 0, to_ms = -1;
     int eyes = -1;
+    int64_t moment_ms = -1;  // of a moment's own row
     std::string words = {};  // the search asked, or the file's name
     Found found = {};
   };
@@ -68,6 +69,7 @@ struct RecordingsPage::State {
   std::vector<Folder> folders;
   size_t folder_at = 0;
   size_t line_top = 0;
+  bool scrolls = false;  // the scores over the whole window have more lines than fit
 
   RecordingsSide side = RecordingsSide::scores;
   std::string side_who;         // moments: one player's, "" everyone's
@@ -102,6 +104,8 @@ struct RecordingsPage::State {
   int64_t goes_on_at(const RecordingFacts& f) const;
 
   void find();
+  void take_rows(std::shared_ptr<const RecordingRows>& list,
+                 std::shared_ptr<const RecordingRows> now);
   std::vector<Found> find_in(Found::In in) const;
   void find_again();  // another question: its first answer is picked
   void list_places();
@@ -145,7 +149,9 @@ struct RecordingsPage::State {
   RecordingsResult press_side(const RecordingsInput& in);
   RecordingsResult act(const Act& a);
 
-  void copy_out(const RecordingFacts& f, const std::string& name);
+  void copy_out(const Found& f, const std::string& name);
+  void make_film(const RecordingFacts& f, const Act& a);
+  RecordingFilm film_of(const RecordingFacts& f) const;
   void take_copied();
 };
 
