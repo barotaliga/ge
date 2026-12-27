@@ -1,11 +1,9 @@
 // THE PIPELINE: a verified pack (source.hpp) enhanced into the local cache (cache.hpp), stage by
-// stage, in a fixed order:
+// stage, in a fixed order. Every stage finds its assets by the source's content profile
+// (profile.hpp): the paths below are Quake's row.
 //
 // 1. **pack**: the pack itself, unchanged, with `source.txt` (how it was found and verified) and
 //    `NOTICE.txt`.
-// Every stage finds its assets by the source's content profile (profile.hpp): the paths below
-// are Quake's row.
-//
 // 2. **pictures**: the pack's 2D art (pictures.hpp: the wad's pictures and font sheet, the
 //    `gfx/` pictures) in the palette's colours under `pictures/<name>.png`, unscaled, and
 //    drawn large (`enhance_picture`, at the textures' scale) under `pictures/enhanced/<name>.png`,
@@ -42,7 +40,6 @@
 // remaster, whose sounds are 44.1 kHz 16-bit): its sounds stage writes nothing and records a key
 // of its own, the packs' sounds left as they are. Its textures and models are the original's
 // 8-bit pictures and skins, so every other stage runs as for any pack.
-//
 // What an earlier version of the pipeline left in the cache and nothing reads any more is removed.
 //
 // A stage whose recorded key (its version and options) matches is skipped; `RunOptions::force`
