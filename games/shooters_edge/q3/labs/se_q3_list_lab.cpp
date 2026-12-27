@@ -199,7 +199,7 @@ void run(gl::Lab& lab) {
   for (const Viewport& v : viewports) {
     Game g;
     cn::browse_for(g.menu.servers(), "q3", nullptr);
-    g.menu.servers().use_transport(&browser);
+    g.menu.servers().game.list_net = &browser;
     g.con.execute("sb_masters sim:" + std::to_string(kMasterNode) + ":" +
                   std::to_string(cn::kQ3MasterPort));
     g.con.execute("menu_servers");

@@ -66,7 +66,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | The client's own port | `net_clientport` (its spelling `cl_net_clientport`), every game's | `net_clientport`, moved at once (`net/remote.cpp`'s `own_port`) | the classic layer's | the classic layer's |
 | The console's stamps | `con_timestamps` on chat lines (`client/chat_lines.hpp`) | its own `con_timestamps` on every line (`console/view.hpp`'s stamps) | its own | its own |
 | Tab in the console | ours: the top suggestion | `com_completion_mode`, `com_completion_treshold`: the shared part, the matches listed (`console/view.hpp`'s `list_mode`) | its own | its own |
-| The server browser's sort | `sb_sortservers` (codes) | `ui_sortservers` (one column either way) in its place (`menu/servers_page.hpp`'s `game_sort`) | its own | its own |
+| The server browser's sort | `sb_sortservers` (codes) | `ui_sortservers` (one column either way) in its place (`ge::browser::OwnKnobs::column`) | its own | its own |
 | The menus' size | the largest whole number that fits | `ui_scale` 1..10 that many times (`menu/classic_art.hpp`'s `scale`) | its own | its own |
 | The sound device | `s_device`, `s_devices` lists them (`platform/window_cvars.hpp`, every game) | `al_device` its spelling | the engine's | the engine's |
 | No sound | `s_enable` 0 (`platform/window_cvars.hpp`, every game) | the same | the engine's | the engine's |

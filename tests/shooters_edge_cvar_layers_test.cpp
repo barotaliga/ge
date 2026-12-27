@@ -377,7 +377,7 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(w.items_still && v.find("fs_autoexec")->value == "1");
   v.set("ui_scale", "2", con::Source::local);  // its menus' size; its browser's sort
   v.set("ui_sortservers", "-4", con::Source::local);
-  CHECK(w.menu.menu_scale() == 2 && w.menu.servers().game_sort == -4);
+  CHECK(w.menu.menu_scale() == 2 && w.menu.servers().own().column == -4);
   v.set("fov", "100", con::Source::local);
   CHECK(v.find("fov")->value == "100");
   v.set("cl_sidespeed", "300", con::Source::local);  // the player's own stays across the switch
@@ -399,7 +399,7 @@ TEST(each_games_fov_and_move_speeds) {
   CHECK(v.find("cl_noskins") == nullptr && w.noskins == 0);  // its figures its own
   CHECK(v.find("cl_nobob") == nullptr && !w.items_still);    // nothing floats in Quake
   CHECK(w.menu.menu_scale() == 0 && v.find("ui_scale") == nullptr);  // its menus fill the window
-  CHECK(w.menu.servers().game_sort == shooters_edge::menu::ServersPage::kNoGameSort);
+  CHECK(w.menu.servers().own().column == 99);
   CHECK(v.find("fs_autoexec") == nullptr);
   CHECK(w.view.hand == 0 && w.view.gun == 1);  // its weapon always drawn
   CHECK(v.find("cl_gun") == nullptr && v.find("ch_red") == nullptr);

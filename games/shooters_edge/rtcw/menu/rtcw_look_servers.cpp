@@ -27,6 +27,7 @@ namespace shooters_edge::menu {
 namespace {
 
 using namespace detail::rtcw_look;
+namespace br = ge::browser;
 namespace gn = ge::net;
 
 constexpr MenuColour kSorted{0.1f, 0.2f, 0.37f, 1};
@@ -99,19 +100,27 @@ bool makes_up_for_ping(const gn::ServerInfo& info) {
 
 struct Laid {
   Page& pen;
-  std::vector<ServersButton>& buttons;
+  std::vector<br::LookButton>& buttons;
 
-  void press(const ui::Rect& box, ServersPress what, int filter = -1) {
-    buttons.push_back({.box = box, .press = what, .filter = filter});
+  void press(const ui::Rect& box, br::Press what, int filter = -1) {
+    buttons.push_back({.press = what, .box = box, .door = {}, .filter = filter});
   }
 
-  void button(std::string_view words, const ui::Rect& box, ServersPress what) {
+  void door(const ui::Rect& box, std::string_view to) {
+    buttons.push_back({.press = br::Press::door, .box = box, .door = std::string(to)});
+  }
+
+  void face(std::string_view words, const ui::Rect& box) {
     pen.fill(box, kButton);
     pen.centred(hud::rtcw_say(words), box, box.y + kButtonFoot);
+  }
+
+  void button(std::string_view words, const ui::Rect& box, br::Press what) {
+    face(words, box);
     press(box, what);
   }
 
-  void filter(size_t place, std::string_view name, std::string_view value, ServersPress what,
+  void filter(size_t place, std::string_view name, std::string_view value, br::Press what,
               int index = -1) {
     const size_t row = place / kFiltersAcross;
     const ui::Rect box{kFilterLeft + kFilterStep * static_cast<float>(place % kFiltersAcross),
@@ -134,28 +143,28 @@ void head(Laid& to, const ServersPage& page) {
                kShadowed);
   to.pen.words(hud::rtcw_say("CREATE SERVER"), kCreatePlace.x + 4, kStripFoot, kWordScale, kPale,
                kShadowed);
-  to.press(kCreatePlace, ServersPress::create);
+  to.door(kCreatePlace, kCreateDoor);
   const std::string_view source = !page.asks_masters() ? "Local"
                                   : page.asks_lan()    ? "Local and Internet"
                                                        : "Internet";
   to.pen.words(hud::rtcw_say("Source:") + " " + hud::rtcw_say(source), kSourceLeft, kHeadFoot,
                kWordScale, kPlain, kShadowed);
-  to.press(kSourcePlace, ServersPress::refresh);
+  to.press(kSourcePlace, br::Press::refresh);
   to.pen.words(hud::rtcw_say("Type:") + " " +
-                   (page.mode().empty() ? hud::rtcw_say("All") : printed(page.mode())),
+                   (page.mode_shown().empty() ? hud::rtcw_say("All") : printed(page.mode_shown())),
                kTypeLeft, kHeadFoot, kWordScale, kPlain, kShadowed);
-  to.press(kTypePlace, ServersPress::mode);
+  to.press(kTypePlace, br::Press::mode);
 
-  to.button("Get New List", {kLeft + 10, kButtonTop, 105, kButtonTall}, ServersPress::refresh);
-  to.button("Sort", {kLeft + 126, kButtonTop, 94, kButtonTall}, ServersPress::sort);
+  to.button("Get New List", {kLeft + 10, kButtonTop, 105, kButtonTall}, br::Press::refresh);
+  to.button("Sort", {kLeft + 126, kButtonTop, 94, kButtonTall}, br::Press::sort);
 
-  to.filter(0, "View Empty:", page.hides_empty() ? "No" : "Yes", ServersPress::empty);
-  to.filter(1, "View Full:", page.hides_full() ? "No" : "Yes", ServersPress::full);
-  const std::string most = page.max_ping() > 0 ? std::to_string(page.max_ping()) : "Any";
-  to.filter(2, "Max Ping:", most, ServersPress::ping);
+  to.filter(0, "View Empty:", page.hide_empty() ? "No" : "Yes", br::Press::empty);
+  to.filter(1, "View Full:", page.hide_full() ? "No" : "Yes", br::Press::full);
+  const std::string most = page.ping_bound() > 0 ? std::to_string(page.ping_bound()) : "Any";
+  to.filter(2, "Max Ping:", most, br::Press::ping);
   const size_t own = std::min(page.filters().size(), std::size(kFilterWords));
   for (size_t i = 0; i < own; ++i)
-    to.filter(3 + i, kFilterWords[i].name, filter_value(page, i), ServersPress::filter,
+    to.filter(3 + i, kFilterWords[i].name, filter_value(page, i), br::Press::filter,
               static_cast<int>(i));
 }
 
@@ -194,7 +203,9 @@ void servers(Laid& to, ServersPage& page, std::vector<ui::Rect>& rows) {
 }
 
 void foot(Laid& to, const ServersPage& page) {
-  to.button("Specify", {kLeft + 10, kLowButtonTop, 100, kButtonTall}, ServersPress::specify);
+  const ui::Rect specify{kLeft + 10, kLowButtonTop, 100, kButtonTall};
+  to.face("Specify", specify);
+  to.door(specify, kSpecifyDoor);
 
   const int answered = gn::server_list_answered(page.list());
   std::string state = answered == 0 && !page.refreshing()
@@ -211,10 +222,10 @@ void foot(Laid& to, const ServersPage& page) {
 
   to.pen.words(hud::rtcw_say("BACK"), kBackPlace.x + 6, kBackPlace.y + 12, kWordScale, kPale,
                kShadowed);
-  to.press(kBackPlace, ServersPress::leave);
+  to.press(kBackPlace, br::Press::leave);
   to.pen.words(hud::rtcw_say("ACCEPT"), kJoinPlace.x + 5, kJoinPlace.y + 12, kWordScale,
                chosen(page) != nullptr ? kPale : kDim, kShadowed);
-  to.press(kJoinPlace, ServersPress::join);
+  to.press(kJoinPlace, br::Press::join);
 }
 
 }  // namespace

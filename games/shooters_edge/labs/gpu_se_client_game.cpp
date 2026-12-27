@@ -438,6 +438,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   }
   con[1].execute(lab.arg("cvars"));
   con[1].execute(lab.cvars());  // the runner's --cvars on the modern side (`ge lab pair`)
+  // r_enhance 0 (a ruleset holds it): every switch reads off, as in the window.
+  for (int k = 0; k < 2; ++k) shooters_edge::look::apply_enhance(looks[k], con[k].cvars());
   if (!rules) {
     for (const std::string& line : con[1].output()) lab.note(line);  // a name unknown, a refusal
   }

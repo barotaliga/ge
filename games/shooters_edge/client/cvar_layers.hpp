@@ -128,7 +128,7 @@ struct GameBindings {
   shooters_edge::menu::ClassicConsole* console = nullptr;
   // The main menu: Quake II's `ui_scale`, the menus' size (classic_art.hpp's scale; 0, by the
   // window, in every other game), and its browser's `ui_sortservers` (servers_page.hpp's
-  // game_sort; `sb_sortservers` in every other game).
+  // `own().column`; `sb_sortservers` in every other game).
   shooters_edge::menu::GameMenu* menu = nullptr;
 };
 

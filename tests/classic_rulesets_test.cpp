@@ -72,6 +72,9 @@ TEST(smackdown_holds_the_league_settings) {
   CHECK(lock_of(s, "cl_physfps")->max == 77);
   CHECK(lock_of(s, "v_rollangle")->max == 5);
   CHECK(refuses(s, "timerefresh"));
+  // Nothing shows what is out of view: see-through liquids, reflections, shadows.
+  for (const char* n : {"r_water_clear", "r_mirrors", "r_shadows_live", "r_shadows"})
+    CHECK_MSG(lock_of(s, n) != nullptr && lock_of(s, n)->value == "0", n);
 }
 
 TEST(the_ruleset_rides_in_the_user_info) {

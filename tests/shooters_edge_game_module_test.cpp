@@ -148,11 +148,11 @@ TEST(every_network_row_says_what_a_program_asks_its_servers) {
 
 TEST(join_a_game_drops_the_last_games_own_filters_with_its_servers) {
   shooters_edge::menu::ServersPage page;
-  page.set_filters(
-      {{.name = "MOD", .setting = "", .key = "mod", .choices = {{1, "NO MODS", "1"}}}});
-  CHECK(page.filters().size() == 1);
+  page.game.filters = {
+      {.name = "MOD", .setting = "", .key = "mod", .choices = {{1, "NO MODS", "1"}}}};
+  CHECK(page.game.filters.size() == 1);
   shooters_edge::net::browse_for(page, "q2");  // its row hands none in
-  CHECK(page.filters().empty());
+  CHECK(page.game.filters.empty());
 }
 
 TEST(a_remote_console_line_is_packed_and_its_print_answer_read) {

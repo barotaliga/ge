@@ -13,7 +13,7 @@
 //   port 27000, and the forwarders `sb_findroutes` asks.
 //
 // ge:summary JOIN A GAME set to the loaded game's queries, LAN ports, masters' port and routes
-// ge:keywords server-browser join-a-game browse_for q2 q3 qw lan-ports master-port set_query
+// ge:keywords server-browser join-a-game browse_for q2 q3 qw lan-ports master-port
 // ge:skill net ui
 // ge:test tests/shooters_edge_q2_browse_test.cpp
 #pragma once
@@ -27,7 +27,8 @@ class ServersPage;
 
 namespace shooters_edge::net {
 
-// With `basedir`, the masters that install lists too (`set_masters`); without, they are kept.
+// With `basedir`, the masters that install lists too (`BrowserGame::masters`); without, they are
+// kept.
 void browse_for(menu::ServersPage& page, std::string_view game_id,
                 const std::string* basedir = nullptr);
 

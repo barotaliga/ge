@@ -160,6 +160,8 @@ void set_extras_air_draws(WorldExtras& x, int n);
 void burn_extras(WorldExtras& x, std::span<const ge::render::Flame> fires);
 // r_drawflame: the map's fires (the torches' and braziers' burning gas) drawn; off, none.
 void set_extras_flames(WorldExtras& x, bool on);
+// r_mirrors: whether the lava and slime drawn mirror the room over them; off, they glow alone.
+void set_extras_mirrors(WorldExtras& x, bool on);
 // The level (m) of the drawn lava or slime body whose box holds `at` (m), or -1e9 when none does;
 // `x` a WorldExtras (burning.hpp's LevelAt).
 double extras_level_at(const void* x, const double at[3]);

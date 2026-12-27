@@ -771,11 +771,11 @@ void run(gl::Lab& lab) {
     gn::Transport browser;
     gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
     sm::ServersPage servers;
-    servers.set_query({lab_status, lab_reply, nullptr, nullptr});
-    servers.use_transport(&browser);
-    servers.set_lan_ports(27960, 27960);
-    std::string why;
-    const bool opened = servers.open(&why);
+    servers.game.query = {lab_status, lab_reply, nullptr, nullptr};
+    servers.game.list_net = &browser;
+    servers.game.lan_first = 27960;
+    servers.game.lan_last = 27960;
+    const bool opened = servers.open();
     int64_t now = 0;
     for (int step = 0; opened && step < 90; ++step) {
       now += 16000;

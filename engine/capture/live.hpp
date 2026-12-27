@@ -47,6 +47,8 @@
 #include "capture/codecs.hpp"
 #include "capture/interleave.hpp"
 #include "capture/mux.hpp"
+#include "capture/packet_sink.hpp"
+#include "capture/platform_audio.hpp"
 #include "capture/video.hpp"
 #include "lab/raster.hpp"
 
@@ -63,6 +65,12 @@ struct LiveOptions {
   int speed = 10;  // libaom's realtime speed, 7..11
   int threads = 4;
   int audio_bitrate = 128000;
+  std::string sound_codec = "opus";  // or "aac", the system's (platform_audio.hpp)
+  int64_t bitrate = 0;               // the pictures', bits a second; 0: the encoder's own way
+  // Where the packets go besides the file (packet_sink.hpp: a stream to a service), with codecs
+  // only; it outlives the capture. `keep` false: the sink alone, no file and nothing in memory.
+  PacketSink* sink = nullptr;
+  bool keep = true;
   int queue = 3;               // pictures waiting for the worker before one is dropped
   double audio_seconds = 4.0;  // the tap's ring
 };
@@ -126,6 +134,9 @@ class Live {
   Mux mux_;
   VideoEncoder video_;
   OpusEncoder opus_;
+  PlatformAac aac_;
+  bool aac_on_ = false;
+  int64_t bitrate_ = 0;  // the one last asked of the encoder
   Interleave held_;
 
   // The tap's ring (single producer: the audio thread; single consumer: the worker).

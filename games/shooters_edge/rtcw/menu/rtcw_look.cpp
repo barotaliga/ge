@@ -150,8 +150,8 @@ void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLo
     gn::draw_named_picture(list, look.book, *shot, field.place(laid.map_at), 0, 0, 1, 1,
                            {1, 1, 1, 1});
   for (ui::Rect& r : laid.rows) r = field.place(r);
-  for (ServersButton& b : laid.buttons) b.box = field.place(b.box);
-  page.set_boxes(std::move(laid.rows), std::move(laid.buttons));
+  for (ge::browser::LookButton& b : laid.buttons) b.box = field.place(b.box);
+  page.take_layout(std::move(laid.rows), std::move(laid.buttons));
 }
 
 void demos(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {

@@ -14,16 +14,18 @@ namespace shooters_edge::net {
 void browse_for(menu::ServersPage& page, std::string_view game_id, const std::string* basedir) {
   const NetModule* home = home_net_module();
   if (basedir != nullptr && home != nullptr && home->asks.install_masters != nullptr)
-    page.set_masters(home->asks.install_masters(*basedir));
+    page.game.masters = home->asks.install_masters(*basedir);
   const NetModule* m = net_module(game_id);
   if (m == nullptr) m = home;  // a game with no row of its own: the home game's servers
   if (m == nullptr || m->asks.query == nullptr) return;
-  page.set_query(m->asks.query());
-  page.set_routes(m->asks.routes != nullptr ? m->asks.routes() : ge::forward::RouteQuery{});
-  page.set_filters(m->asks.filters != nullptr ? m->asks.filters()
-                                              : std::vector<ge::browser::GameFilter>{});
-  page.set_lan_ports(m->asks.lan_first, m->asks.lan_last);
-  page.set_master_port(m->asks.master_port);
+  ge::browser::BrowserGame& game = page.game;
+  game.query = m->asks.query();
+  game.routes = m->asks.routes != nullptr ? m->asks.routes() : ge::forward::RouteQuery{};
+  game.filters =
+      m->asks.filters != nullptr ? m->asks.filters() : std::vector<ge::browser::GameFilter>{};
+  game.lan_first = m->asks.lan_first;
+  game.lan_last = m->asks.lan_last;
+  game.master_port = m->asks.master_port;
 }
 
 }  // namespace shooters_edge::net

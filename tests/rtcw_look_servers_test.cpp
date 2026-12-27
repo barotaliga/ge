@@ -39,12 +39,13 @@ struct Lan {
 
   Lan() {
     gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
-    page.add_cvars(con);
+    page.attach(con);
     sn::add_rtcw_list_cvars(con.cvars());
-    page.set_query(sn::rtcw_query());
-    page.set_filters(sn::rtcw_list_filters());
-    page.use_transport(&browser);
-    page.set_lan_ports(27960, 27960);
+    page.game.query = sn::rtcw_query();
+    page.game.filters = sn::rtcw_list_filters();
+    page.game.list_net = &browser;
+    page.game.lan_first = 27960;
+    page.game.lan_last = 27960;
   }
 
   void add(const std::string& name, const std::string& words) {
@@ -56,8 +57,8 @@ struct Lan {
   }
 
   void look() {
-    CHECK(page.open(nullptr));
-    int64_t now = page.now_us();
+    CHECK(page.open());
+    int64_t now = page.clock_us();
     uint8_t in[256];
     gn::Address from;
     for (int i = 0; i < 60; ++i) {
@@ -138,6 +139,7 @@ TEST(a_filter_picked_is_kept_with_the_players_settings) {
   Lan next;
   next.con.execute(saved);
   CHECK(next.con.cvars().find("ui_browserShowAntilag")->value == "2");
+  CHECK(next.page.open());
   CHECK(next.page.filter_words(3) == "NO LAG COMPENSATION");
   CHECK(next.page.filter_words(0).empty());
 }
@@ -158,16 +160,16 @@ TEST(the_page_says_each_filter_in_the_games_words_and_a_press_steps_it) {
   const char* const kStepped[] = {"Friendly Fire: On", "Show Maxlives: No", "Show Tourney: No",
                                   "Show Antilag: Yes"};
   for (int i = 0; i < 4; ++i) {
-    const auto box = std::ranges::find_if(p.buttons, [i](const menu::ServersButton& b) {
-      return b.press == menu::ServersPress::filter && b.filter == i;
+    const auto box = std::ranges::find_if(p.buttons, [i](const ge::browser::LookButton& b) {
+      return b.press == ge::browser::Press::filter && b.filter == i;
     });
     CHECK(box != p.buttons.end());
-    lan.page.set_boxes(p.rows, p.buttons);
+    lan.page.take_layout(p.rows, p.buttons);
     ge::ui::MenuInput in;
     in.pointer_x = box->box.x + box->box.w / 2;
     in.pointer_y = box->box.y + box->box.h / 2;
     in.pointer_moved = in.click = true;
-    CHECK(lan.page.input(in, false) == menu::ServersAction::none);
+    CHECK(lan.page.input(in) == ge::browser::BrowserResult::none);
     p = laid();
     CHECK_MSG(saying(p, kStepped[i]) != nullptr, kStepped[i]);
   }

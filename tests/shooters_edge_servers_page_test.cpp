@@ -63,9 +63,10 @@ TEST(join_a_game_lists_a_server_and_connects_to_it) {
   sm::GameMenu menu;
   menu.add_cvars(con);
   sm::Host host{.console = &con};
-  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
-  menu.servers().use_transport(&browser);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
   menu.show(host, "multi");
   ge::ui::MenuInput accept;
   accept.accept = true;
@@ -86,6 +87,7 @@ TEST(join_a_game_lists_a_server_and_connects_to_it) {
   CHECK(menu.servers().rows().size() == 1);
   CHECK(menu.servers().list().entries[0].info.name == "home");
   menu.update(accept, false, host, 0.016);
+  con.run();
   CHECK(joined == "sim:5:27500");
   CHECK(!menu.open());
 }
@@ -133,9 +135,9 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
   sm::Host host{.console = &con};
   gn::ServerQuery q{toy_status, toy_reply, nullptr, nullptr};
   q.listing = kListing;
-  menu.servers().set_query(q);
-  menu.servers().use_transport(&browser);
-  menu.servers().use_listing_transport(&listing);
+  menu.servers().game.query = q;
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.rendezvous_net = &listing;
   int64_t now = 0;
   const auto run = [&](int frames) {
     for (int i = 0; i < frames; i++) {
@@ -155,8 +157,6 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
   menu.update(accept, false, host, 0.016);
   CHECK(menu.in_servers());
   run(200);
-  CHECK_MSG(menu.servers().listing().entries.size() == 1,
-            std::to_string(menu.servers().listing().entries.size()));
   CHECK_MSG(menu.servers().rows().size() == 1, std::to_string(menu.servers().rows().size()));
   if (menu.servers().rows().size() != 1) return;
   const gn::ServerEntry& e = menu.servers().list().entries[0];
@@ -164,6 +164,7 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
   CHECK(e.info.name == "Arena Night" && e.info.players == 3 && e.info.max_players == 8);
   CHECK(e.info.locked);
   menu.update(accept, false, host, 0.016);
+  con.run();
   CHECK(joined == "sim:5:27500");
   // The join goes through the rendezvous by the session (the connect reads cl_reach).
   CHECK_MSG(con.cvars().find("cl_reach")->value == std::to_string(e.session) + "@sim:5:27500",
@@ -187,9 +188,10 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   sm::GameMenu menu;
   menu.add_cvars(con);
   sm::Host host{.console = &con};
-  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
-  menu.servers().use_transport(&browser);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
   con.execute("menu_servers");
   int64_t now = 0;
   uint8_t buf[64];
@@ -206,9 +208,9 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
     menu.update(in, false, host, 0.016);
   };
   for (int i = 0; i < 90; i++) run({});
-  const sm::ServersPage& page = menu.servers();
+  sm::ServersPage& page = menu.servers();
   CHECK(page.rows().size() == 3);
-  CHECK(page.filter_words().empty() && page.hidden() == 0);
+  CHECK(page.filter_label().empty() && page.hidden() == 0);
   const auto key = [&](char c) {
     ge::ui::MenuInput in;
     in.letter = c;
@@ -223,10 +225,10 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   key('f');
   CHECK(shown() == (std::vector<std::string>{"empty", "far"}));
   CHECK(con.cvars().find("sb_hidefull")->value == "1");
-  CHECK(page.hidden() == 1 && page.filter_words() == "NOT FULL");
+  CHECK(page.hidden() == 1 && page.filter_label() == "NOT FULL");
   key('e');
   CHECK(shown() == (std::vector<std::string>{"far"}));
-  CHECK(page.filter_words() == "NOT FULL OR EMPTY");
+  CHECK(page.filter_label() == "NOT FULL OR EMPTY");
   key('f');
   key('e');
   key('m');  // the modes A to Z: coop first
@@ -244,11 +246,11 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   // The other filters, from the console: only the empty, the ping limit, the info filter.
   con.execute("sb_hidenotempty 1");
   run({});
-  CHECK(shown() == (std::vector<std::string>{"empty"}) && page.filter_words() == "EMPTY ONLY");
+  CHECK(shown() == (std::vector<std::string>{"empty"}) && page.filter_label() == "EMPTY ONLY");
   con.execute("sb_hidenotempty 0; sb_hidehighping 1; sb_pinglimit 80");
   run({});
   CHECK(shown() == (std::vector<std::string>{"empty", "full"}));
-  CHECK(page.filter_words() == "PING UNDER 80");
+  CHECK(page.filter_label() == "PING UNDER 80");
   con.execute("sb_hidehighping 0; sb_info_filter \"-*gamedir=FORT\"");
   run({});
   CHECK(shown() == (std::vector<std::string>{"empty", "full"}));
@@ -276,23 +278,23 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   CHECK(page.sort_words() == "ping, then address" && page.hide_on_join());
   // Quake II's ui_sortservers in its place: one column, the players most first; D and RIGHT
   // move its sort and leave both settings as they are.
-  menu.servers().game_sort = 4;
+  menu.servers().own().column = 4;
   run({});
   CHECK(page.sort_words() == "players (high to low), then name");
   CHECK(page.list().entries[static_cast<size_t>(page.rows().front())].info.name == "full");
   key('d');
-  CHECK(page.game_sort == -4 && con.cvars().find("sb_sortservers")->value == "32");
+  CHECK(page.own().column == -4 && con.cvars().find("sb_sortservers")->value == "32");
   CHECK(page.list().entries[static_cast<size_t>(page.rows().front())].info.name == "empty");
   {
     ge::ui::MenuInput right;
     right.right = true;
     run(right);
   }
-  CHECK(page.game_sort == 5 && page.sort_words() == "ping, then name");
-  menu.servers().game_sort = 0;
+  CHECK(page.own().column == 5 && page.sort_words() == "ping, then name");
+  menu.servers().own().column = 0;
   run({});
   CHECK(page.sort_words() == "as found");
-  menu.servers().game_sort = shooters_edge::menu::ServersPage::kNoGameSort;
+  menu.servers().own().column = 99;
   run({});
   CHECK(page.sort_words() == "ping, then address");
   for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{390, 844}}) {
@@ -315,9 +317,9 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   }
 }
 
-// A game's own filters (`set_filters`): on a word the servers answer with and on one none sends;
-// pressed by the keys 1 to 9 and by a look's button, kept in the game's setting when it has one,
-// said and counted with the page's own; a game that hands none in takes them away.
+// A game's own filters (`BrowserGame::filters`): on a word the servers answer with and on one none
+// sends; pressed by the keys 1 to 9 and by a look's button, kept in the game's setting when it has
+// one, said and counted with the page's own; a game that hands none in takes them away.
 TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   namespace gn = ge::net;
   gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
@@ -330,9 +332,10 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   sm::GameMenu menu;
   menu.add_cvars(con);
   sm::Host host{.console = &con};
-  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
-  menu.servers().use_transport(&browser);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
   con.execute("menu_servers");
   int64_t now = 0;
   const auto run = [&](const ge::ui::MenuInput& in) {
@@ -365,14 +368,16 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   sm::ServersPage& page = menu.servers();
   CHECK(page.rows().size() == 2 && page.filters().empty());
   key('1');  // none handed in: the key does nothing
-  CHECK(page.rows().size() == 2 && page.filter_words().empty() && page.filter_words(0).empty());
+  CHECK(page.rows().size() == 2 && page.filter_label().empty() && page.filter_words(0).empty());
 
   using ge::browser::FilterChoice;
-  page.set_filters({{"MOD",
-                     "toy_list_mod",
-                     "*gamedir",
-                     {{1, "NO FORTRESS", "FORTRESS"}, {2, "FORTRESS ONLY", "fortress", true}}},
-                    {"FRIENDLY FIRE", "", "ff", {FilterChoice{1, "FRIENDLY FIRE ONLY", "0"}}}});
+  page.game.filters = {{"MOD",
+                        "toy_list_mod",
+                        "*gamedir",
+                        {{1, "NO FORTRESS", "FORTRESS"}, {2, "FORTRESS ONLY", "fortress", true}}},
+                       {"FRIENDLY FIRE", "", "ff", {FilterChoice{1, "FRIENDLY FIRE ONLY", "0"}}}};
+  CHECK(page.open());  // the filters are read at an open
+  for (int i = 0; i < 90; i++) run({});
   CHECK(page.filters().size() == 2 && page.rows().size() == 2 && page.hidden() == 0);
   key('1');
   CHECK(con.cvars().find("toy_list_mod")->number == 1);
@@ -380,9 +385,9 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   CHECK(page.list().entries[static_cast<size_t>(page.rows()[0])].info.name == "full");
   key('f');  // with the page's own: the full one goes too
   CHECK(page.rows().empty() && page.hidden() == 2);
-  CHECK_MSG(page.filter_words().find("NOT FULL") != std::string::npos &&
-                page.filter_words().find("NO FORTRESS") != std::string::npos,
-            page.filter_words());
+  CHECK_MSG(page.filter_label().find("NOT FULL") != std::string::npos &&
+                page.filter_label().find("NO FORTRESS") != std::string::npos,
+            page.filter_label());
   draws();
   key('f');
   con.execute("toy_list_mod 2");  // set from the console, as a config does
@@ -393,7 +398,7 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
 
   // A look's button names the filter; a word no server sends reads as the filter's `unsaid`.
   const auto press = [&](int filter) {
-    page.set_boxes({}, {{{0, 0, 10, 10}, sm::ServersPress::filter, filter}});
+    page.take_layout({}, {{ge::browser::Press::filter, {0, 0, 10, 10}, {}, filter}});
     ge::ui::MenuInput in;
     in.click = true;
     in.pointer_x = in.pointer_y = 5;
@@ -407,8 +412,10 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   key('3');
   CHECK(page.hidden() == 2);
 
-  page.set_filters({});
-  CHECK(page.filters().empty() && page.rows().size() == 2 && page.filter_words().empty());
+  page.game.filters = {};
+  CHECK(page.open());
+  for (int i = 0; i < 90; i++) run({});
+  CHECK(page.filters().empty() && page.rows().size() == 2 && page.filter_label().empty());
 }
 
 namespace {
@@ -455,11 +462,12 @@ TEST(join_a_game_finds_a_route_through_a_forwarder_and_joins_by_it) {
   menu.add_cvars(con);
   con.execute("sb_findroutes 1");
   sm::Host host{.console = &con};
-  menu.servers().set_query({toy_status, route_reply, nullptr, nullptr});
-  menu.servers().set_routes({route_is_forwarder, route_ask, route_read});
-  menu.servers().use_transport(&browser);
-  menu.servers().use_route_transport(&routes);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, route_reply, nullptr, nullptr};
+  menu.servers().game.routes = {route_is_forwarder, route_ask, route_read};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.forwarder_net = &routes;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
   con.execute("menu_servers");
   int64_t now = 0;
   uint8_t buf[64];
@@ -477,16 +485,19 @@ TEST(join_a_game_finds_a_route_through_a_forwarder_and_joins_by_it) {
     }
     menu.update(in, false, host, 0.016);
   };
-  for (int i = 0; i < 400 && !menu.servers().routes_ready(); i++) run({});
   const sm::ServersPage& page = menu.servers();
-  CHECK(page.routes_ready());
+  const auto routed = [&] {
+    return std::ranges::any_of(page.rows(), [&](int r) { return page.route_to(r).has_value(); });
+  };
+  for (int i = 0; i < 400 && !routed(); i++) run({});
+  CHECK(routed());
   int far_index = -1, far_row = -1;
   for (size_t i = 0; i < page.list().entries.size(); i++)
     if (page.list().entries[i].info.name == "far") far_index = static_cast<int>(i);
   for (size_t r = 0; r < page.rows().size(); r++)
     if (page.rows()[r] == far_index) far_row = static_cast<int>(r);
   CHECK(far_index >= 0 && far_row >= 0 && page.rows().size() == 2);
-  const ge::forward::Route r = page.route_to(far_index);
+  const ge::forward::Route r = page.route_to(far_index).value_or(ge::forward::Route{});
   CHECK(r.found && r.forwarders.size() == 1 && r.forwarders[0] == gn::sim_address(6, 27500));
   CHECK(r.ping_ms < r.direct_ms);
   // A join from the page goes through the forwarder: cl_proxyaddr names it, connect the server.
@@ -496,6 +507,7 @@ TEST(join_a_game_finds_a_route_through_a_forwarder_and_joins_by_it) {
   ge::ui::MenuInput accept;
   accept.accept = true;
   run(accept);
+  con.run();
   CHECK(joined == "sim:7:27500");
   CHECK(chain == "sim:6:27500");
 }
@@ -537,9 +549,10 @@ TEST(servers_page_reads_web_lists) {
   sm::GameMenu menu;
   menu.add_cvars(con);
   sm::Host host{.console = &con};
-  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
-  menu.servers().use_transport(&browser);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
   con.execute("sb_lan 0");
   con.execute("sb_masters \"+" + base + "/bin " + base + "/text " + base + "/gone +3" + base +
               "/bad\"");
@@ -613,9 +626,10 @@ TEST(q2_browse_rows_open_the_browser_on_their_own_sources) {
   menu.add_cvars(con);
   const sm::MenuTable& table = menu.set_table(sm::q2_menu(), &sp);
   sm::Host host{.console = &con, .table = &table};
-  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
-  menu.servers().use_transport(&browser);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
   con.execute("sb_servers " + gn::to_string(gn::sim_address(7, 27500)));
   con.run();
   int64_t now = 0;

@@ -243,9 +243,10 @@ void run(gl::Lab& lab) {
   for (size_t i = 0; i < servers.size(); i++)
     gn::open_sim_transport(servers[i], net, gn::sim_address(static_cast<uint8_t>(5 + i), 27500));
   gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
-  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
-  menu.servers().use_transport(&browser);
-  menu.servers().set_lan_ports(27500, 27500);
+  menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
+  menu.servers().game.list_net = &browser;
+  menu.servers().game.lan_first = 27500;
+  menu.servers().game.lan_last = 27500;
 
   const int iw = static_cast<int>(w), ih = static_cast<int>(h);
   int problems = 0;

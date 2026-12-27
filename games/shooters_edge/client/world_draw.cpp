@@ -330,7 +330,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   const look::Look lk = world_look(f);
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
-  f.on = f.picture->ce;
+  f.on = look::liquids_drawn(*f.picture);
   // r_drawworld 0: the world's liquids are the world's too (none of the engine's water over them).
   if (!f.picture->q3fx.draw_world) f.on.water = f.on.slime = f.on.lava = false;
   // The classic look's pull to the palette is the software renderer's (vid_ref soft); the 3D-card
@@ -411,7 +411,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       o.gl_light_gain = light->gl_light_gain;
       o.gl_light_cap = light->gl_light_cap;
       o.gl_intensity = light->gl_intensity;
-      o.face_alpha = light->face_alpha;  // Quake II's see-through water, face by face
+      // Quake II's see-through water, face by face
+      o.face_alpha = light->face_alpha && f.picture->water_clear;
     }
     o.software_view[0] = f.w;  // the mip a face, by the picture's own pixels
     o.software_view[1] = f.h;
@@ -451,6 +452,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.extras) {
     GE_ZONE("world.dress");
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
+    if (f.picture) set_extras_mirrors(*f.extras, f.picture->mirrors);
     dress_extras(*f.extras, view, o);
   } else {
     dress_switches(f.on, o);
@@ -623,10 +625,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The moving models' shadows (M54): every model near the eye and the player himself. Only
     // the modern look (and its rays) reads them: the classic look casts no figure's shadow, so its
     // frame skips building every nearby figure's triangles, and so does the living light, whose
-    // figures shade it themselves (prepare_models).
+    // figures shade it themselves (prepare_models). With r_shadows_live 0 no light finds them, a
+    // traced ray (r_raytrace) neither.
     f.casters.clear();
     f.caster_boxes.clear();
-    if (o.mode != ba::Mode::classic || o.raytrace > 0) {
+    if (f.stops.shadows != look::Stop::off && (o.mode != ba::Mode::classic || o.raytrace > 0)) {
       const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
       if (!o.living)
         shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
@@ -964,8 +967,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     pools.reserve(o.pools.size());
     for (const ba::Options::Pool& w : o.pools)
       pools.push_back({{w.box[0], w.box[1], w.box[2], w.box[3]}, w.level, w.extinction});
-    // r_figure_shadows: the other figures in the way, or none.
-    const bool shade = !f.picture || f.picture->figure_shadows > 0.5;
+    // r_figure_shadows: the other figures in the way, or none (nor with r_shadows_live 0).
+    const bool shade =
+        !f.picture || (f.picture->figure_shadows > 0.5 && f.stops.shadows != look::Stop::off);
     f.figure_rounds.take(shade ? std::span<const ba::CasterBox>(f.caster_boxes)
                                : std::span<const ba::CasterBox>());
     const effects::LightWay way{.figures = shade ? std::span<const ba::CasterBox>(f.caster_boxes)

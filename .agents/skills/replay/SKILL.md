@@ -34,6 +34,8 @@ stepped again through the game's own `Run`, never a recording of positions or pi
 | `capture/interleave.hpp/.cpp` | The encoded pictures and sound held and written in time order; a picture fed to the encoder is still to come until its packet is out |
 | `capture/live.hpp/.cpp` | The live capture: the mix tapped into a lock-free ring whose sample count is the clock, frames stamped on it, pictures handed in by a swap, a worker that encodes and writes |
 | `gpu/readback_ring.hpp/.cpp` | The live capture's ring of readbacks: a frame copied back with no stall, oldest first, a capture with every slot in flight dropped |
+| `capture/platform_audio.hpp/.cpp`, `capture/packet_sink.hpp` | AAC by the system's own encoder (none on Linux); where the live capture's packets also go |
+| `broadcast/` (`docs/replays.md` § Broadcasting) | A live capture sent to a video service: `stream_key` and `key_store` (the secret), `rtmp`, `flv` (the wire), `bitrate`, `stream`, `live_stream` (the queue, the drops, the reconnects, the thread), `broadcast_cfg` (the settings), `ingest`, `ingest_server`, `trial` (the lab's own service) |
 | `play/game.hpp`'s `Sound`, `SoundSpec`, `GE_SOUND` | The run's sound on the play contract; Fall Line's is `games/fall_line/sound/play_sound.hpp` |
 
 `tests/replay_walker.hpp` is the toy game the replay tests share (a walker on its own seeded
@@ -95,6 +97,10 @@ Each line there cost someone a round.
   `tests/gpu_readback_ring_test.cpp` and `make lab LAB=gpu-capture-live` before and after
   (`frames.in-file` equal to the frames handed in, `sync.worst-lag` under a frame,
   `capture-call.max` far under a frame).
+- **The stream key is shown nowhere, and nothing here connects to a real service.** Text from a
+  server passes `redact`; no setting or command takes a key; tests and labs stream to
+  `broadcast::IngestServer` on loopback only. A change under `broadcast/` runs `ctest -R broadcast_`
+  and `make lab LAB=stream`, which fails if any of its output holds the key.
 - **The muxer's bytes are pinned.** `tests/capture_matroska_test.cpp` pins one small file's hash;
   a deliberate change of the layout rewrites it and says why in the PR. The file must still read
   when cut at a cluster's end (a crash), and ffmpeg must decode what the labs write.

@@ -353,6 +353,14 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // face as well. A map's own `wateralpha` and kin hold for that map; a server that sets
   // `watervis` 0 keeps them solid (`liquid_alphas`).
   double water_alpha = 1;
+  // r_water_clear: whether anything may be seen through a liquid's surface. Off, water, slime, lava
+  // and a teleporter's face are solid in either look, whatever the map or r_wateralpha asks, and
+  // the modern look draws the game's own surfaces in the place of its clear ones.
+  bool water_clear = true;
+  // r_mirrors: whether anything mirrors the room. Off, no floor, wet blood, liquid, window or
+  // teleporter shows what stands before it, so nothing outside the view is seen in one
+  // (`world_options`, `liquids_drawn`). The mirrors a map was made with stay.
+  bool mirrors = true;
   // noskins: 0 each player drawn in their own skin (`skins/<name>.pcx`), 1 every player in the
   // figure's own skin (still in their colours), 2 as 0 with nothing fetched from a server;
   // baseskin: the skin of a player who names none or one the files lack; the `allskins` command's
@@ -464,6 +472,10 @@ ge::brush::app::Options world_options(Look look, ge::brush::app::Options base = 
 // slime, lava and teleporters falling back to water's; all solid (1) when the server does not
 // allow it (`allowed`). Each is clamped to 0..1.
 void liquid_alphas(const Picture& picture, const double map[4], bool allowed, double out[4]);
+// The classic-enhance switches a frame of `picture` draws by: its own, with the modern liquids off
+// where the player's settings leave them nothing to show: all three under r_water_clear 0, the
+// water under r_mirrors 0 (its surface always mirrors something of the room).
+ge::classic::Switches liquids_drawn(const Picture& picture);
 // The map's own liquid alphas off its worldspawn's keys (below 0 where it has none).
 void map_liquid_alphas(const ge::brush::Map& map, double out[4]);
 // Whether a server's info allows see-through liquids: not when it sets `watervis` to 0.

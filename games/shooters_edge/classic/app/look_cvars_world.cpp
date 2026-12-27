@@ -267,8 +267,19 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values = "0..1: 1 solid (the default), 0.5 half see-through, 0 not drawn (a server "
                   "can keep water solid, and a map not made to be seen through shows less)",
-        .related = "r_waterwarp"},
+        .related = "r_water_clear r_waterwarp"},
        &picture.water_alpha);
+  bind(cv,
+       {.name = "r_water_clear",
+        .flags = gc::kArchive,
+        .help = "Whether you can see through water, slime and lava, from above and from below. "
+                "The liquids of Quake III Arena's maps stay as those maps have them.",
+        .kind = gc::CvarKind::boolean,
+        .values = "0: never, whatever the map or r_wateralpha says, the liquids drawn with the "
+                  "game's own surface; 1: as the map, r_wateralpha and the picture's quality have "
+                  "it (the default)",
+        .related = "r_wateralpha r_water r_mirrors"},
+       &picture.water_clear);
   bind(cv,
        {.name = "noskins",
         .flags = gc::kArchive,
