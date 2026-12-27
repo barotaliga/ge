@@ -128,6 +128,7 @@ table.score th,table.num th,table.players th,table.demos th{color:var(--dim);fon
 text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line);padding-bottom:6px}
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
 table.score td:first-child{border-radius:6px 0 0 6px}table.score td:last-child{border-radius:0 6px 6px 0}
+table.score td.own{box-shadow:inset -3px 0 var(--t)}
 tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}
@@ -284,7 +285,7 @@ html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
 .skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}
 html.skin main.watch h2{--gl:24px}
-.skin tr.team td{background:var(--t)}
+.skin tr.team td{background:var(--t)}.skin table.score tr td.own{background:var(--t);box-shadow:none}
 .skin tr.team .dot{display:none}.skin .viewer,.skin main.watch aside{border-radius:0}
 tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing{color:var(--dim)}
 .overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}

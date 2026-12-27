@@ -186,8 +186,24 @@ TEST(a_teams_line_has_no_ping) {
   const std::string red = h.substr(row, h.find("</tr>", row) - row);
   size_t cells = 0;
   for (size_t i = red.find("<td"); i != std::string::npos; i = red.find("<td", i + 1)) ++cells;
-  CHECK(has(red, "red") && has(red, ">3<") && cells == 2);
+  CHECK(has(red, "red") && has(red, ">3<") && cells == 3 && has(red, "<td></td>"));
   CHECK(has(h, "<th>ping</th>"));  // the players' own column stays
+}
+
+TEST(a_players_score_stands_on_the_teams_colour) {
+  const Poller p = sample();
+  HubNode n = p.nodes[2];
+  n.status.teams = {{"red", 3, 0xaa0000}, {"blue", 9, 0x0000aa}};
+  n.status.players.resize(3);
+  for (auto& q : n.status.players) q.colour = 0;
+  n.status.players[0].team = "red";
+  n.status.players[1].team = "blue";
+  n.status.players[1].colour = 0x00cc00;  // his own colour goes before the team's
+  n.status.players[2].team.clear();
+  const std::string h = scoreboard_page(spec(), n);
+  CHECK(has(h, "<td class=\"own\" style=\"--t:#aa0000\">"));
+  CHECK(has(h, "<td class=\"own\" style=\"--t:#00cc00\">"));
+  CHECK(!has(h, "<td class=\"own\" style=\"--t:#0000aa\">"));
 }
 
 TEST(no_live_server_says_so) {

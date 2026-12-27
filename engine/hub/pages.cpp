@@ -158,7 +158,7 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
       std::snprintf(colour, sizeof colour, " style=\"--t:#%06x\"", t.colour & 0xffffffu);
       h += "<tr class=\"team\"" + std::string(colour) + "><td>" + colour_dot(t.colour) +
            letters_html(skin, t.name) + "</td><td>" + letters_html(skin, std::to_string(t.score)) +
-           "</td></tr>";
+           "</td><td></td></tr>";
     }
   }
   h += "<tr class=\"cols\"><th>name</th><th>" + html_escape(spec.score) + "</th><th>ping</th></tr>";
@@ -166,7 +166,13 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
     std::string name = letters_html(skin, p->name);
     if (!p->team.empty()) name += " <small>" + html_escape(p->team) + "</small>";
     if (p->flags & gn::kPlayerBot) name += " <small class=\"bot\">bot</small>";
-    h += "<tr><td>" + name + "</td><td>" + letters_html(skin, std::to_string(p->score)) +
+    // The score on the player's colour: his own, or his team's.
+    uint32_t own = p->colour & 0xffffffu;
+    for (const gn::StatusTeam& t : s.teams)
+      if (own == 0 && !p->team.empty() && t.name == p->team) own = t.colour & 0xffffffu;
+    char cell[48] = "<td>";
+    if (own != 0) std::snprintf(cell, sizeof cell, "<td class=\"own\" style=\"--t:#%06x\">", own);
+    h += "<tr><td>" + name + "</td>" + cell + letters_html(skin, std::to_string(p->score)) +
          "</td><td>" +
          letters_html(skin, p->flags & gn::kPlayerBot ? "-" : std::to_string(p->ping_ms)) +
          "</td></tr>";
