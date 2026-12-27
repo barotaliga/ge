@@ -213,6 +213,12 @@ fn turned(p: vec3f, a: f32) -> vec3f {
 // Which way a body looks, and its right hand's side.
 fn ahead_of(b: Body) -> vec3f { return vec3f(cos(b.face), 0.0, sin(b.face)); }
 fn side_of(b: Body) -> vec3f { return vec3f(-sin(b.face), 0.0, cos(b.face)); }
+// How much `n` faces the eye, 0..1. The weapon in hand is seen along its length, every side of it
+// edge on: there the fall to the outline is counted from nearer the edge, or all of it is outline.
+fn faced(b: Body, n: vec3f, to_eye: vec3f) -> f32 {
+  let d = clamp(dot(n, to_eye), 0.0, 1.0);
+  return select(d, min(0.15 + d * 3.0, 1.0), b.worn > 1.5);
+}
 fn has_head(b: Body) -> bool { return b.head.y > -1e8; }
 
 @vertex

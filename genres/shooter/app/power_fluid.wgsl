@@ -78,14 +78,14 @@ fn charge_at(b: Body, rest: vec3f) -> f32 {
 fn black_fluid(b: Body, at: vec3f, n: vec3f, to_eye: vec3f, glow: f32) -> vec3f {
   let white = white_luminance();
   let r = reflect(-to_eye, n);
-  let facing = clamp(dot(n, to_eye), 0.0, 1.0);
+  let facing = faced(b, n, to_eye);
   let sheen = 0.05 + 0.95 * pow(1.0 - facing, 4.0);
   // A lit line high in the room, as wet things show it on every point they have.
   let strip = smoothstep(0.25, 0.4, r.y) * smoothstep(0.75, 0.6, r.y);
   let glint = pow(max(dot(n, normalize(to_eye + vec3f(0.25, 0.9, 0.1))), 0.0), 160.0);
   // Thin oil on it: its edge runs through colours near the power's own.
   let oil = 0.5 + 0.5 * cos(vec3f(0.0, 1.1, 2.3) + facing * 7.0 + powers.time * 0.4);
-  let rim = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 5.0);
+  let rim = pow(1.0 - facing, 5.0);
   return room_along(at, r) * sheen +
          (mix(b.rgb, b.rgb * oil * 1.6, 0.5) * (rim * 0.45) + b.hot * (glint * 2.4 + strip * 0.06) +
           b.rgb * (glow * 0.7)) * (white * b.keys);

@@ -42,9 +42,14 @@ fn rush_body(b: Body, in: SkinOut, paint: vec3f, lit: f32, to_eye: vec3f) -> vec
   // He glows as iron does out of the fire: most where he meets the air, fine lines of it running
   // back from there, and he is burnt black behind.
   let fine_run = threads(b, in.home - b.centre, w.xyz, w.w, 4.6);
-  let heat = clamp(pow(fore, 2.6) * (0.62 + 0.40 * w.w) * (0.55 + 1.0 * fine_run), 0.0, 1.0);
+  var heat = clamp(pow(fore, 2.6) * (0.62 + 0.40 * w.w) * (0.55 + 1.0 * fine_run), 0.0, 1.0);
+  if (b.worn > 1.5) {
+    // The weapon in hand shows him none of its front: the glow eats its way back from the muzzle.
+    let ahead = dot(in.home - b.centre, w.xyz) / b.radius;
+    heat = 0.9 * smoothstep(0.25, 1.35, ahead + (fine_run - 0.5) * 3.2);
+  }
   let streak = smoothstep(0.60, 0.74, run) * (1.0 - fore);
-  let edge = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 3.0);
+  let edge = pow(1.0 - faced(b, n, to_eye), 3.0);
   let soot = vec3f(dot(paint, kLuma)) * vec3f(0.24, 0.21, 0.20);
   return mix(paint * 0.4, soot, 0.85) +
          (b.rgb * (heat * 0.85 + streak * 0.35 + edge * 0.35) + b.hot * (heat * heat * heat * 1.3 + edge * edge * 0.35)) * lit;
@@ -63,7 +68,7 @@ fn rush_point(b: Body, p: Point, layer: u32) -> vec3f {
   let wag = air_noise(vec3f(p.at.y * 0.9 / r, s * 0.6 - powers.time * 1.1, 0.2)).rg - 0.5;
   let long = r * select(0.75, 0.55 + 0.85 * w.w, b.worn > 0.5) * select(1.0, 0.3, b.worn > 1.5);
   var at = p.at - w.xyz * (s * s * 0.65 + s * 0.35) * long * b.amount + p.normal * (0.006 + 0.05 * s * r) +
-           vec3f(wag.x, wag.y, -wag.x) * (0.22 * s * r);
+           vec3f(wag.x, wag.y, -wag.x) * (0.22 * s * r * select(1.0, 0.25, b.worn > 1.5));
   if (b.worn < 0.5) {
     at = b.centre + turned(p.at - b.centre, s * 1.5) * vec3f(1.0 + s * 0.4, 1.0, 1.0 + s * 0.4) + p.normal * 0.004;
   }
@@ -75,6 +80,10 @@ fn rush_flame(b: Body, in: SkinOut, lit: f32, to_eye: vec3f) -> vec4f {
   let w = wind_at(b, in.home);
   let into = dot(n, w.xyz);
   if (in.layer == 0u) {
+    // Before the weapon in hand it would stand as a second weapon.
+    if (b.worn > 1.5) {
+      return vec4f(0.0);
+    }
     let rim = pow(1.0 - abs(dot(n, to_eye)), 3.0);
     let run = threads(b, in.home - b.centre, w.xyz, w.w, 1.1);
     let a = smoothstep(0.15, 0.75, into) * (0.015 + 0.7 * rim) * (0.5 + run) * b.amount * fine(b);
@@ -82,7 +91,7 @@ fn rush_flame(b: Body, in: SkinOut, lit: f32, to_eye: vec3f) -> vec4f {
   }
   let s = rush_out(in.layer);
   // By where it stands, so that one thread runs on through every layer.
-  var run = threads(b, in.at - b.centre, w.xyz, w.w, 2.3);
+  var run = threads(b, in.at - b.centre, w.xyz, w.w, select(2.3, 5.5, b.worn > 1.5));
   if (b.worn < 0.5) {
     run = air_noise(vec3f((in.home.y - b.centre.y) / b.radius * 2.6, atan2(in.home.z - b.centre.z, in.home.x - b.centre.x) * 0.16 - powers.time * 0.9, length(in.home.xz - b.centre.xz) / b.radius * 1.3)).r;
   }

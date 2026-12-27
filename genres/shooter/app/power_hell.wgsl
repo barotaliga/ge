@@ -56,7 +56,7 @@ fn burnt_hide(b: Body, in: SkinOut, paint: vec3f, lit: f32, to_eye: vec3f) -> ve
   let around = exp(-p.edge * 15.0);
   // Lit from below by what burns under it, never from above.
   let under = max(-n.y * 0.7 + 0.3, 0.0);
-  let rim = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 4.0);
+  let rim = pow(1.0 - faced(b, n, to_eye), 4.0);
   let coal = dot(paint, kLuma) * vec3f(0.10, 0.085, 0.08) * (0.5 + grain);
   let tip = in.lift * in.lift * in.lift;  // a horn's
   let calm = fine(b);
