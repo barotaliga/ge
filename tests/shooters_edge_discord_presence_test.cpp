@@ -165,10 +165,11 @@ TEST(a_joins_words_are_an_address_and_nothing_else) {
 
 TEST(nothing_is_told_without_the_games_number) {
   Desk d;
+  d.con.execute("cl_discord_app \"\"");
   d.run(5);
   CHECK(d.app.shown().empty() && d.app.updates() == 0 && d.said.empty());
   d.con.execute("discord");
-  CHECK(d.heard("no Discord number yet"));
+  CHECK(d.heard("no Discord number"));
   d.con.execute("cl_discord_app 12ab");
   d.run(2);
   CHECK(d.heard("17 to 20 figures") && d.app.shown().empty());
@@ -179,6 +180,13 @@ TEST(nothing_is_told_without_the_games_number) {
   d.con.execute("cl_discord 0");
   d.run(2);
   CHECK(d.app.shown().empty());
+}
+
+TEST(the_games_own_number_is_there_with_nothing_set) {
+  Desk d;
+  d.run(6);
+  CHECK(d.shows("Quake III Arena: q3dm17") && d.app.refusals() == 0);
+  CHECK(d.con.cvars().find("cl_discord_app")->is_default());
 }
 
 TEST(the_clock_runs_from_the_map_not_from_the_score) {

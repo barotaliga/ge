@@ -188,7 +188,8 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .help = "The shadow a figure throws.",
           .values = "0: none; 1: a soft dark blob under it (the default); 2: its own shape, away "
                     "from the light, over what lies behind it (figures, weapons, items and pieces; "
-                    "quality 0 alone, the other qualities have shadows of their own); 3: none",
+                    "quality 0 alone); 3: none. With r_shadows_live on the lights throw every "
+                    "figure's own shadow instead, and no blob is drawn",
           .related = "cg_marks"},
          &on.shadows);
   v.bind({.name = "cg_scorePlums",

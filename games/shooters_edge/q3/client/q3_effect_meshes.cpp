@@ -416,11 +416,13 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   fall(*f.map);
   thrown(scene);
   // On the walls and floors first, under whatever bursts in front of them.
-  // Marks switched off hide what was made too; the blob under a figure is one of them. A
-  // figure's wake on the water is drawn with any shadows at all, marks or not.
+  // Marks switched off hide what was made too; the blob under a figure is one of them, and is
+  // left out where the lights throw the figure's own shadow. A figure's wake on the water is drawn
+  // with any shadows at all, marks or not.
   Q3MarksShown shown;
   shown.marks = on_.marks;
-  shown.shadows = on_.marks && on_.shadows == 1;
+  shown.shadows = on_.marks && on_.shadows == 1 &&
+                  (f.picture == nullptr || !ge::classic::look::figures_cast(*f.picture));
   shown.wakes = on_.shadows != 0;
   marks_.add(*f.map, world_.get(), now_ms_, standing_, shown, list, most);
   const uint8_t whole[4] = {255, 255, 255, 255};

@@ -333,6 +333,11 @@ void walk_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass) {
 }
 
 // Stages one view's draws and records after whatever the frame holds already.
+// The sort of what an item draws.
+float item_sort(const MaterialScene& scene, const MaterialDraw::Item& item) {
+  return item.mesh >= 0 ? item.sort : scene.materials[scene.runs[item.run].material].material.sort;
+}
+
 void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, const Pass& pass) {
   const MaterialScene& scene = *d.scene;
   const float* eye = pass.eye.at;
@@ -442,7 +447,12 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
   }
   const SceneMaterial* sun_of = nullptr;
   float away = 0;  // the clouds, once a sky is met
+  bool solid = pass.frame == 0;
   for (const MaterialDraw::Item& item : d.items) {
+    if (solid && item_sort(scene, item) > sort_class::kOpaque) {
+      solid = false;
+      d.solid_calls = uint32_t(d.calls.size());
+    }
     // The scene behind the sky holds the world's own surfaces alone.
     if (pass.frame == kSceneFrame && (item.mesh >= 0 || item.placed >= 0)) continue;
     if (item.mesh >= 0) {
@@ -899,7 +909,9 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
     d.portal_calls = uint32_t(d.calls.size());
     d.mirrors = true;
   }
+  d.solid_calls = ~0u;  // the pass says where its solid part ends
   stage_pass(device, d, view, own);
+  d.solid_calls = std::min(d.solid_calls, uint32_t(d.calls.size()));
   if (!d.staged.empty()) {
     device.queue.WriteBuffer(d.records, 0, d.staged.data(), d.staged.size() * sizeof(StageRecord));
   }

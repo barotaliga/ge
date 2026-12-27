@@ -347,6 +347,9 @@ struct MaterialDraw {
   uint32_t portal_calls = 0;
   // And of those the first are the sky scene's view (FrameFog::scene), under all else.
   uint32_t scene_calls = 0;
+  // And up to here the frame's own are its solid surfaces and things (materials that sort no later
+  // than opaque): the rest lie on them (a decal) or are seen through.
+  uint32_t solid_calls = 0;
   int32_t portal_drawn = -1;
   bool mirrors = false;  // those calls are the meshes a pane mirrors (`mirror_clip`), no portal's
   // What a frame draws before it is ordered: a run, for the world (`placed` −1) or a placed

@@ -812,7 +812,7 @@ pipe, no SDK).
 
 | Setting or command | What it does |
 | --- | --- |
-| `cl_discord_app <number>` | The game's application number from Discord's developer portal. It is public. "" (the default) keeps everything below off |
+| `cl_discord_app <number>` | The game's application number from Discord's developer portal. It is public, and ours is the default. "" keeps everything below off |
 | `cl_discord 0\|1\|2` | 0 nothing is shown; 1 what you play; 2 (the default) friends may ask to join as well |
 | `discord` | What Discord shows now, and who is asking |
 | `discord accept [name]`, `discord refuse [name]` | Lets the friend who asked in, or turns them away; bind them to keys if you like |

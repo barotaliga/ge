@@ -96,7 +96,9 @@ void set_bsp_living(gpu::Device& device, BspDraw& draw, std::shared_ptr<const Li
 // Whether a frame with these options is lit by it: asked for, the modern look with no rays traced,
 // the pipelines made and the map's field ready.
 bool living_now(const BspDraw& draw, const Options& options);
-// `options` without the old light's passes, which a frame lit by it has no use for.
+// `options` without the old light's passes, which a frame lit by it has no use for. The ambient
+// occlusion stays: the light knows each lamp's shadow of a figure but not the bounced light its
+// feet keep off the floor, so away from the lamps he would hang over it.
 void living_options(Options& options);
 
 // The frame's lamps' levels and its brush models' light, before prepare_bsp (it sends the movers).

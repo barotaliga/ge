@@ -3,9 +3,9 @@
 // profile. A friend may ask to join from there, and he may join a friend's game from Discord. The
 // talking is the engine's (engine/services/discord.hpp); what is said of a game is here.
 //
-// - **Off without an application id.** Discord shows a line only for a program it knows, by the
-//   public number its developer portal gives it: `cl_discord_app`. "" (the default until the game
-//   has one) keeps all of this off, and nothing is looked for on the computer.
+// - **The game's number.** Discord shows a line only for a program it knows, by the public number
+//   its developer portal gives it: `cl_discord_app`, ours (`kDiscordApp`) by default. "" keeps all
+//   of this off, and nothing is looked for on the computer.
 // - **What is shown** (`activity_of`): the game and the map ("Quake III Arena: q3dm17"), then the
 //   mode with the player's score and place, or the teams' ("Free for all, 12 frags, 2nd of 8"), how
 //   many play of how many may, and the time since he came onto the map. In a campaign the level's
@@ -77,6 +77,9 @@ void playing_told(Playing& p, const DemoState& s);
 
 // The mode in a player's words ("Duel"); one with no word of its own as it is named.
 std::string mode_words(std::string_view mode);
+
+// Shooter's Edge's own application number on Discord. Public, never a secret.
+inline constexpr std::string_view kDiscordApp = "1586653265943199934";
 
 struct GameJoin {
   std::string game = {};  // the game's id
