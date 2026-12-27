@@ -5,7 +5,12 @@
 //   demo_folder_add PATH    one more
 //   demo_folder_remove X    by its path, or its number in the list `demo_folder_remove` prints
 //   demo_find WORDS         library_search.hpp's words; prints what it finds, newest first
-//   demo_index [again]      how far the reading is; `again` reads everything again
+//   demo_favourite DEMO     a favourite, or no longer one      (library_marks.hpp keeps these
+//   three) demo_tag DEMO TAGS      tags put on; -TAG takes one off; none: lists them demo_note DEMO
+//   TEXT     a note; "" takes it off; none: prints it demo_index [again]      how far the reading
+//   is; `again` reads everything again
+//
+// DEMO is a file's name, with its extension or not, its path, or words that find one demo alone.
 //
 // The game's own folders (`own`) are always searched, first, and are never written in the setting.
 // A menu's FOLDERS page calls the functions here, so it and the console cannot differ. Quotes are
@@ -13,6 +18,7 @@
 //
 // ge:summary The demo_folders setting and the console's commands of the recordings library
 // ge:keywords demo_folders demo_folder_add demo_folder_remove demo_find demo_index folders setting
+// ge:keywords demo_favourite demo_tag demo_note
 // ge:keywords recordings library console add-folder change-folder remove-folder
 // ge:skill replay console
 // ge:test tests/replay_library_settings_test.cpp
@@ -26,14 +32,16 @@
 
 #include "console/console.hpp"
 #include "replay/library.hpp"
+#include "replay/library_marks.hpp"
 
 namespace ge::replay {
 
 // Lives as long as the console it is added to.
 struct LibrarySettings {
   RecordingLibrary* library = nullptr;
-  std::vector<std::string> own;  // the game's folders; `apply_folders` after another game's
-  std::string folders;           // `demo_folders`
+  std::vector<std::string> own;     // the game's folders; `apply_folders` after another game's
+  std::string folders;              // `demo_folders`
+  RecordingMarks* marks = nullptr;  // null: none are kept
 };
 
 void add_library_settings(console::Console& con, LibrarySettings& settings);

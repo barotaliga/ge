@@ -98,6 +98,19 @@ TEST(find_prints_a_line_a_demo) {
             t.say("demo_find red"));
   CHECK(t.say("demo_find elsewhere") == "No demos found.\n");
   CHECK(t.say("demo_index") == "1 of 1 demos read.\n");
+  // Marks: by the file's name or by words that find one.
+  CHECK(t.say("demo_favourite x").empty());  // this game keeps none
+  RecordingMarks marks;
+  t.settings.marks = &marks;
+  CHECK(t.say("demo_favourite nosuch") == "There is no demo \"nosuch\".\n");
+  CHECK(t.say("demo_favourite x") == "x.rec is a favourite.\n");
+  CHECK(t.say("demo_tag map:keep final cup") == "x.rec: final cup\n");
+  CHECK(t.say("demo_tag x.rec -cup") == "x.rec: final\n");
+  CHECK(t.say("demo_note x the best one") == "x.rec: the best one\n");
+  const std::string marked = t.say("demo_find is:fav best");
+  CHECK_MSG(marked.find("  (favourite, final)\n1 demo.") != std::string::npos, marked);
+  CHECK(t.say("demo_note x \"\"") == "x.rec has no note.\n");
+  CHECK(t.say("demo_favourite x") == "x.rec is no longer a favourite.\n");
   ge::test::clear_dir(dir);
 }
 

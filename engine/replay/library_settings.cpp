@@ -8,7 +8,7 @@
 
 #include <algorithm>
 #include <charconv>
-#include <optional>
+#include <functional>
 
 #include "replay/demo_name.hpp"
 #include "replay/library_search.hpp"
@@ -60,18 +60,116 @@ void remove_typed(console::Console& c, const LibrarySettings& s, const std::stri
   }
 }
 
-void find_typed(console::Console& c, RecordingLibrary& library, const std::string& words) {
+// "  (favourite, final, cup)", or "".
+std::string mark_words(const RecordingMark* m) {
+  std::string out;
+  if (m == nullptr) return out;
+  if (m->favourite) out = "favourite";
+  for (const std::string& t : m->tags) out += (out.empty() ? "" : ", ") + t;
+  return out.empty() ? out : "  (" + out + ")";
+}
+
+void find_typed(console::Console& c, const LibrarySettings& s, const std::string& words) {
+  RecordingLibrary& library = *s.library;
   const auto rows = library.rows();
-  const std::vector<RecordingHit> hits = search_recordings(*rows, words, -kByDate, player_today());
+  const std::vector<RecordingHit> hits =
+      search_recordings(*rows, words, -kByDate, player_today(), s.marks);
   const PlainName plain = library.plain_name();
-  for (size_t i = 0; i < hits.size() && i < kLines; i++)
-    c.print(recording_line((*rows)[hits[i].row], plain));
+  for (size_t i = 0; i < hits.size() && i < kLines; i++) {
+    const RecordingFacts& f = (*rows)[hits[i].row];
+    c.print(recording_line(f, plain) + mark_words(s.marks != nullptr ? s.marks->find(f) : nullptr));
+  }
   if (hits.empty())
     c.print("No demos found.");
   else
     c.print(std::to_string(hits.size()) + (hits.size() == 1 ? " demo" : " demos") +
             (hits.size() > kLines ? ", the newest " + std::to_string(kLines) + " shown." : "."));
   if (library.state().at_work) c.print("Your folders are still being read, so there may be more.");
+}
+
+// The one demo a player means by `said`; none or several: said so, null.
+const RecordingFacts* one_demo(console::Console& c, const RecordingRows& rows,
+                               const LibrarySettings& s, const std::string& said) {
+  const std::string plain = plain_letters(said);
+  std::vector<const RecordingFacts*> named;
+  for (size_t i = 0; i < rows.size(); i++) {
+    const RecordingFacts& f = rows[i];
+    if (f.path == said) return &f;
+    const std::string name = plain_letters(f.name);
+    if (name == plain || name.starts_with(plain + '.')) named.push_back(&f);
+  }
+  if (named.empty())
+    for (const RecordingHit& h : search_recordings(rows, said, -kByDate, player_today(), s.marks))
+      named.push_back(&rows[h.row]);
+  if (named.size() == 1) return named[0];
+  c.print(named.empty() ? "There is no demo \"" + said + "\"."
+                        : std::to_string(named.size()) + " demos are found by \"" + said +
+                              "\". Give the file's name.");
+  return nullptr;
+}
+
+void mark_demo(console::Console& c, const RecordingFacts& f, LibrarySettings& s,
+               const std::function<void(RecordingMark&)>& how) {
+  if (!s.marks->change(f, how)) c.print(s.marks->trouble());
+}
+
+void favourite_typed(console::Console& c, const RecordingFacts& f, LibrarySettings& s) {
+  bool now = false;
+  mark_demo(c, f, s, [&](RecordingMark& m) { now = m.favourite = !m.favourite; });
+  c.print(f.name + (now ? " is a favourite." : " is no longer a favourite."));
+}
+
+void tag_typed(console::Console& c, const RecordingFacts& f, LibrarySettings& s,
+               const console::Args& a) {
+  if (a.size() > 2)
+    mark_demo(c, f, s,
+              [&](RecordingMark& m) { change_tags(m.tags, {a.words.begin() + 2, a.words.end()}); });
+  const RecordingMark* m = s.marks->find(f);
+  std::string tags;
+  if (m != nullptr)
+    for (const std::string& t : m->tags) tags += ' ' + t;
+  c.print(tags.empty() ? f.name + " has no tags." : f.name + ":" + tags);
+}
+
+void note_typed(console::Console& c, const RecordingFacts& f, LibrarySettings& s,
+                const console::Args& a) {
+  if (a.size() > 2) {
+    const std::string text = a.size() == 3 ? a[2] : a.rest(1);
+    mark_demo(c, f, s, [&](RecordingMark& m) { m.note = text; });
+  }
+  const RecordingMark* m = s.marks->find(f);
+  c.print(m == nullptr || m->note.empty() ? f.name + " has no note." : f.name + ": " + m->note);
+}
+
+void add_mark_commands(console::Console& con, LibrarySettings& s) {
+  using Typed = std::function<void(console::Console&, const RecordingFacts&, const console::Args&)>;
+  const auto add = [&](const char* name, const char* help, Typed run) {
+    con.add_command(name, help, [&s, help, run](console::Console& c, const console::Args& a) {
+      if (s.library == nullptr || s.marks == nullptr) return;
+      if (a.size() < 2 || a[1].empty()) return c.print(help);
+      const auto rows = s.library->rows();
+      if (const RecordingFacts* f = one_demo(c, *rows, s, a[1])) run(c, *f, a);
+    });
+  };
+  add("demo_favourite",
+      "demo_favourite <demo>: Makes a demo a favourite, or no longer one. demo_find is:favourite "
+      "lists them.",
+      [&s](console::Console& c, const RecordingFacts& f, const console::Args&) {
+        favourite_typed(c, f, s);
+      });
+  add("demo_tag",
+      "demo_tag <demo> [tags]: Puts your own words on a demo, and takes one off with a minus "
+      "before "
+      "it, as in demo_tag cup-1 final -group. demo_find tag:final finds them.",
+      [&s](console::Console& c, const RecordingFacts& f, const console::Args& a) {
+        tag_typed(c, f, s, a);
+      });
+  add("demo_note",
+      "demo_note <demo> [text]: Writes a note about a demo; \"\" takes it off. demo_find searches "
+      "the notes too.",
+      [&s](console::Console& c, const RecordingFacts& f, const console::Args& a) {
+        note_typed(c, f, s, a);
+      });
 }
 
 void tell_index(console::Console& c, RecordingLibrary& library) {
@@ -202,10 +300,9 @@ void add_library_settings(console::Console& con, LibrarySettings& s) {
                   });
   con.add_command("demo_find",
                   "demo_find <words>: Finds demos by map, player, team, date or score, as in "
-                  "demo_find dm3 player:anna 2004.",
+                  "demo_find dm3 player:anna march 2004.",
                   [&s](console::Console& c, const console::Args& a) {
-                    if (s.library != nullptr)
-                      find_typed(c, *s.library, a.size() > 1 ? a.rest(0) : "");
+                    if (s.library != nullptr) find_typed(c, s, a.size() > 1 ? a.rest(0) : "");
                   });
   con.add_command("demo_index",
                   "demo_index [again]: Tells how many demos have been read; again reads them all "
@@ -219,6 +316,8 @@ void add_library_settings(console::Console& con, LibrarySettings& s) {
                     }
                     tell_index(c, *s.library);
                   });
+  add_mark_commands(con, s);
+  if (s.marks != nullptr && !s.marks->trouble().empty()) con.print(s.marks->trouble());
   apply_folders(s);
 }
 

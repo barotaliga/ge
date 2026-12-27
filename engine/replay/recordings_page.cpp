@@ -29,7 +29,8 @@ console::CvarSpec order_spec() {
           .max = kRecordingOrders,
           .values =
               "-2: newest first (the default); 2: oldest first; 1: by name; 3: smallest "
-              "first; 4: by map; 5: shortest first; a minus turns any of them round"};
+              "first; 4: by map; 5: shortest first; -6: watched last first; -7: "
+              "favourites first; a minus turns any of them round"};
 }
 
 std::string two(int n) { return (n < 10 ? "0" : "") + std::to_string(n); }
