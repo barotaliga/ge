@@ -40,7 +40,8 @@
 
 namespace ge::ui {
 
-enum class LetterRole : uint8_t { plain, value, lit, faded };
+// `key`: a key at the foot; what it does stands after it, `faded`.
+enum class LetterRole : uint8_t { plain, value, lit, faded, key };
 
 // What a game lends. Lengths in pixels; every place is the top left of the words.
 struct PageLetters {
@@ -55,10 +56,15 @@ struct PageLetters {
   std::function<void(DrawList&, const Rect& box, bool on)> field;
   std::function<void(DrawList&, const Rect& line)> rule;
   std::function<std::string(std::string_view)> shown;  // any text as these letters can show it
+  // Room at the foot's corners for buttons the game draws there itself. In a narrow window the foot
+  // stands above them.
+  float corner_left = 0, corner_right = 0, corner_high = 0;
 };
 
 // The engine's own letters in a menu's style. `style` and its fonts outlive them.
+// `style` is kept by reference, so it must outlive the letters: a temporary is refused.
 PageLetters style_letters(const MenuStyle& style, float unit);
+PageLetters style_letters(MenuStyle&& style, float unit) = delete;
 
 struct PageColumn {
   std::string id, head = {};
@@ -144,8 +150,8 @@ struct ListPage {
   std::function<void(PagePen&, const Rect&)> side;
   float side_wide = 36;
   bool side_needed = false;
-  std::string news;
-  std::vector<std::string> keys;  // "ENTER PLAY", the most needed first
+  std::string news;               // "3-12 of 200" stands beside it when not every row is in view
+  std::vector<std::string> keys;  // "ENTER PLAY": the key, then what it does; most needed first
   bool check = false;             // look for faults
 };
 

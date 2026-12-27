@@ -311,6 +311,7 @@ struct ServerBrowser::State {
 
 // The field of `BrowserInput` a press stands for, null when it needs more (browser_input.cpp).
 bool BrowserInput::*button_key(Press p);
+bool full_house(const net::ServerEntry& e);  // no place for a player
 
 // Every column there is, and one's words for entry `index` (browser_columns.cpp).
 std::vector<ui::PageColumn> server_columns();
