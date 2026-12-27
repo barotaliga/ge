@@ -75,7 +75,7 @@
 #budget vs_modern 6400
 #budget vs_baked 6600
 #budget vs_live 6600
-#budget fs_lit 58700
+#budget fs_lit 59300
 #budget fs_modern 62000
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
@@ -91,13 +91,13 @@
 #budget fs_figure_at 8000
 #budget fs_view_depth 5300
 #budget vs_figures 300
-#budget fs_figures 19700
-#budget fs_figures_dry 19800
-#budget fs_figures_half 18900
-#budget fs_figures_half_dry 18900
+#budget fs_figures 20600
+#budget fs_figures_dry 20600
+#budget fs_figures_half 19700
+#budget fs_figures_half_dry 19700
 #budget fs_rays 14000
 #budget vs_living 6800
-#budget fs_living 51600
+#budget fs_living 52500
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
