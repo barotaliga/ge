@@ -314,3 +314,34 @@ TEST(the_foot_keeps_clear_of_its_corners_and_says_which_rows_are_in_view) {
     CHECK(keys == 3 && range);
   }
 }
+
+TEST(the_title_and_the_heads_stand_in_the_games_own_language) {
+  std::vector<Said> said;
+  std::string title;
+  PageLetters l = letters_of(true, said);
+  l.name = [&](ui::DrawList&, ui::Vec2, std::string_view t) { title = t; };
+  l.told = [](std::string_view word) {
+    return std::string(word == "MAP" ? "SPIELKARTE" : word == "SERVERS" ? "SPIELE" : "");
+  };
+  ui::ListPage p = servers(1280, 720);
+  p.hint = "MAP";  // no title and no head: as it is
+  ui::DrawList out;
+  out.begin(1280, 720);
+  const ui::PageBoxes boxes = ui::draw_list_page(out, l, p);
+  CHECK_MSG(boxes.faults.empty(), boxes.faults.empty() ? "" : boxes.faults[0]);
+  const auto times = [&](std::string_view t) {
+    return std::count_if(said.begin(), said.end(), [&](const Said& s) { return s.text == t; });
+  };
+  CHECK(title == "SPIELE");
+  // Whole, though longer than any map's name, and what is not translated in our words.
+  CHECK(times("SPIELKARTE") == 1 && times("MAP") == 1 && times("NAME") == 1);
+
+  ui::LookPage look;
+  look.frame = {0, 0, 1280, 720};
+  look.title = "MAP";  // a server or a map's name: nobody's to translate
+  look.heads = kColumns;
+  look.people = {{.cells = {"ann", "yard", "duel", "20"}}};
+  said.clear();
+  ui::draw_look_page(out, l, look);
+  CHECK(title == "MAP" && times("SPIELKARTE") == 1);
+}

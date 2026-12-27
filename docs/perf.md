@@ -1238,6 +1238,24 @@ Every lab once, four side by side, takes 10 minutes. A compile costs about a qua
 (22.7 to 28.0 s over 12 files). Where: `CMakeLists.txt` (`GE_SANITIZE`, `GE_DEBUGGER`),
 `tools/precheck.sh`.
 
+**The null and alignment checks are traps.** They guard every load, and each held 32 bytes for its
+message, a dropped inline function's checks included: 1.7 GB in the labs, which grew the program
+into the sanitizer's shadow memory (it never started) and then past the 2 GB a fixed-address program
+can span (it did not link). As traps (`-fsanitize-trap=null,alignment`) they hold nothing. The
+address sanitizer answers one with "ILL" and the stack by file and line
+(`cmake/sanitizer_options.cpp`), and the program stops there, where the message let it run on. Same
+container, digests unchanged:
+
+| | Before | After |
+| --- | --- | --- |
+| `labs` on disk | 2.7 GB | 1.0 GB |
+| its data at run time | 1.69 GB | 0.29 GB |
+| `se-senses` at its smoke flags | 11.5 s, 2.0 GB | 13.6 s, 0.8 GB |
+| `se-q2-unit` | 9.5 s, 1.9 GB | 6.3 s, 0.7 GB |
+| `level-run` | 1.5 s, 1.8 GB | 0.9 s, 0.6 GB |
+| `gpu_water_lab.cpp` compiled | 11.4 s, 5.9 MB | 7.5 s, 2.3 MB |
+| `client/main.cpp` compiled | 39.4 s, 27.3 MB | 31.4 s, 9.1 MB |
+
 ## The load monitor
 
 Does the run use the machine, or does most of it sit idle? `ge load --seeds=38` answers that for
