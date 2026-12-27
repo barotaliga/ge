@@ -234,8 +234,8 @@ const OwnLook& rtcw_look() {
                             .figure = figure,
                             .lists = lists,
                             .servers = servers,
-                            .letters = letters,
                             .server_preview = server_preview,
+                            .letters = letters,
                             .pointer = pointer,
                             .pointers = rtcw_pointers(),
                             .load_enhanced = load_enhanced};
