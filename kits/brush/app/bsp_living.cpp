@@ -269,6 +269,7 @@ std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
 void place_doors(BspDraw& d) {
   BspLiving& l = *d.living;
   l.doors.clear();
+  if (d.mover_rows.size() < 1000000) return;
   for (size_t m = 1; m < d.mover_rows.size() && m < l.door.size(); ++m) {
     const GpuMover& g = d.mover_rows[m];
     if (l.door[m] == 0 || g.range[2] != 0 || std::fabs(g.rotation[3]) < 0.99999f) continue;
