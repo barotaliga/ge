@@ -710,11 +710,13 @@ void prepare_models(ge::gpu::Device& device, WorldModels& m, const ge::brush::Ma
 void add_living_models(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines, WorldModels& m,
                        const ge::brush::app::BspDraw& bsp, const wgpu::BindGroupLayout& frame);
 // Under the living light (`m.in_living` begun on a world before prepare_models, whose draws then
-// carry their figures' numbers): the lights that move and the figures handed to `bsp`'s light and
-// the figures' tiles staged, after prepare_models (`seen`: prepare_bsp_living's); then their tiles
-// drawn, before the world.
-void prepare_models_living(ge::gpu::Device& device, WorldModels& m, ge::brush::app::BspDraw& bsp,
-                           const ge::render::FrameUniforms* seen);
+// carry their figures' numbers), after prepare_models: the lights that move and the figures handed
+// to `bsp`'s light (`seen`: prepare_bsp_living's), which chooses the lights' tiles; the figures
+// staged in those and any added since (prepare_ground_shades); then drawn, before the world.
+void light_models_living(ge::gpu::Device& device, WorldModels& m, ge::brush::app::BspDraw& bsp,
+                         const ge::render::FrameUniforms* seen);
+void prepare_models_living(ge::gpu::Device& device, WorldModels& m,
+                           const ge::brush::app::BspDraw& bsp);
 void encode_models_living(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const wgpu::BindGroup& frame);

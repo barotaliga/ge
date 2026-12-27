@@ -379,6 +379,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   RtcwServeConfig& to = g->config;
   if (const auto mode = c.rules.find("sv_protocol"); mode != c.rules.end())
     to.host.protocol = mode->second;
+  if (const auto kept = c.rules.find("sv_ruleset"); kept != c.rules.end())
+    to.ruleset = kept->second;
   to.host.server.max_clients = std::clamp(c.maxclients, 1, int(kRtcwMaxClients));
   to.host.server.seed = c.seed * 2654435761u + 7;
   to.host.server.rcon_password = c.rcon_password;

@@ -62,6 +62,7 @@ struct RtcwServeConfig {
   std::string host_name = "Shooter's Edge";
   std::string keywords, version;
   std::string password;  // what a client from another machine must bring to be let in ("": nothing)
+  std::string ruleset;   // multiplayer: sv_ruleset, what everyone keeps to ("": any)
   // Multiplayer: the operator's registry, whose values the match then plays by in place of the
   // numbers in `rules` (rtcw_match_settings.hpp); it must outlive the server. Null: `rules` alone.
   ge::console::Cvars* settings = nullptr;

@@ -11,8 +11,8 @@
 #include <string>
 #include <vector>
 
-#include "console/ruleset.hpp"
 #include "gen3/oob.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
@@ -63,10 +63,9 @@ constexpr void unanswered(Answer (*&question)(Asked...)) {
   question = [](Asked...) -> Answer { return Answer(); };
 }
 
-// What the campaign has none of: teams of rulesets, a microphone, a watcher's seat, weapon words of
+// What the campaign has none of: a microphone, a watcher's seat, weapon words of
 // its own.
 constexpr void answer_nothing(NetModule& m) {
-  unanswered(m.rulesets);
   unanswered(m.weapon_command);
   unanswered(m.remote_commands);
   unanswered(m.remote_settings);
@@ -100,6 +99,7 @@ constexpr NetModule campaign_row() {
   m.name = "Return to Castle Wolfenstein";
   m.base_folder = "main";
   answer_nothing(m);
+  m.rulesets = &ge::classic::competition_rulesets;
   answer_joined(m);
   m.tv_port = RtcwTvNode::kTvPort;
   m.tv_open = &rtcw_tv_open;
