@@ -27,7 +27,7 @@
 #elif defined(__APPLE__)
 #include <pthread.h>
 #include <pthread/qos.h>
-#else
+#elif !defined(__EMSCRIPTEN__)
 #include <sched.h>
 #include <sys/resource.h>
 #endif
@@ -91,6 +91,8 @@ bool give_way() {
   return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) != 0;
 #elif defined(__APPLE__)
   return pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0) == 0;
+#elif defined(__EMSCRIPTEN__)
+  return false;  // a browser's worker has no priority to give up, and no call to ask with
 #else
   sched_param none{};
   constexpr int kNicest = 19;

@@ -19,12 +19,14 @@
 //
 // ge:summary The joined player of either release run ahead of the server over the kit's run ahead
 // ge:keywords rtcw run-ahead prediction rtcwahead rtcwaheadgame rtcwsolids capsule beside-state
-// ge:keywords pickup-ahead cg_predictitems
+// ge:keywords pickup-ahead cg_predictitems rtcw_ahead_told charge-times pmove_fixed
 // ge:skill net shooter
 // ge:test tests/rtcw_remote_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
+#include <string>
 
 #include "gen3/run_ahead.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -76,6 +78,12 @@ struct RtcwAhead : ge::gen3::RunAhead<RtcwAheadGame<kRelease>> {
   bool silent = false, no_clips = false;  // the server's settings
   bool items = true;                      // what he walks over is taken before the server says so
 };
+
+// What the server's texts say of the move at a level's start, into `p`: how long a class's tools
+// take to charge and the length the moves are cut into (a match's), and whose weapons, body and
+// movement the players have.
+template <RtcwRelease kRelease>
+void rtcw_ahead_told(RtcwAhead<kRelease>& p, std::span<const std::string> strings);
 
 // One drawn frame of it (gen3's `run_ahead_step`).
 template <RtcwRelease kRelease>
