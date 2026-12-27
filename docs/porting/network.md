@@ -123,6 +123,15 @@ The checklist for a new extension, in every game that gets it:
   as a demo of that protocol plays (`q1/net/q1_remote.hpp`; the transport's facts are
   `porting/shooters-edge/netgame-transport.md`).
 
+## One script on the original's server and on ours
+
+`games/shooters_edge/labs/gen3_script_player.hpp` plays a written game with several of our clients on
+any server of a third-generation game and keeps what each was told as text. A script is lines of
+`<seconds> <player> <word> [rest]` (`gen3_play_script.hpp`); `--line=loss=0.1,late=80` makes the line
+worse both ways on purpose (`bad_line.hpp`). The same script on both servers, each kept with
+`--to=<file>`, shows where the two differ. A game on the kit adds its table of words alone
+(`q3/labs/q3_play_game.hpp` is Quake III Arena's) and calls `play_on_server` (`gen3_interop.hpp`).
+
 ## Labs and tests
 
 `se-net`, `se-q2-net`, `se-interop`, `se-parity`, `se-remote`, `se-reach`, `net-link`, `cheats`,
