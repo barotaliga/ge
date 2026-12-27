@@ -121,6 +121,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `id`, `adapter`, `add_cvars`, `preset`, `rules_words`, `campaign` | The adapter, its settings, its settings pack, its console words, its campaigns | |
 | `demo_begin`, `demo_next`, `demo_begin_last`, `demo_next_last`, `demo_unwrap`, `demo_words`, `demo_follow`, `demo_record`, `archive`, `map_version`, `replay` | Its recordings read and played | Its recordings do not open |
 | `demo_board` | What its recording says of scores, teams and mode, for the list on DEMOS | DEMOS lists the recording with the shared state's scores only |
+| `demo_power` | The power a player holds whose run is worth watching ("quad"), for a recording's moments | No moment of a power's run is found in its recordings |
 | `sample_recording` | A short match of its own in code, which the tests of every game play | Its tests fail |
 | `broadcast_part`, `live_eye` | Its servers' recordings and live broadcasts | |
 | `listen_recording`, `recording_extension`, `joined_record`, `convert_stream`, `convert_words` | Its recordings written and converted | |
