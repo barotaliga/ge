@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -104,7 +105,11 @@ int Cvars::drop_layer(std::string_view layer) {
       std::map<std::string, std::string> scoped = std::move(c->scoped);  // the player's, kept
       std::set<std::string> scoped_chosen = std::move(c->scoped_chosen);
       std::string common = std::move(c->common);
+      std::set<std::string> waiting = std::move(c->scoped_waiting);
+      const bool for_next_game = c->for_next_game;
       *c = *was;
+      c->scoped_waiting = std::move(waiting);
+      c->for_next_game = for_next_game;
       c->scoped = std::move(scoped);
       c->scoped_chosen = std::move(scoped_chosen);
       c->common = std::move(common);
@@ -251,9 +256,41 @@ bool Cvars::split_scoped(std::string_view name, std::string& scope, std::string&
   return !scope.empty() && valid_name(scope) && valid_name(base);
 }
 
+bool Cvars::goes_to_game(const Cvar& c, Source source) const {
+  return (c.flags & kPerGame) != 0 && source == Source::local && !applying_ &&
+         (!config_ || own_config_);
+}
+
+int Cvars::give_shared_to(std::string_view scope) {
+  const std::string key = lower(scope);
+  int moved = 0;
+  for (auto& c : all_) {
+    if ((c->flags & kPerGame) == 0 || c->retired || c->for_next_game || key.empty()) continue;
+    const std::string common = c->scoped.empty() ? c->value : c->common;
+    if (common == c->fallback) continue;
+    if (c->scoped.count(key) == 0) set_scoped(key, c->name, common, Source::local);
+    c->common = c->fallback;
+    if (c->scoped.count(scope_) == 0) {
+      store(*c, c->fallback);
+      c->below = c->value;
+      traced(*c, c->value, Source::code, SetResult::changed, "each game keeps its own now");
+    }
+    c->said.reset();
+    ++moved;
+  }
+  return moved;
+}
+
 void Cvars::set_scope(std::string_view scope) {
   scope_ = lower(scope);
   for (auto& c : all_) {
+    if (std::exchange(c->for_next_game, c->for_next_game && scope_.empty())) {
+      if (scope_.empty()) continue;
+      const std::string typed = c->scoped.empty() ? c->value : c->common;
+      set_scoped(scope_, c->name, typed, Source::local);
+      c->common = c->fallback;
+    }
+    c->scoped_waiting.erase(scope_);
     if (c->scoped.empty()) continue;
     const auto it = c->scoped.find(scope_);
     // One set before its game loaded may be a word this game's list lacks: the common one then.
@@ -291,6 +328,7 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
     c->scoped_chosen.erase(key);
   c->scoped[key] = std::string(value);
   if (key != scope_) {  // kept for when that game loads
+    if ((c->flags & kPerGame) != 0) c->scoped_waiting.insert(key);
     traced(*c, value, source, SetResult::changed);
     return SetResult::changed;
   }
@@ -298,6 +336,9 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
   const SetResult r = set(*c, value, source);
   applying_ = false;
   c->scoped[key] = c->value;  // as stored: clamped, normalised
+  // PER GAME: put back to its default, with no common value under it, it is no value of its own.
+  if ((c->flags & kPerGame) != 0 && c->value == c->fallback && c->common == c->fallback)
+    unset_scoped(key, c->name);
   return r;
 }
 

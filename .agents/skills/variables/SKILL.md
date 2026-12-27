@@ -46,6 +46,9 @@ order (`games/shooters_edge/client/cvar_layers.hpp`):
 | `shell` | Shooter's Edge itself (`games/shooters_edge/client`, `menu/`) | `r_quality`, `hud_style` |
 | `game:<id>` | one game's own meaning (`games/shooters_edge/<id>/client/<id>_cvars*.cpp`) | a game's own tuning |
 
+- **A value that is right for one game only** (its demos' folders) is flagged `kPerGame`: each game
+  keeps its own and it is never in the config the games share (`docs/console.md` § Settings each
+  game keeps for itself).
 - **A shared name means each game's own thing.** A game that registers a name a lower layer has
   declares the overlap: `Overlap::same` (one setting, the game's default) or `Overlap::own` (the
   game's meaning; the lower one set aside while it is loaded). An undeclared meeting is a clash

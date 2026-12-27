@@ -160,6 +160,26 @@ the game's own. Saved, each game's own value is a
 `set <game>:<name> <value>` line after the common ones; a split save sends the loaded game's
 lines to its file and the others' to the series' (`SaveScope::scopes`).
 
+#### Settings each game keeps for itself
+
+Some settings say something of one game: the folders its demos are in are not another game's. Such a
+setting is registered with `kPerGame` and is never a value the games share:
+
+- **Set by its plain name** (typed, picked in a menu, by a command such as `demo_folder_add`) it is
+  the loaded game's own value. Typed before any game loads (the command line), it is the next one's.
+- **Saved** in that game's own file. A program with a config the games share and one of each game's
+  saves the first with `SaveScope::per_game = left_out` and the second with `own`; one with a single
+  file keeps `named`, each line under its game's name.
+- **In a config**, `<game>:<name> <value>` is that game's. The plain name is the loaded game's in the
+  game's own file (`Cvars::set_reading_own_config`) and an old save's common value in a shared one.
+- **An older shared config** has the setting's one common value: `Cvars::give_shared_to(game)`, asked
+  once the shared config is read, makes it that game's own and leaves the others the default. The
+  line waits in the shared config under the game's name until that game loads and saves its file.
+- **`cfg_trace <name>`** says which file each game's value came from.
+
+Which settings: `demo_folders`. One is made so when the same value cannot be right for two games, not
+because a player might like it to differ: `<game>:<name>` already does that for any setting.
+
 **A named save is a pair.** Under a loaded game, `cfg_save <file>` writes the common values (and
 other games' own) to `<file>.cfg` and the loaded game's own values to `<file>.<game>.cfg`;
 `exec <file>` and `cfg_load <file>` read both (`console.hpp` `game_file`).
@@ -292,7 +312,8 @@ binds or archived cvars. Over a network the session carries the server info, the
 the stuffed text (`docs/networking.md` § Configs over the session).
 
 `cvarlist` prints the flags as letters: `A` archive, `U` user info, `S` server info, `V` server,
-`C` cheat, `L` latch, `R` read only, `*` created by a cfg (no code reads it).
+`C` cheat, `L` latch, `R` read only, `*` created by a cfg (no code reads it), and `G` after them for
+one each game keeps for itself (§ Settings each game keeps for itself).
 
 ## Startup
 

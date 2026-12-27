@@ -192,7 +192,7 @@ void macro_cmd(Console& c, const Args& a) {
 }  // namespace
 
 // The flags as letters: A archived, U user info, S server info, V server's, C cheat, L latched,
-// R read-only, * created at run time.
+// R read-only, * created at run time; then G where each game keeps its own.
 std::string flags_text(uint32_t f) {
   std::string s;
   s += (f & kArchive) ? 'A' : '.';
@@ -203,6 +203,7 @@ std::string flags_text(uint32_t f) {
   s += (f & kLatch) ? 'L' : '.';
   s += (f & kReadOnly) ? 'R' : '.';
   s += (f & kCreated) ? '*' : '.';
+  if ((f & kPerGame) != 0) s += 'G';
   return s;
 }
 

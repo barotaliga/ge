@@ -56,6 +56,7 @@
 // ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
 // ge:keywords overlap clash same-name one-name-one-meaning own same game-scope per-game-cvar shadow
 // ge:keywords set-aside retired lock unlock locked held-value clamp clamp-range ruleset
+// ge:keywords per-game kPerGame game-specific own-config give_shared_to
 // ge:keywords competition-lock begin_defaults keep_defaults shipped-default default-cfg
 // ge:skill console
 // ge:test tests/console_cvar_test.cpp
@@ -75,7 +76,7 @@
 
 namespace ge::console {
 
-enum CvarFlag : uint8_t {
+enum CvarFlag : uint16_t {
   kArchive = 1u << 0,     // a player's setting: cfg_save writes it (`seta`)
   kUserInfo = 1u << 1,    // sent to the server in the client's user info
   kServerInfo = 1u << 2,  // sent to every client in the server info
@@ -84,6 +85,7 @@ enum CvarFlag : uint8_t {
   kLatch = 1u << 5,       // a new value waits for apply_latched (a new map, a restart)
   kReadOnly = 1u << 6,    // only code sets it (a version)
   kCreated = 1u << 7,     // made by `set` at run time: no code reads it, but it is kept
+  kPerGame = 1u << 8,     // each game keeps its own, never the config games share (PER GAME)
 };
 
 // How a value is read: text as it is; a number (clamped to the range); an integer (rounded
@@ -211,6 +213,10 @@ struct Cvar {
   std::map<std::string, std::string> scoped;
   std::set<std::string> scoped_chosen;  // the scopes whose value the player chose (LEFTOVERS)
   std::string common;
+  // PER GAME (below): the games given a value while they were not loaded, whose own file has not
+  // got it yet; and a value typed before any game loaded, for the one that loads next.
+  std::set<std::string> scoped_waiting;
+  bool for_next_game = false;
   // LOCKS (above): the lock holding it, or null.
   std::shared_ptr<CvarLock> lock;
   // The last word a set asked for that its closed list lacks (`SetResult::unlisted`), for the line
@@ -527,6 +533,16 @@ class Cvars {
   // no choice: it is dropped and the common value shows. `drop_leftover` is for a pack that is off:
   // the value it would give taken away where it was left; false when the player's stands.
   bool drop_leftover(std::string_view scope, std::string_view name, std::string_view value);
+  // PER GAME (`kPerGame`): a setting that says something of one game (the folders its demos are
+  // in) has no common value a player sets. Typed, picked in a menu or set by a program's own
+  // command under its plain name, it is the loaded game's own value (typed before any game, the
+  // next one's). In a config the plain name is that too while the game's own file runs
+  // (`set_reading_own_config`), and `<game>:<name>` anywhere. `SaveScope::per_game` keeps it out
+  // of a config games share. A shared config saved before the setting was per game has a common
+  // value: every game shows it until `give_shared_to` makes it one game's own, a game's own value
+  // standing if it has one. Returns how many settings it moved; asked again, none.
+  void set_reading_own_config(bool on) { own_config_ = on; }
+  int give_shared_to(std::string_view scope);
   void set_scope(std::string_view scope);
   const std::string& scope() const { return scope_; }
   SetResult set_scoped(std::string_view scope, std::string_view name, std::string_view value,
@@ -594,6 +610,8 @@ class Cvars {
   void mark_said(Cvar& cvar, std::string_view text);  // by the game's files or the player's
   void settle_scopes(Cvar& cvar, std::string_view value, Source source);  // SCOPES, after a set
   bool noting_said_ = false;
+  bool goes_to_game(const Cvar& c, Source source) const;  // PER GAME: a set by the plain name
+  bool own_config_ = false;
   bool applying_ = false;  // a scope's value going live: not the player's common value
   bool locking_ = false;   // a lock putting its value in place (LOCKS)
   SetResult set_now(Cvar& cvar, std::string_view value, Source source);  // `set`, untraced

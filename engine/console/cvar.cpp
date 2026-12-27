@@ -571,7 +571,7 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     // game's own files it is the value shipped, as our name is there, and not the player's.
     if (const Synonym* syn = synonym(name); syn != nullptr && syn->whole() && !defaults_)
       return set_scoped(scope_, c->name, value, source);
-    if (!scope_.empty() && c->scoped.count(scope_) != 0) {
+    if (!scope_.empty() && c->scoped.count(scope_) != 0 && !goes_to_game(*c, source)) {
       c->common = std::string(value);
       mark_said(*c, value);
       mark_archived(*c, extra_flags);
@@ -624,6 +624,10 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
 }
 
 SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
+  if (goes_to_game(c, source)) {
+    if (!scope_.empty()) return set_scoped(scope_, c.name, value, source);
+    c.for_next_game = true;
+  }
   if (!trace_ || untraced_) return set_now(c, value, source);
   // The program's own set is told when it moved something, as the value it left.
   const std::string asked = source == Source::code ? std::string() : std::string(value);
@@ -849,6 +853,10 @@ void Cvars::apply_meta(const Meta& meta) {
 }
 
 SetResult Cvars::reset(Cvar& c, Source source) {
+  if (goes_to_game(c, source)) {
+    c.for_next_game = false;
+    unset_scoped(scope_, c.name);
+  }
   const SetResult r = set(c, std::string(c.game_default()), source);
   if (set_result_text(r, c.name).empty()) {  // done: the player asks for nothing of their own now
     c.said.reset();

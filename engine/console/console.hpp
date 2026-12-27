@@ -126,6 +126,14 @@ struct Button {
 // The steady clock in ns: the clock Button's held times are on.
 int64_t steady_now_ns();
 
+// What a save does with the settings each game keeps for itself (cvar.hpp § PER GAME).
+enum class SavePerGame : uint8_t {
+  named,     // one file for everything: each under its game's name (`set q3:demo_folders ...`)
+  left_out,  // a config games share, each with a file of its own: none, but for a value given to a
+             // game that has not been loaded since, which waits here for its file
+  own,       // the loaded game's own file: its values, and no other game's
+};
+
 // Which part of the config `save_text` writes (cfg.hpp § SAVING ONE PART): a series' shared config
 // and each game's own file are two parts of one console's settings.
 struct SaveScope {
@@ -144,6 +152,7 @@ struct SaveScope {
   // The game scopes whose own values are written (`<scope>:<name>`, cvar.hpp § SCOPES); empty:
   // every scope.
   std::function<bool(std::string_view scope)> scopes = {};
+  SavePerGame per_game = SavePerGame::named;
   // The save parts (`Console::add_save_part`) written, by name; empty: every part.
   std::function<bool(std::string_view part)> parts = {};
 };

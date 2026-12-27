@@ -287,6 +287,8 @@ std::string Console::save_text(const SaveScope& scope) const {
     if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback, &chosen, &left) ||
         (flags & (kArchive | kCheat)) != kArchive)
       continue;
+    // One a shared config had before each game kept its own stays there until it is given to one.
+    if ((v->flags & kPerGame) != 0 && scope.per_game == SavePerGame::own) continue;
     // What the game's own files set is that game's default, not the player's (cvar.hpp § THE
     // GAME'S OWN DEFAULTS): left out, or the next game would take it.
     if (scope.setting_changes && left) continue;
@@ -320,9 +322,15 @@ std::string Console::save_text(const SaveScope& scope) const {
   }
   // Each game's own values (cvar.hpp § SCOPES), after the common ones they stand over.
   std::string scoped;
+  const auto kept_here = [&](const Cvar& v, const std::string& game) {
+    if ((v.flags & kPerGame) == 0 || scope.per_game == SavePerGame::named)
+      return !scope.scopes || scope.scopes(game);
+    return scope.per_game == SavePerGame::own ? game == cvars_.scope()
+                                              : v.scoped_waiting.count(game) != 0;
+  };
   for (const Cvar* v : cvars_.sorted())
     for (const auto& [game, value] : v->scoped)
-      if ((v->flags & (kArchive | kCheat)) == kArchive && (!scope.scopes || scope.scopes(game)))
+      if ((v->flags & (kArchive | kCheat)) == kArchive && kept_here(*v, game))
         scoped += (v->scoped_chosen.count(game) != 0 ? "set " : "seta ") + game + ":" + v->name +
                   " " + saved(value) + "\n";
   // The subsystems' own lines last (SAVE PARTS), by the part's name.
