@@ -122,6 +122,7 @@ constexpr PresetRow kRows[] = {
     {"r_beams",           "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_warps",           "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_respawns",        "0      1      1      1      1      1      1      1      1      1      1"},
+    {"r_powerups",        "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_missiles",        "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_burning",         "0      1      1      1      1      1      1      1      1      1      1"},
     {"r_wind",            "0      1      1      1      1      1      1      1      1      1      1"},

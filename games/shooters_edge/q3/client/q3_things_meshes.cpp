@@ -20,6 +20,7 @@
 #include "prof/zones.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
 #include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/q3/defs/q3_worn_powers.hpp"
 
 namespace shooters_edge::client {
 
@@ -128,7 +129,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   }
   // Haste puffs at the feet of a figure running, forward or back.
   const int32_t legs = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
-  if (fig.pose.haste && !fig.pose.dead && (legs == gc::kQ3LegsRun || legs == gc::kQ3LegsBack))
+  if (fig.pose.haste && !powers_drawn_ && !fig.pose.dead &&
+      (legs == gc::kQ3LegsRun || legs == gc::kQ3LegsBack))
     effects_.hurries(fig.entity, fig.origin);
   add_carried_flags(f, fig);
   add_mark(f, fig);
@@ -166,7 +168,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   uint32_t copies = 1;
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0) {
     on.material = shells_.unseen;
-  } else {
+  } else if (!powers_drawn_) {
     int32_t shells[3] = {-1, -1, -1};
     size_t n = 0;
     // The red team's quad glows in the flag shell's red; the weapon's glow is the same for all.
@@ -200,7 +202,10 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   const auto first = uint32_t(list_.size());
   const auto casts = [&] {
     if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
-    casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
+    casters_.push_back({.first = first,
+                        .count = uint32_t(list_.size()) - first,
+                        .entity = fig.entity,
+                        .powers = gc::q3_worn(fig.powers, fig.red_team)});
     cast_.push_back(
         {fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
   };
@@ -238,7 +243,7 @@ void Q3Things::add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const
   size_t copies = 1;
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0) {
     drawn_as[0] = shells_.unseen;
-  } else {
+  } else if (!powers_drawn_) {
     if ((fig.powers & 1 << gc::kQ3PowerQuad) != 0)
       drawn_as[copies++] = fig.red_team && shells_.red_quad >= 0 ? shells_.red_quad : shells_.quad;
     if ((fig.powers & 1 << gc::kQ3PowerRegeneration) != 0 &&
@@ -268,7 +273,10 @@ void Q3Things::add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const
     }
   }
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
-  casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
+  casters_.push_back({.first = first,
+                      .count = uint32_t(list_.size()) - first,
+                      .entity = fig.entity,
+                      .powers = gc::q3_worn(fig.powers, fig.red_team)});
   const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
   cast_.push_back({fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
 }
@@ -412,7 +420,10 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   // It throws its shadow under the moving lights (the sphere or ring with it, mostly light, not);
   // a hologram none.
   if (material < 0 && list_.size() > first)
-    thing_casters_.push_back({first, uint32_t(list_.size()) - first, -1, item.entity});
+    thing_casters_.push_back({.first = first,
+                              .count = uint32_t(list_.size()) - first,
+                              .thing = item.entity,
+                              .power = gc::item_power(kind.models[0])});
 
   // What goes with it: a health's sphere standing still, a power-up's ring turning the other way.
   const bool power = kind.kind == gc::kQ3ItemPowerup;

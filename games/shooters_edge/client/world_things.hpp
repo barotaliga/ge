@@ -36,6 +36,7 @@
 #include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
+#include "shooter/powers.hpp"
 #include "shooters_edge/client/acid_things.hpp"
 #include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -152,6 +153,9 @@ struct ThingsCaster {
   int32_t entity = -1;  // a figure's entity (the water's rings track it); -1 an item or a shot
   int32_t thing = -1;   // an item's or a shot's entity (a slime knows it by it), of `matter`
   ge::water::Matter matter = ge::water::Matter::metal;
+  // The powers it wears (classic/power_looks.hpp's WornPower) or, an item, the power it is.
+  uint32_t powers = 0;
+  const ge::shooter::PowerTint* power = nullptr;
 };
 
 // What a frame came to; good until the things' next frame.
@@ -172,6 +176,8 @@ struct ThingsDrawn {
   uint32_t cast_batch = 1000;
   // The gun before the viewer's own eyes: `held_count` meshes from `held_first` (0: none drawn).
   uint32_t held_first = 0, held_count = 0;
+  // The powers he wears (WornPower), that show on the first `held_solid` of them: not on its flash.
+  uint32_t held_powers = 0, held_solid = 0;
 };
 
 // One row of what the things read (`WorldThings::list_models`): its name, its size in bytes (0

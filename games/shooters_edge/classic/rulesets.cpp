@@ -42,6 +42,7 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_light_accents", .value = "0"},
     RuleLock{.name = "r_fog_density", .value = "1"},
     RuleLock{.name = "r_carrier_mark", .value = "0"},
+    RuleLock{.name = "r_powerups", .value = "0"},
     RuleLock{.name = "r_player_signs", .value = "0"},
     RuleLock{.name = "loc_draw", .value = "0"},
     // Nothing plays for the player.

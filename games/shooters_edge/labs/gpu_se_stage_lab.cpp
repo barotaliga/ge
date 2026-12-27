@@ -6,6 +6,12 @@
 //   labs se-stage --game=q1 --basedir=<paks> --map=dm3 --at="x,y,z,yaw,pitch"
 //     --body="x,y,z,yaw" --burn=1 --weapon=7 --fire=1 --moments=1,2
 //
+// `--film=<from>,<seconds>` attaches the camera's film of that stretch of the staged time (.mkv),
+// and
+// `--walk=<forward>,<side>,<turn>` has the bodies walk the while (units, degrees a second).
+//
+// `--type="give quad damage;use quad damage"` has every body type those lines: a power put on.
+//
 // HOW: each player is the window's own client joined over the simulated network (net/remote.hpp),
 // so what is drawn went over the wire; the camera's recording is drawn as `-demovideo` draws one.
 // A game brings only its row of hooks (labs/stage_hooks.hpp): this file names none.
@@ -31,6 +37,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gpu/device.hpp"
@@ -84,11 +91,14 @@ struct Stage {
   bool fire = false, burn = false, breaks = false, use = false;
   bool fixture = false;  // our own small level, no packs
   float radius = 128;
-  std::string sign;    // what the bodies say
-  bool stand = false;  // the camera's player on his feet, and mortal
-  float fall = 0;      // units he starts above --at
-  double turn = 0;     // s: the bodies fire one shot each, a turn apart (0: all hold fire)
-  std::string server;  // server settings, "name value;name value"
+  std::string sign;          // what the bodies say
+  bool stand = false;        // the camera's player on his feet, and mortal
+  float fall = 0;            // units he starts above --at
+  double turn = 0;           // s: the bodies fire one shot each, a turn apart (0: all hold fire)
+  std::string server;        // server settings, "name value;name value"
+  int16_t walk[2] = {0, 0};  // units/s forward and to the side, while they are watched
+  float turn_round = 0;      // and the degrees a second they turn, to the left
+  std::string types;  // lines every body types as it is put, "line;line" ("impulse 255" his keys')
 };
 
 struct Player {
@@ -254,6 +264,15 @@ void hold(Show& s) {
         cn::remote_command(s.players[i]->remote, key);
     }
   }
+  for (const std::string& line : split(s.stage.types, ';')) {
+    for (size_t i = 1; i < s.players.size(); ++i) {
+      if (line.starts_with("impulse "))
+        s.players[i]->remote.hands.impulse = static_cast<uint8_t>(std::atoi(line.c_str() + 8));
+      else
+        cn::remote_command(s.players[i]->remote, line);
+    }
+    s.wait(std::max(s.hooks.word_gap, 0.1));
+  }
   s.wait(1.5);  // the switch and the give's notices past
 }
 
@@ -282,7 +301,7 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
   }
   const fs::path file = scratch / (stage.game + "." + module->record_ext);
   if (!cn::remote_record_open(s.players[0]->remote, file, error)) return false;
-  double burnt = -1;
+  double burnt = -1, told = 0;
   bool acted = false;
   for (size_t i = 1; i < s.players.size() && !stage.sign.empty(); ++i) {
     cn::remote_command(s.players[i]->remote, "say " + stage.sign);
@@ -295,6 +314,7 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
   const int64_t until = began + static_cast<int64_t>(stage.seconds * 1e6);
   while (s.server.now_us < until) {
     const double t = static_cast<double>(s.server.now_us - began) * 1e-6;
+    const double last = std::exchange(told, t);
     if (stage.burn && t - burnt >= kBurnEvery) {
       burnt = t;
       for (size_t i = 1; i < s.players.size(); ++i) hooks.burn(s.server.state, static_cast<int>(i));
@@ -305,6 +325,11 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
       const int slot = stage.bodies.empty() ? 0 : 1;
       if (stage.use) hooks.near(s.server.state, slot, by.at, stage.radius, false, out.used);
       if (stage.breaks) hooks.near(s.server.state, slot, by.at, stage.radius, true, out.broken);
+    }
+    for (size_t i = 1; i < s.players.size(); ++i) {
+      s.players[i]->remote.hands.forward = stage.walk[0];
+      s.players[i]->remote.hands.side = stage.walk[1];
+      s.players[i]->remote.view.y += stage.turn_round * static_cast<float>(t - last);
     }
     for (size_t i = 1; i < s.players.size() && stage.fire; ++i) {
       const double since = t - stage.turn * static_cast<double>(i - 1);  // his turn's
@@ -411,17 +436,15 @@ void draw(gl::Lab& lab, ge::gpu::Device& device, const cl::SearchPath& files, co
   con.execute(lab.cvars());
   const auto size = lab.arg_nums("size");
   const fs::path file = scratch / (stage.game + "." + cn::net_module(stage.game)->record_ext);
-  for (const double at : lab.arg_nums("moments")) {
+  // `seconds` of the camera's recording from `from`, each picture handed to `keep`.
+  const auto show = [&](double from, double seconds, std::vector<uint8_t>& bytes, auto&& keep) {
     cl::DemoVideoOptions o;
     o.demo = file.string();
     o.width = size.empty() ? 960 : static_cast<int>(size[0]) & ~1;
     o.height = size.size() < 2 ? 540 : static_cast<int>(size[1]) & ~1;
     o.fps = 30;
-    // Drawn from a moment before, so what lives a while (smoke, flames) is under way.
-    constexpr double kLead = 0.5;
-    const double moment = seen.seconds - stage.seconds + std::min(at, stage.seconds);
-    o.from_s = std::max(0.0, moment - kLead);
-    o.seconds = moment - o.from_s + 0.02;
+    o.from_s = from;
+    o.seconds = seconds;
     o.codec = "";
     o.container = "mkv";
     o.sound = false;
@@ -430,17 +453,34 @@ void draw(gl::Lab& lab, ge::gpu::Device& device, const cl::SearchPath& files, co
     o.named_effects = true;
     o.game = &game;
     o.picture = &look;
-    std::vector<uint8_t> bytes;
     o.memory = &bytes;
-    gl::Picture last;
-    const auto keep = [&](int64_t, double, const gl::Picture& pic) { last = pic; };
     cl::DemoVideoReport r;
     std::string error;
-    if (!cl::demo_video(device, files, o, r, error, keep) || last.rgba.empty()) {
-      lab.fail("se-stage: " + stage.map + ": " + (error.empty() ? "no picture" : error),
-               "Read the reason above. Skill: game-pictures.");
+    if (cl::demo_video(device, files, o, r, error, keep)) return true;
+    lab.fail("se-stage: " + stage.map + ": " + (error.empty() ? "no picture" : error),
+             "Read the reason above. Skill: game-pictures.");
+    return false;
+  };
+  const double began = seen.seconds - stage.seconds;
+  if (const auto film = lab.arg_nums("film"); film.size() == 2) {
+    std::vector<uint8_t> bytes;
+    if (!show(std::max(0.0, began + film[0]), film[1], bytes,
+              [](int64_t, double, const gl::Picture&) {}))
       return;
-    }
+    lab.attach("film-" + stage.game + "-" + stage.map + ".mkv", std::move(bytes),
+               gl::Det::measured);
+  }
+  for (const double at : lab.arg_nums("moments")) {
+    // Drawn from a moment before, so what lives a while (smoke, flames) is under way.
+    constexpr double kLead = 0.5;
+    const double moment = began + std::min(at, stage.seconds);
+    const double from = std::max(0.0, moment - kLead);
+    std::vector<uint8_t> bytes;
+    gl::Picture last;
+    if (!show(from, moment - from + 0.02, bytes,
+              [&](int64_t, double, const gl::Picture& pic) { last = pic; }) ||
+        last.rgba.empty())
+      return;
     char when[32];
     std::snprintf(when, sizeof when, "%.2f", at);
     lab.shot({stage.game + "-" + stage.map + "-" + when,
@@ -469,6 +509,11 @@ Stage asked(const gl::Lab& lab) {
   s.radius = static_cast<float>(lab.arg_num("radius"));
   s.sign = lab.arg("sign");
   s.server = lab.arg("server");
+  s.types = lab.arg("type");
+  const auto walk = lab.arg_nums("walk");
+  for (size_t i = 0; i < std::min(walk.size(), size_t{2}); ++i)
+    s.walk[i] = static_cast<int16_t>(walk[i]);
+  if (walk.size() > 2) s.turn_round = static_cast<float>(walk[2]);
   s.stand = lab.arg_num("stand") != 0;
   s.fall = static_cast<float>(lab.arg_num("fall"));
   s.turn = lab.arg_num("turn");
@@ -601,6 +646,10 @@ const gl::LabSpec kSpec{
      {"radius", "128", "how near is near, map units"},
      {"sign", "", "a line each body says, its sign shown over it"},
      {"server", "", "server settings: \"cr_items q3;sv_gravity 400\""},
+     {"type", "", "lines every body types once it stands: \"give quad damage;use quad damage\""},
+     {"walk", "",
+      "the bodies walk while they are watched: forward,side,turn (units, degrees a second)"},
+     {"film", "", "from,seconds of the staged time filmed as the camera saw it (film-*.mkv)"},
      {"stand", "0", "1: the camera's player stands on his feet and can be hurt"},
      {"fall", "0", "units above --at the camera's player starts, with --stand"},
      {"turn", "0", "s: the bodies fire one shot each, one after the other (0: all hold fire)"},

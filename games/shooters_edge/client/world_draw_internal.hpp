@@ -66,6 +66,7 @@
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
 #include "render/xray.hpp"
+#include "shooter/app/power_skins.hpp"
 #include "shooters_edge/app/classic_particles.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
@@ -73,6 +74,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/power_looks.hpp"
 #include "shooters_edge/client/behind_sky.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -107,6 +109,37 @@ struct HeldClassic {
   gr::UiPass over;    // lays it over the frame
   ge::ui::Image key;  // what `over` knows the picture by
   ge::ui::DrawList list;
+};
+
+// THE POWERS IN THE FRAME (r_powerups, world_draw_powers.cpp): what lies there as a power or wears
+// one, nearest first, and what is kept of each from frame to frame.
+struct Powers {
+  bool later = true;  // the pass is made by the first frame with a power in it
+  ge::shooter::app::PowerSkins skins;
+  struct Wearer {
+    double seen_s = 0, at[3] = {0, 0, 0};
+    float going[3] = {0, 0, 0};                           // m/s, eased
+    std::array<float, ge::classic::kWornPowers> share{};  // how much of each power's look is on
+    std::array<double, ge::classic::kWornPowers> since_s{};
+  };
+  struct Ground {
+    double seen_s = 0, at[3] = {0, 0, 0}, y = 0;
+  };
+  struct Found {
+    const Placed* placed = nullptr;  // a model of the frame's, or
+    int thing = -1;                  // one of the game's own things (materials_things)
+    const ge::shooter::PowerTint* tint = nullptr;
+    const Wearer* wearer = nullptr;  // null: an item
+    int key = 0, slot = 0;           // its entity, and which of its powers
+    float amount = 1, age_s = 0;
+    double near2 = 0, mid[3] = {0, 0, 0};
+  };
+  std::unordered_map<int, Wearer> worn;
+  std::unordered_map<int, Ground> grounds;
+  std::vector<Found> found;
+  std::vector<effects::Light> lights;
+  Wearer hand;                      // the player himself, as his own weapon shows it
+  std::vector<float> local, world;  // scratch: a body's triangles
 };
 
 struct WorldDraw {
@@ -259,6 +292,7 @@ struct WorldDraw {
   gr::Strikes strikes;        // the rounds' holes and what flies out of them (r_hits, r_decals)
   gr::Strands strands;        // what flies' trails (r_trails)
   gr::Orbs orbs;              // the energy balls in flight (r_trails, r_missiles)
+  Powers powers;              // the powerups and their carriers (r_powerups)
   gr::Casings casings;        // the guns' spent cases (r_shells)
   detail::world_draw::CreatureDraw creatures;  // the creatures' attacks (r_missiles)
   gr::GasGlobes globes;                        // the blasts under water (r_explosions)
@@ -572,6 +606,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (!f.strands_later) gr::bind_strand_targets(d, f.strands, f.targets);
   if (!f.orbs_later) gr::bind_orb_targets(d, f.orbs, f.targets);
   if (!f.globes_later) gr::bind_globe_targets(d, f.globes, f.targets);
+  if (!f.powers.later) ge::shooter::app::bind_power_targets(d, f.powers.skins, f.targets);
   if (!f.cases_later) gr::bind_casing_targets(d, f.casings, f.targets);
   bind_world_creatures(d, f);
   gr::bind_beam_targets(d, f.beams, f.targets);
@@ -635,6 +670,18 @@ void prepare_world_globes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // The frame's energy balls handed to their pass (world_draw_orbs.cpp).
 void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                         const ge::render::FrameView& view);
+// The frame's powers (world_draw_powers.cpp): found among the models drawn, the light each throws
+// (good until the next frame); posed and handed to their pass; drawn over what is solid.
+std::span<const effects::Light> gather_world_powers(WorldDraw& f, std::span<const Placed> drawn,
+                                                    const FxFrame& fx,
+                                                    const ge::render::FrameView& view);
+void prepare_world_powers(WorldDraw& f, const ge::render::FrameView& view);
+// Then the powers the player wears (`wears`, WornPower bits) on the weapon `draw` in his own hands
+// (null: none drawn), and all of the frame's sent.
+void hold_world_powers(ge::gpu::Device& d, WorldDraw& f, const ge::render::HeldDraw* draw,
+                       uint32_t wears, const ge::render::FrameView& view);
+// The world's, and after the weapon in hand is drawn (`held`) its own.
+void encode_world_powers(WorldDraw& f, wgpu::CommandEncoder& encoder, bool held);
 // Whether the map is lit by its own lamps this frame (r_living): what is drawn beside its faces
 // then takes `living_at`'s light, not the lightmaps' (figures_living.hpp).
 bool lit_living(const WorldDraw& f);

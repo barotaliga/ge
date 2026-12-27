@@ -10,3 +10,7 @@
 # frag feed, the team overlay) are cut into the HUD kit's strip cells here (hud: no GPU).
 ge_add_genre(shooter ENGINE core assets audio console hud input lab water net particles replay save ui vfs PLUGINS brush move
   APP gpu render water wind console)
+if(TARGET ge_shooter_app)
+  ge_embed_wgsl(ge_shooter_app app/power_skins.wgsl)
+  ge_embed_wgsl(ge_shooter_app app/power_room.wgsl)
+endif()

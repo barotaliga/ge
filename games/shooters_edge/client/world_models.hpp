@@ -123,7 +123,8 @@ struct Placed {
   // Quake II's look (q2_look.hpp): its light pulsing (an item's glow) and a coloured shell
   // over it (quad damage, invulnerability, a power shield's hit), `shell_rgb` its flat colour.
   bool pulse = false, shell = false;
-  bool bleeds = false;       // a body's piece by its bits (Quake II's gib bit), not its model file
+  uint32_t powers = 0;  // the powers it wears (classic/power_looks.hpp's WornPower), r_powerups'
+  bool bleeds = false;  // a body's piece by its bits (Quake II's gib bit), not its model file
   bool green_blood = false;  // its blood green (Quake II's green gib bit)
   bool flies = false;        // Quake II's corpse with flies round it (its flies bit)
   bool shell_only = false;   // its shell alone, no plain draw under it (a power screen's plate)
