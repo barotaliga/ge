@@ -162,7 +162,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   `tools/licence-guard.mjs`, records it on its own and denies the write) and precheck's `lift.mjs
   check` refuses code it changes elsewhere. A project thread has neither hook nor transcript, so
   precheck stops until it has said what it read (`lift.mjs read none` when it saw no line of GPL
-  source, search results included). Work elsewhere goes to another session.
+  source, search results included). Stray lines of THIS TREE'S OWN GPL code in search results or test
+  and build messages are not a read (`lift.mjs seen --source=ge` says them); opening or changing
+  one of its files is, and so is any line of an original's source. Work elsewhere goes to another session.
   **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
   carry code over: what a GPL session writes is the behaviour in our own split, order, names and
   data, vastly different from the routine it was learnt from. `make gpl-trace` (CI's `gpl-audit`
