@@ -1,6 +1,5 @@
 // Quake III Arena's dead players: their bones from their three models' poses, the blows the scene's
-// effects show, who is laid down, stepped and torn apart (q3_fallen.hpp). Their meshes:
-// q3_fallen_draw.cpp.
+// effects show, who is laid down, stepped and torn apart (q3_fallen.hpp).
 //
 // ge:summary Quake III Arena's dead: bones worked out, blows read off the scene, laid down, burst
 // ge:keywords ragdoll fallen q3 q3-fallen makeup killing-blow rail gib burst corpse mover
@@ -192,23 +191,23 @@ uint32_t Q3Fallen::add_look(const gc::content::Q3FigureFiles& files, const ca::Q
       break;
     }
     const ge::morph::Model& mesh = part->levels[0];
-    l.surface_of.resize((index + mesh.indices.size()) / 3, -1);
+    l.mesh.surface_of.resize((index + mesh.indices.size()) / 3, -1);
     for (size_t s = 0; s < mesh.surfaces.size(); ++s) {
       const ge::morph::Surface& from = mesh.surfaces[s];
       if (drawn->rows.empty() || s >= drawn->rows[0].size()) continue;
       if (drawn->rows[0][s] == ca::kQ3NoMaterial) continue;
       const uint32_t first = index + from.first_index;
       for (uint32_t t = 0; t < from.index_count / 3; ++t)
-        if (first / 3 + t < l.surface_of.size())
-          l.surface_of[first / 3 + t] = int32_t(l.surfaces.size());
-      l.surfaces.push_back({drawn->rows[0][s], vertex + from.first_vertex, from.vertex_count, first,
-                            from.index_count});
+        if (first / 3 + t < l.mesh.surface_of.size())
+          l.mesh.surface_of[first / 3 + t] = int32_t(l.mesh.surfaces.size());
+      l.mesh.surfaces.push_back({drawn->rows[0][s], vertex + from.first_vertex, from.vertex_count,
+                                 first, from.index_count});
     }
-    l.st.insert(l.st.end(), mesh.st.begin(), mesh.st.end());
+    l.mesh.st.insert(l.mesh.st.end(), mesh.st.begin(), mesh.st.end());
     vertex += mesh.vertex_count();
     index += uint32_t(mesh.indices.size());
   }
-  if (whole && l.st.size() == size_t(vertex) * 2) {
+  if (whole && l.mesh.st.size() == size_t(vertex) * 2) {
     const std::string name =
         "models/players/" + std::string(model) + " " + std::string(head.empty() ? model : head);
     MadeUp& all = made_up();
@@ -289,7 +288,7 @@ void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
   torn_.clear();
   drips_.clear();
   laid_.clear();
-  drawn_.clear();
+  meshes_.clear();
   on_ = f.picture != nullptr && f.map != nullptr && f.picture->ce.ragdolls && !f.classic &&
         gc::look::look_of(*f.picture) == gc::look::Look::modern;
   if (!on_) {
@@ -470,6 +469,22 @@ int32_t Q3Fallen::meet(const Figure& figure) {
     moved = true;
   }
   return lay(figure.entity, from, moved ? &was : nullptr, true);
+}
+
+Q3ThingSize Q3Fallen::room(const Q3ThingSize& figure) {
+  const ge::brush::app::MeshRoom all =
+      FallenMeshes::room({figure.meshes, figure.vertices, figure.indices});
+  return {all.meshes, all.vertices, all.indices};
+}
+
+void Q3Fallen::draw(const ThingsFrame& f, ca::Q3MeshList& list,
+                    const ge::brush::app::MeshRoom& most, const ca::Q3FrameEyes& eyes, int32_t own,
+                    bool own_shown) {
+  meshes_.clear();
+  if (!on_) return;
+  meshes_.draw({f, bodies_, list, most, eyes, own, own_shown}, [&](const Fallen& b) {
+    return FallenDress{b.look < looks_.size() ? &looks_[b.look].mesh : nullptr};
+  });
 }
 
 Vec3f Q3Fallen::middle(int32_t place) const {

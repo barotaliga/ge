@@ -40,7 +40,7 @@ each.
 | A mark over a flag's carrier (`r_carrier_mark`) | `client/signs.hpp` | `ClientModule::carriers`: the effect bit, the picture, its size and height | every game with a flag | off |
 | Blasts, blows and hard landings move the view (`v_jolt`) | `engine/camera/jolt.hpp`, `client/view_jolt.hpp`, `client/head_knocks.hpp` | its rules' blows and landings told (`knock_blow`, `knock_landing`), its blasts by kind; its own kick and dip left out while `view_jolt_strength()` is above 0 | every game | 1; 0 in classic mode |
 | Your own body in your eyes (`v_body`) | `engine/camera/own_body.hpp`, `client/own_body.hpp` | its figure's build: eyes, neck, chin (`ClientModule::own_body`) | every game | the switch |
-| Bodies that fall limp (`v_ragdoll`) | `engine/ragdoll/`, `client/fallen*.cpp` | `corpse_marks`, `dying_acts`, `body_sounds` ([models](models.md)) | every game | the switch |
+| Bodies that fall limp (`v_ragdoll`) | `engine/ragdoll/`, `client/fallen*.cpp` (`fallen_meshes.hpp`: a game that draws its figures as meshes) | `corpse_marks`, `dying_acts`, `body_sounds` ([models](models.md)) | every game | the switch |
 | Rooms lit by their lamps, lamps hung (`r_living`, `r_lamps`) | `kits/brush/living.hpp`, `client/world_living.hpp`, `client/hung_lamps.hpp` | [picture](picture.md) § The rooms' light and their lamps | every game | the switch |
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
 | Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |

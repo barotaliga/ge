@@ -19,6 +19,7 @@
 #include "mod/sha256.hpp"
 #include "shooter/map_repo.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
+#include "shooters_edge/classic/content/recording_name.hpp"
 #include "shooters_edge/client/demo_archive.hpp"
 #include "vfs/zip.hpp"
 
@@ -69,6 +70,11 @@ void add_recording(SourceListing& l, SourceRecording r) {
     return;
   }
   if (r.key.empty()) r.key = key_of(l.source.named, r.path);
+  if (r.told == nullptr) {
+    ge::replay::RecordingFacts f;
+    if (ge::classic::facts_from_name(r.path.substr(r.path.find_last_of('/') + 1), f))
+      r.told = std::make_shared<const ge::replay::RecordingFacts>(std::move(f));
+  }
   l.recordings.push_back(std::move(r));
 }
 
@@ -267,8 +273,21 @@ bool read_demo_source(std::string_view text, DemoSource* out) {
     out->kind = DemoSource::Kind::hub;
     out->item = u.host;
     out->files = base + "/";
-    out->list = base + "/v1/demos?per=500&page=";
+    out->list = base + "/v1/demos?per=500&scores=1&page=";
     out->page = base + "/demos";
+    return true;
+  }
+  if (starts(low, "relay:")) {
+    std::string base(text.substr(6));
+    if (starts(lower(base), "http://")) base = base.substr(7);
+    while (!base.empty() && (base.back() == '/' || base.back() == ' ')) base.pop_back();
+    gn::HttpUrl u;
+    if (!gn::read_http_url("http://" + base, u) || u.path != "/") return false;
+    out->kind = DemoSource::Kind::relay;
+    out->item = base;
+    out->files = "http://" + base + "/demos/";
+    out->list = "http://" + base + "/demo_filenames";
+    out->page = "http://" + base + "/";
     return true;
   }
   std::string rest;
@@ -439,6 +458,10 @@ bool source_read_hub(SourceListing& l, std::string_view json, int& pages) {
     const auto it = flat.find(k);
     return it == flat.end() ? std::string() : it->second.text;
   };
+  const auto figure = [&](const std::string& k, double none) {
+    const auto it = flat.find(k);
+    return it == flat.end() ? none : it->second.number;
+  };
   for (size_t i = 0;; ++i) {
     const std::string k = "demos." + std::to_string(i);
     const std::string sha = text(k + ".sha256");
@@ -474,9 +497,55 @@ bool source_read_hub(SourceListing& l, std::string_view json, int& pages) {
     r.bytes = size == flat.end() ? 0 : static_cast<uint64_t>(std::max(size->second.number, 0.0));
     r.key = sha;
     r.check_sha = true;
+    namespace gr = ge::replay;
+    gr::RecordingFacts f;
+    f.map = text(k + ".map");
+    f.mode = text(k + ".mode");
+    f.server = text(k + ".server");
+    f.game = text(k + ".plays");
+    f.start_s = static_cast<int64_t>(t);
+    f.duration_ms = static_cast<int64_t>(figure(k + ".duration_ms", -1));
+    for (size_t n_side = 0;; n_side++) {
+      const std::string at = k + ".teams." + std::to_string(n_side);
+      if (flat.find(at + ".name") == flat.end()) break;
+      f.teams.push_back(
+          {text(at + ".name"), static_cast<int32_t>(figure(at + ".score", gr::kNoFigure))});
+    }
+    for (size_t n_player = 0;; n_player++) {
+      const std::string at = k + ".players." + std::to_string(n_player);
+      if (flat.find(at + ".name") == flat.end()) break;
+      gr::RecordedPlayer p;
+      p.name = text(at + ".name");
+      p.team = text(at + ".team");
+      p.score = static_cast<int32_t>(figure(at + ".score", gr::kNoFigure));
+      f.players.push_back(std::move(p));
+    }
+    f.teamplay = f.teams.size() >= 2;
+    r.told = std::make_shared<const gr::RecordingFacts>(std::move(f));
     add_recording(l, std::move(r));
   }
   return true;
+}
+
+void source_read_relay(SourceListing& l, std::string_view names) {
+  l.title = l.source.item + "'s demos";
+  while (!names.empty()) {  // a name a line; `<hash> <name>` gives its last word
+    const size_t end = names.find('\n');
+    std::string_view name = names.substr(0, end);
+    names.remove_prefix(end == std::string_view::npos ? names.size() : end + 1);
+    while (!name.empty() && (name.back() == '\r' || name.back() == ' ')) name.remove_suffix(1);
+    if (const size_t space = name.rfind(' '); space != std::string_view::npos)
+      name.remove_prefix(space + 1);
+    const std::string_view plain =
+        lower(name).ends_with(".gz") ? name.substr(0, name.size() - 3) : name;
+    if (name.empty() || name.front() == '.' || name.size() > 200 || !is_recording_name(plain) ||
+        name.find_first_of("/\\") != std::string_view::npos)
+      continue;
+    SourceRecording r;
+    r.path = std::string(name);
+    r.url = l.source.files + escaped_path(name);
+    add_recording(l, std::move(r));
+  }
 }
 
 void source_list_start(SourceListing& l, DemoSource source, const SourceOptions& options,
@@ -495,12 +564,23 @@ bool source_list_step(SourceListing& l, double now_s) {
   if (l.state != SourceState::running) return true;
   if (!gn::http_step(l.http, now_s)) return false;
   if (l.stage == 0) {
+    const bool relay = l.source.kind == DemoSource::Kind::relay;
     if (l.http.state != gn::HttpState::done || l.http.status != 200) {
+      if (relay && l.page == 1) {  // some keep the list as a text file
+        l.page = 2;
+        ask(l, l.source.list + ".txt", 0, -1, now_s);
+        return false;
+      }
       fail(l, "its listing (" + l.source.list + ") did not come: " +
                   (l.http.error.empty() ? gn::http_status_text(l.http.status) : l.http.error));
       return true;
     }
     const std::string text(l.http.body.begin(), l.http.body.end());
+    if (relay) {
+      source_read_relay(l, text);
+      l.state = SourceState::done;
+      return true;
+    }
     if (l.source.kind == DemoSource::Kind::hub) {  // page after page, then done
       int pages = 1;
       if (!source_read_hub(l, text, pages)) return true;

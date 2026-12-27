@@ -104,6 +104,8 @@ std::string DemosPage::mark_words() const {
 std::vector<std::string> DemosPage::keys(bool few) const {
   if (in_folders_) {
     const DemoFolder& at = folders_[static_cast<size_t>(folder_at_)];
+    if (adding_) return {"enter adds it", "esc leaves it"};
+    if (at.site) return {at.path.empty() ? "enter types an address" : "del removes", "esc back"};
     if (at.path.empty()) return {"enter adds a folder", "esc back"};
     if (at.own) return {"the game's own folder", "esc back"};
     return {"enter changes", "del removes", "esc back"};
@@ -121,6 +123,7 @@ std::vector<std::string> DemosPage::keys(bool few) const {
     return out;
   }
   if (panel_ == DemosPanel::match) return {"enter plays it", "esc back"};
+  if (panel_ == DemosPanel::share) return {"enter makes it", "esc back"};
   if (panel_ == DemosPanel::mine)
     return {"enter lists them", by_opponent_ ? "left/right by map" : "left/right by opponent",
             "esc back"};
@@ -128,7 +131,9 @@ std::vector<std::string> DemosPage::keys(bool few) const {
     return {"enter watches through these eyes", "h highlights", "esc back"};
   if (at_ == kSearch) return {"enter to the list", "esc clears"};
   std::vector<std::string> out;
-  if (stopped_at_s() > 0) {
+  if (selection_on_net()) {
+    out.emplace_back("enter fetches and plays");
+  } else if (stopped_at_s() > 0) {
     out.emplace_back("enter goes on");
     out.emplace_back("b from the start");
   } else {
@@ -154,6 +159,7 @@ std::vector<std::string> DemosPage::keys(bool few) const {
     out.emplace_back("o order");
     out.emplace_back("c columns");
     out.emplace_back("v video");
+    out.emplace_back("x share");
     if (video_saved()) out.emplace_back("e show video");
   }
   out.emplace_back("esc back");

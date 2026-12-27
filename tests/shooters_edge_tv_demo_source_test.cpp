@@ -150,7 +150,9 @@ TEST(a_hubs_demo_list_reads_into_one_folder_per_server) {
       l,
       R"({"page":1,"pages":3,"demos":[{"sha256":")" + a +
           R"(","map":"dm2","mode":"4on4","server":"night/arena","start":1796500000,)"
-          R"("size":1234,"file":"/d/aa/x.ged","kind":"demo"},)"
+          R"("size":1234,"file":"/d/aa/x.ged","kind":"demo","plays":"q1","duration_ms":600000,)"
+          R"("teams":[{"name":"SR","score":231},{"name":"TST"}],)"
+          R"("players":[{"name":"ada","team":"SR","score":12}]},)"
           R"({"sha256":")" +
           b + R"(","file":"/r/bb/y.inputs","kind":"run"}]})",
       pages));
@@ -160,6 +162,10 @@ TEST(a_hubs_demo_list_reads_into_one_folder_per_server) {
             l.recordings[0].path);
   CHECK(l.recordings[0].key == a && l.recordings[0].check_sha && l.recordings[0].bytes == 1234);
   CHECK_MSG(l.recordings[0].url.ends_with("/d/aa/x.ged"), l.recordings[0].url);
+  const auto& told = l.recordings[0].told;
+  CHECK(told != nullptr && told->game == "q1" && told->map == "dm2" && told->teamplay);
+  CHECK(told->teams[0].score == 231 && told->teams[1].score == ge::replay::kNoFigure);
+  CHECK(told->players.size() == 1 && told->players[0].team == "SR");
   cl::SourceListing none;
   none.source = l.source;
   CHECK(!cl::source_read_hub(none, R"({"error":"no archive"})", pages) && !none.error.empty());

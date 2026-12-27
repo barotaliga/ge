@@ -45,6 +45,9 @@ fn relight_body_lamps(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: v
     } else {
       l = relight.guests[(who - relight.info.z) & 15u];
     }
+    if (b.place.w > 0.0) {  // no figure stands before it; the doors, past bit 16, still do
+      l.shades &= 0xffff0000u;
+    }
     if (seen > 0.004) {
       relight_lamp(&sum, l, seen, s, at, face, plane, n, v, turn);
     }

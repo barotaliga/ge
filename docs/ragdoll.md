@@ -174,7 +174,11 @@ model's bones out once, on a thread of its own, from its marks (`<id>/client/<id
 the human draft or, for a figure of ours, the joints it was built with (`own_skeleton.hpp`);
 `fallen_blows.hpp` turns the effects of a frame into blows and `fallen_draw.hpp` lays the skin and
 the stumps for the drawer. `fallen_figures.hpp` finds who dies among the figures drawn; Quake III
-Arena's three-part figures go by `q3/client/q3_fallen.hpp`. A model with no marks that the draft
+Arena's three-part figures go by `q3/client/q3_fallen.hpp`. A game that draws its figures as meshes
+in its own materials (`WorldThings`) hands its bodies to `fallen_meshes.hpp`: a figure's surfaces and
+stumps where the body lies, kept while it lies still, lit again when the light changes, with a
+game's own numbers in `FallenMeshRules`, what leaves with a hat or lies over the whole body in
+`FallenDress`, and the room they need asked for at load. A model with no marks that the draft
 cannot read keeps its game's own death. What the game sent (its gibs, its corpse) is hidden only
 while a body of ours stands in its place.
 

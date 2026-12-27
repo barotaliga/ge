@@ -100,6 +100,7 @@ void DemoLibrary::attach(ge::console::Console& con, menu::DemosPage& page,
   page.set_marks(&marks_);
   page.set_mine(&mine_);
   read_names();
+  net_.attach(con, page);
   page.set_stories([this](const std::string& path, bool packed) -> const ge::shooter::MatchStory& {
     return stories_.of(path, packed);
   });
@@ -176,6 +177,7 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
   if (page_ != nullptr) {
     page_->set_own_folder(own);
     page_->set_packed(packed_->facts);
+    net_.show_game(id, kinds, (std::filesystem::path(own) / "net-demos").string());
   }
 }
 
@@ -211,6 +213,8 @@ void DemoLibrary::frame(bool playing) {
     if (playing) stories_.stop();  // what is known stays known
   }
   read_names();
+  net_.frame(
+      std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
   if (page_ == nullptr || packed_ == nullptr) return;
   if (!packed_->begun && page_->opened()) read_packed();
   if (packed_->thread.joinable() && packed_->done.load(std::memory_order_acquire)) show_packed();

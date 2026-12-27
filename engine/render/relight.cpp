@@ -461,6 +461,7 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures,
     b.place[0] = l.middle;
     b.place[1] = 1 / std::max(l.half, 0.01f);
     b.place[2] = l.gain;
+    b.place[3] = figures[f].shaded ? 0.0f : 1.0f;
     for (size_t way = 0; way < 6; way++)
       for (size_t k = 0; k < 3; k++) b.cube[way][k] = l.cube[way][k];
   }

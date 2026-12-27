@@ -16,6 +16,9 @@
 // THE RECORDINGS IN THE GAME'S PACKS are no files: their bytes are taken once the page is opened
 // and read on a thread that gives way to the game, and the page lists them by name until then.
 //
+// THOSE ON THE NET (demo_net.hpp) are listed with them, and fetched into `net-demos` in the game's
+// own folder.
+//
 // ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
 // ge:keywords demo-library demo index scan recordings folders demo_library show_game packed facts
 // ge:keywords recording_of read_recording demo_folders pause
@@ -32,6 +35,7 @@
 #include "replay/library.hpp"
 #include "replay/library_marks.hpp"
 #include "replay/library_settings.hpp"
+#include "shooters_edge/client/demo_net.hpp"
 #include "shooters_edge/client/demo_story.hpp"
 #include "vfs/search.hpp"
 
@@ -83,6 +87,7 @@ class DemoLibrary {
  private:
   struct Packed;
   DemoStories stories_;
+  DemoNet net_;
   ge::replay::RecordingMarks marks_;
   // The names the player goes by: `name`'s and `demo_my_names`', as last read from them.
   void read_names();
