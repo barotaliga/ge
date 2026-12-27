@@ -75,7 +75,7 @@ bool layout(const gn::Status& s, const HubBoardArt& /*art*/, ge::hub::BoardSheet
     }
     out.items.push_back(std::move(i));
   }
-  cut_sheet(out, 4);
+  cut_sheet(out, 4, 640);
   return true;
 }
 

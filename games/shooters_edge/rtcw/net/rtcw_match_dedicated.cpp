@@ -19,6 +19,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
@@ -514,7 +515,8 @@ void fill_status(const void* game, ge::net::Status& st) {
     if (seat.team == sv::kRtcwTeamAxis || seat.team == sv::kRtcwTeamAllies)
       p.team = kSides[size_t(seat.team - sv::kRtcwTeamAxis)];
     if (seat.team == sv::kRtcwTeamSpectator) p.flags |= ge::net::kPlayerSpectator;
-    if (g.serve.bots && g.serve.bots->all[n].in) p.flags |= ge::net::kPlayerBot;
+    const bool says_bot = !g3::info_get(seat.info, gc::protocol::kInfoBotKey).empty();
+    if (says_bot || (g.serve.bots && g.serve.bots->all[n].in)) p.flags |= ge::net::kPlayerBot;
   }
 }
 
