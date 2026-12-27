@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "ui/font.hpp"
 
 namespace shooters_edge::menu {
@@ -33,10 +34,10 @@ const ui::Color kSelf = ui::hex(0xd8703c, 0.2f);
 const ui::Color kTrack = ui::hex(0xffffff, 0.1f);
 const ui::Color kGood = ui::hex(0x8bcf7c), kFair = ui::hex(0xe2b955), kPoor = ui::hex(0xe56a4e);
 
-// The game's own hues a player colour, 0..13.
+// The game's own hues a player colour, 0..13 (4 red, 12 yellow, 13 blue).
 constexpr uint32_t kHues[14] = {0xd9d4cc, 0x8b6a3e, 0x8a9bd6, 0x5f8f4a, 0xc0473a,
                                 0xb09a3a, 0xd27a32, 0xd690a6, 0x9b62b0, 0xa0708f,
-                                0x6fb0ae, 0xe0c060, 0x4f6ee0, 0xe6dc4a};
+                                0x6fb0ae, 0xe0c060, 0xe6dc4a, 0x4f6ee0};
 
 float unit_of(int height) { return std::clamp(static_cast<float>(height) / 720.0f, 0.55f, 3.0f); }
 
@@ -94,7 +95,13 @@ Columns columns(float x0, float x1, float pad, float u, bool teams) {
 
 ui::Color player_colour(int colour) { return ui::hex(kHues[std::clamp(colour, 0, 13)]); }
 
-void draw_modern_board(ui::DrawList& dl, int width, int height, const Scoreboard& b, bool teams) {
+void draw_modern_board(ui::DrawList& dl, int width, int height, const Scoreboard& board,
+                       bool teams) {
+  Scoreboard b = board;  // its names in plain letters: these fonts have none of a glyph sheet's
+  for (ScoreRow& r : b.rows) {
+    r.name = ge::classic::plain_text(r.name);
+    r.team = ge::classic::plain_text(r.team);
+  }
   const float u = unit_of(height);
   const float fw = static_cast<float>(width), fh = static_cast<float>(height);
   const float w = std::min(fw - 32 * u, 820 * u);

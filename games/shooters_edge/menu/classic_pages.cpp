@@ -1,8 +1,8 @@
-// The list pages in the classic look (classic_pages.hpp): the frame they share, and DEMOS and JOIN
-// A GAME laid out on it (demos_page.hpp, servers_page.hpp).
+// The list pages in the classic look (classic_pages.hpp): the frame they share, and JOIN A GAME
+// laid out on it (servers_page.hpp).
 //
-// ge:summary Draws DEMOS and JOIN A GAME on the classic screen in the game's glyph sheet
-// ge:keywords menu classic demos server-browser list glyph-rows cursor footer draw_classic
+// ge:summary Draws the classic list pages' frame, and JOIN A GAME in the game's glyph sheet
+// ge:keywords menu classic server-browser list glyph-rows cursor footer draw_classic
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/classic_pages.hpp"
@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 
 namespace shooters_edge::menu {
@@ -20,7 +19,6 @@ namespace shooters_edge::menu {
 namespace {
 
 namespace ui = ge::ui;
-namespace gv = ge::vfs;
 namespace gn = ge::net;
 
 std::string lower(std::string s) {
@@ -85,79 +83,6 @@ void classic_list_frame(const ClassicPen& pen, std::string_view page, std::strin
 
 void classic_cursor(const ClassicPen& pen, float y, double t) {
   pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)), kListLeft, y);
-}
-
-// --- DEMOS ---
-
-void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int width, int height,
-                             double t) {
-  problems_.clear();
-  cells_.clear();
-  chips_.clear();
-  buttons_.clear();
-  const ClassicLayout l = classic_screen(art, width, height);
-  const ClassicPen pen{list, art, l};
-  classic_list_frame(pen, "demos", "demos", "DEMOS");
-  const float x = kListLeft + 8;
-  // The glyphs a row and the foot hold, at the look's glyph width.
-  const float wide = art.glyph_width;
-  const auto list_chars = static_cast<size_t>((kListRight - x) / wide);
-  const auto foot_chars = static_cast<size_t>((kListRight - kFootLeft) / wide);
-
-  // The place, LEFT and RIGHT turning it, and the folder open under it (its tail kept).
-  const std::vector<std::string> places = place_names();
-  const int here = place();
-  const std::string place = here >= 0 && here < static_cast<int>(places.size())
-                                ? "< " + lower(glyph_safe(places[static_cast<size_t>(here)])) + " >"
-                                : "< elsewhere >";
-  pen.text(place, std::floor(x + (kListRight - x - wide * static_cast<float>(place.size())) / 2),
-           kListTop, false);
-  pen.text(fit_chars(glyph_safe(where()), list_chars, true), x, kListTop + 10, true);
-
-  // The rows: folders in the darker set ending in '/', recordings with their sizes.
-  constexpr float kRowsTop = kListTop + 24;
-  constexpr int kFits = 12;
-  browser_.set_page_rows(kFits);
-  const std::vector<gv::FolderEntry>& rows = this->rows();
-  const int n = static_cast<int>(rows.size());
-  const int selected = this->selected();
-  if (selected < first_) first_ = selected;
-  if (selected >= first_ + kFits) first_ = selected - kFits + 1;
-  first_ = std::clamp(first_, 0, std::max(0, n - kFits));
-  for (int r = first_; r < n && r < first_ + kFits; r++) {
-    const gv::FolderEntry& e = rows[static_cast<size_t>(r)];
-    const float y = kRowsTop + 8 * static_cast<float>(r - first_);
-    cells_.push_back(pen.at(kListLeft, y, kListRight - kListLeft, 8));
-    if (r == selected) classic_cursor(pen, y, t);
-    if (e.folder) {
-      const std::string name = e.name == ".." ? ".. up a folder" : glyph_safe(e.name) + "/";
-      pen.text(fit_chars(name, list_chars), x, y, true);
-      continue;
-    }
-    const std::string size = lower(gv::size_text(e.bytes));
-    pen.text(fit_chars(glyph_safe(e.name), list_chars - size.size() - 1), x, y, rows_alt(art));
-    text_right(pen, size, kListRight, y, true);
-  }
-  if (!in_packs_ && browser_.files() == 0 && n < kFits) {
-    const float y = kRowsTop + 8 * static_cast<float>(n + 1);
-    pen.text("No demos here.", x, y, false);
-    pen.text("Recordings, plain or packed:", x, y + 10, true);
-    pen.text(".gz .zip .7z .rar .dz .lzh .bz2", x, y + 18, true);
-  }
-  if (n > kFits) {
-    const std::string more = std::to_string(first_ + 1) + "-" +
-                             std::to_string(std::min(n, first_ + kFits)) + " of " +
-                             std::to_string(n);
-    text_right(pen, more, kListRight, kRowsTop + 8 * kFits + 2, true);
-  }
-
-  // The foot: what the check said, else the selected entry, over the keys.
-  constexpr float kNoteY = 172;
-  if (!note().empty())
-    two_rows(pen, note(), kFootLeft, kNoteY, foot_chars, false);
-  else if (const gv::FolderEntry* sel = selection(); sel != nullptr && !sel->folder)
-    pen.text(fit_chars(glyph_safe(sel->path), foot_chars, true), kFootLeft, kNoteY, true);
-  pen.text("enter plays  bksp up  esc back", kFootLeft, 190, true);
 }
 
 // --- JOIN A GAME ---

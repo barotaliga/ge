@@ -213,6 +213,32 @@ TEST(a_figure_back_in_sight_keeps_its_light) {
   CHECK(looked(f.kept.at(7).memory.turn - 1) == 4);
 }
 
+// A gun's flash beside a figure with four lamps already: named among them on the frame it shines,
+// so it lights him and throws his shadow in the frame or two it lasts, and gone with it. How far he
+// reaches is the box's corners', or what the caller says.
+TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
+  const ge::brush::app::BspLiving world = two_ends();
+  const auto still = uint16_t(world.light->world.scene.lights.size());
+  FiguresLiving f;
+  const float lo[3] = {1.35f, 0, 1.6f}, hi[3] = {2.15f, 1.8f, 2.4f};
+  const auto named = [&](double t, float round) {
+    begin_living_figures(f, &world, t);
+    CHECK(living_figure(f, 7, lo, hi, nullptr, round) == 0);
+    return std::ranges::count(f.kept.at(7).shown.lamp, still);
+  };
+  CHECK(named(1.0, 0) == 0);
+  CHECK(std::ranges::count(f.kept.at(7).shown.lamp, ge::relight::kNoLamp) == 0);
+  CHECK(f.figures[0].radius > 1.0f);
+  f.guests.lights = {guest_of(light_at(4.5, 40), 1, false)};
+  f.guests.entity = {0};
+  CHECK(named(1.014, 0.7f) == 1);
+  CHECK(f.figures[0].radius == 0.7f);
+  f.guests.lights.clear();
+  f.guests.entity.clear();
+  for (int n = 2; n < 200; ++n) named(1 + 0.014 * n, 0);
+  CHECK(named(4.0, 0) == 0);
+}
+
 // What the shots leave takes the light where it is: most under the lamps, some under the one, none
 // far from both, and a face turned from every lamp less than one turned to them.
 TEST(a_point_is_lit_by_the_lamps_it_sees) {

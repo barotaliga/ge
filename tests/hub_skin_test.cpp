@@ -49,6 +49,7 @@ HubSpec spec() {
     out.banner = flat(32, 20);
     out.tint = game == "q3";
     out.accent = 0x123456;
+    out.pictures["rank_1"] = flat(16, 16);
     return true;
   };
   return s;
@@ -103,6 +104,8 @@ TEST(hub_skin_one_games_page_is_worn_whole_and_a_mixed_one_card_by_card) {
   std::string h = servers_page(p, hs, "", 0, &stills);
   CHECK(has(h, "<html class=\"skin s-q1\"") && has(h, "/skin/q1.css") && has(h, "banner"));
   CHECK(!has(h, "All games"));
+  // The scores are over the picture, not in a list under it.
+  CHECK(has(h, "class=\"map scored\"") && has(h, "aria-label=\"ann\"") && !has(h, "<table"));
   p.nodes.push_back(server(2, "q3", "q3dm6", "^2bob"));
   p.nodes.push_back(server(3, "q2", "q2dm1", "cat"));
   h = servers_page(p, hs, "", 0, &stills);
@@ -149,11 +152,13 @@ TEST(hub_skin_the_stylesheet_and_the_pictures_are_served) {
   Answer a;
   CHECK(skin_answer(&stills, "/skin/q1.css", a) && a.type == "text/css");
   CHECK(has(a.body, "--accent:#123456") &&
-        has(a.body, "background-image:url(/skin/q1/letters.png)"));
+        has(a.body, "background-image:var(--sheet,url(/skin/q1/letters.png))"));
   CHECK(skin_answer(&stills, "/skin/q3.css", a) && has(a.body, "mask-image"));
   CHECK(skin_answer(&stills, "/skin/q1/letters.png", a) && a.type == "image/png");
+  CHECK(skin_answer(&stills, "/skin/q1/p/rank_1.png", a) && a.type == "image/png");
   CHECK(skin_answer(&stills, "/skin/q1/banner.jpg", a) && a.type == "image/jpeg");
   for (const char* none :
-       {"/skin/q1/tile.jpg", "/skin/q2.css", "/skin/../q1.css", "/skin/q1", "/x"})
+       {"/skin/q1/p/none.png", "/skin/q1/p/.png", "/skin/q1/p/rank_1", "/skin/q1/tile.jpg",
+        "/skin/q2.css", "/skin/../q1.css", "/skin/q1", "/x"})
     CHECK(!skin_answer(&stills, none, a));
 }

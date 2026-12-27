@@ -33,8 +33,8 @@ gn::StatusPhase phase_of(const std::string& state) {
   return gn::StatusPhase::playing;
 }
 
-// A team's colour, which a classic answer does not carry: a colour's own name is that colour, any
-// other team (a clan's tag) one of a set by its order in the answer.
+}  // namespace
+
 uint32_t team_rgb(std::string_view team, size_t order) {
   std::string t = plain_text(team);
   for (char& c : t) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
@@ -46,8 +46,6 @@ uint32_t team_rgb(std::string_view team, size_t order) {
   constexpr uint32_t kOther[] = {0xe07b28, 0x2aa7b8, 0x9a62d6, 0xc7517e};
   return kOther[order % std::size(kOther)];
 }
-
-}  // namespace
 
 gn::Status status_of(const gn::ServerInfo& info) {
   gn::Status s;

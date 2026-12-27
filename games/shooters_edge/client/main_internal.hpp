@@ -80,6 +80,7 @@
 #include "shooters_edge/client/demo_free_look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_library.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
@@ -306,6 +307,7 @@ struct MainEarly {
   // children join it once the window has (start_due_bots).
   std::string joined_bots_at;
   int joined_bots_due = 0;
+  HeldHosts held_hosts;   // the command line's own matches, until the window hosts
   DemoPlayback playback;  // a played demo's bar, controls and highlights (demo_playback.hpp)
   shooters_edge::livemap::Watch
       live_map;  // a match from above on TV and in demos (demo_map, livemap/watch.hpp)
@@ -313,6 +315,8 @@ struct MainEarly {
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
   shooters_edge::menu::GameMenu game_menu;
+  DemoLibrary demos;               // the recordings DEMOS lists and searches (demo_library.hpp)
+  bool demo_folder_asked = false;  // the folder chooser is up for DEMOS
   // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
   shooters_edge::menu::ClassicConsole con_look;
   shooters_edge::menu::BoardView board_view;
@@ -677,7 +681,8 @@ struct SetListenOptions {
   const bool& opened;
   const std::string& prefs;
 };
-void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a);
+// Whether the command line's own match started (`+spmap`): the window joins it, with no title.
+bool set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a);
 
 // What wire_menu_to_game reads besides the window's state, by reference.
 struct WireMenuToGame {

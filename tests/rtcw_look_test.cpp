@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "assets/tga.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -259,6 +260,33 @@ TEST(the_look_is_read_from_the_packs_and_refused_without_their_letters) {
   CHECK(menu::load_rtcw_look([](std::string_view, std::vector<uint8_t>&) {
           return std::span<const uint8_t>{};
         }) == nullptr);
+}
+
+TEST(the_look_wears_the_enhanced_copies_where_there_are_any) {
+  constexpr int kSide = 128, kTimes = 2;
+  const std::vector<uint8_t> font(20548);
+  const std::vector<uint8_t> sheet = ge::assets::encode_tga(
+      {kSide, kSide, std::vector<uint8_t>(size_t{kSide} * kSide * 4, uint8_t{200})});
+  const auto packs = [&](std::string_view path, std::vector<uint8_t>&) -> std::span<const uint8_t> {
+    if (path.starts_with("fonts/")) return font;
+    if (path == "gfx/2d/bigchars.tga" || path == "ui/Smoke.tga") return sheet;
+    return {};
+  };
+  std::vector<std::string> asked;
+  const auto copies = [&](std::string_view name, int w, int h, ge::ui::Image* out) -> uint32_t {
+    asked.emplace_back(name);
+    *out = ge::ui::make_image(w * kTimes, h * kTimes, {1, 1, 1, 1});
+    return kTimes;
+  };
+  const auto plain = menu::load_rtcw_look(packs);
+  const auto worn = menu::load_rtcw_look(packs, copies);
+  CHECK(plain != nullptr && worn != nullptr);
+  if (!plain || !worn) return;
+  CHECK(plain->lists.density == 1 && worn->lists.density == kTimes);
+  CHECK(plain->lists.glyph_width == worn->lists.glyph_width);
+  const auto smoke = worn->book.open("ui/Smoke.tga");
+  CHECK(smoke && smoke->width == kSide * kTimes);
+  CHECK(asked == std::vector<std::string>({"gfx/2d/bigchars", "ui/smoke"}));
 }
 
 TEST(a_match_is_started_with_what_its_page_says) {

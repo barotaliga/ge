@@ -208,6 +208,7 @@ bool spark_light(const double at[3], double age, Light* out) {
   out->radius = 1.5;
   constexpr double kSpark[3] = {1.0, 0.82, 0.55};  // hot steel's spark, about 2400 K
   for (int k = 0; k < 3; ++k) out->colour[k] = 0.9 * left * left * kSpark[k];
+  out->casts = true;
   return true;
 }
 
@@ -247,6 +248,7 @@ Light shot_glow(const double p[3], const float rgb[3], double radius_m, double l
   l.radius = radius_m;
   for (int k = 0; k < 3; ++k) l.colour[k] = level * rgb[k];
   l.entity = entity;
+  l.casts = true;
   return l;
 }
 

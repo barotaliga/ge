@@ -317,6 +317,7 @@ int run_main(int argc, char** argv) {
   // The install (client/game_folder.hpp): fs_basegame's fs_basedir_<id>; multiplayer over `id1`.
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
   const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
+  early.demos.attach(console, game_menu.demos(), prefs);  // `demo_folders`, before the configs
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
   // whose master is the same (net/remote.hpp § Logging in).
   if (!prefs.empty())
@@ -666,8 +667,9 @@ int run_main(int argc, char** argv) {
   bool menu_at_start = on_title;
   bool attract_at_start = on_title && opened && !game_menu.attract().empty();
   if (next_map.empty() && !attract_at_start && !remote.active) next_map = game_content.first_map;
-  main_window::set_listen_options(early, late,
-                                  {adapter, args, base, base_seen, measured, opened, prefs});
+  if (main_window::set_listen_options(early, late,
+                                      {adapter, args, base, base_seen, measured, opened, prefs}))
+    on_title = menu_at_start = attract_at_start = false;
   if (!args.models.empty()) model_dirs.push_back(args.models);
   model_dirs.emplace_back("games/shooters_edge/content/models/view");
 #ifdef SE_MODELS_DIR
@@ -827,6 +829,7 @@ int run_main(int argc, char** argv) {
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
                            &game_cvars.session.remap_tracks);
   cl::add_home_dir(console, data_root);
+  if (!measured) early.demos.start();  // DEMOS' folders read beside the game from here
   if (!measured) cl::offer_packs(console, data_root);  // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
   const auto switch_step = [&](const std::string& line) {

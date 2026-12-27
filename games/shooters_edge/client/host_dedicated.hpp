@@ -27,6 +27,7 @@
 // ge:summary The host page's dedicated server: sesv started with the page's rules, joined, stopped
 // ge:keywords hostdedicated stopdedicated host-page dedicated-server spawn sesv new-game join
 // ge:keywords state-folder prefs-cli hostline hostspmap single-player-arena
+// ge:keywords command-line spmap startup held-line
 // ge:skill net ui
 // ge:test tests/shooters_edge_host_dedicated_test.cpp
 #pragma once
@@ -119,6 +120,22 @@ bool window_servers_run();
 // one started by the CLI or another window), so their ports are free; false when none ran. Run
 // when the window switches games and when it quits.
 bool stop_window_servers();
+
+// THE COMMAND LINE'S MATCH. The configs and the command line run before the window can host
+// (`+spmap q3dm1`, the word a game's own `spmap` inserts), so `hostdedicated` and `hostspmap` are
+// words from the start that keep what they are asked; once the window hosts, the kept lines run in
+// their order.
+struct HeldHosts {
+  std::vector<std::string> lines;  // each as asked: the word and its arguments
+};
+
+// `hostdedicated` and `hostspmap` on `console` keeping their lines in `held` (which outlives them)
+// until add_window_dedicated's take their place.
+void hold_host_words(ge::console::Console& console, HeldHosts& held);
+
+// The kept lines run, now that the words host; whether there were any. In a window that hosts
+// nothing (no prefs folder) the keeping words go away, and each line is said to be unknown.
+bool run_held_hosts(ge::console::Console& console, HeldHosts& held);
 
 // The window's: `sesv` beside it, the state and logs under the player's `prefs` folder
 // (`<prefs>/cli`, `<prefs>/logs`), and the install `*root` and the game `*game` read each time a

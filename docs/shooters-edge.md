@@ -514,8 +514,9 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   torches costs no frame more than two cubes, and it waits DARK until then and fades in over a
   quarter of a second (`Options::light_fade_s`): a light never shines through a wall, the pop the
   eye catches. A light past the slots (more than 96 that could show at once) waits dark until one
-  is free. `r_shadows_live off` casts none: every light then shines unshadowed. A dynamic light (a
-  flash, a rocket) lights without a shadow. (The renderer's own path, `Lighting::lights`; the
+  is free. `r_shadows_live off` casts none: every light then shines unshadowed. A
+  dynamic light casts when it asks (`DynamicLight::casts`: every weapon's does), the nearest
+  `r_shadows_moving` of them a frame. (The renderer's own path, `Lighting::lights`; the
   classic games' modern look is lit by the lightmaps, § Two looks.)
 - **The light grid** (the modern look): the frame's lights are binned on the CPU into
   4 m world cells round the eye (32 x 16 x 32), each cell listing the lights whose reach touches
@@ -2226,16 +2227,27 @@ counted with the four. A game that draws the page by itself reads them (`Servers
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
 
-**Demos from anywhere (M18k2).** DEMOS on the main menu's root (`menu_demos`) browses the
-player's own folders (the game's folder first, then home, Downloads, Desktop, Documents and the
-machine's roots; it opens on the folder the last demo was played from, `menu_demo_dir`) through
-the engine's folder browser (`engine/vfs/browse.hpp`). It lists folders and the game's
-recordings (every format the window plays, the voice and packed formats too), also packed the way they are
-downloaded (`.gz`, `.zip`, `.7z`, `.xz`, `.zst`, `.tar.gz`): a packed file is listed only when a
-recording's extension stands before its packing, so `match.mvd.gz` is and `maps.zip` is not.
-ENTER checks the file before anything starts (`client/demo_check.hpp`: the bytes, not the name;
-unpacked, then read to its level's map) and plays it as `playdemo` does, or shows in the footer
-why it is no demo. BACKSPACE goes up a folder, LEFT and RIGHT through the places, R lists again.
+**Demos from anywhere (M18k2, M149).** DEMOS on every game's main menu (`menu_demos`,
+`menu/demos_page.hpp`) lists every recording the loaded game knows: those under its own folder,
+those under the player's folders (`demo_folders`) and those inside its packs (IN THE GAME). SELECT
+FOLDER lists the folders: ADD FOLDER opens the system's folder chooser, ENTER on one of the
+player's changes it, DELETE takes it off the list (never off the disk). LEFT and RIGHT list one
+folder alone. F, or UP past the first row, goes to the search: every word typed must be found
+among a recording's map, players, teams, scores, mode, server, name or day, and `map:`, `player:`,
+`team:`, `date:` hold a word to one of them (docs/replays.md § The recordings library). O turns the
+order (`menu_demo_sort`). The selected one's scores stand beside or under the list; SPACE opens
+them over the whole screen, in the game's own scoreboard where it has one that holds them all, and
+SPACE or ESCAPE closes them. ENTER checks the file before anything starts
+(`client/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map) and
+plays it as `playdemo` does, or shows in the footer why it is no demo.
+The recordings are read once, beside the menu and never while a level is played
+(`client/demo_library.hpp`): the game's adapter reads each to its last scoreboard
+(`client/demo_board.hpp`, the same as `secli demos show`), packed ones too (`.gz`, `.zip`, `.7z`,
+`.xz`, `.zst`, `.tar.gz`: `match.mvd.gz` is a recording, `maps.zip` is not), and what was read is
+kept in `recordings/` in the preferences folder for the next launch. A game lists only its own
+kinds. The page's words are `demos_words.cpp`; the looks `demos_classic.cpp` (any game with a
+glyph sheet), `demos_modern.cpp` and a game's own (`OwnLook::demos`). Pictures: the `se-demos` lab,
+with `--basedir= --dir=` for a real install and real recordings.
 
 **A classic game in its own look, picked from SELECT GAME (M18k2).** SELECT GAME is the main
 menu's first row, so ENTER on a fresh start goes straight to it (`menu_games`;

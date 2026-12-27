@@ -596,6 +596,11 @@ gc::Spec make() {
        "one player's recording as the marks views of one match are lined up by: the server's "
        "clock, printed lines, players' paths",
        "demos timeline final.dem --json", "shooters_edge", cmd_demos_timeline});
+  s.commands.push_back(
+      {"demos show", "<name>...",
+       "what recordings are of: map, mode, length, server, day, and the scoreboard "
+       "each ended with",
+       "demos show final.mvd", "shooters_edge", cmd_demos_show});
   s.commands.push_back({"demos unpack", "<name>", "a replay file (.ged) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
   s.commands.push_back({"demos split", "<series> [<n>...]",

@@ -39,6 +39,7 @@ struct CardLook;      // card.hpp
 struct CardPicture;   // card.hpp
 struct GameSkin;      // skin.hpp
 struct RelayAsk;      // relays.hpp
+struct BoardSheet;    // board.hpp
 struct RelayDemoRow;  // relay_demos.hpp
 
 // A MAP THE HUB LACKS (map_backends.hpp): what the game's map fetch says of one map.
@@ -77,6 +78,10 @@ struct HubStills {
   // The pages' look for `game` (skin.hpp): its letters, its console's picture, a tile and its
   // colours. False (or unset): the game's matches are shown on the plain pages.
   std::function<bool(std::string_view content, std::string_view game, GameSkin& out)> skin;
+  // `game`'s scoreboard for `s`, laid out as the game lays it out (board.hpp), drawn over the
+  // map's picture in the skin's letters. Asked at every page view: a pure function of the record,
+  // no file read. False (or unset): the plain board.
+  std::function<bool(std::string_view game, const net::Status& s, BoardSheet& out)> board;
   // `folder` holds maps of `game` too (`<folder>/maps/...`: those the hub fetched,
   // map_backends.hpp): `key` and `render` look there after the content. Said once a game, before
   // the first still; more maps come into it while the hub runs.

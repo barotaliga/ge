@@ -208,7 +208,22 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     folder_ask = ask.install;  // "" when browsing
     pack_ask = ask.pack;
   }
-  if (std::string picked, why; ge::platform::folder_picked(*window, &picked, &why)) {
+  // DEMOS: a folder of the player's to search, from the same chooser.
+  if (game_menu.take_demo_folder()) {
+    ge::platform::pick_folder(*window, "Add a folder with demos", game_menu.demos().pick_from());
+    r.early.demo_folder_asked = true;
+  }
+  if (std::string picked, why; r.early.demo_folder_asked) {
+    if (ge::platform::folder_picked(*window, &picked, &why)) {
+      r.early.demo_folder_asked = false;
+      if (!why.empty()) why += ". You can also type \"demo_folder_add <folder>\" in the console.";
+      if (game_menu.demos().folder_picked(picked, why)) {
+        if (std::string line = cl::keep_picked_folder(picked, r.folder_store); !line.empty())
+          console.print(line);
+        r.save_settings();
+      }
+    }
+  } else if (ge::platform::folder_picked(*window, &picked, &why)) {
     if (!why.empty())
       game_menu.load_refused(why + ". You can also type \"import <folder>\" in the console.");
     folder_ask = picked;  // "" when the player cancelled

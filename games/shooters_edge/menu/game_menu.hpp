@@ -22,11 +22,11 @@
 // `connect <address>` and closes the menu, R or F5 refreshes, ESCAPE goes back to MULTIPLAYER. In
 // the classic look it is drawn in the game's own glyph sheet (classic_pages.hpp).
 //
-// DEMOS (on the root) shows the demos page (demos_page.hpp over the engine's folder browser,
-// vfs/browse.hpp): the window hands it the game's recording extensions, the game's folder and its
-// check of a picked file (`demos()`); a demo that passes the check is handed back by `take_demo`
-// and the menu closes, the window playing it as `playdemo` does. In the classic look it is drawn in
-// the game's own glyph sheet (classic_pages.hpp).
+// DEMOS (on the root) shows the demos page (demos_page.hpp over the engine's
+// recordings library): the window hands it the library and its check of a picked file
+// (`demos()`, client/demo_library.hpp) and opens the folder chooser it asks for; a demo that passes
+// the check is handed back by `take_demo` and the menu closes, the window playing it as `playdemo`
+// does. In the classic look it is drawn in the game's own glyph sheet (classic_pages.hpp).
 //
 // SELECT GAME (the root's first row) shows the games page (games_page.hpp): the window hands it the
 // games and their installs (`games().set_lister`); a game picked comes back by `take_game`, its
@@ -177,6 +177,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // A row that takes words has the focus: the window turns its text input on and hands the
   // letters typed (menu_typing.hpp), which then move nothing.
   bool wants_text() const {
+    if (in_demos_) return open_ && !theirs_ && demos_.wants_text();
     return open_ && !theirs_ && !on_own_page() && waiting_.empty() && main_.wants_text();
   }
 
@@ -197,6 +198,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   DemosPage& demos() { return demos_; }
   bool in_demos() const { return in_demos_; }
   std::string take_demo() { return std::exchange(demo_ask_, std::string()); }
+  // DEMOS asked for a folder of the player's since the last call: the window opens the system's
+  // chooser and hands its answer to `demos().folder_picked`.
+  bool take_demo_folder() { return std::exchange(demo_folder_ask_, false); }
   // SELECT GAME (games_page.hpp), whether it is the page up, and what it asked for since the last
   // call: a game's install to open (`install` set), or the folder chooser (`browse`).
   struct GameAsk {
@@ -369,6 +373,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ServersPage servers_;
   DemosPage demos_;
   std::string demo_ask_;  // the demo picked, the window not told yet
+  bool demo_folder_ask_ = false;
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   ServerPage server_page_;
