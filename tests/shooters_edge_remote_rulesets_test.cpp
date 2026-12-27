@@ -97,6 +97,35 @@ TEST(the_team_overlay_is_kept_from_a_rulesets_match_but_not_from_watching) {
   CHECK(cn::remote_team_overlay_allowed(r));  // a match watched
 }
 
+TEST(a_ruleset_rests_while_only_watching_and_holds_again_before_playing) {
+  ge::console::Console con{false};
+  cn::Remote r;
+  r.game = [] { return cn::net_module(""); };
+  cn::add_remote_commands(con, r);
+  con.cvars().add({.name = "r_mirrors", .fallback = "1"});
+  const auto mirrors = [&] {
+    cn::remote_rulesets_frame(r, con);
+    return con.cvars().find("r_mirrors")->value;
+  };
+  con.execute("ruleset smackdown");
+  CHECK(mirrors() == "0");
+  r.recording_shown = true;  // a demo
+  CHECK(mirrors() == "1");
+  CHECK(r.rulesets->current()->name == "smackdown");
+  con.execute("r_mirrors 0; r_mirrors 1");  // his own to set
+  r.active = true;                          // a server joined over it: held from the first frame
+  r.joined = &shooters_edge::net::q1_net_module;
+  CHECK(mirrors() == "0");
+  shooters_edge::net::q1_join(r).end.cfg.spectator = true;  // a live match watched: still held
+  CHECK(mirrors() == "0");
+  r.watch = std::make_shared<int>(0);  // TV
+  CHECK(mirrors() == "1");
+  CHECK(r.rulesets->current()->name == "smackdown");
+  r.watch.reset();
+  r.active = r.recording_shown = false;
+  CHECK(mirrors() == "0");
+}
+
 TEST(f_ruleset_alone_explains_the_answers) {
   ge::console::Console con{false};
   cn::Remote r;

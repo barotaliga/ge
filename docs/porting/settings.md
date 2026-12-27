@@ -67,6 +67,9 @@ procedure.
   games the join sends it already). Check with `rulesets competition` in the console that every
   lock names a setting; what the original game has of its own (its shadows, its see-through
   water) is not on the list.
+- While a player only watches (a recording, TV) the ruleset holds no setting; it holds again from
+  the frame he joins a server (`remote_only_watching`, `watching_rulesets`). A spectator on a live
+  server keeps every limit: he could tell a player what he sees.
 - A NEW SETTING THAT SHOWS OR DOES MORE FOR A PLAYER THAN THE ORIGINAL DID goes on that shared
   list (`kOurs` in `classic/rulesets.cpp`) in the same change, whichever game it was made for.
 

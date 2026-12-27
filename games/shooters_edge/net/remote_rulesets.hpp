@@ -14,7 +14,7 @@
 // ge:summary The ruleset on a server joined: the book, the lock while joined, f_ruleset answers
 // ge:keywords ruleset rulesets f_ruleset fair-play rsn smackdown duel playing standby
 // ge:keywords add_remote_rulesets remote_rulesets_frame remote_fair_step
-// ge:keywords remote_team_overlay_allowed team-overlay
+// ge:keywords remote_team_overlay_allowed team-overlay remote_only_watching watching-a-demo tv
 // ge:skill classic net console
 // ge:test tests/shooters_edge_remote_rulesets_test.cpp
 #pragma once
@@ -34,6 +34,10 @@ void remote_rulesets_frame(Remote& r, ge::console::Console& con);
 bool remote_playing(const Remote& r);
 // Whether the player joined to watch (a spectator), not to play.
 bool remote_watching(const Remote& r);
+// Whether the player only watches a recording or TV: the ruleset's settings are his own then, and
+// held again from the frame he joins a server. Not a spectator on a live server, who could tell a
+// player what he sees.
+bool remote_only_watching(const Remote& r);
 // Whether the HUD may show the team overlay now: not while the player plays a match under a
 // ruleset other than default (a competition's rules give no player his teammates' figures);
 // always while watching, on TV and in a recording.
