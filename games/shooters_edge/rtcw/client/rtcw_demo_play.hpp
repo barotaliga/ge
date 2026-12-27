@@ -129,8 +129,9 @@ struct RtcwDemoView final : DemoModuleView {
   bool camera = false;                     // a scripted scene's camera sees
   float fov = 0;                           // that camera's, degrees across; 0: the player's own
   ge::shooter::Vec3f camera_at, camera_angles;
-  float lens = 0;      // a scope's or the binoculars' width, degrees across; 0: the player's own
-  bool waits = false;  // the level is loaded and waits for the player to begin it
+  float lens = 0;        // a scope's or the binoculars' width, degrees across; 0: the player's own
+  bool waits = false;    // the level is loaded and waits for the player to begin it
+  bool watches = false;  // he joined to watch: he is not asked which side to take
   // What the scripted scene has to tell the server, in order.
   std::vector<std::string> to_server;
 };

@@ -6,12 +6,14 @@
 // ge:summary Return to Castle Wolfenstein's menu look: the server list over the whole window
 // ge:keywords rtcw menu server-browser join-a-game servers full-screen map-picture letters
 // ge:keywords rtcw_look_servers friendly-fire maxlives tourney antilag
+// ge:keywords rtcw_look_server server-preview board space
 // ge:skill ui gen3
 // ge:test tests/rtcw_look_servers_test.cpp
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/menu/server_preview.hpp"
 #include "shooters_edge/menu/servers_letters.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
@@ -46,6 +48,13 @@ void rtcw_look_servers(ge::ui::DrawList& list, ServersPage& page, const ge::gen3
                           .door = std::string(w.door),
                           .filter = -1});
   draw_servers_letters(list, page, std::move(sheet), frame.width, frame.height);
+}
+
+void rtcw_look_server(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
+                      const OwnLookFrame& frame, const RtcwPut& put) {
+  LetterKit letters = rtcw_letters(fonts, frame, put);
+  letters.foot_side = letters.foot_h = 0;  // none of the list's buttons stand at its foot
+  draw_server_preview(list, page, letters, frame.width, frame.height);
 }
 
 }  // namespace shooters_edge::menu
