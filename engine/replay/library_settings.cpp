@@ -143,7 +143,7 @@ void note_typed(console::Console& c, const RecordingFacts& f, LibrarySettings& s
 
 void add_mark_commands(console::Console& con, LibrarySettings& s) {
   using Typed = std::function<void(console::Console&, const RecordingFacts&, const console::Args&)>;
-  const auto add = [&](const char* name, const char* help, Typed run) {
+  const auto add = [&](const char* name, const char* help, const Typed& run) {
     con.add_command(name, help, [&s, help, run](console::Console& c, const console::Args& a) {
       if (s.library == nullptr || s.marks == nullptr) return;
       if (a.size() < 2 || a[1].empty()) return c.print(help);
