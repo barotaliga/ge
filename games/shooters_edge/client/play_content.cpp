@@ -62,7 +62,7 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
   }
   listen_stop(l);
   std::vector<std::string> basics;
-  game_basics(false, home_adapter().game, basics);
+  game_basics(home_adapter(), basics);
   out.insert(basics.begin(), basics.end());
   const std::string m = lower(std::string(map));
   out.insert("maps/" + m + ".bsp");

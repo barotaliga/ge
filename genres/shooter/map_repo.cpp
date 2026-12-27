@@ -477,6 +477,11 @@ uint64_t map_repo_received(const MapRepoFetch& f) {
   return n;
 }
 
+uint64_t map_repo_total(const MapRepoFetch& f) {
+  const bool one = f.state == MapRepoState::running && f.stage < kStageList;
+  return one && f.one.status == 200 && f.one.length > 0 ? static_cast<uint64_t>(f.one.length) : 0;
+}
+
 std::string map_repo_page(const MapRepoFetch& f) {
   return f.state == MapRepoState::done && f.repo < f.repos.size() ? f.repos[f.repo].page
                                                                   : std::string();

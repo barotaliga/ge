@@ -56,6 +56,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/client/tv_program.hpp"
@@ -231,11 +232,7 @@ int main(int argc, char** argv) {
   const shooters_edge::look::Picture look;
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(look);
-  {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> pal = cl::find_file(files, "gfx/palette.lmp", store);
-    fx_state.palette.assign(pal.begin(), pal.end());
-  }
+  cl::read_fx_palette(files, fx_state.palette);
   ge::particles::Book book;
   {
     std::vector<std::string> faults;
@@ -245,9 +242,11 @@ int main(int argc, char** argv) {
   std::unique_ptr<cl::LoadedMap> map;
   cl::WorldDrawPtr world;
   size_t world_models = 0;
+  cl::MapLoad made;  // the figures the world was made with (client/map_load.hpp's `demo_models`)
   cl::DemoFx demo_fx;
   cl::FxFrame fx;
   cl::FxScene scene;
+  cl::OwnHandFire own_hand;
   cl::WatchedPlayer watched;               // his weapon and his bar (client/watched_player.hpp)
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
@@ -372,15 +371,15 @@ int main(int argc, char** argv) {
     if (!map) continue;
     cl::demo_fx_frame(read, demo_fx);
     const cl::DemoState& s = cl::demo_drawn(t);
-    if (!world || s.models.size() != world_models) {
+    if (!world || s.models.size() != world_models ||
+        cl::figures_due(world.get(), made, read, true)) {
       // The recording's own game: its palette, its models' families.
       const cl::GameAdapter& game = s.module != nullptr && s.module->adapter != nullptr
                                         ? s.module->adapter()
                                         : cl::home_adapter();
       watched.open(files, game);
-      world =
-          cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
-                                watched.weapons(), error, {s.models, {}, cl::demo_vweps(s)}, game);
+      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
+                                    watched.weapons(), error, cl::demo_models(read, made), game);
       if (!world)
         return fail(
             "This browser's graphics cannot draw this game's world yet. Play it in the game "
@@ -404,6 +403,11 @@ int main(int argc, char** argv) {
         his_eyes ? watched.hand(s, view, t.clock, fx_dt) : nullptr;
     if (hand != nullptr && hand->flashing)
       fx.lights.push_back(shooters_edge::effects::muzzle_light(hand->flash.position));
+    // A game that draws its things and his gun itself (Quake III Arena), and the fire on that gun.
+    cl::demo_frame_things(s, fx);
+    if (s.module != nullptr && his_eyes)
+      cl::own_muzzle_fx(own_hand, cl::fx_of(s.module->id), cl::world_own_muzzle(world.get()), view,
+                        fx_state, fx);
     const wgpu::TextureView target = surface.acquire(*device);
     if (!target) continue;
     ge::ui::DrawList overlay;

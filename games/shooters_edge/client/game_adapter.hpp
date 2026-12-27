@@ -114,6 +114,7 @@ struct GameModes {
 
 struct DrawnSwitches;  // drawn_sounds.hpp
 struct HubBoard;       // hub_board.hpp
+struct PageFiles;      // page_files.hpp
 
 }  // namespace shooters_edge::client
 namespace ge::classic {
@@ -225,6 +226,9 @@ struct GameAdapter {
   // Its scoreboard laid out from a server's record, for the hub's match cards (hub_board.hpp);
   // null: the hub's plain rows.
   const HubBoard* hub_board = nullptr;
+  // What its picture is read from, for a hub's page that fetches only a match's files
+  // (page_files.hpp); null: what a recording's lists name, and the map's.
+  const PageFiles* page_files = nullptr;
 };
 
 // The home game's adapter: the first client row (client_module.hpp, in SE_GAMES's order) with

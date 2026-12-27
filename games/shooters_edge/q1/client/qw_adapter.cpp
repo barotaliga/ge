@@ -274,7 +274,8 @@ const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .find_demo = parts::find_demo,
                            .open_demo = open_demo_,
                            .drawn = &kDrawn,
-                           .hub_board = &kQ1HubBoard};
+                           .hub_board = &kQ1HubBoard,
+                           .page_files = &kQwPageFiles};
 
 }  // namespace
 

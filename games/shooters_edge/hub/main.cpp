@@ -42,6 +42,7 @@
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
 #include "shooters_edge/hub/relay_names.hpp"
+#include "shooters_edge/hub/watch.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
@@ -82,20 +83,11 @@ ge::hub::HubSpec spec() {
   // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
   // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
   s.relay_program = "setv";
-  s.relay_args = [](const ge::hub::RelayAsk& a) {
-    std::vector<std::string> args = {
-        "--port=" + std::to_string(a.port),
-        "--server=" + ge::net::to_string(a.relay.at),
-        "--stream=" + a.relay.id,
-        "--web=" + std::to_string(a.web_port),
-        "--match-of=" + ge::net::to_string(a.server),
-        "--delay=0",
-        "--name=" + (a.relay.title.empty() ? std::string("relay") : a.relay.title)};
-    if (!a.master.empty()) args.push_back("--master=" + a.master);
-    return args;
-  };
+  // A server no relay carries is watched by `setv` itself, a spectator on it (hub/watch.hpp).
+  s.relay_args = shooters_edge::hub::relay_args;
+  s.watch_server = shooters_edge::hub::hub_watches;
   s.demo_files = shooters_edge::client::demo_files;
-  s.file_needs = shooters_edge::client::content_needs;
+  s.file_needs_in = shooters_edge::client::content_needs;
   // Playing a map in the page: what a match on it draws from (client/play_content.hpp).
   s.map_files = [](std::string_view map, const ge::vfs::SearchPath& files,
                    std::vector<std::string>& names, std::string& error) {

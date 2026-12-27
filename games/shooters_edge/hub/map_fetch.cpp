@@ -103,6 +103,7 @@ MapWanted map_fetch_want(MapFetcher& f, std::string_view game, std::string_view 
   out.state = one->state;
   if (one->state == MapWant::fetching) {
     out.bytes = static_cast<int64_t>(sh::map_repo_received(one->fetch));
+    out.total = static_cast<int64_t>(sh::map_repo_total(one->fetch));
     const auto& repos = one->fetch.repos;
     out.source = one->fetch.repo < repos.size() ? host_of(repos[one->fetch.repo].files) : "";
   } else if (one->state == MapWant::failed) {

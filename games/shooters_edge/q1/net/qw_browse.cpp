@@ -8,6 +8,7 @@
 #include "shooters_edge/q1/net/qw_browse.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -93,15 +94,38 @@ bool read_player(std::string_view line, gn::ServerPlayer& p) {
   return true;
 }
 
+// `<name>:<port>` as a relay names its place by its host's name: letters, digits, dots and dashes.
+bool named_place(std::string_view text) {
+  const size_t colon = text.rfind(':');
+  if (colon == std::string_view::npos || colon == 0 || colon > 253) return false;
+  for (const char c : text.substr(0, colon))
+    if (!(std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '.' || c == '-')) return false;
+  if (text[0] == '-' || text[0] == '.') return false;
+  int port = 0;
+  const std::string_view digits = text.substr(colon + 1);
+  if (digits.empty() || digits.size() > 5) return false;
+  for (const char c : digits) {
+    if (c < '0' || c > '9') return false;
+    port = port * 10 + (c - '0');
+  }
+  return port > 0 && port <= 65535;
+}
+
 // A stream line, `qtv <id> "<title>" "<stream>@<host>:<port>" <viewers>`: the relay carrying the
-// match, the stream named by the number before `@` (the one its viewers ask for).
+// match, the stream named by the number before `@` (the one its viewers ask for). A host's name is
+// kept as text (`ServerRelay::host`): it is looked up by whoever dials it, never here.
 bool read_relay(std::string_view line, gn::ServerRelay& r) {
   const std::vector<std::string> w = words(line);
   if (w.size() < 4 || w[0] != "qtv") return false;
   const size_t at = w[3].find('@');
   r.id = at == std::string::npos ? w[1] : w[3].substr(0, at);
   r.title = w[2];
-  if (!gn::parse_address(at == std::string::npos ? w[3] : w[3].substr(at + 1), r.at)) return false;
+  const std::string place = at == std::string::npos ? w[3] : w[3].substr(at + 1);
+  if (!gn::parse_address(place, r.at)) {
+    if (!named_place(place)) return false;
+    r.at = {};
+    r.host = place;
+  }
   r.viewers = w.size() >= 5 ? std::atoi(w[4].c_str()) : 0;
   return !r.id.empty();
 }

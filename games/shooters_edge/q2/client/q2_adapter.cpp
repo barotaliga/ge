@@ -458,7 +458,8 @@ const GameAdapter kQ2{.game = &pf::kGameProfiles[1],
                       .list_demos = parts::list_demos,
                       .find_demo = parts::find_demo,
                       .open_demo = open_demo_,
-                      .hub_board = &kQ2HubBoard};
+                      .hub_board = &kQ2HubBoard,
+                      .page_files = &kQ2PageFiles};
 
 }  // namespace
 
