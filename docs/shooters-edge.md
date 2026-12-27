@@ -961,7 +961,7 @@ server's frames go on under it). Its pages are Quake's:
   too, drawn in the engine's menu view, with every row the game has. It acts at once and with the
   remix off (`cr_enabled 0`), is the player's own (no server sets it), and stands a mod's own menus
   aside. The console keeps the game's letters and background. What is no page of rows stays the
-  game's own: its scoreboard, its loading screen and its report after a level (`menu_own`).
+  game's own: its scoreboard, its loading screen, its credits and its report after a level (`menu_own`).
 - **Enhancing has no page**: a game loaded is enhanced in the background at once
   (`fs_enhance_auto 1`), or when the player types `enhance`; the console says when a run starts,
   when it ends and what failed.

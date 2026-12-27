@@ -447,7 +447,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     }
     return;
   }
-  if (classic()) {
+  if (classic() || roll_page()) {
     if (main_.top().id != shown_page_) {
       shown_page_ = main_.top().id;
       shown_at_ = t;
@@ -486,15 +486,23 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   ui::Menu& m = main_;
   list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)},
             ui::hex(0x000000, 0.55f));
-  const ui::MenuLayout layout = ui::layout_menu(m, width, height, style_);
+  // A game's own words may be longer than ours: a page whose rows run out of their slabs is written
+  // smaller, down to two thirds.
+  ui::MenuStyle style = style_;
+  ui::MenuLayout layout = ui::layout_menu(m, width, height, style);
+  problems_ = ui::layout_problems(m, layout, style);
+  while (!problems_.empty() && style.item_size > style_.item_size * 0.67f) {
+    style.item_size *= 0.95f;
+    layout = ui::layout_menu(m, width, height, style);
+    problems_ = ui::layout_problems(m, layout, style);
+  }
   hits_ = layout.items;
-  problems_ = ui::layout_problems(m, layout, style_);
   if (settle_)
     view_.settle(m, layout);
   else
     view_.frame(m, layout, dt_);
   settle_ = false;
-  view_.draw(list, m, layout, style_);
+  view_.draw(list, m, layout, style);
   if (m.top().id == "setup" && figure_.ready()) {
     // The modern look: the figure where a row's picture stands, the swatches under it.
     const ui::Rect p = layout.preview;

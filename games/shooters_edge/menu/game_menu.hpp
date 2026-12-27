@@ -237,6 +237,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool own() const { return look_art() != nullptr && !ours(); }
   // `cr_menu se`: Shooter's Edge's own menus in the played game's place, a mod's own among them.
   bool ours() const;
+  // Whether the page up is a picture the game alone draws (`ClassicPages::roll_page`).
+  bool roll_page() const;
   // The look draws its own mouse pointer over the page up (the window hides the system's).
   bool draws_pointer() const;
   // The glyph sheet the list pages are written in: the classic set's, the own look's, or null.

@@ -534,7 +534,8 @@ const ClassicPages& q2_classic_pages() {
                                   .figure = setup_figure,
                                   .title = q2_classic_title,
                                   .word = q2_classic_word,
-                                  .word_width = q2_classic_word_width};
+                                  .word_width = q2_classic_word_width,
+                                  .roll_page = "credits"};
   return pages;
 }
 

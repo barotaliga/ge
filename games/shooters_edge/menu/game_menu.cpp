@@ -159,6 +159,12 @@ bool GameMenu::ours() const {
   return menus != nullptr && menus->value == ge::classic::kOwnThings;
 }
 
+bool GameMenu::roll_page() const {
+  const OwnLook* look = game_table(*table_).look;
+  return art_.menu_ready() && look != nullptr && look->classic != nullptr &&
+         !look->classic->roll_page.empty() && main_.top().id == look->classic->roll_page;
+}
+
 const OwnLook* GameMenu::look_up() const {
   if (worn_) return worn_.look;
   return art_.worn ? nullptr : game_table(*table_).look;

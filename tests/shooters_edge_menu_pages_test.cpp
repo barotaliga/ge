@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -425,24 +426,31 @@ TEST(cr_menu_se_draws_our_own_menus_in_any_game) {
     CHECK(sm::load_q1_menu_art(fixture_find(files), &art, &error));
     g.set_art(art);
     CHECK_MSG(g.classic(), std::string(table->game));
-    for (const std::string_view page : {std::string_view("main"), table->in_level}) {
-      if (page.empty()) continue;
+    // Every page of the game's lays out clean in it, on a window and on a phone held upright.
+    set("se");
+    CHECK_MSG(!g.classic(), std::string(table->game));
+    std::set<std::string> pages;
+    for (const sm::PageTitle& p : table->pages) pages.insert(std::string(p.id));
+    CHECK(pages.contains("main"));
+    for (const std::string& page : pages) {
       g.show(host, page);
-      const std::string up = g.main().top().id;
-      set("se");
-      CHECK_MSG(!g.classic(), std::string(table->game));
-      CHECK(g.open() && g.main().top().id == up);  // the page stays up in the other look
       for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{390, 844}}) {
         DrawList dl;
         dl.begin(width, height);
         g.draw(dl, width, height, 0.25);
-        CHECK(dl.size() > 0);
-        for (const std::string& p : g.problems()) CHECK_MSG(false, up + ": " + p);
+        CHECK_MSG(dl.size() > 0, page);
+        for (const std::string& p : g.problems())
+          CHECK_MSG(false, std::string(table->game) + " " + page + ": " + p);
       }
-      set("q2");
-      CHECK(g.classic());
-      set("");
-      CHECK(g.classic());
+    }
+    // The page over a level stays up while the look under it changes.
+    g.show(host, table->in_level.empty() ? "main" : table->in_level);
+    const std::string up = g.main().top().id;
+    for (const auto& [to, classic] : {std::pair{"", true}, std::pair{"se", false},
+                                      std::pair{"q2", true}, std::pair{"", true}}) {
+      set(to);
+      CHECK_MSG(g.classic() == classic, to);
+      CHECK(g.open() && g.main().top().id == up);
     }
   }
 }
