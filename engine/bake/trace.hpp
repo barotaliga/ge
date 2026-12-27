@@ -9,7 +9,7 @@
 //
 // ge:summary The bake's ray tracer: a BVH over triangles, nearest hit and occlusion queries
 // ge:keywords bake bvh ray trace raytrace intersect closest-hit occluded shadow-ray sah
-// ge:keywords build_bvh closest_hit occluded moller-trumbore
+// ge:keywords cutout holes alpha-test build_bvh closest_hit occluded moller-trumbore
 // ge:skill render perf
 // ge:test tests/bake_trace_test.cpp
 #pragma once
@@ -32,6 +32,15 @@ struct Bvh {
   std::vector<uint32_t> tris;  // triangle indices in leaf order
   // Each triangle's corner and two edges, in leaf order, for the intersection.
   std::vector<float> prim;  // 9 a triangle: v0, e1 = v1 − v0, e2 = v2 − v0
+  // Where a face has holes (Scene::tri_holes). `cut` is one a triangle in leaf order, into
+  // `cut_faces`, kNoHoles for a solid one; empty when all are solid.
+  struct CutFace {
+    float uv[2], du[2], dv[2];  // its first corner's place in the picture and the way to the others
+    uint32_t holes;             // into `holes`
+  };
+  std::vector<uint32_t> cut;
+  std::vector<CutFace> cut_faces;
+  std::vector<Holes> holes;
 };
 
 struct Ray {
@@ -50,6 +59,8 @@ struct Hit {
 // Over the triangles that stop light (Scene::stops); a hit names its triangle by the scene's
 // number.
 Bvh build_bvh(const Scene& scene);
+// Whether light goes through triangle `i` of the leaf order where a ray meets it.
+bool passes(const Bvh& bvh, size_t i, float b1, float b2);
 // The nearest triangle along `ray` within (t_min, t_max).
 Hit closest_hit(const Bvh& bvh, const Ray& ray);
 // Whether any triangle lies along `ray` within (t_min, t_max), either side (a shadow ray).

@@ -51,7 +51,9 @@ struct TraceBody {
 // the packing against the tree it came from.
 struct TracePack {
   std::vector<float> nodes;  // 8 a node: lo xyz, first (its bits); hi xyz, count (its bits)
-  std::vector<float> tris;   // 12 a triangle: v0, e1, e2, each with a spare fourth
+  // 12 a triangle: v0, e1, e2, each with a fourth, v0's naming the triangle's holes; then the
+  // records of the faces with holes and of their pictures (wgsl/trace.wgsl's TraceTri).
+  std::vector<float> tris;
   uint32_t node_count = 0, tri_count = 0;
 };
 

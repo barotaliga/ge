@@ -1563,6 +1563,12 @@ out at the pixel, every frame, from the lamps as they are now.
   the wall (`relight/shaft.hpp`), so an edge finer than the grid runs straight between points, sharp
   by the caster and soft far from it. The rays meet only the faces inside the shaft from the tile to
   the lamp, sixteen at a time.
+- **Light goes through holes.** A face may wear a picture that is partly not there: a fence, a grate,
+  leaves (`bake::Scene::holes`). Every ray, a lamp's, the sky's or the bounce's, asks the picture
+  where it meets the face (`bake::passes`), so a tree throws a tree's shadow and not a board's. The
+  GPU's walk asks the same picture (`trace_passes`), kept after the triangles in their own buffer. A
+  scene with none is worked out bit for bit as before in the same time; with a tenth of its faces cut
+  out, a map of 45,000 triangles and 2,300 lamps took 89 s instead of 83.
 - **A wide lamp glows on its own wall.** A flame hung 20 cm off a wall is not a point: its light
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
@@ -1660,6 +1666,10 @@ out at the pixel, every frame, from the lamps as they are now.
   nothing of goes out. From then on the lamps decide as they do elsewhere, and the mood fills in
   only what no named lamp explains. 0.03 suits such maps, with a mood of 1; 0, the default, takes
   the lamps at their word. It costs about half as long again to work a map out.
+- **Lamps that are one** (`find_kin`). A lampshade or an oil lamp of many small faces is named as a
+  lamp a face, two dozen in one spot. The lightmap cannot tell them apart, so the fit gave one of
+  them everything, or one the blue and its neighbour the yellow: air a metre from one was 38 times as
+  bright as any paint near it. Lamps of one kind and hue within a lampshade's width are learnt as one.
 - **The eye opens in the dark** (`RelightSettings::dark`, `relight_eye`). Lamps alone leave a corner
   they all miss black, and a player must see what stands in it. The whole of a pixel's light is
   shown up to 1 + `dark` times stronger the less of it there is, and light near white as it is:

@@ -80,9 +80,13 @@ struct Took {
 bake::Scene without_sky(const bake::Scene& s) {
   bake::Scene out;
   out.positions = s.positions;
+  out.uvs = s.uvs;
+  out.holes = s.holes;
   for (size_t t = 0; t < s.triangles(); t++) {
     if (s.materials[s.tri_material[t]].sky || !s.stops(t)) continue;
     for (int c = 0; c < 3; c++) out.indices.push_back(s.indices[t * 3 + c]);
+    if (!s.holes.empty())
+      out.tri_holes.push_back(t < s.tri_holes.size() ? s.tri_holes[t] : bake::kNoHoles);
   }
   return out;
 }
@@ -381,7 +385,7 @@ struct Solver {
     const auto reach = static_cast<float>(spec.occlusion);
     if (reach <= 0) return;
     faces_near(solid, sheet, pts, reach, near);
-    if (near.size() == 0) return;
+    if (near.empty()) return;
     static const auto dirs = hemisphere(kNearRays);
     for (int k = 0; k < kRestAll; k++) {
       const int own = (k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2;
@@ -836,6 +840,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   }
   for (size_t k = 0; k < 3; k++) from.sky[k] = scene.sky[k];
   const Learnt said = from;
+  const Kin kin = find_kin(given.lights);
   Learnt at = said;
   Field field;
   Solver s(scene, wide, mood, field);
@@ -869,7 +874,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
     }
   };
   const auto fit = [&] {
-    learn_lamps(tiles, from, spec.learn, at, spec.stop);
+    learn_lamps(tiles, kin, from, spec.learn, at, spec.stop);
     for (size_t n = 0; n < s.still.size(); n++)
       for (size_t k = 0; k < 3; k++)
         s.still[n][k] += s.open_sky[n] * static_cast<float>(at.sky[k] - scene.sky[k]);
@@ -883,7 +888,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
     bounce();
     fit();
   }
-  learn_falling(tiles, scene.lights, spec.learn, at, spec.stop);
+  learn_falling(tiles, kin, scene.lights, spec.learn, at, spec.stop);
   if (s.stopped()) return at;
   for (size_t i = 0; i < scene.lights.size(); i++) {
     scene.lights[i].core = at.lamps[i].core;
@@ -897,7 +902,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   see();
   if (s.stopped()) return at;
   // Before the bounce, which one lamp far too strong would whiten for all its neighbours.
-  forget_unseen(tiles, said, at);
+  forget_unseen(tiles, kin, said, at);
   for (int pass = 0; pass < kPasses; pass++) {
     bounce();
     fit();

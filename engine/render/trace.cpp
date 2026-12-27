@@ -34,6 +34,46 @@ TracePack empty_pack() {
   return p;
 }
 
+constexpr size_t kRecord = 12;        // numbers a record of TracePack::tris
+constexpr size_t kTexelsNumber = 16;  // texels of a mask in one number, held exactly
+
+// The faces with holes put after the triangles: a record a face, then each picture's texels.
+void pack_holes(const bake::Bvh& bvh, TracePack& p) {
+  if (bvh.cut_faces.empty()) return;
+  const size_t faces = bvh.tris.size();
+  size_t next = faces + bvh.cut_faces.size();
+  std::vector<size_t> first;
+  first.reserve(bvh.holes.size());
+  for (const bake::Holes& h : bvh.holes) {
+    first.push_back(next);
+    const size_t numbers = (h.stops.size() + kTexelsNumber - 1) / kTexelsNumber;
+    next += (numbers + kRecord - 1) / kRecord;
+  }
+  p.tris.resize(next * kRecord, 0.0f);
+  for (size_t i = 0; i < faces; ++i)
+    if (bvh.cut[i] != bake::kNoHoles)
+      p.tris[i * kRecord + 3] = static_cast<float>(faces + bvh.cut[i]);
+  for (size_t i = 0; i < bvh.cut_faces.size(); ++i) {
+    const bake::Bvh::CutFace& f = bvh.cut_faces[i];
+    const bake::Holes& h = bvh.holes[f.holes];
+    float* o = &p.tris[(faces + i) * kRecord];
+    o[0] = f.uv[0], o[1] = f.uv[1], o[2] = f.du[0], o[3] = f.du[1];
+    o[4] = f.dv[0], o[5] = f.dv[1];
+    o[6] = static_cast<float>(h.width), o[7] = static_cast<float>(h.height);
+    o[8] = static_cast<float>(first[f.holes]);
+  }
+  for (size_t m = 0; m < bvh.holes.size(); ++m) {
+    const std::vector<uint8_t>& stops = bvh.holes[m].stops;
+    float* o = &p.tris[0] + first[m] * kRecord;
+    for (size_t t = 0; t < stops.size(); t += kTexelsNumber) {
+      uint32_t word = 0;
+      for (size_t k = t; k < std::min(stops.size(), t + kTexelsNumber); ++k)
+        word |= (stops[k] != 0 ? 1u : 0u) << (k - t);
+      o[t / kTexelsNumber] = static_cast<float>(word);
+    }
+  }
+}
+
 }  // namespace
 
 TracePack pack_trace(const bake::Bvh& bvh) {
@@ -53,6 +93,7 @@ TracePack pack_trace(const bake::Bvh& bvh) {
     for (int v = 0; v < 3; ++v)
       std::memcpy(&p.tris[size_t{i} * 12 + size_t{4} * v], &bvh.prim[size_t{i} * 9 + size_t{3} * v],
                   3 * sizeof(float));
+  pack_holes(bvh, p);
   return p;
 }
 

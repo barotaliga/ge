@@ -10,7 +10,8 @@
 //
 // ge:summary Tests for the light field: open, behind a wall, the edge, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
-// ge:keywords stop cancel carry_body learn_lamps share_round_bends determinism workers
+// ge:keywords kin lampshade cutout fence stop
+// ge:keywords cancel carry_body learn_lamps share_round_bends determinism workers
 // ge:skill render testing
 #include "relight/field.hpp"
 
@@ -195,6 +196,41 @@ TEST(the_edge_holds_the_share_of_the_lamp_seen) {
   CHECK(worst < 0.4);
 }
 
+// The wall a fence of bars 0.5 m wide and as far apart, 0.1 m from face to face: the floor behind
+// it is lit in stripes, bright and dark, and all of it by half as much as with no wall. Only its
+// picture is thin, so the fence throws bars and no board's shade.
+TEST(a_fence_throws_the_shadow_of_its_bars) {
+  b::Scene s = room();
+  for (size_t v = 0; v < s.positions.size(); v += 3) {
+    s.uvs.push_back(s.positions[v + 2]);
+    s.uvs.push_back(s.positions[v + 1]);
+  }
+  s.holes.push_back({2, 1, {1, 0}, 0.5f});
+  s.tri_holes.assign(s.triangles(), b::kNoHoles);
+  for (size_t t = 4; t < 8; t++) s.tri_holes[t] = 0;
+  s.lights[0].radius = 0.02;
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  double sum = 0, off = 0;
+  int n = 0, dark = 0, bright = 0;
+  for (int step = -40; step < 40; ++step) {
+    const double z = 0.05 * step;
+    const double x = 1.6, dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
+    const double d = std::sqrt(dx * dx + 9 + dz * dz);
+    const double whole = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
+    const double got = lamp_part(f, s, tree, x, z) / whole;
+    off += std::fabs(got - share_by_rays(s, tree, x, z));
+    dark += got < 0.05 ? 1 : 0;
+    bright += got > 0.95 ? 1 : 0;
+    sum += got;
+    n++;
+  }
+  CHECK(dark > n / 5);
+  CHECK(bright > n / 5);
+  CHECK(near(sum / n, 0.45, 0.1));
+  CHECK(off / n < 0.08);
+}
+
 TEST(the_same_field_whatever_the_workers) {
   const b::Scene s = room();
   rl::Spec one = lamps_alone(), four = lamps_alone();
@@ -374,6 +410,53 @@ TEST(lamps_learn_what_they_are_from_the_lightmap) {
     }
   }
   CHECK(off / n < 0.15);
+}
+
+// A lampshade the map names a lamp a face of, six in a ring 0.3 m wide, beside one other lamp: the
+// lightmap cannot tell them apart, so they are learnt as one, each with its said share of one
+// colour, and none is a glare. A lamp of another hue among them is not theirs.
+TEST(the_faces_of_a_lampshade_are_learnt_as_one_lamp) {
+  b::Scene truth = room();
+  const b::Light one = truth.lights[0];
+  truth.lights.clear();
+  for (int i = 0; i < 6; i++) {
+    b::Light l = one;
+    const double a = i * 1.0471975511965976;
+    l.pos[0] += 0.15 * ge::core::libm::cos(a);
+    l.pos[2] += 0.15 * ge::core::libm::sin(a);
+    for (double& c : l.colour) c /= 6;
+    truth.lights.push_back(l);
+  }
+  truth.lights.push_back(one);
+  truth.lights[6].pos[0] = 3;
+  const rl::Field was = rl::build_field(truth, lamps_alone());
+
+  b::Scene said = truth;
+  for (size_t l = 0; l < said.lights.size(); l++)
+    for (double& c : said.lights[l].colour) c = l == 2 ? 0.2 : 0.4;
+  const rl::Kin kin = rl::find_kin(said.lights);
+  CHECK(kin.count == 2);
+  CHECK(kin.of[0] == kin.of[5] && kin.of[0] != kin.of[6]);
+  rl::Spec spec = lamps_alone();
+  spec.learn = 0.03;
+  const rl::Field f =
+      rl::build_field(said, spec, [&](uint32_t tri, const double at[3], float rgb[3]) {
+        rl::field_light(was, truth, tri, at, nullptr, rgb);
+        return true;
+      });
+  double sum[3] = {0, 0, 0};
+  const b::Light first = rl::field_lamp(f, said.lights, 0);
+  for (size_t l = 0; l < 6; l++) {
+    const b::Light lamp = rl::field_lamp(f, said.lights, l);
+    for (size_t k = 0; k < 3; k++) {
+      sum[k] += lamp.colour[k];
+      CHECK(near(lamp.colour[k], first.colour[k] * (l == 2 ? 0.5 : 1), 0.01));
+    }
+  }
+  for (size_t k = 0; k < 3; k++) CHECK(near(sum[k], one.colour[k], 1.0));
+
+  said.lights[3].colour[2] = 4;
+  CHECK(rl::find_kin(said.lights).of[3] != kin.of[0]);
 }
 
 // A wall of narrow faces, each `turn` radians on from the one before, 0.3 m wide with a corner at
