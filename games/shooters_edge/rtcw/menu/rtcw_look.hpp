@@ -82,11 +82,15 @@ struct RtcwServersLook {
 RtcwServersLook rtcw_look_servers(ServersPage& page, const ge::gen3::MenuFonts& fonts,
                                   const OwnLookFrame& frame);
 
-// DEMOS laid out: what is drawn in order, the shown rows' and the buttons' boxes on the field.
+// DEMOS laid out over the whole window, not the field: what is drawn in order, the shown rows' (the
+// columns' while they are arranged) and the buttons' boxes, `scale` pixels to a unit from the
+// window's corner; and what did not fit.
 struct RtcwDemosLook {
+  float scale = 1;
   std::vector<ge::gen3::MenuPiece> pieces;
   std::vector<ge::ui::Rect> rows;
   std::vector<DemosButton> buttons;
+  std::vector<std::string> problems;
 };
 RtcwDemosLook rtcw_look_demos(DemosPage& page, const ge::gen3::MenuFonts& fonts,
                               const OwnLookFrame& frame);
