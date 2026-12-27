@@ -118,8 +118,11 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
       logo && usable(*logo))
     layers->logo = std::move(*logo);
   if (ge::classic::picture_upgrade(out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
-                                              &out.menu.console_glyphs) == 0)
-    out.menu.console_glyphs = *as_ui(std::move(sheet));
+                                              &out.menu.console_glyphs) == 0) {
+    out.menu.console_glyphs.width = sheet->width;
+    out.menu.console_glyphs.height = sheet->height;
+    out.menu.console_glyphs.rgba = std::move(sheet->rgba);
+  }
   out.menu.console_style = ge::gen3::console_style(ge::ui::hex(0x000000, 0.6f));  // a dark foot
   out.menu.console_glyph_width = ge::gen3::kConsoleGlyphWidth;
   ge::ui::Image still;
