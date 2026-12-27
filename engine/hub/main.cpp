@@ -479,6 +479,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   Archive archive;
   if (!o.archive.empty()) {
     archive.run_row = spec.run_row;  // a game that keeps runs as input logs reads them
+    archive.plays = spec.demo_game;
     if (!games.empty() && spec.demo_game)
       archive.shown = [shown_game, of = spec.demo_game](const DemoRow& r) {
         return shown_game(of(r));

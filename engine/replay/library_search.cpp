@@ -9,81 +9,37 @@
 
 #include <algorithm>
 #include <charconv>
-#include <chrono>
 #include <cstring>
 #include <ctime>
-#include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 
+#include "core/search_words.hpp"
 #include "replay/demo_name.hpp"
+#include "replay/library_dates.hpp"
 
 namespace ge::replay {
 
 namespace {
 
-constexpr int64_t kNever = std::numeric_limits<int64_t>::max();
 constexpr uint16_t bit(RecordingField f) { return static_cast<uint16_t>(1u << f); }
-constexpr uint16_t kAnywhere = static_cast<uint16_t>(bit(kFieldScores) - 1);
+constexpr uint16_t kAnywhere =
+    static_cast<uint16_t>((bit(kFieldScores) - 1) | bit(kFieldTags) | bit(kFieldNote));
+
+enum class Mark : uint8_t { none, favourite, unseen, started, watched, mine, won, lost, drew };
 
 // Found when any of its ways is.
 struct Term {
   bool leave_out = false;
   uint16_t fields = 0;
-  std::string text;          // in `fields`; empty: not looked for
-  std::string result;        // " 30-12 " among the scores; empty: not looked for
-  int64_t from = 0, to = 0;  // days, `to` past the last; equal: not looked for
+  std::vector<std::string> texts;  // each somewhere in `fields`; none: not looked for
+  std::string result;              // " 30-12 " among the scores; empty: not looked for
+  std::optional<AskedDate> date;
   std::optional<int32_t> above, below;
+  Mark mark = Mark::none;
 };
-
-struct Days {
-  int64_t from, to;
-};
-
-std::optional<Days> day_or_span(std::string_view s, int64_t today) {
-  if (s == "today") return Days{today, today + 1};
-  if (s == "yesterday") return Days{today - 1, today};
-  int part[3] = {0, 1, 1};
-  int n = 0;
-  const char* at = s.data();
-  const char* const end = s.data() + s.size();
-  while (n < 3) {
-    const auto [next, bad] = std::from_chars(at, end, part[n]);
-    if (bad != std::errc() || next == at || part[n] < 0) return std::nullopt;
-    n++;
-    at = next;
-    if (at == end) break;
-    if (n == 3 || *at++ != '-') return std::nullopt;
-  }
-  namespace ch = std::chrono;
-  const ch::year_month_day first{ch::year(part[0]), ch::month(static_cast<unsigned>(part[1])),
-                                 ch::day(static_cast<unsigned>(part[2]))};
-  if (at != end || part[0] < 1970 || part[0] > 9999 || !first.ok()) return std::nullopt;
-  const ch::sys_days begins = first;
-  const ch::sys_days ends = n == 1   ? ch::sys_days(first + ch::years(1))
-                            : n == 2 ? ch::sys_days(first + ch::months(1))
-                                     : begins + ch::days(1);
-  return Days{begins.time_since_epoch().count(), ends.time_since_epoch().count()};
-}
-
-std::optional<Days> date_range(std::string_view s, int64_t today) {
-  const size_t dots = s.find("..");
-  if (dots == std::string_view::npos) return day_or_span(s, today);
-  const std::string_view a = s.substr(0, dots), b = s.substr(dots + 2);
-  Days out{std::numeric_limits<int64_t>::min(), kNever};
-  if (!a.empty()) {
-    const auto d = day_or_span(a, today);
-    if (!d) return std::nullopt;
-    out.from = d->from;
-  }
-  if (!b.empty()) {
-    const auto d = day_or_span(b, today);
-    if (!d) return std::nullopt;
-    out.to = d->to;
-  }
-  return out;
-}
 
 std::optional<int32_t> whole(std::string_view s) {
   int32_t n = 0;
@@ -127,58 +83,75 @@ constexpr Place kPlaces[] = {{"name", bit(kFieldName)},
                              {"server", bit(kFieldServer)},
                              {"mode", bit(kFieldMode)},
                              {"date", bit(kFieldDate)},
-                             {"score", bit(kFieldScores)}};
+                             {"score", bit(kFieldScores)},
+                             {"tag", bit(kFieldTags)},
+                             {"note", bit(kFieldNote)}};
 
-std::vector<Term> read_words(std::string_view typed, int64_t today) {
-  const std::string words = plain_letters(typed);
+Mark mark_named(std::string_view s) {
+  if (s == "fav" || s == "favourite" || s == "favorite") return Mark::favourite;
+  if (s == "new") return Mark::unseen;
+  if (s == "started") return Mark::started;
+  if (s == "mine") return Mark::mine;
+  if (s == "won") return Mark::won;
+  if (s == "lost") return Mark::lost;
+  if (s == "drawn" || s == "drew") return Mark::drew;
+  return s == "watched" ? Mark::watched : Mark::none;
+}
+
+// The date `words[i]` begins (`text`, its place gone), with as many of the words after it as belong
+// to it (`14 may 2022`). Those are looked for as text too, each by itself. How many it took.
+size_t take_date(const std::vector<core::SearchWord>& words, size_t i, int64_t today, Term& t) {
+  std::string all = t.texts[0];
+  t.date = read_date(all, today);
+  size_t took = 0;
+  for (size_t k = 1; k <= 2 && i + k < words.size(); k++) {
+    const core::SearchWord& next = words[i + k];
+    if (next.leave_out || next.quoted || !next.place.empty()) break;
+    all += ' ' + next.text;
+    if (const auto date = read_date(all, today)) {
+      t.date = date;
+      took = k;
+    }
+  }
+  for (size_t k = 1; k <= took; k++) t.texts.push_back(words[i + k].text);
+  if (took > 0) t.result.clear();
+  return took;
+}
+
+// `named`: the player's names are known, so the bare word `mine` is his matches.
+std::vector<Term> read_words(std::string_view typed, int64_t today, bool named) {
   std::vector<Term> out;
-  for (size_t i = 0; i < words.size();) {
-    if (words[i] == ' ') {
-      i++;
+  std::vector<core::SearchWord> words = core::read_search_words(typed);
+  for (size_t i = 0; i < words.size(); i++) {
+    core::SearchWord& w = words[i];
+    Term t;
+    t.leave_out = w.leave_out;
+    if (named && !w.quoted && w.place.empty() && w.text == "mine") w.place = "is";
+    if (w.place == "is") {
+      t.mark = mark_named(w.text);
+      if (t.mark != Mark::none) out.push_back(std::move(t));  // else half typed
       continue;
     }
-    Term t;
-    if (words[i] == '-') {
-      t.leave_out = true;
-      i++;
-    }
-    std::string word;
-    size_t place_ends = std::string::npos;  // in `word`: its first colon outside quotes
-    bool quoted = false, any_quote = false;
-    for (; i < words.size() && (quoted || words[i] != ' '); i++) {
-      if (words[i] == '"') {
-        quoted = !quoted;
-        any_quote = true;
-        continue;
-      }
-      if (words[i] == ':' && !quoted && place_ends == std::string::npos) place_ends = word.size();
-      word += words[i];
-    }
     t.fields = kAnywhere;
-    t.text = word;
-    if (place_ends != std::string::npos) {
-      for (const Place& p : kPlaces) {
-        if (std::string_view(word).substr(0, place_ends) != p.word) continue;
-        t.fields = p.fields;
-        t.text = word.substr(place_ends + 1);
-      }
+    std::string text = std::move(w.whole);
+    for (const Place& p : kPlaces) {
+      if (w.place != p.word) continue;
+      t.fields = p.fields;
+      text = std::move(w.text);
+      break;
     }
-    if (t.text.empty()) continue;
+    if (text.empty()) continue;
     if (t.fields == bit(kFieldScores)) {
-      const std::string asked = std::exchange(t.text, "");
-      read_score(asked, t);
+      read_score(text, t);
       if (t.result.empty() && !t.above && !t.below) continue;  // `score:>` and no number yet
-    } else if (t.fields == bit(kFieldDate) || (t.fields == kAnywhere && !any_quote)) {
-      if (t.fields == kAnywhere) t.result = result_text(t.text);
-      const bool named = t.text == "today" || t.text == "yesterday";
-      if (t.fields == bit(kFieldDate) || named) {
-        if (const auto days = date_range(t.text, today)) {
-          t.from = days->from;
-          t.to = days->to;
-          if (!named || t.fields != kAnywhere) t.text.clear();
-        }
-      }
+      out.push_back(std::move(t));
+      continue;
     }
+    if (t.fields == kAnywhere && !w.quoted) t.result = result_text(text);
+    const bool a_date = t.fields == bit(kFieldDate);
+    t.texts.push_back(std::move(text));
+    if (a_date || (t.fields == kAnywhere && !w.quoted)) i += take_date(words, i, today, t);
+    if (a_date && t.date) t.texts.clear();
     out.push_back(std::move(t));
   }
   return out;
@@ -187,13 +160,22 @@ std::vector<Term> read_words(std::string_view typed, int64_t today) {
 // Which rows still stand, and where their words were found.
 struct Sieve {
   const RecordingRows& rows;
-  std::vector<uint16_t> found;  // this term's
+  std::span<const RecordingMark* const> marks;  // one a row, or none at all
+  std::span<const MatchResult> results;         // the same
+  std::vector<uint16_t> found;                  // this term's
   std::vector<uint16_t> fields;
   std::vector<uint8_t> stands;
   size_t standing;
 
-  explicit Sieve(const RecordingRows& r)
-      : rows(r), found(r.size()), fields(r.size(), 0), stands(r.size(), 1), standing(r.size()) {}
+  Sieve(const RecordingRows& r, std::span<const RecordingMark* const> m,
+        std::span<const MatchResult> how)
+      : rows(r),
+        marks(m),
+        results(how),
+        found(r.size()),
+        fields(r.size(), 0),
+        stands(r.size(), 1),
+        standing(r.size()) {}
 
   // Where `needle` is next, from `at` and before `end`; `end` when it is not. Looked for by its
   // rarest letter, `rare` letters in: most of the text is then passed by without a stop.
@@ -238,17 +220,76 @@ struct Sieve {
 
   uint32_t often(char c) const { return rows.often[static_cast<unsigned char>(c)]; }
 
+  void look_in_marks(std::string_view needle, uint16_t in) {
+    for (size_t row = 0; row < marks.size(); row++) {
+      const RecordingMark* m = marks[row];
+      if (m == nullptr) continue;
+      if ((in & bit(kFieldTags)) != 0 && m->plain_tags.find(needle) != std::string::npos)
+        found[row] |= bit(kFieldTags);
+      if ((in & bit(kFieldNote)) != 0 && m->plain_note.find(needle) != std::string::npos)
+        found[row] |= bit(kFieldNote);
+    }
+  }
+
+  void look_for_result(Mark asked) {
+    for (size_t row = 0; row < results.size(); row++) {
+      const MatchResult how = results[row];
+      const bool holds = (asked == Mark::mine && how != MatchResult::not_mine) ||
+                         (asked == Mark::won && how == MatchResult::won) ||
+                         (asked == Mark::lost && how == MatchResult::lost) ||
+                         (asked == Mark::drew && how == MatchResult::drew);
+      if (holds) found[row] |= bit(kFieldPlayers);
+    }
+  }
+
+  void look_for_mark(Mark asked) {
+    if (asked >= Mark::mine) return look_for_result(asked);
+    for (size_t row = 0; row < rows.size(); row++) {
+      const RecordingMark* m = marks.empty() ? nullptr : marks[row];
+      const bool seen = m != nullptr && m->seen_s != 0, done = m != nullptr && m->finished;
+      const bool holds = (asked == Mark::unseen && !seen) || (asked == Mark::watched && done) ||
+                         (asked == Mark::favourite && m != nullptr && m->favourite) ||
+                         (asked == Mark::started && !done && m != nullptr && m->watched_ms > 0);
+      if (holds) found[row] |= bit(kFieldMark);
+    }
+  }
+
+  void look_for_text(const std::string& text, uint16_t in) {
+    if ((in & (bit(kFieldCount) - 1)) != 0) look_for(text, in);
+    look_in_marks(text, in);
+  }
+
+  // Every one of several texts, each wherever it is.
+  void look_for_all(const Term& t) {
+    std::vector<uint16_t> all;
+    for (const std::string& text : t.texts) {
+      std::fill(found.begin(), found.end(), uint16_t{0});
+      look_for_text(text, t.fields);
+      if (all.empty()) {
+        all = found;
+        continue;
+      }
+      for (size_t i = 0; i < all.size(); i++)
+        all[i] = all[i] != 0 && found[i] != 0 ? all[i] | found[i] : 0;
+    }
+    found = std::move(all);
+  }
+
   void hold_to(const Term& t) {
     std::fill(found.begin(), found.end(), uint16_t{0});
-    if (!t.text.empty()) look_for(t.text, t.fields);
+    if (t.texts.size() > 1)
+      look_for_all(t);
+    else if (!t.texts.empty())
+      look_for_text(t.texts[0], t.fields);
+    if (t.mark != Mark::none) look_for_mark(t.mark);
     if (!t.result.empty()) look_for(t.result, bit(kFieldScores));
-    const bool days = t.from != t.to, figures = t.above || t.below;
+    const bool figures = t.above || t.below;
     standing = 0;
     for (size_t i = 0; i < rows.size(); i++) {
       if (stands[i] == 0) continue;
-      if (days || figures) {
+      if (t.date || figures) {
         const Recording& r = *rows.list[i];
-        if (days && r.day >= t.from && r.day < t.to) found[i] |= bit(kFieldDate);
+        if (t.date && t.date->holds(r.day)) found[i] |= bit(kFieldDate);
         if (r.most != kNoFigure &&
             ((t.above && r.most > *t.above) || (t.below && r.least < *t.below)))
           found[i] |= bit(kFieldScores);
@@ -263,19 +304,28 @@ struct Sieve {
 }  // namespace
 
 std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::string_view words,
-                                            int order, int64_t today) {
-  Sieve sieve(rows);
-  for (const Term& t : read_words(words, today)) sieve.hold_to(t);
+                                            int order, int64_t today, const RecordingMarks* marks,
+                                            const MyMatches* mine) {
+  std::span<const RecordingMark* const> marked;
+  if (marks != nullptr) marked = marks->over(rows);
+  const bool named = mine != nullptr && !mine->names().empty();
+  Sieve sieve(rows, marked, named ? mine->over(rows) : std::span<const MatchResult>());
+  for (const Term& t : read_words(words, today, named)) sieve.hold_to(t);
   const int by = std::clamp(order < 0 ? -order : order, 1, kRecordingOrders);
-  const std::vector<uint32_t>& all = rows.orders[static_cast<size_t>(by) - 1];
+  const bool by_marks = by > kRowOrders;
+  const std::vector<uint32_t>& all = rows.orders[static_cast<size_t>(by_marks ? kByDate : by) - 1];
   std::vector<RecordingHit> out;
-  const auto take = [&](uint32_t row) {
+  for (const uint32_t row : all)
     if (sieve.stands[row] != 0) out.push_back({row, sieve.fields[row]});
-  };
-  if (order < 0)
-    std::for_each(all.rbegin(), all.rend(), take);
-  else
-    std::for_each(all.begin(), all.end(), take);
+  if (by_marks && !marked.empty()) {
+    std::stable_sort(out.begin(), out.end(), [&](const RecordingHit& a, const RecordingHit& b) {
+      const RecordingMark *x = marked[a.row], *y = marked[b.row];
+      if (by == kByFavourite)
+        return !(x != nullptr && x->favourite) && y != nullptr && y->favourite;
+      return (x != nullptr ? x->seen_s : 0) < (y != nullptr ? y->seen_s : 0);
+    });
+  }
+  if (order < 0) std::reverse(out.begin(), out.end());
   return out;
 }
 

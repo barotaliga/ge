@@ -177,6 +177,17 @@ void run(ge::lab::Lab& lab) {
   lab.metric("words.all", words_ms, "ms", Det::measured);
   lab.metric("list.make", list_ms, "ms", Det::measured);
 
+  const double groups_ms = best_ms(3, [&] { (void)group_recordings(rows->list); });
+  lab.metric("groups.found", double(rows->groups.all.size()), "");
+  lab.metric("groups.make", groups_ms, "ms", Det::measured);
+  ge::replay::MyMatches mine;
+  mine.set_names(std::vector<std::string>{people[7]});
+  ge::replay::MyRecord record;
+  const double record_ms = best_ms(3, [&] { record = my_record(*rows, mine); });
+  lab.metric("mine.matches", record.total.matches, "");
+  lab.metric("mine.won", record.total.won, "");
+  lab.metric("mine.count", record_ms, "ms", Det::measured);
+
   constexpr std::pair<const char*, const char*> kAsked[] = {
       {"nothing", ""},
       {"one-letter", "e"},
@@ -187,13 +198,14 @@ void run(ge::lab::Lab& lab) {
       {"score", "score:>200"},
       {"result", "30-12"},
       {"no-such", "zzzzz"},
+      {"won", "is:won"},
       {"quoted", "\"the halls of\" team:red"}};
   ge::lab::LabTable table{"searches", {"asked", "words", "found", "ms"}, {}};
   double worst = 0;
   for (const auto& [name, words] : kAsked) {
     std::vector<RecordingHit> hits;
-    const double ms =
-        best_ms(5, [&, w = words] { hits = search_recordings(*rows, w, -kByDate, 20000); });
+    const double ms = best_ms(
+        5, [&, w = words] { hits = search_recordings(*rows, w, -kByDate, 20000, nullptr, &mine); });
     worst = std::max(worst, ms);
     lab.metric("found." + std::string(name), double(hits.size()), "");
     table.rows.push_back(

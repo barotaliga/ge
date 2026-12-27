@@ -254,7 +254,9 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
 bool archive_open(Archive& a, const std::string& dir, std::string& error) {
   RunReader run_row = std::move(a.run_row);
   std::function<bool(const DemoRow&)> shown = std::move(a.shown);
+  std::function<std::string(const DemoRow&)> plays = std::move(a.plays);
   a = Archive{};
+  a.plays = std::move(plays);
   a.dir = dir;
   a.run_row = std::move(run_row);
   a.shown = std::move(shown);
@@ -402,6 +404,8 @@ DemoQuery demo_query(std::string_view target) {
   q.team = query_param(target, "team");
   q.tag = query_param(target, "tag");
   q.server = query_param(target, "server");
+  q.plays = query_param(target, "plays");
+  q.scores = query_param(target, "scores") == "1";
   q.days = static_cast<int>(std::clamp<int64_t>(to_i64(query_param(target, "days"), 0), 0, 36500));
   q.page = static_cast<int>(std::clamp<int64_t>(to_i64(query_param(target, "page"), 1), 1, 100000));
   q.per = static_cast<int>(
@@ -415,6 +419,7 @@ DemoPage archive_search(const Archive& a, const DemoQuery& q, int64_t now_s) {
   std::vector<const DemoRow*> hits;
   for (const DemoRow& r : a.rows) {
     if (a.shown && !a.shown(r)) continue;
+    if (!q.plays.empty() && (!a.plays || a.plays(r) != q.plays)) continue;
     if (!q.mode.empty() && r.mode != q.mode) continue;
     if (!q.map.empty() && r.map != q.map) continue;
     if (!q.tag.empty() && std::find(r.tags.begin(), r.tags.end(), q.tag) == r.tags.end()) continue;

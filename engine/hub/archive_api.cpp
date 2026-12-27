@@ -52,7 +52,7 @@ std::string id_hex(uint64_t v) {
   return h;
 }
 
-std::string row_json(const DemoRow& r, bool scores) {
+std::string row_json(const DemoRow& r, const std::string& plays, bool scores) {
   std::vector<std::string> players, teams;
   players.reserve(r.players.size());
   teams.reserve(r.teams.size());
@@ -69,6 +69,7 @@ std::string row_json(const DemoRow& r, bool scores) {
   }
   return json_obj({{"sha256", json_str(r.sha)},
                    {"game", json_str(r.game)},
+                   {"plays", json_str(plays)},
                    {"game_version", json_num(r.game_version)},
                    {"map", json_str(r.map)},
                    {"mode", json_str(r.mode)},
@@ -91,7 +92,9 @@ std::string row_json(const DemoRow& r, bool scores) {
 
 }  // namespace
 
-std::string demo_json(const DemoRow& r) { return row_json(r, true); }
+std::string demo_json(const DemoRow& r, const std::string& plays) {
+  return row_json(r, plays, true);
+}
 
 bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, Answer& out) {
   std::string path = target_path(target);
@@ -104,13 +107,14 @@ bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, An
                   "start the hub with --archive=<directory> to keep and serve demos");
     return true;
   }
+  const auto plays = [a](const DemoRow& r) { return a->plays ? a->plays(r) : std::string(); };
   if (path == "/v1/demos") {
     const DemoQuery q = demo_query(target);
     const DemoPage page = archive_search(*a, q, now_s);
     std::vector<std::string> rows;
     rows.reserve(page.rows.size());
-    // Scores are left out of the list, so a reader is not told the result before watching.
-    for (const DemoRow* r : page.rows) rows.push_back(row_json(*r, false));
+    // Scores are left out unless asked for, so a reader is not told the result before watching.
+    for (const DemoRow* r : page.rows) rows.push_back(row_json(*r, plays(*r), q.scores));
     out = json_answer(200,
                       json_obj({{"total", json_num(page.total)},
                                 {"page", json_num(page.page)},
@@ -123,7 +127,7 @@ bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, An
   if (api) {
     const std::string sha = path.substr(std::string("/v1/demos/").size());
     const DemoRow* r = is_sha(sha) ? archive_find(*a, sha) : nullptr;
-    out = r ? json_answer(200, demo_json(*r), kYearS)
+    out = r ? json_answer(200, demo_json(*r, plays(*r)), kYearS)
             : missing("no demo " + sha + " in this archive",
                       "GET /v1/demos lists the demos; a demo is named by its SHA-256");
     return true;
@@ -147,7 +151,7 @@ bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, An
     return true;
   }
   if (ext == ".json") {
-    out = json_answer(200, demo_json(*r), kYearS);
+    out = json_answer(200, demo_json(*r, plays(*r)), kYearS);
     return true;
   }
   std::ifstream f(fs::path(a->dir) / row_path(*r), std::ios::binary);
