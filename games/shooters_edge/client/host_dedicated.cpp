@@ -390,6 +390,30 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
   con.set_command_related("hostline", "hostdedicated stopdedicated");
 }
 
+namespace {
+constexpr std::string_view kHeldWords[] = {"hostdedicated", "hostspmap"};
+}
+
+void hold_host_words(ge::console::Console& con, HeldHosts& held) {
+  for (const std::string_view word : kHeldWords)
+    con.add_command(word,
+                    std::string(word) +
+                        " <map> [<setting> <value>]...: Starts a match on this "
+                        "machine once the game is up.",
+                    [&held](ge::console::Console&, const ge::console::Args& a) {
+                      held.lines.push_back(a[0] + " " + std::string(a.rest(0)));
+                    });
+}
+
+bool run_held_hosts(ge::console::Console& con, HeldHosts& held) {
+  // Every hosting window has `stopdedicated` beside them.
+  if (!con.has_command("stopdedicated"))
+    for (const std::string_view word : kHeldWords) con.remove_command(word);
+  const std::vector<std::string> lines = std::exchange(held.lines, {});
+  for (const std::string& line : lines) con.execute(line);
+  return !lines.empty();
+}
+
 bool window_servers_run() { return !window_started().empty(); }
 
 int window_servers_told(const std::vector<std::pair<std::string, std::string>>& rules) {

@@ -306,6 +306,7 @@ struct MainEarly {
   // children join it once the window has (start_due_bots).
   std::string joined_bots_at;
   int joined_bots_due = 0;
+  HeldHosts held_hosts;   // the command line's own matches, until the window hosts
   DemoPlayback playback;  // a played demo's bar, controls and highlights (demo_playback.hpp)
   shooters_edge::livemap::Watch
       live_map;  // a match from above on TV and in demos (demo_map, livemap/watch.hpp)
@@ -677,7 +678,8 @@ struct SetListenOptions {
   const bool& opened;
   const std::string& prefs;
 };
-void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a);
+// Whether the command line's own match started (`+spmap`): the window joins it, with no title.
+bool set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a);
 
 // What wire_menu_to_game reads besides the window's state, by reference.
 struct WireMenuToGame {
