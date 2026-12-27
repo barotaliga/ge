@@ -29,6 +29,8 @@ struct RtcwMenuNow {
   };
   bool match = false;  // joined to a multiplayer server
   std::vector<Player> players;
+  // The maps a match is played on, told while the campaign's packs are mounted: they hold none.
+  std::vector<std::string> match_maps;
   int32_t votable = hud::kRtcwVoteAll;  // what its server lets be voted on (RtcwVotable)
 };
 RtcwMenuNow& rtcw_menu_now();

@@ -10,6 +10,8 @@
 //   640 x 480 screen at single player's default size (multiplayer's draws them at 48).
 // - HELD WEAPONS: none through the shared hand; the window draws no weapon and is silent about it.
 // - MENUS: the game's own pages over the shell's (menu/rtcw_menu.hpp), in its own look.
+// - MAPS: those of the packs mounted. A match has packs of its own, so while the campaign's are
+//   mounted the menu is told the maps of the others too: NEW GAME offers them.
 // - RECORDINGS: found where the game keeps them (`demos/<name>.dm_49` in single player, `.dm_60`
 //   in multiplayer), listed and played (rtcw_demo_play.hpp).
 // - MATERIALS: a map's scripts read with the game's surface words (a multiplayer map, `mp_*`,
@@ -37,6 +39,7 @@
 
 #include "audio/wav.hpp"
 #include "gen3/screen_parts.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
@@ -159,6 +162,27 @@ bool no_held_weapons(const GameAdapter&, const SearchPath&,
   return false;
 }
 
+// The maps in the multiplayer program's packs of the install `files` was opened from; none when it
+// is on no disk, or has none.
+std::vector<std::string> match_maps(const GameAdapter& self, const SearchPath& files) {
+  const std::filesystem::path folder(files.folder);
+  if (folder.empty()) return {};
+  const ge::classic::content::Profile& content = profiles::content_of(*self.game);
+  SearchPath match;
+  std::string why;  // a match cannot be started then, and START says so by being dimmed
+  if (!ge::classic::content::open_game_dir(folder.parent_path().string(),
+                                           folder.filename().string(), match, why, content, true))
+    return {};
+  std::vector<std::string> maps = ge::classic::content::map_names(match, content);
+  std::erase_if(maps, [](const std::string& map) { return !map.starts_with("mp_"); });
+  return maps;
+}
+
+std::vector<std::string> list_maps(const GameAdapter& self, const SearchPath& files) {
+  if (!files.multiplayer) menu::rtcw_menu_now().match_maps = match_maps(self, files);
+  return parts::list_maps(self, files);
+}
+
 const menu::MenuTable& game_menu(const GameAdapter&) { return menu::rtcw_menu(); }
 
 bool open_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
@@ -185,7 +209,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
                            .find_program = parts::find_program,
-                           .list_maps = parts::list_maps,
+                           .list_maps = list_maps,
                            .map_info = parts::map_info,
                            .map_textures = parts::map_textures,
                            .material_options = material_options,

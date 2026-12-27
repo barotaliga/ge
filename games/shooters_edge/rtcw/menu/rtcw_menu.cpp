@@ -90,6 +90,7 @@ constexpr Choice kLanguages[] = {
     {"ENGLISH", "0"}, {"FRENCH", "1"}, {"GERMAN", "2"}, {"ITALIAN", "3"}, {"SPANISH", "4"}};
 // Every game's common rulesets (shooters_edge/classic/rulesets.hpp's competition_rulesets).
 constexpr Choice kRulesets[] = {{"NONE", "default"}, {"COMPETITION", "competition"}};
+constexpr Choice kPickUp[] = {{"BY WALKING", "1"}, {"USE KEY", "0"}};
 constexpr Choice kWheelZoom[] = {{"OFF", "0"}, {"ON", "1"}, {"REVERSED", "2"}};
 
 constexpr Entry kRows[] = {
@@ -291,6 +292,38 @@ constexpr Entry kRows[] = {
      .closes = true},
     {.page = "vote", .id = "back", .text = "BACK", .kind = ItemKind::back},
 
+    // Who you are in a match, which dresses its players by side and class: no colours, no skin.
+    {.page = "setup",
+     .id = "name",
+     .text = "NAME",
+     .kind = ItemKind::text,
+     .hint = "The name the others see: type it here.",
+     .needs = "name",
+     .target = Target::client},
+    {.page = "setup",
+     .id = "cg_autoactivate",
+     .text = "PICK THINGS UP",
+     .kind = ItemKind::choice,
+     .hint = "By walking over them, or only with the use key.",
+     .needs = "cg_autoactivate",
+     .target = Target::client,
+     .choices = kPickUp},
+    {.page = "setup",
+     .id = "cg_autoReload",
+     .text = "RELOAD BY ITSELF",
+     .kind = ItemKind::toggle,
+     .hint = "An empty weapon reloads without the reload key, in a match.",
+     .needs = "cg_autoReload",
+     .target = Target::client},
+    {.page = "setup",
+     .id = "cg_teamChatsOnly",
+     .text = "TEAM CHAT ONLY",
+     .kind = ItemKind::toggle,
+     .hint = "Read and hear only what your own side says.",
+     .needs = "cg_teamChatsOnly",
+     .target = Target::client},
+    {.page = "setup", .id = "back", .text = "BACK", .kind = ItemKind::back},
+
     {.page = "leave",
      .id = "disconnect",
      .text = "EXIT TO MAIN MENU",
@@ -311,11 +344,12 @@ constexpr Entry kViewDoor{.page = "options",
                           .hint = "The hints, the crosshair, the status bar and the weapon keys.",
                           .opens = "view"};
 
-// A shared row with no place here: the root's own, the status bars (their size with them) and the
-// renderer the older games choose between.
+// A shared row with no place here: the root's own, the player's clothes, the status bars (their
+// size with them) and the renderer the older games choose between.
 bool left_out(const Entry& e) {
-  return e.page == "main" || e.page == "single" || e.page == "host" || e.id.starts_with("hud_") ||
-         e.id == "vid_ref" || (e.page == "options" && e.id == "viewsize");
+  return e.page == "main" || e.page == "single" || e.page == "host" || e.page == "setup" ||
+         e.id.starts_with("hud_") || e.id == "vid_ref" ||
+         (e.page == "options" && e.id == "viewsize");
 }
 
 // The strip's first two words are a match's or the campaign's.
@@ -467,6 +501,8 @@ const MenuTable& rtcw_menu() {
       if (!left_out(e)) {
         out.push_back(e);
         if (e.page == "multi" && e.id == "host") out.back().opens = kRtcwHostPage;
+        if (e.page == "multi" && e.id == "setup")
+          out.back().hint = "Your name and what your hands do.";
         if (e.page == "options" && e.id == "video") out.push_back(kViewDoor);
         // Its sounds are paired with all three older games' (rtcw/client/rtcw_heard_as.hpp).
         if (e.id == "cr_sounds") out.back().choices = remix_choices();
