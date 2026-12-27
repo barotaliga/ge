@@ -1,7 +1,7 @@
 // The columns of the DEMOS page's list (demos_page.hpp): their order and which are shown, kept in
 // `menu_demo_columns`, and the keys that arrange them.
 //
-// ge:summary DEMOS' columns: date, who, map, score, mode moved, hidden, shown and remembered
+// ge:summary DEMOS' columns: date, who, score, mode, map moved, hidden, shown and remembered
 // ge:keywords demos columns order rearrange hide show menu_demo_columns customize list-layout
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_demos_test.cpp
@@ -21,7 +21,7 @@ namespace {
 
 constexpr std::array<std::string_view, kDemosColumns> kNames = {"date", "who", "map", "score",
                                                                 "mode"};
-constexpr const char* kDefault = "date who map score mode";
+constexpr const char* kDefault = "date who score mode map";
 
 // The columns `words` names in its order, then the others, not shown.
 std::vector<DemosColumnRow> columns_of(const std::string& words) {
@@ -69,7 +69,7 @@ void DemosPage::add_columns_cvar(ge::console::Console& con) {
                     .help = "The columns of the DEMOS list, from the left; one left out is not "
                             "shown. C on DEMOS arranges them.",
                     .kind = ge::console::CvarKind::text,
-                    .values = "any of: date, who, map, score, mode"},
+                    .values = "any of: date, who, score, mode, map"},
                    &columns_setting_);
 }
 

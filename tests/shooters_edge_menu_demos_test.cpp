@@ -250,13 +250,13 @@ TEST(demos_columns_are_moved_hidden_and_remembered) {
   w.open();
   w.letter('c');
   CHECK(w.page().in_columns() && w.menu.in_demos());
-  w.key(&MenuInput::down, 3);  // the score
+  w.key(&MenuInput::down, 3);  // the mode
   w.key(&MenuInput::left, 2);
-  CHECK_MSG(kept() == "date score who map mode", kept());
+  CHECK_MSG(kept() == "date mode who score map", kept());
   w.key(&MenuInput::accept);  // hidden, and shown again where it was
-  CHECK_MSG(kept() == "date who map mode", kept());
+  CHECK_MSG(kept() == "date who score map", kept());
   w.key(&MenuInput::accept);
-  CHECK_MSG(kept() == "date score who map mode", kept());
+  CHECK_MSG(kept() == "date mode who score map", kept());
   w.key(&MenuInput::back);  // the columns alone go
   CHECK(!w.page().in_columns() && w.menu.in_demos());
   w.con.execute("menu_demo_columns \"map nonsense who\"");

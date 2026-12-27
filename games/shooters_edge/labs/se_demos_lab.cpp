@@ -176,7 +176,7 @@ struct Shots {
     w.menu.show(w.host, "demos");
     w.press(&ui::MenuInput::down, pick);
     snap(w, v, "list", "THE RECORDINGS",
-         "Every recording by its day, who played, map, score and mode, the newest first; the "
+         "Every recording by its day, who played, score, mode and map, the newest first; the "
          "selected "
          "one's scores and what it is.",
          "the search and SELECT FOLDER over the rows; the selected one's scores");

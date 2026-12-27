@@ -2301,8 +2301,8 @@ The recordings are read once, beside the menu and never while a level is played
 `.xz`, `.zst`, `.tar.gz`: `match.mvd.gz` is a recording, `maps.zip` is not), and what was read is
 kept in `recordings/` in the preferences folder for the next launch. A game lists only its own
 kinds. The page has the whole window, not the menu's 320 x 200 screen: no plaque, frame or logo, a
-row for every line of the window's height (date, who played with the winner first, map, score,
-mode), and the selected one's board beside the list (under it
+row for every line of the window's height (date, who played with the winner first, score, mode,
+map), and the selected one's board beside the list (under it
 where fewer than 74 letters go across). The page's words are `demos_words.cpp`; the layout every
 game with letters of one size shares is `demos_letters.hpp` (a look hands in its letters, its
 title, its mark and its corner buttons), used by `demos_classic.cpp` (any game with a glyph sheet)

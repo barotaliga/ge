@@ -1,7 +1,7 @@
 // DEMOS OVER THE WHOLE WINDOW in a game's own letters (demos_page.hpp): one layout for every look
 // whose letters stand in cells of one size. The title and the state on the first line, the search,
 // SELECT FOLDER and the place under it, then the recordings down the window's height in columns
-// (date, who played, map, score, mode) with the selected one's whole scoreboard beside them, or
+// (date, who played, score, mode, map) with the selected one's whole scoreboard beside them, or
 // under them where the window is narrow; what it is and the keys at the foot. The folders' list and
 // the board over the whole window are the same sheet. A look hands in its letters (`DemosLetters`)
 // and draws nothing else but its backdrop and its own buttons.
