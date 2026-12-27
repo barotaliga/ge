@@ -2309,8 +2309,9 @@ map), and the selected one's board beside the list (under it
 where fewer than 74 letters go across). The page's words are `demos_words.cpp`; the layout every
 game with letters of one size shares is `demos_letters.hpp` (a look hands in its letters, its
 title, its mark and its corner buttons), used by `demos_classic.cpp` (any game with a glyph sheet)
-and Quake III Arena's own look (`OwnLook::demos`, `q3/menu/q3_demos_look.cpp`); `demos_modern.cpp`
-is the modern look's. Pictures: the `se-demos` lab,
+and Quake III Arena's own look (`OwnLook::demos`, `q3/menu/q3_demos_look.cpp`); Wolfenstein's
+letters are as wide as each is, so its look lays the same page out itself
+(`rtcw/menu/rtcw_look_demos.cpp`); `demos_modern.cpp` is the modern look's. Pictures: the `se-demos` lab,
 with `--basedir= --dir=` for a real install and real recordings.
 
 **A classic game in its own look, picked from SELECT GAME (M18k2).** SELECT GAME is the main
