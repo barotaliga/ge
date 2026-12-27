@@ -645,6 +645,9 @@ of news and the keys.
 - **The game lends its letters** (`PageLetters`): how high they are, how wide a text is, and how
   words, the title, the picked row's mark and a box are drawn. The page measures through them, so
   letters of one width and of many both stand in columns. `style_letters` lends the engine's own.
+- **The player's language.** `PageLetters::told` turns a page's title and its columns' heads into the
+  game's own words where its install is translated ("MAP" to "KARTE"), in the lists, the scoreboards
+  and the panel that arranges the columns. What a player types in the search stays as it is.
 - **The foot** has the keys, each in an ink of its own (`LetterRole::key`) and what it does faded
   after it, "ENTER PLAY": the first word is the key. Over them stand the news, and "3-12 of 200"
   while some rows are out of view. A game with buttons in the foot's corners says how wide they are
