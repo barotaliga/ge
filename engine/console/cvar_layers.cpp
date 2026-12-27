@@ -78,6 +78,7 @@ Cvar& Cvars::meet(Cvar& c, const CvarSpec& spec, CvarTarget target) {
   c.earlier = std::move(earlier);
   c.below = c.value;
   c.revision = revision + 1;
+  traced(c, c.value, Source::code, SetResult::changed, "the game's own meaning of the name");
   return c;
 }
 
@@ -120,6 +121,8 @@ int Cvars::drop_layer(std::string_view layer) {
       }
       c->revision = revision + 1;
       write_fields(*c);
+      if (c->value != value)
+        traced(*c, c->value, Source::code, SetResult::changed, "another game was loaded");
       hit = true;
     }
     if (!hit && c->layer == key && !c->retired) {
@@ -189,6 +192,9 @@ void Cvars::settle_scopes(Cvar& c, std::string_view value, Source source) {
 }
 
 void Cvars::put_back(Cvar& c) {
+  const Kept<bool> untraced(untraced_);
+  untraced_ = true;
+  const std::string was = c.value;
   c.explicit_set = false;
   c.spelled.clear();
   if ((c.flags & kCreated) != 0 && meta(c.name) == nullptr) {
@@ -207,6 +213,9 @@ void Cvars::put_back(Cvar& c) {
     store(c, std::string(c.fallback));
     c.below = c.value;
   }
+  untraced_ = false;
+  if (c.value != was && !c.retired)
+    traced(c, c.value, Source::code, SetResult::changed, "another game was loaded");
 }
 
 void Cvars::begin_defaults() {
@@ -262,13 +271,17 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
   Cvar* c = find(name);
   if (c == nullptr) return SetResult::unknown;
   const std::string key = lower(scope);
+  const Kept<std::string> for_game(trace_scope_);  // THE TRACE
+  trace_scope_ = key;
   std::string word;
   if (key == scope_ && source == Source::local && !takes_word(*c, value, word)) {
     c->unlisted = std::string(value);
+    traced(*c, value, source, SetResult::unlisted);
     return SetResult::unlisted;
   }
   if (!chosen && key == scope_ && c->shipped && same_text(*c->shipped, value)) {  // LEFTOVERS
     unset_scoped(key, name);
+    traced(*c, value, source, SetResult::same);
     return SetResult::same;
   }
   if (c->scoped.empty()) c->common = c->value;
@@ -277,7 +290,10 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
   else
     c->scoped_chosen.erase(key);
   c->scoped[key] = std::string(value);
-  if (key != scope_) return SetResult::changed;  // kept for when that game loads
+  if (key != scope_) {  // kept for when that game loads
+    traced(*c, value, source, SetResult::changed);
+    return SetResult::changed;
+  }
   applying_ = true;
   const SetResult r = set(*c, value, source);
   applying_ = false;

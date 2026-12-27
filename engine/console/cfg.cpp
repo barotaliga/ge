@@ -30,7 +30,10 @@ std::string saved(std::string_view value) {
 
 void exec_if_there(Console& c, std::string_view name) {
   std::string text;
-  if (!c.read_file(name, text)) return;
+  if (!c.read_file(name, text)) {
+    c.note_missing(name);
+    return;
+  }
   c.exec_file(name);
   for (int f = 0; f < kMaxFrames && c.pending(); ++f) c.run();
 }

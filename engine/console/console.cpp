@@ -1,8 +1,8 @@
 // The console's machinery: the buffer and its run, dispatch, aliases, files, keys, output,
-// problems and completion. The built-in commands are registered from their own files.
+// and problems. The built-in commands are registered from their own files.
 //
-// ge:summary The console's definitions: the buffer, dispatch, files, keys, problems, completion
-// ge:keywords console run dispatch exec_file append_command_line key suggest edit-distance
+// ge:summary The console's definitions: the buffer, dispatch, files, keys, problems
+// ge:keywords console run dispatch exec_file append_command_line key
 // ge:skill console
 // ge:test tests/console_console_test.cpp
 #include "console/console.hpp"
@@ -40,6 +40,9 @@ Console::Console(bool is_server) : cvars_(is_server) {
   register_bind_commands(*this);
   register_undo_commands(*this);
   register_func_commands(*this);
+  register_trace_command(*this);
+  cvars_.set_trace(
+      [this](const Cvars::SetNote& n) { trace_.set(n, cvars_.scope(), current_, current_via_); });
 }
 
 Console::~Console() = default;
@@ -270,8 +273,9 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
            !known_name(lower(name));
   };
   std::string out, gone;
-  int dropped = 0;
+  int dropped = 0, number = 0;
   for (size_t at = 0; at < text.size();) {
+    ++number;
     size_t end = text.find('\n', at);
     if (end == std::string_view::npos) end = text.size();
     const std::string_view line = text.substr(at, end - at);
@@ -297,7 +301,10 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
       // Held, not lost: a setting the game registers after this file ran takes its saved value
       // then (Cvars::hold_saved); one it never registers is gone, and the next save drops it.
       const size_t value_at = seta || chosen ? 2 : 1;
-      if (!scoped && w.size() > value_at) cvars_.hold_saved(name, w[value_at], chosen);
+      if (!scoped && w.size() > value_at) {
+        cvars_.hold_saved(name, w[value_at], chosen);
+        trace_.held(name, w[value_at], {where.file, where.line + number - 1});
+      }
       gone.append(gone.empty() ? "" : ", ").append(lower(name));
       ++dropped;
       out += "\n";  // the line kept as an empty one, so later lines keep their numbers
@@ -764,11 +771,14 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
     current_ = outer;
     return false;
   }
+  trace_.read({.name = file, .path = file_path(file), .from = from});
   // The loaded game's own values beside it (name.<game>.cfg, cfg_save's pair) stand over it.
   if (const std::string own = game_file(file, cvars_.scope()); !own.empty()) {
     std::string mine;
-    if (read_file(own, mine))
+    if (read_file(own, mine)) {
+      trace_.read({.name = own, .path = file_path(own), .from = from});
       queue_front(mine, source, Origin{own, 1}, current_depth_ + 1, own, true);
+    }
   }
   queue_front(without_gone_settings(text, Origin{file, 1}), source, Origin{file, 1},
               current_depth_ + 1, file, true);
@@ -833,6 +843,7 @@ int Console::append_command_line(const std::vector<std::string>& args) {
     }
   }
   flush();
+  if (n > 0) trace_.read({.name = std::string(kCommandLine), .path = {}, .from = {}});
   return n;
 }
 
@@ -965,73 +976,6 @@ void Console::key(std::string_view name, bool down, BindMode mode, int64_t at_ns
     return;
   }
   append(cmd);
-}
-
-// ---- completion ----
-
-std::vector<std::string> Console::complete(std::string_view prefix) const {
-  const std::string p = lower(prefix);
-  std::vector<std::string> out;
-  auto take = [&](const std::string& n) {
-    if (n.compare(0, p.size(), p) == 0) out.push_back(n);
-  };
-  for (const auto& [n, c] : commands_) take(n);
-  for (const auto& [n, a] : aliases_) take(n);
-  for (const auto& [n, f] : funcs_) take(n);
-  for (const Cvar* c : cvars_.sorted()) take(c->name);
-  std::sort(out.begin(), out.end());
-  out.erase(std::unique(out.begin(), out.end()), out.end());
-  return out;
-}
-
-namespace {
-
-size_t edit_distance(std::string_view a, std::string_view b) {
-  std::vector<size_t> row(b.size() + 1);
-  for (size_t j = 0; j <= b.size(); ++j) row[j] = j;
-  for (size_t i = 1; i <= a.size(); ++i) {
-    size_t prev = row[0];
-    row[0] = i;
-    for (size_t j = 1; j <= b.size(); ++j) {
-      const size_t cur = row[j];
-      row[j] = std::min({row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] == b[j - 1] ? 0 : 1)});
-      prev = cur;
-    }
-  }
-  return row[b.size()];
-}
-
-}  // namespace
-
-void Console::set_arg_values(std::string_view word, ArgValues values) {
-  if (values)
-    arg_values_[lower(word)] = std::move(values);
-  else
-    arg_values_.erase(lower(word));
-}
-
-std::vector<std::string> Console::arg_values(std::string_view word) const {
-  auto it = arg_values_.find(lower(word));
-  if (it == arg_values_.end()) {  // a game's spelling of a command completes as the command does
-    const auto syn = command_synonyms_.find(lower(word));
-    if (syn != command_synonyms_.end()) it = arg_values_.find(syn->second.target);
-  }
-  return it != arg_values_.end() ? it->second() : std::vector<std::string>();
-}
-
-std::string Console::suggest(std::string_view name) const {
-  const std::string n = lower(name);
-  std::string best;
-  size_t best_d = 3;
-  for (const std::string& c : complete("")) {
-    if (c == n) continue;
-    const size_t d = edit_distance(n, c);
-    if (d < best_d) {
-      best_d = d;
-      best = c;
-    }
-  }
-  return best;
 }
 
 }  // namespace ge::console

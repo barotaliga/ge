@@ -312,6 +312,45 @@ A game reads, in order:
    before its own save (`run_exit_hook`): `alias f_exit "cfg_save empezar"`. Both run with
    no gate; only a team's events wait for a teammate.
 
+### Which config set it
+
+`cfg_trace` (`engine/console/trace.hpp`) answers from the console's first line on, in every program
+with an engine console: a game's window, a server's terminal and its remote console. Alone it lists
+every config in the order it ran, with how many settings it gave a value, where it lies and which
+line ran it, the command line among them, then the startup files that were looked for and not there:
+
+```
+Configs read, in this order (a later one wins):
+  1. default.cfg: 31 settings (/games/data/default.cfg)
+  2. config.cfg: 12 settings (/games/data/config.cfg)
+  3. autoexec.cfg: 2 settings (/games/data/autoexec.cfg)
+  4. video.cfg, run by autoexec.cfg line 4: 3 settings (/games/data/video.cfg)
+  5. the command line: 1 setting
+```
+
+With a setting's name (or any other name it has), every place that set it, oldest first, the one in
+force marked:
+
+```
+fov is "110", set by autoexec.cfg line 3.
+    default: "90"
+    1. default.cfg line 12: "100"
+    2. config.cfg line 40: "105"
+  > 3. autoexec.cfg line 3: "110"
+```
+
+- Every source is listed: a config's line, the command line, a typed line, a key or a menu, a
+  remote console, the server, the game itself. What set it when that was no plain set is named
+  (`by r_quality 3`, `by the alias duel`), and so is the name the line used.
+- A set that does not count says why: refused (`not taken: ...`), a common value under the loaded
+  game's own (§ Scopes), another game's own, one that waits for a restart. A lock (a ruleset) or a
+  macro setting over them all is said in the first line. A value moved by something no line did is
+  said to be the game's, never pinned on a config.
+- The last 32 sets of a setting and 256 configs are kept; a slider dragged is one set, counted.
+- A program whose own reader finds the files (`Console::set_files`) says where they lie with
+  `Console::set_file_paths`. A dedicated server prints its settings' sources before it starts with
+  `--explain` (docs/servers.md).
+
 **The default config and named ones.** What a program saves on its own (on quit, when a menu
 closes) goes to `config.cfg`, and a game's own part to `config.<game>.cfg`. A named config is
 written only when the player asks (`cfg_save empezar`) and read only when they ask (`cfg_load
@@ -478,6 +517,7 @@ start and again when another game is loaded.
 | `help <name>` | What a cvar, command or alias is: its value, default, range and help; a meta-cvar's levels, and the meta behind a value it set. |
 | `undo` | Puts back every setting the last line changed and prints each with the value it leaves and the one it had (`  r_scale 1 (was 0.5)`). One typed line is one step, whatever it ran: `r_quality 3` (dozens of settings), an alias, an exec'd file, several commands with `;`. Again goes a step further back; 64 steps are kept. Lines from the startup config, the command line, the server and the game are no steps. |
 | `redo` | Changes again the settings the last `undo` put back, printed the same way. A new change forgets what was undone. |
+| `cfg_trace [<name>]` | Which configs were read, in order, and with a setting's name every place that set it (§ Which config set it). |
 
 ### Aliases and files
 
