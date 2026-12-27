@@ -6,6 +6,7 @@
 // ge:keywords shells hologram glow-discs
 // ge:skill render shooter morph
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/client_module.hpp"
 
 #include "shooters_edge/client/burning.hpp"
@@ -71,10 +72,6 @@ bool bubble_kept(int entity, double share) {
   return double(uint32_t(entity) * 2654435761u % 1000u) < share * 1000;
 }
 
-constexpr float kAmbientShare = 0.75f;  // of the floor's light, from every side
-
-constexpr float kShadeShare = 0.6f;  // and from above and ahead
-
 // A material's light eased past kMaterialKnee (world_models.hpp), its colour kept.
 void ease_material_light(gr::MorphDraw& g) {
   float top = 0;
@@ -97,15 +94,6 @@ constexpr double kLampOffWallUnits = 16;
 // Quake II's blaster bolt in the modern look (InPlace::full_lit_once): its painted colour at
 // this many times the eye's white, bright enough to bloom, low enough that the tone keeps its hue.
 constexpr float kBoltLevel = 1.8f;
-
-// The 38 family's rule for a model's light: the floor's light in full from every side,
-// as much again toward a light fixed 45 degrees above the map's +x, and a face turned away from it
-// losing 0.3 of that; a floor looked for up to 8192 units down.
-constexpr float kQ2Back = 0.3f;
-
-constexpr double kQ2Dir[3] = {0.70710678118654752, 0.70710678118654752, 0};
-
-constexpr float kQ2Reach = 8192;
 
 constexpr float kHologramShellUnits = 0.5f;  // an item hologram's shell out from its faces
 
@@ -397,13 +385,14 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
 // r_quality 0 instead of going black where the floor's light is low, and no brighter than its
 // brightest face there. The shading's form is kept: both parts are raised alike.
 void lift_to_own_light(gr::MorphDraw& g, const float own[3]) {
-  constexpr float kWhole = kAmbientShare + kShadeShare;  // a face turned full to the light
+  constexpr ge::classic::ModelLight kPlain;
+  constexpr float kWhole = kPlain.ambient + kPlain.shade;  // a face turned full to the light
   for (int c = 0; c < 3; c++) {
     const float lit = g.ambient[c] + g.shade[c];  // its brightest face
     if (!(own[c] > lit)) continue;
     if (lit <= 0) {
-      g.ambient[c] = own[c] * kAmbientShare / kWhole;
-      g.shade[c] = own[c] * kShadeShare / kWhole;
+      g.ambient[c] = own[c] * kPlain.ambient / kWhole;
+      g.shade[c] = own[c] * kPlain.shade / kWhole;
       continue;
     }
     g.ambient[c] *= own[c] / lit;
@@ -421,7 +410,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   list_worn_pictures(m, placed);
   const bool bare_flames = in_place.flames;
   m.quiet_guns = in_place.guns;
-  const bool q2 = map.family == br::Family::v38;
+  const ge::classic::ModelLight& by = ge::classic::map_look(map).models;  // its map's rule
   m.morph_draws.clear();
   m.sprite_draws.clear();
   m.near.clear();
@@ -515,7 +504,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       s.glow = 1;  // a sprite lights itself
       s.outdoor = 0;
       s.smooth = smooth;
-      if (q2 && p.alpha < 1) {  // Quake II's see-through sprites (the BFG's ball) blend
+      if (by.sprites_fade && p.alpha < 1) {
         s.blend = gr::SpriteBlend::over;
         s.colour[3] = p.alpha;
       }
@@ -621,8 +610,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                      std::abs(lit.at.z - p.origin.z);
     if (fresh || dm > kRelightUnits) {
       const float above[3] = {p.origin.x, p.origin.y, p.origin.z + 8};
-      lit.floor_found =
-          models::light_under(m.probe, map, above, lit.rgb, q2 ? kQ2Reach : 512, &lit.floor);
+      lit.floor_found = models::light_under(m.probe, map, above, lit.rgb, by.reach, &lit.floor);
       if (!lit.floor_found) lit.rgb[0] = lit.rgb[1] = lit.rgb[2] = 1;
       lit.at = p.origin;
     }
@@ -667,8 +655,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       const double floor = p.infra_red ? raw : std::sqrt(raw * raw + minlight * minlight);
       const float l = float((floor + dyn[c]) * brightness * in_place.light);
       // The tint on its light, not its glow.
-      g.ambient[c] = (q2 ? 1 : kAmbientShare) * l * p.colormod[c];
-      g.shade[c] = in_place.flat ? 0.0f : (q2 ? 1 : kShadeShare) * l * p.colormod[c];
+      g.ambient[c] = by.ambient * l * p.colormod[c];
+      g.shade[c] = in_place.flat ? 0.0f : by.shade * l * p.colormod[c];
       if (fullbright > 0) {
         // r_fullbrightskins: lifted toward full light (a lightmap's 1, a wall as painted, at this
         // brightness, or its own light where that is more) with its shading gone; never darker.
@@ -682,11 +670,11 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     // From above and a little toward the eye, so a face turned to the player is never black;
     // turned toward the dynamic lights by their share of the light.
     const double len = std::sqrt(dist) + 1e-9;
-    // On a 38 map, from the fixed light above the map's +x.
+    // Or from the light its map's game fixed.
     double sd[3] = {-0.3 * (w[0] - view.eye[0]) / len, 0.9, -0.3 * (w[2] - view.eye[2]) / len};
-    if (q2)
-      for (int c = 0; c < 3; c++) sd[c] = kQ2Dir[c];
-    g.shade_back = q2 ? kQ2Back : 0;
+    if (by.fixed_way)
+      for (int c = 0; c < 3; c++) sd[c] = by.way[c];
+    g.shade_back = by.back;
     const double sd_len = std::sqrt(sd[0] * sd[0] + sd[1] * sd[1] + sd[2] * sd[2]);
     const double share = dyn_lum / (dyn_lum + floor_lum + 1e-9);
     for (int c = 0; c < 3; c++) sd[c] = (1 - share) * sd[c] / sd_len + share * toward[c];
@@ -709,10 +697,9 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       const double floor_light = (lit.rgb[0] + lit.rgb[1] + lit.rgb[2]) / 3;
       const LampsOnModel on = lamps_on_model(m.lamps, mid, floor_light, clear);
       if (on.share > 0) {
-        const float share_a = q2 ? 1 : kAmbientShare, share_s = q2 ? 1 : kShadeShare;
         float l[3];
-        for (int c = 0; c < 3; c++) l[c] = g.ambient[c] / share_a;
-        const ModelShade shade = shade_by_lamps(on, l, share_a, share_s, g.shade_dir);
+        for (int c = 0; c < 3; c++) l[c] = g.ambient[c] / by.ambient;
+        const ModelShade shade = shade_by_lamps(on, l, by.ambient, by.shade, g.shade_dir);
         for (int c = 0; c < 3; c++) {
           g.ambient[c] = shade.ambient[c];
           g.shade[c] = shade.shade[c];
@@ -741,7 +728,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       // where it is not under the model) and keeps a luxel's brightest channel, a tie between the
       // top two taking the third (its loader's test is strict); a luxel's byte is its level.
       double floor_level = (raw_rgb[0] + raw_rgb[1] + raw_rgb[2]) / 3 * 128;
-      if (q2) {
+      if (by.soft_by_tree) {
         float lux[3];
         const float origin[3] = {p.origin.x, p.origin.y, p.origin.z};
         br::light_point(map, origin, lux);
@@ -753,7 +740,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       }
       const double add = (dyn[0] + dyn[1] + dyn[2]) / 3 * 128;
       double amb = std::min(floor_level + add, 128.0);
-      double shade = q2 ? floor_level + add : floor_level;
+      double shade = by.soft_by_tree ? floor_level + add : floor_level;
       if (amb + shade > 192) shade = 192 - amb;
       amb = std::max(amb, 5.0);
       shade = std::max(shade, 0.0);
@@ -787,14 +774,16 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     // fullbright colours), so its skins' marks stay as lit as the rest of the skin. A figure or an
     // item of our own (its texels sized) was painted to glow, and does in every look.
     const bool ours = k.worn_texels_m > 0;
-    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 && !ours ? 0.0f : p.glow;
+    g.glow = !by.soft_glow && in_place.soft_light && !p.infra_red && fullbright == 0 && !ours
+                 ? 0.0f
+                 : p.glow;
     if (in_place.full_lit_once && p.bolt) {  // its painted colour, hot but not washed out
       g.glow = 0;
       for (int c = 0; c < 3; c++) g.ambient[c] = kBoltLevel * p.colormod[c], g.shade[c] = 0;
     }
     g.smooth = smooth;
     g.light_in_white = true;
-    PowerIn power_in{.q2 = q2,
+    PowerIn power_in{.q2 = by.powers_told,
                      .player = p.entity > 0 && p.entity <= sh::kMaxClients,
                      .effects = static_cast<uint32_t>(p.effects),
                      .model_flags = k.flags,
@@ -841,7 +830,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       inner.glow = 0;
       m.morph_draws.push_back(inner);
     }
-    if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
+    if (in_place.shadows > 0 && !p.shell_only)
+      add_shadow(m, p, k, lit, in_place.shadows, by.fixed_shadow, g);
     if (power.shell) add_shell(m, p, power, g, t);
     if (p.holo_shell > 0) add_hologram_shell(m, p, g);
     // The weapon in a copied-in figure's hand: the same place, light and frame, its own picture.

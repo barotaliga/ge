@@ -161,6 +161,18 @@ struct LiveEye {
   virtual int following() const = 0;  // the slot whose eye it writes (-1: none yet)
 };
 
+// WHERE A GAME'S FIGURE HAS ITS EYES, ITS NECK AND ITS SKULL (`v_body`, own_body.hpp), in map
+// units from the game's eye, measured on the figure's standing frame. Every build keeps the eye in
+// front of the chest at the deepest look down (75 degrees), so it never looks out from inside the
+// figure. As it stands: a man whose chest's front is 3 to 6 units ahead of his middle under the
+// eye, the chin 5 units under it, the shoulders 7, the skull's nod a little behind and under it.
+struct OwnBodyUnits {
+  double ahead = 4;
+  double neck_below = 7, neck_behind = 1;
+  double nod_below = 3, nod_behind = 4;
+  double hide = 6;
+};
+
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
   // The cases a gun's flash value throws (`monster`: a monster's flash), null for none.
@@ -369,6 +381,8 @@ struct ClientModule {
       false;  // its rules fire Quake II's weapons whole (their trails, hits, blasts)
   // Its settings pack laid under the player's own (client/home_preset.hpp). Null: none.
   const ConfigPreset* preset = nullptr;
+  // Its figure's build for your own body in your eyes.
+  OwnBodyUnits own_body{};
   // Its single-player campaigns in the window (campaign_host.hpp). Null: it plays none there.
   const CampaignRow* campaign = nullptr;
 };

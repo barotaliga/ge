@@ -23,6 +23,7 @@
 #include "brush/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 
 namespace ge::classic::look {
 
@@ -330,13 +331,12 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
 bool lights_coloured(const Picture& picture, ge::brush::Family family) {
   if (picture.colored_lights <= 0) return false;
   if (picture.colored_lights == 1) return true;
-  switch (family) {  // 2: as the game's own renderer first drew it
-    case ge::brush::Family::v29:
-    case ge::brush::Family::bsp2:
-      return picture.load_lit;  // grey, unless a .lit colours it
-    case ge::brush::Family::v38:
-      return !picture.software();  // the 3D-card renderer coloured, the software one grey
-    case ge::brush::Family::v46:
+  switch (map_look(family, 0).first_colours) {  // 2: as the game's own renderer first drew it
+    case FirstColours::lit_file:
+      return picture.load_lit;
+    case FirstColours::hardware:
+      return !picture.software();
+    case FirstColours::always:
       return true;
   }
   return true;

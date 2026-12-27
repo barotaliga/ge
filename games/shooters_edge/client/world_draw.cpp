@@ -6,6 +6,7 @@
 // ge:keywords world_sun
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/fallen_figures.hpp"
 #include "shooters_edge/client/xray.hpp"
 
@@ -88,10 +89,6 @@ namespace gr = ge::render;
 using namespace detail::world_draw;
 
 namespace {
-
-// How strongly a 46 map's teleporter field adds its glow to what the room shows through it
-// (bsp.wgsl's fs_over_modern).
-constexpr double kFieldGlowAlpha = 0.9;
 
 // The open sky's light on smoke, in whites, by day and by night (the eye stays on the lit rooms).
 constexpr float kDayWhites = 0.8f, kNightWhites = 0.05f;
@@ -381,10 +378,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
+  // What the map's own game says of it (classic/map_look.hpp).
+  const ge::classic::MapLook& row = ge::classic::map_look(f.scene.map);
   // Quake II's renderers drew the sky last, behind all the map's visibility let through. So does
   // the engine's sky with a far land in it: a chimney of the map's rises past the sky's faces
   // whole.
-  const bool sky_last = f.has_map && f.scene.map.family == ge::brush::Family::v38;
+  const bool sky_last = f.has_map && row.sky_last;
   const bool far_land = f.materials && f.sky_rows && !o.pack_sky && fx.distance_fog != nullptr &&
                         fx.distance_fog->scene.on;
   o.sky_behind = sky_last || far_land;
@@ -394,10 +393,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (!coloured) o.lightmap_saturation = 0;
   // The software look's light, as the map's game's renderer worked it out (a 46 map has no
   // software look: its classic picture is its materials').
-  if (f.has_map && f.scene.map.family != ge::brush::Family::v46) {
-    const ge::classic::content::Profile* light = f.scene.map.family == ge::brush::Family::v38
-                                                     ? ge::classic::content::find_profile("q2")
-                                                     : &ge::classic::content::q1_profile();
+  if (f.has_map && row.light_by_row) {
+    const ge::classic::content::Profile* light = ge::classic::content::find_profile(row.game);
     if (light != nullptr) {
       o.software_step = light->light_step;
       o.software_brightest = light->light_brightest;
@@ -438,9 +435,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   // See-through liquids: the map's, else the player's, solid where the server keeps them so.
   look::liquid_alphas(*f.picture, f.liquid_alpha, fx.see_through, o.liquid_alpha);
-  // A 46 map's teleporter fields are a see-through glow, as its own materials draw them: never
+  // Teleporter fields that are a see-through glow, as their own materials draw them: never
   // a wall to look through, so not the server's to keep solid.
-  if (f.scene.map.family == ge::brush::Family::v46) o.liquid_alpha[3] = kFieldGlowAlpha;
+  if (row.field_glow > 0) o.liquid_alpha[3] = row.field_glow;
   o.sky_light = sky.sky_light;
   o.sky_seen = sky.sky_seen;
   o.own_light = ba::own_light_gain(sky, view);
@@ -520,9 +517,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   if (f.has_map) f.behind_sky.see(f.scene.map, sky_last && o.mode == ba::Mode::v2);
   const bool in_fog = o.mode == ba::Mode::v2 && o.unlit <= 0;
-  // A version 47 map's air ends in the very colour the map gives it, dark on a dark night: no light
-  // is added to it.
-  const bool own_air = f.has_map && f.scene.map.version == 47 && games_air(f, fx);
+  // Air that ends in the very colour the map gives it takes no light.
+  const bool own_air = f.has_map && row.own_air && games_air(f, fx);
   light_air_fog(d, f, view,
                 !in_fog || own_air                              ? FogLight::none
                 : o.living                                      ? FogLight::living
@@ -649,8 +645,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::set_movers(f.bsp, f.movers);
     take_world_glass(d, f, o);
     if (f.glass) over_eye.left_out = f.glass->left_out;
-    // Quake II's world turns its textures twice a second.
-    ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
+    ba::set_texture_rate(f.bsp, row.texture_rate > 0 ? row.texture_rate : ba::kFrameRate);
     world_look_step(d, f,
                     ba::looks_for(o, f.scene) | (f.living.asked ? ba::kLooksLiving : uint32_t{0}));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);

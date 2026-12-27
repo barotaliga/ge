@@ -24,6 +24,10 @@ Each line there cost someone a round.
 
 ## What lives here
 
+- **A game's maps' look** (`map_look.hpp`, `ge::classic::MapLook`): one row a game for what the
+  shared drawing code needs to know of its maps (the living light, the lamps, the sky, the air, the
+  models' light), found by the MAP's family and version, so a guest map keeps its own light. A new
+  question about a game goes in its row, never in an `if` on a family or an id in `client/`.
 - `content/` (`ge::classic::content`): the search path, the load orders, the open calls, and
   the content row (`profile.hpp`: each game's base folder, packs, asset kinds and named files).
   Three rows: Quake, Quake II, Quake III Arena (zips in name order over loose files, no palette;

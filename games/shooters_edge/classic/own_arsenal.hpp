@@ -11,8 +11,8 @@
 //   pistol never runs dry, the machine gun and the minigun trade reach for noise, the plasma rifle
 //   fills a doorway, the railgun rewards one good shot, the room clearer spends a pack of cells on
 //   a room, a hand grenade goes round a corner, and the power saw is for who gets close.
-// - **Which of ours a game's weapons are** (`kOwnInQ2`, `kOwnInQ3`): by the game's own order of
-//   its weapons. Quake's eight are the first eight rows.
+// - **Which of ours a game's weapons are** (`kOwnInQ1` and on, a row a game in `kOwnHeld`): by the
+//   game's own order of its weapons. Quake's eight are the first eight rows.
 // - **Ammunition** (`kOwnAmmo`): a small box and a large one of twice as much, and the
 //   most carried.
 // - **Health** (`kOwnHealth`): points and how high they may take a player; a player over 100 loses
@@ -34,7 +34,9 @@
 // ge:test tests/classic_own_arsenal_test.cpp
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace ge::classic {
@@ -207,8 +209,11 @@ inline constexpr OwnArm kOwnArms[] = {
     {.name = "power_saw", .shot = OwnShot::edge, .refire_s = 0.1f, .damage = 12, .reach = 64},
 };
 
-// The one of ours in each weapon's place, in Quake II's own order (its blaster first, its hand
-// grenade last) and in Quake III Arena's (its gauntlet first).
+// The one of ours in each weapon's place, in Quake's own order (its axe first), in Quake II's (its
+// blaster first, its hand grenade last) and in Quake III Arena's (its gauntlet first).
+inline constexpr std::string_view kOwnInQ1[] = {
+    "axe",           "shotgun",          "double_shotgun",  "nailgun",
+    "heavy_nailgun", "grenade_launcher", "rocket_launcher", "lightning_gun"};
 inline constexpr std::string_view kOwnInQ2[] = {
     "pistol",  "shotgun",          "double_shotgun",  "machine_gun",
     "minigun", "grenade_launcher", "rocket_launcher", "plasma_rifle",
@@ -234,6 +239,33 @@ inline constexpr std::string_view kOwnInRtcw[] = {
     "hand_grenade",  "rocket_launcher", "minigun",     "flamethrower", "lightning_gun",
     "heavy_pistol",  "submachine_gun",  "night_rifle", "iron_grenade", "silent_gun",
     "planted_charge"};
+
+// WHEN OURS ARE HELD FOR A GAME'S (`cr_items se`): its places, its packs', and what its window must
+// hold for ours to take over. A game is a row; one with no row keeps its own weapons in hand.
+enum class OwnPackPlaces : uint8_t {
+  none,
+  together,  // all of them, once the set held has a pack's own gun
+  one_each,  // each where the set held has that weapon; the others stay the game's
+  asked,     // when the window says that the pack is played
+};
+struct OwnHeldRow {
+  std::string_view game;  // its rules' id
+  std::span<const std::string_view> places, packs;
+  OwnPackPlaces when = OwnPackPlaces::none;
+  bool drawer = false;  // the game's own drawer holds its weapons: ours take an empty set's place
+};
+inline constexpr size_t kOwnPackGuns = 3;  // Quake's packs' that are kinds of their own
+inline constexpr OwnHeldRow kOwnHeld[] = {
+    {"q1", kOwnInQ1, std::span(kOwnInQ1Packs).first(kOwnPackGuns), OwnPackPlaces::together},
+    {"q2", kOwnInQ2, kOwnInQ2Packs, OwnPackPlaces::one_each},
+    {"q3", kOwnInQ3, kOwnInQ3Packs, OwnPackPlaces::asked, true},
+    {"rtcw", kOwnInRtcw, {}, OwnPackPlaces::none, true},
+};
+inline constexpr const OwnHeldRow* own_held_row(std::string_view game) {
+  for (const OwnHeldRow& row : kOwnHeld)
+    if (row.game == game) return &row;
+  return nullptr;
+}
 
 struct OwnAmmoRow {
   OwnAmmoKind kind = OwnAmmoKind::none;

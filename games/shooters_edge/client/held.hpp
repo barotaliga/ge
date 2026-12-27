@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "render/view.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -153,7 +154,7 @@ view::HandFrame step_held(const Listen& l, const ViewState& v, HeldState& s,
 int pack_held_weapon(std::string_view model, size_t held, bool ours = false);
 
 // Quake's packs' guns that need a model of ours past the eight (own_held.hpp's set).
-inline constexpr size_t kOwnPackGuns = 3;
+using ge::classic::kOwnPackGuns;
 
 // Where ours for the `pack`th of Quake's packs' guns (kOwnInQ1Packs) stands in our set of `held`.
 int own_pack_place(size_t pack, size_t held);

@@ -23,6 +23,7 @@
 #include "progs/entity_text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/hosted_movers.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/classic/rtcw_map.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_folder.hpp"
@@ -702,19 +703,7 @@ bool find_other_map(std::span<const KnownGame> others, bool expansions, const st
   return false;
 }
 
-std::string_view game_of_map(const ge::brush::Map& map) {
-  switch (map.family) {
-    case ge::brush::Family::v29:
-    case ge::brush::Family::bsp2:
-      return "q1";
-    case ge::brush::Family::v38:
-      return "q2";
-    case ge::brush::Family::v46:
-      if (map.version == ge::classic::kRtcwMapVersion) return "rtcw";
-      return "q3";
-  }
-  return "";
-}
+std::string_view game_of_map(const ge::brush::Map& map) { return ge::classic::map_look(map).game; }
 
 std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::string& name,
                                             const RemixFiles* remix, std::string& error,

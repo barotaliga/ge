@@ -15,6 +15,7 @@
 
 #include "brush/app/bsp_flames.hpp"
 #include "brush/lights.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 
 namespace shooters_edge::client {
 
@@ -22,12 +23,8 @@ namespace br = ge::brush;
 
 namespace {
 
-// Whether most of a 46 map is built of a castle's textures: its sets are named for what they are.
-bool of_stone(const br::Map& map) {
-  constexpr std::string_view kStone[] = {"gothic", "stone", "castle", "church", "medieval"};
-  // A version 47 map's castles name their walls by the place; the snow round one is no wall.
-  constexpr std::string_view kStone47[] = {"crypt", "cathedr", "graveyard", "chat"};
-  constexpr std::string_view kGround47[] = {"snow", "terrain"};
+// Whether most of a map is built of a castle's textures, by its game's words for them.
+bool of_stone(const br::Map& map, const ge::classic::LampRow& row) {
   const auto any_of = [](std::span<const std::string_view> words, std::string_view name) {
     return std::ranges::any_of(words,
                                [name](std::string_view w) { return name.find(w) != name.npos; });
@@ -37,7 +34,7 @@ bool of_stone(const br::Map& map) {
     if (s.kind != br::SurfaceKind::planar || s.texture >= map.textures.size()) continue;
     const br::Texture& t = map.textures[s.texture];
     if (t.sky || t.liquid != br::Liquid::none) continue;
-    if (map.version == 47 && any_of(kGround47, t.name)) continue;
+    if (any_of(row.ground, t.name)) continue;
     double area = 0;
     for (uint32_t i = 0; i + 3 <= s.count; i += 3) {
       const float* a = map.vertices[map.indices[s.first + i]].pos;
@@ -49,7 +46,7 @@ bool of_stone(const br::Map& map) {
                          u[0] * v[1] - u[1] * v[0]);
     }
     all += area;
-    if (any_of(kStone, t.name) || (map.version == 47 && any_of(kStone47, t.name))) stone += area;
+    if (any_of(row.stone, t.name)) stone += area;
   }
   return stone > all / 2;
 }
@@ -57,8 +54,9 @@ bool of_stone(const br::Map& map) {
 }  // namespace
 
 bool suits_lamps(const br::Map& map) {
-  if (map.family == br::Family::v38) return true;  // every one a base
-  if (map.family == br::Family::v46) return !of_stone(map);
+  const ge::classic::LampRow& row = ge::classic::map_look(map).lamps;
+  if (row.suit == ge::classic::LampSuit::always) return true;
+  if (row.suit == ge::classic::LampSuit::walls) return !of_stone(map, row);
   if (map.entities.empty()) return false;
   const std::string_view type = map.entities[0].get("worldtype");
   if (!type.empty()) return type == "2";
@@ -69,10 +67,6 @@ bool suits_lamps(const br::Map& map) {
     tubes = tubes || name.starts_with("light_fluoro");
   }
   return tubes;
-}
-
-const char* lamp_set_for(int32_t version) {
-  return kLampSets[version == 38 ? 1 : version == 46 ? 2 : version == 47 ? 3 : 0];
 }
 
 LampMode lamp_mode(double r_lamps) {

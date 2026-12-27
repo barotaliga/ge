@@ -15,6 +15,7 @@
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_over.hpp"
 #include "brush/map.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 
@@ -58,8 +59,8 @@ float yaw_of(const br::Entity& e) {
   return std::strtof(e.get("angle").c_str(), nullptr);
 }
 
-// Quake III Arena's: a `trigger_teleport`'s brush and the entity its `target` names.
-std::vector<ba::TeleWay> q3_ways(const br::Map& map) {
+// The third family's: a `trigger_teleport`'s brush and the entity its `target` names.
+std::vector<ba::TeleWay> target_ways(const br::Map& map) {
   std::vector<ba::TeleWay> out;
   for (const br::Entity& e : map.entities) {
     if (e.get("classname") != "trigger_teleport") continue;
@@ -91,7 +92,7 @@ std::vector<ba::TeleWay> q3_ways(const br::Map& map) {
 }  // namespace
 
 std::vector<ba::TeleWay> tele_ways(const br::Map& map) {
-  if (map.family == br::Family::v46) return q3_ways(map);
+  if (ge::classic::map_look(map).teleports_by_target) return target_ways(map);
   std::vector<ba::TeleWay> out;
   for (const ge::shooter::Teleporter& t : ge::classic::level_teleporters(map)) {
     ba::TeleWay w;

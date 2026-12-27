@@ -90,12 +90,13 @@ Above quality 0 a map is lit by what is seen shining in it, not by the light pai
 1. **What in its maps shines**: its light entities read into `brush::Map`'s lights, and which of its
    textures or materials are lamps (`kits/brush/light_sources.hpp`: a lamp, the sky, a glowing pool,
    or a fill light that hangs in the air with nothing at it).
-2. **What suits its maps**: a line in `client/world_living.cpp:living_look` (how much of the painted
-   mood is kept, how bright, how dark, how much a fog gives back), by the map's family and version
-   and never by the game's name. Without one its rooms take the first family's numbers.
+2. **What suits its maps**: its row in `classic/map_look.cpp` (`MapLook`, found by the map's family
+   and version). `living` says how much of the painted mood is kept, how bright, how dark and how
+   much a fog gives back; the rest of the row says how its sky, its air, its fields, its textures'
+   rate and its models' light are drawn. The drawing code asks the row and never the game's name.
 3. **The lamps hung at its fill lights** (`r_lamps`, `client/hung_lamps.hpp`): a set of our own models
-   in the game's own style (`kLampSets`, `lamp_set_for`), and the textures that say whether caged
-   lamps or torches belong in a map (`suits_lamps`). A game with a torch model of its own hangs that
+   in the game's own style, and the textures' words that say whether caged lamps or torches belong in
+   a map (the row's `lamps`: `LampRow`, read by `suits_lamps`). A game with a torch model of its own hangs that
    one (`LampModels::torch`).
 4. Its figures and items take the light of the same lamps (`client/model_lamps.hpp`) with nothing
    more to do.

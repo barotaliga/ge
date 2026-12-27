@@ -423,7 +423,7 @@ comes from. `r_lamps` (the modern look's, under the living light) says what is d
   hang. A light with no such place goes out, and what it painted with it; one beside a real lamp or
   torch is that lamp's soft light. The rooms look different, and more as if someone lit them.
 
-The lamps are each game's own style (`content/models/lamps*/`, `lamp_set_for`): Quake's bases rusted
+The lamps are each game's own style (`content/models/lamps*/`, `classic/map_look.hpp`): Quake's bases rusted
 cages, its castles the game's own torch (`progs/flame.mdl`) with our fire on it; Quake II's a war
 factory's cast steel; Quake III Arena's thorned iron and bronze, with fire baskets; Return to Castle
 Wolfenstein's a 1940s plant's enamelled shade and oval bulkhead.
