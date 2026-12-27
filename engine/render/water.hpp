@@ -250,7 +250,7 @@ struct WaterQuality {
 };
 
 struct Water {
-  wgpu::BindGroupLayout layout;
+  wgpu::BindGroupLayout layout, under_layout;  // `Slot::group`'s and `Slot::under_group`'s
   uint32_t p_shore = 0, p_dapple = 0;
   // The surface from above: every body's, and a `quiet` one's.
   uint32_t p_draw[2] = {};
@@ -268,7 +268,9 @@ struct Water {
     std::vector<water::Ring> alive;
     wgpu::Texture shore;  // its shore mask (`shore_mask`, R8)
     wgpu::TextureView shore_view;
-    wgpu::BindGroup group;
+    // What the surface from above reads, and what it reads from under it: neither holds the other's
+    // own views, so each fits the 16 sampled textures a stage a browser allows.
+    wgpu::BindGroup group, under_group;
     int mirror_set = -1, up_set = -1;  // the views `group` binds (`water_view_set`)
     // THE SHORE'S BAND ON SCREEN (prepare_water): every pixel it may darken lies in a slab, the
     // body's box (grown by kShoreReach when it has a shore mask) from 5 cm under its level to 1.3
