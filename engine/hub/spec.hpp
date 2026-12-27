@@ -135,6 +135,12 @@ struct HubSpec {
   std::function<void(std::string_view name, std::span<const uint8_t> bytes,
                      std::vector<std::string>& more)>
       file_needs;
+  // ... for a game that must look in other files to name them (a map's material is a script's
+  // name, which says what pictures it draws): `files` is the content the pack is made from. Set,
+  // it is asked in place of `file_needs`.
+  std::function<void(std::string_view name, std::span<const uint8_t> bytes,
+                     const vfs::SearchPath& files, std::vector<std::string>& more)>
+      file_needs_in;
   // The content paths a match on `map` needs (docs/hub.md § Playing in a browser), read out of
   // `files` (the packs beside the viewer, the map among them) as `demo_files` names them; false
   // with the reason when the map does not play. Unset: the hub has no Play page.
