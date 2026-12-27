@@ -87,14 +87,19 @@ KeptRecording a_match(ge::core::Rng& rng, size_t i, const std::vector<std::strin
   return k;
 }
 
-void picture(ge::lab::Lab& lab, RecordingsPage& page, int w, int h, const std::string& id,
+struct Screen {
+  int w, h;
+};
+constexpr Screen kDesk{1280, 720}, kPhone{390, 844};
+
+void picture(ge::lab::Lab& lab, RecordingsPage& page, Screen screen, const std::string& id,
              const std::string& title, const std::string& look) {
   ge::ui::DrawList out;
-  out.begin(w, h);
+  out.begin(screen.w, screen.h);
   page.draw(out, {});
   for (const std::string& p : page.problems())
     lab.fail(id + ": " + p, "fix the page's look in engine/replay/recordings_page_look.cpp");
-  ge::ui::Image img = ge::ui::make_image(w, h, ge::ui::hex(0x26415c));
+  ge::ui::Image img = ge::ui::make_image(screen.w, screen.h, ge::ui::hex(0x26415c));
   ge::ui::render(out, img);
   // Measured: the dates are the player's own clock's.
   lab.shot({id, title, "The engine's DEMOS page over made-up matches.", look, {}},
@@ -122,19 +127,19 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
     in.typed = text;
     page.input(in);
   };
-  picture(lab, page, 1280, 720, "demos", "EVERY DEMO, THE PICKED ONE TOLD OF",
+  picture(lab, page, kDesk, "demos", "EVERY DEMO, THE PICKED ONE TOLD OF",
           "date, map and score in line; the panel's players by score; no word over another");
-  picture(lab, page, 390, 844, "demos-phone", "THE SAME ON A PHONE HELD UPRIGHT",
+  picture(lab, page, kPhone, "demos-phone", "THE SAME ON A PHONE HELD UPRIGHT",
           "nothing cut off but by dots, the keys on the screen");
   type("4on4 red");
-  picture(lab, page, 1280, 720, "demos-search", "A SEARCH", "the words typed, team games alone");
+  picture(lab, page, kDesk, "demos-search", "A SEARCH", "the words typed, team games alone");
   press(&RecordingsInput::down);
   type(" ");
-  picture(lab, page, 1280, 720, "demos-scores", "ONE MATCH'S SCORES",
+  picture(lab, page, kDesk, "demos-scores", "ONE MATCH'S SCORES",
           "the teams first, then the players, the better team's before the other's");
   press(&RecordingsInput::back);
   press(&RecordingsInput::folders);
-  picture(lab, page, 1280, 720, "demos-folders", "THE FOLDERS",
+  picture(lab, page, kDesk, "demos-folders", "THE FOLDERS",
           "the game's own, the player's, and a row that adds one");
 }
 
