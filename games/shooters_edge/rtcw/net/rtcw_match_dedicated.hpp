@@ -8,11 +8,12 @@
 //   script for them) becomes the objectives, or the checkpoints where the map has nothing else.
 // - **What comes next**: a match over goes on to what `nextmap` holds, else to the next map of
 //   `sv_maprotation`, else starts again where it is. A stopwatch's two halves are one match.
-// - **Settings**: the rules' own (rtcw_match_settings.hpp) and the bots' `bot_minplayers` and
-//   `g_spSkill`, by their names. A vote moves the same ones.
+// - **Settings**: the rules' own (rtcw_match_settings.hpp) and the bots' (gen3/bot_server.hpp, and
+//   `g_spSkill`), by their names. A vote moves the same ones.
 // - **Who is in**: `status`, `kick <name>`, `kick all`, `kick allbots`, `clientkick <number>`;
 //   `addbot` (rtcw_match_roster.hpp); `say <words>`.
 // - **The match itself**: `map_restart [seconds]`, `start_match`, `reset_match`, `swap_teams`.
+// - **Files**: `path`, `dir`, `fdir`, `whereis` over the server's own search path; `vminfo`.
 //
 // ge:summary Return to Castle Wolfenstein's multiplayer match behind the server core: maps, what
 // ge:summary comes next, settings, kicks and bots on its console

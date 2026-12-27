@@ -6,6 +6,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <limits>
+#include <span>
+#include <string>
+#include <vector>
 
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -32,17 +37,21 @@ struct Column {
 };
 constexpr std::array<Column, 4> kColumns{
     {{"Name", 0, 140}, {"Class", 140, 50}, {"Score", 190, 50}, {"Ping", 240, 40}}};
+constexpr size_t kClassColumn = 1;
 
-// The board as it is drawn now.
-struct Board {
-  const RtcwHudInput& in;
-  const RtcwMatchTold& told;
-  const RtcwMatchTexts& texts;
-  int32_t side;
+// The two sides' part of the board as it is drawn now.
+struct Sides {
+  std::span<const RtcwScoreRow> rows;
+  std::span<const RtcwMatchPlayerText> players;
+  std::array<int32_t, 2> side_scores;
+  int32_t client;  // the reader, -1 for one from afar
+  int32_t side;    // his
   float solid;
   RtcwHudOps& out;
+  float foot = kFoot;  // no row goes below it
+  bool scored = true, sided = true;
 
-  bool over() const { return in.player->move_type == gc::kRtcwMoveIntermission; }
+  bool afar() const { return client < 0; }
   RtcwTint white() const { return {1, 1, 1, solid}; }
   void write(float x, float y, std::string text) const {
     put_text(out, x, y, kRtcwSmall, std::move(text), white());
@@ -50,11 +59,19 @@ struct Board {
   void centred(float middle, float y, std::string text) const {
     put_centred(out, middle, y, kRtcwSmall, std::move(text), white());
   }
-  const RtcwMatchPlayerText& player(int32_t client) const {
+  const RtcwMatchPlayerText& player(int32_t n) const {
     static const RtcwMatchPlayerText kNone;
-    return client >= 0 && size_t(client) < texts.players.size() ? texts.players[size_t(client)]
-                                                                : kNone;
+    return n >= 0 && size_t(n) < players.size() ? players[size_t(n)] : kNone;
   }
+};
+
+// The whole board, for a player in the match.
+struct Board : Sides {
+  const RtcwHudInput& in;
+  const RtcwMatchTold& told;
+  const RtcwMatchTexts& texts;
+
+  bool over() const { return in.player->move_type == gc::kRtcwMoveIntermission; }
 };
 
 // `text` pushed right in `wide` letters.
@@ -140,13 +157,13 @@ std::string round_line(const RtcwMatchTexts& t) {
       (t.winner != t.defender ? "successfully beat the clock!" : "couldn't beat the clock!"));
 }
 
-void draw_player(const Board& b, float x, float y, const RtcwScoreRow& row) {
+void draw_player(const Sides& b, float x, float y, const RtcwScoreRow& row) {
   constexpr float kEdge = 2;
   constexpr size_t kNameMost = 17;
-  if (y + kRow >= kFoot) return;
+  if (y + kRow >= b.foot) return;
   const RtcwMatchPlayerText& who = b.player(row.client);
   const bool watches = who.side == kRtcwWatchers;
-  if (row.client == b.in.player->client) {
+  if (row.client == b.client) {
     const RtcwTint lit{0.4452F, 0.1172F, 0.0782F, b.solid * 0.3F};
     for (const Column& c : kColumns) {
       const bool runs_on = watches && c.at > 0 && c.at + c.w < kPanelWide;
@@ -176,36 +193,68 @@ void draw_player(const Board& b, float x, float y, const RtcwScoreRow& row) {
     return;
   }
   constexpr std::string_view kClasses[] = {"Soldr", "Medic", "Engr", "Lieut"};
-  if (who.side == b.side && row.play_as >= 0 && size_t(row.play_as) < std::size(kClasses))
-    b.write(x + kColumns[1].at, y, rtcw_say(kClasses[size_t(row.play_as)]));
+  if (!b.afar() && who.side == b.side && row.play_as >= 0 &&
+      size_t(row.play_as) < std::size(kClasses))
+    b.write(x + kColumns[kClassColumn].at, y, rtcw_say(kClasses[size_t(row.play_as)]));
   b.write(x + kColumns[2].at, y, pushed(std::to_string(row.score), 4));
   b.write(x + kColumns[3].at, y, pushed(std::to_string(row.ping), 4));
 }
 
-void draw_panel(const Board& b, int32_t side, float y, int rows) {
-  const auto which = size_t(side - 1);
+// The rows of one panel, top to bottom: its side's players, then the watchers that fall to it.
+struct PanelRows {
+  std::vector<const RtcwScoreRow*> players, watchers;
+};
+
+PanelRows panel_rows(const Sides& b, size_t which) {
+  PanelRows out;
+  // The watchers share the two panels, by their place among the rows.
+  for (size_t n = 0; n < b.rows.size(); ++n)
+    if (n % 2 == which && b.player(b.rows[n].client).side == kRtcwWatchers)
+      out.watchers.push_back(&b.rows[n]);
+  for (const RtcwScoreRow& row : b.rows) {
+    const int32_t side = b.player(row.client).side;
+    if (b.sided ? side == int32_t(which) + 1 : side != kRtcwWatchers) out.players.push_back(&row);
+  }
+  if (!b.sided) {  // the better half stands in the first panel
+    const auto half = std::ptrdiff_t((out.players.size() + 1) / 2);
+    if (which == 0)
+      out.players.erase(out.players.begin() + half, out.players.end());
+    else
+      out.players.erase(out.players.begin(), out.players.begin() + half);
+  }
+  return out;
+}
+
+constexpr float kHeads = kRow + 4;  // from the side's line to the columns' heads
+
+// How far below a panel's top its last row ends.
+float panel_height(const Sides& b, const PanelRows& rows) {
+  const size_t gap = rows.watchers.empty() ? 0 : 1;
+  return (b.sided ? kHeads : 0) +
+         kRow * float(1 + rows.players.size() + gap + rows.watchers.size());
+}
+
+void draw_panel(const Sides& b, size_t which, float y, float tall) {
   const float x = kPanelLeft[which];
-  put_picture(b.out, {x - 15, y - 4, kPanelWide + 30, kRow * float(rows) + 1},
-              "ui_mp/assets/mp_score_team");
-  const auto plays_here = [&](const RtcwScoreRow& r) { return b.player(r.client).side == side; };
-  const auto many = std::ranges::count_if(b.told.rows, plays_here);
-  b.write(x, y,
-          rtcw_say(side == kRtcwAxis ? "Axis" : "Allies") + " [" +
-              std::to_string(b.told.side_scores[which]) + "] (" + std::to_string(many) + " " +
-              rtcw_say("players") + ")");
-  y += kRow + 4;
-  for (const Column& c : kColumns) b.write(x + c.at, y, rtcw_say(c.head));
+  put_picture(b.out, {x - 15, y - 4, kPanelWide + 30, tall}, "ui_mp/assets/mp_score_team");
+  const PanelRows rows = panel_rows(b, which);
+  if (b.sided) {
+    std::string line = rtcw_say(which == 0 ? "Axis" : "Allies");
+    if (b.scored) line += " [" + std::to_string(b.side_scores[which]) + "]";
+    line += " (" + std::to_string(rows.players.size()) + " " + rtcw_say("players") + ")";
+    b.write(x, y, std::move(line));
+    y += kHeads;
+  }
+  for (size_t c = 0; c < kColumns.size(); ++c)
+    if (c != kClassColumn || !b.afar()) b.write(x + kColumns[c].at, y, rtcw_say(kColumns[c].head));
   y += kRow;
-  for (const RtcwScoreRow& row : b.told.rows) {
-    if (!plays_here(row)) continue;
-    draw_player(b, x, y, row);
+  for (const RtcwScoreRow* row : rows.players) {
+    draw_player(b, x, y, *row);
     y += kRow;
   }
   y += kRow;
-  // The watchers share the two panels, by their place among the rows.
-  for (size_t n = 0; n < b.told.rows.size(); ++n) {
-    if (n % 2 != which || b.player(b.told.rows[n].client).side != kRtcwWatchers) continue;
-    draw_player(b, x, y, b.told.rows[n]);
+  for (const RtcwScoreRow* row : rows.watchers) {
+    draw_player(b, x, y, *row);
     y += kRow;
   }
 }
@@ -220,7 +269,16 @@ float rtcw_match_board_solid(const RtcwHudInput& in) {
 
 void rtcw_match_board(const RtcwHudInput& in, float solid, RtcwHudOps& out) {
   const RtcwMatchTold& told = *in.match->told;
-  const Board b{in, told, *told.texts, in.player->persistant[kKeptSide], solid, out};
+  const Board b{{.rows = told.rows,
+                 .players = told.texts->players,
+                 .side_scores = told.side_scores,
+                 .client = in.player->client,
+                 .side = in.player->persistant[kKeptSide],
+                 .solid = solid,
+                 .out = out},
+                in,
+                told,
+                *told.texts};
   // A death while the board is up is told on it, until it is let go.
   if (!told.killed_by.empty() && told.killed_at >= in.match->board_since && in.match->board)
     put_centred(out, 320, 40, kRtcwBigShaded, "Killed by " + told.killed_by, b.white());
@@ -238,8 +296,24 @@ void rtcw_match_board(const RtcwHudInput& in, float solid, RtcwHudOps& out) {
       rows = kPanelRowsUnderLine;
     }
   }
-  draw_panel(b, kRtcwAxis, top, rows);
-  draw_panel(b, kRtcwAllies, top, rows);
+  for (const size_t which : {0, 1}) draw_panel(b, which, top, kRow * float(rows) + 1);
+}
+
+void rtcw_match_board_afar(const RtcwBoardAfar& a, RtcwHudOps& out) {
+  constexpr float kUnder = 18;  // the panel's picture below the last row: its frame
+  const Sides b{.rows = a.rows,
+                .players = a.players,
+                .side_scores = a.side_scores,
+                .client = -1,
+                .side = kRtcwWatchers,
+                .solid = 1,
+                .out = out,
+                .foot = std::numeric_limits<float>::max(),
+                .scored = a.scored,
+                .sided = a.sided};
+  const float tall =
+      std::max(panel_height(b, panel_rows(b, 0)), panel_height(b, panel_rows(b, 1))) + kUnder;
+  for (const size_t which : {0, 1}) draw_panel(b, which, 4, tall);
 }
 
 }  // namespace shooters_edge::hud

@@ -9,6 +9,9 @@ A game's 2D: the menus (front door, options, pause), the HUD, the cards and the 
 console's panel, all drawn by one immediate-mode 2D layer. `docs/architecture.md` § `engine/ui`
 is the design; this skill is how to work in it.
 
+**Read [`references/traps.md`](references/traps.md) first**, its section on your subject: a game's own menu look, letters cut from a pack, pictures, the HUD.
+Each line there cost someone a round.
+
 ## The layer (`engine/ui/`, `ge::ui`)
 
 - **Paints** (`paint.hpp`): straight sRGB colour, linear and radial gradients of up to eight

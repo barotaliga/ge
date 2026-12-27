@@ -33,13 +33,13 @@ the game's own letters, and the text a player reads. Settings and commands are t
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
-| Adapter | `q1/client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | a file of its own | a file of its own |
-| Layer | `add_first` in `client/cvar_layers.cpp` | `add_q2` | `add_<game>` | `add_<game>` |
-| Status bar | its pictures in fixed places | a layout program from the server (`q2/hud/q2_layout.hpp`, `q2/client/q2_bar.hpp`, `q2/server/q2_bar.hpp`), its scale, switches and lag graph (`q2/client/q2_view.hpp`) | its client half's HUD (bytecode or native) | its own bar |
-| Menu letters | carved letters cut from its strips (`q1/menu/q1_carved_letters.hpp`) | plate letters cut as ink (`q2/menu/q2_plate_letters.hpp`) | its own font pictures | its own font lumps |
-| Menu pages | `menu::classic_menu()` | its own pages (`q2/menu/q2_pages.cpp`: its setup pages, key rows, deathmatch flags by bit, the in-game page ESCAPE opens in a level), with `q2pro.menu` read over them (`menu/menu_script.hpp`, `menu_script`) | its own (multiplayer only) | its own |
+| Adapter | `q1/client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | `q3/client/q3_adapter.cpp` | a file of its own |
+| Layer | `add_first` in `client/cvar_layers.cpp` | `add_q2` | `q3/client/q3_cvars` | `add_<game>` |
+| Status bar | its pictures in fixed places | a layout program from the server (`q2/hud/q2_layout.hpp`, `q2/client/q2_bar.hpp`, `q2/server/q2_bar.hpp`), its scale, switches and lag graph (`q2/client/q2_view.hpp`) | its own screen (`q3/client/q3_game_screen`, `q3/hud/q3_hud`); a mod's in its bytecode (`q3_cgame_host`) | its own bar |
+| Menu letters | carved letters cut from its strips (`q1/menu/q1_carved_letters.hpp`) | plate letters cut as ink (`q2/menu/q2_plate_letters.hpp`) | its own letter pictures (`q3/menu/q3_look`) | its own font lumps |
+| Menu pages | `menu::classic_menu()` | its own pages (`q2/menu/q2_pages.cpp`: its setup pages, key rows, deathmatch flags by bit, the in-game page ESCAPE opens in a level), with `q2pro.menu` read over them (`menu/menu_script.hpp`, `menu_script`) | its own (`q3/menu/q3_pages`); a mod's in its bytecode (`q3_hosted_menus`) | its own |
 | Save slots' word | "--- UNUSED SLOT ---" (`kUnusedSlot`) | `kEmptySlot` (`menu::q2_menu()`) | its own | its own |
 | Field of view | the player's own `fov` | the server's, drawn between frames (`q2/client/q2_view.hpp`: `cl_adjustfov`, `uf`) | its own | its own |
 | Plaques | the pack's pause and loading pictures (`menu::draw_plaque`, `scr_showpause`) | its own | its own | its own |
@@ -48,7 +48,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Effect switches | `cl_gibfilter`, `r_muzzleflash`, `r_rocketlight` ... | `shooters_edge/classic/app/q2_fx_switches.hpp` (`cl_muzzleflashes`) | its own | its own |
 | Footsteps and loops heard | the sounds as sent | `cl_footsteps` 0 and `s_ambient` (`client/demo_sound.hpp`'s `switches_from`) | its own | its own |
 | Sound out of focus | always heard | `s_autofocus` (`platform/window_cvars.hpp`, every game) | the engine's | the engine's |
-| Music | `cd`, `bgmvolume` | `ogg_enable`, `ogg_volume` over the engine's music (`audio/music_console.hpp`) | its own | its own |
+| Music | `cd`, `bgmvolume` | `ogg_enable`, `ogg_volume` over the engine's music (`audio/music_console.hpp`) | the arena's track (`q3/client/q3_music`) | its own |
 | Hit markers | none | `cl_hit_markers`, `scr_hit_marker_time` on temporary entity 128 (`q2/client/q2_bar.cpp`'s `draw_q2_hit_marker`), sent by our server to a client that asks (`*ge_ext` bit 1024) | its own | its own |
 | Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`q2/net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
 | A download in words | the shell's box over the console, outside classic mode (`client/download_box.hpp`); a game tells what comes (`NetModule::remote_fetching`) | the same | its connecting screen | its own |
@@ -73,7 +73,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | IPv6 servers | `connect [addr]:port` from an IPv6 socket (`net/remote.cpp`) | `net_ipv6` 0 refuses one, `net_ip6` the socket's address | the same join | the same join |
 | Development graph | none | `scr_timegraph`, `scr_debuggraph`, `scr_debuggraph_height`, `scr_debuggraph_scale`, `scr_debuggraph_shift` along the bottom (`q2/client/q2_bar.cpp` over `hud/bottom_graph.hpp`) | its own | its own |
 | Command packets | `localid`: a server browser on this machine sends commands that carry it (`q1/net/qw_client.cpp`) | none | its own | its own |
-| Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `shooters_edge/classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`q2/menu/q2_pages.cpp`), no colours | its own | its own |
+| Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `shooters_edge/classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`q2/menu/q2_pages.cpp`), no colours | its own figure, turned (`q3/menu/q3_figure_turn`) | its own |
 | Screenshot names | by the time | `gl_screenshot_template` (`quakeXXX`) over `scr_template` (`capture/screenshot.hpp`) | by the time | the engine's |
 
 ## Adding a game
@@ -132,7 +132,6 @@ the game's own letters, and the text a player reads. Settings and commands are t
 - Quake II's menu: the player figure, model and skin rows, the address book (our menu has no text
   field), 16 load and 15 save slots with the autosave, and the rows whose settings are not
   registered yet (dimmed until they are).
-- The third game's client half (its HUD and prediction in bytecode).
 - `version` prints the game's version alone, not the build's time and date as the classic clients
   do: a build stamp would make every build differ and empty the compiler cache. The menu words
   (`menu_singleplayer`, `menu_load`, `menu_save`, `menu_multiplayer`, `menu_setup`, `menu_keys`,

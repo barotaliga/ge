@@ -16,7 +16,7 @@ names before that step's first edit. Read the lessons first: `make lessons ARGS=
 
 ## 1. The target, before anything
 
-Read these three, in this order. They are the spec. This skill only routes to them:
+Read these four, in this order. They are the spec. This skill only routes to them:
 
 1. `docs/porting-games.md` § The module structure and § One shape for every game. The folders,
    the module rules, and per area the pattern, its best example and where each game stands.
@@ -24,9 +24,12 @@ Read these three, in this order. They are the spec. This skill only routes to th
    naming its best example.
 3. `docs/porting/README.md` and the system page of the step you are on. What is shared and where,
    the hook points, what each game gave every game, and what was left behind.
+4. `docs/porting/hooks.md`: every member of every row a game fills, by step, and the shared tables
+   that gain a row. Copy its lists into the ledger on day one and mark each filled or left out with
+   the reason: a member left null is no error, only something a player never sees.
 
-When a game's column in § One shape says Missing or Needs, that game is in debt (rows M93,
-M106). Copy the area's Best example column, never the game the new one happens to resemble.
+When a game's column in § One shape says Missing or Needs, that game is in debt. Copy the area's
+Best example column, never the game the new one happens to resemble.
 
 **A game on a technology already ported** (Return to Castle Wolfenstein and Enemy Territory on
 Quake III Arena's) links that generation's kit, `kits/gen<N>` (`gen3` skill), and never the game it
@@ -67,14 +70,15 @@ link them and writes only to its own module.
 | 3. The readers | `brush`, `morph` | A damaged file is refused with what is wrong |
 | 4. The adapter | `classic` | The window, console, menus and labs ask through it alone |
 | 5. The move and physics, its own copy in `defs/` | `move`, `shooter`, `determinism` | A golden over recorded steps holds it |
-| 6. The picture: quality 0 pixel-matched, 1 to 10, `vid_ref` | `render`, `classic-compare`, `game-pictures` | Its comparison against the original's own frames passes at quality 0 (the original's reference checkout first: `classic-compare` § Quake III Arena's original, and the games after it) |
-| 7. Models and animation | `morph`, `assets` | The game's models lab |
+| 6. The picture: quality 0 pixel-matched, 1 to 10, `vid_ref`; its rooms lit by their lamps, lamps hung in its style | `render`, `classic-compare`, `game-pictures` | Its comparison against the original's own frames passes at quality 0 (the original's reference checkout first: `classic-compare` § Quake III Arena's original, and the games after it) |
+| 7. Models and animation; its dead limp once done acting; blows told to the view; its row of stage hooks | `morph`, `assets`, `camera`, `game-pictures` | The game's models lab, and `se-stage --game=<id>` pictures a burning, a firing and a breaking |
 | 8. Its settings, each `same` or `own` | `console` | No undeclared clash, and its cvars file is in its module |
 | 9. HUD and menus through `OwnLook`, over the engine's baseline pages | `ui`, `layering` § The baseline | Its `-hud` and `-menu` labs; no page the engine has (settings rows, config, controls, screenshots, recordings, server browser) written again |
+| 9b. Its place on the hub: its look, its own scoreboard's code on a server's record | `ui`, `net` | The hub's front page shows a match of it beside the others' (`docs/porting/online.md` step 5) |
 | 10. Classic enhance on every stage | `classicenhance` | No stage reports zero on the full packs |
 | 11–12. Rules in C++ in `server/`, and mods hosted | `progs`, `shooter`, `mod` | Bots play a match with a golden digest |
 | 13. Its own bots behind the game seam; its `sebot` module | `bots`, `shooterbots`, `gen3` | Its bots lab; `cr_bots <id>` seats its original's bots in another game; `sebot connect --game=<id>` plays it (`docs/sebot.md` § A game's module) |
-| 14. Recordings and network, black-box against the original | `net`, `replay` | Its interop lab: our client on its server, and its client on ours; on the third generation a table of the game's words over the shared script player (`games/shooters_edge/labs/gen3_interop.hpp`), one script on the original's server and on ours |
+| 14. Recordings and network, black-box against the original; its recordings on DEMOS with mode, teams and scores (`demo_board`) | `net`, `replay` | Its interop lab: our client on its server, and its client on ours; on the third generation a table of the game's words over the shared script player (`games/shooters_edge/labs/gen3_interop.hpp`), one script on the original's server and on ours |
 | 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `classicenhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
 | 16. The live map adapter | `replay` | The live map draws its items and players: the module has a `sample_recording` and `shooters_edge_live_map_games_test` passes with it |
 | 17. Action replays and autotrack: its events off the match's state, each moment's start, beats and two weights | `replay` | `docs/porting/demos.md` § Action replays and autotrack, every point; a launched kill and a hot streak found and replayed in a test |
@@ -83,6 +87,11 @@ Every step: its rows in the ledger turned `done` in the same PR (`port-from-ledg
 run before and after (`labs`), and `make precheck` before the push (`commit`). A step that reads
 another game (remix, a shared reader) also builds and tests each game alone (`-DSE_GAMES=<id>`,
 strict by default: `docs/porting-games.md` § The rules a module is held to, rule 4).
+
+**Not last steps.** Remix both ways, `r_quality` and `vid_ref`, the lamps, `v_jolt`, action replays,
+DEMOS' scores, the hub's look and board and the stage hooks each decide something about the FIRST
+map, figure, blow, recording or scoreboard. `docs/porting/README.md` § From the first day says which;
+the ledger plans them before the first line of code.
 
 ## 4. Lift, never copy
 
@@ -98,8 +107,7 @@ over-generalize). A game's own numbers and feel are never "improved" by a shared
 once: the game plays its own weapon, item, shot, bar and monster through the function a borrower
 calls. Never write a version for the game itself and another for the game that borrows it; a pairing's
 file holds only slots, ammunition and wire words. The first weapon and the first item land with a
-test that runs them at home and borrowed. The older games still hold second versions, listed there
-(row M145): copy none of them.
+test that runs them at home and borrowed. The games already in all play this way (M145).
 
 ## 5. How far a game is: two numbers
 

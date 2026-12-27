@@ -1467,6 +1467,7 @@ and the new game's file is a file of its own in its module beside that example's
 with its test and its lab. The game's source is read directly for code in the GPL directories of
 its own tier, and through the clean room for anything bound for the engine (§ Licensing and the
 clean room). The `port-game` skill walks these steps and routes each to the skill that owns it.
+[`docs/porting/hooks.md`](porting/hooks.md) names every hook the steps fill, one by one.
 
 0. **The ledger and the module.** The game's ledger, in four halves (client, client game and
    menus, rules, server), before its first line of code (`port-from-ledger` skill;
@@ -1497,11 +1498,14 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    golden over recorded steps.
 6. **The window plays a map**: the map drawn with its light at quality 0 pixel-matched to the
    original, the modern look at 1 to 10, `vid_ref` (`docs/porting/picture.md` § The quality
-   setting); its sky, liquids and fog. Labs as `se-q3-world` and the game's `se-original`
+   setting); its sky, liquids and fog; above quality 0 the light of its own lamps, and lamps hung
+   where it shows none (§ The rooms' light and their lamps there). Labs as `se-q3-world` and the game's `se-original`
    comparison.
 7. **Models and their animation** (`client/world_models.cpp`, `client/model_lerp.hpp`): items
-   turn, players and monsters pose, the held weapons fire. Labs as `se-q2-models` and
-   `se-q2-weapon-fx`.
+   turn, players and monsters pose, the held weapons fire; its dead fall limp once they are done
+   acting; blows and landings told to the view ([models](porting/models.md),
+   [features](porting/features.md) § Seeing). Its row of stage hooks, so `se-stage` pictures any of
+   it. Labs as `se-q2-models` and `se-q2-weapon-fx`.
 8. **Its settings** in its module (`q3/client/q3_cvars`, `q3_net_cvars`): every name that meets a
    lower layer declared `same` or `own` (`docs/porting-games.md` § One name, one meaning).
 9. **Its HUD, menus, pictures and sounds**: the status bar and scoreboard in `hud/`
@@ -1512,8 +1516,10 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    `menu_controls.hpp`), the screenshots and recordings pages (`engine/capture/gallery_page.hpp`,
    `engine/ui/recordings_page.hpp`), the server browser (`engine/browser/server_browser.hpp`), the
    scoreboard model and keys overlay (`engine/hud/scoreboard.hpp`, `keys_overlay.hpp`), the letter
-   kit (`engine/ui/letter_kit.hpp`); the `layering` skill's § The baseline. Labs as `se-q3-hud`
-   and `se-q3-menu`.
+   kit (`engine/ui/letter_kit.hpp`); the `layering` skill's § The baseline. And its place on the hub:
+   its look (`hub/looks.hpp`) and its own scoreboard's code run on a server's record
+   (`GameAdapter::hub_board`; [online](porting/online.md) step 5), so write the board over plain data
+   from the start. Labs as `se-q3-hud` and `se-q3-menu`.
 10. **Classic enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row,
    each stage's count checked against the packs (a stage that reports zero is a gap, not a pass:
    Quake II's textures were outside its maps, its models all shared one file name, its palette
@@ -1533,7 +1539,8 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    the protocol, conversion and TV in `net/` (`q3/net/q3_net_client`, `q3_net_server`,
    `q3_demo_convert`, `q3_tv*`): its demos played, converted (M18w) and sent to TV; our client
    joins its servers and its clients join ours, measured black-box against an unmodified client
-   (`se-q3-interop`).
+   (`se-q3-interop`). Its recordings on DEMOS with their mode, teams and final scores
+   (`demo_board`; [demos](porting/demos.md) step 8).
 15. **Remix** (§ Classic remix) is no step of its own: from step 5 on, the game plays its own weapons,
    items, effects, HUD and monsters through the calls a borrower uses (`docs/porting-games.md`
    § Remix, one path), each held by a test at home and borrowed. What is left here is the other

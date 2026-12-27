@@ -23,4 +23,9 @@ A game on it: `add_bot_server_settings` where its rules bind their settings, `kS
 `kServerCommandNames` on its `ServerGame`, and `gen3_file_line` and `vm_line` tried in its console
 line; Quake III Arena's `q3/net/q3_dedicated*.cpp` shows each. The server end's part needs nothing.
 
-Next: Return to Castle Wolfenstein's module takes these in place of its own. Then M77dw.
+**Return to Castle Wolfenstein's half (2026-12-27).** Its match server registers the bots' settings
+with the ones its bots have (`bot_enable`, `bot_minplayers`, `bot_thinktime`; they never chat, blast
+jump, throw a hook or read character files), takes the kit's spellings, and answers the file words
+and `vminfo`, as its campaign's server does (`tests/rtcw_match_dedicated_test.cpp`).
+
+Next: M77dw.

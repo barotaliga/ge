@@ -54,12 +54,12 @@ without it:
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
 | Light | grey lightmaps with styles | coloured lightmaps (texel times luxel over 128), lamps and sky faces emit | lightmaps and a light grid; shaders | sector light levels, no lightmaps: the converted map baked or lit live |
-| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`games/shooters_edge/q2/defs/q2_look.hpp`) | its shaders read into `Options` | the palette and colour map (`engine/vfs/palette.hpp`) |
-| Effects | `app/effects.hpp` (its fog at a warp, its trails) | its own: `q2_teleport_burst` and kin, rail, bolts, lasers | its own, by name | its own sprites' effects |
-| Status | done | done, every switch checked (M18v6e) | reader only | research (`docs/porting-sprite-games.md`) |
+| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`games/shooters_edge/q2/defs/q2_look.hpp`) | its material scripts, stage by stage (`kits/brush/material.hpp`); the drawer `client/world_materials.hpp` in both looks | the palette and colour map (`engine/vfs/palette.hpp`) |
+| Effects | `app/effects.hpp` (its fog at a warp, its trails) | its own: `q2_teleport_burst` and kin, rail, bolts, lasers | its own, by name (`q3/client/q3_world_fx`, `q3_effect_meshes`) | its own sprites' effects |
+| Status | done | done, every switch checked (M18v6e) | done (`docs/goals/M65.md`) | research (`docs/porting-sprite-games.md`) |
 
 ## Adding a game
 
@@ -81,6 +81,27 @@ without it:
    effect the engine draws in a pack's place goes in `replace.hpp`.
 5. A strength beside a switch is an `r_` cvar named after its switch and `_` (the reflections' strength
    beside `r_reflections`), with a menu slider.
+
+## The rooms' light and their lamps
+
+Above quality 0 a map is lit by what is seen shining in it, not by the light painted on its walls
+(`r_living`; `docs/classic-enhance.md` § The lamps). A new game gives:
+
+1. **What in its maps shines**: its light entities read into `brush::Map`'s lights, and which of its
+   textures or materials are lamps (`kits/brush/light_sources.hpp`: a lamp, the sky, a glowing pool,
+   or a fill light that hangs in the air with nothing at it).
+2. **What suits its maps**: a line in `client/world_living.cpp:living_look` (how much of the painted
+   mood is kept, how bright, how dark, how much a fog gives back), by the map's family and version
+   and never by the game's name. Without one its rooms take the first family's numbers.
+3. **The lamps hung at its fill lights** (`r_lamps`, `client/hung_lamps.hpp`): a set of our own models
+   in the game's own style (`kLampSets`, `lamp_set_for`), and the textures that say whether caged
+   lamps or torches belong in a map (`suits_lamps`). A game with a torch model of its own hangs that
+   one (`LampModels::torch`).
+4. Its figures and items take the light of the same lamps (`client/model_lamps.hpp`) with nothing
+   more to do.
+
+Prove it on a dark room, a room with a lamp in view and a yard, each beside quality 0
+(`game-pictures` skill), and with `r_lamps` at each of its values.
 
 ## The software look (`vid_ref soft`)
 
@@ -205,7 +226,7 @@ The exit and each map's score: `docs/goals/M71.md`.
 - Quake II's modern look keeps its lightmaps, so its shadows ride them (a lightmap overlay under `r_shadows_live`);
   which other switches draw in which game is the census of `docs/goals/M18v.md` § M18v6e, kept
   current there.
-- An item's return as an entity event in Quake II; the third game's shaders.
+- An item's return as an entity event in Quake II.
 
 ## Labs and tests
 
