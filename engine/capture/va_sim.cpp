@@ -529,8 +529,7 @@ VAStatus sim_end(VADisplay, VAContextID) {
   }
   BitWriter b;
   for (size_t i = 0; i < slice_bits; i++) b.flag((slice_head[i / 8] >> (7 - i % 8) & 1) != 0);
-  code_macroblocks(b, from, key, pic.pic_fields.bits.entropy_coding_mode_flag != 0,
-                   qp);
+  code_macroblocks(b, from, key, pic.pic_fields.bits.entropy_coding_mode_flag != 0, qp);
   std::vector<uint8_t>& out = coded->second.data;
   out = std::move(headers);
   start_code(out);
