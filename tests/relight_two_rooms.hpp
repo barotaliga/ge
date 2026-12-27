@@ -51,7 +51,7 @@ inline bake::Scene two_rooms(bool walled) {
     const float far = 4 * side, near = side < 0 ? d.low[0] : d.high[0];
     const std::vector<float> in = {near - far, 0, 0}, up = {0, 3, 0}, along = {0, 0, 4};
     // Turned into the room whichever way `in` runs.
-    const auto face = [&](std::vector<float> p, const std::vector<float>& a,
+    const auto face = [&](const std::vector<float>& p, const std::vector<float>& a,
                           const std::vector<float>& c) {
       side < 0 ? quad(p, a, c, 0) : quad(p, c, a, 0);
     };

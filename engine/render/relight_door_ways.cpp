@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 
 #include "core/parallel.hpp"
 #include "relight/field.hpp"
@@ -124,8 +123,8 @@ std::vector<uint32_t> number_doors(RelightDoorWays& w, std::span<const RelightDo
   for (const RelightDoor& d : doors) {
     size_t at = 0;
     while (at < w.doors.size() &&
-           (!w.doors[at].here || stays[at] != 0 || std::memcmp(w.doors[at].low, d.low, 12) != 0 ||
-            std::memcmp(w.doors[at].high, d.high, 12) != 0))
+           (!w.doors[at].here || stays[at] != 0 || !std::ranges::equal(w.doors[at].low, d.low) ||
+            !std::ranges::equal(w.doors[at].high, d.high)))
       at++;
     if (at < w.doors.size())
       stays[at] = 1;
