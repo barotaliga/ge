@@ -35,9 +35,11 @@
 #include "hub/main.hpp"
 #include "hub/relays.hpp"
 #include "net/packet.hpp"
+#include "shooters_edge/client/data_folders.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/play_content.hpp"
+#include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
@@ -156,6 +158,11 @@ ge::hub::HubSpec spec() {
     std::vector<std::string> out;
     const std::string data = ge::gamecli::prefs_dir("gameengine2", "shooters_edge");
     if (!data.empty()) out.push_back(data);
+    // The folders the player chose instead (fs_data, fs_data_game).
+    const shooters_edge::client::DataFolders f = shooters_edge::client::open_folders("", data, {});
+    if (f.root != f.library && !f.root.empty()) out.push_back(f.root);
+    for (const auto& [id, dir] : f.games)
+      if (!shooters_edge::client::inside(dir, f.root)) out.push_back(dir);
     return out;
   };
   s.demo_endings = {".dem", ".qwd", ".mvd", ".dm2", ".mvd2", ".dm_68", ".dm_67", ".dm_66"};

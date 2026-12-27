@@ -355,7 +355,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_classic)
 # `+set fs_basegame q2` the same core over Quake II's rules on its own protocol (q2/net/q2_game.hpp), so an
 # existing client of Quake II joins it. `--help` lists its flags.
 ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.cpp
-              LINK shooters_edge_classic)
+              LINK shooters_edge_classic ge_gamecli)  # gamecli: the player's own folder (prefs_dir)
 
 # The hub (hub/), named `sehub` on disk at the build's root: the engine's hub
 # (engine/hub, docs/hub.md) with the game's modes and words. `--help` lists its flags.
@@ -502,7 +502,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/tv_waiting_screen\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/map_still_draw\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_glass\\.cpp$")
-list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(window_stream|stream_picture|main_stream)\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(window_stream|stream_picture|main_stream|main_data)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(lent_hand|world_fx_lent|pickup_watch|q3_lent_scene|q3_lent_things)\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
@@ -665,7 +665,7 @@ endif()
 if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
-  add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_frame.cpp client/main_setup.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_videos.cpp client/main_discord.cpp client/main_join.cpp client/main_stream.cpp client/main_own.cpp client/crash_note.cpp
+  add_executable(shooters_edge client/main.cpp client/main_watch.cpp client/main_frame.cpp client/main_setup.cpp client/main_calls.cpp client/main_menu.cpp client/main_asks.cpp client/main_videos.cpp client/main_discord.cpp client/main_join.cpp client/main_stream.cpp client/main_data.cpp client/main_own.cpp client/crash_note.cpp
                  client/window_cvars.cpp
                  client/install_ask.cpp)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se

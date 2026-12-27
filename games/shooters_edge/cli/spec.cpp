@@ -79,15 +79,27 @@ using namespace detail::spec;
 namespace detail::spec {
 
 std::vector<std::string> setting_flags() {
-  std::vector<std::string> out = {std::string(cl::kBaseGame), std::string(cl::kArtifactsBasedir)};
+  std::vector<std::string> out = {std::string(cl::kBaseGame), std::string(cl::kArtifactsBasedir),
+                                  std::string(cl::kDataSetting), std::string(cl::kGameDataSetting)};
   for (const auto& [id, dir] : cl::BaseGame().dirs) out.push_back(cl::basedir_setting(id));
   return out;
 }
 
-std::string data_folder(const gc::Ctx& ctx) {
-  return cl::data_root(cl::placed_folder(ctx.self_dir),
-                       gc::prefs_dir("gameengine2", "shooters_edge"));
+cl::DataFolders data_folders(const gc::Ctx& ctx) {
+  cl::FolderWords said;
+  if (ctx.has(cl::kDataSetting)) said.data = ctx.flag(cl::kDataSetting);
+  if (ctx.has(cl::kGameDataSetting)) said.game = ctx.flag(cl::kGameDataSetting);
+  const std::string placed = cl::placed_folder(ctx.self_dir);
+  cl::DataFolders f = cl::open_folders(placed, gc::prefs_dir("gameengine2", "shooters_edge"), said);
+  if (said.game.empty()) return f;
+  std::vector<std::string> plus;  // the game it is the folder of
+  if (ctx.has(cl::kBaseGame)) plus = {"+set", std::string(cl::kBaseGame), ctx.flag(cl::kBaseGame)};
+  cl::place_game(f, said, cl::read_base_game(cl::series_settings_files(f.root, placed), plus).game,
+                 placed);
+  return f;
 }
+
+std::string data_folder(const gc::Ctx& ctx) { return data_folders(ctx).root; }
 
 std::vector<fs::path> series_files(const gc::Ctx& ctx) {
   return cl::series_settings_files(data_folder(ctx), cl::placed_folder(ctx.self_dir));
@@ -99,6 +111,7 @@ cl::BaseGame base_game(const gc::Ctx& ctx) {
     if (ctx.has(name)) plus.insert(plus.end(), {"+set", name, ctx.flag(name)});
   cl::BaseGame base = cl::read_base_game(series_files(ctx), plus);
   base.from = cl::placed_folder(ctx.self_dir);  // a relative install: from the programs' folder
+  cl::settle_installs(base, data_folders(ctx), plus);
   return base;
 }
 
@@ -118,8 +131,7 @@ cl::Args folders(const gc::Ctx& ctx) {
     // No install named (a game asked for by name, `path quake3`): its copy in the data folder,
     // where the window took it in (client/take_in.hpp), when there is one.
     std::string copy, why;
-    if (cl::check_game_folder((fs::path(data_folder(ctx)) / content->id).string(), &copy, &why,
-                              *content)) {
+    if (cl::check_game_folder(data_folders(ctx).of(content->id), &copy, &why, *content)) {
       a.basedir = copy;
       if (!a.game_set) a.game = cl::game_of(copy, *content);
     }
@@ -318,7 +330,12 @@ void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
   add("server-lists", own / "sb" / "cache", "the server browser's lists kept between starts");
   add("enhanced", ge::classic::default_cache_root(),
       "classic enhance's cache: the packs' pictures upscaled, shared by every game");
-  add("data", data_folder(ctx), "the data folder: every game's copy, settings and files");
+  const cl::DataFolders data = data_folders(ctx);
+  add("data", data.root,
+      "the data folder (fs_data): the settings, and every game's copy and files that has no "
+      "folder of its own");
+  if (content != nullptr)
+    add("gamedata", data.of(content->id), "the data folder of the game played (fs_data_game)");
   if (!prefs.empty()) {
     add("home", prefs, "the game's per-user folder, which holds the data folder");
     add("accounts", fs::path(prefs) / "accounts", "the accounts of servers hosted in the window");
@@ -466,7 +483,14 @@ int cmd_import(gc::Ctx& ctx) {
     return gc::refuse(ctx, 2, "import takes one folder, disc image or release archive",
                       "secli import <folder, .iso, .cue, .mdf, .zip or .7z>");
   const auto data = ctx.flags.find("data");
-  const std::string root = data != ctx.flags.end() ? data->second : data_folder(ctx);
+  const cl::DataFolders folders = data_folders(ctx);
+  const std::string root = data != ctx.flags.end() ? data->second : folders.root;
+  // Each game into the folder the window keeps it in, unless `--data` names one for them all.
+  ge::classic::content::ImportOptions opts;
+  if (data == ctx.flags.end()) cl::place_games(opts, folders);
+  const auto place = [&folders](const ge::classic::content::Profile& p) {
+    return folders.of(p.id);
+  };
   if (ctx.words.empty()) {  // the packs on this machine not yet taken in, as the window offers
     const auto from = ctx.flags.find("from");
     const std::vector<std::string> roots = from != ctx.flags.end()
@@ -474,7 +498,11 @@ int cmd_import(gc::Ctx& ctx) {
                                                : ge::classic::content::store_folders();
     std::vector<std::string> rows;
     std::string text;
-    for (const ge::classic::content::Offer& o : ge::classic::content::find_offers(roots, root)) {
+    for (const ge::classic::content::Offer& o : ge::classic::content::find_offers(
+             roots, root,
+             data == ctx.flags.end()
+                 ? std::function<std::string(const ge::classic::content::Profile&)>(place)
+                 : nullptr)) {
       rows.push_back(json_obj({{"game", json_str(o.game->id)},
                                {"folder", json_str(o.pack->folder)},
                                {"name", json_str(o.pack->name)},
@@ -487,7 +515,7 @@ int cmd_import(gc::Ctx& ctx) {
   }
   ge::classic::content::ImportReport r;
   std::string why;
-  if (!ge::classic::content::import_game(ctx.words[0], root, &r, &why))
+  if (!ge::classic::content::import_game(ctx.words[0], root, &r, &why, opts))
     return gc::refuse(ctx, 1, why, "secli import <your game's folder, disc image or archive>");
   std::vector<std::string> packs;
   packs.reserve(r.packs.size());
@@ -637,6 +665,9 @@ gc::Spec make() {
              {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
              {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
              {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
+             {"fs_data", "<dir>",
+              "the data folder: settings, and a folder for each game (default: the window's)"},
+             {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
              {"fs_artifacts_basedir", "0|1",
               "1: the player's saves and recordings in the install (default: the window's)"},
              {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
