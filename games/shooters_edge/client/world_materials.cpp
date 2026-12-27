@@ -665,7 +665,8 @@ void materials_lit_by(WorldMaterials& w, std::span<const LitThing> things,
                       std::span<const int32_t> figures) {
   w.over_figures.assign(w.over_things.meshes.size(), -1);
   for (size_t t = 0; t < things.size() && t < figures.size(); ++t)
-    std::fill_n(w.over_figures.begin() + things[t].first, things[t].count, figures[t]);
+    for (uint32_t m = things[t].first; m < things[t].first + things[t].count; ++m)
+      if (!w.over_things.meshes[m].keeps_light) w.over_figures[m] = figures[t];
 }
 
 void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vector<float>& triangles,

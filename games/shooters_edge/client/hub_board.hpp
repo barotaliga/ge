@@ -54,6 +54,9 @@ struct HubBoard {
   std::span<const HubBoardPicture> pictures;
   // The letters' sheet when they are not the look's own (a name in `pictures`); "" the look's.
   std::string_view letters = {};
+  // The pack's file of the letters, for a game whose menus are not written in a glyph sheet: what a
+  // board drawn in the menu uses (board_draw.hpp).
+  std::string_view sheet = {};
 };
 
 // Whether the record tells how long anyone has played: a classic server's answer may not.

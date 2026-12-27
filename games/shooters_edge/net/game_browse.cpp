@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q2_browse_test.cpp
 #include "shooters_edge/net/game_browse.hpp"
 
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
@@ -26,6 +27,23 @@ void browse_for(menu::ServersPage& page, std::string_view game_id, const std::st
   game.lan_first = m->asks.lan_first;
   game.lan_last = m->asks.lan_last;
   game.master_port = m->asks.master_port;
+  // A game's servers met, its hub's list and its favourites are its module's, whoever plays them.
+  game.id = game.hub_game = m->id;
+  game.words.plain = [](std::string_view text) { return ge::classic::plain_text(text); };
+  // The ruleset a player must keep to and does not yet, said before a join is refused for it.
+  game.needs = [&page](const ge::net::ServerInfo& info) {
+    std::vector<std::string> out;
+    for (const auto& [key, value] : info.keys)
+      if (key == "ruleset" && !value.empty() && value != "any" && value != "default" &&
+          value != page.setting("ruleset"))
+        out.push_back("ruleset " + value);
+    return out;
+  };
+  // Joined as a spectator by the fastest route found (the browser's own command).
+  game.watch = [ok = m->asks.watchable](const ge::net::ServerInfo& info,
+                                        const ge::net::Address& address) {
+    return ok != nullptr && ok(info) ? "observebr " + ge::net::to_string(address) : std::string();
+  };
 }
 
 }  // namespace shooters_edge::net

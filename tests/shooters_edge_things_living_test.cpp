@@ -117,6 +117,28 @@ TEST(what_asks_for_no_light_is_no_figure) {
   CHECK(near(out[0].lo[0], 510 * br::kUnitM));
 }
 
+// A thing the game lights by itself is nobody's figure; one that throws a shadow still stands in
+// the lamps for that.
+TEST(what_keeps_its_games_light_stands_only_for_its_shadow) {
+  Stage s;
+  s.add(s.lit, 0, 0);  // 0: a soldier in a night sight
+  s.meshes.back().keeps_light = true;
+  s.add(s.lit, 500, 0);  // 1: an item that shines
+  s.meshes.back().keeps_light = true;
+  s.add(s.lit, 520, 0);  // 2: one beside it that does not
+  s.meshes.back().least_light = 3;
+  const std::vector<cl::ThingsCaster> casters{{.first = 0, .count = 1, .entity = 2}};
+  cl::ThingsDrawn drawn;
+  drawn.meshes = s.meshes;
+  drawn.casters = casters;
+  std::vector<cl::LitThing> out;
+  cl::lit_things(drawn, s.scene, out);
+  CHECK(out.size() == 2u);
+  if (out.size() != 2) return;
+  CHECK(out[0].casts && out[0].first == 0);
+  CHECK(out[1].first == 2 && out[1].count == 1 && near(out[1].least_light, 3));
+}
+
 // The game's own light at a thing's middle: brighter toward the grid's bright end, and what a value
 // shows once the display has raised it, as light.
 TEST(a_thing_knows_the_light_its_game_gives_it) {
@@ -129,8 +151,18 @@ TEST(a_thing_knows_the_light_its_game_gives_it) {
   lit.lo[0] = 0, lit.hi[0] = float(128 * br::kUnitM);  // its middle at the far point
   cl::own_light(grid, look, dim);
   cl::own_light(grid, look, lit);
-  // All round 20 stored, doubled, 0.6 of it, and 16; half the one-sided 80; twice that is shown.
-  CHECK(near(dim.own[0], std::pow((24 + 16 + 40) * 2 / 255.0, 2.2)));
-  CHECK(near(dim.own[2], std::pow((24 + 16) * 2 / 255.0, 2.2)));
-  CHECK(lit.own[0] > 2 * dim.own[0] && lit.own[0] <= 1);
+  // All round 20 stored, doubled, 0.6 of it, and 16; the side turned to the light (up: the engine's
+  // +y) the one-sided 80 more; twice that is shown. No side is turned from it further than away.
+  const auto shows = [](double stored) { return std::pow(stored * 2 / 255.0, 2.2); };
+  constexpr size_t kUp = 2, kDown = 3;
+  CHECK(near(dim.own[kUp][0], shows(40 + 80)));
+  CHECK(near(dim.own[kDown][0], shows(40)));
+  CHECK(near(dim.own[kUp][2], shows(40)));
+  CHECK(lit.own[kUp][0] > 2 * dim.own[kUp][0] && lit.own[kUp][0] <= 2);
+  // A game that adds twice the small even light to it is given no less, on every side.
+  cl::LitThing shines;
+  shines.least_light = 2;
+  cl::own_light(grid, look, shines);
+  CHECK(near(shines.own[kDown][0], shows(56)));
+  CHECK(shines.own[kUp][0] > dim.own[kUp][0]);
 }
