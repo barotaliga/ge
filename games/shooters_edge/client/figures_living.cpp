@@ -64,6 +64,10 @@ constexpr uint32_t kLongAgo = 1u << 16;  // turns: any part of a BodyMemory this
 // lights.
 constexpr double kDusk = 0.06, kRoundShare = 0.5;
 
+// The most a figure's own lamps are raised by to reach its least light; past it the light would be
+// that of a lamp that hardly reaches it.
+constexpr double kMostLift = 4;
+
 // What a frame's vertices take up round the model's own origin.
 struct Extent {
   std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
@@ -219,7 +223,7 @@ void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double t
 }
 
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
-                      const double* lit_at, float round_m) {
+                      const double* lit_at, float round_m, bool casts, bool shaded) {
   if (f.world == nullptr) return -1;
   FiguresLiving::Kept& k = f.kept[entity];
   if (k.frame == f.frame) return k.figure;
@@ -238,7 +242,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
     at[c] = lit_at != nullptr ? lit_at[c] : g.centre[c];
     size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
   }
-  g.radius = std::max(round_m > 0 ? round_m : 0.5f * std::sqrt(size2), 0.05f);
+  g.radius = casts ? std::max(round_m > 0 ? round_m : 0.5f * std::sqrt(size2), 0.05f) : 0;
   const double half = lit_at != nullptr ? kPieceHalfM : std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::brush::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
@@ -272,6 +276,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   k.frame = f.frame;
   k.figure = int32_t(first + f.figures.size());
   g.light = &k.shown;
+  g.shaded = shaded;
   f.figures.push_back(g);
   f.feet.push_back(lo[1]);
   return k.figure;
@@ -309,6 +314,30 @@ double eye_opens(const ba::BspLiving& world, double level) {
   return 1 + double{world.relight.settings.dark} * kDusk / (kDusk + level);
 }
 
+// What the map's light `b` at `at` gives a face turned to `normal`, or (null) a round thing over
+// all its sides, before the eye opens for it: the room's and the lamps', without the moment's
+// lights.
+std::array<double, 3> light_taken(const ba::BspLiving& world, const rl::BodyLight& b,
+                                  const double at[3], const double* normal) {
+  std::array<double, 3> sum = {0, 0, 0};
+  for (size_t side = 0; side < 6; ++side) {
+    const double turned = normal == nullptr ? 0 : normal[side / 2] * (side % 2 == 0 ? 1 : -1);
+    const double part = normal == nullptr ? 1.0 / 6 : turned > 0 ? turned * turned : 0;
+    for (size_t k = 0; k < 3; ++k)
+      sum[k] += part * double{b.cube[side][k]} * double{world.relight.settings.bright};
+  }
+  for (int s = 0; s < rl::kBodyLamps; ++s) {
+    if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= world.light->world.scene.lights.size()) continue;
+    double way[3], far = 0, share = 0;
+    const ge::bake::Light l = lamp_at(world, b, s, at, way, far, share);
+    double face = kRoundShare;
+    if (normal != nullptr)
+      face = std::max((way[0] * normal[0] + way[1] * normal[1] + way[2] * normal[2]) / far, 0.0);
+    for (size_t k = 0; k < 3; ++k) sum[k] += double{l.colour[k]} * share * face;
+  }
+  return sum;
+}
+
 }  // namespace
 
 void living_at(const ba::BspLiving& world, const double at[3], const double* normal,
@@ -322,27 +351,37 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
   rl::BodySpec speck = sky_seen(world);
   speck.rays = speck.sky_rays = 12;
   speck.faint = 0.03;
-  const rl::BodyLight b = rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2,
-                                         world.levels, {}, speck);
-  double sum[3] = {0, 0, 0}, level = 0;
-  for (size_t side = 0; side < 6; ++side) {
-    const double turned = normal == nullptr ? 0 : normal[side / 2] * (side % 2 == 0 ? 1 : -1);
-    const double part = normal == nullptr ? 1.0 / 6 : turned > 0 ? turned * turned : 0;
-    for (size_t k = 0; k < 3; ++k)
-      sum[k] += part * double{b.cube[side][k]} * double{world.relight.settings.bright};
-  }
-  for (int s = 0; s < rl::kBodyLamps; ++s) {
-    if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= map.world.scene.lights.size()) continue;
-    double way[3], far = 0, share = 0;
-    const ge::bake::Light l = lamp_at(world, b, s, from, way, far, share);
-    double face = kRoundShare;
-    if (normal != nullptr)
-      face = std::max((way[0] * normal[0] + way[1] * normal[1] + way[2] * normal[2]) / far, 0.0);
-    for (size_t k = 0; k < 3; ++k) sum[k] += double{l.colour[k]} * share * face;
-  }
-  constexpr double kSeen[3] = {0.2126, 0.7152, 0.0722};
-  for (int k = 0; k < 3; ++k) level += kSeen[k] * sum[k];
-  for (int k = 0; k < 3; ++k) light[k] = static_cast<float>(sum[k] * eye_opens(world, level));
+  const std::array<double, 3> sum =
+      light_taken(world,
+                  rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2,
+                                 world.levels, {}, speck),
+                  from, normal);
+  const double more = eye_opens(world, luminance(sum));
+  for (size_t k = 0; k < 3; ++k) light[k] = static_cast<float>(sum[k] * more);
+}
+
+void least_living_light(FiguresLiving& f, int entity, const float least[3]) {
+  const auto it = f.kept.find(entity);
+  if (f.world == nullptr || it == f.kept.end()) return;
+  FiguresLiving::Kept& k = it->second;
+  const size_t first = f.world->figures.size();
+  if (k.frame != f.frame || k.figure < 0 || size_t(k.figure) - first >= f.figures.size()) return;
+  // The light that is shown as `least` once the eye has opened for it.
+  const double shown = luminance({double{least[0]}, double{least[1]}, double{least[2]}});
+  const double opens = kDusk * (1 + double{f.world->relight.settings.dark}) - shown;
+  const double want = 0.5 * (std::sqrt(opens * opens + 4 * shown * kDusk) - opens);
+  const double has = luminance(light_taken(*f.world, k.shown, k.at, nullptr));
+  if (want <= has) return;
+  const double more = std::min(want / std::max(has, 1e-9), kMostLift);
+  // What the lamps can't be raised to comes from all round, in the least light's own colour.
+  const double rest = (want - has * more) / std::max(shown, 1e-9) /
+                      std::max(double{f.world->relight.settings.bright}, 1e-9);
+  k.lifted = k.shown;
+  k.lifted.gain = static_cast<float>(k.shown.gain * more);
+  for (auto& side : k.lifted.cube)
+    for (size_t c = 0; c < 3; ++c)
+      side[c] = static_cast<float>(side[c] * more + rest * double{least[c]});
+  f.figures[size_t(k.figure) - first].light = &k.lifted;
 }
 
 void guests_on_smoke(const ba::BspLiving& world, std::span<const ge::bake::Light> guests,

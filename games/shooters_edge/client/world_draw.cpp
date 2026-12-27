@@ -566,6 +566,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // light's guests.
   std::span<const effects::Light> moving = lights;
   bool mirrored = false;  // a window's pane mirrors who stands before it
+  ba::MaterialView over_eye;
+  // What is played over the frame, with the game's own things: once the living light has its
+  // figures, which those are among.
+  const auto prepare_over = [&] {
+    if (!f.materials) return;
+    prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
+                           f.area_fog_made ? &f.area_fog.volume_view : nullptr,
+                           mirrored ? &f.glass->glass.mirror : nullptr);
+  };
   if (f.has_map) {
     GE_ZONE("world.bsp");
     // gl_flashblend: the moment's lights glow as discs (prepare_models) and light no wall, door or
@@ -574,7 +583,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // joins the moment's lights.
     std::span<const effects::Light> lit = lights;
     // The stages played over the frame, with the materials the rules swap now.
-    ba::MaterialView over_eye = materials_view(view, f.w, f.h);
+    over_eye = materials_view(view, f.w, f.h);
     over_eye.surfaces = f.picture && f.picture->ce.relief;
     over_eye.no_sun = f.picture && !f.picture->q3fx.draw_sun;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
@@ -661,9 +670,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
           {f.layout, f.skypass, f.bsp, f.w, f.h, !materials_own_sky(*f.materials) || f.own_sky},
           f.staged, fx.distance_fog, frame_brightening(f), f.bsp.sky_shown && !o.no_world,
           sky_away(f, view, fx));
-      prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
-                             f.area_fog_made ? &f.area_fog.volume_view : nullptr,
-                             mirrored ? &f.glass->glass.mirror : nullptr);
     }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
     // the skies' top stop, and never under a 46 map's own sky (encode_far_land is skipped there).
@@ -978,6 +984,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The living light (r_living): the moment's lights its guests, every figure lit by its lamps,
     // and the player's own round the eye there for its shadow alone.
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
+    if (o.living) stand_held_living(f);
     std::span<const Placed> stood = drawn;
     // Nor does he see himself, but the living light throws his shadow, and a window and the water
     // mirror him.
@@ -1006,6 +1013,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       prepare_models_living(d, f.models, f.bsp);
       prepare_things_living(d, f);
     }
+    prepare_over();
   }
   prepare_air_fog(d, f, view);  // after the moment's lights, which light it
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
