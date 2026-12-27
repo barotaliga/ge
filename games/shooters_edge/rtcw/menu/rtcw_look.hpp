@@ -31,6 +31,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,7 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/own_look.hpp"
+#include "shooters_edge/menu/pointers.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
 #include "ui/menu.hpp"
@@ -94,6 +96,9 @@ struct RtcwDemosLook {
 };
 RtcwDemosLook rtcw_look_demos(DemosPage& page, const ge::gen3::MenuFonts& fonts,
                               const OwnLookFrame& frame);
+
+// The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
+std::span<const PointerRow> rtcw_pointers();
 
 // The hooks the game's menu table carries (rtcw_menu.hpp).
 const OwnLook& rtcw_look();

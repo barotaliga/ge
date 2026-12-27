@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -323,6 +324,28 @@ TEST(the_look_wears_the_enhanced_copies_where_there_are_any) {
   const auto smoke = worn->book.open("ui/Smoke.tga");
   CHECK(smoke && smoke->width == kSide * kTimes);
   CHECK(asked == std::vector<std::string>({"gfx/2d/bigchars", "ui/smoke"}));
+}
+
+TEST(the_menus_may_be_pointed_at_with_three_of_the_weapons) {
+  // Each names a picture the packs have, and points up and to the left.
+  std::vector<std::string> asked;
+  const std::vector<menu::OfferedPointer> all =
+      menu::load_pointers(menu::rtcw_pointers(), [&](std::string_view name) {
+        asked.emplace_back(name);
+        return std::optional(ui::make_image(64, 16, {1, 1, 1, 1}));
+      });
+  CHECK(all.size() == size_t{menu::kPointerChoices});
+  CHECK(asked ==
+        std::vector<std::string>({"icons/iconw_knife_1_select", "icons/iconw_luger_1_select",
+                                  "icons/iconw_panzerfaust_1_select"}));
+  for (const menu::OfferedPointer& p : all) CHECK(!ui::make_pointer(p.art).empty());
+  CHECK(menu::rtcw_look().pointer != nullptr && menu::rtcw_look().pointers.size() == all.size());
+  // OPTIONS has their row, which starts on the pointer the menus draw themselves.
+  const auto rows = menu::rtcw_menu().entries;
+  const auto row = std::ranges::find(rows, "m_pointer", &menu::Entry::id);
+  CHECK(row != rows.end() && row->page == "options");
+  if (row != rows.end())
+    CHECK(row->choices.size() == all.size() + 1 && row->choices.front().text == "ORIGINAL");
 }
 
 TEST(a_match_is_started_with_what_its_page_says) {

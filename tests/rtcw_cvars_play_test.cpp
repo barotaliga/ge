@@ -47,6 +47,18 @@ TEST(the_huds_switches_start_at_the_games_and_follow_the_player) {
   CHECK(on.frame_rate && on.snapshot && !on.timer && !on.notices);
 }
 
+TEST(the_menus_start_on_the_games_own_pointer) {
+  ge::console::Console c;
+  double worn = 0;
+  c.cvars().bind({.name = "m_pointer", .fallback = "1", .help = "Which pointer."}, &worn);
+  shooters_edge::hud::RtcwHudSwitches on;
+  c.cvars().set_layer("game:rtcw");
+  cl::add_rtcw_hud_cvars(c.cvars(), on);
+  CHECK(c.cvars().clashes().empty() && worn == 0);
+  c.execute("m_pointer 2");
+  CHECK(worn == 2);
+}
+
 TEST(the_crosshair_is_half_seen_and_goes_by_the_games_name_too) {
   for (const bool told : {false, true}) {
     ge::console::Console c;
