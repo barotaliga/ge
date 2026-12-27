@@ -248,12 +248,6 @@
       "why": "numbers: kBaseKinds, each monster's health, box, speeds, attack chances and frame timings as Quake II plays them; a monster with other numbers plays differently. Rows of data in our own Kind row type, run by our own monster code"
     },
     {
-      "file": "tests/shooters_edge_q3_look_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "numbers: a test of Quake III Arena's menu look checking where its pages put their boxes (the screen coordinates the game lays its DEMOS columns and BACK button at); the same layout numbers a later release built on the game keeps, no routine shared"
-    },
-    {
       "file": "games/shooters_edge/rtcw/client/rtcw_hits.cpp",
       "name": "(file scope)",
       "level": "warn",
