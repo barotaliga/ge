@@ -2,8 +2,9 @@
 //
 // ge:summary Writes a whole-window page's words in Return to Castle Wolfenstein's menu letters
 // ge:keywords rtcw menu full-screen letters kit cells runs figures backdrop corner words
+// ge:keywords rtcw_page_letters
 // ge:skill ui gen3
-// ge:test tests/rtcw_look_servers_test.cpp
+// ge:test tests/rtcw_look_demos_test.cpp
 #include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
 
 #include <algorithm>
@@ -71,6 +72,33 @@ void hand_over(std::vector<MenuPiece> pieces, const RtcwPut& put) {
   for (MenuPiece& p : pieces) put(std::move(p));
 }
 
+// Any text as these letters can show it: without colour marks and what is no letter.
+std::string shown_text(std::string_view text) {
+  std::string out;
+  for (const char c : ge::classic::plain_text(text))
+    if (static_cast<unsigned char>(c) >= ' ') out += c;
+  return out;
+}
+
+// `text` as wide as it is drawn. The fonts measure in whole units, so it is measured larger, in
+// the letters of its own size.
+float drawn_width(const MenuFonts& fonts, std::string_view text, float scale, int32_t font = 0) {
+  constexpr float kLarger = 64;
+  constexpr int32_t kSmallFont = 3;
+  const int32_t letters = font != 0 ? font : scale <= fonts.small_limit ? kSmallFont : kNormalFont;
+  return static_cast<float>(fonts.width(text, scale * kLarger, letters)) / kLarger;
+}
+
+void write_title(const MenuFonts& fonts, const RtcwPut& put, float s, std::string_view text,
+                 float x, float y) {
+  hand_over(laid(fonts,
+                 [&](Page& pen) {
+                   pen.words(hud::rtcw_say(text), x / s, y / s + kTitleTall - 2, kTitleScale,
+                             kPlain, kShadowed);
+                 }),
+            put);
+}
+
 }  // namespace
 
 float rtcw_sheet_scale(const OwnLookFrame& frame) {
@@ -86,6 +114,49 @@ void rtcw_backdrop(const RtcwPut& put, const OwnLookFrame& frame) {
   hand_over(laid(kNone, [&](Page& pen) { whole_backdrop(pen, wide, high, frame.in_level); }), put);
 }
 
+ui::PageLetters rtcw_page_letters(const MenuFonts& fonts, const OwnLookFrame& frame,
+                                  const RtcwPut& put) {
+  const float s = rtcw_sheet_scale(frame);
+  ui::PageLetters l;
+  l.high = kLetterTall * s, l.line = kRowTall * s, l.title = kTitleTall * s;
+  l.width = [&fonts, s](std::string_view text) { return s * drawn_width(fonts, text, kRowScale); };
+  l.title_width = [&fonts, s](std::string_view text) {
+    return s * drawn_width(fonts, hud::rtcw_say(text), kTitleScale, kNormalFont);
+  };
+  l.words = [&fonts, put, s](ui::DrawList&, ui::Vec2 at, std::string_view text,
+                             ui::LetterRole role) {
+    const MenuColour& colour = role == ui::LetterRole::plain   ? kLabel
+                               : role == ui::LetterRole::lit   ? kYellow
+                               : role == ui::LetterRole::faded ? kDim
+                                                               : kPlain;
+    hand_over(laid(fonts,
+                   [&](Page& pen) {
+                     pen.words(std::string(text), at.x / s, at.y / s + kLetterFoot, kRowScale,
+                               colour);
+                   }),
+              put);
+  };
+  l.name = [&fonts, put, s](ui::DrawList&, ui::Vec2 at, std::string_view text) {
+    write_title(fonts, put, s, text, at.x, at.y);
+  };
+  const auto fill = [&fonts, put, s](const ui::Rect& r, const MenuColour& c, bool framed) {
+    const ui::Rect at{r.x / s, r.y / s, r.w / s, r.h / s};
+    hand_over(laid(fonts,
+                   [&](Page& pen) {
+                     pen.fill(at, c);
+                     if (framed) pen.frame(at, kEdge);
+                   }),
+              put);
+  };
+  l.mark = [fill](ui::DrawList&, const ui::Rect& row) { fill(row, kChosen, false); };
+  l.field = [fill](ui::DrawList&, const ui::Rect& box, bool on) {
+    fill(box, on ? kChosen : kRowBack, true);
+  };
+  l.rule = [fill](ui::DrawList&, const ui::Rect& line) { fill(line, kEdge, false); };
+  l.shown = shown_text;
+  return l;
+}
+
 LetterKit rtcw_letters(const MenuFonts& fonts, const OwnLookFrame& frame, const RtcwPut& put) {
   const float s = rtcw_sheet_scale(frame), cell = cell_of(fonts);
   LetterKit k;
@@ -93,12 +164,7 @@ LetterKit rtcw_letters(const MenuFonts& fonts, const OwnLookFrame& frame, const 
   k.foot_side = (kMargin + kOuterWide + kInnerWide) * s, k.foot_h = (kFootTall + 6) * s;
   k.centred = true;
   k.caret = "_";
-  k.plain = [](std::string_view text) {
-    std::string out;
-    for (const char c : ge::classic::plain_text(text))
-      if (static_cast<unsigned char>(c) >= ' ') out += c;
-    return out;
-  };
+  k.plain = shown_text;
   k.text = [&fonts, put, s, cell](std::string_view text, float x, float y, LetterInk ink) {
     const MenuColour& colour = ink == LetterInk::label   ? kLabel
                                : ink == LetterInk::lit   ? kYellow
@@ -124,12 +190,7 @@ LetterKit rtcw_letters(const MenuFonts& fonts, const OwnLookFrame& frame, const 
               put);
   };
   k.title = [&fonts, put, s](std::string_view text, float x, float y) {
-    hand_over(laid(fonts,
-                   [&](Page& pen) {
-                     pen.words(hud::rtcw_say(text), x / s, y / s + kTitleTall - 2, kTitleScale,
-                               kPlain, kShadowed);
-                   }),
-              put);
+    write_title(fonts, put, s, text, x, y);
   };
   k.mark = [&fonts, put, s](const ui::Rect& row, float) {
     hand_over(
