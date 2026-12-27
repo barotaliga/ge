@@ -46,6 +46,9 @@ struct LivingInput {
   // The map's lights that were put out (brush/fittings.hpp's `lights_off`), not among `light`'s:
   // the paint still holds what they gave.
   std::vector<bake::Light> off;
+  // How much of the soft light the lamps take over (living_lean.hpp), 0..1. Done to the field once
+  // it is there, so it is no part of the key.
+  double lean = 0;
 };
 
 struct LivingLight {
