@@ -180,7 +180,7 @@ and light for every game; the row says what this game's events mean to it.
 ## Its menus: `OwnLook` and `ClassicPages` (step 9)
 
 `games/shooters_edge/menu/own_look.hpp`. The pages are the engine's; the look says how they are drawn:
-`load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `games`, `demos`, `pointer`, `pointers`,
+`load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `games`, `letters`, `pointer`, `pointers`,
 `classic`.
 
 **A game whose menus had no mouse pointer** fills `pointers`: a table of up to three of its status

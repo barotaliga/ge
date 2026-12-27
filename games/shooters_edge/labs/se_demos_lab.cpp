@@ -387,6 +387,10 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   Window w;
   w.own = true;
   w.demos.attach(w.con, w.menu, {});
+  if (const std::string& me = lab.arg("me"); !me.empty())
+    w.con.execute("demo_my_names \"" + me + "\"");
+  w.demos.hands().films.make = [](const gr::RecordingFacts&, int64_t, int64_t, const std::string&,
+                                  int) {};
   w.con.execute("demo_folders \"" + [&] {
     std::vector<std::string> dirs;
     const std::string& all = lab.arg("dir");
@@ -496,6 +500,7 @@ const ge::lab::LabSpec kSpec{
      {"dir", "", "with --basedir: the folders with recordings, `;` between two"},
      {"net", "", "with --basedir: sites on the net (`demo_sources`), really asked"},
      {"find", "", "with --basedir: the words searched for"},
+     {"me", "", "with --basedir: names whose matches M sums up, a semicolon between them"},
      {"pick", "0", "with --basedir: how many rows down the pictures' recording is"},
      {"se", "", "with --basedir: the game's program, which draws the map behind the scores"},
      {"home", "/tmp/se-demos-home", "with --se: the folder its map pictures are kept in"},

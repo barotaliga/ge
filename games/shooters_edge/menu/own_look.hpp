@@ -31,7 +31,6 @@ namespace shooters_edge::menu {
 
 class GamesPage;
 class ServersPage;
-class DemosPage;
 struct ClassicPages;
 
 // The two buttons a look may draw in the foot's corners of a page it lends its letters to: where
@@ -77,9 +76,6 @@ struct OwnLook {
   // engine's own letters.
   ge::ui::PageLetters (*letters)(const void* art, ge::ui::DrawList& list,
                                  const OwnLookFrame& frame) = nullptr;
-  // DEMOS drawn whole by the look the same way (`DemosPage::set_boxes`). May be null.
-  void (*demos)(const void* art, ge::ui::DrawList& list, DemosPage& page,
-                const OwnLookFrame& frame) = nullptr;
   // A look in the classic set's pictures (classic_art.hpp, read by the menu): the game's pages in
   // their own places (classic_view.hpp's `ClassicPages`), a page it does not place in the shared
   // classic layout. Null for a look with pictures of its own.

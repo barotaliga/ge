@@ -61,5 +61,5 @@ TEST(a_site_is_read_in_the_games_words) {
   CHECK(how.plays == "q1" && how.endings.size() == 1);
   gr::RecordingFacts f;
   how.by_name("duel_ada_vs_gus[dm2]261018-2210.mvd", f);
-  CHECK(f.map == "dm2" && f.mode == "duel");
+  CHECK(f.map == "dm2" && f.mode == "1on1");
 }

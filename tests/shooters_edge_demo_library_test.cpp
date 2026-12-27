@@ -96,7 +96,8 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
       }
     }
     CHECK_MSG(ok == 2, id);  // its own form and ours, in the folder they all share
-    CHECK_MSG(menu.demos().count() == rows->size() + 1, id);
+    // Two forms of one match are copies, one row; the packs' own another.
+    CHECK_MSG(menu.demos().count() == 2, id + ": " + std::to_string(menu.demos().count()));
   }
   fs::remove_all(root, ec);
 }

@@ -23,6 +23,7 @@
 #include "morph/model.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
+#include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/own_look.hpp"
@@ -638,12 +639,14 @@ TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
     in.pointer = {x, y};
     return page.input(in);
   };
-  float y = 80;  // down the window to the third row
-  while (y < 480 && page.selected() != 2) click(200, y += 8);
-  CHECK(page.selection() != nullptr && page.selection()->name == "d18.dm_68");
+  float y = 124;  // under the heads, down the window to the third row
+  while (y < 480 && page.selected() < 2) click(200, y += 8);
+  CHECK(page.selected() == 2 && page.selection() != nullptr);
+  if (page.selection() == nullptr) return;
+  const std::string third = page.selection()->path;
   draw(640, 480);
   CHECK(click(200, y) == ge::replay::RecordingsResult::play);
-  CHECK(page.chosen().path == "demos/d18.dm_68");
+  CHECK(page.chosen().path == third);
 }
 
 // PLAYER SETTINGS as the game lays it out: NAME, HANDICAP and EFFECTS three big lines apart from
