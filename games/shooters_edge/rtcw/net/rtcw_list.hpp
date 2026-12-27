@@ -15,7 +15,8 @@
 //
 // ge:summary Return to Castle Wolfenstein's multiplayer servers asked for the engine's server list
 // ge:keywords rtcw server-list server-browser getstatus getservers master rtcw_query lan-ports
-// ge:keywords rtcw_plays list-filters friendly-fire maxlives tourney antilag ui_browsershowfriendlyfire
+// ge:keywords rtcw_plays
+// ge:keywords list-filters friendly-fire maxlives tourney antilag ui_browsershowfriendlyfire
 // ge:skill net shooter
 // ge:test tests/rtcw_list_test.cpp
 #pragma once
