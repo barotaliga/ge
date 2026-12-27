@@ -12,6 +12,10 @@
 //   enhance (`r_enhance 0`), the remix (`cr_enabled 0`), the easy jump (`cl_speedjump 0`), the
 //   teleporter windows (`r_teleports_view 0`: a look at the other side is a player's edge) and
 //   the rocket jump helpers (`+rjump`, `+rrjump`), so a ruleset's game is the original one.
+// - SMACKDOWN ALSO KEEPS WHAT IS OUT OF VIEW OUT OF SIGHT: no liquid is seen through
+//   (`r_water_clear 0`), nothing mirrors the room (`r_mirrors 0`), and no player, monster or item
+//   casts a shadow (`r_shadows_live 0`, `r_shadows 0`), which would come round a corner before
+//   them.
 // - TELLING OTHERS: the ruleset rides in the user info (`*rsn` on QuakeWorld, which every server
 //   keeps and shows in `user <name>` and its demos; `rsn` on Quake II), and the client answers a
 //   chat line `f_ruleset` (said by anyone, or by `f_ruleset check`) with its server, its version
@@ -25,7 +29,7 @@
 // ge:keywords tournament official rsn f_ruleset fair-play fairness-reply q1_rulesets q2_rulesets
 // ge:keywords fakeshaft_words f_fakeshaft cl_fakeshaft
 // ge:keywords fair_query ruleset_reply fairreplies r_enhance cr_enabled cl_speedjump rjump
-// ge:keywords r_teleports_view
+// ge:keywords r_teleports_view r_water_clear r_mirrors r_shadows_live
 // ge:skill classic console
 // ge:test tests/classic_rulesets_test.cpp
 #pragma once

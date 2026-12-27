@@ -35,6 +35,12 @@ constexpr std::array kSmackdownLocks{
     RuleLock{.name = "cl_c2spps", .value = "0"},
     RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
     RuleLock{.name = "r_drawparticles", .value = "1"},
+    // Nothing shows a player what is not in their view: no liquid seen through, no reflection of
+    // what stands beside them, no shadow of a player round a corner or of an item that came back.
+    RuleLock{.name = "r_water_clear", .value = "0"},
+    RuleLock{.name = "r_mirrors", .value = "0"},
+    RuleLock{.name = "r_shadows_live", .value = "0"},
+    RuleLock{.name = "r_shadows", .value = "0"},
 };
 constexpr std::array kSmackdriveLocks{
     RuleLock{.name = "r_enhance", .value = "0"},

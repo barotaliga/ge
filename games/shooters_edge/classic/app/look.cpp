@@ -109,7 +109,15 @@ void liquid_alphas(const Picture& picture, const double map[4], bool allowed, do
   const double water = map[0] >= 0 ? map[0] : picture.water_alpha;
   out[0] = water;
   for (int i = 1; i < 4; ++i) out[i] = map[i] >= 0 ? map[i] : water;
-  for (int i = 0; i < 4; ++i) out[i] = allowed ? std::clamp(out[i], 0.0, 1.0) : 1.0;
+  const bool clear = allowed && picture.water_clear;
+  for (int i = 0; i < 4; ++i) out[i] = clear ? std::clamp(out[i], 0.0, 1.0) : 1.0;
+}
+
+ge::classic::Switches liquids_drawn(const Picture& picture) {
+  ge::classic::Switches on = picture.ce;
+  if (!picture.water_clear) on.water = on.slime = on.lava = false;
+  if (!picture.mirrors) on.water = false;
+  return on;
 }
 
 void map_liquid_alphas(const ge::brush::Map& map, double out[4]) {
@@ -291,8 +299,9 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     // r_rebake: the light bounced round the rooms from the cache's rebake, under the live lights.
     base.rebake_bounce = picture.ce.rebake;
     base.flicker = picture.ce.flicker;  // r_flicker: the flames' light and the styles waver
-    // r_reflections: the room mirrored in the faces by their gloss.
-    base.reflections = picture.ce.reflections ? std::max(picture.reflect, 0.0) : 0;
+    // r_reflections: the room mirrored in the faces by their gloss (none with r_mirrors 0).
+    base.reflections =
+        picture.ce.reflections && picture.mirrors ? std::max(picture.reflect, 0.0) : 0;
     // r_ao: the corners, creases and the floor under the figures darkened by how little they see.
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;

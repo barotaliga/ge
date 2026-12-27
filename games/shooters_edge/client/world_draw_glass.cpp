@@ -60,7 +60,8 @@ gr::GlassSettings glass_settings(int level) {
 }
 
 int level_of(const WorldDraw& f) {
-  return f.picture != nullptr ? int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0))) : 0;
+  if (f.picture == nullptr || !f.picture->mirrors) return 0;
+  return int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0)));
 }
 
 // warm_portals: how far off a teleporter its eye stands, the time between its frames, and the
@@ -130,9 +131,10 @@ void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o) {
     bind_world_glass(d, f);
   }
   // The teleporters as water where their light field would be (r_teleports), unless the player
-  // looks through them at the far end (r_teleports_view), or the map has one no sheet can stand
-  // for.
-  const bool water = f.portals && o.teleport_field && !o.teleport_view && !f.from_above &&
+  // looks through them at the far end (r_teleports_view), the map has one no sheet can stand for,
+  // or nothing may mirror the room or be seen through (r_mirrors, r_water_clear).
+  const bool still = f.picture != nullptr && !(f.picture->mirrors && f.picture->water_clear);
+  const bool water = !still && f.portals && o.teleport_field && !o.teleport_view && !f.from_above &&
                      f.glass->windows.portals_left == 0;
   if (f.glass) ba::take_panes(f.bsp, *f.glass, on, water);
   o.teleport_water = f.glass && f.glass->portals;
