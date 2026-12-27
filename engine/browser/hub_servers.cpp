@@ -69,9 +69,9 @@ void team(net::StatusTeam& t, std::string_view field, const JsonValue& v) {
 }
 
 void relay(net::ServerRelay& r, std::string_view field, const JsonValue& v) {
-  if (field == "at")
-    net::parse_address(v.text, r.at);
-  else if (field == "id")
+  if (field == "at") {
+    if (!net::parse_address(v.text, r.at)) r.host = v.text;
+  } else if (field == "id")
     r.id = v.text;
   else if (field == "title")
     r.title = v.text;

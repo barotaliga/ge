@@ -796,3 +796,23 @@ TEST(import_takes_quake_iiis_team_arena_in_beside_it) {
         fs::exists(data / "q3/missionpack/pak1.pk3"));
   CHECK(!fs::exists(data / "q3/missionpack/q3config.cfg"));
 }
+
+// The player's own data folder for a game (`ImportOptions::place`): the copy goes there, not under
+// the data root, and a folder that is not there refuses the game with the words it gives.
+TEST(import_puts_a_game_in_the_folder_the_player_chose) {
+  const fs::path src = fresh("placed"), data = fresh("placed_data"), own = fresh("placed_own");
+  save(src / "Game/id1/pak0.pak", pak("start"));
+  content::ImportReport r;
+  std::string error;
+  content::ImportOptions opts;
+  opts.place = [&](const auto&, std::string*) { return own.string(); };
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error, opts), error);
+  CHECK(fs::exists(own / "id1/pak0.pak") && !fs::exists(data / "q1"));
+  opts.place = [](const auto&, std::string* why) {
+    *why = "its drive is out";
+    return std::string();
+  };
+  CHECK(!content::import_game(src.string(), data.string(), &r, &error, opts));
+  CHECK(error.find("its drive is out") != std::string::npos);
+  CHECK(!fs::exists(data / "q1"));
+}

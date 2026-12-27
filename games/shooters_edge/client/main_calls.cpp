@@ -343,6 +343,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
   list_recordings(r);
   cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
+  cl::show_game_folder(console, r.early.data.folders, args.profile);  // fs_data_game is this game's
   save_settings();  // the player's settings go on in the new folder
   out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
   if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(&why))
@@ -656,8 +657,8 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
                                               const ge::ui::Rect& box) {
     return cl::draw_board(list, *board, s, box);
   };
-  game_menu.servers().game.has_map = [&held = r.early.files.vfs](const std::string& map) {
-    return ge::vfs::find(held, "maps/" + map + ".bsp") != nullptr;
+  game_menu.servers().game.has_map = [&pictures = r.early.map_pictures](const std::string& map) {
+    return pictures.match_holds(map);
   };
   game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
                                            : ge::classic::picture_upgrade(pics.cache));

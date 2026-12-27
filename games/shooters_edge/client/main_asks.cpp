@@ -89,6 +89,7 @@
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
@@ -156,7 +157,6 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   auto& console = r.early.console;
   auto& coop_mode = r.early.coop_mode;
   auto& copy_in = r.copy_in;
-  auto& data_root = r.data_root;
   auto& demo_hold = r.late.demo_hold;
   auto& demo_load = r.demo_load;
   auto& demo_shown = r.late.demo_shown;
@@ -204,6 +204,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   auto& t = f.t;
   videos_frame(r, t);
   stream_frame(r);
+  data_frame(r);
   discord_frame(r, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   join_frame(r);
   // SELECT GAME: a game's install opened at once, or the folder chooser to find one.
@@ -238,7 +239,8 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   }
   cl::ask_base_game(base, &base_seen, &folder_ask, console);  // the settings set: installs.hpp
   // A game pointed at is copied in on its own thread, its bar on the console (take_in.hpp).
-  if (!bench.active && copy_in.start(&folder_ask, data_root, game_menu.open())) game_menu.hide();
+  if (!bench.active && copy_in.start(&folder_ask, r.early.data.folders, game_menu.open()))
+    game_menu.hide();
   if (copy_in.finished(console, &folder_ask, &error)) {
     const bool from_menu = copy_in.from_menu();  // open_folder hides it
     switch_t = t;
@@ -287,6 +289,9 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
         render_words.reload_asked = true;
     }
   }
+  // The bumps of the player's own textures made: the world drawn again with them.
+  if (world && (!bench.active || bench.paced) && cl::own_maps_made())
+    render_words.reload_asked = true;
   // A setting the drawn world was read with changed, wherever it was: made again behind the window,
   // the old one drawn meanwhile (a timed run keeps the world it is timed with).
   const bool drawn_here = listen.server != nullptr && listen.map && world_current;

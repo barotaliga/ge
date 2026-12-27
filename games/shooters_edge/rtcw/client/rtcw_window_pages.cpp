@@ -203,7 +203,7 @@ void RtcwWindowPages::draw(ge::ui::DrawList& dl, double t, int width, int height
   shown.draw(pieces);
   const g3::ScreenField field = rtcw_page_field(width, height);
   g3::draw_menu_pieces(dl, art_, shown.fonts(), pieces, field);
-  draw_rtcw_page_pointer(dl, art_, field, pointer_x_, pointer_y_);
+  if (pointed) draw_rtcw_page_pointer(dl, art_, field, pointer_x_, pointer_y_);
 }
 
 }  // namespace shooters_edge::client

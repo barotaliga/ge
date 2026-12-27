@@ -8,6 +8,12 @@
 // chat line while a `messagemode` has it open (its prompt in the route's colour, the text, the
 // cursor).
 //
+// WHAT RUNS IN THE BACKGROUND (core/busy.hpp) stands at the panel's top right while it is down, a
+// row a job, the oldest first: its few words, a bar and the share done; a job that cannot say how
+// far it is has a bar with a piece going to and fro. No game wires it; with no job nothing is
+// drawn, and one shorter than half a second never shows. `ConsoleStyle::busy` stands in for the
+// process's list (labs and tests).
+//
 // Sizes are at a 720 px tall reference and scale with the target's height, so a console reads
 // the same on every screen. The look is a `ConsoleStyle` a game sets; nothing here is Fall
 // Line's. The text is in con_font's charset (ui/charset_font.hpp; mono by default), or the
@@ -15,7 +21,7 @@
 //
 // ge:summary The drop-down console as a draw list: panel, background, lines, input, hint, list
 // ge:keywords ui console draw drop-down panel notify suggestion hint cursor scrollback chat-line
-// ge:keywords con_bgalpha centre-print centerprint
+// ge:keywords con_bgalpha centre-print centerprint background-jobs busy progress-bar work-list
 // ge:skill ui console
 // ge:test tests/ui_console_test.cpp
 #pragma once
@@ -23,8 +29,10 @@
 #include <array>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "console/view.hpp"
+#include "core/busy.hpp"
 #include "ui/draw.hpp"
 #include "ui/image.hpp"
 #include "ui/paint.hpp"
@@ -61,6 +69,8 @@ struct ConsoleStyle {
   // The foot's bar from the font's own pieces, a classic glyph sheet's cells 128 to 131 (the left
   // end, the middle, the right end and the knob), in place of the drawn rectangles.
   bool bar_glyphs = false;
+  // The background jobs listed at the top right; null: the process's own (core::busy_rows).
+  const std::vector<core::BusyRow>* busy = nullptr;
 };
 
 // Where the point `x, y` (px, on a target `width` by `height` px drawn by draw_console with

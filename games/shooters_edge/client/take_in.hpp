@@ -12,7 +12,8 @@
 // `%APPDATA%\gameengine2\shooters_edge\data\`. Only when that cannot be written is it `data/`
 // beside the game (the folder it was placed in: the one holding the app on a Mac). A game taken in
 // once is not copied again: a second launch pointed at the same unchanged source opens the copy at
-// once (import.hpp § Taken in once). An install found beside the game (client/install_search.hpp)
+// once (import.hpp § Taken in once). The player may name another data folder, or one game's own:
+// data_folders.hpp. An install found beside the game (client/install_search.hpp)
 // is taken in the same way when `games <n>` loads it.
 //
 // THE COPY RUNS ON ITS OWN THREAD (`TakeIn`): the window goes on drawing, the console held down
@@ -32,7 +33,7 @@
 // ge:summary The window's games taken in: a folder, volume or disc image copied into data/ first
 // ge:keywords import take-in data-folder copy iso cue disc volume basedir load-game data_root
 // ge:keywords take_in import-command soundtrack take_in_basedir take_in_ask add_take_in_commands
-// ge:keywords level_music cd bgmvolume prefs taken-once fs_homedir home-dir
+// ge:keywords level_music cd bgmvolume prefs taken-once
 // ge:keywords mission-pack take_in_words pack-music offer_words find_offers offered
 // ge:skill shooter
 // ge:test tests/shooters_edge_take_in_test.cpp
@@ -50,6 +51,7 @@
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "shooters_edge/classic/content/import.hpp"
+#include "shooters_edge/client/data_folders.hpp"
 #include "shooters_edge/client/installs.hpp"
 
 namespace shooters_edge::client {
@@ -57,28 +59,22 @@ namespace shooters_edge::client {
 struct DemoState;
 
 // `<prefs>/data` when it can be written, else `<placed>/data`; "" when neither can. With `home`
-// (`fs_homedir`, below) the player's own folder, when it can be written, before both.
+// (a command line's `fs_data`, data_folders.hpp) that folder, when it can be written, before both.
 std::string data_root(const std::string& placed, const std::string& prefs,
                       const std::string& home = "");
-
-// THE PLAYER'S OWN DATA FOLDER, `fs_homedir` (Quake II's `homedir` too, any game's here): `+set
-// fs_homedir <folder>` on the command line puts everything the game writes there (the games taken
-// in, the settings, screenshots, recordings, downloads), in place of the settings folder above.
-// Read from `*plus` and taken out of it (the setting is read only once the game runs); "" when not
-// given.
-std::string take_home_dir(std::vector<std::string>* plus);
-
-// `fs_homedir` in the console: the data folder in use (`root`), read only.
-void add_home_dir(ge::console::Console& con, const std::string& root);
 
 // Whether `path` lies inside `root` (both as they resolve on disk).
 bool inside(const std::string& path, const std::string& root);
 
+// Where an import copies each game (content/import.hpp's `ImportOptions::place`): its data folder,
+// refused while that folder is not there. `folders` outlives `opts`.
+void place_games(ge::classic::content::ImportOptions& opts, const DataFolders& folders);
+
 // `from` taken in: true with the folder to open in `*basedir` (`from` itself when it is already in
-// `root`, else the game's copy under it) and what was done in `*summary` (a line for the console);
+// `folders`, else the game's copy there) and what was done in `*summary` (a line for the console);
 // false with what failed in the game's words in `*error`. `progress` gets a line before each file,
 // `share` what is being done and its share done for a bar (import.hpp's `ImportOptions::share`).
-bool take_in(const std::string& from, const std::string& root, std::string* basedir,
+bool take_in(const std::string& from, const DataFolders& folders, std::string* basedir,
              std::string* summary, std::string* error,
              const std::function<void(const std::string&)>& progress = {},
              const std::function<void(const std::string&, double)>& share = {});
@@ -93,17 +89,17 @@ std::string take_in_words(const ge::classic::content::ImportReport& r, const std
 // import "<folder>" to take it in."
 std::string offer_words(const ge::classic::content::Offer& o);
 // Each pack `find_offers` finds in the stores' libraries and on the mounted volumes, printed in
-// `con` (none when `data_root` is empty).
-void offer_packs(ge::console::Console& con, const std::string& data_root);
+// `con` (none when there is no data folder).
+void offer_packs(ge::console::Console& con, const DataFolders& folders);
 
 // The played game's `fs_basedir_<id>` (`base`'s, none for Shooter's Edge's own) before the window
-// chooses its install: left as it is when empty or already in `root` (a copy made before its game's
-// loose files were known gets them: import.hpp `take_loose_files`), else the copy when it was
-// taken in before and has not changed since. Any other folder, with `later` (a window a player sits
-// at), is returned, still to be taken in (`TakeIn`, with its bar, once the window is up); without,
-// it is taken in now, a line a file on the output, left as it is when it cannot be. "" when nothing
-// is left to take in.
-std::string take_in_basedir(BaseGame* base, const std::string& root, bool later);
+// chooses its install: left as it is when empty or already in `folders` (a copy made before its
+// game's loose files were known gets them: import.hpp `take_loose_files`), else the copy when it
+// was taken in before and has not changed since. Any other folder, with `later` (a window a player
+// sits at), is returned, still to be taken in (`TakeIn`, with its bar, once the window is up);
+// without, it is taken in now, a line a file on the output, left as it is when it cannot be. ""
+// when nothing is left to take in.
+std::string take_in_basedir(BaseGame* base, const DataFolders& folders, bool later);
 
 // The console's `import <folder or disc image>`: sets `*ask`, which the window takes in and opens.
 // With `music`, its tracks read from the game playing's folder (`*basedir`); with `remap` true
@@ -132,7 +128,7 @@ void play_music_line(ge::audio::MusicConsole& m, std::string_view line);
 // The folder or image in `*ask` taken in, `*ask` set to the copy; `print` gets each step and the
 // result, `share` the bar's words and share (`take_in`). False with the refusal in `*error`
 // (printed too).
-bool take_in_ask(std::string* ask, const std::string& root, std::string* error,
+bool take_in_ask(std::string* ask, const DataFolders& folders, std::string* error,
                  const std::function<void(const std::string&)>& print,
                  const std::function<void(const std::string&, double)>& share = {});
 
@@ -143,10 +139,10 @@ class TakeIn {
   TakeIn(const TakeIn&) = delete;
   TakeIn& operator=(const TakeIn&) = delete;
   ~TakeIn();  // waits for a copy running: a copy is never left half written by the window closing
-  // `*from` taken into `root` (`take_in_ask`'s work) and cleared, started when none is running;
+  // `*from` taken into `folders` (`take_in_ask`'s work) and cleared, started when none is running;
   // false when one is or `*from` is empty. `from_menu`: the menu was open when it was asked, kept
   // for the window's start once done.
-  bool start(std::string* from, const std::string& root, bool from_menu);
+  bool start(std::string* from, const DataFolders& folders, bool from_menu);
   bool running() const { return thread_.joinable(); }
   // The window's frame: the lines said since the last call into `con`; once the copy has ended,
   // true with the folder to open in `*folder` ("" with the refusal in `*error`), and nothing runs.

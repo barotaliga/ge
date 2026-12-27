@@ -163,30 +163,6 @@ TEST(a_game_taken_in_on_its_own_thread_says_its_share_done) {
 }
 #endif
 
-TEST(homedir_on_the_command_line_is_the_data_folder_and_is_read_only_after) {
-  const fs::path top = fs::temp_directory_path() / "ge_take_in_home_test";
-  ge::test::clear_dir(top);
-  std::vector<std::string> plus{"+set", "skill", "2", "+SET", "HomeDir", (top / "mine").string(),
-                                "+map", "base1"};
-  const std::string home = cl::take_home_dir(&plus);
-  CHECK(fs::path(home) == top / "mine");
-  CHECK((plus == std::vector<std::string>{"+set", "skill", "2", "+map", "base1"}));
-  CHECK(cl::data_root((top / "placed").string(), (top / "prefs").string(), home) == home);
-  CHECK(fs::is_directory(top / "mine"));  // made when it was missing
-  std::vector<std::string> ours{"+set", "fs_homedir", (top / "mine").string()};
-  CHECK(cl::take_home_dir(&ours) == home && ours.empty());  // our name as well as Quake II's
-  std::vector<std::string> none{"+map", "base1"};
-  CHECK(cl::take_home_dir(&none).empty() && none.size() == 2);
-  CHECK(fs::path(cl::data_root((top / "placed").string(), (top / "prefs").string(), "")) ==
-        top / "prefs/data");
-  ge::console::Console con;
-  cl::add_home_dir(con, home);
-  CHECK(con.cvars().find("fs_homedir") != nullptr && con.cvars().find("fs_homedir")->value == home);
-  CHECK(con.cvars().set("fs_homedir", "/elsewhere", ge::console::Source::local) ==
-        ge::console::SetResult::read_only);
-  ge::test::clear_dir(top);
-}
-
 // A Quake II mission pack's level asks its disc track; while Quake II is loaded, the window's
 // music finds the digital release's file for that pack, and with it off the disc's number.
 TEST(a_mission_packs_level_plays_the_digital_releases_track) {

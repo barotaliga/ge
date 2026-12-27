@@ -47,6 +47,18 @@ bool digits(std::string_view s, uint64_t max, uint64_t& out) {
   return out <= max;
 }
 
+// The value of `key` in a link's query ("" when it is not there).
+std::string query_value(std::string_view query, std::string_view key) {
+  for (size_t at = 0; at <= query.size();) {
+    const size_t amp = std::min(query.find('&', at), query.size());
+    const std::string_view part = query.substr(at, amp - at);
+    if (part.size() > key.size() && part.substr(0, key.size()) == key && part[key.size()] == '=')
+      return std::string(part.substr(key.size() + 1));
+    at = amp + 1;
+  }
+  return "";
+}
+
 }  // namespace
 
 bool link_host(std::string_view text) {
@@ -59,6 +71,11 @@ bool link_host(std::string_view text) {
   if (colon == std::string_view::npos) return true;
   uint64_t port = 0;
   return digits(text.substr(colon + 1), 65535, port) && port > 0;
+}
+
+bool link_game(std::string_view text) {
+  return !text.empty() && text.size() <= 32 &&
+         std::all_of(text.begin(), text.end(), [](char c) { return host_char(c) && c != '.'; });
 }
 
 std::string link_scheme(std::string_view id) {
@@ -103,6 +120,13 @@ bool parse_link(std::string_view url, std::string_view id, HubLink& out, std::st
   const size_t slash = rest.find('/');
   const std::string_view verb = rest.substr(0, slash);
   const std::string_view what = slash == std::string_view::npos ? "" : rest.substr(slash + 1);
+  if (verb != "demo") {
+    out.game = query_value(query, "game");
+    if (!out.game.empty() && !link_game(out.game)) {
+      error = "the link's game '" + out.game.substr(0, 64) + "' is not letters, digits and dashes";
+      return false;
+    }
+  }
   if (verb == "join" || verb == "spectate") {
     if (!link_host(what)) {
       error = "the link's server '" + std::string(what.substr(0, 64)) + "' is not host[:port]";
@@ -132,13 +156,7 @@ bool parse_link(std::string_view url, std::string_view id, HubLink& out, std::st
     }
     out.kind = LinkKind::demo;
     out.sha = std::string(what);
-    const std::string_view key = "hub=";
-    for (size_t at = 0; at <= query.size();) {
-      const size_t amp = std::min(query.find('&', at), query.size());
-      const std::string_view part = query.substr(at, amp - at);
-      if (part.substr(0, key.size()) == key) out.hub = std::string(part.substr(key.size()));
-      at = amp + 1;
-    }
+    out.hub = query_value(query, "hub");
     if (!link_host(out.hub)) {
       error = "a demo link names the hub it comes from: ?hub=<host[:port]>";
       return false;
@@ -152,13 +170,14 @@ bool parse_link(std::string_view url, std::string_view id, HubLink& out, std::st
 
 std::string link_url(std::string_view id, const HubLink& link) {
   std::string u = link_scheme(id) + "://";
+  const std::string game = link.game.empty() ? "" : "?game=" + link.game;
   switch (link.kind) {
     case LinkKind::join:
-      return u + "join/" + link.address;
+      return u + "join/" + link.address + game;
     case LinkKind::spectate:
-      return u + "spectate/" + link.address;
+      return u + "spectate/" + link.address + game;
     case LinkKind::tv:
-      return u + "tv/" + link.address + "/" + std::to_string(link.stream);
+      return u + "tv/" + link.address + "/" + std::to_string(link.stream) + game;
     case LinkKind::demo:
       return u + "demo/" + link.sha + "?hub=" + link.hub;
   }

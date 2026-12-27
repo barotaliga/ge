@@ -292,7 +292,32 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         relief.size() == own[i].size())
       own_surface[i] = std::move(relief);
   };
+  // The maps the picture's maker gave with it (MapPicture::maps), over what it has by now; where it
+  // is still the map file's own, that at the size they need. Not the sky's or a liquid's.
+  const auto dress_one = [&](size_t i) {
+    const SurfaceMaps& maps = mips[i].maps;
+    if (!maps.any() || shines_of[i] || m.textures[i].sky || m.textures[i].liquid != Liquid::none)
+      return;
+    const auto [w, h] = L.size_of(i);
+    if (own[i].empty()) {
+      if (!mips[i].level[0]) return;
+      const uint32_t across = std::max(maps.width, maps.glow_width);
+      uint32_t k = 1;
+      while (k < 8 && w * k < across) k *= 2;
+      const bool glows = m.family == Family::v29 || m.family == Family::bsp2;
+      own[i].resize(size_t(w) * k * h * k * 4);
+      for (size_t at = 0; at < own[i].size() / 4; ++at) {
+        const uint8_t idx =
+            mips[i].level[0][at / (size_t(w) * k) / k * w + at % (size_t(w) * k) / k];
+        std::copy_n(&palette[size_t(idx) * 3], 3, &own[i][at * 4]);
+        own[i][at * 4 + 3] = glows && idx >= 224 && idx != 255 ? 255 : 0;
+      }
+      scale_of[i] = k;
+    }
+    lay_surface_maps(maps, w * scale_of[i], h * scale_of[i], own[i], own_surface[i]);
+  };
   if (source.replace) core::run_pieces(owned, {}, {}, [&](size_t n) { replace_one(largest[n]); });
+  core::run_pieces(owned, {}, {}, [&](size_t n) { dress_one(largest[n]); });
   {
     // A cycle's frames (its main and alternate ones) at one scale, or none replaced.
     for (const TextureSet& set : anims.sets) {
@@ -420,7 +445,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     // over it): by its brightness alone a pale trim beside a small lamp glowed too.
     for (size_t i = 0; i < n_tex && source.lamps; ++i)
       if (m.textures[i].lamp > 0 && !m.textures[i].sky &&
-          !(i < mips.size() && !mips[i].rgba.empty()))
+          !(i < mips.size() && (!mips[i].rgba.empty() || !mips[i].maps.glow.empty())))
         mark_lamp(rgba[i]);
     if (s.sky_texture < placed.size() && !rgba[s.sky_texture][0].empty())
       s.sky_colours =

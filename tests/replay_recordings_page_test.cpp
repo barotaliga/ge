@@ -16,6 +16,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "console/words.hpp"
 #include "temp_dir.hpp"
 
 using namespace ge::replay;
@@ -67,6 +68,12 @@ std::vector<RecordingFacts> three() {
 }
 
 }  // namespace
+
+TEST(every_setting_the_page_adds_has_words_the_console_reads) {
+  Desk d;
+  for (const ge::console::Cvar* v : d.con.cvars().sorted())
+    CHECK_MSG(ge::console::words_fault(*v).empty(), v->name + ": " + ge::console::words_fault(*v));
+}
 
 TEST(words_are_searched_as_they_are_typed) {
   Desk d;

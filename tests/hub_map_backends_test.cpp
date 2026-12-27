@@ -22,6 +22,7 @@
 #include "hub/config.hpp"
 #include "hub/content.hpp"
 #include "hub/main.hpp"
+#include "hub/stills.hpp"
 #include "hub/watch.hpp"
 #include "replay/stream.hpp"
 #include "temp_dir.hpp"
@@ -220,7 +221,8 @@ TEST(a_lacking_map_waits_is_packed_once_in_and_says_why_it_failed) {
   g.next = {MapWant::fetching, 2048, "maps.example", ""};
   Answer a;
   CHECK(watch_answer(p, s, "/demo/" + f.far.sha, 0, f.site, a));
-  CHECK(has(a.body, "Fetching the map <b>far</b> from maps.example: 2 kB so far"));
+  CHECK(has(a.body, "Fetching the map from maps.example: 2 kB</p>"));
+  CHECK(has(a.body, "class=\"mapname\">far</span>") && has(a.body, "class=\"run\""));
   CHECK(has(a.body, "http-equiv=\"refresh\" content=\"1\""));
   CHECK(!has(a.body, "<canvas"));
   CHECK(a.max_age_s == 0);
@@ -303,7 +305,7 @@ TEST(a_live_matchs_fetched_map_reaches_the_watch_page) {
   g.next = {MapWant::fetching, 4096, "maps.example", ""};
   Answer a;
   CHECK(watch_answer(p, s, path, 0, f.site, a));
-  CHECK(has(a.body, "Fetching the map <b>aerowalk</b> from maps.example: 4 kB so far"));
+  CHECK(has(a.body, "Fetching the map from maps.example: 4 kB</p>"));
   CHECK(has(a.body, "http-equiv=\"refresh\" content=\"1\"") && !has(a.body, "<canvas"));
   CHECK(g.asked.back() == "q1:aerowalk");
   write(fetched_dir(f.site.viewer_dir, "q1") + "/maps/aerowalk.bsp", bytes("the aerowalk map"));
@@ -346,6 +348,43 @@ TEST(the_map_fetch_log_follows_a_fetch_to_its_end) {
   g.next = {};  // a map no source is asked for says nothing
   map_gate(s, "q1", {"dm10"});
   CHECK(map_fetch_lines(s, 4000000).empty());
+}
+
+// The front page's pictures: a live match's map the content lacks is fetched ahead, one at a time.
+TEST(a_live_matchs_lacking_map_is_fetched_ahead) {
+  HubStills hooks;
+  hooks.render = [](std::string_view, std::string_view, std::string_view, int, int, CardPicture&,
+                    std::string&) { return false; };
+  hooks.key = [](std::string_view, std::string_view, std::string_view map, int, int) {
+    return map == "held" ? std::string("k") : std::string();
+  };
+  StillsConfig sc;
+  sc.thread = false;
+  const Stills stills(hooks, sc);
+  Game g;
+  HubSpec s = spec(&g);
+  s.games = {"q1"};
+  Poller p;
+  for (const char* map : {"held", "far", "farther", "idle"}) {
+    HubNode n;
+    n.have = true;
+    n.kind = ge::net::NodeKind::game;
+    n.status.map = map;
+    if (n.status.map != "idle") n.status.players.resize(1);
+    p.nodes.push_back(n);
+  }
+  MapsAhead a;
+  g.next = {MapWant::fetching, 0, "maps.example", ""};
+  maps_ahead(a, s, p, stills, 0);
+  CHECK(a.map == "far" && g.asked == std::vector<std::string>{"q1:far"});
+  maps_ahead(a, s, p, stills, 5'000'000);
+  CHECK(a.map == "far");  // still on its way: the next waits
+  g.next = {MapWant::ready, 0, "", ""};
+  maps_ahead(a, s, p, stills, 10'000'000);
+  CHECK(a.map.empty() && g.asked.back() == "q1:farther");
+  const size_t asked = g.asked.size();
+  maps_ahead(a, s, p, stills, 15'000'000);
+  CHECK(g.asked.size() == asked);  // each asked for once, and nobody plays on `idle`
 }
 
 TEST(a_browse_word_that_does_not_resolve_is_left_out) {

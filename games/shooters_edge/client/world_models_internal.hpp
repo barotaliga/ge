@@ -207,6 +207,10 @@ inline void stand_in_skin(gr::MorphSkin& skin, const ge::assets::Image& img) {
     if (img.rgba[i * 4 + 3] < 128) skin.marks[i] = gr::kMarkHole;
 }
 
+// The maps a player gives with a skin as its material, by the lights alone (as an enhanced box's
+// relief): what he left out is flat, fairly dull and dark.
+void wear_own_maps(gr::MorphSkin& skin, const br::SurfaceMaps& maps);
+
 // A BODY AS IT IS DRAWN: `placed`'s model (`shape`, of `k`, its drawn_kind) and the frames it
 // stands between at `time_s`, or the body it fell as (`fallen`, its mesh in the pool: `a` its
 // pose). False for a sprite, a brush or none.

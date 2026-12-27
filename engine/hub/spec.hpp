@@ -55,6 +55,7 @@ struct MapWanted {
   int64_t bytes = 0;   // fetching: the bytes come so far
   std::string source;  // fetching: where from, as the page names it ("maps.example.org")
   std::string reason;  // failed: why, in a player's words
+  int64_t total = 0;   // fetching: the file's size (0: the source did not say)
 };
 
 // A MAP'S STILL AND A MATCH'S CARD (card.hpp, stills.hpp): what a game gives for the front page's
@@ -142,6 +143,12 @@ struct HubSpec {
   std::function<void(std::string_view name, std::span<const uint8_t> bytes,
                      std::vector<std::string>& more)>
       file_needs;
+  // ... for a game that must look in other files to name them (a map's material is a script's
+  // name, which says what pictures it draws): `files` is the content the pack is made from. Set,
+  // it is asked in place of `file_needs`.
+  std::function<void(std::string_view name, std::span<const uint8_t> bytes,
+                     const vfs::SearchPath& files, std::vector<std::string>& more)>
+      file_needs_in;
   // The content paths a match on `map` needs (docs/hub.md § Playing in a browser), read out of
   // `files` (the packs beside the viewer, the map among them) as `demo_files` names them; false
   // with the reason when the map does not play. Unset: the hub has no Play page.
@@ -185,6 +192,9 @@ struct HubSpec {
   // the server's address as its record's `source`. Unset: no Watch for those.
   std::string relay_program;
   std::function<std::vector<std::string>(const RelayAsk& ask)> relay_args;
+  // Whether the TV node can watch this server itself, as a spectator (`RelayAsk::direct`): asked
+  // for a match no relay carries. Null: only relays' broadcasts are carried.
+  std::function<bool(const net::Status& s)> watch_server;
   // THE RELAYS' RECORDINGS (relay_demos.hpp): a relay's list names each recording by its file
   // name; the game reads what it can from one into the row (its mode, map, sides and recording
   // time); false (or unset) lists it by its name alone.

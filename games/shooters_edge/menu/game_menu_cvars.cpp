@@ -50,12 +50,13 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
       con.cvars().bind({.name = "m_pointer",
                         .fallback = "1",
                         .flags = ge::console::kArchive,
-                        .help = "The mouse pointer in the menus: the system's arrow, or a picture "
-                                "of the game's own.",
+                        .help = "The mouse pointer in the menus: the one the game was made with, "
+                                "or another of its pictures.",
                         .min = 0,
                         .max = kPointerChoices,
-                        .values = "0: the system's arrow; 1: the game's first pointer (the "
-                                  "default); 2, 3: its others (a number past its last: the last)",
+                        .values = "0: the game's original (the system's arrow where it had none); "
+                                  "1: its first other pointer (the default); 2, 3: the next ones "
+                                  "(a number past its last: the last)",
                         .related = "cr_menu"},
                        &pointer_),
       "0");
@@ -250,7 +251,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         }
         for (size_t i = 1; i < a.size(); i++) {
           ui::MenuInput in;
-          if (a[i] == "space") {  // enter everywhere but on DEMOS, which reads the letter first
+          if (a[i] == "space") {  // enter but on DEMOS and JOIN A GAME, which read the letter
             in.accept = true;
             in.letter = ' ';
           } else if (!ui::menu_key(a[i], in)) {

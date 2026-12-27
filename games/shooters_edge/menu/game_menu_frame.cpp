@@ -212,6 +212,13 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       if (e.kind != ui::EventKind::changed) fill_server(host);
       continue;
     }
+    if (QuestionPage::owns(e.page)) {  // the window's question
+      if (question_page_.event(e)) {
+        hide();
+        return;
+      }
+      continue;
+    }
     if (StreamPage::owns(e.page) && host.console != nullptr) {  // OPTIONS > STREAMING
       stream_page_.event(e, main_, *host.console);
       if (e.kind == ui::EventKind::closed) refresh_main(host);
@@ -356,7 +363,7 @@ bool GameMenu::help_pictures() const {
 
 bool GameMenu::draws_pointer() const {
   if (open_ && theirs_) return true;  // a mod's own menus draw theirs
-  if (!open_ || in_gallery_ || !own()) return false;
+  if (!open_ || in_gallery_ || !own() || pointer() != nullptr) return false;
   return look_up()->pointer != nullptr;
 }
 

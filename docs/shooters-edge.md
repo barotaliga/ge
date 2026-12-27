@@ -185,6 +185,33 @@ held down and a bar on its foot, as a map downloading is shown: "Copying Quake" 
 the files' bytes, then "Taking Quake's music" by its tracks. A folder taken in before and unchanged
 since opens at once.
 
+**Data folders of the player's choosing** (`client/data_folders.hpp`, `client/data_move.hpp`,
+`client/data_switch.hpp`). `fs_data` is Shooter's Edge's data folder, with a folder for each game in
+it (`q1`, `q2`, ...); `fs_data_game` is the data folder of the game played alone, used as it is, so
+it may be an install (`fs_data_game "~/Games/Quake"`): the game opens in place and is copied nowhere.
+A game's own folder wins over `fs_data`, and the other games never see it.
+
+- **Taking hold.** Either is a wish until the player types `cfg_save` (or `cfg_save_global`); the
+  menu's and the quit's saves do not count. Then a page in the loaded game's look asks whether to
+  move what the folder in use holds. Yes moves it and goes on from the new folder; No goes on from
+  the new folder and leaves the old one unused; Cancel keeps the folder in use. With nothing to
+  move nothing is asked. `""` goes back to the usual folder, the same way.
+- **Remembered** in `folders.cfg` in the player's own folder (`secli path home`), beside the usual
+  data folder and never inside a chosen one: `fs_data "<dir>"`, `fs_data_<id> "<dir>"` a line each.
+  Any program that reads or writes the data folder opens it with `open_folders`, which reads that
+  file (the window, `secli`, the hub's local demos; `sesv` serves a chosen folder's install when it
+  is given neither `--root` nor `fs_basedir_<id>`).
+- **A move loses nothing.** Files are linked into the new folder (same disk) or copied, read back
+  and compared; the choice is written only then, and the old files go only once the game plays from
+  the new folder. Nothing there is written over: the same file is used as it is, in any case of its
+  name; a differing one stays, and so does the old one, and the console names it. Stopped halfway,
+  the old folder is whole and still the one used.
+- **A folder that is not there** (its drive is out) is said on the console and on SELECT GAME. The
+  usual folder is not filled in its place, and the choice is kept for when it is back.
+- **On the command line** (`+set fs_data <dir>`, the older `fs_homedir`, `+set fs_data_game`,
+  `+set fs_data_<id>`) they hold for that run and ask nothing; `fs_data` there sets aside every
+  folder remembered, so a trial run touches none of the player's.
+
 **The player's own files** (`BaseGame::own_files`). Each game keeps its saves (`saves/`), screenshots
 (`screenshots/`) and recordings under the game folder it plays: `<data folder>/q1/id1/`,
 `<data folder>/q2/baseq2/`, and Shooter's Edge's own game `<data folder>/se/id1/`
@@ -302,7 +329,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   the console, 2 a menu, whose pointer then hovers and clicks; 4 a demo's play bar; default 7), so
   `m_release 5` keeps it through a menu, which the keys then drive. `m_pointer`
   dresses the system's pointer as a picture of the game's own (docs/input.md § The pointer's
-  picture), 0 the plain arrow. Closing the window quits.
+  picture), 0 the pointer the game was made with (the plain arrow, or Quake III Arena's cross). Closing the window quits.
 - **The main menu** (ESCAPE; ESCAPE again goes back, and out of it at its root):
   Quake's pages (§ The main menu), every row the game can do working and the rest dimmed.
 - **The console** (the key under ESCAPE): `map <name>` changes the map, `sv <line>` runs a line on
@@ -1127,8 +1154,8 @@ files shares: `engine/vfs` (folders, packs, zips, loose files, a mod over the ba
 | **mods** (`list_mods`) | folders over the base with numbered packs, zips or loose files | the same folders and the same pack format | folders of zips, read in name order, with a description file each |
 | **programs** (`find_program`) | one QC program for the server (`qwprogs.dat`, then `progs.dat`) | a native library of the server's rules | up to three bytecode programs inside its zips, one a side: the server's rules, the client's half (its HUD and prediction), the menus; or native libraries |
 | **maps** (`list_maps`, `map_info`) | BSP 29 or BSP2, the title the world's message | BSP 38 | BSP 46 |
-| **textures** (`map_textures`) | the map carries its pictures (`kits/brush/pictures.hpp`); a PNG or TGA by the texture's name stands in, alpha and all (`textures/<map>/<name>`, then `textures/<name>`) | its own picture files beside the map, by the texture's name | shaders over picture files |
-| **models** (`open_model`) | `.mdl` into the shared vertex-animated form (`kits/morph`), `.spr` sprites, `.bsp` items; a PNG or TGA beside a model stands in for a skin, alpha and all (`progs/player.mdl_0.png`) | its own model files (with `.pcx` skins in a folder a player model) read into the same form | its own model files (a body of head, upper and lower parts, `.skin` files) read into the same form |
+| **textures** (`map_textures`) | the map carries its pictures (`kits/brush/pictures.hpp`); a player's PNG, TGA or JPG by the texture's name stands in, alpha and all, with its bumps and shine (`docs/own-textures.md`; `classic/content/own_pictures.hpp`), loose or in a pack in `textures/`, the same in every game | its own picture files beside the map, by the texture's name | shaders over picture files |
+| **models** (`open_model`) | `.mdl` into the shared vertex-animated form (`kits/morph`), `.spr` sprites, `.bsp` items; a picture beside a model stands in for a skin, alpha, bumps and all (`progs/player.mdl_0.png`; `docs/own-textures.md`) | its own model files (with `.pcx` skins in a folder a player model) read into the same form | its own model files (a body of head, upper and lower parts, `.skin` files) read into the same form |
 | **pictures** (`pictures`) | the graphics archive's lumps and `gfx/*.lmp` in the palette's colours; a PNG or TGA of a picture's name under `gfx/` stands in, alpha and all, at its size or a whole multiple of it | its own picture files (`.pcx`) | its own picture files and shaders |
 | **sounds** (`open_sound`) | WAV files under `sound/` | WAV files under `sound/` | WAV files and other formats under `sound/` |
 | **config files** (`find_config`) | console text at the top of its packs and its mod folder (`exec mymod.cfg`) | the same | the same, inside its zips |
