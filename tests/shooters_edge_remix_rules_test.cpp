@@ -205,7 +205,8 @@ TEST(cr_menu_names_the_menu_s_and_the_letters_game) {
     theirs.width = theirs.height = 256;
     theirs.rgba.assign(size_t{256} * 256 * 4, 9);
     const auto cell = [&theirs](int code) {
-      return theirs.rgba[(static_cast<size_t>(code / 16 * 16 + 8) * 256 + code % 16 * 16 + 8) * 4];
+      const auto at = static_cast<size_t>(code);
+      return theirs.rgba[((at / 16 * 16 + 8) * 256 + at % 16 * 16 + 8) * 4];
     };
     CHECK(!cl::keep_figures(theirs, own, '0') && cell('0') == 9);  // plain figures: nothing to keep
     CHECK(cl::keep_figures(theirs, own, 18));
