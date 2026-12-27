@@ -257,7 +257,7 @@ html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
 .skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}
 html.skin main.watch h2{--gl:24px}
-.skin tr.team td{background:linear-gradient(90deg,var(--t),color-mix(in srgb,var(--t) 25%,transparent))}
+.skin tr.team td{background:var(--t)}
 .skin tr.team .dot{display:none}.skin .viewer,.skin main.watch aside{border-radius:0}
 tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing{color:var(--dim)}
 .overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}
