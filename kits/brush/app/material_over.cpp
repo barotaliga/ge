@@ -375,10 +375,11 @@ void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineS
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                  render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                  const render::FrameTargets& targets, const render::FrameGroup& frame,
-                 const std::function<void()>& solids_drawn) {
+                 OverTurn turn) {
   if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
+  over.white_written = turn == OverTurn::solids || over.white_written;
   MaterialDraw& d = over.draw;
-  const auto part = [&](const char* name, size_t from, size_t to) {
+  const auto draw = [&](const char* name, size_t from, size_t to) {
     encode_calls_over(device, over, pipelines, rec, encoder, targets.hdr_view, targets.depth_view,
                       targets.width, targets.height, over.under.frame, name, from, to,
                       [&](wgpu::RenderPassEncoder& pass, size_t first, size_t last) {
@@ -387,14 +388,10 @@ void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pi
                       });
   };
   const size_t from = std::min(size_t(d.portal_calls), d.calls.size());
-  if (!solids_drawn) {
-    part("material.over", from, d.calls.size());
-    return;
-  }
   const size_t solid = std::clamp(size_t(d.solid_calls), from, d.calls.size());
-  part("material.over", from, solid);
-  solids_drawn();
-  part("material.over.blend", solid, d.calls.size());
+  if (turn == OverTurn::all) draw("material.over", from, d.calls.size());
+  if (turn == OverTurn::solids) draw("material.over", from, solid);
+  if (turn == OverTurn::rest) draw("material.over.blend", solid, d.calls.size());
 }
 
 }  // namespace ge::brush::app
