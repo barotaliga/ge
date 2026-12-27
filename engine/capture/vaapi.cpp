@@ -457,12 +457,13 @@ struct PlatformEncoder::Impl {
   }
 };
 
-std::string_view platform_encoder_name() {
+std::string_view platform_encoder_name(PlatformCodec c) {
+  if (c != PlatformCodec::kH264) return "";
   std::string why;
   const VaTable* va = va_table(why);
   return va && !va->nodes().empty() ? "vaapi" : "";
 }
-std::string_view platform_decoder_name() { return ""; }
+std::string_view platform_decoder_name(PlatformCodec) { return ""; }
 
 PlatformEncoder::PlatformEncoder() = default;
 PlatformEncoder::~PlatformEncoder() = default;

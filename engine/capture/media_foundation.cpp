@@ -372,15 +372,19 @@ class Session {
 
 }  // namespace
 
-std::string_view platform_encoder_name() {
-  static const bool any = [] {
+std::string_view platform_encoder_name(PlatformCodec c) {
+  const auto lists = [](PlatformCodec codec) {
     std::string why;
     const MfApi* mf = mf_api(why);
-    return mf && !encoders(*mf, PlatformCodec::kH264).empty();
-  }();
-  return any ? "media-foundation" : "";
+    return mf && !encoders(*mf, codec).empty();
+  };
+  static const bool h264 = lists(PlatformCodec::kH264), hevc = lists(PlatformCodec::kHevc);
+  return (c == PlatformCodec::kHevc ? hevc : h264) ? "media-foundation" : "";
 }
-std::string_view platform_decoder_name() { return platform_encoder_name(); }
+// The decoder below reads H.264 alone.
+std::string_view platform_decoder_name(PlatformCodec c) {
+  return c == PlatformCodec::kH264 ? platform_encoder_name(c) : "";
+}
 
 struct PlatformEncoder::Impl {
   Session session;

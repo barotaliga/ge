@@ -83,8 +83,8 @@ constexpr const char* kNoPlatformEncoder =
     "replay)";
 }  // namespace
 
-std::string_view platform_encoder_name() { return ""; }
-std::string_view platform_decoder_name() { return ""; }
+std::string_view platform_encoder_name(PlatformCodec) { return ""; }
+std::string_view platform_decoder_name(PlatformCodec) { return ""; }
 
 struct PlatformEncoder::Impl {};
 PlatformEncoder::PlatformEncoder() = default;

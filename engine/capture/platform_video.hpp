@@ -46,11 +46,11 @@
 
 namespace ge::capture {
 
-// The platform's encoder's name ("videotoolbox", "media-foundation", "vaapi"), or "" when this
-// build or this machine has none.
-std::string_view platform_encoder_name();
-// The platform's decoder's name, or "".
-std::string_view platform_decoder_name();
+// The platform's encoder's name for a codec ("videotoolbox", "media-foundation", "vaapi"), or ""
+// when this build or this machine has none.
+std::string_view platform_encoder_name(PlatformCodec c = PlatformCodec::kH264);
+// The platform's decoder's name for a codec, or "".
+std::string_view platform_decoder_name(PlatformCodec c = PlatformCodec::kH264);
 
 struct PlatformVideoOptions {
   int width = 0, height = 0;  // both even

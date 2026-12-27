@@ -102,8 +102,8 @@ Cf<CFMutableDictionaryRef> nv12_attributes(int width, int height) {
 
 }  // namespace
 
-std::string_view platform_encoder_name() { return "videotoolbox"; }
-std::string_view platform_decoder_name() { return "videotoolbox"; }
+std::string_view platform_encoder_name(PlatformCodec) { return "videotoolbox"; }
+std::string_view platform_decoder_name(PlatformCodec) { return "videotoolbox"; }
 
 struct PlatformEncoder::Impl {
   PlatformCodec codec = PlatformCodec::kH264;
