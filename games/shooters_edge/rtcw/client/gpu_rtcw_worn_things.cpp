@@ -490,7 +490,8 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
     ge::assets::Image picture;
     // A side's colours are dyed into the game's own skin: a picture of the player's has none.
     bool own = false;
-    const std::string_view asked = side != 0 && man.skins[side].empty() ? "" : name;
+    const bool dyed = side != 0 && man.skins[side].empty();
+    const std::string asked = dyed ? std::string() : name;
     if (!rtcw_worn_picture(*r.files, asked, skins, picture, 0, &own)) continue;
     const std::string material = name.substr(0, name.rfind('.')) + std::string(kNamed[side]);
     f.dress[side] = dressed_in(material);
