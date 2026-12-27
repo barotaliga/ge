@@ -213,7 +213,8 @@ TEST(a_fence_throws_the_shadow_of_its_bars) {
   const rl::Field f = rl::build_field(s, lamps_alone());
   double sum = 0, off = 0;
   int n = 0, dark = 0, bright = 0;
-  for (double z = -2; z < 2; z += 0.05) {
+  for (int step = -40; step < 40; ++step) {
+    const double z = 0.05 * step;
     const double x = 1.6, dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
     const double d = std::sqrt(dx * dx + 9 + dz * dz);
     const double whole = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
