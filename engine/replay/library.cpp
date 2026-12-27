@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <span>
 #include <system_error>
@@ -22,6 +23,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "core/busy.hpp"
 #include "core/replace_file.hpp"
 #include "core/side_work.hpp"
 #include "replay/demo_name.hpp"
@@ -326,17 +328,28 @@ struct RecordingLibrary::Works {
     show(list);
     shown_at = saved_at = Clock::now();
 
-    core::run_pieces(to_read.size(), {.beside_a_game = beside_a_game, .most = g.threads},
-                     job ? job->leg() : core::Leg(), [&](size_t i) {
-                       if (beside_a_game) wait_out_the_match();
-                       if (!goes_on()) return;
-                       KeptRecording k;
-                       {
-                         const std::lock_guard lock(list_m);
-                         k = *list[to_read[i]].kept;
-                       }
-                       put_in(to_read[i], known_of(read_one(std::move(k), g), g), g);
-                     });
+    std::optional<core::Busy> busy;
+    if (beside_a_game && !to_read.empty()) busy.emplace("Reading demos", 0);
+    std::atomic<size_t> ended_reading{0};
+    core::run_pieces(
+        to_read.size(), {.beside_a_game = beside_a_game, .most = g.threads},
+        job ? job->leg() : core::Leg(), [&](size_t i) {
+          if (beside_a_game && paused) {
+            busy->rest(true);
+            wait_out_the_match();
+            busy->rest(false);
+          }
+          if (!goes_on()) return;
+          KeptRecording k;
+          {
+            const std::lock_guard lock(list_m);
+            k = *list[to_read[i]].kept;
+          }
+          put_in(to_read[i], known_of(read_one(std::move(k), g), g), g);
+          if (busy)
+            busy->share(static_cast<double>(++ended_reading) / static_cast<double>(to_read.size()));
+        });
+    busy.reset();
     if (unsaved) save(g, list);
     unsaved = false;
     show(list);

@@ -220,3 +220,39 @@ TEST(sink_puts_what_was_drawn_last_under_the_rest) {
   dl.sink(2, 5);  // `at` past `from`: nothing moves
   CHECK(dl.size() == 3);
 }
+
+TEST(background_jobs_stand_at_the_top_right_while_the_console_is_down) {
+  console::Console c;
+  console::ConsoleView v(c);
+  const std::vector<core::BusyRow> jobs = {{"Upscaling HUD", 0.42}, {"Reading demos", -1}};
+  ui::ConsoleStyle style;
+  style.busy = &jobs;
+  ui::DrawList dl;
+  dl.begin(1280, 720);
+  ui::draw_console(dl, v, style);
+  CHECK(!has_text_run(dl, "Upscaling HUD"));  // closed: nothing
+  v.toggle();
+  v.frame(10);
+  dl.begin(1280, 720);
+  ui::draw_console(dl, v, style);
+  CHECK(has_text_run(dl, "Upscaling HUD") && has_text_run(dl, "42%"));
+  CHECK(has_text_run(dl, "Reading demos") && !has_text_run(dl, "0%"));
+  for (const ui::Cmd& k : dl.cmds())
+    if (k.kind == ui::CmdKind::text && k.text.text == "Upscaling HUD")
+      CHECK(k.text.x > 640 && k.text.baseline < 60);
+
+  // More than fit are counted, and the list goes when the jobs do.
+  const std::vector<core::BusyRow> many(7, {"Reading demos", 0.5});
+  style.busy = &many;
+  dl.begin(1280, 720);
+  ui::draw_console(dl, v, style);
+  CHECK(has_text_run(dl, "+3 more"));
+  style.busy = nullptr;
+  dl.begin(1280, 720);
+  ui::draw_console(dl, v, style);
+  const size_t none = dl.size();
+  const core::Busy just_begun("Upscaling HUD");
+  dl.begin(1280, 720);
+  ui::draw_console(dl, v, style);
+  CHECK(dl.size() == none);  // what may be over at once is not shown
+}
