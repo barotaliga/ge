@@ -14,6 +14,7 @@
 // ge:summary The pictures a 29 or BSP2 map carries itself: each miptex's size and four levels
 // ge:keywords pictures miptex mips texture-pixels lump palette-indices map-pictures embedded
 // ge:keywords read_map_pictures v29 bsp2 textures full-colour rgba alpha replacement
+// ge:keywords surface-maps own-texture
 // ge:keywords face-light opacity hidden glow repeats texture-scale terrain-blend
 // ge:skill brush
 // ge:test tests/brush_pictures_test.cpp
@@ -23,6 +24,8 @@
 #include <span>
 #include <string>
 #include <vector>
+
+#include "brush/surface_maps.hpp"
 
 namespace ge::brush {
 
@@ -56,6 +59,13 @@ struct MapPicture {
   // picture is that file alone (no layers laid over it, no glow added): an enhanced copy of it is
   // found by this.
   std::string file;
+  // The file its first layer came from, without its extension, whatever was laid over it ("" where
+  // the game's reader does not say).
+  std::string base;
+  // `rgba` is a picture of the player's own, in the game's place; its maps and theirs beside the
+  // game's own picture are in `maps`.
+  bool own = false;
+  SurfaceMaps maps;
   // HOW ITS FACES ARE DRAWN, where the game's reader knows more than the map stores (a 46 map's
   // textures are materials: material_face.hpp). Left as they stand, the map's own marks rule.
   // - `light`: what lights its faces.
