@@ -60,7 +60,7 @@ int32_t morph_of(const MorphStore& store, const void* key);
 // row; z the share of the older frame (its bits); w how: 0 the mesh's own vertices, 1 frame y
 // alone (its directions as stored), 2 the two blended.
 struct StageMorph {
-  float toward[4] = {};
+  float toward[4] = {};  // w: its figure in the living light, one past it; 0 none
   float ambient[4] = {};
   float directed[4] = {};
   float ambient_bytes[4] = {};

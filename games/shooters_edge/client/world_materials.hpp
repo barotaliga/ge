@@ -65,6 +65,7 @@
 #include "render/xray.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/things_living.hpp"
 #include "shooters_edge/client/world_things.hpp"
 
 namespace ge::brush::app {
@@ -224,10 +225,21 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
 std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w);
 // The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
 // added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
-// triangle, a box each, its owner the entity) when within `reach_m` of `eye_m`.
+// triangle, a box each, its owner the entity) when within `reach_m` of `eye_m`. `keys`: each box's
+// number among the living light's figures (things_living.hpp's `thing_key`).
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
-                       std::vector<float>& triangles,
-                       std::vector<ge::brush::app::CasterBox>& boxes);
+                       std::vector<float>& triangles, std::vector<ge::brush::app::CasterBox>& boxes,
+                       std::vector<int>* keys = nullptr);
+// UNDER THE LIVING LIGHT (r_living, things_living.hpp): the pipelines that light the game's things
+// by it, made once (`due`: not yet, though they are drawn over the frame); which of the frame begun
+// it lights, and then the figure each of those is (`figures` in step with them, −1 none), before
+// `prepare_materials_over`. A frame told nothing keeps the light grid's.
+bool materials_living_due(const WorldMaterials& w, const ge::render::Relight& light);
+void add_materials_living(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
+                          WorldMaterials& w, const ge::render::Relight& light);
+void materials_lit(const WorldMaterials& w, std::vector<LitThing>& out);
+void materials_lit_by(WorldMaterials& w, std::span<const LitThing> things,
+                      std::span<const int32_t> figures);
 // THE FIGURES SEEN THROUGH WALLS (client/xray.hpp, demo_xray): the game's figures of the last
 // frame, in either look, as world triangles (m, nine floats a triangle) and a body each.
 void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vector<float>& triangles,

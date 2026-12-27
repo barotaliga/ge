@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <string_view>
 
 #include "brush/app/lattice_noise.hpp"
 #include "brush/app/material.wgsl.hpp"
@@ -96,6 +97,15 @@ MaterialDraw::State flipped(MaterialDraw::State state);
 constexpr uint8_t kLesser = 255;
 // The most draws a stage comes to: two for its blend, one to hold what it added to white.
 constexpr int kStageParts = 3;
+// What a stage's pipeline is made of beside its state: the shader, the groups it binds (null: the
+// frame's and the pictures' alone) and what its label starts with (empty: the draw's own).
+struct StageShader {
+  wgpu::ShaderModule module;
+  wgpu::PipelineLayout layout;
+  std::string_view label;
+};
+uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const MaterialDraw& draw,
+                      const StageShader& shader, const MaterialDraw::State& state);
 int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[kStageParts],
                 bool mesh = false);
 Axes axes_of(float pitch, float yaw, float roll);

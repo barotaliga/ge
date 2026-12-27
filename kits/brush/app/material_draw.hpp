@@ -71,6 +71,7 @@
 #include "brush/app/distance_fog.hpp"
 #include "brush/app/material_light.hpp"
 #include "brush/app/material_lines.hpp"
+#include "brush/app/material_living.hpp"
 #include "brush/app/material_morph_draw.hpp"
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
@@ -154,6 +155,10 @@ struct MaterialView {
   std::span<const PlacedModel> models;
   // The meshes that are not the map, in the game's entity order.
   std::span<const PlacedMesh> meshes;
+  // Which figure of the living light each of them is (`relight_body`'s number), in step with them;
+  // −1, or past the end: none, so it keeps the light it brings. Read by a draw made for it
+  // (material_living.hpp's `add_material_living`).
+  std::span<const int32_t> figures;
   // What a game stands at the map's portal surfaces: mirrors and cameras (material_portal.hpp).
   std::span<const PortalPlace> portals;
   // The lights that move (material_light.hpp), in the game's order: the first
@@ -325,6 +330,7 @@ struct MaterialDraw {
   // 1 not behind, 2 equal), cull (Cull's number), decal offset.
   using State = std::tuple<uint8_t, uint8_t, bool, uint8_t, uint8_t, bool>;
   std::map<State, uint32_t> pipelines;
+  MaterialLiving living;  // the meshes' lit stages under the living light (material_living.hpp)
   // A frame's draws, in order.
   struct Call {
     uint32_t pipeline = 0;

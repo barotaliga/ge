@@ -1,11 +1,12 @@
 // THE GAME'S OWN THINGS IN THE LIVING LIGHT (world_draw_internal.hpp, r_living): a game that draws
 // its figures, items and shots with the map's materials (world_things.hpp) has each stand in the
-// living light as our models do, so the lamps and the moment's lights (a blast, a gun's flash, a
-// bolt) throw its shadow on the map. Its pictures keep the game's own light.
+// living light as our models do: the lamps and the moment's lights (a blast, a gun's flash, a
+// bolt) throw its shadow on the map, and light it at the pixel where its materials ask for the
+// game's own light (things_living.hpp).
 //
-// ge:summary A game's own figures, items and shots throw shadows in the living light (r_living)
+// ge:summary A game's own figures, items and shots lit and casting in the living light (r_living)
 // ge:keywords living-shades r_living shadow figure item shot flash blast stand_things_living
-// ge:keywords encode_things_living add_living_shades q3 materials_casters
+// ge:keywords encode_things_living add_living_shades q3 materials_casters stand_held_living
 // ge:skill render brush shooter
 // ge:test tests/brush_living_shades_test.cpp
 #include <algorithm>
@@ -22,8 +23,6 @@ namespace shooters_edge::client::detail::world_draw {
 
 namespace {
 
-// Their numbers among the living light's figures: past every entity our own models carry.
-constexpr int kThingKeys = 1 << 20;
 // How far beside a body its shade on the ground reaches, of how far a wall shades a floor
 // (r_ao_radius).
 constexpr double kGroundReach = 0.7;
@@ -51,33 +50,60 @@ float round_of(const ba::CasterBox& b, std::span<const float> corners) {
 
 bool living_shades_due(const WorldDraw& f) {
   return f.bsp.living && f.bsp.living->made &&
-         (!f.ground_shades.made || (f.materials && !f.living_shades.made));
+         (!f.ground_shades.made ||
+          (f.materials &&
+           (!f.living_shades.made || materials_living_due(*f.materials, f.bsp.living->relight))));
 }
 
 void add_living_shades(ge::gpu::Device& d, WorldDraw& f) {
   if (!living_shades_due(f)) return;
   ba::create_ground_shades(d, f.pipelines, f.bsp.living->relight, f.ground_shades);
-  if (f.materials) ba::create_living_shades(d, f.pipelines, f.living_shades);
+  if (!f.materials) return;
+  ba::create_living_shades(d, f.pipelines, f.living_shades);
+  add_materials_living(d, f.pipelines, *f.materials, f.bsp.living->relight);
 }
 
 void read_things_living(WorldDraw& f, const double eye[3]) {
   f.casters.clear();
   f.caster_boxes.clear();
+  f.caster_keys.clear();
+  f.things_lit.clear();
   if (!f.materials || (f.picture && !f.picture->draw_entities)) return;
   GE_ZONE("living.things");
-  materials_casters(*f.materials, eye, kCasterReachM, f.casters, f.caster_boxes);
+  materials_casters(*f.materials, eye, kCasterReachM, f.casters, f.caster_boxes, &f.caster_keys);
+  materials_lit(*f.materials, f.things_lit);
+}
+
+void stand_held_living(WorldDraw& f) {
+  f.things_figures.assign(f.things_lit.size(), -1);
+  for (size_t t = 0; t < f.things_lit.size(); ++t) {
+    const LitThing& it = f.things_lit[t];
+    if (!it.held) continue;
+    // It stands inside its bearer's own round: no figure's shadow on it.
+    f.things_figures[t] =
+        living_figure(f.models.in_living, it.key, it.lo, it.hi, nullptr, 0, false, false);
+    least_living_light(f.models.in_living, it.key, it.own);
+  }
 }
 
 void stand_things_living(WorldDraw& f) {
   f.shade_bodies.clear();
   if (!f.living_shades.made) return;
-  int nameless = 0;
-  for (const ba::CasterBox& b : f.caster_boxes) {
-    const int key = b.owner >= 0 ? kThingKeys + b.owner : -kThingKeys - ++nameless;
-    f.shade_bodies.push_back(
-        {living_figure(f.models.in_living, key, b.lo, b.hi, nullptr, round_of(b, f.casters)),
-         b.first, b.count});
+  for (size_t c = 0; c < f.caster_boxes.size() && c < f.caster_keys.size(); ++c) {
+    const ba::CasterBox& b = f.caster_boxes[c];
+    f.shade_bodies.push_back({living_figure(f.models.in_living, f.caster_keys[c], b.lo, b.hi,
+                                            nullptr, round_of(b, f.casters)),
+                              b.first, b.count});
   }
+  // One asked for already (a caster within reach) is the same figure; the others throw no shadow.
+  for (size_t t = 0; t < f.things_lit.size() && t < f.things_figures.size(); ++t) {
+    const LitThing& it = f.things_lit[t];
+    if (it.held) continue;
+    f.things_figures[t] =
+        living_figure(f.models.in_living, it.key, it.lo, it.hi, nullptr, 0, false);
+    least_living_light(f.models.in_living, it.key, it.own);
+  }
+  if (f.materials) materials_lit_by(*f.materials, f.things_lit, f.things_figures);
 }
 
 void prepare_ground_living(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o) {

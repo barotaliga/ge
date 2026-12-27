@@ -33,9 +33,22 @@ using ui::Align;
 constexpr std::string_view kDot = "  \xc2\xb7  ";
 // The keys told at the foot, the ones a player needs most first: a narrow page leaves out the last
 // ones before the way back.
-constexpr std::string_view kKeysLine =
-    "ENTER JOIN   SPACE PREVIEW   F FIND   TAB FILTERS   LEFT/RIGHT/O SORT   B FAVOURITE   "
-    "R REFRESH   ESC BACK";
+struct KeyWord {
+  std::string_view words;
+  bool (ServerBrowser::*told)() const = nullptr;  // null: always
+};
+constexpr KeyWord kListKeys[] = {{"ENTER JOIN"},
+                                 {"W WATCH", &ServerBrowser::can_watch},
+                                 {"J JOIN THE BEST"},
+                                 {"SPACE PREVIEW"},
+                                 {"F FIND"},
+                                 {"TAB FILTERS"},
+                                 {"LEFT/RIGHT/O SORT"},
+                                 {"B FAVOURITE"},
+                                 {"R REFRESH"},
+                                 {"X ROUTES", &ServerBrowser::knows_routes},
+                                 {"ESC BACK"}};
+constexpr std::string_view kGap = "   ";  // between two keys
 
 constexpr std::string_view kTypingLine =
     "TYPE A PLAYER, MAP, MOD OR MODE   ENTER BACK TO THE LIST   DELETE CLEARS   ESC CLEARS";
@@ -43,10 +56,15 @@ constexpr std::string_view kPreviewLine =
     "ENTER JOIN   W WATCH   A WAIT   LEFT/RIGHT PLAYER   P FRIEND   UP/DOWN SERVER   ESC BACK";
 constexpr std::string_view kFiltersLine = "LEFT/RIGHT CHANGE   1-9 SAVED FILTERS   ESC BACK";
 
-std::string_view keys_line(const ServerBrowser& page) {
-  if (page.view() == BrowserView::preview) return kPreviewLine;
-  if (page.view() == BrowserView::filters) return kFiltersLine;
-  return page.searching() ? kTypingLine : kKeysLine;
+std::string keys_line(const ServerBrowser& page) {
+  if (page.view() == BrowserView::preview) return std::string(kPreviewLine);
+  if (page.view() == BrowserView::filters) return std::string(kFiltersLine);
+  if (page.searching()) return std::string(kTypingLine);
+  std::string all;
+  for (const KeyWord& key : kListKeys)
+    if (key.told == nullptr || (page.*key.told)())
+      all.append(all.empty() ? "" : kGap).append(key.words);
+  return all;
 }
 
 constexpr float kStep = 4;  // one grid step at the 720 px reference
@@ -314,7 +332,9 @@ std::string facts_line(const ServerBrowser& page, const net::ServerEntry& e) {
                                 std::to_string(in.max_spectators) + " WATCHING"
                           : std::string());
   parts.emplace_back((e.from & net::kServerFromLan) != 0 ? "LAN" : "");
-  parts.push_back(page.path_summary());
+  const std::string way =
+      page.route_words(page.rows()[static_cast<size_t>(std::max(0, page.selected()))]);
+  parts.push_back(way.empty() ? page.path_summary() : capitals(way));
   std::erase(parts, std::string());
   return joined(parts);
 }
@@ -341,8 +361,7 @@ void put_line(const Paper& p, float baseline, const std::string& words, ui::Colo
 }
 
 std::string fitted_keys(const Paper& p, const ServerBrowser& page) {
-  constexpr std::string_view kGap = "   ";
-  std::string line(keys_line(page));
+  std::string line = keys_line(page);
   while (p.light.advance(line, p.word()) > p.inner()) {
     const size_t back = line.rfind(kGap);
     if (back == std::string::npos || back == 0) break;
