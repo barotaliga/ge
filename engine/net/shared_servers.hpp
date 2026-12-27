@@ -13,7 +13,14 @@
 //   game q2         // the game it lists ("" or no line: any game)
 //   type game       // game: a master on the game's own protocol; community: the engine's master
 //                   // (net/master.hpp), which our own servers can be announced to
+//   ask 1           // 0: switched off, a master the game ships included
 //   announce 0      // 1: programs that are listed (servers, TV, forward, proxy) report to it
+//
+// MASTERS THE GAME SHIPS (`ShippedServer`) are asked beside the folder's, so a new player finds
+// servers at once. They are the program's, never written into the folder: an update brings its new
+// ones to everybody and drops a dead one. A file in the folder with the same name or address, for
+// the same game, stands in place of the shipped one: `ask 0` switches it off, another address
+// moves it. A shipped master is never announced to.
 //
 // ASKING IS THE DEFAULT. Nothing is announced to a master whose file does not say `announce 1`, so
 // a server started to try something never turns up in public by accident.
@@ -27,13 +34,14 @@
 //
 // ge:summary The servers folder every program shares: a file a master, read, written and expanded
 // ge:keywords net master masters shared-servers servers-folder data-folder masters-folder hub
-// ge:keywords rendezvous announce community-master shared one-file-per-master sv_master
+// ge:keywords shipped-masters default-masters rendezvous announce community-master shared one-file-per-master sv_master
 // ge:skill net
 // ge:test tests/net_shared_servers_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,7 +59,18 @@ struct SharedServer {
   std::string game;     // the game it lists, "" any
   bool community = false;
   bool announce = false;
-  std::filesystem::path file;
+  bool ask = true;             // false: switched off
+  bool shipped = false;        // the game's own, with no file
+  std::filesystem::path file;  // empty for a shipped one
+};
+
+// One of the masters a game ships. `game` as the folder's files name it; `address` with its port.
+struct ShippedServer {
+  const char* name = "";
+  const char* address = "";
+  const char* game = "";
+  SharedKind kind = SharedKind::master;
+  bool community = false;
 };
 
 struct SharedServers {
@@ -62,8 +81,10 @@ struct SharedServers {
 // `<data folder>/servers`, "" for "".
 std::filesystem::path shared_servers_folder(std::string_view data_folder);
 
-// Every file of the servers folder `folder` ("" or missing: none).
-SharedServers read_shared_servers(const std::filesystem::path& folder);
+// Every file of the servers folder `folder` ("" or missing: none), then those of `shipped` that no
+// file stands in place of.
+SharedServers read_shared_servers(const std::filesystem::path& folder,
+                                  std::span<const ShippedServer> shipped = {});
 
 // One file's text; false with `error` when it names no address or a line does not read.
 bool read_shared_server(std::string_view text, SharedServer& out, std::string& error);
@@ -73,8 +94,8 @@ std::string shared_server_text(const SharedServer& s);
 // names the address is left as it is (and `s.file` says which). False with `error`.
 bool write_shared_server(const std::filesystem::path& folder, SharedServer& s, std::string& error);
 
-// Which of them a program wants. `game` "" takes every game's; a file that names no game is
-// everyone's.
+// Which of them a program wants; one switched off is never among them. `game` "" takes every
+// game's; a file that names no game is everyone's.
 struct SharedWant {
   SharedKind kind = SharedKind::master;
   std::string game;

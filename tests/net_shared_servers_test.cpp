@@ -120,3 +120,45 @@ TEST(shared_stands_for_the_folder_in_a_setting) {
   CHECK(said.size() == 1);  // the folder's bad one is left out; the setting's own is refused
   CHECK(!master_addresses("10.0.0.2:99999", {}, out, said, error) && !error.empty());
 }
+
+TEST(masters_the_game_ships_are_asked_until_a_file_says_otherwise) {
+  const ShippedServer ships[] = {{"one", "one.example.org:27000", "q1"},
+                                 {"two", "two.example.org:27000", "q1"},
+                                 {"both", "both.example.org:27900", "q1"},
+                                 {"both", "both.example.org:27900", "q2"}};
+  const fs::path dir = scratch("ships");
+  SharedWant want;
+  want.game = "q1";
+  // A new player, with no folder at all.
+  CHECK((shared_addresses(read_shared_servers("", ships), want) ==
+         Words{"one.example.org:27000", "two.example.org:27000", "both.example.org:27900"}));
+  want.announce = true;
+  CHECK(shared_addresses(read_shared_servers(dir, ships), want).empty());
+  want.announce = false;
+  // A player with a master of their own, one switched off by its name's file, one by its address
+  // for one game only.
+  write(dir / "masters" / "mine.cfg", "address 10.0.0.1:27000\ngame q1\n");
+  write(dir / "masters" / "two.cfg", "address elsewhere.example.org:27000\nask 0\n");
+  SharedServer off;
+  off.address = "BOTH.example.org:27900";
+  off.game = "q1";
+  off.ask = false;
+  std::string error;
+  CHECK_MSG(write_shared_server(dir, off, error), error);
+  const SharedServers all = read_shared_servers(dir, ships);
+  CHECK(all.problems.empty());
+  CHECK((shared_addresses(all, want) == Words{"10.0.0.1:27000", "one.example.org:27000"}));
+  want.game = "q2";
+  CHECK((shared_addresses(all, want) == Words{"both.example.org:27900"}));
+  // The next version ships another: it is asked beside what the player chose.
+  const ShippedServer later[] = {{"two", "two.example.org:27000", "q1"},
+                                 {"new", "new.example.org:27000", "q1"}};
+  want.game = "q1";
+  CHECK((shared_addresses(read_shared_servers(dir, later), want) ==
+         Words{"10.0.0.1:27000", "new.example.org:27000"}));
+  // Switched on again in the same file.
+  off.ask = true;
+  CHECK(write_shared_server(dir, off, error));
+  CHECK((shared_addresses(read_shared_servers(dir), want) ==
+         Words{"BOTH.example.org:27900", "10.0.0.1:27000"}));
+}

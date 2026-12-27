@@ -80,6 +80,14 @@ std::string name_from(std::string_view address) {
   return out.empty() ? "server" : out;
 }
 
+// Host names have no case.
+bool same_address(std::string_view a, std::string_view b) {
+  return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](char x, char y) {
+    return std::tolower(static_cast<unsigned char>(x)) ==
+           std::tolower(static_cast<unsigned char>(y));
+  });
+}
+
 bool plain_name(std::string_view name) {
   return !name.empty() && name.front() != '.' &&
          name.find_first_of("/\\:*?\"<>|") == std::string_view::npos;
@@ -112,13 +120,15 @@ bool read_shared_server(std::string_view text, SharedServer& out, std::string& e
       out.community = value == "community";
     } else if (key == "announce") {
       ok = on_or_off(value, out.announce);
+    } else if (key == "ask") {
+      ok = on_or_off(value, out.ask);
     } else {
       ok = false;
     }
     if (!ok) {
-      error =
-          "line " + std::to_string(number) + " does not read: '" + std::string(line) +
-          "'; next: write address host:port, game <id>, type game or community, announce 0 or 1";
+      error = "line " + std::to_string(number) + " does not read: '" + std::string(line) +
+              "'; next: write address host:port, game <id>, type game or community, ask 0 or 1, "
+              "announce 0 or 1";
       return false;
     }
   }
@@ -149,6 +159,7 @@ std::string shared_server_text(const SharedServer& s) {
       break;
   }
   out += "address " + s.address + "\n";
+  if (!s.ask) out += "ask 0  // switched off; take this line out to ask it again\n";
   if (s.kind != SharedKind::master) return out;
   out += "game \"" + s.game + "\"  // the game it lists; \"\" any\n";
   out += std::string("type ") + (s.community ? "community" : "game") +
@@ -158,10 +169,10 @@ std::string shared_server_text(const SharedServer& s) {
   return out;
 }
 
-SharedServers read_shared_servers(const fs::path& folder) {
+SharedServers read_shared_servers(const fs::path& folder, std::span<const ShippedServer> shipped) {
   SharedServers out;
-  if (folder.empty()) return out;
   for (const SharedKind kind : kKinds) {
+    if (folder.empty()) break;
     std::error_code ec;
     std::vector<fs::path> files;
     for (fs::directory_iterator it(folder / folder_of(kind), ec), end; !ec && it != end;
@@ -187,6 +198,25 @@ SharedServers read_shared_servers(const fs::path& folder) {
         out.problems.push_back(file.string() + " is left out: " + error);
     }
   }
+  const size_t files = out.all.size();
+  for (const ShippedServer& g : shipped) {
+    bool replaced = false;
+    for (size_t i = 0; i < files && !replaced; i++) {
+      const SharedServer& o = out.all[i];
+      replaced = o.kind == g.kind && o.community == g.community &&
+                 (o.game.empty() || o.game == g.game) &&
+                 (o.name == g.name || same_address(o.address, g.address));
+    }
+    if (replaced) continue;
+    SharedServer s;
+    s.kind = g.kind;
+    s.name = g.name;
+    s.address = g.address;
+    s.game = g.game;
+    s.community = g.community;
+    s.shipped = true;
+    out.all.push_back(std::move(s));
+  }
   return out;
 }
 
@@ -210,12 +240,13 @@ bool write_shared_server(const fs::path& folder, SharedServer& s, std::string& e
     return fs::exists(dir / (name + ".cfg"), ec);
   };
   for (const SharedServer& o : now.all)
-    if (o.kind == s.kind && o.address == s.address && o.community == s.community &&
+    if (o.kind == s.kind && same_address(o.address, s.address) && o.community == s.community &&
         (s.name.empty() || s.name == o.name) && (o.game.empty() || o.game == s.game) &&
         (o.announce || !s.announce)) {
       s.name = o.name;
       s.file = o.file;
-      return true;
+      if (o.ask == s.ask) return true;
+      break;  // its file written again, switched on or off
     }
   if (s.name.empty()) {
     const std::string base = name_from(s.address);
@@ -236,7 +267,7 @@ bool write_shared_server(const fs::path& folder, SharedServer& s, std::string& e
 std::vector<std::string> shared_addresses(const SharedServers& s, const SharedWant& want) {
   std::vector<std::string> out;
   for (const SharedServer& o : s.all) {
-    if (o.kind != want.kind) continue;
+    if (o.kind != want.kind || !o.ask) continue;
     if (!want.game.empty() && !o.game.empty() && o.game != want.game) continue;
     if (o.kind == SharedKind::master && o.community != want.community) continue;
     if (want.announce && !o.announce) continue;

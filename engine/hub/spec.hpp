@@ -30,6 +30,7 @@
 
 #include "hub/poller.hpp"
 #include "net/server_list.hpp"
+#include "net/shared_servers.hpp"
 #include "vfs/search.hpp"
 
 namespace ge::hub {
@@ -130,6 +131,7 @@ struct HubSpec {
   // for its browser, asked as well. Unset: none.
   std::function<std::string()> data_folder;
   std::function<std::vector<std::string>()> known_masters;
+  std::span<const net::ShippedServer> shipped;  // the masters the game ships
   // The content paths a demo (its replay file's bytes) needs, '/'-separated, lower case; a name
   // ending in '/' takes the whole folder. False with the reason when the demo does not read.
   std::function<bool(std::span<const uint8_t> demo, std::vector<std::string>& names,

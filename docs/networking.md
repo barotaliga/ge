@@ -304,15 +304,25 @@ They all read the `servers` folder of the player's data folder when they start:
 <data folder>/servers/<game>.servers          the servers the browser met, favourites among them
 ```
 
-One small file each, so a master is shared by handing over a file, and switched off by taking it out:
+One small file each, so a master is shared by handing over a file and forgotten by taking it out:
 
 ```
 // The arena community's master
 address master.example.org:27000
 game q2           // the game it lists; "" or no line: any
 type game         // game: the game's own kind of master; community: the engine's (docs/hub.md)
+ask 1             // 0: switched off
 announce 0        // 1: the servers you run are listed there
 ```
+
+**A game ships its masters** (`net::ShippedServer`: a name, an address and the game, handed to
+`BrowserGame::shipped`, `HubSpec::shipped` and the CLI's `Spec::shipped`), so JOIN A GAME finds
+servers on a fresh install. They are asked beside the folder's and never written into it, so an
+update brings its new ones to every player and drops the dead ones. A file with a shipped one's name
+or address, for the same game, stands in its place: `ask 0` switches it off (what `masters remove`
+writes), another address moves it. A shipped master is only asked, never announced to, and one that
+does not resolve is no trouble to the player. Every name is looked up at once
+(`resolve_ipv4_all`), so the page waits for the slowest and not for each in turn.
 
 - **Only asked, unless the file says `announce 1`.** A server started to try something never shows
   up in public by accident. Only a `community` master is announced to by the engine; a game with
@@ -330,7 +340,8 @@ announce 0        // 1: the servers you run are listed there
 - A file that does not read is left out with a line saying which and why; a master that does not
   resolve too, so everything starts offline.
 
-What a game gives: `BrowserGame::folder` and `id`; `ServerGame::data_folder` and `shared_game`;
+What a game gives: `shipped`, above; `BrowserGame::folder` and `id`; `Asks::shared_game` of the
+CLI (one that serves several games asks each game's own masters); `ServerGame::data_folder` and `shared_game`;
 `HubSpec::data_folder`, `browse_game` and `known_masters` (the masters its install names, so the hub
 asks those the browser asks); a program that only takes `--master` calls `master_addresses`.
 

@@ -50,7 +50,7 @@ std::vector<std::string> words_of(std::string_view text) {
 }  // namespace
 
 void ServerBrowser::State::open_shared() {
-  shared = {};
+  shared = net::read_shared_servers({}, game.shipped);
   const std::filesystem::path folder = net::shared_servers_folder(game.folder);
   if (folder.empty()) return;
   for (const Moved& m : kMoved) {
@@ -67,6 +67,12 @@ void ServerBrowser::State::open_shared() {
       if (m.kind == net::SharedKind::master && !link && word.find(':') == std::string::npos)
         word += ':' + std::to_string(m.community ? net::kMasterPort : game.master_port);
       s.address = std::move(word);
+      // One the game ships is asked already, and needs no file that would outlive it.
+      const auto same = [&](const net::SharedServer& o) {
+        return o.shipped && o.kind == s.kind && o.community == s.community &&
+               o.address == s.address && o.game == game.id;
+      };
+      if (std::any_of(shared.all.begin(), shared.all.end(), same)) continue;
       std::string error;
       if (net::write_shared_server(folder, s, error)) {
         count++;
@@ -77,11 +83,12 @@ void ServerBrowser::State::open_shared() {
     }
     if (!all) continue;
     put(m.setting, "");
+    if (count == 0) continue;
     say(std::to_string(count) + (count == 1 ? " server list address" : " server list addresses") +
         " moved from " + std::string(m.setting) + " to " + std::string(m.where) +
         ", where the hub finds them too.");
   }
-  shared = net::read_shared_servers(folder);
+  shared = net::read_shared_servers(folder, game.shipped);
   for (const std::string& p : shared.problems) say(p.substr(0, p.find("; next:")) + ".");
 }
 
@@ -95,6 +102,11 @@ std::vector<std::string> ServerBrowser::State::with_shared(std::string_view word
   want.community = engines;
   for (std::string& a : net::shared_addresses(shared, want)) out.push_back(std::move(a));
   return out;
+}
+
+bool ServerBrowser::State::ships(std::string_view address) const {
+  return std::any_of(shared.all.begin(), shared.all.end(),
+                     [&](const net::SharedServer& o) { return o.shipped && o.address == address; });
 }
 
 }  // namespace ge::browser
