@@ -15,6 +15,8 @@
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "server/admission.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
@@ -111,6 +113,11 @@ std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) 
     const bool at_home = ge::gen3::this_machine(from);
     std::string why = sv::rtcw_match_refusal(
         rules, at_home ? std::string() : ge::net::to_string(from), info, first);
+    // A competition server's ruleset. A watcher takes a side without connecting again, so everyone
+    // who comes in keeps to it.
+    if (first && why.empty())
+      why = ge::server::ruleset_refusal(
+          this->config.ruleset, ge::gen3::info_get(info, gc::ruleset_info_key(true)), false);
     if (why.empty()) why = sv::rtcw_rules_connect(rules, slot, std::move(info), first);
     if (why.empty()) rules.match.players[size_t(slot)].at_home = at_home;
     return why;
@@ -240,6 +247,7 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
     ge::gen3::packet_info_set(info, "g_bluelimbotime", std::to_string(rules.match.wave_ms[1]));
   }
   if (sv::rtcw_match_asks_password(rules.set)) serve_pair(info, "g_needpass", "1");
+  if (!this->config.ruleset.empty()) serve_pair(info, "ruleset", this->config.ruleset);
   serve_pair(info, "gamename", "main");
   // Another game's map, or its things in a match: a client of ours opens that game's files for
   // them (client/remix.hpp).
