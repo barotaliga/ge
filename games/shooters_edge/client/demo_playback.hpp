@@ -5,34 +5,29 @@
 //
 // THE CONTROLS, on the keys, the pointer and the console:
 //
-// | Key | Console | What |
-// | --- | --- | --- |
-// | Space, K | `demo_pause` | pause or play |
-// | Right, L | `demo_skip 15` | forward `demo_skip_forward` s (15) |
-// | Left, J | `demo_skip -5` | back `demo_skip_back` s (5) |
-// | Up / Down | `demo_speed <x>` | faster / slower along `kDemoSpeeds` (0.25 .. 8); 0..20 by hand
-// | | Page Down / Page Up, N / P | `demo_next`, `demo_prev` | the next / last highlight's window |
-// | Home, End | `demo_seek <s>` | the start / a second before the end; any time by hand ("1:23") |
-// | the bar | | a press on the track drags the playhead, the release seeks; the button plays or
-// pauses | | | `demo_highlights` | list the highlights (everyone's, the tracked player's marked) |
-// | | `demo_lerp 0|1|2` | each frame as read, straight between frames, or between with the speed
-// carried across them (2, the default; demo_lerp.hpp) |
-// | | `demo_bar 0|1|2` | the bar: hidden, shown a while after the pointer moves or a key (1),
-// always |
-// | | `demo_clock 0|1|2` | a clock: none, the time since the demo began, the recording's own
-// clock |
-// | | `demo_keys 0|1` | the watched player's held keys and the pointer's path, from a recording
-// that keeps its players' input (demo_keys.hpp) |
-// | | `demo_wait 0|1` | at the end the demo ends, or holds paused on its last frame |
-// | | `demo_startup <demo>` | played once at start-up, in place of the title's recordings, when
-// no map, demo or server was asked for |
-// | | `cam_thirdperson 0|1`, `cam_dist <units>` | the player watched seen from `cam_dist` behind |
-// | +forward, +back (W, S) | `cam_zoomaccel`, `cam_zoomspeed` | in third person, the camera in or
-// out | | `cam_lockpos 0|1` | the third-person camera stays where it is, turned to follow the
-// player | | | `demo_jump <time>`, `demo_jump_end` | to a time (or on or back), two seconds before
-// the end | | | `demo_jump_skip_messages 0|1` | the messages a jump passes over left unshown (1) or
-// printed | | | `cam_autotrack 0|1`, `autotrack` | a multiview demo's view follows the hottest
-// player | | | `cam_hightrack 0|1` | it follows the player with the most frags |
+// - Space, K: `demo_pause`. Right, L: `demo_skip 15` (`demo_skip_forward`). Left, J: `demo_skip -5`
+//   (`demo_skip_back`). Up, Down: `demo_speed <x>` along `kDemoSpeeds` (0.25 .. 8), 0..20 by hand.
+// - Page Down, N and Page Up, P: `demo_next`, `demo_prev`, the next or last highlight's window.
+// - Home, End: the start, a second before the end; `demo_seek <time>` any time ("1:23").
+// - The bar: a press on the track drags the playhead, the release seeks; the button plays or
+// pauses.
+// - V: `demo_video`, the moment watched saved as a video with its sound (the replay on, the
+//   highlight it is in, or the seconds round it); `all`, `<from> <to>`, `stop` (video_save.hpp).
+// - `demo_highlights`: the highlights listed, everyone's, the tracked player's marked.
+// - `demo_lerp 0|1|2`: each frame as read, straight between frames, or with the speed carried
+//   across them (2, the default; demo_lerp.hpp).
+// - `demo_bar 0|1|2`: hidden, shown a while after the pointer moves or a key (1), always.
+// - `demo_clock 0|1|2`: none, the time since the demo began, the recording's own clock.
+// - `demo_keys 0|1`: the watched player's held keys and the pointer's path, from a recording that
+//   keeps its players' input (demo_keys.hpp).
+// - `demo_wait 0|1`: at the end the demo ends, or holds paused on its last frame.
+// - `demo_startup <demo>`: played once at start-up in place of the title's recordings.
+// - `cam_thirdperson 0|1`, `cam_dist <units>`: the player seen from behind; +forward and +back
+//   (`cam_zoomaccel`, `cam_zoomspeed`) in or out; `cam_lockpos 0|1` the camera stays where it is.
+// - `demo_jump <time>`, `demo_jump_end`: to a time (or on or back), two seconds before the end;
+//   `demo_jump_skip_messages 0|1`: the messages a jump passes over left unshown (1) or printed.
+// - `cam_autotrack 0|1`, `autotrack`: a multiview demo's view follows the hottest player;
+//   `cam_hightrack 0|1` the one with the most frags.
 //
 // ACTION REPLAYS (demo_replays.hpp; `demo_replays`, `demo_replay`, `demo_replay_skip`): S skips the
 // one on, R shows the last moment again; on a live broadcast B, or `demo_live`, goes back to live.
@@ -55,7 +50,7 @@
 // ge:keywords demo_wait demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end
 // ge:keywords cam_autotrack autotrack cam_hightrack top-fragger demo_jump_skip_messages
 // ge:keywords cam_lockpos cam_zoomaccel cam_zoomspeed third-person-zoom demo_info demo_status
-// ge:keywords demo_keys keys-overlay
+// ge:keywords demo_keys keys-overlay demo_video save-video
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once
@@ -90,11 +85,19 @@ using ge::shooter::kDemoSpeeds;  // the speeds Up and Down step along
 using ge::shooter::parse_clock;
 inline constexpr double kBarShowS = 3;  // the bar stays this long after the pointer or a key, s
 
+// A video asked for over the demo watched (video_save.hpp): the moment it is at, all of it, or a
+// piece of its timeline.
+struct VideoWish {
+  enum class Of : uint8_t { none, moment, all, piece } of = Of::none;
+  double from_s = 0, to_s = 0;
+};
+
 // The shooter's transport (shooter/demo_transport.hpp: speed, pause, track, skips, the asks) with
 // this game's demo beside it.
 struct DemoPlayback : ge::shooter::DemoTransport {
   RecordSettings record;  // demo_pack, demo_pack_level (record_cvars.hpp)
   VideoSettings video;    // demovideo_ (video_cfg.hpp), read by -demovideo alone
+  VideoWish video_wish;   // V and `demo_video`, taken by the window (main_videos.cpp)
   XraySettings xray;      // demo_xray: players through walls while watching (xray.hpp)
   double rate = 1;        // times `speed`: the live map's fly (0 while it dives, then catching up)
   // The demo's own clock for its effects, the fire and the held weapon, s (playback_fx_step).

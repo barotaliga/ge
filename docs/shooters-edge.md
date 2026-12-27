@@ -595,6 +595,7 @@ a marker names it.
 | Up, Down | `demo_speed <x>` | faster or slower: 0.25, 0.5, 1, 2, 4, 8 (any 0..20 by hand) |
 | Page Down, N / Page Up, P | `demo_next`, `demo_prev` | the next or last highlight (a few seconds before it) |
 | Home, End | | the start, the end |
+| V | `demo_video` | the moment saved as a video (§ A demo as a video) |
 | | `demo_highlights [all]` | the tracked player's highlights (or everyone's) in the console |
 | S | `demo_replay_skip` | skip the action replay on |
 | R | `demo_replay` | the last big moment again, in slow motion |
@@ -703,7 +704,24 @@ A played demo's walking monster glides over its strides too
 
 ### A demo as a video
 
-`-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
+**From the game** (`client/video_save.hpp`): V on DEMOS saves the selected demo as a video with its
+sound, and the foot of the page says how far it is; V again stops it, E shows the finished file. V
+while a demo is watched saves that moment: the replay on, else the highlight the playhead is in,
+else the ten seconds before it and the five after. The console's `demo_video` does the same,
+`demo_video all` the whole demo, `demo_video 1:20 1:45` a piece of it, `demo_video stop` stops
+them. The files go in the game folder's `videos/`, named for the demo and the moment
+(`duel-1m20s.webm`), WebM where the encoder is AV1 and MP4 where the platform has its own.
+
+- **It is made beside the game**, by the same program started again with `-demovideo` (below) and
+  `--beside=<pid>`: no window, a device of its own, the lowest priority. The menus and a match keep
+  their frames, one video is made at a time and the others wait, and one whose window is gone ends.
+- **Its settings are video.cfg's** (below), and the `demo_video_` settings typed in this window.
+- **Whose eyes**: a moment has the player watched. A whole multiview recording with nobody picked
+  follows the action (`autotrack`).
+- What is no file as it is watched (a broadcast, one recording of a series) is written to the
+  system's temporary folder first and removed after.
+
+**From the command line.** `-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
 opens (`client/demo_video.hpp`). The demo is played at its own pace on a fixed frame clock of
 `--fps=N` pictures a second (video.cfg's 60 by default; 30, 24, 25 or any rate over 0, fractions too), each
 picture drawn offscreen on the GPU by the window's own world frame: the map
@@ -780,9 +798,38 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic \
     -demovideo ~/Downloads/match.mvd.gz ~/Movies/airgib.gif --from=4:31 --to=4:39 --fps=15
 ```
 
-What is not drawn yet: the demo's temporary entities (gunshots, blood, explosions) and the
-weapon in hand. `make lab LAB=se-demo-video` records a match and turns it into videos headless
+`make lab LAB=se-demo-video` records a match and turns it into videos headless
 (below).
+
+### What you play, on Discord
+
+With the Discord app running on the same computer, your friends see what you play on your profile:
+the game and the map ("Quake III Arena: q3dm17"), the mode with your score and place or the teams'
+scores ("Free for all, 12 frags, 2nd of 8"), how many play, and for how long. A campaign shows its
+level's name, a demo or a broadcast that you are watching one. It works the same in every game
+(`client/discord_presence.hpp`; the talking is `engine/services/discord.hpp`, over the app's local
+pipe, no SDK).
+
+| Setting or command | What it does |
+| --- | --- |
+| `cl_discord_app <number>` | The game's application number from Discord's developer portal. It is public. "" (the default) keeps everything below off |
+| `cl_discord 0\|1\|2` | 0 nothing is shown; 1 what you play; 2 (the default) friends may ask to join as well |
+| `discord` | What Discord shows now, and who is asking |
+| `discord accept [name]`, `discord refuse [name]` | Lets the friend who asked in, or turns them away; bind them to keys if you like |
+
+**Asks to join** are offered only where a friend can get in: a server with an address the internet
+reaches and no password. Your own match has one while your home router forwards its port
+(`sv_open_port 1`); one played in Quake III Arena or Wolfenstein runs on a server of its own whose
+port is not forwarded from the window, so there the status is shown and nobody can ask. An ask
+waits a minute; no answer is a no. The friend let in is handed the game and the server's address by
+Discord, so whoever you let in learns your address, as anyone who joins your server does.
+
+**Joining a friend** from Discord opens the game they play first when it is another one, then
+connects. What Discord hands over is taken in one form alone, a game's id and a numeric public
+address, and is never run as a console line.
+
+Not done: starting the game from Discord while it is closed, and a check against the real app
+(the tests use the simulated one, `tests/shooters_edge_discord_presence_test.cpp`).
 
 ### Demos with voice: `.qwdv` and `.mvdv`
 

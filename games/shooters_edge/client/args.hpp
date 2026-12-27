@@ -47,6 +47,7 @@ struct Args {
   double from = 0, to = -1;  // -demovideo's clip on the demo's timeline, s (to < 0: the end)
   int highlight = 0;         // -demovideo's clip: the tracked player's Nth highlight
   bool autotrack = false;    // -demovideo of a multiview recording: follow the hottest player
+  long beside = 0;           // -demovideo for the window that is this process (video_save.hpp)
   int gif_width = 480;       // -demovideo to a .gif: its width in pixels
   std::string codec = "auto";
   std::string playdemo;  // a demo to play at its own pace ("": none)
@@ -102,6 +103,9 @@ inline constexpr Flag kFlags[] = {
     {"--highlight=", "N", "Make the video of the tracked player's Nth highlight (-demovideo)."},
     {"--gif-width=", "N", "A GIF's width in pixels (-demovideo)."},
     {"--codec=", "<codec>", "The video's codec (-demovideo)."},
+    {"--beside=", "<process>",
+     "Make the video for the game's window that is this process: named by itself, at the lowest "
+     "priority, ended with it (-demovideo; the game's own)."},
 };
 // Whether `word` is one of kFlags.
 bool known_flag(std::string_view word);

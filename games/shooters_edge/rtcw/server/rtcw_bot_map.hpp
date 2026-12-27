@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "core/side_work.hpp"
 #include "gen3/bot_ground.hpp"
 #include "gen3/botmap.hpp"
 #include "shooter/body_boxes.hpp"
@@ -59,7 +60,7 @@ using RtcwReadFile = std::function<bool(const std::string& path, std::string& by
 ge::gen3::BotMapFrom rtcw_bot_map_for(std::string_view name, const RtcwReadFile& read,
                                       const std::string& keep, ge::gen3::Aas& out,
                                       std::vector<std::string>& said, std::string& error,
-                                      ge::gen3::BotMapWatch* watch = nullptr, bool foreign = false);
+                                      ge::core::SideJob* job = nullptr, bool foreign = false);
 // The bot map of a map that is in no file.
 bool rtcw_bot_map_build(ge::brush::Map map, ge::gen3::Aas& out, std::string& error);
 

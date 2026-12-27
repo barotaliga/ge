@@ -246,22 +246,42 @@ bool DemosPage::folder_picked(const std::string& path, const std::string& why) {
   return true;
 }
 
-DemosAction DemosPage::play() {
+// The selected recording is `chosen_`, and it is one this game plays: false with the note why not.
+bool DemosPage::playable(std::string& facts) {
   const gr::RecordingFacts* f = selection();
-  if (f == nullptr) return DemosAction::none;
+  if (f == nullptr) return false;
   chosen_ = f->path;
   if (listed_[static_cast<size_t>(at_)].packed) {
-    facts_ = "from the game's own files";
-    return DemosAction::play;
+    facts = "from the game's own files";
+    return true;
   }
-  std::string facts, why;
-  if (check_ && !check_(chosen_, facts, why)) {
-    note_ = why;
-    board_ = false;
-    return DemosAction::none;
-  }
+  std::string why;
+  if (!check_ || check_(chosen_, facts, why)) return true;
+  note_ = why;
+  board_ = false;
+  return false;
+}
+
+DemosAction DemosPage::play() {
+  std::string facts;
+  if (!playable(facts)) return DemosAction::none;
   facts_ = facts;
   return DemosAction::play;
+}
+
+DemosAction DemosPage::video() {
+  note_.clear();
+  std::string facts;
+  return videos_.words && playable(facts) ? DemosAction::video : DemosAction::none;
+}
+
+void DemosPage::read_videos() {
+  video_note_.clear();
+  video_file_.clear();
+  if (!videos_.words || in_folders_) return;
+  const gr::RecordingFacts* f = selection();
+  video_note_ = videos_.words(f != nullptr ? f->path : std::string());
+  if (f != nullptr && videos_.saved) video_file_ = videos_.saved(f->path);
 }
 
 DemosAction DemosPage::show_board() {
@@ -297,6 +317,8 @@ DemosAction DemosPage::press(DemosPress p) {
       return input(in);
     case DemosPress::board:
       return show_board();
+    case DemosPress::video:
+      return video();
   }
   return DemosAction::none;
 }
@@ -372,6 +394,11 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
       gather();
       return DemosAction::none;
     }
+    if (in.letter == 'v') return video();
+    if (in.letter == 'e' && video_saved()) {
+      chosen_ = video_file_;
+      return DemosAction::show_video;
+    }
     if (in.left || in.right) {
       turn_place(in.right ? 1 : -1);
       return DemosAction::none;
@@ -410,6 +437,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
 
 DemosAction DemosPage::input(const ui::MenuInput& in) {
   gather();
+  read_videos();
   if (board_up()) {
     if (in.letter == ' ' || in.back || in.click) {
       board_ = false;

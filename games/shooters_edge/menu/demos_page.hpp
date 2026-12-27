@@ -22,6 +22,9 @@
 // - PLAYING: ENTER (or a click on the selected one) asks the window's check (`set_check`,
 //   client/demo_check.hpp): a file that is no demo says why at the foot and nothing starts. One
 //   that is gives `play` with its path (`chosen`).
+// - A VIDEO: V asks for the selected recording as a video (`DemosAction::video`; the window makes
+//   it beside the game, client/video_save.hpp), the foot says how far it is, V again stops it, and
+//   E shows the finished file in its folder.
 //
 // Drawn in the modern menu's look (demos_modern.cpp), in the loaded classic game's letters
 // (demos_classic.cpp), or whole by a game's own look (own_look.hpp `demos`), each from the same
@@ -55,10 +58,19 @@ class Console;
 namespace shooters_edge::menu {
 
 // `into` and `out`: another list or the board came up or went (the menu's sounds).
-enum class DemosAction : uint8_t { none, into, out, leave, play, pick_folder };
+enum class DemosAction : uint8_t { none, into, out, leave, play, pick_folder, video, show_video };
 
 // What a click does on a box a look drew (`set_boxes`).
-enum class DemosPress : uint8_t { back, play, prev_place, next_place, search, folders, board };
+enum class DemosPress : uint8_t {
+  back,
+  play,
+  prev_place,
+  next_place,
+  search,
+  folders,
+  board,
+  video
+};
 struct DemosButton {
   ge::ui::Rect box;
   DemosPress press = DemosPress::back;
@@ -97,13 +109,21 @@ class DemosPage {
   using Check = std::function<bool(const std::string& path, std::string& facts, std::string& why)>;
   void set_check(Check check) { check_ = std::move(check); }
 
+  // VIDEOS (client/video_save.hpp): how the video of a recording stands ("" nothing to tell), and
+  // the file it was saved as ("" none). V asks for one or takes it back, E shows the file.
+  struct Videos {
+    std::function<std::string(const std::string& path)> words, saved;
+  };
+  void set_videos(Videos videos) { videos_ = std::move(videos); }
+
   void open();
   // It has been opened since the start: what costs a moment (the packs' recordings read) begins.
   bool opened() const { return opened_; }
   DemosAction input(const ge::ui::MenuInput& in);
   // The search row has the keyboard: letters typed are its words.
   bool wants_text() const { return !in_folders_ && !board_ && at_ == kSearch; }
-  // The demo to play (after DemosAction::play), and what the check said of it.
+  // The demo to play or make a video of (after DemosAction::play and video) or the video to show
+  // (after show_video), and what the check said of it.
   const std::string& chosen() const { return chosen_; }
   const std::string& facts() const { return facts_; }
   // After DemosAction::pick_folder: where the system's window starts, and its answer ("" when the
@@ -130,7 +150,10 @@ class DemosPage {
   const std::string& search() const { return search_; }
   // How far the library is ("812 of 3000 read"), or how many are listed.
   std::string state_words() const;
-  const std::string& note() const { return note_; }
+  // What the page has to say now: its own note, else how a video stands.
+  const std::string& note() const { return note_.empty() ? video_note_ : note_; }
+  // The key that shows the selected recording's video, when it has one ("E SHOW VIDEO").
+  bool video_saved() const { return !video_file_.empty(); }
   // The selected recording (null on the rows over the list), its board (null: it tells no scores),
   // its day, map (its board has that as a title), mode, length and server in a line, and whether
   // the board has the whole screen.
@@ -160,6 +183,9 @@ class DemosPage {
   DemosAction input_folders(const ge::ui::MenuInput& in);
   DemosAction press(DemosPress p);
   DemosAction play();
+  DemosAction video();
+  bool playable(std::string& facts);
+  void read_videos();
   DemosAction show_board();
 
   ge::console::Console* con_ = nullptr;
@@ -190,6 +216,8 @@ class DemosPage {
   mutable Scoreboard board_rows_;
 
   std::string chosen_, facts_, note_;
+  Videos videos_;
+  std::string video_note_, video_file_;  // of the selected recording, read each frame
   std::vector<ge::ui::Rect> cells_;
   std::vector<DemosButton> buttons_;
   std::vector<std::string> problems_;

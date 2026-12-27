@@ -40,6 +40,14 @@ std::string stated(const DemoState& s, std::string_view key) {
   return {};
 }
 
+// The board as `s` tells it now, the game's own part in it.
+DemoBoard told_board(const DemoState& s) {
+  DemoBoard b;
+  b.board = scores_of(s);
+  if (s.module != nullptr && s.module->demo_board != nullptr) s.module->demo_board(s, b);
+  return b;
+}
+
 int playing(const menu::Scoreboard& b) {
   return static_cast<int>(
       std::ranges::count_if(b.rows, [](const auto& r) { return !r.spectator; }));
@@ -89,9 +97,7 @@ void take_frame(Level& l, const DemoState& s) {
     l.names[i] = s.names[i];
     l.frags[i] = s.frags[i];
   }
-  DemoBoard now;
-  now.board = scores_of(s);
-  if (s.module != nullptr && s.module->demo_board != nullptr) s.module->demo_board(s, now);
+  DemoBoard now = told_board(s);
   // Past the ending the board only fills up: a player gone, or the next match's nothing, is not
   // how this one ended.
   if (l.ended && !ending && playing(now.board) < playing(l.kept.board)) return;
@@ -130,6 +136,19 @@ std::string mode_of(const DemoBoard& b, const DemoState& s) {
   for (const auto& [name, count] : sides) most = std::max(most, count);
   return sides.size() == 2 ? std::to_string(most) + "on" + std::to_string(most) : "teams";
 }
+
+}  // namespace
+
+DemoBoard board_now(const DemoState& s) {
+  DemoBoard b = told_board(s);
+  b.map = s.map;
+  b.title = s.title;
+  sum_teams(b);
+  if (b.mode.empty()) b.mode = mode_of(b, s);
+  return b;
+}
+
+namespace {
 
 // --- the day -------------------------------------------------------------------------------------
 
