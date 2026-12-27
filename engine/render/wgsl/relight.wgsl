@@ -187,7 +187,10 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
     fall *= near * near;
   }
   let w = to / max(dist, 1e-4);
-  fall *= relight_cone(l, w);
+  // relight_cone, written out: this is the text every lit pixel's shader carries (its #budget).
+  if (l.kind == kRelightSpot) {
+    fall *= relight_smooth(saturate((-dot(w, l.dir) - l.cone1) / (l.cone0 - l.cone1)));
+  }
   // The face itself must turn to the lamp, however a bump leans.
   let face = dot(flat_n, w);
   let nl1 = dot(n, w);
