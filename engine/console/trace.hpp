@@ -17,9 +17,9 @@
 // The last kTraceSets sets of a setting and the last kTraceReads reads are kept; sets that repeat
 // from a menu or the program (a slider dragged) are one, counted.
 //
-// ge:summary The trace: the configs read in order, every place that set a setting, which is in force
-// ge:keywords cfg_trace trace config-trace configs-read load-order which-config where-set origin
-// ge:keywords who-set-it setting-history provenance in-force active-value Origin trace_reads
+// ge:summary The trace: configs read in order, every place that set a setting, which is in force
+// ge:keywords cfg_trace trace config-trace configs-read load-order which-config where-set
+// ge:keywords who-set-it setting-history provenance in-force active-value origin trace_reads
 // ge:keywords trace_setting register_trace_command
 // ge:skill console
 // ge:test tests/console_trace_test.cpp
@@ -42,7 +42,7 @@ struct Args;
 inline constexpr size_t kTraceSets = 32, kTraceReads = 256;
 
 // Where a command came from: a file and its line, or "" and 0 for typed or code-sent text.
-struct Origin {
+struct origin {
   std::string file;
   int line = 0;
   bool remote = false;  // came over the network with a password (rcon): not the operator's hands
@@ -56,7 +56,7 @@ inline constexpr std::string_view kTypedLine = "console";
 struct TraceRead {
   std::string name;  // as `exec` found it, or kCommandLine
   std::string path;  // where it lies on the disk; "" when the program did not say (a pack's)
-  Origin from;       // the line that ran it; empty for the startup's own
+  origin from;       // the line that ran it; empty for the startup's own
   bool found = true;
   int sets = 0;  // settings it gave a value
 };
@@ -66,7 +66,7 @@ struct TraceSet {
   // `back`: put back with no set of its own, `note` saying when.
   enum class How : uint8_t { set, held, back };
   How how = How::set;
-  Origin where;
+  origin where;
   Source source = Source::local;
   bool line = false;  // a line of the console's ran it (else a menu or the program did directly)
   std::string by;     // the command or alias that set it, when that was not a plain set

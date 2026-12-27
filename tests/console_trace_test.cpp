@@ -2,7 +2,7 @@
 // place that set a setting listed with its value, the one in force marked, whatever stands over the
 // others (a later file, the command line, a game's own value, a lock, a macro, a restart to come).
 //
-// ge:summary Tests cfg_trace: the configs in order, every place that set a setting, the one in force
+// ge:summary Tests cfg_trace: configs in order, every place that set a setting, the one in force
 // ge:keywords test cfg_trace trace config-trace in-force provenance load-order
 // ge:skill console testing
 #include <filesystem>
