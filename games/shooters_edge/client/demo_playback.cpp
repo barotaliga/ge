@@ -13,9 +13,12 @@
 #include <utility>
 
 #include "console/clock_macros.hpp"
+#include "hud/keys_overlay.hpp"
+#include "replay/keys_trail.hpp"
 #include "replay/viewer_words.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/demo_commands.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_info.hpp"
@@ -104,21 +107,22 @@ void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
 
 }  // namespace
 
+// Said once when `demo_keys` is on and the recording has none.
+constexpr const char* kNoKeys =
+    "This recording keeps no player's keys: only a player's own recording and a server's "
+    "recording with sv_demo_inputs 1 have them.";
+
 void playback_follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   if (!p.replays.away && !replay_on(p.replays)) follow(p, t, say);  // the replay's camera first
   if (p.overlays.settings.keys != 0 &&
       p.keys_state == 0) {  // the keys read off the recording, once
-    std::shared_ptr<const DemoKeys> keys = t.start.keys;
-    if (keys == nullptr && t.start.state.format == DemoFormat::client) {
-      auto own = std::make_shared<DemoKeys>();
-      if (recording_keys(t.start.bytes, *own)) keys = own;
-    }
-    p.keys_read = keys;
-    p.keys_state = keys != nullptr ? 1 : -1;
-    if (keys == nullptr)
-      say.push_back(
-          "This recording keeps no player's keys: only a player's own recording and a "
-          "server's recording with sv_demo_inputs 1 have them.");
+    std::string why = kNoKeys;
+    p.keys_read = t.start.keys;
+    if (p.keys_read == nullptr && t.start.state.format == DemoFormat::client)
+      if (auto own = ge::replay::find_input(t.start.bytes, recording_input(kNoKeys), why))
+        p.keys_read = std::make_shared<const ge::replay::InputTrack>(std::move(*own));
+    p.keys_state = p.keys_read != nullptr ? 1 : -1;
+    if (p.keys_read == nullptr) say.push_back(std::move(why));
   }
 }
 
@@ -571,16 +575,16 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, words, style.ink,
                            style.shadow, frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
   }
-  if (p.overlays.settings.keys != 0 &&
-      p.keys_read != nullptr) {  // the watched player's keys (demo_keys.hpp)
+  if (p.overlays.settings.keys != 0 && p.keys_read != nullptr) {  // the watched player's keys
     const ge::hud::Style style = hud::hud_style();
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
-    const KeysNow now = keys_now(
-        *p.keys_read, static_cast<uint32_t>(std::max(0, t.demo.state.player)), t.demo.state.time);
-    if (now.any) {
+    const auto player = static_cast<uint32_t>(std::max(0, t.demo.state.player));
+    const double at_ms = t.demo.state.time * 1000;
+    if (!ge::replay::held_at(*p.keys_read, player, at_ms).empty()) {
       const float size = frame.px(style.caption_size) * 1.6f;
       const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-      draw_demo_keys(overlay, now, *p.keys_read, frame.safe.x, hud_top - 5.6f * size, size, style);
+      ge::hud::draw_keys(overlay, style, {frame.safe.x, hud_top - 5.6f * size}, size,
+                         ge::replay::keys_picture(*p.keys_read, player, at_ms));
     }
   }
   if (p.info != 0 && p.console != nullptr) {  // the players' table (demo_info.hpp)

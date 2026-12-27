@@ -148,8 +148,9 @@ std::string sum_count(size_t n, const char* one, const char* many) {
   return "<span><b>" + std::to_string(n) + "</b>" + (n == 1 ? one : many) + "</span>";
 }
 
-// The scoreboard: the teams' lines (a name and a score: a ping is a player's own), then the
-// players' rows.
+// The scoreboard: the teams' lines (a name and a score in the plain
+// letters, which read on any team's colour: a ping is a player's own), then the players'
+// rows.
 std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin* skin) {
   std::string h = "<table class=\"score\">";
   if (!s.teams.empty()) {
@@ -157,8 +158,8 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
       char colour[32];
       std::snprintf(colour, sizeof colour, " style=\"--t:#%06x\"", t.colour & 0xffffffu);
       h += "<tr class=\"team\"" + std::string(colour) + "><td>" + colour_dot(t.colour) +
-           letters_html(skin, t.name) + "</td><td>" +
-           letters_html(skin, std::to_string(t.score), true) + "</td></tr>";
+           letters_html(skin, t.name) + "</td><td>" + letters_html(skin, std::to_string(t.score)) +
+           "</td></tr>";
     }
   }
   h += "<tr class=\"cols\"><th>name</th><th>" + html_escape(spec.score) + "</th><th>ping</th></tr>";

@@ -37,16 +37,17 @@
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
+#include "hud/keys_overlay.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "net/sim_network.hpp"
 #include "replay/commands.hpp"
+#include "replay/keys_trail.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_commands.hpp"
-#include "shooters_edge/client/demo_keys.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/ged_rows.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
@@ -286,9 +287,9 @@ gl::Picture timeline(const rp::CommandLayout& layout, const std::vector<rp::Time
   return pic;
 }
 
-// THE KEYS OVER A DEMO (client/demo_keys.hpp, `demo_keys 1`): one player's keys at four moments
+// THE KEYS OVER A DEMO (hud/keys_overlay.hpp, `demo_keys 1`): one player's keys at four moments
 // of a recording, drawn as the window draws them over the demo, each panel captioned with its time.
-gl::Picture keys_strip(const cl::DemoKeys& keys, uint32_t player, const std::string& title) {
+gl::Picture keys_strip(const rp::InputTrack& keys, uint32_t player, const std::string& title) {
   constexpr int kPanelW = 330, kPanelH = 200, kMoments = 4;
   const int w = kPanelW * kMoments, h = kPanelH + 30;
   ge::ui::DrawList dl;
@@ -303,8 +304,8 @@ gl::Picture keys_strip(const cl::DemoKeys& keys, uint32_t player, const std::str
     at.push_back(double(times[i]) / 1000.0);
     const float x0 = float(k * kPanelW);
     dl.rect({x0 + 6, 30, kPanelW - 12, kPanelH - 6}, ge::ui::hex(0x2a2f3a), 6);
-    cl::draw_demo_keys(dl, cl::keys_now(keys, player, at.back()), keys, x0 + 18, 44, 30,
-                       ge::hud::Style{});
+    ge::hud::draw_keys(dl, ge::hud::Style{}, {x0 + 18, 44}, 30,
+                       rp::keys_picture(keys, player, at.back() * 1000));
   }
   ge::ui::Image img = ge::ui::make_image(w, h, {0, 0, 0, 1});
   ge::ui::render(dl, img);
@@ -823,8 +824,9 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
     lab.fail(game + ": the recording plays back " + std::to_string(played) + " frames of " +
                  std::to_string(m.frames) + ": " + error,
              "next: a reader of the stream must take chunks by their track; skill: replay.");
-  cl::DemoKeys keys;
-  if (cl::track_keys(m.bytes, keys)) {
+  std::string no_keys;
+  const std::optional<rp::InputTrack> keys = rp::find_input(m.bytes, {}, no_keys);
+  if (keys) {
     // The window draws the keys at the demo's own clock: it runs on the track's.
     cl::Demo d;
     double first = -1, last = -1;
@@ -835,10 +837,10 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
     if (first >= 0) {  // a recording the window plays (Quake III Arena's, here)
       lab.metric(game + ".keys.demo-clock-first-s", first, "s");
       lab.metric(game + ".keys.demo-clock-last-s", last, "s");
-      lab.metric(game + ".keys.track-last-s", double(keys.commands.back().time_ms) / 1000.0, "s");
+      lab.metric(game + ".keys.track-last-s", double(keys->commands.back().time_ms) / 1000.0, "s");
     }
   }
-  if (!keys.commands.empty())
+  if (keys)
     lab.shot({"keys-over-" + game,
               "THE KEYS OVER THE " + upper(game) + " SERVER'S RECORDING (DEMO_KEYS 1)",
               "One player's keys as the window draws them over the server's recording, read by "
@@ -846,7 +848,7 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
               "a server never sees the mouse.",
               "the keys lit as the bot moves and fires; VIEW under the path box",
               {{"game", game}}},
-             keys_strip(keys, keys.commands.front().command.player,
+             keys_strip(*keys, keys->commands.front().command.player,
                         upper(game) + " SERVER RECORDING: DEMO_KEYS 1"));
   if (game == "q3") through_the_move(lab, m, commands);
   rows_of_game(lab, game, m, rows);
@@ -915,8 +917,8 @@ void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
             "throughout",
             {}},
            timeline(layout, got, "QWD PACKED: " + layout.buttons));
-  cl::DemoKeys keys;
-  if (cl::track_keys(packed, keys))
+  std::string no_keys;
+  if (const auto keys = rp::find_input(packed, {}, no_keys))
     lab.shot({"keys-over-qwd",
               "THE KEYS OVER A QUAKEWORLD DEMO (DEMO_KEYS 1)",
               "The keys the window draws over a demo of a player's own recording: the move keys "
@@ -924,7 +926,7 @@ void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
               "over the last half second (the newest point at the red mark).",
               "W lit throughout the loop; the mouse's path running left as the view turns left",
               {}},
-             keys_strip(keys, keys.commands.front().command.player, "QWD: DEMO_KEYS 1"));
+             keys_strip(*keys, keys->commands.front().command.player, "QWD: DEMO_KEYS 1"));
   if (got.empty() || got.size() != own.size() || same != int(own.size()))
     lab.fail("qwd: " + std::to_string(got.size()) + " commands read back of " +
                  std::to_string(own.size()) + " recorded, " + std::to_string(same) + " the same",

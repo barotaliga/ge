@@ -540,8 +540,11 @@ const ClassicPages& q2_classic_pages() {
 }
 
 const OwnLook& q2_look() {
-  static const OwnLook look{
-      .load = nullptr, .draw = nullptr, .figure = nullptr, .classic = &q2_classic_pages()};
+  static const OwnLook look{.load = nullptr,
+                            .draw = nullptr,
+                            .figure = nullptr,
+                            .classic = &q2_classic_pages(),
+                            .pointers = q2_pointers()};
   return look;
 }
 

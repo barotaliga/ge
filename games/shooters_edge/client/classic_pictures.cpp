@@ -8,7 +8,9 @@
 
 #include "core/output.hpp"
 
+#include "shooters_edge/classic/thing_picture.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
 
 namespace shooters_edge::client {
 
@@ -16,7 +18,13 @@ ClassicPictures load_classic_pictures(const SearchPath& files, bool enhance,
                                       const std::filesystem::path& cache_root,
                                       const GameAdapter* game) {
   const GameAdapter& g = game != nullptr ? *game : home_adapter();
-  return g.pictures(g, files, enhance, cache_root);
+  ClassicPictures out = g.pictures(g, files, enhance, cache_root);
+  if (g.menu != nullptr)
+    if (const menu::OwnLook* look = g.menu(g).look; look != nullptr)
+      out.pointers = menu::load_pointers(look->pointers, [&](std::string_view name) {
+        return ge::classic::thing_picture(files, name);
+      });
+  return out;
 }
 
 void say_hud_pictures(const hud::HudArt& art, const SearchPath& files, const std::string& why) {
