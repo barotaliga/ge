@@ -2340,7 +2340,18 @@ folder alone. F, or UP past the first row, goes to the search: every word typed 
 among a recording's map, players, teams, scores, mode, server, name or day, and `map:`, `player:`,
 `team:`, `date:` hold a word to one of them (docs/replays.md § The recordings library). O turns the
 order (`menu_demo_sort`). C, or a press on the heads, arranges the columns beside the list (LEFT
-and RIGHT move one, ENTER hides or shows it; `menu_demo_columns`, `menu/demos_columns.cpp`). The selected one's scores stand beside or under the list; SPACE opens
+and RIGHT move one, ENTER hides or shows it; `menu_demo_columns`, `menu/demos_columns.cpp`).
+H lists the selected one's highlights beside the list (what the play bar marks, runs of kills with a
+power carried, the lead changing hands; `client/demo_story.hpp` reads them beside the menu), LEFT
+and RIGHT one player's, and ENTER watches from there; P lists its players, and ENTER watches the
+match through the eyes of one. L makes it a favourite, T types its tags and a note (`#final a
+note`), and how far it was watched is kept: ENTER goes on where it was stopped, B plays it from the
+start (`menu/demos_marks.cpp` over docs/replays.md's marks, in `recordings.marks` in the preferences
+folder; the search's `tag:`, `note:` and `is:favourite`, `is:new`, `is:started`, `is:watched`). A
+picture of the map stands behind the scores: the packs' own (Quake III Arena's `levelshots`), else
+one the game's program draws once from the map's intermission view, beside the window at the lowest
+priority (`-mapstill <map> <file>`), and keeps in `map-pictures/` in the player's data folder
+(`client/map_pictures.hpp`). The selected one's scores stand beside or under the list; SPACE opens
 them over the whole screen, in the game's own scoreboard where it has one that holds them all, and
 SPACE or ESCAPE closes them. ENTER checks the file before anything starts
 (`client/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map) and

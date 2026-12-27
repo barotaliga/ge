@@ -109,6 +109,7 @@
 #include "shooters_edge/client/lobby_console.hpp"
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/map_pictures.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
 #include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
@@ -319,11 +320,16 @@ struct MainEarly {
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
   shooters_edge::menu::GameMenu game_menu;
-  DemoLibrary demos;    // the recordings DEMOS lists and searches (demo_library.hpp)
+  DemoLibrary demos;        // the recordings DEMOS lists and searches (demo_library.hpp)
+  std::string demo_up;      // the demo being watched at its pace, as asked for; "" none
+  bool demo_noted = false;  // where it is was written down as the menu opened over it
+  shooters_edge::menu::DemosStart demo_start;  // where the demo DEMOS asked for begins
   WindowStream stream;  // the window streamed live, once the player starts it (window_stream.hpp)
   DiscordPresence discord;               // what is played shown on Discord (discord_presence.hpp)
   std::optional<GameJoin> discord_join;  // a friend's game to join, once its game is open
   bool discord_opening = false;          // that game was asked for
+  MapPictures map_pictures;              // the picture behind a demo's scores (map_pictures.hpp)
+  std::string map_pictures_of;           // the game they are shown for
   VideoSaver videos;                     // demos and moments being saved as videos (video_save.hpp)
   bool demo_folder_asked = false;        // the folder chooser is up for DEMOS
   // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
@@ -637,6 +643,8 @@ bool mount_program(MainRun& r, bool multiplayer);
 void shut_packs(MainRun& r, const std::vector<bool>& shut);
 
 // The benchmark over: its report, vsync back, the listen server's world again; false: quit.
+// Where the demo being watched is, written down for DEMOS to go on from; `end`: it ran out.
+void note_watched(MainRun& r, bool end = false);
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);
 
 // The cr_ settings worn as they stand (`starting`: a map is about to be read, or none is played),

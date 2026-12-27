@@ -30,7 +30,9 @@
 
 #include "core/side_work.hpp"
 #include "replay/library.hpp"
+#include "replay/library_marks.hpp"
 #include "replay/library_settings.hpp"
+#include "shooters_edge/client/demo_story.hpp"
 #include "vfs/search.hpp"
 
 namespace ge::console {
@@ -72,9 +74,16 @@ class DemoLibrary {
   void finish_packed();
 
   ge::replay::RecordingLibrary& library() { return library_; }
+  // One was watched up to `at_s` of its `length_s` (0 unknown), or to its `end`: kept for the next
+  // time. `path` as it was asked for: a file's or a packed one's name.
+  void watched(const std::string& path, double at_s, double length_s, bool end);
+  // The selected recording's moments and players (H and P on the page).
+  DemoStories& stories() { return stories_; }
 
  private:
   struct Packed;
+  DemoStories stories_;
+  ge::replay::RecordingMarks marks_;
   void read_packed();
   void drop_packed();
   void show_packed();

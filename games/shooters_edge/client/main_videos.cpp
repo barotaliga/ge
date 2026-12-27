@@ -80,6 +80,20 @@ std::string moment_name(const std::string& name, double from_s) {
   return name + "-" + std::to_string(s / 60) + "m" + std::to_string(s % 60) + "s";
 }
 
+// The maps' pictures for DEMOS, of the game loaded now.
+void pictures_frame(MainRun& r, double t) {
+  const cl::SearchPath& files = r.early.files;
+  if (r.adapter.game == nullptr) return;
+  const std::string of =
+      r.args.profile + "|" + r.args.basedir + "|" + r.args.game + (files.multiplayer ? "|mp" : "");
+  if (of != r.early.map_pictures_of) {
+    r.early.map_pictures_of = of;
+    r.early.map_pictures.show_game(place_now(r), files);
+  }
+  const bool level = r.early.listen.server || r.early.remote.active || r.early.bench.active;
+  r.early.map_pictures.frame(t, level && !r.early.game_menu.open());
+}
+
 void take_wish(MainRun& r) {
   cl::DemoPlayback& p = r.early.playback;
   const cl::VideoWish wish = std::exchange(p.video_wish, {});
@@ -122,6 +136,8 @@ void wire_videos(MainEarly& early) {
   early.game_menu.demos().set_videos(
       {.words = [&videos](const std::string& path) { return videos.words(path); },
        .saved = [&videos](const std::string& path) { return videos.saved(path); }});
+  early.game_menu.demos().set_pictures(
+      [&pictures = early.map_pictures](const std::string& map) { return pictures.of(map); });
   early.console.add_command(
       "demo_video",
       "demo_video [all|<from> <to>|stop]: Saves the moment of the demo you are watching as a video "
@@ -168,6 +184,7 @@ void videos_frame(MainRun& r, double t) {
     std::string why;
     if (!ge::platform::reveal(file, false, &why)) con.print(why);
   }
+  pictures_frame(r, t);
   take_wish(r);
   for (const std::string& line : videos.frame(t)) con.print(line);
 }

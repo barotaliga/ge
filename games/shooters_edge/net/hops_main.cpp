@@ -7,7 +7,8 @@
 //   seproxy the near or far proxy (engine/proxy), or both with a lossy link between them
 //   setv    a TV node: the game's own (`NetModule::tv_open`; +set fs_basegame <id>, else the home
 //           game's: Quake's in q1_tv.hpp, Quake II's in q2_tv_relay.hpp and q2_tv_demo.hpp), or a
-//           playlist of recordings (client/tv_playlist_host.hpp)
+//           playlist of recordings (client/tv_playlist_host.hpp); its delay by default:
+//           net/tv_delay.hpp
 //
 // Each runs on the wall clock, a frame every millisecond, until stopped or `--seconds`, and writes
 // a status line every `--status` seconds.
@@ -21,7 +22,7 @@
 //   seproxy near --port=<p> --far=<host:port> --server=<host:port> [--copies=3]
 //   seproxy far --port=<p> --allow=<host[:port],...> | --open [--copies=3]
 //   setv --port=27900 --server=<host:stream port> [--server-password=<pw>] [--password=<pw>]
-//        [--delay=15] [--name=tv] [--stream=<id>] [--web=<tcp port> --match-of=<server>]
+//        [--delay=45] [--name=tv] [--stream=<id>] [--web=<tcp port> --match-of=<server>]
 //   setv --port=27900 --demo=<client recording> [--password=<pw>] [--name=tv]
 //        a client recording played round and round to any QuakeWorld client, the oldest too,
 //        over plain protocol 28; a single-player one (.dem) converted for them; a multiview
@@ -30,7 +31,7 @@
 //        (qw_tv_udp.hpp, qw_tv_recording.hpp); the same recording as a netgame to
 //        single-player clients on [--netgame-port=26000] (0: none; q1_tv_netgame.hpp)
 //   setv --port=27900 --watch=<server host:port> [--web=<tcp port>] [--master=<host[:port],...>]
-//        [--server-password=<pw>] [--delay=15] [--name=<name>]   a spectator on any server
+//        [--server-password=<pw>] [--delay=45] [--name=<name>]   a spectator on any server
 //        broadcast live on our TV wire: game windows (se -tv) and browsers (the hub's Watch)
 //        (qw_watch_tv.hpp)
 //   setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]
@@ -43,10 +44,10 @@
 //        the recordings there as playlists to browse, each fetched when first picked and kept in
 //        --cache=<folder> [--source-refresh=<s>] (client/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
-//        [--password=<pw>] [--delay=15] [--name=tv]   (q2_tv_relay.hpp)
+//        [--password=<pw>] [--delay=45] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
 //   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
-//        --demo=<file.ged or file.dm_68> [--delay=15] [--password=<pw>] [--name=tv]
+//        --demo=<file.ged or file.dm_68> [--delay=<s>] [--password=<pw>] [--name=tv]
 //        [--wire=<udp port>: our windows too, q3_tv_wire.hpp]   (q3_tv_relay.hpp)
 //        a recording played round and round instead   (q2_tv_demo.hpp)
 //
@@ -55,8 +56,7 @@
 //
 // ge:summary The hops headless (sefwd, seproxy, setv): our forward, proxies or TV node as a process
 // ge:keywords sefwd seproxy setv shooters_edge_hops hops-cli forward proxy tv-node relay headless
-// ge:keywords live-server
-// ge:keywords prx link-loss stream-port
+// ge:keywords live-server prx link-loss stream-port
 // ge:skill net
 #include <algorithm>
 #include <chrono>
@@ -136,7 +136,7 @@ void usage() {
     std::printf(
         "setv [+set fs_basegame q1|q2] [flags]: our TV node (fs_basegame q2: Quake II's)\n"
         "  setv --port=27900 --watch=<server host:port> [--web=<tcp port>]\n"
-        "      [--master=<host[:port],...>] [--server-password=<pw>] [--delay=15] [--name=<n>]:\n"
+        "      [--master=<host[:port],...>] [--server-password=<pw>] [--delay=45] [--name=<n>]:\n"
         "      a spectator on any server, its view broadcast live to game windows\n"
         "      (se -tv <host:port>) and, with --web, to browsers; listed at --master so the\n"
         "      game's hub shows Watch on that server's card\n"
@@ -158,7 +158,7 @@ void usage() {
         "      --source-refresh=<seconds> lists each source again so often (10 to 86400; off\n"
         "      by default): new recordings join their playlists, none is taken away\n"
         "  setv --port=27900 --server=<host:stream port> [--server-password=<pw>]\n"
-        "      [--password=<pw>] [--delay=15] [--name=tv]: a server's stream port relayed;\n"
+        "      [--password=<pw>] [--delay=45] [--name=tv]: a server's stream port relayed;\n"
         "      --stream=<id>: one stream of a relay; --web=<tcp port>: on our TV wire too, to\n"
         "      game windows and browsers, --match-of=<server> naming the server whose match it\n"
         "      is (a hub's Watch)\n"
@@ -170,11 +170,11 @@ void usage() {
         "      followed until then (--autotrack=0: the lowest slot's); the same recording\n"
         "      to single-player clients as a netgame on --netgame-port=26000 (0: none)\n"
         "  setv +set fs_basegame q2 --port=27911 --server=<host:port> [--server-password=<pw>]\n"
-        "      [--password=<pw>] [--delay=15] [--name=tv]: a watcher on a server of the\n"
+        "      [--password=<pw>] [--delay=45] [--name=tv]: a watcher on a server of the\n"
         "      Quake II, its match served to Quake II's own clients\n"
         "      or --demo=<file.dm2> in place of --server: a recording, played round and\n"
         "      round at the game's pace\n"
-        "  setv +set fs_basegame q3 --port=27961 --server=<host:tv port> [--delay=15]\n"
+        "  setv +set fs_basegame q3 --port=27961 --server=<host:tv port> [--delay=0]\n"
         "      [--password=<pw>] [--master=<host[:port],...>] [--name=tv]: one of our Quake\n"
         "      III Arena servers' TV port, its match served to the game's own clients\n"
         "      or --watch=<host:port> [--server-password=<pw>]: any server of the game,\n"
@@ -186,6 +186,11 @@ void usage() {
   std::printf(
       "Every one: [--bind=<ip>] (default every interface; the proxy's pair: 127.0.0.1)\n"
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
+  if (kHop == Hop::tv)
+    std::printf(
+        "--delay=<s> is what this node adds. Without it viewers are 45 s behind a live server,\n"
+        "  and as far behind as the source where it is held back already (our server's TV port,\n"
+        "  its sv_tvdelay; a relay's --stream).\n");
 }
 
 // "host[:port]", the home game's server port when none; false when it is no address.
@@ -231,7 +236,7 @@ struct Options {
   int port = 0, copies = 3, webtransport = 0, websocket = 0, web = 0;
   int netgame_port = 26000;  // tv --demo: the netgame face for single-player clients (0: none)
   int wire_port = 0;         // tv: the match on our TV wire for our own windows (0: none)
-  double link_loss = 0, delay = 15, seconds = 0, status = 10;
+  double link_loss = 0, delay = -1, seconds = 0, status = 10;
   bool autotrack = true;  // a multiview recording's followed view rides the hottest player
   bool open = false;
   std::vector<gn::Address> allow, masters;
@@ -462,6 +467,7 @@ int run(int argc, char** argv) {
       o.password = v;
     } else if (flag(a, "delay", v)) {
       o.delay = std::atof(v.c_str());
+      if (o.delay < 0) return fail("--delay=" + v + " is no delay", "--delay=<seconds, 0 or more>");
     } else if (flag(a, "demo", v)) {
       o.demo = v;
     } else if (flag(a, "netgame-port", v)) {

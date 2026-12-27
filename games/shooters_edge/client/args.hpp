@@ -43,6 +43,7 @@ struct Args {
   std::string models;            // the held weapons' folder ("": the tree's)
   std::string timedemo;          // a demo to benchmark, then quit ("": none)
   std::string demovideo, video;  // a demo to turn into the video file `video`, then quit
+  std::string mapstill;          // a map to draw into the picture `video`, then quit
   double fps = 30, seconds = 0;
   double from = 0, to = -1;  // -demovideo's clip on the demo's timeline, s (to < 0: the end)
   int highlight = 0;         // -demovideo's clip: the tracked player's Nth highlight
@@ -84,6 +85,9 @@ inline constexpr Flag kFlags[] = {
      "Turn a demo into a video or a GIF with no window, then quit (with --fps, --size, --from, "
      "--to, --highlight, --gif-width, --codec and --seconds)."},
     {"-autotrack", "", "In -demovideo of a multiview demo, follow the player where the action is."},
+    {"-mapstill", "<map> <file>",
+     "Write a picture of a map from its intermission view with no window, then quit (with "
+     "--size)."},
     {"-tv", "<host:port>", "Watch a live broadcast from a TV node."},
     {"-hidden", "", "Never show the window (a run that only takes screenshots)."},
     {"-recipes", "",

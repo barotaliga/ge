@@ -76,7 +76,7 @@ bool gen3_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string
   Gen3TvRelayConfig rc;
   rc.face.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
   rc.face.password = o.password;
-  rc.delay_s = o.delay_s;
+  rc.delay_s = tv_delay(o.delay_s, !o.has_watch);  // a TV port is held back already
   rc.masters = o.masters;
   for (ge::net::Address& m : rc.masters)
     if (m.port == 0) m.port = C::kMasterPort;
@@ -114,7 +114,8 @@ bool gen3_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string
     said = title + " tv on " + ge::net::to_string(bind) +
            (o.has_watch ? ", a spectator on " + ge::net::to_string(o.watch)
                         : ", watching " + ge::net::to_string(o.server)) +
-           ", " + std::to_string(int(o.delay_s)) + " s behind";
+           ", " + std::to_string(int(rc.delay_s)) + " s behind" +
+           (o.has_watch ? "" : " the server's own TV");
   }
   if (o.wire_bind.port != 0) {  // our own windows on the engine's TV wire too
     if (!ge::net::open_udp_transport(n->wire, o.wire_bind, &error)) {

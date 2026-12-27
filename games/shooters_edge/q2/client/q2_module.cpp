@@ -212,7 +212,8 @@ void obituaries(ge::shooter::ObituaryBook& book) {
 
 }  // namespace
 
-void q2_demo_board(const DemoState& s, DemoBoard& b);  // q2_demo_board.cpp
+void q2_demo_board(const DemoState& s, DemoBoard& b);     // q2_demo_board.cpp
+const char* q2_demo_power(const DemoState& s, int slot);  // q2_demo_board.cpp
 extern const ClientModule q2_client_module;
 const ClientModule q2_client_module{
     .id = "q2",
@@ -221,6 +222,7 @@ const ClientModule q2_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q2,
     .demo_board = &q2_demo_board,
+    .demo_power = &q2_demo_power,
     .demo_words = "Quake II's recording (a block's length and the server data)",
     .modelless_is_hidden = true,
     .sample_recording = &q2_sample_recording,

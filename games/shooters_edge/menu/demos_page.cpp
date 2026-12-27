@@ -24,8 +24,8 @@ namespace {
 namespace ui = ge::ui;
 namespace gr = ge::replay;
 
-// The orders O turns through: newest, oldest, by name, by size.
-constexpr std::array<int, 4> kOrders = {-2, 2, 1, -3};
+// The orders O turns through: newest, oldest, by name, by size, watched last, favourites first.
+constexpr std::array<int, 6> kOrders = {-2, 2, 1, -3, -gr::kBySeen, -gr::kByFavourite};
 
 std::string folder_name(const std::string& path) {
   std::filesystem::path p(path);
@@ -64,9 +64,11 @@ void DemosPage::add_cvars(ge::console::Console& con) {
        .kind = ge::console::CvarKind::integer,
        .min = -gr::kRecordingOrders,
        .max = gr::kRecordingOrders,
-       .values = "-2: newest first (the default); 2: oldest first; 1: by name, A to Z; -1: Z to A; "
-                 "3: smallest first; -3: largest first; 4: by map; 5: shortest first; -5: longest "
-                 "first; 0: by name"},
+       .values =
+           "-2: newest first (the default); 2: oldest first; 1: by name, A to Z; -1: Z to A; "
+           "3: smallest first; -3: largest first; 4: by map; 5: shortest first; -5: longest "
+           "first; -6: watched last first; 6: watched last at the end; -7: favourites first; 7: "
+           "favourites at the end; 0: by name"},
       &order_);
   columns_.bind(con);
 }
@@ -117,8 +119,9 @@ void DemosPage::open() {
   opened_ = true;
   read_folders();
   place_ = 0;
-  in_folders_ = board_ = false;
+  in_folders_ = board_ = editing_ = false;
   columns_.close();
+  panel_ = DemosPanel::none;
   note_.clear();
   facts_.clear();
   if (library_ != nullptr) library_->refresh();
@@ -134,6 +137,9 @@ void DemosPage::gather(bool again) {
   const uint64_t number = now != nullptr ? now->number : 0;
   const std::string made_for =
       std::to_string(place_) + "|" + std::to_string(order_) + "|" + search_;
+  // A mark changed: the list again, where the search or the order asks for marks.
+  const uint64_t marked = marks_ != nullptr ? marks_->number() : 0;
+  again = again || marked != marked_from_;
   if (!again && number == made_from_ && made_for == made_for_) return;
   std::string kept;
   // The newest stays under the cursor until the player moves it or reads a board.
@@ -141,6 +147,7 @@ void DemosPage::gather(bool again) {
       made_for == made_for_)
     kept = listed_[static_cast<size_t>(at_)].facts->path;
   made_from_ = number;
+  marked_from_ = marked;
   made_for_ = made_for;
   rows_ = now;
   board_of_ = nullptr;
@@ -148,7 +155,7 @@ void DemosPage::gather(bool again) {
   const int order = order_ == 0 ? int{gr::kByName} : order_;
   const auto add = [&](const gr::RecordingRows& from, bool packed, const std::string& folder) {
     for (const gr::RecordingHit& h :
-         gr::search_recordings(from, search_, order, gr::player_today())) {
+         gr::search_recordings(from, search_, order, gr::player_today(), marks_)) {
       const gr::RecordingFacts& f = from[h.row];
       if (folder.empty() || under(f.path, folder)) listed_.push_back({&f, packed});
     }
@@ -268,6 +275,7 @@ DemosAction DemosPage::play() {
   std::string facts;
   if (!playable(facts)) return DemosAction::none;
   facts_ = facts;
+  start_ = {};
   return DemosAction::play;
 }
 
@@ -325,6 +333,10 @@ DemosAction DemosPage::press(DemosPress p) {
       columns_.arrange();
       note_.clear();
       return DemosAction::into;
+    case DemosPress::moments:
+      return open_panel(DemosPanel::moments);
+    case DemosPress::players:
+      return open_panel(DemosPanel::players);
   }
   return DemosAction::none;
 }
@@ -367,6 +379,14 @@ DemosAction DemosPage::input_folders(const ui::MenuInput& in) {
   return DemosAction::pick_folder;
 }
 
+bool DemosPage::type_in(std::string& row, const ui::MenuInput& in, size_t most) {
+  if (in.typed.empty() && in.erase <= 0) return false;
+  for (int i = 0; i < in.erase; i++) drop_letter(row);
+  row += in.typed;
+  if (row.size() > most) row.resize(most);
+  return true;
+}
+
 DemosAction DemosPage::input_list(const ui::MenuInput& in) {
   const int n = static_cast<int>(listed_.size());
   if (in.back) {
@@ -378,10 +398,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
     search_.clear();  // kept while a demo it found is watched, not for another visit
     return DemosAction::leave;
   }
-  if (at_ == kSearch && (!in.typed.empty() || in.erase > 0)) {
-    for (int i = 0; i < in.erase; i++) drop_letter(search_);
-    search_ += in.typed;
-    if (search_.size() > 120) search_.resize(120);
+  if (at_ == kSearch && type_in(search_, in, 120)) {
     first_ = 0;
     note_.clear();
     gather();
@@ -401,6 +418,17 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
       return DemosAction::none;
     }
     if (in.letter == 'c') return press(DemosPress::columns);
+    if (in.letter == 'h') return press(DemosPress::moments);
+    if (in.letter == 'p') return press(DemosPress::players);
+    if (in.letter == 'l') {
+      change_mark([](gr::RecordingMark& m) { m.favourite = !m.favourite; });
+      return DemosAction::none;
+    }
+    if (in.letter == 't') {
+      begin_marks_edit();
+      return DemosAction::none;
+    }
+    if (in.letter == 'b') return play();
     if (in.letter == 'v') return video();
     if (in.letter == 'e' && video_saved()) {
       chosen_ = video_file_;
@@ -439,7 +467,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
     folder_at_ = static_cast<int>(folders_.size()) - 1;
     return DemosAction::into;
   }
-  return go ? play() : DemosAction::none;
+  return go ? go_on() : DemosAction::none;
 }
 
 DemosAction DemosPage::input(const ui::MenuInput& in) {
@@ -451,11 +479,13 @@ DemosAction DemosPage::input(const ui::MenuInput& in) {
       return DemosAction::out;
     }
     board_first_ = std::max(0, board_first_ + (in.down ? 1 : 0) - (in.up ? 1 : 0));
-    return in.accept ? play() : DemosAction::none;
+    return in.accept ? go_on() : DemosAction::none;
   }
   board_ = false;
   if (columns_.up())
     return columns_.input(in, cells_, note_) ? DemosAction::out : DemosAction::none;
+  if (in_panel()) return input_panel(in);
+  if (editing_) return input_marks_edit(in);
   if (in.click)
     for (const DemosButton& b : buttons_)
       if (b.box.contains(in.pointer_x, in.pointer_y)) return press(b.press);

@@ -124,16 +124,12 @@ VideoLine read_video_line(std::string_view line) {
   return l;
 }
 
-std::vector<std::string> video_args(const VideoAsk& ask, const VideoPlace& place, long beside) {
+std::vector<std::string> program_args(const VideoPlace& place, const std::vector<std::string>& job,
+                                      long beside) {
   std::vector<std::string> argv = {
       place.program.empty() ? gs::program_path(gs::self_dir(nullptr), "se") : place.program};
   if (!place.folder.empty()) argv.insert(argv.end(), {"-game", place.folder});
-  const std::string name = ask.name.empty() ? demo_stem(ask.demo) : ask.name;
-  argv.insert(argv.end(), {"-demovideo", ask.demo, (fs::path(place.videos) / name).string()});
-  if (!whole(ask)) {
-    argv.push_back("--from=" + seconds(ask.from_s));
-    argv.push_back("--to=" + seconds(ask.to_s));
-  }
+  argv.insert(argv.end(), job.begin(), job.end());
   argv.push_back("--beside=" + std::to_string(beside));
   if (!place.home.empty()) argv.insert(argv.end(), {"+set", "fs_homedir", place.home});
   if (!place.game.empty()) {
@@ -142,6 +138,17 @@ std::vector<std::string> video_args(const VideoAsk& ask, const VideoPlace& place
       argv.insert(argv.end(), {"+set", "fs_basedir_" + place.game, place.basedir});
   }
   for (const auto& [set, value] : place.sets) argv.insert(argv.end(), {"+set", set, value});
+  return argv;
+}
+
+std::vector<std::string> video_args(const VideoAsk& ask, const VideoPlace& place, long beside) {
+  const std::string name = ask.name.empty() ? demo_stem(ask.demo) : ask.name;
+  std::vector<std::string> job = {"-demovideo", ask.demo, (fs::path(place.videos) / name).string()};
+  if (!whole(ask)) {
+    job.push_back("--from=" + seconds(ask.from_s));
+    job.push_back("--to=" + seconds(ask.to_s));
+  }
+  std::vector<std::string> argv = program_args(place, job, beside);
   if (ask.track >= 0) argv.insert(argv.end(), {"+demo_track", std::to_string(ask.track)});
   return argv;
 }

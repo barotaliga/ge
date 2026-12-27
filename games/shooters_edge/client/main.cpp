@@ -33,18 +33,16 @@
 // (client/installs.hpp's `own_files`) as the settings are in theirs (client/settings.hpp). Quake
 // II's unit movie and the game's last picture play over the window (cinematic.hpp).
 // THE LOBBY: its own screen over the title's night until F4 joins the warmup (lobby_console).
-//
 // THE BENCHMARK: `timedemo <demo>` (`-timedemo`, which quits when done) plays a recorded game one
 // demo frame a drawn frame, most drawn offscreen, and prints the frame rates and the GPU's dearest
 // passes (client/timedemo.hpp). `playdemo <demo>` plays one at its own pace (`demo_speed`,
 // `demo_track <slot>` for a multiview's view; every format, `.gz` and the voice formats too),
-// watched like a video (client/demo_playback.hpp); `-demovideo <demo> <file>` turns one into a
-// video or a GIF with no window and quits (client/demo_video.hpp, client/video_cfg.hpp).
+// watched like a video (client/demo_playback.hpp); `-demovideo <demo> <file>` makes one a video or
+// a GIF with no window and quits (client/demo_video.hpp, client/video_cfg.hpp).
 // ge:summary Shooter's Edge's window: the listen server, the keys and mouse, the world and the HUD
 // ge:keywords app main window listen-server basedir game-folder plus-commands map console relative-
 // ge:keywords mouse mouse-look hud first-person effects vid_classic quit shooters-edge benchmark
-// ge:keywords title
-// ge:keywords timedemo demo vsync-off fps playdemo demo_track demo_speed demovideo main-menu
+// ge:keywords title timedemo demo vsync-off fps playdemo demo_track demo_speed demovideo main-menu
 // ge:keywords escape vid_fullscreen offscreen vid_display vid_displays lobby scores-key cinematic
 // ge:keywords scoreboard scr_levelstats settings config-cfg topcolor bottomcolor gamma binds f12
 // ge:skill platform input camera render ui shooter
@@ -135,6 +133,7 @@
 #include "shooters_edge/client/main_internal.hpp"
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/map_still.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
@@ -206,7 +205,7 @@ int run_main(int argc, char** argv) {
   MainRun* stages = nullptr;  // the stages' state, from stage_run on; the calls below reach it
   cl::Args args;
   std::string log_error;
-  // The flags every game takes (play/session_flags.hpp): -config and -logfile, off first.
+  // The flags every game takes (play/session_flags.hpp): -config and -logfile (every line), first.
   ge::play::SessionFlags session;
   if (std::string why; !ge::play::take_session_flags(argc, argv, session, why)) {
     ge::play::attach_window_output("", log_error);
@@ -221,7 +220,6 @@ int run_main(int argc, char** argv) {
     return 2;
   }
   if (args.help) return cl::print_help();  // the usage and every flag, nothing started
-  // Every line on the terminal, and in `-logfile <file>` too when it is named.
   if (!ge::play::apply_session_flags(session, nullptr, log_error))
     out::error("shooters_edge: the log file was not opened, the terminal only: " + log_error +
                "; next: name a file in a folder you can write");
@@ -496,6 +494,7 @@ int run_main(int argc, char** argv) {
   files.own = own_files;
   if (!main_window::tell_game_opened(early, opened)) return 2;
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
+  if (!args.mapstill.empty()) return cl::map_still_main(args, files);
   if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
     return cl::demo_video_main(console, args,
                                cl::open_demo_remix(r, files, args, base, picture.all_figures),
@@ -986,6 +985,7 @@ int run_main(int argc, char** argv) {
     if (end.kind == FrameEnd::exit) return end.code;
     if (end.kind == FrameEnd::stop) break;
   }
+  main_window::note_watched(*stages);  // a demo still up
   if (quit) {  // the player's exit hook first (f_exit, console/cfg.hpp), then the save
     ge::console::run_exit_hook(console);
     save_settings();

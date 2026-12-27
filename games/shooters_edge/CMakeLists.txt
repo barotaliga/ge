@@ -499,6 +499,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0
 # The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(reload_watch|hung_lamps)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/map_still_draw\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_glass\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(window_stream|stream_picture|main_stream)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(lent_hand|world_fx_lent|pickup_watch|q3_lent_scene|q3_lent_things)\\.cpp$")
@@ -610,7 +611,8 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/fallen_figures.cpp client/fallen_makeup.cpp client/own_skeleton.cpp
       client/burning.cpp
       client/death_view.cpp
-      client/demo_video.cpp client/demo_video_main.cpp client/title.cpp client/map_load.cpp)
+      client/demo_video.cpp client/demo_video_main.cpp client/title.cpp client/map_load.cpp
+      client/map_still_draw.cpp)
 # A module's own, by the naming rule above.
 file(GLOB se_module_gpu_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*/client/*_world_fx.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/*/client/gpu_*.cpp)

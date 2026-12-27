@@ -369,6 +369,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     } else {
       bench.quit_after = quit_after;
       attract = for_attract;
+      r.early.demo_up = play_ask && !for_attract ? bench_ask : std::string();
       demo_world = false;  // the old world is not this demo's: the last frame stays
       demo_shown = false;
       bench.paced = play_ask;
@@ -378,6 +379,11 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
       cl::demo_event(console, chat, true);
       if (play_ask && !cl::playback_begin(playback, bench, error))
         console.print("playdemo: no highlights: " + error);
+      // Picked on DEMOS by a highlight or a player: from there, through his eyes.
+      if (const auto from = std::exchange(r.early.demo_start, {}); play_ask) {
+        if (from.slot >= 0) bench.demo.track = from.slot;
+        if (from.at_s > 0) playback.seek_ask = from.at_s;
+      }
       if (!attract) con_view.set_open(false);
       if (!play_ask) {
         vsync = false;  // and unlocked: immediate present, where the platform has it

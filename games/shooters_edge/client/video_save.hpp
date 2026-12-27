@@ -85,6 +85,10 @@ struct VideoLine {
 std::string video_line(const VideoLine& l);
 VideoLine read_video_line(std::string_view line);
 
+// The game's program started again beside the window for `job` (its flags): the same game, install,
+// folder and settings, ended with the process `beside`.
+std::vector<std::string> program_args(const VideoPlace& place, const std::vector<std::string>& job,
+                                      long beside);
 // The command line that makes `ask` for the window that is process `beside`.
 std::vector<std::string> video_args(const VideoAsk& ask, const VideoPlace& place, long beside);
 // This process, as `video_args` takes it.

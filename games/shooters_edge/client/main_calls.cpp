@@ -349,6 +349,12 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   return true;
 }
 
+void note_watched(MainRun& r, bool end) {
+  auto& early = r.early;
+  if (early.demo_up.empty()) return;
+  early.demos.watched(early.demo_up, early.bench.timeline.t, early.playback.scan.length_s, end);
+}
+
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player) {
   auto& args = r.args;
   auto& attract = r.late.attract;
@@ -371,6 +377,8 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
   auto& w = r.w;
   auto& tell = r.tell;
   attract = false;
+  note_watched(r, !by_player && why.empty());
+  r.early.demo_up.clear();
   if (std::exchange(demo_hold, false) && !game_start.loading)  // the next demo holds it again
     con_view.set_full(false);
   cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo

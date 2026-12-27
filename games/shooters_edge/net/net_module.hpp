@@ -75,7 +75,7 @@ struct TvOpen {
   // whose match it is (`--match-of`; "" not said), for a module whose TV can take one.
   std::string stream, match_of;
   std::string name, password, server_password;
-  double delay_s = 15;
+  double delay_s = -1;  // the node's own delay; below 0: by its source (net/tv_delay.hpp)
   std::vector<ge::net::Address> masters;  // listed there (port 0: the game's own master port)
   std::string demo;  // a recording's name, played instead of a server ("" none)
   std::vector<uint8_t> demo_bytes;

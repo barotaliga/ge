@@ -202,6 +202,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   DemosPage& demos() { return demos_; }
   bool in_demos() const { return in_demos_; }
   std::string take_demo() { return std::exchange(demo_ask_, std::string()); }
+  // Where the demo taken begins, and through whose eyes (its highlights, its players).
+  DemosStart take_demo_start() { return std::exchange(demo_start_, {}); }
   // DEMOS asked for a folder of the player's since the last call: the window opens the system's
   // chooser and hands its answer to `demos().folder_picked`.
   bool take_demo_folder() { return std::exchange(demo_folder_ask_, false); }
@@ -383,6 +385,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ServersPage servers_;
   DemosPage demos_;
   std::string demo_ask_;  // the demo picked, the window not told yet
+  DemosStart demo_start_;
   std::string video_ask_, video_shown_;
   bool demo_folder_ask_ = false;
   GamesPage games_;

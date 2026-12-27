@@ -176,6 +176,9 @@ struct ClientModule {
   // What the game knows of how a match stands past the shared state, put on the board a recording
   // is listed with (demo_board.hpp): its scores, its teams' own, its mode. Null: nothing more.
   void (*demo_board)(const DemoState& s, DemoBoard& b) = nullptr;
+  // The power whose run is worth watching that player `slot` holds in this frame ("quad"), for a
+  // recording's moments (demo_story.hpp); null: none, or not told.
+  const char* (*demo_power)(const DemoState& s, int slot) = nullptr;
   // Its formats told only by their first bytes, tried after every module's `demo_begin` (and on
   // a voice recording, which none of those take): `out` begun from `bytes` (a header it reads
   // taken off), 1 begun, 0 none of its formats, -1 refused (`error`); and the next frame of one.
