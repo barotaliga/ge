@@ -1771,7 +1771,11 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   adds up what his lowest surface over the ground by it covers of the sky (the form factor of a patch
   h over the point and d beside it, `h^2 / (pi (h^2 + d^2)^2)`; a sole on the floor counts as a cover
   0.32 m high, the leg it is the end of), 24 patches a pixel, 16 where the picture is smoothed over
-  frames. So it has the body's shape, lies on stairs, and goes by itself as he jumps. It shares the
+  frames. So it has the body's shape, lies on stairs, and goes by itself as he jumps. Only the light
+  from all round is held back: each point works out what the lamps and the moving lights the figure
+  is lit by give the floor there, less the figures' own shadows from them, and the shade is weighed by
+  the room's share of the whole (`round_share`). So a torch, a rocket or a gun's flash washes it out from the
+  side, and behind him, where he stands in that light's way, his cast shadow and the shade meet. It shares the
   marks' pass, before a game's own figures (Quake III Arena's), after the models; those take a little of it
   on their legs, less with the height. It goes with the figures' other shadows (`r_shadows_live 0`). The pass over the whole picture it replaces took 0.52 ms at 2560 x 1440
   on an Apple M3 Max, and 0.33 more in the passes it split.

@@ -22,6 +22,8 @@ constexpr float kWholeM = 24, kGoneM = 34;
 // A thing smaller than the first (its round, m) has none, one of the second has all of it: a shell
 // or a splinter keeps no light off the floor that anyone would see.
 constexpr float kSmallM = 0.15f, kSizedM = 0.3f;
+// How far past its round a light may stand and still be the figure's own, m: a muzzle's end.
+constexpr float kOwnM = 0.25f;
 constexpr float kLargeM = 6;  // past it a tile's texel is too coarse for a foot
 
 float risen(float from, float to, float x) {
@@ -54,11 +56,25 @@ void look_up(const r::RelightFigure& f, r::RelightPair& p) {
   p.eye[2] = f.centre[2];
 }
 
+// The moving lights within `f`'s round, a bit each: his own gun's flash, a rocket that leaves it.
+uint32_t lights_in(const r::RelightFigure& f, std::span<const r::RelightGuest> moving) {
+  uint32_t in = 0;
+  for (uint32_t g = 0; g < std::min<size_t>(moving.size(), r::kRelightGuests); ++g) {
+    float far = 0;
+    for (int k = 0; k < 3; ++k)
+      far += (moving[g].pos[k] - f.centre[k]) * (moving[g].pos[k] - f.centre[k]);
+    const float near = f.radius + kOwnM;
+    if (moving[g].here && far < near * near) in |= 1u << g;
+  }
+  return in;
+}
+
 }  // namespace
 
 void plan_ground_shades(std::span<const r::RelightFigure> figures, std::span<const float> feet,
                         uint32_t first, const r::FrameUniforms& frame,
-                        const GroundShadeSettings& settings, std::vector<r::RelightPair>& pairs,
+                        const GroundShadeSettings& settings,
+                        std::span<const r::RelightGuest> moving, std::vector<r::RelightPair>& pairs,
                         std::vector<GroundShade>& shades) {
   shades.clear();
   if (settings.strength <= 0) return;
@@ -95,15 +111,19 @@ void plan_ground_shades(std::span<const r::RelightFigure> figures, std::span<con
     p.side = kGroundTile;
     look_up(f, p);
     pairs.push_back(p);
+    const bool known = f.light != nullptr && p.figure < r::kRelightBodies;
     constexpr auto whole = static_cast<float>(r::kRelightShadeSide);
     shades.push_back({{f.centre[0], f.centre[1], f.centre[2], f.radius},
                       {static_cast<float>(p.x) / whole, static_cast<float>(p.y) / whole,
                        static_cast<float>(p.side) / whole, near[n].share},
-                      {std::clamp(feet[near[n].figure] - f.centre[1], -f.radius, 0.0f), 0, 0, 0}});
+                      {std::clamp(feet[near[n].figure] - f.centre[1], -f.radius, 0.0f),
+                       known ? static_cast<float>(p.figure) : -1.0f,
+                       known ? static_cast<float>(lights_in(f, moving)) : 0.0f, 0}});
   }
 }
 
-void create_ground_shades(gpu::Device& device, gpu::PipelineSet& pipelines, GroundShades& ground) {
+void create_ground_shades(gpu::Device& device, gpu::PipelineSet& pipelines,
+                          const r::Relight& relight, GroundShades& ground) {
   if (ground.made) return;
   ground.layout =
       r::make_layout(device, "ground.shades", {r::Slot::uniform, r::Slot::depth, r::Slot::depth},
@@ -115,8 +135,7 @@ void create_ground_shades(gpu::Device& device, gpu::PipelineSet& pipelines, Grou
       gpu::create_shader(device, wgsl::ground_shades, "ground.shades");
   // Black over what is there, by the share of its light the body keeps.
   wgpu::BlendState less{};
-  less.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero,
-                wgpu::BlendFactor::OneMinusSrcAlpha};
+  less.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::OneMinusSrc};
   less.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
   wgpu::ColorTargetState colours[2]{};
   colours[0].format = r::kHdrFormat;
@@ -136,8 +155,9 @@ void create_ground_shades(gpu::Device& device, gpu::PipelineSet& pipelines, Grou
   depth.depthCompare = wgpu::CompareFunction::Always;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "ground.shades";
-  desc.layout = r::make_pipeline_layout(device, "ground.shades",
-                                        {r::frame_layout(device, r::kFrameBlock), ground.layout});
+  desc.layout = r::make_pipeline_layout(
+      device, "ground.shades",
+      {r::frame_layout(device, r::kFrameBlock), ground.layout, nullptr, relight.layout});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_shade";
   desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
@@ -154,7 +174,8 @@ void prepare_ground_shades(gpu::Device& device, GroundShades& ground, r::Relight
                            const wgpu::TextureView& depth, const GroundShadeSettings& settings) {
   ground.shades.clear();
   if (!ground.made) return;
-  plan_ground_shades(figures, feet, first, frame, settings, relight.pairs, ground.shades);
+  plan_ground_shades(figures, feet, first, frame, settings, relight.guest, relight.pairs,
+                     ground.shades);
   if (ground.shades.empty()) return;
   if (ground.atlas.Get() != relight.shade_view.Get() || ground.depth.Get() != depth.Get()) {
     ground.atlas = relight.shade_view;
@@ -168,13 +189,15 @@ void prepare_ground_shades(gpu::Device& device, GroundShades& ground, r::Relight
                            ground.shades.size() * sizeof(GroundShade));
 }
 
-void draw_ground_shades(const GroundShades& ground, const gpu::PipelineSet& pipelines,
-                        r::OverPass& over, const r::FrameGroup& frame) {
+void draw_ground_shades(const GroundShades& ground, const r::Relight& relight,
+                        const gpu::PipelineSet& pipelines, r::OverPass& over,
+                        const r::FrameGroup& frame) {
   if (ground.shades.empty()) return;
   wgpu::RenderPassEncoder& pass = over.open();
   pass.SetPipeline(pipelines.render(ground.pipeline));
   pass.SetBindGroup(0, frame.block);
   pass.SetBindGroup(1, ground.group);
+  pass.SetBindGroup(r::kRelightGroup, relight.group);
   pass.Draw(36, static_cast<uint32_t>(ground.shades.size()));
   over.rec.current().draws++;
 }

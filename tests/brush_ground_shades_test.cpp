@@ -38,14 +38,15 @@ struct Plan {
   std::vector<ba::GroundShade> shades;
 };
 
-Plan plan(const std::vector<gr::RelightFigure>& figures, size_t lamps = 0, float strength = 1) {
+Plan plan(const std::vector<gr::RelightFigure>& figures, size_t lamps = 0, float strength = 1,
+          std::span<const gr::RelightGuest> moving = {}) {
   Plan p;
   p.pairs.resize(lamps);
   std::vector<float> feet;
   feet.reserve(figures.size());
   for (const gr::RelightFigure& f : figures) feet.push_back(f.centre[1] - 0.5f * f.radius);
   ba::plan_ground_shades(figures, feet, 10, frame_ahead(), {.strength = strength, .reach_m = 0.5f},
-                         p.pairs, p.shades);
+                         moving, p.pairs, p.shades);
   return p;
 }
 
@@ -109,4 +110,25 @@ TEST(a_tile_sees_the_figure_from_below) {
   CHECK(std::fabs(to[0] - 1) < 1e-5f && std::fabs(to[1]) < 1e-5f);
   through(p.pairs[0], back, to);
   CHECK(std::fabs(to[0]) < 1e-5f && std::fabs(to[1] - 1) < 1e-5f);
+}
+
+TEST(a_shade_knows_whose_light_it_is_weighed_by) {
+  // Three abreast: one lit by the room, one with his own gun's flash by him, one whose light is not
+  // known.
+  ge::relight::BodyLight light;
+  std::vector<gr::RelightFigure> f = {figure_at(-4, 0, 5), figure_at(0, 0, 5), figure_at(4, 0, 5)};
+  f[0].light = f[1].light = &light;
+  std::vector<gr::RelightGuest> moving(gr::kRelightGuests);
+  moving[7].here = true;
+  moving[7].pos[0] = 0.5f;
+  moving[7].pos[2] = 5.9f;
+  moving[3].pos[0] = -4;  // one that has gone out
+  moving[3].pos[2] = 5;
+  const Plan p = plan(f, 0, 1, moving);
+  CHECK(p.shades.size() == 3);
+  for (const ba::GroundShade& s : p.shades) {
+    const int who = s.at[0] < -1 ? 0 : s.at[0] < 1 ? 1 : 2;
+    CHECK(s.foot[1] == (who == 2 ? -1.0f : 10.0f + static_cast<float>(who)));
+    CHECK(s.foot[2] == (who == 1 ? 128.0f : 0.0f));
+  }
 }
