@@ -265,20 +265,33 @@ std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
   return at;
 }
 
-// The boxes the brush models that stop light fill now. One turned at an angle fills no box.
+// The box brush model `m` fills now: none when it is turned at an angle.
+std::optional<r::RelightDoor> box_now(const BspDraw& d, size_t m) {
+  if (std::fabs(d.mover_rows[m].rotation[3]) < 0.99999f) return std::nullopt;
+  const std::array<double, 3> at = middle_now(d, m);
+  r::RelightDoor door;
+  for (size_t k = 0; k < 3; ++k) {
+    door.low[k] = float(at[k] - d.living->boxes[m][k + 3]);
+    door.high[k] = float(at[k] + d.living->boxes[m][k + 3]);
+  }
+  return door;
+}
+
+// The boxes the brush models that stop light fill now: every door of the map's, in sight or not,
+// then the others the frame shows.
 void place_doors(BspDraw& d) {
   BspLiving& l = *d.living;
   l.doors.clear();
-  for (size_t m = 1; m < d.mover_rows.size() && m < l.door.size(); ++m) {
-    const GpuMover& g = d.mover_rows[m];
-    if (l.door[m] == 0 || g.range[2] != 0 || std::fabs(g.rotation[3]) < 0.99999f) continue;
-    const std::array<double, 3> at = middle_now(d, m);
-    r::RelightDoor door;
-    for (size_t k = 0; k < 3; ++k) {
-      door.low[k] = float(at[k] - l.boxes[m][k + 3]);
-      door.high[k] = float(at[k] + l.boxes[m][k + 3]);
-    }
-    l.doors.push_back(door);
+  for (size_t i = 0; i < l.leaves.size(); ++i) {
+    const size_t m = l.leaves[i];
+    if (m < d.mover_rows.size() && d.mover_rows[m].range[2] == 0) l.leaf_at[i] = box_now(d, m);
+    if (const std::optional<r::RelightDoor>& at = l.leaf_at[i]) l.doors.push_back(*at);
+  }
+  for (size_t m = 1, i = 0; m < d.mover_rows.size() && m < l.door.size(); ++m) {
+    while (i < l.leaves.size() && l.leaves[i] < m) ++i;
+    const bool leaf = i < l.leaves.size() && l.leaves[i] == m;
+    if (leaf || l.door[m] == 0 || d.mover_rows[m].range[2] != 0) continue;
+    if (const std::optional<r::RelightDoor> box = box_now(d, m)) l.doors.push_back(*box);
   }
 }
 
@@ -554,6 +567,15 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   l.door.assign(l.boxes.size(), 0);
   for (size_t m = 1; m < l.door.size() && m < d.scene->map.models.size(); ++m)
     l.door[m] = fills_its_box(d.scene->map, m) ? 1 : 0;
+  const ShutDoors shut = shut_doors(d.scene->map);
+  l.leaves = shut.model;
+  l.leaf_at.clear();
+  for (const bake::DoorBox& b : shut.boxes) {
+    r::RelightDoor door;
+    std::copy_n(b.low, 3, door.low);
+    std::copy_n(b.high, 3, door.high);
+    l.leaf_at.emplace_back(door);
+  }
   l.movers.clear();
   l.rooms.clear();
   l.glows.clear();
