@@ -276,6 +276,9 @@ struct ClassicPages {
   // The set of the glyph sheet the game's menus write their rows, values and lists in: true its
   // second (codes + 128), white then kept for notices and the row that stands out; false its first.
   bool rows_alt = false;
+  // The page of the game's that is a picture, not rows (its credits rolling): drawn as the game
+  // draws it under Shooter's Edge's own menus too (`cr_menu se`), which would show it empty.
+  std::string_view roll_page = {};
 };
 // `ClassicPages::rows_alt` of the game whose art this is (false with no game's pages).
 inline bool rows_alt(const ClassicArt& art) { return art.pages != nullptr && art.pages->rows_alt; }

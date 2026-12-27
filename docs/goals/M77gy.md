@@ -9,6 +9,11 @@ pictures (Quake III Arena, Return to Castle Wolfenstein) lends its whole look: `
 `worn_page`). In a game with a look of its own, that look stands aside for the one worn. The pages and their settings
 stay the played game's.
 
+**Shooter's Edge's own too** (`cr_menu se`, every game). It took the place of `menu_look`: one setting says whose
+menus are drawn. It needs no second game and no remix (`other_menu` keeps it out of what the remix asks for), acts at
+once, and sets a game's look and a mod's own menus aside (`GameMenu::ours`). `shooters_edge_menu_pages_test` draws the
+older three games' pages with it and asks every game of the build for its menu row.
+
 **Its pictures come from that game's install alone** (`lone_game_files`): both games of the third family keep other
 pictures under the same names (`gfx/2d/crosshaira`), so the remix's search path, the played game's files first, gave
 the wrong ones.

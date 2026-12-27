@@ -1,6 +1,6 @@
 // A GAME'S OWN MENU LOOK: the hooks a game module hands the menu (`MenuTable::look`) when its
 // packs carry menu pictures that are neither of the classic sets classic_art.hpp reads. The menu
-// loads the look's pictures once from the game's files and, while `menu_look` is not `modern`,
+// loads the look's pictures once from the game's files and, while `cr_menu` is not `se`,
 // hands every page of the main menu to the look's `draw`, which answers with the rows' boxes for
 // the pointer. The list pages (servers, recordings, SELECT GAME) are written in the look's
 // letters when it hands a glyph sheet over (`lists`), on black out of a level, the server browser
@@ -10,7 +10,7 @@
 // Under classic remix another game's look may be worn over the pages (`WornLook` below).
 //
 // ge:summary The hooks of a game module's own menu look: load its pictures, draw a page
-// ge:keywords menu own-look hooks load draw menu_look game-module pictures pointer hit
+// ge:keywords menu own-look hooks load draw game-module pictures pointer hit
 // ge:keywords worn-look worn_page cr_menu remix
 // ge:skill ui
 // ge:test tests/shooters_edge_q3_look_test.cpp

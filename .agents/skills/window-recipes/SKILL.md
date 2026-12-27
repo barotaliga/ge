@@ -78,6 +78,8 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
   (lightmaps about 7 minutes a map), and a map about 3 minutes to load from the cache: sleep 300
   after `map` before the picture, or the console still covers it. Classic enhance has no menu
   page: `enhance` starts a run and the console prints its end line, which `condump` keeps.
+- **A menu's picture needs no enhanced map**: `r_quality=0 fs_enhance_auto=0` on `run.sh`'s line
+  loads a map in about 10 s in the debug window (Quake III Arena's in two minutes or so).
 - **A stock server is the owner's.** With no match mod a player has no word that changes a rule:
   the page turns the owner's rows only with `rcon_password` set, over the remote console. A stock
   QuakeWorld server may take only the hashed password (the window's `cl_crypt_rcon`, on by

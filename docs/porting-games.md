@@ -682,6 +682,10 @@ the skill's lessons before the first edit.
 - Each part of a match is one `cr_` switch naming whose part it is, chosen apart from the others.
   Items bring all of theirs: how they lie, turn and bob, the sounds of taking them and of their
   coming back (unless `cr_sounds` names a game), and the HUD whole.
+- `cr_menu` takes `se` too: Shooter's Edge's own menus, in any game and with the remix off. A game
+  gets it by giving its menu as rows: every page in its `MenuTable`, its look only through `OwnLook`,
+  never a row or a word only the look draws, and the shared CLASSIC REMIX page in its table
+  (`shooters_edge_menu_pages_test` asks every game of the build for that row).
 - The `cr_` switches are the SERVER's (`kServer | kServerInfo`), only `cr_menu` and `cr_crosshair`
   the player's (the menu is drawn before any server; the crosshair is how one player sees), with
   `cr_hurt` and `cr_hitsound`: these four stay as he set them on any server and in any recording

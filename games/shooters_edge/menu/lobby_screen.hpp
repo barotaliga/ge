@@ -25,8 +25,8 @@
 // more or less,
 //   ENTER start; or how many more players the match needs.
 //
-// The client draws these when the menu is in the game's own look (menu_look) and the modern ones
-// otherwise.
+// The client draws these when the menu is in the game's own look and the modern ones
+// otherwise (`cr_menu se`).
 //
 // ge:summary The lobby drawn in the classic look: the banner on the map and the lobby's screen
 // ge:keywords lobby classic look warmup countdown roster text-box big-figures glyphs 320x200

@@ -53,7 +53,6 @@ constexpr Choice kHudGuns[] = {{"LOOK'S OWN", "look"},
                                {"PAIRS, AMMO APART", "pairs"},
                                {"ONE ROW", "row"}};
 constexpr Choice kRenderer[] = {{"SOFTWARE", "soft"}, {"OPENGL", "gl"}};
-constexpr Choice kMenuLook[] = {{"AUTO", "auto"}, {"CLASSIC", "classic"}, {"MODERN", "modern"}};
 constexpr Choice kOnOff[] = {{"OFF", "0"}, {"ON", "1"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's QuakeWorld book, in its order).
 constexpr Choice kRulesets[] = {{"NONE", "default"},
@@ -75,12 +74,16 @@ constexpr Choice kRemixItems[] = {{"OWN", ""},
                                   {"QUAKE III ARENA", "q3"},
                                   {"WOLFENSTEIN", "rtcw"},
                                   {"SHOOTER'S EDGE", "se"}};
-// Whose the figures, the movement, the menu or the crosshair are: every game's is offered.
+// Whose the figures, the movement or the crosshair are: every game's is offered.
 constexpr Choice kRemixMoves[] = {{"OWN", ""},
                                   {"QUAKE", "q1"},
                                   {"QUAKE II", "q2"},
                                   {"QUAKE III ARENA", "q3"},
                                   {"WOLFENSTEIN", "rtcw"}};
+// Whose the menus are: Shooter's Edge's own with the remix off too, every game's under it.
+constexpr Choice kRemixMenus[] = {
+    {"OWN", ""},        {"SHOOTER'S EDGE", "se"},  {"QUAKE", "q1"},
+    {"QUAKE II", "q2"}, {"QUAKE III ARENA", "q3"}, {"WOLFENSTEIN", "rtcw"}};
 // Whose the sounds are (profiles/remix_sounds.hpp's pairs).
 constexpr Choice kRemixSounds[] = {{"OWN", ""},
                                    {"QUAKE", "q1"},
@@ -497,7 +500,7 @@ constexpr Entry kEntries[] = {
     {.page = "options",
      .id = "video",
      .text = "VIDEO OPTIONS",
-     .hint = "The world's look, the HUD and the menu's look.",
+     .hint = "The world's look, the HUD and the held weapon.",
      .opens = "video"},
     {.page = "options",
      .id = "screenshots",
@@ -652,10 +655,10 @@ constexpr Entry kEntries[] = {
      .id = "cr_menu",
      .text = "MENU",
      .kind = ItemKind::choice,
-     .hint = "Whose pictures, titles and letters the menu is drawn in.",
+     .hint = "Whose menus are drawn. SHOOTER'S EDGE works with REMIX off too.",
      .needs = "cr_menu",
      .target = Target::client,
-     .choices = kRemixMoves},
+     .choices = kRemixMenus},
     {.page = "remix",
      .id = "cr_crosshair",
      .text = "CROSSHAIR",
@@ -790,14 +793,6 @@ constexpr Entry kEntries[] = {
      .needs = "hud_ammo_all",
      .target = Target::client,
      .choices = kOnOff},
-    {.page = "video",
-     .id = "menu_look",
-     .text = "MENU LOOK",
-     .kind = ItemKind::choice,
-     .hint = "AUTO draws this menu in the pack's own pictures when the pack has them.",
-     .needs = "menu_look",
-     .target = Target::client,
-     .choices = kMenuLook},
     {.page = "video",
      .id = "vid_fullscreen",
      .text = "FULLSCREEN",

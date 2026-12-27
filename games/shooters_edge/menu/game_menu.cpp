@@ -3,13 +3,14 @@
 //
 // ge:summary The main menu over the game: open, close, the pages it hands to, the looks, background
 // ge:summary enhancing
-// ge:keywords menu game-menu escape togglemenu menu_look draw update enhance job pointer
+// ge:keywords menu game-menu escape togglemenu cr_menu draw update enhance job pointer
 // ge:keywords pushmenu popmenu forcemenuoff
 // ge:keywords enhance_game take_ended fs_enhance_auto screenshots gallery
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/quality.hpp"
 
@@ -151,9 +152,17 @@ void GameMenu::set_game(std::string basedir) {
   games_.set_note({});  // the first run's, a refused folder's: a game is open now
 }
 
-bool GameMenu::classic() const {
-  if (!art_.menu_ready()) return false;
-  return look_ == "classic" || look_ == "auto";
+bool GameMenu::classic() const { return art_.menu_ready() && !ours(); }
+
+bool GameMenu::ours() const {
+  const ge::console::Cvar* menus = con_ != nullptr ? con_->cvars().find("cr_menu") : nullptr;
+  return menus != nullptr && menus->value == ge::classic::kOwnThings;
+}
+
+bool GameMenu::roll_page() const {
+  const OwnLook* look = game_table(*table_).look;
+  return art_.menu_ready() && look != nullptr && look->classic != nullptr &&
+         !look->classic->roll_page.empty() && main_.top().id == look->classic->roll_page;
 }
 
 const OwnLook* GameMenu::look_up() const {
@@ -201,7 +210,8 @@ void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const
 void GameMenu::show(Host& host, std::string_view page) {
   // A mod's own menus: the first page, the one over a level and the quit box are theirs. Any other
   // was asked for by its name (`menu_servers`, a key bound to a page) and is ours.
-  theirs_ = hosted_ != nullptr && (page == "main" || page == "quit" || page == first_page(host));
+  theirs_ = hosted_ != nullptr && !ours() &&
+            (page == "main" || page == "quit" || page == first_page(host));
   if (theirs_) {
     if (con_ != nullptr) server_page_.leave(*con_);
     game_table(*table_).hosted->open(hosted_.get(), host.in_level);
