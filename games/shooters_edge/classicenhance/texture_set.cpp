@@ -1,12 +1,13 @@
 // A set of textures made into the cache (texture_set.hpp).
 //
 // ge:summary Writes a texture's maps, drops the stale ones, and runs a set over its workers
-// ge:keywords texture-set enhance_set workers threads maps alpha index journal
+// ge:keywords texture-set enhance_set workers threads maps alpha index journal disk-full free-space
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_texture_set_test.cpp
 #include "shooters_edge/classicenhance/texture_set.hpp"
 
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <set>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "blueprint/picture.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 
 namespace ge::classicenhance {
 
@@ -42,21 +44,34 @@ assets::Image alpha_of(const assets::Image& rgba, int scale) {
   return out;
 }
 
-// The maps of `e`, made from `t`, into `at`; how many files, 0 when one could not be written. A map
-// `e` lacks is removed: an earlier run's (another game's glow range, a material since without
-// relief) would otherwise still be read and drawn.
-uint32_t write_maps(const fs::path& at, const PackTexture& t, const Enhanced& e) {
+// The relief as the game takes it, all of it in one picture (cached.hpp's `cached_surface`): the
+// normal's x and y, the height and the roughness, a byte each.
+assets::Image relief_of(const Enhanced& e) {
+  assets::Image out = e.normal;
+  for (size_t i = 0; i + 3 < out.rgba.size(); i += 4) {
+    out.rgba[i + 2] = e.height.rgba[i];
+    out.rgba[i + 3] = e.roughness.rgba[i];
+  }
+  return out;
+}
+
+// The maps of `e`, made from `t`, into `at`, the relief among them when `relief`; how many files, 0
+// when one could not be written. A map `e` lacks is removed: an earlier run's (another game's glow
+// range, a material since without relief) would otherwise still be read and drawn.
+uint32_t write_maps(const fs::path& at, const PackTexture& t, const Enhanced& e, bool relief) {
   // A full-colour picture's own alpha (what its material blends or cuts by: an armour's shine, a
   // grate's holes) goes upscaled beside the albedo, whose alpha is the glow.
   const assets::Image alpha = alpha_of(t.rgba, e.albedo.width / t.width);
-  const bool relief = e.height.width > 0;
+  const assets::Image surface = relief && e.height.width > 0 ? relief_of(e) : assets::Image{};
   const struct {
     const char* file;
     const assets::Image* map;  // null: not made
   } maps[] = {{"albedo.png", &e.albedo},
-              {"height.png", relief ? &e.height : nullptr},
-              {"normal.png", relief ? &e.normal : nullptr},
-              {"roughness.png", relief ? &e.roughness : nullptr},
+              {classic::kReliefFile, surface.width > 0 ? &surface : nullptr},
+              // an earlier pipeline's relief, a file a map
+              {"height.png", nullptr},
+              {"normal.png", nullptr},
+              {"roughness.png", nullptr},
               {"emissive.png", e.glows ? &e.emissive : nullptr},
               {"alpha.png", alpha.width > 0 ? &alpha : nullptr}};
   uint32_t files = 0;
@@ -71,6 +86,11 @@ uint32_t write_maps(const fs::path& at, const PackTexture& t, const Enhanced& e)
     }
   }
   return files;
+}
+
+// What the reports and the journal call `t`.
+std::string item_name(const PackTexture& t) {
+  return t.second ? t.name + " (second program)" : t.name;
 }
 
 // One run over a set: what its workers share, under `lock`.
@@ -90,7 +110,7 @@ struct SetRun {
   // Texture `i` made, or taken from the run cut off before; nothing once an item has failed.
   void make(size_t i) {
     const PackTexture& t = set.textures[i];
-    const std::string item = t.second ? t.name + " (second program)" : t.name;
+    const std::string item = item_name(t);
     {
       const std::lock_guard<std::mutex> held(lock);
       if (failed) return;
@@ -106,7 +126,7 @@ struct SetRun {
     const Enhanced e = set.make(t);
     const std::string folder = classic::safe_name(t.name);
     const fs::path at = classic::program_dir(set.dir, t.second) / set.folder / folder;
-    const uint32_t wrote = write_maps(at, t, e);
+    const uint32_t wrote = write_maps(at, t, e, set.relief);
     const assets::Image source = o.progress ? picture_of(t, *set.palette) : assets::Image{};
     const std::lock_guard<std::mutex> held(lock);
     if (failed) return;
@@ -124,6 +144,38 @@ struct SetRun {
   }
 };
 
+// The bytes the pictures of `set` still to make take: the albedo of each and its relief, four bytes
+// a texel, stored as they are.
+uint64_t bytes_to_write(const TextureSet& set, const RunOptions& o, const Reports& rep) {
+  uint64_t bytes = 0;
+  for (const PackTexture& t : set.textures) {
+    if (rep.made(item_name(t))) continue;
+    const auto scale = uint64_t(fitted_scale(t.width, t.height, o.textures.scale));
+    bytes += uint64_t(t.width) * uint64_t(t.height) * scale * scale * 4 * (set.relief ? 2 : 1);
+  }
+  return bytes;
+}
+
+// "7.5 GB", for a player.
+std::string gigabytes(uint64_t bytes) {
+  char text[32];
+  std::snprintf(text, sizeof text, "%.1f GB", double(bytes) / 1e9);
+  return text;
+}
+
+// Whether the disk holds what the set writes and leaves the player some; the reason in `*error`.
+bool room_for(const TextureSet& set, const RunOptions& o, const Reports& rep, std::string* error) {
+  constexpr uint64_t kLeft = uint64_t{1000} * 1000 * 1000;
+  std::error_code ec;
+  fs::create_directories(set.dir, ec);
+  const fs::space_info disk = fs::space(set.dir, ec);
+  const uint64_t need = bytes_to_write(set, o, rep);
+  if (ec || need == 0 || disk.available >= need + kLeft) return true;
+  *error = "The disk has " + gigabytes(disk.available) + " free and this needs " +
+           gigabytes(need + kLeft) + ". Free some space, then type \"enhance\".";
+  return false;
+}
+
 }  // namespace
 
 assets::Image picture_of(const PackTexture& t, const classic::Palette& palette) {
@@ -140,6 +192,7 @@ void one_a_folder(std::vector<PackTexture>* textures) {
 bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, StageResult& r,
                  uint32_t* glowing, std::string* error) {
   rep.started(set.textures.size());
+  if (!room_for(set, o, rep, error)) return false;
   SetRun run(set, o, rep, error);
   core::run_pieces(set.textures.size(), beside_a_game(o.textures), o.leg,
                    [&run](size_t i) { run.make(i); });
