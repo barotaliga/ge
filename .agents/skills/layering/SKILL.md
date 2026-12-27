@@ -72,7 +72,7 @@ Where the baseline's newer pieces live, to copy from (M106h):
 | Menu rows bound to the console | `engine/ui/menu_settings.hpp` (`docs/console.md` § Menu rows bound to the console) |
 | Config and controls pages | `engine/ui/menu_config_pages.hpp`, `engine/ui/menu_controls.hpp` |
 | Screenshots page | `engine/capture/gallery_page.hpp` |
-| Recordings page | `engine/ui/recordings_page.hpp` |
+| Recordings page | `engine/replay/recordings_page.hpp` |
 | Server browser page | `engine/browser/server_browser.hpp` |
 | Scoreboard model, keys overlay | `engine/hud/scoreboard.hpp`, `engine/hud/keys_overlay.hpp` |
 | Letter kit | `engine/ui/letter_kit.hpp`, `engine/charset/letter_walk.hpp` |

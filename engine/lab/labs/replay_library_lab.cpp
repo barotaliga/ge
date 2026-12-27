@@ -4,9 +4,12 @@
 // the digest, how long each step takes is MEASURED. Run it on the release preset: among ten
 // thousand a word is to cost about 1 ms, and reading their index less than 100 ms.
 //
+// Then the page a player sees them on (engine/replay/recordings_page.hpp) in pictures: the list,
+// a search, a match's scores and the folders, on a desktop, and the list on a phone held upright.
+//
 // ge:summary Lab: ten thousand recordings indexed, read back and searched, each step timed
-// ge:keywords lab bench recordings demo library search index ten-thousand timing
-// ge:skill replay labs perf
+// ge:keywords lab bench recordings demo library search index ten-thousand timing demos-page
+// ge:skill replay labs perf ui
 // ge:test tests/replay_library_search_test.cpp
 #include <algorithm>
 #include <chrono>
@@ -20,6 +23,8 @@
 #include "lab/lab.hpp"
 #include "replay/library_index.hpp"
 #include "replay/library_search.hpp"
+#include "replay/recordings_page.hpp"
+#include "ui/raster.hpp"
 
 namespace {
 
@@ -82,6 +87,63 @@ KeptRecording a_match(ge::core::Rng& rng, size_t i, const std::vector<std::strin
   return k;
 }
 
+struct Screen {
+  int w, h;
+};
+constexpr Screen kDesk{1280, 720}, kPhone{390, 844};
+
+void picture(ge::lab::Lab& lab, RecordingsPage& page, Screen screen, const std::string& id,
+             const std::string& title, const std::string& look) {
+  ge::ui::DrawList out;
+  out.begin(screen.w, screen.h);
+  page.draw(out, {});
+  if (const std::vector<std::string>& found = page.problems(); !found.empty())
+    lab.fail(id + ": " + found[0],
+             "make it fit in engine/replay/recordings_page_look.cpp; skill: ui");
+  ge::ui::Image img = ge::ui::make_image(screen.w, screen.h, ge::ui::hex(0x26415c));
+  ge::ui::render(out, img);
+  // Measured: the dates are the player's own clock's.
+  lab.shot({id, title, "The engine's DEMOS page over made-up matches.", look, {}},
+           {img.width, img.height, std::move(img.rgba)}, Det::measured);
+}
+
+void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
+  ge::console::Console con;
+  RecordingLibrary library;
+  LibrarySettings settings{.library = &library, .own = {"/games/sample/demos"}, .folders = ""};
+  add_library_settings(con, settings);
+  add_recording_folder(con.cvars(), "/home/player/Downloads/old matches");
+  matches[1].read = ReadState::refused;
+  matches[1].why = "This demo is cut short.";
+  RecordingsPage page;
+  page.add_settings(con.cvars());
+  page.open({&library, &settings, &con.cvars(), std::move(matches), {}});
+  const auto press = [&](bool RecordingsInput::*key) {
+    RecordingsInput in;
+    in.*key = true;
+    page.input(in);
+  };
+  const auto type = [&](const char* text) {
+    RecordingsInput in;
+    in.typed = text;
+    page.input(in);
+  };
+  picture(lab, page, kDesk, "demos", "EVERY DEMO, THE PICKED ONE TOLD OF",
+          "date, map and score in line; the panel's players by score; no word over another");
+  picture(lab, page, kPhone, "demos-phone", "THE SAME ON A PHONE HELD UPRIGHT",
+          "nothing cut off but by dots, the keys on the screen");
+  type("4on4 red");
+  picture(lab, page, kDesk, "demos-search", "A SEARCH", "the words typed, team games alone");
+  press(&RecordingsInput::down);
+  type(" ");
+  picture(lab, page, kDesk, "demos-scores", "ONE MATCH'S SCORES",
+          "the teams first, then the players, the better team's before the other's");
+  press(&RecordingsInput::back);
+  press(&RecordingsInput::folders);
+  picture(lab, page, kDesk, "demos-folders", "THE FOLDERS",
+          "the game's own, the player's, and a row that adds one");
+}
+
 void run(ge::lab::Lab& lab) {
   const auto count = static_cast<size_t>(lab.arg_num("count"));
   ge::core::Rng rng{38};
@@ -104,6 +166,8 @@ void run(ge::lab::Lab& lab) {
   lab.metric("index.write", write_ms, "ms", Det::measured);
   lab.metric("index.read", read_ms, "ms", Det::measured);
 
+  std::vector<RecordingFacts> shown;
+  for (size_t i = 0; i < std::min<size_t>(count, 60); i++) shown.push_back(made[i].facts);
   std::vector<RecordingRef> refs;
   const double words_ms = best_ms(1, [&] {
     for (KeptRecording& k : back) refs.push_back(make_recording(std::move(k.facts), {}, 0));
@@ -137,6 +201,7 @@ void run(ge::lab::Lab& lab) {
   }
   lab.table(std::move(table), Det::measured);
   lab.metric("search.worst", worst, "ms", Det::measured);
+  if (shown.size() > 1) pictures(lab, std::move(shown));
 }
 
 const ge::lab::LabSpec kSpec{

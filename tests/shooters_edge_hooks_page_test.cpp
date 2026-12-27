@@ -134,7 +134,7 @@ Names members_of(std::string_view source, std::string_view type) {
 }
 
 // The names in backquotes in `text` that could be a member's: lower case, no dot, slash or space.
-Names quoted(std::string_view text) {
+Names quoted_names(std::string_view text) {
   Names out;
   for (size_t at = text.find('`'); at != std::string_view::npos;) {
     const size_t end = text.find('`', at + 1);
@@ -196,7 +196,7 @@ TEST(the_page_names_every_hook_a_new_game_fills) {
     if (at == std::string::npos) continue;
     at += row.from.size();
     const size_t end = std::min(page.find(row.paragraph ? "\n\n" : "\n## ", at), page.size());
-    const Names named = quoted(std::string_view(page).substr(at, end - at));
+    const Names named = quoted_names(std::string_view(page).substr(at, end - at));
     for (const std::string& m : members)
       CHECK_MSG(named.contains(m),
                 std::format(
@@ -225,7 +225,7 @@ TEST(every_name_on_the_page_is_still_a_hook) {
         cells += text.substr(line, text.find(" | ", line + 3) - line);
       text = cells;
     }
-    for (const std::string& name : quoted(text))
+    for (const std::string& name : quoted_names(text))
       CHECK_MSG(members.contains(name), "docs/porting/hooks.md: `" + name + "` is no member of " +
                                             std::string(row.type) + " (games/shooters_edge/" +
                                             std::string(row.header) + "); next: take it out");
