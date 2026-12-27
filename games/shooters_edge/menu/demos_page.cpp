@@ -41,6 +41,24 @@ bool under(const std::string& path, const std::string& folder) {
   return path.size() > folder.size() && (path[folder.size()] == '/' || path[folder.size()] == '\\');
 }
 
+std::shared_ptr<const gr::RecordingRows> rows_of(std::vector<gr::RecordingFacts> demos) {
+  std::vector<gr::RecordingRef> list;
+  for (gr::RecordingFacts& f : demos) {
+    const int64_t ahead = gr::local_utc_offset(f.when_s());
+    list.push_back(gr::make_recording(std::move(f), ge::classic::plain_text, ahead));
+  }
+  return gr::make_rows(std::move(list), 0);
+}
+
+// "hub.example.org" of "hub:http://hub.example.org/".
+std::string site_name(std::string s) {
+  for (const std::string_view head :
+       {"hub:", "relay:", "archive:", "github:", "http://", "https://"})
+    if (s.starts_with(head)) s.erase(0, head.size());
+  while (!s.empty() && s.back() == '/') s.pop_back();
+  return s;
+}
+
 void drop_letter(std::string& s) {
   while (!s.empty() && (static_cast<unsigned char>(s.back()) & 0xC0) == 0x80) s.pop_back();
   if (!s.empty()) s.pop_back();
@@ -74,12 +92,12 @@ void DemosPage::add_cvars(ge::console::Console& con) {
 }
 
 void DemosPage::set_packed(std::vector<gr::RecordingFacts> demos) {
-  std::vector<gr::RecordingRef> list;
-  for (gr::RecordingFacts& f : demos) {
-    const int64_t ahead = gr::local_utc_offset(f.when_s());
-    list.push_back(gr::make_recording(std::move(f), ge::classic::plain_text, ahead));
-  }
-  const auto before = std::exchange(packed_, gr::make_rows(std::move(list), 0));  // listed yet
+  const auto before = std::exchange(packed_, rows_of(std::move(demos)));  // listed yet
+  gather(true);
+}
+
+void DemosPage::set_net_rows(std::vector<gr::RecordingFacts> demos) {
+  const auto before = std::exchange(net_rows_, rows_of(std::move(demos)));
   gather(true);
 }
 
@@ -90,19 +108,26 @@ void DemosPage::read_folders() {
     if (const ge::console::Cvar* v = con_->cvars().find("demo_folders"); v != nullptr)
       for (const std::string& path : gr::folder_words(v->value))
         folders_.push_back({folder_name(path), path});
+  if (net_.sites)
+    for (const std::string& site : net_.sites())
+      folders_.push_back({site_name(site), site, false, true});
   folders_.push_back({"ADD FOLDER", {}});
+  if (net_.sites) folders_.push_back({"ADD FROM THE NET", {}, false, true});
   folder_at_ = std::clamp(folder_at_, 0, static_cast<int>(folders_.size()) - 1);
 }
 
+int DemosPage::folder_places() const {  // the ADD rows, last, are none
+  return static_cast<int>(
+      std::ranges::count_if(folders_, [](const DemoFolder& f) { return !f.path.empty(); }));
+}
+
 int DemosPage::places() const {
-  const int folders = static_cast<int>(folders_.size()) - 1;  // ADD FOLDER is none
-  return 1 + std::max(0, folders) + (packed_ != nullptr && packed_->size() > 0 ? 1 : 0);
+  return 1 + folder_places() + (packed_ != nullptr && packed_->size() > 0 ? 1 : 0);
 }
 
 std::string DemosPage::place_name() const {
   if (place_ <= 0) return "ALL DEMOS";
-  if (place_ < static_cast<int>(folders_.size()))
-    return folders_[static_cast<size_t>(place_ - 1)].name;
+  if (place_ <= folder_places()) return folders_[static_cast<size_t>(place_ - 1)].name;
   return "IN THE GAME";
 }
 
@@ -116,7 +141,10 @@ void DemosPage::turn_place(int by) {
 }
 
 void DemosPage::open() {
-  opened_ = true;
+  opened_ = up_ = true;
+  times_opened_++;
+  adding_ = false;
+  awaited_.clear();
   read_folders();
   place_ = 0;
   in_folders_ = board_ = editing_ = false;
@@ -128,6 +156,28 @@ void DemosPage::open() {
   gather(true);
   if (at_ < 0) at_ = 0;
   at_ = std::clamp(at_, 0, std::max(0, static_cast<int>(listed_.size()) - 1));
+}
+
+// Two lists in one order put together as one; an order that only marks or lengths tell keeps the
+// player's own first.
+void DemosPage::mix(std::vector<Listed>& rows, int order) {
+  const auto by = [&](auto of) {
+    std::ranges::stable_sort(rows, [&](const Listed& a, const Listed& b) {
+      return order > 0 ? of(*a.facts) < of(*b.facts) : of(*b.facts) < of(*a.facts);
+    });
+  };
+  switch (std::abs(order)) {
+    case gr::kByName:
+      return by([](const gr::RecordingFacts& f) -> const std::string& { return f.name; });
+    case gr::kByDate:
+      return by([](const gr::RecordingFacts& f) { return f.when_s(); });
+    case gr::kBySize:
+      return by([](const gr::RecordingFacts& f) { return f.bytes; });
+    case gr::kByMap:
+      return by([](const gr::RecordingFacts& f) -> const std::string& { return f.map; });
+    default:
+      return;
+  }
 }
 
 // The rows that answer the search in the place up, the selected recording kept selected when it is
@@ -153,11 +203,13 @@ void DemosPage::gather(bool again) {
   board_of_ = nullptr;
   listed_.clear();
   const int order = order_ == 0 ? int{gr::kByName} : order_;
-  const auto add = [&](const gr::RecordingRows& from, bool packed, const std::string& folder) {
+  const auto add = [&](const gr::RecordingRows& from, From kind, const std::string& folder) {
     std::vector<bool> drawn(from.groups.all.size(), false);  // a match once, whoever recorded it
     for (const gr::RecordingHit& h :
          gr::search_recordings(from, search_, order, gr::player_today(), marks_, mine_)) {
-      if (!folder.empty() && !under(from[h.row].path, folder)) continue;
+      const std::string& path = from[h.row].path;
+      if (!folder.empty() && !(kind == From::net ? path.starts_with(folder) : under(path, folder)))
+        continue;
       uint32_t row = h.row;
       if (const int32_t copies = from.groups.copies_of[row]; copies >= 0) {
         const auto k = static_cast<size_t>(copies);
@@ -165,13 +217,20 @@ void DemosPage::gather(bool again) {
         drawn[k] = true;
         if (search_.empty() && folder.empty()) row = from.groups.all[k].rows.front();
       }
-      listed_.push_back({&from[row], packed, row});
+      listed_.push_back({&from[row], kind, row});
     }
   };
-  const bool folder_up = place_ > 0 && place_ < static_cast<int>(folders_.size());
-  const std::string folder = folder_up ? folders_[static_cast<size_t>(place_ - 1)].path : "";
-  if ((place_ == 0 || folder_up) && rows_ != nullptr) add(*rows_, false, folder);
-  if (!folder_up && packed_ != nullptr) add(*packed_, true, {});
+  const DemoFolder* up = place_ > 0 && place_ <= folder_places()
+                             ? &folders_[static_cast<size_t>(place_ - 1)]
+                             : nullptr;
+  if (rows_ != nullptr && (up != nullptr ? !up->site : place_ == 0))
+    add(*rows_, From::files, up != nullptr ? up->path : "");
+  if (net_rows_ != nullptr && net_rows_->size() > 0 && (up != nullptr ? up->site : place_ == 0)) {
+    const size_t own = listed_.size();
+    add(*net_rows_, From::net, up != nullptr ? "net:" + up->path + "|" : "");
+    if (own > 0) mix(listed_, order);  // among the player's own, in the list's order
+  }
+  if (up == nullptr && packed_ != nullptr) add(*packed_, From::packs, {});
   if (!kept.empty())
     for (size_t i = 0; i < listed_.size(); i++)
       if (listed_[i].facts->path == kept) at_ = static_cast<int>(i);
@@ -223,6 +282,7 @@ std::string DemosPage::state_words() const {
   if (s.at_work && s.found == 0) return "looking for demos";
   if (s.at_work)
     return std::to_string(s.read + s.refused) + " of " + std::to_string(s.found) + " read";
+  if (net_.listing && net_.listing()) return "asking the net for demos";
   const size_t n = listed_.size();
   return std::to_string(n) + (n == 1 ? " demo" : " demos");
 }
@@ -263,11 +323,11 @@ bool DemosPage::folder_picked(const std::string& path, const std::string& why) {
   return true;
 }
 
-// `f` is `chosen_`, and it is one this game plays: false with the note why not.
-bool DemosPage::playable(const gr::RecordingFacts* f, bool packed, std::string& facts) {
-  if (f == nullptr) return false;
-  chosen_ = f->path;
-  if (packed) {
+// `path` is `chosen_`, and it is one this game plays: false with the note why not.
+bool DemosPage::playable(const std::string& path, From from, std::string& facts) {
+  if (path.empty()) return false;
+  chosen_ = path;
+  if (from == From::packs) {
     facts = "from the game's own files";
     return true;
   }
@@ -279,12 +339,15 @@ bool DemosPage::playable(const gr::RecordingFacts* f, bool packed, std::string& 
 }
 
 DemosAction DemosPage::play() {
-  return selection() != nullptr ? play(*selection(), selection_packed()) : DemosAction::none;
+  if (selection() == nullptr) return DemosAction::none;
+  const From from = listed_[static_cast<size_t>(at_)].from;
+  if (from == From::net) return local_path().empty() ? fetch(DemosAction::play) : play_fetched();
+  return play(*selection(), from);
 }
 
-DemosAction DemosPage::play(const gr::RecordingFacts& f, bool packed) {
+DemosAction DemosPage::play(const gr::RecordingFacts& f, From from) {
   std::string facts;
-  if (!playable(&f, packed, facts)) return DemosAction::none;
+  if (!playable(f.path, from, facts)) return DemosAction::none;
   facts_ = facts;
   start_ = {};
   return DemosAction::play;
@@ -293,17 +356,22 @@ DemosAction DemosPage::play(const gr::RecordingFacts& f, bool packed) {
 DemosAction DemosPage::video() {
   note_.clear();
   std::string facts;
-  return videos_.words && playable(selection(), selection_packed(), facts) ? DemosAction::video
-                                                                           : DemosAction::none;
+  if (selection() == nullptr) return DemosAction::none;
+  if (selection_on_net()) return fetch(DemosAction::video);
+  return videos_.words && playable(local_path(), listed_[static_cast<size_t>(at_)].from, facts)
+             ? DemosAction::video
+             : DemosAction::none;
 }
 
 void DemosPage::read_videos() {
   video_note_.clear();
   video_file_.clear();
-  if (!videos_.words || in_folders_) return;
+  if (in_folders_) return;
   const gr::RecordingFacts* f = selection();
-  video_note_ = videos_.words(f != nullptr ? f->path : std::string());
-  if (f != nullptr && videos_.saved) video_file_ = videos_.saved(f->path);
+  const std::string path = local_path();
+  if (f != nullptr && path.empty() && net_.words) video_note_ = net_.words(f->path);
+  if (video_note_.empty() && videos_.words) video_note_ = videos_.words(path);
+  if (!path.empty() && videos_.saved) video_file_ = videos_.saved(path);
 }
 
 DemosAction DemosPage::show_board() {
@@ -372,6 +440,14 @@ DemosAction DemosPage::input_folders(const ui::MenuInput& in) {
     }
   folder_at_ = std::clamp(folder_at_, 0, n - 1);
   const DemoFolder& f = folders_[static_cast<size_t>(folder_at_)];
+  if (in.del && f.site && !f.path.empty()) {
+    note_ = f.name + " is no longer listed. What was fetched from it stays.";
+    net_.remove(std::string(f.path));
+    read_folders();
+    place_ = 0;
+    gather(true);
+    return DemosAction::none;
+  }
   if (in.del && !f.path.empty() && !f.own && con_ != nullptr) {
     const std::string gone = f.path;
     const auto own = static_cast<int>(std::ranges::count_if(folders_, &DemoFolder::own));
@@ -386,6 +462,16 @@ DemosAction DemosPage::input_folders(const ui::MenuInput& in) {
   if (f.own) {
     note_ = "The game's own folder is always searched. Choose ADD FOLDER for another.";
     return DemosAction::none;
+  }
+  if (f.site) {
+    if (!f.path.empty()) {
+      note_ = f.path + ": DELETE takes it off the list.";
+      return DemosAction::none;
+    }
+    adding_ = true;
+    edit_.clear();
+    note_ = "Its address: _";
+    return DemosAction::into;
   }
   picking_ = f.path.empty() ? -1 : folder_at_;
   return DemosAction::pick_folder;
@@ -407,6 +493,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
       gather();
       return DemosAction::none;
     }
+    up_ = false;
     search_.clear();  // kept while a demo it found is watched, not for another visit
     return DemosAction::leave;
   }
@@ -434,6 +521,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
     if (in.letter == 'p') return press(DemosPress::players);
     if (in.letter == 'm') return open_panel(DemosPanel::mine);
     if (in.letter == 'g') return open_panel(DemosPanel::match);
+    if (in.letter == 'x') return open_panel(DemosPanel::share);
     if (in.letter == 'l') {
       change_mark([](gr::RecordingMark& m) { m.favourite = !m.favourite; });
       return DemosAction::none;
@@ -478,7 +566,7 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
   if (at_ == kFolders) {
     if (!go) return DemosAction::none;
     in_folders_ = true;
-    folder_at_ = static_cast<int>(folders_.size()) - 1;
+    folder_at_ = folder_places();  // ADD FOLDER
     return DemosAction::into;
   }
   return go ? go_on() : DemosAction::none;
@@ -487,6 +575,14 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
 DemosAction DemosPage::input(const ui::MenuInput& in) {
   gather();
   read_videos();
+  if (!awaited_.empty()) {
+    if (selection() == nullptr || selection()->path != awaited_) {
+      awaited_.clear();  // it comes all the same, for another time
+    } else if (!local_path().empty()) {
+      return go_on_fetched();
+    }
+  }
+  if (adding_) return input_site(in);
   if (board_up()) {
     if (in.letter == ' ' || in.back || in.click) {
       board_ = false;

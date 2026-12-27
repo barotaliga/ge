@@ -280,7 +280,8 @@ as playlists to browse, each recording fetched only when a viewer first picks it
 - **The address.** `archive:<item>[/<path>]` or an Internet Archive item's page
   (`https://archive.org/details/<item>` or `.../download/<item>`), kept to a file or a folder of
   it when a path is given; `github:<owner>/<repo>[@<ref>][/<folder>]` or the repository's page,
-  the forms a server's map repositories take.
+  the forms a server's map repositories take; `hub:<address>`, a hub's demo archive;
+  `relay:<host>:<port>`, a community relay's own recordings, by the list of names it serves.
 - **The listing**, once as the node starts: an item's files from its metadata, a repository's
   from its tree. A file with a recording's ending (`.dem`, `.qwd`, `.mvd`, `.dm2`, `.mvd2`,
   `.dm_66` to `.dm_68`, `.ged`, `.geds`, `.dz`) is a recording. A Dzip or a zip archive is opened

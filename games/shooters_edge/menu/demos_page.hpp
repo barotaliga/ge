@@ -37,6 +37,12 @@
 // - WHAT BELONGS TOGETHER (replay/library_groups.hpp): a match recorded several times is one row,
 //   the fullest recording of it; matches one after another between the same two sides stand joined.
 //   G lists them: each map of the series and who won it, then the match's other recordings.
+// - DEMOS ON THE NET (client/demo_net.hpp): what the player's sites keep stands in the list beside
+//   his own. ENTER on one fetches it, the foot says how far it is, and it plays once it is here if
+//   he stayed on it; H, P, V and X fetch it first too, then do what they do. ADD FROM THE NET in
+//   the folders' list types a site's address there.
+// - TO SHARE (X, demos_share.cpp): a copy of the recording under a name that says who played, where
+//   and when, or a video of its best moment (`DemosAction::share`; client/demo_share.hpp).
 // - A VIDEO: V asks for the selected recording as a video (`DemosAction::video`; the window makes
 //   it beside the game, client/video_save.hpp), the foot says how far it is, V again stops it, and
 //   E shows the finished file in its folder.
@@ -79,7 +85,17 @@ class Console;
 namespace shooters_edge::menu {
 
 // `into` and `out`: another list or the board came up or went (the menu's sounds).
-enum class DemosAction : uint8_t { none, into, out, leave, play, pick_folder, video, show_video };
+enum class DemosAction : uint8_t {
+  none,
+  into,
+  out,
+  leave,
+  play,
+  pick_folder,
+  video,
+  show_video,
+  share
+};
 
 // Where watching begins, asked of the window with the recording (`DemosPage::watch_from`).
 struct DemosStart {
@@ -128,16 +144,28 @@ const ListColumnsSpec& demos_columns();
 // What a line writes in a column.
 const std::string& demos_cell(const DemoLine& line, int column);
 
-// One row of the folders' list: a folder, or ADD FOLDER last (`path` empty).
+// One row of the folders' list: a folder, a site on the net (`path` its address), or, last and with
+// no `path`, ADD FOLDER and ADD FROM THE NET.
 struct DemoFolder {
   std::string name, path;
-  bool own = false;  // the game's own: always searched
+  bool own = false;   // the game's own: always searched
+  bool site = false;  // on the net
+};
+
+// What X asks for of the selected recording, under a name that says what it is.
+struct DemosShare {
+  enum class What : uint8_t { copy, moment } what = What::copy;
+  std::string path;             // the recording's file, or its name in the game's packs
+  bool packed = false;          // the latter
+  std::string name;             // the file's to be, without its extension
+  double from_s = 0, to_s = 0;  // a moment
+  int slot = -1;                // whose; -1 nobody's in particular
 };
 
 // THE LIST BESIDE THE RECORDINGS, where the board stands otherwise: the selected one's moments, its
 // players, what it belongs with (its series and other recordings of it), or the player's own
 // record.
-enum class DemosPanel : uint8_t { none, moments, players, match, mine };
+enum class DemosPanel : uint8_t { none, moments, players, match, mine, share };
 struct DemosPanelRow {
   std::string at;     // "12:07", a player's score, a map's number, how many matches
   std::string words;  // "quad, 5 kills"; his name; "dm3 103-88"; "dm3"
@@ -173,6 +201,26 @@ class DemosPage {
   };
   void set_videos(Videos videos) { videos_ = std::move(videos); }
 
+  // THE SITES ON THE NET (client/demo_net.hpp), each call by a site's address or by the path its
+  // recording has here: a site added ("" or why not) and taken off, a recording fetched, the file
+  // it then is on this computer ("" not yet), how that stands, and whether a site is being asked.
+  struct Net {
+    std::function<std::vector<std::string>()> sites;
+    std::function<std::string(const std::string& address)> add;
+    std::function<void(const std::string& site)> remove;
+    std::function<void(const std::string& path)> fetch;
+    std::function<std::string(const std::string& path)> file, words;
+    std::function<bool()> listing;
+  };
+  void set_net(Net net) { net_ = std::move(net); }
+  // The sites' recordings not on this computer yet.
+  void set_net_rows(std::vector<ge::replay::RecordingFacts> demos);
+  int times_opened() const { return times_opened_; }
+  bool up() const { return up_; }
+  void tell(std::string words) { note_ = std::move(words); }
+  // After DemosAction::share.
+  const DemosShare& share() const { return share_; }
+
   // What happens in the recording at `path` (`packed`: inside the game's packs), being read when it
   // is not known yet (client/demo_story.hpp). Unset: H and P do nothing.
   using Stories =
@@ -192,7 +240,7 @@ class DemosPage {
   DemosAction input(const ge::ui::MenuInput& in);
   // The search row has the keyboard: letters typed are its words, or the marks edited in it.
   bool wants_text() const {
-    return !in_folders_ && !columns_.up() && !board_ && !in_panel() && typing();
+    return adding_ || (!in_folders_ && !columns_.up() && !board_ && !in_panel() && typing());
   }
   // The demo to play or make a video of (after DemosAction::play and video) or the video to show
   // (after show_video), and what the check said of it.
@@ -263,7 +311,11 @@ class DemosPage {
   // the board has the whole screen.
   const ge::replay::RecordingFacts* selection() const { return row(in_folders_ ? -1 : at_); }
   bool selection_packed() const {  // it is inside the game's packs
-    return selection() != nullptr && listed_[static_cast<size_t>(at_)].packed;
+    return selection() != nullptr && listed_[static_cast<size_t>(at_)].from == From::packs;
+  }
+  bool selection_on_net() const {  // and not fetched
+    return selection() != nullptr && listed_[static_cast<size_t>(at_)].from == From::net &&
+           local_path().empty();
   }
   // What the player keeps of a row, null nothing; and where he stopped watching the selected one,
   // s (0: it is new or was seen to its end).
@@ -281,14 +333,17 @@ class DemosPage {
                  std::vector<std::string> problems);
 
  private:
+  enum class From : uint8_t { files, packs, net };
   struct Listed {
-    const ge::replay::RecordingFacts* facts = nullptr;  // in `rows_` or `packed_`
-    bool packed = false;
+    const ge::replay::RecordingFacts* facts = nullptr;  // in `list_of` it
+    From from = From::files;
     uint32_t row = 0;  // its place in that list
   };
   const ge::replay::RecordingRows& list_of(const Listed& l) const {
-    return l.packed ? *packed_ : *rows_;
+    return l.from == From::files ? *rows_ : l.from == From::packs ? *packed_ : *net_rows_;
   }
+  // Where the selected recording's bytes are: its path, of a site's the file fetched ("" none yet).
+  std::string local_path() const;
   // demos_mine.cpp: the group of `kind` a row is in, null none; what the foot says of both and of
   // how the match went for the player; the two panels.
   const ge::replay::RecordingGroup* group(int i, ge::replay::GroupKind kind) const;
@@ -300,9 +355,19 @@ class DemosPage {
   const ge::replay::RecordingRows* own_rows() const;
   DemosAction accept_match();
   DemosAction accept_mine();
+  // demos_share.cpp: the rows of X, the picked one asked for, and a recording fetched.
+  void share_rows();
+  DemosAction accept_share();
+  std::string share_name() const;
+  const ge::shooter::StoryMoment* best_moment() const;
+  DemosAction fetch(DemosAction then, DemosPanel panel = DemosPanel::none);
+  DemosAction play_fetched();
+  DemosAction go_on_fetched();
+  DemosAction input_site(const ge::ui::MenuInput& in);
   void gather(bool again = false);
   void read_folders();
-  int places() const;
+  int places() const, folder_places() const;
+  static void mix(std::vector<Listed>& rows, int order);
   void turn_place(int by);
   void select(int at);
   DemosAction input_list(const ge::ui::MenuInput& in);
@@ -319,9 +384,9 @@ class DemosPage {
   DemosAction input_folders(const ge::ui::MenuInput& in);
   DemosAction press(DemosPress p);
   DemosAction play();
-  DemosAction play(const ge::replay::RecordingFacts& f, bool packed);
+  DemosAction play(const ge::replay::RecordingFacts& f, From from);
   DemosAction video();
-  bool playable(const ge::replay::RecordingFacts* f, bool packed, std::string& facts);
+  bool playable(const std::string& path, From from, std::string& facts);
   void read_videos();
   DemosAction show_board();
 
@@ -329,11 +394,19 @@ class DemosPage {
   ge::replay::RecordingLibrary* library_ = nullptr;
   Check check_;
   std::string own_folder_;
-  std::shared_ptr<const ge::replay::RecordingRows> packed_;
+  std::shared_ptr<const ge::replay::RecordingRows> packed_, net_rows_;
+  Net net_;
+  std::string awaited_;  // the recording being fetched, while it is the selected one,
+  DemosAction awaited_for_ = DemosAction::play;  // and what was asked of it: played, a video,
+  DemosPanel awaited_panel_ = DemosPanel::none;  // or this panel opened
+  bool adding_ = false;                          // a site's address being typed in `edit_`
+  bool up_ = false;
   bool opened_ = false, in_folders_ = false, board_ = false;  // what is up
   bool editing_ = false;                                      // the tags and the note, in `edit_`
   bool by_opponent_ = false;                                  // the player's record, else by map
   DemosPanel panel_ = DemosPanel::none;
+  int times_opened_ = 0;
+  DemosShare share_;
   int order_ = -2;  // menu_demo_sort
 
   ListColumns columns_{demos_columns()};
@@ -360,7 +433,7 @@ class DemosPage {
   uint64_t made_from_ = 0, marked_from_ = 0;
   std::string made_for_;  // the search, place and order `listed_` answers
   std::string search_;
-  int place_ = 0;  // 0 all, then `folders_`, then the packs
+  int place_ = 0;  // 0 all, then the folders and sites of `folders_`, then the packs
   int at_ = 0, first_ = 0;
 
   std::vector<DemoFolder> folders_;

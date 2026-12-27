@@ -24,6 +24,7 @@
 #include "platform/reveal.hpp"
 #include "shooter/demo_transport.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_share.hpp"
 #include "shooters_edge/client/video_save.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 
@@ -178,6 +179,27 @@ void videos_frame(MainRun& r, double t) {
       if (f != nullptr && f->path == demo && f->duration_ms > 0)
         ask.length_s = static_cast<double>(f->duration_ms) / 1000;
       con.print(videos.save(std::move(ask), place_now(r)));
+    }
+  }
+  if (const auto share = menu.take_share()) {  // X on DEMOS
+    using What = shooters_edge::menu::DemosShare::What;
+    if (share->what == What::moment) {
+      r.save_settings();
+      con.print(videos.save({.demo = share->path,
+                             .name = share->name,
+                             .from_s = share->from_s,
+                             .to_s = share->to_s,
+                             .track = share->slot},
+                            place_now(r)));
+    } else {
+      std::string why;
+      // Beside the game's own folder: in it, the copy would be listed as a second recording.
+      const fs::path to = fs::path(r.early.files.own).parent_path() / "shared";
+      const std::string file = cl::share_demo(*share, r.early.files.vfs, to, why);
+      if (!file.empty()) ge::platform::reveal(file, false, &why);  // shown, to be sent on
+      menu.demos().tell(file.empty() ? why  // the foot has room for the name alone
+                                     : "Copied as " + fs::path(file).filename().string());
+      con.print(file.empty() ? why : "Copied to " + file);
     }
   }
   if (const std::string file = menu.take_video_shown(); !file.empty()) {

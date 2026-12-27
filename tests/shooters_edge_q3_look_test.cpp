@@ -638,9 +638,9 @@ TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
   CHECK(click(200, third) == sm::DemosAction::none);
   CHECK(page.selection() != nullptr && page.selection()->name == "d18.dm_68");
   draw();
-  // The list has the window's height: the seventeenth line is on it too.
-  CHECK(click(200, third + 14 * 16) == sm::DemosAction::none);
-  CHECK(page.selection() != nullptr && page.selection()->name == "d4.dm_68");
+  // The list has the window's height: the sixteenth line is on it too, over the keys' lines.
+  CHECK(click(200, third + 13 * 16) == sm::DemosAction::none);
+  CHECK(page.selection() != nullptr && page.selection()->name == "d5.dm_68");
   click(200, third);
   draw();
   ge::ui::MenuInput space;

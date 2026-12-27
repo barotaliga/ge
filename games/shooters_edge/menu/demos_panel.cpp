@@ -21,7 +21,8 @@ namespace gr = ge::replay;
 
 const ge::shooter::MatchStory* DemosPage::story() const {
   if (!stories_ || selection() == nullptr) return nullptr;
-  return &stories_(selection()->path, selection_packed());
+  const std::string path = local_path();
+  return path.empty() ? nullptr : &stories_(path, selection_packed());
 }
 
 // His own files; the game's where he has none.
@@ -32,6 +33,9 @@ const gr::RecordingRows* DemosPage::own_rows() const {
 DemosAction DemosPage::open_panel(DemosPanel panel) {
   const bool of_story = panel == DemosPanel::moments || panel == DemosPanel::players;
   if (of_story && (!stories_ || selection() == nullptr)) return DemosAction::none;
+  if ((of_story || panel == DemosPanel::share) && selection_on_net())
+    return fetch(DemosAction::into, panel);
+  if (panel == DemosPanel::share && selection() == nullptr) return DemosAction::none;
   if (panel == DemosPanel::match && group(at_, gr::GroupKind::series) == nullptr &&
       group(at_, gr::GroupKind::copies) == nullptr) {
     note_ = selection() != nullptr ? "This demo stands alone: no series, no other recording." : "";
@@ -64,6 +68,7 @@ DemosAction DemosPage::open_panel(DemosPanel panel) {
 std::string DemosPage::panel_title() const {
   if (panel_ == DemosPanel::players) return "watch through";
   if (panel_ == DemosPanel::mine) return by_opponent_ ? "you against" : "your matches";
+  if (panel_ == DemosPanel::share) return "share";
   if (panel_ == DemosPanel::match) {
     const gr::RecordingGroup* g = group(at_, gr::GroupKind::series);
     return g == nullptr
@@ -78,7 +83,7 @@ std::string DemosPage::panel_title() const {
 }
 
 std::string DemosPage::panel_note() const {
-  if (panel_ == DemosPanel::match) return {};
+  if (panel_ == DemosPanel::match || panel_ == DemosPanel::share) return {};
   if (panel_ == DemosPanel::mine)
     return record_.total.matches == 0 ? "No match of yours here." : "";
   const ge::shooter::MatchStory* s = story();
@@ -92,8 +97,10 @@ std::string DemosPage::panel_note() const {
 const std::vector<DemosPanelRow>& DemosPage::panel_rows() {
   panel_rows_.clear();
   panel_from_.clear();
-  if (panel_ == DemosPanel::match || panel_ == DemosPanel::mine) {
-    panel_ == DemosPanel::match ? match_rows() : mine_rows();
+  if (panel_ == DemosPanel::match || panel_ == DemosPanel::mine || panel_ == DemosPanel::share) {
+    if (panel_ == DemosPanel::match) match_rows();
+    if (panel_ == DemosPanel::mine) mine_rows();
+    if (panel_ == DemosPanel::share) share_rows();
     panel_at_ = std::clamp(panel_at_, 0, std::max(0, static_cast<int>(panel_rows_.size()) - 1));
     return panel_rows_;
   }
@@ -152,7 +159,7 @@ int DemosPage::panel_row(int fits) {
 }
 
 DemosAction DemosPage::input_panel(const ge::ui::MenuInput& in) {
-  constexpr std::string_view kKeys = " hpgm";  // each panel's own, in their order
+  constexpr std::string_view kKeys = " hpgmx";  // each panel's own, in their order
   const char own = kKeys[static_cast<size_t>(panel_)];
   if (in.back || in.letter == own) {
     panel_ = DemosPanel::none;
@@ -163,6 +170,7 @@ DemosAction DemosPage::input_panel(const ge::ui::MenuInput& in) {
   if (in.letter == 'p') return open_panel(DemosPanel::players);
   if (in.letter == 'g') return open_panel(DemosPanel::match);
   if (in.letter == 'm') return open_panel(DemosPanel::mine);
+  if (in.letter == 'x') return open_panel(DemosPanel::share);
   if (in.left != in.right && panel_ == DemosPanel::mine) {
     by_opponent_ = !by_opponent_;
     panel_at_ = panel_first_ = 0;
@@ -203,6 +211,7 @@ DemosAction DemosPage::input_panel(const ge::ui::MenuInput& in) {
   if (!go || panel_rows_.empty()) return DemosAction::none;
   if (panel_ == DemosPanel::match) return accept_match();
   if (panel_ == DemosPanel::mine) return accept_mine();
+  if (panel_ == DemosPanel::share) return accept_share();
   const DemosStart from = panel_from_[static_cast<size_t>(panel_at_)];
   const DemosAction did = play();
   if (did == DemosAction::play) start_ = from;

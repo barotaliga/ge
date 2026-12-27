@@ -379,8 +379,34 @@ TEST(demos_of_one_match_or_series_belong_together) {
             w.page().panel_rows()[1].words + " " + w.page().panel_rows()[1].who);
   w.key(&MenuInput::down);
   w.key(&MenuInput::accept);
-  CHECK(!w.page().in_panel() && w.page().count() == 3);
+  CHECK_MSG(!w.page().in_panel() && w.page().count() == 3, w.rows());
   CHECK_MSG(w.page().search() == "is:mine \"gus\" 1on1", w.page().search());
+}
+
+TEST(demos_are_shared_under_a_proper_name) {
+  World w;
+  ge::shooter::MatchStory story;
+  story.state = ge::shooter::MatchStory::State::ready;
+  story.moments = {{10, 6, 0, 1, "ada", "double kill"}, {300, 290, 1, 9, "eli", "quad, 5 kills"}};
+  w.page().set_stories(
+      [&](const std::string&, bool) -> const ge::shooter::MatchStory& { return story; });
+  w.page().set_videos({.words = [](const std::string&) { return std::string(); }, .saved = {}});
+  w.open();
+  w.letter('x');
+  const auto& rows = w.page().panel_rows();
+  CHECK(rows.size() == 2);
+  CHECK_MSG(rows[0].words.find("ada_vs_eli_halls_1on1") != std::string::npos, rows[0].words);
+  CHECK_MSG(rows[1].words == "eli: quad, 5 kills" && rows[1].who == "5:00", rows[1].words);
+  w.key(&MenuInput::accept);
+  const auto copy = w.menu.take_share();
+  CHECK(copy && copy->what == sm::DemosShare::What::copy && copy->path.ends_with("new.dem"));
+  w.letter('x');
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::accept);
+  const sm::DemosShare clip = w.menu.take_share().value_or(sm::DemosShare{});
+  CHECK(clip.what == sm::DemosShare::What::moment && clip.slot == 1);
+  CHECK(clip.from_s == 290 && clip.to_s == 304);
+  CHECK_MSG(clip.name.ends_with("_eli_quad_5_kills"), clip.name);
 }
 
 TEST(demos_columns_are_moved_hidden_and_remembered) {
