@@ -128,6 +128,7 @@ ge::hub::HubSpec spec() {
                  int(game.size()), game.data());
     return false;
   };
+  s.stills.board = shooters_edge::hub::hub_board;
   s.stills.also_read = shooters_edge::hub::hub_also_reads;
 #if defined(SE_HUB_STILLS)
   s.stills.key = shooters_edge::hub::still_key;

@@ -37,6 +37,9 @@ struct Scoreboard {
   std::vector<ScoreRow> rows;       // by slot
   std::vector<RowColours> colours;  // the rows' colours, by the same position (may be shorter)
   bool teamplay = false;
+  // Whether the rows tell a loss and the minutes: a server's status record may not, and a column
+  // nobody fills is left out with its heading (the hub's board, client/hub_board.hpp).
+  bool tells_loss = true, tells_minutes = true;
   int minutes = 0, seconds = 0;  // the map's clock, for the scorebar
   void add(ScoreRow row, RowColours c = {}) {
     colours.resize(rows.size());

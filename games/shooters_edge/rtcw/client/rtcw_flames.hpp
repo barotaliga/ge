@@ -10,8 +10,10 @@
 //   game's numbers (`rtcw_fire_look`): the blue cone at the nozzle, the jet, the older flames'
 //   pictures, those that join and those left out. Here they become its ribbons and its pictures.
 // - **The pilot flame** is a short blue cone that rises, with a faint blue light.
+// - **The stream lights the room** from the middle of its fire, farther the more of it burns; the
+//   campaign's does not in the classic picture.
 //
-// ge:summary Flamethrower fire drawn: the jet, the pictures of older fire, the pilot flame's light
+// ge:summary Flamethrower fire drawn: the jet, the pictures of older fire, and their light
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_flames flamethrower fire stream jet flame
 // ge:keywords pilot-flame nozzle flame-trap ribbon billboard client effect
 // ge:skill render

@@ -60,6 +60,9 @@ struct Q3BoardInput {
   bool forced = false;          // the player is dead, or the level ended
   int let_go = 0;               // ms: when the key was let go or the level ended; 0 never
   bool warm_up = false;
+  // For who shows the board outside a match (the hub): every line however many, no minutes
+  // when nobody told them (the names move up to the ping).
+  bool whole = false, tells_minutes = true;
   bool icons = true, icons_3d = true;
   std::array<std::string_view, 4> flag_model{}, flag_icon{};  // by `flag`
 };

@@ -1504,27 +1504,27 @@ fn directional_scale(d: vec3f, n: vec3f, ng: vec3f) -> f32 {
 }
 
 // The texture's relief as a normal: its luminance taken as a height (`depth` m from black to
-// white), differenced at the pixel's neighbours along the screen's axes (`dx`, `dy`: their
-// texels) and turned into a normal by the surface gradient over the pixel's world steps
-// (`dpx`, `dpy`), so no tangents are needed.
+// white), the slope between the four texels round the pixel carried along the screen's axes (`dx`,
+// `dy`: their texels) and turned into a normal by the surface gradient over the pixel's world
+// steps (`dpx`, `dpy`), so no tangents are needed. Every wall with no relief map pays for this under
+// the living light: four reads, where a look at each neighbour's own four is twelve.
 fn relief_normal(ng: vec3f, st: vec2f, rect: vec4f, lod: f32, dx: vec2f, dy: vec2f, dpx: vec3f,
                  dpy: vec3f, depth: f32) -> vec3f {
-  if (depth <= 0.0) {
-    return ng;
-  }
-  let k = u32(clamp(lod, 0.0, f32(textureNumLevels(atlas) - 1u)));
-  let w = kLuma;
-  let h0 = dot(bilinear(st, rect, k).rgb, w);
-  let hx = (dot(bilinear(st + dx, rect, k).rgb, w) - h0) * depth;
-  let hy = (dot(bilinear(st + dy, rect, k).rgb, w) - h0) * depth;
   let r1 = cross(dpy, ng);
   let r2 = cross(ng, dpx);
   let det = dot(dpx, r1);
-  if (abs(det) < 1e-12) {
+  if (depth <= 0.0 || abs(det) < 1e-12) {
     return ng;
   }
-  let grad = sign(det) * (hx * r1 + hy * r2);
-  return normalize(abs(det) * ng - grad);
+  // The level whose texel is nearest the pixel's own step.
+  let k = i32(clamp(lod + 0.5, 0.0, f32(textureNumLevels(atlas) - 1u)));
+  let q = quad_at(st, rect, u32(k));
+  let p = vec4i(q.lo, q.hi);
+  let h = kLuma * mat4x3f(atlas_texel(p.xy, k).rgb, atlas_texel(p.zy, k).rgb,
+                          atlas_texel(p.xw, k).rgb, atlas_texel(p.zw, k).rgb);
+  let slope = mix(h.yz - h.x, h.w - h.zy, q.f.yx) * depth * exp2(-f32(k));
+  let along = mat2x3f(r1, r2) * (slope * mat2x2f(dx, dy));
+  return normalize(abs(det) * ng - sign(det) * along);
 }
 
 // THE MAP'S SKY BOX seen along `d` (engine axes, y up): the face of the axis `d` is most along,
@@ -3095,6 +3095,14 @@ fn modern_face(in: Frag) -> ModernFace {
   return f;
 }
 
+// `c` as a pixel. Light that came out not a number (a degenerate face) or past a half float: black,
+// never a NaN for the bloom to spread over the frame.
+fn safe_colour(c: vec3f) -> vec4f {
+  let bits = bitcast<vec3u>(c) & vec3u(0x7f800000u);
+  let bad = any(bits == vec3u(0x7f800000u)) || any(abs(c) > vec3f(6e4));
+  return vec4f(select(c, vec3f(), bad), 1.0);
+}
+
 // THE REAL-TIME LIGHTS on a modern face.
 // THE ONE LIGHT COMPOSER of the modern look. Each of the three paths below (the live lights, the
 // rebake, the map's lightmaps) works out only its BASE: `e`, the face's irradiance in the
@@ -3113,13 +3121,7 @@ fn compose_modern(in: Frag, f: ModernFace, light: vec3f, extra: vec3f) -> FsOut 
 #if !dull
   c += finish_lit(in, f, e) * white;
 #endif
-  out.colour = vec4f(c, 1.0);
-  // A pixel whose light came out not a number (a degenerate face) or past a half float: black,
-  // never a NaN for the bloom to spread over the frame.
-  let bits = bitcast<vec3u>(c) & vec3u(0x7f800000u);
-  if (any(bits == vec3u(0x7f800000u)) || any(abs(c) > vec3f(6e4))) {
-    out.colour = vec4f(0.0, 0.0, 0.0, 1.0);
-  }
+  out.colour = safe_colour(c);
   return out;
 }
 

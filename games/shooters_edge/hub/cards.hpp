@@ -52,6 +52,9 @@ std::string hub_game_of(const ge::net::Status& s);
 // home game has none.
 ge::net::ServerQuery hub_browse_query();
 
+// The folder of `game`'s mode content (`HubLook::mode_folder`) mounted over `files`, for a file
+// its own packs lack; false when the content has none.
+bool add_hub_modes(std::string_view content, std::string_view game, SearchPath& files);
 // `game`'s install under `content` opened into `out`. False with the reason.
 bool open_hub_content(std::string_view content, std::string_view game, SearchPath& out,
                       std::string& error);

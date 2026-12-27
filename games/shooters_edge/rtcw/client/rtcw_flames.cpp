@@ -110,8 +110,9 @@ void draw(RtcwFlames& flames, sh::FlameJet& jet, const gp::FireEye& eye, bool cl
       jet.flames.erase(jet.flames.begin() + static_cast<std::ptrdiff_t>(all - 1 - (n - first)));
 }
 
-// The pilot flame's faint blue light, in the middle of its fire.
-void light(RtcwFlames& flames, const sh::FlameJet& jet, int32_t now_ms) {
+// What a jet throws on the room, from the middle of its fire: a pilot flame a faint blue, a stream
+// the colour of its fire, stronger and farther the more of it burns.
+void light(RtcwFlames& flames, const sh::FlameJet& jet, bool pilot, int32_t now_ms) {
   constexpr float kLeast = 80, kMost = 500;
   V3 middle{};
   float all = 0;
@@ -124,10 +125,17 @@ void light(RtcwFlames& flames, const sh::FlameJet& jet, int32_t now_ms) {
   const auto waves =
       static_cast<float>(ge::core::libm::sin(t / 50.0) * ge::core::libm::cos(t / 43.0));
   const float size = std::clamp(all, kLeast, kMost) * (1 + 0.2f * waves);
+  const float strong = std::min(1.0f, size / kMost);
   RtcwTrailLight& out = flames.lights.emplace_back();
   std::ranges::copy(along({}, middle, 1 / all), std::begin(out.at));
-  out.colour[2] = 0.5f * std::min(1.0f, size / kMost);
-  out.reach = 90 + std::min(kLeast, size);
+  if (pilot) {
+    out.colour[2] = 0.5f * strong;
+    out.reach = 90 + std::min(kLeast, size);
+    return;
+  }
+  constexpr float kFire[3] = {1, 0.6f, 0.21f};
+  for (size_t i = 0; i < 3; ++i) out.colour[i] = kFire[i] * strong;
+  out.reach = 90 + size;
 }
 
 }  // namespace
@@ -156,7 +164,9 @@ void step_rtcw_flames(RtcwFlames& flames, std::span<const RtcwNozzle> nozzles,
   for (size_t i = 0; i < 3; ++i) from.at[i] = eye.at[i], from.ahead[i] = eye.axes[0][i];
   for (sh::FlameJet& j : flames.fire.jets) {
     draw(flames, j, from, classic);
-    if (gc::rtcw_is_pilot(flames.fire, j)) light(flames, j, now_ms);
+    // The campaign's stream threw no light as it was first drawn.
+    const bool pilot = gc::rtcw_is_pilot(flames.fire, j);
+    if (pilot || !classic || !flames.fire.laws.single) light(flames, j, pilot, now_ms);
   }
   for (const gp::FireStrip& strip : flames.drawn.strips) hang(flames, strip, now_ms);
   for (const gp::FireBillow& b : flames.drawn.billows) show(flames, b, eye);

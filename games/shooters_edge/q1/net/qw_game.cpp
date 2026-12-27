@@ -427,7 +427,17 @@ void fill_status(const void* g, ge::net::Status& st) {
   if (const std::string mods = qw_mods_info(game.packages); !mods.empty())
     st.keys.emplace_back("*mods", mods);
   st.keys.emplace_back("*game", variant(g));
-  if (game.qw) status_players(*game.qw, st.players);
+  if (!game.qw) return;
+  status_players(*game.qw, st.players);
+  if (number("teamplay") == 0) return;
+  // The teams, each with its players' frags, in the order they are met.
+  for (const ge::net::StatusPlayer& p : st.players) {
+    if ((p.flags & ge::net::kPlayerSpectator) != 0 || p.team.empty()) continue;
+    auto t = std::find_if(st.teams.begin(), st.teams.end(),
+                          [&](const ge::net::StatusTeam& x) { return x.name == p.team; });
+    if (t == st.teams.end()) t = st.teams.insert(t, {.name = p.team});
+    t->score += p.score;
+  }
 }
 
 // What the rules play by for the setting `name`: their own cvar's value, "" when they have none.

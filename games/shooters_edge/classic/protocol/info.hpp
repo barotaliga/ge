@@ -27,6 +27,9 @@ namespace ge::classic::protocol {
 constexpr size_t kUserInfoBytes = 1024;
 constexpr size_t kServerInfoBytes = 512;
 constexpr size_t kInfoKeyBytes = 64;
+// The user info key a program that plays by itself says so with ("1", the standalone bots' own),
+// so a server tells it from a person in its status record.
+inline constexpr const char* kInfoBotKey = "*bot";
 constexpr int kInfoMaxKeys = 128;
 
 std::string info_get(const std::string& info, const std::string& key);
