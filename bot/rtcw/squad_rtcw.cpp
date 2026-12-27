@@ -20,6 +20,7 @@
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -442,11 +443,19 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   c.wanted_team = j.team;
   g3::ClientConfig config;
   config.qport = j.qport;
-  const std::pair<const char*, std::string> kInfo[] = {
-      {"name", j.name},         {"rate", "25000"},      {"snaps", "20"},
-      {"model", "multi"},       {"head", "default"},    {"color", std::to_string(j.colour)},
-      {"sex", "male"},          {"handicap", "100"},    {"cl_anonymous", "0"},
-      {"cg_autoactivate", "1"}, {"cg_autoReload", "1"}, {"cg_predictItems", "1"}};
+  const std::pair<const char*, std::string> kInfo[] = {{"name", j.name},
+                                                       {"rate", "25000"},
+                                                       {"snaps", "20"},
+                                                       {"model", "multi"},
+                                                       {"head", "default"},
+                                                       {"color", std::to_string(j.colour)},
+                                                       {"sex", "male"},
+                                                       {"handicap", "100"},
+                                                       {"cl_anonymous", "0"},
+                                                       {"cg_autoactivate", "1"},
+                                                       {"cg_autoReload", "1"},
+                                                       {"cg_predictItems", "1"},
+                                                       {gc::protocol::kInfoBotKey, "1"}};
   for (const auto& [name, value] : kInfo) g3::packet_info_set(config.info, name, value);
   if (j.packs)
     config.packs_for = [packs = j.packs](std::string_view system, g3::PackList& mine) {

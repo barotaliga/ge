@@ -11,6 +11,9 @@ original's source. The originals are vanilla Quake and Quake II kept buildable o
 with agent tools added (`niclaslindstedt/quake`, `niclaslindstedt/quake2`); each one's `AGENTS.md`
 documents its tools.
 
+**Read [`references/traps.md`](references/traps.md) first**, its section on your subject: differences that are not ours, scores, time, measuring guns and figures, the originals' clients.
+Each line there cost someone a round.
+
 ## The rule: the run is the proof
 
 - **Judge ours by the originals' outputs**: the pictures they draw, the JSON and log lines their
@@ -67,13 +70,14 @@ the `frames ... seconds` line is out). It binds a fixed port: one at a time.
 
 Our side's matching labs are the game's own (`q3/labs`: `q3-look`, `se-q3-world` with
 `--orig=<folder>` of the original's `<view>.png` and `<view>.json`), not `se-original`. A figure
-is compared only after it has acted (`classic` skill's lessons: a figure that only stood).
+is compared only after it has acted (`classic` skill's `references/traps.md`: a figure that has only stood).
 
 Return to Castle Wolfenstein (M77) has its own: `niclaslindstedt/rtcw`, with the same agent tools
 (single player, multiplayer and the dedicated server; read its `AGENTS.md`), data in
 `/mnt/project-files/paks/rtcw/main/`. A game after it needs a reference checkout of its own with
-the same tools before its picture step: the owner makes it. Until it exists, say so in the row and
-compare by the game's own recordings and pictures.
+the same tools before its picture step. Look for it first among the owner's repositories
+(`niclaslindstedt/<game>`: Doom 3's, Doom's and Doom II's exist), not only beside this checkout. Until
+it exists, say so in the row and compare by the game's own recordings and pictures.
 
 ## The loop
 

@@ -188,6 +188,11 @@ struct RtcwBotTarget {
   std::vector<ge::gen3::BotPlace> spots;
 };
 
+struct RtcwBotCommand {
+  int32_t slot = 0;
+  ge::classic::RtcwCommand command;
+};
+
 struct RtcwMatchBots {
   std::unique_ptr<ge::gen3::Aas> aas;
   std::unique_ptr<ge::gen3::BotLib> lib;
@@ -204,11 +209,8 @@ struct RtcwMatchBots {
   std::array<RtcwBot, kRtcwGameClients> all{};
   ge::core::Rng dice = ge::core::make_rng(0x8071);
   int32_t last_ms = 0;
-};
-
-struct RtcwBotCommand {
-  int32_t slot = 0;
-  ge::classic::RtcwCommand command;
+  int32_t think_ms = 0;  // from one thought to the next; between them each repeats its command
+  std::vector<RtcwBotCommand> held;  // what they last thought of
 };
 
 // The bots walk over `aas` from now on (null: they stand), on a level just started.

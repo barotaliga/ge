@@ -166,6 +166,7 @@ void lay_vertices(Loading& L) {
   std::vector<Top>& tops = L.tops;
   std::vector<Portal>& faces = L.faces;  // the teleporters' faces, merged into panels later
   s.face_runs.assign(m.surfaces.size(), {0, 0});
+  s.st_texels.assign(m.textures.size(), {0, 0});
   s.model_vertices.assign(m.models.size(), {UINT32_MAX, 0});
   LightProbe probe;  // made at the first teleporter's face (tele_light)
   bool probed = false;
@@ -212,6 +213,7 @@ void lay_vertices(Loading& L) {
             (pic != nullptr ? pic->repeats[0] : 1.0f),
         float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_h)) *
             (pic != nullptr ? pic->repeats[1] : 1.0f)};
+    s.st_texels[sf.texture] = {st_scale[0], st_scale[1]};
     // A plain face the light step left without a lightmap, on a version 29 or BSP2 map that has
     // lighting, gets no light at all: the light that reached it was none. Drawn black, as the
     // original game draws it (e4m4's start looks into a dark hall lit only by its flames). Quake

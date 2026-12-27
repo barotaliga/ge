@@ -7,7 +7,10 @@ the game's hook (the feature then works in it) or names the row a gap in its row
 one game had and another did not is on in its own game and off in the others
 (`docs/porting-games.md` § Improvements one game had).
 
-"Both" is the first classic game and Quake II. "Hook" is what a new game supplies.
+"Both" is the first classic game and Quake II, from before the later games: a new game takes every
+row. "Hook" is what a new game supplies. Which picture switch reaches which game, and why one does
+not, is `games/shooters_edge/classic/enhance_games.cpp`, a row a switch; the new game adds its letter to
+each.
 
 ## Play
 
@@ -35,6 +38,10 @@ one game had and another did not is on in its own game and off in the others
 | A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `games/shooters_edge/q2/defs/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
 | Signs over players' heads (`r_player_signs`) | `genres/shooter/signs.hpp`, `client/signs.hpp` | what its protocol tells of a player: who calls out, types, went quiet, cannot be hurt, waits for help (`demo_signs`, `listen_signs`) | every game (Quake II: calls only) | off; always on in Quake III Arena |
 | A mark over a flag's carrier (`r_carrier_mark`) | `client/signs.hpp` | `ClientModule::carriers`: the effect bit, the picture, its size and height | every game with a flag | off |
+| Blasts, blows and hard landings move the view (`v_jolt`) | `engine/camera/jolt.hpp`, `client/view_jolt.hpp`, `client/head_knocks.hpp` | its rules' blows and landings told (`knock_blow`, `knock_landing`), its blasts by kind; its own kick and dip left out while `view_jolt_strength()` is above 0 | every game | 1; 0 in classic mode |
+| Your own body in your eyes (`v_body`) | `engine/camera/own_body.hpp`, `client/own_body.hpp` | its figure's build: eyes, neck, chin (`own_body_build`) | every game | the switch |
+| Bodies that fall limp (`v_ragdoll`) | `engine/ragdoll/`, `client/fallen*.cpp` | `corpse_marks`, `dying_acts`, `body_sounds` ([models](models.md)) | every game | the switch |
+| Rooms lit by their lamps, lamps hung (`r_living`, `r_lamps`) | `kits/brush/living.hpp`, `client/world_living.hpp`, `client/hung_lamps.hpp` | [picture](picture.md) § The rooms' light and their lamps | every game | the switch |
 | The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
 | Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |
 | Bodies burning in lava and slime (`r_burning`) | `client/burning.hpp`, `render/body_burn.hpp` | its contents codes through `brush::cell_at` | both | the switch |
@@ -77,6 +84,8 @@ one game had and another did not is on in its own game and off in the others
 | Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
 | Autotrack | `client/demo_autotrack.hpp` | the same stats | both | on in multiview |
 | Action replays (`demo_replays`), a live match rewound | `engine/replay/live_view.hpp`, `moment_feed.hpp`, `action_replay.hpp` | moments from the match's state, when each began, two weights a kind, a live recording it can seek (`demos.md` § Action replays and autotrack) | none yet (M146) | on |
+| DEMOS: every recording by map, mode, players, teams and final score | `engine/replay/library.hpp`, `client/demo_board.hpp`, `menu/demos_page.hpp` | what its shared state lacks: `ClientModule::demo_board`; the page in its own look (`OwnLook::demos`) | every game | on |
+| Its look and its scoreboard on the hub | `engine/hub/`, `hub/looks.hpp`, `client/hub_board.hpp` | a `HubLook` row, `GameAdapter::hub_board` ([online](online.md)) | every game | on |
 | The hub's radar | `engine/replay/radar.hpp`, `client/demo_radar.hpp` | its multiview read | both | on |
 | Following the top player as a spectator | `q1/net/qw_follow.hpp` | its spectator commands | first | a command |
 | A demo as a video, captions | `engine/capture/`, `client/demo_video.hpp`, `demo_caption.hpp` | its recording | both | a command |

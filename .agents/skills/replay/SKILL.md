@@ -39,6 +39,9 @@ stepped again through the game's own `Run`, never a recording of positions or pi
 `tests/replay_walker.hpp` is the toy game the replay tests share (a walker on its own seeded
 stream, its log and the straight digest).
 
+**Read [`references/traps.md`](references/traps.md) first**, its section on your subject: writing, converting and watching recordings, TV.
+Each line there cost someone a round.
+
 ## Rules
 
 - **A seek lands on the straight run.** A run sought to step `s` has the digest and the state of

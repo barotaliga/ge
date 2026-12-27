@@ -22,6 +22,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/text.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
@@ -32,6 +33,7 @@ namespace {
 
 namespace br = ge::brush;
 namespace cn = shooters_edge::net;
+namespace g3 = ge::gen3;
 namespace gc = ge::classic;
 namespace gn = ge::net;
 namespace sh = ge::shooter;
@@ -167,6 +169,7 @@ TEST(standalone_bots_part_into_sides_and_arm_dynamite_at_the_store) {
     CHECK_MSG(seat->set_up && seat->commands > 1000, report);
     const int32_t slot = seat->c->slot();
     if (slot < 0) return;
+    CHECK(g3::info_get(serve->rules.seats[size_t(slot)].info, "*bot") == "1");  // the hub's mark
     const int32_t side = serve->rules.seats[size_t(slot)].team;
     CHECK_MSG(side == 1 || side == 2, std::to_string(side));
     if (side != 1 && side != 2) continue;

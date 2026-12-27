@@ -171,7 +171,8 @@ folder as `q3-interop/run.sh <the original's checkout> <out dir>`). Its three st
 
 1. The original as a dedicated server (`./quake3 +set dedicated 1 +set sv_pure 0 +set bot_enable 0
    +set net_port 27961 +map q3dm17 </dev/null`), then `labs se-q3-interop
-   --server=127.0.0.1:27961 --seconds=14 --record=<checkout>/baseq3/demos/geinterop.dm_68`.
+   --server=127.0.0.1:27961 --script=<file>`, the script (`games/shooters_edge/labs/gen3_play_script.hpp`)
+   beginning `0 1 join` and `0 1 record <checkout>/baseq3/demos/geinterop.dm_68`.
 2. The original plays it: `xvfb-run -a tools/agentshot.py --demo geinterop --out <out>`.
 3. `labs se-q3-interop --listen=27962 --level=<four.dm_68 out of pak8.pk3> --seconds=60` in the
    background, then the original's client under Xvfb: `./quake3 +safe +set vid_hidden 1 +set

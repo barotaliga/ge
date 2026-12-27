@@ -672,6 +672,7 @@ void rtcw_match_bots_again(RtcwMatchBots& bots) {
   bots.walls_found = false;
   bots.walls_ms = 0;
   bots.last_ms = 0;
+  bots.held.clear();
   for (RtcwBot& b : bots.all) {
     RtcwBot fresh;
     fresh.in = b.in;
@@ -719,6 +720,15 @@ void rtcw_match_bots_rejoin(RtcwGameRules& r, RtcwMatchBots& bots) {
 void rtcw_match_bots_think(RtcwGameRules& r, RtcwMatchBots& bots, std::vector<RtcwBotCommand>& out,
                            ge::ai::Why* why) {
   const int32_t now = r.game.level_time;
+  if (now > bots.last_ms && now - bots.last_ms < bots.think_ms && !bots.held.empty()) {
+    for (RtcwBotCommand& c : bots.held) {
+      if (!bots.all[size_t(c.slot)].in) continue;
+      c.command.server_time = now;
+      out.push_back(c);
+    }
+    return;
+  }
+  bots.held.clear();
   if (bots.lib) {
     ge::gen3::bot_start_frame(*bots.lib, float(now) / 1000);
     if (!std::exchange(bots.walls_found, true)) rtcw_bot_walls_find(r, bots);
@@ -749,6 +759,7 @@ void rtcw_match_bots_think(RtcwGameRules& r, RtcwMatchBots& bots, std::vector<Rt
       cmd = think(t, why ? why->follow(slot, now / 50) : nullptr);
     }
     out.push_back({slot, cmd});
+    if (bots.think_ms > 0) bots.held.push_back(out.back());
     if (std::exchange(t.bot.despairs, false)) rtcw_rules_typed(r, slot, {"kill"});
   }
   bots.last_ms = now;

@@ -118,7 +118,8 @@ first-person shooters Shooter's Edge plays: Quake and QuakeWorld are phase 1.1, 
 Quake III Arena 1.3 (M65), then one point for each game added after it, in the order its rows'
 priorities give. The maintainer set that order on 2026-12-14: Return to Castle Wolfenstein, M77,
 is 1.4; Doom and Doom II, M61, 1.5; Wolfenstein 3D, M112, 1.6; Doom 3, M66, 1.7; Quake 4, M67,
-1.8; Duke Nukem 3D, M113, 1.9; Wolfenstein: Enemy Territory, M78, after them at 1.10. Two rows
+1.8; Duke Nukem 3D, M113, 1.9; Wolfenstein: Enemy Territory, M78, after them at 1.10. On
+2026-12-26 Doom 3 was brought forward to come next; the points are names and keep their numbers. Two rows
 gate the first of them: Quake III Arena's engine half split into a kit of its own that the next
 game on that technology links instead of the whole game (M114), and a round over the agent skills
 once the cleanups are done, so each new port comes out in today's patterns (M115). A row of a game names its point in a `Phase:` header line. Phase 1 can take more shooters

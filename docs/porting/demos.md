@@ -31,9 +31,9 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 
 | | Quake | Quake II | Quake III Arena | Next |
 | --- | --- | --- | --- | --- |
-| Formats | single-player demo, client recording, multiview; with voice (`q1/client/q1_demo.hpp`: `q1_demo_single.cpp`, `q1_demo_client.cpp`, `q1_demo_multiview.cpp`, the `q1_convert_*.cpp` pairs; `q1/net/qw_record.hpp`) | its client recording and its multiview (`q2_demo_dm2.cpp`, `q2_demo_mvd2.hpp`, `q2/server/q2_mvd2.hpp`, `q2/client/q2_demo.hpp`) | its client recording read (`q3/client/q3_demo_dm68.hpp`, protocols 66 to 68: blocks of server messages into a client's stream), played through the shared transport (`q3/client/q3_demo_play.hpp`); the server's multi-view broadcast in the replay file v2 (`q3/net/q3_tv.hpp`, `q3_serve_tv.hpp`: every player's state, every entity with who it is for, strings, lines; `sv_autorecord` on the rules' phase), the window drawing one: open (M74d); written by our client end from the join or mid-match (`q3/net/q3_net_client.hpp`, `q3_client_record`); the window's record command waits on the window joining (M74c) | its own, read into the same transport  |
+| Formats | single-player demo, client recording, multiview; with voice (`q1/client/q1_demo.hpp`: `q1_demo_single.cpp`, `q1_demo_client.cpp`, `q1_demo_multiview.cpp`, the `q1_convert_*.cpp` pairs; `q1/net/qw_record.hpp`) | its client recording and its multiview (`q2_demo_dm2.cpp`, `q2_demo_mvd2.hpp`, `q2/server/q2_mvd2.hpp`, `q2/client/q2_demo.hpp`) | its client recording read (`q3/client/q3_demo_dm68.hpp`, protocols 66 to 68: blocks of server messages into a client's stream), played through the shared transport (`q3/client/q3_demo_play.hpp`); the server's multi-view broadcast in the replay file v2 (`q3/net/q3_tv.hpp`, `q3_serve_tv.hpp`: every player's state, every entity with who it is for, strings, lines; `sv_autorecord` on the rules' phase), drawn by the window; written by our client end from the join or mid-match (`q3/net/q3_net_client.hpp`, `q3_client_record`), and by the window's `record` | its own, read into the same transport  |
 | Conversion | `demo_convert_*.cpp` | `q2_demo_convert.cpp`, `q2_demo_convert_ext.cpp` | `q3/net/q3_demo_convert.hpp`: its client recording into the server's replay file (one player, his entities his alone) and one player's eye of a replay file out as a client recording; `secli demos convert` through the module table's `demo_convert` | its converter to and from replay file v2  |
-| TV faces | `q1/net/qw_tv.hpp`, `qw_tv_udp.hpp`, `qw_qtv.hpp`, `qw_watch.hpp`, `qw_watcher.hpp`, `qw_game_tv.hpp` | `q2/net/q2_tv_face.hpp`, `q2_tv_relay.hpp`, `q2_tv_demo.hpp`, `q2_game_tv.hpp` | `q3/net/q3_tv_face.hpp` (the game's own clients as spectators riding with a player, fire or `follow` for another, `say` to the other viewers), `q3_tv_relay.hpp` (one of our servers' TV port or a `.ged` it made, held by a delay, round and round); a stock server or a `.dm_68` as the source, and our own viewers through the engine's node: open (M65z) | its face for its stock clients  |
+| TV faces | `q1/net/qw_tv.hpp`, `qw_tv_udp.hpp`, `qw_qtv.hpp`, `qw_watch.hpp`, `qw_watcher.hpp`, `qw_game_tv.hpp` | `q2/net/q2_tv_face.hpp`, `q2_tv_relay.hpp`, `q2_tv_demo.hpp`, `q2_game_tv.hpp` | `q3/net/q3_tv_face.hpp` (the game's own clients as spectators riding with a player, fire or `follow` for another, `say` to the other viewers), `q3_tv_relay.hpp` (one of our servers' TV port or a `.ged` it made, held by a delay, round and round); a stock server or a recording as the source and our own viewers through the engine's node (M65z) | its face for its stock clients  |
 | Forward | `q1/net/qw_forward.hpp` | through the same | the join dials the chain before the handshake (`q3/net/q3_host.hpp`, `q3_join_start_through`); a client of the game's own protocol comes through a fixed route (M74a) | its face  |
 
 ## Adding a game
@@ -59,7 +59,12 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    tests, and so does one whose players do not show or cannot be followed. Set
    `modelless_is_hidden` only when the game itself hides a player by giving him no model
    (Quake and Quake II do); leaving it alone shows him.
-8. **Action replays and autotrack**, from the first day the game has a multiview recording: the
+8. **What DEMOS says of it** (`ClientModule::demo_board`, `client/demo_board.hpp`): the scores its
+   shared state does not carry (a layout's rows, the teams' own), its mode's name, the teams' names.
+   The board that stood when the longest level ended is the one listed, so a score the server sends
+   only at the end must reach the state before the last frame is read. Test it with a recording of a
+   whole match, one stopped halfway, and one whose best player left early.
+9. **Action replays and autotrack**, from the first day the game has a multiview recording: the
    section below.
 
 ## Action replays and autotrack
@@ -149,8 +154,6 @@ replay opens before the shot, and the picture comes back to where it left
 ## Gaps
 
 - An item's return as an event in Quake II's recordings; Quake II's effects carry no normal.
-- Quake III Arena's recordings play through the shared transport (`se-q3-demo`) but are not yet
-  drawn by the window (its maps and models first), packed, converted or broadcast.
 
 ## Labs and tests
 

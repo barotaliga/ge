@@ -33,6 +33,9 @@ skill's; this skill moves it there across the licence line.
 Read the lessons first: `make lessons ARGS=lift`. Load `plugins` beside it for any move, and
 `clean-room` for a clean-room lift.
 
+**Read [`references/traps.md`](references/traps.md) first**, its section on your subject: writing so nothing traces, reading a verdict, the manifest.
+Each line there cost someone a round.
+
 ## 0. One licence per session
 
 **A session that reads GPL source implements nothing outside the GPL modules of that same

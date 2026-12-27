@@ -25,11 +25,11 @@ are each game's [`rules.md`](rules.md).
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
-| Files | one model a weapon, authored at the eye, the firing frames a `fire` clip | a folder a weapon with its own model | its own weapon models (the hand and the weapon apart, joined by a tag) | weapon sprites drawn on the screen, not in the world |
-| Adapter | `held_weapons` in `q1/client/qw_adapter.cpp` | `held_weapons` in `q2/client/q2_adapter.cpp` | its own | its own: a 2D path (`docs/porting-sprite-games.md`) |
-| Firing | the mod's `attack_finished` moved past the server's time | the rules' hand stepping onto a firing frame | its own frames | its own frames |
+| Files | one model a weapon, authored at the eye, the firing frames a `fire` clip | a folder a weapon with its own model | the weapon models everyone sees, with a hand model that says where the gun hangs, joined by a tag | weapon sprites drawn on the screen, not in the world |
+| Adapter | `held_weapons` in `q1/client/qw_adapter.cpp` | `held_weapons` in `q2/client/q2_adapter.cpp` | none in `held_weapons`: its own scene draws the gun by its materials (`q3/client/q3_things.hpp`), the fire at its muzzle through `FxModule::own_hand_fires`, its glass while unseen through `glass_guns` | its own: a 2D path (`docs/porting-sprite-games.md`) |
+| Firing | the mod's `attack_finished` moved past the server's time | the rules' hand stepping onto a firing frame | its weapon's state in the frame | its own frames |
 
 ## Adding a game
 
@@ -54,7 +54,7 @@ are each game's [`rules.md`](rules.md).
 
 ## Gaps
 
-The third game's tagged hand and weapon; the sector family's screen sprites.
+The sector family's screen sprites.
 
 ## Labs and tests
 

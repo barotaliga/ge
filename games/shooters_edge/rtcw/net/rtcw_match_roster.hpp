@@ -3,7 +3,7 @@
 //
 // - **By name**: `addbot <name> [skill 1-4] [axis|allies] [class]`. What is not said is chosen: the
 //   server's usual skill, the side with fewer players, the class the side has fewest of.
-// - **By number** (`least`, the setting `bot_minplayers`): while fewer play, a bot comes in every
+// - **By number** (the setting `bot_minplayers`): while fewer play, a bot comes in every
 //   half second; when a person makes one too many, a bot goes, from the fuller side.
 // - **The person at this machine never finds the seats full of bots**: one goes for them.
 // - **The bot map** is the one the packs or an earlier match hold, else it is built from the map,
@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "gen3/aas.hpp"
+#include "gen3/bot_server.hpp"
 #include "gen3/botmap.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
@@ -52,10 +53,10 @@ struct RtcwRoster {
   const ge::classic::content::SearchPath* files = nullptr;
   // The file of a map the packs lack, out of another game's; empty: there is no other game.
   std::function<bool(const std::string& map, std::vector<uint8_t>& bytes)> other;
-  std::string keep;    // the folder built bot maps are kept in
-  bool waits = false;  // a bot map is waited for (an offline run)
-  int32_t least = 0;   // how many players the match is kept at with bots; 0: only who is asked for
-  int32_t skill = 2;   // a bot's when none is said, 1 to 4
+  std::string keep;                 // the folder built bot maps are kept in
+  bool waits = false;               // a bot map is waited for (an offline run)
+  ge::gen3::BotServerSettings set;  // whether bots may play, and how many players it is kept at
+  int32_t skill = 2;                // a bot's when none is said, 1 to 4
 
   std::string map;                          // the level played
   bool asked = false;                       // its bot map has been asked for

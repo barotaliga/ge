@@ -26,6 +26,7 @@ The pages do not repeat the rules they stand on; they link them:
 | [`docs/porting-games.md`](../porting-games.md) § One shape for every game | THE TARGET SHAPE: each area's pattern taken from the game that does it best, and where Quake, Quake II and Quake III Arena stand against it (M93) |
 | [`docs/porting-games.md`](../porting-games.md) | THE LAYER RULES: the five layers, where a piece and a setting go, one name one meaning, the bot split, do not over-generalize, improvements offered to every game, extend lift alias (a game's community programs), remix, installs, downloads, Quake II's lessons |
 | [`docs/shooters-edge.md`](../shooters-edge.md) § Adding a classic game: the checklist | THE ORDER of a port's steps, each naming its best example; § The game adapter: the adapter's calls game by game |
+| [`hooks.md`](hooks.md) | EVERY HOOK A NEW GAME FILLS, row by row and step by step, what the player misses when one is left out, and the shared tables that gain a row; a test holds it complete |
 | [`docs/porting-sprite-games.md`](../porting-sprite-games.md) | The sector family's research: the map converted to 3D, sprites, its risks |
 | `port-from-ledger` and `gap-analysis` skills | Building from the game's checklist ledger, writing one for a new game first, and the occasional audit of it |
 | `clean-room` and `lift` skills | Who may read which source for which code (§ Who reads the source): read directly for code of the same licence tier, through a reader in another session for everything else |
@@ -33,22 +34,23 @@ The pages do not repeat the rules they stand on; they link them:
 
 ## The next games, in order
 
-The maintainer's order of the games after Quake III Arena (2026-12-14; the phases in
-[`docs/goals.md`](../goals.md) § Phases, each game's row its own file):
+The maintainer's order of the games after Quake III Arena (2026-12-14, with Doom 3 brought forward
+to come first on 2026-12-26; the phases in [`docs/goals.md`](../goals.md) § Phases are names and
+keep their numbers, each game's row is its own file):
 
 | Phase | Game | Row | Tier and source |
 | --- | --- | --- | --- |
-| 1.4 | Return to Castle Wolfenstein | M77 | GPL-3.0-or-later module; links the Quake III Arena engine kit (M114), never Quake III Arena's module |
+| 1.4 | Return to Castle Wolfenstein | M77 | Done. GPL-3.0-or-later module; links the Quake III Arena engine kit (M114), never Quake III Arena's module |
+| 1.7 | Doom 3 | M66 | NEXT. GPL-3.0-or-later module for its game; its engine half built as a GPL-2.0-or-later kit from its first file (split while porting, never after) |
+| 1.8 | Quake 4 | M67 | The clean room for its SDK; links Doom 3's engine kit |
 | 1.5 | Doom and Doom II | M61 | GPL-2.0-or-later module; the sector family's first game |
 | 1.6 | Wolfenstein 3D | M112 | Its release's licence checked first; tile maps, sprites as Doom's |
-| 1.7 | Doom 3 | M66 | GPL-3.0-or-later module for its game; its engine half built as a GPL-2.0-or-later kit from its first file (split while porting, never after) |
-| 1.8 | Quake 4 | M67 | The clean room for its SDK; links Doom 3's engine kit |
 | 1.9 | Duke Nukem 3D | M113 | The licence first: its engine is not under the GPL, so its behaviour comes through the clean room |
 | 1.10 | Wolfenstein: Enemy Territory | M78 | Not in the maintainer's list; waits until placed |
 
-Two rows come before the first of them: the Quake III Arena engine kit (M114: a survey of what is
-engine and what is game, then the move) and a round over the agent skills once the cleanups are
-done (M115), so a new port follows today's patterns from its first file and needs no refactor after.
+What came before the next of them: every game already in on one remix path (M145), the Quake III
+Arena engine kit (M114), and a round over the skills and these pages (M115), so a new port follows
+today's patterns from its first file and needs no refactor after.
 
 A game that brings an engine of its own (Doom 3's, after it Quake 4 on the same one) is split while
 it is ported, never after (the maintainer, 2026-12-16): its engine half lands in a kit from its
@@ -58,6 +60,25 @@ AN ENGINE KIT IS NAMED `kits/gen<N>` BY ITS ENGINE'S GENERATION, never after the
 an engine's name is its maker's trademark, and the tree names no source (§ Behaviour, not code).
 Quake III Arena's is `kits/gen3` (M114), Doom 3's `kits/gen4` (M66, Quake 4 links it too); a game
 on an older generation links that generation's kit.
+
+## From the first day
+
+These are in every game already in. None is a last step: each decides something about the first
+recording read, the first model placed or the first weapon fired, and each was costly to add under
+a finished port. Plan them in the ledger before the first line of code, with
+[`hooks.md`](hooks.md)'s lists beside it.
+
+| What | Decided by | The page |
+| --- | --- | --- |
+| One path: the game at home is its default remix, and every `cr_` part works both ways | The first weapon and the first item: written once, called by the game and by a borrower | [`docs/porting-games.md`](../porting-games.md) § Remix |
+| `r_quality` 0 to 10, 0 the original's own frame; `vid_ref soft\|gl` | The first map drawn: quality 0 first, held to the original's frames | [`picture.md`](picture.md) § The quality setting |
+| Rooms lit by their lamps (`r_living`), and lamps hung where the map shows none (`r_lamps`) | The first map drawn above quality 0: what in its maps shines | [`picture.md`](picture.md) § The rooms' light and their lamps |
+| A view that blasts, blows and landings move (`v_jolt`), a body under the eyes (`v_body`) | The first blow its rules deal; its player figure's build | [`features.md`](features.md) § Seeing |
+| Bodies that fall limp and come apart (`v_ragdoll`), with a death that still acts left to act | The first figure drawn | [`models.md`](models.md) § Adding a game |
+| Action replays and autotrack | The first recording read | [`demos.md`](demos.md) § Action replays and autotrack |
+| The scores, players, teams and mode of each recording on DEMOS | The same reader (`ClientModule::demo_board`) | [`demos.md`](demos.md) § Adding a game |
+| Its own look and its own scoreboard on the hub | The first HUD and the first scoreboard: the board is laid out from plain data, never from the window's state | [`online.md`](online.md) § Adding a game |
+| Pictures of anything on request: burning, firing, breaking (`labs se-stage`) | The first served level | [`hooks.md`](hooks.md) § Its staged pictures |
 
 ## The systems
 
