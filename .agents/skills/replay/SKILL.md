@@ -130,7 +130,7 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - A real-time lab's timing checks hold on a starved machine, or they flake. (engine/lab/labs/gpu_capture_live_lab.cpp)
 - A file cut short keeps its whole fragments; a player plays further, and a cut at half proves nothing on a short file. (engine/capture/mp4.cpp, engine/capture/mp4_read.cpp, engine/lab/labs/capture_lab.cpp)
 - A timing test bounds the typical call, never the slowest one. (tests/capture_live_test.cpp)
-- The screenshot gallery's logic is the engine's; a game writes only its page. (engine/capture/gallery.hpp, games/shooters_edge/menu/gallery_page.hpp)
+- The screenshot gallery and its page are the engine's; a game opens it with its menu's style. (engine/capture/gallery.hpp, engine/capture/gallery_page.hpp)
 - An encoder that names its parameter sets only with a packet is probed at open. (engine/capture/videotoolbox.cpp, engine/capture/video.hpp)
 - A keyframe's cost is the models learning again, so make them learn fast. (engine/replay/codec.cpp, games/shooters_edge/client/demo_v2.cpp)
 - A player's view off a recording is checked against the live game's bytes at every frame. (engine/server/playback.cpp, engine/server/sample.cpp, tests/server_record_test.cpp, engine/lab/labs/server_record_lab.cpp)

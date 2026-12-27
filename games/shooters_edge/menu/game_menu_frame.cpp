@@ -391,7 +391,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     return;
   }
   if (in_gallery_) {
-    gallery_page_.draw(list, gallery_, width, height, style_);
+    gallery_page_.draw(list, gallery_, style_);
     problems_ = gallery_page_.problems();
     return;
   }

@@ -41,6 +41,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `maps`, `sounds`, `models`, `sprites`, `pictures`, `more_pictures`, `wad` | Each kind of file: folder and extension |
 | `words` | What a texture's name says it is made of (steps, hits, marks) |
 | `palette`, `colormap`, `fullbright_first` | A palette game's colours |
+| `pack_things` | Its own weapons and items go past the first games', so what of ours stands for a mission pack's things (`cr_items se`) is read with no pack played |
 | `light_step`, `light_brightest`, `face_alpha`, `tga_from_bottom` | How its software picture lights, blends and reads |
 | `gl_gamma`, `gl_light_gain`, `gl_light_cap`, `gl_intensity`, `gl_warp_grid`, `gl_warp_centre`, `gl_warp_reach`, `gl_stretch` | How its 3D-card picture differs (`vid_ref gl`) |
 
@@ -136,6 +137,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `obituaries` | Its death lines for the frag feed | The profile's `words` are read, and with none the feed stays empty |
 | `voice_standing` | Where its match stands, for the announcer, the awards and the hit beep | The shared reading, right for the first games only |
 | `map_sky`, `sky_rows`, `window_rows` | Its skies; its better skies and real glass above quality 0 | Its maps' own |
+| `own_body` | Where its figure has its eyes, neck and skull, so your own body stands under your view (`v_body`) | The shared measure, which may not fit its figure |
 | `lent_arms`, `heard_as`, `fires_q2_arms` | Its things worn, and its sounds heard, under another game's rules | It borrows or lends less |
 | `q2_look_bits`, `item_turns`, `item_glows` | How its items lie, turn and glow, at home and lent | Its items lie still in another game |
 | `bleeding_piece`, `corpse_marks`, `dying_acts` | Torn bodies (`r_blood_gibs`) and limp ones (`v_ragdoll`); a death that still acts stays animated until it is over | Its bodies die by their frames alone |
@@ -182,7 +184,7 @@ and light for every game; the row says what this game's events mean to it.
 
 `games/shooters_edge/menu/classic_view.hpp`, for a look in the classic picture set: `draw`, `figure`,
 `title`, `label_left`, `word`, `word_width`, `board`, `columns`, `question`, `setup_still`,
-`help_pages`, `rows_alt`.
+`help_pages`, `rows_alt`, `roll_page` (its page that is a picture, not rows: credits that roll).
 
 ## Its bots: `BotModule` and `BotTable` (step 13)
 
