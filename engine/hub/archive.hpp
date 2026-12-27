@@ -102,6 +102,9 @@ struct Archive {
   // The rows the search shows (config.hpp's `hub_games`): unset all. Kept across `archive_open`;
   // a row it passes by is still kept, found by its hash and shown again when the set changes.
   std::function<bool(const DemoRow&)> shown;
+  // Which of a hub's several games plays a row (`HubSpec::demo_game`), told with it as `plays`:
+  // unset, or "", when there is nothing to tell. Kept across `archive_open`.
+  std::function<std::string(const DemoRow&)> plays;
   std::vector<DemoRow> rows;  // newest first (start, then the hash)
   int64_t bytes = 0;
   ArchiveStats stats;
@@ -140,8 +143,9 @@ std::string row_path(const DemoRow& r);
 bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error);
 
 struct DemoQuery {
-  std::string mode, map, player, team, tag, server;
-  int days = 0;  // 0: any age
+  std::string mode, map, player, team, tag, server, plays;
+  bool scores = false;  // the list tells each match's result
+  int days = 0;         // 0: any age
   int page = 1;
   int per = kDemosPerPage;  // rows a page: the Demos page's 15, up to kMostPerPage for a reader
 };
@@ -155,11 +159,11 @@ DemoQuery demo_query(std::string_view target);  // from a request's query string
 DemoPage archive_search(const Archive& a, const DemoQuery& q, int64_t now_s);
 
 // THE ARCHIVE'S PATHS (archive_api.cpp): `/v1/demos` (the search as JSON: rows, total, page,
-// pages), `/v1/demos/{sha256}` (one demo's summary), `/d/{abc}/{sha256}.ged` (the file, cached a
-// year), `/r/{abc}/{sha256}.inputs` (a run's) and `/d/{abc}/{sha256}.json` (its summary). True when
-// `target` is one of them, with the answer in `out`; a hub with no archive (`a` null) answers them
-// 404 with the flag to pass.
+// pages; the scores when asked for), `/v1/demos/{sha256}` (one demo's summary),
+// `/d/{abc}/{sha256}.ged` (the file, cached a year), `/r/{abc}/{sha256}.inputs` (a run's) and
+// `/d/{abc}/{sha256}.json` (its summary). True when `target` is one of them, with the answer in
+// `out`; a hub with no archive (`a` null) answers them 404 with the flag to pass.
 bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, Answer& out);
-std::string demo_json(const DemoRow& r);
+std::string demo_json(const DemoRow& r, const std::string& plays = "");
 
 }  // namespace ge::hub

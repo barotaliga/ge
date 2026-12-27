@@ -129,11 +129,11 @@ TEST(the_columns_stand_as_the_player_arranged_them) {
     return l != nullptr && r != nullptr && l->text.x < r->text.x;
   };
   CHECK(before("Date", "Who") && before("Who", "Map Name") && before("Who", "Type"));
-  CHECK(d.click(menu::DemosPress::columns) == menu::DemosAction::into && d.page.in_columns());
+  CHECK(d.click(menu::DemosPress::columns) == menu::DemosAction::into && d.page.columns().up());
   CHECK(d.laid.rows.size() == menu::kDemosColumns && d.said("Columns") != nullptr);
-  const auto map =
-      std::ranges::find(d.page.columns(), menu::DemosColumn::map, &menu::DemosColumnRow::column);
-  auto at = static_cast<size_t>(map - d.page.columns().begin());
+  const auto map = std::ranges::find(d.page.columns().rows(), int{menu::DemosColumn::map},
+                                     &menu::ListColumnRow::column);
+  auto at = static_cast<size_t>(map - d.page.columns().rows().begin());
   d.click(d.laid.rows[at]);
   ge::ui::MenuInput left;
   left.left = true;
@@ -147,7 +147,7 @@ TEST(the_columns_stand_as_the_player_arranged_them) {
   back.back = true;
   d.page.input(back);
   d.draw();
-  CHECK(!d.page.in_columns() && d.laid.rows.size() == 20 && d.said("Date") == nullptr);
+  CHECK(!d.page.columns().up() && d.laid.rows.size() == 20 && d.said("Date") == nullptr);
 }
 
 TEST(the_scores_stand_beside_the_list_and_come_up_alone) {

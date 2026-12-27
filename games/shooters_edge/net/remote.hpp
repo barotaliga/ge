@@ -369,6 +369,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
       keep_pack;
   gn::Address server;
   bool active = false;
+  bool recording_shown = false;  // a demo the player asked for plays (the window's, each frame)
   bool left = false;  // a server was left (dropped or let go) since the window last took this
   ClientStage said = ClientStage::challenge;  // the stage last reported
   bool predict = true;                        // cl_predict: 0 draws the server's place

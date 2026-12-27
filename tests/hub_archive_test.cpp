@@ -243,6 +243,13 @@ TEST(paths_answer_json_and_the_file) {
   CHECK(out.code == 200 && ge::core::read_flat(out.body, j, err, true));
   CHECK(j.at("total").text == "1" && j.at("demos.0.sha256").text == row.sha);
   CHECK(j.count("demos.0.players.0.score") == 0);  // no result in the list
+  CHECK(j.at("demos.0.plays").text.empty());
+  a.plays = [](const DemoRow& r) { return r.map == "tower" ? "q2" : "q1"; };
+  CHECK(archive_answer(&a, "/v1/demos?plays=q2&scores=1", 1794450000, out));
+  j.clear();
+  CHECK(ge::core::read_flat(out.body, j, err, true) && j.at("demos.0.plays").text == "q2");
+  CHECK(j.at("demos.0.players.0.score").text == "41");
+  CHECK(archive_answer(&a, "/v1/demos?plays=q1", 1794450000, out) && has(out.body, "\"total\":0"));
   CHECK(archive_answer(&a, "/v1/demos/" + row.sha, 0, out) && out.code == 200);
   CHECK(has(out.body, "\"score\":41"));
   CHECK(archive_answer(&a, "/" + archive_path(row.sha), 0, out) && out.code == 200);

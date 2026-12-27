@@ -63,16 +63,23 @@ bool lab_reply(const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
     else
       words.back() += static_cast<char>(data[i]);
   }
-  if (words.size() != 5) return false;
+  if (words.size() < 5) return false;
   out.name = words[0];
   out.map = words[1];
   out.players = std::atoi(words[2].c_str());
   out.max_players = std::atoi(words[3].c_str());
-  // The last word is the game type's number, or a mod's name.
+  // Then the game type's number or a mod's name, and `name:score:ping` for each player.
   if (!words[4].empty() && words[4][0] >= '0' && words[4][0] <= '9')
     out.keys.emplace_back("g_gametype", words[4]);
   else
     out.game = words[4];
+  for (size_t i = 5; i < words.size(); ++i) {
+    const size_t a = words[i].find(':'), b = words[i].rfind(':');
+    ge::net::ServerPlayer& p = out.roster.emplace_back();
+    p.name = words[i].substr(0, a);
+    p.frags = std::atoi(words[i].c_str() + a + 1);
+    p.ping_ms = std::atoi(words[i].c_str() + b + 1);
+  }
   return true;
 }
 
@@ -760,8 +767,11 @@ void run(gl::Lab& lab) {
   {
     namespace gn = ge::net;
     constexpr std::string_view kServers[] = {
-        "!The Longest Yard all day|q3dm17|6|8|0", "!Tourney night|q3tourney2|2|2|1",
-        "!Camping Grounds team|q3dm6|5|12|3",     "!Flags at the Courtyard|q3ctf2|8|8|4",
+        ("!The Longest Yard all day|q3dm17|6|8|0|Ada:21:48|Brisk:17:66|Moss:12:32"
+         "|Tally:9:104|Rook:4:55|Vex:-1:81"),
+        "!Tourney night|q3tourney2|2|2|1",
+        "!Camping Grounds team|q3dm6|5|12|3",
+        "!Flags at the Courtyard|q3ctf2|8|8|4",
         "!An empty arena|q3dm1|0|16|osp",
     };
     gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
@@ -798,11 +808,11 @@ void run(gl::Lab& lab) {
     shot.width = under.width, shot.height = under.height;
     shot.rgba = std::move(under.rgba);
     lab.shot({"servers", "ARENA SERVERS AS THE GAME LAYS IT OUT",
-              "The server browser drawn by the look: what is asked and shown a row each under the "
-              "title, five servers of the lab's own in the small letters, the round buttons along "
-              "the bottom, the selected server's map picture top left.",
-              "five rows of name, map, players, game (DM, 1v1, Team DM, CTF, a mod's name) and "
-              "ping; the first on its bar and its map's picture; three buttons",
+              "JOIN A GAME over the whole window in the look's letters: what is shown and in what "
+              "order under the title, five servers of the lab's own, the selected server's map "
+              "picture, mode and players beside them, the round buttons along the bottom.",
+              "five rows of name, map, mode, players and ping, the first on its bar; its six "
+              "players by score with their pings; five round buttons, none over the words",
               inputs},
              shot, have_pack ? gl::Det::measured : gl::Det::deterministic);
     lab.metric("servers.rows", static_cast<double>(servers.rows().size()), "count");

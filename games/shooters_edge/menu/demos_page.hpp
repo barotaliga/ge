@@ -46,6 +46,7 @@
 
 #include "replay/library.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/list_columns.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
@@ -89,17 +90,14 @@ struct DemoLine {
   bool refused = false;  // no recording this game reads
 };
 
-// THE LIST'S COLUMNS, in the order the player keeps them (`menu_demo_columns`), those left out
-// kept too so that they can be shown again.
-enum class DemosColumn : uint8_t { date, who, map, score, mode };
-inline constexpr int kDemosColumns = 5;
-struct DemosColumnRow {
-  DemosColumn column = DemosColumn::date;
-  bool shown = true;
+// THE LIST'S COLUMNS (list_columns.hpp), arranged by the player and kept in `menu_demo_columns`.
+struct DemosColumn {
+  enum : uint8_t { date, who, map, score, mode };
 };
-std::string_view demos_column_name(DemosColumn c);
+inline constexpr int kDemosColumns = 5;
+const ListColumnsSpec& demos_columns();
 // What a line writes in a column.
-const std::string& demos_cell(const DemoLine& line, DemosColumn c);
+const std::string& demos_cell(const DemoLine& line, int column);
 
 // One row of the folders' list: a folder, or ADD FOLDER last (`path` empty).
 struct DemoFolder {
@@ -136,7 +134,7 @@ class DemosPage {
   bool opened() const { return opened_; }
   DemosAction input(const ge::ui::MenuInput& in);
   // The search row has the keyboard: letters typed are its words.
-  bool wants_text() const { return !in_folders_ && !in_columns_ && !board_ && at_ == kSearch; }
+  bool wants_text() const { return !in_folders_ && !columns_.up() && !board_ && at_ == kSearch; }
   // The demo to play or make a video of (after DemosAction::play and video) or the video to show
   // (after show_video), and what the check said of it.
   const std::string& chosen() const { return chosen_; }
@@ -164,9 +162,9 @@ class DemosPage {
   // The columns being arranged (C, or a press on their heads) beside the list, which shows each
   // change at once: UP and DOWN pick one, LEFT and RIGHT move it, ENTER hides or shows it. The
   // boxes a look hands back (`set_boxes`) are then these rows'.
-  bool in_columns() const { return in_columns_; }
-  const std::vector<DemosColumnRow>& columns();
-  int column_selected() const { return column_at_; }
+  bool in_columns() const { return columns_.up(); }
+  ListColumns& columns() { return columns_; }
+  const ListColumns& columns() const { return columns_; }
   std::string place_name() const;
   const std::string& search() const { return search_; }
   // How far the library is ("812 of 3000 read"), or how many are listed.
@@ -201,9 +199,6 @@ class DemosPage {
   void turn_place(int by);
   void select(int at);
   DemosAction input_list(const ge::ui::MenuInput& in);
-  DemosAction input_columns(const ge::ui::MenuInput& in);
-  void keep_columns();
-  void add_columns_cvar(ge::console::Console& con);
   DemosAction input_folders(const ge::ui::MenuInput& in);
   DemosAction press(DemosPress p);
   DemosAction play();
@@ -219,11 +214,7 @@ class DemosPage {
   std::shared_ptr<const ge::replay::RecordingRows> packed_;
   int order_ = -2;  // menu_demo_sort
 
-  std::string columns_setting_;  // menu_demo_columns
-  std::string columns_from_;     // what `columns_` was read from
-  std::vector<DemosColumnRow> columns_;
-  bool in_columns_ = false;
-  int column_at_ = 0;
+  ListColumns columns_{demos_columns()};
 
   std::shared_ptr<const ge::replay::RecordingRows> rows_;  // the library's list `listed_` is off
   std::vector<Listed> listed_;

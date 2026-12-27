@@ -90,7 +90,7 @@ so another community's tools can too.
 | `/v1/servers/{address}/events` | Server-sent events: the record and its meta changes as they come; 503 past 192 open streams, so the pages keep places |
 | `/v1/streams` | Every live broadcast: node, stream, server, delay, viewers |
 | `/v1/masters`, `/v1/masters/{address}` | The masters and each one's list |
-| `/v1/demos?mode=&map=&player=&team=&tag=&server=&days=&page=&per=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total; on the first page also the relays' recordings matching the same search (`relay_demos`: relay, name, mode, map, sides, time, `watch` the `/relay-demo` page, `file` the relay's own link), with `relay_total` and `relays_read` |
+| `/v1/demos?mode=&map=&player=&team=&tag=&server=&plays=&days=&page=&per=&scores=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total; each says which game plays it (`plays`: `q1`, `q2`, ..., "" not told), and with `scores=1` the players' and teams' scores, which are left out otherwise; on the first page also the relays' recordings matching the same search (`relay_demos`: relay, name, mode, map, sides, time, `watch` the `/relay-demo` page, `file` the relay's own link), with `relay_total` and `relays_read` |
 | `/v1/demos/{sha256}` | One demo's summary: the header, the final scores, the durations, the game's stats |
 | `/d/{first 3 hex}/{sha256}.{ext}` | The file itself and its summary as JSON; immutable, cached a year |
 

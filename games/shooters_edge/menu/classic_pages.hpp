@@ -1,10 +1,10 @@
-// THE LIST PAGES IN THE CLASSIC LOOK: what DEMOS, JOIN A GAME and SELECT GAME share when the
+// THE LIST PAGES IN THE CLASSIC LOOK: what SELECT GAME stands on when the
 // loaded game's menu is drawn in its own pictures (classic_view.hpp): the darkened view, the plaque
 // down the left, a title (the page's picture, its word cut from the strips' letters, or the
 // glyph sheet's darker set at twice its size), and rows of the glyph sheet 8 px apart in the
 // column right of the plaque, cut to whole glyphs; the selected row marked by the blinking cursor,
-// the keys written in the darker set at the foot. Nothing here reads the pages' models: each page
-// lays out its own rows with these (demos_page.hpp, servers_page.hpp, games_page.hpp).
+// the keys written in the darker set at the foot. The pages over the
+// whole window (DEMOS, JOIN A GAME) take the same glyphs as a kit (`classic_letters`).
 //
 // ge:summary The classic look's list pages: plaque, title, glyph rows, cursor, footer, cutting
 // ge:keywords menu classic list-page glyph-rows cursor footer fit-chars plaque title demos
@@ -17,6 +17,7 @@
 #include <string_view>
 
 #include "shooters_edge/menu/classic_view.hpp"
+#include "shooters_edge/menu/letter_sheet.hpp"
 
 namespace shooters_edge::menu {
 
@@ -44,5 +45,10 @@ void classic_list_frame(const ClassicPen& pen, std::string_view page, std::strin
 
 // The blinking cursor before a row at classic y `y`.
 void classic_cursor(const ClassicPen& pen, float y, double t);
+
+// The glyph sheet as the letters of a page over the whole window (letter_sheet.hpp), smaller than
+// the menu's; `list` and `art` must outlive it, `t` blinks the cursor.
+LetterKit classic_letters(ge::ui::DrawList& list, const ClassicArt& art, int width, int height,
+                          double t);
 
 }  // namespace shooters_edge::menu

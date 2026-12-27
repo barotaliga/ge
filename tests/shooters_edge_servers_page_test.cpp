@@ -22,6 +22,7 @@
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 
 namespace sm = shooters_edge::menu;
@@ -255,12 +256,12 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   run({});
   CHECK(shown() == (std::vector<std::string>{"empty", "full"}));
   con.execute("sb_info_filter \"\"");
-  // The sort: by codes; RIGHT puts the next column first, D turns it round.
+  // The sort: by codes; RIGHT puts the next column first, O turns it round.
   con.execute("sb_sortservers 6");
   run({});
   CHECK(page.sort_words() == "players");
   CHECK(page.list().entries[static_cast<size_t>(page.rows().front())].info.name == "empty");
-  key('d');
+  key('o');
   CHECK(con.cvars().find("sb_sortservers")->value == "-6" &&
         page.sort_words() == "players (high to low)");
   CHECK(page.list().entries[static_cast<size_t>(page.rows().front())].info.name == "full");
@@ -276,13 +277,13 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
       "sb_showtimelimit 1; sb_status 0");
   run({});
   CHECK(page.sort_words() == "ping, then address" && page.hide_on_join());
-  // Quake II's ui_sortservers in its place: one column, the players most first; D and RIGHT
+  // Quake II's ui_sortservers in its place: one column, the players most first; O and RIGHT
   // move its sort and leave both settings as they are.
   menu.servers().own().column = 4;
   run({});
   CHECK(page.sort_words() == "players (high to low), then name");
   CHECK(page.list().entries[static_cast<size_t>(page.rows().front())].info.name == "full");
-  key('d');
+  key('o');
   CHECK(page.own().column == -4 && con.cvars().find("sb_sortservers")->value == "32");
   CHECK(page.list().entries[static_cast<size_t>(page.rows().front())].info.name == "empty");
   {
@@ -510,6 +511,35 @@ TEST(join_a_game_finds_a_route_through_a_forwarder_and_joins_by_it) {
   con.run();
   CHECK(joined == "sim:7:27500");
   CHECK(chain == "sim:6:27500");
+}
+
+// C arranges the columns: ENTER hides one, RIGHT moves it, and the setting keeps what was chosen.
+// LEFT and RIGHT sort the list again once ESC has closed the arranging, not the page.
+TEST(join_a_game_s_columns_are_arranged_and_kept_in_a_setting) {
+  ge::console::Console con;
+  sm::ServersPage page;
+  page.attach(con);
+  const auto shown = [&page] {
+    std::vector<int> out;
+    for (const sm::ListColumnRow& c : page.columns().rows())
+      if (c.shown) out.push_back(c.column);
+    return out;
+  };
+  using C = sm::ServerColumn;
+  CHECK((shown() == std::vector<int>{C::name, C::map, C::mode, C::players, C::ping}));
+  const std::string sort = con.cvars().value_of("sb_sortservers").value_or("");
+  MenuInput c, right, accept, back;
+  c.letter = 'c', right.right = true, accept.accept = true, back.back = true;
+  page.input(c);
+  CHECK(page.columns().up());
+  page.input(right);   // the name after the map
+  page.input(accept);  // and hidden
+  CHECK((shown() == std::vector<int>{C::map, C::mode, C::players, C::ping}));
+  CHECK(con.cvars().value_of("sb_sortservers") == sort);
+  CHECK(page.input(back) == ge::browser::BrowserResult::none && !page.columns().up());
+  CHECK(con.cvars().value_of("sb_columns") == "map mode players ping");
+  con.execute("sb_columns \"ping name\"");
+  CHECK((shown() == std::vector<int>{C::ping, C::name}));
 }
 
 TEST(join_a_game_without_a_protocol_says_so) {

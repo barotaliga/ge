@@ -894,9 +894,26 @@ is any game's.
   the index, unlisted.
 - **The search** (`library_search.hpp`) takes a player's words: each must be found, a part is enough,
   capitals and accents do not matter; `map:`, `player:`, `team:`, `date:`, `score:` and others look in
-  one place, `-` leaves out. All words are written out in plain letters when a recording is read, all
+  one place, `-` leaves out. A date is read in the ways people write it, whole or in part, the day
+  first (`2022`, `05/2022`, `14 may 2022`, `2021..2023`; `library_dates.hpp`), and is one more way to
+  match: `2022` also finds a team of that name. All words are written out in plain letters when a recording is read, all
   in one run of text, and a word is looked for by its rarest letter. The orders are worked out with the
   list, so nothing is sorted while a player types.
+- **The player's marks** (`library_marks.hpp`): favourite, tags, a note, how far it was watched and
+  when. One file for all games in the preferences folder, a JSON object a line, never in the
+  recordings themselves. A mark is its recording's by file name, whatever folder or packing, and by map
+  and start where two share a name. The search finds tags and notes, `is:favourite`, `is:new`,
+  `is:started` and `is:watched`, and two orders go by them. `demo_favourite`, `demo_tag` and `demo_note`
+  change them from the console; a menu sets `watched_ms` and `seen_s` when it plays one.
+- **What belongs together** (`library_groups.hpp`), worked out with the list (`rows.groups`). Copies
+  are one match recorded more than once: map, mode, scores and players the same, started within ten
+  minutes; the best is first (everybody's view before one player's, then the larger file). A series
+  is matches in a row between the same two teams or duellists, no more than 45 minutes from one's end
+  to the next's start, with the maps each side won. Only a start the recording itself tells counts.
+- **The player's own matches** (`library_record.hpp`). `MyMatches` holds the names a player goes by; a
+  game sets them and hands it to the search, which then finds `is:mine` (or just `mine`), `is:won`,
+  `is:lost` and `is:drawn`. `my_record` counts them: won, lost, drawn, frags and deaths in all, by map
+  and by opponent, a match with copies once.
 - **Settings.** `demo_folders`, `demo_folder_add`, `demo_folder_remove`, `demo_find` and `demo_index`
   (`library_settings.hpp`). The game's own folders are always searched and never written there.
 

@@ -17,46 +17,6 @@ namespace ge::replay {
 
 namespace {
 
-// U+00C0 to U+017F without their accents; a dot: no letter of its own there, kept as it is.
-constexpr std::string_view kLatin =
-    "aaaaaa.ceeeeiiiidnooooo.ouuuuy..aaaaaa.ceeeeiiiidnooooo.ouuuuy.y"
-    "aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiii..jjkk.lllllll"
-    "lllnnnnnnnnnoooooo..rrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
-static_assert(kLatin.size() == 0x180 - 0xC0);
-
-// One character read off `s` at `i`, which moves past it; a stray byte is itself.
-uint32_t next_char(std::string_view s, size_t& i) {
-  const auto at = [&](size_t k) { return static_cast<unsigned char>(s[k]); };
-  const uint32_t c = at(i++);
-  const int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC2 ? 1 : 0;
-  if (more == 0 || i + static_cast<size_t>(more) > s.size()) return c;
-  uint32_t out = c & (0x3Fu >> more);
-  for (int k = 0; k < more; k++) {
-    if ((at(i + static_cast<size_t>(k)) & 0xC0) != 0x80) return c;
-    out = out << 6 | (at(i + static_cast<size_t>(k)) & 0x3F);
-  }
-  i += static_cast<size_t>(more);
-  return out;
-}
-
-void put_char(std::string& out, uint32_t c) {
-  if (c < 0x80) {
-    out += static_cast<char>(c);
-  } else if (c < 0x800) {
-    out += static_cast<char>(0xC0 | c >> 6);
-    out += static_cast<char>(0x80 | (c & 0x3F));
-  } else if (c < 0x10000) {
-    out += static_cast<char>(0xE0 | c >> 12);
-    out += static_cast<char>(0x80 | (c >> 6 & 0x3F));
-    out += static_cast<char>(0x80 | (c & 0x3F));
-  } else {
-    out += static_cast<char>(0xF0 | c >> 18);
-    out += static_cast<char>(0x80 | (c >> 12 & 0x3F));
-    out += static_cast<char>(0x80 | (c >> 6 & 0x3F));
-    out += static_cast<char>(0x80 | (c & 0x3F));
-  }
-}
-
 std::string two(int n) { return (n < 10 ? "0" : "") + std::to_string(n); }
 
 // "2004-03-19 19 march 2004": both ways a date is asked for.
@@ -94,37 +54,58 @@ void put_scores(const RecordingFacts& f, Recording& out) {
 
 }  // namespace
 
-std::string plain_letters(std::string_view utf8) {
-  std::string out;
-  out.reserve(utf8.size());
-  for (size_t i = 0; i < utf8.size();) {
-    uint32_t c = next_char(utf8, i);
-    if (c < 0x80) {
-      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-      out += c < 0x20 || c == 0x7F ? ' ' : static_cast<char>(c);
-      continue;
-    }
-    if (c == 0xDF) {
-      out += "ss";
-      continue;
-    }
-    if (c == 0xC6 || c == 0xE6) {
-      out += "ae";
-      continue;
-    }
-    if (c == 0x152 || c == 0x153) {
-      out += "oe";
-      continue;
-    }
-    if (c >= 0x300 && c < 0x370) continue;  // an accent sent after its letter
-    if (c >= 0xC0 && c < 0x180 && kLatin[c - 0xC0] != '.') {
-      out += kLatin[c - 0xC0];
-      continue;
-    }
-    if ((c >= 0x391 && c <= 0x3A9) || (c >= 0x410 && c <= 0x42F)) c += 0x20;
-    if (c >= 0x400 && c <= 0x40F) c += 0x50;
-    put_char(out, c);
+std::vector<std::string_view> plain_names(const Recording& r, RecordingField field) {
+  std::vector<std::string_view> out;
+  std::string_view all(r.text);
+  const uint32_t from = field == 0 ? 0 : r.ends[static_cast<size_t>(field) - 1];
+  all = all.substr(from, r.ends[field] - from);
+  for (size_t end = all.find('\n'); end != std::string_view::npos; end = all.find('\n')) {
+    out.push_back(all.substr(0, end));
+    all.remove_prefix(end + 1);
   }
+  return out;
+}
+
+std::vector<MatchSide> match_sides(const Recording& r) {
+  std::vector<MatchSide> out;
+  const RecordingFacts& f = r.facts;
+  std::vector<int> playing;
+  for (size_t i = 0; i < f.players.size(); i++)
+    if (!f.players[i].spectator) playing.push_back(static_cast<int>(i));
+  if (playing.size() == 2 && !f.teamplay) {
+    const std::vector<std::string_view> names = plain_names(r, kFieldPlayers);
+    for (const int i : playing) {
+      const RecordedPlayer& p = f.players[static_cast<size_t>(i)];
+      out.push_back({p.name, std::string(names[static_cast<size_t>(i)]), p.score, {i}});
+    }
+    return out;
+  }
+  const std::vector<std::string_view> names = plain_names(r, kFieldTeams);
+  std::vector<MatchSide> all(names.size());
+  for (size_t t = 0; t < names.size(); t++) all[t].plain = names[t];
+  for (size_t t = 0; t < f.teams.size(); t++) {
+    if (r.team_of[t] < 0) continue;
+    MatchSide& side = all[static_cast<size_t>(r.team_of[t])];
+    side.name = f.teams[t].name;
+    side.score = f.teams[t].score;
+  }
+  for (const int i : playing) {
+    const int16_t t = r.team_of[f.teams.size() + static_cast<size_t>(i)];
+    if (t < 0) continue;
+    MatchSide& side = all[static_cast<size_t>(t)];
+    if (side.name.empty()) side.name = f.players[static_cast<size_t>(i)].team;
+    side.players.push_back(i);
+  }
+  for (MatchSide& side : all) {
+    if (side.name.empty()) continue;  // a watcher's
+    for (const int i : side.players) {
+      const int32_t s = f.players[static_cast<size_t>(i)].score;
+      if (!f.teams.empty() || s == kNoFigure) continue;
+      side.score = side.score == kNoFigure ? s : side.score + s;
+    }
+    out.push_back(std::move(side));
+  }
+  if (out.size() < 2) out.clear();
   return out;
 }
 
@@ -147,13 +128,17 @@ RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_
   std::vector<std::string> teams;
   const auto team = [&](const std::string& name) {
     std::string plain_name = named(name);
-    if (plain_name.empty() || std::find(teams.begin(), teams.end(), plain_name) != teams.end())
-      return;
-    text += plain_name + '\n';
-    teams.push_back(std::move(plain_name));
+    const auto at = std::find(teams.begin(), teams.end(), plain_name);
+    const auto place = static_cast<int16_t>(at - teams.begin());
+    if (plain_name.empty()) return int16_t{-1};
+    if (at == teams.end()) {
+      text += plain_name + '\n';
+      teams.push_back(std::move(plain_name));
+    }
+    return place;
   };
-  for (const RecordedTeam& t : facts.teams) team(t.name);
-  for (const RecordedPlayer& p : facts.players) team(p.team);
+  for (const RecordedTeam& t : facts.teams) out->team_of.push_back(team(t.name));
+  for (const RecordedPlayer& p : facts.players) out->team_of.push_back(team(p.team));
   end(kFieldTeams);
   text += named(facts.server);
   end(kFieldServer);
@@ -166,6 +151,7 @@ RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_
   const int64_t local = facts.when_s() + utc_offset_s;
   out->day = (local >= 0 ? local : local - 86399) / 86400;
   out->facts = std::move(facts);
+  out->key = match_key(*out);
   return out;
 }
 
@@ -207,6 +193,7 @@ std::shared_ptr<const RecordingRows> make_rows(std::vector<RecordingRef> list, u
   order(kByLength, by([](const RecordingFacts& f) { return f.duration_ms; }));
   order(kByMap, [&](uint32_t a, uint32_t b) { return field(a, kFieldMap) < field(b, kFieldMap); });
   out->orders[kByName - 1] = std::move(by_name);
+  out->groups = group_recordings(list);
   out->list = std::move(list);
   return out;
 }

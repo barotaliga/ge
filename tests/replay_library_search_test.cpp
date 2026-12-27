@@ -132,6 +132,47 @@ TEST(dates) {
   CHECK(found("date:2004-13") == "");
 }
 
+TEST(a_date_in_the_ways_people_write_it) {
+  for (const char* one :
+       {"2004/03", "2004.03", "03/2004", "3.2004", "3-2004", "2004/03/19", "19 march 2004",
+        "march 19 2004", "19 mar", "mar 19", "19.3.2004", "19/3/2004", "3/19/2004", "19-03-2004",
+        "2003-2004", "2002..2004", "2004-01..2004-04", "mar 2004", "19-mar-2004"}) {
+    CHECK_MSG(found(one) == "0", one);
+    CHECK_MSG(found(std::string("date:") + one) == "0", one);
+    CHECK_MSG(found(std::string("-") + one) == "132", one);
+    CHECK_MSG(found(std::string(one) + " keep") == "0", one);
+  }
+  CHECK(found("2004-2005") == "01");
+  CHECK(found("1/7/2005") == "1");  // the day first
+  CHECK(found("7/1/2005").empty());
+  CHECK(found("30 february 2004").empty());
+  CHECK(found("\"march 19\"").empty());  // quoted: that text and no date
+}
+
+TEST(a_date_is_one_more_way_to_match) {
+  std::vector<RecordingRef> refs;
+  const auto add = [&](const char* name, const char* map, const char* team) {
+    RecordingFacts f = match(name, map, day(2010, 1, 1));
+    if (*team != '\0') f.teams = {{team, 12}, {"blue", 10}};
+    refs.push_back(make_recording(std::move(f), {}, 0));
+  };
+  add("a.rec", "2022", "");
+  add("b.rec", "keep", "Team 2022");
+  add("c-2022.05.rec", "keep", "");
+  add("d-14-may.rec", "keep", "");
+  const auto rows = make_rows(std::move(refs), 1);
+  const auto names = [&](std::string_view words) {
+    std::string out;
+    for (const RecordingHit& h : search_recordings(*rows, words, kByName, kToday))
+      out += (*rows)[h.row].name[0];
+    return out;
+  };
+  CHECK(names("2022") == "abc" && names("-2022") == "d");
+  CHECK(names("2022.05") == "c" && names("14 may") == "d");
+  CHECK(names("12-10") == "b");
+  CHECK(names("date:2022").empty());
+}
+
 TEST(scores) {
   CHECK(found("30-12") == "0");
   CHECK(found("12:30") == "0");

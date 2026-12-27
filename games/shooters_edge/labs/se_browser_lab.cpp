@@ -32,6 +32,7 @@
 // ge:test tests/net_server_list_test.cpp tests/shooters_edge_qw_browse_test.cpp
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -45,6 +46,8 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -297,6 +300,30 @@ struct Game {
   }
 };
 
+// The first game's menu pictures: the install's, or the fixture's where none is given.
+std::optional<sm::ClassicArt> classic_art(const std::string& basedir, std::string& error) {
+  shooters_edge::client::SearchPath files;
+  if (!basedir.empty() && !shooters_edge::client::open_game_dir(basedir, "id1", files, error))
+    return std::nullopt;
+  const auto fixture = sm::q1_menu_fixture_files();
+  const sm::FindFile find = [&](std::string_view p,
+                                std::vector<uint8_t>& store) -> std::span<const uint8_t> {
+    if (!basedir.empty()) return shooters_edge::client::find_file(files, p, store);
+    const auto it = fixture.find(p);
+    return it == fixture.end() ? std::span<const uint8_t>{} : std::span<const uint8_t>(it->second);
+  };
+  sm::ClassicArt art;
+  if (!sm::load_q1_menu_art(find, &art, &error)) return std::nullopt;
+  return art;
+}
+
+// One screen size, in the engine's own look or in the first game's letters.
+struct Walk {
+  Viewport v;
+  bool classic = false;
+  std::string name() const { return v.name() + (classic ? "-classic" : ""); }
+};
+
 void run(gl::Lab& lab) {
   const std::vector<Viewport> viewports = parse_viewports(lab.arg("viewports"));
   if (viewports.empty()) {
@@ -314,7 +341,12 @@ void run(gl::Lab& lab) {
   const double warm = lab.arg_num("warm");
   int problems = 0;
   bool table_done = false;
-  for (const Viewport& v : viewports) {
+  std::vector<Walk> walks;
+  walks.reserve(viewports.size() * 2);
+  for (const Viewport& v : viewports) walks.push_back({v});
+  for (const Viewport& v : viewports) walks.push_back({v, true});
+  for (const Walk& walk : walks) {
+    const Viewport& v = walk.v;
     Evening ev;
     if (!ev.open(lab.arg("basedir"))) {
       lab.fail("a server did not open: " + ev.error,
@@ -324,6 +356,18 @@ void run(gl::Lab& lab) {
     }
     while (static_cast<double>(ev.now_us) * 1e-6 < warm) ev.frame();
     Game g;
+    if (walk.classic) {
+      std::string error;
+      std::optional<sm::ClassicArt> art = classic_art(lab.arg("basedir"), error);
+      if (!art) {
+        lab.fail("the menu's classic pictures did not load: " + error,
+                 "see q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp, or "
+                 "give --basedir a folder holding id1/pak0.pak. Skill: ui.");
+        return;
+      }
+      g.host.table = &g.menu.set_table(sm::q1_menu());
+      g.menu.set_art(std::move(*art));
+    }
     g.menu.servers().game.query = se::qw_query();
     g.menu.servers().game.list_net = &ev.browser;
     g.menu.servers().game.routes = se::qw_route_query();
@@ -357,7 +401,7 @@ void run(gl::Lab& lab) {
       g.menu.draw(dl, v.w, v.h, 0);
       for (const std::string& p : g.menu.problems()) {
         problems++;
-        std::string what = v.name();
+        std::string what = walk.name();
         what += ", ";
         what += id;
         what += ": ";
@@ -368,11 +412,12 @@ void run(gl::Lab& lab) {
       }
       ui::Image img = under(backdrop, v.w, v.h);
       ui::render(dl, img);
-      lab.shot({id + "-" + v.name(),
+      lab.shot({id + "-" + walk.name(),
                 title + " AT " + v.name(),
                 caption,
                 look_for,
                 {{"viewport", v.name()},
+                 {"look", walk.classic ? "classic" : "modern"},
                  {"answered", std::to_string(gn::server_list_answered(page.list()))},
                  {"asked", std::to_string(page.list().entries.size())},
                  {"sort", page.sort_words()}}},
@@ -398,11 +443,11 @@ void run(gl::Lab& lab) {
     step(right);
     {
       ui::MenuInput turn;
-      turn.letter = 'd';
+      turn.letter = 'o';
       step(turn);
     }
     snap("players", "SORTED BY PLAYERS",
-         "RIGHT puts players first in the sort (sb_sortservers 632), D turns it round (-632): "
+         "RIGHT puts players first in the sort (sb_sortservers 632), O turns it round (-632): "
          "the busiest first; the column's head lit.",
          "the 4on4 with six on top, the empty server last");
     // DOWN to the locked one.
@@ -423,7 +468,7 @@ void run(gl::Lab& lab) {
       step(in);
     };
     const auto hidden_metric = [&](const std::string& key) {
-      lab.metric(v.name() + ".hidden." + key, page.hidden(), "servers");
+      lab.metric(walk.name() + ".hidden." + key, page.hidden(), "servers");
     };
     press('f');
     press('e');
@@ -519,8 +564,8 @@ void run(gl::Lab& lab) {
     {
       const ge::forward::Route r = page.route_to(page.rows()[static_cast<size_t>(page.selected())])
                                        .value_or(ge::forward::Route{});
-      lab.metric(v.name() + ".route.ping", r.ping_ms, "ms");
-      lab.metric(v.name() + ".route.direct", r.direct_ms, "ms");
+      lab.metric(walk.name() + ".route.ping", r.ping_ms, "ms");
+      lab.metric(walk.name() + ".route.direct", r.direct_ms, "ms");
     }
     snap("routes", "A ROUTE THROUGH A FORWARDER",
          "sb_findroutes 1: the forwarder the master listed is asked whom it reaches. The duel and "
@@ -539,7 +584,7 @@ void run(gl::Lab& lab) {
     if (!joined)
       lab.fail("ENTER on " + want + " ran connect '" + g.connected + "'",
                "check ServersPage::input and GameMenu::update_servers; skill: ui.");
-    lab.metric(v.name() + ".join", joined ? 1 : 0, "bool");
+    lab.metric(walk.name() + ".join", joined ? 1 : 0, "bool");
     // Nothing to look at: the LAN off and no master.
     g.con.execute("sb_lan 0");
     g.con.execute("sb_masters \"\"");

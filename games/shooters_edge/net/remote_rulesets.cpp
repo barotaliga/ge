@@ -43,6 +43,10 @@ std::span<const gc::Ruleset> rulesets_book(const Remote& r) {
 
 bool remote_watching(const Remote& r) { return watching(r); }
 
+bool remote_only_watching(const Remote& r) {
+  return r.active ? r.watch != nullptr : r.recording_shown;
+}
+
 bool remote_playing(const Remote& r) {
   if (!r.active || watching(r)) return false;
   for (const auto& [key, value] : r.demo.state.serverinfo)
@@ -77,7 +81,8 @@ void add_remote_rulesets(gc::Console& con, Remote& r) {
 
 void remote_rulesets_frame(Remote& r, gc::Console& con) {
   if (!r.rulesets) return;
-  const auto want = rulesets_book(r);
+  auto want = rulesets_book(r);
+  if (remote_only_watching(r)) want = ge::classic::watching_rulesets(want);
   if (r.rulesets->book().data() != want.data()) r.rulesets->set_book(want);
   r.rulesets->set_connected(r.active);
   r.rulesets->update();

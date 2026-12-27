@@ -63,8 +63,8 @@ env:
 #     Shooter's Edge with each game alone, `se-alone`), so a group lands in about ten minutes;
 #   - a PUSH TO MAIN runs the platforms precheck cannot: macOS (Apple Clang, arm64) and Windows
 #     (MSVC), each building everything and running the whole suite, plus the Linux GCC release
-#     row; the package when the push reaches
-#     what `ge new` grows or the build;
+#     row; the package when the commits since the last tested one reach what `ge new` grows or the
+#     build, or when it was red there;
 #   - THE DAILY RUN (a schedule) runs everything: every Linux row, the lint over the whole tree,
 #     the whole packaging.
 # Main's push runs are never cancelled: they run one after another, and a push that lands while
@@ -143,7 +143,6 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
-          PUSH_BASE: ${{ github.event.before }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           SKIP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
           GH_TOKEN: ${{ github.token }}
@@ -203,10 +202,29 @@ jobs:
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
+          # A PUSH TO MAIN is held against the newest commit under it whose run ended with an answer
+          # (green or red), not against the commit before it: a push that waited behind a running one
+          # is replaced by the next and never tested, and what it reached is still owed. A run with a
+          # cancelled job in it is passed over too, so at worst a check runs twice. No such run, or no
+          # reply: no base, and everything runs.
+          TESTED=""
+          TESTED_RUN=""
+          if [ "$EVENT" = push ]; then
+            RUNS=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100" \
+              --jq '.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | "\(.id) \(.head_sha)"') || RUNS=""
+            while read -r id sha; do
+              if [ -n "$id" ] && [ "$id" != "$GITHUB_RUN_ID" ] && git merge-base --is-ancestor "$sha" HEAD 2> /dev/null; then
+                TESTED_RUN="$id"
+                TESTED="$sha"
+                break
+              fi
+            done <<< "$RUNS"
+            echo "the last tested commit under this push: ${TESTED:-none} (run ${TESTED_RUN:-none})"
+          fi
           case "$EVENT" in
             pull_request) BASE="$PR_BASE" ;;
             merge_group) BASE="$QUEUE_BASE" ;;
-            *) BASE="$PUSH_BASE" ;;
+            *) BASE="$TESTED" ;;
           esac
           # Prose only: nothing a build, a test or a package reads. consumer-skills/, scaffold/
           # and templates/ are compiled into ge, so their Markdown is code.
@@ -217,12 +235,20 @@ jobs:
             CODE=$(echo "$CHANGED" | grep -Evq "$PROSE" && echo true || echo false)
             SCAFFOLD=$(echo "$CHANGED" | grep -Eq "$SCAFFOLD" && echo true || echo false)
           else
-            CODE=true  # no base to diff against (a new branch, a forced push): run everything
+            CODE=true  # no base to diff against: run everything
             SCAFFOLD=true
           fi
-          # A push to main always runs: a push that waited behind a running one is replaced by the
-          # next, so the commit before this one may never have been tested, and only a run of the
-          # whole tree answers for it.
+          # Packaging that was red in that run is owed until it is green, wherever its cure lands.
+          if [ -n "$TESTED_RUN" ] && [ "$SCAFFOLD" = false ]; then
+            RED=$(gh api "repos/$GH_REPO/actions/runs/$TESTED_RUN/jobs?per_page=100" \
+              --jq '[.jobs[] | select((.name | startswith("packaging")) and .conclusion != "success" and .conclusion != "skipped")] | length') || RED=unknown
+            if [ "$RED" != 0 ]; then
+              echo "packaging was not green in run $TESTED_RUN: it runs again"
+              SCAFFOLD=true
+            fi
+          fi
+          # A push to main always runs, prose or not: only a run of the whole tree answers for the
+          # commits before it that were never tested.
           if [ "$EVENT" = push ]; then CODE=true; fi
           # A label other than full-ci changes only the gates' answer: run them alone.
           if [ "$ACTION" = labeled ] && [ "$LABEL" != full-ci ]; then CODE=false; fi
@@ -776,7 +802,8 @@ jobs:
       - run: make shaders-check PRESET=release
 
   # The installed package consumed on Windows and macOS (Linux too under `full-ci`), and ge
-  # growing a new repo when the change reaches it: on main when a push reaches them, daily.
+  # growing a new repo when the change reaches it: on main when the commits since the last tested
+  # one reach them or it was red there, daily.
   packaging:
     needs: scope
     if: needs.scope.outputs.code == 'true' && needs.scope.outputs.package == 'true'
