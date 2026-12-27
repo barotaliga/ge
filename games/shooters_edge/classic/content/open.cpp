@@ -170,6 +170,20 @@ std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
 
 }  // namespace
 
+void dress_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p) {
+  if (files.pure || !files.own_shelf) return;
+  std::vector<std::string> places = places_over(files, p.base, map);
+  const std::string theirs = theirs_of(files, p.base);
+  if (std::optional<OwnPicture> mine = own_picture(files, places, "the game's own", theirs)) {
+    p.own = true;
+    p.rgba_width = uint32_t(mine->image.width);
+    p.rgba_height = uint32_t(mine->image.height);
+    p.rgba = std::move(mine->image.rgba);
+    places.insert(places.begin(), std::move(mine->stem));
+  }
+  p.maps = own_maps(files, places, theirs);
+}
+
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
                                           std::string* found, std::string* why, bool* own,
                                           std::string_view map) {

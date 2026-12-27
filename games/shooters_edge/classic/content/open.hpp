@@ -135,6 +135,10 @@ bool open_entity_file(const SearchPath& files, std::span<const std::string> cand
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
                                           std::string* found = nullptr, std::string* why = nullptr,
                                           bool* own = nullptr, std::string_view map = {});
+// What a player gives for the game's full-colour picture `p.base` (a thing's skin: no map holds
+// it), into `p`: his own picture of it with `own`, and the maps beside his or beside the game's own
+// name (own_maps.hpp). Nothing on a server that checks packs.
+void dress_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p);
 // The first picture of `stems` the files or the player's texture packs hold (own_pictures.hpp),
 // read; one that will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,

@@ -45,6 +45,7 @@ q3/baseq3/
     my-textures.pk3
   models/players/sarge/
     blue.png                     a player's skin
+    blue_norm.png                its bumps, beside it
 ```
 
 - A picture is `.png`, `.tga` or `.jpg`. It may be up to 8 times as wide and tall as the game's own;
@@ -85,12 +86,14 @@ The bumps, the shine and the glow go with `r_textures_upscale`, so with **QUALIT
 pictures are still drawn, but flat, as the game first drew its own. `r_relief 0` turns off all bumps alone.
 
 Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (`_reflect`) and
-coloured shine. A coloured `_gloss` is read by its brightness. Quake III's player and item models
-take your pictures, but no bumps for them yet.
+coloured shine. A coloured `_gloss` is read by its brightness. In Quake III a few models begin with
+a moving reflection or have holes in them (the armours, the ammunition boxes, a chain): they take your
+pictures but keep the game's own shine, with no bumps and no glow of yours.
 
 ## For agents
 
 `games/shooters_edge/classic/content/own_pictures.hpp` finds the files, `own_maps.hpp` beside it reads
-the maps, `kits/brush/surface_maps.hpp` lays them into a map's atlas, and
+the maps, `kits/brush/surface_maps.hpp` lays them into a map's atlas, `client/own_thing_maps.hpp` puts
+them on the models of a game drawn by materials, and
 `classicenhance/own_maps.hpp` makes the missing ones (`client/own_maps_job.hpp` runs it beside the
 game). The rows are in [`docs/goals/M152.md`](goals/M152.md).
