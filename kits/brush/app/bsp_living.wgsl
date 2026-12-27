@@ -164,7 +164,7 @@ fn fs_living(io: LivingIo) -> FsOut {
   var sum = RelightSum(vec3f(kLostLight), vec3f());
 #if walls
   if (io.box.w >= 0) {
-    sum = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
+    sum = RelightSum(vec3f(0.2 + 0.001 * turn) + 0.001 * n, vec3f());
   }
 #else
   let rests = select(0.0, io.mover.y, io.box.w >= 0);
