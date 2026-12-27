@@ -192,6 +192,7 @@ struct ServerSlot {
   // On a pure server: whether it has answered this game state with its packs' proof, and
   // whether the proof held. A pack going down to it.
   bool pure_claimed = false, pure_proved = false;
+  int32_t unproved_ms = -1;  // since when it moves on this game state without the proof; -1: not
   Sending sending;
   // Let go before it was ever in the level: what is still sent to it is marked as in the game all
   // the same (`server_drop`).

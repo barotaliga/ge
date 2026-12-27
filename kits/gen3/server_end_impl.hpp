@@ -16,6 +16,7 @@
 #include "gen3/client_message.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/server_end.hpp"
+#include "gen3/server_rcon_impl.hpp"
 #include "gen3/text.hpp"
 
 namespace ge::gen3 {
@@ -32,6 +33,8 @@ inline constexpr size_t kStringPiece = kMaxString - 24;  // a long config string
 inline constexpr int32_t kPieceGapMs = 50;
 // A client still naming the old level this long after its game state went out is sent it again.
 inline constexpr int32_t kGameStateAgainMs = 2000;
+// How long a client on a checking server may move without having sent its packs' proof.
+inline constexpr int32_t kProofMs = 10000;
 
 template <class G>
 bool unpaced(const ServerEnd<G>& end, const ServerSlot<G>& slot) {
@@ -72,6 +75,13 @@ template <class G>
 void note(ServerEnd<G>& end, const ServerSlot<G>& slot, const std::string& what) {
   if (end.channel_notes.size() < 512)
     end.channel_notes.push_back(ge::net::to_string(slot.address) + " " + what);
+}
+
+// A client's message that did not read: counted, and noted while its losses are watched.
+template <class G>
+void unread(ServerEnd<G>& end, const ServerSlot<G>& slot) {
+  end.damaged++;
+  if (end.config.show_drop) note(end, slot, "sent a message that could not be read");
 }
 
 // A line for the server's own console; an owner that never reads them keeps the newest few.
@@ -193,6 +203,7 @@ void send_game_state(ServerEnd<G>& end, int index, int32_t now_ms) {
   ServerSlot<G>& slot = end.slots[size_t(index)];
   slot.state = SlotState::primed;
   slot.pure_claimed = slot.pure_proved = false;
+  slot.unproved_ms = -1;
   slot.game_state_message = next_sequence(slot);
   slot.game_state_ms = now_ms;
   slot.game_state_level = end.server_id;
@@ -547,6 +558,10 @@ bool take_command(ServerEnd<G>& end, int index, BitReader& r, int32_t now_ms) {
     take_claim(end, index, words);
   } else if (word == "vdr") {
     slot.pure_claimed = slot.pure_proved = false;
+  } else if (word == "download" && slot.state < SlotState::primed) {
+    // It was told no level yet, so it cannot know a pack to ask for.
+    server_drop(end, index, "Your game asked for a file before it was told which map is played");
+    return false;
   } else if (word == "download") {
     start_sending(end, slot, words.size() > 1 ? words[1] : std::string());
   } else if (word == "nextdl") {
@@ -578,7 +593,7 @@ void take_moves(ServerEnd<G>& end, int index, BitReader& r, bool delta, int32_t 
   const int count =
       read_client_moves(r, key, std::span<typename G::Command>(moves), G::read_command_keyed);
   if (count == 0) {
-    end.damaged++;
+    unread(end, slot);
     return;
   }
   // A snapshot's time to its client is the time to the FIRST packet that acknowledges it: the
@@ -588,9 +603,17 @@ void take_moves(ServerEnd<G>& end, int index, BitReader& r, bool delta, int32_t 
       told.acknowledged_ms < 0)
     told.acknowledged_ms = now_ms;
   // A pure server lets nobody in before the proof: a game state's answer may be lost with the
-  // proof in it, and an active client that never claimed is told the level again.
+  // proof in it, and an active client that never claimed is told the level again. Its commands come
+  // in order before its moves, so one that keeps moving without the proof will not send it.
   if (end.packs.pure && !slot.pure_claimed) {
-    if (slot.state == SlotState::active) send_game_state(end, index, now_ms);
+    if (slot.state == SlotState::active)
+      send_game_state(end, index, now_ms);
+    else if (slot.unproved_ms < 0)
+      slot.unproved_ms = now_ms;
+    else if (now_ms - slot.unproved_ms >= kProofMs)
+      server_drop(end, index,
+                  "This server checks game files, and your game never told it which it plays with. "
+                  "Join again; if it happens again, start the game anew first.");
     return;
   }
   // The first move after a game state puts the client in the game. One later than the newest was
@@ -628,7 +651,10 @@ void take_message(ServerEnd<G>& end, int index, std::span<const uint8_t> message
   ClientHead head;
   read_client_head(r, head);
   slot.message_acknowledged = head.message_acknowledged;
-  if (head.message_acknowledged < 0) return;
+  if (head.message_acknowledged < 0) {
+    unread(end, slot);
+    return;
+  }
   slot.command_acknowledged = head.command_acknowledged;
   // Numbers no client of ours could mean: left unanswered, and nothing is owed again for them.
   if (slot.command_acknowledged <
@@ -657,7 +683,7 @@ void take_message(ServerEnd<G>& end, int index, std::span<const uint8_t> message
   if (op == kClcMove || op == kClcMoveNoDelta)
     take_moves(end, index, r, op == kClcMove, now_ms);
   else if (op != kClcEnd)
-    end.damaged++;
+    unread(end, slot);
 }
 
 }  // namespace server_end_detail
@@ -731,72 +757,6 @@ BrowseFacts server_browse_facts(const ServerEnd<G>& end) {
       facts.players.push_back({slot.score, slot.ping, slot.name});
   }
   return facts;
-}
-
-namespace server_end_detail {
-
-// What follows the password in an `rcon` packet's line, as written: the line the console runs.
-inline std::string_view rcon_line(std::string_view text) {
-  const auto blanks = [&text] {
-    while (!text.empty() && static_cast<unsigned char>(text.front()) <= ' ') text.remove_prefix(1);
-  };
-  const auto word = [&text] {
-    if (!text.empty() && text.front() == '"') {
-      const size_t close = text.find('"', 1);
-      text.remove_prefix(close == std::string_view::npos ? text.size() : close + 1);
-      return;
-    }
-    while (!text.empty() && static_cast<unsigned char>(text.front()) > ' ') text.remove_prefix(1);
-  };
-  blanks(), word();  // the packet's own word
-  blanks(), word();  // the password
-  blanks();
-  return text;
-}
-
-template <class G>
-void take_rcon(ServerEnd<G>& end, const ge::net::Address& from, const OobPacket& packet,
-               int32_t now_ms) {
-  if (end.rcon_read && now_ms - end.rcon_ms < end.config.rcon_gap_ms) return;  // guesses, slowed
-  end.rcon_read = true;
-  end.rcon_ms = now_ms;
-  const std::string line(rcon_line(packet.line));
-  const std::string& password = end.config.rcon_password;
-  if (password.empty() || packet.word(1) != password) {
-    end.rcon_refused++;
-    end.rcon_notes.push_back("Bad rcon from " + ge::net::to_string(from) + ": " + line);
-    put_text(end, from,
-             password.empty() ? "print\nNo rconpassword set on the server.\n"
-                              : "print\nBad rconpassword.\n");
-    return;
-  }
-  end.rcon_runs++;
-  end.rcon_notes.push_back("Rcon from " + ge::net::to_string(from) + ": " + line);
-  end.rcon_asked.push_back({from, line});
-}
-
-}  // namespace server_end_detail
-
-template <class G>
-void server_rcon_answer(ServerEnd<G>& end, const ge::net::Address& to, std::string_view text) {
-  std::string packet;
-  const auto flush = [&] {
-    server_end_detail::put_text(end, to, "print\n" + packet);
-    packet.clear();
-  };
-  bool sent = false;
-  while (!text.empty()) {
-    const size_t stop = text.find('\n');
-    std::string_view row = text.substr(0, stop == std::string_view::npos ? text.size() : stop + 1);
-    text.remove_prefix(row.size());
-    if (!packet.empty() && packet.size() + row.size() > kRconPacket) flush(), sent = true;
-    for (; row.size() > kRconPacket; row.remove_prefix(kRconPacket)) {  // one line too long
-      packet = row.substr(0, kRconPacket);
-      flush(), sent = true;
-    }
-    packet += row;
-  }
-  if (!packet.empty() || !sent) flush();
 }
 
 template <class G>
