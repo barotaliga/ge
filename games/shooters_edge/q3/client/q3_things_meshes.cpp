@@ -223,7 +223,7 @@ void Q3Things::add_fallen(const ThingsFrame& f) {
   for (const Q3Fallen::Laid& l : fallen_.laid())  // the wounds he had are his body's
     for (Wound& w : wounds_)
       if (w.entity == l.entity) w.entity = body_id(l.serial);
-  for (const Q3Fallen::Drawn& d : fallen_.drawn()) {
+  for (const FallenMeshes::Drawn& d : fallen_.drawn()) {
     casters_.push_back({d.first, d.count, d.entity});
     cast_.push_back({d.entity, body_id(d.serial), true});
   }

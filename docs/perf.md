@@ -1173,7 +1173,7 @@ The whole frame on the M3 Max at 2560x1440, ms, two runs of each:
 The median frame with bodies is 0.03 ms over the one without in both. What is left is the bodies'
 physics (`fallen.step`): a recording's frame holds six steps and more, a frame of play about one.
 
-Where: `games/shooters_edge/client/figures_living.cpp`, `fallen_shape.cpp`, `q3/client/q3_fallen_draw.cpp`.
+Where: `games/shooters_edge/client/figures_living.cpp`, `fallen_shape.cpp`, `fallen_meshes.cpp`.
 
 ## The upscalers from half size
 
