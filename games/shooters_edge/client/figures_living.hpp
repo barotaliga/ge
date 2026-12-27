@@ -53,6 +53,7 @@ struct FiguresLiving {
   };
   std::unordered_map<int, Kept> kept;  // by entity
   std::vector<ge::render::RelightFigure> figures;
+  std::vector<float> feet;  // each one's lowest point, m (ground_shades.hpp)
   GuestSeats guests;
   uint32_t frame = 0;
   // This frame's, by begin_living_figures; null: the figures keep the old light.

@@ -16,7 +16,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <functional>
 #include <numbers>
 #include <sstream>
 #include <string>
@@ -30,6 +29,7 @@
 #include "brush/app/bsp_sky_wall.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/material_over.hpp"
 #include "brush/app/sky_behind.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/app/world_rays.hpp"
@@ -458,6 +458,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     dress_switches(f.on, o);
   }
   // The contact shade (r_ao): its passes made the first frame it is on, off with no map.
+  f.ground_shades.shades.clear();  // the living light's, in its place
   const bool ao = o.ao > 0 && f.has_map;
   if (ao) gr::set_ao(d, f.ao, {.strength = o.ao, .radius_m = o.ao_radius_m});
   f.ao.traced = o.raytrace > 0 && f.ao.p_traced != 0;
@@ -1004,8 +1005,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                    &f.burning, fx.bloodied, modern && !o.living ? &way : nullptr);
     if (o.living) {
       stand_things_living(f);
-      prepare_models_living(d, f.models, f.bsp,
-                            f.tele.panel < 0 && !mirrored && !in_water ? &f.staged : nullptr);
+      light_models_living(d, f.models, f.bsp,
+                          f.tele.panel < 0 && !mirrored && !in_water ? &f.staged : nullptr);
+      prepare_ground_living(d, f, o);
+      prepare_models_living(d, f.models, f.bsp);
       prepare_things_living(d, f);
     }
   }
@@ -1164,15 +1167,26 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.has_map)
       ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false, !sky_late);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
+    // A 46 map's own sky is its material's, played over the frame: no sky of the engine's under
+    // it, nor its land, cloud or veil.
+    const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
+    // A game's own figures (its materials') are in before the contact shade too: the sky's faces
+    // hide them as they do the models, but a map's own sky is one of their stages and needs its
+    // faces open.
+    const bool solids_first = ao && f.materials && materials_over_drawn(*f.materials);
+    const auto draw_solids = [&] {
+      encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame,
+                            ba::OverTurn::solids);
+    };
+    if (solids_first && !map_sky) draw_solids();
     if (sky_late) ba::open_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
+    if (solids_first && map_sky) draw_solids();
     // The contact shade over the map and its models as drawn, before the sky and what is
-    // see-through; where a game's own figures come later (its materials'), once those are in too.
-    const auto shade_contacts = [&] {
+    // see-through.
+    if (ao) {
       gr::encode_ao(f.ao, f.pipelines, f.rec, e);
       gr::encode_ao_apply(f.ao, f.pipelines, f.rec, e, f.targets.hdr_view);
-    };
-    const bool ao_later = ao && f.materials && materials_over_drawn(*f.materials);
-    if (ao && !ao_later) shade_contacts();
+    }
     // The marks (blood, scorches, a beam's burnt line) are part of the walls and floors: drawn on
     // them here, under the liquids, the particles and the smoke, which lie over them.
     // The rounds' holes, broken into the walls and floors in the same place: the same pass, since
@@ -1181,6 +1195,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // that all of that shares below, for the same reason.
     const bool struck = !f.strikes_later && f.strikes.live > 0;
     const auto draw_marks = [&](gr::OverPass& in) {
+      // First the light each figure keeps off the floor he stands on; a game's own come later,
+      // over it.
+      ba::draw_ground_shades(f.ground_shades, f.pipelines, in, f.frame);
       if (!fx.burns.empty())
         gr::draw_beams(f.beams, f.pipelines, in, f.frame, gr::BeamParts::burns);
       if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, in, f.frame);
@@ -1193,9 +1210,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       if (!marks_later) draw_marks(marks);
       marks.end();
     }
-    // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
-    // under it, nor its land, cloud or veil.
-    const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
     // Nor in a room that shows none of its sky faces: these passes would each cross the whole
     // picture to fill nothing.
     const bool sky_shown = !f.has_map || f.bsp.sky_shown;
@@ -1236,18 +1250,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // And closed again: the faces hide what is drawn from here on too. Not under a map's own sky,
     // which its stages play below where the frame has no surface.
     if (f.has_map && !map_sky) ba::close_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
-    if (f.materials) {
-      std::function<void()> solids_drawn;
-      if (ao_later)
-        solids_drawn = [&] {
-          // A sky face is no wall that shades the floor beside it: open while the shade is worked.
-          if (sky_late && !map_sky) ba::open_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
-          shade_contacts();
-          if (sky_late && !map_sky) ba::close_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
-        };
+    if (f.materials)
       encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame,
-                            solids_drawn);
-    }
+                            solids_first ? ba::OverTurn::rest : ba::OverTurn::all);
     const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;
     bool flames_later = false;
     if (f.extras)

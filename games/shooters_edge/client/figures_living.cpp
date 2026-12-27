@@ -208,6 +208,7 @@ void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double t
   f.world = world;
   f.time_s = time_s;
   f.figures.clear();
+  f.feet.clear();
   ++f.frame;
   if (world == nullptr) {
     f.guests = {};
@@ -272,6 +273,7 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   k.figure = int32_t(first + f.figures.size());
   g.light = &k.shown;
   f.figures.push_back(g);
+  f.feet.push_back(lo[1]);
   return k.figure;
 }
 

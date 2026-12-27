@@ -39,8 +39,8 @@ const SwitchSpec kSwitches[] = {
      "The players, monsters and items cast shadows in the map's light. Off: no cast shadows.",
      &S::shadows},
     {"r_ao", "LIGHT", "CONTACT SHADE",
-     "Corners, creases and the floor under the monsters and items darken where little light "
-     "reaches. Off: the light as the map has it.",
+     "The floor darkens close under what casts shadows, and so do the corners where the "
+     "map keeps its painted light. Off: the light as it is.",
      &S::ao},
     {"r_decals", "WORLD", "DECALS",
      "Scorch marks, bullet holes and blood that age on the walls. Off: no marks.", &S::decals},

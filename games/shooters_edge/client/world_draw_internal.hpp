@@ -30,6 +30,7 @@
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/ground_shades.hpp"
 #include "brush/app/living_shades.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/app/world_rays.hpp"
@@ -278,6 +279,7 @@ struct WorldDraw {
   // this frame's, their triangles in `casters`.
   ba::LivingShades living_shades;
   std::vector<ba::ShadeBody> shade_bodies;
+  ba::GroundShades ground_shades;    // the soft shade by every figure's feet under it (r_ao)
   std::vector<Placed> stood;         // scratch: the models drawn and the player's own (r_living)
   BehindSky behind_sky;              // Quake II's things its sky stands before
   std::vector<Placed> lamp_models;   // scratch: the frame's models with the lamps hung
@@ -612,12 +614,14 @@ void prepare_world_casings(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // The game's own figures, items and shots in the living light (world_draw_shades.cpp): their
 // shadows' pipeline is still to be made; made; those within reach of `eye` read into `f.casters`
 // (while the materials' frame is begun); each stood among this frame's figures (between
-// begin_living_figures and prepare_models_living); those a lamp sees sent (after it); and drawn
-// into the lamps' tiles (after encode_models_living).
+// begin_living_figures and light_models_living); the shade on the ground under each figure of the
+// frame, ours and the game's, given its tile (`o.ground_shade`); those a tile sees sent; and drawn
+// into the tiles (after encode_models_living).
 bool living_shades_due(const WorldDraw& f);
 void add_living_shades(ge::gpu::Device& d, WorldDraw& f);
 void read_things_living(WorldDraw& f, const double eye[3]);
 void stand_things_living(WorldDraw& f);
+void prepare_ground_living(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
 void prepare_things_living(ge::gpu::Device& d, WorldDraw& f);
 void encode_things_living(WorldDraw& f, wgpu::CommandEncoder& encoder);
 // The frame's blasts under water handed to their pass (world_draw_orbs.cpp).
