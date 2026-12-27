@@ -713,16 +713,20 @@ void run(gl::Lab& lab) {
     for (const bool packed : {false, true}) {
       sm::DemosPage demos;
       if (packed) {
-        std::vector<ge::vfs::FolderEntry> rows;
-        for (int k = 1; k <= 20; ++k)
-          rows.push_back({.name = "duel" + std::to_string(k) + ".dm_68",
-                          .path = "demos/duel" + std::to_string(k) + ".dm_68"});
+        std::vector<ge::replay::RecordingFacts> rows;
+        for (int k = 1; k <= 20; ++k) {
+          ge::replay::RecordingFacts f;
+          f.path = "demos/duel" + std::to_string(k) + ".dm_68";
+          f.name = "duel" + std::to_string(k) + ".dm_68";
+          f.map = "arena" + std::to_string(k % 4), f.mode = "1on1";
+          f.start_s = 1704110400 + 86400 * k, f.duration_ms = 600000;
+          f.players = {{.name = "ada", .team = {}, .score = 10 + k, .ping = 20, .minutes = 10},
+                       {.name = "eli", .team = {}, .score = k, .ping = 40, .minutes = 10}};
+          f.read = ge::replay::ReadState::ok;
+          rows.push_back(std::move(f));
+        }
         demos.set_packed(std::move(rows));
-        demos.set_player_places({{"NOWHERE", "/nonexistent-se-q3-menu-lab"}});
         demos.open();
-        ui::MenuInput right;
-        right.right = true;
-        demos.input(right);
         ui::MenuInput down;
         down.down = true;
         for (int k = 0; k < 16; ++k) demos.input(down);
@@ -742,11 +746,12 @@ void run(gl::Lab& lab) {
                   "NO DEMOS FOUND. top left, the arrows at the foot, no PLAY", inputs},
                  framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
       else
-        lab.shot({"recordings-packs", "DEMOS IN THREE COLUMNS",
-                  "The game's own recordings in three columns of fourteen, the seventeenth "
-                  "picked; its place's name over the list, its path under it, PLAY in the corner.",
-                  "DUEL17 on the bar in the second column, PLAY bottom right", inputs},
-                 framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
+        lab.shot(
+            {"recordings-packs", "DEMOS IN THE GAME'S LETTERS",
+             "Recordings by day, map, mode and how they ended, the seventeenth picked: its "
+             "scores under the list, the search and SELECT FOLDER over it, PLAY in the corner.",
+             "a row on the bar, two scores under the list, PLAY bottom right", inputs},
+            framed, have_pack ? gl::Det::measured : gl::Det::deterministic);
       lab.metric(packed ? "recordings-packs.problems" : "recordings.problems",
                  static_cast<double>(demos.problems().size()), "count");
     }

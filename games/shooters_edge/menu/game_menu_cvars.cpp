@@ -232,7 +232,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command(
       "menu_press",
       "menu_press <key> [<key> ...]: keys pressed on the menu, one a frame (up down left right "
-      "enter escape del refresh backspace, a letter or 1 to 9)",
+      "enter escape del refresh backspace, space, a letter or 1 to 9)",
       [this](Con& c, const CArgs& a) {
         if (a.size() < 2) {
           c.print("Usage: menu_press <key> [<key> ...]");
@@ -240,7 +240,10 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         }
         for (size_t i = 1; i < a.size(); i++) {
           ui::MenuInput in;
-          if (!ui::menu_key(a[i], in)) {
+          if (a[i] == "space") {  // enter everywhere but on DEMOS, which reads the letter first
+            in.accept = true;
+            in.letter = ' ';
+          } else if (!ui::menu_key(a[i], in)) {
             c.error("menu_press: no key named '" + a[i] + "'",
                     "use up, down, left, right, enter, escape, del, refresh, backspace, a letter "
                     "a..z or 1..9");
@@ -259,7 +262,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command("menu_type",
                   "menu_type <text>: the words typed into the text row with the focus, one frame",
                   [this](Con& c, const CArgs& a) {
-                    if (a.size() < 2 || !open_ || !main_.wants_text()) {
+                    if (a.size() < 2 || !wants_text()) {
                       c.error("menu_type: no text row has the focus",
                               "menu_list names the page's rows; focus one that takes words");
                       return;

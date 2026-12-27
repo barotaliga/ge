@@ -16,6 +16,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/score_modern.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
@@ -276,6 +277,22 @@ TEST(without_the_packs_pictures_the_board_is_the_games_own_card) {
   dl.begin(1280, 720);
   mn::draw_scorebar(dl, none, 1280, 720, board());
   CHECK(dl.cmds().empty());
+}
+
+// A coloured name is letters of the glyph sheet's other set, which the card's font has none of.
+TEST(the_games_own_card_writes_coloured_names_plain_and_blue_is_blue) {
+  mn::Scoreboard b;
+  b.teamplay = true;
+  b.add({.name = "\xe1\xe4\xe1", .score = 3, .team = "\xf2\xe5\xe4"}, {4, 4});
+  ui::DrawList dl;
+  dl.begin(1280, 720);
+  mn::draw_modern_board(dl, 1280, 720, b, true);
+  int found = 0;
+  for (const ui::Cmd& c : dl.cmds())
+    if (c.kind == ui::CmdKind::text) found += c.text.text == "ada" || c.text.text == "red";
+  CHECK(found == 2);
+  const ui::Color yellow = mn::player_colour(12), blue = mn::player_colour(13);
+  CHECK(yellow.r > yellow.b && blue.b > blue.r);
 }
 
 TEST(the_games_own_card_tiles_the_teams_and_fits_a_large_game) {

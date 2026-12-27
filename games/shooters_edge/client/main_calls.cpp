@@ -176,10 +176,10 @@ void read_weapons(MainRun& r) {
   r.late.fx_palette_read = false;
 }
 
-// The DEMOS page's list, from the packs mounted now and the game's folder.
+// DEMOS' recordings, from the packs mounted now and the game's folder.
 void list_recordings(MainRun& r) {
-  cl::list_demos(r.early.game_menu.demos(), r.early.files.vfs, r.adapter.game->demo_extensions,
-                 cl::settings_dir(r.args.basedir, r.args.game).parent_path().string());
+  r.early.demos.show_game(r.adapter, r.early.files.vfs,
+                          cl::settings_dir(r.args.basedir, r.args.game).parent_path().string());
 }
 
 }  // namespace

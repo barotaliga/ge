@@ -49,7 +49,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_library.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -231,9 +231,11 @@ void run(gl::Lab& lab) {
     std::filesystem::create_directories(empty, ec);
     game_dir = empty.generic_string();
   }
-  menu.demos().set_extensions(cl::listed_extensions(adapter.game->demo_extensions));
-  menu.demos().set_game_places({{"GAME", game_dir}});
-  menu.demos().set_player_places({{"GAME FOLDER", game_dir}});
+  cl::DemoLibrary demos;
+  demos.attach(con, menu.demos(), {});
+  demos.show_game(adapter, files.vfs, game_dir);
+  demos.library().run_now();
+  demos.finish_packed();
   // JOIN A GAME on the simulated network.
   gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
   std::vector<gn::Transport> servers(std::size(kServers));

@@ -330,9 +330,9 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
     return cl::deathmatch_now(remote.active ? &remote.demo.state : nullptr, listen);
   };
   cl::add_team_chat(console, chat);
-  // DEMOS: the game's recordings anywhere on the machine, each checked before it plays.
-  cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
-                 cl::settings_dir(args.basedir, args.game).parent_path().string());
+  // DEMOS: the game's recordings in every folder the player named, each checked before it plays.
+  early.demos.show_game(adapter, files.vfs,
+                        cl::settings_dir(args.basedir, args.game).parent_path().string());
   game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
     return cl::check_demo_line(p, adapter, f, why);
   });

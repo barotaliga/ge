@@ -1,0 +1,72 @@
+// QUAKE II'S BOARD FOR A RECORDING'S LISTING (client/demo_board.hpp's `demo_board`): a server sends
+// every player's score only as the rows of its scoreboard layout, so the layout is read for them:
+// `client` a row of a deathmatch board (slot, score, ping, minutes), `ctf` one of a team board
+// (slot, score, ping), the two teams' own scores the stats of its status bar. A server of ours, or
+// a recording of every player, tells the scores each frame, and those stand.
+//
+// ge:summary Quake II's scores for a recording's listing, read off the scoreboard layout it sends
+// ge:keywords q2 demo-board layout client ctf score ping minutes scoreboard listing
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_demo_board_test.cpp
+#include <cstdlib>
+#include <string>
+#include <string_view>
+
+#include "shooters_edge/client/demo_board.hpp"
+#include "shooters_edge/q2/client/q2_demo.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+// The layout's words, one at a time; a quoted text is one word.
+struct Words {
+  std::string_view text;
+  std::string_view next() {
+    while (!text.empty() && static_cast<unsigned char>(text.front()) <= ' ') text.remove_prefix(1);
+    if (text.empty()) return {};
+    const bool quoted = text.front() == '"';
+    if (quoted) text.remove_prefix(1);
+    size_t n = 0;
+    while (n < text.size() && (quoted ? text[n] != '"' : static_cast<unsigned char>(text[n]) > ' '))
+      n++;
+    const std::string_view word = text.substr(0, n);
+    text.remove_prefix(n < text.size() ? n + 1 : n);
+    return word;
+  }
+  int number() { return std::atoi(std::string(next()).c_str()); }
+};
+
+menu::ScoreRow* row_of(DemoBoard& b, const std::string& name) {
+  for (menu::ScoreRow& r : b.board.rows)
+    if (r.name == name) return &r;
+  return nullptr;
+}
+
+}  // namespace
+
+void q2_demo_board(const DemoState& s, DemoBoard& b) {
+  // Quake II's `deathmatch 0` with one seat is a campaign: its layouts are the help computer's.
+  bool told = false;
+  Words w{s.layout};
+  for (std::string_view word = w.next(); !word.empty(); word = w.next()) {
+    const bool team_row = word == "ctf";
+    if (word != "client" && !team_row) continue;
+    w.next(), w.next();  // where it is drawn
+    const int slot = w.number(), score = w.number(), ping = w.number();
+    const int minutes = team_row ? 0 : w.number();
+    if (slot < 0 || slot >= static_cast<int>(s.names.size())) continue;
+    menu::ScoreRow* r = row_of(b, s.names[static_cast<size_t>(slot)]);
+    if (r == nullptr) continue;
+    told = true;
+    if (!s.scores_told) r->score = score;
+    r->ping_ms = ping;
+    if (!team_row) r->minutes = minutes;
+  }
+  // With no layout up yet the recording's own player is the one whose score is known.
+  if (!told && !s.scores_told && s.player >= 0 && s.player < static_cast<int>(s.names.size()))
+    if (menu::ScoreRow* r = row_of(b, s.names[static_cast<size_t>(s.player)]))
+      r->score = s.q2_stats[14];
+}
+
+}  // namespace shooters_edge::client

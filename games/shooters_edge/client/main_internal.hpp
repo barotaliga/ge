@@ -80,6 +80,7 @@
 #include "shooters_edge/client/demo_free_look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_library.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
@@ -314,6 +315,8 @@ struct MainEarly {
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
   shooters_edge::menu::GameMenu game_menu;
+  DemoLibrary demos;               // the recordings DEMOS lists and searches (demo_library.hpp)
+  bool demo_folder_asked = false;  // the folder chooser is up for DEMOS
   // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
   shooters_edge::menu::ClassicConsole con_look;
   shooters_edge::menu::BoardView board_view;

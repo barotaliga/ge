@@ -1,0 +1,313 @@
+// DEMOS on Shooter's Edge's main menu (games/shooters_edge/menu/demos_page.hpp): the recordings of
+// a player's folders searched, their scores shown, one played or refused; folders added, changed
+// and removed; drawn at every screen shape in the modern and the classic look.
+//
+// ge:summary Tests the DEMOS page: search, places, folders, the board, playing, both looks
+// ge:keywords test demos menu_demos search folders add-folder scoreboard space take_demo wants_text
+// ge:skill ui replay testing
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "console/console.hpp"
+#include "replay/library.hpp"
+#include "replay/library_settings.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
+#include "ui/draw.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace gr = ge::replay;
+namespace sm = shooters_edge::menu;
+using ge::ui::MenuInput;
+
+// A recording here is a line: map, mode, then a name and a score each: "halls 1on1 ada 21 eli 9";
+// a team's match has a team before each name: "halls 2on2 red ada 5 ...".
+bool read_line(const std::string& path, gr::RecordingFacts& out, std::string& why) {
+  std::ifstream in(path);
+  std::string word;
+  if (!(in >> out.map >> out.mode)) {
+    why = "It is no recording.";
+    return false;
+  }
+  out.teamplay = out.mode == "2on2";
+  while (in >> word) {
+    gr::RecordedPlayer p;
+    if (out.teamplay) {
+      p.team = word;
+      in >> word;
+      if (out.teams.empty() || out.teams.back().name != p.team) out.teams.push_back({p.team, 0});
+    }
+    p.name = word;
+    in >> p.score;
+    if (out.teamplay) out.teams.back().score += p.score;
+    out.players.push_back(std::move(p));
+  }
+  out.duration_ms = 600000;
+  return true;
+}
+
+// The menu over a player's folders: the game's own and two more.
+struct World {
+  fs::path root = fs::temp_directory_path() / "ge_se_menu_demos";
+  ge::console::Console con;
+  gr::RecordingLibrary library;
+  gr::LibrarySettings settings;
+  sm::GameMenu menu;
+  sm::Host host{.console = &con};
+  int day = 0;
+
+  void put(const std::string& name, const std::string& text) {
+    fs::create_directories((root / name).parent_path());
+    std::ofstream(root / name) << text;
+    fs::last_write_time(root / name,
+                        fs::file_time_type::clock::now() - std::chrono::hours(24 * ++day));
+  }
+  World() {
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    put("game/new.dem", "halls 1on1 ada 21 eli 9");
+    put("game/bad.dem", "");
+    put("league/final.dem", "tower 2on2 red ada 30 red cleo 12 blue eli 25 blue gus 9");
+    put("league/old/semi.dem", "halls 2on2 red ada 11 red cleo 8 blue dag 14 blue gus 9");
+    put("other/fun.dem", "yard ffa ada 3 eli 2 gus 1");
+    con.add_command("playdemo", "", [](ge::console::Console&, const ge::console::Args&) {});
+    menu.add_cvars(con);
+    library.set_extensions({".dem"});
+    library.set_reader(read_line, "line 1");
+    settings.library = &library;
+    settings.own = {dir("game")};
+    gr::add_library_settings(con, settings);
+    menu.demos().set_library(&library);
+    menu.demos().set_own_folder(dir("game"));
+    menu.demos().set_check([](const std::string& path, std::string& facts, std::string& why) {
+      if (path.ends_with("bad.dem")) why = "It is no recording.";
+      facts = "checked";
+      return why.empty();
+    });
+    gr::add_recording_folder(con.cvars(), dir("league"));
+    library.run_now();
+  }
+  ~World() {
+    std::error_code ec;
+    fs::remove_all(root, ec);
+  }
+  std::string dir(const char* name) const { return (root / name).string(); }
+  sm::DemosPage& page() { return menu.demos(); }
+  void open() {
+    con.execute("menu_demos");
+    press({});
+  }
+  void press(const MenuInput& in) { menu.update(in, false, host, 0.016); }
+  void key(bool MenuInput::*k, int times = 1) {
+    for (int i = 0; i < times; i++) {
+      MenuInput in;
+      in.*k = true;
+      press(in);
+    }
+  }
+  void letter(char c) {
+    MenuInput in;
+    in.letter = c;
+    in.accept = c == ' ';  // the window reads SPACE as both
+    press(in);
+  }
+  void type(const std::string& s) {
+    MenuInput in;
+    in.typed = s;
+    press(in);
+  }
+  std::string rows() {
+    std::string out;
+    for (int i = 0; i < page().count(); i++) out += page().row(i)->name + " ";
+    return out;
+  }
+};
+
+}  // namespace
+
+TEST(demos_tell_how_each_ended_and_the_newest_is_first) {
+  World w;
+  w.open();
+  CHECK(w.menu.in_demos());
+  CHECK_MSG(w.rows() == "new.dem bad.dem final.dem semi.dem ", w.rows());
+  const sm::DemoLine duel = w.page().line(0), bad = w.page().line(1), match = w.page().line(2);
+  CHECK(duel.map == "halls" && duel.mode == "1on1" && duel.ended == "ada 21 - 9 eli");
+  CHECK(duel.day.size() == 10);
+  CHECK(bad.refused && bad.named && bad.ended == "bad.dem");
+  CHECK_MSG(match.ended == "red 42 - 34 blue", match.ended);
+  w.letter('o');  // the oldest first
+  CHECK_MSG(w.rows() == "semi.dem final.dem bad.dem new.dem ", w.rows());
+}
+
+TEST(demos_are_searched_as_the_words_are_typed) {
+  World w;
+  w.open();
+  CHECK(!w.menu.wants_text());
+  w.letter('f');
+  CHECK(w.menu.wants_text());
+  w.type("cleo ");
+  CHECK_MSG(w.rows() == "final.dem semi.dem ", w.rows());
+  w.type("map:tower");
+  CHECK_MSG(w.rows() == "final.dem ", w.rows());
+  MenuInput erase;
+  erase.erase = 14;
+  w.press(erase);
+  CHECK(w.page().search().empty() && w.page().count() == 4);
+  w.type("nobody");
+  CHECK(w.page().count() == 0);
+  w.key(&MenuInput::back);  // the search first, then the page
+  CHECK(w.menu.in_demos() && w.page().search().empty() && w.page().count() == 4);
+  w.type("42-34");
+  w.key(&MenuInput::accept);
+  CHECK(!w.menu.wants_text() && w.page().selected() == 0 && w.rows() == "final.dem ");
+  // Watched and come back to: the search still stands. Left by ESCAPE: the next visit lists all.
+  w.key(&MenuInput::accept);
+  CHECK(!w.menu.take_demo().empty());
+  w.open();
+  CHECK(w.page().search() == "42-34");
+  w.key(&MenuInput::back);
+  w.open();
+  CHECK(w.page().search().empty() && w.page().count() == 4);
+}
+
+TEST(demos_turn_through_the_places) {
+  World w;
+  gr::RecordingFacts own;
+  own.path = "demos/attract.dem";
+  own.name = "attract.dem";
+  w.page().set_packed({own});
+  w.open();
+  CHECK(w.page().place_name() == "ALL DEMOS" && w.page().count() == 5);
+  w.key(&MenuInput::right);
+  CHECK(w.page().place_name() == "GAME FOLDER" && w.rows() == "new.dem bad.dem ");
+  w.key(&MenuInput::right);
+  CHECK(w.page().place_name() == "league" && w.rows() == "final.dem semi.dem ");
+  w.key(&MenuInput::right);
+  CHECK(w.page().place_name() == "IN THE GAME" && w.rows() == "attract.dem ");
+  w.key(&MenuInput::accept);  // a pack's recording is the game's own: played unchecked
+  CHECK(w.menu.take_demo() == "demos/attract.dem" && !w.menu.open());
+}
+
+TEST(demos_show_their_scores_small_and_whole) {
+  World w;
+  w.open();
+  CHECK(w.page().board() != nullptr && w.page().board()->rows.size() == 2);
+  w.key(&MenuInput::down);
+  CHECK(w.page().board() == nullptr);  // refused: it has none
+  w.letter(' ');
+  CHECK(!w.page().board_up() && !w.page().note().empty());
+  w.key(&MenuInput::down);
+  w.letter(' ');
+  CHECK(w.page().board_up() && w.page().board()->teamplay && w.page().board()->rows.size() == 4);
+  w.letter(' ');
+  CHECK(!w.page().board_up() && w.menu.in_demos());
+  w.letter(' ');
+  w.key(&MenuInput::back);  // the board alone goes
+  CHECK(!w.page().board_up() && w.menu.in_demos());
+  w.letter(' ');
+  w.key(&MenuInput::accept);
+  CHECK(w.menu.take_demo().ends_with("final.dem") && !w.menu.open());
+}
+
+TEST(demos_refuse_what_the_check_refuses) {
+  World w;
+  w.open();
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::accept);
+  CHECK(w.menu.in_demos() && w.menu.take_demo().empty());
+  CHECK(w.page().note() == "It is no recording.");
+  w.key(&MenuInput::up);
+  CHECK(w.page().note().empty());
+}
+
+TEST(demos_folders_are_added_changed_and_removed) {
+  World w;
+  w.open();
+  w.key(&MenuInput::up);
+  CHECK(w.page().selected() == sm::DemosPage::kFolders);
+  w.key(&MenuInput::accept);
+  CHECK(w.page().in_folders() && w.page().folders().size() == 3);
+  // ADD FOLDER is the one focused: the window is asked for the system's chooser.
+  w.key(&MenuInput::accept);
+  CHECK(w.menu.take_demo_folder() && !w.menu.take_demo_folder());
+  CHECK(!w.page().folder_picked("", ""));  // the player cancelled
+  CHECK(w.page().folders().size() == 3);
+  w.key(&MenuInput::accept);
+  CHECK(w.page().folder_picked(w.dir("other"), ""));
+  CHECK(w.page().folders().size() == 4 && w.page().folders()[2].path == w.dir("other"));
+  CHECK(w.con.cvars().find("demo_folders")->value.find("other") != std::string::npos);
+  w.library.run_now();
+  w.key(&MenuInput::back);
+  CHECK_MSG(w.page().count() == 5, w.rows());
+  // Twice is said, not added.
+  w.key(&MenuInput::accept);
+  w.key(&MenuInput::accept);
+  CHECK(!w.page().folder_picked(w.dir("game"), "") && !w.page().note().empty());
+  // The league's folder changed for the one inside it.
+  w.key(&MenuInput::up, 2);
+  CHECK(w.page().folders()[static_cast<size_t>(w.page().selected())].path == w.dir("league"));
+  w.key(&MenuInput::accept);
+  CHECK(w.page().pick_from() == w.dir("league"));
+  CHECK(w.page().folder_picked(w.dir("league/old"), ""));
+  CHECK(w.page().folders()[1].path == w.dir("league/old") && w.page().folders().size() == 4);
+  // The game's own stays; a player's goes.
+  w.key(&MenuInput::up, 3);
+  w.key(&MenuInput::del);
+  CHECK(w.page().folders().size() == 4);
+  w.key(&MenuInput::down);
+  w.key(&MenuInput::del);
+  CHECK(w.page().folders().size() == 3);
+  CHECK(fs::exists(w.root / "league/old/semi.dem"));
+}
+
+TEST(demos_are_drawn_at_every_shape_in_both_looks) {
+  World w;
+  const auto files = sm::q1_menu_fixture_files();
+  const sm::FindFile find = [&files](std::string_view p,
+                                     std::vector<uint8_t>&) -> std::span<const uint8_t> {
+    const auto it = files.find(p);
+    return it == files.end() ? std::span<const uint8_t>{} : std::span<const uint8_t>(it->second);
+  };
+  const auto draw = [&](const char* what) {
+    for (const auto& [width, height] :
+         {std::pair{1280, 720}, std::pair{390, 844}, std::pair{844, 390}, std::pair{640, 480}}) {
+      ge::ui::DrawList dl;
+      dl.begin(width, height);
+      w.menu.draw(dl, width, height, 0);
+      CHECK(!dl.cmds().empty());
+      for (const std::string& p : w.menu.problems()) CHECK_MSG(false, what + (": " + p));
+    }
+  };
+  for (const bool classic : {false, true}) {
+    if (classic) {
+      sm::ClassicArt art;
+      std::string error;
+      CHECK_MSG(sm::load_q1_menu_art(find, &art, &error), error);
+      w.host.table = &w.menu.set_table(sm::q1_menu());
+      w.menu.set_art(std::move(art));
+      CHECK(w.menu.classic());
+    }
+    w.open();
+    draw("list");
+    w.letter(' ');
+    draw("board");
+    w.letter(' ');
+    w.letter('f');
+    w.type("nobody");
+    draw("nothing found");
+    w.key(&MenuInput::back);
+    w.key(&MenuInput::down);
+    w.key(&MenuInput::accept);
+    CHECK(w.page().in_folders());
+    draw("folders");
+    w.key(&MenuInput::back, 2);
+  }
+}

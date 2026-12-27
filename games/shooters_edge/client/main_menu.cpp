@@ -206,6 +206,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
       // the browser's filters (1 to 9 the game's own), the quit box's Y and N, the screenshots
       // page's O (show in Finder)
       ge::platform::menu_keys(input, "efmnopy123456789", mi);
+      if (input.tapped(Key::space) && game_menu.in_demos()) mi.letter = ' ';  // the board
       if (game_menu.wants_text()) cl::type_in_row(queue, held, con_keys.paste, mi);
       if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
         mi.pointer_x = input.pointer_x * px_per_unit;
@@ -255,6 +256,8 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     // The clicks (and a mod's own menus' sounds), from the game's recordings, at its volume.
     set_faders();
     cl::play_menu_frame(menu_sounds, game_menu, adapter, files, cl::kDemoVolume);
+    r.early.demos.frame(!game_menu.open() && !attract &&
+                        (listen.server || remote.active || bench.active));
     if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
       bench_ask = std::move(demo);
       play_ask = true;
