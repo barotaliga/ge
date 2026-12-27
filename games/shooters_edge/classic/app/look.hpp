@@ -447,6 +447,10 @@ inline bool read_for_gl(const Picture& picture) {
 // The stops as the player set them: each switch, then its level (a word it does
 // not know: high).
 Stops custom_stops(const Picture& picture);
+// Whether the picture's lights throw the figures' own shadows: the modern look with r_shadows_live
+// on (at low only the lamps' own light, r_living, or rays do). A game's older shadow under a
+// figure, a round blob or a flat shape, is then left out: never both.
+bool figures_cast(const Picture& picture);
 // The world renderer's options in `look`, over `base` (the game's other settings), at `stops`
 // (the shadows' and the skies' parts: the casters, the capsules, the pack's sky); the second at
 // the picture's own `custom_stops`.

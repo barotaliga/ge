@@ -53,6 +53,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 
@@ -195,9 +196,12 @@ void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineS
                        uint32_t width, uint32_t height, const render::FrameGroup& frame);
 
 // The white's texel (unless one of the two above wrote it this frame), then the draws over
-// `targets`' colour and depth: the pass "material.over".
+// `targets`' colour and depth: the pass "material.over". With `solids_drawn` that pass is the solid
+// surfaces and things alone; then it is called, for what darkens or reads the frame once they are
+// in (an ambient occlusion over the depth); then the rest, the pass "material.over.blend".
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                  render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                 const render::FrameTargets& targets, const render::FrameGroup& frame);
+                 const render::FrameTargets& targets, const render::FrameGroup& frame,
+                 const std::function<void()>& solids_drawn = {});
 
 }  // namespace ge::brush::app

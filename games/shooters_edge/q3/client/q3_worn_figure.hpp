@@ -7,7 +7,7 @@
 //   const Q3WornPose pose = q3_worn_pose(body->runs, legs_anim, torso_anim, clock, now_ms);
 //
 // - **The runs** (`q3_figure_runs`): the figure's frames cut where their names' stems change, each
-//   run of a kind by app/figure_frames.hpp's rule (stand, run, attack, pain, death, jump; a
+//   run of a kind by classic/figure_frames.hpp's rule (stand, run, attack, pain, death, jump; a
 //   crouched one none).
 // - **The run played** (`q3_worn_pose`): a death of the three plays the figure's death runs in
 //   turn and holds the last frame once the body lies dead; an attack plays an attack run, a jump a
@@ -32,7 +32,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
 
