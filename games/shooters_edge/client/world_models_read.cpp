@@ -34,11 +34,11 @@
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
-#include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/figure_bones.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -222,9 +222,10 @@ void make_morphs_ahead(const SearchPath& files, std::span<const uint8_t> palette
 
 // THE FIGURES: every folder under `players/` with a figure (`tris.md2`, else `tris.mdl`; at most
 // kMaxFigures; Quake II's own, or one a player of Quake names in `model`, its
-// frames mapped from the game's figure's by name: app/figure_frames.hpp), the weapons the server
-// lists as carried (`#<file>`) in each that has them (their shared picture once, the first one's),
-// each folder kept while the atlas holds it; and the pictures in each (`<skin>.tga`, `.png` or
+// frames mapped from the game's figure's by name: classic/figure_frames.hpp), the weapons the
+// server lists as carried (`#<file>`) in each that has them (their shared picture once, the first
+// one's), each folder kept while the atlas holds it; and the pictures in each (`<skin>.tga`, `.png`
+// or
 // `.pcx`, not an icon `_i` nor `weapon`) listed, read whole the first time a player wears one, the
 // first of each folder kept for a skin it lacks.
 void read_figures(const SearchPath& files, std::span<const uint8_t> palette, ModelMemo* memo,
