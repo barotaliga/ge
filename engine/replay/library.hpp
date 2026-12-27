@@ -27,10 +27,16 @@
 // gone from its folder leaves the index; a folder that does not open now (a stick pulled out) keeps
 // its recordings there, unlisted, until it does.
 //
+// ANOTHER GAME'S FILES, where games share an ending or a folder: the reader says `elsewhere` and
+// the file is known, unread from then on like a refused one, and in no list, no search and no
+// count. In a folder that has shown one, a file not read yet is listed only once it is known to be
+// this game's.
+//
 // `pause(true)` while a match is played: no file is begun; one being read is finished.
 //
 // ge:summary The recordings library: folders walked, recordings read beside the game, kept known
 // ge:keywords demo demos recordings library folders scan index background newest-first refresh
+// ge:keywords another-game elsewhere shared-folder
 // ge:keywords pause recording-library set_reader set_folders rows snapshot run_now demo-browser
 // ge:skill replay
 // ge:test tests/replay_library_test.cpp
@@ -50,12 +56,13 @@
 namespace ge::replay {
 
 // Fills the reader's fields of `out` from the file at `path`. False with `why`, one line for a
-// player. Several run at once.
+// player; false with `out.read` set to ReadState::elsewhere, the file is another game's. Several
+// run at once.
 using RecordingReader =
     std::function<bool(const std::string& path, RecordingFacts& out, std::string& why)>;
 
 struct LibraryState {
-  size_t found = 0;      // recordings listed
+  size_t found = 0;      // recordings, less those that proved another game's
   size_t read = 0;       // of those, read
   size_t refused = 0;    // and those the reader refused
   bool at_work = false;  // walking or reading
