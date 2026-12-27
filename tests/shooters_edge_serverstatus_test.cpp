@@ -93,16 +93,22 @@ TEST(an_unanswered_ask_is_sent_again_at_the_games_resend_time) {
   };
   con.execute("serverstatus " + gn::to_string(quiet.local));
   CHECK(r.status_ask != nullptr && r.status_ask->resend_s == 0.02);
+  // The first, then again every 20 ms. A busy machine may hold this process still for longer than
+  // that, and what is owed meanwhile is one ask and never several, so the third is waited for as
+  // long as the game waits for an answer, and none may come sooner than its time.
   int heard = 0;
   std::vector<std::string> said;
   const auto start = std::chrono::steady_clock::now();
-  while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(150)) {
+  std::chrono::duration<double> took{0};
+  while (heard < 3 && took.count() < cn::kStatusWaitS) {
     cn::serverstatus_step(r, 0, said);
     uint8_t buf[256];
     gn::Address from;
     while (gn::transport_receive(quiet, buf, sizeof buf, from, 0) >= 0) heard++;
+    took = std::chrono::steady_clock::now() - start;
   }
-  CHECK_MSG(heard >= 3, std::to_string(heard));  // the first, then again every 20 ms
+  CHECK_MSG(heard >= 3, std::to_string(heard));
+  CHECK_MSG(took.count() > 0.035, std::to_string(took.count()));  // two waits of 20 ms, less a hair
   CHECK(said.empty());
   gn::close_transport(quiet);
 }
