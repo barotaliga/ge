@@ -327,7 +327,8 @@ bool read_demo_board_bytes(std::vector<uint8_t> bytes, std::string_view name, De
   }
   for (const auto& [key, value] : meta) {
     if (key == "start") out.start_s = std::atoll(value.c_str());
-    if (key == "mode" && !value.empty()) out.mode = value;
+    // The header's mode is told by how many played; the game's own word, read above, knows more.
+    if (key == "mode" && out.mode.empty()) out.mode = value;
     if (key == "server" && !value.empty()) out.server = plain_text(value);
   }
   if (out.start_s == 0) out.start_s = demo_day_name(name).value_or(0);

@@ -437,6 +437,7 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
     };
   }
   w.demos.finish_packed();  // the window reads them beside the page
+  w.demos.frame(false);     // the window's own beat: whose matches M sums up
   if (!lab.arg("net").empty())
     w.con.cvars().set("demo_sources", lab.arg("net"), ge::console::Source::local);
   for (const Viewport& v : viewports) shots.walk(w, v, static_cast<int>(lab.arg_num("pick")), find);
