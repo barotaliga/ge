@@ -132,8 +132,8 @@ std::vector<RecordingsPage::State::Found> RecordingsPage::State::find_in(Found::
   return out;
 }
 
-// The list again, the row picked still picked wherever it went: a recording fetched from the net is
-// its file from then on.
+// The list again, the row the player picked still picked wherever it went: a recording fetched from
+// the net is its file from then on. Till he picks one it is the first, whatever comes in over it.
 void RecordingsPage::State::find() {
   std::string kept = at < found.size() ? facts(found[at]).path : std::string();
   if (setup.net != nullptr)
@@ -152,13 +152,15 @@ void RecordingsPage::State::find() {
   found_order = order;
   found_marks = marks() != nullptr ? marks()->number() : 0;
   at = std::min(at, found.empty() ? 0 : found.size() - 1);
-  if (kept.empty()) return;
+  if (!held) at = 0;
+  if (kept.empty() || !held) return;
   for (size_t i = 0; i < found.size(); i++)
     if (facts(found[i]).path == kept) at = i;
 }
 
 void RecordingsPage::State::find_again() {
   at = top = 0;
+  held = false;
   found.clear();
   find();
 }
@@ -283,6 +285,7 @@ void RecordingsPage::open(RecordingsSetup setup) {
   st.side = RecordingsSide::scores;
   st.told = nullptr;
   st.at = 0;
+  st.held = false;
   st.wish = {};
   st.ask_net();
   st.show(RecordingsView::list);
@@ -308,7 +311,7 @@ void RecordingsPage::State::take_rows(std::shared_ptr<const RecordingRows>& list
   list = std::move(now);
   found.clear();
   find();
-  for (size_t i = 0; i < found.size(); i++)
+  for (size_t i = 0; held && i < found.size(); i++)
     if (facts(found[i]).path == kept) at = i;
 }
 
@@ -373,6 +376,7 @@ RecordingsResult RecordingsPage::State::play(const Found& f, RecordingStart from
 
 RecordingsResult RecordingsPage::State::play_picked(bool from_start) {
   if (at >= found.size()) return RecordingsResult::none;
+  held = true;
   return play(found[at], {.from_ms = from_start ? 0 : goes_on_at(facts(found[at]))});
 }
 
@@ -392,6 +396,8 @@ RecordingsResult RecordingsPage::State::press_letter(char letter) {
     return RecordingsResult::none;
   };
   if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
+  // All but these are about the row picked.
+  held = held || (letter != 'f' && letter != 'c' && letter != 'o');
   // These read the file itself.
   if (f != nullptr && ((letter == 'h' && has_side(RecordingsSide::moments)) ||
                        (letter == 'p' && has_side(RecordingsSide::players)) || letter == 'x' ||
@@ -525,11 +531,13 @@ RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
     focus = Focus::rows;
   } else if (steps(in)) {
     at = stepped(at, found.size(), in, fits);
+    held = true;
     focus = Focus::rows;
   }
   if (on_row && in.click) {
     const bool again = at == pointed + top;
     at = pointed + top;
+    held = true;
     focus = Focus::rows;
     if (again) return play_picked(false);
   }
