@@ -2349,7 +2349,14 @@ ticks), where a press watches from that moment. P lists its players, and ENTER w
 match through the eyes of one. L makes it a favourite, T types its tags and a note (`#final a
 note`), and how far it was watched is kept: ENTER goes on where it was stopped, B plays it from the
 start (`menu/demos_marks.cpp` over docs/replays.md's marks, in `recordings.marks` in the preferences
-folder; the search's `tag:`, `note:` and `is:favourite`, `is:new`, `is:started`, `is:watched`). M sums the player's own matches, won and lost by map or, with LEFT and RIGHT, by opponent, and ENTER
+folder; the search's `tag:`, `note:` and `is:favourite`, `is:new`, `is:started`, `is:watched`). X shares the selected one: a copy in `shared/` in the player's own folder under the name his
+recordings get (`demo_name_multiview`, `demo_name_pov`), shown in its folder, or a video of its best
+moment (`menu/demos_share.cpp`, `client/demo_share.hpp`). ADD FROM THE NET in the folders' list
+takes an address (`demo_sources`, none until the player adds one; `client/demo_net.hpp`): a hub, a
+relay of the community's, an Internet Archive item or a GitHub repository, whose recordings stand
+in the list by what the site or their names say of them; ENTER fetches one into `net-demos/` in the
+game's own folder and plays it. No site is asked before DEMOS is opened.
+M sums the player's own matches, won and lost by map or, with LEFT and RIGHT, by opponent, and ENTER
 lists them (`is:mine`, `is:won`, `is:lost`); he goes by `name` and the names in `demo_my_names`. A
 match recorded several times is one row, its fullest recording, and the matches of a series stand
 joined at the list's edge; G lists the series' maps with who won each, then the match's other

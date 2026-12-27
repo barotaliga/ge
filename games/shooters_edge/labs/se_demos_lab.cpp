@@ -108,6 +108,19 @@ std::vector<gr::RecordingFacts> invented() {
   broken.read = gr::ReadState::refused;
   broken.why = "It is no recording: no format starts like this.";
   out.push_back(std::move(broken));
+  const char* const maps[] = {"tower", "halls", "yard"};
+  for (int i = 0; i < 3; i++) {  // three maps in an evening, the last recorded twice
+    gr::RecordingFacts f = match("series" + std::to_string(i + 1) + ".mvd", maps[i], "2on2", 70,
+                                 {p("ada", i == 1 ? 20 : 44, "red"), p("brook", 25, "red"),
+                                  p("eli", 40, "blue", 13), p("fern", 18, "blue", 13)},
+                                 {{"red", i == 1 ? 45 : 69}, {"blue", 58}});
+    f.start_s += int64_t{i} * 900;
+    out.push_back(f);
+    if (i < 2) continue;
+    f.name = f.path = "series3-ada.dem";
+    f.recorder = "ada";
+    out.push_back(std::move(f));
+  }
   for (int i = 1; i <= 20; i++)
     out.push_back(match("practice" + std::to_string(i) + ".dem", i % 2 == 0 ? "halls" : "tower",
                         "1on1", i, {p("ada", 10 + i), p("gus", i, "", 13)}));
@@ -142,6 +155,38 @@ ge::shooter::MatchStory invented_story() {
   return s;
 }
 
+// Two recordings of a site's, one of them being fetched.
+std::vector<gr::RecordingFacts> on_the_net() {
+  std::vector<gr::RecordingFacts> out;
+  out.push_back(match("cup.ged", "halls", "4on4", 88, {}, {{"SR", 231}, {"TST", 187}}));
+  out.push_back(match("cup2.ged", "yard", "4on4", 88, {}, {{"SR", 140}, {"TST", 152}}));
+  for (gr::RecordingFacts& f : out) {
+    f.path = "net:hub:hub.example.org|" + f.name;
+    f.bytes = 4u << 20;
+  }
+  return out;
+}
+
+void set_invented(sm::DemosPage& page, gr::MyMatches& mine) {
+  page.set_own_folder("/games/base");
+  mine.set_names(std::vector<std::string>{"ada"});
+  page.set_mine(&mine);
+  page.set_net({.sites = [] { return std::vector<std::string>{"hub:hub.example.org"}; },
+                .add = [](const std::string&) { return std::string(); },
+                .remove = [](const std::string&) {},
+                .fetch = [](const std::string&) {},
+                .file = [](const std::string&) { return std::string(); },
+                .words =
+                    [](const std::string& path) {
+                      return path.ends_with("cup2.ged")
+                                 ? std::string("Fetching it: 42%, it opens once it is here.")
+                                 : std::string();
+                    },
+                .listing = [] { return false; }});
+  page.set_videos({.words = [](const std::string&) { return std::string(); }, .saved = {}});
+  page.set_packed(invented());
+}
+
 struct Window {
   ge::console::Console con;
   sm::GameMenu menu;
@@ -149,6 +194,7 @@ struct Window {
   cl::RemixSettings remix;
   sm::Host host;
   gr::RecordingMarks marks;
+  gr::MyMatches mine;
   cl::MapPictures pictures;
   bool own = false;  // real recordings: their stories are read, not invented
   Window() {
@@ -273,6 +319,48 @@ struct Shots {
          "P: the match's players, each one's view picked with ENTER.",
          "a score, a name and a team on each row");
     w.press(h);
+    h.letter = 'x';
+    w.press(h);
+    snap(w, v, "share", "TO SHARE",
+         "X: a copy of the demo under a name that says who played, or its best moment as a video.",
+         "the name with the day, the sides, the map and the mode; the moment and its time");
+    w.press(h);
+    h.letter = 'm';
+    w.press(h);
+    w.press(&ui::MenuInput::down);
+    snap(w, v, "mine", "THE PLAYER'S OWN MATCHES",
+         "M: won and lost by map; LEFT and RIGHT turn it to by opponent.",
+         "all his matches first, then each map with how many and won-lost");
+    w.press(h);
+    if (!w.own) {
+      ui::MenuInput f;
+      f.letter = 'f';
+      w.press(f);
+      ui::MenuInput of;
+      of.typed = "red blue 2on2";
+      w.press(of);
+      w.press(&ui::MenuInput::accept);
+      h.letter = 'g';
+      w.press(h);
+      snap(w, v, "series", "A SERIES",
+           "G: the three maps two teams played in an evening, and the last one's two recordings.",
+           "the rows joined at the list's left; three maps with who won each, then two views");
+      w.press(h);
+      w.press(f);
+      of.typed = "tst";
+      of.erase = 40;
+      w.press(of);
+      w.press(&ui::MenuInput::accept);
+      w.menu.demos().set_net_rows(on_the_net());
+      w.press(ui::MenuInput{});
+      snap(w, v, "net", "ON THE NET", "A site's demos in the list, one being fetched.",
+           "how much of it has come, at the foot");
+      w.menu.demos().set_net_rows({});
+      w.press(f);
+      of.typed.clear();
+      w.press(of);
+      w.press(&ui::MenuInput::accept);
+    }
     ui::MenuInput f;
     f.letter = 'f';
     w.press(f);
@@ -285,8 +373,8 @@ struct Shots {
     w.press(&ui::MenuInput::accept);
     snap(w, v, "folders", "THE FOLDERS",
          "SELECT FOLDER: the game's own folder, the player's, and ADD FOLDER, which opens the "
-         "system's folder window.",
-         "ADD FOLDER last, focused");
+         "system's folder window; ADD FROM THE NET takes a site's address.",
+         "ADD FOLDER focused, the site over it");
     w.press(&ui::MenuInput::back, 2);  // out of DEMOS, so the next walk searches for nothing
   }
 };
@@ -375,8 +463,7 @@ void run(ge::lab::Lab& lab) {
   };
   for (const Viewport& v : viewports) {
     Window w;
-    w.menu.demos().set_own_folder("/games/base");
-    w.menu.demos().set_packed(invented());
+    set_invented(w.menu.demos(), w.mine);
     w.menu.demos().set_stories(stories);
     w.menu.demos().set_marks(&w.marks);
     shots.walk(w, v, 0, "halls ada");
@@ -398,8 +485,7 @@ void run(ge::lab::Lab& lab) {
   }
   w.host.table = &w.menu.set_table(sm::q1_menu());
   w.menu.set_art(std::move(art));
-  w.menu.demos().set_own_folder("/games/base");
-  w.menu.demos().set_packed(invented());
+  set_invented(w.menu.demos(), w.mine);
   w.menu.demos().set_stories(stories);
   w.menu.demos().set_marks(&w.marks);
   shots.look = "classic";
