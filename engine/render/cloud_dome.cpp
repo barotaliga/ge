@@ -434,7 +434,8 @@ static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRec
   b.info[1] = static_cast<float>(c.size);
   b.info[2] = -1;
   const double between = std::clamp((now.time_s - k.shown_s) / kKeySeconds, 0.0, 1.0);
-  std::array<std::pair<double, int>, kCloudLayers> near{};
+  std::array<std::pair<double, int>, kCloudLayers> near;
+  near.fill({std::numeric_limits<double>::infinity(), 0});  // a layer there is not, sorted last
   int inside = -1;
   for (int i = 0; i < count; ++i) {
     const CloudLayer& l = view.clouds.layers[i];
@@ -454,10 +455,10 @@ static void encode_lit(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRec
     near[static_cast<size_t>(i)] = {
         in ? 0.0 : std::min(std::abs(l.base_m - view.eye[1]), std::abs(l.top_m - view.eye[1])), i};
   }
-  std::sort(near.begin(), near.begin() + count);
+  std::ranges::sort(near);
   for (size_t i = 0; i < static_cast<size_t>(count); ++i)
     b.order[i] = static_cast<float>(near[i].second);
-  b.info[3] = static_cast<float>(near[0].first);
+  b.info[3] = count > 0 ? static_cast<float>(near[0].first) : 0.0f;
   if (inside >= 0) {
     b.info[2] = static_cast<float>(inside);
     b.inside = block_of(now, inside, c.size);
