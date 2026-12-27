@@ -80,6 +80,10 @@ bool rebake_map(const Map& map, const RebakeInput& input, const RebakeOptions& o
     return false;
   }
   const bake::Lightmap lm = bake::bake_scene(scene, options.bake, &out->stats);
+  if (lm.stopped) {
+    *error = "cancelled";
+    return false;
+  }
   out->width = lm.width;
   out->height = lm.height;
   const size_t n = size_t{lm.width} * lm.height;

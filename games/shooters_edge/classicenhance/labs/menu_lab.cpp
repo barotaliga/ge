@@ -15,7 +15,6 @@
 // ge:keywords lab classicenhance menu enhance progress panel switches toggles viewport cancel ready
 // ge:skill classicenhance labs
 // ge:test tests/lab_runner_test.cpp
-#include <atomic>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -23,6 +22,7 @@
 
 #include "assets/sha256.hpp"
 #include "console/cvar.hpp"
+#include "core/side_work.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classicenhance/labs/fixtures.hpp"
 #include "shooters_edge/classicenhance/menu.hpp"
@@ -69,21 +69,21 @@ struct Run {
 Run run_fixture(const ce::Source& src, const fs::path& root, bool force, int cancel_at_texture) {
   Run out;
   ce::ProgressBoard board;
-  std::atomic<bool> cancel{false};
+  ge::core::SideJob job;
   double now = 0;
   ce::RunOptions opts;
   opts.textures.scale = 2;
   opts.textures.workers = 1;  // in order: the pictures show which texture was the last
   opts.sounds.extend = 0;
   opts.force = force;
-  opts.cancel = &cancel;
+  opts.leg = job.leg();
   opts.progress = [&](const ce::Progress& p) {
     now += 0.4;
     board.on(p, now);
     out.boards.push_back(board.view());
     if (cancel_at_texture > 0 && p.stage == ce::Stage::textures &&
         p.kind == ce::Progress::Kind::item && int(p.done) >= cancel_at_texture) {
-      cancel.store(true);
+      job.give_up();
     }
   };
   ce::RunReport report;
@@ -156,7 +156,7 @@ void run(ge::lab::Lab& lab) {
   if (stopped.ok || !cancelled.failed) {
     lab.fail("cancelling the run did not stop it",
              "check Reports::item in games/shooters_edge/classicenhance/pipeline.cpp reads "
-             "RunOptions::cancel. "
+             "RunOptions::leg. "
              "Skill: classicenhance.");
   }
 

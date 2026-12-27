@@ -8,18 +8,16 @@
 #include "gen3/botmap_ways.hpp"
 
 #include <algorithm>
-#include <atomic>
 #include <cstdlib>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
 #include "brush/map.hpp"
-#include "brush/own_threads.hpp"
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "core/side_work.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_move.hpp"
 #include "gen3/botmap_movers.hpp"
@@ -770,39 +768,28 @@ struct Room {
   std::vector<uint64_t> met;
 };
 
-// `one(build, area, room)` for every area, a run of them at a time on up to `threads` threads. An
-// area's step reads the map and writes its own ways alone, so the ways are the same on any number;
-// what it counts goes to its run's own tally, added to `b.out`. `onward` is asked on the caller's
-// thread; false when it gave the step up.
+// `one(build, area, room)` for every area, a run of them at a time. An area's step reads the map
+// and writes its own ways alone, so the ways are the same on any number of threads; what it counts
+// goes to its run's own tally, added to `b.out`. False when `leg`'s job was given up.
 template <class One>
-bool by_area(Build& b, const br::mapc::Onward& onward, size_t threads, const One& one) {
+bool by_area(Build& b, const core::Leg& leg, const core::SideThreads& how, const One& one) {
   constexpr size_t kRun = 32;
   const size_t count = b.spots.size(), runs = (count + kRun - 1) / kRun;
   std::vector<BotWays> tally(runs);
-  std::atomic<bool> on{true};
-  std::atomic<size_t> done{0};
-  const std::thread::id caller = std::this_thread::get_id();
-  br::on_own_threads(
-      runs,
-      [&](size_t r) {
-        Build mine{b.aas, b.set, b.ph, b.world, b.spots, b.ways, tally[r], {}};
-        Room room;
-        for (size_t i = std::max<size_t>(1, r * kRun); i < std::min(count, (r + 1) * kRun); ++i) {
-          if (!on) return;
-          one(mine, static_cast<int32_t>(i), room);
-        }
-        const size_t so_far = ++done;
-        if (onward && std::this_thread::get_id() == caller &&
-            !onward(static_cast<double>(so_far - 1) / static_cast<double>(runs)))
-          on = false;
-      },
-      threads);
+  const core::Ended ended = core::run_pieces(runs, how, leg, [&](size_t r) {
+    Build mine{b.aas, b.set, b.ph, b.world, b.spots, b.ways, tally[r], {}};
+    Room room;
+    for (size_t i = std::max<size_t>(1, r * kRun); i < std::min(count, (r + 1) * kRun); ++i) {
+      if (leg.given_up()) return;
+      one(mine, static_cast<int32_t>(i), room);
+    }
+  });
   for (const BotWays& t : tally) {
     b.out.pairs += t.pairs;
     b.out.foresights += t.foresights;
     for (size_t k = 0; k < t.by_kind.size(); ++k) b.out.by_kind[k] += t.by_kind[k];
   }
-  return on;
+  return ended == core::Ended::done;
 }
 
 // The ways the movers found, each kept unless its pair is joined already.
@@ -820,8 +807,8 @@ void keep(Build& b, const std::vector<BotWayMade>& found) {
 constexpr double kJumpsEnd = 0.6, kBlastEnd = 0.62, kLedgesEnd = 0.8, kMoversEnd = 0.82;
 
 bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
-                 const BlastGear& gear, BotWays& out, const br::mapc::Onward& onward,
-                 size_t threads) {
+                 const BlastGear& gear, BotWays& out, const core::Leg& leg,
+                 const core::SideThreads& how) {
   out = {};
   const std::vector<Spot> spots = spots_of(aas);
   std::vector<std::vector<AasWay>> ways(aas.areas.size());
@@ -833,19 +820,18 @@ bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
   const float far = 2 * b.ph.max_velocity * (t_fall + b.ph.jump_speed / b.ph.gravity);
   const float high = 0.5f * b.ph.jump_speed * b.ph.jump_speed / b.ph.gravity;
   const auto count = static_cast<int32_t>(aas.areas.size());
-  const bool joined = by_area(b, br::mapc::stretch(onward, 0, kJumpsEnd), threads,
-                              [&](Build& mine, int32_t i, Room& room) {
-                                const Spot& p = mine.at(i);
-                                if (p.pad) return;  // a jump pad's ways are its own (below)
-                                grid.near(p, far, room.met, room.near);
-                                for (const int32_t j : room.near) {
-                                  if (j == i || mine.has(i, j)) continue;
-                                  if (p.gate && !mine.at(j).gate && !mine.at(j).pad) continue;
-                                  if (mine.swim(i, j) || mine.ladder(i, j) || mine.afoot(i, j))
-                                    continue;
-                                  mine.jump(i, j, far, high);
-                                }
-                              });
+  const bool joined =
+      by_area(b, leg.part(0, kJumpsEnd), how, [&](Build& mine, int32_t i, Room& room) {
+        const Spot& p = mine.at(i);
+        if (p.pad) return;  // a jump pad's ways are its own (below)
+        grid.near(p, far, room.met, room.near);
+        for (const int32_t j : room.near) {
+          if (j == i || mine.has(i, j)) continue;
+          if (p.gate && !mine.at(j).gate && !mine.at(j).pad) continue;
+          if (mine.swim(i, j) || mine.ladder(i, j) || mine.afoot(i, j)) continue;
+          mine.jump(i, j, far, high);
+        }
+      });
   if (!joined) return false;
   br::BrushTracer tracer(map);
   AasWorld solids;
@@ -854,12 +840,12 @@ bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
   solids.trace = solid_trace;
   const BotMoverAsk ask{aas, b.ph, b.world, solids, b.ways, far};
   std::vector<BotWayMade> found;
-  const int32_t blasts = botmap_blast_jumps(ask, aas, map, gear, found,
-                                            br::mapc::stretch(onward, kJumpsEnd, kBlastEnd));
+  const int32_t blasts =
+      botmap_blast_jumps(ask, aas, map, gear, found, leg.part(kJumpsEnd, kBlastEnd));
   if (blasts < 0) return false;
   out.foresights += blasts;
   keep(b, found);
-  if (!by_area(b, br::mapc::stretch(onward, kBlastEnd, kLedgesEnd), threads,
+  if (!by_area(b, leg.part(kBlastEnd, kLedgesEnd), how,
                [](Build& mine, int32_t i, Room&) { mine.ledges(i); }))
     return false;
   triggers(b, map);
@@ -878,7 +864,7 @@ bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
     for (const AasWay& w : b.ways[static_cast<size_t>(i)]) aas.ways.push_back(w);
   }
   out.ways = static_cast<int32_t>(aas.ways.size()) - 1;
-  if (!botmap_clusters(aas, out.clusters, br::mapc::stretch(onward, kMoversEnd, 1))) return false;
+  if (!botmap_clusters(aas, out.clusters, leg.part(kMoversEnd, 1))) return false;
   out.way_areas = out.clusters.way_areas;
   return true;
 }

@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/own_threads.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::brush::app {
 
@@ -58,7 +58,7 @@ inline void fill_texels(const std::vector<TexelFill>& fills) {
     f.level->resize(f.bytes);
     for (size_t at = 0; at < f.bytes; at += kPiece) pieces.emplace_back(&f, at);
   }
-  on_own_threads(pieces.size(), [&](size_t i) {
+  core::run_pieces(pieces.size(), {}, {}, [&](size_t i) {
     const auto [f, at] = pieces[i];
     uint32_t texel;
     std::memcpy(&texel, f->texel, 4);
