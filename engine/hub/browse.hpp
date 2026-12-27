@@ -68,6 +68,10 @@ std::vector<std::string> browse_words(std::string_view text, std::vector<net::Ad
 // sent and answered; when masters were asked and none ever answered, the next step.
 std::string browse_line(const Browse& b);
 
+// A team's colour where nobody told it (a classic answer, a record that names its teams only): a
+// colour's own name is that colour, any other team (a clan's tag) one of a set by its order.
+uint32_t team_rgb(std::string_view team, size_t order);
+
 // A server's answer in the game's own protocol as the engine's status record.
 net::Status status_of(const net::ServerInfo& info);
 

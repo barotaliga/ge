@@ -262,6 +262,22 @@ tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing
 .overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}
 .filters.games{margin-bottom:10px}.skin .filters a{border-radius:0}
 .skin table.score td{border-radius:0!important}
+/* the scores over the map's picture (board.cpp): the sheet's unit is --u, whole half pixels when crisp */
+.map.scored,.skin .map.scored{flex-wrap:wrap;align-content:flex-start;align-items:center}
+.map.shot.scored,.skin .map.shot.scored{aspect-ratio:auto;
+background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.4)),var(--shot) center/cover}
+.board{flex:1 0 100%;container-type:inline-size;min-width:0}
+.sheet{--u:calc(100cqw / var(--bw));position:relative;margin:0 auto;overflow:hidden;
+width:calc(var(--u)*var(--bw));height:calc(var(--u)*var(--bh))}
+@supports (width:round(down,1px,.5px)){.sheet.crisp{--u:round(down,calc(100cqw / var(--bw)),.5px)}}
+.sheet>*{position:absolute;left:calc(var(--u)*var(--x));top:calc(var(--u)*var(--y))}
+.sheet .f,.sheet img{width:calc(var(--u)*var(--w));height:calc(var(--u)*var(--h))}
+.sheet img{image-rendering:var(--px)}
+.sheet .t{white-space:nowrap;line-height:0;--gl:calc(var(--u)*var(--h));transform-origin:0 0;
+transform:scaleX(calc(var(--w)/var(--h)))}
+.sheet .sh{filter:drop-shadow(calc(var(--gl)/8) calc(var(--gl)/8) 0 #000)}
+.sheet .gl,.sheet .gl b{display:inline-flex;flex-wrap:nowrap;max-width:none;line-height:1}
+.sheet .t .gl i{flex:none;margin-right:0;font-size:var(--gl)}.sheet .t .gl i.sp{width:1em}
 )css";
   // Each byte's cell in a 16 x 16 sheet: column c % 16, row c / 16.
   static const std::string all = [] {
