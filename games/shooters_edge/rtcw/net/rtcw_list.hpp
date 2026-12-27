@@ -15,6 +15,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's multiplayer servers asked for the engine's server list
 // ge:keywords rtcw server-list server-browser getstatus getservers master rtcw_query lan-ports
+// ge:keywords rtcw_plays
 // ge:keywords list-filters friendly-fire maxlives tourney antilag ui_browsershowfriendlyfire
 // ge:skill net shooter
 // ge:test tests/rtcw_list_test.cpp
@@ -25,6 +26,7 @@
 
 #include "browser/server_browser.hpp"
 #include "net/server_list.hpp"
+#include "shooters_edge/net/server_asks.hpp"
 
 namespace ge::console {
 class Cvars;
@@ -37,6 +39,9 @@ inline constexpr uint16_t kRtcwPorts[2] = {27960, 27963};
 inline constexpr uint16_t kRtcwMasterPort = 27950;
 
 ge::net::ServerQuery rtcw_query();
+// Whether an answer it reads is of this game's server, by the protocol it says: the other games of
+// this generation answer in the same form.
+Plays rtcw_plays(const ge::net::ServerInfo& info);
 
 // In the order the page shows them and the keys 1 to 4 press them.
 std::vector<ge::browser::GameFilter> rtcw_list_filters();

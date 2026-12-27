@@ -19,6 +19,7 @@
 #include "assets/sha256.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "console/words.hpp"
 #include "net/file_server.hpp"
 #include "replay/recordings_page.hpp"
 #include "temp_dir.hpp"
@@ -150,6 +151,14 @@ bool holds(const std::string& text, const std::string& part) {
 }
 
 }  // namespace
+
+TEST(the_setting_for_the_sites_has_words_the_console_reads) {
+  ge::console::Console con;
+  NetRecordings net;
+  net.add_settings(con.cvars());
+  for (const ge::console::Cvar* v : con.cvars().sorted())
+    CHECK_MSG(ge::console::words_fault(*v).empty(), v->name + ": " + ge::console::words_fault(*v));
+}
 
 TEST(a_relay_is_asked_when_the_page_opens_and_enter_fetches_and_plays) {
   Site site;

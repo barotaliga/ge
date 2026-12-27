@@ -1,100 +1,19 @@
-// The crosshair's settings, its built marks painted in code and the picture a screen draws.
+// The crosshair's settings and the picture a screen draws (its styles: crosshair_styles.cpp).
 //
-// ge:summary The crosshair: the marks painted in code, the colour words, the cvars, the picture
-// ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha crosshair-marks
+// ge:summary The crosshair: the colour words, the tint, the cvars, the picture
+// ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha r_crosshair
 // ge:keywords crosshair_image
 // ge:skill ui
 // ge:test tests/hud_crosshair_test.cpp
 #include "hud/crosshair.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstdlib>
 #include <string>
-#include <vector>
-
-#include "ui/draw.hpp"
-#include "ui/raster.hpp"
 
 namespace ge::hud {
 
 namespace gc = ge::console;
-
-namespace {
-
-constexpr float kMarkArt = 16;  // a mark's art pixels a side
-
-ui::Image paint_mark(int32_t mark) {
-  const float d = kMarkDensity, mid = kMarkArt / 2 * d;
-  ui::DrawList dl;
-  const int side = static_cast<int>(kMarkArt * d);
-  dl.begin(side, side);
-  const ui::Color ink{1, 1, 1, 1};
-  const ui::Color rim{0, 0, 0, 0.55f};
-  // Each stroke twice: a dark rim under it, so the mark reads on a bright wall as on a dark one.
-  const auto stroke = [&](float x0, float y0, float x1, float y1) {
-    dl.line({mid + x0 * d, mid + y0 * d}, {mid + x1 * d, mid + y1 * d}, 2.2f * d, rim);
-    dl.line({mid + x0 * d, mid + y0 * d}, {mid + x1 * d, mid + y1 * d}, 1.0f * d, ink);
-  };
-  const auto dot = [&](float r) {
-    ui::Box b;
-    b.rect = {mid - (r + 0.6f) * d, mid - (r + 0.6f) * d, 2 * (r + 0.6f) * d, 2 * (r + 0.6f) * d};
-    b.radius = (r + 0.6f) * d;
-    b.fill = ui::solid(rim);
-    dl.box(b);
-    b.rect = {mid - r * d, mid - r * d, 2 * r * d, 2 * r * d};
-    b.radius = r * d;
-    b.fill = ui::solid(ink);
-    dl.box(b);
-  };
-  const auto ring = [&](float r) {
-    dl.arc({mid, mid}, r * d, 2.2f * d, 0, 6.2831853f, ui::solid(rim));
-    dl.arc({mid, mid}, r * d, 1.0f * d, 0, 6.2831853f, ui::solid(ink));
-  };
-  switch (mark) {
-    case 2:
-      dot(1.2f);
-      break;
-    case 3:
-      stroke(0, -4, 0, 4);
-      stroke(-4, 0, 4, 0);
-      break;
-    case 4:
-      stroke(0, -6, 0, -2);
-      stroke(0, 2, 0, 6);
-      stroke(-6, 0, -2, 0);
-      stroke(2, 0, 6, 0);
-      break;
-    case 5:
-      ring(4.5f);
-      break;
-    case 6:
-      ring(4.5f);
-      dot(0.9f);
-      break;
-    case 7:
-      stroke(-3.5f, -3.5f, 3.5f, 3.5f);
-      stroke(-3.5f, 3.5f, 3.5f, -3.5f);
-      break;
-    default:
-      return {};
-  }
-  ui::Image img = ui::make_image(side, side, {0, 0, 0, 0});
-  ui::render(dl, img);
-  return img;
-}
-
-}  // namespace
-
-const ui::Image& crosshair_mark(int32_t mark) {
-  static const std::array<ui::Image, kCrosshairMarks + 1> marks = [] {
-    std::array<ui::Image, kCrosshairMarks + 1> m;
-    for (int32_t k = 2; k <= kCrosshairMarks; ++k) m[static_cast<size_t>(k)] = paint_mark(k);
-    return m;
-  }();
-  static const ui::Image none;
-  return mark >= 2 && mark <= kCrosshairMarks ? marks[static_cast<size_t>(mark)] : none;
-}
 
 ui::Color crosshair_colour(std::string_view text, std::span<const uint8_t> palette) {
   if (text.find_first_not_of(" \t") == std::string_view::npos) return {1, 1, 1, 1};
@@ -128,19 +47,31 @@ ui::Color crosshair_colour(std::string_view text, std::span<const uint8_t> palet
 
 void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
   // The registry copies the fallback (console/cvar.hpp's Cvar).
-  const std::string mark = std::to_string(s.mark), size = gc::number_text(s.size),
-                    alpha = gc::number_text(s.alpha);
+  const std::string mark = std::to_string(s.mark), style = std::to_string(s.style),
+                    size = gc::number_text(s.size), alpha = gc::number_text(s.alpha);
   cvars.bind({.name = "crosshair",
               .fallback = mark,
               .flags = gc::kArchive,
               .help = "The mark drawn in the middle of the screen, where your shots go.",
               .kind = gc::CvarKind::integer,
               .min = 0,
-              .max = kCrosshairMarks,
-              .values = "0: none; 1: the game's own; 2: a dot; 3: a cross; 4: a cross open at the "
-                        "middle; 5: a ring; 6: a ring and a dot; 7: an X",
-              .related = "crosshair_color crosshair_size crosshair_image"},
+              .max = 1,
+              .values = "0: none; 1: shown",
+              .related = "r_crosshair crosshair_color crosshair_size crosshair_image"},
              &s.mark);
+  cvars.bind({.name = "r_crosshair",
+              .fallback = style,
+              .flags = gc::kArchive,
+              .help = "How the crosshair looks: the game's own, or one of ten drawn sharp at your "
+                      "screen's pixels.",
+              .kind = gc::CvarKind::integer,
+              .min = 0,
+              .max = kCrosshairStyles,
+              .values = "0: the game's own; 1: a dot; 2: an open cross; 3: a cross and a dot; 4: a "
+                        "T, open above; 5: a ring; 6: a broken ring; 7: side arcs; 8: a chevron; "
+                        "9: needles; 10: a horizon line",
+              .related = "crosshair crosshair_color crosshair_size crosshair_alpha"},
+             &s.style);
   cvars.bind({.name = "crosshair_color",
               .fallback = s.colour,
               .flags = gc::kArchive,
@@ -199,10 +130,18 @@ ui::Color crosshair_health(int health) {
   return {1, ramp(health, 33), ramp(health, 66), 1};
 }
 
-Picture crosshair_picture(const CrosshairSettings& s, const ui::Image& own, float own_density,
-                          std::span<const uint8_t> palette, bool* shown, int health) {
-  const double size = std::clamp(s.size, 0.1, 9.0);
-  Picture p;
+ui::Color crosshair_tint(const CrosshairSettings& s, std::span<const uint8_t> palette, int health) {
+  ui::Color c = s.by_health ? crosshair_health(health) : crosshair_colour(s.colour, palette);
+  c.r *= static_cast<float>(std::clamp(s.shade[0], 0.0, 1.0));
+  c.g *= static_cast<float>(std::clamp(s.shade[1], 0.0, 1.0));
+  c.b *= static_cast<float>(std::clamp(s.shade[2], 0.0, 1.0));
+  return c;
+}
+
+namespace {
+
+// Whether the player's picture stands in for the crosshair: read here when its name changed.
+bool players_picture(const CrosshairSettings& s) {
   if (s.image != s.picture_of) {
     s.picture_of = s.image;
     const uint64_t revision = s.picture.revision + 1;  // the GPU's copy is stale (ui/image.hpp)
@@ -210,21 +149,23 @@ Picture crosshair_picture(const CrosshairSettings& s, const ui::Image& own, floa
     if (!s.image.empty() && s.read_image && !s.read_image(s.image, &s.picture)) s.picture = {};
     s.picture.revision = revision;
   }
-  const bool own_picture = !s.image.empty() && s.picture.width > 0 && s.picture.height > 0;
-  if (own_picture) {
-    p.image = &s.picture;
-    p.density = static_cast<float>(1 / size);
-  } else if (!s.pictures && s.mark >= 2 && s.mark <= kCrosshairMarks) {
-    p.image = &crosshair_mark(s.mark);
-    p.density = static_cast<float>(kMarkDensity / size);
-  } else {
-    p.image = &own;
-    p.density = static_cast<float>(own_density / size);
-  }
-  p.tint = s.by_health ? crosshair_health(health) : crosshair_colour(s.colour, palette);
-  p.tint.r *= static_cast<float>(std::clamp(s.shade[0], 0.0, 1.0));
-  p.tint.g *= static_cast<float>(std::clamp(s.shade[1], 0.0, 1.0));
-  p.tint.b *= static_cast<float>(std::clamp(s.shade[2], 0.0, 1.0));
+  return !s.image.empty() && s.picture.width > 0 && s.picture.height > 0;
+}
+
+}  // namespace
+
+bool draws_crosshair_style(const CrosshairSettings& s) {
+  return s.style >= 1 && s.style <= kCrosshairStyles && !players_picture(s);
+}
+
+Picture crosshair_picture(const CrosshairSettings& s, const ui::Image& own, float own_density,
+                          std::span<const uint8_t> palette, bool* shown, int health) {
+  const double size = std::clamp(s.size, 0.1, 9.0);
+  Picture p;
+  const bool own_picture = players_picture(s);
+  p.image = own_picture ? &s.picture : &own;
+  p.density = static_cast<float>((own_picture ? 1 : own_density) / size);
+  p.tint = crosshair_tint(s, palette, health);
   p.tint.a = static_cast<float>(std::clamp(s.alpha, 0.0, 1.0));
   *shown = (own_picture || s.mark != 0) && p.tint.a > 0 && p.image->width > 0;
   return p;

@@ -1828,6 +1828,39 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   light under our sky and the one under the map's own are both kept once made, so `r_skies` turned
   off and on again changes nothing.
 
+### The chest flashlight (`r_flashlight`, M154)
+
+A lamp on the right of the player's chest, in every classic game's modern look
+(`games/shooters_edge/client/flashlight.hpp`, handed to the frame by `with_flashlight` in
+`world_draw_light.cpp`): 0 none (the default), 1 on by itself in the dark, 2 always on. It is one
+more of the moment's lights, an AIMED one (`DynamicLight::aimed`: a direction and a cone), so
+walls, figures, fog, smoke and the painted-light looks take it by the paths a flash has, with its
+shadows. It costs what one moving light costs.
+
+- **Beside the eye, never in it.** A light at the eye hides every shadow it throws. This one hangs
+  a hand lower and to the right, turns with the body and not with the look up or down, and its
+  middle meets the line of sight 6 m ahead.
+- **One lamp for every game.** It is stepped from the eye drawn and the clock alone, so a map
+  played here, a server joined, a recording and a followed player have it with nothing to wire.
+- **It turns softly** on a damped spring (`r_flashlight_inertia`), at most 24 degrees behind, and
+  **sways** with the steps, a landing and the breath (`r_flashlight_movement`). The sway is laid on
+  after the spring: a soft lamp sways as far as a stiff one, and with no movement it only turns.
+- **The dark is how bright the picture is without the lamp**: what the walls before him SHOW, light
+  times their own colour (`living_seen`), never the light alone. A walk of dark brown stone under
+  torches takes as much light as a pale room and looks black beside it. One ray every 0.04 s goes
+  over nine ways of the view and the middle one of the nine counts, so a torch in the picture does
+  not make it light. Under 0.06 of a white wall it comes on, over 0.1 it goes out (e1m2's walk shows
+  0.03 to 0.07, e1m1 and base1 0.09 to 0.28), each after a moment: a doorway makes no flicker.
+- **Its strength is its own** (`r_flashlight_brightness`), not `r_fx_lights`'. The gun beside it
+  takes a share set by eye.
+- **One slider from far to wide** (`r_flashlight_width`): the same light in a narrow beam is
+  brighter and reaches further, in a wide one it lights what is near.
+- **Its colour is a temperature** (`r_flashlight_kelvin`, 5000), two thirds of its tint shown: the
+  eye takes a room lit by one lamp for nearly white.
+- **Off where players compete**: classic mode and every competitive ruleset hold it at 0.
+
+Look at it with `labs se-stage --stand=1 --walk=... --film=... --cvars="r_flashlight 1"`.
+
 ### Ray tracing (`render/trace.hpp`, M104)
 
 The modern look can answer light by rays (`r_raytrace`, M104). The world's still triangles are

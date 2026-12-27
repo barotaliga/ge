@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "console/cvar.hpp"
+#include "shooters_edge/menu/pointers.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::client {
@@ -168,6 +169,17 @@ void spell_ours(con::Cvars& v) {
            .values = "0: not seen; 0..1: see-through (0.5 the default); 1: solid",
            .overlap = con::Overlap::same});
   spell(v, "cg_crosshairAlpha", "crosshair_alpha");
+  // Its menus draw a pointer of their own, and start on it.
+  if (v.find("m_pointer") != nullptr)
+    v.add({.name = "m_pointer",
+           .fallback = "0",
+           .flags = con::kArchive,
+           .help = "The mouse pointer in the menus: the game's own, or one of its weapons.",
+           .min = 0,
+           .max = menu::kPointerChoices,
+           .values = "0: the game's own (the default); 1: the knife; 2: the Luger; 3: the "
+                     "Panzerfaust",
+           .overlap = con::Overlap::same});
 }
 
 }  // namespace

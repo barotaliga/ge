@@ -59,7 +59,7 @@ std::string cell(const ServersPage& page, const ServersSheet& sheet, int index, 
 
 // The selected server in `box`: its map and mode, its players, then what else it says of itself.
 void server_panel(const LetterSheet& s, const ui::Rect& box, const gn::ServerEntry& e,
-                  const ServersSheet& sheet, const FriendTest& friends) {
+                  const ServersSheet& sheet, const FriendTest& friends, const ui::Image* apart) {
   const LetterKit& k = s.k;
   s.list.rect(box, ui::hex(0x000000, 0.45f));
   const float x = box.x + k.w, end = box.bottom() - k.pitch * 0.5f;
@@ -82,8 +82,16 @@ void server_panel(const LetterSheet& s, const ui::Rect& box, const gn::ServerEnt
   if (sheet.picture && box.h > 14 * k.pitch) {
     const float h = std::floor(std::min(box.h * 0.36f, (box.w - 2 * k.w) * 0.75f));
     const float w = std::floor(h * 4 / 3);
-    if (sheet.picture(e.info, {std::floor(box.x + (box.w - w) / 2), y, w, h}))
-      y += h + k.pitch * 0.75f;
+    const ui::Rect at{std::floor(box.x + (box.w - w) / 2), y, w, h};
+    if (apart != nullptr) {
+      ui::Box b;
+      b.rect = at;
+      b.image = apart;
+      b.uv = {0, 0, static_cast<float>(apart->width), static_cast<float>(apart->height)};
+      b.feather = 0;
+      s.list.box(b);
+    }
+    if (apart != nullptr || sheet.picture(e.info, at)) y += h + k.pitch * 0.75f;
   }
   std::string head = e.info.map;
   for (const std::string& more : {mode_of(sheet, e.info), e.info.state})
@@ -364,8 +372,10 @@ void draw_servers_letters(ui::DrawList& list, ServersPage& page, ServersSheet sh
   else if (page.filtering())
     filters_panel(s, room.panel, page, cells);
   else if (picked != nullptr && room.panel.h > 0)
-    server_panel(s, room.panel, *picked, sheet,
-                 [&page](std::string_view name) { return page.is_friend(name); });
+    server_panel(
+        s, room.panel, *picked, sheet,
+        [&page](std::string_view name) { return page.is_friend(name); },
+        page.preview.apart ? page.preview.apart(picked->info.map) : nullptr);
   page.take_sheet(std::move(cells), std::move(buttons),
                   count > 0 && !arranging && !page.filtering()
                       ? ui::Rect{s.left, room.top, room.w, k.pitch}

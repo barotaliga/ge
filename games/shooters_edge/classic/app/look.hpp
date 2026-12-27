@@ -152,6 +152,12 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double living_bright = -1;
   double living_dark = -1;
   double living_shadows = -1;
+  // r_flashlight, the lamp on the player's chest (client/flashlight.hpp): 0 none, 1 on by itself in
+  // the dark, 2 always on; how bright it is, how wide its beam (narrow reaches further), its
+  // colour as a temperature (K), how softly it follows a turn, how much it moves with his steps.
+  int flashlight = 0;
+  double flashlight_brightness = 1, flashlight_width = 1, flashlight_kelvin = 5000;
+  double flashlight_inertia = 1, flashlight_movement = 1;
   // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)

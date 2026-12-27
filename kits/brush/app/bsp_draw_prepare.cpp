@@ -290,7 +290,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       l.value = std::max(dl.radius, 0.01) / kUnitM;
       l.reach = dl.radius / 1.5;
       for (int k = 0; k < 3; ++k)
-        l.colour[k] = 0.5 * dl.colour[k] * 256 / l.value * o.dynamic_strength * dl.boost;
+        l.colour[k] = 0.5 * dl.colour[k] * 256 / l.value * dl.strength(o.dynamic_strength);
+      l.spot = dl.aimed;
+      std::copy_n(dl.dir, 3, l.dir);
+      std::copy_n(dl.cone_cos, 2, l.cone_cos);
       d.dynamic_points.push_back(l);
     }
   }
@@ -488,11 +491,18 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       const DynamicLight& dl = d.dynamic[i];
       GpuLight g{};
       set4(g.pos, dl.pos[0], dl.pos[1], dl.pos[2], std::max(dl.radius, 0.01));
-      const double k = o.dynamic_strength * dl.boost;
+      const double k = dl.strength(o.dynamic_strength);
       set4(g.colour, dl.colour[0] * k, dl.colour[1] * k, dl.colour[2] * k, 0);
       // x: its cube's first layer (-1 none), y: the cube's far, m.
-      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1, dl.of_wall ? 1 : 0);
-      set4(g.spot, 0, -1, 0, -2);
+      // w: 1 a share of the wall's own light; under 0 an aimed one's full-light cosine, negated.
+      set4(g.info, d.dynamic_cubes[i][0], d.dynamic_cubes[i][1], 1,
+           dl.aimed     ? -dl.cone_cos[0]
+           : dl.of_wall ? 1
+                        : 0);
+      if (dl.aimed)
+        set4(g.spot, dl.dir[0], dl.dir[1], dl.dir[2], dl.cone_cos[1]);
+      else
+        set4(g.spot, 0, -1, 0, -2);
       // One with a cube of the walls (`moving_casters` of them, the nearest) throws the figures'
       // shadows too (a flash, a blast, a shot going by). One without lights through the walls as
       // the classic's did, so it throws none: a figure's shadow from it would fall where the bars

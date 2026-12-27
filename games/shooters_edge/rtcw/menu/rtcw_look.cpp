@@ -231,6 +231,7 @@ const OwnLook& rtcw_look() {
                             .server_preview = server_preview,
                             .demos = demos,
                             .pointer = pointer,
+                            .pointers = rtcw_pointers(),
                             .load_enhanced = load_enhanced};
   return look;
 }

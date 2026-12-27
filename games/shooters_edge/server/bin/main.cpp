@@ -6,7 +6,8 @@
 // the QuakeWorld protocol, so a QuakeWorld client connects and plays); `q2` serves Quake II's rules
 // on its own protocol (q2/net/q2_game.hpp), so an existing client of Quake II connects and plays;
 // `q3` serves Quake III Arena's on its own (q3/net/q3_dedicated.hpp). Its install is
-// `fs_basedir_<id>` when `--root` is not given.
+// `fs_basedir_<id>` when `--root` is not given; with neither, the folder the player chose for the
+// game's data (`fs_data`, `fs_data_game`: client/data_folders.hpp), as the window finds it.
 // `-game <folder>` runs a mod's folder over the base game, as each classic game names one (the
 // engine's `--mod=<folder>`). `--help` lists the flags.
 //
@@ -15,7 +16,7 @@
 //
 // ge:summary The dedicated server `sesv`: the engine's process over Quake's or Quake II's game
 // ge:keywords dedicated-server sesv headless main qw-protocol server-cfg q2 protocol-34
-// ge:keywords fs_basegame fs_basedir game-folder
+// ge:keywords fs_basegame fs_basedir game-folder fs_data fs_data_game
 // ge:skill shooter net
 // ge:test tests/shooters_edge_qw_game_test.cpp
 #include <algorithm>
@@ -27,10 +28,15 @@
 #include <utility>
 #include <vector>
 
+#include "gamecli/gamecli.hpp"
 #include "server/main.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/client/data_folders.hpp"
+#include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
+
+namespace cl = shooters_edge::client;
 
 // The value `+set <name> <value>` (or `+<name> <value>`) gives on the command line, or "".
 std::string plus_value(int argc, char** argv, std::string_view name) {
@@ -59,7 +65,8 @@ std::string from_self(const std::string& dir, const char* argv0) {
 // <folder>` is passed on as the engine's `--mod=<folder>`, and `fs_basedir_<id>` as
 // `--root=<folder>` when no `--root` is given; every other word as it stands.
 bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std::string>& owned,
-               bool& help, const shooters_edge::net::NetModule*& module) {
+               bool& help, const shooters_edge::net::NetModule*& module,
+               const shooters_edge::client::FolderWords& said) {
   const std::string id = plus_value(argc, argv, "fs_basegame");
   module = nullptr;
   if (!id.empty()) {
@@ -98,20 +105,42 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
   }
   const shooters_edge::net::NetModule* served =
       module != nullptr ? module : shooters_edge::net::home_net_module();
-  if (const std::string dir =
-          plus_value(argc, argv, "fs_basedir_" + std::string(served != nullptr ? served->id : ""));
-      !rooted && !dir.empty())
+  if (rooted || served == nullptr) return true;
+  const std::string game(served->id);
+  if (const std::string dir = plus_value(argc, argv, "fs_basedir_" + game); !dir.empty()) {
     owned.push_back("--root=" + from_self(dir, argv[0]));
+    return true;
+  }
+  const std::string placed = cl::placed_folder(ge::server::self_dir(argv[0]));
+  cl::DataFolders folders =
+      cl::open_folders(placed, ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said);
+  cl::place_game(folders, said, game, placed);
+  std::string why;
+  if (const std::string dir = cl::chosen_install(folders, game, &why); !dir.empty())
+    owned.push_back("--root=" + dir);
+  else if (!why.empty())
+    std::fprintf(stderr,
+                 "sesv: %s\nnext: give the game's install with --root=<folder>, or set fs_data or "
+                 "fs_data_game again in the game\n",
+                 why.c_str());
   return true;
 }
 
 int main(int argc, char** argv) {
+  // `+set fs_data` and its kin are this program's own words, never the server console's.
+  std::vector<std::string> words(argv, argv + argc);
+  const cl::FolderWords said = cl::take_folder_words(&words);
+  std::vector<char*> given;
+  given.reserve(words.size());
+  for (std::string& w : words) given.push_back(w.data());
+  argc = static_cast<int>(given.size());
+  argv = given.data();
   bool help = false;
   std::vector<char*> args;
   std::vector<std::string> owned;
-  owned.reserve(static_cast<size_t>(argc));  // `args` points into it: never reallocated
+  owned.reserve(static_cast<size_t>(argc) + 1);  // `args` points into it: never reallocated
   const shooters_edge::net::NetModule* module = nullptr;
-  if (!pick_game(argc, argv, args, owned, help, module)) return 1;
+  if (!pick_game(argc, argv, args, owned, help, module, said)) return 1;
   for (std::string& w : owned) args.push_back(w.data());
   if (help && module == nullptr)
     std::puts(

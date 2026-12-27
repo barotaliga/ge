@@ -9,7 +9,7 @@
 namespace shooters_edge::menu {
 
 void classic_console(const ClassicArt& art, ClassicConsole& out) {
-  ge::classic::console_look({.glyphs = &art.glyphs,
+  ge::classic::console_look({.glyphs = &art.text_sheet(),
                              .own_glyphs = &art.console_glyphs,
                              .own_style = &art.console_style,
                              .own_glyph_width = art.console_glyph_width,
