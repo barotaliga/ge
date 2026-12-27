@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "replay/library_marks.hpp"
+#include "replay/library_record.hpp"
 #include "replay/library_rows.hpp"
 
 namespace ge::replay {
@@ -45,10 +46,12 @@ struct RecordingHit {
 
 // `order`: a RecordingOrder, or the same below zero from its other end (-2: newest first).
 // `today`: the player's own day as days since 1970; `player_today()` for now.
-// `marks`: the player's; null: none.
+// `marks`: the player's; null: none. `mine`: his names, for `is:mine`, `is:won`, `is:lost` and
+// `is:drawn`; null or with no name in it, those find nothing.
 std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::string_view words,
                                             int order, int64_t today,
-                                            const RecordingMarks* marks = nullptr);
+                                            const RecordingMarks* marks = nullptr,
+                                            const MyMatches* mine = nullptr);
 int64_t player_today();
 
 }  // namespace ge::replay

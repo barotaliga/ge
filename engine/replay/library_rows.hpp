@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "core/search_words.hpp"
+#include "replay/library_groups.hpp"
 
 namespace ge::replay {
 
@@ -115,8 +116,23 @@ struct Recording {
   std::array<uint32_t, kFieldCount> ends{};     // where each field ends in `text`
   int64_t day = 0;                              // the player's own calendar day it was played
   int32_t least = kNoFigure, most = kNoFigure;  // of all its scores
+  // The facts' teams, then its players: each one's place among the names of `kFieldTeams`, -1 none.
+  std::vector<int16_t> team_of;
+  MatchKey key;  // which match it is
 };
 using RecordingRef = std::shared_ptr<const Recording>;
+
+// The names in `kFieldPlayers` (every player's, in the facts' order) or `kFieldTeams` (each once)
+// in plain letters; good as long as `r`.
+std::vector<std::string_view> plain_names(const Recording& r, RecordingField field);
+// Those who played against each other: the teams, two or more, or the two players of a duel. Empty
+// when everybody was for himself.
+struct MatchSide {
+  std::string name, plain;
+  int32_t score = kNoFigure;  // a team's own, or else its players' together
+  std::vector<int> players;   // places in the facts'
+};
+std::vector<MatchSide> match_sides(const Recording& r);
 
 // `utc_offset_s`: how far the player's clock is ahead at that moment.
 RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_t utc_offset_s);
@@ -129,6 +145,7 @@ struct RecordingRows {
   std::vector<uint32_t> begin;        // each row's start in it, and the end of the last
   std::array<uint32_t, 256> often{};  // how many times each byte is in it
   std::array<std::vector<uint32_t>, kRowOrders> orders;  // the rows in each kept order
+  RecordingGroups groups;                                // copies and series (library_groups.hpp)
 
   size_t size() const { return list.size(); }
   const RecordingFacts& operator[](size_t row) const { return list[row]->facts; }

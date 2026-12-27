@@ -54,6 +54,61 @@ void put_scores(const RecordingFacts& f, Recording& out) {
 
 }  // namespace
 
+std::vector<std::string_view> plain_names(const Recording& r, RecordingField field) {
+  std::vector<std::string_view> out;
+  std::string_view all(r.text);
+  const uint32_t from = field == 0 ? 0 : r.ends[static_cast<size_t>(field) - 1];
+  all = all.substr(from, r.ends[field] - from);
+  for (size_t end = all.find('\n'); end != std::string_view::npos; end = all.find('\n')) {
+    out.push_back(all.substr(0, end));
+    all.remove_prefix(end + 1);
+  }
+  return out;
+}
+
+std::vector<MatchSide> match_sides(const Recording& r) {
+  std::vector<MatchSide> out;
+  const RecordingFacts& f = r.facts;
+  std::vector<int> playing;
+  for (size_t i = 0; i < f.players.size(); i++)
+    if (!f.players[i].spectator) playing.push_back(static_cast<int>(i));
+  if (playing.size() == 2 && !f.teamplay) {
+    const std::vector<std::string_view> names = plain_names(r, kFieldPlayers);
+    for (const int i : playing) {
+      const RecordedPlayer& p = f.players[static_cast<size_t>(i)];
+      out.push_back({p.name, std::string(names[static_cast<size_t>(i)]), p.score, {i}});
+    }
+    return out;
+  }
+  const std::vector<std::string_view> names = plain_names(r, kFieldTeams);
+  std::vector<MatchSide> all(names.size());
+  for (size_t t = 0; t < names.size(); t++) all[t].plain = names[t];
+  for (size_t t = 0; t < f.teams.size(); t++) {
+    if (r.team_of[t] < 0) continue;
+    MatchSide& side = all[static_cast<size_t>(r.team_of[t])];
+    side.name = f.teams[t].name;
+    side.score = f.teams[t].score;
+  }
+  for (const int i : playing) {
+    const int16_t t = r.team_of[f.teams.size() + static_cast<size_t>(i)];
+    if (t < 0) continue;
+    MatchSide& side = all[static_cast<size_t>(t)];
+    if (side.name.empty()) side.name = f.players[static_cast<size_t>(i)].team;
+    side.players.push_back(i);
+  }
+  for (MatchSide& side : all) {
+    if (side.name.empty()) continue;  // a watcher's
+    for (const int i : side.players) {
+      const int32_t s = f.players[static_cast<size_t>(i)].score;
+      if (!f.teams.empty() || s == kNoFigure) continue;
+      side.score = side.score == kNoFigure ? s : side.score + s;
+    }
+    out.push_back(std::move(side));
+  }
+  if (out.size() < 2) out.clear();
+  return out;
+}
+
 RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_t utc_offset_s) {
   auto out = std::make_shared<Recording>();
   const auto named = [&](const std::string& s) { return plain_letters(plain ? plain(s) : s); };
@@ -73,13 +128,17 @@ RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_
   std::vector<std::string> teams;
   const auto team = [&](const std::string& name) {
     std::string plain_name = named(name);
-    if (plain_name.empty() || std::find(teams.begin(), teams.end(), plain_name) != teams.end())
-      return;
-    text += plain_name + '\n';
-    teams.push_back(std::move(plain_name));
+    const auto at = std::find(teams.begin(), teams.end(), plain_name);
+    const auto place = static_cast<int16_t>(at - teams.begin());
+    if (plain_name.empty()) return int16_t{-1};
+    if (at == teams.end()) {
+      text += plain_name + '\n';
+      teams.push_back(std::move(plain_name));
+    }
+    return place;
   };
-  for (const RecordedTeam& t : facts.teams) team(t.name);
-  for (const RecordedPlayer& p : facts.players) team(p.team);
+  for (const RecordedTeam& t : facts.teams) out->team_of.push_back(team(t.name));
+  for (const RecordedPlayer& p : facts.players) out->team_of.push_back(team(p.team));
   end(kFieldTeams);
   text += named(facts.server);
   end(kFieldServer);
@@ -92,6 +151,7 @@ RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_
   const int64_t local = facts.when_s() + utc_offset_s;
   out->day = (local >= 0 ? local : local - 86399) / 86400;
   out->facts = std::move(facts);
+  out->key = match_key(*out);
   return out;
 }
 
@@ -133,6 +193,7 @@ std::shared_ptr<const RecordingRows> make_rows(std::vector<RecordingRef> list, u
   order(kByLength, by([](const RecordingFacts& f) { return f.duration_ms; }));
   order(kByMap, [&](uint32_t a, uint32_t b) { return field(a, kFieldMap) < field(b, kFieldMap); });
   out->orders[kByName - 1] = std::move(by_name);
+  out->groups = group_recordings(list);
   out->list = std::move(list);
   return out;
 }

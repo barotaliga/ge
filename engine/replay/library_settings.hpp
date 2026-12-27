@@ -33,6 +33,7 @@
 #include "console/console.hpp"
 #include "replay/library.hpp"
 #include "replay/library_marks.hpp"
+#include "replay/library_record.hpp"
 
 namespace ge::replay {
 
@@ -42,6 +43,7 @@ struct LibrarySettings {
   std::vector<std::string> own;     // the game's folders; `apply_folders` after another game's
   std::string folders;              // `demo_folders`
   RecordingMarks* marks = nullptr;  // null: none are kept
+  const MyMatches* mine = nullptr;  // the player's names, for `demo_find is:won`; null: not known
 };
 
 void add_library_settings(console::Console& con, LibrarySettings& settings);

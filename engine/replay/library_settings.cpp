@@ -73,7 +73,7 @@ void find_typed(console::Console& c, const LibrarySettings& s, const std::string
   RecordingLibrary& library = *s.library;
   const auto rows = library.rows();
   const std::vector<RecordingHit> hits =
-      search_recordings(*rows, words, -kByDate, player_today(), s.marks);
+      search_recordings(*rows, words, -kByDate, player_today(), s.marks, s.mine);
   const PlainName plain = library.plain_name();
   for (size_t i = 0; i < hits.size() && i < kLines; i++) {
     const RecordingFacts& f = (*rows)[hits[i].row];
@@ -99,7 +99,8 @@ const RecordingFacts* one_demo(console::Console& c, const RecordingRows& rows,
     if (name == plain || name.starts_with(plain + '.')) named.push_back(&f);
   }
   if (named.empty())
-    for (const RecordingHit& h : search_recordings(rows, said, -kByDate, player_today(), s.marks))
+    for (const RecordingHit& h :
+         search_recordings(rows, said, -kByDate, player_today(), s.marks, s.mine))
       named.push_back(&rows[h.row]);
   if (named.size() == 1) return named[0];
   c.print(named.empty() ? "There is no demo \"" + said + "\"."

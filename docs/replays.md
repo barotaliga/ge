@@ -905,6 +905,15 @@ is any game's.
   and start where two share a name. The search finds tags and notes, `is:favourite`, `is:new`,
   `is:started` and `is:watched`, and two orders go by them. `demo_favourite`, `demo_tag` and `demo_note`
   change them from the console; a menu sets `watched_ms` and `seen_s` when it plays one.
+- **What belongs together** (`library_groups.hpp`), worked out with the list (`rows.groups`). Copies
+  are one match recorded more than once: map, mode, scores and players the same, started within ten
+  minutes; the best is first (everybody's view before one player's, then the larger file). A series
+  is matches in a row between the same two teams or duellists, no more than 45 minutes from one's end
+  to the next's start, with the maps each side won. Only a start the recording itself tells counts.
+- **The player's own matches** (`library_record.hpp`). `MyMatches` holds the names a player goes by; a
+  game sets them and hands it to the search, which then finds `is:mine` (or just `mine`), `is:won`,
+  `is:lost` and `is:drawn`. `my_record` counts them: won, lost, drawn, frags and deaths in all, by map
+  and by opponent, a match with copies once.
 - **Settings.** `demo_folders`, `demo_folder_add`, `demo_folder_remove`, `demo_find` and `demo_index`
   (`library_settings.hpp`). The game's own folders are always searched and never written there.
 

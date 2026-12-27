@@ -28,7 +28,7 @@ constexpr uint16_t bit(RecordingField f) { return static_cast<uint16_t>(1u << f)
 constexpr uint16_t kAnywhere =
     static_cast<uint16_t>((bit(kFieldScores) - 1) | bit(kFieldTags) | bit(kFieldNote));
 
-enum class Mark : uint8_t { none, favourite, unseen, started, watched };
+enum class Mark : uint8_t { none, favourite, unseen, started, watched, mine, won, lost, drew };
 
 // Found when any of its ways is.
 struct Term {
@@ -91,6 +91,10 @@ Mark mark_named(std::string_view s) {
   if (s == "fav" || s == "favourite" || s == "favorite") return Mark::favourite;
   if (s == "new") return Mark::unseen;
   if (s == "started") return Mark::started;
+  if (s == "mine") return Mark::mine;
+  if (s == "won") return Mark::won;
+  if (s == "lost") return Mark::lost;
+  if (s == "drawn" || s == "drew") return Mark::drew;
   return s == "watched" ? Mark::watched : Mark::none;
 }
 
@@ -114,13 +118,15 @@ size_t take_date(const std::vector<core::SearchWord>& words, size_t i, int64_t t
   return took;
 }
 
-std::vector<Term> read_words(std::string_view typed, int64_t today) {
+// `named`: the player's names are known, so the bare word `mine` is his matches.
+std::vector<Term> read_words(std::string_view typed, int64_t today, bool named) {
   std::vector<Term> out;
   std::vector<core::SearchWord> words = core::read_search_words(typed);
   for (size_t i = 0; i < words.size(); i++) {
     core::SearchWord& w = words[i];
     Term t;
     t.leave_out = w.leave_out;
+    if (named && !w.quoted && w.place.empty() && w.text == "mine") w.place = "is";
     if (w.place == "is") {
       t.mark = mark_named(w.text);
       if (t.mark != Mark::none) out.push_back(std::move(t));  // else half typed
@@ -155,14 +161,17 @@ std::vector<Term> read_words(std::string_view typed, int64_t today) {
 struct Sieve {
   const RecordingRows& rows;
   std::span<const RecordingMark* const> marks;  // one a row, or none at all
+  std::span<const MatchResult> results;         // the same
   std::vector<uint16_t> found;                  // this term's
   std::vector<uint16_t> fields;
   std::vector<uint8_t> stands;
   size_t standing;
 
-  Sieve(const RecordingRows& r, std::span<const RecordingMark* const> m)
+  Sieve(const RecordingRows& r, std::span<const RecordingMark* const> m,
+        std::span<const MatchResult> how)
       : rows(r),
         marks(m),
+        results(how),
         found(r.size()),
         fields(r.size(), 0),
         stands(r.size(), 1),
@@ -222,7 +231,19 @@ struct Sieve {
     }
   }
 
+  void look_for_result(Mark asked) {
+    for (size_t row = 0; row < results.size(); row++) {
+      const MatchResult how = results[row];
+      const bool holds = (asked == Mark::mine && how != MatchResult::not_mine) ||
+                         (asked == Mark::won && how == MatchResult::won) ||
+                         (asked == Mark::lost && how == MatchResult::lost) ||
+                         (asked == Mark::drew && how == MatchResult::drew);
+      if (holds) found[row] |= bit(kFieldPlayers);
+    }
+  }
+
   void look_for_mark(Mark asked) {
+    if (asked >= Mark::mine) return look_for_result(asked);
     for (size_t row = 0; row < rows.size(); row++) {
       const RecordingMark* m = marks.empty() ? nullptr : marks[row];
       const bool seen = m != nullptr && m->seen_s != 0, done = m != nullptr && m->finished;
@@ -283,11 +304,13 @@ struct Sieve {
 }  // namespace
 
 std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::string_view words,
-                                            int order, int64_t today, const RecordingMarks* marks) {
+                                            int order, int64_t today, const RecordingMarks* marks,
+                                            const MyMatches* mine) {
   std::span<const RecordingMark* const> marked;
   if (marks != nullptr) marked = marks->over(rows);
-  Sieve sieve(rows, marked);
-  for (const Term& t : read_words(words, today)) sieve.hold_to(t);
+  const bool named = mine != nullptr && !mine->names().empty();
+  Sieve sieve(rows, marked, named ? mine->over(rows) : std::span<const MatchResult>());
+  for (const Term& t : read_words(words, today, named)) sieve.hold_to(t);
   const int by = std::clamp(order < 0 ? -order : order, 1, kRecordingOrders);
   const bool by_marks = by > kRowOrders;
   const std::vector<uint32_t>& all = rows.orders[static_cast<size_t>(by_marks ? kByDate : by) - 1];
