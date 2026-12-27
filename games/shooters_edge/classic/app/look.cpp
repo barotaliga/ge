@@ -85,6 +85,13 @@ Stops custom_stops(const Picture& picture) {
           stop(picture.ce.skies, picture.skies_quality)};
 }
 
+bool figures_cast(const Picture& picture) {
+  const Stop shadows = custom_stops(picture).shadows;
+  if (look_of(picture) != Look::modern || shadows == Stop::off) return false;
+  return shadows != Stop::low || picture.living < 0 || picture.living > 0.5 ||
+         picture.raytrace > 0.5;
+}
+
 namespace {
 
 // THE SHADOWS' STOPS on the renderer: the lights whose cubes the moving casters draw into, their

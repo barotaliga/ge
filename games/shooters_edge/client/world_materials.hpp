@@ -41,6 +41,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -275,11 +276,14 @@ void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet
                              const ge::render::FrameGroup& frame);
 // Whether `encode_materials_over` draws anything this frame.
 bool materials_over_drawn(const WorldMaterials& w);
-// The stages over the frame, after its surfaces and its sky.
+// The stages over the frame, after its surfaces and its sky. `solids_drawn`: called once the
+// game's figures, items and solid surfaces are in and before what is seen through
+// (material_over.hpp's `encode_over`).
 void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                            wgpu::CommandEncoder& encoder, const ge::render::FrameTargets& targets,
-                           const ge::render::FrameGroup& frame);
+                           const ge::render::FrameGroup& frame,
+                           const std::function<void()>& solids_drawn = {});
 
 // The map's own brush models where its entities built them: where each stands until a game's
 // frame names it.

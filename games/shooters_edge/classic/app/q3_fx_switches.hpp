@@ -10,7 +10,8 @@
 //   shotgun's three times as long); 0 or less throws none.
 // - `cg_marks` 0: no marks at all, the ones already made unseen too: no bullet holes, scorches
 //   or blood on the walls, no stains under a body's pieces, no blob under a figure.
-// - `cg_shadows`: 1 the blob under a figure; 0 none; 2 no blob, but every figure, weapon, item and
+// - `cg_shadows`: 1 the blob under a figure (left out where the lights throw his own shadow,
+//   look::figures_cast); 0 none; 2 no blob, but every figure, weapon, item and
 //   piece casts its own shape on the classic picture (brush/app/cast_shadows.hpp), all but what
 //   the eye holds, a shot in flight and what a mover carries; 3 none.
 // - `cg_scorePlums` 0: no score rises over a kill.
