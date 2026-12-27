@@ -90,7 +90,21 @@ TEST(classic_status_reply_read) {
   CHECK(info.roster[2].spectator);
   CHECK(info.roster[2].name == "watcher");
   CHECK(info.roster[2].ping_ms == 30);
+  CHECK(info.roster[0].minutes == 5 && info.roster[0].top == 4 && info.roster[0].bottom == 4);
+  CHECK(!info.roster[0].bot && info.time_left_s == -1);
   CHECK(info.keys.size() == 9);
+}
+
+// A match under way says its minutes in words, and a bot the server plays itself has no ping.
+TEST(classic_status_reply_tells_the_time_left_and_the_bots) {
+  gn::ServerInfo info;
+  CHECK(
+      read("\\hostname\\Duel\\map\\dm4\\maxclients\\4\\status\\7 min left\n"
+           "1 10 3 25 \"alpha\" \"base\" 4 4\n"
+           "2 14 3 0 \"a bot\" \"base\" 13 13\n",
+           info));
+  CHECK(info.time_left_s == 420);
+  CHECK(info.players == 2 && !info.roster[0].bot && info.roster[1].bot);
 }
 
 TEST(classic_status_reply_modes) {
