@@ -85,6 +85,7 @@
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/directed_music.hpp"
+#include "shooters_edge/client/discord_presence.hpp"
 #include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -316,9 +317,12 @@ struct MainEarly {
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
   shooters_edge::menu::GameMenu game_menu;
-  DemoLibrary demos;               // the recordings DEMOS lists and searches (demo_library.hpp)
-  VideoSaver videos;               // demos and moments being saved as videos (video_save.hpp)
-  bool demo_folder_asked = false;  // the folder chooser is up for DEMOS
+  DemoLibrary demos;        // the recordings DEMOS lists and searches (demo_library.hpp)
+  DiscordPresence discord;  // what is played shown on Discord (discord_presence.hpp)
+  std::optional<GameJoin> discord_join;  // a friend's game to join, once its game is open
+  bool discord_opening = false;          // that game was asked for
+  VideoSaver videos;                     // demos and moments being saved as videos (video_save.hpp)
+  bool demo_folder_asked = false;        // the folder chooser is up for DEMOS
   // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
   shooters_edge::menu::ClassicConsole con_look;
   shooters_edge::menu::BoardView board_view;
@@ -717,6 +721,9 @@ bool tell_game_opened(MainEarly& early, bool opened);
 // each frame what was asked of the menu and over the demo watched, and what the saver tells.
 void wire_videos(MainEarly& early);
 void videos_frame(MainRun& r, double t);
+// Discord (main_discord.cpp): its settings, and each frame what is played told and a friend joined.
+void wire_discord(MainEarly& early);
+void discord_frame(MainRun& r, int64_t now_us);
 
 // `startdemos` and `stopdemo` (and `path`), over the frame's state once it is set.
 void add_demo_list_commands(MainEarly& early, MainLate& late, MainRun* const& stages,

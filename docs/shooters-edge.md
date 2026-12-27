@@ -801,6 +801,36 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic \
 `make lab LAB=se-demo-video` records a match and turns it into videos headless
 (below).
 
+### What you play, on Discord
+
+With the Discord app running on the same computer, your friends see what you play on your profile:
+the game and the map ("Quake III Arena: q3dm17"), the mode with your score and place or the teams'
+scores ("Free for all, 12 frags, 2nd of 8"), how many play, and for how long. A campaign shows its
+level's name, a demo or a broadcast that you are watching one. It works the same in every game
+(`client/discord_presence.hpp`; the talking is `engine/services/discord.hpp`, over the app's local
+pipe, no SDK).
+
+| Setting or command | What it does |
+| --- | --- |
+| `cl_discord_app <number>` | The game's application number from Discord's developer portal. It is public. "" (the default) keeps everything below off |
+| `cl_discord 0\|1\|2` | 0 nothing is shown; 1 what you play; 2 (the default) friends may ask to join as well |
+| `discord` | What Discord shows now, and who is asking |
+| `discord accept [name]`, `discord refuse [name]` | Lets the friend who asked in, or turns them away; bind them to keys if you like |
+
+**Asks to join** are offered only where a friend can get in: a server with an address the internet
+reaches and no password. Your own match has one while your home router forwards its port
+(`sv_open_port 1`); one played in Quake III Arena or Wolfenstein runs on a server of its own whose
+port is not forwarded from the window, so there the status is shown and nobody can ask. An ask
+waits a minute; no answer is a no. The friend let in is handed the game and the server's address by
+Discord, so whoever you let in learns your address, as anyone who joins your server does.
+
+**Joining a friend** from Discord opens the game they play first when it is another one, then
+connects. What Discord hands over is taken in one form alone, a game's id and a numeric public
+address, and is never run as a console line.
+
+Not done: starting the game from Discord while it is closed, and a check against the real app
+(the tests use the simulated one, `tests/shooters_edge_discord_presence_test.cpp`).
+
 ### Demos with voice: `.qwdv` and `.mvdv`
 
 A recording with the players' voices in it is a **format of its own**, so a player that knows
