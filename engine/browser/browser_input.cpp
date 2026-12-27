@@ -75,6 +75,10 @@ bool BrowserInput::*button_key(Press p) {
   return nullptr;
 }
 
+bool full_house(const net::ServerEntry& e) {
+  return e.info.max_players > 0 && net::people(e.info) >= e.info.max_players;
+}
+
 namespace {
 
 constexpr size_t kMostWords = 96;
@@ -137,7 +141,7 @@ void press_wait(ServerBrowser& page, const ServerBrowser::State& st, int index) 
   const std::optional<WaitingFor> now = page.waiting();
   if (now && now->address == e.address)
     page.stop_waiting();
-  else if (e.info.max_players > 0 && net::people(e.info) >= e.info.max_players)
+  else if (full_house(e))
     page.wait_for(index);
 }
 
@@ -313,6 +317,10 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
     if (in.back || in.preview) {
       st.show(BrowserView::list);
       return BrowserResult::none;
+    }
+    if (st.game.players_by_rows) {
+      std::swap(in.up, in.left);
+      std::swap(in.down, in.right);
     }
     if (in.left || in.right)
       st.player = std::clamp(st.player + (in.right ? 1 : -1), 0,

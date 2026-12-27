@@ -461,7 +461,7 @@ void run(gl::Lab& lab) {
          "DOWN to the clan's practice server: its name marked with a * (it wants a password), "
          "its two players on their teams at the foot.",
          "the selected row starts with *");
-    // The filters, each a key: F hides the full duel, E the empty server, M one mode, P a ping.
+    // The filters, each a key: U hides the full duel, E the empty server, M one mode, P a ping.
     const auto press = [&](char c) {
       ui::MenuInput in;
       in.letter = c;
@@ -470,11 +470,11 @@ void run(gl::Lab& lab) {
     const auto hidden_metric = [&](const std::string& key) {
       lab.metric(walk.name() + ".hidden." + key, page.hidden(), "servers");
     };
-    press('f');
+    press('u');
     press('e');
     hidden_metric("full-empty");
     snap("hide-full-empty", "FULL AND EMPTY SERVERS HIDDEN",
-         "F, then E: the duel server with both slots taken and the late-night one nobody plays "
+         "U, then E: the duel server with both slots taken and the late-night one nobody plays "
          "on leave the list; the title row says the filters are on and how many they hide.",
          "five rows, no 2 / 2 and no 0 / 12; NOT FULL OR EMPTY (2 HIDDEN) in the title row");
     press('p');
@@ -576,6 +576,61 @@ void run(gl::Lab& lab) {
          "the foot");
     g.con.execute("sb_findroutes 0");
     ev.forwarder = false;
+    // The search, a saved filter, the panels and the server looked at before it is joined.
+    press('f');
+    {
+      ui::MenuInput typed;
+      typed.typed = "team ping:<40";
+      step(typed);
+    }
+    hidden_metric("search");
+    snap("search", "SERVERS BY WORDS",
+         "F puts the keyboard on the search row: a word is found in a server's name, map, mode, "
+         "mod and players, and ping:<40 is a bound on the ping.",
+         "the words in the search row and only the team servers near by listed");
+    ui::MenuInput done;
+    done.down = true;
+    step(done);
+    press('k');  // the words under the first free number
+    press('f');
+    {
+      ui::MenuInput clear;
+      clear.back = true;
+      step(clear);
+    }
+    press('3');
+    hidden_metric("saved");
+    snap("saved", "A SEARCH KEPT UNDER A KEY",
+         "K keeps the words on the search row under the first free number; the search row is empty "
+         "again and the key 3 has turned them on.",
+         "filter 3 marked on in the filter line, the same servers listed as for the search");
+    press('3');
+    press('v');
+    snap("filters", "THE FILTERS BESIDE THE LIST",
+         "Every filter as a row: the saved ones, then what hides servers, each stepped with LEFT "
+         "and RIGHT.",
+         "filter 3 off, every server listed again, the filters' values in one column");
+    press('v');
+    step(done);  // off the server that sb_servers names, a favourite already
+    press('l');
+    press(' ');
+    press('n');
+    press(' ');
+    snap("friends", "A FAVOURITE AND A FRIEND",
+         "L keeps the selected server as a favourite, which stands first from now on; N, with the "
+         "server looked at, makes the player LEFT and RIGHT stand on a friend, whose servers come "
+         "next.",
+         "the favourite on top, the friend's name lit");
+    press(' ');
+    if (!page.previewing())
+      lab.fail("SPACE on " + page.list().entries[static_cast<size_t>(page.picked())].info.name +
+                   " did not show the server",
+               "check ServersPage::input in games/shooters_edge/menu/servers_page.cpp; skill: ui.");
+    snap("preview", "A SERVER LOOKED AT",
+         "SPACE: the selected server over the whole window, its map behind and its players with "
+         "their scores and pings; here with no game's pictures loaded, so the players in rows.",
+         "the server's name, its map and mode, its players");
+    press(' ');
     const std::string want = gn::to_string(
         sl.entries[static_cast<size_t>(page.rows()[static_cast<size_t>(page.selected())])].address);
     step(accept);

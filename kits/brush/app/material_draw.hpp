@@ -103,6 +103,12 @@ struct PlacedMesh {
   // 0: in every view; 1: in the frame's own view alone (what the eye itself holds); 2: only
   // through a portal or a mirror (the figure the eye looks out of).
   uint8_t shown = 0;
+  // The light it brings is the game's own doing (a night sight's even light, an item that shines
+  // or is looked at): it is drawn by that under the living light too (material_living.hpp).
+  bool keeps_light = false;
+  // The even light the game added to it, times the small one (grid_light.hpp's entity_light): the
+  // living light leaves it no less.
+  float least_light = 1;
   // The body it belongs to, whose meshes stand together in the list: it casts a shadow
   // (cast_shadows.hpp); 0: it casts none. `light_from`: the unit way to its light, in its own axes.
   uint32_t cast = 0;

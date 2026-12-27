@@ -314,6 +314,12 @@ double eye_opens(const ba::BspLiving& world, double level) {
   return 1 + double{world.relight.settings.dark} * kDusk / (kDusk + level);
 }
 
+// The light that is shown as `level` once the eye has opened for it.
+double before_eye(const ba::BspLiving& world, double level) {
+  const double opens = kDusk * (1 + double{world.relight.settings.dark}) - level;
+  return 0.5 * (std::sqrt(opens * opens + 4 * level * kDusk) - opens);
+}
+
 // What the map's light `b` at `at` gives a face turned to `normal`, or (null) a round thing over
 // all its sides, before the eye opens for it: the room's and the lamps', without the moment's
 // lights.
@@ -360,28 +366,46 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
   for (size_t k = 0; k < 3; ++k) light[k] = static_cast<float>(sum[k] * more);
 }
 
-void least_living_light(FiguresLiving& f, int entity, const float least[3]) {
+void least_living_light(FiguresLiving& f, int entity, const float least[6][3]) {
   const auto it = f.kept.find(entity);
   if (f.world == nullptr || it == f.kept.end()) return;
   FiguresLiving::Kept& k = it->second;
   const size_t first = f.world->figures.size();
   if (k.frame != f.frame || k.figure < 0 || size_t(k.figure) - first >= f.figures.size()) return;
-  // The light that is shown as `least` once the eye has opened for it.
-  const double shown = luminance({double{least[0]}, double{least[1]}, double{least[2]}});
-  const double opens = kDusk * (1 + double{f.world->relight.settings.dark}) - shown;
-  const double want = 0.5 * (std::sqrt(opens * opens + 4 * shown * kDusk) - opens);
-  const double has = luminance(light_taken(*f.world, k.shown, k.at, nullptr));
-  if (want <= has) return;
-  const double more = std::min(want / std::max(has, 1e-9), kMostLift);
-  // What the lamps can't be raised to comes from all round, in the least light's own colour.
-  const double rest = (want - has * more) / std::max(shown, 1e-9) /
-                      std::max(double{f.world->relight.settings.bright}, 1e-9);
   k.lifted = k.shown;
-  k.lifted.gain = static_cast<float>(k.shown.gain * more);
-  for (auto& side : k.lifted.cube)
+  std::array<double, 6> shown{}, want{}, has{};
+  double all_want = 0, all_has = 0;
+  const auto taken = [&](size_t side) {
+    double way[3] = {0, 0, 0};
+    way[side / 2] = side % 2 == 0 ? 1 : -1;
+    return luminance(light_taken(*f.world, k.lifted, k.at, way));
+  };
+  for (size_t s = 0; s < 6; ++s) {
+    shown[s] = luminance({double{least[s][0]}, double{least[s][1]}, double{least[s][2]}});
+    want[s] = before_eye(*f.world, shown[s]);
+    has[s] = taken(s);
+    all_want += want[s];
+    all_has += has[s];
+  }
+  bool raised = all_want > all_has;
+  if (raised) {
+    const double more = std::min(all_want / std::max(all_has, 1e-9), kMostLift);
+    k.lifted.gain = static_cast<float>(k.lifted.gain * more);
+    for (size_t s = 0; s < 6; ++s) {
+      for (float& c : k.lifted.cube[s]) c = static_cast<float>(c * more);
+      has[s] = taken(s);
+    }
+  }
+  // What a side still lacks comes from the room, in the colour the game gives that side.
+  const double bright = std::max(double{f.world->relight.settings.bright}, 1e-9);
+  for (size_t s = 0; s < 6; ++s) {
+    if (want[s] <= has[s]) continue;
+    raised = true;
+    const double rest = (want[s] - has[s]) / std::max(shown[s], 1e-9) / bright;
     for (size_t c = 0; c < 3; ++c)
-      side[c] = static_cast<float>(side[c] * more + rest * double{least[c]});
-  f.figures[size_t(k.figure) - first].light = &k.lifted;
+      k.lifted.cube[s][c] += static_cast<float>(rest * double{least[s][c]});
+  }
+  if (raised) f.figures[size_t(k.figure) - first].light = &k.lifted;
 }
 
 void guests_on_smoke(const ba::BspLiving& world, std::span<const ge::bake::Light> guests,

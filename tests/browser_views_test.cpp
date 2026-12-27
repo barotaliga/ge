@@ -66,7 +66,7 @@ TEST(letters_are_words_on_the_search_line_and_keys_elsewhere) {
   s.type("dm3");
   CHECK(s.press(&BrowserInput::join) == BrowserResult::none);  // back to the list
   CHECK(!s.page.searching() && s.page.rows().size() == 2);
-  s.type("b");
+  s.type("l");
   CHECK(s.page.is_favourite(s.page.rows()[0]) && s.page.search() == "dm3");
   CHECK(s.press(&BrowserInput::join) == BrowserResult::join);
 }
@@ -85,10 +85,10 @@ TEST(up_from_the_first_row_goes_to_a_search_line_that_is_drawn) {
   CHECK(!searching_after(&BrowserInput::down) && s.page.selected() == 0);
 }
 
-TEST(s_saves_the_words_under_a_number_and_frees_it) {
+TEST(k_keeps_the_words_under_a_number_and_frees_it) {
   Seated s;
   s.page.set_search("map:dm3");
-  s.type("s");
+  s.type("k");
   CHECK(s.cvar("sb_filter3") == "MAP:DM3=map:dm3");
   CHECK(!s.page.note().empty());
   s.page.input({});
@@ -100,7 +100,7 @@ TEST(s_saves_the_words_under_a_number_and_frees_it) {
   CHECK(s.page.rows().size() == 2 && s.page.saved_filters()[2].on);
   s.type("3");
   s.page.set_search("map:dm3");
-  s.type("s");
+  s.type("k");
   CHECK(s.cvar("sb_filter3").empty());
 }
 
@@ -114,7 +114,7 @@ TEST(space_opens_a_servers_match_and_its_players) {
   s.press(&BrowserInput::right);
   s.press(&BrowserInput::right);
   CHECK(s.page.preview_player() == 1);
-  s.type("p");
+  s.type("n");
   CHECK(s.page.is_friend("bo") && s.cvar("sb_maxping") == "0");
   s.page.set_search("");
   const int was = s.page.selected();
@@ -167,6 +167,43 @@ TEST(every_view_fits_a_small_and_an_upright_screen) {
   }
 }
 
+TEST(the_players_go_by_rows_where_the_game_says_and_the_keys_told_follow) {
+  Net net;
+  console::Console con;
+  ServerBrowser page;
+  page.attach(con);
+  net.host("alpha|dm2|1|zed");
+  net.host("gamma|dm3|2|anna,bo");
+  browser::BrowserGame game = net.game(page);
+  game.players_by_rows = true;
+  page.open(game);
+  net.run(page, 1.5);
+  const auto tells = [&](const char* words) {
+    const std::vector<std::string> told = page.keys();
+    return std::find(told.begin(), told.end(), words) != told.end();
+  };
+  CHECK(!tells("K KEEP") && !tells("Q WAIT"));
+  while (page.preview_order().size() != 2) {
+    BrowserInput down;
+    down.down = true;
+    page.input(down);
+  }
+  BrowserInput in;
+  in.typed = " ";
+  page.input(in);
+  CHECK(tells("UP/DOWN PLAYER") && tells("LEFT/RIGHT SERVER") && tells("SPACE BACK"));
+  const int first = page.preview_player();
+  BrowserInput down;
+  down.down = true;
+  page.input(down);
+  CHECK(page.preview_player() != first);
+  BrowserInput side;
+  side.left = side.right = false;
+  (page.selected() == 0 ? side.right : side.left) = true;
+  page.input(side);
+  CHECK(page.preview_order().size() == 1);
+}
+
 TEST(a_games_own_keys_stand_in_for_the_pages) {
   Net net;
   console::Console con;
@@ -179,7 +216,7 @@ TEST(a_games_own_keys_stand_in_for_the_pages) {
   page.open(game);
   net.run(page, 1.5);
   const std::vector<std::string> told = page.keys();
-  CHECK(std::find(told.begin(), told.end(), "T JOIN THE BEST") != told.end());
+  CHECK(std::find(told.begin(), told.end(), "T QUICK JOIN") != told.end());
   CHECK(std::find(told.begin(), told.end(), "SHIFT+F FILTERS") != told.end());
   BrowserInput in;
   in.typed = "j";

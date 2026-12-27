@@ -239,12 +239,12 @@ std::vector<PageRow> filter_table(const ServerBrowser& page) {
   return out;
 }
 
-std::vector<PageRow> column_table(const ServerBrowser::State& st) {
+std::vector<PageRow> column_table(const ServerBrowser::State& st, const ui::PageLetters& letters) {
   const std::vector<ui::PageColumn> all = server_columns();
   std::vector<PageRow> out;
   for (const auto& line : ui::column_choice_lines(st.columns, all, st.no_room, SIZE_MAX)) {
     PageRow row;
-    row.cells = {line.left, line.right};
+    row.cells = {ui::told_word(letters, line.left), line.right};
     row.faded = line.role == LetterRole::faded;
     out.push_back(std::move(row));
   }
@@ -370,8 +370,7 @@ void ServerBrowser::draw(ui::DrawList& out, const ui::PageLetters& letters,
   p.typed = st.typed;
   p.typing = st.searching;
   p.caret = dress.caret;
-  p.hint = st.searching ? "a player, a map, a mod or a mode"
-                        : key_words(Press::find) + " to find a player, a map, a mod or a mode";
+  p.hint = "player, map, mod, mode or ping:<60";
   const std::vector<Chip> chips = chips_into(*this, p.buttons);
   p.columns = ui::chosen_columns(st.columns, server_columns());
   // Nothing under a head tells nobody anything: BOTS stands only while a server has some.
@@ -401,7 +400,7 @@ void ServerBrowser::draw(ui::DrawList& out, const ui::PageLetters& letters,
   if (st.view == BrowserView::filters)
     beside("FILTERS", filter_table(*this), st.filter_top, st.filter_at);
   else if (st.view == BrowserView::columns)
-    beside("COLUMNS", column_table(st), st.column_top, st.column_at);
+    beside("COLUMNS", column_table(st, letters), st.column_top, st.column_at);
   else if (st.k.show.facts && !st.rows.empty())
     p.side = [&](PagePen& pen, const Rect& box) { server_panel(pen, *this, st, box); };
 
