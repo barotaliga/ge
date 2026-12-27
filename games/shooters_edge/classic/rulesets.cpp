@@ -17,88 +17,128 @@ using console::RuleLock;
 using console::RuleRefusal;
 using console::Ruleset;
 
-// Every ruleset but default turns off what this engine adds: the first four locks of each (the
-// teleporter windows show what waits on the other side, so no ruleset lets them on).
-constexpr std::array kSmackdownLocks{
+// THE SHARED LIST: everything this engine adds to a classic game that shows or does more for a
+// player than the original did. EVERY ruleset but `default`, in every game, holds all of it (each
+// is `kOurs` joined with the game's own locks), so a new setting that helps a player is locked in
+// every competition by one line here. A name the loaded game does not register locks nothing.
+constexpr std::array kOurs{
+    // The whole modern picture and sound, and another game's things.
     RuleLock{.name = "r_enhance", .value = "0"},
     RuleLock{.name = "cr_enabled", .value = "0"},
-    RuleLock{.name = "cl_speedjump", .value = "0"},
+    // Nothing shows a player what is not in their view: no far side of a teleporter, no reflection,
+    // no shadow round a corner, no light thrown through a door by who or what is behind it, no
+    // liquid thinner than the game's own, no view from elsewhere.
     RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "allow_scripts", .value = "0"},
-    RuleLock{.name = "cl_idrive", .value = "0"},
-    RuleLock{.name = "cl_safestrafe", .value = "0"},
-    RuleLock{.name = "cl_hud", .value = "0"},
-    RuleLock{.name = "cl_rollalpha", .value = "20"},
-    RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
-    RuleLock{.name = "r_shiftbeam", .value = "0"},
-    RuleLock{.name = "scr_allowsnap", .value = "1"},
-    RuleLock{.name = "cl_c2spps", .value = "0"},
-    RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
-    RuleLock{.name = "r_drawparticles", .value = "1"},
-    // Nothing shows a player what is not in their view: no liquid seen through, no reflection of
-    // what stands beside them, no shadow of a player round a corner or of an item that came back.
-    RuleLock{.name = "r_water_clear", .value = "0"},
     RuleLock{.name = "r_mirrors", .value = "0"},
     RuleLock{.name = "r_shadows_live", .value = "0"},
+    RuleLock{.name = "r_raytrace", .value = "0"},
+    RuleLock{.name = "r_living", .value = "0"},
+    RuleLock{.name = "r_fx_lights", .min = 0, .max = 1},
+    RuleLock{.name = "r_wateralpha", .value = "1"},
+    RuleLock{.name = "r_viewfrom", .value = "0"},
+    // Nothing points at a thing the game leaves to be noticed.
+    RuleLock{.name = "r_light_accents", .value = "0"},
+    RuleLock{.name = "r_fog_density", .value = "1"},
+    RuleLock{.name = "r_carrier_mark", .value = "0"},
+    RuleLock{.name = "r_player_signs", .value = "0"},
+    RuleLock{.name = "loc_draw", .value = "0"},
+    // Nothing plays for the player.
+    RuleLock{.name = "cl_speedjump", .value = "0"},
+    RuleLock{.name = "cl_quickweapon", .value = "0"},
+    RuleLock{.name = "cl_aimhelp_turn", .value = "0"},
+};
+// What more of ours Quake lets go of: its original has one figure for every player, no see-through
+// liquid in its maps, no shadow under a figure and no shell or pulse of light on a player or an
+// item. (Quake II and Quake III Arena have some of these of their own: there they are the game.)
+constexpr std::array kOursInQuake{
+    RuleLock{.name = "r_player_model", .value = "classic"},
+    RuleLock{.name = "r_water_clear", .value = "0"},
     RuleLock{.name = "r_shadows", .value = "0"},
+    RuleLock{.name = "r_powershells", .value = "0"},
+    RuleLock{.name = "r_itempulse", .value = "0"},
 };
-constexpr std::array kSmackdriveLocks{
-    RuleLock{.name = "r_enhance", .value = "0"},
-    RuleLock{.name = "cr_enabled", .value = "0"},
-    RuleLock{.name = "cl_speedjump", .value = "0"},
-    RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "allow_scripts", .value = "0"},
-    RuleLock{.name = "cl_hud", .value = "0"},
-    RuleLock{.name = "cl_rollalpha", .value = "20"},
-    RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
-    RuleLock{.name = "r_shiftbeam", .value = "0"},
-    RuleLock{.name = "scr_allowsnap", .value = "1"},
-    RuleLock{.name = "cl_c2spps", .value = "0"},
-    RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
-    RuleLock{.name = "r_drawparticles", .value = "1"},
-};
-constexpr std::array kQconLocks{
-    RuleLock{.name = "r_enhance", .value = "0"},
-    RuleLock{.name = "cr_enabled", .value = "0"},
-    RuleLock{.name = "cl_speedjump", .value = "0"},
-    RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "allow_scripts", .value = "0"},
-    RuleLock{.name = "cl_idrive", .value = "0"},
-    RuleLock{.name = "cl_hud", .value = "0"},
-    RuleLock{.name = "cl_rollalpha", .value = "20"},
-    RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
-    RuleLock{.name = "r_shiftbeam", .value = "0"},
-    RuleLock{.name = "cl_c2spps", .value = "0"},
-    RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
-    RuleLock{.name = "r_drawparticles", .value = "1"},
-    RuleLock{.name = "gl_outline", .value = "0"},
-};
-constexpr std::array kThunderdomeLocks{
-    RuleLock{.name = "r_enhance", .value = "0"},
-    RuleLock{.name = "cr_enabled", .value = "0"},
-    RuleLock{.name = "cl_speedjump", .value = "0"},
-    RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "allow_scripts", .value = "0"},
-    RuleLock{.name = "cl_idrive", .value = "0"},
-    RuleLock{.name = "cl_hud", .value = "0"},
-    RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
-    RuleLock{.name = "r_shiftbeam", .value = "0"},
-    RuleLock{.name = "cl_c2spps", .value = "0"},
-    RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
-};
-constexpr std::array kMtflLocks{
-    RuleLock{.name = "r_enhance", .value = "0"},
-    RuleLock{.name = "cr_enabled", .value = "0"},
-    RuleLock{.name = "cl_speedjump", .value = "0"},
-    RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "gl_detpacklights", .value = "0"},
-    RuleLock{.name = "gl_textureless", .value = "0"},
+
+// Lists of locks as one, at compile time.
+template <size_t... N>
+constexpr auto join(const std::array<RuleLock, N>&... lists) {
+  std::array<RuleLock, (N + ...)> all{};
+  size_t at = 0;
+  const auto put = [&](const auto& list) {
+    for (const RuleLock& l : list) all[at++] = l;
+  };
+  (put(lists), ...);
+  return all;
+}
+
+// `competition`'s own: the aids the games' community clients added over the years, which some
+// leagues allow and the original games never had.
+constexpr std::array kCommunityAids{
+    RuleLock{.name = "cl_hit_markers", .value = "0"},
+    RuleLock{.name = "v_viewheight", .value = "0"},
     RuleLock{.name = "r_fullbrightskins", .value = "0"},
-    RuleLock{.name = "vid_software_palette", .value = "1"},
-    RuleLock{.name = "cl_c2spps", .value = "0"},
-    RuleLock{.name = "r_picmip", .min = 0, .max = 3},
-    RuleLock{.name = "gl_max_size", .min = 512},
 };
+constexpr auto kCompetitionLocks = join(kOurs, kCommunityAids);
+constexpr auto kQuakeCompetitionLocks = join(kOurs, kOursInQuake, kCommunityAids);
+
+constexpr auto kSmackdownLocks = join(kOurs, kOursInQuake,
+                                      std::array{
+                                          RuleLock{.name = "allow_scripts", .value = "0"},
+                                          RuleLock{.name = "cl_idrive", .value = "0"},
+                                          RuleLock{.name = "cl_safestrafe", .value = "0"},
+                                          RuleLock{.name = "cl_hud", .value = "0"},
+                                          RuleLock{.name = "cl_rollalpha", .value = "20"},
+                                          RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
+                                          RuleLock{.name = "r_shiftbeam", .value = "0"},
+                                          RuleLock{.name = "scr_allowsnap", .value = "1"},
+                                          RuleLock{.name = "cl_c2spps", .value = "0"},
+                                          RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
+                                          RuleLock{.name = "r_drawparticles", .value = "1"},
+                                      });
+constexpr auto kSmackdriveLocks = join(kOurs, kOursInQuake,
+                                       std::array{
+                                           RuleLock{.name = "allow_scripts", .value = "0"},
+                                           RuleLock{.name = "cl_hud", .value = "0"},
+                                           RuleLock{.name = "cl_rollalpha", .value = "20"},
+                                           RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
+                                           RuleLock{.name = "r_shiftbeam", .value = "0"},
+                                           RuleLock{.name = "scr_allowsnap", .value = "1"},
+                                           RuleLock{.name = "cl_c2spps", .value = "0"},
+                                           RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
+                                           RuleLock{.name = "r_drawparticles", .value = "1"},
+                                       });
+constexpr auto kQconLocks = join(kOurs, kOursInQuake,
+                                 std::array{
+                                     RuleLock{.name = "allow_scripts", .value = "0"},
+                                     RuleLock{.name = "cl_idrive", .value = "0"},
+                                     RuleLock{.name = "cl_hud", .value = "0"},
+                                     RuleLock{.name = "cl_rollalpha", .value = "20"},
+                                     RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
+                                     RuleLock{.name = "r_shiftbeam", .value = "0"},
+                                     RuleLock{.name = "cl_c2spps", .value = "0"},
+                                     RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
+                                     RuleLock{.name = "r_drawparticles", .value = "1"},
+                                     RuleLock{.name = "gl_outline", .value = "0"},
+                                 });
+constexpr auto kThunderdomeLocks = join(kOurs, kOursInQuake,
+                                        std::array{
+                                            RuleLock{.name = "allow_scripts", .value = "0"},
+                                            RuleLock{.name = "cl_idrive", .value = "0"},
+                                            RuleLock{.name = "cl_hud", .value = "0"},
+                                            RuleLock{.name = "v_rollangle", .min = 0, .max = 5},
+                                            RuleLock{.name = "r_shiftbeam", .value = "0"},
+                                            RuleLock{.name = "cl_c2spps", .value = "0"},
+                                            RuleLock{.name = "cl_physfps", .min = 0, .max = 77},
+                                        });
+constexpr auto kMtflLocks = join(kOurs, kOursInQuake,
+                                 std::array{
+                                     RuleLock{.name = "gl_detpacklights", .value = "0"},
+                                     RuleLock{.name = "gl_textureless", .value = "0"},
+                                     RuleLock{.name = "r_fullbrightskins", .value = "0"},
+                                     RuleLock{.name = "vid_software_palette", .value = "1"},
+                                     RuleLock{.name = "cl_c2spps", .value = "0"},
+                                     RuleLock{.name = "r_picmip", .min = 0, .max = 3},
+                                     RuleLock{.name = "gl_max_size", .min = 512},
+                                 });
 
 // What the four strict rulesets refuse while a match is played, and our aids and the recipe
 // commands at all times.
@@ -172,8 +212,29 @@ constexpr std::array kAidsRefused{
     RuleRefusal{.command = "entshow"},
 };
 
+constexpr std::string_view kCompetition = "competition";
+constexpr std::string_view kCompetitionTitle =
+    "Fair play in any game: nothing that helps and that the original game did not have.";
+
+// The book of a game with no rulesets of its own.
+constexpr std::array kAny{
+    Ruleset{.name = "default", .title = "No rules: every setting as you like it."},
+    Ruleset{.name = kCompetition,
+            .title = kCompetitionTitle,
+            .locks = kCompetitionLocks,
+            .refused = kAidsRefused,
+            .team_macro_commands = kTeamMacroCommands,
+            .quiet_triggers = true},
+};
+
 constexpr std::array kQw{
     Ruleset{.name = "default", .title = "No rules: every setting as you like it."},
+    Ruleset{.name = kCompetition,
+            .title = kCompetitionTitle,
+            .locks = kQuakeCompetitionLocks,
+            .refused = kAidsRefused,
+            .team_macro_commands = kTeamMacroCommands,
+            .quiet_triggers = true},
     Ruleset{.name = "smackdown",
             .title = "The league rules for duels and team games: no movement scripts or aids, "
                      "the game as it was made.",
@@ -207,21 +268,23 @@ constexpr std::array kQw{
             .refused = kAidsRefused},
 };
 
-constexpr std::array kDuelLocks{
-    RuleLock{.name = "r_enhance", .value = "0"},
-    RuleLock{.name = "cr_enabled", .value = "0"},
-    RuleLock{.name = "cl_speedjump", .value = "0"},
-    RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "timescale", .value = "1"},
-    RuleLock{.name = "gl_lightmap", .value = "0"},
-    RuleLock{.name = "r_fullbright", .value = "0"},
-    RuleLock{.name = "gl_showtris", .value = "0"},
-    RuleLock{.name = "cam_chase", .value = "0"},
-    RuleLock{.name = "cl_maxfps", .min = 10, .max = 125},
-};
+constexpr auto kDuelLocks = join(kOurs, std::array{
+                                            RuleLock{.name = "timescale", .value = "1"},
+                                            RuleLock{.name = "gl_lightmap", .value = "0"},
+                                            RuleLock{.name = "r_fullbright", .value = "0"},
+                                            RuleLock{.name = "gl_showtris", .value = "0"},
+                                            RuleLock{.name = "cam_chase", .value = "0"},
+                                            RuleLock{.name = "cl_maxfps", .min = 10, .max = 125},
+                                        });
 
 constexpr std::array kQ2{
     Ruleset{.name = "default", .title = "No rules: every setting as you like it."},
+    Ruleset{.name = kCompetition,
+            .title = kCompetitionTitle,
+            .locks = kCompetitionLocks,
+            .refused = kAidsRefused,
+            .team_macro_commands = kTeamMacroCommands,
+            .quiet_triggers = true},
     Ruleset{.name = "duel",
             .title = "The rules of Quake II duels: the game as it was made, nothing that helps.",
             .locks = kDuelLocks,
@@ -234,6 +297,7 @@ constexpr std::array kQ2{
 char plain(char c) { return static_cast<char>(static_cast<unsigned char>(c) & 0x7f); }
 
 bool is_query_after(std::string_view text, std::string_view word) {
+  while (text.size() >= 2 && text[0] == '^') text.remove_prefix(2);  // a chat's colour code
   if (text.size() < word.size()) return false;
   for (size_t i = 0; i < word.size(); ++i)
     if (plain(text[i]) != word[i]) return false;
@@ -247,6 +311,7 @@ bool is_query_after(std::string_view text, std::string_view word) {
 
 }  // namespace
 
+std::span<const Ruleset> competition_rulesets() { return kAny; }
 std::span<const Ruleset> qw_rulesets() { return kQw; }
 std::span<const Ruleset> q2_rulesets() { return kQ2; }
 

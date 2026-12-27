@@ -1,21 +1,19 @@
 // THE CLASSIC GAMES' COMPETITION RULESETS (docs/porting/settings.md § Rulesets): the books the
-// engine's rulesets (console/ruleset.hpp) choose from, one for QuakeWorld and one for Quake II,
-// and how a player tells the others which one they keep.
+// engine's rulesets (console/ruleset.hpp) choose from, and how a player tells the others which one
+// they keep.
 //
-// - QUAKEWORLD'S BOOK: `default` and the five rulesets its leagues ask for by name: `smackdown`
-//   (duels and team games), `smackdrive`, `qcon`, `thunderdome` and `mtfl` (team fortress). Each
-//   holds the settings and refuses the commands those leagues forbid while a match is played.
-// - QUAKE II'S BOOK: `default` and `duel`, the game as its duel players know it: nothing the
-//   classic client calls a cheat (lightmaps alone, the world full bright, the triangles shown,
-//   the third person) and the frame rate inside the game's own 10 to 125.
-// - EVERY RULESET BUT `default` turns off what this engine adds to the classic games: classic
-//   enhance (`r_enhance 0`), the remix (`cr_enabled 0`), the easy jump (`cl_speedjump 0`), the
-//   teleporter windows (`r_teleports_view 0`: a look at the other side is a player's edge) and
-//   the rocket jump helpers (`+rjump`, `+rrjump`), so a ruleset's game is the original one.
-// - SMACKDOWN ALSO KEEPS WHAT IS OUT OF VIEW OUT OF SIGHT: no liquid is seen through
-//   (`r_water_clear 0`), nothing mirrors the room (`r_mirrors 0`), and no player, monster or item
-//   casts a shadow (`r_shadows_live 0`, `r_shadows 0`), which would come round a corner before
-//   them.
+// - ONE SHARED LIST (`kOurs` in the .cpp) names everything this engine adds that shows or does
+//   more for a player than the original game did: classic enhance and the remix, reflections, our
+//   shadows, the teleporter windows, light thrown round corners, markers, the easy jump. Every
+//   ruleset but `default` holds all of it. What the original game has itself is never on it.
+// - `competition` IS IN EVERY GAME'S BOOK under that one name: the shared list and the aids
+//   community clients added (bright enemies, hit marks, a raised eye), and no script reads what the
+//   player holds. A server asks for it with `sv_ruleset competition`.
+// - A GAME WITH NO BOOK OF ITS OWN HAS `competition_rulesets` (`default` and `competition`): its
+//   module's row leaves `rulesets` unanswered.
+// - QUAKEWORLD'S BOOK adds the five rulesets its leagues ask for by name: `smackdown` (duels and
+//   team games), `smackdrive`, `qcon`, `thunderdome` and `mtfl` (team fortress). QUAKE II'S adds
+//   `duel`. Each is the shared list and what those leagues forbid; what they allow stays allowed.
 // - TELLING OTHERS: the ruleset rides in the user info (`*rsn` on QuakeWorld, which every server
 //   keeps and shows in `user <name>` and its demos; `rsn` on Quake II), and the client answers a
 //   chat line `f_ruleset` (said by anyone, or by `f_ruleset check`) with its server, its version
@@ -29,7 +27,8 @@
 // ge:keywords tournament official rsn f_ruleset fair-play fairness-reply q1_rulesets q2_rulesets
 // ge:keywords fakeshaft_words f_fakeshaft cl_fakeshaft
 // ge:keywords fair_query ruleset_reply fairreplies r_enhance cr_enabled cl_speedjump rjump
-// ge:keywords r_teleports_view r_water_clear r_mirrors r_shadows_live
+// ge:keywords r_teleports_view r_water_clear r_mirrors r_shadows_live unfair-advantage shared-list
+// ge:keywords competition_rulesets league
 // ge:skill classic console
 // ge:test tests/classic_rulesets_test.cpp
 #pragma once
@@ -42,6 +41,8 @@
 
 namespace ge::classic {
 
+// The book of every game that brings none of its own: `default` and `competition`.
+std::span<const console::Ruleset> competition_rulesets();
 // QuakeWorld's book (Quake played on its servers too), `default` first.
 std::span<const console::Ruleset> qw_rulesets();
 // Quake II's book, `default` first.

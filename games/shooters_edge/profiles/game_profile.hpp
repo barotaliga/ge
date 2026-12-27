@@ -166,9 +166,9 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   std::span<const ge::console::Ruleset> (*rulesets)() = nullptr;
 };
 
-// The rulesets `g`'s players play under.
+// The rulesets `g`'s players play under: every game's common ones where it has none of its own.
 inline std::span<const ge::console::Ruleset> rulesets_of(const GameProfile& g) {
-  return g.rulesets != nullptr ? g.rulesets() : std::span<const ge::console::Ruleset>();
+  return g.rulesets != nullptr ? g.rulesets() : ge::classic::competition_rulesets();
 }
 
 inline constexpr ProgramFile kQ1Multiplayer[] = {{.name = "qwprogs.dat"}, {.name = "progs.dat"}};

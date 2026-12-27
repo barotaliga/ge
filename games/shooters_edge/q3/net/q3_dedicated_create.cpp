@@ -144,6 +144,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->config.host.node_seed = uint64_t(c.seed) + 1;
   if (const auto mode = c.rules.find("sv_protocol"); mode != c.rules.end())
     g->config.host.protocol = mode->second;
+  if (const auto rs = c.rules.find("sv_ruleset"); rs != c.rules.end())
+    g->config.ruleset = rs->second;
   g->config.seed = c.seed;
   g->config.host_name = c.hostname;
   g->config.version = kProgramVersion;

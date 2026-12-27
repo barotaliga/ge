@@ -41,6 +41,7 @@
 #include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "shooters_edge/q2/menu/q2_plate_letters.hpp"
+#include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -531,7 +532,9 @@ TEST(the_ruleset_row_offers_the_games_book) {
                         std::span<const ge::console::Ruleset> book) {
     const shooters_edge::menu::Entry* row = nullptr;
     for (const shooters_edge::menu::Entry& e : table.entries)
-      if ((e.page == "options" || e.page == "moreoptions") && e.id == "ruleset") row = &e;
+      if ((e.page == "options" || e.page == "moreoptions" || e.page == "prefs") &&
+          e.id == "ruleset")
+        row = &e;
     CHECK(row != nullptr && row->needs == "ruleset");
     if (row == nullptr) return;
     CHECK(row->choices.size() == book.size());
@@ -540,6 +543,7 @@ TEST(the_ruleset_row_offers_the_games_book) {
   };
   check(shooters_edge::menu::classic_menu(), ge::classic::qw_rulesets());
   check(shooters_edge::menu::q2_menu(), ge::classic::q2_rulesets());
+  check(shooters_edge::menu::q3_menu(), ge::classic::competition_rulesets());
 }
 
 TEST(classic_remix_is_one_page_of_the_cr_settings) {

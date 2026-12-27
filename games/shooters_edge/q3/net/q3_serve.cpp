@@ -11,6 +11,8 @@
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "server/admission.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -47,6 +49,13 @@ bool Q3Serve::rules_has(int slot) const {
 }
 void Q3Serve::rules_forget(int slot) { game->clients[slot].pers.connected = sv::Q3Connected::no; }
 std::string Q3Serve::rules_connect(int slot, std::string info, bool first) {
+  // A competition server's ruleset. A watcher here takes a side without connecting again, so
+  // everyone who comes in keeps to it, whatever side they ask for.
+  if (first)
+    if (std::string why = ge::server::ruleset_refusal(
+            config.ruleset, ge::gen3::info_get(info, gc::ruleset_info_key(true)), false);
+        !why.empty())
+      return why;
   game->user_info[slot] = std::move(info);
   return sv::q3_client_connect(*game, slot, first, false);
 }
@@ -130,6 +139,7 @@ void Q3Serve::rules_info_pairs(std::string& info) const {
   serve_pair(info, "capturelimit", std::to_string(set.capture_limit));
   serve_pair(info, "dmflags", std::to_string(set.dm_flags));
   serve_pair(info, "g_needpass", set.password.empty() ? "0" : "1");
+  if (!config.ruleset.empty()) serve_pair(info, "ruleset", config.ruleset);
   serve_pair(info, "g_maxGameClients", std::to_string(set.max_game_clients));
   serve_pair(info, "gamename", "baseq3");
   // Another game's map: a client of ours opens that game's files for it (client/remix.hpp).
