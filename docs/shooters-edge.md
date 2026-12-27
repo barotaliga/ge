@@ -302,7 +302,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   the console, 2 a menu, whose pointer then hovers and clicks; 4 a demo's play bar; default 7), so
   `m_release 5` keeps it through a menu, which the keys then drive. `m_pointer`
   dresses the system's pointer as a picture of the game's own (docs/input.md § The pointer's
-  picture), 0 the plain arrow. Closing the window quits.
+  picture), 0 the pointer the game was made with (the plain arrow, or Quake III Arena's cross). Closing the window quits.
 - **The main menu** (ESCAPE; ESCAPE again goes back, and out of it at its root):
   Quake's pages (§ The main menu), every row the game can do working and the rest dimmed.
 - **The console** (the key under ESCAPE): `map <name>` changes the map, `sv <line>` runs a line on
@@ -2352,6 +2352,15 @@ back a `LookButton` with `Press::filter` and its place in the list.
 Our server's info carries what a browser lists: `map`,
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
+
+**Joining opens the server's game (M150i).** Whatever game is loaded, a server joined or watched
+(`connect`, `observe`, JOIN A GAME, a hub's link, a friend's game from Discord) makes its game the
+one played. Beside every join the server is asked each built game's status question
+(`net/join_game.hpp`); when another game's reader takes the answer, the window leaves the join,
+opens that game as SELECT GAME does (`fs_basegame` becomes it) and says the same line again
+(`client/main_join.cpp`). The loaded game's own servers are joined without waiting. An address with
+no port is asked at each game's own port. A game that is not added is said so, SELECT GAME opens to
+add it, and the join goes on once it is there.
 
 **Demos from anywhere (M18k2, M149).** DEMOS on every game's main menu (`menu_demos`,
 `menu/demos_page.hpp`) lists every recording the loaded game knows: those under its own folder,

@@ -55,6 +55,13 @@ constexpr ListSetting kListSettings[] = {
 
 ge::net::ServerQuery rtcw_query() {
   auto query = ge::gen3::listed_query<kMatches>();
+  // Our own servers say in a word how the match stands.
+  query.read_status = [](const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
+    if (!ge::gen3::read_listed_status(kMatches, data, size, out)) return false;
+    for (const auto& [key, value] : out.keys)
+      if (key == "status") out.state = value;
+    return true;
+  };
   query.listing = listing_protocol("rtcw");
   query.protocol = ge::net::protocol_id("shooters_edge", 1);
   return query;

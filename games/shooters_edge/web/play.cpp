@@ -241,6 +241,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
             error);
       drawn = l.map.get();
       world_models = l.server->models.size();
+      ge::web::say("");  // the picture is up: the page takes its loading screen away
       told = -1;
     }
 

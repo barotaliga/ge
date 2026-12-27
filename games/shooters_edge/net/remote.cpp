@@ -434,6 +434,7 @@ constexpr double kAskAgainWithinS = 120;
 void remote_leave_game(Remote& r, bool game_was_open) {
   const bool wanted = r.active || steady_s() - r.asked_at_s < kAskAgainWithinS;
   remote_disconnect(r);
+  join_game_stop(r.join_game);
   r.left = false;  // the new game opens its own title, not a left server's
   if (!game_was_open && wanted) r.ask_again = r.asked;
   r.asked.clear();

@@ -624,6 +624,7 @@ const OwnLook& q3_look() {
                             .games = games_own,
                             .demos = demos_own,
                             .pointer = pointer_own,
+                            .pointers = q3_pointers(),
                             .load_enhanced = load_enhanced};
   return look;
 }

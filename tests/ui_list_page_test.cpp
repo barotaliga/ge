@@ -186,7 +186,40 @@ TEST(two_names_are_both_told_and_a_row_may_be_one_text) {
   ui::draw_list_page(out, l, p);
   CHECK(said_that(said, "old match.rec"));
   CHECK(std::any_of(said.begin(), said.end(),
-                    [](const Said& s) { return s.text.ends_with("... vs blue"); }));
+                    [](const Said& s) { return s.text.ends_with(".. vs blue"); }));
+}
+
+TEST(names_are_cut_last_and_the_shorter_of_two_stays_whole) {
+  // Letters all as wide as a figure: 48 across the frame is about 44 for the columns.
+  std::vector<Said> said;
+  ui::DrawList out;
+  const PageLetters l = letters_of(true, said);
+  const float w = 48 * l.width("0");
+  out.begin(static_cast<int>(w), static_cast<int>(1.5f * w));
+  ui::ListPage p;
+  p.frame = {0, 0, w, 1.5f * w};
+  p.columns = {{.id = "date", .head = "DATE"},
+               {.id = "who", .head = "WHO", .rests = true, .pair = " vs "},
+               {.id = "score", .head = "SCORE", .right = true},
+               {.id = "map", .head = "MAP"}};
+  p.rows = 1;
+  std::string who;
+  p.row = [&](size_t) { return ui::PageRow{.cells = {"2026-12-27", who, "12-34", "dm6"}}; };
+  const auto told = [&](const std::string& names) {
+    who = names;
+    said.clear();
+    ui::draw_list_page(out, l, p);
+    for (const Said& s : said)
+      if (s.text.find(" vs ") != std::string::npos) return s.text;
+    return std::string();
+  };
+  const std::string easy = "Fitthtpc vs Jesper";
+  CHECK(told(easy) == easy);  // the columns moved closer
+  const std::string one = told("Fitthtpc the great of the north vs Jesper");
+  CHECK(one.ends_with(".. vs Jesper") && one.size() > easy.size());
+  const std::string two = told("Fitthtpc the great vs Jesper the greatest");
+  const size_t mid = two.find(".. vs ");
+  CHECK(mid != std::string::npos && mid >= 4 && two.ends_with(".."));
 }
 
 TEST(the_buttons_stand_beside_the_search_or_under_it) {
@@ -239,7 +272,7 @@ TEST(the_search_box_shows_the_end_of_what_is_typed_and_the_keys_wrap) {
   said.clear();
   ui::draw_list_page(out, l, p);
   CHECK(std::any_of(said.begin(), said.end(), [](const Said& s) {
-    return s.text.starts_with("...") && s.text.ends_with("till the end");
+    return s.text.starts_with("..") && s.text.ends_with("till the end");
   }));
   std::vector<float> lines;  // each key by its line, and what it does after it
   for (size_t i = 0; i < said.size(); i++) {

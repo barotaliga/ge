@@ -122,6 +122,8 @@ constexpr Entry kQ3[] = {
     row(Switch{"input", "cl_freelook", "FREE LOOK", "The mouse looks up and down."}),
     row(Switch{"input", "cg_autoswitch", "AUTOSWITCH WEAPONS",
                "A weapon you pick up is taken in hand at once."}),
+    row(Pick{"input", "m_pointer", "MOUSE POINTER",
+             "The pointer in the menus: the original, or another of the game's.", kPointers}),
     leave("input"),
 
     // SYSTEM SETUP's DISPLAY, SOUND and NETWORK (GRAPHICS is the shared picture page: q3_menu).
