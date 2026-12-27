@@ -110,7 +110,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
-  pass.SetBindGroup(0, v.frame.ground);  // the part bsp.draw is laid out for
+  pass.SetBindGroup(0, world_frame(d, v.frame));
   pass.SetBindGroup(1, d.trace.group);
   pass.SetBindGroup(2, d.group);
   if (d.pages) pass.SetBindGroup(3, d.pages->group());
@@ -143,7 +143,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   // The solid faces by their own shorter shader where the look has one: the whole one of them,
   // since no cull has parted a view's faces by the light that reaches them.
   if (living_now(d, d.options)) {
-    draw_living_faces(d, pipelines, pass, false, share);
+    draw_living_faces(d, pipelines, pass, v.frame, false, share);
     ++rec.current().draws;
     pass.SetPipeline(pipelines.render(d.p_others));
     draw_faces(std::span(kDrawn).subspan(1));

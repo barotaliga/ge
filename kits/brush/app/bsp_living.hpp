@@ -112,8 +112,10 @@ void prepare_bsp_living(gpu::Device& device, BspDraw& draw, std::span<const bake
 void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
-// own. `share`: those of one view alone (bsp_views.hpp), in place of `culled`.
+// own (`frame`: the view's, of which these faces read `walls`, few enough for a browser). `share`:
+// those of one view alone (bsp_views.hpp), in place of `culled`.
 void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
-                       wgpu::RenderPassEncoder& pass, bool culled, const BspShare* share = nullptr);
+                       wgpu::RenderPassEncoder& pass, const render::FrameGroup& frame, bool culled,
+                       const BspShare* share = nullptr);
 
 }  // namespace ge::brush::app

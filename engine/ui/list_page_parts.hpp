@@ -15,9 +15,9 @@
 namespace ge::ui {
 
 float page_margin(const PagePen& pen);
-// The keys on as many lines as they need at the box's foot, the news over them. Its top.
-float draw_page_keys(PagePen& pen, const Rect& box, const std::vector<std::string>& keys,
-                     std::string_view news);
+// The keys on as many lines as they need at the box's foot, clear of the corners the letters ask
+// for. The line over them, for the news.
+Rect draw_page_keys(PagePen& pen, const Rect& box, const std::vector<std::string>& keys);
 
 void draw_page_rule(PagePen& pen, const Rect& line);
 LetterRole row_role(const PageRow& row, bool picked);

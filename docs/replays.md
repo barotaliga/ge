@@ -893,6 +893,10 @@ is any game's.
   whole, now and then during a long scan and at its end. Damaged, or from another reader version, it
   is no index and everything is read again. A folder that does not open now keeps its recordings in
   the index, unlisted.
+- **Another game's files.** Games may share an ending or a folder. The reader answers false with
+  `ReadState::elsewhere`, and the file is known, not opened again, and in no list, search or count.
+  In a folder that has shown one, a file not read yet is listed only once it is known to be this
+  game's.
 - **The search** (`library_search.hpp`) takes a player's words: each must be found, a part is enough,
   capitals and accents do not matter; `map:`, `player:`, `team:`, `date:`, `score:` and others look in
   one place, `-` leaves out. A date is read in the ways people write it, whole or in part, the day
@@ -920,6 +924,38 @@ is any game's.
 
 Measured (`labs recordings`, -O2, the container's four cores, 10,000 recordings, 4 MB of words): the
 index read in 13 ms, the list made in 16 ms on the library's thread, a search about 1 ms a word.
+
+## Recordings on the net (M149i)
+
+`NetRecordings` (`engine/replay/net_recordings.hpp`) lists the recordings of the sites a player added
+and fetches the one he asks for. `demo_sources` holds the sites, `;` between them. A word in front
+says what an address is:
+
+| Address | What it is | Its list |
+| --- | --- | --- |
+| `hub:HOST` or `hub:HOST:PORT` | a hub (`docs/hub.md`), and the relays it knows | `/v1/demos`, page after page |
+| `relay:HOST:PORT` | a TV server's own recordings | `/demo_filenames`, or `/demo_filenames.txt` |
+| `archive:ITEM` or `archive:ITEM/FOLDER` | an item of the Internet Archive | its metadata |
+| `github:OWNER/REPOSITORY`, then `@VERSION`, then `/FOLDER` | a repository | its tree |
+
+An address with no word is a hub's; a page's address at one of the two known sites is understood. A
+hub is asked over https first; one with a port that answers as no hub is tried as a relay.
+
+- **Asked when looked at.** No site is asked before `open`, and none more than once in ten minutes.
+  A request carries nothing of the player's. A game may hand in a proxy.
+- **Archives.** At an item or in a repository an archive is looked into where it lies, by asking for
+  its directory alone (`vfs::list_zip_in`), and one recording is taken out of it by its own bytes. A
+  game hands in the kinds of its own (`ArchiveKind`). Past 64 archives at one site the small ones are
+  not looked into.
+- **A fetch** is one at a time, beside the game, and goes on while the page is closed. The file is
+  `.part` until its size, the digest the site gives and its packing are right.
+- **Where it goes.** `net-demos/<site>/<folder>/<file>`, in letters every system takes. A hub's file is
+  named by its match: `<server>/<date> <time> <mode> <map>`, in UTC. The game puts `net-demos` among
+  the library's own folders, so the file is one of the player's from then on and its row on the net
+  is gone while it is there.
+
+`tests/replay_recording_site_test.cpp` holds the addresses, lists and names;
+`tests/replay_recordings_page_net_test.cpp` fetches from a server of its own. No test asks a site.
 
 ## Timedemo (M85)
 

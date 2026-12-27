@@ -183,6 +183,7 @@ ui::PageLetters block_letters(float unit) {
   l.words = [=](ui::DrawList& out, ui::Vec2 at, std::string_view t, ui::LetterRole role) {
     const ui::Color ink = role == ui::LetterRole::plain   ? ui::hex(0xd8a860)
                           : role == ui::LetterRole::faded ? ui::hex(0x8a7a68)
+                          : role == ui::LetterRole::key   ? ui::hex(0xffffff)
                                                           : ui::hex(0xf2ece0);
     for (size_t i = 0; i < t.size(); i++)
       out.text(*font, size, at.x + cell * (static_cast<float>(i) + 0.5f), at.y + size * 0.82f,
@@ -329,7 +330,7 @@ void run(lab::Lab& lab) {
   key.back = false;
   key.panel = true;
   page->input(key);
-  picture(lab, *page, "server-filters", "THE FILTERS, ON TAB",
+  picture(lab, *page, "server-filters", "THE FILTERS, ON V",
           "a row a filter beside the list, its value at the right");
   page->input(key);
   key.panel = false;

@@ -25,7 +25,7 @@ void draw_sky_faces(const BspDraw& d, wgpu::RenderPassEncoder& pass,
                     const wgpu::RenderPipeline& pipeline, const r::FrameGroup& frame, bool all,
                     r::FrameRecorder& rec) {
   pass.SetPipeline(pipeline);
-  pass.SetBindGroup(0, frame.ground);
+  pass.SetBindGroup(0, world_frame(d, frame));
   pass.SetBindGroup(1, d.trace.group);
   pass.SetBindGroup(2, d.group);
   if (d.pages) pass.SetBindGroup(3, d.pages->group());
