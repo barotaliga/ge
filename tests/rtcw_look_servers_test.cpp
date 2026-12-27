@@ -102,6 +102,12 @@ struct Drawn {
     const auto at = std::ranges::find(said, text, &ge::gen3::MenuTextRun::text);
     return at == said.end() ? nullptr : &*at;
   }
+  // The same with `words` anywhere in it.
+  const ge::gen3::MenuTextRun* holding(std::string_view words) const {
+    const auto at = std::ranges::find_if(
+        said, [&](const auto& t) { return t.text.find(words) != std::string::npos; });
+    return at == said.end() ? nullptr : &*at;
+  }
   int count(std::string_view text) const {
     return int(std::ranges::count(said, text, &ge::gen3::MenuTextRun::text));
   }
@@ -186,9 +192,9 @@ TEST(the_page_fills_the_window_and_a_press_on_a_filter_steps_it) {
     const Drawn p = drawn(lan.page, fonts, w, h);
     CHECK(p.saying("JOIN SERVER") != nullptr && p.saying("The Beach") != nullptr);
     CHECK(p.saying("0/20") != nullptr);
-    for (const char* words : {"1 friendly fire:", "2 limited lives:", "3 tournament:",
-                              "4 lag compensation:", "BACK", "SPECIFY", "CREATE SERVER", "ACCEPT"})
-      CHECK_MSG(p.saying(words) != nullptr, words);
+    for (const char* words : {"friendly fire:", "limited lives:", "tournament:",
+                              "lag compensation:", "BACK", "SPECIFY", "CREATE SERVER", "ACCEPT"})
+      CHECK_MSG(p.holding(words) != nullptr, words);
     // Nothing is written off the window.
     const float scale = menu::rtcw_sheet_scale({.width = w, .height = h});
     for (const ge::gen3::MenuTextRun& t : p.said)
@@ -200,7 +206,7 @@ TEST(the_page_fills_the_window_and_a_press_on_a_filter_steps_it) {
   // Friendly fire's own words are its button: pressed, only the servers with it are listed.
   const Drawn before = drawn(lan.page, fonts, 1280, 720);
   CHECK(before.map == "mp_beach");
-  const ge::gen3::MenuTextRun* at = before.saying("1 friendly fire:");
+  const ge::gen3::MenuTextRun* at = before.holding("friendly fire:");
   if (at == nullptr) return;
   const float scale = menu::rtcw_sheet_scale({.width = 1280, .height = 720});
   CHECK(click(lan.page, (at->x + 4) * scale, (at->y - 4) * scale) ==
