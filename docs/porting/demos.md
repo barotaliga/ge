@@ -24,7 +24,7 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 | Shell | `games/shooters_edge/client/demo_library.hpp`, `demo_board.hpp`, `menu/demos_page.hpp` | DEMOS in every game: the game's reader (map, mode, players, teams, final scores) behind the library, the packs' own recordings, the page and its looks |
 | Shell | `games/shooters_edge/client/demo_convert.hpp` (each game's pairs from its row's `convert_stream`), `demo_v2.hpp`, `demo_pack.hpp`, `demo_dzip.hpp` | Conversion as a stream; the client recording for the oldest clients; recordings packed in replay file v2 and back exactly; dzip archives |
 | Shell | `games/shooters_edge/client/demo_video.hpp`, `demo_caption.hpp`, `demo_voice.hpp`, `demo_sound.hpp`, `timedemo.hpp` | A demo as a video with captions, voices and sounds; the demo benchmark |
-| Shell | `games/shooters_edge/client/recording_tv.hpp`, `tv_live.hpp`, `listen_record.hpp` | A recording still being written broadcast in one-second blocks; a live broadcast played as a growing demo; `record` on the listen game |
+| Shell | `games/shooters_edge/client/tv_live.hpp`, `listen_record.hpp` | A live broadcast played as a growing demo; `record` on the listen game |
 | Shell | `games/shooters_edge/livemap/` | The live map from a match or a demo |
 
 ## Each game's

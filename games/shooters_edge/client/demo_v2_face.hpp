@@ -26,7 +26,7 @@
 #include "shooters_edge/client/demo_caption.hpp"
 #include "shooters_edge/client/demo_commands.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
+#include "tv/growing_file.hpp"
 
 namespace shooters_edge::client::detail::demo_v2 {
 
@@ -40,12 +40,12 @@ inline constexpr uint32_t kFteFloatCoords = 0x8000, kFteChunkedDownloads = 0x200
 inline constexpr uint32_t kMvdFloatCoords = 0x1, kMvdHighLagTeleport = 0x2;
 inline constexpr uint32_t kMultiviewTrack = 1;
 inline constexpr uint32_t kBytesTrack =
-    kRecordingTrack;  // recording_tv.hpp; a module's: its ReplayFace
+    ge::tv::kRawStreamTrack;  // tv/growing_file.hpp's; a module's: its ReplayFace
 // A client recording's own commands (demo_commands.hpp): past every game module's own track.
 inline constexpr uint32_t kCommandsTrack = 16;
 inline constexpr size_t kBytesBlock = size_t{256} << 10;
 inline constexpr int64_t kBlockMs = 1000;
-inline constexpr const char* kGame = "shooters_edge";
+inline constexpr const char* kGame = kReplayGame;
 // The newest coder revision this build writes, the file's behaviour version (`Face::coder`).
 inline constexpr int kCoder = 2;
 

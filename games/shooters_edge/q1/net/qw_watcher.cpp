@@ -9,14 +9,15 @@
 #include <span>
 #include <string>
 
+#include "shooters_edge/client/demo_v2.hpp"
+
 namespace shooters_edge::net {
 
 namespace {
 
 void feed(QwWatcher& w) {
   if (w.recording.bytes.size() <= w.fed) return;
-  client::recording_broadcast_add(w.cast,
-                                  std::span<const uint8_t>(w.recording.bytes).subspan(w.fed));
+  w.cast.append(std::span<const uint8_t>(w.recording.bytes).subspan(w.fed));
   w.fed = w.recording.bytes.size();
 }
 
@@ -39,7 +40,7 @@ void watcher_start(QwWatcher& w, gn::Transport& t, const gn::Address& server, Cl
   w.ended = false;
   ge::replay::Meta m = {{"recorder", "watcher"}, {"server", gn::to_string(server)}};
   m.insert(m.end(), meta.begin(), meta.end());
-  client::recording_broadcast_begin(w.cast, m);
+  w.cast.start(client::kReplayGame, m);
   client_start(w.client, t, server, cfg, static_cast<double>(now_us) / 1e6);
   w.client.record = &w.recording;
 }
@@ -49,7 +50,7 @@ void watcher_tick(QwWatcher& w, int64_t now_us) {
   if (w.follow) follow_tick(w.camera, w.client);
   client_tick(w.client, now_us);
   feed(w);
-  client::recording_broadcast_tick(w.cast, now_us / 1000);
+  w.cast.clock(now_us / 1000);
   if (w.client.stage == ClientStage::dropped) watcher_stop(w);
 }
 
@@ -58,9 +59,8 @@ void watcher_stop(QwWatcher& w) {
   w.client.record = nullptr;
   record_stop(w.recording);
   feed(w);
-  client::recording_broadcast_end(
-      w.cast, {{"stage", client_stage_name(w.client.stage)},
-               {"frames", std::to_string(w.client.full_frames + w.client.delta_frames)}});
+  w.cast.finish({{"stage", client_stage_name(w.client.stage)},
+                 {"frames", std::to_string(w.client.full_frames + w.client.delta_frames)}});
   w.ended = true;
 }
 

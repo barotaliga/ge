@@ -229,4 +229,31 @@ void add_gen3_join_cvars(con::Console& c, const Gen3JoinDefaults& defaults) {
          .related = "cl_beginmapcmd"});
 }
 
+void add_gen3_predict_cvars(con::Console& c) {
+  con::Cvars& v = c.cvars();
+  v.add({.name = "cg_nopredict",
+         .fallback = "0",
+         .help = "Whether your own moves are drawn only as the server answers them, not run ahead "
+                 "of it.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: run ahead (the default); 1: as the server last had you",
+         .related = "cg_errordecay"});
+  v.add({.name = "cg_errordecay",
+         .fallback = "100",
+         .help = "How long your view takes to glide to where the server put you when it answers "
+                 "a move somewhere other than your game guessed, in milliseconds.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 1000,
+         .values = "100: the default; 0: there at once; 1..1000: that many milliseconds",
+         .related = "cg_nopredict"});
+  v.add({.name = "cg_showmiss",
+         .fallback = "0",
+         .help = "Whether each time the server answers your move somewhere other than your game "
+                 "guessed is printed, with how far off it was.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: quiet (the default); 1: printed",
+         .related = "cg_errordecay"});
+}
+
 }  // namespace shooters_edge::client

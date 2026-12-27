@@ -27,7 +27,6 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/net/qw_watcher.hpp"
@@ -52,7 +51,7 @@ struct Viewers {
   bool fed = true;
 
   void feed(cn::QwWatcher& w, int64_t now_ms) {
-    const std::span<const uint8_t> fresh = cl::recording_broadcast_fresh(w.cast);
+    const std::span<const uint8_t> fresh = w.cast.fresh();
     if (!fresh.empty()) fed = tv::tv_feed(node, fresh, now_ms) && fed;
     tv::Watch* watch[2] = {&early, &late};
     tv::tv_update(node, now_ms, [&](int link, std::span<const uint8_t> msg) {
@@ -93,9 +92,9 @@ void report(gl::Lab& lab, cn::QwWatcher& w, Viewers& v, const std::string& where
   t.rows.push_back({"frames seen", std::to_string(c.full_frames + c.delta_frames)});
   t.rows.push_back(
       {"recording bytes / broadcast bytes",
-       std::to_string(w.recording.bytes.size()) + " / " + std::to_string(w.cast.out.size())});
+       std::to_string(w.recording.bytes.size()) + " / " + std::to_string(w.cast.output().size())});
   t.rows.push_back({"broadcast blocks / TV node fed",
-                    std::to_string(w.cast.blocks) + " / " + (v.fed ? "yes" : "no")});
+                    std::to_string(w.cast.blocks()) + " / " + (v.fed ? "yes" : "no")});
   t.rows.push_back({"the late viewer's catch-up (blocks)", std::to_string(v.late_catch_up)});
   t.rows.push_back({"viewers given the whole view (of 2)", std::to_string(whole)});
   t.rows.push_back({"frames a viewer reads to the end", std::to_string(frames)});
@@ -106,7 +105,7 @@ void report(gl::Lab& lab, cn::QwWatcher& w, Viewers& v, const std::string& where
   lab.metric("watcher.active", c.full_frames + c.delta_frames > 0 ? 1 : 0, "bool");
   lab.metric("watcher.frames", static_cast<double>(c.full_frames + c.delta_frames), "frames");
   lab.metric("watcher.recording_bytes", static_cast<double>(w.recording.bytes.size()), "bytes");
-  lab.metric("watcher.broadcast_bytes", static_cast<double>(w.cast.out.size()), "bytes");
+  lab.metric("watcher.broadcast_bytes", static_cast<double>(w.cast.output().size()), "bytes");
   lab.metric("watcher.viewers_whole", whole, "viewers");
   lab.metric("watcher.ridden_share", frames > 0 ? static_cast<double>(ridden) / frames : 0,
              "share");

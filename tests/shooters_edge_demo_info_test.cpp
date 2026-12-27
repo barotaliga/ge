@@ -39,7 +39,7 @@ cl::Demo opened(const cl::MatchScript& m) {
 TEST(demo_info_lists_every_player_in_slot_order_with_the_codes_filled) {
   ge::console::Console con{false};
   const cl::Demo d = opened(cl::highlight_match());
-  const std::vector<cl::DemoInfoLine> rows =
+  const std::vector<ge::replay::RosterLine> rows =
       cl::demo_info_lines(d, "%-6n|%4h|%f|%Q|", false, con, nullptr);
   CHECK_MSG(rows.size() == 4, std::to_string(rows.size()));
   const cl::DemoState& s = d.state;
@@ -54,13 +54,13 @@ TEST(demo_info_lists_every_player_in_slot_order_with_the_codes_filled) {
     want += '|';
     want += std::to_string(s.frags[i]);
     want += "||";  // %Q dropped
-    CHECK_MSG(rows[i].text == want && !rows[i].header, rows[i].text + " / " + want);
+    CHECK_MSG(rows[i].text == want && !rows[i].heading, rows[i].text + " / " + want);
   }
-  const std::vector<cl::DemoInfoLine> head =
+  const std::vector<ge::replay::RosterLine> head =
       cl::demo_info_lines(d, "%-6n %h %W %", true, con, nullptr);
-  CHECK(head.size() == 5 && head[0].header && head[0].text == "Nick   Health Best Weap. ");
+  CHECK(head.size() == 5 && head[0].heading && head[0].text == "Nick   Health Best Weap. ");
   // The default reads the place (someplace with no names) and the weapon in hand.
-  const std::vector<cl::DemoInfoLine> plain =
+  const std::vector<ge::replay::RosterLine> plain =
       cl::demo_info_lines(d, cl::kMvdInfoSetup, false, con, nullptr);
   CHECK_MSG(plain[0].text.find(s.names[0] + " \x10") == 0, plain[0].text);
   // Not a multiview demo: nothing.
