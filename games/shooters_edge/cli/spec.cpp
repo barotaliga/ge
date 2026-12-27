@@ -105,6 +105,21 @@ std::vector<fs::path> series_files(const gc::Ctx& ctx) {
   return cl::series_settings_files(data_folder(ctx), cl::placed_folder(ctx.self_dir));
 }
 
+// Game `content`'s copy in the data folder (or the folder of its own), where the window took
+// it in (client/take_in.hpp); "" none.
+std::string taken_copy(const gc::Ctx& ctx, const ge::classic::content::Profile& content) {
+  std::string copy, why;
+  return cl::check_game_folder(data_folders(ctx).of(content.id), &copy, &why, content) ? copy : "";
+}
+
+// The game a hub's link names (`Ctx::link_game`), by its content row; null: it names none we know.
+const ge::classic::content::Profile* link_content(const gc::Ctx& ctx) {
+  return ctx.link_game.empty()
+             ? nullptr
+             : ge::classic::content::find_profile(ctx.link_game == "qw" ? "q1" : ctx.link_game);
+}
+
+// The game played: a hub link's when the player has it, else the one the settings and flags name.
 cl::BaseGame base_game(const gc::Ctx& ctx) {
   std::vector<std::string> plus;
   for (const std::string& name : setting_flags())
@@ -112,6 +127,9 @@ cl::BaseGame base_game(const gc::Ctx& ctx) {
   cl::BaseGame base = cl::read_base_game(series_files(ctx), plus);
   base.from = cl::placed_folder(ctx.self_dir);  // a relative install: from the programs' folder
   cl::settle_installs(base, data_folders(ctx), plus);
+  if (const auto* content = link_content(ctx);
+      content != nullptr && (!base.dir(content->id).empty() || !taken_copy(ctx, *content).empty()))
+    base.game = content->id;
   return base;
 }
 
@@ -129,9 +147,8 @@ cl::Args folders(const gc::Ctx& ctx) {
   } else if (const auto* content = ge::classic::content::find_profile(base.game);
              a.ask_install && content != nullptr) {
     // No install named (a game asked for by name, `path quake3`): its copy in the data folder,
-    // where the window took it in (client/take_in.hpp), when there is one.
-    std::string copy, why;
-    if (cl::check_game_folder(data_folders(ctx).of(content->id), &copy, &why, *content)) {
+    // when there is one.
+    if (const std::string copy = taken_copy(ctx, *content); !copy.empty()) {
       a.basedir = copy;
       if (!a.game_set) a.game = cl::game_of(copy, *content);
     }
@@ -410,17 +427,23 @@ void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std:
   w.insert(w.end(), {"+connect", address});
 }
 
-// A hub's Spectate link: the window joins as a spectator (the `spectator` setting it sends).
+// A hub's Spectate link: the window watches this one server; the player's own `spectator` setting
+// stays as it is.
 void spectate_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
   add_game_words(ctx, w);
-  w.insert(w.end(), {"+set", "spectator", "1", "+connect", address});
+  w.insert(w.end(), {"+observe", address});
 }
 
 // A hub's Watch link ("Open in the game"): the window plays the TV node's live broadcast
-// (client/tv_live.hpp); a node carries one stream, so `stream` names nothing more.
+// (client/tv_live.hpp); a node carries one stream, so `stream` names nothing more. A broadcast of a
+// game the player has not added starts the window in that game, which asks for its folder first.
 void tv_words(const gc::Ctx& ctx, const std::string& node, uint32_t /*stream*/,
               std::vector<std::string>& w) {
-  add_game_words(ctx, w);
+  if (const auto* content = link_content(ctx);
+      content != nullptr && base_game(ctx).game != content->id)
+    w.insert(w.end(), {"+set", std::string(cl::kBaseGame), std::string(content->id)});
+  else
+    add_game_words(ctx, w);
   w.insert(w.end(), {"-tv", node});
 }
 
