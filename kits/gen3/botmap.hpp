@@ -59,27 +59,6 @@ struct BotMapFiles {
 BotMapFiles botmap_files(std::function<bool(const std::string& path, std::string& bytes)> read,
                          const std::string& folder);
 
-// A build's job by its watch's old names, for a watcher that has not moved to `core::SideJob` yet;
-// goes with the last of them.
-struct BotMapWatch : core::SideJob {
-  struct Stop {
-    core::SideJob& job;
-    void operator=(bool on) { store(on); }
-    void store(bool on) {
-      if (on) job.give_up();
-    }
-    bool load() const { return job.given_up(); }
-    operator bool() const { return load(); }
-  };
-  struct Done {
-    const core::SideJob& job;
-    float load() const { return static_cast<float>(job.share()); }
-    operator float() const { return load(); }
-  };
-  Stop stop{*this};
-  Done done{*this};
-};
-
 // How a match's bot map was found.
 enum class BotMapFrom : uint8_t {
   none,     // no map file to build from and no bot map that fits it

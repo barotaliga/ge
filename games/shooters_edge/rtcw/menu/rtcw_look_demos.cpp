@@ -304,9 +304,10 @@ RtcwDemosLook rtcw_look_demos(DemosPage& page, const MenuFonts& fonts, const Own
   list_foot(pen, range.empty() || state.ends_with("read") ? state : range,
             page.note().empty() ? page.about() : page.note());
   to.corners(page, page.selection() != nullptr,
-             page.selected() == DemosPage::kSearch
-                 ? "ENTER to the list, ESC clears"
-                 : "SPACE scores, F search, O order, left and right the place");
+             page.selected() == DemosPage::kSearch ? "ENTER to the list, ESC clears"
+             : page.video_saved()
+                 ? "SPACE scores, F search, V video, E shows it"
+                 : "SPACE scores, F search, O order, V video, left and right the place");
   return out;
 }
 

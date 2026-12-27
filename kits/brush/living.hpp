@@ -116,6 +116,15 @@ relight::Spec draft_spec(relight::Spec spec);
 // other half of it fills the rest; a grate, a liquid or a slanted sliver does not.
 bool fills_its_box(const Map& map, size_t model);
 
+// The brush models that are doors (`func_door`, one that turns too) and fill their box, and the box
+// each fills when it is shut, m in the world: where the map's file draws it. The light is worked
+// out with them open and held back while they are shut (bake::Scene::doors).
+struct ShutDoors {
+  std::vector<uint32_t> model;       // rising
+  std::vector<bake::DoorBox> boxes;  // one a model
+};
+ShutDoors shut_doors(const Map& map);
+
 // Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
 // built), in linear light.
 void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out);
