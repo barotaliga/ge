@@ -134,8 +134,9 @@ TEST(servers_page_orders_by_interest_and_escapes) {
   CHECK(at(h, "Empty servers") < at(h, "Empty Hall"));                 // the empty ones after
   CHECK(at(h, "Bot Pit") < at(h, "Empty servers"));
   CHECK(has(h, "test-game://join/") && has(h, "test-game://spectate/"));
-  CHECK(has(h, "href=\"/watch/sim:20:28000/3\">Watch</a>"));  // the Watch page
-  CHECK(has(h, "2:05"));                                      // the time left
+  // The whole card opens the Watch page: its name is the link, with no button for it.
+  CHECK(has(h, "<a class=\"open\" href=\"/watch/sim:20:28000/3\"") && !has(h, ">Watch</a>"));
+  CHECK(has(h, "2:05"));  // the time left
   CHECK(has(h, "<b>4</b> servers") && has(h, "<b>10</b> playing") && has(h, "<b>1</b> broadcast<"));
   // A map's banner hue is its name's, the same on every page; a match being played is live.
   CHECK(has(h, "class=\"map\" style=\"--h:") && has(h, "class=\"phase live\""));

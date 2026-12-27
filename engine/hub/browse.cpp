@@ -100,6 +100,10 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
       continue;
     }
     gn::Status s = status_of(e.info);
+    // Some servers end their names with a mark that is a shape in the game's letters and no text:
+    // a last byte whose loss leaves the text as it is goes.
+    while (!s.name.empty() && plain_text(s.name) == plain_text(s.name.substr(0, s.name.size() - 1)))
+      s.name.pop_back();
     const uint64_t h = record_hash(s);
     if (!it->have || h != it->record_hash) {
       it->changes++;

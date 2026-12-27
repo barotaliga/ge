@@ -255,7 +255,7 @@ std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us, boo
   relays.reserve(n.relays.size());
   const std::string watch = relay_watch ? "/relay/" + gn::to_string(n.address) : std::string();
   for (const gn::ServerRelay& r : n.relays) {
-    relays.push_back(json_obj({{"at", json_str(gn::to_string(r.at))},
+    relays.push_back(json_obj({{"at", json_str(gn::relay_place(r))},
                                {"id", text(r.id)},
                                {"title", text(r.title)},
                                {"viewers", json_num(r.viewers)},

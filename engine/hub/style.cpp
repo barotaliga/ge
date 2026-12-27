@@ -90,7 +90,13 @@ background:var(--live);align-self:center;animation:pulse 1.8s infinite}
 /* cards that are pictures: wide enough that the board reads, two across a desktop */
 .cards.shots{grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
-box-shadow:var(--shadow);transition:transform .15s ease}.card:hover{transform:translateY(-2px)}
+box-shadow:var(--shadow);transition:transform .15s ease,border-color .15s ease;position:relative}
+/* the whole card opens the match: its name's link reaches over the card, the buttons lie above it */
+.card a.open{color:inherit;text-decoration:none}.card a.open::after{content:"";position:absolute;inset:0;z-index:1}
+.card .btn,.card a.small{position:relative;z-index:2}
+.card:has(a.open):hover{transform:translateY(-3px);border-color:var(--accent)}
+.card:has(a.open):hover img.shot,.card:has(a.open):hover .map{filter:brightness(1.15)}
+.card a.open:focus-visible{outline:0}.card a.open:focus-visible::after{outline:3px solid var(--accent);outline-offset:-3px}
 .map{--h:160;position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;
 min-height:96px;padding:14px;color:#fff;background:
 radial-gradient(120% 140% at 85% 0%,hsl(calc(var(--h) + 40) 70% 55% / .5),transparent 60%),
@@ -195,15 +201,34 @@ align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer canvas{width:100%;height:100%;display:block}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
-#viewer-status{position:absolute;left:0;right:0;bottom:0;margin:0;padding:8px 12px;color:#e8e8e8;
-background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13px}#viewer-status:empty{display:none}
-#viewer-status.stopped{top:0;display:flex;align-items:center;justify-content:center;max-width:none;
-padding:24px 12%;background:rgba(0,0,0,.82);font-size:15px;overflow-wrap:anywhere}
-#viewer-bar{position:absolute;left:12px;right:12px;bottom:44px;width:calc(100% - 24px);height:6px;
-appearance:none;border:0;border-radius:3px;background:#333}
-#viewer-bar::-webkit-progress-bar{background:#333;border-radius:3px}
-#viewer-bar::-webkit-progress-value{background:var(--accent);border-radius:3px}
-#viewer-bar::-moz-progress-bar{background:var(--accent);border-radius:3px}
+/* the loading screen (waiting.cpp): the map's picture with its scores, and what goes on along its
+   foot: one line, and a bar that fills or, with no share known, runs */
+.viewer .scene,.skin .viewer .scene{position:absolute;inset:0;min-height:0;aspect-ratio:auto;padding:4% 5% 84px;
+flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px 16px;overflow:hidden}
+.viewer .scene.shot,.skin .viewer .scene.shot{background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.3) 30%,rgba(0,0,0,.35) 60%,
+rgba(0,0,0,.85)),var(--shot) center/cover}
+.scene .mapname{font-size:clamp(24px,5vw,44px);flex:1}.skin .scene .mapname{--gl:32px}
+.scene .board{width:100%;max-width:640px;margin:0 auto}
+ul.who{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0;padding:0;font-size:15px}
+.load{position:absolute;left:5%;right:5%;bottom:6%;color:#f2f2f2;text-shadow:0 1px 3px #000}
+.load p{margin:0 0 10px;font-size:15px;line-height:1.35}
+.load .none{color:inherit;padding:0;text-align:left;max-width:none}.load.halt p:last-child{margin:0}
+#viewer-bar,.load .run{display:block;width:100%;height:8px;appearance:none;border:0;border-radius:4px;
+background:rgba(255,255,255,.18);overflow:hidden}
+#viewer-bar::-webkit-progress-bar{background:transparent}
+#viewer-bar::-webkit-progress-value{background:var(--accent);border-radius:4px;transition:width .2s linear}
+#viewer-bar::-moz-progress-bar{background:var(--accent);border-radius:4px}
+.load .run::before{content:"";display:block;width:30%;height:100%;border-radius:4px;background:var(--accent);
+animation:run 1.6s ease-in-out infinite alternate}@keyframes run{to{transform:translateX(233%)}}
+#viewer-bar[hidden]{display:none}#viewer-bar:not([hidden])+.run{display:none}
+.stopped~.run,.none~.run{display:none}
+.skin #viewer-bar,.skin .load .run,.skin .load .run::before{border-radius:0}
+/* once the game draws: its picture alone, and what it says after in a strip along the foot */
+.viewer.drawn .scene,.viewer.drawn #viewer-bar,.viewer.drawn .run{display:none}
+.viewer.drawn .load{left:0;right:0;bottom:0;pointer-events:none}
+.viewer.drawn .load p{margin:0;padding:8px 12px;font-size:13px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.viewer.drawn .load p:empty{display:none}
+@media (prefers-reduced-motion:reduce){.load .run::before{animation-duration:6s}}
 main.watch aside{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 padding:14px 16px;align-self:start;box-shadow:var(--shadow)}
 main.watch aside table.score{width:100%;margin:6px 0}

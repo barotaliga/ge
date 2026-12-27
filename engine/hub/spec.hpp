@@ -54,6 +54,7 @@ struct MapWanted {
   int64_t bytes = 0;   // fetching: the bytes come so far
   std::string source;  // fetching: where from, as the page names it ("maps.example.org")
   std::string reason;  // failed: why, in a player's words
+  int64_t total = 0;   // fetching: the file's size (0: the source did not say)
 };
 
 // A MAP'S STILL AND A MATCH'S CARD (card.hpp, stills.hpp): what a game gives for the front page's
@@ -177,6 +178,9 @@ struct HubSpec {
   // the server's address as its record's `source`. Unset: no Watch for those.
   std::string relay_program;
   std::function<std::vector<std::string>(const RelayAsk& ask)> relay_args;
+  // Whether the TV node can watch this server itself, as a spectator (`RelayAsk::direct`): asked
+  // for a match no relay carries. Null: only relays' broadcasts are carried.
+  std::function<bool(const net::Status& s)> watch_server;
   // THE RELAYS' RECORDINGS (relay_demos.hpp): a relay's list names each recording by its file
   // name; the game reads what it can from one into the row (its mode, map, sides and recording
   // time); false (or unset) lists it by its name alone.

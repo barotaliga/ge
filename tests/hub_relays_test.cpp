@@ -166,9 +166,44 @@ TEST(pool_refuses_past_size_and_no_relay) {
   CHECK(error.find("as many as it may") != std::string::npos);
   CHECK(r.stats.refused == 1);
   CHECK(relays_want(r, p, p.nodes[2], kS, error) == nullptr);
-  CHECK(error.find("names no relay") != std::string::npos);
+  CHECK(error.find("names no broadcast") != std::string::npos);
   CHECK(!relays_offered(r, p.nodes[2]));
   CHECK(relays_offered(r, p.nodes[0]));
+}
+
+// A server that names no broadcast is watched by the TV node itself where the game can.
+TEST(a_server_with_no_relay_is_watched_itself) {
+  Fake f;
+  Relays r = pool(f, 1);
+  r.watch = [](const Status& s) { return s.map == "dm2"; };
+  r.args = [](const RelayAsk& a) {
+    return std::vector<std::string>{a.direct ? "--watch=" + to_string(a.server) : "--relay"};
+  };
+  Poller p = poller();
+  CHECK(relays_offered(r, p.nodes[2]));
+  Answer a;
+  const std::string at = to_string(p.nodes[2].address);
+  CHECK(relay_answer(r, p, spec(), "/relay/" + at, 0, a));
+  CHECK(a.code == 200 && a.body.find("Joining the server to watch") != std::string::npos);
+  CHECK(f.spawned.size() == 1 && f.spawned[0].back() == "--watch=" + at);
+  p.nodes[2].status.map = "other";
+  CHECK(!relays_offered(r, p.nodes[2]));
+}
+
+TEST(a_full_pool_gives_up_what_nobody_watches) {
+  Fake f;
+  Relays r = pool(f, 1);
+  Poller p = poller();
+  std::string error;
+  CHECK(relays_want(r, p, p.nodes[0], 0, error) != nullptr);
+  CHECK(relays_want(r, p, p.nodes[1], 10 * kS, error) == nullptr);  // asked for a moment ago
+  answer(p, r.runs.front(), 1);
+  relays_update(r, p, 30 * kS);
+  CHECK(relays_want(r, p, p.nodes[1], 40 * kS, error) == nullptr);  // someone watches it
+  answer(p, r.runs.front(), 0);
+  const Address second = p.nodes[1].address;
+  CHECK(relays_want(r, p, p.nodes[1], 60 * kS, error) != nullptr);
+  CHECK(r.runs.size() == 1 && r.runs.front().server == second && f.stopped.size() == 1);
 }
 
 TEST(viewers_keep_idle_stops_ports_free) {
@@ -232,6 +267,10 @@ TEST(page_waits_says_why_and_sends_on) {
   CHECK(a.body.find("Duel cup") != std::string::npos);
   CHECK(a.body.find("Duel &lt;10&gt;") != std::string::npos);
   CHECK(f.spawned.size() == 1);
+  // The loading screen follows the wait by itself, and the ways into the game are there meanwhile.
+  CHECK(a.body.find("id=\"loading\"") != std::string::npos);
+  CHECK(a.body.find("<noscript><meta http-equiv=\"refresh\"") != std::string::npos);
+  CHECK(a.body.find("test-game://join/") != std::string::npos);
   // The pool is full: the second server's page says so.
   CHECK(relay_answer(r, p, s, "/relay/" + to_string(p.nodes[1].address), 0, a));
   CHECK(a.code == 503);
@@ -276,7 +315,18 @@ TEST(servers_page_offers_relay_watch_when_on) {
   const std::string on = servers_page(p, s, "", 0, nullptr, true);
   CHECK(off.find("/relay/") == std::string::npos);
   CHECK(on.find("/relay/" + to_string(p.nodes[0].address)) != std::string::npos);
-  CHECK(on.find("/relay/" + to_string(p.nodes[2].address)) == std::string::npos);
+  // One that names no broadcast too: its page starts one, or says why it cannot.
+  CHECK(on.find("/relay/" + to_string(p.nodes[2].address)) != std::string::npos);
+}
+
+TEST(a_hub_with_no_relays_says_why) {
+  Fake f;
+  Relays r = pool(f, 0);
+  Poller p = poller();
+  Answer a;
+  CHECK(relay_answer(r, p, spec(), "/relay/" + to_string(p.nodes[0].address), 0, a));
+  CHECK(a.code == 503 && f.spawned.empty());
+  CHECK(a.body.find("this hub carries no matches of its own") != std::string::npos);
 }
 
 // Each start, refusal and stop leaves one line for the hub's log.
