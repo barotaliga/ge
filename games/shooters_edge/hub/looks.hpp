@@ -37,7 +37,10 @@ struct HubLook {
   std::string_view banner = {};   // the console's picture
   std::string_view banner_over = {};  // a second one the console adds its light from; "" none
   std::string_view tile = {};         // behind the page
-  float pictures_gain = 1;            // how bright both are drawn, as the console draws its own
+  // A folder beside the game's own with what one of its modes adds (maps, a scoreboard's
+  // pictures): read for what the game's own packs lack; "" none.
+  std::string_view mode_folder = {};
+  float pictures_gain = 1;  // how bright both are drawn, as the console draws its own
   float letters_gain = 1;
   uint32_t ground = 0, panel = 0, ink = 0, dim = 0, line = 0, accent = 0;  // 0xRRGGBB
   bool letters_shape = false;  // the sheet is only a shape: drawn in the page's ink
@@ -62,6 +65,7 @@ inline constexpr HubLook kHubLooks[] = {
      .name = "Quake II",
      .banner = "pics/conback.pcx",
      .tile = "pics/backtile.pcx",
+     .mode_folder = "ctf",
      .ground = 0x101210,
      .panel = 0x0b0d0b,
      .ink = 0xcfd6cf,
@@ -112,5 +116,9 @@ bool hub_picture(const client::SearchPath& files, std::string_view name, ge::hub
 // letters in them.
 bool hub_skin(std::string_view content, std::string_view game, ge::hub::GameSkin& out,
               std::string& error);
+
+// `game`'s scoreboard for `s` (client/hub_board.hpp), with what `hub_skin` read of its packs.
+// False before that, or for a game with no board: the hub's plain rows.
+bool hub_board(std::string_view game, const ge::net::Status& s, ge::hub::BoardSheet& out);
 
 }  // namespace shooters_edge::hub

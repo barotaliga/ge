@@ -23,6 +23,7 @@ std::string userinfo_of(const Q2ClientEnd& c) {
   info_set(u, "fov", std::to_string(c.cfg.fov));
   if (!c.cfg.gender.empty()) info_set(u, "gender", c.cfg.gender);
   info_set(u, "version", kProgramVersion);  // what the server's players and admins see us as
+  if (c.cfg.bot) info_set(u, sp::kInfoBotKey, "1");
   if (c.cfg.speedjump) info_set(u, "cl_speedjump", "1");
   if (!c.cfg.ruleset.empty() && c.cfg.ruleset != "default")
     info_set(u, std::string(ge::classic::ruleset_info_key(true)), c.cfg.ruleset);

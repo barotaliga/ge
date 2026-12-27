@@ -9,12 +9,12 @@
 // ge:skill shooter ui
 // ge:test tests/shooters_edge_q2_ctf_test.cpp
 #include <algorithm>
-#include <cstdio>
 #include <iterator>
 #include <string>
 #include <vector>
 
 #include "shooters_edge/q2/defs/q2_limits.hpp"
+#include "shooters_edge/q2/hud/q2_score_blocks.hpp"
 #include "shooters_edge/q2/server/q2_ctf.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
@@ -58,17 +58,11 @@ constexpr double kBlinks_s = 5;    // the scorers' flag, after a capture
 constexpr int kLooksEvery = 3;     // frames between looks for a name
 constexpr float kLooks = 1024;     // units along the view
 constexpr double kNearView = 0.9;  // the cosine of the widest angle a name is told at
-constexpr int kColumn = 160;
-constexpr int kFirstRow = 42, kRowHeight = 8, kMostRows = 16;
+constexpr int kRowHeight = 8;
+constexpr int kMostRows = 16;
 constexpr size_t kBoardMost = 1000;  // letters, with room for the counts left out
 
 bool lit(const Q2Server& s) { return (s.frame_number & 8) != 0; }
-
-std::string text(const char* format, auto... values) {
-  char line[160];
-  const int n = std::snprintf(line, sizeof line, format, values...);
-  return std::string(line, static_cast<size_t>(std::clamp(n, 0, int(sizeof line) - 1)));
-}
 
 sh::Vec3f place(const Q2Player& p) { return rules::unpack(p.move.origin); }
 
@@ -124,11 +118,6 @@ std::vector<int> column(const Q2Server& s, CtfSide side) {
   std::stable_sort(out.begin(), out.end(),
                    [&](int a, int b) { return s.players[a].frags > s.players[b].frags; });
   return out;
-}
-
-std::string score_row(const Q2Server& s, int slot, int x, int y) {
-  return text("ctf %d %d %d %d %d ", x, y, slot, static_cast<int>(s.players[slot].frags),
-              std::min(s.clients[slot].ping_ms, 999));
 }
 
 // The menu's rows that can be picked.
@@ -203,51 +192,27 @@ void ctf_look_frame(Q2Server& s) {
 }
 
 std::string ctf_scoreboard(const Q2Server& s) {
-  std::string out;
-  const auto fits = [&](const std::string& more) {
-    if (out.size() + more.size() > kBoardMost) return false;
-    out += more;
-    return true;
+  hud::Q2CtfBoard b;
+  const auto rows = [&](CtfSide side) {
+    std::vector<hud::Q2CtfRow> out;
+    for (const int slot : column(s, side)) {
+      const CtfSide has = s.players[slot].ctf.carries;
+      out.push_back({.client = slot,
+                     .score = static_cast<int>(s.players[slot].frags),
+                     .ping = s.clients[slot].ping_ms,
+                     .carries = has == CtfSide::none ? 0 : static_cast<int>(ctf_index(has)) + 1});
+    }
+    return out;
   };
-  std::vector<int> sides[2];
-  int lowest = 0, shown[2] = {};
   for (const CtfSide side : kCtfSides) {
-    const auto k = static_cast<int>(ctf_index(side));
-    sides[k] = column(s, side);
-    const int x = k * kColumn;
-    const std::string points =
-        text("%4d/%-3d", ctf_frags(s, side), static_cast<int>(sides[k].size()));
-    fits(text("if %d xv %d yv 8 pic %d endif xv %d yv 28 string \"%s\" xv %d yv 12 num 2 %d ",
-              kRedHeader + k, x + 8, kRedHeader + k, x + 40, points.c_str(), k == 0 ? 98 : 256,
-              kRedCaptures + 2 * k));
+    const size_t k = ctf_index(side);
+    b.sides[k] = rows(side);
+    b.frags[k] = ctf_frags(s, side);
+    b.banner[k] = kRedHeader + static_cast<int>(k);
+    b.captures[k] = kRedCaptures + 2 * static_cast<int>(k);
   }
-  // Row by row, so a full board shows both sides' best.
-  for (int r = 0; r < kMostRows; r++)
-    for (int k = 0; k < 2; k++) {
-      if (r != shown[k] || r >= static_cast<int>(sides[k].size())) continue;
-      const int slot = sides[k][size_t(r)], x = k * kColumn, y = kFirstRow + r * kRowHeight;
-      std::string row = score_row(s, slot, x, y);
-      if (const CtfSide has = s.players[slot].ctf.carries; has != CtfSide::none)
-        row += text("xv %d yv %d picn sbfctf%d ", x + 56, y, static_cast<int>(ctf_index(has)) + 1);
-      if (!fits(row)) continue;
-      shown[k] = r + 1;
-      lowest = r;
-    }
-  int y = kFirstRow + (lowest + 2) * kRowHeight;
-  const std::vector<int> watching = column(s, CtfSide::none);
-  if (!watching.empty() && fits(text("xv 0 yv %d string2 \"Spectators\" ", y))) {
-    for (size_t n = 0; n < watching.size(); n++) {
-      if (n % 2 == 0) y += kRowHeight;
-      if (!fits(score_row(s, watching[n], n % 2 == 0 ? 0 : kColumn, y))) break;
-    }
-  }
-  for (int k = 0; k < 2; k++) {  // past the limit kept for this: a client keeps a little more
-    const int left = static_cast<int>(sides[k].size()) - shown[k];
-    const std::string more = text("xv %d yv %d string \"..and %d more\" ", k * kColumn + 8,
-                                  kFirstRow + shown[k] * kRowHeight, left);
-    if (left > 0 && out.size() + more.size() <= kLayoutMost) out += more;
-  }
-  return out;
+  b.watching = rows(CtfSide::none);
+  return hud::q2_ctf_board(b, kMostRows, kBoardMost, kLayoutMost);
 }
 
 void ctf_menu_open(Q2Server& s, int slot) {
