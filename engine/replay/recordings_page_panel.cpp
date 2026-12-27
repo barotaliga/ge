@@ -20,8 +20,6 @@ using ui::PagePen;
 using ui::PageRow;
 using ui::Rect;
 
-constexpr float kRowsUnderGraph = 6;
-constexpr float kLeastName = 4;  // in figures' widths: a name cut shorter tells nothing
 constexpr ui::Color kDim{0, 0, 0, 0.62f};
 
 const std::vector<ui::PageColumn> kScores = {
@@ -120,7 +118,8 @@ void graph_sides(PagePen& pen, const RecordingsPage& page, std::vector<Recording
   }
 }
 
-// Each row's name at its right end, in what its words leave free: the words are told first.
+// Each row's name at its right end, in what its words leave free: the words are told first, and a
+// name cut to under four figures' width tells nothing.
 void side_names(PagePen& pen, const std::vector<RecordingsPage::SideRow>& all, size_t first,
                 size_t picked, float from, const std::vector<Rect>& rows) {
   const float pad = pen.em * 0.6f, gap = 2 * pen.em;
@@ -130,7 +129,7 @@ void side_names(PagePen& pen, const std::vector<RecordingsPage::SideRow>& all, s
     const Rect& at = rows[i];
     const float words = r.words.empty() ? 0 : pen.letters.width(pen.shown(r.words)) + gap;
     const float left = at.x + from + words, room = at.right() - pad - left;
-    if (room < std::min(kLeastName * pen.em, pen.letters.width(pen.shown(r.name)))) continue;
+    if (room < std::min(4 * pen.em, pen.letters.width(pen.shown(r.name)))) continue;
     pen.words({left, at.y + (at.h - pen.letters.high) / 2}, room, r.name,
               first + i == picked ? LetterRole::lit : LetterRole::value, ui::Align::right);
   }
@@ -147,8 +146,8 @@ void side_list(PagePen& pen, RecordingsPage& page, const Rect& box, RecordingsPa
       graph_sides(pen, page, told->sides, {box.x, y, box.w, line});
       y += line;
     }
-    // A quarter of the panel, while the list under it keeps its rows.
-    const float list = box.bottom() - y - kRowsUnderGraph * line;
+    // A quarter of the panel, while the list under it keeps six rows.
+    const float list = box.bottom() - y - 6 * line;
     boxes.graph = {box.x, y, box.w, std::max(line * 3.5f, std::min(box.h * 0.25f, list))};
     told->graph(pen.out, boxes.graph, page.moment_picked());
     y = boxes.graph.bottom() + line * 0.6f;
