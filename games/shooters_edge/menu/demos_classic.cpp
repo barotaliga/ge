@@ -245,8 +245,10 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
     two_rows(pen, note(), kFootLeft, kNoteY, foot_chars, false);
   else
     two_rows(pen, about(), kFootLeft, kNoteY, foot_chars, true);
-  pen.text(typing ? "enter to the list  esc clears" : "enter play  space scores  f find", kFootLeft,
-           kKeysY, true);
+  pen.text(typing          ? "enter to the list  esc clears"
+           : video_saved() ? "space scores  v video  e show video"
+                           : "space scores  f find  v save video",
+           kFootLeft, kKeysY, true);
   set_boxes(std::move(cells), std::move(buttons), std::move(problems));
 }
 

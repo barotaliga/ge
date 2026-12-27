@@ -257,6 +257,10 @@ It lands in four rows:
 | M23d4 | The platform's hardware encoders (VideoToolbox first), `--codec=h264`, `hevc` and `auto` | `capture` (on the machine that has one) |
 | M23d5 | The fragmented MP4 muxer, for the hardware encoders' H.264 and HEVC | `capture` |
 
+Shooter's Edge saves its demos and moments of them from its menu and while they are watched
+([`docs/shooters-edge.md`](shooters-edge.md) § A demo as a video): the export run by a second copy
+of the game's program at the lowest priority, its progress read back by the window.
+
 ### The export's core (M23d1)
 
 `engine/capture` is compiled into `ge_play` (the export is `record`'s), and holds:

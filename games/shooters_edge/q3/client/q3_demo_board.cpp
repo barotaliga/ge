@@ -52,6 +52,12 @@ void q3_demo_board(const DemoState& s, DemoBoard& b) {
       r.minutes = line.minutes;
     }
   }
+  // The list comes when the scores are asked for; the player seen always has his own.
+  const int seen = view->player.client;
+  if (seen >= 0 && seen < static_cast<int>(s.names.size()))
+    for (menu::ScoreRow& r : b.board.rows)
+      if (!r.spectator && r.name == s.names[static_cast<size_t>(seen)])
+        r.score = view->player.persistant[ge::classic::kQ3PersScore];
   if (!b.board.teamplay) return;
   // A flag game's two scores are stated as they change; `red_score` came with the last list.
   const auto stated = [](int32_t now, int32_t listed) { return now > -9999 ? now : listed; };

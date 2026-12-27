@@ -260,7 +260,9 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   }
   foot(about(),
        typing ? "TYPE TO SEARCH   ENTER TO THE LIST   ESC CLEAR"
-              : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   LEFT/RIGHT FOLDER   ESC BACK");
+       : video_saved()
+           ? "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   V VIDEO   E SHOW VIDEO   ESC BACK"
+           : "ENTER PLAY   SPACE SCORES   F SEARCH   O ORDER   V SAVE VIDEO   ESC BACK");
   if (top + row_h > list_bottom)
     problems.push_back("no row fits under the search at " + std::to_string(width) + "x" +
                        std::to_string(height));

@@ -201,6 +201,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // DEMOS asked for a folder of the player's since the last call: the window opens the system's
   // chooser and hands its answer to `demos().folder_picked`.
   bool take_demo_folder() { return std::exchange(demo_folder_ask_, false); }
+  // DEMOS' V: the demo to save as a video, or one being saved to stop; its E: the video to show.
+  std::string take_video() { return std::exchange(video_ask_, std::string()); }
+  std::string take_video_shown() { return std::exchange(video_shown_, std::string()); }
   // SELECT GAME (games_page.hpp), whether it is the page up, and what it asked for since the last
   // call: a game's install to open (`install` set), or the folder chooser (`browse`).
   struct GameAsk {
@@ -373,6 +376,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ServersPage servers_;
   DemosPage demos_;
   std::string demo_ask_;  // the demo picked, the window not told yet
+  std::string video_ask_, video_shown_;
   bool demo_folder_ask_ = false;
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet

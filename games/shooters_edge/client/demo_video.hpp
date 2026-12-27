@@ -94,6 +94,7 @@ struct DemoVideoOptions {
   // A multiview recording's camera on the hottest player, cut by cut (demo_autotrack.hpp); `track`
   // is then ignored.
   bool autotrack = false;
+  bool autotrack_many = false;  // `autotrack`, where the recording has every player in it
   AutotrackSettings autotrack_set;
   // The recording keeps our own server's named effects as a live stream does
   // (`Demo::named_effects`): a lab's own, never a file a player has.
@@ -136,6 +137,7 @@ struct DemoVideoReport {
   std::string codec;
   std::string adapter;
   double from_s = 0, to_s = 0;  // the clip's window on the demo's timeline, s
+  double length_s = 0;          // the clip's length asked for, s (0: to the end)
   std::string highlight;        // the highlight that made it ("": none)
   std::string text_font;        // the words' type: cache, packs or charset ("": no words)
   std::string hud_art;          // the status bar's pictures: packs or free
@@ -190,6 +192,9 @@ std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoV
 // folder, then `args`' + words again (video_cfg.hpp's `apply_video_cfg`); the size, rate, codec,
 // words and HUD are then `playback.video`'s (its cvars) where `args` gives no flag. The exit code:
 // 0 done, 1 no GPU device, 2 the export failed or `playback.video` names no size.
+// With `--beside=<pid>` (video_save.hpp) it works for that window: `file` has no extension (the
+// codec's is added, and a number when there is one of that name), it gives way to everything else,
+// says how far it is, and ends when the window has.
 int demo_video_main(ge::console::Console& console, const Args& args, const SearchPath& files,
                     const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
                     const ::shooters_edge::hud::Hud* hud = nullptr);

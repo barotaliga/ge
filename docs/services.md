@@ -190,6 +190,11 @@ same `Event` and the same once-a-frame `poll`.
   No SDK, no library, no secret and no network: `engine/net/local_pipe.hpp` is the pipe,
   `engine/services/discord.hpp` the protocol and the client. With no Discord running, the game
   looks again with backoff (2 s doubling to a minute) and nothing else changes.
+- **In a game (M23g).** Shooter's Edge is the worked example: what is played becomes an
+  `Activity`, the application id is a setting that is "" until the game has one (nothing is looked
+  for without it), and a join secret is one checked form read back whole, never run as a line
+  (`games/shooters_edge/client/discord_presence.hpp`, `docs/shooters-edge.md` § What you play, on
+  Discord).
 - **The Social SDK (M23g, open).** Discord's friends list, lobbies, voice chat, direct messages
   and account linking come through its Social SDK, a closed library under Discord's terms. It
   follows Steam's rule exactly: never committed, supplied by path at build time
