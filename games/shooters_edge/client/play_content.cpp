@@ -12,6 +12,7 @@
 
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/page_files.hpp"
 
 namespace shooters_edge::client {
 

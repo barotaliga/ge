@@ -34,12 +34,6 @@ namespace shooters_edge::client {
 // sorted. False with the reason when it does not open.
 bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names, std::string& error);
 
-struct GameAdapter;
-
-// What any picture of `game` needs whatever is shown (its row's basics, page_files.hpp, and every
-// weapon a player may hold), appended to `out`.
-void game_basics(const GameAdapter& game, std::vector<std::string>& out);
-
 // The files `name` (its `bytes`, read from `files`) draws from in turn, appended to `more`
 // (`HubSpec::file_needs`; above).
 void content_needs(std::string_view name, std::span<const uint8_t> bytes,

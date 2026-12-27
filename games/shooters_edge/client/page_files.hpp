@@ -27,11 +27,16 @@
 namespace shooters_edge::client {
 
 struct DemoState;
+struct GameAdapter;
 
 struct PageFiles {
   std::span<const std::string_view> basics;
   bool model_folders = false;
   void (*recorded)(const DemoState& s, std::vector<std::string>& out) = nullptr;
 };
+
+// What any picture of `game` needs whatever is shown (its row's basics and every weapon a player
+// may hold), appended to `out` (demo_content.cpp).
+void game_basics(const GameAdapter& game, std::vector<std::string>& out);
 
 }  // namespace shooters_edge::client
