@@ -68,8 +68,7 @@ void rtcw_demo_board(const DemoState& s, DemoBoard& b) {
     r.ping_ms = told->ping;
     r.minutes = told->minutes;
   }
-  for (size_t side = 0; side < m.side_scores.size(); ++side)
-    b.teams.push_back({kSideNames[side], m.side_scores[side]});
+  b.teams = {{kSideNames[0], m.side_scores[0]}, {kSideNames[1], m.side_scores[1]}};
 }
 
 }  // namespace shooters_edge::client
