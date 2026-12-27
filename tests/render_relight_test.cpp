@@ -8,6 +8,7 @@
 //
 // ge:summary Tests for the living light on the GPU: the live bounce, a guest as a lamp, the pairs
 // ge:keywords test render relight bounce guest-lamp live-light figure pair shade-tile
+// ge:keywords spot-beam flashlight
 // ge:skill render testing
 #include "render/relight.hpp"
 
@@ -23,6 +24,7 @@
 #include "gpu_support.hpp"
 #include "relight_two_rooms.hpp"
 #include "render/post.hpp"
+#include "render/relight_guests.hpp"
 #include "render/trace.hpp"
 #include "tests/render_relight_figure.wgsl.hpp"
 
@@ -131,6 +133,29 @@ std::vector<float> run(ge::gpu::Device& d, World& w, float level, std::vector<b:
   return out;
 }
 
+// A narrow beam from the middle of the box, level, along (x, z).
+b::Light beam(double x, double z) {
+  b::Light l;
+  l.kind = b::LightKind::spot;
+  l.pos[1] = 2;
+  l.dir[0] = x;
+  l.dir[1] = 0;
+  l.dir[2] = z;
+  for (double& c : l.colour) c = 20;
+  l.radius = 0.05;
+  l.core = 0.3;
+  l.reach = 15;
+  l.cone_cos[0] = 0.98;
+  l.cone_cos[1] = 0.93;
+  return l;
+}
+
+double sum_of(const std::vector<float>& light) {
+  double sum = 0;
+  for (const float x : light) sum += std::fabs(double{x});
+  return sum;
+}
+
 }  // namespace
 
 TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
@@ -165,6 +190,79 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   for (size_t i = 0; i < unseen.size(); i++)
     apart += std::fabs(double{unseen[i]} - double{back[i]});
   CHECK_MSG(apart < had * 0.05, "unseen walls bounce " + std::to_string(apart / had) + " apart");
+  CHECK(d->errors.load() == 0u);
+}
+
+// A narrow beam sends round the light of the wall it falls on and no more: put out as a still lamp
+// and carried back as a guest, it comes back to nothing. A bare bulb in its place sends many times
+// as much.
+TEST(a_beam_bounces_off_what_it_lights_alone) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  w.scene.lights[0] = beam(-1, 0);
+  CHECK(make(*d, w));
+  double had = 0;
+  for (const auto& n : w.field.nodes)
+    for (const float x : n.light) had += double{x};
+  CHECK(had > 0);
+  const double off_by = sum_of(run(*d, w, 0, {beam(-1, 0)}, 48));
+  CHECK_MSG(off_by < had * 0.12, "the beam's bounce is off by " + std::to_string(off_by / had));
+  b::Light bulb = beam(-1, 0);
+  bulb.kind = b::LightKind::point;
+  const double round = sum_of(run(*d, w, 0, {bulb}, 48));
+  CHECK_MSG(round > had * 5, "a bulb sends only " + std::to_string(round / had) + " times it");
+  CHECK(d->errors.load() == 0u);
+}
+
+// A tile out of the beam is not asked; one the beam turns on to is, the same frame. A beam that
+// turns a little sends no ray but for those, and its light comes round as if it had always pointed
+// where it does.
+TEST(a_beam_that_turns_asks_only_the_walls_it_comes_to) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  b::Light bulb = beam(-1, 0);
+  bulb.kind = b::LightKind::point;
+  run(*d, w, 1, {bulb}, 1);
+  const uint32_t all = w.relight.stats.guest_tiles;
+  run(*d, w, 1, {}, 1);
+  run(*d, w, 1, {beam(-1, 0)}, 1);
+  const uint32_t lit = w.relight.stats.guest_tiles;
+  CHECK_MSG(lit > 0 && lit < all / 4, std::to_string(lit) + " tiles of " + std::to_string(all));
+  for (const uint32_t page : w.relight.held_views)
+    CHECK(w.relight.rounds[w.relight.views[page].tile].c[0] < 0.5f);
+  run(*d, w, 1, {beam(-1, 0)}, 1);
+  CHECK(w.relight.stats.jobs == 0u);
+  // A little turn: those it had take their means anew without a ray, those it comes to are traced.
+  run(*d, w, 1, {beam(-std::cos(0.06), std::sin(0.06))}, 1);
+  uint32_t kept = 0, traced = 0;
+  const auto& jobs = w.relight.staged_jobs;
+  for (size_t j = 0; j < jobs.size(); j += 4) {
+    if ((jobs[j + 1] & r::kRelightDrop) != 0) continue;
+    ((jobs[j + 1] >> 16 & 15u) == 0 ? kept : traced)++;
+  }
+  CHECK_MSG(kept > lit / 2 && traced < lit / 2,
+            std::to_string(kept) + " kept, " + std::to_string(traced) + " traced");
+  // Turned about in one frame: every tile is new, and none of those behind it is left.
+  run(*d, w, 1, {beam(1, 0)}, 1);
+  CHECK(w.relight.stats.guest_tiles > 0u);
+  for (const uint32_t page : w.relight.held_views)
+    CHECK(w.relight.rounds[w.relight.views[page].tile].c[0] > -0.5f);
+  // Turned there step by step, it bounces as one that never pointed elsewhere.
+  World fresh;
+  CHECK(make(*d, fresh));
+  for (int i = 0; i <= 60; i++) {
+    const double a = i * 3.14159265358979 / 60;
+    run(*d, w, 1, {beam(-std::cos(a), std::sin(a))}, 1);
+  }
+  const std::vector<float> turned = run(*d, w, 1, {beam(1, 0)}, 60);
+  const std::vector<float> still = run(*d, fresh, 1, {beam(1, 0)}, 60);
+  double apart = 0;
+  for (size_t i = 0; i < still.size(); i++)
+    apart += std::fabs(double{turned[i]} - double{still[i]});
+  CHECK_MSG(apart < sum_of(still) * 0.05, "off by " + std::to_string(apart / sum_of(still)));
   CHECK(d->errors.load() == 0u);
 }
 

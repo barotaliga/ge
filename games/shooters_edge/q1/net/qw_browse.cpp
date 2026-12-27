@@ -81,6 +81,14 @@ bool read_player(std::string_view line, gn::ServerPlayer& p) {
   }
   if (p.spectator) p.frags = 0;
   p.ping_ms = ping < 0 ? -ping : ping;
+  p.minutes = std::max(0, std::atoi(w[2].c_str()));
+  p.bot = ping == 0 && !p.spectator;  // the server plays it itself
+  if (w.size() >= 8) {
+    const auto row = [](const std::string& word) {
+      return static_cast<uint8_t>(std::clamp(std::atoi(word.c_str()), 0, 13));
+    };
+    p.top = row(w[6]), p.bottom = row(w[7]);
+  }
   if (w.size() >= 9) p.team = w[8];
   return true;
 }
@@ -135,7 +143,11 @@ bool qw_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
   if (const std::string* v = find(k, "hostname")) out.name = *v;
   if (const std::string* v = find(k, "map")) out.map = *v;
   if (const std::string* v = find(k, "*gamedir")) out.game = *v;
-  if (const std::string* v = find(k, "status")) out.state = *v;
+  if (const std::string* v = find(k, "status")) {
+    out.state = *v;
+    if (const int left = std::atoi(v->c_str()); left > 0 && v->ends_with(" min left"))
+      out.time_left_s = left * 60;
+  }
   out.mode = qw_mode(k);
   out.max_players = number(k, "maxclients", 0);
   out.max_spectators = number(k, "maxspectators", 0);

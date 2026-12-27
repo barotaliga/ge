@@ -148,6 +148,30 @@ std::vector<Wanted> built_in_shots() {
       {"dark", "EVERY LAMP OUT", "The lamps at level 0: the bounce has followed them.",
        "the lava trough's glow on the walls round it and nothing left of the lamps' bounce",
        look(3.2, 1.7, 3.6, 2.9, -0.2), 0});
+  // A light carried on the chest, to the right of the eye and under it, pointing where it looks.
+  st::Shot beam = room;
+  ge::bake::Light torch;
+  torch.kind = ge::bake::LightKind::spot;
+  torch.pos[0] = 1.05;
+  torch.pos[1] = 1.4;
+  torch.pos[2] = 4.4;
+  torch.dir[0] = -0.555;
+  torch.dir[1] = -0.08;
+  torch.dir[2] = -0.828;
+  torch.colour[0] = 34;
+  torch.colour[1] = 32;
+  torch.colour[2] = 27;
+  torch.radius = 0.03;
+  torch.core = 0.3;
+  torch.reach = 25;
+  torch.cone_cos[0] = 0.985;
+  torch.cone_cos[1] = 0.9;
+  beam.guests.push_back(torch);
+  out.push_back(
+      {"beam", "A FLASHLIGHT IN THE DARK", "Every lamp out, one narrow beam from the chest.",
+       "a round of light with a soft edge, the pillar's shadow behind it; the rest of the "
+       "room barely there, lit by what comes back off the lit wall and not all round",
+       beam, 0});
   return out;
 }
 

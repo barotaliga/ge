@@ -53,6 +53,14 @@ std::string q3_server_game(const ge::net::ServerInfo& info) {
   return std::string(info.mode);
 }
 
+void draw_q3_server_preview(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
+                            const OwnLookFrame& frame) {
+  const Q3Sheet sheet(list, art, frame);
+  LetterKit letters = sheet.letters();
+  letters.foot_h = 0;  // no round buttons under it
+  draw_server_preview(list, page, letters, frame.width, frame.height);
+}
+
 void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
                      const OwnLookFrame& frame) {
   namespace br = ge::browser;

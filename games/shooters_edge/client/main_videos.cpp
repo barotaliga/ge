@@ -141,6 +141,8 @@ void wire_videos(MainEarly& early) {
        .saved = [&videos](const std::string& path) { return videos.saved(path); }});
   early.game_menu.demos().set_pictures(
       [&pictures = early.map_pictures](const std::string& map) { return pictures.of(map); });
+  early.game_menu.servers().preview.picture =
+      [&pictures = early.map_pictures](const std::string& map) { return pictures.of(map); };
   early.console.add_command(
       "demo_video",
       "demo_video [all|<from> <to>|stop]: Saves the moment of the demo you are watching as a video "
