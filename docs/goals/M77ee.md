@@ -13,6 +13,16 @@ job's share done and giving it up), `bake::Options::leg` and `beside_a_game`, an
 Measured, not assumed: the lowest priority on every thread beats half the threads at the usual one,
 for the game's frames and for the job, so that is the rule beside a game.
 
-**Left**: the brush kit's reads and the bot map's build moved onto it, their own pieces deleted; the
-rebaking of a map's light watched, stopped within a few points of light and beside the game;
-`bake::Options::stop` dropped once its users hand in a leg.
+**The games' half is in**: the brush kit's reads and its map compiler, the bot map's build and
+classic enhance (textures, skins, pictures and a map's light) run on it, with the same bytes; the
+kit's `own_threads.hpp`, `Onward` and classic enhance's `workers.hpp` are gone. The second user is
+the rebaked light, asked to stop at 3 s: E1M1's ended after 19.4 s, now after 4 ms, and the bar moves
+inside a map. A stand-in for a game (one thread, 60 frames a second) beside DM1's rebake
+missed 141 and 160 frames of about 670, now 4 and 0 of about 645, and the bake takes 10.7 s instead
+of 11.4 (`docs/perf.md` § Work beside a game).
+
+**Left**, neither of them this tier's to write:
+- Wolfenstein's bot map still speaks through `BotMapWatch` (`kits/gen3/botmap.hpp`), now a thin
+  adapter over `core::SideJob`: its three users hand in a job, call `core::give_way()` first on the
+  build's own thread, and the adapter is deleted.
+- `bake::Options::stop` has no user left but its own test: delete both, `leg` does the same.

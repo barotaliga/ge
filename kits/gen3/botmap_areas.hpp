@@ -52,8 +52,8 @@ struct BotAreas {
 };
 
 // The bot map of `space` into `out` (its checksum `map_checksum`); false with why when the space
-// has no open leaf, or when `onward` gave it up.
+// has no open leaf, or when `leg`'s job was given up.
 bool botmap_areas(const BotSpace& space, int32_t map_checksum, BotAreas& out, std::string& error,
-                  const mapc::Onward& onward = {});
+                  const core::Leg& leg = {});
 
 }  // namespace ge::gen3

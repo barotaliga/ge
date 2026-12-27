@@ -394,7 +394,7 @@ void store(Aas& aas, const Touches& t, const std::vector<int32_t>& cluster, int3
 
 }  // namespace
 
-bool botmap_clusters(Aas& aas, BotClusters& out, const ge::brush::mapc::Onward& onward) {
+bool botmap_clusters(Aas& aas, BotClusters& out, const core::Leg& leg) {
   const auto n = static_cast<int32_t>(aas.areas.size());
   for (int32_t a = 1; a < n; ++a) aas.settings[static_cast<size_t>(a)].contents &= ~kDoorway;
   std::vector<bool> shaped(static_cast<size_t>(n), false);
@@ -415,7 +415,7 @@ bool botmap_clusters(Aas& aas, BotClusters& out, const ge::brush::mapc::Onward& 
   int32_t count = number_rooms(aas, t, cluster);
   const int32_t made = std::max(out.doorways, 1);
   for (;;) {  // a doorway given back a round, at most all of them
-    if (onward && !onward(static_cast<double>(out.given_back) / made)) return false;
+    if (!leg.go_on(static_cast<double>(out.given_back) / made)) return false;
     int32_t misfit = first_misfit(aas, t, cluster, shaped);
     if (misfit == 0) misfit = least_gain(aas, t, cluster, count);
     if (misfit == 0) break;
@@ -431,7 +431,7 @@ bool botmap_clusters(Aas& aas, BotClusters& out, const ge::brush::mapc::Onward& 
   for (size_t c = 1; c < aas.clusters.size(); ++c)
     out.largest = std::max(out.largest, aas.clusters[c].way_area_count);
   out.cost = botmap_cluster_cost(aas);
-  return true;
+  return leg.go_on(1);
 }
 
 int64_t botmap_cluster_cost(const Aas& aas) {

@@ -397,7 +397,7 @@ void botmap_trains(const BotMoverAsk& ask, const br::Map& map, std::vector<BotWa
 
 int32_t botmap_blast_jumps(const BotMoverAsk& ask, Aas& aas, const br::Map& map,
                            const BlastGear& gear, std::vector<BotWayMade>& out,
-                           const br::mapc::Onward& onward) {
+                           const core::Leg& leg) {
   if (gear.worth == nullptr || gear.blast <= 0) return 0;
   // The goals: the areas of the items worth a blast jump, and every jump pad area.
   const sh::Vec3f box{15, 15, 15};
@@ -424,7 +424,7 @@ int32_t botmap_blast_jumps(const BotMoverAsk& ask, Aas& aas, const br::Map& map,
 
   int32_t foresights = 0;
   for (size_t i = 1; i < aas.areas.size(); ++i) {
-    if (!br::mapc::going_on(onward, i, aas.areas.size())) return -1;
+    if (!br::mapc::going_on(leg, i, aas.areas.size())) return -1;
     const AasAreaSettings& s = aas.settings[i];
     if (!(s.flags & kAasGrounded) || (s.flags & kAasLiquid)) continue;
     if (s.contents & (kAasJumpPad | kAasTeleporter)) continue;

@@ -47,7 +47,7 @@ double BoardView::fraction() const {
       sum += double(s.done) / double(s.total);
     }
   }
-  return stages.empty() ? 0.0 : sum / double(stages.size());
+  return stages.empty() ? 0.0 : std::max(share, sum / double(stages.size()));
 }
 
 assets::Image shrink(const assets::Image& image, int size) {
@@ -173,7 +173,7 @@ bool EnhanceJob::start(Source source, std::filesystem::path root, RunOptions opt
 bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptions opts) {
   if (running_.load() || thread_.joinable()) return false;
   running_.store(true);
-  opts.cancel = &cancel_;
+  opts.leg = job_.leg();
   opts.progress = [this](const Progress& p) {
     const double now =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -181,6 +181,7 @@ bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptio
   };
   thread_ = std::thread(
       [this, path = std::move(path), root = std::move(root), opts = std::move(opts)]() mutable {
+        core::give_way();
         RunReport report;
         std::string error;
         if (!path.empty() && !open_source(path, &source_, &error)) {
@@ -198,6 +199,12 @@ bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptio
         running_.store(false);
       });
   return true;
+}
+
+BoardView EnhanceJob::view() const {
+  BoardView v = board_.view();
+  v.share = job_.share();
+  return v;
 }
 
 RunReport EnhanceJob::report() const {

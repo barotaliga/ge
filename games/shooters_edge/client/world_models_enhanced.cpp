@@ -25,8 +25,8 @@
 #include <utility>
 #include <vector>
 
-#include "brush/own_threads.hpp"
 #include "core/output.hpp"
+#include "core/side_work.hpp"
 #include "prof/zones.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
@@ -161,7 +161,7 @@ std::shared_ptr<SkinsAhead> start_cache_skins(ModelMemo* memo, std::vector<Cache
   }
   if (!a->ask.empty())
     a->unpacked = std::async(std::launch::async, [at = a.get()] {
-      br::on_own_threads(at->ask.size(), [&](size_t n) {
+      ge::core::run_pieces(at->ask.size(), {}, {}, [&](size_t n) {
         CacheSkins& c = at->list[at->ask[n]];
         c.big = unpack(c);
       });
@@ -219,7 +219,7 @@ void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs) {
     }
   }
   for (size_t i = 0; i < enhanced.size(); i++) size_to(i, 1);
-  br::on_own_threads(enhanced.size(), [&](size_t i) {
+  ge::core::run_pieces(enhanced.size(), {}, {}, [&](size_t i) {
     const Enhanced& e = enhanced[i];
     if (at_scale[i] < 2) return;
     gr::MorphSkin& skin = morphs[e.at].skin;

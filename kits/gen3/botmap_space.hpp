@@ -82,16 +82,16 @@ struct BotSpace {
   std::vector<std::string> warnings;
 };
 
-// Why a stage of the build answers nothing when its `onward` said to stop.
+// What is said of a build whose job was given up; the job itself tells it from a failure.
 inline constexpr const char* kBotMapGivenUp = "it was given up";
 
 // The space of `map` into `out`; false with why when the map has no world, nothing a player stands
-// on, or no point entity where a player fits, or when `onward` gave it up (`kBotMapGivenUp`). Its
-// tree is built on up to `threads` threads (0: as many as the machine has), the same on any number.
+// on, or no point entity where a player fits, or when `leg`'s job was given up. The same on any
+// number of threads (`how`, core/side_work.hpp).
 // `walls` names the brush entities that may go in a match (null: doors alone).
 bool botmap_space(const ge::brush::Map& map, BotSpace& out, std::string& error,
-                  const ge::shooter::BodyBoxes* body = nullptr, const mapc::Onward& onward = {},
-                  size_t threads = 0, const BotWallRule* walls = nullptr);
+                  const ge::shooter::BodyBoxes* body = nullptr, const core::Leg& leg = {},
+                  const core::SideThreads& how = {}, const BotWallRule* walls = nullptr);
 
 // The tree's leaf `point` is in.
 int32_t botmap_leaf_at(const BotSpace& space, const double point[3]);
