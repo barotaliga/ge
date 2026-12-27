@@ -59,7 +59,7 @@ void DemosPage::add_columns_cvar(ge::console::Console& con) {
                     .help = "The columns of the DEMOS list, from the left; one left out is not "
                             "shown. C on DEMOS arranges them.",
                     .kind = ge::console::CvarKind::text,
-                    .values = "any of: date, who, score, mode, map"},
+                    .values = "TEXT: the columns in order, any of date, who, score, mode and map"},
                    &columns_setting_);
 }
 

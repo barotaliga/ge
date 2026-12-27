@@ -348,11 +348,13 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const DemosLetters&
   const float side = beside ? s.wide(board_n) : 0;
   const float list_w = beside ? s.wide(across - board_n - 2) : inner;
   const size_t chars = s.chars(list_w);
-  const float under = beside ? 0 : std::floor((bottom - top) * 0.42f);
   const float rows_top = top + k.pitch * 1.25f;
+  float under = beside ? 0 : std::floor((bottom - top) * 0.42f);
+  // In the smallest windows the list has it all: SPACE still shows the board.
+  if (!page.in_columns() && rows_top + 5.25f * k.pitch > bottom - under) under = 0;
   const float rows_end = bottom - under - k.pitch * 1.25f;  // the range's line under them
   const int fits = std::max(1, static_cast<int>((rows_end - rows_top) / k.pitch));
-  if (rows_top + 4 * k.pitch > rows_end)
+  if (!page.in_columns() && rows_top + 4 * k.pitch > rows_end)
     problems.push_back("fewer than four demos fit at " + std::to_string(width) + "x" +
                        std::to_string(height));
   const int first = page.first_row(fits);
@@ -421,7 +423,7 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const DemosLetters&
                                   : ui::Rect{s.left - k.w, bottom - under, inner + 2 * k.w, under};
     if (page.in_columns()) {
       columns_panel(s, panel, page, columns, cells);
-    } else {
+    } else if (panel.h > 0) {
       board_panel(s, panel, *b, *page.selection());
       buttons.push_back({panel, DemosPress::board});
     }
