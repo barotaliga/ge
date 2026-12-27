@@ -148,9 +148,8 @@ std::string sum_count(size_t n, const char* one, const char* many) {
   return "<span><b>" + std::to_string(n) + "</b>" + (n == 1 ? one : many) + "</span>";
 }
 
-// The scoreboard: the teams' lines (a name and a score in the plain
-// letters, which read on any team's colour: a ping is a player's own), then the players'
-// rows.
+// The scoreboard: the teams' lines, then the players' rows. A team's line is its name and its
+// score, both in the plain letters, which read on any team's colour; a ping is a player's own.
 std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin* skin) {
   std::string h = "<table class=\"score\">";
   if (!s.teams.empty()) {
