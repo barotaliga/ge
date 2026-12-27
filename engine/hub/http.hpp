@@ -117,7 +117,7 @@ struct HttpServer {
   // Paths the process answers itself before the pages, with what the pages cannot change (the
   // hub's own relays: relays.hpp's `/relay/...`); false passes the path on. Unset: none.
   std::function<bool(std::string_view target, int64_t now_us, Answer& out)> own;
-  bool relays = false;  // the cards offer Watch through the hub's own relays (pages.hpp's Site)
+  bool relays = false;  // every card opens a Watch page: `own` answers /relay/ (pages.hpp's Site)
   const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
 };
 

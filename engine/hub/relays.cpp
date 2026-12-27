@@ -10,7 +10,10 @@
 
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
+#include "hub/skin.hpp"
 #include "hub/spec.hpp"
+#include "hub/stills.hpp"
+#include "hub/waiting.hpp"
 #include "hub/watch.hpp"
 #include "net/tcp_socket.hpp"
 #include "net/udp_socket.hpp"
@@ -58,11 +61,28 @@ void stop_node(Relays& r, long pid) {
   ge::server::keeper_drop(r.keeper, pid);
 }
 
+// A full pool's room for one more: the run unwatched for the longest time stopped, when that is
+// long enough (viewers renew `wanted_us` every turn).
+bool give_up_one(Relays& r, Poller& p, int64_t now_us) {
+  const auto it = std::min_element(
+      r.runs.begin(), r.runs.end(),
+      [](const RelayRun& a, const RelayRun& b) { return a.wanted_us < b.wanted_us; });
+  if (it == r.runs.end() || now_us - it->wanted_us < r.config.yield_us) return false;
+  stop_node(r, it->pid);
+  poller_unpin(p, it->node);
+  r.said.push_back("relay for " + gn::to_string(it->server) + " on port " +
+                   std::to_string(it->port) + " stopped: nobody watched it, and another was asked");
+  r.stats.stopped_idle++;
+  r.runs.erase(it);
+  return true;
+}
+
 }  // namespace
 
 void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec) {
   r.config = config;
   if (!r.args) r.args = spec.relay_args;
+  if (!r.watch) r.watch = spec.watch_server;
   if (!r.free) {
     r.free = [](int port) {
       gn::UdpSocket node;
@@ -96,7 +116,8 @@ void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec) {
 }
 
 bool relays_offered(const Relays& r, const HubNode& server) {
-  return r.config.most > 0 && r.args && !server.relays.empty();
+  return r.config.most > 0 && r.args &&
+         (!server.relays.empty() || (r.watch && r.watch(server.status)));
 }
 
 const RelayRun* relays_find(const Relays& r, const gn::Address& server) {
@@ -114,34 +135,37 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
     }
   }
   if (!relays_offered(r, server)) {
-    error = r.config.most <= 0 ? "this hub starts no relays (hub_relays is 0)"
-                               : "the server names no relay broadcasting its match";
+    error = r.config.most <= 0 || !r.args
+                ? "this hub carries no matches of its own"
+                : "the server names no broadcast of its match, and the hub cannot watch it itself";
     return nullptr;
   }
-  if (static_cast<int>(r.runs.size()) >= r.config.most) {
+  // `server` lives in the poller's list, which a pin or its end may move: copied first.
+  const gn::Address at = server.address;
+  RelayAsk ask;
+  ask.server = at;
+  ask.direct = server.relays.empty();
+  if (!ask.direct) ask.relay = server.relays.front();
+  if (static_cast<int>(r.runs.size()) >= r.config.most && !give_up_one(r, p, now_us)) {
     r.stats.refused++;
     error = "this hub already carries " + std::to_string(r.runs.size()) +
-            " broadcasts, as many as it may (hub_relays); try again when one ends";
+            " matches, as many as it may; try again when one ends";
     return nullptr;
   }
   const int port = free_port(r);
   if (port == 0) {
     r.stats.refused++;
     error = "every port from " + std::to_string(r.config.first_port) +
-            " on is taken by another program (hub_relay_port)";
+            " on is taken by another program";
     return nullptr;
   }
-  // `server` lives in the poller's list, which the pin below may move: copied first.
-  const gn::Address at = server.address;
-  RelayAsk ask;
-  ask.server = at;
-  ask.relay = server.relays.front();
   ask.port = port;
   ask.web_port = port + 1;
   ask.master = r.config.master;
   std::vector<std::string> argv = r.args(ask);
   if (argv.empty()) {
-    error = "the game cannot carry this relay's broadcast";
+    error = ask.direct ? "the hub cannot watch this kind of server itself"
+                       : "the hub cannot read this kind of broadcast";
     return nullptr;
   }
   argv.insert(argv.begin(), r.config.program);
@@ -149,7 +173,8 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
                            ("relay-" + std::to_string(port) + ".log"))
                               .string();
   long pid = 0;
-  const std::string from = gn::to_string(ask.relay.at) + " stream " + ask.relay.id;
+  const std::string from = ask.direct ? std::string("the server itself")
+                                      : gn::relay_place(ask.relay) + " stream " + ask.relay.id;
   if (!r.spawn(argv, log, pid, error)) {
     error = "the relay's TV node did not start: " + error;
     r.said.push_back("relay for " + gn::to_string(at) + " from " + from +
@@ -194,12 +219,10 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     std::string why;
     if (!r.alive(x.pid)) {
       r.stats.ended++;
-      why = "the relay's TV node ended (its log is relay-" + std::to_string(x.port) +
-            ".log beside the hub)";
+      why = "the broadcast broke off";
     } else if (!x.answered && now_us - x.started_us > r.config.start_us) {
       r.stats.silent++;
-      why = "the relay's TV node did not answer in time (its log is relay-" +
-            std::to_string(x.port) + ".log beside the hub)";
+      why = "the broadcast did not answer in time";
     } else if (now_us - x.wanted_us > r.config.idle_us) {
       r.stats.stopped_idle++;
     } else {
@@ -210,7 +233,8 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     r.said.push_back(
         "relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
         " stopped: " +
-        (why.empty() ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s" : why));
+        (why.empty() ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s"
+                     : why + " (the TV node's log is relay-" + std::to_string(x.port) + ".log)"));
     if (!why.empty()) set_failed(r, x.server, why);
     return true;
   });
@@ -228,63 +252,94 @@ void relays_stop_all(Relays& r, Poller& p) {
 }
 
 bool relay_answer(Relays& r, Poller& p, const HubSpec& spec, std::string_view target,
-                  int64_t now_us, Answer& out) {
+                  int64_t now_us, Answer& out, const Stills* stills) {
   constexpr std::string_view kPrefix = "/relay/";
-  std::string path = target_path(target);
+  constexpr int kAskEveryS = 1;
+  const std::string path = target_path(target);
   if (path.rfind(kPrefix, 0) != 0) return false;
   const std::string text = path.substr(kPrefix.size());
   gn::Address at;
   const HubNode* server = gn::parse_address(text, at) ? poller_find(p, at) : nullptr;
-  std::string h = head(spec, "Watch", true) + nav(spec, "Servers") + "<main>";
   if (server == nullptr || !server->have) {
-    h += "<h2>No such server</h2><p class=\"none\">The hub lists no server at <code>" +
-         html_escape(text) + "</code>. Pick a match on the <a href=\"/\">Servers</a> page.</p>";
-    out = html(404, h + "</main>" + foot(), 0);
+    out = html(
+        404,
+        head(spec, "Watch", false) + nav(spec, "Servers") +
+            "<main><h2>No such server</h2><p class=\"none\">The hub lists no server at <code>" +
+            html_escape(text) +
+            "</code>. Pick a match on the <a href=\"/\">Servers</a> page.</p></main>" + foot(),
+        0);
     return true;
   }
-  // The broadcast has reached the server's card: on to its Watch page.
+  // The broadcast has reached the server's card: on to its Watch page (`data-go`: the waiting
+  // page's script goes there at once).
   if (!server->status.streams.empty()) {
     const gn::StatusStream& st = server->status.streams.front();
     const std::string to = watch_path(st.node, st.stream);
     for (RelayRun& x : r.runs)
-      if (x.server == server->address) x.wanted_us = now_us;
-    out = html(
-        200,
-        "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url=" +
-            to + "\"><title>Watch</title><p><a href=\"" + to + "\">Watch the match</a></p>",
-        0);
+      if (x.server == at) x.wanted_us = now_us;
+    out =
+        html(200,
+             "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" "
+             "content=\"0;url=" +
+                 to + "\"><title>Watch</title><body style=\"background:#111\"><a data-go href=\"" +
+                 to + "\">Watch the match</a>",
+             0);
     return true;
   }
-  h += "<h2>" + html_escape(server->status.name) + "</h2>";
   // A relay that failed is not started again on the page's own refresh, only when asked again.
-  if (relays_find(r, server->address) == nullptr && query_param(target, "again") != "1") {
-    for (const auto& [a, why] : r.failed) {
-      if (a != server->address) continue;
-      h += "<p class=\"none\">The broadcast could not be carried: " + html_escape(why) +
-           ".</p><p class=\"act\"><a class=\"btn\" href=\"/relay/" + html_escape(gn::to_string(a)) +
-           "?again=1\">Try again</a></p>";
-      out = html(503, h + "</main>" + foot(), 0);
-      return true;
+  std::string why;
+  bool failed = false;
+  if (relays_find(r, at) == nullptr && query_param(target, "again") != "1") {
+    for (const auto& [a, reason] : r.failed) {
+      if (a != at) continue;
+      why = "The match could not be shown: " + html_escape(reason) + ".";
+      failed = true;
     }
   }
-  std::string error;
-  const RelayRun* run = relays_want(r, p, *server, now_us, error);
-  server = poller_find(p, at);  // the pin may have moved the poller's list
-  if (run == nullptr || server == nullptr) {
-    h += "<p class=\"none\">This match cannot be watched here: " + html_escape(error) + ".</p>";
-    out = html(503, h + "</main>" + foot(), 0);
-    return true;
+  std::string starting;
+  if (!failed) {
+    std::string error;
+    const RelayRun* run = relays_want(r, p, *server, now_us, error);
+    server = poller_find(p, at);  // the pin may have moved the poller's list
+    if (server == nullptr) error = "the server has gone";
+    if (run == nullptr || server == nullptr) {
+      why = "This match cannot be watched here: " + html_escape(error) + ".";
+    } else {
+      starting = run->id.empty() ? "Joining the server to watch" : "Starting the broadcast";
+      for (const net::ServerRelay& x : server->relays) {
+        if (run->id.empty() || x.id != run->id) continue;
+        starting += " from " + html_escape(x.title.empty() ? gn::relay_place(x) : x.title);
+        break;
+      }
+      starting += "...";
+    }
   }
-  const net::ServerRelay* relay = nullptr;
-  for (const net::ServerRelay& x : server->relays)
-    if (x.id == run->id) relay = &x;
-  h += "<p class=\"sum\">Starting the broadcast";
-  if (relay != nullptr) {
-    h += " from <b>" + html_escape(relay->title.empty() ? gn::to_string(relay->at) : relay->title) +
-         "</b> <code>" + html_escape(gn::to_string(relay->at)) + "</code>";
+  static const gn::Status kGone;
+  const gn::Status& s = server ? server->status : kGone;
+  const std::string game = skin_game(spec, stills, s);
+  const GameSkin* skin = stills ? stills->skin(game) : nullptr;
+  const LoadingLook scene{s.map, game, stills, &s};
+  const std::string title = s.name.empty() ? text : s.name;
+  const std::string top = head(spec, said_name(skin, title), false);
+  std::string h = top + nav(spec, "") + "<main class=\"watch\"><section class=\"stage\"><h2>" +
+                  letters_html(skin, title) + "</h2><p class=\"meta\"><b>" +
+                  html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " + html_escape(s.map) +
+                  "</p>";
+  if (starting.empty()) {
+    h += loading_stop(spec, scene, why,
+                      failed ? "<a class=\"btn watch\" href=\"/relay/" +
+                                   html_escape(gn::to_string(at)) + "?again=1\">Try again</a>"
+                             : std::string());
+  } else {
+    h += loading_wait(spec, scene, {starting, 0, 0});
   }
-  h += ". The match opens here by itself as soon as its first moments arrive.</p>";
-  out = html(200, h + "</main>" + foot(), 0);
+  h += "<p class=\"act\">" +
+       ways_in(spec, s, gn::to_string(at), poller_page_forward(p, at) != nullptr) +
+       "</p></section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) +
+       "</aside></main>" + foot(true);
+  out = starting.empty() ? html(503, std::move(h), 0)
+                         : loading_page(spec, title, top, std::move(h), kAskEveryS);
+  if (skin != nullptr) wear_page(out.body, game);
   return true;
 }
 

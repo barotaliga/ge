@@ -51,8 +51,8 @@ struct Site {
   bool gzip = false;       // the reader takes gzip: a viewer file's `.gz` beside it goes instead
   // The maps' stills (stills.hpp; null: the cards show the map's hue and an HTML board).
   const Stills* stills = nullptr;
-  // The hub starts its own TV node on another relay's broadcast (relays.hpp): a card whose server
-  // names one gets a Watch to /relay/<server>.
+  // The hub answers /relay/<server> (relays.hpp) for every server: a card whose match no engine TV
+  // carries opens that page, which starts a broadcast of it or says why it cannot.
   bool relays = false;
   // The relays' recordings (relay_demos.hpp; null: none listed): the Demos page's own section.
   const RelayDemos* relay_demos = nullptr;
@@ -66,7 +66,7 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
 // The pages one by one (tests and the lab call them).
 // With `stills` each live match's card is its picture (card.hpp) when the game has a board's look.
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
-                         int64_t now_us, const Stills* stills = nullptr, bool relays = false,
+                         int64_t now_us, const Stills* stills = nullptr, bool watch_any = false,
                          std::string_view game = "");
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
                          const Stills* stills = nullptr);
