@@ -59,6 +59,9 @@ bool tcp_waiting(const TcpListener& l);
 // Start connecting to `to`; the stream is `connecting` until the OS says it is up.
 bool tcp_connect(TcpStream& s, const Address& to, std::string* error);
 void tcp_close(TcpStream& s);
+// The most bytes the OS holds of what is sent and not yet acknowledged (it may round or double it):
+// a live stream keeps it small, so what waits, waits where the sender sees it.
+void tcp_set_send_buffer(TcpStream& s, int bytes);
 
 // Queue one frame; false when it is too big, the stream is closed or its backlog is full.
 bool tcp_send_frame(TcpStream& s, const uint8_t* data, size_t size);

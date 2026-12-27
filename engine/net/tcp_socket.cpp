@@ -191,6 +191,12 @@ void tcp_close(TcpStream& s) {
   s = TcpStream{};
 }
 
+void tcp_set_send_buffer(TcpStream& s, int bytes) {
+  if (s.handle == -1) return;
+  ::setsockopt(handle_of(s.handle), SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&bytes),
+               sizeof bytes);
+}
+
 bool tcp_send_frame(TcpStream& s, const uint8_t* data, size_t size) {
   if (s.handle == -1 || s.closed || size > kMaxFrame) return false;
   if (s.out.size() - s.out_head + 2 + size > kStreamBacklog) return false;

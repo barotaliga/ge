@@ -77,6 +77,14 @@ bool Live::open(const LiveOptions& o, uint64_t now_ns, std::string& error) {
             "`; the live capture's codecs are av1, h264, hevc, auto and none (uncompressed)";
     return false;
   }
+  if (o.codec.empty() && o.sink) {
+    error = "a stream needs a codec; the live capture has none (uncompressed)";
+    return false;
+  }
+  if (o.sound_codec != "opus" && o.sound_codec != "aac") {
+    error = "no sound codec `" + o.sound_codec + "`; the live capture's are opus and aac";
+    return false;
+  }
   opt_ = o;
   opt_.width = o.width / 2 * 2;
   opt_.height = o.height / 2 * 2;
@@ -99,6 +107,7 @@ bool Live::open(const LiveOptions& o, uint64_t now_ns, std::string& error) {
     a.crf = o.crf;
     a.speed = o.speed;
     a.threads = o.threads;
+    a.bitrate = bitrate_ = o.bitrate;
     if (!video_.open(o.codec, a, error)) return false;
     v.codec = std::string(video_.matroska_codec());
     v.codec_private = video_.codec_private();
@@ -107,7 +116,13 @@ bool Live::open(const LiveOptions& o, uint64_t now_ns, std::string& error) {
   if (o.sound) {
     AudioTrack a;
     a.rate = kRate;
-    if (coded_) {
+    aac_on_ = coded_ && o.sound_codec == "aac";
+    if (aac_on_) {
+      if (!aac_.open(o.audio_bitrate, error)) return false;
+      a.codec = "A_AAC";
+      a.bits = 0;
+      a.codec_private = aac_.codec_private();
+    } else if (coded_) {
       if (!opus_.open(o.audio_bitrate, error)) return false;
       a.codec = "A_OPUS";
       a.bits = 0;
@@ -121,7 +136,10 @@ bool Live::open(const LiveOptions& o, uint64_t now_ns, std::string& error) {
     pcm_hold_.reserve(2 * ring_frames_);
   }
   Container c = Container::kMatroska;
-  if (!container_named(o.container, o.file, c, error) || !mux_.open(o.file, c, m, error)) {
+  mux_.also_to(o.sink, !o.keep);
+  if (o.sink && !o.sink->begin(m, error)) return false;
+  if (o.keep &&
+      (!container_named(o.container, o.file, c, error) || !mux_.open(o.file, c, m, error))) {
     return false;
   }
   doc_type_ = std::string(mux_.doc_type());
@@ -246,6 +264,7 @@ void Live::work() {
 }
 
 bool Live::cut_audio(const float* stereo, size_t frames, std::string& error) {
+  if (aac_on_) return aac_.push(stereo, frames, held_.audio, error);
   if (coded_) return opus_.push(stereo, frames, held_.audio, error);
   pcm_hold_.insert(pcm_hold_.end(), stereo, stereo + 2 * frames);
   return true;
@@ -268,6 +287,7 @@ bool Live::drain_audio(bool all, std::string& error) {
     const std::vector<float> silence(2 * static_cast<size_t>(lost), 0.0f);
     if (!cut_audio(silence.data(), static_cast<size_t>(lost), error)) return false;
   }
+  if (aac_on_) return !all || aac_.finish(held_.audio, error);
   if (coded_) return !all || opus_.finish(held_.audio, error);
   // Raw PCM in 20 ms blocks, the last one short at the close.
   size_t used = 0;
@@ -294,6 +314,11 @@ bool Live::encode_picture(Pending& p, std::string& error) {
   }
   to_i420(*src, yuv_);
   if (coded_) {
+    if (const int64_t asked = opt_.sink ? opt_.sink->bitrate() : 0;
+        asked > 0 && asked != bitrate_) {
+      video_.set_bitrate(asked);
+      bitrate_ = asked;
+    }
     held_.fed(p.ms);
     if (!video_.encode(yuv_, p.ms, held_.video, error)) return false;
   } else {
@@ -308,6 +333,7 @@ bool Live::encode_picture(Pending& p, std::string& error) {
 
 bool Live::write(bool all, std::string& error) {
   const int64_t audio_ms = !opt_.sound ? INT64_MAX
+                           : aac_on_   ? aac_.next_ms()
                            : coded_    ? opus_.next_ms()
                                        : cut_frames_ * 1000 / kRate;
   // A picture still to be encoded comes no sooner than the oldest waiting, or than half a
