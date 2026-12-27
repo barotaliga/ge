@@ -195,9 +195,9 @@ class RtcwThings final : public WorldThings {
   void step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void step_trails(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void add_skin(const RtcwSceneFigure& told, const gc::RtcwPosedFigure& posed,
-                const RtcwFallenSkin& skin);
+                const FallenOver& skin);
   void add_skins(const RtcwSceneFigure& told, const gc::RtcwPosedFigure& posed, int32_t now);
-  std::vector<RtcwFallenSkin> skins_of(const RtcwSceneFigure& told, int32_t now);
+  std::vector<FallenOver> skins_of(const RtcwSceneFigure& told, int32_t now);
   void add_fallen(const ThingsFrame& f, const RtcwScene& scene);
   std::vector<RtcwBoltTarget> targets(const RtcwScene& scene) const;
   void hold_fire(const RtcwSceneFigure& told, const Figure& fig, const gc::RtcwFigurePose& pose,
@@ -723,9 +723,9 @@ void RtcwThings::add_guests(const ThingsFrame& f, const RtcwScene& scene) {
     place_model(f, *g.model, g.at);
     const auto count = static_cast<uint32_t>(list_.size()) - first;
     if (count > 0) casters_.push_back({first, count, g.told->entity});
-    for (const RtcwFallenSkin& skin : skins_of(*g.told, scene.time_ms))
-      place_model(f, *g.model, g.at, 1, static_cast<int32_t>(skin.material), skin.colour, nullptr,
-                  skin.rise);
+    for (const FallenOver& skin : skins_of(*g.told, scene.time_ms))
+      place_model(f, *g.model, g.at, 1, static_cast<int32_t>(skin.material),
+                  std::to_array(skin.colour), nullptr, std::to_array(skin.rise));
   }
   paces_.forget(scene.time_ms);
 }
@@ -821,7 +821,7 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
 
 // A body drawn once more in another material, over what it is.
 void RtcwThings::add_skin(const RtcwSceneFigure& told, const gc::RtcwPosedFigure& posed,
-                          const RtcwFallenSkin& skin) {
+                          const FallenOver& skin) {
   const Size size = size_of(posed);
   if (!fits(size)) return;
   for (const gc::RtcwMesh& m : posed.meshes) {
@@ -851,12 +851,14 @@ void RtcwThings::add_skin(const RtcwSceneFigure& told, const gc::RtcwPosedFigure
 }
 
 // Flames on one alight, and the shine of lightning on one it struck.
-std::vector<RtcwFallenSkin> RtcwThings::skins_of(const RtcwSceneFigure& told, int32_t now) {
-  std::vector<RtcwFallenSkin> out;
+std::vector<FallenOver> RtcwThings::skins_of(const RtcwSceneFigure& told, int32_t now) {
+  std::vector<FallenOver> out;
   const auto wear = [&](uint32_t material, const std::array<uint8_t, 4>& colour) {
     if (material == g3::kNoMaterial) return;
     const float(&rise)[3] = motions_[told.entity].rise;
-    out.push_back({told.entity, material, colour, std::to_array(rise)});
+    FallenOver& over = out.emplace_back(FallenOver{.material = material});
+    std::ranges::copy(colour, over.colour);
+    std::ranges::copy(rise, over.rise);
   };
   if (told.alight > 0)
     for (const uint32_t material : alight_)
@@ -870,22 +872,20 @@ std::vector<RtcwFallenSkin> RtcwThings::skins_of(const RtcwSceneFigure& told, in
 
 void RtcwThings::add_skins(const RtcwSceneFigure& told, const gc::RtcwPosedFigure& posed,
                            int32_t now) {
-  for (const RtcwFallenSkin& skin : skins_of(told, now)) add_skin(told, posed, skin);
+  for (const FallenOver& skin : skins_of(told, now)) add_skin(told, posed, skin);
 }
 
 // Those who lie as bodies, and those nobody is in any more.
 void RtcwThings::add_fallen(const ThingsFrame& f, const RtcwScene& scene) {
-  std::vector<RtcwFallenSkin> skins;
+  RtcwOvers overs;
   int32_t own = -1;
   for (const RtcwSceneFigure* told : lying_) {
     if (told->own) own = told->entity;
-    const std::vector<RtcwFallenSkin> his = skins_of(*told, scene.time_ms);
-    skins.insert(skins.end(), his.begin(), his.end());
+    overs[told->entity] = skins_of(*told, scene.time_ms);
   }
-  fallen_.draw(f, list_, eyes_,
-               RtcwFallen::room({figure_.meshes, figure_.vertices, figure_.indices}), own, night_,
-               skins);
-  for (const RtcwFallen::Drawn& d : fallen_.drawn())
+  fallen_.draw({f, list_, eyes_, {figure_.meshes, figure_.vertices, figure_.indices}, own, night_},
+               overs);
+  for (const FallenMeshes::Drawn& d : fallen_.drawn())
     if (own < 0 || d.entity != own) casters_.push_back({d.first, d.count, d.entity});
 }
 

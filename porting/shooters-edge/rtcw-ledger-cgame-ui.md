@@ -106,10 +106,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_debuganim | cg_debuganim "0" (cheat) | print animation changes for a client (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_debugposition | cg_debugposition "0" (cheat) | print player positions (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_debugevents | cg_debugevents "0" (cheat) | print every entity event (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.cg_errordecay | cg_errordecay "100" (none) | ms over which prediction errors are smoothed | game | done | read by the run ahead, rtcw/net/rtcw_remote |
-| cvar.cg_nopredict | cg_nopredict "0" (none) | turn off client movement prediction | game | done | read by the run ahead, rtcw/net/rtcw_remote |
+| cvar.cg_errordecay | cg_errordecay "100" (none) | ms over which prediction errors are smoothed | game | done | `client/gen3_join_cvars`, read by the run ahead, rtcw/net/rtcw_remote |
+| cvar.cg_nopredict | cg_nopredict "0" (none) | turn off client movement prediction | game | done | `client/gen3_join_cvars`, read by the run ahead, rtcw/net/rtcw_remote |
 | cvar.cg_noplayeranims | cg_noplayeranims "0" (cheat) | freeze player animations (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.cg_showmiss | cg_showmiss "0" (none) | print prediction misses | game | not-taken | a developer's test word or setting: our labs and logs do it |
+| cvar.cg_showmiss | cg_showmiss "0" (none) | print prediction misses | game | done | `client/gen3_join_cvars`; a miss prints how far off it was, a put that it was one (rtcw/net/rtcw_remote) |
 | cvar.cg_footsteps | cg_footsteps "1" (cheat) | play footstep sounds (cheat) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_tracerchance | cg_tracerchance "0.4" (cheat) | chance a bullet draws a tracer (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
 | cvar.cg_tracerwidth | cg_tracerwidth "0.8" (cheat) | tracer width (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
