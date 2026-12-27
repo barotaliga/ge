@@ -114,6 +114,23 @@ TEST(a_side_stands_in_each_half_and_the_scores_come_up_alone) {
   CHECK(d.laid.buttons.empty());
 }
 
+TEST(a_video_is_offered_and_then_shown) {
+  Demos d;
+  std::string file;
+  d.page.set_videos({.words = [](const std::string&) { return std::string("no video yet"); },
+                     .saved = [&](const std::string&) { return file; }});
+  const auto offers = [&](std::string_view key) {
+    d.page.input({});
+    d.draw();
+    return std::ranges::any_of(d.laid.pieces, [&](const ge::gen3::MenuPiece& p) {
+      return p.text.text.find(key) != std::string::npos;
+    });
+  };
+  CHECK(offers("V video") && !offers("E shows it") && offers("no video yet"));
+  file = "m20.mkv";
+  CHECK(offers("V video") && offers("E shows it"));
+}
+
 TEST(what_is_typed_is_searched_for) {
   Demos d;
   d.click(menu::DemosPress::search);

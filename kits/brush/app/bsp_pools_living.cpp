@@ -111,8 +111,9 @@ void light_living_pools(LivingPools& p, const Map& map, const BspDraw& draw, con
     render::PoolGpu shown;
     if (lit) {
       const LivingLight& light = *draw.living->light;
+      const std::optional<bake::SkyDome>& sky = draw.living->sky;
       relight::light_pool(p.grids[i], draw.living->levels, guests, light.world.scene,
-                          guests.empty() ? nullptr : &light.tree, p.shining);
+                          guests.empty() ? nullptr : &light.tree, p.shining, sky ? &*sky : nullptr);
       shown = render::show_pool(p.grids[i], p.shining,
                                 static_cast<float>(o.living_bright * rows.water_lit),
                                 static_cast<float>(o.living_dark));

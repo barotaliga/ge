@@ -17,13 +17,13 @@
 #pragma once
 
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "console/cvar.hpp"
 #include "core/prng.hpp"
 #include "net/address.hpp"
 #include "net/conditions.hpp"
@@ -43,9 +43,7 @@ inline bool bad_line_words(std::string_view words, ge::net::LinkConditions& out,
     const std::string_view name = one.substr(0, is);
     double value = 0;
     const std::string_view number = is == one.npos ? std::string_view() : one.substr(is + 1);
-    const auto read = std::from_chars(number.data(), number.data() + number.size(), value);
-    const bool good = !number.empty() && read.ec == std::errc() &&
-                      read.ptr == number.data() + number.size() && value >= 0;
+    const bool good = ge::console::parse_number(number, value) && value >= 0;
     const bool share = name == "loss" || name == "swap" || name == "twice";
     if (!good || (share && value > 1)) {
       error = "the line's '" + std::string(one) + "' is not a preset or <name>=<number>";

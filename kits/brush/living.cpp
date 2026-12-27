@@ -8,10 +8,12 @@
 #include "brush/living.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <type_traits>
@@ -248,6 +250,10 @@ std::string living_key(const Map& map, const MapScene& world, const LivingInput&
   k.add_all(s.indices);
   k.add_all(s.tri_material);
   k.add_all(s.tri_open);
+  for (const bake::DoorBox& d : s.doors) {
+    k.add_all(d.low);
+    k.add_all(d.high);
+  }
   k.add_all(s.uvs);
   k.add_all(s.tri_holes);
   for (const bake::Holes& h : s.holes) {
@@ -318,6 +324,7 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
     for (float& s : scene.sky) s = 0;  // no face shows a sky: nothing may take a crack for one
   else
     scene.dome = input.dome;
+  scene.doors = shut_doors(map).boxes;
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
   out.tree = bake::build_bvh(scene);
@@ -383,6 +390,42 @@ bool fills_its_box(const Map& map, size_t model) {
     if (seen[x] < 2 * kFilled * (high[y] - low[y]) * (high[z] - low[z])) return false;
   }
   return true;
+}
+
+ShutDoors shut_doors(const Map& map) {
+  std::vector<std::array<float, 3>> at(map.models.size());
+  std::vector<uint8_t> door(map.models.size(), 0);
+  for (const Entity& e : map.entities) {
+    if (!e.get("classname").starts_with("func_door")) continue;
+    const std::string& named = e.get_any_case("model");
+    const long m = named.size() > 1 && named[0] == '*' ? std::atol(named.c_str() + 1) : 0;
+    if (m < 1 || size_t(m) >= door.size()) continue;
+    door[size_t(m)] = 1;
+    float* o = at[size_t(m)].data();
+    std::sscanf(e.get_any_case("origin").c_str(), "%f %f %f", &o[0], &o[1], &o[2]);
+  }
+  ShutDoors out;
+  for (size_t m = 1; m < door.size(); ++m) {
+    if (door[m] == 0 || !fills_its_box(map, m)) continue;
+    bake::DoorBox box = {{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
+    const Model& model = map.models[m];
+    for (uint32_t i = 0; i < model.surface_count; ++i) {
+      const Surface& s = map.surfaces[model.first_surface + i];
+      for (uint32_t k = s.first; k < s.first + s.count; ++k) {
+        const float* v = map.vertices[map.indices[k]].pos;
+        const float q[3] = {v[0] + at[m][0], v[1] + at[m][1], v[2] + at[m][2]};
+        double p[3];
+        to_engine(q, p);
+        for (int x = 0; x < 3; ++x) {
+          box.low[x] = std::min(box.low[x], static_cast<float>(p[x]));
+          box.high[x] = std::max(box.high[x], static_cast<float>(p[x]));
+        }
+      }
+    }
+    out.model.push_back(static_cast<uint32_t>(m));
+    out.boxes.push_back(box);
+  }
+  return out;
 }
 
 void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out) {

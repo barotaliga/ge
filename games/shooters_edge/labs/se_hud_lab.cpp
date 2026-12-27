@@ -43,7 +43,6 @@
 #include "core/num_text.hpp"
 #include "hud/layout.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -53,6 +52,7 @@
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
+#include "shooters_edge/view/screen_blend.hpp"
 #include "ui/raster.hpp"
 
 namespace {
