@@ -67,6 +67,8 @@ A game writes none of that. It hands over:
 | In that `ServerInfo`: the people apart from the bots (`ServerPlayer::bot`, or `bots` when only a number is known), colours, minutes, sides' scores, time left, the state in words, every setting it says (`keys`) | the same reader | a list without that column; nothing is guessed |
 | Its id, one a game | the module's `id`: the file its servers are kept in and its name on a hub (`net/game_browse.cpp`) | its servers would share a file |
 | Whether a match can be watched by joining it | `ServerAsks::watchable` | T says it can't be watched; else it joins as a spectator (`observe <address>`, which is `connect` with the join's `spectator` set: the game's join sends it its own way) |
+| Whether an answer its reader takes is one of its own servers', when another game answers in the same form | `ServerAsks::plays` (`yes`, `no`, `maybe` by the protocol number, say) | the loaded game is taken to be it, else the first that reads it |
+| The port of servers of its that answer no status question | `ServerAsks::silent_port` | joining one from another game doesn't open this one |
 | The words it puts on a list and its own marks (a mode picture, a fair-play tag) | `ServerAsks::filters` | the shared filters alone |
 | Its letters and pictures: the title, the buttons, the map's picture | `OwnLook::servers` (a `ServersSheet`) | the engine's letters |
 | SPACE, the server over its map: its own scoreboard, the same one its hub cards draw | `GameAdapter::hub_board`, with `sheet` naming the letters' picture; `OwnLook::server_preview` for a page of its own | the players in plain rows |
@@ -84,6 +86,12 @@ this mod" is a saved filter, never a page of the mod's own.
 **Tell bots from people from what the answer says.** A bot the server plays itself has no ping; a
 bot that joined as a client (`sebot`) says so in its info. A game whose answer cannot tell them
 apart leaves them counted as people.
+
+**Joining opens the server's game, and a new game gets it from its status query alone.** Every join
+asks the server each game's question (`net/join_game.hpp`), and the game that reads the answer is
+opened first when another is loaded. So the reader refuses what is not its own form, `plays` settles
+a form two games share, and our servers of the game say its id in the `*game` key.
+`tests/shooters_edge_join_game_test.cpp` gets the new game's answer as a row.
 
 **A look gives back the boxes it drew.** One of them is the search line's (`Press::find`), or UP
 from the first row does not reach it. The page's letters come from its own key list

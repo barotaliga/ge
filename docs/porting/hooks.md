@@ -100,7 +100,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,
-`master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `install_masters`
+`master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `plays`, `silent_port`, `install_masters`
 ([`online.md`](online.md) § The server browser says what each gives the page).
 
 `ModuleListen` (`net/module_listen.hpp`), a match hosted in the window: `options`, `commands`.

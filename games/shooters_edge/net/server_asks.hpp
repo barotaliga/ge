@@ -25,6 +25,10 @@
 
 namespace shooters_edge::net {
 
+// Whether an answer a game's reader takes is of that game, where another game's servers answer in
+// the same form: `maybe` when nothing in it says.
+enum class Plays : uint8_t { no, maybe, yes };
+
 struct ServerAsks {
   ge::net::ServerQuery (*query)() = nullptr;      // its servers' status and masters' lists
   ge::forward::RouteQuery (*routes)() = nullptr;  // its forwarders' lists (null: none)
@@ -40,6 +44,12 @@ struct ServerAsks {
   std::vector<ge::browser::GameFilter> (*filters)() = nullptr;
   // Whether a server's match can be watched by joining it, as its answer says (null: it cannot).
   bool (*watchable)(const ge::net::ServerInfo& info) = nullptr;
+  // Whether an answer its query reads is one of its own servers' (null: it may be). A join asks
+  // every game (net/join_game.hpp), so a game whose answers another's servers share tells them
+  // apart.
+  Plays (*plays)(const ge::net::ServerInfo& info) = nullptr;
+  // The port of its servers that answer no status question, known by it alone (0: none).
+  uint16_t silent_port = 0;
   // The masters an install's own files name (empty: none).
   std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;
 };

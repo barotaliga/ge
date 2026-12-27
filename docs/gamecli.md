@@ -187,7 +187,7 @@ to this CLI (a desktop entry and `xdg-mime` on Linux, a small handler app built 
 macOS, the scheme's keys under HKEY_CURRENT_USER on Windows; `--dry-run` shows the files and the
 commands). `link open <link>` reads a link strictly (a host, a port, a stream number or a hash,
 nothing else reaches a command line) and starts the window: `Spec::join_words` for Join,
-`Spec::spectate_words` for Spectate (Shooter's Edge: `+set spectator 1 +connect`),
+`Spec::spectate_words` for Spectate (Shooter's Edge: `+observe`),
 `Spec::tv_words` for Watch, and for Play the demo fetched from the hub into
 `<state>/demos/<sha256>.ged`, checked against its hash, kept for the next time, and handed to
 `Spec::demo_words` (Shooter's Edge unpacks it into the recording its demo player reads and adds
