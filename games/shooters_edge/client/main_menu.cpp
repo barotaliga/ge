@@ -203,11 +203,12 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     using ge::platform::Key;
     ge::ui::MenuInput mi;
     if (!con_keys.held && was_open) {
-      // the browser's filters (1 to 9 the game's own), the quit box's Y and N, the screenshots
-      // page's O (show in Finder)
-      ge::platform::menu_keys(input, "bcefghlmnoptvxy123456789", mi);
+      // the browser's keys (1 to 9 the saved filters), DEMOS, the quit box's Y and N, the
+      // screenshots page's O (show in Finder)
+      ge::platform::menu_keys(input, "bcefghjklmnopqtuvxy123456789", mi);
+      if (input.tapped(Key::space) && (game_menu.in_demos() || game_menu.in_servers()))
+        mi.letter = ' ';  // the board; the server's map and scores
       if (game_menu.in_demos()) {
-        if (input.tapped(Key::space)) mi.letter = ' ';  // the board
         const auto hit = [&input](uint8_t usage) { return input.pressed[usage]; };
         game_menu.set_list_keys({.tab = input.tapped(Key::tab),
                                  .page_up = hit(75),

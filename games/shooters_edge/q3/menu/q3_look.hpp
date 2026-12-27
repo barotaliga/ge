@@ -252,9 +252,13 @@ void draw_q3(ge::ui::DrawList& list, const ge::ui::Menu& menu, const Q3MenuArt& 
 // ARENA SERVERS' game column: the mod a server names, else its game type's short name.
 std::string q3_server_game(const ge::net::ServerInfo& info);
 
-// The server browser on the 640 x 480 screen (above), its boxes handed to `page`.
+// The server browser over the whole window (above), its boxes handed to `page`.
 void draw_q3_servers(ge::ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
                      const OwnLookFrame& frame);
+
+// A server's map and scores over the window (menu/server_preview.hpp) in the game's letters.
+void draw_q3_server_preview(ge::ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
+                            const OwnLookFrame& frame);
 
 // SELECT GAME on the 640 x 480 screen (q3_games_look.cpp), its rows' boxes handed to `page`.
 void draw_q3_games(ge::ui::DrawList& list, GamesPage& page, const Q3MenuArt& art,

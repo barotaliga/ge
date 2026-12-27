@@ -48,6 +48,8 @@ void ListColumns::bind(ge::console::Console& con) {
 }
 
 const std::vector<ListColumnRow>& ListColumns::rows() {
+  // Asked of the console: another reader may have registered the name first.
+  if (con_ != nullptr) setting_ = con_->cvars().value_of(spec_.setting).value_or(setting_);
   if (rows_.empty() || from_ != setting_) {
     from_ = setting_;
     rows_ = read_rows(spec_, setting_);
@@ -63,11 +65,8 @@ void ListColumns::keep() {
     if (!words.empty()) words += ' ';
     words += name(r.column);
   }
-  if (con_ != nullptr)
-    con_->cvars().set(spec_.setting, words, ge::console::Source::code);
-  else
-    setting_ = words;
-  from_ = setting_;
+  if (con_ != nullptr) con_->cvars().set(spec_.setting, words, ge::console::Source::code);
+  from_ = setting_ = words;
 }
 
 bool ListColumns::input(const ge::ui::MenuInput& in, std::span<const ge::ui::Rect> cells,

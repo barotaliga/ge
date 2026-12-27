@@ -66,6 +66,9 @@ struct OwnLook {
   // and its buttons' boxes handed back to the page (`ServersPage::take_layout`). May be null.
   void (*servers)(const void* art, ge::ui::DrawList& list, ServersPage& page,
                   const OwnLookFrame& frame) = nullptr;
+  // A server's preview (server_preview.hpp) in the look's letters; null: the modern ones.
+  void (*server_preview)(const void* art, ge::ui::DrawList& list, ServersPage& page,
+                         const OwnLookFrame& frame) = nullptr;
   // SELECT GAME drawn whole by the look in place of the list pages' layout, the rows' boxes
   // handed back to the page (`GamesPage::set_cells`). May be null.
   void (*games)(const void* art, ge::ui::DrawList& list, GamesPage& page,

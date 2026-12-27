@@ -454,11 +454,16 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   };
   // The second row of servers (rows 16 apart under the heads) is selected and joined by a click.
   CHECK(page.selected() == 0);
-  CHECK(click(100, 124 + 16 + 8) == ge::browser::BrowserResult::join);
+  CHECK(click(100, 148 + 16 + 8) == ge::browser::BrowserResult::join);
   CHECK(page.selected() == 1 && !page.address().empty());
-  // What is shown is a word each under the title: the first is the full servers' switch.
+  // The words searched for stand under the title; then what is shown, a word each: the first is the
+  // full servers' switch.
+  CHECK(click(60, 64) == ge::browser::BrowserResult::none && page.wants_text());
+  MenuInput back;
+  back.back = true;
+  CHECK(page.input(back) == ge::browser::BrowserResult::none && !page.wants_text());
   CHECK(!page.hide_full());
-  CHECK(click(60, 64) == ge::browser::BrowserResult::none);
+  CHECK(click(60, 88) == ge::browser::BrowserResult::none);
   CHECK(page.hide_full());
   sm::draw_q3_servers(list, page, *art, frame);
   // The round buttons along the bottom: fight on the right, the way back on the left, and the
@@ -471,9 +476,7 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   // A click on nothing does nothing.
   CHECK(click(320, 300) == ge::browser::BrowserResult::none);
   // The columns' heads open their arranging, and ESC there closes it and not the page.
-  CHECK(click(60, 112) == ge::browser::BrowserResult::none && page.columns().up());
-  MenuInput back;
-  back.back = true;
+  CHECK(click(60, 136) == ge::browser::BrowserResult::none && page.columns().up());
   CHECK(page.input(back) == ge::browser::BrowserResult::none && !page.columns().up());
 }
 

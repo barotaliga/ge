@@ -316,6 +316,7 @@ int run_main(int argc, char** argv) {
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
   const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
   early.demos.attach(console, game_menu, prefs);  // `demo_folders`, before the configs
+  game_menu.servers().game.folder = prefs;        // the servers met, kept between runs
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
   // whose master is the same (net/remote.hpp § Logging in).
   if (!prefs.empty())

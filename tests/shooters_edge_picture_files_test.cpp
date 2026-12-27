@@ -96,7 +96,7 @@ TEST(crosshairimage_draws_the_players_picture_in_place_of_the_mark) {
     out->rgba.assign(size_t{256}, 255);  // 8 by 8, four bytes a pixel
     return true;
   };
-  const ge::ui::Image own;  // a game with no mark of its own
+  const ge::ui::Image own = ge::ui::make_image(4, 4, {1, 1, 1, 1});
   bool shown = false;
   c.execute("crosshair 0; crosshair_image ring; crosshair_size 2");
   ge::hud::Picture p = ge::hud::crosshair_picture(s, own, 1, {}, &shown);
@@ -106,9 +106,9 @@ TEST(crosshairimage_draws_the_players_picture_in_place_of_the_mark) {
   c.execute("crosshair_image gone");
   p = ge::hud::crosshair_picture(s, own, 1, {}, &shown);
   CHECK(!shown && reads == 2);  // crosshair 0 and no picture: nothing
-  c.execute("crosshair 3");
+  c.execute("crosshair 1");
   p = ge::hud::crosshair_picture(s, own, 1, {}, &shown);
-  CHECK(shown && p.image == &ge::hud::crosshair_mark(3) && reads == 2);
+  CHECK(shown && p.image == &own && reads == 2);
   const uint64_t revision = s.picture.revision;
   c.execute("crosshair_image ring");
   ge::hud::crosshair_picture(s, own, 1, {}, &shown);

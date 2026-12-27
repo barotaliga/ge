@@ -100,7 +100,8 @@ The build finds a row by its file and its name (`se_module_table` in
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,
-`master_port`, `rcon`, `read_rcon`, `filters`, `install_masters`.
+`master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `install_masters`
+([`online.md`](online.md) § The server browser says what each gives the page).
 
 `ModuleListen` (`net/module_listen.hpp`), a match hosted in the window: `options`, `commands`.
 
@@ -180,8 +181,8 @@ and light for every game; the row says what this game's events mean to it.
 ## Its menus: `OwnLook` and `ClassicPages` (step 9)
 
 `games/shooters_edge/menu/own_look.hpp`. The pages are the engine's; the look says how they are drawn:
-`load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `games`, `letters`, `pointer`, `pointers`,
-`classic`.
+`load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `server_preview` (a server looked at
+with SPACE), `games`, `letters`, `pointer`, `pointers`, `classic`.
 
 **A game whose menus had no mouse pointer** fills `pointers`: a table of up to three of its status
 bar's pictures (`menu/pointers.hpp`'s `PointerRow`: the name on the options row, the picture, the
@@ -209,7 +210,7 @@ game): `game`, `name`, `letters`, `banner`, `banner_over`, `tile`, `mode_folder`
 `letters_close`, `banner_tiles`, `smooth`.
 
 `games/shooters_edge/client/hub_board.hpp`: `layout` (the game's own board code run on a server's
-status record), `pictures`, `letters`.
+status record), `pictures`, `letters`, `sheet` (the letters' file, for a game without a glyph sheet).
 
 ## Its staged pictures: `StageHooks` (step 7)
 
