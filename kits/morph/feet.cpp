@@ -66,7 +66,7 @@ Feet find_feet(std::span<const std::span<const float>> frames, const FeetAxes& a
   for (size_t f = 0; f < frames.size(); ++f) {
     if (frames[f].size() != frames[0].size()) return none;
     Span s;
-    for (size_t v = 0; v < points; ++v) s.take(frames[f][v * 3 + up]);
+    for (size_t v = 0; v < points; ++v) s.take(frames[f][size_t(v) * 3 + up]);
     floors[f] = s.lo;
     heights[f] = s.hi - s.lo;
   }
@@ -103,13 +103,14 @@ Feet find_feet(std::span<const std::span<const float>> frames, const FeetAxes& a
     if (i < rights.size()) out.feet.push_back(std::move(rights[i]));
   }
   std::vector<float> low;
+  low.reserve(standing.size());
   for (const size_t f : standing) low.push_back(floors[f]);
   out.ground = ranked(low, 0.25);
   for (Foot& foot : out.feet) {
     low.clear();
     for (const size_t f : standing) {
       Span s;
-      for (const uint32_t v : foot.points) s.take(frames[f][v * 3 + up]);
+      for (const uint32_t v : foot.points) s.take(frames[f][size_t(v) * 3 + up]);
       low.push_back(s.lo);
     }
     foot.sole = ranked(low, 0.1);
@@ -122,8 +123,8 @@ FootPose foot_in(const Feet& feet, size_t f, const float* a, const float* b, flo
   const Foot& foot = feet.feet[f];
   const auto up = size_t(axes.up);
   const auto place = [&](uint32_t v, size_t k) {
-    const float from = a[v * 3 + k];
-    return blend > 0 ? from + (b[v * 3 + k] - from) * blend : from;
+    const float from = a[size_t(v) * 3 + k];
+    return blend > 0 ? from + (b[size_t(v) * 3 + k] - from) * blend : from;
   };
   float lowest = std::numeric_limits<float>::max();
   for (const uint32_t v : foot.points) lowest = std::min(lowest, place(v, up));

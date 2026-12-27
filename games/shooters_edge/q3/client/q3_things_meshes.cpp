@@ -41,6 +41,7 @@ void Q3Things::place_feet(const mo::Model& legs, int before, int frame, float ba
   const auto [found, fresh] = feet_.try_emplace(&legs);
   if (fresh) {
     std::vector<std::span<const float>> frames;
+    frames.reserve(legs.frames.size());
     for (const mo::Frame& f : legs.frames) frames.emplace_back(f.positions);
     found->second = mo::find_feet(frames, mo::kFileAxes);
   }

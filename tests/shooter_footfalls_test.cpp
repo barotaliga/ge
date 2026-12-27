@@ -27,7 +27,8 @@ struct Walk {
 Walk walk(double seconds, const std::function<void(sh::WalkingBody&, double)>& set) {
   Walk w;
   std::vector<sh::Footfall> now;
-  for (double t = 0; t < seconds; t += kDt) {
+  for (int step = 0; step * kDt < seconds; ++step) {
+    const double t = step * kDt;
     sh::WalkingBody b{.id = 7, .floor = true, .feet = {}};
     set(b, t);
     sh::step_footfalls(w.state, {&b, 1}, 100 + t, now);
