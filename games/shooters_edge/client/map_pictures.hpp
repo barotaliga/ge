@@ -1,8 +1,8 @@
-// THE MAPS' PICTURES for the menus (DEMOS draws one behind a match's scores): the picture the
-// game's packs keep of a map (Quake III Arena's `levelshots`), else one the game's own program
-// draws
-// (`-mapstill`, map_still.hpp), started beside the window at the lowest priority the first time a
-// map is looked at, and kept for good in `map-pictures` in the player's data folder.
+// THE MAPS' PICTURES for the menus (the picture behind a match's scores in DEMOS, behind a server's
+// in JOIN A GAME): one the game's own program draws (`-mapstill`, map_still.hpp), started beside
+// the window at the lowest priority the first time a map is looked at, and kept for good in
+// `map-pictures` in the player's data folder. Until it is there, and where it can not be drawn, the
+// small picture the game's packs keep of a map stands in (Quake III Arena's `levelshots`).
 //
 //   pictures.show_game(place, files);        // after every game switch
 //   const ge::ui::Image* p = pictures.of("dm3");   // each frame it is wanted; null: not yet, none
@@ -12,7 +12,7 @@
 // is drawn at a time. A map the game's files do not hold is asked for once. The file is named by
 // the map and its size, so a changed map gets its own.
 //
-// ge:summary A map's picture for the menus: the packs' own, else drawn beside the window and kept
+// ge:summary A map's picture for the menus: drawn beside the window and kept, else the packs' own
 // ge:keywords map-pictures map_pictures levelshot map-still menu-background picture-cache mapstill
 // ge:skill shooter ui
 // ge:test tests/shooters_edge_map_pictures_test.cpp
@@ -55,9 +55,11 @@ class MapPictures {
   struct Known {
     std::string map;
     ge::ui::Image image;  // empty: there is none
+    bool settled = true;  // false: the packs' own, until one is drawn
   };
   const Known* known(const std::string& map);
-  void keep(const std::string& map, ge::ui::Image image);
+  void keep(const std::string& map, ge::ui::Image image, bool settled = true);
+  void settle(const std::string& map);  // no better one is coming
   bool read(const std::filesystem::path& file, const std::string& map);
 
   VideoPlace place_;

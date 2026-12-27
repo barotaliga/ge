@@ -223,14 +223,14 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
     std::sort(out.begin(), out.end());
     return out;
   };
-  key('f');
+  key('u');
   CHECK(shown() == (std::vector<std::string>{"empty", "far"}));
   CHECK(con.cvars().find("sb_hidefull")->value == "1");
   CHECK(page.hidden() == 1 && page.filter_label() == "NOT FULL");
   key('e');
   CHECK(shown() == (std::vector<std::string>{"far"}));
   CHECK(page.filter_label() == "NOT FULL OR EMPTY");
-  key('f');
+  key('u');
   key('e');
   key('m');  // the modes A to Z: coop first
   CHECK(con.cvars().find("sb_mode")->value == "coop");
@@ -368,7 +368,15 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   for (int i = 0; i < 90; i++) run({});
   sm::ServersPage& page = menu.servers();
   CHECK(page.rows().size() == 2 && page.filters().empty());
-  key('1');  // none handed in: the key does nothing
+  // A look's button names the filter.
+  const auto press = [&](int filter) {
+    page.take_layout({}, {{ge::browser::Press::filter, {0, 0, 10, 10}, {}, filter}});
+    ge::ui::MenuInput in;
+    in.click = true;
+    in.pointer_x = in.pointer_y = 5;
+    run(in);
+  };
+  press(0);  // none handed in: nothing to step
   CHECK(page.rows().size() == 2 && page.filter_label().empty() && page.filter_words(0).empty());
 
   using ge::browser::FilterChoice;
@@ -380,37 +388,28 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   CHECK(page.open());  // the filters are read at an open
   for (int i = 0; i < 90; i++) run({});
   CHECK(page.filters().size() == 2 && page.rows().size() == 2 && page.hidden() == 0);
-  key('1');
+  press(0);
   CHECK(con.cvars().find("toy_list_mod")->number == 1);
   CHECK(page.rows().size() == 1 && page.hidden() == 1 && page.filter_words(0) == "NO FORTRESS");
   CHECK(page.list().entries[static_cast<size_t>(page.rows()[0])].info.name == "full");
-  key('f');  // with the page's own: the full one goes too
+  key('u');  // with the page's own: the full one goes too
   CHECK(page.rows().empty() && page.hidden() == 2);
   CHECK_MSG(page.filter_label().find("NOT FULL") != std::string::npos &&
                 page.filter_label().find("NO FORTRESS") != std::string::npos,
             page.filter_label());
   draws();
-  key('f');
+  key('u');
   con.execute("toy_list_mod 2");  // set from the console, as a config does
   run({});
   CHECK(page.rows().size() == 1 && page.filter_words(0) == "FORTRESS ONLY");
-  key('1');  // past the last choice: every server again
+  press(0);  // past the last choice: every server again
   CHECK(con.cvars().find("toy_list_mod")->number == 0 && page.rows().size() == 2);
 
-  // A look's button names the filter; a word no server sends reads as the filter's `unsaid`.
-  const auto press = [&](int filter) {
-    page.take_layout({}, {{ge::browser::Press::filter, {0, 0, 10, 10}, {}, filter}});
-    ge::ui::MenuInput in;
-    in.click = true;
-    in.pointer_x = in.pointer_y = 5;
-    run(in);
-  };
+  // A word no server sends reads as the filter's `unsaid`.
   press(1);
   CHECK(page.rows().empty() && page.hidden() == 2 && page.filter_words(1) == "FRIENDLY FIRE ONLY");
   press(7);   // no such filter
   press(-1);  // nor a button that names none
-  CHECK(page.hidden() == 2);
-  key('3');
   CHECK(page.hidden() == 2);
 
   page.game.filters = {};
@@ -540,6 +539,205 @@ TEST(join_a_game_s_columns_are_arranged_and_kept_in_a_setting) {
   CHECK(con.cvars().value_of("sb_columns") == "map mode players ping");
   con.execute("sb_columns \"ping name\"");
   CHECK((shown() == std::vector<int>{C::ping, C::name}));
+}
+
+// The keys around the list: the search row, a search kept under a number, a favourite, the filters'
+// panel and a server looked at. The list itself is the engine's (browser_server_browser_test).
+TEST(join_a_game_searches_keeps_a_search_and_looks_at_a_server) {
+  namespace gn = ge::net;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport server[3], browser;
+  for (uint32_t k = 0; k < 3; k++)
+    gn::open_sim_transport(server[k], net, gn::sim_address(5 + k, 27500));
+  gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
+  ge::console::Console con;
+  std::string connected;
+  con.add_command("connect", "",
+                  [&](ge::console::Console&, const ge::console::Args& a) { connected = a[1]; });
+  sm::GameMenu menu;
+  menu.add_cvars(con);
+  sm::Host host{.console = &con};
+  sm::ServersPage& page = menu.servers();
+  page.game.query = {toy_status, toy_reply, nullptr, nullptr};
+  page.game.list_net = &browser;
+  page.game.lan_first = page.game.lan_last = 27500;
+  con.execute("menu_servers");
+  int64_t now = 0;
+  uint8_t buf[64];
+  gn::Address from;
+  const auto run = [&](const ge::ui::MenuInput& in) {
+    now += 16000;
+    gn::sim_advance(net, now);
+    for (int k = 0; k < 3; k++)
+      while (gn::transport_receive(server[k], buf, sizeof buf, from, now) >= 0) {
+        const char* names[] = {"!full", "!empty", "!far"};
+        gn::transport_send(server[k], from, reinterpret_cast<const uint8_t*>(names[k]),
+                           std::strlen(names[k]), now);
+      }
+    menu.update(in, false, host, 0.016);
+  };
+  for (int i = 0; i < 90; i++) run({});
+  CHECK(page.rows().size() == 3);
+  const auto key = [&](char c) {
+    ge::ui::MenuInput in;
+    in.letter = c;
+    run(in);
+  };
+  const auto type = [&](const char* text) {
+    ge::ui::MenuInput in;
+    in.typed = text;
+    run(in);
+  };
+  ge::ui::MenuInput accept, down, back;
+  accept.accept = true;
+  down.down = true;
+  back.back = true;
+  const auto name_at = [&](size_t row) {
+    return page.list().entries[static_cast<size_t>(page.rows()[row])].info.name;
+  };
+  // F: the letters are words now, the menu's own keys among them.
+  key('f');
+  CHECK(page.wants_text() && menu.wants_text());
+  type("empty");
+  CHECK(page.search() == "empty" && page.rows().size() == 1 && name_at(0) == "empty");
+  run(down);
+  CHECK(!page.wants_text() && page.search() == "empty");
+  // K keeps the words under the first free number, 3 beside the two the game starts with; V shows
+  // them among the filters; the number turns them on and off.
+  key('k');
+  CHECK(page.saved_filters()[2].words == "empty" && !page.saved_filters()[2].on);
+  key('v');
+  CHECK(page.filtering() && !page.filter_rows().empty());
+  for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{390, 844}}) {
+    ge::ui::DrawList dl;
+    dl.begin(w, h);
+    menu.draw(dl, w, h, 0);
+    for (const std::string& p : menu.problems()) CHECK_MSG(false, p);
+  }
+  key('v');
+  CHECK(!page.filtering());
+  key('f');
+  run(back);
+  CHECK(!page.wants_text() && page.search().empty() && page.rows().size() == 3);
+  key('3');
+  CHECK(page.rows().size() == 1 && page.saved_filters()[2].on);
+  key('3');
+  CHECK(page.rows().size() == 3 && !page.saved_filters()[2].on);
+  // L: a favourite stands first, whatever the sort.
+  while (page.picked() >= 0 && name_at(static_cast<size_t>(page.selected())) != "far") run(down);
+  key('l');
+  run({});
+  CHECK(name_at(0) == "far" && page.is_favourite(page.rows()[0]));
+  // SPACE: a server over the window, in bounds at a desk's size and a phone's; ENTER joins it.
+  key(' ');
+  CHECK(page.previewing());
+  for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{390, 844}}) {
+    ge::ui::DrawList dl;
+    dl.begin(w, h);
+    menu.draw(dl, w, h, 0);
+    for (const std::string& p : menu.problems()) CHECK_MSG(false, p);
+  }
+  run(back);
+  CHECK(!page.previewing() && menu.in_servers());
+  key(' ');
+  run(accept);
+  con.run();
+  CHECK_MSG(!connected.empty() && !menu.open(), connected + (menu.open() ? ", still open" : ""));
+  // SHIFT+ENTER (the window hands it on as T): to watch. A server that takes no spectators says so
+  // and stays on the page; one that does is joined to watch.
+  connected.clear();
+  std::string watched;
+  con.add_command("observe_it", "",
+                  [&](ge::console::Console&, const ge::console::Args& a) { watched = a[1]; });
+  page.game.watch = [](const gn::ServerInfo& info, const gn::Address& at) {
+    return info.name == "far" ? "observe_it " + gn::to_string(at) : std::string();
+  };
+  con.execute("menu_servers");
+  for (int i = 0; i < 90; i++) run({});
+  while (page.picked() >= 0 && name_at(static_cast<size_t>(page.selected())) == "far") run(down);
+  key('t');
+  con.run();
+  CHECK(menu.in_servers() && watched.empty() && page.said() == "It takes no spectators.");
+  run(down);
+  CHECK(page.said().empty());
+  ge::ui::MenuInput up;
+  up.up = true;
+  for (int i = 0; i < 4 && name_at(static_cast<size_t>(page.selected())) != "far"; i++) run(up);
+  key('t');
+  con.run();
+  CHECK_MSG(!watched.empty() && !menu.open(), page.said());
+  // J: the best server the list leaves, joined at once.
+  connected.clear();
+  con.execute("menu_servers");
+  for (int i = 0; i < 90; i++) run({});
+  key('j');
+  for (int i = 0; i < 90 && connected.empty(); i++) {
+    run({});
+    con.run();
+  }
+  CHECK_MSG(!connected.empty() && !menu.open(), page.note());
+}
+
+TEST(join_a_game_s_preview_opens_with_a_known_server_s_last_scores) {
+  namespace gn = ge::net;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport server, browser;
+  gn::open_sim_transport(server, net, gn::sim_address(5, 27500));
+  gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
+  ge::console::Console con;
+  sm::GameMenu menu;
+  menu.add_cvars(con);
+  sm::Host host{.console = &con};
+  sm::ServersPage& page = menu.servers();
+  page.game.query = {toy_status, toy_reply, nullptr, nullptr};
+  page.game.list_net = &browser;
+  page.game.lan_first = page.game.lan_last = 27500;
+  int64_t clock_s = 1'000'000;
+  page.game.unix_now = [&clock_s] { return clock_s; };
+  std::string asked_map, on_board;
+  page.preview.picture = [&](const std::string& map) -> const ge::ui::Image* {
+    asked_map = map;
+    return nullptr;
+  };
+  page.preview.board = [&](ge::ui::DrawList&, const gn::Status& s, const ge::ui::Rect&) {
+    on_board = s.name;
+    return true;
+  };
+  bool up = true;
+  int64_t now = 0;
+  uint8_t buf[64];
+  gn::Address from;
+  const auto run = [&](const ge::ui::MenuInput& in) {
+    now += 16000;
+    gn::sim_advance(net, now);
+    while (gn::transport_receive(server, buf, sizeof buf, from, now) >= 0)
+      if (up) gn::transport_send(server, from, reinterpret_cast<const uint8_t*>("!home"), 5, now);
+    menu.update(in, false, host, 0.016);
+  };
+  const auto draw = [&] {
+    ge::ui::DrawList dl;
+    dl.begin(1280, 720);
+    menu.draw(dl, 1280, 720, 0);
+  };
+  con.execute("menu_servers");
+  for (int i = 0; i < 60; i++) run({});
+  CHECK(page.rows().size() == 1);
+  draw();  // the list asks for the picture ahead of SPACE
+  CHECK(asked_map == "keep" && on_board.empty());
+  // An hour later the server has not answered yet: its last scores stand, said to be old.
+  ge::ui::MenuInput back, space;
+  back.back = true;
+  space.letter = ' ';
+  run(back);
+  CHECK(!menu.in_servers());
+  clock_s += 3600;
+  up = false;
+  con.execute("menu_servers");
+  run({});
+  CHECK(page.rows().size() == 1 && page.stale(page.rows()[0]));
+  run(space);
+  draw();
+  CHECK(page.previewing() && on_board == "home");
 }
 
 TEST(join_a_game_without_a_protocol_says_so) {
@@ -697,7 +895,7 @@ TEST(q2_browse_rows_open_the_browser_on_their_own_sources) {
   CHECK(shown() == (std::vector<std::string>{"book", "listed"}));
   CHECK(std::find(con.output().begin(), con.output().end(),
                   "Ignoring invalid master URL: nowhere") != con.output().end());
-  // The menu's own row afterwards: the configured places again.
+  // The menu's own row afterwards: the configured places again, and nothing of that one visit.
   menu.hide();
   con.execute("menu_servers");
   con.run();

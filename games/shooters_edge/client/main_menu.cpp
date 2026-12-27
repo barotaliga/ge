@@ -203,10 +203,17 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     using ge::platform::Key;
     ge::ui::MenuInput mi;
     if (!con_keys.held && was_open) {
-      // the browser's filters (1 to 9 the game's own), the quit box's Y and N, the screenshots
-      // page's O (show in Finder)
-      ge::platform::menu_keys(input, "bcefghlmnoptvxy123456789", mi);
-      if (input.tapped(Key::space) && game_menu.in_demos()) mi.letter = ' ';  // the board
+      // the browser's keys (1 to 9 the saved filters), DEMOS, the quit box's Y and N, the
+      // screenshots page's O (show in Finder)
+      ge::platform::menu_keys(input, "bcefghjklmnopqtuvxy123456789", mi);
+      if (input.tapped(Key::space) && (game_menu.in_demos() || game_menu.in_servers()))
+        mi.letter = ' ';  // the board; the server's map and scores
+      if (input.tapped(Key::enter) && game_menu.in_servers() && !game_menu.wants_text() &&
+          (ge::input::key_held(held, ge::input::key::left_shift) ||
+           ge::input::key_held(held, ge::input::key::right_shift))) {
+        mi.accept = false;
+        mi.letter = 't';  // SHIFT+ENTER joins to watch
+      }
       if (game_menu.wants_text()) cl::type_in_row(queue, held, con_keys.paste, mi);
       if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
         mi.pointer_x = input.pointer_x * px_per_unit;

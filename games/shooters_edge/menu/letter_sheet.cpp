@@ -93,6 +93,35 @@ float LetterSheet::foot(const std::string& says, bool news,
   return top;
 }
 
+ui::Rect LetterSheet::search_box(const std::string& words, bool typing, std::string_view hint,
+                                 float x, float y, float across, double t) const {
+  const ui::Rect box = row(x, y, across, typing);
+  put(k.plain("search:"), x, y, typing ? LetterInk::lit : LetterInk::label);
+  const float from = x + wide(8);
+  const size_t n = std::max<size_t>(chars(across), 10) - 9;
+  if (words.empty() && !typing) {
+    put(cut_text(k.plain(hint), n), from, y, LetterInk::faded);
+    return box;
+  }
+  const bool blink = typing && (static_cast<int>(std::floor(t * 4)) & 1) == 0;
+  put(cut_front(k.plain(words), n) + (blink ? k.caret : ""), from, y, LetterInk::value);
+  return box;
+}
+
+float LetterSheet::lines(std::span<const SheetLine> lines, float x, float y, float end, size_t n,
+                         size_t told) const {
+  for (size_t i = 0; i < lines.size() && y + k.h <= end; i++, y += k.pitch) {
+    if (y + k.pitch + k.h > end && i + 1 < told) {
+      const auto more = std::ranges::count_if(lines.subspan(i, told - i),
+                                              [](const SheetLine& l) { return !l.words.empty(); });
+      put(cut_text(k.plain("and " + std::to_string(more) + " more"), n), x, y, LetterInk::faded);
+      return y + k.pitch;
+    }
+    if (!lines[i].words.empty()) put(lines[i].words, x, y, lines[i].ink);
+  }
+  return y;
+}
+
 ListRoom LetterSheet::room(float top, float bottom, bool needed) const {
   ListRoom r;
   const size_t across = chars(inner());
@@ -140,6 +169,25 @@ void LetterSheet::columns_panel(const ui::Rect& box, ListColumns& columns,
       to_right(k.plain(c.shown ? "no room" : "hidden"), r.right() - k.w, y, LetterInk::faded);
     y += k.pitch;
   }
+}
+
+float LetterSheet::behind_board(const ui::Image* picture) const {
+  const float w = static_cast<float>(width), h = static_cast<float>(height);
+  list.rect({0, 0, w, h}, ui::hex(0x000000));
+  if (picture != nullptr && !picture->empty()) {  // its middle, in the window's shape
+    const float iw = static_cast<float>(picture->width), ih = static_cast<float>(picture->height);
+    const float scale = std::min(iw / w, ih / h);
+    ui::Box b;
+    b.rect = {0, 0, w, h};
+    b.image = picture;
+    b.uv = {(iw - w * scale) / 2, (ih - h * scale) / 2, w * scale, h * scale};
+    b.feather = 0;
+    list.box(b);
+  }
+  const float band = k.title_h + 4 * k.pitch, low = 5 * k.pitch + k.foot_h;
+  list.rect({0, 0, w, band}, ui::hex(0x000000, 0.6f));
+  list.rect({0, h - low, w, low}, ui::hex(0x000000, 0.6f));
+  return band;
 }
 
 }  // namespace shooters_edge::menu

@@ -216,6 +216,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // again, it reads its port anew), and when (the steady clock, s); "" once left by hand.
   std::string asked;
   double asked_at_s = 0;
+  // Joined by `observe`: the value `spectator` had then. `reconnect` comes back to watch while it
+  // still has it; a `spectator` set since (by hand or by the server) decides instead.
+  std::optional<std::string> observed;
   std::string ask_again;  // `asked`, to run next frame in the game just opened (remote_leave_game)
   std::string why;        // why it dropped
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (remote_rulesets.hpp)

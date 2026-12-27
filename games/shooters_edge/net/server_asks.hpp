@@ -38,6 +38,8 @@ struct ServerAsks {
   // The game's own filters on JOIN A GAME, on words its servers answer with (null: none). A setting
   // one names is the game's to register.
   std::vector<ge::browser::GameFilter> (*filters)() = nullptr;
+  // Whether a server's match can be watched by joining it, as its answer says (null: it cannot).
+  bool (*watchable)(const ge::net::ServerInfo& info) = nullptr;
   // The masters an install's own files name (empty: none).
   std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;
 };
