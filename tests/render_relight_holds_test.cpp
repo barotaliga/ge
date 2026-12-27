@@ -118,3 +118,26 @@ TEST(a_full_frame_lets_nothing_go_for_a_newcomer) {
   }
   CHECK(came);  // once the weakest has faded
 }
+
+TEST(too_many_shadows_leave_the_far_ones_out) {
+  const std::vector<uint8_t> here(1, 1);
+  const float eye[3] = {0, 0, 0};
+  // Ten figures in a row, each under a lamp a little stronger than the one before.
+  std::vector<r::RelightRound> figures;
+  std::vector<r::RelightWish> wishes;
+  for (uint32_t f = 0; f < 10; f++) {
+    figures.push_back(at(6 * static_cast<float>(f + 1)));
+    wishes.push_back({f, 0, 1 + 0.01 * f, false});
+  }
+  auto pick = [&](uint32_t most, const float* from) {
+    std::vector<r::RelightHold> holds;
+    std::vector<uint32_t> who;
+    for (const r::RelightPick& p :
+         r::pick_relight_pairs(holds, figures, wishes, here, 3, most, 1, from))
+      who.push_back(p.figure);
+    return who;
+  };
+  CHECK((pick(3, eye) == std::vector<uint32_t>{0, 1, 2}));
+  CHECK((pick(3, nullptr) == std::vector<uint32_t>{9, 8, 7}));
+  CHECK(pick(10, eye) == pick(10, nullptr));  // room for all: nothing changes
+}

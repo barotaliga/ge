@@ -21,6 +21,7 @@
 //
 // ge:summary A live TV broadcast played as a growing demo: the web viewer's and the window's
 // ge:keywords tv live broadcast watch growing-demo unpack_more lead hold tv_watch tv-client
+// ge:keywords starts-in countdown waiting-line before-first-block
 // ge:keywords se-tv open-in-the-game live-eye eye q3 demo_track
 // ge:skill net replay
 // ge:test tests/shooters_edge_tv_live_test.cpp
@@ -73,10 +74,17 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
 TimedemoStep tv_live_hold(const TvLive& live, const ge::tv::Watch& watch, TimedemoStep step,
                           Timedemo& t);
 
+// What a viewer with no picture yet is told, in the middle of the screen: when the broadcast starts
+// (engine/tv/starts.hpp), or what it waits for with a node that says nothing of it; "Starting" from
+// the first block until the lead is in hand. "" once it is open, and when it failed (the caller
+// says why). Called every frame, `now_ms` the viewer's own clock.
+std::string tv_waiting_line(const TvLive& live, ge::tv::Watch& watch, int64_t now_ms);
+
 // The window's end of a broadcast: `node` names it; the link opens on the first feed.
 struct TvWatch {
   explicit TvWatch(std::string at = {}) : node(std::move(at)) {}
-  std::string node;  // host:port ("": none)
+  std::string node;                                   // host:port ("": none)
+  bool asked() const { return on || !node.empty(); }  // joined, or to be on the first feed
   ge::net::Transport socket;
   ge::tv::TvClient client;
   TvLive live;

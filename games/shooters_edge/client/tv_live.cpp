@@ -11,6 +11,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "tv/starts.hpp"
 
 namespace shooters_edge::client {
 
@@ -72,6 +73,14 @@ TimedemoStep tv_live_hold(const TvLive& live, const ge::tv::Watch& watch, Timede
   if (step != TimedemoStep::end || !live.open || watch.ended) return step;
   t.clock = t.time;  // ran out before the next block: hold the last frame
   return TimedemoStep::frame;
+}
+
+std::string tv_waiting_line(const TvLive& live, ge::tv::Watch& watch, int64_t now_ms) {
+  if (live.open || !watch.refused.empty() || !watch.error.empty()) return "";
+  if (watch.ended) return "The broadcast is over";
+  if (std::string said = ge::tv::starts_text(watch, now_ms); !said.empty()) return said;
+  if (watch.blocks > 0) return "Starting";
+  return watch.have_header ? "Waiting for the match..." : "Joining the broadcast...";
 }
 
 bool tv_watch_start(TvWatch& w, const std::string& node, int64_t now_us, std::string& error) {

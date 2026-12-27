@@ -257,6 +257,7 @@ void run(gl::Lab& lab) {
     if (!lab.wants(want.id)) continue;
     want.shot.bright = static_cast<float>(lab.arg_num("bright"));
     want.shot.dark = static_cast<float>(lab.arg_num("dark"));
+    want.shot.sway = lab.arg_num("sway");
     want.shot.lamps = want.lamps;
     const bool still = want.lamps == 1 && !turned;
     turned = !want.shot.doors.empty();
@@ -302,6 +303,7 @@ const gl::LabSpec kSpec{
      {"mood", "0", "1: as bright as the scene's own lightmap; 0: the lamps' own light"},
      {"bright", "1", "the light shown, times this"},
      {"dark", "0", "the dimmest light shown up to 1 + this stronger"},
+     {"sway", "0", "every lamp's flame this far along +x for the figures' shadows, m"},
      {"frames", "0", "frames a view is timed over (0: untimed)"}},
     "--width=256",
     run};

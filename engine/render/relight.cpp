@@ -198,6 +198,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.still.clear();
   for (size_t i = 0; i < lamps.size(); i++) r.still.push_back(relight::field_lamp(field, lamps, i));
   r.level.assign(lamps.size(), 1.0f);
+  r.sway.clear();
   r.glows = field.glows;
   r.glow_level.assign(field.glows.size(), 1.0f);
   r.sky_built = r.sky_sent = field.dome;
@@ -372,6 +373,10 @@ void set_relight_levels(Relight& r, std::span<const float> levels) {
   set_levels(r, r.level, levels);
 }
 
+void set_relight_sway(Relight& r, std::span<const std::array<float, 3>> off) {
+  r.sway.assign(off.begin(), off.end());
+}
+
 void set_relight_glows(Relight& r, std::span<const float> levels) {
   set_levels(r, r.glow_level, levels);
 }
@@ -480,11 +485,31 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures,
 }
 
 // The share of a shadow left as the lamp comes up to the figure's round, inside which it has none.
-float clear_of(const bake::Light& l, const RelightFigure& f) {
+float clear_of(const double eye[3], const RelightFigure& f) {
   double d2 = 0;
-  for (int k = 0; k < 3; k++) d2 += (l.pos[k] - f.centre[k]) * (l.pos[k] - f.centre[k]);
+  for (int k = 0; k < 3; k++) d2 += (eye[k] - f.centre[k]) * (eye[k] - f.centre[k]);
   const double off = std::sqrt(d2) / std::max(double{f.radius}, 1e-6);
   return static_cast<float>(std::clamp((off - 1.05) / 0.2, 0.0, 1.0));
+}
+
+// How much of a spot's light any of the figure's round stands in, by the cone alone: 0 for a spot
+// that looks past him, 1 for every other lamp.
+double in_cone(const bake::Light& l, const RelightFigure& f) {
+  if (l.kind != bake::LightKind::spot) return 1;
+  double d2 = 0, along = 0;
+  for (int k = 0; k < 3; k++) {
+    const double way = f.centre[k] - l.pos[k];
+    d2 += way * way;
+    along += way * l.dir[k];
+  }
+  const double r2 = double{f.radius} * f.radius;
+  if (d2 <= r2) return 1;
+  // The round's side nearest the axis: the angle to its middle less half the angle it fills.
+  const double c = along / std::sqrt(d2), rc = std::sqrt(1 - r2 / d2), rs = std::sqrt(r2 / d2);
+  const double side = c >= rc ? 1 : c * rc + std::sqrt(std::max(0.0, 1 - c * c)) * rs;
+  const double t =
+      std::clamp((side - l.cone_cos[1]) / std::max(l.cone_cos[0] - l.cone_cos[1], 1e-9), 0.0, 1.0);
+  return t * t * (3 - 2 * t);
 }
 
 // Who casts from which lamp this frame, a lamp's side by side, as the shader walks them. A guest is
@@ -513,7 +538,7 @@ std::vector<RelightPick> frame_pairs(Relight& r, std::span<const bake::Light> gu
       double d2 = 0;
       for (int k = 0; k < 3; k++) d2 += (l.pos[k] - at.centre[k]) * (l.pos[k] - at.centre[k]);
       const double worth = brightest(l) * (guest ? 1.0f : r.level[i]) *
-                           relight::lamp_fall(l, std::sqrt(d2)) * at.radius;
+                           relight::lamp_fall(l, std::sqrt(d2)) * at.radius * in_cone(l, at);
       if (worth > r.settings.faint)
         wishes.push_back({f, guest ? still + place[i - still] : i, worth,
                           guest && r.guest[place[i - still]].lit});
@@ -523,8 +548,9 @@ std::vector<RelightPick> frame_pairs(Relight& r, std::span<const bake::Light> gu
   r.held_at = now;
   // A clock that jumped, or none, leaves nothing to fade over.
   const float step = seen == nullptr || gone < 0 || gone > 0.5f ? 1e3f : gone / kShadeComes;
-  std::vector<RelightPick> picks = pick_relight_pairs(
-      r.holds, rounds, std::move(wishes), here, r.settings.pairs_a_figure, kRelightPairs, step);
+  std::vector<RelightPick> picks =
+      pick_relight_pairs(r.holds, rounds, std::move(wishes), here, r.settings.pairs_a_figure,
+                         kRelightPairs, step, seen != nullptr ? seen->eye : nullptr);
   std::stable_sort(picks.begin(), picks.end(),
                    [](const RelightPick& a, const RelightPick& b) { return a.lamp < b.lamp; });
   return picks;
@@ -544,8 +570,11 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
   uint32_t of = relight::kNone, first = 0;  // the lamp in hand, its first pair
   for (const RelightPick& w : frame_pairs(r, guests, figures, place, seen)) {
     const bake::Light& l = w.lamp < still ? r.still[w.lamp] : *guest_at[w.lamp - still];
-    const float from[3] = {static_cast<float>(l.pos[0]), static_cast<float>(l.pos[1]),
-                           static_cast<float>(l.pos[2])};
+    const std::array<float, 3> sway =
+        w.lamp < std::min(still, r.sway.size()) ? r.sway[w.lamp] : std::array<float, 3>{};
+    const double eye[3] = {l.pos[0] + sway[0], l.pos[1] + sway[1], l.pos[2] + sway[2]};
+    const float from[3] = {static_cast<float>(eye[0]), static_cast<float>(eye[1]),
+                           static_cast<float>(eye[2])};
     const auto at = static_cast<uint32_t>(r.pairs.size());
     if (w.lamp == of && at - first >= kRelightWayPairs) continue;
     RelightPair p;
@@ -560,7 +589,10 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     s.place[0] = static_cast<float>(p.x) / kRelightShadeSide;
     s.place[1] = static_cast<float>(p.y) / kRelightShadeSide;
     s.place[2] = static_cast<float>(p.side) / kRelightShadeSide;
-    s.place[3] = w.share * clear_of(l, figures[w.figure]);
+    s.place[3] = w.share * clear_of(eye, figures[w.figure]);
+    s.range[2] = sway[0];
+    s.range[3] = sway[1];
+    s.across[3] = sway[2];
     GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[w.lamp - still];
     if (w.lamp != of) {
       of = w.lamp;
@@ -571,8 +603,11 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     // As far beside the figure's round as the shader looks for one: relight.wgsl's `reach`, at
     // most.
     const double reach = std::clamp(l.radius / (cone.near * cone.tan), 0.02, 0.4);
+    // The shader looks the way up from the lamp's own place, so a flame off it takes in more ways.
+    const double wide = cone.tan * (1 + reach),
+                 apart = std::hypot(double{sway[0]}, double{sway[1]}, double{sway[2]}) / cone.near;
     mark_relight_ways(std::span(r.staged_ways).last<kRelightWays>(), cone.axis,
-                      cone.tan * (1 + reach), 1u << (at - first));
+                      wide + apart * (1 + wide * wide), 1u << (at - first));
     r.pairs.push_back(p);
   }
 }

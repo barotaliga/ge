@@ -16,8 +16,10 @@
 // A LIVE BROADCAST (`--tv=ws://...`) is read off the TV node's WebSocket (tv/websocket.hpp): the
 // viewer says hello as a viewer, the node's messages are turned back into the replay file as it
 // grows (tv/node.hpp's `Watch`), and its whole blocks are unpacked into the recording as they come
-// (`unpack_more`). Play starts two blocks in, so a block's second of travel is already in hand;
-// when the recording runs out before the next block, the picture holds its last frame.
+// (`unpack_more`). Until then the canvas says when it starts, in the game's own letters
+// (client/tv_waiting_screen.hpp). Play starts two blocks in, so a block's second of travel is
+// already in hand; when the recording runs out before the next block, the picture holds its last
+// frame.
 //
 // A PLAYLIST ON THE AIR (docs/tv.md § A playlist on the air): a node that broadcasts a playlist
 // answers the viewer's ask with its entries and where the broadcast stands; the entry on the air
@@ -56,6 +58,7 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/client/tv_program.hpp"
+#include "shooters_edge/client/tv_waiting_screen.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
@@ -246,6 +249,7 @@ int main(int argc, char** argv) {
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
+  cl::TvWaitingScreen not_yet;                       // and the same line on the canvas
   // A playlist on the air (client/tv_program.hpp), when the node broadcasts one. A link's moment
   // is opened in place of the broadcast; a reload returns to the broadcast.
   cl::TvProgram program;
@@ -280,9 +284,13 @@ int main(int argc, char** argv) {
       } else if (!broadcast.open) {
         if (ge::web::ws_state(broadcast.socket) == ge::web::WsState::closed)
           return fail("The broadcast stopped before the match was shown.");
-        const char* joining =
-            broadcast.watch.have_header ? "Waiting for the match..." : "Joining the broadcast...";
-        if (waiting != joining) ge::web::say(waiting = joining);
+        const std::string said =
+            cl::tv_waiting_line(broadcast.live, broadcast.watch, static_cast<int64_t>(now_ms));
+        if (waiting != said) ge::web::say(waiting = said);
+        const wgpu::TextureView target = surface.acquire(*device);
+        if (!target) continue;
+        not_yet.draw(*device, files, broadcast.watch, said, target, surface.format(), w, h);
+        surface.present();
         continue;
       }
     }
