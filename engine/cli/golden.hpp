@@ -40,6 +40,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -85,6 +86,9 @@ bool reads_asset(const std::string& source, std::string_view text, const AssetCh
 std::set<std::string> data_dirs(const std::set<std::string>& changed);
 // The lab ids whose baseline files (tests/digests/<lab>.txt) the change adds, moves or deletes.
 std::set<std::string> moved_digest_labs(const std::set<std::string>& changed);
+// What `labs --json` answered: an error naming the program's first line when it did not start (a
+// sanitizer that refuses, a missing library), else nothing.
+std::optional<Finding> labs_did_not_start(const Logged& listing, const std::string& log);
 Outcome run_golden_diff(const fs::path& repo, const std::vector<std::string>& targets,
                         const std::string& base);
 Outcome run_golden_write(const BuildOptions& o, const std::string& test);

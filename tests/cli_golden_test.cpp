@@ -161,6 +161,19 @@ TEST(a_changed_baseline_file_names_the_lab_it_moved) {
   CHECK((moved_digest_labs(changed) == std::set<std::string>{"glide", "ski-cross"}));
 }
 
+TEST(a_labs_program_that_never_started_is_an_error_with_its_first_line) {
+  const std::string shadow =
+      "=================================================================\n"
+      "==7==Shadow memory range interleaves with an existing memory mapping.\n==7==ABORTING\n";
+  const auto refused = labs_did_not_start({1, shadow}, "build/debug/ge-digest.log");
+  CHECK(refused.has_value());
+  CHECK(has(refused->what, "exit 1"));
+  CHECK(has(refused->what, "Shadow memory range interleaves"));
+  CHECK(refused->where == "build/debug/ge-digest.log");
+  CHECK(labs_did_not_start({0, ""}, "log").has_value());
+  CHECK(!labs_did_not_start({0, "[{\"id\":\"glide\",\"source\":\"a.cpp\"}]"}, "log").has_value());
+}
+
 TEST(a_changed_asset_reaches_the_labs_that_read_it_by_path) {
   const auto a =
       asset_changes({"kits/skier/assets/skier/skier.glb", "kits/skier/assets/skier/build.py",
