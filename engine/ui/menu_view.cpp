@@ -1,14 +1,17 @@
 // A menu laid out and drawn, defined: the scale from the screen's shape, the column's place in
-// landscape and portrait, the fit-to-screen shrink, the problems a screenshot would show, the
-// highlight's glide, the page's fade, and the slabs, values, sliders and small print drawn.
+// landscape and portrait, the fit-to-screen shrink, a long page's rows in sight, the problems a
+// screenshot would show, the highlight's glide, the page's fade, and the slabs, values, sliders and
+// small print drawn.
 //
 // ge:summary The menu view defined: responsive layout, problems, the glide, slabs and values drawn
 // ge:keywords ui menu view layout scale portrait landscape problems overflow glide fade slab slider
+// ge:keywords scroll long-page rows-in-sight more-mark
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
 #include "ui/menu_view.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 
@@ -59,6 +62,64 @@ float centred_baseline(const Font& f, float size, float y, float h) {
   return y + h / 2 + cap / 2;
 }
 
+// A box with something in it: a row in sight, a mark that is up.
+bool shown(Rect r) { return r.w > 0 && r.h > 0; }
+
+// The rows of a long page in sight: from `from` up to `to`.
+struct Stretch {
+  size_t from = 0, to = 0;
+};
+
+// The stretch of closed-up rows that fits `room` (at the reference scale): from where the page
+// stood, moved as little as shows the focus, the heading over it, and the notes under the last
+// stop. At least one row, and as many as fit at the page's end.
+Stretch rows_in_sight(const Page& p, const MenuStyle& st, float room) {
+  const size_t n = p.items.size();
+  if (n == 0) return {};
+  const auto row = [&](size_t i) { return item_height(p.items[i], st, 0); };
+  const float gap = item_gap(st, 0);
+  const auto down_from = [&](size_t from) {
+    size_t to = from + 1;
+    for (float h = row(from); to < n && h + gap + row(to) <= room; ++to) h += gap + row(to);
+    return to;
+  };
+  const auto back_from = [&](size_t last) {
+    size_t from = last;
+    for (float h = row(last); from > 0 && h + gap + row(from - 1) <= room; --from)
+      h += gap + row(from - 1);
+    return from;
+  };
+  const size_t stood = std::min(static_cast<size_t>(std::max(p.shown_from, 0)), n - 1);
+  size_t from = stood;
+  if (p.focus >= 0) {
+    const size_t focus = std::min(static_cast<size_t>(p.focus), n - 1);
+    size_t head = focus, tail = focus;
+    while (head > 0 && !p.items[head - 1].stop()) head--;
+    size_t next = focus + 1;
+    while (next < n && !p.items[next].stop()) next++;
+    if (next == n) tail = n - 1;
+    from = std::min(from, head);
+    if (tail >= down_from(from)) from = back_from(tail);
+    // More headings or notes round the focus than the screen holds: the focus itself.
+    if (focus < from) from = focus;
+    if (focus >= down_from(from)) from = back_from(focus);
+  }
+  from = std::min(from, back_from(n - 1));
+  return {from, down_from(from)};
+}
+
+// An arrow head filling the middle of `r`, pointing up or down, over its own shadow as the title
+// is, so it reads over a bright backdrop too.
+void more_mark(DrawList& dl, Rect r, bool up, Color c, Color shadow) {
+  const float half = r.h * 0.9f, deep = r.h * 0.62f, drop = r.h * 0.12f;
+  const float mid = r.x + r.w / 2, base = r.y + (r.h + (up ? deep : -deep)) / 2;
+  for (const auto& [off, paint] : {std::pair{drop, shadow}, {0.0f, c}}) {
+    const float x = mid + off, y = base + off;
+    const Vec2 head[3] = {{x - half, y}, {x + half, y}, {x, y + (up ? -deep : deep)}};
+    dl.polygon(head, solid(paint));
+  }
+}
+
 }  // namespace
 
 MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle& st, Rect safe) {
@@ -96,10 +157,22 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
     share = 0;
     s *= avail / tight;
   }
+  // Past what a player reads, the column shows a stretch of its rows at a size that reads well.
+  const float title_block = (root ? st.logo_size : st.title_size) * 1.25f + st.gap * 2;
+  const float mark = st.small_size;
+  const float reads_well = std::max(print * kScrollShare, kLeastScale);
+  const bool scrolls = s < reads_well * kFitShare;
+  Stretch seen{0, p.items.size()};
+  if (scrolls) {
+    s = reads_well, share = 0;
+    m = std::min(st.margin * s, std::max(margin_of_short, 16.0f));
+    avail = L.safe.h - 2 * m - help_h - hint_h;
+    seen = rows_in_sight(p, st, avail / s - title_block - 2 * mark);
+  }
   L.scale = s;
   L.squeeze = share;
   const float cw = L.portrait ? L.safe.w - 2 * m : std::min(st.column_width * s, L.safe.w * 0.46f);
-  const float bh = block_height(p, root, st, share) * s + hint_h;
+  const float bh = (scrolls ? avail : block_height(p, root, st, share) * s) + hint_h;
   float x = st.side == Side::right && !L.portrait ? L.safe.right() - m - cw : L.safe.x + m;
   float y =
       L.portrait ? L.safe.bottom() - m - help_h - bh : L.safe.y + m + (avail + hint_h - bh) / 2;
@@ -108,11 +181,23 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   L.title = {x, y, cw, title_h};
   y += title_h + st.gap * 2 * s;
   L.items.clear();
+  if (scrolls) {
+    if (seen.from > 0) L.more_above = {x, y, cw, mark * s};
+    y += mark * s;
+  }
   for (size_t i = 0; i < p.items.size(); i++) {
-    if (i) y += item_gap(st, share) * s;
+    if (i < seen.from || i >= seen.to) {
+      L.items.push_back({x, y, 0, 0});
+      continue;
+    }
+    if (i > seen.from) y += item_gap(st, share) * s;
     const float h = item_height(p.items[i], st, share) * s;
     L.items.push_back({x, y, cw, h});
     y += h;
+  }
+  if (scrolls) {
+    if (seen.to < p.items.size()) L.more_below = {x, y, cw, mark * s};
+    y = L.column.y + avail;
   }
   L.hint = {x, y + st.gap * s, cw, st.small_size * print * 1.6f};
   const float line = st.small_size * print * 1.6f;
@@ -154,13 +239,18 @@ std::vector<std::string> layout_problems(const Menu& menu, const MenuLayout& L,
     out.push_back("the help and the footer need " + std::to_string(int(corners)) +
                   " px on one line of " + std::to_string(int(L.footer.right() - L.help.x)) +
                   " px; shorten MenuStyle::help or MenuStyle::footer");
+  if (p.focus >= 0 && p.focus < static_cast<int>(L.items.size()) &&
+      !shown(L.items[static_cast<size_t>(p.focus)]))
+    out.push_back("page '" + p.id + "': the focused item is out of sight; lay the page out again " +
+                  "after the focus moves");
   for (size_t i = 0; i < p.items.size() && i < L.items.size(); i++) {
     const Item& it = p.items[i];
     const Rect r = L.items[i];
+    if (!shown(r)) continue;  // its words are held to their slab when they scroll into sight
     if (outside(r))
       out.push_back("page '" + p.id + "' item '" + it.id +
                     "': its slab leaves the safe area; the page has too many items for the screen");
-    if (i && r.y < L.items[i - 1].bottom() - 0.5f)
+    if (i && shown(L.items[i - 1]) && r.y < L.items[i - 1].bottom() - 0.5f)
       out.push_back("page '" + p.id + "' item '" + it.id + "' overlaps the item above it");
     if (it.kind == ItemKind::label) continue;
     const float size = text_size(it, st) * s;
@@ -188,6 +278,7 @@ void MenuView::frame(const Menu& menu, const MenuLayout& layout, double dt_s) {
   page_in_ = std::min(1.0f, page_in_ + static_cast<float>(dt_s / 0.22));
   if (p.focus < 0 || p.focus >= static_cast<int>(layout.items.size())) return;
   const Rect target = layout.items[static_cast<size_t>(p.focus)];
+  if (!shown(target)) return;  // a layout from before the focus moved: the next one shows it
   if (!placed_) {
     glow_ = target;
     placed_ = true;
@@ -236,7 +327,7 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
   // The slabs, then the highlight over the focused one, then the words over both.
   for (size_t i = 0; i < p.items.size() && i < L.items.size(); i++) {
     const Item& it = p.items[i];
-    if (it.kind == ItemKind::label) continue;
+    if (it.kind == ItemKind::label || !shown(L.items[i])) continue;
     Box b;
     b.rect = moved(L.items[i]);
     b.radius = st.radius * s;
@@ -263,6 +354,7 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
   const Font& f = item_font(st);
   for (size_t i = 0; i < p.items.size() && i < L.items.size(); i++) {
     const Item& it = p.items[i];
+    if (!shown(L.items[i])) continue;
     const Rect r = moved(L.items[i]);
     const bool is_focus = focused == &it;
     if (it.kind == ItemKind::label) {
@@ -300,6 +392,10 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
       dl.text(f, size, right, base, shown, is_focus ? c : fade(st.text_dim), Align::right);
     }
   }
+
+  if (shown(L.more_above)) more_mark(dl, moved(L.more_above), true, fade(st.text), fade(st.shadow));
+  if (shown(L.more_below))
+    more_mark(dl, moved(L.more_below), false, fade(st.text), fade(st.shadow));
 
   // The focused item's picture, framed, in its place.
   if (focused != nullptr && focused->picture != nullptr && !focused->picture->empty() &&

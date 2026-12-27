@@ -22,6 +22,7 @@
 // ge:keywords refresh_hz refresh-rate promotion wait_until_ns precise-sleep set_swap_images
 // ge:keywords maximum-drawable-count swap-images set_window_style window-style borderless
 // ge:keywords always-on-top resizable set_window_place window-place window-size window-position
+// ge:keywords set_pointer_picture pointer_has_picture custom-cursor colour-cursor mouse-pointer
 // ge:skill platform
 // ge:test tests/platform_window_test.cpp
 #pragma once
@@ -35,6 +36,9 @@
 
 namespace ge::input {
 struct Queue;
+}
+namespace ge::ui {
+struct PointerPicture;  // ui/pointer.hpp
 }
 
 namespace ge::platform {
@@ -169,6 +173,8 @@ class Window {
   friend bool relative_mouse(const Window& window);
   friend bool set_pointer_shown(Window& window, bool shown);
   friend bool pointer_shown(const Window& window);
+  friend bool set_pointer_picture(Window& window, const ui::PointerPicture& picture);
+  friend bool pointer_has_picture(const Window& window);
   friend bool has_focus(const Window& window);
   friend bool minimised(const Window& window);
   friend void set_text_input(Window& window, bool on);
@@ -233,6 +239,17 @@ bool set_window_place(Window& window, const WindowPlace& place);
 // could not show one in `*error`. False when a chooser is already open.
 bool pick_folder(Window& window, std::string_view title, std::string_view start = {});
 bool folder_picked(Window& window, std::string* path, std::string* error);
+
+// THE SYSTEM'S POINTER GIVEN A PICTURE over `window` (ui/pointer.hpp's `make_pointer`), or, for
+// an empty one, its own arrow back. The system moves it, so it never lags the mouse whatever the
+// frame rate, and it is over every page. Its larger sizes are used on a high-density screen, and
+// it is as big as the screen's scale makes everything else (on X11, the screen it is set on).
+// Whether it is shown is still `set_pointer_shown`'s (devices.hpp): a hidden pointer stays hidden
+// and has the picture when it comes back. Call it when the choice changes, not every frame. False
+// after an agent-actionable error line when the platform refuses the picture (the pointer before it
+// stays). A screenshot of ours never holds it.
+bool set_pointer_picture(Window& window, const ui::PointerPicture& picture);
+bool pointer_has_picture(const Window& window);
 
 // Read every pending event, once per frame on the main thread, into `input` (its `pressed`
 // and per-frame flags are cleared first; `held` carries over).

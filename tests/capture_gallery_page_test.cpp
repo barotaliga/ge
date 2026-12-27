@@ -121,6 +121,7 @@ TEST(an_empty_folder_offers_to_open_it) {
   CHECK(drew(out, "NO SCREENSHOTS YET"));
   CHECK(drew(out, "F12 takes one. They are kept in:"));
   CHECK(drew(out, "O OPEN IN EXPLORER"));
+  CHECK(drew(out, "ESC BACK"));  // the whole keys line: nothing here to view or delete
   CHECK(page.hit_reveal(360, 640 + 3.6f * 19 * 1.6f - 5));
   CHECK(!page.hit_entry(360, 300).has_value());
 }

@@ -130,6 +130,37 @@ inline Menu front_door() {
   return m;
 }
 
+// A settings page of 27 rows, longer than any screen shows at a size that reads.
+inline Menu long_page() {
+  Menu m;
+  Page& p = m.add_page("root");
+  p.items = {{.id = "all", .text = "ALL SETTINGS", .opens = "all"}};
+  Page& all = m.add_page("all", "ALL SETTINGS");
+  const char* const words[] = {"BRIGHTNESS", "CONTRAST",   "SHARPNESS",    "SHADOWS",    "GLOW",
+                               "GRASS",      "SNOW DEPTH", "FAR SIGHT",    "MUSIC",      "WIND",
+                               "SKIS",       "CROWD",      "ECHO",         "SUBTITLES",  "TURNING",
+                               "TILT",       "RUMBLE",     "HOLD TO TUCK", "CAMERA LAG", "SHAKE",
+                               "RIVALS",     "GHOST",      "SPLIT TIMES"};
+  int n = 0;
+  for (const char* word : words) {
+    if (n == 0) all.items.push_back({.id = "h0", .text = "PICTURE", .kind = ItemKind::label});
+    if (n == 8) all.items.push_back({.id = "h1", .text = "SOUND", .kind = ItemKind::label});
+    if (n == 14) all.items.push_back({.id = "h2", .text = "CONTROLS", .kind = ItemKind::label});
+    all.items.push_back({.id = "s" + std::to_string(n++),
+                         .text = word,
+                         .kind = ItemKind::slider,
+                         .hint = "What this row changes, in a line",
+                         .value = 40.0 + n * 2,
+                         .min = 0,
+                         .max = 100,
+                         .step = 5,
+                         .unit = "%"});
+  }
+  all.items.push_back({.id = "back", .text = "BACK", .kind = ItemKind::back});
+  m.open("all");
+  return m;
+}
+
 inline MenuStyle front_style() {
   MenuStyle st;
   st.logo = "FALL LINE";

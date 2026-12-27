@@ -11,7 +11,16 @@
 //   - portrait: the column runs the screen's width inside its margins, anchored low, so the top
 //     of the screen shows the backdrop (a phone held upright).
 // Sizes are given at a 720 px tall reference and scaled to the screen; a page that would not fit
-// is scaled down until it does. Everything stays inside `safe` (a notch, rounded corners).
+// closes its slabs up, then is scaled down, as far as its words stay readable (`kFitShare`).
+// Everything stays inside `safe` (a notch, rounded corners).
+//
+// A PAGE STILL TOO LONG scrolls at a size that reads well (`kScrollShare`): the title and the hint
+// stay where they are, the rows from the page's `shown_from` that fit stand between them, moved
+// only as far as the focus needs (with the heading over it), and an arrow stands at each end that
+// has more. One column that scrolls, never two: the other half of the screen is the backdrop's and
+// the focused item's picture's, and left and right change a value. `items` stays index for index
+// with the page's items: a row out of sight has an empty box (no width, no height) at the end it is
+// past, which nothing hits or draws.
 //
 // `layout_problems` names what a reader of a screenshot would flag: an item's words wider than
 // its slab, a slab off the screen or out of the safe area, two slabs overlapping. The `menu` lab
@@ -19,6 +28,7 @@
 //
 // ge:summary A menu laid out (landscape column, portrait sheet) and drawn: slabs, focus, hints
 // ge:keywords ui menu view layout responsive landscape portrait column slab focus highlight
+// ge:keywords long-page scroll scrolling rows-in-sight more-mark readable smallest-size
 // ge:keywords hint footer help logo safe-area scale style theme accent animation glide
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
@@ -64,6 +74,12 @@ struct MenuStyle {
   Color shadow = hex(0x000000, 0.45f);
 };
 
+// The size a page too long for the screen scrolls at: this share of the screen's scale, never under
+// `kLeastScale` (an item's words 18 px). A page shrinks to fit down to `kFitShare` of that size (20
+// plain rows on a landscape screen) before it scrolls: a row or two hidden for letters a little
+// larger is no gain.
+inline constexpr float kScrollShare = 2.0f / 3.0f, kLeastScale = 0.6f, kFitShare = 0.885f;
+
 struct MenuLayout {
   int width = 0, height = 0;
   bool portrait = false;
@@ -71,9 +87,10 @@ struct MenuLayout {
   float squeeze = 1;      // the share of the slabs' slack kept (1: the style's heights)
   float print_scale = 1;  // the hint's, the help's and the footer's: the screen's, never shrunk
   Rect safe;
-  Rect column;              // the title and the items
-  Rect title;               // the logo or the page's title
-  std::vector<Rect> items;  // index for index with the page's items
+  Rect column;                  // the title and the items
+  Rect title;                   // the logo or the page's title
+  std::vector<Rect> items;      // index for index with the page's items; empty: out of sight
+  Rect more_above, more_below;  // the arrows' places, each empty unless rows hide past that end
   Rect hint;
   Rect help, footer;
   Rect preview;  // where the focused item's picture stands: beside the column, or above it
