@@ -100,9 +100,13 @@ nothing depends on remembering it.
   for stray lines alone corrects its own entry: `node tools/lift.mjs correct [<spdx>] --source=ge
   --reason="<which lines, and where they showed>"`. The entry stays in the record as corrected and is
   printed with its reason. A correction is refused for another source, another session's entry and
-  anything the hook or the sweep recorded. A session that changed one of our GPL files has no stray
-  lines to correct, unless the owner decided it for that session by name; its reason then says so. Never write from a stray line: `make gpl-audit` holds the
-  change either way.
+  anything the hook or the sweep recorded. An entry made by the tool's first version names no
+  session: the session that made it adds `--mine` and says so in the reason, and the record keeps
+  that the session was unknown and which one claimed it.
+  Changing one of our GPL files counts as opening it. The owner's one exception (2026-12-27) is for
+  three sessions named that day, which had changed a few lines without opening a file whole: they
+  correct their entry too, and their reason says which lines and names that decision. Never write
+  from a stray line: `make gpl-audit` holds the change either way.
 
 This checkout's own GPL directories never set the record through the hook: a search of the tree
 would reach them at every turn. Opening their code for MPL work is still the rule above, held by

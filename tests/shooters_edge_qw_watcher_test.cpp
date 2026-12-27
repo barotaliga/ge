@@ -17,7 +17,6 @@
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/net/qw_watcher.hpp"
@@ -94,7 +93,7 @@ struct Rig {
     feed();
   }
   void feed() {
-    const std::span<const uint8_t> fresh = cl::recording_broadcast_fresh(watcher.cast);
+    const std::span<const uint8_t> fresh = watcher.cast.fresh();
     if (!fresh.empty()) CHECK(tv::tv_feed(node, fresh, now / 1000));
     tv::Watch* watch[2] = {&early, &late};
     tv::tv_update(node, now / 1000, [&](int link, std::span<const uint8_t> msg) {
@@ -171,8 +170,8 @@ TEST(a_dropped_watcher_ends_its_broadcast) {
   CHECK(!r.watcher.ended);
   r.watcher.client.stage = cn::ClientStage::dropped;  // as a server's disconnect leaves it
   r.tick();
-  CHECK(r.watcher.ended && r.watcher.cast.ended);
+  CHECK(r.watcher.ended && r.watcher.cast.ended());
   std::vector<uint8_t> back;
-  CHECK_MSG(cl::unpack_demo(r.watcher.cast.out, back, error), error);
+  CHECK_MSG(cl::unpack_demo(r.watcher.cast.output(), back, error), error);
   CHECK(back == r.watcher.recording.bytes);
 }

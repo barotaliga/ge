@@ -512,6 +512,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            &picture.living_dark));
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_living_shadows",
+            .flags = gc::kArchive,
+            .help = "How clear the shadows are that players, monsters and items throw from lamps "
+                    "and torches in the light of r_living. The rooms stay as bright.",
+            .min = -1,
+            .max = 1,
+            .values = "-1: what suits the game's maps (the default): 1 in Quake II and Quake III "
+                      "Arena, 0 in the others; 0: as the map's soft light leaves them; 1: clearest",
+            .related = "r_living r_living_mood r_shadows_live r_shadows_lights"},
+           &picture.living_shadows));
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_reflections_strength",
             .flags = gc::kArchive,
             .help = "How strongly shiny floors mirror the room, with r_reflections on.",

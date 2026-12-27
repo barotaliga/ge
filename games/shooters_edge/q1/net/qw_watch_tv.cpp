@@ -92,7 +92,7 @@ void watch_tv_update(WatchTv& w, int64_t now_us) {
   if (w.watcher && w.retry_at_us < 0) {
     const ClientStage was = w.watcher->client.stage;
     watcher_tick(*w.watcher, now_us);
-    const std::span<const uint8_t> fresh = client::recording_broadcast_fresh(w.watcher->cast);
+    const std::span<const uint8_t> fresh = w.watcher->cast.fresh();
     if (!fresh.empty() && !ge::tv::tv_feed(w.host.tv, fresh, now_us / 1000)) {
       say(w, "the broadcast stopped: " + w.host.tv.error);
       watcher_stop(*w.watcher);

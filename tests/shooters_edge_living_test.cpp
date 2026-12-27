@@ -332,14 +332,19 @@ TEST(a_family_is_lit_as_suits_it) {
   ge::classic::look::Picture picture;
   const LivingLook old = living_look(map_of(Family::v29, 29), picture);
   CHECK(old.learn == 0 && old.mood == 0 && old.bright == 1.2 && old.dark == 0);
+  CHECK(old.shadows == 0);
   const LivingLook later = living_look(map_of(Family::v46, 46), picture);
   CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.6 && later.dark == 0.7);
+  CHECK(later.shadows == 1);
   // Open ground painted dark takes far less of the sky, and is alike in the rest.
   const LivingLook night = living_look(map_of(Family::v46, 47), picture);
   CHECK(night.sky < later.sky / 5 && night.learn == later.learn && night.bright == later.bright);
+  CHECK(night.shadows == 0);
   picture.living_mood = 0, picture.living_bright = 1.5, picture.living_dark = 0;
+  picture.living_shadows = 0.5;
   const LivingLook asked = living_look(map_of(Family::v38, 38), picture);
   CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5 && asked.dark == 0);
+  CHECK(asked.shadows == 0.5);
 }
 
 // Until its light is worked out a fog is no brighter than what stands round the eye, and never more

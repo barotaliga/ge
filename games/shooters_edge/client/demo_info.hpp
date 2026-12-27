@@ -1,5 +1,6 @@
 // THE DEMO WATCHER'S TABLE OF EVERY PLAYER (`demo_info`), for a multiview recording watched in the
-// window (demo_playback.hpp draws the table).
+// window (demo_playback.hpp draws the table). The rows are laid out by the engine's roster
+// (replay/roster_layout.hpp); this fills each code from the recording's stats.
 //
 // - THE ROWS: one per slot with a name that is not a spectator, in slot order, both teams mixed;
 //   with `demo_info_header` a header row above them in the warning colour.
@@ -26,6 +27,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "replay/roster_layout.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/place_names.hpp"
 
@@ -33,16 +35,11 @@ namespace shooters_edge::client {
 
 inline const char* const kMvdInfoSetup = "%p%n \x10%l\x11 %h/%a %w";
 
-struct DemoInfoLine {
-  std::string text;
-  bool header = false;
-};
-
 // The table's rows for `d` (a multiview demo: none for another kind or the intermission): the
 // header first when `header`. `con` gives the `tp_name_*` words, `places` the place names (null:
 // someplace).
-std::vector<DemoInfoLine> demo_info_lines(const Demo& d, const std::string& setup, bool header,
-                                          const ge::console::Console& con,
-                                          const PlaceNames* places);
+std::vector<ge::replay::RosterLine> demo_info_lines(const Demo& d, const std::string& setup,
+                                                    bool header, const ge::console::Console& con,
+                                                    const PlaceNames* places);
 
 }  // namespace shooters_edge::client

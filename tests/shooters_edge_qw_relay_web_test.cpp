@@ -14,7 +14,6 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/q1/net/qw_relay_web.hpp"
@@ -76,14 +75,14 @@ TEST(a_relay_broadcast_begins_at_the_level_and_plays_to_the_end) {
   int64_t ms = 0;
   for (const Record& x : recs) {
     cn::relay_web_record(r, x.bytes, x.level);
-    cl::recording_broadcast_tick(r.cast, ms += 50);
+    r.cast.clock(ms += 50);
   }
   CHECK(r.live);
   CHECK(r.broadcasts == 1);
-  cl::recording_broadcast_end(r.cast);
+  r.cast.finish();
   std::vector<uint8_t> back;
   std::string error;
-  CHECK_MSG(cl::unpack_demo(r.cast.out, back, error), error);
+  CHECK_MSG(cl::unpack_demo(r.cast.output(), back, error), error);
   CHECK(back == match);
   const std::string whole = played(match, error);
   CHECK_MSG(whole != "unread" && whole != "broke", error);
@@ -95,14 +94,14 @@ TEST(a_new_level_ends_the_broadcast_and_begins_the_next) {
   const std::vector<Record> recs = records_of(match);
   cn::RelayWeb r;
   for (const Record& x : recs) cn::relay_web_record(r, x.bytes, x.level);
-  const std::vector<uint8_t> first = r.cast.out;
+  const std::vector<uint8_t> first = r.cast.output();
   for (const Record& x : recs) cn::relay_web_record(r, x.bytes, x.level);
   CHECK(r.broadcasts == 2);
   CHECK(r.log.size() == 2);
-  cl::recording_broadcast_end(r.cast);
+  r.cast.finish();
   std::vector<uint8_t> back;
   std::string error;
-  CHECK_MSG(cl::unpack_demo(r.cast.out, back, error), error);
+  CHECK_MSG(cl::unpack_demo(r.cast.output(), back, error), error);
   CHECK(back == match);  // the second level's alone
   CHECK(!first.empty());
 }

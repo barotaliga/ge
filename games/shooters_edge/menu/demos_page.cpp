@@ -136,7 +136,7 @@ void DemosPage::gather(bool again) {
   const auto now = library_ != nullptr ? library_->rows() : nullptr;
   const uint64_t number = now != nullptr ? now->number : 0;
   const std::string made_for =
-      std::to_string(place_) + "|" + std::to_string(order_) + "|" + search_;
+      std::to_string(place_) + "|" + std::to_string(order_) + "|" + my_names() + "|" + search_;
   // A mark changed: the list again, where the search or the order asks for marks.
   const uint64_t marked = marks_ != nullptr ? marks_->number() : 0;
   again = again || marked != marked_from_;
@@ -154,10 +154,18 @@ void DemosPage::gather(bool again) {
   listed_.clear();
   const int order = order_ == 0 ? int{gr::kByName} : order_;
   const auto add = [&](const gr::RecordingRows& from, bool packed, const std::string& folder) {
+    std::vector<bool> drawn(from.groups.all.size(), false);  // a match once, whoever recorded it
     for (const gr::RecordingHit& h :
-         gr::search_recordings(from, search_, order, gr::player_today(), marks_)) {
-      const gr::RecordingFacts& f = from[h.row];
-      if (folder.empty() || under(f.path, folder)) listed_.push_back({&f, packed});
+         gr::search_recordings(from, search_, order, gr::player_today(), marks_, mine_)) {
+      if (!folder.empty() && !under(from[h.row].path, folder)) continue;
+      uint32_t row = h.row;
+      if (const int32_t copies = from.groups.copies_of[row]; copies >= 0) {
+        const auto k = static_cast<size_t>(copies);
+        if (drawn[k]) continue;
+        drawn[k] = true;
+        if (search_.empty() && folder.empty()) row = from.groups.all[k].rows.front();
+      }
+      listed_.push_back({&from[row], packed, row});
     }
   };
   const bool folder_up = place_ > 0 && place_ < static_cast<int>(folders_.size());
@@ -255,12 +263,11 @@ bool DemosPage::folder_picked(const std::string& path, const std::string& why) {
   return true;
 }
 
-// The selected recording is `chosen_`, and it is one this game plays: false with the note why not.
-bool DemosPage::playable(std::string& facts) {
-  const gr::RecordingFacts* f = selection();
+// `f` is `chosen_`, and it is one this game plays: false with the note why not.
+bool DemosPage::playable(const gr::RecordingFacts* f, bool packed, std::string& facts) {
   if (f == nullptr) return false;
   chosen_ = f->path;
-  if (listed_[static_cast<size_t>(at_)].packed) {
+  if (packed) {
     facts = "from the game's own files";
     return true;
   }
@@ -272,8 +279,12 @@ bool DemosPage::playable(std::string& facts) {
 }
 
 DemosAction DemosPage::play() {
+  return selection() != nullptr ? play(*selection(), selection_packed()) : DemosAction::none;
+}
+
+DemosAction DemosPage::play(const gr::RecordingFacts& f, bool packed) {
   std::string facts;
-  if (!playable(facts)) return DemosAction::none;
+  if (!playable(&f, packed, facts)) return DemosAction::none;
   facts_ = facts;
   start_ = {};
   return DemosAction::play;
@@ -282,7 +293,8 @@ DemosAction DemosPage::play() {
 DemosAction DemosPage::video() {
   note_.clear();
   std::string facts;
-  return videos_.words && playable(facts) ? DemosAction::video : DemosAction::none;
+  return videos_.words && playable(selection(), selection_packed(), facts) ? DemosAction::video
+                                                                           : DemosAction::none;
 }
 
 void DemosPage::read_videos() {
@@ -420,6 +432,8 @@ DemosAction DemosPage::input_list(const ui::MenuInput& in) {
     if (in.letter == 'c') return press(DemosPress::columns);
     if (in.letter == 'h') return press(DemosPress::moments);
     if (in.letter == 'p') return press(DemosPress::players);
+    if (in.letter == 'm') return open_panel(DemosPanel::mine);
+    if (in.letter == 'g') return open_panel(DemosPanel::match);
     if (in.letter == 'l') {
       change_mark([](gr::RecordingMark& m) { m.favourite = !m.favourite; });
       return DemosAction::none;

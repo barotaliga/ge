@@ -21,9 +21,9 @@ namespace menu = shooters_edge::menu;
 
 namespace {
 
-menu::DemosStory story_of(std::vector<uint8_t> bytes) {
+ge::shooter::MatchStory story_of(std::vector<uint8_t> bytes) {
   cl::Demo d;
-  menu::DemosStory s;
+  ge::shooter::MatchStory s;
   std::string error;
   CHECK_MSG(cl::open_demo(std::move(bytes), d, error), error);
   CHECK_MSG(cl::read_demo_story(d, s, error), error);
@@ -33,18 +33,29 @@ menu::DemosStory story_of(std::vector<uint8_t> bytes) {
 }  // namespace
 
 TEST(a_match_tells_its_moments_and_players) {
-  const menu::DemosStory s = story_of(cl::write_multiview_match(cl::highlight_match()));
-  CHECK(s.state == menu::DemosStory::State::ready);
+  const ge::shooter::MatchStory s = story_of(cl::write_multiview_match(cl::highlight_match()));
+  CHECK(s.state == ge::shooter::MatchStory::State::ready);
   CHECK(s.length_s > 0);
   CHECK_MSG(s.players.size() == 4, std::to_string(s.players.size()));
-  CHECK(std::ranges::is_sorted(s.players, std::ranges::greater{}, &menu::DemosEyes::score));
+  CHECK(
+      std::ranges::is_sorted(s.players, std::ranges::greater{}, &ge::shooter::StoryPlayer::score));
   CHECK(!s.moments.empty());
-  CHECK(std::ranges::is_sorted(s.moments, {}, &menu::DemosMoment::at_s));
-  for (const menu::DemosMoment& m : s.moments) {
+  CHECK(std::ranges::is_sorted(s.moments, {}, &ge::shooter::StoryMoment::at_s));
+  CHECK(!s.sides.empty() && s.sides.size() <= 4);
+  for (const ge::shooter::StorySide& side : s.sides) {
+    CHECK(!side.name.empty() && !side.scores.empty());
+    CHECK(std::ranges::is_sorted(side.scores, std::ranges::less_equal{},
+                                 &ge::shooter::StoryScore::at_s));
+    CHECK(side.scores.back().score <= s.sides.front().scores.back().score);
+  }
+  for (const ge::shooter::StoryPower& p : s.powers)
+    CHECK(p.from_s <= p.to_s && p.side < static_cast<int>(s.sides.size()) && !p.what.empty());
+  for (const ge::shooter::StoryMoment& m : s.moments) {
     CHECK(m.from_s >= 0 && m.from_s <= m.at_s && m.at_s <= s.length_s);
     CHECK(!m.what.empty());
     if (m.slot >= 0)
-      CHECK(std::ranges::find(s.players, m.slot, &menu::DemosEyes::slot) != s.players.end());
+      CHECK(std::ranges::find(s.players, m.slot, &ge::shooter::StoryPlayer::slot) !=
+            s.players.end());
   }
 }
 
@@ -56,7 +67,7 @@ TEST(every_games_recording_is_read) {
 
 TEST(a_story_given_up_says_nothing) {
   cl::Demo d;
-  menu::DemosStory s;
+  ge::shooter::MatchStory s;
   std::string error;
   CHECK(cl::open_demo(cl::write_multiview_match(cl::highlight_match()), d, error));
   ge::core::SideJob job;
@@ -75,10 +86,10 @@ TEST(stories_are_read_behind_the_menu_and_kept) {
   cl::SearchPath files;
   cl::DemoStories stories;
   stories.show_game(cl::adapter_of("qw"), files.vfs);
-  CHECK(stories.of(file.string(), false).state == menu::DemosStory::State::reading);
-  CHECK(stories.now(file.string(), false).state == menu::DemosStory::State::ready);
+  CHECK(stories.of(file.string(), false).state == ge::shooter::MatchStory::State::reading);
+  CHECK(stories.now(file.string(), false).state == ge::shooter::MatchStory::State::ready);
   std::filesystem::remove(file);
   stories.stop();  // a match begins: what is known stays known
   CHECK(!stories.of(file.string(), false).moments.empty());
-  CHECK(stories.now("/no/such/demo.mvd", false).state == menu::DemosStory::State::failed);
+  CHECK(stories.now("/no/such/demo.mvd", false).state == ge::shooter::MatchStory::State::failed);
 }

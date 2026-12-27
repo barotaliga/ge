@@ -11,12 +11,14 @@
 #include <cstdio>
 #include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
 #include "broadcast/flv.hpp"
 #include "broadcast/ingest_server.hpp"
 #include "capture/codecs.hpp"
+#include "capture/video.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "gpu/target.hpp"
@@ -117,16 +119,24 @@ struct Playing {
   }
 };
 
-// The pictures of an FLV file: a 9 byte header, then tags of type, size, time and stream, each with
-// the size before it said again after.
-std::vector<gb::FlvTag> pictures_of(const std::vector<uint8_t>& file) {
-  std::vector<gb::FlvTag> out;
+// The pictures of an FLV file and the codec's record in front of them: a 9 byte header, then tags
+// of type, size, time and stream, each with the size before it said again after.
+struct Film {
+  gb::FlvTag record;
+  std::vector<gb::FlvTag> pictures;
+};
+Film film_of(const std::vector<uint8_t>& file) {
+  Film out;
   for (size_t p = 13; p + 11 <= file.size();) {
     const size_t n = size_t{file[p + 1]} << 16 | size_t{file[p + 2]} << 8 | file[p + 3];
     if (p + 11 + n > file.size()) break;
     gb::FlvTag tag;
-    if (file[p] == 9 && gb::read_flv_video(std::span(file).subspan(p + 11, n), tag) && !tag.record)
-      out.push_back(tag);
+    if (file[p] == 9 && gb::read_flv_video(std::span(file).subspan(p + 11, n), tag)) {
+      if (tag.record)
+        out.record = tag;
+      else
+        out.pictures.push_back(tag);
+    }
     p += 11 + n + 4;
   }
   return out;
@@ -197,11 +207,17 @@ TEST(the_window_reaches_the_server_and_the_light_does_not) {
     const gb::IngestRecord& got = p.server.record();
     CHECK(got.goodbye && got.pictures.size() >= 25 && got.sounds > 10);
     std::string error;
-    gc::Av1Decoder decoder;
+    // The system's own H.264 where it has an encoder (a Mac, Windows), else our AV1: the decoder is
+    // the one the stream's record asks for.
+    const Film film = film_of(got.file.bytes());
+    const std::string_view codec =
+        film.record.video == gb::FlvVideo::kAv1 ? "V_AV1" : "V_MPEG4/ISO/AVC";
+    gc::VideoDecoder decoder;
     int decoded = 0;
     bool bars = true, colours = true, dark = true;
-    CHECK_MSG(decoder.open(error), error);
-    for (const gb::FlvTag& tag : pictures_of(got.file.bytes())) {
+    CHECK(film.record.record && film.pictures.size() == got.pictures.size());
+    CHECK_MSG(decoder.open(codec, film.record.data, 320, 180, error), error);
+    for (const gb::FlvTag& tag : film.pictures) {
       std::vector<uint8_t> i420;
       int w = 0, h = 0;
       bool whole = false;
@@ -218,7 +234,7 @@ TEST(the_window_reaches_the_server_and_the_light_does_not) {
       for (size_t x = 110; x < 210; x += 2)
         for (size_t y = 12; y < 26; y += 2) dark = dark && at(i420, 320, 180, x, y).v < 140;
     }
-    CHECK(decoded >= 25);
+    CHECK_MSG(decoded >= 25, std::to_string(decoded) + " " + std::string(codec) + " " + error);
     CHECK(bars);
     CHECK(colours);
     CHECK(dark);
