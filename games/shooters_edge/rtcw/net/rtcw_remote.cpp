@@ -12,6 +12,7 @@
 
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
+#include "core/num_text.hpp"
 #include "gen3/oob.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -343,7 +344,7 @@ void see_through(const Remote& r, RtcwOwnHalf& q, const Player& me, int32_t now,
 
 template <RtcwRelease kRelease>
 bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wall_s,
-                                     std::vector<std::string>& /*said*/) {
+                                     std::vector<std::string>& said) {
   cl::DemoState& st = r.demo.state;
   const auto* told = cl::rtcw_demo_view(st);
   if (told == nullptr) return false;
@@ -363,7 +364,13 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
   q.ahead.items = number("cg_predictItems", 1) != 0 && number("cg_autoactivate", 1) != 0;
   q.ahead.error_decay_ms = number("cg_errordecay", 100);
   sh::Vec3f drawn;
+  const int64_t missed = q.ahead.misses, moved = q.ahead.puts;
   const bool ran = rtcw_ahead_step(q.ahead, q.join->end, wall_s, drawn);
+  if (gen3_remote_detail::switched_on(r, "cg_showmiss")) {
+    if (q.ahead.puts != moved) said.emplace_back("Run ahead: put somewhere new");
+    if (q.ahead.misses != missed)
+      said.push_back("Run ahead missed by " + ge::core::num::to_fixed(q.ahead.miss_units, 2));
+  }
   if (v.camera) {
     cl::rtcw_look_told(r.demo);
     st.eye = v.camera_at;

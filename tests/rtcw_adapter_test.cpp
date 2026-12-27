@@ -8,6 +8,7 @@
 // ge:skill testing shooter
 // ge:test tests/rtcw_adapter_test.cpp
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
 #include "check.hpp"
+#include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -23,6 +25,7 @@
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
@@ -76,6 +79,31 @@ TEST(the_game_has_a_row_and_its_adapter_answers_every_call) {
         a.open_model && a.open_sound && a.pictures && a.find_config && a.open_locations &&
         a.held_weapons && a.crosshairs && a.menu && a.modes && a.list_demos && a.find_demo &&
         a.open_demo && a.material_options);
+}
+
+// The campaign's packs hold no map of a match: the menu is told those of the install's others.
+TEST(the_menu_is_told_a_match_s_maps_while_the_campaign_is_mounted) {
+  const std::filesystem::path root =
+      std::filesystem::temp_directory_path() / "ge_rtcw_adapter_maps";
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root / "main");
+  const auto pack = [&root](const char* name, const char* map) {
+    const std::vector<uint8_t> zip =
+        ge::vfs::write_stored_zip(Files{{std::string("maps/") + map + ".bsp", {0}}});
+    CHECK(ge::lab::write_file((root / "main" / name).string(), zip));
+  };
+  pack("pak0.pk3", "escape1");
+  pack("mp_pak0.pk3", "mp_beach");
+  const cl::GameAdapter& a = cl::rtcw_adapter();
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(ge::classic::content::open_game_dir(root.string(), "main", files, error,
+                                                pf::content_of(*a.game)),
+            error);
+  CHECK(a.list_maps(a, files) == std::vector<std::string>{"escape1"});
+  CHECK(shooters_edge::menu::rtcw_menu_now().match_maps == std::vector<std::string>{"mp_beach"});
+  shooters_edge::menu::rtcw_menu_now() = {};
+  std::filesystem::remove_all(root);
 }
 
 TEST(a_maps_scripts_are_read_with_the_games_words_and_its_compressed_pictures) {

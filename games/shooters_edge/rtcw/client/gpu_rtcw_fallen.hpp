@@ -6,7 +6,7 @@
 //   fallen.add(row, name, figure);                  // each figure it may show
 //   fallen.begin(f, scene, tracer);                 // each frame: struck, burst, stepped on
 //   if (fallen.meet(told, figure, pose)) ...        // each body met: true, it lies as `draw` shows
-//   fallen.draw(f, list, ...);
+//   fallen.draw({f, list, eyes, room, own, night}, overs);
 //
 // - **What a body is made of**: everything the figure wears but its weapon: a body, a head, its
 //   belt, its pack and its hat (left out while the hat is off), a giant's plates as they are when
@@ -21,6 +21,8 @@
 // - **Up again**: a player a medic brings back, or a zombie, gets up from where the body lay
 //   (`ease_up`, rtcw_getting_up.hpp), which is gone; one who comes back elsewhere leaves it, and
 //   the corpse the game leaves for him is that body.
+// - **Drawn** by the drawer every such game shares (client/fallen_meshes.hpp), under this game's
+//   numbers.
 //
 // ge:summary Return to Castle Wolfenstein's dead as jointed bodies: met, struck, burst and drawn
 // ge:keywords rtcw return-to-castle-wolfenstein ragdoll fallen v_ragdoll corpse gib revive medic
@@ -40,10 +42,9 @@
 #include <utility>
 #include <vector>
 
-#include "brush/app/grid_light.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/fallen.hpp"
-#include "shooters_edge/client/fallen_shape.hpp"
+#include "shooters_edge/client/fallen_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_getting_up.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
@@ -58,16 +59,12 @@ using RtcwMaterialRows = std::map<std::string, uint32_t, std::less<>>;
 // none, who keep the game's own death.
 std::vector<std::string> wait_rtcw_makeups();
 
-// Another material over a body that lies: flames, or lightning.
-struct RtcwFallenSkin {
-  int32_t entity = 0;
-  uint32_t material = 0;
-  std::array<uint8_t, 4> colour{};
-  std::array<float, 3> rise{0, 0, 1};
-};
+// What is drawn over each who lies, by entity: flames, or lightning.
+using RtcwOvers = std::unordered_map<int32_t, std::vector<FallenOver>>;
 
 class RtcwFallen {
  public:
+  RtcwFallen();
   void read(const ThingsRead& r, const RtcwMaterialRows* materials);
   // The bones of the book's figure `row`, named "model/skin/head", worked out from now on;
   // `figure` and `armour` outlive this.
@@ -87,32 +84,32 @@ class RtcwFallen {
   // The middle of `entity`'s body, map units; false: it has none.
   bool middle(int32_t entity, float (*at)[3]) const;
 
-  struct Drawn {
-    uint32_t first = 0, count = 0;  // its meshes in the list
-    int32_t entity = -1;            // whose; -1: nobody's any more
+  struct Frame {
+    const ThingsFrame& f;
+    ge::gen3::MeshList& list;
+    const ge::gen3::FrameEyes& eyes;
+    const ge::brush::app::MeshRoom& figure;  // as `room` was asked with
+    int32_t own = -1;                        // the viewer's entity, seen only in mirrors
+    bool night = false;                      // through the night scope
   };
-  // Every body a view may see. `own`: the viewer's entity, seen only in mirrors; `night`: through
-  // the night scope.
-  void draw(const ThingsFrame& f, ge::gen3::MeshList& list, const ge::gen3::FrameEyes& eyes,
-            const ge::brush::app::MeshRoom& most, int32_t own, bool night,
-            std::span<const RtcwFallenSkin> skins);
-  std::span<const Drawn> drawn() const { return drawn_; }
+  // Every body a view may see.
+  void draw(const Frame& at, const RtcwOvers& overs);
+  std::span<const FallenMeshes::Drawn> drawn() const { return meshes_.drawn(); }
   const FallenBodies& bodies() const { return bodies_; }
 
  private:
-  // A figure with the damage its plates show; its hat is one of its surfaces.
+  // A figure with the damage its plates show; its hat is one of its parts.
   struct Look {
     int32_t row = 0, damage = 0;
     const ge::classic::RtcwFigure* figure = nullptr;
     const ge::classic::RtcwArmour* armour = nullptr;
-    struct Surface {
-      std::string material;
+    struct Part {
       bool hat = false;
       uint32_t vertices = 0;
     };
-    std::vector<Surface> surfaces = {};
-    std::vector<uint16_t> surface_of = {};  // each triangle's
-    std::vector<float> st = {};             // two a vertex
+    std::vector<Part> parts = {};
+    FallenLookMeshes mesh = {};
+    std::vector<uint8_t> hatless = {};  // FallenDress::left_out with its hat off
     MakeupLater makeup = {};
   };
   struct Stand {
@@ -125,17 +122,6 @@ class RtcwFallen {
     bool bare = false;
     std::array<Stand, 3> stood = {};  // now, and two of a while before
   };
-  struct Mesh {
-    uint32_t material = 0, first_vertex = 0, vertices = 0, first_index = 0, indices = 0;
-  };
-  struct Kept {
-    FallenShape shape;
-    uint32_t moved = 0;
-    std::vector<Mesh> meshes;
-    std::vector<uint32_t> of;  // the skin's vertices drawn, by the shape's; the stumps' follow
-    std::vector<ge::brush::app::SceneVertex> vertices;
-    std::vector<uint32_t> indices;
-  };
 
   uint32_t look_of(int32_t row, int32_t damage);
   bool points(const Look& look, const Stand& stand, std::vector<ge::core::Vec3>& out);
@@ -143,30 +129,25 @@ class RtcwFallen {
   void burst(int32_t entity);
   int32_t lay(int32_t entity, const Living& living);
   void get_up(int32_t entity, const Fallen& b);
-  void build(const Fallen& b, Kept& k) const;
-  void place(const Fallen& b, Kept& k);
 
   bool on_ = false;
   double t_ = 0;
   double eye_[3] = {0, 0, 0};
-  uint32_t flesh_ = 0;  // the material of what is inside
   const RtcwMaterialRows* materials_ = nullptr;
   std::vector<std::string> names_;                             // by the book's row
   std::vector<Look> looks_;                                    // [0] none
   std::map<std::pair<int32_t, int32_t>, uint32_t> look_rows_;  // by row and damage
   const ge::brush::Map* map_ = nullptr;
   FallenBodies bodies_;
+  FallenMeshes meshes_;
   FallenWorld world_;
   std::vector<BodyBlow> blows_;
   std::unordered_map<int32_t, int32_t> heard_;    // by who told of a hit: the turn last told
   std::unordered_map<int32_t, Living> living_;    // by entity
   std::unordered_map<int32_t, RtcwRise> rising_;  // by entity
   std::unordered_set<int32_t> burst_;
-  std::vector<Kept> kept_;  // by place
-  std::vector<Drawn> drawn_;
   // Scratch.
   ge::classic::RtcwPosedFigure posed_;
-  std::vector<uint8_t> sight_, through_;
   std::vector<ge::core::Vec3> now_, before_;
   FallenPose pose_;
 };

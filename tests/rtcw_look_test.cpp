@@ -18,6 +18,7 @@
 #include "broadcast/broadcast_cfg.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/stream_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_host_page.hpp"
@@ -128,7 +129,8 @@ TEST(escape_in_a_level_opens_a_strip_over_the_game) {
 
 TEST(the_strip_offers_saves_in_the_campaign_and_sides_and_votes_in_a_match) {
   ui::Menu m = menu::build_menu(menu::rtcw_menu());
-  menu::rtcw_menu_now() = {.match = true, .players = {{5, "Hans"}, {7, "Joe Doe"}}};
+  menu::rtcw_menu_now() = {
+      .match = true, .players = {{5, "Hans"}, {7, "Joe Doe"}}, .match_maps = {}};
   opened(m, "game");
   const ui::Page& strip = m.top();
   CHECK(strip.items.size() == 6 && strip.items[0].id == "sides" && strip.items[1].id == "vote");
@@ -357,4 +359,48 @@ TEST(a_match_is_started_with_what_its_page_says) {
   host.maps = {"escape1"};
   host.table->fill(host, page);
   CHECK(page.find("start")->disabled && menu::rtcw_host_line(page).empty());
+  // The window tells the maps of a match's own packs while the campaign's are mounted.
+  menu::rtcw_menu_now().match_maps = {"mp_assault"};
+  host.table->fill(host, page);
+  CHECK(!page.find("start")->disabled);
+  CHECK(menu::rtcw_host_line(page).starts_with("hostdedicated mp_assault "));
+  menu::rtcw_menu_now() = {};
+}
+
+// `cr_menu se`: every page of this game's lays out clean in Shooter's Edge's own look, in a window
+// and on a phone held upright.
+TEST(every_page_reads_in_shooters_edge_s_own_menus) {
+  ge::console::Console con;
+  std::string look;
+  con.cvars().bind({.name = "cr_menu", .kind = ge::console::CvarKind::text}, &look);
+  con.cvars().set("cr_menu", "se", ge::console::Source::local);
+  menu::GameMenu g;
+  g.add_cvars(con);
+  menu::Host host{.console = &con, .maps = {"mp_beach"}, .table = &g.set_table(menu::rtcw_menu())};
+  CHECK(g.ours() && !g.own());
+  std::set<std::string> pages;
+  for (const menu::PageTitle& p : menu::rtcw_menu().pages) pages.insert(std::string(p.id));
+  CHECK(pages.contains("main") && pages.contains("options"));
+  for (const std::string& page : pages) {
+    g.show(host, page);
+    for (const auto& [width, height] : {std::pair{1280, 720}, std::pair{390, 844}}) {
+      ui::DrawList dl;
+      dl.begin(width, height);
+      g.draw(dl, width, height, 0.25);
+      CHECK_MSG(dl.size() > 0, page);
+      for (const std::string& p : g.problems()) {
+        std::string where = page;
+        CHECK_MSG(false, where.append(": ").append(p));
+      }
+    }
+  }
+}
+
+// SETUP asks for what a match of this game is told: no shirt, skin or axe of the older games.
+TEST(setup_holds_only_what_this_game_has) {
+  const ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  std::vector<std::string> ids;
+  for (const ui::Item& i : m.page("setup")->items) ids.push_back(i.id);
+  CHECK(ids == (std::vector<std::string>{"name", "cg_autoactivate", "cg_autoReload",
+                                         "cg_teamChatsOnly", "back"}));
 }

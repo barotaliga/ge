@@ -32,3 +32,9 @@ tells no harm dealt, so there only bullets that strike a body beep. Seen in a ho
 medals are held by a test, the beep was not listened to.
 
 `cr_bots q3` stays out: this game's matches have bots of their own, and the setting's help says so.
+
+**`cr_menu se` in Return to Castle Wolfenstein's window** (2026-12-27): the root, the strip in a level, a match's
+team page, the campaign's briefing and every page under them were looked at; `rtcw_look_test` draws every page.
+SETUP held the older games' shirt, pants, skin and axe in either look: it now holds the name, how things are picked
+up, reloading and the chat of one's own side. NEW GAME offered no map until a match had been joined, since the
+campaign's packs hold none: the adapter now tells the page the maps of a match's own packs.

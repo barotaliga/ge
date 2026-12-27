@@ -132,9 +132,10 @@ constexpr Entry kHostRows[] = {
 std::span<const Entry> rtcw_host_rows() { return kHostRows; }
 
 void rtcw_fill_host_page(const Host& host, ge::ui::Page& page) {
-  std::vector<std::string> maps;
+  std::vector<std::string> maps;  // the mounted packs', else those of a match's own packs
   std::ranges::copy_if(host.maps, std::back_inserter(maps),
                        [](const std::string& map) { return map.starts_with("mp_"); });
+  if (maps.empty()) maps = rtcw_menu_now().match_maps;
   ge::ui::Item* map = page.find("map");
   ge::ui::Item* start = page.find("start");
   if (map == nullptr || start == nullptr) return;

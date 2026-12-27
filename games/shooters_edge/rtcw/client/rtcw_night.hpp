@@ -30,6 +30,8 @@ bool rtcw_sees_by_night(ge::classic::RtcwRelease release, int32_t weapon, int32_
 
 void rtcw_night_fog(ge::brush::app::FrameFog& fog);
 
+// The level of light all round a figure seen through it.
+inline constexpr uint8_t kRtcwNightLight = 245;
 void rtcw_night_light(ge::brush::app::EntityLight& light);
 
 }  // namespace shooters_edge::client

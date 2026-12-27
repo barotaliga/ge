@@ -66,7 +66,16 @@ constexpr int32_t kKillMs = 400;
 constexpr float kApart = 64;  // units between two of the row
 constexpr double kRadians = std::numbers::pi / 180;
 
+constexpr int32_t kHatOff = 0x8000;  // a figure's flag: its hat fell off
+
 enum class Struck : uint8_t { kRound, kBlast, kPieces };
+
+struct Staging {
+  Struck by = Struck::kRound;
+  int32_t rise_ms = 0;   // up again by their own clip from here, 0 never
+  int32_t apart_ms = 0;  // the bodies are blown apart where they lie, 0 never
+  bool burns = false, hatless = false, night = false;
+};
 
 struct Stood {
   std::string line;  // "model/skin/head"
@@ -82,12 +91,13 @@ int32_t clip_of(const gc::RtcwFigure& f, std::initializer_list<std::string_view>
   return 0;
 }
 
-// The row's scene at `now`: on their feet, then struck and dead, and from `rise_ms` (0: never) up
-// again by their own clip, as a medic's patient or a zombie.
-cl::RtcwScene staged(const std::vector<Stood>& row, float yaw, int32_t now, Struck by,
-                     int32_t rise_ms) {
+// The row's scene at `now`: on their feet, then struck and dead, and from `rise_ms` up again by
+// their own clip, as a medic's patient or a zombie.
+cl::RtcwScene staged(const std::vector<Stood>& row, float yaw, int32_t now, const Staging& how) {
+  const auto [by, rise_ms, apart_ms, burns, hatless, night] = how;
   cl::RtcwScene scene;
   scene.time_ms = now;
+  scene.night = night;
   const bool risen = rise_ms > 0 && now >= rise_ms;
   const bool dead = now >= kKillMs && !risen;
   for (size_t n = 0; n < row.size(); ++n) {
@@ -102,10 +112,21 @@ cl::RtcwScene staged(const std::vector<Stood>& row, float yaw, int32_t now, Stru
       f.dead = dead;
       f.stands = !dead;
       if (dead) f.flags = gc::kRtcwFlagDead;
+      if (hatless && !f.stands) f.flags |= kHatOff;
+      if (burns) f.alight = 1;
       scene.figures.push_back(f);
     }
-    if (now < kKillMs || now >= kKillMs + 200) continue;
     cl::RtcwSceneHit hit;
+    if (apart_ms > 0 && now >= apart_ms && now < apart_ms + 200) {
+      hit.entity = int32_t(row.size() * 2 + n) + 1;
+      hit.turn = 1;
+      hit.body = int32_t(n) + 1;
+      hit.kind = cl::RtcwHitKind::kInPieces;
+      std::copy_n(s.at, 3, hit.at);
+      scene.hits.push_back(hit);
+      continue;
+    }
+    if (now < kKillMs || now >= kKillMs + 200) continue;
     hit.entity = int32_t(row.size() + n) + 1;
     hit.turn = 1;
     hit.body = int32_t(n) + 1;
@@ -206,16 +227,22 @@ void run(gl::Lab& lab) {
   }
   ge::gpu::Device& d = *device;
   ge::gpu::Target out = ge::gpu::create_target(d, "se-rtcw-deaths.final", w, h);
-  const Struck by = lab.arg("by") == "blast"    ? Struck::kBlast
-                    : lab.arg("by") == "pieces" ? Struck::kPieces
-                                                : Struck::kRound;
+  Staging how;
+  how.by = lab.arg("by") == "blast"    ? Struck::kBlast
+           : lab.arg("by") == "pieces" ? Struck::kPieces
+                                       : Struck::kRound;
+  how.apart_ms = int32_t(lab.arg_num("apart") * 1000);
+  const std::string state = lab.arg("state");
+  how.burns = state.find("burns") != std::string::npos;
+  how.hatless = state.find("hatless") != std::string::npos;
+  how.night = state.find("night") != std::string::npos;
   cl::ModelLoad models;
   std::vector<std::string> lines{multi ? "multi" : ""};
   for (const Stood& s : row) lines.push_back(s.line);
   models.figures = lines;
   std::vector<int32_t> moments{kKillMs - 100, kKillMs + 150, kKillMs + 400,
                                int32_t(lab.arg_num("seconds") * 1000)};
-  const auto rise_ms = int32_t(lab.arg_num("rises") * 1000);
+  const int32_t rise_ms = how.rise_ms = int32_t(lab.arg_num("rises") * 1000);
   if (rise_ms > 0) moments = {rise_ms - 25, rise_ms, rise_ms + 200, rise_ms + 400, rise_ms + 1500};
   std::vector<gl::Picture> sheet;
   std::vector<std::string> words;
@@ -246,7 +273,7 @@ void run(gl::Lab& lab) {
     blood.models = &cl::world_models(*world);
     size_t shown = 0;
     for (int32_t now = 0; shown < moments.size(); now += kStepMs) {
-      const cl::RtcwScene scene = staged(row, v.eye.yaw, now, by, rise_ms);
+      const cl::RtcwScene scene = staged(row, v.eye.yaw, now, how);
       cl::FxFrame fx;
       fx.scene = &scene;
       ge::ui::DrawList overlay;
@@ -292,6 +319,9 @@ const gl::LabSpec kSpec{
      {"rises", "0",
       "seconds from the start until they get up again by their own clip (a zombie, a medic's "
       "patient), shown in five moments; 0: they stay down"},
+     {"apart", "0",
+      "seconds from the start until the bodies are blown apart as they lie; 0: never"},
+     {"state", "", "burns, hatless, night (through the night scope), a comma between"},
      {"beside", "1", "0: the fallen bodies alone"},
      {"id", "", "the shot's name; empty: --by"},
      {"width", "480", "a picture's width"},

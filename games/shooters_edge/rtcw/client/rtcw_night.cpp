@@ -31,9 +31,8 @@ void rtcw_night_fog(ba::FrameFog& fog) {
 }
 
 void rtcw_night_light(ba::EntityLight& light) {
-  constexpr uint8_t kNearWhite = 245;
-  std::ranges::fill(light.ambient, float{kNearWhite});
-  std::ranges::fill(light.ambient_bytes, kNearWhite);
+  std::ranges::fill(light.ambient, float{kRtcwNightLight});
+  std::ranges::fill(light.ambient_bytes, kRtcwNightLight);
 }
 
 }  // namespace shooters_edge::client
