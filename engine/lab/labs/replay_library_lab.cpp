@@ -126,19 +126,26 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
     story.moments.push_back({i * 61'000 + 40'000, i * 61'000 + 34'000, who,
                              std::to_string(i % 4 + 2) + " in a row", static_cast<float>(i % 4)});
   }
-  story.graph = [](ge::ui::DrawList& out, const ge::ui::Rect& box) {
+  story.graph = [](ge::ui::DrawList& out, const ge::ui::Rect& box, int64_t picked_ms) {
     for (int i = 0; i < 40; i++) {
       const float high = box.h * (0.2f + 0.02f * static_cast<float>((i * 7) % 40));
       out.rect({box.x + box.w * static_cast<float>(i) / 40, box.bottom() - high, box.w / 48, high},
                ge::ui::hex(0x7fb2e5));
     }
+    if (picked_ms >= 0)
+      out.rect({box.x + box.w * static_cast<float>(picked_ms) / 600'000, box.y, 2, box.h},
+               ge::ui::hex(0xffffff));
   };
+  for (const RecordedPlayer& p : matches[0].players)
+    if (story.sides.size() < 2)
+      story.sides.push_back(
+          {p.name, p.score, ge::ui::hex(story.sides.empty() ? 0x7fb2e5 : 0xe59b7f)});
   RecordingsPage page;
   page.add_settings(con.cvars());
   RecordingsSetup setup{.library = &library, .settings = &settings, .cvars = &con.cvars()};
   setup.packed = std::move(matches);
   setup.story = [&](const RecordingFacts&) { return &story; };
-  setup.films.make = [](const RecordingFacts&, int64_t, int64_t, const std::string&) {};
+  setup.films.make = [](const RecordingFacts&, int64_t, int64_t, const std::string&, int) {};
   page.open(std::move(setup));
   const auto press = [&](bool RecordingsInput::*key) {
     RecordingsInput in;
@@ -171,7 +178,7 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
   press(&RecordingsInput::down);
   type(" ");
   picture(lab, page, kDesk, "demos-scores", "ONE MATCH'S SCORES",
-          "the teams first, then the players, the better team's before the other's");
+          "each team with its players under it, the better team first");
   press(&RecordingsInput::back);
   press(&RecordingsInput::folders);
   picture(lab, page, kDesk, "demos-folders", "THE FOLDERS",

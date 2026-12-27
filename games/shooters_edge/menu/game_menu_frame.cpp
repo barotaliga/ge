@@ -414,8 +414,14 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
     const bool caret = (static_cast<int>(std::floor(t * 4)) & 1) == 0;
     if (look != nullptr && look->letters != nullptr) {
-      demos_.draw(list, look->letters(look_art(), list, {width, height, t, in_level_, false}),
-                  caret);
+      using View = ge::replay::RecordingsView;
+      demo_corners_ = {.plays = demos_.view() == View::list && demos_.selection() != nullptr,
+                       .back = {},
+                       .play = {}};
+      const OwnLookFrame frame{width, height,
+                               t,     in_level_,
+                               false, demos_.view() == View::board ? nullptr : &demo_corners_};
+      demos_.draw(list, look->letters(look_art(), list, frame), caret);
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       const ui::Rect all{0, 0, static_cast<float>(width), static_cast<float>(height)};

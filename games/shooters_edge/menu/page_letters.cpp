@@ -19,6 +19,7 @@ namespace {
 LetterInk ink_of(ui::LetterRole role) {
   switch (role) {
     case ui::LetterRole::value:
+    case ui::LetterRole::key:  // the quieter set tells what it does
       return LetterInk::value;
     case ui::LetterRole::lit:
       return LetterInk::lit;

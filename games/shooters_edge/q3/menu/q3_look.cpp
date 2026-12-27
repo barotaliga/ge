@@ -599,7 +599,14 @@ void games_own(const void* art, ui::DrawList& list, GamesPage& page, const OwnLo
 ui::PageLetters letters_own(const void* art, ui::DrawList& list, const OwnLookFrame& frame) {
   const auto sheet =
       std::make_shared<const Q3Sheet>(list, *static_cast<const Q3MenuArt*>(art), frame);
-  return lend_letters(sheet->letters(), sheet);
+  ui::PageLetters letters = lend_letters(sheet->letters(), sheet);
+  if (LentCorners* corners = frame.corners; corners != nullptr) {
+    corners->back = sheet->round_button("back", "BACK", 0, false);
+    if (corners->plays) corners->play = sheet->round_button("play", "PLAY", 1, true);
+    letters.corner_left = letters.corner_right = kQ3RoundW * sheet->scale();
+    letters.corner_high = kQ3RoundH * sheet->scale();
+  }
+  return letters;
 }
 
 // The game's pointer: 32 screen px square, centred on the mouse, over every page.

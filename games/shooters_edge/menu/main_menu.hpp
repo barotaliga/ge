@@ -40,6 +40,7 @@
 #include "console/console.hpp"
 #include "server/sheet.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
+#include "shooters_edge/menu/pointers.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #include "ui/menu.hpp"
 #include "vfs/search.hpp"
@@ -260,6 +261,9 @@ struct Host {
   // The maps the joined server's map repositories offer (net/remote_sheet.hpp's `repo_maps`;
   // null: none): its map row offers them beside `maps`.
   const std::vector<std::string>* server_maps = nullptr;
+  // The mouse pointers the menu's game offers (pointers.hpp; null: none), named on the `m_pointer`
+  // row.
+  const std::vector<OfferedPointer>* pointers = nullptr;
 };
 
 // The command a key row binds: a CUSTOMIZE CONTROLS row's move or an entry's `bind`; "" none.

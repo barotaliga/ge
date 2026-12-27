@@ -30,7 +30,10 @@
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <future>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -63,9 +66,8 @@ void recording_of(DemoBoard board, ge::replay::RecordingFacts& out);
 ge::replay::RecordingReader recording_reader(const GameAdapter& game);
 
 // A story as the page lists it: its moments and players, and the match as the shooter's graph
-// (shooter/match_timeline.hpp), the moment picked on `page` lit in it. `s` outlives the answer.
-void page_story(const ge::shooter::MatchStory& s, const ge::replay::RecordingsPage* page,
-                ge::replay::RecordingStory& out);
+// (shooter/match_timeline.hpp) with its sides. `s` outlives the answer.
+void page_story(const ge::shooter::MatchStory& s, ge::replay::RecordingStory& out);
 
 class DemoLibrary {
  public:
@@ -119,9 +121,18 @@ class DemoLibrary {
   void drop_packed();
   void show_packed();
   bool packed(const std::string& path) const;
+  // A packed one written out for a copy to share: asked on a thread of the page's, its bytes read
+  // by the next `frame`, for the packs may be another game's by then.
+  bool write_packed(const std::string& path, const std::string& target, std::string& why);
+  struct Wanted {
+    std::string path;
+    std::promise<std::vector<uint8_t>> bytes;  // none: it is no longer there
+  };
+  std::mutex wanted_use_;
+  std::vector<std::shared_ptr<Wanted>> wanted_;
 
   menu::GameMenu* menu_ = nullptr;
-  std::string index_;
+  std::string index_, shown_;                // the index's folder; the game and install listed
   std::shared_ptr<const GameAdapter> game_;  // a copy: the window switches its own
   const ge::vfs::SearchPath* files_ = nullptr;
   bool playing_ = false;

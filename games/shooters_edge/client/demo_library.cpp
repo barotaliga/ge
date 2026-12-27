@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <utility>
 
@@ -30,7 +31,8 @@ namespace {
 
 // Another number when what is read off a recording changes: every one is then read again.
 constexpr const char* kReader = "board 1";
-constexpr double kEndS = 10;  // watched to this near its end: to its end
+constexpr std::chrono::seconds kReadWait{10};  // for the window's next frame
+constexpr double kEndS = 10;                   // watched to this near its end: to its end
 
 }  // namespace
 
@@ -74,7 +76,7 @@ gr::RecordingReader recording_reader(const GameAdapter& game) {
 
 // The recordings in the packs, theirs to read: `facts[i]` of `bytes[i]`.
 struct DemoLibrary::Packed {
-  std::vector<gr::RecordingFacts> facts;
+  std::vector<gr::RecordingFacts> facts, unread;  // `unread`: what is told until they are read
   std::vector<std::string> names;  // each one's path, never written while they are read
   std::vector<std::vector<uint8_t>> bytes;
   ge::core::SideJob job;
@@ -114,15 +116,17 @@ gr::RecordingsSetup DemoLibrary::visit() {
   s.cvars = con_ != nullptr ? &con_->cvars() : nullptr;
   if (packed_ != nullptr) {
     if (!packed_->begun) read_packed();
-    if (!packed_->thread.joinable()) s.packed = packed_->facts;
+    s.packed = packed_->thread.joinable() ? packed_->unread : packed_->facts;
   }
   s.story = [this](const gr::RecordingFacts& f) { return story(f); };
+  s.write_packed = [this](const std::string& path, const std::string& target, std::string& why) {
+    return write_packed(path, target, why);
+  };
   return s;
 }
 
 const gr::RecordingStory* DemoLibrary::story(const gr::RecordingFacts& facts) {
-  page_story(stories_.of(facts.path, packed(facts.path)),
-             menu_ != nullptr ? &menu_->demos() : nullptr, told_);
+  page_story(stories_.of(facts.path, packed(facts.path)), told_);
   return &told_;
 }
 
@@ -130,8 +134,7 @@ bool DemoLibrary::packed(const std::string& path) const {
   return packed_ != nullptr && std::ranges::find(packed_->names, path) != packed_->names.end();
 }
 
-void page_story(const ge::shooter::MatchStory& s, const gr::RecordingsPage* page,
-                gr::RecordingStory& out) {
+void page_story(const ge::shooter::MatchStory& s, gr::RecordingStory& out) {
   using From = ge::shooter::MatchStory::State;
   using To = gr::RecordingStory::State;
   const auto ms = [](double at_s) { return static_cast<int64_t>(at_s * 1000); };
@@ -140,24 +143,47 @@ void page_story(const ge::shooter::MatchStory& s, const gr::RecordingsPage* page
               : s.state == From::failed ? To::failed
                                         : To::reading;
   for (const ge::shooter::StoryMoment& m : s.moments)
-    out.moments.push_back({ms(m.at_s), ms(m.from_s), m.who, m.what, static_cast<float>(m.worth)});
+    out.moments.push_back(
+        {ms(m.at_s), ms(m.from_s), m.who, m.what, static_cast<float>(m.worth), m.slot});
   for (const ge::shooter::StoryPlayer& p : s.players)
     out.players.push_back({p.slot, p.name, p.team, p.score});
   out.one_view = s.players.empty();
   if (!ge::shooter::has_timeline(s)) return;
-  out.graph = [&s, page, ms](ge::ui::DrawList& list, const ge::ui::Rect& box) {
-    double lit = -1;
-    if (page != nullptr && page->side() == gr::RecordingsSide::moments &&
-        page->side_selected() < page->side_rows().size()) {
-      const gr::RecordingsPage::SideRow& on = page->side_rows()[page->side_selected()];
-      for (const ge::shooter::StoryMoment& m : s.moments)
-        if (gr::clock_text(ms(m.at_s)) == on.lead && m.what == on.words) lit = m.at_s;
-    }
+  out.graph = [&s](ge::ui::DrawList& list, const ge::ui::Rect& box, int64_t picked_ms) {
+    const double lit = picked_ms < 0 ? -1 : static_cast<double>(picked_ms) / 1000;
     ge::shooter::draw_timeline(list, box, s, lit, std::max(1.0f, std::floor(box.h / 60)));
   };
   out.graph_time = [&s, ms](const ge::ui::Rect& box, ge::ui::Vec2 at) {
     return box.w > 0 ? ms((at.x - box.x) / box.w * s.length_s) : int64_t{-1};
   };
+  for (size_t i = 0; i < s.sides.size(); i++) {
+    const ge::shooter::StorySide& side = s.sides[i];
+    out.sides.push_back({side.name, side.scores.empty() ? gr::kNoFigure : side.scores.back().score,
+                         ge::shooter::side_color(s, i)});
+  }
+}
+
+bool DemoLibrary::write_packed(const std::string& path, const std::string& target,
+                               std::string& why) {
+  const auto want = std::make_shared<Wanted>();
+  want->path = path;
+  std::future<std::vector<uint8_t>> coming = want->bytes.get_future();
+  {
+    const std::lock_guard use(wanted_use_);
+    wanted_.push_back(want);
+  }
+  std::vector<uint8_t> bytes;
+  if (coming.wait_for(kReadWait) == std::future_status::ready) bytes = coming.get();
+  if (bytes.empty()) {
+    why = "The copy could not be made: the demo is no longer in the game's files.";
+    return false;
+  }
+  std::ofstream out(target, std::ios::binary);
+  out.write(reinterpret_cast<const char*>(bytes.data()),
+            static_cast<std::streamsize>(bytes.size()));
+  out.close();
+  if (!out) why = "The copy could not be made: there is no room for it on this disk.";
+  return static_cast<bool>(out);
 }
 
 void DemoLibrary::read_names() {
@@ -242,6 +268,12 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
     f.bytes = e.bytes;
     packed_->facts.push_back(std::move(f));
   }
+  packed_->unread = packed_->facts;
+  // The page of another game's recordings is not gone back to.
+  if (std::string now = id + "|" + own; now != shown_) {
+    shown_ = std::move(now);
+    if (menu_ != nullptr) menu_->set_demos([this] { return visit(); });
+  }
 }
 
 void DemoLibrary::read_packed() {
@@ -276,12 +308,27 @@ void DemoLibrary::frame(bool playing) {
     if (playing) stories_.stop();  // what is known stays known
   }
   read_names();
+  std::vector<std::shared_ptr<Wanted>> wanted;
+  {
+    const std::lock_guard use(wanted_use_);
+    wanted.swap(wanted_);
+  }
+  for (const std::shared_ptr<Wanted>& w : wanted) {
+    std::vector<uint8_t> bytes;
+    std::string why;
+    const ge::vfs::FileRef* f = files_ != nullptr ? ge::vfs::find(*files_, w->path) : nullptr;
+    if (f != nullptr && !ge::vfs::read(*files_, *f, &bytes, &why)) bytes.clear();
+    w->bytes.set_value(std::move(bytes));
+  }
   if (packed_ != nullptr && packed_->thread.joinable() &&
       packed_->done.load(std::memory_order_acquire))
     show_packed();
 }
 
-void DemoLibrary::show_packed() { packed_->thread.join(); }
+void DemoLibrary::show_packed() {
+  packed_->thread.join();
+  if (menu_ != nullptr) menu_->demos().set_packed(packed_->facts);
+}
 
 void DemoLibrary::finish_packed() {
   if (packed_ == nullptr) return;

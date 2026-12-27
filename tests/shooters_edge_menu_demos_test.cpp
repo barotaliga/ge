@@ -212,7 +212,7 @@ TEST(demos_are_watched_from_a_moment_or_through_a_players_eyes) {
   story.length_s = 200;
   story.sides = {{"red", {{0, 0}, {60, 1}, {150, 21}}}, {"blue", {{0, 0}, {80, 9}}}};
   gr::RecordingStory told;
-  cl::page_story(story, &w.page(), told);
+  cl::page_story(story, told);
   CHECK(told.state == gr::RecordingStory::State::ready && !told.one_view);
   CHECK(told.graph_time({100, 50, 400, 80}, {300, 60}) == 100000);
   w.told = &told;

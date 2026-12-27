@@ -448,6 +448,14 @@ struct MainLate {
   DeathView death_cam;     // v_deathcam (death_view.hpp), whichever way the view is drawn
   DemoFreeLook free_look;  // SHIFT held over a demo (demo_free_look.hpp)
   ge::ui::Vec2 last_pointer;
+  // The system's pointer as last dressed (`m_pointer`): which reading of the game's pointers, which
+  // of them (null: the system's arrow) and how large; dressed again when any changes.
+  struct PointerWorn {
+    int read = 0;
+    const shooters_edge::menu::OfferedPointer* which = nullptr;
+    int size = 0;
+    bool operator==(const PointerWorn&) const = default;
+  } pointer_worn;
   shooters_edge::client::FxFrame fx;
   // The pack's palette for the classic effects' specks, read again when the game folder changes.
   // and the effects the game's files define (particles/*.fx, world_fx.hpp), read with it.

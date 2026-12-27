@@ -128,6 +128,15 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // Another game's own look worn over this game's pages (classic remix's `cr_menu`), or taken off
   // (an empty one).
   void wear(WornLook look) { worn_ = std::move(look); }
+  // The mouse pointers the menu's game offers, read with its pictures (pointers.hpp).
+  void set_pointers(std::vector<OfferedPointer> pointers) {
+    pointers_ = std::move(pointers);
+    pointers_read_++;
+  }
+  const std::vector<OfferedPointer>& pointers() const { return pointers_; }
+  int pointers_read() const { return pointers_read_; }  // moves each time they are read
+  // The one `m_pointer` asks for; null: the system's arrow.
+  const OfferedPointer* pointer() const { return pointer_at(pointers_, pointer_); }
   // The menus' size the loaded game sets (ClassicArt::scale, kept across set_art).
   float& menu_scale() { return art_.scale; }
   const ClassicArt& art() const { return art_; }
@@ -311,7 +320,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const ge::vfs::SearchPath* own_files_ = nullptr;  // set_table's
   PictureUpgrade upgrade_;
   std::shared_ptr<const void> own_art_;  // the game's own look's pictures; null: it has none
-  WornLook worn_;                        // another game's look worn in its place
+  std::vector<OfferedPointer> pointers_;
+  int pointers_read_ = 0;
+  int pointer_ = 1;  // m_pointer
+  WornLook worn_;    // another game's look worn in its place
   // The look the pages are drawn in while `own()`, and its pictures (null: none).
   // HELP as the classic set's pictures, turned by the arrows: whatever look the pages wear.
   bool help_pictures() const;
@@ -397,6 +409,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::function<ge::replay::RecordingsSetup()> demos_with_;
   ListKeys list_keys_;
   bool demos_stand_ = false;  // it was left for a demo it started
+  LentCorners demo_corners_;  // the look's own buttons on the page, as last drawn
   std::string demo_ask_;      // the demo picked, the window not told yet
   ge::replay::RecordingStart demo_start_;
   bool demo_folder_ask_ = false;

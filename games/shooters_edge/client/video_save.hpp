@@ -129,9 +129,10 @@ class VideoSaver {
   std::vector<std::string> frame(double now);
   // How the video of `demo` stands, else the one being made; "" when there is nothing to tell.
   std::string words(std::string_view demo) const;
-  // The video saved last of `demo`, and of any; "" none.
+  // The video saved last of `demo`; "" none.
   std::string saved(std::string_view demo) const;
-  std::string last_saved() const;
+  // The video of the whole of `demo`, else a moment of it that is saved; null: neither.
+  const SavedVideo* of(std::string_view demo) const;
   const std::deque<SavedVideo>& all() const { return videos_; }
 
  private:

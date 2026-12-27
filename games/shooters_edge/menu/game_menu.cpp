@@ -13,6 +13,7 @@
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/menu/recorded_board.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -386,8 +387,15 @@ void GameMenu::show_demos() {
   cue(ui::MenuCue::enter);
   in_demos_ = true;
   // Back from a demo it started, the page stands as it was.
-  if (!std::exchange(demos_stand_, false))
-    demos_.open(demos_with_ ? demos_with_() : ge::replay::RecordingsSetup{});
+  if (std::exchange(demos_stand_, false)) return;
+  ge::replay::RecordingsSetup with = demos_with_ ? demos_with_() : ge::replay::RecordingsSetup{};
+  if (!with.board)
+    with.board = [this](ui::DrawList& list, const ui::Rect& box,
+                        const ge::replay::RecordingFacts& f) {
+      const ClassicArt* art = list_art();
+      return art != nullptr && draw_recorded_board(list, box, *art, f);
+    };
+  demos_.open(std::move(with));
 }
 
 void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
@@ -413,6 +421,14 @@ void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
                                     .pointer_moved = in.pointer_moved,
                                     .click = in.click};
   if (press.typed.empty() && in.letter != 0) press.typed = std::string(1, in.letter);
+  const auto on = [&](const ui::Rect& r) {
+    return press.click && r.w > 0 && press.pointer.x >= r.x && press.pointer.x < r.right() &&
+           press.pointer.y >= r.y && press.pointer.y < r.bottom();
+  };
+  if (const bool back = on(demo_corners_.back); back || on(demo_corners_.play)) {
+    press.click = false;
+    (back ? press.back : press.accept) = true;
+  }
   const auto shown = [this] { return std::pair(demos_.view(), demos_.side()); };
   const auto before = shown();
   RecordingsResult did = demos_.input(press);

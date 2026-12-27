@@ -626,6 +626,11 @@ TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
   };
   draw(390, 844);
   draw(1280, 720);
+  sm::LentCorners corners{.plays = true, .back = {}, .play = {}};
+  list.begin(1280, 720);
+  page.draw(list, sm::q3_look().letters(art.get(), list, {1280, 720, 0.0, false, false, &corners}));
+  CHECK(corners.back.x == 0 && corners.play.right() == 1280 && corners.play.bottom() == 720);
+  for (const std::string& p : page.problems()) CHECK_MSG(false, p);
   draw(640, 480);
   const auto click = [&](float x, float y) {
     ge::replay::RecordingsInput in;

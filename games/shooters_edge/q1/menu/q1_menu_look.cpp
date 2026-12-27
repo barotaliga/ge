@@ -314,8 +314,11 @@ const ClassicPages& q1_classic_pages() {
 }
 
 const OwnLook& q1_look() {
-  static const OwnLook look{
-      .load = nullptr, .draw = nullptr, .figure = nullptr, .classic = &q1_classic_pages()};
+  static const OwnLook look{.load = nullptr,
+                            .draw = nullptr,
+                            .figure = nullptr,
+                            .classic = &q1_classic_pages(),
+                            .pointers = q1_pointers()};
   return look;
 }
 

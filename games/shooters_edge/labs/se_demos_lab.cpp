@@ -187,10 +187,10 @@ struct Window {
       s.cvars = &con.cvars();
       s.packed = invented();
       s.story = [this, &of](const gr::RecordingFacts&) {
-        cl::page_story(of, &menu.demos(), told);
+        cl::page_story(of, told);
         return &told;
       };
-      s.films.make = [](const gr::RecordingFacts&, int64_t, int64_t, const std::string&) {};
+      s.films.make = [](const gr::RecordingFacts&, int64_t, int64_t, const std::string&, int) {};
       return s;
     });
   }

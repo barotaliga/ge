@@ -171,9 +171,9 @@ void wire_demos(MainRun& r) {
     return true;
   };
   hands.films.make = [&r, &videos](const ge::replay::RecordingFacts& f, int64_t from_ms,
-                                   int64_t to_ms, const std::string& name) {
+                                   int64_t to_ms, const std::string& name, int player) {
     r.save_settings();  // the video is made with the player's settings as they are now
-    cl::VideoAsk ask{.demo = f.path, .name = name};
+    cl::VideoAsk ask{.demo = f.path, .name = name, .track = player};
     if (to_ms >= 0) {
       ask.from_s = static_cast<double>(from_ms) / 1000;
       ask.to_s = static_cast<double>(to_ms) / 1000;
@@ -182,9 +182,23 @@ void wire_demos(MainRun& r) {
     }
     r.early.console.print(videos.save(std::move(ask), place_now(r)));
   };
-  hands.films.stop = [&r, &videos] { r.early.console.print(videos.stop_all()); };
+  hands.films.stop = [&r, &videos](const ge::replay::RecordingFacts& f) {
+    r.early.console.print(videos.stop(f.path));
+  };
   hands.films.line = [&videos] { return videos.words(""); };
-  hands.films.file = [&videos] { return videos.last_saved(); };
+  hands.films.standing = [&videos](const ge::replay::RecordingFacts& f) {
+    using To = ge::replay::RecordingFilm::State;
+    ge::replay::RecordingFilm film;
+    const cl::SavedVideo* v = videos.of(f.path);
+    if (v == nullptr) return film;
+    film.state = v->state == cl::VideoState::waiting  ? To::waiting
+                 : v->state == cl::VideoState::making ? To::making
+                 : v->state == cl::VideoState::saved  ? To::made
+                                                      : To::none;
+    film.words = v->ask.to_s > 0 ? "The video is saved: " + v->file : videos.words(f.path);
+    film.file = v->file;
+    return film;
+  };
   hands.reveal = [&r](const std::string& path) {
     std::string why;
     if (!ge::platform::reveal(path, false, &why)) r.early.console.print(why);

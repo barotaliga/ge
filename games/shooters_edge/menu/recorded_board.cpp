@@ -49,7 +49,18 @@ bool draw_recorded_board(ge::ui::DrawList& list, const ge::ui::Rect& box, const 
   if (played == 0 || played > (f.teamplay ? kTeamLines : kLines)) return false;
   BoardView view;
   const auto draw = f.teamplay ? draw_team_scoreboard : draw_scoreboard;
-  draw(list, art, static_cast<int>(box.w), static_cast<int>(box.h), recorded_board(f), view);
+  // A game's board is laid over a whole screen: here that screen is the box.
+  ge::ui::DrawList screen;
+  const int width = static_cast<int>(box.w), height = static_cast<int>(box.h);
+  screen.begin(width, height);
+  draw(screen, art, width, height, recorded_board(f), view);
+  for (const ge::ui::Cmd& c : screen.cmds()) {
+    if (c.kind != ge::ui::CmdKind::box) continue;  // its pictures and letters
+    ge::ui::Box moved = c.box;
+    moved.rect.x += box.x;
+    moved.rect.y += box.y;
+    list.box(moved);
+  }
   return true;
 }
 
