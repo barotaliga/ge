@@ -134,6 +134,39 @@ size_t model_of(const Map& map, uint32_t surface) {
   return 0;
 }
 
+// The faces whose texture has holes, told to the scene with where each corner lies in the picture.
+static void cut_faces(const Map& map, const std::vector<TextureHoles>& holes,
+                      const std::vector<uint32_t>& surface, bake::Scene& scene) {
+  std::vector<uint32_t> of(map.textures.size(), bake::kNoHoles);
+  for (size_t t = 0; t < std::min(of.size(), holes.size()); t++) {
+    if (holes[t].picture.stops.empty()) continue;
+    of[t] = static_cast<uint32_t>(scene.holes.size());
+    scene.holes.push_back(holes[t].picture);
+  }
+  const auto worn = [&](uint32_t s) {
+    const Surface& f = map.surfaces[s];
+    const bool plain = f.kind != SurfaceKind::sky && f.kind != SurfaceKind::liquid;
+    return plain && f.texture < of.size() ? of[f.texture] : bake::kNoHoles;
+  };
+  if (std::none_of(surface.begin(), surface.end(),
+                   [&](uint32_t s) { return worn(s) != bake::kNoHoles; })) {
+    scene.holes.clear();
+    return;
+  }
+  scene.uvs.assign(map.vertices.size() * 2, 0.0f);
+  scene.tri_holes.reserve(surface.size());
+  for (size_t t = 0; t < surface.size(); t++) {
+    const uint32_t cut = worn(surface[t]);
+    scene.tri_holes.push_back(cut);
+    if (cut == bake::kNoHoles) continue;
+    const float* per_st = holes[map.surfaces[surface[t]].texture].per_st;
+    for (size_t c = 0; c < 3; c++) {
+      const size_t v = scene.indices[t * 3 + c];
+      for (size_t k = 0; k < 2; k++) scene.uvs[v * 2 + k] = map.vertices[v].st[k] * per_st[k];
+    }
+  }
+}
+
 MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOptions& options) {
   MapScene out;
   bake::Scene& scene = out.scene;
@@ -195,6 +228,7 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
     scene.tri_open.reserve(out.surface.size());
     for (const uint32_t s : out.surface) scene.tri_open.push_back(open[s]);
   }
+  cut_faces(map, input.holes, out.surface, scene);
   out.flat.assign(map.surfaces.size(), 0);
   scene.tri_material.assign(scene.triangles(), 0);
   scene.tri_chart.assign(scene.triangles(), bake::kNoChart);
