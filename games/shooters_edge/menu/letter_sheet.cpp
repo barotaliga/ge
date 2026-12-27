@@ -1,0 +1,145 @@
+// The sheet every whole-window list page writes on (letter_sheet.hpp).
+//
+// ge:summary Words cut to letter cells, the foot over its keys, the columns panel of a list page
+// ge:keywords menu full-screen letters sheet cells foot keys pack cut columns-panel
+// ge:skill ui
+// ge:test tests/shooters_edge_menu_demos_test.cpp
+#include "shooters_edge/menu/letter_sheet.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace shooters_edge::menu {
+
+namespace ui = ge::ui;
+
+std::string cut_text(std::string s, size_t n) {
+  if (s.size() <= n) return s;
+  s.resize(n);
+  if (n > 4) s[n - 1] = s[n - 2] = '.';
+  return s;
+}
+
+std::string cut_front(std::string s, size_t n) {
+  if (s.size() <= n) return s;
+  s.erase(0, s.size() - n);
+  if (n > 4) s[0] = s[1] = '.';
+  return s;
+}
+
+std::string pad_left(const std::string& s, size_t n) {
+  return s.size() >= n ? s : std::string(n - s.size(), ' ') + s;
+}
+
+std::vector<std::string> pack_keys(std::span<const std::string_view> keys, size_t n) {
+  std::vector<std::string> out(1);
+  for (const std::string_view key : keys) {
+    if (!out.back().empty() && out.back().size() + 3 + key.size() > n) out.emplace_back();
+    if (!out.back().empty()) out.back() += "   ";
+    out.back() += key;
+  }
+  return out;
+}
+
+LetterSheet::LetterSheet(ui::DrawList& on, const LetterKit& kit, int w, int h)
+    : list(on),
+      k(kit),
+      width(w),
+      height(h),
+      left(std::floor(2.5f * kit.w)),
+      right(static_cast<float>(w) - left) {}
+
+size_t LetterSheet::chars(float px) const {
+  return static_cast<size_t>(std::max(0.0f, px / k.w + 0.01f));
+}
+
+void LetterSheet::to_right(const std::string& s, float x, float y, LetterInk ink) const {
+  put(s, x - wide(s.size()), y, ink);
+}
+
+void LetterSheet::middle(const std::string& s, float y, LetterInk ink) const {
+  put(s, std::floor((left + right - wide(s.size())) / 2), y, ink);
+}
+
+ui::Rect LetterSheet::row(float x, float y, float across, bool on) const {
+  const ui::Rect r{x - 1.5f * k.w, y - (k.pitch - k.h) / 2, across + 2 * k.w, k.pitch};
+  if (on) k.mark(r, x);
+  return r;
+}
+
+float LetterSheet::title(std::string_view words) const {
+  const float y = std::floor(k.pitch * 0.75f);
+  k.title(words, left, y);
+  return y + k.title_h + k.pitch * 0.75f;
+}
+
+float LetterSheet::foot(const std::string& says, bool news,
+                        std::span<const std::string_view> keys) const {
+  const float w = static_cast<float>(width);
+  const bool sided = k.foot_side > 0 && inner() - 2 * k.foot_side >= wide(40);
+  const float across = sided ? w - 2 * std::max(k.foot_side + k.w, left) : inner();
+  const float x = std::floor((w - across) / 2);
+  const size_t n = chars(across);
+  const std::vector<std::string> lines = pack_keys(keys, n);
+  const float top = std::floor(static_cast<float>(height) - (sided ? 0 : k.foot_h) -
+                               k.pitch * (static_cast<float>(lines.size()) + 1.75f));
+  const auto line = [&](const std::string& words, float at, LetterInk ink) {
+    const std::string word = cut_text(k.plain(words), n);
+    put(word, k.centred ? std::floor((w - wide(word.size())) / 2) : x, top + k.pitch * at, ink);
+  };
+  line(says, 0, news ? LetterInk::lit : LetterInk::value);
+  for (size_t i = 0; i < lines.size(); i++)
+    line(lines[i], 1.25f + static_cast<float>(i), LetterInk::label);
+  return top;
+}
+
+ListRoom LetterSheet::room(float top, float bottom, bool needed) const {
+  ListRoom r;
+  const size_t across = chars(inner());
+  r.beside = beside();
+  r.top = top;
+  r.rows = top + k.pitch * 1.25f;
+  const size_t panel_n = std::clamp<size_t>(across * 38 / 100, 30, 46);
+  float under = 0;
+  if (r.beside) {
+    const float side = wide(panel_n);
+    r.w = wide(across - panel_n - 2);
+    r.panel = {right - side, top - k.pitch * 0.5f, side + k.w, bottom - top + k.pitch * 0.5f};
+  } else {
+    r.w = inner();
+    under = std::floor((bottom - top) * 0.42f);
+    if (!needed && r.rows + 5.25f * k.pitch > bottom - under) under = 0;
+    r.panel = {left - k.w, bottom - under, inner() + 2 * k.w, under};
+  }
+  r.chars = chars(r.w);
+  const float end = bottom - under - k.pitch * 1.25f;
+  r.fits = std::max(1, static_cast<int>((end - r.rows) / k.pitch));
+  r.range = end + k.pitch * 0.25f;
+  return r;
+}
+
+void LetterSheet::columns_panel(const ui::Rect& box, ListColumns& columns,
+                                std::span<const PlacedColumn> placed,
+                                std::vector<ui::Rect>& cells) const {
+  list.rect(box, ui::hex(0x000000, 0.45f));
+  const float x = box.x + 2.5f * k.w;
+  float y = box.y + k.pitch * 0.5f;
+  put(k.plain("columns"), x, y, LetterInk::label);
+  y += k.pitch * 1.75f;
+  for (const ListColumnRow& c : columns.rows()) {
+    const bool on = static_cast<int>(cells.size()) == columns.selected();
+    const ui::Rect r{box.x + k.w, y - (k.pitch - k.h) / 2, box.w - 2 * k.w, k.pitch};
+    if (on) k.mark(r, x);
+    cells.push_back(r);
+    put(k.plain(columns.name(c.column)), x, y,
+        on        ? LetterInk::lit
+        : c.shown ? LetterInk::value
+                  : LetterInk::faded);
+    const bool fits = std::ranges::find(placed, c.column, &PlacedColumn::column) != placed.end();
+    if (!c.shown || !fits)
+      to_right(k.plain(c.shown ? "no room" : "hidden"), r.right() - k.w, y, LetterInk::faded);
+    y += k.pitch;
+  }
+}
+
+}  // namespace shooters_edge::menu

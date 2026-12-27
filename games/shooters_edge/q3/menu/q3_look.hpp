@@ -28,14 +28,10 @@
 //   to their right four of the maps' pictures (`levelshots/`), two by two, each over its name:
 //   the four that hold the picked map, that one under the packs' selection picture, its name
 //   yellow.
-// - THE SERVER BROWSER (`draw_q3_servers`): ARENA SERVERS in the banner capitals; under it what
-//   is asked and shown, a row each, the label ending left of the middle and the value right of
-//   it (the source, the game type, the sort, full and empty servers as lamps; the ping's bound
-//   to their right), every row pressed to change it; the servers in the small letters, ten
-//   rows of name, map, players, game (`q3_server_game`) and ping, the selected one yellow on its
-//   bar, the packs' arrows beside them; the selected server's map picture (or the unknown map's)
-//   in the top left corner; how the refresh stands and the selected server's address and players;
-//   and the packs' round buttons along the bottom: back, refresh and fight.
+// - THE SERVER BROWSER (`draw_q3_servers`): the page over the whole window
+//   (menu/servers_letters.hpp) in the game's letters (`Q3Sheet`): ARENA SERVERS in the banner
+//   capitals, the selected server's map picture (or the unknown map's) over its players, and the
+//   packs' round buttons along the bottom: back, specify, refresh, create and fight.
 //
 // Nothing here ships: the pictures are the player's.
 //

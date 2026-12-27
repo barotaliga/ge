@@ -260,7 +260,7 @@ TEST(demos_columns_are_moved_hidden_and_remembered) {
   w.key(&MenuInput::back);  // the columns alone go
   CHECK(!w.page().in_columns() && w.menu.in_demos());
   w.con.execute("menu_demo_columns \"map nonsense who\"");
-  const auto& rows = w.page().columns();
+  const auto& rows = w.page().columns().rows();
   CHECK(rows.size() == 5 && rows[0].column == sm::DemosColumn::map && rows[0].shown);
   CHECK(rows[1].column == sm::DemosColumn::who && !rows[2].shown && !rows[4].shown);
   w.con.execute("menu_demo_columns who");

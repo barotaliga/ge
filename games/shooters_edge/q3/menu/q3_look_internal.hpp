@@ -330,7 +330,6 @@ inline std::shared_ptr<const void> load_enhanced(const FindFile& find,
 }
 
 std::string plain(std::string_view said);
-std::string column(std::string text, size_t n, bool ends = false);
 
 }  // namespace detail::q3_look
 
