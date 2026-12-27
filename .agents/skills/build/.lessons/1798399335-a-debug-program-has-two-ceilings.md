@@ -2,7 +2,7 @@
 title: A debug program has two ceilings, the sanitizer's shadow at 0x7fff7000 and 2 GB of addresses
 date: 2026-12-27
 scope: CMakeLists.txt, cmake/sanitizer_options.cpp
-concepts: [asan, ubsan, shadow-memory, relocation, out-of-range, tm_clone_table, labs, fsanitize-trap, image-base]
+concepts: [asan, ubsan, shadow-memory, relocation, out-of-range, tm-clone-table, labs, fsanitize-trap, image-base]
 ---
 
 "Shadow memory range interleaves" at start, or "relocation ... out of range ... .tm_clone_table" at link, says one
