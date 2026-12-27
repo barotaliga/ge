@@ -56,7 +56,7 @@ bool living_shades_due(const WorldDraw& f) {
 
 void add_living_shades(ge::gpu::Device& d, WorldDraw& f) {
   if (!living_shades_due(f)) return;
-  ba::create_ground_shades(d, f.pipelines, f.ground_shades);
+  ba::create_ground_shades(d, f.pipelines, f.bsp.living->relight, f.ground_shades);
   if (f.materials) ba::create_living_shades(d, f.pipelines, f.living_shades);
 }
 
