@@ -63,7 +63,7 @@ std::string_view title_of(int c) {
       return "Map Name";
     case DemosColumn::score:
       return "Score";
-    case DemosColumn::mode:
+    default:  // the mode
       break;
   }
   return "Type";
