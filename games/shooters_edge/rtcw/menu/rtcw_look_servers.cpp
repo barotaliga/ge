@@ -29,36 +29,28 @@ namespace {
 using namespace detail::rtcw_look;
 namespace gn = ge::net;
 
-constexpr MenuColour kButton{0.3f, 0.5f, 0.2f, 0.3f}, kSorted{0.1f, 0.2f, 0.37f, 1};
-constexpr MenuColour kBand{0.5f, 0.5f, 0.5f, 0.2f}, kChosen{0.7f, 0.7f, 0, 0.25f};
-constexpr MenuColour kYellow{1, 1, 0, 1};
+constexpr MenuColour kSorted{0.1f, 0.2f, 0.37f, 1};
 
 // The words over the window: this page's name and the page beside it.
-constexpr float kStripFoot = 103, kJoinTitleLeft = 107;
+constexpr float kJoinTitleLeft = 107;
 constexpr ui::Rect kCreatePlace{424, 90, 118, 18};
 
-// The window and its parts, on the 640 by 480 field.
-constexpr float kLeft = 20, kTop = 115, kWide = 600;
-constexpr ui::Rect kFrame{kLeft, kTop, kWide, 300};
+// The window's parts, on the 640 by 480 field.
+constexpr float kLeft = kListFrame.x, kTop = kListFrame.y, kWide = kListFrame.w;
 constexpr float kHeadFoot = kTop + 20, kSourceLeft = kLeft + 30, kTypeLeft = kLeft + 300;
 constexpr ui::Rect kSourcePlace{kLeft + 20, kTop + 4, 240, 20},
     kTypePlace{kTypeLeft, kTop + 4, 180, 20};
 constexpr ui::Rect kPicture{kLeft + 497, kTop + 3, 100, 80};
-constexpr float kButtonTop = kTop + 34, kButtonTall = 15, kButtonFoot = 11;
+constexpr float kButtonTop = kTop + 34, kButtonTall = 15;
 constexpr float kLowButtonTop = kTop + 270;
-constexpr ui::Rect kFoot{kLeft, kTop + 299, kWide, 17};
-constexpr float kFootSplit = 264;
-constexpr ui::Rect kBackPlace{kLeft + 10, kTop + 334, 64, 16},
-    kJoinPlace{kLeft + 531, kTop + 334, 64, 16};
 
 // The filters: rows of four between the buttons and the columns.
 constexpr float kFilterTop = kTop + 55, kFilterPitch = 14, kFilterTall = 12, kFilterFoot = 10;
 constexpr float kFilterLeft = kLeft + 6, kFilterWide = 119, kFilterStep = 122;
 constexpr size_t kFiltersAcross = 4;
 
-constexpr float kTitlesTop = kTop + 85, kRowsTop = kTop + 100, kRowTall = 15, kRowFoot = 11;
+constexpr float kTitlesTop = kTop + 85, kRowsTop = kTop + 100;
 constexpr int kRowsFit = 11;
-constexpr float kCellPad = 5;
 
 struct Column {
   std::string_view title, sort;  // the head, and the sort's word when the list is sorted by it
@@ -113,15 +105,9 @@ struct Laid {
     buttons.push_back({.box = box, .press = what, .filter = filter});
   }
 
-  void centred(std::string text, const ui::Rect& box, float foot, const MenuColour& c = kPlain) {
-    text = pen.cut(std::move(text), kRowScale, box.w);
-    const float x = box.x + (box.w - pen.width(text, kRowScale)) / 2;
-    pen.words(std::move(text), x, foot, kRowScale, c);
-  }
-
   void button(std::string_view words, const ui::Rect& box, ServersPress what) {
     pen.fill(box, kButton);
-    centred(hud::rtcw_say(words), box, box.y + kButtonFoot);
+    pen.centred(hud::rtcw_say(words), box, box.y + kButtonFoot);
     press(box, what);
   }
 
@@ -132,7 +118,7 @@ struct Laid {
                        kFilterTop + kFilterPitch * static_cast<float>(row), kFilterWide,
                        kFilterTall};
     pen.fill(box, kRowBack);
-    centred(hud::rtcw_say(name) + " " + hud::rtcw_say(value), box, box.y + kFilterFoot);
+    pen.centred(hud::rtcw_say(name) + " " + hud::rtcw_say(value), box, box.y + kFilterFoot);
     press(box, what, index);
   }
 };
@@ -178,7 +164,7 @@ void columns(Laid& to, const ServersPage& page) {
   for (const Column& c : kColumns) {
     const ui::Rect title{c.x, kTitlesTop, c.wide, kRowTall};
     to.pen.fill(title, sort.starts_with(c.sort) ? kSorted : kButton);
-    to.centred(hud::rtcw_say(c.title), title, title.y + kButtonFoot - 1);
+    to.pen.centred(hud::rtcw_say(c.title), title, title.y + kButtonFoot - 1);
     to.pen.frame({c.x, kRowsTop, c.wide, kRowTall * kRowsFit}, kEdge);
   }
   for (int r = 0; r < kRowsFit; r += 2)
@@ -210,24 +196,18 @@ void servers(Laid& to, ServersPage& page, std::vector<ui::Rect>& rows) {
 void foot(Laid& to, const ServersPage& page) {
   to.button("Specify", {kLeft + 10, kLowButtonTop, 100, kButtonTall}, ServersPress::specify);
 
-  to.pen.fill(kFoot, {0, 0, 0, 0.15f});
-  to.pen.frame({kFoot.x, kFoot.y, kFootSplit, kFoot.h}, kEdge);
-  to.pen.frame({kFoot.x + kFootSplit, kFoot.y, kFoot.w - kFootSplit, kFoot.h}, kEdge);
   const int answered = gn::server_list_answered(page.list());
   std::string state = answered == 0 && !page.refreshing()
                           ? "No servers found"
                           : std::to_string(answered) + (answered == 1 ? " server" : " servers");
   if (page.hidden() > 0) state += ", " + std::to_string(page.hidden()) + " hidden";
   if (page.refreshing()) state += ", still looking";
-  to.pen.words(to.pen.cut(state, kRowScale, kFootSplit - 2 * kCellPad), kFoot.x + kCellPad,
-               kFoot.y + 13, kRowScale, kPlain);
   std::string said = printed(page.note());
   if (const gn::ServerEntry* e = chosen(page); said.empty() && e != nullptr) {
     said = gn::to_string(e->address);
     for (const gn::ServerPlayer& p : e->info.roster) said += "  " + printed(p.name);
   }
-  to.pen.words(to.pen.cut(said, kRowScale, kFoot.w - kFootSplit - 2 * kCellPad),
-               kFoot.x + kFootSplit + kCellPad, kFoot.y + 13, kRowScale, kPlain);
+  list_foot(to.pen, state, said);
 
   to.pen.words(hud::rtcw_say("BACK"), kBackPlace.x + 6, kBackPlace.y + 12, kWordScale, kPale,
                kShadowed);
@@ -243,15 +223,7 @@ RtcwServersLook rtcw_look_servers(ServersPage& page, const MenuFonts& fonts,
                                   const OwnLookFrame& frame) {
   RtcwServersLook out;
   Page pen(fonts, out.pieces);
-  if (!frame.in_level) {
-    pen.fill({0, 0, kFieldWide, ge::gen3::kFieldHigh}, {0, 0, 0, 1});
-    pen.picture("menu_select", {0, 0, kFieldWide, ge::gen3::kFieldHigh});
-    bands(pen);
-  }
-  banner(pen);
-  if (!frame.in_level) pen.picture("BLACKGRAD", {0, 420, kFieldWide, -128});
-  pen.fill(kFrame, frame.in_level ? kShadeInLevel : kShade);
-  pen.frame(kFrame, kEdge);
+  list_window(pen, frame);
   Laid to{pen, out.buttons};
   head(to, page);
   columns(to, page);

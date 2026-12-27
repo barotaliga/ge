@@ -15,13 +15,18 @@
 //   lower left corner, the focused row's hint beside it. In a level it stands on the game.
 // - **The server list** (JOIN A GAME) is a wider window: the filters every game has and this game's
 //   four in rows of boxes, each pressed to change it, over the servers in their columns.
+// - **The recordings** (DEMOS) stand in the same window: the search and the place they are from
+// over
+//   four columns, the picked one's scores under them, a side's in each half; the folders they are
+//   from, and the scores alone over the whole window.
 //
 // The two models that turn behind the original's root (a soldier and a burning emblem) are not
 // drawn: their pictures behind them are.
 //
 // ge:summary Return to Castle Wolfenstein's menu look: the engine's pages in the packs' pictures
 // ge:keywords rtcw menu own-look rtcw_look rtcw_look_page root strip window rows main-menu
-// ge:keywords rtcw_look_servers server-browser ingame-menu blackgrad gold-line flame-logo
+// ge:keywords rtcw_look_servers rtcw_look_demos demo-browser server-browser ingame-menu blackgrad
+// ge:keywords gold-line flame-logo
 // ge:keywords fontimage pointer enhanced-letters load_enhanced
 // ge:skill ui gen3
 // ge:test tests/rtcw_look_test.cpp
@@ -36,6 +41,7 @@
 #include "gen3/menu_font.hpp"
 #include "gen3/picture_book.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "ui/menu.hpp"
@@ -75,6 +81,15 @@ struct RtcwServersLook {
 };
 RtcwServersLook rtcw_look_servers(ServersPage& page, const ge::gen3::MenuFonts& fonts,
                                   const OwnLookFrame& frame);
+
+// DEMOS laid out: what is drawn in order, the shown rows' and the buttons' boxes on the field.
+struct RtcwDemosLook {
+  std::vector<ge::gen3::MenuPiece> pieces;
+  std::vector<ge::ui::Rect> rows;
+  std::vector<DemosButton> buttons;
+};
+RtcwDemosLook rtcw_look_demos(DemosPage& page, const ge::gen3::MenuFonts& fonts,
+                              const OwnLookFrame& frame);
 
 // The hooks the game's menu table carries (rtcw_menu.hpp).
 const OwnLook& rtcw_look();

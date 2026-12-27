@@ -40,6 +40,19 @@ inline constexpr MenuColour kShadeInLevel{0, 0, 0, 0.5f};  // the game behind it
 
 inline constexpr MenuColour kRowBack{1, 1, 1, 0.07f}, kRowLit{1, 1, 1, 0.18f};
 
+// A list page (the servers, the recordings): its window on the field, the line of words over it,
+// the two boxes said in along its foot, and the words under it at both sides.
+inline constexpr ui::Rect kListFrame{20, 115, 600, 300};
+inline constexpr float kStripFoot = 103;
+inline constexpr ui::Rect kListFoot{kListFrame.x, kListFrame.y + 299, kListFrame.w, 17};
+inline constexpr float kListFootSplit = 264;
+inline constexpr ui::Rect kBackPlace{kListFrame.x + 10, kListFrame.y + 334, 64, 16},
+    kJoinPlace{kListFrame.x + 531, kListFrame.y + 334, 64, 16};
+inline constexpr float kRowTall = 15, kRowFoot = 11, kButtonFoot = 11, kCellPad = 5;
+inline constexpr MenuColour kButton{0.3f, 0.5f, 0.2f, 0.3f};
+inline constexpr MenuColour kBand{0.5f, 0.5f, 0.5f, 0.2f}, kChosen{0.7f, 0.7f, 0, 0.25f};
+inline constexpr MenuColour kYellow{1, 1, 0, 1};
+
 class Page {
  public:
   Page(const MenuFonts& fonts, std::vector<MenuPiece>& out) : fonts_(fonts), out_(out) {}
@@ -85,6 +98,13 @@ class Page {
     out_.push_back(std::move(p));
   }
 
+  // A row's words in the middle of `box`, cut to it.
+  void centred(std::string text, const ui::Rect& box, float foot, const MenuColour& c = kPlain) {
+    text = cut(std::move(text), kRowScale, box.w);
+    const float x = box.x + (box.w - width(text, kRowScale)) / 2;
+    words(std::move(text), x, foot, kRowScale, c);
+  }
+
   // `text` cut to what `room` holds.
   std::string cut(std::string text, float scale, float room) const {
     while (!text.empty() && width(text, scale) > room) text.pop_back();
@@ -110,6 +130,31 @@ inline void banner(Page& p) {
 inline void bands(Page& p) {
   p.picture("band2", {360, 20, 128, 640});
   p.picture("bands", {0, -480, kFieldWide, 1024});
+}
+
+// What a list page stands before, and its empty window.
+inline void list_window(Page& p, const OwnLookFrame& frame) {
+  if (!frame.in_level) {
+    p.fill({0, 0, kFieldWide, ge::gen3::kFieldHigh}, {0, 0, 0, 1});
+    p.picture("menu_select", {0, 0, kFieldWide, ge::gen3::kFieldHigh});
+    bands(p);
+  }
+  banner(p);
+  if (!frame.in_level) p.picture("BLACKGRAD", {0, 420, kFieldWide, -128});
+  p.fill(kListFrame, frame.in_level ? kShadeInLevel : kShade);
+  p.frame(kListFrame, kEdge);
+}
+
+// What is said along a list's foot: how far it has come, and of the row picked.
+inline void list_foot(Page& p, const std::string& state, const std::string& said) {
+  p.fill(kListFoot, {0, 0, 0, 0.15f});
+  const float rest = kListFoot.w - kListFootSplit, right = kListFoot.x + kListFootSplit;
+  p.frame({kListFoot.x, kListFoot.y, kListFootSplit, kListFoot.h}, kEdge);
+  p.frame({right, kListFoot.y, rest, kListFoot.h}, kEdge);
+  p.words(p.cut(state, kRowScale, kListFootSplit - 2 * kCellPad), kListFoot.x + kCellPad,
+          kListFoot.y + 13, kRowScale, kPlain);
+  p.words(p.cut(said, kRowScale, rest - 2 * kCellPad), right + kCellPad, kListFoot.y + 13,
+          kRowScale, kPlain);
 }
 
 }  // namespace shooters_edge::menu::detail::rtcw_look
