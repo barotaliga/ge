@@ -287,7 +287,8 @@ for a game that asks for it (`ListedGame::asks_info`, `kits/gen3/server_list.hpp
 master's or a server's host name into an address when the player opens the page.
 
 Shooter's Edge's reader is `games/shooters_edge/q1/net/qw_browse.hpp`; its page is
-MULTIPLAYER ▸ JOIN A GAME, the engine's (below) in each game's letters (`menu/servers_page.hpp`); the `se-browser` lab runs seven of the game's
+MULTIPLAYER ▸ JOIN A GAME, the engine's (below) over the whole window in each game's letters
+(`menu/servers_page.hpp`, `menu/servers_letters.hpp`); the `se-browser` lab runs seven of the game's
 dedicated servers, a master and a silent address on the simulated network and walks the page.
 
 ## The server browser page
@@ -337,7 +338,7 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
 - **Rows.** The engine's filter and its view by columns give the rows.
   - Sort codes, in the order LEFT and RIGHT step through them: `3` ping, `6` players, `1` name,
     `5` map, `m` mode, `4` game, `2` address, `7` frag limit, `8` time limit, `s` skill. A `-`
-    sorts every code after it from high to low. D turns that order round.
+    sorts every code after it from high to low. O turns that order round.
   - Filter keys: F hides full servers, E hides empty ones, M steps through the modes the servers
     name, P steps the ping bound through 50, 100, 150 and 250.
   - A game's own filters (`GameFilter`): each names a word its servers answer with, and choices

@@ -217,12 +217,12 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   // The player's columns, who played having what the others leave; a tall screen has no room for
   // the date and the mode.
   struct Column {
-    DemosColumn what;
+    int what;
     float x, w;
   };
   std::vector<Column> across;
   float others = 0;
-  for (const DemosColumnRow& c : columns()) {
+  for (const ListColumnRow& c : columns().rows()) {
     const bool wide = c.column == DemosColumn::date || c.column == DemosColumn::mode;
     if (!c.shown || (portrait && wide)) continue;
     const std::string_view widest = c.column == DemosColumn::date    ? "2008-08-28  "
@@ -241,7 +241,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
     col_x += c.w;
     if (count() > 0)
       list.text(small, word * 0.85f, c.x, top - word * 0.35f,
-                upper(std::string(demos_column_name(c.what))), style.text_dim);
+                upper(std::string(columns().name(c.what))), style.text_dim);
   }
   if (count() > 0 && !in_columns())
     buttons.push_back({{margin, top - word * 1.2f, list_w, word * 1.2f}, DemosPress::columns});
@@ -294,15 +294,15 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
       const float tall = std::min(row_h, panel.h / static_cast<float>(kDemosColumns + 1));
       list.text(bold, word, panel.x + 14 * s, panel.y + tall * 0.5f + word * 0.36f, "COLUMNS",
                 style.text_dim);
-      for (const DemosColumnRow& c : columns()) {
+      for (const ListColumnRow& c : columns().rows()) {
         const ui::Rect cell{panel.x + 6 * s, panel.y + tall * static_cast<float>(cells.size() + 1),
                             panel.w - 12 * s, tall - 4 * s};
-        const bool on = static_cast<int>(cells.size()) == column_selected();
+        const bool on = static_cast<int>(cells.size()) == columns().selected();
         cells.push_back(cell);
         if (on) list.rect(cell, style.accent, style.radius * s);
         const ui::Color ink = on ? style.text_focus : c.shown ? style.text : style.text_dim;
         list.text(small, word, cell.x + 8 * s, k.base(cell),
-                  upper(std::string(demos_column_name(c.column))), ink);
+                  upper(std::string(columns().name(c.column))), ink);
         const bool fits_in = std::ranges::find(across, c.column, &Column::what) != across.end();
         if (!c.shown || !fits_in)
           list.text(small, word, cell.right() - 8 * s, k.base(cell), c.shown ? "NO ROOM" : "HIDDEN",
