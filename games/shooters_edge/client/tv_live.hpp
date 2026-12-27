@@ -83,7 +83,7 @@ std::string tv_waiting_line(const TvLive& live, ge::tv::Watch& watch, int64_t no
 // The window's end of a broadcast: `node` names it; the link opens on the first feed.
 struct TvWatch {
   explicit TvWatch(std::string at = {}) : node(std::move(at)) {}
-  std::string node;  // host:port ("": none)
+  std::string node;                                   // host:port ("": none)
   bool asked() const { return on || !node.empty(); }  // joined, or to be on the first feed
   ge::net::Transport socket;
   ge::tv::TvClient client;

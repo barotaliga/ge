@@ -403,9 +403,9 @@ FrameEnd main_frame(MainRun& r) {
     return kNextFrame;
   }
   // A game started: its console let go once its recording is seen, its map is in or a TV is joined.
-  cl::start_step(game_start, con_view, t,
-                 (attract && bench.active && demo_shown) || listen.map || game_menu.open() ||
-                     tv_watch.on);
+  cl::start_step(
+      game_start, con_view, t,
+      (attract && bench.active && demo_shown) || listen.map || game_menu.open() || tv_watch.on);
   mic_frame(r, t);  // the microphone, read into a server joined or the match here
   cl::local_frame(cl::local_server(), console);  // the game's own server in the window, if any
   auto joined = sn::RemoteStep::waiting;
