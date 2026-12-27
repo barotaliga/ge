@@ -16,7 +16,7 @@
 //
 // ge:summary The normal, height, gloss, roughness and glow pictures a player puts beside a texture
 // ge:keywords own-maps companion normal-map bump-map height-map gloss roughness luma glow
-// ge:keywords _norm _bump _gloss _luma _rough suffix surface-maps replacement-texture
+// ge:keywords norm-map gloss-map luma-map rough-map suffix surface-maps replacement-texture
 // ge:skill classic
 // ge:test tests/classic_content_own_maps_test.cpp
 #pragma once

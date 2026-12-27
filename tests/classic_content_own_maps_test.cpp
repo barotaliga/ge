@@ -4,7 +4,7 @@
 // glow picture kept at its own size; none given, none read.
 //
 // ge:summary Tests the player's normal, height, gloss, roughness and glow pictures read into one
-// ge:keywords test own-maps companion _norm _bump _gloss _rough _luma suffix normals
+// ge:keywords test own-maps companion norm-map bump-map gloss-map rough-map luma-map suffix
 // ge:skill classic testing
 #include <string>
 #include <utility>

@@ -30,8 +30,8 @@
 //
 // ge:summary A player's own textures, skins and texture packs found over the game's, in every game
 // ge:keywords own-pictures replacement-texture texture-pack textures-folder pk3 loose-files link
-// ge:keywords high-resolution hires stand-in own_places find_own refresh_own OwnShelf wrapper-folder
-// ge:keywords per-map-texture 24bit external-texture
+// ge:keywords high-resolution hires stand-in own_places find_own refresh_own own-shelf
+// ge:keywords per-map-texture 24bit external-texture wrapper-folder
 // ge:skill classic vfs
 // ge:test tests/classic_content_own_pictures_test.cpp
 #pragma once
