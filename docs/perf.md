@@ -1780,7 +1780,7 @@ among 83 doors, each lighting what lies within 8 m, 24,000 ways to what they lig
 | Doors a pixel is tested against, for each lamp that lights it, mean | 60 or so | 0.25 |
 | Lamps worked out again while every door rests | all | none |
 
-Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). On the M3 Max at 2560 x 1440
-(`r_quality 9`, median of three rounds) what the living light adds to a frame of Return to Castle
-Wolfenstein went from 1.13 to 0.78 ms at one spot of escape2, 0.81 to 0.30 in forest and 0.31 to 0.10 on
-mp_beach, every picture the same to the last pixel.
+Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). On the M3 Max at
+2560 x 1440 (`r_quality 9`, median of three rounds) what the living light adds to a frame of Return to
+Castle Wolfenstein went from 1.13 to 0.78 ms at one spot of escape2, 0.81 to 0.30 in forest and 0.31 to
+0.10 on mp_beach, every picture the same to the last pixel.
