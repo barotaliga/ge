@@ -2,7 +2,7 @@
 title: A page's letter key is never W, A, S, D or R
 date: 2026-12-27
 scope: games/shooters_edge/menu
-concepts: [menu, keys, letter, main_menu]
+concepts: [menu, keys, letter, main-menu]
 ---
 
 `engine/platform/menu_keys.hpp` reads W, A, S and D as the moves and R as "ask again" on every page,
