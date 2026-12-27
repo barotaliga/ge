@@ -70,6 +70,16 @@ CvarSpec whole(std::string_view name, std::string_view fallback, double lo, doub
           .related = related};
 }
 
+template <size_t kSlot>
+Setting saved_search(std::string_view name, std::string_view fallback = "") {
+  return {words(name, fallback,
+                "A search JOIN A GAME keeps under this number, turned on and off by its key.",
+                "\"\": free; TEXT: NAME=words, the words as in the search line with '' for a "
+                "double quote, such as KTX NEAR=ktx ping:<40 players:>0",
+                "sb_filters"),
+          [](Knobs& k) -> Target { return &k.saved.slots[kSlot]; }};
+}
+
 const std::vector<Setting>& settings() {
   static const std::vector<Setting> table = {
       // Where servers come from.
@@ -89,15 +99,43 @@ const std::vector<Setting>& settings() {
              "when none is given)",
              "sv_master"),
        [](Knobs& k) -> Target { return &k.from.hubmasters; }},
+      {words("sb_hubs", "",
+             "The hubs JOIN A GAME reads once a minute: a hub knows who plays where, and which "
+             "matches can be watched, before any server is asked.",
+             "\"\": none (the default); TEXT: web addresses with spaces between "
+             "(https://hub.example.org)",
+             "sb_hubmasters sb_masters"),
+       [](Knobs& k) -> Target { return &k.from.hubs; }},
       {words("sb_rendezvous", "",
              "The rendezvous whose list JOIN A GAME reads: the matches our own servers and "
              "windows list there (sv_visibility listed), even behind a home router.",
              "\"\": none (the default); TEXT: host:port (port 3478 when none is given)",
              "sb_masters sv_visibility"),
        [](Knobs& k) -> Target { return &k.from.rendezvous; }},
-      {words("sb_servers", "", "The servers JOIN A GAME always asks, your favourites.",
+      {words("sb_servers", "",
+             "The servers JOIN A GAME always asks and shows first, your favourites.",
              "\"\": none (the default); TEXT: host:port words with spaces between", "sb_masters"),
        [](Knobs& k) -> Target { return &k.from.servers; }},
+      {words("sb_friends", "",
+             "Your friends: the servers they are on stand near the top of JOIN A GAME.",
+             "\"\": none (the default); TEXT: names with semicolons between, colours and capitals "
+             "left out",
+             "sb_servers"),
+       [](Knobs& k) -> Target { return &k.from.friends; }},
+      // The saved searches.
+      {words("sb_filters", "", "The saved searches JOIN A GAME has on.",
+             "\"\": none (the default); TEXT: their numbers, such as 13 for the first and third",
+             "sb_filter1"),
+       [](Knobs& k) -> Target { return &k.saved.on; }},
+      saved_search<0>("sb_filter1", "PLAYERS=players:>0"),
+      saved_search<1>("sb_filter2", "NEAR=ping:<60"),
+      saved_search<2>("sb_filter3"),
+      saved_search<3>("sb_filter4"),
+      saved_search<4>("sb_filter5"),
+      saved_search<5>("sb_filter6"),
+      saved_search<6>("sb_filter7"),
+      saved_search<7>("sb_filter8"),
+      saved_search<8>("sb_filter9"),
       // What is hidden.
       {flag("sb_hidefull", false,
             "Whether JOIN A GAME hides the servers with every slot taken (F).",
@@ -112,6 +150,17 @@ const std::vector<Setting>& settings() {
              "\"\": every mode (the default); TEXT: a mode, such as ffa, team, duel or coop",
              "sb_info_filter"),
        [](Knobs& k) -> Target { return &k.hide.mode; }},
+      {words("sb_mod", "", "The one game or mod folder JOIN A GAME shows.",
+             "\"\": every mod (the default); TEXT: a folder, as the servers name it",
+             "sb_mode sb_showgamedir"),
+       [](Knobs& k) -> Target { return &k.hide.mod; }},
+      {flag("sb_hideonlybots", false,
+            "Whether JOIN A GAME hides the servers with bots on and no people.",
+            "0: shows them (the default); 1: hides them", "sb_hideempty"),
+       [](Knobs& k) -> Target { return &k.hide.only_bots; }},
+      {flag("sb_hidelocked", false, "Whether JOIN A GAME hides the servers that take a password.",
+            "0: shows them (the default); 1: hides them", "sb_hidefull"),
+       [](Knobs& k) -> Target { return &k.hide.locked; }},
       {whole("sb_maxping", "0", 0, 999, "The highest ping JOIN A GAME shows, in milliseconds (P).",
              "0: any ping (the default); 1-999: hide servers slower than this", "sb_showping"),
        [](Knobs& k) -> Target { return &k.hide.ping_cap; }},

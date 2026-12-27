@@ -933,7 +933,9 @@ and a new one starts with the next match on the same port; when the server stops
 until every spectator has the match's end, or the delay and 2 s more have gone.
 
 A block goes out the delay after it opened, counted from when the first block came whole, so a
-spectator is the delay and the second a block takes to fill behind the match. In the
+spectator is the delay and the second a block takes to fill behind the match. A spectator who is
+there before the first block goes out is told how long is left (`docs/tv.md` § Before the first
+block). In the
 `server-record` lab the sample game served for 30 s with a 2 s delay, two spectators from the
 start and one halfway: every one whole and at the server's last digest under every preset, none
 earlier than the delay, the one who came at 15 s starting at the keyframe of 10 s:

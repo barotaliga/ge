@@ -33,7 +33,8 @@
 //   (profiles/remix_sounds.hpp), on the client, whoever's things the rules wear: with it 0 the
 //   played game's, so `cr_items` alone swaps what is seen and never what is heard.
 // - **The menu and the letters** (client/remix_pictures.hpp): `cr_menu` names the game whose menu
-//   pictures are drawn and whose glyph sheet writes every letter. It is the player's own setting:
+//   pictures are drawn and whose glyph sheet writes every letter; `se` draws Shooter's Edge's own
+//   menus (menu/game_menu.hpp), with the remix off too. It is the player's own setting:
 //   the menu is drawn before any server is joined. Every other cr_ setting is the server's (below),
 //   but for the crosshair, the blood on the view and the hit beep (`cr_crosshair`, `cr_hurt`,
 //   `cr_hitsound`, client/remix_hurt.hpp), which are the player's own too.
@@ -89,7 +90,8 @@ struct RemixSettings {
   std::string sounds;        // cr_sounds: the same for the sounds heard
   bool over_mods = false;    // cr_over_mods: the swaps above set over a mod's own too
   std::string monsters;      // cr_monsters: the same for a campaign map's monsters
-  std::string menu;          // cr_menu: the same for the menu's pictures and its letters
+  std::string menu;          // cr_menu: the same for the menu's pictures and its letters; se
+                             // Shooter's Edge's own menus, the menu's own business (`other_menu`)
   std::string crosshair;     // cr_crosshair: the same for the crosshair's marks
   std::string announcer;     // cr_announcer: "" the played game's, q3 Quake III Arena's voice
   std::string awards;        // cr_awards: "" the played game's, q3 Quake III Arena's awards
@@ -104,21 +106,27 @@ struct RemixSettings {
   bool operator==(const RemixSettings&) const = default;
 };
 
+// The game whose menu the remix draws: `cr_menu`'s, but "" for `se`. Shooter's Edge's own menus
+// need no other game's files, so the menu reads that itself (`GameMenu::ours`), remix on or off.
+inline std::string other_menu(const RemixSettings& s) {
+  return s.menu == ge::classic::kOwnThings ? std::string() : s.menu;
+}
+
 // The parts the remix swaps, as the window compares them: cr_items, cr_player, cr_physics,
 // cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots,
 // cr_player_collision, cr_hurt, cr_hitsound, cr_grapple, cr_techs.
 using RemixParts = std::array<std::string, 16>;
 inline RemixParts remix_parts(const RemixSettings& s) {
-  return {s.items,    s.player,    s.physics,   s.sounds,    s.over_mods ? "1" : "0",
-          s.monsters, s.menu,      s.crosshair, s.announcer, s.awards,
-          s.bots,     s.collision, s.hurt,      s.hitsound,  s.grapple,
+  return {s.items,    s.player,      s.physics,   s.sounds,    s.over_mods ? "1" : "0",
+          s.monsters, other_menu(s), s.crosshair, s.announcer, s.awards,
+          s.bots,     s.collision,   s.hurt,      s.hitsound,  s.grapple,
           s.techs};
 }
 
 // Whether `s` asks for a part that is the player's screen alone, whatever level is on it: the menu,
 // the crosshair, the blood on the view, the hit beep.
 inline bool asks_screen(const RemixSettings& s) {
-  return !s.menu.empty() || !s.crosshair.empty() || !s.hurt.empty() || !s.hitsound.empty();
+  return !other_menu(s).empty() || !s.crosshair.empty() || !s.hurt.empty() || !s.hitsound.empty();
 }
 
 // While a map is played only the parts that need no map started apply at once, the rest waiting

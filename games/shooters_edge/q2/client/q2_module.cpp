@@ -280,7 +280,10 @@ const ClientModule q2_client_module{
     .carriers = kFlags,
     .rules_words = true,
     .fires_q2_arms = true,
-};
+    // His deep chest's front is some 9 units ahead of his middle where the eye sinks to; his neck
+    // meets the shoulders 6 under it.
+    .own_body = {
+        .ahead = 9, .neck_below = 6, .neck_behind = 4, .nod_below = 2, .nod_behind = 3, .hide = 5}};
 
 namespace {
 

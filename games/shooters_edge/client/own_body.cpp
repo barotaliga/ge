@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "brush/map.hpp"
+#include "shooters_edge/client/client_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -16,32 +17,23 @@ namespace {
 
 constexpr double kU = ge::brush::kUnitM;  // metres a map unit
 
-// A build in map units, from the game's eye; measured on the figure's standing frame.
-ge::camera::OwnBody build_units(double ahead, double neck_below, double neck_behind,
-                                double nod_below, double nod_behind, double hide) {
+// In metres.
+ge::camera::OwnBody build_of(const OwnBodyUnits& u) {
   ge::camera::OwnBody b;
-  b.eyes_ahead_m = ahead * kU;
-  b.neck_below_m = neck_below * kU;
-  b.neck_behind_m = neck_behind * kU;
-  b.nod_below_m = nod_below * kU;
-  b.nod_behind_m = nod_behind * kU;
-  b.hide_below_m = hide * kU;
+  b.eyes_ahead_m = u.ahead * kU;
+  b.neck_below_m = u.neck_below * kU;
+  b.neck_behind_m = u.neck_behind * kU;
+  b.nod_below_m = u.nod_below * kU;
+  b.nod_behind_m = u.nod_behind * kU;
+  b.hide_below_m = u.hide * kU;
   return b;
 }
 
 }  // namespace
 
 ge::camera::OwnBody own_body_build(std::string_view game_id) {
-  // Every build keeps the eye in front of the chest at the deepest look down (75 degrees), so it
-  // never looks out from inside the figure. Quake II's man has a deep chest, its front some 9
-  // units ahead of his middle where the eye sinks to; his neck meets the shoulders 6 under it.
-  if (game_id == "q2") return build_units(9, 6, 4, 2, 3, 5);
-  // Quake III Arena's figures carry the eye 26 over the origin and their head on a tag of its
-  // own, so only the neck's bend matters: the torso's neck ends 8 under the eye.
-  if (game_id == "q3") return build_units(6, 8, 3, 2, 4, 6);
-  // Quake's player: his chest's front 3 to 6 units ahead of his middle under the eye, the chin 5
-  // units under it, the shoulders 7, the skull's nod a little behind and under the eye.
-  return build_units(4, 7, 1, 3, 4, 6);
+  const ClientModule* m = client_module(game_id);
+  return build_of(m != nullptr ? m->own_body : OwnBodyUnits{});
 }
 
 bool eye_under_liquid(const ge::shooter::BrushModel* world, ge::shooter::Vec3f eye) {

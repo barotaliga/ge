@@ -99,6 +99,10 @@ constexpr Choice kRemixMoves[] = {{"own", ""},
                                   {"Quake II", "q2"},
                                   {"Quake III Arena", "q3"},
                                   {"Wolfenstein", "rtcw"}};
+// Whose the menus are: Shooter's Edge's own with the remix off too.
+constexpr Choice kRemixMenus[] = {
+    {"own", ""},        {"Shooter's Edge", "se"},  {"Quake", "q1"},
+    {"Quake II", "q2"}, {"Quake III Arena", "q3"}, {"Wolfenstein", "rtcw"}};
 // Whose the sounds are (profiles/remix_sounds.hpp's pairs).
 constexpr Choice kRemixSounds[] = {
     {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Wolfenstein", "rtcw"}};
@@ -532,7 +536,7 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_awards", "awards", kRemixVoice),
     spin("remix", "cr_hurt", "hurt", kRemixVoice),
     spin("remix", "cr_hitsound", "hit sound", kRemixVoice),
-    spin("remix", "cr_menu", "menu", kRemixMoves),
+    spin("remix", "cr_menu", "menu", kRemixMenus),
     spin("remix", "cr_crosshair", "crosshair", kRemixMoves),
     spin("remix", "cr_over_mods", "over mods", kRemixOnOff),
     slide("remix", "cr_items_strong_min", "strong at least", 0, 8, 1),

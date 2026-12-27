@@ -142,6 +142,24 @@ std::vector<uint8_t> viewers_msg(int64_t n) {
   return m;
 }
 
+// How long until the first block, said to a viewer waiting for it: once, and again when the due
+// time moves by more than a clock's grain.
+void tell_starts(const Node& node, Viewer& v, const Send& send, int64_t now_ms) {
+  constexpr int64_t kGrainMs = 200;
+  // No match yet on a node that shows recordings: its viewer has those to watch, and waits for
+  // none.
+  if (!node.have_header && !(node.playlist.entries.empty() && node.shelf.empty())) return;
+  const int64_t due = tv_first_due_ms(node);
+  const bool same = (due < 0) == (v.starts_due_ms < 0) &&
+                    std::max(due, v.starts_due_ms) - std::min(due, v.starts_due_ms) <= kGrainMs;
+  if (v.starts_told && same) return;
+  auto m = msg_of(Msg::starts);
+  put_u(m, due < 0 ? 0 : static_cast<uint64_t>(std::max<int64_t>(due - now_ms, 0)) + 1);
+  if (!send(v.link, m)) return;
+  v.starts_told = true;
+  v.starts_due_ms = due;
+}
+
 std::vector<uint8_t> refused_msg(std::string_view why) {
   auto m = msg_of(Msg::refused);
   put_text(m, why);
@@ -369,6 +387,7 @@ bool tv_receive(Node& node, int link, std::span<const uint8_t> msg) {
       v->name = in.text();
       if (in.bad || version != kWireVersion || role > static_cast<uint8_t>(Role::files))
         return false;
+      v->takes_starts = in.at < msg.size() && (in.u() & kTakesStarts) != 0 && !in.bad;
       v->greeted = true;
       return true;
     }
@@ -429,6 +448,15 @@ int64_t tv_catch_up_blocks(const Node& node) {
   return s < 0 ? 0 : node.released - s;
 }
 
+int64_t tv_first_due_ms(const Node& node) {
+  if (node.anchored) {
+    const int64_t ahead =
+        node.blocks.empty() ? 0 : node.blocks.front().time_ms - node.anchor_game_ms;
+    return node.anchor_clock_ms + ahead + node.config.delay_ms;
+  }
+  return node.source_due_ms < 0 ? -1 : node.source_due_ms + node.config.delay_ms;
+}
+
 bool tv_greeted(const Node& node, int link) {
   for (const Viewer& v : node.viewers)
     if (v.link == link) return v.greeted;
@@ -464,6 +492,7 @@ void tv_update(Node& node, int64_t now_ms, const Send& send) {
     }
     if (!send_files(node, v, send, now_ms)) continue;
     if (v.files_only) continue;
+    if (v.takes_starts && start_block(node) < 0) tell_starts(node, v, send, now_ms);
     if (!v.started) {
       if (!node.have_header) continue;
       auto m = msg_of(Msg::header);
@@ -505,6 +534,7 @@ std::vector<uint8_t> tv_hello(std::string_view name, bool relay) {
   m.push_back(kWireVersion);
   m.push_back(relay ? 1 : 0);
   put_text(m, name);
+  put_u(m, kTakesStarts);
   return m;
 }
 
@@ -580,6 +610,13 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
       w.viewers = static_cast<int64_t>(in.u());
       if (in.bad) break;
       return true;
+    case Msg::starts: {
+      const uint64_t n = std::min<uint64_t>(in.u(), uint64_t{1} << 40);
+      if (in.bad) break;
+      w.starts_said = w.starts_fresh = true;
+      w.starts_ms = static_cast<int64_t>(n) - 1;
+      return true;
+    }
     case Msg::ended:
       w.ended = true;
       return true;
@@ -670,6 +707,16 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
   }
   w.error = "a message the wire does not have (kind " + std::to_string(msg[0]) + ")";
   return false;
+}
+
+StartWait watch_starts(Watch& w, int64_t now_ms) {
+  if (w.starts_fresh) {
+    w.starts_fresh = false;
+    w.starts_due_ms = w.starts_ms < 0 ? -1 : now_ms + w.starts_ms;
+  }
+  if (!w.starts_said || w.blocks > 0 || w.ended || !w.refused.empty() || !w.error.empty())
+    return {};
+  return {true, w.starts_ms < 0 ? -1 : std::max<int64_t>(w.starts_due_ms - now_ms, 0)};
 }
 
 std::vector<uint8_t> playlist_entries_bytes(const Playlist& list) {

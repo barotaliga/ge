@@ -198,6 +198,8 @@ void tv_relay_update(TvRelay& r, int64_t now_us) {
   tv_client_update(r.up, now_us);
   for (const auto& bytes : r.up.fresh) tv_feed(r.down.tv, bytes, ms_of(now_us));
   if (r.up.watch.ended) tv_end(r.down.tv);
+  const StartWait wait = watch_starts(r.up.watch, ms_of(now_us));
+  if (wait.waiting) r.down.tv.source_due_ms = wait.left_ms < 0 ? -1 : ms_of(now_us) + wait.left_ms;
   // The chat: the node above's lines go down, this node's viewers' lines go up.
   for (ChatLine& line : r.up.watch.chat) r.down.tv.down.push_back(std::move(line));
   r.up.watch.chat.clear();

@@ -125,18 +125,8 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
   return out;
 }
 
-namespace {
-constexpr int32_t kDarkSkyVersion = 47;  // the maps whose open ground is painted dark
-}  // namespace
-
 LivingLook living_look(const gb::Map& map, const ge::classic::look::Picture& picture) {
-  LivingLook look;
-  if (map.family == gb::Family::v38)
-    look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2, .shadows = 1, .fog = 0.35, .sky = 40};
-  if (map.family == gb::Family::v46)
-    look = {
-        .learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7, .shadows = 1, .fog = 0.35, .sky = 46};
-  if (map.version == kDarkSkyVersion) look.sky = 5, look.shadows = 0;
+  LivingLook look = ge::classic::map_look(map).living;
   if (picture.living_mood >= 0) look.mood = picture.living_mood;
   if (picture.living_bright > 0) look.bright = picture.living_bright;
   if (picture.living_dark >= 0) look.dark = picture.living_dark;

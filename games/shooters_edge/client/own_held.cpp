@@ -29,7 +29,7 @@ static_assert(view::kPoseVertexBytes == ge::render::kHeldVertexBytes);
 
 // Place `i` of Quake's `held`, past the eight, holds a pack's own gun and not the one of the eight
 // that stands in for it.
-bool q1_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
+bool gun_of_its_own(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
   const size_t k = i - kEight;
   if (i >= held.size() || k >= std::size(view::kPackKinds)) return false;
   const auto& eight = held[static_cast<size_t>(view::kPackKinds[k])];
@@ -38,7 +38,7 @@ bool q1_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
 
 // Place `i` of Quake II's `held` holds a pack's own weapon: one its files lack is kept by a copy
 // that has one texel of a skin (q2/client/q2_adapter.cpp).
-bool q2_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
+bool place_filled(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
   return i < held.size() && held[i].skin.image.width > 1;
 }
 
@@ -47,44 +47,34 @@ bool q2_pack_has(std::span<const ge::viewmodel::HeldModel> held, size_t i) {
 bool own_held_asked(bool own, const GameAdapter& game,
                     std::span<const ge::viewmodel::HeldModel> held) {
   if (!own || game.game == nullptr) return false;
-  // Quake III Arena and Return to Castle Wolfenstein have no held set of this kind: their drawers
-  // hold what ours do not replace.
-  if (game.game->id == "q3" || game.game->id == "rtcw") return held.empty();
-  if (game.game->id == "q2") return held.size() >= std::size(gc::kOwnInQ2);
-  return game.game->id == "q1" && held.size() >= kEight;
+  const gc::OwnHeldRow* row = gc::own_held_row(game.game->id);
+  if (row == nullptr) return false;
+  return row->drawer ? held.empty() : held.size() >= row->places.size();
 }
 
 std::vector<const view::WeaponLook*> own_looks(std::string_view game,
                                                std::span<const ge::viewmodel::HeldModel> held,
                                                bool packs, bool grapple) {
+  const gc::OwnHeldRow* row = gc::own_held_row(game);
+  if (row == nullptr) row = &gc::kOwnHeld[0];
   std::vector<const view::WeaponLook*> out;
   const auto add = [&](std::string_view name) { out.push_back(view::look_named(name)); };
-  if (game == "q2") {
-    for (const std::string_view name : gc::kOwnInQ2) add(name);
-    for (const std::string_view name : gc::kOwnInQ2Packs)
-      if (q2_pack_has(held, out.size()) || (grapple && name == view::kGrapple))
+  for (const std::string_view name : row->places) add(name);
+  if (row->when == gc::OwnPackPlaces::one_each) {
+    // The grapple has its place among them.
+    for (const std::string_view name : row->packs)
+      if (place_filled(held, out.size()) || (grapple && name == view::kGrapple))
         add(name);
       else
         out.push_back(nullptr);
     while (!out.empty() && out.back() == nullptr) out.pop_back();
     return out;
   }
-  if (game == "q3") {
-    for (const std::string_view name : gc::kOwnInQ3) add(name);
-    if (packs)
-      for (const std::string_view name : gc::kOwnInQ3Packs) add(name);
-    if (grapple) add(view::kGrapple);
-    return out;
-  }
-  if (game == "rtcw") {
-    for (const std::string_view name : gc::kOwnInRtcw) add(name);
-    if (grapple) add(view::kGrapple);
-    return out;
-  }
-  for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);
-  bool more = false;
-  for (size_t k = 0; k < kOwnPackGuns; ++k) more = more || q1_pack_has(held, kEight + k);
-  for (size_t k = 0; more && k < kOwnPackGuns; ++k) add(gc::kOwnInQ1Packs[k]);
+  bool more = row->when == gc::OwnPackPlaces::asked && packs;
+  if (row->when == gc::OwnPackPlaces::together)
+    for (size_t k = 0; k < row->packs.size(); ++k) more = more || gun_of_its_own(held, kEight + k);
+  if (more)
+    for (const std::string_view name : row->packs) add(name);
   if (grapple) add(view::kGrapple);
   return out;
 }
@@ -153,7 +143,7 @@ std::span<const ge::viewmodel::HeldModel> held_for_world(
       kept.models.clear();
       ge::core::output::status("shooters_edge: cr_items se: the game's own weapons are held: " +
                                why + "; next: pass -models <the folder of ours>");
-    } else if (game.game->id == "q2") {
+    } else if (gc::own_held_row(kept.of)->when == gc::OwnPackPlaces::one_each) {
       mix(kept, game, held);
     }
     view::fit_poses(kept.models);

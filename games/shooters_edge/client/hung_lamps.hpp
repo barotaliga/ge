@@ -48,15 +48,12 @@ inline constexpr double kLampMirrorM = 12;
 inline constexpr size_t kLampsDrawn = 64;  // the nearest; the figures keep their room
 
 // Each game's lamps are in its own style (content/models/<set>/): caged and rusted, a war factory's
-// cast steel, an arena's thorned iron and bronze, a 1940s bunker's enamel and field grey.
-inline constexpr const char* kLampSets[] = {"lamps", "lamps_foundry", "lamps_gothic",
-                                            "lamps_works"};
-// The set for a map of that version (`bsp_version`; world_living.hpp).
-const char* lamp_set_for(int32_t version);
+// cast steel, an arena's thorned iron and bronze, a 1940s bunker's enamel and field grey. Which
+// set, and what says that a map wants them, is its game's row (classic/map_look.hpp's LampRow).
 
 // Whether caged electric lamps are of `map`'s world: a base (its `worldtype` 2, or tubes and no
-// torch), not a castle or a rune temple, whose lights want fire. Every 38 map is one; a 46 map is
-// one unless most of its walls are of a castle's texture sets.
+// torch), not a castle or a rune temple, whose lights want fire. A game may have only bases, or
+// tell a castle by most of its walls' textures.
 bool suits_lamps(const ge::brush::Map& map);
 
 enum class LampMode : uint8_t { none, every, likely };

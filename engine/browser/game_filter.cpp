@@ -49,11 +49,14 @@ std::string FilterSet::words(int index, const console::Console* con) const {
   return c == nullptr ? std::string() : c->words;
 }
 
-void FilterSet::step(int index, console::Console* con) {
+void FilterSet::step(int index, console::Console* con, int way) {
   if (index < 0 || static_cast<size_t>(index) >= filters.size()) return;
   const GameFilter& f = filters[static_cast<size_t>(index)];
   const FilterChoice* was = choice(index, con);
-  const size_t next = was == nullptr ? 0 : static_cast<size_t>(was - f.choices.data()) + 1;
+  // The choices in a ring with "all" at the end of it.
+  const size_t ring = f.choices.size() + 1;
+  const size_t at = was == nullptr ? ring - 1 : static_cast<size_t>(was - f.choices.data());
+  const size_t next = (at + (way < 0 ? ring - 1 : 1)) % ring;
   const int32_t value = next < f.choices.size() ? f.choices[next].at : f.all;
   if (setting_of(f, con) != nullptr)
     con->cvars().set(f.setting, std::to_string(value), console::Source::code);
@@ -68,7 +71,7 @@ void FilterSet::drop_hidden(const net::ServerList& list, const console::Console*
     if (c == nullptr) continue;
     std::erase_if(rows, [&](int row) {
       const net::ServerEntry& e = list.entries[static_cast<size_t>(row)];
-      return e.answered && hides(filters[i], *c, e.info);
+      return (e.answered || e.kept) && hides(filters[i], *c, e.info);
     });
   }
 }

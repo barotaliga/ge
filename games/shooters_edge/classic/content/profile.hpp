@@ -165,6 +165,9 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // Castle Wolfenstein's clouds on three multiplayer maps). False reads the rows as the header
   // says.
   bool tga_from_bottom = false;
+  // Whether its own weapons and items go past the first games': what of ours stands for a mission
+  // pack's things is read for it with no pack played (`cr_items se`, own_weapons.hpp).
+  bool pack_things = false;
 };
 
 // Quake's material words.
@@ -368,6 +371,7 @@ inline constexpr Profile kProfiles[] = {
         .releases = kRtcwReleases,
         .more_pictures = kRtcwMorePictures,
         .tga_from_bottom = true,
+        .pack_things = true,
     },
 };
 

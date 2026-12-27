@@ -98,6 +98,10 @@ const ClientModule q3_client_module{
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
     .obituaries = &q3_obituaries,
+    // Its figures carry the eye 26 over the origin and their head on a tag of its own, so only the
+    // neck's bend matters: the torso's neck ends 8 under the eye.
+    .own_body =
+        {.ahead = 6, .neck_below = 8, .neck_behind = 3, .nod_below = 2, .nod_behind = 4, .hide = 6},
 };
 
 }  // namespace shooters_edge::client

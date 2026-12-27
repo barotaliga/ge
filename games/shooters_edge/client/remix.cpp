@@ -85,6 +85,11 @@ constexpr std::string_view kFlagValues =
     "\"\": the played game's own rules (the default); q2: Quake II's, whose capture the flag must "
     "be installed";
 
+constexpr std::string_view kMenuValues =
+    "\"\": the played game's own (the default); se: Shooter's Edge's, in every game and with "
+    "cr_enabled 0 too; q1: Quake's; q2: Quake II's; q3: Quake III Arena's; rtcw: Return to Castle "
+    "Wolfenstein's";
+
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   // The server's settings (M18u13c): the window's own match plays them and tells them to everyone
   // who joins (`remix_info_lines`); kept in the player's config for the next match hosted.
@@ -204,13 +209,14 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   cvars.bind({.name = "cr_menu",
               .fallback = "",
               .flags = ge::console::kArchive,
-              .help = "Whose menu is drawn under classic remix: its pictures, titles and cursor, "
+              .help = "Whose menus are drawn, at once: Shooter's Edge's own in any game, or under "
+                      "classic remix another game's, with its pictures, titles and cursor, "
                       "the console's background, and the letters the menu and the console are "
                       "written in (the status bar's counts too, in Quake's and Quake II's). The "
                       "pages and their settings stay the played game's.",
               .kind = ge::console::CvarKind::text,
-              .values = kEveryGameValues,
-              .related = "cr_items cr_sounds"},
+              .values = kMenuValues,
+              .related = "cr_enabled cr_items cr_sounds"},
              &out->menu);
   cvars.bind({.name = "cr_crosshair",
               .fallback = "",
@@ -357,6 +363,7 @@ bool remixed_in(std::string_view id) {
 bool asks_others(const RemixSettings& s) {
   RemixSettings rest = s;
   if (asks_ours(s)) rest.items.clear();
+  rest.menu = other_menu(s);
   for (const std::string* part :
        {&rest.items, &rest.player, &rest.physics, &rest.collision, &rest.sounds, &rest.monsters,
         &rest.menu, &rest.crosshair, &rest.announcer, &rest.awards, &rest.bots, &rest.hurt,
@@ -545,7 +552,7 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   of_monsters.sounds = s.monsters;
   const std::string_view monsters = heard_game(of_monsters, r.state, played);
   RemixSettings of_menu = s;
-  of_menu.sounds = s.menu;
+  of_menu.sounds = other_menu(s);
   const std::string_view menu = heard_game(of_menu, r.state, played);
   const std::string_view charset = menu;  // the menu's game writes its letters too
   RemixSettings of_crosshair = s;
