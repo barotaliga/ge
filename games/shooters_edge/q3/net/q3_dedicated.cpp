@@ -262,6 +262,11 @@ void fill_status(const void* game, ge::net::Status& st) {
   st.max_players = g.config.host.server.max_clients;
   st.locked = !s.game->set.password.empty();
   if (!s.running) return;
+  const bool teams = s.game->set.game_type >= gc::kQ3GameTeam;
+  if (teams) {
+    st.teams.push_back({.name = "red", .score = s.game->level.team_scores[gc::kQ3TeamRed]});
+    st.teams.push_back({.name = "blue", .score = s.game->level.team_scores[gc::kQ3TeamBlue]});
+  }
   const Q3ServerEnd& end = s.host.end;
   for (size_t n = 0; n < end.slots.size() && int(n) < s.game->set.max_clients; n++) {
     const sv::Q3Client& c = s.game->clients[n];
@@ -271,6 +276,13 @@ void fill_status(const void* game, ge::net::Status& st) {
     p.name = c.pers.name;
     p.score = c.ps.persistant[gc::kQ3PersScore];
     p.ping_ms = uint16_t(std::clamp(c.ps.ping, 0, 999));
+    p.minutes = uint16_t(std::clamp((s.game->level.time - c.pers.enter_time) / 60000, 0, 9999));
+    if (teams && c.sess.team == gc::kQ3TeamRed) p.team = "red";
+    if (teams && c.sess.team == gc::kQ3TeamBlue) p.team = "blue";
+    const bool says_bot =
+        !ge::gen3::info_get(s.game->user_info[n], ge::classic::protocol::kInfoBotKey).empty();
+    p.flags = uint8_t((bot_in(g, int(n)) || says_bot ? ge::net::kPlayerBot : 0) |
+                      (c.sess.team == gc::kQ3TeamSpectator ? ge::net::kPlayerSpectator : 0));
     st.players.push_back(std::move(p));
   }
 }

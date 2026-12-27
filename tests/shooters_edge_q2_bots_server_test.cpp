@@ -116,7 +116,8 @@ TEST(a_q2_server_takes_sebot_players_and_they_fight_a_match) {
   s.game->fill_status(s.state, st);
   std::vector<std::string> names;
   for (const gn::StatusPlayer& p : st.players) {
-    CHECK_MSG((p.flags & gn::kPlayerBot) == 0, p.name);  // a sebot is a player like any other
+    const bool bot = (p.flags & gn::kPlayerBot) != 0;  // a sebot says what it is
+    CHECK_MSG(bot == (p.name != "ana"), p.name);
     names.push_back(p.name);
   }
   CHECK_MSG(names.size() == 3, std::to_string(names.size()));

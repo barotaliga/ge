@@ -65,6 +65,17 @@ bool open_hub_content(std::string_view content, std::string_view game, SearchPat
   return cl::open_game_dir(folder, std::string(row.base_dir), out, error, row, true);
 }
 
+bool add_hub_modes(std::string_view content, std::string_view game, SearchPath& files) {
+  const HubLook* look = hub_look(game);
+  if (look == nullptr || look->mode_folder.empty()) return false;
+  const std::filesystem::path root = std::filesystem::path(content) / std::string(game);
+  const std::string folder(look->mode_folder);
+  std::error_code ec;
+  std::string ignored;  // a folder that does not read holds nothing
+  return std::filesystem::is_directory(root / folder, ec) &&
+         ge::vfs::add_game(&files.vfs, root.string(), folder, &ignored);
+}
+
 namespace {
 
 std::mutex folders_mu;
@@ -90,6 +101,8 @@ std::vector<uint8_t> open_hub_map(std::string_view content, std::string_view gam
       ge::classic::content::asset_path(pf::content_of(*pf::find_game(game)).maps, map);
   std::vector<uint8_t> store;
   std::span<const uint8_t> bytes = cl::find_file(files, name, store);
+  if (bytes.empty() && add_hub_modes(content, game, files))
+    bytes = cl::find_file(files, name, store);
   if (bytes.empty()) {
     // Mounted only now, over the packs: a map the content holds is never another's of its name,
     // and one fetched since the last ask is found.

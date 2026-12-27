@@ -9,6 +9,7 @@
 #include "shooters_edge/q2/net/q2_game.hpp"
 
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
+#include "shooters_edge/q2/server/q2_ctf.hpp"
 
 namespace shooters_edge::net {
 
@@ -161,6 +162,25 @@ void fill_status(const void* g, ge::net::Status& st) {
   const Q2NetServer& s = *game.net;
   st.mode = match_mode(false, false, q2_public_slots(s));
   st.max_players = q2_public_slots(s);
+  // Capture the flag: each player's side, and a side's captures as its score.
+  const sv::Q2Server* own = sv::q2_of(game.rules);  // null: a mod's own rules, which tell neither
+  const bool ctf = own != nullptr && sv::ctf_on(*own);
+  if (ctf) {
+    st.mode = "ctf";
+    st.teams.push_back({.name = "red", .score = own->ctf.captures[0]});
+    st.teams.push_back({.name = "blue", .score = own->ctf.captures[1]});
+  }
+  const auto more = [&](int slot, ge::net::StatusPlayer& p) {
+    if (own == nullptr) return;
+    const double in_game = own->level_time - own->clients[slot].entered_at;
+    p.minutes = static_cast<uint16_t>(std::clamp(in_game / 60.0, 0.0, 9999.0));
+    if (!ctf) return;
+    const sv::CtfSide side = sv::ctf_side(*own, slot);
+    if (side == sv::CtfSide::none)
+      p.flags |= ge::net::kPlayerSpectator;
+    else
+      p.team = side == sv::CtfSide::red ? "red" : "blue";
+  };
   for (int i = 0; i < q2_net_slots(s); i++) {
     const Q2NetClient& c = s.clients[i];
     if (!q2_held(c)) continue;
@@ -168,7 +188,10 @@ void fill_status(const void* g, ge::net::Status& st) {
     p.name = c.name;
     p.score = static_cast<int32_t>(game.rules->world.clients[i].numbers.frags);
     p.ping_ms = static_cast<uint16_t>(std::clamp(c.ping_ms, 0, 9999));
-    p.flags = c.spectator ? ge::net::kPlayerSpectator : 0;
+    p.flags = static_cast<uint8_t>(
+        (c.spectator ? ge::net::kPlayerSpectator : 0) |
+        (info_get(c.userinfo, sp::kInfoBotKey).empty() ? 0 : ge::net::kPlayerBot));
+    more(i, p);
     st.players.push_back(std::move(p));
   }
   for (int i = 1; i < sh::kMaxClients; i++) {  // the bots, seated with no connection
@@ -178,6 +201,7 @@ void fill_status(const void* g, ge::net::Status& st) {
     p.name = b->name;
     p.score = static_cast<int32_t>(game.rules->world.clients[i].numbers.frags);
     p.flags = ge::net::kPlayerBot;
+    more(i, p);
     st.players.push_back(std::move(p));
   }
 }

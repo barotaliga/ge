@@ -63,6 +63,7 @@ struct Q2ClientConfig {
   std::string skin = "male/grunt";
   int rate = 15000;
   bool spectator = false;
+  bool bot = false;  // plays by itself, and says so (`*bot`)
   std::string password;
   std::string spectator_password;  // a spectator's: sent as the `spectator` key's value ("": 1)
   uint16_t qport = 1;
