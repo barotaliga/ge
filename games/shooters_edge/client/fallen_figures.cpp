@@ -13,7 +13,7 @@
 
 #include "morph/model.hpp"
 #include "prof/zones.hpp"
-#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/own_skeleton.hpp"

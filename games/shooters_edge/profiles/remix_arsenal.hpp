@@ -516,7 +516,7 @@ constexpr const Look* look_of(std::span<const Look> looks, std::string_view name
 // players wear another game's. The window reads it as the folder `folder` under players/; `file`
 // names where the worn game keeps it when that is not players/<folder>/ (Quake's own
 // figure, which stands alone), its frames mapped from the played game's figure's by kind
-// (app/figure_frames.hpp).
+// (classic/figure_frames.hpp).
 struct RemixFigure {
   std::string_view played;  // the content profile id whose players are drawn
   std::string_view player;  // the content profile id whose figure they wear
