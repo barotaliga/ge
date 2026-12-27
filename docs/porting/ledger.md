@@ -48,6 +48,23 @@ its rows here in the PR that lifts or leaves each thing; each system's page has 
 | The modern client's console words for every game: `_echo`, `text`, `complete`, `setu`, `sets`, `resetall`, `writeconfig`, `toggle` over a list, the clock macros, `draw` strings, local `play` and `stopsound`, `sizeup` and `sizedown`, Alt+Enter | client | `engine/console`, `engine/hud/draw_strings.hpp`, `engine/platform/window_cvars.hpp`, the shell |
 | The connection's macros (`$cl_ping`, `$cl_lag`, the rates), `serverstatus`, the files' words (`path`, `dir`, `fdir`, `whereis`), `dns`, `net_stats` for every game | client | `engine/net/rates.hpp`, `engine/net/net_commands.hpp`, `engine/vfs/search_commands.hpp`, the shell's join |
 
+### Quake III Arena (with Team Arena)
+
+| Benefit | System | Now in |
+| --- | --- | --- |
+| Material scripts, skies and patches read once for every map family | picture, maps | `kits/brush`, `classic/content/materials.hpp`, the skies' moods |
+| Its bot library, bot maps grown from any level, and its personalities | bots | `kits/gen3`; in any game with `cr_bots q3` |
+| Mods' own HUD and menus, run as shipped | mods | `kits/gen3`, the hosted-page seam |
+
+### Return to Castle Wolfenstein
+
+| Benefit | System | Now in |
+| --- | --- | --- |
+| The third generation's shared half split from its first game | all | `kits/gen3`, its shared words of the server and its script player |
+| The menu language's reader | client | `kits/gen3` |
+| Figures on bones, baked to whole-body runs any game can wear | models | `classic/figure_bones.hpp` |
+| Rows a borrowed gun is told by (`LentArm`), so a new game lends its guns without code in the others | rules | `classic/lent_shots.hpp` |
+
 ### Ours, offered to every game
 
 Classic enhance's switches (textures, light, liquids, sky, shadows, effects, models, sounds, room
@@ -84,25 +101,29 @@ the game, and a remix or a switch changes them only when the player asks.
 
 ## Ready for the next games
 
-What a port to the third classic game (the arena game, map family 46) and to the first sector-family
-game finds already built. READY: built and tested for another game and expected to serve it
+What the next two families find already built: Doom 3 with Quake 4 after it (rooms and portals, every
+light per pixel; their engine half in a kit of their own, `kits/gen4`), and the sector family (Doom and
+Doom II, Wolfenstein 3D). READY: built and tested for the games already in and expected to serve
 unchanged; PART: a piece exists; NONE: nothing yet.
 
-| System | The third classic game | The sector family |
+| System | Doom 3 and Quake 4 | The sector family |
 | --- | --- | --- |
-| Content | PART: zips in name order (`engine/vfs`); no content row | NONE: `engine/vfs/wad.hpp` reads Quake's `WAD2`, not the family's `IWAD`/`PWAD`, and `palette.hpp` Quake's one palette, not its 14; no content row |
-| Maps | PART: 46 read with patches; collision on patches NONE | PART: the map compiler builds a brush map from source, so the converter (research, `docs/porting-sprite-games.md`) writes source only |
-| Picture | PART: the world renderer takes any family; its shaders NONE | NONE: sector light, sprites in the world |
-| Models | PART: its model family read; tags joined NONE | NONE: sprites in eight rotations |
-| Held weapons | NONE | NONE: a 2D path |
-| Sound | READY for WAV; other formats NONE | NONE: its sound lumps |
-| Movement | NONE: its facts first | NONE |
-| Network | NONE: its protocol | NONE: lockstep exists in `engine/net` |
-| Server | READY: the core and every shared rule | READY: the core |
-| Rules and mods | PART: its mods' compiled kits run (`kits/progs/qvm.hpp`, `q1/server/qvm_server.hpp`); our rules NONE | NONE |
-| Client | PART: the adapter's column is written (`docs/shooters-edge.md` § The game adapter) | NONE |
-| Settings | PART: one name's meaning settled (`cg_shadows`); no census | NONE |
-| Demos and TV | READY: the shared transport, TV, replay file v2; its format NONE | as the third |
-| Bots | READY: the kit's shared parts | PART: nav over the converted map |
-| Online | READY | READY |
+| Content | PART: zips in name order (`engine/vfs`), discs and update archives read; no content row | NONE: `engine/vfs/wad.hpp` reads Quake's `WAD2`, not the family's archives, and `palette.hpp` Quake's one palette, not its 14 |
+| Maps | NONE: no tree and no lightmaps to read; the rooms, portals and collision files are the kit's. The one map view and the trace are what they fill | PART: the map compiler builds a brush map from source, so the converter (`docs/porting-sprite-games.md`) writes source only |
+| Picture | PART: modern lights with shadows (`engine/render/lamp_shadows`, `lights`), mirrors, glass and fog; every surface lit ONLY by its lights, each shadowed, is the largest new piece and the engine's | NONE: sector light, sprites in the world |
+| Material scripts | PART: `classic/content/materials.hpp`'s stages; conditions and per-light stages NONE | not needed |
+| Models | PART: skeletons skinned on CPU and GPU (`engine/assets`), Return to Castle Wolfenstein's figures on bones; the format's reader NONE | NONE: sprites in eight rotations |
+| Held weapons | READY: drawn like any mesh, `kits/morph/carry.hpp` in others' hands; its sheet a new row | NONE: a 2D path |
+| Screens in the world | NONE: a page drawn on a surface and clicked by the aim. The menu language's reader (`kits/gen3`) is the nearest thing | not needed |
+| Sound | PART: beds, occlusion, room acoustics; OGG read for music (`classic/content/music_ogg.cpp`), not yet for sounds; its sound scripts NONE | NONE: its sound lumps |
+| Movement | PART: `kits/gen3/body_move.hpp` shows how a move's steps are shared; its facts first | PART: the same |
+| Network | NONE for its own protocol; our native one, the browser, masters and downloads READY | NONE: lockstep exists in `engine/net` |
+| Server | READY: the core, operators' words, votes, rates, recordings pushed | READY: the core |
+| Rules and mods | NONE: its game script is a third program form beside `kits/progs`' two | NONE |
+| Remix both ways | READY: the parts and the one path (`docs/porting-games.md` § Remix); a game adds its files to the tables there | READY for the parts; pictures against meshes planned (`docs/porting-cross-remix.md`) |
+| Client, menus, settings, HUD | READY: the module tables ([`hooks.md`](hooks.md)), the one config, the quality ladder, layouts | READY: the same |
+| Deaths, blows, lamps, staged pictures | READY: ragdolls off a skeleton, `v_jolt`, `r_lamps`, `se-stage` rows | PART: a picture has no skeleton |
+| Demos and TV | READY: the transport, TV, our own replay files, replays, DEMOS' board; its own format NONE | the same |
+| Bots | PART: the shared bots need a way over its maps: `WaySearch` walks any trace, no nav file needed | PART: nav over the converted map |
+| Online | READY: accounts, hub looks and boards | READY |
 | Small features | per row of `features.md` | per row |

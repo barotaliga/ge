@@ -35,12 +35,12 @@ player carries in the third person. The held weapon in the first person is its o
 
 ## Each game's
 
-| | Quake | Quake II | Next: the third | Next: the sector family |
+| | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
 | Model family | its own, one skin a model, shirt and pants colours | its own, `.pcx` skins in a folder a player model | its own: a body of head, upper and lower parts joined at tags, `.skin` files, coarser levels by distance; drawn in parts at quality 0 | sprites in eight rotations; 3D models remixed in stay models at first; baking them to sprites stays open as a setting (`docs/porting-cross-remix.md` § A model drawn as sprites) |
 | Poses | the frames' names (`app/figure_frames.hpp`) | `q2/server/q2_poses.hpp`, stepped at 10 Hz and eased | its animation table (`q3_figure.hpp`): legs and torso apart | sprite frames by state |
-| Carried weapon | none in its model: built by `carry.hpp` from the player's pack | a weapon model a figure, the swap only | tagged weapon models: the swap only | a sprite of its own |
-| Gibs | its rules' gib models | `q2/server/q2_gibs.hpp` | its own | its own |
+| Carried weapon | none in its model: built by `carry.hpp` from the player's pack | a weapon model a figure, the swap only | its weapon models at the hand's tag | a sprite of its own |
+| Gibs | its rules' gib models | `q2/server/q2_gibs.hpp` | its own (`q3/client/q3_gibs.hpp`) | its own |
 
 ## Adding a game
 
@@ -52,7 +52,16 @@ player carries in the third person. The held weapon in the first person is its o
 3. Its poses by the frames' NAMES (`figure_frames.hpp`), so remix plays another game's figure.
 4. Its server's model list and weapon index for carried weapons; the swap is shared.
 5. Every classic-enhance stage on its models (`models.hpp`), counted against the packs.
-6. Its gibs, filters and statics; the live map's icon for each of its items (`livemap/icons.hpp`).
+6. **How its figures die** (`v_ragdoll`, `docs/ragdoll.md`): the marks of each figure
+   (`ClientModule::corpse_marks`), the pieces that bleed (`bleeding_piece`), what a body sounds like
+   as it lands (`FxModule::body_sounds`), whether its rules tear their own dead (`gibs_its_dead`), and
+   **the deaths that still act** (`dying_acts`): a last shot or a stagger is drawn as the game
+   animates it, and only then does the body fall. A game's dying soldier who shot from the floor
+   as a limp body was the bug that made the list; look for scripted deaths in every monster.
+7. Its items at home and lent: how each lies, turns, bobs and glows (`item_turns`, `item_glows`), read
+   by one function wherever the item is drawn, so another game that borrows it sees it move as its own
+   game does.
+8. Its gibs, filters and statics; the live map's icon for each of its items (`livemap/icons.hpp`).
    Its players show there with nothing done here (a little person in his side's colour,
    `livemap/pawn.hpp`) until the map can draw their model ([demos](demos.md) step 7).
 
@@ -73,8 +82,6 @@ player carries in the third person. The held weapon in the first person is its o
 
 ## Gaps
 
-- The third family is drawn at quality 0 in the `q3-look` lab, not yet in the window, and not
-  yet by the morph pass (quality 1 to 10: its parts joined into one form).
 - The sector family's sprites in the morph pass.
 
 ## Labs and tests

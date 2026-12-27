@@ -72,7 +72,6 @@ in its layer and its default a `same` row, and flips the audit's row.
   `cheats`, recording size and port (B5).
 - `toggle` (flips in one game, cycles in the other): a per-game command layer.
 - The move rate: Quake II's `cl_maxfps` as `own`.
-- No census yet of the third game's settings.
 
 ## Lessons
 
