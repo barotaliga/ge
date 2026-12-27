@@ -167,6 +167,7 @@ void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t 
   }
   e.answered = true;
   e.again = false;
+  e.heard_us = now_us;
   e.info = std::move(info);
   e.more.own_keys = e.info.keys.size();
   if (!e.more.keys.empty()) join_keys(e);

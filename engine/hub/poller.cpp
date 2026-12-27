@@ -159,6 +159,13 @@ bool record_shown(const Poller& p, const gn::Status& s) {
   return !p.config.shown || p.config.shown(s);
 }
 
+bool node_carried(const HubNode& n) {
+  if (n.kind == gn::NodeKind::game) return !n.status.streams.empty();
+  if (n.kind != gn::NodeKind::tv) return false;
+  return std::any_of(n.status.keys.begin(), n.status.keys.end(),
+                     [](const auto& kv) { return kv.first == kSourceKey && !kv.second.empty(); });
+}
+
 void poller_attach_broadcasts(Poller& p) {
   for (HubNode& n : p.nodes) {
     std::erase_if(n.status.streams,
@@ -251,6 +258,10 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
     }
   }
   poller_attach_broadcasts(p);
+  // A match on a broadcast is asked at the busy pace whoever plays it: its Watch page is open, or
+  // may be. Said here, since a record just read has no broadcast laid on it yet.
+  for (HubNode& n : p.nodes)
+    if (node_carried(n)) n.due_us = std::min(n.due_us, now_us + p.config.busy_us);
 }
 
 bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,

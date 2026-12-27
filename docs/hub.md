@@ -68,7 +68,7 @@ team's score is the sum of its players'. What differs by game is only words and 
 ### How the hub learns the state
 
 - **Masters**: each configured master's list every 4 hours, and whenever a heartbeat list changes.
-- **Servers**: every known server's status every 30 s; servers with a human playing every 4 s.
+- **Servers**: every known server's status every 30 s; servers with a human playing, or carried by a broadcast, every 4 s.
   All queries of a round run at once, paced so a thousand servers do not burst; a server silent
   for the round drops out of it.
 - **Broadcasts**: a server's status record names its streams (node address, stream id, delay,
@@ -554,7 +554,7 @@ Next: Fall Line's live races on its hub, once it has a dedicated server (M17k).
   `ServerGame::fill_status`.
 
 - **M56b** (`hub-api`): `engine/hub` is the hub. `poller.hpp` reads every master's list (each
-  60 s) and asks each listed node for its record (each 30 s, each 4 s while a human plays there),
+  60 s) and asks each listed node for its record (each 30 s, each 4 s while a human plays there or a broadcast carries it),
   keeping one `HubNode` a node with its last record and a count of its changes; a node no master
   lists is dropped once its record is 90 s old. `spec.hpp` is a game's `HubSpec` (its name,
   protocol, modes and their weights, the score's column) and the interest rule. `api.hpp` answers
@@ -618,7 +618,8 @@ Next: Fall Line's live races on its hub, once it has a dedicated server (M17k).
 - **M56f** (`se-hub`): the classic adapter. A game whose servers already speak a status protocol
   of their own gives the hub its query (`HubSpec::browse`, the engine's `net::ServerQuery`), and
   `browse.hpp` reads them the way the game's server browser does: `--browse-master` (the game's
-  masters) and `--browse-server` (servers by hand) are asked every 30 s on a second UDP socket,
+  masters) and `--browse-server` (servers by hand) are asked every 30 s on a second UDP socket
+  (one a broadcast of the hub's own carries is asked every 4 s between, `node_carried`),
   and each answer becomes a record (`status_of`: the name, map, mode and slots, the roster with
   spectators flagged, the teams' frags added up, the phase from what the server says of its match). A status query that says nothing of
   bots (the classic one) lists a bot as a player; the engine's own record flags them.

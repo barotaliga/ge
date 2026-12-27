@@ -162,6 +162,26 @@ TEST(poller_asks_a_busy_node_more_often) {
   CHECK(w.poller.stats.records >= 18 + 4);
 }
 
+TEST(a_carried_match_is_asked_as_often_as_a_busy_one) {
+  World w(quick());
+  Node& bots = w.add(10, NodeKind::game, 0, 3);
+  w.add(11, NodeKind::game, 0, 3);
+  Node& tv = w.add(20, NodeKind::tv, 0, 0);
+  tv.status.keys = {{std::string(kSourceKey), to_string(sim_address(10, 27500))}};
+  w.run_s(6);
+  const HubNode* n = poller_find(w.poller, sim_address(10, 27500));
+  const HubNode* quiet = poller_find(w.poller, sim_address(11, 27500));
+  const HubNode* node = poller_find(w.poller, sim_address(20, 27500));
+  CHECK(n && node_carried(*n) && node && node_carried(*node));
+  CHECK(quiet && !node_carried(*quiet));
+  bots.status.players[0].score = 17;
+  tv.status.keys.push_back({"viewers", "2"});
+  w.run_s(1.5);
+  n = poller_find(w.poller, sim_address(10, 27500));
+  CHECK(n && n->status.players[0].score == 17);
+  CHECK(n && n->status.streams.size() == 1 && n->status.streams[0].viewers == 2);
+}
+
 TEST(poller_drops_a_node_gone_from_the_list) {
   World w(quick());
   w.add(10, NodeKind::game, 0, 1);
