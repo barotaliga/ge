@@ -13,6 +13,7 @@
 // ge:test tests/shooters_edge_servers_page_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,7 +28,7 @@ namespace shooters_edge::menu {
 
 // THE LIST'S COLUMNS (list_columns.hpp), arranged by the player and kept in `sb_columns`.
 struct ServerColumn {
-  enum : int { name, map, mode, players, ping, mod, state, address };
+  enum : uint8_t { name, map, mode, players, ping, mod, state, address };
 };
 const ListColumnsSpec& server_columns();
 

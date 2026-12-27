@@ -92,7 +92,7 @@ struct DemoLine {
 
 // THE LIST'S COLUMNS (list_columns.hpp), arranged by the player and kept in `menu_demo_columns`.
 struct DemosColumn {
-  enum : int { date, who, map, score, mode };
+  enum : uint8_t { date, who, map, score, mode };
 };
 inline constexpr int kDemosColumns = 5;
 const ListColumnsSpec& demos_columns();
@@ -164,6 +164,7 @@ class DemosPage {
   // boxes a look hands back (`set_boxes`) are then these rows'.
   bool in_columns() const { return columns_.up(); }
   ListColumns& columns() { return columns_; }
+  const ListColumns& columns() const { return columns_; }
   std::string place_name() const;
   const std::string& search() const { return search_; }
   // How far the library is ("812 of 3000 read"), or how many are listed.

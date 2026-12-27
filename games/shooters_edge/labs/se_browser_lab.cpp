@@ -342,6 +342,7 @@ void run(gl::Lab& lab) {
   int problems = 0;
   bool table_done = false;
   std::vector<Walk> walks;
+  walks.reserve(viewports.size() * 2);
   for (const Viewport& v : viewports) walks.push_back({v});
   for (const Viewport& v : viewports) walks.push_back({v, true});
   for (const Walk& walk : walks) {

@@ -767,8 +767,8 @@ void run(gl::Lab& lab) {
   {
     namespace gn = ge::net;
     constexpr std::string_view kServers[] = {
-        "!The Longest Yard all day|q3dm17|6|8|0|Ada:21:48|Brisk:17:66|Moss:12:32"
-        "|Tally:9:104|Rook:4:55|Vex:-1:81",
+        ("!The Longest Yard all day|q3dm17|6|8|0|Ada:21:48|Brisk:17:66|Moss:12:32"
+         "|Tally:9:104|Rook:4:55|Vex:-1:81"),
         "!Tourney night|q3tourney2|2|2|1",
         "!Camping Grounds team|q3dm6|5|12|3",
         "!Flags at the Courtyard|q3ctf2|8|8|4",

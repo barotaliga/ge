@@ -53,7 +53,7 @@ constexpr float kLeastWho = 90, kLeastNamed = 50;
 float right_of(const ui::Rect& r) { return r.x + r.w; }
 float foot_of(const ui::Rect& r) { return r.y + r.h; }
 
-std::string_view title_of(DemosColumn c) {
+std::string_view title_of(int c) {
   switch (c) {
     case DemosColumn::date:
       return "Date";
@@ -202,7 +202,7 @@ float search_and_place(Laid& to, const DemosPage& page, double t) {
 }
 
 struct Column {
-  DemosColumn what = DemosColumn::who;
+  int what = DemosColumn::who;
   float x = 0, wide = 0;
 };
 
@@ -211,7 +211,7 @@ struct Column {
 std::vector<Column> place_columns(const Laid& to, DemosPage& page, int first, int last,
                                   float wide) {
   std::vector<Column> out;
-  for (const DemosColumnRow& c : page.columns())
+  for (const ListColumnRow& c : page.columns().rows())
     if (c.shown)
       out.push_back({c.column, 0, to.pen.width(hud::rtcw_say(title_of(c.column)), kRowScale)});
   for (int r = first; r < last; ++r) {
@@ -227,11 +227,11 @@ std::vector<Column> place_columns(const Laid& to, DemosPage& page, int first, in
     for (const Column& c : out) sum += c.what == DemosColumn::who ? kLeastWho : c.wide;
     return sum;
   };
-  for (const DemosColumn less : {DemosColumn::mode, DemosColumn::date})
+  for (const int less : {DemosColumn::mode, DemosColumn::date})
     if (taken() > wide && out.size() > 1)
       std::erase_if(out, [&](const Column& c) { return c.what == less; });
   // Who played takes what is left over; with that hidden, the last column does.
-  const auto who = std::ranges::find(out, DemosColumn::who, &Column::what);
+  const auto who = std::ranges::find(out, int{DemosColumn::who}, &Column::what);
   Column& rest = who != out.end() ? *who : out.back();
   rest.wide = 0;
   float others = 0;
@@ -276,14 +276,14 @@ std::vector<Column> recordings(Laid& to, DemosPage& page, const ui::Rect& at, in
     to.pen.centred(hud::rtcw_say(title_of(c.what)), title, title.y + kButtonFoot);
     to.pen.frame({c.x, rows_top, c.wide, at.h - kRowTall}, kEdge);
   }
-  if (!page.in_columns()) to.press({at.x, at.y, at.w, kRowTall}, DemosPress::columns);
+  if (!page.columns().up()) to.press({at.x, at.y, at.w, kRowTall}, DemosPress::columns);
   for (int r = 0; r < fits; ++r) {
     const ui::Rect box{at.x, rows_top + kRowTall * static_cast<float>(r), at.w, kRowTall};
     if (r % 2 == 0) to.pen.fill(box, kBand);
     if (first + r >= last) continue;
     if (first + r == page.selected()) to.pen.fill(box, kChosen);
     recording_row(to, page.line(first + r), columns, box.y + kRowFoot, right_of(at));
-    if (!page.in_columns()) to.out.rows.push_back(box);
+    if (!page.columns().up()) to.out.rows.push_back(box);
   }
   if (page.count() > 0) return columns;
   const ui::Rect middle{at.x, rows_top + kRowTall * 2, at.w, kRowTall};
@@ -411,9 +411,9 @@ void arrange_columns(Laid& to, DemosPage& page, const ui::Rect& at,
   to.pen.frame(at, kEdge);
   to.pen.words("Columns", at.x + kCellPad, at.y + kRowFoot, kRowScale, kHint);
   float top = at.y + kRowTall + 4;
-  for (const DemosColumnRow& c : page.columns()) {
+  for (const ListColumnRow& c : page.columns().rows()) {
     const ui::Rect row{at.x + kCellPad, top, at.w - 2 * kCellPad, kBoxTall};
-    const bool on = static_cast<int>(to.out.rows.size()) == page.column_selected();
+    const bool on = static_cast<int>(to.out.rows.size()) == page.columns().selected();
     const bool room = std::ranges::find(placed, c.column, &Column::what) != placed.end();
     to.pen.fill(row, on ? kChosen : kRowBack);
     const float foot = row.y + kBoxFoot;
@@ -480,7 +480,7 @@ void folders(Laid& to, DemosPage& page) {
 }
 
 std::vector<std::string> list_keys(const DemosPage& page) {
-  if (page.in_columns()) return {"Left and right move it", "ENTER hides or shows it", "C done"};
+  if (page.columns().up()) return {"Left and right move it", "ENTER hides or shows it", "C done"};
   if (page.selected() == DemosPage::kSearch) return {"ENTER to the list", "ESC clears"};
   std::vector<std::string> keys{"SPACE scores", "F search", "O order", "C columns", "V video"};
   if (page.video_saved()) keys.emplace_back("E shows it");
@@ -516,7 +516,7 @@ void demos_list(Laid& to, DemosPage& page, double t) {
 
   const ui::Rect panel = to.beside() ? ui::Rect{to.wide - kMargin - side, top, side, list.h}
                                      : ui::Rect{kMargin, bottom - under, to.inner(), under};
-  if (page.in_columns()) {
+  if (page.columns().up()) {
     arrange_columns(to, page, panel, placed);
   } else if (const Scoreboard* b = page.board(); b != nullptr) {
     scores_in(to, panel, score_lines(*b, *page.selection()), 0, true);

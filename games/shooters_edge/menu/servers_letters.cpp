@@ -112,7 +112,8 @@ void server_panel(const LetterSheet& s, const ui::Rect& box, const gn::ServerEnt
   const size_t told = lines.size();
   if (!e.info.keys.empty()) lines.push_back({});
   for (const auto& [key, value] : e.info.keys)
-    lines.push_back({cut_text(k.plain(key + " " + value), n), LetterInk::faded});
+    lines.push_back(
+        {cut_text(k.plain(std::string(key).append(" ").append(value)), n), LetterInk::faded});
 
   float y = box.y + k.pitch * 0.5f;
   if (sheet.picture && box.h > 14 * k.pitch) {
@@ -229,6 +230,7 @@ void draw_servers_letters(ui::DrawList& list, ServersPage& page, ServersSheet sh
     }
   }
   std::vector<int> order;  // each cell's column, as `lines` has them
+  order.reserve(columns.size());
   for (const PlacedColumn& c : columns) order.push_back(c.column);
   place_columns(columns, room.chars, ServerColumn::name, 16,
                 std::array{+ServerColumn::address, +ServerColumn::state, +ServerColumn::mod,
