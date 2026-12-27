@@ -208,6 +208,26 @@ TEST(servers_from_the_master_and_by_name_are_browsed_nodes) {
   CHECK(w.node(20)->status.phase == gn::StatusPhase::playing);
 }
 
+TEST(a_carried_server_is_asked_between_the_refreshes) {
+  World w;
+  w.poller.config.busy_us = 1000000;
+  w.run(0, 3000000);
+  // The hub's own relay carries the first server: a TV node that names it as its source.
+  HubNode tv;
+  tv.address = gn::sim_address(60, kPort);
+  tv.kind = gn::NodeKind::tv;
+  tv.have = true;
+  tv.status.keys = {{std::string(kSourceKey), gn::to_string(gn::sim_address(20, kPort))}};
+  w.poller.nodes.push_back(tv);
+  w.servers[0].reply = "Duel Hall|tower|1on1||2|ann::13:;bo::9:";
+  w.servers[1].reply = "Team Two|keep|4on4||8|cy:red:30:;di:red:5:;ed:blue:11:;fy::0:s";
+  w.run(3005000, 5000000);
+  CHECK(w.browse.stats.refreshes == 1);
+  CHECK(w.node(20)->status.players[0].score == 13);
+  CHECK(w.node(20)->status.streams.size() == 1);     // still carried after the answer
+  CHECK(w.node(21)->status.players[0].score == 20);  // the others wait for the refresh
+}
+
 TEST(a_silent_server_is_dropped) {
   World w;
   w.run(0, 3000000);

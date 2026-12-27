@@ -117,7 +117,7 @@ white-space:nowrap;font-variant-numeric:tabular-nums}
 table.score{width:calc(100% - 32px);margin:10px 16px 4px;border-collapse:collapse;font-size:14px;
 font-variant-numeric:tabular-nums}
 table.score td,table.score th{padding:4px;text-align:left}
-table.score td+td,table.score th+th{text-align:right}
+table.score td+td,table.score th+th{text-align:right;white-space:nowrap}
 table.score th,table.num th,table.players th,table.demos th{color:var(--dim);font:600 11px var(--display);
 text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line);padding-bottom:6px}
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
@@ -240,6 +240,7 @@ table.players td,table.players th,table.demos td,table.demos th{padding:8px}}
 /* a game's own look (skin.cpp): its letters, and the shapes its pages take */
 .banner{display:none;height:150px;border-bottom:3px solid var(--line)}
 .gl{line-height:1.25}.gl b{display:inline-flex;flex-wrap:wrap;max-width:100%;vertical-align:middle}
+table.score td+td .gl b{flex-wrap:nowrap;max-width:none}
 .gl i{display:inline-block;width:1em;height:1em;overflow:hidden;color:transparent;font:inherit;line-height:1;
 font-size:max(var(--gl,16px),8px);background-size:16em 16em;-webkit-mask-size:16em 16em;mask-size:16em 16em;
 background-position:var(--g);-webkit-mask-position:var(--g);mask-position:var(--g)}

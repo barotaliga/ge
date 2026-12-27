@@ -155,6 +155,7 @@ struct ServerEntry {
   int ping_ms = -1;  // -1: no reply yet
   int tries = 0;
   int64_t asked_us = -1;  // the last query's send; -1 never
+  int64_t heard_us = -1;  // the last answer's arrival; -1 never
   bool again = false;     // answered, and asked again (`server_list_requery`)
   ServerMore more;
 };

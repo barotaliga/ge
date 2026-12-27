@@ -13,8 +13,9 @@
 // unread (`have` false, `hidden` true): the pages pass it by, and it is asked again in its turn.
 //
 // The periods follow the design: the list every `list_us`, each node's status every `status_us`,
-// or every `busy_us` while a human plays there (the pages want those fresh). A node whose last
-// answer is older than `drop_us` and that no master lists is dropped.
+// or every `busy_us` while a human plays there or a broadcast carries it (the pages want
+// those fresh). A node whose last answer is older than `drop_us` and that no master lists is
+// dropped.
 //
 // ge:summary The hub's poller: the masters' lists and every node's status record, as an index
 // ge:keywords hub poller index master list status record cookie busy refresh drop node
@@ -42,7 +43,7 @@ struct PollerConfig {
   uint8_t kinds = net::kAllKinds;
   int64_t list_us = 60000000;    // every master's list this often
   int64_t status_us = 30000000;  // each node's status this often
-  int64_t busy_us = 4000000;     // ... and this often while a human plays there
+  int64_t busy_us = 4000000;     // ... and this often while played or carried (`node_carried`)
   int64_t retry_us = 1000000;    // an ask not answered is sent again this often
   int tries = 3;                 // ... this many times, then it waits for its next turn
   int64_t drop_us = 90000000;    // unlisted and silent this long: dropped
@@ -114,6 +115,9 @@ inline constexpr uint8_t kStreamNamedByNode = 0x80;
 // those of the last call taken off first; `poller_update` calls it. A source on loopback or
 // "any" is the TV node's own host.
 void poller_attach_broadcasts(Poller& p);
+// A broadcast carries this game's match, or this is the TV node that carries one: someone may be
+// on its Watch page, so its record is asked for at the busy pace.
+bool node_carried(const HubNode& n);
 // A node asked for its record by hand from now on, as `PollerConfig::servers` are (a TV node the
 // hub started itself, relays.hpp); false when the hub holds as many nodes as it may. Pinned
 // already: nothing changes. `poller_unpin` drops it again.
