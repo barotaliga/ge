@@ -17,6 +17,27 @@
 
 #include "check.hpp"
 
+// Every header a row below names, so that a change to one is a change that reaches this test.
+#include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/hub_board.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/hub/looks.hpp"
+#include "shooters_edge/labs/stage_hooks.hpp"
+#include "shooters_edge/menu/classic_view.hpp"
+#include "shooters_edge/menu/own_look.hpp"
+#include "shooters_edge/net/join_quirks.hpp"
+#include "shooters_edge/net/module_forward.hpp"
+#include "shooters_edge/net/module_listen.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/server_asks.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/game_module.hpp"
+
 namespace {
 
 using Names = std::set<std::string, std::less<>>;
