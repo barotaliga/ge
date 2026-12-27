@@ -122,6 +122,10 @@ struct Q3ChatLine {
 constexpr int kQ3TeamChatMost = 8;    // lines the box holds at most
 constexpr int kQ3TeamChatWidth = 80;  // letters a line holds; a longer one runs onto the next
 
+// The crosshair's picture while a style stands in its place (`crosshair_styled`): whoever draws
+// the ops draws the style there (q3_hud_draw.hpp's `crosshair_style`).
+inline constexpr std::string_view kQ3StyledCrosshair = "*crosshair";
+
 // What the player turned on (the game's own switches, at its defaults).
 struct Q3HudSwitches {
   bool draw_2d = true, status = true, icons = true, icons_3d = true;
@@ -132,6 +136,7 @@ struct Q3HudSwitches {
   float crosshair_size = 24;
   int crosshair_x = 0, crosshair_y = 0;
   bool crosshair_health = true;
+  bool crosshair_styled = false;  // r_crosshair: the engine's style in the picture's place
   bool crosshair_names = true;
   float centre_seconds = 3;
   int team_chat_lines = 0;  // the team chat box's lines (0: no box)

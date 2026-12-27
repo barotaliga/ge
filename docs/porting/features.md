@@ -50,7 +50,7 @@ each.
 | Spent cases (`r_shells`) | `engine/render/casing.hpp`, `client/shells.hpp` | which gun throws which, and when (`Ejection`) | every game | the switch |
 | Blood on walls and floors (`r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | every game | the switch |
 | A burst body's blood (`r_blood_gibs` under `r_blood`) | `games/shooters_edge/app/gib_blood.hpp`, `client/world_fx_blood.cpp` | its pieces bleeding (a model's trail flag or its gib bit), or its own burst event and marks (Quake III Arena's `q3/client/q3_effect_meshes_kept.cpp`) | every game | 1 (a body's worth) |
-| Crosshair marks, colour, size | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
+| Crosshair, its colour, size, ten shared styles (`r_crosshair`) | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
 | Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |
 | The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | both | its classic bar |
 | Screenshots and the gallery | `engine/capture/screenshot.hpp`, `gallery.hpp` | a key and a folder | both | on |

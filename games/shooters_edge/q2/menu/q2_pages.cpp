@@ -42,6 +42,7 @@
 
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 
+#include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/q2/menu/q2_menu_look.hpp"
 
 namespace shooters_edge::menu {
@@ -475,6 +476,7 @@ constexpr Entry kQ2[] = {
     back("screen"),
 
     spin("crosshair", "crosshair", "crosshair type", kCrosshair),
+    spin("crosshair", kCrosshairStyleRow, "crosshair style", kCrosshairStylesLower),
     spin("crosshair", "ch_scale", "crosshair scale", kChScale),
     toggle("crosshair", "ch_health", "color by health"),
     slide("crosshair", "ch_red", "red channel", 0, 1, 0.1),
