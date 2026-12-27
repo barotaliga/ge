@@ -106,6 +106,11 @@ rounds of each build in turn, every round the same to 0.1 ms.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | The clouds as key frames of light: a layer marched into a dome of light shares once in 3 s, a band a frame, then blended and lit each frame, in place of a march a frame for the picture; the stars drawn as quads in place of a search of a star map in each pixel | 2.2 → 1.1 (3.1 → 2.1) | 2.4 → 1.5 (3.5 → 2.5) | 1.9 → 1.3 (2.7 → 2.3) | 2.7 → 1.8 (3.6 → 2.7) | 1.5 → 0.6 (2.3 → 1.3) | 0.3 → 0.3 (1.1 → 1.1) | `render/cloud_dome.cpp`, `clouds.wgsl`, `stars.wgsl` |
 
+Tried and left out: the cloud lit before the sky, so the sky pass works nothing out where no light gets
+by. On the software adapter the `sky` pass fell by a quarter to a third; on the M3 Max at 2560 wide it
+fell by 0.02 to 0.13 ms while `clouds.march` and `clouds.lit` rose by more, and every cloudy scene was
+0.08 to 0.30 ms slower. A saving measured on a software adapter is a guess until the GPU has timed it.
+
 What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
 
 Painted skies, `labs sky-paint --bench=120 --sides=none --types=all` on the same machine at 1920 x
@@ -765,7 +770,7 @@ and after on a quiet machine):
 | The bake thread's work split in three (the moon's maps; the moon's face and the stars; the noise, marks and colours), each threaded within, so a load that comes soon after the window opens waits for less | not yet timed on the Mac, where the first load waited 21 to 24 ms in `sky.stars_moon` | `engine/render/bakes.cpp`, `moon.cpp` |
 | The far land's mesh is built with the load only at the skies' top stop, which alone draws it (`r_skies_quality` high: r_quality 9 and 10); below, it is left to the first frame that asks. Every modern load built it, kept the bake pool busy with it and waited for its end. MetalFX's side device and pass are made when the upscale first wants them, not by every load | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, `load.world` 3.4-3.5 → 2.5-2.6 s, `load.read` 0.56-0.59 → 0.43-0.47 s. On an M3 Max the two were 77 and 27 ms of the load. The run's digest unchanged | `client/world_draw_read.cpp`, `client/world_draw_internal.hpp` |
 | The map's read does its waiting side by side: the models are opened first and their enhanced skins unpack on threads of their own while the scene is read (`start_models`, `finish_models`), and so do the rebaked light and the search of the palette for the classic grade; the textures' atlas and the relief's mips are laid on every core; and the 3D-card look's second set of every texture is made only for a world read in that look (`look::read_for_gl`), half the atlas and about 50 MB of the GPU's memory in every other. No bit of any picture changes | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, medians of three runs each in turn on a busy host: `load.read` 536 → 376 ms (at most 0.7 of it the palette, from 18; the rebake 43 → 0.4), `load.bsp` about 320 → 215. Quake II demo2 359 → 239 ms and Quake III four 583 → 406 ms of `load.read`, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `client/world_draw_read.cpp`, `world_models_read.cpp`, `brush/app/draw_data_atlas.cpp` |
-| The enhanced cache's pictures are read straight off the disk (`StoredPng`): they lie there uncompressed, yet most of a read was two checksums and three copies. A wall's relief takes the channels it wants from its three files a row at a time. The textures go largest first, on up to 16 threads of the read's own (`brush/own_threads.hpp`; the shared pool has 8 and serves one call at a time), so no big one is begun last; the rebaked light starts first and is smoothed on such threads too, its sums across a row at once (78 → 45 ms on one core); the listed models are made side by side before the list is walked; and the skins' unpacked copies are shared, not copied, and shrunk a row at a time | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: medians of three runs each in turn, `load.read` 274 → 157 ms (`load.read.scene.textures` 112 → 55, `load.read.models` 113 → 47); Quake II demo2, no enhanced cache, 234 → 191, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `brush/own_threads.hpp`, `brush/light_sources.cpp`, `client/world_models_read.cpp` |
+| The enhanced cache's pictures are read straight off the disk (`StoredPng`): they lie there uncompressed, yet most of a read was two checksums and three copies. A wall's relief takes the channels it wants from its three files a row at a time. The textures go largest first, on up to 16 threads of the read's own (`core/side_work.hpp`; the shared pool has 8 and serves one call at a time), so no big one is begun last; the rebaked light starts first and is smoothed on such threads too, its sums across a row at once (78 → 45 ms on one core); the listed models are made side by side before the list is walked; and the skins' unpacked copies are shared, not copied, and shrunk a row at a time | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: medians of three runs each in turn, `load.read` 274 → 157 ms (`load.read.scene.textures` 112 → 55, `load.read.models` 113 → 47); Quake II demo2, no enhanced cache, 234 → 191, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `core/side_work.hpp`, `brush/light_sources.cpp`, `client/world_models_read.cpp` |
 | The same pictures read 128 KB at a time on the Mac too: its standard library fills a stream's read of any size 4 KB at a time unless the stream is given a buffer before it is opened (`StoredPng::open`). A glow is read a row at a time instead of as a picture of its own. And the atlases' levels are no longer written to zero, then filled, by one thread each: they are left unwritten and filled in 2 MB pieces side by side (`brush/app/texels.hpp`) | Twenty of the cache's files read twenty times on the container with the Mac's kind of library (libc++): 384,806 reads and 3.4 GB/s → 24,406 and 5.8 GB/s. Quake demo1, r_quality 5, enhanced cache, 4-core container, three runs each in turn: `load.read` 173-183 → 164-169 ms, the atlases made 13-21 → 7-14. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `brush/app/texels.hpp`, `draw_data_atlas.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
@@ -1758,3 +1763,36 @@ median of three runs of 900 frames; a frame is late past 16.7 ms.
 
 With `--memory`, where frame and job both wade through 8 MB a thread, every way costs more (the
 machine's memory is shared whatever the priority) and the order at the frame's end is the same.
+
+What the games gained when their long work moved onto it (release build, the same container, each
+build twice in turn; the bytes made are the same):
+
+| What | Before | After |
+| --- | --- | --- |
+| DM1's light rebaked by classic enhance | 10.0 s | 9.1 s |
+| The same with a game's thread beside it (5 ms of work, sixty times a second) | 11.4 s, 141 and 160 frames late of about 670 | 10.8 s, 4 and 0 late of about 645 |
+| A cancel while E1M1's light is worked out | 19.4 s | 4 ms |
+
+Before, the light ran on the pool a frame needs, at the frame's own priority, and a cancel waited for
+the map to end.
+
+## The doors a lit pixel asks
+
+A lamp of the living light named every door in its reach, up to 63, and each pixel it lit was tested
+against all of them. On the M3 Max at 2560 x 1440 (`r_quality 9`), with no door tested at all the frame
+fell by 0.78 ms at the dearest of six spots in Return to Castle Wolfenstein and by 0.02 to 0.43 at the
+others; the 1,024 names shared by all lamps ran out on a map of 83 doors, and the lamps after that shone
+through closed ones. Now a lamp leaves out the doors that stand before no tile it lights, most of them
+in rooms its reach goes to and its light does not, and each cell of its square of 256 ways names the
+doors that way (`render/relight_door_ways.hpp`). The test's level, 60 lamps with a reach of 29 to 103 m
+among 83 doors, each lighting what lies within 8 m, 24,000 ways to what they light:
+
+| | Before | After |
+| --- | --- | --- |
+| Doors a pixel is tested against, for each lamp that lights it, mean | 60 or so | 0.25 |
+| Lamps worked out again while every door rests | all | none |
+
+Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). On the M3 Max at
+2560 x 1440 (`r_quality 9`, median of three rounds) what the living light adds to a frame of Return to
+Castle Wolfenstein went from 1.13 to 0.78 ms at one spot of escape2, 0.81 to 0.30 in forest and 0.31 to
+0.10 on mp_beach, every picture the same to the last pixel.

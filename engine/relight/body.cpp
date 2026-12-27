@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "relight/lattice.hpp"
+#include "relight/sky_seen.hpp"
 
 namespace ge::relight {
 
@@ -137,18 +138,10 @@ void sky_change(const Asked& a, const bake::SkyDome& now, uint32_t t, float show
   if (!a.field.dome) return;
   const bake::SkyDome& built = *a.field.dome;
   const Tile& tile = a.field.tiles[t];
-  const size_t first = a.field.tiles.size() + a.field.glows.size();
   double more[3] = {0, 0, 0};
-  for (const uint32_t n : tile.node) {
-    const Node& node = a.field.nodes[n];
-    const Link* l = &a.field.links[node.first];
-    for (uint32_t i = 0; i < node.count; i++, l++) {
-      if (l->tile < first) continue;
-      const size_t piece = l->tile - first;
-      for (size_t k = 0; k < 3; k++)
-        more[k] += double{l->weight} * (now.light[piece][k] - built.light[piece][k]) / 4;
-    }
-  }
+  sky_seen(a.field, t, [&](size_t piece, double share) {
+    for (size_t k = 0; k < 3; k++) more[k] += share * (now.light[piece][k] - built.light[piece][k]);
+  });
   for (int k = 0; k < 3; k++)
     shown[k] = std::max(shown[k] + static_cast<float>(more[k] * double{tile.albedo[k]}), 0.0f);
 }

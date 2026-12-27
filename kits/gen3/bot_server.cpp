@@ -36,7 +36,7 @@ void add_bot_server_settings(con::Cvars& cvars, const BotServerDefaults& from) {
   if (add({.name = "bot_minplayers",
            .fallback = fill,
            .flags = con::kServer | con::kServerInfo,
-           .help = "Bots join or leave every ten seconds until the game, or each team, has this "
+           .help = "Bots join or leave, one at a time, until the game, or each team, has this "
                    "many players.",
            .values = fill_values,
            .related = "bot_enable"}))

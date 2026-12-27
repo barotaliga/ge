@@ -54,7 +54,7 @@ ge tool classicenhance -- run <src> --only=textures --force --scale=4 --limit=8
 ge tool classicenhance -- status <src>               # what the cache holds for this pack
 ```
 
-A stage cut off between items (a cancel, a killed process, a failure) resumes on the next run
+A stage cut off (a cancel, a killed process, a failure) resumes on the next run
 with the same options: each stage but the pack and the models keeps a journal,
 `<stage>.partial` in the pack's cache folder (its key, then a line for each item whose files
 are written), and the rerun skips every item the journal holds. A long CPU bake stopped at 186
@@ -112,10 +112,13 @@ In the game the player does not run the tool: the classic-enhance menu (`menu.hp
 from a menu over the engine's own (`engine/ui`). Its root page picks the pack among those found on
 the machine, starts ENHANCE and opens the switches. ENHANCE starts an `EnhanceJob`
 (`progress.hpp`): the pipeline on its own thread, reporting every stage's start, every item and
-its end (`RunOptions::progress`), and stopping after the item it is on when cancelled
-(`RunOptions::cancel`, the stages finished kept). A `ProgressBoard` keeps what the reports say
+its end (`RunOptions::progress`), and stopping when cancelled (`RunOptions::leg`, a leg of the
+engine's side work, `core/side_work.hpp`; the stages finished kept): after the item it is on, or
+within milliseconds inside a map's light, which keeps no file of that map. Every thread it works on
+gives way to the game's, so the frames stay whole while it runs. A `ProgressBoard` keeps what the reports say
 for the drawing thread: each stage's state (waiting, working, up to date, done, failed), its
-count and the item it is on, the run's whole fraction (each stage alike, a skipped one whole), the
+count and the item it is on, the run's whole fraction (each stage alike, a skipped one whole; the
+job's own share where it is further, so the bar moves inside a big map's light), the
 time so far and the time left at the running stage's own rate, and the last six textures, the
 pack's picture beside its enhanced albedo, shrunk to 96 texels.
 
@@ -194,7 +197,7 @@ material reads. There is one upscaler and no setting for it. `texture.hpp` is th
   the slope or the ring its texels stood for.
 - **Size.** No side passes 4096 texels: a picture that would is drawn at the largest scale that
   fits (`fitted_scale`), and one already that large only gets its maps.
-- **Several at once** (`workers.hpp`): one a core, waiting for each other when together they would
+- **Several at once** (`core::run_pieces`, beside the game): one a core, waiting for each other when together they would
   not fit in memory (`grow_large`). The files are the same bytes as one at a time.
 
 It runs on the CPU, needs no download, and takes about 7 s of one core for a 256 x 256 picture at

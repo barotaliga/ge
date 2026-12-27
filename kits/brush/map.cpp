@@ -19,8 +19,8 @@
 #include <vector>
 
 #include "brush/map.hpp"
-#include "brush/own_threads.hpp"
 #include "brush/survey.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::brush {
 
@@ -334,7 +334,7 @@ void build_phs(Map* map) {
       }
     }
   };
-  on_own_threads(pieces, piece, threads_beside_a_game());
+  core::run_pieces(pieces, {}, {}, piece);
   for (size_t c = 0; c < rows; ++c) {
     const size_t first = kinds[kind_of[c]].first;
     if (first != c) std::memcpy(m.phs.data() + c * bytes, m.phs.data() + first * bytes, bytes);

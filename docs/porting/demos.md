@@ -143,7 +143,7 @@ replay opens before the shot, and the picture comes back to where it left
 | Seeking, speed, skips, highlights, autotrack | Quake's later clients and tools | the shared transport, both games |
 | The radar and the live map on the hub | Quake's community tools | `engine/replay/radar.hpp`, `engine/overview` |
 | Voice kept in recordings | ours | `.qwdv`-style recordings, both games |
-| A demo as a video with sound | ours | `engine/capture` |
+| A demo as a video with sound, saved from the menu or while watching | ours | `engine/capture`, `client/video_save.hpp` for every game |
 
 | Drawback left behind | How |
 | --- | --- |

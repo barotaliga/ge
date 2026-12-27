@@ -78,6 +78,24 @@ TEST(find_prints_a_line_a_demo) {
   const std::string said = t.say("demo_find map:keep 30-12");
   CHECK_MSG(said.find("2004-03-19  keep  red 30, blue 12  ") == 0, said);
   CHECK_MSG(said.find("1 demo.") != std::string::npos, said);
+  // Names drawn in the high half of a game's own letters are printed as the game reads them.
+  t.lib.set_reader(
+      [](const std::string&, RecordingFacts& out, std::string&) {
+        out.map = "keep";
+        out.players.resize(1);
+        out.players[0].name = "\xf2\xe5\xe4";
+        out.players[0].score = 7;
+        return true;
+      },
+      "2");
+  t.lib.set_plain_name([](std::string_view name) {
+    std::string out(name);
+    for (char& c : out) c = static_cast<char>(c & 0x7f);
+    return out;
+  });
+  t.lib.run_now();
+  CHECK_MSG(t.say("demo_find red").find("  keep  red 7  ") != std::string::npos,
+            t.say("demo_find red"));
   CHECK(t.say("demo_find elsewhere") == "No demos found.\n");
   CHECK(t.say("demo_index") == "1 of 1 demos read.\n");
   ge::test::clear_dir(dir);

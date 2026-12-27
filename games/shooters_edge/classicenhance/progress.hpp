@@ -12,8 +12,9 @@
 //   (`BoardView`) a view draws from on another thread. Its clock is the caller's (`on` takes the
 //   time), so a recorded run makes the same board every time and a lab pictures it.
 // - **A job** (`EnhanceJob`) runs the pipeline on a thread of its own with a board, and can be
-//   asked to stop: the pipeline checks between items and fails the stage it is in with
-//   "cancelled", keeping every stage it finished.
+//   asked to stop: the pipeline fails the stage it is in with "cancelled" (between items, or
+//   within a few points of a map's light), keeping every stage it finished. Its thread and the
+//   ones it starts give way to the game's (core/side_work.hpp).
 //
 // The time left is the running stage's rate (its seconds so far over its items so far, or the
 // last stage's that had one) times its items left. A waiting stage's items are not known until it
@@ -36,6 +37,7 @@
 #include <vector>
 
 #include "assets/image.hpp"
+#include "core/side_work.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 
 namespace ge::classicenhance {
@@ -67,7 +69,9 @@ struct BoardView {
   bool finished = false;  // every stage done or skipped
   bool failed = false;    // a stage failed (`error` says which and why)
   std::string error;
-  // How far through the whole run, 0..1: finished stages count whole, the running one by items.
+  double share = 0;  // the job's own word on it, finer than items (a big map's light)
+  // How far through the whole run, 0..1: finished stages count whole, the running one by items, or
+  // by `share` where that is further.
   double fraction() const;
 };
 
@@ -106,15 +110,16 @@ class EnhanceJob {
   // caller never waits for a whole pack to be read and hashed; a pack that does not open fails
   // the run's first stage with open_source's reason.
   bool start_at(std::string path, std::filesystem::path root, RunOptions opts);
-  void cancel() { cancel_.store(true); }
+  void cancel() { job_.give_up(); }
   bool running() const { return running_.load(); }
-  BoardView view() const { return board_.view(); }
+  BoardView view() const;
   // After the run: what `run_pipeline` reported (empty before it ends).
   RunReport report() const;
 
  private:
   ProgressBoard board_;
-  std::atomic<bool> cancel_{false}, running_{false};
+  core::SideJob job_;
+  std::atomic<bool> running_{false};
   std::thread thread_;
   mutable std::mutex mutex_;
   RunReport report_;

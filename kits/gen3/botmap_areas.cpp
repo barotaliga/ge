@@ -342,11 +342,11 @@ void cut_room(Work& k, int room, int plane) {
   k.hung.push_back({fork_id, 1});
 }
 
-// The loops below answer how many they made, or -1 once `onward` gave them up.
-int floor_cuts(Work& k, const mapc::Onward& onward) {
+// The loops below answer how many they made, or -1 once `leg`'s job is given up.
+int floor_cuts(Work& k, const core::Leg& leg) {
   int cuts = 0;
   for (size_t r = 0; r < k.rooms.size(); ++r) {  // the halves are appended and looked at in turn
-    if (!mapc::going_on(onward, r, k.rooms.size())) return -1;
+    if (!mapc::going_on(leg, r, k.rooms.size())) return -1;
     if (k.rooms[r].gone) continue;
     const int plane = best_cut(k, static_cast<int>(r));
     if (plane < 0) continue;
@@ -424,7 +424,7 @@ bool grounded(const Work& k, int room) {
   return std::any_of(panes.begin(), panes.end(), [&](int p) { return k.floor(p); });
 }
 
-int joins(Work& k, const mapc::Onward& onward) {
+int joins(Work& k, const core::Leg& leg) {
   int count = 0;
   bool floored_only = true;
   // Whether two rooms may join never changes while both stand (a room's panes are its own from its
@@ -435,7 +435,7 @@ int joins(Work& k, const mapc::Onward& onward) {
     int this_round = 0;
     const size_t rooms = k.rooms.size();
     for (size_t r = 0; r < rooms; ++r) {
-      if (!mapc::going_on(onward, floored_only ? r : r + rooms, 2 * rooms)) return -1;
+      if (!mapc::going_on(leg, floored_only ? r : r + rooms, 2 * rooms)) return -1;
       const int room = static_cast<int>(r);
       if (k.rooms[r].gone || (floored_only && !grounded(k, room))) continue;
       tried.resize(k.rooms.size(), 0);
@@ -465,7 +465,7 @@ int joins(Work& k, const mapc::Onward& onward) {
 
 // Panes of one room on one plane, between the same rooms and of one kind, joined where convex: the
 // first two in the room's order that join, over and over until none do.
-int pane_joins(Work& k, const mapc::Onward& onward) {
+int pane_joins(Work& k, const core::Leg& leg) {
   struct Kind {  // what two panes must share, read before their corners
     int plane, kind, front, back;
     bool operator==(const Kind&) const = default;
@@ -473,7 +473,7 @@ int pane_joins(Work& k, const mapc::Onward& onward) {
   std::vector<Kind> kinds;
   int count = 0;
   for (size_t r = 0; r < k.rooms.size(); ++r) {
-    if (!mapc::going_on(onward, r, k.rooms.size())) return -1;
+    if (!mapc::going_on(leg, r, k.rooms.size())) return -1;
     Room& room = k.rooms[r];
     if (room.gone) continue;
     kinds.clear();
@@ -736,7 +736,7 @@ void store(const Work& k, const std::vector<BotBox>& boxes, int32_t map_checksum
 constexpr double kCutsEnd = 0.5, kJoinsEnd = 0.9;
 
 bool botmap_areas(const BotSpace& space, int32_t map_checksum, BotAreas& out, std::string& error,
-                  const mapc::Onward& onward) {
+                  const core::Leg& leg) {
   out = BotAreas{};
   Work k;
   k.planes = space.planes;
@@ -747,12 +747,12 @@ bool botmap_areas(const BotSpace& space, int32_t map_checksum, BotAreas& out, st
     return false;
   }
   error = kBotMapGivenUp;  // unless all three get to their end
-  out.cuts = floor_cuts(k, mapc::stretch(onward, 0, kCutsEnd));
+  out.cuts = floor_cuts(k, leg.part(0, kCutsEnd));
   if (out.cuts < 0) return false;
-  out.joins = joins(k, mapc::stretch(onward, kCutsEnd, kJoinsEnd));
+  out.joins = joins(k, leg.part(kCutsEnd, kJoinsEnd));
   if (out.joins < 0) return false;
-  out.face_joins = pane_joins(k, mapc::stretch(onward, kJoinsEnd, 1));
-  if (out.face_joins < 0) return false;
+  out.face_joins = pane_joins(k, leg.part(kJoinsEnd, 1));
+  if (out.face_joins < 0 || !leg.go_on(1)) return false;
   error.clear();
   store(k, space.boxes, map_checksum, out);
   return true;

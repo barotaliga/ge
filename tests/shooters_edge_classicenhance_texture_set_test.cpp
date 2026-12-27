@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "core/side_work.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
@@ -92,12 +93,12 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
                                                  blocks("rock3")};
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_texture_set";
   ge::test::clear_dir(root);
-  const auto run = [&](const char* name, size_t workers, const std::atomic<bool>* cancel,
+  const auto run = [&](const char* name, size_t workers, ge::core::SideJob* job,
                        ce::StageResult* r) {
     ce::RunOptions o;
     o.textures = options();
     o.textures.workers = workers;
-    o.cancel = cancel;
+    if (job != nullptr) o.leg = job->leg();
     std::atomic<int> busy{0};
     o.progress = [&busy](const ce::Progress&) {  // never two reports at once
       CHECK(busy.fetch_add(1) == 0);
@@ -128,7 +129,8 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
     }
   // Stopped part way with several running, then run again: the journal's are kept and the index is
   // an uncut run's.
-  std::atomic<bool> stop{true};
+  ge::core::SideJob stop;
+  stop.give_up();
   ce::StageResult cut, again;
   CHECK(!run("cut", 3, &stop, &cut));
   CHECK(run("cut", 3, nullptr, &again));

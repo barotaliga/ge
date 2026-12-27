@@ -170,6 +170,8 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
       return Took::refused;
     }
     (name == "from" ? a.from : a.to) = t;
+  } else if (name == "beside") {
+    a.beside = std::strtol(value.c_str(), nullptr, 10);
   } else if (name == "highlight" || name == "gif-width") {
     (name == "highlight" ? a.highlight : a.gif_width) =
         static_cast<int>(std::strtol(value.c_str(), nullptr, 10));

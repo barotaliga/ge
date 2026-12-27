@@ -17,6 +17,29 @@
 @group(0) @binding(5) var<storage, read> links: array<u32>;      // nodes + 1 firsts, then the links
 @group(0) @binding(6) var<storage, read_write> live: array<u32>;
 @group(0) @binding(7) var<storage, read_write> sent: array<vec2u>;
+// Doorways (render/relight_doors.cpp): the head, then what is seen through one, the tiles lit
+// through one and their lamps.
+@group(0) @binding(8) var<storage, read> gates: array<vec4u>;
+
+fn lights(s: vec2u) -> vec3f {
+  return vec3f(unpack2x16float(s.x), unpack2x16float(s.y).x);
+}
+
+fn packed(e: vec3f) -> vec2u {
+  return vec2u(pack2x16float(e.rg), pack2x16float(vec2f(e.b, 0.0)));
+}
+
+// The map's gain on tile record `rec`, over its corners.
+fn tile_gain(rec: u32) -> f32 {
+  return 0.25 * dot(vec2f(1.0), unpack2x16float(book[rec + 7u]) + unpack2x16float(book[rec + 8u]));
+}
+
+fn door_open(door: u32) -> f32 {
+  if (door == 0xffffu) {  // no second one
+    return 1.0;
+  }
+  return changes[gates[0].z + door].x;
+}
 
 fn node_light(n: u32) -> vec3f {
   let at = info.info.x + 2u * n;
@@ -37,6 +60,10 @@ fn send_main(@builtin(global_invocation_id) id: vec3u) {
     let lamp = (book[rec + (k >> 1u)] >> ((k & 1u) * 16u)) & 0xffffu;
     e += changes[lamp].rgb * unpack2x16float(shares[k >> 1u])[k & 1u];
   }
+  let g = tile_gain(rec);
+  if (info.rows.x != 0u) {
+    e *= g;
+  }
   if (info.rows.w > 0u && live[2u * t] != 0u) {
     let names = live[2u * t + 1u];
     var guests = vec3f(0.0);
@@ -47,14 +74,51 @@ fn send_main(@builtin(global_invocation_id) id: vec3u) {
       }
     }
     // A guest shines past the mood's gain, which the shader puts on all that bounces.
-    let g = 0.25 * dot(vec2f(1.0), unpack2x16float(book[rec + 7u]) + unpack2x16float(book[rec + 8u]));
-    e += guests / max(g, 0.05);
+    e += select(guests / max(g, 0.05), guests, info.rows.x != 0u);
   }
   for (var c = 0u; c < 4u; c++) {
     e += 0.25 * node_light(book[rec + 9u + c]);
   }
   e *= unpack4x8unorm(grounds[2u * t].w).rgb;
-  sent[t] = vec2u(pack2x16float(e.rg), pack2x16float(vec2f(e.b, 0.0)));
+  sent[t] = packed(e);
+}
+
+// After the tiles have sent: a lamp whose light reaches a tile by a doorway lights it only as far as
+// that stands open.
+@compute @workgroup_size(64)
+fn door_lamps_main(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x + id.y * 16384u;
+  if (i >= gates[0].y) {
+    return;
+  }
+  let to = gates[1u + gates[0].x + i];
+  let first = 1u + gates[0].x + gates[0].y + to.y;
+  var e = vec3f(0.0);
+  for (var k = first; k < first + to.z; k++) {
+    e += changes[gates[k].x].rgb * bitcast<f32>(gates[k].y);
+  }
+  if (info.rows.x != 0u) {
+    e *= tile_gain(info.counts.z + to.x * kRelightTileWords);
+  }
+  sent[to.x] = packed(lights(sent[to.x]) + e * unpack4x8unorm(grounds[2u * to.x].w).rgb);
+}
+
+// Before the corners gather: what each sender is worth through its doorway, less what it was worth
+// when the field was built with the door open.
+@compute @workgroup_size(64)
+fn through_main(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x + id.y * 16384u;
+  if (i >= gates[0].x) {
+    return;
+  }
+  let g = gates[1u + i];
+  let was = lights(g.zw);
+  var now = was;
+  if (g.x != 0xffffffffu) {
+    now += lights(sent[g.x]);
+  }
+  sent[gates[0].w + i] =
+      packed(now * door_open(g.y & 0xffffu) * door_open(g.y >> 16u) - was);
 }
 
 @compute @workgroup_size(64)
@@ -66,8 +130,7 @@ fn gather_main(@builtin(global_invocation_id) id: vec3u) {
   var e = vec3f(0.0);
   for (var k = links[n]; k < links[n + 1u]; k++) {
     let link = links[k];
-    let s = sent[link >> 10u];
-    e += vec3f(unpack2x16float(s.x), unpack2x16float(s.y).x) * f32(link & 1023u);
+    e += lights(sent[link >> 10u]) * f32(link & 1023u);
   }
   e /= 1023.0 * 2.0;  // a weight is at most a half (render/relight.cpp)
   let at = info.info.x + 2u * n;

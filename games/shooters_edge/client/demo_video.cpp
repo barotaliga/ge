@@ -665,13 +665,16 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     return true;
   };
 
-  if (o.autotrack) {  // the hottest player's cuts, worked out over the whole demo first
+  const bool many = t.start.state.format == DemoFormat::multiview ||
+                    !t.start.multiview_source.empty() || t.start.eyes_source != nullptr;
+  const bool autotrack = o.autotrack || (o.autotrack_many && many);
+  if (autotrack) {  // the hottest player's cuts, worked out over the whole demo first
     DemoScan scan;
     if (!scan_demo(t.start, scan, error)) return false;
     if (!autotrack_plan(t.start, scan, o.autotrack_set, report.autotrack, error)) return false;
   }
   const auto follow = [&] {
-    if (!o.autotrack) return;
+    if (!autotrack) return;
     const int slot = autotrack_at(report.autotrack, vt);
     if (slot >= 0) t.demo.track = slot;
   };
@@ -694,6 +697,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     report.highlight = pick.text;
   }
   report.from_s = from;
+  report.length_s = length;
   DemoEyes eyes;
   eyes.behind = o.behind;
   eyes.jolt.scale = o.jolt;
@@ -855,123 +859,6 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   report.voice_concealed = voices.stats().concealed;
   report.talkers = voices.stats().talkers;
   return true;
-}
-
-std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoVideoReport& r) {
-  const auto num = [](double v) {
-    char b[32];
-    std::snprintf(b, sizeof b, "%g", v);
-    return std::string(b);
-  };
-  const auto clock = [](double s) {
-    const auto t = static_cast<long long>(std::floor(std::max(0.0, s) + 1e-3));
-    char b[32];
-    std::snprintf(b, sizeof b, "%lld:%02lld", t / 60, t % 60);
-    return std::string(b);
-  };
-  std::vector<std::string> out;
-  out.push_back("demovideo: " + r.found + " (" + r.format + ") -> " +
-                (o.file.empty() ? std::string("memory") : o.file));
-  if (!r.highlight.empty() || r.from_s > 0)
-    out.push_back("demovideo: the clip " + clock(r.from_s) + " to " + clock(r.to_s) +
-                  (r.highlight.empty() ? "" : ": " + r.highlight));
-  if (o.autotrack)
-    out.push_back("demovideo: autotrack: " + std::to_string(r.autotrack.cuts.size()) +
-                  " cuts to the hottest player over " + clock(r.autotrack.length_s));
-  out.push_back("demovideo: " + std::to_string(r.frames) + " pictures, " + num(r.seconds) + " s, " +
-                std::to_string(r.levels) + " levels, " + std::to_string(o.width) + "x" +
-                std::to_string(o.height) + " at " + num(o.fps) + " fps, " + r.container + " " +
-                r.codec + ", " + std::to_string(r.bytes) + " bytes, on " + r.adapter);
-  out.push_back("demovideo: " + std::to_string(r.sounds) + " sounds, " + std::to_string(r.loops) +
-                " loops, " + std::to_string(r.missing_sounds) + " names no pack has; voice " +
-                std::to_string(r.voice_frames) + " frames in " + std::to_string(r.voice_messages) +
-                " messages, " + std::to_string(r.voice_concealed) + " concealed");
-  const std::string words = r.text_font == "cache"   ? "the packs' console font, enhanced"
-                            : r.text_font == "packs" ? "the packs' console font"
-                            : r.text_font.empty()    ? ""
-                                                     : "the engine's charset";
-  out.push_back("demovideo: the words " + (words.empty() ? "off" : "in " + words) +
-                ", the status bar " +
-                (o.hud ? (r.hud_art == "packs" ? "in the packs' pictures" : "in the free pictures")
-                       : std::string("off")));
-  return out;
-}
-
-namespace out = ge::core::output;
-
-int demo_video_main(ge::console::Console& console, const Args& args, const SearchPath& files,
-                    const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
-                    const ::shooters_edge::hud::Hud* hud) {
-  const VideoSettings& video = playback.video;
-  // A video draws in the newer look, then video.cfg, then the + words again (video_cfg.hpp).
-  std::error_code ec;
-  const std::filesystem::path cfg = apply_video_cfg(
-      console, {std::filesystem::path(files.folder), std::filesystem::current_path(ec)}, args.plus);
-  out::status(std::string("shooters_edge: -demovideo in vid_classic ") +
-              (picture.classic ? "1" : "0") + ", " +
-              (cfg.empty() ? std::string("video.cfg's built-in defaults (no video.cfg in the game "
-                                         "folder or here)")
-                           : "video.cfg from " + cfg.string()));
-  auto device = ge::gpu::create_device({.label = "demovideo", .validation = 0});
-  if (!device) {
-    out::error("shooters_edge: no GPU device for -demovideo; see docs/rendering.md");
-    return 1;
-  }
-  DemoVideoOptions o;
-  o.demo = args.demovideo;
-  o.basedir = args.basedir;
-  o.folder = args.game;
-  o.file = args.video;
-  // The flags given win; video.cfg's cvars (video_cfg.hpp) fill the rest.
-  int width = args.width, height = args.height;
-  if (!args.size_given && !size_named(video.size, width, height)) {
-    out::error("shooters_edge: demo_video_size \"" + video.size +
-               "\" is not WxH or 480p, 720p, 1080p, 1440p, 4k; next: fix it in video.cfg");
-    return 2;
-  }
-  const std::string codec = args.codec_given ? args.codec : video.codec;
-  o.width = width & ~1;
-  o.height = height & ~1;
-  o.fps = args.fps_given ? args.fps : video.fps;
-  o.codec = codec == "none" ? "" : codec;
-  o.hud = video.hud;
-  o.hud_from = hud;
-  const shooters_edge::profiles::GameProfile* game =
-      shooters_edge::profiles::find_game(args.profile);
-  if (game != nullptr) o.game = &adapter_of(*game);  // its own recordings (Quake II's too)
-  o.text = video.text;
-  o.messages = video.messages;
-  o.seconds = args.to > args.from ? args.to - args.from : args.seconds;
-  o.from_s = args.from;
-  o.highlight = args.highlight;
-  o.gif_width = args.gif_width;
-  o.track = playback.track;
-  o.lerp = playback.lerp != 0;
-  o.curve = playback.lerp >= 2;
-  o.autotrack = args.autotrack;
-  o.picture = &picture;
-  o.xray = &playback.xray;  // a recording is watched: demo_xray as in the window
-  if (const ge::console::Cvar* c = console.cvars().find("v_deathcam"))  // as in the window
-    o.death_cam = c->integer();
-  const auto share_of = [&console](const char* name) {
-    const ge::console::Cvar* c = console.cvars().find(name);
-    return c != nullptr ? c->number : 0.0;
-  };
-  o.jolt = share_of("v_jolt") * share_of("v_motion");
-  DemoVideoReport r;
-  std::string error;
-  const auto shown = [](int64_t frame, double t, const ge::lab::Picture&) {
-    if (frame % 300 == 0)
-      out::status("demovideo: picture " + std::to_string(frame) + " at " +
-                  std::to_string(static_cast<int>(t)) + " s");
-  };
-  if (!demo_video(*device, files, o, r, error, shown)) {
-    out::error("shooters_edge: -demovideo " + args.demovideo + ": " + error +
-               "; see docs/shooters-edge.md § A demo as a video");
-    return 2;
-  }
-  for (const std::string& line : demo_video_lines(o, r)) out::status(line);
-  return 0;
 }
 
 }  // namespace shooters_edge::client

@@ -14,12 +14,13 @@
 #pragma once
 
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "console/cvar.hpp"
 
 namespace shooters_edge::labs {
 
@@ -74,8 +75,7 @@ inline std::string_view next_play_word(std::string_view& text) {
 }
 
 inline bool play_number(std::string_view word, double& out) {
-  const auto read = std::from_chars(word.data(), word.data() + word.size(), out);
-  return !word.empty() && read.ec == std::errc() && read.ptr == word.data() + word.size();
+  return ge::console::parse_number(word, out);
 }
 
 // The numbers `rest` begins with, at most `out.size()` of them; how many there were.

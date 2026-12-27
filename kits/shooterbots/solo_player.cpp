@@ -585,7 +585,7 @@ void SoloPlayer::walk(Now& now) {
   // The level has moved, or what he is after: his way may be another, or there may be one now.
   size_t moved = v.way.things.size();
   for (const WayThing& t : v.way.things)
-    moved = moved * 31 + static_cast<size_t>(static_cast<uint32_t>(t.state * 7 + t.id));
+    moved = moved * 31 + (static_cast<uint32_t>(t.state) * 7u + static_cast<uint32_t>(t.id));
   if (moved != moved_) {
     moved_ = moved;
     const bool large = legs_.way.opened > habits_.looks_large;

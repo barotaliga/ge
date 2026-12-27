@@ -30,7 +30,6 @@
 #include "shooters_edge/classicenhance/pictures.hpp"
 #include "shooters_edge/classicenhance/stage_run.hpp"
 #include "shooters_edge/classicenhance/texture_set.hpp"
-#include "shooters_edge/classicenhance/workers.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {
@@ -278,11 +277,12 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
   return true;
 }
 
-// One map's light rebaked into `dir`/lightmaps, its counts kept for a resumed run.
+// One map's light rebaked into `dir`/lightmaps, its counts kept for a resumed run; `leg`: the map's
+// part of the run.
 bool rebake_one(const std::string& name, std::span<const uint8_t> bytes, std::string_view path,
                 std::span<const uint8_t> palette, const fs::path& dir, const RunOptions& o,
-                Reports& rep, StageResult& r, uint64_t& luxels, uint64_t& bytes_out,
-                std::string* error, const brush::MaterialBook* book = nullptr,
+                const core::Leg& leg, Reports& rep, StageResult& r, uint64_t& luxels,
+                uint64_t& bytes_out, std::string* error, const brush::MaterialBook* book = nullptr,
                 const classic::content::SearchPath* src_files = nullptr, bool second = false) {
   brush::Map map;
   if (!brush::read_bsp(bytes, &map, error)) {
@@ -298,7 +298,9 @@ bool rebake_one(const std::string& name, std::span<const uint8_t> bytes, std::st
     lit = lights_46(map, *book, picture_means(drawn, src_files));
   brush::Rebaked baked;
   size_t size = 0;
-  if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &baked, &size,
+  LightmapOptions how = o.lightmaps;
+  how.leg = leg.part(0, sourced_light(map) ? 0.5 : 1);
+  if (!light_map(map, name, dir / "lightmaps", albedo, error, how, &baked, &size,
                  lit ? &*lit : nullptr))
     return false;
   // And again from the sources the player sees (r_light_sources 2), beside it.
@@ -307,8 +309,9 @@ bool rebake_one(const std::string& name, std::span<const uint8_t> bytes, std::st
         brush::palette_glows(map, palette, o.textures.fullbright_first);
     brush::Rebaked sourced;
     size_t more = 0;
-    if (!light_map(map, name, dir / "lightmaps", albedo, error, o.lightmaps, &sourced, &more,
-                   nullptr, &glows))
+    how.leg = leg.part(0.5, 1);
+    if (!light_map(map, name, dir / "lightmaps", albedo, error, how, &sourced, &more, nullptr,
+                   &glows))
       return false;
     luxels += sourced.stats.luxels;
     size += more;
@@ -339,6 +342,11 @@ bool resumed_map(const std::string& name, Reports& rep, StageResult& r, uint64_t
 bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, Reports& rep,
                    StageResult& r, std::string* error) {
   uint64_t luxels = 0, bytes = 0;
+  // The part of the run the next map is.
+  const auto next_part = [&] {
+    const double n = std::max<uint32_t>(rep.total, 1);
+    return o.leg.part(rep.done / n, (rep.done + 1) / n);
+  };
   if (src.full_colour()) {
     // A full-colour game: its maps through its search path; the means from the enhanced albedo.
     const classic::content::Profile& profile = *src.profile;
@@ -380,8 +388,8 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
         *error = "map '" + name + "' is listed but does not read; check the packs are whole";
         return false;
       }
-      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &book_of(map),
-                      map.files, map.files == src.second_files.get()))
+      if (!rebake_one(name, file, path, {}, dir, o, next_part(), rep, r, luxels, bytes, error,
+                      &book_of(map), map.files, map.files == src.second_files.get()))
         return false;
     }
     r.note = std::to_string(r.files) + " maps rebaked, " + std::to_string(luxels / 1000) +
@@ -412,8 +420,8 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
       if (failed) return false;
       continue;
     }
-    if (!rebake_one(name, vfs::pak_file(src.content(), *e), e->path, palette, dir, o, rep, r,
-                    luxels, bytes, error))
+    if (!rebake_one(name, vfs::pak_file(src.content(), *e), e->path, palette, dir, o, next_part(),
+                    rep, r, luxels, bytes, error))
       return false;
   }
   r.note = std::to_string(r.files) + " maps rebaked, " + std::to_string(luxels / 1000) +
@@ -588,6 +596,7 @@ bool run_models(const Source& src, const fs::path& dir, const RunOptions& o, Rep
   if (!classic::read_palette(*src.profile, pak, src.content(), &palette, error)) return false;
   ModelStats stats;
   ModelOptions models = o.models;
+  models.leg = o.leg;
   models.each = [&](const std::string& name, uint32_t done, uint32_t total) {
     if (done == 0) {
       rep.started(total);
@@ -617,21 +626,21 @@ struct PictureJob {
 // Every picture of `jobs` drawn large into pictures/enhanced/<name>.png, several at once, each also
 // kept as the pack has it (pictures/<name>.png) when `keep_source`; their lines under `heading`
 // in pictures/index.txt.
-bool draw_pictures(const std::vector<PictureJob>& jobs, size_t workers, bool keep_source,
+bool draw_pictures(const std::vector<PictureJob>& jobs, const RunOptions& o, bool keep_source,
                    const char* heading, const fs::path& dir, Reports& rep, StageResult& r,
                    std::string* error) {
   rep.started(jobs.size());
   std::mutex lock;  // over the reports, the journal and what follows
   bool failed = false;
-  over_workers(jobs.size(), workers, [&](size_t i) {
+  const auto one = [&](size_t i) {
     const PictureJob& job = jobs[i];
     {
       const std::lock_guard<std::mutex> held(lock);
-      if (failed) return false;
+      if (failed) return;
       if (rep.resumed(job.item) != nullptr) {
         r.files += keep_source ? 2 : 1;
         failed = !rep.item(job.item, error);
-        return !failed;
+        return;
       }
     }
     const assets::Image after = job.make();
@@ -640,18 +649,18 @@ bool draw_pictures(const std::vector<PictureJob>& jobs, size_t workers, bool kee
     const bool source = !keep_source || save_png(at, job.before);
     const bool wrote = source && save_png(big, after);
     const std::lock_guard<std::mutex> held(lock);
-    if (failed) return false;
+    if (failed) return;
     if (!wrote) {
       *error = "cannot write " + (source ? big : at).string();
       failed = true;
-      return false;
+      return;
     }
     r.files += keep_source ? 2 : 1;
     rep.keep(job.item, job.line);
     failed = !rep.item(job.item, error, &job.before, &after);
-    return !failed;
-  });
-  if (failed) return false;
+  };
+  core::run_pieces(jobs.size(), beside_a_game(o.textures), o.leg, one);
+  if (failed || rep.cancelled(error)) return false;
   std::string index = heading;
   for (const PictureJob& job : jobs) index += job.line + "\n";
   if (!classic::write_text(dir / "pictures" / "index.txt", index)) {
@@ -686,8 +695,7 @@ bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunO
       return enhance_picture(job.before, lettering_of(job.name), o.textures);
     };
   }
-  if (!draw_pictures(jobs, o.textures.workers, false, "# name width height\n", dir, rep, r, error))
-    return false;
+  if (!draw_pictures(jobs, o, false, "# name width height\n", dir, rep, r, error)) return false;
   r.note = std::to_string(jobs.size()) + " pictures at " + std::to_string(o.textures.scale) + "x";
   if (const size_t unread = paths.size() - jobs.size(); unread > 0)
     r.note += "; " + std::to_string(unread) + " that do not read left as they are";
@@ -709,8 +717,8 @@ bool run_pictures(const Source& src, const fs::path& dir, const RunOptions& o, R
                         " " + p.from,
                     dir, picture_rgba(p.picture, palette, p.transparent),
                     [&p, &palette, &o] { return enhance_picture(p, palette, o.textures); }});
-  if (!draw_pictures(jobs, o.textures.workers, true, "# name width height transparent-index from\n",
-                     dir, rep, r, error))
+  if (!draw_pictures(jobs, o, true, "# name width height transparent-index from\n", dir, rep, r,
+                     error))
     return false;
   r.note = std::to_string(pictures.size()) + " pictures, as the pack has them and at " +
            std::to_string(o.textures.scale) + "x";
@@ -874,9 +882,13 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   // them; every other stage runs as for any pack.
   const KnownSet* remade =
       source.set != nullptr && source.set->remade_sounds ? source.set : nullptr;
+  size_t nth = 0;
   for (const Stage s : kStages) {
     StageResult r;
     r.stage = s;
+    opts.leg = asked_for.leg.part(double(nth) / double(std::size(kStages)),
+                                  double(nth + 1) / double(std::size(kStages)));
+    nth++;
     const bool asked =
         opts.only.empty() || std::find(opts.only.begin(), opts.only.end(), s) != opts.only.end();
     const bool left = remade != nullptr && s == Stage::sounds;
@@ -888,6 +900,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
                                 : stage_key(s, opts);
     auto skip = [&](const char* why) {
       r.note = why;
+      opts.leg.go_on(1);
       report->stages.push_back(r);
       if (opts.progress) opts.progress({Progress::Kind::skipped, s, 0, 0, why, nullptr, nullptr});
     };
@@ -950,6 +963,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
       report->stages.back().note +=
           "; " + std::to_string(rep.skipped) + " kept from a run cut off before";
     }
+    opts.leg.go_on(1);
     if (opts.progress)
       opts.progress({Progress::Kind::finished, s, rep.done, rep.total, r.note, nullptr, nullptr});
   }

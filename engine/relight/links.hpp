@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <tuple>
 #include <vector>
 
 #include "relight/field.hpp"
@@ -23,18 +24,21 @@ namespace ge::relight {
 inline constexpr size_t kMostLinks = 48;
 // A link's tile while the pieces of what glows have no numbers yet: this and on, the sky's pieces.
 inline constexpr uint32_t kSkyLink = 0xffffff00u;
+inline constexpr uint32_t kEvenSky = 0xfffffffeu;  // a sky without pieces, seen through a door
 
 struct SeenTile {
-  uint32_t tile, dir;
+  uint32_t tile, dir, gate;
 };
 struct Found {
   Link link;
   std::array<float, 3> way;
+  uint32_t gate = kNoGate;
 };
 struct Glint {  // the rays of a corner that met one piece of what glows
   std::array<int, 4> piece;
   int rays;
   std::array<double, 3> way, at;
+  uint32_t gate = kNoGate;
 };
 
 // The pieces of what glows numbered in the order the corners meet them, each corner's last links
@@ -67,17 +71,17 @@ void name_glows(const bake::Scene& scene, const Glints& glints, Links& links, Fi
       field.glows[g].centre[k] = static_cast<float>(met[g][k] / met[g][3]);
 }
 
-// One link a tile met, weighed by its rays; past kMostLinks the least go, and the kept ones take
-// their share.
+// One link a tile met (one a doorway it is met through), weighed by its rays; past kMostLinks the
+// least go, and the kept ones take their share.
 template <class Hits, class World, class Out>
 void keep_links(Hits& hits, int good, const World& world, Out& out) {
   std::sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) {
-    return a.tile != b.tile ? a.tile < b.tile : a.dir < b.dir;
+    return std::tie(a.tile, a.gate, a.dir) < std::tie(b.tile, b.gate, b.dir);
   });
   for (size_t a = 0; a < hits.size();) {
     size_t b = a;
     double way[3] = {0, 0, 0};
-    for (; b < hits.size() && hits[b].tile == hits[a].tile; b++) {
+    for (; b < hits.size() && hits[b].tile == hits[a].tile && hits[b].gate == hits[a].gate; b++) {
       float d[3];
       world(hits[b].dir, d);
       for (int k = 0; k < 3; k++) way[k] += d[k];
@@ -85,7 +89,8 @@ void keep_links(Hits& hits, int good, const World& world, Out& out) {
     const auto n = static_cast<double>(b - a);
     out.push_back({{hits[a].tile, static_cast<float>(n / good)},
                    {static_cast<float>(way[0] / n), static_cast<float>(way[1] / n),
-                    static_cast<float>(way[2] / n)}});
+                    static_cast<float>(way[2] / n)},
+                   hits[a].gate});
     a = b;
   }
   if (out.size() <= kMostLinks) return;

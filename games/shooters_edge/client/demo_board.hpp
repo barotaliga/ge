@@ -58,6 +58,10 @@ struct DemoBoard {
   std::vector<DemoTeamScore> teams;  // the best first; empty without teams
 };
 
+// The board as it stands in `s` now (a server joined, a demo watched): its map, title, mode, rows
+// and teams; the rest is a file's.
+DemoBoard board_now(const DemoState& s);
+
 // `opened` (a demo as `open_demo` left it) read to its end. A recording that breaks on the way is
 // listed by what was read; false only when no level was met.
 bool read_demo_board(const Demo& opened, DemoBoard& out);

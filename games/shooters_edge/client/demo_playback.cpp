@@ -31,6 +31,7 @@ namespace gu = ge::ui;
 // The keys by their USB HID scancode (the platform's key numbers).
 constexpr int kKeyJ = 13, kKeyK = 14, kKeyL = 15, kKeyN = 17, kKeyP = 19, kKeySpace = 44;
 constexpr uint16_t kKeyB = 5, kKeyR = 21, kKeyS = 22;
+constexpr int kKeyV = 25;
 constexpr int kKeyHome = 74, kKeyPageUp = 75, kKeyEnd = 77, kKeyPageDown = 78, kKeyRight = 79;
 constexpr int kKeyLeft = 80, kKeyDown = 81, kKeyUp = 82;
 
@@ -438,6 +439,7 @@ void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, d
   if (tap(kKeyDown)) p.speed = step_speed(p.speed, -1);
   if (tap(kKeyPageDown) || tap(kKeyN)) p.jump_ask++;
   if (tap(kKeyPageUp) || tap(kKeyP)) p.jump_ask--;
+  if (tap(kKeyV)) p.video_wish = {.of = VideoWish::Of::moment};
   if (tap(kKeyHome)) p.seek_ask = 0;
   if (tap(kKeyEnd)) p.seek_ask = std::max(0.0, length - 1);
   for (const uint16_t k : {kKeyS, kKeyR, kKeyB})

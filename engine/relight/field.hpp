@@ -64,6 +64,9 @@ inline constexpr uint32_t kNone = 0xffffffffu;
 // On a tile in `lent_table`: no face covers this place, the tile is the nearest one a face does.
 inline constexpr uint32_t kLent = 0x80000000u;
 inline constexpr uint16_t kNoLamp = 0xffffu;
+// A GATE: the doors a way crosses, into Field::doors, one in each half of the number; kNoDoor in a
+// half: no more.
+inline constexpr uint32_t kNoDoor = 0xffffu, kNoGate = 0xffffffffu;
 
 struct Spec {
   double spacing = 0.08;        // m a cell; widened until the tiles fit `max_tiles`
@@ -128,7 +131,7 @@ struct Node {
 };
 
 struct Link {
-  uint32_t tile;  // past the last tile: Field::glows, from 0 again, then the sky's pieces
+  uint32_t tile;  // past the last tile: Field::glows, from 0 again, the sky's pieces, `through`
   float weight;   // the share of the corner's view it fills
 };
 
@@ -140,6 +143,20 @@ struct Glow {
   uint32_t material = 0;  // into Scene::materials
   float centre[3] = {0, 0, 0};
   float emit[3] = {0, 0, 0};
+};
+
+// What a corner sees through a doorway: the sender's stand-in, one a sender and gate.
+struct Through {
+  uint32_t tile = kNone;  // as a link names it, never a stand-in; kNone: a sky that never changes
+  uint32_t gate = kNoGate;
+  float light[3] = {0, 0, 0};  // what it sends as built
+};
+// A named lamp's light on a tile that comes by a gate.
+struct DoorLamp {
+  uint32_t tile = 0;
+  uint32_t lamp = 0;
+  uint32_t gate = kNoGate;
+  float share = 0;  // of Tile::share, what comes that way
 };
 
 struct Field {
@@ -162,9 +179,16 @@ struct Field {
   // before the sun, a storm coming on (render/relight.hpp's set_relight_sky).
   std::optional<bake::SkyDome> dome;
   // What a link may name: the tiles, what glows and the sky.
+  // Past them come the stand-ins of those seen through a doorway.
   size_t senders() const {
     return tiles.size() + glows.size() + (dome ? size_t{bake::kDomePieces} : 0);
   }
+  std::vector<bake::DoorBox> doors;  // the scene's, shut; the field has them open (doors.hpp)
+  std::vector<Through> through;
+  std::vector<DoorLamp> door_lamps;  // tile by tile
+  // The gain was put on what the tiles send, so the bounce reaches a corner past it (a lightmap at
+  // a mood of 0); false: the corner's own gain is on the bounce too.
+  bool sent_held = false;
   std::vector<Fixture> fixtures;  // each lamp's size and hue as the field took them
   Learnt learnt;  // Spec::learn: the lamps' colours and the sky's; no lamps: the scene's own
   size_t page_count() const { return pages.size() / (size_t{kPoints} * kPoints * kPageLamps); }

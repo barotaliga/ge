@@ -4,6 +4,7 @@
 //
 // ge:summary Tests the DEMOS page: search, places, folders, the board, playing, both looks
 // ge:keywords test demos menu_demos search folders add-folder scoreboard space take_demo wants_text
+// ge:keywords take_video save-video
 // ge:skill ui replay testing
 #include <chrono>
 #include <filesystem>
@@ -215,6 +216,31 @@ TEST(demos_show_their_scores_small_and_whole) {
   w.letter(' ');
   w.key(&MenuInput::accept);
   CHECK(w.menu.take_demo().ends_with("final.dem") && !w.menu.open());
+}
+
+TEST(demos_ask_for_a_video_of_the_one_selected_and_show_it) {
+  World w;
+  w.open();
+  w.letter('v');  // a window that makes none: nothing is asked
+  CHECK(w.menu.take_video().empty());
+  std::string stands, file;
+  w.page().set_videos({.words = [&](const std::string&) { return stands; },
+                       .saved = [&](const std::string&) { return file; }});
+  w.letter('v');
+  CHECK(w.menu.take_video().ends_with("new.dem") && w.menu.in_demos());
+  CHECK(w.menu.take_video().empty() && w.menu.take_demo().empty());
+  stands = "Saving the video: 40%.";
+  w.press({});
+  CHECK(w.page().note() == stands && !w.page().video_saved());
+  w.letter('e');  // none yet
+  CHECK(w.menu.take_video_shown().empty());
+  file = "videos/new.webm";
+  w.press({});
+  w.letter('e');
+  CHECK(w.page().video_saved() && w.menu.take_video_shown() == file);
+  w.key(&MenuInput::down);  // no recording: refused as a play is
+  w.letter('v');
+  CHECK(w.menu.take_video().empty() && w.page().note() == "It is no recording.");
 }
 
 TEST(demos_refuse_what_the_check_refuses) {

@@ -20,6 +20,7 @@
 #include "check.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu_support.hpp"
+#include "relight_two_rooms.hpp"
 #include "render/post.hpp"
 #include "render/trace.hpp"
 
@@ -66,6 +67,7 @@ b::Scene box() {
 }
 
 struct World {
+  std::vector<r::RelightDoor> doors;
   b::Scene scene = box();
   rl::Field field;
   ge::gpu::PipelineSet pipelines;
@@ -94,7 +96,7 @@ std::vector<float> run(ge::gpu::Device& d, World& w, float level, std::vector<b:
   for (int f = 0; f < frames; f++) {
     w.rec.begin_frame(d);
     r::set_relight_levels(w.relight, std::vector<float>{level});
-    r::prepare_relight(d, w.relight, guests, {}, seen);
+    r::prepare_relight(d, w.relight, guests, {}, seen, w.doors);
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     r::encode_relight(w.relight, w.pipelines, w.trace, w.rec, e);
     w.rec.end_frame(e);
@@ -273,6 +275,67 @@ TEST(the_sky_can_change) {
   CHECK(d->errors.load() == 0u);
 }
 
+// A door between two rooms shuts: the corners come to what they would hold had the doorway been
+// walled up, with the lamp behind it on or half down; ajar they hold something between; open again
+// the light is back.
+TEST(a_shut_door_holds_the_bounce_back) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  w.scene = ge::test::two_rooms(false);
+  w.scene.doors.push_back(ge::test::kDoorway);
+  CHECK(make(*d, w));
+  rl::Spec spec;
+  spec.occlusion = 0;
+  const b::Scene walled_up = ge::test::two_rooms(true);
+  const rl::Field walled = rl::build_field(walled_up, spec);
+  // What a corner of the dark room, off the doorway, holds with the doorway walled up; by place.
+  const auto dark = [&](const rl::Node& n) { return n.p[0] > 0.3f && std::fabs(n.p[2]) < 1.9f; };
+  double had = 0, want = 0;
+  for (const rl::Node& n : w.field.nodes) had += dark(n) ? double{n.light[1]} : 0;
+  for (const rl::Node& n : walled.nodes) want += dark(n) ? double{n.light[1]} : 0;
+  // The corners under the wall between stand in both rooms: a little is left even so.
+  CHECK_MSG(want < had * 0.1, "walled up it holds " + std::to_string(want / had));
+  const auto held = [&](float level, int frames) {
+    const std::vector<float> now = run(*d, w, level, {}, frames);
+    double sum = 0, lamp_side = 0;
+    for (size_t n = 0; n < w.field.nodes.size(); n++) {
+      const double light = double{w.field.nodes[n].light[1]} + double{now[n * 3 + 1]};
+      if (dark(w.field.nodes[n])) sum += std::fabs(light);
+      if (w.field.nodes[n].p[0] < -0.3f) lamp_side += light;
+    }
+    return std::pair{sum / had, lamp_side};
+  };
+  const b::DoorBox& at = ge::test::kDoorway;
+  r::RelightDoor door;
+  std::copy_n(at.low, 3, door.low);
+  std::copy_n(at.high, 3, door.high);
+  double lamp_open = 0, lamp_walled = 0;
+  for (const rl::Node& n : w.field.nodes) lamp_open += n.p[0] < -0.3f ? double{n.light[1]} : 0;
+  for (const rl::Node& n : walled.nodes) lamp_walled += n.p[0] < -0.3f ? double{n.light[1]} : 0;
+  w.doors = {door};
+  const auto shut = held(1, 48);
+  CHECK_MSG(near(shut.first, want / had, 0.03), "behind the shut door " +
+                                                    std::to_string(shut.first) + ", walled up " +
+                                                    std::to_string(want / had));
+  // Before it the doorway's own jambs still shine: between the two.
+  CHECK_MSG(shut.second < lamp_open && shut.second > lamp_walled * 0.98,
+            "before it " + std::to_string(shut.second) + ", open " + std::to_string(lamp_open) +
+                ", walled up " + std::to_string(lamp_walled));
+  const double half = held(0.5f, 48).first;
+  CHECK_MSG(near(half, 0.5 * want / had, 0.03),
+            "a lamp half down shines through the shut door: " + std::to_string(half));
+  w.doors[0].low[1] += 1.1f;  // half way up
+  w.doors[0].high[1] += 1.1f;
+  const double ajar = held(1, 48).first;
+  CHECK_MSG(ajar > 0.3 && ajar < 0.7, "half open it holds " + std::to_string(ajar));
+  w.doors.clear();
+  // What the last rounds would still bring is let lie, and a scene at rest shows the field itself.
+  const double back = held(1, 48).first;
+  CHECK_MSG(near(back, 1, 0.03), "open again it holds " + std::to_string(back));
+  CHECK(d->errors.load() == 0u);
+}
+
 // A guest that stands still is traced once, one that goes a little no more, one that goes far
 // again; when it has gone its tiles are let go in one frame.
 TEST(a_guest_that_stands_still_is_not_traced_again) {
@@ -371,18 +434,18 @@ TEST(a_lamp_asks_the_doors_in_its_reach) {
   if (!d) return;
   World w;
   CHECK(make(*d, w));
-  // The last word of the lamp's record: from bit 26 how many doors, from bit 16 the first.
+  // The last word of the lamp's record, from bit 16: its square of ways, 0 when no door is near.
   auto asked = [&](const std::vector<r::RelightDoor>& doors) {
     r::prepare_relight(*d, w.relight, {}, {}, nullptr, doors);
     uint32_t word = 0;
     std::memcpy(&word, w.relight.staged_lamps.data() + 60, 4);
-    return word >> 26;
+    return word >> 16 != 0 ? 1u : 0u;
   };
   const r::RelightDoor beside{{1, 0, -1}, {1.2f, 2, 1}}, far_off{{500, 0, -1}, {501, 2, 1}},
       round_it{{-2, 2, 0}, {1, 3, 1}};
   CHECK(asked({}) == 0u);
   CHECK(asked({beside}) == 1u);
   CHECK(asked({beside, round_it}) == 1u);  // the lamp hangs in the second
-  CHECK(asked({far_off, beside, beside}) == 2u);
-  CHECK(asked(std::vector<r::RelightDoor>(200, beside)) == 63u);
+  CHECK(asked({round_it, far_off}) == 0u);
+  CHECK(asked(std::vector<r::RelightDoor>(400, beside)) == 1u);
 }

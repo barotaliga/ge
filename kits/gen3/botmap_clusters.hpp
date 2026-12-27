@@ -38,8 +38,8 @@ struct BotClusters {
 };
 
 // The clusters and portals of `aas` (areas and ways built), stored in it.
-// False when `onward` gave it up.
-bool botmap_clusters(Aas& aas, BotClusters& out, const ge::brush::mapc::Onward& onward = {});
+// False when `leg`'s job was given up.
+bool botmap_clusters(Aas& aas, BotClusters& out, const core::Leg& leg = {});
 
 // The routing's tables' size for `aas`'s clusters: each cluster's way areas squared, and every
 // way area once per portal (what the shipped bot maps are set against).

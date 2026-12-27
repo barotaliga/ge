@@ -1,6 +1,7 @@
-// The field read back at a point: the shader's sums on the CPU.
+// The field read back at a point: the shader's sums on the CPU, and a lamp as the field has it.
 //
-// ge:summary Defines field_light: the field's light at a point of a face, as the shader sums it
+// ge:summary Defines field_light, lamp_fall, field_lamp:
+// ge:summary the field's light at a point of a face, as the shader sums it
 // ge:keywords relight field_light cpu-twin read bilinear
 // ge:skill render testing
 // ge:test tests/relight_field_test.cpp
@@ -11,6 +12,42 @@
 #include "relight/lattice.hpp"
 
 namespace ge::relight {
+
+double lamp_fall(const bake::Light& light, double dist) {
+  if (light.kind == bake::LightKind::sun) return 1;
+  if (light.reach > 0 && dist >= light.reach) return 0;
+  const double near = std::max(light.radius, light.core);
+  double fall = 1 / (dist * dist + near * near);
+  if (light.reach > 0) {
+    const double q = dist / light.reach, w = 1 - q * q * q * q;
+    fall *= w * w;
+  }
+  return fall;
+}
+
+double lamp_turn(const bake::Light& light, double off, double dist) {
+  if (off <= 0) return 0;
+  // wgsl/relight_types.wgsl's relight_glow.
+  const double glow = light.kind == bake::LightKind::point
+                          ? std::max(light.radius, light.core) * 0.25
+                          : (light.kind == bake::LightKind::spot ? light.radius : 0.0);
+  return (off + glow) / (dist + glow);
+}
+
+void learnt_lamp(const Learnt& learnt, size_t i, bake::Light& l) {
+  if (i >= learnt.lamps.size()) return;
+  const LearntLamp& lamp = learnt.lamps[i];
+  std::copy(lamp.colour.begin(), lamp.colour.end(), l.colour);
+  l.core = lamp.core;
+  l.reach = lamp.reach;
+}
+
+bake::Light field_lamp(const Field& field, std::span<const bake::Light> lights, size_t i) {
+  bake::Light l = lights[i];
+  if (i < field.fixtures.size()) fit_lamp(field.fixtures[i], l);
+  learnt_lamp(field.learnt, i, l);
+  return l;
+}
 
 void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, const double p[3],
                  const float* levels, float out[3]) {
