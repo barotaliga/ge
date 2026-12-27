@@ -637,14 +637,29 @@ TEST(join_a_game_searches_keeps_a_search_and_looks_at_a_server) {
     menu.draw(dl, w, h, 0);
     for (const std::string& p : menu.problems()) CHECK_MSG(false, p);
   }
+  // LEFT and RIGHT look at the server before or after, UP and DOWN stay on this one's players, and
+  // SPACE goes back to the list as ESC does.
+  const auto looked_at = [&] { return std::string(name_at(static_cast<size_t>(page.selected()))); };
+  const std::string first = looked_at();
+  ge::ui::MenuInput left, right;
+  left.left = right.right = true;
+  run(down);
+  CHECK(page.previewing() && looked_at() == first);
+  run(right);
+  CHECK(page.previewing() && looked_at() != first);
+  run(left);
+  CHECK(page.previewing() && looked_at() == first);
+  key(' ');
+  CHECK(!page.previewing() && menu.in_servers());
+  key(' ');
   run(back);
   CHECK(!page.previewing() && menu.in_servers());
   key(' ');
   run(accept);
   con.run();
   CHECK_MSG(!connected.empty() && !menu.open(), connected + (menu.open() ? ", still open" : ""));
-  // SHIFT+ENTER (the window hands it on as T): to watch. A server that takes no spectators says so
-  // and stays on the page; one that does is joined to watch.
+  // T: to watch. A server that takes no spectators says so and stays on the page; one that does is
+  // joined to watch.
   connected.clear();
   std::string watched;
   con.add_command("observe_it", "",

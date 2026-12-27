@@ -3,8 +3,8 @@
 // with their scores and pings as the server last told them, and its name, map, mode and state
 // above. It opens at once: the picture is kept on disk by the map, and a server seen before shows
 // the scores of its last answer, marked as such, until a new one comes. It stays live: the page
-// asks the selected server again and again (`sb_liveupdate`). UP and DOWN look at the next server,
-// ENTER joins, SPACE or ESC goes back to the list.
+// asks the selected server again and again (`sb_liveupdate`). LEFT and RIGHT look at the server
+// before or after, UP and DOWN pick a player, ENTER joins, SPACE goes back to the list.
 //
 // The window gives what only it has (`ServerPreview`): the pictures of the maps
 // (client/map_pictures.hpp) and the loaded game's board (client/board_draw.hpp). Without the board

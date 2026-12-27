@@ -66,7 +66,7 @@ A game writes none of that. It hands over:
 | Its status query and its answer read into a `ServerInfo`; its master's; its LAN ports | `ServerAsks::query`, `lan_first`, `lan_last`, `master_port` | its servers are not listed |
 | In that `ServerInfo`: the people apart from the bots (`ServerPlayer::bot`, or `bots` when only a number is known), colours, minutes, sides' scores, time left, the state in words, every setting it says (`keys`) | the same reader | a list without that column; nothing is guessed |
 | Its id, one a game | the module's `id`: the file its servers are kept in and its name on a hub (`net/game_browse.cpp`) | its servers would share a file |
-| Whether a match can be watched by joining it | `ServerAsks::watchable` | T and SHIFT+ENTER say it can't be watched; else they join as a spectator (`observe <address>`, which is `connect` with the join's `spectator` set: the game's join sends it its own way) |
+| Whether a match can be watched by joining it | `ServerAsks::watchable` | T says it can't be watched; else it joins as a spectator (`observe <address>`, which is `connect` with the join's `spectator` set: the game's join sends it its own way) |
 | The words it puts on a list and its own marks (a mode picture, a fair-play tag) | `ServerAsks::filters` | the shared filters alone |
 | Its letters and pictures: the title, the buttons, the map's picture | `OwnLook::servers` (a `ServersSheet`) | the engine's letters |
 | SPACE, the server over its map: its own scoreboard, the same one its hub cards draw | `GameAdapter::hub_board`, with `sheet` naming the letters' picture; `OwnLook::server_preview` for a page of its own | the players in plain rows |

@@ -1,23 +1,30 @@
-// The page without its look: what is found, the row kept while the library reads on, the presses of
-// the three views, and the player's folders.
+// The recordings page without its look: what is found and in which place, the row kept while the
+// library reads on, the presses of the list, the lines typed on, the board, the folders and the
+// columns.
 //
-// ge:summary The recordings page's state: the search, the kept row, presses, folders, texts
-// ge:keywords demos-page recordings-page search typing folders board-order menu_demo_sort
+// ge:summary The recordings page's state: the search, places, the kept row, presses, folders
+// ge:keywords demos-page recordings-page search typing folders places menu_demo_sort
+// ge:keywords menu_demo_columns tags favourite
 // ge:skill ui replay
 // ge:test tests/replay_recordings_page_test.cpp
 #include "replay/recordings_page.hpp"
 
 #include <algorithm>
-#include <numeric>
+#include <array>
+#include <filesystem>
 
-#include "replay/demo_name.hpp"
 #include "replay/recordings_page_state.hpp"
 
 namespace ge::replay {
 
 namespace {
 
-constexpr size_t kMostWords = 80;  // bytes of the search line
+constexpr size_t kMostWords = 120, kMostTags = 200;  // bytes of the search line, of tags and note
+constexpr int64_t kStoppedAfterMs = 10'000, kBackMs = 3'000;
+// The orders O turns through.
+constexpr std::array<int32_t, 11> kOrders{-kByDate,  kByDate,  kByName,      -kByName,
+                                          kByMap,    -kBySize, kBySize,      -kByLength,
+                                          kByLength, -kBySeen, -kByFavourite};
 
 console::CvarSpec order_spec() {
   return {.name = "menu_demo_sort",
@@ -33,7 +40,16 @@ console::CvarSpec order_spec() {
               "favourites first; a minus turns any of them round"};
 }
 
-std::string two(int n) { return (n < 10 ? "0" : "") + std::to_string(n); }
+console::CvarSpec columns_spec() {
+  return {.name = "menu_demo_columns",
+          .fallback = "date who score mode map",
+          .flags = console::kArchive,
+          .help = "The columns DEMOS has, from the left.",
+          .kind = console::CvarKind::text,
+          .values =
+              "TEXT: date, who, score, mode and map with spaces between, in any order; one left "
+              "out is hidden"};
+}
 
 // A letter's last byte, or the whole of one written in several.
 void drop_letter(std::string& s) {
@@ -43,6 +59,24 @@ void drop_letter(std::string& s) {
     if ((c & 0xC0) != 0x80) return;
   }
 }
+
+bool hit(const ui::Rect& r, ui::Vec2 at) { return r.w > 0 && r.contains(at.x, at.y); }
+
+// The box under the pointer, `none` when there is none.
+size_t under(const std::vector<ui::Rect>& boxes, const RecordingsInput& in, size_t none) {
+  if (in.pointer_moved || in.click)
+    for (size_t k = 0; k < boxes.size(); k++)
+      if (hit(boxes[k], in.pointer)) return k;
+  return none;
+}
+
+bool lies_in(const std::string& path, const std::string& folder) {
+  if (folder.empty() || !path.starts_with(folder)) return false;
+  const auto mark = [](char c) { return c == '/' || c == '\\'; };
+  return mark(folder.back()) || (path.size() > folder.size() && mark(path[folder.size()]));
+}
+
+}  // namespace
 
 size_t stepped(size_t at, size_t count, const RecordingsInput& in, size_t page) {
   if (count == 0) return 0;
@@ -58,27 +92,56 @@ bool steps(const RecordingsInput& in) {
   return in.up || in.down || in.page_up || in.page_down || in.home || in.end || in.wheel != 0;
 }
 
-}  // namespace
+const RecordingMark* RecordingsPage::State::mark(const RecordingFacts& f) const {
+  return marks() != nullptr ? marks()->find(f) : nullptr;
+}
 
-const RecordingFacts& RecordingsPage::State::facts(const Found& f) const {
-  return (f.packed ? *shipped : *read)[f.row];
+int64_t RecordingsPage::State::goes_on_at(const RecordingFacts& f) const {
+  const RecordingMark* m = mark(f);
+  if (m == nullptr || m->finished || m->watched_ms < kStoppedAfterMs) return 0;
+  return m->watched_ms - kBackMs;
+}
+
+// One list's rows into `found`. A match recorded more than once is one row: its fullest recording,
+// or the one that answered where words or a folder were asked for.
+void RecordingsPage::State::find_in(const RecordingRows& rows, bool packed) {
+  const Place& place = places[place_at];
+  if (packed ? !place.folder.empty() : place.packed) return;
+  const bool everything = words.empty() && place.folder.empty();
+  std::vector<bool> told_of(rows.groups.all.size());
+  for (const RecordingHit& h :
+       search_recordings(rows, words, order, player_today(), marks(), mine())) {
+    if (!place.folder.empty() && !lies_in(rows[h.row].path, place.folder)) continue;
+    uint32_t row = h.row;
+    if (h.row < rows.groups.copies_of.size() && rows.groups.copies_of[h.row] >= 0) {
+      const auto group = static_cast<size_t>(rows.groups.copies_of[h.row]);
+      if (told_of[group]) continue;
+      told_of[group] = true;
+      if (everything) row = rows.groups.all[group].rows.front();
+    }
+    found.push_back({row, packed});
+  }
 }
 
 // The list again, the row picked still picked wherever it went.
 void RecordingsPage::State::find() {
   const std::string kept = at < found.size() ? facts(found[at]).path : std::string();
   found.clear();
-  const int64_t today = player_today();
-  for (const RecordingHit& h : search_recordings(*shipped, words, order, today))
-    found.push_back({h.row, true});
-  for (const RecordingHit& h : search_recordings(*read, words, order, today))
-    found.push_back({h.row, false});
+  find_in(*read, false);
+  find_in(*shipped, true);
   found_words = words;
   found_order = order;
+  found_marks = marks() != nullptr ? marks()->number() : 0;
   at = std::min(at, found.empty() ? 0 : found.size() - 1);
   if (kept.empty()) return;
   for (size_t i = 0; i < found.size(); i++)
     if (facts(found[i]).path == kept) at = i;
+}
+
+void RecordingsPage::State::find_again() {
+  at = top = 0;
+  found.clear();
+  find();
 }
 
 void RecordingsPage::State::list_folders() {
@@ -91,25 +154,76 @@ void RecordingsPage::State::list_folders() {
   folder_at = std::min(folder_at, folders.size());
 }
 
-RecordingsPage::RecordingsPage() : st_(std::make_unique<State>()) {}
+// Everything, each folder, and what the game ships; the place listed stays when it is still there.
+void RecordingsPage::State::list_places() {
+  const Place was = place_at < places.size() ? places[place_at] : Place{};
+  places.assign(1, {"ALL DEMOS", "", false});
+  list_folders();
+  for (const Folder& f : folders) {
+    const std::filesystem::path path(f.path);
+    const std::string name = (path.has_filename() ? path : path.parent_path()).filename().string();
+    places.push_back({name.empty() ? f.path : name, f.path, false});
+  }
+  if (shipped->size() > 0) places.push_back({"THE GAME'S OWN", "", true});
+  place_at = 0;
+  for (size_t i = 0; i < places.size(); i++)
+    if (places[i].folder == was.folder && places[i].packed == was.packed) place_at = i;
+}
+
+void RecordingsPage::State::list_columns() {
+  if (!column_rows.empty() && columns_text == columns_read) return;
+  columns_read = columns_text;
+  column_rows = read_columns(columns_text);
+  columns.clear();
+  for (const ColumnRow& c : column_rows)
+    if (c.shown) columns.push_back(c.column);
+}
+
+void RecordingsPage::State::keep_columns() {
+  const std::string text = write_columns(column_rows);
+  if (setup.cvars != nullptr) setup.cvars->set("menu_demo_columns", text, console::Source::local);
+  columns_text = text;
+  // A hidden column keeps its place in the list while the player arranges them.
+  columns_read = text;
+  columns.clear();
+  for (const ColumnRow& c : column_rows)
+    if (c.shown) columns.push_back(c.column);
+}
+
+RecordingsPage::RecordingsPage() : st_(std::make_unique<State>()) {
+  st_->list_places();
+  st_->list_columns();
+}
 RecordingsPage::~RecordingsPage() = default;
 
-void RecordingsPage::add_settings(console::Cvars& cvars) { cvars.bind(order_spec(), &st_->order); }
+void RecordingsPage::add_settings(console::Cvars& cvars) {
+  cvars.bind(order_spec(), &st_->order);
+  cvars.bind(columns_spec(), &st_->columns_text);
+}
 const RecordingFacts& RecordingsPage::chosen() const { return st_->chosen; }
+RecordingStart RecordingsPage::start() const { return st_->start; }
 const std::string& RecordingsPage::pick_from() const { return st_->pick_from; }
 const std::vector<std::string>& RecordingsPage::problems() const { return st_->faults; }
 RecordingsView RecordingsPage::view() const { return st_->view; }
 size_t RecordingsPage::count() const { return st_->found.size(); }
 size_t RecordingsPage::selected() const { return st_->at; }
 const RecordingFacts& RecordingsPage::row(size_t i) const { return st_->facts(st_->found[i]); }
-const RecordingFacts* RecordingsPage::selection() const {
-  return st_->at < st_->found.size() ? &row(st_->at) : nullptr;
-}
+const RecordingFacts* RecordingsPage::selection() const { return st_->picked(); }
 const std::string& RecordingsPage::words() const { return st_->words; }
-bool RecordingsPage::typing() const { return st_->typing; }
+const std::string& RecordingsPage::tag_words() const { return st_->tag_words; }
+bool RecordingsPage::typing() const {
+  return st_->focus == State::Focus::search || st_->focus == State::Focus::tags;
+}
+bool RecordingsPage::tagging() const { return st_->focus == State::Focus::tags; }
+bool RecordingsPage::on_folders() const { return st_->focus == State::Focus::folders; }
+std::string RecordingsPage::place() const { return st_->places[st_->place_at].name; }
 const std::string& RecordingsPage::note() const { return st_->note; }
 const std::vector<RecordingsPage::Folder>& RecordingsPage::folders() const { return st_->folders; }
 size_t RecordingsPage::folder_selected() const { return st_->folder_at; }
+const std::vector<RecordingsPage::ColumnRow>& RecordingsPage::column_rows() const {
+  return st_->column_rows;
+}
+size_t RecordingsPage::column_selected() const { return st_->column_at; }
 LibraryState RecordingsPage::library_state() const {
   return st_->setup.library != nullptr ? st_->setup.library->state() : LibraryState{};
 }
@@ -129,19 +243,23 @@ void RecordingsPage::open(RecordingsSetup setup) {
   st.setup.packed.clear();
   st.shipped = make_rows(std::move(shipped), 1);
   st.read = make_rows({}, 0);
-  st.view = RecordingsView::list;
   st.words.clear();
-  st.typing = false;
   st.note.clear();
-  st.boxes.clear();
-  st.at = st.top = 0;
+  st.side = RecordingsSide::scores;
+  st.told = nullptr;
+  st.at = 0;
+  st.show(RecordingsView::list);
+  st.list_places();
   st.find();
   refresh();
 }
 
 void RecordingsPage::refresh() {
   State& st = *st_;
-  bool stale = st.found_words != st.words || st.found_order != st.order;
+  st.list_columns();
+  st.take_copied();
+  bool stale = st.found_words != st.words || st.found_order != st.order ||
+               (st.marks() != nullptr && st.marks()->number() != st.found_marks);
   if (st.setup.library != nullptr) {
     auto now = st.setup.library->rows();
     if (now->number != st.read->number) {
@@ -156,113 +274,272 @@ void RecordingsPage::refresh() {
     }
   }
   if (stale) st.find();
+  st.build_side();
 }
 
 RecordingsResult RecordingsPage::input(const RecordingsInput& in) {
   refresh();
   State& st = *st_;
-  if (steps(in) || in.accept || in.back || !in.typed.empty()) st.note.clear();
-  size_t under = st.boxes.size();
-  if (in.pointer_moved || in.click)
-    for (size_t k = 0; k < st.boxes.size(); k++)
-      if (st.boxes[k].contains(in.pointer.x, in.pointer.y)) under = k;
-  const bool pointed = under < st.boxes.size();
+  if (steps(in) || in.accept || in.back || in.click || !in.typed.empty()) st.note.clear();
+  RecordingsResult out = RecordingsResult::none;
   switch (st.view) {
     case RecordingsView::board:
-      return st.press_board(in);
+      out = st.press_board(in);
+      break;
     case RecordingsView::folders:
-      return st.press_folders(in, pointed ? under + st.top : st.folders.size() + 1);
-    default:
-      return st.press_list(in, pointed ? under + st.top : st.found.size());
+      out = st.press_folders(in);
+      break;
+    case RecordingsView::columns:
+      st.press_columns(in);
+      break;
+    case RecordingsView::list:
+      out = typing() ? st.press_line(in) : st.press_list(in);
+      break;
   }
+  st.build_side();
+  return out;
 }
 
-RecordingsResult RecordingsPage::State::play() {
-  if (at >= found.size()) return RecordingsResult::none;
-  const RecordingFacts& f = facts(found[at]);
-  if (f.read == ReadState::refused) {
-    note = f.why.empty() ? "This demo cannot be read." : f.why;
+RecordingsResult RecordingsPage::State::play(const Found& f, RecordingStart from) {
+  const RecordingFacts& facts_of = facts(f);
+  if (facts_of.read == ReadState::refused) {
+    note = facts_of.why.empty() ? "This demo cannot be read." : facts_of.why;
     return RecordingsResult::none;
   }
   std::string why;
-  if (setup.check && !setup.check(f, why)) {
+  if (setup.check && !setup.check(facts_of, why)) {
     note = why.empty() ? "This demo cannot be played." : why;
     return RecordingsResult::none;
   }
-  chosen = f;
+  chosen = facts_of;
+  start = from;
   return RecordingsResult::play;
+}
+
+RecordingsResult RecordingsPage::State::play_picked(bool from_start) {
+  if (at >= found.size()) return RecordingsResult::none;
+  return play(found[at], {.from_ms = from_start ? 0 : goes_on_at(facts(found[at]))});
 }
 
 void RecordingsPage::State::show(RecordingsView v) {
   view = v;
-  typing = false;
-  boxes.clear();
-  top = 0;
+  focus = Focus::rows;
+  boxes = {};
+  top = line_top = 0;
 }
 
-RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in, size_t pointed) {
-  if (in.folders) {
-    list_folders();
-    show(RecordingsView::folders);
+// What acts on the row picked, by its letter. SPACE is one.
+RecordingsResult RecordingsPage::State::press_letter(char letter) {
+  const RecordingFacts* f = picked();
+  const auto side_key = [&](RecordingsSide s) {
+    open_side(side == s ? RecordingsSide::scores : s);
     return RecordingsResult::none;
-  }
-  if (in.relist && setup.library != nullptr) setup.library->refresh();
-  if (in.back) {
-    if (words.empty()) return RecordingsResult::leave;
-    words.clear();
-    typing = false;
-    find();
-    return RecordingsResult::none;
-  }
-  if (in.remove || in.erase || !in.typed.empty()) {
-    if (in.remove) words.clear();
-    if (in.erase) drop_letter(words);
-    for (const char c : in.typed) {
-      if (c == ' ' && !typing) {
-        if (at < found.size()) show(RecordingsView::board);
-        break;
-      }
-      if (static_cast<unsigned char>(c) < ' ' || words.size() >= kMostWords) continue;
-      words += c;
-      typing = true;
-    }
-    if (words != found_words) {
-      at = top = 0;
-      found.clear();  // another question: its first answer is picked, not the old row
+  };
+  switch (letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter) {
+    case ' ':
+      if (f != nullptr) show(RecordingsView::board);
+      break;
+    case 'f':
+      focus = Focus::search;
+      break;
+    case 'b':
+      return play_picked(true);
+    case 'c':
+      show(RecordingsView::columns);
+      column_at = 0;
+      break;
+    case 'o': {
+      const auto now = std::find(kOrders.begin(), kOrders.end(), order);
+      const size_t next = now == kOrders.end() ? 0 : static_cast<size_t>(now - kOrders.begin()) + 1;
+      order = kOrders[next % kOrders.size()];
+      if (setup.cvars != nullptr)
+        setup.cvars->set("menu_demo_sort", std::to_string(order), console::Source::local);
       find();
+      break;
     }
-    return RecordingsResult::none;
-  }
-  if (steps(in)) {
-    at = stepped(at, found.size(), in, fits);
-    typing = false;
-  }
-  if (pointed < found.size()) {
-    at = pointed;
-    if (in.click) return play();
-  }
-  return in.accept ? play() : RecordingsResult::none;
-}
-
-RecordingsResult RecordingsPage::State::press_board(const RecordingsInput& in) {
-  if (in.accept) return play();
-  if (in.back || in.typed == " ") {
-    show(RecordingsView::list);
-  } else if (steps(in)) {
-    at = stepped(at, found.size(), in, 10);
+    case 'h':
+      return side_key(RecordingsSide::moments);
+    case 'p':
+      return side_key(RecordingsSide::players);
+    case 'm':
+      return side_key(RecordingsSide::record);
+    case 'g':
+      return side_key(RecordingsSide::together);
+    case 'x':
+      return side_key(RecordingsSide::share);
+    case 'l':
+      if (f != nullptr && marks() != nullptr &&
+          !marks()->change(*f, [](RecordingMark& m) { m.favourite = !m.favourite; }))
+        note = marks()->trouble();
+      break;
+    case 't':
+      if (f == nullptr || marks() == nullptr) break;
+      tag_words.clear();
+      if (const RecordingMark* m = mark(*f)) {
+        for (const std::string& t : m->tags) tag_words += '#' + t + ' ';
+        tag_words += m->note;
+      }
+      focus = Focus::tags;
+      break;
+    case 'v':
+      if (f == nullptr || !setup.films.make) break;
+      if (setup.films.line && !setup.films.line().empty()) {
+        if (setup.films.stop) setup.films.stop();
+      } else {
+        setup.films.make(*f, 0, -1, "");
+      }
+      break;
+    case 'e':
+      if (setup.reveal && setup.films.file && !setup.films.file().empty())
+        setup.reveal(setup.films.file());
+      break;
+    default:
+      break;
   }
   return RecordingsResult::none;
 }
 
-RecordingsResult RecordingsPage::State::press_folders(const RecordingsInput& in, size_t pointed) {
-  if (in.back || in.folders) {
-    show(RecordingsView::list);
+RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
+  if (in.folders || (in.click && hit(boxes.folders, in.pointer)) ||
+      (focus == Focus::folders && in.accept)) {
+    list_folders();
+    show(RecordingsView::folders);
+    folder_at = folders.size();
     return RecordingsResult::none;
   }
+  if (in.relist && setup.library != nullptr) setup.library->refresh();
+  if (in.click && hit(boxes.search, in.pointer)) {
+    focus = Focus::search;
+    return RecordingsResult::none;
+  }
+  if (!in.typed.empty()) return press_letter(in.typed.front());
+  const size_t pointed = under(boxes.rows, in, boxes.rows.size());
+  const bool on_row = pointed < boxes.rows.size() && pointed + top < found.size();
+  if (side != RecordingsSide::scores && !(on_row && in.click)) {
+    if (in.back) {
+      open_side(RecordingsSide::scores);
+      return RecordingsResult::none;
+    }
+    return press_side(in);
+  }
+  if (in.back) {
+    if (words.empty()) return RecordingsResult::leave;
+    words.clear();
+    find();
+    return RecordingsResult::none;
+  }
+  if (in.remove && !words.empty()) {
+    words.clear();
+    find();
+    return RecordingsResult::none;
+  }
+  const bool turned = in.click && hit(boxes.place, in.pointer);
+  if (in.left || in.right || turned) {
+    const size_t n = places.size();
+    place_at = (place_at + (in.left ? n - 1 : 1)) % n;
+    find();
+    return RecordingsResult::none;
+  }
+  if (in.up && focus == Focus::folders) {
+    focus = Focus::search;
+  } else if (in.up && at == 0) {
+    focus = Focus::folders;
+  } else if (in.down && focus == Focus::folders) {
+    focus = Focus::rows;
+  } else if (steps(in)) {
+    at = stepped(at, found.size(), in, fits);
+    focus = Focus::rows;
+  }
+  if (on_row && in.click) {
+    const bool again = at == pointed + top;
+    at = pointed + top;
+    focus = Focus::rows;
+    if (again) return play_picked(false);
+  }
+  return in.accept ? play_picked(false) : RecordingsResult::none;
+}
+
+// The search as it is typed, or the tags and the note of the row picked.
+RecordingsResult RecordingsPage::State::press_line(const RecordingsInput& in) {
+  const bool tags = focus == Focus::tags;
+  std::string& line = tags ? tag_words : words;
+  if (tags && (in.accept || in.back)) {
+    const RecordingFacts* f = picked();
+    if (in.accept && f != nullptr && marks() != nullptr) {
+      std::vector<std::string> kept;
+      std::string rest;
+      size_t from = 0;
+      while (from < line.size()) {
+        const size_t end = std::min(line.find(' ', from), line.size());
+        const std::string word = line.substr(from, end - from);
+        from = end + 1;
+        if (word.size() > 1 && word[0] == '#')
+          kept.push_back(word.substr(1));
+        else if (!word.empty() && word != "#")
+          rest += (rest.empty() ? "" : " ") + word;
+      }
+      if (!marks()->change(*f, [&](RecordingMark& m) {
+            m.tags.clear();
+            change_tags(m.tags, kept);
+            m.note = rest;
+          }))
+        note = marks()->trouble();
+    }
+    focus = Focus::rows;
+    return RecordingsResult::none;
+  }
+  if (in.back) {
+    if (words.empty()) {
+      focus = Focus::rows;
+    } else {
+      words.clear();
+      find();
+    }
+    return RecordingsResult::none;
+  }
+  if (!tags && (in.accept || in.down)) {
+    focus = Focus::rows;
+    return RecordingsResult::none;
+  }
+  if (!tags && in.click && !hit(boxes.search, in.pointer)) {
+    focus = Focus::rows;
+    return press_list(in);
+  }
+  if (in.remove) line.clear();
+  if (in.erase) drop_letter(line);
+  for (const char c : in.typed)
+    if (static_cast<unsigned char>(c) >= ' ' && line.size() < (tags ? kMostTags : kMostWords))
+      line += c;
+  if (words != found_words) find_again();
+  return RecordingsResult::none;
+}
+
+RecordingsResult RecordingsPage::State::press_board(const RecordingsInput& in) {
+  if (in.accept) return play_picked(false);
+  if (in.back || in.click || in.typed == " ") {
+    const size_t was = at;
+    show(RecordingsView::list);
+    at = was;
+  } else if (steps(in)) {
+    line_top = stepped(line_top, line_top + 1000, in, 10);  // `first_line` holds it to the lines
+  }
+  return RecordingsResult::none;
+}
+
+RecordingsResult RecordingsPage::State::press_folders(const RecordingsInput& in) {
+  if (in.back || in.folders) {
+    show(RecordingsView::list);
+    list_places();
+    find();
+    return RecordingsResult::none;
+  }
+  const size_t pointed = under(boxes.rows, in, boxes.rows.size());
+  const bool on_row = pointed < boxes.rows.size() && pointed + top <= folders.size();
   folder_at = stepped(folder_at, folders.size() + 1, in, fits);
-  if (pointed <= folders.size()) folder_at = pointed;
+  if (on_row) folder_at = pointed + top;
   const bool a_folder = folder_at < folders.size();
-  if (a_folder && folders[folder_at].own && (in.accept || in.remove)) {
+  const bool go = in.accept || (in.click && on_row);
+  if (a_folder && folders[folder_at].own && (go || in.remove)) {
     note = "The game's own folder is always searched.";
     return RecordingsResult::none;
   }
@@ -271,9 +548,36 @@ RecordingsResult RecordingsPage::State::press_folders(const RecordingsInput& in,
     list_folders();
     return RecordingsResult::none;
   }
-  if (!in.accept && !(in.click && pointed <= folders.size())) return RecordingsResult::none;
+  if (!go) return RecordingsResult::none;
   pick_from = a_folder ? folders[folder_at].path : std::string();
   return RecordingsResult::pick_folder;
+}
+
+void RecordingsPage::State::press_columns(const RecordingsInput& in) {
+  if (in.back || in.typed == "c" || in.typed == "C") {
+    show(RecordingsView::list);
+    return;
+  }
+  const size_t pointed = under(boxes.rows, in, boxes.rows.size());
+  const bool on_row = pointed < boxes.rows.size() && pointed + top < column_rows.size();
+  column_at = stepped(column_at, column_rows.size(), in, 1);
+  if (on_row) column_at = pointed + top;
+  if (in.left && column_at > 0) {
+    std::swap(column_rows[column_at], column_rows[column_at - 1]);
+    column_at--;
+    keep_columns();
+  } else if (in.right && column_at + 1 < column_rows.size()) {
+    std::swap(column_rows[column_at], column_rows[column_at + 1]);
+    column_at++;
+    keep_columns();
+  } else if (in.accept || (in.click && on_row)) {
+    if (column_rows[column_at].shown && columns.size() == 1) {
+      note = "One column stays.";
+      return;
+    }
+    column_rows[column_at].shown = !column_rows[column_at].shown;
+    keep_columns();
+  }
 }
 
 size_t RecordingsPage::State::own_folders() const {
@@ -292,74 +596,60 @@ void RecordingsPage::folder_picked(const std::string& path) {
   st.list_folders();
 }
 
+namespace {
+// `top` moved so that `at` is among the `fits` rows drawn of `all`.
+void keep_in_view(size_t& top, size_t at, size_t all, size_t fits) {
+  if (at < top) top = at;
+  if (at >= top + fits) top = at + 1 - fits;
+  top = std::min(top, all > fits ? all - fits : 0);
+}
+}  // namespace
+
 size_t RecordingsPage::first_row(size_t fits) {
   State& st = *st_;
   st.fits = std::max<size_t>(1, fits);
-  const bool folders = st.view == RecordingsView::folders;
-  const size_t sel = folders ? st.folder_at : st.at;
-  const size_t all = folders ? st.folders.size() + 1 : st.found.size();
-  if (sel < st.top) st.top = sel;
-  if (sel >= st.top + st.fits) st.top = sel + 1 - st.fits;
-  st.top = std::min(st.top, all > st.fits ? all - st.fits : 0);
+  switch (st.view) {
+    case RecordingsView::folders:
+      keep_in_view(st.top, st.folder_at, st.folders.size() + 1, st.fits);
+      break;
+    case RecordingsView::columns:
+      keep_in_view(st.top, st.column_at, st.column_rows.size(), st.fits);
+      break;
+    default:
+      keep_in_view(st.top, st.at, st.found.size(), st.fits);
+      break;
+  }
   return st.top;
 }
 
-void RecordingsPage::take_rows(std::vector<ui::Rect> boxes) { st_->boxes = std::move(boxes); }
-
-std::vector<size_t> board_order(const RecordingFacts& f) {
-  std::vector<size_t> out(f.players.size());
-  std::iota(out.begin(), out.end(), size_t{0});
-  const auto team_rank = [&](const RecordedPlayer& p) {
-    if (!f.teamplay) return size_t{0};
-    size_t ahead = 0;
-    const auto mine = std::find_if(f.teams.begin(), f.teams.end(),
-                                   [&](const RecordedTeam& t) { return t.name == p.team; });
-    if (mine == f.teams.end()) return f.teams.size();
-    for (auto t = f.teams.begin(); t != f.teams.end(); ++t)
-      if (t->score > mine->score || (t->score == mine->score && t < mine)) ahead++;
-    return ahead;
-  };
-  std::stable_sort(out.begin(), out.end(), [&](size_t a, size_t b) {
-    const RecordedPlayer &x = f.players[a], &y = f.players[b];
-    if (x.spectator != y.spectator) return y.spectator;
-    const size_t tx = team_rank(x), ty = team_rank(y);
-    return tx != ty ? tx < ty : x.score > y.score;
-  });
-  return out;
+size_t RecordingsPage::first_side_row(size_t fits) {
+  State& st = *st_;
+  st.side_fits = std::max<size_t>(1, fits);
+  keep_in_view(st.side_top, st.side_at, st.side_rows.size(), st.side_fits);
+  return st.side_top;
 }
 
-std::string when_text(const RecordingFacts& f) {
-  const DemoClock at = demo_clock(f.when_s(), local_utc_offset(f.when_s()));
-  return std::to_string(at.year) + '-' + two(at.month) + '-' + two(at.day) + ' ' + two(at.hour) +
-         ':' + two(at.minute);
+bool RecordingsPage::map_behind(ui::DrawList& out, const ui::Rect& box,
+                                const RecordingFacts& facts) const {
+  if (facts.map.empty() || !st_->setup.map_picture) return false;
+  out.push_clip(box);
+  const bool drew = st_->setup.map_picture(out, box, facts.map);
+  out.pop_clip();
+  return drew;
 }
 
-std::string length_text(const RecordingFacts& f) {
-  if (f.duration_ms < 0) return {};
-  const int64_t s = f.duration_ms / 1000;
-  return std::to_string(s / 60) + ':' + two(static_cast<int>(s % 60));
+size_t RecordingsPage::first_line(size_t all, size_t fits) {
+  st_->line_top = std::min(st_->line_top, all > fits ? all - fits : 0);
+  return st_->line_top;
 }
 
-std::string sides_text(const RecordingFacts& f, const PlainName& plain, size_t most) {
-  std::string out;
-  size_t said = 0;
-  const auto side = [&](const std::string& name, int32_t score) {
-    if (said++ >= most) return;
-    if (!out.empty()) out += "   ";
-    out += plain ? plain(name) : name;
-    if (score != kNoFigure) out += ' ' + std::to_string(score);
-  };
-  if (f.teams.empty()) {
-    for (const size_t i : board_order(f))
-      if (!f.players[i].spectator) side(f.players[i].name, f.players[i].score);
-  } else {
-    std::vector<RecordedTeam> best = f.teams;
-    std::stable_sort(best.begin(), best.end(), [](const RecordedTeam& a, const RecordedTeam& b) {
-      return a.score > b.score;
-    });
-    for (const RecordedTeam& t : best) side(t.name, t.score);
-  }
-  return said > most ? out + "   +" + std::to_string(said - most) : out;
+void RecordingsPage::take_boxes(Boxes boxes) {
+  if (st_->view ==
+      RecordingsView::list)  // the columns' own list tells what the rows' had no room for
+    for (ColumnRow& c : st_->column_rows)
+      c.no_room =
+          std::find(boxes.no_room.begin(), boxes.no_room.end(), c.column) != boxes.no_room.end();
+  st_->boxes = std::move(boxes);
 }
 
 }  // namespace ge::replay

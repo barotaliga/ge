@@ -63,7 +63,7 @@ void draw_server_preview(ui::DrawList& list, ServersPage& page, const LetterKit&
   const bool known = e.answered || page.stale(index);
   if (page.stale(index)) on += e.silent ? "   as last seen, no answer now" : "   as last seen";
   s.to_right(k.plain(on), s.right, under, LetterInk::label);
-  // Who LEFT and RIGHT stand on, for N; the game's board has no mark of its own for it.
+  // Who UP and DOWN stand on, for N; the game's board has no mark of its own for it.
   std::string who;
   if (const int at = page.preview_player(); at >= 0) {
     const std::string& name_of = e.info.roster[static_cast<size_t>(at)].name;
@@ -72,8 +72,7 @@ void draw_server_preview(ui::DrawList& list, ServersPage& page, const LetterKit&
   const std::string said = page.said();
   const float foot = s.foot(
       said.empty() ? cut_text(gn::to_string(e.address) + "   " + who, across) : said, !said.empty(),
-      {"enter joins", "shift+enter or t joins as a spectator", "up/down next server",
-       "left/right a player", "n makes a friend", "space or esc closes"});
+      {"enter join", "t spectate", "up/down player", "left/right server", "n friend", "space back"});
 
   // Not all the way across a wide window: few players' letters would be larger than in the game.
   const float room = w > h ? s.inner() * 0.75f : s.inner();

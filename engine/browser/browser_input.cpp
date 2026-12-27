@@ -20,10 +20,6 @@
 #include "browser/browser_state.hpp"
 
 namespace ge::browser {
-namespace {
-
-constexpr size_t kMostWords = 96;
-
 // What a click on a look's button stands for, as the key it presses.
 bool BrowserInput::*button_key(Press p) {
   switch (p) {
@@ -67,6 +63,10 @@ bool BrowserInput::*button_key(Press p) {
       return &BrowserInput::quick;
     case Press::routes:
       return &BrowserInput::routes;
+    case Press::flip:
+      return &BrowserInput::flip;
+    case Press::columns:
+      return &BrowserInput::columns;
     case Press::door:
     case Press::filter:
     case Press::saved:
@@ -74,6 +74,10 @@ bool BrowserInput::*button_key(Press p) {
   }
   return nullptr;
 }
+
+namespace {
+
+constexpr size_t kMostWords = 96;
 
 // A click on a button becomes its key; a door answers at once (true).
 bool press_buttons(ServerBrowser::State& st, BrowserInput& in) {
@@ -164,7 +168,7 @@ bool acts(const BrowserInput& in) {
       &BrowserInput::wait,    &BrowserInput::find,     &BrowserInput::panel,
       &BrowserInput::preview, &BrowserInput::friended, &BrowserInput::save,
       &BrowserInput::erase,   &BrowserInput::remove,   &BrowserInput::click,
-      &BrowserInput::quick,   &BrowserInput::routes};
+      &BrowserInput::quick,   &BrowserInput::routes,   &BrowserInput::columns};
   return steps(in) || in.saved >= 0 || in.filter >= 0 || !in.typed.empty() ||
          std::any_of(std::begin(kKeys), std::end(kKeys), [&](auto key) { return in.*key; });
 }
@@ -174,34 +178,9 @@ bool acts(const BrowserInput& in) {
 void ServerBrowser::State::show(BrowserView v) {
   view = v;
   searching = false;
-  player = filter_at = filter_top = 0;
+  player = filter_at = filter_top = column_at = column_top = 0;
   row_boxes.clear();
   buttons.clear();
-}
-
-// The keys with a letter, off the text typed: the first one alone, a frame has time for no more.
-void ServerBrowser::State::read_letters(BrowserInput& in) {
-  if (in.typed.empty()) return;
-  struct Letters {
-    std::string_view any;
-    bool BrowserInput::*key;
-  };
-  constexpr Letters kLetters[] = {
-      {"/fF", &BrowserInput::find},     {" ", &BrowserInput::preview},
-      {"wW", &BrowserInput::watch},     {"aA", &BrowserInput::wait},
-      {"bB", &BrowserInput::favourite}, {"sS", &BrowserInput::save},
-      {"rR", &BrowserInput::refresh},   {"oO", &BrowserInput::flip},
-      {"eE", &BrowserInput::empty},     {"mM", &BrowserInput::mode},
-      {"jJ", &BrowserInput::quick},     {"xX", &BrowserInput::routes},
-  };
-  const char first = in.typed.front();
-  in.typed.clear();
-  if (const size_t number = std::string_view("123456789").find(first);
-      number != std::string_view::npos)
-    in.saved = static_cast<int>(number);
-  for (const Letters& l : kLetters)
-    if (l.any.find(first) != std::string_view::npos) in.*l.key = true;
-  if (first == 'p' || first == 'P') (view == BrowserView::preview ? in.friended : in.ping) = true;
 }
 
 namespace {
@@ -271,6 +250,10 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
   } else if (!st.searching) {
     st.read_letters(in);
   }
+  if (st.view == BrowserView::columns) {
+    st.press_columns(in);
+    return BrowserResult::none;
+  }
   if (in.saved >= 0) toggle_saved(in.saved);
   if (in.refresh && st.opened) {
     refresh();
@@ -286,6 +269,10 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
   }
   if (st.view == BrowserView::filters) {
     st.press_filters(*this, in);
+    return BrowserResult::none;
+  }
+  if (in.columns) {
+    st.show(BrowserView::columns);
     return BrowserResult::none;
   }
   if (in.panel) {
@@ -349,8 +336,11 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
     if (in.watch) {
       const std::string how = st.watch_words(e);
       if (how.empty()) {
-        st.after_key =
-            can_watch() ? "This server can't be watched." : "This game can't watch a match.";
+        st.after_key = !can_watch()  ? "This game can't watch a match."
+                       : !e.answered ? "This server has not answered yet."
+                       : e.info.max_spectators > 0 && e.info.spectators >= e.info.max_spectators
+                           ? "The places to watch this server are taken."
+                           : "This server can't be watched.";
         return BrowserResult::none;
       }
       st.address = net::to_string(e.address);

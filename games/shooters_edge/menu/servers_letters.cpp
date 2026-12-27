@@ -171,11 +171,24 @@ float filter_line(const LetterSheet& s, const ServersPage& page, float y,
       y += k.pitch * 1.25f;
     }
     s.put(label, x, y, LetterInk::label);
+    if (w.press == br::Press::saved) s.put(label.substr(0, 1), x, y, LetterInk::value);  // its key
     s.put(value, x + s.wide(label.size()), y, w.on ? LetterInk::lit : LetterInk::value);
     buttons.push_back({w.press, {x, y - (k.pitch - k.h) / 2, across, k.pitch}, {}, w.filter});
     x += across + s.wide(3);
   }
   return y;
+}
+
+// The keys of the list, a word or two each; those that mean nothing now are left out.
+std::vector<std::string_view> list_keys(const ServersPage& page, const gn::ServerEntry* picked) {
+  std::vector<std::string_view> out = {"enter join", "t spectate", "space look", "f search"};
+  if (!page.search().empty()) out.emplace_back("k keep");
+  out.insert(out.end(), {"v filters", "l favourite"});
+  if (picked != nullptr && gn::people(picked->info) >= picked->info.max_players)
+    out.emplace_back("q wait");
+  out.insert(out.end(), {"j quick join", "left/right sort", "o order", "x routes", "c columns",
+                         "r refresh", "esc back"});
+  return out;
 }
 
 }  // namespace
@@ -240,19 +253,15 @@ void draw_servers_letters(ui::DrawList& list, ServersPage& page, ServersSheet sh
   const std::string facts = picked == nullptr ? std::string() : facts_line(page, page.picked());
   float foot = 0;
   if (arranging)
-    foot = s.foot(said, true, {"left/right moves it", "enter hides or shows it", "esc done"});
+    foot = s.foot(said, true, {"left/right move", "enter hide", "c done"});
   else if (page.filtering())
-    foot = s.foot(said, true, {"left/right steps it", "v or esc done"});
+    foot = s.foot(said, true, {"left/right change", "v done"});
   else if (page.wants_text())
     foot =
         s.foot(said.empty() ? facts : said, !said.empty(),
-               {"enter to the list", "esc clears", "k in the list keeps the words under a number"});
+               {"enter list", "esc clear"});
   else
-    foot = s.foot(
-        said.empty() ? facts : said, !said.empty(),
-        {"enter joins", "shift+enter or t joins as a spectator", "space looks", "f search",
-         "k keeps it", "v filters", "l favourite", "q waits for a place", "j quick join",
-         "x routes", "left/right sorts", "o turns", "c columns", "r asks again", "esc back"});
+    foot = s.foot(said.empty() ? facts : said, !said.empty(), list_keys(page, picked));
 
   const bool going = page.refreshing();
   std::string state = count_of(gn::server_list_answered(page.list()), "server");
@@ -261,7 +270,7 @@ void draw_servers_letters(ui::DrawList& list, ServersPage& page, ServersSheet sh
   s.to_right(k.plain(state), s.right, y - k.pitch * 0.75f - k.h, LetterInk::label);
   buttons.push_back({br::Press::find,
                      s.search_box(page.search(), page.wants_text(),
-                                  "a player, map, mod or mode, or ping:<60 players:>3", s.left, y,
+                                  "player, map, mod, mode or ping:<60", s.left, y,
                                   s.inner(), static_cast<double>(page.clock_us()) * 1e-6),
                      {},
                      -1});

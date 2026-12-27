@@ -89,7 +89,8 @@ struct LetterSheet {
 
   // The page's title at the top; the line under it.
   float title(std::string_view words) const;
-  // The foot: `says` (lit when it is news) over the keys. Its top edge.
+  // The foot: `says` (lit when it is news) over the keys, each hint its key in the value's ink and
+  // then what it does ("t spectate"). Its top edge.
   float foot(const std::string& says, bool news, std::span<const std::string_view> keys) const;
   float foot(const std::string& says, bool news, std::initializer_list<std::string_view> k_) const {
     return foot(says, news, std::span(k_.begin(), k_.size()));

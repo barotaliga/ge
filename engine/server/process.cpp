@@ -20,6 +20,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #if defined(__APPLE__)
@@ -60,7 +61,7 @@ std::string quoted(const std::string& a) {
 }  // namespace
 
 bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd,
-                    const std::string& log, long& pid, std::string& error) {
+                    const std::string& log, long& pid, std::string& error, bool idle) {
   if (argv.empty()) {
     error = "nothing to start: name the program";
     return false;
@@ -81,9 +82,10 @@ bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd
   si.hStdOutput = out;
   si.hStdError = out;
   PROCESS_INFORMATION pi{};
-  const BOOL ok = CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE,
-                                 DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, nullptr,
-                                 cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
+  const BOOL ok =
+      CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE,
+                     DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | (idle ? IDLE_PRIORITY_CLASS : 0),
+                     nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
   CloseHandle(out);
   if (!ok) {
     error = argv[0] + " did not start (error " + std::to_string(GetLastError()) +
@@ -166,7 +168,7 @@ std::string program_path(const std::string& dir, const std::string& name) {
 #else
 
 bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd,
-                    const std::string& log, long& pid, std::string& error) {
+                    const std::string& log, long& pid, std::string& error, bool idle) {
   if (argv.empty()) {
     error = "nothing to start: name the program";
     return false;
@@ -213,6 +215,8 @@ bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd
             "): check that the program is there and runs";
     return false;
   }
+  // Its threads start later than this and take it over.
+  if (idle) ::setpriority(PRIO_PROCESS, static_cast<id_t>(child), 19);
   pid = static_cast<long>(child);
   return true;
 }

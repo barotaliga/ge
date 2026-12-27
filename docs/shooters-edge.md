@@ -2333,13 +2333,13 @@ them):
 | V | every filter beside the list, LEFT and RIGHT step it | |
 | U, E, M, P | full servers, empty ones, the mode, the ping bound (50, 100, 150, 250 ms) | `sb_hidefull`, `sb_hideempty`, `sb_mode`, `sb_maxping` |
 | L | the server a favourite, or no longer | `sb_servers` and the address book |
-| N, with a server looked at (SPACE) | the player LEFT and RIGHT pick, named at the foot, a friend or no longer | `sb_friends` |
+| N, with a server looked at (SPACE) | the player UP and DOWN pick, named at the foot, a friend or no longer | `sb_friends` |
 | Q | wait for a place on a full server, with the menu closed too; joined when one is free | |
-| SHIFT+ENTER, or T | join as a spectator (`observe <address>`, by the fastest way found: `observebr`); a server that takes none is said at the foot | |
+| T | join as a spectator (`observe <address>`, by the fastest way found: `observebr`); a server that takes none is said at the foot | |
 | J | quick join: the best server the search and filters leave (a free place, no password, the map here, people on it, near); `quickjoin` in the console does it from anywhere | |
 | X | look for faster ways through forwarders, or no longer; a faster way is said at the foot and taken by the join | `sb_findroutes` |
 | C | the columns | `sb_columns` |
-| SPACE | the server over the window: its map with the game's own scoreboard, live; UP and DOWN the next one, ENTER joins | |
+| SPACE | the server over the window: its map with the game's own scoreboard, live; LEFT and RIGHT the server before or after, UP and DOWN a player, ENTER joins, SPACE goes back | |
 
 The line under the search says which filters are on, and the state line how many servers they hide.
 A game with marks of its own hands its filters in beside its server query (`ServerAsks::filters`,

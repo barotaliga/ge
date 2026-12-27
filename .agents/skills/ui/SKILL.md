@@ -44,6 +44,10 @@ Each line there cost someone a round.
   `MenuLayout::items`: a view of your own skips it; `more_above`/`more_below` hold the arrows), glides
   the highlight and fades a page in, stepped by the caller's dt so a recorded run draws the same.
   `layout_problems` names what a screenshot would show wrong.
+- **The list page** (`list_page.hpp`, `docs/console.md` § The list page): a page of many rows in the
+  letters a game lends (`PageLetters`), with columns the player arranges, a panel about the row
+  picked and the look at one row over a picture. DEMOS and the server browser are drawn by it;
+  `check` names what does not fit. `tests/ui_list_page_test.cpp`.
 - **The play bar** (`play_bar.hpp`): a video player's seek bar over any timeline (a demo, a
   replay): markers in a highlight kind's colour, a tooltip, play and pause, the clock and speed;
   the pointer's drag (`play_bar_pointer`) is its only state. Scaled to a 720 px reference and

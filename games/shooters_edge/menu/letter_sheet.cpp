@@ -31,11 +31,27 @@ std::string pad_left(const std::string& s, size_t n) {
   return s.size() >= n ? s : std::string(n - s.size(), ' ') + s;
 }
 
+namespace {
+
+constexpr std::string_view kHintGap = "   ";
+
+// How much of a hint is the key it tells of ("t spectate": the t), with the space after it; 0 when
+// it tells of none.
+size_t key_of(std::string_view hint) {
+  static constexpr std::string_view kNamed[] = {"enter",   "esc",        "space", "del",
+                                                "up/down", "left/right", "tab"};
+  const size_t end = std::min(hint.find(' '), hint.size());
+  const bool key = end == 1 || std::ranges::contains(kNamed, hint.substr(0, end));
+  return key ? std::min(end + 1, hint.size()) : 0;
+}
+
+}  // namespace
+
 std::vector<std::string> pack_keys(std::span<const std::string_view> keys, size_t n) {
   std::vector<std::string> out(1);
   for (const std::string_view key : keys) {
-    if (!out.back().empty() && out.back().size() + 3 + key.size() > n) out.emplace_back();
-    if (!out.back().empty()) out.back() += "   ";
+    if (!out.back().empty() && out.back().size() + kHintGap.size() + key.size() > n) out.emplace_back();
+    if (!out.back().empty()) out.back() += kHintGap;
     out.back() += key;
   }
   return out;
@@ -83,13 +99,25 @@ float LetterSheet::foot(const std::string& says, bool news,
   const std::vector<std::string> lines = pack_keys(keys, n);
   const float top = std::floor(static_cast<float>(height) - (sided ? 0 : k.foot_h) -
                                k.pitch * (static_cast<float>(lines.size()) + 1.75f));
-  const auto line = [&](const std::string& words, float at, LetterInk ink) {
-    const std::string word = cut_text(k.plain(words), n);
-    put(word, k.centred ? std::floor((w - wide(word.size())) / 2) : x, top + k.pitch * at, ink);
+  const auto from = [&](size_t size) {
+    return k.centred ? std::floor((w - wide(size)) / 2) : x;
   };
-  line(says, 0, news ? LetterInk::lit : LetterInk::value);
-  for (size_t i = 0; i < lines.size(); i++)
-    line(lines[i], 1.25f + static_cast<float>(i), LetterInk::label);
+  const std::string told = cut_text(k.plain(says), n);
+  put(told, from(told.size()), top, news ? LetterInk::lit : LetterInk::value);
+  for (size_t i = 0; i < lines.size(); i++) {
+    const std::string words = cut_text(lines[i], n);
+    const float y = top + k.pitch * (1.25f + static_cast<float>(i));
+    for (size_t at = 0; at < words.size();) {  // each hint: its key, then what it does
+      const size_t end = std::min(words.find(kHintGap, at), words.size());
+      const std::string_view hint = std::string_view(words).substr(at, end - at);
+      const size_t key = key_of(hint);
+      const float left_of = from(words.size()) + wide(at);
+      put(k.plain(hint.substr(0, key)), left_of, y, LetterInk::value);
+      if (key < hint.size())
+        put(k.plain(hint.substr(key)), left_of + wide(key), y, LetterInk::label);
+      at = end + kHintGap.size();
+    }
+  }
   return top;
 }
 
