@@ -351,6 +351,7 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
   if (!q.view_own || q.view_own.use_count() != 1) q.view_own = std::make_shared<cl::RtcwDemoView>();
   cl::RtcwDemoView& v = *q.view_own;
   v = *told;
+  v.watches = q.watches;
   st.module_view = q.view_own;
   for (const cl::RtcwSwitch& s : std::exchange(q.heard, {})) cl::rtcw_switch_heard(st, s);
 
@@ -431,6 +432,7 @@ void rtcw_remote_start(Remote& r, const JoinConfig& cfg) {
   q = RtcwRemote{};
   q.release = campaign ? RtcwRelease::kSingle : RtcwRelease::kMulti;
   with_release(q.release, [&](auto game) { gen3_remote_start<decltype(game)>(r, cfg); });
+  q.multi.watches = cfg.spectator;
 }
 
 RemoteStep rtcw_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {

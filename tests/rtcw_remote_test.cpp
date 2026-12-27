@@ -147,6 +147,7 @@ struct Match {
   End served{{}, &window, gn::loopback_v4(cn::kPortRtcw + 1)};
   End window{{}, &served, served_at};
   gn::Transport port, mine;
+  bool watches = false;  // he joins to watch
   br::Map level;
   std::unique_ptr<br::BrushTracer> tracer;
   std::unique_ptr<cn::RtcwMpServe> serve = std::make_unique<cn::RtcwMpServe>();
@@ -189,6 +190,7 @@ struct Match {
     CHECK(gn::open_pipe_transport(mine, gn::DatagramPipe{End::send, End::receive, &window}));
     cn::JoinConfig cfg;
     cfg.name = "Blazko";
+    cfg.spectator = watches;
     remote.setting = [](const std::string& name) -> std::string {
       return name == "handicap" ? "95" : name == "sex" ? "female" : "";
     };
@@ -296,6 +298,8 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
   CHECK(q.ahead.rules.soldier_charge_ms == 20000);
   const auto& me = w.serve->rules.game.clients[0];
   CHECK(me.move_type == gc::kRtcwMoveSpectator);
+  const auto* seen = cl::rtcw_demo_view(w.remote.demo.state);
+  CHECK(seen != nullptr && !seen->watches);
   // The window's settings are told, and what no setting says stays as the game ships.
   const std::string& info = w.serve->rules.seats[0].info;
   CHECK_MSG(info.find("\\handicap\\95") != std::string::npos, info);
@@ -360,6 +364,17 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
 }
 
 #if SE_BUILT_Q1
+TEST(one_who_joins_to_watch_is_drawn_as_a_watcher) {
+  CHECK(cn::net_module("rtcw")->asks.watchable({}));
+  Match w;
+  w.watches = true;
+  if (!w.open()) return;
+  w.run(3);
+  CHECK(w.serve->rules.game.clients[0].move_type == gc::kRtcwMoveSpectator);
+  const auto* seen = cl::rtcw_demo_view(w.remote.demo.state);
+  CHECK(seen != nullptr && seen->watches);
+}
+
 TEST(a_joined_window_fires_the_weapons_its_server_wears) {
   cl::rtcw_own_hands() = {};
   Match w;

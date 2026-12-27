@@ -7,7 +7,8 @@
 //
 // - **The page of the sides opens by itself** when the player begins to watch, waits for the next
 //   wave or the match has not begun, and goes when none of these holds; a player who puts it away
-//   is left alone until the next time one begins. Never as the match's end is shown.
+//   is left alone until the next time one begins. Never as the match's end is shown, and never to
+//   one who joined to watch (`RtcwDemoView::watches`) until he has been on a side.
 // - **Words**: `openlimbomenu`, `closelimbomenu`, `mp_quickmessage` (by
 //   numbers), `voicechat <call>` to all and `voiceteamchat <call>` to the side.
 // - What a player will come back as is told in the middle of the screen (`told`).
@@ -73,6 +74,7 @@ class RtcwMatchWindow {
   int32_t now_ms_ = 0;
   bool readable_ = false;                 // the packs lay out the page of the sides
   bool joined_ = false, called_ = false;  // called: one of the reasons to be up holds
+  bool played_ = false;                   // on a side at some time since he joined
   float pointer_x_ = 0, pointer_y_ = 0;
 };
 
