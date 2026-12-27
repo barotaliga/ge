@@ -33,8 +33,8 @@ struct TvWaitingScreen::Drawn {
     ClassicPictures pictures;
     ge::classic::ClassicConsole console;
   };
-  std::unique_ptr<Look> look;
-  const GameAdapter* game = nullptr;  // whose look it is
+  std::unique_ptr<Look> look = std::make_unique<Look>();  // off: the engine's own letters
+  const GameAdapter* game = nullptr;                      // whose look it is
   bool header_read = false;
   gg::PipelineSet pipelines;
   gr::UiPass ui;
@@ -83,8 +83,7 @@ void TvWaitingScreen::draw(gg::Device& device, const SearchPath& files, const ge
     d.rec.init(device, "tv.waiting", 1);
   }
   if (!d.built) return;
-  static const ge::classic::ClassicConsole kPlain;  // the engine's own letters
-  const ge::classic::ClassicConsole& look = d.look != nullptr ? d.look->console : kPlain;
+  const ge::classic::ClassicConsole& look = d.look->console;
   d.list.begin(static_cast<int>(w), static_cast<int>(h));
   draw_title_backdrop(d.list, look, static_cast<int>(w), static_cast<int>(h), true);
   ge::classic::draw_game_centre(d.list, d.view, look, line);
