@@ -127,7 +127,7 @@ bool write_folders(const std::string& file, const FolderWords& words) {
   std::string text;
   if (!words.data.empty()) text += std::string(kDataSetting) + " \"" + words.data + "\"\n";
   for (const auto& [id, dir] : words.games)
-    if (!dir.empty()) text += std::string(kGamePrefix) + id + " \"" + dir + "\"\n";
+    if (!dir.empty()) text.append(kGamePrefix).append(id).append(" \"").append(dir).append("\"\n");
   std::error_code ec;
   if (text.empty()) {
     fs::remove(file, ec);
@@ -204,8 +204,8 @@ void settle_installs(BaseGame& base, const DataFolders& folders,
     const content::Profile* p = content::find_profile(id);
     const auto at = base.dirs.find(id);
     if (p == nullptr || at == base.dirs.end() || own.empty()) continue;
-    if (std::any_of(plus.begin(), plus.end(), [&id = id](const std::string& w) {
-          return lower(w) == basedir_setting(id) || lower(w) == "+" + basedir_setting(id);
+    if (std::any_of(plus.begin(), plus.end(), [&game = id](const std::string& w) {
+          return lower(w) == basedir_setting(game) || lower(w) == "+" + basedir_setting(game);
         }))
       continue;
     std::string basedir, why;
