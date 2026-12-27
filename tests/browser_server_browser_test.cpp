@@ -19,7 +19,6 @@
 #include "browser/browser_state.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
-#include "ui/font.hpp"
 
 using namespace ge;
 using browser::BrowserGame;
@@ -305,14 +304,6 @@ TEST(lists_split_on_commas_semicolons_and_spaces) {
   CHECK((browser::tokens_of(" a,b;;c ") == std::vector<std::string>{"a", "b", "c"}));
 }
 
-TEST(a_name_too_wide_is_cut_with_dots_and_a_short_one_kept) {
-  const ui::Font& f = ui::ui_font(ui::Weight::medium);
-  CHECK(browser::cut_to(f, 20, "ok", 600) == "ok");
-  const std::string cut = browser::cut_to(f, 20, "a long server name here", 60);
-  CHECK(f.advance(cut, 20) <= 60);
-  CHECK(cut.ends_with("..."));
-}
-
 // One answering server on the LAN, drawn at `w` by `h`; the page's complaints after.
 std::vector<std::string> drawn_at(int w, int h) {
   Lan lan;
@@ -395,9 +386,9 @@ TEST(a_click_on_a_filters_box_presses_it) {
   CHECK(m.page.problems().empty());
   BrowserInput in;
   in.click = true;
-  // The box stands at the left edge, under the title.
-  for (float y = 60; y < 200 && m.page.filter_words(0).empty(); y += 8) {
-    in.pointer = {56, y};
+  // Beside the search line, at the right.
+  for (float y = 40; y < 200 && m.page.filter_words(0).empty(); y += 8) {
+    in.pointer = {1200, y};
     if (m.page.input(in) == BrowserResult::join) break;
   }
   CHECK(m.page.filter_words(0) == "No friendly fire");

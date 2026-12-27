@@ -21,7 +21,6 @@
 #include <vector>
 
 #include "browser/browser_state.hpp"
-#include "ui/font.hpp"
 
 namespace ge::browser {
 namespace {
@@ -120,29 +119,6 @@ std::string capitals(std::string_view text) {
   for (char& c : out)
     if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
   return out;
-}
-
-namespace {
-// How many leading bytes of `text` stay within `room`: prefix widths grow with their length,
-// so the first prefix that overflows ends the search.
-size_t prefix_within(const ui::Font& font, float size, float tracking, std::string_view text,
-                     float room) {
-  const auto lengths = std::views::iota(size_t{0}, text.size() + 1);
-  const auto over = std::ranges::partition_point(
-      lengths, [&](size_t n) { return font.advance(text.substr(0, n), size, tracking) <= room; });
-  return over == lengths.end() ? text.size() : std::max<size_t>(*over, 1) - 1;
-}
-}  // namespace
-
-std::string cut_to(const ui::Font& face, float px, std::string_view words, float room,
-                   float tracking) {
-  std::string shown(words);
-  if (face.advance(shown, px, tracking) > room) {
-    const float before_dots = std::max(0.0f, room - face.advance("...", px, tracking));
-    shown.resize(prefix_within(face, px, tracking, words, before_dots));
-    shown += "...";
-  }
-  return shown;
 }
 
 bool folded_equal(std::string_view a, std::string_view b) {

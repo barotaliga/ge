@@ -635,7 +635,36 @@ Single player, coop and the default ruleset hold nothing. A refused line names t
 | `unbindall` | Every key in every mode runs nothing. |
 | `bindlist [-<mode>]` | Every bind. |
 
-### The drop-down console
+### The list page
+
+`engine/ui/list_page.hpp` draws any page of many rows: DEMOS and the server browser stand on it. It
+fills its window from a phone held upright to a very wide screen: the title, how the list stands, a
+search box with buttons beside it, columns under their heads, a panel about the row picked, a line
+of news and the keys.
+
+- **The game lends its letters** (`PageLetters`): how high they are, how wide a text is, and how
+  words, the title, the picked row's mark and a box are drawn. The page measures through them, so
+  letters of one width and of many both stand in columns. `style_letters` lends the engine's own.
+- **Columns** are as wide as what they hold. Where they don't all fit, the one that `rests` gets
+  narrower first, then the ones with the highest `goes` leave. `read_column_choice` and
+  `write_column_choice` keep a player's order and what he hid in a setting (`menu_demo_columns`,
+  `sb_columns`), and `column_choice_lines` is the list he arranges them in.
+- **The panel** stands beside the list, or under it in a narrow window. A small window has none
+  unless the page needs it.
+- **The look at one row** (`draw_look_page`) fills the window with a picture, cropped and never
+  stretched, puts words on a dark band above and below, and a board between: the game's own, or
+  rows in the same letters.
+- **Where things stand** comes back in `PageBoxes`, for the pointer. With `check` it also names words
+  outside the window or over other words; the tests hold both pages to none in windows from 300 to
+  1920 pixels across.
+- **Pictures of maps** (`engine/browser/map_pictures.hpp`): `MapPictures` gives a map's picture or
+  nothing, and never waits. A map wanted for a third of a second gets its picture made by a program
+  the game starts at the lowest priority, one at a time and never during a match. The picture is
+  kept on disk under the map's name, its file's size and a version of the drawing.
+
+The `server-browser` lab pictures the page in both kinds of letters and in three window shapes.
+
+## The drop-down console
 
 | Command | What it does |
 | --- | --- |
@@ -742,17 +771,18 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
 - **The list** is what the library knows, in the order of `menu_demo_sort` (newest first unless the
   player says otherwise), with date, map and score. Typing narrows it: a map, a player, a team, a
   score, a date. While the library reads on, the picked row stays picked. The panel beside it shows
-  the picked match's scores; a narrow screen leaves the panel out.
-- **Scores.** SPACE opens the picked match's scores over the whole screen; SPACE or ESC closes them.
+  the picked match's scores, with its map's picture dim behind them; a small window leaves it out.
+- **Scores.** SPACE opens the picked match's scores over the whole window, the map's picture behind
+  them; SPACE or ESC closes them.
   While the player types, SPACE is a letter; a step to another row ends the typing.
 - **Folders.** TAB lists the folders searched: the game's own, which stay, the player's
   (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
   the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder
   off the list; the files stay.
 - **Playing.** ENTER runs the game's check: a refusal shows its reason and the page stays.
-- **Looks.** `draw` paints the engine's modern look over the frame and lists what did not fit in
-  `problems`. A game with its own look reads the page (`row`, `first_row`, `folders`, ...), draws,
-  and hands back its row boxes with `take_rows`.
+- **Looks.** The page is drawn on the engine's list page (`docs/console.md` § The list page), in the
+  letters a game lends (`draw(out, letters, caret)`) or in the engine's own (`draw(out, style)`).
+  `problems` lists what did not fit.
 
 The `recordings` lab pictures every view over made-up matches.
 

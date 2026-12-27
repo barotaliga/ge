@@ -7,9 +7,10 @@
 //
 // ge:summary The programs a game starts: detached, logged, asked after, stopped
 // ge:keywords gamecli process spawn detached posix_spawn createprocess pid alive stop kill log
+// ge:keywords idle low-priority
 // ge:keywords self_dir program_path executable
 // ge:skill net agent-interface
-// ge:test tests/gamecli_cli_test.cpp
+// ge:test tests/gamecli_cli_test.cpp tests/server_process_test.cpp
 #pragma once
 
 #include <string>
@@ -18,9 +19,10 @@
 namespace ge::server {
 
 // `argv` (argv[0] the program's path) started detached in `cwd` ("": the CLI's), its output and
-// errors appended to `log`; true with its process id in `pid`, false with `error`.
+// errors appended to `log`; true with its process id in `pid`, false with `error`. `idle`: at the
+// lowest priority, for work beside a game that is being played.
 bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd,
-                    const std::string& log, long& pid, std::string& error);
+                    const std::string& log, long& pid, std::string& error, bool idle = false);
 // `argv` run to its end (argv[0] found on the PATH when it names no folder), its output and errors
 // appended to `log`; true with its exit code in `code`, false with `error` when it did not start.
 bool run_wait(const std::vector<std::string>& argv, const std::string& log, int& code,

@@ -28,6 +28,7 @@
 #include "browser/server_search.hpp"
 #include "net/directory.hpp"
 #include "net/http_fetch.hpp"
+#include "ui/list_page.hpp"
 
 namespace ge::browser {
 
@@ -35,6 +36,7 @@ namespace ge::browser {
 // (browser_settings.cpp names them).
 struct Knobs {
   std::string order{"32"};
+  std::string columns;  // "": as `show` says
   struct From {
     bool lan{true};
     std::string masters;
@@ -136,6 +138,13 @@ struct ServerBrowser::State {
   void show(BrowserView v);
   void read_letters(BrowserInput& in);
   void press_filters(ServerBrowser& page, const BrowserInput& in);
+  // The columns (browser_columns.cpp).
+  void read_columns();
+  void press_columns(const BrowserInput& in);
+  // The page drawn (browser_draw.cpp).
+  bool map_behind(ui::DrawList& out, const ui::Rect& box, const std::string& map) const;
+  void draw_look(ServerBrowser& page, ui::DrawList& out, const ui::PageLetters& letters,
+                 const BrowserDress& dress);
   void turn_routes();
   BrowserResult start_join(ServerBrowser& page);  // the picked server
   // Quick join (browser_quick.cpp).
@@ -191,6 +200,10 @@ struct ServerBrowser::State {
   int player{0};     // picked in the preview, by `preview_order`
   int filter_at{0};  // picked among the filters
   int filter_top{0};
+  std::vector<ui::ColumnChoice> columns;
+  std::string columns_text{"\x01"};  // what `columns` was read from
+  std::vector<std::string> no_room;  // the shown ones the last frame had no room for
+  int column_at{0}, column_top{0};
 
   std::vector<int> rows;
   int pick{0};
@@ -296,15 +309,20 @@ struct ServerBrowser::State {
   } wait;
 };
 
+// The field of `BrowserInput` a press stands for, null when it needs more (browser_input.cpp).
+bool BrowserInput::*button_key(Press p);
+
+// Every column there is, and one's words for entry `index` (browser_columns.cpp).
+std::vector<ui::PageColumn> server_columns();
+std::string server_cell(const ServerBrowser& page, int index, std::string_view column);
+
 // Text helpers (browser_rows.cpp): the printable form of a server's words, words split at spaces,
-// commas and semicolons, a-to-z capitals, and a right cut with "..." to a width.
+// commas and semicolons, and a-to-z capitals.
 std::string printable(std::string_view text);
 // How the index names one of the engine's masters among its sources.
 std::string own_master_source(const net::Address& a);
 std::vector<std::string> tokens_of(std::string_view text);
 std::string capitals(std::string_view text);
-std::string cut_to(const ui::Font& font, float size, std::string_view text, float width,
-                   float tracking = 0);
 // A key's word among the page's sort codes, or the engine's name for its column.
 std::string key_word(const net::ServerSortKey& key);
 // A listed match behind a home router, as the reach setting names it.

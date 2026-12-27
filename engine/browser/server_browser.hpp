@@ -18,6 +18,7 @@
 // ge:keywords server-browser join-a-game sb_masters sb_sortservers sb_findroutes connectbr
 // ge:keywords observebr server_browser masters-cache list-cache forwarder-routes favourites
 // ge:keywords game-filter filter-choice server-marks saved-filter wait-for-slot friends-on
+// ge:keywords map-picture server-look own-keys arrange-columns
 // ge:skill net ui
 // ge:test tests/browser_server_browser_test.cpp
 #pragma once
@@ -42,7 +43,40 @@
 #include "ui/draw.hpp"
 #include "ui/menu_view.hpp"
 
+namespace ge::ui {
+struct PageLetters;
+}
+
 namespace ge::browser {
+
+// What a key or a click asks for.
+enum class Press : uint8_t {
+  join,
+  leave,
+  refresh,
+  sort,
+  up,
+  down,
+  full,
+  empty,
+  mode,
+  ping,
+  door,
+  filter,
+  saved,
+  watch,
+  favourite,
+  wait,
+  find,  // a look that draws a search line gives its box: UP from the first row goes there too
+  panel,
+  preview,
+  friended,
+  save,
+  quick,
+  routes,
+  columns,
+  flip
+};
 
 // What the game gives the page. A null `query.status`: nothing to ask. A null `routes.ask`: no
 // routes are looked for. The four transports are a lab's, in place of the page's own sockets.
@@ -69,6 +103,15 @@ struct BrowserGame {
   std::function<bool(const std::string& map)> has_map;
   std::function<std::vector<std::string>(const net::ServerInfo&)> needs;
   std::function<std::string(const net::ServerInfo&, const net::Address&)> watch;
+  // Drawn into the box: a map's picture (false: none, or not yet; asked for the picked server
+  // while the list is open too), and the game's own scoreboard in the look at one server (false:
+  // the page lists who is there).
+  std::function<bool(ui::DrawList&, const ui::Rect&, const std::string& map)> map_picture;
+  std::function<bool(ui::DrawList&, const ui::Rect&, const net::ServerInfo&)> board;
+  // Keys other than the page's own (`ServerBrowser::key_words`): one letter ("T") is read off the
+  // typed text in place of the page's; a longer name ("SHIFT+ENTER") is only told, and the game
+  // sets the key's field in `BrowserInput` itself.
+  std::vector<std::pair<Press, std::string>> keys;
   net::Transport* list_net{nullptr};
   net::Transport* rendezvous_net{nullptr};
   net::Transport* forwarder_net{nullptr};
@@ -98,6 +141,7 @@ struct BrowserInput {
   bool find{false};      // to the search line
   bool panel{false};     // TAB: the filters
   bool preview{false};   // SPACE: the server's match
+  bool columns{false};   // C: the columns' own list
   bool friended{false};  // the player picked in the preview: a friend, or no longer
   bool quick{false};     // join the best server listed (`quick_join`)
   bool routes{false};    // sb_findroutes on or off
@@ -108,7 +152,8 @@ struct BrowserInput {
   // The text typed this frame, a space with it. On the search line it is the words; elsewhere the
   // page reads its own letters off it, so a game hands over either these or the fields above for a
   // letter, never both: / or F find, W watch, A wait, B favourite, S save, R refresh, O the sort
-  // turned, E M P empty, mode and ping (P in the preview: friend), J quick join, X routes, 1 to 9
+  // turned, E M P empty, mode and ping (P in the preview: friend), J quick join, X routes, C the
+  // columns, 1 to 9
   // the saved filters.
   std::string typed;
   int wheel{0};  // rows down
@@ -122,7 +167,8 @@ enum class BrowserResult : uint8_t { none, leave, join, door };
 
 // `list`: the servers. `preview`: the picked one's match as it stands, UP and DOWN going on to the
 // next server, LEFT and RIGHT along its players. `filters`: every filter as a row to step.
-enum class BrowserView : uint8_t { list, preview, filters };
+// `columns`: every column, LEFT and RIGHT to move the picked one, ENTER to hide or show it.
+enum class BrowserView : uint8_t { list, preview, filters, columns };
 
 // Where a row stands in the list: the groups in this order, each by the sort.
 enum class ServerGroup : uint8_t { favourites, friends, recent, others };
@@ -157,36 +203,18 @@ struct WaitingFor {
 
 // A box a look drew and what a click on it does; `door` names the page below for `Press::door`,
 // `filter` the game's filter for `Press::filter`, or the saved one's number for `Press::saved`.
-enum class Press : uint8_t {
-  join,
-  leave,
-  refresh,
-  sort,
-  up,
-  down,
-  full,
-  empty,
-  mode,
-  ping,
-  door,
-  filter,
-  saved,
-  watch,
-  favourite,
-  wait,
-  find,  // a look that draws a search line gives its box: UP from the first row goes there too
-  panel,
-  preview,
-  friended,
-  save,
-  quick,
-  routes
-};
 struct LookButton {
   Press press{Press::join};
   ui::Rect box;
   std::string door;
   int filter{-1};
+};
+
+// How a game dresses the page: a frame less than the window leaves room for rows of its own.
+struct BrowserDress {
+  ui::Rect frame;  // no size: the whole window
+  std::string title{"SERVERS"};
+  bool caret{true};  // of the search line, drawn this frame
 };
 
 // A game's own knob in place of sb_sortservers, bound to its own setting: `column` 99 is off
@@ -217,13 +245,16 @@ class ServerBrowser {
   void frame(double seconds);
   BrowserResult input(const BrowserInput& in);
 
-  // The modern look over the whole frame, or a game's own: `first_row` for `fits` rows (of the
-  // filters in their view), then
-  // the boxes it drew.
+  // In a game's own letters (ui/list_page.hpp), or in the engine's. A look all of a game's own
+  // asks `first_row` for `fits` rows (of the filters in their view), then gives the boxes it drew.
+  void draw(ui::DrawList& out, const ui::PageLetters& letters, const BrowserDress& dress);
   void draw(ui::DrawList& out, const ui::MenuStyle& style);
   int first_row(int fits);
   void take_layout(std::vector<ui::Rect> rows, std::vector<LookButton> buttons);
   const std::vector<std::string>& problems() const;
+  // The keys that work now, "ENTER JOIN", the most needed first; and one's name alone, "W".
+  std::vector<std::string> keys() const;
+  std::string key_words(Press press) const;
 
   // Read by either look.
   bool refreshing() const;
