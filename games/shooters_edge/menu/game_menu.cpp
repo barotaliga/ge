@@ -69,7 +69,7 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
     if (f == nullptr || !ge::vfs::read(*files, *f, &bytes, &why)) return std::nullopt;
     return std::string(bytes.begin(), bytes.end());
   };
-  servers_.set_files(read);
+  servers_.game.read = read;
   const ge::vfs::FileRef* file = files != nullptr && use_script_ && !table.script.empty()
                                      ? ge::vfs::find(*files, table.script)
                                      : nullptr;
@@ -396,15 +396,14 @@ void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
 void GameMenu::show_servers() {
   cue(ui::MenuCue::enter);
   in_servers_ = true;
-  std::string why;
-  if (!servers_.open(&why) && con_ != nullptr) con_->print("join a game: " + why);
+  if (!servers_.open() && con_ != nullptr) con_->print("join a game: " + servers_.note());
 }
 
 void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
   servers_.frame(dt_);
   if (in.up || in.down || in.left || in.right) cue(ui::MenuCue::move);
-  switch (servers_.input(in, in.refresh)) {
-    case ServersAction::leave:
+  switch (servers_.input(in)) {
+    case ge::browser::BrowserResult::leave:
       cue(ui::MenuCue::back);
       in_servers_ = false;
       if (hosted_)  // opened from the mod's own menus, which are what is under it
@@ -412,21 +411,17 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
       else
         refresh_main(host);
       return;
-    case ServersAction::join:
-      if (host.console != nullptr && servers_.finds_routes())  // sb_findroutes
-        servers_.connect_by_route(*host.console, servers_.chosen(), false);
-      else if (host.console != nullptr)
-        host.console->execute("connect " + servers_.chosen());
+    case ge::browser::BrowserResult::join:  // the page has said `connect` on the console
       if (servers_.hide_on_join()) hide();  // sb_autohide
       return;
-    case ServersAction::door:
+    case ge::browser::BrowserResult::door:
       // A door drawn beside the list (SPECIFY, CREATE): the row of the page under it pressed.
       cue(ui::MenuCue::enter);
       in_servers_ = false;
       refresh_main(host);
       if (main_.focus(servers_.door())) pressed_.push_front(ui::MenuInput{.accept = true});
       return;
-    case ServersAction::none:
+    case ge::browser::BrowserResult::none:
       return;
   }
 }

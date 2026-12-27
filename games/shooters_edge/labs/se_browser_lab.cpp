@@ -324,11 +324,12 @@ void run(gl::Lab& lab) {
     }
     while (static_cast<double>(ev.now_us) * 1e-6 < warm) ev.frame();
     Game g;
-    g.menu.servers().set_query(se::qw_query());
-    g.menu.servers().use_transport(&ev.browser);
-    g.menu.servers().set_routes(se::qw_route_query());
-    g.menu.servers().use_route_transport(&ev.routes);
-    g.menu.servers().set_lan_ports(kLanPort, kLanPort);
+    g.menu.servers().game.query = se::qw_query();
+    g.menu.servers().game.list_net = &ev.browser;
+    g.menu.servers().game.routes = se::qw_route_query();
+    g.menu.servers().game.forwarder_net = &ev.routes;
+    g.menu.servers().game.lan_first = kLanPort;
+    g.menu.servers().game.lan_last = kLanPort;
     g.con.execute("sb_masters sim:" + std::to_string(kMaster) + ":" + std::to_string(kMasterPort));
     g.con.execute("sb_hubmasters sim:" + std::to_string(kHub) + ":" +
                   std::to_string(gn::kMasterPort));
@@ -438,7 +439,7 @@ void run(gl::Lab& lab) {
          "the clan's practice and the home of the brave.",
          "every ping under 50; PING UNDER 50 in the title row");
     press('m');
-    while (!page.filter().mode.empty() && page.filter().mode != "team") press('m');
+    while (!page.mode_shown().empty() && page.mode_shown() != "team") press('m');
     hidden_metric("ping-team");
     snap("team-only", "ONE MODE",
          "M steps through the modes the servers answered with; at TEAM only the team games "
@@ -505,7 +506,10 @@ void run(gl::Lab& lab) {
       step(again);
     }
     settle(6.0);
-    for (int i = 0; i < 40 && !page.routes_ready(); i++) settle(0.25);
+    const auto routed = [&] {
+      return std::ranges::any_of(page.rows(), [&](int r) { return page.route_to(r).has_value(); });
+    };
+    for (int i = 0; i < 40 && !routed(); i++) settle(0.25);
     for (int i = 0; i < static_cast<int>(page.rows().size()); i++) {
       const gn::ServerEntry& e =
           sl.entries[static_cast<size_t>(page.rows()[static_cast<size_t>(page.selected())])];
@@ -513,7 +517,8 @@ void run(gl::Lab& lab) {
       step(down);
     }
     {
-      const ge::forward::Route r = page.route_to(page.rows()[static_cast<size_t>(page.selected())]);
+      const ge::forward::Route r = page.route_to(page.rows()[static_cast<size_t>(page.selected())])
+                                       .value_or(ge::forward::Route{});
       lab.metric(v.name() + ".route.ping", r.ping_ms, "ms");
       lab.metric(v.name() + ".route.direct", r.direct_ms, "ms");
     }
@@ -529,6 +534,7 @@ void run(gl::Lab& lab) {
     const std::string want = gn::to_string(
         sl.entries[static_cast<size_t>(page.rows()[static_cast<size_t>(page.selected())])].address);
     step(accept);
+    g.con.run();
     const bool joined = g.connected == want && !g.menu.open();
     if (!joined)
       lab.fail("ENTER on " + want + " ran connect '" + g.connected + "'",

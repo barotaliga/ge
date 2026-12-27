@@ -223,7 +223,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command("forcemenuoff", "forcemenuoff: Closes the main menu, whatever page is up.",
                   [this](Con&, const CArgs&) { pending_ = 2; });
   con.set_command_related("forcemenuoff", "togglemenu");
-  servers_.add_cvars(con);
+  servers_.attach(con);
   demos_.add_cvars(con);
   if (!recipes) return;
   // A RECIPE's hands (docs/console.md § Recipes): keys pressed by name, an item chosen by its id,

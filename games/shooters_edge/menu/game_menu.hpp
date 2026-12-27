@@ -16,9 +16,9 @@
 // and the pointer move through them, ENTER views one, DELETE (or BACKSPACE, a Mac's delete) asks
 // to delete it, ESCAPE goes back to OPTIONS. It keeps the modern look in both looks.
 //
-// MULTIPLAYER ▸ JOIN A GAME shows the server browser (servers_page.hpp over the engine's server
-// list, net/server_list.hpp): the window hands it the game's protocol with `servers().set_query`
-// and the loaded install's masters with `servers().set_masters`; ENTER on a server runs
+// MULTIPLAYER ▸ JOIN A GAME shows the server browser (servers_page.hpp, the engine's page):
+// the window hands it the game's protocol, ports, filters and the loaded install's masters in
+// `servers().game` (net/game_browse.hpp); ENTER on a server runs
 // `connect <address>` and closes the menu, R or F5 refreshes, ESCAPE goes back to MULTIPLAYER. In
 // the classic look it is drawn in the game's own glyph sheet (classic_pages.hpp).
 //

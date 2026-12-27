@@ -75,7 +75,7 @@ RtcwLookPage rtcw_look_page(const ge::ui::Menu& menu, const ge::gen3::MenuFonts&
 struct RtcwServersLook {
   std::vector<ge::gen3::MenuPiece> pieces;
   std::vector<ge::ui::Rect> rows;
-  std::vector<ServersButton> buttons;
+  std::vector<ge::browser::LookButton> buttons;
   std::string map;
   ge::ui::Rect map_at;
 };

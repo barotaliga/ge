@@ -74,10 +74,11 @@ std::string q3_server_game(const ge::net::ServerInfo& info) {
 void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art,
                      const OwnLookFrame& frame) {
   namespace gn = ge::net;
+  namespace br = ge::browser;
   const Q3Layout l = screen_of(frame);
   const Q3Pen pen{list, l};
   std::vector<ui::Rect> rows;
-  std::vector<ServersButton> buttons;
+  std::vector<br::LookButton> buttons;
   list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)},
             frame.in_level ? shade(kBlack, 1, 0.6f) : kBlack);
   constexpr std::string_view kTitle = "ARENA SERVERS";
@@ -90,19 +91,19 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
     std::string_view label;
     std::string value;
     int lamp;  // 1 lit, 0 dark, -1 none
-    ServersPress press;
+    br::Press press;
   };
   const std::string source = !page.asks_masters() ? "Local"
                              : page.asks_lan()    ? "Local and Internet"
                                                   : "Internet";
   const Ask asks[] = {
-      {"Servers:", source, -1, ServersPress::refresh},
-      {"Game Type:", page.mode().empty() ? "All" : plain(page.mode()), -1, ServersPress::mode},
-      {"Sort By:", page.sort_words(), -1, ServersPress::sort},
-      {"Show Full:", page.hides_full() ? "off" : "on", page.hides_full() ? 0 : 1,
-       ServersPress::full},
-      {"Show Empty:", page.hides_empty() ? "off" : "on", page.hides_empty() ? 0 : 1,
-       ServersPress::empty},
+      {"Servers:", source, -1, br::Press::refresh},
+      {"Game Type:", page.mode_shown().empty() ? "All" : plain(page.mode_shown()), -1,
+       br::Press::mode},
+      {"Sort By:", page.sort_words(), -1, br::Press::sort},
+      {"Show Full:", page.hide_full() ? "off" : "on", page.hide_full() ? 0 : 1, br::Press::full},
+      {"Show Empty:", page.hide_empty() ? "off" : "on", page.hide_empty() ? 0 : 1,
+       br::Press::empty},
   };
   float y = kAskTop;
   for (const Ask& a : asks) {
@@ -114,16 +115,17 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
         x += kLamp;
       }
     pen.small(art.small, a.value, x, y, kOrange);
-    buttons.push_back({pen.at(kAskLabelEnd - 12 * kSmallW, y, 30 * kSmallW, kSmallH), a.press});
+    buttons.push_back({a.press, pen.at(kAskLabelEnd - 12 * kSmallW, y, 30 * kSmallW, kSmallH), {}});
     y += kSmallH;
   }
   constexpr std::string_view kPing = "Max Ping:";
-  const std::string bound = page.max_ping() > 0 ? std::to_string(page.max_ping()) : "Any";
+  const std::string bound = page.ping_bound() > 0 ? std::to_string(page.ping_bound()) : "Any";
   const float ping_y = kAskTop + 4 * kSmallH;
   pen.small(art.small, kPing, kPingLabelEnd - small_width(kPing), ping_y, kOrange);
   pen.small(art.small, bound, kPingValue, ping_y, kOrange);
-  buttons.push_back({pen.at(kPingLabelEnd - small_width(kPing), ping_y, 20 * kSmallW, kSmallH),
-                     ServersPress::ping});
+  buttons.push_back({br::Press::ping,
+                     pen.at(kPingLabelEnd - small_width(kPing), ping_y, 20 * kSmallW, kSmallH),
+                     {}});
 
   // The servers: name, map, players over places, the game and the ping.
   const gn::ServerList& found = page.list();
@@ -147,7 +149,7 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
         column(std::to_string(e.info.players) + "/" + std::to_string(e.info.max_players),
                kPlayersFit, true) +
         ' ' + column(plain(q3_server_game(e.info)), kModeFit) + ' ' +
-        column(e.ping_ms < 0 ? "-" : std::to_string(std::min(e.ping_ms, 999)), kPingFit, true);
+        column(page.latency_text(shown[static_cast<size_t>(r)]), kPingFit, true);
     pen.small(art.small, line, kServersLeft, row_y,
               selected     ? kYellow
               : e.answered ? kOrange
@@ -163,9 +165,10 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
   }
   if (const ui::Image* arrows = art.find("arrows_vert_0")) {
     pen.picture(arrows, kArrows);
-    buttons.push_back({pen.at(kArrows.x, kArrows.y, kArrows.w, kArrows.h / 2), ServersPress::up});
-    buttons.push_back({pen.at(kArrows.x, kArrows.y + kArrows.h / 2, kArrows.w, kArrows.h / 2),
-                       ServersPress::down});
+    buttons.push_back({br::Press::up, pen.at(kArrows.x, kArrows.y, kArrows.w, kArrows.h / 2), {}});
+    buttons.push_back({br::Press::down,
+                       pen.at(kArrows.x, kArrows.y + kArrows.h / 2, kArrows.w, kArrows.h / 2),
+                       {}});
   }
 
   // How the refresh stands, then what went wrong or the selected server's address and players.
@@ -199,12 +202,13 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
   const struct {
     std::string_view picture, words;
     ui::Rect at;
-    ServersPress press;
-  } round[] = {{"back_0", "BACK", kBack, ServersPress::leave},
-               {"specify_0", "SPECIFY", kSpecifyButton, ServersPress::specify},
-               {"refresh_0", "REFRESH", kRefresh, ServersPress::refresh},
-               {"create_0", "CREATE", kCreate, ServersPress::create},
-               {"fight_0", "FIGHT", kFight, ServersPress::join}};
+    br::Press press;
+    std::string_view door = {};
+  } round[] = {{"back_0", "BACK", kBack, br::Press::leave},
+               {"specify_0", "SPECIFY", kSpecifyButton, br::Press::door, kSpecifyDoor},
+               {"refresh_0", "REFRESH", kRefresh, br::Press::refresh},
+               {"create_0", "CREATE", kCreate, br::Press::door, kCreateDoor},
+               {"fight_0", "FIGHT", kFight, br::Press::join}};
   for (const auto& b : round) {
     if (const ui::Image* img = art.find(b.picture)) {
       pen.picture(img, b.at);
@@ -213,9 +217,9 @@ void draw_q3_servers(ui::DrawList& list, ServersPage& page, const Q3MenuArt& art
       pen.words(art.words, b.words, b.at.x + (b.at.w - art.words.width(b.words) * kSize) / 2,
                 b.at.y + (b.at.h - art.words.height * kSize) / 2, kSize, kRed);
     }
-    buttons.push_back({pen.at(b.at.x, b.at.y, b.at.w, b.at.h), b.press});
+    buttons.push_back({b.press, pen.at(b.at.x, b.at.y, b.at.w, b.at.h), std::string(b.door)});
   }
-  page.set_boxes(std::move(rows), std::move(buttons));
+  page.take_layout(std::move(rows), std::move(buttons));
 }
 
 std::map<std::string, std::vector<uint8_t>, std::less<>> q3_look_fixture() {

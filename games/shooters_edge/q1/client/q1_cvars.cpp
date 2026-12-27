@@ -38,7 +38,7 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
   if (b.model_shadows != nullptr) *b.model_shadows = 0;  // and gl_shadows
   if (b.menu != nullptr) {  // and ui_scale, ui_sortservers: the menus by the window
     b.menu->menu_scale() = 0;
-    b.menu->servers().game_sort = shooters_edge::menu::ServersPage::kNoGameSort;
+    b.menu->servers().own() = {};
   }
   if (b.console != nullptr) {  // and con_background: the game's own picture
     b.console->back_name = "conback";

@@ -362,7 +362,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .values = "0: as they are found (the default); 1 name, 2 game, 3 map, 4 players (the "
                       "busiest first), 5 ping; -1..-5: the same the other way",
             .related = "sb_sortservers"},
-           &b.menu->servers().game_sort);
+           &b.menu->servers().own().column);
   }
   if (b.menu != nullptr)
     v.bind({.name = "ui_scale",
