@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Long work beside a game is the engine's**: a build that takes seconds runs on threads of its own that leave the game its half of the machine, says how far it is and can be given up, for any game
 Exit: the engine holds the pieces loop on own threads, the thread count beside a game and the watch (stop, share done, never going back) with its asking inside long loops; the brush kit's reads and the bot map's build use them with the same bytes; one more game's long work (the bots' navigation of a Quake or Quake II map, or a baked light) runs on it, watched
 Labs: `se-q3-botmap`; the second user's own lab before and after
@@ -24,5 +24,4 @@ of 11.4 (`docs/perf.md` § Work beside a game).
 **Wolfenstein's bot map runs on it too**: its build beside a match gives way first and is given up through
 a `core::SideJob`.
 
-**Left**, for a session on the engine: `bake::Options::stop` has no user but its own test; delete both,
-`leg` does the same.
+`bake::Options::stop` is gone too: `leg` gives a bake up. Nothing is left.
