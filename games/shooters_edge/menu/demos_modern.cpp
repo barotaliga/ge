@@ -166,7 +166,7 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
   const float margin = (portrait ? 24.0f : 48.0f) * s, inner = w - 2 * margin;
   list.rect({0, 0, w, h}, ui::hex(0x000000, 0.66f));
   if (board_up()) {
-    draw_map(list, {0, 0, w, h}, 0.72f, 0);
+    draw_map(list, {0, 0, w, h}, DemosPage::kBoardDark, 0);
     draw_modern_board(list, width, height, *board(), board()->teamplay);
     list.text(small, word * 0.8f, w * 0.5f, h - 4 * s,
               fit(small, upper(played_on(*selection())) + "   SPACE OR ESC CLOSE   ENTER PLAY",

@@ -240,6 +240,7 @@ class DemosPage {
   const ge::shooter::MatchStory* timeline() const;
   // Drawn in `box`: a press on it watches from there.
   void draw_match(ge::ui::DrawList& list, const ge::ui::Rect& box, float unit);
+  static constexpr float kBoardDark = 0.6f;  // the map's picture behind the whole scoreboard
   // The selected one's map over all of `box`, cut to its shape and darkened by `dark` (0 to 1).
   void draw_map(ge::ui::DrawList& list, const ge::ui::Rect& box, float dark, float radius) const;
   std::string place_name() const;

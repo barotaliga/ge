@@ -182,7 +182,8 @@ void draw_demos_letters(ui::DrawList& list, DemosPage& page, const LetterKit& k,
                         int height, double t, std::vector<DemosButton> more) {
   const LetterSheet s(list, k, width, height);
   if (page.board_up()) {
-    page.draw_map(list, {0, 0, static_cast<float>(width), static_cast<float>(height)}, 0.72f, 0);
+    page.draw_map(list, {0, 0, static_cast<float>(width), static_cast<float>(height)},
+                  DemosPage::kBoardDark, 0);
     whole_board(s, page, height);
     page.set_boxes({}, {}, {});
     return;

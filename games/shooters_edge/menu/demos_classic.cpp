@@ -16,6 +16,9 @@ namespace shooters_edge::menu {
 
 namespace ui = ge::ui;
 
+// The game's own board has its own pictures and thick letters: the map stays well seen behind it.
+constexpr float kFinaleDark = 0.3f;
+
 void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int width, int height,
                              double t) {
   list.rect({0, 0, static_cast<float>(width), static_cast<float>(height)}, ui::hex(0x000000, 0.8f));
@@ -25,6 +28,7 @@ void DemosPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
     const auto played =
         std::ranges::count_if(board()->rows, [](const ScoreRow& r) { return !r.spectator; });
     if (art.pages != nullptr && art.pages->board != nullptr && played <= held) {
+      draw_map(list, {0, 0, static_cast<float>(width), static_cast<float>(height)}, kFinaleDark, 0);
       (board()->teamplay ? draw_team_scoreboard : draw_scoreboard)(list, art, width, height,
                                                                    *board(), board_view_);
       set_boxes({}, {}, {});
