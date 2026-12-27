@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 
 namespace md = shooters_edge::models;
 

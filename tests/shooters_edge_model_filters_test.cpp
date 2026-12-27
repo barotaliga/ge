@@ -1,6 +1,7 @@
 // client/model_filters: cl_gibfilter hides the models flagged to bleed and nothing else;
 // cl_deadbodyfilter hides a player's figure on the last frame of a death, not while it falls;
-// r_drawflame 0 hides the flames alone; app/figure_frames' resting_frames finds the frames by name.
+// r_drawflame 0 hides the flames alone; classic/figure_frames' resting_frames finds the frames by
+// name.
 //
 // ge:summary Tests the models a player hides: gibs and still bodies, the resting frames
 // ge:keywords test cl_gibfilter cl_deadbodyfilter hidden_by resting_frames r_drawflame
@@ -9,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 #include "shooters_edge/client/model_filters.hpp"
 
 namespace cl = shooters_edge::client;

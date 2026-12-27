@@ -4,7 +4,7 @@
 // ge:keywords figure_frames frame_kind runs-by-kind
 // ge:skill shooter
 // ge:test tests/shooters_edge_figure_frames_test.cpp
-#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 
 #include <array>
 

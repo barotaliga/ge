@@ -7,7 +7,7 @@
 //   content::OpenedModel joined;
 //   if (ge::classic::figure_parts(files, "sarge", joined, error, &book)) ...
 //
-// - **The runs**, each named so the window's frame map knows its kind (app/figure_frames.hpp):
+// - **The runs**, each named so the window's frame map knows its kind (classic/figure_frames.hpp):
 //   `stand` (legs idle, torso standing), `run` (legs running, torso standing), `attack` (legs
 //   idle, torso attacking), `jump` (legs jumping), and `deatha`, `deathb`, `deathc` (the three
 //   deaths of the whole body). The part that drives a run (the torso in `attack`, the legs in the
