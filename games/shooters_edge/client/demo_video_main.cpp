@@ -83,7 +83,7 @@ struct Beside {
     std::fflush(nullptr);  // into the log now, not when a buffer is full
   }
   int refuse(std::string why) const {
-    for (const std::string_view agents : {"; next:", "; see docs/"})  // the player reads the rest
+    for (const std::string_view agents : {"; next", "; see docs/"})  // the player reads the rest
       if (const size_t at = why.find(agents); at != std::string::npos) why.resize(at);
     say({.kind = VideoLine::Kind::failed, .words = std::move(why)});
     return 2;
