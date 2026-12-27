@@ -52,8 +52,8 @@ hand. What it met:
 | Needed | State |
 | --- | --- |
 | The licence files, the tier check, a build named by its tier | Built with Return to Castle Wolfenstein: `LICENSES/GPL-3.0.txt`, `tools/check-plugins.mjs`, `cmake/Licence.cmake`. Doom 3's additional terms still to be quoted in its folder's `LICENSE.md` |
-| The player's own files, to run and to test against | **MISSING**: the shared folder holds no Doom 3. The maintainer brings an installed game's `base/` (patched to 1.3.1: the packs and the update's), and `d3xp/` for the expansion |
-| The original running with agent tools (`classic-compare`), a checkout beside this one | **MISSING**: the earlier originals each have one; it is made first, by the session of tier 3, on the released source with the player's files |
+| The player's own files, to run and to test against | **MISSING**: the shared folder holds no Doom 3. The maintainer brings `pak000` to `pak004` (the reference's `make data` fetches the 1.3.1 update), and `d3xp/` for the expansion. Until then `make demo-data` there fetches the free demo |
+| The original running with agent tools (`classic-compare`), a checkout beside this one | In place: `niclaslindstedt/doom3` (1.3.1, `tools/agentshot.py`). It still lacks what the others have for monsters and timing (`agent_ents`, `agent_at`, `agent_key`, `agent_loadtimes`, `--ents`, `--shot-at`, `--fixed`, `--game`), the expansion is not built, and software rendering leaves black specks in its pictures. The session of tier 3 asks before it adds them there |
 | Doom 3's release in `gpl-sources.json`, before any session reads it | Not listed yet: the first child row adds it |
 | The ledger (`doom3-ledger-*.md`), each row marked kit or module | Not written: the first job after the three above (`port-from-ledger` § making a ledger). Rows from the clean room for the kit's half, from the source for the module's |
 | Two sessions | One of tier 2 (kit, shared folders, engine asks) that never opens the source; one of tier 3 for the module. Asks go across in plain words (`port-game` § 7) |

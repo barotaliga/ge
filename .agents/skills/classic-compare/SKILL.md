@@ -75,8 +75,9 @@ is compared only after it has acted (`classic` skill's `references/traps.md`: a 
 Return to Castle Wolfenstein (M77) has its own: `niclaslindstedt/rtcw`, with the same agent tools
 (single player, multiplayer and the dedicated server; read its `AGENTS.md`), data in
 `/mnt/project-files/paks/rtcw/main/`. A game after it needs a reference checkout of its own with
-the same tools before its picture step: the owner makes it. Until it exists, say so in the row and
-compare by the game's own recordings and pictures.
+the same tools before its picture step. Look for it first among the owner's repositories
+(`niclaslindstedt/<game>`: Doom 3's, Doom's and Doom II's exist), not only beside this checkout. Until
+it exists, say so in the row and compare by the game's own recordings and pictures.
 
 ## The loop
 
