@@ -31,15 +31,18 @@ bool about_one_place(const ba::PlacedMesh& a, const ba::PlacedMesh& b) {
     const float d = a.place.origin[k] - b.place.origin[k];
     far2 += d * d;
   }
-  return a.shown == b.shown && far2 <= kOneThing * kOneThing;
+  return a.shown == b.shown && a.keeps_light == b.keeps_light && far2 <= kOneThing * kOneThing;
 }
 
-// The box round the meshes of `t` that take light, in the engine's axes; false: none does.
+// The box round the meshes of `t` that take light, in the engine's axes; false: none does. One
+// that keeps its own light counts where it throws a shadow.
 bool lit_box(std::span<const ba::PlacedMesh> meshes, const ba::MaterialScene& scene, LitThing* t) {
   std::array<float, 3> lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};  // map units
   bool lit = false;
   for (const ba::PlacedMesh& mesh : meshes.subspan(t->first, t->count)) {
-    if (!ba::takes_grid_light(scene.materials[mesh.material])) continue;
+    if ((mesh.keeps_light && !t->casts) || !ba::takes_grid_light(scene.materials[mesh.material]))
+      continue;
+    t->least_light = lit ? std::max(t->least_light, mesh.least_light) : mesh.least_light;
     lit = lit || !mesh.vertices.empty();
     for (const ba::SceneVertex& v : mesh.vertices) {
       for (size_t k = 0; k < 3; ++k) {
@@ -58,9 +61,15 @@ bool lit_box(std::span<const ba::PlacedMesh> meshes, const ba::MaterialScene& sc
   return lit;
 }
 
-// The share of the one-sided light a round thing takes over the side it lights, and light off a
-// shown value.
-constexpr float kRoundShare = 0.5f, kShownPower = 2.2f;
+constexpr float kShownPower = 2.2f;  // light off a shown value
+// The most a game's own light asks for, whites: past white, since paint is darker than that, and
+// short of where pale paint is burnt out.
+constexpr float kMostOwn = 2.0f;
+
+// The light (whites) where the game's rule has `stored`.
+float light(float stored, float shown) {
+  return std::pow(std::clamp(stored, 0.0f, 255.0f) * shown, kShownPower);
+}
 
 }  // namespace
 
@@ -121,11 +130,17 @@ void own_light(const ge::brush::LightGrid& grid, const ba::MaterialLook& look, L
   float at[3];
   for (size_t k = 0; k < 3; ++k)
     at[kMapAxis[k]] = 0.5f * (t.lo[k] + t.hi[k]) / float(ge::brush::kUnitM);
-  const ba::EntityLight l = ba::entity_light(grid, look, at, kAxis);
+  const ba::EntityLight l = ba::entity_light(grid, look, at, kAxis, {}, t.least_light);
   const float shown = float(1 << std::clamp(look.display_bits, 0, 8)) / 255;
-  for (size_t k = 0; k < 3; ++k)
-    t.own[k] = std::pow(
-        std::clamp((l.ambient[k] + kRoundShare * l.directed[k]) * shown, 0.0f, 1.0f), kShownPower);
+  for (size_t side = 0; side < 6; ++side) {
+    const float turned = l.toward[kMapAxis[side / 2]] * (side % 2 == 0 ? 1.0f : -1.0f);
+    for (size_t k = 0; k < 3; ++k) {
+      // As light, not as shown: a face turned between two sides then takes no less than its own.
+      const float round = light(l.ambient[k], shown);
+      const float full = light(l.ambient[k] + l.directed[k], shown);
+      t.own[side][k] = std::min(round + std::max(turned, 0.0f) * (full - round), kMostOwn);
+    }
+  }
 }
 
 }  // namespace shooters_edge::client
