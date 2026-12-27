@@ -124,7 +124,7 @@ void scores(const Sheet& k, const RecordingsPage& page, const RecordingFacts& f,
   if (f.players.empty() || !room()) return;
   const float head = k.base(line());
   k.text(k.plain, k.word * 0.8f, name, head, "PLAYER", k.style.text_dim);
-  k.text(k.plain, k.word * 0.8f, col(wide ? 3 : 1), head, "SCORE", k.style.text_dim);
+  k.text(k.plain, k.word * 0.8f, col(wide ? 3.0f : 1.0f), head, "SCORE", k.style.text_dim);
   if (wide) {
     k.text(k.plain, k.word * 0.8f, col(2), head, "DEATHS", k.style.text_dim);
     k.text(k.plain, k.word * 0.8f, col(1), head, "PING", k.style.text_dim);
@@ -141,8 +141,8 @@ void scores(const Sheet& k, const RecordingsPage& page, const RecordingFacts& f,
     std::string who = page.plain(p.name);
     if (f.teamplay && !p.team.empty() && !p.spectator) who += "   " + page.plain(p.team);
     k.text(k.plain, k.word, name, base, who, ink);
-    k.text(k.plain, k.word, col(wide ? 3 : 1), base, p.spectator ? "WATCHED" : number(p.score),
-           ink);
+    k.text(k.plain, k.word, col(wide ? 3.0f : 1.0f), base,
+           p.spectator ? "WATCHED" : number(p.score), ink);
     if (wide && !p.spectator) {
       k.text(k.plain, k.word, col(2), base, number(p.deaths), ink);
       k.text(k.plain, k.word, col(1), base, number(p.ping), ink);

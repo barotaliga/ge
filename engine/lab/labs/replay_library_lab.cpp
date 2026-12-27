@@ -97,8 +97,9 @@ void picture(ge::lab::Lab& lab, RecordingsPage& page, Screen screen, const std::
   ge::ui::DrawList out;
   out.begin(screen.w, screen.h);
   page.draw(out, {});
-  for (const std::string& p : page.problems())
-    lab.fail(id + ": " + p, "fix the page's look in engine/replay/recordings_page_look.cpp");
+  if (const std::vector<std::string>& found = page.problems(); !found.empty())
+    lab.fail(id + ": " + found[0],
+             "make it fit in engine/replay/recordings_page_look.cpp; skill: ui");
   ge::ui::Image img = ge::ui::make_image(screen.w, screen.h, ge::ui::hex(0x26415c));
   ge::ui::render(out, img);
   // Measured: the dates are the player's own clock's.

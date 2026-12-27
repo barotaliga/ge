@@ -122,6 +122,7 @@ void RecordingsPage::open(RecordingsSetup setup) {
   st.setup = std::move(setup);
   st.plain = st.setup.library != nullptr ? st.setup.library->plain_name() : PlainName{};
   std::vector<RecordingRef> shipped;
+  shipped.reserve(st.setup.packed.size());
   for (RecordingFacts& f : st.setup.packed)
     shipped.push_back(make_recording(std::move(f), st.plain, 0));
   st.setup.packed.clear();
