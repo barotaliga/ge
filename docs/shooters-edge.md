@@ -836,7 +836,7 @@ Not done: starting the game from Discord while it is closed, and a check against
 
 OPTIONS, STREAMING (or `menu_stream`) sends what you play to Twitch, YouTube or a server of your
 own while you play it: the picture and the game's sound, not your microphone. The page is the same
-in every game; Quake, QuakeWorld, Quake II and Quake III Arena have its row.
+in every game: Quake, QuakeWorld, Quake II, Quake III Arena and Return to Castle Wolfenstein.
 
 1. Pick the service. "Other" is a server of your own: type its `rtmps://` address.
 2. Paste the stream key from the service's own page. It shows as stars and is kept in the system's
