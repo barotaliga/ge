@@ -75,9 +75,9 @@
 #include "shooters_edge/classicenhance/progress.hpp"
 #endif
 #include "console/console.hpp"
+#include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
-#include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -397,7 +397,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::function<ge::replay::RecordingsSetup()> demos_with_;
   ListKeys list_keys_;
   bool demos_stand_ = false;  // it was left for a demo it started
-  std::string demo_ask_;  // the demo picked, the window not told yet
+  std::string demo_ask_;      // the demo picked, the window not told yet
   ge::replay::RecordingStart demo_start_;
   bool demo_folder_ask_ = false;
   GamesPage games_;

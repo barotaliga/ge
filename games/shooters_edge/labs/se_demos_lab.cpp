@@ -1,6 +1,6 @@
-// LAB `se-demos`: the main menu's DEMOS (replay/recordings_page.hpp) LOOKED AT, on the CPU's 2D layer: the
-// main menu with its row, the list with the selected recording's scores, the board over the whole
-// screen, a search, and the folders.
+// LAB `se-demos`: the main menu's DEMOS (replay/recordings_page.hpp) LOOKED AT, on the CPU's 2D
+// layer: the main menu with its row, the list with the selected recording's scores, the board over
+// the whole screen, a search, and the folders.
 //
 // By itself it lists matches invented here (`invented`), in the modern look at every viewport and
 // in the classic pictures' fixture: the same pixels on every machine.
@@ -195,6 +195,14 @@ struct Window {
     });
   }
   gr::RecordingStory told;
+  // What the sites list, waited for (`--net`).
+  void wait_for_the_net() {
+    for (int i = 0; i < 600 && demos.net().asking(); i++) {
+      press(ui::MenuInput{});
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    press(ui::MenuInput{});
+  }
   // The selected recording's map drawn by the game's program, waited for (`--se`).
   void wait_for_picture() {
     const gr::RecordingFacts* f = menu.demos().selection();
@@ -238,7 +246,8 @@ struct Shots {
       fault += p;
       lab.fail(fault,
                "fix the page's layout in engine/ui/list_page.cpp, or the "
-               "letters the game's look lends (menu/page_letters.cpp); rerun `make lab LAB=se-demos`. Skill: "
+               "letters the game's look lends (menu/page_letters.cpp); rerun `make lab "
+               "LAB=se-demos`. Skill: "
                "ui.");
     }
     ui::Image img = ui::make_image(v.w, v.h, ui::hex(0x1c1712));
@@ -256,6 +265,7 @@ struct Shots {
          "DEMOS among the root's rows, lit");
     w.menu.show(w.host, "demos");
     w.press(&ui::MenuInput::down, pick);
+    if (w.own) w.wait_for_the_net();
     if (w.own) w.wait_for_picture();
     snap(w, v, "list", "THE RECORDINGS",
          "Every recording by its day, who played, score, mode and map, the newest first; the "
@@ -423,6 +433,8 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
     };
   }
   w.demos.finish_packed();  // the window reads them beside the page
+  if (!lab.arg("net").empty()) w.con.cvars().set("demo_sources", lab.arg("net"),
+                                                       ge::console::Source::local);
   for (const Viewport& v : viewports) shots.walk(w, v, static_cast<int>(lab.arg_num("pick")), find);
   if (lab.arg("modern") == "1") {
     w.con.execute("cr_menu se");
@@ -482,6 +494,7 @@ const ge::lab::LabSpec kSpec{
     {{"viewports", "1280x720,390x844,844x390", "the screen sizes, comma-separated WxH"},
      {"basedir", "", "a game's install: its own pictures, and the recordings read by its reader"},
      {"dir", "", "with --basedir: the folders with recordings, `;` between two"},
+     {"net", "", "with --basedir: sites on the net (`demo_sources`), really asked"},
      {"find", "", "with --basedir: the words searched for"},
      {"pick", "0", "with --basedir: how many rows down the pictures' recording is"},
      {"se", "", "with --basedir: the game's program, which draws the map behind the scores"},

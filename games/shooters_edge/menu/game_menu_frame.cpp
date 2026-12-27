@@ -7,8 +7,8 @@
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/classic_pages.hpp"
+#include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/page_letters.hpp"
 #include "shooters_edge/menu/quality.hpp"

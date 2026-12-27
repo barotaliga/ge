@@ -14,11 +14,12 @@
 #include <sstream>
 #include <utility>
 
+#include "shooter/match_timeline.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/client/demo_board.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
+#include "shooters_edge/client/demo_sites.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
-#include "shooter/match_timeline.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 
 namespace shooters_edge::client {
@@ -100,6 +101,7 @@ void DemoLibrary::attach(ge::console::Console& con, menu::GameMenu& menu,
                     .values = "TEXT: names, a semicolon between them: anna; anna|away"},
                    &my_names_);
   gr::add_library_settings(con, settings_);
+  net_.add_settings(con.cvars());
   read_names();
   menu.set_demos([this] { return visit(); });
 }
@@ -108,6 +110,7 @@ gr::RecordingsSetup DemoLibrary::visit() {
   gr::RecordingsSetup s = hands_;
   s.library = &library_;
   s.settings = &settings_;
+  s.net = &net_;
   s.cvars = con_ != nullptr ? &con_->cvars() : nullptr;
   if (packed_ != nullptr) {
     if (!packed_->begun) read_packed();
@@ -118,7 +121,8 @@ gr::RecordingsSetup DemoLibrary::visit() {
 }
 
 const gr::RecordingStory* DemoLibrary::story(const gr::RecordingFacts& facts) {
-  page_story(stories_.of(facts.path, packed(facts.path)), menu_ != nullptr ? &menu_->demos() : nullptr, told_);
+  page_story(stories_.of(facts.path, packed(facts.path)),
+             menu_ != nullptr ? &menu_->demos() : nullptr, told_);
   return &told_;
 }
 
@@ -215,6 +219,19 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
   library_.set_reader(recording_reader(game), std::string(kReader) + " " + id);
   library_.set_index(index_, id);
   gr::apply_folders(settings_);
+  net_.set({.folder = (std::filesystem::path(own) / "net-demos").string(),
+            .reading = site_reading(id, kinds),
+            .library = &library_,
+            .proxy =
+                [this] {
+                  const ge::console::Cvar* v =
+                      con_ != nullptr ? con_->cvars().find("cl_http_proxy") : nullptr;
+                  return v != nullptr ? v->value : std::string();
+                },
+            .say =
+                [this](const std::string& line) {
+                  if (con_ != nullptr) con_->print("demos: " + line);
+                }});
 
   packed_ = std::make_shared<Packed>();
   for (const ge::vfs::FolderEntry& e : packed_demos(files, kinds)) {
@@ -259,12 +276,12 @@ void DemoLibrary::frame(bool playing) {
     if (playing) stories_.stop();  // what is known stays known
   }
   read_names();
-  if (packed_ != nullptr && packed_->thread.joinable() && packed_->done.load(std::memory_order_acquire)) show_packed();
+  if (packed_ != nullptr && packed_->thread.joinable() &&
+      packed_->done.load(std::memory_order_acquire))
+    show_packed();
 }
 
-void DemoLibrary::show_packed() {
-  packed_->thread.join();
-}
+void DemoLibrary::show_packed() { packed_->thread.join(); }
 
 void DemoLibrary::finish_packed() {
   if (packed_ == nullptr) return;

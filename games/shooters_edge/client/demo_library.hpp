@@ -1,7 +1,7 @@
 // THE LOADED GAME'S RECORDINGS KEPT KNOWN: the engine's library (replay/library.hpp) told what this
 // game's recordings are called, how one is read (demo_board.hpp: its last level's scoreboard, the
-// map, the day) and where they lie, for DEMOS in the menu (replay/recordings_page.hpp) and the console's
-// `demo_find`. One library for the window; another game loaded turns it to that game's.
+// map, the day) and where they lie, for DEMOS in the menu (replay/recordings_page.hpp) and the
+// console's `demo_find`. One library for the window; another game loaded turns it to that game's.
 //
 //   DemoLibrary demos;                         // outlives the menu and the console
 //   demos.attach(console, menu, prefs);
@@ -20,6 +20,9 @@
 // story as the page's (`page_story`), and what the window adds of its own in `hands`: the check
 // before one plays, videos, a file shown in its folder, the maps' pictures.
 //
+// ON THE NET (`demo_sources`): the engine's sites told this game's words (demo_sites.hpp); one
+// fetched lands in the game's `net-demos` folder, which the library searches like the rest.
+//
 // ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
 // ge:keywords demo-library demo index scan recordings folders demo_library show_game packed facts
 // ge:keywords recording_of read_recording demo_folders pause page_story recordings-setup hands
@@ -36,6 +39,7 @@
 #include "replay/library.hpp"
 #include "replay/library_marks.hpp"
 #include "replay/library_settings.hpp"
+#include "replay/net_recordings.hpp"
 #include "replay/recordings_page.hpp"
 #include "shooters_edge/client/demo_story.hpp"
 #include "vfs/search.hpp"
@@ -70,8 +74,8 @@ class DemoLibrary {
   DemoLibrary(const DemoLibrary&) = delete;
   DemoLibrary& operator=(const DemoLibrary&) = delete;
 
-  // The setting and commands on `con`, the library shown by `menu`'s DEMOS; `prefs` the player's settings
-  // folder ("": nothing is kept between launches). All outlive this but `prefs`.
+  // The setting and commands on `con`, the library shown by `menu`'s DEMOS; `prefs` the player's
+  // settings folder ("": nothing is kept between launches). All outlive this but `prefs`.
   void attach(ge::console::Console& con, menu::GameMenu& menu, const std::string& prefs);
   // What the window hands the page besides (`check`, `films`, `reveal`, `map_picture`).
   ge::replay::RecordingsSetup& hands() { return hands_; }
@@ -88,6 +92,7 @@ class DemoLibrary {
   void finish_packed();
 
   ge::replay::RecordingLibrary& library() { return library_; }
+  ge::replay::NetRecordings& net() { return net_; }
   // One was watched up to `at_s` of its `length_s` (0 unknown), or to its `end`: kept for the next
   // time. `path` as it was asked for: a file's or a packed one's name.
   void watched(const std::string& path, double at_s, double length_s, bool end);
@@ -122,7 +127,8 @@ class DemoLibrary {
   bool playing_ = false;
   std::shared_ptr<Packed> packed_;
   ge::replay::LibrarySettings settings_;
-  ge::replay::RecordingLibrary library_;  // last: its threads end first
+  ge::replay::RecordingLibrary library_;  // its threads end before what they read
+  ge::replay::NetRecordings net_;         // last: it tells the library
 };
 
 }  // namespace shooters_edge::client

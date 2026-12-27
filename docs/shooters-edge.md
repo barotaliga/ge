@@ -2331,59 +2331,37 @@ counted with the four. A game that draws the page by itself reads them (`Servers
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
 
-**Demos from anywhere (M18k2, M149).** DEMOS on every game's main menu (`menu_demos`,
-`menu/demos_page.hpp`) lists every recording the loaded game knows: those under its own folder,
-those under the player's folders (`demo_folders`) and those inside its packs (IN THE GAME). SELECT
-FOLDER lists the folders: ADD FOLDER opens the system's folder chooser, ENTER on one of the
-player's changes it, DELETE takes it off the list (never off the disk). LEFT and RIGHT list one
-folder alone. F, or UP past the first row, goes to the search: every word typed must be found
-among a recording's map, players, teams, scores, mode, server, name or day, and `map:`, `player:`,
-`team:`, `date:` hold a word to one of them (docs/replays.md § The recordings library). O turns the
-order (`menu_demo_sort`). C, or a press on the heads, arranges the columns beside the list (LEFT
-and RIGHT move one, ENTER hides or shows it; `menu_demo_columns`, `menu/demos_columns.cpp`).
-H lists the selected one's highlights beside the list (what the play bar marks, runs of kills with a
-power carried, the lead changing hands; `client/demo_story.hpp` reads them beside the menu), LEFT
-and RIGHT one player's, and ENTER watches from there; over them stands the match's timeline
-(`genres/shooter/match_timeline.hpp`: each side's score as a line, the powers held as bars, the highlights as
-ticks), where a press watches from that moment. P lists its players, and ENTER watches the
-match through the eyes of one. L makes it a favourite, T types its tags and a note (`#final a
-note`), and how far it was watched is kept: ENTER goes on where it was stopped, B plays it from the
-start (`menu/demos_marks.cpp` over docs/replays.md's marks, in `recordings.marks` in the preferences
-folder; the search's `tag:`, `note:` and `is:favourite`, `is:new`, `is:started`, `is:watched`). X shares the selected one: a copy in `shared/` in the player's own folder under the name his
-recordings get (`demo_name_multiview`, `demo_name_pov`), shown in its folder, or a video of its best
-moment (`menu/demos_share.cpp`, `client/demo_share.hpp`). ADD FROM THE NET in the folders' list
-takes an address (`demo_sources`, none until the player adds one; `client/demo_net.hpp`): a hub, a
-relay of the community's, an Internet Archive item or a GitHub repository, whose recordings stand
-in the list by what the site or their names say of them; ENTER fetches one into `net-demos/` in the
-game's own folder and plays it. No site is asked before DEMOS is opened.
-M sums the player's own matches, won and lost by map or, with LEFT and RIGHT, by opponent, and ENTER
-lists them (`is:mine`, `is:won`, `is:lost`); he goes by `name` and the names in `demo_my_names`. A
-match recorded several times is one row, its fullest recording, and the matches of a series stand
-joined at the list's edge; G lists the series' maps with who won each, then the match's other
-recordings (`menu/demos_mine.cpp` over docs/replays.md's groups). A
-picture of the map stands behind the scores: the packs' own (Quake III Arena's `levelshots`), else
-one the game's program draws once from the map's intermission view, beside the window at the lowest
-priority (`-mapstill <map> <file>`), and keeps in `map-pictures/` in the player's data folder
-(`client/map_pictures.hpp`). The selected one's scores stand beside or under the list; SPACE opens
-them over the whole screen, in the game's own scoreboard where it has one that holds them all, and
-SPACE or ESCAPE closes them. ENTER checks the file before anything starts
-(`client/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map) and
-plays it as `playdemo` does, or shows in the footer why it is no demo.
-The recordings are read once, beside the menu and never while a level is played
-(`client/demo_library.hpp`): the game's adapter reads each to its last scoreboard
-(`client/demo_board.hpp`, the same as `secli demos show`), packed ones too (`.gz`, `.zip`, `.7z`,
-`.xz`, `.zst`, `.tar.gz`: `match.mvd.gz` is a recording, `maps.zip` is not), and what was read is
-kept in `recordings/` in the preferences folder for the next launch. A game lists only its own
-kinds. The page has the whole window, not the menu's 320 x 200 screen: no plaque, frame or logo, a
-row for every line of the window's height (date, who played with the winner first, score, mode,
-map), and the selected one's board beside the list (under it
-where fewer than 74 letters go across). The page's words are `demos_words.cpp`; the layout every
-game with letters of one size shares is `demos_letters.hpp` (a look hands in its letters, its
-title, its mark and its corner buttons), used by `demos_classic.cpp` (any game with a glyph sheet)
-and Quake III Arena's own look (`OwnLook::demos`, `q3/menu/q3_demos_look.cpp`); Wolfenstein's
-letters are as wide as each is, so its look lays the same page out itself
-(`rtcw/menu/rtcw_look_demos.cpp`); `demos_modern.cpp` is the modern look's. Pictures: the `se-demos` lab,
-with `--basedir= --dir=` for a real install and real recordings.
+**Demos from anywhere (M18k2, M149).** DEMOS on every game's main menu (`menu_demos`) is the
+engine's recordings page (`engine/replay/recordings_page.hpp`; its keys, lists and settings are in
+docs/console.md § The recordings page) over the engine's library of what the player has
+(docs/replays.md § The recordings library). It stands over the whole window, not on the menu's 320 x
+200 screen: no plaque, frame or logo. A game here hands it four things:
+
+- **Its recordings** (`client/demo_library.hpp`). The game's adapter reads each to its last
+  scoreboard (`client/demo_board.hpp`, the same as `secli demos show`), beside the menu and never
+  while a level is played, packed ones too (`match.mvd.gz` is a recording, `maps.zip` is not). They
+  lie in the game's own folder, in the player's (`demo_folders`) and in the packs, whose bytes are
+  read once the page is opened. A game lists only its own kinds. What was read and what the player
+  marked are kept in `recordings/` and `recordings.marks` in the preferences folder. His own matches
+  go by `name` and the names in `demo_my_names`.
+- **What is in one** (`client/demo_story.hpp`, `page_story`): the highlights the play bar marks, the
+  players to watch from, and the match's timeline (`genres/shooter/match_timeline.hpp`: each side's
+  score as a line, the powers held as bars, the highlights as ticks).
+- **What the window can do** (`client/main_videos.cpp`, `wire_demos`): the check before anything
+  starts (`client/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map),
+  videos, a file shown in its folder, and the map's picture behind the scores: the packs' own (Quake
+  III Arena's `levelshots`), else one the game's program draws once from the map's intermission
+  view, beside the window at the lowest priority (`-mapstill <map> <file>`), kept in `map-pictures/`
+  in the player's data folder (`client/map_pictures.hpp`).
+- **Its look.** `OwnLook::letters` lends the page the game's letters, title, mark and cursor as the
+  engine's `PageLetters` (`menu/page_letters.hpp` turns a letter sheet into them; Quake III Arena's
+  is in `q3/menu/q3_look.cpp`). A game with a glyph sheet and no look of its own gets them from
+  that; the modern look draws in the engine's own letters.
+
+Recordings on the net (`demo_sources`) are the engine's too (docs/replays.md § Recordings on the
+net); `client/demo_sites.hpp` tells it a game's endings, what a file's name says of a match, and the
+games' own archives. One fetched lands in `net-demos/` in the game's own folder. Pictures: the
+`se-demos` lab, with `--basedir= --dir=` for a real install and real recordings.
 
 **A classic game in its own look, picked from SELECT GAME (M18k2).** SELECT GAME is the main
 menu's first row, so ENTER on a fresh start goes straight to it (`menu_games`;
