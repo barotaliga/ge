@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <string>
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
@@ -14,6 +17,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
 namespace shooters_edge::net {
@@ -187,6 +191,33 @@ void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, P
   }
 }
 
+template <RtcwRelease kRelease>
+void rtcw_ahead_told(RtcwAhead<kRelease>& p, std::span<const std::string> strings) {
+  const std::string& info = strings[size_t(ge::gen3::kCsServerInfo)];
+  const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
+  p.worn = gc::rtcw_worn(ge::gen3::packet_info_value(system, "sv_wear"), kRelease);
+  p.physics = gc::rtcw_worn_move(ge::gen3::packet_info_value(system, "sv_physics"));
+  p.body = ge::shooter::body_boxes(ge::gen3::packet_info_value(system, "sv_body"));
+  if constexpr (kRelease == RtcwRelease::kSingle) return;
+  const auto number = [](const std::string& from, const char* key, int32_t unset) {
+    const std::string told = ge::gen3::packet_info_value(from, key);
+    return told.empty() ? unset : int32_t(std::atoi(told.c_str()));
+  };
+  p.rules.game_type = number(info, "g_gametype", gc::kRtcwGameObjective);
+  p.rules.soldier_charge_ms = number(info, "g_soldierChargeTime", 20000);
+  p.rules.engineer_charge_ms = number(info, "g_engineerChargeTime", 30000);
+  p.rules.medic_charge_ms = number(info, "g_medicChargeTime", 45000);
+  p.rules.lieutenant_charge_ms = number(info, "g_LTChargeTime", 40000);
+  const int32_t play_flags = number(info, "dmflags", 0);
+  p.silent = (play_flags & server::kRtcwPlaySilent) != 0;
+  p.no_clips = (play_flags & server::kRtcwPlayNoClips) != 0;
+  constexpr int32_t kUsualMs = 8, kLongestMs = 33;
+  const bool cut = number(system, "pmove_fixed", 0) != 0;
+  p.fixed_ms = cut ? std::clamp(number(system, "pmove_msec", kUsualMs), kUsualMs, kLongestMs) : 0;
+}
+
+template void rtcw_ahead_told(RtcwAhead<RtcwRelease::kSingle>&, std::span<const std::string>);
+template void rtcw_ahead_told(RtcwAhead<RtcwRelease::kMulti>&, std::span<const std::string>);
 template struct RtcwAheadGame<RtcwRelease::kSingle>;
 template struct RtcwAheadGame<RtcwRelease::kMulti>;
 
