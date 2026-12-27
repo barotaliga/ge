@@ -653,8 +653,9 @@ of news and the keys.
   while some rows are out of view. A game with buttons in the foot's corners says how wide they are
   (`PageLetters::corner_left`, `corner_right`, `corner_high`): the keys and the news keep clear of
   them, and stand above them in a narrow window.
-- **Columns** are as wide as what they hold. Where they don't all fit, the one that `rests` gets
-  narrower first, then the ones with the highest `goes` leave. `read_column_choice` and
+- **Columns** are as wide as what they hold. Where they don't all fit they move closer, then the one
+  that `rests` gets narrower, then the ones with the highest `goes` leave. Of two names in one cell
+  (`pair`) the shorter stays whole while the longer keeps four letters. `read_column_choice` and
   `write_column_choice` keep a player's order and what he hid in a setting (`menu_demo_columns`,
   `sb_columns`), and `column_choice_lines` is the list he arranges them in.
 - **The panel** stands beside the list, or under it in a narrow window. A window wider than tall has
