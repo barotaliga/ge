@@ -21,8 +21,11 @@
 // ge:test tests/brush_bsp_flames_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <span>
 #include <vector>
 
+#include "bake/trace.hpp"
 #include "brush/app/draw_data.hpp"
 #include "render/flame.hpp"
 #include "render/particles.hpp"
@@ -67,6 +70,18 @@ inline constexpr double kFireFlickerMean = 0.72;
 // swells and dims with its flame's puffs (render::flame_puff_level, the gas's level too), so the
 // wall and the fire waver as one; a light that is no fire keeps its own flicker.
 double fire_flicker(const PointLight& l, double t_s, const FireLook& look);
+
+// How far a fire's flame stands off its place at `t_s`, engine metres (0 for a light that is no
+// fire): a slow wander, its share kFireSway of the flame's height to a side and less up and down,
+// at `look`'s pace, so the shadows it throws (render::set_relight_sway) stir with it. The same
+// light at the same time always stands in the same place.
+inline constexpr double kFireSway = 0.1;
+void fire_sway(const PointLight& l, double t_s, const FireLook& look, float out[3]);
+// The fire each of `lamps` burns in, an index of `lights` (-1: none, a lamp of glass or a panel):
+// the nearest within kFireLampM of the lamp, from the light's own place or from its gas.
+inline constexpr double kFireLampM = 1.0;
+std::vector<int32_t> lamp_fires(std::span<const bake::Light> lamps,
+                                std::span<const PointLight> lights);
 
 // Whether a light's fire burns as a bonfire under `look`.
 bool is_bonfire(const PointLight& light, const FireLook& look);

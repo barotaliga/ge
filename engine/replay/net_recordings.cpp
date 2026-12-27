@@ -21,6 +21,7 @@
 #include <thread>
 
 #include "assets/sha256.hpp"
+#include "core/busy.hpp"
 #include "net/http_fetch.hpp"
 #include "net/sha1.hpp"
 #include "replay/demo_name.hpp"
@@ -53,6 +54,7 @@ bool ready(const std::future<T>& f) {
 
 struct Progress {
   std::atomic<uint64_t> received = 0, total = 0;
+  core::Busy* busy = nullptr;  // the fetching worker's own, told as the bytes come
 };
 
 // A worker's way to the net: a request and its answer, waited for.
@@ -79,6 +81,9 @@ struct Line {
       if (progress != nullptr) {
         progress->received = net::http_received(f);
         if (f.total > 0) progress->total = static_cast<uint64_t>(f.total);
+        const uint64_t all = progress->total;
+        if (progress->busy != nullptr && all > 0)
+          progress->busy->share(static_cast<double>(progress->received) / static_cast<double>(all));
       }
       std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
@@ -487,6 +492,8 @@ struct NetRecordings::Works {
     now.progress = std::make_shared<Progress>();
     now.work = std::async(std::launch::async,
                           [l = line(), of = now.of, reading = how, progress = now.progress] {
+                            core::Busy busy("Downloading demo");
+                            progress->busy = &busy;
                             return bring(l, (*of.of)[of.at], of.file, *reading, *progress);
                           });
   }

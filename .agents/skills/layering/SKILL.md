@@ -77,6 +77,7 @@ Where the baseline's newer pieces live, to copy from (M106h):
 | Recordings page | `engine/replay/recordings_page.hpp` |
 | Server browser page | `engine/browser/server_browser.hpp` |
 | Scoreboard model, keys overlay | `engine/hud/scoreboard.hpp`, `engine/hud/keys_overlay.hpp` |
+| A long job shown to the player (the console's top right) | hold a `core::Busy`, `engine/core/busy.hpp` |
 | Letter kit | `engine/ui/letter_kit.hpp`, `engine/charset/letter_walk.hpp` |
 
 A game's half of each is its look and words. Shooter's Edge's own pages still predate most of
