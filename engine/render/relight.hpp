@@ -34,6 +34,7 @@
 #include "relight/body.hpp"
 #include "relight/field.hpp"
 #include "render/frame.hpp"
+#include "render/relight_door_ways.hpp"
 #include "render/relight_holds.hpp"
 #include "render/trace.hpp"
 
@@ -45,7 +46,6 @@ inline constexpr uint32_t kRelightGuests =
 inline constexpr uint32_t kRelightBlock = 32;        // tiles a guest is asked about at once
 inline constexpr uint32_t kRelightPairs = 64;        // figure-and-lamp pairs a frame
 inline constexpr uint32_t kRelightBodies = 64;       // figures lit a frame
-inline constexpr uint32_t kRelightDoors = 64;        // doors that stop light, a frame
 inline constexpr uint32_t kRelightShadeSide = 2048;  // the shade atlas, texels a side
 inline constexpr uint32_t kRelightShadeTile = 256;   // a pair's tile
 
@@ -129,6 +129,8 @@ struct Relight {
   wgpu::TextureView shade_view;
   std::vector<RelightPair> pairs;     // this frame's
   std::vector<uint32_t> staged_ways;  // where they stand from each lamp (render/relight_ways.hpp)
+  RelightDoorWays door_ways;          // and the doors before each (render/relight_door_ways.hpp)
+  std::vector<const bake::Light*> door_asks;
   RelightStats stats;
 
   // Its own.

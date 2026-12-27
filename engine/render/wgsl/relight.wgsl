@@ -59,27 +59,6 @@ fn relight_way(way: vec3f) -> u32 {
   return cell.y * kRelightWaySide + cell.x;
 }
 
-// How much of lamp `l`'s light the doors before it leave at `at`: none past a hand's breadth of one,
-// some where the way only cuts its edge, so an edge is as soft as the lamp is large.
-fn relight_doors(l: RelightLamp, at: vec3f) -> f32 {
-  var lit = 1.0;
-  let to = l.pos - at;
-  let way = select(to, vec3f(1e-5), abs(to) < vec3f(1e-5));
-  let soft = length(to) / (0.02 + l.radius);
-  let first = (l.shades >> 16u) & 1023u;
-  for (var i = first; i < first + (l.shades >> 26u); i++) {
-    let d = relight.doors[(relight.near[i >> 4u][(i >> 2u) & 3u] >> ((i & 3u) * 8u)) & 255u];
-    let a = (d[0].xyz - at) / way;
-    let b = (d[1].xyz - at) / way;
-    let ins = min(a, b);
-    let outs = max(a, b);
-    let inside = min(min(outs.x, outs.y), min(outs.z, 1.0)) -
-                 max(max(ins.x, ins.y), max(ins.z, 0.0));
-    lit *= 1.0 - saturate(inside * soft - 0.1);
-  }
-  return lit;
-}
-
 // How much of lamp `l`'s light the doors and the figures before it leave at `at` (render/relight.hpp's
 // RelightShade: a figure seen from the lamp, in its own depth tile). The penumbra is as wide as the
 // lamp's size and the distances make it: sharp at a foot, soft on a far wall. `plane` is any normal
@@ -90,8 +69,29 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
   if (l.shades == 0u) {
     return 1.0;
   }
-  var lit = relight_doors(l, at);
+  var lit = 1.0;
   let q = at - l.pos;
+  // The doors that way (relight_door_ways.hpp), the nearest first, a byte each: mostly none. One
+  // leaves nothing past a hand's breadth of it, some where the way only cuts its edge, so an edge
+  // is as soft as the lamp is large.
+  if (l.shades > 0xffffu) {
+    let first = relight.info.w + (l.shades >> 16u) * 512u + relight_way(q) * 2u;
+    for (var i = 0u; i < 8u; i++) {
+      let door = (relight_live[first + i / 4u] >> (i % 4u * 8u)) & 255u;
+      if (door == 0u) {
+        break;
+      }
+      let way = select(-q, vec3f(1e-5), abs(q) < vec3f(1e-5));
+      let box = relight.doors[door - 1u];
+      let a = (box[0].xyz - at) / way;
+      let b = (box[1].xyz - at) / way;
+      let ins = min(a, b);
+      let outs = max(a, b);
+      let inside = min(min(outs.x, outs.y), min(outs.z, 1)) -
+                   max(max(ins.x, ins.y), max(ins.z, 0));
+      lit *= 1 - saturate(inside * length(q) / (0.02 + l.radius) - 0.1);
+    }
+  }
   let ways = (l.shades >> 8u) & 255u;
   var there = 0u;  // the figures that way, a bit each
   if (ways != 0u && lit > 0.0) {

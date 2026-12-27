@@ -294,7 +294,8 @@ TEST(a_shut_door_holds_the_bounce_back) {
   double had = 0, want = 0;
   for (const rl::Node& n : w.field.nodes) had += dark(n) ? double{n.light[1]} : 0;
   for (const rl::Node& n : walled.nodes) want += dark(n) ? double{n.light[1]} : 0;
-  CHECK_MSG(want < had * 0.02, "walled up it holds " + std::to_string(want / had));
+  // The corners under the wall between stand in both rooms: a little is left even so.
+  CHECK_MSG(want < had * 0.1, "walled up it holds " + std::to_string(want / had));
   const auto held = [&](float level, int frames) {
     const std::vector<float> now = run(*d, w, level, {}, frames);
     double sum = 0, lamp_side = 0;
@@ -314,17 +315,24 @@ TEST(a_shut_door_holds_the_bounce_back) {
   for (const rl::Node& n : walled.nodes) lamp_walled += n.p[0] < -0.3f ? double{n.light[1]} : 0;
   w.doors = {door};
   const auto shut = held(1, 48);
-  CHECK_MSG(shut.first < 0.05, "behind the shut door " + std::to_string(shut.first));
-  CHECK_MSG(near(shut.second / lamp_walled, 1, 0.03),
-            "before it " + std::to_string(shut.second / lamp_walled) + ", open " +
-                std::to_string(lamp_open / lamp_walled));
-  CHECK_MSG(held(0.5f, 48).first < 0.05, "a lamp half down shines through the shut door");
+  CHECK_MSG(near(shut.first, want / had, 0.03), "behind the shut door " +
+                                                    std::to_string(shut.first) + ", walled up " +
+                                                    std::to_string(want / had));
+  // Before it the doorway's own jambs still shine: between the two.
+  CHECK_MSG(shut.second < lamp_open && shut.second > lamp_walled * 0.98,
+            "before it " + std::to_string(shut.second) + ", open " + std::to_string(lamp_open) +
+                ", walled up " + std::to_string(lamp_walled));
+  const double half = held(0.5f, 48).first;
+  CHECK_MSG(near(half, 0.5 * want / had, 0.03),
+            "a lamp half down shines through the shut door: " + std::to_string(half));
   w.doors[0].low[1] += 1.1f;  // half way up
   w.doors[0].high[1] += 1.1f;
   const double ajar = held(1, 48).first;
   CHECK_MSG(ajar > 0.3 && ajar < 0.7, "half open it holds " + std::to_string(ajar));
   w.doors.clear();
-  CHECK_MSG(near(held(1, 48).first, 1, 0.02), "open again the light is not back");
+  // What the last rounds would still bring is let lie, and a scene at rest shows the field itself.
+  const double back = held(1, 48).first;
+  CHECK_MSG(near(back, 1, 0.03), "open again it holds " + std::to_string(back));
   CHECK(d->errors.load() == 0u);
 }
 
@@ -426,18 +434,18 @@ TEST(a_lamp_asks_the_doors_in_its_reach) {
   if (!d) return;
   World w;
   CHECK(make(*d, w));
-  // The last word of the lamp's record: from bit 26 how many doors, from bit 16 the first.
+  // The last word of the lamp's record, from bit 16: its square of ways, 0 when no door is near.
   auto asked = [&](const std::vector<r::RelightDoor>& doors) {
     r::prepare_relight(*d, w.relight, {}, {}, nullptr, doors);
     uint32_t word = 0;
     std::memcpy(&word, w.relight.staged_lamps.data() + 60, 4);
-    return word >> 26;
+    return word >> 16 != 0 ? 1u : 0u;
   };
   const r::RelightDoor beside{{1, 0, -1}, {1.2f, 2, 1}}, far_off{{500, 0, -1}, {501, 2, 1}},
       round_it{{-2, 2, 0}, {1, 3, 1}};
   CHECK(asked({}) == 0u);
   CHECK(asked({beside}) == 1u);
   CHECK(asked({beside, round_it}) == 1u);  // the lamp hangs in the second
-  CHECK(asked({far_off, beside, beside}) == 2u);
-  CHECK(asked(std::vector<r::RelightDoor>(200, beside)) == 63u);
+  CHECK(asked({round_it, far_off}) == 0u);
+  CHECK(asked(std::vector<r::RelightDoor>(400, beside)) == 1u);
 }

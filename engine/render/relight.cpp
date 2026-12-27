@@ -36,7 +36,12 @@ constexpr float kSkyShows = 0.01f;    // of its brightest piece: a change of the
 constexpr float kShadeComes = 0.15f;  // s a figure's shadow from one more lamp takes to come
 constexpr uint32_t kDispatchRow = 256, kBounceRow = 16384;
 
-constexpr uint32_t kNearDoors = 1024, kLampDoors = 63;  // doors named in all, and by one lamp
+// The figures' ways, then the doors', which a lamp tells by how many lamps' worth of them lie
+// before.
+constexpr uint32_t kFigureWays = kRelightPairs * kRelightWays;
+constexpr uint32_t kFirstDoorWays = kFigureWays / kRelightDoorWords;
+static_assert(kFigureWays % kRelightDoorWords == 0 && kRelightDoorWords == 512,
+              "match relight.wgsl");
 
 struct GpuLamp {
   float pos[3], near2;
@@ -64,10 +69,9 @@ struct GpuInfo {
   GpuShade shades[kRelightPairs];
   GpuBody bodies[kRelightBodies];
   float doors[kRelightDoors][2][4];
-  uint8_t near[kNearDoors];
 };
-static_assert(sizeof(GpuInfo) == 96 + 64 * 16 + 64 * kRelightPairs + 144 * kRelightBodies +
-                                     32 * kRelightDoors + kNearDoors,
+static_assert(sizeof(GpuInfo) ==
+                  96 + 64 * 16 + 64 * kRelightPairs + 144 * kRelightBodies + 32 * kRelightDoors,
               "match RelightInfo");
 
 GpuLamp pack_lamp(const bake::Light& l, float level) {
@@ -251,7 +255,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   const uint32_t kept_words = r.settings.max_guest_tiles * kPageSide * kPageSide;
   r.live = make_buffer(device, "relight.live",
                        (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4 +
-                           uint64_t{kRelightPairs} * kRelightWays * 4,
+                           uint64_t{kFigureWays} * 4 +
+                           (lamps.size() + kRelightGuests) * kRelightDoorWords * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
   r.sent = make_buffer(device, "relight.sent", (field.senders() + uint64_t{r.through}) * 8 + 16,
@@ -280,6 +285,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
 
   reset_relight_guests(r);
+  reset_door_ways(r.door_ways, lamps.size() + kRelightGuests);
   r.holds.clear();
   r.staged_info.assign(sizeof(GpuInfo), 0);
   r.staged_lamps.assign((lamps.size() + 1) * sizeof(GpuLamp), 0);
@@ -558,52 +564,25 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
   }
 }
 
-// How far `at` is from the door's box, squared; 0 inside.
-double off_door(const RelightDoor& d, const double at[3]) {
-  double sum = 0;
-  for (int k = 0; k < 3; k++) {
-    const double off = std::max({double{d.low[k]} - at[k], at[k] - double{d.high[k]}, 0.0});
-    sum += off * off;
-  }
-  return sum;
-}
-
-// The doors each lamp has in its reach. One that holds the lamp stops nothing of it, or a lamp set
-// in a lift's cage would be out.
+// The doors before each lamp, told to those that have any in reach. After the lamps are packed.
 void stage_doors(Relight& r, std::span<const bake::Light> guests,
-                 std::span<const RelightDoor> all_doors, const uint32_t place[kRelightGuests],
+                 std::span<const RelightDoor> doors, const uint32_t place[kRelightGuests],
                  const FrameUniforms* seen) {
-  if (all_doors.empty()) return;
-  std::vector<RelightDoor> doors(all_doors.begin(), all_doors.end());
-  if (doors.size() > kRelightDoors) {
-    if (seen != nullptr) {
-      const double eye[3] = {seen->eye[0], seen->eye[1], seen->eye[2]};
-      std::stable_sort(doors.begin(), doors.end(), [&](const RelightDoor& a, const RelightDoor& b) {
-        return off_door(a, eye) < off_door(b, eye);
-      });
-    }
-    doors.resize(kRelightDoors);
-  }
+  const size_t still = r.still.size();
+  r.door_asks.assign(still + kRelightGuests, nullptr);
+  for (size_t i = 0; i < still; i++) r.door_asks[i] = &r.still[i];
+  for (size_t g = 0; g < guests.size(); g++) r.door_asks[still + place[g]] = &guests[g];
+  stage_door_ways(r.door_ways, r.door_asks, still, doors, seen != nullptr ? seen->eye : nullptr);
   GpuInfo& u = info_of(r);
-  for (size_t d = 0; d < doors.size(); d++) {
-    std::copy_n(doors[d].low, 3, u.doors[d][0]);
-    std::copy_n(doors[d].high, 3, u.doors[d][1]);
+  for (size_t d = 0; d < r.door_ways.doors.size(); d++) {
+    std::copy_n(r.door_ways.doors[d].low, 3, u.doors[d][0]);
+    std::copy_n(r.door_ways.doors[d].high, 3, u.doors[d][1]);
   }
-  uint32_t named = 0;
-  auto stage = [&](const bake::Light& l, GpuLamp& g) {
-    if (l.kind == bake::LightKind::sun) return;
-    const uint32_t first = named;
-    for (size_t d = 0; d < doors.size() && named - first < kLampDoors && named < kNearDoors; d++) {
-      const double off = off_door(doors[d], l.pos);
-      if (off > 0 && (l.reach <= 0 || off < l.reach * l.reach))
-        u.near[named++] = static_cast<uint8_t>(d);
-    }
-    if (named > first) g.shades |= first << 16 | (named - first) << 26;
-  };
-  for (size_t g = 0; g < guests.size(); g++) stage(guests[g], u.guests[place[g]]);
   GpuLamp* lamps = lamps_of(r);
-  for (size_t i = 0; i < r.still.size(); i++)
-    if (r.level[i] > 0) stage(r.still[i], lamps[i]);
+  for (size_t i = 0; i < std::min<size_t>(r.door_asks.size(), 0x10000 - kFirstDoorWays); i++)
+    if (r.door_ways.shaded[i] != 0)
+      (i < still ? lamps[i] : u.guests[i - still]).shades |=
+          static_cast<uint32_t>(i + kFirstDoorWays) << 16;
 }
 
 }  // namespace
@@ -661,6 +640,11 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   if (!r.staged_ways.empty())
     device.queue.WriteBuffer(r.live, uint64_t{u.info[3]} * 4, r.staged_ways.data(),
                              r.staged_ways.size() * 4);
+  for (const auto& [first, count] : r.door_ways.fresh)
+    device.queue.WriteBuffer(
+        r.live, (uint64_t{u.info[3]} + kFigureWays + uint64_t{first} * kRelightDoorWords) * 4,
+        &r.door_ways.cells[size_t{first} * kRelightDoorWords],
+        size_t{count} * kRelightDoorWords * 4);
   if (!r.staged_jobs.empty())
     device.queue.WriteBuffer(r.jobs, 0, r.staged_jobs.data(), r.staged_jobs.size() * 4);
   if (r.changed) {
