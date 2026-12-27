@@ -277,14 +277,13 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     }
     folder_ask.clear();
   }
-  // A run of the enhancing ended: the world drawn again from what it wrote (when it wrote any).
-  if (const std::optional<shooters_edge::menu::RunEnded> ended = game_menu.take_ended()) {
-    console.print(ended->said);
-    if (ended->wrote) {
-      pictures_enhanced = load_pictures(false);
-      if (world && (!bench.active || bench.paced))  // here, on a server joined, in a recording
-        render_words.reload_asked = true;
-    }
+  // What the enhancing has made since: the pictures read again, the world drawn again from it.
+  if (const std::optional<shooters_edge::menu::Enhanced> made = game_menu.take_enhanced()) {
+    if (!made->said.empty()) console.print(made->said);
+    if (made->pictures) pictures_enhanced = load_pictures(false);
+    if (made->world && world &&
+        (!bench.active || bench.paced))  // here, on a server joined, in a recording
+      render_words.reload_asked = true;
   }
   // A setting the drawn world was read with changed, wherever it was: made again behind the window,
   // the old one drawn meanwhile (a timed run keeps the world it is timed with).

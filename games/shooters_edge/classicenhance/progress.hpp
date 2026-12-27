@@ -112,6 +112,11 @@ class EnhanceJob {
   bool start_at(std::string path, std::filesystem::path root, RunOptions opts);
   void cancel() { job_.give_up(); }
   bool running() const { return running_.load(); }
+  // Whether `s` has run to its end in this run and written what it writes (not one skipped, up to
+  // date), asked while the rest still runs.
+  bool wrote(Stage s) const { return (wrote_.load() >> unsigned(s) & 1u) != 0; }
+  // Whether the run is past `s`, written or skipped.
+  bool past(Stage s) const { return (past_.load() >> unsigned(s) & 1u) != 0; }
   BoardView view() const;
   // After the run: what `run_pipeline` reported (empty before it ends).
   RunReport report() const;
@@ -120,6 +125,7 @@ class EnhanceJob {
   ProgressBoard board_;
   core::SideJob job_;
   std::atomic<bool> running_{false};
+  std::atomic<uint32_t> wrote_{0}, past_{0};  // a bit a stage
   std::thread thread_;
   mutable std::mutex mutex_;
   RunReport report_;

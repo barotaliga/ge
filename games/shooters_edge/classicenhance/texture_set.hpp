@@ -28,16 +28,19 @@ struct TextureSet {
   const classic::Palette* palette = nullptr;  // for the paletted ones' pictures in the reports
   // One texture's maps. Called from several threads at once.
   std::function<Enhanced(const PackTexture&)> make;
+  // Whether something reads the set's relief (a figure's skin is lit without one).
+  bool relief = true;
 };
 
 // Drops each texture whose name makes the folder of one before it: two workers would write it at
 // once.
 void one_a_folder(std::vector<PackTexture>* textures);
 
-// Every texture of `set` into <dir>/<folder>/<its safe name>/ (albedo, height, normal, roughness,
-// emissive, alpha: those it has; a second program's own below the folder it reads first) and
+// Every texture of `set` into <dir>/<folder>/<its safe name>/ (albedo, relief, emissive,
+// alpha: those it has; a second program's own below the folder it reads first) and
 // <folder>/index.txt; `glowing` counts those with a glow. False
-// with the reason in `*error`, what was made kept in the journal.
+// with the reason in `*error`, what was made kept in the journal; false before the first when the
+// disk has no room for the set.
 bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, StageResult& r,
                  uint32_t* glowing, std::string* error);
 

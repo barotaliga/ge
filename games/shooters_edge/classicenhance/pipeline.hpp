@@ -6,22 +6,23 @@
 // Every stage finds its assets by the source's content profile (profile.hpp): the paths below
 // are Quake's row.
 //
-// 2. **textures**: every texture of every map in the pack (`maps/*.bsp`), once each by name,
+// 2. **pictures**: the pack's 2D art (pictures.hpp: the wad's pictures and font sheet, the
+//    `gfx/` pictures) in the palette's colours under `pictures/<name>.png`, unscaled, and
+//    drawn large (`enhance_picture`, at the textures' scale) under `pictures/enhanced/<name>.png`,
+//    with `pictures/index.txt`: the letters and the numbers first, so the menus are readable a
+//    moment into a run of many minutes.
+// 3. **textures**: every texture of every map in the pack (`maps/*.bsp`), once each by name,
 //    enhanced (texture.hpp) into `textures/<name>/`, with `textures/index.txt`: the pixels the map
 //    carries, or, for a family that keeps them outside, the texture's own wall texture file
 //    (`textures/<name>.wal`, a texture some face is drawn with). Its material is the map's sky and
 //    liquid marks, else the words of the content row (`Profile::words`). Textures nobody sees
 //    drawn (`never_drawn`, a sky kept outside, a file missing) are left out.
-// 3. **lightmaps**: each map's light (lightmaps.hpp) into `lightmaps/`.
-// 4. **sounds**: every sound in the pack (`sound/**.wav`) enhanced (sound.hpp) to 48 kHz 16-bit
-//    WAV under `sounds/` at the same relative path, with `sounds/index.txt`.
-// 5. **models**: every model and sprite in the pack (`progs/*.mdl`, `progs/*.spr`; models.hpp)
+// 4. **models**: every model and sprite in the pack (`progs/*.mdl`, `progs/*.spr`; models.hpp)
 //    as glTF with enhanced skins under `models/`, sprites' frames under `sprites/`, and
 //    `replaced.txt`: what the engine draws in their place (replace.hpp).
-// 6. **pictures**: the pack's 2D art (pictures.hpp: the wad's pictures and font sheet, the
-//    `gfx/` pictures) in the palette's colours under `pictures/<name>.png`, unscaled, and
-//    drawn large (`enhance_picture`, at the textures' scale) under `pictures/enhanced/<name>.png`,
-//    with `pictures/index.txt`.
+// 5. **sounds**: every sound in the pack (`sound/**.wav`) enhanced (sound.hpp) to 48 kHz 16-bit
+//    WAV under `sounds/` at the same relative path, with `sounds/index.txt`.
+// 6. **lightmaps**: each map's light (lightmaps.hpp) into `lightmaps/`, off the textures' means.
 //
 // **A full-colour game** (no palette in its row: Quake III Arena) is read in place through its
 // search path (`Source::files`); no pack is copied. Its textures are its maps' face pictures
@@ -30,6 +31,9 @@
 // name) into `skins/<safe name>/` the textures' way, with `skins/index.txt`; its pictures stage
 // draws large every picture under the pictures' folder with its alpha as drawn into
 // `pictures/enhanced/<path without the ending>.png` (`cached_picture`'s name).
+//
+// A stage of textures or skins says before it starts when the disk has no room for them (an
+// uncompressed set: thousands of megabytes for a big game), and writes nothing.
 //
 // The textures, the skins, the models and the pictures are each made several at once
 // (core::run_pieces): the files, the index and the counts are the same as one at a time gives.
@@ -51,7 +55,7 @@
 // item already written, so a long bake goes on where it stopped; a changed key or `force` starts
 // the stage over. The pack and models stages have no journal.
 //
-// ge:summary The enhancement pipeline's stages, pack to pictures, into the cache
+// ge:summary The enhancement pipeline's stages, the letters first, into the cache
 // ge:keywords pipeline stage pack textures lightmaps sounds models run skip force cache enhance
 // ge:keywords pictures resume journal partial cut-off remade-sounds remaster left-alone
 // ge:skill classicenhance
@@ -74,9 +78,11 @@
 
 namespace ge::classicenhance {
 
-enum class Stage : uint8_t { pack, textures, lightmaps, sounds, models, pictures };
-inline constexpr Stage kStages[] = {Stage::pack,   Stage::textures, Stage::lightmaps,
-                                    Stage::sounds, Stage::models,   Stage::pictures};
+// In the order they run: what a player reads first (the menus, the letters, the status bar), then
+// the walls, the figures and the sounds, and last the light only an older look reads.
+enum class Stage : uint8_t { pack, pictures, textures, models, sounds, lightmaps };
+inline constexpr Stage kStages[] = {Stage::pack,   Stage::pictures, Stage::textures,
+                                    Stage::models, Stage::sounds,   Stage::lightmaps};
 const char* stage_name(Stage s);
 // The stage named `name`; false when none is.
 bool stage_named(const std::string& name, Stage* out);

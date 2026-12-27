@@ -100,6 +100,7 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_borrowed.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -455,6 +456,7 @@ bool remix_sync(MainRun& r, bool starting) {
         !waits.empty())
       console.print(waits);
   played.take(now, theirs, starting);
+  r.early.game_menu.set_borrowed(cl::borrowed_games(asked, remix.state, args.profile));
   return true;
 }
 

@@ -122,7 +122,7 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
   CHECK(one.files == four.files);
   CHECK(bytes_of(root / "one/walls/index.txt") == bytes_of(root / "four/walls/index.txt"));
   for (const ce::PackTexture& t : textures)
-    for (const char* map : {"albedo.png", "height.png", "normal.png", "roughness.png"}) {
+    for (const char* map : {"albedo.png", "relief.png"}) {
       const fs::path file = fs::path("walls") / t.name / map;
       const std::string got = bytes_of(root / "four" / file);
       CHECK_MSG(!got.empty() && got == bytes_of(root / "one" / file), file.string());
