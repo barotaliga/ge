@@ -177,7 +177,7 @@ void find_room(const Asked& a, const double p[3], double room[3], PoolLight::Pie
       const auto piece = static_cast<size_t>(bake::dome_piece(way));
       std::copy_n(a.field.dome->light[piece].data(), 3, shown);
       if (sky != nullptr)
-        for (float& c : (*sky)[piece]) c += 1.0f / static_cast<float>(rays);
+        for (float& part : (*sky)[piece]) part += 1.0f / static_cast<float>(rays);
     } else if (m.sky) {
       for (size_t k = 0; k < 3; k++)
         shown[k] = a.field.learnt.lamps.empty() ? a.scene.sky[k]
