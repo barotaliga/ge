@@ -220,7 +220,7 @@ TEST(demos_are_watched_from_a_moment_or_through_a_players_eyes) {
   w.letter('h');
   CHECK(w.page().side_rows().size() == 2);
   ge::ui::DrawList list;
-  told.graph(list, {100, 50, 400, 80});
+  told.graph(list, {100, 50, 400, 80}, -1);
   CHECK(!list.cmds().empty());
   w.key(&MenuInput::down);
   w.key(&MenuInput::accept);
