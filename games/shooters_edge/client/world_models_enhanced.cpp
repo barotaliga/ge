@@ -17,6 +17,7 @@
 #include "shooters_edge/client/world_models_internal.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -233,6 +234,34 @@ void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs) {
   ge::core::output::status("shooters_edge: " + std::to_string(kept) + " of " +
                            std::to_string(enhanced.size()) + " skins enhanced from " +
                            from_caches(a.list));
+}
+
+void wear_own_maps(gr::MorphSkin& skin, const br::SurfaceMaps& maps) {
+  const auto picture = [](uint32_t w, uint32_t h) {
+    return ge::assets::Image{int(w), int(h), std::vector<uint8_t>(size_t(w) * h * 4, 255)};
+  };
+  if (maps.relief()) {
+    skin.normal = picture(maps.width, maps.height);
+    skin.surface = picture(maps.width, maps.height);
+    for (size_t i = 0; i < maps.rgba.size(); i += 4) {
+      const float x = float(maps.rgba[i]) / 127.5f - 1, y = float(maps.rgba[i + 1]) / 127.5f - 1;
+      const float z = std::sqrt(std::max(0.0f, 1 - x * x - y * y));
+      skin.normal.rgba[i] = maps.rgba[i];
+      skin.normal.rgba[i + 1] = maps.rgba[i + 1];
+      skin.normal.rgba[i + 2] = uint8_t(127.5f + 127.5f * z);
+      skin.surface.rgba[i + 1] = maps.rgba[i + 3];
+      skin.surface.rgba[i + 2] = 0;  // no metal
+    }
+  }
+  if (!maps.glow.empty()) {
+    skin.emissive = picture(maps.glow_width, maps.glow_height);
+    skin.emissive.rgba = maps.glow;
+    if (!skin.has_material()) {
+      skin.surface = picture(1, 1);
+      skin.surface.rgba[1] = 191, skin.surface.rgba[2] = 0;
+    }
+  }
+  skin.reflects = 0;
 }
 
 }  // namespace detail::world_models
