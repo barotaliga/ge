@@ -330,18 +330,14 @@ int run_main(int argc, char** argv) {
   const std::string folder_store = cl::picked_folders_store(prefs);
   if (std::string line = cl::restore_picked_folders(folder_store); !line.empty())
     console.print(line);
-  // A game pointed at is copied into the data folder (`+set fs_homedir`) and played from there.
-  const std::string placed = cl::placed_folder(ge::platform::app_dir());  // relative paths' start
-  const std::string data_root = cl::data_root(placed, prefs, cl::take_home_dir(&args.plus));
-  // The series config, the program's own over the player's (client/settings.hpp); in it the game
-  const auto series = cl::series_settings_files(data_root, placed);  // played and its install
-  cl::BaseGame base = cl::read_base_game(series, args.plus);
-  base.from = placed;
-  const auto installs = cl::installs_near({placed});  // `games`
-  std::string copy_first = cl::take_in_basedir(&base, data_root, cl::played_live(args));
-  if (copy_first.empty()) copy_first = cl::only_game_install(installs, base);  // taken in (bar)
-  cl::choose_folder(args, copy_first.empty() ? base : cl::BaseGame{},
-                    cl::own_game_folder(data_root));  // Shooter's Edge's own: <data folder>/se
+  // The data folders (client/data_folders.hpp), the series config in them, the program's own over
+  // the player's (client/settings.hpp), and in it the game played and its install.
+  cl::DataSwitch& data = early.data;
+  std::vector<std::filesystem::path> series;
+  cl::BaseGame base;
+  const auto installs = cl::installs_near({cl::placed_folder(ge::platform::app_dir())});  // `games`
+  const std::string copy_first =  // taken in (bar)
+      main_window::start_folders(data, args, prefs, installs, series, base);
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
   // The player's settings (client/settings.hpp), then the install's configs (install_configs.hpp).
   const auto content_row = [&]() -> const ge::classic::content::Profile& {
@@ -430,6 +426,8 @@ int run_main(int argc, char** argv) {
   ge::classic::add_game_config_commands(console, game_configs);
   const std::function<void()> save_now = save_settings;
   cl::add_series_config_commands(console, series, save_now);
+  cl::add_data_settings(console, data.folders, args.profile);
+  cl::watch_saves(console, &data.saved);  // a data folder set takes hold with them
   // cfg_open, cfg_open_dir: the series' config the settings are saved to (a named one beside it),
   // then the game folder's own.
   ge::platform::add_config_open_commands(console, [&console, &series](std::string_view name) {
@@ -480,6 +478,7 @@ int run_main(int argc, char** argv) {
   cl::add_place_cvars(console.cvars(), sp::game_or_home(args.profile).place_range);
   cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
                          {series, outside, nquake.under(console)});
+  cl::settle_settings(console.cvars(), chosen, data.folders);
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
   console.cvars().apply_latched();
 
@@ -829,9 +828,10 @@ int run_main(int argc, char** argv) {
   cl::InstallAsk install_ask = cl::ask_install(*window, args, measured);
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
                            &game_cvars.session.remap_tracks);
-  cl::add_home_dir(console, data_root);
+  if (const std::string note = cl::folders_note(data.folders, args.profile); !note.empty())
+    console.print(note);
   if (!measured) early.demos.start();  // DEMOS' folders read beside the game from here
-  if (!measured) cl::offer_packs(console, data_root);  // the packs here not yet taken in
+  if (!measured) cl::offer_packs(console, data.folders);  // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
   const auto switch_step = [&](const std::string& line) {
     if (!switching) return;
@@ -893,7 +893,7 @@ int run_main(int argc, char** argv) {
                     .base = base,
                     .base_seen = base_seen,
                     .copy_in = copy_in,
-                    .data_root = data_root,
+                    .series = series,
                     .folder_ask = folder_ask,
                     .folder_store = folder_store,
                     .heard_here = heard_here,

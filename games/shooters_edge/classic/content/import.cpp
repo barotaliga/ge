@@ -316,11 +316,15 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     *error = "it holds " + std::string(game->what) + ", which this version does not play yet";
     return false;
   }
+  const auto place_of = [&](const classic::content::Profile& p, std::string* why) {
+    return opts.place ? fs::path(opts.place(p, why)) : fs::path(data_root) / std::string(p.id);
+  };
   const std::string print = fingerprint(tree);
   for (const classic::content::Profile& p : classic::content::kProfiles) {
     if ((game != nullptr && game != &p) || (opts.takes && !opts.takes(p))) continue;
-    const fs::path dir = fs::path(data_root) / std::string(p.id);
-    if (taken_before(dir, print, opts.music, p, &out->packs, &out->base) &&
+    std::string out_of_reach;
+    const fs::path dir = place_of(p, &out_of_reach);
+    if (!dir.empty() && taken_before(dir, print, opts.music, p, &out->packs, &out->base) &&
         out->base == (game != nullptr)) {
       out->game = &p;
       out->game_dir = dir.string();
@@ -348,7 +352,19 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     if (f.game == game) out->packs.push_back(f.pack);
   // In the game's own order, whatever order the source's folders were listed in.
   std::sort(out->packs.begin(), out->packs.end(), std::less<>());
-  const fs::path dir = fs::path(data_root) / std::string(game->id);
+  std::string out_of_reach;
+  const fs::path dir = place_of(*game, &out_of_reach);
+  if (dir.empty()) {
+    *error = out_of_reach;
+    return false;
+  }
+  // The game's own folder pointed at: it plays from there, and a copy onto itself would read the
+  // files it is writing.
+  if (std::error_code same; fs::equivalent(from, dir, same)) {
+    out->game_dir = dir.string();
+    out->unchanged = true;
+    return true;
+  }
   out->game_dir = dir.string();
   const auto say = [&](const std::string& s) {
     if (opts.progress) opts.progress(s);

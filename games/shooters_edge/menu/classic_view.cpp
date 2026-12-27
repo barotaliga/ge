@@ -15,6 +15,8 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/menu/question_page.hpp"
+
 namespace shooters_edge::menu {
 
 namespace {
@@ -305,7 +307,8 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
         }
         continue;
       }
-      const std::string s = sentence(it.text);
+      // The window's question names folders: their letters stand as they are.
+      const std::string s = QuestionPage::owns(page.id) ? it.text : sentence(it.text);
       pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), y, rows_alt(art));
       continue;
     }

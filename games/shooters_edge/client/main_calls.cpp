@@ -343,6 +343,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
   list_recordings(r);
   cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
+  cl::show_game_folder(console, r.early.data.folders, args.profile);  // fs_data_game is this game's
   save_settings();  // the player's settings go on in the new folder
   out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
   if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(&why))
