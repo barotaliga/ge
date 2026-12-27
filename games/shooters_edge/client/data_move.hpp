@@ -20,7 +20,7 @@
 //
 // ge:summary A data folder moved: linked or copied, compared, then the old files removed
 // ge:keywords data-move move_copy move_again move_remove hard-link copy verify never-overwrite
-// ge:keywords fs_data fs_data_game progress left-behind DataMove
+// ge:keywords fs_data fs_data_game progress left-behind
 // ge:skill shooter
 // ge:test tests/shooters_edge_data_folders_test.cpp
 #pragma once
