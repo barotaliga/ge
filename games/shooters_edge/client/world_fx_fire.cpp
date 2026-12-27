@@ -144,6 +144,7 @@ void step_fx_fire(const FxScene& l, FxState& s, double t, double dt, FxFrame& ou
     light.colour[0] = 1;
     light.colour[1] = 0.55;
     light.colour[2] = 0.2;
+    light.casts = true;
     out.lights.push_back(light);
   }
 }

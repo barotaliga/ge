@@ -435,6 +435,7 @@ Light q2_point_light(const double p[3], double radius_u, double red, double gree
   l.radius = radius_u * kUnit;
   const double level = radius_u / 128;
   l.colour[0] = red * level, l.colour[1] = green * level, l.colour[2] = blue * level;
+  l.casts = red + green + blue > 0;  // one that darkens throws no shadow
   return l;
 }
 

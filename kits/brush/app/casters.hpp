@@ -34,7 +34,8 @@ inline constexpr double kCasterSeenM = 4;
 struct CasterBox {
   float lo[3], hi[3];
   uint32_t first = 0, count = 0;
-  bool lamp = false;  // it carries a light of the moment (mark_lamps): it casts no shadow at all
+  int32_t owner = -1;  // whose it is, in the caller's own numbers; -1 not said
+  bool lamp = false;   // it carries a light of the moment (mark_lamps): it casts no shadow at all
 };
 
 // A thing this near a light of the moment carries it (a fireball, a rocket, a glowing shot), m.

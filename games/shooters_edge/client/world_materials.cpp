@@ -633,6 +633,7 @@ void materials_casters(const WorldMaterials& w, const double eye_m[3], double re
     }
     box.first = uint32_t(first / 3);
     box.count = uint32_t((triangles.size() - first) / 3);
+    box.owner = c.entity >= 0 ? c.entity : c.thing;
     boxes.push_back(box);
   }
 }
@@ -674,6 +675,7 @@ ba::DynamicLight things_light(const ba::MovingLight& l) {
   for (int k = 0; k < 3; ++k) lit.colour[k] = l.colour[k];
   lit.boost = kThingsLightBoost;
   lit.of_wall = true;
+  lit.casts = true;
   return lit;
 }
 
