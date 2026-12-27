@@ -8,6 +8,8 @@
 
 #include <array>
 #include <cstdio>
+#include <map>
+#include <vector>
 
 namespace ge::classic {
 
@@ -314,6 +316,19 @@ bool is_query_after(std::string_view text, std::string_view word) {
 std::span<const Ruleset> competition_rulesets() { return kAny; }
 std::span<const Ruleset> qw_rulesets() { return kQw; }
 std::span<const Ruleset> q2_rulesets() { return kQ2; }
+
+std::span<const Ruleset> watching_rulesets(std::span<const Ruleset> book) {
+  static std::map<const Ruleset*, std::vector<Ruleset>> made;  // a book lasts as long as we do
+  std::vector<Ruleset>& watched = made[book.data()];
+  if (watched.size() == book.size()) return watched;
+  watched.assign(book.begin(), book.end());
+  for (Ruleset& r : watched) {
+    if (r.locks.empty()) continue;
+    r.locks = {};
+    r.title = "Its limits rest while you watch a recording or TV, and hold again when you play.";
+  }
+  return watched;
+}
 
 std::string_view ruleset_info_key(bool q2) { return q2 ? "rsn" : "*rsn"; }
 

@@ -47,6 +47,9 @@ std::span<const console::Ruleset> competition_rulesets();
 std::span<const console::Ruleset> qw_rulesets();
 // Quake II's book, `default` first.
 std::span<const console::Ruleset> q2_rulesets();
+// `book` for a player who only watches a recording or TV: the same names and refused commands, no
+// setting held (nobody gains by what he sees there). Kept for the program's life.
+std::span<const ge::console::Ruleset> watching_rulesets(std::span<const ge::console::Ruleset> book);
 
 // The user info key that carries the ruleset: "*rsn" on QuakeWorld, "rsn" on Quake II.
 std::string_view ruleset_info_key(bool q2);
