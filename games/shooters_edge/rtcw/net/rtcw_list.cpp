@@ -68,24 +68,24 @@ std::vector<ge::browser::GameFilter> rtcw_list_filters() {
   const auto only_off = [](int32_t at, const char* words) {
     return ge::browser::FilterChoice{.at = at, .words = words, .value = "0", .all_but = true};
   };
-  return {{.name = "FRIENDLY FIRE",
+  return {{.name = "friendly fire",
            .setting = kListSettings[0].name,
            .key = "g_friendlyFire",
-           .choices = {only_on(1, "FRIENDLY FIRE ONLY"), only_off(2, "NO FRIENDLY FIRE")}},
-          {.name = "LIMITED LIVES",
+           .choices = {only_on(1, "friendly fire only"), only_off(2, "no friendly fire")}},
+          {.name = "limited lives",
            .setting = kListSettings[1].name,
            .key = "g_maxlives",
-           .choices = {only_off(0, "NO LIMITED LIVES")},
+           .choices = {only_off(0, "no limited lives")},
            .all = 1},
-          {.name = "TOURNAMENT",
+          {.name = "tournament",
            .setting = kListSettings[2].name,
            .key = "tourney",
-           .choices = {only_off(0, "NO TOURNAMENT")},
+           .choices = {only_off(0, "no tournament")},
            .all = 1},
-          {.name = "LAG COMPENSATION",
+          {.name = "lag compensation",
            .setting = kListSettings[3].name,
            .key = "g_antilag",
-           .choices = {only_on(1, "LAG COMPENSATION ONLY"), only_off(2, "NO LAG COMPENSATION")}}};
+           .choices = {only_on(1, "lag compensation only"), only_off(2, "no lag compensation")}}};
 }
 
 void add_rtcw_list_cvars(ge::console::Cvars& v) {
