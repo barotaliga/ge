@@ -39,7 +39,9 @@ Each line there cost someone a round.
 - **Menus** (`menu.hpp`, `menu_view.hpp`): the model is pages of items (action, toggle, choice,
   slider, label, back), the page stack, the focus and the events out; it never calls the game.
   The view lays a page out by the screen's SHAPE (landscape: a column to one side; portrait: the
-  width, anchored low), scales to a 720 px reference and shrinks a page that would not fit, glides
+  width, anchored low), scales to a 720 px reference, shrinks a page that would not fit as far as
+  its words read and past that scrolls it (a row out of sight has an EMPTY box in
+  `MenuLayout::items`: a view of your own skips it; `more_above`/`more_below` hold the arrows), glides
   the highlight and fades a page in, stepped by the caller's dt so a recorded run draws the same.
   `layout_problems` names what a screenshot would show wrong.
 - **The play bar** (`play_bar.hpp`): a video player's seek bar over any timeline (a demo, a
