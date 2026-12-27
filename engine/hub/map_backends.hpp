@@ -26,6 +26,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -54,8 +55,9 @@ std::vector<std::string> map_backends_start(const HubSpec& spec,
 struct MapGate {
   MapWant state = MapWant::none;  // the first lacking map's: fetching wins, then ready
   std::string map;                // ... its name
-  std::string html;               // the page's notice ("" none)
+  std::string html;               // the page's notice ("" none); fetching: the loading line
   int refresh_s = 0;              // fetching: the page asks again after this
+  int64_t bytes = 0, total = 0;   // fetching: the bytes come, and the file's (0 unknown)
 };
 
 // The notice for the maps a pack lacks (`missing`, map names), the game asked for each in turn.
@@ -63,6 +65,19 @@ struct MapGate {
 // way; else the line for the first one the hub does not have (failed with its reason, or none).
 MapGate map_gate(const HubSpec& spec, std::string_view game,
                  const std::vector<std::string>& missing);
+
+// THE PICTURES' MAPS: a match on the front page shows its map's picture, which is drawn from the
+// map, so the map of a live match that the content lacks is fetched before anyone opens the page:
+// one at a time, each asked for once. Called every turn of the hub's loop.
+class Stills;   // stills.hpp
+struct Poller;  // poller.hpp
+struct MapsAhead {
+  std::string game, map;        // on its way ("" none)
+  std::set<std::string> asked;  // "<game>/<map>"
+  int64_t next_us = 0;
+};
+void maps_ahead(MapsAhead& a, const HubSpec& spec, const Poller& p, const Stills& stills,
+                int64_t now_us);
 
 // THE LOG: every map `map_gate` finds on its way is followed until it is in or has failed, one
 // line each for the hub's log ("fetching the map aerowalk of q1 from maps.example.org", "the map

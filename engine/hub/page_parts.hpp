@@ -29,6 +29,14 @@ std::string foot(bool game_links = false);
 // the page or the card wears one (skin.hpp).
 std::string scoreboard_html(const HubSpec& spec, const net::Status& s,
                             const GameSkin* skin = nullptr);
+// `?game=<id>` for a link into the game (link.hpp) when the hub knows which game `s` is of, else
+// "".
+std::string link_query(const HubSpec& spec, const net::Status& s);
+// The ways onto the server of `s` at `addr`, the same for a full one and an empty one: Join and
+// Spectate open the game on this computer (link.hpp), Play here plays in the page when a forwarder
+// reaches it (`page_forward`).
+std::string ways_in(const HubSpec& spec, const net::Status& s, const std::string& addr,
+                    bool page_forward, const GameSkin* skin = nullptr);
 // An HTML answer, cacheable for `max_age_s`.
 Answer html(int code, std::string body, int max_age_s);
 // A map's banner hue (0..359), the same for a name on every page and every hub.

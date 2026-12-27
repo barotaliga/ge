@@ -134,8 +134,9 @@ TEST(servers_page_orders_by_interest_and_escapes) {
   CHECK(at(h, "Empty servers") < at(h, "Empty Hall"));                 // the empty ones after
   CHECK(at(h, "Bot Pit") < at(h, "Empty servers"));
   CHECK(has(h, "test-game://join/") && has(h, "test-game://spectate/"));
-  CHECK(has(h, "href=\"/watch/sim:20:28000/3\">Watch</a>"));  // the Watch page
-  CHECK(has(h, "2:05"));                                      // the time left
+  // The whole card opens the Watch page: its name is the link, with no button for it.
+  CHECK(has(h, "<a class=\"open\" href=\"/watch/sim:20:28000/3\"") && !has(h, ">Watch</a>"));
+  CHECK(has(h, "2:05"));  // the time left
   CHECK(has(h, "<b>4</b> servers") && has(h, "<b>10</b> playing") && has(h, "<b>1</b> broadcast<"));
   // A map's banner hue is its name's, the same on every page; a match being played is live.
   CHECK(has(h, "class=\"map\" style=\"--h:") && has(h, "class=\"phase live\""));
@@ -173,6 +174,36 @@ TEST(scoreboard_overlay_shows_one_server_ranked) {
   low.score_low_first = true;
   const std::string b = scoreboard_page(low, n);
   CHECK(at(b, "human0") < at(b, "human1"));
+}
+
+// A team's line is its name and its score: a ping belongs to a player.
+TEST(a_teams_line_has_no_ping) {
+  const Poller p = sample();
+  HubNode n = p.nodes[2];
+  n.status.teams = {{"red", 3, 0xaa0000}, {"blue", 9, 0x0000aa}};
+  const std::string h = scoreboard_page(spec(), n);
+  const size_t row = at(h, "<tr class=\"team\"");
+  const std::string red = h.substr(row, h.find("</tr>", row) - row);
+  size_t cells = 0;
+  for (size_t i = red.find("<td"); i != std::string::npos; i = red.find("<td", i + 1)) ++cells;
+  CHECK(has(red, "red") && has(red, ">3<") && cells == 3 && has(red, "<td></td>"));
+  CHECK(has(h, "<th>ping</th>"));  // the players' own column stays
+}
+
+TEST(a_players_score_stands_on_the_teams_colour) {
+  const Poller p = sample();
+  HubNode n = p.nodes[2];
+  n.status.teams = {{"red", 3, 0xaa0000}, {"blue", 9, 0x0000aa}};
+  n.status.players.resize(3);
+  for (auto& q : n.status.players) q.colour = 0;
+  n.status.players[0].team = "red";
+  n.status.players[1].team = "blue";
+  n.status.players[1].colour = 0x00cc00;  // his own colour goes before the team's
+  n.status.players[2].team.clear();
+  const std::string h = scoreboard_page(spec(), n);
+  CHECK(has(h, "<td class=\"own\" style=\"--t:#aa0000\">"));
+  CHECK(has(h, "<td class=\"own\" style=\"--t:#00cc00\">"));
+  CHECK(!has(h, "<td class=\"own\" style=\"--t:#0000aa\">"));
 }
 
 TEST(no_live_server_says_so) {

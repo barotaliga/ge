@@ -8,6 +8,10 @@
 //   <scheme>://tv/<host:port>/<stream>        watch a broadcast from a TV node
 //   <scheme>://demo/<sha256>?hub=<host:port>  fetch the demo from that hub and play it
 //
+// A program that plays several games is told which one a join, spectate or tv link is of by
+// `?game=<id>`, the hub's id of it; left out when the hub does not know (the program asks the
+// server), and a link whose id is not letters, digits and dashes is refused.
+//
 // THE SCHEME is `link_scheme(id)`: a URL's scheme is a letter, then letters, digits, '+', '-' and
 // '.', so an id such as `shooters_edge` is written `shooters-edge`. A browser reads a link whose
 // scheme breaks that rule as a path under the page's own site (`http://hub/shooters_edge://...`)
@@ -48,6 +52,7 @@ struct HubLink {
   uint32_t stream = 0;  // tv: the node's stream
   std::string sha;      // demo: its SHA-256
   std::string hub;      // demo: the hub that serves it, host[:port]
+  std::string game;  // join, spectate, tv: the game played there, as the hub names it ("" unknown)
 };
 
 // The game id `id` as a URL scheme: lower case, '_' and every other character a scheme may not hold
@@ -59,6 +64,8 @@ std::string link_scheme(std::string_view id);
 bool parse_link(std::string_view url, std::string_view scheme, HubLink& out, std::string& error);
 // The link written in `scheme`.
 std::string link_url(std::string_view scheme, const HubLink& link);
+// Whether `text` is a game's id as a link holds it: 1 to 32 letters, digits and dashes.
+bool link_game(std::string_view text);
 // Whether `text` is a host the links accept: name or IPv4, an optional port 1..65535.
 bool link_host(std::string_view text);
 

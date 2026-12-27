@@ -230,6 +230,10 @@ struct Ctx {
   Places places;
   bool located = false;
   std::string locate_error;
+  // `link open`: the game the link is of, as the hub names it (hub/link.hpp's `?game=`), for a CLI
+  // of several games: `join_words`, `spectate_words` and `tv_words` read it. "" when the link says
+  // none, and for every other command.
+  std::string link_game;
 
   bool has(std::string_view name) const { return flags.find(name) != flags.end(); }
   std::string flag(std::string_view name, std::string_view fallback = "") const;
