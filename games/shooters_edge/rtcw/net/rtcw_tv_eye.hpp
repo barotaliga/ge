@@ -16,6 +16,7 @@
 // ge:test tests/rtcw_tv_node_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -41,7 +42,11 @@ struct RtcwTvEye {
                                     kNameKey = "n";
   static constexpr int kPlayerStrings = 576;
   static const ge::server::ServerGame& program();
-  using Told = std::vector<RtcwBoardRow>;  // best first
+  struct Told {
+    std::vector<RtcwBoardRow> rows;     // best first
+    std::array<int32_t, 2> sides = {};  // what each side has: told a frame after its players' own
+    bool operator==(const Told&) const = default;
+  };
   static std::string scores_line(Told& told, const RtcwTvState& match);
 };
 

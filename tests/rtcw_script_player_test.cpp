@@ -126,6 +126,7 @@ TEST(a_script_plays_both_sides_of_a_match_and_keeps_what_each_was_told) {
        "7 1 go 1 0\n"
        "7.5 1 go 0 0\n"
        "8 1 to -200 0\n"
+       "9 1 server kill\n"
        "10 2 vanish\n"
        "11 1 leave\n",
        12);
@@ -137,6 +138,8 @@ TEST(a_script_plays_both_sides_of_a_match_and_keeps_what_each_was_told) {
   CHECK_MSG(told(run, 1, "hello there"), all);
   CHECK_MSG(told(run, 1, "sees client 1 at "), all);
   CHECK_MSG(told(run, 1, "is there"), all);
+  CHECK_MSG(told(run, 1, "waiting for the next wave, Axis soldier, score -"), all);
+  CHECK_MSG(told(run, 1, "told: Second joined the Allied team."), all);
   CHECK_MSG(told(run, 2, "vanishes"), all);
   const PlayTotals& first = run.players[0].totals;
   CHECK_MSG(first.walked > 60, all);

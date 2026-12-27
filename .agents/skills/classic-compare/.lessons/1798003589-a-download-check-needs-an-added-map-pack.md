@@ -13,5 +13,5 @@ concepts: [pure-server, download, packs, sv-pure, se-rtcw-interop, original]
   before its proof passes, as the shipped one did; the plain build is the client that must be put out.
 - **Try a spare pack** in the client's folder as well: it found a fault no test had (ours proves it,
   the original's leaves it out).
-- `server download main/pak0.pk3` in the lab's script asks for one of the game's own packs by hand.
+- `fetch main/pak0` in the lab's script asks for one of the game's own packs by hand.
 - Run the same clients on both servers; the original's reads the level twice as slowly, so give it 115 s.

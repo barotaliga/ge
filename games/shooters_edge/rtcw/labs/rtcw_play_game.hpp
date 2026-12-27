@@ -33,6 +33,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/labs/gen3_script_player.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/net/rtcw_ahead.hpp"
 #include "shooters_edge/rtcw/net/rtcw_net.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
@@ -143,14 +144,15 @@ struct RtcwPlayGame {
     constexpr std::string_view kClasses[] = {"soldier", "medic", "engineer", "lieutenant"};
     if (me.move_type == gc::kRtcwMoveIntermission) return "at the end of the round";
     const int32_t team = me.persistant[kTeam];
-    if ((me.move_flags & gc::kRtcwFlagFollow) != 0)
+    const bool waits = (me.move_flags & gc::kRtcwFlagLimbo) != 0;
+    if (!waits && (me.move_flags & gc::kRtcwFlagFollow) != 0)
       return "watching client " + std::to_string(me.client);
     if (team != server::kRtcwTeamAxis && team != server::kRtcwTeamAllies) return "watching";
     std::string side = team == server::kRtcwTeamAxis ? "Axis " : "Allied ";
     const auto of = size_t(std::max(me.stats[gc::kRtcwStatPlayerClass], 0));
     side += of < std::size(kClasses) ? kClasses[of] : std::string_view("player");
     side += ", score " + std::to_string(me.persistant[kScore]);
-    if ((me.move_flags & gc::kRtcwFlagLimbo) != 0) return "waiting for the next wave, " + side;
+    if (waits) return "waiting for the next wave, " + side;
     if (me.stats[gc::kRtcwStatHealth] <= 0) return "down, " + side;
     std::string text = "alive, health " + std::to_string(me.stats[gc::kRtcwStatHealth]) +
                        ", weapon " + std::to_string(me.weapon);
@@ -167,7 +169,7 @@ struct RtcwPlayGame {
     if (word == "map_restart") return "the level starts again";
     if (words.size() < 2) return "";
     for (const std::string_view line : {"print", "chat", "tchat", "lchat", "cp"})
-      if (word == line) return ge::gen3::clean_text(words[1]);
+      if (word == line) return ge::gen3::clean_text(hud::rtcw_say_told(words[1]));
     if (word != "cs" || words.size() < 3) return "";
     constexpr int32_t kTextStage = 36;  // where the round stands
     if (ge::gen3::packet_number(words[1]) != kTextStage) return "";

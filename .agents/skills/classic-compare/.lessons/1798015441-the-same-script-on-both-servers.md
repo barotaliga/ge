@@ -1,12 +1,11 @@
 ---
-title: Play one script on both servers, then compare what was at rest and what was told, second by second
+title: Play one script on both servers, then compare what was told, second by second
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/labs/se_rtcw_interop_lab.cpp, games/shooters_edge/rtcw/server/rtcw_match.cpp
+scope: games/shooters_edge/labs/gen3_interop.hpp, games/shooters_edge/rtcw/labs/rtcw_play_game.hpp, games/shooters_edge/rtcw/server/rtcw_match.cpp
 concepts: [se-rtcw-interop, transcript, baselines, spectator, follow, limbo, rcon, original]
 ---
 
-- `resting` in the lab's script writes every object as the level first told of it, `seen` what the
-  player's last snapshot holds. Compare by model, place and kind, never by number: the two programs
+- What a level holds at rest is compared by model, place and kind, never by number: the two programs
   number their things differently.
 - Compare the commands sorted within a second for each player; clocks, pings and the order of `cp`
   and `cs` lines are noise. What is left of a minute's play is a few lines to read.

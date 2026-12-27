@@ -56,17 +56,20 @@ const ge::server::ServerGame& RtcwTvEye::program() { return rtcw_server_game(); 
 std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
   Told board;
   for (size_t slot = 0; slot < match.players.size(); ++slot)
-    if (match.players[slot].present) board.push_back(row_of(match, slot));
-  if (board.size() < 2) return {};  // one player's own recording: its lines have the board
-  std::ranges::stable_sort(board, std::ranges::greater{}, &RtcwBoardRow::score);
+    if (match.players[slot].present) board.rows.push_back(row_of(match, slot));
+  if (board.rows.size() < 2) return {};  // one player's own recording: its lines have the board
+  std::ranges::stable_sort(board.rows, std::ranges::greater{}, &RtcwBoardRow::score);
+
+  constexpr size_t kSideScores = 6, kLongest = 1000;
+  for (size_t side = 0; side < board.sides.size(); ++side)
+    board.sides[side] = g3::packet_number(match.strings[kSideScores + side]);
 
   if (board == told) return {};
   told = board;
 
-  constexpr size_t kSideScores = 6, kLongest = 1000;
   std::string rows;
   size_t many = 0;
-  for (const RtcwBoardRow& r : board) {
+  for (const RtcwBoardRow& r : board.rows) {
     std::string line;
     for (const int32_t n : {r.slot, r.score, 0, 0, 0, r.powers, r.play_as, r.lives})
       line.append(" ").append(std::to_string(n));
@@ -75,8 +78,7 @@ std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
     ++many;
   }
   std::string whole = "scores " + std::to_string(many);
-  for (const size_t side : {kSideScores, kSideScores + 1})
-    whole.append(" ").append(std::to_string(g3::packet_number(match.strings[side])));
+  for (const int32_t n : board.sides) whole.append(" ").append(std::to_string(n));
   return whole + rows;
 }
 
