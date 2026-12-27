@@ -88,6 +88,8 @@ constexpr Choice kAutoswitch[] = {{"OFF", "0"},           {"ALWAYS", "1"},
                                   {"NEW OR BETTER", "4"}, {"NEW AND BETTER", "5"}};
 constexpr Choice kLanguages[] = {
     {"ENGLISH", "0"}, {"FRENCH", "1"}, {"GERMAN", "2"}, {"ITALIAN", "3"}, {"SPANISH", "4"}};
+// Every game's common rulesets (shooters_edge/classic/rulesets.hpp's competition_rulesets).
+constexpr Choice kRulesets[] = {{"NONE", "default"}, {"COMPETITION", "competition"}};
 constexpr Choice kWheelZoom[] = {{"OFF", "0"}, {"ON", "1"}, {"REVERSED", "2"}};
 
 constexpr Entry kRows[] = {
@@ -468,6 +470,12 @@ const MenuTable& rtcw_menu() {
         if (e.page == "options" && e.id == "video") out.push_back(kViewDoor);
         // Its sounds are paired with all three older games' (rtcw/client/rtcw_heard_as.hpp).
         if (e.id == "cr_sounds") out.back().choices = remix_choices();
+        if (e.id == "ruleset") {
+          out.back().choices = kRulesets;
+          out.back().hint =
+              "Fair play: nothing that helps and that the original game did not have. Changed "
+              "only while you are not on a server.";
+        }
       }
     return out;
   }();

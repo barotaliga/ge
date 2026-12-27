@@ -20,6 +20,7 @@
 #include "brush/map.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
@@ -480,6 +481,25 @@ TEST(a_player_from_a_banned_address_is_not_let_in) {
   d.run(4);
   CHECK(d.people() == 1);
   CHECK(d.player.stream.game.strings[4] == "Mind the gap");
+}
+
+TEST(a_competition_server_lets_in_who_keeps_its_ruleset) {
+  gs::ServerConfig c = on(write_maps("ge_rtcw_match_ruleset"));
+  c.offline = false;
+  c.rules["sv_ruleset"] = "competition";
+  Door d;
+  if (!d.open(c)) return;
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(2);
+  CHECK(d.people() == 0);
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20\\rsn\\competition");
+  d.run(4);
+  CHECK(d.people() == 1);
+  CHECK(g3::packet_info_value(d.player.stream.game.strings[0], "ruleset") == "competition");
+  // At the next map she is not asked again.
+  CHECK(cn::rtcw_server_game().console(d.server.state, "map mp_yard"));
+  d.run(3);
+  CHECK(d.people() == 1);
 }
 
 TEST(the_owner_answers_from_afar_and_a_browser_hears_the_program) {
