@@ -50,13 +50,12 @@
 // ge:summary Console variables: named, typed, flagged settings, owned or bound to a struct field
 // ge:keywords cvar cvars console-variable setting config cfg flag archive server-info user-info
 // ge:keywords cheat latch read-only bind tier sv_ cl_ r_ info-string apply_info revision sv_cheats
-// ge:keywords on_change change-callback add_inverse_synonym inverse-synonym
+// ge:keywords on_change change-callback add_inverse_synonym inverse-synonym per-game game-specific
 // ge:keywords set_watch watch synonym add_synonym other-name setting-alias add_mapped_synonym
 // ge:keywords mapped-synonym value-map add_split_synonym split-synonym meta-cvar meta add_meta
 // ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
 // ge:keywords overlap clash same-name one-name-one-meaning own same game-scope per-game-cvar shadow
 // ge:keywords set-aside retired lock unlock locked held-value clamp clamp-range ruleset
-// ge:keywords per-game kPerGame game-specific own-config give_shared_to
 // ge:keywords competition-lock begin_defaults keep_defaults shipped-default default-cfg
 // ge:skill console
 // ge:test tests/console_cvar_test.cpp

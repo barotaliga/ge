@@ -34,7 +34,8 @@
 //
 // ge:summary The servers folder every program shares: a file a master, read, written and expanded
 // ge:keywords net master masters shared-servers servers-folder data-folder masters-folder hub
-// ge:keywords shipped-masters default-masters rendezvous announce community-master shared one-file-per-master sv_master
+// ge:keywords rendezvous announce community-master shared one-file-per-master sv_master
+// ge:keywords shipped-masters default-masters
 // ge:skill net
 // ge:test tests/net_shared_servers_test.cpp
 #pragma once

@@ -133,7 +133,7 @@ bool read_shared_server(std::string_view text, SharedServer& out, std::string& e
     }
   }
   if (!out.address.empty()) {
-    // The engine's masters have one port of their own; a game's differ, so its file says which.
+    // The engine's masters all use one port; a game's differ, so its file says which.
     const bool web = out.address.find("://") != std::string::npos;
     if (out.kind != SharedKind::master || out.community || web ||
         out.address.find(':') != std::string::npos)

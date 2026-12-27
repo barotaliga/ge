@@ -3,7 +3,7 @@
 // page asks them beside its own settings, and what a player writes into those settings moves there
 // at the next open, so it is written once and every program has it.
 //
-// ge:summary JOIN A GAME's masters, hubs and rendezvous from the shared servers folder, and moved in
+// ge:summary JOIN A GAME's masters, hubs and rendezvous from the servers folder, and moved in
 // ge:keywords server-browser shared-servers servers-folder masters moved sb_masters sb_hubmasters
 // ge:keywords sb_hubs one-file-per-master
 // ge:skill net
