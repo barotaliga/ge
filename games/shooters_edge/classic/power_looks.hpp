@@ -8,7 +8,7 @@
 //   already, so nobody is given away by it.
 //
 // ge:summary Each classic game's powers by kind and colour: items by model file, carriers by bits
-// ge:keywords powerup item_power worn_power WornPower power-looks r_powerups quad pentagram ring
+// ge:keywords powerup item_power worn_power worn-power power-looks r_powerups quad pentagram ring
 // ge:keywords biosuit battle-suit haste regeneration flight techs runes double-damage power-screen
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_power_looks_test.cpp

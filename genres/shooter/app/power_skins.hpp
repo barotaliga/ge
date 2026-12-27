@@ -23,7 +23,7 @@
 // frames, so a frame's picture is a function of its bodies and its clock.
 //
 // ge:summary Powerups and their carriers changed by their power: plates, hellfire, fluid, wings
-// ge:keywords powerup power-skins PowerSkins PowerBody add_power prepare_powers encode_powers aura
+// ge:keywords powerup power-skins add_power prepare_powers encode_powers aura
 // ge:keywords carrier quad pentagram invisibility haste regeneration arcs plates black-fluid lens
 // ge:keywords hellfire wings crystals thin-film r_powerups
 // ge:skill shooter render
@@ -91,6 +91,8 @@ struct PowerSkins {
   uint32_t dropped = 0;  // bodies past the reserves this frame
   struct Rest {
     std::vector<float> points;
+    std::vector<uint32_t> one;  // each point's number among those that lie apart, `shared` of them
+    uint32_t shared = 0;
     double seen_s = 0;
   };
   std::unordered_map<int64_t, Rest> rests;

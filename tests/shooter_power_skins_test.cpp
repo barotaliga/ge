@@ -122,7 +122,7 @@ TEST(a_carrier_has_a_head_under_his_middle) {
   Stage s(3);
   // A man 1.4 m tall, and a blade beside him that he holds over his head.
   std::vector<float> man = box(0, 0.7, 0, 0.3, 1.4);
-  const std::vector<float> blade = box(0.6, 1.8, 0, 0.1, 0.4);
+  const std::vector<float> blade = box(0.6, 1.6, 0, 0.1, 0.4);
   man.insert(man.end(), blade.begin(), blade.end());
   sa::PowerBody b = body_of(PowerKind::pact);
   b.worn = b.head = true;
@@ -131,7 +131,8 @@ TEST(a_carrier_has_a_head_under_his_middle) {
   const sa::GpuPowerBody& g = s.skins.bodies[0];
   CHECK(g.face == 1.5f);
   // A corner that two triangles share counts twice, so his middle is near, not dead on.
-  CHECK(std::abs(g.head[0]) < 0.08f && g.head[1] > 1.25f && g.head[1] < 1.4f);
+  CHECK_MSG(std::abs(g.head[0]) < 0.08f && g.head[1] > 1.25f && g.head[1] < 1.4f,
+            std::to_string(g.head[0]) + " " + std::to_string(g.head[1]));
   // An item has none, and no weapon in hand.
   CHECK(sa::add_power(s.skins, body_of(PowerKind::pact, 2), man, man, s.view));
   CHECK(s.skins.bodies[1].head[1] < -1e8f);

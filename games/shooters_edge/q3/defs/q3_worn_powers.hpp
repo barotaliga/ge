@@ -1,8 +1,8 @@
 // The powers a Quake III Arena player's entity names, as the pictures of powers know them
-// (classic/power_looks.hpp's WornPower): its `powerups` word, a bit a power.
+// (classic/power_looks.hpp's worn-power): its `powerups` word, a bit a power.
 //
 // ge:summary A Quake III Arena entity's powerups word read as the powers its carrier wears
-// ge:keywords q3 powerup q3_worn WornPower carrier quad battle-suit haste regen flight persistant
+// ge:keywords q3 powerup q3_worn carrier quad battle-suit haste regen flight persistant
 // ge:keywords r_powerups
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_power_looks_test.cpp

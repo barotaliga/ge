@@ -1,7 +1,8 @@
 // The powers' bodies staged, their four pipelines and the pass that draws them.
 //
 // ge:summary The powers' bodies staged with their smooth normals and rest poses, and their pass
-// ge:keywords powerup power-skins add_power encode_powers weld smooth-normals rest-pose cuts lash mote
+// ge:keywords powerup power-skins add_power encode_powers weld smooth-normals rest-pose
+// ge:keywords cuts lash mote
 // ge:skill shooter render
 // ge:test tests/shooter_power_skins_test.cpp
 #include "shooter/app/power_skins.hpp"
@@ -55,8 +56,9 @@ constexpr std::array<KindDraw, size_t(PowerKind::count)> kKinds{{
 constexpr float kLeastCellM = 0.045f, kMostCellM = 0.17f;
 constexpr float kHeldCellM = 0.05f;  // of a weapon in the viewer's own hands
 constexpr float kCutsACell = 3;      // a cut triangle's side goes into a piece this many times
-constexpr float kLeastCutPx = 3;     // and is no shorter than this on the screen
-constexpr uint32_t kMostCutTriangles = 24 * 1024;  // of one body
+constexpr float kLeastCutPx = 4;     // and is no shorter than this on the screen
+constexpr uint32_t kMostCutTriangles = 24 * 1024;      // of one body,
+constexpr uint32_t kMostLayeredTriangles = 48 * 1024;  // and of all its layers
 constexpr float kFarPx = 5;  // a body smaller than this shows no arcs nor specks
 constexpr double kRestKeptS = 3;
 constexpr uint32_t kHornVerts = 2 * 14 * 7 * 6;  // power_hell.wgsl's kHornSteps, kHornSides
@@ -273,14 +275,16 @@ bool add_power(PowerSkins& p, const PowerBody& body, std::span<const float> at,
     return false;
   }
   PowerSkins::Rest& kept = p.rests[body.id];
-  if (kept.points.size() != points * 3)
+  if (kept.points.size() != points * 3) {
     kept.points.assign(local.begin(), local.begin() + long(points * 3));
+    kept.shared = weld(kept.points, kept.one);
+  }
   kept.seen_s = view.time_s;
   const std::span<const float> rest = kept.points;
 
-  thread_local std::vector<uint32_t> one;
+  const std::span<const uint32_t> one = kept.one;
   thread_local std::vector<std::array<float, 3>> normals;
-  normals.assign(weld(rest, one), {0, 0, 0});
+  normals.assign(kept.shared, {0, 0, 0});
   double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
   double edges = 0;
   for (size_t t = 0; t < points; t += 3) {
@@ -357,7 +361,9 @@ bool add_power(PowerSkins& p, const PowerBody& body, std::span<const float> at,
   const double edge = edges / double(triangles);
   double cuts = std::ceil(edge * double(kCutsACell) / double(g.cell));
   cuts = std::min(cuts, std::ceil(edge / (dist * double(p.pixel) * double(kLeastCutPx))));
-  cuts = std::min(cuts, std::sqrt(double(kMostCutTriangles) / double(g.count)));
+  const double most =
+      std::min(kMostCutTriangles, kMostLayeredTriangles / (kind.solid + kind.sheer));
+  cuts = std::min(cuts, std::sqrt(most / double(g.count)));
   g.cuts = uint32_t(std::clamp(cuts, 1.0, double(kMaxPowerCuts)));
   p.bodies.push_back(g);
   return true;

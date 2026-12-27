@@ -83,7 +83,7 @@ constexpr GameReach kReach[] = {
      "nothing where an item will come back"},
     {"r_powerups", "WWWWN",
      "q1: a carrier is told by QuakeWorld's own bits; q2: by its powers' effect bits; q3: by the "
-     "powers each player's entity names"},
+     "powers each player's entity names; rtcw: no power of its own is told by what it wears yet"},
     {"r_missiles", "WNWNN",
      "q2: its monsters' bolts (demo1); qw: no monsters; q3: no monsters; rtcw: none of its "
      "creatures throws a shared bolt"},

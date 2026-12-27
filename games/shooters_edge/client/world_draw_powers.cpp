@@ -42,6 +42,7 @@ constexpr double kFloorReachU = 160;  // how far under a body its floor is looke
 constexpr double kMovedU = 2;         // a body moved this far has its floor looked for again
 constexpr double kItemLightM = 2.6, kWornLightM = 3.4, kPowerLight = 0.42;
 constexpr size_t kMostLights = 6;
+constexpr double kWidestM = 3;  // no wing, needle or flame stands further off its body's middle
 constexpr float kHeldRushMs = 1.2f;    // a weapon in hand's slipstream, m/s: ever back past the eye
 constexpr int kItemKey = 1 << 8;       // an item's bodies' numbers beside a carrier's powers'
 constexpr int64_t kHandKey = 1 << 23;  // the weapon in the player's own hands
@@ -247,8 +248,13 @@ void prepare_world_powers(WorldDraw& f, const gr::FrameView& view) {
   const std::span<const ThingsCaster> things =
       f.materials ? materials_things(*f.materials) : std::span<const ThingsCaster>{};
   float face = 0;  // the way he looks
-  int posed = 0;   // whose triangles `world` and `local` hold: his powers stand together
+  const gr::CameraMatrices camera =
+      gr::camera_matrices(view, double(f.w) / double(std::max(f.h, 1u)));
+  int posed = 0;  // whose triangles `world` and `local` hold: his powers stand together
   for (const Powers::Found& a : w.found) {
+    double lo[3], hi[3];
+    for (int c = 0; c < 3; ++c) lo[c] = a.mid[c] - kWidestM, hi[c] = a.mid[c] + kWidestM;
+    if (!gr::box_in_view(camera, view.eye, lo, hi)) continue;
     if (posed != a.key) {
       posed = 0;
       w.world.clear();

@@ -1,7 +1,7 @@
 // The powers' colours and the models they lie as.
 //
 // ge:summary The table of every classic game's power items and the colours of each power
-// ge:keywords powerup item_power worn_power kRows tint colours r_powerups
+// ge:keywords powerup item_power worn_power tint colours r_powerups
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_power_looks_test.cpp
 #include "shooters_edge/classic/power_looks.hpp"
