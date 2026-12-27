@@ -90,3 +90,29 @@ TEST(a_default_is_not_moved) {
   CHECK(con.cvars().find("sb_masters")->value == "10.0.0.1:27000");
   CHECK(!fs::exists(data / "servers" / "masters"));
 }
+
+TEST(the_masters_a_game_ships_are_asked_on_a_fresh_install) {
+  Net net;
+  const std::string master = net::to_string(net::sim_address(2, 27000));
+  const net::ShippedServer ships[] = {{"ours", master.c_str(), "arena"},
+                                      {"dead", "no-such-master.invalid:27000", "arena"}};
+  const fs::path data = scratch("ships");
+  ServerBrowser page;
+  BrowserGame g = net.game(page);
+  g.masters.clear();
+  g.shipped = ships;
+  g.id = "duel";
+  CHECK(page.open(g) && !page.asks_masters());
+  g.id = "arena";
+  CHECK(page.open(g) && page.asks_masters());  // with no data folder
+  g.folder = data.string();
+  CHECK(page.open(g) && page.asks_masters());
+  CHECK(!fs::exists(data / "servers" / "masters"));
+  net::SharedServer off;
+  off.address = master;
+  off.game = "arena";
+  off.ask = false;
+  std::string error;
+  CHECK_MSG(net::write_shared_server(data / "servers", off, error), error);
+  CHECK(page.open(g) && !page.asks_masters());
+}

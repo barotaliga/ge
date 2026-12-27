@@ -174,6 +174,7 @@ struct ServerBrowser::State {
   void open_shared();
   std::vector<std::string> with_shared(std::string_view words, net::SharedKind kind,
                                        bool engines = false) const;
+  bool ships(std::string_view address) const;  // whether it is a master the game ships
   // The hubs (browser_hubs.cpp).
   void name_hubs(const std::vector<std::string>& words);
   void step_hubs();

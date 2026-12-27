@@ -86,13 +86,15 @@ constexpr Command kEngine[] = {
      "players, ping",
      "servers --has=dm --sort=players --json", "engine", cmd_servers},
     {"masters", "",
-     "the masters, hubs and rendezvous the game, its servers and the hub all read: one file each "
-     "in the servers folder",
+     "the masters, hubs and rendezvous the game, its servers and the hub all ask: those the game "
+     "ships, and one file each in the servers folder",
      "masters --json", "engine", cmd_masters},
     {"masters add", "<host:port>",
      "a master kept for every program: asked for its servers, and told of yours with --announce",
      "masters add master.example.org:27000 --name=example", "engine", cmd_masters_add},
-    {"masters remove", "<name|host:port>", "a master taken out for every program",
+    {"masters remove", "<name|host:port>",
+     "a master taken out for every program; one the game "
+     "ships is switched off",
      "masters remove example", "engine", cmd_masters_remove},
     {"route", "<host[:port]>",
      "the lowest-ping way to a server: straight, or through the forwarders the browser finds",
@@ -220,7 +222,8 @@ const std::vector<CommandFlags>& flag_table() {
         {"announce", "", "the servers you run are announced to it (default: it is only asked)"},
         {"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
       {"masters remove",
-       {{"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
+       {{"game", "<id>", "only as this game's (default: wherever it is named)"},
+        {"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
       {"servers",
        {{"shared-servers", "<dir>", "the servers folder whose masters are asked too"},
         {"lan", "<0|1>", "look on the LAN (default: the player's sb_lan)"},

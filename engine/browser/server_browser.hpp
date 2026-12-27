@@ -28,6 +28,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,7 @@
 #include "forward/routes.hpp"
 #include "net/server_list.hpp"
 #include "net/server_record.hpp"
+#include "net/shared_servers.hpp"
 #include "net/transport.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu_view.hpp"
@@ -85,6 +87,9 @@ struct BrowserGame {
   net::ServerQuery query;
   forward::RouteQuery routes;
   std::vector<std::string> masters;  // host:port words the install names
+  // The masters the game ships, of every game its programs know (net/shared_servers.hpp): those
+  // of `id` are asked, but for the ones the player switched off.
+  std::span<const net::ShippedServer> shipped;
   uint16_t lan_first{27500};
   uint16_t lan_last{27505};
   uint16_t master_port{27000};

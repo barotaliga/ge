@@ -39,13 +39,17 @@ std::string row_json(const gn::SharedServer& s) {
                    {"type", json_str(kind_word(s))},
                    {"game", json_str(s.game)},
                    {"announce", json_bool(s.announce)},
+                   {"ask", json_bool(s.ask)},
+                   {"shipped", json_bool(s.shipped)},
                    {"file", json_str(s.file.string())}});
 }
 
 std::string row_text(const gn::SharedServer& s) {
   std::string line = s.name + "  " + s.address + "  " + kind_word(s);
   if (!s.game.empty()) line += "  " + s.game;
+  if (s.shipped) line += "  shipped";
   if (s.announce) line += "  announced to";
+  if (!s.ask) line += "  off";
   return line + "\n";
 }
 
@@ -58,7 +62,7 @@ std::string shared_folder(const Ctx& ctx) {
 
 int cmd_masters(Ctx& ctx) {
   const std::string folder = shared_folder(ctx);
-  const gn::SharedServers all = gn::read_shared_servers(folder);
+  const gn::SharedServers all = gn::read_shared_servers(folder, ctx.spec.shipped);
   std::vector<std::string> rows, faults;
   std::string text;
   for (const gn::SharedServer& s : all.all) {
@@ -95,12 +99,33 @@ int cmd_masters_add(Ctx& ctx) {
   if (type != "game" && type != "community" && type != "hub" && type != "rendezvous")
     return refuse(ctx, 2, "--type=" + type + " is not game, community, hub or rendezvous",
                   cli + " help masters add");
+  // One that was taken out, or that the game ships: asked again, rather than kept twice.
+  const std::string folder = shared_folder(ctx);
+  for (const gn::SharedServer& o : gn::read_shared_servers(folder, ctx.spec.shipped).all) {
+    if (o.kind != s.kind || o.address != s.address || o.community != s.community || s.announce ||
+        !s.name.empty() || (o.game != s.game && !s.game.empty()) || (o.ask && !o.shipped))
+      continue;
+    if (!o.ask) {
+      std::error_code ec;
+      if (!fs::remove(o.file, ec))
+        return refuse(ctx, 1, "could not remove " + o.file.string(), "delete the file by hand");
+      bool ships = false;
+      for (const gn::ShippedServer& g : ctx.spec.shipped)
+        ships = ships || (g.address == o.address && g.game == o.game && g.kind == o.kind);
+      if (!ships) {
+        s.game = o.game;
+        break;
+      }
+    }
+    return answer(ctx, row_json(o), row_text(o), "asked: " + s.address + " ships with the game",
+                  cli + " masters lists them all");
+  }
   std::string error;
   gn::SharedServer read = s;  // what the programs will make of it
   if (!gn::read_shared_server(gn::shared_server_text(s), read, error))
     return refuse(ctx, 1, s.address + ": " + error.substr(0, error.find("; next:")),
                   "write host:port");
-  if (!gn::write_shared_server(shared_folder(ctx), s, error))
+  if (!gn::write_shared_server(folder, s, error))
     return refuse(ctx, 1, error.substr(0, error.find("; next:")),
                   "check --name, and that the folder can be written");
   return answer(
@@ -114,11 +139,21 @@ int cmd_masters_remove(Ctx& ctx) {
     return refuse(ctx, 2, "masters remove takes a name or an address", cli + " masters lists them");
   std::vector<std::string> gone;
   std::string text;
-  for (const gn::SharedServer& s : gn::read_shared_servers(shared_folder(ctx)).all) {
-    if (s.name != ctx.words[0] && s.address != ctx.words[0]) continue;
+  const std::string folder = shared_folder(ctx), game = ctx.flag("game");
+  for (gn::SharedServer& s : gn::read_shared_servers(folder, ctx.spec.shipped).all) {
+    if ((s.name != ctx.words[0] && s.address != ctx.words[0]) || !s.ask) continue;
+    if (!game.empty() && s.game != game) continue;
     std::error_code ec;
-    if (!fs::remove(s.file, ec))
+    std::string error;
+    if (s.shipped) {  // no file to take out: one that says it is switched off
+      s.ask = s.shipped = false;
+      s.name.clear();
+      if (!gn::write_shared_server(folder, s, error))
+        return refuse(ctx, 1, error.substr(0, error.find("; next:")),
+                      "check that the folder can be written");
+    } else if (!fs::remove(s.file, ec)) {
       return refuse(ctx, 1, "could not remove " + s.file.string(), "delete the file by hand");
+    }
     gone.push_back(row_json(s));
     text += row_text(s);
   }

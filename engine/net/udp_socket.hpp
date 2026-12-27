@@ -46,6 +46,16 @@ uint64_t os_entropy();
 // and `error` when the name does not resolve.
 bool resolve_ipv4(std::string_view text, uint16_t port, Address& out, std::string* error);
 
+// The same for a list, every name looked up at once, so a page naming six masters waits for the
+// slowest and not for all six in turn. One result a word, in order: its `ok` false, with `error`,
+// when the name does not resolve. A word that is an address already (a simulated one too) is read.
+struct Resolved {
+  bool ok = false;
+  Address address;
+  std::string error;
+};
+std::vector<Resolved> resolve_ipv4_all(const std::vector<std::string>& words, uint16_t port);
+
 // One of this machine's addresses (`showip`), with the name a reverse lookup finds ("" when none).
 struct HostAddress {
   Address address;

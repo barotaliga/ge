@@ -226,11 +226,14 @@ std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& a
   if (folder.empty() && spec.data_folder)
     folder = net::shared_servers_folder(spec.data_folder()).string();
   if (folder.empty()) return out;
-  const net::SharedServers shared = net::read_shared_servers(folder);
+  const net::SharedServers shared = net::read_shared_servers(folder, spec.shipped);
+  size_t files = 0;
+  for (const net::SharedServer& s : shared.all) files += s.shipped ? 0 : 1;
   say("Servers folder " + folder + ": " +
-      (shared.all.empty() ? std::string("no files.")
-                          : std::to_string(shared.all.size()) + " files read."));
-  for (const net::SharedServer& s : shared.all) say("  " + s.file.string() + ": " + s.address);
+      (files == 0 ? std::string("no files.") : std::to_string(files) + " files read."));
+  for (const net::SharedServer& s : shared.all)
+    say("  " + (s.shipped ? "shipped" : s.file.string()) + ": " + s.address +
+        (s.game.empty() ? "" : " (" + s.game + ")") + (s.ask ? "" : ", switched off"));
   for (const std::string& p : shared.problems) say("  " + p);
   return out;
 }

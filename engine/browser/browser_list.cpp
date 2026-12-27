@@ -302,10 +302,15 @@ bool ServerBrowser::open(const BrowserGame& game) {
   st.masters.clear();
   st.own_masters.clear();
   st.named.clear();
-  for (const std::string& word : plan.masters) {
-    net::Address a;
-    if (!web_word(st, word, st.web) && resolve_word(st, word, game.master_port, a))
-      add_once(st.masters, a);
+  std::vector<std::string> asked;
+  for (std::string& word : plan.masters)
+    if (!web_word(st, word, st.web)) asked.push_back(std::move(word));
+  const std::vector<net::Resolved> found = net::resolve_ipv4_all(asked, game.master_port);
+  for (size_t i = 0; i < asked.size(); i++) {
+    if (found[i].ok)
+      add_once(st.masters, found[i].address);
+    else if (st.note.empty() && !st.ships(asked[i]))  // the player's own, which they can put right
+      st.note = found[i].error;
   }
   st.name_hubs(plan.community ? st.with_shared(st.k.from.hubs, net::SharedKind::hub)
                               : std::vector<std::string>{});

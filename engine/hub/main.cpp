@@ -195,7 +195,7 @@ std::vector<std::string> hub_shared_masters(const HubSpec& spec, HubOptions& o) 
   if (o.shared_folder.empty() && spec.data_folder)
     o.shared_folder = gn::shared_servers_folder(spec.data_folder()).string();
   if (!gn::names_shared(o.masters) && !gn::names_shared(o.browse_masters)) return {};
-  gn::SharedServers folder = gn::read_shared_servers(o.shared_folder);
+  gn::SharedServers folder = gn::read_shared_servers(o.shared_folder, spec.shipped);
   gn::SharedWant want;
   want.community = true;
   o.masters = gn::expand_shared(o.masters, gn::shared_addresses(folder, want));

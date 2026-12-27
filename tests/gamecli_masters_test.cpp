@@ -67,3 +67,27 @@ TEST(what_would_not_read_is_refused) {
   CHECK(cli.run({"masters", "add", "10.0.0.1:1", "--type=odd"}) == 2);
   CHECK(gn::read_shared_servers(cli.folder).all.empty());
 }
+
+TEST(a_master_the_game_ships_is_switched_off_and_on) {
+  static const gn::ShippedServer ships[] = {{"one", "one.example.org:27000", "q1"},
+                                            {"both", "both.example.org:27900", "q1"},
+                                            {"both", "both.example.org:27900", "q2"}};
+  Cli cli;
+  cli.spec.shipped = ships;
+  gn::SharedWant want;
+  const auto asked = [&](const char* game) {
+    want.game = game;
+    return gn::shared_addresses(gn::read_shared_servers(cli.folder, ships), want).size();
+  };
+  CHECK(cli.run({"masters"}) == 0);
+  CHECK_MSG(cli.says("one  one.example.org:27000  game  q1  shipped\n"), cli.out);
+  CHECK_MSG(cli.run({"masters", "remove", "both", "--game=q1"}) == 0, cli.out);
+  CHECK(asked("q1") == 1 && asked("q2") == 1);
+  CHECK(cli.run({"masters"}) == 0);
+  CHECK_MSG(cli.says("both.example.org:27900  game  q1  off\n"), cli.out);
+  CHECK(cli.run({"masters", "remove", "both", "--game=q1"}) == 1);
+  CHECK_MSG(cli.run({"masters", "add", "both.example.org:27900", "--game=q1"}) == 0, cli.out);
+  CHECK(asked("q1") == 2);
+  CHECK(
+      gn::read_shared_servers(cli.folder).all.empty());  // the shipped one, with no file of its own
+}
