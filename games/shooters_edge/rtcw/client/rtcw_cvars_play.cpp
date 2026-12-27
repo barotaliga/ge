@@ -238,21 +238,6 @@ void add_rtcw_hud_cvars(con::Cvars& v, hud::RtcwHudSwitches& on) {
 }
 
 void add_rtcw_view_cvars(con::Cvars& v, RtcwOwnView& view) {
-  v.add({.name = "cg_nopredict",
-         .fallback = "0",
-         .help = "Whether you are drawn only where the server had you, not run ahead of it.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: run ahead (the default); 1: as the server last had you",
-         .related = "cg_errordecay"});
-  v.add({.name = "cg_errordecay",
-         .fallback = "100",
-         .help = "How long your view glides to where the server put you when a guess of where you "
-                 "are was wrong, in milliseconds.",
-         .kind = con::CvarKind::integer,
-         .min = 0,
-         .max = 1000,
-         .values = "0: there at once; 1..1000: that long (100 the default)",
-         .related = "cg_nopredict"});
   view = {};
   for (const Stride& s : kStrides)
     v.bind({.name = s.name,

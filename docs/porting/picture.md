@@ -98,8 +98,14 @@ Above quality 0 a map is lit by what is seen shining in it, not by the light pai
    in the game's own style, and the textures' words that say whether caged lamps or torches belong in
    a map (the row's `lamps`: `LampRow`, read by `suits_lamps`). A game with a torch model of its own hangs that
    one (`LampModels::torch`).
-4. Its figures and items take the light of the same lamps (`client/model_lamps.hpp`) with nothing
-   more to do.
+4. **Its figures, items and held weapon handed to the frame's figures.** They take the light of the
+   same lamps, from the side the lamp stands on, and shade each other. A game whose models are
+   vertex frames gets it from the shared drawer (`client/model_lamps.hpp`). A game whose models are
+   drawn through materials gives each thing's place and size (`WorldThings`) and
+   `client/things_living.hpp` does the rest: a material lit by the level's light grid takes the
+   lamps, one that glows or holds its own colour keeps it (`kits/brush/app/material_living.hpp`).
+   No thing falls below the light the game's own rule gives it there (`least_living_light`): lamp
+   and room are raised alike, so a player in a dim hall is seen as well as at quality 0.
 
 Prove it on a dark room, a room with a lamp in view and a yard, each beside quality 0
 (`game-pictures` skill), and with `r_lamps` at each of its values.

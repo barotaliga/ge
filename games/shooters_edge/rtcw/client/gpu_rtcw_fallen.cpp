@@ -1,5 +1,4 @@
-// Who falls, struck by what, and burst (gpu_rtcw_fallen.hpp). The bodies' meshes:
-// gpu_rtcw_fallen_draw.cpp.
+// Who falls, struck by what, burst and drawn (gpu_rtcw_fallen.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's dead: bones found, blows heard, laid down, burst, risen
 // ge:keywords rtcw ragdoll fallen makeup killing-blow burst gib revive rtcw_fallen
@@ -17,6 +16,7 @@
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/rtcw/client/rtcw_corpse_marks.hpp"
+#include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 
 namespace shooters_edge::client {
@@ -35,6 +35,13 @@ constexpr double kLeastS = 0.04;  // the least time a limb's way is measured ove
 constexpr double kRisenM = 1.6;   // one alive again this near its body has got up from it
 constexpr float kShoulder = 40;   // units over a shooter's origin its rounds leave from
 constexpr char kKin = 0;          // a match's corpse is a body of the player it was
+
+// How its bodies are drawn.
+constexpr FallenMeshRules kRules{.fog_radius = 48,
+                                 .light_up = 8,
+                                 .least_light = 0,
+                                 .torn_vertices = 16000,
+                                 .torn_indices = 72000};
 
 Vec3 world_of(const float* at) {
   return {double(at[0]) * kUnitM, double(at[2]) * kUnitM, double(at[1]) * kUnitM};
@@ -66,6 +73,19 @@ std::vector<std::string> wait_rtcw_makeups() {
   return without;
 }
 
+RtcwFallen::RtcwFallen() : meshes_(kRules) {}
+
+void RtcwFallen::read(const ThingsRead& r, const RtcwMaterialRows* materials) {
+  materials_ = materials;
+  meshes_.read(r);
+}
+
+// Room for every place's body torn at every joint. What plays over a body takes of what the others
+// leave: a room of its own for each would be four times as much, all but never filled.
+ge::brush::app::MeshRoom RtcwFallen::room(const ge::brush::app::MeshRoom& figure) {
+  return FallenMeshes::room(figure, kRules);
+}
+
 void RtcwFallen::add(int32_t row, std::string_view name, const gc::RtcwFigure& figure,
                      const gc::RtcwArmour* armour) {
   if (looks_.empty()) looks_.emplace_back();
@@ -89,7 +109,7 @@ uint32_t RtcwFallen::look_of(int32_t row, int32_t damage) {
   }
   const uint32_t number = at->second;
   Look& look = looks_[number];
-  if (!look.surfaces.empty()) return number;
+  if (!look.parts.empty()) return number;
 
   // The meshes there with the hat on and not without it are the hat's.
   gc::RtcwFigurePose rest;
@@ -104,10 +124,20 @@ uint32_t RtcwFallen::look_of(int32_t row, int32_t damage) {
   for (const gc::RtcwMesh& m : posed_.meshes) {
     const bool his = m.part == "tag_mouth" && hat < hats;
     hat += his ? 1 : 0;
-    const auto surface = uint16_t(look.surfaces.size());
-    look.surfaces.push_back({m.material, his, uint32_t(m.positions.size() / 3)});
-    look.surface_of.insert(look.surface_of.end(), m.indices.size() / 3, surface);
-    look.st.insert(look.st.end(), m.st.begin(), m.st.end());
+    const auto vertices = uint32_t(m.positions.size() / 3), indices = uint32_t(m.indices.size());
+    look.parts.push_back({his, vertices});
+    const auto material = materials_->find(m.material);
+    const bool shown =
+        indices > 0 && material != materials_->end() && material->second != ge::gen3::kNoMaterial;
+    FallenLookMeshes& mesh = look.mesh;
+    const auto first_vertex = uint32_t(mesh.st.size() / 2);
+    const auto first_index = uint32_t(mesh.surface_of.size() * 3);
+    mesh.surface_of.insert(mesh.surface_of.end(), indices / 3,
+                           shown ? int32_t(mesh.surfaces.size()) : -1);
+    mesh.st.insert(mesh.st.end(), m.st.begin(), m.st.end());
+    if (!shown) continue;
+    mesh.surfaces.push_back({material->second, first_vertex, vertices, first_index, indices});
+    look.hatless.push_back(his ? 1 : 0);
   }
 
   const std::string name = names_[size_t(row)] + " " + std::to_string(damage);
@@ -156,7 +186,7 @@ bool RtcwFallen::points(const Look& look, const Stand& stand, std::vector<Vec3>&
       out.push_back(world_of(at));
     }
   }
-  return !out.empty() && out.size() * 2 == look.st.size();
+  return !out.empty() && out.size() * 2 == look.mesh.st.size();
 }
 
 // What struck something on this frame, as blows; and who is blown apart.
@@ -199,7 +229,7 @@ void RtcwFallen::take_blows(const RtcwScene& scene) {
 void RtcwFallen::begin(const ThingsFrame& f, const RtcwScene& scene,
                        ge::brush::BrushTracer& tracer) {
   burst_.clear();
-  drawn_.clear();
+  meshes_.clear();
   on_ = f.picture != nullptr && f.map != nullptr && f.picture->ce.ragdolls && !f.classic &&
         gc::look::look_of(*f.picture) == gc::look::Look::modern;
   if (!on_) {
@@ -274,14 +304,14 @@ void RtcwFallen::get_up(int32_t entity, const Fallen& b) {
   const Look& look = looks_[b.look / 2];
   FallenShape shape;
   cut_fallen(b, shape);
-  if (shape.torn() || look.surfaces.empty()) return;
+  if (shape.torn() || look.parts.empty()) return;
   carry_fallen(b, shape, pose_);
   RtcwRise rise{.from_s = t_};
   size_t next = 0;
-  for (const Look::Surface& surface : look.surfaces) {
-    RtcwLayPart& part = rise.lay.emplace_back(RtcwLayPart{.hat = surface.hat});
-    if (next + surface.vertices > pose_.at.size()) return;
-    for (uint32_t v = 0; v < surface.vertices; ++v) {
+  for (const Look::Part& of : look.parts) {
+    RtcwLayPart& part = rise.lay.emplace_back(RtcwLayPart{.hat = of.hat});
+    if (next + of.vertices > pose_.at.size()) return;
+    for (uint32_t v = 0; v < of.vertices; ++v) {
       const Vec3 at = out_of_body(b, pose_.at[next++]);
       for (const double x : {at.x, at.z, at.y}) part.positions.push_back(float(x / kUnitM));
     }
@@ -342,6 +372,29 @@ bool RtcwFallen::meet(const RtcwSceneFigure& told, const gc::RtcwFigurePose& pos
   l.stood[0] = {.pose = pose, .t = t_};
   std::copy_n(told.origin, 3, l.stood[0].at.begin());
   return false;
+}
+
+void RtcwFallen::draw(const Frame& at, const RtcwOvers& overs) {
+  if (!on_) return;
+  // The bodies' own room, after what the list holds already.
+  ge::brush::app::MeshRoom most = room(at.figure);
+  const ge::brush::app::MeshRoom had = at.list.room();
+  most.meshes += had.meshes, most.vertices += had.vertices, most.indices += had.indices;
+  meshes_.draw({.f = at.f,
+                .bodies = bodies_,
+                .list = at.list,
+                .most = most,
+                .eyes = at.eyes,
+                .own = at.own,
+                .ambient = at.night ? kRtcwNightLight : -1.0f},
+               [&](const Fallen& b) {
+                 const Look& look = looks_[b.look / 2];
+                 FallenDress dress{.look = &look.mesh};
+                 if ((b.look & 1) != 0) dress.left_out = look.hatless;
+                 if (const auto over = overs.find(b.entity - 1); over != overs.end())
+                   dress.over = over->second;
+                 return dress;
+               });
 }
 
 bool RtcwFallen::middle(int32_t entity, float (*at)[3]) const {

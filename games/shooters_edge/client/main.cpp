@@ -611,16 +611,16 @@ int run_main(int argc, char** argv) {
   cl::MapLoad loader;     // the next world made behind the window
   cl::MapLoad demo_load;  // a demo's or a joined server's
   // The title with the spinner in its corner: the first frame, and a map's frames with no world.
-  // The title's night with the menu over it; `lobby` puts the lobby's screen between them.
+  // `lobby`: the lobby's screen under the menu; `centre`: a line in the game's letters.
   const auto title_frame = [&](double t, double dt, std::string_view caption, double since,
-                               bool lobby = false, bool no_night = false) {
+                               bool lobby = false, bool no_night = false,
+                               std::string_view centre = {}) {
     overlay.begin(w, h);
     cl::draw_title_backdrop(overlay, con_look, w, h, no_night);  // a classic game's own
-    if (lobby) {
-      const se::LobbyView lv = cl::listen_lobby_view(listen);
-      shooters_edge::menu::draw_lobby_in(overlay, game_menu.classic(), game_menu.art(), lv, w, h,
-                                         true);
-    }
+    if (lobby)
+      shooters_edge::menu::draw_lobby_in(overlay, game_menu.classic(), game_menu.art(),
+                                         cl::listen_lobby_view(listen), w, h, true);
+    if (!game_menu.open()) ge::classic::draw_game_centre(overlay, con_view, con_look, centre);
     if (!cl::draw_cinematic(overlay, listen.film, w, h)) game_menu.draw(overlay, w, h, t);
     cl::draw_screens_joining(game_cvars.screens, overlay, sn::remote_join_shown(remote), t, w, h);
     con_view.frame(dt);

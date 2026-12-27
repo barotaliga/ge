@@ -337,7 +337,7 @@ constexpr uint32_t frame_bits(std::initializer_list<uint32_t> bindings) {
   for (const uint32_t b : bindings) m |= 1u << b;
   return m;
 }
-inline constexpr uint32_t kFrameAll = (1u << 17) - 1;  // every binding (most passes)
+inline constexpr uint32_t kFrameAll = ((1u << 17) - 1) & ~frame_bits({3});  // most passes; no 3
 // The frame block and the sky's light: a screen pass that reads no texture of the world's.
 inline constexpr uint32_t kFrameBlock = frame_bits({0, 6});
 // A lit surface: the block, the sun through the air, the sky's two views, the clouds, the fog.
@@ -345,9 +345,11 @@ inline constexpr uint32_t kFrameSurface = frame_bits({0, 1, 2, 4, 6, 7, 8, 9, 11
 // Water: a surface's, and the aerial volume, the local lights, the lamps' atlas, the shafts.
 inline constexpr uint32_t kFrameWater = kFrameSurface | frame_bits({5, 10, 13, 14, 16});
 // The ground (render/terrain.hpp's draw, its prepass and probes, and a material over it): a
-// water's, and the ambient occlusion and the last frame's mirror; all but the multiscattering
-// table, which leaves the plain ground at 16 sampled textures a stage.
+// water's, and the ambient occlusion and the last frame's mirror.
 inline constexpr uint32_t kFrameGround = kFrameWater | frame_bits({12, 15});
+// A level's walls in the living light (render/relight.hpp), whose own group and maps are many: the
+// sun through the air, the clouds, the fog and the last frame's mirror, and the lights' buffers.
+inline constexpr uint32_t kFrameWalls = frame_bits({0, 1, 2, 6, 8, 9, 10, 11, 14, 15});
 // The fog's light (render/fog.hpp's inject, render/living_fog.hpp's, compute passes): the block,
 // the sun through the air, the sky's two views and its light, the clouds, the local lights and the
 // lamps' atlas.
@@ -355,9 +357,9 @@ inline constexpr uint32_t kFrameFog = frame_bits({0, 1, 2, 4, 6, 7, 8, 9, 10, 13
 
 // Group 0 made over one set of inputs: `all` for most passes, and the same inputs as a pass that
 // reads a few of them binds them (`kFrameBlock`, `kFrameSurface`, `kFrameWater`, `kFrameGround`,
-// `kFrameFog`). Passes that take a plain group take `all`.
+// `kFrameWalls`, `kFrameFog`). Passes that take a plain group take `all`.
 struct FrameGroup {
-  wgpu::BindGroup all, block, surface, water, ground, fog;
+  wgpu::BindGroup all, block, surface, water, ground, walls, fog;
   operator const wgpu::BindGroup&() const { return all; }  // NOLINT(google-explicit-constructor)
   explicit operator bool() const { return bool(all); }
 };

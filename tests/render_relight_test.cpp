@@ -12,6 +12,7 @@
 #include "render/relight.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -578,4 +579,72 @@ TEST(a_lamp_asks_the_doors_in_its_reach) {
   CHECK(asked({beside, round_it}) == 1u);  // the lamp hangs in the second
   CHECK(asked({round_it, far_off}) == 0u);
   CHECK(asked(std::vector<r::RelightDoor>(400, beside)) == 1u);
+}
+
+TEST(a_flame_that_stirs_moves_its_shadows_eye_and_nothing_else) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  r::RelightFigure f;
+  f.centre[0] = 1;
+  f.centre[1] = 1;
+  f.centre[2] = -1;
+  f.radius = 0.9f;
+  const std::vector<r::RelightFigure> one = {f};
+  r::prepare_relight(*d, w.relight, {}, one);
+  CHECK(w.relight.pairs.size() == 1);
+  if (w.relight.pairs.size() != 1) return;
+  const r::RelightPair still = w.relight.pairs[0];
+  const std::vector<uint8_t> info = w.relight.staged_info, lamps = w.relight.staged_lamps;
+  const std::vector<uint32_t> ways = w.relight.staged_ways;
+
+  // Every flame at rest is as if none was told of.
+  const std::vector<std::array<float, 3>> rest = {{0, 0, 0}};
+  r::set_relight_sway(w.relight, rest);
+  r::prepare_relight(*d, w.relight, {}, one);
+  CHECK(w.relight.staged_info == info);
+  CHECK(w.relight.staged_ways == ways);
+
+  const std::vector<std::array<float, 3>> off = {{0.03f, -0.01f, 0.02f}};
+  r::set_relight_sway(w.relight, off);
+  r::prepare_relight(*d, w.relight, {}, one);
+  CHECK(w.relight.pairs.size() == 1);
+  for (size_t k = 0; k < 3; k++)
+    CHECK(near(w.relight.pairs[0].eye[k], double{still.eye[k]} + double{off[0][k]}, 1e-6));
+  CHECK(w.relight.staged_lamps == lamps);  // the light falls from where it did
+  CHECK(!w.relight.changed);               // and nothing goes round again
+  for (size_t i = 0; i < ways.size(); i++) CHECK((w.relight.staged_ways[i] & ways[i]) == ways[i]);
+
+  r::set_relight_sway(w.relight, {});
+  r::prepare_relight(*d, w.relight, {}, one);
+  CHECK(w.relight.staged_info == info);
+}
+
+TEST(a_spot_that_looks_past_a_figure_casts_no_shadow_of_him) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  r::RelightFigure f;
+  f.centre[0] = 1;
+  f.centre[1] = 1;
+  f.centre[2] = -1;
+  f.radius = 0.5f;
+  const std::vector<r::RelightFigure> one = {f};
+  b::Light spot = w.scene.lights[0];
+  spot.kind = b::LightKind::spot;
+  spot.pos[0] = 1;
+  spot.pos[1] = 3;
+  spot.pos[2] = -1;
+  spot.dir[0] = spot.dir[2] = 0;
+  spot.dir[1] = -1;
+  const std::vector<b::Light> at_him = {spot};
+  r::prepare_relight(*d, w.relight, at_him, one);
+  const size_t both = w.relight.pairs.size();
+  spot.dir[1] = 1;
+  const std::vector<b::Light> past_him = {spot};
+  w.relight.holds.clear();  // no shadow of the last frame's to fade
+  r::prepare_relight(*d, w.relight, past_him, one);
+  CHECK(w.relight.pairs.size() + 1 == both);
 }

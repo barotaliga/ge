@@ -58,6 +58,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   lights_.clear();
   casters_.clear();
   thing_casters_.clear();
+  held_count_ = 0;
   touches_.clear();
   strikes_.clear();
   cast_.clear();
@@ -147,7 +148,9 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   }
   effects_.touches(touches_);
   q3_strikes(*scene, strikes_);
-  return {list_.placed(), lights_, casters_, touches_, strikes_, list_.casts};
+  ThingsDrawn drawn{list_.placed(), lights_, casters_, touches_, strikes_, list_.casts};
+  drawn.held_first = held_first_, drawn.held_count = held_count_;
+  return drawn;
 }
 
 Vec3f Q3Things::gun_shift_of(const ThingsFrame& f) const {

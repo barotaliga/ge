@@ -226,7 +226,8 @@ void add_world_pipeline(gpu::Device& d, Stage& s) {
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "relight-lab.world";
   desc.layout = gr::make_pipeline_layout(
-      d, "relight-lab.world", {s.frame_layout, s.lab_layout, s.skin_layout, s.relight.layout});
+      d, "relight-lab.world",
+      {gr::frame_layout(d, gr::kFrameWalls), s.lab_layout, s.skin_layout, s.relight.layout});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_main";
   desc.vertex.bufferCount = 1;
@@ -571,6 +572,9 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
     levels[i] =
         shot.lamps * (shot.time > 0 ? relight_scene::style_level(w.styles[i], shot.time) : 1.0f);
   gr::set_relight_levels(s.relight, levels);
+  std::vector<std::array<float, 3>> sway;
+  if (shot.sway != 0) sway.assign(levels.size(), {static_cast<float>(shot.sway), 0, 0});
+  gr::set_relight_sway(s.relight, sway);
   if (shot.dome != nullptr) gr::set_relight_sky(s.relight, *shot.dome);
   stage_figures(d, s, w, field, shot, levels, v);
   if (!s.weapons.empty())
@@ -624,7 +628,7 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = s.rec.render(e, desc, "world");
     pass.SetPipeline(s.pipelines.render(s.p_world));
-    pass.SetBindGroup(0, s.frame);
+    pass.SetBindGroup(0, s.frame.walls);
     pass.SetBindGroup(1, s.lab_group);
     pass.SetBindGroup(3, s.relight.group);
     for (const Skin& skin : s.skins) {

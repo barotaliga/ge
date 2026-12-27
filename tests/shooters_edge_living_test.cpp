@@ -239,6 +239,32 @@ TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
   CHECK(named(4.0, 0) == 0);
 }
 
+// The least light a game gives its figures: one the lamps light better is left alone, one in the
+// dark takes it from all round in its colour, and a lamp is raised so far and no further.
+TEST(a_figure_keeps_the_least_light_its_game_gives_it) {
+  const ge::brush::app::BspLiving world = two_ends();
+  FiguresLiving f;
+  const auto lit = [&](double x, std::array<float, 3> least) -> const ge::relight::BodyLight& {
+    begin_living_figures(f, &world, 1);
+    const float lo[3] = {float(x) - 0.4f, 0, 1.6f}, hi[3] = {float(x) + 0.4f, 1.8f, 2.4f};
+    CHECK(living_figure(f, 7, lo, hi) == 0);
+    least_living_light(f, 7, least.data());
+    return *f.figures[0].light;
+  };
+  CHECK(&lit(1.75, {0.001f, 0.001f, 0.001f}) == &f.kept.at(7).shown);
+  const ge::relight::BodyLight& far = lit(15, {0.4f, 0.2f, 0.1f});
+  CHECK(&far == &f.kept.at(7).lifted);
+  CHECK(std::fabs(far.cube[0][0] / far.cube[0][1] - 2) < 0.05f);
+  float seen = 0;  // the mean over its sides, as bright as it was asked for
+  for (const auto& side : far.cube)
+    seen += (0.2126f * side[0] + 0.7152f * side[1] + 0.0722f * side[2]) / 6;
+  CHECK(world.relight.settings.bright == 1 && world.relight.settings.dark == 0);
+  CHECK(std::fabs(seen - (0.2126f * 0.4f + 0.7152f * 0.2f + 0.0722f * 0.1f)) < 0.01f);
+  const ge::relight::BodyLight& raised = lit(28, {500, 500, 500});
+  CHECK(raised.gain == 4 * f.kept.at(7).shown.gain);
+  CHECK(raised.cube[0][0] > f.kept.at(7).shown.cube[0][0]);
+}
+
 // What the shots leave takes the light where it is: most under the lamps, some under the one, none
 // far from both, and a face turned from every lamp less than one turned to them.
 TEST(a_point_is_lit_by_the_lamps_it_sees) {

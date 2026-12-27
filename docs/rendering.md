@@ -1737,6 +1737,7 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
 | The walls: `vs_living` and `fs_living` (the set `walls` for what stays, the plain one for brush models and painted faces), the lamps' levels, doors and lifts lit as figures | `kits/brush/app/bsp_living.hpp` |
 | The field worked out beside the load, kept in the player's cache folder under `living/` | `games/shooters_edge/client/world_living.hpp` |
 | Figures, the held weapon, the moment's lights as guests | `games/shooters_edge/client/figures_living.hpp` |
+| The same for models drawn through materials (Quake III Arena) | `games/shooters_edge/client/things_living.hpp`, `kits/brush/app/material_living.hpp` |
 
 - **Which lamps.** Quake's light entities stand at the source a player sees. Quake II's lamp panels and
   Quake III Arena's lighting materials are lamps too: faces of one texture close together make one lamp

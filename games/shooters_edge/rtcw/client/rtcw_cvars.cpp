@@ -56,6 +56,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
     hud::add_game_look(c.cvars(), "Return to Castle Wolfenstein", true);
   if (b.sbar_fill != nullptr) *b.sbar_fill = 0;  // Quake's tiles beside its status bar set aside
   add_gen3_join_cvars(c);
+  add_gen3_predict_cvars(c);
   net::add_rtcw_list_cvars(c.cvars());
   add_rtcw_hand_words(c);
   add_rtcw_hand_cvars(c.cvars(), rtcw_own_hands());

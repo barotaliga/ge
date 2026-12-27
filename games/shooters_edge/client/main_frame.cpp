@@ -402,9 +402,10 @@ FrameEnd main_frame(MainRun& r) {
     if (end.kind == FrameEnd::exit) return end;
     return kNextFrame;
   }
-  // A game started: its console let go once its recording is seen or its map is in.
-  cl::start_step(game_start, con_view, t,
-                 (attract && bench.active && demo_shown) || listen.map || game_menu.open());
+  // A game started: its console let go once its recording is seen, its map is in or a TV is joined.
+  cl::start_step(
+      game_start, con_view, t,
+      (attract && bench.active && demo_shown) || listen.map || game_menu.open() || tv_watch.on);
   mic_frame(r, t);  // the microphone, read into a server joined or the match here
   cl::local_frame(cl::local_server(), console);  // the game's own server in the window, if any
   auto joined = sn::RemoteStep::waiting;
@@ -464,6 +465,14 @@ FrameEnd main_frame(MainRun& r) {
     return exit_with(1);
   // The broadcast came in: it takes the screen from a menu the game opened at its start.
   if (!live_before && bench.active && tv_watch.on) game_menu.hide();
+  // Not begun yet: when it starts, over the game's console background (docs/tv.md). The game of
+  // our own behind it waits, neither shown nor heard.
+  if (tv_watch.on && !bench.active && !drawn_remote) {
+    r.title_frame(t, wall, {}, 0, false, true,
+                  cl::tv_waiting_line(tv_watch.live, tv_watch.client.watch, now / 1'000'000));
+    ++r.late.presented;
+    return kNextFrame;
+  }
   if (bench.active || drawn_remote) {
     // A demo, a broadcast or a joined game drawn this frame (main_watch.cpp).
     const FrameEnd end = watch_frame(r, {t, wall, shift_look, joined, drawn_remote});

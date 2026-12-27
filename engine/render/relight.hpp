@@ -24,6 +24,7 @@
 // ge:test tests/render_relight_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -125,8 +126,10 @@ struct RelightDoorLamp {
 
 struct Relight {
   RelightSettings settings;
-  wgpu::BindGroupLayout layout;  // group 3 of a world's pipeline
-  wgpu::BindGroup group;
+  // Group 3 of a world's pipeline, and of a figure's, which reads none of the walls' tiles'
+  // textures (a browser allows 16 sampled textures a stage: render/frame.hpp § What a pass reads).
+  wgpu::BindGroupLayout layout, figure_layout;
+  wgpu::BindGroup group, figure_group;
   // The atlas the pairs are drawn into.
   wgpu::Texture shade_atlas;
   wgpu::TextureView shade_view;
@@ -146,9 +149,10 @@ struct Relight {
     float c[3], r, n[3], d;  // a tile's round and its plane
   };
   std::vector<Round> rounds;
-  std::vector<Round> blocks;       // a round about every kRelightBlock tiles in order
-  std::vector<bake::Light> still;  // the field's lamps as they were built
-  std::vector<float> level;        // as last set
+  std::vector<Round> blocks;               // a round about every kRelightBlock tiles in order
+  std::vector<bake::Light> still;          // the field's lamps as they were built
+  std::vector<float> level;                // as last set
+  std::vector<std::array<float, 3>> sway;  // how far each one's flame stands off, as last set
   std::vector<relight::Glow> glows;
   std::vector<float> glow_level;
   std::optional<bake::SkyDome> sky_built, sky_sent;  // the field's sky, and as last set
@@ -190,6 +194,11 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle);
 
 // Each still lamp's level (1: as built) for this frame; fewer than there are leave the others at 1.
 void set_relight_levels(Relight& relight, std::span<const float> levels);
+// How far each still lamp's flame stands from its place this frame, m: a torch's few centimetres.
+// It moves the eye the figures' shadows are drawn from and nothing else: the light's own fall and
+// the walls' shadows stay as built, so nothing is asked again. Fewer than there are leave the
+// others still; none: every flame stands still.
+void set_relight_sway(Relight& relight, std::span<const std::array<float, 3>> off);
 // The same for each piece of what glows (relight::Field::glows): a pool of lava that flickers. Its
 // light on the room is the live bounce's, soft and a frame or two late; the face itself is the
 // game's to draw.

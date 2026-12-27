@@ -132,8 +132,9 @@ uint32_t fade_of(const MaterialDraw& d, const Pass& pass, const Material& m,
 
 // Stages one mesh that is not the map for a view: its vertices and indices into the frame's
 // own buffers, a draw a stage of its material, and the fog's pass where it lies in fog.
-void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, const PlacedMesh& mesh,
+void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, size_t which,
                 const float forward[3]) {
+  const PlacedMesh& mesh = view.meshes[which];
   const MaterialScene& scene = *d.scene;
   const SceneMaterial& sm = scene.materials[mesh.material];
   const Material& m = sm.material;
@@ -169,6 +170,8 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const bool in_fog = !view.unlit && fog_laid(scene, mesh.fog);
   StageFog fog;
   if (in_fog) fog = fog_on_frame(scene.fogs[size_t(mesh.fog)], pass.eye.at, forward, &mesh.place);
+  // Its number among the living light's figures, −1 where it keeps the light it brings.
+  const int32_t figure = which < view.figures.size() ? view.figures[which] : -1;
   StageEntity entity;
   std::copy_n(mesh.colour, 4, entity.colour);
   std::copy_n(mesh.rise, 3, entity.rise);
@@ -209,6 +212,16 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   const auto pipe = [&](const MaterialDraw::State& state) {
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
+  // A lit stage's pipeline under the living light, and the figure's number for the shader.
+  const auto live = [&](const Stage& stage, const MaterialDraw::State& state, StageRecord* record) {
+    morph.toward[3] = 0;
+    if (figure < 0 || stage.colour != ColourFrom::diffuse_light) return;
+    const auto it = d.living.pipelines.find(pass.mirrored ? flipped(state) : state);
+    if (it == d.living.pipelines.end()) return;
+    call.pipeline = it->second;
+    morph.toward[3] = float(figure + 1);
+    record->warp_from[3] = float(kUnitM);
+  };
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   const bool solid = d.over && view.surfaces && played && sm.surface >= 0;
   for (int s = 0; s < m.drawn(); ++s) {
@@ -230,6 +243,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     const int count = stage_parts(d.over, m, stage, parts, true);
     for (int p = 0; p < count; ++p) {
       call.pipeline = pipe(parts[p].state);
+      live(stage, parts[p].state, &record);
       record.over = parts[p].over;
       record.fog.flat = fade_of(d, pass, m, parts[p].state, stage_takes_fog(m, s));
       call.under = record.over >= uint32_t(OverColour::under_blend);
@@ -237,6 +251,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     }
     call.under = false;
   }
+  morph.toward[3] = 0;
   if (in_fog && m.fog_pass != FogPass::none && d.pipelines.count(fog_state(m, d.over)) != 0) {
     call.pipeline = pipe(fog_state(m, d.over));
     call.first_picture = kFogPicture;
@@ -456,7 +471,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     // The scene behind the sky holds the world's own surfaces alone.
     if (pass.frame == kSceneFrame && (item.mesh >= 0 || item.placed >= 0)) continue;
     if (item.mesh >= 0) {
-      stage_mesh(d, view, pass, view.meshes[size_t(item.mesh)], axes.forward);
+      stage_mesh(d, view, pass, size_t(item.mesh), axes.forward);
       continue;
     }
     if (pass.meshes_only) continue;
