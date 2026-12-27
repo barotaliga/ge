@@ -134,9 +134,11 @@ packets. `route <address>` runs the same refresh, then asks every forwarder it f
 and answers the lowest summed ping to the server (`engine/forward/routes.hpp`): straight, or the
 forwarders to go through, nearest first, with the chain the game's route setting takes.
 
-`masters` lists the files of that folder (docs/networking.md § Masters every program shares),
+`masters` lists those the game ships and the files of that folder (docs/networking.md § Masters every
+program shares),
 `masters add <host:port>` keeps one for the game, its servers and the hub (`--type`, `--game`,
-`--name`; `--announce` lists the servers you run there) and `masters remove <name>` takes it out.
+`--name`; `--announce` lists the servers you run there) and `masters remove <name>` takes it out,
+or switches it off when the game ships it (`masters add` with its address puts it back).
 
 The rendezvous's list is read beside them when the game lists there (`ServerQuery::listing`): the
 player's `sb_rendezvous`, or `--rendezvous=<host:port>` (`engine/net/directory.hpp`). A match it
