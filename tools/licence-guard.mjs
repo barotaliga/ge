@@ -636,6 +636,24 @@ function selftestSaid(tmp, cfg) {
   want("a correction that names neither of two entries", liftAs("both", "correct", "--source=ge", why), 2, "name the one");
   want("a correction of our own GPL-3.0 code", liftAs("both", "correct", "GPL-3.0-or-later", "--source=ge", why), 0, "corrected: read ge (GPL-3.0-or-later)");
   want("the entry not named still binds", sweepAs("both"), 0, "read ge (GPL-2.0-or-later)");
+  // An entry of the tool's first version names no session: claimed with --mine, and kept as unknown.
+  const oldEntry = { licence: "GPL-3.0-or-later", source: "ge", via: "lift read", at: "2026-12-27T13:59:00.000Z" };
+  const other = { ...oldEntry, session: "other" };
+  writeFileSync(rec, JSON.stringify({ reads: [oldEntry, other, { ...oldEntry, source: "classic" }] }));
+  want("an entry with no session, not claimed", liftAs("old", "correct", "--source=ge", why), 1, "--mine");
+  want("--mine with no reason", liftAs("old", "correct", "--source=ge", "--mine"), 2, "say why");
+  want("--mine on an original's source", liftAs("old", "correct", "--source=classic", "--mine", why), 1, "is a read");
+  want("an entry with no session, claimed", liftAs("old", "correct", "--source=ge", "--mine", why), 0, "its session unknown");
+  const kept = record();
+  if (kept.reads.length !== 2 || kept.reads.some((r) => !r.session && r.source === "ge") || kept.corrected?.length !== 1 ||
+      kept.corrected[0].session || kept.corrected[0].corrected_by !== "old" || kept.corrected[0].at !== oldEntry.at) {
+    console.error(`licence-guard selftest: a claimed entry is not kept as it was, or took another with it: ${JSON.stringify(kept)}`);
+    ok = false;
+  }
+  want("--mine on another session's entry", liftAs("old", "correct", "--source=ge", "--mine", why), 1, "not this session's own");
+  writeFileSync(rec, JSON.stringify({ reads: [{ licence: gpl2, source: "ge", via: "hook", path: "/elsewhere/ge/x.c" }] }));
+  want("--mine on what an old hook recorded", liftAs("old", "correct", "--source=ge", "--mine", why), 1, "by hook");
+  liftAs("mixed", "read", "GPL-3.0-or-later", "--source=doom3");
   want("the other read is still said", sweepAs("mixed"), 0, "read doom3 (GPL-3.0-or-later)");
   return ok;
 }

@@ -41,7 +41,10 @@
 // binds nothing. Opening or changing one of our GPL files is a read, and so is any line of an original's source.
 // `correct` turns this session's own `read --source=ge` into `seen` when it was stray lines only: the
 // entry and the reason stay in the record (`corrected`), and every check prints them. It works on
-// no other source, on no other session's entry and on nothing the hook or the sweep recorded.
+// no other source, on no other session's entry and on nothing the hook or the sweep recorded. An
+// entry the tool's first version made names no session: whoever made it adds `--mine`, and the record
+// keeps that the session was unknown and which one claimed it. Which files count as read, and the
+// owner's word on named sessions: the skill's § 0.
 //
 // plan exits 0 for direct, 3 for clean-room, 4 for ask; check exits 1 on a write outside the
 // licence read; every command exits 2 on a usage error.
@@ -166,9 +169,9 @@ function say(id, what) {
 export function inWords(word) {
   if (word.none) return "no GPL source read";
   return [word.reads?.length ? `read ${word.reads.map((r) => `${r.source} (${r.licence})`).join(", ")}` : "no GPL source read",
-    word.seen?.length ? "saw stray lines of our own GPL code (search results, test or build messages), opened none of its files" : ""].filter(Boolean).join("; ");
+    word.seen?.length ? "saw stray lines of our own GPL code (search results, test or build messages), which is not a read" : ""].filter(Boolean).join("; ");
 }
-export const correctedInWords = () => corrected().map((r) => `corrected: read ${r.source} (${r.licence}) was stray lines only: "${r.reason}"`).join("; ");
+export const correctedInWords = () => corrected().map((r) => `corrected: read ${r.source} (${r.licence}) does not count${r.session ? "" : " (its session unknown, claimed by the one that corrected it)"}: "${r.reason}"`).join("; ");
 // The code files a change writes: not prose, which carries facts in our words.
 // The build's lists (CMakeLists.txt, .cmake) only name files and implement nothing, so they pass.
 const CODE = /\.(c|h|cc|cpp|hpp|inc|inl|mjs|js|py|wgsl|sh|qc)$/;
@@ -184,7 +187,7 @@ export function mayWrite(read, fileSide) {
 }
 // A session's own word that it read this repository's own GPL code: the one kind it may correct.
 export const ownRead = (r) => r.source === "ge" && r.via === "lift read";
-export const STRAY_HINT = 'if the session that recorded ge opened and changed none of our GPL files and only saw stray lines of them (search results, test or build messages), it corrects its own entry: node tools/lift.mjs correct --source=ge --reason="<why>"';
+export const STRAY_HINT = 'if the session that recorded ge only saw stray lines of our GPL files (search results, test or build messages), or the owner has decided that the few lines it changed do not count, it corrects its own entry: node tools/lift.mjs correct --source=ge --reason="<why>"';
 // Where a session that read `sides` may write code, in words.
 export function writable(sides) {
   const to = ["GPL-2.0-or-later", "GPL-3.0-or-later"].filter((s) => mayWrite(sides, s));
@@ -237,7 +240,7 @@ function onlyOwn(cmd, id, args) {
   console.error(`lift ${cmd}: refused: only this repository's own GPL code (--source=ge) can be seen without being read; any line of ${args.source || "an original's source"} is a read; next: node tools/lift.mjs read <spdx> --source=<project>`);
   return args.source ? 1 : 2;
 }
-const NOT_STRAY = "Opening or changing one of our GPL files is a read: record that with node tools/lift.mjs read <spdx> --source=ge";
+const NOT_STRAY = "Opening or changing one of our GPL files is a read, unless the owner decided otherwise for this session by name: record that with node tools/lift.mjs read <spdx> --source=ge";
 function recordSeen(args) {
   const id = sessionId(), no = onlyOwn("seen", id, args);
   if (no) return no;
@@ -257,7 +260,13 @@ function recordCorrection(args, paths) {
     return 2;
   }
   const list = reads(), ge = list.filter((r) => r.source === "ge");
-  const mine = ge.filter((r) => ownRead(r) && r.session === id && (!paths[0] || r.licence === paths[0]));
+  const named = ge.filter((r) => ownRead(r) && (!paths[0] || r.licence === paths[0]));
+  const own = named.filter((r) => r.session === id), nobodys = named.filter((r) => !r.session);
+  const mine = own.length ? own : args.mine !== undefined ? nobodys : [];
+  if (!mine.length && nobodys.length) {
+    console.error(`lift correct: the entry of ge (${nobodys.map((r) => r.licence).join(", ")}, ${nobodys[0].at ?? "no time"}) names no session, as the tool's first version wrote it. If THIS session made it, say so; next: node tools/lift.mjs correct ${paths[0] ? `${paths[0]} ` : ""}--source=ge --mine --reason="<that the entry is yours, and why it does not count>". If it did not, leave it`);
+    return 1;
+  }
   if (!mine.length) {
     console.error("lift correct: refused: " + (ge.length
       ? `the record's ${ge.map((r) => `ge (${r.licence}, by ${r.via}, session ${r.session || "unknown"})`).join(", ")} is not this session's own \`lift.mjs read ${paths[0] ?? "<spdx>"} --source=ge\`; next: leave it, it binds this checkout; tell whoever directs the work`
@@ -265,10 +274,10 @@ function recordCorrection(args, paths) {
     return 1;
   }
   if (mine.length > 1) {
-    console.error(`lift correct: this session recorded ge under ${mine.map((r) => r.licence).join(" and ")}: name the one that was stray lines only; next: node tools/lift.mjs correct ${mine[0].licence} --source=ge --reason="<why>"`);
+    console.error(`lift correct: the record has ge under ${mine.map((r) => r.licence).join(" and ")}: name the one that was stray lines only; next: node tools/lift.mjs correct ${mine[0].licence} --source=ge --reason="<why>"`);
     return 2;
   }
-  setReads(list.filter((r) => !mine.includes(r)), [...corrected(), ...mine.map((r) => ({ ...r, reason, corrected_at: new Date().toISOString() }))]);
+  setReads(list.filter((r) => !mine.includes(r)), [...corrected(), ...mine.map((r) => ({ ...r, reason, corrected_by: id, corrected_at: new Date().toISOString() }))]);
   const left = (saidBy(id)?.reads ?? []).filter((r) => r.source !== "ge" || r.licence !== mine[0].licence);
   say(id, { ...(left.length ? { reads: left } : {}), seen: ["ge"] });
   const sides = sidesOf(reads());
