@@ -322,6 +322,72 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        .max = 2,
        .values = "0: unlit; 0..2: that many times as the classic draws them (0.6 the default)"},
       &picture.glow));
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_flashlight",
+            .flags = gc::kArchive,
+            .help = "A flashlight worn on the right of your chest, in the modern look. It lights "
+                    "what you face and throws real shadows.",
+            .min = 0,
+            .max = 2,
+            .values = "0: none (the default); 1: comes on by itself where it is dark; 2: always on",
+            .related = "r_flashlight_brightness, r_flashlight_width, r_flashlight_kelvin, "
+                       "r_flashlight_inertia, r_flashlight_movement"},
+           &picture.flashlight),
+      "0");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_flashlight_brightness",
+            .flags = gc::kArchive,
+            .help = "How bright the flashlight is.",
+            .min = 0,
+            .max = 4,
+            .values = "0: unlit; 1: the default; up to 4: that many times as bright",
+            .related = "r_flashlight"},
+           &picture.flashlight_brightness));
+  ge::classic::classic_mode(bind(
+      cv,
+      {.name = "r_flashlight_width",
+       .flags = gc::kArchive,
+       .help = "How wide the flashlight's beam is. The same light in a narrow beam is brighter and "
+               "reaches further; in a wide one it lights what is near.",
+       .min = 0.3,
+       .max = 2,
+       .values = "0.3: a narrow beam, far; 1: the default; 2: wide, near",
+       .related = "r_flashlight"},
+      &picture.flashlight_width));
+  ge::classic::classic_mode(bind(
+      cv,
+      {.name = "r_flashlight_kelvin",
+       .flags = gc::kArchive,
+       .help = "The flashlight's colour as a temperature, in kelvin: low is warm, high is cold.",
+       .min = 1500,
+       .max = 12000,
+       .values = "2700: an old bulb; 5000: the default; 6500: white; 8000: bluish",
+       .related = "r_flashlight"},
+      &picture.flashlight_kelvin));
+  ge::classic::classic_mode(bind(
+      cv,
+      {.name = "r_flashlight_inertia",
+       .flags = gc::kArchive,
+       .help = "How softly the flashlight follows when you turn: higher is smoother and further "
+               "behind.",
+       .min = 0,
+       .max = 4,
+       .values = "0: fixed to your view; 1: the default; up to 4: slow and heavy",
+       .related = "r_flashlight"},
+      &picture.flashlight_inertia));
+  ge::classic::classic_mode(bind(
+      cv,
+      {.name = "r_flashlight_movement",
+       .flags = gc::kArchive,
+       .help = "How much the flashlight sways with your steps, dips when you land and moves with "
+               "your breath.",
+       .min = 0,
+       .max = 4,
+       .values = "0: it only turns; 1: the default; up to 4: that many times as much",
+       .related = "r_flashlight"},
+      &picture.flashlight_movement));
   ge::classic::classic_mode(bind(
       cv,
       {.name = "r_fire_glow",

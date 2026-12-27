@@ -78,6 +78,7 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_sound.hpp"
 #include "shooters_edge/client/figures_living.hpp"
+#include "shooters_edge/client/flashlight.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/picture_files.hpp"
@@ -300,6 +301,9 @@ struct WorldDraw {
   std::vector<gr::XrayBody> xray_bodies;
   std::vector<effects::Light> lit;         // and with the lights the game's own things light
   std::vector<effects::Light> moment_lit;  // the moment's lights as drawn (`drawn_lights`)
+  Flashlight flashlight;
+  double lamp_kelvin = 0;                  // r_flashlight_kelvin as last met, and the colour it is
+  float lamp_colour[3] = {1, 1, 1};        // the lamp on his chest (r_flashlight)
   std::vector<gr::BeamShape> beam_shapes;  // kMaxBeamDraws, built each frame
   std::vector<gr::BeamLook> beam_looks;    // a laser's own look, beside its shape
   std::vector<gr::BeamDraw> beam_draws;
@@ -691,6 +695,12 @@ void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]);
 void gas_light_at(WorldDraw& f, const double e[3], float light[3]);
 // The same on a grain of ash, which no cloud shades.
 void ash_light_at(WorldDraw& f, const double e[3], float light[3]);
+// The moment's `lights` with the lamp on the player's chest (r_flashlight, flashlight.hpp) after
+// them while it shines, kept in `f.moment_lit`: stepped once a frame. `modern`: the look has it.
+std::span<const effects::Light> with_flashlight(WorldDraw& f, const gr::FrameView& view,
+                                                const FxFrame& fx,
+                                                std::span<const effects::Light> lights,
+                                                bool modern);
 // Hands the moment's lights to `view` for the trails and puffs already in the air, so a flash
 // brightens them while it shines (FrameView::gas). None but under the living light.
 void flashes_in_view(const WorldDraw& f, ge::render::FrameView& view);

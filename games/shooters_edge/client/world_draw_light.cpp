@@ -7,18 +7,22 @@
 // ge:summary The room's light at a point for smoke and gas; the living sky; the cloud water mirrors
 // ge:keywords light_at gas_light_at flashes_in_view as_faces_lit lit_living living_light_at
 // ge:keywords smoke-light black-smoke encode_clouds_in_water water-mirror clouds-in-water
+// ge:keywords flashlight r_flashlight with_flashlight chest-lamp light_seen
 // ge:skill render shooter
 // ge:test tests/shooters_edge_living_test.cpp
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
+#include "render/blackbody.hpp"
 #include "render/sky_lamp.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/figures_living.hpp"
+#include "shooters_edge/client/flashlight.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 
 namespace shooters_edge::client::detail::world_draw {
@@ -189,6 +193,7 @@ void flashes_in_view(const WorldDraw& f, gr::FrameView& view) {
   std::array<std::pair<double, gr::GasLight>, gr::kGasLights> best;
   int count = 0;
   for (const ge::bake::Light& g : f.models.in_living.guests.lights) {
+    if (g.kind == ge::bake::LightKind::spot) continue;  // the gas has no cones: his lamp, nowhere
     gr::GasLight l;
     double far = 0;
     for (int k = 0; k < 3; ++k) {
@@ -207,6 +212,106 @@ void flashes_in_view(const WorldDraw& f, gr::FrameView& view) {
   }
   view.gas.count = count;
   for (int i = 0; i < count; ++i) view.gas.light[i] = best[size_t(i)].second;
+}
+
+namespace {
+
+// The lamp: its light straight ahead 3 m off, in whites, a warm white's; how far it reaches, m; and
+// its cone, whole on the axis and fading all the way to its edge, so no rim shows on a wall.
+constexpr double kLampWhites = 3.6, kLampReachM = 24;
+constexpr double kLampEdgeDeg = 38;
+// r_flashlight_width, 1 as told above: its edge as many times as far out, up to this; what is
+// gathered into a narrower beam makes it brighter (to this power) and reach further (to that one).
+constexpr double kMostEdgeDeg = 78, kGathered = 1.5, kFurther = 0.75;
+// The share of a lamp's tint that is seen: the eye takes the rest for white, as in a room lit by
+// it.
+constexpr double kEyeLeaves = 0.65;
+constexpr double kLuma[3] = {0.2126, 0.7152, 0.0722};
+// He is seen from outside when the eye drawn is this far from his own: the lamp is on him then.
+constexpr double kOutsideM = 0.9;
+// The eye over an entity's origin, map units, where only the entity is known.
+constexpr double kEyeUnits = 22;
+constexpr double kLookM = 30, kShortM = 0.4;  // how far ahead the dark is looked for; off the wall
+constexpr double kWallsColour = 0.12;         // the share of its light an ordinary wall shows
+
+void to_units(const double e[3], double m[3]) {
+  m[0] = e[0] / ge::brush::kUnitM;
+  m[1] = e[2] / ge::brush::kUnitM;
+  m[2] = e[1] / ge::brush::kUnitM;
+}
+
+// How bright the map looks from `eye` toward `way`, in whites.
+double light_seen(WorldDraw& f, const double eye[3], const double way[3]) {
+  if (lit_living(f)) return living_seen(*f.bsp.living, eye, way, kLookM);
+  double from[3], to[3], met[3];
+  for (int k = 0; k < 3; ++k) met[k] = eye[k] + kLookM * way[k];
+  to_units(eye, from);
+  to_units(met, to);
+  const double open =
+      std::max(kLookM * ge::brush::clear_share(f.scene.map, from, to) - kShortM, 0.0);
+  for (int k = 0; k < 3; ++k) met[k] = eye[k] + open * way[k];
+  const gr::BlastLight l = light_at(f, met);
+  const double lit = std::max({double{l.lit[0]}, double{l.lit[1]}, double{l.lit[2]}});
+  return kWallsColour * std::max(lit, f.open_sky * double{l.sky});
+}
+
+}  // namespace
+
+std::span<const effects::Light> with_flashlight(WorldDraw& f, const gr::FrameView& view,
+                                                const FxFrame& fx,
+                                                std::span<const effects::Light> lights,
+                                                bool modern) {
+  const FlashlightSet set{f.picture->flashlight, f.picture->flashlight_inertia,
+                          f.picture->flashlight_movement};
+  FlashlightIn in;
+  in.heading = view.heading;
+  in.pitch = view.pitch;
+  in.t = view.time_s;
+  in.worn =
+      modern && f.has_map && !f.from_above && !f.own_sky && fx.own_entity != 0 && !fx.own_dead;
+  std::copy_n(view.eye, 3, in.eye);
+  if (in.worn && fx.has_own) {
+    const double own[3] = {double{fx.own.origin.x} * ge::brush::kUnitM,
+                           (double{fx.own.origin.z} + kEyeUnits) * ge::brush::kUnitM,
+                           double{fx.own.origin.y} * ge::brush::kUnitM};
+    const double off = std::hypot(own[0] - in.eye[0], own[1] - in.eye[1], own[2] - in.eye[2]);
+    if (off > kOutsideM) std::copy_n(own, 3, in.eye);
+  }
+  if (flashlight_asks(f.flashlight, set, in)) {
+    double way[3];
+    flashlight_look(f.flashlight, in, way);
+    const double shows = light_seen(f, in.eye, way);
+    flashlight_dark(f.flashlight, shows, in.t);
+  }
+  const FlashlightBeam beam = step_flashlight(f.flashlight, set, in);
+  if (beam.level * f.picture->flashlight_brightness <= 0) return lights;
+  effects::Light lamp;
+  std::copy_n(beam.pos, 3, lamp.pos);
+  std::copy_n(beam.dir, 3, lamp.dir);
+  const double width = std::max(f.picture->flashlight_width, 0.1);
+  if (f.lamp_kelvin != f.picture->flashlight_kelvin) {
+    f.lamp_kelvin = f.picture->flashlight_kelvin;
+    const auto lamp_white = gr::blackbody(f.lamp_kelvin);
+    double luma = 0;
+    for (int k = 0; k < 3; ++k) {
+      f.lamp_colour[k] =
+          static_cast<float>(std::pow(std::max(double{lamp_white.rgb[k]}, 0.0), kEyeLeaves));
+      luma += kLuma[k] * double{f.lamp_colour[k]};
+    }
+    for (float& c : f.lamp_colour) c = static_cast<float>(double{c} / luma);
+  }
+  std::copy_n(f.lamp_colour, 3, lamp.colour);
+  lamp.radius = kLampReachM / std::pow(width, kFurther);
+  lamp.boost =
+      kLampWhites / std::pow(width, kGathered) * f.picture->flashlight_brightness * beam.level;
+  lamp.aimed = lamp.casts = true;
+  lamp.cone_cos[0] = 1;
+  lamp.cone_cos[1] =
+      std::cos(std::min(kLampEdgeDeg * width, kMostEdgeDeg) * std::numbers::pi / 180);
+  lamp.entity = fx.own_entity;  // his own body stands behind it
+  if (lights.data() != f.moment_lit.data()) f.moment_lit.assign(lights.begin(), lights.end());
+  f.moment_lit.push_back(lamp);
+  return f.moment_lit;
 }
 
 }  // namespace shooters_edge::client::detail::world_draw
