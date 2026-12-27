@@ -66,6 +66,11 @@ TEST(join_and_spectate_links_start_the_window) {
             out, root) == 0);
   const std::string spec = command_of(out);
   CHECK_MSG(has(spec, "+set spectator 1 +connect arena.example.org"), spec);
+  // The game a hub's link names is no part of the address, whichever way the window opens it.
+  CHECK(run({"link", "open", "shooters_edge://join/10.0.0.5:27500?game=qw", "--dry-run", "--json"},
+            out, root) == 0);
+  CHECK_MSG(has(command_of(out), "+connect 10.0.0.5:27500"), out);
+  CHECK_MSG(!has(command_of(out), "27500?"), out);
   ge::test::clear_dir(root);
 }
 
