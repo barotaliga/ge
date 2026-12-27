@@ -22,7 +22,7 @@
 // ge:summary Return to Castle Wolfenstein's menu look: the engine's pages in the packs' pictures
 // ge:keywords rtcw menu own-look rtcw_look rtcw_look_page root strip window rows main-menu
 // ge:keywords rtcw_look_servers server-browser ingame-menu blackgrad gold-line flame-logo
-// ge:keywords fontimage pointer
+// ge:keywords fontimage pointer enhanced-letters load_enhanced
 // ge:skill ui gen3
 // ge:test tests/rtcw_look_test.cpp
 #pragma once
@@ -49,8 +49,10 @@ struct RtcwLookArt {
   ClassicArt lists;                    // the list pages' letters (servers, recordings, games)
 };
 
-// The look read through `find`: null when the packs' menu letters are missing.
-std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find);
+// The look read through `find`, with the enhanced copies `upgrade` has in its pictures' place: null
+// when the packs' menu letters are missing.
+std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find,
+                                                  const PictureUpgrade& upgrade = {});
 
 // A page laid out: what is drawn in order, and each item's box on the field (empty: not shown).
 struct RtcwLookPage {
