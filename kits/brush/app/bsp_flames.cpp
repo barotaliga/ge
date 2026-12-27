@@ -166,6 +166,48 @@ double fire_flicker(const PointLight& l, double t_s, const FireLook& look) {
   return kFireFlickerMean * render::flame_puff_level(fire_flame(l, look, base, 0), t_s);
 }
 
+void fire_sway(const PointLight& l, double t_s, const FireLook& look, float out[3]) {
+  out[0] = out[1] = out[2] = 0;
+  if (l.fire == Fire::none) return;
+  constexpr double kTurn = 6.283185307179586;
+  // Two swings an axis, turns a second, none a multiple of another: it never seems to repeat.
+  constexpr double kSlow[3] = {0.71, 0.93, 0.59}, kQuick[3] = {1.87, 2.41, 2.13};
+  const double t = t_s * std::max(look.pace, 0.0) * kTurn;
+  const double wide = kFireSway * fire_height(l, look.bonfires) * kUnitM;
+  for (uint32_t k = 0; k < 3; ++k) {
+    const double swing = 0.65 * std::sin(kSlow[k] * t + phase(l.seed, 4 + k)) +
+                         0.35 * std::sin(kQuick[k] * t + phase(l.seed, 7 + k));
+    out[k] = static_cast<float>(swing * wide * (k == 1 ? 0.5 : 1.0));
+  }
+}
+
+std::vector<int32_t> lamp_fires(std::span<const bake::Light> lamps,
+                                std::span<const PointLight> lights) {
+  std::vector<int32_t> out(lamps.size(), -1);
+  for (size_t i = 0; i < lamps.size(); ++i) {
+    const bake::Light& lamp = lamps[i];
+    if (lamp.kind == bake::LightKind::sun) continue;
+    double best = kFireLampM * kFireLampM;
+    for (size_t j = 0; j < lights.size(); ++j) {
+      const PointLight& l = lights[j];
+      if (l.fire == Fire::none) continue;
+      double gas[3];
+      base_of(l, gas);
+      gas[1] += 0.35 * fire_height(l) * kUnitM;
+      double at_light = 0, at_gas = 0;
+      for (int k = 0; k < 3; ++k) {
+        at_light += (lamp.pos[k] - l.pos[k]) * (lamp.pos[k] - l.pos[k]);
+        at_gas += (lamp.pos[k] - gas[k]) * (lamp.pos[k] - gas[k]);
+      }
+      const double off = std::min(at_light, at_gas);
+      if (off >= best) continue;
+      best = off;
+      out[i] = static_cast<int32_t>(j);
+    }
+  }
+  return out;
+}
+
 void bsp_fires(const Scene& scene, double t_s, double brightness, std::vector<render::Flame>& out,
                const FireLook& look) {
   out.clear();

@@ -67,31 +67,6 @@ cl::Playing playing_now(const MainRun& r) {
   return p;
 }
 
-// The friend's game: joined at once in the game it is of, else after that game is opened.
-void go_join(MainRun& r) {
-  std::optional<cl::GameJoin>& to = r.early.discord_join;
-  if (!to) return;
-  ge::console::Console& con = r.early.console;
-  if (r.menu_host.game_open && r.args.profile == to->game) {
-    con.execute("connect " + ge::net::to_string(to->server));
-    to.reset();
-  } else if (r.early.discord_opening) {
-    // Asked for already: still being copied in or opened, or refused (said where it was).
-    if (r.folder_ask.empty() && !r.copy_in.running()) to.reset();
-  } else if (const std::string dir = r.base.dir(to->game); dir.empty()) {
-    const ge::classic::content::Profile* game = ge::classic::content::find_profile(to->game);
-    con.print("Your friend plays " + std::string(game != nullptr ? game->what : "another game") +
-              ", which is not added here. Add it in SELECT GAME, then join them again.");
-    to.reset();
-  } else if (r.folder_ask.empty() && !r.copy_in.running()) {
-    r.folder_ask = dir;
-    r.pack_ask.clear();
-    r.early.discord_opening = true;
-    return;
-  }
-  if (!to) r.early.discord_opening = false;
-}
-
 }  // namespace
 
 void wire_discord(MainEarly& early) { early.discord.add_settings(early.console); }
@@ -106,11 +81,9 @@ void discord_frame(MainRun& r, int64_t now_us) {
                             .count());
   cl::DiscordPresence::Told told = discord.frame(now_us);
   for (const std::string& line : told.said) r.early.console.print(line);
-  if (told.join) {
-    r.early.discord_join = std::move(told.join);
-    r.early.discord_opening = false;
-  }
-  go_join(r);
+  // A friend's game: joined at once in the game it is of, else after that game is opened.
+  if (told.join)
+    join_in_game(r, told.join->game, "connect " + ge::net::to_string(told.join->server));
 }
 
 }  // namespace shooters_edge::client::detail::main_window

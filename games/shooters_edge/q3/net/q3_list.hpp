@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "net/server_list.hpp"
+#include "shooters_edge/net/server_asks.hpp"
 
 namespace shooters_edge::net {
 
@@ -20,5 +21,9 @@ inline constexpr uint16_t kQ3LanFirstPort = 27960, kQ3LanLastPort = 27963;
 // The asks and their readers, with our servers' id at the engine's masters and the game's at the
 // rendezvous.
 ge::net::ServerQuery q3_query();
+
+// Whether an answer is a Quake III Arena server's, by the protocol it names (the retail game's 43
+// to 48, 66 to 68 and the 71 of later programs): other games of its generation answer in its form.
+Plays q3_plays(const ge::net::ServerInfo& info);
 
 }  // namespace shooters_edge::net
