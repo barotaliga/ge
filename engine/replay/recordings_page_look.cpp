@@ -90,9 +90,9 @@ void columns_panel(RecordingsPage& page, ui::PagePen& pen, const Rect& box,
   std::vector<PageRow> rows;
   rows.reserve(all.size());
   for (const RecordingsPage::ColumnRow& c : all)
-    rows.push_back({.cells = {head_of(c.column), !c.shown    ? "HIDDEN"
-                                                 : c.no_room ? "NO ROOM"
-                                                             : ""},
+    rows.push_back({.cells = {pen.told(head_of(c.column)), !c.shown    ? "HIDDEN"
+                                                           : c.no_room ? "NO ROOM"
+                                                                       : ""},
                     .faded = !c.shown});
   boxes.rows = pen.table({box.x, box.y + 1.2f * line, box.w, box.h - 1.2f * line},
                          {{.id = "head", .head = "", .rests = true}, {.id = "is", .head = ""}},
