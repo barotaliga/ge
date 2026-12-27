@@ -60,6 +60,9 @@ struct Learnt {
   std::array<double, 3> sky{};
 };
 
+// Lamp `i` as it was learnt, put on `l`; one past the learnt ones is let be.
+void learnt_lamp(const Learnt& learnt, size_t i, bake::Light& l);
+
 // Moves the colours of `at` to those that come nearest `want` over all tiles, no light below zero;
 // an error counts for more in the dark, as the eye weighs it, but not so much that no lamp dares to
 // shine. `hold`: how hard a lamp keeps to `from`, 0..1: what one that few tiles see, or that always

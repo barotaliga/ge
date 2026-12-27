@@ -74,6 +74,7 @@ class RecordingLibrary {
   void set_extensions(std::vector<std::string> extensions);  // as vfs::named_as takes them
   void set_reader(RecordingReader reader, std::string version);
   void set_plain_name(PlainName plain);
+  PlainName plain_name() const;  // as last set; none: names are plain as they are
   // The index is `folder`/`game`.recordings; the folder is made when missing. "": none is kept.
   void set_index(const std::filesystem::path& folder, const std::string& game);
   // Files read at once. A reader may unpack a whole match, so not one for every core.

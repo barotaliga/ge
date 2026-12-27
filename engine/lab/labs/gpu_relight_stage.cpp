@@ -337,7 +337,7 @@ void prepare_pools(gpu::Device& d, Stage& s, const World& w, const Shot& shot,
     if (!drawn) continue;
     std::vector<float> light;
     const double t0 = now_ms();
-    relight::light_pool(p.light, levels, shot.guests, w.scene, &s.tree, light);
+    relight::light_pool(p.light, levels, shot.guests, w.scene, &s.tree, light, shot.dome);
     p.ms_light = now_ms() - t0;
     if (!shot.pool_living) {
       // What a game without the grid has to give: the pool's mean, grey.

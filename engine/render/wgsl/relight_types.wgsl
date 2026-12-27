@@ -25,7 +25,7 @@ struct RelightLamp {
   cone0: f32,
   cone1: f32,
   // What moves before it, 0 nothing. The figures: the first of `shades`, its square of ways + 1 << 8.
-  // The doors: the first of `near` << 16, how many << 26.
+  // The doors: where its square of ways begins, in 512 words past the first << 16 (relight_door_ways.hpp).
   shades: u32,
 }
 
@@ -63,9 +63,10 @@ struct RelightBody {
 struct RelightInfo {
   counts: vec4u,   // tiles, nodes, the tiles' first word in the book, the guest
                    // pages' first in the live buffer
-  rows: vec4u,     // x, y spare, 1 when the bounce is live, 1 when a tile has guests
+  rows: vec4u,     // x 1 when the tiles send past their gain (relight/field.hpp's sent_held), y spare, 1 when the bounce is live, 1 when a tile has guests
   info: vec4u,     // x the nodes' first word in the live buffer, y jobs, z lamps, w the first
-                   // figures' ways in the live buffer (relight_ways.hpp)
+                   // figures' ways in the live buffer (relight_ways.hpp), the
+                   // doors' behind them
   sizes_a: vec4f,  // one over the pages' atlas (w, h), one over the rest's
   sizes_b: vec4f,  // x one over the guest pages' width, y the shade atlas's side, zw one over it
   sizes_c: vec4f,  // x the guest atlas's width over its height, y the lattice's spacing (m), z `bright`,
@@ -73,6 +74,5 @@ struct RelightInfo {
   guests: array<RelightLamp, 16>,
   shades: array<RelightShade, 64>,
   bodies: array<RelightBody, 64>,
-  doors: array<array<vec4f, 2>, 64>,  // a box that lets no light by: its low and high corner, m
-  near: array<vec4u, 64>,  // the doors in a lamp's reach, a lamp's side by side, a byte each
+  doors: array<array<vec4f, 2>, 255>,  // a box that lets no light by: its low and high corner, m
 }

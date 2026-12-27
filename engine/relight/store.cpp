@@ -170,7 +170,16 @@ bool holds(const Field& f, const bake::Scene& scene) {
       if (t.lamps[k] >= scene.lights.size()) return false;
   }
   for (const Link& l : f.links)
-    if (l.tile >= f.senders()) return false;
+    if (l.tile >= f.senders() + f.through.size()) return false;
+  const auto opens = [&](uint32_t gate) {
+    for (const uint32_t d : {gate & 0xffffu, gate >> 16})
+      if (d != kNoDoor && d >= f.doors.size()) return false;
+    return true;
+  };
+  for (const Through& t : f.through)
+    if (!within(t.tile, f.senders()) || !opens(t.gate)) return false;
+  for (const DoorLamp& d : f.door_lamps)
+    if (d.tile >= tiles || d.lamp >= scene.lights.size() || !opens(d.gate)) return false;
   for (const Glow& g : f.glows)
     if (g.material >= scene.materials.size()) return false;
   return true;
@@ -233,6 +242,10 @@ std::vector<uint8_t> write_field(const Field& field) {
   o.list(field.glows);
   o.one<uint8_t>(field.dome ? 1 : 0);
   if (field.dome) o.one(*field.dome);
+  o.list(field.doors);
+  o.list(field.through);
+  o.list(field.door_lamps);
+  o.one<uint8_t>(field.sent_held ? 1 : 0);
   o.list(field.fixtures);
   o.one<uint64_t>(field.learnt.lamps.size());
   for (const LearntLamp& l : field.learnt.lamps) {
@@ -315,6 +328,12 @@ bool read_field(std::span<const uint8_t> bytes, const bake::Scene& scene, Field&
     in.one(f);
     x = f;
   };
+  in.list(field.doors);
+  in.list(field.through);
+  in.list(field.door_lamps);
+  uint8_t held = 0;
+  in.one(held);
+  field.sent_held = held != 0;
   in.list(field.fixtures);
   field.learnt.lamps.resize(in.count(20));
   for (LearntLamp& l : field.learnt.lamps) {

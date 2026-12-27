@@ -34,6 +34,7 @@
 #include "relight/body.hpp"
 #include "relight/field.hpp"
 #include "render/frame.hpp"
+#include "render/relight_door_ways.hpp"
 #include "render/relight_holds.hpp"
 #include "render/trace.hpp"
 
@@ -45,7 +46,6 @@ inline constexpr uint32_t kRelightGuests =
 inline constexpr uint32_t kRelightBlock = 32;        // tiles a guest is asked about at once
 inline constexpr uint32_t kRelightPairs = 64;        // figure-and-lamp pairs a frame
 inline constexpr uint32_t kRelightBodies = 64;       // figures lit a frame
-inline constexpr uint32_t kRelightDoors = 64;        // doors that stop light, a frame
 inline constexpr uint32_t kRelightShadeSide = 2048;  // the shade atlas, texels a side
 inline constexpr uint32_t kRelightShadeTile = 256;   // a pair's tile
 
@@ -71,7 +71,8 @@ struct RelightFigure {
 
 // What moves and lets no light by, and is no figure: a door, a lift, a train, the box it fills this
 // frame, m. The field is built without them, so a closed door stops its lamps' light here, at the
-// pixel; the light that goes round by the walls passes it still.
+// pixel; what goes round by the walls through a doorway the scene names (bake::Scene::doors) stops
+// as far as these fill it, so hand over every door there is, in sight or not.
 struct RelightDoor {
   float low[3] = {0, 0, 0}, high[3] = {0, 0, 0};
 };
@@ -114,6 +115,11 @@ struct RelightView {
   float gone[4] = {0, 0, 0, 0};
 };
 
+// A lamp whose light somewhere comes by a doorway: into Relight::still, and its gate.
+struct RelightDoorLamp {
+  uint32_t lamp = 0, gate = relight::kNoGate;
+};
+
 struct Relight {
   RelightSettings settings;
   wgpu::BindGroupLayout layout;  // group 3 of a world's pipeline
@@ -123,14 +129,16 @@ struct Relight {
   wgpu::TextureView shade_view;
   std::vector<RelightPair> pairs;     // this frame's
   std::vector<uint32_t> staged_ways;  // where they stand from each lamp (render/relight_ways.hpp)
+  RelightDoorWays door_ways;          // and the doors before each (render/relight_door_ways.hpp)
+  std::vector<const bake::Light*> door_asks;
   RelightStats stats;
 
   // Its own.
-  wgpu::Buffer info, book, lamps, live, jobs, grounds, sheets, means, changes, links, sent;
+  wgpu::Buffer info, book, lamps, live, jobs, grounds, sheets, means, changes, links, sent, gates;
   wgpu::Texture pages, rest, lean, guest_pages;
   wgpu::BindGroupLayout guests_layout, bounce_layout;
   wgpu::BindGroup guests_group, bounce_group;
-  uint32_t p_guests = 0, p_send = 0, p_gather = 0;
+  uint32_t p_guests = 0, p_send = 0, p_gather = 0, p_through = 0, p_door_lamps = 0;
   struct Round {
     float c[3], r, n[3], d;  // a tile's round and its plane
   };
@@ -141,9 +149,13 @@ struct Relight {
   std::vector<relight::Glow> glows;
   std::vector<float> glow_level;
   std::optional<bake::SkyDome> sky_built, sky_sent;  // the field's sky, and as last set
-  std::vector<RelightGuest> guest;                   // kRelightGuests of them
-  std::vector<RelightView> views;                    // by page
-  std::vector<uint32_t> view_of;                     // a tile's page, ~0 for none
+  std::vector<bake::DoorBox> doorways;               // the field's (render/relight_doors.hpp)
+  std::vector<float> door_open;                      // how far each stands open, 0..1
+  std::vector<RelightDoorLamp> door_lamps;
+  uint32_t through = 0, door_tiles = 0;  // stand-ins seen through a doorway, tiles lit by one
+  std::vector<RelightGuest> guest;       // kRelightGuests of them
+  std::vector<RelightView> views;        // by page
+  std::vector<uint32_t> view_of;         // a tile's page, ~0 for none
   std::vector<uint32_t> free_views, held_views;
   std::vector<uint32_t> staged_jobs;
   std::vector<uint8_t> staged_info, staged_lamps;

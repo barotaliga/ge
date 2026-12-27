@@ -6,7 +6,8 @@
 // out and the pool under it does the same, while one round the corner never lights it.
 //
 // The rest is the room, as on a wall: what the walls and the open sky send down on the pool. It
-// sinks and flickers with the lamps seen from the point, which are most of what lights those walls.
+// sinks and flickers with the lamps seen from the point, which are most of what lights those walls,
+// and follows the sky as the hour and its clouds change it, piece by piece (bake/dome.hpp).
 //
 // A point in rock (a pool's box takes in the bank round it) shows what the nearest open one does,
 // so the bilinear read at the edge never darkens.
@@ -15,7 +16,7 @@
 //
 // ge:summary The living light on a pool: a grid over a liquid that names the lamps each spot sees
 // ge:keywords relight pool-light build_pool light_pool liquid water slime lava surface-light
-// ge:keywords room-light lamp-visibility flash guest grid
+// ge:keywords room-light lamp-visibility flash guest grid sky-dome hour
 // ge:skill render water
 // ge:test tests/relight_pool_test.cpp
 #pragma once
@@ -65,7 +66,12 @@ struct PoolLight {
   double box[4] = {0, 0, 0, 0};  // m: the first point lies on its corner, the last on the opposite
   double level = 0;
   int nx = 0, nz = 0;
-  std::vector<PoolPoint> points;             // x fastest
+  std::vector<PoolPoint> points;  // x fastest
+  // The sky the field was built under, and what each point gets of a unit of each piece's colour,
+  // straight and off the walls that see it; no dome: `sky` is empty.
+  bake::SkyDome dome;
+  using Pieces = std::array<std::array<float, 3>, bake::kDomePieces>;
+  std::vector<Pieces> sky;                   // one a point
   std::vector<std::array<float, 3>> colour;  // each lamp's of the field, at its own level
   bool empty() const { return points.empty(); }
 };
@@ -77,9 +83,10 @@ PoolLight build_pool(const Field& field, const bake::Scene& scene, const bake::B
 
 // The irradiance on each of the pool's points now, 3 a point, the lamps at their `levels` (empty:
 // all 1). `guests` are lamps that move or last a moment (a rocket, a blast), each asked for by a
-// ray from every other point; `tree` may be null when there are none.
+// ray from every other point; `tree` may be null when there are none. `sky`: the sky as it is drawn
+// now, in place of the one the field was built under (null: that one).
 void light_pool(const PoolLight& pool, std::span<const float> levels,
                 std::span<const bake::Light> guests, const bake::Scene& scene,
-                const bake::Bvh* tree, std::vector<float>& out);
+                const bake::Bvh* tree, std::vector<float>& out, const bake::SkyDome* sky = nullptr);
 
 }  // namespace ge::relight

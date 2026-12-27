@@ -414,6 +414,10 @@ void RecordingLibrary::set_plain_name(PlainName plain) {
     works_->forget_words = true;
   });
 }
+PlainName RecordingLibrary::plain_name() const {
+  const std::lock_guard lock(works_->asked_m);
+  return works_->given.plain;
+}
 void RecordingLibrary::set_index(const std::filesystem::path& folder, const std::string& game) {
   works_->ask(
       [&] { works_->given.index = folder.empty() ? fs::path() : folder / (game + ".recordings"); });

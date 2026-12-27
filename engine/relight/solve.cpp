@@ -17,6 +17,7 @@
 #include "core/parallel.hpp"
 #include "relight/bend.hpp"
 #include "relight/crew.hpp"
+#include "relight/doors.hpp"
 #include "relight/field.hpp"
 #include "relight/fixture.hpp"
 #include "relight/lattice.hpp"
@@ -112,7 +113,6 @@ struct Solver {
   std::vector<float> open_sky;                  // the share of each corner's view that is sky
   std::vector<float> sky_lit;                   // the light straight from a sky with a dome there
   std::vector<LearnTile>* lessons = nullptr;    // learning: every lamp each tile sees
-  bool round_whole = false;                     // the bounce is past the gain already
   bool learnt = false;                          // the lamps' colours came out of the lightmap
   size_t workers = 0;
   bool stopped() const { return told(spec.stop); }
@@ -432,7 +432,16 @@ struct Solver {
     }
   }
 
+  // The doors the first `t` of a ray crosses.
+  uint32_t gate_to(const bake::Ray& r, float t) const {
+    if (field.doors.empty()) return kNoGate;
+    float end[3];
+    for (int k = 0; k < 3; k++) end[k] = r.o[k] + r.d[k] * t;
+    return gate_between(field.doors, r.o, end);
+  }
+
   void gather() {
+    field.doors = scene.doors;
     const auto dirs = hemisphere(std::max(spec.gather, 8));
     std::vector<std::vector<Found>> links(field.nodes.size());
     std::vector<std::vector<Glint>> glints(field.nodes.size());
@@ -446,12 +455,14 @@ struct Solver {
       for (const uint32_t n : t.node) sheet_of[n] = t.sheet;
     crew(field.nodes.size(), workers, spec.stop, [&](size_t from, size_t to) {
       std::vector<SeenTile> hits;
+      std::vector<std::array<uint32_t, 3>> barred;  // the sky through a door: link, gate, rays
       for (size_t i = from; i < to && !stopped(); i++) {
         const Node& node = field.nodes[i];
         const Sheet& sh = field.sheets[sheet_of[i]];
         hits.clear();
         int good = 0, open = 0;
         std::array<int, bake::kDomePieces> sky{};  // its rays that met each piece
+        barred.clear();
         double light[3] = {0, 0, 0}, way[3] = {0, 0, 0};
         auto world = [&](uint32_t d, float out[3]) {
           for (int k = 0; k < 3; k++)
@@ -476,7 +487,17 @@ struct Solver {
             good++;
             open++;
             glow(scene.sky_toward(r.d), r.d);
-            if (scene.dome) sky[static_cast<size_t>(bake::dome_piece(r.d))]++;
+            const auto piece = scene.dome ? static_cast<uint32_t>(bake::dome_piece(r.d)) : 0;
+            const uint32_t gate = gate_to(r, h.hit() ? h.t : 1e4f);
+            if (gate == kNoGate) {
+              if (scene.dome) sky[piece]++;
+              continue;
+            }
+            const uint32_t link = scene.dome ? kSkyLink + piece : kEvenSky;
+            auto b = std::find_if(barred.begin(), barred.end(),
+                                  [&](const auto& x) { return x[0] == link && x[1] == gate; });
+            if (b == barred.end()) b = barred.insert(b, {link, gate, 0});
+            (*b)[2]++;
             continue;
           }
           good++;
@@ -484,14 +505,16 @@ struct Solver {
           double p[3], at[2];
           for (int k = 0; k < 3; k++) p[k] = r.o[k] + r.d[k] * h.t;
           const float* e = scene.materials[made].emit;
+          const uint32_t gate = gate_to(r, h.t);
           if (std::max({e[0], e[1], e[2]}) > 0) {
             glow(e, r.d);
             std::array<int, 4> piece = {static_cast<int>(made), 0, 0, 0};
             for (size_t k = 0; k < 3; k++)
               piece[k + 1] = static_cast<int>(std::floor((p[k] + kGlowCut) / kGlowPiece));
-            auto g = std::find_if(glints[i].begin(), glints[i].end(),
-                                  [&](const Glint& x) { return x.piece == piece; });
-            if (g == glints[i].end()) g = glints[i].insert(g, {piece, 0, {}, {}});
+            auto g = std::find_if(glints[i].begin(), glints[i].end(), [&](const Glint& x) {
+              return x.piece == piece && x.gate == gate;
+            });
+            if (g == glints[i].end()) g = glints[i].insert(g, {piece, 0, {}, {}, gate});
             g->rays++;
             for (size_t k = 0; k < 3; k++) {
               g->way[k] += r.d[k];
@@ -501,7 +524,7 @@ struct Solver {
           const uint32_t s = field.tri_sheet[h.tri];
           if (s == kNone) continue;
           const uint32_t t = tile_under(field, s, p, at);
-          if (t != kNone) hits.push_back({t, d});
+          if (t != kNone) hits.push_back({t, d, gate});
         }
         // A corner inside a wall, or all but: its neighbour's light is truer than what it glimpsed.
         blind[i] = good * 16 < static_cast<int>(dirs.size()) ? 1 : 0;
@@ -519,11 +542,18 @@ struct Solver {
                                static_cast<float>(sky[p]) / static_cast<float>(good)},
                               {0, 0, 0}});
         }
+        for (const auto& [link, gate, seen] : barred) {
+          const float part = static_cast<float>(seen) / static_cast<float>(good);
+          if (scene.dome)
+            sky_lit[i] += static_cast<float>(lum(scene.dome->light[link - kSkyLink])) * part;
+          links[i].push_back({{link, part}, {0, 0, 0}, gate});
+        }
         for (const Glint& g : glints[i]) {  // its number comes once every corner has looked
           const auto n = static_cast<double>(g.rays);
           links[i].push_back({{kNone, static_cast<float>(n / good)},
                               {static_cast<float>(g.way[0] / n), static_cast<float>(g.way[1] / n),
-                               static_cast<float>(g.way[2] / n)}});
+                               static_cast<float>(g.way[2] / n)},
+                              g.gate});
         }
       }
       rays += (to - from) * dirs.size();
@@ -531,22 +561,9 @@ struct Solver {
     if (stopped()) return;
     name_glows(scene, glints, links, field);
     field.dome = scene.dome;
-    const auto first_sky = static_cast<uint32_t>(field.tiles.size() + field.glows.size());
     borrow(blind, links);
-    size_t total = 0;
-    for (const auto& l : links) total += l.size();
-    field.links.reserve(total);
-    ways.reserve(total);
-    for (size_t i = 0; i < links.size(); i++) {
-      field.nodes[i].first = static_cast<uint32_t>(field.links.size());
-      field.nodes[i].count = static_cast<uint32_t>(links[i].size());
-      for (const Found& f : links[i]) {
-        field.links.push_back(f.link);
-        uint32_t& to = field.links.back().tile;
-        if (to >= kSkyLink) to = first_sky + (to - kSkyLink);
-        ways.push_back(f.way);
-      }
-    }
+    lay_links(links, field, ways);
+    find_door_lamps(scene, workers, field);
   }
 
   // Each blind corner takes what one that sees does, the nearest along its sheet, tile by tile.
@@ -594,7 +611,7 @@ struct Solver {
 
   void bounce(const std::vector<std::array<float, 3>>& lamps) {
     // What glows and the sky send nothing here: `still` has their light.
-    std::vector<std::array<float, 3>> sent(field.senders(), {0, 0, 0});
+    std::vector<std::array<float, 3>> sent(field.senders() + field.through.size(), {0, 0, 0});
     lean.assign(field.nodes.size(), {0, 0, 0});
     for (size_t i = 0; i < field.nodes.size(); i++)
       for (size_t k = 0; k < 3; k++) field.nodes[i].light[k] = 0;
@@ -609,6 +626,9 @@ struct Solver {
           }
         }
       });
+      for (size_t d = 0; d < field.through.size(); d++)
+        if (field.through[d].tile < field.tiles.size())
+          sent[field.senders() + d] = sent[field.through[d].tile];
       core::parallel_bands(field.nodes.size(), workers, [&](size_t from, size_t to) {
         for (size_t i = from; i < to; i++) {
           Node& n = field.nodes[i];
@@ -632,6 +652,7 @@ struct Solver {
         }
       });
     }
+    light_through(scene, sent, field);
   }
 
   // The bounce again from the lamps' light as the gain leaves it. What reaches a corner by the
@@ -644,7 +665,7 @@ struct Solver {
       for (float& c : lamps[t]) c *= g;
     }
     bounce(lamps);
-    round_whole = true;
+    field.sent_held = true;
     return lamps;
   }
 
@@ -783,7 +804,7 @@ struct Solver {
               if (!left.empty()) extra += left[tile.node[n]][c] * b[n];
             }
             field.rest[(t * kRestAll + k) * 3 + c] =
-                (e * (round_whole ? 1.0f : gk) + extra) * crevice + w.crowd[k * 3 + c] * gk;
+                (e * (field.sent_held ? 1.0f : gk) + extra) * crevice + w.crowd[k * 3 + c] * gk;
           }
         }
       }
@@ -791,37 +812,13 @@ struct Solver {
   }
 };
 
-}  // namespace
-
-double lamp_fall(const bake::Light& light, double dist) {
-  if (light.kind == bake::LightKind::sun) return 1;
-  if (light.reach > 0 && dist >= light.reach) return 0;
-  const double near = std::max(light.radius, light.core);
-  double fall = 1 / (dist * dist + near * near);
-  if (light.reach > 0) {
-    const double q = dist / light.reach, w = 1 - q * q * q * q;
-    fall *= w * w;
-  }
-  return fall;
-}
-
-double lamp_turn(const bake::Light& light, double off, double dist) {
-  if (off <= 0) return 0;
-  // wgsl/relight_types.wgsl's relight_glow.
-  const double glow = light.kind == bake::LightKind::point
-                          ? std::max(light.radius, light.core) * 0.25
-                          : (light.kind == bake::LightKind::spot ? light.radius : 0.0);
-  return (off + glow) / (dist + glow);
-}
-
-namespace {
-
 // The lamps' colours and the sky's out of the lightmap, over tiles three times as wide as the
 // field's. The bounce hangs on the colours sought, so it is worked out again as they settle.
 Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood) {
   constexpr int kPasses = 3;
   constexpr double kFarther = 2.5, kFar = 12;  // how far past its reach a lamp is looked for, m
   bake::Scene scene = given;
+  scene.doors.clear();
   scene.dome.reset();  // the lightmap was lit by a sky of the compiler's, alike all round
   Spec wide = spec;
   wide.spacing = spec.spacing * 3;
@@ -911,14 +908,6 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   return at;
 }
 
-void learnt_lamp(const Learnt& learnt, size_t i, bake::Light& l) {
-  if (i >= learnt.lamps.size()) return;
-  const LearntLamp& lamp = learnt.lamps[i];
-  std::copy(lamp.colour.begin(), lamp.colour.end(), l.colour);
-  l.core = lamp.core;
-  l.reach = lamp.reach;
-}
-
 Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, bool learnt,
             Stats* stats, double (*now_ms)()) {
   Field field;
@@ -965,13 +954,6 @@ Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, 
 }
 
 }  // namespace
-
-bake::Light field_lamp(const Field& field, std::span<const bake::Light> lights, size_t i) {
-  bake::Light l = lights[i];
-  if (i < field.fixtures.size()) fit_lamp(field.fixtures[i], l);
-  learnt_lamp(field.learnt, i, l);
-  return l;
-}
 
 Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, Stats* stats,
                   double (*now_ms)()) {

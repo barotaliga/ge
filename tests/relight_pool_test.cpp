@@ -172,6 +172,37 @@ TEST(a_sky_in_pieces_lights_the_pool_in_its_own_colours) {
             std::to_string(lit[mid]) + ", " + std::to_string(lit[mid + 2]));
 }
 
+// The sky turns from noon to dusk: the pool ends where one built under dusk is, and back at noon
+// where it was. What the light does past its first bounce is what it is off by.
+TEST(a_pool_follows_the_sky_as_it_changes) {
+  b::SkyDome noon, dusk;
+  for (size_t p = 0; p < noon.light.size(); p++) {
+    noon.light[p] = {0.6f, 0.8f, 1.2f};
+    dusk.light[p] = {0.1f + static_cast<float>(p) * 0.03f, 0.1f, 0.05f};
+  }
+  b::Scene open = room(true);
+  open.lights.clear();
+  open.dome = dusk;
+  const Stage late(open);
+  open.dome = noon;
+  const Stage s(open);
+  const rl::PoolLight pool = rl::build_pool(s.field, s.scene, s.tree, whole_floor());
+  const std::vector<float> was = s.lit(pool),
+                           want = late.lit(
+                               rl::build_pool(late.field, late.scene, late.tree, whole_floor()));
+  std::vector<float> now;
+  rl::light_pool(pool, {}, {}, s.scene, nullptr, now, &dusk);
+  CHECK(now.size() == want.size() && !now.empty());
+  double moved = 0, wrong = 0;
+  for (size_t i = 0; i < now.size(); i++) {
+    moved += std::fabs(double{was[i]} - double{want[i]});
+    wrong += std::fabs(double{now[i]} - double{want[i]});
+  }
+  CHECK_MSG(wrong < moved * 0.1, "dusk is " + std::to_string(wrong / moved) + " wrong");
+  rl::light_pool(pool, {}, {}, s.scene, nullptr, now, &noon);
+  CHECK(now == was);
+}
+
 TEST(the_grid_is_the_same_for_any_worker_count) {
   const Stage s(room());
   rl::PoolSpec spec = whole_floor();

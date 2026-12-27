@@ -5,6 +5,7 @@
 //   ROOM     the rooms as shown, then the light alone
 //   FIGURE   a stand-in of balls beside the pillar: lit by the lamps it sees, its shadow on the
 //            floor and on itself taken out of each lamp's own light
+//   DOOR     the way between the rooms half shut, then shut: the other room's light held back
 //   BLAST    a bright moving lamp behind the pillar: its shadows and its bounce, the same frame
 //   DARK     every lamp put out: only the lava's glow and the bounce it makes are left
 //
@@ -69,6 +70,9 @@ st::Shot look(double x, double y, double z, double heading, double pitch) {
   return s;
 }
 
+// The way from the one room to the other, shut.
+constexpr ge::bake::DoorBox kWay = {{1.9f, 0, 0.6f}, {2.1f, 5, 5}};
+
 std::vector<Wanted> built_in_shots() {
   std::vector<Wanted> out;
   const st::Shot room = look(1.2, 1.7, 4.4, -2.55, -0.08);
@@ -92,7 +96,7 @@ std::vector<Wanted> built_in_shots() {
        "chest; its dark side lit by the room and not black; the lamps' gleam on the metal",
        figure});
   st::Shot door = room;
-  door.doors.push_back({{1.9f, 0.8f, 0.6f}, {2.1f, 5, 5}});
+  door.doors.push_back({{kWay.low[0], 0.8f, kWay.low[2]}, {kWay.high[0], 5, kWay.high[2]}});
   out.push_back(
       {"door", "A DOOR COMING DOWN",
        "The room again, the way to the other room shut down to 0.8 m by a door behind the "
@@ -100,6 +104,12 @@ std::vector<Wanted> built_in_shots() {
        "the other room's cold light gone from the walls and left on the floor alone; the "
        "warm lamps as they were",
        door});
+  door.doors[0].low[1] = 0;
+  door.show = st::Show::light;
+  out.push_back({"shut", "THE DOOR SHUT", "The light alone, the door down to the floor.",
+                 "none of the other room's cold light, neither straight nor off the walls: beside "
+                 "THE LIGHT ALONE the shade by the way through is darker and warm",
+                 door});
   st::Shot blast = room;
   blast.show = st::Show::picture;
   ge::bake::Light bang;
@@ -145,6 +155,7 @@ void field_metrics(gl::Lab& lab, const rl::Field& f, const rl::Stats& stats) {
   lab.metric("tiles", static_cast<double>(f.tiles.size()), "count");
   lab.metric("view-pages", static_cast<double>(f.page_count()), "count");
   lab.metric("links", static_cast<double>(f.links.size()), "count");
+  lab.metric("seen-through-doors", static_cast<double>(f.through.size()), "count");
   uint32_t h = mix(mix(mix(2166136261u, f.pages), f.rest), f.lean);
   std::vector<float> weights;
   weights.reserve(f.links.size());
@@ -191,6 +202,7 @@ void run(gl::Lab& lab) {
   std::vector<Wanted> shots = built_in_shots();
   if (file.empty()) {
     world = rs::built_in_world();
+    world.scene.doors.push_back(kWay);
   } else {
     std::string why;
     if (!rs::read_relight_scene(file, world, why)) {
@@ -240,13 +252,16 @@ void run(gl::Lab& lab) {
              "next: read the error lines above; run make shaders-check; skill: render");
     return;
   }
+  bool turned = false;  // the last picture's door has to open again
   for (Wanted& want : shots) {
     if (!lab.wants(want.id)) continue;
     want.shot.bright = static_cast<float>(lab.arg_num("bright"));
     want.shot.dark = static_cast<float>(lab.arg_num("dark"));
     want.shot.lamps = want.lamps;
+    const bool still = want.lamps == 1 && !turned;
+    turned = !want.shot.doors.empty();
     // The bounce goes round in two frames, so a change needs a few to come home.
-    const int settle = want.shot.guests.empty() && want.lamps == 1 ? 0 : 32;
+    const int settle = want.shot.guests.empty() && want.shot.doors.empty() && still ? 0 : 32;
     for (int i = 0; i < settle; i++) st::draw_stage(d, stage, world, field, want.shot, false);
     const gl::Picture p = st::draw_stage(d, stage, world, field, want.shot);
     lab.shot({want.id,

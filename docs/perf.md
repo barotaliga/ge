@@ -106,6 +106,11 @@ rounds of each build in turn, every round the same to 0.1 ms.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | The clouds as key frames of light: a layer marched into a dome of light shares once in 3 s, a band a frame, then blended and lit each frame, in place of a march a frame for the picture; the stars drawn as quads in place of a search of a star map in each pixel | 2.2 → 1.1 (3.1 → 2.1) | 2.4 → 1.5 (3.5 → 2.5) | 1.9 → 1.3 (2.7 → 2.3) | 2.7 → 1.8 (3.6 → 2.7) | 1.5 → 0.6 (2.3 → 1.3) | 0.3 → 0.3 (1.1 → 1.1) | `render/cloud_dome.cpp`, `clouds.wgsl`, `stars.wgsl` |
 
+Tried and left out: the cloud lit before the sky, so the sky pass works nothing out where no light gets
+by. On the software adapter the `sky` pass fell by a quarter to a third; on the M3 Max at 2560 wide it
+fell by 0.02 to 0.13 ms while `clouds.march` and `clouds.lit` rose by more, and every cloudy scene was
+0.08 to 0.30 ms slower. A saving measured on a software adapter is a guess until the GPU has timed it.
+
 What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
 
 Painted skies, `labs sky-paint --bench=120 --sides=none --types=all` on the same machine at 1920 x
@@ -1770,3 +1775,24 @@ build twice in turn; the bytes made are the same):
 
 Before, the light ran on the pool a frame needs, at the frame's own priority, and a cancel waited for
 the map to end.
+
+## The doors a lit pixel asks
+
+A lamp of the living light named every door in its reach, up to 63, and each pixel it lit was tested
+against all of them. On the M3 Max at 2560 x 1440 (`r_quality 9`), with no door tested at all the frame
+fell by 0.78 ms at the dearest of six spots in Return to Castle Wolfenstein and by 0.02 to 0.43 at the
+others; the 1,024 names shared by all lamps ran out on a map of 83 doors, and the lamps after that shone
+through closed ones. Now a lamp leaves out the doors that stand before no tile it lights, most of them
+in rooms its reach goes to and its light does not, and each cell of its square of 256 ways names the
+doors that way (`render/relight_door_ways.hpp`). The test's level, 60 lamps with a reach of 29 to 103 m
+among 83 doors, each lighting what lies within 8 m, 24,000 ways to what they light:
+
+| | Before | After |
+| --- | --- | --- |
+| Doors a pixel is tested against, for each lamp that lights it, mean | 60 or so | 0.25 |
+| Lamps worked out again while every door rests | all | none |
+
+Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). On the M3 Max at
+2560 x 1440 (`r_quality 9`, median of three rounds) what the living light adds to a frame of Return to
+Castle Wolfenstein went from 1.13 to 0.78 ms at one spot of escape2, 0.81 to 0.30 in forest and 0.31 to
+0.10 on mp_beach, every picture the same to the last pixel.

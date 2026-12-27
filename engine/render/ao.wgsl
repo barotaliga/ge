@@ -21,7 +21,6 @@ struct Params {
 @group(0) @binding(3) var dst: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(4) var chain: texture_2d<f32>;  // ao_depth.wgsl's: a near-plane point's scale
 
-const kHalfPi = 1.57079632679490;
 const kFalloff = 0.6;    // the outer share of the radius over which a blocker fades out
 const kMostPx = 160.0;   // the farthest a step reaches, render pixels: a surface at the lens
 const kLeastPx = 2.0;    // a radius under this many pixels shades nothing worth the search
@@ -142,10 +141,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let pn = n - axis * dot(n, axis);
     let pn_len = length(pn);
     let cos_n = clamp(dot(pn, v) / max(pn_len, 1e-6), 0.0, 1.0);
-    let ang_n = sign(dot(ortho, pn)) * acos(cos_n);
+    // The normal's angle off the view ray in the slice, by its sine: no angle is worked out but
+    // the two horizons'.
+    let sin_n = sign(dot(ortho, pn)) * sqrt(max(1.0 - cos_n * cos_n, 0.0));
     // The horizons' cosines to the view ray, each side starting flat on the surface.
-    let low_pos = cos(ang_n + kHalfPi);
-    let low_neg = cos(ang_n - kHalfPi);
+    let low_pos = -sin_n;
+    let low_neg = sin_n;
     var h_pos = low_pos;
     var h_neg = low_neg;
     for (var k = 0u; k < kSteps; k++) {
@@ -168,16 +169,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         h_neg = max(h_neg, mix(low_neg, dot(e, v) / max(dist, 1e-6), fade));
       }
     }
-    // The two horizons as angles from the view ray, held to the normal's hemisphere, and the
-    // cosine-weighted arc between them.
-    var h1 = acos(clamp(h_pos, -1.0, 1.0));
-    var h0 = -acos(clamp(h_neg, -1.0, 1.0));
-    h0 = ang_n + clamp(h0 - ang_n, -kHalfPi, kHalfPi);
-    h1 = ang_n + clamp(h1 - ang_n, -kHalfPi, kHalfPi);
-    let sn = sin(ang_n);
-    let arc0 = (cos_n + 2.0 * h0 * sn - cos(2.0 * h0 - ang_n)) * 0.25;
-    let arc1 = (cos_n + 2.0 * h1 * sn - cos(2.0 * h1 - ang_n)) * 0.25;
-    seen += pn_len * (arc0 + arc1);
+    // The cosine-weighted arc between the two horizons. Neither can lie under the surface's own
+    // plane (each side started on it), so the arc needs no clamp to the normal's hemisphere. With h
+    // a horizon's angle and n the normal's, a side is (cos n + 2 h sin n - cos(2h - n)) / 4.
+    let up_pos = clamp(h_pos, -1.0, 1.0);
+    let up_neg = clamp(h_neg, -1.0, 1.0);
+    let h1 = acos(up_pos);
+    let h0 = acos(up_neg);  // on the other side of the view ray: minus this
+    let s1 = sqrt(max(1.0 - up_pos * up_pos, 0.0));
+    let s0 = sqrt(max(1.0 - up_neg * up_neg, 0.0));
+    // cos n - cos(2h - n) = 2 sin h (sin h cos n - cos h sin n), so the halves' twos go out.
+    let arc1 = h1 * sin_n + s1 * (s1 * cos_n - up_pos * sin_n);
+    let arc0 = -h0 * sin_n + s0 * (s0 * cos_n + up_neg * sin_n);
+    seen += 0.5 * pn_len * (arc0 + arc1);
   }
   // The few hundredths open ground reads (the depth's own steps, the normal rebuilt off them)
   // are dropped, so a flat slope stays as lit as with the pass off.
