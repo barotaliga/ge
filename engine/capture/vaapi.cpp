@@ -382,7 +382,8 @@ struct PlatformEncoder::Impl {
     std::fill(std::begin(l.RefPicList0), std::end(l.RefPicList0), none);
     std::fill(std::begin(l.RefPicList1), std::end(l.RefPicList1), none);
     if (!key) l.RefPicList0[0] = before;
-    l.slice_qp_delta = static_cast<int8_t>(rate_mode == VA_RC_CQP ? qp - kH264InitQp : 0);
+    const int qp_delta = rate_mode == VA_RC_CQP ? qp - kH264InitQp : 0;
+    l.slice_qp_delta = static_cast<int8_t>(qp_delta);
 
     bool ok = true;
     if (key) ok = add_sequence(e);
@@ -399,7 +400,7 @@ struct PlatformEncoder::Impl {
     if (ok && (packed & VA_ENC_PACKED_HEADER_SLICE) != 0) {
       size_t bits = 0;
       H264Slice slice{key, frame, idr};
-      slice.qp_delta = static_cast<int>(l.slice_qp_delta);
+      slice.qp_delta = qp_delta;
       const std::vector<uint8_t> head = h264_slice_header(stream, slice, bits);
       const std::vector<uint8_t> safe = with_escapes(head);
       ok = add_packed(VAEncPackedHeaderSlice, safe, bits + 8 * (safe.size() - head.size()), e);

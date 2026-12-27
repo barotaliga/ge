@@ -511,6 +511,7 @@ VAStatus sim_end(VADisplay, VAContextID) {
   const int n = g.stats.pictures++;
   if (g.opt.fail_at >= 0 && n >= g.opt.fail_at) return VA_STATUS_ERROR_ENCODING_ERROR;
 
+  const int qp = pic.pic_init_qp + slice.slice_qp_delta;
   if (g.opt.packed) {
     if ((key && headers.empty()) || slice_head.empty()) return wrong();
   } else {
@@ -523,13 +524,13 @@ VAStatus sim_end(VADisplay, VAContextID) {
       headers.insert(headers.end(), pps.begin(), pps.end());
     }
     H264Slice h{key, pic.frame_num, slice.idr_pic_id};
-    h.qp_delta = static_cast<int>(slice.slice_qp_delta);
+    h.qp_delta = qp - pic.pic_init_qp;
     slice_head = h264_slice_header(g.stream, h, slice_bits);
   }
   BitWriter b;
   for (size_t i = 0; i < slice_bits; i++) b.flag((slice_head[i / 8] >> (7 - i % 8) & 1) != 0);
   code_macroblocks(b, from, key, pic.pic_fields.bits.entropy_coding_mode_flag != 0,
-                   pic.pic_init_qp + slice.slice_qp_delta);
+                   qp);
   std::vector<uint8_t>& out = coded->second.data;
   out = std::move(headers);
   start_code(out);
