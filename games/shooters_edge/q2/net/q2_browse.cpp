@@ -66,6 +66,7 @@ bool read_player(std::string_view line, gn::ServerPlayer& p) {
   if (end == numbers.c_str()) return false;
   const int ping = static_cast<int>(std::strtol(end, nullptr, 10));
   p.ping_ms = ping < 0 ? -ping : ping;
+  p.bot = ping == 0;  // the server plays it itself
   p.name = std::string(line.substr(
       open + 1, close == std::string_view::npos ? std::string_view::npos : close - open - 1));
   return true;

@@ -32,6 +32,9 @@ const std::vector<RecordingsPage::SideRow>& RecordingsPage::side_rows() const {
   return st_->side_rows;
 }
 size_t RecordingsPage::side_selected() const { return st_->side_at; }
+int64_t RecordingsPage::moment_picked() const {
+  return st_->side_at < st_->side_acts.size() ? st_->side_acts[st_->side_at].moment_ms : -1;
+}
 const RecordingStory* RecordingsPage::story() const { return st_->told; }
 
 bool RecordingsPage::State::has_side(RecordingsSide s) const {
@@ -59,6 +62,11 @@ void RecordingsPage::State::open_side(RecordingsSide s) {
 // The panel's list for the row picked as it is now; the row picked in it stays by its place.
 void RecordingsPage::State::build_side() {
   const RecordingFacts* f = picked();
+  // Another row picked while a list of a file's own stands: one on the net has no such list yet.
+  if (f != nullptr && on_the_net(*f) &&
+      (side == RecordingsSide::moments || side == RecordingsSide::players ||
+       side == RecordingsSide::share))
+    side = RecordingsSide::scores;
   told = f != nullptr && setup.story && side != RecordingsSide::scores ? setup.story(*f) : nullptr;
   side_rows.clear();
   side_acts.clear();
@@ -120,7 +128,8 @@ void RecordingsPage::State::tell_moments() {
   for (const RecordingMoment& m : told->moments) {
     if (!side_who.empty() && m.who != side_who) continue;
     side_rows.push_back({clock_text(m.at_ms), m.what, plain ? plain(m.who) : m.who});
-    side_acts.push_back({.kind = Act::Kind::from, .from_ms = m.from_ms, .found = found[at]});
+    side_acts.push_back(
+        {.kind = Act::Kind::from, .from_ms = m.from_ms, .moment_ms = m.at_ms, .found = found[at]});
   }
   if (side_rows.empty()) side_note = "No highlights in this one.";
 }
@@ -191,7 +200,7 @@ void RecordingsPage::State::tell_together() {
   const RecordingRows& rows = rows_of(here);
   const auto add = [&](SideRow row, uint32_t of) {
     side_rows.push_back(std::move(row));
-    side_acts.push_back({.kind = Act::Kind::play, .found = {of, here.packed}});
+    side_acts.push_back({.kind = Act::Kind::play, .found = {of, here.in}});
   };
   if (const int32_t s = rows.groups.series_of[here.row]; s >= 0) {
     const RecordingGroup& series = rows.groups.all[static_cast<size_t>(s)];
@@ -241,6 +250,7 @@ void RecordingsPage::State::tell_share() {
   side_acts.push_back({.kind = Act::Kind::clip,
                        .from_ms = best->from_ms,
                        .to_ms = std::max(best->at_ms + kClipAfterMs, best->from_ms + kClipLeastMs),
+                       .eyes = best->player,
                        .words = without_marks(name + " " + who + " " + best->what),
                        .found = found[at]});
 }
@@ -300,10 +310,10 @@ RecordingsResult RecordingsPage::State::act(const Act& a) {
       find_again();
       break;
     case Act::Kind::copy:
-      copy_out(facts(a.found), a.words);
+      copy_out(a.found, a.words);
       break;
     case Act::Kind::clip:
-      if (a.from_ms >= 0) setup.films.make(facts(a.found), a.from_ms, a.to_ms, a.words);
+      if (a.from_ms >= 0) make_film(facts(a.found), a);
       break;
   }
   return RecordingsResult::none;

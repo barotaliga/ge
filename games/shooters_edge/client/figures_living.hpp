@@ -73,11 +73,12 @@ void begin_living_figures(FiguresLiving& f, const ge::brush::app::BspLiving* wor
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
                       const double* lit_at = nullptr, float round_m = 0, bool casts = true,
                       bool shaded = true);
-// THE LEAST LIGHT OF A FIGURE asked for this frame (living_figure), in the frame's whites, taken
-// over all its sides: where the map's lamps leave it less, their light and the room's are raised
-// alike, so it keeps its lit side, its colour and its shadows. The moment's lights come on top as
-// they are.
-void least_living_light(FiguresLiving& f, int entity, const float least[3]);
+// THE LEAST LIGHT OF A FIGURE asked for this frame (living_figure): what a side turned to
+// +x -x +y -y +z -z shows by its game's own rule, in the frame's whites. Where the map's lamps
+// leave it less on the whole, their light and the room's are raised alike, so it keeps its lit
+// side, its colour and its shadows; what a side then still lacks comes from the room. The moment's
+// lights come on top as they are.
+void least_living_light(FiguresLiving& f, int entity, const float least[6][3]);
 // THE MAP'S LIGHT AT A POINT (engine metres), as its faces show it there: what a face turned to
 // `normal` takes, or (null) what smoke hanging there takes from all sides. In the frame's whites: a
 // thing of colour c shows c times it. The moment's lights are the caller's.

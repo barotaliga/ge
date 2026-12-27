@@ -34,4 +34,11 @@ struct ServersSheet {
 void draw_servers_letters(ge::ui::DrawList& list, ServersPage& page, ServersSheet sheet, int width,
                           int height);
 
+// The players of a server in lines of at most `n` letters (score, ping, name), the best first; by
+// team, each under its sum, where they stand in teams; then who watches.
+// `friends`: whose names are lit.
+using FriendTest = std::function<bool(std::string_view name)>;
+std::vector<SheetLine> server_players(const LetterKit& letters, const ge::net::ServerInfo& info,
+                                      size_t n, const FriendTest& friends = {});
+
 }  // namespace shooters_edge::menu

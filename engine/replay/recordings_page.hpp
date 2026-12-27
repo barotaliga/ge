@@ -18,18 +18,24 @@
 // moments, its players, the player's own matches, what belongs with it, and ways to hand it on.
 // While one is up, the presses that step and choose go to it.
 //
+// ON THE NET. With `net` handed in, the player's sites (net_recordings.hpp) are asked when the page
+// opens, and what they list stands in the list beside his own files. ENTER fetches one and plays it
+// if it is still the one picked when it is here; H, P, V and X fetch first too. The folders' list
+// has the sites after the folders, and an address is typed there.
+//
 // A LETTER IS A KEY unless the player is on the search row or writing tags (`typing()`).
 //
 // THE LIST KEEPS THE ROW while the library reads on: more recordings come in above and below, and
 // the one picked stays picked, by its path.
 //
 // WHAT A GAME HANDS IN it gets keys for: with no `story` there is neither H nor P, with no `films`
-// no V, and the keys told leave them out (`keys`). A page left for a recording it started is not
-// opened again: it stands as it was. `open` is a new visit.
+// no V, with no `net` no sites, and the keys told leave them out (`keys`). A page left for a
+// recording it started is not opened again: it stands as it was. `open` is a new visit.
 //
 // ge:summary The recordings page any game opens: search, places, panel lists, marks, folders, play
 // ge:keywords demos-page recordings-page watch-a-demo demo-browser search scoreboard folders
 // ge:keywords menu_demo_sort menu_demo_columns add-folder change-folder space-opens-scores
+// ge:keywords add-from-the-net demos-from-the-net
 // ge:keywords recordings_page moments my-matches favourite tags share-a-demo
 // ge:skill ui replay
 // ge:test tests/replay_recordings_page_test.cpp
@@ -41,11 +47,13 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "console/cvar.hpp"
 #include "replay/library_search.hpp"
 #include "replay/library_settings.hpp"
+#include "replay/net_recordings.hpp"
 #include "ui/draw.hpp"
 #include "ui/list_page.hpp"
 
@@ -57,6 +65,7 @@ struct RecordingMoment {
   int64_t from_ms = 0;  // where watching it begins
   std::string who, what;
   float worth = 0;  // against the recording's other moments
+  int player = -1;  // his number, for a clip through his eyes; -1 nobody's
 };
 // A player a recording can be watched through.
 struct RecordingEyes {
@@ -71,21 +80,36 @@ struct RecordingStory {
   std::vector<RecordingMoment> moments;  // as they came
   std::vector<RecordingEyes> players;
   bool one_view = false;  // recorded by one player: there are no other eyes
-  // The match as a graph drawn into a box, and the time a point of that box stands for (-1 none).
-  // Null: there is none.
-  std::function<void(ui::DrawList& out, const ui::Rect& box)> graph;
+  // The match as a graph drawn into a box, with the time of the moment picked (-1: none is), and
+  // the time a point of that box stands for (-1 none). Null: there is none.
+  std::function<void(ui::DrawList& out, const ui::Rect& box, int64_t picked_ms)> graph;
   std::function<int64_t(const ui::Rect& box, ui::Vec2 at)> graph_time;
+  // Whose lines the graph has: told over it, each beside a square of its colour.
+  struct Side {
+    std::string name;
+    int32_t score = kNoFigure;
+    ui::Color colour;
+  };
+  std::vector<Side> sides{};
 };
 
-// Videos of recordings, made by the game. `line` is a line for the foot, "" when none is being
-// made; `file` the last one finished, "" none.
+// How the video of one recording stands. `words`: a line for a player, "making its video, 40 %".
+struct RecordingFilm {
+  enum class State : uint8_t { none, waiting, making, made };
+  State state = State::none;
+  std::string words, file;  // `file`: once it is made
+};
+// Videos of recordings, made by the game one after another. V asks for the picked one's, or takes
+// it back while it waits or is being made.
 struct RecordingFilms {
-  // From `from_ms` to `to_ms` (-1: its end), named `name` ("": the game's own way).
+  // From `from_ms` to `to_ms` (-1: its end), named `name` ("": the game's own way), through the
+  // eyes of `player` (-1: as it was recorded). Asked only of a recording that passes `check`.
   std::function<void(const RecordingFacts& facts, int64_t from_ms, int64_t to_ms,
-                     const std::string& name)>
+                     const std::string& name, int player)>
       make;
-  std::function<void()> stop;
-  std::function<std::string()> line, file;
+  std::function<void(const RecordingFacts& facts)> stop;
+  std::function<RecordingFilm(const RecordingFacts& facts)> standing;
+  std::function<std::string()> line;  // of the one being made, whichever is picked; "" none
 };
 
 // Handed over as the page opens; what it points to outlives the page's use.
@@ -102,6 +126,14 @@ struct RecordingsSetup {
   std::function<void(const std::string& path)> reveal{};  // a file shown in its folder
   // A picture of the map drawn over the box, behind the scores; false when there is none.
   std::function<bool(ui::DrawList& out, const ui::Rect& box, const std::string& map)> map_picture{};
+  NetRecordings* net = nullptr;  // the player's sites on the net; null: no such thing
+  // The game's own scoreboard in the look over the whole window, drawn into the box; false: it
+  // can't hold this match, and the page lists who played.
+  std::function<bool(ui::DrawList& out, const ui::Rect& box, const RecordingFacts& facts)> board{};
+  // A recording inside the game's files written out to `target`, on a thread of its own; false with
+  // `why`, a line for a player. Null: they are files on the disk.
+  std::function<bool(const std::string& path, const std::string& target, std::string& why)>
+      write_packed{};
 };
 
 enum class RecordingsView : uint8_t { list, board, folders, columns };
@@ -146,6 +178,10 @@ class RecordingsPage {
   void open(RecordingsSetup setup);
   RecordingsResult input(const RecordingsInput& in);
   void folder_picked(const std::string& path);  // "": the player closed the chooser
+  // The recordings inside the game's files, read since the page opened, in place of those handed
+  // over then. The row picked stays picked.
+  void set_packed(std::vector<RecordingFacts> packed);
+  void say(std::string words);  // a line in the foot until the next press
   // The recording to play, once `input` said so.
   const RecordingFacts& chosen() const;
   RecordingStart start() const;
@@ -176,6 +212,9 @@ class RecordingsPage {
   bool tagging() const;  // the row holds tags and a note
   const std::string& words() const;
   const std::string& tag_words() const;
+  const std::string& address() const;  // of a site, being typed in the folders' list
+  bool takes_sites() const;            // the folders' list ends in "ADD FROM THE NET"
+  bool asking_the_net() const;
   std::string place() const;  // the folder listed, "ALL DEMOS" for every one
   bool on_folders() const;    // the FOLDERS button is picked
 
@@ -207,11 +246,14 @@ class RecordingsPage {
   };
   const std::vector<SideRow>& side_rows() const;
   size_t side_selected() const;
+  int64_t moment_picked() const;        // its time in the recording, -1 none
   const RecordingStory* story() const;  // of the row picked; null: none is handed in
 
   struct Folder {
     std::string path;
-    bool own = false;  // the game's: it stays
+    bool own = false;    // the game's: it stays
+    bool site = false;   // on the net: `path` is its address
+    std::string says{};  // beside it
   };
   const std::vector<Folder>& folders() const;  // the row after the last adds one
   size_t folder_selected() const;
@@ -227,6 +269,8 @@ class RecordingsPage {
   struct Boxes {
     std::vector<ui::Rect> rows, side;
     ui::Rect search, folders, place, graph;
+    ui::Rect scores;  // the panel while it shows them
+    std::vector<std::pair<RecordingColumn, ui::Rect>> heads;
     std::vector<RecordingColumn> no_room;  // columns that did not fit
   };
   void take_boxes(Boxes boxes);

@@ -234,7 +234,19 @@ inline bool same_job(const GpuJob& a, const GpuJob& b) {
   return eq(a.o, b.o) && eq(a.x, b.x) && eq(a.y, b.y) && eq(a.z, b.z) && eq(a.info, b.info);
 }
 
+// The part of the frame's group the world's pipelines are laid out for.
+inline const wgpu::BindGroup& world_frame(const BspDraw& d, const render::FrameGroup& frame) {
+  return d.narrow ? frame.walls : frame.ground;
+}
 void make_bsp_group(gpu::Device& device, BspDraw& d);
+// The textures a stage the whole of `make_bsp_layout` and the frame's part ask of a device; one
+// with fewer is `BspDraw::narrow`, its layout the bindings the plain shader reads (the modern
+// look's), or the classic looks'.
+inline constexpr uint32_t kWideTextures = 32;
+inline constexpr uint32_t kNarrowModern =
+    render::frame_bits({0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 17, 18, 23});
+inline constexpr uint32_t kNarrowClassic =
+    render::frame_bits({0, 1, 2, 3, 4, 5, 6, 10, 11, 13, 14, 17, 19, 20, 21, 22});
 // Group 2's layout; `only` (a bit a binding) keeps those alone, each at its own number.
 wgpu::BindGroupLayout make_bsp_layout(gpu::Device& device, std::string_view label,
                                       uint32_t only = ~0u);

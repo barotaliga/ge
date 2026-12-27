@@ -318,7 +318,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp");
-    pass.SetBindGroup(0, frame.ground);
+    pass.SetBindGroup(0, world_frame(d, frame));
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.group);
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
@@ -332,7 +332,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     }
     if (living) {
       if (drawn_here(d.options, kSolid) && !see_through(d.options, kSolid)) {
-        draw_living_faces(d, pipelines, pass, culled);
+        draw_living_faces(d, pipelines, pass, frame, culled);
         ++rec.current().draws;
       }
       pass.SetPipeline(pipelines.render(d.p_others));
@@ -384,7 +384,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.ids");
     pass.SetPipeline(pipelines.render(d.p_ids));
-    pass.SetBindGroup(0, frame.ground);
+    pass.SetBindGroup(0, world_frame(d, frame));
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.ids_group);
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
@@ -421,7 +421,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       desc.depthStencilAttachment = &depth;
       wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.figures.at");
       pass.SetPipeline(pipelines.render(d.p_figure_at));
-      pass.SetBindGroup(0, frame.ground);
+      pass.SetBindGroup(0, world_frame(d, frame));
       pass.SetBindGroup(1, d.trace.group);
       pass.SetBindGroup(2, d.ids_group);
       if (d.pages) pass.SetBindGroup(3, d.pages->group());
@@ -459,7 +459,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
       if (pipeline != gpu::PipelineSet::kNone) {
         pass.SetPipeline(pipelines.render(pipeline));
-        pass.SetBindGroup(0, frame.ground);
+        pass.SetBindGroup(0, world_frame(d, frame));
         pass.SetBindGroup(1, d.trace.group);
         pass.SetBindGroup(2, group);
         if (d.pages) pass.SetBindGroup(3, d.pages->group());
@@ -488,7 +488,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       rd.colorAttachments = &out;
       wgpu::RenderPassEncoder rp = rec.render(encoder, rd, "bsp.rays");
       rp.SetPipeline(pipelines.render(d.p_rays));
-      rp.SetBindGroup(0, frame.ground);
+      rp.SetBindGroup(0, world_frame(d, frame));
       rp.SetBindGroup(1, d.trace.group);
       rp.SetBindGroup(2, d.rays_group);
       if (d.pages) rp.SetBindGroup(3, d.pages->group());
@@ -584,7 +584,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
         wgpu::RenderPassEncoder ip = rec.render(encoder, ids_desc, "bsp.ids.over");
         cut(ip);
         ip.SetPipeline(pipelines.render(d.p_ids_over));
-        ip.SetBindGroup(0, frame.ground);
+        ip.SetBindGroup(0, world_frame(d, frame));
         ip.SetBindGroup(1, d.trace.group);
         ip.SetBindGroup(2, d.ids_group);
         if (d.pages) ip.SetBindGroup(3, d.pages->group());
@@ -617,7 +617,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
       wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.liquids");
       cut(pass);
       pass.SetPipeline(pipelines.render(d.p_liquid[size_t(world_look(d))]));
-      pass.SetBindGroup(0, frame.ground);
+      pass.SetBindGroup(0, world_frame(d, frame));
       pass.SetBindGroup(1, d.trace.group);
       pass.SetBindGroup(2, display ? d.scene_group : d.group);
       if (d.pages) pass.SetBindGroup(3, d.pages->group());

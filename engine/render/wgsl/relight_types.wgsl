@@ -43,6 +43,16 @@ fn relight_facing(l: RelightLamp, off: f32, dist: f32) -> f32 {
   return (off + glow) / (dist + glow);
 }
 
+// The share of a spot's light that goes its way, `w` the way back to it: full inside the first of its
+// cones, none outside the second, 1 for every other lamp.
+fn relight_cone(l: RelightLamp, w: vec3f) -> f32 {
+  if (l.kind != kRelightSpot) {
+    return 1.0;
+  }
+  let x = saturate((-dot(w, l.dir) - l.cone1) / max(l.cone0 - l.cone1, 1e-6));
+  return x * x * (3.0 - 2.0 * x);
+}
+
 // A figure seen from a lamp: a cone round it, its depth in a tile of the shade atlas.
 struct RelightShade {
   axis: vec4f,   // xyz from the lamp to the figure's middle (unit); w the tangent of half the cone

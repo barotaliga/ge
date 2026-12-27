@@ -329,6 +329,39 @@ std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::stri
   return out;
 }
 
+bool stands_before(const Recording& a, const Recording& b, int order, const RecordingMarks* marks) {
+  const bool turned = order < 0;
+  const Recording &x = turned ? b : a, &y = turned ? a : b;
+  const auto text = [](const Recording& r, RecordingField f) {
+    const uint32_t from = f == 0 ? 0 : r.ends[static_cast<size_t>(f) - 1];
+    return std::string_view(r.text).substr(from, r.ends[f] - from);
+  };
+  const auto mark = [&](const Recording& r) {
+    return marks != nullptr ? marks->find(r.facts) : nullptr;
+  };
+  switch (turned ? -order : order) {
+    case kByName:
+      return text(x, kFieldName) < text(y, kFieldName);
+    case kByMap:
+      return text(x, kFieldMap) < text(y, kFieldMap);
+    case kBySize:
+      return x.facts.bytes < y.facts.bytes;
+    case kByLength:
+      return x.facts.duration_ms < y.facts.duration_ms;
+    case kBySeen:
+    case kByFavourite: {
+      const bool favourites = order == kByFavourite || order == -kByFavourite;
+      const auto rank = [&](const RecordingMark* m) {
+        return m == nullptr ? int64_t{0} : favourites ? int64_t{m->favourite} : m->seen_s;
+      };
+      const int64_t p = rank(mark(x)), q = rank(mark(y));
+      return p != q ? p < q : x.facts.when_s() < y.facts.when_s();
+    }
+    default:
+      return x.facts.when_s() < y.facts.when_s();
+  }
+}
+
 int64_t player_today() {
   const auto now = static_cast<int64_t>(std::time(nullptr));
   return (now + local_utc_offset(now)) / 86400;

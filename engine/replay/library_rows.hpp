@@ -52,10 +52,12 @@ struct RecordedTeam {
   int32_t score = kNoFigure;
 };
 
-enum class ReadState : uint8_t { waiting, ok, refused };
+// `elsewhere`: another game's file, by its ending one of ours. The library knows it and shows it to
+// nobody, so no row has it.
+enum class ReadState : uint8_t { waiting, ok, refused, elsewhere };
 
 struct RecordingFacts {
-  // The library's own: a reader leaves these.
+  // The library's own: a reader leaves these, bar `read` for another game's file.
   std::string path, name;  // the whole path, and the file's own name
   uint64_t bytes = 0;
   int64_t written_s = 0;  // the file's time, unix seconds

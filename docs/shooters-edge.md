@@ -2319,17 +2319,37 @@ our own servers announce themselves to (`sb_hubmasters`, the engine's master tha
 sv_master <host>` beats to and a hub reads, port 27900 by default; M18q3b) and the player's own
 (`sb_servers`): any server answering the classic status query, ours or another program's. Each row
 is the name (`*` when it wants a password), the mode (the server's `mode` key, else coop, team,
-ffa or single from its `coop`, `deathmatch` and `teamplay`), the map, players over slots and the
-ping; the foot holds the address. UP and DOWN choose, LEFT and RIGHT sort, R or F5
-refreshes, ENTER runs `connect <address>`. Four filters, each a key on the page and a cvar kept in
-the player's config (M18q3a): F hides full servers (`sb_hidefull`), E empty ones (`sb_hideempty`),
-M steps through the modes the answers name (`sb_mode`), P through the ping bounds 50, 100, 150 and
-250 ms (`sb_maxping`); the title row says which are on and how many they hide, and a list they
-empty says so. A game with marks of its own hands its filters in beside its server query
-(`ServerAsks::filters`, `net/server_asks.hpp`; none by default): each is on a word its servers
-answer with and kept in the game's own setting, the keys 1 to 9 step them, and they are said and
-counted with the four. A game that draws the page by itself reads them (`ServersPage::filters`,
-`filter_words`) and hands back a `LookButton` with `Press::filter` and its place in the list. Our server's info carries what a browser lists: `map`,
+ffa or single from its `coop`, `deathmatch` and `teamplay`), the map, people over slots (bots
+apart) and the ping. Favourites stand first, then the servers friends are on, the recent ones and
+the rest. UP and DOWN choose, LEFT and RIGHT sort and O turns the order, R or F5 refreshes, ENTER
+runs `connect <address>`; its partner `observe <address>` joins to watch, that one time, and leaves
+the player's `spectator` as it is (`reconnect` comes back to watch too; alone, `observe` is the
+server's own word). The keys (W, A, S, D and R move and refresh, so no letter here is one of
+them):
+
+| Key | What | Kept in |
+| --- | --- | --- |
+| F, or UP from the first row | the search row: words found in names, maps, modes, mods, players and settings; `ping:<60`, `key:value` | |
+| 1 to 9 | a saved search on or off | `sb_filter1` to `sb_filter9`, `sb_filters` |
+| K | the words searched for kept under the first free number (kept again: the number free); 1 (somebody plays) and 2 (near) start filled | the same |
+| V | every filter beside the list, LEFT and RIGHT step it | |
+| U, E, M, P | full servers, empty ones, the mode, the ping bound (50, 100, 150, 250 ms) | `sb_hidefull`, `sb_hideempty`, `sb_mode`, `sb_maxping` |
+| L | the server a favourite, or no longer | `sb_servers` and the address book |
+| N, with a server looked at (SPACE) | the player UP and DOWN pick, named at the foot, a friend or no longer | `sb_friends` |
+| Q | wait for a place on a full server, with the menu closed too; joined when one is free | |
+| T | join as a spectator (`observe <address>`, by the fastest way found: `observebr`); a server that takes none is said at the foot | |
+| J | quick join: the best server the search and filters leave (a free place, no password, the map here, people on it, near); `quickjoin` in the console does it from anywhere | |
+| X | look for faster ways through forwarders, or no longer; a faster way is said at the foot and taken by the join | `sb_findroutes` |
+| C | the columns | `sb_columns` |
+| SPACE | the server over the window: its map with the game's own scoreboard, live; LEFT and RIGHT the server before or after, UP and DOWN a player, ENTER joins, SPACE goes back | |
+
+The line under the search says which filters are on, and the state line how many servers they hide.
+A game with marks of its own hands its filters in beside its server query (`ServerAsks::filters`,
+`net/server_asks.hpp`; none by default): each is on a word its servers answer with and kept in the
+game's own setting, stepped by a click or in the panel, and said and counted with the others. A
+look that draws the page by itself reads them (`ServersPage::filters`, `filter_words`) and hands
+back a `LookButton` with `Press::filter` and its place in the list. 
+Our server's info carries what a browser lists: `map`,
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
 

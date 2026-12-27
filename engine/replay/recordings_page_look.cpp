@@ -55,6 +55,7 @@ std::vector<std::string> standing(const RecordingsPage& page) {
     line += ", reading waits for the match";
   else if (s.at_work)
     line += ", reading " + std::to_string(s.read + s.refused) + " of " + std::to_string(s.found);
+  if (page.asking_the_net()) line += ", asking the net for demos";
   return {line};
 }
 
@@ -63,7 +64,7 @@ std::vector<std::string> nothing(const RecordingsPage& page) {
   return {asked ? "Nothing found." : "No demos yet.",
           page.library_state().at_work ? "Your folders are still being read."
           : asked                      ? "Try fewer words, or part of a name."
-                  : "Record a match, or press TAB and add a folder that has some."};
+                  : "Record a match, or press TAB and add a folder or a site that has some."};
 }
 
 PageRow row_of(const RecordingsPage& page, size_t i) {
@@ -89,9 +90,9 @@ void columns_panel(RecordingsPage& page, ui::PagePen& pen, const Rect& box,
   std::vector<PageRow> rows;
   rows.reserve(all.size());
   for (const RecordingsPage::ColumnRow& c : all)
-    rows.push_back({.cells = {head_of(c.column), !c.shown    ? "HIDDEN"
-                                                 : c.no_room ? "NO ROOM"
-                                                             : ""},
+    rows.push_back({.cells = {pen.told(head_of(c.column)), !c.shown    ? "HIDDEN"
+                                                           : c.no_room ? "NO ROOM"
+                                                                       : ""},
                     .faded = !c.shown});
   boxes.rows = pen.table({box.x, box.y + 1.2f * line, box.w, box.h - 1.2f * line},
                          {{.id = "head", .head = "", .rests = true}, {.id = "is", .head = ""}},
@@ -103,9 +104,7 @@ void list_view(RecordingsPage& page, ListPage& p, RecordingsPage::Boxes& boxes) 
   p.title = "DEMOS";
   p.standing = standing(page);
   p.typed = page.tagging() ? page.tag_words() : page.words();
-  p.hint = page.tagging()  ? "#tags and a note"
-           : page.typing() ? "a map, a player, a team, a score or a date"
-                           : "F to find a demo";
+  p.hint = page.tagging() ? "#tags and a note" : "player, map, team, score or date";
   p.typing = page.typing();
   p.buttons = {{"FOLDERS", page.on_folders()}, {page.place(), false}};
   int at = 0;
@@ -129,16 +128,20 @@ void list_view(RecordingsPage& page, ListPage& p, RecordingsPage::Boxes& boxes) 
 void folder_view(RecordingsPage& page, ListPage& p) {
   p.title = "FOLDERS";
   p.standing = standing(page);
-  p.search = false;
+  p.search = page.typing();
+  p.typing = page.typing();
+  p.typed = page.address();
+  p.hint = "a hub, relay:HOST:PORT, archive:ITEM or github:OWNER/REPOSITORY";
   p.columns = {{.id = "folder", .head = "FOLDER", .rests = true},
                {.id = "whose", .head = "", .goes = 1}};
-  p.rows = page.folders().size() + 1;
+  p.rows = page.folders().size() + (page.takes_sites() ? 2 : 1);
   p.picked = page.folder_selected();
   p.first = [&page](size_t fits) { return page.first_row(fits); };
   p.row = [&page](size_t i) {
     if (i == page.folders().size()) return PageRow{.cells = {"ADD FOLDER", ""}};
+    if (i > page.folders().size()) return PageRow{.cells = {"ADD FROM THE NET", ""}};
     const RecordingsPage::Folder& f = page.folders()[i];
-    return PageRow{.cells = {f.path, f.own ? "THE GAME'S OWN" : ""}};
+    return PageRow{.cells = {f.path, f.own ? "THE GAME'S OWN" : f.says}};
   };
 }
 
@@ -146,6 +149,9 @@ RecordingsPage::Boxes given_back(const ui::PageBoxes& drew, RecordingsPage::Boxe
                                  bool arranging) {
   boxes.search = drew.search;
   if (!arranging) boxes.rows = drew.rows;
+  for (const ui::PageBoxes::Head& h : drew.heads)
+    for (const RecordingsPage::ColumnRow& c : read_columns(h.id))
+      if (c.shown) boxes.heads.emplace_back(c.column, h.at);
   if (drew.buttons.size() == 2) {
     boxes.folders = drew.buttons[0];
     boxes.place = drew.buttons[1];

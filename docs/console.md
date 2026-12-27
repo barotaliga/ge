@@ -645,6 +645,14 @@ of news and the keys.
 - **The game lends its letters** (`PageLetters`): how high they are, how wide a text is, and how
   words, the title, the picked row's mark and a box are drawn. The page measures through them, so
   letters of one width and of many both stand in columns. `style_letters` lends the engine's own.
+- **The player's language.** `PageLetters::told` turns a page's title and its columns' heads into the
+  game's own words where its install is translated ("MAP" to "KARTE"), in the lists, the scoreboards
+  and the panel that arranges the columns. What a player types in the search stays as it is.
+- **The foot** has the keys, each in an ink of its own (`LetterRole::key`) and what it does faded
+  after it, "ENTER PLAY": the first word is the key. Over them stand the news, and "3-12 of 200"
+  while some rows are out of view. A game with buttons in the foot's corners says how wide they are
+  (`PageLetters::corner_left`, `corner_right`, `corner_high`): the keys and the news keep clear of
+  them, and stand above them in a narrow window.
 - **Columns** are as wide as what they hold. Where they don't all fit, the one that `rests` gets
   narrower first, then the ones with the highest `goes` leave. `read_column_choice` and
   `write_column_choice` keep a player's order and what he hid in a setting (`menu_demo_columns`,
@@ -772,19 +780,34 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
   player says otherwise), with date, map and score. Typing narrows it: a map, a player, a team, a
   score, a date. While the library reads on, the picked row stays picked. The panel beside it shows
   the picked match's scores, with its map's picture dim behind them; a small window leaves it out.
+  Recordings inside the game's own files may come later: `set_packed`.
 - **Scores.** SPACE opens the picked match's scores over the whole window, the map's picture behind
-  them; SPACE or ESC closes them.
+  them; SPACE or ESC closes them. A game's own scoreboard goes there with `RecordingsSetup::board`;
+  where it says no, the page lists each team with its players under it.
   While the player types, SPACE is a letter; a step to another row ends the typing.
 - **Folders.** TAB lists the folders searched: the game's own, which stay, the player's
   (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
   the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder
   off the list; the files stay.
+- **Demos on the net.** A game that hands in a `NetRecordings` (`docs/replays.md` § Recordings on the
+  net) gets the player's sites (`demo_sources`) in the same page. They are asked when the page opens,
+  and what they list stands among the player's own files in the page's order; each site is a place
+  LEFT and RIGHT reach. ENTER fetches the picked one, the foot tells how much of it is here, and it
+  plays once it is, if it is still the one picked; otherwise it only comes. H, P, V and X fetch first
+  in the same way. In the folders' list the sites follow the folders, each with how many it lists,
+  ASKING or NO ANSWER; ENTER on one, or on ADD FROM THE NET, types an address.
 - **Playing.** ENTER runs the game's check: a refusal shows its reason and the page stays.
+- **Videos.** V asks the game for the picked one's (`RecordingFilms::make`), and takes it back while
+  it waits or is being made (`standing`, `stop`). X offers the file, written out by the game when it
+  is inside its own files (`write_packed`), and a clip of the best moment through its player's eyes.
+- **The pointer.** A press on the columns' heads opens the columns' list, one on the scores opens them
+  over the whole window, and the button that names the place turns back on its left half.
+- **A line of the game's** goes in the foot with `say`.
 - **Looks.** The page is drawn on the engine's list page (`docs/console.md` § The list page), in the
   letters a game lends (`draw(out, letters, caret)`) or in the engine's own (`draw(out, style)`).
   `problems` lists what did not fit.
 
-The `recordings` lab pictures every view over made-up matches.
+The `recordings` lab pictures every view over made-up matches, and over a site on this machine.
 
 ## The drop-down console
 
