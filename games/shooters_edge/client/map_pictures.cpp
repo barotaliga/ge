@@ -176,7 +176,8 @@ void MapPictures::frame(double now, bool playing) {
   if (const Known* k = known(want); k == nullptr) {
     if (read(file_of(want), want)) return;
     const SearchPath* in = holder(want);
-    if (ge::ui::Image own = packs_own(in != nullptr ? *in : *files_, want); !own.empty())
+    if (in == nullptr) in = files_;  // a small picture without its map
+    if (ge::ui::Image own = in != nullptr ? packs_own(*in, want) : ge::ui::Image{}; !own.empty())
       keep(want, std::move(own), false);
   } else if (k->settled) {
     return;
