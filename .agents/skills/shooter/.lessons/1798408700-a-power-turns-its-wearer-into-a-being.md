@@ -19,3 +19,7 @@ over the skin is not a look. Three that failed on the way:
 
 What needs a head or a way he faces asks `GpuPowerBody::head` and `::face`; items and weapons in
 the hand have none (`has_head`), and every look needs a form for them too.
+
+Look at the weapon in the viewer's own hands in EVERY game, with the power on the viewer: Quake III
+draws its gun through the materials, not the view model, and there the look was never handed on and
+then lay behind the gun. A demo whose other players carry the powers shows none of it.

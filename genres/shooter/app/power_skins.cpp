@@ -348,7 +348,7 @@ bool add_power(PowerSkins& p, const PowerBody& body, std::span<const float> at,
   g.seed = uint32_t(body.id) * 2654435761u >> 8;
   g.cell = body.held ? kHeldCellM : std::clamp(g.radius * kind.cell, kLeastCellM, kMostCellM);
   g.age = body.age_s;
-  g.worn = body.held && body.apart ? 3.0f : body.held ? 2.0f : body.worn ? 1.0f : 0.0f;
+  g.worn = body.held ? 2.0f : body.worn ? 1.0f : 0.0f;
   g.keys = body.keys;
   g.face = body.face;
   g.head[1] = kNoHead;
@@ -380,7 +380,7 @@ void prepare_powers(gpu::Device& device, PowerSkins& p, const gr::FrameView& vie
 void encode_powers(const PowerSkins& p, const gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
                    const wgpu::BindGroup& frame, bool apart) {
-  const auto mine = [apart](const GpuPowerBody& b) { return (b.worn > 2.5f) == apart; };
+  const auto mine = [apart](const GpuPowerBody& b) { return (b.worn > 1.5f) == apart; };
   const char* const names[3] = {apart ? "powers.held_copy" : "powers.copy",
                                 apart ? "powers.held_room" : "powers.room",
                                 apart ? "powers.held" : "powers"};

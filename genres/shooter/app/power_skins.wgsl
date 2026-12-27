@@ -37,9 +37,8 @@ struct Body {
   seed: u32,
   cell: f32,     // the size of its broken pieces, m
   age: f32,      // s since it was taken or came to lie there
-  worn: f32,     // 0 an item, 1 on a carrier, 2 on the weapon in the viewer's own
-                 // hands, 3 on one drawn in a slice of the depth of its own
-  keys: f32,     // its light, in lit white faces
+  worn: f32,     // 0 an item, 1 on a carrier, 2 on the weapon in the viewer's own hands (in a
+                 // slice of the depth of its own)
   head: vec3f,   // the top of a carrier's head, from the eye (has_head: one was found)
   face: f32,     // the way it looks, round from +x to +z
 }
@@ -92,7 +91,7 @@ fn air_noise(p: vec3f) -> vec2f {
 // Where a body's point is on the screen: the weapon in hand in its own slice of the depth.
 fn on_screen(p: vec3f, b: Body) -> vec4f {
   let c = frame.view_proj * vec4f(p, 1.0);
-  return vec4f(c.xy, c.z * select(1.0, powers.held_near, b.worn > 2.5), c.w);
+  return vec4f(c.xy, c.z * select(1.0, powers.held_near, b.worn > 1.5), c.w);
 }
 // How much finer what flies off a body is drawn: a weapon in hand is an arm's length away.
 fn fine(b: Body) -> f32 { return select(1.0, 0.3, b.worn > 1.5); }

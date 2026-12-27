@@ -51,10 +51,11 @@ inline constexpr uint32_t kMaxPowerCuts = 8;
 struct PowerBody {
   int64_t id = 0;  // its own from frame to frame: its rest pose is kept by it
   PowerTint tint;
-  bool worn = false;   // a carrier; false: the item itself
-  bool held = false;   // the weapon in the viewer's own hands, an arm's length off
-  bool apart = false;  // and drawn in front of the world, in a slice of the depth of its own
-  float amount = 1;    // how much of the look shows, 0..1 (coming on, running out)
+  bool worn = false;  // a carrier; false: the item itself
+  // The weapon in the viewer's own hands: an arm's length off, and drawn in front of the world, in
+  // a slice of the depth of its own (PowerSkins::held_floor).
+  bool held = false;
+  float amount = 1;  // how much of the look shows, 0..1 (coming on, running out)
   float age_s = 0;
   float going[3] = {0, 0, 0};  // m/s, world
   float face = 0;              // the way it looks, round from +x to +z

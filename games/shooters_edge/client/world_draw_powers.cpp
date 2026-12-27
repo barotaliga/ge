@@ -18,6 +18,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "brush/app/material_over.hpp"
 #include "brush/survey.hpp"
 #include "gpu/device.hpp"
 #include "prof/zones.hpp"
@@ -332,6 +333,8 @@ void hold_world_powers(ge::gpu::Device& d, WorldDraw& f, const gr::HeldDraw* dra
         w.skins.held_near = at.lens[2] / float(view.near_m);
       } else {
         materials_body(*f.materials, own, w.world, w.local);
+        w.skins.held_floor = 1 - ge::brush::app::kHeldDepth;
+        w.skins.held_near = 1;
       }
       placed = true;
     }
@@ -340,7 +343,6 @@ void hold_world_powers(ge::gpu::Device& d, WorldDraw& f, const gr::HeldDraw* dra
         .tint = tint,
         .worn = true,
         .held = true,
-        .apart = draw != nullptr,
         .amount = share,
         .age_s = float(t - he.since_s[size_t(b)]),
         .going = {-kHeldRushMs * seen.m[2], -kHeldRushMs * seen.m[6], -kHeldRushMs * seen.m[10]}};

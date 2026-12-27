@@ -2506,10 +2506,13 @@ multiplies the density: 2 closes the fog at half the distance.
 
 `r_powerups`: a power is told by what it does to the thing that holds it, never by a shell of colour
 round it. A game hands over a body's triangles as its own drawer posed them, with the kind of the
-power and two colours; the pass cuts them finer (to a few pixels, never past 24k triangles a body),
-draws them again over the model and moves them. A crack or a vein stays where it is on a thing that
-moves, because each body keeps the first pose it was seen in as its rest. The model's paint is read
-off the picture under it, so any format's textures and light carry over.
+power and two colours; the pass cuts them finer (to a few pixels, never past 24k triangles a body
+nor 48k over all its layers), draws them again over the model and moves them. A crack or a vein
+stays where it is on a thing that moves, because each body keeps the first pose it was seen in as
+its rest. The model's paint is read off the picture under it, so any format's textures and light
+carry over. The weapon in the player's own hands is drawn in the slice of the depth its own drawer
+used (`PowerSkins::held_floor`, `held_near`: `render/viewmodel.hpp`'s, or `kHeldDepth` for one the
+materials draw); a skin drawn at the world's depth is hidden behind the gun, only its rim showing.
 
 | Kind | What is seen | File |
 | --- | --- | --- |

@@ -602,7 +602,8 @@ std::span<const ThingsCaster> materials_things(const WorldMaterials& w) {
 }
 
 ThingsCaster materials_held(const WorldMaterials& w) {
-  if (!w.begun) return {};
+  // Asked for once the frame's draws are made, so after `begun` is over: the frame's list stands.
+  if (!w.made_over) return {};
   return {.first = w.over_things.held_first,
           .count = w.over_things.held_solid,
           .powers = w.over_things.held_powers};
