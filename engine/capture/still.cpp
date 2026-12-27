@@ -49,7 +49,10 @@ std::string_view still_extension(StillFormat f) {
 }
 
 StillFormat still_writable(StillFormat f) {
-  if (f == StillFormat::kHeic && !platform_encoder_name().empty()) return f;
+  // A still is read back too (the gallery), so HEIC needs both halves of the platform's HEVC.
+  if (f == StillFormat::kHeic && !platform_encoder_name(PlatformCodec::kHevc).empty() &&
+      !platform_decoder_name(PlatformCodec::kHevc).empty())
+    return f;
   if (f == StillFormat::kHeic) f = StillFormat::kAvif;
   if (f == StillFormat::kAvif && !encoders_built()) f = StillFormat::kJpg;
   return f;

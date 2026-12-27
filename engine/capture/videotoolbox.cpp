@@ -102,12 +102,14 @@ Cf<CFMutableDictionaryRef> nv12_attributes(int width, int height) {
 
 }  // namespace
 
-std::string_view platform_encoder_name() { return "videotoolbox"; }
+std::string_view platform_encoder_name(PlatformCodec) { return "videotoolbox"; }
+std::string_view platform_decoder_name(PlatformCodec) { return "videotoolbox"; }
 
 struct PlatformEncoder::Impl {
   PlatformCodec codec = PlatformCodec::kH264;
   VTCompressionSessionRef session = nullptr;
   int width = 0, height = 0;
+  bool rated = true;                       // coded at a bitrate, not a constant quality
   std::mutex mu;                           // the callback's thread and the caller's
   std::vector<Packet>* out = nullptr;      // where the callback appends during a call
   std::vector<uint8_t>* config = nullptr;  // the record the file names; empty: the probe's
@@ -156,9 +158,7 @@ struct PlatformEncoder::Impl {
       if (config->empty()) {
         *config = std::move(c);
       } else if (!c.empty() && c != *config) {
-        error = "VideoToolbox's keyframe at " + std::to_string(p.ms) +
-                " ms carries other parameter sets than the probe the file's track was opened with; "
-                "the file cannot name two (skill: replay)";
+        platform_same_record(*config, c, p.ms, error);
         return;
       }
     }
@@ -186,8 +186,8 @@ struct PlatformEncoder::Impl {
                  s);
       return false;
     }
-    const int64_t bitrate =
-        o.bitrate > 0 ? o.bitrate : std::llround(0.1 * o.width * o.height * o.fps);
+    const int64_t bitrate = o.bitrate > 0 ? o.bitrate : default_bitrate(o);
+    rated = o.quality <= 0;
     const auto key_frames = static_cast<int64_t>(std::max(1.0, std::round(o.fps * o.key_seconds)));
     VTSessionSetProperty(session, kVTCompressionPropertyKey_RealTime, kCFBooleanFalse);
     VTSessionSetProperty(session, kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse);
@@ -236,8 +236,7 @@ struct PlatformEncoder::Impl {
 
   bool encode(std::span<const uint8_t> i420, int64_t ms, std::vector<Packet>& to, std::string& e) {
     if (i420.size() != i420_bytes(width, height)) {
-      e = "a picture of " + std::to_string(i420.size()) + " bytes, not the " +
-          std::to_string(i420_bytes(width, height)) + " of I420 at the encoder's size";
+      e = platform_size_error(i420.size(), width, height);
       return false;
     }
     CVPixelBufferPoolRef pool = VTCompressionSessionGetPixelBufferPool(session);
@@ -282,11 +281,7 @@ PlatformEncoder::PlatformEncoder() = default;
 PlatformEncoder::~PlatformEncoder() = default;
 
 bool PlatformEncoder::open(PlatformCodec c, const PlatformVideoOptions& o, std::string& error) {
-  if (o.width <= 0 || o.height <= 0 || o.width % 2 != 0 || o.height % 2 != 0 || !(o.fps > 0)) {
-    error = "the platform encoder needs an even size and a frame rate over 0, not " +
-            std::to_string(o.width) + "x" + std::to_string(o.height);
-    return false;
-  }
+  if (!platform_options_ok(o, error)) return false;
   config_.clear();
   // The probe: a black picture through a session of the same settings, for the record the
   // file's track names before the first real packet exists.
@@ -325,6 +320,12 @@ bool PlatformEncoder::encode(std::span<const uint8_t> i420, int64_t ms, std::vec
 bool PlatformEncoder::flush(std::vector<Packet>&, std::string&) {
   // Every packet came out with its picture (encode waits for it).
   return true;
+}
+
+bool PlatformEncoder::set_bitrate(int64_t bits_per_second) {
+  if (!impl_ || !impl_->rated || bits_per_second <= 0) return false;
+  return VTSessionSetProperty(impl_->session, kVTCompressionPropertyKey_AverageBitRate,
+                              number(bits_per_second).get()) == noErr;
 }
 
 struct PlatformDecoder::Impl {

@@ -22,7 +22,7 @@
 // av1 the pictures are AV1 and the sound Opus, by the engine's own encoders (capture/codecs.hpp),
 // in a .webm, about a hundredth of the size (docs/replays.md § Compressed video), or in the
 // engine's own fragmented MP4 when the file's name ends .mp4 (capture/mp4.hpp). With `codec`
-// h264 or hevc the pictures go through the platform's own encoder (VideoToolbox on a Mac,
+// h264 or hevc the pictures go through the platform's own encoder (a Mac's, Windows' or Linux's,
 // capture/platform_video.hpp) into an .mp4, and `auto` takes h264 where there is one, else av1.
 //
 // ge:summary A run recorded: a view drawn at a frame rate, encoded by ffmpeg, and a contact sheet

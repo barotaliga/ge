@@ -20,8 +20,15 @@ include(cmake/Codecs.cmake)
 if(GE_ENCODERS)
   target_link_libraries(ge_play PRIVATE $<BUILD_INTERFACE:ge::aom> $<BUILD_INTERFACE:ge::opus>)
   target_compile_definitions(ge_play PRIVATE GE_ENCODERS=1)
-  # The platform's own encoder (engine/capture/videotoolbox.cpp): system frameworks, so nothing
-  # is downloaded for it.
+  # The platform's own encoder: on macOS and iOS (engine/capture/videotoolbox.cpp) the system's
+  # frameworks; on Windows (media_foundation.cpp) the system's libraries, opened when it runs; on
+  # Linux (vaapi.cpp) the player's VA-API, opened the same way, its headers alone downloaded.
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include(cmake/Vaapi.cmake)
+    target_include_directories(ge_play SYSTEM PRIVATE $<BUILD_INTERFACE:${GE_VAAPI_INCLUDE}>)
+    target_compile_definitions(ge_play PRIVATE GE_VAAPI=1)
+    target_link_libraries(ge_play PRIVATE $<BUILD_INTERFACE:${CMAKE_DL_LIBS}>)
+  endif()
   if(APPLE)
     foreach(fw VideoToolbox CoreMedia CoreVideo CoreFoundation)
       find_library(GE_FW_${fw} ${fw} REQUIRED)

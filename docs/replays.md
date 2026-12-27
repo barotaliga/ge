@@ -392,16 +392,42 @@ codes; `capture/platform_video.hpp` is the platform's half, one file a platform:
   packets are length-prefixed NAL units, which Matroska's V_MPEG4/ISO/AVC and V_MPEGH/ISO/HEVC and
   MP4's `avc1` and `hvc1` carry as they are. A `.webm` refuses them (WebM carries AV1 alone);
   `--container=mkv` puts them in a Matroska file.
-- **Later**: Media Foundation on Windows, MediaCodec on Android and VA-API on Linux fill the same
-  `PlatformEncoder`. A build without GE_ENCODERS, or a platform with none yet, answers `h264` with
-  what to pass instead and runs `auto` as AV1.
-- **Proved** by `tests/capture_platform_video_test.cpp` (on the macOS row: H.264 and HEVC
-  pictures coded a packet each, the first a keyframe, decoded back by VideoToolbox's decoder close
-  to what went in; the sync fixture recorded as an H.264 `.mp4`, every picture decoded and each
-  click within 3 ms of its step and each flash within a frame; everywhere: the words, NV12 with
-  padded strides, the fallback, the `.webm` refusal) and the `capture` lab's platform table and
-  `sync-platform` shot (the encoder that coded, the same sync check, ffmpeg decoding the file, and
-  a 720p frame's encode time, size and PSNR), measured, so every machine has one digest.
+- **Media Foundation** (`capture/media_foundation.cpp`, Windows; `mf_api.hpp` opens `mfplat.dll`
+  when it runs, since Windows' N editions have none and a program linked to it would not start
+  there): every transform of the machine that codes H.264 (or HEVC) from NV12 is tried in turn, a
+  graphics card's first and Windows' own H.264 on the processor last, and the first that codes a
+  black picture whole is taken. A card's transform is asynchronous: its events are read without
+  blocking, so a driver that stops answering is an error after 5 seconds and never a hang, and one
+  that holds a picture back until the next is waited for once and then gives its packets a call
+  late. Keyframes are asked for by the pictures' clock as well as by count.
+- **VA-API** (`capture/vaapi.cpp`, Linux; `va_api.hpp` opens the player's `libva` when it runs, its
+  headers alone downloaded by `cmake/Vaapi.cmake`): each render node is tried, High, Main then
+  Constrained Baseline, the full encoder then the low-power one, VBR, CBR then a constant
+  quantiser, and the parameter sets and slice headers are the engine's own
+  (`capture/h264_headers.hpp`) where the driver takes them. H.264 only; `hevc` says so. VA-API has
+  no decoder here: ffmpeg reads its files back.
+- **The way back.** A card with no driver, one that lists an encoder and fails its first picture,
+  a machine with no card and a build without GE_ENCODERS all end alike: `h264` answers with what
+  each encoder said and what to pass instead, and `auto` runs as AV1.
+- **A new bitrate** may be set between pictures (`VideoEncoder::set_bitrate`), which a stream over
+  a narrowing link needs; AV1 holds one too when it is opened with a `bitrate`.
+- **A simulated graphics card** (`capture/va_sim.hpp`) stands behind the same table of VA-API
+  functions on a machine with none: it holds the encoder to the interface's rules and codes real
+  H.264 with every macroblock uncompressed, so ffmpeg, which shares nothing with it, must give
+  back every picture bit for bit. Its options are the drivers a player may have (no High profile,
+  low-power only, its own headers, no rate control, a second card, one that fails).
+- **Later**: MediaCodec on Android, and HEVC on Linux.
+- **Proved** by `tests/capture_vaapi_test.cpp` (Linux on the simulated card, every kind of driver
+  decoded bit for bit, and the way back), `tests/capture_h264_test.cpp` (the headers and the
+  records) and `tests/capture_platform_video_test.cpp` (macOS and Windows: pictures coded a packet
+  each, the first a keyframe, decoded back by the platform's decoder close to what went in; the
+  sync fixture recorded as an H.264 `.mp4`, every picture decoded, each click within 3 ms of its
+  step and each flash within a frame; everywhere: the words, NV12 with padded strides, the
+  fallback, the `.webm` refusal), and by the `capture` lab's platform table and `sync-platform`
+  shot on a machine with an encoder (who coded, the same sync check, ffmpeg decoding the file, a
+  720p frame's encode time, size and PSNR), measured, so every machine has one digest. CI's
+  machines have no graphics card: they prove the system's software encoders, and a real card is
+  still to be tried (docs/goals/M23d4.md).
 
 ### Fragmented MP4 (M23d5)
 

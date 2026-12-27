@@ -11,6 +11,7 @@
 // ge:test tests/capture_codecs_test.cpp
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -132,6 +133,47 @@ TEST(av1_decodes_back_to_its_pictures_above_30_db_and_keys_on_its_interval) {
     if (any) worst = std::fmin(worst, luma_psnr(moving(k), got));
   }
   CHECK_MSG(worst > 30, ("worst luma PSNR " + std::to_string(worst)).c_str());
+}
+
+TEST(av1_at_a_bitrate_holds_it_and_follows_a_new_one) {
+  if (!gc::encoders_built()) return;
+  constexpr int kWide = 320, kHigh = 180, kFps = 30;
+  gc::Av1Options o;
+  o.width = kWide;
+  o.height = kHigh;
+  o.fps = kFps;
+  o.bitrate = 1'600'000;
+  gc::Av1Encoder e;
+  std::string error;
+  CHECK_MSG(e.open(o, error), error.c_str());
+  uint32_t x = 1;
+  // Noise that no encoder can predict, so only the rate control holds the size down.
+  const auto second = [&](int from) {
+    size_t bytes = 0;
+    std::vector<gc::Packet> packets;
+    for (int k = 0; k < kFps; k++) {
+      std::vector<uint8_t> f(gc::i420_bytes(kWide, kHigh));
+      for (uint8_t& b : f) {
+        x = x * 1664525 + 1013904223;
+        b = static_cast<uint8_t>(96 + (x >> 26));
+      }
+      CHECK(e.encode(f, (from * kFps + k) * 1000 / kFps, packets, error));
+    }
+    for (const gc::Packet& p : packets) bytes += p.data.size();
+    return static_cast<double>(bytes) * 8;
+  };
+  second(0);
+  const double high = second(1);
+  CHECK(e.set_bitrate(400'000));
+  second(2);
+  const double low = second(3);
+  std::fprintf(stderr, "AV1 told 1600 then 400 kbit/s: %.0f then %.0f\n", high / 1000, low / 1000);
+  CHECK(high > 1.0e6 && high < 2.4e6);
+  CHECK(low < 0.45 * high);
+  gc::Av1Encoder constant;
+  o.bitrate = 0;
+  CHECK(constant.open(o, error));
+  CHECK(!constant.set_bitrate(400'000));  // a constant quality holds no rate
 }
 
 TEST(opus_decodes_back_to_its_tone_above_20_db_once_its_preskip_is_dropped) {

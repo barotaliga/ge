@@ -1,14 +1,15 @@
 // The export's video codec by its word (engine/capture/video.hpp) and the platform's encoders
-// behind it (platform_video.hpp, VideoToolbox on macOS): the words and their codec ids, NV12 to
-// I420 and back with strides, a build or a machine with no platform encoder answering so and
+// behind it (platform_video.hpp: VideoToolbox, Media Foundation, VA-API): the words and their
+// codec ids, NV12 to I420 and back with strides, a machine with no platform encoder saying so and
 // `auto` falling back to AV1, a .webm refusing what it cannot carry; and where the platform has
 // an encoder, H.264 and HEVC pictures coded and decoded back close to what went in, a packet a
 // picture at its time with the first a keyframe and the codec private an avcC or hvcC record,
 // and the sync fixture recorded as an H.264 .mp4 decoding to every picture with each click on
 // its step.
 //
-// ge:summary Tests: the video codec by its word, NV12, the fallback, VideoToolbox's H.264 and HEVC
-// ge:keywords test h264 hevc videotoolbox platform-encoder auto fallback nv12 avcc hvcc decode
+// ge:summary Tests: the video codec by its word, NV12, the fallback, the platform's codecs
+// ge:keywords test h264 hevc videotoolbox media-foundation platform-encoder auto fallback
+// ge:keywords nv12 avcc hvcc decode
 // ge:skill replay testing
 // ge:test tests/capture_platform_video_test.cpp
 #include <algorithm>
@@ -42,6 +43,19 @@ namespace fs = std::filesystem;
 namespace {
 
 bool platform() { return !gc::platform_encoder_name().empty(); }
+
+// Whether this machine codes HEVC: every one of Apple's does; Windows does with a graphics card
+// that has it.
+bool codes_hevc() {
+  if (gc::platform_encoder_name() == "videotoolbox") return true;
+  if (!platform()) return false;
+  gc::VideoEncoder e;
+  gc::VideoEncoderOptions o;
+  o.width = 320;
+  o.height = 240;
+  std::string error;
+  return e.open("hevc", o, error);
+}
 
 std::vector<uint8_t> read_all(const std::string& path) {
   std::ifstream in(path, std::ios::binary);
@@ -98,7 +112,8 @@ void round_trip(const char* word, gc::VideoCodec want, const char* record) {
     in.push_back(moving(kW, kH, k));
     const size_t before = packets.size();
     CHECK_MSG(enc.encode(in.back(), gc::frame_ms(k, 30), packets, error), error.c_str());
-    CHECK(packets.size() == before + 1);  // a packet a picture, out with it
+    // A packet a picture, out with it; a Windows driver may hold one until the next.
+    CHECK(packets.size() == before + 1 || (k == 0 && packets.empty()));
   }
   CHECK(enc.flush(packets, error));
   CHECK(packets.size() == static_cast<size_t>(kFrames));
@@ -109,7 +124,8 @@ void round_trip(const char* word, gc::VideoCodec want, const char* record) {
     keys += packets[k].key ? 1 : 0;
   }
   CHECK(packets[0].key);
-  CHECK(keys >= 2 && keys < kFrames);  // a keyframe a second, not every picture
+  CHECK(keys >= 2 && keys < kFrames);               // a keyframe a second, not every picture
+  if (gc::platform_decoder_name().empty()) return;  // Linux: capture_vaapi_test decodes by ffmpeg
   gc::VideoDecoder dec;
   CHECK_MSG(dec.open(enc.matroska_codec(), priv, kW, kH, error), error.c_str());
   double worst = 0;
@@ -209,7 +225,7 @@ TEST(the_platforms_h264_codes_and_decodes_close_to_what_went_in) {
 }
 
 TEST(the_platforms_hevc_codes_and_decodes_close_to_what_went_in) {
-  if (!platform()) return;
+  if (!codes_hevc()) return;
   round_trip("hevc", gc::VideoCodec::kHevc, "HEVC");
 }
 
@@ -225,7 +241,8 @@ TEST(auto_takes_the_platforms_h264_where_there_is_one) {
 }
 
 TEST(the_sync_fixture_as_an_h264_mp4_decodes_every_picture_with_each_click_on_its_step) {
-  if (!platform() || !gc::encoders_built()) return;  // Opus is the engine's own
+  // Opus is the engine's own encoder.
+  if (gc::platform_decoder_name().empty() || !gc::encoders_built()) return;
   constexpr int64_t kSteps = 600;
   constexpr double kFps = 30;
   const fs::path dir = fs::temp_directory_path() / "ge_capture_platform_video_test";
