@@ -257,9 +257,7 @@ void draw_servers_letters(ui::DrawList& list, ServersPage& page, ServersSheet sh
   else if (page.filtering())
     foot = s.foot(said, true, {"left/right change", "v done"});
   else if (page.wants_text())
-    foot =
-        s.foot(said.empty() ? facts : said, !said.empty(),
-               {"enter list", "esc clear"});
+    foot = s.foot(said.empty() ? facts : said, !said.empty(), {"enter list", "esc clear"});
   else
     foot = s.foot(said.empty() ? facts : said, !said.empty(), list_keys(page, picked));
 
@@ -268,12 +266,12 @@ void draw_servers_letters(ui::DrawList& list, ServersPage& page, ServersSheet sh
   if (page.hidden() > 0) state += ", " + std::to_string(page.hidden()) + " hidden";
   if (going) state += ", asking";
   s.to_right(k.plain(state), s.right, y - k.pitch * 0.75f - k.h, LetterInk::label);
-  buttons.push_back({br::Press::find,
-                     s.search_box(page.search(), page.wants_text(),
-                                  "player, map, mod, mode or ping:<60", s.left, y,
-                                  s.inner(), static_cast<double>(page.clock_us()) * 1e-6),
-                     {},
-                     -1});
+  buttons.push_back(
+      {br::Press::find,
+       s.search_box(page.search(), page.wants_text(), "player, map, mod, mode or ping:<60", s.left,
+                    y, s.inner(), static_cast<double>(page.clock_us()) * 1e-6),
+       {},
+       -1});
   y = filter_line(s, page, y + k.pitch * 1.5f, buttons);
 
   const ListRoom room =

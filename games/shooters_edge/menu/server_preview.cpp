@@ -72,7 +72,8 @@ void draw_server_preview(ui::DrawList& list, ServersPage& page, const LetterKit&
   const std::string said = page.said();
   const float foot = s.foot(
       said.empty() ? cut_text(gn::to_string(e.address) + "   " + who, across) : said, !said.empty(),
-      {"enter join", "t spectate", "up/down player", "left/right server", "n friend", "space back"});
+      {"enter join", "t spectate", "up/down player", "left/right server", "n friend",
+       "space back"});
 
   // Not all the way across a wide window: few players' letters would be larger than in the game.
   const float room = w > h ? s.inner() * 0.75f : s.inner();

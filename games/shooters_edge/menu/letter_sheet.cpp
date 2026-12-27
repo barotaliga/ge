@@ -41,7 +41,7 @@ size_t key_of(std::string_view hint) {
   static constexpr std::string_view kNamed[] = {"enter",   "esc",        "space", "del",
                                                 "up/down", "left/right", "tab"};
   const size_t end = std::min(hint.find(' '), hint.size());
-  const bool key = end == 1 || std::ranges::contains(kNamed, hint.substr(0, end));
+  const bool key = end == 1 || std::ranges::find(kNamed, hint.substr(0, end)) != std::end(kNamed);
   return key ? std::min(end + 1, hint.size()) : 0;
 }
 
@@ -50,7 +50,8 @@ size_t key_of(std::string_view hint) {
 std::vector<std::string> pack_keys(std::span<const std::string_view> keys, size_t n) {
   std::vector<std::string> out(1);
   for (const std::string_view key : keys) {
-    if (!out.back().empty() && out.back().size() + kHintGap.size() + key.size() > n) out.emplace_back();
+    if (!out.back().empty() && out.back().size() + kHintGap.size() + key.size() > n)
+      out.emplace_back();
     if (!out.back().empty()) out.back() += kHintGap;
     out.back() += key;
   }
@@ -99,9 +100,7 @@ float LetterSheet::foot(const std::string& says, bool news,
   const std::vector<std::string> lines = pack_keys(keys, n);
   const float top = std::floor(static_cast<float>(height) - (sided ? 0 : k.foot_h) -
                                k.pitch * (static_cast<float>(lines.size()) + 1.75f));
-  const auto from = [&](size_t size) {
-    return k.centred ? std::floor((w - wide(size)) / 2) : x;
-  };
+  const auto from = [&](size_t size) { return k.centred ? std::floor((w - wide(size)) / 2) : x; };
   const std::string told = cut_text(k.plain(says), n);
   put(told, from(told.size()), top, news ? LetterInk::lit : LetterInk::value);
   for (size_t i = 0; i < lines.size(); i++) {
