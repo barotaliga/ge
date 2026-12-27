@@ -8,12 +8,13 @@
 //
 // ge:summary Reads a zip archive from memory: the checked directory and stored or deflated entries
 // ge:keywords zip archive central directory deflate stored crc32 entry unpack refuse lzma zstd
-// ge:keywords bzip2 zip-listing read_zip_file one-file
+// ge:keywords bzip2 zip-listing list_zip_in read_zip_in remote-zip read_zip_file one-file
 // ge:skill vfs
 // ge:test tests/vfs_zip_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -47,6 +48,14 @@ bool list_zip_file(const std::string& path, std::vector<ZipEntry>* out, std::str
 // With `out` null only the directory is read: whether the zip holds the file.
 bool read_zip_file(const std::string& path, std::string_view name, std::vector<uint8_t>* out,
                    std::string* error);
+// The bytes of a file from `at` on, as many as `out` holds; false when they are not there.
+using BytesAt = std::function<bool(uint64_t at, std::span<uint8_t> out)>;
+// The same two of a zip of `size` bytes that is anywhere else (a site's, read in pieces); `named`
+// in a refusal.
+bool list_zip_in(const BytesAt& from, uint64_t size, const std::string& named,
+                 std::vector<ZipEntry>* out, std::string* error);
+bool read_zip_in(const BytesAt& from, uint64_t size, const std::string& named,
+                 std::string_view name, std::vector<uint8_t>* out, std::string* error);
 // The entry whose name equals `name` ignoring ASCII case and treating '\\' as '/', or nullptr.
 const ZipEntry* zip_find(const Zip& zip, std::string_view name);
 // An entry's bytes, unpacked and checked against its CRC-32; false with the reason.

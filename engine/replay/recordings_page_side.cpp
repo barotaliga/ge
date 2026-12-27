@@ -59,6 +59,11 @@ void RecordingsPage::State::open_side(RecordingsSide s) {
 // The panel's list for the row picked as it is now; the row picked in it stays by its place.
 void RecordingsPage::State::build_side() {
   const RecordingFacts* f = picked();
+  // Another row picked while a list of a file's own stands: one on the net has no such list yet.
+  if (f != nullptr && on_the_net(*f) &&
+      (side == RecordingsSide::moments || side == RecordingsSide::players ||
+       side == RecordingsSide::share))
+    side = RecordingsSide::scores;
   told = f != nullptr && setup.story && side != RecordingsSide::scores ? setup.story(*f) : nullptr;
   side_rows.clear();
   side_acts.clear();
@@ -191,7 +196,7 @@ void RecordingsPage::State::tell_together() {
   const RecordingRows& rows = rows_of(here);
   const auto add = [&](SideRow row, uint32_t of) {
     side_rows.push_back(std::move(row));
-    side_acts.push_back({.kind = Act::Kind::play, .found = {of, here.packed}});
+    side_acts.push_back({.kind = Act::Kind::play, .found = {of, here.in}});
   };
   if (const int32_t s = rows.groups.series_of[here.row]; s >= 0) {
     const RecordingGroup& series = rows.groups.all[static_cast<size_t>(s)];

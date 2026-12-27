@@ -18,18 +18,24 @@
 // moments, its players, the player's own matches, what belongs with it, and ways to hand it on.
 // While one is up, the presses that step and choose go to it.
 //
+// ON THE NET. With `net` handed in, the player's sites (net_recordings.hpp) are asked when the page
+// opens, and what they list stands in the list beside his own files. ENTER fetches one and plays it
+// if it is still the one picked when it is here; H, P, V and X fetch first too. The folders' list
+// has the sites after the folders, and an address is typed there.
+//
 // A LETTER IS A KEY unless the player is on the search row or writing tags (`typing()`).
 //
 // THE LIST KEEPS THE ROW while the library reads on: more recordings come in above and below, and
 // the one picked stays picked, by its path.
 //
 // WHAT A GAME HANDS IN it gets keys for: with no `story` there is neither H nor P, with no `films`
-// no V, and the keys told leave them out (`keys`). A page left for a recording it started is not
-// opened again: it stands as it was. `open` is a new visit.
+// no V, with no `net` no sites, and the keys told leave them out (`keys`). A page left for a
+// recording it started is not opened again: it stands as it was. `open` is a new visit.
 //
 // ge:summary The recordings page any game opens: search, places, panel lists, marks, folders, play
 // ge:keywords demos-page recordings-page watch-a-demo demo-browser search scoreboard folders
 // ge:keywords menu_demo_sort menu_demo_columns add-folder change-folder space-opens-scores
+// ge:keywords add-from-the-net demos-from-the-net
 // ge:keywords recordings_page moments my-matches favourite tags share-a-demo
 // ge:skill ui replay
 // ge:test tests/replay_recordings_page_test.cpp
@@ -46,6 +52,7 @@
 #include "console/cvar.hpp"
 #include "replay/library_search.hpp"
 #include "replay/library_settings.hpp"
+#include "replay/net_recordings.hpp"
 #include "ui/draw.hpp"
 #include "ui/list_page.hpp"
 
@@ -102,6 +109,7 @@ struct RecordingsSetup {
   std::function<void(const std::string& path)> reveal{};  // a file shown in its folder
   // A picture of the map drawn over the box, behind the scores; false when there is none.
   std::function<bool(ui::DrawList& out, const ui::Rect& box, const std::string& map)> map_picture{};
+  NetRecordings* net = nullptr;  // the player's sites on the net; null: no such thing
 };
 
 enum class RecordingsView : uint8_t { list, board, folders, columns };
@@ -176,6 +184,9 @@ class RecordingsPage {
   bool tagging() const;  // the row holds tags and a note
   const std::string& words() const;
   const std::string& tag_words() const;
+  const std::string& address() const;  // of a site, being typed in the folders' list
+  bool takes_sites() const;            // the folders' list ends in "ADD FROM THE NET"
+  bool asking_the_net() const;
   std::string place() const;  // the folder listed, "ALL DEMOS" for every one
   bool on_folders() const;    // the FOLDERS button is picked
 
@@ -211,7 +222,9 @@ class RecordingsPage {
 
   struct Folder {
     std::string path;
-    bool own = false;  // the game's: it stays
+    bool own = false;    // the game's: it stays
+    bool site = false;   // on the net: `path` is its address
+    std::string says{};  // beside it
   };
   const std::vector<Folder>& folders() const;  // the row after the last adds one
   size_t folder_selected() const;
