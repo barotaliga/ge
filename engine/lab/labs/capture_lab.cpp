@@ -11,7 +11,7 @@
 // capture/codecs.hpp): the same sync check through the decoders, with ffmpeg decoding the .webm,
 // the same again in the engine's fragmented MP4 (and that file cut short, read to its last
 // whole fragment), and what the AV1 encoder costs at 720p and 1080p at three qualities. Last the
-// PLATFORM'S OWN ENCODERS (capture/platform_video.hpp: VideoToolbox's H.264 and HEVC on a Mac):
+// PLATFORM'S OWN ENCODERS (capture/platform_video.hpp: a Mac's, Windows' or Linux's):
 // which encoder coded, the sync fixture as an .mp4 through them and back, and a 720p frame's cost.
 // Those numbers are all measured, so a build without the encoders (GE_ENCODERS=OFF) or a machine
 // without a platform encoder has the same digest.
@@ -644,11 +644,15 @@ void platform(gl::Lab& lab, int64_t steps, const fs::path& dir, bool ffmpeg, int
   const std::string title = "THE SAME, AS THE PLATFORM'S H.264 AND HEVC IN AN .MP4";
   const std::string about =
       "The sync fixture exported at 30 fps through the platform's encoder (VideoToolbox on a "
-      "Mac) and decoded back by its decoder: the first row H.264, the second HEVC, each 240 ms "
+      "Mac, Media Foundation on Windows, VA-API on Linux) and decoded back by its decoder: the "
+      "first row H.264, the second HEVC, each 240 ms "
       "round its first click.";
   const std::string look =
       "The wave starting within 3 ms of the red line in each row, and the first white box after "
       "it by less than one box's width.";
+  // Linux's encoder has no decoder beside it: tests/capture_vaapi_test.cpp and the row below are
+  // read back by ffmpeg.
+  const bool decodes = !gc::platform_decoder_name().empty();
   if (gc::platform_encoder_name().empty() || !gc::encoders_built()) {
     lab.note("this build or platform has no platform video encoder: its rows are skipped");
     gl::Picture blank = gl::create_picture(480, 60, {250, 250, 252, 255});
@@ -678,6 +682,10 @@ void platform(gl::Lab& lab, int64_t steps, const fs::path& dir, bool ffmpeg, int
     o.height = 720;
     std::string error;
     if (!enc.open(codec, o, error)) {
+      if (codec == "hevc" && gc::platform_encoder_name() != "videotoolbox") {
+        lab.note("this machine has no HEVC encoder: " + error);
+        continue;
+      }
       std::string why = "the platform's " + codec + " encoder did not open: ";
       why += error;
       lab.fail(why, "Run tests/capture_platform_video_test.cpp on this machine (skill: replay).");
@@ -717,8 +725,8 @@ void platform(gl::Lab& lab, int64_t steps, const fs::path& dir, bool ffmpeg, int
       worst = std::max(worst, c.lit_ms < 0 ? 1e9 : c.lit_ms - c.due_ms);
     }
     const auto pictures = static_cast<int64_t>(t.pictures.size());
-    if (!t.error.empty() || worst >= 1000.0 / 30 + 3 || off > 3 || t.clicks.empty() ||
-        pictures != t.frames || decoded != static_cast<int>(frames.size())) {
+    if (decodes && (!t.error.empty() || worst >= 1000.0 / 30 + 3 || off > 3 || t.clicks.empty() ||
+                    pictures != t.frames || decoded != static_cast<int>(frames.size()))) {
       bad++;
     }
     if (ffmpeg && (!t.ffmpeg_decodes || t.ffmpeg_frames != t.frames)) bad++;
@@ -734,7 +742,7 @@ void platform(gl::Lab& lab, int64_t steps, const fs::path& dir, bool ffmpeg, int
     lab.metric(key + ".720p.encode-ms", ms, "ms", gl::Det::measured);
     lab.metric(key + ".720p.mb-per-minute", mb_min, "MB", gl::Det::measured);
     lab.metric(key + ".720p.psnr-db", psnr, "dB", gl::Det::measured);
-    if (!t.error.empty()) {
+    if (decodes && !t.error.empty()) {
       lab.fail("the platform's " + codec + " export failed: " + t.error,
                "Run tests/capture_platform_video_test.cpp on this machine (skill: replay).");
     }
@@ -746,7 +754,8 @@ void platform(gl::Lab& lab, int64_t steps, const fs::path& dir, bool ffmpeg, int
     lab.fail(std::to_string(bad) +
                  " platform exports out of sync, not decoded whole by the platform's decoder or "
                  "by ffmpeg",
-             "Read capture/videotoolbox.cpp; run tests/capture_platform_video_test.cpp on this "
+             "Read the platform's file (capture/platform_video.hpp names it); run "
+             "tests/capture_platform_video_test.cpp on this "
              "machine (skill: replay).");
   }
   lab.shot({shot_id, title, about, look, {}}, strips(takes, title), gl::Det::measured);

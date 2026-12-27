@@ -105,6 +105,12 @@ struct Av1Encoder::Impl {
   }
 };
 
+namespace {
+unsigned kilobits(int64_t bits_per_second) {
+  return static_cast<unsigned>(std::clamp<int64_t>(bits_per_second / 1000, 50, 200'000));
+}
+}  // namespace
+
 Av1Encoder::Av1Encoder() = default;
 Av1Encoder::~Av1Encoder() = default;
 
@@ -131,7 +137,16 @@ bool Av1Encoder::open(const Av1Options& o, std::string& error) {
   c.g_threads = static_cast<unsigned>(std::max(1, o.threads));
   c.g_lag_in_frames = 0;
   c.g_error_resilient = 0;
-  c.rc_end_usage = AOM_Q;
+  c.rc_end_usage = o.bitrate > 0 ? AOM_CBR : AOM_Q;
+  if (o.bitrate > 0) {
+    c.rc_target_bitrate = kilobits(o.bitrate);
+    c.rc_min_quantizer = static_cast<unsigned>(std::min(o.crf, 40));
+    c.rc_max_quantizer = 63;
+    // Half a second may gather before a picture is made smaller: what a viewer's buffer hides.
+    c.rc_buf_sz = 1000;
+    c.rc_buf_initial_sz = c.rc_buf_optimal_sz = 500;
+    c.rc_undershoot_pct = c.rc_overshoot_pct = 50;
+  }
   c.kf_mode = AOM_KF_AUTO;
   c.kf_min_dist = 0;
   c.kf_max_dist =
@@ -210,6 +225,14 @@ bool Av1Encoder::flush(std::vector<Packet>& out, std::string& error) {
     return false;
   }
   return drain(impl_->ctx, out);
+}
+
+bool Av1Encoder::set_bitrate(int64_t bits_per_second) {
+  if (!impl_ || !impl_->open || bits_per_second <= 0 || impl_->cfg.rc_end_usage != AOM_CBR) {
+    return false;
+  }
+  impl_->cfg.rc_target_bitrate = kilobits(bits_per_second);
+  return aom_codec_enc_config_set(&impl_->ctx, &impl_->cfg) == AOM_CODEC_OK;
 }
 
 struct Av1Decoder::Impl {
@@ -399,6 +422,7 @@ bool Av1Encoder::encode(std::span<const uint8_t>, int64_t, std::vector<Packet>&,
   return false;
 }
 bool Av1Encoder::flush(std::vector<Packet>&, std::string&) { return true; }
+bool Av1Encoder::set_bitrate(int64_t) { return false; }
 
 struct Av1Decoder::Impl {};
 Av1Decoder::Av1Decoder() = default;

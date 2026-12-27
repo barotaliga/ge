@@ -58,6 +58,7 @@ bool VideoEncoder::open(std::string_view word, const VideoEncoderOptions& o, std
   a.threads = o.threads;
   a.key_seconds = o.key_seconds;
   a.still = o.still;
+  a.bitrate = o.bitrate;
   if (!av1_.open(a, error)) return false;
   codec_ = VideoCodec::kAv1;
   private_ = av1_codec_private(av1_.sequence_header());
@@ -72,6 +73,11 @@ bool VideoEncoder::encode(std::span<const uint8_t> i420, int64_t ms, std::vector
 
 bool VideoEncoder::flush(std::vector<Packet>& out, std::string& error) {
   return codec_ == VideoCodec::kAv1 ? av1_.flush(out, error) : platform_.flush(out, error);
+}
+
+bool VideoEncoder::set_bitrate(int64_t bits_per_second) {
+  return codec_ == VideoCodec::kAv1 ? av1_.set_bitrate(bits_per_second)
+                                    : platform_.set_bitrate(bits_per_second);
 }
 
 std::string VideoEncoder::encoder() const {

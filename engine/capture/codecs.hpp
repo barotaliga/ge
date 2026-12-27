@@ -48,6 +48,8 @@ struct Av1Options {
   int speed = 9;  // libaom's realtime speed, 7..11: higher is faster and larger
   int threads = 4;
   double key_seconds = 2;
+  // > 0: held to this many bits a second, for a stream; `crf` is then the best quality it may use.
+  int64_t bitrate = 0;
   // One picture to keep (a screenshot, capture/still.hpp): every picture a keyframe. libaom is
   // built realtime only (cmake/Codecs.cmake), so a still is coded by the same mode at `speed`.
   bool still = false;
@@ -67,6 +69,8 @@ class Av1Encoder {
               std::string& error);
   // Whatever the encoder still holds.
   bool flush(std::vector<Packet>& out, std::string& error);
+  // A new bitrate from the next picture on; false when it was opened without one.
+  bool set_bitrate(int64_t bits_per_second);
   // The sequence header OBU (empty before open).
   const std::vector<uint8_t>& sequence_header() const { return sequence_header_; }
 

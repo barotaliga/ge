@@ -45,7 +45,7 @@ struct VideoEncoderOptions {
   int crf = 32;
   int speed = 9;
   int threads = 4;
-  // The platform's: bits a second; 0 is its default (capture/platform_video.hpp).
+  // Bits a second. 0: the platform's default (capture/platform_video.hpp), AV1 at `crf`.
   int64_t bitrate = 0;
   // One picture to keep (capture/still.hpp): AV1 as a keyframe at `crf` and `speed`, the
   // platform's at the constant `quality` (0..1) in place of a bitrate.
@@ -60,6 +60,9 @@ class VideoEncoder {
   bool encode(std::span<const uint8_t> i420, int64_t ms, std::vector<Packet>& out,
               std::string& error);
   bool flush(std::vector<Packet>& out, std::string& error);
+
+  // A new average bitrate from the next picture on; false when the encoder holds none.
+  bool set_bitrate(int64_t bits_per_second);
 
   VideoCodec codec() const { return codec_; }
   std::string_view matroska_codec() const { return matroska_codec_of(codec_); }
