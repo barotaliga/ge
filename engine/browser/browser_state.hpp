@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -117,6 +118,7 @@ struct Routes {
   bool finding{false};
   bool ready{false};
   bool started{false};
+  bool told{true};  // false: the key turned them on, and the note says what was found
 };
 
 struct ServerBrowser::State {
@@ -134,6 +136,10 @@ struct ServerBrowser::State {
   void show(BrowserView v);
   void read_letters(BrowserInput& in);
   void press_filters(ServerBrowser& page, const BrowserInput& in);
+  void turn_routes();
+  BrowserResult start_join(ServerBrowser& page);  // the picked server
+  // Quick join (browser_quick.cpp).
+  void step_quick(ServerBrowser& page);
   // The console, when there is one (browser_settings.cpp).
   void put(std::string_view name, std::string_view value);
   void say(std::string_view line);
@@ -271,6 +277,14 @@ struct ServerBrowser::State {
   std::vector<std::pair<int64_t, net::Address>> recent;  // the last joined, the latest first
   std::vector<ServerGroup> groups;                       // per entry
   mutable std::map<std::string, bool> maps_had;          // asked of the game once an open
+
+  std::function<BrowserGame()> offered;
+  int64_t listed_us{-1};  // when the list was last asked for
+  struct Quick {
+    bool looking{false};
+    bool joined{false};  // `input` has yet to say so
+    int64_t since_us{0};
+  } quick;
 
   struct Wait {
     net::Transport own;

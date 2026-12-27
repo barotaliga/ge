@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "browser/browser_state.hpp"
@@ -62,6 +63,10 @@ bool BrowserInput::*button_key(Press p) {
       return &BrowserInput::friended;
     case Press::save:
       return &BrowserInput::save;
+    case Press::quick:
+      return &BrowserInput::quick;
+    case Press::routes:
+      return &BrowserInput::routes;
     case Press::door:
     case Press::filter:
     case Press::saved:
@@ -158,7 +163,8 @@ bool acts(const BrowserInput& in) {
       &BrowserInput::ping,    &BrowserInput::watch,    &BrowserInput::favourite,
       &BrowserInput::wait,    &BrowserInput::find,     &BrowserInput::panel,
       &BrowserInput::preview, &BrowserInput::friended, &BrowserInput::save,
-      &BrowserInput::erase,   &BrowserInput::remove,   &BrowserInput::click};
+      &BrowserInput::erase,   &BrowserInput::remove,   &BrowserInput::click,
+      &BrowserInput::quick,   &BrowserInput::routes};
   return steps(in) || in.saved >= 0 || in.filter >= 0 || !in.typed.empty() ||
          std::any_of(std::begin(kKeys), std::end(kKeys), [&](auto key) { return in.*key; });
 }
@@ -186,6 +192,7 @@ void ServerBrowser::State::read_letters(BrowserInput& in) {
       {"bB", &BrowserInput::favourite}, {"sS", &BrowserInput::save},
       {"rR", &BrowserInput::refresh},   {"oO", &BrowserInput::flip},
       {"eE", &BrowserInput::empty},     {"mM", &BrowserInput::mode},
+      {"jJ", &BrowserInput::quick},     {"xX", &BrowserInput::routes},
   };
   const char first = in.typed.front();
   in.typed.clear();
@@ -249,7 +256,11 @@ void ServerBrowser::State::press_filters(ServerBrowser& page, const BrowserInput
 BrowserResult ServerBrowser::input(const BrowserInput& given) {
   State& st = *st_;
   BrowserInput in = given;
-  if (acts(in)) st.after_key.clear();
+  if (std::exchange(st.quick.joined, false)) return BrowserResult::join;
+  if (acts(in)) {
+    st.after_key.clear();
+    st.quick.looking = false;
+  }
   if (press_buttons(st, in)) return BrowserResult::door;
   if (st.rows.empty() && st.view == BrowserView::preview) st.show(BrowserView::list);
   if (st.searching && !in.typed.empty()) {  // a letter is a letter here, whatever else it means
@@ -263,6 +274,14 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
   if (in.saved >= 0) toggle_saved(in.saved);
   if (in.refresh && st.opened) {
     refresh();
+    return BrowserResult::none;
+  }
+  if (in.quick) {
+    quick_join();
+    return std::exchange(st.quick.joined, false) ? BrowserResult::join : BrowserResult::none;
+  }
+  if (in.routes) {
+    st.turn_routes();
     return BrowserResult::none;
   }
   if (st.view == BrowserView::filters) {
@@ -327,7 +346,13 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
     if (in.wait) press_wait(*this, st, at);
     if (in.favourite || in.wait) return BrowserResult::none;
     const net::ServerEntry& e = st.list.entries[static_cast<size_t>(at)];
-    if (const std::string how = in.watch ? st.watch_words(e) : ""; !how.empty()) {
+    if (in.watch) {
+      const std::string how = st.watch_words(e);
+      if (how.empty()) {
+        st.after_key =
+            can_watch() ? "This server can't be watched." : "This game can't watch a match.";
+        return BrowserResult::none;
+      }
       st.address = net::to_string(e.address);
       if (st.con != nullptr) st.con->append(how);
       return BrowserResult::join;
@@ -341,12 +366,29 @@ BrowserResult ServerBrowser::input(const BrowserInput& given) {
     wants = on ? wants || in.click : wants && !in.click;
   }
   if (!wants || st.pick_entry() < 0) return BrowserResult::none;
-  join_picked(st);
-  if (st.k.hops.find)
-    route_join(st.address, false);
-  else if (st.con != nullptr)
-    st.con->append("connect " + st.address);
+  return st.start_join(*this);
+}
+
+BrowserResult ServerBrowser::State::start_join(ServerBrowser& page) {
+  join_picked(*this);
+  if (k.hops.find)
+    page.route_join(address, false);
+  else if (con != nullptr)
+    con->append("connect " + address);
   return BrowserResult::join;
+}
+
+void ServerBrowser::State::turn_routes() {
+  if (game.routes.ask == nullptr) {
+    after_key = "This game knows no other way to a server.";
+    return;
+  }
+  const bool on = !k.hops.find;
+  put("sb_findroutes", on ? "1" : "0");
+  routes.finding = routes.ready = routes.started = false;
+  routes.table = {};
+  routes.told = !on;
+  after_key = on ? "Looking for faster ways to the servers." : "Straight to the servers again.";
 }
 
 BrowserView ServerBrowser::view() const { return st_->view; }

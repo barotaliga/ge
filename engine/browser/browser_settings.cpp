@@ -1,9 +1,9 @@
 // The server browser page's player settings (every sb_ name, its help and values) bound to the
-// page's fields, its two commands, and the few ways it writes to or reads from a console.
+// page's fields, its three commands, and the few ways it writes to or reads from a console.
 //
 // ge:summary The server browser page's sb_ settings, connectbr and observebr, console helpers
 // ge:keywords server-browser sb-settings sb_lan sb_hubmasters sb_rendezvous sb_liveupdate
-// ge:keywords connectbr observebr settings-table
+// ge:keywords connectbr observebr quickjoin settings-table
 // ge:skill net console
 // ge:test tests/browser_server_browser_test.cpp
 
@@ -255,7 +255,7 @@ constexpr std::array<RouteCommand, 2> kRouteCommands = {{
      "connect observebr", false},
     {"observebr",
      "observebr <host>[:port]: Watches a server by the fastest route the server browser found.",
-     "connectbr", true},
+     "observe connectbr", true},
 }};
 
 // Text a console would set, written straight into a field.
@@ -297,6 +297,10 @@ void ServerBrowser::attach(console::Console& con) {
         });
     con.set_command_related(word, c.related);
   }
+  con.add_command("quickjoin",
+                  "quickjoin: Joins the best server the server browser's search and filters leave.",
+                  [this](console::Console&, const console::Args&) { quick_join(); });
+  con.set_command_related("quickjoin", "connectbr sb_filters");
 }
 
 void ServerBrowser::State::put(std::string_view name, std::string_view value) {
