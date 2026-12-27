@@ -141,7 +141,7 @@ std::string skin_css(std::string_view game, const GameSkin& skin) {
   if (skin.letters.width >= 16) {
     char gap[32];
     std::snprintf(gap, sizeof gap, "-%d.%02dem", skin.spacing / 100, skin.spacing % 100);
-    const std::string sheet = url + "letters.png)";
+    const std::string sheet = "var(--sheet," + url + "letters.png))";
     css += at + " .gl i{margin-right:" + gap + ";image-rendering:" + crisp + ";";
     css += skin.tint ? "-webkit-mask-image:" + sheet + ";mask-image:" + sheet +
                            ";background-color:var(--c,var(--ink))}\n"
@@ -177,6 +177,25 @@ void wear_page(std::string& page, std::string_view game) {
   page.insert(root + 5, " class=\"" + skin_class(game) + "\"");
 }
 
+bool skin_picture_name(std::string_view name) {
+  return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+  });
+}
+
+namespace {
+// The board picture `name` ("p/<picture>.png") asks for, null when the skin has none.
+const CardPicture* board_picture(const GameSkin& skin, std::string_view name) {
+  constexpr std::string_view kAt = "p/", kPng = ".png";
+  if (name.rfind(kAt, 0) != 0 || name.size() <= kAt.size() + kPng.size() ||
+      name.substr(name.size() - kPng.size()) != kPng)
+    return nullptr;
+  const auto it =
+      skin.pictures.find(name.substr(kAt.size(), name.size() - kAt.size() - kPng.size()));
+  return it == skin.pictures.end() ? nullptr : &it->second;
+}
+}  // namespace
+
 bool skin_answer(const Stills* stills, std::string_view path, Answer& out) {
   constexpr std::string_view kSkin = "/skin/", kCss = ".css";
   if (stills == nullptr || path.rfind(kSkin, 0) != 0) return false;
@@ -200,10 +219,10 @@ bool skin_answer(const Stills* stills, std::string_view path, Answer& out) {
   const CardPicture* p = letters                ? &skin->letters
                          : name == "banner.jpg" ? &skin->banner
                          : name == "tile.jpg"   ? &skin->tile
-                                                : nullptr;
+                                                : board_picture(*skin, name);
   if (p == nullptr || p->width <= 0 || p->rgba.size() != size_t(p->width) * size_t(p->height) * 4)
     return false;
-  out = picture(*p, letters);
+  out = picture(*p, letters || name.rfind("p/", 0) == 0);
   return true;
 }
 

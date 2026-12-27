@@ -11,6 +11,7 @@
 #include <string>
 
 #include "forward/forward.hpp"
+#include "hub/browse.hpp"
 
 namespace ge::hub {
 
@@ -286,6 +287,9 @@ bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,
   }
   n->record_hash = h;
   if (!n->have || s.phase != n->status.phase) n->phase_us = now_us;
+  // A team named without its colour would be drawn black.
+  for (size_t i = 0; i < s.teams.size(); i++)
+    if (s.teams[i].colour == 0) s.teams[i].colour = team_rgb(s.teams[i].name, i);
   n->status = std::move(s);
   // A node pinned by hand has no master's list to say its kind: its record says it.
   if (n->pinned) n->kind = n->status.kind;

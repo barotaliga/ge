@@ -23,6 +23,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -45,6 +46,9 @@ struct GameSkin {
   bool smooth = false;  // the pictures are filtered; false: a texel is a crisp square
   bool tint = false;    // the letters are a shape: drawn in the page's ink or a ^digit's colour
   uint8_t spacing = 0;  // how much each letter closes up on the last, hundredths of a cell
+  // The pictures a board may name (board.hpp), by a name of lower-case letters, digits, `_` and
+  // `-`.
+  std::map<std::string, CardPicture, std::less<>> pictures;
   // Colours, 0xRRGGBB.
   uint32_t ground = 0x141414, panel = 0x0c0c0c, ink = 0xe0e0e0, dim = 0x9a9a9a, line = 0x3a3a3a,
            accent = 0x8a3a14;
@@ -72,8 +76,11 @@ void wear_page(std::string& page, std::string_view game);
 // The link to a game's stylesheet, for a page whose cards wear it.
 std::string skin_link(std::string_view game);
 
-// `/skin/<game>.css`, `/skin/<game>/letters.png`, `banner.jpg`, `tile.jpg`: false when `path` is
-// none of them or the game has no skin.
+// Whether `name` can be a board picture's: what an address and a style hold without escaping.
+bool skin_picture_name(std::string_view name);
+
+// `/skin/<game>.css`, `/skin/<game>/letters.png`, `banner.jpg`, `tile.jpg`, `p/<picture>.png`:
+// false when `path` is none of them or the game has no skin.
 bool skin_answer(const Stills* stills, std::string_view path, Answer& out);
 
 }  // namespace ge::hub

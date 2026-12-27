@@ -299,6 +299,20 @@ into `build/<preset>/hub-content/` by game id and passes that as `--content`. A 
 fetched for its viewer gets its still too: the game is told the folder (`HubStills::also_read`),
 and a map the content lacks is looked for again a minute later.
 
+### The scores on a card
+
+A card that wears a look shows the scores over the map's picture, as the game's own scoreboard
+shows them (`engine/hub/board.hpp`). The game says what stands where, in its screen's units:
+`HubStills::board(game, status, BoardSheet&)` fills a list of letters, pictures (by their name in
+`GameSkin::pictures`) and fills. The page draws them over the darkened still, scaled to its width,
+and the picture grows with the rows, so a full server is never cut. Letters are the skin's sheet,
+or one the item names. The hook runs at every page view: a pure function of the record, which has
+the names, scores, pings, teams and who is watching; a column it cannot fill is left out.
+
+A game with a look and no board of its own has the plain one: the teams' totals, a line, a row a
+player by score, who is watching at the foot. A card without a look keeps its list of players, and
+a server nobody plays on shows its map alone.
+
 ## Watching in a browser
 
 A hub page shows a match with the ENGINE ITSELF: a viewer built from the same C++ as the game,
@@ -313,7 +327,7 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | Its channels | A TV node that broadcasts a playlist of recordings (`setv --playlist`, `docs/tv.md` § A playlist on the air) is a CHANNEL: the front page lists it, and its Watch page (the node's stream 0) plays the recording on the air at the broadcast's moment, the same for every visitor. The viewer steps off it and back (next, previous, shuffle, the playlist, Back to live), and writes what plays after the address's `#` (`demo=<hash>&t=<seconds>`), so the address bar's link opens that moment; a reload returns to the broadcast. A node with playlists to browse (`setv --playlists`, the record's `playlists`) is a channel as well: its row and its Watch page say how many, and link to the viewer's Playlists page (`#playlists`) |
 | Its games | One viewer plays either classic game's recordings: the format is read off the demo's bytes (Shooter's Edge's `client/demo.hpp`), and the world is drawn with that game's palette and models. Quake II's demo pack's own recording plays from a 9.7 MB content pack |
 | Its controls | Seek, speed, pause, whom to follow and free camera, through the transport the native replay player already has (`engine/replay`); clip links (`?t=from-to:who`) |
-| The page glue | The few lines of script a page needs to start the viewer, hand it the stream's address and wire the buttons: platform glue, kept as small as the platform allows, as Apple's and Android's app shells are |
+| The page glue | The few lines of script a page needs to start the viewer, hand it the stream's address, wire the buttons and keep the Watch page's scores and its count of watchers fresh beside a viewer that must not be loaded again: platform glue, kept as small as the platform allows, as Apple's and Android's app shells are |
 | When it stops | The page counts the download, then shows the viewer's own step (`#viewer-status`: the files, the map, the picture). A viewer that ends by itself (an abort, an error nobody caught) would leave its last step standing as if still at it, so the page takes those (`Module.onAbort`, `error`, `unhandledrejection`) and says that the game stopped, at which step and what it said last |
 | One thread | A hub page is one thread: the browser gives shared memory only to an isolated page, and Emscripten's C library then refuses every `std::thread` and `std::async`, which ends the program. A web viewer therefore brings its own `pthread_create` (`engine/web/inline_threads.cpp`): the work runs at once on the page's thread, whole, and is over when the call returns, so a fork and join, or a bake handed out beside the frames, gives the same bits later. A worker that waits to be woken cannot work there; its wait stops the viewer with those words |
 | A secure page | A browser gives WebGPU only to a SECURE page: https, or `localhost` on the hub's own machine. Plain http on any other host, `0.0.0.0` with it, has no WebGPU, so the page checks `isSecureContext` and `navigator.gpu` before it fetches the viewer and says which page to open instead. A hub bound to every address prints `http://localhost:<port>/`, and a request whose Host is `0.0.0.0` (or `[::]`) is redirected there (307, `local_host` in `engine/hub/http.hpp`). A hub read across a network needs the operator's https proxy (§ Hosting it) for its pictures |

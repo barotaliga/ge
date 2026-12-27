@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "hub/api.hpp"
+#include "hub/board.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/radar.hpp"
@@ -204,6 +205,8 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
   // Asked now, so it is drawn (or read from the disk) by the next refresh; the picture's address
   // names whether the still was there, so the page asks again once it is.
   const bool still = (pictured || skin) && stills->still(game, s.map) != nullptr;
+  // The scores over the picture, as the game shows them; a card without a look has them below.
+  const std::string board = skin ? board_html(spec, s, game, *skin) : std::string();
   std::string h = "<article class=\"card phase-" + std::string(phase_word(s.phase)) +
                   (skin ? " " + skin_class(game) : std::string()) + "\">";
   if (pictured) {
@@ -212,7 +215,7 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
          "\" width=\"960\" height=\"540\" alt=\"" + html_escape(s.mode) + " on " +
          html_escape(s.map) + "\">";
   } else {
-    h += "<div class=\"map" + std::string(still ? " shot" : "") +
+    h += "<div class=\"map" + std::string(still ? " shot" : "") + (board.empty() ? "" : " scored") +
          "\" style=\"--h:" + std::to_string(map_hue(s.map)) +
          (still ? ";--shot:url(/still/" + game + "/" + s.map + ".jpg)" : std::string()) +
          "\"><span class=\"mapname\">" + letters_html(skin, s.map, true) +
@@ -220,12 +223,17 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
          "\">" +
          letters_html(skin, phase_word(s.phase) +
                                 (s.time_left_s >= 0 ? " " + clock(s.time_left_s) : std::string())) +
-         "</span></div>";
+         "</span>" + board + "</div>";
   }
   h += "<h2>" + letters_html(skin, s.name) + (s.locked ? " <small>locked</small>" : "") + "</h2>";
-  h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
-       std::to_string(c.people - c.bots) + " / " + std::to_string(s.max_players) + " playing";
-  if (c.bots) h += " · " + std::to_string(c.bots) + " bots";
+  h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · ";
+  const std::string bots = std::to_string(c.bots) + (c.bots == 1 ? " bot" : " bots");
+  if (c.bots > 0 && c.people == c.bots) {
+    h += bots + " playing · " + std::to_string(s.max_players) + " places";
+  } else {
+    h += std::to_string(c.people - c.bots) + " / " + std::to_string(s.max_players) + " playing";
+    if (c.bots) h += " · " + bots;
+  }
   if (s.country[0]) h += " · " + html_escape(s.country);
   h += "</p>";
   // The teams' bar: each team's share of the scores, in its colour (two teams or more).
@@ -239,7 +247,7 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
     }
     h += "</div>";
   }
-  if (!pictured) h += scoreboard(spec, s, skin);
+  if (!pictured && !skin) h += scoreboard(spec, s, skin);
   if (c.spectators || c.viewers) {
     h += "<p class=\"watchers\">" + std::to_string(c.spectators) + " spectating · " +
          std::to_string(c.viewers) + " watching</p>";
