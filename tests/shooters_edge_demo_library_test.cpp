@@ -114,7 +114,8 @@ TEST(demo_library_tells_whose_recording_a_shared_ending_is) {
     std::string error;
     CHECK_MSG(cl::pack_demo(plain, ged, error), std::string(of->id) + ": " + error);
     for (const cl::ClientModule* m : games) {
-      const std::string who = std::string(of->id) + "'s asked for by " + std::string(m->id);
+      std::string who(of->id);
+      who.append("'s asked for by ").append(m->id);
       const cl::GameAdapter& adapter = cl::adapter_of(m->id);
       for (const std::vector<uint8_t>& bytes : {ged, plain}) {
         cl::DemoBoard board;
