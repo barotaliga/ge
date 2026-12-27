@@ -5,6 +5,7 @@
 // ge:summary Tests menus: focus, presses, adjustments, the page stack, the pointer, the layout
 // ge:keywords test ui menu focus page stack toggle choice slider pointer layout problems viewport
 // ge:skill ui testing
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -176,6 +177,111 @@ TEST(a_long_page_closes_up_before_it_shrinks) {
   shortm.add_page("few", "FEW").items = {{.id = "a", .text = "A"}, {.id = "b", .text = "B"}};
   const MenuLayout S = layout_menu(shortm, 1280, 720, st);
   CHECK(S.squeeze == 1 && S.scale == 1 && S.items[0].h == st.item_height);
+}
+
+// A page no readable size fits (27 rows) keeps the smallest one and scrolls: the focus is always
+// in sight, a row out of sight has an empty box, an arrow stands at each end that has more, and
+// the title and the hint never move.
+TEST(a_page_no_readable_size_fits_scrolls_to_its_focus) {
+  const int sizes[][2] = {{1280, 720}, {390, 844}, {844, 390}, {2560, 1440}};
+  for (const auto& wh : sizes) {
+    Menu m;
+    Page& p = m.add_page("long", "OPTIONS");
+    p.items.push_back({.id = "h", .text = "PICTURE", .kind = ItemKind::label});
+    for (int i = 0; i < 45; i++)
+      p.items.push_back({.id = "i" + std::to_string(i), .text = "ITEM", .hint = "What it does."});
+    const MenuStyle st;
+    m.input({});
+    const MenuLayout first = layout_menu(m, wh[0], wh[1], st);
+    CHECK_MSG(first.scale * st.item_size >= 17.9f, std::to_string(first.scale));
+    CHECK(first.more_above.h == 0 && first.more_below.h > 0);
+    CHECK(first.items[0].h > 0);  // the heading over the first stop
+    MenuLayout L = first;
+    for (int n = 0; n < 45; n++) {  // down the page and round to its top again
+      L = layout_menu(m, wh[0], wh[1], st);
+      CHECK(L.items.size() == p.items.size());
+      for (const std::string& what : layout_problems(m, L, st)) CHECK_MSG(false, what);
+      CHECK(L.items[static_cast<size_t>(p.focus)].h > 0);
+      CHECK(L.title.y == first.title.y && L.hint.y == first.hint.y);
+      for (const Rect r : L.items) CHECK(r.bottom() + L.more_below.h <= L.hint.y);
+      CHECK(L.hint.bottom() <= L.help.y);
+      CHECK((L.more_above.h > 0) == (L.items.front().h == 0));
+      CHECK((L.more_below.h > 0) == (L.items.back().h == 0));
+      m.input(press(&MenuInput::down), L.items);
+    }
+    CHECK(p.focus == 1 && layout_menu(m, wh[0], wh[1], st).items[0].h > 0);
+  }
+}
+
+// Twenty rows still fit a desktop screen at a size that reads, so they all stay in sight; one
+// more and the page scrolls, its words larger than they were at twenty.
+TEST(twenty_rows_fit_and_one_more_scrolls_with_larger_words) {
+  const MenuStyle st;
+  const auto lay = [&st](int rows) {
+    Menu m;
+    m.add_page("root");  // the logo over a root page is taller than a page's title
+    Page& p = m.add_page("long", "OPTIONS");
+    for (int i = 0; i < rows; i++) p.items.push_back({.id = std::to_string(i), .text = "ITEM"});
+    m.open("long");
+    return layout_menu(m, 1280, 720, st);
+  };
+  const MenuLayout fits = lay(20), scrolls = lay(21);
+  CHECK(fits.items.back().h > 0 && fits.more_below.h == 0);
+  CHECK(scrolls.items.back().h == 0 && scrolls.more_below.h > 0);
+  CHECK(scrolls.scale > fits.scale);
+}
+
+// The stretch in sight stands still while the focus moves inside it, up as well as down.
+TEST(a_long_page_stands_still_until_the_focus_leaves_it) {
+  Menu m;
+  Page& p = m.add_page("long", "OPTIONS");
+  for (int i = 0; i < 40; i++) p.items.push_back({.id = std::to_string(i), .text = "ITEM"});
+  const MenuStyle st;
+  const auto from = [&] {
+    const MenuLayout L = layout_menu(m, 1280, 720, st);
+    size_t i = 0;
+    while (L.items[i].h == 0) i++;
+    return i;
+  };
+  const auto go = [&](bool MenuInput::*key) {
+    m.input(press(key), layout_menu(m, 1280, 720, st).items);
+  };
+  m.focus("30");
+  const size_t stood = from();
+  CHECK(stood > 0);
+  go(&MenuInput::up);
+  go(&MenuInput::up);
+  CHECK(m.focused()->id == "28" && from() == stood);
+  while (m.focused()->id != std::to_string(stood)) go(&MenuInput::up);
+  CHECK(from() == stood);
+  go(&MenuInput::up);
+  CHECK(from() == stood - 1);
+}
+
+// The pointer crosses a long page without moving it; a click on an arrow brings the next stretch.
+TEST(a_click_on_a_long_pages_arrow_turns_it) {
+  Menu m;
+  Page& p = m.add_page("long", "OPTIONS");
+  for (int i = 0; i < 40; i++) p.items.push_back({.id = std::to_string(i), .text = "ITEM"});
+  const MenuStyle st;
+  m.input({});
+  const MenuLayout L = layout_menu(m, 1280, 720, st);
+  const auto last = static_cast<size_t>(
+      std::ranges::find_if(L.items, [](Rect r) { return r.h == 0; }) - L.items.begin() - 1);
+  MenuInput in;
+  in.pointer_moved = true;
+  in.pointer_x = L.items[last].x + 5, in.pointer_y = L.items[last].y + 5;
+  m.input(in, L.items);
+  CHECK(p.focus == static_cast<int>(last));
+  CHECK(layout_menu(m, 1280, 720, st).items[0].h > 0);
+  in.click = true;
+  in.pointer_y = L.more_below.y + L.more_below.h / 2;
+  CHECK(m.input(in, L.items).empty());  // nothing pressed
+  const MenuLayout next = layout_menu(m, 1280, 720, st);
+  CHECK(next.items[last].h == 0 && next.items[last + 1].h > 0);
+  in.pointer_y = next.more_above.y + next.more_above.h / 2;
+  m.input(in, next.items);
+  CHECK(layout_menu(m, 1280, 720, st).items[0].h > 0);
 }
 
 TEST(layout_problems_name_text_too_wide_for_its_slab) {

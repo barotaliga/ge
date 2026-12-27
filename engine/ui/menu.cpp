@@ -158,11 +158,36 @@ void Menu::adjust(Item& item, int dir, std::vector<MenuEvent>& out) {
   out.push_back({EventKind::changed, top().id, item.id});
 }
 
+// The stretch of a long page the last layout showed, and a click on one of its two marks: the
+// focus goes to the stop as many rows on (or back) as were in sight, or the furthest there is.
+void Menu::scroll(Page& p, const MenuInput& in, const std::vector<Rect>& hit) {
+  const int n = static_cast<int>(p.items.size());
+  if (static_cast<int>(hit.size()) != n) return;
+  const auto seen = [&hit](int i) { return hit[static_cast<size_t>(i)].h > 0; };
+  int first = 0, last = n - 1;
+  while (first < n && !seen(first)) first++;
+  while (last > first && !seen(last)) last--;
+  if (first == n) return;
+  p.shown_from = first;
+  if (!in.click) return;
+  const Rect top = hit[static_cast<size_t>(first)], low = hit[static_cast<size_t>(last)];
+  const Rect before{top.x, top.y - top.h, top.w, top.h}, past{low.x, low.bottom(), low.w, low.h};
+  const bool on = last < n - 1 && past.contains(in.pointer_x, in.pointer_y);
+  const bool back = first > 0 && before.contains(in.pointer_x, in.pointer_y);
+  if (!on && !back) return;
+  const int dir = on ? 1 : -1, from = on ? last : first, rows = last - first + 1;
+  int to = -1;
+  for (int i = from + dir; i >= 0 && i < n && (to < 0 || (i - from) * dir <= rows); i += dir)
+    if (p.items[static_cast<size_t>(i)].stop()) to = i;
+  if (to >= 0) p.focus = to;
+}
+
 std::vector<MenuEvent> Menu::input(const MenuInput& in, const std::vector<Rect>& hit) {
   std::vector<MenuEvent> out;
   if (stack_.empty()) return out;
   Page& p = top();
   settle_focus(p);
+  scroll(p, in, hit);
   // The pointer first: hovering moves the focus, so a click presses what is under it.
   int under = -1;
   if (!hit.empty() && (in.pointer_moved || in.click)) {

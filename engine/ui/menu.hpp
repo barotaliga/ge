@@ -26,6 +26,12 @@
 // the platform's text input as UTF-8, M19) and BACKSPACE (`erase`) go to a text item that has the
 // focus; a game turns the platform's text input on while one does (`wants_text`).
 //
+// A PAGE LONGER THAN THE SCREEN is shown a stretch at a time: the layout gives the rows out of
+// sight an empty box, and `input` keeps from those boxes which row came first (`shown_from`), so
+// the page stands still until the focus leaves the stretch. The pointer never scrolls a page by
+// passing over it; a click just past the last row in sight, or just before the first, where the
+// view draws its mark, brings the next stretch.
+//
 // OUTPUT is a list of events the game acts on: an action pressed, a value changed, a page opened
 // or closed, and `back` on the root page (the game decides: nothing, a quit prompt, resume).
 // The menu never calls the game, so the game's state stays the game's and a menu replays.
@@ -40,6 +46,7 @@
 // ge:keywords label back focus navigation cursor keyboard gamepad pointer mouse event options
 // ge:keywords pause settings menu-sound menu-cue click navigate-sound recipe menu_press
 // ge:keywords menu_list scripted-presses describe-page text-entry text-field typed erase
+// ge:keywords scroll long-page shown_from
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
 #pragma once
@@ -83,6 +90,8 @@ struct Page {
   std::string title;  // "" on the root page, where the game's logo stands instead
   std::vector<Item> items;
   int focus = -1;  // the focused item; -1 before the page is first shown
+  // The first row in sight on a page too long for the screen, as last laid out (the header).
+  int shown_from = 0;
 
   Item* find(std::string_view item_id);
   const Item* find(std::string_view item_id) const;
@@ -147,6 +156,7 @@ class Menu {
  private:
   void press(Item& item, std::vector<MenuEvent>& out);
   void adjust(Item& item, int dir, std::vector<MenuEvent>& out);
+  void scroll(Page& p, const MenuInput& in, const std::vector<Rect>& hit);
   std::deque<Page> pages_;  // a deque: a page added keeps the others where they are
   std::vector<std::string> stack_;
 };

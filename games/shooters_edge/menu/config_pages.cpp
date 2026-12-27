@@ -6,10 +6,11 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/config_pages.hpp"
 
-#include <algorithm>
 #include <filesystem>
 #include <system_error>
 #include <utility>
+
+#include "ui/menu_config_pages.hpp"
 
 namespace shooters_edge::menu {
 
@@ -34,49 +35,23 @@ constexpr Entry kConfigEntries[] = {
 
 constexpr std::string_view kRowPrefix = "cfg:";
 
-std::string lower(std::string_view s) {
-  std::string out(s);
-  for (char& c : out)
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-  return out;
-}
-
-bool is_config(std::string_view name) {
-  return name.size() > 4 && lower(name.substr(name.size() - 4)) == ".cfg";
-}
-
-// The words typed for a file's name, as one console word: its `.cfg` left for `writeconfig` to
-// put back, nothing that would end or split the line.
-std::string typed_name(std::string_view words) {
-  std::string out;
-  for (const char c : words)
-    if (c != ';' && c != '"' && c != ' ' && c != '\n' && c != '\t') out += c;
-  if (is_config(out)) out.resize(out.size() - 4);
-  return out;
-}
-
 }  // namespace
 
 std::span<const Entry> config_entries() { return kConfigEntries; }
 
 std::vector<std::string> config_files(const ge::console::Console& con,
                                       const ge::vfs::SearchPath* files) {
-  std::vector<std::string> out;
+  std::vector<std::vector<std::string>> folders;
   for (const std::filesystem::path& dir : con.search_path()) {
+    std::vector<std::string>& in = folders.emplace_back();
     std::error_code ec;
-    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-      const std::string name = it->path().filename().string();
-      if (is_config(name) && it->is_regular_file(ec)) out.push_back(name);  // its case kept
-    }
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+      if (it->is_regular_file(ec)) in.push_back(it->path().filename().string());
   }
+  std::vector<std::string> packed;
   if (files != nullptr)
-    for (const ge::vfs::Listed& f : ge::vfs::list(*files))
-      if (f.name.find('/') == std::string_view::npos && is_config(f.name))
-        out.push_back(std::string(f.name));
-  // In name order whatever the case, a name in two places once (the folder's spelling first).
-  std::ranges::stable_sort(out, {}, lower);
-  out.erase(std::ranges::unique(out, {}, lower).begin(), out.end());
-  return out;
+    for (const ge::vfs::Listed& f : ge::vfs::list(*files)) packed.emplace_back(f.name);
+  return ge::ui::cfg_choices(folders, packed);
 }
 
 void fill_load_config(ge::ui::Page& page, std::span<const std::string> names) {
@@ -116,7 +91,7 @@ bool config_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, ge::console::C
   if (e.item != "file" && e.item != "save") return false;
   const ge::ui::Page* page = menu.page(kSaveConfigPage);
   const ge::ui::Item* field = page != nullptr ? page->find("file") : nullptr;
-  const std::string name = field != nullptr ? typed_name(field->entry) : std::string();
+  const std::string name = field != nullptr ? ge::ui::cfg_typed_name(field->entry) : std::string();
   if (name.empty()) return true;  // nothing typed: the page stays
   con.execute("writeconfig " + name);
   menu.close();

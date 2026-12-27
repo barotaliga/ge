@@ -16,7 +16,9 @@
 #include "gpu/surface.hpp"
 #include "gpu/test_scene.hpp"
 #include "gpu_support.hpp"
+#include "platform/devices.hpp"
 #include "platform/window.hpp"
+#include "ui/pointer.hpp"
 
 TEST(a_window_presents_frames) {
   if (!ge::platform::display_available()) {
@@ -72,4 +74,38 @@ TEST(a_window_presents_frames) {
   CHECK(input.width_px == w && input.height_px == h);
   CHECK(d->errors.load() == 0);
   CHECK(d->pipelines_after_load == 0);
+}
+
+TEST(the_pointer_takes_a_picture_and_gives_the_arrow_back) {
+  if (!ge::platform::display_available()) {
+    ge::test::skip("no display to open a window on (xvfb-run -a provides one)");
+    return;
+  }
+  auto window =
+      ge::platform::open_window({.title = "platform_window_test", .width = 320, .height = 200});
+  if (!window) return;
+  ge::ui::PointerArt art;
+  art.picture = ge::ui::make_image(8, 16, ge::ui::hex(0xc08040));
+  art.tilt = -30;
+  const ge::ui::PointerPicture first = ge::ui::make_pointer(art);
+  CHECK(!ge::platform::pointer_has_picture(*window));
+  CHECK(ge::platform::set_pointer_picture(*window, first));
+  CHECK(ge::platform::pointer_has_picture(*window));
+  CHECK(ge::platform::pointer_shown(*window));
+  // Hidden, it takes another and stays hidden; a picture never brings it back.
+  CHECK(ge::platform::set_pointer_shown(*window, false));
+  art.size = 128;
+  CHECK(ge::platform::set_pointer_picture(*window, ge::ui::make_pointer(art)));
+  CHECK(!ge::platform::pointer_shown(*window));
+  CHECK(ge::platform::set_pointer_shown(*window, true));
+  CHECK(ge::platform::pointer_has_picture(*window));
+  // A picture the platform cannot take leaves the one before it.
+  ge::ui::PointerPicture off = first;
+  for (ge::ui::PointerSize& s : off.sizes) s.hot_x = 5000;
+  CHECK(!ge::platform::set_pointer_picture(*window, off));
+  CHECK(ge::platform::pointer_has_picture(*window));
+  CHECK(ge::platform::set_pointer_picture(*window, {}));
+  CHECK(!ge::platform::pointer_has_picture(*window));
+  // Left with a picture, the window takes it along.
+  CHECK(ge::platform::set_pointer_picture(*window, first));
 }

@@ -39,7 +39,9 @@ Each line there cost someone a round.
 - **Menus** (`menu.hpp`, `menu_view.hpp`): the model is pages of items (action, toggle, choice,
   slider, label, back), the page stack, the focus and the events out; it never calls the game.
   The view lays a page out by the screen's SHAPE (landscape: a column to one side; portrait: the
-  width, anchored low), scales to a 720 px reference and shrinks a page that would not fit, glides
+  width, anchored low), scales to a 720 px reference, shrinks a page that would not fit as far as
+  its words read and past that scrolls it (a row out of sight has an EMPTY box in
+  `MenuLayout::items`: a view of your own skips it; `more_above`/`more_below` hold the arrows), glides
   the highlight and fades a page in, stepped by the caller's dt so a recorded run draws the same.
   `layout_problems` names what a screenshot would show wrong.
 - **The play bar** (`play_bar.hpp`): a video player's seek bar over any timeline (a demo, a
@@ -153,7 +155,7 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - Alarm on the weather's wind, not the felt one, for anything that moves fast. (engine/hud/instruments.cpp)
 - Before a menu row toggles a cvar, grep that the window reads it; a cvar that exists is not a feature that works. (games/shooters_edge/menu/main_menu.cpp, games/shooters_edge/classic/enhance_switches.hpp)
 - A pixel font draws taller than the size asked; space rows by what it draws. (engine/ui/console.cpp)
-- An image whose pixels change bumps its revision, or the GPU keeps the old texture. (engine/ui/image.hpp, engine/render/ui_pass.cpp, games/shooters_edge/menu/gallery_page.cpp)
+- An image whose pixels change bumps its revision, or the GPU keeps the old texture. (engine/ui/image.hpp, engine/render/ui_pass.cpp, engine/capture/gallery_page.cpp)
 - A new HUD look is its own rows in the table plus a fill, and the se-hud lab is its layout check. (games/shooters_edge/hud/layout.cpp, games/shooters_edge/labs/se_hud_lab.cpp)
 - A file picker lists by name and checks by bytes; the client recording's plain extension is derived, never spelled. (engine/vfs/browse.hpp, games/shooters_edge/menu/demos_page.cpp, games/shooters_edge/client/demo_pack.cpp, games/shooters_edge/client/demo_check.cpp)
 - A menu view fades a page in; settle it before a still. (engine/ui/menu_view.cpp, games/shooters_edge/menu/game_menu.cpp)

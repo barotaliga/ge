@@ -22,6 +22,7 @@ namespace {
 
 constexpr std::string_view kTitle = "SCREENSHOTS";
 constexpr std::string_view kGridKeys = "ENTER VIEW   DEL DELETE   ESC BACK";
+constexpr std::string_view kEmptyKeys = "ESC BACK";  // nothing to view or delete
 constexpr std::string_view kViewerKeys = "LEFT/RIGHT PREVIOUS/NEXT   DEL DELETE   ESC BACK";
 constexpr std::string_view kAsk = "DELETE THIS SCREENSHOT?";
 constexpr std::string_view kAskKeys = "ENTER DELETE   ESC KEEP";
@@ -177,13 +178,13 @@ std::string facts_of(const GalleryEntry& e) {
 
 // The keys line: the reveal words on the right when there are pictures, the keys left of them.
 void paint_keys(const Painter& p, const Gallery& g, ScreenshotGallery::State& st) {
-  const std::string_view keys =
-      (p.large || g.mode() == GalleryMode::confirm) ? kViewerKeys : kGridKeys;
   if (g.count() == 0) {
     p.put(p.small, p.word(), p.margin(), p.keys_base(),
-          cut_right(p.small, p.word(), keys, p.inner() - 24 * p.s()), p.st.text_dim);
+          cut_right(p.small, p.word(), kEmptyKeys, p.inner() - 24 * p.s()), p.st.text_dim);
     return;
   }
+  const std::string_view keys =
+      (p.large || g.mode() == GalleryMode::confirm) ? kViewerKeys : kGridKeys;
   const std::string reveal = "O SHOW IN " + p.manager;
   const float right = p.w - p.margin();
   const float used =

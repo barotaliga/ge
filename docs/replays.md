@@ -558,7 +558,7 @@ look, its words and its keys are the game's, a hundred lines of layout over it.
   It never runs from a line a server sent.
 
 Shooter's Edge's page is OPTIONS ▸ SCREENSHOTS (`menu_screenshots` opens it from the console;
-`games/shooters_edge/menu/gallery_page.hpp`): the grid with the selected cell ringed and its facts
+drawn by the engine's page below): the grid with the selected cell ringed and its facts
 in the footer, ENTER for the viewer, LEFT and RIGHT through the pictures, DELETE or BACKSPACE (a
 Mac's delete key) to delete after asking, O (or a click on the footer's SHOW IN FINDER,
 EXPLORER on Windows, FILES on Linux) to show the picture selected in its folder, ESC back; an
@@ -773,7 +773,8 @@ draws), so any game whose recordings keep commands shows them with no drawing of
 - **Where the commands come from.** `find_input` reads the replay file's `commands` track; a game may
   hand `InputSources` a reader for its own client recordings and an unpacker for a packed one inside
   a replay file. Either way the commands are put in time order (a stable sort) and two facts are
-  noted: whether anyone moved down (a DUCK key) and which buttons anyone pressed (only those get a key).
+  noted: whether anyone moved down (a DUCK key) and which buttons anyone pressed (only those get a key),
+  and where each player's commands stand, so a frame drawn late in a long match costs what an early one does.
   Nothing found: no overlay, and the game's own sentence for the player (`no_keys`), said once.
 - **What is lit.** `held_at` takes the watched player's commands at a time (whole ms): the newest at or
   before it is the one shown, the others reach back `kTrailMs` (half a second) from it, oldest first.

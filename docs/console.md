@@ -728,7 +728,8 @@ Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.
   row per move (`c<n>`). A row shows the move's game-mode keys (`keys_label`: `---` for none,
   upper case, `WHEEL UP`/`WHEEL DN`, as many as fit twelve characters), counting a key bound to
   any spelling or synonym of the command. A changed row asks the game for a key; `bind` sets it
-  (a move holding two keys loses both first) and `clear` unbinds every key of the move.
+  (a move holding two keys loses both first) and `clear` unbinds every key of the move. A game
+  that builds its own rows calls `keys_of`, `bind_key` and `clear_keys` on the `Move` itself.
 
 ## The recordings page
 

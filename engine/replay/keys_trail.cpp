@@ -24,6 +24,18 @@ TrackSummary settle_track(std::vector<TimedCommand>& commands) {
     summary.bits_ever_down |= t.command.buttons;
     summary.ever_lower = summary.ever_lower || t.command.move[2] < 0;
   }
+  // Grouped by player; the sort is stable, so each player's keep their time order.
+  std::vector<uint32_t>& places = summary.places;
+  places.resize(commands.size());
+  std::iota(places.begin(), places.end(), 0u);
+  const auto player_at = [&commands](uint32_t place) { return commands[place].command.player; };
+  std::ranges::stable_sort(places, std::less<>{}, player_at);
+  for (size_t n = 0; n < places.size(); ++n) {
+    const uint32_t player = player_at(places[n]);
+    if (summary.players.empty() || summary.players.back().player != player)
+      summary.players.push_back({player, n, 0});
+    ++summary.players.back().count;
+  }
   return summary;
 }
 
@@ -55,20 +67,19 @@ std::optional<InputTrack> find_input(std::span<const uint8_t> file, const InputS
 
 std::vector<PlayerCommand> held_at(const InputTrack& track, uint32_t player, double time_ms,
                                    int64_t trail_ms) {
+  const std::vector<PlayerPlaces>& players = track.summary.players;
+  const auto who = std::ranges::lower_bound(players, player, std::less<>{}, &PlayerPlaces::player);
+  if (who == players.end() || who->player != player) return {};
+  const auto theirs = std::span(track.summary.places).subspan(who->first, who->count);
+  const auto when = [&track](uint32_t place) { return track.commands[place].time_ms; };
   const auto cutoff = static_cast<int64_t>(core::num::round(time_ms));
-  std::vector<const TimedCommand*> theirs;
-  for (const TimedCommand& t : track.commands) {
-    if (t.time_ms > cutoff) break;
-    if (t.command.player == player) theirs.push_back(&t);
-  }
-  if (theirs.empty()) return {};
-  const int64_t oldest = theirs.back()->time_ms - trail_ms;
-  // Commands older than the trail come first in time order, so one search finds where it starts.
-  const auto from = std::ranges::partition_point(
-      theirs, [oldest](const TimedCommand* t) { return t->time_ms < oldest; });
+  const auto end = std::ranges::upper_bound(theirs, cutoff, std::less<>{}, when);
+  if (end == theirs.begin()) return {};
+  const int64_t oldest = when(*(end - 1)) - trail_ms;
+  const auto from = std::ranges::lower_bound(theirs.begin(), end, oldest, std::less<>{}, when);
   std::vector<PlayerCommand> trail;
-  trail.reserve(static_cast<size_t>(theirs.end() - from));
-  for (auto it = from; it != theirs.end(); ++it) trail.push_back((*it)->command);
+  trail.reserve(static_cast<size_t>(end - from));
+  for (auto it = from; it != end; ++it) trail.push_back(track.commands[*it].command);
   return trail;
 }
 

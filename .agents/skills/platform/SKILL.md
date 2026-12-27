@@ -59,6 +59,9 @@ sees plain structs.
   order of a frame and why each default.
 - `window.hpp`: `wait_until_ns` (sleep, then a short spin), `refresh_hz` (the display under the
   window), `set_swap_images` (Metal's drawable count; call it after every surface configure).
+- `window.hpp`'s `set_pointer_picture` gives the system's mouse pointer a picture made by
+  `engine/ui/pointer.hpp` (`docs/input.md` § The pointer's picture; the `pointers` lab). To see the
+  system draw it here: a window under `xvfb-run`, `ffmpeg -f x11grab -draw_mouse 1`.
 - The `pacing` lab models every strategy on a display: run it before and after any change to the
   loop's order, the gate or the swap chain.
 
