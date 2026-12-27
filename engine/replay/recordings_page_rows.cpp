@@ -72,8 +72,10 @@ std::string RecordingsPage::cell(size_t i, RecordingColumn column) const {
   switch (column) {
     case RecordingColumn::date:
       return when_text(f).substr(0, 10);
-    case RecordingColumn::who:
-      return who_text(f, st_->plain);
+    case RecordingColumn::who: {
+      std::string who = who_text(f, st_->plain);
+      return who.empty() ? f.name : who;
+    }
     case RecordingColumn::score:
       return score_text(f);
     case RecordingColumn::mode:
@@ -86,8 +88,7 @@ std::string RecordingsPage::cell(size_t i, RecordingColumn column) const {
 
 std::string RecordingsPage::label(size_t i) const {
   const RecordingFacts& f = row(i);
-  if (f.read != ReadState::ok) return f.name;
-  return who_text(f, st_->plain).empty() ? f.name : std::string();
+  return f.read != ReadState::ok ? f.name : std::string();
 }
 
 bool RecordingsPage::favourite(size_t i) const {
@@ -163,7 +164,8 @@ std::string who_text(const RecordingFacts& f, const PlainName& plain) {
 
 std::string score_text(const RecordingFacts& f) {
   const std::vector<RecordedTeam> sides = sides_of(f);
-  if (sides.empty() || sides[0].score == kNoFigure) return {};
+  // One alone played against nobody: what he has is no result.
+  if (sides.size() < 2 || sides[0].score == kNoFigure) return {};
   if (sides.size() == 2 && sides[1].score != kNoFigure)
     return std::to_string(sides[0].score) + '-' + std::to_string(sides[1].score);
   return std::to_string(sides[0].score);

@@ -99,18 +99,39 @@ void scores(PagePen& pen, const RecordingsPage& page, const RecordingFacts& f, c
               under.w, "and " + std::to_string(all - rows.size()) + " more", LetterRole::faded);
 }
 
-// Whose lines the graph has, along one line in equal shares of it.
-void graph_sides(PagePen& pen, const RecordingsPage& page,
-                 const std::vector<RecordingStory::Side>& sides, const Rect& line) {
-  const float share = line.w / static_cast<float>(sides.size()), square = pen.letters.high * 0.7f;
+// Whose lines the graph has, along one line: whole names, the leaders first, as many as fit.
+void graph_sides(PagePen& pen, const RecordingsPage& page, std::vector<RecordingStory::Side> sides,
+                 const Rect& line) {
+  std::stable_sort(sides.begin(), sides.end(),
+                   [](const RecordingStory::Side& a, const RecordingStory::Side& b) {
+                     return a.score > b.score;
+                   });
+  const float square = pen.letters.high * 0.7f, from = square + pen.em * 0.8f;
   float x = line.x;
   for (const RecordingStory::Side& s : sides) {
+    const std::string words =
+        page.plain(s.name) + (s.score == kNoFigure ? "" : " " + std::to_string(s.score));
+    const float room = line.right() - x - from;
+    if (x > line.x && pen.letters.width(pen.shown(words)) > room) break;
     pen.out.rect({x, line.y + (pen.letters.high - square) / 2, square, square}, s.colour);
-    const float from = square + pen.em * 0.8f;
-    const std::string score = s.score == kNoFigure ? "" : " " + std::to_string(s.score);
-    pen.words({x + from, line.y}, share - from - pen.em, page.plain(s.name) + score,
-              LetterRole::value);
-    x += share;
+    x += from + pen.words({x + from, line.y}, room, words, LetterRole::value) + 2 * pen.em;
+  }
+}
+
+// Each row's name at its right end, in what its words leave free: the words are told first, and a
+// name cut to under four figures' width tells nothing.
+void side_names(PagePen& pen, const std::vector<RecordingsPage::SideRow>& all, size_t first,
+                size_t picked, float from, const std::vector<Rect>& rows) {
+  const float pad = pen.em * 0.6f, gap = 2 * pen.em;
+  for (size_t i = 0; i < rows.size() && first + i < all.size(); i++) {
+    const RecordingsPage::SideRow& r = all[first + i];
+    if (r.name.empty()) continue;
+    const Rect& at = rows[i];
+    const float words = r.words.empty() ? 0 : pen.letters.width(pen.shown(r.words)) + gap;
+    const float left = at.x + from + words, room = at.right() - pad - left;
+    if (room < std::min(4 * pen.em, pen.letters.width(pen.shown(r.name)))) continue;
+    pen.words({left, at.y + (at.h - pen.letters.high) / 2}, room, r.name,
+              first + i == picked ? LetterRole::lit : LetterRole::value, ui::Align::right);
   }
 }
 
@@ -125,30 +146,32 @@ void side_list(PagePen& pen, RecordingsPage& page, const Rect& box, RecordingsPa
       graph_sides(pen, page, told->sides, {box.x, y, box.w, line});
       y += line;
     }
-    boxes.graph = {box.x, y, box.w, line * 3.5f};
+    // A quarter of the panel, while the list under it keeps six rows.
+    const float list = box.bottom() - y - 6 * line;
+    boxes.graph = {box.x, y, box.w, std::max(line * 3.5f, std::min(box.h * 0.25f, list))};
     told->graph(pen.out, boxes.graph, page.moment_picked());
     y = boxes.graph.bottom() + line * 0.6f;
   }
   const std::string note = page.side_note();
   const float end = box.bottom() - (note.empty() ? 0 : line);
   std::vector<PageRow> rows;
-  bool leads = false;
+  float lead = 0;
   for (const RecordingsPage::SideRow& r : page.side_rows()) {
-    rows.push_back({.cells = {r.lead, r.words, r.name}});
-    leads = leads || !r.lead.empty();
+    rows.push_back({.cells = {r.lead, r.words}});
+    lead = std::max(lead, pen.letters.width(pen.shown(r.lead)));
   }
-  std::vector<ui::PageColumn> columns = {
-      {.id = "lead", .head = "", .right = true},
-      {.id = "words", .head = "", .rests = true},
-      {.id = "name", .head = "", .goes = 1, .right = true, .most = 16}};
-  if (!leads) {
+  std::vector<ui::PageColumn> columns = {{.id = "lead", .head = "", .right = true},
+                                         {.id = "words", .head = "", .rests = true}};
+  if (lead <= 0) {
     columns.erase(columns.begin());
     for (PageRow& r : rows) r.cells.erase(r.cells.begin());
   }
   const Rect under{box.x, y, box.w, std::max(line, end - y)};
   const size_t fits = std::max<size_t>(1, pen.table_fits(under, false));
-  boxes.side =
-      pen.table(under, columns, rows, page.first_side_row(fits), page.side_selected(), false);
+  const size_t first = page.first_side_row(fits);
+  boxes.side = pen.table(under, columns, rows, first, page.side_selected(), false);
+  side_names(pen, page.side_rows(), first, page.side_selected(),
+             pen.em * 0.6f + (lead > 0 ? lead + 2 * pen.em : 0), boxes.side);
   if (!note.empty())
     pen.words({box.x, rows.empty() ? y : box.bottom() - line}, box.w, note, LetterRole::faded);
 }

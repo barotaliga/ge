@@ -154,8 +154,9 @@ struct ListPage {
   std::function<PageRow(size_t)> row;
   std::function<size_t(size_t fits)> first;  // the first row to draw; null: `picked` stays in view
   std::vector<std::string> nothing;          // said in place of rows
-  // The panel about the row picked; `side_wide` in figures' widths. In a window with no room for it
-  // the list keeps all of it, unless `side_needed`.
+  // The panel about the row picked; `side_wide` in figures' widths, and a little less beside the
+  // list of a window wider than tall before it goes under it. In a window with no room for it the
+  // list keeps all of it, unless `side_needed`.
   std::function<void(PagePen&, const Rect&)> side;
   float side_wide = 36;
   bool side_needed = false;

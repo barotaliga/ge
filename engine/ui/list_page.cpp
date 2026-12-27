@@ -19,9 +19,12 @@ namespace {
 
 constexpr std::string_view kDots = "...";
 constexpr std::string_view kBetweenKeys = "   ";
-constexpr float kGap = 2.0f;         // between columns, in figures' widths
-constexpr float kLeastRest = 12;     // what the column that rests asks for
-constexpr float kListBeside = 46;    // the list's own room before a panel stands beside it
+constexpr float kGap = 2.0f;       // between columns, in figures' widths
+constexpr float kLeastRest = 12;   // what the column that rests asks for
+constexpr float kListBeside = 46;  // the list's own room before a panel stands beside it
+// In a window wider than tall lines are dearer than width: both give way before the panel goes
+// under.
+constexpr float kListNarrow = 42, kSideNarrow = 30;
 constexpr size_t kRowsKept = 5;      // the list keeps these over a panel under it
 constexpr float kFewLines = 14;      // a window with fewer is tight
 constexpr float kLeastSearch = 26;   // the search box beside the buttons
@@ -363,9 +366,12 @@ Areas areas(const PagePen& pen, const ListPage& page, const Rect& all) {
   const float line = pen.letters.line, gap = pen.em * 2.5f;
   if (!page.side) return {all, {}};
   const float wide = page.side_wide * pen.em;
-  if (all.w >= wide + gap + kListBeside * pen.em) {
+  const float narrow = std::min(wide, kSideNarrow * pen.em);
+  const bool roomy = all.w >= wide + gap + kListBeside * pen.em;
+  if (roomy || (pen.frame.w > pen.frame.h && all.w >= narrow + gap + kListNarrow * pen.em)) {
     // On a very wide window the panel grows with it, to twice what it asked for.
-    const float side = std::clamp(all.w * 0.36f, wide, 2 * wide);
+    const float side = roomy ? std::clamp(all.w * 0.36f, wide, 2 * wide)
+                             : std::clamp(all.w - gap - kListBeside * pen.em, narrow, wide);
     return {{all.x, all.y, all.w - side - gap, all.h},
             {all.right() - side, all.y - line * 1.2f, side, all.h + line * 1.2f}};
   }
