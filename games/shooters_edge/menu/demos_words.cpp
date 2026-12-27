@@ -103,7 +103,7 @@ DemoLine DemosPage::line(int i) const {
   l.mode = plain_text(f->mode);
   EndedWords e = ended_words(*f);
   l.named = e.who.empty();
-  l.who = l.named ? f->name : std::move(e.who);
+  l.who = l.named ? f->name : e.who;
   l.score = std::move(e.score);
   l.ended = l.score.empty() ? l.who : l.who + " " + l.score;
   return l;
