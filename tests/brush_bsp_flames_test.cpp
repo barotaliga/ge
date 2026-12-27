@@ -196,15 +196,25 @@ TEST(a_fires_flame_wanders_a_few_centimetres_and_a_lamp_of_glass_stands_still) {
 }
 
 TEST(a_lamp_burns_in_the_fire_it_stands_at) {
+  using Kind = ge::bake::LightKind;
+  struct Case {
+    double x, y;
+    Kind kind;
+    int32_t fire;  // which of the scene's lights burns there, -1 for none
+  };
+  const Case cases[] = {
+      {1.2, 0, Kind::point, 0},  // at the torch
+      {0, 0, Kind::point, -1},   // the plain lamp, a metre from the torch
+      {4, 0.4, Kind::point, 2},  // in the large flame's gas
+      {1.2, 0, Kind::sun, -1},   // the sun stands nowhere
+  };
   const ba::Scene s = three_lights();
-  std::vector<ge::bake::Light> lamps(4);
-  lamps[0].pos[0] = 1.2;  // at the torch
-  lamps[1].pos[0] = 0;    // the plain lamp, a metre from the torch
-  lamps[2].pos[0] = 4;    // in the large flame's gas
-  lamps[2].pos[1] = 0.4;
-  lamps[3] = lamps[0];
-  lamps[3].kind = ge::bake::LightKind::sun;
-  const std::vector<int32_t> fires = ba::lamp_fires(lamps, s.lights);
-  CHECK(fires.size() == 4);
-  CHECK(fires[0] == 0 && fires[1] == -1 && fires[2] == 2 && fires[3] == -1);
+  for (const Case& c : cases) {
+    ge::bake::Light lamp;
+    lamp.kind = c.kind;
+    lamp.pos[0] = c.x;
+    lamp.pos[1] = c.y;
+    const std::vector<int32_t> found = ba::lamp_fires({&lamp, 1}, s.lights);
+    CHECK(found == std::vector<int32_t>{c.fire});
+  }
 }
