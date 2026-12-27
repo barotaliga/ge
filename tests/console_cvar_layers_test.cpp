@@ -4,6 +4,7 @@
 // ge:summary Tests cvar layers: same and own overlaps, clashes recorded, a dropped layer restored
 // ge:keywords test cvar-layer layer drop_layer overlap clash same own retired per-game-cvar
 // ge:skill console testing
+#include <array>
 #include <filesystem>
 
 #include "check.hpp"
@@ -464,6 +465,23 @@ TEST(a_shared_per_game_value_is_given_to_one_game_once) {
     CHECK(v.find(kFolders)->value.empty());
     v.set_scope("q1");
     CHECK(v.find(kFolders)->value == "/mine");
+  }
+  {  // one that cannot be told apart goes to every game
+    Cvars v;
+    v.add({.name = kFolders,
+           .fallback = "",
+           .flags = kArchive | kPerGame | kOldToAll,
+           .kind = CvarKind::text});
+    v.set_reading_config(true);
+    v.set(kFolders, "a:1 b:2", Source::local);
+    v.set("q2:demo_dirs", "c:3", Source::local);
+    v.set_reading_config(false);
+    constexpr std::array<std::string_view, 3> kGames{"q1", "q2", "q3"};
+    CHECK(v.give_shared_to("q1", kGames) == 1);
+    v.set_scope("q3");
+    CHECK(v.find(kFolders)->value == "a:1 b:2");
+    v.set_scope("q2");
+    CHECK(v.find(kFolders)->value == "c:3");
   }
   Cvars v;  // a value the game has already stands
   add_folders(v);

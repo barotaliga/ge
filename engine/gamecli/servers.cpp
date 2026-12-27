@@ -270,7 +270,8 @@ bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::str
   if (try_places(ctx))
     for (const std::string& m : ctx.places.masters) masters.push_back(m);
   // The masters every program of the game shares, and the engine's among them.
-  const gn::SharedServers shared = gn::read_shared_servers(shared_folder(ctx), ctx.spec.shipped);
+  const gn::SharedServers shared =
+      gn::read_shared_servers(shared_folder(ctx), ctx.spec.masters.shipped);
   gn::SharedWant want;
   want.game = ask.shared_game;
   for (std::string& m : gn::shared_addresses(shared, want)) masters.push_back(std::move(m));

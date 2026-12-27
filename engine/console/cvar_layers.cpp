@@ -261,14 +261,19 @@ bool Cvars::goes_to_game(const Cvar& c, Source source) const {
          (!config_ || own_config_);
 }
 
-int Cvars::give_shared_to(std::string_view scope) {
+int Cvars::give_shared_to(std::string_view scope, std::span<const std::string_view> all) {
   const std::string key = lower(scope);
   int moved = 0;
   for (auto& c : all_) {
     if ((c->flags & kPerGame) == 0 || c->retired || c->for_next_game || key.empty()) continue;
     const std::string common = c->scoped.empty() ? c->value : c->common;
     if (common == c->fallback) continue;
-    if (c->scoped.count(key) == 0) set_scoped(key, c->name, common, Source::local);
+    const auto give = [&](const std::string& game) {
+      if (c->scoped.count(game) == 0) set_scoped(game, c->name, common, Source::local);
+    };
+    give(key);
+    if ((c->flags & kOldToAll) != 0)
+      for (const std::string_view game : all) give(lower(game));
     c->common = c->fallback;
     if (c->scoped.count(scope_) == 0) {
       store(*c, c->fallback);

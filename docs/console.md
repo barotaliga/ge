@@ -173,12 +173,15 @@ setting is registered with `kPerGame` and is never a value the games share:
 - **In a config**, `<game>:<name> <value>` is that game's. The plain name is the loaded game's in the
   game's own file (`Cvars::set_reading_own_config`) and an old save's common value in a shared one.
 - **An older shared config** has the setting's one common value: `Cvars::give_shared_to(game)`, asked
-  once the shared config is read, makes it that game's own and leaves the others the default. The
+  once the shared config is read, makes it that game's own and leaves the others the default. One
+  registered with `kOldToAll` too goes to every game named beside it (favourite servers and a
+  player's looks: a list cannot be told apart by game, and none should lose what it had). The
   line waits in the shared config under the game's name until that game loads and saves its file.
 - **`cfg_trace <name>`** says which file each game's value came from.
 
-Which settings: `demo_folders`. One is made so when the same value cannot be right for two games, not
-because a player might like it to differ: `<game>:<name>` already does that for any setting.
+Which settings: `demo_folders`, `demo_sources`, and JOIN A GAME's favourites and filters by mode and
+mod (`sb_servers`, `sb_mode`, `sb_mod`). One is made so when the same value cannot be right for two
+games, not because a player might like it to differ: `<game>:<name>` already does that for any setting.
 
 **A named save is a pair.** Under a loaded game, `cfg_save <file>` writes the common values (and
 other games' own) to `<file>.cfg` and the loaded game's own values to `<file>.<game>.cfg`;

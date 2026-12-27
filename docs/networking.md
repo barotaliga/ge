@@ -316,7 +316,7 @@ announce 0        // 1: the servers you run are listed there
 ```
 
 **A game ships its masters** (`net::ShippedServer`: a name, an address and the game, handed to
-`BrowserGame::shipped`, `HubSpec::shipped` and the CLI's `Spec::shipped`), so JOIN A GAME finds
+`BrowserGame::shipped`, `HubSpec::shipped` and the CLI's `Spec::masters`), so JOIN A GAME finds
 servers on a fresh install. They are asked beside the folder's and never written into it, so an
 update brings its new ones to every player and drops the dead ones. A file with a shipped one's name
 or address, for the same game, stands in its place: `ask 0` switches it off (what `masters remove`

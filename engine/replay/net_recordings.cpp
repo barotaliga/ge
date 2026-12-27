@@ -526,8 +526,9 @@ void NetRecordings::add_settings(console::Cvars& cvars) {
   works_->cvars = &cvars;
   cvars.bind({.name = "demo_sources",
               .fallback = "",
-              .flags = console::kArchive,
-              .help = "The sites on the net whose demos DEMOS lists beside yours.",
+              .flags = console::kArchive | console::kPerGame,
+              .help = "The sites on the net whose demos DEMOS lists beside yours. Each game keeps "
+                      "its own list.",
               .kind = console::CvarKind::text,
               .values = "TEXT: addresses with ; between them: hub:<host>, relay:<host>:<port>, "
                         "archive:<item> or github:<owner>/<repository>. None is asked before DEMOS "

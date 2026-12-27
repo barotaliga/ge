@@ -62,7 +62,7 @@ std::string shared_folder(const Ctx& ctx) {
 
 int cmd_masters(Ctx& ctx) {
   const std::string folder = shared_folder(ctx);
-  const gn::SharedServers all = gn::read_shared_servers(folder, ctx.spec.shipped);
+  const gn::SharedServers all = gn::read_shared_servers(folder, ctx.spec.masters.shipped);
   std::vector<std::string> rows, faults;
   std::string text;
   for (const gn::SharedServer& s : all.all) {
@@ -101,7 +101,7 @@ int cmd_masters_add(Ctx& ctx) {
                   cli + " help masters add");
   // One that was taken out, or that the game ships: asked again, rather than kept twice.
   const std::string folder = shared_folder(ctx);
-  for (const gn::SharedServer& o : gn::read_shared_servers(folder, ctx.spec.shipped).all) {
+  for (const gn::SharedServer& o : gn::read_shared_servers(folder, ctx.spec.masters.shipped).all) {
     if (o.kind != s.kind || o.address != s.address || o.community != s.community || s.announce ||
         !s.name.empty() || (o.game != s.game && !s.game.empty()) || (o.ask && !o.shipped))
       continue;
@@ -110,7 +110,7 @@ int cmd_masters_add(Ctx& ctx) {
       if (!fs::remove(o.file, ec))
         return refuse(ctx, 1, "could not remove " + o.file.string(), "delete the file by hand");
       bool ships = false;
-      for (const gn::ShippedServer& g : ctx.spec.shipped)
+      for (const gn::ShippedServer& g : ctx.spec.masters.shipped)
         ships = ships || (g.address == o.address && g.game == o.game && g.kind == o.kind);
       if (!ships) {
         s.game = o.game;
@@ -140,7 +140,7 @@ int cmd_masters_remove(Ctx& ctx) {
   std::vector<std::string> gone;
   std::string text;
   const std::string folder = shared_folder(ctx), game = ctx.flag("game");
-  for (gn::SharedServer& s : gn::read_shared_servers(folder, ctx.spec.shipped).all) {
+  for (gn::SharedServer& s : gn::read_shared_servers(folder, ctx.spec.masters.shipped).all) {
     if ((s.name != ctx.words[0] && s.address != ctx.words[0]) || !s.ask) continue;
     if (!game.empty() && s.game != game) continue;
     std::error_code ec;

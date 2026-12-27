@@ -139,7 +139,8 @@ struct Asks {
   size_t (*rcon)(std::string_view password, std::string_view command, uint8_t* out,
                  size_t cap) = nullptr;
   bool (*read_rcon)(const uint8_t* data, size_t size, std::string& text) = nullptr;
-  const char* shared_game = "";  // the game, as the shared masters' files name it ("": any)
+  // The game as the shared masters' files name it ("": any), for `Spec::masters`' list.
+  std::string shared_game;
 };
 
 // THE GAME'S HALF. Every pointer may be null: the commands that need it then say the game lacks
@@ -155,11 +156,9 @@ struct Spec {
   uint16_t default_port = 27500;
   uint16_t lan_first = 27500, lan_last = 27500;  // the ports a LAN broadcast reaches
   uint16_t master_port = 27000;                  // a master named without a port
-  // The masters the game ships, of every game the CLI serves (net/shared_servers.hpp).
-  std::span<const net::ShippedServer> shipped;
-  const char* shared_game = "";  // whose masters `servers` asks, as the files name it ("": any)
-  net::ServerQuery query;        // the server browser's protocol
-  forward::RouteQuery routes;    // its forwarders' lists (`route`; none: empty)
+  net::GameMasters masters;                      // shipped with the game, and whose are asked
+  net::ServerQuery query;                        // the server browser's protocol
+  forward::RouteQuery routes;                    // its forwarders' lists (`route`; none: empty)
   // The dedicated server's game: its settings (`server settings`, `server set`) are worked out
   // in this process exactly as the server works them out (engine/server/main.hpp).
   const server::ServerGame* server_game = nullptr;

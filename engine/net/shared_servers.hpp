@@ -74,6 +74,13 @@ struct ShippedServer {
   bool community = false;
 };
 
+// What a program serving a game asks: the masters shipped with it (of every game it serves), and
+// the game whose masters it wants, as the folder's files name it ("": any).
+struct GameMasters {
+  std::span<const ShippedServer> shipped;
+  const char* game = "";
+};
+
 struct SharedServers {
   std::vector<SharedServer> all;      // masters, hubs, rendezvous; each kind by file name
   std::vector<std::string> problems;  // a file passed by, and why

@@ -68,6 +68,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -85,6 +86,7 @@ enum CvarFlag : uint16_t {
   kReadOnly = 1u << 6,    // only code sets it (a version)
   kCreated = 1u << 7,     // made by `set` at run time: no code reads it, but it is kept
   kPerGame = 1u << 8,     // each game keeps its own, never the config games share (PER GAME)
+  kOldToAll = 1u << 9,    // with kPerGame: a value saved while games shared it goes to them all
 };
 
 // How a value is read: text as it is; a number (clamped to the range); an integer (rounded
@@ -538,10 +540,11 @@ class Cvars {
   // next one's). In a config the plain name is that too while the game's own file runs
   // (`set_reading_own_config`), and `<game>:<name>` anywhere. `SaveScope::per_game` keeps it out
   // of a config games share. A shared config saved before the setting was per game has a common
-  // value: every game shows it until `give_shared_to` makes it one game's own, a game's own value
-  // standing if it has one. Returns how many settings it moved; asked again, none.
+  // value: every game shows it until `give_shared_to` makes it the own value of `scope`, or with
+  // `kOldToAll` of each of `all` too (favourite servers: which game's each is cannot be told), a
+  // game's own value standing if it has one. Returns how many settings it moved; asked again, none.
   void set_reading_own_config(bool on) { own_config_ = on; }
-  int give_shared_to(std::string_view scope);
+  int give_shared_to(std::string_view scope, std::span<const std::string_view> all = {});
   void set_scope(std::string_view scope);
   const std::string& scope() const { return scope_; }
   SetResult set_scoped(std::string_view scope, std::string_view name, std::string_view value,

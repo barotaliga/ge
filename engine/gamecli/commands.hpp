@@ -37,7 +37,7 @@ inline Asks asks(const Ctx& ctx) {
   const Spec& s = ctx.spec;
   if (s.asks_of != nullptr) return s.asks_of(ctx);
   return {s.default_port, s.lan_first, s.lan_last,  s.master_port, s.query,
-          s.routes,       s.rcon,      s.read_rcon, s.shared_game};
+          s.routes,       s.rcon,      s.read_rcon, s.masters.game};
 }
 
 int cmd_settings_list(Ctx& ctx);

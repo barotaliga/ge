@@ -73,7 +73,7 @@ TEST(a_master_the_game_ships_is_switched_off_and_on) {
                                             {"both", "both.example.org:27900", "q1"},
                                             {"both", "both.example.org:27900", "q2"}};
   Cli cli;
-  cli.spec.shipped = ships;
+  cli.spec.masters.shipped = ships;
   gn::SharedWant want;
   const auto asked = [&](const char* game) {
     want.game = game;
