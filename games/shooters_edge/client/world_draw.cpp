@@ -1197,7 +1197,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const auto draw_marks = [&](gr::OverPass& in) {
       // First the light each figure keeps off the floor he stands on; a game's own come later,
       // over it.
-      ba::draw_ground_shades(f.ground_shades, f.pipelines, in, f.frame);
+      if (f.bsp.living)
+        ba::draw_ground_shades(f.ground_shades, f.bsp.living->relight, f.pipelines, in, f.frame);
       if (!fx.burns.empty())
         gr::draw_beams(f.beams, f.pipelines, in, f.frame, gr::BeamParts::burns);
       if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, in, f.frame);

@@ -93,10 +93,43 @@ ge::gen3::MenuFonts letters() {
   return f;
 }
 
-const ge::gen3::MenuPiece* saying(const menu::RtcwServersLook& p, std::string_view text) {
-  const auto at = std::ranges::find_if(
-      p.pieces, [&](const ge::gen3::MenuPiece& m) { return m.text.text == text; });
-  return at == p.pieces.end() ? nullptr : &*at;
+// The page as it is drawn at a window's size: every run of words, and the map asked a picture of.
+struct Drawn {
+  std::vector<ge::gen3::MenuTextRun> said;
+  std::string map;
+
+  const ge::gen3::MenuTextRun* saying(std::string_view text) const {
+    const auto at = std::ranges::find(said, text, &ge::gen3::MenuTextRun::text);
+    return at == said.end() ? nullptr : &*at;
+  }
+  int count(std::string_view text) const {
+    return int(std::ranges::count(said, text, &ge::gen3::MenuTextRun::text));
+  }
+};
+
+Drawn drawn(menu::ServersPage& page, const ge::gen3::MenuFonts& fonts, int width, int height) {
+  Drawn out;
+  menu::OwnLookFrame frame;
+  frame.width = width, frame.height = height;
+  ge::ui::DrawList list;
+  list.begin(width, height);
+  menu::rtcw_look_servers(
+      list, page, fonts, frame,
+      [&](const ge::gen3::MenuPiece& p) {
+        if (p.kind == ge::gen3::MenuPieceKind::text) out.said.push_back(p.text);
+      },
+      [&](const std::string& map, const ge::ui::Rect&) {
+        out.map = map;
+        return true;
+      });
+  return out;
+}
+
+ge::browser::BrowserResult click(menu::ServersPage& page, float x, float y) {
+  ge::ui::MenuInput in;
+  in.pointer_x = x, in.pointer_y = y;
+  in.pointer_moved = in.click = true;
+  return page.input(in);
 }
 
 }  // namespace
@@ -140,58 +173,53 @@ TEST(a_filter_picked_is_kept_with_the_players_settings) {
   next.con.execute(saved);
   CHECK(next.con.cvars().find("ui_browserShowAntilag")->value == "2");
   CHECK(next.page.open());
-  CHECK(next.page.filter_words(3) == "NO LAG COMPENSATION");
+  CHECK(next.page.filter_words(3) == "no lag compensation");
   CHECK(next.page.filter_words(0).empty());
 }
 
-TEST(the_page_says_each_filter_in_the_games_words_and_a_press_steps_it) {
+TEST(the_page_fills_the_window_and_a_press_on_a_filter_steps_it) {
   Lan lan;
   lan.add("The Beach", "\\g_friendlyFire\\1\\g_antilag\\1");
   lan.look();
   const ge::gen3::MenuFonts fonts = letters();
-  const auto laid = [&] { return menu::rtcw_look_servers(lan.page, fonts, {}); };
-  menu::RtcwServersLook p = laid();
-  CHECK(p.rows.size() == 1 && p.map == "mp_beach");
-  CHECK(saying(p, "The Beach") != nullptr && saying(p, "0 (20)") != nullptr);
-  for (const char* words : {"View Empty: Yes", "View Full: Yes", "Friendly Fire: Both",
-                            "Show Maxlives: Yes", "Show Tourney: Yes", "Show Antilag: Both"})
-    CHECK_MSG(saying(p, words) != nullptr, words);
-
-  const char* const kStepped[] = {"Friendly Fire: On", "Show Maxlives: No", "Show Tourney: No",
-                                  "Show Antilag: Yes"};
-  for (int i = 0; i < 4; ++i) {
-    const auto box = std::ranges::find_if(p.buttons, [i](const ge::browser::LookButton& b) {
-      return b.press == ge::browser::Press::filter && b.filter == i;
-    });
-    CHECK(box != p.buttons.end());
-    lan.page.take_layout(p.rows, p.buttons);
-    ge::ui::MenuInput in;
-    in.pointer_x = box->box.x + box->box.w / 2;
-    in.pointer_y = box->box.y + box->box.h / 2;
-    in.pointer_moved = in.click = true;
-    CHECK(lan.page.input(in) == ge::browser::BrowserResult::none);
-    p = laid();
-    CHECK_MSG(saying(p, kStepped[i]) != nullptr, kStepped[i]);
+  for (const auto& [w, h] : {std::pair{1280, 720}, {640, 480}, {480, 800}}) {
+    const Drawn p = drawn(lan.page, fonts, w, h);
+    CHECK(p.saying("JOIN SERVER") != nullptr && p.saying("The Beach") != nullptr);
+    CHECK(p.saying("0/20") != nullptr);
+    for (const char* words : {"1 friendly fire:", "2 limited lives:", "3 tournament:",
+                              "4 lag compensation:", "BACK", "SPECIFY", "CREATE SERVER", "ACCEPT"})
+      CHECK_MSG(p.saying(words) != nullptr, words);
+    // Nothing is written off the window.
+    const float scale = menu::rtcw_sheet_scale({.width = w, .height = h});
+    for (const ge::gen3::MenuTextRun& t : p.said)
+      CHECK_MSG(t.x >= 0 &&
+                    (t.x + float(fonts.width(t.text, t.scale, t.font))) * scale <= float(w + 1) &&
+                    t.y * scale <= float(h),
+                t.text);
   }
-  // No two boxes meet, so a press is one thing's.
-  for (size_t a = 0; a < p.buttons.size(); ++a)
-    for (size_t b = a + 1; b < p.buttons.size(); ++b) {
-      const ge::ui::Rect &l = p.buttons[a].box, &r = p.buttons[b].box;
-      CHECK(l.x + l.w <= r.x || r.x + r.w <= l.x || l.y + l.h <= r.y || r.y + r.h <= l.y);
-    }
+  // Friendly fire's own words are its button: pressed, only the servers with it are listed.
+  const Drawn before = drawn(lan.page, fonts, 1280, 720);
+  CHECK(before.map == "mp_beach");
+  const ge::gen3::MenuTextRun* at = before.saying("1 friendly fire:");
+  if (at == nullptr) return;
+  const float scale = menu::rtcw_sheet_scale({.width = 1280, .height = 720});
+  CHECK(click(lan.page, (at->x + 4) * scale, (at->y - 4) * scale) ==
+        ge::browser::BrowserResult::none);
+  CHECK(lan.page.filter_words(0) == "friendly fire only");
+  CHECK(drawn(lan.page, fonts, 1280, 720).saying("friendly fire only") != nullptr);
 }
 
-TEST(a_ping_the_server_does_not_make_up_for_is_yellow) {
+TEST(the_words_at_the_foot_leave_and_ask_for_an_address) {
   Lan lan;
-  lan.add("fair", "\\g_antilag\\1");
-  lan.add("raw", "\\g_antilag\\0");
   lan.look();
-  const menu::RtcwServersLook p = menu::rtcw_look_servers(lan.page, letters(), {});
-  const auto ping_of = [&](std::string_view name) {
-    const auto at = std::ranges::find_if(
-        p.pieces, [&](const ge::gen3::MenuPiece& m) { return m.text.text == name; });
-    return at->text.colour == (at + 4)->text.colour;
+  const ge::gen3::MenuFonts fonts = letters();
+  const Drawn p = drawn(lan.page, fonts, 1280, 720);
+  const float scale = menu::rtcw_sheet_scale({.width = 1280, .height = 720});
+  const auto press = [&](std::string_view word) {
+    const ge::gen3::MenuTextRun* at = p.saying(word);
+    return click(lan.page, (at->x + 4) * scale, (at->y - 4) * scale);
   };
-  CHECK(ping_of("fair"));
-  CHECK(!ping_of("raw"));
+  CHECK(press("SPECIFY") == ge::browser::BrowserResult::door);
+  CHECK(lan.page.door() == menu::kSpecifyDoor);
+  CHECK(press("BACK") == ge::browser::BrowserResult::leave);
 }

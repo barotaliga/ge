@@ -1,8 +1,8 @@
 // LAB `se-rtcw-menu`: RETURN TO CASTLE WOLFENSTEIN'S MENU PAGES IN ITS OWN LOOK
 // (menu/rtcw_look.hpp, menu/rtcw_menu.hpp), one picture a page: the root with a row in focus, the
 // strip ESCAPE opens in a level, a page of keys with its tabs, pages of settings, saves, a page
-// over a level, and the server list over servers on a simulated network, all shown and then
-// filtered.
+// over a level, OPTIONS > STREAMING, and the server list over servers on a simulated network, all
+// shown and then filtered.
 //
 // `--language` tells them all in one of the packs' languages, and adds a match's page of sides and
 // its list of things to say, which the packs lay out themselves.
@@ -12,7 +12,7 @@
 //
 // ge:summary Lab: Return to Castle Wolfenstein's menu pages drawn in the packs' own pictures
 // ge:keywords lab se-rtcw-menu language match-pages rtcw menu
-// ge:keywords own-look root strip controls options saves server-browser filters
+// ge:keywords own-look root strip controls options saves server-browser filters streaming
 // ge:skill labs ui
 // ge:test tests/rtcw_look_test.cpp
 #include <cstddef>
@@ -26,10 +26,12 @@
 #include <utility>
 #include <vector>
 
+#include "broadcast/broadcast_cfg.hpp"
 #include "gen3/menu_show.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/menu/stream_page.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
@@ -190,6 +192,37 @@ void server_list(lab::Lab& l, const menu::RtcwLookArt& art, const menu::OwnLookF
   }
 }
 
+// OPTIONS > STREAMING, before a stream and while one is live (no stream is sent: the lab says what
+// the window would).
+void stream_page(lab::Lab& l, const menu::RtcwLookArt& art, const menu::OwnLookFrame& frame) {
+  using State = menu::StreamView::State;
+  ge::console::Console con;
+  ge::broadcast::StreamSettings settings;
+  ge::broadcast::add_stream_cvars(con, &settings);
+  menu::StreamPage page;
+  menu::StreamView now{.key_kept = true, .says = "The key is kept on this computer."};
+  page.set_desk({.view = [&now] { return now; }});
+  const Scene kReady{"stream", "STREAMING", "a key kept, shown as stars", {}, "", false};
+  const Scene kLive{"stream-live", "STREAMING, LIVE", "the settings dim, STOP lit", {}, "", false};
+  for (const Scene* s : {&kReady, &kLive}) {
+    if (s == &kLive)
+      now = {.state = State::live,
+             .key_kept = true,
+             .says =
+                 "Live to Twitch for 12 minutes at 5.8 Mbit/s. Your viewers see this window and "
+                 "hear what you hear."};
+    ui::Menu m = menu::build_menu(menu::rtcw_menu());
+    m.open("options");
+    m.open(menu::kStreamPage);
+    page.fill(m, con, false, false);
+    m.focus("go");
+    ui::DrawList list;
+    list.begin(frame.width, frame.height);
+    menu::rtcw_look().draw(&art, list, m, frame, nullptr);
+    shoot(l, *s, list, frame);
+  }
+}
+
 void run(lab::Lab& l) {
   ge::classic::content::SearchPath files, match;  // the campaign's, and multiplayer's
   std::string error;
@@ -198,8 +231,10 @@ void run(lab::Lab& l) {
     return;
   }
   shooters_edge::labs::rtcw_lab_files(l.arg("content"), true, match, error);
-  const auto find = [&files](std::string_view path, std::vector<uint8_t>& store) {
-    return ge::classic::content::find_file(files, path, store);
+  const auto find = [&files, &match](std::string_view path, std::vector<uint8_t>& store) {
+    const auto bytes = ge::classic::content::find_file(files, path, store);
+    // The pictures of the maps servers play are multiplayer's.
+    return bytes.empty() ? ge::classic::content::find_file(match, path, store) : bytes;
   };
   const auto art = menu::load_rtcw_look(find);
   if (art == nullptr) {
@@ -235,6 +270,8 @@ void run(lab::Lab& l) {
     menu::rtcw_look().draw(art.get(), list, m, frame, nullptr);
     shoot(l, s, list, frame);
   }
+  frame.in_level = frame.level_page = false;
+  stream_page(l, *art, frame);
   const auto find_match = [&match](std::string_view path, std::vector<uint8_t>& store) {
     return ge::classic::content::find_file(match, path, store);
   };

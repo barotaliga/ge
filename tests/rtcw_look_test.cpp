@@ -3,7 +3,7 @@
 // focus with its tabs and its way back, values and sliders, and the look read from files.
 //
 // ge:summary Tests Return to Castle Wolfenstein's menu look: root, strip, window, tabs, loading
-// ge:keywords test rtcw menu own-look rtcw_look_page rtcw_menu root strip tabs rows boxes
+// ge:keywords test rtcw menu own-look rtcw_look_page rtcw_menu root strip tabs rows boxes streaming
 // ge:skill ui testing
 #include <algorithm>
 #include <cstdint>
@@ -15,9 +15,11 @@
 #include <vector>
 
 #include "assets/tga.hpp"
+#include "broadcast/broadcast_cfg.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/stream_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_host_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
@@ -86,6 +88,28 @@ TEST(the_root_s_words_stand_either_side_of_the_emblem) {
   const gn::MenuPiece* lit = saying(p, "OPTIONS");
   const gn::MenuPiece* plain = saying(p, "PLAY");
   CHECK(lit != nullptr && plain != nullptr && lit->text.colour != plain->text.colour);
+}
+
+TEST(options_has_the_streaming_page_with_the_key_as_stars) {
+  ge::console::Console con;
+  ge::broadcast::StreamSettings settings;
+  ge::broadcast::add_stream_cvars(con, &settings);
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  const ui::Item* row = m.page("options")->find("stream");
+  CHECK(row != nullptr && row->text == "STREAMING" && row->opens == menu::kStreamPage);
+  m.open("options");
+  m.open(menu::kStreamPage);
+  CHECK(m.top().title == "STREAMING");
+  menu::StreamPage page;
+  page.set_desk({.view = [] { return menu::StreamView{.key_kept = true, .says = "Kept."}; }});
+  page.fill(m, con, false, false);
+  m.focus("go");
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), {});
+  for (const char* text : {"SERVICE:", "STREAM KEY:", "START STREAMING", "FORGET THE KEY", "Kept."})
+    CHECK(saying(p, text) != nullptr);
+  CHECK(std::ranges::any_of(p.pieces, [](const gn::MenuPiece& piece) {
+    return piece.text.text.find("****") != std::string::npos;
+  }));
 }
 
 TEST(escape_in_a_level_opens_a_strip_over_the_game) {

@@ -13,12 +13,8 @@
 //   (main_menu.hpp's tabs), then a row a line, its words ending where its value starts. A page with
 //   more rows than fit shows those round the one in focus. The way back is a word in the screen's
 //   lower left corner, the focused row's hint beside it. In a level it stands on the game.
-// - **The server list** (JOIN A GAME) is a wider window: the filters every game has and this game's
-//   four in rows of boxes, each pressed to change it, over the servers in their columns.
-// - **The recordings** (DEMOS) stand in the same window: the search and the place they are from
-// over
-//   four columns, the picked one's scores under them, a side's in each half; the folders they are
-//   from, and the scores alone over the whole window.
+// - **The server list** (JOIN A GAME) and **the recordings** (DEMOS) have the whole window, not
+//   the field, before the menu's wall: the first is the page every game shares in these letters.
 //
 // The two models that turn behind the original's root (a soldier and a burning emblem) are not
 // drawn: their pictures behind them are.
@@ -32,6 +28,7 @@
 // ge:test tests/rtcw_look_test.cpp
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -44,6 +41,7 @@
 #include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
 #include "ui/menu.hpp"
 
 namespace shooters_edge::menu {
@@ -70,17 +68,13 @@ struct RtcwLookPage {
 RtcwLookPage rtcw_look_page(const ge::ui::Menu& menu, const ge::gen3::MenuFonts& fonts,
                             const OwnLookFrame& frame);
 
-// The server list laid out: what is drawn in order, the shown servers' and the buttons' boxes on
-// the field, and where the picture of the chosen server's map goes.
-struct RtcwServersLook {
-  std::vector<ge::gen3::MenuPiece> pieces;
-  std::vector<ge::ui::Rect> rows;
-  std::vector<ge::browser::LookButton> buttons;
-  std::string map;
-  ge::ui::Rect map_at;
-};
-RtcwServersLook rtcw_look_servers(ServersPage& page, const ge::gen3::MenuFonts& fonts,
-                                  const OwnLookFrame& frame);
+// The server list over the whole window: its boxes go to `page`, its rows' lights and the panel's
+// back to `list`, and the letters and pictures of the packs to `put` (rtcw_sheet.hpp). `picture`
+// draws a map's and says so.
+using RtcwMapPicture = std::function<bool(const std::string& map, const ge::ui::Rect&)>;
+void rtcw_look_servers(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
+                       const OwnLookFrame& frame, const RtcwPut& put,
+                       const RtcwMapPicture& picture);
 
 // DEMOS laid out over the whole window, not the field: what is drawn in order, the shown rows' (the
 // columns' while they are arranged) and the buttons' boxes, `scale` pixels to a unit from the

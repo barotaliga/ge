@@ -5,16 +5,28 @@
 // d^2)^2) of it. The patches are drawn as light from an even sky falls through a sheet kStands
 // over the ground, so where the body stands each counts alike and few do.
 //
+// What the body keeps off so is the light that comes from all round. A lamp, a torch, the sun, a
+// rocket or a gun's flash is one place: its light reaches the floor from the side and washes the
+// shade out, and where the body stands before it the shadow it throws is there already. So the
+// shade is weighed by how much of the light at each point comes from all round (`round_share`).
+//
 // ge:summary Ground shades: the light a figure keeps off the ground by it, off its tile from below
 // ge:keywords ground-shade contact-shadow ambient-occlusion form-factor shade-atlas decal-box r_ao
+// ge:keywords direct-light lamp torch rocket flash room-light washed-out round_share fs_shade
 // ge:skill brush render
 
 #include "render/wgsl/frame.wgsl"
+#include "render/wgsl/surface.wgsl"
+#include "render/wgsl/relight.wgsl"
+#include "render/wgsl/relight_body.wgsl"
 
 struct Shade {
   at: vec4f,    // the round's middle, world m, and the round
   tile: vec4f,  // its tile's corner and side, 0..1 of the atlas, and how much of the shade shows
-  foot: vec4f,  // x: its lowest point over the round's middle, m (under 0)
+  // x: its lowest point over the round's middle, m (under 0); y: its number among the living
+  // light's figures, -1 when its light is not known; z: the moving lights within its round, a bit
+  // each, which its light leaves out.
+  foot: vec4f,
 }
 struct Shades {
   how: vec4f,  // the strength, how far beside a body the ground still loses light (m)
@@ -74,31 +86,33 @@ fn vs_shade(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) 
 }
 
 struct Kept {
-  @location(0) share: vec4f,   // in its last, the share of the light kept off
+  @location(0) share: vec4f,   // the share of each colour kept off
   @location(1) motion: vec4f,  // not written: the ground's own stays
 }
 
-@fragment
-fn fs_shade(in: Out) -> Kept {
-  let px = vec2i(in.clip.xy);
-  let depth = textureLoad(depth_tex, px, 0);
-  if depth <= 0.0 { discard; }
-  let s = ground.list[in.which];
+// A pixel's noise, 0..1: from frame to frame another where the picture is smoothed over a few (its
+// samples are jittered then).
+fn turn_of(px: vec2f, smoothed: bool) -> f32 {
+  let later = select(0.0, frame.time.y % 64.0, smoothed);
+  return fract(52.9829189 * fract(dot(floor(px), vec2f(0.06711056, 0.00583715))) +
+               0.61803399 * later);
+}
+
+// What was drawn at a pixel, from the round's middle; w 0 where nothing was.
+fn seen_at(px: vec2f, s: Shade) -> vec4f {
+  let depth = textureLoad(depth_tex, vec2i(px), 0);
+  let uv = px * frame.size.zw;
+  let seen = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+  return vec4f(seen.xyz / seen.w + frame.eye.xyz - s.at.xyz, select(1.0, 0.0, depth <= 0.0));
+}
+
+// The share of the even light from above that body `s` keeps off the ground at `p`; 0 past its reach.
+fn kept_off(s: Shade, p: vec3f, turn: f32, patches: u32) -> f32 {
   let round = s.at.w;
   let reach = ground.how.y;
-  let uv = in.clip.xy * frame.size.zw;
-  let seen = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-  let p = seen.xyz / seen.w + frame.eye.xyz - s.at.xyz;  // from the round's middle
   if p.y > s.foot.x + kLid || p.y < s.foot.x - reach || dot(p.xz, p.xz) > (round + reach) * (round + reach) {
-    discard;
+    return 0.0;
   }
-  // Interleaved noise turns the patches from pixel to pixel, and from frame to frame where the
-  // picture is smoothed over a few (its samples are jittered then).
-  let smoothed = any(frame.jitter != vec4f(0.0));
-  let later = select(0.0, frame.time.y % 64.0, smoothed);
-  let patches = select(24u, 16u, smoothed);
-  let turn = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2f(0.06711056, 0.00583715))) +
-                   0.61803399 * later);
   let sheet = kStands * kStands;
   let reached = reach * reach / (reach * reach + sheet);  // the sheet's light within the reach
   let side = s.tile.z * f32(textureDimensions(from_below).x);
@@ -123,5 +137,51 @@ fn fs_shade(in: Out) -> Kept {
   // already: less and less of it.
   kept *= 1.0 - smoothstep(0.2 * kLid, kLid, p.y - s.foot.x);
   let shade = 1.0 - pow(1.0 - clamp(kept - kFaint, 0.0, 1.0), kDeep);
-  return Kept(vec4f(0.0, 0.0, 0.0, shade * ground.how.x * s.tile.w), vec4f(0.0));
+  return shade * ground.how.x * s.tile.w;
+}
+
+// How much of the light on the ground at `at` (world m) comes from all round, a colour each: the
+// rest is the lamps' there, less what the figures keep of it. As the light is known at the feet of
+// figure `k`, with the moving lights `own` by him.
+fn round_share(k: u32, own: u32, at: vec3f, turn: f32) -> vec3f {
+  let up = vec3f(0.0, 1.0, 0.0);
+  let floor_of = matte(vec3f(1.0));
+  let b = relight.bodies[k];
+  var lamps: RelightSum;  // none
+  var near = own;
+  for (var i = 0u; i < 4u; i++) {
+    let who = b.lamps[i];
+    if who == 0xffffu { continue; }
+    var seen = unpack4x8unorm(b.seen[i]).x;
+    var l: RelightLamp;
+    if who < relight.info.z {
+      l = relight_lamps[who];
+      seen *= b.place.z;
+    } else {
+      let g = (who - relight.info.z) & 15u;
+      near &= ~(1u << g);
+      l = relight.guests[g];
+    }
+    if seen > 0.004 { relight_lamp(&lamps, l, seen, floor_of, at, up, vec3f(), up, up, turn); }
+  }
+  for (; near != 0u; near &= near - 1u) {
+    relight_lamp(&lamps, relight.guests[firstTrailingBit(near)], 1.0, floor_of, at, up, vec3f(), up,
+                 up, turn);
+  }
+  let room = relight_room(b, up) + 1e-5;
+  return room / (room + lamps.diffuse);
+}
+
+@fragment
+fn fs_shade(in: Out) -> Kept {
+  let s = ground.list[in.which];
+  let p = seen_at(in.clip.xy, s);
+  if p.w == 0.0 { discard; }
+  let smoothed = any(frame.jitter != vec4f(0.0));
+  let turn = turn_of(in.clip.xy, smoothed);
+  let kept = kept_off(s, p.xyz, turn, select(24u, 16u, smoothed));
+  if kept <= 0.0 { discard; }
+  var share = vec3f(1.0);
+  if s.foot.y >= 0.0 { share = round_share(u32(s.foot.y), u32(s.foot.z), p.xyz + s.at.xyz, turn); }
+  return Kept(vec4f(kept * share, 0.0), vec4f(0.0));
 }
