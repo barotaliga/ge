@@ -629,7 +629,7 @@ never stretches), faster mid-stream; the waterfall's curtain along the sheet's p
 streaks running down it, mist and spray from the engine's particle pool, foam where it lands;
 splashes from the splash events; wakes.
 
-**Swimmers, waders and falling bodies** (Shooter's Edge's `swim_extras`, every classic game): each
+**Swimmers, waders (M24m) and falling bodies** (Shooter's Edge's `swim_extras`, every classic game): each
 figure near a pool (a player, the local player's own unseen body, a bot, a monster, a limp body
 following its ragdoll) is a box each frame. Its feet crossing the level as it falls or leaps throw an
 entry (`entry_of`: the crater and its ring) sized by its mass and speed; swimming with its head out

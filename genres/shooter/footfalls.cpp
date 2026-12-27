@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
+
 namespace ge::shooter {
 
 namespace {
@@ -109,14 +112,14 @@ void step_footfalls(Footfalls& s, std::span<const WalkingBody> bodies, double t_
     if (fresh) at = s.tracks.insert(at, Track{.id = b.id});
     Track& k = *at;
     const double dt = t_s - k.t;
-    const double moved = std::hypot(b.at[0] - k.at[0], b.at[1] - k.at[1], b.at[2] - k.at[2]);
+    const double moved = core::hypot3(b.at[0] - k.at[0], b.at[1] - k.at[1], b.at[2] - k.at[2]);
     if (fresh || dt < 0 || dt > kLongestS || (dt > 0 && moved > kFastestMs * dt)) {
       k = Track{.id = b.id, .level_t = t_s, .level = b.at[1]};
     } else if (dt > 0) {
-      const double ease = 1 - std::exp(-dt / kEaseS);
+      const double ease = 1 - core::libm::exp(-dt / kEaseS);
       k.v[0] += ((b.at[0] - k.at[0]) / dt - k.v[0]) * ease;
       k.v[1] += ((b.at[2] - k.at[2]) / dt - k.v[1]) * ease;
-      const double speed = std::hypot(k.v[0], k.v[1]);
+      const double speed = core::hypot(k.v[0], k.v[1]);
       if (stands(b, k, (k.at[1] - b.at[1]) / dt, speed, t_s, out)) steps(b, k, speed, dt, t_s, out);
     }
     k.seen = true;
