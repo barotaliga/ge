@@ -219,6 +219,11 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     }
     r.asked = (r.observed ? "observe " : "connect ") + address;
     r.asked_at_s = steady_s();
+    // Which game it plays, asked beside the join: another than the loaded one is opened for it
+    // (join_game.hpp). A chain of forwarders carries no question.
+    const bool port_named = with_port(address, 1) == with_port(address, 2);
+    if (cfg.prx.empty())
+      join_game_ask(r.join_game, net_modules(), r.server, port_named, r.asked_at_s);
     if (!r.port_note.empty()) c.print(r.port_note);
     if (!cfg.prx.empty()) r.server_name = address;  // reconnect: the server, through the chain
     c.print(remote_status(r));
@@ -364,6 +369,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     own_recording_ends(c);
                     remote_disconnect(r);
                     r.asked.clear();
+                    join_game_stop(r.join_game);
                     c.print("disconnected from " + r.server_name);
                   });
   con.set_command_related("disconnect", "connect reconnect");

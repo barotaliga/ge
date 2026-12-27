@@ -876,6 +876,14 @@ when given and the game has them), the prompt `#` in place of `]`; `remotemode` 
 game joining a server shows what is coming on the console's FOOT (`set_foot`): a bar and the file's
 share and size, or "Loading <map>...".
 
+WHAT RUNS IN THE BACKGROUND stands at the panel's top right while the console is down, a row a job:
+two or three words ("Upscaling HUD"), a bar and the share done; a job that cannot say how far it is
+has a bar with a piece going to and fro. A job says so itself, from the thread it runs on, by
+holding a `core::Busy` (`engine/core/busy.hpp`) for as long as it runs, so every game on the engine
+shows it with nothing to wire. A job over within half a second never shows, and with none running
+nothing is drawn. The engine's own: "Reading demos" (`replay/library.hpp`, not while it waits for a
+match to end) and "Downloading demo" (`replay/net_recordings.hpp`).
+
 `condump [name]` writes the scrollback to `<folder>/<name>.txt` (`condump.txt` with no name), the
 folder being the game's (`set_dump_folder`); a name with a folder in it is refused.
 
