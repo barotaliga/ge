@@ -33,6 +33,7 @@
 
 #include "core/output.hpp"
 #include "prof/zones.hpp"
+#include "ui/pointer.hpp"
 
 namespace ge::platform {
 
@@ -56,9 +57,52 @@ struct Window::Impl {
   SDL_MetalView metal_view = nullptr;
   FolderPick pick;
   PointerHold pointer;
+  SDL_Cursor* picture = nullptr;  // the pointer's own picture; null: the system's arrow
 };
 
 namespace {
+
+// The image as a surface that holds its own pixels: some platforms draw the pointer from it long
+// after.
+SDL_Surface* surface_of(const ui::Image& image) {
+  SDL_Surface* s = SDL_CreateSurface(image.width, image.height, SDL_PIXELFORMAT_ARGB8888);
+  if (s == nullptr) return nullptr;
+  SDL_ConvertPixels(image.width, image.height, SDL_PIXELFORMAT_RGBA32, image.rgba.data(),
+                    image.width * 4, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch);
+  return s;
+}
+
+// Which of the picture's sizes is handed over as the plain one: the first, whose larger copies the
+// platform picks from by itself; on X11, which takes one size and never scales it, the one nearest
+// the screen's scale.
+size_t plain_size(SDL_Window* window, const ui::PointerPicture& picture) {
+  const char* driver = SDL_GetCurrentVideoDriver();
+  if (driver == nullptr || std::strcmp(driver, "x11") != 0) return 0;
+  return picture.nearest(static_cast<double>(SDL_GetWindowDisplayScale(window)));
+}
+
+SDL_Cursor* cursor_of(SDL_Window* window, const ui::PointerPicture& picture) {
+  const size_t plain = plain_size(window, picture);
+  const ui::PointerSize& first = picture.sizes[plain];
+  SDL_Surface* base = surface_of(first.image);
+  if (base == nullptr) return nullptr;
+  for (size_t i = plain + 1; i < picture.sizes.size(); ++i) {
+    const ui::PointerSize& size = picture.sizes[i];
+    SDL_Surface* larger = surface_of(size.image);
+    if (larger == nullptr) continue;
+    // Windows draws the size it picks with that size's own hot spot.
+    const SDL_PropertiesID own = SDL_GetSurfaceProperties(larger);
+    SDL_SetNumberProperty(own, SDL_PROP_SURFACE_HOTSPOT_X_NUMBER, size.hot_x);
+    SDL_SetNumberProperty(own, SDL_PROP_SURFACE_HOTSPOT_Y_NUMBER, size.hot_y);
+    SDL_AddSurfaceAlternateImage(base, larger);  // keeps its own hold on it
+    SDL_DestroySurface(larger);
+  }
+  // On Windows the pointer takes the screen's scale only when asked to.
+  SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, "1");
+  SDL_Cursor* cursor = SDL_CreateColorCursor(base, first.hot_x, first.hot_y);
+  SDL_DestroySurface(base);
+  return cursor;
+}
 
 #if defined(__APPLE__)
 id shared_app() {
@@ -127,6 +171,7 @@ Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 Window::~Window() {
   impl_->pointer.unwanted = false;
   if (impl_->window) keep_pointer_hidden(impl_->window, impl_->pointer, false);
+  if (impl_->picture) SDL_DestroyCursor(impl_->picture);  // the arrow comes back by itself
   if (impl_->metal_view) SDL_Metal_DestroyView(impl_->metal_view);
   if (impl_->window) SDL_DestroyWindow(impl_->window);
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -333,6 +378,29 @@ bool set_pointer_shown(Window& window, bool shown) {
 bool pointer_shown(const Window& window) {
   if (window.impl_ == nullptr || window.impl_->window == nullptr) return false;
   return SDL_CursorVisible();
+}
+
+bool set_pointer_picture(Window& window, const ui::PointerPicture& picture) {
+  if (window.impl_ == nullptr || window.impl_->window == nullptr) return false;
+  SDL_Cursor* made = nullptr;
+  if (!picture.empty()) {
+    made = cursor_of(window.impl_->window, picture);
+    if (made == nullptr || !SDL_SetCursor(made)) {
+      out::error(std::string("platform: the mouse pointer's picture was refused (") +
+                 SDL_GetError() + "); next: make it with ui::make_pointer, at most " +
+                 std::to_string(ui::kMaxPointerSize) + " px, or leave the system's arrow");
+      if (made != nullptr) SDL_DestroyCursor(made);
+      return false;
+    }
+  }
+  // Freeing the one in use puts the system's arrow back.
+  if (window.impl_->picture != nullptr) SDL_DestroyCursor(window.impl_->picture);
+  window.impl_->picture = made;
+  return true;
+}
+
+bool pointer_has_picture(const Window& window) {
+  return window.impl_ != nullptr && window.impl_->picture != nullptr;
 }
 
 std::string clipboard_text() {
