@@ -197,7 +197,7 @@ PageTable::PageTable(const PagePen& pen, const std::vector<PageColumn>& columns,
                      const std::vector<PageRow>& rows, float width) {
   const float gap = pen.em * kGap;
   for (size_t c = 0; c < columns.size(); c++) {
-    float w = pen.letters.width(pen.shown(columns[c].head));
+    float w = pen.letters.width(pen.shown(pen.told(columns[c].head)));
     for (const PageRow& r : rows)
       if (c < r.cells.size()) w = std::max(w, pen.letters.width(pen.shown(r.cells[c])));
     if (columns[c].most > 0 && !columns[c].rests) w = std::min(w, columns[c].most * pen.em);
@@ -248,7 +248,7 @@ void PageTable::draw(PagePen& pen, const std::vector<PageColumn>& columns, Vec2 
 
 void PageTable::draw_heads(PagePen& pen, const std::vector<PageColumn>& columns, Vec2 at) const {
   for (const Slot& s : slots_)
-    pen.words({at.x + s.x, at.y}, s.wide, columns[s.column].head, LetterRole::plain,
+    pen.words({at.x + s.x, at.y}, s.wide, pen.told(columns[s.column].head), LetterRole::plain,
               columns[s.column].right ? Align::right : Align::left);
 }
 
@@ -417,7 +417,7 @@ PageBoxes draw_list_page(DrawList& out, const PageLetters& letters, const ListPa
 
   // How the list stands goes beside the title where one line fits there, else under it.
   float y = in.y;
-  const float used = pen.title({in.x, y}, in.w, page.title);
+  const float used = pen.title({in.x, y}, in.w, pen.told(page.title));
   y += letters.title;
   const bool one = page.standing.size() == 1 &&
                    letters.width(pen.shown(page.standing[0])) <= in.w - used - 3 * pen.em;
