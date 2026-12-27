@@ -83,8 +83,9 @@ jobs:
         run: |
           ROOT=$(cygpath -m "$PWD" 2>/dev/null || pwd)  # a path CMake reads on Windows too
           cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DGE_PLATFORM=OFF -DGE_GPU=OFF -DGE_ENCODERS=OFF
-          # A bounded job count, so the runner never runs out of memory.
-          cmake --build build/release --config Release --parallel 4
+          # A bounded job count, so the runner never runs out of memory; past a file that fails
+          # (-k 0), so one round names every error, not the first alone.
+          cmake --build build/release --config Release --parallel 4 -- -k 0
           cmake --install build/release --config Release --prefix stage
           cmake -S tests/package/consumer -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$ROOT/stage"
           cmake --build build-consumer --config Release

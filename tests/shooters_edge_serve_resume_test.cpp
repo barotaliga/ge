@@ -60,7 +60,7 @@ struct ToyServe : g3::Serve<ToyServe<Saves>, Q3EndGame, Line> {
   int restored_at_frames = -1;  // how many frames had run when the restore came
 
   void rules_start(bool, uint32_t, const std::string&) {
-    std::fill(linked.begin(), linked.end(), 0);
+    std::fill(linked.begin(), linked.end(), uint8_t{0});
     linked[1] = 1;  // the map's own thing
   }
   void rules_end() {}
