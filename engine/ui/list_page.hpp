@@ -22,7 +22,7 @@
 // ge:keywords ui list-page table page columns side-panel search-box keys-wrap
 // ge:keywords letters-lent monospace
 // ge:keywords proportional phone portrait wide-screen look-page cover-picture bands and-n-more
-// ge:keywords server-list recordings-page overlap-check column-setting
+// ge:keywords server-list recordings-page overlap-check column-setting translated-heads language
 // ge:skill ui
 // ge:test tests/ui_list_page_test.cpp
 #pragma once
@@ -52,14 +52,22 @@ struct PageLetters {
   std::function<void(DrawList&, Vec2 at, std::string_view, LetterRole)> words;
   std::function<void(DrawList&, Vec2 at, std::string_view)> name;  // the title
   std::function<void(DrawList&, const Rect& row)> mark;            // under the row picked
-  // The three below may be null: a dark box, a thin line, the text as it is.
+  // The four below may be null: a dark box, a thin line, the text as it is, the page's own word.
   std::function<void(DrawList&, const Rect& box, bool on)> field;
   std::function<void(DrawList&, const Rect& line)> rule;
   std::function<std::string(std::string_view)> shown;  // any text as these letters can show it
+  // A page's title or a column's head in the game's language ("MAP": "KARTE"); empty: as it is.
+  std::function<std::string(std::string_view)> told;
   // Room at the foot's corners for buttons the game draws there itself. In a narrow window the foot
   // stands above them.
   float corner_left = 0, corner_right = 0, corner_high = 0;
 };
+
+// A title or a head through `told`.
+inline std::string told_word(const PageLetters& letters, std::string_view word) {
+  std::string t = letters.told && !word.empty() ? letters.told(word) : std::string();
+  return t.empty() ? std::string(word) : t;
+}
 
 // The engine's own letters in a menu's style. `style` and its fonts outlive them.
 // `style` is kept by reference, so it must outlive the letters: a temporary is refused.
@@ -95,6 +103,7 @@ class PagePen {
   float title(Vec2 at, float width, std::string_view text);
   std::string fitted(std::string_view text, float width, bool keep_end = false) const;
   std::string shown(std::string_view text) const;
+  std::string told(std::string_view word) const { return told_word(letters, word); }
 
   // Lines down a box; those that don't fit are counted: "and 4 more". How many were drawn.
   struct Line {
