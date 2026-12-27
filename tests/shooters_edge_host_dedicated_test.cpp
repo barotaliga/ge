@@ -250,6 +250,31 @@ TEST(the_window_s_commands_follow_the_game_switched_to) {
   CHECK(printed(con, "server is not installed beside the game"));
 }
 
+// A match asked for on the command line, before the window can host, waits until it can: kept as
+// typed and run in order; a window that never hosts says the word is unknown.
+TEST(the_command_line_s_match_waits_until_the_window_hosts) {
+  const std::string root = "/games/install";
+  const shooters_edge::profiles::GameProfile* game = &shooters_edge::profiles::game_or_home("q1");
+  ge::console::Console con;
+  cl::HeldHosts held;
+  cl::hold_host_words(con, held);
+  con.execute("hostspmap q3dm1 g_gametype 2");
+  con.execute("hostdedicated dm4 sv_hostname \"two words\"");
+  CHECK(!printed(con, "unknown command"));
+  CHECK(held.lines.size() == 2 && held.lines[1] == "hostdedicated dm4 sv_hostname \"two words\"");
+  cl::add_window_dedicated(con, "/prefs-nowhere", &root, &game, nullptr);
+  CHECK(cl::run_held_hosts(con, held));
+  CHECK(printed(con, "no single-player arenas"));  // Quake's answer: the real word ran
+  CHECK(!cl::run_held_hosts(con, held));           // once
+
+  ge::console::Console none;
+  cl::hold_host_words(none, held);
+  none.execute("hostspmap q3dm1");
+  cl::add_window_dedicated(none, "", &root, &game, nullptr);
+  CHECK(cl::run_held_hosts(none, held));
+  CHECK(printed(none, "unknown command 'hostspmap'"));
+}
+
 // A port another program holds is passed over for the next free one, never a refusal.
 TEST(a_taken_port_is_passed_over_for_the_next_free_one) {
   ge::net::Transport held;

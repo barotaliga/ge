@@ -185,7 +185,7 @@ void add_view_settings(MainEarly& early) {
   controls.lens_fov = &camera_cvars.fov;  // m_autosens slows the mouse by the lens
 }
 
-void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a) {
+bool set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions& a) {
   auto& console = early.console;
   auto& coop_mode = early.coop_mode;
   auto& files = early.files;
@@ -265,6 +265,10 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
   // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
   cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
                  next_map);
+  // The command line's own match (`+spmap`), now that the window hosts: joined, no map read here.
+  if (!cl::run_held_hosts(console, early.held_hosts) || !remote.active) return false;
+  next_map.clear();
+  return true;
 }
 
 void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a) {
@@ -462,6 +466,7 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   cl::add_user_info_cvars(console, user_info);
   ge::platform::add_pacing_cvars(console, pacing);
   cl::add_demo_commands(console, bench_ask, play_ask);
+  cl::hold_host_words(console, early.held_hosts);  // before the configs and the command line
   sn::add_remote_commands(console, remote);
   remote.own_level = [&listen] { return listen.server != nullptr && listen.map; };
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
