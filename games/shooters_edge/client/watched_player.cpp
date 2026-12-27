@@ -1,0 +1,57 @@
+// The weapon and status bar of the player a hub's page shows (watched_player.hpp).
+//
+// ge:summary The watched player's held weapon and status bar on a hub's pages, defined
+// ge:keywords web watch viewer held-weapon status-bar draw_status_2d step_demo_held
+// ge:skill net shooter ui
+#include "shooters_edge/client/watched_player.hpp"
+
+#include <cstdio>
+#include <string>
+
+#include "shooters_edge/client/timedemo.hpp"
+
+namespace shooters_edge::client {
+
+void WatchedPlayer::open(const SearchPath& files, const GameAdapter& game) {
+  const std::string id(game.game->id);
+  if (game_ == id) return;
+  game_ = id;
+  weapons_.clear();
+  std::string why;
+  at_eye_ = game.held_weapons != nullptr && game.held_weapons(game, files, weapons_, why);
+  if (!at_eye_) {
+    weapons_.clear();
+    if (!why.empty())
+      std::fprintf(stderr, "shooters_edge_viewer: no weapon is drawn: %s\n", why.c_str());
+  }
+  art_ = load_classic_pictures(files, false, {}, &game).hud;
+  if (art_.bar.empty()) art_ = hud::free_art();
+  art_.finish();
+  screens_ = make_game_screens({.files = &files});
+  level();
+}
+
+void WatchedPlayer::level(bool recording) {
+  held_ = {};
+  held_.hand.at_eye = at_eye_;
+  held_.recording = recording;
+}
+
+const view::HandFrame* WatchedPlayer::hand(const DemoState& s, const ge::render::FrameView& view,
+                                           double t, double dt) {
+  if (weapons_.empty()) return nullptr;
+  hand_ = step_demo_held(s, held_, settings_, weapons_, view, t, dt);
+  return &hand_;
+}
+
+float WatchedPlayer::bar(ge::ui::DrawList& overlay, const DemoState& read, const DemoState& s,
+                         double t, int width, int height) {
+  hud_.layout.view_rise = 0;
+  if (s.intermission || s.eye_unset) return 0;
+  if (draw_recorded_bar(screens_, overlay, read, nullptr, 0, t, width, height, {}) != nullptr)
+    return 0;
+  return draw_status_2d(overlay, hud_, demo_status(s, t), art_, hud::hud_style(art_), screen_2d_,
+                        graph_, t, width, height);
+}
+
+}  // namespace shooters_edge::client

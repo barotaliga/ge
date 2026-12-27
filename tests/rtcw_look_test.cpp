@@ -345,7 +345,7 @@ TEST(the_menus_may_be_pointed_at_with_three_of_the_weapons) {
   const auto row = std::ranges::find(rows, "m_pointer", &menu::Entry::id);
   CHECK(row != rows.end() && row->page == "options");
   if (row != rows.end())
-    CHECK(row->choices.size() == all.size() + 1 && row->choices.front().text == "THE GAME'S");
+    CHECK(row->choices.size() == all.size() + 1 && row->choices.front().text == "ORIGINAL");
 }
 
 TEST(a_match_is_started_with_what_its_page_says) {

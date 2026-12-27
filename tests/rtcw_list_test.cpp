@@ -71,3 +71,15 @@ TEST(a_masters_list_gives_its_whole_addresses_only) {
   answer = kMark + "statusResponse";
   CHECK(!rtcw_query().read_master(bytes(answer), answer.size(), out));
 }
+
+TEST(a_servers_protocol_says_whose_it_is) {
+  using shooters_edge::net::Plays;
+  const auto plays = [](const char* protocol) {
+    gn::ServerInfo info;
+    info.keys = {{"protocol", protocol}};
+    return shooters_edge::net::rtcw_plays(info);
+  };
+  CHECK(plays("60") == Plays::yes && plays("57") == Plays::yes && plays("49") == Plays::yes);
+  CHECK(plays("68") == Plays::no && plays("48") == Plays::no);
+  CHECK(shooters_edge::net::rtcw_plays({}) == Plays::maybe);
+}

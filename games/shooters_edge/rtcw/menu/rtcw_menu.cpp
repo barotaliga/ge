@@ -89,7 +89,7 @@ constexpr Choice kAutoswitch[] = {{"OFF", "0"},           {"ALWAYS", "1"},
 constexpr Choice kLanguages[] = {
     {"ENGLISH", "0"}, {"FRENCH", "1"}, {"GERMAN", "2"}, {"ITALIAN", "3"}, {"SPANISH", "4"}};
 // Every game's common rulesets (shooters_edge/classic/rulesets.hpp's competition_rulesets).
-constexpr Choice kPointers[] = {{"THE GAME'S", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
+constexpr Choice kPointers[] = {{"ORIGINAL", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 static_assert(std::size(kPointers) == kPointerChoices + 1);
 constexpr Choice kRulesets[] = {{"NONE", "default"}, {"COMPETITION", "competition"}};
 constexpr Choice kPickUp[] = {{"BY WALKING", "1"}, {"USE KEY", "0"}};
@@ -510,8 +510,7 @@ const MenuTable& rtcw_menu() {
         if (e.id == "cr_sounds") out.back().choices = remix_choices();
         if (e.id == "m_pointer") {  // its menus draw one themselves; the names are the look's
           out.back().choices = kPointers;
-          out.back().hint =
-              "What you point with in the menus: the game's own, or one of its weapons.";
+          out.back().hint = "The pointer in the menus: the original, or one of the game's weapons.";
         }
         if (e.id == "ruleset") {
           out.back().choices = kRulesets;
