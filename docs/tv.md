@@ -185,6 +185,11 @@ With the default delay a viewer who joins at a match's start has the header and 
 - **Drawing it** (`starts.hpp`): `starts_text(watch, now_ms)`, called every frame with the viewer's
   own clock, is "Starts in 45 seconds", "Starting", "The match has not started yet", or "" when
   there is nothing to wait for. Each game draws that line in its own letters.
+- **Shooter's Edge** (`client/tv_live.hpp`, `tv_waiting_line`) shows it until the picture comes, over
+  the loaded game's own console background, with "Starting" through the player's lead and a waiting
+  line for a node that says nothing: the window on its title's frame, the browser's viewer on the
+  canvas (`client/tv_waiting_screen.hpp`) and on the page's status line. The window's own game
+  behind it is neither shown nor heard meanwhile.
 
 ### Browsers, finished files and the master
 
