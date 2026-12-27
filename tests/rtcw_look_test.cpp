@@ -388,7 +388,10 @@ TEST(every_page_reads_in_shooters_edge_s_own_menus) {
       dl.begin(width, height);
       g.draw(dl, width, height, 0.25);
       CHECK_MSG(dl.size() > 0, page);
-      for (const std::string& p : g.problems()) CHECK_MSG(false, page + ": " + p);
+      for (const std::string& p : g.problems()) {
+        std::string where = page;
+        CHECK_MSG(false, where.append(": ").append(p));
+      }
     }
   }
 }
