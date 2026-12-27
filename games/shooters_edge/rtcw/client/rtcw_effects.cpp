@@ -39,7 +39,8 @@ constexpr Whole kWholes[] = {
      "Shadows: a soft one under everyone who stands on something, or those cast by what people "
      "hold and wear and by what lies about. Ripples round those who wade come with any but 0.",
      "0: none, and no ripples; 1: the soft one (the default); 2: cast, in the classic picture; "
-     "3: none, ripples alone"},
+     "3: none, ripples alone. With r_shadows_live on the lights throw everyone's own shadow "
+     "instead, and no soft one is drawn"},
     {"cg_coronas", &RtcwEffects::glows, "1", 0, 2, "The glow round a lamp you look towards.",
      "0: none; 1: near enough (cg_coronafardist; the default); 2: from any distance"},
     {"cg_particleLOD", &RtcwEffects::particles_thin, "0", 0, 64,

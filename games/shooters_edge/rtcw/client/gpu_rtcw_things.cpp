@@ -1631,6 +1631,8 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   rtcw_effects().blood = f.picture == nullptr || f.picture->q3fx.blood;
   effects_ = rtcw_effects();
   effects_.shared = rtcw_shared_fx(f.picture, classic, scene->worn != nullptr);
+  // Where the lights throw a figure's own shadow the soft one is left out: his ripples stay.
+  if (effects_.shadows == 1 && !classic && gc::look::figures_cast(*f.picture)) effects_.shadows = 3;
   hits_.set(effects_);
   trace_on(*f.map);
   fallen_.begin(f, *scene, *tracer_);
