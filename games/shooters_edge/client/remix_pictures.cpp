@@ -105,6 +105,7 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
     const SearchPath theirs = files_of(remix, remix.menu);
     other = load_classic_pictures(theirs, enhance, {}, &adapter_of(remix.menu));
     own.menu_look = take_menu_look(theirs, remix.menu, other.cache);
+    own.pointers = std::move(other.pointers);
   }
   if (own.menu_look) {
     // A menu that is no classic set: its look over the pages, its console's letters and background.

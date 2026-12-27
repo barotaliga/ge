@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include "shooters_edge/client/demo.hpp"
 
@@ -55,6 +56,22 @@ bool demo_commands(std::span<const uint8_t> recording, gr::CommandLayout& layout
   }
   if (frames.empty()) return false;
   return true;
+}
+
+bool recorded_commands(std::span<const uint8_t> recording, gr::CommandLayout& layout,
+                       std::vector<gr::TimedCommand>& commands) {
+  std::vector<CommandFrame> frames;
+  if (!demo_commands(recording, layout, frames)) return false;
+  for (const CommandFrame& f : frames)
+    for (const gr::PlayerCommand& c : f.commands) commands.push_back({f.time_ms, c});
+  return !commands.empty();
+}
+
+gr::InputSources recording_input(std::string no_keys) {
+  gr::InputSources from;
+  from.own_reader = recorded_commands;
+  from.no_keys = std::move(no_keys);
+  return from;
 }
 
 void write_command_blocks(gr::StreamWriter& w, uint32_t track,

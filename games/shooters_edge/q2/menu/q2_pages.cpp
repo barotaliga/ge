@@ -122,6 +122,8 @@ constexpr Entry toggle(std::string_view page, std::string_view id, std::string_v
           .target = Target::client,
           .inverted = inverted};
 }
+// The mouse pointer: the menu names the numbers (menu/pointers.hpp).
+constexpr Choice kPointers[] = {{"system", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 // A spin of client cvar `id` over `choices`.
 constexpr Entry spin(std::string_view page, std::string_view id, std::string_view text,
                      std::span<const Choice> choices) {
@@ -354,6 +356,7 @@ constexpr Entry kQ2[] = {
     slide("input", "sensitivity", "mouse sens", 0.5, 20, 0.5),
     toggle("input", "m_autosens", "auto sens"),
     toggle("input", "m_filter", "mouse filter"),
+    spin("input", "m_pointer", "mouse pointer", kPointers),
     toggle("input", "freelook", "free look"),
     toggle("input", "cl_run", "always run"),
     back("input"),
