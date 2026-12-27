@@ -51,6 +51,7 @@ std::vector<Taps> taps_of(uint32_t from, uint32_t to) {
 std::vector<uint8_t> resized_picture(std::span<const uint8_t> rgba, uint32_t w, uint32_t h,
                                      uint32_t to_w, uint32_t to_h) {
   if (w == to_w && h == to_h) return {rgba.begin(), rgba.end()};
+  if (w == 0 || h == 0) return std::vector<uint8_t>(size_t(to_w) * to_h * 4);
   // Across first, then down.
   const std::vector<Taps> across = taps_of(w, to_w), down = taps_of(h, to_h);
   std::vector<float> rows(size_t(to_w) * h * 4, 0.0f);

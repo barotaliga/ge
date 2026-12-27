@@ -57,12 +57,11 @@ TEST(a_players_texture_gets_the_maps_he_left_out) {
   CHECK(ce::fill_own_maps(pictures, root).empty());
   const ge::brush::SurfaceMaps& made = pictures[0].maps;
   CHECK(made.normal && made.tall && made.rough && made.width == 8);
-  CHECK(made.rgba[3 * 4] < 120 && made.rgba[5 * 4] > 136);  // off the line on either side
-  CHECK(made.rgba[4 * 4 + 2] > made.rgba[0 * 4 + 2] && made.rgba[3] == 200);
+  CHECK(made.rgba[12] < 120 && made.rgba[20] > 136);  // off the line on either side
+  CHECK(made.rgba[18] > made.rgba[2] && made.rgba[3] == 200);
   CHECK(!pictures[2].maps.any() && !pictures[3].maps.any());
   const ge::brush::SurfaceMaps& half = pictures[4].maps;  // his normals, our roughness
-  CHECK(half.width == 8 && half.rgba[5 * 4] == 11 && half.rgba[5 * 4 + 1] == 22 &&
-        half.rgba[3] == 200);
+  CHECK(half.width == 8 && half.rgba[20] == 11 && half.rgba[21] == 22 && half.rgba[3] == 200);
   size_t files = 0;
   for (const auto& e : fs::recursive_directory_iterator(root)) {
     if (!e.is_regular_file()) continue;

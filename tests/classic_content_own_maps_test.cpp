@@ -28,6 +28,7 @@ std::vector<uint8_t> flat(int side, std::vector<uint8_t> texel) {
 
 ct::SearchPath with(const std::vector<std::pair<std::string, std::vector<uint8_t>>>& given) {
   std::vector<std::pair<std::string, std::vector<uint8_t>>> items;
+  items.reserve(given.size());
   for (const auto& [name, bytes] : given) items.emplace_back("textures/" + name + ".tga", bytes);
   ct::SearchPath files;
   std::string error;
@@ -67,8 +68,8 @@ TEST(a_height_picture_makes_the_normals) {
     for (size_t c = 0; c < 3; ++c) ridge.rgba[i * 4 + c] = i % 8 == 4 ? 255 : 0;
   const ge::brush::SurfaceMaps m = maps_of(with({{"w_bump", ge::assets::encode_tga(ridge, true)}}));
   CHECK(m.normal && m.tall && !m.rough);
-  CHECK(m.rgba[3 * 4] < 60 && m.rgba[5 * 4] > 195 && m.rgba[4 * 4 + 2] == 255);
-  CHECK(m.rgba[1 * 4] == 128 && m.rgba[1 * 4 + 1] == 128);
+  CHECK(m.rgba[12] < 60 && m.rgba[20] > 195 && m.rgba[18] == 255);
+  CHECK(m.rgba[4] == 128 && m.rgba[5] == 128);
 }
 
 TEST(a_texture_with_no_maps_has_none) {

@@ -353,8 +353,9 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     const std::string plain = fs::path(name).stem().string();
     for (size_t s = 0; s < out.morph.skins.size(); s++) {
       const std::string nth = "_" + std::to_string(s);
-      own_skin(files, {name + nth, "textures/models/" + plain + nth, "textures/" + plain + nth},
-               "the model's own skin " + std::to_string(s), "", out);
+      std::vector<std::string> places = {name, "textures/models/" + plain, "textures/" + plain};
+      for (std::string& place : places) place += nth;
+      own_skin(files, std::move(places), "the model's own skin " + std::to_string(s), "", out);
     }
     return true;
   }

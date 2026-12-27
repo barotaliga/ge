@@ -159,8 +159,10 @@ std::shared_ptr<const OwnListing> list_own(const SearchPath& files) {
       const size_t before = out->packs.sources.size();
       std::string why;
       if (!vfs::add_archive_file(&out->packs, at, f.game, &why)) {
-        core::output::status("content: the texture pack " + at + " did not read (" + why +
-                             "); its textures are left out. next: put an undamaged copy there");
+        std::string said = "content: the texture pack ";
+        said.append(at).append(" did not read (").append(why);
+        said += "); its textures are left out. next: put an undamaged copy there";
+        core::output::status(said);
         out->refused.push_back(at);
         continue;
       }
@@ -276,7 +278,7 @@ std::vector<std::string> own_places(const SearchPath& files, std::string_view ma
     if (!group.empty()) folders.push_back(own_key(group) + "/");
   }
   folders.emplace_back();
-  for (std::string& f : folders) f = std::string(kUnder) + f + own;
+  for (std::string& f : folders) f.insert(0, kUnder).append(own);
   return folders;
 }
 
@@ -327,7 +329,8 @@ std::optional<OwnPicture> own_picture(const SearchPath& files, std::span<const s
       if (std::optional<assets::Image> img = read_place(files, place, own, over))
         return OwnPicture{std::move(place), std::move(*img)};
       std::vector<uint8_t> store;
-      place = linked_place(find_own(files, place + ".link", store, over));
+      place += ".link";
+      place = linked_place(find_own(files, place, store, over));
     }
   }
   return std::nullopt;

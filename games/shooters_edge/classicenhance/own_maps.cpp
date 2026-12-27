@@ -172,6 +172,7 @@ std::vector<OwnMapsWanted> fill_own_maps(std::span<brush::MapPicture> pictures,
   for (size_t i = 0; i < lacking.size(); ++i)
     if (filled[i] == 0) left.emplace(keys[i], lacking[i]);
   std::vector<OwnMapsWanted> out;
+  out.reserve(left.size());
   for (const auto& [key, p] : left)
     out.push_back({key, {int(p->rgba_width), int(p->rgba_height), p->rgba}});
   return out;
