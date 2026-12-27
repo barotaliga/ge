@@ -65,7 +65,10 @@ TEST(join_and_spectate_links_start_the_window) {
   CHECK(run({"link", "open", "shooters_edge://spectate/arena.example.org/", "--dry-run", "--json"},
             out, root) == 0);
   const std::string spec = command_of(out);
-  CHECK_MSG(has(spec, "+set spectator 1 +connect arena.example.org"), spec);
+  // The game's own words for watching: its setting and a join, or its watching join.
+  CHECK_MSG(has(spec, "+set spectator 1 +connect arena.example.org") ||
+                has(spec, "+observe arena.example.org"),
+            spec);
   // The game a hub's link names is no part of the address, whichever way the window opens it.
   CHECK(run({"link", "open", "shooters_edge://join/10.0.0.5:27500?game=qw", "--dry-run", "--json"},
             out, root) == 0);
