@@ -167,6 +167,8 @@ constexpr Entry kQ3[] = {
     row(Switch{"prefs", "cl_allowdownload", "AUTOMATIC DOWNLOADING",
                "Arenas you lack are fetched from the server."}),
     row(Switch{"prefs", "cg_lagometer", "LAGOMETER", "The connection's graph at the lower right."}),
+    row(Pick{"prefs", "ruleset", "RULESET",
+             "Fair play: nothing that helps and that the original game did not have.", kRulesets}),
     leave("prefs"),
 
     // ESCAPE in an arena.

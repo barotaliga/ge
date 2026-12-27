@@ -20,16 +20,17 @@ constexpr double kEyeUnits = 22;  // a standing player's eye over his origin, un
 }  // namespace
 
 void add_view_from(ge::console::Console& con, ViewFrom& v) {
-  con.cvars().bind({.name = "r_viewfrom",
-                    .help = "The world drawn from this place instead of the player's eye.",
-                    .kind = ge::console::CvarKind::text,
-                    .values = "\"\": the player's eye (the default); X Y Z HEADING PITCH: metres "
-                              "(y up) and degrees, the place a picture is taken from",
-                    .related = "viewpos"},
-                   &v.asked);
+  con.cvars().bind(
+      {.name = "r_viewfrom",
+       .help = "The world drawn from this place instead of the player's eye.",
+       .kind = ge::console::CvarKind::text,
+       .values = "\"\" or 0: the player's eye (the default); X Y Z HEADING PITCH: metres "
+                 "(y up) and degrees, the place a picture is taken from",
+       .related = "viewpos"},
+      &v.asked);
   // A value that names no place draws nothing new: say so, rather than seem to do nothing.
   con.cvars().on_change("r_viewfrom", [&con](const ge::console::Cvar& c) {
-    if (!c.value.empty() && !view_from_place(c.value, nullptr))
+    if (!c.value.empty() && c.value != "0" && !view_from_place(c.value, nullptr))
       con.print(
           "r_viewfrom needs a place to draw the world from: five numbers, X Y Z HEADING "
           "PITCH (type viewfrom to see where you look from now, as such a line). Set it "
@@ -68,8 +69,8 @@ bool view_from_place(const std::string& text, ge::render::FrameView* view) {
   return true;
 }
 
-void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place) {
-  view_from_place(v.asked, &view);
+void apply_view_from(ViewFrom& v, ge::render::FrameView& view, std::string place, bool playing) {
+  if (!playing) view_from_place(v.asked, &view);
   v.last = view;
   v.place = std::move(place);
 }

@@ -75,6 +75,16 @@ order (`games/shooters_edge/client/cvar_layers.hpp`):
 - A game's own setting and every userinfo/serverinfo key the protocol or its mods read keep the
   game's name.
 
+## Fair play: does it help more than the original game did?
+
+Ask it of every new setting: can it show a player something the original would not have (behind a
+wall, round a corner, an item come back, an enemy easier to see) or do something for them? Then it
+goes on the shared list, `kOurs` in `games/shooters_edge/classic/rulesets.cpp`, locked at the
+value the original had, in the same change. `competition` (in every game) and every league's
+ruleset hold that list, so one line covers them all. What the original game has of its own is left
+off; what only Quake lacks goes on `kOursInQuake`. A light, a shadow or a reflection counts: each
+has told a player what was out of view.
+
 ## 3. What kind: classic, truthful or modern (picture settings)
 
 Sort every picture setting into one of three kinds, and say which kind in the PR:

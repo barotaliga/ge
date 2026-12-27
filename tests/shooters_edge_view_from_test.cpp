@@ -33,6 +33,14 @@ TEST(viewfrom_prints_the_line_r_viewfrom_draws_again) {
   cl::apply_view_from(v, other, "q1 start");
   CHECK(std::fabs(other.eye[2] - 23.6) < 1e-9 && std::fabs(other.heading - 0.5) < 1e-3 &&
         std::fabs(other.pitch + 0.25) < 1e-3);
+  ge::render::FrameView player;  // while playing on a server, the player's own eye it stays
+  player.eye[0] = 2;
+  cl::apply_view_from(v, player, "q1 start", true);
+  CHECK(player.eye[0] == 2);
+  con.clear_output();
+  con.execute("r_viewfrom 0");  // a ruleset's word for the player's eye: no complaint
+  con.run();
+  CHECK(con.output().empty());
   con.execute("r_viewfrom \"\"");
   con.run();
   ge::render::FrameView mine;

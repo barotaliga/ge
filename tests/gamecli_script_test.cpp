@@ -65,6 +65,9 @@ TEST(the_rulesets_say_what_each_limits_for_the_game_named) {
   out.clear();
   CHECK(run({"--fs_basegame=q2", "script", "help", "rulesets", "--json"}, out) == 0);
   CHECK_MSG(has(out, "\"limits_scripts\"") && !has(out, "smackdown"), out);
+  out.clear();  // a game with no rulesets of its own has every game's common one
+  CHECK(run({"--fs_basegame=q3", "script", "help", "rulesets"}, out) == 0);
+  CHECK_MSG(has(out, "competition: ") && !has(out, "duel"), out);
   out.clear();
   CHECK(run({"script", "help", "spells"}, out) == 2);
 }
