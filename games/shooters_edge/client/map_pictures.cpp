@@ -56,9 +56,15 @@ const MapPictures::Known* MapPictures::known(const std::string& map) {
   return &known_.front();
 }
 
-void MapPictures::keep(const std::string& map, ge::ui::Image image) {
-  known_.push_front({map, std::move(image)});
+void MapPictures::keep(const std::string& map, ge::ui::Image image, bool settled) {
+  std::erase_if(known_, [&map](const Known& k) { return k.map == map; });
+  known_.push_front({map, std::move(image), settled});
   if (known_.size() > kKept) known_.pop_back();
+}
+
+void MapPictures::settle(const std::string& map) {
+  if (known(map) == nullptr) return keep(map, {});
+  known_.front().settled = true;
 }
 
 const ge::ui::Image* MapPictures::of(const std::string& map) {
@@ -109,21 +115,26 @@ void MapPictures::frame(double now, bool playing) {
       pid_ = 0;
     } else if (!runs) {
       pid_ = 0;
-      keep(drawing_, {});
+      settle(drawing_);
     }
   }
   if (playing) return stop();
-  if (want.empty() || now - since_ < kRestS || pid_ != 0 || known(want) != nullptr) return;
+  if (want.empty() || now - since_ < kRestS) return;
 
-  if (std::optional<ge::assets::Image> own =
-          ge::classic::content::open_picture(*files_, "levelshots/" + want)) {
-    ge::ui::Image image;
-    image.width = own->width, image.height = own->height, image.rgba = std::move(own->rgba);
-    return keep(want, std::move(image));
+  if (const Known* k = known(want); k == nullptr) {
+    if (read(file_of(want), want)) return;
+    if (std::optional<ge::assets::Image> own =
+            ge::classic::content::open_picture(*files_, "levelshots/" + want)) {
+      ge::ui::Image image;
+      image.width = own->width, image.height = own->height, image.rgba = std::move(own->rgba);
+      keep(want, std::move(image), false);
+    }
+  } else if (k->settled) {
+    return;
   }
+  if (pid_ != 0) return;
   const fs::path file = file_of(want);
-  if (file.empty()) return keep(want, {});
-  if (read(file, want)) return;
+  if (file.empty()) return settle(want);
   std::string why;
   const std::vector<std::string> job = {
       "-mapstill", want, file.string(),
@@ -133,7 +144,7 @@ void MapPictures::frame(double now, bool playing) {
       fs::temp_directory_path(ec) / ("mapstill-" + std::to_string(this_process()) + ".log");
   if (!gs::spawn_detached(program_args(place_, job, this_process()), "", log.string(), pid_, why)) {
     pid_ = 0;
-    return keep(want, {});
+    return settle(want);
   }
   drawing_ = want;
   file_ = file;

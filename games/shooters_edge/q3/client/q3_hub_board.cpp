@@ -102,6 +102,6 @@ bool layout(const gn::Status& s, const HubBoardArt& /*art*/, ge::hub::BoardSheet
 
 }  // namespace
 
-const HubBoard kQ3HubBoard{.layout = layout, .pictures = kPictures};
+const HubBoard kQ3HubBoard{.layout = layout, .pictures = kPictures, .sheet = "gfx/2d/bigchars.tga"};
 
 }  // namespace shooters_edge::client
