@@ -46,9 +46,9 @@ bool floor_under(const br::Map& map, const FigureBox& f) {
 ge::water::Ring ring_of(const sh::Footfall& f, double weight, double deep, int body, double t_s) {
   // A person's: at a walk, and more for each m/s; a landing's for each m/s of the fall. Set by eye:
   // a ring that reads as one in a dark hall from a running player's own height, five metres off.
-  constexpr double kStepM3 = 0.026, kPaceM3 = 0.013, kFallM3 = 0.05, kMostM3 = 0.3;
-  constexpr double kFootM = 0.2, kLandM = 0.35;  // how far across the source is
-  constexpr double kDeepM = 0.45;                // this deep, e^-1 of it is left
+  constexpr double kStepM3 = 0.045, kPaceM3 = 0.022, kFallM3 = 0.06, kMostM3 = 0.3;
+  constexpr double kFootM = 0.24, kLandM = 0.38;  // how far across the source is
+  constexpr double kDeepM = 0.45;                 // this deep, e^-1 of it is left
   constexpr double kLifeS = 2.6, kLandLifeS = 4;
   constexpr double kLean = 0.15;  // a step kicks the water ahead of it
   const bool lands = f.fall > 0;
