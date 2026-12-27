@@ -596,8 +596,10 @@ void games_own(const void* art, ui::DrawList& list, GamesPage& page, const OwnLo
   draw_q3_games(list, page, *static_cast<const Q3MenuArt*>(art), frame);
 }
 
-void demos_own(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
-  draw_q3_demos(list, page, *static_cast<const Q3MenuArt*>(art), frame);
+ui::PageLetters letters_own(const void* art, ui::DrawList& list, const OwnLookFrame& frame) {
+  const auto sheet =
+      std::make_shared<const Q3Sheet>(list, *static_cast<const Q3MenuArt*>(art), frame);
+  return lend_letters(sheet->letters(), sheet);
 }
 
 // The game's pointer: 32 screen px square, centred on the mouse, over every page.
@@ -617,7 +619,7 @@ const OwnLook& q3_look() {
                             .lists = lists_own,
                             .servers = servers_own,
                             .games = games_own,
-                            .demos = demos_own,
+                            .letters = letters_own,
                             .pointer = pointer_own,
                             .load_enhanced = load_enhanced};
   return look;

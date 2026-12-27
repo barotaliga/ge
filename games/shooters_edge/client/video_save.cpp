@@ -390,4 +390,10 @@ std::string VideoSaver::saved(std::string_view demo) const {
   return {};
 }
 
+std::string VideoSaver::last_saved() const {
+  for (auto it = videos_.rbegin(); it != videos_.rend(); ++it)
+    if (it->state == VideoState::saved) return it->file;
+  return {};
+}
+
 }  // namespace shooters_edge::client

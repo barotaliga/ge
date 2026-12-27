@@ -22,6 +22,7 @@
 
 #include "shooters_edge/menu/classic_art.hpp"
 #include "ui/draw.hpp"
+#include "ui/list_page.hpp"
 #include "ui/menu.hpp"
 
 namespace shooters_edge::menu {
@@ -60,6 +61,12 @@ struct OwnLook {
   // handed back to the page (`GamesPage::set_cells`). May be null.
   void (*games)(const void* art, ge::ui::DrawList& list, GamesPage& page,
                 const OwnLookFrame& frame) = nullptr;
+  // The pages the engine lays out over the whole window (DEMOS, replay/recordings_page.hpp): the
+  // look's backdrop drawn into `list` and its letters lent (`lend_letters`, page_letters.hpp). The
+  // letters are used while `art` and `list` stand. Null: the glyph sheet of `lists`, else the
+  // engine's own letters.
+  ge::ui::PageLetters (*letters)(const void* art, ge::ui::DrawList& list,
+                                 const OwnLookFrame& frame) = nullptr;
   // DEMOS drawn whole by the look the same way (`DemosPage::set_boxes`). May be null.
   void (*demos)(const void* art, ge::ui::DrawList& list, DemosPage& page,
                 const OwnLookFrame& frame) = nullptr;

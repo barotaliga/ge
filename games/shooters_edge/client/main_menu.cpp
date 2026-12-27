@@ -206,7 +206,16 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
       // the browser's filters (1 to 9 the game's own), the quit box's Y and N, the screenshots
       // page's O (show in Finder)
       ge::platform::menu_keys(input, "bcefghlmnoptvxy123456789", mi);
-      if (input.tapped(Key::space) && game_menu.in_demos()) mi.letter = ' ';  // the board
+      if (game_menu.in_demos()) {
+        if (input.tapped(Key::space)) mi.letter = ' ';  // the board
+        const auto hit = [&input](uint8_t usage) { return input.pressed[usage]; };
+        game_menu.set_list_keys({.tab = input.tapped(Key::tab),
+                                 .page_up = hit(75),
+                                 .page_down = hit(78),
+                                 .home = hit(74),
+                                 .end = hit(77),
+                                 .wheel = -static_cast<int>(held.mouse.wheel_y)});
+      }
       if (game_menu.wants_text()) cl::type_in_row(queue, held, con_keys.paste, mi);
       if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
         mi.pointer_x = input.pointer_x * px_per_unit;

@@ -24,7 +24,6 @@
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -718,7 +717,8 @@ void run(gl::Lab& lab) {
   {
     // The recordings' page the look draws itself: none to list, then the game's own recordings.
     for (const bool packed : {false, true}) {
-      sm::DemosPage demos;
+      ge::replay::RecordingsPage demos;
+      ge::replay::RecordingsSetup with;
       if (packed) {
         std::vector<ge::replay::RecordingFacts> rows;
         for (int k = 1; k <= 20; ++k) {
@@ -732,15 +732,17 @@ void run(gl::Lab& lab) {
           f.read = ge::replay::ReadState::ok;
           rows.push_back(std::move(f));
         }
-        demos.set_packed(std::move(rows));
-        demos.open();
-        ui::MenuInput down;
+        with.packed = std::move(rows);
+      }
+      demos.open(std::move(with));
+      if (packed) {
+        ge::replay::RecordingsInput down;
         down.down = true;
         for (int k = 0; k < 16; ++k) demos.input(down);
       }
       ui::DrawList page;
       page.begin(width, height);
-      sm::draw_q3_demos(page, demos, *art, {width, height, t, false, false});
+      demos.draw(page, sm::q3_look().letters(art.get(), page, {width, height, t, false, false}));
       ui::Image under = ui::make_image(width, height, ui::Color{0, 0, 0, 1});
       ui::render(page, under);
       gl::Picture framed;

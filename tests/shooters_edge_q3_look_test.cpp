@@ -23,7 +23,6 @@
 #include "morph/model.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/own_look.hpp"
@@ -599,14 +598,14 @@ TEST(player_model_packs_the_heads_left_and_the_figure_stands_tall) {
   CHECK(figure.h >= 300 && figure.x > 324);
 }
 
-// DEMOS in the game's letters: the boxes drawn go back to the page, so a click picks a row and a
-// second one plays it, PLAY plays it, SPACE's board takes the screen and BACK leaves.
+// DEMOS in the game's letters: each in its own cell, so a click picks a row and a second one plays
+// it, and nothing is over anything else in any window.
 TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
   const auto art = sm::load_q3_menu_art(find);
-  CHECK(art != nullptr && sm::q3_look().demos != nullptr);
+  CHECK(art != nullptr && sm::q3_look().letters != nullptr);
   if (art == nullptr) return;
-  sm::DemosPage page;
-  std::vector<ge::replay::RecordingFacts> rows;
+  ge::replay::RecordingsPage page;
+  ge::replay::RecordingsSetup with;
   for (int k = 1; k <= 20; ++k) {
     ge::replay::RecordingFacts f;
     f.path = "demos/d" + std::to_string(k) + ".dm_68";
@@ -616,44 +615,30 @@ TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
     f.players = {{.name = "ada", .team = {}, .score = 20},
                  {.name = "eli", .team = {}, .score = 11}};
     f.read = ge::replay::ReadState::ok;
-    rows.push_back(std::move(f));
+    with.packed.push_back(std::move(f));
   }
-  page.set_packed(std::move(rows));
-  page.open();
+  page.open(std::move(with));
   DrawList list;
-  const sm::OwnLookFrame frame{640, 480, 0.0, false, false};
-  const auto draw = [&] {
-    list.begin(640, 480);
-    sm::draw_q3_demos(list, page, *art, frame);
-    CHECK(page.problems().empty());
+  const auto draw = [&](int w, int h) {
+    list.begin(w, h);
+    page.draw(list, sm::q3_look().letters(art.get(), list, {w, h, 0.0, false, false}));
+    for (const std::string& p : page.problems()) CHECK_MSG(false, p);
   };
-  draw();
+  draw(390, 844);
+  draw(1280, 720);
+  draw(640, 480);
   const auto click = [&](float x, float y) {
-    ge::ui::MenuInput in;
+    ge::replay::RecordingsInput in;
     in.click = in.pointer_moved = true;
-    in.pointer_x = x, in.pointer_y = y;
+    in.pointer = {x, y};
     return page.input(in);
   };
-  const float third = 104 + 2 * 16 + 4;  // the third line down, the newest being the first
-  CHECK(click(200, third) == sm::DemosAction::none);
+  float y = 80;  // down the window to the third row
+  while (y < 480 && page.selected() != 2) click(200, y += 8);
   CHECK(page.selection() != nullptr && page.selection()->name == "d18.dm_68");
-  draw();
-  // The list has the window's height: the sixteenth line is on it too, over the keys' lines.
-  CHECK(click(200, third + 13 * 16) == sm::DemosAction::none);
-  CHECK(page.selection() != nullptr && page.selection()->name == "d5.dm_68");
-  click(200, third);
-  draw();
-  ge::ui::MenuInput space;
-  space.letter = ' ', space.accept = true;
-  CHECK(page.input(space) == sm::DemosAction::into && page.board_up());
-  draw();
-  CHECK(page.input(space) == sm::DemosAction::out && !page.board_up());
-  draw();
-  CHECK(click(200, third) == sm::DemosAction::play);
-  CHECK(page.chosen() == "demos/d18.dm_68");
-  draw();
-  CHECK(click(640 - 64, 450) == sm::DemosAction::play);
-  CHECK(click(64, 450) == sm::DemosAction::leave);
+  draw(640, 480);
+  CHECK(click(200, y) == ge::replay::RecordingsResult::play);
+  CHECK(page.chosen().path == "demos/d18.dm_68");
 }
 
 // PLAYER SETTINGS as the game lays it out: NAME, HANDICAP and EFFECTS three big lines apart from

@@ -40,6 +40,7 @@ struct LetterKit {
   std::function<std::string(std::string_view)> plain;  // a text in letters the look can write
   std::function<void(std::string_view, float x, float y, LetterInk)> text;
   std::function<void(std::string_view, float x, float y)> title;
+  std::function<float(std::string_view)> title_wide;  // null: two cells a letter
   std::function<void(const ge::ui::Rect& row, float x)> mark;  // the selected row, its words at `x`
 };
 

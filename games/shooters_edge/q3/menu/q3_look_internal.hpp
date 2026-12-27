@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -27,8 +28,10 @@
 #include "net/server_list.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/page_letters.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
+#include "shooters_edge/q3/menu/q3_sheet.hpp"
 
 namespace shooters_edge::menu {
 namespace ui = ge::ui;

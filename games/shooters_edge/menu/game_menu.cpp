@@ -385,29 +385,57 @@ void GameMenu::update_games(const ui::MenuInput& in, Host& host) {
 void GameMenu::show_demos() {
   cue(ui::MenuCue::enter);
   in_demos_ = true;
-  demos_.open();
+  // Back from a demo it started, the page stands as it was.
+  if (!std::exchange(demos_stand_, false))
+    demos_.open(demos_with_ ? demos_with_() : ge::replay::RecordingsSetup{});
 }
 
 void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
-  const bool steps = in.up || in.down || in.left || in.right;
-  if (steps) cue(ui::MenuCue::move);
-  const DemosAction did = demos_.input(in);
-  if (did == DemosAction::into || did == DemosAction::pick_folder || did == DemosAction::video ||
-      did == DemosAction::share)
+  using ge::replay::RecordingsResult;
+  const ListKeys more = std::exchange(list_keys_, {});
+  ge::replay::RecordingsInput press{.up = in.up,
+                                    .down = in.down,
+                                    .left = in.left,
+                                    .right = in.right,
+                                    .page_up = more.page_up,
+                                    .page_down = more.page_down,
+                                    .home = more.home,
+                                    .end = more.end,
+                                    .accept = in.accept && in.letter != ' ',  // SPACE is a letter
+                                    .back = in.back,
+                                    .erase = in.erase > 0,
+                                    .remove = in.del,
+                                    .folders = more.tab,
+                                    .relist = in.refresh,
+                                    .typed = in.typed,
+                                    .wheel = more.wheel,
+                                    .pointer = {in.pointer_x, in.pointer_y},
+                                    .pointer_moved = in.pointer_moved,
+                                    .click = in.click};
+  if (press.typed.empty() && in.letter != 0) press.typed = std::string(1, in.letter);
+  const auto shown = [this] { return std::pair(demos_.view(), demos_.side()); };
+  const auto before = shown();
+  RecordingsResult did = demos_.input(press);
+  for (int more_off = 1; more_off < in.erase; more_off++) {
+    ge::replay::RecordingsInput off;
+    off.erase = true;
+    demos_.input(off);
+  }
+  if (in.up || in.down || in.left || in.right)
+    cue(ui::MenuCue::move);
+  else if (did == RecordingsResult::leave || (shown() != before && in.back))
+    cue(ui::MenuCue::back);
+  else if (did == RecordingsResult::pick_folder || shown() != before)
     cue(ui::MenuCue::enter);
-  if (did == DemosAction::video) video_ask_ = demos_.chosen();
-  if (did == DemosAction::share) share_ask_ = demos_.share();
-  if (did == DemosAction::show_video) video_shown_ = demos_.chosen();
-  if (did == DemosAction::out || did == DemosAction::leave) cue(ui::MenuCue::back);
 
-  demo_folder_ask_ = demo_folder_ask_ || did == DemosAction::pick_folder;
-  if (did == DemosAction::play) {
-    demo_ask_ = demos_.chosen();
+  demo_folder_ask_ = demo_folder_ask_ || did == RecordingsResult::pick_folder;
+  if (did == RecordingsResult::play) {
+    demo_ask_ = demos_.chosen().path;
     demo_start_ = demos_.start();
-    if (con_ != nullptr) con_->print("demos: " + demo_ask_ + ": " + demos_.facts());
+    demos_stand_ = true;
     hide();
   }
-  if (did == DemosAction::leave) {
+  if (did == RecordingsResult::leave) {
     in_demos_ = false;
     refresh_main(host);
   }

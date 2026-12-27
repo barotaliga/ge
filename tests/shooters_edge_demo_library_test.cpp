@@ -18,7 +18,7 @@
 #include "shooters_edge/client/demo_library.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
 #include "vfs/pak.hpp"
 
 namespace fs = std::filesystem;
@@ -63,15 +63,17 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
     cl::SearchPath files;
     CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
     ge::console::Console con;
-    shooters_edge::menu::DemosPage page;
+    shooters_edge::menu::GameMenu menu;
     cl::DemoLibrary demos;
-    page.add_cvars(con);
-    demos.attach(con, page, {});
+    con.add_command("playdemo", "", [](ge::console::Console&, const ge::console::Args&) {});
+    menu.add_cvars(con);
+    demos.attach(con, menu, {});
     gr::add_recording_folder(con.cvars(), (root / "mine").string());
     demos.show_game(adapter, files.vfs, (root / "game").string());
     demos.library().run_now();
     demos.finish_packed();
-    page.open();
+    shooters_edge::menu::Host host{.console = &con};
+    menu.show(host, "demos");
     const auto rows = demos.library().rows();
     size_t ok = 0;
     for (const gr::RecordingRef& r : rows->list) {
@@ -89,7 +91,7 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
       }
     }
     CHECK_MSG(ok == 1, id);
-    CHECK_MSG(page.count() == static_cast<int>(rows->size()) + 1, id);
+    CHECK_MSG(menu.demos().count() == rows->size() + 1, id);
   }
   fs::remove_all(root, ec);
 }

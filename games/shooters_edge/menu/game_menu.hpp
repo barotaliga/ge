@@ -24,11 +24,12 @@
 // `connect <address>` and closes the menu, R or F5 refreshes, ESCAPE goes back to MULTIPLAYER. In
 // the classic look it is drawn in the game's own glyph sheet (classic_pages.hpp).
 //
-// DEMOS (on the root) shows the demos page (demos_page.hpp over the engine's
-// recordings library): the window hands it the library and its check of a picked file
-// (`demos()`, client/demo_library.hpp) and opens the folder chooser it asks for; a demo that passes
-// the check is handed back by `take_demo` and the menu closes, the window playing it as `playdemo`
-// does. In the classic look it is drawn in the game's own glyph sheet (classic_pages.hpp).
+// DEMOS (on the root) shows the engine's recordings page (replay/recordings_page.hpp): what the
+// page needs of the game (its library, its check of a picked file, its stories, films and map
+// pictures) is asked for each time it opens (`set_demos`, client/demo_library.hpp), the window
+// opens the folder chooser it asks for, and a demo that passes the check is handed back by
+// `take_demo` and the menu closes, the window playing it as `playdemo` does. It is written in the
+// letters the loaded game's look lends (own_look.hpp's `letters`, or its glyph sheet).
 //
 // SELECT GAME (the root's first row) shows the games page (games_page.hpp): the window hands it the
 // games and their installs (`games().set_lister`); a game picked comes back by `take_game`, its
@@ -59,6 +60,7 @@
 #pragma once
 
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -75,7 +77,7 @@
 #include "console/console.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
+#include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -180,7 +182,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // A row that takes words has the focus: the window turns its text input on and hands the
   // letters typed (menu_typing.hpp), which then move nothing.
   bool wants_text() const {
-    if (in_demos_) return open_ && !theirs_ && demos_.wants_text();
+    if (in_demos_) return open_ && !theirs_ && demos_.typing();
     return open_ && !theirs_ && !on_own_page() && waiting_.empty() && main_.wants_text();
   }
 
@@ -198,20 +200,26 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The server browser (JOIN A GAME), and whether it is the page up.
   ServersPage& servers() { return servers_; }
   bool in_servers() const { return in_servers_; }
-  // The demos page (DEMOS), whether it is the page up, and the demo it asked to play since the
-  // last call ("" none): the window plays it.
-  DemosPage& demos() { return demos_; }
+  // The recordings page (DEMOS), what it is opened with, whether it is the page up, and the demo it
+  // asked to play since the last call ("" none): the window plays it.
+  ge::replay::RecordingsPage& demos() { return demos_; }
+  void set_demos(std::function<ge::replay::RecordingsSetup()> with) {
+    demos_with_ = std::move(with);
+    demos_stand_ = false;
+  }
+  // Keys only a long list reads, set before `update` and gone after it.
+  struct ListKeys {
+    bool tab = false, page_up = false, page_down = false, home = false, end = false;
+    int wheel = 0;  // rows down
+  };
+  void set_list_keys(const ListKeys& keys) { list_keys_ = keys; }
   bool in_demos() const { return in_demos_; }
   std::string take_demo() { return std::exchange(demo_ask_, std::string()); }
   // Where the demo taken begins, and through whose eyes (its highlights, its players).
-  DemosStart take_demo_start() { return std::exchange(demo_start_, {}); }
+  ge::replay::RecordingStart take_demo_start() { return std::exchange(demo_start_, {}); }
   // DEMOS asked for a folder of the player's since the last call: the window opens the system's
   // chooser and hands its answer to `demos().folder_picked`.
   bool take_demo_folder() { return std::exchange(demo_folder_ask_, false); }
-  // DEMOS' V: the demo to save as a video, or one being saved to stop; its E: the video to show.
-  std::string take_video() { return std::exchange(video_ask_, std::string()); }
-  std::optional<DemosShare> take_share() { return std::exchange(share_ask_, std::nullopt); }
-  std::string take_video_shown() { return std::exchange(video_shown_, std::string()); }
   // SELECT GAME (games_page.hpp), whether it is the page up, and what it asked for since the last
   // call: a game's install to open (`install` set), or the folder chooser (`browse`).
   struct GameAsk {
@@ -385,11 +393,12 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   ge::capture::Gallery gallery_;
   ge::capture::ScreenshotGallery gallery_page_;
   ServersPage servers_;
-  DemosPage demos_;
+  ge::replay::RecordingsPage demos_;
+  std::function<ge::replay::RecordingsSetup()> demos_with_;
+  ListKeys list_keys_;
+  bool demos_stand_ = false;  // it was left for a demo it started
   std::string demo_ask_;  // the demo picked, the window not told yet
-  DemosStart demo_start_;
-  std::string video_ask_, video_shown_;
-  std::optional<DemosShare> share_ask_;
+  ge::replay::RecordingStart demo_start_;
   bool demo_folder_ask_ = false;
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet

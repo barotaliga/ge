@@ -220,7 +220,10 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     if (ge::platform::folder_picked(*window, &picked, &why)) {
       r.early.demo_folder_asked = false;
       if (!why.empty()) why += ". You can also type \"demo_folder_add <folder>\" in the console.";
-      if (game_menu.demos().folder_picked(picked, why)) {
+      if (!why.empty()) {
+        console.print(why);
+      } else if (!picked.empty()) {
+        game_menu.demos().folder_picked(picked);
         if (std::string line = cl::keep_picked_folder(picked, r.folder_store); !line.empty())
           console.print(line);
         r.save_settings();
@@ -381,8 +384,8 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
         console.print("playdemo: no highlights: " + error);
       // Picked on DEMOS by a highlight or a player: from there, through his eyes.
       if (const auto from = std::exchange(r.early.demo_start, {}); play_ask) {
-        if (from.slot >= 0) bench.demo.track = from.slot;
-        if (from.at_s > 0) playback.seek_ask = from.at_s;
+        if (from.eyes >= 0) bench.demo.track = from.eyes;
+        if (from.from_ms > 0) playback.seek_ask = static_cast<double>(from.from_ms) / 1000;
       }
       if (!attract) con_view.set_open(false);
       if (!play_ask) {

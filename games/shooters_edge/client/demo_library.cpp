@@ -6,8 +6,10 @@
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #include "shooters_edge/client/demo_library.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <sstream>
 #include <utility>
@@ -16,7 +18,8 @@
 #include "shooters_edge/client/demo_board.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
+#include "shooter/match_timeline.hpp"
+#include "shooters_edge/menu/game_menu.hpp"
 
 namespace shooters_edge::client {
 
@@ -71,6 +74,7 @@ gr::RecordingReader recording_reader(const GameAdapter& game) {
 // The recordings in the packs, theirs to read: `facts[i]` of `bytes[i]`.
 struct DemoLibrary::Packed {
   std::vector<gr::RecordingFacts> facts;
+  std::vector<std::string> names;  // each one's path, never written while they are read
   std::vector<std::vector<uint8_t>> bytes;
   ge::core::SideJob job;
   std::atomic<bool> done{false};
@@ -78,9 +82,9 @@ struct DemoLibrary::Packed {
   bool begun = false;
 };
 
-void DemoLibrary::attach(ge::console::Console& con, menu::DemosPage& page,
+void DemoLibrary::attach(ge::console::Console& con, menu::GameMenu& menu,
                          const std::string& prefs) {
-  page_ = &page;
+  menu_ = &menu;
   if (!prefs.empty()) index_ = (std::filesystem::path(prefs) / "recordings").string();
   library_.set_plain_name([](std::string_view name) { return ge::classic::plain_text(name); });
   if (!prefs.empty()) marks_.set_file(std::filesystem::path(prefs) / "recordings.marks");
@@ -96,14 +100,60 @@ void DemoLibrary::attach(ge::console::Console& con, menu::DemosPage& page,
                     .values = "TEXT: names, a semicolon between them: anna; anna|away"},
                    &my_names_);
   gr::add_library_settings(con, settings_);
-  page.set_library(&library_);
-  page.set_marks(&marks_);
-  page.set_mine(&mine_);
   read_names();
-  net_.attach(con, page);
-  page.set_stories([this](const std::string& path, bool packed) -> const ge::shooter::MatchStory& {
-    return stories_.of(path, packed);
-  });
+  menu.set_demos([this] { return visit(); });
+}
+
+gr::RecordingsSetup DemoLibrary::visit() {
+  gr::RecordingsSetup s = hands_;
+  s.library = &library_;
+  s.settings = &settings_;
+  s.cvars = con_ != nullptr ? &con_->cvars() : nullptr;
+  if (packed_ != nullptr) {
+    if (!packed_->begun) read_packed();
+    if (!packed_->thread.joinable()) s.packed = packed_->facts;
+  }
+  s.story = [this](const gr::RecordingFacts& f) { return story(f); };
+  return s;
+}
+
+const gr::RecordingStory* DemoLibrary::story(const gr::RecordingFacts& facts) {
+  page_story(stories_.of(facts.path, packed(facts.path)), menu_ != nullptr ? &menu_->demos() : nullptr, told_);
+  return &told_;
+}
+
+bool DemoLibrary::packed(const std::string& path) const {
+  return packed_ != nullptr && std::ranges::find(packed_->names, path) != packed_->names.end();
+}
+
+void page_story(const ge::shooter::MatchStory& s, const gr::RecordingsPage* page,
+                gr::RecordingStory& out) {
+  using From = ge::shooter::MatchStory::State;
+  using To = gr::RecordingStory::State;
+  const auto ms = [](double at_s) { return static_cast<int64_t>(at_s * 1000); };
+  out = {};
+  out.state = s.state == From::ready    ? To::ready
+              : s.state == From::failed ? To::failed
+                                        : To::reading;
+  for (const ge::shooter::StoryMoment& m : s.moments)
+    out.moments.push_back({ms(m.at_s), ms(m.from_s), m.who, m.what, static_cast<float>(m.worth)});
+  for (const ge::shooter::StoryPlayer& p : s.players)
+    out.players.push_back({p.slot, p.name, p.team, p.score});
+  out.one_view = s.players.empty();
+  if (!ge::shooter::has_timeline(s)) return;
+  out.graph = [&s, page, ms](ge::ui::DrawList& list, const ge::ui::Rect& box) {
+    double lit = -1;
+    if (page != nullptr && page->side() == gr::RecordingsSide::moments &&
+        page->side_selected() < page->side_rows().size()) {
+      const gr::RecordingsPage::SideRow& on = page->side_rows()[page->side_selected()];
+      for (const ge::shooter::StoryMoment& m : s.moments)
+        if (gr::clock_text(ms(m.at_s)) == on.lead && m.what == on.words) lit = m.at_s;
+    }
+    ge::shooter::draw_timeline(list, box, s, lit, std::max(1.0f, std::floor(box.h / 60)));
+  };
+  out.graph_time = [&s, ms](const ge::ui::Rect& box, ge::ui::Vec2 at) {
+    return box.w > 0 ? ms((at.x - box.x) / box.w * s.length_s) : int64_t{-1};
+  };
 }
 
 void DemoLibrary::read_names() {
@@ -168,16 +218,12 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
 
   packed_ = std::make_shared<Packed>();
   for (const ge::vfs::FolderEntry& e : packed_demos(files, kinds)) {
+    packed_->names.push_back(e.path);
     gr::RecordingFacts f;
     f.path = e.path;
     f.name = e.name;
     f.bytes = e.bytes;
     packed_->facts.push_back(std::move(f));
-  }
-  if (page_ != nullptr) {
-    page_->set_own_folder(own);
-    page_->set_packed(packed_->facts);
-    net_.show_game(id, kinds, (std::filesystem::path(own) / "net-demos").string());
   }
 }
 
@@ -213,20 +259,15 @@ void DemoLibrary::frame(bool playing) {
     if (playing) stories_.stop();  // what is known stays known
   }
   read_names();
-  net_.frame(
-      std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
-  if (page_ == nullptr || packed_ == nullptr) return;
-  if (!packed_->begun && page_->opened()) read_packed();
-  if (packed_->thread.joinable() && packed_->done.load(std::memory_order_acquire)) show_packed();
+  if (packed_ != nullptr && packed_->thread.joinable() && packed_->done.load(std::memory_order_acquire)) show_packed();
 }
 
 void DemoLibrary::show_packed() {
   packed_->thread.join();
-  page_->set_packed(packed_->facts);
 }
 
 void DemoLibrary::finish_packed() {
-  if (page_ == nullptr || packed_ == nullptr) return;
+  if (packed_ == nullptr) return;
   if (!packed_->begun) read_packed();
   if (packed_->thread.joinable()) show_packed();
 }

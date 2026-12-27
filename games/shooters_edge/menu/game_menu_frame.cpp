@@ -8,11 +8,14 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/figures.hpp"
+#include "shooters_edge/menu/classic_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/page_letters.hpp"
 #include "shooters_edge/menu/quality.hpp"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -409,13 +412,17 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   }
   if (in_demos_) {
     const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
-    if (look != nullptr && look->demos != nullptr) {
-      look->demos(look_art(), list, demos_, {width, height, t, in_level_, false});
+    const bool caret = (static_cast<int>(std::floor(t * 4)) & 1) == 0;
+    if (look != nullptr && look->letters != nullptr) {
+      demos_.draw(list, look->letters(look_art(), list, {width, height, t, in_level_, false}),
+                  caret);
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
-      demos_.draw_classic(list, *art, width, height, t);
+      const ui::Rect all{0, 0, static_cast<float>(width), static_cast<float>(height)};
+      list.rect(all, ui::hex(0x000000, 0.8f));
+      demos_.draw(list, lend_letters(classic_letters(list, *art, width, height, t)), caret);
     } else
-      demos_.draw(list, width, height, style_);
+      demos_.draw(list, style_, caret);
     problems_ = demos_.problems();
     return;
   }
