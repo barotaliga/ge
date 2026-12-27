@@ -36,6 +36,11 @@
 // load step, never a frame's (`gpu::begin_load`, `add_world_looks`, the set's `finish`,
 // `gpu::end_load`); a frame staged for a set that was not made draws no world and says so once.
 //
+// ON A NARROW DEVICE (`BspDraw::narrow`: a browser's, whose shaders may list 16 textures a stage)
+// the modern look's faces are all drawn by the plain one's shader, which the living light then
+// lights: no figures' pass, no light of the moment over a lightmap, no r_raytrace, no streamed
+// atlas. A load there makes the modern look or the classic ones, the ones it asked for first.
+//
 // The passes, in a frame's order: "bsp.shadows" (v2 with lights: the stale maps, timed
 // as one), with r_cull "bsp.cull", "bsp.ids" (the software look's face numbers, when it picks a
 // mip a face), then "bsp" (the modern look with the figures' shadows over the lightmaps:
@@ -891,6 +896,8 @@ struct BspDraw {
   std::vector<uint32_t> ray_textures;
   std::vector<std::array<float, 3>> ray_albedo;
   wgpu::BindGroupLayout layout, fix_layout, shadow_layout;
+  bool narrow = false;          // the device lists few textures a stage (above)
+  uint32_t layout_reads = ~0u;  // the bindings `layout` holds, a bit each
   wgpu::BindGroup group, fix_group, shadow_group;
   // The room round the eye the shiny faces fall back to (render/room_probe.hpp; set_bsp_probe),
   // else a 1-texel blank cube, which they read as none.

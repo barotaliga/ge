@@ -452,6 +452,14 @@ queries (not asked for on the web). A native run asks for exactly the defaults w
 a browser, and `tests/render_browser_limits_test.cpp` makes every engine pass of a level on such a
 device: a new pass a viewer draws with is added there.
 
+A MAP'S WALLS ON SUCH A DEVICE (`BspDraw::narrow`, `kits/brush/app/bsp_draw.hpp` § ON A NARROW
+DEVICE): fewer than 32 textures a stage. The map's group lists only what the look asked for reads
+(`kNarrowModern`, `kNarrowClassic`), the modern look's faces are drawn by the plain shader, which
+gives the same picture without the figures' pass and the wall atlas's streamed pages, and the
+living light's walls read `FrameGroup::walls`. `tests/brush_browser_limits_test.cpp` makes both
+families' pipelines on one: a texture added to a wall's shader is counted there. A page has no
+second thread, so its maps keep their painted light.
+
 A LIVE BROADCAST OF A REAL SERVER (M56o). `setv --watch=<server> --web=<tcp port>
 --master=<master>` (`games/shooters_edge/q1/net/qw_watch_tv.hpp`) joins any server as a spectator
 (the watcher, docs/tv.md § The watcher) and broadcasts its view live on the engine's TV wire: game
