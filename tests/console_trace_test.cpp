@@ -57,10 +57,10 @@ struct Fixture {
   }
 };
 
-#define SAYS(f, line, want)               \
-  do {                                    \
-    const std::string got = f.says(line); \
-    CHECK_MSG(got == (want), got);        \
+#define SAYS(f, line, want)                 \
+  do {                                      \
+    const std::string got = (f).says(line); \
+    CHECK_MSG(got == (want), got);          \
   } while (0)
 
 }  // namespace
