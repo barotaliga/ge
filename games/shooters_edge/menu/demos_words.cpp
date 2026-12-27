@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "replay/demo_name.hpp"
@@ -23,11 +24,13 @@ using ge::replay::ReadState;
 using ge::replay::RecordedPlayer;
 using ge::replay::RecordingFacts;
 
-// "name 21 - 9 name", or "name - name" where the recording tells no scores.
-std::string two(const std::string& a, int32_t x, int32_t y, const std::string& b) {
-  if (x == ge::replay::kNoFigure || y == ge::replay::kNoFigure)
-    return plain_text(a) + " - " + plain_text(b);
-  return plain_text(a) + " " + std::to_string(x) + " - " + std::to_string(y) + " " + plain_text(b);
+// Two sides, the winner first: "SR vs TST" and "524-345", or no score where none is told.
+EndedWords two(const std::string& a, int32_t x, int32_t y, const std::string& b) {
+  if (y > x && x != ge::replay::kNoFigure) return two(b, y, x, a);
+  EndedWords out{plain_text(a) + " vs " + plain_text(b), {}};
+  if (x != ge::replay::kNoFigure && y != ge::replay::kNoFigure)
+    out.score = std::to_string(x) + "-" + std::to_string(y);
+  return out;
 }
 
 // The day a recording was played, on this computer's calendar; the file's own time when it does
@@ -52,7 +55,7 @@ std::string length_words(int64_t duration_ms) {
   return std::to_string(s / 60) + (s % 60 < 10 ? ":0" : ":") + std::to_string(s % 60);
 }
 
-std::string ended_words(const RecordingFacts& f) {
+EndedWords ended_words(const RecordingFacts& f) {
   if (f.teamplay && f.teams.size() == 2)
     return two(f.teams[0].name, f.teams[0].score, f.teams[1].score, f.teams[1].name);
   std::vector<const RecordedPlayer*> played;
@@ -61,11 +64,12 @@ std::string ended_words(const RecordingFacts& f) {
   if (played.empty()) return {};
   std::ranges::stable_sort(played, std::ranges::greater{}, &RecordedPlayer::score);
   const RecordedPlayer& best = *played.front();
-  if (played.size() == 1) return plain_text(best.name);
   if (played.size() == 2) return two(best.name, best.score, played[1]->score, played[1]->name);
-  return plain_text(best.name) +
-         (best.score == ge::replay::kNoFigure ? "" : " " + std::to_string(best.score)) + ", " +
-         std::to_string(played.size()) + " players";
+  EndedWords out{plain_text(best.name), {}};
+  if (played.size() == 1) return out;
+  out.who += " and " + std::to_string(played.size() - 1) + " more";
+  if (best.score != ge::replay::kNoFigure) out.score = std::to_string(best.score);
+  return out;
 }
 
 Scoreboard kept_board(const RecordingFacts& f) {
@@ -97,11 +101,11 @@ DemoLine DemosPage::line(int i) const {
   l.day = day_words(*f);
   l.map = plain_text(f->map);
   l.mode = plain_text(f->mode);
-  l.ended = ended_words(*f);
-  if (l.ended.empty()) {
-    l.ended = f->name;
-    l.named = true;
-  }
+  EndedWords e = ended_words(*f);
+  l.named = e.who.empty();
+  l.who = l.named ? f->name : e.who;
+  l.score = std::move(e.score);
+  l.ended = l.score.empty() ? l.who : l.who + " " + l.score;
   return l;
 }
 

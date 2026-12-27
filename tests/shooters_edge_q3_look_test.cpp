@@ -629,9 +629,14 @@ TEST(demos_stand_in_the_games_letters_and_their_boxes_are_pressed) {
     in.pointer_x = x, in.pointer_y = y;
     return page.input(in);
   };
-  const float third = 118 + 2 * 16 + 4;  // the third line down, the newest being the first
+  const float third = 104 + 2 * 16 + 4;  // the third line down, the newest being the first
   CHECK(click(200, third) == sm::DemosAction::none);
   CHECK(page.selection() != nullptr && page.selection()->name == "d18.dm_68");
+  draw();
+  // The list has the window's height: the seventeenth line is on it too.
+  CHECK(click(200, third + 14 * 16) == sm::DemosAction::none);
+  CHECK(page.selection() != nullptr && page.selection()->name == "d4.dm_68");
+  click(200, third);
   draw();
   ge::ui::MenuInput space;
   space.letter = ' ', space.accept = true;
