@@ -18,7 +18,6 @@
 #include "morph/read.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
-#include "shooters_edge/classicenhance/workers.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classicenhance {
@@ -154,7 +153,7 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
   std::mutex lock;                               // over everything below the workers share
   uint32_t done = 0;
   bool failed = false;
-  over_workers(files.size(), textures.workers, [&](size_t i) {
+  const auto one = [&](size_t i) {
     const vfs::PakEntry& e = *files[i];
     const bool model = !classic::content::asset_name(profile.models, e.path).empty();
     ModelStats wrote;
@@ -163,11 +162,11 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
         model ? write_model(e, pak, pack, palette, dir, opts, textures, lines[i], &wrote, &why)
               : write_sprite(e, pak, pack, palette, dir, lines[i], &wrote, &why);
     const std::lock_guard<std::mutex> held(lock);
-    if (failed) return false;
+    if (failed) return;
     if (!ok) {
       *error = why;
       failed = true;
-      return false;
+      return;
     }
     stats->models += wrote.models;
     stats->sprites += wrote.sprites;
@@ -175,8 +174,12 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
     const std::string_view kind_dir = model ? profile.models.dir : profile.sprites.dir;
     failed =
         opts.each && !opts.each(e.path.substr(kind_dir.size()), ++done, uint32_t(files.size()));
-    return !failed;
-  });
+  };
+  if (core::run_pieces(files.size(), beside_a_game(textures), opts.leg, one) ==
+      core::Ended::given_up) {
+    *error = "cancelled";
+    return false;
+  }
   if (failed) return false;
   std::string index = "# kind name path vertices triangles frames clips skins replaced-by\n";
   for (const std::string& line : lines) index += line;

@@ -5,12 +5,13 @@
 // the portals it had, in the order it had them, and none joins two shut leaves.
 //
 // ge:summary Test: the brush tree is the same on any number of threads; shut leaves lose portals
-// ge:keywords test brush tree build_tree parts threads shut_leaves make_portals portals onward
+// ge:keywords test brush tree build_tree parts threads shut_leaves make_portals portals side-job
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "brush/compile/tree.hpp"
 #include "check.hpp"
 #include "core/prng.hpp"
+#include "core/side_work.hpp"
 
 namespace {
 
@@ -53,7 +55,7 @@ struct Built {
   bool whole = false;
 };
 
-Built built(const std::vector<mc::Brush>& brushes, size_t threads, const mc::Onward& onward = {}) {
+Built built(const std::vector<mc::Brush>& brushes, size_t threads, const ge::core::Leg& leg = {}) {
   Built b;
   std::vector<std::vector<int>> texinfos;
   texinfos.reserve(brushes.size());
@@ -63,7 +65,7 @@ Built built(const std::vector<mc::Brush>& brushes, size_t threads, const mc::Onw
   std::vector<mc::Piece> pieces = mc::make_pieces(brushes, texinfos, &b.planes, &sides, &warnings);
   CHECK(warnings.empty());
   b.whole = mc::build_tree(std::move(pieces), {-16, -16, -16}, {2000, 2000, 500}, &b.planes,
-                           &b.tree, onward, threads);
+                           &b.tree, leg, {.most = threads});
   return b;
 }
 
@@ -137,14 +139,21 @@ TEST(a_face_beside_a_cut_that_nearly_coincides_goes_to_one_half) {
 }
 
 TEST(a_tree_told_to_stop_is_given_up) {
-  double last = 0;
-  const Built b = built(field(), 2, [&](double done) {
-    CHECK(done >= last);
-    last = done;
-    return done < 0.2;
+  // Before it starts, and by another thread once it is on its way.
+  ge::core::SideJob never;
+  never.give_up();
+  CHECK(!built(field(), 2, never.leg()).whole);
+  CHECK(never.share() < 0.1);
+  ge::core::SideJob job;
+  std::thread watcher([&job] {
+    while (job.share() <= 0) std::this_thread::yield();
+    job.give_up();
   });
-  CHECK(!b.whole);
-  CHECK(last < 1);
+  CHECK(!built(field(), 2, job.leg()).whole);
+  watcher.join();
+  ge::core::SideJob whole;
+  CHECK(built(field(), 2, whole.leg()).whole);
+  CHECK(whole.share() == 1);
 }
 
 TEST(open_leaves_keep_their_portals_when_the_solid_ones_are_shut) {

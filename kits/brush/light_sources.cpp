@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "bake/trace.hpp"
-#include "brush/own_threads.hpp"
 #include "brush/srgb.hpp"
 #include "core/libm/libm.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::brush {
 
@@ -519,7 +519,7 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
       covered[i] = 1;
     }
   };
-  on_own_threads(bands, [&](size_t band) { rows_of(band, light_row); });
+  core::run_pieces(bands, {}, {}, [&](size_t band) { rows_of(band, light_row); });
   // The ratio of the two bakes' light gathered over the luxels round each (kGainRadius a side),
   // each weighted by how near its plain light is to this one's: the bakes' grain (each a few
   // hundred rays a luxel) cancels out, the edges of the plain bake's light and shadow hold.
@@ -564,7 +564,7 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
       a = uint8_t(std::clamp(std::lround(128 + kGainStep * octaves), 1L, 254L));
     }
   };
-  on_own_threads(bands, [&](size_t band) {
+  core::run_pieces(bands, {}, {}, [&](size_t band) {
     std::vector<double> sum_s(plain.width), sum_p(plain.width);
     rows_of(band, [&](size_t y) { gain_row(y, sum_s, sum_p); });
   });

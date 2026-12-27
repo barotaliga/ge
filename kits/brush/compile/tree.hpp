@@ -30,12 +30,12 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <vector>
 
 #include "brush/compile/geom.hpp"
 #include "brush/compile/source.hpp"
+#include "core/side_work.hpp"
 
 namespace ge::brush::mapc {
 
@@ -119,27 +119,22 @@ struct BrushSides {
 std::vector<Piece> make_pieces(const std::vector<Brush>& brushes,
                                const std::vector<std::vector<int>>& texinfos, Planes* planes,
                                std::vector<BrushSides>* sides, std::vector<std::string>* warnings);
-// Long work asked whether to go on: called now and then with the share done (0 to 1; a loop
-// gone round again may say less than before); false gives the work up. Empty: never asked.
-using Onward = std::function<bool(double share)>;
-// The stretch `from` to `to` of `whole`, as work of its own.
-Onward stretch(const Onward& whole, double from, double to);
-// Step `i` of `n`, asked at every 32nd.
-inline bool going_on(const Onward& onward, size_t i, size_t n) {
-  return !onward || i % 32 != 0 || onward(double(i) / double(n));
+// Step `i` of `n` of a loop on the caller's thread: false once the work is given up. How far it is
+// is said at every 32nd.
+inline bool going_on(const core::Leg& leg, size_t i, size_t n) {
+  return i % 32 == 0 ? leg.go_on(double(i) / double(n)) : !leg.given_up();
 }
 
-// The tree over `pieces`; `lo..hi` the region. False when `onward` gave it up (no tree to use).
-// Built on up to `threads` threads (0: as many as the machine has); the same tree on any number,
-// and `onward` is asked on the caller's alone.
+// The tree over `pieces`; `lo..hi` the region. False when `leg`'s job was given up (no tree to
+// use). The same tree on any number of threads (`how`, core/side_work.hpp).
 bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree,
-                const Onward& onward = {}, size_t threads = 0);
+                const core::Leg& leg = {}, const core::SideThreads& how = {});
 // Before make_portals, for a caller that only looks out of some leaves: those `leaves` (one a node)
 // says nobody looks out of, and every node over nothing else, are `shut`.
 void shut_leaves(const std::vector<char>& leaves, Tree* tree);
 // The windings between neighbouring leaves (but none from a shut one to another, or to the
-// outside); false when `onward` gave it up.
-bool make_portals(Planes* planes, Tree* tree, const Onward& onward = {});
+// outside); false when `leg`'s job was given up.
+bool make_portals(Planes* planes, Tree* tree, const core::Leg& leg = {});
 // The leaf a point is in.
 int leaf_at(const Tree& tree, const Planes& planes, const V3& p);
 

@@ -87,20 +87,20 @@ struct SetRun {
   SetRun(const TextureSet& s, const RunOptions& options, Reports& reports, std::string* why)
       : set(s), o(options), rep(reports), error(why), lines(s.textures.size()) {}
 
-  // Texture `i` made, or taken from the run cut off before; false when the run is over.
-  bool make(size_t i) {
+  // Texture `i` made, or taken from the run cut off before; nothing once an item has failed.
+  void make(size_t i) {
     const PackTexture& t = set.textures[i];
     const std::string item = t.second ? t.name + " (second program)" : t.name;
     {
       const std::lock_guard<std::mutex> held(lock);
-      if (failed) return false;
+      if (failed) return;
       if (const std::string* kept = rep.resumed(item)) {
         // "<files written> <its index line>"
         const size_t space = kept->find(' ');
         files += uint32_t(std::strtoul(kept->c_str(), nullptr, 10));
         if (space != std::string::npos) lines[i] = kept->substr(space + 1);
         failed = !rep.item(item, error);
-        return !failed;
+        return;
       }
     }
     const Enhanced e = set.make(t);
@@ -109,11 +109,11 @@ struct SetRun {
     const uint32_t wrote = write_maps(at, t, e);
     const assets::Image source = o.progress ? picture_of(t, *set.palette) : assets::Image{};
     const std::lock_guard<std::mutex> held(lock);
-    if (failed) return false;
+    if (failed) return;
     if (wrote == 0) {
       *error = "cannot write the maps of texture '" + t.name + "' under " + at.string();
       failed = true;
-      return false;
+      return;
     }
     files += wrote;
     lines[i] = t.name + " " + (t.second ? std::string(classic::kSecondProgram) + "/" : "") +
@@ -121,7 +121,6 @@ struct SetRun {
                material_name(e.material) + " " + (e.glows ? "glows" : "-") + " " + t.map;
     rep.keep(item, std::to_string(wrote) + " " + lines[i]);
     failed = !(o.progress ? rep.item(item, error, &source, &e.albedo) : rep.item(item, error));
-    return !failed;
   }
 };
 
@@ -142,9 +141,10 @@ bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, Stage
                  uint32_t* glowing, std::string* error) {
   rep.started(set.textures.size());
   SetRun run(set, o, rep, error);
-  over_workers(set.textures.size(), o.textures.workers, [&run](size_t i) { return run.make(i); });
+  core::run_pieces(set.textures.size(), beside_a_game(o.textures), o.leg,
+                   [&run](size_t i) { run.make(i); });
   r.files += run.files;
-  if (run.failed) return false;
+  if (run.failed || rep.cancelled(error)) return false;
   std::string index = "# name folder width height material glows (first map)\n";
   for (const std::string& line : run.lines) {
     index += line + "\n";

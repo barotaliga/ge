@@ -23,12 +23,6 @@ void piece_bounds(Piece* p) {
 
 bool closed(const Piece& p) { return p.sides.size() >= 4; }
 
-// Whether the walk goes on.
-struct Going {
-  const Onward& onward;
-  bool on = true;
-};
-
 void remove_portal(Node* n, int p) {
   auto it = std::find(n->portals.begin(), n->portals.end(), p);
   if (it != n->portals.end()) n->portals.erase(it);
@@ -51,10 +45,9 @@ void keep(Tree* tree, int pid, int side, int to, Winding w) {
 
 // `within`: the planes that bound the node, from the region's box down, each facing out of it.
 void portalize(const Planes& planes, Tree* tree, int node, std::vector<PlaneD>& within,
-               Going& going) {
+               const core::Leg& leg) {
   // A node is numbered before all below it, so its number is how far the walk is.
-  going.on = going.on && going_on(going.onward, size_t(node), tree->nodes.size());
-  if (!going.on) return;
+  if (!going_on(leg, size_t(node), tree->nodes.size())) return;
   if (tree->nodes[size_t(node)].plane < 0) return;
   const int plane = tree->nodes[size_t(node)].plane;
   const PlaneD pl = planes.canonical(plane);
@@ -116,9 +109,9 @@ void portalize(const Planes& planes, Tree* tree, int node, std::vector<PlaneD>& 
     }
   }
   within.push_back(flip(pl));
-  portalize(planes, tree, f, within, going);
+  portalize(planes, tree, f, within, leg);
   within.back() = pl;
-  portalize(planes, tree, b, within, going);
+  portalize(planes, tree, b, within, leg);
   within.pop_back();
 }
 
@@ -189,11 +182,6 @@ std::vector<Piece> make_pieces(const std::vector<Brush>& brushes,
   return out;
 }
 
-Onward stretch(const Onward& whole, double from, double to) {
-  if (!whole) return {};
-  return [whole, from, to](double share) { return whole(from + (to - from) * share); };
-}
-
 void shut_leaves(const std::vector<char>& leaves, Tree* tree) {
   // A node is numbered before all below it.
   for (size_t n = tree->nodes.size(); n-- > 0;) {
@@ -204,7 +192,7 @@ void shut_leaves(const std::vector<char>& leaves, Tree* tree) {
   }
 }
 
-bool make_portals(Planes* planes, Tree* tree, const Onward& onward) {
+bool make_portals(Planes* planes, Tree* tree, const core::Leg& leg) {
   tree->portals.clear();
   tree->outside = int(tree->nodes.size());
   Node out;
@@ -249,9 +237,8 @@ bool make_portals(Planes* planes, Tree* tree, const Onward& onward) {
     top.d = tree->lo[k];
     within.push_back(flip(top));
   }
-  Going going{onward};
-  portalize(*planes, tree, tree->head, within, going);
-  return going.on;
+  portalize(*planes, tree, tree->head, within, leg);
+  return leg.go_on(1);
 }
 
 int leaf_at(const Tree& tree, const Planes& planes, const V3& p) {

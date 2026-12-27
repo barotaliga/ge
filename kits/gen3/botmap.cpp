@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "brush/md4.hpp"
-#include "brush/own_threads.hpp"
 #include "brush/read.hpp"
 #include "gen3/bot_walls.hpp"
 #include "gen3/botmap_areas.hpp"
@@ -100,32 +99,24 @@ constexpr double kSpaceEnd = 0.62, kAreasEnd = 0.78;
 
 bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& settings,
                   const BlastGear& gear, Aas& out, std::string& bytes, std::string& error,
-                  BotMapWatch* watch) {
-  mapc::Onward onward;
-  if (watch != nullptr)
-    onward = [watch](double share) {
-      watch->done.store(std::max(watch->done.load(), static_cast<float>(std::min(share, 1.0))));
-      return !watch->stop.load();
-    };
-  const auto part = [&](double from, double to) { return mapc::stretch(onward, from, to); };
-  // Watched from another thread, so beside whatever that one does: the machine is shared.
-  const size_t threads = watch != nullptr ? br::threads_beside_a_game() : 0;
+                  core::SideJob* job) {
+  const core::Leg leg = job != nullptr ? job->leg() : core::Leg{};
+  const core::SideThreads how{.beside_a_game = job != nullptr};
   Aas built;
   {  // the space is by far the most of the memory, and only the areas are made from it
     BotSpace space;
-    if (!botmap_space(map, space, error, settings.body, part(0, kSpaceEnd), threads,
+    if (!botmap_space(map, space, error, settings.body, leg.part(0, kSpaceEnd), how,
                       settings.walls))
       return false;
     BotAreas areas;
-    if (!botmap_areas(space, checksum, areas, error, part(kSpaceEnd, kAreasEnd))) return false;
+    if (!botmap_areas(space, checksum, areas, error, leg.part(kSpaceEnd, kAreasEnd))) return false;
     if (!aas_read(aas_bytes(areas.aas), built, error)) return false;
   }
   BotWays ways;
-  if (!botmap_ways(built, map, settings, gear, ways, part(kAreasEnd, 1), threads)) {
+  if (!botmap_ways(built, map, settings, gear, ways, leg.part(kAreasEnd, 1), how)) {
     error = kBotMapGivenUp;
     return false;
   }
-  if (watch != nullptr) watch->done.store(1);
   const std::vector<uint8_t> file = aas_bytes(built);
   bytes.assign(file.begin(), file.end());
   return aas_read(bytes_of(bytes), out, error);
@@ -133,7 +124,7 @@ bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& setti
 
 BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const BotSettings& settings,
                       const BlastGear& gear, Aas& out, std::vector<std::string>& said,
-                      std::string& error, BotMapWatch* watch) {
+                      std::string& error, core::SideJob* job) {
   const std::string n(name);
   const std::string aas_path = "maps/" + n + ".aas";
   std::string map_bytes, aas_bytes, why;
@@ -164,11 +155,11 @@ BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const Bot
     return BotMapFrom::none;
   }
   std::string built;
-  if (!botmap_build(map, checksum, settings, gear, out, built, why, watch)) {
+  if (!botmap_build(map, checksum, settings, gear, out, built, why, job)) {
     error = "no bot map could be built for " + n + ": " + why;
     return BotMapFrom::none;
   }
-  if (watch != nullptr && watch->stop.load()) {  // stopped in its last moment: not kept either
+  if (job != nullptr && job->given_up()) {  // in its last moment: not kept either
     out = {};
     error = "no bot map could be built for " + n + ": " + kBotMapGivenUp;
     return BotMapFrom::none;
