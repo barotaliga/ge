@@ -275,9 +275,17 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
   LiveScan& scan = *r.scan;
   if (live.eye != nullptr) note_blocks(r, watch.stream);
   scan.read(watched_demo(p, t).demo.bytes, watch.ended);
+  // A viewer who joined in the middle of a match was sent it from its start, and one whose picture
+  // stood still (a page in the background) has fallen behind: both go to what is on now (below).
+  // What happened before is no replay of theirs, unless they ask for one.
+  const bool lost = r.view.mode == gr::LiveMode::home && !watch.ended &&
+                    scan.edge_s() - t.timeline.t > kLostLiveS;
   std::vector<gr::Highlight> settled = scan.take_settled();
   ge::shooter::keep_big_replays(settled);
-  gr::live_offer(r.view, settled);
+  if (!lost)
+    gr::live_offer(r.view, settled);
+  else if (!settled.empty())
+    r.view.latest = settled.back();
   p.plan = scan.plan();
   p.plan_state = 1;
 
@@ -308,6 +316,9 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
     if (line.what == gr::StepNote::none_behind) say.push_back("demo: no highlight before this");
     if (line.what == gr::StepNote::reached) say.push_back("demo: " + line.text);
   }
+
+  if (lost && plan.home && !plan.seek_s)
+    plan.seek_s = std::max(facts.first_s, facts.edge_s - r.view.settings.lag_s);
 
   // The camera: another player's eye is another recording where the broadcast writes one eye.
   if (live.eye != nullptr) {

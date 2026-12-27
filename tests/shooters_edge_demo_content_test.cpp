@@ -40,6 +40,7 @@ TEST(a_demo_names_its_map_models_sounds_and_the_basics) {
   CHECK(holds(names, "maps/tower.bsp") && holds(names, "maps/tower.lit"));  // lower case
   CHECK(holds(names, "gfx/palette.lmp") && holds(names, "progs/player.mdl"));
   CHECK(holds(names, "particles/"));
+  CHECK(holds(names, "gfx.wad") && holds(names, "progs/v_light.mdl"));  // his bar, his weapons
   for (const std::string& n : names) {
     CHECK_MSG(n.find('*') == std::string::npos, n);  // no inline model
     CHECK_MSG(std::none_of(n.begin(), n.end(), [](char c) { return c >= 'A' && c <= 'Z'; }), n);
@@ -76,6 +77,7 @@ TEST(a_q2_demo_names_its_map_model_folders_and_pictures) {
   CHECK(holds(names, "maps/yard.bsp") && !holds(names, "maps/yard.lit"));
   CHECK(holds(names, "models/things/thing1/"));  // the model's folder: it and its skins
   CHECK(holds(names, "pics/colormap.pcx") && !holds(names, "gfx/palette.lmp"));
+  CHECK(holds(names, "pics/num_0.pcx") && holds(names, "models/weapons/v_rail/"));
   for (const std::string& n : names) CHECK(n.find("tris.md2") == std::string::npos);
 }
 

@@ -653,8 +653,9 @@ of news and the keys.
   while some rows are out of view. A game with buttons in the foot's corners says how wide they are
   (`PageLetters::corner_left`, `corner_right`, `corner_high`): the keys and the news keep clear of
   them, and stand above them in a narrow window.
-- **Columns** are as wide as what they hold. Where they don't all fit, the one that `rests` gets
-  narrower first, then the ones with the highest `goes` leave. `read_column_choice` and
+- **Columns** are as wide as what they hold. Where they don't all fit they move closer, then the one
+  that `rests` gets narrower, then the ones with the highest `goes` leave. Of two names in one cell
+  (`pair`) the shorter stays whole while the longer keeps four letters. `read_column_choice` and
   `write_column_choice` keep a player's order and what he hid in a setting (`menu_demo_columns`,
   `sb_columns`), and `column_choice_lines` is the list he arranges them in.
 - **The panel** stands beside the list, or under it in a narrow window. A window wider than tall has
@@ -875,6 +876,14 @@ typed without a slash to the game's `rcon` command (setting `rcon_address` and `
 when given and the game has them), the prompt `#` in place of `]`; `remotemode` again ends it. A
 game joining a server shows what is coming on the console's FOOT (`set_foot`): a bar and the file's
 share and size, or "Loading <map>...".
+
+WHAT RUNS IN THE BACKGROUND stands at the panel's top right while the console is down, a row a job:
+two or three words ("Upscaling HUD"), a bar and the share done; a job that cannot say how far it is
+has a bar with a piece going to and fro. A job says so itself, from the thread it runs on, by
+holding a `core::Busy` (`engine/core/busy.hpp`) for as long as it runs, so every game on the engine
+shows it with nothing to wire. A job over within half a second never shows, and with none running
+nothing is drawn. The engine's own: "Reading demos" (`replay/library.hpp`, not while it waits for a
+match to end) and "Downloading demo" (`replay/net_recordings.hpp`).
 
 `condump [name]` writes the scrollback to `<folder>/<name>.txt` (`condump.txt` with no name), the
 folder being the game's (`set_dump_folder`); a name with a folder in it is refused.

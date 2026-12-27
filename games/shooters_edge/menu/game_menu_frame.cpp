@@ -356,7 +356,7 @@ bool GameMenu::help_pictures() const {
 
 bool GameMenu::draws_pointer() const {
   if (open_ && theirs_) return true;  // a mod's own menus draw theirs
-  if (!open_ || in_gallery_ || !own()) return false;
+  if (!open_ || in_gallery_ || !own() || pointer() != nullptr) return false;
   return look_up()->pointer != nullptr;
 }
 

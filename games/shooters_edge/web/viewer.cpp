@@ -45,6 +45,7 @@
 #include "gpu/surface.hpp"
 #include "platform/window.hpp"
 #include "render/moon.hpp"
+#include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -59,6 +60,7 @@
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/client/tv_program.hpp"
 #include "shooters_edge/client/tv_waiting_screen.hpp"
+#include "shooters_edge/client/watched_player.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
@@ -246,6 +248,7 @@ int main(int argc, char** argv) {
   cl::DemoFx demo_fx;
   cl::FxFrame fx;
   cl::FxScene scene;
+  cl::WatchedPlayer watched;               // his weapon and his bar (client/watched_player.hpp)
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
@@ -358,6 +361,7 @@ int main(int argc, char** argv) {
         return fail("This hub does not have the map " + read.map + ", so the demo cannot be shown.",
                     error);
       world.reset();
+      watched.level();
       demo_fx = {};
       std::vector<uint8_t> palette = std::move(fx_state.palette);
       fx_state = {};
@@ -373,8 +377,10 @@ int main(int argc, char** argv) {
       const cl::GameAdapter& game = s.module != nullptr && s.module->adapter != nullptr
                                         ? s.module->adapter()
                                         : cl::home_adapter();
-      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look, {}, error,
-                                    {s.models, {}, cl::demo_vweps(s)}, game);
+      watched.open(files, game);
+      world =
+          cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
+                                watched.weapons(), error, {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)
         return fail(
             "This browser's graphics cannot draw this game's world yet. Play it in the game "
@@ -391,18 +397,26 @@ int main(int argc, char** argv) {
     fx_state.on = shooters_edge::livemap::watch_fx(live_map, cl::fx_switches(look));
     fx_state.models = &cl::world_models(*world);
     cl::demo_fx_scene(s, demo_fx, map.get(), view, scene);
-    cl::step_fx(scene, fx_state, t.clock, cl::playback_fx_step(playback, !stream, dt), fx);
+    const double fx_dt = cl::playback_fx_step(playback, !stream, dt);
+    cl::step_fx(scene, fx_state, t.clock, fx_dt, fx);
+    const bool his_eyes = live_map.fly.p >= 1;  // not the match seen from above
+    const shooters_edge::view::HandFrame* hand =
+        his_eyes ? watched.hand(s, view, t.clock, fx_dt) : nullptr;
+    if (hand != nullptr && hand->flashing)
+      fx.lights.push_back(shooters_edge::effects::muzzle_light(hand->flash.position));
     const wgpu::TextureView target = surface.acquire(*device);
     if (!target) continue;
     ge::ui::DrawList overlay;
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
+    playback.bar_bottom_px = his_eyes ? watched.bar(overlay, read, s, t.clock, iw, ih) : 0;
+    if (his_eyes) view.shift_y = watched.view_rise(ih);
     shooters_edge::livemap::watch_frame(live_map, files, map->file, s, overlay, static_cast<int>(w),
                                         static_cast<int>(h), playback.bar_bottom_px);
     cl::playback_draw(overlay, playback, t, iw, ih, now_ms / 1000.0);
     if (listed)
       cl::program_draw(overlay, program, t, static_cast<int>(w), static_cast<int>(h),
                        now_ms / 1000.0);
-    cl::draw_world(*device, *world, view, fx, nullptr, dt, overlay, target);
+    cl::draw_world(*device, *world, view, fx, hand, dt, overlay, target);
     surface.present();
   }
 }

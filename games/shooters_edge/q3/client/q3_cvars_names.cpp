@@ -65,6 +65,19 @@ void add_q3_config_names(con::Console& c) {
            .max = 60,
            .values = "0..60: that many seconds (3 the default)",
            .overlap = con::Overlap::same});
+  // The menus start on the game's own cross (menu/pointers.hpp).
+  if (v.find("m_pointer") != nullptr)
+    v.add({.name = "m_pointer",
+           .fallback = "0",
+           .flags = con::kArchive,
+           .help = "The mouse pointer in the menus: the one the game was made with, or another of "
+                   "its pictures.",
+           .min = 0,
+           .max = 3,
+           .values = "0: the game's original, a red cross (the default); 1: a rocket; 2: a "
+                     "lightning bolt; 3: the Quad Damage's sign",
+           .overlap = con::Overlap::same,
+           .related = "cr_menu"});
   // The walls' detail as the game keeps it: one step down from the full detail by default.
   if (v.find("r_picmip") != nullptr)
     v.add({.name = "r_picmip",
