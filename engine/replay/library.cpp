@@ -178,9 +178,19 @@ struct RecordingLibrary::Works {
   bool goes_on() const { return !ended() && !cut; }
 
   void show(std::vector<Known> rows_now) {
+    // Folders that hold another game's files: one not read yet may be the next.
+    std::set<fs::path> shared;
+    const auto folder = [](const Known& k) { return fs::path(k.kept->facts.path).parent_path(); };
+    for (const Known& k : rows_now)
+      if (k.kept->facts.read == ReadState::elsewhere) shared.insert(folder(k));
     std::vector<RecordingRef> refs;
     refs.reserve(rows_now.size());
-    for (Known& k : rows_now) refs.push_back(std::move(k.row));
+    for (Known& k : rows_now) {
+      const ReadState how = k.kept->facts.read;
+      if (how == ReadState::elsewhere) continue;
+      if (how == ReadState::waiting && !shared.empty() && shared.contains(folder(k))) continue;
+      refs.push_back(std::move(k.row));
+    }
     auto made = make_rows(std::move(refs), ++number);
     const std::lock_guard lock(rows_m);
     newest.swap(made);
@@ -223,24 +233,25 @@ struct RecordingLibrary::Works {
   static KeptRecording read_one(KeptRecording k, const Given& g) {
     RecordingFacts got;
     std::string why;
-    bool good = false;
+    bool good = false, threw = false;
     try {
       good = g.reader && g.reader(k.facts.path, got, why);
     } catch (const std::exception&) {
-      good = false;
+      threw = true;
     }
     uint64_t bytes = 0;
     int64_t stamp = 0, written_s = 0;
     const bool same = measure(k.facts.path, bytes, stamp, written_s) && bytes == k.facts.bytes &&
                       stamp == k.stamp;
     if (!same) return k;
+    const bool elsewhere = !good && !threw && got.read == ReadState::elsewhere;
     if (!good) got = {};
     got.path = std::move(k.facts.path);
     got.name = std::move(k.facts.name);
     got.bytes = bytes;
     got.written_s = written_s;
-    got.read = good ? ReadState::ok : ReadState::refused;
-    got.why = good ? "" : why.empty() ? "This recording could not be read." : why;
+    got.read = good ? ReadState::ok : elsewhere ? ReadState::elsewhere : ReadState::refused;
+    got.why = good || elsewhere ? "" : why.empty() ? "This recording could not be read." : why;
     k.facts = std::move(got);
     return k;
   }
@@ -248,7 +259,10 @@ struct RecordingLibrary::Works {
   void put_in(size_t i, Known k, const Given& g) {
     const ReadState how = k.kept->facts.read;
     if (how == ReadState::waiting) return;
-    (how == ReadState::ok ? read : refused)++;
+    if (how == ReadState::elsewhere)
+      found--;
+    else
+      (how == ReadState::ok ? read : refused)++;
     std::vector<Known> now;
     bool keep = false;
     {
@@ -290,7 +304,7 @@ struct RecordingLibrary::Works {
     hidden.clear();
     std::vector<size_t> to_read;
     double wait = 0;
-    size_t n_read = 0, n_refused = 0;
+    size_t n_read = 0, n_refused = 0, n_elsewhere = 0;
     const int64_t now = unix_seconds(fs::file_time_type::clock::now());
     for (KeptRecording& f : walked.files) {
       const auto it = known.find(f.facts.path);
@@ -298,7 +312,9 @@ struct RecordingLibrary::Works {
         const KeptRecording& had = *it->second.kept;
         const bool same = had.stamp == f.stamp && had.facts.bytes == f.facts.bytes;
         if (same) {
-          (had.facts.read == ReadState::ok ? n_read : n_refused)++;
+          (had.facts.read == ReadState::ok          ? n_read
+           : had.facts.read == ReadState::elsewhere ? n_elsewhere
+                                                    : n_refused)++;
           list.push_back(std::move(it->second));
         } else {
           unsaved = true;
@@ -322,7 +338,7 @@ struct RecordingLibrary::Works {
         unsaved = true;
     }
     known.clear();
-    found = list.size();
+    found = list.size() - n_elsewhere;
     read = n_read;
     refused = n_refused;
     show(list);

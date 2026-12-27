@@ -370,8 +370,7 @@ void ServerBrowser::draw(ui::DrawList& out, const ui::PageLetters& letters,
   p.typed = st.typed;
   p.typing = st.searching;
   p.caret = dress.caret;
-  p.hint = st.searching ? "a player, a map, a mod or a mode"
-                        : key_words(Press::find) + " to find a player, a map, a mod or a mode";
+  p.hint = "player, map, mod, mode or ping:<60";
   const std::vector<Chip> chips = chips_into(*this, p.buttons);
   p.columns = ui::chosen_columns(st.columns, server_columns());
   // Nothing under a head tells nobody anything: BOTS stands only while a server has some.

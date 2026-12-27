@@ -124,23 +124,59 @@ float page_margin(const PagePen& pen) {
   return std::max(pen.letters.high * 0.5f, across);
 }
 
-float draw_page_keys(PagePen& pen, const Rect& box, const std::vector<std::string>& keys,
-                     std::string_view news) {
-  std::vector<std::string> rows;
+namespace {
+// One line of keys: each in its own ink, what it does faded after it.
+void key_line(PagePen& pen, const Rect& line, const std::vector<std::string_view>& keys) {
+  float x = line.x;
+  for (const std::string_view key : keys) {
+    const size_t gap = std::min(key.find(' '), key.size());
+    const std::string_view name = key.substr(0, gap);
+    if (x > line.x) x += pen.letters.width(kBetweenKeys);
+    x += pen.words({x, line.y}, line.right() - x, name, LetterRole::key);
+    if (gap == key.size()) continue;
+    x += pen.letters.width(" ");
+    x += pen.words({x, line.y}, line.right() - x, key.substr(gap + 1), LetterRole::faded);
+  }
+}
+
+float key_width(const PagePen& pen, std::string_view key) {
+  const size_t gap = std::min(key.find(' '), key.size());
+  const float name = pen.letters.width(pen.shown(key.substr(0, gap)));
+  if (gap == key.size()) return name;
+  return name + pen.letters.width(" ") + pen.letters.width(pen.shown(key.substr(gap + 1)));
+}
+}  // namespace
+
+Rect draw_page_keys(PagePen& pen, const Rect& box, const std::vector<std::string>& keys) {
+  const PageLetters& l = pen.letters;
+  Rect in = box;
+  const float corners = l.corner_left + l.corner_right;
+  const bool above = corners > box.w * 0.5f;
+  if (above) {
+    in.h -= l.corner_high;
+  } else {
+    in.x += l.corner_left;
+    in.w -= corners;
+  }
+  std::vector<std::vector<std::string_view>> rows;
+  float used = 0;
   for (const std::string& key : keys) {
     if (key.empty()) continue;
-    const std::string longer = rows.empty() ? key : rows.back() + std::string(kBetweenKeys) + key;
-    if (rows.empty() || pen.letters.width(pen.shown(longer)) > box.w)
-      rows.push_back(key);
-    else
-      rows.back() = longer;
+    const float wide = key_width(pen, key), more = l.width(kBetweenKeys) + wide;
+    if (rows.empty() || used + more > in.w) {
+      rows.emplace_back();
+      used = wide;
+    } else {
+      used += more;
+    }
+    rows.back().push_back(key);
   }
-  float y = box.bottom() - pen.letters.high;
-  for (size_t i = rows.size(); i-- > 0; y -= pen.letters.line)
-    pen.words({box.x, y}, box.w, rows[i], LetterRole::faded);
-  if (!rows.empty()) y -= pen.letters.line * 0.3f;
-  pen.words({box.x, y}, box.w, news, LetterRole::lit);  // its line is kept while it is empty
-  return y;
+  float y = in.bottom() - l.high - l.line * static_cast<float>(rows.size());
+  for (size_t i = 0; i < rows.size(); i++)
+    key_line(pen, {in.x, y + l.line * static_cast<float>(i + 1), in.w, l.high}, rows[i]);
+  if (!rows.empty()) y -= l.line * 0.3f;
+  if (!above && corners > 0) y = std::min(y, box.bottom() - l.corner_high - l.high);
+  return {in.x, y, in.w, l.high};
 }
 
 namespace {
@@ -347,25 +383,18 @@ size_t first_of(const ListPage& page, size_t fits) {
   return std::min(page.picked > fits / 2 ? page.picked - fits / 2 : 0, last);
 }
 
-// As many keys as one line holds, and the last, which leads back.
-std::string one_line(const PagePen& pen, const std::vector<std::string>& keys, float width) {
+// As many of the keys as one line holds, the last one, the way back, always among them.
+std::vector<std::string> one_line(const PagePen& pen, const std::vector<std::string>& keys,
+                                  float width) {
   if (keys.empty()) return {};
-  std::string line = keys.back();
-  for (size_t many = 1; many < keys.size(); many++) {
-    std::string longer;
-    for (size_t i = 0; i < many; i++) longer += keys[i] + std::string(kBetweenKeys);
-    longer += keys.back();
-    if (pen.letters.width(pen.shown(longer)) > width) break;
-    line = std::move(longer);
-  }
-  return line;
-}
-
-// The one line a tight window's foot has. Its top.
-float draw_page_line(PagePen& pen, const Rect& box, const std::string& text, bool keys) {
-  const float y = box.bottom() - pen.letters.high;
-  pen.words({box.x, y}, box.w, text, keys ? LetterRole::faded : LetterRole::lit);
-  return y;
+  const float gap = pen.letters.width(kBetweenKeys);
+  float used = key_width(pen, keys.back());
+  size_t many = 0;
+  while (many + 1 < keys.size() && used + gap + key_width(pen, keys[many]) <= width)
+    used += gap + key_width(pen, keys[many++]);
+  std::vector<std::string> out(keys.begin(), keys.begin() + static_cast<std::ptrdiff_t>(many));
+  out.push_back(keys.back());
+  return out;
 }
 
 }  // namespace
@@ -378,10 +407,13 @@ PageBoxes draw_list_page(DrawList& out, const PageLetters& letters, const ListPa
   // A window of few lines keeps them for the rows: one line of keys, and the news in their place.
   const bool tight = in.h < line * kFewLines;
   const bool told = !page.news.empty();
-  const float foot =
-      tight ? draw_page_line(pen, in, told ? page.news : one_line(pen, page.keys, in.w), !told)
-            : draw_page_keys(pen, in, page.keys, page.news);
-  const float end = foot - line * 0.4f;
+  const float across = in.w - letters.corner_left - letters.corner_right;
+  const Rect news =
+      draw_page_keys(pen, in,
+                     !tight ? page.keys
+                     : told ? std::vector<std::string>{}
+                            : one_line(pen, page.keys, across > in.w * 0.5f ? across : in.w));
+  const float end = (tight && !told ? news.y + 1.3f * line : news.y) - line * 0.4f;
 
   // How the list stands goes beside the title where one line fits there, else under it.
   float y = in.y;
@@ -408,6 +440,16 @@ PageBoxes draw_list_page(DrawList& out, const PageLetters& letters, const ListPa
 
   const auto fits = static_cast<size_t>(std::max(1.0f, std::floor(at.list.h / line)));
   boxes.first = first_of(page, fits);
+  std::string part;
+  if (page.rows > fits && !(tight && !told))
+    part = std::to_string(boxes.first + 1) + "-" +
+           std::to_string(std::min(page.rows, boxes.first + fits)) + " of " +
+           std::to_string(page.rows);
+  const float part_w = part.empty() ? 0 : letters.width(pen.shown(part)) + 2 * pen.em;
+  if (!tight || told) {
+    pen.words({news.x, news.y}, news.w - part_w, page.news, LetterRole::lit);
+    pen.words({news.x, news.y}, news.w, part, LetterRole::faded, Align::right);
+  }
   std::vector<PageRow> rows;
   for (size_t i = boxes.first; i < std::min(page.rows, boxes.first + fits); i++)
     rows.push_back(page.row(i));
@@ -513,6 +555,7 @@ PageLetters style_letters(const MenuStyle& style, float unit) {
   l.words = [=](DrawList& out, Vec2 at, std::string_view t, LetterRole role) {
     const Color ink = role == LetterRole::lit     ? s->text_focus
                       : role == LetterRole::value ? s->text
+                      : role == LetterRole::key   ? hex(0xffffff)
                                                   : s->text_dim;
     out.text(*plain, size, at.x, at.y + size * 0.82f, t, ink);
   };

@@ -13,6 +13,7 @@
 #include <array>
 #include <filesystem>
 #include <iterator>
+#include <utility>
 
 #include "replay/recordings_page_state.hpp"
 
@@ -260,17 +261,22 @@ std::string RecordingsPage::plain(std::string_view name) const {
   return st_->plain ? st_->plain(name) : std::string(name);
 }
 
+namespace {
+std::shared_ptr<const RecordingRows> rows_of_packed(std::vector<RecordingFacts> packed,
+                                                    const PlainName& plain) {
+  std::vector<RecordingRef> rows;
+  rows.reserve(packed.size());
+  for (RecordingFacts& f : packed) rows.push_back(make_recording(std::move(f), plain, 0));
+  return make_rows(std::move(rows), 1);
+}
+}  // namespace
+
 void RecordingsPage::open(RecordingsSetup setup) {
   State& st = *st_;
   st.found.clear();
   st.setup = std::move(setup);
   st.plain = st.setup.library != nullptr ? st.setup.library->plain_name() : PlainName{};
-  std::vector<RecordingRef> shipped;
-  shipped.reserve(st.setup.packed.size());
-  for (RecordingFacts& f : st.setup.packed)
-    shipped.push_back(make_recording(std::move(f), st.plain, 0));
-  st.setup.packed.clear();
-  st.shipped = make_rows(std::move(shipped), 1);
+  st.shipped = rows_of_packed(std::exchange(st.setup.packed, {}), st.plain);
   st.read = make_rows({}, 0);
   st.words.clear();
   st.note.clear();
@@ -285,6 +291,27 @@ void RecordingsPage::open(RecordingsSetup setup) {
   refresh();
 }
 
+void RecordingsPage::set_packed(std::vector<RecordingFacts> packed) {
+  State& st = *st_;
+  st.take_rows(st.shipped, rows_of_packed(std::move(packed), st.plain));
+  st.list_places();
+  st.find();
+  st.build_side();
+}
+
+void RecordingsPage::say(std::string words) { st_->note = std::move(words); }
+
+// One of the lists replaced, the row picked still picked: it is looked up in the old one first.
+void RecordingsPage::State::take_rows(std::shared_ptr<const RecordingRows>& list,
+                                      std::shared_ptr<const RecordingRows> now) {
+  const std::string kept = at < found.size() ? facts(found[at]).path : std::string();
+  list = std::move(now);
+  found.clear();
+  find();
+  for (size_t i = 0; i < found.size(); i++)
+    if (facts(found[i]).path == kept) at = i;
+}
+
 void RecordingsPage::refresh() {
   State& st = *st_;
   st.list_columns();
@@ -295,13 +322,7 @@ void RecordingsPage::refresh() {
   if (st.setup.library != nullptr) {
     auto now = st.setup.library->rows();
     if (now->number != st.read->number) {
-      // The kept row is looked up in the old list, so that one goes last.
-      const std::string kept = st.at < st.found.size() ? row(st.at).path : std::string();
-      st.read = std::move(now);
-      st.found.clear();
-      st.find();
-      for (size_t i = 0; i < st.found.size(); i++)
-        if (row(i).path == kept) st.at = i;
+      st.take_rows(st.read, std::move(now));
       stale = false;
     }
   }
@@ -360,6 +381,7 @@ void RecordingsPage::State::show(RecordingsView v) {
   focus = Focus::rows;
   boxes = {};
   top = line_top = 0;
+  scrolls = false;
 }
 
 // What acts on the row picked, by its letter. SPACE is one.
@@ -423,15 +445,16 @@ RecordingsResult RecordingsPage::State::press_letter(char letter) {
       break;
     case 'v':
       if (f == nullptr || !setup.films.make) break;
-      if (setup.films.line && !setup.films.line().empty()) {
-        if (setup.films.stop) setup.films.stop();
+      if (const RecordingFilm::State s = film_of(*f).state;
+          s == RecordingFilm::State::waiting || s == RecordingFilm::State::making) {
+        if (setup.films.stop) setup.films.stop(*f);
       } else {
-        setup.films.make(*f, 0, -1, "");
+        make_film(*f, {});
       }
       break;
     case 'e':
-      if (setup.reveal && setup.films.file && !setup.films.file().empty())
-        setup.reveal(setup.films.file());
+      if (f == nullptr || !setup.reveal) break;
+      if (const std::string file = film_of(*f).file; !file.empty()) setup.reveal(file);
       break;
     default:
       break;
@@ -453,6 +476,18 @@ RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
     focus = Focus::search;
     return RecordingsResult::none;
   }
+  if (in.click)
+    for (const auto& [head, box] : boxes.heads) {
+      if (!hit(box, in.pointer)) continue;
+      const RecordingColumn column = head;  // `show` throws the boxes away
+      show(RecordingsView::columns);
+      column_at =
+          static_cast<size_t>(std::find_if(column_rows.begin(), column_rows.end(),
+                                           [&](const ColumnRow& r) { return r.column == column; }) -
+                              column_rows.begin());
+      return RecordingsResult::none;
+    }
+  if (in.click && hit(boxes.scores, in.pointer)) return press_letter(' ');
   if (!in.typed.empty()) return press_letter(in.typed.front());
   const size_t pointed = under(boxes.rows, in, boxes.rows.size());
   const bool on_row = pointed < boxes.rows.size() && pointed + top < found.size();
@@ -477,7 +512,8 @@ RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
   const bool turned = in.click && hit(boxes.place, in.pointer);
   if (in.left || in.right || turned) {
     const size_t n = places.size();
-    place_at = (place_at + (in.left ? n - 1 : 1)) % n;
+    const bool on = turned ? in.pointer.x >= boxes.place.x + boxes.place.w / 2 : in.right;
+    place_at = (place_at + (on ? 1 : n - 1)) % n;
     find();
     return RecordingsResult::none;
   }
@@ -693,6 +729,7 @@ bool RecordingsPage::map_behind(ui::DrawList& out, const ui::Rect& box,
 }
 
 size_t RecordingsPage::first_line(size_t all, size_t fits) {
+  st_->scrolls = all > fits;
   st_->line_top = std::min(st_->line_top, all > fits ? all - fits : 0);
   return st_->line_top;
 }

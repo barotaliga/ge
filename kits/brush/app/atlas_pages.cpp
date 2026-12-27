@@ -99,6 +99,7 @@ bool create_atlas_pages(gpu::Device& device, BspDraw& d, const Scene& scene) {
   d.pages.reset();
   d.page_mips.reset();
   if (!d.pages_wanted) return false;
+  if (d.narrow) return false;  // its shaders have no room for the stream's textures
   const render::VirtualTextureDesc desc = atlas_pages_desc(scene.textures);
   if (desc.width == 0) return false;
   auto mips = std::make_shared<const std::vector<std::vector<uint8_t>>>(
