@@ -39,6 +39,7 @@ struct Body {
   age: f32,      // s since it was taken or came to lie there
   worn: f32,     // 0 an item, 1 on a carrier, 2 on the weapon in the viewer's own hands (in a
                  // slice of the depth of its own)
+  keys: f32,     // its light, in lit white faces
   head: vec3f,   // the top of a carrier's head, from the eye (has_head: one was found)
   face: f32,     // the way it looks, round from +x to +z
 }
