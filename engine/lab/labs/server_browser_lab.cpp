@@ -28,6 +28,8 @@
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
+#include "ui/font.hpp"
+#include "ui/list_page.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -171,15 +173,41 @@ double packets(const browser::ServerBrowser& page) {
   return static_cast<double>(s.queries + s.more_queries + s.master_asks);
 }
 
+// Letters of one width, as a game's bitmap font has them: each in the middle of its own cell.
+ui::PageLetters block_letters(float unit) {
+  static const ui::MenuStyle style;
+  ui::PageLetters l = ui::style_letters(style, unit);
+  const ui::Font* font = &ui::ui_font(ui::Weight::medium);
+  const float cell = l.high * 0.62f, size = l.high;
+  l.width = [=](std::string_view t) { return cell * static_cast<float>(t.size()); };
+  l.words = [=](ui::DrawList& out, ui::Vec2 at, std::string_view t, ui::LetterRole role) {
+    const ui::Color ink = role == ui::LetterRole::plain   ? ui::hex(0xd8a860)
+                          : role == ui::LetterRole::faded ? ui::hex(0x8a7a68)
+                                                          : ui::hex(0xf2ece0);
+    for (size_t i = 0; i < t.size(); i++)
+      out.text(*font, size, at.x + cell * (static_cast<float>(i) + 0.5f), at.y + size * 0.82f,
+               t.substr(i, 1), ink, ui::Align::center);
+  };
+  return l;
+}
+
+struct Window {
+  int w = 1280, h = 720;
+  bool blocks = false;  // letters of one width
+};
+
 void picture(lab::Lab& lab, browser::ServerBrowser& page, const std::string& id,
-             const std::string& title, const std::string& look) {
+             const std::string& title, const std::string& look, const Window& at = {}) {
   ui::DrawList out;
-  out.begin(1280, 720);
-  page.draw(out, {});
+  out.begin(at.w, at.h);
+  if (at.blocks)
+    page.draw(out, block_letters(static_cast<float>(std::min(at.w, at.h)) / 720), {});
+  else
+    page.draw(out, {});
   for (const std::string& p : page.problems())
     lab.fail(std::string(id).append(": ").append(p),
              "make it fit in engine/browser/browser_draw.cpp; skill: ui");
-  ui::Image img = ui::make_image(1280, 720, ui::hex(0x26415c));
+  ui::Image img = ui::make_image(at.w, at.h, ui::hex(0x26415c));
   ui::render(out, img);
   lab.shot({id, title, "The engine's JOIN A GAME page over made-up servers.", look, {}},
            {img.width, img.height, std::move(img.rgba)});
@@ -204,6 +232,15 @@ void run(lab::Lab& lab) {
   game.lan_first = 1;  // no broadcast: each server is on a network of its own
   game.lan_last = 0;
   game.masters = {net::to_string(net::sim_address(2, 27000))};
+  // A map's picture stands in for the game's: two hills in the colour its name gives.
+  game.map_picture = [](ui::DrawList& out, const ui::Rect& box, const std::string& map) {
+    const auto shade = static_cast<uint32_t>(map.size() * 37 + static_cast<size_t>(map[0]));
+    out.rect(box, ui::hex(0x2a3a50 + (shade << 8 & 0x3f00)));
+    out.rect({box.x, box.y + box.h * 0.6f, box.w * 0.6f, box.h * 0.4f}, ui::hex(0x54432e));
+    out.rect({box.x + box.w * 0.4f, box.y + box.h * 0.45f, box.w * 0.6f, box.h * 0.55f},
+             ui::hex(0x6a5236));
+    return true;
+  };
   game.unix_now = [&] { return world.start_s + page->clock_us() / 1000000; };
 
   constexpr double kStep = 1.0 / 60;
@@ -268,14 +305,24 @@ void run(lab::Lab& lab) {
   }
   lab.table(std::move(table), Det::measured);
   lab.metric("search.worst", worst, "ms", Det::measured);
+  page->set_search("");
+  picture(lab, *page, "servers-wide", "A VERY WIDE WINDOW",
+          "more of each name, and a wider panel about the server picked", {2560, 1080});
+  picture(lab, *page, "servers-blocks", "LETTERS OF ONE WIDTH",
+          "the columns line up as they do in letters of many widths", {1280, 720, true});
+  picture(lab, *page, "servers-phone", "A PHONE HELD UPRIGHT",
+          "the panel still beside the list, the keys over more lines", {720, 1280});
+  picture(lab, *page, "servers-phone-blocks", "A PHONE HELD UPRIGHT, LETTERS OF ONE WIDTH",
+          "the panel under the list, and no words over others", {720, 1280, true});
   page->set_search("player:nabbe ping:<60");
   picture(lab, *page, "servers-search", "A PLAYER LOOKED FOR, NEAR",
-          "the words beside the title, every row with a player of that name and a ping under 60");
+          "the words in the search line, every row with a player of that name and a ping under 60");
   browser::BrowserInput key;
   key.preview = true;
   page->input(key);
-  picture(lab, *page, "server-preview", "ONE SERVER'S MATCH, ON SPACE",
-          "the map and the mode, then every player with the score before and the ping after");
+  picture(
+      lab, *page, "server-preview", "ONE SERVER'S MATCH, ON SPACE",
+      "its map's picture behind, the server between two dark bands, every player in the middle");
   key.preview = false;
   key.back = true;
   page->input(key);
@@ -283,7 +330,13 @@ void run(lab::Lab& lab) {
   key.panel = true;
   page->input(key);
   picture(lab, *page, "server-filters", "THE FILTERS, ON TAB",
-          "a row a filter, its value beside it");
+          "a row a filter beside the list, its value at the right");
+  page->input(key);
+  key.panel = false;
+  key.columns = true;
+  page->input(key);
+  picture(lab, *page, "server-columns", "THE COLUMNS, ON C",
+          "every column in its order beside the list, the ones left out say HIDDEN");
   page = nullptr;
   std::error_code none;
   std::filesystem::remove_all(folder, none);

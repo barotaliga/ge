@@ -96,7 +96,7 @@ void picture(ge::lab::Lab& lab, RecordingsPage& page, Screen screen, const std::
              const std::string& title, const std::string& look) {
   ge::ui::DrawList out;
   out.begin(screen.w, screen.h);
-  page.draw(out, {});
+  page.draw(out, ge::ui::MenuStyle{});
   if (const std::vector<std::string>& found = page.problems(); !found.empty())
     lab.fail(id + ": " + found[0],
              "make it fit in engine/replay/recordings_page_look.cpp; skill: ui");
@@ -115,9 +115,27 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
   add_recording_folder(con.cvars(), "/home/player/Downloads/old matches");
   matches[1].read = ReadState::refused;
   matches[1].why = "This demo is cut short.";
+  RecordingStory story;
+  story.state = RecordingStory::State::ready;
+  for (int i = 0; i < 9; i++) {
+    const std::string& who = matches[0].players[static_cast<size_t>(i) % 2].name;
+    story.moments.push_back({i * 61'000 + 40'000, i * 61'000 + 34'000, who,
+                             std::to_string(i % 4 + 2) + " in a row", static_cast<float>(i % 4)});
+  }
+  story.graph = [](ge::ui::DrawList& out, const ge::ui::Rect& box) {
+    for (int i = 0; i < 40; i++) {
+      const float high = box.h * (0.2f + 0.02f * static_cast<float>((i * 7) % 40));
+      out.rect({box.x + box.w * static_cast<float>(i) / 40, box.bottom() - high, box.w / 48, high},
+               ge::ui::hex(0x7fb2e5));
+    }
+  };
   RecordingsPage page;
   page.add_settings(con.cvars());
-  page.open({&library, &settings, &con.cvars(), std::move(matches), {}});
+  RecordingsSetup setup{.library = &library, .settings = &settings, .cvars = &con.cvars()};
+  setup.packed = std::move(matches);
+  setup.story = [&](const RecordingFacts&) { return &story; };
+  setup.films.make = [](const RecordingFacts&, int64_t, int64_t, const std::string&) {};
+  page.open(std::move(setup));
   const auto press = [&](bool RecordingsInput::*key) {
     RecordingsInput in;
     in.*key = true;
@@ -129,11 +147,23 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
     page.input(in);
   };
   picture(lab, page, kDesk, "demos", "EVERY DEMO, THE PICKED ONE TOLD OF",
-          "date, map and score in line; the panel's players by score; no word over another");
+          "every column in line, the winner first; the panel's players by score");
   picture(lab, page, kPhone, "demos-phone", "THE SAME ON A PHONE HELD UPRIGHT",
           "nothing cut off but by dots, the keys on the screen");
+  type("h");
+  picture(lab, page, kDesk, "demos-moments", "WHAT HAPPENED IN IT",
+          "the match as a graph, then its moments with who did them; one of them picked");
+  picture(lab, page, kPhone, "demos-moments-phone", "THE SAME ON A PHONE",
+          "the moments under the list");
+  press(&RecordingsInput::back);
+  type("c");
+  picture(lab, page, kDesk, "demos-columns", "THE COLUMNS",
+          "each column with whether it is shown; the one picked can be moved");
+  press(&RecordingsInput::back);
+  type("f");
   type("4on4 red");
   picture(lab, page, kDesk, "demos-search", "A SEARCH", "the words typed, team games alone");
+  press(&RecordingsInput::down);  // to the list
   press(&RecordingsInput::down);
   type(" ");
   picture(lab, page, kDesk, "demos-scores", "ONE MATCH'S SCORES",

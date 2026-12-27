@@ -1,13 +1,14 @@
-// Tests the recordings page: the search as it is typed, SPACE as a letter and as a key, the row
-// kept while the library reads on, a refused recording, the board's order, the folders and the
-// engine's look at four sizes.
+// Tests the recordings page: the letters as keys and as a search, the row kept while the library
+// reads on, a refused recording, the board's order, the columns, the places, the folders and the
+// engine's look at five sizes.
 //
 // ge:summary Tests the recordings page: typing, the kept row, scores, folders, play, the look
-// ge:keywords test recordings-page demos-page search typing scoreboard folders
+// ge:keywords test recordings-page demos-page search typing scoreboard folders columns
 // ge:skill ui replay testing
 #include "replay/recordings_page.hpp"
 
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -69,36 +70,65 @@ std::vector<RecordingFacts> three() {
 TEST(words_are_searched_as_they_are_typed) {
   Desk d;
   d.open(three());
-  CHECK(d.page.count() == 3);
+  CHECK(d.page.count() == 3 && !d.page.typing());
   CHECK(d.page.selection()->name == "b.rec");  // the newest
+  d.type("f");
+  CHECK(d.page.typing() && d.page.words().empty());
   d.type("keep");
-  CHECK(d.page.count() == 2 && d.page.typing());
+  CHECK(d.page.count() == 2);
   d.type(" ");  // a letter: he is typing
   d.type("yard");
   CHECK(d.page.words() == "keep yard" && d.page.count() == 1);
   d.type("ö");
   d.press(&RecordingsInput::erase);
   CHECK(d.page.words() == "keep yard");
+  d.press(&RecordingsInput::accept);  // to the list, the words stay
+  CHECK(!d.page.typing() && d.page.count() == 1);
   CHECK(d.press(&RecordingsInput::back) == RecordingsResult::none);  // the words go first
   CHECK(d.page.words().empty() && d.page.count() == 3);
   CHECK(d.press(&RecordingsInput::back) == RecordingsResult::leave);
 }
 
-TEST(space_opens_the_scores_once_a_row_is_picked) {
+TEST(space_opens_the_scores_and_closes_them) {
   Desk d;
   d.open(three());
-  d.type("e");
-  d.press(&RecordingsInput::down);
   d.type(" ");
   CHECK(d.page.view() == RecordingsView::board);
-  CHECK(d.page.words() == "e");
   d.type(" ");
   CHECK(d.page.view() == RecordingsView::list);
   d.type(" ");
-  d.press(&RecordingsInput::back);
+  CHECK(d.press(&RecordingsInput::back) == RecordingsResult::none);
   CHECK(d.page.view() == RecordingsView::list);
   d.type(" ");
   CHECK(d.press(&RecordingsInput::accept) == RecordingsResult::play);
+}
+
+TEST(up_from_the_first_row_walks_to_the_buttons_and_the_search) {
+  Desk d;
+  d.open(three());
+  d.press(&RecordingsInput::up);
+  CHECK(d.page.on_folders());
+  d.press(&RecordingsInput::up);
+  CHECK(d.page.typing());
+  d.press(&RecordingsInput::down);
+  CHECK(!d.page.typing() && !d.page.on_folders() && d.page.selected() == 0);
+}
+
+TEST(the_columns_are_the_player_s_to_order_and_to_hide) {
+  Desk d;
+  d.open(three());
+  d.type("c");
+  CHECK(d.page.view() == RecordingsView::columns && d.page.column_rows().size() == 5);
+  d.press(&RecordingsInput::accept);  // the date goes
+  d.press(&RecordingsInput::down);
+  d.press(&RecordingsInput::right);  // who, after the score
+  CHECK_MSG(d.con.cvars().find("menu_demo_columns")->value == "score who mode map",
+            d.con.cvars().find("menu_demo_columns")->value);
+  d.press(&RecordingsInput::back);
+  CHECK(d.page.columns() == (std::vector{RecordingColumn::score, RecordingColumn::who,
+                                         RecordingColumn::mode, RecordingColumn::map}));
+  CHECK(write_columns(read_columns("map nonsense map date")) == "map date");
+  CHECK(write_columns(read_columns("")) == "date who score mode map");
 }
 
 TEST(what_cannot_be_played_says_why_and_the_page_stays) {
@@ -164,10 +194,10 @@ TEST(a_board_lists_the_better_team_first_and_watchers_last) {
   who("r1", "red", 10, false);
   who("r2", "red", 20, false);
   CHECK(board_order(f) == (std::vector<size_t>{3, 2, 1, 0}));
-  CHECK(sides_text(f, {}, 4) == "red 30   blue 12");
+  CHECK(who_text(f, {}) == "red vs blue" && score_text(f) == "30-12");
   f.teams.clear();
   f.teamplay = false;
-  CHECK_MSG(sides_text(f, {}, 2) == "r2 20   b1 12   +1", sides_text(f, {}, 2));
+  CHECK(who_text(f, {}) == "r2 and 2 more" && score_text(f) == "20");
 }
 
 TEST(folders_are_added_changed_and_removed) {
@@ -175,6 +205,8 @@ TEST(folders_are_added_changed_and_removed) {
   d.open({});
   d.press(&RecordingsInput::folders);
   CHECK(d.page.view() == RecordingsView::folders && d.page.folders().size() == 1);
+  CHECK(d.page.folder_selected() == 1);  // on the row that adds one
+  d.press(&RecordingsInput::up);
   CHECK(d.press(&RecordingsInput::accept) == RecordingsResult::none);  // the game's own stays
   CHECK(!d.page.note().empty());
   d.press(&RecordingsInput::down);
@@ -197,24 +229,50 @@ TEST(folders_are_added_changed_and_removed) {
 TEST(every_view_fits_every_screen_and_its_rows_answer_the_pointer) {
   Desk d;
   d.open(three());
-  for (const auto& [w, h] : {std::pair{1280, 720}, {640, 480}, {2560, 1440}, {390, 844}}) {
+  // Letters all of one width, as wide as they are high.
+  ge::ui::PageLetters blocks;
+  blocks.high = blocks.title = 16;
+  blocks.line = 18;
+  blocks.width =
+      blocks.title_width = [](std::string_view t) { return 16 * static_cast<float>(t.size()); };
+  blocks.words = [](ge::ui::DrawList&, ge::ui::Vec2, std::string_view, ge::ui::LetterRole) {};
+  blocks.name = [](ge::ui::DrawList&, ge::ui::Vec2, std::string_view) {};
+  blocks.mark = [](ge::ui::DrawList&, const ge::ui::Rect&) {};
+  const ge::ui::MenuStyle style;
+  for (const auto& [w, h] :
+       {std::pair{1280, 720}, {1280, 800}, {640, 480}, {2560, 1440}, {390, 844}}) {
+    const std::string at = std::to_string(w) + "x" + std::to_string(h) + " ";
     ge::ui::DrawList out;
     out.begin(w, h);
-    d.page.draw(out, {});
-    CHECK_MSG(d.page.problems().empty(), d.page.problems().empty() ? "" : d.page.problems()[0]);
-    d.type(" ");
-    d.page.draw(out, {});
-    CHECK(d.page.problems().empty());
-    d.press(&RecordingsInput::back);
+    const auto fits = [&](const std::string& what) {
+      const auto none = [&](const char* letters) {
+        const std::vector<std::string> found = d.page.problems();
+        CHECK_MSG(found.empty(), std::format("{}{}, {}: {}", at, letters, what,
+                                             found.empty() ? std::string() : found[0]));
+      };
+      d.page.draw(out, style);
+      none("the engine's letters");
+      d.page.draw(out, blocks);
+      none("blocks");
+    };
+    fits("list");
+    for (const char* key : {" ", "c", "f", "t", "x", "g"}) {
+      d.type(key);
+      fits(key);
+      d.press(&RecordingsInput::back);
+    }
     d.press(&RecordingsInput::folders);
-    d.page.draw(out, {});
-    CHECK(d.page.problems().empty());
+    fits("folders");
     d.press(&RecordingsInput::back);
   }
-  d.page.take_rows({{0, 0, 100, 10}, {0, 10, 100, 10}, {0, 20, 100, 10}});
+  RecordingsPage::Boxes boxes;
+  boxes.rows = {{0, 0, 100, 10}, {0, 10, 100, 10}, {0, 20, 100, 10}};
+  d.page.take_boxes(std::move(boxes));
   RecordingsInput in;
   in.pointer = {50, 15};
   in.click = true;
+  CHECK(d.page.input(in) == RecordingsResult::none);  // the first click picks it
+  CHECK(d.page.selection()->name == "c.rec");
   CHECK(d.page.input(in) == RecordingsResult::play);
   CHECK(d.page.chosen().name == "c.rec");
 }

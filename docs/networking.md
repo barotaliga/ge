@@ -326,7 +326,8 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
     `sb_mod`, `sb_maxping`, `sb_hidehighping` with `sb_pinglimit`, `sb_hideonlybots`,
     `sb_hidelocked`, `sb_info_filter`; the saved searches `sb_filter1` to `sb_filter9`, and
     `sb_filters`, the numbers of those that are on.
-  - Columns and facts: `sb_show*`, `sb_status`.
+  - Columns: `sb_columns`, names in their order; while it is empty the `sb_show*` switches say.
+    `sb_status` is the panel about the server picked.
   - Sort: `sb_sortservers`.
   - Asking pace: `sb_liveupdate`; the tries, waits and asks a second are fixed.
   - Joining: `sb_autohide`.
@@ -420,19 +421,22 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   this machine can measure its ping. The relays and streams a hub names stay with the server
   (`watch` gets them, `record` holds them). `BrowserGame::hub_game` leaves out other games' servers.
   `still_url(index)` is the hub's picture of the map, for a player who lacks it.
-- **Three views** (`view()`, `browser_input.cpp`), the keys as DEMOS has them:
+- **Four views** (`view()`, `browser_input.cpp`), the keys as DEMOS has them:
   - `list`. F, `/`, or UP from the first row (where the look draws a search line: a `Press::find`
     box) goes to the search line. There the text typed is the words, narrowing at once; ENTER or
     DOWN goes back to the list, DELETE empties it, and ESC empties it before it leaves the page.
   - `preview`, on SPACE: the picked server's match. UP and DOWN go on to the next server, LEFT and
     RIGHT along its players (`preview_order`, `preview_player`), P makes the one picked a friend.
   - `filters`, on TAB: `filter_rows()` with `filter_selected()`, LEFT and RIGHT to change.
+  - `columns`, on C: every column; UP and DOWN choose, LEFT and RIGHT move, ENTER hides or shows,
+    each change kept in `sb_columns` at once. The last one shown stays.
 
   A game gives the page the text typed (`BrowserInput::typed`) and the named keys; off the search
   line the page reads its letters itself: W watches, A waits, B keeps a favourite, S saves the typed
   words under a free number (or frees the number that has them), R refreshes, O turns the sort, E, M
-  and P filter, J joins the best server, X turns the routes on and off, 1 to 9 turn the saved
-  searches on and off.
+  and P filter, J joins the best server, X turns the routes on and off, C opens the columns,
+  1 to 9 turn the saved searches on and off. `BrowserGame::keys` names a game's own key for any of
+  them; `keys()` and `key_words()` tell the ones in force.
 - When a refresh is over, the player's alias `f_sbrefreshdone` runs.
 - **Joins.** ENTER, or a click on a row, runs `connect` on the selected server.
   - A match the rendezvous lists and that never answered sits behind a home router. The page
@@ -441,16 +445,18 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
     where the straight way is as good.
   - With `sb_findroutes`, the join goes through the forwarders on the fastest route and sets
     `cl_proxyaddr` to their chain.
-- **The look.**
-  - The search line, then a row of boxes over the columns: the saved searches, each with its key,
-    and the game's own filters, lit while they hide.
-  - Title row: the counts, then REFRESHING or the sort, then the filters with the hidden count.
-  - Columns: these drop on a narrow screen, in this order: address, game, frag limit, time
-    limit, mode, skill.
-  - Empty states: one for everything filtered, one while looking, one for none found.
-  - Footer: the selected server's facts and players above the keys.
+- **The look.** `browser_draw.cpp` draws the page on the engine's list page (`docs/console.md` § The
+  list page) in the letters a game lends (`draw(out, letters, dress)`), or in the engine's own.
+  - A thin line parts the favourites, a friend's servers, the last joined and the rest. A server
+    known only from an earlier answer is faded. PLAYERS counts people; BOTS has a column of its own
+    while any server has some.
+  - The saved searches, each with its key, and the game's own filters are buttons beside the search
+    line, lit while they hide servers. How many are hidden, and by what, stands over it.
+  - `preview` fills the window with the map's picture (`BrowserGame::map_picture`), the game's
+    scoreboard (`BrowserGame::board`) or the players between its two bands, and says when all of it
+    is as the server was last seen and whether it is silent now.
 
-  `problems()` reports keys wider than the screen.
+  `problems()` names words outside the window or over others.
 
 ## Replication (M17f)
 

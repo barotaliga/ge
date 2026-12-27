@@ -209,6 +209,13 @@ const std::vector<Setting>& settings() {
       {flag("sb_status", true, "Whether JOIN A GAME shows the selected server's facts and players.",
             "0: no; 1: yes (the default)", "sb_liveupdate"),
        [](Knobs& k) -> Target { return &k.show.facts; }},
+      {words(
+           "sb_columns", "",
+           "The columns JOIN A GAME has, from the left; C on the page arranges them.",
+           "\"\": those the sb_show settings name (the default); TEXT: names with spaces between, "
+           "of name map mode mod state address skill fraglimit timelimit players bots ping",
+           "sb_sortservers sb_showmap"),
+       [](Knobs& k) -> Target { return &k.columns; }},
       {words("sb_sortservers", "32",
              "How JOIN A GAME sorts its servers: column codes, the first that differs deciding.",
              "\"\": the busy servers first; TEXT: codes 1 name, 2 address, 3 ping, 4 game, 5 map, "

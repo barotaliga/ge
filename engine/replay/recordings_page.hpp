@@ -1,27 +1,36 @@
 // DEMOS: the recordings a player has, as a menu page any game opens (docs/console.md § The
-// recordings page). It lists a RecordingLibrary, finds as the player types, shows the match and the
-// scores of the row picked, and keeps the player's folders.
+// recordings page). It lists a RecordingLibrary, searches it, tells of the row picked, and keeps
+// what the player keeps: folders, favourites, tags, the columns and their order.
 //
 //   page.open({.library = &lib, .settings = &lib_settings, .cvars = &con.cvars(), .packed =
 //   shipped}); switch (page.input(presses)) {
-//     case RecordingsResult::play: play(page.chosen()); break;
+//     case RecordingsResult::play: play(page.chosen(), page.start()); break;
 //     case RecordingsResult::pick_folder: platform::pick_folder(window, "Demos"); break;
 //     ...
 //   }
 //   page.draw(list, style);                      // or a look of the game's own over what it reads
 //
-// THREE VIEWS. `list`: the search line and what it finds. `board`: one recording's scores over the
-// whole screen. `folders`: the game's own and the player's.
+// FOUR VIEWS. `list`: the search row, the rows, and a panel beside them. `board`: one recording's
+// scores over the whole page. `folders`: the game's own and the player's. `columns`: which the list
+// has and in what order.
 //
-// SPACE is a letter while the player types and opens the scores otherwise: letters and BACKSPACE
-// start the typing, a step to another row ends it (`typing()`).
+// THE PANEL shows the scores of the row picked, or one of its lists (`RecordingsSide`): its
+// moments, its players, the player's own matches, what belongs with it, and ways to hand it on.
+// While one is up, the presses that step and choose go to it.
+//
+// A LETTER IS A KEY unless the player is on the search row or writing tags (`typing()`).
 //
 // THE LIST KEEPS THE ROW while the library reads on: more recordings come in above and below, and
 // the one picked stays picked, by its path.
 //
-// ge:summary The recordings page any game opens: search as you type, scores, folders, play
+// WHAT A GAME HANDS IN it gets keys for: with no `story` there is neither H nor P, with no `films`
+// no V, and the keys told leave them out (`keys`). A page left for a recording it started is not
+// opened again: it stands as it was. `open` is a new visit.
+//
+// ge:summary The recordings page any game opens: search, places, panel lists, marks, folders, play
 // ge:keywords demos-page recordings-page watch-a-demo demo-browser search scoreboard folders
-// ge:keywords menu_demo_sort add-folder change-folder space-opens-scores recordings_page
+// ge:keywords menu_demo_sort menu_demo_columns add-folder change-folder space-opens-scores
+// ge:keywords recordings_page moments my-matches favourite tags share-a-demo
 // ge:skill ui replay
 // ge:test tests/replay_recordings_page_test.cpp
 #pragma once
@@ -38,24 +47,70 @@
 #include "replay/library_search.hpp"
 #include "replay/library_settings.hpp"
 #include "ui/draw.hpp"
-#include "ui/menu_view.hpp"
+#include "ui/list_page.hpp"
 
 namespace ge::replay {
+
+// Something worth seeing in a recording. Times are from its start.
+struct RecordingMoment {
+  int64_t at_ms = 0;
+  int64_t from_ms = 0;  // where watching it begins
+  std::string who, what;
+  float worth = 0;  // against the recording's other moments
+};
+// A player a recording can be watched through.
+struct RecordingEyes {
+  int number = 0;
+  std::string name, team;
+  int32_t score = kNoFigure;
+};
+// What happened in a recording, filled in by the game while the page is up.
+struct RecordingStory {
+  enum class State : uint8_t { reading, ready, failed };
+  State state = State::reading;
+  std::vector<RecordingMoment> moments;  // as they came
+  std::vector<RecordingEyes> players;
+  bool one_view = false;  // recorded by one player: there are no other eyes
+  // The match as a graph drawn into a box, and the time a point of that box stands for (-1 none).
+  // Null: there is none.
+  std::function<void(ui::DrawList& out, const ui::Rect& box)> graph;
+  std::function<int64_t(const ui::Rect& box, ui::Vec2 at)> graph_time;
+};
+
+// Videos of recordings, made by the game. `line` is a line for the foot, "" when none is being
+// made; `file` the last one finished, "" none.
+struct RecordingFilms {
+  // From `from_ms` to `to_ms` (-1: its end), named `name` ("": the game's own way).
+  std::function<void(const RecordingFacts& facts, int64_t from_ms, int64_t to_ms,
+                     const std::string& name)>
+      make;
+  std::function<void()> stop;
+  std::function<std::string()> line, file;
+};
 
 // Handed over as the page opens; what it points to outlives the page's use.
 struct RecordingsSetup {
   RecordingLibrary* library = nullptr;
-  const LibrarySettings* settings = nullptr;  // its `own` folders are shown first
+  const LibrarySettings* settings = nullptr;  // its folders, marks and the player's names
   console::Cvars* cvars = nullptr;            // holds `demo_folders`
-  std::vector<RecordingFacts> packed;         // shipped inside the game's files; listed first
+  std::vector<RecordingFacts> packed{};       // shipped inside the game's files; listed last
   // Run on a recording before it plays: false keeps the page up with `why`, a line for a player.
-  std::function<bool(const RecordingFacts& facts, std::string& why)> check;
+  std::function<bool(const RecordingFacts& facts, std::string& why)> check{};
+  // A recording's story, answered at once and good until the next call. Null: no story.
+  std::function<const RecordingStory*(const RecordingFacts& facts)> story{};
+  RecordingFilms films{};
+  std::function<void(const std::string& path)> reveal{};  // a file shown in its folder
+  // A picture of the map drawn over the box, behind the scores; false when there is none.
+  std::function<bool(ui::DrawList& out, const ui::Rect& box, const std::string& map)> map_picture{};
 };
 
-enum class RecordingsView : uint8_t { list, board, folders };
+enum class RecordingsView : uint8_t { list, board, folders, columns };
+enum class RecordingsSide : uint8_t { scores, moments, players, record, together, share };
+enum class RecordingColumn : uint8_t { date, who, score, mode, map };
 
 struct RecordingsInput {
-  bool up = false, down = false, page_up = false, page_down = false, home = false, end = false;
+  bool up = false, down = false, left = false, right = false;
+  bool page_up = false, page_down = false, home = false, end = false;
   bool accept = false, back = false;
   bool erase = false;    // BACKSPACE
   bool remove = false;   // DELETE: a folder leaves the list, or the search is emptied
@@ -69,9 +124,14 @@ struct RecordingsInput {
 
 enum class RecordingsResult : uint8_t {
   none,
-  play,         // `chosen()`
+  play,         // `chosen()`, from `start()`
   leave,        //
   pick_folder,  // open the system's folder chooser at `pick_from()`; answer with `folder_picked`
+};
+
+struct RecordingStart {
+  int64_t from_ms = 0;
+  int eyes = -1;  // the player to watch through, -1 as the recording has it
 };
 
 class RecordingsPage {
@@ -81,41 +141,95 @@ class RecordingsPage {
   RecordingsPage(const RecordingsPage&) = delete;
   RecordingsPage& operator=(const RecordingsPage&) = delete;
 
-  void add_settings(console::Cvars& cvars);  // `menu_demo_sort`
+  void add_settings(console::Cvars& cvars);  // `menu_demo_sort`, `menu_demo_columns`
 
   void open(RecordingsSetup setup);
   RecordingsResult input(const RecordingsInput& in);
   void folder_picked(const std::string& path);  // "": the player closed the chooser
   // The recording to play, once `input` said so.
   const RecordingFacts& chosen() const;
+  RecordingStart start() const;
   const std::string& pick_from() const;
 
-  // The engine's look, over the whole frame. `problems`: what did not fit.
-  void draw(ui::DrawList& out, const ui::MenuStyle& style);
+  // Over the whole frame, in letters a game lends (ui/list_page.hpp) over whatever it drew behind,
+  // or in the engine's own over a shade. `caret`: the search's caret shows in this frame.
+  // `problems`: what did not fit.
+  void draw(ui::DrawList& out, const ui::PageLetters& letters, bool caret = true);
+  void draw(ui::DrawList& out, const ui::MenuStyle& style, bool caret = true);
   const std::vector<std::string>& problems() const;
 
-  // What either look reads. `refresh` first, once a frame: the library may have read more.
+  // WHAT A LOOK READS. `refresh` first, once a frame: the library may have read more.
   void refresh();
   RecordingsView view() const;
-  size_t count() const;  // recordings found
+  const std::string& note() const;  // a line that goes before `foot`; "" none
+  std::string foot() const;         // what the row picked is
+  // The keys that act now, the most needed first and the way back last. `few`: a narrow window's,
+  // without those a player can do without being told.
+  std::vector<std::string> keys(bool few) const;
+  // The map's picture over `box`; false when there is none.
+  bool map_behind(ui::DrawList& out, const ui::Rect& box, const RecordingFacts& facts) const;
+  LibraryState library_state() const;
+  std::string plain(std::string_view name) const;  // a decorated name as plain letters
+
+  // The search row, or the tags being written in its place.
+  bool typing() const;
+  bool tagging() const;  // the row holds tags and a note
+  const std::string& words() const;
+  const std::string& tag_words() const;
+  std::string place() const;  // the folder listed, "ALL DEMOS" for every one
+  bool on_folders() const;    // the FOLDERS button is picked
+
+  // The rows.
+  size_t count() const;
   size_t selected() const;
   const RecordingFacts& row(size_t i) const;
   const RecordingFacts* selection() const;  // null: nothing found
-  const std::string& words() const;
-  bool typing() const;
-  const std::string& note() const;
-  LibraryState library_state() const;
-  std::string plain(std::string_view name) const;  // a decorated name as plain letters
+  const std::vector<RecordingColumn>& columns() const;
+  std::string cell(size_t i, RecordingColumn column) const;
+  std::string label(size_t i) const;  // the row in one text where its columns have nothing to say
+  bool favourite(size_t i) const;
+  bool faded(size_t i) const;         // refused, or watched to its end
+  bool tied_to_next(size_t i) const;  // of one series with the row below
+  // The columns' own list: all of them, shown or not.
+  struct ColumnRow {
+    RecordingColumn column = RecordingColumn::date;
+    bool shown = true, no_room = false;
+  };
+  const std::vector<ColumnRow>& column_rows() const;
+  size_t column_selected() const;
+
+  // The panel.
+  RecordingsSide side() const;
+  std::string side_title() const;
+  std::string side_note() const;  // in place of rows, or under them; "" none
+  struct SideRow {
+    std::string lead, words, name;
+  };
+  const std::vector<SideRow>& side_rows() const;
+  size_t side_selected() const;
+  const RecordingStory* story() const;  // of the row picked; null: none is handed in
+
   struct Folder {
     std::string path;
     bool own = false;  // the game's: it stays
   };
   const std::vector<Folder>& folders() const;  // the row after the last adds one
   size_t folder_selected() const;
-  // The first row to draw when `fits` rows fit, of the view shown.
+
+  // The first row to draw when `fits` rows fit: of the view shown, of the panel, and of the board's
+  // `all` lines.
   size_t first_row(size_t fits);
-  // The boxes a look drew its rows in, from `first_row` on, for the pointer.
-  void take_rows(std::vector<ui::Rect> boxes);
+  size_t first_side_row(size_t fits);
+  size_t first_line(size_t all, size_t fits);
+
+  // WHAT A LOOK GIVES BACK, for the pointer: the boxes it drew, rows from the first drawn on. A box
+  // of no size: not drawn.
+  struct Boxes {
+    std::vector<ui::Rect> rows, side;
+    ui::Rect search, folders, place, graph;
+    std::vector<RecordingColumn> no_room;  // columns that did not fit
+  };
+  void take_boxes(Boxes boxes);
 
   struct State;
 
@@ -127,10 +241,19 @@ class RecordingsPage {
 // highest score first within it, spectators last. Positions in `facts.players`.
 std::vector<size_t> board_order(const RecordingFacts& facts);
 
-// The lines a row and the panel show: "2004-03-19 21:40", "12:30", and the sides with their scores
-// ("red 30  blue 12", or the two or more best players).
+// "2004-03-19 21:40", "12:30".
 std::string when_text(const RecordingFacts& facts);
 std::string length_text(const RecordingFacts& facts);
-std::string sides_text(const RecordingFacts& facts, const PlainName& plain, size_t most);
+std::string clock_text(int64_t ms);
+// Who played, the winner first: "red vs blue", "ada and 5 more", "ada". And their score: "30-12",
+// or the best one's alone. "" where the recording does not say.
+std::vector<std::string> who_played(const RecordingFacts& facts, const PlainName& plain);
+std::string who_text(const RecordingFacts& facts, const PlainName& plain);
+std::string score_text(const RecordingFacts& facts);
+
+// `menu_demo_columns` read and written: names with spaces between; one left out is hidden.
+std::vector<RecordingsPage::ColumnRow> read_columns(std::string_view setting);
+std::string write_columns(const std::vector<RecordingsPage::ColumnRow>& rows);
+std::string_view column_name(RecordingColumn column);
 
 }  // namespace ge::replay

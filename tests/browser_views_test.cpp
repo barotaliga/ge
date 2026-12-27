@@ -4,6 +4,8 @@
 // ge:summary Tests the server browser's views and keys: search line, preview, filters, letters
 // ge:keywords test server-browser browser-view search-line preview filters-panel letters
 // ge:skill net testing
+#include <algorithm>
+
 #include "browser_net.hpp"
 
 using namespace browser_net;
@@ -71,16 +73,16 @@ TEST(letters_are_words_on_the_search_line_and_keys_elsewhere) {
 
 TEST(up_from_the_first_row_goes_to_a_search_line_that_is_drawn) {
   Seated s;
-  s.press(&BrowserInput::up);
-  CHECK(!s.page.searching());  // no look has drawn one
+  const auto searching_after = [&s](bool BrowserInput::*key) {
+    s.press(key);
+    return s.page.searching();
+  };
+  CHECK(!searching_after(&BrowserInput::up));  // no look has drawn one
   s.draw();
-  s.press(&BrowserInput::down);
-  s.press(&BrowserInput::up);
-  CHECK(!s.page.searching() && s.page.selected() == 0);
-  s.press(&BrowserInput::up);
-  CHECK(s.page.searching());
-  s.press(&BrowserInput::down);
-  CHECK(!s.page.searching() && s.page.selected() == 0);
+  for (bool BrowserInput::*key : {&BrowserInput::down, &BrowserInput::up})
+    CHECK(!searching_after(key));
+  CHECK(s.page.selected() == 0 && searching_after(&BrowserInput::up));
+  CHECK(!searching_after(&BrowserInput::down) && s.page.selected() == 0);
 }
 
 TEST(s_saves_the_words_under_a_number_and_frees_it) {
@@ -141,11 +143,11 @@ TEST(tab_lists_the_filters_to_step) {
   CHECK(s.cvar("sb_hideempty") == "0");
   BrowserInput click;
   click.click = true;
-  click.pointer = {200, 0};
-  for (float y = 60; y < 200 && s.cvar("sb_hidefull") == "0"; y += 8) {
+  // Down the panel at the right: a click on a row steps it.
+  click.pointer = {1100, 0};
+  for (float y = 60; y < 400 && s.page.filter_rows()[0].on == rows[0].on; y += 8) {
     click.pointer.y = y;
-    s.page.input(click);  // the first row
-    if (s.page.filter_rows()[0].on != rows[0].on) break;
+    s.page.input(click);
   }
   CHECK(s.page.filter_rows()[0].on != rows[0].on);
   CHECK(s.press(&BrowserInput::back) == BrowserResult::none);
@@ -163,4 +165,29 @@ TEST(every_view_fits_a_small_and_an_upright_screen) {
     s.draw(wide, high);
     s.press(&BrowserInput::back);
   }
+}
+
+TEST(a_games_own_keys_stand_in_for_the_pages) {
+  Net net;
+  console::Console con;
+  ServerBrowser page;
+  page.attach(con);
+  net.host("alpha|dm2|1|zed");
+  net.host("beta|dm3|0");
+  browser::BrowserGame game = net.game(page);
+  game.keys = {{browser::Press::quick, "T"}, {browser::Press::panel, "SHIFT+F"}};
+  page.open(game);
+  net.run(page, 1.5);
+  const std::vector<std::string> told = page.keys();
+  CHECK(std::find(told.begin(), told.end(), "T JOIN THE BEST") != told.end());
+  CHECK(std::find(told.begin(), told.end(), "SHIFT+F FILTERS") != told.end());
+  BrowserInput in;
+  in.typed = "j";
+  CHECK(page.input(in) == BrowserResult::none && page.note().empty());  // the page's own is free
+  in.typed = "o";
+  const std::string was = con.cvars().find("sb_sortservers")->value;
+  page.input(in);
+  CHECK(con.cvars().find("sb_sortservers")->value != was);
+  in.typed = "t";
+  CHECK(page.input(in) == BrowserResult::join);
 }
