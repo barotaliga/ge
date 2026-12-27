@@ -19,6 +19,9 @@ so `classic` never includes `classicenhance`: a game links classic enhance only 
 bakes and reads (`shooters_edge/classic/enhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
 a new pure game links only `shooter`.
 
+**Read [`references/traps.md`](references/traps.md) first**, its section on your subject: weapons and figures worn in another game, guest maps, drawing, files and servers.
+Each line there cost someone a round.
+
 ## What lives here
 
 - `content/` (`ge::classic::content`): the search path, the load orders, the open calls, and

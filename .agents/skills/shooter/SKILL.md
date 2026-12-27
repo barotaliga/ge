@@ -66,6 +66,10 @@ edges. `docs/shooters-edge.md` is the design;
 | `games/shooters_edge/client/demo*.hpp`, `timedemo.hpp`, `labs/gpu_se_timedemo_lab.cpp` | Recorded games read frame by frame (the single-player demo, protocol 15, the multiplayer client's recording and the server's multiview recording, protocol 28, told apart by their first bytes, gzip unpacked; `q1_demo_single.cpp`, `q1_demo_client.cpp`, `q1_demo_multiview.cpp`), written in code for tests (`q1/client/q1_demo_write.hpp`), and the demo BENCHMARK (`timedemo <demo>`, `-timedemo <demo>`: one demo frame a drawn frame, vsync off; average, max, min, 1% and 0.1% low), playback at the demo's pace (`playdemo`, `demo_speed`, `demo_track`) watched like a video (`demo_playback.hpp`: the play bar, seek, pause, speeds, skips, the highlights found by `demo_scan.hpp` and `demo_highlights.hpp`, `timedemo.hpp`'s timeline and `demo_seek`); a demo turned into a video (`demo_video.hpp`, `-demovideo <demo> <file>`: the frame clock, the demo's sounds `demo_sound.hpp` and voices `demo_voice.hpp`); the voice formats `.qwdv` and `.mvdv` (the voice header) and our recorders (`q1/net/qw_record.hpp`); `tests/shooters_edge_demo_test.cpp`, `tests/shooters_edge_qw_record_test.cpp`, `tests/shooters_edge_demo_highlights_test.cpp`, the `se-timedemo`, `se-demo`, `se-demo-video` and `se-highlights` labs |
 | `games/shooters_edge/labs/se_server_lab.cpp` | The `se-server` lab: a full server of stand-ins, its players and counts, the log replayed, the trails |
 
+**Read [`references/traps.md`](references/traps.md) first**, its section on your subject: the move, clocks,
+rules behind the runner, blows, worn arsenals, monsters, recordings, the window, labs. Each line there
+cost someone a round.
+
 ## Rules
 
 - **Floats where the move is float.** Positions, velocities and every sum are 32-bit floats in
