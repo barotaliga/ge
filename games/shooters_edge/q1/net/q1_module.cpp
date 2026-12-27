@@ -179,6 +179,8 @@ const NetModule q1_net_module{
              .master_port = kQwMasterPort,
              .rcon = &pack_rcon,
              .read_rcon = &qw_read_print,
+             .watchable =
+                 [](const ge::net::ServerInfo& s) { return s.max_spectators > s.spectators; },
              .install_masters = &qw_install_masters},
     .remote_fetching = &q1_remote_fetching,
     .listen = {.options = &listen, .commands = &add_admin_commands},
