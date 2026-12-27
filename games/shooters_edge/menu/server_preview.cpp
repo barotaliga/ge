@@ -131,7 +131,10 @@ LetterKit modern_letters(ui::DrawList& list, const ui::MenuStyle& style, int wid
     list.text(*bold, title, x, y + title * 0.85f, text, style.text, ui::Align::left,
               style.tracking);
   };
-  k.mark = [&list, &style](const ui::Rect& row, float) { list.rect(row, style.accent); };
+  // The bar is faint: the row on it is written in the bright accent.
+  k.mark = [&list, bar = style.accent](const ui::Rect& row, float) {
+    list.rect(row, ui::with_alpha(bar, bar.a * 0.3f));
+  };
   return k;
 }
 

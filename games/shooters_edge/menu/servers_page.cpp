@@ -43,6 +43,11 @@ std::string ServersPage::setting(std::string_view name) const {
 }
 
 bool ServersPage::open() {
+  if (previewing()) {  // joined from the look at a server last time: the page opens on the list
+    ge::browser::BrowserInput back;
+    back.back = true;
+    ServerBrowser::input(back);
+  }
   columns_.close();
   columns_note_.clear(), watch_note_.clear();
   return ServerBrowser::open(game);
