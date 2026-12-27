@@ -355,8 +355,9 @@ otherwise) and the same Clang check after it, and beside it Shooter's Edge with 
 MATRIX RUNS ON MAIN: every push to main runs Windows (MSVC: its warnings, its CRT) and macOS (Apple
 Clang on arm64: another compiler and ISA), each building everything and running the whole suite,
 so the goldens and the labs' digests are held on both, plus the Linux GCC release row and
-`packaging.yml` when the push reaches `engine/cli`, `engine/play`, `engine/lab`, the templates or
-the build; main's runs are never cancelled (they queue one behind another), so each one answers
+`packaging.yml` when the commits since the last tested one reach `engine/cli`, `engine/play`,
+`engine/lab`, the templates or the build, or it was red there; a running main run is never cancelled
+(a push waiting behind it is replaced by the next, whose run answers for both), so each one answers
 the `main-red` issue, and the PR that broke main fixes it first. The daily run adds the other
 Linux rows (GCC debug+ASan, Clang release, arm64), the whole-tree lint and the whole packaging; the
 label `full-ci` runs all of that on a pull request that fears another platform. The ruleset requires one check, `required`, which
