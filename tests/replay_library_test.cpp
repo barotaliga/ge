@@ -25,7 +25,8 @@ namespace {
 namespace fs = std::filesystem;
 using namespace ge::replay;
 
-// A folder of its own, and a reader that counts: a file's first word is the map, "bad" refused.
+// A folder of its own, and a reader that counts: a file's first word is the map, "bad" refused,
+// "theirs" another game's.
 struct Shelf {
   fs::path root;
   std::atomic<int> reads{0};
@@ -45,7 +46,8 @@ struct Shelf {
     return [this](const std::string& path, RecordingFacts& out, std::string& why) {
       reads++;
       std::ifstream(path) >> out.map;
-      if (out.map != "bad") return true;
+      if (out.map != "bad" && out.map != "theirs") return true;
+      if (out.map == "theirs") out.read = ReadState::elsewhere;
       why = "Not a demo.";
       return false;
     };
@@ -121,6 +123,41 @@ TEST(a_folder_inside_another_or_in_a_circle_is_walked_once) {
   lib.set_folders({(s.root / "demos/in").string(), (s.root / "demos").string() + "/"});
   lib.run_now();
   CHECK_MSG(maps(lib) == "keep", maps(lib));
+}
+
+TEST(another_games_file_is_known_and_in_nobodys_list) {
+  Shelf s("ge_library_theirs");
+  s.put("demos/a.rec", "keep", 30);
+  s.put("demos/b.rec", "theirs", 20);
+  s.put("demos/bad.rec", "bad", 40);
+  s.put("demos/new.rec", "yard", 0);
+  s.put("mine/c.rec", "halls", 0);
+  const auto set_up = [&](RecordingLibrary& lib) {
+    s.set_up(lib);
+    lib.set_folders({(s.root / "demos").string(), (s.root / "mine").string()});
+  };
+  // Two are still growing; the one beside another game's file is not listed yet.
+  {
+    RecordingLibrary lib;
+    set_up(lib);
+    lib.set_settling(300);
+    lib.run_now();
+    CHECK_MSG(maps(lib) == "? keep -", maps(lib));
+    const LibraryState st = lib.state();
+    CHECK(st.found == 4 && st.read == 1 && st.refused == 1);
+    CHECK(s.reads == 3);
+  }
+  // The next launch opens it no more; changed, it may be ours.
+  RecordingLibrary lib;
+  set_up(lib);
+  lib.set_settling(0);
+  lib.run_now();
+  CHECK(s.reads == 5);
+  const LibraryState st = lib.state();
+  CHECK(st.found == 4 && st.read == 3 && st.refused == 1);
+  s.put("demos/b.rec", "ours", 10);
+  lib.run_now();
+  CHECK(s.reads == 6 && lib.state().found == 5 && lib.rows()->size() == 5);
 }
 
 TEST(a_folder_that_is_away_keeps_its_recordings) {
