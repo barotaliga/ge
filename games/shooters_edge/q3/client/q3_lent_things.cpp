@@ -74,7 +74,9 @@ ThingsDrawn Q3Things::lent_frame(const ThingsFrame& f) {
   // throw none.
   effects_.add(f, lent_scene_, eyes_, list_, room_);
   casters_.insert(casters_.end(), thing_casters_.begin(), thing_casters_.end());
-  return {list_.placed(), lights_, casters_, touches_, strikes_, false};
+  ThingsDrawn drawn{list_.placed(), lights_, casters_, touches_, strikes_, false};
+  drawn.held_first = held_first_, drawn.held_count = held_count_;
+  return drawn;
 }
 
 }  // namespace shooters_edge::client::detail::q3_things

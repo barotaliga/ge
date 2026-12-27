@@ -27,11 +27,23 @@ fn white_luminance() -> f32 {
 // A mesh's first stage lit as what it is made of (material_surface.wgsl), over a frame that keeps
 // light: only in the draw of a scene that has such a material.
 #feature surface
+// The stages a mesh's light falls on, under the living light in place of the light grid's
+// (material_living.wgsl): in the draws of a mesh that stands in it, group 3 its tables.
+#feature living
 #set plain =
 #set surface = surface
+#set living = living
+#set living_surface = living surface
+
+const PI = 3.14159265358979;
 
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/surface.wgsl"
+#include "render/wgsl/relight.wgsl"
+#include "render/wgsl/relight_body.wgsl"
+#include "render/wgsl/figure_skin.wgsl"
 #include "brush/app/material_surface.wgsl"
+#include "brush/app/material_living.wgsl"
 
 struct DistanceFog {
   colour: vec4f,  // rgb the fog's, w its density a map unit (exponential)
@@ -182,6 +194,10 @@ struct VertexOut {
   @location(6) warp_at: vec4f,
 #if surface
   @location(7) nrm: vec3f,  // the mesh's own frame
+#endif
+#if living
+  @location(8) at: vec3f,   // the point and its normal in the engine's axes, m
+  @location(9) way: vec3f,
 #endif
 };
 
@@ -427,6 +443,14 @@ fn vs_main(given: VertexIn) -> VertexOut {
 #if surface
   o.nrm = nrm;
 #endif
+#if living
+  o.at = placed.xzy * kMapM;
+  o.way = vec3f(dot(records[v.record].place[0].xyz, nrm), dot(records[v.record].place[2].xyz, nrm),
+                dot(records[v.record].place[1].xyz, nrm));
+  if (records[v.record].morph.toward.w > 0.5) {
+    v.rgba = vec4f(1.0, 1.0, 1.0, v.rgba.a);  // its light is the pixel's
+  }
+#endif
   // The colour as bytes: a fraction is dropped, never rounded.
   let stored = round(v.rgba * 255.0);
   var bytes = (records[v.record].add + records[v.record].sign * stored) * records[v.record].scale;
@@ -545,7 +569,13 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     c = distance_fogged(in, c);
   }
   let b = records[in.record].burn;
-  if (any(b.xyz > vec3f(0.0))) {
+#if living
+  // Under the living light the skin itself is burnt, before it is lit (figure_light).
+  let burnt = records[in.record].morph.toward.w > 0.0;
+#else
+  let burnt = false;
+#endif
+  if (!burnt && any(b.xyz > vec3f(0.0))) {
     c = vec4f(burnt_skin(b, c.rgb, in.warp_at.xyz), c.a);
   }
   if (burn > 0.0) {
@@ -671,14 +701,30 @@ fn stage_colour(in: VertexOut) -> vec4f {
   let second = textureSample(second_picture, second_sampler, in.uv1);
   var c = in.colour * first;
   let combine = records[in.record].combine;
+#if living
+  // A figure's number, one past it; 0: the mesh's own light.
+  let figure = u32(records[in.record].morph.toward.w);
+#else
+  let figure = 0u;
+#endif
   if (combine == 1u) {
     c = c * second;
   } else if (combine == 2u) {
     c = vec4f(c.rgb + second.rgb, c.a * second.a);
   }
 #if surface
-  if (combine == 3u) {
+  if (combine == 3u && figure == 0u) {
     c = vec4f(surface_colour(in, first, second), 1.0);
+  }
+#endif
+#if living
+  var lit = vec3f(0.0);
+  if (figure != 0u) {
+    let paint = select(c.rgb, in.colour.rgb * first.rgb, combine >= 2u);
+    lit = figure_light(in, figure - 1u, paint, first.a, second, combine == 3u);
+    if (combine == 2u) {
+      lit += as_light(second.rgb * frame.over.y) * frame.over.z;
+    }
   }
 #endif
   let test = records[in.record].alpha_test;
@@ -691,6 +737,14 @@ fn stage_colour(in: VertexOut) -> vec4f {
     discard;
   }
   let over = records[in.record].over;
+#if living
+  if (figure != 0u) {
+    if (over == 1u || over == 11u) {
+      return vec4f(lit * textureLoad(frame_white, vec2i(0, 0), 0).r, c.a);
+    }
+    c = vec4f(as_display(lit / frame.over.z) / frame.over.y, c.a);
+  }
+#endif
   if (over == 1u) {
     // Light of its own: the display value it comes to, as light at the frame's white.
     let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;

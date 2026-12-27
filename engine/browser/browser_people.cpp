@@ -236,8 +236,16 @@ bool ServerBrowser::State::lacks_map(const std::string& map) const {
 }
 
 std::string ServerBrowser::State::watch_words(const net::ServerEntry& e) const {
-  return game.watch ? game.watch(with_relays(e), e.address) : std::string();
+  if (game.watch) return game.watch(with_relays(e), e.address);
+  if (con == nullptr || !con->has_command("observe")) return {};
+  return (k.hops.find ? "observebr " : "observe ") + net::to_string(e.address);
 }
+
+bool ServerBrowser::can_watch() const {
+  return st_->game.watch != nullptr || (st_->con != nullptr && st_->con->has_command("observe"));
+}
+
+bool ServerBrowser::knows_routes() const { return st_->game.routes.ask != nullptr; }
 
 net::Status ServerBrowser::record(int index) const {
   const net::ServerEntry& e = st_->list.entries.at(static_cast<size_t>(index));

@@ -452,6 +452,8 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
                               float roll) {
   const size_t first = list_.size();
   draw_own_weapon(f, scene, fig, table, pose, roll);
+  held_first_ = uint32_t(first);
+  held_count_ = uint32_t(list_.size() - first);
   const double age = f.classic || f.fx == nullptr ? -1 : f.fx->held_built_s;
   own_plain_ = age >= 0 && (own_plain_ || fig.flash_ms >= 0);
   if (age < 0 || own_plain_ || list_.size() == first) return;

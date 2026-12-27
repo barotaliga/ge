@@ -279,12 +279,15 @@ struct WorldDraw {
   // this frame's, their triangles in `casters`.
   ba::LivingShades living_shades;
   std::vector<ba::ShadeBody> shade_bodies;
-  ba::GroundShades ground_shades;    // the soft shade by every figure's feet under it (r_ao)
-  std::vector<Placed> stood;         // scratch: the models drawn and the player's own (r_living)
-  BehindSky behind_sky;              // Quake II's things its sky stands before
-  std::vector<Placed> lamp_models;   // scratch: the frame's models with the lamps hung
-  std::vector<Placed> kept_models;   // this frame's models less those the player hides
-  std::vector<Placed> rules_models;  // the frame's models but those another game's things draw
+  std::vector<int> caster_keys;         // each box's number among the light's figures
+  std::vector<LitThing> things_lit;     // the game's things it lights (things_living.hpp)
+  std::vector<int32_t> things_figures;  // and the figure each is
+  ba::GroundShades ground_shades;       // the soft shade by every figure's feet under it (r_ao)
+  std::vector<Placed> stood;            // scratch: the models drawn and the player's own (r_living)
+  BehindSky behind_sky;                 // Quake II's things its sky stands before
+  std::vector<Placed> lamp_models;      // scratch: the frame's models with the lamps hung
+  std::vector<Placed> kept_models;      // this frame's models less those the player hides
+  std::vector<Placed> rules_models;     // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
@@ -613,13 +616,15 @@ void prepare_world_casings(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                            const ge::render::FrameView& view);
 // The game's own figures, items and shots in the living light (world_draw_shades.cpp): their
 // shadows' pipeline is still to be made; made; those within reach of `eye` read into `f.casters`
-// (while the materials' frame is begun); each stood among this frame's figures (between
-// begin_living_figures and light_models_living); the shade on the ground under each figure of the
+// (while the materials' frame is begun); the gun before the viewer's eyes stood among this frame's
+// figures (first, so it always has a place), then the rest (both between begin_living_figures and
+// light_models_living), each lit as its figure is; the shade on the ground under each figure of the
 // frame, ours and the game's, given its tile (`o.ground_shade`); those a tile sees sent; and drawn
 // into the tiles (after encode_models_living).
 bool living_shades_due(const WorldDraw& f);
 void add_living_shades(ge::gpu::Device& d, WorldDraw& f);
 void read_things_living(WorldDraw& f, const double eye[3]);
+void stand_held_living(WorldDraw& f);
 void stand_things_living(WorldDraw& f);
 void prepare_ground_living(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
 void prepare_things_living(ge::gpu::Device& d, WorldDraw& f);

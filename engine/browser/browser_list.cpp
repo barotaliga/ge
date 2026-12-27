@@ -277,6 +277,7 @@ void pace_list(const ServerBrowser::State& st, net::ServerListConfig& cfg) {
 bool ServerBrowser::open(const BrowserGame& game) {
   State& st = *st_;
   st.game = game;
+  st.quick = {};
   st.marks.filters = game.filters;
   st.open_known();
   st.note.clear();
@@ -339,6 +340,7 @@ void ServerBrowser::refresh() { ask_again(*st_, true); }
 namespace {
 void ask_again(ServerBrowser::State& st, bool pressed) {
   st.choose_sources(pressed);
+  st.listed_us = st.now_us;
   net::server_list_refresh(st.list, st.now_us);
   st.lay_known();
   if (st.dir_on) net::directory_refresh(st.dir, st.now_us);
@@ -387,6 +389,7 @@ void ServerBrowser::frame(double seconds) {
   st.feed_known();
   refresh_hook(st);
   step_routes(st);
+  st.step_quick(*this);
   const int at = st.pick_entry();
   const net::Address was =
       at >= 0 ? st.list.entries[static_cast<size_t>(at)].address : net::Address{};
@@ -460,6 +463,12 @@ void step_routes(ServerBrowser::State& st) {
   st.routes.table = forward::route_finder_table(st.routes.finder, st.list);
   st.routes.finding = false;
   st.routes.ready = true;
+  if (std::exchange(st.routes.told, true)) return;
+  int nearer = 0;
+  for (const int i : st.rows) nearer += best(st, i).forwarders.empty() ? 0 : 1;
+  st.after_key = nearer == 0   ? "No way is faster than the straight one."
+                 : nearer == 1 ? "One server is nearer by another way."
+                               : std::to_string(nearer) + " servers are nearer by another way.";
 }
 }  // namespace
 
@@ -481,6 +490,22 @@ std::optional<forward::Route> ServerBrowser::route_to(int index) const {
   forward::Route r = best(*st_, index);
   if (!r.found) return std::nullopt;
   return r;
+}
+
+std::string ServerBrowser::route_words(int index) const {
+  const forward::Route way = best(*st_, index);
+  if (!st_->k.hops.find || !way.found || way.forwarders.empty()) return {};
+  std::string said = std::to_string(way.ping_ms) + " through ";
+  for (size_t i = 0; i < way.forwarders.size(); i++) {
+    const auto& all = st_->list.entries;
+    const auto hop = std::find_if(all.begin(), all.end(), [&](const net::ServerEntry& e) {
+      return e.address == way.forwarders[i];
+    });
+    if (i > 0) said += " and ";
+    said += hop == all.end() || hop->info.name.empty() ? net::to_string(way.forwarders[i])
+                                                       : st_->plain_name(hop->info.name);
+  }
+  return way.direct_ms < 0 ? said : said + ", " + std::to_string(way.direct_ms) + " straight";
 }
 
 std::string ServerBrowser::path_summary() const {
@@ -548,8 +573,10 @@ void ServerBrowser::route_join(std::string_view target, bool watch) {
   for (const std::string& line : route_story(best(st, entry_for(st, target)), target, chain))
     st.say(line);
   if (st.other("cl_proxyaddr") != nullptr) st.put("cl_proxyaddr", chain);
-  if (watch && st.other("spectator") != nullptr) st.put("spectator", "1");
-  if (st.con != nullptr) st.con->append("connect " + std::string(target));
+  // A game that can watch has a command for it; one that reads a setting gets the setting.
+  const bool observes = watch && st.con != nullptr && st.con->has_command("observe");
+  if (watch && !observes && st.other("spectator") != nullptr) st.put("spectator", "1");
+  if (st.con != nullptr) st.con->append((observes ? "observe " : "connect ") + std::string(target));
 }
 
 }  // namespace ge::browser

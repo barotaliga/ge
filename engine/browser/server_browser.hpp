@@ -65,7 +65,7 @@ struct BrowserGame {
   std::function<std::optional<std::string>(const std::string& name)> read;
   // What a join takes, each null where the game does not say: whether the player has the map, what
   // else the server asks for in words ("PASSWORD"), and the console command that watches its match
-  // ("": it can't be).
+  // ("": it can't be; no function: the console's `observe <address>`, where the game has it).
   std::function<bool(const std::string& map)> has_map;
   std::function<std::vector<std::string>(const net::ServerInfo&)> needs;
   std::function<std::string(const net::ServerInfo&, const net::Address&)> watch;
@@ -99,6 +99,8 @@ struct BrowserInput {
   bool panel{false};     // TAB: the filters
   bool preview{false};   // SPACE: the server's match
   bool friended{false};  // the player picked in the preview: a friend, or no longer
+  bool quick{false};     // join the best server listed (`quick_join`)
+  bool routes{false};    // sb_findroutes on or off
   bool save{false};      // the typed words under the first free number, or that number freed
   bool page_up{false}, page_down{false}, home{false}, end{false};
   bool erase{false};   // BACKSPACE
@@ -106,7 +108,8 @@ struct BrowserInput {
   // The text typed this frame, a space with it. On the search line it is the words; elsewhere the
   // page reads its own letters off it, so a game hands over either these or the fields above for a
   // letter, never both: / or F find, W watch, A wait, B favourite, S save, R refresh, O the sort
-  // turned, E M P empty, mode and ping (P in the preview: friend), 1 to 9 the saved filters.
+  // turned, E M P empty, mode and ping (P in the preview: friend), J quick join, X routes, 1 to 9
+  // the saved filters.
   std::string typed;
   int wheel{0};  // rows down
   ui::Vec2 pointer;
@@ -175,7 +178,9 @@ enum class Press : uint8_t {
   panel,
   preview,
   friended,
-  save
+  save,
+  quick,
+  routes
 };
 struct LookButton {
   Press press{Press::join};
@@ -197,8 +202,10 @@ class ServerBrowser {
   ServerBrowser(const ServerBrowser&) = delete;
   ServerBrowser& operator=(const ServerBrowser&) = delete;
 
-  // The settings and connectbr, observebr on `con` (kept for the page's life).
+  // The settings and connectbr, observebr, quickjoin on `con` (kept for the page's life).
   void attach(console::Console& con);
+  // The game quickjoin looks for servers of when the page was never opened.
+  void offer(std::function<BrowserGame()> game);
   OwnKnobs& own();
 
   // One open's words in place of the configured sources (favorites://, broadcast://, quake2://,
@@ -273,6 +280,16 @@ class ServerBrowser {
   void stop_waiting();
   std::optional<net::Address> take_opened();
 
+  // QUICK JOIN: the best server the search and the filters leave, joined. It has answered since the
+  // list was last asked for, has a place, and wants nothing the player lacks (a password, a map).
+  // One with people on comes before an empty one, then the best ping, by the route when one is
+  // found; a favourite or a friend's server wins over one a little nearer. A list never asked for,
+  // or not for two minutes, is asked for first, so a game calls `frame` while `quick_joining`, page
+  // open or not; any key ends the wait. `note` (and the console) says which it chose, or why none
+  // fits. The next `input` gives `join`.
+  void quick_join();
+  bool quick_joining() const;
+
   // Its answer as the engine's status record (phase, time left, teams, players), and what a join
   // of it takes.
   net::Status record(int index) const;
@@ -288,6 +305,8 @@ class ServerBrowser {
   std::string latency_text(int index) const;
   std::optional<forward::Route> route_to(int index) const;
   std::string path_summary() const;
+  // "28 through NAME, 52 straight" when a hop is faster than the straight way; else "".
+  std::string route_words(int index) const;
 
   // After `input` said join or door.
   const std::string& address() const;  // the selected server, printed
@@ -295,7 +314,11 @@ class ServerBrowser {
   bool hide_on_join() const;           // sb_autohide
   const std::string& door() const;
   // Join `target` by the fastest route found, watching with `watch` (connectbr, observebr).
+  // Watching is the console's `observe` where it has one, else `spectator 1` before the connect.
   void route_join(std::string_view target, bool watch);
+  // Whether W can watch any server here, and X look for ways through others.
+  bool can_watch() const;
+  bool knows_routes() const;
 
   struct State;
 
