@@ -131,6 +131,29 @@ reads the keys only, since a held pointer is frozen where it was. Shooter's Edge
 in `m_release` (default 7: the console, a menu and the play bar; 5 keeps it through a menu,
 which the keys then drive).
 
+## The pointer's picture (M151)
+
+A game may give the system's own mouse pointer a picture of its style: `ui::make_pointer`
+(`engine/ui/pointer.hpp`) makes it of a small one, and `platform::set_pointer_picture`
+(`engine/platform/window.hpp`) shows it over the window or gives the arrow back. The system moves
+it, so it never lags at any frame rate, and it is over every page without the page knowing; a
+picture drawn by the frame would lag and be missing wherever a page forgot it.
+
+- **The art** (`PointerArt`): the picture, the columns kept in each row (several spans to a row;
+  none: what its alpha shows), the lean in degrees, the brightness, the longest side in px and
+  the rim's width and colour. The hot spot is the made picture's corner nearest the top left
+  unless `tip` names a place in the picture.
+- **Sharp on any screen**: the small picture's pixels stay squares of whole colour however far
+  they are turned, and the pointer is drawn anew for each screen scale from 100% to 300%, so
+  Windows and macOS take the one that fits and X11, which takes one, is given the nearest.
+- **Several to choose from**: a game keeps a list of arts and a setting's number;
+  `choose_pointer(offered, value)` is the one asked for, or none (0, or past the list) for the
+  system's arrow. Make and set it when the number or the game changes, never every frame.
+- **Shown or hidden** stays `set_pointer_shown`'s and `pointer_hide.hpp`'s: a menu that draws its
+  own arrow hides the pointer, picture and all.
+- Our screenshots never hold the system's pointer: the `pointers` lab draws the made pictures over
+  a page, at every scale and enlarged.
+
 ## Wheels, pedals, shifters and flight controls
 
 A wheel reports raw axes and buttons, and nothing in the platform says which axis is the clutch
@@ -299,6 +322,7 @@ actions on every machine, and the labs' digests hold them.
 | `input-ffb` | scenario | Force-feedback effects on the simulated rim under a hand: a spring and a damper bringing it back (the settle time and the overshoot), a spring ringing, a constant pull held straight, a road's rumble |
 | `by-hand` | drive | Fall Line's bot's run held on a simulated pad as a device session and played back by hand through the bindings: the steps that read other axes than the bot's (0), the finish and the digest, the log replayed; the pad's stick and trigger against the steer and the tuck; the rumble motors over the run; the default bindings as a table. Then the same run on a phone's two thumbs (`touch_session`): every step reads back what the thumbs gave (0 off), the steps where a thumb asks other than the bot, the jumps and those with no room for a tap, the finish and the log replayed; the edge thumb and the lever charted against the bot. Writes the sessions, the run's log and the defaults for the window and `ge replay` |
 | `input-devices` | scenario | One script on a pad and a wheel played through SDL's own virtual devices (the platform's backend, headless) and through the simulated backend: a skier's and a racer's actions held to each other frame by frame (the largest gap per action, the 16-bit step); rumble, its end, the light and the player lights reaching the pad; the pad unplugged and plugged in again as a new device |
+| `pointers` | picture | Mouse pointers made of small pictures (§ The pointer's picture) on a dark, a bright and a busy page with where each clicks, one at every screen scale, and one enlarged beside what stretching the plain size would give |
 
 ## Decisions
 

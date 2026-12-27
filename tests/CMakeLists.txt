@@ -311,3 +311,7 @@ foreach(i RANGE 1 ${GE_LABS_SHARDS})
   endif()
   set_tests_properties(${name} PROPERTIES ENVIRONMENT "${smoke_env}")
 endforeach()
+# A shader of the tests' own (tests/render_relight_test.cpp).
+if(GE_GPU AND TARGET tests_render)
+  ge_embed_wgsl(tests_render render_relight_figure.wgsl)
+endif()

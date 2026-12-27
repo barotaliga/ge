@@ -6,7 +6,9 @@
 // `https://archive.org/details/<item>` or `.../download/<item>[/<path>]`; `github:<owner>/<repo>
 // [@<ref>][/<folder>]` or the repository's page (map_repo.hpp's forms); `hub:<address>`, a hub's
 // demo archive (its web address: `hub:https://hub.example.org` or `hub:203.0.113.7:28080`), where
-// a community's demo master keeps what its servers send (docs/hub.md § The demo master).
+// a community's demo master keeps what its servers send (docs/hub.md § The demo master);
+// `relay:<host>:<port>`, a community relay's own recordings (engine/hub/relay_demos.hpp: its list
+// of names over HTTP, newest first).
 //
 // THE LISTING (`source_list_start`, stepped by `source_list_step`): an item's files from its
 // metadata (`https://archive.org/metadata/<item>`), a repository's from its tree, a hub's demos
@@ -36,7 +38,7 @@
 // ge:keywords tv demo-source archive-org internet-archive github repository listing metadata
 // ge:keywords demo-archive dzip zip range central-directory playlist browse fetch-on-demand
 // ge:keywords read_demo_source
-// ge:keywords hub demo-master source_read_hub
+// ge:keywords hub demo-master source_read_hub relay source_read_relay
 // ge:skill replay net
 // ge:test tests/shooters_edge_tv_demo_source_test.cpp
 #pragma once
@@ -45,6 +47,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,6 +55,7 @@
 #include <vector>
 
 #include "net/http_fetch.hpp"
+#include "replay/library_rows.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"
 
@@ -65,7 +69,7 @@ inline constexpr std::array<std::string_view, 11> kRecordingEndings = {
 inline constexpr size_t kMostSourceRecordings = 100000;
 
 struct DemoSource {
-  enum class Kind : uint8_t { archive, github, hub };
+  enum class Kind : uint8_t { archive, github, hub, relay };
   Kind kind = Kind::archive;
   std::string named;  // as it was spelled
   std::string item;   // archive: the item's identifier; github: owner/repo; hub: its host
@@ -91,6 +95,8 @@ struct SourceRecording {
   uint64_t bytes = 0;                                    // its size as offered
   std::string key;                                       // what a viewer asks the node for
   bool check_sha = false;  // the key is the file's SHA-256 (a hub's): the bytes fetched held to it
+  // What the source, or else the name, says of the match; null: neither says anything.
+  std::shared_ptr<const ge::replay::RecordingFacts> told;
 };
 
 struct SourceOptions {
@@ -136,6 +142,8 @@ bool source_read_metadata(SourceListing& l, std::string_view json);
 bool source_read_tree(SourceListing& l, std::string_view json);
 // A hub's search page read into recordings; `pages` its count of pages.
 bool source_read_hub(SourceListing& l, std::string_view json, int& pages);
+// A relay's list of names.
+void source_read_relay(SourceListing& l, std::string_view names);
 // The zip directory's place in a zip of `archive_bytes` whose last bytes are `tail`; false when
 // the tail holds no end record.
 bool zip_tail(std::span<const uint8_t> tail, uint64_t archive_bytes, uint64_t& dir_at,

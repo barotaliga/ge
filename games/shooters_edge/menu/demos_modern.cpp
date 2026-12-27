@@ -217,9 +217,12 @@ void DemosPage::draw(ui::DrawList& list, int width, int height, const ui::MenuSt
     }
     const DemoFolder& at = folders()[static_cast<size_t>(selected())];
     foot("Every demo in these folders, and in the folders inside them, is listed.",
-         at.path.empty() ? "ENTER ADD FOLDER   ESC BACK"
-         : at.own        ? "ESC BACK"
-                         : "ENTER CHANGE FOLDER   DELETE REMOVE   ESC BACK");
+         adding_                      ? "ENTER ADD IT   ESC LEAVE IT"
+         : at.site && at.path.empty() ? "ENTER TYPE AN ADDRESS   ESC BACK"
+         : at.site                    ? "DELETE REMOVE   ESC BACK"
+         : at.path.empty()            ? "ENTER ADD FOLDER   ESC BACK"
+         : at.own                     ? "ESC BACK"
+                                      : "ENTER CHANGE FOLDER   DELETE REMOVE   ESC BACK");
     set_boxes(std::move(cells), {}, std::move(problems));
     return;
   }

@@ -2,19 +2,22 @@
 // menu (a root page with a prominent PLAY, an options page with every item kind) over every kind
 // of backdrop the engine offers (a colour, a gradient, a glow with a vignette, a slowly drifting
 // picture, the live scene softened behind a scrim), at the three reference viewports (a desktop,
-// a phone held upright, a phone on its side), then driven: the focus moved and the highlight
-// caught gliding, a page opened mid-fade, and the picture's drift at its two ends. Last, an
-// instrument panel built from every shape the draw list has, at every viewport.
+// a phone held upright, a phone on its side), a page of 27 rows scrolled to its focus, then driven:
+// the focus moved and the highlight caught gliding, a page opened mid-fade, and the picture's drift
+// at its two ends. Last, an instrument panel built from every shape the draw list has, at every
+// viewport.
 //
 // The picture behind is painted here from value noise (a winter range under a clear sky), so the
 // lab needs no asset and no GPU. Every layout is held to `layout_problems`: an item's words wider
 // than its slab, a slab out of the safe area or two overlapping fail the lab.
 //
 // ge:summary Lab: the menu and its backdrops pictured at three viewports, driven, layout-checked
+// ge:keywords long-page scroll
 // ge:keywords lab menu main-menu front-door backdrop background gradient vignette scrim drift
 // ge:keywords scene viewport portrait landscape phone desktop focus glide ui screenshot
 // ge:skill ui labs
 // ge:test tests/ui_menu_test.cpp
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <string>
@@ -126,6 +129,32 @@ void run(ge::lab::Lab& lab) {
                            : ": the column stands left, the picture's subject to its right."),
             "nothing clipped or overlapping; the words fit their slabs; the column clear of the "
             "edges by its margin; the focused item's hint under the column",
+            m, view, image, v.w, v.h, 0);
+    }
+  }
+
+  // A page longer than any screen shows at a size that reads: at its top, walked down to its
+  // middle, and at its end.
+  for (const Viewport& v : viewports) {
+    Menu m = long_page();
+    m.input({});
+    MenuInput down;
+    down.down = true;
+    const std::string size = std::to_string(v.w) + "x" + std::to_string(v.h);
+    const int rows = static_cast<int>(m.top().items.size());
+    for (const auto& [where, to] : {std::pair{"top", 1}, {"middle", 17}, {"end", rows - 1}}) {
+      while (m.top().focus < to) m.input(down, layout_menu(m, v.w, v.h, st).items);
+      MenuView view;
+      const MenuLayout L = layout_menu(m, v.w, v.h, st);
+      view.settle(m, L);
+      const auto seen = std::ranges::count_if(L.items, [](const Rect& r) { return r.h > 0; });
+      shoot(std::string("long-") + where + "-" + size,
+            std::string("A LONG PAGE AT ITS ") + where + ", " + size,
+            std::to_string(rows) + " rows, " + std::to_string(seen) +
+                " in sight: a page past what fits at a size that reads scrolls to "
+                "the focus.",
+            "words as easy to read as the hint's; an arrow only at the end that has more rows; "
+            "the title and the hint in the same place in all three",
             m, view, image, v.w, v.h, 0);
     }
   }

@@ -45,6 +45,7 @@
 #include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "shooters_edge/q2/menu/q2_plate_letters.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
+#include "ui/menu_controls.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -106,8 +107,8 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   g.add_cvars(w.con);
   sm::Host host{.console = &w.con};
   CHECK(sm::bound_keys(w.con.binds(), "+forward") == (std::vector<std::string>{"up", "w"}));
-  CHECK(sm::keys_text(sm::bound_keys(w.con.binds(), "+forward")) == "UP, W");
-  CHECK(sm::keys_text({}) == "---");
+  CHECK(ge::ui::keys_label(sm::bound_keys(w.con.binds(), "+forward")) == "UP, W");
+  CHECK(ge::ui::keys_label({}) == "---");
   g.show(host, "controls");
   CHECK(item(g.main(), "controls", "c1")->choices[0] == "UP, W");  // MOVE FORWARD
   CHECK(item(g.main(), "controls", "c0")->disabled);               // no +attack button here

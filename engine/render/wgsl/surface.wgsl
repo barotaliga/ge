@@ -9,8 +9,8 @@
 //   water's 2 % at 0.25) and the albedo for a metal. A surface with no reflectance (`spec` and
 //   `metal` both 0: every legacy matte material) has no lobe at all, not even at grazing angles
 //   (the lobe fades out under 2 % of f0), so it shades exactly as Lambert did.
-// - THE SKY IN IT: the sky's radiance along the reflected ray, blurred toward the sky's irradiance
-//   as the surface roughens, times the split-sum's analytic environment term (no table to bake).
+// - THE SKY IN IT: wgsl/surface_sky.wgsl, with the analytic environment term here (no table to
+//   bake). This file reads no frame block and no binding: it needs `PI` alone.
 //
 // Roughness is perceptual (`rough`, 0 a mirror .. 1 chalk); alpha = rough^2, floored so a
 // mirror's highlight stays on the screen's pixels.
@@ -97,28 +97,4 @@ fn env_brdf(f0: vec3f, rough: f32, nv: f32) -> vec3f {
   let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   let ab = vec2f(-1.04, 1.04) * a004 + r.zw;
   return f0 * ab.x + clamp(50.0 * f0.g, 0.0, 1.0) * ab.y;
-}
-
-// THE SUN AND THE SKY on a surface: `sun` is the key light's irradiance perpendicular to it at
-// this point (its colour here, past every shadow; before the cosine); `seen` the share of the sky
-// the point sees (the ambient occlusion's `sky_seen`, 1 for open sky), which dims the sky's light
-// and its reflection alike. A matte surface keeps the plain Lambert sum.
-fn surface_lit(s: Surface, n: vec3f, v: vec3f, sun: vec3f, seen: f32) -> vec3f {
-  let l = frame.sun.xyz;
-  let f0 = surface_f0(s);
-  if (max(f0.r, max(f0.g, f0.b)) <= 0.0) {
-    return s.albedo / PI * (1.0 - s.metal) *
-           (sun * max(dot(n, l), 0.0) + sky_irradiance(n) * seen);
-  }
-  let nv = max(dot(n, v), 1e-4);
-  let env = env_brdf(f0, s.rough, nv);
-  let r = reflect(-v, n);
-  let up = normalize(vec3f(r.x, max(r.y, 0.02), r.z));
-  // A rough lobe sees the sky's light spread over its half of the dome, a smooth one its ray.
-  let blur = smoothstep(0.2, 0.75, s.rough);
-  let sky_r = mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * seen;
-  let diffuse = s.albedo / PI * (1.0 - s.metal) *
-                (sun * max(dot(n, l), 0.0) * surface_diffuse_weight(s, v, l) +
-                 sky_irradiance(n) * seen * (1.0 - env));
-  return diffuse + sun * surface_specular(s, n, v, l) + sky_r * env;
 }

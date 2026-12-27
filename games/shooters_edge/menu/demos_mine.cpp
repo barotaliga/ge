@@ -82,7 +82,12 @@ void DemosPage::match_rows() {
 DemosAction DemosPage::accept_match() {
   if (selection() == nullptr) return DemosAction::none;
   const Listed& l = listed_[static_cast<size_t>(at_)];
-  return play(list_of(l)[panel_match_[static_cast<size_t>(panel_at_)]], l.packed);
+  const gr::RecordingFacts& f = list_of(l)[panel_match_[static_cast<size_t>(panel_at_)]];
+  if (l.from != From::net) return play(f, l.from);
+  panel_ = DemosPanel::none;  // a site's: fetched from its own row
+  for (size_t i = 0; i < listed_.size(); i++)
+    if (listed_[i].facts == &f) at_ = static_cast<int>(i);
+  return play();
 }
 
 void DemosPage::mine_rows() {

@@ -85,6 +85,42 @@ TEST(with_no_commands_anywhere_the_games_sentence_is_said) {
   CHECK(say == "This recording kept no keys.");
 }
 
+// A match's worth of commands, two players', their times uneven and often tied: the trail is
+// what a walk from the recording's start gathers, at its start, its middle, its end and past it.
+// One player leaves halfway, so their last trail is asked long after it.
+TEST(a_long_recordings_trail_is_what_a_walk_from_its_start_finds) {
+  InputTrack track;
+  constexpr uint32_t kCount = 500000;
+  for (uint32_t n = 0; n < kCount; ++n) {
+    const int64_t ms = int64_t{n} * 2 + int64_t{n % 7} * 3;
+    const uint32_t player = n < kCount / 2 && n % 3 != 0 ? 4 : 9;
+    track.commands.push_back(at(ms, player, n));
+  }
+  track.summary = settle_track(track.commands);
+  CHECK(track.summary.players.size() == 2);
+  CHECK(track.summary.places.size() == kCount);
+
+  const auto walked = [&](uint32_t player, int64_t until) {
+    std::vector<TimedCommand> theirs;
+    for (const TimedCommand& t : track.commands)
+      if (t.command.player == player && t.time_ms <= until) theirs.push_back(t);
+    std::vector<uint32_t> held;
+    for (const TimedCommand& t : theirs)
+      if (t.time_ms >= theirs.back().time_ms - kTrailMs) held.push_back(t.command.buttons);
+    return held;
+  };
+  for (const uint32_t player : {4u, 9u, 5u}) {
+    for (const int64_t ms : {-1, 0, 40, 499'990, 500'600, 999'990, 2'000'000}) {
+      std::vector<uint32_t> held;
+      for (const PlayerCommand& c : held_at(track, player, static_cast<double>(ms)))
+        held.push_back(c.buttons);
+      CHECK_MSG(held == walked(player, ms), std::to_string(player) + " at " + std::to_string(ms));
+    }
+  }
+  // Half a second at two milliseconds a command, never the match behind it.
+  CHECK(held_at(track, 9, 999'990).size() < 300);
+}
+
 TEST(the_latest_command_is_the_players_last_at_or_before_the_rounded_time) {
   CHECK(held_at(two_players(), 1, 599.5).back().buttons == 1);
   CHECK(held_at(two_players(), 1, 599.4).back().buttons == 0);

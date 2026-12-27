@@ -2,11 +2,12 @@
 // menu table, `MenuTable::controls`; the row `c<i>` the i-th), the keys the game's binds give each
 // (a game's own spelling of a move's command counts as the move), and a key bound to a move or a
 // move's keys cleared, the way the classic page does it (a third key replaces both). The page
-// itself is built and refreshed with the others (main_menu.hpp); waiting for the key is the game
+// itself is built and refreshed with the others (main_menu.hpp), its keys in the engine's words
+// (`ge::ui::keys_label`, ui/menu_controls.hpp); waiting for the key is the game
 // menu's (game_menu.hpp).
 //
 // ge:summary CUSTOMIZE CONTROLS: the moves, the keys bound to each, binding and clearing a move
-// ge:keywords customize-controls controls bind_control unbind_control bound_keys keys_text binds
+// ge:keywords customize-controls controls bind_control unbind_control bound_keys binds
 // ge:keywords controls-tabs controls_tab_page is_controls_page
 // ge:skill ui console input
 // ge:test tests/shooters_edge_menu_test.cpp
@@ -36,10 +37,6 @@ std::vector<std::string> bound_keys(const ge::console::Binds& binds, std::string
 // The same, and the keys bound to any spelling the loaded game has for `command` (its command
 // synonyms: Quake III's `+scores` is the move `+showscores`).
 std::vector<std::string> bound_keys(const ge::console::Console& con, std::string_view command);
-// A row's value: the keys upper case, as many as fit `kKeysChars` ("W, UP"), the wheel's as
-// WHEEL UP and WHEEL DN; "---" with none.
-inline constexpr size_t kKeysChars = 12;
-std::string keys_text(const std::vector<std::string>& keys);
 // `key` (a bind name: `w`, `mouse1`, `mwheelup`) bound to `command`; a move that had two keys
 // already loses them first, as the classic menu does. False when `key` names no key.
 bool bind_control(ge::console::Console& con, std::string_view command, std::string_view key);

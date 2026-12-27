@@ -99,6 +99,19 @@ TEST(binding_a_third_key_replaces_the_two) {
   CHECK(page.keys_of(0, con).empty());
 }
 
+TEST(a_moves_keys_are_found_bound_and_cleared_without_a_page) {
+  console::Console con(false);
+  with_commands(con);
+  const Move move{.command = "impulse 10", .words = "NEXT WEAPON"};
+  CHECK(!bind_key(move, "nosuchkey", con));
+  CHECK(bind_key(move, "MWHEELUP", con) && bind_key(move, "x", con));
+  CHECK(keys_of(move, con) == (std::vector<std::string>{"mwheelup", "x"}));
+  CHECK(bind_key(move, "z", con));
+  CHECK(keys_of(move, con) == (std::vector<std::string>{"z"}));
+  clear_keys(move, con);
+  CHECK(keys_of(move, con).empty());
+}
+
 TEST(rows_grey_without_their_command_and_show_their_keys) {
   console::Console con(false);
   with_commands(con);

@@ -12,10 +12,11 @@
 // the window draws the world again from the cache when a run ends (`take_ended`). Its settings
 // are the console's; the VIDEO page's QUALITY sets them all at once (quality.hpp).
 //
-// OPTIONS ▸ SCREENSHOTS shows the screenshots F12 took (gallery_page.hpp over the engine's
-// gallery, capture/gallery.hpp): the window names their folder with `set_screenshots`; the arrows
-// and the pointer move through them, ENTER views one, DELETE (or BACKSPACE, a Mac's delete) asks
-// to delete it, ESCAPE goes back to OPTIONS. It keeps the modern look in both looks.
+// OPTIONS ▸ SCREENSHOTS shows the screenshots F12 took (the engine's page over its gallery,
+// capture/gallery_page.hpp and capture/gallery.hpp): the window names their folder with
+// `set_screenshots`; the arrows and the pointer move through them, ENTER views one, DELETE (or
+// BACKSPACE, a Mac's delete) asks to delete it, ESCAPE goes back to OPTIONS. It keeps the modern
+// look in both looks.
 //
 // MULTIPLAYER ▸ JOIN A GAME shows the server browser (servers_page.hpp, the engine's page):
 // the window hands it the game's protocol, ports, filters and the loaded install's masters in
@@ -66,6 +67,7 @@
 #include <vector>
 
 #include "capture/gallery.hpp"
+#include "capture/gallery_page.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classicenhance/progress.hpp"
@@ -74,7 +76,6 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/demos_page.hpp"
-#include "shooters_edge/menu/gallery_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -186,7 +187,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The folder the game's screenshots are written to: what OPTIONS ▸ SCREENSHOTS shows.
   void set_screenshots(std::string dir) { gallery_.set_dir(std::move(dir)); }
   ge::capture::Gallery& gallery() { return gallery_; }
-  GalleryPage& gallery_page() { return gallery_page_; }
+  ge::capture::ScreenshotGallery& gallery_page() { return gallery_page_; }
   // Whether the screenshots page is the one up.
   bool in_gallery() const { return in_gallery_; }
   // OPTIONS ▸ SERVER SETTINGS (server_page.hpp): its pages live in `main()`, filled from the
@@ -209,6 +210,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool take_demo_folder() { return std::exchange(demo_folder_ask_, false); }
   // DEMOS' V: the demo to save as a video, or one being saved to stop; its E: the video to show.
   std::string take_video() { return std::exchange(video_ask_, std::string()); }
+  std::optional<DemosShare> take_share() { return std::exchange(share_ask_, std::nullopt); }
   std::string take_video_shown() { return std::exchange(video_shown_, std::string()); }
   // SELECT GAME (games_page.hpp), whether it is the page up, and what it asked for since the last
   // call: a game's install to open (`install` set), or the folder chooser (`browse`).
@@ -381,12 +383,13 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
 #endif
 
   ge::capture::Gallery gallery_;
-  GalleryPage gallery_page_;
+  ge::capture::ScreenshotGallery gallery_page_;
   ServersPage servers_;
   DemosPage demos_;
   std::string demo_ask_;  // the demo picked, the window not told yet
   DemosStart demo_start_;
   std::string video_ask_, video_shown_;
+  std::optional<DemosShare> share_ask_;
   bool demo_folder_ask_ = false;
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
