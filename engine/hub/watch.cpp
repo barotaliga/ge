@@ -22,6 +22,7 @@
 #include "hub/page_parts.hpp"
 #include "hub/skin.hpp"
 #include "hub/stills.hpp"
+#include "hub/waiting.hpp"
 
 namespace ge::hub {
 
@@ -115,15 +116,16 @@ std::vector<std::string> viewer_packs(const Site& site) {
 // `content`: the only pack handed on (what a demo or a map needs, content.hpp); else every pack
 // beside the viewer, then `last` ("" none) over them all (a live match's map from a folder).
 std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector<std::string>& args,
-                        const std::string& no_viewer, const std::string& content = "",
-                        bool play = false, const std::string& last = "") {
-  std::string h = "<div class=\"viewer\">";
-  if (!no_viewer.empty()) return h + "<p class=\"none\">" + no_viewer + "</p></div>";
+                        const LoadingLook& look, const std::string& no_viewer,
+                        const std::string& content = "", bool play = false,
+                        const std::string& last = "") {
+  if (!no_viewer.empty()) return loading_stop(spec, look, no_viewer, "");
   const std::string name = play ? player_name(spec) : viewer_name(spec);
   if (!built(site, name)) {
-    return h +
-           "<p class=\"none\">This hub does not serve the game's viewer yet, so the picture is "
-           "not here. Open it in the game with the button below.</p></div>";
+    return loading_stop(spec, look,
+                        "This hub does not serve the game's viewer yet, so the picture is not "
+                        "here. Open it in the game with the button below.",
+                        "");
   }
   std::string list;
   for (const std::string& a : args) list += (list.empty() ? "" : ",") + script_str(a);
@@ -139,9 +141,17 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   // the page counts as the bytes come.
   std::error_code ec;
   const auto wasm_size = fs::file_size(fs::path(site.viewer_dir) / (name + ".wasm"), ec);
-  h += "<canvas id=\"view\" width=\"1280\" height=\"720\"></canvas>";
-  h += "<progress id=\"viewer-bar\" max=\"1\" value=\"0\"></progress>";
-  h += "<p class=\"small\" id=\"viewer-status\">Downloading the game...</p>";
+  std::string h = "<div class=\"viewer\" id=\"viewer\">";
+  h += "<canvas id=\"view\" width=\"1280\" height=\"720\"></canvas>" + loading_scene(spec, look);
+  h += "<div class=\"load\"><p id=\"viewer-status\">Downloading the game...</p>";
+  h += "<progress id=\"viewer-bar\" max=\"1\" value=\"0\"></progress><i class=\"run\"></i></div>";
+  // The game clears its line when it first draws: the loading screen goes, and what the line says
+  // after that is a strip along the picture's foot.
+  h += "<script>(function(){var line=document.getElementById(\"viewer-status\");"
+       "new MutationObserver(function(m,o){if(!m.some(function(r){return !r.addedNodes.length;}))"
+       "return;"
+       "document.getElementById(\"viewer\").classList.add(\"drawn\");o.disconnect();})"
+       ".observe(line,{childList:true});})();</script>";
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list +
@@ -199,14 +209,6 @@ Answer not_found(const HubSpec& spec, const char* title, const std::string& why,
               head(spec, title, false) + nav(spec, on) + "<main><h2>" + title + "</h2><p>" + why +
                   "</p></main>" + foot(),
               0);
-}
-
-// A page that waits on a fetch: its head (`top`, at its start) swapped for one asked again every
-// `every_s` seconds, never cached.
-Answer wait_page(const HubSpec& spec, const std::string& title, const std::string& top,
-                 std::string h, int every_s) {
-  h.replace(0, top.size(), head(spec, title, false, every_s));
-  return html(200, std::move(h), 0);
 }
 
 // `a` in `game`'s own look when it has one (skin.hpp).
@@ -293,17 +295,20 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "<p class=\"meta\" id=\"live-match\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) +
          "</b> · " + html_escape(s.map) + "</p>";
   }
+  const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
+                          source ? &source->status : nullptr};
   if (gate.state == MapWant::fetching) {
-    h += "<div class=\"viewer\">" + gate.html + "</div>";
+    h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     h += gate.html;
     h += viewer_slot(
         site, spec,
         {"--tv=ws://" + host_of(node) + ":" + web + "/", "--stream=" + std::to_string(stream)},
-        no_viewer, "", false, map_pack);
+        scene, no_viewer, "", false, map_pack);
   }
   h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
-       html_escape(gn::to_string(node)) + "/" + std::to_string(stream) + "\">Open in the game</a>";
+       html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
+       (source ? link_query(spec, source->status) : std::string()) + "\">Open in the game</a>";
   if (tv && tv->have && channel) {
     h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
          " watching";
@@ -343,7 +348,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   }
   h += "</aside></main>" + (gate.refresh_s > 0 ? "" : live_words()) + foot(true);
   return worn(skin, look,
-              gate.refresh_s > 0 ? wait_page(spec, title, top, std::move(h), gate.refresh_s)
+              gate.refresh_s > 0 ? loading_page(spec, title, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), kPageRefreshS));
 }
 
@@ -387,12 +392,13 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
       r->run && !built(site, viewer_name(spec))
           ? "This hub does not serve the game's viewer yet, so the run cannot be watched here."
           : "";
+  const LoadingLook scene{r->map, game, site.stills, nullptr};
   if (gate.state == MapWant::fetching) {
-    h += "<div class=\"viewer\">" + gate.html + "</div>";
+    h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     if (gate.state != MapWant::ready) h += gate.html;
-    h += viewer_slot(site, spec, {(r->run ? "--run=/" : "--demo=/") + row_path(*r)}, no_viewer,
-                     content);
+    h += viewer_slot(site, spec, {(r->run ? "--run=/" : "--demo=/") + row_path(*r)}, scene,
+                     no_viewer, content);
   }
   h += "<p class=\"act\">";
   if (!r->run) {
@@ -410,7 +416,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   }
   h += "</ul></aside></main>" + foot(true);
   return worn(skin, game,
-              gate.refresh_s > 0 ? wait_page(spec, title, top, std::move(h), gate.refresh_s)
+              gate.refresh_s > 0 ? loading_page(spec, title, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), gate.html.empty() ? 3600 : 0));
 }
 
@@ -465,7 +471,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
           : "";
   h +=
       viewer_slot(site, spec, {"--play=" + std::string(map), "--bots=" + std::to_string(kPlayBots)},
-                  "", content, true);
+                  {title, look, site.stills, nullptr}, "", content, true);
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -532,22 +538,23 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<section class=\"stage\"><h2>" + letters_html(skin, s.name) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p>";
+  const LoadingLook scene{s.map, look, site.stills, &s};
   if (gate.state == MapWant::fetching) {
-    h += "<div class=\"viewer\">" + gate.html + "</div>";
+    h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     if (gate.state != MapWant::ready) h += gate.html;
-    h += viewer_slot(site, spec, args, no_viewer, content, true);
+    h += viewer_slot(site, spec, args, scene, no_viewer, content, true);
   }
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
   h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
-       html_escape(gn::to_string(server)) + "\">Join in the game</a></p>";
+       html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a></p>";
   h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) + "</aside></main>" +
        foot(true);
   return worn(skin, look,
-              gate.refresh_s > 0 ? wait_page(spec, s.name, top, std::move(h), gate.refresh_s)
+              gate.refresh_s > 0 ? loading_page(spec, s.name, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), kPageRefreshS));
 }
 

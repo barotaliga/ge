@@ -1,5 +1,5 @@
 {
-  "about": "Units of MPL code that tools/similarity.mjs audit flags and a reviewer found to be an idiom or a coincidence, never a copy (lift skill \u00a7 The audit). Each says why in words about OUR code. A unit is matched by file and name; one that rises above its listed level is flagged again. Never list a unit to make a rewrite pass.",
+  "about": "Units of MPL code that tools/similarity.mjs audit flags and a reviewer found to be an idiom or a coincidence, never a copy (lift skill § The audit). Each says why in words about OUR code. A unit is matched by file and name; one that rises above its listed level is flagged again. Never list a unit to make a rewrite pass.",
   "reviewed": [
     {
       "file": "engine/account/matches.cpp",
@@ -48,12 +48,6 @@
       "name": "pixel",
       "level": "warn",
       "why": "struct: a switch on a TGA pixel's depth (8, 16, 24, 32) unpacking the bytes as the Truevision format lays them out, 5-bit channels widened by (c << 3) | (c >> 2)"
-    },
-    {
-      "file": "engine/audio/dsp.hpp",
-      "name": "oscillate",
-      "level": "warn",
-      "why": "struct: a switch over our wave shapes, each a line of band-limited step arithmetic (2 phase - 1 less the correction); the PolyBLEP formulas"
     },
     {
       "file": "engine/blueprint/colour.cpp",
@@ -348,12 +342,6 @@
       "name": "sha1",
       "level": "warn",
       "why": "numbers: SHA-1's initial state and round constants, fixed by FIPS 180-4"
-    },
-    {
-      "file": "engine/net/stress.cpp",
-      "name": "apply_knob",
-      "level": "warn",
-      "why": "skeleton: a switch from our own StressKnob to the field it sets: one assignment a case"
     },
     {
       "file": "engine/net/udp_socket.cpp",
@@ -714,6 +702,42 @@
       "name": "maw",
       "level": "warn",
       "why": "numbers: a table of one painted sky's settings (colours, shares, headings) chosen by eye against pictures; four of its many small numbers also stand in an unrelated function, with no structure or name in common"
+    },
+    {
+      "file": "engine/overview/mesh_picture.cpp",
+      "name": "raster",
+      "level": "fail",
+      "why": "struct: 156 tokens of a long function whose shape is products of three numbers added up (a point along the view's right, up and toward axes) and rows of assignments; it projects and shades a mesh on the CPU, and the source it is set beside draws no mesh. An idiom of vector arithmetic"
+    },
+    {
+      "file": "engine/render/water_shape.cpp",
+      "name": "chop_waves",
+      "level": "warn",
+      "why": "comments: a physics word (surface tension) and numbers of ours beside one another in a comment on ripples; the function draws wave lengths from our own seed"
+    },
+    {
+      "file": "engine/ui/draw.cpp",
+      "name": "blend_from_factors",
+      "level": "warn",
+      "why": "struct: a list of ifs, one pair of the graphics API's blend factors a line, each to a name of ours. A lookup over a fixed vocabulary, an idiom"
+    },
+    {
+      "file": "engine/capture/va_sim.cpp",
+      "name": "sim_attributes",
+      "level": "warn",
+      "why": "struct: a switch over the video API's attribute names in a test double, a value each. The API's own vocabulary"
+    },
+    {
+      "file": "engine/save/file.cpp",
+      "name": "read_header",
+      "level": "warn",
+      "why": "struct: our own save file's header read field by field at its offsets and checked; our format. An idiom"
+    },
+    {
+      "file": "engine/tv/air_viewer_screen.cpp",
+      "name": "menu_input",
+      "level": "warn",
+      "why": "struct: early returns over a click's row, all calls to functions of ours; 35 tokens alike in shape alone. An idiom"
     }
   ]
 }

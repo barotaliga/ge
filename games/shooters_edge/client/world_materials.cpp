@@ -122,6 +122,7 @@ float modern_pace(const br::Material& m, float flame) {
 }  // namespace
 
 struct MaterialsRead {
+  std::string map;  // its name: the player's textures for it go first
   bool classic = false;
   bool things_only = false;    // a map of another family: the game's things alone
   std::vector<uint8_t> store;  // the bytes of picture files read loose
@@ -187,6 +188,7 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   bool known = false;
   if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
   MaterialsReadPtr r(new MaterialsRead);
+  r->map = name;
   r->classic = classic;
   r->look = look;
   // The modern look's pictures are made without the light its played stages add, from the scripts
@@ -259,7 +261,7 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on, bool colo
   return look;
 }
 
-const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
+std::vector<br::MapPicture>& materials_pictures(MaterialsRead& r) { return r.pictures; }
 
 const br::MaterialBook& materials_book(const MaterialsRead& r) { return r.set.book; }
 
@@ -277,14 +279,17 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
                           std::span<const std::string> figures, std::span<const std::string> models,
                           ge::classic::GameCaches* skins, const ge::classic::OwnItems* own_items,
                           const ge::classic::OwnWeapons* own_weapons) {
-  const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
+  const ba::PictureSource source = [&files, skins, &r](std::string_view name,
+                                                       ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
-    std::optional<ge::assets::Image> img = cc::open_picture(files, name);
+    bool own = false;  // the player's: the cache holds the game's
+    std::optional<ge::assets::Image> img =
+        cc::open_picture(files, name, nullptr, nullptr, &own, r.map);
     if (!img) return false;
     // A model's enhanced picture in its place: its stages' coordinates are shares of the
     // picture, so a finer one wraps the model the same.
     ge::assets::Image big;
-    if (skins != nullptr && img->width > 0 && img->height > 0 &&
+    if (skins != nullptr && !own && img->width > 0 && img->height > 0 &&
         ge::classic::cached_skin(skins->of_file(name), name, uint32_t(img->width),
                                  uint32_t(img->height), &big) > 0)
       *img = std::move(big);

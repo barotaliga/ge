@@ -86,9 +86,14 @@ constexpr uint8_t kStreamLocked = 1;  // watching takes a password
 struct ServerRelay {
   std::string id;     // the stream's name or number at the relay, as the game's protocol says it
   std::string title;  // what the relay calls it
-  Address at;         // the relay's stream port
+  Address at;         // the relay's stream port, when the reply names it by number
   int viewers = 0;
+  std::string host{};  // ... "name:port" when the reply names it by name (`at` is then left empty)
 };
+// The relay's place as text to dial or to show: its name when it has one.
+inline std::string relay_place(const ServerRelay& r) {
+  return r.host.empty() ? to_string(r.at) : r.host;
+}
 
 // A broadcast of this server's match: the TV node that carries it and its stream there.
 struct StatusStream {

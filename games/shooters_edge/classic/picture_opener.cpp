@@ -34,10 +34,11 @@ gen3::OpenPicture picture_opener(const content::SearchPath& files, std::filesyst
   return [&files, cache = std::move(cache)](const std::string& name) -> std::optional<ui::Image> {
     // Another game's thing worn (classic remix): its own game's picture.
     if (thing_picture_name(name)) return thing_picture(files, name);
-    std::optional<assets::Image> file = content::open_picture(files, name);
+    bool own = false;  // the player's: the cache holds the game's
+    std::optional<assets::Image> file = content::open_picture(files, name, nullptr, nullptr, &own);
     if (!file) return std::nullopt;
     assets::Image big;
-    if (!cache.empty() &&
+    if (!cache.empty() && !own &&
         cached_picture(cache, without_ending(name), file->width, file->height, &big) > 0)
       *file = std::move(big);
     ui::Image out;

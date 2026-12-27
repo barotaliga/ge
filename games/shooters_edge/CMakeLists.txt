@@ -606,7 +606,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_fx_creatures.cpp client/world_lasers.cpp client/world_materials.cpp
       client/world_films.cpp client/world_tele_view.cpp
       client/world_models.cpp client/world_models_items.cpp client/world_models_read.cpp
-      client/world_models_enhanced.cpp
+      client/world_models_enhanced.cpp client/own_maps_job.cpp
       client/world_models_place.cpp client/figure_boxes.cpp
       client/fallen.cpp client/fallen_blows.cpp client/fallen_draw.cpp client/fallen_shape.cpp
       client/fallen_meshes.cpp

@@ -62,6 +62,7 @@ int cmd_link_open(Ctx& ctx) {
   }
   if (!need_places(ctx)) return 1;
   std::vector<std::string> argv = {window_path(ctx)};
+  ctx.link_game = link.game;
   switch (link.kind) {
     case hub::LinkKind::join:
       if (ctx.spec.join_words == nullptr) break;

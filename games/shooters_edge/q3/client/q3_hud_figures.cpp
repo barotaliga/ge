@@ -49,10 +49,11 @@ std::string head_skin_file(std::string_view model, std::string_view flat) {
 // The file `path` of the packs, enhanced where the player's cache has it: a figure's coordinates
 // are shares of its picture, so a finer one wraps it the same.
 std::optional<ge::ui::Image> picture_file(Q3HudArt& art, std::string_view path) {
-  auto opened = content::open_picture(*art.files, path);
+  bool own = false;  // the player's: the cache holds the game's
+  auto opened = content::open_picture(*art.files, path, nullptr, nullptr, &own);
   if (!opened) return std::nullopt;
   ge::assets::Image big;
-  if (!art.cache.empty() &&
+  if (!own && !art.cache.empty() &&
       ge::classic::cached_skin(art.cache, path, opened->width, opened->height, &big) > 0)
     *opened = std::move(big);
   ge::ui::Image image;

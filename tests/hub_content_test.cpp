@@ -211,6 +211,16 @@ TEST(a_file_found_names_more_and_each_is_taken_once) {
   bool big = false;
   for (const auto& e : entries(packed, raw)) big = big || e.path == "progs/big.mdl";
   CHECK(big);
+  // Asked with the content at hand: what another file says, the game reads there.
+  Fixture g;
+  int found = 0;
+  s.file_needs_in = [&](std::string_view name, std::span<const uint8_t>,
+                        const ge::vfs::SearchPath& files, std::vector<std::string>& more) {
+    if (name == "maps/tower.bsp" && ge::vfs::find(files, "progs/big.mdl")) more = {"progs/big.mdl"};
+    found++;
+  };
+  CHECK_MSG(demo_content(g.site, s, g.tower.sha, pack, error), error);
+  CHECK(pack.files == 4 && found == 4 && asked == 4);
 }
 
 // Beside each pack, each file on its own by its hash and the pack's list of them, so a page
