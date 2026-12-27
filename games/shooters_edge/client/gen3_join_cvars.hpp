@@ -15,12 +15,15 @@
 //   `cl_downloadtime`.
 // - **The window's state**, read-only (`kSessionStateNames`, client/session.hpp): `cl_running`,
 //   `cl_paused`, `sv_running`, `sv_paused`.
+// - **The run ahead**, `add_gen3_predict_cvars`: `cg_nopredict` (own moves drawn as answered, not
+//   ahead), `cg_errordecay` (100 ms: how long a wrong guess glides away), `cg_showmiss` (printed).
 // - `activeaction`: commands run once when next in a level.
 //
 // ge:summary The join settings every game of the third generation shares: link, player, downloads
 // ge:keywords gen3 cvars join-settings add_gen3_join_cvars cl_maxpackets cl_timenudge cl_packetdup
 // ge:keywords cl_nodelta cl_shownet cl_showsend cl_allowdownload cl_maxping cl_timeout net_qport
 // ge:keywords snaps handicap sex cl_anonymous activeaction rconaddress cl_running sv_running
+// ge:keywords add_gen3_predict_cvars cg_nopredict cg_errordecay cg_showmiss prediction
 // ge:skill console net
 // ge:test tests/shooters_edge_gen3_join_cvars_test.cpp
 #pragma once
@@ -35,5 +38,8 @@ struct Gen3JoinDefaults {
 };
 
 void add_gen3_join_cvars(ge::console::Console& c, const Gen3JoinDefaults& defaults = {});
+// The run ahead of the server's answers (`cg_nopredict`, `cg_errordecay`, `cg_showmiss`): each
+// game's join reads them by name and calls this beside the join's.
+void add_gen3_predict_cvars(ge::console::Console& c);
 
 }  // namespace shooters_edge::client

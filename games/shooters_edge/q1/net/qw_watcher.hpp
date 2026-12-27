@@ -4,13 +4,13 @@
 //
 // It is our scripted QuakeWorld client (qw_client.hpp) joined as a spectator, recording as a
 // player's client recording does (qw_record.hpp's `ClientRecorder`, plain), and its recording
-// handed to a `RecordingBroadcast` (client/recording_tv.hpp) as it grows: a block a second of the
+// handed to a `GrowingFile` (tv/growing_file.hpp) as it grows: a block a second of the
 // network's clock. What a viewer gets is what one spectator was sent: the watcher follows the play
 // as a spectator does and does not see the whole map, as a multiview recording would. It rides
 // the top fragger's view (qw_follow.hpp; `follow` off: it moves by its config's script).
 //
 //   watcher_start(w, transport, server, cfg, meta)   every frame: watcher_tick(w, now_us), then
-//   tv_feed(node, recording_broadcast_fresh(w.cast), now_ms)       at the end: watcher_stop(w)
+//   tv_feed(node, w.cast.fresh(), now_ms)       at the end: watcher_stop(w)
 //
 // The watcher ends when the client is dropped, or by `watcher_stop`; its broadcast then ends.
 //
@@ -27,10 +27,10 @@
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "replay/stream.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_follow.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
+#include "tv/growing_file.hpp"
 
 namespace shooters_edge::net {
 
@@ -38,7 +38,7 @@ namespace shooters_edge::net {
 struct QwWatcher {
   QwClientEnd client;
   ClientRecorder recording;
-  client::RecordingBroadcast cast;
+  ge::tv::GrowingFile cast;
   size_t fed = 0;  // of the recording's bytes, those handed to the broadcast
   bool ended = false;
   bool follow = true;  // ride a player's view (set before `watcher_start`)

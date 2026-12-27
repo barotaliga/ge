@@ -10,6 +10,7 @@
 
 #include "net/node.hpp"
 #include "net/packet.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
 #include "tv/node.hpp"
 
 namespace shooters_edge::net {
@@ -23,8 +24,8 @@ void say(RelayWeb& r, std::string line) { r.log.push_back(std::move(line)); }
 // The broadcast before ended and its viewers let go; a new node begun for the level.
 void begin(RelayWeb& r) {
   if (r.live) {
-    client::recording_broadcast_end(r.cast);
-    ge::tv::tv_feed(r.host.tv, client::recording_broadcast_fresh(r.cast), r.now_us / 1000);
+    r.cast.finish();
+    ge::tv::tv_feed(r.host.tv, r.cast.fresh(), r.now_us / 1000);
     ge::tv::tv_end(r.host.tv);
   }
   for (size_t i = 0; i < r.host.net.peers.size(); ++i) {
@@ -36,8 +37,7 @@ void begin(RelayWeb& r) {
   c.max_viewers = r.config.max_viewers;
   r.host.tv = ge::tv::Node{};
   r.host.tv.config = c;
-  r.cast = client::RecordingBroadcast{};
-  client::recording_broadcast_begin(r.cast, {{"title", r.config.name}});
+  r.cast.start(client::kReplayGame, {{"title", r.config.name}});
   r.live = true;
   r.broadcasts++;
   say(r, "a level began: broadcast " + std::to_string(r.broadcasts));
@@ -75,14 +75,14 @@ void relay_web_start(RelayWeb& r, TvNode& tv, const RelayWebConfig& cfg) {
 
 void relay_web_record(RelayWeb& r, std::span<const uint8_t> record, bool level) {
   if (level) begin(r);
-  if (r.live) client::recording_broadcast_add(r.cast, record);
+  if (r.live) r.cast.append(record);
 }
 
 void relay_web_update(RelayWeb& r, int64_t now_us) {
   r.now_us = now_us;
   if (r.live) {
-    client::recording_broadcast_tick(r.cast, now_us / 1000);
-    const std::span<const uint8_t> fresh = client::recording_broadcast_fresh(r.cast);
+    r.cast.clock(now_us / 1000);
+    const std::span<const uint8_t> fresh = r.cast.fresh();
     if (!fresh.empty() && !ge::tv::tv_feed(r.host.tv, fresh, now_us / 1000)) {
       say(r, "the broadcast stopped: " + r.host.tv.error);
       r.live = false;

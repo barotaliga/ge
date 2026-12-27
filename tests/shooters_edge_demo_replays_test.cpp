@@ -20,10 +20,10 @@
 #include "console/console.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge_replay_watch.hpp"
+#include "tv/growing_file.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;
@@ -96,7 +96,7 @@ struct Broadcast {
   cl::Timedemo t;
   cl::TvLive live;
   ge::tv::Watch watch;
-  cl::RecordingBroadcast tv;
+  ge::tv::GrowingFile tv;
   size_t sent = 0;
   double now = 0;
   std::string line, error;
@@ -104,8 +104,8 @@ struct Broadcast {
   std::array<bool, 64> keys{};
 
   Broadcast() {
-    cl::recording_broadcast_begin(tv);
-    cl::recording_broadcast_tick(tv, 0);
+    tv.start(cl::kReplayGame);
+    tv.clock(0);
     watch.have_header = true;
     p.replays.watched = true;
     t.paced = true;
@@ -115,10 +115,10 @@ struct Broadcast {
     const std::vector<uint8_t>& all = match_bytes();
     const size_t due = std::min(
         all.size(), static_cast<size_t>(static_cast<double>(all.size()) * std::min(now / 40, 1.0)));
-    cl::recording_broadcast_add(tv, std::span<const uint8_t>(all).subspan(sent, due - sent));
+    tv.append(std::span<const uint8_t>(all).subspan(sent, due - sent));
     sent = due;
-    cl::recording_broadcast_tick(tv, static_cast<int64_t>(now * 1000));
-    watch.stream = tv.out;
+    tv.clock(static_cast<int64_t>(now * 1000));
+    watch.stream = tv.output();
     CHECK(cl::tv_live_take(live, watch, cl::watched_demo(p, t), line, error) !=
           cl::TvLiveTake::failed);
     cl::watch_live_step(p, t, live, watch, {keys, -1, -1, false}, 1280, 720, kFrame, now, said,

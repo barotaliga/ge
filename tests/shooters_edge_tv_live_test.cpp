@@ -14,10 +14,10 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "tv/growing_file.hpp"
 #include "tv/net_link.hpp"
 #include "tv/node.hpp"
 
@@ -30,20 +30,20 @@ namespace {
 std::vector<std::vector<uint8_t>> broadcast(int frames, int seconds) {
   const std::vector<uint8_t> demo =
       cl::write_client_demo(cl::loop_script("halls", {0, 0, 24}, 64, frames));
-  cl::RecordingBroadcast b;
-  cl::recording_broadcast_begin(b);
-  cl::recording_broadcast_tick(b, 0);  // the broadcast's clock starts
-  std::vector<std::vector<uint8_t>> out{b.out};
+  ge::tv::GrowingFile b;
+  b.start(cl::kReplayGame);
+  b.clock(0);  // the broadcast's clock starts
+  std::vector<std::vector<uint8_t>> out{b.output()};
   const size_t piece = demo.size() / static_cast<size_t>(seconds) + 1;
   for (int s = 0; s < seconds; s++) {
     const size_t at = std::min(demo.size(), piece * static_cast<size_t>(s));
     const size_t to = std::min(demo.size(), at + piece);
-    cl::recording_broadcast_add(b, std::span<const uint8_t>(demo).subspan(at, to - at));
-    cl::recording_broadcast_tick(b, 1000 * (int64_t{s} + 1));
-    out.push_back(b.out);
+    b.append(std::span<const uint8_t>(demo).subspan(at, to - at));
+    b.clock(1000 * (int64_t{s} + 1));
+    out.push_back(b.output());
   }
-  cl::recording_broadcast_end(b);
-  out.push_back(b.out);
+  b.finish();
+  out.push_back(b.output());
   return out;
 }
 

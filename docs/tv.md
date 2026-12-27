@@ -1099,7 +1099,7 @@ sent 28 blocks to catch up, both viewers back byte for byte).
 A server with no broadcaster (a classic server with its stream port off, or one that never had one)
 is watched by way of a WATCHER (`games/shooters_edge/q1/net/qw_watcher.hpp`, M57h): our classic
 client joined as a spectator, recording as a player's client recording does, its recording handed
-to a broadcast as it grows (`games/shooters_edge/client/recording_tv.hpp`: the recording's bytes in
+to a broadcast as it grows (`engine/tv/growing_file.hpp`: the recording's bytes in
 one-second zstd blocks on the `recording` track, the track `pack_demo` keeps a client recording on,
 so `unpack_demo` gives the recording back byte for byte). A TV node takes it as any stream. The
 first block is the only keyframe, so a late viewer is sent the match from its start, as Quake II's

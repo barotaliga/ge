@@ -15,6 +15,7 @@ namespace con = ge::console;
 
 void add_q3_net_cvars(con::Console& c) {
   add_gen3_join_cvars(c, {.snaps = 40});
+  add_gen3_predict_cvars(c);
   con::Cvars& v = c.cvars();
   // The player's info as this game sends it: its own defaults for the shared names, and the keys
   // only its servers read (q3/net/q3_remote.cpp tells them at the join and when they move).
@@ -66,29 +67,6 @@ void add_q3_net_cvars(con::Console& c) {
                  "touch them, so it sends them with your own moves' news.",
          .kind = con::CvarKind::boolean,
          .values = "1: told so (the default); 0: sent as everyone's news"});
-  v.add({.name = "cg_nopredict",
-         .fallback = "0",
-         .help = "Whether your own moves are drawn only as the server answers them, not run ahead "
-                 "of it.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: run ahead (the default); 1: as the server last had you",
-         .related = "cg_errordecay"});
-  v.add({.name = "cg_errordecay",
-         .fallback = "100",
-         .help = "How long your view takes to glide to where the server put you when it answers "
-                 "a move somewhere other than your game guessed, in milliseconds.",
-         .kind = con::CvarKind::integer,
-         .min = 0,
-         .max = 1000,
-         .values = "100: the default; 0: there at once; 1..1000: that many milliseconds",
-         .related = "cg_nopredict"});
-  v.add({.name = "cg_showmiss",
-         .fallback = "0",
-         .help = "Whether each time the server answers your move somewhere other than your game "
-                 "guessed is printed, with how far off it was.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: quiet (the default); 1: printed",
-         .related = "cg_errordecay"});
   v.add({.name = "cg_stats",
          .fallback = "0",
          .help = "Whether each frame drawn prints its snapshot count and how far it is drawn "
