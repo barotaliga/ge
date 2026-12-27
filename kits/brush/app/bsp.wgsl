@@ -1510,7 +1510,6 @@ fn directional_scale(d: vec3f, n: vec3f, ng: vec3f) -> f32 {
 // the living light: four reads, where a look at each neighbour's own four is twelve.
 fn relief_normal(ng: vec3f, st: vec2f, rect: vec4f, lod: f32, dx: vec2f, dy: vec2f, dpx: vec3f,
                  dpy: vec3f, depth: f32) -> vec3f {
-  if (lod > -1e9) { return ng; }
   let r1 = cross(dpy, ng);
   let r2 = cross(ng, dpx);
   let det = dot(dpx, r1);
