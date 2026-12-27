@@ -582,18 +582,78 @@ address, recopied only when the gallery's stamp moves.
 
 ## Broadcasting to a video service (M23e)
 
-The services a player streams to take RTMP: plain RTMP and RTMPS carry H.264 and AAC, and Enhanced
-RTMP (codec FourCCs in the FLV tags) adds HEVC and AV1 where the service accepts them. HLS ingest
-(for HEVC at high resolutions) and WHIP (WebRTC ingest, RFC 9725, under a second of delay) are
-later rows: WHIP needs ICE, DTLS and SRTP, a stack too big to build before a service a player uses
-asks for it. The engine's half (`engine/capture/stream`): the FLV muxer, the RTMP handshake and
-chunk stream over a TCP link of `engine/net`, TLS through the platform (or a small library where
-the platform has none), and a bitrate that steps down when the send queue grows (the link's own
-send budget, M17c), then back up.
+A player's match goes out live as they play it: the live capture's encoded packets (§ The live
+capture) sent to a service such as Twitch or YouTube, with or without a file kept beside it. The
+engine's half is `engine/broadcast` (`ge::broadcast`), a module of its own because it needs both the
+capture and the network. **It is only ever tried against the lab's own ingest**; nothing in the
+tree connects to a service unless a player starts a stream with a key of theirs.
+
+| Piece | What it is |
+| --- | --- |
+| `stream_key.hpp` | The key as a type that cannot be printed, the ingest's address read apart from it, the table of services |
+| `key_store.hpp` | The system's own password store: the keychain, Credential Manager, the desktop's keyring by libsecret |
+| `flv.hpp`, `amf0.hpp`, `rtmp_chunks.hpp`, `rtmp.hpp` | The wire: a client that is bytes in and bytes out, no socket |
+| `bitrate.hpp` | The bitrate from the send queue's age |
+| `link.hpp`, `stream.hpp` | TCP with TLS, and the stream over it: the queue, the drops, the reconnects |
+| `live_stream.hpp` | The capture's sink (`capture/packet_sink.hpp`) and the thread the stream runs on |
+| `broadcast_cfg.hpp` | The `stream_` settings every game shares, and the capture they make |
+| `ingest.hpp`, `ingest_server.hpp`, `trial.hpp` | The lab's ingest, alone, behind a loopback socket, and behind a pretend line |
+
+**What is sent.** RTMP over TLS (RTMPS), which every service takes: H.264 with AAC in the tags FLV
+has always had, and by Enhanced RTMP (a codec's four letters in the tag) HEVC, AV1 and Opus where
+the server takes them. A server that answers with a list of codecs and leaves ours out is not
+sent one. A keyframe comes every two seconds, the bitrate is constant, both as the services ask.
+AAC, like H.264, is only ever made by the operating system (`capture/platform_audio.hpp`:
+AudioToolbox, Media Foundation). **Linux has no such encoder**, so a stream there carries Opus: it
+reaches a server that takes that by Enhanced RTMP, and Twitch and YouTube, whose RTMP takes AAC
+alone, are refused with that reason before anything is opened. HLS ingest and WHIP (WebRTC
+ingest, RFC 9725, under a second of delay) are later rows: WHIP needs ICE, DTLS and SRTP, a stack
+too big to build before a service a player uses asks for it.
+
+**A slow line.** The packets wait in one queue the stream owns, and go to the link a few
+milliseconds' worth at a time, the socket's own buffer held to a quarter of a second. So the age of
+the queue's front is the truth about the line. Past half a second the pictures' bitrate steps to
+85 % of what the line really carried in the last second; when the queue has been empty for five
+it climbs by 8, then 16, then 30 % a step, and a step that fails makes the next wait longer. A
+narrowed line therefore makes the pictures plainer, never fewer. Only a queue eight seconds old
+(the line all but stopped) is cut to its last keyframe. With a 6 Mbit/s stream and the line cut from
+20 to 2.5 Mbit/s for a while, every picture arrives, 1.6 s late at worst; without the control the
+same stream falls the whole eight seconds behind and drops hundreds (lab `stream`).
+
+**A lost connection** is made again after 1, 2, 4, 8, then every 15 s for two minutes, starting from
+the newest keyframe. A refusal at the first try is final, since the key or the settings are wrong.
+
+**The game never waits.** The capture's worker leaves a packet under a lock; the name's lookup,
+the socket, TLS and the retries are on the stream's own thread. A stream that fails leaves the
+capture and its file running.
 
 THE STREAM KEY is the player's secret. It is typed into the game's settings, kept in the
 operating system's keychain, never written to a log, a capture, a config file, a crash report or
-a diagnostic (diagnostics print `rtmp://…/<key hidden>`), and never in the tree.
+a diagnostic (diagnostics print `rtmps://…/<key hidden>`), and never in the tree. In code:
+
+- `StreamKey` has no conversion to text and wipes its bytes; `secret()` is called by the RTMP client
+  and the key stores alone.
+- Everything a server says passes `redact` before anyone reads it: a refusal repeats the stream's
+  name, which is the key.
+- There is no `stream_key` setting and no command that takes one, since a setting is echoed and
+  saved. A key pasted with the address into `stream_server` is taken out of the setting at once
+  and handed to the game to keep, and an address that cannot be read is not kept at all. A
+  program with nobody at it reads `GE_STREAM_KEY`. (The console's own history holds whatever a
+  player types there, so the key's place is the menu's form.)
+- `rtmp://` without TLS is refused except to this machine, and a server whose certificate the
+  system does not trust is sent nothing.
+- The lab looks for its key in every metric, table, note, failure and file it wrote, and fails on
+  finding it.
+
+**What a game does**: `add_stream_cvars` at startup; a form for the key that shows dots and saves it
+by `system_key_store(game)->save(stream_key_name(settings), key)`; to start, `stream_plan(settings,
+key, plan, error)`, a `LiveStream` of `plan.stream`, and a live capture of `plan.live` with `sink`
+set (and `file`, to keep a copy, or `keep = false`); a light on the screen from `status()`; to stop,
+`live.close` then `stream.close`.
+
+**Still needs a person:** a private test stream to each service with a real key (Twitch takes
+`?bandwidthtest=true` after the key, which shows it to nobody), and an hour of it on a real
+connection.
 
 ## Export to a game's own demos (M23m)
 
@@ -952,7 +1012,7 @@ environment or the game's own settings, never hard-coded in the engine.
 | `capture-run` | Does Fall Line's race export with its own sound, every picture and every sample of it in the file, and is the sound never silence? How much smaller is it as AV1 and Opus, and how close to the uncompressed pictures? | M23d1, M23d2 |
 | `gpu-capture-live` | Does the live capture take every frame and its sound in real time, in sync, with no frame waiting on it? | M23d3 |
 | `screenshot` | How small is a screenshot in each format at a quality, how much does it lose, and how long does it take to pack? | M23k |
-| `stream` | Does an RTMP session to a test ingest in the lab carry every frame, does the bitrate follow a narrowed link and recover, and is the key never printed? | M23e |
+| `stream` | Does a stream to the lab's own ingest carry every picture through a narrowed line and recover, come back after a cut, stop at a refusal, and is the key in none of its output? | M23e |
 | `replay-sync` | How near the truth does the sync place each kind of recording of a made match (server clock, shared events, players seen twice, a fast clock, a late start), and how much of the match is confirmed for a switch of eye? | M23n |
 | `replay-commands` | Do the commands every player ran come back from a recording bit for bit, from the start and from any block alone, and what does a minute of them cost by the number of players? | M84a |
 | `recordings` | How long do the list, its index on disk and a search take among many recordings, and does each search find what it should? | M149a |

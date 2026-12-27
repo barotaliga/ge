@@ -407,6 +407,7 @@ characters.
 | `engine/account/` | Player accounts (`ge::account`, `docs/accounts.md`): the store a master keeps, names reserved by a key folded per game, Argon2id secrets, one-time login codes, the throttle, its log | `net` |
 | `engine/save/` | Saves (`ge::save`, `docs/saves.md`): the save file (header, meta, tagged versioned chunks, directory, XXH64), the state described once for its writer and reader | `save` |
 | `engine/capture/` | Video with sound (`ge::capture`, in `ge_play`; `docs/replays.md`): the Matroska and fragmented MP4 muxers and readers, I420, the encoders, the export's A/V clock, the live capture, the sync fixture | `replay` |
+| `engine/broadcast/` | Streaming to a video service (`ge::broadcast`, `docs/replays.md` § Broadcasting): the stream key and its store, RTMP and FLV, the bitrate by the send queue, reconnects, the lab's ingest | `replay`, `net` |
 | `engine/net/` | Multiplayer networking (`ge::net`, `docs/networking.md`): addresses, the wire, UDP and TCP sockets, links, the simulated network, sessions, LAN discovery, replication; the only place socket headers are included | `net` |
 | `engine/forward/` | Forward (`ge::forward`, `docs/tv.md`): an opaque hop for any game's datagrams, chained by a route set up before the game's handshake; the dial, the allow list, alive, NAT rebinding, capped answers | `net` |
 | `engine/webtransport/` | WebTransport (`ge::webtransport`, `docs/hub.md`): the session a browser page opens (QUIC by ngtcp2, TLS by picotls, the HTTP/3 it needs), its datagrams; the certificate trusted by hash | `net` |

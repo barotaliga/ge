@@ -18,6 +18,7 @@
 
 #include "capture/matroska.hpp"
 #include "capture/mp4.hpp"
+#include "capture/packet_sink.hpp"
 
 namespace ge::capture {
 
@@ -35,13 +36,24 @@ class Mux {
   // Start a file at `path` (in memory with an empty one) in container `c`. A Matroska file
   // named .webm whose tracks a WebM cannot carry (H.264, HEVC, uncompressed) is refused.
   bool open(const std::string& path, Container c, const MatroskaOptions& o, std::string& error);
+  // Everything written goes to `sink` too (packet_sink.hpp); with `alone`, only there: `open` is
+  // then not called and nothing is kept.
+  void also_to(PacketSink* sink, bool alone) {
+    sink_ = sink;
+    alone_ = sink && alone;
+  }
   bool video(int64_t ms, bool key, std::span<const uint8_t> data, std::string& error) {
+    if (sink_) sink_->video(ms, key, data);
+    if (alone_) return true;
     return mp4_on_ ? mp4_.video(ms, key, data, error) : mkv_.video(ms, key, data, error);
   }
   bool audio(int64_t ms, std::span<const uint8_t> data, std::string& error) {
+    if (sink_) sink_->audio(ms, data);
+    if (alone_) return true;
     return mp4_on_ ? mp4_.audio(ms, data, error) : mkv_.audio(ms, data, error);
   }
   bool close(int64_t end_ms, std::string& error) {
+    if (alone_) return true;
     return mp4_on_ ? mp4_.close(end_ms, error) : mkv_.close(end_ms, error);
   }
 
@@ -52,6 +64,8 @@ class Mux {
 
  private:
   bool mp4_on_ = false;
+  PacketSink* sink_ = nullptr;
+  bool alone_ = false;
   MatroskaWriter mkv_;
   Mp4Writer mp4_;
   std::string doc_type_;

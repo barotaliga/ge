@@ -62,6 +62,12 @@
       "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4), defined by IEC 61966-2-1; any conversion from sRGB to linear light holds them"
     },
     {
+      "file": "engine/broadcast/key_store.hpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: an interface of five pure virtual functions (a name, whether it lasts, save, load, erase) and two factories; declarations only, with no name in common"
+    },
+    {
       "file": "engine/camera/ladders.cpp",
       "name": "(file scope)",
       "level": "warn",
@@ -672,12 +678,6 @@
       "name": "TEST",
       "level": "fail",
       "why": "struct: a list of CHECK(has(first_error(...))) lines over our own recipe mistakes: one call shape repeated"
-    },
-    {
-      "file": "tests/tv_web_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "struct: a run of CHECKs of SHA-1 and base64 against the standards' own examples (FIPS 180, RFC 4648, RFC 6455)"
     },
     {
       "file": "tests/viewmodel_held_test.cpp",
