@@ -24,6 +24,7 @@
 #include "brush/living_lamps.hpp"
 #include "brush/pictures.hpp"
 #include "gpu/device.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/files.hpp"
 
 namespace ge::classic::look {
@@ -33,19 +34,8 @@ struct Picture;
 
 namespace shooters_edge::client {
 
-// How a map is lit by the living light.
-struct LivingLook {
-  double learn = 0;     // relight::Spec::learn: how far its lamps learn from its painted light
-  double mood = 0;      // r_living_mood
-  double bright = 1.2;  // r_living_bright: a version 29 map halfway to how it was first shown
-  double dark = 0;      // r_living_dark
-  // The share of that light a fog in the air gives back (render::FlatFog::tint): as bright as the
-  // walls it hides look by it, so a lit hall's fog glows and a dark one's stays dark.
-  double fog = 0.24;
-  // How much light our sky gives as the map's lamp (Options::living_sky), before `bright`: about
-  // 120 over it in the later families. A version 29 map's yards dim with its rooms.
-  double sky = 60;
-};
+// How a map is lit by the living light: its game's (classic/map_look.hpp), then the player's.
+using LivingLook = ge::classic::LivingLook;
 
 // The sky a map is lit by. `ours`: one of our skies is drawn over it, so the whole of it is one
 // broad lamp; else the lamps that stand in for the map's own. `dome`: ours as the map's light is

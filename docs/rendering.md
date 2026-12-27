@@ -1787,7 +1787,7 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   is read from the cache. The same light stays where the lamps' cannot be made: a map with no lamp
   or sky it knows, no thread or memory for the work, a browser without threads. That is one status
   line, never an error; with no cache folder the light is worked out again at every load.
-- **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
+- **What suits a family** (`living_look`, off the games' rows in `classic/map_look.cpp`). A version 29 map's lights say how bright they are: the
   lamps alone decide (`r_living_mood` 0) at `r_living_bright` 1.2. In 38 and 46 maps they learn it from
   the painted light (`Spec::learn` 0.03), with a mood of 1, at 3 in 38 maps and at 2.6 in 46
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye

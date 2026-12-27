@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/client/hung_lamps.hpp"
 
@@ -56,9 +57,7 @@ void check_set(const char* named) {
 }  // namespace
 
 TEST(every_games_lamps_are_built_to_the_brief) {
-  for (const char* named : kLampSets) check_set(named);
-  CHECK(lamp_set_for(0) == kLampSets[0] && lamp_set_for(38) == kLampSets[1]);
-  CHECK(lamp_set_for(46) == kLampSets[2] && lamp_set_for(47) == kLampSets[3]);
+  for (const ge::classic::MapLook& row : ge::classic::map_looks()) check_set(row.lamps.set);
 }
 
 TEST(a_lamp_is_turned_the_way_its_fitting_looks) {

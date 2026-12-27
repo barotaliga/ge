@@ -6,6 +6,7 @@
 // ge:keywords world_reload_due reload-watch
 // ge:keywords hear_worlds_on set_world_hdr
 // ge:skill render brush shooter
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/xray.hpp"
 
@@ -317,7 +318,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
   load.lamps = f.lamp_set;
-  load.game_torch = f.scene.map.family < ge::brush::Family::v38;
+  load.game_torch = ge::classic::map_look(f.scene.map).lamps.own_torch;
   load.own_weapons = f.own_weapons;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
@@ -418,8 +419,9 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   // The classic look under vid_ref gl: the held weapons' skins raised to the 3D-card renderer's
   // gamma, as the world's textures and its models' skins are (world_draw_read.cpp).
   {
-    const ge::classic::content::Profile* light = f->scene.map.family == ge::brush::Family::v38
-                                                     ? ge::classic::content::find_profile("q2")
+    const ge::classic::MapLook& of = ge::classic::map_look(f->scene.map);
+    const ge::classic::content::Profile* light = of.light_by_row
+                                                     ? ge::classic::content::find_profile(of.game)
                                                      : &ge::classic::content::q1_profile();
     const double g = light != nullptr ? light->gl_gamma : 1;
     if (look::look_of(picture) == look::Look::classic && !picture.software() && g > 0 && g != 1 &&

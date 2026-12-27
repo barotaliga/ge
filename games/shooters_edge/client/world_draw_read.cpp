@@ -4,6 +4,7 @@
 // ge:summary The world read behind the window: scene, sky box, grade, probe, materials, models
 // ge:keywords world-draw read_world sky-box far-land light-probe
 // ge:skill render brush shooter
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/xray.hpp"
 
@@ -180,10 +181,11 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
                   const look::Picture& picture, std::string_view map) {
   const bool typed = picture.sky_typed.for_map(map);
   std::string name = typed ? picture.sky_typed.name : picture.sky_name;
-  if (scene.map.family == ge::brush::Family::v38) {
+  // The map's own game may say its sky (ClientModule::map_sky), and how it turns.
+  if (const ClientModule* m = client_module(ge::classic::map_look(scene.map).game);
+      m != nullptr && m->map_sky != nullptr) {
     std::string sky, sky_axis, sky_rotate;
-    for (const ClientModule* m : client_modules())
-      if (m->map_sky != nullptr && m->map_sky(scene.map, sky, sky_axis, sky_rotate)) break;
+    m->map_sky(scene.map, sky, sky_axis, sky_rotate);
     if (name.empty()) name = sky;
     std::istringstream axis(sky_axis);
     for (double& a : scene.sky_axis)
@@ -361,7 +363,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              "; the game's own figure is drawn. next: set it to classic or warden");
   // What of ours only a mission pack or a later game has is read when one is played.
   const bool packs =
-      content.id == "rtcw" || ge::classic::content::plays_mission_pack(files, content);
+      content.pack_things || ge::classic::content::plays_mission_pack(files, content);
   std::string no_weapons;  // cr_items se: weapons and boxes of our own for the game's
   load.own_weapons = r->own_weapons =
       picture.own_things ? ge::classic::own_weapons(&no_weapons, packs) : nullptr;
@@ -379,11 +381,12 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // r_lamps: lamps of our own where the map's lights are unseen, under the light that needs them.
   const bool relit = living_wanted(look::look_of(picture), picture);
   const LampMode lamps = relit ? lamp_mode(picture.lamps) : LampMode::none;
+  const ge::classic::LampRow& hung =
+      ge::classic::map_look(ge::brush::family_of(map.file), bsp_version(map.file)).lamps;
   std::string no_lamps;
   if (lamps != LampMode::none)
-    load.lamps = r->lamp_set =
-        ge::classic::own_items(lamp_set_for(bsp_version(map.file)), &no_lamps);
-  load.game_torch = ge::brush::family_of(map.file) < ge::brush::Family::v38;
+    load.lamps = r->lamp_set = ge::classic::own_items(hung.set, &no_lamps);
+  load.game_torch = hung.own_torch;
   if (!no_lamps.empty())
     ge::core::output::status(
         "shooters_edge: r_lamps: " + no_lamps +
@@ -537,8 +540,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     }
   }
   r->has_map = true;
-  // A Quake II map's sky is its box: our sky's style is picked by what the box shows.
-  if (r->scene.map.family == ge::brush::Family::v38 && r->scene.sky_box_face > 0)
+  // A sky that is its box: our sky's style is picked by what the box shows.
+  if (ge::classic::map_look(r->scene.map).sky_by_box && r->scene.sky_box_face > 0)
     r->scene.sky_colours = ba::sky_box_colours(r->scene);
   read_map_sky(*r, map.name, map_game);
   {
