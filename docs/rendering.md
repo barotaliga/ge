@@ -1569,6 +1569,10 @@ out at the pixel, every frame, from the lamps as they are now.
   GPU's walk asks the same picture (`trace_passes`), kept after the triangles in their own buffer. A
   scene with none is worked out bit for bit as before in the same time; with a tenth of its faces cut
   out, a map of 45,000 triangles and 2,300 lamps took 89 s instead of 83.
+- **One lamp is one light.** A mapper piles lights into one lamp to make it brighter, up to four. A
+  figure throws the shadows of the few lamps that light it most, and a tile names eight, so the
+  maps' point lights of one style within 30 cm are joined before the field is built
+  (`kits/brush/living_lamps.hpp`, `kOneLampM`): as bright two metres off, the brightest hue kept.
 - **A wide lamp glows on its own wall.** A flame hung 20 cm off a wall is not a point: its light
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
