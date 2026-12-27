@@ -14,12 +14,15 @@
 #include <string>
 #include <utility>
 
+#include "gen3/bot_server.hpp"
 #include "gen3/lines.hpp"
 #include "gen3/match_log.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
+#include "gen3/vm_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/net/gen3_file_words.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
@@ -48,6 +51,7 @@ namespace {
 
 constexpr const char* kFirstMatchMap = "mp_beach";
 constexpr int64_t kPassUs = 5000;
+constexpr int32_t kBotThinkMs = 50;
 
 using Words = std::vector<std::string>;
 
@@ -77,17 +81,23 @@ struct Game {
 Game& of(void* g) { return *static_cast<Game*>(g); }
 const Game& of(const void* g) { return *static_cast<const Game*>(g); }
 
+// What this game's bots have of the shared settings: they never chat, read no character's files,
+// and neither blast jump nor throw a hook; they think each frame of the server.
+g3::BotServerDefaults bots_have() {
+  return {.think_ms = kBotThinkMs,
+          .rocket_jumps = false,
+          .without = {"bot_nochat", "bot_fastchat", "bot_rocketjump", "bot_grapple",
+                      "bot_reloadcharacters"}};
+}
+
+// The bots' settings as they stand, handed to the roster and to the bots.
+void set_bots(Game& g) {
+  g.roster.set = g3::bot_server_settings(g.cvars, bots_have());
+  if (g.serve.bots) g.serve.bots->think_ms = g.roster.set.think_ms;
+}
+
 void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
-  v.bind({.name = "bot_minplayers",
-          .fallback = "0",
-          .flags = con::kServer | con::kServerInfo,
-          .help = "How many players the match is kept at, with bots where people are missing.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = kRtcwMaxClients,
-          .values = "0: no bots but those added by name (the default); a number of players",
-          .related = "addbot g_spSkill"},
-         &roster.least);
+  g3::add_bot_server_settings(v, bots_have());
   v.bind({.name = "g_spSkill",
           .fallback = "2",
           .flags = con::kServer,
@@ -180,6 +190,9 @@ int32_t type_on(Game& g, const RtcwServeLevel& level) {
   return type_for(g, level.name, std::atoi(flags.c_str()));
 }
 
+// The settings that are cheats follow the map's word on them.
+void allow_cheats(Game& g, bool on) { g.cvars.set("sv_cheats", on ? "1" : "0", con::Source::code); }
+
 bool start_map(Game& g, const std::string& name, bool cheats) {
   std::string why;
   if (rtcw_campaign_map(g.files, name)) {
@@ -194,6 +207,7 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   }
   const int32_t type = type_on(g, *fresh);
   g.cvars.set("g_gametype", std::to_string(type), con::Source::code);
+  allow_cheats(g, cheats);
   sv::rtcw_match_settings_start(g.cvars, g.serve.settings_told);
   sv::RtcwRulesSettings& set = g.serve.rules.set;
   set.cheats = cheats;
@@ -218,6 +232,7 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   g.owner.desk.map = g.level->name;
   g.said.push_back(ok ? "Playing " + g.level->name + "."
                       : g.level->name + " cannot be played: " + g.serve.fault + ".");
+  set_bots(g);
   if (ok) rtcw_roster_level(g.roster, g.serve, g.level->name, g.said);
   return ok;
 }
@@ -268,7 +283,9 @@ bool run_own(Game& g, const std::string& line) {
   else if (is("addbot"))
     rtcw_roster_add(g.roster, g.serve, words, g.said);
   else
-    return g3::server_line(g.serve.host.end, g.owner.desk, words, g.said) ||
+    return gen3_file_line(g.files, words, g.said) ||
+           g3::vm_line(words, "qagame", nullptr, g.said) ||
+           g3::server_line(g.serve.host.end, g.owner.desk, words, g.said) ||
            g3::setting_line(g.cvars, words, g.said);
   return true;
 }
@@ -301,6 +318,7 @@ void pass(Game& g, int64_t now_us) {
   g.serve.serve_frame(now_us);
   look_after(g);
   keep_log(g);
+  set_bots(g);
   rtcw_roster_frame(g.roster, g.serve, g.said);
   rtcw_owner_after(
       g.owner, g.serve, now_us, g.serve.host.socket == &g.idle,
@@ -322,6 +340,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
   g.open = true;
   g.serve.host.end.game_folder = g.told.mod;
   g.serve.host.end.make_room = [&g](int slot) { return rtcw_serve_bot_leaves(g.serve, slot); };
+  allow_cheats(g, g.config.rules.cheats);
   set_rules(g, g.told);
   if (!start_map(g, g.first_map, g.config.rules.cheats)) {
     error = g.said.empty() ? "The map cannot be played." : g.said.back();

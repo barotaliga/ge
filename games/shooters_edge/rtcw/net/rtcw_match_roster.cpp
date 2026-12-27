@@ -192,12 +192,13 @@ int one_too_many(const RtcwMpServe& serve) {
 
 void keep_number(RtcwRoster& roster, RtcwMpServe& serve, std::vector<std::string>& said) {
   const int32_t now = serve.time;
-  if (roster.least <= 0 || (now < roster.looks_ms && roster.looks_ms - now <= kLooksMs)) return;
+  const int32_t least = roster.set.enabled ? roster.set.fill_to : 0;
+  if (least <= 0 || (now < roster.looks_ms && roster.looks_ms - now <= kLooksMs)) return;
   roster.looks_ms = now + kLooksMs;
   const auto in = int32_t(std::ranges::count_if(serve.rules.seats, playing));
-  if (in < roster.least) {
+  if (in < least) {
     let_in(roster, serve, chosen(roster, serve), said);
-  } else if (in > roster.least) {
+  } else if (in > least) {
     if (rtcw_serve_bot_leaves(serve, one_too_many(serve))) serve.serve_carry();
   }
 }
@@ -225,6 +226,9 @@ void rtcw_roster_level(RtcwRoster& roster, RtcwMpServe& serve, const std::string
   roster.asked = false;
   roster.coming = {};
   if (!serve.bots) rtcw_serve_bot_map(serve, nullptr);
+  if (!roster.set.enabled)
+    for (int slot = 0; slot < int(serve.rules.seats.size()); ++slot)
+      rtcw_serve_bot_leaves(serve, slot);
   if (std::ranges::any_of(serve.bots->all, &sv::RtcwBot::in)) ask_bot_map(roster, serve, said);
 }
 
@@ -238,6 +242,10 @@ void rtcw_roster_frame(RtcwRoster& roster, RtcwMpServe& serve, std::vector<std::
 
 void rtcw_roster_add(RtcwRoster& roster, RtcwMpServe& serve, const std::vector<std::string>& words,
                      std::vector<std::string>& said) {
+  if (!roster.set.enabled) {
+    said.emplace_back("Bots are not allowed here. Set bot_enable to 1 and start a map.");
+    return;
+  }
   sv::RtcwBotJoin how = chosen(roster, serve);
   const ClassName* as = nullptr;
   bool named_side = false;
@@ -279,7 +287,7 @@ void rtcw_roster_add(RtcwRoster& roster, RtcwMpServe& serve, const std::vector<s
 
 void rtcw_roster_fill(RtcwRoster& roster, RtcwMpServe& serve, int count,
                       std::vector<std::string>& said) {
-  while (count-- > 0 && let_in(roster, serve, chosen(roster, serve), said)) {
+  while (roster.set.enabled && count-- > 0 && let_in(roster, serve, chosen(roster, serve), said)) {
   }
 }
 

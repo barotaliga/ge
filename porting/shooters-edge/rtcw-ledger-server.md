@@ -131,7 +131,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.showdrop | showdrop 0, temp | prints dropped and out-of-order packets | engine | done | `kits/gen3/server_settings.hpp`, the game's own default handed in; tests/gen3_server_settings_test.cpp |
 | cvar.net_port | net_port 27960 (from the platform layer) | the server's UDP port; browsers scan four ports from 27960 | engine | done | engine/server/server_cvars.cpp |
 | cvar.net_ip | net_ip "localhost" (platform layer) | the address to listen on | engine | done | engine/server/server_cvars.cpp |
-| cvar.bot_enable | bot_enable 1 / 0, latch at spawn | bots and the bot library on; SP casts need it and the single player type turns it on | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_enable | bot_enable 1 / 0, latch at spawn | bots and the bot library on; SP casts need it and the single player type turns it on | engine | done | `kits/gen3/bot_server.hpp`: no bot is let in from the next map on; tests/rtcw_match_dedicated_test.cpp |
 | cvar.bot_developer | bot_developer 0 | bot developer mode | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_debug | bot_debug 0 | draws bot debugging (with the next ones) | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_groundonly | bot_groundonly 1 | debug drawing shows only ground faces of areas | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
@@ -139,14 +139,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.bot_highlightarea | bot_highlightarea 0 | debug drawing highlights an area | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_testhidepos | bot_testhidepos 0 | debug: tests hide spots | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_testroutevispos | SP: bot_testroutevispos 0 | debug: tests the first visible place along a route | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
-| cvar.bot_thinktime | bot_thinktime 100 | milliseconds between bot thinks | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
-| cvar.bot_reloadcharacters | bot_reloadcharacters 0 | reloads bot characters every time | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_thinktime | bot_thinktime 100 | milliseconds between bot thinks | engine | done | `kits/gen3/bot_server.hpp`, 50 by default; `rtcw_match_bots.cpp`; tests/rtcw_match_dedicated_test.cpp |
+| cvar.bot_reloadcharacters | bot_reloadcharacters 0 | reloads bot characters every time | engine | not-taken | our design: Wolfenstein's bots are ours, and read no character files |
 | cvar.bot_testichat | bot_testichat 0 | tests bot opening chats | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_testrchat | bot_testrchat 0 | tests bot reply chats | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
-| cvar.bot_fastchat | bot_fastchat 0 | bots chat often | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
-| cvar.bot_nochat | bot_nochat 0 | bots never chat | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
-| cvar.bot_grapple | bot_grapple 0 | bots may use a grapple | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
-| cvar.bot_rocketjump | bot_rocketjump 1 | bots may rocket jump | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_fastchat | bot_fastchat 0 | bots chat often | engine | not-taken | our design: Wolfenstein's bots are ours, and never chat |
+| cvar.bot_nochat | bot_nochat 0 | bots never chat | engine | not-taken | our design: Wolfenstein's bots are ours, and never chat |
+| cvar.bot_grapple | bot_grapple 0 | bots may use a grapple | engine | not-taken | our design: Wolfenstein's bots are ours, and throw no hook |
+| cvar.bot_rocketjump | bot_rocketjump 1 | bots may rocket jump | engine | not-taken | our design: Wolfenstein's bots are ours, and do not blast jump |
 | cvar.bot_miniplayers | bot_miniplayers 0 | least players kept in the game with bots | engine | done | `kits/gen3/bot_server.hpp`: the other spelling of `bot_minplayers`, which fills the match; tests/gen3_bot_server_test.cpp |
 
 ## Setting flags

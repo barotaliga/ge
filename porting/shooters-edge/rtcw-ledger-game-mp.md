@@ -251,19 +251,19 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_scriptDebug | g_scriptDebug "0" | prints each entity script action as it runs | game | done | each step as it runs, on the server console; `rtcw_match_log_test` |
 | cvar.g_arenasFile | g_arenasFile "" (I R) | arena list override for bots | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_bot_fill.cpp) |
 | cvar.g_botsFile | g_botsFile "" (I R) | bot list override | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
-| cvar.bot_enable | bot_enable (game reads) | when 1 the game sets up the bot AI and botlib at map start | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
+| cvar.bot_enable | bot_enable (game reads) | when 1 the game sets up the bot AI and botlib at map start | engine | done | `kits/gen3/bot_server.hpp`: no bot is let in from the next map on; tests/rtcw_match_dedicated_test.cpp |
 | cvar.bot_minplayers | bot_minplayers "0" (SI) | fill teams with bots up to this many players | engine | done | rtcw/net/rtcw_match_dedicated, rtcw/net/rtcw_match_roster |
 | cvar.g_spSkill | g_spSkill (game reads) | default bot skill for addbot | engine | done | rtcw/net/rtcw_match_dedicated, rtcw/net/rtcw_match_roster |
-| cvar.bot_thinktime | bot_thinktime "100" | ms between bot AI thinks | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_brain.cpp) |
+| cvar.bot_thinktime | bot_thinktime "100" | ms between bot AI thinks | engine | done | `kits/gen3/bot_server.hpp`, 50 by default; `rtcw_match_bots.cpp`; tests/rtcw_match_dedicated_test.cpp |
 | cvar.memorydump | memorydump "0" | set to dump botlib memory use | engine | missing | rank 3:  |
-| cvar.bot_rocketjump | bot_rocketjump "1" | bots may rocket jump | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_brain.cpp) |
-| cvar.bot_grapple | bot_grapple "0" | bots may use the grapple | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_fastchat | bot_fastchat "0" | bots chat without the reply delay | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_nochat | bot_nochat "0" | bots never chat | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_testrchat | bot_testrchat "0" | test all reply chats | engine | missing | rank 3:  |
-| cvar.bot_testichat | bot_testichat (read) | test the bot's initial chat | engine | missing | rank 3:  |
-| cvar.bot_developer | bot_developer (read) | botlib developer prints, passed to the library | engine | missing | rank 3:  |
-| cvar.bot_reloadcharacters | bot_reloadcharacters (read) | reload bot character files each time | engine | missing | rank 3: in q3 module: lift to kit (kits/gen3/mod_bots_world.cpp reads it) |
+| cvar.bot_rocketjump | bot_rocketjump "1" | bots may rocket jump | engine | not-taken | our design: Wolfenstein's bots are ours, and do not blast jump |
+| cvar.bot_grapple | bot_grapple "0" | bots may use the grapple | engine | not-taken | our design: Wolfenstein's bots are ours, and throw no hook |
+| cvar.bot_fastchat | bot_fastchat "0" | bots chat without the reply delay | engine | not-taken | our design: Wolfenstein's bots are ours, and never chat |
+| cvar.bot_nochat | bot_nochat "0" | bots never chat | engine | not-taken | our design: Wolfenstein's bots are ours, and never chat |
+| cvar.bot_testrchat | bot_testrchat "0" | test all reply chats | engine | not-taken | our design, as on the server's side of this ledger: a developer-only switch for the original's internals |
+| cvar.bot_testichat | bot_testichat (read) | test the bot's initial chat | engine | not-taken | our design, as on the server's side of this ledger: a developer-only switch for the original's internals |
+| cvar.bot_developer | bot_developer (read) | botlib developer prints, passed to the library | engine | not-taken | our design, as on the server's side of this ledger: a developer-only switch for the original's internals |
+| cvar.bot_reloadcharacters | bot_reloadcharacters (read) | reload bot character files each time | engine | not-taken | our design: Wolfenstein's bots are ours, and read no character files |
 | cvar.max_aaslinks | max_aaslinks (read) | botlib area link budget | engine | missing | rank 3:  |
 | cvar.max_levelitems | max_levelitems (read) | botlib level item budget | engine | missing | rank 3: kits/gen3/mod_bots_world.cpp has the name |
 | cvar.autolaunchbspc | autolaunchbspc (read) | botlib launches the area compiler when a map lacks its .aas | engine | missing | rank 3:  |
