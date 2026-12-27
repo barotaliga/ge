@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <iterator>
 
 #include "replay/recordings_page_state.hpp"
 
@@ -51,15 +52,6 @@ console::CvarSpec columns_spec() {
               "out is hidden"};
 }
 
-// A letter's last byte, or the whole of one written in several.
-void drop_letter(std::string& s) {
-  while (!s.empty()) {
-    const auto c = static_cast<unsigned char>(s.back());
-    s.pop_back();
-    if ((c & 0xC0) != 0x80) return;
-  }
-}
-
 bool hit(const ui::Rect& r, ui::Vec2 at) { return r.w > 0 && r.contains(at.x, at.y); }
 
 // The box under the pointer, `none` when there is none.
@@ -77,6 +69,15 @@ bool lies_in(const std::string& path, const std::string& folder) {
 }
 
 }  // namespace
+
+// A letter's last byte, or the whole of one written in several.
+void drop_letter(std::string& s) {
+  while (!s.empty()) {
+    const auto c = static_cast<unsigned char>(s.back());
+    s.pop_back();
+    if ((c & 0xC0) != 0x80) return;
+  }
+}
 
 size_t stepped(size_t at, size_t count, const RecordingsInput& in, size_t page) {
   if (count == 0) return 0;
@@ -102,33 +103,50 @@ int64_t RecordingsPage::State::goes_on_at(const RecordingFacts& f) const {
   return m->watched_ms - kBackMs;
 }
 
-// One list's rows into `found`. A match recorded more than once is one row: its fullest recording,
+// One list's rows that answer. A match recorded more than once is one row: its fullest recording,
 // or the one that answered where words or a folder were asked for.
-void RecordingsPage::State::find_in(const RecordingRows& rows, bool packed) {
+std::vector<RecordingsPage::State::Found> RecordingsPage::State::find_in(Found::In in) const {
+  std::vector<Found> out;
   const Place& place = places[place_at];
-  if (packed ? !place.folder.empty() : place.packed) return;
+  const bool theirs = in == Found::In::net;
+  if (in == Found::In::packed ? !(place.folder.empty() && place.site.empty()) : place.packed)
+    return out;
+  if (in == Found::In::read && !place.site.empty()) return out;
+  const RecordingRows& rows = rows_of({0, in});
   const bool everything = words.empty() && place.folder.empty();
   std::vector<bool> told_of(rows.groups.all.size());
   for (const RecordingHit& h :
        search_recordings(rows, words, order, player_today(), marks(), mine())) {
     if (!place.folder.empty() && !lies_in(rows[h.row].path, place.folder)) continue;
+    if (theirs && !listed(rows[h.row], place)) continue;
     uint32_t row = h.row;
     if (h.row < rows.groups.copies_of.size() && rows.groups.copies_of[h.row] >= 0) {
       const auto group = static_cast<size_t>(rows.groups.copies_of[h.row]);
       if (told_of[group]) continue;
       told_of[group] = true;
-      if (everything) row = rows.groups.all[group].rows.front();
+      if (everything && !theirs) row = rows.groups.all[group].rows.front();
     }
-    found.push_back({row, packed});
+    out.push_back({row, in});
   }
+  return out;
 }
 
-// The list again, the row picked still picked wherever it went.
+// The list again, the row picked still picked wherever it went: a recording fetched from the net is
+// its file from then on.
 void RecordingsPage::State::find() {
-  const std::string kept = at < found.size() ? facts(found[at]).path : std::string();
+  std::string kept = at < found.size() ? facts(found[at]).path : std::string();
+  if (setup.net != nullptr)
+    if (std::string file = setup.net->file_of(kept); !file.empty()) kept = std::move(file);
+  const std::vector<Found> here = find_in(Found::In::read), theirs = find_in(Found::In::net),
+                           shipped_ones = find_in(Found::In::packed);
   found.clear();
-  find_in(*read, false);
-  find_in(*shipped, true);
+  found.reserve(here.size() + theirs.size() + shipped_ones.size());
+  const auto row = [&](const Found& f) -> const Recording& { return *rows_of(f).list[f.row]; };
+  std::merge(here.begin(), here.end(), theirs.begin(), theirs.end(), std::back_inserter(found),
+             [&](const Found& a, const Found& b) {
+               return stands_before(row(a), row(b), order, marks());
+             });
+  found.insert(found.end(), shipped_ones.begin(), shipped_ones.end());
   found_words = words;
   found_order = order;
   found_marks = marks() != nullptr ? marks()->number() : 0;
@@ -151,23 +169,33 @@ void RecordingsPage::State::list_folders() {
   if (setup.cvars != nullptr)
     if (const console::Cvar* c = setup.cvars->find("demo_folders"))
       for (std::string& f : folder_words(c->value)) folders.push_back({std::move(f), false});
-  folder_at = std::min(folder_at, folders.size());
+  if (setup.net != nullptr)
+    for (const NetSite& s : setup.net->sites())
+      folders.push_back({.path = s.shown, .site = true, .says = says_of(s)});
+  folder_at = std::min(folder_at, folders.size() + (setup.net != nullptr ? 1 : 0));
 }
 
 // Everything, each folder, and what the game ships; the place listed stays when it is still there.
 void RecordingsPage::State::list_places() {
   const Place was = place_at < places.size() ? places[place_at] : Place{};
-  places.assign(1, {"ALL DEMOS", "", false});
+  places.assign(1, {.name = "ALL DEMOS", .folder = ""});
   list_folders();
   for (const Folder& f : folders) {
+    if (f.site) {
+      places.push_back({.name = f.path, .folder = "", .site = f.path});
+      continue;
+    }
     const std::filesystem::path path(f.path);
     const std::string name = (path.has_filename() ? path : path.parent_path()).filename().string();
-    places.push_back({name.empty() ? f.path : name, f.path, false});
+    places.push_back({.name = name.empty() ? f.path : name, .folder = f.path});
   }
-  if (shipped->size() > 0) places.push_back({"THE GAME'S OWN", "", true});
+  if (shipped->size() > 0)
+    places.push_back({.name = "THE GAME'S OWN", .folder = "", .packed = true});
   place_at = 0;
   for (size_t i = 0; i < places.size(); i++)
-    if (places[i].folder == was.folder && places[i].packed == was.packed) place_at = i;
+    if (places[i].folder == was.folder && places[i].packed == was.packed &&
+        places[i].site == was.site)
+      place_at = i;
 }
 
 void RecordingsPage::State::list_columns() {
@@ -212,7 +240,8 @@ const RecordingFacts* RecordingsPage::selection() const { return st_->picked(); 
 const std::string& RecordingsPage::words() const { return st_->words; }
 const std::string& RecordingsPage::tag_words() const { return st_->tag_words; }
 bool RecordingsPage::typing() const {
-  return st_->focus == State::Focus::search || st_->focus == State::Focus::tags;
+  return st_->focus == State::Focus::search || st_->focus == State::Focus::tags ||
+         st_->focus == State::Focus::address;
 }
 bool RecordingsPage::tagging() const { return st_->focus == State::Focus::tags; }
 bool RecordingsPage::on_folders() const { return st_->focus == State::Focus::folders; }
@@ -248,6 +277,8 @@ void RecordingsPage::open(RecordingsSetup setup) {
   st.side = RecordingsSide::scores;
   st.told = nullptr;
   st.at = 0;
+  st.wish = {};
+  st.ask_net();
   st.show(RecordingsView::list);
   st.list_places();
   st.find();
@@ -258,6 +289,7 @@ void RecordingsPage::refresh() {
   State& st = *st_;
   st.list_columns();
   st.take_copied();
+  st.take_net();
   bool stale = st.found_words != st.words || st.found_order != st.order ||
                (st.marks() != nullptr && st.marks()->number() != st.found_marks);
   if (st.setup.library != nullptr) {
@@ -280,6 +312,7 @@ void RecordingsPage::refresh() {
 RecordingsResult RecordingsPage::input(const RecordingsInput& in) {
   refresh();
   State& st = *st_;
+  if (const RecordingsResult out = st.grant(); out != RecordingsResult::none) return out;
   if (steps(in) || in.accept || in.back || in.click || !in.typed.empty()) st.note.clear();
   RecordingsResult out = RecordingsResult::none;
   switch (st.view) {
@@ -287,7 +320,7 @@ RecordingsResult RecordingsPage::input(const RecordingsInput& in) {
       out = st.press_board(in);
       break;
     case RecordingsView::folders:
-      out = st.press_folders(in);
+      out = st.focus == State::Focus::address ? st.press_address(in) : st.press_folders(in);
       break;
     case RecordingsView::columns:
       st.press_columns(in);
@@ -306,6 +339,7 @@ RecordingsResult RecordingsPage::State::play(const Found& f, RecordingStart from
     note = facts_of.why.empty() ? "This demo cannot be read." : facts_of.why;
     return RecordingsResult::none;
   }
+  if (wants_file(facts_of, 0, from)) return RecordingsResult::none;
   std::string why;
   if (setup.check && !setup.check(facts_of, why)) {
     note = why.empty() ? "This demo cannot be played." : why;
@@ -335,7 +369,13 @@ RecordingsResult RecordingsPage::State::press_letter(char letter) {
     open_side(side == s ? RecordingsSide::scores : s);
     return RecordingsResult::none;
   };
-  switch (letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter) {
+  if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
+  // These read the file itself.
+  if (f != nullptr && ((letter == 'h' && has_side(RecordingsSide::moments)) ||
+                       (letter == 'p' && has_side(RecordingsSide::players)) || letter == 'x' ||
+                       (letter == 'v' && setup.films.make)))
+    if (wants_file(*f, letter)) return RecordingsResult::none;
+  switch (letter) {
     case ' ':
       if (f != nullptr) show(RecordingsView::board);
       break;
@@ -408,6 +448,7 @@ RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
     return RecordingsResult::none;
   }
   if (in.relist && setup.library != nullptr) setup.library->refresh();
+  if (in.relist && setup.net != nullptr) setup.net->ask_again();
   if (in.click && hit(boxes.search, in.pointer)) {
     focus = Focus::search;
     return RecordingsResult::none;
@@ -534,13 +575,24 @@ RecordingsResult RecordingsPage::State::press_folders(const RecordingsInput& in)
     return RecordingsResult::none;
   }
   const size_t pointed = under(boxes.rows, in, boxes.rows.size());
-  const bool on_row = pointed < boxes.rows.size() && pointed + top <= folders.size();
-  folder_at = stepped(folder_at, folders.size() + 1, in, fits);
+  const size_t all = folders.size() + (setup.net != nullptr ? 2 : 1);
+  const bool on_row = pointed < boxes.rows.size() && pointed + top < all;
+  folder_at = stepped(folder_at, all, in, fits);
   if (on_row) folder_at = pointed + top;
   const bool a_folder = folder_at < folders.size();
   const bool go = in.accept || (in.click && on_row);
   if (a_folder && folders[folder_at].own && (go || in.remove)) {
     note = "The game's own folder is always searched.";
+    return RecordingsResult::none;
+  }
+  if (folder_at > folders.size() || (a_folder && folders[folder_at].site)) {
+    if (in.remove && a_folder) {
+      setup.net->remove_site(folder_at - (folders.size() - sites()));
+      list_folders();
+    } else if (go) {
+      address = a_folder ? folders[folder_at].path : std::string();
+      focus = Focus::address;
+    }
     return RecordingsResult::none;
   }
   if (in.remove && a_folder && setup.cvars != nullptr) {
@@ -588,6 +640,7 @@ size_t RecordingsPage::State::own_folders() const {
 void RecordingsPage::folder_picked(const std::string& path) {
   State& st = *st_;
   if (path.empty() || st.setup.cvars == nullptr) return;
+  if (st.folder_at < st.folders.size() && st.folders[st.folder_at].site) return;
   const bool taken =
       st.folder_at < st.folders.size()
           ? change_recording_folder(*st.setup.cvars, st.folder_at - st.own_folders(), path)
@@ -610,7 +663,8 @@ size_t RecordingsPage::first_row(size_t fits) {
   st.fits = std::max<size_t>(1, fits);
   switch (st.view) {
     case RecordingsView::folders:
-      keep_in_view(st.top, st.folder_at, st.folders.size() + 1, st.fits);
+      keep_in_view(st.top, st.folder_at, st.folders.size() + (st.setup.net != nullptr ? 2 : 1),
+                   st.fits);
       break;
     case RecordingsView::columns:
       keep_in_view(st.top, st.column_at, st.column_rows.size(), st.fits);

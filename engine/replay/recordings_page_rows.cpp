@@ -105,7 +105,7 @@ bool RecordingsPage::tied_to_next(size_t i) const {
   if (i + 1 >= count()) return false;
   const State::Found &a = st_->found[i], &b = st_->found[i + 1];
   const std::vector<int32_t>& of = st_->rows_of(a).groups.series_of;
-  return a.packed == b.packed && a.row < of.size() && b.row < of.size() && of[a.row] >= 0 &&
+  return a.in == b.in && a.row < of.size() && b.row < of.size() && of[a.row] >= 0 &&
          of[a.row] == of[b.row];
 }
 
@@ -132,6 +132,7 @@ std::vector<size_t> board_order(const RecordingFacts& f) {
 }
 
 std::string when_text(const RecordingFacts& f) {
+  if (f.when_s() == 0) return {};  // a site that does not say
   const DemoClock at = demo_clock(f.when_s(), local_utc_offset(f.when_s()));
   return std::to_string(at.year) + '-' + two(at.month) + '-' + two(at.day) + ' ' + two(at.hour) +
          ':' + two(at.minute);

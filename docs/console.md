@@ -779,12 +779,19 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
   (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
   the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder
   off the list; the files stay.
+- **Demos on the net.** A game that hands in a `NetRecordings` (`docs/replays.md` § Recordings on the
+  net) gets the player's sites (`demo_sources`) in the same page. They are asked when the page opens,
+  and what they list stands among the player's own files in the page's order; each site is a place
+  LEFT and RIGHT reach. ENTER fetches the picked one, the foot tells how much of it is here, and it
+  plays once it is, if it is still the one picked; otherwise it only comes. H, P, V and X fetch first
+  in the same way. In the folders' list the sites follow the folders, each with how many it lists,
+  ASKING or NO ANSWER; ENTER on one, or on ADD FROM THE NET, types an address.
 - **Playing.** ENTER runs the game's check: a refusal shows its reason and the page stays.
 - **Looks.** The page is drawn on the engine's list page (`docs/console.md` § The list page), in the
   letters a game lends (`draw(out, letters, caret)`) or in the engine's own (`draw(out, style)`).
   `problems` lists what did not fit.
 
-The `recordings` lab pictures every view over made-up matches.
+The `recordings` lab pictures every view over made-up matches, and over a site on this machine.
 
 ## The drop-down console
 

@@ -1,0 +1,644 @@
+// The sites asked and the recordings fetched. Each site's list is read by a worker of its own from
+// the first question to the last archive looked into; one more worker makes the rows of all of
+// them, and one fetches. The game's thread only takes what they have finished.
+//
+// ge:summary Sites' lists read and recordings fetched by workers, rows of them all, files checked
+// ge:keywords net_recordings workers list-site look-into-archives ranged-reads git-blob sha256
+// ge:keywords part-file rename kept_at rows
+// ge:skill replay net
+// ge:test tests/replay_recordings_page_net_test.cpp
+#include "replay/net_recordings.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <map>
+#include <mutex>
+#include <thread>
+
+#include "assets/sha256.hpp"
+#include "net/http_fetch.hpp"
+#include "net/sha1.hpp"
+#include "replay/demo_name.hpp"
+#include "vfs/browse.hpp"
+#include "vfs/unpack.hpp"
+
+namespace ge::replay {
+
+namespace {
+
+namespace fs = std::filesystem;
+using State = NetFetch::State;
+
+constexpr double kAgainS = 600;
+constexpr size_t kMostList = size_t{64} << 20;  // bytes of a list, or of an archive's directory
+constexpr size_t kMostFile = size_t{1} << 30;   // of a recording
+constexpr size_t kWindow = size_t{64} << 10;    // the least asked of an archive at once
+constexpr size_t kManyArchives = 64;            // with more than these at one site ...
+constexpr uint64_t kSmallArchive = uint64_t{4} << 20;  // ... those under this are not looked into
+constexpr size_t kAtOnce = 4;                          // archives looked into at the same time
+
+double seconds() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+template <class T>
+bool ready(const std::future<T>& f) {
+  return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+
+struct Progress {
+  std::atomic<uint64_t> received = 0, total = 0;
+};
+
+// A worker's way to the net: a request and its answer, waited for.
+struct Line {
+  std::string agent, proxy;
+  std::shared_ptr<const std::atomic<bool>> stop;
+
+  bool get(const std::string& url, net::HttpFetch& f, std::string& why, size_t most,
+           Progress* progress = nullptr, int64_t from = 0, int64_t to = -1) const {
+    net::HttpOptions how;
+    how.user_agent = agent;
+    how.proxy = proxy;
+    how.stall_s = 20;
+    how.most_bytes = most;
+    how.from = from;
+    how.to = to;
+    net::http_start(f, url, how, seconds());
+    while (!net::http_step(f, seconds())) {
+      if (*stop) {
+        net::http_cancel(f);
+        why = "it was called off";
+        return false;
+      }
+      if (progress != nullptr) {
+        progress->received = net::http_received(f);
+        if (f.total > 0) progress->total = static_cast<uint64_t>(f.total);
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (f.state != net::HttpState::done) {
+      why = f.error;
+      return false;
+    }
+    if (f.status != 200 && f.status != 206) {
+      why = net::http_status_text(f.status);
+      return false;
+    }
+    return true;
+  }
+};
+
+// An archive at a site read by place: what was fetched stays, so its directory comes once.
+class Ranged {
+ public:
+  Ranged(const Line& line, std::string url, uint64_t size, size_t most, Progress* progress)
+      : line_(line), url_(std::move(url)), size_(size), most_(most), progress_(progress) {}
+
+  bool read(uint64_t at, std::span<uint8_t> out) {
+    if (out.empty()) return true;
+    if (at > size_ || out.size() > size_ - at || out.size() > most_) return false;
+    const auto holds = [&](const Window& w) {
+      return at >= w.at && at + out.size() <= w.at + w.bytes.size();
+    };
+    auto w = std::find_if(windows_.begin(), windows_.end(), holds);
+    if (w == windows_.end()) {
+      const uint64_t end = std::min(size_, at + std::max(out.size(), kWindow));
+      net::HttpFetch f;
+      if (!line_.get(url_, f, why_, most_ + kWindow, progress_, static_cast<int64_t>(at),
+                     static_cast<int64_t>(end) - 1))
+        return false;
+      windows_.push_back({static_cast<uint64_t>(f.offset), std::move(f.body)});
+      w = windows_.end() - 1;
+      if (!holds(*w)) return false;
+    }
+    std::copy_n(w->bytes.begin() + static_cast<std::ptrdiff_t>(at - w->at), out.size(),
+                out.begin());
+    return true;
+  }
+  vfs::BytesAt reader() {
+    return [this](uint64_t at, std::span<uint8_t> out) { return read(at, out); };
+  }
+  const std::string& why() const { return why_; }  // the net's own reason; "" it was not the net
+
+ private:
+  struct Window {
+    uint64_t at = 0;
+    std::vector<uint8_t> bytes;
+  };
+  const Line& line_;
+  std::string url_, why_;
+  uint64_t size_;
+  size_t most_;
+  Progress* progress_;
+  std::vector<Window> windows_;
+};
+
+using Recordings = std::shared_ptr<const std::vector<SiteRecording>>;
+
+// Where a site's worker leaves what it has: once after the list, and once after the archives.
+struct Shelf {
+  std::mutex lock;
+  Recordings has;
+  int left = 0;
+};
+void leave(Shelf& shelf, const SiteListing& got) {
+  auto all = std::make_shared<std::vector<SiteRecording>>(got.recordings);
+  part_names(*all);
+  const std::lock_guard hold(shelf.lock);
+  shelf.has = std::move(all);
+  shelf.left++;
+}
+
+// At a site with many archives the small ones stay shut, or it would be asked hundreds of times: a
+// kind that is a recording to the game is then a row as it is.
+void leave_small(const SiteReading& how, SiteListing& got) {
+  if (got.archives.size() <= kManyArchives) return;
+  std::vector<SiteArchive> large;
+  for (SiteArchive& a : got.archives)
+    if (a.bytes >= kSmallArchive)
+      large.push_back(std::move(a));
+    else
+      add_whole(a, how, got);
+  got.archives = std::move(large);
+}
+
+void look_into(const Line& line, const SiteReading& how, SiteListing& got) {
+  std::vector<std::vector<ArchivedRecording>> inside(got.archives.size());
+  std::atomic<size_t> next = 0;
+  const auto work = [&] {
+    for (size_t i = next++; i < got.archives.size() && !*line.stop; i = next++) {
+      const SiteArchive& a = got.archives[i];
+      Ranged from(line, a.url, a.bytes, kMostList, nullptr);
+      std::string why;
+      // One that cannot be read has no recordings to tell of; the others do.
+      if (!how.archives[static_cast<size_t>(a.kind)].list(from.reader(), a.bytes, inside[i], why))
+        inside[i].clear();
+    }
+  };
+  std::vector<std::future<void>> hands;
+  for (size_t n = 1; n < std::min(kAtOnce, got.archives.size()); n++)
+    hands.push_back(std::async(std::launch::async, work));
+  work();
+  for (std::future<void>& h : hands) h.get();
+  for (size_t i = 0; i < got.archives.size(); i++)
+    add_archived(got.archives[i], inside[i], how, got);
+}
+
+// Everything a site lists, left on `shelf`. "" when it answered, else why not.
+std::string list_site(const Line& line, const RecordingSite& site, const SiteReading& how,
+                      Shelf& shelf) {
+  std::string first_why;
+  for (SiteQuestion ask : site_questions(site, how)) {
+    SiteListing got;
+    std::string why;
+    bool answered = false;
+    while (!ask.url.empty()) {
+      net::HttpFetch f;
+      const bool ok =
+          line.get(ask.url, f, why, kMostList) &&
+          read_site_list(site, ask, {reinterpret_cast<const char*>(f.body.data()), f.body.size()},
+                         how, got, why);
+      if (!ok) break;  // a later page that does not come leaves what the earlier ones told
+      answered = true;
+      ask.url = got.next;
+    }
+    if (*line.stop) return "it was called off";
+    if (first_why.empty()) first_why = why;
+    if (!answered) continue;
+    leave_small(how, got);
+    leave(shelf, got);
+    if (!got.archives.empty()) {
+      look_into(line, how, got);
+      leave(shelf, got);
+    }
+    return {};
+  }
+  return first_why.empty() ? "it did not answer" : first_why;
+}
+
+std::string lower(std::string s) {
+  for (char& c : s)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return s;
+}
+
+// Whether the bytes are what the site said it has. "" when they are.
+std::string check_file(const SiteRecording& r, const net::HttpFetch& f,
+                       const std::vector<uint8_t>& bytes, const SiteReading& how) {
+  if (bytes.empty()) return "the site sent an empty file";
+  if (r.archive < 0) {
+    if (r.facts.bytes != 0 && bytes.size() != r.facts.bytes) return "it did not come whole";
+    if (!net::http_digest_ok(f, bytes)) return "it was damaged on its way";
+  }
+  if (!r.sha256.empty() && assets::sha256_hex(bytes) != r.sha256)
+    return "it is not the file the site says it is";
+  if (!r.sha1.empty()) {
+    std::string all;
+    if (r.blob) {
+      all = "blob " + std::to_string(bytes.size());
+      all += '\0';
+    }
+    all.append(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    if (lower(net::sha1_hex(all)) != r.sha1) return "it is not the file the site says it is";
+  }
+  const size_t dot = r.facts.name.rfind('.');
+  if (dot == std::string::npos || !vfs::wrapper_extension(r.facts.name.substr(dot))) return {};
+  vfs::Unpacked plain;
+  std::string why;
+  const auto ours = [&](std::string_view name) { return vfs::named_as(name, how.endings); };
+  return vfs::unpack_one(bytes, plain, why, ours) ? "" : "its packing is damaged";
+}
+
+std::string put_file(const fs::path& to, const std::vector<uint8_t>& bytes) {
+  std::error_code bad;
+  fs::create_directories(to.parent_path(), bad);
+  fs::path part = to;
+  part += ".part";
+  {
+    std::ofstream out(part, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(bytes.data()),
+              static_cast<std::streamsize>(bytes.size()));
+    out.flush();
+    if (!out) {
+      out.close();
+      fs::remove(part, bad);
+      return "the disk did not take it";
+    }
+  }
+  fs::rename(part, to, bad);
+  return bad ? "the disk did not take it" : "";
+}
+
+// "" when the recording is at `to`, else why not.
+std::string bring(const Line& line, const SiteRecording& r, const fs::path& to,
+                  const SiteReading& how, Progress& progress) {
+  std::error_code bad;
+  if (fs::exists(to, bad)) return {};
+  net::HttpFetch f;
+  std::vector<uint8_t> bytes;
+  std::string why;
+  if (r.archive >= 0) {
+    Ranged from(line, r.url, r.archive_bytes, kMostFile, &progress);
+    if (!how.archives[static_cast<size_t>(r.archive)].take(from.reader(), r.archive_bytes, r.inside,
+                                                           bytes, why))
+      return from.why().empty() ? "its archive is damaged" : from.why();
+  } else {
+    progress.total = r.facts.bytes;
+    if (!line.get(r.url, f, why, kMostFile, &progress)) return why;
+    bytes = std::move(f.body);
+  }
+  why = check_file(r, f, bytes, how);
+  return why.empty() ? put_file(to, bytes) : why;
+}
+
+}  // namespace
+
+struct NetRecordings::Works {
+  struct Site {
+    RecordingSite what;
+    bool good = false;  // `what` could be read
+    double asked_s = -1;
+    std::shared_ptr<Shelf> shelf;
+    int taken = 0;  // of the shelf
+    Recordings has;
+    std::future<std::string> work;
+  };
+  // The rows of every site, and what stands behind each.
+  struct Built {
+    std::shared_ptr<const RecordingRows> rows = make_rows({}, 0);
+    struct Behind {
+      Recordings of;
+      size_t at = 0;
+      int site = -1;
+      std::string file;  // where it goes
+    };
+    std::map<std::string, Behind> behind;  // by the row's path
+    std::vector<size_t> counts;            // a site's recordings
+  };
+  struct Fetched {
+    std::string path;
+    std::future<std::string> work;
+    std::shared_ptr<Progress> progress;
+    Built::Behind of;
+  };
+
+  NetRecordingsSetup setup;
+  std::shared_ptr<const SiteReading> how = std::make_shared<SiteReading>();
+  std::string setting, read_setting = "\n";
+  console::Cvars* cvars = nullptr;
+  std::vector<Site> sites;
+  std::vector<NetSite> told;
+  std::shared_ptr<std::atomic<bool>> stop = std::make_shared<std::atomic<bool>>(false);
+
+  std::shared_ptr<const Built> built = std::make_shared<Built>();
+  std::future<std::shared_ptr<const Built>> building;
+  bool stale = false;
+  uint64_t number = 0;
+
+  Fetched now;
+  std::deque<std::string> waiting;
+  std::map<std::string, std::string> failed;  // path to why
+  std::map<std::string, std::string> here;    // path to file
+  std::vector<RecordingFacts> fresh;  // fetched since the start: the library may not have them yet
+  double now_s = 0;
+
+  Line line() const { return {setup.agent, setup.proxy ? setup.proxy() : std::string(), stop}; }
+  void say(const std::string& words) const {
+    if (setup.say) setup.say(words);
+  }
+
+  void read_sites() {
+    if (setting == read_setting) return;
+    read_setting = setting;
+    std::vector<Site> was = std::move(sites);
+    sites.clear();
+    told.clear();
+    for (const std::string& words : site_words(setting)) {
+      Site s;
+      std::string why;
+      s.good = read_site(words, s.what, why);
+      if (!s.good) {
+        s.what.words = s.what.shown = words;
+        std::string line = "demo_sources: ";
+        line.append(words).append(": ").append(why);
+        say(line);
+      }
+      for (Site& w : was)  // one asked already goes on, with its time
+        if (s.good && w.good && w.what.words == s.what.words) s = std::move(w);
+      told.push_back({.words = s.what.words, .shown = s.what.shown, .why = why});
+      if (!s.good) told.back().state = NetSite::State::failed;
+      sites.push_back(std::move(s));
+    }
+    // A worker of a site taken off is let go when it ends: it would hold the game up here.
+    for (Site& w : was)
+      if (w.work.valid()) gone.push_back(std::move(w));
+    stale = true;
+  }
+  std::vector<Site> gone;
+
+  void ask(Site& s) {
+    if (!s.good || s.work.valid()) return;
+    s.asked_s = now_s;
+    s.shelf = std::make_shared<Shelf>();
+    s.taken = 0;
+    s.work =
+        std::async(std::launch::async, [l = line(), site = s.what, reading = how, shelf = s.shelf] {
+          return list_site(l, site, *reading, *shelf);
+        });
+  }
+
+  void take_lists() {
+    std::erase_if(gone, [](const Site& s) { return ready(s.work); });
+    for (size_t i = 0; i < sites.size(); i++) {
+      Site& s = sites[i];
+      NetSite& t = told[i];
+      if (s.shelf != nullptr) {
+        const std::lock_guard hold(s.shelf->lock);
+        if (s.shelf->left != s.taken) {
+          s.taken = s.shelf->left;
+          s.has = s.shelf->has;
+          stale = true;
+        }
+      }
+      if (s.work.valid()) t.state = NetSite::State::asking;
+      if (!ready(s.work)) continue;
+      t.why = s.work.get();
+      t.state = t.why.empty() ? NetSite::State::listed : NetSite::State::failed;
+      if (!t.why.empty()) say("The demos at " + t.shown + " could not be listed: " + t.why);
+    }
+  }
+
+  void build() {
+    if (ready(building)) {
+      built = building.get();
+      for (size_t i = 0; i < told.size() && i < built->counts.size(); i++)
+        told[i].count = built->counts[i];
+    }
+    if (!stale || building.valid()) return;
+    stale = false;
+    std::vector<std::pair<RecordingSite, Recordings>> all;
+    all.reserve(sites.size());
+    for (const Site& s : sites) all.emplace_back(s.what, s.has);
+    building = std::async(
+        std::launch::async,
+        [all = std::move(all), folder = setup.folder, fresh_ones = fresh, n = ++number,
+         plain = setup.library != nullptr ? setup.library->plain_name() : PlainName{}] {
+          auto out = std::make_shared<Built>();
+          std::vector<RecordingRef> list;
+          const auto add = [&](RecordingFacts facts) {
+            facts.read = ReadState::ok;
+            const int64_t off = local_utc_offset(facts.when_s());
+            list.push_back(make_recording(std::move(facts), plain, off));
+          };
+          std::error_code bad;
+          for (size_t i = 0; i < all.size(); i++) {
+            const auto& [site, has] = all[i];
+            out->counts.push_back(has != nullptr ? has->size() : 0);
+            for (size_t k = 0; has != nullptr && k < has->size(); k++) {
+              const SiteRecording& r = (*has)[k];
+              std::string file = (fs::path(folder) / kept_at(site, r)).make_preferred().string();
+              if (fs::exists(file, bad)) continue;
+              const bool first =
+                  out->behind
+                      .emplace(r.facts.path,
+                               Built::Behind{has, k, static_cast<int>(i), std::move(file)})
+                      .second;
+              if (first) add(r.facts);
+            }
+          }
+          for (const RecordingFacts& f : fresh_ones)
+            if (fs::exists(f.path, bad)) add(f);
+          out->rows = make_rows(std::move(list), n);
+          return std::shared_ptr<const Built>(std::move(out));
+        });
+  }
+
+  void take_fetched() {
+    if (ready(now.work)) {
+      const std::string why = now.work.get();
+      if (why.empty()) {
+        here[now.path] = now.of.file;
+        RecordingFacts facts = (*now.of.of)[now.of.at].facts;
+        facts.path = now.of.file;
+        fresh.push_back(std::move(facts));
+        stale = true;
+        if (setup.library != nullptr) setup.library->refresh();
+      } else {
+        failed[now.path] = why;
+        say("A demo could not be fetched from " + (*now.of.of)[now.of.at].url + ": " + why);
+      }
+      now = {};
+    }
+    if (now.work.valid() || waiting.empty()) return;
+    now.path = waiting.front();
+    waiting.pop_front();
+    const auto b = built->behind.find(now.path);
+    if (b == built->behind.end()) {
+      now = {};
+      return;
+    }
+    now.of = b->second;
+    now.progress = std::make_shared<Progress>();
+    now.work = std::async(std::launch::async,
+                          [l = line(), of = now.of, reading = how, progress = now.progress] {
+                            return bring(l, (*of.of)[of.at], of.file, *reading, *progress);
+                          });
+  }
+
+  void keep(const std::vector<std::string>& all) {
+    std::string text;
+    for (const std::string& s : all) text += (text.empty() ? "" : ";") + s;
+    if (cvars != nullptr) cvars->set("demo_sources", text, console::Source::local);
+    setting = text;
+    read_sites();
+    for (Site& s : sites)
+      if (s.asked_s < 0) ask(s);
+  }
+  std::vector<std::string> kept() const {
+    std::vector<std::string> out;
+    out.reserve(sites.size());
+    for (const Site& s : sites) out.push_back(s.what.words);
+    return out;
+  }
+  // `typed` as the setting keeps it; "" when it may not be put at `i`.
+  std::string taken_as(const std::string& typed, size_t i, std::string& why) const {
+    RecordingSite site;
+    if (!read_site(typed, site, why)) return {};
+    for (size_t k = 0; k < sites.size(); k++)
+      if (k != i && sites[k].what.words == site.words) {
+        why = "That one is listed already.";
+        return {};
+      }
+    return site.words;
+  }
+};
+
+NetRecordings::NetRecordings() : works_(std::make_unique<Works>()) {}
+NetRecordings::~NetRecordings() { *works_->stop = true; }
+
+void NetRecordings::add_settings(console::Cvars& cvars) {
+  works_->cvars = &cvars;
+  cvars.bind({.name = "demo_sources",
+              .fallback = "",
+              .flags = console::kArchive,
+              .help = "The sites on the net whose demos DEMOS lists beside yours.",
+              .kind = console::CvarKind::text,
+              .values = "TEXT: addresses with ; between them: hub:<host>, relay:<host>:<port>, "
+                        "archive:<item> or github:<owner>/<repository>. None is asked before DEMOS "
+                        "is opened"},
+             &works_->setting);
+}
+
+void NetRecordings::set(NetRecordingsSetup setup) {
+  Works& w = *works_;
+  // The last game's workers stop at once, and are waited for.
+  *w.stop = true;
+  auto next = std::make_unique<Works>();
+  next->setting = w.setting;
+  next->cvars = w.cvars;
+  next->number = w.number + 1;
+  next->setup = std::move(setup);
+  auto how = std::make_shared<SiteReading>(next->setup.reading);
+  how->archives.insert(how->archives.begin(), zip_archives());
+  next->how = std::move(how);
+  std::swap(w, *next);
+}
+
+void NetRecordings::open(double now_s) {
+  Works& w = *works_;
+  w.now_s = now_s;
+  w.read_sites();
+  for (Works::Site& s : w.sites)
+    if (s.asked_s < 0 || now_s - s.asked_s >= kAgainS) w.ask(s);
+  w.stale = true;  // files may have gone since
+  step();
+}
+
+void NetRecordings::ask_again() {
+  for (size_t i = 0; i < works_->sites.size(); i++)
+    if (works_->told[i].state == NetSite::State::failed) works_->ask(works_->sites[i]);
+}
+
+void NetRecordings::step() {
+  Works& w = *works_;
+  w.take_lists();
+  w.take_fetched();
+  w.build();
+}
+
+const std::vector<NetSite>& NetRecordings::sites() const { return works_->told; }
+bool NetRecordings::asking() const {
+  return std::any_of(works_->sites.begin(), works_->sites.end(),
+                     [](const Works::Site& s) { return s.work.valid(); });
+}
+std::shared_ptr<const RecordingRows> NetRecordings::rows() const { return works_->built->rows; }
+int NetRecordings::site_of(const std::string& path) const {
+  const auto b = works_->built->behind.find(path);
+  return b == works_->built->behind.end() ? -1 : b->second.site;
+}
+
+void NetRecordings::fetch(const std::string& path) {
+  Works& w = *works_;
+  const State now = fetching(path).state;
+  if (now == State::waiting || now == State::coming) return;
+  std::error_code bad;
+  if (const auto h = w.here.find(path); h != w.here.end()) {
+    if (fs::exists(h->second, bad)) return;
+    w.here.erase(h);  // it was taken away since
+  }
+  if (!w.built->behind.contains(path)) return;
+  w.failed.erase(path);
+  w.waiting.push_back(path);
+  w.take_fetched();
+}
+
+NetFetch NetRecordings::fetching(const std::string& path) const {
+  const Works& w = *works_;
+  if (w.now.work.valid() && w.now.path == path)
+    return {.state = State::coming,
+            .received = w.now.progress->received,
+            .total = w.now.progress->total};
+  if (std::find(w.waiting.begin(), w.waiting.end(), path) != w.waiting.end())
+    return {.state = State::waiting};
+  if (const auto f = w.failed.find(path); f != w.failed.end())
+    return {.state = State::failed, .why = f->second};
+  return {};
+}
+
+std::string NetRecordings::file_of(const std::string& path) const {
+  const auto h = works_->here.find(path);
+  return h == works_->here.end() ? std::string() : h->second;
+}
+size_t NetRecordings::coming() const {
+  return works_->waiting.size() + (works_->now.work.valid() ? 1 : 0);
+}
+
+bool NetRecordings::add_site(const std::string& typed, std::string& why) {
+  return change_site(works_->sites.size(), typed, why);
+}
+bool NetRecordings::change_site(size_t i, const std::string& typed, std::string& why) {
+  Works& w = *works_;
+  const std::string words = w.taken_as(typed, i, why);
+  if (words.empty()) return false;
+  std::vector<std::string> all = w.kept();
+  if (i < all.size())
+    all[i] = words;
+  else
+    all.push_back(words);
+  w.keep(all);
+  return true;
+}
+void NetRecordings::remove_site(size_t i) {
+  std::vector<std::string> all = works_->kept();
+  if (i >= all.size()) return;
+  all.erase(all.begin() + static_cast<std::ptrdiff_t>(i));
+  works_->keep(all);
+}
+
+}  // namespace ge::replay

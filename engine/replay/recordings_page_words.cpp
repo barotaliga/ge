@@ -27,8 +27,10 @@ std::string RecordingsPage::foot() const {
   const State& st = *st_;
   if (st.setup.films.line)
     if (std::string film = st.setup.films.line(); !film.empty()) return film;
-  if (st.view == RecordingsView::folders || st.view == RecordingsView::columns) return {};
+  if (st.view == RecordingsView::columns) return {};
+  if (st.view == RecordingsView::folders) return st.net_foot(nullptr);
   const RecordingFacts* f = st.picked();
+  if (std::string net = st.net_foot(f); !net.empty()) return net;
   if (f == nullptr) return {};
   if (f->read == ReadState::refused) return f->why;
   const State::Found& at = st.found[st.at];
@@ -68,6 +70,8 @@ std::string RecordingsPage::foot() const {
     add(out, m->note);
   }
   add(out, plain(f->server));
+  if (const int site = st.site_of(*f); site >= 0)
+    add(out, "at " + st.setup.net->sites()[static_cast<size_t>(site)].shown);
   return out;
 }
 
@@ -80,7 +84,15 @@ std::vector<std::string> RecordingsPage::keys(bool few) const {
   if (st.view == RecordingsView::board) {
     all = {"ENTER PLAY", "UP/DOWN SCROLL"};
   } else if (st.view == RecordingsView::folders) {
-    all = {"ENTER CHOOSE A FOLDER", "DELETE TAKES IT OFF THE LIST"};
+    const bool site = st.folder_at > st.folders.size() ||
+                      (st.folder_at < st.folders.size() && st.folders[st.folder_at].site);
+    if (typing()) {
+      all = {"ENTER ADD IT"};
+      back = "ESC LEAVE IT";
+    } else {
+      all = {site ? "ENTER TYPE AN ADDRESS" : "ENTER CHOOSE A FOLDER",
+             "DELETE TAKES IT OFF THE LIST"};
+    }
   } else if (st.view == RecordingsView::columns) {
     all = {"LEFT/RIGHT MOVE", "ENTER SHOW OR HIDE"};
     back = "ESC DONE";
@@ -111,7 +123,10 @@ std::vector<std::string> RecordingsPage::keys(bool few) const {
     if (st.side_rows.empty()) all.clear();
   } else {
     const bool goes_on = f != nullptr && st.goes_on_at(*f) > 0;
-    if (f != nullptr) all.emplace_back(goes_on ? "ENTER GO ON" : "ENTER PLAY");
+    if (f != nullptr)
+      all.emplace_back(goes_on             ? "ENTER GO ON"
+                       : st.on_the_net(*f) ? "ENTER FETCH AND PLAY"
+                                           : "ENTER PLAY");
     if (goes_on) all.emplace_back("B FROM THE START");
     if (f != nullptr) all.emplace_back("SPACE SCORES");
     all.emplace_back("F FIND");
