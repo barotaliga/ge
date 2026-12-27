@@ -45,6 +45,7 @@ std::vector<ge::shooter::LeadWatch::Side> sides_now(const DemoState& s, bool& te
   const DemoBoard b = board_now(s);
   std::vector<ge::shooter::LeadWatch::Side> out;
   teams = !b.teams.empty();
+  out.reserve(teams ? b.teams.size() : b.board.rows.size());
   for (const DemoTeamScore& t : b.teams) out.push_back({plain_text(t.name), t.score});
   if (teams) return out;
   for (const menu::ScoreRow& r : b.board.rows)
@@ -118,6 +119,7 @@ bool read_demo_story(const Demo& opened, MatchStory& out, std::string& error,
         if (!scan.names[static_cast<size_t>(i)].empty() && name_of(i) == m.who) m.slot = i;
   add_highlights(scan, out);
   std::vector<ge::shooter::StoryKill> kills;
+  kills.reserve(scan.kills.size());
   for (const DemoKill& k : scan.kills) kills.push_back({k.t, k.killer, k.victim});
   ge::shooter::tell_powers(powers.runs, kills, side_of, name_of, out);
   ge::shooter::settle_moments(out);

@@ -75,7 +75,8 @@ void LeadWatch::take(const std::string& first, int best, int second, double now)
                     first, "takes the lead " + std::to_string(best) + "-" + std::to_string(second)};
   if (now - waits_->at_s < kLeadHeldS) return;
   leader_ = first;
-  changes_.push_back(*std::exchange(waits_, std::nullopt));
+  changes_.push_back(std::move(*waits_));
+  waits_.reset();
 }
 
 void LeadWatch::finish(MatchStory& out) {
