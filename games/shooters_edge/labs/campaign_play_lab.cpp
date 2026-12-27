@@ -32,10 +32,10 @@
 #include "lab/raster.hpp"
 #include "play/level_report.hpp"
 #include "play/level_run.hpp"
+#include "shooterbots/solo_game.hpp"
 #include "shooterbots/solo_plan.hpp"
 #include "shooterbots/solo_run.hpp"
 #include "shooterbots/way_world.hpp"
-#include "shooters_edge/labs/solo_game.hpp"
 #include "shooters_edge/labs/solo_picture.hpp"
 #include "shooters_edge/labs/solo_plans.hpp"
 #include "shooters_edge/labs/solo_q1.hpp"
@@ -53,7 +53,7 @@ struct Played {
   std::string map, row;  // `row`: the name its run is kept by
   play::LevelResult run;
   std::vector<sb::Vec3f> way;
-  std::vector<sl::SoloKillers> killers;
+  std::vector<sb::SoloKillers> killers;
 };
 
 std::string at(ge::shooter::Vec3f p) {
@@ -114,7 +114,7 @@ void list_reach(gl::Lab& lab, Game& game) {
   lab.table(c);
 }
 
-void say_line(const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }
+void say_line(void*, const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }
 
 // Levels played one after another from the one the game is in.
 template <typename Game>
@@ -139,8 +139,18 @@ std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, const std:
       return out;
     }
     const sb::SoloHost host = game.host();
-    sl::SoloLevelGame level(host, plan, lab.arg("say") == "1" ? &say_line : nullptr);
-    p.run = play::play_level(level, sl::solo_rules(lab.arg_num("step-s"), lab.arg_num("level-s")));
+    sb::SoloGameOptions options;
+    if (lab.arg("say") == "1") options.say = &say_line;
+    sb::SoloLevelGame level(host, plan, options);
+    play::LevelRules rules = sb::solo_rules(lab.arg_num("step-s"), lab.arg_num("level-s"));
+    // Part of the way in: only the first of the levels.
+    play::LevelStart start = level.here(static_cast<int>(lab.arg_num("step")));
+    if (const std::string from = lab.arg("from"); !from.empty()) {
+      std::istringstream in(from);
+      in >> start.at[0] >> start.at[1] >> start.at[2];
+    }
+    if (i == 0 && (start.goal > 0 || !lab.arg("from").empty())) rules.start = &start;
+    p.run = play::play_level(level, rules);
     p.way = level.way();
     p.killers = level.killers();
     out.push_back(p);
@@ -168,7 +178,7 @@ void report(gl::Lab& lab, const std::vector<Played>& all) {
     returns += p.run.returns;
     played += p.run.played_s;
     for (size_t i = 0; i < std::min<size_t>(p.killers.size(), 3); i++) {
-      const sl::SoloKillers& k = p.killers[i];
+      const sb::SoloKillers& k = p.killers[i];
       killers.rows.push_back(
           {p.row, std::to_string(k.goal), at(k.at), k.by, std::to_string(k.times)});
     }
@@ -305,6 +315,8 @@ const gl::LabSpec kSpec{
         {"skill", "1", "the campaign's skill (0..3)"},
         {"seed", "1", "the campaign's seed"},
         {"steps", "", "steps instead of the level's own, `;` between them"},
+        {"step", "0", "begin at this step of the plan, 0 the first"},
+        {"from", "", "begin at this place, x y z"},
         {"step-s", "400", "of the level's clock at one step with nothing new set going, s"},
         {"level-s", "3600", "the longest way through a level, s"},
         {"reach", "0",

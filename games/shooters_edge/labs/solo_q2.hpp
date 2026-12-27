@@ -103,7 +103,8 @@ class SoloQ2 {
                          ? sb::SoloEnd::out
                          : sb::SoloEnd::plays_on;
             },
-            [](void* c) { return self(c).error; }};
+            [](void* c) { return self(c).error; },
+            [](void* c, Vec3f at) { return self(c).stand(at); }};
   }
 
   bool look(sb::SoloView& v) {
@@ -165,10 +166,14 @@ class SoloQ2 {
     return true;
   }
 
-  void stand(Vec3f at) {
+  bool stand(Vec3f at) {
     server::Q2Server& q = rules();
-    for (int k = 0; k < 3; k++) q.players[0].move.origin[k] = static_cast<int32_t>(at[k] * 8);
+    for (int k = 0; k < 3; k++) {
+      q.players[0].move.origin[k] = static_cast<int32_t>(at[k] * 8);
+      q.players[0].move.velocity[k] = 0;
+    }
     q.sv.edicts[1].origin = at;
+    return true;
   }
 
   [[nodiscard]] const std::string& map() const { return map_; }

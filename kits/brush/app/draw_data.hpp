@@ -20,6 +20,7 @@
 #include "brush/app/texels.hpp"
 #include "brush/light_sources.hpp"
 #include "brush/map.hpp"
+#include "brush/map_scene.hpp"
 #include "brush/pictures.hpp"
 #include "brush/read.hpp"
 #include "brush/rebake.hpp"
@@ -316,6 +317,9 @@ struct Scene {
   // full-colour picture's alpha (`MapPicture::rgba`) and a fence texture's (a name starting `{`)
   // index 255. Empty (no levels) when every texel is solid.
   Atlas cover;
+  // Each texture's holes, off the cover while its pixels are held (`texture_holes`): what the
+  // living light asks (LightInput::holes).
+  std::vector<TextureHoles> holes;
   // THE PALETTE INDICES (the software look, bsp_draw.hpp's Options::software): each texel's index
   // in the game's palette, one byte a texel, in the same places and mips as `textures`. Empty (no
   // levels) when a texture's pixels are not the map's own indexed ones (a replaced, upscaled or
@@ -336,6 +340,9 @@ struct Scene {
   // and count, 0 0 for none, as floats), the main frames, then the alternate's (a brush model
   // whose entity asks, Mover::alternate: a shot button's spent look).
   std::vector<std::array<float, 4>> frames;
+  // How many of the atlas's texels one step of the map's own coordinates (Vertex::st) crosses on a
+  // face of each texture; one a Map::textures entry, 0 where no face wears it.
+  std::vector<std::array<float, 2>> st_texels;
   std::vector<DrawVertex> vertices;
   // Each vertex's marks the GPU's copy of `vertices` ORs into its kind (kKindFinish and the bits
   // beside it): where its face shines or reflects (pictures.hpp's MapPicture::shine). Empty when
@@ -529,6 +536,10 @@ size_t sort_scene_lights(Scene& scene, bool hand, bool accents);
 
 // Each texture's mean colour in linear light (rebake.hpp's albedo), from the atlas's mip 0.
 std::vector<std::array<float, 3>> texture_means(const Scene& scene);
+// Each texture's holes as its faces are cut (Scene::cover), at most kHolesMost texels a side; an
+// empty one: it is solid. For light that goes through a fence (map_scene.hpp's LightInput).
+inline constexpr uint32_t kHolesMost = 128;
+std::vector<TextureHoles> texture_holes(const Scene& scene);
 // The scene's light entities as a bake's lights: each with the falloff the real-time path gives it
 // (bsp_draw.hpp; `strength` its Options::strength), steady, its shadow soft over 0.2 m.
 std::vector<bake::Light> bake_lights(const Scene& scene, double strength = 1);

@@ -124,6 +124,78 @@ TEST(a_server_command_waits_for_a_seated_client) {
   CHECK(desk.end.slots[0].command_sends == 1);
 }
 
+// A client in slot 0 of a server that checks packs, told the level and moving at `now`: the
+// message it would send, already read off its channel (a move alone, or `command` before it).
+void say(Desk& desk, int32_t now, std::string_view command = {}, bool moves = true) {
+  gn::ServerSlot<toy::ToyGame>& slot = desk.end.slots[0];
+  uint8_t buffer[512];
+  gn::BitWriter w{buffer};
+  gn::write_client_head(w, {.server_id = desk.end.server_id, .message_acknowledged = 1});
+  if (!command.empty()) gn::write_client_command(w, slot.client_command + 1, command);
+  const toy::ToyGame::Command move[] = {{now}};
+  const uint32_t key = gn::move_key(desk.end.game.checksum_feed, 1, slot.commands[0]);
+  if (moves)
+    gn::write_client_moves<toy::ToyGame::Command>(
+        w, false, key, move,
+        [](gn::BitWriter& out, uint32_t with, const toy::ToyGame::Command&,
+           const toy::ToyGame::Command& to) {
+          out.write_long(int32_t(uint32_t(to.server_time) ^ with));
+        });
+  gn::write_client_end(w);
+  gn::server_end_detail::take_message(desk.end, 0, {buffer, w.size()}, now);
+}
+
+std::string dropped_with(const Desk& desk) {
+  for (const auto& e : desk.end.events)
+    if (e.kind == gn::EventKind::dropped) return e.text;
+  return {};
+}
+
+TEST(a_client_that_moves_without_its_packs_proof_is_let_go_in_words) {
+  Desk desk;
+  desk.end.packs.pure = true;
+  CHECK(desk.join(ge::net::ipv4(1, 2, 3, 4, 27960)) == "connectResponse");
+  gn::server_end_detail::send_game_state(desk.end, 0, 0);
+  say(desk, 1000);
+  say(desk, 10000);  // held out, not let go: its proof may still be on its way
+  CHECK(desk.end.slots[0].state == gn::SlotState::primed && dropped_with(desk).empty());
+  gn::server_end_detail::send_game_state(desk.end, 0, 10500);  // told again: it starts over
+  say(desk, 11000);
+  say(desk, 20900);
+  CHECK(desk.end.slots[0].state == gn::SlotState::primed);
+  say(desk, 21000);
+  CHECK(desk.end.slots[0].state == gn::SlotState::zombie);
+  CHECK_MSG(dropped_with(desk).find("checks game files") != std::string::npos, dropped_with(desk));
+}
+
+TEST(a_file_asked_for_before_the_level_was_told_lets_the_client_go) {
+  Desk desk;
+  CHECK(desk.join(ge::net::ipv4(1, 2, 3, 4, 27960)) == "connectResponse");
+  say(desk, 10, "download base/more.pk3");
+  CHECK(desk.end.slots[0].state == gn::SlotState::zombie);
+  CHECK_MSG(dropped_with(desk).find("asked for a file") != std::string::npos, dropped_with(desk));
+  Desk told;  // once told the level it is answered, here that nothing is sent
+  CHECK(told.join(ge::net::ipv4(1, 2, 3, 4, 27960)) == "connectResponse");
+  gn::server_end_detail::send_game_state(told.end, 0, 0);
+  say(told, 10, "download base/more.pk3");
+  CHECK(told.end.slots[0].state == gn::SlotState::active && dropped_with(told).empty());
+  CHECK(!told.end.slots[0].sending.refusal.empty());
+}
+
+TEST(a_message_that_does_not_read_is_noted_while_losses_are_watched) {
+  Desk desk;
+  CHECK(desk.join(ge::net::ipv4(1, 2, 3, 4, 27960)) == "connectResponse");
+  uint8_t buffer[64];
+  gn::BitWriter w{buffer};
+  gn::write_client_head(w, {.server_id = desk.end.server_id, .message_acknowledged = -5});
+  for (const bool watched : {false, true}) {
+    desk.end.config.show_drop = watched;
+    gn::server_end_detail::take_message(desk.end, 0, {buffer, w.size()}, 5);
+    CHECK(desk.end.channel_notes.size() == (watched ? 1U : 0U));
+  }
+  CHECK(desk.end.damaged == 2 && desk.end.slots[0].state == gn::SlotState::connected);
+}
+
 TEST(a_game_s_limits_size_its_slots_and_strings) {
   gn::ServerEnd<WideGame> end;
   gn::ServerConfig config;

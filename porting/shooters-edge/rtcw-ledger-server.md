@@ -131,7 +131,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.showdrop | showdrop 0, temp | prints dropped and out-of-order packets | engine | done | `kits/gen3/server_settings.hpp`, the game's own default handed in; tests/gen3_server_settings_test.cpp |
 | cvar.net_port | net_port 27960 (from the platform layer) | the server's UDP port; browsers scan four ports from 27960 | engine | done | engine/server/server_cvars.cpp |
 | cvar.net_ip | net_ip "localhost" (platform layer) | the address to listen on | engine | done | engine/server/server_cvars.cpp |
-| cvar.bot_enable | bot_enable 1 / 0, latch at spawn | bots and the bot library on; SP casts need it and the single player type turns it on | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
+| cvar.bot_enable | bot_enable 1 / 0, latch at spawn | bots and the bot library on; SP casts need it and the single player type turns it on | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
 | cvar.bot_developer | bot_developer 0 | bot developer mode | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_debug | bot_debug 0 | draws bot debugging (with the next ones) | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_groundonly | bot_groundonly 1 | debug drawing shows only ground faces of areas | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
@@ -139,15 +139,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.bot_highlightarea | bot_highlightarea 0 | debug drawing highlights an area | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_testhidepos | bot_testhidepos 0 | debug: tests hide spots | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_testroutevispos | SP: bot_testroutevispos 0 | debug: tests the first visible place along a route | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
-| cvar.bot_thinktime | bot_thinktime 100 | milliseconds between bot thinks | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
-| cvar.bot_reloadcharacters | bot_reloadcharacters 0 | reloads bot characters every time | engine | missing | rank 3: in q3 module: lift to kit; kits/gen3/mod_bots_world.cpp reads it |
+| cvar.bot_thinktime | bot_thinktime 100 | milliseconds between bot thinks | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_reloadcharacters | bot_reloadcharacters 0 | reloads bot characters every time | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
 | cvar.bot_testichat | bot_testichat 0 | tests bot opening chats | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.bot_testrchat | bot_testrchat 0 | tests bot reply chats | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
-| cvar.bot_fastchat | bot_fastchat 0 | bots chat often | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_nochat | bot_nochat 0 | bots never chat | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_grapple | bot_grapple 0 | bots may use a grapple | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_rocketjump | bot_rocketjump 1 | bots may rocket jump | engine | missing | rank 3: in q3 module: lift to kit |
-| cvar.bot_miniplayers | bot_miniplayers 0 | least players kept in the game with bots | engine | missing | rank 3: nowhere |
+| cvar.bot_fastchat | bot_fastchat 0 | bots chat often | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_nochat | bot_nochat 0 | bots never chat | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_grapple | bot_grapple 0 | bots may use a grapple | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_rocketjump | bot_rocketjump 1 | bots may rocket jump | engine | done | `kits/gen3/bot_server.hpp`, the game's own default handed in; tests/gen3_bot_server_test.cpp |
+| cvar.bot_miniplayers | bot_miniplayers 0 | least players kept in the game with bots | engine | done | `kits/gen3/bot_server.hpp`: the other spelling of `bot_minplayers`, which fills the match; tests/gen3_bot_server_test.cpp |
 
 ## Setting flags
 
@@ -203,14 +203,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cmd.cvar_restart | cvar_restart | every setting back to its default | engine | done | a spelling of resetall: `rtcw/net/rtcw_server_game.cpp` |
 | cmd.writeconfig | writeconfig <file> | writes the settings and binds | engine | done | engine/console/console_more.cpp |
 | cmd.quit | quit | exits | engine | done | engine/server/main_run.cpp |
-| cmd.path | path | prints the search path and the server's pure packs | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp) |
+| cmd.path | path | prints the search path and the server's pure packs | engine | done | with `dir`, `fdir` and `whereis`: `games/shooters_edge/net/gen3_file_words.hpp`; tests/shooters_edge_gen3_file_words_test.cpp |
 | cmd.dir | dir <folder> [ending] | lists files | engine | done | games/shooters_edge/classic/content/fs_words.cpp |
 | cmd.fdir | fdir <filter> | lists files matching a filter ("example: fdir *q3dm*.bsp") | engine | done | games/shooters_edge/classic/content/fs_words.cpp |
 | cmd.touchfile | touchFile <file> | opens a file so its pack counts as used | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cmd.meminfo | meminfo | memory report | engine | not-taken | our design: no hunk or zone (engine/prof reports memory) |
 | cmd.zonelog | MP: zonelog | zone allocation log | engine | not-taken | our design: no zone |
 | cmd.hunklog | hunklog / hunksmalllog | hunk allocation logs | engine | not-taken | our design: no hunk |
-| cmd.vmprofile | vmprofile / vminfo | module profile and info | engine | missing | rank 3: vminfo in q3 module (games/shooters_edge/q3/net/q3_dedicated_maps.cpp); native modules have none |
+| cmd.vmprofile | vmprofile / vminfo | module profile and info | engine | done | `kits/gen3/vm_words.hpp`; the game's own rules, built in, are named and have nothing to profile; tests/gen3_vm_words_test.cpp |
 | cmd.error | error / crash / freeze | developer only: forces an error, a crash, a hang | engine | not-taken | our design: test hooks, not commands |
 | cmd.changevectors | changeVectors | prints the delta change-vector statistics (SP's codec) | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 
@@ -248,7 +248,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | oob.getservers | getservers <protocol> [empty] [full] | a browser asks a master for servers of the game's protocol | engine | done | rtcw/net/rtcw_list |
 | oob.getKeyAuthorize | getKeyAuthorize / keyAuthorize | the client tells the authorize server its CD key | engine | not-taken | our design: no CD keys |
 | oob.getmotd | getmotd / motd | the client asks the motd server for the message of the day | engine | not-taken | our design: no motd server; the server's own motd (engine/server/server_cvars.cpp) |
-| oob.echo | echo <text> | the client answers with the same text (a probe) | engine | missing | rank 3: client half; not in kit |
+| oob.echo | echo <text> | the client answers with the same text (a probe) | engine | done | `kits/gen3/client_end_impl.hpp` |
 
 ## Wire and protocol facts
 
@@ -473,14 +473,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | msg.refuse.protocol.sp | SP: "Server uses protocol version N." | a connect with another protocol is refused | engine | done | kits/gen3/server_end_impl.hpp (same words) |
-| msg.refuse.protocol.mp | MP: "ERROR: Protocol Mismatch Between Client and Server.The server you are attempting to join is running an incompatible version of the game." | MP's protocol refusal, with an "[err_prot]" tag for clients above 59 | game | missing | rank 2: the refusal text should come from the game |
+| msg.refuse.protocol.mp | MP: "ERROR: Protocol Mismatch Between Client and Server.The server you are attempting to join is running an incompatible version of the game." | MP's protocol refusal, with an "[err_prot]" tag for clients above 59 | game | not-taken | our own words: the number the server speaks is told ("Server uses protocol version N."), which says what to do about it |
 | msg.refuse.challenge.sp | SP: "Bad challenge." / "No challenge for address." | a connect with a wrong or no challenge | engine | done | games/shooters_edge/classic/protocol/challenges.hpp has the words; kit uses the MP text: game picks |
 | msg.refuse.challenge.mp | MP: "No or bad challenge for address." | the same, MP's one text | engine | done | kits/gen3/server_end_impl.hpp |
-| msg.refuse.highping | "Server is for high pings only" | a client whose challenge ping is under sv_minPing | game | missing | rank 2: kit says "This server takes high pings only." |
-| msg.refuse.lowping | "Server is for low pings only" | a client whose challenge ping is over sv_maxPing (SP also forgets the challenge's port) | game | missing | rank 2: kit says "This server takes low pings only." |
+| msg.refuse.highping | "Server is for high pings only" | a client whose challenge ping is under sv_minPing | game | done | `kits/gen3/server_end_impl.hpp`, in our own words: "This server takes high pings only." |
+| msg.refuse.lowping | "Server is for low pings only" | a client whose challenge ping is over sv_maxPing (SP also forgets the challenge's port) | game | done | `kits/gen3/server_end_impl.hpp`, in our own words: "This server takes low pings only." |
 | msg.refuse.full | "Server is full." | no free slot | engine | done | kits/gen3/server_end_impl.hpp |
-| msg.refuse.local_full | "server is full on local connect" | the local player finds no slot: a fatal error | engine | missing | rank 3:  |
-| msg.drop.onlybots | "only bots on server" | a bot (SP: an AI cast) is dropped to seat the local player | game | missing | rank 2:  |
+| msg.refuse.local_full | "server is full on local connect" | the local player finds no slot: a fatal error | engine | done | `kits/gen3/server_end_impl.hpp` (a refusal, never a fatal error) |
+| msg.drop.onlybots | "only bots on server" | a bot (SP: an AI cast) is dropped to seat the local player | game | done | `kits/gen3/server_end_impl.hpp` (`make_room`: the last seat's bot goes); tests/shooters_edge_q3_net_server_test.cpp |
 | msg.refuse.game | the game's refusal | the game module may refuse a connect with its own words | engine | done | kits/gen3/server_end.hpp (admit) |
 | msg.refuse.reconnect | silent reconnect limit | a reconnect sooner than sv_reconnectlimit seconds is ignored | engine | done | kits/gen3/server_end.hpp (reconnect_ms) |
 | msg.refuse.cdkey | "Server is not a demo server" / "Awaiting CD key authorization" / "Someone is using this CD Key" | refusals from the authorize server's answer | engine | not-taken | our design: no CD keys |
@@ -489,11 +489,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | msg.drop.timeout | "timed out" | nothing heard for sv_timeout | engine | done | kits/gen3/server_end_impl.hpp |
 | msg.drop.disconnected | "disconnected" | the client left | engine | done | kits/gen3/server_end_impl.hpp |
 | msg.drop.lost | "Lost reliable commands" | a gap in the client's commands | engine | done | kits/gen3/server_end_impl.hpp |
-| msg.drop.illegal_dl | "illegal download request" | a download asked for before the client may | engine | missing | rank 3:  |
+| msg.drop.illegal_dl | "illegal download request" | a download asked for before the client may | engine | done | `kits/gen3/server_end_impl.hpp` (`take_command`), in our own words; tests/gen3_server_end_test.cpp |
 | msg.drop.broken_dl | "broken download" | a download acknowledgement out of order | engine | done | `kits/gen3/server_end_impl.hpp` ("The download lost its place"); tests/gen3_packs_test.cpp |
 | msg.drop.unpure | "Unpure client detected. Invalid .PK3 files referenced!" | a pure server's client proved other packs | engine | done | `kits/gen3/server_end_impl.hpp` (`take_claim`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
-| msg.drop.cannot_validate | "Cannot validate pure client!" | a client sent no proof in time | engine | missing | rank 2:  |
-| msg.drop.illegible | "DEBUG: illegible client message" | a client message that cannot be read | engine | missing | rank 3:  |
+| msg.drop.cannot_validate | "Cannot validate pure client!" | a client sent no proof in time | engine | done | `kits/gen3/server_end_impl.hpp` (`kProofMs`), in our own words; tests/gen3_server_end_test.cpp |
+| msg.drop.illegible | "DEBUG: illegible client message" | a client message that cannot be read | engine | done | `kits/gen3/server_end_impl.hpp` (`unread`): the message is passed over, and noted on the console while `showdrop` is on; tests/gen3_server_end_test.cpp |
 | msg.drop.sp_gametype | SP: " gametype is Single Player" | a client that is not the local player, met while spawning a single player game | game | missing | rank 2:  |
 | msg.drop.kicked | SP: "was kicked" / MP: "player kicked" | the kick reason | engine | done | engine/server/admin.cpp ("was kicked"); MP word is the game's |
 | msg.dl.idpak | "Cannot autodownload id pk3 file \"<file>\"" | id's own packs are never sent | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
@@ -502,17 +502,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | msg.dl.notfound | "File \"<file>\" not found on server for autodownloading." | the file is not there | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
 | msg.dl.update | MP: "Invalid download from update server" | an update server's download refused | engine | not-taken | our design: no auto-update |
 | msg.dl.maxrate | MP: "'<name>' downloading at sv_dl_maxrate (N)" | a download's pace on the server console | game | not-taken | our own words: the console names the client and the file as it goes |
-| msg.rcon.nopass.sp | SP: "No rconpassword set." | rcon with no password set | game | missing | rank 3: kit says MP's words |
+| msg.rcon.nopass.sp | SP: "No rconpassword set." | rcon with no password set | game | not-taken | one text for both releases ("No rconpassword set on the server.") |
 | msg.rcon.nopass.mp | MP: "No rconpassword set on the server." | the same in MP | engine | done | kits/gen3/server_end_impl.hpp |
 | msg.rcon.bad | "Bad rconpassword." | wrong rcon password | engine | done | kits/gen3/server_end_impl.hpp |
-| msg.init | "------ Server Initialization ------" and "Server: <map>" | printed when a level starts | engine | missing | rank 3:  |
-| msg.shutdown | "----- Server Shutdown -----" | printed when the server stops | engine | missing | rank 3:  |
+| msg.init | "------ Server Initialization ------" and "Server: <map>" | printed when a level starts | engine | not-taken | our own words, each game's to say as its level starts (Quake III Arena's: "Serving the map <map>.") |
+| msg.shutdown | "----- Server Shutdown -----" | printed when the server stops | engine | not-taken | our own words: everyone in is told why ("Server quit", or the reason typed), and the program ends |
 | msg.heartbeat | "Sending heartbeat to <master>" | printed for each heartbeat | engine | done | games/shooters_edge/classic/protocol/masters.cpp |
 | msg.resolve | "Resolving <name>" / "<name> resolved to <address>" / "Couldn't resolve address: <name>" | master addresses looked up | engine | done | `kits/gen3/masters.cpp`, in our own words; tests/gen3_server_desk_test.cpp |
 | msg.connecting | "Client N connecting with N challenge ping" | printed when a client is taken | engine | done | `kits/gen3/server_end_impl.hpp` (`tell_console`), in our own words; tests/shooters_edge_q3_net_server_test.cpp |
 | msg.reconnect | "<address>:reconnect" | printed on a reconnect | engine | done | `kits/gen3/server_end_impl.hpp` (`tell_console`), in our own words; tests/shooters_edge_q3_net_server_test.cpp |
-| msg.broadcast | "broadcast: <text>" | a server-wide print echoed on the console | engine | missing | rank 3:  |
-| msg.pending | "===== pending server commands =====" and "WARNING: client N removed double pending config string" | a debug list and a warning about config string commands | engine | missing | rank 3:  |
+| msg.broadcast | "broadcast: <text>" | a server-wide print echoed on the console | engine | done | `kits/gen3/server_end.hpp` (`keep_told_all`): the lines everyone is told, for the console of a server nobody plays at |
+| msg.pending | "===== pending server commands =====" and "WARNING: client N removed double pending config string" | a debug list and a warning about config string commands | engine | not-taken | our design: a debug list of the original's internals; a changed text is sent once (`server_set_string`) |
 | msg.nopk3 | "WARNING: sv_pure set but no PK3 files loaded" | a pure server with no packs | engine | done | `games/shooters_edge/net/gen3_packs_told.hpp` (`unchecked`, the game's words); tests/shooters_edge_q3_dedicated_test.cpp |
 | msg.cdcheck | "Game CD not in drive" / "Bypassing CD checks" | the bot library's CD check | engine | not-taken | our design: no CD checks |
 
@@ -527,7 +527,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | snap.noclient | no-client flag (1) | the entity is never sent | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.visdummy | vis-dummy flag (4) | an entity seen through a stand-in: the stand-in's sight sends its master instead | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp over kits/gen3/pick.hpp (stand-in: its other-entity number) |
 | snap.visdummy_multi | vis-dummy-multiple flag (0x400) | a stand-in that may send several masters | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp over kits/gen3/pick.hpp (every entity naming it) |
-| snap.bot | bot flag (8) | marks a bot client | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.bot | bot flag (8) | marks a bot client | engine | done | `ServerEnd::bots` (`kits/gen3/server_end.hpp`), a bit a slot, read by the seats, `status`, `kick` and a browser's ask; the flag on the entity is the game's, as every flag of `serve.hpp`'s `flags` |
 | snap.castai | SP: AI cast flag (0x10) | an AI cast's client gets no snapshots at all | game | done | a cast is no connection, so nothing is sent for it; `rtcw_serve_test` |
 | snap.broadcast | broadcast flag (0x20) | the entity is sent to every client whatever it sees | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.portal | portal flag (0x40) | a seen portal adds what is visible from its far point (origin2), recursively | engine | done | kits/gen3/pick.hpp (no range); games/shooters_edge/rtcw/server/rtcw_pick.cpp |
@@ -672,7 +672,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | bl.nooptimize | nooptimize 1 | the bot map is not optimized after loading | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | bl.force | forceclustering / forcereachability / forcewrite | rebuild clusters, reachability, write the bot map | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | bl.debug | memorydump / showcacheupdates / showmemoryusage | the library's debug prints | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
-| bl.mapchecksum | sv_mapChecksum | the map checksum the bot map must match | engine | missing | rank 2:  |
+| bl.mapchecksum | sv_mapChecksum | the map checksum the bot map must match | engine | done | `kits/gen3/botmap.cpp` (`fits`): a bot map made from another map file is not used, a fresh one is built; tests/shooters_edge_q3_botmap_test.cpp |
 | bl.reloadchars | bot_reloadcharacters | reload bot characters each time | engine | done | kits/gen3/mod_bots_world.cpp |
 | bl.aas.version | bot map EAAS version 8 | RTCW's bot map version | game | done | kits/gen3/aas.cpp (version 8) |
 | bl.aas.two | two bot maps a level | maps/<map>_b0.aas and _b1.aas: one for each body size, switched by the game | game | done | `RtcwBotMaps` |
@@ -680,8 +680,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | bl.aas.presence | presence none / normal / crouch | the two body sizes a bot map is built for | engine | done | kits/gen3/aas.hpp |
 | bl.rcd | route cache file maps/<map>.rcd (MERC, version 15) | routes worked out ahead and kept beside the map | game | done | kits/gen3/aas_cache.hpp (read, checked, written, seeds routes) |
 | bl.casts | SP: AI casts are bot clients | the single player enemies join as clients driven by the bot library | game | done | `rtcw_cast_join`; `rtcw_serve_test` |
-| bl.prints | "Warning: ", "Error: ", "Fatal: ", "Exit: " | the library's message prefixes on the console | engine | missing | rank 3:  |
-| bl.setup_error | "Error: SV_BotLibSetup without SV_BotInitBotLib" | the library started before it was set up | engine | missing | rank 3:  |
+| bl.prints | "Warning: ", "Error: ", "Fatal: ", "Exit: " | the library's message prefixes on the console | engine | not-taken | our own words: the bot library tells its caller what is wrong, and the game's server says it on its console |
+| bl.setup_error | "Error: SV_BotLibSetup without SV_BotInitBotLib" | the library started before it was set up | engine | not-taken | our design: the library is set up with the bots, so it cannot be started before |
 | bl.frame | the library's frame | the bot library steps once a server frame with the time | engine | done | kits/gen3/mod_bots.cpp |
 
 ## Game module calls (engine services a game module uses)

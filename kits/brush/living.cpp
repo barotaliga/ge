@@ -248,6 +248,12 @@ std::string living_key(const Map& map, const MapScene& world, const LivingInput&
   k.add_all(s.indices);
   k.add_all(s.tri_material);
   k.add_all(s.tri_open);
+  k.add_all(s.uvs);
+  k.add_all(s.tri_holes);
+  for (const bake::Holes& h : s.holes) {
+    k.add(h.width);
+    k.add_all(h.stops);
+  }
   for (const bake::Material& m : s.materials) {
     k.add_all(m.albedo);
     k.add_all(m.emit);

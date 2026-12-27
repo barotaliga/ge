@@ -503,24 +503,33 @@ bool load_scene(const Pack& pack, std::string_view path, std::span<const uint8_t
   flame_faces_fires(s);
   place_fires(s);
   seen_lights(s);
+  s.holes = texture_holes(s);
   return true;
+}
+
+// Each texture's rectangle in the atlas (DrawVertex::rect), from a vertex of the first face that
+// wears it; null: no drawn face does.
+static std::vector<const float*> texture_rects(const Scene& scene) {
+  std::vector<const float*> out(scene.map.textures.size(), nullptr);
+  std::vector<int64_t> drawn(scene.map.vertices.size(), -1);
+  for (size_t i = 0; i < scene.vertices.size(); ++i)
+    if (scene.vertices[i].source < drawn.size()) drawn[scene.vertices[i].source] = int64_t(i);
+  for (const Surface& sf : scene.map.surfaces) {
+    if (sf.count == 0 || sf.texture >= out.size() || out[sf.texture] != nullptr) continue;
+    const int64_t di = drawn[scene.map.indices[sf.first]];
+    if (di >= 0) out[sf.texture] = scene.vertices[size_t(di)].rect;
+  }
+  return out;
 }
 
 std::vector<std::array<float, 3>> texture_means(const Scene& scene) {
   std::vector<std::array<float, 3>> out(scene.map.textures.size(), {0.5f, 0.5f, 0.5f});
-  // A texture's atlas rectangle, from any vertex drawn with it.
-  std::vector<int64_t> drawn(scene.map.vertices.size(), -1);
-  for (size_t i = 0; i < scene.vertices.size(); ++i) {
-    if (scene.vertices[i].source < drawn.size()) drawn[scene.vertices[i].source] = int64_t(i);
-  }
-  std::vector<bool> done(out.size(), false);
   const Atlas& a = scene.textures;
   if (a.levels.empty()) return out;
-  for (const Surface& sf : scene.map.surfaces) {
-    if (sf.count == 0 || sf.texture >= out.size() || done[sf.texture]) continue;
-    const int64_t di = drawn[scene.map.indices[sf.first]];
-    if (di < 0) continue;
-    const float* r = scene.vertices[size_t(di)].rect;
+  const std::vector<const float*> rects = texture_rects(scene);
+  for (size_t tex = 0; tex < out.size(); ++tex) {
+    if (rects[tex] == nullptr) continue;
+    const float* r = rects[tex];
     const auto x0 = uint32_t(r[0]), y0 = uint32_t(r[1]), w = uint32_t(r[2]), h = uint32_t(r[3]);
     double sum[3] = {0, 0, 0}, n = 0;
     for (uint32_t y = y0; y < std::min(y0 + h, a.height); ++y)
@@ -530,9 +539,41 @@ std::vector<std::array<float, 3>> texture_means(const Scene& scene) {
         n += 1;
       }
     if (n > 0) {
-      for (int k = 0; k < 3; ++k) out[sf.texture][size_t(k)] = float(sum[k] / n);
+      for (int k = 0; k < 3; ++k) out[tex][size_t(k)] = float(sum[k] / n);
     }
-    done[sf.texture] = true;
+  }
+  return out;
+}
+
+std::vector<TextureHoles> texture_holes(const Scene& scene) {
+  constexpr uint8_t kSolidFrom = 128;  // the cover the drawn face is cut at (Scene::cover)
+  const Atlas& a = scene.cover;
+  std::vector<TextureHoles> out(scene.map.textures.size());
+  if (a.levels.empty()) return out;
+  const std::vector<const float*> rects = texture_rects(scene);
+  for (size_t t = 0; t < out.size() && t < scene.st_texels.size(); ++t) {
+    if (rects[t] == nullptr) continue;
+    const float* r = rects[t];
+    const auto x0 = uint32_t(r[0]), y0 = uint32_t(r[1]), w = uint32_t(r[2]), h = uint32_t(r[3]);
+    if (w == 0 || h == 0) continue;
+    size_t k = 0;
+    while (k + 1 < a.levels.size() && std::max(w, h) >> k > kHolesMost) ++k;
+    bake::Holes cut;
+    cut.width = std::max(w >> k, 1u);
+    cut.height = std::max(h >> k, 1u);
+    size_t open = 0;
+    for (uint32_t y = 0; y < cut.height; ++y)
+      for (uint32_t x = 0; x < cut.width; ++x) {
+        const size_t at = size_t((y0 >> k) + y) * (a.width >> k) + (x0 >> k) + x;
+        const bool stops = at >= a.levels[k].size() || a.levels[k][at] >= kSolidFrom;
+        cut.stops.push_back(stops ? 1 : 0);
+        open += stops ? 0 : 1;
+      }
+    if (open == 0) continue;
+    cut.open = float(double(open) / double(cut.stops.size()));
+    out[t].picture = std::move(cut);
+    out[t].per_st[0] = scene.st_texels[t][0] / float(w);
+    out[t].per_st[1] = scene.st_texels[t][1] / float(h);
   }
   return out;
 }

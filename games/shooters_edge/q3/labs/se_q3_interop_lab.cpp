@@ -1,13 +1,12 @@
 // LAB `se-q3-interop`: do our Quake III Arena ends hold against another program of the protocol,
 // on real UDP sockets? Two directions, each its own flag:
 //
-//   --server=<host:port>   OUR CLIENT END JOINS A LIVE SERVER and plays `--seconds` of wall time:
-//                          it walks a small circle and says a numbered line every two seconds.
-//                          Reported: each stage and when, the level it was sent, every snapshot
-//                          (whole, delta, thrown away), the path the server moved it along, its
-//                          lines coming back as chat, the commands printed to it. `--record=<file>`
-//                          keeps every server message as a recording any program of the protocol
-//                          plays.
+//   --server=<host:port>   OUR CLIENTS PLAY A SCRIPT ON A LIVE SERVER (labs/gen3_interop.hpp says
+//                          what is told and its flags): the game's words are Q3PlayGame
+//                          (q3_play_game.hpp). Without `--script` one player joins, walks a
+//                          small circle and says a line every two seconds. The same script on
+//                          the original's server and on ours, each kept with `--to=<file>`, shows
+//                          where the two tell a player different things.
 //   --listen=<port>        OUR SERVER END TAKES A LIVE CLIENT and shows it `--level=<recording>`:
 //                          the recording's level is the game state, and its snapshots go out on
 //                          the recording's own clock as what the client's player sees, with the
@@ -22,15 +21,14 @@
 // classic default is 3000 bytes a second) gets a few snapshots a second. Start the client with
 // a rate of 25000 for this lab.
 //
-// ge:summary Lab: our Quake III Arena client end against a live server, and a live client
-// ge:summary against our server end, over UDP (else: not run)
+// ge:summary Lab: our Quake III Arena clients playing a script on a live server, and a live
+// ge:summary client against our server end, over UDP (else: not run)
 // ge:keywords lab se-q3-interop q3 interop protocol-68 existing-server existing-client udp
-// ge:keywords live-server recording served follow client-end server-end not-run
+// ge:keywords live-server play-script script-player recording served follow server-end not-run
 // ge:skill net labs
-// ge:test tests/shooters_edge_q3_net_test.cpp
+// ge:test tests/shooters_edge_q3_script_player_test.cpp tests/shooters_edge_q3_net_test.cpp
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <fstream>
 #include <string>
 #include <thread>
@@ -38,11 +36,13 @@
 
 #include "core/num_text.hpp"
 #include "gen3/oob.hpp"
-#include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/labs/gen3_interop.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_play_game.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
 
@@ -63,13 +63,6 @@ int64_t micros_since(std::chrono::steady_clock::time_point start) {
       .count();
 }
 
-bool read_whole(const std::string& path, std::vector<uint8_t>& out) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) return false;
-  out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-  return true;
-}
-
 // A line as a table shows it: no line ends, no colour codes' carets left alone at the end.
 std::string shown(std::string text) {
   for (char& c : text)
@@ -84,10 +77,13 @@ void not_run(gl::Lab& lab) {
   steps.rows.push_back({"1. a server of the protocol beside the checkout",
                         "<server> +set dedicated 1 +set sv_pure 0 +set net_port 27961 +map <map> "
                         "(built outside the tree)"});
-  steps.rows.push_back({"2. our client end joins it, plays and records",
+  steps.rows.push_back({"2. our clients play a script on it and keep what they were told",
                         "make lab LAB=se-q3-interop ARGS=\"--server=127.0.0.1:27961 "
-                        "--record=/tmp/ours.dm_68\""});
-  steps.rows.push_back({"3. our server end shows a client that recording",
+                        "--script=<file> --to=/tmp/theirs.txt\""});
+  steps.rows.push_back({"3. the same on our own server, and the two set side by side",
+                        "sesv +set fs_basegame q3 --port=27963 --map=<map>; "
+                        "--server=127.0.0.1:27963 --to=/tmp/ours.txt; diff"});
+  steps.rows.push_back({"4. our server end shows a client a recording (the word `record` made it)",
                         "make lab LAB=se-q3-interop ARGS=\"--listen=27962 "
                         "--level=/tmp/ours.dm_68\"; <client> +set rate 25000 +connect "
                         "127.0.0.1:27962 (a virtual display: Xvfb)"});
@@ -98,290 +94,18 @@ void not_run(gl::Lab& lab) {
       "--listen=<port> and --level=<recording> for a live client.");
 }
 
-// OUR CLIENT END AGAINST A LIVE SERVER.
-void join(gl::Lab& lab, const std::string& server) {
-  gn::Address to;
-  std::string text = server;
-  if (text.find(':') == std::string::npos) text += ":27960";
-  if (!gn::parse_address(text, to)) {
-    lab.note("se-q3-interop: '" + server + "' is not host:port; next: --server=127.0.0.1:27961");
-    lab.metric("interop.run", 0, "bool");
-    return;
-  }
-  gn::Transport t;
-  std::string error;
-  if (!gn::open_udp_transport(t, gn::ipv4(0, 0, 0, 0, 0), &error)) {
-    lab.note("se-q3-interop: the UDP socket did not open: " + error);
-    lab.metric("interop.run", 0, "bool");
-    return;
-  }
-  const auto start = std::chrono::steady_clock::now();
-  const std::string name = lab.arg("name");
-  sn::Q3ClientConfig cfg;
-  cfg.qport = uint16_t(std::chrono::steady_clock::now().time_since_epoch().count() & 0xffff);
-  cfg.info = "\\name\\" + name +
-             "\\rate\\25000\\snaps\\20\\model\\sarge\\headmodel\\sarge\\handicap\\100"
-             "\\color1\\4\\color2\\5\\sex\\male\\cl_anonymous\\0\\cg_predictItems\\1\\teamtask\\0";
-  sn::Q3ClientEnd c;
-  sn::q3_client_start(c, cfg, [&t, start](const gn::Address& dest, std::span<const uint8_t> d) {
-    gn::transport_send(t, dest, d.data(), d.size(), micros_since(start));
-  });
-  // The recording is the client end's own: from the join, or from `--record-at` seconds in
-  // (a game state of the end's writing, then the first whole snapshot it asks for).
-  const std::string record_to = lab.arg("record");
-  const double record_at = lab.arg_num("record-at");
-  bool record_started = false;
-  if (!record_to.empty() && record_at <= 0) {
-    sn::q3_client_record(c);
-    record_started = true;
-  }
-  sn::q3_client_connect(c, to, 0);
-
-  const double seconds = lab.arg_num("seconds");
-  gl::LabTable stages{"stages reached (wall time)", {"stage", "at s"}, {}};
-  sn::Q3ClientStage said = c.stage;
-  stages.rows.push_back({sn::q3_client_stage_name(said), "0.000"});
-  std::vector<std::string> printed, refusals;
-  std::string dropped;
-  std::vector<double> path_x, path_y, whole_s, whole_bytes, delta_s, delta_bytes;
-  int says_sent = 0, says_back = 0;
-  int32_t snapshot_at_ms = 0, move_at_ms = 0, say_at_ms = 0;
-  int32_t first_time = 0, last_time = 0, lag_ms_most = 0;
-  double travelled = 0;
-  float last_origin[3] = {};
-  bool have_origin = false;
-  uint64_t bytes_before = 0;
-  // A pack asked of the server once in the game (`--fetch`), as a window lacking it would.
-  const std::string fetch = lab.arg("fetch");
-  bool fetch_asked = false;
-  double fetch_asked_at = 0, fetched_at = -1;
-  std::vector<uint8_t> fetched_bytes;
-  std::string unfetched;
-  uint8_t buffer[ge::gen3::kMaxPacket + 64];
-  int64_t now_us = 0;
-  while (now_us < int64_t(seconds * 1e6) && dropped.empty()) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    now_us = micros_since(start);
-    const int32_t now_ms = int32_t(now_us / 1000);
-    gn::Address from;
-    for (int n; (n = gn::transport_receive(t, buffer, sizeof buffer, from, now_us)) >= 0;) {
-      bytes_before = c.bytes_in;
-      sn::q3_client_receive(c, from, {buffer, size_t(n)}, now_ms);
-      for (const sn::Q3ClientEvent& e : c.events) {
-        switch (e.kind) {
-          case sn::Q3ClientEvent::Kind::refused:
-            refusals.push_back(shown(e.text));
-            break;
-          case sn::Q3ClientEvent::Kind::fetched:
-            fetched_at = double(now_us) / 1e6;
-            fetched_bytes = c.fetch.bytes;
-            break;
-          case sn::Q3ClientEvent::Kind::unfetched:
-          case sn::Q3ClientEvent::Kind::printed:
-            unfetched = shown(e.text);
-            break;
-          case sn::Q3ClientEvent::Kind::dropped:
-            dropped = e.text;
-            break;
-          case sn::Q3ClientEvent::Kind::command:
-            if (e.text.find(name) != std::string::npos &&
-                e.text.find("interop line") != std::string::npos)
-              says_back++;
-            if (printed.size() < kLinesKept) printed.push_back(shown(e.text));
-            break;
-          case sn::Q3ClientEvent::Kind::snapshot: {
-            const sn::Q3Snapshot& s = c.stream.newest;
-            snapshot_at_ms = now_ms;
-            if (first_time == 0) first_time = s.server_time;
-            last_time = s.server_time;
-            const double at = double(now_us) / 1e6;
-            const double size = double(c.bytes_in - bytes_before);
-            (s.delta_message >= 0 ? delta_s : whole_s).push_back(at);
-            (s.delta_message >= 0 ? delta_bytes : whole_bytes).push_back(size);
-            if (s.flags & ge::gen3::kSnapNotActive) break;
-            lag_ms_most = std::max(lag_ms_most, s.server_time - s.player.command_time);
-            if (have_origin) {
-              const double dx = double(s.player.origin[0]) - double(last_origin[0]);
-              const double dy = double(s.player.origin[1]) - double(last_origin[1]);
-              // A respawn's jump across the level is not walking.
-              if (dx * dx + dy * dy < 100.0 * 100.0) travelled += std::sqrt(dx * dx + dy * dy);
-            }
-            have_origin = true;
-            std::copy(s.player.origin, s.player.origin + 3, last_origin);
-            path_x.push_back(double(s.player.origin[0]));
-            path_y.push_back(double(s.player.origin[1]));
-            break;
-          }
-          case sn::Q3ClientEvent::Kind::game_state:
-            break;
-        }
-      }
-      c.events.clear();
-    }
-    sn::q3_client_frame(c, now_ms);
-    if (!record_to.empty() && !record_started && now_us >= int64_t(record_at * 1e6) &&
-        c.stage == sn::Q3ClientStage::active) {
-      sn::q3_client_record(c);
-      record_started = true;
-    }
-    if (c.stage >= sn::Q3ClientStage::primed && now_ms - move_at_ms >= 13) {
-      move_at_ms = now_ms;
-      // A small circle (a level's ledges are narrow): half speed ahead, a turn a second, on the
-      // server's clock as we know it.
-      sn::Q3Command move = {};
-      move.server_time = c.stream.newest.server_time + (now_ms - snapshot_at_ms);
-      move.angles[1] = int32_t((int64_t(now_ms) * 65536 / 1000) & 0xffff);
-      move.forward_move = 64;
-      move.weapon = 2;
-      sn::q3_client_move(c, move, now_ms);
-    }
-    if (c.stage == sn::Q3ClientStage::active && now_ms - say_at_ms >= 2000) {
-      say_at_ms = now_ms;
-      sn::q3_client_command(c, "say interop line " + std::to_string(++says_sent));
-    }
-    if (!fetch.empty() && !fetch_asked && c.stage == sn::Q3ClientStage::active &&
-        now_us >= 3'000'000) {
-      fetch_asked = true;
-      fetch_asked_at = double(now_us) / 1e6;
-      sn::q3_client_fetch(c, fetch);
-    }
-    if (c.stage != said) {
-      said = c.stage;
-      stages.rows.push_back({sn::q3_client_stage_name(said), to_fixed(double(now_us) / 1e6, 3)});
-    }
-  }
-  const sn::Q3ClientStage ended = c.stage;
-  if (dropped.empty()) sn::q3_client_disconnect(c, int32_t(now_us / 1000));
-  lab.table(stages);
-
-  const sn::Q3GameState& g = c.stream.game;
-  int strings = 0, baselines = 0;
-  for (const std::string& s : g.strings) strings += s.empty() ? 0 : 1;
-  for (const sn::Q3EntityState& b : g.baselines) baselines += b.number != 0 ? 1 : 0;
-  gl::LabTable facts{"the session", {"what", "value"}, {}};
-  facts.rows.push_back({"server", text});
-  facts.rows.push_back({"refused", refusals.empty() ? "-" : refusals.front()});
-  facts.rows.push_back({"dropped", dropped.empty() ? "-" : dropped});
-  if (!fetch.empty()) {
-    std::string got = "not answered";
-    if (!unfetched.empty()) got = "refused: " + unfetched;
-    if (fetched_at >= 0)
-      got = std::to_string(fetched_bytes.size()) + " bytes in " +
-            to_fixed(fetched_at - fetch_asked_at, 2) + " s";
-    facts.rows.push_back({"pack asked of the server: " + fetch, got});
-    lab.metric("interop.fetched_bytes", double(fetched_bytes.size()), "bytes");
-    if (const std::string to_file = lab.arg("fetch-to"); !to_file.empty() && fetched_at >= 0) {
-      std::ofstream out(to_file, std::ios::binary);
-      out.write(reinterpret_cast<const char*>(fetched_bytes.data()),
-                std::streamsize(fetched_bytes.size()));
-    }
-  }
-  facts.rows.push_back(
-      {"level", ge::gen3::packet_info_value(g.strings[sn::kQ3CsServerInfo], "mapname") + ", id " +
-                    std::to_string(c.server_id) + ", our number " + std::to_string(g.client)});
-  facts.rows.push_back({"config strings / baselines / game states",
-                        std::to_string(strings) + " / " + std::to_string(baselines) + " / " +
-                            std::to_string(c.game_states)});
-  facts.rows.push_back(
-      {"snapshots whole / delta / thrown away", std::to_string(c.snapshots - c.snapshots_delta) +
-                                                    " / " + std::to_string(c.snapshots_delta) +
-                                                    " / " + std::to_string(c.snapshots_thrown)});
-  facts.rows.push_back({"server messages lost (as the channel counts) / read",
-                        std::to_string(c.channel.dropped) + " / " + std::to_string(c.messages_in)});
-  facts.rows.push_back({"the server's clock over the session (s)",
-                        to_fixed(double(last_time - first_time) / 1000.0, 2)});
-  facts.rows.push_back({"moves sent (repeats counted) / messages out",
-                        std::to_string(c.moves_out) + " / " + std::to_string(c.messages_out)});
-  facts.rows.push_back(
-      {"walked, as the server's snapshots tell it (units)", to_fixed(travelled, 0)});
-  facts.rows.push_back(
-      {"the server's clock ahead of our last move run, at most (ms)", std::to_string(lag_ms_most)});
-  facts.rows.push_back({"our lines said / come back as chat",
-                        std::to_string(says_sent) + " / " + std::to_string(says_back)});
-  facts.rows.push_back(
-      {"our commands acknowledged / sent",
-       std::to_string(c.stream.command_acknowledged) + " / " + std::to_string(c.command_sequence)});
-  facts.rows.push_back(
-      {"bytes in / out", std::to_string(c.bytes_in) + " / " + std::to_string(c.bytes_out)});
-  facts.rows.push_back({"server info", shown(g.strings[sn::kQ3CsServerInfo])});
-  lab.table(facts);
-  gl::LabTable lines{"server commands (the first kept)", {"command"}, {}};
-  for (const std::string& p : printed) lines.rows.push_back({p});
-  lab.table(lines);
-
-  if (!record_to.empty()) {
-    sn::q3_client_record_stop(c);
-    const std::vector<uint8_t>& recording = c.recording.bytes;
-    std::ofstream out(record_to, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(recording.data()),
-              static_cast<std::streamsize>(recording.size()));
-    sc::Q3DemoFacts read;
-    std::string why;
-    const bool ok = sc::q3_demo_facts(recording, read, why);
-    lab.note(
-        "se-q3-interop: the session recorded at " + record_to + " (" +
-        std::to_string(recording.size()) + " bytes, " +
-        (ok ? std::to_string(read.snapshots) + " snapshots on " + read.map : "unreadable: " + why) +
-        "); any program of the protocol plays it from its demos folder");
-    lab.metric("interop.recorded_snapshots", ok ? double(read.snapshots) : 0, "snapshots");
-  }
-
-  if (path_x.size() >= 2) {
-    gl::LineChart path;
-    path.frame = {
-        "WHERE THE SERVER MOVED OUR PLAYER",
-        "the origin in each snapshot, from above; " + std::to_string(path_x.size()) + " snapshots",
-        "x (units)", "y (units)"};
-    path.spikes = false;
-    path.traces = {{"the player's origin", path_x, path_y}};
-    lab.shot({"path",
-              path.frame.title,
-              "Our client end sends moves (half speed ahead, a turn a second); the server "
-              "runs them and tells us where the player is. Circles mean the moves arrived, in "
-              "order, under the right key.",
-              "loops of one size; a jump is a respawn",
-              {{"server", text}, {"seconds", lab.arg("seconds")}}},
-             gl::to_picture(gl::line_chart(path).plot));
-    gl::LineChart sizes;
-    sizes.frame = {"A SNAPSHOT'S DATAGRAM", "bytes on the wire, by wall time", "time (s)", "bytes"};
-    sizes.points = true;
-    sizes.spikes = false;
-    sizes.traces = {{"whole", whole_s, whole_bytes}, {"a delta", delta_s, delta_bytes}};
-    lab.shot({"bytes",
-              sizes.frame.title,
-              "Every server message our end read. The first is whole; after it the server sends "
-              "only what changed since the one we acknowledged.",
-              "one whole snapshot at the start, deltas after; a whole one later is a lost message",
-              {{"server", text}}},
-             gl::to_picture(gl::line_chart(sizes).plot));
-  }
-
-  lab.metric("interop.run", 1, "bool");
-  lab.metric("interop.active", ended == sn::Q3ClientStage::active ? 1 : 0, "bool");
-  lab.metric("interop.snapshots", double(c.snapshots), "snapshots");
-  lab.metric("interop.snapshots_thrown", double(c.snapshots_thrown), "snapshots");
-  lab.metric("interop.walked", travelled, "units");
-  lab.metric("interop.says_back", says_back, "lines");
-  if (ended != sn::Q3ClientStage::active)
-    lab.fail("se-q3-interop: our client end did not reach the game on " + text + " (it ended " +
-                 sn::q3_client_stage_name(ended) + (dropped.empty() ? "" : ": " + dropped) + ")",
-             "next: is the server up (`getstatus` answers)? then read q3/net/q3_net_client.cpp "
-             "at the stage it stopped; skill: net");
-  else if (travelled < 50 || says_back + 1 < says_sent)
-    lab.fail("se-q3-interop: in the game, but the server did not act on what we sent (walked " +
-                 to_fixed(travelled, 0) + " units, " + std::to_string(says_back) + " of " +
-                 std::to_string(says_sent) + " lines came back)",
-             "next: the moves' key (ge::gen3::move_key) and the acknowledged command it reads; "
-             "tests/shooters_edge_q3_client_message_test.cpp; skill: net");
+double seconds_waited(gl::Lab& lab) {
+  const double said = lab.arg_num("seconds");
+  return said > 0 ? said : 12;
 }
 
 // OUR SERVER END SHOWING A LIVE CLIENT A RECORDING.
 void serve(gl::Lab& lab, int port) {
   std::vector<uint8_t> file;
   const std::string level = lab.arg("level");
-  if (level.empty() || !read_whole(level, file) || !sc::is_q3_demo(file)) {
+  if (level.empty() || !shooters_edge::labs::read_whole(level, file) || !sc::is_q3_demo(file)) {
     lab.note("se-q3-interop: --listen needs --level=<a recording of the protocol> (got '" + level +
-             "'); next: make one with --server=... --record=<file>");
+             "'); next: make one with --server=... and a script with `record <file>`");
     lab.metric("interop.run", 0, "bool");
     return;
   }
@@ -454,7 +178,7 @@ void serve(gl::Lab& lab, int port) {
     std::vector<std::string> commands;
   };
   std::vector<Seen> seen(size_t(cfg.max_clients));
-  const double seconds = lab.arg_num("seconds");
+  const double seconds = seconds_waited(lab);
   int64_t now_us = 0, play_from_us = -1;
   int32_t print_at_ms = 0, prints = 0, recorded_commands = 0, snapshots_played = 1;
   bool ended = false, anyone = false, over = false;
@@ -618,7 +342,7 @@ void serve(gl::Lab& lab, int port) {
   lab.metric("interop.deltas", double(deltas), "snapshots");
   if (came == 0) {
     lab.note("se-q3-interop: nobody connected to port " + std::to_string(port) + " in " +
-             lab.arg("seconds") +
+             to_fixed(seconds, 0) +
              " s; next: <client> +set rate 25000 +connect 127.0.0.1:" + std::to_string(port));
     return;
   }
@@ -632,11 +356,22 @@ void serve(gl::Lab& lab, int port) {
              "at that state; skill: net");
 }
 
+// OUR CLIENTS ON A LIVE SERVER.
+void play(gl::Lab& lab) {
+  shooters_edge::labs::Q3PlayMaps maps;
+  if (!lab.arg("pack").empty()) {
+    maps.files = shooters_edge::labs::packs_reader(lab.arg("pack"), lab.arg("files"));
+    std::string nothing;
+    maps.files("", nothing);  // the packs are read now, not while the script's clock runs
+  }
+  shooters_edge::labs::play_on_server<shooters_edge::labs::Q3PlayGame>(lab, "se-q3-interop", 27960,
+                                                                       std::move(maps));
+}
+
 void run(gl::Lab& lab) {
-  const std::string& server = lab.arg("server");
   const int port = int(lab.arg_num("listen"));
-  if (!server.empty())
-    join(lab, server);
+  if (!lab.arg("server").empty())
+    play(lab);
   else if (port > 0)
     serve(lab, port);
   else
@@ -650,18 +385,12 @@ const gl::LabSpec kSpec{
     "games/shooters_edge/q3/net (Quake III Arena's client end and server end) against another "
     "program of the protocol on real UDP sockets",
     "net",
-    "Does our client end reach the game on a live server and have its moves run, and does a "
+    "Do our clients reach the game on a live server and play a script there, and does a "
     "live client reach the game on our server end and follow a recording served to it? "
     "(--server=<host:port>, or --listen=<port> --level=<recording>; without either: not run.)",
-    {{"server", "", "a live server of the protocol, as host:port (empty: not this direction)"},
-     {"listen", "0", "our server end's UDP port for a live client (0: not this direction)"},
-     {"level", "", "with --listen: the recording whose level and snapshots are served"},
-     {"seconds", "12", "wall seconds to play, or to wait for clients"},
-     {"name", "geInterop", "with --server: our player's name"},
-     {"record", "", "with --server: write the session as a recording to this path"},
-     {"record-at", "0", "with --record: seconds in at which the recording starts (0: the join)"},
-     {"fetch", "", "with --server: a pack asked of the server once in the game (baseq3/x.pk3)"},
-     {"fetch-to", "", "with --fetch: the file the fetched pack is written to"}},
+    shooters_edge::labs::interop_flags(
+        {{"listen", "0", "our server end's UDP port for a live client (0: not this direction)"},
+         {"level", "", "with --listen: the recording whose level and snapshots are served"}}),
     "",
     run,
 };

@@ -6,6 +6,7 @@
 // ge:keywords q3 q3-server settings cvars sv_fps g_gametype weapon-hand user-info
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
+#include "gen3/bot_server.hpp"
 #include "shooters_edge/q3/server/q3_server_internal.hpp"
 
 namespace shooters_edge::server {
@@ -61,46 +62,7 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's, which never crouches; q2: "
                    "Quake II's; rtcw: Return to Castle Wolfenstein's"});
-  c.add({.name = "bot_enable",
-         .fallback = "1",
-         .flags = con::kServer | con::kLatch,
-         .help = "Whether bots may be added to the game, from the next map on.",
-         .values = "0: no bots; 1: bots may be added (the default)",
-         .related = "g_botsFile"});
-  c.add({.name = "bot_minplayers",
-         .fallback = "0",
-         .flags = con::kServer | con::kServerInfo,
-         .help = "Bots join or leave every ten seconds until the game, or each team, has this many "
-                 "players.",
-         .values = "0: no filling (the default); a count of players",
-         .related = "g_spSkill"});
-  c.add({.name = "bot_nochat",
-         .fallback = "0",
-         .flags = con::kServer,
-         .help = "Whether the game's own bots keep from chatting.",
-         .values = "0: they chat (the default); 1: they never do",
-         .related = "bot_fastchat"});
-  c.add({.name = "bot_thinktime",
-         .fallback = "100",
-         .flags = con::kServer | con::kCheat,
-         .help = "Milliseconds between one of the game's own bots' thoughts.",
-         .min = 1,
-         .max = 200,
-         .values = "100: the default; 1 to 200",
-         .related = "bot_report"});
-  c.add({.name = "bot_rocketjump",
-         .fallback = "1",
-         .flags = con::kServer,
-         .help = "Whether the game's own bots blast jump, on their way and in a fight.",
-         .values = "0: never; 1: when they hold what it takes (the default)",
-         .related = "bot_thinktime"});
-  c.add({.name = "bot_grapple",
-         .fallback = "0",
-         .flags = con::kServer,
-         .help = "Whether the game's own bots throw the grappling hook along the ways a bot map "
-                 "has for it, when they carry one.",
-         .values = "0: never (the default); 1: they ride the hook's ways",
-         .related = "bot_rocketjump"});
+  ge::gen3::add_bot_server_settings(c, {});  // bot_enable, bot_minplayers, bot_thinktime ...
   c.add({.name = "bot_challenge",
          .fallback = "0",
          .flags = con::kServer,
@@ -139,13 +101,6 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .values = "0: they drop an item once something blocks them, as they always did (the "
                    "default); 1: they notice",
          .related = "bot_thinktime"});
-  c.add({.name = "bot_reloadcharacters",
-         .fallback = "0",
-         .flags = con::kServer,
-         .help = "Whether each of the game's own bots reads its character, weights and chat "
-                 "files afresh instead of sharing those already read, from the next match.",
-         .values = "0: shared (the default); 1: read for each bot",
-         .related = "addbot"});
   c.add({.name = "bot_pause",
          .fallback = "0",
          .flags = con::kServer | con::kCheat,
@@ -159,12 +114,6 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "its task) in its bot info string, for watching team play.",
          .values = "0: off (the default); 1: on",
          .related = "bot_thinktime"});
-  c.add({.name = "bot_fastchat",
-         .fallback = "0",
-         .flags = con::kServer,
-         .help = "Whether the game's own bots say every line they may, whatever their character.",
-         .values = "0: by their character's chances (the default); 1: every time",
-         .related = "bot_nochat"});
   c.add({.name = "g_spSkill",
          .fallback = "2",
          .flags = con::kServer | con::kLatch,

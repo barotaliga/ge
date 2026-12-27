@@ -70,7 +70,7 @@ void q3_mod_frame(Q3Game& g, int32_t time);
 // makes it leave, `why` told to everyone.
 void q3_mod_drop_bot(Q3Game& g, int32_t n, std::string_view why);
 // The hosted module's machine and what it was lent, for the server's `vminfo` and `vmprofile`
-// (q3_vm_words.hpp); null while our own rules play.
+// (gen3/vm_words.hpp); null while our own rules play.
 Q3ModuleCore* q3_mod_core(Q3Game& g);
 
 }  // namespace shooters_edge::server

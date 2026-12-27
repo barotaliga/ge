@@ -7,6 +7,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include "shooters_edge/q3/server/q3_server.hpp"
+#include "gen3/bot_server.hpp"
 #include "gen3/info_lists.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
@@ -405,8 +406,7 @@ std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s) {
 
 bool q3_bots_enabled(const Q3Server& s) {
   if (s.game.module) return false;  // a mod's own rules seat their own bots
-  const con::Cvar* on = q3_settings_of(s).find("bot_enable");
-  return on == nullptr || on->number != 0;
+  return ge::gen3::bot_server_settings(q3_settings_of(s)).enabled;
 }
 
 int32_t q3_take_bot_slot(Q3Server& s) {

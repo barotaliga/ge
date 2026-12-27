@@ -1,16 +1,17 @@
-// `vminfo` and `vmprofile` on Quake III Arena's server (q3_vm_words.hpp says what each prints).
+// `vminfo` and `vmprofile` at a served match and in a window (vm_words.hpp says what each prints).
 //
-// ge:summary Quake III Arena's vminfo and vmprofile: the lines, the symbol file read
-// ge:keywords q3 vminfo vmprofile module-profile symbol-map
-// ge:skill progs shooter
-// ge:test tests/shooters_edge_q3_vm_words_test.cpp
-#include "shooters_edge/q3/server/q3_vm_words.hpp"
+// ge:summary vminfo and vmprofile: the lines, the symbol file read
+// ge:keywords vminfo vmprofile module-profile symbol-map
+// ge:skill gen3 progs
+// ge:test tests/gen3_vm_words_test.cpp
+#include "gen3/vm_words.hpp"
 
 #include <cstdio>
 
+#include "gen3/oob.hpp"
 #include "progs/qvm.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 namespace gp = ge::progs;
 
@@ -42,7 +43,7 @@ bool hex_word(std::string_view w, int32_t& out) {
 
 }  // namespace
 
-std::map<int32_t, std::string> q3_vm_symbols(std::string_view text) {
+std::map<int32_t, std::string> vm_symbols(std::string_view text) {
   std::map<int32_t, std::string> out;
   size_t at = 0;
   while (at < text.size()) {
@@ -64,7 +65,7 @@ std::map<int32_t, std::string> q3_vm_symbols(std::string_view text) {
   return out;
 }
 
-std::vector<std::string> q3_vm_info(std::string_view name, const Q3ModuleCore* m) {
+std::vector<std::string> vm_info(std::string_view name, const ModuleCore* m) {
   std::vector<std::string> out{"Game modules:"};
   if (m == nullptr) {
     out.push_back(std::string(name) + ": the server's own rules, built in");
@@ -81,7 +82,7 @@ std::vector<std::string> q3_vm_info(std::string_view name, const Q3ModuleCore* m
   return out;
 }
 
-std::vector<std::string> q3_vm_profile(std::string_view name, Q3ModuleCore* m, size_t most) {
+std::vector<std::string> vm_profile(std::string_view name, ModuleCore* m, size_t most) {
   if (m == nullptr)
     return {
         "The server's own rules play, so there is no game module to profile. A mod's "
@@ -99,7 +100,7 @@ std::vector<std::string> q3_vm_profile(std::string_view name, Q3ModuleCore* m, s
   if (total == 0) return {"The module ran nothing while it was profiled."};
   std::map<int32_t, std::string> names;
   if (std::string text; m->host.read && m->host.read("vm/" + std::string(name) + ".map", text))
-    names = q3_vm_symbols(text);
+    names = vm_symbols(text);
   std::vector<std::string> out{std::string(name) + "'s time by function, " + with_commas(total) +
                                " instructions:"};
   const auto row = [&](double share, uint64_t n, const std::string& who) {
@@ -126,14 +127,24 @@ std::vector<std::string> q3_vm_profile(std::string_view name, Q3ModuleCore* m, s
   return out;
 }
 
-std::vector<std::string> q3_window_vm_info(const Q3ModuleCore* cgame, const Q3ModuleCore* ui) {
+bool vm_line(const std::vector<std::string>& words, std::string_view name, ModuleCore* m,
+             std::vector<std::string>& said) {
+  if (words.empty()) return false;
+  const bool info = same_word(words[0], "vminfo");
+  if (!info && !same_word(words[0], "vmprofile")) return false;
+  for (std::string& row : info ? vm_info(name, m) : vm_profile(name, m))
+    said.push_back(std::move(row));
+  return true;
+}
+
+std::vector<std::string> window_vm_info(const ModuleCore* cgame, const ModuleCore* ui) {
   std::vector<std::string> out{"Modules in this window:"};
-  const auto one = [&](std::string_view name, const Q3ModuleCore* m, std::string_view ours) {
+  const auto one = [&](std::string_view name, const ModuleCore* m, std::string_view ours) {
     if (m == nullptr) {
       out.push_back(std::string(name) + ": " + std::string(ours) + ", built in");
       return;
     }
-    std::vector<std::string> lines = q3_vm_info(name, m);
+    std::vector<std::string> lines = vm_info(name, m);
     out.insert(out.end(), lines.begin() + 1, lines.end());  // without its heading
   };
   one("cgame", cgame, "our own HUD");
@@ -142,12 +153,12 @@ std::vector<std::string> q3_window_vm_info(const Q3ModuleCore* cgame, const Q3Mo
   return out;
 }
 
-std::vector<std::string> q3_window_vm_profile(std::string_view which, Q3ModuleCore* cgame,
-                                              Q3ModuleCore* ui, size_t most) {
+std::vector<std::string> window_vm_profile(std::string_view which, ModuleCore* cgame,
+                                           ModuleCore* ui, size_t most) {
   if (which.empty()) which = cgame != nullptr || ui == nullptr ? "cgame" : "ui";
   if (which == "cgame" || which == "ui") {
-    Q3ModuleCore* m = which == "cgame" ? cgame : ui;
-    if (m != nullptr) return q3_vm_profile(which, m, most);
+    ModuleCore* m = which == "cgame" ? cgame : ui;
+    if (m != nullptr) return vm_profile(which, m, most);
     return {"Our own " + std::string(which == "cgame" ? "HUD" : "menus") +
             " play here, so there is no module to profile. A mod's vm/" + std::string(which) +
             ".qvm can be."};
@@ -157,4 +168,4 @@ std::vector<std::string> q3_window_vm_profile(std::string_view which, Q3ModuleCo
       "profiled on the server's console."};
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

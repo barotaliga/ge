@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "gen3/bot_server.hpp"
 #include "gen3/info_lists.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/server/q3_arenas.hpp"
@@ -35,11 +36,6 @@ std::string bare(std::string_view name) {
     out += name[i];
   }
   return ge::gen3::small_text(out);
-}
-
-int setting(const Q3Server& s, const char* name) {
-  const con::Cvar* c = q3_settings_of(s).find(name);
-  return c != nullptr ? static_cast<int>(c->number) : 0;
 }
 
 // The slots playing on `side` (any side: -1), people or bots as asked, lowest first.
@@ -116,7 +112,7 @@ void q3_ladder_start(Q3Server& s, bool restart) {
 
 bool q3_bots_wanted(const Q3Server& s) {
   if (!q3_bots_enabled(s)) return false;
-  return setting(s, "bot_minplayers") > 0 || !s.arena_bots.empty();
+  return ge::gen3::bot_server_settings(q3_settings_of(s)).fill_to > 0 || !s.arena_bots.empty();
 }
 
 Q3BotWish q3_bot_wish(Q3Server& s) {
@@ -131,7 +127,8 @@ Q3BotWish q3_bot_wish(Q3Server& s) {
   if (s.bots_counted_at > g.level.time) s.bots_counted_at = 0;  // a new level's clock
   if (s.bots_counted_at > g.level.time - kCountEveryMs) return wish;
   s.bots_counted_at = g.level.time;
-  const int most = setting(s, "bot_minplayers"), seats = g.set.max_clients;
+  const int most = ge::gen3::bot_server_settings(q3_settings_of(s)).fill_to,
+            seats = g.set.max_clients;
   if (g.set.game_type >= gc::kQ3GameTeam) {
     const int side_most = std::min(most, seats / 2 - 1);
     step(s, gc::kQ3TeamRed, side_most, wish);

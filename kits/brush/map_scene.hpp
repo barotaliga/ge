@@ -23,12 +23,21 @@
 
 namespace ge::brush {
 
+// A texture's holes, and how a face's texture coordinates (Vertex::st) read them.
+struct TextureHoles {
+  bake::Holes picture;
+  float per_st[2] = {1, 1};  // how much of the picture one step of `st` crosses
+};
+
 // What lights a map, beside its faces.
 struct LightInput {
   // Each texture's mean colour, linear 0..1, one a Map::textures entry (missing: mid grey).
   std::vector<std::array<float, 3>> albedo;
   std::vector<bake::Light> lights;  // engine metres, the lightmap's units (bake/scene.hpp)
   float sky[3] = {0, 0, 0};         // the open sky's brightness through a sky face
+  // The textures that are partly not there (a fence, a grate, a branch), one a Map::textures
+  // entry; an empty one, or past the end: whole. Light goes through a face where its is a hole.
+  std::vector<TextureHoles> holes;
 };
 
 struct MapSceneOptions {

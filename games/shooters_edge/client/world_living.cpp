@@ -82,6 +82,7 @@ std::optional<gb::LivingInput> living_input(const gb::app::Scene& scene,
                                             const std::optional<ge::bake::SkyDome>& dome) {
   gb::LivingInput in = gb::living_lamps(scene.map, gb::app::texture_means(scene),
                                         gb::app::atlas_glows(scene), lights, dome);
+  in.light.holes = scene.holes;
   const float* sky = in.light.sky;
   if (in.light.lights.empty() && !in.dome && !(sky[0] + sky[1] + sky[2] > 0)) return std::nullopt;
   return in;

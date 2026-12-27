@@ -37,13 +37,15 @@ constexpr size_t kOtherBroadcasts = 6;
 // the page every kPageRefreshS seconds while it is in view. A hub that does not answer, or a match
 // that is over, leaves the last ones standing.
 std::string live_words() {
-  return "<script>setInterval(function(){if(document.hidden)return;"
-         "fetch(location.pathname).then(function(r){return r.ok?r.text():\"\";})"
+  return "<script>(function(){function live(){if(document.hidden)return;"
+         "fetch(location.pathname,{cache:\"no-store\"}).then(function(r){return "
+         "r.ok?r.text():\"\";})"
          ".then(function(t){var d=new DOMParser().parseFromString(t,\"text/html\");"
          "[\"live-match\",\"live-watching\",\"live-score\"].forEach(function(id){"
          "var a=document.getElementById(id),b=d.getElementById(id);"
-         "if(a&&b)a.innerHTML=b.innerHTML;});}).catch(function(){});}," +
-         std::to_string(kPageRefreshS * 1000) + ");</script>";
+         "if(a&&b)a.innerHTML=b.innerHTML;});}).catch(function(){});}"
+         "document.addEventListener(\"visibilitychange\",live);setInterval(live," +
+         std::to_string(kPageRefreshS * 1000) + ");})();</script>";
 }
 
 std::string viewer_name(const HubSpec& spec) {

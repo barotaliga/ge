@@ -3422,7 +3422,9 @@ standing in for a map's texture, the adapter's `map_textures` in Shooter's Edge)
 texture's holes (a name starting `{`, index 255), averaged down the mips; `bsp.wgsl` reads it
 nearest at the face's mip and discards under a half. A map with none binds a 1 x 1 stand-in the
 shader skips, so its pictures do not move. The sun's and the lamps' shadow maps do not read it
-yet: a cut face casts a whole shadow. Lab `gpu-bsp-cutout` draws the fixture halls with their brick
+yet: a cut face casts a whole shadow there. The living light does: `texture_holes` reads the cover
+at 128 texels a side at most into the light's scene (`bake::Scene::holes`, by `map_scene`), so a
+lamp or the sky shines through a fence, a grate and a branch. Lab `gpu-bsp-cutout` draws the fixture halls with their brick
 handed as a lattice with alpha and their floor as a fence texture, beside the map's own.
 
 Every shader's whole-line comments are left out of what is embedded (`cmake/WgslEmbed.cmake`), so

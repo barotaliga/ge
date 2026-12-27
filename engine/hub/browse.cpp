@@ -139,7 +139,8 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
     b.stats.refreshes++;
   }
   gn::server_list_update(b.list, now_us);
-  for (const gn::ServerEntry& e : b.list.entries) {
+  for (size_t i = 0; i < b.list.entries.size(); i++) {
+    const gn::ServerEntry& e = b.list.entries[i];
     if (!e.answered) continue;
     auto it = std::find_if(p.nodes.begin(), p.nodes.end(),
                            [&](const HubNode& n) { return n.address == e.address; });
@@ -155,8 +156,14 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
       b.stats.added++;
       p.serial++;
     }
-    if (!it->browsed) continue;  // the engine's own master lists it: its own record wins
-    if (it->heard_us >= b.list.refreshed_us) continue;  // already taken this refresh
+    if (!it->browsed) continue;        // the engine's own master lists it: its own record wins
+    if (it->heard_us >= e.heard_us) {  // already taken
+      // A match someone can watch here is asked again between the refreshes, so its Watch page
+      // shows the scores the viewer plays; the others wait for the next refresh.
+      if (!e.again && node_carried(*it) && now_us - e.heard_us >= p.config.busy_us)
+        gn::server_list_requery(b.list, static_cast<int>(i));
+      continue;
+    }
     gn::Status s = status_of(e.info);
     const uint64_t h = record_hash(s);
     if (!it->have || h != it->record_hash) {
