@@ -127,14 +127,14 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (an empty one).
   void wear(WornLook look) { worn_ = std::move(look); }
   // The mouse pointers the menu's game offers, read with its pictures (pointers.hpp).
-  void set_pointers(std::vector<OfferedPointer> pointers) {
+  void set_pointers(PointerSet pointers) {
     pointers_ = std::move(pointers);
     pointers_read_++;
   }
-  const std::vector<OfferedPointer>& pointers() const { return pointers_; }
+  const PointerSet& pointers() const { return pointers_; }
   int pointers_read() const { return pointers_read_; }  // moves each time they are read
-  // The one `m_pointer` asks for; null: the system's arrow.
-  const OfferedPointer* pointer() const { return pointer_at(pointers_, pointer_); }
+  // The one `m_pointer` asks for; null: the one the game was made with.
+  const OfferedPointer* pointer() const { return pointer_at(pointers_.offered, pointer_); }
   // The menus' size the loaded game sets (ClassicArt::scale, kept across set_art).
   float& menu_scale() { return art_.scale; }
   const ClassicArt& art() const { return art_; }
@@ -190,6 +190,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // letters typed (menu_typing.hpp), which then move nothing.
   bool wants_text() const {
     if (in_demos_) return open_ && !theirs_ && demos_.wants_text();
+    if (in_servers_) return open_ && !theirs_ && servers_.wants_text();
     return open_ && !theirs_ && !on_own_page() && waiting_.empty() && main_.wants_text();
   }
 
@@ -298,6 +299,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void update_gallery(const ge::ui::MenuInput& in, Host& host);
   void show_servers();
   void update_page(const ge::ui::MenuInput& real, bool escape, Host& host, double dt);
+  void wait_for_place();
   void update_servers(const ge::ui::MenuInput& in, Host& host);
   void show_demos();
   void update_demos(const ge::ui::MenuInput& in, Host& host);
@@ -312,7 +314,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const ge::vfs::SearchPath* own_files_ = nullptr;  // set_table's
   PictureUpgrade upgrade_;
   std::shared_ptr<const void> own_art_;  // the game's own look's pictures; null: it has none
-  std::vector<OfferedPointer> pointers_;
+  PointerSet pointers_;
   int pointers_read_ = 0;
   int pointer_ = 1;  // m_pointer
   WornLook worn_;    // another game's look worn in its place

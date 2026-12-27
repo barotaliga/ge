@@ -302,7 +302,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   the console, 2 a menu, whose pointer then hovers and clicks; 4 a demo's play bar; default 7), so
   `m_release 5` keeps it through a menu, which the keys then drive. `m_pointer`
   dresses the system's pointer as a picture of the game's own (docs/input.md § The pointer's
-  picture), 0 the plain arrow. Closing the window quits.
+  picture), 0 the pointer the game was made with (the plain arrow, or Quake III Arena's cross). Closing the window quits.
 - **The main menu** (ESCAPE; ESCAPE again goes back, and out of it at its root):
   Quake's pages (§ The main menu), every row the game can do working and the rest dimmed.
 - **The console** (the key under ESCAPE): `map <name>` changes the map, `sv <line>` runs a line on
@@ -2319,19 +2319,48 @@ our own servers announce themselves to (`sb_hubmasters`, the engine's master tha
 sv_master <host>` beats to and a hub reads, port 27900 by default; M18q3b) and the player's own
 (`sb_servers`): any server answering the classic status query, ours or another program's. Each row
 is the name (`*` when it wants a password), the mode (the server's `mode` key, else coop, team,
-ffa or single from its `coop`, `deathmatch` and `teamplay`), the map, players over slots and the
-ping; the foot holds the address. UP and DOWN choose, LEFT and RIGHT sort, R or F5
-refreshes, ENTER runs `connect <address>`. Four filters, each a key on the page and a cvar kept in
-the player's config (M18q3a): F hides full servers (`sb_hidefull`), E empty ones (`sb_hideempty`),
-M steps through the modes the answers name (`sb_mode`), P through the ping bounds 50, 100, 150 and
-250 ms (`sb_maxping`); the title row says which are on and how many they hide, and a list they
-empty says so. A game with marks of its own hands its filters in beside its server query
-(`ServerAsks::filters`, `net/server_asks.hpp`; none by default): each is on a word its servers
-answer with and kept in the game's own setting, the keys 1 to 9 step them, and they are said and
-counted with the four. A game that draws the page by itself reads them (`ServersPage::filters`,
-`filter_words`) and hands back a `LookButton` with `Press::filter` and its place in the list. Our server's info carries what a browser lists: `map`,
+ffa or single from its `coop`, `deathmatch` and `teamplay`), the map, people over slots (bots
+apart) and the ping. Favourites stand first, then the servers friends are on, the recent ones and
+the rest. UP and DOWN choose, LEFT and RIGHT sort and O turns the order, R or F5 refreshes, ENTER
+runs `connect <address>`; its partner `observe <address>` joins to watch, that one time, and leaves
+the player's `spectator` as it is (`reconnect` comes back to watch too; alone, `observe` is the
+server's own word). The keys (W, A, S, D and R move and refresh, so no letter here is one of
+them):
+
+| Key | What | Kept in |
+| --- | --- | --- |
+| F, or UP from the first row | the search row: words found in names, maps, modes, mods, players and settings; `ping:<60`, `key:value` | |
+| 1 to 9 | a saved search on or off | `sb_filter1` to `sb_filter9`, `sb_filters` |
+| K | the words searched for kept under the first free number (kept again: the number free); 1 (somebody plays) and 2 (near) start filled | the same |
+| V | every filter beside the list, LEFT and RIGHT step it | |
+| U, E, M, P | full servers, empty ones, the mode, the ping bound (50, 100, 150, 250 ms) | `sb_hidefull`, `sb_hideempty`, `sb_mode`, `sb_maxping` |
+| L | the server a favourite, or no longer | `sb_servers` and the address book |
+| N, with a server looked at (SPACE) | the player UP and DOWN pick, named at the foot, a friend or no longer | `sb_friends` |
+| Q | wait for a place on a full server, with the menu closed too; joined when one is free | |
+| T | join as a spectator (`observe <address>`, by the fastest way found: `observebr`); a server that takes none is said at the foot | |
+| J | quick join: the best server the search and filters leave (a free place, no password, the map here, people on it, near); `quickjoin` in the console does it from anywhere | |
+| X | look for faster ways through forwarders, or no longer; a faster way is said at the foot and taken by the join | `sb_findroutes` |
+| C | the columns | `sb_columns` |
+| SPACE | the server over the window: its map with the game's own scoreboard, live; LEFT and RIGHT the server before or after, UP and DOWN a player, ENTER joins, SPACE goes back | |
+
+The line under the search says which filters are on, and the state line how many servers they hide.
+A game with marks of its own hands its filters in beside its server query (`ServerAsks::filters`,
+`net/server_asks.hpp`; none by default): each is on a word its servers answer with and kept in the
+game's own setting, stepped by a click or in the panel, and said and counted with the others. A
+look that draws the page by itself reads them (`ServersPage::filters`, `filter_words`) and hands
+back a `LookButton` with `Press::filter` and its place in the list. 
+Our server's info carries what a browser lists: `map`,
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
+
+**Joining opens the server's game (M150i).** Whatever game is loaded, a server joined or watched
+(`connect`, `observe`, JOIN A GAME, a hub's link, a friend's game from Discord) makes its game the
+one played. Beside every join the server is asked each built game's status question
+(`net/join_game.hpp`); when another game's reader takes the answer, the window leaves the join,
+opens that game as SELECT GAME does (`fs_basegame` becomes it) and says the same line again
+(`client/main_join.cpp`). The loaded game's own servers are joined without waiting. An address with
+no port is asked at each game's own port. A game that is not added is said so, SELECT GAME opens to
+add it, and the join goes on once it is there.
 
 **Demos from anywhere (M18k2, M149).** DEMOS on every game's main menu (`menu_demos`,
 `menu/demos_page.hpp`) lists every recording the loaded game knows: those under its own folder,

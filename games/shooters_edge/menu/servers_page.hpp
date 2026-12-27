@@ -21,6 +21,7 @@
 #include "browser/server_browser.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/list_columns.hpp"
+#include "shooters_edge/menu/server_preview.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 
@@ -39,17 +40,31 @@ class ServersPage : public ge::browser::ServerBrowser {
   // What the loaded game gives the page; read at each open.
   ge::browser::BrowserGame game;
 
+  // What the window gives for SPACE: the selected server's map with its scores over the whole of it
+  // (server_preview.hpp).
+  ServerPreview preview;
+  bool previewing() const { return view() == ge::browser::BrowserView::preview; }
+
   bool asks_lan() const { return !list().config.lan.empty(); }
   // The page's settings and commands on `con`, which must outlive it.
   void attach(ge::console::Console& con);
   bool open();
+  // A setting of the player's as it stands on the page's console; "" when there is none.
+  std::string setting(std::string_view name) const;
   ge::browser::BrowserResult input(const ge::ui::MenuInput& in);
+  // The search row has the keyboard: letters typed are its words (engine/browser/server_search.hpp
+  // reads them).
+  bool wants_text() const { return searching() && !columns_.up(); }
+  // The filters beside the list, in place of the selected server's facts.
+  bool filtering() const { return view() == ge::browser::BrowserView::filters; }
+  // The selected server's entry, -1 when none is listed.
+  int picked() const;
   // The columns being arranged (C, or a press on their heads): the keys are then theirs.
   ListColumns& columns() { return columns_; }
   // What the page has to say now ("": nothing).
-  std::string said() const { return columns_note_.empty() ? note() : columns_note_; }
-  // What a look over the whole window drew (servers_letters.hpp): the rows, its buttons, the
-  // columns' heads and, while they are arranged, their rows.
+  std::string said() const;
+  // What a look over the whole window drew (servers_letters.hpp): the rows (the filters', while
+  // they are up), its buttons, the columns' heads, and the columns' rows while they are arranged.
   void take_sheet(std::vector<ge::ui::Rect> rows, std::vector<ge::browser::LookButton> buttons,
                   const ge::ui::Rect& heads, std::vector<ge::ui::Rect> column_cells);
   // In the loaded game's own letters (classic_pages.hpp); `t` blinks the cursor.
@@ -57,7 +72,8 @@ class ServersPage : public ge::browser::ServerBrowser {
 
  private:
   ListColumns columns_{server_columns()};
-  std::string columns_note_;
+  std::string columns_note_, watch_note_;
+  ge::console::Console* con_ = nullptr;
   ge::ui::Rect heads_;
   std::vector<ge::ui::Rect> column_cells_;
 };

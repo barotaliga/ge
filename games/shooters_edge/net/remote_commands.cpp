@@ -83,6 +83,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     if (r.file.path.empty() || r.match.recording) return;
     c.print(remote_record_close(r, c, static_cast<double>(r.now_us) * 1e-6 + r.owed_s));
   };
+  // `r.observed` says whether this join is to watch whatever `spectator` says.
   const auto join = [&r, own_recording_ends](Con& c, const std::string& address) {
     own_recording_ends(c);
     JoinConfig cfg;
@@ -133,8 +134,10 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.password = cvar("password", "");       // a closed server's password
     // `spectator 1` joins to watch; any other word but 0 is a spectators' password as well.
     const std::string watch = cvar("spectator", "");
-    cfg.spectator = !watch.empty() && watch != "0";
-    cfg.spectator_password = cfg.spectator && watch != "1" ? watch : "";
+    const bool set_to_watch = !watch.empty() && watch != "0";
+    if (r.observed && *r.observed != watch) r.observed.reset();
+    cfg.spectator = set_to_watch || r.observed.has_value();
+    cfg.spectator_password = set_to_watch && watch != "1" ? watch : "";
     cfg.w_switch = cvar("w_switch", "");  // Quake's switch rules on a pickup
     cfg.b_switch = cvar("b_switch", "");
     cfg.vweps = cvar("cl_novweps", "0") == "0";  // 1: the visible weapons not asked for
@@ -214,8 +217,13 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       c.print("connect: " + error);
       return;
     }
-    r.asked = "connect " + address;
+    r.asked = (r.observed ? "observe " : "connect ") + address;
     r.asked_at_s = steady_s();
+    // Which game it plays, asked beside the join: another than the loaded one is opened for it
+    // (join_game.hpp). A chain of forwarders carries no question.
+    const bool port_named = with_port(address, 1) == with_port(address, 2);
+    if (cfg.prx.empty())
+      join_game_ask(r.join_game, net_modules(), r.server, port_named, r.asked_at_s);
     if (!r.port_note.empty()) c.print(r.port_note);
     if (!cfg.prx.empty()) r.server_name = address;  // reconnect: the server, through the chain
     c.print(remote_status(r));
@@ -233,9 +241,30 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print(m->connect_second);
         else if (a.size() > 2)
           c.print("Second argument to connect is ignored.");
+        r.observed.reset();
         join(c, a[1]);
       });
-  con.set_command_related("connect", "reconnect disconnect passive");
+  con.set_command_related("connect", "observe reconnect disconnect passive");
+  // The partner of `connect`: watches this one time, the player's own `spectator` left as it is.
+  con.add_command(
+      "observe",
+      "observe <host>[:port]: Joins a server as a spectator, to watch. Alone, while you are on a "
+      "server, it asks that server to let you watch.",
+      [join, &r](Con& c, const Args& a) {
+        if (a.size() < 2) {  // the server's own word: a TV's viewer, a player who steps aside
+          if (c.unknown() && c.unknown()(a)) return;
+          if (r.active && !r.watch) return remote_command(r, a.raw);
+          c.print("observe: name a server (observe 192.168.1.20)");
+          return;
+        }
+        // A plain 0 is unset here, so that a 0 set later is seen as the player's new choice.
+        const ge::console::Cvar* v = c.cvars().find("spectator");
+        if (v != nullptr && v->value == "0")
+          c.cvars().set("spectator", "", ge::console::Source::code);
+        r.observed = v != nullptr ? v->value : std::string();
+        join(c, a[1]);
+      });
+  con.set_command_related("observe", "connect spectator reconnect watch");
   con.add_command(
       "watch",
       "watch <host>:<port> [password]: Watches a broadcast: a server's stream port or a TV relay.",
@@ -340,6 +369,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                     own_recording_ends(c);
                     remote_disconnect(r);
                     r.asked.clear();
+                    join_game_stop(r.join_game);
                     c.print("disconnected from " + r.server_name);
                   });
   con.set_command_related("disconnect", "connect reconnect");

@@ -183,7 +183,9 @@ const NetModule q3_net_module{
              .lan_last = kQ3LanLastPort,
              .master_port = kQ3MasterPort,
              .rcon = &pack_rcon,
-             .read_rcon = &read_print_packet},
+             .read_rcon = &read_print_packet,
+             .watchable = [](const ge::net::ServerInfo&) { return true; },  // any may watch
+             .plays = &q3_plays},
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
     .release_defaults = [] { q3_ship_masters(true); },

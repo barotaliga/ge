@@ -17,11 +17,15 @@
 namespace ge::ui {
 namespace {
 
-constexpr std::string_view kDots = "...";
+constexpr std::string_view kDots = "..";
 constexpr std::string_view kBetweenKeys = "   ";
-constexpr float kGap = 2.0f;         // between columns, in figures' widths
-constexpr float kLeastRest = 12;     // what the column that rests asks for
-constexpr float kListBeside = 46;    // the list's own room before a panel stands beside it
+constexpr float kGap = 2.0f, kLeastGap = 1.0f;  // between columns, in figures' widths
+constexpr float kLeastName = 4;                 // letters of a cut name, before its dots
+constexpr float kLeastRest = 12;                // what the column that rests asks for
+constexpr float kListBeside = 46;  // the list's own room before a panel stands beside it
+// In a window wider than tall lines are dearer than width: both give way before the panel goes
+// under. The panel's least still holds a name, the score and the deaths.
+constexpr float kListNarrow = 44, kSideNarrow = 28.5f;
 constexpr size_t kRowsKept = 5;      // the list keeps these over a panel under it
 constexpr float kFewLines = 14;      // a window with fewer is tight
 constexpr float kLeastSearch = 26;   // the search box beside the buttons
@@ -180,7 +184,7 @@ Rect draw_page_keys(PagePen& pen, const Rect& box, const std::vector<std::string
 }
 
 namespace {
-// Two names with `between`, the longer cut first, so both can be told.
+// Two names with `between`: the shorter stays whole while the longer keeps a few letters.
 std::string both(const PagePen& pen, const std::string& text, const std::string& between,
                  float width) {
   const size_t mid = text.find(between);
@@ -188,14 +192,16 @@ std::string both(const PagePen& pen, const std::string& text, const std::string&
   const std::string a = text.substr(0, mid), b = text.substr(mid + between.size());
   const float room = width - pen.letters.width(between), wa = pen.letters.width(pen.shown(a)),
               wb = pen.letters.width(pen.shown(b));
-  const float for_a = wa <= room / 2 ? wa : wb <= room / 2 ? room - wb : room / 2;
+  const float least = kLeastName * pen.em + pen.letters.width(kDots);
+  const bool one = std::min(wa, wb) <= std::max(room / 2, room - least);
+  const float for_a = !one ? room / 2 : wa <= wb ? wa : room - wb;
   return pen.fitted(a, for_a) + between + pen.fitted(b, room - for_a);
 }
 }  // namespace
 
 PageTable::PageTable(const PagePen& pen, const std::vector<PageColumn>& columns,
                      const std::vector<PageRow>& rows, float width) {
-  const float gap = pen.em * kGap;
+  float gap = pen.em * kGap;
   for (size_t c = 0; c < columns.size(); c++) {
     float w = pen.letters.width(pen.shown(pen.told(columns[c].head)));
     for (const PageRow& r : rows)
@@ -219,6 +225,13 @@ PageTable::PageTable(const PagePen& pen, const std::vector<PageColumn>& columns,
     if (leaves == slots_.size()) break;
     no_room_.push_back(columns[slots_[leaves].column].id);
     slots_.erase(slots_.begin() + static_cast<std::ptrdiff_t>(leaves));
+  }
+  // The columns move closer before the one that rests is cut.
+  if (slots_.size() > 1) {
+    float words = 0;
+    for (const Slot& s : slots_) words += s.wide;
+    gap = std::clamp((width - words) / static_cast<float>(slots_.size() - 1), pen.em * kLeastGap,
+                     gap);
   }
   // What is left goes to the column that rests, or stays after the last.
   float others = -gap;
@@ -360,12 +373,17 @@ struct Areas {
   Rect list, side;
 };
 Areas areas(const PagePen& pen, const ListPage& page, const Rect& all) {
-  const float line = pen.letters.line, gap = pen.em * 2.5f;
+  const float line = pen.letters.line;
+  float gap = pen.em * 2.5f;
   if (!page.side) return {all, {}};
   const float wide = page.side_wide * pen.em;
-  if (all.w >= wide + gap + kListBeside * pen.em) {
+  const float narrow = std::min(wide, kSideNarrow * pen.em);
+  const bool roomy = all.w >= wide + gap + kListBeside * pen.em;
+  if (!roomy) gap = pen.em * 1.5f;
+  if (roomy || (pen.frame.w > pen.frame.h && all.w >= narrow + gap + kListNarrow * pen.em)) {
     // On a very wide window the panel grows with it, to twice what it asked for.
-    const float side = std::clamp(all.w * 0.36f, wide, 2 * wide);
+    const float side = roomy ? std::clamp(all.w * 0.36f, wide, 2 * wide)
+                             : std::clamp(all.w - gap - kListBeside * pen.em, narrow, wide);
     return {{all.x, all.y, all.w - side - gap, all.h},
             {all.right() - side, all.y - line * 1.2f, side, all.h + line * 1.2f}};
   }

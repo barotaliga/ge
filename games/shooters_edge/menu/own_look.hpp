@@ -58,6 +58,9 @@ struct OwnLook {
   // and its buttons' boxes handed back to the page (`ServersPage::take_layout`). May be null.
   void (*servers)(const void* art, ge::ui::DrawList& list, ServersPage& page,
                   const OwnLookFrame& frame) = nullptr;
+  // A server's preview (server_preview.hpp) in the look's letters; null: the modern ones.
+  void (*server_preview)(const void* art, ge::ui::DrawList& list, ServersPage& page,
+                         const OwnLookFrame& frame) = nullptr;
   // SELECT GAME drawn whole by the look in place of the list pages' layout, the rows' boxes
   // handed back to the page (`GamesPage::set_cells`). May be null.
   void (*games)(const void* art, ge::ui::DrawList& list, GamesPage& page,
@@ -69,12 +72,13 @@ struct OwnLook {
   // their own places (classic_view.hpp's `ClassicPages`), a page it does not place in the shared
   // classic layout. Null for a look with pictures of its own.
   const ClassicPages* classic = nullptr;
-  // The look's own mouse pointer drawn over every page at (x, y), window px, last of all; the
-  // window hides the system's pointer while it is drawn. Null: the system's pointer shows.
+  // The look's own mouse pointer drawn over every page at (x, y), window px, last of all, while
+  // `m_pointer` is 0 or `pointers` offers none; the window hides the system's pointer while it is
+  // drawn. Null: the system's pointer shows.
   void (*pointer)(const void* art, ge::ui::DrawList& list, float x, float y,
                   const OwnLookFrame& frame) = nullptr;
-  // The pointers the game offers in the system's pointer's place (`m_pointer`, pointers.hpp), the
-  // first its default, for a look with no `pointer` of its own. Empty: the system's arrow.
+  // The pointers the game offers in the place of the one it was made with (`m_pointer`,
+  // pointers.hpp). Empty: it keeps that one.
   std::span<const PointerRow> pointers = {};
   // `load` with classic-enhance's copies in the place of the pictures `upgrade` has. Null: the
   // look always wears the pack's own pictures. Called through `load_look`.

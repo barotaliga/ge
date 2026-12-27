@@ -8,6 +8,7 @@
 // ge:keywords main-calls open-folder end-bench remix-sync window-at start-attract forget-seen
 // ge:keywords frame-loop main-stages
 // ge:skill shooter
+#include "shooters_edge/client/board_draw.hpp"
 #include "shooters_edge/client/main_internal.hpp"
 
 #include <algorithm>
@@ -648,6 +649,16 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
   auto& game_menu = r.early.game_menu;
   for (auto& sc : game_cvars.screens) sc->pictures(pics);  // its words in cr_menu's letters
   game_menu.set_art(std::move(pics.menu));
+  // SPACE on JOIN A GAME: the loaded game's own board of a server's players, in these letters.
+  const auto board = std::make_shared<const cl::BoardPack>(
+      cl::read_board_pack(r.adapter, files, game_menu.art().glyphs));
+  game_menu.servers().preview.board = [board](ge::ui::DrawList& list, const ge::net::Status& s,
+                                              const ge::ui::Rect& box) {
+    return cl::draw_board(list, *board, s, box);
+  };
+  game_menu.servers().game.has_map = [&held = r.early.files.vfs](const std::string& map) {
+    return ge::vfs::find(held, "maps/" + map + ".bsp") != nullptr;
+  };
   game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
                                            : ge::classic::picture_upgrade(pics.cache));
   game_menu.wear(std::move(pics.menu_look));

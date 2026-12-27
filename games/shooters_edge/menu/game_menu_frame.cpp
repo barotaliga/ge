@@ -7,9 +7,11 @@
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/menu/classic_pages.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/menu/servers_letters.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -41,6 +43,7 @@ std::string_view GameMenu::first_page(const Host& host) const {
 
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   update_page(real, escape, host, dt);
+  wait_for_place();
   // Back at the root from a page of ours a mod's own menus stood behind: theirs again.
   if (open_ && hosted_ && !theirs_ && !ours() && !own_screen_ && !in_gallery_ && !in_servers_ &&
       !in_demos_ && !in_games_ && main_.at_root())
@@ -353,7 +356,7 @@ bool GameMenu::help_pictures() const {
 
 bool GameMenu::draws_pointer() const {
   if (open_ && theirs_) return true;  // a mod's own menus draw theirs
-  if (!open_ || in_gallery_ || !own()) return false;
+  if (!open_ || in_gallery_ || !own() || pointer() != nullptr) return false;
   return look_up()->pointer != nullptr;
 }
 
@@ -397,13 +400,35 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   }
   if (in_servers_) {
     const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
+    // The picture SPACE will show is found or drawn while the selection rests on its server.
+    if (const int at = servers_.selected();
+        servers_.preview.picture && at >= 0 && at < static_cast<int>(servers_.rows().size()))
+      servers_.preview.picture(
+          servers_.list()
+              .entries[static_cast<size_t>(servers_.rows()[static_cast<size_t>(at)])]
+              .info.map);
+    if (servers_.previewing()) {
+      if (look != nullptr && look->server_preview != nullptr)
+        look->server_preview(look_art(), list, servers_, {width, height, t, in_level_, false});
+      else if (const ClassicArt* art = look == nullptr ? list_art() : nullptr; art != nullptr)
+        draw_server_preview(list, servers_, classic_letters(list, *art, width, height, t), width,
+                            height);
+      else
+        draw_server_preview(list, servers_, modern_letters(list, style_, width, height), width,
+                            height);
+      return;
+    }
     if (look != nullptr && look->servers != nullptr) {
       look->servers(look_art(), list, servers_, {width, height, t, in_level_, false});
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       servers_.draw_classic(list, *art, width, height, t);
-    } else
-      servers_.draw(list, style_);
+    } else {
+      own_backdrop(list, width, height);
+      ServersSheet sheet;
+      sheet.letters = modern_letters(list, style_, width, height);
+      draw_servers_letters(list, servers_, std::move(sheet), width, height);
+    }
     problems_ = servers_.problems();
     return;
   }

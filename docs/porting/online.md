@@ -33,7 +33,7 @@ engine's; a game brings only its protocol's few lines.
 
 ## Adding a game
 
-1. Its status query in the browse layer, so the engine's list shows its servers.
+1. JOIN A GAME: its status query and what its servers' answers mean (§ The server browser, below).
 2. Its login: the server says its key tag only to a client that asked (an extension bit); our window
    trades its ticket for a one-time code and sends the login line. A stock server never says a tag,
    so nothing is tried there.
@@ -52,6 +52,56 @@ engine's; a game brings only its protocol's few lines.
    is committed. In Shooter's Edge the look is one row of `kHubLooks`
    (`games/shooters_edge/hub/looks.hpp`), file names and colours. Check it with a front page holding
    a match of each game, and the game's own tab.
+
+## The server browser
+
+The browser is the engine's (`engine/browser`, docs/networking.md § The server browser page): the
+list kept on disk and shown at once, the masters asked no more often than their answers age, the
+search, the saved filters, favourites, recent servers and friends, waiting for a place, the routes.
+The page over the whole window is the shell's (`menu/servers_page.hpp`, `menu/servers_letters.hpp`).
+A game writes none of that. It hands over:
+
+| What | Where | Left out |
+| --- | --- | --- |
+| Its status query and its answer read into a `ServerInfo`; its master's; its LAN ports | `ServerAsks::query`, `lan_first`, `lan_last`, `master_port` | its servers are not listed |
+| In that `ServerInfo`: the people apart from the bots (`ServerPlayer::bot`, or `bots` when only a number is known), colours, minutes, sides' scores, time left, the state in words, every setting it says (`keys`) | the same reader | a list without that column; nothing is guessed |
+| Its id, one a game | the module's `id`: the file its servers are kept in and its name on a hub (`net/game_browse.cpp`) | its servers would share a file |
+| Whether a match can be watched by joining it | `ServerAsks::watchable` | T says it can't be watched; else it joins as a spectator (`observe <address>`, which is `connect` with the join's `spectator` set: the game's join sends it its own way) |
+| Whether an answer its reader takes is one of its own servers', when another game answers in the same form | `ServerAsks::plays` (`yes`, `no`, `maybe` by the protocol number, say) | the loaded game is taken to be it, else the first that reads it |
+| The port that tells its servers when they answer no status question | `ServerAsks::silent_port` | joining one from another game doesn't open this one |
+| The words it puts on a list and its own marks (a mode picture, a fair-play tag) | `ServerAsks::filters` | the shared filters alone |
+| Its letters and pictures: the title, the buttons, the map's picture | `OwnLook::servers` (a `ServersSheet`) | the engine's letters |
+| SPACE, the server over its map: its own scoreboard, the same one its hub cards draw | `GameAdapter::hub_board`, with `sheet` naming the letters' picture; `OwnLook::server_preview` for a page of its own | the players in plain rows |
+
+**The keys told at a page's foot** are a word or two each: the key, then what it does ("enter join",
+"t spectate", "space back"). The shared sheet (`menu/letter_sheet.hpp`) writes the key in the value's
+ink, white in the classic looks, and the rest in the label's, so a game's letters fill both inks. In
+the look at a server UP and DOWN pick a player, LEFT and RIGHT go to the next server, SPACE goes back.
+
+Everything a server says is searched without more work: a word is looked for in its name, map,
+mode, mod, players and settings, and `key:value` and `ping:<60` narrow it. So put a thing players
+search for into the answer's own field, not into a caption. A mod is a field too (`game`): "only
+this mod" is a saved filter, never a page of the mod's own.
+
+**Tell bots from people from what the answer says.** A bot the server plays itself has no ping; a
+bot that joined as a client (`sebot`) says so in its info. A game whose answer cannot tell them
+apart leaves them counted as people.
+
+**Joining opens the server's game, and a new game gets it from its status query alone.** Every join
+asks the server each game's question (`net/join_game.hpp`), and the game that reads the answer is
+opened first when another is loaded. So the reader refuses what is not its own form, `plays` settles
+a form two games share, and our servers of the game say its id in the `*game` key.
+`tests/shooters_edge_join_game_test.cpp` gets the new game's answer as a row.
+
+**A look gives back the boxes it drew.** One of them is the search line's (`Press::find`), or UP
+from the first row does not reach it. The page's letters come from its own key list
+(`client/main_menu.cpp`), none of them W, A, S, D or R, which move in every menu.
+
+**Be a good guest.** Trials and tests list servers on the simulated network. A server of ours
+started for a trial must not announce itself: point its masters at nothing.
+
+Check it with `se-browser` (every page state) and the game's own list lab, and look at the page
+once with the game's packs.
 
 ## Brought and left behind
 

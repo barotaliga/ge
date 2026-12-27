@@ -7,12 +7,13 @@
 // waiting for its value, the chat line a `messagemode3` opens (console/talk.hpp), and a `+` typed
 // on a plain command (dropped) beside a button's, and undo and redo after a line of several
 // settings, and `type` on a preset, a level of it and an alias. Each kind of line has its colour.
+// Jobs running in the background stand at the top right (core/busy.hpp).
 // The metrics count the lines by kind and the slide's frames.
 //
 // ge:summary Lab: the drop-down console pictured down, sliding and closed, lines coloured by kind
 // ge:keywords lab console view drop-down picture scrollback chat notify slide tilde
 // ge:keywords autocomplete suggestion hint con_font charset font chat-line messagemode say_near
-// ge:keywords undo redo type preset
+// ge:keywords undo redo type preset busy background-jobs
 // ge:skill console labs
 // ge:test tests/console_view_test.cpp
 #include <algorithm>
@@ -59,13 +60,16 @@ Picture backdrop(int w, int h) {
 
 // The console over `p` as the view stands, drawn by the 2D layer (ui/console.hpp) through the
 // CPU raster: the same draw list the GPU pass draws in the game.
-void draw(Picture& p, const con::ConsoleView& v) {
+void draw(Picture& p, const con::ConsoleView& v,
+          const std::vector<ge::core::BusyRow>* busy = nullptr) {
   ge::ui::Image img;
   img.width = p.width, img.height = p.height;
   img.rgba = std::move(p.rgba);
   ge::ui::DrawList dl;
   dl.begin(img.width, img.height);
-  ge::ui::draw_console(dl, v);
+  ge::ui::ConsoleStyle style;
+  style.busy = busy;
+  ge::ui::draw_console(dl, v, style);
   ge::ui::render(dl, img);
   p.rgba = std::move(img.rgba);
 }
@@ -176,6 +180,19 @@ void run(ge::lab::Lab& lab) {
            wheeled);
   lab.metric("wheel.scroll_lines", v.scroll(), "lines");
   v.key(con::EditKey::bottom);
+
+  // Jobs running in the background, at the panel's top right.
+  const std::vector<ge::core::BusyRow> jobs = {{"Upscaling HUD", 0.42}, {"Reading demos", -1}};
+  Picture busy = backdrop(w, h);
+  draw(busy, v, &jobs);
+  lab.shot({"busy",
+            "WHAT RUNS IN THE BACKGROUND",
+            "Jobs that take seconds or minutes beside the game (core/busy.hpp) stand at the "
+            "console's top right while it is down: a few words, a bar, the share done.",
+            "Upscaling HUD with its bar 42% full, and Reading demos, which cannot say how far it "
+            "is, with a piece of its bar lit",
+            {{"jobs", "2"}}},
+           busy);
 
   // The same console in every charset con_font names.
   for (const ge::charset::FontInfo& f : ge::charset::fonts()) {

@@ -1625,7 +1625,10 @@ out at the pixel, every frame, from the lamps as they are now.
   it every frame and by those far off every few. 26 rays round the tile's rim and through its middle
   come first, and only a tile they disagree about sends the rest. A tile the frame
   cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
-  rays, after the ones in sight.
+  rays, after the ones in sight. A spot (a flashlight) is a guest like any other: only the tiles in
+  its beam, and 0.1 rad past it so they are ready when it turns, hold it. The shares they keep are
+  without the cone, so a beam that turns where it stands sends no ray; the mean each tile sends
+  round has the cone (`relight_cone`) and is taken again once the beam has turned `stale` rad.
 - **Figures** (`relight/body.hpp`, `render/morph_living.hpp`). A figure is lit by the lamps its feet,
   its middle and its head see and by the room's light from six ways. With a `BodyMemory` it is
   asked for every frame: on the move it looks at a quarter of the room each time and at the still
@@ -1641,6 +1644,12 @@ out at the pixel, every frame, from the lamps as they are now.
   most throw its shadow, held from frame to frame (`render/relight_holds.hpp`): a lamp must be worth
   a third more to take another's place, and the two shadows cross-fade. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
+- **A fire's shadows stir with its flame** (`set_relight_sway`). A lamp that stands within a metre
+  of one of the map's fires burns in it (`lamp_fires`), and its flame wanders off its place by a tenth
+  of its height (a wall torch 8 cm, a bonfire 20 cm; at 3 cm nobody saw it) in two slow swings an axis at `r_fire_speed`'s
+  pace (`fire_sway`, `kits/brush/app/bsp_flames.hpp`): only the eye the figures' shadows are drawn
+  from moves, so no wall is asked again. It goes by the frame's own clock, the same in a demo
+  watched twice, and stands still with `r_flicker 0`. Glass and panels never stir.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
   door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
   to that lamp by them, a little softly at the edge. A lamp near no door asks nothing; one with doors

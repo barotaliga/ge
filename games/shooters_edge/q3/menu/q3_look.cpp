@@ -587,6 +587,10 @@ const ClassicArt* lists_own(const void* art) {
   return lists.glyphs.empty() ? nullptr : &lists;
 }
 
+void server_preview_own(const void* art, ui::DrawList& list, ServersPage& page,
+                        const OwnLookFrame& frame) {
+  draw_q3_server_preview(list, page, *static_cast<const Q3MenuArt*>(art), frame);
+}
 void servers_own(const void* art, ui::DrawList& list, ServersPage& page,
                  const OwnLookFrame& frame) {
   draw_q3_servers(list, page, *static_cast<const Q3MenuArt*>(art), frame);
@@ -616,9 +620,11 @@ const OwnLook& q3_look() {
                             .figure = figure_own,
                             .lists = lists_own,
                             .servers = servers_own,
+                            .server_preview = server_preview_own,
                             .games = games_own,
                             .demos = demos_own,
                             .pointer = pointer_own,
+                            .pointers = q3_pointers(),
                             .load_enhanced = load_enhanced};
   return look;
 }
