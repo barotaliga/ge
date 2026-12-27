@@ -1955,7 +1955,8 @@ every pass, and judged by captioned screenshots:
   shows it at half the distance, up to 4) is the player's, in the modern look alone; a map with no
   fog has none at any density.
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
-  teleporter's face follow it), or the map's own `wateralpha` and kin; a server
+  teleporter's face follow it), or the map's own `wateralpha` and kin; a player who sets
+  `r_water_clear` 0 has every liquid solid and drawn with the game's own surface; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world

@@ -520,6 +520,17 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                       "default, a hint of the room)"},
            &picture.reflect));
   bind(cv,
+       {.name = "r_mirrors",
+        .flags = gc::kArchive,
+        .help = "Whether anything mirrors the room: shiny floors, wet blood, water, windows and "
+                "teleporters.",
+        .kind = gc::CvarKind::boolean,
+        .values = "0: nothing does, so nothing outside your view is ever seen in a reflection, and "
+                  "water and windows look as the game first drew them; 1: each by its own setting "
+                  "(the default). Mirrors a map was made with always work",
+        .related = "r_reflections r_glass r_blood_reflect r_water_clear"},
+       &picture.mirrors);
+  bind(cv,
        {.name = "r_reflections_probe",
         .flags = gc::kArchive,
         .help = "Whether reflections keep what lies outside the screen, with r_reflections on.",
