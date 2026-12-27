@@ -2,7 +2,7 @@
 title: A debug window loads a map in seconds with r_quality 0 and fs_enhance_auto 0
 date: 2026-12-27
 scope: .agents/skills/window-recipes/scripts/run.sh
-concepts: [recipe, debug-build, map-load, r_quality, fs_enhance_auto, basedir, menu-pictures]
+concepts: [recipe, debug-build, map-load, r-quality, fs-enhance-auto, basedir, menu-pictures]
 ---
 
 Pictures of the menus over a level took six minutes a window and showed only the loading console:
