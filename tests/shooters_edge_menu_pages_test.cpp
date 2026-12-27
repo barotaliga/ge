@@ -106,8 +106,8 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   sm::GameMenu g;
   g.add_cvars(w.con);
   sm::Host host{.console = &w.con};
-  CHECK(sm::bound_keys(w.con.binds(), "+forward") == (std::vector<std::string>{"up", "w"}));
-  CHECK(ge::ui::keys_label(sm::bound_keys(w.con.binds(), "+forward")) == "UP, W");
+  CHECK(sm::bound_keys(w.con, "+forward") == (std::vector<std::string>{"up", "w"}));
+  CHECK(ge::ui::keys_label(sm::bound_keys(w.con, "+forward")) == "UP, W");
   CHECK(ge::ui::keys_label({}) == "---");
   g.show(host, "controls");
   CHECK(item(g.main(), "controls", "c1")->choices[0] == "UP, W");  // MOVE FORWARD
@@ -121,10 +121,10 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   CHECK(item(g.main(), "controls", "c10")->text == "NEXT WEAPON");
   CHECK(item(g.main(), "controls", "c11")->text == "PREV WEAPON");
   w.con.execute("bind pgdn \"impulse 10\"; bind ] weapnext; bind [ \"impulse 12\"");
-  CHECK(sm::bound_keys(w.con.binds(), "weapnext") == (std::vector<std::string>{"]", "pgdn"}));
-  CHECK(sm::bound_keys(w.con.binds(), "weapprev") == std::vector<std::string>{"["});
+  CHECK(sm::bound_keys(w.con, "weapnext") == (std::vector<std::string>{"]", "pgdn"}));
+  CHECK(sm::bound_keys(w.con, "weapprev") == std::vector<std::string>{"["});
   sm::unbind_control(w.con, "weapnext");
-  CHECK(sm::bound_keys(w.con.binds(), "weapnext").empty());
+  CHECK(sm::bound_keys(w.con, "weapnext").empty());
   MenuInput accept;
   accept.accept = true;
   g.update(accept, false, host, 0.016);
@@ -139,19 +139,19 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   CHECK(item(g.main(), "controls", "c5")->choices[0] == "MOUSE2");  // "MOUSE2, SPACE" is too wide
   // BACKSPACE on the row clears it, with no key asked for first.
   g.update({.erase = true}, false, host, 0.016);
-  CHECK(!g.waiting_key() && sm::bound_keys(w.con.binds(), "+jump").empty());
+  CHECK(!g.waiting_key() && sm::bound_keys(w.con, "+jump").empty());
   // A third key replaces both; BACKSPACE clears; ESCAPE leaves the move as it was.
   CHECK(sm::bind_control(w.con, "+jump", "e"));
-  CHECK(sm::bound_keys(w.con.binds(), "+jump") == std::vector<std::string>{"e"});
+  CHECK(sm::bound_keys(w.con, "+jump") == std::vector<std::string>{"e"});
   CHECK(!sm::bind_control(w.con, "+jump", "nosuchkey"));
   g.update(accept, false, host, 0.016);
   g.update({}, false, host, 0.016);
   g.press_key("escape", host);
-  CHECK(sm::bound_keys(w.con.binds(), "+jump") == std::vector<std::string>{"e"});
+  CHECK(sm::bound_keys(w.con, "+jump") == std::vector<std::string>{"e"});
   g.update(accept, false, host, 0.016);
   g.update({}, false, host, 0.016);
   g.press_key("backspace", host);
-  CHECK(sm::bound_keys(w.con.binds(), "+jump").empty());
+  CHECK(sm::bound_keys(w.con, "+jump").empty());
   CHECK(item(g.main(), "controls", "c5")->choices[0] == "---");
 }
 
