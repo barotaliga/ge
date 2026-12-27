@@ -274,7 +274,9 @@ game's book, `rulesets <name>` says what one holds), and it changes only while n
 held setting refuses every set with the ruleset's words ("cl_hud is locked by the smackdown
 ruleset."), a set into a range is clamped into it, and the value asked for is kept as the
 player's: `cfg_save` writes it and leaving the ruleset gives it back. A server's stuffed text is
-never refused by a ruleset. The classic games' books are `games/shooters_edge/classic/rulesets.hpp`.
+never refused by a ruleset. The classic games' books are `games/shooters_edge/classic/rulesets.hpp`:
+every game has `competition`, which turns off everything we add that helps a player and that the
+original game did not have, and every league's ruleset holds that same shared list.
 A ruleset may also keep scripts off TEAM MACROS (`add_macro(..., MacroKind::team)`: the `$` words
 for what a player holds and where they are): a line that expanded one runs only the ruleset's
 team commands (`say_team`, `if`, the canned reports), and what an allowed command runs (`if`'s

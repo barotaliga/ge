@@ -1,10 +1,11 @@
 // games/shooters_edge/classic/rulesets.hpp: every book starts with `default` and holds nothing
-// there; every other ruleset turns off what this engine adds and refuses the rocket jump helpers;
+// there, then `competition`; every other ruleset holds the shared list of what this engine adds
+// and refuses the rocket jump helpers;
 // smackdown holds the league's settings; the f_ruleset question is the word alone or with digits;
 // the answer reads server, version, ruleset and the aids; one answer every 20 seconds.
 //
 // ge:summary Test: the classic rulesets' books, f_ruleset's question, answer and pace
-// ge:keywords test ruleset smackdown duel f_ruleset fair_query ruleset_reply rsn
+// ge:keywords test ruleset competition smackdown duel f_ruleset fair_query ruleset_reply rsn
 // ge:skill classic testing
 #include "shooters_edge/classic/rulesets.hpp"
 
@@ -37,11 +38,25 @@ void check_book(std::span<const gc::Ruleset> book) {
   CHECK(!book.empty());
   CHECK(book.front().name == "default");
   CHECK(book.front().locks.empty() && book.front().refused.empty());
-  for (const gc::Ruleset& r : book.subspan(1)) {
-    for (const char* ours : {"r_enhance", "cr_enabled", "cl_speedjump", "r_teleports_view"}) {
-      const gc::RuleLock* l = lock_of(r, ours);
-      CHECK(l != nullptr && l->value == "0");
+  // `competition` is every game's, under that one name; and every ruleset of every game holds the
+  // shared list of what we add, which the plain book (no game's own locks) says.
+  CHECK(book.size() >= 2 && book[1].name == "competition");
+  const gc::Ruleset& plain = cl::competition_rulesets()[1];
+  size_t shared = 0;
+  for (const gc::RuleLock& ours : plain.locks) {
+    if (ours.name == "cl_hit_markers") break;  // the community clients' aids, the list's end
+    shared++;
+    for (const gc::Ruleset& r : book.subspan(1)) {
+      const gc::RuleLock* l = lock_of(r, ours.name);
+      CHECK_MSG(l != nullptr && l->value == ours.value && l->max == ours.max,
+                std::string(r.name) + " " + std::string(ours.name));
     }
+  }
+  CHECK(shared >= 18);
+  for (const gc::RuleLock& l : plain.locks) CHECK(lock_of(book[1], l.name) != nullptr);
+  for (const gc::Ruleset& r : book.subspan(1)) {
+    for (size_t i = 0; i < r.locks.size(); i++)  // a setting is held once
+      CHECK_MSG(lock_of(r, r.locks[i].name) == &r.locks[i], std::string(r.locks[i].name));
     CHECK(refuses(r, "+rjump") && refuses(r, "+rrjump"));
     // The recipe commands drive a window by themselves: never under a ruleset, match or not.
     for (const char* recipe : {"sleep", "menu_press", "menu_select", "menu_list", "entlist"}) {
@@ -59,12 +74,14 @@ void check_book(std::span<const gc::Ruleset> book) {
 TEST(every_book_starts_free_and_turns_ours_off_elsewhere) {
   check_book(cl::qw_rulesets());
   check_book(cl::q2_rulesets());
-  CHECK(cl::qw_rulesets().size() == 6);
-  CHECK(cl::q2_rulesets().size() == 2 && cl::q2_rulesets()[1].name == "duel");
+  check_book(cl::competition_rulesets());
+  CHECK(cl::qw_rulesets().size() == 7);
+  CHECK(cl::q2_rulesets().size() == 3 && cl::q2_rulesets()[2].name == "duel");
+  CHECK(cl::competition_rulesets().size() == 2);
 }
 
 TEST(smackdown_holds_the_league_settings) {
-  const gc::Ruleset& s = cl::qw_rulesets()[1];
+  const gc::Ruleset& s = cl::qw_rulesets()[2];
   CHECK(s.name == "smackdown");
   CHECK(lock_of(s, "allow_scripts")->value == "0");
   CHECK(lock_of(s, "cl_hud")->value == "0");
@@ -75,6 +92,21 @@ TEST(smackdown_holds_the_league_settings) {
   // Nothing shows what is out of view: see-through liquids, reflections, shadows.
   for (const char* n : {"r_water_clear", "r_mirrors", "r_shadows_live", "r_shadows"})
     CHECK_MSG(lock_of(s, n) != nullptr && lock_of(s, n)->value == "0", n);
+}
+
+// What the original games have of their own stays allowed: Quake II's see-through water and its
+// round shadows, and Quake III Arena's, are the game.
+TEST(competition_leaves_each_game_what_it_always_had) {
+  const gc::Ruleset& any = cl::competition_rulesets()[1];
+  const gc::Ruleset& quake = cl::qw_rulesets()[1];
+  for (const char* n : {"r_water_clear", "r_shadows", "r_powershells", "r_itempulse"}) {
+    CHECK_MSG(lock_of(any, n) == nullptr, n);
+    CHECK_MSG(lock_of(quake, n) != nullptr && lock_of(quake, n)->value == "0", n);
+  }
+  for (const gc::Ruleset* r : {&any, &quake}) {
+    CHECK(lock_of(*r, "v_viewheight")->value == "0");
+    CHECK(r->quiet_triggers && refuses(*r, "+rjump"));
+  }
 }
 
 TEST(the_ruleset_rides_in_the_user_info) {
@@ -88,7 +120,8 @@ TEST(f_ruleset_is_the_word_alone_or_with_digits) {
   CHECK(cl::fair_query("a: b: f_ruleset", "f_ruleset"));  // a name holding ": "
   std::string red = "bob: f_ruleset";
   for (size_t i = 5; i < red.size(); ++i) red[i] = static_cast<char>(red[i] | 0x80);
-  CHECK(cl::fair_query(red, "f_ruleset"));  // coloured letters count as plain
+  CHECK(cl::fair_query(red, "f_ruleset"));                     // coloured letters count as plain
+  CHECK(cl::fair_query("bob^7: ^2f_ruleset\n", "f_ruleset"));  // and colour codes are passed over
   CHECK(!cl::fair_query("bob: f_rulesets", "f_ruleset"));
   CHECK(!cl::fair_query("bob: f_ruleset please", "f_ruleset"));
   CHECK(!cl::fair_query("f_ruleset", "f_ruleset"));  // no speaker
@@ -137,7 +170,7 @@ TEST(the_strict_sets_keep_scripts_off_the_team_macros) {
   };
   for (const gc::Ruleset& r : cl::qw_rulesets()) {
     const bool strict = r.name == "smackdown" || r.name == "smackdrive" || r.name == "qcon" ||
-                        r.name == "thunderdome";
+                        r.name == "thunderdome" || r.name == "competition";
     CHECK(r.quiet_triggers == strict);
     CHECK(r.team_macro_commands.empty() == !strict);
     if (strict) {
