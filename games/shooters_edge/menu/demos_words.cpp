@@ -129,6 +129,7 @@ std::string DemosPage::about() const {
   if (!board_) add(played_on(*f));
   add(plain_text(f->mode));
   add(length_words(f->duration_ms));
+  add(belongs_words());
   add(mark_words());
   add(plain_text(f->server));
   return out;

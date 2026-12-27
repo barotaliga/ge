@@ -84,6 +84,11 @@ class DemoLibrary {
   struct Packed;
   DemoStories stories_;
   ge::replay::RecordingMarks marks_;
+  // The names the player goes by: `name`'s and `demo_my_names`', as last read from them.
+  void read_names();
+  ge::replay::MyMatches mine_;
+  std::string my_names_, named_;  // the setting; what `mine_` was read from
+  ge::console::Console* con_ = nullptr;
   void read_packed();
   void drop_packed();
   void show_packed();

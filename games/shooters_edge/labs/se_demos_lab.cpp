@@ -114,9 +114,9 @@ std::vector<gr::RecordingFacts> invented() {
 }
 
 // What the invented recordings' readers would find in them.
-sm::DemosStory invented_story() {
-  sm::DemosStory s;
-  s.state = sm::DemosStory::State::ready;
+ge::shooter::MatchStory invented_story() {
+  ge::shooter::MatchStory s;
+  s.state = ge::shooter::MatchStory::State::ready;
   s.length_s = 600;
   s.moments = {
       {65, 58, 0, 40, "ada", "takes the lead"},     {132, 122, 0, 90, "ada", "quad, 5 kills"},
@@ -127,6 +127,17 @@ sm::DemosStory invented_story() {
                {4, "eli", "blue", 52},
                {5, "fern", "blue", 49},
                {6, "gus", "blue", 37}};
+  s.sides = {{"red", {{0, 0}}}, {"blue", {{0, 0}}}};
+  for (int i = 1; i < 59; i++) {  // red pulls away, is caught and wins
+    const double at = i * 10;
+    s.sides[0].scores.push_back({at, i < 18 ? 2 * i : i > 50 ? 2 * i - 34 : 17 + i});
+    s.sides[1].scores.push_back({at + 4, i < 25 ? i : std::min(70, 3 * i - 50)});
+  }
+  s.powers = {{122, 152, 0, 0, "quad"},
+              {180, 210, 4, 1, "quad"},
+              {300, 330, 5, 1, "pent"},
+              {430, 460, 1, 0, "quad"},
+              {520, 540, 0, 0, "quad"}};
   return s;
 }
 
@@ -249,9 +260,10 @@ struct Shots {
     h.letter = 'h';
     w.press(h);
     w.press(&ui::MenuInput::down);
-    snap(w, v, "moments", "THE HIGHLIGHTS",
-         "H: the selected recording's best moments, each watched from there with ENTER.",
-         "a time, what happened and who, the second one lit");
+    snap(
+        w, v, "moments", "THE HIGHLIGHTS",
+        "H: the selected recording's best moments, each watched from there with ENTER.",
+        "each side's score over the match, powers as bars; a time, what happened and who, one lit");
     h.letter = 'p';
     w.press(h);
     snap(w, v, "players", "THROUGH WHOSE EYES",
@@ -354,8 +366,8 @@ void run(ge::lab::Lab& lab) {
   }
   if (!lab.arg("basedir").empty()) return run_own(lab, viewports);
   Shots shots{lab, ge::lab::Det::deterministic, "modern"};
-  const sm::DemosStory story = invented_story();
-  const auto stories = [&story](const std::string&, bool) -> const sm::DemosStory& {
+  const ge::shooter::MatchStory story = invented_story();
+  const auto stories = [&story](const std::string&, bool) -> const ge::shooter::MatchStory& {
     return story;
   };
   for (const Viewport& v : viewports) {

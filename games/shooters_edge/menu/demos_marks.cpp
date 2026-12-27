@@ -111,7 +111,7 @@ std::vector<std::string> DemosPage::keys(bool few) const {
   if (columns_.up()) return {"left/right moves it", "enter hides or shows it", "esc done"};
   if (editing_) return {"#word is a tag, the rest a note", "enter keeps it", "esc leaves it"};
   if (panel_ == DemosPanel::moments) {
-    const DemosStory* s = story();
+    const ge::shooter::MatchStory* s = story();
     std::vector<std::string> out = {"enter watches from there"};
     if (s != nullptr && !s->players.empty()) {
       out.emplace_back("left/right one player's");
@@ -120,6 +120,10 @@ std::vector<std::string> DemosPage::keys(bool few) const {
     out.emplace_back("esc back");
     return out;
   }
+  if (panel_ == DemosPanel::match) return {"enter plays it", "esc back"};
+  if (panel_ == DemosPanel::mine)
+    return {"enter lists them", by_opponent_ ? "left/right by map" : "left/right by opponent",
+            "esc back"};
   if (panel_ == DemosPanel::players)
     return {"enter watches through these eyes", "h highlights", "esc back"};
   if (at_ == kSearch) return {"enter to the list", "esc clears"};
@@ -139,8 +143,14 @@ std::vector<std::string> DemosPage::keys(bool few) const {
     out.emplace_back("l favourite");
     out.emplace_back("t tags");
   }
+  if (group(at_, gr::GroupKind::series) != nullptr) {
+    out.emplace_back("g series");
+  } else if (group(at_, gr::GroupKind::copies) != nullptr) {
+    out.emplace_back("g copies");
+  }
   out.emplace_back("f search");
   if (!few) {
+    if (mine_ != nullptr) out.emplace_back("m my matches");
     out.emplace_back("o order");
     out.emplace_back("c columns");
     out.emplace_back("v video");

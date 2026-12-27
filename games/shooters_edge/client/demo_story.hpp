@@ -1,4 +1,4 @@
-// WHAT HAPPENS IN A RECORDING (menu/demos_story.hpp), read off all of it beside the menu:
+// WHAT HAPPENS IN A RECORDING (shooter/match_story.hpp), read off all of it beside the menu:
 // - the shooter's highlights (demo_highlights.hpp): multi-kills, long shots, air kills, streaks;
 // - POWER RUNS: a player's quad (each game's own, `ClientModule::demo_power`) with two kills or
 //   more in it, from when he took it;
@@ -11,7 +11,7 @@
 //
 //   DemoStories stories;
 //   stories.show_game(adapter, files);                   // at the start and after every switch
-//   const menu::DemosStory& s = stories.of(path, packed);  // asked each frame it is shown
+//   const ge::shooter::MatchStory& s = stories.of(path, packed);  // asked each frame it is shown
 //
 // ge:summary A recording read for its moments, power runs, lead changes and players, off-thread
 // ge:keywords demo-story read_demo_story demo_stories quad-run lead-change moments highlights
@@ -28,21 +28,17 @@
 #include <thread>
 
 #include "core/side_work.hpp"
+#include "shooter/match_story.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/menu/demos_story.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
 
 struct GameAdapter;
 
-inline constexpr double kLeadHeldS = 10;  // a new lead held this long is a change, s
-inline constexpr int kRunKills = 2;       // a power run's kills, at least
-inline constexpr int kMostMoments = 60;   // the best so many are kept
-
 // `opened` read to its end. False with the reason when a frame does not read, and with none when
 // `job` was given up.
-bool read_demo_story(const Demo& opened, menu::DemosStory& out, std::string& error,
+bool read_demo_story(const Demo& opened, ge::shooter::MatchStory& out, std::string& error,
                      const ge::core::SideJob* job = nullptr);
 
 class DemoStories {
@@ -57,15 +53,15 @@ class DemoStories {
   void show_game(const GameAdapter& game, const ge::vfs::SearchPath& files);
   // The story of the recording at `path` (`packed`: inside the game's packs), being read when it
   // is not known yet. The answer stands until the next call.
-  const menu::DemosStory& of(const std::string& path, bool packed);
+  const ge::shooter::MatchStory& of(const std::string& path, bool packed);
   // `of`'s, read before it returns (a lab's picture).
-  const menu::DemosStory& now(const std::string& path, bool packed);
+  const ge::shooter::MatchStory& now(const std::string& path, bool packed);
   void stop();
 
  private:
   struct Known {
     std::string path;
-    menu::DemosStory story;
+    ge::shooter::MatchStory story;
   };
   struct Ask {
     std::string path;
@@ -75,12 +71,12 @@ class DemoStories {
   };
   void work();
   bool take(const std::string& path);
-  static menu::DemosStory read(Ask ask);
+  static ge::shooter::MatchStory read(Ask ask);
 
   std::shared_ptr<const GameAdapter> game_;
   const ge::vfs::SearchPath* files_ = nullptr;
   std::list<Known> known_;  // the last used first
-  menu::DemosStory reading_;
+  ge::shooter::MatchStory reading_;
 
   std::mutex mu_;
   std::condition_variable wake_, done_;

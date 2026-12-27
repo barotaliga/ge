@@ -23,13 +23,20 @@
 // - PLAYING: ENTER (or a click on the selected one) asks the window's check (`set_check`,
 //   client/demo_check.hpp): a file that is no demo says why at the foot and nothing starts. One
 //   that is gives `play` with its path (`chosen`).
-// - THE MOMENTS: H lists the selected recording's highlights beside the list (demos_story.hpp),
+// - THE MOMENTS: H lists the selected recording's highlights beside the list
+// (shooter/match_story.hpp),
 //   everyone's or, with LEFT and RIGHT, one player's; ENTER watches from the one picked. P lists
 //   its players: ENTER watches the match through the eyes of the one picked.
 // - THE MARKS (replay/library_marks.hpp): L makes the selected recording a favourite (a star before
 //   it) or no longer one, T types its tags and note over the search row (`#final #4on4 a note`),
 //   and the search finds them (`tag:final is:new`). How far one was watched is kept: ENTER goes on
 //   from there, B plays it from its start.
+// - HIS OWN MATCHES (replay/library_record.hpp): M sums those the player played in, won and lost by
+//   map or, with LEFT and RIGHT, by opponent; ENTER on one lists them (`is:mine map:dm3`). He goes
+//   by `name` and the names in `demo_my_names`.
+// - WHAT BELONGS TOGETHER (replay/library_groups.hpp): a match recorded several times is one row,
+//   the fullest recording of it; matches one after another between the same two sides stand joined.
+//   G lists them: each map of the series and who won it, then the match's other recordings.
 // - A VIDEO: V asks for the selected recording as a video (`DemosAction::video`; the window makes
 //   it beside the game, client/video_save.hpp), the foot says how far it is, V again stops it, and
 //   E shows the finished file in its folder.
@@ -41,6 +48,7 @@
 // ge:summary The DEMOS page: every recording in the player's folders, searched, with its scoreboard
 // ge:keywords demos page demo-browser menu_demos search folders add-folder change-folder scoreboard
 // ge:keywords library places packed menu_demo_sort space-board final-score
+// ge:keywords my-matches won lost series duplicates copies demo_my_names
 // ge:keywords moments highlights-panel players-panel watch-from favourite tags note resume marks
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_menu_demos_test.cpp
@@ -55,8 +63,9 @@
 
 #include "replay/library.hpp"
 #include "replay/library_marks.hpp"
+#include "replay/library_record.hpp"
+#include "shooter/match_story.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
-#include "shooters_edge/menu/demos_story.hpp"
 #include "shooters_edge/menu/list_columns.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
 #include "ui/draw.hpp"
@@ -71,6 +80,12 @@ namespace shooters_edge::menu {
 
 // `into` and `out`: another list or the board came up or went (the menu's sounds).
 enum class DemosAction : uint8_t { none, into, out, leave, play, pick_folder, video, show_video };
+
+// Where watching begins, asked of the window with the recording (`DemosPage::watch_from`).
+struct DemosStart {
+  double at_s = 0;
+  int slot = -1;  // the player watched; -1: the recording's own choice
+};
 
 // What a click does on a box a look drew (`set_boxes`).
 enum class DemosPress : uint8_t {
@@ -119,13 +134,14 @@ struct DemoFolder {
   bool own = false;  // the game's own: always searched
 };
 
-// THE LIST BESIDE THE RECORDINGS, where the board stands otherwise: the selected one's moments, or
-// its players.
-enum class DemosPanel : uint8_t { none, moments, players };
+// THE LIST BESIDE THE RECORDINGS, where the board stands otherwise: the selected one's moments, its
+// players, what it belongs with (its series and other recordings of it), or the player's own
+// record.
+enum class DemosPanel : uint8_t { none, moments, players, match, mine };
 struct DemosPanelRow {
-  std::string at;     // "12:07", a player's score
-  std::string words;  // "quad, 5 kills"; his name
-  std::string who;    // the player; his team
+  std::string at;     // "12:07", a player's score, a map's number, how many matches
+  std::string words;  // "quad, 5 kills"; his name; "dm3 103-88"; "dm3"
+  std::string who;    // the player; his team; who won; "12-4"
 };
 
 class DemosPage {
@@ -139,6 +155,9 @@ class DemosPage {
   void set_library(ge::replay::RecordingLibrary* library) { library_ = library; }
   // The player's marks; null: none are kept. They must outlive the page.
   void set_marks(ge::replay::RecordingMarks* marks) { marks_ = marks; }
+  // The names the player goes by, his own matches found by them; null: they are not known. They
+  // must outlive the page.
+  void set_mine(const ge::replay::MyMatches* mine) { mine_ = mine; }
   // The game's own folder, always searched.
   void set_own_folder(std::string path) { own_folder_ = std::move(path); }
   // The recordings inside the game's packs, `path` the name each plays by.
@@ -156,7 +175,8 @@ class DemosPage {
 
   // What happens in the recording at `path` (`packed`: inside the game's packs), being read when it
   // is not known yet (client/demo_story.hpp). Unset: H and P do nothing.
-  using Stories = std::function<const DemosStory&(const std::string& path, bool packed)>;
+  using Stories =
+      std::function<const ge::shooter::MatchStory&(const std::string& path, bool packed)>;
   void set_stories(Stories stories) { stories_ = std::move(stories); }
   // After DemosAction::play: where watching begins, and through whose eyes.
   const DemosStart& start() const { return start_; }
@@ -208,11 +228,19 @@ class DemosPage {
   // says so) and the one picked; the first drawn where `fits` do. Their boxes are `set_boxes`' too.
   bool in_panel() const { return panel_ != DemosPanel::none; }
   DemosPanel panel() const { return panel_; }
+  // Rows `i` and `i + 1` are matches of one series: a look joins them.
+  bool series_goes_on(int i) const;
   std::string panel_title() const;
   std::string panel_note() const;
   const std::vector<DemosPanelRow>& panel_rows();
   int panel_selected() const { return panel_at_; }
   int panel_row(int fits);
+  // The match over time, over the highlights (shooter/match_timeline.hpp): null where there is
+  // none.
+  const ge::shooter::MatchStory* timeline() const;
+  // Drawn in `box`: a press on it watches from there.
+  void draw_match(ge::ui::DrawList& list, const ge::ui::Rect& box, float unit);
+  static constexpr float kBoardDark = 0.6f;  // the map's picture behind the whole scoreboard
   // The selected one's map over all of `box`, cut to its shape and darkened by `dark` (0 to 1).
   void draw_map(ge::ui::DrawList& list, const ge::ui::Rect& box, float dark, float radius) const;
   std::string place_name() const;
@@ -256,7 +284,22 @@ class DemosPage {
   struct Listed {
     const ge::replay::RecordingFacts* facts = nullptr;  // in `rows_` or `packed_`
     bool packed = false;
+    uint32_t row = 0;  // its place in that list
   };
+  const ge::replay::RecordingRows& list_of(const Listed& l) const {
+    return l.packed ? *packed_ : *rows_;
+  }
+  // demos_mine.cpp: the group of `kind` a row is in, null none; what the foot says of both and of
+  // how the match went for the player; the two panels.
+  const ge::replay::RecordingGroup* group(int i, ge::replay::GroupKind kind) const;
+  std::string belongs_words() const;
+  std::string my_names() const;  // "anna, bee"
+  void match_rows();
+  void mine_rows();
+  std::string against_words(const std::string& name) const;
+  const ge::replay::RecordingRows* own_rows() const;
+  DemosAction accept_match();
+  DemosAction accept_mine();
   void gather(bool again = false);
   void read_folders();
   int places() const;
@@ -265,7 +308,7 @@ class DemosPage {
   DemosAction input_list(const ge::ui::MenuInput& in);
   DemosAction open_panel(DemosPanel panel);
   DemosAction input_panel(const ge::ui::MenuInput& in);
-  const DemosStory* story() const;
+  const ge::shooter::MatchStory* story() const;
   DemosAction go_on();  // demos_marks.cpp
   void change_mark(const std::function<void(ge::replay::RecordingMark&)>& how);
   void begin_marks_edit();
@@ -276,8 +319,9 @@ class DemosPage {
   DemosAction input_folders(const ge::ui::MenuInput& in);
   DemosAction press(DemosPress p);
   DemosAction play();
+  DemosAction play(const ge::replay::RecordingFacts& f, bool packed);
   DemosAction video();
-  bool playable(std::string& facts);
+  bool playable(const ge::replay::RecordingFacts* f, bool packed, std::string& facts);
   void read_videos();
   DemosAction show_board();
 
@@ -286,19 +330,27 @@ class DemosPage {
   Check check_;
   std::string own_folder_;
   std::shared_ptr<const ge::replay::RecordingRows> packed_;
+  bool opened_ = false, in_folders_ = false, board_ = false;  // what is up
+  bool editing_ = false;                                      // the tags and the note, in `edit_`
+  bool by_opponent_ = false;                                  // the player's record, else by map
+  DemosPanel panel_ = DemosPanel::none;
   int order_ = -2;  // menu_demo_sort
 
   ListColumns columns_{demos_columns()};
 
+  const ge::replay::MyMatches* mine_ = nullptr;
+  ge::replay::MyRecord record_;        // as M opened on it
+  std::vector<std::string> panel_go_;  // what each row of it searches for
+  std::vector<uint32_t> panel_match_;  // each row's recording in the list the match is in
+
   ge::replay::RecordingMarks* marks_ = nullptr;
-  bool editing_ = false;
   std::string edit_;
 
   Pictures pictures_;
   Stories stories_;  // demos_panel.cpp
   DemosStart start_;
-  DemosPanel panel_ = DemosPanel::none;
   int panel_at_ = 0, panel_first_ = 0;
+  ge::ui::Rect time_box_;               // the timeline's, as drawn
   int panel_who_ = -1;                  // the moments' player, an index into the story's; -1 all
   std::vector<DemosStart> panel_from_;  // where each row begins
   std::vector<DemosPanelRow> panel_rows_;
@@ -311,13 +363,10 @@ class DemosPage {
   int place_ = 0;  // 0 all, then `folders_`, then the packs
   int at_ = 0, first_ = 0;
 
-  bool opened_ = false;
-  bool in_folders_ = false;
   std::vector<DemoFolder> folders_;
   int folder_at_ = 0, folder_first_ = 0;
   int picking_ = -1;  // the folder being changed; -1 one added
 
-  bool board_ = false;
   int board_first_ = 0;
   BoardView board_view_;
   mutable const ge::replay::RecordingFacts* board_of_ = nullptr;
