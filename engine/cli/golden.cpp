@@ -532,6 +532,22 @@ std::set<std::string> moved_digest_labs(const std::set<std::string>& changed) {
   return out;
 }
 
+std::optional<Finding> labs_did_not_start(const Logged& listing, const std::string& log) {
+  if (listing.code == 0 && listing.output.find("\"id\":") != std::string::npos) return {};
+  std::string said;
+  for (std::string_view line : split_lines(listing.output)) {
+    if (line.find_first_not_of(" \t\r=") == std::string_view::npos) continue;
+    said = line;
+    break;
+  }
+  return Finding{Severity::error,
+                 "the labs program did not start (exit " + std::to_string(listing.code) +
+                     "), so no lab ran: " + (said.empty() ? "it printed nothing" : said),
+                 log,
+                 "read the log and get `labs --json` to list the labs first; no digest was "
+                 "compared or written"};
+}
+
 Outcome run_digest(const BuildOptions& o, const DigestOptions& d) {
   Outcome out;
   const bool write = d.write, only_moved = d.diff;
@@ -574,13 +590,21 @@ Outcome run_digest(const BuildOptions& o, const DigestOptions& d) {
   const fs::path previews = o.repo / "previews";
   const fs::path log = build_log(o, "ge-digest");
   fs::remove(log, ec);
+  // The labs' list first: a program that cannot start would leave the reports of an earlier run
+  // to be read as this one's.
+  const Logged listed = run_to_log(quoted(exe) + " --json", log);
+  if (const auto refused = labs_did_not_start(listed, rel_path(o.repo, log))) {
+    out.findings.push_back(*refused);
+    out.exit = 1;
+    return out;
+  }
+  const std::string& listing = listed.output;
   if (d.affected) {
     const fs::path build = o.repo / "build" / o.preset;
     Reach reach;
     std::set<std::string> moved_rows;
     std::map<std::string, std::string> sources;
     static const std::regex kLab(R"re("id":"([^"]+)"[^{}]*?"source":"([^"]*)")re");
-    const std::string listing = run_to_log(quoted(exe) + " --json", log).output;
     for (auto it = std::sregex_iterator(listing.begin(), listing.end(), kLab);
          it != std::sregex_iterator(); ++it) {
       const std::string file = (*it)[2].str();
@@ -635,6 +659,20 @@ Outcome run_digest(const BuildOptions& o, const DigestOptions& d) {
       return out;
     }
   }
+  // The labs whose reports are read below, an earlier run's report removed from each first: a lab
+  // that dies before its own leaves none.
+  std::vector<std::string> ids;
+  if (labs.empty()) {
+    static const std::regex kId("\"id\":\"([^\"]+)\"");
+    for (auto it = std::sregex_iterator(listing.begin(), listing.end(), kId);
+         it != std::sregex_iterator(); ++it) {
+      ids.push_back((*it)[1].str());
+    }
+    std::sort(ids.begin(), ids.end());
+  } else {
+    ids = labs;
+  }
+  for (const std::string& id : ids) fs::remove(previews / id / "report.json", ec);
   // One run of the labs executable a lab (it takes one name, or --all), all into one log.
   std::string flags = " --smoke --repeat=2 --quiet --out=" + quoted(previews);
   if (write) {
@@ -676,18 +714,6 @@ Outcome run_digest(const BuildOptions& o, const DigestOptions& d) {
                             rel_path(o.repo, log), "read the log"});
   }
   // Each lab's digest from its report; the baseline's row beside it.
-  std::vector<std::string> ids;
-  if (labs.empty()) {
-    static const std::regex kId("\"id\":\"([^\"]+)\"");
-    const std::string listing = run_to_log(quoted(exe) + " --json", log).output;
-    for (auto it = std::sregex_iterator(listing.begin(), listing.end(), kId);
-         it != std::sregex_iterator(); ++it) {
-      ids.push_back((*it)[1].str());
-    }
-    std::sort(ids.begin(), ids.end());
-  } else {
-    ids = labs;
-  }
   static const std::regex kDigest("\"digest\": \"([0-9a-f]{16})\"");
   std::vector<std::string> rows;
   std::vector<std::string> moved_ids;
