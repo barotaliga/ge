@@ -14,8 +14,8 @@ namespace ge::replay {
 
 namespace {
 
-constexpr int64_t kSameMatchS = 10 * 60;
-constexpr int64_t kSeriesGapS = 45 * 60;
+constexpr int64_t kSameMatchS = int64_t{10} * 60;
+constexpr int64_t kSeriesGapS = int64_t{45} * 60;
 constexpr int64_t kOverlapS = 60;  // clocks and warm-ups; more, and one side was in two places
 
 // Never 0, which says nothing is known.

@@ -54,6 +54,7 @@ std::shared_ptr<const RecordingRows> shelf() {
   all.push_back(
       match("yard", 20, {player("Anna", 7), player("Bo", 5), player("Carl", 6)}));  // 5: won alone
   std::vector<RecordingRef> refs;
+  refs.reserve(all.size());
   for (RecordingFacts& f : all) refs.push_back(make_recording(std::move(f), kPlain, 0));
   return make_rows(std::move(refs), 1);
 }

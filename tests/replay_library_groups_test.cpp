@@ -39,6 +39,7 @@ RecordingFacts duel(const std::string& map, int64_t minute, int32_t a, int32_t b
 
 std::shared_ptr<const RecordingRows> shelf(std::vector<RecordingFacts> all) {
   std::vector<RecordingRef> refs;
+  refs.reserve(all.size());
   for (RecordingFacts& f : all) refs.push_back(make_recording(std::move(f), {}, 0));
   return make_rows(std::move(refs), 1);
 }
