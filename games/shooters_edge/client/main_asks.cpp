@@ -203,6 +203,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   auto& window_at = r.window_at;
   auto& t = f.t;
   videos_frame(r, t);
+  stream_frame(r);
   discord_frame(r, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   // SELECT GAME: a game's install opened at once, or the folder chooser to find one.
   if (shooters_edge::menu::GameMenu::GameAsk ask = game_menu.take_game(); ask.asked) {

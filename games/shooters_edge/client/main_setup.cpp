@@ -168,6 +168,7 @@ void add_view_settings(MainEarly& early) {
   // which meet it as one setting.
   cl::add_window_cvars(console, early.win);
   wire_discord(early);
+  wire_stream(early);
   cl::add_window_log(console, early.log);  // con_logfile, the console's sink wrapped
   console.cvars().set_layer(cl::kLayerClassic);
   shooters_edge::look::add_picture_cvars(console, picture);

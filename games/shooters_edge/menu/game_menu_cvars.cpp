@@ -167,6 +167,11 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
       "menu_screenshots: Opens the main menu at OPTIONS, SCREENSHOTS, the screenshots F12 took.",
       opener("screenshots"));
   con.set_command_related("menu_screenshots", "screenshot");
+  con.add_command("menu_stream",
+                  "menu_stream: Opens the main menu at OPTIONS, STREAMING, where a stream of your "
+                  "game is started and stopped.",
+                  opener(kStreamPage));
+  con.set_command_related("menu_stream", "stream_stop stream_service stream_size stream_bitrate");
   con.add_command(
       "menu_servers",
       "menu_servers: Opens the main menu at MULTIPLAYER, JOIN A GAME, the server browser.",
@@ -202,8 +207,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         // for ours.
         std::string page = ge::console::lower(a[1]);
         if (main_.page(page) == nullptr) page = std::string(script_page(page));
-        const bool special =
-            page == "servers" || page == "demos" || page == "screenshots" || page == "games";
+        const bool special = page == "servers" || page == "demos" || page == "screenshots" ||
+                             page == "games" || StreamPage::owns(page);
         if (!special && main_.page(page) == nullptr) {
           c.print("No such menu: " + a[1]);
           return;

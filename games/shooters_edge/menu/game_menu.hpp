@@ -85,6 +85,7 @@
 #include "shooters_edge/menu/save_pictures.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/menu/stream_page.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
 #include "ui/menu_view.hpp"
@@ -190,6 +191,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // OPTIONS ▸ SERVER SETTINGS (server_page.hpp): its pages live in `main()`, filled from the
   // host's sheet.
   ServerPage& server_page() { return server_page_; }
+  // OPTIONS ▸ STREAMING (stream_page.hpp), filled from the window's desk each frame it is up.
+  StreamPage& stream_page() { return stream_page_; }
   // The server browser (JOIN A GAME), and whether it is the page up.
   ServersPage& servers() { return servers_; }
   bool in_servers() const { return in_servers_; }
@@ -380,6 +383,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool demo_folder_ask_ = false;
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
+  StreamPage stream_page_;
   ServerPage server_page_;
   uint32_t sheet_seen_ = 0;      // the sheet's revision the server pages were last filled from
   size_t server_maps_seen_ = 0;  // how many repository maps they were last filled with

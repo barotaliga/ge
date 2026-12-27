@@ -831,6 +831,38 @@ address, and is never run as a console line.
 Not done: starting the game from Discord while it is closed, and a check against the real app
 (the tests use the simulated one, `tests/shooters_edge_discord_presence_test.cpp`).
 
+### A match live to a video service
+
+OPTIONS, STREAMING (or `menu_stream`) sends what you play to Twitch, YouTube or a server of your
+own while you play it: the picture and the game's sound, not your microphone. The page is the same
+in every game; Quake, QuakeWorld, Quake II and Quake III Arena have its row.
+
+1. Pick the service. "Other" is a server of your own: type its `rtmps://` address.
+2. Paste the stream key from the service's own page. It shows as stars and is kept in the system's
+   key store. It is not a setting: no cfg, no console line and no log ever holds it, and FORGET THE
+   KEY takes it out of the store.
+3. START STREAMING. A light at the top of your screen says GOING LIVE, LIVE, RECONNECTING or STREAM
+   STOPPED. It is drawn after the picture is taken, so your viewers never see it.
+4. STOP STREAMING on the same page, or `stream_stop` on a key (`bind F8 stream_stop`), ends it.
+
+Only the row starts a stream. No command does, so no cfg, bind or server can start one for you.
+
+| Setting or command | What it does |
+| --- | --- |
+| `menu_stream` | Opens the page |
+| `stream_stop` | Ends the stream; the service is told |
+| `stream_service`, `stream_server`, `stream_size`, `stream_fps`, `stream_bitrate` | The page's rows (`docs/replays.md` § Broadcasting has all of them) |
+
+Twitch and YouTube take only pictures and sound that the system's own encoders make, and Linux has
+none for the sound, so from Linux the page says so and streams to a server of your own alone.
+
+**For agents**: `menu/stream_page.hpp` is the page over a `StreamDesk`, `client/window_stream.hpp`
+the stream's life (the settings, the store, the live capture, the light's words),
+`client/stream_picture.hpp` the GPU half (the finished frame copied, fitted to the stream's size and
+read back; then the light), `client/main_stream.cpp` the window's wiring. A game's module adds the
+OPTIONS row and nothing else. `tests/shooters_edge_window_stream_test.cpp` goes live to the lab's
+service on loopback; no test or lab reaches a real one, which waits for a person with a key.
+
 ### Demos with voice: `.qwdv` and `.mvdv`
 
 A recording with the players' voices in it is a **format of its own**, so a player that knows
