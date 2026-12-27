@@ -168,6 +168,24 @@ The `tv` lab runs a source, a relay and six viewers under every simulated networ
 On the bad and awful links some viewers connect late and start at a later keyframe block, so they
 take fewer bytes.
 
+### Before the first block
+
+With the default delay a viewer who joins at a match's start has the header and nothing to draw for
+45 seconds. The node tells it how long that is, and the engine has the line to draw:
+
+- **The message** is `starts`: the time until the first block is due, or that it is not known yet
+  (no match has begun). It is sent once, and again only when the due time changes; the viewer
+  counts down on its own clock. Nothing is sent once a block is out, nor by a node that shows
+  recordings only.
+- **A relay** takes what its source said and adds its own delay, so every viewer under it counts to
+  its own first picture.
+- **Older ends**: a viewer says in its hello that it takes `starts`, and is never sent it otherwise;
+  an older node passes over that word in the hello and says nothing, and the viewer shows what it
+  did before.
+- **Drawing it** (`starts.hpp`): `starts_text(watch, now_ms)`, called every frame with the viewer's
+  own clock, is "Starts in 45 seconds", "Starting", "The match has not started yet", or "" when
+  there is nothing to wait for. Each game draws that line in its own letters.
+
 ### Browsers, finished files and the master
 
 - **WebSocket viewers** (`websocket.hpp`): a host's `TvWeb` listens on TCP, takes the HTTP upgrade

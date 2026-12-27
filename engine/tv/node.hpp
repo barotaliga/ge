@@ -21,6 +21,12 @@
 // place and is sent the rest later, so a slow viewer slows no one else. Blocks no viewer still
 // needs and older than the newest keyframe out are let go.
 //
+// BEFORE THE FIRST BLOCK is out a viewer has the header and nothing to draw, so the node tells it
+// how long is left (`starts`), or that it is not known yet (no match has begun). Said once, and
+// again when it changes; a relay adds its own delay to what its source said. Only a viewer whose
+// hello asked for it is told, so one that does not know the message is never sent it.
+// `watch_starts` counts it down on the viewer's clock, starts.hpp has the words for it.
+//
 // CHAT goes up (a relay passes its viewers' lines on to its own source) and every line the first
 // node sees is sent down to every viewer. THE VIEWER LIST: each relay reports how many watch under
 // it, so the first node knows the whole tree's count, and every node tells its viewers that count.
@@ -35,6 +41,7 @@
 //
 // ge:summary A TV node: a replay stream from a source, held by a delay, fanned out to viewers
 // ge:keywords tv television broadcast spectate relay fan-out delay catch-up late-joiner keyframe
+// ge:keywords starts-in countdown waiting before-first-block
 // ge:keywords viewer chat viewer-count tv_feed tv_join tv_receive tv_update watch
 // ge:skill replay net
 // ge:test tests/tv_node_test.cpp
@@ -60,7 +67,9 @@ inline constexpr uint8_t kWireVersion = 1;
 
 // THE WIRE: one message a reliable, ordered link carries; the first byte is its kind.
 enum class Msg : uint8_t {
-  hello = 1,      // up: the wire version, 1 when the viewer relays, its name
+  hello = 1,      // up: the wire version, 1 when the viewer relays, its name, then what it takes
+                  // beside version 1 (`kTakes...` bits; absent from an older viewer, passed over
+                  // by an older node)
   header = 2,     // down: the replay file's header bytes
   block = 3,      // down: a piece of a block's bytes as the file holds them; the byte after the
                   // kind is 1 while more pieces follow
@@ -83,7 +92,12 @@ enum class Msg : uint8_t {
   part = 14,      // down: a piece of a message above that no one link message holds (a library's
                   // long list, a big header); the byte after the kind is 1 while more follow, and
                   // the pieces joined are that message whole
+  starts = 15,    // down, to a viewer that takes it, while no block is out: ms until the first one
+                  // is due, plus 1; 0 while that is not known
 };
+
+// The bits at the end of a hello: messages later than version 1's that the viewer takes.
+inline constexpr uint64_t kTakesStarts = 1;
 
 // What a viewer's hello says it is.
 enum class Role : uint8_t { viewer = 0, relay = 1, files = 2 };
@@ -118,6 +132,9 @@ struct Viewer {
   size_t piece = 0;            // of that block, the bytes already sent
   int64_t under = 0;           // a relay's viewers under it
   int64_t told = -1;           // the viewer count it was last sent
+  bool takes_starts = false;   // it understands `starts`
+  bool starts_told = false;    // it was sent one
+  int64_t starts_due_ms = -1;  // the due time that said, on the node's clock; -1: not known
   bool ended = false;          // `ended` went
   bool want_list = false;      // a `list` came
   std::vector<uint8_t> fetch;  // the file a `get` asked for, sent from `fetch_at`
@@ -149,6 +166,8 @@ struct Node {
   int64_t released = 0;  // blocks numbered below this are out
   bool anchored = false;
   int64_t anchor_game_ms = 0, anchor_clock_ms = 0;
+  int64_t source_due_ms = -1;  // a relay's: when its source's first block is due, as the source
+                               // said, on this node's clock; -1: not known
   // Viewers.
   std::vector<Viewer> viewers;
   std::vector<ChatLine> chat;  // lines that reached this node, oldest first; the caller clears
@@ -185,6 +204,8 @@ using Send = std::function<bool(int link, std::span<const uint8_t> msg)>;
 void tv_update(Node& node, int64_t now_ms, const Send& send);
 // The number of blocks out that a viewer joining now is sent first (from the newest keyframe).
 int64_t tv_catch_up_blocks(const Node& node);
+// When the first block goes out, on `tv_update`'s clock; -1 while that is not known.
+int64_t tv_first_due_ms(const Node& node);
 // Whether a link has said hello and has its place here (not one a full TV turned away).
 bool tv_greeted(const Node& node, int link);
 // Everyone watching through this node: its viewers that do not relay and every relay's count.
@@ -203,9 +224,13 @@ struct Watch {
   std::vector<uint8_t> parts;   // a big message's `part`s joined so far
   bool have_header = false;
   bool ended = false;
+  bool starts_said = false, starts_fresh = false;  // of `starts_ms` below
   int64_t blocks = 0;
   int64_t viewers = 0;  // the tree's count, as the node last said
   int64_t bytes = 0;    // every message's bytes taken in
+  // The node's last `starts` (`watch_starts` reads it): one came, the ms it said (-1: not known),
+  // and the due time on the viewer's clock, set at the first look after it came.
+  int64_t starts_ms = -1, starts_due_ms = -1;
   std::vector<ChatLine> chat;
   std::string refused;  // why the node turned this viewer away
   std::string error;    // a message that broke the wire
@@ -235,6 +260,16 @@ std::vector<uint8_t> tv_count(int64_t viewers);
 // A node's message taken in; `fresh` (may be null) gets the stream bytes it added (the header or
 // a whole block), which a relay feeds to its own node. False when the message broke the wire.
 bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>* fresh = nullptr);
+
+// What a viewer with no picture yet is waiting for: the first block, `left_ms` away (0 when it is
+// due any moment, -1 while the node does not know). Not waiting once a block came, the match
+// ended, or with a node that says nothing of it.
+struct StartWait {
+  bool waiting = false;
+  int64_t left_ms = -1;
+};
+// Call it every frame with the viewer's own clock, ms.
+StartWait watch_starts(Watch& w, int64_t now_ms);
 
 // A playlist's entries as a file (a long playlist's, fetched by its `entries_key`), and read back.
 std::vector<uint8_t> playlist_entries_bytes(const Playlist& list);
