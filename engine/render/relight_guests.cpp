@@ -1,7 +1,8 @@
 // The guests' bookkeeping: places for the lamps, pages for the tiles, and the frame's jobs.
 //
 // ge:summary Defines stage_relight_guests: guests' places, tiles' pages, the jobs that trace again
-// ge:keywords relight guest-lamp kept-shadow tile-page stage_relight_guests blocks reach
+// ge:keywords relight guest-lamp kept-shadow tile-page stage_relight_guests blocks reach spot-beam
+// ge:keywords flashlight in_beam
 // ge:skill render
 // ge:test tests/render_relight_test.cpp
 #include "render/relight_guests.hpp"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <numbers>
 
 namespace ge::render {
 
@@ -16,6 +18,8 @@ namespace {
 
 constexpr float kFollowed = 1.5f;     // m: farther off than this from the last frame's, a new guest
 constexpr double kUnseenStale = 0.1;  // `stale` for a tile only the bounce asks for
+constexpr float kBeamRoom = 0.1f;  // rad past a beam's edge its tiles are kept ready for its turn
+constexpr float kHalfTurn = std::numbers::pi_v<float>;
 
 // How far a guest's light is worth anything, m: past it, it gives less than `faint`.
 float worth_reach(const bake::Light& l, double faint) {
@@ -32,12 +36,44 @@ float worth_reach(const bake::Light& l, double faint) {
 
 struct Asker {
   float pos[3], reach;
+  float dir[3], side_sin, side_cos;  // a spot's beam and the room past its edge
   uint8_t place;
+  bool beam;  // it lights one way only
 };
 
 float apart2(const float a[3], const float b[3]) {
   const float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
   return x * x + y * y + z * z;
+}
+
+// Whether any of the ball round `c` may lie in the lamp's beam: its distance from the cone's side.
+// Behind the lamp that comes out short, so a ball there is at worst kept.
+bool in_beam(const Asker& a, const float c[3], float r) {
+  if (!a.beam) return true;
+  const float x = c[0] - a.pos[0], y = c[1] - a.pos[1], z = c[2] - a.pos[2];
+  const float along = x * a.dir[0] + y * a.dir[1] + z * a.dir[2];
+  const float across = std::sqrt(std::max(x * x + y * y + z * z - along * along, 0.0f));
+  return a.side_cos * across - a.side_sin * along <= r;
+}
+
+// Where the guest's beam points now, and how far that is from where it did.
+void turn_beam(RelightGuest& at, const bake::Light& l, bool is_new) {
+  const bool spot = l.kind == bake::LightKind::spot, was = at.half < kHalfTurn;
+  const auto half_angle = [&](double c) {
+    return spot ? static_cast<float>(std::acos(std::clamp(c, -1.0, 1.0))) : kHalfTurn;
+  };
+  const float full = half_angle(l.cone_cos[0]), half = half_angle(l.cone_cos[1]);
+  float dir[3];
+  for (size_t k = 0; k < 3; k++) dir[k] = static_cast<float>(l.dir[k]);
+  if (is_new) {
+    at.turned = 0;
+  } else {
+    at.turned += std::fabs(full - at.full) + std::fabs(half - at.half);
+    if (spot && was) at.turned += std::sqrt(apart2(dir, at.dir));
+  }
+  std::copy_n(dir, 3, at.dir);
+  at.full = full;
+  at.half = half;
 }
 
 bool in_view(const Relight::Round& o, const FrameUniforms& seen) {
@@ -84,6 +120,7 @@ void find_places(Relight& r, std::span<const bake::Light> guests, uint32_t place
     } else {
       at.gone += std::sqrt(apart2(pos, at.pos)) + std::fabs(radius - at.radius);
     }
+    turn_beam(at, guests[g], is_new);
     std::copy_n(pos, 3, at.pos);
     at.radius = radius;
   }
@@ -96,7 +133,7 @@ uint32_t lit_by(const Relight::Round& o, std::span<const Asker> askers, uint32_t
     const Asker& a = askers[static_cast<size_t>(std::countr_zero(near))];
     if (a.pos[0] * o.n[0] + a.pos[1] * o.n[1] + a.pos[2] * o.n[2] <= o.d) continue;  // behind it
     const float reach = a.reach + o.r;
-    if (apart2(a.pos, o.c) >= reach * reach) continue;
+    if (apart2(a.pos, o.c) >= reach * reach || !in_beam(a, o.c, o.r)) continue;
     who |= 1u << a.place;
     got++;
   }
@@ -108,7 +145,7 @@ void add_job(Relight& r, uint32_t tile, uint32_t names, uint32_t page) {
 }
 
 // The tile's guests put in its page's four channels, those it had where they were; a job when any
-// of them must be traced.
+// of them must be traced, or when a beam has turned and its mean must be taken again.
 void ask(Relight& r, uint32_t page, uint32_t who, bool shown) {
   RelightView& v = r.views[page];
   const Relight::Round& o = r.rounds[v.tile];
@@ -134,6 +171,10 @@ void ask(Relight& r, uint32_t page, uint32_t who, bool shown) {
     }
     const RelightGuest& g = r.guest[v.who[c]];
     const float off = std::max(std::sqrt(apart2(g.pos, o.c)) - o.r, 0.0f);
+    if (v.of[c] != g.of || g.turned - v.turned[c] > static_cast<float>(r.settings.stale)) {
+      v.turned[c] = g.turned;
+      changed = true;
+    }
     if (!first_shown && v.of[c] == g.of && g.gone - v.gone[c] <= static_cast<float>(stale) * off)
       continue;
     v.of[c] = g.of;
@@ -183,8 +224,14 @@ void stage_relight_guests(Relight& r, std::span<const bake::Light> guests,
   for (size_t g = 0; g < guests.size(); g++) {
     askers[g].place = static_cast<uint8_t>(place[g]);
     askers[g].reach = worth_reach(guests[g], r.settings.faint);
-    std::copy_n(r.guest[place[g]].pos, 3, askers[g].pos);
-    r.guest[place[g]].reach = askers[g].reach;
+    RelightGuest& at = r.guest[place[g]];
+    std::copy_n(at.pos, 3, askers[g].pos);
+    at.reach = askers[g].reach;
+    const float side = at.half + kBeamRoom;
+    askers[g].beam = side < kHalfTurn;
+    std::copy_n(at.dir, 3, askers[g].dir);
+    askers[g].side_sin = std::sin(side);
+    askers[g].side_cos = std::cos(side);
   }
   // Those the frame shows take their pages first: the pages may run out.
   struct Asked {
@@ -212,7 +259,8 @@ void stage_relight_guests(Relight& r, std::span<const bake::Light> guests,
     uint32_t near = 0;
     for (size_t g = 0; g < guests.size(); g++) {
       const float reach = askers[g].reach + r.blocks[b].r;
-      if (askers[g].reach >= 0 && apart2(askers[g].pos, r.blocks[b].c) < reach * reach)
+      if (askers[g].reach >= 0 && apart2(askers[g].pos, r.blocks[b].c) < reach * reach &&
+          in_beam(askers[g], r.blocks[b].c, r.blocks[b].r))
         near |= 1u << g;
     }
     if (near == 0) continue;

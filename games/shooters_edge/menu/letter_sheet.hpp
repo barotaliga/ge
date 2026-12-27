@@ -22,6 +22,7 @@
 
 #include "shooters_edge/menu/list_columns.hpp"
 #include "ui/draw.hpp"
+#include "ui/image.hpp"
 
 namespace shooters_edge::menu {
 
@@ -63,6 +64,12 @@ struct ListRoom {
   ge::ui::Rect panel;  // no height: no room for one
 };
 
+// A line of a panel, already in letters the look can write; no words: a gap.
+struct SheetLine {
+  std::string words;
+  LetterInk ink = LetterInk::value;
+};
+
 struct LetterSheet {
   ge::ui::DrawList& list;
   const LetterKit& k;
@@ -82,13 +89,26 @@ struct LetterSheet {
 
   // The page's title at the top; the line under it.
   float title(std::string_view words) const;
-  // The foot: `says` (lit when it is news) over the keys. Its top edge.
+  // The foot: `says` (lit when it is news) over the keys, each hint its key in the value's ink and
+  // then what it does ("t spectate"). Its top edge.
   float foot(const std::string& says, bool news, std::span<const std::string_view> keys) const;
   float foot(const std::string& says, bool news, std::initializer_list<std::string_view> k_) const {
     return foot(says, news, std::span(k_.begin(), k_.size()));
   }
+  // The whole window for a match's board: `picture` (its map's, null: none yet) covering black, a
+  // darker band across the top for a title and two lines and one across the foot for the words
+  // there. The top band's lower edge.
+  float behind_board(const ge::ui::Image* picture) const;
   // Letters enough across for a panel beside the list.
   bool beside() const { return chars(inner()) >= 74; }
+  // The words searched for from `x` over `across` px, `hint` while there are none; the caret blinks
+  // by `t` seconds while `typing`. Its box, a button for the page.
+  ge::ui::Rect search_box(const std::string& words, bool typing, std::string_view hint, float x,
+                          float y, float across, double t) const;
+  // `lines` from `y` down to `end`; what does not fit is counted in "and 3 more", unless only
+  // lines past the first `told` are left out. The next line's height.
+  float lines(std::span<const SheetLine> lines, float x, float y, float end, size_t n,
+              size_t told) const;
   // The list's room from `top` to `bottom`. The smallest windows give the list all of it unless
   // the panel is `needed`.
   ListRoom room(float top, float bottom, bool needed) const;

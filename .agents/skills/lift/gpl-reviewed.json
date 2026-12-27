@@ -452,6 +452,12 @@
       "why": "struct, names: a 4x4 matrix's inverse as its sixteen cofactors written out term by term over m[0..15] and divided by the determinant: the formula's one written form, found in every graphics code base; ours works in doubles for the projection's near plane"
     },
     {
+      "file": "engine/replay/recordings_page_panel.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "struct: five using declarations, one colour and the start of a table of column heads; declarations only, no logic, no name, number or comment in common"
+    },
+    {
       "file": "engine/replay/stream.cpp",
       "name": "(file scope)",
       "level": "warn",

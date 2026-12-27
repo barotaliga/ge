@@ -72,6 +72,7 @@ bool read_listed_status(const ListedGame& game, const uint8_t* data, size_t size
     one.name = std::move(p.name);
     one.frags = p.score;
     one.ping_ms = p.ping;
+    one.bot = p.ping == 0;  // the server plays it itself
     out.roster.push_back(std::move(one));
   }
   out.players = int(out.roster.size());

@@ -225,7 +225,7 @@ class RecordingsPage {
   const RecordingFacts* selection() const;  // null: nothing found
   const std::vector<RecordingColumn>& columns() const;
   std::string cell(size_t i, RecordingColumn column) const;
-  std::string label(size_t i) const;  // the row in one text where its columns have nothing to say
+  std::string label(size_t i) const;  // the row in one text: a file not read yet, or unreadable
   bool favourite(size_t i) const;
   bool faded(size_t i) const;         // refused, or watched to its end
   bool tied_to_next(size_t i) const;  // of one series with the row below

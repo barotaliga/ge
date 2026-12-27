@@ -721,8 +721,9 @@ of news and the keys.
   narrower first, then the ones with the highest `goes` leave. `read_column_choice` and
   `write_column_choice` keep a player's order and what he hid in a setting (`menu_demo_columns`,
   `sb_columns`), and `column_choice_lines` is the list he arranges them in.
-- **The panel** stands beside the list, or under it in a narrow window. A small window has none
-  unless the page needs it.
+- **The panel** stands beside the list, or under it in a narrow window. A window wider than tall has
+  it beside from about 75 figures across, both a little narrower. A small window has none unless
+  the page needs it.
 - **The look at one row** (`draw_look_page`) fills the window with a picture, cropped and never
   stretched, puts words on a dark band above and below, and a board between: the game's own, or
   rows in the same letters.
@@ -842,7 +843,8 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
 
 - **The list** is what the library knows, in the order of `menu_demo_sort` (newest first unless the
   player says otherwise), with date, map and score. Typing narrows it: a map, a player, a team, a
-  score, a date. While the library reads on, the picked row stays picked. The panel beside it shows
+  score, a date. While the library reads on, the row the player picked stays picked;
+  till he picks one it is the first. The panel beside it shows
   the picked match's scores, with its map's picture dim behind them; a small window leaves it out.
   Recordings inside the game's own files may come later: `set_packed`.
 - **Scores.** SPACE opens the picked match's scores over the whole window, the map's picture behind

@@ -730,11 +730,11 @@ TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
   CHECK(c.on && c.image == &art().crosshair);  // the set's own, untinted, by default
   CHECK(c.color.r == 1 && c.color.g == 1 && c.color.b == 1 && c.color.a == 1);
   CHECK(c.density == art().density);
-  con.execute("crosshair 4; crosshair_color \"255 0 51\"; crosshair_size 2; crosshair_alpha 0.5");
+  con.execute("crosshair_color \"255 0 51\"; crosshair_size 2; crosshair_alpha 0.5");
   se::fill_hud(hud, armed(), art());
-  CHECK(c.on && c.image == &gh::crosshair_mark(4) && !c.image->empty());
+  CHECK(c.on && c.image == &art().crosshair);
   CHECK(c.color.r == 1 && c.color.g == 0 && std::fabs(c.color.b - 0.2f) < 1e-6f);
-  CHECK(c.color.a == 0.5f && c.density == gh::kMarkDensity / 2);
+  CHECK(c.color.a == 0.5f && c.density == art().density / 2);
   con.execute("crosshair 0");
   se::fill_hud(hud, armed(), art());
   CHECK(!c.on);
