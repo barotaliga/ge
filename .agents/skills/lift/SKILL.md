@@ -78,6 +78,15 @@ nothing depends on remembering it.
   settings, so `make precheck` first runs `licence-guard.mjs sweep`: the same rules over every
   tool call in the session's transcript (`CLAUDE_CODE_SESSION_ID`, `~/.claude/projects`), and
   then `lift.mjs check` holds the change to what was found.
+- **The statement.** A project thread's container keeps no transcript, so there the sweep has
+  nothing to read, and nothing is never "no reads": precheck stops until the session says what it
+  has read. `node tools/lift.mjs read none` when it has seen no line of GPL source; else
+  `lift.mjs read <spdx> --source=<project>` for each source. **Read means any line that reached
+  you**, a line in a search's results included, from an original game or from this tree's own GPL
+  directories. So limit every search to the directories of your licence. The statement is kept
+  under the session's id (`.cache/lift/said.json`): a restarted session, or another one in the
+  same checkout, makes its own, while a recorded read keeps binding the checkout. Precheck's last
+  line says which it stood on, the transcript or the session's word; put that line in the PR.
 
 This checkout's own GPL directories never set the record through the hook: a search of the tree
 would reach them at every turn. Opening their code for MPL work is still the rule above, held by

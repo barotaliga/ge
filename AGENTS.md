@@ -159,7 +159,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   source such as Doom 3's only for GPL-3.0-or-later modules, never MPL code); it records the read
   first (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook,
   `tools/licence-guard.mjs`, records it on its own and denies the write) and precheck's `lift.mjs
-  check` refuses code it changes elsewhere. Work elsewhere goes to another session.
+  check` refuses code it changes elsewhere. A project thread has neither hook nor transcript, so
+  precheck stops until it has said what it read (`lift.mjs read none` when it saw no line of GPL
+  source, search results included). Work elsewhere goes to another session.
   **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
   carry code over: what a GPL session writes is the behaviour in our own split, order, names and
   data, vastly different from the routine it was learnt from. `make gpl-trace` (CI's `gpl-audit`

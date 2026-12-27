@@ -12,9 +12,9 @@
 #      se-games-check Shooter's Edge's licence for every SE_GAMES subset (tools/check-se-games.cmake)
 #   4. release       the changeset fragments valid
 #      mapsdk        the map SDK's Python tests (tools/mapsdk), all but the real builds
-#      lift-check    a session that read GPL source (`tools/lift.mjs read`, the read hook, or
-#                    its transcript: `tools/licence-guard.mjs sweep`) changed code only of
-#                    that licence
+#      lift-check    a session that read GPL source changed code only of that licence. What it
+#                    read is asked FIRST (`tools/licence-guard.mjs sweep`: its transcript, or
+#                    its own statement); with neither, precheck stops there
 #      gpl-audit     when the change reaches C or C++: the changed MPL-2.0 files against the GPL
 #                    sources (about 20 s; whole, `make gpl-audit`, about a minute, when the
 #                    audit or its lists change; CI's gpl-audit job runs it whole)
@@ -121,6 +121,15 @@ reap() {
   spawned=()
 }
 
+# What this session read of GPL source, before anything else: from its transcript, or by its own
+# statement where there is none to read (a project thread). Neither is a stop, never a pass.
+if ! guard_said="$(node tools/licence-guard.mjs sweep 2>&1)"; then
+  printf '%s\n' "$guard_said" | tee -a "$log" >&2
+  echo "precheck: stopped before any gate ran: state what this session has read (above)." >&2
+  exit 1
+fi
+printf '%s\n' "$guard_said" | tee -a "$log"
+
 spawn fmt-check make -s fmt-check
 spawn agents-check make -s agents-check
 spawn libm-check make -s libm-check
@@ -140,9 +149,7 @@ gate_only='^(docs/|\.agents/|\.changes/|porting/.*\.md$|[^/]*\.md$|LICENSE$|\.gi
 # the listing with SIGPIPE and fail the pipe, and the build would be skipped.
 touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclude-standard)"
 # A session that read GPL source writes code only in directories of that licence (lift skill):
-# the reads in this session's transcript recorded first (the read hook misses a session started
-# above this checkout), then the change held to them.
-node tools/licence-guard.mjs sweep || true
+# the reads were recorded by the sweep above, and the change is held to them.
 spawn lift-check node tools/lift.mjs check --base="$base"
 changed_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | while read -r f; do if [[ -f "$f" ]]; then echo "$f"; fi; done | paste -sd, -)"
 # The GPL audit: the changed MPL-2.0 files against every GPL source, and every MPL-2.0 file when
@@ -179,6 +186,7 @@ if ! grep -Evq "$gate_only" <<<"$touched"; then
   fi
   echo "precheck: the change touches nothing a build reads, so the gates are all of it" \
     "($((SECONDS - start)) s); push."
+  echo "precheck: GPL source read, for the pull request: ${guard_said##*licence-guard sweep: }"
   exit 0
 fi
 
@@ -368,3 +376,4 @@ if ((${#failed[@]})); then
   exit 1
 fi
 echo "precheck: CI's cheap gates pass ($((SECONDS - start)) s); push, and CI runs the rest."
+echo "precheck: GPL source read, for the pull request: ${guard_said##*licence-guard sweep: }"
