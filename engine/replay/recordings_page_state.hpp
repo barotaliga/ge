@@ -1,7 +1,8 @@
 // What a RecordingsPage holds, for its own files alone: recordings_page.cpp (the list and the
 // presses), recordings_page_rows.cpp (what a row says), recordings_page_side.cpp (the panel's
-// lists), recordings_page_share.cpp (a copy or a clip to hand on), recordings_page_words.cpp (the
-// foot and the keys), recordings_page_look.cpp and recordings_page_panel.cpp (the drawing).
+// lists), recordings_page_net.cpp (the sites on the net), recordings_page_share.cpp (a copy or a
+// clip to hand on), recordings_page_words.cpp (the foot and the keys), recordings_page_look.cpp and
+// recordings_page_panel.cpp (the drawing).
 //
 // ge:summary The recordings page's state, shared by its presses, its lists and its look
 // ge:keywords recordings-page demos-page page-state
@@ -21,27 +22,37 @@ namespace ge::replay {
 struct RecordingsPage::State {
   struct Found {
     uint32_t row = 0;
-    bool packed = false;
+    enum class In : uint8_t { read, packed, net } in = In::read;
   };
-  enum class Focus : uint8_t { rows, folders, search, tags };
+  enum class Focus : uint8_t { rows, folders, search, tags, address };
   struct Place {
     std::string name, folder;  // no folder: every one
     bool packed = false;
+    std::string site{};  // its address; its recordings alone
   };
   // A panel row's meaning: what ENTER does with it.
   struct Act {
     enum class Kind : uint8_t { from, eyes, ask, play, copy, clip } kind = Kind::from;
     int64_t from_ms = 0, to_ms = -1;
     int eyes = -1;
+    int64_t moment_ms = -1;  // of a moment's own row
     std::string words = {};  // the search asked, or the file's name
     Found found = {};
   };
 
   RecordingsSetup setup;
   PlainName plain;
-  std::shared_ptr<const RecordingRows> shipped = std::make_shared<RecordingRows>(), read = shipped;
+  std::shared_ptr<const RecordingRows> shipped = std::make_shared<RecordingRows>(), read = shipped,
+                                       net = shipped;
   std::vector<Found> found;
-  std::string words, found_words, tag_words;
+  std::string words, found_words, tag_words, address;
+  // What was asked of a recording that is still on the net: done once it is here, if it is still
+  // the one picked. No path: nothing.
+  struct Wish {
+    std::string path;
+    char letter = 0;  // 0: played, from `start`
+    RecordingStart start;
+  } wish;
   int32_t order = -kByDate, found_order = -kByDate;
   uint64_t found_marks = 0;
   size_t at = 0, top = 0, fits = 10;
@@ -58,6 +69,7 @@ struct RecordingsPage::State {
   std::vector<Folder> folders;
   size_t folder_at = 0;
   size_t line_top = 0;
+  bool scrolls = false;  // the scores over the whole window have more lines than fit
 
   RecordingsSide side = RecordingsSide::scores;
   std::string side_who;         // moments: one player's, "" everyone's
@@ -80,7 +92,9 @@ struct RecordingsPage::State {
   Boxes boxes;
   std::vector<std::string> faults;
 
-  const RecordingRows& rows_of(const Found& f) const { return f.packed ? *shipped : *read; }
+  const RecordingRows& rows_of(const Found& f) const {
+    return f.in == Found::In::packed ? *shipped : f.in == Found::In::net ? *net : *read;
+  }
   const RecordingFacts& facts(const Found& f) const { return rows_of(f)[f.row]; }
   const RecordingFacts* picked() const { return at < found.size() ? &facts(found[at]) : nullptr; }
   RecordingMarks* marks() const { return setup.settings ? setup.settings->marks : nullptr; }
@@ -90,7 +104,9 @@ struct RecordingsPage::State {
   int64_t goes_on_at(const RecordingFacts& f) const;
 
   void find();
-  void find_in(const RecordingRows& rows, bool packed);
+  void take_rows(std::shared_ptr<const RecordingRows>& list,
+                 std::shared_ptr<const RecordingRows> now);
+  std::vector<Found> find_in(Found::In in) const;
   void find_again();  // another question: its first answer is picked
   void list_places();
   void list_folders();
@@ -107,6 +123,19 @@ struct RecordingsPage::State {
   RecordingsResult press_board(const RecordingsInput& in);
   RecordingsResult press_folders(const RecordingsInput& in);
   void press_columns(const RecordingsInput& in);
+  RecordingsResult press_address(const RecordingsInput& in);
+
+  // Recordings on the net (recordings_page_net.cpp).
+  static std::string says_of(const NetSite& site);
+  bool listed(const RecordingFacts& f, const Place& place) const;
+  int site_of(const RecordingFacts& f) const;  // -1: it is a file here
+  bool on_the_net(const RecordingFacts& f) const { return site_of(f) >= 0; }
+  void ask_net();
+  void take_net();
+  bool wants_file(const RecordingFacts& f, char letter, RecordingStart from = {});
+  RecordingsResult grant();
+  std::string net_foot(const RecordingFacts* f) const;
+  size_t sites() const { return setup.net != nullptr ? setup.net->sites().size() : 0; }
 
   bool has_side(RecordingsSide s) const;
   void open_side(RecordingsSide s);
@@ -120,9 +149,14 @@ struct RecordingsPage::State {
   RecordingsResult press_side(const RecordingsInput& in);
   RecordingsResult act(const Act& a);
 
-  void copy_out(const RecordingFacts& f, const std::string& name);
+  void copy_out(const Found& f, const std::string& name);
+  void make_film(const RecordingFacts& f, const Act& a);
+  RecordingFilm film_of(const RecordingFacts& f) const;
   void take_copied();
 };
+
+// The last letter off a line being typed.
+void drop_letter(std::string& s);
 
 // A step through `count` rows by the keys and the wheel.
 size_t stepped(size_t at, size_t count, const RecordingsInput& in, size_t page);

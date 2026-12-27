@@ -75,7 +75,7 @@ bool read_library_index(std::span<const uint8_t> bytes, std::string_view reader,
   kept.resize(in.count());
   for (KeptRecording& k : kept) {
     every_field(in, k);
-    if (k.facts.read != ReadState::ok && k.facts.read != ReadState::refused) in.good = false;
+    if (k.facts.read == ReadState::waiting || k.facts.read > ReadState::elsewhere) in.good = false;
     if (!in.good) break;
   }
   if (!in.good) kept.clear();

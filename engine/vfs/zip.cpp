@@ -170,21 +170,13 @@ struct OnDisk {
   uint32_t local = 0;  // the offset of its local header
 };
 
-// The end record and the central directory of the zip open in `f` (`path` names it in a refusal).
-bool list_open_zip(std::ifstream& f, const std::string& path, std::vector<ZipEntry>* out,
-                   std::vector<OnDisk>* where, std::string* error) {
+// The end record and the central directory of the zip `from` reads (`path` names it in a refusal).
+bool list_open_zip(const BytesAt& from, uint64_t size, const std::string& path,
+                   std::vector<ZipEntry>* out, std::vector<OnDisk>* where, std::string* error) {
   out->clear();
-  if (!f) {
-    *error = "zip: cannot open " + path;
-    return false;
-  }
-  f.seekg(0, std::ios::end);
-  const uint64_t size = uint64_t(f.tellg());
   const uint64_t tail_at = size > 22 + 65535 ? size - 22 - 65535 : 0;
   std::vector<uint8_t> tail(size_t(size - tail_at));
-  f.seekg(std::streamoff(tail_at));
-  if (tail.size() < 22 ||
-      !f.read(reinterpret_cast<char*>(tail.data()), std::streamsize(tail.size()))) {
+  if (tail.size() < 22 || !from(tail_at, tail)) {
     *error = "zip: " + path + " is too short for an end record";
     return false;
   }
@@ -211,8 +203,7 @@ bool list_open_zip(std::ifstream& f, const std::string& path, std::vector<ZipEnt
     return false;
   }
   std::vector<uint8_t> dir(dir_size);
-  f.seekg(std::streamoff(dir_at));
-  if (!f.read(reinterpret_cast<char*>(dir.data()), std::streamsize(dir.size()))) {
+  if (!dir.empty() && !from(dir_at, dir)) {
     *error = "zip: the central directory of " + path + " could not be read";
     return false;
   }
@@ -242,19 +233,50 @@ bool list_open_zip(std::ifstream& f, const std::string& path, std::vector<ZipEnt
   return true;
 }
 
+// The file open in `f`, read by place; `size` its bytes. False with the reason when it did not
+// open.
+bool open_file(std::ifstream& f, const std::string& path, uint64_t& size, std::string* error) {
+  f.open(path, std::ios::binary);
+  if (!f) {
+    *error = "zip: cannot open " + path;
+    return false;
+  }
+  f.seekg(0, std::ios::end);
+  size = uint64_t(f.tellg());
+  return true;
+}
+BytesAt from_file(std::ifstream& f) {
+  return [&f](uint64_t at, std::span<uint8_t> out) {
+    f.seekg(std::streamoff(at));
+    return bool(f.read(reinterpret_cast<char*>(out.data()), std::streamsize(out.size())));
+  };
+}
+
 }  // namespace
 
+bool list_zip_in(const BytesAt& from, uint64_t size, const std::string& named,
+                 std::vector<ZipEntry>* out, std::string* error) {
+  return list_open_zip(from, size, named, out, nullptr, error);
+}
+
 bool list_zip_file(const std::string& path, std::vector<ZipEntry>* out, std::string* error) {
-  std::ifstream f(path, std::ios::binary);
-  return list_open_zip(f, path, out, nullptr, error);
+  std::ifstream f;
+  uint64_t size = 0;
+  return open_file(f, path, size, error) && list_zip_in(from_file(f), size, path, out, error);
 }
 
 bool read_zip_file(const std::string& path, std::string_view name, std::vector<uint8_t>* out,
                    std::string* error) {
-  std::ifstream f(path, std::ios::binary);
+  std::ifstream f;
+  uint64_t size = 0;
+  return open_file(f, path, size, error) && read_zip_in(from_file(f), size, path, name, out, error);
+}
+
+bool read_zip_in(const BytesAt& from, uint64_t file_size, const std::string& path,
+                 std::string_view name, std::vector<uint8_t>* out, std::string* error) {
   std::vector<ZipEntry> entries;
   std::vector<OnDisk> where;
-  if (!list_open_zip(f, path, &entries, &where, error)) return false;
+  if (!list_open_zip(from, file_size, path, &entries, &where, error)) return false;
   size_t i = 0;
   while (i < entries.size() && !same_name(entries[i].name, name)) ++i;
   if (i == entries.size()) {
@@ -272,12 +294,8 @@ bool read_zip_file(const std::string& path, std::string_view name, std::vector<u
     *error = entry + " uses method " + std::to_string(e.method) + kMethodsRead;
     return false;
   }
-  f.seekg(0, std::ios::end);
-  const uint64_t file_size = uint64_t(f.tellg());
   std::vector<uint8_t> head(30);
-  f.seekg(std::streamoff(where[i].local));
-  if (!f.read(reinterpret_cast<char*>(head.data()), std::streamsize(head.size())) ||
-      u32(head, 0) != 0x04034b50) {
+  if (!from(where[i].local, head) || u32(head, 0) != 0x04034b50) {
     *error = entry + " points at byte " + std::to_string(where[i].local) +
              ", which is not a local header; the archive is damaged: fetch it again";
     return false;
@@ -288,8 +306,7 @@ bool read_zip_file(const std::string& path, std::string_view name, std::vector<u
     return false;
   }
   std::vector<uint8_t> packed(e.packed);
-  f.seekg(std::streamoff(data));
-  if (!f.read(reinterpret_cast<char*>(packed.data()), std::streamsize(packed.size()))) {
+  if (!packed.empty() && !from(data, packed)) {
     *error = entry + " could not be read";
     return false;
   }

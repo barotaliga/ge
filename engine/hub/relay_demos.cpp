@@ -17,6 +17,7 @@
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
 #include "hub/spec.hpp"
+#include "replay/recording_site.hpp"
 
 namespace ge::hub {
 
@@ -206,21 +207,8 @@ bool relay_demo_name_ok(std::string_view name, const std::vector<std::string>& e
 
 std::vector<std::string> relay_demo_list(std::string_view body,
                                          const std::vector<std::string>& endings, size_t most) {
-  std::vector<std::string> out;
-  size_t at = 0;
-  while (at < body.size() && out.size() < most) {
-    size_t end = body.find('\n', at);
-    if (end == std::string_view::npos) end = body.size();
-    std::string_view line = body.substr(at, end - at);
-    at = end + 1;
-    while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
-      line.remove_suffix(1);
-    while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) line.remove_prefix(1);
-    const size_t space = line.find_last_of(" \t");
-    if (space != std::string_view::npos) line = line.substr(space + 1);  // `<hash> <name>`
-    if (relay_demo_name_ok(line, endings)) out.emplace_back(line);
-  }
-  return out;
+  return replay::relay_list_names(
+      body, [&](std::string_view name) { return relay_demo_name_ok(name, endings); }, most);
 }
 
 void relay_demos_init(RelayDemos& r, const RelayDemosConfig& config,
