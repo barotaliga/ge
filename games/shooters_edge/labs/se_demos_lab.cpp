@@ -433,8 +433,8 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
     };
   }
   w.demos.finish_packed();  // the window reads them beside the page
-  if (!lab.arg("net").empty()) w.con.cvars().set("demo_sources", lab.arg("net"),
-                                                       ge::console::Source::local);
+  if (!lab.arg("net").empty())
+    w.con.cvars().set("demo_sources", lab.arg("net"), ge::console::Source::local);
   for (const Viewport& v : viewports) shots.walk(w, v, static_cast<int>(lab.arg_num("pick")), find);
   if (lab.arg("modern") == "1") {
     w.con.execute("cr_menu se");
