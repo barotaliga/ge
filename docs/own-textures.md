@@ -6,8 +6,9 @@ bumps, its shine and its glow. Whatever you leave out is made from your picture.
 
 ## Where
 
-Every game has one folder for its files inside the data folder (type `path` in the console to see
-them; on a Mac the data folder is `~/Library/Application Support/gameengine2/shooters_edge/data/`):
+Everything goes under the game's own folder in the data folder (type `path` in the console to see
+where the game reads its files; on a Mac it is in
+`~/Library/Application Support/gameengine2/shooters_edge/data/` unless you chose another):
 
 ```
 q1/id1/                          Quake and QuakeWorld
@@ -80,8 +81,8 @@ the map is drawn again when they are done. They are kept in `own-textures/` in t
 from the game's own enhanced textures, so running `enhance` never touches yours. A glow is never
 guessed: a wall glows only where `_luma` says so. Water, lava and the sky get no bumps.
 
-The bumps, the shine and the glow go with `r_textures_upscale`, so they are off with **QUALITY 0**,
-which looks as the game first did. `r_relief 0` turns off all bumps alone.
+The bumps, the shine and the glow go with `r_textures_upscale`, so with **QUALITY 0** your
+pictures are still drawn, but flat, as the game first drew its own. `r_relief 0` turns off all bumps alone.
 
 Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (`_reflect`) and
 coloured shine. A coloured `_gloss` is read by its brightness. Quake III's player and item models
