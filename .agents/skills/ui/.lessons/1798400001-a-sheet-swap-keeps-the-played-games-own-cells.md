@@ -2,7 +2,7 @@
 title: Another game's glyph sheet has other things in Quake's gold figure cells
 date: 2026-12-27
 scope: games/shooters_edge/client
-concepts: [glyph-sheet, cr_menu, conchars, gold-figures, remix]
+concepts: [glyph-sheet, cr-menu, conchars, gold-figures, remix]
 ---
 
 Letters sit in the same cells of every classic sheet; cells 0 to 31 and 128 to 159 do not. Quake
