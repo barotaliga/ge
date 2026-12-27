@@ -48,6 +48,7 @@ bool ServersPage::open() {
     back.back = true;
     ServerBrowser::input(back);
   }
+  game.players_by_rows = true;  // UP and DOWN pick a player in the look at a server
   columns_.close();
   columns_note_.clear(), watch_note_.clear();
   return ServerBrowser::open(game);
@@ -108,10 +109,6 @@ ge::browser::BrowserResult ServersPage::input(const ge::ui::MenuInput& in) {
   // engine/platform/menu_keys.hpp), which the browser's reading of typed text would take.
   keys.left = in.left;
   keys.right = in.right;
-  if (previewing()) {  // a server looked at: LEFT and RIGHT the next one, UP and DOWN its players
-    keys.up = in.left, keys.down = in.right;
-    keys.left = in.up, keys.right = in.down;
-  }
   keys.refresh = in.refresh;
   keys.preview = in.letter == ' ' || (previewing() && in.click);
   keys.find = in.letter == 'f';
