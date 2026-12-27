@@ -91,7 +91,23 @@ TEST(rtcw_a_pilot_flame_is_short_blue_and_gone_once_the_fire_starts) {
     CHECK(run.flames.lights[0].colour[2] > 0 && run.flames.lights[0].colour[0] == 0);
   run.on(10, true, 10);
   CHECK(run.flames.fire.jets.size() == 1);
-  CHECK(run.flames.lights.empty());
+  CHECK(run.flames.lights.empty());  // the campaign's stream, in the classic picture
+}
+
+TEST(rtcw_a_stream_lights_the_room_farther_the_more_of_it_burns) {
+  float reach[2] = {};
+  for (const int n : {0, 1}) {
+    Run run;
+    run.flames.fire.laws = ge::classic::rtcw_fire_laws(ge::classic::RtcwRelease::kMulti);
+    run.on(n == 0 ? 50 : 1500, true, 10);
+    CHECK(run.flames.lights.size() == 1);
+    if (run.flames.lights.empty()) return;
+    const cl::RtcwTrailLight& l = run.flames.lights[0];
+    CHECK(l.colour[0] > l.colour[1] && l.colour[1] > l.colour[2]);
+    CHECK(l.at[0] > 0 && l.at[0] < run.farthest());  // within its fire
+    reach[n] = l.reach;
+  }
+  CHECK_MSG(reach[1] > 2 * reach[0], std::to_string(reach[0]) + " " + std::to_string(reach[1]));
 }
 
 TEST(rtcw_fire_burns_out_after_the_trigger_goes) {

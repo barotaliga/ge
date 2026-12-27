@@ -7,11 +7,16 @@
 // ge:keywords lab se-stage stage-hooks rtcw rtcw_use_entity rtcw_break_harm fire_end func_explosive
 // ge:skill labs shooter
 #include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "gen3/space.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/labs/stage_hooks.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -41,7 +46,20 @@ void take_side(sv::RtcwGameRules& r, int slot) {
 
 constexpr const char* kTakeSide = "team r 0 0 0 0 0";
 
-std::vector<std::string> arm(int) { return {kTakeSide, "give all"}; }
+// A gun is asked for with the side: the heavy ones only a soldier holds, and none is given later.
+std::vector<std::string> arm(int key) {
+  static constexpr std::pair<int, gc::RtcwMpGun> kGuns[] = {
+      {gc::kRtcwMpWeaponMauser, gc::kRtcwMpGunMauser},
+      {gc::kRtcwMpWeaponPanzerfaust, gc::kRtcwMpGunPanzerfaust},
+      {gc::kRtcwMpWeaponVenom, gc::kRtcwMpGunVenom},
+      {gc::kRtcwMpWeaponFlamethrower, gc::kRtcwMpGunFlamethrower},
+      {gc::kRtcwMpWeaponThompson, gc::kRtcwMpGunThompson},
+      {gc::kRtcwMpWeaponSten, gc::kRtcwMpGunSten},
+  };
+  const auto* const gun = std::ranges::find(kGuns, key, &std::pair<int, gc::RtcwMpGun>::first);
+  if (gun == std::end(kGuns)) return {kTakeSide, "give all"};
+  return {"team r 0 " + std::to_string(gun->second) + " 0 0 0 0", "give all"};
+}
 
 void place(void* state, int slot, sh::Vec3f origin, float yaw, float pitch) {
   sv::RtcwGameRules& r = rules_of(state);
