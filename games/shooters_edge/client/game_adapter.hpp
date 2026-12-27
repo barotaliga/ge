@@ -81,6 +81,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/page_files.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "viewmodel/held.hpp"
@@ -114,7 +115,6 @@ struct GameModes {
 
 struct DrawnSwitches;  // drawn_sounds.hpp
 struct HubBoard;       // hub_board.hpp
-struct PageFiles;      // page_files.hpp
 
 }  // namespace shooters_edge::client
 namespace ge::classic {
