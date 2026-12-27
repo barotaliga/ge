@@ -15,7 +15,7 @@
 //
 // ge:summary The hub's loading screen: the map's picture, the scores, one line and a bar
 // ge:keywords hub loading-screen waiting progress curtain fetching starting watch-page play-page
-// ge:keywords loading_scene loading_wait loading_page loading_stop LoadingLook
+// ge:keywords loading_scene loading_wait loading_page loading_stop loading-look
 // ge:skill net
 // ge:test tests/hub_waiting_test.cpp
 #pragma once
