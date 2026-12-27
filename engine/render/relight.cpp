@@ -133,6 +133,9 @@ wgpu::Texture page_atlas(gpu::Device& device, const char* label, wgpu::TextureFo
   return t;
 }
 
+// What of relight.wgsl's group a figure reads: all but the four textures of the walls' tiles.
+constexpr uint32_t kFigureReads = ~frame_bits({4, 5, 6, 7});
+
 GpuInfo& info_of(Relight& r) { return *reinterpret_cast<GpuInfo*>(r.staged_info.data()); }
 GpuLamp* lamps_of(Relight& r) { return reinterpret_cast<GpuLamp*>(r.staged_lamps.data()); }
 
@@ -142,11 +145,15 @@ void create_relight(gpu::Device& device, gpu::PipelineSet& pipelines, Relight& r
                     const wgpu::BindGroupLayout& trace, const RelightSettings& settings) {
   r.settings = settings;
   r.settings.max_guest_tiles = std::min(settings.max_guest_tiles, 65535u);
-  r.layout = make_layout(
-      device, "relight",
-      {Slot::uniform, Slot::storage_shade, Slot::storage_shade, Slot::storage_shade, Slot::texture,
-       Slot::texture, Slot::texture, Slot::texture, Slot::depth, Slot::sampler, Slot::compare},
-      wgpu::ShaderStage::Fragment);
+  const auto layout = [&](uint32_t reads) {
+    return make_layout(device, "relight",
+                       {Slot::uniform, Slot::storage_shade, Slot::storage_shade,
+                        Slot::storage_shade, Slot::texture, Slot::texture, Slot::texture,
+                        Slot::texture, Slot::depth, Slot::sampler, Slot::compare},
+                       wgpu::ShaderStage::Fragment, reads);
+  };
+  r.layout = layout(~0u);
+  r.figure_layout = layout(kFigureReads);
   r.guests_layout =
       make_layout(device, "relight.guests",
                   {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::storage_read,
@@ -315,10 +322,15 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   sd.label = "relight.compare";
   sd.compare = wgpu::CompareFunction::LessEqual;
   const wgpu::Sampler compare = device.device.CreateSampler(&sd);
-  r.group =
-      make_group(device, "relight", r.layout,
-                 {r.info, r.book, r.lamps, r.live, r.pages.CreateView(), r.rest.CreateView(),
-                  r.lean.CreateView(), r.guest_pages.CreateView(), r.shade_view, linear, compare});
+  const auto group = [&](const wgpu::BindGroupLayout& layout, uint32_t reads) {
+    return make_group(
+        device, "relight", layout,
+        {r.info, r.book, r.lamps, r.live, r.pages.CreateView(), r.rest.CreateView(),
+         r.lean.CreateView(), r.guest_pages.CreateView(), r.shade_view, linear, compare},
+        reads);
+  };
+  r.group = group(r.layout, ~0u);
+  r.figure_group = group(r.figure_layout, kFigureReads);
   r.guests_group = make_group(
       device, "relight.guests", r.guests_layout,
       {r.info, r.jobs, r.grounds, r.sheets, r.book, r.live, r.means, r.guest_pages.CreateView()});

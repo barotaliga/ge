@@ -418,7 +418,8 @@ void liquid_lamps(const water::Body& body, const LiquidLook& look, std::vector<L
 }
 
 void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& liquids,
-                   const wgpu::BindGroupLayout& frame) {
+                   const wgpu::BindGroupLayout& /*frame: liquids read only kFrameWater of it*/) {
+  const wgpu::BindGroupLayout frame = frame_layout(device, kFrameWater);
   liquids.layout = make_layout(
       device, "liquid",
       {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw, Slot::texture},
@@ -685,14 +686,14 @@ std::vector<water::LavaPlace> lava_places(const Liquids& liquids, int lake) {
 
 void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                   const wgpu::BindGroup& frame) {
+                   const FrameGroup& frame) {
   const bool drawn = liquids.eye_under >= 0 ||
                      std::any_of(liquids.bodies.begin(), liquids.bodies.end(),
                                  [](const Liquids::Slot& s) { return s.shown && s.seen; });
   if (!drawn) {
     rec.idle(encoder, "lava.maps");
     rec.idle(encoder, "liquid.field");
-    warm_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame, "liquid.copy");
+    warm_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame.water, "liquid.copy");
     rec.idle(encoder, "lava.air");
     rec.idle(encoder, "liquid");
     return;
@@ -710,11 +711,11 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
     });
   }
   encode_slime_field(liquids, pipelines, rec, encoder);
-  encode_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame, "liquid.copy");
+  encode_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame.water, "liquid.copy");
   if (smoky.empty()) {
     rec.idle(encoder, "lava.air");
   } else {
-    encode_air(liquids, pipelines, rec, encoder, frame, smoky);
+    encode_air(liquids, pipelines, rec, encoder, frame.water, smoky);
   }
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
@@ -733,7 +734,7 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "liquid");
-  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(0, frame.water);
   // Body `i`'s pipeline by its kind, its own group, and what its kind reads: its lake or its field.
   const auto bind = [&](size_t i, uint32_t lava, uint32_t slime) {
     const Liquids::Slot& slot = liquids.bodies[i];

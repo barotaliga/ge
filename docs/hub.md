@@ -436,9 +436,12 @@ do the same (`web::fetch_bytes` with a label).
 THE LIMITS. A browser offers WebGPU's default limits unless the machine's GPU earns it more:
 16 sampled textures a shader stage, 8 storage buffers and 256 layers an array texture, among
 others. The software adapter in the container offers exactly those. A pipeline layout counts every
-entry its stages can see, used or not, so the frame's group 0 (17 entries, 11 of them textures)
+entry its stages can see, used or not, so the frame's group 0 (16 entries, 10 of them textures)
 is built whole for the passes that read most of it and in lean parts for the rest
-(`render::FrameGroup`: `block` for post, `surface` for the classic map, `water` for the water),
+(`render::FrameGroup`: `block` for post, `surface` for the classic map, `walls` for its walls in
+the living light, `water` for the water, lava and slime), and a group of many textures comes in
+parts too: the living light's whole for walls and without the walls' tiles for figures
+(`Relight::figure_group`), the water's from above and from under it (`Water::Slot::under_group`),
 each keeping its bindings' own numbers so one WGSL source serves both; the parts come from what
 each entry point statically reads (Tint's binding inspector). The shadow cubes are as many as the
 device's array layers hold (42 in a browser, 48 elsewhere), and the cull reads its chunks' sizes
@@ -446,7 +449,8 @@ and states from one buffer. Two browser refusals the native device lets pass are
 source: a render pass's NaN depth clear value (`gpu::begin_render_pass` gives it 0) and timestamp
 queries (not asked for on the web). A native run asks for exactly the defaults with
 `GE_GPU_LIMITS=default` (validation on), so a pipeline over them names itself in the log without
-a browser.
+a browser, and `tests/render_browser_limits_test.cpp` makes every engine pass of a level on such a
+device: a new pass a viewer draws with is added there.
 
 A LIVE BROADCAST OF A REAL SERVER (M56o). `setv --watch=<server> --web=<tcp port>
 --master=<master>` (`games/shooters_edge/q1/net/qw_watch_tv.hpp`) joins any server as a spectator

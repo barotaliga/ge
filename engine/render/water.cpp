@@ -180,6 +180,12 @@ void upload_waves(gpu::Device& device, Water::Slot& slot, const water::Body& bod
   device.queue.WriteBuffer(slot.waves, 0, data.data(), data.size() * sizeof(float));
 }
 
+// What of water_surface.wgsl's group 1 the surface from above reads (the shore's band and the
+// dapples too), and what it reads from under it: the view straight up and its depth are only
+// looked through from below, the room's probe only mirrored from above.
+constexpr uint32_t kOver = ~frame_bits({7, 9});
+constexpr uint32_t kUnder = ~frame_bits({8});
+
 // A body's group: its uniform and waves, the scene's copies, its shore, and the game's views
 // where they are of it (else the blank stand-ins).
 void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int index) {
@@ -194,21 +200,30 @@ void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int i
                          .up_depth = water.blank_depth_view};
   const WaterViews& m = over >= 0 ? water.views[static_cast<size_t>(over)] : blank;
   const WaterViews& u = high >= 0 ? water.views[static_cast<size_t>(high)] : blank;
-  slot.group = make_group(device, "water", water.layout,
-                          {slot.uniform, slot.waves, water.scene.colour_view,
-                           water.scene.depth_view, slot.shore_view, m.mirror, m.mirror_depth, u.up,
-                           water.probe_view, u.up_depth, water.sheets.view, water.sheets.sampler});
+  const auto group = [&](const wgpu::BindGroupLayout& layout, uint32_t reads) {
+    return make_group(device, "water", layout,
+                      {slot.uniform, slot.waves, water.scene.colour_view, water.scene.depth_view,
+                       slot.shore_view, m.mirror, m.mirror_depth, u.up, water.probe_view,
+                       u.up_depth, water.sheets.view, water.sheets.sampler},
+                      reads);
+  };
+  slot.group = group(water.layout, kOver);
+  slot.under_group = group(water.under_layout, kUnder);
 }
 
 }  // namespace
 
 void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water,
                   const wgpu::BindGroupLayout& /*frame: water reads only kFrameWater of it*/) {
-  water.layout = make_layout(device, "water",
-                             {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw,
-                              Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube,
-                              Slot::depth, Slot::texture_array, Slot::sampler},
-                             wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  const auto layout = [&](uint32_t reads) {
+    return make_layout(device, "water",
+                       {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw,
+                        Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube,
+                        Slot::depth, Slot::texture_array, Slot::sampler},
+                       wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment, reads);
+  };
+  water.layout = layout(kOver);
+  water.under_layout = layout(kUnder);
   create_water_sheets(device, pipelines, water.sheets);
   {
     const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
@@ -284,6 +299,8 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
     desc.vertex.constantCount = 2;
     desc.vertex.constants = below_grid;
     desc.label = "water.below";
+    desc.layout = make_pipeline_layout(device, "water.below",
+                                       {frame_layout(device, kFrameWater), water.under_layout});
     water.p_below = pipelines.add_render(device, desc);
     // The underside from the air under it: the same geometry at the floor, into the frame's own
     // colour and motion beside the top (its covered vertices rise, as seen from below).
@@ -862,9 +879,9 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   // Whose surfaces show is asked as they are drawn (render/water_views.hpp).
   std::vector<bool> asked(water.bodies.size(), false);
   const auto draw_asked = [&](wgpu::RenderPassEncoder& in, const Water::Slot& slot,
-                              const WaterLevels& levels) {
+                              const wgpu::BindGroup& group, const WaterLevels& levels) {
     const auto index = static_cast<size_t>(&slot - water.bodies.data());
-    in.SetBindGroup(1, slot.group);
+    in.SetBindGroup(1, group);
     asked[index] = ask_shows(water.picker, in, index);
     draw_grid(in, levels, rec);
     if (asked[index]) in.EndOcclusionQuery();
@@ -877,14 +894,14 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
       set = want;
       pass.SetPipeline(pipelines.render(water.p_draw[set]));
     }
-    draw_asked(pass, slot, slot.top_levels);
+    draw_asked(pass, slot, slot.group, slot.top_levels);
   }
   if (std::any_of(water.bodies.begin(), water.bodies.end(),
                   [](const Water::Slot& s) { return s.from_under && s.seen; })) {
     pass.SetPipeline(pipelines.render(water.p_underside));
     for (const Water::Slot& slot : water.bodies) {
       if (!slot.from_under || !slot.seen) continue;
-      draw_asked(pass, slot, slot.under_levels);
+      draw_asked(pass, slot, slot.under_group, slot.under_levels);
     }
   }
   if (water.streams.count > 0) {
@@ -923,7 +940,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   bp.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);
   // Each underside the eye may see; the depth test keeps the nearest.
   for (const Water::Slot& slot : water.bodies) {
-    if (slot.under) draw_asked(bp, slot, slot.top_levels);
+    if (slot.under) draw_asked(bp, slot, slot.under_group, slot.top_levels);
   }
   bp.End();
   send_shows(water.picker, encoder, asked);

@@ -36,7 +36,7 @@
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var linear_clamp: sampler;
 @group(0) @binding(2) var transmittance_lut: texture_2d<f32>;
-@group(0) @binding(3) var multiscatter_lut: texture_2d<f32>;
+// Binding 3 is free: the multiscattering table is only read where the other tables are made.
 @group(0) @binding(4) var sky_view_lut: texture_2d<f32>;
 @group(0) @binding(5) var aerial_volume: texture_3d<f32>;
 

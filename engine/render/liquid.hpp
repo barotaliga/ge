@@ -316,6 +316,6 @@ std::vector<water::LavaPlace> lava_places(const Liquids& liquids, int lake);
 // body with a haze, a gas or a stir, and the view from under `eye_under`.
 void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                   const wgpu::BindGroup& frame);
+                   const FrameGroup& frame);
 
 }  // namespace ge::render

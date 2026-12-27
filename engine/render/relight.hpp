@@ -125,8 +125,10 @@ struct RelightDoorLamp {
 
 struct Relight {
   RelightSettings settings;
-  wgpu::BindGroupLayout layout;  // group 3 of a world's pipeline
-  wgpu::BindGroup group;
+  // Group 3 of a world's pipeline, and of a figure's, which reads none of the walls' tiles'
+  // textures (a browser allows 16 sampled textures a stage: render/frame.hpp § What a pass reads).
+  wgpu::BindGroupLayout layout, figure_layout;
+  wgpu::BindGroup group, figure_group;
   // The atlas the pairs are drawn into.
   wgpu::Texture shade_atlas;
   wgpu::TextureView shade_view;

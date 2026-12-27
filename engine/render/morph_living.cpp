@@ -50,7 +50,7 @@ void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, Morph
           device, pipelines, "morph.living.material",
           gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{kLivingMaterial, kDrawn}, "morph"),
           make_pipeline_layout(device, "morph.living.material",
-                               {frame, morph.layout, morph.material_layout, relight.layout}),
+                               {frame, morph.layout, morph.material_layout, relight.figure_layout}),
           &living.p_material, &living.p_material_blend);
   }
   if (const uint32_t solid = pipelines.find("morph.living.draw"),
@@ -68,7 +68,7 @@ void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, Morph
   const wgpu::ShaderModule module =
       gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{kLiving, kEntries}, "morph");
   const wgpu::PipelineLayout drawn = make_pipeline_layout(
-      device, "morph.living", {frame, morph.layout, living.none_layout, relight.layout});
+      device, "morph.living", {frame, morph.layout, living.none_layout, relight.figure_layout});
   add_morph_draws(device, pipelines, "morph.living", module, drawn, &living.p_draw,
                   &living.p_blend);
   living.p_flakes = add_flakes(device, pipelines, "morph.living.flakes", module, drawn);
@@ -136,7 +136,7 @@ void draw_morph_living(const MorphLiving& living, const Morph& morph, const Reli
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, morph.group);
   pass.SetBindGroup(2, living.none_group);
-  pass.SetBindGroup(3, relight.group);
+  pass.SetBindGroup(3, relight.figure_group);
   uint32_t set = gpu::PipelineSet::kNone, worn = kNoMaterial;
   // The flakes read no material: their group is the empty one.
   auto flakes = [&] {
