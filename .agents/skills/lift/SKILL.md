@@ -85,12 +85,24 @@ nothing depends on remembering it.
 - **The statement.** A project thread's container keeps no transcript, so there the sweep has
   nothing to read, and nothing is never "no reads": precheck stops until the session says what it
   has read. `node tools/lift.mjs read none` when it has seen no line of GPL source; else
-  `lift.mjs read <spdx> --source=<project>` for each source (`--source=ge`: this tree's own). **Read means any line that reached
-  you**, a line in a search's results included, from an original game or from this tree's own GPL
-  directories. So limit every search to the directories of your licence. The statement is kept
+  `lift.mjs read <spdx> --source=<project>` for each source (`--source=ge`: this tree's own). **For an
+  original's source, read means any line that reached you**, a line in a search's results
+  included. **For this tree's own GPL code it means a file you opened or changed** (whole or in
+  part, a diff of it too); see Stray lines below. Still limit every search to the directories of your licence. The statement is kept
   under the session's id (`.cache/lift/said.json`): a restarted session, or another one in the
   same checkout, makes its own, while a recorded read keeps binding the checkout. Precheck's last
   line says which it stood on, the transcript or the session's word; put that line in the PR.
+
+- **Stray lines of our own GPL code** (the owner's decision, 2026-12-27): lines of this tree's GPL
+  directories that showed in a search's results or in a test's or a build's messages are not a read.
+  `node tools/lift.mjs seen --source=ge` says them; it binds nothing, and precheck prints it for the
+  pull request. It is refused for any other source. A session that recorded `read ... --source=ge`
+  for stray lines alone corrects its own entry: `node tools/lift.mjs correct [<spdx>] --source=ge
+  --reason="<which lines, and where they showed>"`. The entry stays in the record as corrected and is
+  printed with its reason. A correction is refused for another source, another session's entry and
+  anything the hook or the sweep recorded. A session that changed one of our GPL files has no stray
+  lines to correct, unless the owner decided it for that session by name; its reason then says so. Never write from a stray line: `make gpl-audit` holds the
+  change either way.
 
 This checkout's own GPL directories never set the record through the hook: a search of the tree
 would reach them at every turn. Opening their code for MPL work is still the rule above, held by

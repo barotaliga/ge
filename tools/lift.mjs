@@ -16,6 +16,8 @@
 //   node tools/lift.mjs plan --from-licence=<spdx> --to=<dir>   code from outside (its SPDX id)
 //   node tools/lift.mjs read <spdx> --source=<name>      THIS SESSION READ SOURCE UNDER <spdx>
 //   node tools/lift.mjs read none                        THIS SESSION HAS SEEN NO LINE OF GPL SOURCE
+//   node tools/lift.mjs seen --source=ge                 THIS SESSION SAW ONLY STRAY LINES OF OUR OWN GPL CODE
+//   node tools/lift.mjs correct [<spdx>] --source=ge --reason="<why>"   its `read --source=ge` was stray lines only
 //   node tools/lift.mjs check [--base=<ref>]                 the change writes only code of what it read
 //   node tools/lift.mjs selftest
 //
@@ -34,12 +36,19 @@
 // one. `read none` is that statement for a session that has seen none; a session that has recorded
 // a read cannot make it, and a read recorded later takes it back.
 //
+// STRAY LINES of this repository's own GPL code (in a search's results, a test's or a build's
+// messages) are not a read (the owner's decision of 2026-12-27): `seen --source=ge` says them and
+// binds nothing. Opening or changing one of our GPL files is a read, and so is any line of an original's source.
+// `correct` turns this session's own `read --source=ge` into `seen` when it was stray lines only: the
+// entry and the reason stay in the record (`corrected`), and every check prints them. It works on
+// no other source, on no other session's entry and on nothing the hook or the sweep recorded.
+//
 // plan exits 0 for direct, 3 for clean-room, 4 for ask; check exits 1 on a write outside the
 // licence read; every command exits 2 on a usage error.
 //
 // ge:summary Licence gate for moving code between directories: direct, clean room or ask, from
 // ge:summary each side's LICENSE.md, with the copyright lines the code carries
-// ge:keywords lift, licence, gpl, mpl, clean-room, move-code, relicense, taint, gate
+// ge:keywords lift, licence, gpl, mpl, clean-room, move-code, relicense, taint, gate, stray-lines, seen, correct
 // ge:skill lift
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -117,23 +126,28 @@ function plan(args, paths) {
 // GE_LIFT_READS moves it (a test's own record); tools/licence-guard.mjs (the read hook, the
 // transcript sweep) writes the same file through addReads.
 const READ_FILE = process.env.GE_LIFT_READS || join(ROOT, ".cache/lift/read.json");
-export const reads = () => (existsSync(READ_FILE) ? JSON.parse(readFileSync(READ_FILE, "utf8")).reads : []);
-// Adds reads ({ licence, source, ... }) to the record, one entry per licence and source.
+const record = () => (existsSync(READ_FILE) ? JSON.parse(readFileSync(READ_FILE, "utf8")) : {});
+export const reads = () => record().reads ?? [];
+// Entries taken back by `lift.mjs correct`, each with its reason: kept to be seen, binding nothing.
+export const corrected = () => record().corrected ?? [];
+// Adds reads ({ licence, source, via, session, ... }) to the record: one entry per licence, source,
+// session and way in, so no session's word replaces another's entry or one the hook made.
 export function addReads(entries) {
-  const list = reads().filter((r) => !entries.some((e) => e.licence === r.licence && e.source === r.source));
+  const same = (a, b) => ["licence", "source", "via", "session"].every((k) => a[k] === b[k]);
+  const list = reads().filter((r) => !entries.some((e) => same(e, r)));
   for (const e of entries) list.push({ ...e, at: new Date().toISOString() });
   setReads(list);
   const mine = saidBy(sessionId());
   if (mine?.none) say(sessionId(), null); // a read takes `read none` back
   return list;
 }
-// Replaces the record (the sweep drops reads that turned out not to be GPL source).
-export function setReads(list) {
+// Replaces the reads (the sweep drops those that turned out not to be GPL source).
+export function setReads(list, taken = corrected()) {
   mkdirSync(dirname(READ_FILE), { recursive: true });
-  writeFileSync(READ_FILE, JSON.stringify({ reads: list }, null, 1) + "\n");
+  writeFileSync(READ_FILE, JSON.stringify({ reads: list, ...(taken.length ? { corrected: taken } : {}) }, null, 1) + "\n");
 }
-// WHAT EACH SESSION SAID IT READ, by session id: { at, none: true } or { at, reads: [{ licence,
-// source }] }. Kept apart from the reads: those bind the checkout whoever made them, a statement
+// WHAT EACH SESSION SAID IT READ, by session id: { at, none: true }, or { at, reads: [{ licence,
+// source }], seen: ["ge"] } with either or both. Kept apart from the reads: those bind the checkout whoever made them, a statement
 // speaks for one session only, so a restart or another thread in the checkout makes its own.
 const SAID_FILE = join(dirname(READ_FILE), "said.json");
 export const sessionId = () => process.env.CLAUDE_CODE_SESSION_ID || "";
@@ -147,6 +161,13 @@ function say(id, what) {
   mkdirSync(dirname(SAID_FILE), { recursive: true });
   writeFileSync(SAID_FILE, JSON.stringify(all, null, 1) + "\n");
 }
+// That statement, and what was corrected, in the words a pull request repeats.
+export function inWords(word) {
+  if (word.none) return "no GPL source read";
+  return [word.reads?.length ? `read ${word.reads.map((r) => `${r.source} (${r.licence})`).join(", ")}` : "no GPL source read",
+    word.seen?.length ? "saw stray lines of our own GPL code (search results, test or build messages), opened none of its files" : ""].filter(Boolean).join("; ");
+}
+export const correctedInWords = () => corrected().map((r) => `corrected: read ${r.source} (${r.licence}) was stray lines only: "${r.reason}"`).join("; ");
 // The code files a change writes: not prose, which carries facts in our words.
 // The build's lists (CMakeLists.txt, .cmake) only name files and implement nothing, so they pass.
 const CODE = /\.(c|h|cc|cpp|hpp|inc|inl|mjs|js|py|wgsl|sh|qc)$/;
@@ -160,6 +181,9 @@ export function mayWrite(read, fileSide) {
   // GPL-3.0-or-later code, and nothing else crosses.
   return read.every((r) => r === fileSide || r === OWN && /^GPL-[23]\.0-or-later$/.test(fileSide));
 }
+// A session's own word that it read this repository's own GPL code: the one kind it may correct.
+export const ownRead = (r) => r.source === "ge" && r.via === "lift read";
+export const STRAY_HINT = 'if the session that recorded ge opened and changed none of our GPL files and only saw stray lines of them (search results, test or build messages), it corrects its own entry: node tools/lift.mjs correct --source=ge --reason="<why>"';
 // Where a session that read `sides` may write code, in words.
 export function writable(sides) {
   const to = ["GPL-2.0-or-later", "GPL-3.0-or-later"].filter((s) => mayWrite(sides, s));
@@ -177,7 +201,7 @@ function recordRead(args, paths) {
     return 0;
   }
   const list = addReads([{ licence: spdx, source: args.source, via: "lift read", session: id }]);
-  say(id, { reads: [...(saidBy(id)?.reads ?? []).filter((r) => r.licence !== spdx || r.source !== args.source), { licence: spdx, source: args.source }] });
+  say(id, { ...(saidBy(id)?.seen ? { seen: saidBy(id).seen } : {}), reads: [...(saidBy(id)?.reads ?? []).filter((r) => r.licence !== spdx || r.source !== args.source), { licence: spdx, source: args.source }] });
   const sides = sidesOf(list);
   console.log(`lift read: this checkout read ${sides.join(" and ")} source; it may write code only in ${writable(sides)}`);
   return 0;
@@ -192,14 +216,68 @@ function recordNone(id) {
     console.error(`lift read none: refused: this session has a read on record: ${mine.map((r) => `${r.source} (${r.licence}${r.path ? `, ${r.path}` : ""}, by ${r.via})`).join(", ")}; next: change code only under that licence, and leave the rest to a session that has not read it (lift skill § 0)`);
     return 1;
   }
+  if (saidBy(id)?.seen) {
+    console.error("lift read none: refused: this session has said that it saw stray lines of our own GPL code; next: nothing, that statement stands and binds nothing");
+    return 1;
+  }
   say(id, { none: true });
   const others = [...new Set(reads().map((r) => r.licence))];
   console.log("lift read: this session says that it has seen no line of GPL source. If it sees one later, record that first: node tools/lift.mjs read <spdx> --source=<project>" +
     (others.length ? `. An earlier session's read of ${others.join(" and ")} source in this checkout still binds it (.cache/lift/read.json)` : ""));
   return 0;
 }
+// Only our own code has stray lines: a line of anyone else's GPL source is a read.
+function onlyOwn(cmd, id, args) {
+  if (!id) {
+    console.error(`lift ${cmd}: no session id (CLAUDE_CODE_SESSION_ID), so nobody is making this statement; next: run it from the agent session it speaks for`);
+    return 2;
+  }
+  if (args.source === "ge") return 0;
+  console.error(`lift ${cmd}: refused: only this repository's own GPL code (--source=ge) can be seen without being read; any line of ${args.source || "an original's source"} is a read; next: node tools/lift.mjs read <spdx> --source=<project>`);
+  return args.source ? 1 : 2;
+}
+const NOT_STRAY = "Opening or changing one of our GPL files is a read: record that with node tools/lift.mjs read <spdx> --source=ge";
+function recordSeen(args) {
+  const id = sessionId(), no = onlyOwn("seen", id, args);
+  if (no) return no;
+  const word = saidBy(id);
+  say(id, { ...(word?.reads?.length ? { reads: word.reads } : {}), seen: ["ge"] });
+  const own = reads().some((r) => r.session === id && ownRead(r));
+  console.log(`lift seen: this session: ${inWords(saidBy(id))}. Stray lines bind nothing. ${NOT_STRAY}` +
+    (own ? `. Its recorded read of ge still binds it; if that was stray lines only: node tools/lift.mjs correct --source=ge --reason="<why>"` : ""));
+  return 0;
+}
+function recordCorrection(args, paths) {
+  const id = sessionId(), no = onlyOwn("correct", id, args);
+  if (no) return no;
+  const reason = (args.reason ?? "").trim();
+  if (reason.length < 15) {
+    console.error('lift correct: say why the entry was wrong; next: node tools/lift.mjs correct --source=ge --reason="<which lines, and where they showed>"');
+    return 2;
+  }
+  const list = reads(), ge = list.filter((r) => r.source === "ge");
+  const mine = ge.filter((r) => ownRead(r) && r.session === id && (!paths[0] || r.licence === paths[0]));
+  if (!mine.length) {
+    console.error("lift correct: refused: " + (ge.length
+      ? `the record's ${ge.map((r) => `ge (${r.licence}, by ${r.via}, session ${r.session || "unknown"})`).join(", ")} is not this session's own \`lift.mjs read ${paths[0] ?? "<spdx>"} --source=ge\`; next: leave it, it binds this checkout; tell whoever directs the work`
+      : "this session has no read of ge on record; next: node tools/lift.mjs seen --source=ge states stray lines"));
+    return 1;
+  }
+  if (mine.length > 1) {
+    console.error(`lift correct: this session recorded ge under ${mine.map((r) => r.licence).join(" and ")}: name the one that was stray lines only; next: node tools/lift.mjs correct ${mine[0].licence} --source=ge --reason="<why>"`);
+    return 2;
+  }
+  setReads(list.filter((r) => !mine.includes(r)), [...corrected(), ...mine.map((r) => ({ ...r, reason, corrected_at: new Date().toISOString() }))]);
+  const left = (saidBy(id)?.reads ?? []).filter((r) => r.source !== "ge" || r.licence !== mine[0].licence);
+  say(id, { ...(left.length ? { reads: left } : {}), seen: ["ge"] });
+  const sides = sidesOf(reads());
+  console.log(`lift correct: ${correctedInWords()}. It stays in the record, and the checks print it for the pull request. ` +
+    (sides.length ? `This checkout still read ${sides.join(" and ")} source; it may write code only in ${writable(sides)}. ` : "") + NOT_STRAY);
+  return 0;
+}
 function check(args) {
   const list = reads();
+  if (corrected().length) console.log(`lift check: ${correctedInWords()}`);
   if (!list.length) { console.log("lift check: no GPL source on record for this checkout (by lift read, the read hook or the transcript sweep)"); return 0; }
   const sides = sidesOf(list);
   const base = args.base ?? "origin/main";
@@ -209,10 +287,11 @@ function check(args) {
     .concat(execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).split("\n"))
     .filter((f) => f && CODE.test(f));
   const bad = changed.filter((f) => !mayWrite(sides, licenceOf(join(ROOT, f)).side));
-  const what = list.map((r) => `${r.source}${r.path ? ` (${r.path}, by ${r.via})` : ""}`).join(", ");
+  const what = list.filter((r, i) => list.findIndex((o) => o.source === r.source && o.path === r.path && o.via === r.via) === i).map((r) => `${r.source}${r.path ? ` (${r.path}, by ${r.via})` : ""}`).join(", ");
   if (bad.length) console.error(`lift check: this checkout read ${sides.join(" and ")} source: ${what}`);
   for (const f of bad)
     console.error(`lift check: ${f} is ${licenceOf(join(ROOT, f)).side} code, but this checkout read ${sides.join(" and ")} source; next: revert it here and write it in a session that has not read that source (lift skill § One licence per session)`);
+  if (bad.length && list.some(ownRead)) console.error(`lift check: ${STRAY_HINT}`);
   if (!bad.length) console.log(`lift check: ok (${changed.length} code files, each one a session that read ${sides.join(" and ")} source may write)`);
   return bad.length ? 1 : 0;
 }
@@ -269,8 +348,10 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   const paths = rest.filter((a) => !a.startsWith("--"));
   if (cmd === "plan") process.exit(plan(args, paths));
   if (cmd === "read") process.exit(recordRead(args, paths));
+  if (cmd === "seen") process.exit(recordSeen(args));
+  if (cmd === "correct") process.exit(recordCorrection(args, paths));
   if (cmd === "check") process.exit(check(args));
   if (cmd === "selftest") process.exit(selftest() ? 0 : 1);
-  console.error("lift: unknown command; next: node tools/lift.mjs plan <from>... --to=<dir> (or read, check, selftest)");
+  console.error("lift: unknown command; next: node tools/lift.mjs plan <from>... --to=<dir> (or read, seen, correct, check, selftest)");
   process.exit(2);
 }

@@ -187,7 +187,8 @@ is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:
   of that same tier, never MPL code and never the other GPL tier; only this tree's own GPL-2.0-or-later code
   (`--source=ge`) may also be read for a GPL-3.0-or-later module. Record the read before it
   (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook records it too), and
-  `make precheck` refuses code changed elsewhere (`lift.mjs check`). A lift to the engine found
+  `make precheck` refuses code changed elsewhere (`lift.mjs check`). Stray lines of this tree's own GPL code in
+  search results or test and build messages are not a read (`lift.mjs seen --source=ge`). A lift to the engine found
   on the way is written down as a roadmap row and built by another session.
 - **The clean room** is a READER in a separate session who writes the facts in its own words, and
   an implementer who never opens the source (`clean-room` skill). `node tools/clean-room.mjs
