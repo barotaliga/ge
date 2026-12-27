@@ -1,7 +1,7 @@
 ---
 title: A save inside a trap is refused by the game, not outlasted by the run
 date: 2026-12-26
-scope: games/shooters_edge/labs/solo_game.hpp, engine/play/level_run.hpp
+scope: kits/shooterbots/solo_game.hpp, engine/play/level_run.hpp
 concepts: [campaign-play, level-run, saves, trap, stuck, go-back, returns]
 ---
 

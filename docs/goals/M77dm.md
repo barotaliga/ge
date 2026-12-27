@@ -8,7 +8,7 @@ under version 3 of the licence: a clean session builds this one through the clea
 rule faults no unit test had: doors that a level's script could not open, scripts that stood still
 for a second, dead bodies that held doors open.
 
-Built with M77dg, whose file holds the results. The runner is `kits/shooterbots/solo_run`: `solo_play`
-plays a level by its steps, saves when it is quiet, loads an older save when he dies or is stuck, and
-hashes the trail; `solo_reach` lists what can be got to and what shuts off the rest (the lab's
+Built with M77dg, whose file holds the results. The runner is `kits/shooterbots/solo_game` on the
+engine's level run (M77dh): it plays a level by its steps, saves when it is quiet, loads an older save
+when he dies or is stuck, and hashes the trail; `solo_reach` lists what can be got to and what shuts off the rest (the lab's
 `--reach`). The lab draws each trail over the level's own floors from above.

@@ -13,9 +13,9 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "play/level_run.hpp"
+#include "shooterbots/solo_game.hpp"
 #include "shooterbots/solo_plan.hpp"
 #include "shooterbots/solo_run.hpp"
-#include "shooters_edge/labs/solo_game.hpp"
 #include "shooters_edge/labs/solo_q2.hpp"
 #include "vfs/pak.hpp"
 
@@ -100,8 +100,8 @@ Ran play(sl::SoloQ2& game, const char* steps) {
   std::string error;
   CHECK_MSG(sb::solo_plan(steps, &plan, &error), error);
   const sb::SoloHost host = game.host();
-  sl::SoloLevelGame level(host, plan);
-  Ran out{ge::play::play_level(level, sl::solo_rules(60, 90)), {}};
+  sb::SoloLevelGame level(host, plan);
+  Ran out{ge::play::play_level(level, sb::solo_rules(60, 90)), {}};
   out.last = level.view().me.at;
   CHECK_MSG(out.run.end == ge::play::LevelEnd::left, out.run.why);
   return out;
