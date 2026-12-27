@@ -59,7 +59,8 @@ struct Stage {
 bool all_wound_one_way(const sa::PowerSkins& p, const sa::GpuPowerBody& b) {
   int out = 0;
   for (uint32_t t = b.first; t < b.first + b.count; ++t) {
-    const float *a = p.verts[t * 3].pos, *u = p.verts[t * 3 + 1].pos, *v = p.verts[t * 3 + 2].pos;
+    const size_t c = size_t(t) * 3;
+    const float *a = p.verts[c].pos, *u = p.verts[c + 1].pos, *v = p.verts[c + 2].pos;
     const float e[3] = {u[0] - a[0], u[1] - a[1], u[2] - a[2]};
     const float f[3] = {v[0] - a[0], v[1] - a[1], v[2] - a[2]};
     const float n[3] = {e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2],

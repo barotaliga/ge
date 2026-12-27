@@ -28,6 +28,7 @@ constexpr PowerTint kVeil{PowerKind::veil, {0.46f, 0.62f, 1.0f}, {0.90f, 0.96f, 
 constexpr PowerTint kHaste{PowerKind::haste, {1.0f, 0.13f, 0.01f}, {1.0f, 0.62f, 0.20f}};
 constexpr PowerTint kFeed{PowerKind::haste, {1.0f, 0.30f, 0.06f}, {1.0f, 0.82f, 0.50f}};
 constexpr PowerTint kScout{PowerKind::haste, {0.18f, 1.0f, 0.34f}, {0.82f, 1.0f, 0.86f}};
+constexpr PowerTint kStamina{PowerKind::haste, {1.0f, 0.22f, 0.015f}, {1.0f, 0.66f, 0.22f}};
 constexpr PowerTint kMend{PowerKind::mend, {1.0f, 0.035f, 0.045f}, {1.0f, 0.55f, 0.36f}};
 constexpr PowerTint kHeal{PowerKind::mend, {0.18f, 1.0f, 0.36f}, {0.86f, 1.0f, 0.80f}};
 constexpr PowerTint kFlight{PowerKind::flight, {0.56f, 0.36f, 1.0f}, {0.92f, 0.90f, 1.0f}};
@@ -80,6 +81,11 @@ constexpr Row kRows[] = {
     {"models/powerups/doubler.md3", &kDouble},
     {"models/powerups/ammo.md3", &kFeed},
     {"models/powerups/kamikazi.md3", &kFireDamage},
+    // Return to Castle Wolfenstein: its drinks.
+    {"models/powerups/instant/stamina_stein.md3", &kStamina},
+    {"models/powerups/instant/stamina_brandy1.md3", &kStamina},
+    {"models/powerups/instant/stamina_brandy2.md3", &kStamina},
+    {"models/powerups/holdable/stamina.md3", &kStamina},
 };
 
 }  // namespace
@@ -87,7 +93,7 @@ constexpr Row kRows[] = {
 const PowerTint& worn_power(uint32_t which) {
   static constexpr const PowerTint* kWorn[kWornPowers] = {
       &kDamage, &kDouble, &kWard,  &kSuit, &kHaste, &kMend, &kFlight,
-      &kVeil,   &kGuard,  &kScout, &kFeed, &kAnger, &kPact};
+      &kVeil,   &kGuard,  &kScout, &kFeed, &kAnger, &kPact, &kStamina};
   return *kWorn[std::min(std::countr_zero(which), kWornPowers - 1)];
 }
 

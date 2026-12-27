@@ -22,7 +22,7 @@
 namespace ge::classic {
 
 // What a carrier wears, a bit each. The order is the order they are drawn in.
-enum WornPower : uint32_t {
+enum WornPower : uint16_t {
   kWornDamage = 1u << 0,  // three or four times the harm
   kWornDouble = 1u << 1,  // twice the harm
   kWornWard = 1u << 2,    // no harm at all
@@ -30,14 +30,15 @@ enum WornPower : uint32_t {
   kWornHaste = 1u << 4,
   kWornMend = 1u << 5,
   kWornFlight = 1u << 6,
-  kWornVeil = 1u << 7,    // unseen
-  kWornGuard = 1u << 8,   // half the harm, or a screen that takes it
-  kWornScout = 1u << 9,   // Team Arena's quick feet
-  kWornFeed = 1u << 10,   // and its quick hands
-  kWornAnger = 1u << 11,  // damage worn by a red team's man
-  kWornPact = 1u << 12,   // no harm at all, by Quake's pentagram
+  kWornVeil = 1u << 7,      // unseen
+  kWornGuard = 1u << 8,     // half the harm, or a screen that takes it
+  kWornScout = 1u << 9,     // Team Arena's quick feet
+  kWornFeed = 1u << 10,     // and its quick hands
+  kWornAnger = 1u << 11,    // damage worn by a red team's man
+  kWornPact = 1u << 12,     // no harm at all, by Quake's pentagram
+  kWornStamina = 1u << 13,  // runs without tiring
 };
-inline constexpr int kWornPowers = 13;
+inline constexpr int kWornPowers = 14;
 
 // The power the bit `which` (one of WornPower) stands for.
 const ge::shooter::PowerTint& worn_power(uint32_t which);

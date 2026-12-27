@@ -210,7 +210,8 @@ std::span<const effects::Light> gather_world_powers(WorldDraw& f, std::span<cons
       if (w.world.empty()) continue;
       double mid[3] = {0, 0, 0};
       for (size_t i = 0; i < w.world.size(); ++i) mid[i % 3] += double(w.world[i]);
-      for (double& at : mid) at /= double(w.world.size() / 3);
+      const size_t corners = w.world.size() / 3;
+      for (double& at : mid) at /= double(corners);
       if (c.power != nullptr) {
         take(f, {.thing = int(n), .tint = c.power, .key = key, .slot = kItemKey}, mid, view);
       } else {

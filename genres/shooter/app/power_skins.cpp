@@ -353,7 +353,8 @@ bool add_power(PowerSkins& p, const PowerBody& body, std::span<const float> at,
       std::max(std::sqrt(double(g.centre[0] * g.centre[0] + g.centre[1] * g.centre[1] +
                                 g.centre[2] * g.centre[2])),
                0.1);
-  const double edge = edges / double(points / 3);
+  const size_t triangles = points / 3;
+  const double edge = edges / double(triangles);
   double cuts = std::ceil(edge * double(kCutsACell) / double(g.cell));
   cuts = std::min(cuts, std::ceil(edge / (dist * double(p.pixel) * double(kLeastCutPx))));
   cuts = std::min(cuts, std::sqrt(double(kMostCutTriangles) / double(g.count)));

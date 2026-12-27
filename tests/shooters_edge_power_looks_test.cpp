@@ -48,6 +48,12 @@ TEST(only_quakes_pentagram_is_a_pact) {
   CHECK(gc::worn_power(gc::kWornSuit).kind == PowerKind::ward);
 }
 
+TEST(what_keeps_a_runner_fresh_is_haste) {
+  CHECK(item("models/powerups/holdable/stamina.md3") == PowerKind::haste);
+  CHECK(item("models/powerups/instant/stamina_stein.md3") == PowerKind::haste);
+  CHECK(gc::worn_power(gc::kWornStamina).kind == PowerKind::haste);
+}
+
 TEST(each_worn_bit_is_a_power_of_its_own) {
   std::set<const ge::shooter::PowerTint*> seen;
   for (int b = 0; b < gc::kWornPowers; ++b) {

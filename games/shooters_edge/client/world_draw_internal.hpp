@@ -142,7 +142,7 @@ struct Powers {
   std::vector<float> local, world;  // scratch: a body's triangles
 };
 
-struct WorldDraw {
+struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
   const look::Picture* picture = nullptr;
   bool has_map = false;
   // A 46 map read for the classic look: the frame is its materials' picture alone
