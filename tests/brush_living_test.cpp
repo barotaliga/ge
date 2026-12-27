@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "brush/living_lamps.hpp"
 #include "brush/map_scene.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -63,6 +64,32 @@ void middle_of(const MapScene& w, size_t tri, double out[3]) {
 }  // namespace
 
 // The scene of what stays holds the first brush model's triangles and no other's.
+Entity light_at(const std::string& origin, const std::string& level, const std::string& style) {
+  Entity e;
+  e.pairs = {{"classname", "light"}, {"origin", origin}, {"light", level}, {"style", style}};
+  return e;
+}
+
+// Lights piled into one lamp are one lamp, as bright as they were together; another style's, and
+// one a step away, stay their own.
+TEST(living_lamps_one_lamp_is_one_light) {
+  Map m = fixture_map();
+  std::erase_if(m.entities, [](const Entity& e) { return e.get("classname") == "light"; });
+  const auto lamps = [&m] { return living_lamps(m, {}, {}, nullptr, std::nullopt); };
+  const size_t none = lamps().light.lights.size();
+  m.entities.push_back(light_at("0 0 40", "200", "0"));
+  const LivingInput one = lamps();
+  CHECK(one.light.lights.size() == none + 1);
+  m.entities.push_back(light_at("0 0 44", "200", "0"));
+  const LivingInput two = lamps();
+  CHECK(two.light.lights.size() == none + 1);
+  CHECK(two.style.size() == two.light.lights.size());
+  CHECK(std::abs(two.light.lights[none].colour[0] - 2 * one.light.lights[none].colour[0]) < 1e-9);
+  m.entities.push_back(light_at("0 0 42", "200", "5"));
+  m.entities.push_back(light_at("0 0 80", "200", "0"));
+  CHECK(lamps().light.lights.size() == none + 3);
+}
+
 TEST(living_scene_world_only) {
   const Map m = fixture_map();
   const MapScene all = map_scene(m, input_of(m).light);
