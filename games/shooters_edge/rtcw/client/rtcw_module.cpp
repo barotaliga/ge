@@ -21,11 +21,14 @@
 
 namespace shooters_edge::client {
 
+void rtcw_demo_board(const DemoState& s, DemoBoard& b);  // rtcw_demo_board.cpp
+
 extern const ClientModule rtcw_client_module;
 const ClientModule rtcw_client_module{.id = "rtcw",
                                       .demo_unwrap = &RtcwDemoEyes::unwrap,
                                       .demo_begin = &rtcw_play_open,
                                       .demo_next = &rtcw_play_next,
+                                      .demo_board = &rtcw_demo_board,
                                       .sample_recording = &rtcw_sample_match,
                                       .demo_follow = &rtcw_demo_follow,
                                       .live_eye = &RtcwDemoEyes::live_eye,

@@ -154,6 +154,17 @@ void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLo
   page.set_boxes(std::move(laid.rows), std::move(laid.buttons));
 }
 
+void demos(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
+  const auto& look = *static_cast<const RtcwLookArt*>(art);
+  RtcwDemosLook laid = rtcw_look_demos(page, look.fonts, frame);
+  const gn::ScreenField field = field_of(frame);
+  look.book.seconds = frame.t;
+  gn::draw_menu_pieces(list, look.book, look.fonts, laid.pieces, field);
+  for (ui::Rect& r : laid.rows) r = field.place(r);
+  for (DemosButton& b : laid.buttons) b.box = field.place(b.box);
+  page.set_boxes(std::move(laid.rows), std::move(laid.buttons), {});
+}
+
 ui::Rect figure(const OwnLookFrame& frame) { return field_of(frame).place(kFigure); }
 
 const ClassicArt* lists(const void* art) {
@@ -201,6 +212,7 @@ const OwnLook& rtcw_look() {
                             .figure = figure,
                             .lists = lists,
                             .servers = servers,
+                            .demos = demos,
                             .pointer = pointer,
                             .load_enhanced = load_enhanced};
   return look;
