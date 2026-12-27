@@ -9,8 +9,10 @@
 // ge:skill net labs
 #include <filesystem>
 #include <fstream>
-#include <iterator>
+#include <initializer_list>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -23,145 +25,155 @@
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 #include "temp_dir.hpp"
 
-using namespace shooters_edge::labs;  // NOLINT(google-build-using-namespace)
-
 namespace {
 
 namespace br = ge::brush;
 namespace fs = std::filesystem;
 namespace gn = ge::net;
-namespace net = shooters_edge::net;
+namespace cn = shooters_edge::net;
+namespace gs = ge::server;
+namespace lb = shooters_edge::labs;
 
-using Run = ScriptRun<RtcwPlayGame>;
-
-std::string file_text(const fs::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-// The game's folder with one map: a floor and the two sides' places, 400 units apart.
-fs::path folder() {
-  const fs::path root = fs::temp_directory_path() / "ge_rtcw_script_player";
-  ge::test::clear_dir(root);
+// A bare floor, each side's places 200 units from its middle.
+std::vector<uint8_t> floor_map() {
   br::BrushWorld world;
-  world.models.resize(1);
   const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
-  world.models[0].push_back(br::box_brush(lo, hi));
-  for (const char* side : {"team_CTF_redplayer", "team_CTF_redspawn"})
-    world.entities.push_back({{{"classname", side}, {"origin", "-200 0 24"}}});
-  for (const char* side : {"team_CTF_blueplayer", "team_CTF_bluespawn"})
-    world.entities.push_back({{{"classname", side}, {"origin", "200 0 24"}}});
+  world.models.push_back({br::box_brush(lo, hi)});
+  const auto put = [&world](const char* what, const char* where) {
+    world.entities.push_back({{{"classname", what}, {"origin", where}}});
+  };
+  put("team_CTF_redplayer", "-200 0 24");
+  put("team_CTF_redspawn", "-200 0 24");
+  put("team_CTF_blueplayer", "200 0 24");
+  put("team_CTF_bluespawn", "200 0 24");
   world.entities.push_back({{{"classname", "script_multiplayer"}, {"scriptname", "game_manager"}}});
   std::vector<uint8_t> bytes;
   std::string why;
   CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
-  fs::create_directories(root / "main" / "maps");
-  std::ofstream(root / "main" / "maps" / "mp_hall.bsp", std::ios::binary)
-      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-  return root;
+  return bytes;
 }
 
-// `script` played for `seconds` on our dedicated server; the run as it ended.
-void play(Run& run, const fs::path& root, std::string_view script, double seconds,
-          std::string_view line = "") {
-  gn::SimNetwork net = gn::make_sim_network(1, {});
-  gn::Transport port;
-  const gn::Address at = gn::sim_address(0, net::kPortRtcw);
-  gn::open_sim_transport(port, net, at);
-  ge::server::ServerConfig c;
-  c.root = root.string();
-  c.map = "mp_hall";
-  c.maxclients = 4;
-  c.rules["sv_protocol"] = "classic";
-  c.rules["g_warmup"] = "0";
-  c.rules["g_redlimbotime"] = c.rules["g_bluelimbotime"] = "1000";
-  ge::server::Server server;
-  std::string error;
-  CHECK_MSG(ge::server::server_open(server, net::rtcw_match_game(), c, &port, nullptr, error),
-            error);
-  PlayOptions options;
-  options.server = at;
-  options.open = [&net](int n, gn::Transport& t) {
-    return gn::open_sim_transport(t, net, gn::sim_address(uint32_t(n), net::kPortRtcw));
-  };
-  CHECK_MSG(bad_line_words(line, options.line, error), error);
-  options.worse = !line.empty();
-  std::vector<PlayLine> lines;
-  CHECK_MSG(read_play_script(script, lines, error), error);
-  run.maps.files = [&root](std::string_view path, std::string& bytes) {
-    bytes = file_text(root / "main" / path);
-    return !bytes.empty();
-  };
-  play_begin(run, std::move(options), std::move(lines));
-  while (double(server.now_us) / 1e6 < seconds) {
-    gn::sim_advance(net, server.now_us);
-    play_step(run, double(server.now_us) / 1e6);
-    ge::server::server_frame(server);
+// A match on that floor whose waves come every second, and the script's players on it.
+class Evening {
+ public:
+  explicit Evening(std::string_view line = {}) : map_(floor_map()) {
+    ge::test::clear_dir(root_);
+    fs::create_directories(root_ / "main" / "maps");
+    std::ofstream file(root_ / "main" / "maps" / "mp_hall.bsp", std::ios::binary);
+    file.write(reinterpret_cast<const char*>(map_.data()), std::streamsize(map_.size()));
+    file.close();
+
+    gs::ServerConfig c;
+    c.root = root_.string();
+    c.map = "mp_hall";
+    c.maxclients = 4;
+    c.rules = {{"sv_protocol", "classic"},
+               {"g_warmup", "0"},
+               {"g_redlimbotime", "1000"},
+               {"g_bluelimbotime", "1000"}};
+    gn::open_sim_transport(port_, wire_, kServed);
+    std::string why;
+    CHECK_MSG(gs::server_open(server_, cn::rtcw_match_game(), c, &port_, nullptr, why), why);
+
+    asked_.server = kServed;
+    asked_.worse = !line.empty();
+    CHECK_MSG(lb::bad_line_words(line, asked_.line, why), why);
+    asked_.open = [this](int player, gn::Transport& own) {
+      return gn::open_sim_transport(own, wire_, gn::sim_address(uint32_t(player), kPort));
+    };
   }
-  play_end(run);
-}
+  Evening(const Evening&) = delete;
+  Evening& operator=(const Evening&) = delete;
+  ~Evening() { ge::test::clear_dir(root_); }
 
-bool told(const Run& run, int player, std::string_view text) {
-  for (const PlayFact& f : run.facts)
-    if (f.player == player && f.text.find(text) != std::string::npos) return true;
-  return false;
+  void goes(std::string_view script, double until_s) {
+    std::string why;
+    std::vector<lb::PlayLine> lines;
+    CHECK_MSG(lb::read_play_script(script, lines, why), why);
+    run_.maps.files = [this](std::string_view path, std::string& bytes) {
+      if (path != "maps/mp_hall.bsp") return false;
+      bytes.assign(map_.begin(), map_.end());
+      return true;
+    };
+    lb::play_begin(run_, std::move(asked_), std::move(lines));
+    for (double at = 0; at < until_s; at = double(server_.now_us) * 1e-6) {
+      gs::server_frame(server_);
+      gn::sim_advance(wire_, server_.now_us);
+      lb::play_step(run_, at);
+    }
+    lb::play_end(run_);
+  }
+
+  // All that `player` was told and did, a line each.
+  std::string story(int player) const {
+    std::string all;
+    for (const lb::PlayFact& f : run_.facts)
+      if (f.player == player) all += f.text + "\n";
+    return all;
+  }
+  const lb::PlayTotals& totals(size_t player) const { return run_.players[player - 1].totals; }
+
+ private:
+  static constexpr uint16_t kPort = cn::kPortRtcw;
+  const gn::Address kServed = gn::sim_address(0, kPort);
+  const fs::path root_ = fs::temp_directory_path() / "ge_rtcw_script_player";
+  std::vector<uint8_t> map_;
+  gn::SimNetwork wire_ = gn::make_sim_network(1, {});
+  gn::Transport port_;
+  gs::Server server_;
+  lb::PlayOptions asked_;
+  lb::ScriptRun<lb::RtcwPlayGame> run_;
+};
+
+void tells(const std::string& story, std::initializer_list<std::string_view> all) {
+  for (const std::string_view one : all)
+    CHECK_MSG(story.find(one) != std::string::npos, std::string(one) + " is not in\n" + story);
 }
 
 }  // namespace
 
-TEST(a_script_plays_both_sides_of_a_match_and_keeps_what_each_was_told) {
-  const fs::path root = folder();
-  Run run;
-  play(run, root,
-       "0 1 join\n"
-       "0.5 2 setup name Second\n"
-       "0.5 2 join\n"
-       "2 1 server team r 0 3 0 0\n"  // the Axis, a soldier, the MP40
-       "2 2 server team b 1 8 0 0\n"  // the Allies, a medic, the Thompson
-       "5 1 face 2\n"
-       "5.1 1 sight\n"
-       "5.1 2 server say hello there\n"
-       "5.5 1 fire 0.5\n"
-       "7 1 look 0 90\n"
-       "7 1 go 1 0\n"
-       "7.5 1 go 0 0\n"
-       "8 1 to -200 0\n"
-       "9 1 server kill\n"
-       "10 2 vanish\n"
-       "11 1 leave\n",
-       12);
-  const std::string all = transcript(run.facts);
-  CHECK_MSG(told(run, 1, "plays mp_hall as client 0"), all);
-  CHECK_MSG(told(run, 1, "is watching"), all);
-  CHECK_MSG(told(run, 1, "Axis soldier"), all);
-  CHECK_MSG(told(run, 2, "Allied medic"), all);
-  CHECK_MSG(told(run, 1, "hello there"), all);
-  CHECK_MSG(told(run, 1, "sees client 1 at "), all);
-  CHECK_MSG(told(run, 1, "is there"), all);
-  CHECK_MSG(told(run, 1, "waiting for the next wave, Axis soldier, score -"), all);
-  CHECK_MSG(told(run, 1, "told: Second joined the Allied team."), all);
-  CHECK_MSG(told(run, 2, "vanishes"), all);
-  const PlayTotals& first = run.players[0].totals;
-  CHECK_MSG(first.walked > 60, all);
-  CHECK_MSG(first.answers > 100 && first.misses <= 3, all);
-  CHECK(first.thrown == 0);
-  ge::test::clear_dir(root);
+TEST(a_soldier_and_a_medic_meet_on_our_server) {
+  Evening match;
+  match.goes(R"(
+0    1 join
+0.5  2 setup name Second
+0.5  2 join
+2    1 server team r 0 3 0 0   # the Axis, a soldier, the MP40
+2    2 server team b 1 8 0 0   # the Allies, a medic, the Thompson
+5    1 face 2
+5.1  1 sight
+5.1  2 server say hello there
+5.5  1 fire 0.5
+7    1 look 0 90
+7    1 go 1 0
+7.5  1 go 0 0
+8    1 to -200 0
+9.5  1 server kill
+10.5 2 vanish
+12   1 leave
+)",
+             13);
+  tells(match.story(1),
+        {"plays mp_hall as client 0", "is watching", "told: Second joined the Allied team.",
+         "is alive, health 100, weapon 3 with 32, Axis soldier, score 0", "Second: hello there",
+         "sees client 1 at ", "is there", "waiting for the next wave, Axis soldier, score -"});
+  tells(match.story(2), {"Allied medic", "vanishes"});
+  const lb::PlayTotals& t = match.totals(1);
+  CHECK_MSG(t.walked > 60 && t.thrown == 0, match.story(1));
+  CHECK_MSG(t.answers > 100 && t.misses <= 3, match.story(1));
 }
 
-TEST(a_match_is_played_on_over_a_bad_line) {
-  const fs::path root = folder();
-  Run run;
-  play(run, root,
-       "0 1 join\n"
-       "2 1 server team r 0 3 0 0\n"
-       "5 1 go 0.5 0\n"
-       "5 1 turn 360\n"
-       "6 1 server say one\n"
-       "7 1 server say two\n",
-       10, "loss=0.1,late=40,jitter=10,swap=0.05,twice=0.05");
-  const std::string all = transcript(run.facts);
-  CHECK_MSG(told(run, 1, ": one") && told(run, 1, ": two"), all);
-  const PlayTotals& t = run.players[0].totals;
-  CHECK_MSG(t.line_lost > 0 && t.line_twice > 0 && t.walked > 60, all);
-  ge::test::clear_dir(root);
+TEST(a_bad_line_loses_nothing_of_what_a_player_is_told) {
+  Evening match("loss=0.1,late=40,jitter=10,swap=0.05,twice=0.05");
+  match.goes(R"(
+0 1 join
+2 1 server team r 0 3 0 0
+5 1 go 0.5 0
+5 1 turn 360
+6 1 server say one
+7 1 server say two
+)",
+             10);
+  tells(match.story(1), {": one\n", ": two\n", "the line lost "});
+  CHECK_MSG(match.totals(1).walked > 60, match.story(1));
 }

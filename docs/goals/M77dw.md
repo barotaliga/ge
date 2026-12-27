@@ -2,7 +2,6 @@ Status: done
 Milestone: **One script player for every game's online checks**: several of our clients play a written script on any server, and what each was told is kept as text to compare
 Exit: `se-q3-interop` and `se-rtcw-interop` are each a table of the game's own words over one shared player; a script runs unchanged on the original's server and on ours; a third game on the kit adds only its table
 Labs: `se-q3-interop`, `se-rtcw-interop`
-Priority: 60
 
 **Built (2026-12-27): the shared player and Quake III Arena's table.** `games/shooters_edge/labs/`:
 `gen3_play_script.hpp` (the words, read and checked), `gen3_script_player.hpp` (the players, their
