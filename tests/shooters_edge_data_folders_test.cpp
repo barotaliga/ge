@@ -238,7 +238,7 @@ TEST(the_question_is_a_page_in_the_games_look_answered_once) {
                             .own = true};
   const sm::Question q = cl::move_question(ch, {.files = 3, .bytes = 1500000});
   CHECK(q.lines.size() == 6 && q.lines[2] == "3 files, 1.5 MB" && q.back == "cancel");
-  for (const std::string& line : q.lines) CHECK_MSG(line.size() <= 34, line);
+  for (const std::string& line : q.lines) CHECK_MSG(line.size() <= 26, line);
   ge::console::Console con;
   sm::GameMenu menu;
   menu.add_cvars(con);

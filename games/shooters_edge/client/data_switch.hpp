@@ -41,6 +41,6 @@ struct DataSwitch {
 
 // The question for `change`: the folders and what the old one holds (`size`), each line at most
 // `most` letters.
-menu::Question move_question(const FolderChange& change, const FolderSize& size, size_t most = 34);
+menu::Question move_question(const FolderChange& change, const FolderSize& size, size_t most = 26);
 
 }  // namespace shooters_edge::client
