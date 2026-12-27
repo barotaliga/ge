@@ -15,7 +15,12 @@
 //   sweep [--session=<id>]   the same reads found in the session's transcript (CLAUDE_CODE_SESSION_ID,
 //                        under ~/.claude/projects), for a session the hook never saw: one started
 //                        above this checkout, where its settings are not read. `make precheck` runs
-//                        it before `lift.mjs check`.
+//                        it first and stops when it fails: an agent session with no transcript to
+//                        read, or one without a single tool call, has shown nothing, and nothing
+//                        is never "no reads". It passes then only on the session's own statement
+//                        (`lift.mjs read none`, or `lift.mjs read <spdx> --source=<project>`), made
+//                        under this session's id. It prints which of the two it stood on. In a
+//                        person's terminal (no Claude Code variable set) it checks nothing and says so.
 //   tree <path>...       which GPL tree a path is in, if any, and why
 //   selftest             the rules against fixture trees and a table of tool calls
 //
@@ -30,7 +35,7 @@
 // ge:summary Claude Code hook and transcript sweep: a GPL source read recorded in the lift marker,
 // ge:summary and a write outside that licence refused
 // ge:keywords lift, licence, gpl, hook, pre-tool-use, taint, read-marker, one-licence-per-session
-// ge:keywords transcript, sweep, guard
+// ge:keywords transcript, sweep, guard, statement, read-none, no-transcript
 // ge:skill lift
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -38,7 +43,7 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
-import { addReads, mayWrite, reads, setReads } from "./lift.mjs";
+import { addReads, mayWrite, reads, saidBy, sessionId, setReads, sidesOf, writable } from "./lift.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
 const MANIFEST = join(ROOT, ".agents/skills/lift/gpl-sources.json");
@@ -332,7 +337,6 @@ function changedCode() {
       .filter((f) => f && CODE.test(f));
   } catch { return []; }
 }
-const sidesOf = (list) => [...new Set(list.map((r) => r.licence))];
 
 const CLEAN_ROOM = "the clean room (.agents/skills/clean-room/SKILL.md): a session that has read no GPL source writes it from a reader's answers";
 // The hook's answer to one tool call: { decision: "deny"|"note"|null, text, record }.
@@ -340,7 +344,7 @@ export function judge(tool, input, cwd, { list = reads(), changed = changedCode 
   const sides = sidesOf(list);
   const bad = forbiddenWrites(tool, input, cwd, sides);
   if (bad.length)
-    return { decision: "deny", text: `licence guard: this session read ${sides.join(" and ")} source (${list.map((r) => r.source).join(", ")}; .cache/lift/read.json), so it may change code only in ${sides.length > 1 ? "no directory" : sides[0] + " directories"}. ` +
+    return { decision: "deny", text: `licence guard: this session read ${sides.join(" and ")} source (${list.map((r) => r.source).join(", ")}; .cache/lift/read.json), so it may change code only in ${writable(sides)}. ` +
       bad.map((b) => `${b.path} is ${b.side} code`).join("; ") +
       `. next: leave it to another session; MPL-2.0 code that needs what you read goes through ${CLEAN_ROOM}. Behaviour-only notes in Markdown (docs/clean-room/, a brief) are allowed (lift skill § 0).` };
   const found = gplReads(tool, input, cwd);
@@ -352,9 +356,9 @@ export function judge(tool, input, cwd, { list = reads(), changed = changedCode 
   const what = [...new Set(fresh.map((f) => `${f.source} (${f.licence}: ${f.why})`))].join(", ");
   if (broken.length)
     return { decision: "deny", text: `licence guard: ${fresh[0].path} is GPL source of ${what}. This checkout already changed ${broken.slice(0, 3).map((b) => `${b.f} (${b.side})`).join(", ")}${broken.length > 3 ? ` and ${broken.length - 3} more` : ""}, which a session that read it may not write. next: finish and push that work first, or read this source in another session (lift skill § 0, One licence per session).` };
-  return { decision: "note", record: fresh, text: `licence guard: recorded a read of ${what} in .cache/lift/read.json. This session may now change code only in ${after.length > 1 ? "no directory (two licences read)" : after[0] + " directories"}; MPL-2.0 code goes through ${CLEAN_ROOM}.` };
+  return { decision: "note", record: fresh, text: `licence guard: recorded a read of ${what} in .cache/lift/read.json. This session may now change code only in ${writable(after)}; MPL-2.0 code goes through ${CLEAN_ROOM}.` };
 }
-const asRecord = (f, via) => ({ licence: f.licence, source: f.source, via, path: f.path });
+const asRecord = (f, via, session = sessionId()) => ({ licence: f.licence, source: f.source, via, path: f.path, session });
 
 // The checkout a session works in, when it is another checkout of this repository than the one
 // whose guard the hook ran (a worktree under .claude/worktrees: the hook's command names the
@@ -378,7 +382,7 @@ function hook() {
     return 0;
   }
   const out = judge(ev.tool_name, ev.tool_input, ev.cwd || process.cwd());
-  if (out.record) addReads(out.record.map((f) => asRecord(f, "hook")));
+  if (out.record) addReads(out.record.map((f) => asRecord(f, "hook", ev.session_id || sessionId())));
   if (out.decision === "deny")
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: out.text } }));
   else if (out.decision === "note")
@@ -412,14 +416,37 @@ export function toolCalls(text) {
   }
   return calls;
 }
+// Whether an agent runs this: any of Claude Code's own variables. A person's terminal has none.
+const agentSession = () => Object.keys(process.env).some((k) => (k === "CLAUDECODE" || k.startsWith("CLAUDE_CODE_")) && process.env[k]);
+// What an agent session is told when nothing shows what it read: every way on, and what counts.
+function askSession(id, why) {
+  return `licence-guard sweep: STOPPED. Nothing here shows which original source this session has read (${why}), so the session must say it.
+What counts as read: any line of GPL source that reached you. A file you opened, a line in a search's results, a diff; the original games and this repository's own GPL directories alike (node tools/clean-room.mjs licence <path> names a path's licence).
+next: ${id ? "" : "set CLAUDE_CODE_SESSION_ID to this session's id, then "}run the line that is TRUE for this session, then make precheck again:
+  node tools/lift.mjs read none
+      you have seen no line of GPL source
+  node tools/lift.mjs read GPL-2.0-or-later --source=<project>
+      you have seen GPL-2.0-or-later source: once for each project
+  node tools/lift.mjs read GPL-2.0-or-later --source=ge
+      you have seen this repository's own GPL-2.0-or-later code (GPL-3.0-or-later code may be written after it)
+  node tools/lift.mjs read GPL-3.0-or-later --source=<project>
+      the same for GPL-3.0-or-later source
+If that shows you changed code under another licence than the one you read, say it all the same: lift check then names the files, and another session writes them. Unsure is not none: tell whoever directs the work (lift skill § 0).`;
+}
 function sweep(args) {
-  const id = args.session || process.env.CLAUDE_CODE_SESSION_ID;
-  if (!id) { console.log("licence-guard sweep: no session id (CLAUDE_CODE_SESSION_ID); nothing to sweep"); return 0; }
-  const files = transcripts(id);
+  const id = args.session || sessionId();
+  if (!id && !agentSession()) {
+    console.log("licence-guard sweep: nothing was checked: no agent session here (none of Claude Code's variables is set), so no transcript to read");
+    return 0;
+  }
+  const files = id ? transcripts(id) : [];
   const found = [];
+  let calls = 0;
   for (const f of files)
-    for (const c of toolCalls(readFileSync(f, "utf8")))
-      for (const r of gplReads(c.tool, c.input, c.cwd || ROOT)) found.push(asRecord(r, "transcript"));
+    for (const c of toolCalls(readFileSync(f, "utf8"))) {
+      calls++;
+      for (const r of gplReads(c.tool, c.input, c.cwd || ROOT)) found.push(asRecord(r, "transcript", id));
+    }
   // A record whose file no longer counts (another checkout of this repository, once taken for a
   // GPL tree) is dropped, so a false read does not bind the checkout for good.
   // A path gone from disk is dropped only when its source is none the manifest lists.
@@ -435,9 +462,20 @@ function sweep(args) {
   const fresh = found.filter((f, i) => !list.some((r) => r.licence === f.licence && r.source === f.source)
     && found.findIndex((g) => g.licence === f.licence && g.source === f.source) === i);
   if (fresh.length) addReads(fresh);
-  console.log(`licence-guard sweep: ${files.length} transcript(s); ` + (fresh.length
-    ? `recorded ${fresh.map((f) => `${f.source} (${f.licence}, ${f.path})`).join(", ")}`
-    : `no new GPL source read${list.length ? ` (already recorded: ${sidesOf(list).join(", ")})` : ""}`));
+  if (calls) {
+    console.log(`licence-guard sweep: by transcript, ${calls} tool calls: ` + (fresh.length
+      ? `recorded ${fresh.map((f) => `${f.source} (${f.licence}, ${f.path})`).join(", ")}`
+      : `no new GPL source read${list.length ? ` (already recorded: ${sidesOf(list).join(", ")})` : ""}`));
+    return 0;
+  }
+  const word = saidBy(id);
+  if (!word) {
+    console.error(askSession(id, !id ? "it has no session id" : files.length ? `the transcript of session ${id} holds no tool call` : `session ${id} has no transcript on this machine`));
+    return 1;
+  }
+  console.log(`licence-guard sweep: by the session's own word, no transcript to check it against: ` +
+    (word.none ? "no GPL source read" : `read ${word.reads.map((r) => `${r.source} (${r.licence})`).join(", ")}`) +
+    `, said ${word.at}. If it has seen GPL source since, record that now: node tools/lift.mjs read <spdx> --source=<project>`);
   return 0;
 }
 
@@ -515,6 +553,41 @@ export function runCase(c) {
   const out = judge(c.tool, c.input, c.cwd, { list: c.list, changed: c.changed });
   return out.decision === "deny" ? "deny" : out.record ? `record ${sidesOf(out.record).join("+")}` : "allow";
 }
+// An empty transcript proves nothing: the sweep fails without one, and passes on the session's word.
+function selftestSaid(tmp, cfg) {
+  const projects = join(cfg, "projects", "p"), rec = join(tmp, "said", "read.json");
+  const plainEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "CLAUDECODE" && !k.startsWith("CLAUDE_CODE_")));
+  const run = (tool, args, vars) => {
+    const r = spawnSync(process.execPath, [join(ROOT, "tools", tool), ...args],
+      { env: { ...plainEnv, CLAUDE_CONFIG_DIR: cfg, GE_LIFT_READS: rec, ...vars }, encoding: "utf8" });
+    return { code: r.status, text: r.stdout + r.stderr };
+  };
+  const as = (id) => ({ CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: id });
+  const sweepAs = (id) => run("licence-guard.mjs", ["sweep"], as(id));
+  const liftAs = (id, ...args) => run("lift.mjs", args, as(id));
+  mkdirSync(join(projects, "only-results", "tool-results"), { recursive: true });
+  writeFileSync(join(projects, "only-results", "tool-results", "a.txt"), "long output\n");
+  writeFileSync(join(projects, "no-calls.jsonl"), JSON.stringify({ type: "pr-link", url: "https://example.com/1" }) + "\n");
+  let ok = true;
+  const want = (label, got, code, text) => {
+    if (got.code === code && got.text.includes(text)) return;
+    console.error(`licence-guard selftest: ${label}: exit ${got.code}, want ${code} with "${text}"; it said: ${got.text.trim()}`);
+    ok = false;
+  };
+  want("a person's terminal", run("licence-guard.mjs", ["sweep"], {}), 0, "nothing was checked");
+  want("an agent session with no id", run("licence-guard.mjs", ["sweep"], { CLAUDECODE: "1" }), 1, "no session id");
+  for (const id of ["no-file", "only-results", "no-calls"]) {
+    want(`${id}, nothing said`, sweepAs(id), 1, "lift.mjs read none");
+    want(`${id}, read none`, liftAs(id, "read", "none"), 0, "no line of GPL source");
+    want(`${id}, after read none`, sweepAs(id), 0, "by the session's own word");
+  }
+  want("another session's statement", sweepAs("restarted"), 1, "STOPPED");
+  want("a read takes `read none` back", liftAs("no-file", "read", "GPL-2.0-or-later", "--source=classic"), 0, "GPL-2.0-or-later");
+  want("a read is a statement too", sweepAs("no-file"), 0, "read classic (GPL-2.0-or-later)");
+  want("`read none` after a read", liftAs("no-file", "read", "none"), 1, "refused");
+  want("an old read outlives a new session's `read none`", liftAs("restarted", "read", "none"), 0, "still binds");
+  return ok;
+}
 function selftest(args) {
   const { tmp, cases } = selftestCases();
   let ok = true;
@@ -548,9 +621,10 @@ function selftest(args) {
     if (header.length) { console.error(`licence-guard selftest: the sweep recorded a licence-header grep: ${JSON.stringify(header)}`); ok = false; }
     const code = sweepWith([call(`sed -n 1,30p ${join(gpl3, "neo/game/player.cpp")}`)]);
     if (code.length !== 1 || code[0].licence !== "GPL-3.0-or-later") { console.error(`licence-guard selftest: the sweep missed a source file's lines: ${JSON.stringify(code)}`); ok = false; }
+    if (!selftestSaid(tmp, cfg)) ok = false;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   if (args.json !== undefined) writeFileSync(args.json || "/dev/stdout", JSON.stringify(rows, null, 1) + "\n");
-  if (ok) console.log(`licence-guard selftest: ok (${cases.length} tool calls)`);
+  if (ok) console.log(`licence-guard selftest: ok (${cases.length} tool calls, and the sessions with no transcript)`);
   return ok;
 }
 

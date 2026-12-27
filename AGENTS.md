@@ -140,7 +140,8 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   structure, names and standards (nothing about its architecture carries over, the rule above).
   A session that reads GPL source writes only to directories of that same licence (Quake's
   GPL-2.0-or-later source: GPL-2.0-or-later code, never a GPL-3.0 module; Doom 3's GPL-3.0 source:
-  Doom 3's own module and nowhere else), so it taints nothing else.
+  Doom 3's own module and nowhere else), so it taints nothing else. The one exception: THIS TREE'S
+  OWN GPL-2.0-or-later code (never an original's source) may be read for GPL-3.0-or-later code.
   Data a format or a protocol fixes and so must match (a checksum's table, a wire's layout) keeps
   its origin's copyright line in the file's header beside ours; no routine is carried over
   (`docs/shooters-edge.md` § Licensing and the clean room).
@@ -159,7 +160,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   source such as Doom 3's only for GPL-3.0-or-later modules, never MPL code); it records the read
   first (`node tools/lift.mjs read <spdx> --source=<project>`; the read hook,
   `tools/licence-guard.mjs`, records it on its own and denies the write) and precheck's `lift.mjs
-  check` refuses code it changes elsewhere. Work elsewhere goes to another session.
+  check` refuses code it changes elsewhere. A project thread has neither hook nor transcript, so
+  precheck stops until it has said what it read (`lift.mjs read none` when it saw no line of GPL
+  source, search results included). Work elsewhere goes to another session.
   **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
   carry code over: what a GPL session writes is the behaviour in our own split, order, names and
   data, vastly different from the routine it was learnt from. `make gpl-trace` (CI's `gpl-audit`
