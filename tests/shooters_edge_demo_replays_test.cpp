@@ -97,6 +97,7 @@ struct Broadcast {
   cl::TvLive live;
   ge::tv::Watch watch;
   ge::tv::GrowingFile tv;
+  const std::vector<uint8_t>* match = &match_bytes();
   size_t sent = 0;
   double now = 0;
   std::string line, error;
@@ -110,14 +111,21 @@ struct Broadcast {
     p.replays.watched = true;
     t.paced = true;
   }
-  void step() {
+  // The first `s` seconds broadcast with nobody here: a viewer who joins now is sent them at once.
+  void missed(double s) {
+    while (now < s) broadcast();
+  }
+  void broadcast() {
     now += kFrame;
-    const std::vector<uint8_t>& all = match_bytes();
+    const std::vector<uint8_t>& all = *match;
     const size_t due = std::min(
         all.size(), static_cast<size_t>(static_cast<double>(all.size()) * std::min(now / 40, 1.0)));
     tv.append(std::span<const uint8_t>(all).subspan(sent, due - sent));
     sent = due;
     tv.clock(static_cast<int64_t>(now * 1000));
+  }
+  void step() {
+    broadcast();
     watch.stream = tv.output();
     CHECK(cl::tv_live_take(live, watch, cl::watched_demo(p, t), line, error) !=
           cl::TvLiveTake::failed);
@@ -294,4 +302,53 @@ TEST(autotrack_watches_a_live_match) {
       on_hot = on_hot || b.t.demo.state.player == 1;
   }
   CHECK(on_hot);
+}
+
+// A viewer who joins in the middle is sent the level from its start: the picture is what is on now
+// from its first frames, in a player's eyes, and not the empty level the server began with.
+TEST(a_live_match_joined_midway_shows_what_is_on_now_through_a_player) {
+  Broadcast b;
+  b.missed(20);
+  for (int i = 0; i < 4; i++) b.step();
+  CHECK(b.t.timeline.t > 20 - cl::kLostLiveS);
+  for (int i = 0; i < 40; i++) b.step();
+  CHECK(b.mode() == gr::LiveMode::home);
+  CHECK(b.edge() - b.t.timeline.t < cl::kLostLiveS);
+  // Slot 1 has every kill: the hottest player, with nobody asked for.
+  CHECK(b.p.autotrack == 0);
+  CHECK(b.t.demo.state.player == 1);
+  CHECK(!b.t.demo.state.eye_unset && !b.t.demo.state.intermission);
+  CHECK(b.t.demo.state.stats[cl::kStatHealth] == 100);
+  // A page left in the background and brought back is at live again too.
+  for (int i = 0; i < 200; i++) b.broadcast();
+  b.step();
+  CHECK(b.edge() - b.t.timeline.t < cl::kLostLiveS);
+  // A player picked is who is watched, until he leaves.
+  b.t.demo.track = b.p.track = 3;
+  for (int i = 0; i < 40; i++) b.step();
+  CHECK(b.t.demo.state.player == 3);
+}
+
+TEST(a_live_match_with_one_player_rides_him) {
+  cl::MatchScript s;
+  s.frame_s = static_cast<float>(kFrame);
+  s.frames = 800;
+  const size_t n = static_cast<size_t>(s.frames);
+  cl::MatchPlayer p;
+  p.name = "alone";
+  p.origins.assign(n, {100, 200, 24});
+  p.health.assign(n, 77);
+  p.armour.assign(n, 0);
+  p.weapon.assign(n, 32);
+  p.frags.assign(n, 0);
+  s.players.push_back(p);
+  const std::vector<uint8_t> bytes = cl::write_multiview_match(s);
+  Broadcast b;
+  b.match = &bytes;
+  b.missed(15);
+  for (int i = 0; i < 20; i++) b.step();
+  const cl::DemoState& now = b.t.demo.state;
+  CHECK(now.player == 0);
+  CHECK(!now.eye_unset && now.eye.x == 100 && now.eye.y == 200);
+  CHECK(b.edge() - b.t.timeline.t < cl::kLostLiveS);
 }

@@ -274,5 +274,8 @@ std::map<std::string, std::vector<uint8_t>, std::less<>> q3_look_fixture();
 
 // The hooks Quake III Arena's menu table carries.
 const OwnLook& q3_look();
+// The mouse pointers its menus offer beside the one it draws (`OwnLook::pointers`,
+// q3_pointers.cpp).
+std::span<const PointerRow> q3_pointers();
 
 }  // namespace shooters_edge::menu

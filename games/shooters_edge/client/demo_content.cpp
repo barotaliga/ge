@@ -11,7 +11,10 @@
 
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
 
@@ -22,10 +25,39 @@ constexpr const char* kBasics[] = {
     "gfx/palette.lmp",   "gfx/colormap.lmp", "progs/player.mdl",  "progs/h_player.mdl",
     "progs/gib1.mdl",    "progs/gib2.mdl",   "progs/gib3.mdl",    "progs/missile.mdl",
     "progs/grenade.mdl", "progs/spike.mdl",  "progs/s_spike.mdl", "particles/",
+    "gfx.wad",  // the status bar's pictures and letters
 };
 
 // What every picture of Quake II reads.
-constexpr const char* kQ2Basics[] = {"pics/colormap.pcx", "particles/"};
+constexpr const char* kQ2Basics[] = {
+    "pics/colormap.pcx",
+    "particles/",
+    // The status bar's numbers and its letters; its icons are the recording's own list's.
+    "pics/conchars.pcx",
+    "pics/field_3.pcx",
+    "pics/num_minus.pcx",
+    "pics/anum_minus.pcx",
+    "pics/num_0.pcx",
+    "pics/num_1.pcx",
+    "pics/num_2.pcx",
+    "pics/num_3.pcx",
+    "pics/num_4.pcx",
+    "pics/num_5.pcx",
+    "pics/num_6.pcx",
+    "pics/num_7.pcx",
+    "pics/num_8.pcx",
+    "pics/num_9.pcx",
+    "pics/anum_0.pcx",
+    "pics/anum_1.pcx",
+    "pics/anum_2.pcx",
+    "pics/anum_3.pcx",
+    "pics/anum_4.pcx",
+    "pics/anum_5.pcx",
+    "pics/anum_6.pcx",
+    "pics/anum_7.pcx",
+    "pics/anum_8.pcx",
+    "pics/anum_9.pcx",
+};
 
 std::string lower(std::string s) {
   for (char& c : s)
@@ -35,11 +67,16 @@ std::string lower(std::string s) {
 
 }  // namespace
 
-void game_basics(bool q2, std::vector<std::string>& out) {
+void game_basics(bool q2, const profiles::GameProfile* game, std::vector<std::string>& out) {
   if (q2)
     out.insert(out.end(), std::begin(kQ2Basics), std::end(kQ2Basics));
   else
     out.insert(out.end(), std::begin(kBasics), std::end(kBasics));
+  // Every weapon a player may hold: a set with one missing is not drawn at all, and a recording
+  // lists only the map's (Quake II's sits in a folder with its skins).
+  if (game == nullptr) return;
+  for (const std::string_view held : game->held_weapons)
+    out.emplace_back(q2 ? held.substr(0, held.rfind('/') + 1) : held);
 }
 
 bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
@@ -49,10 +86,12 @@ bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
   if (!open_demo({demo.begin(), demo.end()}, d, error)) return false;
   const bool q2 = d.state.format == DemoFormat::q2;
   std::set<std::string> out;
-  if (q2)
-    out.insert(std::begin(kQ2Basics), std::end(kQ2Basics));
-  else
-    out.insert(std::begin(kBasics), std::end(kBasics));
+  std::vector<std::string> basics;
+  const GameAdapter& game = d.state.module != nullptr && d.state.module->adapter != nullptr
+                                ? d.state.module->adapter()
+                                : home_adapter();
+  game_basics(q2, game.game, basics);
+  out.insert(basics.begin(), basics.end());
   int levels = -1;
   size_t models = 0, sounds = 0;
   const auto take = [&] {  // at each level's start, and whenever its lists grow
