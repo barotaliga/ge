@@ -21,8 +21,7 @@ inside a map. A stand-in for a game (one thread, 60 frames a second) beside DM1'
 missed 141 and 160 frames of about 670, now 4 and 0 of about 645, and the bake takes 10.7 s instead
 of 11.4 (`docs/perf.md` § Work beside a game).
 
-**Left**, neither of them this tier's to write:
+**Left**, not this tier's to write:
 - Wolfenstein's bot map still speaks through `BotMapWatch` (`kits/gen3/botmap.hpp`), now a thin
   adapter over `core::SideJob`: its three users hand in a job, call `core::give_way()` first on the
   build's own thread, and the adapter is deleted.
-- `bake::Options::stop` has no user left but its own test: delete both, `leg` does the same.
