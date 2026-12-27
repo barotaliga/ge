@@ -1,8 +1,8 @@
 // DEMOS in Return to Castle Wolfenstein's look (rtcw/menu/rtcw_look.hpp): what its boxes do when
-// pressed, that no two of them meet, a match's sides each in its own half, the scores alone, and
-// the folders.
+// pressed, that no two of them meet, the whole window used at any shape, the columns arranged, the
+// scores beside the list and alone, and the folders.
 //
-// ge:summary Tests DEMOS in Wolfenstein's look: its boxes pressed, the sides' halves, the folders
+// ge:summary Tests DEMOS in Wolfenstein's look: its boxes, the columns, the scores, the folders
 // ge:keywords test rtcw rtcw_look_demos demos demo-browser search folders scoreboard own-look
 // ge:skill ui replay testing
 #include <algorithm>
@@ -36,6 +36,7 @@ struct Demos {
   menu::DemosPage page;
   ge::gen3::MenuFonts fonts = letters();
   menu::RtcwDemosLook laid;
+  menu::OwnLookFrame frame{.width = 1280, .height = 720};
 
   Demos() {
     page.add_cvars(con);
@@ -58,7 +59,12 @@ struct Demos {
   }
 
   void draw() {
-    laid = menu::rtcw_look_demos(page, fonts, {});
+    laid = menu::rtcw_look_demos(page, fonts, frame);
+    CHECK(laid.problems.empty());
+    const float wide = static_cast<float>(frame.width) / laid.scale;
+    const float high = static_cast<float>(frame.height) / laid.scale;
+    for (const menu::DemosButton& b : laid.buttons)
+      CHECK(b.box.x >= 0 && b.box.x + b.box.w <= wide && b.box.y + b.box.h <= high);
     page.set_boxes(laid.rows, laid.buttons, {});
     for (size_t a = 0; a < laid.buttons.size(); ++a)
       for (size_t b = a + 1; b < laid.buttons.size(); ++b) {
@@ -91,7 +97,7 @@ struct Demos {
 
 TEST(a_row_is_picked_then_played_and_the_corners_work) {
   Demos d;
-  CHECK(d.laid.rows.size() == 11 && d.said("1-11 of 20") != nullptr);
+  CHECK(d.laid.rows.size() == 20);  // the window is high enough for all of them
   CHECK(d.click(d.laid.rows[2]) == menu::DemosAction::none);
   CHECK(d.page.selection()->name == "demos/m18.dm_60");
   CHECK(d.click(d.laid.rows[2]) == menu::DemosAction::play);
@@ -100,15 +106,64 @@ TEST(a_row_is_picked_then_played_and_the_corners_work) {
   CHECK(d.click(menu::DemosPress::back) == menu::DemosAction::leave);
 }
 
-TEST(a_side_stands_in_each_half_and_the_scores_come_up_alone) {
+TEST(the_window_is_used_at_any_shape) {
   Demos d;
+  // Beside the list where the window is wide, under it where it is narrow.
+  const auto board = [&] {
+    return std::ranges::find(d.laid.buttons, menu::DemosPress::board, &menu::DemosButton::press)
+        ->box;
+  };
+  CHECK(board().x > d.laid.rows[0].x + d.laid.rows[0].w);
+  d.frame = {.width = 390, .height = 844};
+  d.draw();
+  CHECK(d.laid.rows.size() >= 8 && board().y > d.laid.rows.back().y);
+  d.frame = {.width = 640, .height = 480};
+  d.draw();
+  CHECK(d.laid.rows.size() >= 18);
+}
+
+TEST(the_columns_stand_as_the_player_arranged_them) {
+  Demos d;
+  const auto before = [&](std::string_view a, std::string_view b) {
+    const auto *l = d.said(a), *r = d.said(b);
+    return l != nullptr && r != nullptr && l->text.x < r->text.x;
+  };
+  CHECK(before("Date", "Who") && before("Who", "Map Name") && before("Who", "Type"));
+  CHECK(d.click(menu::DemosPress::columns) == menu::DemosAction::into && d.page.in_columns());
+  CHECK(d.laid.rows.size() == menu::kDemosColumns && d.said("Columns") != nullptr);
+  const auto map =
+      std::ranges::find(d.page.columns(), menu::DemosColumn::map, &menu::DemosColumnRow::column);
+  auto at = static_cast<size_t>(map - d.page.columns().begin());
+  d.click(d.laid.rows[at]);
+  ge::ui::MenuInput left;
+  left.left = true;
+  for (; at > 1; --at) d.page.input(left);
+  d.draw();
+  CHECK(before("Map Name", "Who"));
+  d.click(d.laid.rows[0]);
+  d.click(d.laid.rows[0]);  // the date, hidden
+  CHECK(d.said("hidden") != nullptr && d.said("2024-01-21") == nullptr);
+  ge::ui::MenuInput back;
+  back.back = true;
+  d.page.input(back);
+  d.draw();
+  CHECK(!d.page.in_columns() && d.laid.rows.size() == 20 && d.said("Date") == nullptr);
+}
+
+TEST(the_scores_stand_beside_the_list_and_come_up_alone) {
+  Demos d;
+  const auto over = [&](std::string_view a, std::string_view b) {
+    const auto *t = d.said(a), *u = d.said(b);
+    return t != nullptr && u != nullptr && t->text.y < u->text.y;
+  };
+  CHECK(over("Allies", "Joe") && over("Joe", "Axis") && over("Axis", "Hans") &&
+        over("Hans", "Eve"));
+  CHECK(d.said("watching") != nullptr);
+  CHECK(d.click(menu::DemosPress::board) == menu::DemosAction::into && d.page.board_up());
   const auto left_of = [&](std::string_view a, std::string_view b) {
     const auto *l = d.said(a), *r = d.said(b);
     return l != nullptr && r != nullptr && l->text.x + 100 < r->text.x;
   };
-  CHECK(left_of("Allies", "Axis") && left_of("Joe", "Hans"));
-  CHECK(d.said("Eve") == nullptr);
-  CHECK(d.click(menu::DemosPress::board) == menu::DemosAction::into && d.page.board_up());
   CHECK(left_of("Allies", "Axis") && left_of("Joe", "Hans"));
   CHECK(d.said("Eve") != nullptr && d.said("watching") != nullptr);
   CHECK(d.laid.buttons.empty());

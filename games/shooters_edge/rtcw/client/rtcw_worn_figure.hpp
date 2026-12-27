@@ -41,7 +41,7 @@
 #include "gen3/figure.hpp"
 #include "gen3/lod_model.hpp"
 #include "morph/skin_file.hpp"
-#include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/classic/figure_frames.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"

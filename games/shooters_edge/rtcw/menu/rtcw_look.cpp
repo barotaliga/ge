@@ -157,12 +157,13 @@ void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLo
 void demos(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
   const auto& look = *static_cast<const RtcwLookArt*>(art);
   RtcwDemosLook laid = rtcw_look_demos(page, look.fonts, frame);
-  const gn::ScreenField field = field_of(frame);
+  gn::ScreenField sheet;  // the field's own shape, so that nothing on it is moved or clipped
+  sheet.wide = gn::kFieldWide * laid.scale, sheet.high = gn::kFieldHigh * laid.scale;
   look.book.seconds = frame.t;
-  gn::draw_menu_pieces(list, look.book, look.fonts, laid.pieces, field);
-  for (ui::Rect& r : laid.rows) r = field.place(r);
-  for (DemosButton& b : laid.buttons) b.box = field.place(b.box);
-  page.set_boxes(std::move(laid.rows), std::move(laid.buttons), {});
+  gn::draw_menu_pieces(list, look.book, look.fonts, laid.pieces, sheet);
+  for (ui::Rect& r : laid.rows) r = sheet.place(r);
+  for (DemosButton& b : laid.buttons) b.box = sheet.place(b.box);
+  page.set_boxes(std::move(laid.rows), std::move(laid.buttons), std::move(laid.problems));
 }
 
 ui::Rect figure(const OwnLookFrame& frame) { return field_of(frame).place(kFigure); }
