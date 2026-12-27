@@ -13,6 +13,7 @@ namespace {
 
 constexpr double kFirmer = 1.3;    // a lamp cast from counts this much more than it gives
 constexpr float kFollowed = 0.6f;  // m: a figure farther off than this, and than its round, is new
+constexpr double kAtHand = 4;      // m: nearer the eye than this a shadow counts no more
 constexpr float kLike = 1.7f;      // how much a figure's round may grow or shrink in a frame
 
 // For each figure the hold it had, or none.
@@ -57,7 +58,7 @@ std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
                                             std::span<const RelightRound> figures,
                                             std::vector<RelightWish> wishes,
                                             std::span<const uint8_t> here, uint32_t each,
-                                            uint32_t most, float step) {
+                                            uint32_t most, float step, const float* eye) {
   // A lamp that is gone, or whose name another has now, was cast from by nobody.
   for (RelightHold& h : holds) {
     const auto end = std::remove_if(h.lamps, h.lamps + h.count, [&](const RelightHold::Lamp& l) {
@@ -73,7 +74,19 @@ std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
                    [](const RelightWish& a, const RelightWish& b) { return a.worth > b.worth; });
   std::vector<uint32_t> got(figures.size(), 0);
   std::erase_if(wishes, [&](const RelightWish& w) { return got[w.figure]++ >= each; });
-  if (wishes.size() > most) wishes.resize(most);
+  if (wishes.size() > most) {
+    if (eye != nullptr) {
+      for (RelightWish& w : wishes) {
+        const float* c = figures[w.figure].centre;
+        w.worth /= std::max(kAtHand, std::hypot(double{c[0]} - eye[0], double{c[1]} - eye[1],
+                                                double{c[2]} - eye[2]));
+      }
+      std::stable_sort(
+          wishes.begin(), wishes.end(),
+          [](const RelightWish& a, const RelightWish& b) { return a.worth > b.worth; });
+    }
+    wishes.resize(most);
+  }
 
   std::vector<RelightHold> now(figures.size());
   std::vector<RelightPick> picks;

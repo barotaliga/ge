@@ -46,9 +46,9 @@ fn relight_facing(l: RelightLamp, off: f32, dist: f32) -> f32 {
 // A figure seen from a lamp: a cone round it, its depth in a tile of the shade atlas.
 struct RelightShade {
   axis: vec4f,   // xyz from the lamp to the figure's middle (unit); w the tangent of half the cone
-  range: vec4f,  // x, y the figure's near and far side along the axis, m
+  range: vec4f,  // x, y the figure's near and far side along the axis, m; z, w the flame's sway, x, y
   place: vec4f,  // xy its tile's corner, z its side (the atlas's shares), w its strength
-  across: vec4f,  // xyz the tile's x in the world (unit); its y is the axis x this
+  across: vec4f,  // xyz the tile's x in the world (unit); its y is the axis x this; w the sway's z
 }
 
 // The light on a figure (relight/body.hpp): the lamps that reach it and how much of each its feet,
