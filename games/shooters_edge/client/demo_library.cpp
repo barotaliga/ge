@@ -9,6 +9,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <sstream>
 #include <utility>
 
 #include "shooters_edge/classic/glyph_caption.hpp"
@@ -85,12 +86,37 @@ void DemoLibrary::attach(ge::console::Console& con, menu::DemosPage& page,
   if (!prefs.empty()) marks_.set_file(std::filesystem::path(prefs) / "recordings.marks");
   settings_.library = &library_;
   settings_.marks = &marks_;
+  settings_.mine = &mine_;
+  con_ = &con;
+  con.cvars().bind({.name = "demo_my_names",
+                    .fallback = "",
+                    .flags = ge::console::kArchive,
+                    .help = "Names you have played under besides your name, for DEMOS' my matches.",
+                    .kind = ge::console::CvarKind::text,
+                    .values = "TEXT: names, a semicolon between them: anna; anna|away"},
+                   &my_names_);
   gr::add_library_settings(con, settings_);
   page.set_library(&library_);
   page.set_marks(&marks_);
-  page.set_stories([this](const std::string& path, bool packed) -> const menu::DemosStory& {
+  page.set_mine(&mine_);
+  read_names();
+  page.set_stories([this](const std::string& path, bool packed) -> const ge::shooter::MatchStory& {
     return stories_.of(path, packed);
   });
+}
+
+void DemoLibrary::read_names() {
+  const ge::console::Cvar* name = con_ != nullptr ? con_->cvars().find("name") : nullptr;
+  const std::string now = (name != nullptr ? name->value : std::string()) + ";" + my_names_;
+  if (now == named_) return;
+  named_ = now;
+  std::vector<std::string> names;
+  std::istringstream words(now);
+  for (std::string n; std::getline(words, n, ';');) {
+    const size_t from = n.find_first_not_of(' '), to = n.find_last_not_of(' ');
+    if (from != std::string::npos) names.push_back(n.substr(from, to - from + 1));
+  }
+  mine_.set_names(names, library_.plain_name());
 }
 
 void DemoLibrary::watched(const std::string& path, double at_s, double length_s, bool end) {
@@ -184,6 +210,7 @@ void DemoLibrary::frame(bool playing) {
     library_.pause(playing_ = playing);
     if (playing) stories_.stop();  // what is known stays known
   }
+  read_names();
   if (page_ == nullptr || packed_ == nullptr) return;
   if (!packed_->begun && page_->opened()) read_packed();
   if (packed_->thread.joinable() && packed_->done.load(std::memory_order_acquire)) show_packed();
