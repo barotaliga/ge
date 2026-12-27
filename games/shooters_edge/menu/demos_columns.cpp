@@ -47,19 +47,9 @@ std::vector<DemosColumnRow> columns_of(const std::string& words) {
 std::string_view demos_column_name(DemosColumn c) { return kNames[static_cast<size_t>(c)]; }
 
 const std::string& demos_cell(const DemoLine& line, DemosColumn c) {
-  switch (c) {
-    case DemosColumn::date:
-      return line.day;
-    case DemosColumn::who:
-      return line.who;
-    case DemosColumn::map:
-      return line.map;
-    case DemosColumn::score:
-      return line.score;
-    case DemosColumn::mode:
-      break;
-  }
-  return line.mode;
+  static constexpr std::array<std::string DemoLine::*, kDemosColumns> kCells = {
+      &DemoLine::day, &DemoLine::who, &DemoLine::map, &DemoLine::score, &DemoLine::mode};
+  return line.*kCells[static_cast<size_t>(c)];
 }
 
 void DemosPage::add_columns_cvar(ge::console::Console& con) {
