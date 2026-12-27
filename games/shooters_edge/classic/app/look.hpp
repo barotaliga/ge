@@ -144,12 +144,14 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_living: the modern look's rooms lit by the map's own lamps as they burn, in place of its
   // painted light (brush/app/bsp_living.hpp); r_living_mood: how much of the painted light's
   // brightness it keeps, 0..1, read as the map's light is worked out; r_living_bright: how bright
-  // it is shown; r_living_dark: how far the eye opens in the dark. -1: what suits the game's maps
+  // it is shown; r_living_dark: how far the eye opens in the dark; r_living_shadows: how much
+  // of the soft light the lamps take over, so their shadows show. -1: what suits the game's maps
   // (client/world_living.hpp's living_wanted and living_look).
   double living = -1;
   double living_mood = -1;
   double living_bright = -1;
   double living_dark = -1;
+  double living_shadows = -1;
   // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)

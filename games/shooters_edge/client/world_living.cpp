@@ -130,6 +130,7 @@ LivingLook living_look(const gb::Map& map, const ge::classic::look::Picture& pic
   if (picture.living_mood >= 0) look.mood = picture.living_mood;
   if (picture.living_bright > 0) look.bright = picture.living_bright;
   if (picture.living_dark >= 0) look.dark = picture.living_dark;
+  if (picture.living_shadows >= 0) look.shadows = picture.living_shadows;
   return look;
 }
 
@@ -159,6 +160,7 @@ int32_t bsp_version(std::span<const uint8_t> map_file) {
 void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look,
                   const LivingSky& sky) {
   living.mood = look.mood;
+  living.shadows = look.shadows;
   living.domed = sky.ours;
   if (!kHasThreads) {  // minutes of work would hold the picture still
     living.unlit = true;
@@ -173,12 +175,13 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
                      keeps_painted]() -> std::shared_ptr<const gb::LivingLight> {
     GE_ZONE("load.living");
     try {
-      const std::optional<gb::LivingInput> in =
+      std::optional<gb::LivingInput> in =
           living_input(scene, living.lights ? &*living.lights : nullptr, dome);
       if (!in) {
         keeps_painted("it has no lamp or sky r_living knows");
         return nullptr;
       }
+      in->lean = look.shadows;
       ge::relight::Spec spec;
       spec.mood = look.mood;
       spec.learn = look.learn;
@@ -237,9 +240,10 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
     o.living = false;
     return;
   }
-  if (living.mood != look.mood || living.domed != sky.ours) {
+  const bool other_look = living.mood != look.mood || living.shadows != look.shadows;
+  if (other_look || living.domed != sky.ours) {
     drop_job(living);
-    if (living.mood != look.mood)
+    if (other_look)
       living.shown = living.other = nullptr;
     else
       std::swap(living.shown, living.other);

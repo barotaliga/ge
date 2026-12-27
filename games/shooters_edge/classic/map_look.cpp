@@ -24,9 +24,12 @@ constexpr std::string_view kSnowGround[] = {"snow", "terrain"};
 
 // The third family's light, both games': its lamps learn a little from the painted light.
 constexpr LivingLook kThirdLiving = {
-    .learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7, .fog = 0.35, .sky = 46};
-constexpr LivingLook with_sky(LivingLook look, double sky) {
-  look.sky = sky;
+    .learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7, .shadows = 1, .fog = 0.35, .sky = 46};
+// The same over open ground painted dark: it takes far less of the sky, and its painted light is
+// left as it is.
+constexpr LivingLook dark_ground(LivingLook look) {
+  look.sky = 5;
+  look.shadows = 0;
   return look;
 }
 constexpr double kThirdFieldGlow = 0.9;
@@ -46,7 +49,13 @@ constexpr MapLook kMapLooks[] = {
         .game = "q2",
         .first = Family::v38,
         .last = Family::v38,
-        .living = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2, .fog = 0.35, .sky = 40},
+        .living = {.learn = 0.03,
+                   .mood = 1,
+                   .bright = 3,
+                   .dark = 2,
+                   .shadows = 1,
+                   .fog = 0.35,
+                   .sky = 40},
         .lamps = {.set = "lamps_foundry", .suit = LampSuit::always},
         // The floor's light in full from every side, as much again toward a light fixed 45 degrees
         // above the map's +x, and a face turned away from it losing 0.3 of that.
@@ -82,8 +91,7 @@ constexpr MapLook kMapLooks[] = {
         .first = Family::v46,
         .last = Family::v46,
         .version = kRtcwMapVersion,
-        // Its open ground is painted dark: it takes far less of the sky.
-        .living = with_sky(kThirdLiving, 5),
+        .living = dark_ground(kThirdLiving),
         .lamps = {.set = "lamps_works",
                   .suit = LampSuit::walls,
                   .stone = kStonePlaces,

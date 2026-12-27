@@ -589,10 +589,10 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
     float top = frame.safe.y + cell;  // the top left
-    for (const DemoInfoLine& line :
+    for (const ge::replay::RosterLine& line :
          demo_info_lines(t.demo, p.info_setup, p.info_header != 0, *p.console, p.places)) {
       ge::hud::draw_shadowed(overlay, style.caption_face, size, frame.safe.x, top + size, line.text,
-                             line.header ? style.bad : style.ink, style.shadow,
+                             line.heading ? style.bad : style.ink, style.shadow,
                              frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
       top += cell;
     }

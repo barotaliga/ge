@@ -65,4 +65,5 @@ TEST(each_games_maps_keep_their_look) {
   // A torch in the game's own files is Quake's; a dark night's air is Wolfenstein's.
   CHECK(q1.lamps.own_torch && !q2.lamps.own_torch && !q3.lamps.own_torch && !rtcw.lamps.own_torch);
   CHECK(!q3.own_air && rtcw.own_air && rtcw.living.sky == 5 && q3.living.sky == 46);
+  CHECK(q3.living.shadows == 1 && rtcw.living.shadows == 0);
 }

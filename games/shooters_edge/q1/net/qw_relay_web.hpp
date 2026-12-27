@@ -2,7 +2,7 @@
 // BROADCAST): `setv --server=<host:stream port> --stream=<id> --web=<tcp port>`. The node's
 // QuakeWorld face (qw_tv.hpp) takes the match from a server's stream port or, with `--stream`, one
 // stream of a relay of the community's; each record it releases goes onto a growing multiview
-// recording broadcast as a replay file a block a second (client/recording_tv.hpp) to a TV host
+// recording broadcast as a replay file a block a second (tv/growing_file.hpp) to a TV host
 // (engine/tv/net_link.hpp's `TvHost`) on the same port over UDP, so game windows (`se -tv`) and
 // browsers (`--web`, the hub's Watch page) watch it as they watch our own matches. Its record names
 // the server whose match it is (`source`, from `--match-of`), so a hub lays the broadcast on that
@@ -29,8 +29,8 @@
 
 #include "net/address.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/client/recording_tv.hpp"
 #include "shooters_edge/q1/net/qw_tv.hpp"
+#include "tv/growing_file.hpp"
 #include "tv/net_link.hpp"
 #include "tv/websocket.hpp"
 
@@ -51,7 +51,7 @@ struct RelayWeb {
   ge::tv::TvHost host;
   ge::tv::TvWeb web;
   bool has_web = false;
-  client::RecordingBroadcast cast;
+  ge::tv::GrowingFile cast;
   bool live = false;   // a level's broadcast is on
   int broadcasts = 0;  // begun, counting the first
   int64_t now_us = 0;

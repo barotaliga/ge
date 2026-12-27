@@ -1791,8 +1791,15 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   lamps alone decide (`r_living_mood` 0) at `r_living_bright` 1.2. In 38 and 46 maps they learn it from
   the painted light (`Spec::learn` 0.03), with a mood of 1, at 3 in 38 maps and at 2.6 in 46
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
-  opens too (`r_living_dark` 2 and 0.7). All four settings are -1, "what suits",
+  opens too (`r_living_dark` 2 and 0.7). All five settings are -1, "what suits",
   until the player types a number.
+- **Shadows that show** (`brush/living_lean.hpp`, `r_living_shadows`). A mood of 1 fills a room with soft
+  light no lamp explains, and a figure's shadow takes away one lamp's light alone, so it was faint: 15
+  per cent darker in q3dm6 where Quake's torches give 33 to 65. In 38 and 46 maps the lamps
+  take over all the soft light they can stand in for at each corner, at most as much again as they gave and
+  never more of a colour than the soft light has. The spot keeps its brightness and hue (eight places,
+  within 0.2 of 255), the shadow in q3dm6 is 25 per cent, and a frame costs the same: the field is changed
+  once, as it is loaded. A hall lit by many lamps alike still shows little. Version 47 maps keep 0.
 - **A learnt lamp is held to what the lightmap shows** (`relight/learn.hpp`). A lamp that no wall with
   a lightmap sees once its reach is learnt gives what the map said (`forget_unseen`): any strength
   would have fitted, and one ten thousand times too strong did. A face the lightmap does not cover (a lamp's own

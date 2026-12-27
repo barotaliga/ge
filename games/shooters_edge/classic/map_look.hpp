@@ -29,6 +29,7 @@ struct LivingLook {
   double mood = 0;      // r_living_mood
   double bright = 1.2;  // r_living_bright: a version 29 map halfway to how it was first shown
   double dark = 0;      // r_living_dark
+  double shadows = 0;   // r_living_shadows: brush::LivingInput::lean
   // The share of that light a fog in the air gives back (render::FlatFog::tint): as bright as the
   // walls it hides look by it, so a lit hall's fog glows and a dark one's stays dark.
   double fog = 0.24;
