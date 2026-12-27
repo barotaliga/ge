@@ -89,6 +89,7 @@
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
@@ -286,6 +287,9 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
         render_words.reload_asked = true;
     }
   }
+  // The bumps of the player's own textures made: the world drawn again with them.
+  if (world && (!bench.active || bench.paced) && cl::own_maps_made())
+    render_words.reload_asked = true;
   // A setting the drawn world was read with changed, wherever it was: made again behind the window,
   // the old one drawn meanwhile (a timed run keeps the world it is timed with).
   const bool drawn_here = listen.server != nullptr && listen.map && world_current;

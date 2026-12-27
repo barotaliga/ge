@@ -338,6 +338,7 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
           std::string(p.what) + "'s install at '" + install.string() + "' does not open: " + why;
       return false;
     }
+    files->own_shelf = nullptr;  // the cache is of the game's packs, never of a player's textures
     std::shared_ptr<classic::content::SearchPath> second;
     if (classic::content::two_programs(p)) {
       second = std::make_shared<classic::content::SearchPath>();
@@ -346,6 +347,7 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
                  "' do not open: " + why;
         return false;
       }
+      second->own_shelf = nullptr;
     }
     // Keyed as the game finds its cache (cached.hpp's `content_cache`): the base folder's
     // numbered packs the search path holds, then a mission pack's, each by its SHA-256.

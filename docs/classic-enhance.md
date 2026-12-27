@@ -203,6 +203,12 @@ material reads. There is one upscaler and no setting for it. `texture.hpp` is th
 It runs on the CPU, needs no download, and takes about 7 s of one core for a 256 x 256 picture at
 4x: a map's hundred walls are 15 to 80 s on four cores, by the size of the game's pictures.
 
+**The player's own textures** (`docs/own-textures.md`) keep out of a pack's cache: a cached copy never
+stands over a picture the player put there, and the bumps, roughness and height a picture came
+without are read off it (`classicenhance/own_maps.hpp`) beside the running game into
+`own-textures/` in the cache's root, a file a picture, keyed by its pixels, so changing a picture
+makes its file anew and `enhance` never touches them.
+
 A cache filled by an earlier version is made again by the next `enhance`; until then a game draws
 what it holds. What an earlier version kept beside it (a second set of walls, fetched weights) is
 removed by the same run.
