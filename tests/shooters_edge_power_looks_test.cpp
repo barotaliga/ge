@@ -58,17 +58,17 @@ TEST(each_worn_bit_is_a_power_of_its_own) {
 }
 
 TEST(quakes_effect_bits_are_the_quad_and_the_pentagram) {
-  CHECK_EQ(gc::q1_worn(0), 0u);
-  CHECK_EQ(gc::q1_worn(8), 0u);  // a muzzle flash's
-  CHECK_EQ(gc::q1_worn(64 | 128), uint32_t(gc::kWornDamage | gc::kWornPact));
+  CHECK(gc::q1_worn(0) == 0u);
+  CHECK(gc::q1_worn(8) == 0u);  // a muzzle flash's
+  CHECK(gc::q1_worn(64 | 128) == uint32_t(gc::kWornDamage | gc::kWornPact));
 }
 
 TEST(a_quake_iii_carrier_is_read_off_his_word) {
-  CHECK_EQ(gc::q3_worn(1 << gc::kQ3PowerQuad, false), uint32_t(gc::kWornDamage));
-  CHECK_EQ(gc::q3_worn(1 << gc::kQ3PowerQuad, true), uint32_t(gc::kWornAnger));
-  CHECK_EQ(gc::q3_worn(1 << gc::kQ3PowerHaste | 1 << gc::kQ3PowerRegeneration, false),
-           uint32_t(gc::kWornHaste | gc::kWornMend));
-  CHECK_EQ(gc::q3_worn(0, true), 0u);
+  CHECK(gc::q3_worn(1 << gc::kQ3PowerQuad, false) == uint32_t(gc::kWornDamage));
+  CHECK(gc::q3_worn(1 << gc::kQ3PowerQuad, true) == uint32_t(gc::kWornAnger));
+  CHECK(gc::q3_worn(1 << gc::kQ3PowerHaste | 1 << gc::kQ3PowerRegeneration, false) ==
+        uint32_t(gc::kWornHaste | gc::kWornMend));
+  CHECK(gc::q3_worn(0, true) == 0u);
 }
 
 }  // namespace
