@@ -16,6 +16,7 @@
 #include "lab/png.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -68,7 +69,7 @@ bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const Game
   return rgba.size() == size_t(w) * size_t(h) * 4;
 }
 
-int map_still_main(const Args& args, const SearchPath& files) {
+int map_still_main(const Args& args, const SearchPath& open) {
   if (args.beside != 0) ge::core::give_way();  // before the device: its threads give way too
   const auto refuse = [&](const std::string& why) {
     ge::core::output::error("shooters_edge: -mapstill " + args.mapstill + ": " + why +
@@ -81,7 +82,15 @@ int map_still_main(const Args& args, const SearchPath& files) {
   std::vector<uint8_t> store;
   const std::string name =
       ge::classic::content::asset_path(pf::content_of(*game).maps, args.mapstill);
-  const std::span<const uint8_t> bytes = find_file(files, name, store);
+  // A map of the game's other program (load_order.hpp's `two_programs`) is drawn from its packs.
+  std::span<const uint8_t> bytes = find_file(open, name, store);
+  SearchPath apart;
+  const ge::classic::content::Profile& content = pf::content_of(*game);
+  const bool other =
+      bytes.empty() && ge::classic::content::two_programs(content) &&
+      open_game_dir(args.basedir, args.game, apart, error, content, !open.multiplayer);
+  const SearchPath& files = other ? apart : open;
+  if (other) bytes = find_file(files, name, store);
   if (bytes.empty()) return refuse("the game's files hold no '" + name + "'");
   auto device = ge::gpu::create_device({.label = "mapstill", .validation = 0});
   if (!device) return refuse("no GPU device");

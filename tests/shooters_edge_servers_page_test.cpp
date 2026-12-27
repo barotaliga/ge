@@ -742,7 +742,7 @@ TEST(join_a_game_s_preview_opens_with_a_known_server_s_last_scores) {
   // An hour later the server has not answered yet: its last scores stand, said to be old.
   ge::ui::MenuInput back, space;
   back.back = true;
-  space.letter = ' ';
+  space.letter = ' ', space.accept = true;  // as `menu_press space` gives it: a look, no join
   run(back);
   CHECK(!menu.in_servers());
   clock_s += 3600;

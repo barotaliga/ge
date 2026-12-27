@@ -657,8 +657,8 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
                                               const ge::ui::Rect& box) {
     return cl::draw_board(list, *board, s, box);
   };
-  game_menu.servers().game.has_map = [&held = r.early.files.vfs](const std::string& map) {
-    return ge::vfs::find(held, "maps/" + map + ".bsp") != nullptr;
+  game_menu.servers().game.has_map = [&pictures = r.early.map_pictures](const std::string& map) {
+    return pictures.match_holds(map);
   };
   game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
                                            : ge::classic::picture_upgrade(pics.cache));
