@@ -1796,3 +1796,18 @@ Every door that stands in a way is named (`tests/render_relight_door_ways_test.c
 2560 x 1440 (`r_quality 9`, median of three rounds) what the living light adds to a frame of Return to
 Castle Wolfenstein went from 1.13 to 0.78 ms at one spot of escape2, 0.81 to 0.30 in forest and 0.31 to
 0.10 on mp_beach, every picture the same to the last pixel.
+
+With the cheaper bumps and the games' doors in as well, all six spots were timed again beside the build
+they were first timed on (the same machine and settings, ms, the median of three rounds):
+
+| Spot | Whole frame before | After | What the living light adds, before | After |
+| --- | --- | --- | --- | --- |
+| escape2, first | 4.60 | 3.85 | 1.49 | 0.75 |
+| escape2, second | 3.34 | 3.24 | 0.12 | 0.04 |
+| forest, first | 5.96 | 5.57 | 0.19 | -0.16 |
+| forest, second | 7.23 | 6.42 | 1.13 | 0.36 |
+| mp_beach, first | 3.76 | 3.32 | 0.53 | 0.12 |
+| mp_beach, second | 5.46 | 5.33 | 0.26 | 0.14 |
+
+The living light leaves out the ambient occlusion's passes, which pays for part of it and at one spot
+for more than all of it.
