@@ -1,10 +1,10 @@
 // The server browser page's rows: the filter and sort read off the settings, the view of the
-// list they give, forwarders kept or left out, the hidden count, the sort and filter keys and
-// their words, the keys and pointer of a frame, and the text helpers the look uses.
+// list they give, forwarders kept or left out, the hidden count, the sort and the filters stepped
+// and their words, and the text helpers the look uses.
 //
-// ge:summary The server browser page's rows, sort codes, filter keys and their words, its input
+// ge:summary The server browser page's rows, sort codes, filters and their words
 // ge:keywords server-browser sort-codes filter-keys hidden-count printable-text busy-first
-// ge:keywords as-found ping-under info-filter forwarders-shown browser-input
+// ge:keywords as-found ping-under info-filter forwarders-shown
 // ge:skill net ui
 // ge:test tests/browser_server_browser_test.cpp
 
@@ -54,14 +54,6 @@ int code_at(char c) {
   return -1;
 }
 
-bool press_buttons(ServerBrowser::State& st, BrowserInput& in);
-bool press_list_keys(ServerBrowser::State& st, const BrowserInput& in);
-int row_under(const ServerBrowser::State& st, ui::Vec2 at);
-void join_picked(ServerBrowser::State& st);
-void next_mode(ServerBrowser::State& st);
-void next_ping(ServerBrowser::State& st);
-void step_sort(ServerBrowser::State& st, int way);
-void flip_sort(ServerBrowser::State& st);
 void keep_on(ServerBrowser::State& st, const net::Address* was);
 net::ServerFilter shown_filter(const ServerBrowser::State& st);
 int answered_rows(const ServerBrowser::State& st);
@@ -207,6 +199,9 @@ net::ServerFilter shown_filter(const ServerBrowser::State& st) {
   net::ServerFilter f;
   f.max_ping_ms = bound(st);
   f.mode = st.k.hide.mode;
+  f.game = st.k.hide.mod;
+  f.hide_only_bots = st.k.hide.only_bots;
+  f.hide_locked = st.k.hide.locked;
   f.info = st.rules;
   f.hide_silent = st.k.hide.silent;
   f.hide_not_empty = st.k.hide.busy;
@@ -228,7 +223,10 @@ void ServerBrowser::State::rank_shown() {
   const net::ServerFilter filter = shown_filter(*this);
   net::server_list_view(list, filter, effective_keys(), rows);
   marks.drop_hidden(list, con, rows);
+  read_friends();
+  apply_search();
   if (own.column == 0) found_order(list, rows);
+  group_rows();
   hidden_count = std::max(0, answered_rows(*this) - static_cast<int>(rows.size()));
   const int last = static_cast<int>(rows.size()) - 1;
   pick = std::min(pick, std::max(0, last));
@@ -236,11 +234,10 @@ void ServerBrowser::State::rank_shown() {
 
 namespace {
 int answered_rows(const ServerBrowser::State& st) {
-  net::ServerFilter only;
-  only.hide_silent = st.k.hide.silent;
-  std::vector<int> seen;
-  net::server_list_view(st.list, only, net::ServerSort::ping, seen);
-  return static_cast<int>(seen.size());
+  const auto& all = st.list.entries;
+  return static_cast<int>(std::count_if(all.begin(), all.end(), [&](const net::ServerEntry& e) {
+    return !st.k.hide.silent || net::server_entry_stands(e);
+  }));
 }
 }  // namespace
 
@@ -290,18 +287,24 @@ std::string filters_text(const ServerBrowser& page, const ServerBrowser::State& 
   if (st.k.hide.busy) said.emplace_back("EMPTY ONLY");
   if (!st.k.hide.silent) said.emplace_back("SILENT SHOWN");
   if (!st.k.hide.mode.empty()) said.push_back(capitals(st.k.hide.mode) + " ONLY");
+  if (!st.k.hide.mod.empty()) said.push_back(capitals(st.k.hide.mod) + " ONLY");
+  if (st.k.hide.only_bots) said.emplace_back("NOT ONLY BOTS");
+  if (st.k.hide.locked) said.emplace_back("NOT LOCKED");
   if (bound(st) > 0) said.push_back("PING UNDER " + std::to_string(bound(st)));
   if (!st.rules.empty()) said.emplace_back("INFO FILTER");
   for (int i = 0; i < static_cast<int>(page.filters().size()); ++i)
     if (const std::string on = page.filter_words(i); !on.empty()) said.push_back(capitals(on));
+  for (const SavedFilter& f : page.saved_filters())
+    if (f.on) said.push_back(capitals(f.name));
+  if (!page.search().empty()) said.push_back("SEARCH " + page.search());
   std::string out;
   for (const std::string& s : said) out += (out.empty() ? "" : ", ") + s;
   return out;
 }
 }  // namespace
 
-namespace {
-void step_sort(ServerBrowser::State& st, int way) {
+void ServerBrowser::State::step_sort(int way) {
+  State& st = *this;
   if (st.own.column != 99) {
     const int at = std::min(5, std::abs(st.own.column));
     if (at == 0)
@@ -322,10 +325,9 @@ void step_sort(ServerBrowser::State& st, int way) {
   if (text.size() > 31) text.resize(31);
   st.put("sb_sortservers", text);
 }
-}  // namespace
 
-namespace {
-void flip_sort(ServerBrowser::State& st) {
+void ServerBrowser::State::flip_sort() {
+  State& st = *this;
   if (st.own.column != 99) {
     st.own.column = -st.own.column;
     return;
@@ -333,10 +335,9 @@ void flip_sort(ServerBrowser::State& st) {
   const std::string& was = st.k.order;
   st.put("sb_sortservers", !was.empty() && was[0] == '-' ? was.substr(1) : "-" + was);
 }
-}  // namespace
 
-namespace {
-void next_mode(ServerBrowser::State& st) {
+void ServerBrowser::State::next_mode() {
+  State& st = *this;
   std::set<std::string> seen;
   for (const net::ServerEntry& e : st.list.entries) {
     if (!e.answered) continue;
@@ -348,10 +349,9 @@ void next_mode(ServerBrowser::State& st) {
   const auto next = st.k.hide.mode.empty() ? seen.begin() : seen.upper_bound(st.k.hide.mode);
   st.put("sb_mode", next == seen.end() ? std::string() : *next);
 }
-}  // namespace
 
-namespace {
-void next_ping(ServerBrowser::State& st) {
+void ServerBrowser::State::next_ping() {
+  State& st = *this;
   int to = 0;
   for (const int step : kPingSteps)
     if (step > st.k.hide.ping_cap) {
@@ -360,104 +360,6 @@ void next_ping(ServerBrowser::State& st) {
     }
   st.put("sb_maxping", std::to_string(to));
 }
-}  // namespace
-
-namespace {
-
-// What a click on a look's button stands for, as the key it presses.
-bool BrowserInput::*button_key(Press p) {
-  switch (p) {
-    case Press::leave:
-      return &BrowserInput::back;
-    case Press::refresh:
-      return &BrowserInput::refresh;
-    case Press::join:
-      return &BrowserInput::join;
-    case Press::sort:
-      return &BrowserInput::right;
-    case Press::up:
-      return &BrowserInput::up;
-    case Press::down:
-      return &BrowserInput::down;
-    case Press::full:
-      return &BrowserInput::full;
-    case Press::empty:
-      return &BrowserInput::empty;
-    case Press::mode:
-      return &BrowserInput::mode;
-    case Press::ping:
-      return &BrowserInput::ping;
-    case Press::door:
-    case Press::filter:
-      return nullptr;
-  }
-  return nullptr;
-}
-
-}  // namespace
-
-// A click on a button becomes its key; a door answers at once (true).
-namespace {
-bool press_buttons(ServerBrowser::State& st, BrowserInput& in) {
-  if (!in.click) return false;
-  for (const LookButton& b : st.buttons) {
-    if (!b.box.contains(in.pointer.x, in.pointer.y)) continue;
-    in.click = false;
-    if (b.press == Press::door) {
-      st.door = b.door;
-      return true;
-    }
-    if (b.press == Press::filter)
-      in.filter = b.filter;
-    else
-      in.*button_key(b.press) = true;
-  }
-  return false;
-}
-}  // namespace
-
-// The filter and sort keys; true when one acted (the rows are built again round the server).
-namespace {
-bool press_list_keys(ServerBrowser::State& st, const BrowserInput& in) {
-  const bool filters = in.full || in.empty || in.mode || in.ping || in.filter >= 0;
-  const bool order_keys = in.left || in.right || in.flip;
-  if (!filters && !order_keys) return false;
-  const int at = st.pick_entry();
-  std::optional<net::Address> was;
-  if (at >= 0) was = st.list.entries[static_cast<size_t>(at)].address;
-  if (in.full) st.put("sb_hidefull", st.k.hide.full ? "0" : "1");
-  if (in.empty) st.put("sb_hideempty", st.k.hide.empty ? "0" : "1");
-  if (in.mode) next_mode(st);
-  if (in.ping) next_ping(st);
-  st.marks.step(in.filter, st.con);
-  if (in.flip) flip_sort(st);
-  if (!in.flip && (in.left || in.right)) step_sort(st, in.right ? 1 : -1);
-  st.rank_shown();
-  keep_on(st, was ? &*was : nullptr);
-  return true;
-}
-}  // namespace
-
-// The row under the pointer, -1 for none.
-namespace {
-int row_under(const ServerBrowser::State& st, ui::Vec2 at) {
-  const int count = static_cast<int>(st.rows.size());
-  for (size_t r = 0; r < st.row_boxes.size(); ++r)
-    if (st.row_boxes[r].contains(at.x, at.y) && st.top + static_cast<int>(r) < count)
-      return st.top + static_cast<int>(r);
-  return -1;
-}
-}  // namespace
-
-namespace {
-void join_picked(ServerBrowser::State& st) {
-  const net::ServerEntry& e = st.list.entries[static_cast<size_t>(st.pick_entry())];
-  st.address = net::to_string(e.address);
-  const bool behind_router = (e.from & net::kServerFromRendezvous) != 0 && !e.answered;
-  st.reach = behind_router ? reach_words(e, st.address) : std::string();
-  if (st.other("cl_reach") != nullptr) st.put("cl_reach", st.reach);
-}
-}  // namespace
 
 std::string reach_words(const net::ServerEntry& e, const std::string& address) {
   std::ostringstream said;
@@ -467,43 +369,12 @@ std::string reach_words(const net::ServerEntry& e, const std::string& address) {
   return said.str();
 }
 
-BrowserResult ServerBrowser::input(const BrowserInput& given) {
-  State& st = *st_;
-  BrowserInput in = given;
-  if (press_buttons(st, in)) return BrowserResult::door;
-  if (in.back) return BrowserResult::leave;
-  if (in.refresh || press_list_keys(st, in)) {
-    if (in.refresh && st.opened) refresh();
-    return BrowserResult::none;
-  }
-  if (in.up != in.down && !st.rows.empty()) {
-    const int last = static_cast<int>(st.rows.size()) - 1;
-    st.pick = std::clamp(st.pick + (in.down ? 1 : -1), 0, last);
-  }
-  if (in.up || in.down) return BrowserResult::none;
-  bool wants = in.join;
-  if (in.moved || in.click) {
-    const int under = row_under(st, in.pointer);
-    if (under >= 0) st.pick = under;
-    wants = under >= 0 ? wants || in.click : wants && !in.click;
-  }
-  if (!wants || st.pick_entry() < 0) return BrowserResult::none;
-  join_picked(st);
-  if (st.k.hops.find)
-    route_join(st.address, false);
-  else if (st.con != nullptr)
-    st.con->append("connect " + st.address);
-  return BrowserResult::join;
-}
-
-int ServerBrowser::first_row(int fits) {
-  State& st = *st_;
-  const int count = static_cast<int>(st.rows.size());
-  fits = std::max(1, fits);
-  if (st.pick < st.top) st.top = st.pick;
-  if (st.pick >= st.top + fits) st.top = st.pick - fits + 1;
-  st.top = std::clamp(st.top, 0, std::max(0, count - fits));
-  return st.top;
+void ServerBrowser::State::rank_round_pick() {
+  const int at = pick_entry();
+  std::optional<net::Address> was;
+  if (at >= 0) was = list.entries[static_cast<size_t>(at)].address;
+  rank_shown();
+  keep_on(*this, was ? &*was : nullptr);
 }
 
 bool ServerBrowser::refreshing() const {
@@ -520,7 +391,10 @@ std::string ServerBrowser::sort_words() const { return sort_text(*st_); }
 std::string ServerBrowser::filter_label() const { return filters_text(*this, *st_); }
 int ServerBrowser::hidden() const { return st_->hidden_count; }
 std::string ServerBrowser::note() const {
-  return st_->note.empty() ? st_->filter_fault : st_->note;
+  if (!st_->after_key.empty()) return st_->after_key;
+  if (!st_->note.empty()) return st_->note;
+  if (!st_->strangers.empty()) return "No server sends \"" + st_->strangers.front() + "\".";
+  return st_->filter_fault;
 }
 int64_t ServerBrowser::clock_us() const { return st_->now_us; }
 const std::string& ServerBrowser::address() const { return st_->address; }
@@ -528,11 +402,5 @@ const std::string& ServerBrowser::reach() const { return st_->reach; }
 bool ServerBrowser::hide_on_join() const { return st_->k.keep.close_on_join != 0; }
 const std::string& ServerBrowser::door() const { return st_->door; }
 const std::vector<std::string>& ServerBrowser::problems() const { return st_->faults; }
-
-void ServerBrowser::take_layout(std::vector<ui::Rect> rows, std::vector<LookButton> buttons) {
-  st_->row_boxes = std::move(rows);
-  st_->buttons = std::move(buttons);
-  st_->faults.clear();
-}
 
 }  // namespace ge::browser

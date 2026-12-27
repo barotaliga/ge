@@ -328,9 +328,9 @@ std::vector<std::string> drawn_at(int w, int h) {
 
 TEST(a_wide_screen_draws_with_no_complaint) { CHECK(drawn_at(1280, 720).empty()); }
 
-TEST(a_narrow_screen_says_the_keys_do_not_fit) {
-  CHECK((drawn_at(300, 500) ==
-         std::vector<std::string>{"the keys are wider than the screen at 300x500"}));
+TEST(a_narrow_screen_leaves_out_keys_until_they_fit) {
+  CHECK(drawn_at(390, 844).empty());
+  CHECK(drawn_at(300, 500).empty());
 }
 
 // Three hosts: friendly fire on, off, and one that does not say; the game filters on it.
@@ -387,6 +387,8 @@ TEST(a_games_filter_is_the_games_own_setting) {
 
 TEST(a_click_on_a_filters_box_presses_it) {
   Marked m("");
+  m.page.save_filter(0, "", "");  // the game's filter stands first in the row
+  m.page.save_filter(1, "", "");
   ui::DrawList out;
   out.begin(1280, 720);
   m.page.draw(out, ui::MenuStyle{});

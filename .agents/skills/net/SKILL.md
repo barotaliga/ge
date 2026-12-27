@@ -39,6 +39,10 @@ every preset.
 | `net/hosting.hpp` | Hosting from inside a game: LAN answers and pings, the router's forward, the rendezvous, the list kept current and unlisted on stop; visibility `lan`, `invite`, `listed` |
 | `net/directory.hpp` | The server browser's model: the LAN's games and the list's pages merged by session id, pinged, filtered and sorted; `directory_route` to join one |
 | `net/server_list.hpp` | A game's own servers listed by its STATUS QUERY (a `ServerQuery` of four functions): the LAN broadcast, the masters' lists, the named servers, each queried and pinged, paced; the view's filters and sorts. Shooter's Edge's reader is `q1/net/qw_browse.hpp`, its page `menu/servers_page.hpp` |
+| `browser/server_browser.hpp` | JOIN A GAME (docs/networking.md § The server browser page): sources, filters, sorts, joins; `browser_known.cpp` its kept servers, gentle asking and search, `browser_filters.cpp` the saved searches and filter rows, `browser_people.cpp` favourites, friends, waiting, facts, `browser_input.cpp` keys and views, `browser_hubs.cpp` the hubs |
+| `browser/hub_servers.hpp` | A hub's `/v1/servers` answer read as servers (`read_hub_servers`) |
+| `browser/server_index.hpp` | The servers met, kept on disk a file a game; when a server or a master may be asked again (`ask_due`, `source_due`): every browser goes by it |
+| `browser/server_search.hpp` | A player's words held against servers: a `ServerCard` read once an answer, `match_server` |
 | `net/hosting_trial.hpp` | An evening of hosted games found, pinged, joined, started and unlisted: what the `net-host` lab and `net_hosting_test` run |
 | `net/stun.hpp` | STUN's Binding request and answer: the public address a NAT gave a socket |
 | `net/rendezvous.hpp` | The public server: sessions registered, a client introduced to its host with a nonce and a relay port, STUN answered, relays forwarding, the list of advertised games a page at a time |
@@ -159,6 +163,10 @@ every preset.
   reaches, a LAN-only game) found by a friend's and a stranger's browser three times, each join
   seated and chatting, the game started and unlisted; both browsers drawn as a menu, the joins'
   times as a heatmap.
+- `make lab LAB=server-browser` (`--servers=1500`): the browser before a master's servers: the
+  packets of a first open, reopens after 10 s, a minute and a day and ten minutes on the page; the
+  open, a frame and a typed letter timed (`PRESET=release` for the figures). A change to who is
+  asked, or when, runs it before and after: the packet counts are the community's servers' load.
 - `make lab LAB=net-replicate` (`--presets=lan,wifi,bad --clients=32 --npcs=64`; `--budget=600`,
   `--radius=150`): a replicated world under each preset: each client's bandwidth, corrections a
   minute and the worst, snapshots dropped, rows starved, inputs repeated, and how far the

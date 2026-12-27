@@ -214,6 +214,9 @@ std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us, boo
   };
   if (!n.have) return json_obj(m);
   const gn::Status& s = n.status;
+  // As its stills' paths name it (`/still/<game>/<map>.jpg`).
+  if (const auto& of = spec.stills.game_of ? spec.stills.game_of : spec.game_of; of)
+    m.emplace_back("game", json_str(of(s)));
   int bots = 0, spectators = 0, viewers = 0;
   std::vector<std::string> players;
   players.reserve(s.players.size());

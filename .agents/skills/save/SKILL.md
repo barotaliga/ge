@@ -42,6 +42,10 @@ is the procedure. Read its lessons first: `make lessons ARGS=save`.
    and `check_saves` (`ge save check`, the `save-run` lab, `tests/play_saves_test.cpp`) holds
    every save to the run never saved.
 
+An index or a cache only the engine reads back (the recordings', the servers'), which may start
+empty when it is damaged or older, needs none of this: `save/fields.hpp` puts its fields down as
+varints under a checksum, one template for both ways.
+
 ## Checking a run
 
 ```sh

@@ -587,6 +587,7 @@ void run(gl::Lab& lab) {
     lab.metric(walk.name() + ".join", joined ? 1 : 0, "bool");
     // Nothing to look at: the LAN off and no master.
     g.con.execute("sb_lan 0");
+    g.con.execute("sb_hubmasters \"\"");
     g.con.execute("sb_masters \"\"");
     g.con.execute("sb_servers \"\"");
     g.con.execute("menu_servers");

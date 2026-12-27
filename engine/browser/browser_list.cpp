@@ -1,19 +1,16 @@
 // The server browser page's list: where the servers come from at each open (the configured
 // sources or one open's words), the sockets, the web lists, the clock and each frame's steps,
-// the files kept between sessions, the hook run when a refresh is over, and the routes through
+// the hook run when a refresh is over, and the routes through
 // forwarders with the join that takes them.
 //
-// ge:summary JOIN A GAME's asking side: sources, sockets, web lists, kept files, the clock, routes
-// ge:keywords server-browser web-master-list binary-master-list sb-cache servers-txt
+// ge:summary JOIN A GAME's asking side: sources, sockets, web lists, the clock, routes
+// ge:keywords server-browser web-master-list binary-master-list servers-txt
 // ge:keywords f_sbrefreshdone address-book route-join cl_proxyaddr cl_reach page-clock
 // ge:skill net ui
 // ge:test tests/browser_server_browser_test.cpp
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <numeric>
 #include <optional>
@@ -34,8 +31,7 @@ void lan_ports(const ServerBrowser::State& st, net::ServerListConfig& cfg);
 void meet_rendezvous(ServerBrowser::State& st);
 void pace_list(const ServerBrowser::State& st, net::ServerListConfig& cfg);
 void step_web(ServerBrowser::State& st);
-void store_lists(ServerBrowser::State& st);
-void keep_master_lists(const ServerBrowser::State& st);
+void ask_again(ServerBrowser::State& st, bool pressed);
 void refresh_hook(ServerBrowser::State& st);
 void start_routes(ServerBrowser::State& st);
 void step_routes(ServerBrowser::State& st);
@@ -172,32 +168,12 @@ void resolve_all(ServerBrowser::State& st, const std::vector<std::string>& words
   }
 }
 
-std::filesystem::path kept_dir(const ServerBrowser::State& st) {
-  return std::filesystem::path(st.game.folder) / "sb";
-}
-
-std::filesystem::path master_file(const ServerBrowser::State& st, const net::Address& a) {
-  std::string name = net::to_string(a);
-  std::replace(name.begin(), name.end(), '.', '_');
-  std::replace(name.begin(), name.end(), ':', '_');
-  return kept_dir(st) / "cache" / (name + ".txt");
-}
-
-std::optional<std::string> slurp(const std::filesystem::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) return std::nullopt;
-  std::ostringstream all;
-  all << in.rdbuf();
-  return all.str();
-}
-
-bool spill(const std::filesystem::path& path, const std::string& text) {
-  std::error_code ignored;
-  if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path(), ignored);
-  std::FILE* file = std::fopen(path.string().c_str(), "wb");
-  if (file == nullptr) return false;
-  const bool all = std::fwrite(text.data(), 1, text.size(), file) == text.size();
-  return std::fclose(file) == 0 && all;
+// The servers the player's settings (or an open's words) name, each with the word it came from.
+void name_servers(ServerBrowser::State& st, const std::vector<std::string>& words) {
+  for (const std::string& w : words) {
+    net::Address a;
+    if (resolve_word(st, w, st.game.lan_first, a)) st.named.push_back({a, w});
+  }
 }
 
 int32_t asks_a_second(const ServerBrowser::State& st) { return st.k.pace.per_second; }
@@ -230,6 +206,7 @@ ServerBrowser::~ServerBrowser() {
   net::close_transport(st_->list_own);
   net::close_transport(st_->dir_own);
   net::close_transport(st_->routes.own);
+  net::close_transport(st_->wait.own);
 }
 
 void ServerBrowser::use_sources(std::vector<std::string> words) {
@@ -301,6 +278,7 @@ bool ServerBrowser::open(const BrowserGame& game) {
   State& st = *st_;
   st.game = game;
   st.marks.filters = game.filters;
+  st.open_known();
   st.note.clear();
   if (game.query.status == nullptr) {
     st.note = "this game names no server protocol";
@@ -310,30 +288,36 @@ bool ServerBrowser::open(const BrowserGame& game) {
   if (on == nullptr) return false;
   const bool given = std::exchange(st.sources_given, false);
   Plan plan;
+  st.words_given = given;
   (given ? plan_from_words : plan_from_settings)(st, plan);
   st.sources.clear();
 
   net::ServerListConfig cfg;
   if (plan.lan) lan_ports(st, cfg);
   st.web = std::move(plan.web);
+  st.masters.clear();
+  st.own_masters.clear();
+  st.named.clear();
   for (const std::string& word : plan.masters) {
     net::Address a;
     if (!web_word(st, word, st.web) && resolve_word(st, word, game.master_port, a))
-      add_once(cfg.masters, a);
+      add_once(st.masters, a);
   }
+  st.name_hubs(plan.community ? tokens_of(st.k.from.hubs) : std::vector<std::string>{});
   st.community = plan.community;
   if (plan.community && game.query.protocol != 0)
-    resolve_all(st, tokens_of(st.k.from.hubmasters), 27900, cfg.own_masters);
+    resolve_all(st, tokens_of(st.k.from.hubmasters), 27900, st.own_masters);
   if (plan.community)
     meet_rendezvous(st);
   else
     st.dir_on = false;
-  resolve_all(st, plan.servers, game.lan_first, cfg.servers);
+  name_servers(st, plan.servers);
   for (int n = 0; plan.book; ++n) {
     const console::Cvar* slot = st.other("adr" + std::to_string(n));
     if (slot == nullptr) break;
-    resolve_all(st, tokens_of(slot->value), game.lan_first, cfg.servers);
+    name_servers(st, tokens_of(slot->value));
   }
+  st.keep_named();
   pace_list(st, cfg);
   const bool fresh = !st.list_started || st.list_on != on;
   if (fresh) net::server_list_init(st.list, cfg, game.query, *on);
@@ -344,15 +328,19 @@ bool ServerBrowser::open(const BrowserGame& game) {
 
   const bool first = !std::exchange(st.opened, true);
   if (first || st.k.keep.reopen || given)
-    refresh();
+    ask_again(st, false);
   else
     st.rank_shown();
   return true;
 }
 
-void ServerBrowser::refresh() {
-  State& st = *st_;
+void ServerBrowser::refresh() { ask_again(*st_, true); }
+
+namespace {
+void ask_again(ServerBrowser::State& st, bool pressed) {
+  st.choose_sources(pressed);
   net::server_list_refresh(st.list, st.now_us);
+  st.lay_known();
   if (st.dir_on) net::directory_refresh(st.dir, st.now_us);
   net::HttpOptions how;
   how.user_agent = st.game.name;
@@ -360,17 +348,10 @@ void ServerBrowser::refresh() {
   how.most_bytes = kWebMost;
   how.stall_s = http_wait(st);
   for (HttpListing& w : st.web) {
+    if (w.going || !st.source_asked(w.url, pressed)) continue;
     net::http_start(w.fetch, w.url, how, static_cast<double>(st.now_us) / 1e6);
     w.going = true;
   }
-  if (!st.game.folder.empty())
-    for (const net::Address& m : st.list.config.masters) {
-      const std::optional<std::string> kept = slurp(master_file(st, m));
-      if (!kept) continue;
-      for (const net::Address& a : net::parse_address_lines(*kept))
-        net::server_list_add(st.list, a, net::kServerFromCache, st.now_us);
-    }
-  st.cache_written = false;
   st.hook_ran = false;
   st.routes.finding = st.routes.ready = st.routes.started = false;
   st.routes.table = {};
@@ -378,6 +359,7 @@ void ServerBrowser::refresh() {
   st.top = 0;
   st.rank_shown();
 }
+}  // namespace
 
 void ServerBrowser::frame(double seconds) {
   State& st = *st_;
@@ -385,6 +367,7 @@ void ServerBrowser::frame(double seconds) {
   const auto whole = static_cast<int64_t>(st.carry);
   st.now_us += whole;
   st.carry -= static_cast<double>(whole);
+  st.step_wait();
   if (!st.opened) return;
   st.read_choices();
   st.since_asked += seconds;
@@ -394,12 +377,14 @@ void ServerBrowser::frame(double seconds) {
     st.since_asked = 0;
   }
   step_web(st);
+  st.step_hubs();
   if (st.dir_on) {
     net::directory_update(st.dir, st.now_us);
     net::server_list_take_listed(st.list, st.dir, st.now_us);
   }
+  st.ask_first();
   net::server_list_update(st.list, st.now_us);
-  store_lists(st);
+  st.feed_known();
   refresh_hook(st);
   step_routes(st);
   const int at = st.pick_entry();
@@ -426,28 +411,13 @@ void step_web(ServerBrowser::State& st) {
       st.say("[HTTP] Failed to fetch '" + w.url + "': " + why);
       continue;
     }
-    for (const net::Address& a : web_addresses(w))
+    const int64_t today_s = st.unix_s();
+    if (!st.words_given) st.known.source_answered(w.url, today_s);
+    for (const net::Address& a : web_addresses(w)) {
+      if (st.learns(a)) st.known.named(a, today_s);
       net::server_list_add(st.list, a, net::kServerFromMaster, st.now_us);
+    }
   }
-}
-}  // namespace
-
-namespace {
-void keep_master_lists(const ServerBrowser::State& st) {
-  const size_t n = std::min(st.list.masters.size(), st.list.config.masters.size());
-  for (size_t m = 0; m < n; ++m) {
-    const net::ServerList::Master& asked = st.list.masters[m];
-    if (asked.answered)
-      spill(master_file(st, st.list.config.masters[m]), net::address_lines(asked.got));
-  }
-}
-}  // namespace
-
-namespace {
-void store_lists(ServerBrowser::State& st) {
-  if (st.cache_written || !net::server_list_done(st.list, st.now_us)) return;
-  st.cache_written = true;
-  if (!st.game.folder.empty()) keep_master_lists(st);
 }
 }  // namespace
 
@@ -528,8 +498,7 @@ std::string ServerBrowser::path_summary() const {
 }
 
 bool ServerBrowser::asks_masters() const {
-  const net::ServerListConfig& c = st_->list.config;
-  return !c.masters.empty() || !c.own_masters.empty() || !st_->web.empty();
+  return !st_->masters.empty() || !st_->own_masters.empty() || !st_->web.empty();
 }
 
 // The list entry a typed target names: by its parsed address, or by its printed one as typed;

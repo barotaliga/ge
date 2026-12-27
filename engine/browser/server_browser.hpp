@@ -1,8 +1,10 @@
 // JOIN A GAME: the server browser page any multiplayer game's menu opens. It asks the masters,
 // the LAN, the player's favourites, the community masters, the rendezvous's list and web lists
 // for servers, shows them filtered and sorted in the modern menu look, finds faster routes
-// through forwarders, keeps its lists between sessions and joins the one picked.
-// docs/networking.md § The server browser page.
+// through forwarders and joins the one picked. The servers a game has met are kept
+// (server_index.hpp): they show the moment the page opens, `stale` until they answer, and the
+// network is asked only what has aged. `set_search` narrows the list to a player's words
+// (server_search.hpp). docs/networking.md § The server browser page.
 //
 // A game hands a `BrowserGame` to `open`, calls `frame` and `input` once a frame, and `draw` (or
 // draws its own look from the readers and gives back its boxes with `take_layout`). `attach` puts
@@ -15,11 +17,12 @@
 // ge:summary The server browser page: lists, filters, sort, caches, routes, joins, the modern look
 // ge:keywords server-browser join-a-game sb_masters sb_sortservers sb_findroutes connectbr
 // ge:keywords observebr server_browser masters-cache list-cache forwarder-routes favourites
-// ge:keywords game-filter filter-choice server-marks
+// ge:keywords game-filter filter-choice server-marks saved-filter wait-for-slot friends-on
 // ge:skill net ui
 // ge:test tests/browser_server_browser_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -29,9 +32,12 @@
 #include <vector>
 
 #include "browser/game_filter.hpp"
+#include "browser/server_index.hpp"
+#include "browser/server_search.hpp"
 #include "console/console.hpp"
 #include "forward/routes.hpp"
 #include "net/server_list.hpp"
+#include "net/server_record.hpp"
 #include "net/transport.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu_view.hpp"
@@ -39,7 +45,7 @@
 namespace ge::browser {
 
 // What the game gives the page. A null `query.status`: nothing to ask. A null `routes.ask`: no
-// routes are looked for. The three transports are a lab's, in place of the page's own sockets.
+// routes are looked for. The four transports are a lab's, in place of the page's own sockets.
 struct BrowserGame {
   std::string name{"ge"};  // the user agent web lists are fetched with
   net::ServerQuery query;
@@ -48,12 +54,26 @@ struct BrowserGame {
   uint16_t lan_first{27500};
   uint16_t lan_last{27505};
   uint16_t master_port{27000};
-  std::vector<GameFilter> filters;  // shown in this order, pressed by the keys 1 to 9
-  std::string folder;               // where sb/ is kept ("": nothing is kept)
+  std::vector<GameFilter> filters;  // shown in this order, stepped by a click
+  // Whose servers a hub's list (sb_hubs) gives this page, as the hub names the game; "": every
+  // server of it.
+  std::string hub_game;
+  // The servers met are kept in `<folder>/servers/<id>.servers`; either "": in memory alone.
+  std::string folder;
+  std::string id;     // the game's, as its folder names it
+  ServerWords words;  // how the search reads its names and maps
   std::function<std::optional<std::string>(const std::string& name)> read;
+  // What a join takes, each null where the game does not say: whether the player has the map, what
+  // else the server asks for in words ("PASSWORD"), and the console command that watches its match
+  // ("": it can't be).
+  std::function<bool(const std::string& map)> has_map;
+  std::function<std::vector<std::string>(const net::ServerInfo&)> needs;
+  std::function<std::string(const net::ServerInfo&, const net::Address&)> watch;
   net::Transport* list_net{nullptr};
   net::Transport* rendezvous_net{nullptr};
   net::Transport* forwarder_net{nullptr};
+  net::Transport* wait_net{nullptr};
+  std::function<int64_t()> unix_now;  // a lab's clock in unix seconds, in place of the computer's
 };
 
 // The keys of one frame, already told apart by the game; the pointer in frame pixels.
@@ -70,16 +90,70 @@ struct BrowserInput {
   bool empty{false};
   bool mode{false};
   bool ping{false};
-  int filter{-1};  // the game's filter pressed (the key 1 is 0), -1 none
+  bool watch{false};
+  bool favourite{false};
+  bool wait{false};      // for a place on a full server; again: no longer
+  int saved{-1};         // the saved filter pressed (the key 1 is 0), -1 none
+  int filter{-1};        // the game's filter pressed, -1 none
+  bool find{false};      // to the search line
+  bool panel{false};     // TAB: the filters
+  bool preview{false};   // SPACE: the server's match
+  bool friended{false};  // the player picked in the preview: a friend, or no longer
+  bool save{false};      // the typed words under the first free number, or that number freed
+  bool page_up{false}, page_down{false}, home{false}, end{false};
+  bool erase{false};   // BACKSPACE
+  bool remove{false};  // DELETE: the typed words go
+  // The text typed this frame, a space with it. On the search line it is the words; elsewhere the
+  // page reads its own letters off it, so a game hands over either these or the fields above for a
+  // letter, never both: / or F find, W watch, A wait, B favourite, S save, R refresh, O the sort
+  // turned, E M P empty, mode and ping (P in the preview: friend), 1 to 9 the saved filters.
+  std::string typed;
+  int wheel{0};  // rows down
   ui::Vec2 pointer;
   bool moved{false};
   bool click{false};
 };
 
+// `join`: the console has the command, a join or a watch; the page is done.
 enum class BrowserResult : uint8_t { none, leave, join, door };
 
+// `list`: the servers. `preview`: the picked one's match as it stands, UP and DOWN going on to the
+// next server, LEFT and RIGHT along its players. `filters`: every filter as a row to step.
+enum class BrowserView : uint8_t { list, preview, filters };
+
+// Where a row stands in the list: the groups in this order, each by the sort.
+enum class ServerGroup : uint8_t { favourites, friends, recent, others };
+
+// A search the player keeps under a number.
+struct SavedFilter {
+  std::string name;
+  std::string words;  // "": the number is free
+  bool on{false};
+};
+
+// A filter as a panel shows it.
+struct FilterRow {
+  std::string name;
+  std::string value;
+  bool on{false};  // it hides something
+};
+
+struct ServerFacts {
+  bool locked{false};
+  bool map_missing{false};
+  std::vector<std::string> needs;
+  bool watchable{false};
+};
+
+struct WaitingFor {
+  net::Address address;
+  std::string name;
+  int seconds{0};
+  int people{0}, slots{0};  // by its last answer
+};
+
 // A box a look drew and what a click on it does; `door` names the page below for `Press::door`,
-// `filter` the game's filter for `Press::filter`.
+// `filter` the game's filter for `Press::filter`, or the saved one's number for `Press::saved`.
 enum class Press : uint8_t {
   join,
   leave,
@@ -92,7 +166,16 @@ enum class Press : uint8_t {
   mode,
   ping,
   door,
-  filter
+  filter,
+  saved,
+  watch,
+  favourite,
+  wait,
+  find,  // a look that draws a search line gives its box: UP from the first row goes there too
+  panel,
+  preview,
+  friended,
+  save
 };
 struct LookButton {
   Press press{Press::join};
@@ -123,11 +206,12 @@ class ServerBrowser {
   void use_sources(std::vector<std::string> words);
   // False with the reason in `note()`.
   bool open(const BrowserGame& game);
-  void refresh();
+  void refresh();  // the player asks: a master again after 30 s, not 5 min
   void frame(double seconds);
   BrowserResult input(const BrowserInput& in);
 
-  // The modern look over the whole frame, or a game's own: `first_row` for `fits` rows, then
+  // The modern look over the whole frame, or a game's own: `first_row` for `fits` rows (of the
+  // filters in their view), then
   // the boxes it drew.
   void draw(ui::DrawList& out, const ui::MenuStyle& style);
   int first_row(int fits);
@@ -147,6 +231,54 @@ class ServerBrowser {
   std::string sort_words() const;
   std::string filter_label() const;
   int hidden() const;
+  BrowserView view() const;
+  bool searching() const;  // the typed text goes to the search line
+  // The picked server's players by its roster, the best first and those watching last, and the one
+  // of them picked (-1: nobody is on).
+  std::vector<int> preview_order() const;
+  int preview_player() const;
+  int filter_selected() const;  // a place in `filter_rows`
+  // The words the list is narrowed to, by a player's typing or a look's own; "" none.
+  void set_search(std::string_view typed);
+  const std::string& search() const;
+  // Where they were found on a shown server, and on which player; nothing while there are none.
+  ServerMatch match(int index) const;
+  // Shown as it last was: no answer from it yet since the page opened.
+  bool stale(int index) const;
+  const ServerIndex& known() const;
+
+  // The nine saved searches (sb_filter1 to sb_filter9): any number are on at once, each under the
+  // typed words and the other filters. Saving no words frees the slot. `slot` counts from 0.
+  const std::array<SavedFilter, 9>& saved_filters() const;
+  void toggle_saved(int slot);
+  void save_filter(int slot, std::string_view name, std::string_view words);
+  // Every filter as a row, the standing ones and then the game's; `way` -1 or 1 steps its value.
+  std::vector<FilterRow> filter_rows() const;
+  void step_filter(int row, int way);
+
+  // By entry, as `rows` holds them. The favourites are what sb_servers and the address book name.
+  ServerGroup group(int index) const;
+  bool is_favourite(int index) const;
+  void toggle_favourite(int index);
+  // Friends go by their names' plain letters (sb_friends); places in the server's roster.
+  std::vector<int> friends_on(int index) const;
+  bool is_friend(std::string_view name) const;
+  void toggle_friend(std::string_view name);
+
+  // A FULL SERVER WAITED FOR: `frame` asks it alone every 5 s (every 10 s after 5 minutes, and no
+  // more after 30), so a game goes on calling `frame` with the page closed. `take_opened` gives its
+  // address once when a player's place is free (a bot gives way to a person).
+  void wait_for(int index);
+  std::optional<WaitingFor> waiting() const;
+  void stop_waiting();
+  std::optional<net::Address> take_opened();
+
+  // Its answer as the engine's status record (phase, time left, teams, players), and what a join
+  // of it takes.
+  net::Status record(int index) const;
+  // The first of sb_hubs' picture of the map it is on, for a look whose player lacks the map; "".
+  std::string still_url(int index) const;
+  ServerFacts facts(int index) const;
   // The game's filters, and what the one at `index` says now ("": it shows every server).
   const std::vector<GameFilter>& filters() const;
   std::string filter_words(int index) const;
