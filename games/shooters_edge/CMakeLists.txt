@@ -412,7 +412,8 @@ target_link_libraries(shooters_edge_hud PUBLIC ge_hud ge_console ge_assets ge_vf
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hud)
 
 # Its held weapons (view/): the free set's mounts, kicks and flashes, the hand that switches and
-# fires them, and the player's view-model cvars, over engine/viewmodel. No GPU: the `se-viewmodel`
+# fires them, and the player's view-model cvars, over engine/viewmodel, and the colour laid over the
+# whole view (screen_blend.hpp). No GPU: the `se-viewmodel`
 # lab draws them on the CPU's stage (skills: render, shooter). Headers are spelled
 # "shooters_edge/view/<file>.hpp".
 file(GLOB SHOOTERS_EDGE_VIEW_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/view/*.cpp)
@@ -436,13 +437,14 @@ target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net g
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_menu)
 
 # Its app half (app/): the picture's game side over the engine's passes and the brush world's
-# renderer: the effects (trails, bursts, dynamic lights, the screen's blend) and the looks. It
+# renderer: the effects (trails, bursts, dynamic lights) and the looks. It
 # needs the GPU; the game's GPU labs link it. Headers are spelled "shooters_edge/app/<file>.hpp".
 if(TARGET ge_brush_app)
   file(GLOB SHOOTERS_EDGE_APP_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/app/*.cpp)
   add_library(shooters_edge_app STATIC ${SHOOTERS_EDGE_APP_SOURCES})
   target_include_directories(shooters_edge_app PUBLIC ${PROJECT_SOURCE_DIR}/games)
   target_link_libraries(shooters_edge_app PUBLIC ge_render ge_brush_app ge_classic_app
+                                                shooters_edge_view
                                                 shooters_edge_enhance ge_console ge_morph ge_assets)
   if(TARGET shooters_edge_classicenhance_app)
     target_link_libraries(shooters_edge_app PUBLIC shooters_edge_classicenhance_app)
