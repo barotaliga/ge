@@ -171,6 +171,15 @@ TEST(the_picked_row_stays_picked_while_more_are_read) {
   d.library.run_now();
   d.open({});
   CHECK(d.page.count() == 2);
+  // Till he picks one it is the first, whatever is read in over it.
+  std::ofstream(dir / "new0.rec") << "x";
+  d.library.run_now();
+  d.page.refresh();
+  CHECK(d.page.selected() == 0 && d.page.selection()->name == "new0.rec");
+  fs::remove(dir / "new0.rec");
+  d.library.run_now();
+  d.page.refresh();
+  CHECK(d.page.count() == 2);
   d.press(&RecordingsInput::end);
   const std::string picked = d.page.selection()->path;
   std::ofstream(dir / "new.rec") << "x";
@@ -225,6 +234,63 @@ TEST(folders_are_added_changed_and_removed) {
   CHECK(d.settings.folders.empty() && d.page.folders().size() == 1);
   d.press(&RecordingsInput::back);
   CHECK(d.page.view() == RecordingsView::list);
+}
+
+// A demo that names nobody stands in its columns under its file's name; one not read yet is its
+// name alone. One player's score is no result.
+TEST(a_row_tells_what_its_file_tells) {
+  RecordingFacts nobody = match("tour.rec", "keep", 3000000), alone = match("run.rec", "well", 2),
+                 unread = match("later.rec", "", 1);
+  RecordedPlayer p;
+  p.name = "ada", p.score = -1;
+  alone.players = {p};
+  unread.read = ReadState::waiting;
+  Desk d;
+  d.open({nobody, alone, unread});
+  CHECK(d.page.label(0).empty() && d.page.cell(0, RecordingColumn::who) == "tour.rec");
+  CHECK(d.page.cell(0, RecordingColumn::map) == "keep");
+  CHECK(d.page.cell(1, RecordingColumn::who) == "ada");
+  CHECK(d.page.cell(1, RecordingColumn::score).empty());
+  CHECK(d.page.label(2) == "later.rec");
+}
+
+// In a narrow window the mode leaves first and the map stays; in a wide one the board stands beside
+// the list from 80 letters across.
+TEST(a_window_with_little_room_keeps_the_map_and_the_rows) {
+  Desk d;
+  RecordingFacts f = match("a.rec", "keep yard", 1000000);
+  f.mode = "4on4";
+  RecordedPlayer p;
+  p.team = "red", p.name = "ada";
+  f.players = {p};
+  f.teams = {{"red", 120}, {"blue", 90}};
+  d.open({f});
+  std::vector<std::string> said;
+  ge::ui::PageLetters blocks;
+  blocks.high = blocks.title = 16;
+  blocks.line = 18;
+  blocks.width =
+      blocks.title_width = [](std::string_view t) { return 16 * static_cast<float>(t.size()); };
+  float map_x = -1, board_x = -1;
+  blocks.words = [&](ge::ui::DrawList&, ge::ui::Vec2 at, std::string_view t, ge::ui::LetterRole) {
+    said.emplace_back(t);
+    if (t == "MAP") map_x = at.x;
+    if (t == "PLAYER") board_x = at.x;
+  };
+  blocks.name = [](ge::ui::DrawList&, ge::ui::Vec2, std::string_view) {};
+  blocks.mark = [](ge::ui::DrawList&, const ge::ui::Rect&) {};
+  const auto says = [&](std::string_view t) {
+    return std::find(said.begin(), said.end(), t) != said.end();
+  };
+  ge::ui::DrawList out;
+  out.begin(560, 844);
+  d.page.draw(out, blocks);
+  CHECK(says("MAP") && !says("MODE"));
+  said.clear();
+  out.begin(1280, 720);
+  d.page.draw(out, blocks);
+  CHECK(says("WHO") && says("MAP") && map_x > 0 && board_x > map_x);
+  CHECK(d.page.problems().empty());
 }
 
 TEST(every_view_fits_every_screen_and_its_rows_answer_the_pointer) {
