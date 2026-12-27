@@ -71,6 +71,11 @@ A game writes none of that. It hands over:
 | Its letters and pictures: the title, the buttons, the map's picture | `OwnLook::servers` (a `ServersSheet`) | the engine's letters |
 | SPACE, the server over its map: its own scoreboard, the same one its hub cards draw | `GameAdapter::hub_board`, with `sheet` naming the letters' picture; `OwnLook::server_preview` for a page of its own | the players in plain rows |
 
+**The keys told at a page's foot** are a word or two each: the key, then what it does ("enter join",
+"t spectate", "space back"). The shared sheet (`menu/letter_sheet.hpp`) writes the key in the value's
+ink, white in the classic looks, and the rest in the label's, so a game's letters fill both inks. In
+the look at a server UP and DOWN pick a player, LEFT and RIGHT go to the next server, SPACE goes back.
+
 Everything a server says is searched without more work: a word is looked for in its name, map,
 mode, mod, players and settings, and `key:value` and `ping:<60` narrow it. So put a thing players
 search for into the answer's own field, not into a caption. A mod is a field too (`game`): "only
