@@ -9,6 +9,7 @@
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/menu/figures.hpp"
@@ -111,7 +112,10 @@ void GameMenu::load_own_art() {
   if (own == nullptr || own->load == nullptr || own_files_ == nullptr) return;
   own_art_ = load_look(
       *own,
-      [files = own_files_](std::string_view path, std::vector<uint8_t>& store) {
+      [files = own_files_, game = game_files_](std::string_view path, std::vector<uint8_t>& store) {
+        // The player's own pictures come before the packs'.
+        if (game != nullptr && &game->vfs == files)
+          return ge::classic::content::find_art(*game, path, store);
         const ge::vfs::FileRef* f = ge::vfs::find(*files, path);
         if (f == nullptr || !ge::vfs::read(*files, *f, &store, nullptr)) store.clear();
         return std::span<const uint8_t>(store);

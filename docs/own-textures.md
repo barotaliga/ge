@@ -48,6 +48,8 @@ q3/baseq3/
     blue_norm.png                its bumps, beside it
 ```
 
+- The menus' and the status bar's pictures work the same way, under the names the game's packs give them
+  (`q3/baseq3/menu/art/fight_0.png`, `gfx/2d/bigchars.png`).
 - A picture is `.png`, `.tga` or `.jpg`. It may be up to 8 times as wide and tall as the game's own;
   a larger one is made smaller to that.
 - **Texture packs** are `.pk3`, `.pak`, `.pkz` or `.zip` files lying in `textures/`. It does not matter

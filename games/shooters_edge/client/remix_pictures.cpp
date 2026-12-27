@@ -62,9 +62,12 @@ menu::WornLook take_menu_look(const SearchPath& files, std::string_view game,
   return {look, load_look(
                     *look,
                     [kept](std::string_view path, std::vector<uint8_t>& store) {
-                      return ge::classic::content::find_file(*kept, path, store);
+                      return ge::classic::content::find_art(*kept, path, store);
                     },
-                    ge::classic::picture_upgrade(cache))};
+                    [kept, larger = ge::classic::picture_upgrade(*kept, cache)](
+                        std::string_view name, int w, int h, ge::ui::Image* out) {
+                      return larger(name, w, h, out);
+                    })};
 }
 
 bool remixed_crosshair(const RemixFiles& remix, ClassicPictures& pics) {
