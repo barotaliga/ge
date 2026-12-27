@@ -374,16 +374,27 @@ void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineS
 
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
                  render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                 const render::FrameTargets& targets, const render::FrameGroup& frame) {
+                 const render::FrameTargets& targets, const render::FrameGroup& frame,
+                 const std::function<void()>& solids_drawn) {
   if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
   MaterialDraw& d = over.draw;
+  const auto part = [&](const char* name, size_t from, size_t to) {
+    encode_calls_over(device, over, pipelines, rec, encoder, targets.hdr_view, targets.depth_view,
+                      targets.width, targets.height, over.under.frame, name, from, to,
+                      [&](wgpu::RenderPassEncoder& pass, size_t first, size_t last) {
+                        encode_material_calls(device, d, pipelines, pass, targets.width,
+                                              targets.height, first, last);
+                      });
+  };
   const size_t from = std::min(size_t(d.portal_calls), d.calls.size());
-  encode_calls_over(device, over, pipelines, rec, encoder, targets.hdr_view, targets.depth_view,
-                    targets.width, targets.height, over.under.frame, "material.over", from,
-                    d.calls.size(), [&](wgpu::RenderPassEncoder& pass, size_t first, size_t to) {
-                      encode_material_calls(device, d, pipelines, pass, targets.width,
-                                            targets.height, first, to);
-                    });
+  if (!solids_drawn) {
+    part("material.over", from, d.calls.size());
+    return;
+  }
+  const size_t solid = std::clamp(size_t(d.solid_calls), from, d.calls.size());
+  part("material.over", from, solid);
+  solids_drawn();
+  part("material.over.blend", solid, d.calls.size());
 }
 
 }  // namespace ge::brush::app

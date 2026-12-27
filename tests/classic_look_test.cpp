@@ -102,6 +102,23 @@ TEST(a_forced_colour_is_off_one_colour_or_top_and_bottom) {
   CHECK(lk::parse_forced_colours("off", "", &top, &bottom) && top == -1 && bottom == -1);
 }
 
+TEST(the_lights_throw_the_figures_shadows_or_the_game_draws_its_own_never_both) {
+  lk::Picture picture;
+  CHECK(lk::figures_cast(picture));
+  // Low: the lamps' own light throws them; without it (and without rays) nobody does.
+  picture.shadows_quality = "low";
+  CHECK(lk::figures_cast(picture));
+  picture.living = 0;
+  CHECK(!lk::figures_cast(picture));
+  picture.shadows_quality = "medium";
+  CHECK(lk::figures_cast(picture));
+  picture.ce.shadows = false;
+  CHECK(!lk::figures_cast(picture));
+  picture = {};
+  picture.classic = true;
+  CHECK(!lk::figures_cast(picture));
+}
+
 TEST(r_waterwarp_switches_the_wobble_under_water) {
   lk::Picture p;
   CHECK(lk::world_options(lk::Look::modern, {}, p).water_warp);

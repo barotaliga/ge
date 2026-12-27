@@ -244,13 +244,13 @@ void DiscordPresence::add_settings(ge::console::Console& con) {
        .related = "cl_discord_app discord"},
       &show_);
   con.cvars().bind({.name = "cl_discord_app",
-                    .fallback = "",
+                    .fallback = std::string(kDiscordApp),
                     .flags = ge::console::kArchive,
                     .help = "The number Discord knows this game by, from its developer portal. It "
                             "is public, never a password.",
                     .kind = ge::console::CvarKind::text,
-                    .values = "\"\": none, so nothing is shown on Discord (the default); NUMBER: "
-                              "the application's number, 17 to 20 figures",
+                    .values = "NUMBER: the application's number, 17 to 20 figures (ours is the "
+                              "default); \"\": none, so nothing is shown on Discord",
                     .related = "cl_discord discord"},
                    &app_);
   con.add_command("discord",
@@ -367,7 +367,7 @@ std::string DiscordPresence::answer(bool let_in, std::string_view name) {
 std::string DiscordPresence::status() const {
   if (show_ == 0) return "Discord is off: cl_discord 1 or 2 shows your friends what you play.";
   if (discord_ == nullptr)
-    return "Discord shows nothing: the game has no Discord number yet (cl_discord_app).";
+    return "Discord shows nothing: the game has no Discord number (cl_discord_app).";
   if (!discord_->connected()) return "The Discord app was not found on this computer.";
   const sv::Activity a = activity_of(playing_, 0, "se", show_ == 2);
   std::string line = "Discord shows " + shown(discord_->user().name, 32) + " in " + a.details;
