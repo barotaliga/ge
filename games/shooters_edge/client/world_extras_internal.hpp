@@ -21,6 +21,7 @@
 #include "render/liquid_wade.hpp"
 #include "render/underwater.hpp"
 #include "render/water.hpp"
+#include "shooter/footfalls.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/acid_ear.hpp"
 #include "shooters_edge/client/acid_things.hpp"
@@ -82,10 +83,14 @@ struct WorldExtras {
     double t = 0;             // s: when
     bool wet = false;         // its lowest point under a water body's level
     bool seen = false;
-    double still = -1e300;  // s: the last ring treading water set off
+    double still = -1e300;    // s: the last ring treading water set off
+    double through = -1e300;  // s: when it last fell through the surface, or leapt out
     ge::water::Strokes strokes;
   };
   std::vector<Swim> swims;
+  // Everyone's feet by the water, and which came down this frame (step_extras).
+  ge::shooter::Footfalls steps;
+  std::vector<ge::shooter::Footfall> landed;
   // The water bodies a round set a ring off on this frame (slot, world index): their rings sent
   // to the draw as the frame is prepared.
   std::vector<std::pair<int, int>> rung;
@@ -113,6 +118,12 @@ struct WorldExtras {
   double heard_t = -1e300;  // the frame acid_extras last ran for
 };
 
+// `ring` on its body and on every water body of the same surface near it (the world's index for its
+// rings, the slot for its draw), so it runs on across the pool's seams (world_extras.cpp).
+void ring_across(WorldExtras& x, const ge::water::Ring& ring);
+// The drawn water body (world index) whose box holds (`px`, `pz`) and whose level lies between `lo`
+// and `hi` (m, a figure's feet and head, a little past both), the nearest the middle; -1 none.
+int water_round(const WorldExtras& x, double px, double pz, double lo, double hi);
 // This frame's slimes and lavas as the renderer draws them, into `x.pools` and `x.lavas`
 // (world_extras_acid.cpp).
 void find_pools(WorldExtras& x);

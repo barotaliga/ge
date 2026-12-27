@@ -772,6 +772,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;
+  out.own_steps = l.own_steps;
   out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
   out.lent_hand = {};          // until it is lent (lent_hand.hpp)
   out.lent_hits.clear();

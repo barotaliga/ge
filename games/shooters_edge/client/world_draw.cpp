@@ -733,6 +733,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above, by_water, &f,
                f.figures);
     prepare_world_portals(d, f, fx, view);
+    step_extras(*f.extras, f.figures, fx, view.time_s);  // before the swimmers: a wader is none
     swim_extras(*f.extras, f.figures, view.time_s);
     acid_extras(*f.extras, f.figures, fx,
                 f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},

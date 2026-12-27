@@ -58,6 +58,7 @@
 #include "brush/lamp_flares.hpp"
 #include "brush/map.hpp"
 #include "gpu/device.hpp"
+#include "morph/feet.hpp"
 #include "render/frame.hpp"
 #include "render/morph.hpp"
 #include "render/morph_living.hpp"
@@ -524,6 +525,7 @@ struct WorldModels {
   std::vector<ge::render::MorphModel> shapes;
   FallenFigures fallen;    // the dead as bodies (v_ragdoll)
   FigureMemo figure_memo;  // the figures by a liquid as they stood (figure_boxes)
+  std::unordered_map<uint32_t, ge::morph::Feet> feet;  // by morph model, once by a liquid
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
   std::vector<ge::render::SpriteDraw> sprite_draws;

@@ -201,6 +201,11 @@ struct DemoSound {
   int16_t flash = -1;
 };
 
+// Whether a sound by this name is a player's footstep, in any game's files.
+inline bool is_footstep(std::string_view name) {
+  return name.starts_with("player/step") || name.starts_with("player/footsteps/");
+}
+
 // The extended protocol's look bytes. An entity's transparency: 254 and 255 (unset) solid, else
 // b / 254 (0 gone). A player's: b / 255 (255 solid). An entity's scale b / 16 (0 whole), a
 // player's b / 50. A colour-mod byte b / 32 (32 32 32: no tint).

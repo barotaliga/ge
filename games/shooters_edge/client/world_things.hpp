@@ -26,6 +26,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
 
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -152,6 +153,10 @@ struct ThingsCaster {
   int32_t entity = -1;  // a figure's entity (the water's rings track it); -1 an item or a shot
   int32_t thing = -1;   // an item's or a shot's entity (a slime knows it by it), of `matter`
   ge::water::Matter matter = ge::water::Matter::metal;
+  // A figure's feet in the pose drawn and the height it stands at (FigureBox's), world m.
+  int foot_count = 0;
+  std::array<ge::shooter::BodyFoot, ge::shooter::kMostBodyFeet> foot{};
+  float stands_at = 0;
 };
 
 // What a frame came to; good until the things' next frame.

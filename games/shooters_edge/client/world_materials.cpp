@@ -585,6 +585,9 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
     }
     FigureBox box{.entity = (thing ? c.thing : c.entity) + 1, .player = !thing, .crate = thing};
     if (thing) box.matter = c.matter;
+    box.foot_count = c.foot_count;
+    box.foot = c.foot;
+    box.stands_at = c.stands_at;
     if (measure_figure(points, box)) out.push_back(box);
   }
   for (const FigureBox& t : w.over_things.touches) {

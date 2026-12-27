@@ -35,6 +35,34 @@ constexpr float kOwnReachUnits = 7, kOwnReachOver = 2, kOwnSideUnits = 7;
 // A death that began this long ago or less is one the viewer saw begin (ms).
 constexpr int32_t kDyingMs = 200;
 
+void Q3Things::place_feet(const mo::Model& legs, int before, int frame, float back,
+                          const mo::TagPose& at, float middle_z, ThingsCaster& out) {
+  if (legs.frames.empty()) return;
+  const auto [found, fresh] = feet_.try_emplace(&legs);
+  if (fresh) {
+    std::vector<std::span<const float>> frames;
+    for (const mo::Frame& f : legs.frames) frames.emplace_back(f.positions);
+    found->second = mo::find_feet(frames, mo::kFileAxes);
+  }
+  const mo::Feet& feet = found->second;
+  const auto positions = [&](int f) {
+    return legs.frames[size_t(std::clamp(f, 0, int(legs.frames.size()) - 1))].positions.data();
+  };
+  const auto world = [&](const std::array<float, 3>& p, size_t k) {
+    return (at.origin[k] + p[0] * at.axis[0][k] + p[1] * at.axis[1][k] + p[2] * at.axis[2][k]) *
+           float(ge::brush::kUnitM);
+  };
+  out.foot_count = int(std::min(feet.feet.size(), out.foot.size()));
+  out.stands_at = (middle_z + ge::shooter::kPlayerMins.z) * float(ge::brush::kUnitM);
+  for (size_t i = 0; i < size_t(out.foot_count); ++i) {
+    // `back`: the share of the frame before still seen.
+    const mo::FootPose in =
+        mo::foot_in(feet, i, positions(frame), positions(before), back, mo::kFileAxes);
+    out.foot[i] = {{world(in.at, 0), world(in.at, 2), world(in.at, 1)},
+                   in.lift * float(ge::brush::kUnitM)};
+  }
+}
+
 void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
   // Team Arena's sphere is seen round its holder, by the holder's own eyes too.
   looks_.add_around(f, scene, fig, eyes_, list_, room_);
@@ -198,16 +226,19 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   // Its meshes throw its shadow under the moving lights, as it lies or stands; an unseen one's
   // shimmer throws none.
   const auto first = uint32_t(list_.size());
-  const auto casts = [&] {
+  const auto casts = [&](const mo::TagPose& at_legs) {
     if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
     casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
+    if (!look->files.legs.levels.empty())
+      place_feet(look->files.legs.levels[0], pose.legs_before, pose.legs_frame, pose.legs_back,
+                 at_legs, fig.origin.z, casters_.back());
     cast_.push_back(
         {fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
   };
   const gc::Q3FigurePlaces at = ca::add_q3_figure(list_, f.map->light_grid, *f.look, look->files,
                                                   look->look, pose, origin, on);
   if (own_body) {
-    casts();
+    casts(at.legs);
     add_own_weapon(f, scene, fig, &look->files.table, pose,
                    q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing));
     return;
@@ -215,7 +246,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   looks_.add_worn(f, scene, fig, at.torso, eyes_, list_, room_);
   add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
            pose.torso_back, memory, scene.time_ms);
-  casts();
+  casts(at.legs);
 }
 
 void Q3Things::add_fallen(const ThingsFrame& f) {
@@ -269,6 +300,9 @@ void Q3Things::add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const
   }
   if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
   casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
+  if (!body.body.model.levels.empty())
+    place_feet(body.body.model.levels[0], pose.before, pose.frame, pose.back,
+               place_of(fig.origin, turned), fig.origin.z, casters_.back());
   const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
   cast_.push_back({fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
 }
