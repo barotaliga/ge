@@ -33,7 +33,6 @@
 // ge:test tests/bake_bake_test.cpp
 #pragma once
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -50,11 +49,9 @@ struct Options {
   int filter = 1;         // the gathered light smoothed over (2 filter + 1)^2 luxels; 0: none
   uint32_t seed = 1;
   size_t workers = 0;  // 0: the pool's default
-  // Set by another thread to give the bake up (a window closing). Looked at before every luxel and
-  // every chart, so the bake returns within a few luxels' rays; nullptr: it runs to its end.
-  const std::atomic<bool>* stop = nullptr;
   // For a bake someone watches, or one that runs while a game does (core/side_work.hpp): how far it
-  // is (by the stage on the pool, by the piece beside a game), giving it up, and `beside_a_game` to
+  // is (by the stage on the pool, by the piece beside a game), giving it up (looked at before every
+  // luxel and every chart, so the bake returns within a few luxels' rays), and `beside_a_game` to
   // run it at the lowest priority. With neither it runs on the shared pool. The same bits every
   // way.
   core::Leg leg;
@@ -62,8 +59,7 @@ struct Options {
 };
 
 struct Lightmap {
-  bool stopped =
-      false;  // given up by Options::stop or `leg`: no size and no luxels, nothing to keep
+  bool stopped = false;  // given up by `leg`: no size and no luxels, nothing to keep
   uint32_t width = 0, height = 0;
   std::vector<float> rgb;  // irradiance, 3 a luxel, the scene's units (shown = albedo × E)
   // 4 a luxel: x, y, z the light's mean direction (world, pointing TO the light), its length the

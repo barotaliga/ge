@@ -225,10 +225,7 @@ Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats) {
   out.dir.assign(texels * 4, 0.0f);
   out.direct.assign(texels * 3, 0.0f);
   if (texels == 0) return out;
-  const auto stopped = [&] {
-    return options.leg.given_up() ||
-           (options.stop != nullptr && options.stop->load(std::memory_order_relaxed));
-  };
+  const auto stopped = [&] { return options.leg.given_up(); };
   const auto given_up = [] {
     Lightmap none;
     none.stopped = true;

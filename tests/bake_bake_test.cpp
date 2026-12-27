@@ -10,7 +10,6 @@
 // ge:skill testing render
 #include "bake/bake.hpp"
 
-#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -223,8 +222,8 @@ TEST(bake_same_bits_any_workers) {
   CHECK(rn > rf + 0.02f);
 }
 
-// A bake told to stop, before it starts or in the middle of its gathers, returns nothing to keep;
-// one whose flag stays down gives the bits of one without a flag.
+// A bake given up, before it starts or in the middle of its gathers, returns nothing to keep; one
+// watched, or run beside a game, gives the bits of one that is not.
 TEST(bake_stops_when_told) {
   Scene s;
   s.materials.push_back(Material{});
@@ -234,33 +233,24 @@ TEST(bake_stops_when_told) {
   l.colour[0] = l.colour[1] = l.colour[2] = 4;
   s.lights.push_back(l);
   CHECK(pack_charts(s, 128));
-  std::atomic<bool> stop{false};
   Options o;
   o.samples = 4;
   const Lightmap plain = bake_scene(s, o);
-  o.stop = &stop;
-  const Lightmap ran = bake_scene(s, o);
-  CHECK(!ran.stopped && ran.rgb == plain.rgb && ran.dir == plain.dir);
-
-  ge::core::SideJob job;  // watched, and beside a game: the same bits
-  o.stop = nullptr;
+  ge::core::SideJob job;
   o.leg = job.leg();
-  CHECK(bake_scene(s, o).rgb == plain.rgb && job.share() == 1);
+  const Lightmap ran = bake_scene(s, o);
+  CHECK(!ran.stopped && ran.rgb == plain.rgb && ran.dir == plain.dir && job.share() == 1);
   o.beside_a_game = true;
   const Lightmap beside = bake_scene(s, o);
   CHECK(beside.rgb == plain.rgb && beside.dir == plain.dir && beside.direct == plain.direct);
-  job.give_up();
-  CHECK(bake_scene(s, o).stopped);
-  o.leg = {};
   o.beside_a_game = false;
-  o.stop = &stop;
 
   o.samples = 4000;  // minutes of rays, were it to run to its end
   o.bounces = 50;
   Stats stats;
   std::thread closing([&] {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    stop = true;
+    job.give_up();
   });
   const Lightmap cut = bake_scene(s, o, &stats);
   closing.join();
