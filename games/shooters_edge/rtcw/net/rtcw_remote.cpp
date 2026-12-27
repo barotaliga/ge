@@ -165,31 +165,6 @@ constexpr int32_t kLives = 4;  // the kept value that counts a match's lives
 
 bool watches(const Player& ps) { return (ps.move_flags & gc::kRtcwFlagFollow) != 0; }
 
-// What the server says of the move: how long a class's tools take to charge, and the length the
-// moves are cut into.
-void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
-  const auto& strings = q.join->end.stream.game.strings;
-  const std::string& info = strings[size_t(ge::gen3::kCsServerInfo)];
-  const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
-  gc::RtcwMoveRules& rules = q.ahead.rules;
-  const auto number = [](const std::string& from, const char* key, int32_t unset) {
-    const std::string told = ge::gen3::packet_info_value(from, key);
-    return told.empty() ? unset : int32_t(std::atoi(told.c_str()));
-  };
-  rules.game_type = number(info, "g_gametype", gc::kRtcwGameObjective);
-  rules.soldier_charge_ms = number(info, "g_soldierChargeTime", 20000);
-  rules.engineer_charge_ms = number(info, "g_engineerChargeTime", 30000);
-  rules.medic_charge_ms = number(info, "g_medicChargeTime", 45000);
-  rules.lieutenant_charge_ms = number(info, "g_LTChargeTime", 40000);
-  const int32_t play_flags = number(info, "dmflags", 0);
-  q.ahead.silent = (play_flags & server::kRtcwPlaySilent) != 0;
-  q.ahead.no_clips = (play_flags & server::kRtcwPlayNoClips) != 0;
-  constexpr int32_t kUsualMs = 8, kLongestMs = 33;
-  const bool cut = number(system, "pmove_fixed", 0) != 0;
-  q.ahead.fixed_ms =
-      cut ? std::clamp(number(system, "pmove_msec", kUsualMs), kUsualMs, kLongestMs) : 0;
-}
-
 // A match's settings the server is told of, on until the player says otherwise.
 constexpr const char* kMatchTold[] = {"cg_autoReload", "cg_predictItems"};
 
@@ -331,9 +306,7 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     q.tracer.reset();
     q.ahead = {};
     q.ahead.solids = &q.solids;
-    if constexpr (kMatch) told_rules(q);
-    q.ahead.worn = gc::rtcw_worn(system_says(q, "sv_wear"), kRelease);
-    q.ahead.body = sh::body_boxes(system_says(q, "sv_body"));
+    rtcw_ahead_told(q.ahead, q.join->end.stream.game.strings);
     cl::rtcw_own_hands().words.clear();
     cl::rtcw_own_hands().playing = true;
   }

@@ -166,6 +166,8 @@ TEST(an_eye_is_told_the_board_again_when_something_in_it_moves) {
   CHECK(line().empty());
   match.players[5].state.stats[gc::kRtcwStatPlayerClass] = 3;
   CHECK(!line().empty() && line().empty());
+  match.strings[7] = "5";  // the Allies' score, which comes a frame after its scorer's
+  CHECK(line().starts_with("scores 2 0 5 "));
 }
 
 TEST(a_live_match_reaches_the_games_own_program_and_our_window_through_the_node) {
