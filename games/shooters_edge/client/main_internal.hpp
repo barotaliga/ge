@@ -220,10 +220,12 @@ struct LoadListenWorld {
 };
 
 struct TitleFrame {
-  std::function<void(double, double, std::basic_string_view<char>, double, bool, bool)> f;
+  std::function<void(double, double, std::basic_string_view<char>, double, bool, bool,
+                     std::basic_string_view<char>)>
+      f;
   void operator()(double a0, double a1, std::basic_string_view<char> a2, double a3, bool a4 = false,
-                  bool a5 = false) const {
-    f(a0, a1, a2, a3, a4, a5);
+                  bool a5 = false, std::basic_string_view<char> a6 = {}) const {
+    f(a0, a1, a2, a3, a4, a5, a6);
   }
 };
 

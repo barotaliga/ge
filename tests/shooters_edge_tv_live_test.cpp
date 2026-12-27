@@ -124,6 +124,37 @@ TEST(a_refusal_and_a_broken_wire_are_said_to_the_player) {
   CHECK(line == "This broadcast cannot be shown here.");
 }
 
+// What the middle of the screen says until there is a picture, second by second.
+TEST(a_viewer_with_no_picture_yet_is_told_what_it_waits_for) {
+  const std::vector<std::vector<uint8_t>> files = broadcast(72 * 4, 4);
+  cl::TvLive live;
+  cl::Timedemo t;
+  ge::tv::Watch watch;
+  std::string line, error;
+  CHECK(cl::tv_waiting_line(live, watch, 1000) == "Joining the broadcast...");
+  watch.have_header = true;  // a node that says nothing of when it starts
+  watch.stream = files[0];
+  CHECK(cl::tv_waiting_line(live, watch, 1000) == "Waiting for the match...");
+  watch.starts_said = watch.starts_fresh = true;
+  watch.starts_ms = 45'000;
+  CHECK(cl::tv_waiting_line(live, watch, 1000) == "Starts in 45 seconds");
+  CHECK(cl::tv_waiting_line(live, watch, 45'000) == "Starts in 1 second");
+  watch.blocks = 1;  // the first second is in: the lead is still to come
+  watch.stream = files[1];
+  cl::tv_live_take(live, watch, t, line, error);
+  CHECK(cl::tv_waiting_line(live, watch, 46'000) == "Starting");
+  watch.blocks = 2;
+  watch.stream = files[2];
+  CHECK(cl::tv_live_take(live, watch, t, line, error) == cl::TvLiveTake::opened);
+  CHECK(cl::tv_waiting_line(live, watch, 47'000).empty());
+  // Over before a picture came; turned away, the caller says why.
+  cl::TvLive none;
+  watch.ended = true;
+  CHECK(cl::tv_waiting_line(none, watch, 48'000) == "The broadcast is over");
+  watch.refused = "the broadcast is full";
+  CHECK(cl::tv_waiting_line(none, watch, 48'000).empty());
+}
+
 TEST(a_node_that_does_not_read_is_refused_and_no_broadcast_does_nothing) {
   cl::TvWatch w;
   cl::Timedemo t;
