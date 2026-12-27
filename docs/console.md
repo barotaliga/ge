@@ -730,6 +730,126 @@ Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.
 
 ## The recordings page
 
+`engine/replay/recordings_page.hpp`'s `RecordingsPage` is DEMOS: every recording a player has, found
+by typing and watched. It stands on the recordings library (`docs/replays.md` § The recordings
+library). A game hands it a `RecordingsSetup` (its library and library settings, the recordings
+inside its paks, and a check run on the chosen one) and calls `open`, then `input` once a frame
+until it says `play` (`chosen`), `leave` or `pick_folder`.
+
+- **The list** is what the library knows, in the order of `menu_demo_sort` (newest first unless the
+  player says otherwise), with date, map and score. Typing narrows it: a map, a player, a team, a
+  score, a date. While the library reads on, the picked row stays picked. The panel beside it shows
+  the picked match's scores; a narrow screen leaves the panel out.
+- **Scores.** SPACE opens the picked match's scores over the whole screen; SPACE or ESC closes them.
+  While the player types, SPACE is a letter; a step to another row ends the typing.
+- **Folders.** TAB lists the folders searched: the game's own, which stay, the player's
+  (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
+  the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder
+  off the list; the files stay.
+- **Playing.** ENTER runs the game's check: a refusal shows its reason and the page stays.
+- **Looks.** `draw` paints the engine's modern look over the frame and lists what did not fit in
+  `problems`. A game with its own look reads the page (`row`, `first_row`, `folders`, ...), draws,
+  and hands back its row boxes with `take_rows`.
+
+The `recordings` lab pictures every view over made-up matches.
+
+## The drop-down console
+
+| Command | What it does |
+| --- | --- |
+| `toggleconsole` | Opens or closes the console. |
+| `clear` | Empties the scrollback. |
+
+### Talk: chat and voice, for a multiplayer game
+
+A single-player game has no chat. A multiplayer game opts in with `console/talk.hpp`'s
+`add_talk` and a `TalkSpec` naming the routes it has (a team, the players near, one player); the
+lines go to the view's chat sender, which the game points at its network, and the game reads the
+voice keys each frame (`talk_voice`, the narrowest route held winning). Keys are bound only where
+the player bound nothing.
+
+| Command | Key | What it does |
+| --- | --- | --- |
+| `say <text>` | | A chat line to everyone. |
+| `say_team <text>` | | A chat line to your team. |
+| `say_near <text>` | | A chat line to the players near you (the game's server decides how near). |
+| `whisper <nick> <text>` | | A chat line to one player. |
+| `messagemode` | T | The chat line opened for everyone: Enter says it, Escape drops it. |
+| `messagemode2` | Y | The chat line for your team. |
+| `messagemode3` | U | The chat line for the players near you. |
+| `+voice` | V | Talk to everyone while held. |
+| `+voice_team` | B | Talk to your team while held. |
+| `+voice_near` | N | Talk to the players near you while held. |
+
+### Ignore lists: chat a player stops reading
+
+`console/chat_ignore.hpp` (`add_chat_ignore`): `ignore <name or number>`, `ignore_id`, `unignore`,
+`unignore_id`, `ignorelist`, `ignore_team`, `unignore_team`, `unignoreall`, `unignoreall_team`, and
+the settings `ignore_opponents` (0..2), `ignore_spec` (0..2) and `ignore_tv`; an ignored
+player's team chat still shows. The game
+reads each incoming chat line into a `ChatLine` (who said it and how) and keeps a `ChatRoster` of the
+players; `chat_ignored` says whether the line goes, and `chat_new_level` clears the players' flags
+on a new map. A dropped line reaches nothing: not the console, the chat sound or a trigger.
+
+The filters: `ignoretext <words>` drops a chat line that is wholly those words (`*` any run, `?`
+one character, `\` the next as written; case counts; 3 characters at least), `ignorenick <name>`
+a line said by that name (`name: `, `(name): `, after a leading `[...] `), whoever has it;
+`unignoretext` and `unignorenick` take one away (`all`: every one), and either alone lists them
+with the lines each dropped. They are kept until quit and need no roster.
+
+## Menu rows bound to the console
+
+A game's option pages are one table of rows (`engine/ui/menu_settings.hpp`, `ge::ui::SettingsMenu`,
+M106h1a) over the menu model. Each `SettingRow` names its page, id, words and kind, the name the
+console must know for it to be lit, and its route: nowhere, the client's settings (written at
+once as `<name> <value>`), the local server's (`sv <name> <value>`, held on the hosting page until
+`start`), or the hosting settings (written at `start`). The game wires `SettingsConsole` to its
+client console and, when one runs, its local server's, calls `refresh` when the menu opens and
+after the console changed something, and passes each frame's menu events to `handle`.
+
+- **Lit**: built, a game open if the row needs one, its needed name known as a setting or command
+  (a key row also needs its command's first word). Labels are always lit; back rows go dim in a
+  look without them, except on the pages in `keep_back_on`. A dim row is skipped by the focus and
+  lights by itself at the refresh after its name registers.
+- **Reading and writing**: toggles by a non-zero number, choices by equal numbers or equal words
+  ignoring case, sliders clamped (or shown reversed, as the percentage from the highest), an empty
+  value written as `""`. A bit row holds one bit (a toggle) or as many as its highest choice takes
+  of the number setting it needs, folded into a fresh read of that number. A mode list's choices
+  are its own then the words of `modes_from`, its setting the picked position.
+- **Key rows** show `???`, the key, or `<first> or <second>`, and a change asks the game to bind the
+  next key press (`SettingsOutcome::rebind`).
+- **Typed rows** read their setting when their page opens and while it is not on top, and write
+  `<name> "<words>"` (quotes taken out) on enter or on leaving the page when they changed. A
+  console field shows its words, two spaces and the value (`SET` for a set secret), cut to its
+  label column (`field_text`).
+- **Actions** run their line with each `{id}` replaced by that row's words on the page (text typed,
+  a choice's words, or its value when the table fixes them), each stripped to one console word;
+  nothing runs when a row is missing, dim, unpicked or empty. A `tab:<page>` row swaps the page on
+  top. `reset` puts back the default keys, then every client row's setting, then reads again.
+
+## The config and controls pages
+
+Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.hpp`,
+`engine/ui/menu_controls.hpp`).
+
+- **Configs.** `cfg_choices` gathers the runnable files: names ending `.cfg` (matched without
+  case, a bare `.cfg` refused) from each console folder in turn, then the content's top level,
+  sorted with case folded and one of each name kept (a folder's copy first). `ConfigPages` fills
+  the load page with a row per file (an empty-list row when there are none) above what the page
+  held already; pressing one runs `exec <file>` and closes the menu. The save page's typed name,
+  cleaned by `cfg_typed_name` (no slashes or quotes, no trailing `.cfg`), goes to
+  `writeconfig <name>`, which closes the menu too. `guard` dims the rows that open either page
+  while a level is running.
+- **Controls.** A game lists its moves (`Move`: the bound command, the row's words, an optional
+  tab, older spellings of the command). `ControlsPage` builds one page per tab (`<page>`, then
+  `<page>_<tab>`), each led by a row per tab (`tab:<page>`, swapped with `swap_to_tab`), then a
+  row per move (`c<n>`). A row shows the move's game-mode keys (`keys_label`: `---` for none,
+  upper case, `WHEEL UP`/`WHEEL DN`, as many as fit twelve characters), counting a key bound to
+  any spelling or synonym of the command. A changed row asks the game for a key; `bind` sets it
+  (a move holding two keys loses both first) and `clear` unbinds every key of the move.
+
+## The recordings page
+
 `engine/ui/recordings_page.hpp`'s `RecordingsPage` is DEMOS: a recorded game picked off the disk
 and watched. A game hands it a `RecordingsSetup` (the extensions, its own places, the player's
 places or the usual ones, the recordings inside its paks, and a check run on the chosen file) and

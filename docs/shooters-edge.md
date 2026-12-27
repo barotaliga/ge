@@ -1514,7 +1514,7 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    baseline is wired, never built again: settings rows bound to the console
    (`engine/ui/menu_settings.hpp`), the config and controls pages (`menu_config_pages.hpp`,
    `menu_controls.hpp`), the screenshots and recordings pages (`engine/capture/gallery_page.hpp`,
-   `engine/ui/recordings_page.hpp`), the server browser (`engine/browser/server_browser.hpp`), the
+   `engine/replay/recordings_page.hpp`), the server browser (`engine/browser/server_browser.hpp`), the
    scoreboard model and keys overlay (`engine/hud/scoreboard.hpp`, `keys_overlay.hpp`), the letter
    kit (`engine/ui/letter_kit.hpp`); the `layering` skill's § The baseline. And its place on the hub:
    its look (`hub/looks.hpp`) and its own scoreboard's code run on a server's record
