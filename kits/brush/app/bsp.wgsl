@@ -237,6 +237,7 @@ struct Light {
   // x: its shadow's first layer (six a light), -1 none; y: its source's size^2, m^2; z: 1 a dynamic
   // light added to the lightmaps (colour its middle's light, pos.w its radius); w: an aimed
   // light's full-light cosine, or for a dynamic light 1 when it adds a share of the face's own
+  // (under 0: an aimed one's full-light cosine, negated)
   info: vec4f,
   // xyz: the way an aimed light points; w: its cone's edge's cosine (-2: lit all round)
   spot: vec4f,
@@ -1166,6 +1167,9 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f, pixel: vec2
     let core2 = kDlightCoreM * kDlightCoreM;
     var f = at_match * (kDlightMatchM * kDlightMatchM + core2) / (d * d + core2) * edge * edge *
             facing;
+    if (l.info.w < 0.0) {  // an aimed lamp's cone
+      f *= smoothstep(l.spot.w, -l.info.w, dot(q, l.spot.xyz) / max(d, 1e-4));
+    }
     // Across a pool's surface: its share through, and the figures' shadows along the bent path.
     var w = Through(p, 1.0, false);
     if (!dry) {

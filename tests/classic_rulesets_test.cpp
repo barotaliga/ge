@@ -9,6 +9,7 @@
 // ge:skill classic testing
 #include "shooters_edge/classic/rulesets.hpp"
 
+#include <algorithm>
 #include <span>
 #include <string>
 #include <string_view>
@@ -160,6 +161,17 @@ TEST(a_classic_book_holds_the_window_settings) {
   for (const std::string& l : con.output())
     said = said || l.find("r_enhance is locked by the duel ruleset.") != std::string::npos;
   CHECK(said);
+}
+
+// The lamp on a player's chest is no help a competition allows, in any game that has one.
+TEST(the_flashlight_is_off_in_every_competition) {
+  for (const auto& book : {cl::qw_rulesets(), cl::q2_rulesets(), cl::competition_rulesets()})
+    for (const gc::Ruleset& r : book) {
+      const bool held = std::ranges::any_of(r.locks, [](const gc::RuleLock& l) {
+        return l.name == "r_flashlight" && l.value == "0";
+      });
+      CHECK_MSG(held == !r.locks.empty(), std::string(r.name));
+    }
 }
 
 TEST(the_strict_sets_keep_scripts_off_the_team_macros) {
