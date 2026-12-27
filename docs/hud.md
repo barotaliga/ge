@@ -179,9 +179,9 @@ from any name. Both are off until set, and neither leaves a name empty.
 ### The crosshair
 
 `hud/crosshair.hpp` is any game's crosshair as the player sets it: `crosshair` (0 none, 1 the
-game's own mark, 2..7 marks painted in code: a dot, a cross, a cross open at the middle, a ring, a
-ring and a dot, an X), `crosshair_color` (empty the mark's own colours, one number a colour of the
-game's palette, or "R G B"), `crosshair_size` and `crosshair_alpha`. A game registers the cvars over
+game's own mark), `r_crosshair` (its style: 0 or empty the game's own look, 1..10 the ten below),
+`crosshair_color` (empty the mark's own colours, one number a colour of the game's palette, or
+"R G B"), `crosshair_size` and `crosshair_alpha`. A game registers the cvars over
 its `CrosshairSettings` (`add_crosshair_cvars`), and the values the settings hold at that call are
 the cvars' defaults, so each game keeps its own. `crosshair_picture` turns the settings, the game's
 own mark and its palette into a `Picture` any screen draws: Shooter's Edge's HUD element
@@ -195,6 +195,16 @@ pixels (one art pixel each) times `crosshair_size`, tinted and faded alike, even
 The game reads it by name (`CrosshairSettings::read_image`; Shooter's Edge's
 `client/picture_files.hpp`: `crosshairs/<name>` as a TGA, PNG, JPEG or PCX), once each time the
 name changes; a name that does not read leaves the mark, with one line on the console.
+
+**The ten styles** (`hud/crosshair_styles.cpp`) are the same in every game: a dot, an open cross, a
+cross and a dot, a T open above, a ring, a broken ring, side arcs, a chevron, needles and a horizon
+line. They are drawn as shapes at the screen's own pixels, sized for a 1080-line screen and grown with
+it: a straight stroke is always an even number of whole pixels round the middle, so it is as sharp at
+2160 lines as at 720, and a thin half-black rim keeps the white readable on a bright wall. A game draws
+one so: once it knows a crosshair shows at all (its own setting is not "none"), it asks
+`draws_crosshair_style`, and then calls `draw_crosshair_style` with `crosshair_tint`'s colour at the
+place its own mark would stand, instead of drawing `crosshair_picture`'s. The player's
+`crosshair_image` wins over a style. `crosshair_style_name` names them for a menu's row.
 
 ### The corner readouts
 
