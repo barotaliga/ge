@@ -43,7 +43,11 @@ licence.** GPL-2.0-or-later source (the classic Quake games) is read only for co
 GPL-2.0-or-later directories; GPL-3.0-or-later source (Doom 3) only for GPL-3.0-or-later modules,
 never for GPL-2.0 code; and no GPL source for anything on the MPL-2.0 side, in that session or
 later in it. The tree's own GPL directories are GPL source too: a session that opens
-`genres/shooter/` to work there records it like any other. The session is the unit, because what it has read stays in its context: a session
+`genres/shooter/` to work there records it like any other, as `--source=ge`. **One direction is open**
+(the owner's decision, 2026-12-27): a session that has read THIS TREE'S OWN GPL-2.0-or-later code may
+write GPL-3.0-or-later code, whose modules are built on it. An original's GPL-2.0 source is not
+covered, whoever has read GPL-3.0 code writes no GPL-2.0 or MPL code, and whoever has read any
+GPL-2.0 code writes no MPL code. The session is the unit, because what it has read stays in its context: a session
 that has read one licence's source and is then asked for work elsewhere hands that work to
 another session (the coordinator starts one), never does it "from the facts".
 
@@ -54,7 +58,7 @@ node tools/lift.mjs check                                       # in make preche
 
 `read` records the licence in this checkout (`.cache/lift/read.json`, never committed); `check`
 fails every changed code file (C, C++, WGSL, scripts) whose directory is under another licence,
-and two licences read fail everything. Prose (docs, skills) and the build's file lists implement
+and two licences read fail everything, but for our own GPL-2.0-or-later code beside GPL-3.0. Prose (docs, skills) and the build's file lists implement
 nothing and pass. Reading permissive source needs no record. Planning work for another session
 is not implementing: a GPL session may write a brief, never the code.
 
@@ -78,6 +82,15 @@ nothing depends on remembering it.
   settings, so `make precheck` first runs `licence-guard.mjs sweep`: the same rules over every
   tool call in the session's transcript (`CLAUDE_CODE_SESSION_ID`, `~/.claude/projects`), and
   then `lift.mjs check` holds the change to what was found.
+- **The statement.** A project thread's container keeps no transcript, so there the sweep has
+  nothing to read, and nothing is never "no reads": precheck stops until the session says what it
+  has read. `node tools/lift.mjs read none` when it has seen no line of GPL source; else
+  `lift.mjs read <spdx> --source=<project>` for each source (`--source=ge`: this tree's own). **Read means any line that reached
+  you**, a line in a search's results included, from an original game or from this tree's own GPL
+  directories. So limit every search to the directories of your licence. The statement is kept
+  under the session's id (`.cache/lift/said.json`): a restarted session, or another one in the
+  same checkout, makes its own, while a recorded read keeps binding the checkout. Precheck's last
+  line says which it stood on, the transcript or the session's word; put that line in the PR.
 
 This checkout's own GPL directories never set the record through the hook: a search of the tree
 would reach them at every turn. Opening their code for MPL work is still the rule above, held by
