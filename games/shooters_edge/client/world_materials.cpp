@@ -162,10 +162,9 @@ struct WorldMaterials {
   bool begun = false;
   float near_units = 4;  // the classic picture's last view's near plane
   ba::PortalView through;
-  std::span<const ba::PlacedMesh> over_meshes;
-  std::span<const ThingsCaster> over_casters;
-  std::span<const FigureBox> over_touches;
-  std::span<const LiquidStrike> over_strikes;
+  ThingsDrawn over_things;
+  const br::LightGrid* over_grid = nullptr;  // the map's own light where they stand
+  std::vector<int32_t> over_figures;         // each mesh's number in the living light, -1 none
   std::vector<ba::DynamicLight> over_lit;
   uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
@@ -567,12 +566,12 @@ std::array<float, 3> in_world(const ba::ScenePlace& at, const float p[3]) {
 void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
                        const void* ctx, std::vector<FigureBox>& out) {
   thread_local std::vector<float> points;
-  for (const ThingsCaster& c : w.over_casters) {
+  for (const ThingsCaster& c : w.over_things.casters) {
     const bool thing = c.entity < 0;
-    if ((thing && c.thing < 0) || size_t(c.first) + c.count > w.over_meshes.size()) continue;
+    if ((thing && c.thing < 0) || size_t(c.first) + c.count > w.over_things.meshes.size()) continue;
     points.clear();
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
-      const ba::PlacedMesh& mesh = w.over_meshes[m];
+      const ba::PlacedMesh& mesh = w.over_things.meshes[m];
       if (mesh.vertices.empty()) continue;
       if (points.empty()) {  // by its first point: a figure is a step or two about it
         const std::array<float, 3> p = in_world(mesh.place, mesh.vertices[0].pos);
@@ -588,24 +587,29 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
     if (thing) box.matter = c.matter;
     if (measure_figure(points, box)) out.push_back(box);
   }
-  for (const FigureBox& t : w.over_touches) {
+  for (const FigureBox& t : w.over_things.touches) {
     const double at[3] = {t.lo[0], t.lo[1], t.lo[2]};
     if (near(ctx, at)) out.push_back(t);
   }
 }
 
-std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w) { return w.over_strikes; }
+std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w) {
+  return w.over_things.strikes;
+}
 
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
-                       std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes) {
+                       std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes,
+                       std::vector<int>* keys) {
   if (!w.begun) return;
   thread_local std::vector<std::array<float, 3>> placed;  // a mesh's points in the world, once each
-  for (const ThingsCaster& c : w.over_casters) {
-    if (size_t(c.first) + c.count > w.over_meshes.size()) continue;
+  const std::span<const ThingsCaster> casters = w.over_things.casters;
+  for (size_t which = 0; which < casters.size(); ++which) {
+    const ThingsCaster& c = casters[which];
+    if (size_t(c.first) + c.count > w.over_things.meshes.size()) continue;
     const size_t first = triangles.size();
     ba::CasterBox box{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
-      const ba::PlacedMesh& mesh = w.over_meshes[m];
+      const ba::PlacedMesh& mesh = w.over_things.meshes[m];
       placed.resize(mesh.vertices.size());
       std::ranges::transform(mesh.vertices, placed.begin(),
                              [&](const ba::SceneVertex& v) { return in_world(mesh.place, v.pos); });
@@ -635,7 +639,33 @@ void materials_casters(const WorldMaterials& w, const double eye_m[3], double re
     box.count = uint32_t((triangles.size() - first) / 3);
     box.owner = c.entity >= 0 ? c.entity : c.thing;
     boxes.push_back(box);
+    if (keys != nullptr) keys->push_back(thing_key(casters, which));
   }
+}
+
+bool materials_living_due(const WorldMaterials& w, const gr::Relight& light) {
+  return w.made_over && w.read->things != nullptr && w.read->over.draw.living.light != &light;
+}
+
+void add_materials_living(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
+                          WorldMaterials& w, const gr::Relight& light) {
+  if (materials_living_due(w, light))
+    ba::add_material_living(device, pipelines, w.read->over.draw, light);
+}
+
+void materials_lit(const WorldMaterials& w, std::vector<LitThing>& out) {
+  out.clear();
+  if (w.begun && w.read->over.draw.living.light != nullptr)
+    lit_things(w.over_things, w.read->over.scene, out);
+  if (w.over_grid == nullptr) return;
+  for (LitThing& t : out) own_light(*w.over_grid, w.read->over.scene.look, t);
+}
+
+void materials_lit_by(WorldMaterials& w, std::span<const LitThing> things,
+                      std::span<const int32_t> figures) {
+  w.over_figures.assign(w.over_things.meshes.size(), -1);
+  for (size_t t = 0; t < things.size() && t < figures.size(); ++t)
+    std::fill_n(w.over_figures.begin() + things[t].first, things[t].count, figures[t]);
 }
 
 void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vector<float>& triangles,
@@ -683,10 +713,9 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
                                                        const ba::MaterialView& eye,
                                                        const FxFrame* fx) {
   w.looks_through = false;
-  w.over_meshes = {};
-  w.over_casters = {};
-  w.over_touches = {};
-  w.over_strikes = {};
+  w.over_things = {};
+  w.over_grid = nullptr;
+  w.over_figures.clear();
   w.over_lit.clear();
   w.begun = w.made_over;
   if (!w.made_over) return {};
@@ -708,10 +737,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
   const ThingsDrawn drawn = r.things->frame(frame);
-  w.over_meshes = drawn.meshes;
-  w.over_casters = drawn.casters;
-  w.over_touches = drawn.touches;
-  w.over_strikes = drawn.strikes;
+  w.over_things = drawn;
+  w.over_grid = &map.light_grid;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
   for (const ba::MovingLight& l : drawn.lights) {
@@ -733,7 +760,8 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   ba::MaterialView from = eye;
   from.sight = &map;
   from.portals = r.portals;
-  from.meshes = w.over_meshes;
+  from.meshes = w.over_things.meshes;
+  from.figures = w.over_figures;
   from.no_sky = w.engine_sky;
   if (w.looks_through) {
     float view_proj[16], inverse[16], at[3], plane[4];
@@ -847,8 +875,8 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     eye.lights = drawn.lights;
     eye.cast.on = drawn.casts;
     eye.cast.batch = drawn.cast_batch;
-    w.over_meshes = drawn.meshes;  // the figures seen through walls read them (materials_bodies)
-    w.over_casters = drawn.casters;
+    w.over_things.meshes = drawn.meshes;  // the figures seen through walls (materials_bodies)
+    w.over_things.casters = drawn.casters;
     w.begun = true;
     w.things_meshes = uint32_t(drawn.meshes.size());
     w.things_lights = uint32_t(drawn.lights.size());

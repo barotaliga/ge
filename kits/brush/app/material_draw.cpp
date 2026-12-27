@@ -10,6 +10,7 @@
 
 #include "brush/app/material_draw_internal.hpp"
 #include "brush/app/material_surface.hpp"
+#include "render/relight.hpp"
 
 namespace ge::brush::app {
 
@@ -254,7 +255,7 @@ void stage_sun(MaterialDraw& d, const SceneMaterial& sky, const SunPlace& at) {
 }
 
 uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const MaterialDraw& draw,
-                      const wgpu::ShaderModule& module, const MaterialDraw::State& state) {
+                      const StageShader& shader, const MaterialDraw::State& state) {
   const auto& [src, dst, depth_write, depth_test, cull, offset] = state;
   wgpu::VertexAttribute attrs[5] = {};
   const uint64_t offsets[5] = {offsetof(SceneVertex, pos), offsetof(SceneVertex, st),
@@ -289,7 +290,7 @@ uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const Ma
   target.writeMask =
       wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue;
   wgpu::FragmentState fragment{};
-  fragment.module = module;
+  fragment.module = shader.module;
   fragment.entryPoint = "fs_main";
   fragment.targetCount = 1;
   fragment.targets = &target;
@@ -311,14 +312,18 @@ uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const Ma
     depth.depthBias = -2;
     depth.depthBiasSlopeScale = -1;
   }
-  const std::string label = std::string(draw.over ? "material.over." : "material.") +
+  const std::string label = std::string(!shader.label.empty() ? shader.label
+                                        : draw.over           ? "material.over."
+                                                              : "material.") +
                             std::to_string(src) + "." + std::to_string(dst) +
                             (depth_write ? ".w" : ".-") + std::to_string(depth_test) +
                             std::to_string(cull) + (offset ? ".o" : "");
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = wgpu::StringView(label.data(), label.size());
-  desc.layout = r::make_pipeline_layout(device, "material", {draw.frame_layout, draw.pair_layout});
-  desc.vertex.module = module;
+  desc.layout = shader.layout ? shader.layout
+                              : r::make_pipeline_layout(device, "material",
+                                                        {draw.frame_layout, draw.pair_layout});
+  desc.vertex.module = shader.module;
   desc.vertex.entryPoint = "vs_main";
   desc.vertex.bufferCount = 1;
   desc.vertex.buffers = &layout;
@@ -671,13 +676,15 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
 
   std::vector<std::string_view> features;
   if (d.over && wears_surfaces(scene)) features.push_back("surface");
+  // What these two reach alone: the living light's half needs a group this one does not bind.
+  static constexpr std::array<std::string_view, 2> kEntries = {"vs_main", "fs_main"};
   const wgpu::ShaderModule module =
-      gpu::create_shader(device, wgsl::material, {features, {}}, "material");
+      gpu::create_shader(device, wgsl::material, {features, kEntries}, "material");
   const auto need = [&](const MaterialDraw::State& state) {
     // A mirror's view draws the same state with the other face culled.
     for (const MaterialDraw::State& one : {state, flipped(state)}) {
       if (d.pipelines.find(one) == d.pipelines.end() && (one == state || views == 2)) {
-        d.pipelines.emplace(one, add_pipeline(device, pipelines, d, module, one));
+        d.pipelines.emplace(one, add_pipeline(device, pipelines, d, {module, {}, {}}, one));
       }
     }
   };
@@ -754,6 +761,10 @@ void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& 
   uint32_t bound = ~0u;
   int buffers = -1;  // 0 the map's, 1 the frame's own, 2 the map's by the frame's indices
   bool held = false;
+  if (d.living.light != nullptr) {  // read by the living light's pipelines alone
+    pass.SetBindGroup(2, d.living.none_group);
+    pass.SetBindGroup(3, d.living.light->group);
+  }
   for (size_t i = from; i < to; ++i) {
     const MaterialDraw::Call& call = d.calls[i];
     if (call.held != held) {

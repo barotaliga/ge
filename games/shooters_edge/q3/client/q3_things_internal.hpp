@@ -368,7 +368,8 @@ class Q3Things final : public WorldThings {
   // for his shots in the modern look (with_own_shots); `tip_drawn_`: a weapon of the game's own.
   Vec3f tip_{}, tip_now_{};
   bool tip_drawn_ = false, tip_drawn_now_ = false;
-  bool own_plain_ = false;  // his weapon stopped being built up: he fired
+  uint32_t held_first_ = 0, held_count_ = 0;  // the gun before his eyes, among the frame's meshes
+  bool own_plain_ = false;                    // his weapon stopped being built up: he fired
 };
 
 }  // namespace detail::q3_things

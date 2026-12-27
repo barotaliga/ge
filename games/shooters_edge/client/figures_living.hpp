@@ -45,6 +45,7 @@ void seat_guests(GuestSeats& seats, std::span<const ge::brush::app::DynamicLight
 struct FiguresLiving {
   struct Kept {
     ge::relight::BodyLight now, shown;
+    ge::relight::BodyLight lifted;   // `shown` held to least_living_light, where it was asked for
     ge::relight::BodyMemory memory;  // what `now` is made of, read anew a part at a time
     double at[3] = {0, 0, 0};
     double asked_s = -1;  // the clock when it was last asked for; under 0: never
@@ -66,9 +67,17 @@ void begin_living_figures(FiguresLiving& f, const ge::brush::app::BspLiving* wor
 // The figure that stands in the box `lo`..`hi` (engine metres): the number its draws carry
 // (MorphDraw::figure), or -1 past the most a frame lights. An entity asked for twice in a frame is
 // one figure. Its light is taken at `lit_at`, or in the middle of the box (null). `round_m`: how
-// far from that middle it reaches, where the caller knows it (0: to the box's corners).
+// far from that middle it reaches, where the caller knows it (0: to the box's corners). `casts`
+// false: it is lit and throws no shadow of its own, on itself neither. `shaded` false: no figure's
+// shadow falls on it (render/relight.hpp's `shaded`), as on the gun before the viewer's own eyes.
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
-                      const double* lit_at = nullptr, float round_m = 0);
+                      const double* lit_at = nullptr, float round_m = 0, bool casts = true,
+                      bool shaded = true);
+// THE LEAST LIGHT OF A FIGURE asked for this frame (living_figure), in the frame's whites, taken
+// over all its sides: where the map's lamps leave it less, their light and the room's are raised
+// alike, so it keeps its lit side, its colour and its shadows. The moment's lights come on top as
+// they are.
+void least_living_light(FiguresLiving& f, int entity, const float least[3]);
 // THE MAP'S LIGHT AT A POINT (engine metres), as its faces show it there: what a face turned to
 // `normal` takes, or (null) what smoke hanging there takes from all sides. In the frame's whites: a
 // thing of colour c shows c times it. The moment's lights are the caller's.

@@ -170,6 +170,8 @@ struct ThingsDrawn {
   bool casts = false;
   // The game's limit on a casting body's vertices (brush::app::CastRules::batch).
   uint32_t cast_batch = 1000;
+  // The gun before the viewer's own eyes: `held_count` meshes from `held_first` (0: none drawn).
+  uint32_t held_first = 0, held_count = 0;
 };
 
 // One row of what the things read (`WorldThings::list_models`): its name, its size in bytes (0
