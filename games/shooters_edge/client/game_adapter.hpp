@@ -81,6 +81,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/page_files.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "viewmodel/held.hpp"
@@ -225,6 +226,9 @@ struct GameAdapter {
   // Its scoreboard laid out from a server's record, for the hub's match cards (hub_board.hpp);
   // null: the hub's plain rows.
   const HubBoard* hub_board = nullptr;
+  // What its picture is read from, for a hub's page that fetches only a match's files
+  // (page_files.hpp); null: what a recording's lists name, and the map's.
+  const PageFiles* page_files = nullptr;
 };
 
 // The home game's adapter: the first client row (client_module.hpp, in SE_GAMES's order) with

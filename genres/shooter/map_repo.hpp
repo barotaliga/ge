@@ -124,6 +124,9 @@ bool map_repo_step(MapRepoFetch& f, double now_s);
 void map_repo_cancel(MapRepoFetch& f);
 // The bytes come so far, for a progress line.
 uint64_t map_repo_received(const MapRepoFetch& f);
+// How many bytes that will be: the length the answer gave of the one file being fetched. 0 while it
+// is not known (no answer yet, an answer without a length, a package of many files).
+uint64_t map_repo_total(const MapRepoFetch& f);
 // The address of the repository a finished fetch came from, for a person ("" when none did).
 std::string map_repo_page(const MapRepoFetch& f);
 

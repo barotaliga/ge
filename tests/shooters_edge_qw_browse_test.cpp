@@ -64,6 +64,35 @@ TEST(classic_status_reply_reads_the_relays_streaming_the_match) {
   CHECK(info.relays.size() == 1 && info.relays[0].viewers == 14);
 }
 
+TEST(a_relay_named_by_its_host_is_kept_as_text) {
+  gn::ServerInfo info;
+  CHECK(
+      read("\\hostname\\cup duel\\map\\dm4\n"
+           "qtv 1 \"by name\" \"4@tv.example.org:28000\" 2\n"
+           "qtv 2 \"no port\" \"4@tv.example.org\" 2\n"
+           "qtv 3 \"words\" \"4@tv example:28000\" 2\n"
+           "qtv 4 \"a flag\" \"4@--port=1:28000\" 2\n"
+           "qtv 5 \"no such port\" \"4@tv.example.org:70000\" 2\n",
+           info));
+  CHECK(info.relays.size() == 1 && info.relays[0].host == "tv.example.org:28000");
+  CHECK(info.relays.size() == 1 && info.relays[0].at.port == 0 && info.relays[0].id == "4");
+  CHECK(info.relays.size() == 1 && gn::relay_place(info.relays[0]) == "tv.example.org:28000");
+}
+
+TEST(a_players_colours_are_rows_a_board_can_draw) {
+  gn::ServerInfo info;
+  CHECK(
+      read("\\map\\dm3\n"
+           "1 0 5 25 \"wild\" \"\" 255 -1\n"
+           "2 0 5 25 \"mixed\" \"\" 4 12\n"
+           "3 0 5 25 \"short\"\n",
+           info));
+  CHECK(info.roster.size() == 3);
+  CHECK(info.roster[0].top == 13 && info.roster[0].bottom == 0);
+  CHECK(info.roster[1].top == 4 && info.roster[1].bottom == 12);
+  CHECK(info.roster[2].top == gn::kNoColourRow && info.roster[2].bottom == gn::kNoColourRow);
+}
+
 TEST(classic_status_reply_read) {
   gn::ServerInfo info;
   CHECK(
@@ -87,6 +116,8 @@ TEST(classic_status_reply_read) {
   CHECK(info.roster[1].name == "bravo two");
   CHECK(info.roster[1].frags == -2);
   CHECK(info.roster[1].team == "blue");
+  CHECK(info.roster[0].top == 4 && info.roster[0].bottom == 4);
+  CHECK(info.roster[1].top == 13 && info.roster[1].bottom == 13);
   CHECK(info.roster[2].spectator);
   CHECK(info.roster[2].name == "watcher");
   CHECK(info.roster[2].ping_ms == 30);
