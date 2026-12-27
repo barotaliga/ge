@@ -25,6 +25,7 @@
 
 #include <filesystem>
 #include <list>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -57,6 +58,9 @@ class MapPictures {
   // Whether the packs a match is played with hold `map`: of a game with two programs the
   // multiplayer one's, whichever are open.
   bool match_holds(const std::string& map);
+  // The packs' own small picture of a map only the other program's packs hold; null: there is none,
+  // or the open packs hold the map.
+  const ge::ui::Image* apart(const std::string& map);
 
   // Where a map's picture is kept; empty: the game's files hold no such map, or nothing is kept.
   std::filesystem::path file_of(const std::string& map);
@@ -79,9 +83,10 @@ class MapPictures {
   VideoPlace place_;
   const SearchPath* files_ = nullptr;
   std::optional<SearchPath> other_;  // the other program's; a folder of "": they did not open
-  std::list<Known> known_;           // the last used first
-  std::string wanted_;               // since the last frame
-  std::string resting_;              // wanted since `since_`
+  std::map<std::string, ge::ui::Image> apart_;  // `apart`'s, by map; empty: there is none
+  std::list<Known> known_;                      // the last used first
+  std::string wanted_;                          // since the last frame
+  std::string resting_;                         // wanted since `since_`
   double since_ = 0, look_ = 0;
   long pid_ = 0;  // drawing `drawing_` into `file_`
   std::string drawing_;

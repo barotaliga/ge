@@ -37,6 +37,15 @@ size_t map_bytes(const SearchPath& files, const pf::GameProfile& game, const std
       .size();
 }
 
+// The small picture the packs keep of `map`; empty: they keep none.
+ge::ui::Image packs_own(const SearchPath& files, const std::string& map) {
+  ge::ui::Image image;
+  if (std::optional<ge::assets::Image> own =
+          ge::classic::content::open_picture(files, "levelshots/" + map))
+    image.width = own->width, image.height = own->height, image.rgba = std::move(own->rgba);
+  return image;
+}
+
 }  // namespace
 
 void MapPictures::show_game(VideoPlace place, const SearchPath& files) {
@@ -46,6 +55,7 @@ void MapPictures::show_game(VideoPlace place, const SearchPath& files) {
   place_ = std::move(place);
   files_ = &files;
   other_.reset();
+  apart_.clear();
 }
 
 const SearchPath* MapPictures::other() {
@@ -68,6 +78,13 @@ const SearchPath* MapPictures::holder(const std::string& map) {
   if (map_bytes(*files_, *game, map) > 0) return files_;
   const SearchPath* apart = other();
   return apart != nullptr && map_bytes(*apart, *game, map) > 0 ? apart : nullptr;
+}
+
+const ge::ui::Image* MapPictures::apart(const std::string& map) {
+  const auto [at, is_new] = apart_.try_emplace(map);
+  if (const SearchPath* in = is_new ? holder(map) : nullptr; in != nullptr && in != files_)
+    at->second = packs_own(*in, map);
+  return at->second.empty() ? nullptr : &at->second;
 }
 
 bool MapPictures::match_holds(const std::string& map) {
@@ -159,12 +176,8 @@ void MapPictures::frame(double now, bool playing) {
   if (const Known* k = known(want); k == nullptr) {
     if (read(file_of(want), want)) return;
     const SearchPath* in = holder(want);
-    if (std::optional<ge::assets::Image> own = ge::classic::content::open_picture(
-            in != nullptr ? *in : *files_, "levelshots/" + want)) {
-      ge::ui::Image image;
-      image.width = own->width, image.height = own->height, image.rgba = std::move(own->rgba);
-      keep(want, std::move(image), false);
-    }
+    if (ge::ui::Image own = packs_own(in != nullptr ? *in : *files_, want); !own.empty())
+      keep(want, std::move(own), false);
   } else if (k->settled) {
     return;
   }

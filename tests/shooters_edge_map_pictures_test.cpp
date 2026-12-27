@@ -9,8 +9,10 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "assets/tga.hpp"
 #include "check.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -68,14 +70,19 @@ TEST(a_match_s_map_is_found_while_the_campaign_s_packs_are_open) {
   fs::remove_all(dir);
   const fs::path base = dir / std::string(game.base_dir);
   fs::create_directories(base);
-  const auto pack = [&base](const char* name, const char* map) {
-    const std::vector<uint8_t> zip =
-        ge::vfs::write_stored_zip({{map, std::vector<uint8_t>{'a', ' ', 'm', 'a', 'p'}}});
+  const auto pack = [&base](const char* name, const std::string& map) {
+    ge::assets::Image shot;
+    shot.width = 2, shot.height = 2, shot.rgba.assign(16, 200);
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
+        {"maps/" + map + ".bsp", {'a', ' ', 'm', 'a', 'p'}}};
+    if (map == "mp_beach")
+      files.push_back({"levelshots/" + map + ".tga", ge::assets::encode_tga(shot)});
+    const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(files);
     std::ofstream(base / name, std::ios::binary)
         .write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
   };
-  pack("sp_pak1.pk3", "maps/escape1.bsp");
-  pack("mp_pak0.pk3", "maps/mp_beach.bsp");
+  pack("sp_pak1.pk3", "escape1");
+  pack("mp_pak0.pk3", "mp_beach");
   for (const bool multiplayer : {false, true}) {
     cl::SearchPath files;
     std::string error;
@@ -86,6 +93,9 @@ TEST(a_match_s_map_is_found_while_the_campaign_s_packs_are_open) {
         {.game = "rtcw", .basedir = dir.string(), .folder = "main", .home = dir.string()}, files);
     CHECK(pictures.match_holds("mp_beach") && !pictures.match_holds("escape1"));
     CHECK(!pictures.file_of("mp_beach").empty() && !pictures.file_of("escape1").empty());
+    // Only the packs that are not open are asked for the small one: a game's look finds the rest.
+    CHECK((pictures.apart("mp_beach") != nullptr) == !multiplayer);
+    CHECK(pictures.apart("escape1") == nullptr && pictures.apart("mp_base") == nullptr);
     CHECK(!pictures.match_holds("mp_base") && pictures.file_of("mp_base").empty());
   }
   fs::remove_all(dir);
