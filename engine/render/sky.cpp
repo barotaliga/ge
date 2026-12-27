@@ -327,11 +327,10 @@ void create_sky(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sky.g_moon_light[0] = in("sky.moon_light.in", sky.moon_view_view, sky.transmittance_view);
   sky.g_moon_light[1] = out("sky.moon_light.out", sky.out_buffer, 2, nullptr, sky.light);
 
-  sky.star_layout = make_layout(
-      device, "sky.stars",
-      {Slot::texture_array, Slot::texture, Slot::texture_array, Slot::texture_array, Slot::uniform,
-       Slot::texture},
-      wgpu::ShaderStage::Fragment);
+  sky.star_layout = make_layout(device, "sky.stars",
+                                {Slot::texture_array, Slot::texture, Slot::texture_array,
+                                 Slot::texture_array, Slot::uniform, Slot::texture},
+                                wgpu::ShaderStage::Fragment);
   sky.field_layout =
       make_layout(device, "sky.star_field", {Slot::storage_read}, wgpu::ShaderStage::Vertex);
   if (sky.faces_later) {  // the sky pass's maps, group and pipeline left for create_sky_faces

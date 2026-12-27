@@ -63,8 +63,9 @@ void remove_typed(console::Console& c, const LibrarySettings& s, const std::stri
 void find_typed(console::Console& c, RecordingLibrary& library, const std::string& words) {
   const auto rows = library.rows();
   const std::vector<RecordingHit> hits = search_recordings(*rows, words, -kByDate, player_today());
+  const PlainName plain = library.plain_name();
   for (size_t i = 0; i < hits.size() && i < kLines; i++)
-    c.print(recording_line((*rows)[hits[i].row]));
+    c.print(recording_line((*rows)[hits[i].row], plain));
   if (hits.empty())
     c.print("No demos found.");
   else
@@ -145,14 +146,14 @@ bool remove_recording_folder(console::Cvars& cvars, size_t index) {
   return true;
 }
 
-std::string recording_line(const RecordingFacts& f) {
+std::string recording_line(const RecordingFacts& f, const PlainName& plain) {
   const DemoClock at = demo_clock(f.when_s(), local_utc_offset(f.when_s()));
   std::string out = std::to_string(at.year) + '-' + two(at.month) + '-' + two(at.day);
   if (!f.map.empty()) out += "  " + f.map;
   std::string sides;
   const auto side = [&](const std::string& name, int32_t score) {
     if (!sides.empty()) sides += ", ";
-    sides += name;
+    sides += plain ? plain(name) : name;
     if (score != kNoFigure) sides += ' ' + std::to_string(score);
   };
   for (const RecordedTeam& t : f.teams) side(t.name, t.score);

@@ -106,6 +106,13 @@ rounds of each build in turn, every round the same to 0.1 ms.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | The clouds as key frames of light: a layer marched into a dome of light shares once in 3 s, a band a frame, then blended and lit each frame, in place of a march a frame for the picture; the stars drawn as quads in place of a search of a star map in each pixel | 2.2 → 1.1 (3.1 → 2.1) | 2.4 → 1.5 (3.5 → 2.5) | 1.9 → 1.3 (2.7 → 2.3) | 2.7 → 1.8 (3.6 → 2.7) | 1.5 → 0.6 (2.3 → 1.3) | 0.3 → 0.3 (1.1 → 1.1) | `render/cloud_dome.cpp`, `clouds.wgsl`, `stars.wgsl` |
 
+The cloud lit before the sky (`encode_clouds_before_sky`), so the sky pass works nothing out where no
+light gets by: on the container's software adapter (debug, 1280 x 720, `--bench=24`, `--before-sky=0`
+against 1) the `sky` pass went 12.9 to 8.5 ms under heaps, 12.9 to 9.1 at noon, 12.2 to 9.2 under a lid
+and stayed at 46 to 49 in moonlight, whose cloud is thin; five pictures the same to the last bit. To be
+timed on a hardware GPU. Tried and left out: the march's light worked out at every other step deep in a
+cloud, up to a tenth off the march under heaps, nothing elsewhere, and the picture not the same.
+
 What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
 
 Painted skies, `labs sky-paint --bench=120 --sides=none --types=all` on the same machine at 1920 x
@@ -1739,3 +1746,22 @@ median of three runs of 900 frames; a frame is late past 16.7 ms.
 
 With `--memory`, where frame and job both wade through 8 MB a thread, every way costs more (the
 machine's memory is shared whatever the priority) and the order at the frame's end is the same.
+
+## The doors a lit pixel asks
+
+A lamp of the living light named every door in its reach, up to 63, and each pixel it lit was tested
+against all of them. On the M3 Max at 2560 x 1440 (`r_quality 9`), with no door tested at all the frame
+fell by 0.78 ms at the dearest of six spots in Return to Castle Wolfenstein and by 0.02 to 0.43 at the
+others; the 1,024 names shared by all lamps ran out on a map of 83 doors, and the lamps after that shone
+through closed ones. Now a lamp leaves out the doors that stand before no tile it lights, most of them
+in rooms its reach goes to and its light does not, and each cell of its square of 256 ways names the
+doors that way (`render/relight_door_ways.hpp`). The test's level, 60 lamps with a reach of 29 to 103 m
+among 83 doors, each lighting what lies within 8 m, 24,000 ways to what they light:
+
+| | Before | After |
+| --- | --- | --- |
+| Doors a pixel is tested against, for each lamp that lights it, mean | 60 or so | 0.25 |
+| Lamps worked out again while every door rests | all | none |
+
+Every door that stands in a way is named (`tests/render_relight_door_ways_test.cpp`). The frame is to be
+timed on the hardware GPU.

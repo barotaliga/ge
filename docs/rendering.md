@@ -1637,7 +1637,11 @@ out at the pixel, every frame, from the lamps as they are now.
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
   door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
-  to that lamp by them, a little softly at the edge. A lamp near no door asks nothing.
+  to that lamp by them, a little softly at the edge. A lamp near no door asks nothing; one with doors
+  about has a square of ways as for the figures, each cell naming the doors that way, eight at the
+  most, the nearest first (`render/relight_door_ways.hpp`), so a pixel is tested against those alone.
+  A door that stands before no tile the lamp lights is left out, and a square is worked out again only
+  when a door before its lamp moves. 255 doors a frame.
 - **What goes round by the walls** stops at a shut door too, where the scene names the box each door
   fills shut (`bake::Scene::doors`, `relight/doors.hpp`). The field is still worked out with every door
   open, and remembers what came through each: a link that crosses a door's box is sent by a stand-in
@@ -1991,8 +1995,7 @@ own pace:
 - THE LUMPS (`cloud_shapes.wgsl`, a 128³ volume made by compute at the load): four channels of
   noise whose reads are bent before they are taken, so no lump is round and none lines up with
   the next. A step in clear air is as long as the shape says nothing can lie within it, a step in
-  cloud as short as its light changes (past half its light the light is worked out at every other
-  step), and in the thin skin of a cloud short whatever its light
+  cloud as short as its light changes, and in the thin skin of a cloud short whatever its light
   does: one long step there draws the steps' own rings on every smooth cloud.
 - THE LIGHT, EVERY FRAME ("clouds.lit", at half the picture's size, then "clouds" lays it over
   the frame). A pixel reads the two keys the frame lies between, each moved by the wind's carry and
@@ -2006,9 +2009,9 @@ own pace:
   (`fs_inside`).
 - THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
   the cloud goes soft and never square, and what it lost is put back (`torn` in `clouds.wgsl`):
-  three sizes of the cloud's own lumps under the smallest the march reads, off the same noise at the
-  same place, thicken and thin what the ray crosses and stand toward the light or away from it. They
-  stay still in the cloud and go with the wind.
+  three sizes of lumps under the smallest the march reads, off the same noise, thicken and thin what
+  the ray crosses and stand toward the light or away from it. They are read on balls round the eye,
+  not at the cloud's own face, where a grazed base would draw them out into streaks.
 - BEFORE THE SKY (`encode_clouds_before_sky`). A frame that calls it before `encode_sky` has the
   cloud lit first, and the sky pass works out no air, galaxy or moon where the four texels the
   picture reads let nothing through: under a lid the sky costs next to nothing. `encode_clouds`,

@@ -216,7 +216,8 @@ SkyLightReading read_sky_light(gpu::Device& device, const Sky& sky);
 
 // The sky pass ("sky"): into the frame's HDR target over its depth (both loaded). Nothing while
 // the faces are not made (`faces_later` without create_sky_faces).
-// With `encode_clouds_before_sky` called first, the pixels a cloud lets nothing through cost nothing.
+// With `encode_clouds_before_sky` called first, the pixels a cloud lets nothing through cost
+// nothing.
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                 const wgpu::BindGroup& frame);

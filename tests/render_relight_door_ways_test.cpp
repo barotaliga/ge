@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
+#include "relight/field.hpp"
 #include "render/relight.hpp"
 
 namespace r = ge::render;
@@ -86,29 +87,43 @@ size_t worked_out(const r::RelightDoorWays& w) {
   return n;
 }
 
-}  // namespace
+// Each lamp lights what lies within `reach` m of it, a tile a metre.
+ge::relight::Field lit_round(const Level& l, double reach) {
+  ge::relight::Field f;
+  const auto wide = static_cast<int>(reach);
+  for (size_t i = 0; i < l.lamps.size(); i++)
+    for (int x = -wide; x <= wide; x++)
+      for (int z = -wide; z <= wide; z++) {
+        ge::relight::Tile t{};
+        t.named = 1;
+        t.lamps[0] = static_cast<uint16_t>(i);
+        t.centre[0] = static_cast<float>(l.lamps[i].pos[0] + x);
+        t.centre[1] = l.lamps[i].pos[1] < 3.5 ? 0.0f : 3.5f;
+        t.centre[2] = static_cast<float>(l.lamps[i].pos[2] + z);
+        t.radius = 0.7f;
+        f.tiles.push_back(t);
+      }
+  return f;
+}
 
-TEST(a_door_in_the_way_is_named_that_way) {
-  const Level l = level(60, 83);
-  r::RelightDoorWays w;
-  r::reset_door_ways(w, l.lamps.size());
-  r::stage_door_ways(w, l.places, l.lamps.size(), l.doors, nullptr);
-  ge::core::Rng rng = ge::core::make_rng(5);
-  size_t asked = 0, tests = 0, stood = 0, near = 0, missed = 0;
+// Ways out of each lamp to a place of `at`'s: how many doors its cells name, and how many doors
+// that stand in the way and in the lamp's reach they leave out.
+struct Asked {
+  size_t ways = 0, named = 0, stood = 0, missed = 0;
+};
+template <class At>
+Asked ask(const Level& l, const r::RelightDoorWays& w, int ways, At&& place) {
+  Asked out;
   for (size_t i = 0; i < l.lamps.size(); i++) {
     const bake::Light& b = l.lamps[i];
-    for (int n = 0; n < 400; n++) {
-      // Near a door now and then, or few ways meet one.
-      double at[3] = {ge::core::next(rng) * 80, ge::core::next(rng) * 7, ge::core::next(rng) * 80};
-      const auto door = static_cast<size_t>(ge::core::next(rng) * 82.99);
-      if (n % 2 == 0)
-        for (int k = 0; k < 3; k++)
-          at[k] = b.pos[k] + (double{l.doors[door].low[k]} + 0.04 - b.pos[k]) * 1.1;
+    for (int n = 0; n < ways; n++) {
+      double at[3];
+      place(b, n, at);
       const auto names = named(w, i, b.pos, at);
-      asked++;
-      tests += names.size();
+      out.ways++;
+      out.named += names.size();
       for (size_t d = 0; d < w.doors.size(); d++) {
-        if (!w.doors[d].here) continue;
+        if (!w.doors[d].here || !stands_between(w.doors[d], b.pos, at)) continue;
         double off = 0;
         for (int k = 0; k < 3; k++) {
           const double o = std::max(
@@ -116,43 +131,77 @@ TEST(a_door_in_the_way_is_named_that_way) {
           off += o * o;
         }
         if (off <= 0 || off >= b.reach * b.reach) continue;
-        near++;
-        if (!stands_between(w.doors[d], b.pos, at)) continue;
-        stood++;
-        if (std::find(names.begin(), names.end(), d) == names.end() &&
-            names.size() < r::kRelightDoorsAWay)
-          missed++;
+        out.stood++;
+        out.missed += std::find(names.begin(), names.end(), d) == names.end() ? 1 : 0;
       }
     }
   }
-  CHECK(stood > 1000);
-  CHECK_MSG(missed == 0, std::to_string(missed) + " of " + std::to_string(stood) +
-                             " doors in the way are not named");
-  // A tenth of the doors in reach at the most.
-  CHECK_MSG(tests * 10 < near, std::to_string(tests) + " doors named in " + std::to_string(asked) +
-                                   " ways, of " + std::to_string(near) + " in reach");
+  return out;
+}
+
+}  // namespace
+
+// Lamps that move ask every door in reach: each one in the way is named, wherever the way ends.
+TEST(a_door_in_the_way_is_named_that_way) {
+  const Level l = level(60, 16);
+  r::RelightDoorWays w;
+  r::reset_door_ways(w, l.lamps.size(), nullptr);
+  r::stage_door_ways(w, l.places, 0, l.doors, nullptr);
+  ge::core::Rng rng = ge::core::make_rng(5);
+  const Asked a = ask(l, w, 400, [&](const bake::Light& b, int n, double at[3]) {
+    // Half of them past a door, or few ways meet one.
+    const auto door = static_cast<size_t>(ge::core::next(rng) * 15.99);
+    for (int k = 0; k < 3; k++) {
+      const double any = ge::core::next(rng) * (k == 1 ? 7 : 80);
+      at[k] = n % 2 == 0 ? b.pos[k] + (double{l.doors[door].low[k]} + 0.04 - b.pos[k]) * 1.1 : any;
+    }
+  });
+  CHECK(a.stood > 1000);
+  CHECK_MSG(a.missed == 0, std::to_string(a.missed) + " of " + std::to_string(a.stood) +
+                               " doors in the way are not named");
+}
+
+// A still lamp on a map of many doors: none before what it lights is left out, however many more
+// its reach goes to, and most ways are told of none.
+TEST(a_still_lamp_names_the_doors_before_what_it_lights) {
+  const Level l = level(60, 83);
+  const ge::relight::Field f = lit_round(l, 8);
+  r::RelightDoorWays w;
+  r::reset_door_ways(w, l.lamps.size(), &f);
+  r::stage_door_ways(w, l.places, l.lamps.size(), l.doors, nullptr);
+  ge::core::Rng rng = ge::core::make_rng(6);
+  const Asked a = ask(l, w, 400, [&](const bake::Light& b, int, double at[3]) {
+    at[0] = b.pos[0] + ge::core::next(rng) * 16 - 8;
+    at[1] = b.pos[1] < 3.5 ? 0 : 3.5;
+    at[2] = b.pos[2] + ge::core::next(rng) * 16 - 8;
+  });
+  CHECK(a.stood > 200);
+  CHECK_MSG(a.missed == 0, std::to_string(a.missed) + " of " + std::to_string(a.stood) +
+                               " doors in the way are not named");
+  CHECK_MSG(a.named * 3 < a.ways,
+            std::to_string(a.named) + " doors named in " + std::to_string(a.ways) + " ways");
 }
 
 TEST(a_door_that_moves_is_all_that_is_worked_out_again) {
   Level l = level(60, 40);
-  for (bake::Light& b : l.lamps) b.reach = 12;
+  const ge::relight::Field f = lit_round(l, 12);
   r::RelightDoorWays w;
-  r::reset_door_ways(w, l.lamps.size());
+  r::reset_door_ways(w, l.lamps.size(), &f);
   const auto stage = [&] {
     r::stage_door_ways(w, l.places, l.lamps.size(), l.doors, nullptr);
     return worked_out(w);
   };
-  CHECK(stage() > 40);
+  CHECK(stage() > 30);
   CHECK(stage() == 0);
   std::reverse(l.doors.begin(), l.doors.end());  // the same doors in another order
   CHECK(stage() == 0);
-  l.doors[7].low[1] += 0.3f;
-  l.doors[7].high[1] += 0.3f;
+  l.doors[7].low[0] += 0.3f;
+  l.doors[7].high[0] += 0.3f;
   const size_t moved = stage();
-  CHECK_MSG(moved > 0 && moved < 30, std::to_string(moved) + " lamps worked out for one door");
+  CHECK_MSG(moved > 0 && moved < 20, std::to_string(moved) + " lamps worked out for one door");
   // What is kept is what a fresh start would come to: the doors named by their boxes.
   r::RelightDoorWays fresh;
-  r::reset_door_ways(fresh, l.lamps.size());
+  r::reset_door_ways(fresh, l.lamps.size(), &f);
   r::stage_door_ways(fresh, l.places, l.lamps.size(), l.doors, nullptr);
   CHECK(w.shaded == fresh.shaded);
   const auto boxes = [](const r::RelightDoorWays& of, size_t lamp, size_t cell) {
@@ -178,7 +227,7 @@ TEST(a_door_too_many_is_the_farthest) {
   Level l = level(1, 300);
   const float eye[3] = {0, 0, 0};
   r::RelightDoorWays w;
-  r::reset_door_ways(w, 1);
+  r::reset_door_ways(w, 1, nullptr);
   r::stage_door_ways(w, l.places, 1, l.doors, eye);
   CHECK(std::all_of(w.doors.begin(), w.doors.end(), [](const auto& d) { return d.here; }));
   float farthest = 0;

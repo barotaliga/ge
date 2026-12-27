@@ -285,7 +285,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
 
   reset_relight_guests(r);
-  reset_door_ways(r.door_ways, lamps.size() + kRelightGuests);
+  reset_door_ways(r.door_ways, lamps.size() + kRelightGuests, &field);
   r.holds.clear();
   r.staged_info.assign(sizeof(GpuInfo), 0);
   r.staged_lamps.assign((lamps.size() + 1) * sizeof(GpuLamp), 0);

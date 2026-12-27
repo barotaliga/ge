@@ -49,6 +49,7 @@ bool change_recording_folder(console::Cvars& cvars, size_t index, const std::str
 bool remove_recording_folder(console::Cvars& cvars, size_t index);
 
 // One recording in a line of the console: date, map, who played and the score, the file.
-std::string recording_line(const RecordingFacts& facts);
+// `plain`: how the game reads a decorated name as text (none: as the recording has it).
+std::string recording_line(const RecordingFacts& facts, const PlainName& plain = {});
 
 }  // namespace ge::replay

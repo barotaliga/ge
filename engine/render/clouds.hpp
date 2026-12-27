@@ -174,10 +174,11 @@ void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTarge
 void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view, const FrameUniforms& block);
-// THE CLOUD BEFORE THE SKY: "clouds.march" and "clouds.lit" encoded now, before `encode_sky`, which then
-// works out no star, no galaxy and no air where the cloud lets nothing through; `encode_clouds`,
-// called after the sky as ever, then only lays it over the frame. The picture is the same. The depth
-// must be drawn. With no layer, or the eye in one, it leaves all to `encode_clouds`' own order.
+// THE CLOUD BEFORE THE SKY: "clouds.march" and "clouds.lit" encoded now, before `encode_sky`, which
+// then works out no star, no galaxy and no air where the cloud lets nothing through;
+// `encode_clouds`, called after the sky as ever, then only lays it over the frame. The picture is
+// the same. The depth must be drawn. With no layer, or the eye in one, it leaves all to
+// `encode_clouds`' own order.
 void encode_clouds_before_sky(CloudPass& clouds, Sky& sky, const gpu::PipelineSet& pipelines,
                               FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                               const wgpu::BindGroup& frame, const FrameView& view,
