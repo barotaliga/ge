@@ -2,10 +2,11 @@
 // every player's score only as the rows of its scoreboard layout, so the layout is read for them:
 // `client` a row of a deathmatch board (slot, score, ping, minutes), `ctf` one of a team board
 // (slot, score, ping), the two teams' own scores the stats of its status bar. A server of ours, or
-// a recording of every player, tells the scores each frame, and those stand.
+// a recording of every player, tells the scores each frame, and those stand. And who has the quad
+// (`demo_power`).
 //
 // ge:summary Quake II's scores for a recording's listing, read off the scoreboard layout it sends
-// ge:keywords q2 demo-board layout client ctf score ping minutes scoreboard listing
+// ge:keywords q2 demo-board layout client ctf score ping minutes scoreboard listing demo_power quad
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_board_test.cpp
 #include <cstdlib>
@@ -67,6 +68,14 @@ void q2_demo_board(const DemoState& s, DemoBoard& b) {
   if (!told && !s.scores_told && s.player >= 0 && s.player < static_cast<int>(s.names.size()))
     if (menu::ScoreRow* r = row_of(b, s.names[static_cast<size_t>(s.player)]))
       r->score = s.q2_stats[14];
+}
+
+// Its power for a recording's moments (`demo_power`), read off the glow on the player.
+const char* q2_demo_power(const DemoState& s, int slot) {
+  constexpr uint32_t kQuadGlow = 0x8000;
+  const auto k = static_cast<size_t>(slot);
+  if (k >= s.players.size() || !s.players[k].present) return nullptr;
+  return (static_cast<uint32_t>(s.players[k].effects) & kQuadGlow) != 0 ? "quad" : nullptr;
 }
 
 }  // namespace shooters_edge::client

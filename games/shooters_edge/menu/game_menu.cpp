@@ -391,6 +391,7 @@ void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
   demo_folder_ask_ = demo_folder_ask_ || did == DemosAction::pick_folder;
   if (did == DemosAction::play) {
     demo_ask_ = demos_.chosen();
+    demo_start_ = demos_.start();
     if (con_ != nullptr) con_->print("demos: " + demo_ask_ + ": " + demos_.facts());
     hide();
   }

@@ -6,21 +6,13 @@
 // ge:test tests/shooters_edge_hub_cards_test.cpp
 #include "shooters_edge/hub/still.hpp"
 
-#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <mutex>
 
-#include "brush/read.hpp"
-#include "console/console.hpp"
 #include "gpu/device.hpp"
-#include "gpu/target.hpp"
-#include "render/view.hpp"
-#include "shooters_edge/app/look.hpp"
-#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/map_still.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "stamps/still_code_stamp.hpp"
@@ -63,50 +55,16 @@ std::string still_key(std::string_view content, std::string_view game, std::stri
 bool draw_still(std::string_view content, std::string_view game, std::string_view map, int width,
                 int height, std::vector<uint8_t>& rgba, std::string& error) {
   cl::SearchPath files;
-  std::vector<uint8_t> bytes = open_hub_map(content, game, map, files, error);
+  const std::vector<uint8_t> bytes = open_hub_map(content, game, map, files, error);
   if (bytes.empty()) return false;
-  ge::brush::Map read;
-  if (!ge::brush::read_bsp(bytes, &read, &error)) return false;
-  const StillView at = still_view(read);
-  auto loaded = cl::map_from_bytes(bytes, std::string(map), error);
-  if (!loaded) return false;
-
-  // The classic settings: the classic look, classic enhance off, everything else the defaults.
-  shooters_edge::look::Picture picture;
-  ge::console::Console con;
-  shooters_edge::look::add_picture_cvars(con, picture);
-  con.execute("vid_classic 1; r_enhance 0\n");
-  shooters_edge::look::apply_enhance(picture, con.cvars());
-
   std::lock_guard<std::mutex> l(device_mu);
   if (!device) device = ge::gpu::create_device({.label = "hub.still"});
   if (!device) {
     error = "no GPU adapter (install Mesa's Vulkan drivers for lavapipe)";
     return false;
   }
-  const cl::GameAdapter& adapter = cl::adapter_of(*pf::find_game(game));
-  const auto w = static_cast<uint32_t>(width), h = static_cast<uint32_t>(height);
-  cl::WorldDrawPtr world =
-      cl::create_world_draw(*device, files, *loaded, w, h, wgpu::TextureFormat::RGBA8Unorm, picture,
-                            {}, error, {}, adapter);
-  if (!world) return false;
-  ge::gpu::Target out = ge::gpu::create_target(*device, "hub.still", w, h);
-  ge::render::FrameView view;
-  const ge::camera::Vec3 eye = cl::engine_point({at.origin[0], at.origin[1], at.origin[2]});
-  view.eye[0] = eye.x;
-  view.eye[1] = eye.y;
-  view.eye[2] = eye.z;
-  view.heading = cl::engine_heading(at.yaw);
-  view.pitch = cl::engine_pitch(at.pitch);
-  // The classic 90 degrees across, the height what the card's shape leaves of it.
-  view.fov_y = 2 * std::atan(double(h) / double(w));
-  view.time_s = 1;
-  const cl::FxFrame fx;
-  // Two frames: the first fills the history a frame reads (the sky's tables, the cull's depth).
-  for (int k = 0; k < 2; k++) cl::draw_world(*device, *world, view, fx, nullptr, 0, {}, out.view);
-  const ge::gpu::Image img = ge::gpu::read_now(*device, out);
-  rgba = img.rgba;
-  return rgba.size() == size_t(w) * size_t(h) * 4;
+  return cl::draw_map_still(*device, files, cl::adapter_of(*pf::find_game(game)), bytes,
+                            std::string(map), width, height, rgba, error);
 }
 
 }  // namespace shooters_edge::hub

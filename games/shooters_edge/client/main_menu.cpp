@@ -203,9 +203,9 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     using ge::platform::Key;
     ge::ui::MenuInput mi;
     if (!con_keys.held && was_open) {
-      // the browser's filters (1 to 9 the game's own), DEMOS, the quit box's Y and N, the
-      // screenshots page's O (show in Finder)
-      ge::platform::menu_keys(input, "cefmnopvy123456789", mi);
+      // the browser's filters (1 to 9 the game's own), the quit box's Y and N, the screenshots
+      // page's O (show in Finder)
+      ge::platform::menu_keys(input, "bcefhlmnoptvy123456789", mi);
       if (input.tapped(Key::space) && game_menu.in_demos()) mi.letter = ' ';  // the board
       if (game_menu.wants_text()) cl::type_in_row(queue, held, con_keys.paste, mi);
       if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
@@ -260,6 +260,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
                         (listen.server || remote.active || bench.active));
     if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
       bench_ask = std::move(demo);
+      r.early.demo_start = game_menu.take_demo_start();
       play_ask = true;
     }
     if (was_open && !game_menu.open()) {
@@ -270,6 +271,8 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
       on_title = false;  // the title's menu closed: the map is played (once it has loaded)
     }
   }
+  if (std::exchange(r.early.demo_noted, game_menu.open()) != game_menu.open() && game_menu.open())
+    note_watched(r);  // DEMOS over it says where it is
   // Something else asked for while a played demo is up (a map, a save, a game folder, a server,
   // another demo): the demo stops (a title demo about to start is not started).
   const cl::AskedElsewhere elsewhere_ask{next_map != map_before, !load_ask.empty(),

@@ -65,4 +65,16 @@ void q3_demo_board(const DemoState& s, DemoBoard& b) {
              {"blue", stated(view->runner_up, view->blue_score)}};
 }
 
+// Its power for a recording's moments (`demo_power`): the seen player's own, else the glow a
+// figure in sight carries.
+const char* q3_demo_power(const DemoState& s, int slot) {
+  const auto* view = dynamic_cast<const Q3DemoView*>(s.module_view.get());
+  if (view == nullptr) return nullptr;
+  constexpr int kQuad = ge::classic::kQ3PowerQuad;
+  if (view->player.client == slot) return view->player.powerups[kQuad] != 0 ? "quad" : nullptr;
+  for (const Q3SceneFigure& f : view->scene.figures)
+    if (f.client == slot && (f.powers & (1 << kQuad)) != 0) return "quad";
+  return nullptr;
+}
+
 }  // namespace shooters_edge::client

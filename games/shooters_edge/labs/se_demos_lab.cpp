@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -34,6 +35,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/map_pictures.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
@@ -111,17 +113,46 @@ std::vector<gr::RecordingFacts> invented() {
   return out;
 }
 
+// What the invented recordings' readers would find in them.
+sm::DemosStory invented_story() {
+  sm::DemosStory s;
+  s.state = sm::DemosStory::State::ready;
+  s.length_s = 600;
+  s.moments = {
+      {65, 58, 0, 40, "ada", "takes the lead"},     {132, 122, 0, 90, "ada", "quad, 5 kills"},
+      {188, 180, 4, 60, "eli", "3 kills in 2 s"},   {305, 298, 5, 40, "blue", "takes the lead"},
+      {441, 430, 1, 80, "brook", "4 kills in 5 s"}, {533, 526, 0, 40, "red", "takes the lead"}};
+  s.players = {{0, "ada", "red", 61},
+               {1, "brook", "red", 48},
+               {4, "eli", "blue", 52},
+               {5, "fern", "blue", 49},
+               {6, "gus", "blue", 37}};
+  return s;
+}
+
 struct Window {
   ge::console::Console con;
   sm::GameMenu menu;
   cl::DemoLibrary demos;
   sm::Host host;
+  gr::RecordingMarks marks;
+  cl::MapPictures pictures;
+  bool own = false;  // real recordings: their stories are read, not invented
   Window() {
     for (const char* c : {"playdemo", "map", "sv", "quit", "connect", "screenshot", "newgame",
                           "load", "save", "disconnect"})
       con.add_command(c, "", [](ge::console::Console&, const ge::console::Args&) {});
     menu.add_cvars(con);
     host = {.console = &con, .maps = {"start", "halls"}};
+  }
+  // The selected recording's map drawn by the game's program, waited for (`--se`).
+  void wait_for_picture() {
+    const gr::RecordingFacts* f = menu.demos().selection();
+    for (int i = 0; f != nullptr && i < 1200 && pictures.of(f->map) == nullptr; i++) {
+      pictures.frame(i * 0.1, false);
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      if (pictures.idle() && i > 5) break;
+    }
   }
   void press(const ui::MenuInput& in) { menu.update(in, false, host, 0.016); }
   void press(bool ui::MenuInput::*key, int times = 1) {
@@ -175,6 +206,7 @@ struct Shots {
          "DEMOS among the root's rows, lit");
     w.menu.show(w.host, "demos");
     w.press(&ui::MenuInput::down, pick);
+    if (w.own) w.wait_for_picture();
     snap(w, v, "list", "THE RECORDINGS",
          "Every recording by its day, who played, score, mode and map, the newest first; the "
          "selected "
@@ -194,6 +226,38 @@ struct Shots {
          "SPACE on a recording: its scoreboard whole, as the game draws a match's end.",
          "every player with his score");
     w.press(space);
+    const sm::DemosPage& page = w.menu.demos();
+    if (w.own && page.selection() != nullptr)
+      w.demos.stories().now(page.selection()->path, page.selection_packed());
+    // A favourite with a tag and a note, and stopped halfway.
+    ui::MenuInput m;
+    m.letter = 'l';
+    w.press(m);
+    m.letter = 't';
+    w.press(m);
+    ui::MenuInput words;
+    words.typed = "#final #4on4 the last minute";
+    if (w.menu.demos().typed().empty()) w.press(words);  // kept from the walk before
+    snap(w, v, "tags", "TAGS AND A NOTE", "T: the selected recording's tags and note being typed.",
+         "the words in the search row, a star before the recording");
+    w.press(&ui::MenuInput::accept);
+    snap(w, v, "marked", "A MARKED RECORDING", "The favourite in the list, its tags at the foot.",
+         "the tags and the note in the line over the keys");
+    m.letter = 'l';
+    w.press(m);
+    ui::MenuInput h;
+    h.letter = 'h';
+    w.press(h);
+    w.press(&ui::MenuInput::down);
+    snap(w, v, "moments", "THE HIGHLIGHTS",
+         "H: the selected recording's best moments, each watched from there with ENTER.",
+         "a time, what happened and who, the second one lit");
+    h.letter = 'p';
+    w.press(h);
+    snap(w, v, "players", "THROUGH WHOSE EYES",
+         "P: the match's players, each one's view picked with ENTER.",
+         "a score, a name and a team on each row");
+    w.press(h);
     ui::MenuInput f;
     f.letter = 'f';
     w.press(f);
@@ -227,6 +291,7 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   const std::string find = lab.arg("find").empty() ? "4on4" : lab.arg("find");
   Shots shots{lab, ge::lab::Det::measured, std::string(content->id)};
   Window w;
+  w.own = true;
   w.demos.attach(w.con, w.menu.demos(), {});
   w.con.execute("demo_folders \"" + [&] {
     std::vector<std::string> dirs;
@@ -259,6 +324,14 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   w.host.table = &w.menu.set_table(adapter.menu(adapter), files);
   w.host.maps = adapter.list_maps(adapter, files);
   w.menu.set_art(std::move(cl::load_classic_pictures(files, false, {}, &adapter).menu));
+  if (!lab.arg("se").empty()) {
+    w.pictures.show_game({.program = lab.arg("se"),
+                          .game = std::string(content->id),
+                          .basedir = install,
+                          .home = lab.arg("home")},
+                         files);
+    w.menu.demos().set_pictures([&w](const std::string& map) { return w.pictures.of(map); });
+  }
   // The packs' own recordings are read beside the page once it is up; waited for here alone.
   w.menu.show(w.host, "demos");
   w.demos.finish_packed();
@@ -281,10 +354,16 @@ void run(ge::lab::Lab& lab) {
   }
   if (!lab.arg("basedir").empty()) return run_own(lab, viewports);
   Shots shots{lab, ge::lab::Det::deterministic, "modern"};
+  const sm::DemosStory story = invented_story();
+  const auto stories = [&story](const std::string&, bool) -> const sm::DemosStory& {
+    return story;
+  };
   for (const Viewport& v : viewports) {
     Window w;
     w.menu.demos().set_own_folder("/games/base");
     w.menu.demos().set_packed(invented());
+    w.menu.demos().set_stories(stories);
+    w.menu.demos().set_marks(&w.marks);
     shots.walk(w, v, 0, "halls ada");
   }
   Window w;
@@ -306,6 +385,8 @@ void run(ge::lab::Lab& lab) {
   w.menu.set_art(std::move(art));
   w.menu.demos().set_own_folder("/games/base");
   w.menu.demos().set_packed(invented());
+  w.menu.demos().set_stories(stories);
+  w.menu.demos().set_marks(&w.marks);
   shots.look = "classic";
   shots.walk(w, {1280, 800}, 0, "halls ada");
   lab.metric("problems", shots.problems, "count");
@@ -324,6 +405,8 @@ const ge::lab::LabSpec kSpec{
      {"dir", "", "with --basedir: the folders with recordings, `;` between two"},
      {"find", "", "with --basedir: the words searched for"},
      {"pick", "0", "with --basedir: how many rows down the pictures' recording is"},
+     {"se", "", "with --basedir: the game's program, which draws the map behind the scores"},
+     {"home", "/tmp/se-demos-home", "with --se: the folder its map pictures are kept in"},
      {"modern", "0", "with --basedir: 1 the modern look too"}},
     "--viewports=1280x720,390x844",
     run,
