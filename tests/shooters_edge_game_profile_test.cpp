@@ -7,7 +7,9 @@
 // ge:summary Tests the game profile rows: content rows, program names, the items and sounds
 // ge:keywords test shooters-edge game-profile program qwprogs multiplayer items
 // ge:skill shooter testing
+#include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "bot/brain/ears.hpp"
@@ -34,6 +36,13 @@ TEST(every_game_row_has_its_content_row) {
   CHECK(pf::q1_game().demo_extensions[0] == ".dem");
   CHECK(std::string(shooters_edge::server::dedicated_game().base_dir) ==
         std::string(ge::classic::content::q1_profile().base_dir));
+}
+
+TEST(every_game_lists_the_matches_our_own_servers_record) {
+  for (const pf::GameProfile& g : pf::kGameProfiles)
+    for (const std::string_view own : {".ged", ".geds"})
+      CHECK_MSG(std::ranges::find(g.demo_extensions, own) != g.demo_extensions.end(),
+                std::string(g.id) + " does not list " + std::string(own));
 }
 
 TEST(the_item_rows_read_a_maps_items_and_their_words) {

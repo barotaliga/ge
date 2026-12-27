@@ -219,8 +219,9 @@ inline constexpr std::string_view kQ2Held[] = {
 inline constexpr std::string_view kQ2Groups[] = {"8 7 6", "10", "3 2", "9 5 4", "1", "11"};
 
 inline constexpr std::string_view kQ3Demos[] = {".dm_68", ".dm_67", ".dm_66", ".ged", ".geds"};
-// Return to Castle Wolfenstein's recordings: single player's protocol first, then multiplayer's.
-inline constexpr std::string_view kRtcwDemos[] = {".dm_49", ".dm_60"};
+// Return to Castle Wolfenstein's recordings: single player's protocol first, then multiplayer's,
+// then the matches our own servers record.
+inline constexpr std::string_view kRtcwDemos[] = {".dm_49", ".dm_60", ".ged", ".geds"};
 
 inline constexpr GameProfile kGameProfiles[] = {
     {.id = "q1",
