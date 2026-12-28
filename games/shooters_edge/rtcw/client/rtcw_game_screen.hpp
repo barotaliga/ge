@@ -70,11 +70,16 @@ class RtcwGameScreen final : public GameScreen {
                     int height) override;
 
   void scores_key(bool held) override { match.scores_key = held; }
-  PageAsk page() const override { return match_pages.ask().up ? match_pages.ask() : pages.ask(); }
+  PageAsk page() const override {
+    PageAsk ask = match_pages.ask().up ? match_pages.ask() : pages.ask();
+    ask.own_pointer = !pointer_worn;
+    return ask;
+  }
   bool page_input(const PageInput& in) override {
     return match_pages.ask().up ? match_pages.input(in) : pages.input(in);
   }
   void draw_page(ge::ui::DrawList& dl, double t, int width, int height) override {
+    match_pages.pointed = pages.pointed = !pointer_worn;
     match_pages.draw(dl, t, width, height);
     pages.draw(dl, t, width, height);
   }

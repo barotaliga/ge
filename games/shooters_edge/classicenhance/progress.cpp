@@ -178,6 +178,10 @@ bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptio
     const double now =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     board_.on(p, now);
+    const uint32_t bit = 1u << unsigned(p.stage);
+    if (p.kind == Progress::Kind::finished) wrote_.fetch_or(bit);  // before `past_`, read after it
+    if (p.kind == Progress::Kind::finished || p.kind == Progress::Kind::skipped)
+      past_.fetch_or(bit);
   };
   thread_ = std::thread(
       [this, path = std::move(path), root = std::move(root), opts = std::move(opts)]() mutable {

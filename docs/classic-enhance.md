@@ -91,17 +91,23 @@ a format that marks them with surface flags feeds the same renderer.
 | Stage | Writes | Rerun when |
 | --- | --- | --- |
 | `pack` | `pack/pak0.pak`, `NOTICE.txt`, `source.txt` | the source changes |
-| `textures` | `textures/<name>/{albedo,height,normal,roughness,emissive}.png` | `kTextureStageVersion` or the options move |
-| `lightmaps` | `lightmaps/<map>.gerb`: each map's light rebaked (`brush::rebake_map`: 0.25 m luxels, two bounces off the textures' mean colours, the light's direction, and the bounce alone); the shareware pack's 21 maps take about 4 minutes on four cores and 53 MB | `kLightmapStageVersion`, the options or the textures' stage move |
-| `sounds` | `sounds/<path>.wav` (48 kHz, 16-bit, the loop start in a `cue ` chunk), `sounds/index.txt` | `kSoundStageVersion` or the options move |
-| `models` | `models/<name>.glb` (every model: enhanced skins, smooth normals, a morph target a frame, its clips), `models/<name>/skin<k>.png` and `glow<k>.png` (each skin alone, for a game drawing the pack's own model), `sprites/<name>/<frame>.png`, `models/index.txt`, `replaced.txt` | `kModelStageVersion` or the options move |
 | `pictures` | `pictures/<name>.png` (the wad's pictures and the 128x128 font sheet by lump name, `pictures/gfx/<name>.png` for the pack's own picture files), unscaled, in the palette's colours with the see-through index clear; the same drawn large under `pictures/enhanced/` (`enhance_picture`); `pictures/index.txt` | `kPictureStageVersion` or the scale moves |
+| `textures` | `textures/<name>/{albedo,relief,emissive}.png` (`relief.png`: the normal's x and y, the height and the roughness in its four channels) | `kTextureStageVersion` or the options move |
+| `models` | `models/<name>.glb` (every model: enhanced skins, smooth normals, a morph target a frame, its clips), `models/<name>/skin<k>.png` and `glow<k>.png` (each skin alone, for a game drawing the pack's own model), `sprites/<name>/<frame>.png`, `models/index.txt`, `replaced.txt` | `kModelStageVersion` or the options move |
+| `sounds` | `sounds/<path>.wav` (48 kHz, 16-bit, the loop start in a `cue ` chunk), `sounds/index.txt` | `kSoundStageVersion` or the options move |
+| `lightmaps` | `lightmaps/<map>.gerb`: each map's light rebaked (`brush::rebake_map`: 0.25 m luxels, two bounces off the textures' mean colours, the light's direction, and the bounce alone); the shareware pack's 21 maps take about 4 minutes on four cores and 53 MB | `kLightmapStageVersion`, the options or the textures' stage move |
 
 **A game of two programs** (a single player and a multiplayer one, each with its own packs) keeps one
 cache. A name both hold is made once, from the first program's file; where the second's file under that
 name is another, its own is made too, in `second/` under the same folders
 (`second/textures/<name>/albedo.png`). `content_cache` hands the second program that folder, and every
 reader of `classic/enhance/cached.hpp` looks there first and in the shared folders after.
+
+The stages run in this order, what the player sees first made first: in `pictures` the letters come
+before every other picture. The files are PNGs that open fast and pack little, so a game of large
+textures takes room: about 5.5 GB for Quake III Arena's maps, 10 GB for Return to Castle
+Wolfenstein's. A stage that would not fit on the disk is refused before its first texture, with the
+room it needs.
 
 Each stage records a key in `stages.txt`; a file is written whole (to `.part`, then renamed), so a
 stopped run never leaves half a texture that looks finished.
@@ -129,10 +135,16 @@ stage that failed and how to go on. The player can leave the page; the run goes 
 `classic-menu` lab pictures every page at three screen sizes over a run on the lab's fixture pack.
 
 Shooter's Edge mounts none of these pages: the player picks the game on SELECT GAME and the
-window enhances the install it opened in the background at once (`fs_enhance_auto`), or when the
-player types `enhance`, the console saying when it is done. Its only row in the game's menu is
-QUALITY on VIDEO; every switch is the console's and the config's (`docs/shooters-edge.md` §
-The main menu).
+window enhances the install it opened in the background at once (`fs_enhance_auto`), whichever game
+it is, or when the player types `enhance`, the console saying when it is done. The games it borrows
+from (`cr_menu`, `cr_monsters` and the rest of classic remix) are enhanced with it, since what is
+borrowed is drawn from that game's own cache: `EnhanceQueue` (`queue.hpp`) makes the played game's
+pictures first, then the borrowed ones', then the walls of a game whose map is played, then the
+rest, one run at a time, and `borrowed_games` (`client/remix_borrowed.hpp`) says which they are.
+Every start asks for all of it, so a cache an older version drew is made again by itself. The
+rebaked light is made only with `r_living 0`, the one look that reads it. New pictures and textures
+are worn as soon as their stage is written. Its only row in the game's menu is QUALITY on VIDEO;
+every switch is the console's and the config's (`docs/shooters-edge.md` § The main menu).
 
 ## The switches
 
@@ -202,6 +214,12 @@ material reads. There is one upscaler and no setting for it. `texture.hpp` is th
 
 It runs on the CPU, needs no download, and takes about 7 s of one core for a 256 x 256 picture at
 4x: a map's hundred walls are 15 to 80 s on four cores, by the size of the game's pictures.
+
+**The player's own textures** (`docs/own-textures.md`) keep out of a pack's cache: a cached copy never
+stands over a picture the player put there, and the bumps, roughness and height a picture came
+without are read off it (`classicenhance/own_maps.hpp`) beside the running game into
+`own-textures/` in the cache's root, a file a picture, keyed by its pixels, so changing a picture
+makes its file anew and `enhance` never touches them.
 
 A cache filled by an earlier version is made again by the next `enhance`; until then a game draws
 what it holds. What an earlier version kept beside it (a second set of walls, fetched weights) is

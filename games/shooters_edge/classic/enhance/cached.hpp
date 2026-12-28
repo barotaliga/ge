@@ -15,7 +15,8 @@
 //   "sky"), for a caller with no map.
 // - `cached_surface`: the same texture's relief for a modern renderer to light it with, packed into
 //   one RGBA picture the albedo's size: the normal's x and y (tangent space, +Y up the picture),
-//   the height (255 the top) and the roughness, from normal.png, height.png and roughness.png.
+//   the height (255 the top) and the roughness, as relief.png holds them (an earlier cache's
+//   normal.png, height.png and roughness.png are read too).
 // - `cached_skins`: models/<name>/skin<k>.png, each skin of a model, the same size rule.
 // - `cached_picture`: pictures/enhanced/<name>.png, a 2D picture of the pack's (the status bar's,
 //   the menus', the font sheet; pictures.hpp's names) upscaled with its see-through texels at alpha
@@ -121,7 +122,7 @@ bool cached_texture(const std::filesystem::path& dir, std::string_view name, uin
 
 // The relief of texture `name` whose enhanced albedo is `w` x `h` (cached_texture's size) into
 // `rgba`: w x h x 4, each texel the normal's x and y (0.5 flat), the height (1 the top) and the
-// roughness, as bytes. False (and `rgba` untouched) when any of the three maps is missing, of
+// roughness, as bytes. False (and `rgba` untouched) when it is missing, of
 // another size, or the texture is one cached_texture leaves to the pack.
 bool cached_surface(const std::filesystem::path& dir, std::string_view name, uint32_t w, uint32_t h,
                     std::vector<uint8_t>* rgba);

@@ -25,7 +25,7 @@ using save::field;
 using save::many;
 
 constexpr uint32_t kMark = 0x58565253;  // "SRVX"
-constexpr uint32_t kVersion = 1;        // another shape of the fields below: another number
+constexpr uint32_t kVersion = 2;        // another shape of the fields below: another number
 constexpr int64_t kWriteEveryS = 10;
 
 using Bytes = std::vector<uint8_t>;
@@ -77,6 +77,7 @@ void every_field(Io& io, Kept& k) {
     field(io, r.id);
     field(io, r.title);
     address_field(io, r.at);
+    field(io, r.host);
     field(io, r.viewers);
   }
 }

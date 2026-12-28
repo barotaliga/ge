@@ -65,9 +65,11 @@ bool open_model_(const GameAdapter& self, const SearchPath& files, const std::st
                  OpenedModel& out, std::string& error) {
   if (!parts::open_model(self, files, name, out, error)) return false;
   if (out.form != ModelForm::morph || !name.ends_with(".md2")) return true;
-  out.skins.assign(out.morph.skins.size(), {});
-  out.own_colours = true;
+  out.skins.resize(out.morph.skins.size());
+  out.own_colours = std::none_of(out.skins.begin(), out.skins.end(),  // no picture of the player's
+                                 [](const ge::assets::Image& i) { return i.width > 0; });
   for (size_t s = 0; s < out.morph.skin_paths.size() && s < out.skins.size(); s++) {
+    if (out.skins[s].width > 0) continue;
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find_file(files, out.morph.skin_paths[s], store);
     ge::assets::IndexedImage img;
@@ -274,7 +276,8 @@ const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .find_demo = parts::find_demo,
                            .open_demo = open_demo_,
                            .drawn = &kDrawn,
-                           .hub_board = &kQ1HubBoard};
+                           .hub_board = &kQ1HubBoard,
+                           .page_files = &kQwPageFiles};
 
 }  // namespace
 

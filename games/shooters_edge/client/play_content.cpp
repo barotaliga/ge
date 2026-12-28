@@ -11,6 +11,8 @@
 #include <utility>
 
 #include "shooters_edge/client/demo_content.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/page_files.hpp"
 
 namespace shooters_edge::client {
 
@@ -61,13 +63,12 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
   }
   listen_stop(l);
   std::vector<std::string> basics;
-  game_basics(false, basics);
+  game_basics(home_adapter(), basics);
   out.insert(basics.begin(), basics.end());
   const std::string m = lower(std::string(map));
   out.insert("maps/" + m + ".bsp");
   out.insert("maps/" + m + ".lit");
-  out.insert("gfx.wad");
-  out.insert("gfx/");
+  out.insert("gfx/");  // the menus and the scores, over the basics' status bar
   names.assign(out.begin(), out.end());
   return true;
 }

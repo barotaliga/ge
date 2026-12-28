@@ -50,12 +50,13 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
       con.cvars().bind({.name = "m_pointer",
                         .fallback = "1",
                         .flags = ge::console::kArchive,
-                        .help = "The mouse pointer in the menus: the system's arrow, or a picture "
-                                "of the game's own.",
+                        .help = "The mouse pointer in the menus: the one the game was made with, "
+                                "or another of its pictures.",
                         .min = 0,
                         .max = kPointerChoices,
-                        .values = "0: the system's arrow; 1: the game's first pointer (the "
-                                  "default); 2, 3: its others (a number past its last: the last)",
+                        .values = "0: the game's original (the system's arrow where it had none); "
+                                  "1: its first other pointer (the default); 2, 3: the next ones "
+                                  "(a number past its last: the last)",
                         .related = "cr_menu"},
                        &pointer_),
       "0");
@@ -94,8 +95,10 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.cvars().bind({.name = "fs_enhance_auto",
                     .fallback = "1",
                     .flags = ge::console::kArchive,
-                    .help = "Whether a game loaded from SELECT GAME or basedir is enhanced in the "
-                            "background at once.",
+                    .help = "Whether a game is enhanced in the background when it is loaded, with "
+                            "what it borrows from other games (cr_menu, cr_monsters and the "
+                            "like). The files are kept on your disk, 1 to 10 GB a game; what is "
+                            "already made and up to date is skipped.",
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: only when you type enhance; 1: at once (the default)",
                     .related = "r_enhance"},
@@ -107,15 +110,16 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   add_quality(con, &quality_auto_);  // r_quality 0..10 and auto over the picture's cvars, the VIDEO
                                      // page's QUALITY row
   con.add_command("enhance",
-                  "enhance: Enhances the loaded game's packs in the background, stage by stage "
-                  "(a stage already done is skipped); the console says when it is done.",
+                  "enhance: Enhances the loaded game's pictures, textures, models and sounds in "
+                  "the background, and what it borrows from other games. What is already made is "
+                  "skipped; the console says when it is done.",
                   [this](ge::console::Console& c, const ge::console::Args&) {
                     std::string why;
                     if (!enhance_game(&why)) {
                       c.print("enhance: " + why);
                       return;
                     }
-                    c.print("Enhancing " + game_ + " in the background.");
+                    c.print("Enhancing " + game_name() + " in the background.");
                   });
   con.set_command_related("enhance", "fs_enhance_auto r_quality r_enhance");
 #else
@@ -250,7 +254,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
         }
         for (size_t i = 1; i < a.size(); i++) {
           ui::MenuInput in;
-          if (a[i] == "space") {  // enter everywhere but on DEMOS, which reads the letter first
+          if (a[i] == "space") {  // enter but on DEMOS and JOIN A GAME, which read the letter
             in.accept = true;
             in.letter = ' ';
           } else if (!ui::menu_key(a[i], in)) {

@@ -5,7 +5,7 @@
 // ge:summary enhancing
 // ge:keywords menu game-menu escape togglemenu cr_menu draw update enhance job pointer
 // ge:keywords pushmenu popmenu forcemenuoff
-// ge:keywords enhance_game take_ended fs_enhance_auto screenshots gallery
+// ge:keywords enhance_game take_enhanced fs_enhance_auto screenshots gallery
 // ge:skill ui console classicenhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
@@ -208,6 +208,7 @@ void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const
 }
 
 void GameMenu::show(Host& host, std::string_view page) {
+  question_page_.leave();  // another page asked for: the question goes unanswered
   // A mod's own menus: the first page, the one over a level and the quit box are theirs. Any other
   // was asked for by its name (`menu_servers`, a key bound to a page) and is ours.
   theirs_ = hosted_ != nullptr && !ours() &&
@@ -313,6 +314,7 @@ void GameMenu::hide() {
   own_screen_.reset();
   if (con_ != nullptr) server_page_.leave(*con_);
   stream_page_.leave();
+  question_page_.leave();
   if (open_) cue(ui::MenuCue::back);
   open_ = false;
   quit_up_ = false;
@@ -353,6 +355,12 @@ void GameMenu::show_setup(Host& host, std::string note) {
   show(host);
   show_games();
   games_.set_note(std::move(note));
+}
+
+void GameMenu::ask(Host& host, Question question) {
+  show(host, "options");  // one of our own pages, whatever menus the mod loaded has
+  main_.reset();
+  question_page_.ask(main_, std::move(question), game_table(*table_).lower_words);
 }
 
 void GameMenu::show_games() {
@@ -505,18 +513,23 @@ void GameMenu::refresh_main(const Host& host) {
 }
 
 #if SE_CLASSIC_ENHANCE
+namespace {
+
+std::vector<ce::Borrowed> lent_by(const std::vector<BorrowedGame>& games) {
+  std::vector<ce::Borrowed> out;
+  out.reserve(games.size());
+  for (const BorrowedGame& g : games) out.push_back({g.install, g.name, g.things, g.map});
+  return out;
+}
+
+}  // namespace
+
 bool GameMenu::enhance_game(std::string* error) {
-  start_error_.clear();
   const auto refuse = [&](std::string why) {
-    start_error_ = std::move(why);
-    *error = start_error_;
+    *error = std::move(why);
     return false;
   };
   if (game_.empty()) return refuse("No game is loaded. Pick one on SELECT GAME first.");
-  if (job_ && job_->running()) {
-    if (job_game_ == game_) return true;
-    job_.reset();  // a run of another install: stopped after the item it is on
-  }
   // A path that is not there is refused at once, with the reason the open gives (no pack is read
   // for it); an install is opened and hashed on the run's own thread.
   if (std::error_code ec; !std::filesystem::exists(game_, ec)) {
@@ -527,25 +540,32 @@ bool GameMenu::enhance_game(std::string* error) {
   const std::filesystem::path root = ge::classic::default_cache_root();
   if (root.empty())
     return refuse("There is no folder on this computer to keep the enhanced files in.");
-  job_ = std::make_unique<ce::EnhanceJob>();
-  // A pack that does not open fails the run's first stage, its reason on the board.
-  job_->start_at(game_, root, {});
-  job_game_ = game_;
-  job_live_ = true;
+  ce::Wants wants;
+  wants.install = game_;
+  wants.name = game_name();
+  wants.borrowed = lent_by(borrowed_);
+  const ge::console::Cvar* living = con_ != nullptr ? con_->cvars().find("r_living") : nullptr;
+  wants.light = living != nullptr && living->value == "0";  // nothing else reads the rebaked light
+  // A pack that does not open fails its run's first stage, its reason in the news.
+  enhancing_->start(std::move(wants), root);
   return true;
 }
 
-std::optional<RunEnded> GameMenu::take_ended() {
-  if (!job_ || !job_live_ || job_->running()) return std::nullopt;
-  job_live_ = false;
-  const ce::BoardView b = job_->view();
-  const ce::RunReport report = job_->report();
-  RunEnded ended;
-  ended.said = b.finished ? "classic enhance: " + game_ + " enhanced"
-                          : "classic enhance: stopped: " + b.error;
-  ended.wrote = std::any_of(report.stages.begin(), report.stages.end(),
-                            [](const ce::StageResult& r) { return r.ran; });
-  return ended;
+void GameMenu::set_borrowed(std::vector<BorrowedGame> borrowed) {
+  borrowed_ = std::move(borrowed);
+  if (!game_.empty() && enhancing_->played() == game_) enhancing_->borrow(lent_by(borrowed_));
+}
+
+std::optional<Enhanced> GameMenu::take_enhanced() {
+  const std::optional<ce::EnhanceQueue::News> news = enhancing_->poll();
+  if (!news) return std::nullopt;
+  Enhanced made;
+  made.pictures = news->pictures, made.world = news->world;
+  if (!news->error.empty())
+    made.said = "Enhancing " + news->name + " stopped: " + news->error;
+  else if (news->done)
+    made.said = "Enhancing is done.";
+  return made;
 }
 
 #else
@@ -555,13 +575,15 @@ bool GameMenu::enhance_game(std::string* error) {
   return false;
 }
 
-std::optional<RunEnded> GameMenu::take_ended() { return std::nullopt; }
+void GameMenu::set_borrowed(std::vector<BorrowedGame> borrowed) { borrowed_ = std::move(borrowed); }
+
+std::optional<Enhanced> GameMenu::take_enhanced() { return std::nullopt; }
 #endif
 
-bool GameMenu::auto_enhance() const {
+std::string GameMenu::game_name() const {
   const ge::classic::content::Profile* game =
       table_ != nullptr ? ge::classic::content::find_profile(game_table(*table_).game) : nullptr;
-  return auto_ && (game == nullptr || !game->palette.empty());
+  return game != nullptr ? std::string(game->what) : "the game";
 }
 
 void GameMenu::press_key(std::string_view key, Host& host) {

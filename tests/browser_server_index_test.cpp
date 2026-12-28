@@ -44,7 +44,7 @@ net::ServerInfo server(std::string name) {
   p.top = 4;
   s.roster = {p, {}};
   s.keys = {{"timelimit", "20"}, {"*version", ""}};
-  s.relays = {{"1", "a cup", at(9), 7}};
+  s.relays = {{"1", "a cup", at(9), 7}, {"2", "by name", {}, 0, "tv.example.org:28000"}};
   return s;
 }
 
@@ -72,7 +72,8 @@ TEST(a_server_comes_back_whole) {
   CHECK(s.info.roster.size() == 2 && s.info.roster[0].frags == -3 && s.info.roster[0].bot);
   CHECK(s.info.roster[0].top == 4 && s.info.roster[1].top == net::kNoColourRow);
   CHECK(s.info.keys == server("").keys && s.info.mods == server("").mods);
-  CHECK(s.info.relays.size() == 1 && s.info.relays[0].at == at(9));
+  CHECK(s.info.relays.size() == 2 && s.info.relays[0].at == at(9));
+  CHECK(relay_place(s.info.relays[1]) == "tv.example.org:28000");
   CHECK(s.info.team_scores.size() == 1 && s.info.team_scores[0].colour == 0xff0000);
   CHECK(!again.source_due("master.example", kNow + 100, false));
   test::clear_dir(dir);

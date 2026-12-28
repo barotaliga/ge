@@ -228,6 +228,20 @@ TEST(a_carried_server_is_asked_between_the_refreshes) {
   CHECK(w.node(21)->status.players[0].score == 20);  // the others wait for the refresh
 }
 
+TEST(a_mark_after_a_name_is_dropped) {
+  World w;
+  w.servers[0].reply = "Duel Hall \x8b|tower|1on1|Countdown|2|ann::12:;bo::9:";
+  w.run(0, 2000000);
+  int seen = 0;
+  for (const HubNode& n : w.poller.nodes)
+    if (n.have && n.status.map == "tower") {
+      CHECK_MSG(plain_text(n.status.name).find("Duel Hall") == 0, n.status.name);
+      CHECK_MSG(n.status.name.back() == 'l', n.status.name);
+      seen++;
+    }
+  CHECK(seen == 1);
+}
+
 TEST(a_silent_server_is_dropped) {
   World w;
   w.run(0, 3000000);

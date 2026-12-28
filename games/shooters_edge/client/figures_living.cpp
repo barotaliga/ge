@@ -14,6 +14,7 @@
 
 #include "core/quat.hpp"
 #include "prof/zones.hpp"
+#include "relight/lattice.hpp"
 
 namespace shooters_edge::client {
 
@@ -44,6 +45,9 @@ constexpr double kLeastOfMiddle = 0.5, kFlameGreen = 0.8;
 constexpr double kColourLift = 1.8;
 // A moving light's own size, m: a rocket's flame, a muzzle's.
 constexpr double kGuestRadiusM = 0.08;
+// An aimed lamp's: its glass, and how near it stops growing brighter (a wall at his chest is not
+// burnt out).
+constexpr double kAimedRadiusM = 0.03, kAimedCoreM = 3.5;
 // Two frames' lights this near each other are one light moving, m.
 constexpr double kSameLightM = 2.5;
 // Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
@@ -100,6 +104,16 @@ double far2(const double a[3], const double b[3]) {
   return sum;
 }
 
+// The share of an aimed lamp that goes the way of `at`, `far` from it; 1 for one that is not.
+double cone_share(const ge::bake::Light& l, const double at[3], double far) {
+  if (l.kind != ge::bake::LightKind::spot) return 1;
+  double c = 0;
+  for (int k = 0; k < 3; ++k) c += (at[k] - l.pos[k]) * l.dir[k] / far;
+  const double in =
+      std::clamp((c - l.cone_cos[1]) / std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6), 0.0, 1.0);
+  return in * in * (3 - 2 * in);
+}
+
 double luminance(const std::array<double, 3>& c) {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
@@ -141,6 +155,20 @@ rl::BodySpec sky_seen(const ba::BspLiving& world) {
 ge::bake::Light guest_of(const ba::DynamicLight& light, double strength, bool as_grey) {
   ge::bake::Light out;
   const double reach = std::max(light.radius, 1e-3);
+  if (light.aimed) {  // a lamp, told as light already
+    const double gain = (kMatchM * kMatchM + kAimedCoreM * kAimedCoreM) * light.boost;
+    out.kind = ge::bake::LightKind::spot;
+    for (size_t k = 0; k < 3; ++k) {
+      out.pos[k] = light.pos[k];
+      out.dir[k] = light.dir[k];
+      out.colour[k] = light.colour[k] * gain;
+    }
+    std::copy_n(light.cone_cos, 2, out.cone_cos);
+    out.radius = kAimedRadiusM;
+    out.core = kAimedCoreM;
+    out.reach = reach;
+    return out;
+  }
   const double core = light.of_wall ? kPaintedCoreM : kCoreM;
   const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + core * core) *
                       strength * light.boost * (light.of_wall ? kPaintedWall : 1);
@@ -185,6 +213,7 @@ void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, do
     for (size_t s = 0; s < before.lights.size(); ++s) {
       if (taken[s] != 0 || brightest(before.lights[s]) <= 0) continue;
       if (asked[i].entity != before.entity[s]) continue;
+      if (asked[i].light.kind != before.lights[s].kind) continue;  // his lamp is not his flash
       const double d2 = far2(asked[i].light.pos, before.lights[s].pos);
       if (d2 >= nearest) continue;
       nearest = d2;
@@ -300,12 +329,7 @@ ge::bake::Light lamp_at(const ba::BspLiving& world, const rl::BodyLight& b, int 
           double{world.relight.settings.bright};
   if (b.lamp[s] < world.levels.size()) share *= double{world.levels[b.lamp[s]]};
   if (l.kind != ge::bake::LightKind::sun) share *= rl::lamp_fall(l, far);
-  if (l.kind == ge::bake::LightKind::spot) {
-    const double c = -(way[0] * l.dir[0] + way[1] * l.dir[1] + way[2] * l.dir[2]) / far;
-    const double span = std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6);
-    const double in = std::clamp((c - l.cone_cos[1]) / span, 0.0, 1.0);
-    share *= in * in * (3 - 2 * in);
-  }
+  share *= cone_share(l, at, far);
   return l;
 }
 
@@ -364,6 +388,36 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
                   from, normal);
   const double more = eye_opens(world, luminance(sum));
   for (size_t k = 0; k < 3; ++k) light[k] = static_cast<float>(sum[k] * more);
+}
+
+double living_seen(const ba::BspLiving& world, const double eye[3], const double dir[3],
+                   double far) {
+  const ge::brush::LivingLight& map = *world.light;
+  const ge::bake::Scene& scene = map.world.scene;
+  ge::bake::Ray ray;
+  for (int k = 0; k < 3; ++k) {
+    ray.o[k] = static_cast<float>(eye[k]);
+    ray.d[k] = static_cast<float>(dir[k]);
+  }
+  ray.t_min = 0;
+  ray.t_max = static_cast<float>(far);
+  const ge::bake::Hit hit = ge::bake::closest_hit(map.tree, ray);
+  if (!hit.hit()) return 0;
+  const ge::bake::Material& m = scene.materials[scene.tri_material[hit.tri]];
+  if (m.sky) return luminance({double{scene.sky[0]}, double{scene.sky[1]}, double{scene.sky[2]}});
+  std::array<double, 3> shown{};
+  if (const uint32_t sheet = map.field.tri_sheet[hit.tri]; sheet != rl::kNone) {
+    double p[3], on[2];
+    for (int k = 0; k < 3; ++k) p[k] = eye[k] + dir[k] * double{hit.t};
+    const uint32_t tile = rl::tile_under(map.field, sheet, p, on);
+    float back[3] = {0, 0, 0};
+    if (tile != rl::kNone) rl::given_back(map.field, scene, tile, world.levels, back);
+    for (size_t k = 0; k < 3; ++k) shown[k] = double{back[k]};
+  }
+  for (size_t k = 0; k < 3; ++k)
+    shown[k] = shown[k] * double{world.relight.settings.bright} + double{m.emit[k]};
+  const double level = luminance(shown);
+  return level * eye_opens(world, level);
 }
 
 void least_living_light(FiguresLiving& f, int entity, const float least[6][3]) {
@@ -427,7 +481,7 @@ void guests_on_smoke(const ba::BspLiving& world, std::span<const ge::bake::Light
       if (ge::bake::occluded(world.light->tree, ray)) continue;
     }
     g.core = std::max(g.core, ball);  // a light in it lights all of it, no point of it to white
-    const double share = rl::lamp_fall(g, far) * kRoundShare * counts;
+    const double share = rl::lamp_fall(g, far) * kRoundShare * counts * cone_share(g, at, far);
     for (int k = 0; k < 3; ++k) light[k] += static_cast<float>(g.colour[k] * share);
   }
 }

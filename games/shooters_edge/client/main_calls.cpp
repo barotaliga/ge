@@ -101,6 +101,7 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_borrowed.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -343,6 +344,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
   list_recordings(r);
   cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
+  cl::show_game_folder(console, r.early.data.folders, args.profile);  // fs_data_game is this game's
   save_settings();  // the player's settings go on in the new folder
   out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
   if (std::string why; game_menu.auto_enhance() && !game_menu.enhance_game(&why))
@@ -456,7 +458,17 @@ bool remix_sync(MainRun& r, bool starting) {
         !waits.empty())
       console.print(waits);
   played.take(now, theirs, starting);
+  r.early.game_menu.set_borrowed(
+      cl::borrowed_games(asked, remix.state, args.profile, r.late.lent_map));
   return true;
+}
+
+void tell_lent_map(MainRun& r) {
+  const cl::LoadedMap* map = r.bench_map ? r.bench_map.get() : r.early.listen.map.get();
+  if (map == nullptr || map->from_game == r.late.lent_map) return;
+  r.late.lent_map = map->from_game;
+  r.early.game_menu.set_borrowed(
+      cl::borrowed_games(r.remix_now(), r.late.remix.state, r.args.profile, r.late.lent_map));
 }
 
 bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool starting) {
@@ -656,8 +668,8 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
                                               const ge::ui::Rect& box) {
     return cl::draw_board(list, *board, s, box);
   };
-  game_menu.servers().game.has_map = [&held = r.early.files.vfs](const std::string& map) {
-    return ge::vfs::find(held, "maps/" + map + ".bsp") != nullptr;
+  game_menu.servers().game.has_map = [&pictures = r.early.map_pictures](const std::string& map) {
+    return pictures.match_holds(map);
   };
   game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
                                            : ge::classic::picture_upgrade(pics.cache));

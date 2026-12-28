@@ -84,6 +84,11 @@ void least_living_light(FiguresLiving& f, int entity, const float least[6][3]);
 // thing of colour c shows c times it. The moment's lights are the caller's.
 void living_at(const ge::brush::app::BspLiving& world, const double at[3], const double* normal,
                float light[3]);
+// HOW BRIGHT THE MAP LOOKS from `eye` toward `dir` (a unit): what the wall met there shows, its
+// colour in it, and the sky's own where that is met; 0 past `far` m. The moment's lights are left
+// out. One ray and a few sums.
+double living_seen(const ge::brush::app::BspLiving& world, const double eye[3], const double dir[3],
+                   double far);
 // THE MOMENT'S LIGHTS ON SMOKE: adds to `light` (living_at's) what each of `guests` in sight gives
 // a ball of smoke `ball_m` through at `at` (engine metres), so a gun's flash or a second blast
 // lights what already hangs there. One nearer than `own_m` may be the smoke's own fire, which

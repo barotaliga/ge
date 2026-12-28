@@ -667,6 +667,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           stand_in_skin(morphs.back().skin, opened.skins[s]);
           any_stand_in = true;
         }
+        if (load.caches != nullptr && s < opened.maps.size() && opened.maps[s].any())
+          m.own_maps.emplace_back(uint32_t(morphs.size() - 1), opened.maps[s]);
       }
       make_up_kind(k, morphs[k.first], model, name, kept_as, load.memo,
                    from_own && !item ? load.own_figure : nullptr);
@@ -816,6 +818,8 @@ void finish_models(ModelsRead& m, const br::Map& map) {
     if (n >= m.brushes) n = 0;
   if (m.ahead) wear_cache_skins(*m.ahead, morphs);
   m.ahead.reset();
+  for (const auto& [at, maps] : m.own_maps) wear_own_maps(morphs[at].skin, maps);
+  m.own_maps.clear();
   // A box whose relief came with its enhanced skin is lit by it (r_relief).
   for (ModelKind& k : m.kinds)
     if (k.is == ModelKind::Is::brush) k.worn_material = morphs[k.first].skin.has_material();

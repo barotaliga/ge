@@ -17,7 +17,7 @@ or look only when a recipe cannot answer (sound, feel, a GPU fault the picture d
 | `sleep <seconds>` | The rest waits that long in wall time (the window's clock). Use it, not chains of `wait` |
 | `menu_options`, `menu_main`, `pushmenu <page>` | A page opened directly |
 | `menu_select <item>` | The item with that id focused and pressed (ids from `menu_list`) |
-| `menu_press <key>...` | Keys, one a frame: `up down left right enter escape del refresh` or a letter |
+| `menu_press <key>...` | Keys, one a frame: `up down left right enter escape del refresh space` or a letter; `space` is SPACE on DEMOS and JOIN A GAME, `enter` elsewhere |
 | `menu_bind <key>` | The key a CUSTOMIZE CONTROLS row is waiting for (`menu_select c6`, `sleep 1`, `menu_bind shift`): any key `bind` names; `escape` leaves the row, `backspace` clears it |
 | `menu_list` | The page up as text: `>` focus, `-` disabled, `id "WORDS" = value -> page` |
 | `entlist [radius]` | The entities in view, nearest first: number, model, origin, distance, frame, skin, effects, alpha, scale |

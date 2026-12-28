@@ -170,6 +170,12 @@ TEST(the_notebook_opens_at_its_word_and_closes_at_its_key) {
   CHECK(w.screen.pages.pages.showing() == RtcwPage::notebook);
   CHECK(w.screen.pages.pages.notebook.news == 0);
   CHECK(w.says("one"));
+  // Its own pointer gives way to one the player picked.
+  CHECK(w.screen.page().own_pointer);
+  w.screen.pointer_worn = true;
+  w.show(play.demo.state);
+  CHECK(!w.screen.page().own_pointer && !w.screen.pages.pointed);
+  w.screen.pointer_worn = false;
   CHECK(!w.press(kUsageA) && w.screen.page().up);
   CHECK(!w.press(kUsageN) && !w.screen.page().up);
 }

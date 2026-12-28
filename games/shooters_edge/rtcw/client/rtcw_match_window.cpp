@@ -206,7 +206,7 @@ void RtcwMatchWindow::draw(ge::ui::DrawList& dl, double t, int width, int height
     dl.box(box);
   };
   g3::draw_menu_pieces(dl, art_, pages.fonts(), pieces, field, g3::FieldSide::middle, film);
-  if (pages.sides_up()) draw_rtcw_page_pointer(dl, art_, field, pointer_x_, pointer_y_);
+  if (pointed && pages.sides_up()) draw_rtcw_page_pointer(dl, art_, field, pointer_x_, pointer_y_);
 }
 
 }  // namespace shooters_edge::client

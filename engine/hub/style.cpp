@@ -90,7 +90,13 @@ background:var(--live);align-self:center;animation:pulse 1.8s infinite}
 /* cards that are pictures: wide enough that the board reads, two across a desktop */
 .cards.shots{grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
-box-shadow:var(--shadow);transition:transform .15s ease}.card:hover{transform:translateY(-2px)}
+box-shadow:var(--shadow);transition:transform .15s ease,border-color .15s ease;position:relative}
+/* the whole card opens the match: its name's link reaches over the card, the buttons lie above it */
+.card a.open{color:inherit;text-decoration:none}.card a.open::after{content:"";position:absolute;inset:0;z-index:1}
+.card .btn,.card a.small{position:relative;z-index:2}
+.card:has(a.open):hover{transform:translateY(-3px);border-color:var(--accent)}
+.card:has(a.open):hover img.shot,.card:has(a.open):hover .map{filter:brightness(1.15)}
+.card a.open:focus-visible{outline:0}.card a.open:focus-visible::after{outline:3px solid var(--accent);outline-offset:-3px}
 .map{--h:160;position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;
 min-height:96px;padding:14px;color:#fff;background:
 radial-gradient(120% 140% at 85% 0%,hsl(calc(var(--h) + 40) 70% 55% / .5),transparent 60%),
@@ -122,6 +128,7 @@ table.score th,table.num th,table.players th,table.demos th{color:var(--dim);fon
 text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line);padding-bottom:6px}
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
 table.score td:first-child{border-radius:6px 0 0 6px}table.score td:last-child{border-radius:0 6px 6px 0}
+table.score td.own{box-shadow:inset -3px 0 var(--t)}
 tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}
@@ -195,15 +202,36 @@ align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer canvas{width:100%;height:100%;display:block}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
-#viewer-status{position:absolute;left:0;right:0;bottom:0;margin:0;padding:8px 12px;color:#e8e8e8;
-background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13px}#viewer-status:empty{display:none}
-#viewer-status.stopped{top:0;display:flex;align-items:center;justify-content:center;max-width:none;
-padding:24px 12%;background:rgba(0,0,0,.82);font-size:15px;overflow-wrap:anywhere}
-#viewer-bar{position:absolute;left:12px;right:12px;bottom:44px;width:calc(100% - 24px);height:6px;
-appearance:none;border:0;border-radius:3px;background:#333}
-#viewer-bar::-webkit-progress-bar{background:#333;border-radius:3px}
-#viewer-bar::-webkit-progress-value{background:var(--accent);border-radius:3px}
-#viewer-bar::-moz-progress-bar{background:var(--accent);border-radius:3px}
+/* the loading screen (waiting.cpp): the map's picture with its scores, and what goes on along its
+   foot: one line, and a bar that fills or, with no share known, runs */
+.viewer .scene,.skin .viewer .scene{position:absolute;inset:0;min-height:0;aspect-ratio:auto;padding:4% 5% 84px;
+flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px 16px;overflow:hidden}
+.viewer .scene.shot,.skin .viewer .scene.shot{aspect-ratio:auto;background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.15) 30%,rgba(0,0,0,.2) 60%,
+rgba(0,0,0,.85)),var(--shot) center/cover}
+.scene .mapname{font-size:clamp(24px,5vw,44px);margin-right:auto}
+.skin main.watch .scene .mapname .gl{--gl:clamp(24px,4vw,40px)}
+.scene .board{flex:0 0 100%;box-sizing:border-box;padding:0 max(0px,calc(50% - 320px))}
+main.watch>.stage>.act{margin:14px 0}
+ul.who{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0;padding:0;font-size:15px}
+.load{position:absolute;left:5%;right:5%;bottom:6%;color:#f2f2f2;text-shadow:0 1px 3px #000}
+.load p{margin:0 0 10px;font-size:15px;line-height:1.35}
+.load .none{color:inherit;padding:0;text-align:left;max-width:none}.load.halt p:last-child{margin:0}
+#viewer-bar,.load .run{display:block;width:100%;height:8px;appearance:none;border:0;border-radius:4px;
+background:rgba(255,255,255,.18);overflow:hidden}
+#viewer-bar::-webkit-progress-bar{background:transparent}
+#viewer-bar::-webkit-progress-value{background:var(--accent);border-radius:4px;transition:width .2s linear}
+#viewer-bar::-moz-progress-bar{background:var(--accent);border-radius:4px}
+.load .run::before{content:"";display:block;width:30%;height:100%;border-radius:4px;background:var(--accent);
+animation:run 1.6s ease-in-out infinite alternate}@keyframes run{to{transform:translateX(233%)}}
+#viewer-bar[hidden]{display:none}#viewer-bar:not([hidden])+.run{display:none}
+.stopped~.run,.none~.run{display:none}
+.skin #viewer-bar,.skin .load .run,.skin .load .run::before{border-radius:0}
+/* once the game draws: its picture alone, and what it says after in a strip along the foot */
+.viewer.drawn .scene,.viewer.drawn #viewer-bar,.viewer.drawn .run{display:none}
+.viewer.drawn .load{left:0;right:0;bottom:0;pointer-events:none}
+.viewer.drawn .load p{margin:0;padding:8px 12px;font-size:13px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.viewer.drawn .load p:empty{display:none}
+@media (prefers-reduced-motion:reduce){.load .run::before{animation-duration:6s}}
 main.watch aside{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 padding:14px 16px;align-self:start;box-shadow:var(--shadow)}
 main.watch aside table.score{width:100%;margin:6px 0}
@@ -253,11 +281,11 @@ html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .skin p a,.skin .addr a,.skin .small a{color:var(--dim)}
 .skin .btn{border-radius:0;border-width:2px;background:rgba(0,0,0,.45);padding:8px 10px;box-shadow:none}
 .skin .btn.watch,.skin .btn.play{background:var(--accent);border-color:var(--accent);box-shadow:none}
-.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
+:root .skin .map,:root.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
 .skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}
 html.skin main.watch h2{--gl:24px}
-.skin tr.team td{background:linear-gradient(90deg,var(--t),color-mix(in srgb,var(--t) 25%,transparent))}
+.skin tr.team td{background:var(--t)}.skin table.score tr td.own{background:var(--t);box-shadow:none}
 .skin tr.team .dot{display:none}.skin .viewer,.skin main.watch aside{border-radius:0}
 tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing{color:var(--dim)}
 .overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}

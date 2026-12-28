@@ -179,3 +179,18 @@ TEST(demo_fetched_from_a_real_hub) {
   CHECK(!fetch_demo("hub.invalid;rm", row.sha, nowhere, err));
   ge::test::clear_dir(dir);
 }
+
+// A link says which game its server plays, for a program that plays several.
+TEST(a_link_names_the_game) {
+  HubLink l;
+  std::string err;
+  for (const char* url :
+       {"se://join/10.0.0.5:27500?game=q2", "se://spectate/arena.example.org?game=q2",
+        "se://tv/tv.example.org:28000/3?game=q2"}) {
+    CHECK(parse_link(url, "se", l, err) && l.game == "q2");
+    CHECK(link_url("se", l) == url);
+  }
+  CHECK(parse_link("se://join/10.0.0.5", "se", l, err) && l.game.empty());  // the hub did not know
+  CHECK(!parse_link("se://join/10.0.0.5?game=../x", "se", l, err));
+  CHECK(!parse_link("se://join/10.0.0.5?game=" + std::string(33, 'a'), "se", l, err));
+}

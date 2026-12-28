@@ -53,6 +53,7 @@ class RtcwMatchWindow {
   ViewRect view_box(int width, int height) const;
 
   menu::RtcwMatchPages pages;
+  bool pointed = true;        // the game's own pointer is drawn over them
   bool pops_up = true;        // the page of the sides opens by itself
   bool say_by_number = true;  // what to say is picked by its number
   std::string told;           // what the player comes back as, and when it was said

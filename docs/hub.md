@@ -17,7 +17,7 @@ generic: one hub program for every game on the engine, the game supplying only i
 
 | Page | What it shows | Refreshed |
 | --- | --- | --- |
-| Servers | A card per server with anyone on it: the map's picture, the mode, the phase and time left, the scoreboard (players or teams), spectators and broadcast viewers, the address, the country, and buttons: Join, Spectate, Play here, Watch; the empty servers under them with the same ways in | Every 5 s while the page is open |
+| Servers | A card per server with anyone on it: the map's picture, the mode, the phase and time left, the scoreboard (players or teams), spectators and broadcast viewers, the address, the country, and buttons: Join, Spectate, Play here; pressing the card anywhere else opens its Watch page; the empty servers under them with the same ways in | Every 5 s while the page is open |
 | Watch | One live match: the game's own picture in the page (the web viewer), its scoreboard, the other live matches beside it sorted by interest | The broadcast's own pace |
 | Players | Every person on every server: name, playing or watching, where, and the links | Every 5 s |
 | Demos | The archive: filters by mode, map, player, team, tag, server and age; 15 a page; scores hidden until asked; Play, Download, Share | On demand |
@@ -299,6 +299,21 @@ into `build/<preset>/hub-content/` by game id and passes that as `--content`. A 
 fetched for its viewer gets its still too: the game is told the folder (`HubStills::also_read`),
 and a map the content lacks is looked for again a minute later.
 
+### The loading screen
+
+What stands in the picture's place until the game draws is one screen for every wait
+(`engine/hub/waiting.hpp`): the map's still, or its banner while there is none, the map's name and the
+scores in the game's own letters, one line of what is going on, and a bar that shows its share where
+the size is known and runs where it is not. It carries a visit from the card to the first frame: a TV
+node that starts (`/relay/<server>`), a map being fetched, then the viewer's download and the map's
+load over the canvas. A waiting page asks for itself again and replaces its line and bar in place
+(its refresh is inside `<noscript>`), so nothing blinks between the steps. The viewer clears its line
+when it first draws and the screen goes; what the line says after that is a strip along the
+picture's foot. A match that cannot be shown keeps the same screen with the reason on it.
+
+So that a card has its map's picture, the hub fetches the map of a live match that its content lacks,
+one at a time (`maps_ahead`, from the same sources as MAPS THE HUB LACKS).
+
 ### The scores on a card
 
 A card that wears a look shows the scores over the map's picture, as the game's own scoreboard
@@ -323,9 +338,9 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | --- | --- |
 | The web viewer | A game's viewer target, `ge_add_web_viewer(<game>)`: its renderer, its demo reader and the TV client, nothing of input beyond the camera and the transport. Built by Emscripten, drawing through the browser's WebGPU with the same WGSL the native renderer uses (Dawn ships the browser's binding) |
 | Its stream | The TV node's stream carried over a WebSocket (the TV layer's browser carriage), the same messages a native spectator reads: the viewer says hello, turns the messages back into the replay file as it grows (`tv::Watch`) and unpacks each whole block into the recording as it comes (Shooter's Edge's `unpack_more`); it plays two blocks behind and holds its last frame when the next block is late. A demo is fetched by its hash from the archive, decoded in the viewer |
-| Its content | A demo's own content pack (`engine/hub/content.hpp`): the game names the files the demo draws from (`HubSpec::demo_files`: Shooter's Edge's maps, precached models and sounds, and the basics every picture needs; and `HubSpec::file_needs`, what each file found names in turn: a Quake II map's texture files and either game's sky box), the hub takes them out of the packs beside the viewer (a later pack wins, as a game folder's numbered packs), writes them as one pack, zstd-packs it and keeps it in the archive's `content/` named by its own SHA-256, served at `/content/<sha>.pak.zst` and cached by the browser for a year. It is made when the demo arrives, so no visitor waits; two demos that need the same files share one pack. A 20-minute 4on4 on Quake's third level takes 1.6 MB instead of the two packs' 52 MB. A game that names no files hands the viewer every pack beside it |
+| Its content | A demo's own content pack (`engine/hub/content.hpp`): the game names the files the demo draws from (`HubSpec::demo_files`: Shooter's Edge's maps, precached models and sounds, and the basics every picture needs, from each game's own row, `client/page_files.hpp`: the held weapons and the status bar's pictures among them; and `HubSpec::file_needs_in`, what each file found names in turn: a Quake II map's texture files, the pictures a Quake III Arena map's materials are drawn with by the game's scripts, a sky box), the hub takes them out of the packs beside the viewer (a later pack wins, as a game folder's numbered packs), writes them as one pack, zstd-packs it and keeps it in the archive's `content/` named by its own SHA-256, served at `/content/<sha>.pak.zst` and cached by the browser for a year. It is made when the demo arrives, so no visitor waits; two demos that need the same files share one pack. A 20-minute 4on4 on Quake's third level takes 1.6 MB instead of the two packs' 52 MB. A game that names no files hands the viewer every pack beside it |
 | Its channels | A TV node that broadcasts a playlist of recordings (`setv --playlist`, `docs/tv.md` § A playlist on the air) is a CHANNEL: the front page lists it, and its Watch page (the node's stream 0) plays the recording on the air at the broadcast's moment, the same for every visitor. The viewer steps off it and back (next, previous, shuffle, the playlist, Back to live), and writes what plays after the address's `#` (`demo=<hash>&t=<seconds>`), so the address bar's link opens that moment; a reload returns to the broadcast. A node with playlists to browse (`setv --playlists`, the record's `playlists`) is a channel as well: its row and its Watch page say how many, and link to the viewer's Playlists page (`#playlists`) |
-| Its games | One viewer plays either classic game's recordings: the format is read off the demo's bytes (Shooter's Edge's `client/demo.hpp`), and the world is drawn with that game's palette and models. Quake II's demo pack's own recording plays from a 9.7 MB content pack |
+| Its games | One viewer plays every classic game's recordings: the format is read off the demo's bytes (Shooter's Edge's `client/demo.hpp`), and the world is drawn with that game's palette and models. Quake II's demo pack's own recording plays from a 9.7 MB content pack; a Quake III Arena recording takes about 950 files, 42 MB before packing, of the game's 500 MB: its scripts, the folders any match draws from, each player's figure and voice, and the map's own pictures |
 | Its controls | Seek, speed, pause, whom to follow and free camera, through the transport the native replay player already has (`engine/replay`); clip links (`?t=from-to:who`) |
 | The page glue | The few lines of script a page needs to start the viewer, hand it the stream's address, wire the buttons and keep the Watch page's scores and its count of watchers fresh beside a viewer that must not be loaded again: platform glue, kept as small as the platform allows, as Apple's and Android's app shells are |
 | When it stops | The page counts the download, then shows the viewer's own step (`#viewer-status`: the files, the map, the picture). A viewer that ends by itself (an abort, an error nobody caught) would leave its last step standing as if still at it, so the page takes those (`Module.onAbort`, `error`, `unhandledrejection`) and says that the game stopped, at which step and what it said last |
@@ -336,14 +351,18 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 ANOTHER RELAY'S BROADCAST (M102, `engine/hub/relays.hpp`). A server the hub reads by the game's
 own status query (`--browse-master`) may name relays that carry its match on the game's own stream
 protocol (QuakeWorld's: the status answer's stream lines), which no page reads. The browse keeps
-them on the server's node (`ServerInfo::relays`: the stream's id, its title, the relay's address,
-its viewers), and when the hub may start relays (`hub_relays`, 4 by default, 0 none) the server's
-card offers Watch at `/relay/<server>`. That page starts the hub's own TV node on the relay
+them on the server's node (`ServerInfo::relays`: the stream's id, its title, the relay's address, or
+its name where the answer names it by one, `net::relay_place`; its viewers). The card of any server
+with no broadcast of the engine's own opens `/relay/<server>`. When the hub may start relays
+(`hub_relays`, 4 by default, 0 none) that page starts the hub's own TV node on the relay
 (`HubSpec::relay_program`, Shooter's Edge's `setv`, with the game's `HubSpec::relay_args`) on two
 ports of its own from `hub_relay_port` (27970: the node's, then its browser stream's), pins it on
-the poller so it is asked for its record with no master between, and refreshes until the node's
-record (its `source`: the server's address) lays the broadcast on the server's card, then sends
-the reader on to the Watch page, which plays it like any other. The node is kept while anyone
+the poller so it is asked for its record with no master between, and waits on the loading screen
+until the node's record (its `source`: the server's address) lays the broadcast on the server's
+card, then sends the reader on to the Watch page, which plays it like any other. A server that names
+no relay is watched by the node itself (`RelayAsk::direct`) where the game can
+(`HubSpec::watch_server`); where nothing can carry the match the page says why, with the ways into
+the game. A full pool gives up the node nobody has watched for longest (20 s or more). The node is kept while anyone
 watches through it and stopped after `hub_relay_idle` seconds (120) with no viewer and no ask; one
 that ends, or does not answer within 30 s, is stopped and its reason stays on the server's page
 with a Try again, which is the only ask that starts it again. The nodes end with the hub, also when it
@@ -389,7 +408,8 @@ A record need not say which game it is of (a classic server's own status answer 
 its map is asked of every game the hub plays, in `HubSpec::games`' order.
 
 IN THE GAME'S WINDOW. The Watch page's "Open in the game" hands the player's client a
-`<game>://tv/<node>/<stream>` link; Shooter's Edge's game CLI turns it into `se -tv <host:port>`,
+`<game>://tv/<node>/<stream>` link (as Join and Spectate do theirs, with `?game=<id>` when the hub
+knows which of the program's games the server plays, so the window opens that one); Shooter's Edge's game CLI turns it into `se -tv <host:port>`,
 and the window joins the TV node over UDP as a native spectator (`engine/tv/net_link.hpp`'s TV
 client) and plays the broadcast as the viewer does, from the same code (Shooter's Edge's
 `client/tv_live.hpp`: the stream unpacked onto a growing demo, opened two blocks in, the last frame

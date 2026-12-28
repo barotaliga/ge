@@ -86,11 +86,21 @@ double step_speed(double now, int dir) {
   return kDemoSpeeds.front();
 }
 
+// Whether the view follows the action: asked for, or a live match of every player whose watcher
+// picked nobody, or picked one who has left.
+bool follows_action(const DemoPlayback& p, const DemoState& s) {
+  if (p.autotrack != 0) return true;
+  if (!p.replays.live || p.hightrack != 0 || s.format != DemoFormat::multiview) return false;
+  const size_t picked = static_cast<size_t>(p.track);
+  return p.track < 0 || picked >= s.names.size() || s.names[picked].empty();
+}
+
 // Autotrack and the top fragger: the slot the view rides.
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   const DemoState& s = t.demo.state;
-  if ((p.autotrack == 0 && p.hightrack == 0) || s.format == DemoFormat::single) return;
-  if (p.autotrack != 0) {
+  const bool action = follows_action(p, s);
+  if ((!action && p.hightrack == 0) || s.format == DemoFormat::single) return;
+  if (action) {
     if (p.plan_state == 0) {
       std::string why;
       p.plan_state = autotrack_plan(t.start, p.scan, {}, p.plan, why) ? 1 : -1;
@@ -335,9 +345,11 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
   console.add_command("autotrack",
                       "autotrack: Makes a multiview demo's view follow whichever player is "
                       "busiest; typed again, it stops.",
-                      [&p](ge::console::Console& c, const ge::console::Args&) {
-                        c.cvars().set("cam_autotrack", p.autotrack != 0 ? "0" : "1",
-                                      ge::console::Source::code);
+                      [&p, &bench](ge::console::Console& c, const ge::console::Args&) {
+                        const bool off = p.autotrack != 0;
+                        c.cvars().set("cam_autotrack", off ? "0" : "1", ge::console::Source::code);
+                        // Off, the view stays on whoever it is on, a live match's too.
+                        if (off) p.track = bench.demo.state.player;
                         c.print(p.autotrack != 0 ? "Autotrack on." : "Autotrack off.");
                       });
   console.set_command_related("autotrack", "cam_autotrack demo_track");

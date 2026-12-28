@@ -8,15 +8,16 @@
 // - **map_info**: one map's name, title (the world's message), family and texture count, the map
 //   found by the content row's maps (`maps/<name>.bsp`).
 // - **map_textures**: a map carrying its pictures (29, BSP2) gives them; a 38 map's come
-//   from their wall texture files (`textures/<name>.wal`, brush/wal.hpp); then a PNG or TGA of a
-//   texture's name stands in (`textures/<map>/<name>`, `textures/<name>`, a `*` written `#`).
+//   from their wall texture files (`textures/<name>.wal`, brush/wal.hpp); then the player's own
+//   picture of a texture's name stands in (own_pictures.hpp: `textures/<map>/<name>`,
+//   `textures/<name>`, a `*` written `#`), with the maps he gives beside it (own_maps.hpp).
 //   A 46 map's textures are materials: each is the one picture its faces show, with how they
 //   are drawn (cut, a window, hidden, what lights them, what glows: brush/material_face.hpp).
 // - **open_model** by the file's kind: `.mdl`, `.md2`, `.md3` and `.mdc` (morph targets; a `.mdl`
-// skin
-//   replaced by `<model>_<n>.png`, a `.md2`'s skins read from their pictures, a `.md3`'s first
+//   skin replaced by the player's `<model>_<n>`, or `textures/models/<its name>_<n>`; a `.md2`'s
+//   skins read from their pictures, the player's of the same name over them; a `.md3`'s first
 //   picture read in full colour), `.spr` and `.sp2`, `.bsp`, and a skeletal `.iqm` (or a file whose
-//   first bytes say it is one) posed into frames.
+//   first bytes say it is one) posed into frames. The player's maps beside a skin come with it.
 // - **open_picture**: a full-colour picture by the kind its name ends in (`.tga`, `.jpg`, `.png`,
 //   `.pcx`), a `.tga` the files do not hold read from the `.jpg` of the same name: how a game
 //   whose pictures are true colour (Quake III Arena) names them.
@@ -81,6 +82,8 @@ struct OpenedModel {
   brush::Map brush;      // form brush
   // A full-colour picture with alpha standing in for each of `morph`'s skins (width 0: none).
   std::vector<assets::Image> skins;
+  // The maps a player gives with each of them (own_maps.hpp); empty, or one a skin.
+  std::vector<brush::SurfaceMaps> maps;
   // Those pictures are the model's own as its game shipped them (a full-colour game's, another
   // game's palette's), not one a player put beside it: its enhanced copies may stand in for them.
   bool own_colours = false;
@@ -127,10 +130,13 @@ bool open_entity_file(const SearchPath& files, std::span<const std::string> cand
 // laid out as that game did.
 // Nothing when no file is there (`why` left empty) or it does not read (`why` says which file and
 // what failed); `found` is the path of the file read.
+// A player's own picture of the name stands in for the game's (own_pictures.hpp), a texture's for
+// the map `map` first: `own` says so, and `found` is then its place, with no ending.
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
-                                          std::string* found = nullptr, std::string* why = nullptr);
-// The first picture file of `stems` the files hold, each tried as .png then .tga, read; one that
-// will not read is named (`own` says what is drawn instead) and the next is tried.
+                                          std::string* found = nullptr, std::string* why = nullptr,
+                                          bool* own = nullptr, std::string_view map = {});
+// The first picture of `stems` the files or the player's texture packs hold (own_pictures.hpp),
+// read; one that will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,
                                       const std::string& own);
 

@@ -9,23 +9,19 @@
 
 #include <set>
 
+#include "brush/material.hpp"
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/client/adapter_parts.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/page_files.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
-
-// What every picture of this game reads, whatever the demo holds.
-constexpr const char* kBasics[] = {
-    "gfx/palette.lmp",   "gfx/colormap.lmp", "progs/player.mdl",  "progs/h_player.mdl",
-    "progs/gib1.mdl",    "progs/gib2.mdl",   "progs/gib3.mdl",    "progs/missile.mdl",
-    "progs/grenade.mdl", "progs/spike.mdl",  "progs/s_spike.mdl", "particles/",
-};
-
-// What every picture of Quake II reads.
-constexpr const char* kQ2Basics[] = {"pics/colormap.pcx", "particles/"};
 
 std::string lower(std::string s) {
   for (char& c : s)
@@ -33,13 +29,22 @@ std::string lower(std::string s) {
   return s;
 }
 
+// The file of the model `name`, or its folder where a model brings that.
+std::string model_file(const PageFiles* page, std::string_view name) {
+  const size_t slash = name.rfind('/');
+  const bool folder = page != nullptr && page->model_folders && slash != std::string_view::npos;
+  return std::string(folder ? name.substr(0, slash + 1) : name);
+}
+
 }  // namespace
 
-void game_basics(bool q2, std::vector<std::string>& out) {
-  if (q2)
-    out.insert(out.end(), std::begin(kQ2Basics), std::end(kQ2Basics));
-  else
-    out.insert(out.end(), std::begin(kBasics), std::end(kBasics));
+void game_basics(const GameAdapter& game, std::vector<std::string>& out) {
+  const PageFiles* page = game.page_files;
+  if (page != nullptr) out.insert(out.end(), page->basics.begin(), page->basics.end());
+  // Every weapon a player may hold: a set with one missing is not drawn at all, and a recording
+  // lists only the map's.
+  if (game.game == nullptr) return;
+  for (const std::string_view held : game.game->held_weapons) out.push_back(model_file(page, held));
 }
 
 bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
@@ -47,12 +52,13 @@ bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
   names.clear();
   Demo d;
   if (!open_demo({demo.begin(), demo.end()}, d, error)) return false;
-  const bool q2 = d.state.format == DemoFormat::q2;
+  const GameAdapter& game = d.state.module != nullptr && d.state.module->adapter != nullptr
+                                ? d.state.module->adapter()
+                                : home_adapter();
+  const PageFiles* page = game.page_files;
   std::set<std::string> out;
-  if (q2)
-    out.insert(std::begin(kQ2Basics), std::end(kQ2Basics));
-  else
-    out.insert(std::begin(kBasics), std::end(kBasics));
+  std::vector<std::string> found;
+  game_basics(game, found);
   int levels = -1;
   size_t models = 0, sounds = 0;
   const auto take = [&] {  // at each level's start, and whenever its lists grow
@@ -61,39 +67,75 @@ bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
     levels = s.levels;
     models = s.models.size();
     sounds = s.sounds.size();
-    if (!s.map.empty()) {
-      out.insert("maps/" + lower(s.map) + ".bsp");
-      if (!q2) out.insert("maps/" + lower(s.map) + ".lit");
-    }
-    for (const std::string& m : s.models) {
-      if (m.empty() || m[0] == '*' || m[0] == '#') continue;
-      const size_t slash = m.rfind('/');
-      // A Quake II's model sits in a folder of its own with its skins.
-      if (q2 && m.rfind("models/", 0) == 0 && slash != std::string::npos)
-        out.insert(lower(m.substr(0, slash + 1)));
-      else
-        out.insert(lower(m));
-    }
-    for (const std::string& snd : s.sounds)
-      if (!snd.empty() && snd[0] != '*') out.insert("sound/" + lower(snd));
-    if (!q2) return;
-    for (const std::string& img : s.images)
-      if (!img.empty()) out.insert("pics/" + lower(img) + ".pcx");
-    for (const std::string& look : s.looks) {
-      const size_t slash = look.find('/');
-      if (slash != std::string::npos && slash > 0)
-        out.insert("players/" + lower(look.substr(0, slash + 1)));
-    }
+    if (!s.map.empty()) found.push_back("maps/" + s.map + ".bsp");
+    for (const std::string& m : s.models)
+      if (!m.empty() && m[0] != '*' && m[0] != '#') found.push_back(model_file(page, m));
+    for (const std::string& snd : s.sounds)  // `*name`: a player's own, with his figure
+      if (!snd.empty() && snd[0] != '*') found.push_back("sound/" + snd);
+    if (page != nullptr && page->recorded != nullptr) page->recorded(s, found);
   };
   std::string why;
   while (next_frame(d, why) == DemoRead::frame) take();
   take();
+  for (std::string& name : found) out.insert(lower(std::move(name)));
   names.assign(out.begin(), out.end());
   return true;
 }
 
+namespace {
+
+// The pictures the materials a map names are drawn with, by the game's scripts (a name with no
+// script is the picture of that name), as the packs hold them.
+void material_pictures(const ge::brush::Map& map, std::string_view path,
+                       const ge::vfs::SearchPath& packs, std::vector<std::string>& more) {
+  namespace br = ge::brush;
+  SearchPath files;
+  files.vfs = packs;
+  br::MaterialOptions options;
+  parts::material_reading(home_adapter(), files, path, options);
+  const ge::classic::content::MaterialSet set =
+      ge::classic::content::open_materials(files, options, path);
+  const auto held = [&](std::string_view f) { return ge::vfs::find(files.vfs, f) != nullptr; };
+  const auto picture = [&](std::string_view n) {
+    if (std::string f = br::picture_file(n, held); !f.empty()) more.push_back(std::move(f));
+  };
+  std::set<std::string> asked;
+  const auto material = [&](const auto& self, std::string_view n) -> void {
+    if (n.empty() || !asked.insert(br::material_key(n)).second) return;
+    const br::Material* m = set.book.find(n);
+    if (m == nullptr) {
+      picture(n.find('.') == std::string_view::npos ? std::string(n) + ".tga" : std::string(n));
+      return;
+    }
+    for (const br::Stage& stage : m->stages)
+      for (const br::Layer& layer : stage.layers)
+        for (const br::Picture& p : layer.frames)
+          if (p.kind == br::PictureKind::file) picture(p.name);
+    for (const std::string& sky : {m->sky_outer, m->sky_inner})
+      for (int side = 0; side < 6 && !sky.empty(); side++) picture(br::sky_side(sky, side));
+    // The pictures a light's colour is taken from.
+    for (const std::string& light : {m->light_image, m->editor_image})
+      if (!light.empty()) picture(light.find('.') == std::string::npos ? light + ".tga" : light);
+    self(self, m->sun_material);
+  };
+  for (const br::Texture& t : map.textures) material(material, t.name);
+  for (const br::Fog& f : map.fogs) material(material, f.material);
+  // What the game itself draws (an item, a weapon, a hit) lies in the folders its row names whole
+  // (page_files.hpp), but for the walls' pictures its scripts borrow.
+  for (const br::Material& m : set.book.materials()) {
+    if (m.name.starts_with("textures/")) continue;
+    for (const br::Stage& stage : m.stages)
+      for (const br::Layer& layer : stage.layers)
+        for (const br::Picture& p : layer.frames)
+          if (p.kind == br::PictureKind::file && lower(p.name).starts_with("textures/"))
+            picture(p.name);
+  }
+}
+
+}  // namespace
+
 void content_needs(std::string_view name, std::span<const uint8_t> bytes,
-                   std::vector<std::string>& more) {
+                   const ge::vfs::SearchPath& files, std::vector<std::string>& more) {
   if (name.size() < 4 || name.substr(name.size() - 4) != ".bsp") return;
   ge::brush::Map map;
   std::string error;
@@ -101,6 +143,7 @@ void content_needs(std::string_view name, std::span<const uint8_t> bytes,
   if (map.family == ge::brush::Family::v38)
     for (const ge::brush::Texture& t : map.textures)
       if (!t.name.empty()) more.push_back(ge::brush::wal_path(t.name));
+  if (map.family == ge::brush::Family::v46) material_pictures(map, name, files, more);
   // Its own sky box (world_draw.cpp's `sky_box_files`): the six faces under env/, in the two
   // forms a game keeps them (the window takes the first it finds).
   if (map.entities.empty()) return;

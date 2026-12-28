@@ -88,7 +88,7 @@ ge::browser::BrowserResult ServersPage::input(const ge::ui::MenuInput& in) {
   }
   ge::browser::BrowserInput keys;
   keys.back = in.back;
-  keys.join = in.accept;
+  keys.join = in.accept && in.letter != ' ';  // a recipe's SPACE is ENTER on the menu's own pages
   keys.up = in.up;
   keys.down = in.down;
   keys.pointer = {in.pointer_x, in.pointer_y};
