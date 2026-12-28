@@ -193,6 +193,7 @@ constexpr double kGlowOverShown = 0.15;
 void add_glow_discs(WorldModels& m, const gr::FrameView& view,
                     std::span<const ba::DynamicLight> lights, int self) {
   for (const ba::DynamicLight& l : lights) {
+    if (l.aimed) continue;
     ge::classic::FlashIn in{.radius_units = l.radius / br::kUnitM,
                             .game = ge::classic::FlashGame::quakeworld,
                             .own = self != 0 && l.entity == self};

@@ -33,9 +33,9 @@ std::string loose_line(const Profile& game) {
 
 }  // namespace detail::content_import
 
-std::vector<std::string> take_loose_files(const std::string& game_dir) {
+std::vector<std::string> take_loose_files(const std::string& game_dir, const Profile* game) {
   const fs::path dir = game_dir;
-  const Profile* game = find_profile(dir.filename().string());
+  if (game == nullptr) game = find_profile(dir.filename().string());
   if (game == nullptr || game->loose_files.empty()) return {};
   const std::string today = loose_line(*game);
   std::ifstream in(dir / kTakenFile);
@@ -47,7 +47,7 @@ std::vector<std::string> take_loose_files(const std::string& game_dir) {
   }
   in.close();
   std::error_code ec;
-  if (source.empty() || !fs::is_directory(source, ec)) return {};
+  if (source.empty() || !fs::is_directory(source, ec) || fs::equivalent(source, dir, ec)) return {};
   Tree tree;
   std::string error, prefix;
   if (!open_tree(source, &tree, &error) || find_game(tree, &prefix) != game) return {};

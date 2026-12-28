@@ -33,6 +33,9 @@ struct ServerPreview {
   // The map's picture, null while there is none (it is asked for each frame, and for the
   // list's selected server too, so it is there when SPACE is pressed).
   std::function<const ge::ui::Image*(const std::string& map)> picture;
+  // The small picture beside the list of a map whose packs are not the open ones (a game with two
+  // programs), null: the game's look finds its own.
+  std::function<const ge::ui::Image*(const std::string& map)> apart;
   // The game's board of the record in the box's middle; false when nobody is on it or the game has
   // no board.
   std::function<bool(ge::ui::DrawList&, const ge::net::Status&, const ge::ui::Rect& box)> board;

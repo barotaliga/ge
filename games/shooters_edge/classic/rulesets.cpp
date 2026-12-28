@@ -38,6 +38,8 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_fx_lights", .min = 0, .max = 1},
     RuleLock{.name = "r_wateralpha", .value = "1"},
     RuleLock{.name = "r_viewfrom", .value = "0"},
+    // No lamp of his own in a dark corner.
+    RuleLock{.name = "r_flashlight", .value = "0"},
     // Nothing points at a thing the game leaves to be noticed.
     RuleLock{.name = "r_light_accents", .value = "0"},
     RuleLock{.name = "r_fog_density", .value = "1"},

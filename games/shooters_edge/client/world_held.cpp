@@ -139,6 +139,10 @@ double share_seen(const ge::brush::Map& map, const double gun[3], const double l
   return double(clear) / std::max(1, std::min(rays, kSightRays));
 }
 
+// The lamp on his chest a step from the gun: its strength a metre off, and how wide it shines from,
+// m, so a barrel beside it is lit about as the wall ahead is and not burnt white.
+constexpr double kChestLamp = 0.5, kChestLampM = 0.5;
+
 // A light added to the gun's: at `p` (engine metres), `at1` its strength a metre off.
 void add_light(std::vector<vm::PointLight>& out, const double p[3], const double rgb[3], double at1,
                double range, double radius) {
@@ -182,6 +186,10 @@ size_t room_lights(WorldDraw& f, std::span<const effects::Light> moment, const d
   to_map(gun, gun_u);
   for (const effects::Light& m : moment) {
     if (m.radius <= 0 || dist2(m.pos, gun) >= m.radius * m.radius) continue;
+    if (m.aimed) {  // the lamp on his chest (r_flashlight): its edge, close behind the gun
+      add_light(out, m.pos, m.colour, kChestLamp * m.boost, m.radius, kChestLampM);
+      continue;
+    }
     if (flashing && dist2(m.pos, eye) < kOwnFlashM * kOwnFlashM) continue;
     if (f.has_map) {
       double at[3];

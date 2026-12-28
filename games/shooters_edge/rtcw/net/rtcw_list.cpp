@@ -4,6 +4,7 @@
 // ge:test tests/rtcw_list_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_list.hpp"
 
+#include <cstdlib>
 #include <string_view>
 #include <vector>
 
@@ -65,6 +66,18 @@ ge::net::ServerQuery rtcw_query() {
   query.listing = listing_protocol("rtcw");
   query.protocol = ge::net::protocol_id("shooters_edge", 1);
   return query;
+}
+
+Plays rtcw_plays(const ge::net::ServerInfo& info) {
+  for (const auto& [key, value] : info.keys) {
+    if (key != "protocol") continue;
+    const int p = std::atoi(value.c_str());
+    // The multiplayer program's releases, and the campaign's.
+    const bool ours =
+        (p >= 57 && p <= 60) || p == ge::classic::rtcw_protocol(ge::classic::RtcwRelease::kSingle);
+    return ours ? Plays::yes : Plays::no;
+  }
+  return Plays::maybe;
 }
 
 std::vector<ge::browser::GameFilter> rtcw_list_filters() {

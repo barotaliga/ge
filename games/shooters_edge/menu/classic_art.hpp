@@ -56,6 +56,10 @@ struct ClassicArt {
   // game's own look, when it has one, stands aside for it.
   bool worn = false;
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
+  // The sheet text is written in while the menu wears another game's letters: `glyphs` with the
+  // played game's gold figures (client/remix_pictures.hpp). Empty: `glyphs`.
+  ge::ui::Image text_glyphs;
+  const ge::ui::Image& text_sheet() const { return text_glyphs.empty() ? glyphs : text_glyphs; }
   // A game that draws its own menus and screen (Quake III) still writes its console in its own
   // letters: their sheet (16 x 16 square cells) and the console's colours, its background the
   // picture `conback`. Empty: the console takes `glyphs` in the classic colours.

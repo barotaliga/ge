@@ -44,15 +44,18 @@ bool inside_data(const fs::path& dir, const std::string& data_root) {
 
 }  // namespace
 
-std::vector<Offer> find_offers(const std::vector<std::string>& roots,
-                               const std::string& data_root) {
+std::vector<Offer> find_offers(const std::vector<std::string>& roots, const std::string& data_root,
+                               const std::function<std::string(const Profile&)>& place) {
   std::vector<Offer> out;
   std::error_code ec;
+  const auto place_of = [&](const Profile& g) {
+    return place ? fs::path(place(g)) : fs::path(data_root) / std::string(g.id);
+  };
   // The sources games were taken in from look for packs too: a pack beside a base game taken in
   // before packs were known.
   std::vector<std::string> all = roots;
   for (const classic::content::Profile& g : classic::content::kProfiles) {
-    const fs::path dir = fs::path(data_root) / std::string(g.id);
+    const fs::path dir = place_of(g);
     for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
       const std::string n = e.path().filename().string();
       if (!n.starts_with("taken") || !n.ends_with(".txt")) continue;
@@ -65,9 +68,8 @@ std::vector<Offer> find_offers(const std::vector<std::string>& roots,
   }
   const auto taken = [&](const classic::content::Profile& g,
                          const classic::content::MissionPack& m) {
-    return fs::is_regular_file(fs::path(data_root) / std::string(g.id) / std::string(m.folder) /
-                                   classic::content::pack_name(g, 0),
-                               ec);
+    return fs::is_regular_file(
+        place_of(g) / std::string(m.folder) / classic::content::pack_name(g, 0), ec);
   };
   const auto offered = [&](const classic::content::MissionPack* m) {
     return std::any_of(out.begin(), out.end(), [&](const Offer& o) { return o.pack == m; });
