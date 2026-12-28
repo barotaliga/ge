@@ -334,7 +334,8 @@ does not resolve is no trouble to the player. Every name is looked up at once
   folder when JOIN A GAME next opens, and the console says so. A game's or a settings pack's default
   stays where it is. `sb_rendezvous` is read before the folder's and is not moved: a join through a
   rendezvous reads it too.
-- **The CLI:** `masters`, `masters add <host:port> [--announce]`, `masters remove <name>`.
+- **The CLI:** `masters`, `masters add <host:port> [--announce]`, `masters remove <name>`. A game whose
+  data folder is not its preferences folder says where it is with `Spec::data_folder`.
 - **Another machine:** copy the folder and point at it: the hub's `--shared-servers=<folder>`
   (`hub_shared_servers`), the CLI's `--shared-servers`. A program there with its own list needs none.
 - A file that does not read is left out with a line saying which and why; a master that does not
