@@ -12,7 +12,8 @@
 //   if (const RtcwWornFigure* man = worn.figure(picture.all_figures)) ...  // null: his own
 //
 // - **One surface**: a model of the older families comes as one surface over the whole, its picture
-//   in its own palette (or its enhanced copy) and its light smooth over each frame.
+//   in its own palette (or its enhanced copy, or the player's own picture: docs/own-textures.md)
+//   and its light smooth over each frame.
 // - **In another's hand** a weapon of those families lies with its middle at the hand; every one
 //   gets a `tag_flash` at its far end if it has none, where its shots and light leave it.
 // - **What a game keeps no model of** (Quake's axe and shotgun in another's hands) has no levels:
@@ -148,9 +149,11 @@ ge::brush::MaterialBook rtcw_campaign_materials(const SearchPath& files,
 // `m` made ready for a hand: its middle at the hand when `centred`, a `tag_flash` at its far end
 // when it has none.
 void rtcw_worn_grip(ge::morph::Model& m, bool centred);
-// The model's picture `which`: inside it through its game's palette, or the file it names.
-bool rtcw_worn_picture(const SearchPath& files, const ge::morph::Model& m, ge::assets::Image& out,
-                       size_t which = 0);
+// The picture `which` of the model `name`: the player's own where he has one (`own` says so: it is
+// then no picture the enhanced copies were made of), else the one inside it through its game's
+// palette, or the file it names.
+bool rtcw_worn_picture(const SearchPath& files, std::string_view name, const ge::morph::Model& m,
+                       ge::assets::Image& out, size_t which = 0, bool* own = nullptr);
 // A sprite's picture, open where it holds its palette's last colour.
 std::optional<ge::assets::Image> rtcw_worn_clear_picture(const SearchPath& files,
                                                          const std::string& name);

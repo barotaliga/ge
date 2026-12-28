@@ -454,14 +454,7 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   };
 }
 
-void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
-                  const ge::render::FrameView& view, FxState& state, double t, double dt,
-                  FxFrame& out) {
-  thread_local FxScene scene;
-  demo_fx_frame(s, fx);
-  demo_fx_scene(s, fx, map, view, scene);
-  step_fx(scene, state, t, dt, out);
-  // The game's own things of this frame, for the drawer of them.
+void demo_frame_things(const DemoState& s, FxFrame& out) {
   FrameThings own;
   if (s.module != nullptr && s.module->frame_things != nullptr) own = s.module->frame_things(s);
   out.scene = own.scene;
@@ -469,6 +462,16 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   out.material_swaps = own.material_swaps;
   out.distance_fog = own.distance_fog;
   out.unlit = own.unlit;
+}
+
+void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
+                  const ge::render::FrameView& view, FxState& state, double t, double dt,
+                  FxFrame& out) {
+  thread_local FxScene scene;
+  demo_fx_frame(s, fx);
+  demo_fx_scene(s, fx, map, view, scene);
+  step_fx(scene, state, t, dt, out);
+  demo_frame_things(s, out);
 }
 
 std::vector<std::string> demo_figures(const DemoState& s) {
@@ -802,15 +805,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
                   .things = death_view_drawn(death_cam)},
                  at, view);
     }
-    // The game's own things of this frame, as a window's frame hands them to their drawer.
-    if (s.module != nullptr && s.module->frame_things != nullptr) {
-      const FrameThings own = s.module->frame_things(s);
-      fx.scene = own.scene;
-      fx.q3 = own.q3, fx.q3_figures = own.figures, fx.q3_skins = own.skins;
-      fx.material_swaps = own.material_swaps;
-      fx.distance_fog = own.distance_fog;
-      fx.unlit = own.unlit;
-    }
+    demo_frame_things(s, fx);
     fx.xray = o.xray;  // a recording is watched: demo_xray as in the window
     // The fire on a gun the game draws itself in the viewer's hands (Quake III's), as the window's.
     thread_local OwnHandFire own_hand;

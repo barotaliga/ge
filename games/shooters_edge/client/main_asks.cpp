@@ -280,14 +280,13 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     }
     folder_ask.clear();
   }
-  // A run of the enhancing ended: the world drawn again from what it wrote (when it wrote any).
-  if (const std::optional<shooters_edge::menu::RunEnded> ended = game_menu.take_ended()) {
-    console.print(ended->said);
-    if (ended->wrote) {
-      pictures_enhanced = load_pictures(false);
-      if (world && (!bench.active || bench.paced))  // here, on a server joined, in a recording
-        render_words.reload_asked = true;
-    }
+  // What the enhancing has made since: the pictures read again, the world drawn again from it.
+  if (const std::optional<shooters_edge::menu::Enhanced> made = game_menu.take_enhanced()) {
+    if (!made->said.empty()) console.print(made->said);
+    if (made->pictures) pictures_enhanced = load_pictures(false);
+    if (made->world && world &&
+        (!bench.active || bench.paced))  // here, on a server joined, in a recording
+      render_words.reload_asked = true;
   }
   // The bumps of the player's own textures made: the world drawn again with them.
   if (world && (!bench.active || bench.paced) && cl::own_maps_made())
@@ -327,6 +326,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (elsewhere) heard_here.stop();  // a demo or a server joined is heard instead
   const bool remix_ready =
       remix_sync(!cl::remix_waits(listen.map != nullptr || elsewhere, !next_map.empty()));
+  tell_lent_map(r);
   // A map asked for while a game is copied in waits for its files (the switch keeps it).
   if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready &&
       !copy_in.running()) {  // remix first

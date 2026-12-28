@@ -13,4 +13,6 @@ namespace shooters_edge::client {
 
 const GameAdapter& q2_adapter();
 
+extern const PageFiles kQ2PageFiles;  // q2_page_files.cpp
+
 }  // namespace shooters_edge::client

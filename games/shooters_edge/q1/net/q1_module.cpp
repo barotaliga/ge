@@ -142,6 +142,7 @@ const NetModule q1_net_module{
     .served_name = "QuakeWorld",
     .tv_port = kTvPort,
     .tv_open = &q1_tv_open,
+    .tv_watch_web = true,
     .port = kPortServer,
     .rcon_unjoined = "You must either be connected or set rcon_address to send rcon commands.",
     .connect_second = "Second argument to connect is ignored.",

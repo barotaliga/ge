@@ -16,6 +16,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <set>
 
@@ -269,8 +270,12 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
   if (o.texture_limit > 0 && textures.size() > o.texture_limit) textures.resize(o.texture_limit);
   one_a_folder(&textures);
   uint32_t glowing = 0;
-  if (!enhance_set({dir, "textures", textures, &palette, enhancer(src, palette, o.textures)}, o,
-                   rep, r, &glowing, error))
+  if (!enhance_set({.dir = dir,
+                    .folder = "textures",
+                    .textures = textures,
+                    .palette = &palette,
+                    .make = enhancer(src, palette, o.textures)},
+                   o, rep, r, &glowing, error))
     return false;
   r.note = std::to_string(textures.size()) + " textures at " + std::to_string(o.textures.scale) +
            "x, " + std::to_string(glowing) + " with glow";
@@ -578,8 +583,14 @@ bool run_skins(const Source& src, const fs::path& dir, const RunOptions& o, Repo
   one_a_folder(&skins);
   uint32_t glowing = 0;
   const classic::Palette none;
-  if (!enhance_set({dir, "skins", skins, &none, enhancer(src, none, at_skin_scale.textures)},
-                   at_skin_scale, rep, r, &glowing, error))
+  if (!enhance_set(
+          {.dir = dir,
+           .folder = "skins",
+           .textures = skins,
+           .palette = &none,
+           .make = enhancer(src, none, at_skin_scale.textures),
+           .relief = false},  // read by nobody: `cached_skin` gives the colours and the glow
+          at_skin_scale, rep, r, &glowing, error))
     return false;
   r.note = std::to_string(skins.size()) + " model skins at " + std::to_string(o.models.skin_scale) +
            "x, " + std::to_string(glowing) + " with glow";
@@ -623,6 +634,17 @@ struct PictureJob {
   std::function<assets::Image()> make;
 };
 
+// The order `jobs` are made in: the letters and the numbers ahead of the rest, which every page
+// is read in.
+std::vector<size_t> letters_first(const std::vector<PictureJob>& jobs) {
+  std::vector<size_t> order(jobs.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::stable_partition(order.begin(), order.end(), [&jobs](size_t i) {
+    return lettering_of(jobs[i].name) != Lettering::none;
+  });
+  return order;
+}
+
 // Every picture of `jobs` drawn large into pictures/enhanced/<name>.png, several at once, each also
 // kept as the pack has it (pictures/<name>.png) when `keep_source`; their lines under `heading`
 // in pictures/index.txt.
@@ -659,7 +681,8 @@ bool draw_pictures(const std::vector<PictureJob>& jobs, const RunOptions& o, boo
     rep.keep(job.item, job.line);
     failed = !rep.item(job.item, error, &job.before, &after);
   };
-  core::run_pieces(jobs.size(), beside_a_game(o.textures), o.leg, one);
+  const std::vector<size_t> order = letters_first(jobs);
+  core::run_pieces(jobs.size(), beside_a_game(o.textures), o.leg, [&](size_t i) { one(order[i]); });
   if (failed || rep.cancelled(error)) return false;
   std::string index = heading;
   for (const PictureJob& job : jobs) index += job.line + "\n";
