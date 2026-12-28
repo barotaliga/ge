@@ -302,7 +302,8 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .sound_speed = 13500,
                            .loops = &kCarry,
                            .once = &kCarry,
-                           .hub_board = &kQ3HubBoard};
+                           .hub_board = &kQ3HubBoard,
+                           .page_files = &kQ3PageFiles};
 
 }  // namespace
 

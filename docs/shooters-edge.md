@@ -150,8 +150,9 @@ pick the folder your game is installed in (the one holding `id1/pak0.pak`; picki
 works too). Only an install of a game we play is taken: a folder without its first pack is
 refused, and the page's line says what it lacks. The game is opened at once (its start map), its
 packs are enhanced in the background when classic enhance is built in (`fs_enhance_auto 1`, the
-default; `enhance` in the console starts it by hand, and the console says when it is done), and when the run ends having written anything the world is made again
-from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
+default; `enhance` in the console starts it by hand, and the console says when it is done), with the
+games it borrows from, and as each part is written the pictures are read again and the world is made
+again from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
 `fs_basedir_<id>`, which the series config keeps, so the next start opens it again
 (`client/installs.hpp`, `client/game_folder.hpp`). Then `map dm3` plays that map.
 
@@ -991,8 +992,8 @@ server's frames go on under it). Its pages are Quake's:
   remix off (`cr_enabled 0`), is the player's own (no server sets it), and stands a mod's own menus
   aside. The console keeps the game's letters and background. What is no page of rows stays the
   game's own: its scoreboard, its loading screen, its credits and its report after a level (`menu_own`).
-- **Enhancing has no page**: a game loaded is enhanced in the background at once
-  (`fs_enhance_auto 1`), or when the player types `enhance`; the console says when a run starts,
+- **Enhancing has no page**: a game loaded is enhanced in the background at once, with the games it
+  borrows from (`fs_enhance_auto 1`), or when the player types `enhance`; the console says when a run starts,
   when it ends and what failed.
 - `togglemenu`, `menu_main`, `menu_options` and `menu_quit` open it from the console or a bind.
   The `se-menu` lab pictures every page in both looks, and the campaign's screens.

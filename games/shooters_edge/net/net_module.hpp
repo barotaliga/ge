@@ -125,6 +125,9 @@ struct NetModule {
   // failed (`error`) and what to do (`next`).
   bool (*tv_open)(const TvOpen& o, ModuleTv& out, std::string& said, std::string& error,
                   std::string& next);
+  // Whether that node, told to watch a server (`TvOpen::watch`), shows it to browsers too
+  // (`TvOpen::web_port`): what lets the hub's page show a server no relay carries.
+  bool tv_watch_web = false;
 
   // JOINING ITS SERVERS FROM THE WINDOW.
   uint16_t port;               // its servers' port when an address names none

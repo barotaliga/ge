@@ -70,6 +70,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `pictures`, `crosshairs` | The HUD's and the menus' pictures; crosshairs lent to other games (`cr_crosshair`) |
 | `open_sound`, `sound_file`, `doppler`, `sound_speed`, `drawn`, `loops`, `once` | Sounds, and how far each is heard |
 | `list_demos`, `find_demo`, `demo_tries`, `open_demo` | Recordings found and opened |
+| `page_files` | What its picture is read from on a hub's page, which fetches only a match's files (`PageFiles`, `client/page_files.hpp`): the files and folders any picture needs, and what else its recordings' lists name (figures, icons); null: the models and sounds a recording names, and the map. Hold it to the game: every file `strace` sees a filmed demo open is in the pack |
 | `hub_board` | Its scoreboard on the hub's match cards (`HubBoard`, below); null leaves the hub's plain rows |
 
 ## Its rules: `GameModule` (steps 11, 12 and 15)
@@ -96,7 +97,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `remote_command`, `remote_commands`, `remote_settings`, `remote_bindings`, `remote_user_info`, `weapon_command`, `remote_status`, `remote_foot`, `remote_spectator`, `remote_live_mic` | What the player types, sets and reads while joined |
 | `remote_teleporters`, `remote_world` | The level for its prediction |
 | `record_ext`, `record_tail`, `record_stopped`, `record_warning`, `demo_convert`, `demo_export` | Its recordings written and converted |
-| `tv_port`, `tv_open` | Its matches on TV |
+| `tv_port`, `tv_open`, `tv_watch_web` | Its matches on TV; whether the hub may watch any of its servers for a page |
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,

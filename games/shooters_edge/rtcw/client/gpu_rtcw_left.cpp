@@ -166,7 +166,7 @@ void RtcwLeftDrawn::read_model(const ThingsRead& r, int kind) {
   const bool lit = kind == static_cast<int>(EffectModel::q2_fx) + 2 || kind == kLink;
   for (size_t skin = 0; skin < std::min(m.skin_paths.size(), kMostSkins); ++skin) {
     ge::assets::Image image;
-    if (!rtcw_worn_picture(*r.files, m, image, skin)) continue;
+    if (!rtcw_worn_picture(*r.files, name, m, image, skin)) continue;
     const int at = static_cast<int>(skin);
     dress(r, mo::Model(m), left_name(kind, at), std::move(image), lit, false, models_[{kind, at}]);
   }

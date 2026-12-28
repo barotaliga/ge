@@ -44,8 +44,8 @@ std::optional<lab::Picture> read_picture(const std::string& path) {
   return p;
 }
 
-// The relief packed as its three pictures are read, a row of each at a time; false when one of
-// them is not as the cache writes them.
+// The relief of an earlier cache packed as its three pictures are read, a row of each at a time;
+// false when one of them is not as the cache writes them.
 bool packed_relief(const fs::path& at, uint32_t w, uint32_t h, std::vector<uint8_t>& rgba) {
   StoredPng normal, height, rough;
   for (const auto& [png, name] :
@@ -308,6 +308,12 @@ bool cached_surface(const fs::path& dir, std::string_view name, uint32_t w, uint
                     std::vector<uint8_t>* rgba) {
   if (dir.empty() || left_to_pack(name) || w == 0 || h == 0) return false;
   const fs::path at = texture_folder(dir, name);
+  if (std::optional<lab::Picture> whole = read_picture((at / kReliefFile).string());
+      whole && uint32_t(whole->width) == w && uint32_t(whole->height) == h) {
+    *rgba = std::move(whole->rgba);
+    return true;
+  }
+  // A cache made before the relief was one file.
   if (std::vector<uint8_t> packed; packed_relief(at, w, h, packed)) {
     *rgba = std::move(packed);
     return true;
