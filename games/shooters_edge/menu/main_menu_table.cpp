@@ -6,6 +6,7 @@
 // ge:keywords menu main-menu table entries choices pages page-titles teamplay classic-menu
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp
+#include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 
 #include <algorithm>
@@ -757,6 +758,14 @@ constexpr Entry kEntries[] = {
      .needs = "vid_ref",
      .target = Target::client,
      .choices = kRenderer},
+    {.page = "video",
+     .id = kCrosshairStyleRow,
+     .text = "CROSSHAIR STYLE",
+     .kind = ItemKind::choice,
+     .hint = "Ten crosshairs shared by every game, or the game's own.",
+     .needs = kCrosshairStyleRow,
+     .target = Target::client,
+     .choices = kCrosshairStyles},
     {.page = "video",
      .id = "hud_style",
      .text = "HUD",

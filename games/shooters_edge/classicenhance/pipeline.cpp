@@ -905,15 +905,17 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   // them; every other stage runs as for any pack.
   const KnownSet* remade =
       source.set != nullptr && source.set->remade_sounds ? source.set : nullptr;
-  size_t nth = 0;
+  const auto is_asked = [&opts](Stage s) {
+    return opts.only.empty() || std::find(opts.only.begin(), opts.only.end(), s) != opts.only.end();
+  };
+  // The share is of the stages asked for: a run of the pictures alone starts at nothing.
+  const auto stages = double(std::count_if(std::begin(kStages), std::end(kStages), is_asked));
+  double nth = 0;
   for (const Stage s : kStages) {
     StageResult r;
     r.stage = s;
-    opts.leg = asked_for.leg.part(double(nth) / double(std::size(kStages)),
-                                  double(nth + 1) / double(std::size(kStages)));
-    nth++;
-    const bool asked =
-        opts.only.empty() || std::find(opts.only.begin(), opts.only.end(), s) != opts.only.end();
+    const bool asked = is_asked(s);
+    if (asked) opts.leg = asked_for.leg.part(nth / stages, (nth + 1) / stages), nth += 1;
     const bool left = remade != nullptr && s == Stage::sounds;
     const std::string key = left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id)
                             : source.second_files != nullptr
@@ -923,7 +925,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
                                 : stage_key(s, opts);
     auto skip = [&](const char* why) {
       r.note = why;
-      opts.leg.go_on(1);
+      if (asked) opts.leg.go_on(1);
       report->stages.push_back(r);
       if (opts.progress) opts.progress({Progress::Kind::skipped, s, 0, 0, why, nullptr, nullptr});
     };

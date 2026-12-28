@@ -23,6 +23,7 @@
 #include "brush/app/bsp_living.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/living_lamps.hpp"
+#include "core/busy.hpp"
 #include "core/output.hpp"
 #include "gpu/pipeline_cache.hpp"
 #include "prof/zones.hpp"
@@ -174,6 +175,7 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
   const auto work = [&scene, &living, look, dome,
                      keeps_painted]() -> std::shared_ptr<const gb::LivingLight> {
     GE_ZONE("load.living");
+    const ge::core::Busy busy("Relighting " + std::filesystem::path(scene.name).stem().string());
     try {
       std::optional<gb::LivingInput> in =
           living_input(scene, living.lights ? &*living.lights : nullptr, dome);

@@ -86,7 +86,8 @@ TEST(the_root_and_the_in_game_page_read_in_the_games_words) {
       "SERVER INFO", "RESTART ARENA", "RESUME GAME", "LEAVE ARENA", "EXIT GAME"};
   CHECK(words(t, "main") == root);
   CHECK(words(t, "game") == arena);
-  CHECK(words(t, "prefs").size() == 14);  // the game's eleven, the lagometer, the ruleset, back
+  CHECK(words(t, "prefs").size() ==
+        15);  // the crosshair style, lagometer and ruleset beside the game's own
 }
 
 TEST(team_arena_is_on_the_root_only_when_the_pack_is_installed) {
