@@ -12,12 +12,15 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
+#include "core/busy.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge_fixture_pack.hpp"
 #include "shooters_edge_quick_drawer.hpp"
@@ -28,6 +31,25 @@ namespace fs = std::filesystem;
 using News = ce::EnhanceQueue::News;
 
 namespace {
+
+// What the console listed while each picture was drawn, and whether every share made sense.
+struct Heard {
+  std::mutex mutex;
+  std::set<std::string> words;
+  bool shares_say = true;
+};
+Heard heard;
+
+ge::blueprint::MapSet listening_drawer(const ge::assets::Image& rgba,
+                                       const ge::blueprint::PictureOptions& how,
+                                       const std::vector<uint8_t>& glow) {
+  for (const ge::core::BusyRow& row : ge::core::busy_rows()) {
+    const std::scoped_lock lock(heard.mutex);
+    heard.words.insert(row.words);
+    heard.shares_say = heard.shares_say && row.share >= 0 && row.share < 1;
+  }
+  return ge::test::quick_drawer(rgba, how, glow);
+}
 
 ce::RunOptions quick() {
   ce::RunOptions o;
@@ -70,7 +92,9 @@ TEST(the_played_game_and_a_borrowed_menu_are_made_pictures_first) {
   const fs::path one = ge::classic::pack_dir(cache, install(root / "one", 9));
   const fs::path two = ge::classic::pack_dir(cache, install(root / "two", 11));
 
-  ce::EnhanceQueue q(quick());
+  ce::RunOptions how = quick();
+  how.textures.draw = listening_drawer;
+  ce::EnhanceQueue q(how);
   CHECK(!q.poll());
   ce::Wants wants;
   wants.install = (root / "one").string(), wants.name = "One";
@@ -86,6 +110,8 @@ TEST(the_played_game_and_a_borrowed_menu_are_made_pictures_first) {
   CHECK_MSG(order == "One's pictures, Two's pictures, One's world", order);
   for (const char* s : {"pack", "pictures", "textures", "models", "sounds"})
     CHECK_MSG(has(one, s), s);
+  CHECK(heard.words.count("Upscaling HUD") == 1 && heard.words.count("Upscaling textures") == 1);
+  CHECK(heard.shares_say && !ge::core::anyone_busy());
   CHECK(!has(one, "lightmaps"));  // nothing asked for the rebaked light
   CHECK(has(two, "pictures") && !has(two, "textures") && !has(two, "models"));
 

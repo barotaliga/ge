@@ -141,13 +141,20 @@ namespace {
 // Quake III's own HUD draws its crosshair (q3_hud.hpp), as big and where the shared
 // crosshair_size, crosshair_x and crosshair_y say: 1 is its side of 24, the place in the field's
 // units, held inside the field.
-void crosshair_as(const ge::hud::CrosshairSettings& set, hud::Q3HudSwitches& on) {
+// `r_crosshair`'s style stands in the picture's place, kept in `art` for the draw.
+void crosshair_as(const ge::hud::CrosshairSettings& set, hud::Q3HudSwitches& on, Q3HudArt& art) {
   const auto inside = [](double v, float most) {
     return static_cast<int>(std::clamp(static_cast<float>(v), -most / 2, most / 2));
   };
   on.crosshair_size = std::clamp(static_cast<float>(set.size * 24), 1.0f, hud::kQ3FieldHeight);
   on.crosshair_x = inside(set.offset[0], hud::kQ3FieldWidth);
   on.crosshair_y = inside(set.offset[1], hud::kQ3FieldHeight);
+  on.crosshair_styled = ge::hud::draws_crosshair_style(set);
+  if (!on.crosshair_styled) return;
+  art.crosshair_style.style = set.style;
+  art.crosshair_style.size = set.size;
+  art.crosshair_style.alpha = set.alpha;
+  art.crosshair_style.colour = set.colour;
 }
 
 }  // namespace
@@ -242,7 +249,7 @@ bool Q3GameScreen::draw_worn(ge::ui::DrawList& dl, const RemixFiles& remix, cons
   in.on.fps = 0;  // the window's corner counts the frames
   in.on.status = on.status && draw2d != 1;
   if (crosshair != nullptr)
-    crosshair_as(*crosshair, in.on);
+    crosshair_as(*crosshair, in.on, worn_art_);
   else
     in.on.crosshair = 0;
   const bool own_figure = remix.figure != nullptr && remix.figure->player == module->id;
@@ -536,7 +543,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   }
   hud::Q3HudInput in;
   in.on = on;
-  if (crosshair != nullptr) crosshair_as(*crosshair, in.on);
+  if (crosshair != nullptr) crosshair_as(*crosshair, in.on, art);
   in.on.fps = show_fps ? fps_ : 0;
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
   hud::q3_hud_names(in);

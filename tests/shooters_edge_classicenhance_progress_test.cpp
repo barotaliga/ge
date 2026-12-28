@@ -81,6 +81,20 @@ TEST(board_follows_every_stage_to_ready) {
   CHECK(v.stages[size_t(ce::Stage::textures)].seconds == 16);
 }
 
+TEST(a_run_of_some_stages_weighs_only_those) {
+  ce::ProgressBoard board;
+  const ce::Stage only[] = {ce::Stage::pack, ce::Stage::pictures};
+  board.ask(only);
+  CHECK(board.view().stages.size() == 2 && board.view().fraction() == 0);
+  board.on(report(Kind::skipped, ce::Stage::pack, 0, 0, "up to date"), 0);
+  board.on(report(Kind::skipped, ce::Stage::textures, 0, 0, "not asked for"), 0);
+  board.on(report(Kind::started, ce::Stage::pictures, 0, 4), 0);
+  board.on(report(Kind::item, ce::Stage::pictures, 2, 0, "conchars"), 1);
+  CHECK(board.view().fraction() == 0.75);
+  board.on(report(Kind::finished, ce::Stage::pictures, 4, 0, "done"), 2);
+  CHECK(board.view().finished);
+}
+
 TEST(board_names_the_stage_that_failed) {
   ce::ProgressBoard board;
   board.on(report(Kind::started, ce::Stage::sounds, 0, 3), 0);

@@ -23,6 +23,7 @@
 #include "hud/layout.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/hud/art.hpp"
+#include "shooters_edge/hud/crosshair.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "temp_dir.hpp"
@@ -730,14 +731,19 @@ TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
   CHECK(c.on && c.image == &art().crosshair);  // the set's own, untinted, by default
   CHECK(c.color.r == 1 && c.color.g == 1 && c.color.b == 1 && c.color.a == 1);
   CHECK(c.density == art().density);
-  con.execute("crosshair_color \"255 0 51\"; crosshair_size 2; crosshair_alpha 0.5");
+  con.execute("r_crosshair 4; crosshair_color \"255 0 51\"; crosshair_size 2; crosshair_alpha 0.5");
   se::fill_hud(hud, armed(), art());
-  CHECK(c.on && c.image == &art().crosshair);
+  CHECK(c.on && se::styled_crosshair(c));  // placed by the layout, drawn as the style
   CHECK(c.color.r == 1 && c.color.g == 0 && std::fabs(c.color.b - 0.2f) < 1e-6f);
-  CHECK(c.color.a == 0.5f && c.density == art().density / 2);
-  con.execute("crosshair 0");
+  ge::ui::DrawList dl;
+  se::draw_placed_crosshair(dl, hud.crosshair, c.color, {639, 359, 2, 2}, 1280, 720);
+  CHECK(dl.size() > 0);
+  con.execute("crosshair 0");  // no crosshair is none, whatever the style
   se::fill_hud(hud, armed(), art());
   CHECK(!c.on);
+  con.execute("crosshair 1; r_crosshair 0; crosshair_size 2");
+  se::fill_hud(hud, armed(), art());
+  CHECK(c.on && c.image == &art().crosshair && c.color.a == 0.5f);
   // One number: a colour of the set's palette (the classic set's), else a grey (the free set's).
   se::HudArt pal = art();
   pal.palette.assign(768, 0);

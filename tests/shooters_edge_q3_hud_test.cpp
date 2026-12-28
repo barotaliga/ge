@@ -167,7 +167,17 @@ TEST(the_crosshair_sits_on_the_middle_takes_health_s_tint_and_swells_on_a_pickup
   auto ops = lay(in);
   cross = find(ops, Kind::picture, "gfx/2d/crosshaire");
   CHECK(cross->x == 308 && cross->y == 228 && cross->w == 24);
-  CHECK(cross->square);  // round on a wide window too
+  CHECK(cross->square);           // round on a wide window too
+  in.on.crosshair_styled = true;  // r_crosshair: the style's op in the picture's place
+  ops = lay(in);
+  CHECK(!has(ops, Kind::picture, "gfx/2d/crosshaire"));
+  CHECK(find(ops, Kind::picture, hud::kQ3StyledCrosshair)->x == 308);
+  in.on.crosshair = 0;  // none is none
+  CHECK(!has(lay(in), Kind::picture, hud::kQ3StyledCrosshair));
+  in.on.crosshair = 4;
+  in.on.crosshair_styled = false;
+  ops = lay(in);
+  cross = find(ops, Kind::picture, "gfx/2d/crosshaire");
   CHECK(cross->tint == hud::Q3Tint{});
   in.pickup_swell_since = in.time - 100;
   in.on.crosshair_x = 10;

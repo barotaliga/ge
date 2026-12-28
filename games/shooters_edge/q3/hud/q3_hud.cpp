@@ -221,7 +221,7 @@ void crosshair(Board& b) {
                       kQ3FieldWidth / 2 + static_cast<float>(in.on.crosshair_x) - size / 2,
                       kQ3FieldHeight / 2 + static_cast<float>(in.on.crosshair_y) - size / 2, size,
                       size, in.on.crosshair_health ? q3_health_tint(in.health, in.armour) : kWhite);
-  op.name = name;
+  op.name = in.on.crosshair_styled ? std::string(kQ3StyledCrosshair) : name;
   op.square = true;  // round on a wide window too
 }
 
