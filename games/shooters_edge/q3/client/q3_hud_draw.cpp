@@ -17,6 +17,7 @@
 #include "gen3/screen_field.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
 #include "shooters_edge/classic/thing_picture.hpp"
+#include "shooters_edge/hud/crosshair.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 
 namespace shooters_edge::client {
@@ -115,6 +116,14 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
     fit = fit_of(op);
     switch (op.kind) {
       case hud::Q3HudOp::Kind::picture:
+        if (op.name == hud::kQ3StyledCrosshair) {
+          const ge::hud::CrosshairSettings& s = art.crosshair_style;
+          hud::draw_placed_crosshair(
+              dl, s,
+              s.colour.empty() ? colour_of(op.tint) : ge::hud::crosshair_colour(s.colour, {}),
+              shaped(op), width, height);
+          break;
+        }
         whole(op.name, op);
         break;
       case hud::Q3HudOp::Kind::figure: {

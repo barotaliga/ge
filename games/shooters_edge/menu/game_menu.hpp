@@ -374,6 +374,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   bool toggle_open_ = false;          // pushmenu: opened even when the menu is up at the root
   int pending_ = 0;                   // 1: popmenu (one page back), 2: forcemenuoff
   int help_page_ = 0;
+  const ge::hud::CrosshairSettings* crosshair_ = nullptr;  // the host's, for its row's preview
   // Quake's quit box (main_menu.hpp's quit_joke): whether it was up last frame, the joke it shows
   // (-1: the shell's own question) and the stream that picks one each time it opens.
   bool quit_up_ = false;

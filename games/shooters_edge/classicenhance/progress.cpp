@@ -8,16 +8,20 @@
 
 #include <algorithm>
 #include <chrono>
+#include <iterator>
 
+#include "core/busy.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 
 namespace ge::classicenhance {
 
 namespace {
 
-constexpr size_t kStageCount = sizeof(kStages) / sizeof(kStages[0]);
-
-size_t index_of(Stage s) { return size_t(s); }
+StageView* find_stage(std::vector<StageView>& stages, Stage s) {
+  const auto at =
+      std::find_if(stages.begin(), stages.end(), [s](const StageView& v) { return v.stage == s; });
+  return at == stages.end() ? nullptr : &*at;
+}
 
 }  // namespace
 
@@ -35,6 +39,24 @@ const char* state_name(StageState s) {
       return "failed";
   }
   return "?";
+}
+
+const char* busy_words(Stage s) {
+  switch (s) {
+    case Stage::pack:
+      return "Reading the pack";
+    case Stage::pictures:
+      return "Upscaling HUD";
+    case Stage::textures:
+      return "Upscaling textures";
+    case Stage::models:
+      return "Upscaling models";
+    case Stage::sounds:
+      return "Cleaning sounds";
+    case Stage::lightmaps:
+      return "Relighting maps";
+  }
+  return "Upscaling";
 }
 
 double BoardView::fraction() const {
@@ -76,8 +98,15 @@ assets::Image shrink(const assets::Image& image, int size) {
   return out;
 }
 
-ProgressBoard::ProgressBoard() : stage_start_(kStageCount, 0) {
-  for (const Stage s : kStages) board_.stages.push_back({s, StageState::waiting, 0, 0, {}, 0});
+ProgressBoard::ProgressBoard() { ask({}); }
+
+void ProgressBoard::ask(std::span<const Stage> only) {
+  const std::lock_guard lock(mutex_);
+  board_.stages.clear();
+  for (const Stage s : kStages)
+    if (only.empty() || std::find(only.begin(), only.end(), s) != only.end())
+      board_.stages.push_back({s, StageState::waiting, 0, 0, {}, 0});
+  stage_start_.assign(std::size(kStages), 0);
 }
 
 void ProgressBoard::on(const Progress& p, double now_s) {
@@ -91,13 +120,15 @@ void ProgressBoard::on(const Progress& p, double now_s) {
     t0_ = now_s;
   }
   board_.elapsed = now_s - t0_;
-  StageView& s = board_.stages[index_of(p.stage)];
+  StageView unseen;  // a stage not asked for: only its failure counts
+  StageView* const on_board = find_stage(board_.stages, p.stage);
+  StageView& s = on_board != nullptr ? *on_board : unseen;
   switch (p.kind) {
     case Progress::Kind::started:
       s.state = StageState::running;
       s.total = p.total;
       s.done = 0;
-      stage_start_[index_of(p.stage)] = now_s;
+      stage_start_[size_t(p.stage)] = now_s;
       break;
     case Progress::Kind::item:
       s.state = StageState::running;
@@ -122,7 +153,7 @@ void ProgressBoard::on(const Progress& p, double now_s) {
   }
   if (s.state == StageState::running || p.kind == Progress::Kind::finished ||
       p.kind == Progress::Kind::failed) {
-    s.seconds = now_s - stage_start_[index_of(p.stage)];
+    s.seconds = now_s - stage_start_[size_t(p.stage)];
   }
   if (has_thumb) {
     board_.textures_done++;
@@ -170,14 +201,40 @@ bool EnhanceJob::start(Source source, std::filesystem::path root, RunOptions opt
   return start_at("", std::move(root), std::move(opts));
 }
 
+void EnhanceJob::run(const std::string& path, const std::filesystem::path& root,
+                     const RunOptions& opts) {
+  // Listed in the console from here to the run's end, whatever way it ends.
+  const auto behind = std::find_if(opts.only.begin(), opts.only.end(),
+                                   [](Stage stage) { return stage != Stage::pack; });
+  core::Busy busy(busy_words(behind == opts.only.end() ? Stage::pictures : *behind), 0);
+  busy_ = &busy;
+  RunReport report;
+  std::string error;
+  if (!path.empty() && !open_source(path, &source_, &error)) {
+    Progress failed;
+    failed.kind = Progress::Kind::failed;
+    failed.item = error;
+    opts.progress(failed);
+  } else {
+    run_pipeline(source_, root, opts, &report, &error);
+  }
+  const std::lock_guard lock(mutex_);
+  report_ = std::move(report);
+}
+
 bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptions opts) {
   if (running_.load() || thread_.joinable()) return false;
   running_.store(true);
   opts.leg = job_.leg();
+  board_.ask(opts.only);
   opts.progress = [this](const Progress& p) {
     const double now =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     board_.on(p, now);
+    // The pack is read in a moment: the run is known by the stage behind it.
+    if (p.kind == Progress::Kind::started && p.stage != Stage::pack)
+      busy_->say(busy_words(p.stage));
+    busy_->share(view().fraction());
     const uint32_t bit = 1u << unsigned(p.stage);
     if (p.kind == Progress::Kind::finished) wrote_.fetch_or(bit);  // before `past_`, read after it
     if (p.kind == Progress::Kind::finished || p.kind == Progress::Kind::skipped)
@@ -186,20 +243,7 @@ bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptio
   thread_ = std::thread(
       [this, path = std::move(path), root = std::move(root), opts = std::move(opts)]() mutable {
         core::give_way();
-        RunReport report;
-        std::string error;
-        if (!path.empty() && !open_source(path, &source_, &error)) {
-          Progress failed;
-          failed.kind = Progress::Kind::failed;
-          failed.item = error;
-          opts.progress(failed);
-        } else {
-          run_pipeline(source_, root, opts, &report, &error);
-        }
-        {
-          const std::lock_guard lock(mutex_);
-          report_ = std::move(report);
-        }
+        run(path, root, opts);
         running_.store(false);
       });
   return true;

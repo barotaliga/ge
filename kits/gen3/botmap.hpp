@@ -16,7 +16,8 @@
 //   its own with a `core::SideJob` (core/side_work.hpp): any thread reads how far it is, and one
 //   that no longer wants it gives it up. It then ends within a moment with no bot map, and nothing
 //   is kept. A build with a job runs beside a game: whoever starts its thread calls
-//   `core::give_way()` on it first. The bot map is the same bytes on any number of threads.
+//   `core::give_way()` on it first, and the console lists it (core/busy.hpp). The bot map is the
+//   same bytes on any number of threads.
 // - **Read back**: what the match plays on is always the file's bytes read back, so a bot map
 //   built now and the same one kept from before are one map, bit for bit.
 //

@@ -648,7 +648,8 @@ int run_main(int argc, char** argv) {
                                       .files = &files.vfs,
                                       .sheet = &remote.sheet.sheet,  // SERVER SETTINGS
                                       .server_maps = &remote.sheet.repo_maps,
-                                      .pointers = &game_menu.pointers()};
+                                      .pointers = &game_menu.pointers(),
+                                      .crosshair = &hud.crosshair};
   main_window::wire_menu_to_game(early, late,
                                  {adapter, args, base, con_view, device, h, menu_host, opened, w});
   const auto load_pictures = [&](bool say) { return main_window::load_pictures(*stages, say); };

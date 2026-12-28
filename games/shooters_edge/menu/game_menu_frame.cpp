@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/classic_pages.hpp"
+#include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/page_letters.hpp"
@@ -54,6 +55,7 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
 
 void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   in_level_ = host.in_level;
+  crosshair_ = host.crosshair;
   pointer_x_ = real.pointer_x;
   pointer_y_ = real.pointer_y;
   ui::MenuInput in = real;
@@ -371,6 +373,8 @@ bool GameMenu::draws_pointer() const {
 
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   draw_page(list, width, height, t);
+  if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ && !in_games_)
+    draw_crosshair_preview(list, main_, hits_, crosshair_, width, height);
   if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
     look_up()->pointer(look_art(), list, pointer_x_, pointer_y_,
                        {width, height, t, in_level_, false});

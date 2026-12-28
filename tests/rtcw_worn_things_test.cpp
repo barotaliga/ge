@@ -1,9 +1,13 @@
 // Another game's weapon on Return to Castle Wolfenstein's status bar and in a hand: its icon off a
-// picture file or a wad, its one count, and the muzzle a model without one is given.
+// picture file or a wad, its one count, and the muzzle a model without one is given; and the
+// player's own pictures over a guest's skin and over this game's, loose or in a pack.
 //
 // ge:summary Tests: worn weapons' icons, counts and muzzles
+// ge:keywords own-textures own-pictures
 // ge:keywords rtcw classic-remix sv_wear worn-pictures worn-icon wad muzzle tag_flash test
 // ge:skill classic ui
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -11,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/tga.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
@@ -18,6 +23,7 @@
 #include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "temp_dir.hpp"
 #include "vfs/wad.hpp"
 #include "vfs/zip.hpp"
 
@@ -148,4 +154,55 @@ TEST(the_other_games_materials_win_even_from_a_script_of_the_same_name) {
   if (cross != nullptr && both != nullptr) CHECK(both->stages.size() == cross->stages.size());
   const ge::brush::Material* before = level.find("things/both");
   CHECK(before != nullptr && both != nullptr && before->stages.size() != both->stages.size());
+}
+
+TEST(a_players_own_picture_is_worn_and_says_it_is_his) {
+  namespace fs = std::filesystem;
+  const fs::path root = fs::temp_directory_path() / "rtcw_own_pictures";
+  ge::test::clear_dir(root);
+  const auto grey = [](uint8_t v) {
+    return ge::assets::encode_tga({2, 2, std::vector<uint8_t>(16, v)}, true);
+  };
+  const auto write = [&root](const char* name, const std::vector<uint8_t>& bytes) {
+    fs::create_directories((root / "main" / name).parent_path());
+    std::ofstream(root / "main" / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+  };
+  write("pak0.pk3", ge::vfs::write_stored_zip({{"textures/town/wall.tga", grey(10)},
+                                               {"models/men/coat.tga", grey(11)},
+                                               {"gfx/2d/letters.tga", grey(12)},
+                                               {"gfx/palette.lmp", std::vector<uint8_t>(768, 9)}}));
+  write("textures/town/wall.tga", grey(20));
+  write("textures/my.pk3", ge::vfs::write_stored_zip({{"models/men/coat.tga", grey(21)},
+                                                      {"textures/models/imp_1.tga", grey(22)},
+                                                      {"models/red.tga", grey(23)}}));
+  cc::SearchPath files;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), "main", files, error, *cc::find_profile("rtcw")),
+            error);
+  const auto shown = [&files](const char* name, bool* own) {
+    const auto got = cc::open_picture(files, name, nullptr, nullptr, own);
+    return got ? int(got->rgba[0]) : -1;
+  };
+  bool own = false;
+  CHECK(shown("textures/town/wall.tga", &own) == 20 && own);
+  CHECK(shown("models/men/coat.tga", &own) == 21 && own);
+  CHECK(shown("gfx/2d/letters.tga", &own) == 12 && !own);
+
+  // A guest's: by the skin's number, or by its file's name.
+  ge::morph::Model imp;
+  imp.skins.assign(2, {.width = 1, .height = 1, .indices = {3}});
+  ge::assets::Image out;
+  CHECK(cl::rtcw_worn_picture(files, "progs/imp.mdl", imp, out, 0, &own) && !own);
+  CHECK(out.width == 1 && out.rgba[0] == 9);
+  CHECK(cl::rtcw_worn_picture(files, "progs/imp.mdl", imp, out, 1, &own) && own);
+  CHECK(out.width == 2 && out.rgba[0] == 22);
+  ge::morph::Model man;
+  man.skin_paths = {"models/red.pcx"};
+  CHECK(cl::rtcw_worn_picture(files, "models/man.md2", man, out, 0, &own) && own);
+  CHECK(out.rgba[0] == 23);
+  files.pure = true;
+  CHECK(shown("textures/town/wall.tga", &own) == 10 && !own);
+  CHECK(cl::rtcw_worn_picture(files, "progs/imp.mdl", imp, out, 1, &own) && !own);
+  ge::test::clear_dir(root);
 }
