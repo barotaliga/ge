@@ -103,6 +103,8 @@ Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (
 coloured shine. A coloured `_gloss` is read by its brightness. In Quake III and Wolfenstein a
 few models begin with a moving reflection or have holes in them (the armours, the ammunition boxes,
 a chain): they take your pictures but keep the game's own shine, with no bumps and no glow of yours.
+Wolfenstein's characters take your pictures and your glow, but no bumps yet; its weapons and items
+take them all.
 
 ## For agents
 

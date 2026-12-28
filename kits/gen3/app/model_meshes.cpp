@@ -295,6 +295,8 @@ void add_model(MeshList& list, const brush::LightGrid& grid, const ba::MaterialL
   }
   const ba::EntityLight light =
       ba::entity_light(grid, look, on.lit_at.data(), axis, list.lights, on.least_light);
+  placed.light = light;
+  placed.lit = true;
   for (int c = 0; c < 4; ++c) placed.colour[c] = on.colour[c];
   std::copy_n(on.rise.data(), 3, placed.rise);
   placed.clock_from = on.clock_from;
@@ -331,10 +333,7 @@ void add_model(MeshList& list, const brush::LightGrid& grid, const ba::MaterialL
       continue;
     }
     placed.material = material;
-    if (played != nullptr) {
-      placed.morph = {(*played)[s], before, frame, on.back};
-      placed.light = light;
-    }
+    if (played != nullptr) placed.morph = {(*played)[s], before, frame, on.back};
     const MeshList::Open open = list.add(placed, surface.vertex_count, surface.index_count);
     if (played != nullptr) {
       for (uint32_t i = 0; i < surface.vertex_count; ++i) {

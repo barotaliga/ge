@@ -68,6 +68,32 @@ TEST(a_kept_mesh_leaves_out_what_covers_nothing) {
   CHECK(placed[0].vertices[1].pos[0] == 1.0F && placed[0].vertices[2].pos[1] == 1.0F);
 }
 
+TEST(a_mesh_posed_beforehand_takes_the_light_its_vertices_were_given) {
+  gn::LodModel model;
+  model.levels.resize(1);
+  auto& mesh = model.levels[0];
+  mesh.st = {0, 0, 1, 0, 0, 1};
+  mesh.indices = {0, 1, 2};
+  mesh.surfaces.resize(1);
+  mesh.surfaces[0].vertex_count = mesh.surfaces[0].index_count = 3;
+  const float positions[] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+  const float directions[] = {0, 0, 1, 0, 0, 1, 0, 0, 1};
+  gn::ModelOnFrame on;
+  on.model = &model;
+  on.positions = positions;
+  on.directions = directions;
+  on.material = 5;
+  const ba::MovingLight lamp{.origin = {0, 0, 60}, .radius = 400, .colour = {1, 1, 1}};
+  gn::MeshList list;
+  list.lights = {&lamp, 1};
+  gn::add_model(list, ge::brush::LightGrid{}, ba::MaterialLook{}, on);
+  const auto placed = list.placed();
+  CHECK(placed.size() == 1 && placed[0].lit && placed[0].morph.surface == -1);
+  uint8_t rgba[4] = {};
+  ba::lit_colour(placed[0].light, directions, rgba);
+  CHECK(rgba[0] == placed[0].vertices[0].rgba[0] && placed[0].light.toward[2] > 0.9F);
+}
+
 TEST(a_model_of_one_level_is_drawn_at_it_and_none_draws_nothing) {
   gn::LodModel model;
   model.levels.resize(1);

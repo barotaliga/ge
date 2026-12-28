@@ -151,13 +151,12 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, siz
     return;
   }
   uint32_t base = 0, first = 0, drawn = 0;
-  StageMorph morph;
+  StageMorph morph = stage_morph(scene.morphs, played ? mesh.morph : MeshMorph{}, mesh.light);
   if (played) {
     const SceneMorph& surface = scene.morphs.surfaces[size_t(mesh.morph.surface)];
     base = surface.first_vertex;
     first = surface.first_index;
     drawn = surface.index_count;
-    morph = stage_morph(scene.morphs, mesh.morph, mesh.light);
   } else {
     base = uint32_t(d.own_staged.size());
     first = uint32_t(d.own_index_staged.size());
@@ -223,7 +222,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, siz
     record->warp_from[3] = float(kUnitM);
   };
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
-  const bool solid = d.over && view.surfaces && played && sm.surface >= 0;
+  const bool solid = d.over && view.surfaces && (played || mesh.lit) && sm.surface >= 0;
   for (int s = 0; s < m.drawn(); ++s) {
     const Stage& stage = m.stages[size_t(s)];
     call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);

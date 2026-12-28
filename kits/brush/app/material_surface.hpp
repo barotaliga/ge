@@ -9,10 +9,10 @@
 //
 // - THE FIRST STAGE alone is lit so (material_surface.wgsl); the stages after it, a glow's, are
 //   played over it as written. With `MaterialView::surfaces` off, in the classic picture, and for a
-//   mesh whose vertices the CPU made (no light of its own to read), it is drawn as its script says.
+//   mesh whose vertices the CPU made without saying their light (`PlacedMesh::lit`), it is drawn
+//   as its script says.
 // - THE LIGHT is the mesh's own (grid_light.hpp's EntityLight): the light from all round and the
-// one
-//   way it comes from, so a scene needs nothing new to light it.
+//   one way it comes from, so a scene needs nothing new to light it.
 //
 // - A GLOW (`wear_glow`) is a stage of its own added over them all, as a script's would be, so it
 //   shows in every picture and with `surfaces` off.
