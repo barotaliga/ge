@@ -9,14 +9,20 @@
 //
 // - THE FIRST STAGE alone is lit so (material_surface.wgsl); the stages after it, a glow's, are
 //   played over it as written. With `MaterialView::surfaces` off, in the classic picture, and for a
-//   mesh whose vertices the CPU made (no light of its own to read), it is drawn as its script says.
+//   mesh whose vertices the CPU made without saying their light (`PlacedMesh::lit`), it is drawn
+//   as its script says.
 // - THE LIGHT is the mesh's own (grid_light.hpp's EntityLight): the light from all round and the
-// one
-//   way it comes from, so a scene needs nothing new to light it.
+//   one way it comes from, so a scene needs nothing new to light it.
+//
+// - A GLOW (`wear_glow`) is a stage of its own added over them all, as a script's would be, so it
+//   shows in every picture and with `surfaces` off.
+// - A picture other stages show too (its alpha a shine's mask there) is left whole for them: the
+//   first stage gets its own copy.
 //
 // ge:summary A mesh's material with normals, roughness and metal, lit per pixel by the grid's light
 // ge:keywords material surface wear_surface normal-map roughness metalness occlusion per-pixel
-// ge:keywords grid-light highlight shine relief material-over entity-material modern-look
+// ge:keywords wear_glow luma glow-stage grid-light highlight shine relief material-over
+// ge:keywords entity-material modern-look
 // ge:skill brush render
 // ge:test tests/brush_material_surface_test.cpp
 #pragma once
@@ -38,6 +44,11 @@ inline constexpr uint32_t kCombineSurface = 3;
 // blends, or when the pictures do not pack (`pack_material_maps`). A material that has one keeps it
 // (true).
 bool wear_surface(MaterialScene& scene, uint32_t row, const render::MaterialPictures& pictures);
+
+// Material `row` given what glows on it: `glow`'s colours added over its stages, whatever lights
+// it, laid as its first stage's picture is. Called before the scene's draw is created. False, and
+// nothing done, for a material `wear_surface` would refuse.
+bool wear_glow(MaterialScene& scene, uint32_t row, const assets::Image& glow);
 
 // Whether any material of `scene` has one: a draw over a frame then builds the shader that reads
 // it.

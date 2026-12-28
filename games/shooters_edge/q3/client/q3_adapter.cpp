@@ -122,8 +122,8 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   if (!sheet || !under || under->width <= 0 || under->height <= 0) return out;
   std::optional<ge::assets::Image> over = content::open_picture(files, "gfx/misc/console02.tga");
   if (over && (over->width <= 0 || over->height <= 0)) over.reset();
-  if (ge::classic::picture_upgrade(out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
-                                              &out.menu.console_glyphs) == 0) {
+  if (ge::classic::picture_upgrade(files, out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
+                                                     &out.menu.console_glyphs) == 0) {
     out.menu.console_glyphs.width = sheet->width;
     out.menu.console_glyphs.height = sheet->height;
     out.menu.console_glyphs.rgba = std::move(sheet->rgba);

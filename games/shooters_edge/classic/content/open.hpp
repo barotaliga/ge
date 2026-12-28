@@ -135,6 +135,21 @@ bool open_entity_file(const SearchPath& files, std::span<const std::string> cand
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
                                           std::string* found = nullptr, std::string* why = nullptr,
                                           bool* own = nullptr, std::string_view map = {});
+// A FILE FOR ART THAT CUTS ITS PICTURES BY THE PACK'S PIXELS (a menu's letters, its buttons):
+// `find_file`, but a `.tga` the player has a picture of his own for is his, as a `.tga` of the size
+// the pack's has. A map's or a figure's picture (`levelshots/`, `models/`), laid whole in a box,
+// keeps his size. `own_larger` gives the sharp one for such art to wear.
+std::span<const uint8_t> find_art(const SearchPath& files, std::string_view name,
+                                  std::vector<uint8_t>& store);
+// The player's own picture `name` (no ending) for art cut at `w` x `h`: the whole multiple of that
+// size nearest his (kLargestOwnArt at most) into `out`, and the multiple; 0 when he has none.
+inline constexpr int kLargestOwnArt = 8;
+uint32_t own_larger(const SearchPath& files, std::string_view name, int w, int h,
+                    assets::Image* out);
+// What a player gives for the game's full-colour picture `p.base` (a thing's skin: no map holds
+// it), into `p`: his own picture of it with `own`, and the maps beside his or beside the game's own
+// name (own_maps.hpp). Nothing on a server that checks packs.
+void dress_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p);
 // The first picture of `stems` the files or the player's texture packs hold (own_pictures.hpp),
 // read; one that will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,

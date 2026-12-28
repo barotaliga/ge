@@ -212,6 +212,8 @@ void FallenMeshes::draw(const Frame& at_frame,
     mesh.shown = his ? 2 : 0;
     mesh.least_light = rules_.least_light;
     mesh.keeps_light = ambient >= 0;  // a night sight's
+    mesh.light = light;
+    mesh.lit = true;
     std::copy_n(light.toward, 3, mesh.light_from);
     if (list.casts) mesh.cast = uint32_t(list.size()) + 1;
     if (!list.fogs.empty()) mesh.fog = ba::fog_around(list.fogs, at, rules_.fog_radius);

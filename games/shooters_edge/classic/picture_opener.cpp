@@ -64,4 +64,18 @@ std::function<uint32_t(std::string_view name, int w, int h, ui::Image* out)> pic
   };
 }
 
+std::function<uint32_t(std::string_view name, int w, int h, ui::Image* out)> picture_upgrade(
+    const content::SearchPath& files, std::filesystem::path cache) {
+  return [&files, copies = picture_upgrade(std::move(cache))](std::string_view name, int w, int h,
+                                                              ui::Image* out) {
+    assets::Image mine;
+    const uint32_t scale = content::own_larger(files, name, w, h, &mine);
+    if (scale == 0) return copies(name, w, h, out);
+    out->width = mine.width;
+    out->height = mine.height;
+    out->rgba = std::move(mine.rgba);
+    return scale;
+  };
+}
+
 }  // namespace ge::classic
