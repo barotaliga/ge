@@ -513,8 +513,9 @@ int run(int argc, char** argv) {
     return 0;
   }
   if (kHop != Hop::proxy) {  // the proxies are listed nowhere
-    const bool plays = !o.playlist.empty() || !o.playlists.empty() || !o.sources.empty();
-    const bool own = kHop == Hop::tv && !plays && o.module != nullptr && o.module->tv_own_masters;
+    // A TV that plays recordings of its own relays no game's broadcast.
+    const bool own = kHop == Hop::tv && o.playlist.empty() && o.playlists.empty() &&
+                     o.sources.empty() && o.module != nullptr && o.module->tv_own_masters;
     std::vector<std::string> said;
     if (!sn::program_masters(own ? o.module : nullptr, o.master, o.shared_servers, o.masters, said,
                              error))
