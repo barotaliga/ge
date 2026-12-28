@@ -9,11 +9,14 @@
 #pragma once
 
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/page_files.hpp"
 
 namespace shooters_edge::client {
 
 // Return to Castle Wolfenstein's adapter (the game row "rtcw").
 const GameAdapter& rtcw_adapter();
+
+extern const PageFiles kRtcwPageFiles;  // rtcw_page_files.cpp
 
 // The console's background at `time_s` of the wall clock, 640 x 238 (the half screen the console
 // covers, less its foot): the packs' smoke picture laid twice, each layer scaled and drifting at
