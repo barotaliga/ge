@@ -226,7 +226,8 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .find_demo = parts::find_demo,
                            .open_demo = open_recording,
                            .drawn = &kDrawn,
-                           .hub_board = &kRtcwHubBoard};
+                           .hub_board = &kRtcwHubBoard,
+                           .page_files = &kRtcwPageFiles};
 
 }  // namespace
 

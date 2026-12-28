@@ -1,0 +1,62 @@
+// games/shooters_edge/rtcw/client/rtcw_page_files.cpp: what a hub's page fetches to play one of
+// Return to Castle Wolfenstein's recordings: a match's own gear, calls and status bar and none of
+// the campaign's, the campaign's and none of the match's, each character's folder and his voice's,
+// and the character the game falls back on.
+//
+// ge:summary Test: the files a page needs for Return to Castle Wolfenstein, by program and character
+// ge:keywords test rtcw rtcw_page_files page_files recorded basics match campaign characters
+// ge:skill shooter net testing
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+
+namespace cl = shooters_edge::client;
+
+namespace {
+
+bool holds(const std::vector<std::string>& names, std::string_view n) {
+  return std::ranges::find(names, n) != names.end();
+}
+
+std::vector<std::string> named(std::initializer_list<const char*> figures) {
+  const auto s = std::make_unique<cl::DemoState>();
+  std::copy(figures.begin(), figures.end(), s->figure_keys.begin());
+  std::vector<std::string> out;
+  cl::kRtcwPageFiles.recorded(*s, out);
+  return out;
+}
+
+}  // namespace
+
+TEST(the_games_row_is_on_its_adapter_and_its_words_go_along_whole) {
+  CHECK(cl::rtcw_adapter().page_files == &cl::kRtcwPageFiles);
+  std::vector<std::string> names;
+  cl::game_basics(cl::rtcw_adapter(), names);
+  for (const char* words : {"scripts/", "sound/scripts/", "text/", "fonts/"})
+    CHECK_MSG(holds(names, words), words);
+  CHECK(holds(names, "models/weapons2/") && holds(names, "sound/weapons/"));
+}
+
+TEST(a_match_names_its_own_gear_and_each_character_with_his_voice) {
+  const std::vector<std::string> names =
+      named({"multi", "multi_axis/redsoldier1/redsoldier1", "", "multi/bluemedic1/bluemedic1"});
+  CHECK(holds(names, "models/multiplayer/") && holds(names, "sound/multiplayer/"));
+  CHECK(holds(names, "ui_mp/hud.menu") && !holds(names, "ui/hud.menu"));
+  CHECK(holds(names, "models/players/multi_axis/") && holds(names, "sound/player/multi_axis/"));
+  CHECK(holds(names, "models/players/multi/"));
+  CHECK(holds(names, "sound/player/bj2/"));  // the voice of one without his own
+  CHECK(!holds(names, "models/players//"));  // a row nobody has yet names nothing
+}
+
+TEST(the_campaign_names_its_own_bar_and_no_match_gear) {
+  const std::vector<std::string> names = named({"single", "infantryss/default/default"});
+  CHECK(holds(names, "ui/hud.menu") && !holds(names, "ui_mp/hud.menu"));
+  CHECK(!holds(names, "models/multiplayer/"));
+  CHECK(holds(names, "models/players/infantryss/") && holds(names, "sound/player/infantryss/"));
+  CHECK(holds(names, "models/players/bj2/"));
+}
