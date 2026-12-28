@@ -21,6 +21,7 @@
 #include "loop/game_speed.hpp"
 #include "net/packet.hpp"
 #include "net/rendezvous.hpp"
+#include "net/shared_servers.hpp"
 #include "net/udp_socket.hpp"
 #include "prof/zones.hpp"
 #include "server/feature.hpp"
@@ -139,10 +140,21 @@ void try_listing(Server& s) {
 // The beat to sv_master's masters; false with `error` when one is not an address.
 bool start_beat(Server& s, const ServerGame& game, const ServerConfig& config, std::string& error) {
   gn::MasterBeatConfig bc;
-  if (!gn::master_list(config.masters, bc.masters, error)) {
+  std::vector<std::string> shared;
+  if (game.data_folder != nullptr && gn::names_shared(config.masters)) {
+    gn::SharedWant want;
+    want.game = game.shared_game;
+    want.community = true;  // the beat is the engine's
+    want.announce = true;
+    shared = gn::shared_addresses(
+        gn::read_shared_servers(gn::shared_servers_folder(game.data_folder())), want);
+  }
+  std::vector<std::string> said;
+  if (!gn::master_addresses(config.masters, shared, bc.masters, said, error)) {
     error = "sv_master: " + error;
     return false;
   }
+  for (const std::string& line : said) std::fprintf(stderr, "%s: %s\n", game.binary, line.c_str());
   bc.protocol = game.protocol;
   bc.kind = gn::NodeKind::game;
   bc.version = game.version;

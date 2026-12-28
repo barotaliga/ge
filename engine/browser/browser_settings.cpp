@@ -57,6 +57,12 @@ CvarSpec words(std::string_view name, std::string_view fallback, std::string_vie
           .related = related};
 }
 
+// One each game keeps for itself: another game's servers, modes and mods are not this one's.
+CvarSpec per_game(CvarSpec spec, uint32_t more = 0) {
+  spec.flags |= console::kPerGame | more;
+  return spec;
+}
+
 CvarSpec whole(std::string_view name, std::string_view fallback, double lo, double hi,
                std::string_view help, std::string_view values, std::string_view related = {}) {
   return {.name = name,
@@ -88,7 +94,8 @@ const std::vector<Setting>& settings() {
        [](Knobs& k) -> Target { return &k.from.lan; }},
       {words("sb_masters", "",
              "The masters JOIN A GAME asks for their servers, beside those the loaded game's own "
-             "server lists name.",
+             "server lists name and the files in servers/masters, where they move when the page "
+             "opens.",
              "\"\": none of your own (the default); TEXT: host:port words with spaces between",
              "sb_servers"),
        [](Knobs& k) -> Target { return &k.from.masters; }},
@@ -112,9 +119,12 @@ const std::vector<Setting>& settings() {
              "\"\": none (the default); TEXT: host:port (port 3478 when none is given)",
              "sb_masters sv_visibility"),
        [](Knobs& k) -> Target { return &k.from.rendezvous; }},
-      {words("sb_servers", "",
-             "The servers JOIN A GAME always asks and shows first, your favourites.",
-             "\"\": none (the default); TEXT: host:port words with spaces between", "sb_masters"),
+      {per_game(words("sb_servers", "",
+                      "The servers JOIN A GAME always asks and shows first, your favourites. "
+                      "Each game keeps its own.",
+                      "\"\": none (the default); TEXT: host:port words with spaces between",
+                      "sb_masters"),
+                console::kOldToAll),
        [](Knobs& k) -> Target { return &k.from.servers; }},
       {words("sb_friends", "",
              "Your friends: the servers they are on stand near the top of JOIN A GAME.",
@@ -145,14 +155,15 @@ const std::vector<Setting>& settings() {
             "Whether JOIN A GAME hides the servers nobody is playing on (E).",
             "0: shows them (the default); 1: hides them", "sb_hidenotempty sb_hidefull"),
        [](Knobs& k) -> Target { return &k.hide.empty; }},
-      {words("sb_mode", "",
-             "The one mode JOIN A GAME shows (M steps through those the servers name).",
-             "\"\": every mode (the default); TEXT: a mode, such as ffa, team, duel or coop",
-             "sb_info_filter"),
+      {per_game(
+           words("sb_mode", "",
+                 "The one mode JOIN A GAME shows (M steps through those the servers name).",
+                 "\"\": every mode (the default); TEXT: a mode, such as ffa, team, duel or coop",
+                 "sb_info_filter")),
        [](Knobs& k) -> Target { return &k.hide.mode; }},
-      {words("sb_mod", "", "The one game or mod folder JOIN A GAME shows.",
-             "\"\": every mod (the default); TEXT: a folder, as the servers name it",
-             "sb_mode sb_showgamedir"),
+      {per_game(words("sb_mod", "", "The one game or mod folder JOIN A GAME shows.",
+                      "\"\": every mod (the default); TEXT: a folder, as the servers name it",
+                      "sb_mode sb_showgamedir")),
        [](Knobs& k) -> Target { return &k.hide.mod; }},
       {flag("sb_hideonlybots", false,
             "Whether JOIN A GAME hides the servers with bots on and no people.",
@@ -312,7 +323,9 @@ void ServerBrowser::attach(console::Console& con) {
 
 void ServerBrowser::State::put(std::string_view name, std::string_view value) {
   if (con != nullptr) {
-    con->cvars().set(name, value, console::Source::code);
+    const console::Cvar* c = con->cvars().find(name);
+    const bool per_game = c != nullptr && (c->flags & console::kPerGame) != 0;  // the loaded game's
+    con->cvars().set(name, value, per_game ? console::Source::local : console::Source::code);
     return;
   }
   const std::string text(value);

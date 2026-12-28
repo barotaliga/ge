@@ -7,16 +7,22 @@
 #include "gen3/botmap.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
+#include <optional>
 #include <span>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "brush/md4.hpp"
 #include "brush/read.hpp"
+#include "core/busy.hpp"
 #include "gen3/bot_walls.hpp"
 #include "gen3/botmap_areas.hpp"
 #include "gen3/botmap_space.hpp"
@@ -45,6 +51,35 @@ bool fits(const std::string& bytes, int32_t checksum, Aas& out, std::string& why
   why = "it was made from another version of the map";
   return false;
 }
+
+// A build beside a game listed for the player with how far it is: the job is read four times a
+// second from a thread of its own, since the build's pieces say their share to nothing else.
+class Listed {
+ public:
+  Listed(std::string_view map, const core::SideJob& job)
+      : busy_("Mapping " + std::string(map), 0), watch_([this, &job] {
+          std::unique_lock lock(mutex_);
+          while (!ended_.wait_for(lock, std::chrono::milliseconds(250), [this] { return over_; }))
+            busy_.share(job.share());
+        }) {}
+  Listed(const Listed&) = delete;
+  Listed& operator=(const Listed&) = delete;
+  ~Listed() {
+    {
+      const std::scoped_lock lock(mutex_);
+      over_ = true;
+    }
+    ended_.notify_one();
+    watch_.join();
+  }
+
+ private:
+  core::Busy busy_;
+  std::mutex mutex_;
+  std::condition_variable ended_;
+  bool over_ = false;
+  std::thread watch_;  // last: it reads the ones above
+};
 
 }  // namespace
 
@@ -155,6 +190,8 @@ BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const Bot
     return BotMapFrom::none;
   }
   std::string built;
+  std::optional<Listed> listed;  // without a job a loading screen waits for the build
+  if (job != nullptr) listed.emplace(name, *job);
   if (!botmap_build(map, checksum, settings, gear, out, built, why, job)) {
     error = "no bot map could be built for " + n + ": " + why;
     return BotMapFrom::none;

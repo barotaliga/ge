@@ -9,6 +9,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <future>
 #include <random>
 #include <vector>
 
@@ -206,6 +207,22 @@ bool resolve_ipv4(std::string_view text, uint16_t port, Address& out, std::strin
   out = from_sockaddr(sa);
   out.port = port;
   return true;
+}
+
+std::vector<Resolved> resolve_ipv4_all(const std::vector<std::string>& words, uint16_t port) {
+  std::vector<Resolved> out(words.size());
+  std::vector<std::future<void>> asking;
+  for (size_t i = 0; i < words.size(); i++) {
+    Resolved& r = out[i];
+    r.ok = parse_address(words[i], r.address);
+    if (r.ok) continue;
+    const std::string& word = words[i];
+    asking.push_back(std::async(std::launch::async, [&r, &word, port] {
+      r.ok = resolve_ipv4(word, port, r.address, &r.error);
+    }));
+  }
+  for (std::future<void>& a : asking) a.get();
+  return out;
 }
 
 bool host_addresses(std::string& name, std::string& canonical, std::vector<HostAddress>& out,

@@ -229,6 +229,7 @@ void add_classic(ge::console::Console& con) {
   if (cv.find("vid_classic") == nullptr) cv.add(ge::classic::classic_switch_spec());
   ge::classic::classic_mode("crosshair_color");
   ge::classic::classic_mode("crosshair_alpha");
+  ge::classic::classic_mode("r_crosshair");  // 0: the game's own crosshair
   ge::classic::classic_mode("r_viewmodel_idle");
   ge::classic::classic_mode("r_viewmodel_idle_rate");
   ge::classic::classic_mode("r_viewmodel_idle_exertion");

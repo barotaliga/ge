@@ -262,10 +262,13 @@ void write_config(Console& c, const Args& a) {
     for (const Cvar* v : c.cvars().sorted()) {
       if ((v->flags & kReadOnly) != 0) continue;
       const std::string& value = v->has_latched ? v->latched : v->value;
+      const std::string& game = c.cvars().scope();  // one each game keeps: said to be this one's
+      const std::string as =
+          (v->flags & kPerGame) != 0 && !game.empty() ? game + ":" + v->name : v->name;
       if (modified) {
-        if (value != v->fallback) out += "set " + v->name + " " + in_quotes(value) + "\n";
+        if (value != v->fallback) out += "set " + as + " " + in_quotes(value) + "\n";
       } else if ((v->flags & kArchive) != 0) {
-        out += "seta " + v->name + " " + in_quotes(value) + "\n";
+        out += "seta " + as + " " + in_quotes(value) + "\n";
       }
     }
   }

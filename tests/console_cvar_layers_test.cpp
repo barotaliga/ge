@@ -4,6 +4,7 @@
 // ge:summary Tests cvar layers: same and own overlaps, clashes recorded, a dropped layer restored
 // ge:keywords test cvar-layer layer drop_layer overlap clash same own retired per-game-cvar
 // ge:skill console testing
+#include <array>
 #include <filesystem>
 
 #include "check.hpp"
@@ -420,4 +421,78 @@ TEST(a_named_save_under_a_game_is_a_pair_and_exec_reads_both) {
   d.execute("exec empezar");
   CHECK(d.cvars().find("gamma")->value == "0.9" && d.cvars().find("gamma")->common == "1.1");
   ge::test::clear_dir(dir);
+}
+
+// PER GAME: a setting that is one game's, never the common one.
+namespace {
+constexpr const char* kFolders = "demo_dirs";
+void add_folders(Cvars& v) {
+  v.add({.name = kFolders, .fallback = "", .flags = kArchive | kPerGame, .kind = CvarKind::text});
+}
+}  // namespace
+
+TEST(a_per_game_setting_is_the_loaded_games_own) {
+  Cvars v;
+  add_folders(v);
+  v.set(kFolders, "/start", Source::local);  // before any game: the next one's
+  v.set_scope("q1");
+  CHECK(v.find(kFolders)->value == "/start");
+  v.set(kFolders, "/one", Source::local);
+  v.set_scope("q3");
+  CHECK(v.find(kFolders)->value.empty());
+  v.set(kFolders, "/three", Source::local);
+  v.set_scope("q1");
+  CHECK(v.find(kFolders)->value == "/one");
+  v.reset(kFolders, Source::local);
+  CHECK(v.find(kFolders)->value.empty() && v.find(kFolders)->scoped.count("q1") == 0);
+  v.set_scope("q3");
+  CHECK(v.find(kFolders)->value == "/three");
+  v.set(kFolders, "", Source::local);  // emptied: no value of its own to keep
+  CHECK(v.find(kFolders)->scoped.empty());
+}
+
+TEST(a_shared_per_game_value_is_given_to_one_game_once) {
+  for (const bool loaded : {false, true}) {
+    Cvars v;
+    add_folders(v);
+    if (loaded) v.set_scope("q3");
+    v.set_reading_config(true);
+    v.set(kFolders, "/mine", Source::local);  // an older shared config, whatever game is loaded
+    v.set_reading_config(false);
+    CHECK(v.find(kFolders)->value == "/mine");
+    CHECK(v.give_shared_to("q1") == 1 && v.give_shared_to("q1") == 0);
+    v.set_scope("q3");
+    CHECK(v.find(kFolders)->value.empty());
+    v.set_scope("q1");
+    CHECK(v.find(kFolders)->value == "/mine");
+  }
+  {  // one that cannot be told apart goes to every game
+    Cvars v;
+    v.add({.name = kFolders,
+           .fallback = "",
+           .flags = kArchive | kPerGame | kOldToAll,
+           .kind = CvarKind::text});
+    v.set_reading_config(true);
+    v.set(kFolders, "a:1 b:2", Source::local);
+    v.set("q2:demo_dirs", "c:3", Source::local);
+    v.set_reading_config(false);
+    constexpr std::array<std::string_view, 3> kGames{"q1", "q2", "q3"};
+    CHECK(v.give_shared_to("q1", kGames) == 1);
+    v.set_scope("q3");
+    CHECK(v.find(kFolders)->value == "a:1 b:2");
+    v.set_scope("q2");
+    CHECK(v.find(kFolders)->value == "c:3");
+  }
+  Cvars v;  // a value the game has already stands
+  add_folders(v);
+  v.set_reading_config(true);
+  v.set(kFolders, "/old", Source::local);
+  v.set("q1:demo_dirs", "/new", Source::local);
+  CHECK(v.give_shared_to("q1") == 1);
+  v.set_scope("q1");
+  CHECK(v.find(kFolders)->value == "/new");
+  v.set_reading_own_config(true);  // the plain name in the game's own file
+  v.set(kFolders, "/own", Source::local);
+  v.set_scope("q2");
+  CHECK(v.find(kFolders)->value.empty());
 }

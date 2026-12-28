@@ -10,11 +10,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <iterator>
 #include <limits>
 #include <string_view>
 
 #include "console/console.hpp"
+#include "console/trace.hpp"
 #include "net/master.hpp"
+#include "net/rendezvous.hpp"
+#include "net/shared_servers.hpp"
 
 namespace ge::hub {
 
@@ -75,10 +79,34 @@ std::vector<std::string> words_of(std::string_view text) {
   return out;
 }
 
+// The file at `path` run on `con`, whose settings are bound.
+void run_file(cn::Console& con, const std::string& path) {
+  const fs::path p(path);
+  con.set_search_path({p.has_parent_path() ? p.parent_path() : fs::path(".")});
+  con.set_sink([](std::string_view) {});
+  con.exec_file(p.filename().string());
+  con.run();
+}
+
+// A flag as the setting it is (config.hpp): `--browse-master=x` sets hub_browse_master.
+std::vector<std::string> as_setting(const std::string& flag) {
+  const size_t eq = std::min(flag.find('='), flag.size());
+  std::string name = "hub_" + flag.substr(2, eq - 2);
+  std::replace(name.begin(), name.end(), '-', '_');
+  if (name == "hub_server") name = "hub_servers";
+  std::string value = eq < flag.size() ? flag.substr(eq + 1) : "";
+  if (value.empty() && name == "hub_serve_master") value = std::to_string(net::kMasterPort);
+  if (value.empty() && name == "hub_rendezvous") value = std::to_string(net::kRendezvousPort);
+  return {"+set", std::move(name), std::move(value)};
+}
+
 }  // namespace
 
 void bind_hub_settings(cn::Console& con, HubOptions& o) {
-  text(con, "hub_master", &o.masters, "The masters the hub reads, host:port words.");
+  text(con, "hub_master", &o.masters,
+       "The masters the hub reads, host:port words; shared: those of the servers folder.");
+  text(con, "hub_shared_servers", &o.shared_folder,
+       "The servers folder every program shares, a file a master (\"\": the player's own).");
   integer(con, "hub_serve_master", &o.serve_master, 0, 65535,
           "A master run inside the hub on this UDP port (0: none).");
   integer(con, "hub_rendezvous", &o.rendezvous, 0, 65535,
@@ -89,7 +117,8 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
   number(con, "hub_list_every", &o.list_s, 0.1, kAny, "Seconds between the masters' lists.");
   number(con, "hub_status_every", &o.status_s, 0.1, kAny, "Seconds between a node's status asks.");
   number(con, "hub_busy_every", &o.busy_s, 0.1, kAny, "... while a person plays there.");
-  text(con, "hub_browse_master", &o.browse_masters, "The game's own masters, host:port words.");
+  text(con, "hub_browse_master", &o.browse_masters,
+       "The game's own masters, host:port words; shared: those the game's browser asks.");
   text(con, "hub_browse_server", &o.browse_servers,
        "Servers on the game's own status query, host:port words.");
   number(con, "hub_browse_every", &o.browse_s, 0.1, kAny, "Seconds between the browse's rounds.");
@@ -157,11 +186,7 @@ bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error) {
   }
   cn::Console con(false);
   bind_hub_settings(con, o);
-  const fs::path p(path);
-  con.set_search_path({p.has_parent_path() ? p.parent_path() : fs::path(".")});
-  con.set_sink([](std::string_view) {});
-  con.exec_file(p.filename().string());
-  con.run();
+  run_file(con, path);
   for (const cn::Problem& pr : con.problems()) {
     if (pr.severity != cn::Problem::Severity::error) continue;
     error = (pr.where.file.empty() ? path : pr.where.file + ":" + std::to_string(pr.where.line)) +
@@ -170,6 +195,47 @@ bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error) {
   }
   o.cfg = path;
   return true;
+}
+
+std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& args,
+                          const std::string& name) {
+  HubOptions o;
+  for (const std::string& g : spec.games) o.map_backends.try_emplace(g);
+  if (spec.games.empty()) o.map_backends.try_emplace("");
+  cn::Console con(false);
+  bind_hub_settings(con, o);
+  if (const std::string cfg = hub_cfg_path(args); !cfg.empty()) run_file(con, cfg);
+  std::vector<std::string> line;
+  for (const std::string& a : args) {
+    if (!a.starts_with("--") || a.starts_with("--cfg")) continue;
+    std::vector<std::string> set = as_setting(a);
+    if (con.cvars().find(set[1]) != nullptr)
+      line.insert(line.end(), std::make_move_iterator(set.begin()),
+                  std::make_move_iterator(set.end()));
+  }
+  con.append_command_line(line);
+  con.run();
+  std::string out;
+  const auto say = [&](const std::string& l) { out += l + "\n"; };
+  if (!name.empty()) {
+    for (const std::string& l : cn::trace_setting(con, name)) say(l);
+    return out;
+  }
+  for (const std::string& l : cn::trace_reads(con)) say(l);
+  std::string folder = o.shared_folder;
+  if (folder.empty() && spec.data_folder)
+    folder = net::shared_servers_folder(spec.data_folder()).string();
+  if (folder.empty()) return out;
+  const net::SharedServers shared = net::read_shared_servers(folder, spec.shipped);
+  size_t files = 0;
+  for (const net::SharedServer& s : shared.all) files += s.shipped ? 0 : 1;
+  say("Servers folder " + folder + ": " +
+      (files == 0 ? std::string("no files.") : std::to_string(files) + " files read."));
+  for (const net::SharedServer& s : shared.all)
+    say("  " + (s.shipped ? "shipped" : s.file.string()) + ": " + s.address +
+        (s.game.empty() ? "" : " (" + s.game + ")") + (s.ask ? "" : ", switched off"));
+  for (const std::string& p : shared.problems) say("  " + p);
+  return out;
 }
 
 bool hub_server_list(const HubSpec& spec, const std::string& words, std::vector<net::Address>& out,

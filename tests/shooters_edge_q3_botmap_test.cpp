@@ -24,6 +24,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "core/busy.hpp"
 #include "core/prng.hpp"
 #include "core/side_work.hpp"
 #include "shooter/body_boxes.hpp"
@@ -926,7 +927,12 @@ TEST(a_bot_map_being_built_can_be_given_up_and_says_how_far_it_is) {
     bytes.assign(bsp.begin(), bsp.end());
     return true;
   };
-  files.keep_write = [&](const std::string&, const std::string&) { return ++kept > 0; };
+  int listed = 0;  // the builds the player reads of: the ones beside a game
+  files.keep_write = [&](const std::string&, const std::string&) {
+    for (const ge::core::BusyRow& row : ge::core::busy_rows())
+      listed += row.words == "Mapping room";
+    return ++kept > 0;
+  };
   const sv::Q3BotSettings settings = ge::gen3::bot_settings();
   const sv::Q3BotBlastGear gear = sv::q3_bot_blast_gear();
   std::vector<std::string> said;
@@ -945,7 +951,7 @@ TEST(a_bot_map_being_built_can_be_given_up_and_says_how_far_it_is) {
         sv::Q3BotMapFrom::built);
   CHECK(ge::gen3::botmap_for("room", files, settings, gear, alone, said, error) ==
         sv::Q3BotMapFrom::built);
-  CHECK(kept == 2);
+  CHECK(kept == 2 && listed == 1 && !ge::core::anyone_busy());
   CHECK(watch.share() == 1);
   CHECK(ge::gen3::aas_bytes(watched) == ge::gen3::aas_bytes(alone));
 

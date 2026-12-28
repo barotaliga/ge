@@ -26,7 +26,10 @@ void drain(cn::Console& con) {
 // The file run as layer `layer` when it is there.
 void run_file(cn::Console& con, ServerCfg& cfg, const std::string& name, Layer layer) {
   std::string text;
-  if (!con.read_file(name, text)) return;
+  if (!con.read_file(name, text)) {
+    con.note_missing(name);
+    return;
+  }
   cfg.layer = layer;
   cfg.read.push_back(name);
   con.exec_file(name);

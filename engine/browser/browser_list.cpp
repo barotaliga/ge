@@ -141,7 +141,7 @@ void plan_from_settings(ServerBrowser::State& st, Plan& plan) {
   plan.lan = st.k.from.lan;
   plan.community = true;
   plan.book = true;
-  plan.masters = tokens_of(st.k.from.masters);
+  plan.masters = st.with_shared(st.k.from.masters, net::SharedKind::master);
   plan.masters.insert(plan.masters.end(), st.game.masters.begin(), st.game.masters.end());
   plan.servers = tokens_of(st.k.from.servers);
 }
@@ -242,8 +242,10 @@ namespace {
 void meet_rendezvous(ServerBrowser::State& st) {
   st.dir_on = false;
   net::Address meet;
-  if (st.game.query.listing == 0 || st.k.from.rendezvous.empty()) return;
-  if (!resolve_word(st, st.k.from.rendezvous, 3478, meet)) return;
+  if (st.game.query.listing == 0) return;
+  const std::vector<std::string> named =  // one is read: the player's setting, else the folder's
+      st.with_shared(st.k.from.rendezvous, net::SharedKind::rendezvous);
+  if (named.empty() || !resolve_word(st, named.front(), 3478, meet)) return;
   net::Transport* via = st.game.rendezvous_net;
   if (via == nullptr) {
     if (!st.dir_own_tried) {
@@ -280,6 +282,7 @@ bool ServerBrowser::open(const BrowserGame& game) {
   st.quick = {};
   st.marks.filters = game.filters;
   st.open_known();
+  st.open_shared();
   st.note.clear();
   if (game.query.status == nullptr) {
     st.note = "this game names no server protocol";
@@ -299,15 +302,22 @@ bool ServerBrowser::open(const BrowserGame& game) {
   st.masters.clear();
   st.own_masters.clear();
   st.named.clear();
-  for (const std::string& word : plan.masters) {
-    net::Address a;
-    if (!web_word(st, word, st.web) && resolve_word(st, word, game.master_port, a))
-      add_once(st.masters, a);
+  std::vector<std::string> asked;
+  for (std::string& word : plan.masters)
+    if (!web_word(st, word, st.web)) asked.push_back(std::move(word));
+  const std::vector<net::Resolved> found = net::resolve_ipv4_all(asked, game.master_port);
+  for (size_t i = 0; i < asked.size(); i++) {
+    if (found[i].ok)
+      add_once(st.masters, found[i].address);
+    else if (st.note.empty() && !st.ships(asked[i]))  // the player's own, which they can put right
+      st.note = found[i].error;
   }
-  st.name_hubs(plan.community ? tokens_of(st.k.from.hubs) : std::vector<std::string>{});
+  st.name_hubs(plan.community ? st.with_shared(st.k.from.hubs, net::SharedKind::hub)
+                              : std::vector<std::string>{});
   st.community = plan.community;
   if (plan.community && game.query.protocol != 0)
-    resolve_all(st, tokens_of(st.k.from.hubmasters), 27900, st.own_masters);
+    resolve_all(st, st.with_shared(st.k.from.hubmasters, net::SharedKind::master, true),
+                net::kMasterPort, st.own_masters);
   if (plan.community)
     meet_rendezvous(st);
   else

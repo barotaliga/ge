@@ -272,8 +272,9 @@ void apply_folders(LibrarySettings& s) {
 void add_library_settings(console::Console& con, LibrarySettings& s) {
   con.cvars().bind({.name = kSetting,
                     .fallback = "",
-                    .flags = console::kArchive,
-                    .help = "The folders DEMOS lists and searches, beside the game's own.",
+                    .flags = console::kArchive | console::kPerGame,
+                    .help = "The folders DEMOS lists and searches, beside the game's own. Each "
+                            "game keeps its own list.",
                     .kind = console::CvarKind::text,
                     .values = "\"\": the game's own alone (the default); TEXT: these too, a space "
                               "between two, and single quotes round one with a space in it",
