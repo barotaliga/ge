@@ -34,6 +34,7 @@
 #include "shooters_edge/client/data_folders.hpp"
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
 namespace cl = shooters_edge::client;
@@ -105,15 +106,16 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
   }
   const shooters_edge::net::NetModule* served =
       module != nullptr ? module : shooters_edge::net::home_net_module();
+  const std::string placed = cl::placed_folder(ge::server::self_dir(argv[0]));
+  cl::DataFolders folders =
+      cl::open_folders(placed, ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said);
+  shooters_edge::net::set_shared_data(folders.root);  // the masters every program shares
   if (rooted || served == nullptr) return true;
   const std::string game(served->id);
   if (const std::string dir = plus_value(argc, argv, "fs_basedir_" + game); !dir.empty()) {
     owned.push_back("--root=" + from_self(dir, argv[0]));
     return true;
   }
-  const std::string placed = cl::placed_folder(ge::server::self_dir(argv[0]));
-  cl::DataFolders folders =
-      cl::open_folders(placed, ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said);
   cl::place_game(folders, said, game, placed);
   std::string why;
   if (const std::string dir = cl::chosen_install(folders, game, &why); !dir.empty())

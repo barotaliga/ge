@@ -59,6 +59,7 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "vfs/unpack.hpp"
@@ -410,6 +411,7 @@ gc::Asks asks_of(const gc::Ctx& ctx) {
   if (m->asks.routes != nullptr) out.routes = m->asks.routes();
   out.rcon = m->asks.rcon;
   out.read_rcon = m->asks.read_rcon;
+  out.shared_game = m->id;
   return out;
 }
 
@@ -576,6 +578,7 @@ gc::Spec make() {
   s.server = "sesv";
   s.prefs_app = "shooters_edge";
   s.asks_of = asks_of;
+  s.masters.shipped = net::shipped_masters();
   s.server_game_of = server_game_of;
   s.dedicated_words = dedicated_words;
   s.add_cvars = add_cvars;

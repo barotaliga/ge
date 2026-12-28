@@ -6,6 +6,7 @@
 // ge:keywords qw_game create open-room load-packages open-program all-rules host-tap
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_game_test.cpp
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q1/net/qw_game_internal.hpp"
 
 namespace shooters_edge::net {
@@ -427,6 +428,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
   g->masters.family =
       ge::classic::protocol::MasterFamily::qw;  // its own heartbeats, `setmaster` before any frame
+  g->shared_masters = announce_masters("q1", c.masters);
   g->settings = c;
   std::string folders;  // sv_mod's game folders, the packages taken out
   if (!load_packages(*g, c, folders, error)) return nullptr;

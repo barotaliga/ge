@@ -171,6 +171,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -316,7 +317,6 @@ int run_main(int argc, char** argv) {
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
   const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
   early.demos.attach(console, game_menu.demos(), prefs);  // `demo_folders`, before the configs
-  game_menu.servers().game.folder = prefs;                // the servers met, kept between runs
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
   // whose master is the same (net/remote.hpp § Logging in).
   if (!prefs.empty())
@@ -338,6 +338,7 @@ int run_main(int argc, char** argv) {
   const auto installs = cl::installs_near({cl::placed_folder(ge::platform::app_dir())});  // `games`
   const std::string copy_first =  // taken in (bar)
       main_window::start_folders(data, args, prefs, installs, series, base);
+  shooters_edge::net::set_shared_data(data.folders.root);  // the masters every program shares
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
   // The player's settings (client/settings.hpp), then the install's configs (install_configs.hpp).
   const auto content_row = [&]() -> const ge::classic::content::Profile& {
@@ -377,8 +378,6 @@ int run_main(int argc, char** argv) {
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
   gpu_debug.shot.folder = [&shots] { return shots.dir(); };  // debugshot saves beside them
   shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_home(args.profile).id);
-  game_menu.servers().game.folder =
-      std::filesystem::path(shots.dir()).parent_path().string();  // its kept lists
   con_view.set_dump_folder(std::filesystem::path(shots.dir()).parent_path().string());  // condump
   const auto& started_game = sp::game_or_home(args.profile);
   cl::add_start_cvars(console, game_start, started_game);

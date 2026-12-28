@@ -18,6 +18,9 @@
 //   sefwd ... --webtransport=<port>   pages in a browser too, on that UDP port
 //   sefwd ... --websocket=<port>   pages without WebTransport, on that TCP port
 //   sefwd ... --master=<host[:port],...>   listed there, so a hub offers its pages
+//   sefwd|setv ... --master=shared (the default), --shared-servers=<folder>, --cfg-trace: the
+//        servers folder every program shares (shared_masters.hpp): listed at the masters whose
+//        file says `announce 1`
 //   seproxy --port=<near> --server=<host:port> [--link-loss=0.1] [--copies=3]
 //   seproxy near --port=<p> --far=<host:port> --server=<host:port> [--copies=3]
 //   seproxy far --port=<p> --allow=<host[:port],...> | --open [--copies=3]
@@ -77,14 +80,19 @@
 #include "forward/fixed.hpp"
 #include "forward/forward.hpp"
 #include "forward/websocket.hpp"
+#include "gamecli/gamecli.hpp"
 #include "net/address.hpp"
 #include "net/conditions.hpp"
 #include "net/master.hpp"
 #include "net/packet.hpp"
 #include "net/transport.hpp"
 #include "proxy/proxy.hpp"
+#include "server/process.hpp"
+#include "shooters_edge/client/data_folders.hpp"
+#include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/tv_playlist_host.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "webtransport/forward.hpp"
 
 namespace sn = shooters_edge::net;
@@ -124,7 +132,8 @@ void usage() {
         "      (https://host:port/play?to=<server>; the certificate's hash is printed)\n"
         "  ... --websocket=<port>: pages whose browser has no WebTransport, on that TCP port\n"
         "      (ws://host:port/play?to=<server>)\n"
-        "  ... --master=<host[:port],...>: listed there, so a hub offers its pages\n");
+        "  ... --master=<host[:port],...>: listed there, so a hub offers its pages (default:\n"
+        "      shared, the files of the servers folder that say announce 1)\n");
   else if (kHop == Hop::proxy)
     std::printf(
         "seproxy [near|far] [flags]: our proxies, for any QuakeWorld client\n"
@@ -186,6 +195,10 @@ void usage() {
   std::printf(
       "Every one: [--bind=<ip>] (default every interface; the proxy's pair: 127.0.0.1)\n"
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
+  if (kHop != Hop::proxy)
+    std::printf(
+        "  [--shared-servers=<folder>]: the servers folder every program shares, a file a master\n"
+        "      (default: the player's own); --cfg-trace: says what is in it, and stops\n");
   if (kHop == Hop::tv)
     std::printf(
         "--delay=<s> is what this node adds. Without it viewers are 45 s behind a live server,\n"
@@ -240,7 +253,9 @@ struct Options {
   bool autotrack = true;  // a multiview recording's followed view rides the hottest player
   bool open = false;
   std::vector<gn::Address> allow, masters;
-  std::vector<gn::Address> masters_given;  // as typed: port 0 where none was (a game's TV's own)
+  std::string master = "shared";  // --master: where it is listed (shared_masters.hpp)
+  std::string shared_servers;     // --shared-servers: the servers folder ("": the player's own)
+  bool trace = false;             // --cfg-trace: the servers folder said, and no more
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
   gn::Address watch;      // setv --watch: the server a spectator broadcasts
@@ -412,11 +427,11 @@ int run(int argc, char** argv) {
                     "+set fs_basegame with one of " + ids);
       }
     } else if (flag(a, "master", v)) {
-      if (!addresses(v, o.masters))
-        return fail("--master=" + v + " holds no address", "host[:port],...");
-      o.masters_given = o.masters;
-      for (gn::Address& m : o.masters)
-        if (m.port == 0) m.port = gn::kMasterPort;
+      o.master = v;
+    } else if (flag(a, "shared-servers", v)) {
+      o.shared_servers = v;
+    } else if (a == "--cfg-trace") {
+      o.trace = true;
     } else if (a == "--open") {
       o.open = true;
     } else if (flag(a, "server", v)) {
@@ -490,6 +505,22 @@ int run(int argc, char** argv) {
   auto owned = std::make_unique<Hops>();
   Hops& h = *owned;
   std::string error;
+  if (o.shared_servers.empty())
+    o.shared_servers = gn::shared_servers_folder(sn::shared_data()).string();
+  if (o.trace) {
+    for (const std::string& line : sn::servers_trace(o.shared_servers))
+      std::printf("%s\n", line.c_str());
+    return 0;
+  }
+  if (kHop != Hop::proxy) {  // the proxies are listed nowhere
+    const bool plays = !o.playlist.empty() || !o.playlists.empty() || !o.sources.empty();
+    const bool own = kHop == Hop::tv && !plays && o.module != nullptr && o.module->tv_own_masters;
+    std::vector<std::string> said;
+    if (!sn::program_masters(own ? o.module : nullptr, o.master, o.shared_servers, o.masters, said,
+                             error))
+      return fail("--master: " + error, "--master=<host[:port],...>, or shared");
+    for (const std::string& line : said) std::fprintf(stderr, "%s: %s\n", kBinary, line.c_str());
+  }
   if (o.kind == "forward") {
     if (o.allow.empty() && !o.open && !o.has_server)
       return fail("a forward reaches only what it allows", "--allow=<host:port,...> or --open");
@@ -658,7 +689,7 @@ int run(int argc, char** argv) {
     to.password = o.password;
     to.server_password = o.server_password;
     to.delay_s = o.delay;
-    to.masters = o.masters_given;
+    to.masters = o.masters;
     to.demo = o.demo;
     to.web_port = o.web;
     to.autotrack = o.autotrack;
@@ -746,4 +777,16 @@ int run(int argc, char** argv) {
 
 }  // namespace
 
-int main(int argc, char** argv) { return run(argc, argv); }
+int main(int argc, char** argv) {
+  namespace cl = shooters_edge::client;
+  // The player's data folder, whose servers folder every program shares (data_folders.hpp).
+  std::vector<std::string> words(argv, argv + argc);
+  const cl::FolderWords said = cl::take_folder_words(&words);
+  sn::set_shared_data(cl::open_folders(cl::placed_folder(ge::server::self_dir(argv[0])),
+                                       ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said)
+                          .root);
+  std::vector<char*> given;
+  given.reserve(words.size());
+  for (std::string& w : words) given.push_back(w.data());
+  return run(static_cast<int>(given.size()), given.data());
+}
