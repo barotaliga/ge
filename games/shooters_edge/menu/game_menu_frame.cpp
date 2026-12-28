@@ -11,11 +11,13 @@
 #include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/menu/page_letters.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/menu/servers_letters.hpp"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -445,13 +447,23 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   }
   if (in_demos_) {
     const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
-    if (look != nullptr && look->demos != nullptr) {
-      look->demos(look_art(), list, demos_, {width, height, t, in_level_, false});
+    const bool caret = (static_cast<int>(std::floor(t * 4)) & 1) == 0;
+    if (look != nullptr && look->letters != nullptr) {
+      using View = ge::replay::RecordingsView;
+      demo_corners_ = {.plays = demos_.view() == View::list && demos_.selection() != nullptr,
+                       .back = {},
+                       .play = {}};
+      const OwnLookFrame frame{width, height,
+                               t,     in_level_,
+                               false, demos_.view() == View::board ? nullptr : &demo_corners_};
+      demos_.draw(list, look->letters(look_art(), list, frame), caret);
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
-      demos_.draw_classic(list, *art, width, height, t);
+      const ui::Rect all{0, 0, static_cast<float>(width), static_cast<float>(height)};
+      list.rect(all, ui::hex(0x000000, 0.8f));
+      demos_.draw(list, lend_letters(classic_letters(list, *art, width, height, t)), caret);
     } else
-      demos_.draw(list, width, height, style_);
+      demos_.draw(list, style_, caret);
     problems_ = demos_.problems();
     return;
   }

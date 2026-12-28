@@ -1,5 +1,5 @@
-// JOIN A GAME OVER THE WHOLE WINDOW in a game's own letters (servers_page.hpp): the page DEMOS is
-// (demos_letters.hpp), for servers. How the refresh stands is on the title's line, what is shown
+// JOIN A GAME OVER THE WHOLE WINDOW in a game's own letters (servers_page.hpp): as DEMOS
+// does, for servers. How the refresh stands is on the title's line, what is shown
 // and hidden on the lines under it, each word a button; then the servers down the window's height
 // in the player's columns, with the selected one's players, their scores and pings beside them, or
 // under them where the window is narrow; its address and the keys at the foot. A look hands in its

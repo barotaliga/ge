@@ -131,6 +131,8 @@ class VideoSaver {
   std::string words(std::string_view demo) const;
   // The video saved last of `demo`; "" none.
   std::string saved(std::string_view demo) const;
+  // The video of the whole of `demo`, else a moment of it that is saved; null: neither.
+  const SavedVideo* of(std::string_view demo) const;
   const std::deque<SavedVideo>& all() const { return videos_; }
 
  private:

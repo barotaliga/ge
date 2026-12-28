@@ -137,12 +137,12 @@ void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLo
   for (const ui::Rect& r : page.items) hits->push_back(r.w > 0 ? field.place(r) : ui::Rect{});
 }
 
-// Puts a page's pieces on the field at its own shape, so that nothing is moved or clipped.
-RtcwPut pen(ui::DrawList& list, const RtcwLookArt& look, const OwnLookFrame& frame) {
-  gn::ScreenField sheet;
+// Puts pieces laid out in the whole window's units into `list`.
+RtcwPut sheet_put(const RtcwLookArt& look, ui::DrawList& list, const OwnLookFrame& frame) {
   const float scale = rtcw_sheet_scale(frame);
+  gn::ScreenField sheet;  // the field's own shape, so that nothing on it is moved or clipped
   sheet.wide = gn::kFieldWide * scale, sheet.high = gn::kFieldHigh * scale;
-  return [&list, &look, sheet](const gn::MenuPiece& p) {
+  return [&look, &list, sheet](const gn::MenuPiece& p) {
     gn::draw_menu_pieces(list, look.book, look.fonts, {&p, 1}, sheet);
   };
 }
@@ -150,7 +150,7 @@ RtcwPut pen(ui::DrawList& list, const RtcwLookArt& look, const OwnLookFrame& fra
 void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLookFrame& frame) {
   const auto& look = *static_cast<const RtcwLookArt*>(art);
   look.book.seconds = frame.t;
-  rtcw_look_servers(list, page, look.fonts, frame, pen(list, look, frame),
+  rtcw_look_servers(list, page, look.fonts, frame, sheet_put(look, list, frame),
                     [&](const std::string& map, const ui::Rect& box) {
                       const gn::NamedPicture* shot =
                           map.empty() ? nullptr : gn::named_picture(look.book, kMapPictures + map);
@@ -162,23 +162,29 @@ void servers(const void* art, ui::DrawList& list, ServersPage& page, const OwnLo
                     });
 }
 
+// The pages the engine lays out (DEMOS): the menu's wall, then these letters, with BACK and PLAY in
+// the foot's corners where the page has room for them.
+ui::PageLetters letters(const void* art, ui::DrawList& list, const OwnLookFrame& frame) {
+  const auto& look = *static_cast<const RtcwLookArt*>(art);
+  look.book.seconds = frame.t;
+  const RtcwPut put = sheet_put(look, list, frame);
+  rtcw_backdrop(put, frame);
+  ui::PageLetters lent = rtcw_page_letters(look.fonts, frame, put);
+  if (LentCorners* corners = frame.corners; corners != nullptr) {
+    corners->back = rtcw_foot_word(look.fonts, frame, put, "BACK", RtcwFoot::left, true);
+    if (corners->plays)
+      corners->play = rtcw_foot_word(look.fonts, frame, put, "PLAY", RtcwFoot::right, true);
+    lent.corner_left = lent.corner_right = corners->back.w;
+    lent.corner_high = static_cast<float>(frame.height) - corners->back.y;
+  }
+  return lent;
+}
+
 void server_preview(const void* art, ui::DrawList& list, ServersPage& page,
                     const OwnLookFrame& frame) {
   const auto& look = *static_cast<const RtcwLookArt*>(art);
   look.book.seconds = frame.t;
-  rtcw_look_server(list, page, look.fonts, frame, pen(list, look, frame));
-}
-
-void demos(const void* art, ui::DrawList& list, DemosPage& page, const OwnLookFrame& frame) {
-  const auto& look = *static_cast<const RtcwLookArt*>(art);
-  RtcwDemosLook laid = rtcw_look_demos(page, look.fonts, frame);
-  gn::ScreenField sheet;  // the field's own shape, so that nothing on it is moved or clipped
-  sheet.wide = gn::kFieldWide * laid.scale, sheet.high = gn::kFieldHigh * laid.scale;
-  look.book.seconds = frame.t;
-  gn::draw_menu_pieces(list, look.book, look.fonts, laid.pieces, sheet);
-  for (ui::Rect& r : laid.rows) r = sheet.place(r);
-  for (DemosButton& b : laid.buttons) b.box = sheet.place(b.box);
-  page.set_boxes(std::move(laid.rows), std::move(laid.buttons), std::move(laid.problems));
+  rtcw_look_server(list, page, look.fonts, frame, sheet_put(look, list, frame));
 }
 
 ui::Rect figure(const OwnLookFrame& frame) { return field_of(frame).place(kFigure); }
@@ -229,7 +235,7 @@ const OwnLook& rtcw_look() {
                             .lists = lists,
                             .servers = servers,
                             .server_preview = server_preview,
-                            .demos = demos,
+                            .letters = letters,
                             .pointer = pointer,
                             .pointers = rtcw_pointers(),
                             .load_enhanced = load_enhanced};

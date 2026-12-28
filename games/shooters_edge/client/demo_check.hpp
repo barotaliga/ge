@@ -1,6 +1,6 @@
-// A DEMO FILE CHECKED BEFORE IT PLAYS: what the main menu's DEMOS page (menu/demos_page.hpp) asks
-// of a file the player picked anywhere on the machine, so a file that only looks like a demo by
-// its name is refused with the reason instead of starting a playback that breaks.
+// A DEMO FILE CHECKED BEFORE IT PLAYS: what the main menu's DEMOS page (replay/recordings_page.hpp)
+// asks of a file the player picked anywhere on the machine, so a file that only looks like a demo
+// by its name is refused with the reason instead of starting a playback that breaks.
 //
 // `check_demo_file` reads the file (refusing one past `vfs::kUnpackLimit`), opens it with the
 // game's own reader (the adapter's `open_demo`: unpacked first, so `.mvd.gz`, `.dem.zip` and

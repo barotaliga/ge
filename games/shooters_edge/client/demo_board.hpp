@@ -1,7 +1,8 @@
-// WHAT A RECORDING IS OF, for the list of recordings the main menu keeps (menu/demos_page.hpp) and
-// searches: the map, the mode, the server, the day it was played, how long it is, who played for
-// whom and how it ended. The whole recording is read once, nothing drawn; it is read again only
-// when the file changes, so the read is on a thread of its own beside the menu or a game.
+// WHAT A RECORDING IS OF, for the list of recordings the main menu keeps
+// (replay/recordings_page.hpp) and searches: the map, the mode, the server, the day it was played,
+// how long it is, who played for whom and how it ended. The whole recording is read once, nothing
+// drawn; it is read again only when the file changes, so the read is on a thread of its own beside
+// the menu or a game.
 //
 // WHICH BOARD. A recording may hold several levels (a warm-up, the match, the map after it): the
 // level played longest is the one listed. Its board is the one that stood when it ended:
@@ -56,6 +57,7 @@ struct DemoBoard {
   double length_s = 0;               // the listed level's part of it
   menu::Scoreboard board;            // as each game writes names, its coloured letters kept
   std::vector<DemoTeamScore> teams;  // the best first; empty without teams
+  bool other_game = false;           // refused only because it is another game's than asked for
 };
 
 // The board as it stands in `s` now (a server joined, a demo watched): its map, title, mode, rows

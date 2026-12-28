@@ -232,7 +232,7 @@ void run(gl::Lab& lab) {
     game_dir = empty.generic_string();
   }
   cl::DemoLibrary demos;
-  demos.attach(con, menu.demos(), {});
+  demos.attach(con, menu, {});
   demos.show_game(adapter, files.vfs, game_dir);
   demos.library().run_now();
   demos.finish_packed();

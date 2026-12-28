@@ -2,7 +2,6 @@
 //
 // ge:summary The packed extensions and the document names an archive's pick leaves out
 // ge:keywords packed_extension demo_name document readme nfo diz plain_extension
-// ge:keywords listed_extensions
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demo_pack.hpp"
@@ -25,15 +24,6 @@ std::string plain_extension(DemoFormat base) {
   if (base == DemoFormat::q2_multiview) return ".mvd2";
   const std::string voice = voice_extension(base);
   return voice.substr(0, voice.size() - 1);
-}
-
-std::vector<std::string> listed_extensions(std::span<const std::string_view> game) {
-  std::vector<std::string> out(game.begin(), game.end());
-  for (const DemoFormat f : {DemoFormat::single, DemoFormat::client, DemoFormat::multiview}) {
-    std::string e = plain_extension(f);
-    if (std::find(out.begin(), out.end(), e) == out.end()) out.push_back(std::move(e));
-  }
-  return out;
 }
 
 std::vector<ge::vfs::FolderEntry> packed_demos(const ge::vfs::SearchPath& files,
