@@ -291,6 +291,60 @@ MULTIPLAYER ▸ JOIN A GAME, the engine's (below) over the whole window in each 
 (`menu/servers_page.hpp`, `menu/servers_letters.hpp`); the `se-browser` lab runs seven of the game's
 dedicated servers, a master and a silent address on the simulated network and walks the page.
 
+## Masters every program shares
+
+A master is written once and every program of the game has it: the server browser, the player's CLI,
+the servers, the hub, and the TV, forward and proxy programs (`engine/net/shared_servers.hpp`).
+They all read the `servers` folder of the player's data folder when they start:
+
+```
+<data folder>/servers/masters/<name>.cfg      a master
+<data folder>/servers/hubs/<name>.cfg         a hub's web address
+<data folder>/servers/rendezvous/<name>.cfg   a rendezvous
+<data folder>/servers/<game>.servers          the servers the browser met, favourites among them
+```
+
+One small file each, so a master is shared by handing over a file and forgotten by taking it out:
+
+```
+// The arena community's master
+address master.example.org:27000
+game q2           // the game it lists; "" or no line: any
+type game         // game: the game's own kind of master; community: the engine's (docs/hub.md)
+ask 1             // 0: switched off
+announce 0        // 1: the servers you run are listed there
+```
+
+**A game ships its masters** (`net::ShippedServer`: a name, an address and the game, handed to
+`BrowserGame::shipped`, `HubSpec::shipped` and the CLI's `Spec::masters`), so JOIN A GAME finds
+servers on a fresh install. They are asked beside the folder's and never written into it, so an
+update brings its new ones to every player and drops the dead ones. A file with a shipped one's name
+or address, for the same game, stands in its place: `ask 0` switches it off (what `masters remove`
+writes), another address moves it. A shipped master is only asked, never announced to, and one that
+does not resolve is no trouble to the player. Every name is looked up at once
+(`resolve_ipv4_all`), so the page waits for the slowest and not for each in turn.
+
+- **Only asked, unless the file says `announce 1`.** A server started to try something never shows
+  up in public by accident. Only a `community` master is announced to by the engine; a game with
+  masters of its own kind reads the same line for them.
+- **The word `shared`** in a program's setting of masters stands for the folder's: `sv_master`,
+  `hub_master`, `hub_browse_master`, `--master`. It is their default. Words without it are the program's
+  own answer and the folder is left alone; `"shared other.example.org:27900"` is both; `""` is none.
+- **Moved once.** What a player wrote in `sb_masters`, `sb_hubmasters` or `sb_hubs` moves into the
+  folder when JOIN A GAME next opens, and the console says so. A game's or a settings pack's default
+  stays where it is. `sb_rendezvous` is read before the folder's and is not moved: a join through a
+  rendezvous reads it too.
+- **The CLI:** `masters`, `masters add <host:port> [--announce]`, `masters remove <name>`.
+- **Another machine:** copy the folder and point at it: the hub's `--shared-servers=<folder>`
+  (`hub_shared_servers`), the CLI's `--shared-servers`. A program there with its own list needs none.
+- A file that does not read is left out with a line saying which and why; a master that does not
+  resolve too, so everything starts offline.
+
+What a game gives: `shipped`, above; `BrowserGame::folder` and `id`; `Asks::shared_game` of the
+CLI (one that serves several games asks each game's own masters); `ServerGame::data_folder` and `shared_game`;
+`HubSpec::data_folder`, `browse_game` and `known_masters` (the masters its install names, so the hub
+asks those the browser asks); a program that only takes `--master` calls `master_addresses`.
+
 ## The server browser page
 
 `engine/browser/server_browser.hpp` (`ge::browser::ServerBrowser`, M106h1e) is JOIN A GAME for any
@@ -336,7 +390,7 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
 
   A game may bind its own one-column sort setting to `own()`.
 - **Sources.** An open asks:
-  - the masters (`sb_masters`, then the install's);
+  - the masters (`sb_masters`, the shared folder's, then the install's);
   - the favourites;
   - the LAN, one broadcast per port;
   - the community masters (port 27900 by default);

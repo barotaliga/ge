@@ -50,7 +50,7 @@
 // ge:summary Console variables: named, typed, flagged settings, owned or bound to a struct field
 // ge:keywords cvar cvars console-variable setting config cfg flag archive server-info user-info
 // ge:keywords cheat latch read-only bind tier sv_ cl_ r_ info-string apply_info revision sv_cheats
-// ge:keywords on_change change-callback add_inverse_synonym inverse-synonym
+// ge:keywords on_change change-callback add_inverse_synonym inverse-synonym per-game game-specific
 // ge:keywords set_watch watch synonym add_synonym other-name setting-alias add_mapped_synonym
 // ge:keywords mapped-synonym value-map add_split_synonym split-synonym meta-cvar meta add_meta
 // ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
@@ -68,6 +68,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -75,7 +76,7 @@
 
 namespace ge::console {
 
-enum CvarFlag : uint8_t {
+enum CvarFlag : uint16_t {
   kArchive = 1u << 0,     // a player's setting: cfg_save writes it (`seta`)
   kUserInfo = 1u << 1,    // sent to the server in the client's user info
   kServerInfo = 1u << 2,  // sent to every client in the server info
@@ -84,6 +85,8 @@ enum CvarFlag : uint8_t {
   kLatch = 1u << 5,       // a new value waits for apply_latched (a new map, a restart)
   kReadOnly = 1u << 6,    // only code sets it (a version)
   kCreated = 1u << 7,     // made by `set` at run time: no code reads it, but it is kept
+  kPerGame = 1u << 8,     // each game keeps its own, never the config games share (PER GAME)
+  kOldToAll = 1u << 9,    // with kPerGame: a value saved while games shared it goes to them all
 };
 
 // How a value is read: text as it is; a number (clamped to the range); an integer (rounded
@@ -211,6 +214,10 @@ struct Cvar {
   std::map<std::string, std::string> scoped;
   std::set<std::string> scoped_chosen;  // the scopes whose value the player chose (LEFTOVERS)
   std::string common;
+  // PER GAME (below): the games given a value while they were not loaded, whose own file has not
+  // got it yet; and a value typed before any game loaded, for the one that loads next.
+  std::set<std::string> scoped_waiting;
+  bool for_next_game = false;
   // LOCKS (above): the lock holding it, or null.
   std::shared_ptr<CvarLock> lock;
   // The last word a set asked for that its closed list lacks (`SetResult::unlisted`), for the line
@@ -327,6 +334,24 @@ struct CvarChange {
   std::string was, now;
 };
 
+// What the trace is told for a saved value held until its setting was registered (SAVED VALUES
+// HELD), when the setting takes it.
+inline constexpr std::string_view kHeldGiven = "held";
+
+// A value put back as it was when the scope ends.
+template <class T>
+class Kept {
+ public:
+  explicit Kept(T& at) : at_(at), was_(at) {}
+  ~Kept() { at_ = std::move(was_); }
+  Kept(const Kept&) = delete;
+  Kept& operator=(const Kept&) = delete;
+
+ private:
+  T& at_;
+  T was_;
+};
+
 // The registry. Addresses are stable: a `Cvar&` held at startup stays valid.
 class Cvars {
  public:
@@ -390,6 +415,21 @@ class Cvars {
   // (engine/server/config.hpp). One watch; null removes it.
   using Watch = std::function<void(const Cvar&, std::string_view value, Source source)>;
   void set_watch(Watch watch) { watch_ = std::move(watch); }
+  // THE TRACE (console/trace.hpp): told of every set that reached a cvar, taken or refused, and of
+  // a value put back with no set of its own (`why` says when). `as` is the name the line used
+  // where it was not the cvar's own, `scope` the one game it was for (SCOPES). A set of the
+  // program's own (`Source::code`) that moved nothing is not told. One; null removes it.
+  struct SetNote {
+    const Cvar& cvar;
+    std::string_view as;
+    std::string_view scope;
+    std::string_view value;  // as asked
+    Source source;
+    SetResult result;
+    std::string_view why;  // "" for a set
+  };
+  using Trace = std::function<void(const SetNote&)>;
+  void set_trace(Trace trace) { trace_ = std::move(trace); }
   // `fn` run after each change of `name`'s value, from any source (a set, a meta's level, a reset,
   // a lock), with the cvar as it now stands: a game's setting that writes others when it moves (a
   // video mode's number writing the window's size). One per cvar; null removes it. It lives on the
@@ -494,6 +534,17 @@ class Cvars {
   // no choice: it is dropped and the common value shows. `drop_leftover` is for a pack that is off:
   // the value it would give taken away where it was left; false when the player's stands.
   bool drop_leftover(std::string_view scope, std::string_view name, std::string_view value);
+  // PER GAME (`kPerGame`): a setting that says something of one game (the folders its demos are
+  // in) has no common value a player sets. Typed, picked in a menu or set by a program's own
+  // command under its plain name, it is the loaded game's own value (typed before any game, the
+  // next one's). In a config the plain name is that too while the game's own file runs
+  // (`set_reading_own_config`), and `<game>:<name>` anywhere. `SaveScope::per_game` keeps it out
+  // of a config games share. A shared config saved before the setting was per game has a common
+  // value: every game shows it until `give_shared_to` makes it the own value of `scope`, or with
+  // `kOldToAll` of each of `all` too (favourite servers: which game's each is cannot be told), a
+  // game's own value standing if it has one. Returns how many settings it moved; asked again, none.
+  void set_reading_own_config(bool on) { own_config_ = on; }
+  int give_shared_to(std::string_view scope, std::span<const std::string_view> all = {});
   void set_scope(std::string_view scope);
   const std::string& scope() const { return scope_; }
   SetResult set_scoped(std::string_view scope, std::string_view name, std::string_view value,
@@ -561,8 +612,18 @@ class Cvars {
   void mark_said(Cvar& cvar, std::string_view text);  // by the game's files or the player's
   void settle_scopes(Cvar& cvar, std::string_view value, Source source);  // SCOPES, after a set
   bool noting_said_ = false;
+  bool goes_to_game(const Cvar& c, Source source) const;  // PER GAME: a set by the plain name
+  bool own_config_ = false;
   bool applying_ = false;  // a scope's value going live: not the player's common value
   bool locking_ = false;   // a lock putting its value in place (LOCKS)
+  SetResult set_now(Cvar& cvar, std::string_view value, Source source);  // `set`, untraced
+  void traced(const Cvar& c, std::string_view value, Source source, SetResult r,
+              std::string_view why = {}) const {
+    if (trace_ && !untraced_) trace_({c, trace_as_, trace_scope_, value, source, r, why});
+  }
+  Trace trace_;
+  std::string trace_as_, trace_scope_;  // THE TRACE: the name and the game of the set running
+  bool untraced_ = false;               // a lock put on or taken off: no one's set
   void store(Cvar& cvar, std::string_view text);
   void note(const Cvar& cvar, const std::string& now);  // UNDO: a move noted in changes_
   void put_back(Cvar& cvar);  // the player's value given up for the registered default

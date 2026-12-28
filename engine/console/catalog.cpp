@@ -96,6 +96,9 @@ uint32_t flags_of(std::string_view letters) {
       case '*':
         f |= kCreated;
         break;
+      case 'G':
+        f |= kPerGame;
+        break;
       default:
         break;
     }

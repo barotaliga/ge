@@ -250,17 +250,22 @@ int save_player(Ctx& ctx, Player& p, const std::string& name, const std::string&
                 bool reset) {
   p.console->cvars().apply_latched();
   const con::Console& c = *p.console;
-  size_t at = 0;
-  for (size_t k = 0; k < p.files.size(); ++k)
-    if (con::cfg_sets(c, p.files[k].text, name)) at = k;
+  // One each game keeps for itself is that game's line, in the game's own file where it has one.
+  const con::Cvar* kept = c.cvars().find(name);
+  const bool per_game = kept != nullptr && (kept->flags & con::kPerGame) != 0;
+  const std::string& game = c.cvars().scope();
+  const std::string line = per_game && !game.empty() ? game + ":" + name : name;
+  size_t at = per_game && !ctx.places.own.empty() ? p.files.size() - 1 : 0;
+  for (size_t k = at; k < p.files.size(); ++k)
+    if (con::cfg_sets(c, p.files[k].text, line)) at = k;
   // The value as the line's name takes it: the setting's own, but for a name no code registered.
   const con::Cvar* v = named(p, name);
   const std::optional<std::string> value = v != nullptr ? v->value : value_by(p, name);
-  std::string text = con::cfg_with(c, p.files[at].text, name, reset ? std::nullopt : value);
+  std::string text = con::cfg_with(c, p.files[at].text, line, reset ? std::nullopt : value);
   if (reset) {
-    bool still = con::cfg_sets(c, text, name);
-    for (size_t k = 0; k < at; ++k) still = still || con::cfg_sets(c, p.files[k].text, name);
-    if (still) text = con::cfg_with(c, p.files[at].text, name, value);
+    bool still = con::cfg_sets(c, text, line);
+    for (size_t k = 0; k < at; ++k) still = still || con::cfg_sets(c, p.files[k].text, line);
+    if (still) text = con::cfg_with(c, p.files[at].text, line, value);
   }
   const std::string file = p.files[at].path.string();
   std::error_code ec;

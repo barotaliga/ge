@@ -317,6 +317,7 @@ void Cvars::reset_cheats() {
     if (k.value == k.fallback) return;
     store(k, k.fallback);
     k.below = k.value;
+    traced(k, k.value, Source::code, SetResult::changed, "cheats went off");
   };
   for (auto& k : all_)
     if ((k->flags & kCheat) != 0) reset(*k);
@@ -372,6 +373,7 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
       c->explicit_set = true;
       c->said = c->value;
       c->default_chosen = held->second.chosen;
+      traced(*c, c->value, Source::local, SetResult::changed, kHeldGiven);
     }
     held_.erase(held);
   }
@@ -481,6 +483,9 @@ void Cvars::store(Cvar& c, std::string_view text) {
     if (const Meta* m = meta(c.name)) apply_meta(*m);
   if (moved && c.on_change && change_depth_ < 4) {
     ++change_depth_;
+    const Kept<std::string> as(trace_as_), for_game(trace_scope_);  // what it sets is its own
+    trace_as_.clear();
+    trace_scope_.clear();
     const auto fn = c.on_change;  // a copy: the call may replace or remove it
     fn(c);
     --change_depth_;
@@ -506,13 +511,13 @@ bool Cvars::lock(std::string_view name, CvarLock lock) {
     parse_number(l.wanted, v);
     value = number_text(std::clamp(v, l.min, l.max));
   }
-  locking_ = true;
+  locking_ = untraced_ = true;
   const bool explicit_set = c->explicit_set;
   c->has_latched = false;  // a value waiting is the player's: kept as `wanted`
   c->latched.clear();
   set(*c, value, Source::code);
   c->explicit_set = explicit_set;
-  locking_ = false;
+  locking_ = untraced_ = false;
   return true;
 }
 
@@ -523,7 +528,9 @@ int Cvars::unlock(std::string_view owner) {
     const std::string wanted = c->lock->wanted;
     c->lock.reset();
     const bool explicit_set = c->explicit_set;
+    untraced_ = true;
     set(*c, wanted, Source::code);
+    untraced_ = false;
     c->explicit_set = explicit_set;
     ++n;
   }
@@ -547,10 +554,14 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     return set_scoped(scope, base, value, source, !(config_ && (extra_flags & kArchive) != 0));
   if (!valid_name(name)) return SetResult::bad_name;
   Cvar* c = find(name);
+  // THE TRACE: the name the line used, kept while the sets it comes to run.
+  const Kept<std::string> as(trace_as_);
+  if (trace_as_.empty() && (c == nullptr || lower(name) != c->name)) trace_as_ = lower(name);
   std::string word;
   if (c != nullptr && source == Source::local) {  // CLOSED LISTS (console/words.hpp)
     if (!takes_word(*c, value, word)) {
       c->unlisted = std::string(value);
+      traced(*c, value, source, SetResult::unlisted);
       return SetResult::unlisted;
     }
     value = word;
@@ -560,10 +571,11 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     // game's own files it is the value shipped, as our name is there, and not the player's.
     if (const Synonym* syn = synonym(name); syn != nullptr && syn->whole() && !defaults_)
       return set_scoped(scope_, c->name, value, source);
-    if (!scope_.empty() && c->scoped.count(scope_) != 0) {
+    if (!scope_.empty() && c->scoped.count(scope_) != 0 && !goes_to_game(*c, source)) {
       c->common = std::string(value);
       mark_said(*c, value);
       mark_archived(*c, extra_flags);
+      traced(*c, value, source, SetResult::same);
       return SetResult::same;
     }
   }
@@ -599,6 +611,8 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
         {.name = name, .fallback = "", .flags = kCreated | extra_flags, .kind = CvarKind::text});
     store(*c, value);
     if (source != Source::code) mark_said(*c, c->value);
+    trace_as_.clear();
+    traced(*c, value, source, SetResult::changed);
     return SetResult::changed;
   }
   mark_archived(*c, extra_flags);
@@ -610,6 +624,23 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
 }
 
 SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
+  if (goes_to_game(c, source)) {
+    if (!scope_.empty()) return set_scoped(scope_, c.name, value, source);
+    c.for_next_game = true;
+  }
+  if (!trace_ || untraced_) return set_now(c, value, source);
+  // The program's own set is told when it moved something, as the value it left.
+  const std::string asked = source == Source::code ? std::string() : std::string(value);
+  const uint32_t before = c.revision;
+  const SetResult r = set_now(c, value, source);
+  if (source != Source::code)
+    traced(c, asked, source, r);
+  else if (c.revision != before)
+    traced(c, c.value, source, r);
+  return r;
+}
+
+SetResult Cvars::set_now(Cvar& c, std::string_view value, Source source) {
   std::string word;
   if (source == Source::local) {  // CLOSED LISTS (console/words.hpp), a lock's player's value too
     if (!takes_word(c, value, word)) {
@@ -822,6 +853,10 @@ void Cvars::apply_meta(const Meta& meta) {
 }
 
 SetResult Cvars::reset(Cvar& c, Source source) {
+  if (goes_to_game(c, source)) {
+    c.for_next_game = false;
+    unset_scoped(scope_, c.name);
+  }
   const SetResult r = set(c, std::string(c.game_default()), source);
   if (set_result_text(r, c.name).empty()) {  // done: the player asks for nothing of their own now
     c.said.reset();

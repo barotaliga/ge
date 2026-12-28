@@ -36,18 +36,22 @@
 namespace ge::hub {
 
 struct HubOptions {
-  std::string masters;
+  // `shared` in it and in `browse_masters` stands for the masters of the servers folder every
+  // program of the game shares (net/shared_servers.hpp): the ones the player's browser asks.
+  std::string masters = "shared";
   std::string ip = "0.0.0.0";
   int port = 0, http = 0;  // http 0: the spec's
   int serve_master = 0;    // the master's own port (0: none run here)
   int rendezvous = 0;      // the rendezvous's port (0: none run here; net/rendezvous.hpp)
   double list_s = 60, status_s = 30, busy_s = 4;
   double for_s = 0, status_line_s = 60;
-  std::string browse_masters, browse_servers;  // the game's own masters and servers (browse.hpp)
-  double browse_s = 30;                        // the browse's refresh
-  std::string archive;                         // the demo archive's directory ("" none)
-  double keep_gb = 0, keep_days = 0;           // the archive's retention (0: no limit)
-  std::string viewer;                          // the web viewer's built files ("" none, watch.hpp)
+  // The game's own masters and servers (browse.hpp).
+  std::string browse_masters = "shared", browse_servers;
+  std::string shared_folder;          // the servers folder ("": the game's own)
+  double browse_s = 30;               // the browse's refresh
+  std::string archive;                // the demo archive's directory ("" none)
+  double keep_gb = 0, keep_days = 0;  // the archive's retention (0: no limit)
+  std::string viewer;                 // the web viewer's built files ("" none, watch.hpp)
   // The maps' stills (stills.hpp): the game's content they are drawn from ("" none drawn) and the
   // folder they are kept in.
   std::string content, stills = "hub-stills";
@@ -81,6 +85,9 @@ struct HubOptions {
   std::map<std::string, std::string> map_backends;
   std::string cfg;  // the hub.cfg read ("" none was)
   bool help = false;
+  // `--cfg-trace[=<setting>]`: say what was read and which place set what, and stop.
+  bool trace = false;
+  std::string trace_name;
 };
 
 // One `map_backends` entry for each game the spec plays (one "" for a hub of one game), so its
@@ -89,6 +96,10 @@ void seed_map_backends(const HubSpec& spec, HubOptions& out);
 // The flags (without the program's name) read into `out`; false with `error` (the flag and the
 // next action). `--cfg` is skipped here (config.hpp reads it first).
 bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::string& error);
+// The servers folder's masters put in the options' words in place of `shared`: `masters` the
+// engine's, `browse_masters` the game's own (its known ones too, `HubSpec::known_masters`; none
+// for a game with no status query). A line for each folder file passed by.
+std::vector<std::string> hub_shared_masters(const HubSpec& spec, HubOptions& o);
 // Whether `out` has anything to read or keep: a master, a server, a browse, an archive or the
 // services; false with `error` saying what to pass.
 bool hub_has_work(const HubOptions& out, std::string& error);

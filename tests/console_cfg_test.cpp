@@ -647,3 +647,25 @@ TEST(the_startup_order_keeps_default_cfg_out_of_the_save) {
   CHECK_MSG(text.find("\nset cl_late \"0\"\n") != std::string::npos, text);
   CHECK_MSG(text.find("r_glow") == std::string::npos, text);
 }
+
+TEST(a_per_game_setting_is_saved_in_its_games_file_alone) {
+  Console con;
+  con.cvars().add(
+      {.name = "demo_dirs", .fallback = "", .flags = kArchive | kPerGame, .kind = CvarKind::text});
+  SaveScope shared, own;
+  shared.per_game = SavePerGame::left_out;
+  own.per_game = SavePerGame::own;
+  const auto has = [&](const SaveScope& s, const char* line) {
+    return con.save_text(s).find(line) != std::string::npos;
+  };
+  con.cvars().set_scope("q3");
+  con.execute("demo_dirs /three");
+  CHECK(!has(shared, "demo_dirs") && has(own, "set q3:demo_dirs \"/three\"\n"));
+  CHECK(has({}, "set q3:demo_dirs \"/three\"\n"));
+  // Given to a game that is not loaded: it waits in the shared file for that game's own.
+  con.execute("q1:demo_dirs /one");
+  CHECK(has(shared, "set q1:demo_dirs \"/one\"\n") && !has(own, "q1:"));
+  con.cvars().set_scope("q1");
+  CHECK(!has(shared, "demo_dirs") && has(own, "set q1:demo_dirs \"/one\"\n"));
+  CHECK(!has(own, "q3:"));
+}

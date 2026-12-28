@@ -58,6 +58,7 @@
 #include "console/expr.hpp"
 #include "console/manual.hpp"
 #include "console/markup.hpp"
+#include "console/trace.hpp"
 
 namespace ge::console {
 
@@ -74,15 +75,6 @@ inline constexpr size_t kUndoSteps =
 
 class Console;
 
-// Where a command came from: a file and its line, or "" and 0 for typed or code-sent text.
-struct Origin {
-  std::string file;
-  int line = 0;
-  bool remote = false;  // came over the network with a password (rcon): not the operator's hands
-};
-
-// The origin the program's own command line's lines carry.
-inline constexpr std::string_view kCommandLine = "command line";
 // Whether a line is the operator's own words (typed here, or the program's command line), which
 // may name any file; a line from a cfg, a server or a remote console (`Origin::remote`) names
 // files only inside the game's folders (core/safe_path.hpp: `exec`, `cfg_save`, `writemanual`).
@@ -134,6 +126,14 @@ struct Button {
 // The steady clock in ns: the clock Button's held times are on.
 int64_t steady_now_ns();
 
+// What a save does with the settings each game keeps for itself (cvar.hpp § PER GAME).
+enum class SavePerGame : uint8_t {
+  named,     // one file for everything: each under its game's name (`set q3:demo_folders ...`)
+  left_out,  // a config games share, each with a file of its own: none, but for a value given to a
+             // game that has not been loaded since, which waits here for its file
+  own,       // the loaded game's own file: its values, and no other game's
+};
+
 // Which part of the config `save_text` writes (cfg.hpp § SAVING ONE PART): a series' shared config
 // and each game's own file are two parts of one console's settings.
 struct SaveScope {
@@ -152,6 +152,7 @@ struct SaveScope {
   // The game scopes whose own values are written (`<scope>:<name>`, cvar.hpp § SCOPES); empty:
   // every scope.
   std::function<bool(std::string_view scope)> scopes = {};
+  SavePerGame per_game = SavePerGame::named;
   // The save parts (`Console::add_save_part`) written, by name; empty: every part.
   std::function<bool(std::string_view part)> parts = {};
 };
@@ -391,6 +392,18 @@ class Console {
     return answer_note_ ? answer_note_(cvar) : std::string();
   }
   bool read_file(std::string_view name, std::string& text) const;
+  // Where the file `read_file` finds lies on the disk, for `cfg_trace`; "" when only the host
+  // knows and gave no `set_file_paths` (its own reader's, a pack's).
+  std::string file_path(std::string_view name) const;
+  void set_file_paths(std::function<std::string(std::string_view name)> paths) {
+    paths_ = std::move(paths);
+  }
+  // THE TRACE (console/trace.hpp): the configs read and every place that set a setting.
+  const Trace& trace() const { return trace_; }
+  // A startup file that is not there, told so `cfg_trace` can say it was looked for.
+  void note_missing(std::string_view name) {
+    trace_.read({.name = std::string(name), .path = {}, .from = {}, .found = false});
+  }
   bool write_file(std::string_view name, std::string_view text) const;
 
   // OUTPUT: every printed line goes to the sink (default: kept in `output()`).
@@ -645,6 +658,8 @@ class Console {
   std::string trigger_match_;  // $triggermatch: the line the last trigger fired on
   std::vector<std::shared_ptr<void>> kept_;
   std::map<std::string, Origin> created_;
+  Trace trace_;
+  std::function<std::string(std::string_view name)> paths_;  // set_file_paths
   std::deque<Entry> buffer_;
   std::vector<std::filesystem::path> search_;
   std::filesystem::path config_;     // the session's config.cfg, or empty
@@ -713,6 +728,7 @@ void register_pattern_commands(Console& c);  // console_patterns.cpp
 void register_more_commands(Console& c);     // console_more.cpp
 void register_undo_commands(Console& c);     // undo.cpp
 void register_func_commands(Console& c);     // funcs.cpp
+void register_trace_command(Console& c);     // trace.cpp
 
 // The branch an `if` command (`command`, its first word `if`) takes now, its condition tested as
 // `if` tests it; false, the fault printed, when it cannot be tested (script.cpp). A bind whose

@@ -120,11 +120,12 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
                         "TEXT: that router's address"},
              &t.gateway);
   cvars.bind({.name = "sv_master",
-              .fallback = "",
+              .fallback = "shared",
               .help = "The master servers the match you host reports itself to, so server browsers "
                       "list it. It takes effect with the next map.",
               .kind = console::CvarKind::text,
-              .values = "\"\": none (the default); TEXT: host:port words, one a master"},
+              .values = "shared: those the files in servers/masters say to announce to, none until "
+                        "one does (the default); \"\": none; TEXT: host:port words, one a master"},
              &t.masters);
   cvars.bind({.name = "sv_rendezvous",
               .fallback = "",
