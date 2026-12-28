@@ -14,6 +14,9 @@
 namespace shooters_edge::hud {
 
 RtcwTint rtcw_crosshair_health(const ge::classic::RtcwPlayerState& ps, float alpha);
+// What stands in place of the game's own mark, when anything does: the shared style picked, which
+// keeps its size however the aim strays, or else another game's mark. False: neither.
+bool rtcw_put_other_mark(const RtcwHudInput& in, const RtcwTint& tint, RtcwHudOps& out);
 // Another game's mark in the middle, in its own colours lit by `tint`. It stands still, at its own
 // size times the player's `crosshair_size`. False when none is lent.
 bool rtcw_put_lent_mark(const RtcwHudInput& in, const RtcwTint& tint, RtcwHudOps& out);

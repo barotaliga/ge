@@ -189,7 +189,7 @@ void draw_crosshair(const RtcwHudInput& in, RtcwHudOps& out) {
       (uint32_t(ps.weapons[0]) >> uint32_t(gc::kRtcwWeaponSniperrifle) & 1U) != 0;
   if (weapon == gc::kRtcwWeaponMauser && has_scope) return;
   if (in.on.crosshair == 0 || leaning || in.paused) return;
-  if (!ally && rtcw_put_lent_mark(in, tint, out)) return;
+  if (!ally && rtcw_put_other_mark(in, tint, out)) return;  // the sign for a friend is no mark
   // It opens to three times its size as the aim strays.
   const float size = in.on.crosshair_size * (1 + float(ps.aim_spread) / 255 * 2);
   const RtcwRect at{in.on.crosshair_x + (kField.w - size) / 2,
@@ -329,6 +329,17 @@ bool rtcw_put_lent_mark(const RtcwHudInput& in, const RtcwTint& tint, RtcwHudOps
   put_picture(
       out, {in.on.crosshair_x + (kField.w - w) / 2, in.on.crosshair_y + (kField.h - h) / 2, w, h},
       in.mark->name, tint);
+  out.back().square = true;
+  return true;
+}
+
+bool rtcw_put_other_mark(const RtcwHudInput& in, const RtcwTint& tint, RtcwHudOps& out) {
+  if (!in.on.crosshair_styled) return rtcw_put_lent_mark(in, tint, out);
+  const float size = in.on.crosshair_size;
+  put_picture(out,
+              {in.on.crosshair_x + (kField.w - size) / 2, in.on.crosshair_y + (kField.h - size) / 2,
+               size, size},
+              kRtcwStyledMark, tint);
   out.back().square = true;
   return true;
 }

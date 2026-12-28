@@ -21,6 +21,7 @@
 #include <span>
 
 #include "gen3/picture_book.hpp"
+#include "hud/crosshair.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_file.hpp"
@@ -33,6 +34,8 @@ struct RtcwHudArt : ge::gen3::PictureBook {
   hud::RtcwHudFile file, match_file;  // the campaign's, a match's
   hud::RtcwWords words;
   ge::classic::content::MaterialSet scripts;  // what `materials` points at
+  // The player's settings while one of the shared styles is drawn in the crosshair's place.
+  ge::hud::CrosshairSettings crosshair_style;
 };
 
 // `files` must outlive `art`. False when the packs hold no HUD of this game's: `art` still draws

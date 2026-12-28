@@ -124,7 +124,8 @@ struct RtcwHudSwitches {
   float crosshair_size = 24, crosshair_alpha = 0.5F;
   float crosshair_x = 0, crosshair_y = 0;
   bool crosshair_health = true;
-  float night_sight = 0.7F;  // how bright the night scope's picture is
+  bool crosshair_styled = false;  // `r_crosshair`: one of the shared styles in the mark's place
+  float night_sight = 0.7F;       // how bright the night scope's picture is
   float centre_seconds = 3;
   bool snapshot = false, frame_rate = false, timer = false;  // the corner's lines
   // A multiplayer match's alone:
@@ -196,6 +197,10 @@ struct RtcwHudWorn {
   int32_t rounds = -1;  // what it may still fire; -1: it takes none
   std::string icon;     // the picture beside it; "": the held weapon's own
 };
+
+// The mark's name while a shared style stands in its place (`crosshair_styled`): whoever draws the
+// list draws the style in the middle of that box (rtcw_hud_draw.hpp's `crosshair_style`).
+inline constexpr std::string_view kRtcwStyledMark = "*crosshair";
 
 // Another game's crosshair in place of the game's own mark (classic remix's `cr_crosshair`): its
 // picture's name, and its size on the field as its own game draws it.

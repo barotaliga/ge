@@ -207,7 +207,9 @@ place its own mark would stand, instead of drawing `crosshair_picture`'s. The pl
 `crosshair_image` wins over a style. `crosshair_style_name` names them for a menu's row.
 
 Shooter's Edge draws them in its HUD element, on Quake II's screen and in place of Quake III Arena's
-picture, `cr_crosshair`'s lent pictures included. Each menu has a row for the setting, which draws the
+and Wolfenstein's pictures, `cr_crosshair`'s lent pictures included. Wolfenstein keeps its sign for a
+friend in sight and the knife's dot, and draws no style where it draws no mark (a scope, binoculars,
+a gun on its stand, leaning). Each menu has a row for the setting, which draws the
 style beside the page while it has the focus (`menu/crosshair_preview.hpp`). Classic mode holds it at
 0. A mod's own HUD code draws its own crosshair, which this does not reach.
 
