@@ -10,7 +10,8 @@
 // along, for a look the packs lack. The campaign's spoken lines are named by its lists of sounds
 // and by nothing the recording lists, so a page plays a campaign without them.
 //
-// ge:summary The files any picture of Return to Castle Wolfenstein reads, and its characters' folders
+// ge:summary The files any picture of Return to Castle Wolfenstein reads, and its
+// ge:summary characters' folders
 // ge:keywords page_files rtcw rtcw_page_files basics content-pack characters portraits voice-list
 // ge:skill shooter net
 // ge:test tests/rtcw_page_files_test.cpp

@@ -3,7 +3,8 @@
 // the campaign's, the campaign's and none of the match's, each character's folder and his voice's,
 // and the character the game falls back on.
 //
-// ge:summary Test: the files a page needs for Return to Castle Wolfenstein, by program and character
+// ge:summary Test: the files a page needs for Return to Castle Wolfenstein, by program
+// ge:summary and character
 // ge:keywords test rtcw rtcw_page_files page_files recorded basics match campaign characters
 // ge:skill shooter net testing
 #include <algorithm>
