@@ -44,6 +44,37 @@ void fallen_boxes(const WorldModels& m, const Placed& p, const BodyPose& pose,
   }
 }
 
+// The feet of the morph model `shape` is, found the first time it stands by a liquid.
+const mo::Feet& feet_of(WorldModels& m, const gr::MorphModel& shape) {
+  const auto which = uint32_t(&shape - m.shapes.data());
+  const auto [at, fresh] = m.feet.try_emplace(which);
+  if (fresh) {
+    std::vector<std::span<const float>> frames(shape.positions.begin(), shape.positions.end());
+    at->second = mo::find_feet(frames, mo::kEngineAxes);
+  }
+  return at->second;
+}
+
+// Where `p`'s feet are in `pose`, into `box` (world m).
+void place_feet(WorldModels& m, const Placed& p, const BodyPose& pose, FigureBox& box) {
+  static_assert(mo::kMostFeet == ge::shooter::kMostBodyFeet);
+  const mo::Feet& feet = feet_of(m, *pose.shape);
+  if (feet.feet.empty() || pose.held) return;
+  double w[3];
+  to_world(p.origin, w);
+  box.stands_at = float(w[1]) + feet.ground;
+  box.foot_count = int(std::min(feet.feet.size(), box.foot.size()));
+  thread_local std::vector<float> world;
+  for (int i = 0; i < box.foot_count; i++) {
+    const mo::FootPose at = mo::foot_in(feet, size_t(i), pose.a, pose.b, pose.f, mo::kEngineAxes);
+    world.clear();
+    placed_in_world(m, p, true, at.at, world);
+    ge::shooter::BodyFoot& foot = box.foot[size_t(i)];
+    std::copy(world.begin(), world.end(), foot.at);
+    foot.lift = at.lift;
+  }
+}
+
 }  // namespace
 
 void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
@@ -99,6 +130,7 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
     if (k.player) b.matter = ge::water::Matter::flesh;  // whatever his figure's file is called
     if (p.entity >= kCarriedEntity) b.matter.reset();   // in a hand: the hand's own is the body
     measure_figure(world, b, pose.shape->indices);
+    if (!crate) place_feet(m, p, pose, b);
     out.push_back(b);
     memo.now.push_back({stand, b});
   };
@@ -106,7 +138,8 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
   if (self != nullptr) {
     box(*self);
     // The first-person player is a person whatever figure he is drawn as.
-    if (!out.empty() && out.back().entity == self->entity) out.back().player = true;
+    if (!out.empty() && out.back().entity == self->entity)
+      out.back().player = out.back().own_eyes = true;
   }
 }
 
@@ -125,6 +158,7 @@ void own_figure(const Placed* self, int own, const gr::FrameView& view, bool fro
   if (!near(ctx, view.eye)) return;
   const double u = ge::brush::kUnitM;
   FigureBox b{.entity = own > 0 ? own : kOwnEntity, .player = true};
+  b.own_eyes = true;
   b.lo[0] = float(view.eye[0] - kHalfUnits * u);
   b.hi[0] = float(view.eye[0] + kHalfUnits * u);
   b.lo[1] = float(view.eye[1] - kFeetUnits * u);

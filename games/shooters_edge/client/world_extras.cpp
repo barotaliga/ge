@@ -461,8 +461,8 @@ namespace {
 // other bodies take it, m; and how near their levels lie to be one surface.
 constexpr double kRingReachM = 4, kSameLevelM = 0.05;
 
-// `ring` on its body and on every water body of the same surface within kRingReachM (the world's
-// index for its rings, the slot for its draw), so it runs on across the pool's seams.
+}  // namespace
+
 void ring_across(WorldExtras& x, const ge::water::Ring& ring) {
   const auto& bodies = x.world.world.bodies;
   if (ring.body < 0 || size_t(ring.body) >= bodies.size()) return;
@@ -483,8 +483,6 @@ void ring_across(WorldExtras& x, const ge::water::Ring& ring) {
   }
 }
 
-// The drawn water body (world index) whose box holds (`x`, `z`) and whose level lies between `lo`
-// and `hi` (m, a figure's feet and head, a little past both), the nearest the middle; -1 none.
 int water_round(const WorldExtras& x, double px, double pz, double lo, double hi) {
   const auto& bodies = x.world.world.bodies;
   int best = -1;
@@ -505,8 +503,6 @@ int water_round(const WorldExtras& x, double px, double pz, double lo, double hi
   }
   return best;
 }
-
-}  // namespace
 
 bool extras_water_near(const void* p, const double at[3]) {
   // A figure's origin within this of a water body's box and level, m: a tall one's feet reach it.
@@ -540,6 +536,8 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
   constexpr double kStrokeLifeS = 6, kTreadS = 0.9, kTreadM3 = 0.002, kTreadLifeS = 4;
   // A player swims stretched out, his length a person's, whatever his box (an upright box).
   constexpr double kSwimmerM = 1.8;
+  // On the ground it wades while the water comes no higher than this share of it: the waist.
+  constexpr double kWadesShare = 0.5;
   // A head this far under the surface still lifts it, m: a swimmer just under it.
   constexpr double kUnderReachM = 0.3;
   for (auto& w : x.swims) w.seen = false;
@@ -551,11 +549,14 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
     if (f.crate) continue;
     const double c[3] = {0.5 * (f.lo[0] + f.hi[0]), 0.5 * (f.lo[1] + f.hi[1]),
                          0.5 * (f.lo[2] + f.hi[2])};
-    const int body = water_round(x, c[0], c[2], f.lo[1], f.hi[1]);
+    // Where it stands, not its lowest point: a foot lifted out of the shallows is still wading.
+    const double feet = stands_at(f);
+    const bool afoot = ge::shooter::on_foot(x.steps, f.entity);
+    const int body = water_round(x, c[0], c[2], feet, f.hi[1]);
     auto k = std::find_if(x.swims.begin(), x.swims.end(),
                           [&](const WorldExtras::Swim& w) { return w.entity == f.entity; });
     const double level = body >= 0 ? x.world.world.bodies[size_t(body)].level : -1e300;
-    const bool wet = body >= 0 && f.lo[1] < level;
+    const bool wet = body >= 0 && feet < level;
     if (k == x.swims.end()) {
       WorldExtras::Swim w;
       w.entity = f.entity;
@@ -595,9 +596,17 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
     // Its feet through the surface: going in, a crater and its ring; coming up out of it fast (a
     // jump out, a limp body tossed), a ring. No drops are thrown up: they read as sparks.
     if (wet != was && (wet || v[1] > kRiseMs)) {
+      if (afoot) continue;  // it walked in or out: its steps ring (step_extras)
       e.leaving = !wet;
+      w.through = t_s;
       const ge::water::Entry entry = ge::water::entry_of(e, body, t_s);
       if (entry.ring.volume > 0) ring_across(x, entry.ring);
+      continue;
+    }
+    // On its feet in the shallows it does not swim: the water rings at its steps alone.
+    if (afoot && level - feet < kWadesShare * (f.hi[1] - feet)) {
+      w.strokes = {};
+      w.still = t_s;
       continue;
     }
     // In it with the head at or over the surface: the strokes' wake while moving, a small ring
@@ -607,7 +616,7 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
     ge::water::Wakes strokes;
     strokes.shortest = x.world.world.wakes.shortest;
     const double length = std::max(across[0], across[1]), beam = std::min(across[0], across[1]);
-    const double draught = std::clamp(level - double(f.lo[1]), 0.05, 0.6);
+    const double draught = std::clamp(level - feet, 0.05, 0.6);
     ge::water::swim_strokes(strokes, w.strokes, body, c[0], c[2], v[0], v[2],
                             f.player ? kSwimmerM : std::max(length, beam), beam, draught, t_s,
                             kStrokeLifeS);

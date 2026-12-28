@@ -113,6 +113,14 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     } else
       fx.effects.push_back(effect_of(e));
   }
+  const int listener =
+      s.format == DemoFormat::single ? s.view_entity : s.player + 1;  // whose own sounds these are
+  for (const DemoSound& d : s.started) {
+    const auto name = d.sound >= 0 && size_t(d.sound) < s.sounds.size()
+                          ? std::string_view(s.sounds[size_t(d.sound)])
+                          : std::string_view();
+    if (d.entity == listener && (d.step || is_footstep(name))) ++fx.own_steps;
+  }
   fx.missiles.clear();
   const std::size_t players = s.format == DemoFormat::single ? 0 : s.players.size();
   for (std::size_t n = players + 1; n < s.entities.size(); n++) {

@@ -629,12 +629,18 @@ never stretches), faster mid-stream; the waterfall's curtain along the sheet's p
 streaks running down it, mist and spray from the engine's particle pool, foam where it lands;
 splashes from the splash events; wakes.
 
-**Swimmers, waders and falling bodies** (Shooter's Edge's `swim_extras`, every classic game): each
+**Swimmers, waders (M24m) and falling bodies** (Shooter's Edge's `swim_extras`, every classic game): each
 figure near a pool (a player, the local player's own unseen body, a bot, a monster, a limp body
-following its ragdoll) is a box each frame. Its feet crossing the level throw an entry
-(`entry_of`: the crater, the ring and the crown's spray, the jet after it) sized by its mass and
-speed; moving with its head out it leaves a hull's wake (`wake_trail`), and treading water it sets a
-small ring off about once a second. The rings go to every pool of the same level within 4 m, so a
+following its ragdoll) is a box each frame. Its feet crossing the level as it falls or leaps throw an
+entry (`entry_of`: the crater and its ring) sized by its mass and speed; swimming with its head out
+it leaves the rings of its strokes (`swim_strokes`), and treading water it sets a small ring off
+about once a second. **Whoever stands on the bottom in water no higher than his waist is no
+swimmer**: the water rings at his STEPS alone (`step_extras`), one ring where each foot comes down,
+larger the faster and the heavier he is and smaller from deeper, one larger ring for a leap that
+ends there, none while he stands. Which foot lands where is `genres/shooter/footfalls.hpp`'s, read
+off the pose drawn (`kits/morph/feet.hpp` finds any model's feet, two or four, so no game or
+borrowed model needs a table), off the game's own footstep sounds for the player whose eyes the
+picture is seen from, and off a person's stride where neither is told. The rings go to every pool of the same level within 4 m, so a
 wake crossing from one face of a pool to the next is not cut at the seam.
 
 **Built (M24i, `engine/render/water_stream.hpp`).** The water pass draws a body's wake rings

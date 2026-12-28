@@ -44,10 +44,16 @@ bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
 FrameThings frame_things(const DemoState& s) {
   const Q3DemoView* view = q3_demo_view(s);
   if (view == nullptr) return {};
+  // His feet fall where his stride's counter passes a quarter and three quarters of its round (his
+  // footsteps' sounds): which half it is in changes with each.
+  int own_steps = -1;
+  for (const Q3SceneFigure& fig : view->scene.figures)
+    if (fig.own) own_steps = ((fig.bob_cycle + 64) >> 7) & 1;
   return {.q3 = &view->scene,
           .figures = s.figure_keys,
           .skins = s.skins,
-          .material_swaps = view->material_swaps};
+          .material_swaps = view->material_swaps,
+          .own_steps = own_steps};
 }
 
 // The weapon held's place in our held set (classic/own_arsenal.hpp's kOwnInQ3: the gauntlet's
