@@ -115,15 +115,15 @@ TEST(demo_library_tells_whose_recording_a_shared_ending_is) {
     CHECK_MSG(cl::pack_demo(plain, ged, error), std::string(of->id) + ": " + error);
     for (const cl::ClientModule* m : games) {
       std::string who(of->id);
-      who.append("'s asked for by ").append(m->id);
+      who.append("'s asked for by ").append(m->id).append(": ");
       const cl::GameAdapter& adapter = cl::adapter_of(m->id);
       for (const std::vector<uint8_t>& bytes : {ged, plain}) {
         cl::DemoBoard board;
         std::string why;
         const bool read = cl::read_demo_board_bytes(bytes, "match.ged", board, why, &adapter);
-        CHECK_MSG(read == (m == of), who + ": " + why);
+        CHECK_MSG(read == (m == of), who + why);
         CHECK_MSG(board.other_game == (m != of), who);
-        if (m != of) CHECK_MSG(why.find("another game") != std::string::npos, who + ": " + why);
+        if (m != of) CHECK_MSG(why.find("another game") != std::string::npos, who + why);
       }
     }
   }
