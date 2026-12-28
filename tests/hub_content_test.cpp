@@ -192,8 +192,8 @@ TEST(a_file_found_names_more_and_each_is_taken_once) {
   HubSpec s = spec();
   int asked = 0;
   // The tower names the big model, which names the tower again: each read once.
-  s.file_needs = [&](std::string_view name, std::span<const uint8_t>,
-                     std::vector<std::string>& more) {
+  s.file_needs_in = [&](std::string_view name, std::span<const uint8_t>, const ge::vfs::SearchPath&,
+                        std::vector<std::string>& more) {
     asked++;
     if (name == "maps/tower.bsp") more = {"PROGS/BIG.MDL", "gfx/also-missing.lmp"};
     if (name == "progs/big.mdl") more = {"maps/tower.bsp"};
