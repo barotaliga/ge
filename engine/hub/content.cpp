@@ -193,7 +193,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
         if (l.name.rfind(f, 0) == 0) want.insert(std::string(l.name));
     }
   }
-  // Each name read once; what a file found names in turn (`file_needs`) joins the walk.
+  // Each name read once; what a file found names in turn (`file_needs_in`) joins the walk.
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
   std::vector<std::string> todo(want.rbegin(), want.rend());
   std::vector<std::string> more;
@@ -211,13 +211,9 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
         out.missing_maps.push_back(map);
       continue;
     }
-    if (spec.file_needs || spec.file_needs_in) {
+    if (spec.file_needs_in) {
       more.clear();
-      if (spec.file_needs_in) {
-        spec.file_needs_in(n, bytes, sp, more);
-      } else {
-        spec.file_needs(n, bytes, more);
-      }
+      spec.file_needs_in(n, bytes, sp, more);
       for (std::string& m : more) {
         m = lower(m);
         if (!m.empty() && m.back() != '/' && want.insert(m).second) todo.push_back(m);
