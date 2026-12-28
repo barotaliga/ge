@@ -86,6 +86,9 @@ void rtcw_look_server(ge::ui::DrawList& list, ServersPage& page, const ge::gen3:
 // The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
 std::span<const PointerRow> rtcw_pointers();
 
+// The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
+std::span<const PointerRow> rtcw_pointers();
+
 // The hooks the game's menu table carries (rtcw_menu.hpp).
 const OwnLook& rtcw_look();
 

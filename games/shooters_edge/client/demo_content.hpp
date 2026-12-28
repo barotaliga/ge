@@ -5,12 +5,13 @@
 // what any picture of this game needs whatever the demo holds: the palette and colour map, the
 // player's head and gibs, the thrown and fired models the effects draw, and the particle effects.
 //
-// QUAKE II'S (demo.hpp § QUAKE II): its maps, the folder of each model it names (the model, its
-// skins), each player's model folder (`players/<model>/`: the model, skins and own sounds), the
-// sounds it names (a player's own, `*name`, are in that folder), its pictures (`pics/<name>.pcx`)
-// and the palette (`pics/colormap.pcx`). Its maps keep their textures in files of their own, so
-// `content_needs` names a map's textures (`textures/<name>.wal`) when the hub finds the map; and
-// for a map of either game, its own sky box's six faces (`env/<sky><side>`).
+// WHAT EACH GAME'S PICTURE READS is its own row (page_files.hpp): the files every picture needs,
+// and what its recordings' lists stand for (a model's folder with its skins, a player's figure).
+//
+// A MAP NAMES FILES IN TURN (`content_needs`), asked when the hub has found the map in its packs:
+// a map that keeps its textures outside names each one's file (`textures/<name>.wal`); one whose
+// surfaces name materials, every picture its game's scripts draw them with; and a map of an earlier
+// game, its own sky box's six faces (`env/<sky><side>`).
 //
 // ge:summary The content paths a demo needs: its maps, precached models and sounds, the basics
 // ge:keywords demo content files precache models sounds map hub content-pack demo_files
@@ -25,9 +26,7 @@
 #include <string_view>
 #include <vector>
 
-namespace shooters_edge::profiles {
-struct GameProfile;
-}
+#include "vfs/search.hpp"
 
 namespace shooters_edge::client {
 
@@ -35,14 +34,9 @@ namespace shooters_edge::client {
 // sorted. False with the reason when it does not open.
 bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names, std::string& error);
 
-// What any picture of the game needs whatever is shown (the palette and colour map, the player's
-// head and gibs, the thrown and fired models the effects draw, the particle effects), or of
-// Quake II (`q2`), and every weapon `game` lets a player hold, appended to `out`.
-void game_basics(bool q2, const profiles::GameProfile* game, std::vector<std::string>& out);
-
-// The files `name` (its `bytes`) draws from in turn, appended to `more` (`HubSpec::file_needs`): a
-// map that keeps its textures outside names each one's file, and a map with a sky box its faces.
+// The files `name` (its `bytes`, read from `files`) draws from in turn, appended to `more`
+// (`HubSpec::file_needs`; above).
 void content_needs(std::string_view name, std::span<const uint8_t> bytes,
-                   std::vector<std::string>& more);
+                   const ge::vfs::SearchPath& files, std::vector<std::string>& more);
 
 }  // namespace shooters_edge::client

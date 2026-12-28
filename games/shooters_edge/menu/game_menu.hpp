@@ -9,8 +9,8 @@
 //
 // Classic enhance has no page of its own: a game loaded is enhanced in the background when
 // `fs_enhance_auto` is on (the default), or when the player types `enhance` (`enhance_game`), and
-// the window draws the world again from the cache when a run ends (`take_ended`). Its settings
-// are the console's; the VIDEO page's QUALITY sets them all at once (quality.hpp).
+// the window draws the world again from the cache as each part is made (`take_enhanced`). Its
+// settings are the console's; the VIDEO page's QUALITY sets them all at once (quality.hpp).
 //
 // OPTIONS ▸ SCREENSHOTS shows the screenshots F12 took (the engine's page over its gallery,
 // capture/gallery_page.hpp and capture/gallery.hpp): the window names their folder with
@@ -51,7 +51,7 @@
 // ge:keywords menu main-menu escape togglemenu cr_menu classic modern look overlay pointer
 // ge:keywords classic-enhance enhance job switches help-pages window shooters-edge press_key
 // ge:keywords waiting-key rebind controls enhance_game fs_enhance_auto hold_level_zero
-// ge:keywords background-enhance take_ended screenshots gallery menu_screenshots set_screenshots
+// ge:keywords background-enhance take_enhanced screenshots gallery menu_screenshots set_screenshots
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
 // ge:keywords menu_own own-screen
@@ -72,7 +72,7 @@
 #include "capture/gallery_page.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "shooters_edge/classicenhance/progress.hpp"
+#include "shooters_edge/classicenhance/queue.hpp"
 #endif
 #include "console/console.hpp"
 #include "replay/recordings_page.hpp"
@@ -86,6 +86,7 @@
 #include "shooters_edge/menu/own_screen.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/menu/question_page.hpp"
 #include "shooters_edge/menu/save_pictures.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -96,10 +97,19 @@
 
 namespace shooters_edge::menu {
 
-// A run of classic enhance that ended (GameMenu::take_ended).
-struct RunEnded {
-  std::string said;    // "classic enhance: <game> enhanced", or stopped with the reason
-  bool wrote = false;  // a stage ran and wrote to the cache
+// What classic enhance has made since it was last asked (GameMenu::take_enhanced).
+struct Enhanced {
+  std::string said;       // a line for the console, or "": a game done, or one stopped and why
+  bool pictures = false;  // the 2D pictures of the game or of one it borrows from: read them again
+  bool world = false;     // what the world is drawn or heard with: make it again
+};
+
+// Another game the played one wears something of (client/remix_borrowed.hpp).
+struct BorrowedGame {
+  std::string install;
+  std::string name;     // the game in the player's words
+  bool things = false;  // more than its menu, its letters and its marks on the screen
+  bool map = false;     // the map played is one of its own
 };
 
 class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
@@ -145,24 +155,26 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The install the window has open (its folder; "" none): what `enhance` enhances.
   void set_game(std::string basedir);
   const std::string& game() const { return game_; }
-  // `fs_enhance_auto`: a game loaded is enhanced at once (never in a build without classic
-  // enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses), when it is a game classic
-  // enhance reads: one of the palette games. Another game's start says nothing of it.
-  bool auto_enhance() const;
+  // The other games it wears something of: enhanced with it, from here on.
+  void set_borrowed(std::vector<BorrowedGame> borrowed);
+  // `fs_enhance_auto`: a game loaded is enhanced at once, whichever game it is (never in a build
+  // without classic enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses).
+  bool auto_enhance() const { return auto_; }
+  std::string game_name() const;  // the loaded game in the player's words
   // `r_quality auto`'s state: the window hands it each drawn frame's GPU span
   // (`quality_auto_frame`).
   QualityAuto& quality_auto() { return quality_auto_; }
-  // A run of the loaded install started (one of another install stopped first; one of this
-  // install running is kept). False with the reason.
+  // The loaded install enhanced, and what it borrows from other games
+  // (classicenhance/queue.hpp says in which order); a run already on it goes on. False with the
+  // reason.
   bool enhance_game(std::string* error);
 #if SE_CLASSIC_ENHANCE
   // The run, null before the first.
-  const ge::classicenhance::EnhanceJob* job() const { return job_.get(); }
+  const ge::classicenhance::EnhanceJob* job() const { return enhancing_->job(); }
 #endif
-  // Once, after a run ended (finished, failed or cancelled): its line for the console and whether a
-  // stage wrote to the cache (the world is drawn again from it). Never in a build without classic
+  // What was made since the last call, asked each frame; nothing in a build without classic
   // enhance.
-  std::optional<RunEnded> take_ended();
+  std::optional<Enhanced> take_enhanced();
 
   bool open() const { return open_; }
   // A command (`togglemenu`, `pushmenu`, a page's `menu_<page>`) opens or turns a page on the next
@@ -175,6 +187,11 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // one game's build, GAME FOLDER), `note` under its rows saying what to pick. ESCAPE goes back to
   // the main menu, where the row opens the page again.
   void show_setup(Host& host, std::string note);
+  // A question of the window's (question_page.hpp), over whatever is up; its answer, once ("" none
+  // yet).
+  void ask(Host& host, Question question);
+  bool asking() const { return question_page_.asked(); }
+  std::string take_answer() { return question_page_.take_answer(); }
 
   // One frame: `escape` pressed while the menu is closed opens it (so does `togglemenu`); while it
   // is open the presses in `in` (Escape is its `back`) drive it. `dt` steps the animations.
@@ -397,11 +414,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   QualityAuto quality_auto_;             // r_quality auto
   std::string game_;                     // the install loaded
   std::string attract_;                  // menu_attract
-  std::string job_game_;                 // the install the run is of
-  std::string start_error_;              // why the last run did not start
-  bool job_live_ = false;                // a run started and its end not taken
+  std::vector<BorrowedGame> borrowed_;   // the other games worn
 #if SE_CLASSIC_ENHANCE
-  std::unique_ptr<ge::classicenhance::EnhanceJob> job_;
+  std::unique_ptr<ge::classicenhance::EnhanceQueue> enhancing_ =
+      std::make_unique<ge::classicenhance::EnhanceQueue>();
 #endif
 
   ge::capture::Gallery gallery_;
@@ -419,6 +435,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   StreamPage stream_page_;
   ServerPage server_page_;
+  QuestionPage question_page_;
   uint32_t sheet_seen_ = 0;      // the sheet's revision the server pages were last filled from
   size_t server_maps_seen_ = 0;  // how many repository maps they were last filled with
   void fill_server(const Host& host);

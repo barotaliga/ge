@@ -255,7 +255,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
           files, shooters_edge::menu::slot_names(shooters_edge::menu::table_of(menu_host)));
     game_menu.update(mi, opening, menu_host, wall);
     if (at_start && !menu_host.game_open && game_menu.open())  // the first run: no game yet
-      game_menu.show_setup(menu_host, cl::first_run_note());
+      game_menu.show_setup(menu_host, main_window::setup_note(r));
     if (load_menu) game_menu.show(menu_host, "load");
     if (watched && !attract && !was_open &&
         game_menu.open()) {  // (Escape or `togglemenu`): held behind it

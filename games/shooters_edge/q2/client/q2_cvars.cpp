@@ -277,7 +277,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         std::pair{"vid_minimize_on_focus_loss", "vid_minimize"},
         std::pair{"in_mouse_release", "m_release"}, std::pair{"in_grab", "m_grab"},
         std::pair{"s_underwater_gain_hf", "s_underwater_treble"},
-        std::pair{"s_auto_focus", "s_autofocus"}, std::pair{"homedir", "fs_homedir"},
+        std::pair{"s_auto_focus", "s_autofocus"}, std::pair{"homedir", "fs_data"},
         std::pair{"net_enable_ipv6", "net_ipv6"},
         std::pair{"com_completion_mode", "con_completion_mode"},
         std::pair{"com_completion_treshold", "con_completion_threshold"},

@@ -14,11 +14,14 @@
 #include <string>
 #include <vector>
 
+#include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/files.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
+#include "vfs/pak.hpp"
 
 namespace se = shooters_edge::client;
 
@@ -88,10 +91,43 @@ TEST(a_q2_map_names_its_texture_files) {
   CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v38, &bsp, &error),
             error);
   std::vector<std::string> more;
-  se::content_needs("maps/yard.bsp", bsp, more);
+  se::content_needs("maps/yard.bsp", bsp, {}, more);
   CHECK(!more.empty());
   for (const std::string& m : more) CHECK(m.rfind("textures/", 0) == 0 && m.ends_with(".wal"));
   more.clear();
-  se::content_needs("sound/a.wav", bsp, more);  // only a map names more
+  se::content_needs("sound/a.wav", bsp, {}, more);  // only a map names more
   CHECK(more.empty());
+}
+
+TEST(a_map_of_materials_names_the_pictures_its_scripts_draw_with) {
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v46, &bsp, &error), error);
+  ge::brush::Map map;
+  CHECK_MSG(ge::brush::read_bsp(bsp, &map, &error), error);
+  CHECK(map.textures.size() > 1);
+  if (map.textures.size() < 2) return;
+  // The first name has a script (a glow over a wall, both elsewhere), the second none.
+  const std::string scripted = map.textures[0].name, plain = map.textures[1].name;
+  const std::string script = scripted +
+                             "\n{\n{\nmap textures/far/wall.tga\n}\n"
+                             "{\nmap textures/far/glow.tga\nblendfunc add\n}\n}\n";
+  const std::vector<uint8_t> some = {1, 2, 3, 4};
+  std::vector<uint8_t> pak;
+  CHECK_MSG(ge::vfs::write_pak({{"scripts/a.shader", {script.begin(), script.end()}},
+                                {"textures/far/wall.jpg", some},
+                                {"textures/far/glow.tga", some},
+                                {plain + ".jpg", some},
+                                {"textures/far/other.tga", some}},
+                               &pak, &error),
+            error);
+  se::SearchPath files;
+  CHECK_MSG(se::add_archive(files, "a.pak", std::move(pak), error), error);
+  std::vector<std::string> more;
+  se::content_needs("maps/yard.bsp", bsp, files.vfs, more);
+  CHECK(holds(more, "textures/far/wall.jpg"));  // named a .tga, kept as a .jpg
+  CHECK(holds(more, "textures/far/glow.tga"));
+  CHECK(holds(more, plain + ".jpg"));
+  CHECK(!holds(more, "textures/far/other.tga"));
 }

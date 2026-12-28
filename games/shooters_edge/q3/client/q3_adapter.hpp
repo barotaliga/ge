@@ -23,4 +23,6 @@ const GameAdapter& q3_adapter();
 void q3_demo_tries(const GameAdapter& self, const SearchPath& files, const std::string& name,
                    std::vector<std::string>& lines);
 
+extern const PageFiles kQ3PageFiles;  // q3_page_files.cpp
+
 }  // namespace shooters_edge::client

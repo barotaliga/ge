@@ -208,8 +208,8 @@ int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, 
   for (size_t i = 0; i < lights.size(); ++i) {
     const DynamicLight& l = lights[i];
     if (l.of_wall || l.radius <= kMatchM) continue;
-    const double power =
-        (0.2126 * l.colour[0] + 0.7152 * l.colour[1] + 0.0722 * l.colour[2]) * l.boost * l.radius;
+    const double power = (0.2126 * l.colour[0] + 0.7152 * l.colour[1] + 0.0722 * l.colour[2]) *
+                         l.strength(strength) * l.radius;
     if (power > best[0]) {
       best[1] = best[0], pick[1] = pick[0];
       best[0] = power, pick[0] = int(i);
@@ -223,7 +223,7 @@ int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, 
   int n = 0;
   for (int s = 0; s < sources; ++s) {
     const DynamicLight& l = lights[size_t(pick[s])];
-    const double k = strength * l.boost;
+    const double k = l.strength(strength);
     for (int r = 0; r < each; ++r) {
       // A Fibonacci spiral over the sphere, the same every frame, so the points ride the light.
       const double z = 1.0 - (2.0 * (r + 0.5) / each);
@@ -239,7 +239,9 @@ int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, 
       const bake::Hit hit = bake::closest_hit(world, ray);
       if (!hit.hit()) continue;
       const double t = hit.t;
-      const double f = falloff(t, l.radius) * k;
+      const double at[3] = {l.pos[0] + ray.d[0] * t, l.pos[1] + ray.d[1] * t,
+                            l.pos[2] + ray.d[2] * t};
+      const double f = falloff(t, l.radius) * k * l.beam_share(at);
       if (f <= 0) continue;
       const float* e = &world.prim[size_t{hit.tri} * 9];
       double nrm[3] = {(e[4] * e[8]) - (e[5] * e[7]), (e[5] * e[6]) - (e[3] * e[8]),

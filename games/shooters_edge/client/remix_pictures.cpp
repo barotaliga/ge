@@ -1,11 +1,13 @@
 // Classic remix's menu and letters (remix_pictures.hpp).
 //
 // ge:summary Classic remix's cr_menu: another game's menu pictures and its letters
-// ge:keywords remix cr_menu letters glyph-sheet take_glyphs remixed_pictures
+// ge:keywords remix cr_menu letters glyph-sheet take_glyphs keep_figures remixed_pictures
 // ge:skill ui classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix_pictures.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <utility>
@@ -94,6 +96,34 @@ bool take_glyphs(ge::ui::Image& into, float density, const ge::ui::Image& sheet,
   return true;
 }
 
+bool keep_figures(ge::ui::Image& into, const ge::ui::Image& own, uint8_t first) {
+  constexpr int kCells = 16, kFigures = 10;
+  const auto is_sheet = [](const ge::ui::Image& s) {
+    return !s.empty() && s.width == s.height && s.width % kCells == 0;
+  };
+  if (first == '0' || !is_sheet(into) || !is_sheet(own)) return false;
+  const int cell = into.width / kCells, from = own.width / kCells;
+  for (const int set : {0, 128})
+    for (int n = 0; n < kFigures; n++) {
+      const int code = (first + n + set) & 0xff;
+      const int cx = code % kCells, cy = code / kCells;
+      for (int y = 0; y < cell; y++)
+        for (int x = 0; x < cell; x++) {
+          // The nearest of the own cell's pixels, by their centres.
+          const int sx = cx * from + (2 * x + 1) * from / (2 * cell);
+          const int sy = cy * from + (2 * y + 1) * from / (2 * cell);
+          const auto at = [](const ge::ui::Image& s, int px, int py) {
+            return (static_cast<size_t>(py) * static_cast<size_t>(s.width) +
+                    static_cast<size_t>(px)) *
+                   4;
+          };
+          std::copy_n(&own.rgba[at(own, sx, sy)], 4,
+                      &into.rgba[at(into, cx * cell + x, cy * cell + y)]);
+        }
+    }
+  return true;
+}
+
 ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remix, bool enhance,
                                  const GameAdapter& played) {
   ClassicPictures own = load_classic_pictures(files, enhance, {}, &played);
@@ -121,7 +151,16 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
   }
   if (!sheet.empty()) {
     own.letters_swapped = take_glyphs(own.menu.glyphs, own.menu.density, sheet, sheet_density);
-    if (!own.hud.glyphs.empty()) take_glyphs(own.hud.glyphs, own.hud.density, sheet, sheet_density);
+    if (!own.hud.glyphs.empty()) {
+      // The played game's gold figures: over the menu's letters for text, over the bar's for
+      // counts.
+      const ge::ui::Image figures = own.hud.glyphs;
+      own.menu.text_glyphs = own.menu.glyphs;
+      if (!keep_figures(own.menu.text_glyphs, figures, own.hud.digits_at))
+        own.menu.text_glyphs = {};
+      if (take_glyphs(own.hud.glyphs, own.hud.density, sheet, sheet_density))
+        keep_figures(own.hud.glyphs, figures, own.hud.digits_at);
+    }
   }
   dress_bar(remix, own.hud);
   remixed_crosshair(remix, own);

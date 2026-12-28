@@ -38,13 +38,21 @@ bool writable(const fs::path& dir) {
   return ok;
 }
 
-std::string lower_word(std::string s) {
-  for (char& c : s)
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-  return s;
+// The game whose own folder, or folder in the shared one, holds `path`; null when none does.
+const content::Profile* game_at(const DataFolders& folders, const std::string& path) {
+  for (const content::Profile& p : content::kProfiles)
+    if (const std::string dir = folders.of(p.id); !dir.empty() && inside(path, dir)) return &p;
+  return nullptr;
 }
 
 }  // namespace
+
+void place_games(content::ImportOptions& opts, const DataFolders& folders) {
+  opts.place = [&folders](const content::Profile& p, std::string* why) {
+    *why = folders.out_of_reach(p.id);
+    return why->empty() ? folders.of(p.id) : std::string();
+  };
+}
 
 std::string data_root(const std::string& placed, const std::string& prefs,
                       const std::string& home) {
@@ -54,34 +62,6 @@ std::string data_root(const std::string& placed, const std::string& prefs,
   if (!placed.empty() && writable(fs::path(placed) / "data"))
     return (fs::path(placed) / "data").string();
   return "";
-}
-
-std::string take_home_dir(std::vector<std::string>* plus) {
-  std::string home;
-  for (size_t i = 0; i + 2 < plus->size();) {
-    const std::string name = lower_word((*plus)[i + 1]);
-    // Quake II's spelling too: the line is read before any game's spellings are loaded.
-    if (lower_word((*plus)[i]) == "+set" && (name == "fs_homedir" || name == "homedir")) {
-      home = expand_home((*plus)[i + 2]);
-      plus->erase(plus->begin() + static_cast<std::ptrdiff_t>(i),
-                  plus->begin() + static_cast<std::ptrdiff_t>(i + 3));
-    } else {
-      ++i;
-    }
-  }
-  return home;
-}
-
-void add_home_dir(ge::console::Console& con, const std::string& root) {
-  con.cvars().add({.name = "fs_homedir",
-                   .fallback = root,
-                   .flags = ge::console::kReadOnly,
-                   .help =
-                       "The folder the game writes in: the games taken in, your settings, "
-                       "screenshots, recordings and downloads. Choose it with +set fs_homedir on "
-                       "the command line.",
-                   .kind = ge::console::CvarKind::text,
-                   .values = "TEXT: that folder"});
 }
 
 bool inside(const std::string& path, const std::string& root) {
@@ -152,23 +132,25 @@ std::string offer_words(const content::Offer& o) {
          "\" to take it in.";
 }
 
-void offer_packs(ge::console::Console& con, const std::string& data_root) {
-  if (data_root.empty()) return;
-  for (const content::Offer& o : content::find_offers(content::store_folders(), data_root))
+void offer_packs(ge::console::Console& con, const DataFolders& folders) {
+  if (folders.root.empty()) return;
+  for (const content::Offer& o :
+       content::find_offers(content::store_folders(), folders.root,
+                            [&folders](const content::Profile& p) { return folders.of(p.id); }))
     con.print(offer_words(o));
 }
 
-bool take_in(const std::string& from, const std::string& root, std::string* basedir,
+bool take_in(const std::string& from, const DataFolders& folders, std::string* basedir,
              std::string* summary, std::string* error,
              const std::function<void(const std::string&)>& progress,
              const std::function<void(const std::string&, double)>& share) {
-  if (!root.empty() && inside(from, root)) {
-    content::take_loose_files(from);
+  if (folders.holds(from)) {
+    content::take_loose_files(from, game_at(folders, from));
     *basedir = from;
     summary->clear();
     return true;
   }
-  if (root.empty()) {
+  if (folders.root.empty()) {
     *error =
         "There is no folder this game can write its data in. Move the game to a folder you "
         "can write to.";
@@ -179,8 +161,9 @@ bool take_in(const std::string& from, const std::string& root, std::string* base
   opts.progress = progress;
   opts.share = share;
   opts.takes = plays;
+  place_games(opts, folders);
   std::string why;
-  if (!content::import_game(from, root, &r, &why, opts)) {
+  if (!content::import_game(from, folders.root, &r, &why, opts)) {
     // The reason first: a menu page has room for its first words only.
     *error = "Could not take the game in: " + why;
     if (why.find(from) == std::string::npos) *error += " (" + from + ")";
@@ -196,15 +179,16 @@ bool take_in(const std::string& from, const std::string& root, std::string* base
   return true;
 }
 
-std::string take_in_basedir(BaseGame* base, const std::string& root, bool later) {
+std::string take_in_basedir(BaseGame* base, const DataFolders& folders, bool later) {
   namespace out = ge::core::output;
   const auto at = base->dirs.find(base->game);
   if (at == base->dirs.end()) return "";
   std::string* basedir = &at->second;
   *basedir = base->dir(base->game);  // a relative folder from the program's (installs.hpp)
-  if (basedir->empty() || root.empty()) return "";
-  if (inside(*basedir, root)) {
-    for (const std::string& f : content::take_loose_files(*basedir))
+  if (basedir->empty() || folders.root.empty()) return "";
+  if (folders.holds(*basedir)) {
+    for (const std::string& f :
+         content::take_loose_files(*basedir, content::find_profile(base->game)))
       out::info("shooters_edge: copied " + f + " from the install the game was taken in from");
     return "";
   }
@@ -212,12 +196,14 @@ std::string take_in_basedir(BaseGame* base, const std::string& root, bool later)
   content::ImportOptions opts;
   opts.taken_only = later;
   opts.takes = plays;
+  place_games(opts, folders);
   opts.progress = [](const std::string& line) { out::info("shooters_edge: " + line); };
   std::string why;
-  if (!content::import_game(expand_home(*basedir), root, &r, &why, opts) || !has_game(r)) {
+  if (!content::import_game(expand_home(*basedir), folders.root, &r, &why, opts) || !has_game(r)) {
     if (later) return *basedir;
     out::error("shooters_edge: the install " + *basedir + " was not copied into the data folder " +
-               root + ": " + why + "; next: give your game's folder, its disc or its disc image");
+               folders.of(base->game) + ": " + why +
+               "; next: give your game's folder, its disc or its disc image");
     return "";
   }
   *basedir = r.game_dir;
@@ -256,11 +242,11 @@ void add_take_in_commands(ge::console::Console& con, std::string* ask, const std
   con.set_command_related("import", "games");
 }
 
-bool take_in_ask(std::string* ask, const std::string& root, std::string* error,
+bool take_in_ask(std::string* ask, const DataFolders& folders, std::string* error,
                  const std::function<void(const std::string&)>& print,
                  const std::function<void(const std::string&, double)>& share) {
   std::string taken, said;
-  if (!take_in(*ask, root, &taken, &said, error, print, share)) {
+  if (!take_in(*ask, folders, &taken, &said, error, print, share)) {
     print(*error);
     return false;
   }
@@ -273,17 +259,17 @@ TakeIn::~TakeIn() {
   if (thread_.joinable()) thread_.join();
 }
 
-bool TakeIn::start(std::string* ask, const std::string& root, bool from_menu) {
+bool TakeIn::start(std::string* ask, const DataFolders& folders, bool from_menu) {
   if (thread_.joinable() || ask->empty()) return false;
   const std::string from = std::exchange(*ask, {});
   done_ = ok_ = false;
   share_ = -1;
   what_.clear();
   from_menu_ = from_menu;
-  thread_ = std::thread([this, from, root] {
+  thread_ = std::thread([this, from, folders] {
     std::string folder = from, error;
     const bool ok = take_in_ask(
-        &folder, root, &error,
+        &folder, folders, &error,
         [this](const std::string& line) {
           const std::lock_guard<std::mutex> lock(mu_);
           lines_.push_back(line);

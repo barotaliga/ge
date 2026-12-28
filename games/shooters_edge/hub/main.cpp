@@ -35,13 +35,16 @@
 #include "hub/main.hpp"
 #include "hub/relays.hpp"
 #include "net/packet.hpp"
+#include "shooters_edge/client/data_folders.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/play_content.hpp"
+#include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
 #include "shooters_edge/hub/relay_names.hpp"
+#include "shooters_edge/hub/watch.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
@@ -82,20 +85,11 @@ ge::hub::HubSpec spec() {
   // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
   // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
   s.relay_program = "setv";
-  s.relay_args = [](const ge::hub::RelayAsk& a) {
-    std::vector<std::string> args = {
-        "--port=" + std::to_string(a.port),
-        "--server=" + ge::net::to_string(a.relay.at),
-        "--stream=" + a.relay.id,
-        "--web=" + std::to_string(a.web_port),
-        "--match-of=" + ge::net::to_string(a.server),
-        "--delay=0",
-        "--name=" + (a.relay.title.empty() ? std::string("relay") : a.relay.title)};
-    if (!a.master.empty()) args.push_back("--master=" + a.master);
-    return args;
-  };
+  // A server no relay carries is watched by `setv` itself, a spectator on it (hub/watch.hpp).
+  s.relay_args = shooters_edge::hub::relay_args;
+  s.watch_server = shooters_edge::hub::hub_watches;
   s.demo_files = shooters_edge::client::demo_files;
-  s.file_needs = shooters_edge::client::content_needs;
+  s.file_needs_in = shooters_edge::client::content_needs;
   // Playing a map in the page: what a match on it draws from (client/play_content.hpp).
   s.map_files = [](std::string_view map, const ge::vfs::SearchPath& files,
                    std::vector<std::string>& names, std::string& error) {
@@ -156,6 +150,11 @@ ge::hub::HubSpec spec() {
     std::vector<std::string> out;
     const std::string data = ge::gamecli::prefs_dir("gameengine2", "shooters_edge");
     if (!data.empty()) out.push_back(data);
+    // The folders the player chose instead (fs_data, fs_data_game).
+    const shooters_edge::client::DataFolders f = shooters_edge::client::open_folders("", data, {});
+    if (f.root != f.library && !f.root.empty()) out.push_back(f.root);
+    for (const auto& [id, dir] : f.games)
+      if (!shooters_edge::client::inside(dir, f.root)) out.push_back(dir);
     return out;
   };
   s.demo_endings = {".dem", ".qwd", ".mvd", ".dm2", ".mvd2", ".dm_68", ".dm_67", ".dm_66"};

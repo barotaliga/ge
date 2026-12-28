@@ -19,12 +19,20 @@
 // A glyph sheet taken from a set at another density (one enhanced, `scr_upscale`, the other not)
 // is scaled to the set's when it divides it, else the set keeps its own letters.
 //
+// THE GOLD FIGURES STAY THE PLAYED GAME'S: Quake keeps ten more figures in its sheet (its status
+// bar's counts, and what players write names and scores with), in cells where Quake II's sheet
+// has the pieces of a menu's box. `keep_figures` lays them over the other game's sheet for the
+// status bar and for text (`ClassicArt::text_glyphs`); the menu's boxes keep the sheet as it is.
+//
 // ge:summary Classic remix's cr_menu: another game's menu pictures and its letters
 // ge:keywords remix classic-remix cr_menu letters menu-style glyph-sheet conchars pictures
+// ge:keywords gold-figures keep_figures status-bar-counts text_glyphs
 // ge:keywords cr_crosshair remixed_crosshair crosshair-marks
 // ge:skill ui classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
+
+#include <cstdint>
 
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/remix.hpp"
@@ -53,5 +61,11 @@ menu::WornLook take_menu_look(const SearchPath& files, std::string_view game,
 // `into`'s glyph sheet (a set at `density`) as `sheet` (from a set at `from`), scaled to the
 // density; false (and `into` kept) when the sheet is empty or its density does not divide it.
 bool take_glyphs(ge::ui::Image& into, float density, const ge::ui::Image& sheet, float from);
+
+// The ten figures at cell `first` of `own` (a 16 x 16 cell sheet), and their second set 128 cells
+// on, laid over the same cells of `into`, at `into`'s size. False (and `into` kept) when either is
+// no such sheet, or when `first` is '0': the figures are then the sheet's plain ones, which every
+// game's sheet has.
+bool keep_figures(ge::ui::Image& into, const ge::ui::Image& own, uint8_t first);
 
 }  // namespace shooters_edge::client

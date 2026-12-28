@@ -54,7 +54,7 @@ constexpr const char* kHelp =
     "pak0.pak or pak0.pk3, with any later packs) and say which game (its profile) and release "
     "each is, and which known set their files are\n"
     "  manifest <path>   the packs' files as a known set's rows (\"rows\"), sorted by path\n"
-    "  run <path> [--cache=<dir>] [--only=pack,textures,lightmaps,sounds,models,pictures] "
+    "  run <path> [--cache=<dir>] [--only=pack,pictures,textures,models,sounds,lightmaps] "
     "[--force] [--scale=<1|2|4|8>] [--limit=<n>] [--maps=<a,b>]\n"
     "                    every stage but lightmaps, which is seen only with r_living 0: name it "
     "in --only to have it\n"
@@ -300,8 +300,8 @@ static int run_main(int argc, char** argv) {
     Stage s;
     if (!stage_named(f.only.substr(at, comma - at), &s)) {
       return fail("--only names an unknown stage '" + f.only.substr(at, comma - at) +
-                      "'; the stages are pack, textures, lightmaps, sounds, "
-                      "models, pictures",
+                      "'; the stages are pack, pictures, textures, models, "
+                      "sounds, lightmaps",
                   2);
     }
     opts.only.push_back(s);
