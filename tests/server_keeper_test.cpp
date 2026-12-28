@@ -138,6 +138,7 @@ TEST(server_keeper_a_helper_does_not_hold_our_ports) {
   CHECK(udp_open(udp, any, nullptr) && tcp_listen(tcp, any, nullptr));
   const Address udp_at = udp.local, tcp_at = tcp.local;
   const Helper h = helper("ports");
+  CHECK(comes(h.log, "up"));  // until it runs its own program it is a copy of this one, ports too
   udp_close(udp);
   tcp_close_listener(tcp);
   CHECK(udp_open(udp_again, udp_at, nullptr));
