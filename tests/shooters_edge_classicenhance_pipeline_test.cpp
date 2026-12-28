@@ -336,10 +336,10 @@ TEST(a_run_given_up_inside_a_map_s_light_ends_there_and_keeps_no_file_of_it) {
   opts.lightmaps.bounces = 4;
   opts.leg = job.leg();
   opts.progress = [&](const ce::Progress& p) { items += p.kind == ce::Progress::Kind::item; };
-  // Someone watches the bar and gives up once the first map's light has moved it: the stages before
-  // are five of six.
+  // Someone watches the bar and gives up once the first map's light has moved it: the bar is of the
+  // one stage asked for.
   std::thread watcher([&job] {
-    while (job.share() <= 5.0 / 6 + 1e-4) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    while (job.share() <= 1e-4) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     job.give_up();
   });
   ce::RunReport report;
