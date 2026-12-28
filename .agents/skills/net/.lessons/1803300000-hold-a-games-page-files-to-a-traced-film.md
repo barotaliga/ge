@@ -1,11 +1,9 @@
 ---
+title: Hold a game's page files to a traced film over real folders, then film again from the named files alone
 date: 2026-12-28
 scope: games/shooters_edge/client/page_files.hpp
 concepts: [hub, content-pack, page-files, verification]
-source: M56s
 ---
-
-**Hold a game's page files to a traced film, over real folders.**
 
 `strace -f -e trace=open,openat` on `se -demovideo` names every file a recording draws from only when
 the packs lie unpacked: extract them into the taken-in game folder (`data/<id>/main`), with small

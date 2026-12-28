@@ -1,8 +1,9 @@
 # Your own textures
 
 Put your own high-resolution textures in a game's folder and they are drawn in place of the game's.
-It works the same way in Quake, QuakeWorld, Quake II and Quake III. Each texture can also bring its
-bumps, its shine and its glow. Whatever you leave out is made from your picture.
+It works the same way in Quake, QuakeWorld, Quake II, Quake III and Return to Castle Wolfenstein.
+Each texture can also bring its bumps, its shine and its glow. Whatever you leave out is made from
+your picture.
 
 ## Where
 
@@ -45,6 +46,17 @@ q3/baseq3/
     my-textures.pk3
   models/players/sarge/
     blue.png                     a player's skin
+rtcw/main/
+  textures/
+    castle_wall/
+      castle_c31.png             Wolfenstein: as in Quake III, a loose file is enough
+      castle_c31_norm.png
+    escape1/
+      castle_wall/
+        castle_c31.png           on escape1 only
+    my-textures.pk3
+  models/mapobjects/skull/
+    skull.png                    a model's skin
 ```
 
 - A picture is `.png`, `.tga` or `.jpg`. It may be up to 8 times as wide and tall as the game's own;
@@ -85,8 +97,9 @@ The bumps, the shine and the glow go with `r_textures_upscale`, so with **QUALIT
 pictures are still drawn, but flat, as the game first drew its own. `r_relief 0` turns off all bumps alone.
 
 Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (`_reflect`) and
-coloured shine. A coloured `_gloss` is read by its brightness. Quake III's player and item models
-take your pictures, but no bumps for them yet.
+coloured shine. A coloured `_gloss` is read by its brightness. The player and item models of Quake
+III and Wolfenstein take your pictures, but no bumps for them yet, and the pictures of these two
+games' own menus are always the game's.
 
 ## For agents
 
