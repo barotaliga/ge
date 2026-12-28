@@ -112,7 +112,9 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   if (enhance) out.cache = ge::classic::content_cache(files, cache_root);
   out.hud_why = "Return to Castle Wolfenstein draws its own screen from its packs";
   namespace content = ge::classic::content;
-  std::optional<ge::assets::Image> sheet = content::open_picture(files, "gfx/2d/bigchars.tga");
+  bool own = false;  // the player's letters: the enhanced copies are of the game's
+  std::optional<ge::assets::Image> sheet =
+      content::open_picture(files, "gfx/2d/bigchars.tga", nullptr, nullptr, &own);
   if (!sheet || !usable(*sheet)) return out;
   auto layers = std::make_shared<ConsolePictures>();
   if (auto smoke = content::open_picture(files, "ui/assets/SMOKE-16bit.tga");
@@ -121,8 +123,8 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   if (auto logo = content::open_picture(files, "ui/assets/wolficonback4.tga");
       logo && usable(*logo))
     layers->logo = std::move(*logo);
-  if (ge::classic::picture_upgrade(out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
-                                              &out.menu.console_glyphs) == 0) {
+  if (own || ge::classic::picture_upgrade(out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
+                                                     &out.menu.console_glyphs) == 0) {
     out.menu.console_glyphs.width = sheet->width;
     out.menu.console_glyphs.height = sheet->height;
     out.menu.console_glyphs.rgba = std::move(sheet->rgba);
@@ -226,7 +228,8 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .find_demo = parts::find_demo,
                            .open_demo = open_recording,
                            .drawn = &kDrawn,
-                           .hub_board = &kRtcwHubBoard};
+                           .hub_board = &kRtcwHubBoard,
+                           .page_files = &kRtcwPageFiles};
 
 }  // namespace
 

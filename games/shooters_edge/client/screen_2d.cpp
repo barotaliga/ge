@@ -13,6 +13,7 @@
 #include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/hud/crosshair.hpp"
 
 namespace shooters_edge::client {
 
@@ -181,6 +182,17 @@ ge::hud::Style without_shadow(const shooters_edge::hud::Hud& hud, ge::hud::Style
   return look;
 }
 
+// The picked crosshair style (r_crosshair) where the layout has just placed its element.
+void draw_hud_crosshair(ge::ui::DrawList& dl, const shooters_edge::hud::Hud& hud, int width,
+                        int height) {
+  const int cross = hud.layout.find("crosshair");
+  if (cross < 0) return;
+  const ge::hud::Element& e = hud.layout[static_cast<size_t>(cross)];
+  if (!e.shown || !shooters_edge::hud::styled_crosshair(e.content)) return;
+  shooters_edge::hud::draw_placed_crosshair(dl, hud.crosshair, e.content.color, e.drawn, width,
+                                            height);
+}
+
 }  // namespace
 
 bool tint_whole_screen(ge::ui::DrawList& dl, const double rgba[4], int width, int height) {
@@ -198,8 +210,10 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
   shooters_edge::hud::fill_hud(hud, status, art);
   const ge::hud::Frame f = hud.layout.frame(width, height, shooters_edge::hud::hud_style());
   const size_t under = dl.size();
-  const float inset =
-      hud_inset(draw_hud_2d(dl, hud.layout, f, without_shadow(hud, look), s), height);
+  const std::vector<ge::hud::Placed> placed =
+      draw_hud_2d(dl, hud.layout, f, without_shadow(hud, look), s);
+  const float inset = hud_inset(placed, height);
+  draw_hud_crosshair(dl, hud, width, height);
   // Quake's cl_sbar_fill: the tiles beside the bars, sized by where they were drawn, put under the
   // HUD (scr_draw2d 1 and 0 draw no bar, so none).
   const size_t fill = dl.size();

@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/own_icons.hpp"
 #include "shooters_edge/classic/thing_picture.hpp"
+#include "shooters_edge/hud/crosshair.hpp"
 #include "shooters_edge/q2/defs/q2_limits.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -529,12 +530,20 @@ void draw_q2_crosshair(ge::ui::DrawList& dl, Q2Bar& bar, const ge::hud::Crosshai
   const float density = !bar.remix_crosshair.empty() ? bar.remix_crosshair.density
                         : own != nullptr             ? static_cast<float>(own->k)
                                                      : 1;
-  const ge::hud::Picture p = ge::hud::crosshair_picture(
-      s, image, density,
-      own != nullptr ? std::span<const uint8_t>(own->palette) : std::span<const uint8_t>(), &shown,
-      health);
-  if (!shown || hidden_2d(bar)) return;
+  const auto palette =
+      own != nullptr ? std::span<const uint8_t>(own->palette) : std::span<const uint8_t>();
+  const ge::hud::Picture p = ge::hud::crosshair_picture(s, image, density, palette, &shown, health);
   const auto u = static_cast<float>(q2_bar_scale(bar, width, height));
+  if (ge::hud::draws_crosshair_style(s)) {  // r_crosshair: in place of any of the pictures
+    if (s.mark == 0 || hidden_2d(bar)) return;
+    const ge::ui::Rect where{static_cast<float>(width) / 2 + static_cast<float>(s.offset[0]) * u,
+                             static_cast<float>(height) / 2 + static_cast<float>(s.offset[1]) * u,
+                             0, 0};
+    shooters_edge::hud::draw_placed_crosshair(dl, s, ge::hud::crosshair_tint(s, palette, health),
+                                              where, width, height);
+    return;
+  }
+  if (!shown || hidden_2d(bar)) return;
   const ge::hud::Size z = ge::hud::measure(p, u);
   const float x = (static_cast<float>(width) - z.w) / 2 + static_cast<float>(s.offset[0]) * u;
   const float y = (static_cast<float>(height) - z.h) / 2 + static_cast<float>(s.offset[1]) * u;

@@ -206,6 +206,11 @@ one so: once it knows a crosshair shows at all (its own setting is not "none"), 
 place its own mark would stand, instead of drawing `crosshair_picture`'s. The player's
 `crosshair_image` wins over a style. `crosshair_style_name` names them for a menu's row.
 
+Shooter's Edge draws them in its HUD element, on Quake II's screen and in place of Quake III Arena's
+picture, `cr_crosshair`'s lent pictures included. Each menu has a row for the setting, which draws the
+style beside the page while it has the focus (`menu/crosshair_preview.hpp`). Classic mode holds it at
+0. A mod's own HUD code draws its own crosshair, which this does not reach.
+
 ### The corner readouts
 
 `hud/frame_graph.hpp` draws the frame rate (`scr_showfps`) in the top-right corner, and
