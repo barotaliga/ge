@@ -412,6 +412,7 @@ struct MainLate {
   ServerRemix told;          // a server's or a demo's remix, not the player's own (remix.hpp)
   RemixPlayed remix_played;  // the cr_ settings the map played started with (remix_live.hpp)
   std::string worn_said;     // the last worn_line printed (worn_news)
+  std::string lent_map;      // whose map is played, as the enhancing was told (tell_lent_map)
   // The remix's files as opened: cr_enabled, cr_expansions, the grapple or the techs asked for.
   std::tuple<bool, bool, bool> remix_open{false, true, false};
   std::string remix_for;
@@ -669,6 +670,9 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player 
 // or during a map those that apply at once (remix_live.hpp); false: the loader is busy, in step
 // next frame.
 bool remix_sync(MainRun& r, bool starting);
+// The map drawn became another game's, or the played one's again: the enhancing is told, so its
+// walls are made (remix_borrowed.hpp).
+void tell_lent_map(MainRun& r);
 bool use_pictures(MainRun& r, shooters_edge::client::ClassicPictures pics, bool say);
 bool load_pictures(MainRun& r, bool say);
 void mic_frame(MainRun& r, double t);

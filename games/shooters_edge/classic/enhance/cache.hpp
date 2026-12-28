@@ -9,7 +9,7 @@
 //     source.txt              the route, the path and both digests the pack was verified by
 //     pack/pak0.pak           the pack, unchanged (so a rerun needs no source)
 //     textures/index.txt      one line a texture: name, folder, size, material, glows
-//     textures/<name>/        albedo.png, height.png, normal.png, roughness.png, emissive.png
+//     textures/<name>/        albedo.png, relief.png (kReliefFile), emissive.png
 //     lightmaps/<map>.gerb    each map's light rebaked (lightmaps.hpp)
 //     second/                 a game of two programs: what its second one holds under a name the
 //                             first has too, and differs in, laid out as the folders above
@@ -47,6 +47,10 @@ std::vector<std::filesystem::path> program_dirs(const std::filesystem::path& dir
 // The cache's key for a set of packs by their digests, first to last: the first's digest alone,
 // or, with later packs, the SHA-256 of every digest joined by spaces (`Source::set_sha256`).
 std::string set_key(std::span<const std::string> digests);
+
+// A texture's relief beside its albedo, in one picture as the game takes it: the normal's x and y,
+// the height and the roughness (`cached_surface`).
+inline constexpr const char* kReliefFile = "relief.png";
 
 struct StageRecord {
   std::string stage, key;

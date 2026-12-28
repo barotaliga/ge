@@ -24,6 +24,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/own_pictures.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
@@ -114,14 +115,40 @@ g3::LodFind finder(const ThingsRead& r) {
   };
 }
 
+// The player's own picture for the skin `which` of the model `name`: beside the model or under
+// textures/ by the skin's number, or under the name of the file the skin is. A full-colour file is
+// asked for where it is opened.
+std::optional<cc::OwnPicture> players_own(const SearchPath& files, std::string_view name,
+                                          const mo::Model& m, size_t which) {
+  if (files.pure || !files.own_shelf) return std::nullopt;
+  std::vector<std::string> places;
+  if (name.ends_with(".mdl")) {
+    const std::string nth = "_" + std::to_string(which);
+    const std::string stem(ge::classic::model_name(name));
+    places = {std::string(name) + nth, "textures/models/" + stem + nth, "textures/" + stem + nth};
+  } else if (which < m.skin_paths.size() && m.skin_paths[which].ends_with(".pcx")) {
+    const std::string& file = m.skin_paths[which];
+    places = {file.substr(0, file.size() - 4)};
+  }
+  if (places.empty()) return std::nullopt;
+  return cc::own_picture(files, places, "the game's own skin of " + std::string(name));
+}
+
 }  // namespace
 
-bool rtcw_worn_picture(const SearchPath& files, const mo::Model& m, ge::assets::Image& out,
-                       size_t which) {
+bool rtcw_worn_picture(const SearchPath& files, std::string_view name, const mo::Model& m,
+                       ge::assets::Image& out, size_t which, bool* own) {
+  if (own != nullptr) *own = false;
+  if (std::optional<cc::OwnPicture> mine = players_own(files, name, m, which)) {
+    if (own != nullptr) *own = true;
+    out = std::move(mine->image);
+    return true;
+  }
   if (m.skins.empty()) {
     if (m.skin_paths.empty()) return false;
     which = std::min(which, m.skin_paths.size() - 1);
-    std::optional<ge::assets::Image> read = cc::open_picture(files, m.skin_paths[which]);
+    std::optional<ge::assets::Image> read =
+        cc::open_picture(files, m.skin_paths[which], nullptr, nullptr, own);
     if (read) out = std::move(*read);
     return read.has_value();
   }
@@ -311,16 +338,17 @@ void RtcwWornThings::read_model(const ThingsRead& r, const std::string& name, Rt
   const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
   mo::Model m;
   ge::assets::Image picture;
+  bool own = false;
   if (name.ends_with(".bsp")) {
     if (!bytes.empty() && read_box(*r.files, bytes, m, picture))
       take(r, std::move(m), name, std::move(picture), out);
     return;
   }
   if (bytes.empty() || !mo::read_model(bytes, name, &m, &why) || m.frames.empty() ||
-      m.vertex_count() == 0 || !rtcw_worn_picture(*r.files, m, picture, size_t(skin)))
+      m.vertex_count() == 0 || !rtcw_worn_picture(*r.files, name, m, picture, size_t(skin), &own))
     return;
   std::vector<ge::assets::Image> big;
-  if (r.caches != nullptr &&
+  if (!own && r.caches != nullptr &&
       gc::cached_skins(r.caches->of_file(name), gc::model_name(name), uint32_t(picture.width),
                        uint32_t(picture.height), &big) &&
       size_t(skin) < big.size())
@@ -460,12 +488,16 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
       skins.skin_paths = {std::string(man.skins[side])};
     }
     ge::assets::Image picture;
-    if (!rtcw_worn_picture(*r.files, skins, picture)) continue;
+    // A side's colours are dyed into the game's own skin: a picture of the player's has none.
+    bool own = false;
+    const bool dyed = side != 0 && man.skins[side].empty();
+    const std::string asked = dyed ? std::string() : name;
+    if (!rtcw_worn_picture(*r.files, asked, skins, picture, 0, &own)) continue;
     const std::string material = name.substr(0, name.rfind('.')) + std::string(kNamed[side]);
     f.dress[side] = dressed_in(material);
     if (side == 0) {
       std::vector<ge::assets::Image> big;
-      if (r.caches != nullptr &&
+      if (!own && r.caches != nullptr &&
           gc::cached_skins(r.caches->of_file(name), gc::model_name(name), uint32_t(picture.width),
                            uint32_t(picture.height), &big) &&
           !big.empty())
@@ -491,7 +523,7 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
   if (!gun.empty() && mo::read_model(gun, carried, &held, &why) && !held.frames.empty()) {
     held.skins.clear();
     held.skin_paths = {std::string(man.weapon_skin)};
-    if (rtcw_worn_picture(*r.files, held, paint)) {
+    if (rtcw_worn_picture(*r.files, carried, held, paint)) {
       rtcw_worn_smooth(held);
       RtcwWornModel weapon;
       take(r, std::move(held), carried, std::move(paint), weapon);

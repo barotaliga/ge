@@ -556,7 +556,8 @@ void dynamic_light_at(std::span<const Light> lights, const double w[3], double s
     const double away[3] = {lamp.pos[0] - w[0], lamp.pos[1] - w[1], lamp.pos[2] - w[2]};
     const double far = length(away);
     if (lamp.radius <= 0 || far >= lamp.radius) continue;
-    double gain = (1 - far / lamp.radius) * strength * lamp.boost * kLevelLuxel;
+    double gain =
+        (1 - far / lamp.radius) * lamp.strength(strength) * lamp.beam_share(w) * kLevelLuxel;
     // Its way: bent across a pool's surface, darkened past the other figures.
     double from[3] = {away[0], away[1], away[2]};
     if (way != nullptr) {

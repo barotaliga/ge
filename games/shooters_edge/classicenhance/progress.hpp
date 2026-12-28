@@ -32,6 +32,7 @@
 #include <filesystem>
 #include <functional>
 #include <mutex>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -40,10 +41,17 @@
 #include "core/side_work.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 
+namespace ge::core {
+class Busy;
+}  // namespace ge::core
+
 namespace ge::classicenhance {
 
 enum class StageState : uint8_t { waiting, running, skipped, done, failed };
 const char* state_name(StageState s);
+
+// What the player reads while `s` runs (core/busy.hpp: "Upscaling HUD").
+const char* busy_words(Stage s);
 
 struct StageView {
   Stage stage = Stage::pack;
@@ -60,7 +68,7 @@ struct Thumb {
 };
 
 struct BoardView {
-  std::vector<StageView> stages;  // one a stage, in the pipeline's order
+  std::vector<StageView> stages;  // one a stage asked for, in the pipeline's order
   std::vector<Thumb> recent;      // the last textures finished, newest first
   uint32_t textures_done = 0;
   double elapsed = 0;     // seconds since the first report
@@ -81,6 +89,8 @@ class ProgressBoard {
   static constexpr size_t kRecent = 6;
 
   ProgressBoard();
+  // A run of these stages alone: the others are not on the board and weigh nothing.
+  void ask(std::span<const Stage> only);
   // One report at `now_s` (the caller's clock, seconds).
   void on(const Progress& p, double now_s);
   BoardView view() const;
@@ -112,14 +122,23 @@ class EnhanceJob {
   bool start_at(std::string path, std::filesystem::path root, RunOptions opts);
   void cancel() { job_.give_up(); }
   bool running() const { return running_.load(); }
+  // Whether `s` has run to its end in this run and written what it writes (not one skipped, up to
+  // date), asked while the rest still runs.
+  bool wrote(Stage s) const { return (wrote_.load() >> unsigned(s) & 1u) != 0; }
+  // Whether the run is past `s`, written or skipped.
+  bool past(Stage s) const { return (past_.load() >> unsigned(s) & 1u) != 0; }
   BoardView view() const;
   // After the run: what `run_pipeline` reported (empty before it ends).
   RunReport report() const;
 
  private:
+  void run(const std::string& path, const std::filesystem::path& root, const RunOptions& opts);
+
   ProgressBoard board_;
   core::SideJob job_;
+  core::Busy* busy_ = nullptr;  // the run's own, on its thread's stack while it runs
   std::atomic<bool> running_{false};
+  std::atomic<uint32_t> wrote_{0}, past_{0};  // a bit a stage
   std::thread thread_;
   mutable std::mutex mutex_;
   RunReport report_;

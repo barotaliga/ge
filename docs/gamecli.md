@@ -193,11 +193,13 @@ to this CLI (a desktop entry and `xdg-mime` on Linux, a small handler app built 
 macOS, the scheme's keys under HKEY_CURRENT_USER on Windows; `--dry-run` shows the files and the
 commands). `link open <link>` reads a link strictly (a host, a port, a stream number or a hash,
 nothing else reaches a command line) and starts the window: `Spec::join_words` for Join,
-`Spec::spectate_words` for Spectate (Shooter's Edge: `+set spectator 1 +connect` or `+observe`),
+`Spec::spectate_words` for Spectate (Shooter's Edge: `+observe`),
 `Spec::tv_words` for Watch, and for Play the demo fetched from the hub into
 `<state>/demos/<sha256>.ged`, checked against its hash, kept for the next time, and handed to
 `Spec::demo_words` (Shooter's Edge unpacks it into the recording its demo player reads and adds
-`-playdemo`). A game without a row's words is refused with what it cannot open yet.
+`-playdemo`). A link that names its game (`?game=q2`) starts Shooter's Edge in it when the player has
+added it. When not, Join and Spectate leave it to the window, which asks the server what it plays and
+opens SELECT GAME, and Watch starts in the game named, which asks for its folder. A game without a row's words is refused with what it cannot open yet.
 
 ## An account
 

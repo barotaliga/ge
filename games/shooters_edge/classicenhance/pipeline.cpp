@@ -16,6 +16,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <set>
 
@@ -269,8 +270,12 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
   if (o.texture_limit > 0 && textures.size() > o.texture_limit) textures.resize(o.texture_limit);
   one_a_folder(&textures);
   uint32_t glowing = 0;
-  if (!enhance_set({dir, "textures", textures, &palette, enhancer(src, palette, o.textures)}, o,
-                   rep, r, &glowing, error))
+  if (!enhance_set({.dir = dir,
+                    .folder = "textures",
+                    .textures = textures,
+                    .palette = &palette,
+                    .make = enhancer(src, palette, o.textures)},
+                   o, rep, r, &glowing, error))
     return false;
   r.note = std::to_string(textures.size()) + " textures at " + std::to_string(o.textures.scale) +
            "x, " + std::to_string(glowing) + " with glow";
@@ -578,8 +583,14 @@ bool run_skins(const Source& src, const fs::path& dir, const RunOptions& o, Repo
   one_a_folder(&skins);
   uint32_t glowing = 0;
   const classic::Palette none;
-  if (!enhance_set({dir, "skins", skins, &none, enhancer(src, none, at_skin_scale.textures)},
-                   at_skin_scale, rep, r, &glowing, error))
+  if (!enhance_set(
+          {.dir = dir,
+           .folder = "skins",
+           .textures = skins,
+           .palette = &none,
+           .make = enhancer(src, none, at_skin_scale.textures),
+           .relief = false},  // read by nobody: `cached_skin` gives the colours and the glow
+          at_skin_scale, rep, r, &glowing, error))
     return false;
   r.note = std::to_string(skins.size()) + " model skins at " + std::to_string(o.models.skin_scale) +
            "x, " + std::to_string(glowing) + " with glow";
@@ -623,6 +634,17 @@ struct PictureJob {
   std::function<assets::Image()> make;
 };
 
+// The order `jobs` are made in: the letters and the numbers ahead of the rest, which every page
+// is read in.
+std::vector<size_t> letters_first(const std::vector<PictureJob>& jobs) {
+  std::vector<size_t> order(jobs.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::stable_partition(order.begin(), order.end(), [&jobs](size_t i) {
+    return lettering_of(jobs[i].name) != Lettering::none;
+  });
+  return order;
+}
+
 // Every picture of `jobs` drawn large into pictures/enhanced/<name>.png, several at once, each also
 // kept as the pack has it (pictures/<name>.png) when `keep_source`; their lines under `heading`
 // in pictures/index.txt.
@@ -659,7 +681,8 @@ bool draw_pictures(const std::vector<PictureJob>& jobs, const RunOptions& o, boo
     rep.keep(job.item, job.line);
     failed = !rep.item(job.item, error, &job.before, &after);
   };
-  core::run_pieces(jobs.size(), beside_a_game(o.textures), o.leg, one);
+  const std::vector<size_t> order = letters_first(jobs);
+  core::run_pieces(jobs.size(), beside_a_game(o.textures), o.leg, [&](size_t i) { one(order[i]); });
   if (failed || rep.cancelled(error)) return false;
   std::string index = heading;
   for (const PictureJob& job : jobs) index += job.line + "\n";
@@ -882,15 +905,17 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   // them; every other stage runs as for any pack.
   const KnownSet* remade =
       source.set != nullptr && source.set->remade_sounds ? source.set : nullptr;
-  size_t nth = 0;
+  const auto is_asked = [&opts](Stage s) {
+    return opts.only.empty() || std::find(opts.only.begin(), opts.only.end(), s) != opts.only.end();
+  };
+  // The share is of the stages asked for: a run of the pictures alone starts at nothing.
+  const auto stages = double(std::count_if(std::begin(kStages), std::end(kStages), is_asked));
+  double nth = 0;
   for (const Stage s : kStages) {
     StageResult r;
     r.stage = s;
-    opts.leg = asked_for.leg.part(double(nth) / double(std::size(kStages)),
-                                  double(nth + 1) / double(std::size(kStages)));
-    nth++;
-    const bool asked =
-        opts.only.empty() || std::find(opts.only.begin(), opts.only.end(), s) != opts.only.end();
+    const bool asked = is_asked(s);
+    if (asked) opts.leg = asked_for.leg.part(nth / stages, (nth + 1) / stages), nth += 1;
     const bool left = remade != nullptr && s == Stage::sounds;
     const std::string key = left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id)
                             : source.second_files != nullptr
@@ -900,7 +925,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
                                 : stage_key(s, opts);
     auto skip = [&](const char* why) {
       r.note = why;
-      opts.leg.go_on(1);
+      if (asked) opts.leg.go_on(1);
       report->stages.push_back(r);
       if (opts.progress) opts.progress({Progress::Kind::skipped, s, 0, 0, why, nullptr, nullptr});
     };

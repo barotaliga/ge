@@ -529,8 +529,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
   // grey when the light's colour is off.
-  const std::span<const effects::Light> lights =
-      drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit);
+  const std::span<const effects::Light> lights = with_flashlight(
+      f, view, fx, drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit),
+      o.mode == ba::Mode::v2 && lk == look::Look::modern);
   // r_drawentities 0: no figure, item or missile drawn, nor its shadow; the doors stay. The gibs
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).

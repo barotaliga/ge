@@ -151,6 +151,8 @@ constexpr Entry kQ3[] = {
 
     // The game options.
     row(Pick{"prefs", "cg_drawcrosshair", "CROSSHAIR", "The crosshair's picture.", kCrosshairs}),
+    row(Pick{"prefs", kCrosshairStyleRow, "CROSSHAIR STYLE",
+             "Ten crosshairs shared by every game, or the picture above.", kCrosshairStyles}),
     row(Switch{"prefs", "cg_simpleitems", "SIMPLE ITEMS",
                "Items drawn as flat pictures in place of their models."}),
     row(Switch{"prefs", "cg_marks", "MARKS ON WALLS", "Shots and blasts leave their marks."}),

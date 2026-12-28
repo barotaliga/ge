@@ -124,6 +124,10 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   CHECK(ge::classic::cached_surface(dir, "WALL1", 32, 16, &rgba));
   CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 128 && rgba[1] == 128 && rgba[2] == 200 &&
         rgba[3] == 190);
+  // One file holds all four where it was made: read before the three.
+  picture(dir / "textures" / "wall1" / "relief.png", 32, 16, 77);
+  CHECK(ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba));
+  CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 77 && rgba[2] == 77);
   CHECK(!ge::classic::cached_surface(dir, "wall1", 16, 8,
                                      &rgba));  // the albedo's size, not the pack's
   CHECK(!ge::classic::cached_surface(dir, "*water", 32, 16, &rgba));

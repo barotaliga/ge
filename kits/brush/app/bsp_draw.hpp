@@ -62,6 +62,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -522,6 +523,24 @@ struct DynamicLight {
   // A bright detail's glow on a wall (add_accents): no thing carries it, so no figure beside it
   // is taken for its lamp (mark_lamps).
   bool accent = false;
+  // AN AIMED LAMP (a flashlight): it points along the unit `dir`, whole inside cone_cos[0]'s cosine
+  // and nothing past cone_cos[1]'s. It is a lamp and no effect: `boost` alone sets its strength,
+  // whatever the player has the effects' lights at.
+  bool aimed = false;
+  double dir[3] = {0, 0, 1};
+  double cone_cos[2] = {1, 1};
+  double strength(double effects) const { return (aimed ? 1 : effects) * boost; }
+  // The share of it that goes the way of `at`: 1 for a light that shines all round.
+  double beam_share(const double at[3]) const {
+    if (!aimed) return 1;
+    const double to[3] = {at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]};
+    const double far = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+    if (far < 1e-6) return 1;
+    const double c = (to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2]) / far;
+    const double in =
+        std::clamp((c - cone_cos[1]) / std::max(cone_cos[0] - cone_cos[1], 1e-6), 0.0, 1.0);
+    return in * in * (3 - 2 * in);
+  }
 };
 
 struct GpuJob {

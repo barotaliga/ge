@@ -20,6 +20,7 @@
 #include <string_view>
 
 #include "gen3/picture_book.hpp"
+#include "hud/crosshair.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/q3/hud/q3_hud.hpp"
@@ -50,6 +51,8 @@ struct Q3HudArt : ge::gen3::PictureBook {
   // its marks in order, each at its own size in the middle of the square the crosshair is drawn
   // over. Empty: the packs' own.
   CrosshairMarks crosshair;
+  // r_crosshair's style, its size, opacity and colour: what kQ3StyledCrosshair is drawn as.
+  ge::hud::CrosshairSettings crosshair_style{};
 };
 
 // The picture `name` stands for, or null when the files hold none.

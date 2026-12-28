@@ -164,6 +164,9 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own = f
 // his health for the hit's flash, his glow). `map`: the level's faces (null: none).
 void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
                    const ge::render::FrameView& view, FxScene& out);
+// The game's own things of `s`'s frame (Quake III Arena's scene, its figures, its fog) handed to
+// their drawer in `out`; none for a game the shared things draw whole.
+void demo_frame_things(const DemoState& s, FxFrame& out);
 // `s`'s frames since the last draw (its effects) into `fx`, then the effects stepped for this
 // draw into `out` (its models too): what the window's playback, a joined game and the video draw.
 void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,

@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "hud/crosshair.hpp"
 #include "server/sheet.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/pointers.hpp"
@@ -264,6 +265,9 @@ struct Host {
   // The mouse pointers the menu's game offers (pointers.hpp; null: none), named on the `m_pointer`
   // row.
   const PointerSet* pointers = nullptr;
+  // The player's crosshair (null: none): what the `r_crosshair` row's preview shows
+  // (crosshair_preview.hpp).
+  const ge::hud::CrosshairSettings* crosshair = nullptr;
 };
 
 // The command a key row binds: a CUSTOMIZE CONTROLS row's move or an entry's `bind`; "" none.

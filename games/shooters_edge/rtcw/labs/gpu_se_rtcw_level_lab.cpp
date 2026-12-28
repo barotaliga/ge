@@ -44,6 +44,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -676,6 +677,7 @@ std::string figure_of(std::string_view id) {
 }
 
 void run(gl::Lab& lab) {
+  cl::own_maps_at_once(true);  // a player's textures drawn whole in the first picture
   const std::string root = lab.arg("content");
   if (root.empty()) {
     lab.note("se-rtcw-level: no --content, so no level of the game's is drawn");

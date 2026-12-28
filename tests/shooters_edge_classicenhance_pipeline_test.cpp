@@ -45,6 +45,7 @@
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge_fixture_pack.hpp"
 #include "shooters_edge_quick_drawer.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -54,48 +55,9 @@
 namespace ce = ge::classicenhance;
 using ce::Stage;
 namespace fs = std::filesystem;
+using ge::test::fixture_pack;
 
 namespace {
-
-std::vector<uint8_t> fixture_pack() {
-  std::vector<uint8_t> pal(768);
-  for (size_t i = 0; i < pal.size(); i++) pal[i] = uint8_t((i * 37) >> 3);
-  std::vector<uint8_t> map;
-  std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &map, &error),
-            error);
-  // A tone at the classic 11 025 Hz, 8 bits, looping from its 1000th sample.
-  ce::Pcm tone;
-  tone.rate = 11025;
-  tone.loop_start = 1000;
-  for (int i = 0; i < 4000; i++) tone.samples.push_back(float((i % 50) - 25) / 50.0f);
-  // The status bar's pictures: a 4x2 picture with a see-through pixel, the font sheet with one,
-  // and a lump of another kind the stage leaves alone.
-  ge::vfs::IndexedPicture bar;
-  bar.width = 4, bar.height = 2, bar.indices = {1, 2, 255, 4, 5, 6, 7, 8};
-  std::vector<uint8_t> sheet(size_t{128} * 128, 9);
-  sheet[0] = 0;
-  std::vector<uint8_t> wad;
-  std::vector<ge::vfs::WadLump> lumps = {
-      {"SBAR", ge::vfs::kPictureLump, ge::vfs::write_picture(bar)},
-      {"CONCHARS", ge::vfs::kRawLump, sheet},
-      {"PALETTE", 0x40, pal}};
-  CHECK_MSG(ge::vfs::write_wad(lumps, &wad, &error), error);
-  std::vector<uint8_t> out;
-  CHECK_MSG(ge::vfs::write_pak(
-                {{"gfx/palette.lmp", pal},
-                 {"gfx.wad", wad},
-                 {"gfx/ranking.lmp", ge::vfs::write_picture(bar)},
-                 {"gfx/colormap.lmp", std::vector<uint8_t>(16385, 3)},
-                 {"maps/b_hall.bsp", map},
-                 {"maps/a_copy.bsp", map},
-                 {"sound/ambience/hum1.wav", ce::write_wav(tone)},
-                 {"progs/thing.mdl", ge::morph::write_model(ge::morph::sample_model())},
-                 {"progs/s_light.spr", ge::morph::write_sprite(ge::morph::sample_sprite())}},
-                &out, &error),
-            error);
-  return out;
-}
 
 // The run's result for one stage.
 const ce::StageResult& of(const ce::RunReport& report, ce::Stage stage) {
@@ -374,10 +336,10 @@ TEST(a_run_given_up_inside_a_map_s_light_ends_there_and_keeps_no_file_of_it) {
   opts.lightmaps.bounces = 4;
   opts.leg = job.leg();
   opts.progress = [&](const ce::Progress& p) { items += p.kind == ce::Progress::Kind::item; };
-  // Someone watches the bar and gives up once the first map's light has moved it: the stages before
-  // are two of six.
+  // Someone watches the bar and gives up once the first map's light has moved it: the bar is of the
+  // one stage asked for.
   std::thread watcher([&job] {
-    while (job.share() <= 2.0 / 6 + 1e-4) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    while (job.share() <= 1e-4) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     job.give_up();
   });
   ce::RunReport report;
@@ -385,7 +347,7 @@ TEST(a_run_given_up_inside_a_map_s_light_ends_there_and_keeps_no_file_of_it) {
   watcher.join();
   CHECK_MSG(error.find("cancelled") != std::string::npos, error);
   CHECK(items == 0);
-  CHECK(job.share() < 3.0 / 6);
+  CHECK(job.share() < 1);
   for (const auto& file : fs::recursive_directory_iterator(root))
     CHECK_MSG(file.path().extension() != ".gerb", file.path().string());
   ge::test::clear_dir(root);

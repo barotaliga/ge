@@ -79,6 +79,10 @@ struct Reports {
     skipped++;
     return &it->second;
   }
+  // Whether a run cut off before made `name`, asked without counting it as taken over.
+  bool made(const std::string& name) const {
+    return journal != nullptr && journal->done.count(name) != 0;
+  }
   void keep(const std::string& name, const std::string& line) {
     if (journal == nullptr || !journal->out) return;
     journal->out << name << "\t" << line << "\n";
