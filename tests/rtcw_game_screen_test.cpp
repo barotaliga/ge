@@ -115,6 +115,33 @@ TEST(the_hud_of_the_packs_is_drawn_for_the_watched_player) {
   w.screen.set_aside();
 }
 
+TEST(a_shared_style_is_drawn_in_the_marks_place) {
+  const auto look = [](auto& t) {
+    t.begin();
+    t.tick();
+    Window w;
+    Watch play(std::move(t.file));
+    play.next();
+    const cl::DemoState& s = play.demo.state;
+    CHECK(w.draw(s));
+    const size_t plain = w.list.size();
+    w.crosshair.style = 1;
+    w.crosshair.alpha = 0.5;
+    CHECK(w.draw(s) && w.list.size() > plain);
+    CHECK(std::ranges::count(w.screen.ops, shooters_edge::hud::kRtcwStyledMark, &Op::name) == 1);
+    CHECK(w.screen.art.crosshair_style.alpha == 1);  // as solid as the game's default gets
+    CHECK(crosshairs(w.screen) == 1);
+    CHECK(w.draw(s, false) && crosshairs(w.screen) == 0);
+    w.screen.set_aside();
+  };
+  Tape<cn::RtcwSpRecords> campaign(49);
+  campaign.now.player.weapon = 3;
+  look(campaign);
+  Tape<cn::RtcwMpRecords> match(60);
+  match.now.player.weapon = 3;
+  look(match);
+}
+
 TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
   const auto look = [](auto& t, std::string_view own) {
     t.begin();

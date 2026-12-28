@@ -227,6 +227,38 @@ TEST(another_games_mark_stands_still_at_its_own_size) {
   CHECK(s.under().at(0).name == "gfx/2d/friendlycross");
 }
 
+TEST(a_shared_style_stands_where_the_games_mark_would) {
+  Seen s;
+  const hud::RtcwLentMark mark{.name = "lent", .w = 8, .h = 6};
+  s.in.mark = &mark;
+  s.in.on.crosshair_styled = true;
+  s.ps.aim_spread = 255;  // it does not open
+  CHECK(s.under().size() == 1 && s.ops[0].name == hud::kRtcwStyledMark && s.ops[0].square);
+  CHECK((s.ops[0].at == hud::RtcwRect{308, 228, 24, 24}));
+  s.ps.stats[gc::kRtcwStatHealth] = 45;
+  CHECK(near(s.under().at(0).tint.g, 0.5F));
+  s.ps.cursor_hint = int32_t(gc::RtcwHint::kFriend);
+  CHECK(s.under().at(0).name == "gfx/2d/friendlycross");
+  s.ps.cursor_hint = 0;
+  s.in.on.crosshair = 0;
+  CHECK(s.under().empty());
+  s.in.on.crosshair = 4;
+  const auto styled = [&] {
+    s.under();
+    return std::count_if(s.ops.begin(), s.ops.end(),
+                         [](const hud::RtcwHudOp& op) { return op.name == hud::kRtcwStyledMark; });
+  };
+  CHECK(styled() == 1);
+  s.hold(gc::kRtcwWeaponSniperrifle);
+  CHECK(styled() == 0);
+  s.hold(gc::kRtcwWeaponMp40);
+  s.m.binoculars = true;
+  CHECK(styled() == 0);
+  s.m.binoculars = false;
+  s.ps.entity_flags = gc::kRtcwFlagMountedGun;
+  CHECK(styled() == 0);
+}
+
 TEST(what_is_aimed_with_picks_the_mark) {
   Seen s;
   s.hold(gc::kRtcwWeaponKnife);
