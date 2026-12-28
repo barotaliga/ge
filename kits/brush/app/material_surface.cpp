@@ -1,7 +1,8 @@
 // A mesh's material with its surface's pictures (material_surface.hpp).
 //
 // ge:summary A scene's material given its normals, roughness, metal and occlusion as pictures
-// ge:keywords material surface wear_surface wears_surfaces wear_glow pack_material_maps occlusion-alpha
+// ge:keywords material surface wear_surface wears_surfaces wear_glow pack_material_maps
+// ge:keywords occlusion-alpha
 // ge:skill brush render
 // ge:test tests/brush_material_surface_test.cpp
 #include "brush/app/material_surface.hpp"

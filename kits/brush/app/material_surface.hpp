@@ -21,7 +21,8 @@
 //
 // ge:summary A mesh's material with normals, roughness and metal, lit per pixel by the grid's light
 // ge:keywords material surface wear_surface normal-map roughness metalness occlusion per-pixel
-// ge:keywords wear_glow luma glow-stage grid-light highlight shine relief material-over entity-material modern-look
+// ge:keywords wear_glow luma glow-stage grid-light highlight shine relief material-over
+// ge:keywords entity-material modern-look
 // ge:skill brush render
 // ge:test tests/brush_material_surface_test.cpp
 #pragma once

@@ -184,7 +184,7 @@ std::span<const uint8_t> find_art(const SearchPath& files, std::string_view name
   if (packed != nullptr && !boxed && vfs::read(files.vfs, *packed, &bytes, nullptr)) {
     const std::optional<assets::Image> pack =
         decode_picture(theirs, bytes, tga_rows(files), nullptr);
-    if (has_texels(pack) && (pack->width != img.width || pack->height != img.height)) {
+    if (pack && has_texels(pack) && (pack->width != img.width || pack->height != img.height)) {
       img.rgba = brush::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
                                         uint32_t(pack->width), uint32_t(pack->height));
       img.width = pack->width, img.height = pack->height;
