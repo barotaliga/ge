@@ -238,7 +238,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                   [this](Con&, const CArgs&) { pending_ = 2; });
   con.set_command_related("forcemenuoff", "togglemenu");
   servers_.attach(con);
-  demos_.add_cvars(con);
+  demos_.add_settings(con.cvars());
   if (!recipes) return;
   // A RECIPE's hands (docs/console.md § Recipes): keys pressed by name, an item chosen by its id,
   // the page up read back, so a script drives the menu with no one at the keyboard.

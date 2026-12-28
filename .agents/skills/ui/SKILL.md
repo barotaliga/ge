@@ -161,7 +161,7 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - A pixel font draws taller than the size asked; space rows by what it draws. (engine/ui/console.cpp)
 - An image whose pixels change bumps its revision, or the GPU keeps the old texture. (engine/ui/image.hpp, engine/render/ui_pass.cpp, engine/capture/gallery_page.cpp)
 - A new HUD look is its own rows in the table plus a fill, and the se-hud lab is its layout check. (games/shooters_edge/hud/layout.cpp, games/shooters_edge/labs/se_hud_lab.cpp)
-- A file picker lists by name and checks by bytes; the client recording's plain extension is derived, never spelled. (engine/vfs/browse.hpp, games/shooters_edge/menu/demos_page.cpp, games/shooters_edge/client/demo_pack.cpp, games/shooters_edge/client/demo_check.cpp)
+- A file picker lists by name and checks by bytes; the client recording's plain extension is derived, never spelled. (engine/vfs/browse.hpp, games/shooters_edge/client/demo_pack.cpp, games/shooters_edge/client/demo_check.cpp)
 - A menu view fades a page in; settle it before a still. (engine/ui/menu_view.cpp, games/shooters_edge/menu/game_menu.cpp)
 - Dim a menu row by the cvar or command it needs, not by a list of what is built. (games/shooters_edge/menu/main_menu.cpp)
 - The glyph sheet's second-set blank is a drawn glyph; skip it when reading text back. (games/shooters_edge/menu/scoreboard.cpp)

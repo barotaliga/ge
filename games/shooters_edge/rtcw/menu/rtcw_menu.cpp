@@ -16,6 +16,7 @@
 
 #include "console/console.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
+#include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_host_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 
@@ -189,6 +190,14 @@ constexpr Entry kRows[] = {
      .min = 0,
      .max = 10,
      .step = 1},
+    {.page = "view",
+     .id = kCrosshairStyleRow,
+     .text = "CROSSHAIR STYLE",
+     .kind = ItemKind::choice,
+     .hint = "Ten crosshairs shared by every game, or the mark above.",
+     .needs = kCrosshairStyleRow,
+     .target = Target::client,
+     .choices = kCrosshairStyles},
     {.page = "view",
      .id = "cg_crosshairSize",
      .text = "CROSSHAIR SIZE",

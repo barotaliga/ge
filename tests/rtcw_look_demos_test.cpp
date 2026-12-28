@@ -1,209 +1,149 @@
-// DEMOS in Return to Castle Wolfenstein's look (rtcw/menu/rtcw_look.hpp): what its boxes do when
-// pressed, that no two of them meet, the whole window used at any shape, the columns arranged, the
-// scores beside the list and alone, and the folders.
+// The letters Return to Castle Wolfenstein's menu look lends the engine's own pages
+// (rtcw/menu/rtcw_sheet.hpp `rtcw_page_letters`, ui/list_page.hpp), as DEMOS is drawn with them: a
+// text is as wide as it is drawn, no words leave the window or stand over others at any shape, and
+// what a player's name holds beside letters is left out; BACK and PLAY stand in the foot's corners.
 //
-// ge:summary Tests DEMOS in Wolfenstein's look: its boxes, the columns, the scores, the folders
-// ge:keywords test rtcw rtcw_look_demos demos demo-browser search folders scoreboard own-look
-// ge:skill ui replay testing
+// ge:summary Tests Wolfenstein's menu letters on the engine's list page: widths, shapes, names
+// ge:keywords test rtcw rtcw_page_letters page-letters demos list-page own-look proportional
+// ge:skill ui testing
 #include <algorithm>
+#include <cmath>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "check.hpp"
-#include "console/console.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
+#include "ui/list_page.hpp"
 
 namespace {
 
 namespace menu = shooters_edge::menu;
-namespace gr = ge::replay;
+namespace ui = ge::ui;
+using ge::gen3::MenuPiece;
 
+// Letters of different widths, a narrow i and a wide M among them.
 ge::gen3::MenuFonts letters() {
   ge::gen3::MenuFonts f;
   for (ge::gen3::MenuFontSheet* sheet : {&f.normal, &f.small, &f.big}) {
     sheet->scale = 1;
-    for (ge::gen3::MenuGlyph& g : sheet->glyphs) g.height = g.top = g.advance = g.w = g.h = 20;
+    for (ge::gen3::MenuGlyph& g : sheet->glyphs) g.height = g.top = g.advance = g.w = g.h = 23;
+    sheet->glyphs['i'].advance = sheet->glyphs['i'].w = 9;
+    sheet->glyphs['M'].advance = sheet->glyphs['M'].w = 37;
   }
   return f;
 }
 
-// Twenty matches, the newest first in the list: "m20" down to "m1".
-struct Demos {
-  ge::console::Console con;
-  menu::DemosPage page;
+struct Lent {
   ge::gen3::MenuFonts fonts = letters();
-  menu::RtcwDemosLook laid;
+  std::vector<MenuPiece> pieces;
   menu::OwnLookFrame frame{.width = 1280, .height = 720};
+  ui::DrawList list;
 
-  Demos() {
-    page.add_cvars(con);
-    std::vector<gr::RecordingFacts> rows;
-    for (int k = 1; k <= 20; ++k) {
-      gr::RecordingFacts f;
-      f.name = f.path = "demos/m" + std::to_string(k) + ".dm_60";
-      f.start_s = 1704110400 + 86400 * k;
-      f.map = "mp_beach", f.mode = "objective", f.teamplay = true;
-      f.teams = {{"Allies", 2}, {"Axis", 1}};
-      f.players = {{.name = "Hans", .team = "Axis", .score = 30},
-                   {.name = "Joe", .team = "Allies", .score = 12},
-                   {.name = "Eve", .team = {}, .spectator = true}};
-      f.read = gr::ReadState::ok;
-      rows.push_back(std::move(f));
-    }
-    page.set_packed(std::move(rows));
-    page.open();
-    draw();
+  ui::PageLetters take() {
+    pieces.clear();
+    return menu::rtcw_page_letters(fonts, frame, [&](const MenuPiece& p) { pieces.push_back(p); });
   }
 
-  void draw() {
-    laid = menu::rtcw_look_demos(page, fonts, frame);
-    CHECK(laid.problems.empty());
-    const float wide = static_cast<float>(frame.width) / laid.scale;
-    const float high = static_cast<float>(frame.height) / laid.scale;
-    for (const menu::DemosButton& b : laid.buttons)
-      CHECK(b.box.x >= 0 && b.box.x + b.box.w <= wide && b.box.y + b.box.h <= high);
-    page.set_boxes(laid.rows, laid.buttons, {});
-    for (size_t a = 0; a < laid.buttons.size(); ++a)
-      for (size_t b = a + 1; b < laid.buttons.size(); ++b) {
-        const ge::ui::Rect &l = laid.buttons[a].box, &r = laid.buttons[b].box;
-        CHECK(l.x + l.w <= r.x || r.x + r.w <= l.x || l.y + l.h <= r.y || r.y + r.h <= l.y);
-      }
+  ui::PageBoxes draw() {
+    const ui::PageLetters l = take();
+    ui::ListPage p;
+    p.frame = {0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)};
+    p.title = "DEMOS";
+    p.standing = {"20 demos"};
+    p.hint = "map, player, side, score or date";
+    p.columns = {{.id = "date", .head = "Date", .goes = 1},
+                 {.id = "who", .head = "Who", .rests = true},
+                 {.id = "score", .head = "Score", .right = true}};
+    p.rows = 20;
+    p.row = [](size_t i) {
+      return ui::PageRow{.cells = {"2024-01-21", "^1Mimmi^7 vs MMMMMMMMMMMM", std::to_string(i)}};
+    };
+    p.side = [](ui::PagePen& pen, const ui::Rect& box) {
+      pen.lines(box, {{.left = "Allies", .right = "2"}, {.left = "Mimmi", .right = "12"}});
+    };
+    p.keys = {"ENTER PLAY", "SPACE SCORES", "ESC BACK"};
+    p.check = true;
+    return ui::draw_list_page(list, l, p);
   }
 
-  menu::DemosAction click(const ge::ui::Rect& box) {
-    ge::ui::MenuInput in;
-    in.pointer_x = box.x + box.w / 2, in.pointer_y = box.y + box.h / 2;
-    in.pointer_moved = in.click = true;
-    const menu::DemosAction did = page.input(in);
-    draw();
-    return did;
-  }
-  menu::DemosAction click(menu::DemosPress what) {
-    const auto at = std::ranges::find(laid.buttons, what, &menu::DemosButton::press);
-    CHECK(at != laid.buttons.end());
-    return at == laid.buttons.end() ? menu::DemosAction::none : click(at->box);
-  }
-  const ge::gen3::MenuPiece* said(std::string_view words) const {
+  const MenuPiece* said(std::string_view words) const {
     const auto at = std::ranges::find_if(
-        laid.pieces, [&](const ge::gen3::MenuPiece& p) { return p.text.text == words; });
-    return at == laid.pieces.end() ? nullptr : &*at;
+        pieces, [&](const MenuPiece& p) { return p.text.text.find(words) != std::string::npos; });
+    return at == pieces.end() ? nullptr : &*at;
   }
 };
 
 }  // namespace
 
-TEST(a_row_is_picked_then_played_and_the_corners_work) {
-  Demos d;
-  CHECK(d.laid.rows.size() == 20);  // the window is high enough for all of them
-  CHECK(d.click(d.laid.rows[2]) == menu::DemosAction::none);
-  CHECK(d.page.selection()->name == "demos/m18.dm_60");
-  CHECK(d.click(d.laid.rows[2]) == menu::DemosAction::play);
-  CHECK(d.page.chosen() == "demos/m18.dm_60");
-  CHECK(d.click(menu::DemosPress::play) == menu::DemosAction::play);
-  CHECK(d.click(menu::DemosPress::back) == menu::DemosAction::leave);
+TEST(a_text_is_as_wide_as_it_is_drawn) {
+  Lent d;
+  const float px = menu::rtcw_sheet_scale(d.frame);
+  const ui::PageLetters l = d.take();
+  for (const std::string_view text : {"i", "M", "0", "Mimmi vs MiM", "2024-01-21"}) {
+    l.words(d.list, {30, 40}, text, ui::LetterRole::value);
+    std::vector<ge::gen3::MenuLetter> drawn;
+    ge::gen3::menu_letters(d.fonts, d.pieces.back().text, drawn);
+    const float end = (drawn.back().rect.x + drawn.back().rect.w) * px;
+    CHECK(std::abs(30 + l.width(text) - end) < 0.1f * px);
+  }
+  CHECK(l.width("iii") < l.width("MMM"));
 }
 
-TEST(the_window_is_used_at_any_shape) {
-  Demos d;
-  // Beside the list where the window is wide, under it where it is narrow.
-  const auto board = [&] {
-    return std::ranges::find(d.laid.buttons, menu::DemosPress::board, &menu::DemosButton::press)
-        ->box;
-  };
-  CHECK(board().x > d.laid.rows[0].x + d.laid.rows[0].w);
-  d.frame = {.width = 390, .height = 844};
-  d.draw();
-  CHECK(d.laid.rows.size() >= 8 && board().y > d.laid.rows.back().y);
-  d.frame = {.width = 640, .height = 480};
-  d.draw();
-  CHECK(d.laid.rows.size() >= 18);
+TEST(the_page_fits_the_window_at_any_shape) {
+  Lent d;
+  for (const auto& [wide, high] :
+       {std::pair{1280, 720}, {640, 480}, {390, 844}, {844, 390}, {3440, 1440}}) {
+    d.frame.width = wide, d.frame.height = high;
+    const ui::PageBoxes at = d.draw();
+    CHECK(at.faults.empty());
+    CHECK(at.rows.size() >= 5);
+    CHECK(d.said("DEMOS") != nullptr && d.said("Date") != nullptr);
+  }
 }
 
-TEST(the_columns_stand_as_the_player_arranged_them) {
-  Demos d;
-  const auto before = [&](std::string_view a, std::string_view b) {
-    const auto *l = d.said(a), *r = d.said(b);
-    return l != nullptr && r != nullptr && l->text.x < r->text.x;
-  };
-  CHECK(before("Date", "Who") && before("Who", "Map Name") && before("Who", "Type"));
-  CHECK(d.click(menu::DemosPress::columns) == menu::DemosAction::into && d.page.columns().up());
-  CHECK(d.laid.rows.size() == menu::kDemosColumns && d.said("Columns") != nullptr);
-  const auto map = std::ranges::find(d.page.columns().rows(), int{menu::DemosColumn::map},
-                                     &menu::ListColumnRow::column);
-  auto at = static_cast<size_t>(map - d.page.columns().rows().begin());
-  d.click(d.laid.rows[at]);
-  ge::ui::MenuInput left;
-  left.left = true;
-  for (; at > 1; --at) d.page.input(left);
+TEST(a_names_colour_marks_are_left_out) {
+  Lent d;
   d.draw();
-  CHECK(before("Map Name", "Who"));
-  d.click(d.laid.rows[0]);
-  d.click(d.laid.rows[0]);  // the date, hidden
-  CHECK(d.said("hidden") != nullptr && d.said("2024-01-21") == nullptr);
-  ge::ui::MenuInput back;
-  back.back = true;
-  d.page.input(back);
-  d.draw();
-  CHECK(!d.page.columns().up() && d.laid.rows.size() == 20 && d.said("Date") == nullptr);
+  CHECK(d.said("Mimmi vs") != nullptr && d.said("^1") == nullptr);
 }
 
-TEST(the_scores_stand_beside_the_list_and_come_up_alone) {
-  Demos d;
-  const auto over = [&](std::string_view a, std::string_view b) {
-    const auto *t = d.said(a), *u = d.said(b);
-    return t != nullptr && u != nullptr && t->text.y < u->text.y;
-  };
-  CHECK(over("Allies", "Joe") && over("Joe", "Axis") && over("Axis", "Hans") &&
-        over("Hans", "Eve"));
-  CHECK(d.said("watching") != nullptr);
-  CHECK(d.click(menu::DemosPress::board) == menu::DemosAction::into && d.page.board_up());
-  const auto left_of = [&](std::string_view a, std::string_view b) {
-    const auto *l = d.said(a), *r = d.said(b);
-    return l != nullptr && r != nullptr && l->text.x + 100 < r->text.x;
-  };
-  CHECK(left_of("Allies", "Axis") && left_of("Joe", "Hans"));
-  CHECK(d.said("Eve") != nullptr && d.said("watching") != nullptr);
-  CHECK(d.laid.buttons.empty());
-}
-
-TEST(a_video_is_offered_and_then_shown) {
-  Demos d;
-  std::string file;
-  d.page.set_videos({.words = [](const std::string&) { return std::string("no video yet"); },
-                     .saved = [&](const std::string&) { return file; }});
-  const auto offers = [&](std::string_view key) {
-    d.page.input({});
-    d.draw();
-    return std::ranges::any_of(d.laid.pieces, [&](const ge::gen3::MenuPiece& p) {
-      return p.text.text.find(key) != std::string::npos;
+TEST(titles_and_heads_are_told_in_the_language_picked) {
+  shooters_edge::hud::rtcw_language_files([] {
+    return ge::gen3::ScriptOpen([](const std::string& path, std::string& text) {
+      text = R"({ english "Score" german "Punktzahl" } { english "Demos" german "AUFNAHMEN" })";
+      return path == "scripts/translation.cfg";
     });
-  };
-  CHECK(offers("V video") && !offers("E shows it") && offers("no video yet"));
-  file = "m20.mkv";
-  CHECK(offers("V video") && offers("E shows it"));
+  });
+  shooters_edge::hud::rtcw_language_is(shooters_edge::hud::kRtcwGerman);
+  Lent d;
+  CHECK(d.draw().faults.empty());
+  CHECK(d.said("Punktzahl") != nullptr && d.said("AUFNAHMEN") != nullptr);
+  CHECK(d.said("Score") == nullptr && d.said("DEMOS") == nullptr && d.said("Who") != nullptr);
+  shooters_edge::hud::rtcw_language_is(shooters_edge::hud::kRtcwEnglish);
 }
 
-TEST(what_is_typed_is_searched_for) {
-  Demos d;
-  d.click(menu::DemosPress::search);
-  CHECK(d.page.wants_text());
-  ge::ui::MenuInput in;
-  in.typed = "nowhere";
-  d.page.input(in);
-  d.draw();
-  CHECK(d.laid.rows.empty());
-  CHECK(d.said("No demo matches.") != nullptr);
-  CHECK(d.said("nowhere_") != nullptr);  // the place typed at
-}
-
-TEST(the_folders_stand_in_the_same_window) {
-  Demos d;
-  d.page.set_own_folder("/games/main");
-  d.click(menu::DemosPress::folders);
-  CHECK(d.page.in_folders());
-  CHECK(d.laid.rows.size() == d.page.folders().size());
-  CHECK(d.said("ENTER adds a folder") != nullptr);
+TEST(back_and_play_stand_in_the_foots_corners_clear_of_the_keys) {
+  menu::RtcwLookArt art;
+  art.fonts = letters();
+  art.book.materials = &art.materials;
+  art.book.open = [](const std::string&) { return std::optional<ui::Image>(); };
+  ui::DrawList list;
+  menu::LentCorners corners{.plays = true, .back = {}, .play = {}};
+  menu::OwnLookFrame frame{.width = 1280, .height = 720};
+  const ui::PageLetters bare = menu::rtcw_look().letters(&art, list, frame);
+  CHECK(bare.corner_left == 0 && bare.corner_high == 0);
+  frame.corners = &corners;
+  const ui::PageLetters lent = menu::rtcw_look().letters(&art, list, frame);
+  CHECK(corners.back.w > 0 && corners.back.x >= 0 && corners.back.right() < corners.play.x);
+  CHECK(corners.play.right() <= 1280 && corners.play.bottom() <= 720);
+  CHECK(lent.corner_left == corners.back.w && lent.corner_right == corners.play.w);
+  CHECK(lent.corner_high >= 720 - corners.back.y);
+  corners = {};
+  menu::rtcw_look().letters(&art, list, frame);
+  CHECK(corners.back.w > 0 && corners.play.w == 0);  // nothing to play: no PLAY
 }

@@ -24,20 +24,28 @@
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/pointers.hpp"
 #include "ui/draw.hpp"
+#include "ui/list_page.hpp"
 #include "ui/menu.hpp"
 
 namespace shooters_edge::menu {
 
 class GamesPage;
 class ServersPage;
-class DemosPage;
 struct ClassicPages;
 
+// The two buttons a look may draw in the foot's corners of a page it lends its letters to: where
+// each stands in the window (no size: not drawn), and whether there is anything to play.
+struct LentCorners {
+  bool plays = false;
+  ge::ui::Rect back, play;
+};
+
 struct OwnLookFrame {
-  int width = 0, height = 0;  // the window, px
-  double t = 0;               // seconds, for what blinks and pulses
-  bool in_level = false;      // a level shows behind the menu
-  bool level_page = false;    // ... and the page up is the one ESCAPE opens in a level
+  int width = 0, height = 0;       // the window, px
+  double t = 0;                    // seconds, for what blinks and pulses
+  bool in_level = false;           // a level shows behind the menu
+  bool level_page = false;         // ... and the page up is the one ESCAPE opens in a level
+  LentCorners* corners = nullptr;  // for `letters` to fill; null: the page has no room for them
 };
 
 struct OwnLook {
@@ -65,9 +73,12 @@ struct OwnLook {
   // handed back to the page (`GamesPage::set_cells`). May be null.
   void (*games)(const void* art, ge::ui::DrawList& list, GamesPage& page,
                 const OwnLookFrame& frame) = nullptr;
-  // DEMOS drawn whole by the look the same way (`DemosPage::set_boxes`). May be null.
-  void (*demos)(const void* art, ge::ui::DrawList& list, DemosPage& page,
-                const OwnLookFrame& frame) = nullptr;
+  // The pages the engine lays out over the whole window (DEMOS, replay/recordings_page.hpp): the
+  // look's backdrop drawn into `list` and its letters lent (`lend_letters`, page_letters.hpp). The
+  // letters are used while `art` and `list` stand. Null: the glyph sheet of `lists`, else the
+  // engine's own letters.
+  ge::ui::PageLetters (*letters)(const void* art, ge::ui::DrawList& list,
+                                 const OwnLookFrame& frame) = nullptr;
   // A look in the classic set's pictures (classic_art.hpp, read by the menu): the game's pages in
   // their own places (classic_view.hpp's `ClassicPages`), a page it does not place in the shared
   // classic layout. Null for a look with pictures of its own.

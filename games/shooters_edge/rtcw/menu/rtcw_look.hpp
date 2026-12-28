@@ -14,14 +14,14 @@
 //   more rows than fit shows those round the one in focus. The way back is a word in the screen's
 //   lower left corner, the focused row's hint beside it. In a level it stands on the game.
 // - **The server list** (JOIN A GAME) and **the recordings** (DEMOS) have the whole window, not
-//   the field, before the menu's wall: the first is the page every game shares in these letters.
+//   the field, before the menu's wall: they are the pages every game shares, in these letters.
 //
 // The two models that turn behind the original's root (a soldier and a burning emblem) are not
 // drawn: their pictures behind them are.
 //
 // ge:summary Return to Castle Wolfenstein's menu look: the engine's pages in the packs' pictures
 // ge:keywords rtcw menu own-look rtcw_look rtcw_look_page root strip window rows main-menu
-// ge:keywords rtcw_look_servers rtcw_look_demos demo-browser server-browser ingame-menu blackgrad
+// ge:keywords rtcw_look_servers demos server-browser ingame-menu blackgrad
 // ge:keywords rtcw_look_server server-preview
 // ge:keywords gold-line flame-logo
 // ge:keywords fontimage pointer enhanced-letters load_enhanced
@@ -40,7 +40,6 @@
 #include "gen3/menu_font.hpp"
 #include "gen3/picture_book.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
-#include "shooters_edge/menu/demos_page.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/pointers.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
@@ -84,18 +83,8 @@ void rtcw_look_servers(ge::ui::DrawList& list, ServersPage& page, const ge::gen3
 void rtcw_look_server(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
                       const OwnLookFrame& frame, const RtcwPut& put);
 
-// DEMOS laid out over the whole window, not the field: what is drawn in order, the shown rows' (the
-// columns' while they are arranged) and the buttons' boxes, `scale` pixels to a unit from the
-// window's corner; and what did not fit.
-struct RtcwDemosLook {
-  float scale = 1;
-  std::vector<ge::gen3::MenuPiece> pieces;
-  std::vector<ge::ui::Rect> rows;
-  std::vector<DemosButton> buttons;
-  std::vector<std::string> problems;
-};
-RtcwDemosLook rtcw_look_demos(DemosPage& page, const ge::gen3::MenuFonts& fonts,
-                              const OwnLookFrame& frame);
+// The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
+std::span<const PointerRow> rtcw_pointers();
 
 // The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
 std::span<const PointerRow> rtcw_pointers();

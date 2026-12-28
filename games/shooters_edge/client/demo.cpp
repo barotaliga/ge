@@ -172,12 +172,23 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
           sep = ", nor ";
         }
       if (*sep == ' ') error += " a recording of a game this build plays";
+      out.other_game = out.replay_v2;  // ours, and whole: a game left out of this build
       return false;
     }
   }
   out.state.players.resize(32);
   out.bytes = std::move(bytes);
   return true;
+}
+
+bool open_own_demo(const ClientModule& game, std::vector<uint8_t> bytes, Demo& out,
+                   std::string& error) {
+  if (!open_demo(std::move(bytes), out, error, &game)) return false;
+  if (out.state.module == &game) return true;
+  error = "This recording is of another game. Choose that game to watch it.";  // its own assets
+  out = Demo{};
+  out.other_game = true;
+  return false;
 }
 
 DemoRead next_frame(Demo& d, std::string& error) {

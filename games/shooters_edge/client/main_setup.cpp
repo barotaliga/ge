@@ -333,12 +333,9 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
     return cl::deathmatch_now(remote.active ? &remote.demo.state : nullptr, listen);
   };
   cl::add_team_chat(console, chat);
-  // DEMOS: the game's recordings in every folder the player named, each checked before it plays.
+  // DEMOS: the game's recordings in every folder the player named.
   early.demos.show_game(adapter, files.vfs,
                         cl::settings_dir(args.basedir, args.game).parent_path().string());
-  game_menu.demos().set_check([&adapter](const std::string& p, std::string& f, std::string& why) {
-    return cl::check_demo_line(p, adapter, f, why);
-  });
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
   menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
   menu_host.sebot = cl::sebot_installed(early.bot_children);  // the BOTS row only with sebot

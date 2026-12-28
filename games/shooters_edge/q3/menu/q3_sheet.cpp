@@ -69,6 +69,10 @@ LetterKit Q3Sheet::letters() const {
     const bool plate = art_.banner.ready() && art_.banner.spells(text);
     pen_.words(plate ? art_.banner : art_.words, text, x / s, y / s, 1, plate ? kWhite : kRed);
   };
+  k.title_wide = [this, s](std::string_view text) {
+    const bool plate = art_.banner.ready() && art_.banner.spells(text);
+    return (plate ? art_.banner : art_.words).width(text) * s;
+  };
   k.mark = [this](const ui::Rect& row, float) { list_.rect(row, kBar); };
   return k;
 }
