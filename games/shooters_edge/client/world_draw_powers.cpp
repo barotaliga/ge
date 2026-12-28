@@ -314,6 +314,7 @@ void hold_world_powers(ge::gpu::Device& d, WorldDraw& f, const gr::HeldDraw* dra
   // A game that draws its own gun draws it in the world, at the eye.
   const ThingsCaster own = f.materials ? materials_held(*f.materials) : ThingsCaster{};
   if (own.count > 0 && fx_switches(*f.picture).powerups) wears |= own.powers;
+  w.skins.held_late = draw != nullptr;
   const gr::Mat4 seen = gr::camera_matrices(view, double(f.w) / double(std::max(f.h, 1u))).view;
   bool placed = false;
   for (int b = 0; b < gc::kWornPowers; ++b) {

@@ -18,8 +18,11 @@ fn room_fs(@builtin(position) at: vec4f) -> @location(0) vec4f {
   let corner = vec2i(at.xy) * 16;
   var sum = vec3f(0.0);
   var weight = 0.0;
-  for (var i = 0; i < 64; i++) {
-    let c = textureLoad(room_from, min(corner + vec2i(i % 8, i / 8) * 2, most), 0).rgb;
+  // Every fourth point of every second row, each row two over from the last: 32 of its 256.
+  for (var i = 0; i < 32; i++) {
+    let row = i / 4;
+    let at_ = corner + vec2i((i % 4) * 4 + (row % 2) * 2, row * 2);
+    let c = textureLoad(room_from, min(at_, most), 0).rgb;
     // A lamp's own point counts for less than it is bright, or it would flicker as it crosses.
     let w = 1.0 / (1.0 + 0.05 * dot(c, vec3f(0.2126, 0.7152, 0.0722)));
     sum += c * w;

@@ -33,17 +33,30 @@ struct KindDraw {
   uint32_t horns = 0;       // on a carrier's head
   uint32_t sigil = 0;       // a sign on the floor under it
   uint32_t sheer_from = 0;  // the first of the layers that let through, by its instance
+  bool mirrors = false;     // it shows the room (power_skins.wgsl's room_along)
 };
 constexpr std::array<KindDraw, size_t(PowerKind::count)> kKinds{{
     {.solid = 0, .sheer = 0, .lashes = 0, .motes = 0, .cell = 1},
-    {.solid = 2, .sheer = 0, .lashes = 12, .motes = 10, .cell = 0.44f},                 // strength
-    {.solid = 1, .sheer = 0, .lashes = 0, .motes = 12, .cell = 0.4f, .spikes = 1},      // ward
+    {.solid = 2, .sheer = 0, .lashes = 12, .motes = 10, .cell = 0.44f},  // strength
+    {.solid = 1,
+     .sheer = 0,
+     .lashes = 0,
+     .motes = 12,
+     .cell = 0.4f,
+     .spikes = 1,
+     .mirrors = true},                                                                  // ward
     {.solid = 1, .sheer = 0, .lashes = 0, .motes = 6, .cell = 0.4f},                    // veil
     {.solid = 1, .sheer = 9, .lashes = 0, .motes = 12, .cell = 0.6f, .sheer_from = 1},  // haste
-    {.solid = 1, .sheer = 0, .lashes = 0, .motes = 10, .cell = 0.4f},                   // mend
+    {.solid = 1, .sheer = 0, .lashes = 0, .motes = 10, .cell = 0.4f, .mirrors = true},  // mend
     {.solid = 1, .sheer = 0, .lashes = 0, .motes = 14, .cell = 0.4f, .wings = 1},       // flight
-    {.solid = 0, .sheer = 1, .lashes = 0, .motes = 6, .cell = 0.4f},                    // film
-    {.solid = 1, .sheer = 0, .lashes = 0, .motes = 8, .cell = 0.4f, .spikes = 1},       // guard
+    {.solid = 0, .sheer = 1, .lashes = 0, .motes = 6, .cell = 0.4f, .mirrors = true},   // film
+    {.solid = 1,
+     .sheer = 0,
+     .lashes = 0,
+     .motes = 8,
+     .cell = 0.4f,
+     .spikes = 1,
+     .mirrors = true},  // guard
     {.solid = 1,
      .sheer = 7,
      .lashes = 0,
@@ -379,11 +392,19 @@ void prepare_powers(gpu::Device& device, PowerSkins& p, const gr::FrameView& vie
 
 void encode_powers(const PowerSkins& p, const gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const gr::FrameTargets& targets,
-                   const wgpu::BindGroup& frame, bool apart) {
-  const auto mine = [apart](const GpuPowerBody& b) { return (b.worn > 1.5f) == apart; };
-  const char* const names[3] = {apart ? "powers.held_copy" : "powers.copy",
-                                apart ? "powers.held_room" : "powers.room",
-                                apart ? "powers.held" : "powers"};
+                   const wgpu::BindGroup& frame, bool late) {
+  const auto held = [](const GpuPowerBody& b) { return b.worn > 1.5f; };
+  const auto in_late = [&](const GpuPowerBody& b) { return p.held_late && held(b); };
+  const auto mine = [&](const GpuPowerBody& b) { return in_late(b) == late; };
+  // The room is shrunk once a frame, by the first of the two that shows it.
+  const auto mirrors = [&](const GpuPowerBody& b) { return drawn_as(b).mirrors; };
+  const bool room =
+      std::ranges::any_of(p.bodies, [&](const GpuPowerBody& b) { return mine(b) && mirrors(b); }) &&
+      !(late && std::ranges::any_of(p.bodies,
+                                    [&](const GpuPowerBody& b) { return !mine(b) && mirrors(b); }));
+  const char* const names[3] = {late ? "powers.held_copy" : "powers.copy",
+                                late ? "powers.held_room" : "powers.room",
+                                late ? "powers.held" : "powers"};
   if (std::ranges::none_of(p.bodies, mine)) {
     for (const char* name : names) rec.idle(encoder, name);
     return;
@@ -405,7 +426,10 @@ void encode_powers(const PowerSkins& p, const gpu::PipelineSet& pipelines, gr::F
     pass.End();
   };
   copy(p.under_view, p.copy_group, p.p_copy, names[0]);
-  copy(p.room_view, p.room_group, p.p_room, names[1]);
+  if (room)
+    copy(p.room_view, p.room_group, p.p_room, names[1]);
+  else
+    rec.idle(encoder, names[1]);
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[0].loadOp = wgpu::LoadOp::Load;
@@ -425,7 +449,12 @@ void encode_powers(const PowerSkins& p, const gpu::PipelineSet& pipelines, gr::F
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, names[2]);
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, p.group);
-  if (apart) pass.SetViewport(0, 0, float(targets.width), float(targets.height), p.held_floor, 1);
+  bool near_slice = false;
+  const auto slice = [&](bool want) {
+    if (want == near_slice) return;
+    near_slice = want;
+    pass.SetViewport(0, 0, float(targets.width), float(targets.height), want ? p.held_floor : 0, 1);
+  };
   const auto each = [&](uint32_t pipeline, auto&& draw) {
     bool set = false;
     for (uint32_t i = 0; i < p.bodies.size(); ++i) {
@@ -435,6 +464,7 @@ void encode_powers(const PowerSkins& p, const gpu::PipelineSet& pipelines, gr::F
       if (instances == 0) continue;
       if (!set) pass.SetPipeline(pipelines.render(pipeline));
       set = true;
+      slice(held(b));
       pass.Draw(verts, instances, 0, i * kPowerInstances + first);
       ++rec.current().draws;
     }

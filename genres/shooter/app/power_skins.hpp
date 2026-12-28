@@ -101,6 +101,7 @@ struct PowerSkins {
   // The weapon in hand is drawn in a slice of the depth of its own: where its slice begins and its
   // nearest depth over the world's (render/viewmodel.hpp).
   float held_floor = 0, held_near = 1;
+  bool held_late = false;  // the frame draws the weapon last, over the smoke: its look after it
 
   wgpu::Buffer params, body_list, vert_list;
   wgpu::Texture under, room;  // the picture before any of this, and it shrunk for the mirrors
@@ -123,10 +124,11 @@ void begin_powers(PowerSkins& p, const render::FrameView& view, uint32_t target_
 bool add_power(PowerSkins& p, const PowerBody& body, std::span<const float> at,
                std::span<const float> local, const render::FrameView& view);
 void prepare_powers(gpu::Device& device, PowerSkins& p, const render::FrameView& view);
-// The world's (`apart` false), before what is see-through; and the ones apart, after the weapon in
-// hand itself.
+// The world's (`late` false), before what is see-through; and, where the frame draws the weapon in
+// hand last (PowerSkins::held_late), what it wears after it. Each costs its loads and stores, so a
+// weapon drawn with the world has its look there too.
 void encode_powers(const PowerSkins& p, const gpu::PipelineSet& pipelines,
                    render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                   const render::FrameTargets& targets, const wgpu::BindGroup& frame, bool apart);
+                   const render::FrameTargets& targets, const wgpu::BindGroup& frame, bool late);
 
 }  // namespace ge::shooter::app
