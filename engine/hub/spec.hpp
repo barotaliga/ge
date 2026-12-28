@@ -11,7 +11,7 @@
 //
 // THE DEMO'S CONTENT (`demo_files`, content.hpp): a game that can say which of its files a demo
 // draws from (its map, the models and sounds it lists, what every picture needs) lets the hub send
-// a viewer a small pack of only those instead of every pack it holds; `file_needs` adds what a
+// a viewer a small pack of only those instead of every pack it holds; `file_needs_in` adds what a
 // file found names in turn (a map whose textures are files of their own). `map_files` does the same
 // for playing a map in the page (the Play page).
 //
@@ -139,13 +139,9 @@ struct HubSpec {
                      std::string& error)>
       demo_files;
   // The files a file in the pack draws from in turn (a map's textures kept beside it), appended to
-  // `more` as `demo_files` names them; each is looked at once. Unset: the demo's names alone.
-  std::function<void(std::string_view name, std::span<const uint8_t> bytes,
-                     std::vector<std::string>& more)>
-      file_needs;
-  // ... for a game that must look in other files to name them (a map's material is a script's
-  // name, which says what pictures it draws): `files` is the content the pack is made from. Set,
-  // it is asked in place of `file_needs`.
+  // `more` as `demo_files` names them; each is looked at once. `files` is the content the pack is
+  // made from, for a name another file explains (a map's material is a script's name, which says
+  // what pictures it draws). Unset: the demo's names alone.
   std::function<void(std::string_view name, std::span<const uint8_t> bytes,
                      const vfs::SearchPath& files, std::vector<std::string>& more)>
       file_needs_in;
