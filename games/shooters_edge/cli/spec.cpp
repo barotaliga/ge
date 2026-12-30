@@ -384,9 +384,13 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx).string();
   // The game's own config over the series' (classic/game_configs.hpp), read last when it is there.
-  if (const auto* played = profiles::find_game(base_game(ctx).game); played != nullptr)
-    out.own =
-        (fs::path(out.settings) / ge::classic::game_config_name(cl::game_scope(*played))).string();
+  // None there: the CLI never makes one, or the window would keep every later change in it.
+  if (const auto* played = profiles::find_game(base_game(ctx).game); played != nullptr) {
+    const fs::path own =
+        fs::path(out.settings) / ge::classic::game_config_name(cl::game_scope(*played));
+    std::error_code ec;
+    if (fs::is_regular_file(own, ec)) out.own = own.string();
+  }
   add_places(ctx, a, out);
   if (const net::NetModule* m = served(ctx); m != nullptr && m->asks.install_masters != nullptr)
     out.masters = m->asks.install_masters(a.basedir);

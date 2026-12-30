@@ -641,6 +641,80 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   CHECK(q1.con.binds().changes().empty());
 }
 
+// SETTINGS EACH GAME KEEPS FOR ITSELF (docs/console.md): a config saved while the games shared them
+// gives the demo folders to Quake and the player's looks to every game; after one save of each
+// game the shared file has none of them, and what one game sets another never sees.
+TEST(each_game_keeps_its_own_demo_folders_and_looks_out_of_the_shared_config) {
+  namespace con = ge::console;
+  const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
+  const std::string base(two.base_dir);
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_own";
+  ge::test::clear_dir(root);
+  write(root / base / "pak0.pak", "");
+  write(root / "id1" / "pak0.pak", "");
+  const fs::path series = root / "series" / "config.cfg";
+  write(series, "demo_folders \"/x\"\nskin \"ranger\"\nvolume_x 3\n");
+  const cl::SeriesConfig run_series{{series}, {}, {}};
+  const auto open = [&](Marks& m, const std::string& scope,
+                        const ge::classic::content::Profile& content) {
+    con::Cvars& v = m.con.cvars();
+    const auto text = [&v](const char* name, uint32_t flags) {
+      v.add({.name = name,
+             .fallback = "",
+             .flags = con::kArchive | flags,
+             .kind = con::CvarKind::text});
+    };
+    text("demo_folders", con::kPerGame);
+    text("skin", con::kPerGame | con::kOldToAll);
+    text("volume_x", 0);
+    v.set_scope(scope);
+    m.con.set_search_path(cl::config_dirs(root.string(), scope, content));
+    (void)cl::start_configs(m.con, root.string(), scope, content, {}, run_series);
+  };
+  const auto value = [](const Marks& m, const char* name) {
+    return m.con.cvars().find(name)->value;
+  };
+  const auto shared = [&series] {
+    std::ifstream in(series, std::ios::binary);
+    return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  };
+  {
+    Marks q2;
+    open(q2, base, two);
+    CHECK(value(q2, "demo_folders").empty());
+    CHECK(value(q2, "skin") == "ranger");
+    CHECK(value(q2, "volume_x") == "3");
+    // Typed, or in a config the player runs himself: this game's.
+    write(root / "mine.cfg", "skin sarge\n");
+    q2.con.exec_file((root / "mine.cfg").string());
+    for (int n = 0; n < con::kMaxFrames && q2.con.pending(); ++n) q2.con.run();
+    CHECK_MSG(value(q2, "skin") == "sarge", value(q2, "skin"));
+    CHECK(cl::save_settings(q2.con, series));
+    CHECK_MSG(shared().find("sarge") == std::string::npos, shared());
+    q2.con.execute("skin grunt");
+    CHECK(cl::save_settings(q2.con, series));
+  }
+  CHECK_MSG(shared().find("id1:demo_folders \"/x\"") != std::string::npos, shared());
+  CHECK_MSG(shared().find("\ndemo_folders") == std::string::npos, shared());
+  CHECK_MSG(shared().find("grunt") == std::string::npos, shared());
+  {
+    Marks q1;
+    open(q1, "id1", first());
+    CHECK(value(q1, "demo_folders") == "/x");
+    CHECK(value(q1, "skin") == "ranger");
+    CHECK(cl::save_settings(q1.con, series));
+  }
+  CHECK_MSG(shared().find("demo_folders") == std::string::npos, shared());
+  CHECK_MSG(shared().find("volume_x") != std::string::npos, shared());
+  {
+    Marks q2, q1;
+    open(q2, base, two);
+    CHECK(value(q2, "skin") == "grunt" && value(q2, "demo_folders").empty());
+    open(q1, "id1", first());
+    CHECK(value(q1, "skin") == "ranger" && value(q1, "demo_folders") == "/x");
+  }
+}
+
 // Older builds saved Quake II's own `cl_run 0` in the series' config, so every game walked. Such a
 // file's is passed over; one the player chooses since is saved, and stands at the next start.
 TEST(quake_ii_s_walk_in_an_older_save_is_not_the_player_s_choice) {

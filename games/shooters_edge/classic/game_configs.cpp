@@ -74,7 +74,8 @@ std::string game_config_text(con::Console& c) {
     v->explicit_set = v->default_chosen = true;
     v->said = v->value;
   }
-  std::string text = c.save_text();
+  // What each game keeps for itself (console/cvar.hpp § PER GAME): this game's alone.
+  std::string text = c.save_text({.per_game = con::SavePerGame::own});
   for (Was& w : was) {
     w.v->explicit_set = w.explicit_set;
     w.v->default_chosen = w.default_chosen;
@@ -111,6 +112,7 @@ bool has_game_config(const con::Console& con) {
 
 bool run_game_config(con::Console& con) {
   if (!has_game_config(con)) return false;
+  con.cvars().set_reading_own_config(true);  // its plain names are this game's
   const bool ran = con::load_named(con, "", game_config_name(con));
   for (int f = 0; f < con::kMaxFrames && con.pending(); ++f) con.run();
   return ran;
