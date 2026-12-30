@@ -107,9 +107,15 @@ inline constexpr const char* kRtcwTechsValues =
 // The setting `sv_monsters` (rtcw_campaign_guest.hpp), the campaign's alone.
 inline constexpr const char* kRtcwMonstersHelp =
     "Whose monsters stand in the place of the campaign's enemies, from the next level on: another "
-    "classic game's, each with its own health, attacks and voice.";
+    "classic game's, each with its own attacks and voice.";
 inline constexpr const char* kRtcwMonstersValues =
     "empty: this game's own (the default); q1: Quake's; q2: Quake II's";
+// The setting `cr_monsters_match` (rtcw_cast_might.hpp), beside it.
+inline constexpr const char* kRtcwMonstersMatchHelp =
+    "Whether another game's monsters are as hard as the enemies they replace, from the next level "
+    "on: with their health, and doing as much harm.";
+inline constexpr const char* kRtcwMonstersMatchValues =
+    "1: as hard as those they replace (the default); 0: by their own numbers";
 
 // The setting `g_enableBreath`, in both the campaign and the match.
 inline constexpr const char* kRtcwBreathHelp = "Whose breath is seen in the cold.";
@@ -144,8 +150,9 @@ struct RtcwRulesSettings {
   std::string items_look;  // "se": the players see Shooter's Edge's own things; empty: the game's
   // The campaign: whose monsters stand in for its enemies ("q1", "q2"; empty: none do).
   std::string monsters;
-  std::string breath = "1";  // the campaign: `g_enableBreath`, told to the player
-  bool cheats = false;       // the player may type them (rtcw_game_cheats.hpp)
+  bool monsters_match = true;  // each as hard as the one it stands for
+  std::string breath = "1";    // the campaign: `g_enableBreath`, told to the player
+  bool cheats = false;         // the player may type them (rtcw_game_cheats.hpp)
   // Multiplayer: the map is another game's (rtcw_foreign_map.hpp), which the sides fight over for
   // kills alone, and does what no map of this game's does (rtcw_foreign_parts.hpp).
   bool foreign = false;

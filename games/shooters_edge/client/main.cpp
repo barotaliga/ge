@@ -259,48 +259,15 @@ int run_main(int argc, char** argv) {
     if (!line.empty() && line.back() == '\n') line.remove_suffix(1);  // the print's own newline
     out::status("console: " + std::string(line));
   });
-  using CArgs = ge::console::Args;
-  using Con = ge::console::Console;
   main_window::add_view_settings(early);
-  // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
-  // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
-  bool farewell_said = false;
-  const auto farewell = [&](const CArgs& a, bool restart) {
-    std::string reason;
-    for (size_t i = 1; i < a.size(); i++) reason += (i > 1 ? " " : "") + a[i];
-    cl::listen_farewell(listen, reason, restart);
-    farewell_said = quit = true;
-  };
-  console.add_command("quit",
-                      "quit [reason]: Closes the game. A match hosted here tells its players why.",
-                      [farewell](Con&, const CArgs& a) { farewell(a, false); });
-  console.add_command(
-      "recycle",
-      "recycle [reason]: Closes the game. A match hosted here tells its players to reconnect.",
-      [farewell](Con&, const CArgs& a) { farewell(a, true); });
-  console.add_command("net_restart", "net_restart: Opens a match hosted here again on sv_port.",
-                      [&](Con& c, const CArgs&) {
-                        std::string said;
-                        cl::listen_net_restart(listen, listen.opt.port, said);
-                        if (!said.empty()) c.print(said.substr(0, said.size() - 1));
-                      });
+  bool farewell_said = false;  // a match hosted here has told its players the game closes
+  main_window::add_quit_commands(early, farewell_said);
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
   main_window::add_client_commands(early, args.profile);
   auto& hud = early.hud;
   ge::hud::Feed classic_notices;  // never drawn: the classic HUD's notices are the console's
-  const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
-    // A line a Quake III mod marks `[skipnotify]` goes to the console alone, never on screen.
-    constexpr std::string_view kQuiet = "[skipnotify]";
-    if (line.starts_with(kQuiet)) return console.print_quiet(line.substr(kQuiet.size()));
-    console.print(line);
-    const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
-    if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
-    // Not a banner: the feeds (cl_chat_notify, scr_chathud); the classic HUD's notices are the
-    // console's own notify lines (client/main_frame.cpp), its feed left empty.
-    if (!line.starts_with('\n'))
-      cl::tell_feeds(remote.ignore.chat,
-                     se::look_from(hud.look) == se::Look::classic ? classic_notices : hud.notify,
-                     line, chat, se::hud_style().ink, at, &ns);
+  const auto tell = [&](const std::string& line, double at, bool chat = false) {
+    main_window::tell_line(early, classic_notices, line, at, chat);
   };
   hud.chat = &remote.ignore.chat.feed;  // the chat lines on screen (scr_chathud)
   se::add_cvars(console, hud);
@@ -612,36 +579,56 @@ int run_main(int argc, char** argv) {
   }
   cl::MapLoad loader;     // the next world made behind the window
   cl::MapLoad demo_load;  // a demo's or a joined server's
-  // The title with the spinner in its corner: the first frame, and a map's frames with no world.
+  // Shooter's Edge's own loading screen (client/loading_screen.hpp), but in the classic look.
+  auto& loading = late.loading;
+  cl::loading_begin(loading, opened ? sp::content_of(sp::game_or_home(args.profile)).what : "");
+  // The title with what loads over it: the first frame, and a map's frames with no world.
   // `lobby`: the lobby's screen under the menu; `centre`: a line in the game's letters.
   const auto title_frame = [&](double t, double dt, std::string_view caption, double since,
                                bool lobby = false, bool no_night = false,
                                std::string_view centre = {}) {
     overlay.begin(w, h);
     cl::draw_title_backdrop(overlay, con_look, w, h, no_night);  // a classic game's own
+    // A joined server's level: its name and greeting when asked for (scr_greeting).
+    const bool joins = remote.active && cl::busy(demo_load);
+    const cl::JoinGreeting greeting =
+        joins ? cl::joined_greeting(remote.demo.state, remote.server_name) : cl::JoinGreeting{};
+    const cl::JoinGreeting* host_says =
+        joins && game_cvars.screen_2d.greeting ? &greeting : nullptr;
+    const cl::MapLoad& coming = joins || cl::busy(demo_load) ? demo_load : loader;
+    const bool page =
+        main_window::loading_page_due(late, picture, args, opened, coming, con_view, remote.active,
+                                      game_menu.open() || lobby || !centre.empty(), dt) &&
+        cl::draw_title_page(overlay, coming, game_cvars.screens, caption, t - since, t, w, h,
+                            host_says, loading);
     if (lobby)
       shooters_edge::menu::draw_lobby_in(overlay, game_menu.classic(), game_menu.art(),
                                          cl::listen_lobby_view(listen), w, h, true);
     if (!game_menu.open()) ge::classic::draw_game_centre(overlay, con_view, con_look, centre);
     if (!cl::draw_cinematic(overlay, listen.film, w, h)) game_menu.draw(overlay, w, h, t);
-    cl::draw_screens_joining(game_cvars.screens, overlay, sn::remote_join_shown(remote), t, w, h);
+    if (!page)
+      cl::draw_screens_joining(game_cvars.screens, overlay, sn::remote_join_shown(remote), t, w, h);
     con_view.frame(dt);
-    cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+    // Over the page, only a console the player opened: one a load holds down says no more than it.
+    cl::draw_console_shown(gpu_debug.shot.hiding() || (page && !con_view.open()), overlay, con_view,
+                           con_look, loading, w, h, t);
     cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
-    // A joined server's level: its name and greeting when asked for (scr_greeting).
-    const bool joins = remote.active && cl::busy(demo_load);
-    const cl::JoinGreeting greeting =
-        joins ? cl::joined_greeting(remote.demo.state, remote.server_name) : cl::JoinGreeting{};
-    cl::draw_title_loading(overlay, joins ? demo_load : loader, game_cvars.screens, caption,
-                           t - since, t, w, h,
-                           joins && game_cvars.screen_2d.greeting ? &greeting : nullptr);
+    if (!page)
+      cl::draw_title_loading(overlay, coming, game_cvars.screens, caption, t - since, t, w, h,
+                             host_says);
     const wgpu::TextureView target = acquire_frame();
     if (!target) return;
     cl::draw_world(*device, *title, cl::title_view(t), {}, nullptr, dt, overlay, target);
     shot_copy.frame(*device, cl::shown_target(late.frame_gen.get(), surface), shots, console);
     present_frame();
   };
-  title_frame(0, 0, "LOADING", 0);
+  // A step of the start said on the loading screen: a frame before the work it names.
+  const auto start_step = [&](std::string_view what, float done) {
+    cl::loading_step(loading, what, done);
+    if (done == 0 || !picture.classic) title_frame(0, 0, "LOADING", 0);
+  };
+  if (!picture.classic) ge::platform::set_pointer_shown(*window, false);  // until the first frame
+  start_step("Starting up", 0);
   // The main menu's maps, its classic pictures when the packs carry them, and enhance's packs.
   // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
   cl::GameAdapter adapter = cl::adapter_of(sp::game_or_home(args.profile));
@@ -661,6 +648,7 @@ int run_main(int argc, char** argv) {
       std::async(std::launch::async, [&files, &adapter, enhance = picture.ce.pictures] {
         return cl::load_classic_pictures(files, enhance, {}, &adapter);
       });
+  start_step("Loading the game's rules", 0.2f);
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game)) {
     out::error("shooters_edge: the mod did not load: " + error +
                "; see docs/shooters-edge.md § Running your own mod");
@@ -681,6 +669,7 @@ int run_main(int argc, char** argv) {
 #ifdef SE_MODELS_DIR
   model_dirs.emplace_back(SE_MODELS_DIR);
 #endif
+  start_step("Loading the weapons", 0.4f);
   const bool weapons_at_eye = late.weapons_at_eye =
       cl::load_held_set(adapter, files, model_dirs, weapons);
   // Each weapon's muzzle fire (world_fx.hpp) at its gun's size; a classic game's, its table's.
@@ -714,6 +703,7 @@ int run_main(int argc, char** argv) {
   // A campaign's own change of map (a level's exit, the start map's skill gates) takes the cr_
   // settings changed during the map before it reads the next one, as the console's `map` does.
   listen.opt.before_map = [&] { remix_sync(true); };
+  start_step("Starting the sound", 0.7f);
   ge::platform::DevicesPtr devices = ge::platform::open_devices();
   if (!devices) return 1;
   main_window::StreamedSound sounded{&synth, &early.stream};
@@ -837,9 +827,10 @@ int run_main(int argc, char** argv) {
   if (!measured) early.demos.start();  // DEMOS' folders read beside the game from here
   if (!measured) cl::offer_packs(console, data.folders);  // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
-  const auto switch_step = [&](const std::string& line) {
+  const auto switch_step = [&](const std::string& what, float done) {
     if (!switching) return;
-    console.print(line);
+    console.print(what + "...");
+    cl::loading_step(loading, what, done);
     title_frame(switch_t, 0, "", switch_t);
   };
   const auto open_folder = [&](const std::string& basedir) {

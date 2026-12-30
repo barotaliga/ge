@@ -53,10 +53,13 @@ WorldReadDone read_world_of(const SearchPath* files, const GameAdapter* game,
                             const std::shared_ptr<const std::vector<std::string>>& names,
                             const std::shared_ptr<const std::vector<std::string>>& vweps,
                             const std::shared_ptr<const std::vector<std::string>>& figures,
-                            const look::Picture& picture) {
+                            const look::Picture& picture,
+                            const std::shared_ptr<std::atomic<float>>& share) {
   WorldReadDone r;
   try {
-    r.read = read_world(*files, *map, picture, {*names, {}, *vweps, *figures}, r.error, *game);
+    ModelLoad load{*names, {}, *vweps, *figures};
+    load.share = share.get();
+    r.read = read_world(*files, *map, picture, load, r.error, *game);
   } catch (const std::exception& e) {
     r.read.reset();
     r.error = failed_on("the world of " + map->name, e);
@@ -90,6 +93,22 @@ std::string load_caption(const MapLoad& l) {
   if (!l.what.empty()) s += " ";
   for (const char c : l.what) s += (c >= 'a' && c <= 'z') ? char(c - 'a' + 'A') : c;
   return s;
+}
+
+shooters_edge::menu::LoadingWork load_work(const MapLoad& l) {
+  // Where each step begins on the bar, by about how long it takes.
+  constexpr float kRead = 0.05f, kBuild = 0.7f, kWarm = 0.92f;
+  if (l.map.valid()) return {"", "Opening " + l.what, 0.01f};
+  if (l.world.valid())
+    return {"", "Loading " + l.what,
+            kRead + (kBuild - kRead) * (l.read_share ? l.read_share->load() : 0)};
+  if (l.compiling) {
+    const float built = world_built_share(*l.compiling);  // then its pipelines are waited for
+    return {"", built < 1 ? "Building " + l.what : "Preparing the graphics",
+            kBuild + (kWarm - kBuild) * built};
+  }
+  const float warm = static_cast<float>(l.warmed) / static_cast<float>(kMostWarmFrames);
+  return {"", "Almost ready", kWarm + (1 - kWarm) * std::min(1.0f, warm)};
 }
 
 bool console_load_line(const MapLoad& load, LoadLine& line, ge::console::Console& con,
@@ -142,8 +161,9 @@ void load_world(MapLoad& l, const SearchPath& files, const LoadedMap& map,
   auto listed = std::make_shared<const std::vector<std::string>>(models.begin(), models.end());
   auto listed_vweps = std::make_shared<const std::vector<std::string>>(vweps.begin(), vweps.end());
   auto shown = std::make_shared<const std::vector<std::string>>(figures.begin(), figures.end());
+  l.read_share = std::make_shared<std::atomic<float>>(0.0f);
   l.world = std::async(std::launch::async, read_world_of, from, &game, at, listed, listed_vweps,
-                       shown, picture);
+                       shown, picture, l.read_share);
 }
 
 LoadStep step_load(MapLoad& l, ge::gpu::Device& device, uint32_t width, uint32_t height,
@@ -328,6 +348,18 @@ void draw_title_loading(ge::ui::DrawList& dl, const MapLoad& load, const GameScr
   if (caption.empty()) return;
   const ge::hud::Style style = shooters_edge::hud::hud_style();
   ge::hud::draw_spinner(dl, ge::hud::frame_for(w, h, style), style, now_s, caption, for_s);
+}
+
+bool draw_title_page(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
+                     std::string_view caption, double for_s, double now_s, int w, int h,
+                     const JoinGreeting* told, LoadingScreen& page) {
+  if (page.up || (told == nullptr && !draw_level_picture(dl, load, screens, w, h))) {
+    // The first one of all waits for its plate: a moment, once.
+    draw_loading_screen(dl, page, w, h, page.up);
+    return true;
+  }
+  draw_title_loading(dl, load, screens, caption, for_s, now_s, w, h, told);
+  return false;
 }
 
 }  // namespace shooters_edge::client

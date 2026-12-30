@@ -28,6 +28,13 @@ namespace shooters_edge::net {
 
 namespace sh = ge::shooter;
 
+// The version of a map a server plays, as its refusal told it: the map's path and its checksums
+// (either one is taken).
+struct MapWanted {
+  std::string map;
+  std::vector<uint32_t> sums;
+};
+
 struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): grouped by subject
   // Keys the player set by `fullinfo` that no setting of the window holds, sent as given.
   std::vector<std::pair<std::string, std::string>> extra_info;
@@ -74,6 +81,10 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
   // of the server: the map's pack, the map, or its package folder, kept as one file. Off
   // (`cl_map_repo 0`), or no repository gives it: the server's own files as above.
   bool fetch_map_repo = true;
+  // THE PLAYER'S OWN MAP SITES (`cl_map_sources`; map repositories, addresses apart by spaces,
+  // each map asked by its name alone): asked last, for a map the game lacks that the server does
+  // not hand out, and for the server's version of one it has. "": none.
+  std::string map_sources;
   // THE MAP'S VERSIONS (shooters_edge/classic/content/map_versions.hpp): the other versions of a
   // map kept from servers before (path in the game, bytes), and the one the first `prespawn` sends:
   // the version this server took last (`remembered`), else the player's own copy, else the next
@@ -92,6 +103,7 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
   // `keep_file` is handed from here on is that map's (the window's map pack keeper).
   std::function<void(const std::string& map_file)> map_begins;
   std::vector<uint32_t> refused;
+  MapWanted wanted;  // the version the server's refusal named: only that one is sent
   // The checksum of the version of `map` this server took last (none: never joined it with one),
   // and the version it took this time, remembered once the client is in the game.
   std::function<std::optional<uint32_t>(const std::string& map)> remembered;

@@ -26,6 +26,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "hub/poller.hpp"
@@ -106,6 +107,19 @@ struct HubColumn {
   std::string about;  // one sentence under the table: what the number says
 };
 
+// A row of the Settings page (settings_page.hpp): one setting of the game's console.
+struct HubSetting {
+  enum class Kind : uint8_t { slider, toggle, choice };
+  std::string name;   // the setting as the console knows it ("sensitivity")
+  std::string label;  // what the page calls it
+  Kind kind = Kind::slider;
+  std::string value;                                         // the game's default
+  double min = 0, max = 1, step = 0.01;                      // slider
+  std::string off = "0", on = "1";                           // toggle: the value each way
+  std::vector<std::pair<std::string, std::string>> choices;  // choice: value, label
+  std::string about;  // a few words beside the label ("" none)
+};
+
 struct HubSpec {
   std::string game;                // the game's name, on every answer ("Shooter's Edge")
   std::string id;                  // a short lower-case name for files and links ("shooters_edge")
@@ -156,6 +170,12 @@ struct HubSpec {
   bool stats = false;
   // Whether the hub reads classic servers, so the pages link their Results (results.hpp).
   bool results = false;
+  // THE VISITOR'S SETTINGS (settings_page.hpp) for the games shown in the page: the Settings
+  // page's rows, and the console lines the buttons under a game played there send. Empty: no
+  // Settings page, no such button.
+  std::vector<HubSetting> page_settings;
+  std::string page_add_bot;            // adds a bot to the visitor's own match
+  std::string page_ready, page_break;  // the player is ready, is not (both or neither)
   // Whether a map the packs hold is one to play (a game keeps some models as maps). Unset: all.
   std::function<bool(std::string_view map)> map_shown;
   // A run's input log read into its archive row (archive.hpp § Runs): the game's map, mode,

@@ -55,16 +55,41 @@ TEST(nobody_stands_in_unless_asked) {
 
 #if SE_BUILT_Q1 && SE_BUILT_Q2
 
-TEST(an_enemy_comes_with_its_guests_health_and_shows_it) {
+TEST(an_enemy_keeps_its_own_health_under_its_guest_and_shows_it) {
   for (const char* game : {"q1", "q2"})
     for (const char* kind : {"ai_soldier", "ai_zombie", "ai_blackguard", "ai_supersoldier"}) {
       Guest w(kind, 300, game);
       CHECK_MSG(sv::rtcw_campaign_guest(w.c, 1) != nullptr, std::string(kind) + " " + game);
       CHECK(w.row().game == game);
-      CHECK(w.body().stats[gc::kRtcwStatHealth] == w.row().health);
+      Guest own(kind, 300, "");
+      CHECK(w.body().stats[gc::kRtcwStatHealth] == own.body().stats[gc::kRtcwStatHealth]);
       CHECK(w.game.ents[1].s.model2 == w.c.guests[1].guest);
       CHECK(w.game.anims.hushed[1]);
     }
+}
+
+TEST(unmatched_a_guest_comes_with_its_own_health) {
+  sv::RtcwCampaignCast cast;
+  cast.setup.character = gc::RtcwCastCharacter::kSoldier;
+  CHECK(sv::rtcw_campaign_takes_guest(cast, "q1", false) && cast.harm == 1);
+  CHECK(cast.setup.health == gc::rtcw_guest(cast.guest).health);
+}
+
+// A quarter of ten points: 2, 3 and round again; nothing yet while a hit is short of one.
+TEST(a_guests_hits_carry_the_part_of_a_point_left_over) {
+  Guest w("ai_soldier", 300, "q1");
+  sv::RtcwGuestNow& g = w.c.guests[1];
+  g.harm = 0.25F;
+  g.harm_left = 0;
+  int32_t sum = 0;
+  for (const int32_t want : {2, 3, 2, 3}) {
+    const int32_t dealt = sv::rtcw_campaign_guest_deals(w.c, 1, 10);
+    CHECK(dealt == want);
+    sum += dealt;
+  }
+  CHECK(sum == 10);
+  for (const int32_t want : {0, 0, 0, 1}) CHECK(sv::rtcw_campaign_guest_deals(w.c, 1, 1) == want);
+  CHECK(sv::rtcw_campaign_guest_deals(w.c, 0, 10) == 10);  // the player's are his own
 }
 
 TEST(a_guest_strikes_when_its_own_blow_lands) {

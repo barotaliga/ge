@@ -270,20 +270,23 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   auto& load_pictures = r.load_pictures;
   auto& save_settings = r.save_settings;
   auto& switch_step = r.switch_step;
-  // The loading shown as it goes (switch_step): the menu gone, the console down over the screen.
+  // The loading shown as it goes (switch_step): the menu gone, the loading screen up, or in the
+  // classic look the console down over the screen.
   struct Shown {
     bool& on;
     ~Shown() { on = false; }
   } shown_while{switching};
-  if (!measured) {
-    game_menu.hide();
-    switching = true;
-    con_view.set_full(true);
-    switch_step("Opening " + std::filesystem::path(basedir).filename().string() + "...");
-  }
   std::string root;  // whichever game the install is: its rows and adapter from here on
   const ge::classic::content::Profile* content = cl::played_install_of(basedir, &root, &error);
   if (content == nullptr) return false;
+  if (!measured) {
+    game_menu.hide();
+    switching = true;
+    if (r.early.picture.classic) con_view.set_full(true);
+    con_view.set_foot("");  // the copy's, done
+    cl::loading_begin(r.late.loading, content->what);
+    switch_step("Opening " + std::string(content->what), 0);
+  }
   cl::SearchPath fresh;
   const std::string game_folder = cl::folder_over(basedir, *content, &pack_ask);
   if (!cl::open_game_dir(basedir, game_folder, fresh, error, *content)) return false;
@@ -323,7 +326,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   if (left_own) r.reload_global();
   cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
   window_held.reset();
-  switch_step("Loading the game's rules...");
+  switch_step("Loading the game's rules", 0.25f);
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
     return false;
   sn::played_listen(remote, listen.opt);  // the game switched to hosts its own games
@@ -334,9 +337,9 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   cl::campaign_commands(console, listen, files, game_content, next_map, load_ask);
   cl::add_adapter_commands(console, adapter, files, basedir);
   menu_host.maps = adapter.list_maps(adapter, files);
-  switch_step("Loading the game's pictures...");
+  switch_step("Loading the game's pictures", 0.5f);
   pictures_enhanced = load_pictures(true);
-  switch_step("Loading the weapons...");  // the console in the new game's look from here
+  switch_step("Loading the weapons", 0.8f);  // the console in the new game's look from here
   read_weapons(r);
   // A map typed while the game was copied in or switched (`map e1m1` at the console) is kept.
   if (next_map.empty()) next_map = game_content.first_map;
@@ -356,6 +359,30 @@ void note_watched(MainRun& r, bool end) {
   auto& early = r.early;
   if (early.demo_up.empty()) return;
   early.demos.watched(early.demo_up, early.bench.timeline.t, early.playback.scan.length_s, end);
+}
+
+bool loading_page_due(MainLate& late, const look::Picture& picture, const Args& args, bool opened,
+                      const MapLoad& coming, const ge::console::ConsoleView& view, bool joining,
+                      bool taken, double dt) {
+  LoadingScreen& s = late.loading;
+  if (picture.classic || taken) {
+    cl::loading_end(s);
+    return false;
+  }
+  // A server on its way in tells of itself on its own page unless it comes at once.
+  constexpr double kJoinMostS = 10;
+  shooters_edge::menu::LoadingWork now;
+  std::string_view game;
+  if (cl::busy(coming)) {
+    now = cl::load_work(coming);
+    if (opened || !args.basedir.empty()) game = sp::content_of(sp::game_or_home(args.profile)).what;
+  } else if (!joining && view.full() && !view.foot().empty()) {
+    // What a held console's foot says it is at: a game copied in, the data folder moved.
+    now = {"", view.foot(), static_cast<float>(std::max(0.0, view.foot_progress()))};
+  } else {
+    return cl::loading_frame(s, nullptr, "", dt, joining ? kJoinMostS : cl::kIdleMostS);
+  }
+  return cl::loading_frame(s, &now, game, dt);
 }
 
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player) {
@@ -800,10 +827,11 @@ void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool no_point
   }
   // A menu look with its own pointer draws it in place of the system's, and so does a game's page;
   // over a demo watched it rests with the play bar (both `no_pointer`; relative mode hides it
-  // anyway while the mouse is held).
+  // anyway while the mouse is held). None over the loading screen.
   if (!mouse.held) {
     const auto& menu = r.early.game_menu;
-    const bool drawn = menu.open() ? menu.draws_pointer() : no_pointer;
+    const bool drawn = menu.open() ? menu.draws_pointer()
+                                   : no_pointer || r.late.loading.up || r.late.loading.showing;
     if (ge::platform::pointer_shown(*window) == drawn)
       ge::platform::set_pointer_shown(*window, !drawn);
     dress_pointer(r);

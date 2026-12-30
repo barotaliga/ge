@@ -102,6 +102,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& device, WorldReadPtr read, uint32_t wi
                          uint32_t height, wgpu::TextureFormat format, const look::Picture& picture,
                          std::span<const ge::viewmodel::HeldModel> weapons, std::string& error);
 bool world_compiled(ge::gpu::Device& device, WorldDraw& w);
+float world_built_share(const WorldDraw& w);  // of its steps, the pipelines aside, 0..1
 // The pipelines finished and the targets made at the window's size now. False with the reason.
 bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height,
                   std::string& error);

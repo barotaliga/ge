@@ -450,14 +450,37 @@ ui::Image paint_crosshair() {
 
 }  // namespace
 
+namespace {
+
+// `glyphs` with nothing but its ten figures at `at`: drawn between two screen pixels a figure takes
+// a line of the cell over it, and a pack's sheet has solid pieces there.
+ui::Image figures_of(const ui::Image& glyphs, uint8_t at) {
+  ui::Image out = glyphs;
+  const int cw = out.width / 16, ch = out.height / 16;
+  for (int y = 0; y < out.height; ++y)
+    for (int x = 0; x < out.width; ++x) {
+      const int code = (y / ch) * 16 + x / cw;
+      if (code < at || code > at + 9)
+        out.rgba[(static_cast<size_t>(y) * static_cast<size_t>(out.width) +
+                  static_cast<size_t>(x)) *
+                     4 +
+                 3] = 0;
+    }
+  return out;
+}
+
+}  // namespace
+
 void HudArt::finish() {
+  figures = glyphs.empty() || digits_at == '0' ? ui::Image{} : figures_of(glyphs, digits_at);
   for (size_t k = 0; k < 11; ++k) {
     sheet.glyph[k] = digit[k].empty() ? nullptr : &digit[k];
     sheet.alt[k] = digit_low[k].empty() ? nullptr : &digit_low[k];
   }
-  sheet.density = density;
-  count_face = glyphs.empty() ? ge::hud::Face::bitmap(count_font)
-                              : ge::hud::Face::glyph_sheet(glyphs, digits_at);
+  sheet.density = digit_density > 0 ? digit_density : density;
+  count_face = glyphs.empty()
+                   ? ge::hud::Face::bitmap(count_font)
+                   : ge::hud::Face::glyph_sheet(figures.empty() ? glyphs : figures, digits_at);
   plain_face = glyphs.empty() ? count_face : ge::hud::Face::glyph_sheet(glyphs, '0');
 }
 
