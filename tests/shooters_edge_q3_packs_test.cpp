@@ -221,8 +221,8 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   // A TV node's seat, told only where the game is installed: in, as anybody with the files is.
   join(1, "Seat", {}, [&](std::string_view system, ge::gen3::PackList& packs) {
     CHECK(gen3_told_mod(system).empty());
-    gen3_seat_packs(kQ3PackGame, *gc::content::find_profile("q3"),
-                        (base / "server").string(), system, packs);
+    gen3_seat_packs(kQ3PackGame, *gc::content::find_profile("q3"), (base / "server").string(),
+                    system, packs);
   });
   run(3);
   CHECK(joins[1]->end.stage == Q3ClientStage::active && serve.host.end.unpure == 1);

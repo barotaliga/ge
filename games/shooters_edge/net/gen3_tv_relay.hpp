@@ -137,8 +137,8 @@ struct Gen3TvRelay {
   ge::gen3::TvWire
       wire;  // with `config.wire`: the match as the face shows it, on the engine's wire
   std::unique_ptr<ge::tv::TvHost> wire_host;  // the node our windows join (`serve_wire`)
-  TvPages* pages = nullptr;  // the caller's node browsers join (`serve_pages`)
-  std::string wire_error;    // why one of those nodes stopped taking the broadcast
+  TvPages* pages = nullptr;                   // the caller's node browsers join (`serve_pages`)
+  std::string wire_error;                     // why one of those nodes stopped taking the broadcast
   ge::gen3::Beats beats;
 
   int64_t now_us = 0;  // this frame's clock
@@ -169,8 +169,8 @@ bool gen3_tv_relay_play(Gen3TvRelay<C>& relay, ge::net::Transport& face_port,
 // face is shown, broadcast again (gen3/tv_wire.hpp). After the open, play or watch.
 template <class C>
 void gen3_tv_relay_serve_wire(Gen3TvRelay<C>& relay, ge::net::Transport& port, int max_viewers);
-// The same broadcast to browsers and our windows through `pages` (net/tv_pages.hpp), which holds the
-// match back itself, so a page says how long is left before it starts.
+// The same broadcast to browsers and our windows through `pages` (net/tv_pages.hpp), which holds
+// the match back itself, so a page says how long is left before it starts.
 template <class C>
 void gen3_tv_relay_serve_pages(Gen3TvRelay<C>& relay, TvPages& pages) {
   relay.config.wire = true;

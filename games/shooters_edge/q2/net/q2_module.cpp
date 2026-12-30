@@ -81,8 +81,7 @@ std::string tv_status(const void* node) {
                               std::string(client_stage_name(n.relay.watcher.stage)) + ", frames " +
                               std::to_string(n.relay.watcher.frames);
   if (n.relay.pages != nullptr) return watcher + ", " + tv_pages_status(n.pages) + ". ";
-  return watcher + ", served blocks " +
-         std::to_string(n.relay.face.blocks) + ", whole frames " +
+  return watcher + ", served blocks " + std::to_string(n.relay.face.blocks) + ", whole frames " +
          std::to_string(n.relay.face.whole_frames) + ", viewers " +
          std::to_string(q2_tv_viewers(n.relay.face)) + ". ";
 }
@@ -165,8 +164,8 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
       q2_tv_relay_open(n->relay, n->watcher, n->face, server, rc, 0);
     char behind[32];
     std::snprintf(behind, sizeof(behind), "%.0f", rc.delay_s);
-    said = "Quake II tv on " + gn::to_string(bind) + ", watching " + gn::to_string(server) +
-           ", " + behind + " s behind";
+    said = "Quake II tv on " + gn::to_string(bind) + ", watching " + gn::to_string(server) + ", " +
+           behind + " s behind";
     if (to_pages)
       said += ", browsers on tcp " + std::to_string(o.web_port) +
               (o.masters.empty() ? "" : ", listed at the masters");

@@ -23,13 +23,13 @@
 namespace shooters_edge::net {
 
 struct TvPagesConfig {
-  std::string name = "Shooter's Edge TV";     // the node's name on the hub
-  std::string source;                         // the game server whose match it shows, host:port
-  double delay_s = 0;                         // the match held back, s of its own time
-  int windows = 32;                           // our windows over UDP (browsers: no limit)
-  uint16_t web_port = 0;                      // the browsers' TCP port (0: none)
-  std::vector<ge::net::Address> masters;  // listed there as a TV node (none: unlisted)
-  uint64_t seed = 1;  // live: `tv_pages_seed`
+  std::string name = "Shooter's Edge TV";  // the node's name on the hub
+  std::string source;                      // the game server whose match it shows, host:port
+  double delay_s = 0;                      // the match held back, s of its own time
+  int windows = 32;                        // our windows over UDP (browsers: no limit)
+  uint16_t web_port = 0;                   // the browsers' TCP port (0: none)
+  std::vector<ge::net::Address> masters;   // listed there as a TV node (none: unlisted)
+  uint64_t seed = 1;                       // live: `tv_pages_seed`
 };
 
 // Never moved once opened: the host points at its own socket and its web end.

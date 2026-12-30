@@ -101,8 +101,8 @@ bool gen3_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string
   if (to_pages) {
     pc.name = rc.face.name;
     if (o.has_watch || o.has_server)
-      pc.source = !o.match_of.empty() ? o.match_of
-                                      : ge::net::to_string(o.has_watch ? o.watch : o.server);
+      pc.source =
+          !o.match_of.empty() ? o.match_of : ge::net::to_string(o.has_watch ? o.watch : o.server);
     pc.delay_s = o.demo.empty() ? rc.delay_s : 0;
     pc.web_port = uint16_t(o.web_port);
     pc.masters = o.masters;
