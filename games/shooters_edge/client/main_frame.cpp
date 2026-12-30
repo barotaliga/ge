@@ -368,14 +368,18 @@ FrameEnd main_frame(MainRun& r) {
   const bool pointer_away = facts.watching && !facts.console && !facts.menu &&
                             !cl::playback_pointer_shown(r.early.playback, t);
   mouse_frame(r, facts, pointer_away || (page_up && page->page().own_pointer));
-  if (const std::string froze =
-          r.early.freeze.frame({.frame_s = frame_s,
-                                .in_level = world != nullptr && (listen.map || remote.active) &&
-                                            !bench.active && !cl::busy(loader),
-                                .fire = cl::fire_held(r.early.controls),
-                                .focused = focused,
-                                .mouse_held = mouse.held,
-                                .events = queue.events.size()});
+  if (const std::string froze = r.early.freeze.frame(
+          {.frame_s = frame_s,
+           .in_level = world != nullptr && (listen.map || remote.active) && !bench.active &&
+                       !cl::busy(loader),
+           .fire = cl::fire_held(r.early.controls),
+           .focused = focused,
+           .mouse_held = mouse.held,
+           .mouse_moved = std::ranges::any_of(queue.events,
+                                              [](const ge::input::Event& e) {
+                                                return e.type == ge::input::EventType::mouse_motion;
+                                              }),
+           .events = queue.events.size()});
       !froze.empty())
     console.print(froze);  // the frame before this one stood still
   // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2

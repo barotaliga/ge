@@ -37,7 +37,8 @@ struct FreezeFacts {
   bool fire = false;      // the fire key or button is down
   bool focused = true;
   bool mouse_held = false;
-  size_t events = 0;  // the input read this frame
+  bool mouse_moved = false;  // some of the input is the mouse's motion
+  size_t events = 0;         // the input read this frame
 };
 
 class FreezeWatch {
@@ -64,7 +65,7 @@ class FreezeWatch {
   std::set<std::string, std::less<>> seen_;           // the passes ever drawn
   std::vector<std::pair<std::string, int64_t>> new_;  // and the last frames' first ones
   int64_t frame_ = 0, fire_frame_ = -1;
-  double clock_s_ = 0, fire_s_ = 0;
+  double clock_s_ = 0, fire_s_ = 0, moved_s_ = -1;
   int settled_ = 0, lines_ = 0;
   bool fire_ = false, focused_ = true, mouse_held_ = false;
 };
