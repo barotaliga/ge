@@ -131,3 +131,35 @@ TEST(a_body_taken_away_as_its_pieces_come_is_torn_in_their_place) {
     CHECK(s.shown(20) == !near && s.shown(21) == !near);
   }
 }
+
+// Two frames of a floor with a man dead on it and another alive beside him, the list empty in the
+// second (neither is drawn there yet): what the figures remember when the recording's count of
+// jumps is `jumps` then.
+struct Remembered {
+  int bodies = 0, living = 0;
+};
+Remembered after_a_frame(uint32_t jumps) {
+  Scene s({7});
+  ge::test::Floor floor;
+  cl::FallenWorld world;
+  world.hull = &floor.hull;
+  cl::FallenFigures& f = s.models.fallen;
+  s.models.shapes.resize(1);
+  f.looks.resize(size_t(cl::kFallenPlaces));
+  for (cl::FallenLook& look : f.looks) look.rest = 0;
+  ge::test::drop_man(f.bodies, world, {0, 0.01, 0}, s.t);
+  f.living[7].now.t = s.t;
+  const double eye[3] = {0, 1, 0};
+  const ge::brush::Map map;
+  cl::fall_models(nullptr, s.models, map, {},
+                  {.world = &world, .gibbed = {}, .t = s.t + 0.01, .eye = eye, .jumps = jumps});
+  Remembered r{.living = int(f.living.size())};
+  for (const cl::Fallen& b : f.bodies.bodies) r.bodies += b.used;
+  return r;
+}
+
+TEST(a_recordings_jump_leaves_no_body_and_no_pose_behind) {
+  const Remembered on = after_a_frame(0), jumped = after_a_frame(1);
+  CHECK(on.bodies == 1 && on.living == 1);  // the next frame of the same moment knows them both
+  CHECK(jumped.bodies == 0 && jumped.living == 0);
+}

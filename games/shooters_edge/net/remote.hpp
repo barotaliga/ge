@@ -239,15 +239,18 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::vector<client::DemoEntity> ents_old, ents_new;
   std::vector<client::DemoEntity> players_old, players_new;  // Quake II's players, the same way
   gn::Transport own;                                         // remote_connect's UDP socket
-  client::Demo demo;          // the recording read back: what the window draws
-  client::QwIgnore ignore;    // the chat ignore lists over its players (chat_ignore.hpp)
-  int levels = 0;             // level starts drawn
-  int replayed = 0;           // prediction: the moves it ran past the acknowledged one
-  int others = 0;             // other players predicted the last step
-  int others_msec = 0;        // the most milliseconds one of them was run forward the last step
-  int lerped = 0;             // entities drawn between two frames the last step
-  int map_tries = 0;          // joins again with another version of the server's map
-  sh::Vec3f view;             // the player's angles, degrees (sent with every move)
+  client::Demo demo;        // the recording read back: what the window draws
+  client::QwIgnore ignore;  // the chat ignore lists over its players (chat_ignore.hpp)
+  int levels = 0;           // level starts drawn
+  int replayed = 0;         // prediction: the moves it ran past the acknowledged one
+  int others = 0;           // other players predicted the last step
+  int others_msec = 0;      // the most milliseconds one of them was run forward the last step
+  int lerped = 0;           // entities drawn between two frames the last step
+  int map_tries = 0;        // joins again with another version of the server's map
+  sh::Vec3f view;           // the player's angles, degrees (sent with every move)
+  // The turn the server adds to `view` (Quake II's and Quake III Arena's delta angles, a teleport
+  // foreseen included): he looks along the two together. Zero where the view is the server's own.
+  sh::Vec3f held_turn;
   sh::AimTurn aim_turn;       // the aim help's turn of the view (shooter/aim_turn.hpp)
   sh::Vec3f prediction;       // the player's predicted origin, the correction not added
   sh::MoveState ahead;        // the player's whole predicted state (the easy jump's help reads it)

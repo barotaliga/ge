@@ -25,6 +25,9 @@
 // off after him): then whoever that kill met, since the dead man's view is the floor
 // (`replay_eye`).
 //
+// NOT TWICE. A run of kills watched live through the killer's eyes is no replay
+// (`drop_watched_streaks`); seen through another's, or missed, it is.
+//
 // THE CAMERA is the watcher's again after a replay. Autotrack and the top fragger stand aside while
 // one is on; a player picked during one is who is watched after it.
 //
@@ -89,10 +92,26 @@ struct DemoReplays {
   std::vector<BlockAt> blocks;
   size_t header_end = 0, blocks_end = 0;
   // The camera: the watcher's own player while a replay has it on another.
+  // Whose eyes the match was watched through and from when to when, the newest last (no replay's):
+  // a run of kills watched as it happened is not shown again.
+  struct Eyes {
+    int slot = -1;
+    double from_s = 0, to_s = 0;
+  };
+  std::vector<Eyes> eyes;
   bool away = false;
   int own_track = -1, on_track = -1;
   std::unique_ptr<Timedemo> aside;  // the watcher's own demo while a replay plays another eye
 };
+
+// The match watched through `slot`'s eyes at `playhead_s`, a frame of play or a jump after the
+// last; not called while a replay is on.
+void note_eyes(DemoReplays& r, int slot, double playhead_s);
+
+// The runs of kills in `list` that were watched, most of each run's kills through the killer's own
+// eyes, replay no more by themselves (`replay_worth` 0; the replay key still shows them). A moment
+// of another kind (an air gib) is worth seeing again from its start.
+void drop_watched_streaks(const DemoReplays& r, std::vector<ge::replay::Highlight>& list);
 
 // Everything forgotten for another recording or broadcast, a demo kept aside too; the settings
 // stay.

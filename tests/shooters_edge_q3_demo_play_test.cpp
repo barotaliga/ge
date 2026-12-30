@@ -26,6 +26,7 @@
 #include "shooters_edge/client/demo_hotspots.hpp"
 #include "shooters_edge/client/demo_lerp.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
+#include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/view_jolt.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
@@ -227,6 +228,25 @@ TEST(a_copy_taken_part_way_plays_on_to_the_same_end) {
   CHECK(copy.state.frames == 77 && !copy.ended);
   const uint64_t b = play_out(copy, &rest_copy);
   CHECK(rest == 123 && rest_copy == 123 && a == b);
+}
+
+TEST(a_seek_back_onto_a_snapshot_shows_the_stream_it_plays_on_from) {
+  // The view of a frame points into its reader. One copied back from a snapshot, with no frame
+  // read after it, pointed into the reader the seek had just let go.
+  cl::Timedemo t;
+  std::string error;
+  CHECK_MSG(cl::open_demo(cl::write_q3_demo({}), t.demo, error), error);
+  t.start = t.demo;
+  t.active = true;
+  t.snap_every_s = 0.1;
+  while (t.snaps.size() < 3 && cl::timedemo_step(t, error) != cl::TimedemoStep::end) {
+  }
+  CHECK(t.snaps.size() == 3);
+  const auto* gone = cl::q3_demo_view(t.demo.state)->stream;
+  CHECK(cl::demo_seek(t, t.snaps[1].timeline.t, error) != cl::TimedemoStep::error);
+  const cl::Q3DemoView* view = cl::q3_demo_view(t.demo.state);
+  CHECK(view != nullptr && view->stream != nullptr && view->stream != gone);
+  CHECK(view->stream->newest.server_time == view->server_time);
 }
 
 TEST(lost_messages_and_a_cut_file_end_cleanly) {

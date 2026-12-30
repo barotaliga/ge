@@ -6,6 +6,7 @@
 // ge:test tests/shooter_teleport_ahead_test.cpp
 #include "shooter/teleport_ahead.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace ge::shooter {
@@ -131,7 +132,12 @@ Vec3f tele_guess_acked(TeleGuess& g, const Teleporters& t, uint32_t acked, Vec3f
     return {};
   }
   if (acked - g.seq < kTeleUndoAfter) return {};
-  view = view - g.turn;  // wrong: the turn taken back, his own turning since kept
+  // Wrong: the turn taken back, his own turning since kept, within what a view may look: one who
+  // walked in looking down and looked down again since would be left upside down.
+  const Vec3f turned = view;
+  view = view - g.turn;
+  view.x = std::clamp(view.x, -kTelePitchLimit, kTelePitchLimit);
+  g.turn = turned - view;  // as undone, for a turn the server sends after all
   g.undone = true;
   g.skip = g.index;
   g.seq = 0;

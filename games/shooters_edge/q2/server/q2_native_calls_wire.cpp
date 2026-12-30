@@ -316,4 +316,30 @@ void fill_wire_imports(native::NativeImports& t) {
 
 }  // namespace detail::q2_native_calls
 
+void native_note_turns(NativeQ2& s) {
+  NativeHost& h = *s.host;
+  constexpr float kDegreesATurn = 360.0f / 65536;
+  for (int i = 0; i < h.max_clients && i < 32; i++) {
+    const NativeEntityHead* e = h.entity(i + 1);
+    NativeHost::View& v = h.views[i];
+    if (!h.begun[i] || e->client == nullptr) {
+      v = {};
+      continue;
+    }
+    h.with_player(e, [&](const auto& ps) {
+      const bool living = ps.stats[1] > 0;
+      const auto& now = ps.move.delta_angles;
+      if (!std::equal(now, now + 3, v.told)) {
+        std::copy(now, now + 3, v.told);
+        float to[3];
+        for (int k = 0; k < 3; k++)
+          to[k] = float(static_cast<int16_t>(v.named[k] + now[k])) * kDegreesATurn;
+        s.sv.edicts[size_t(i) + 1].v_angle = {to[0], to[1], to[2]};  // before the next rows
+        s.tell_turn(i, v.alive && living, {to[0], to[1], to[2]}, v.told);
+      }
+      v.alive = living;
+    });
+  }
+}
+
 }  // namespace shooters_edge::server

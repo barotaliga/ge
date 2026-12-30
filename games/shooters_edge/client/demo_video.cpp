@@ -20,6 +20,7 @@
 #include <span>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "audio/synth.hpp"
@@ -178,6 +179,13 @@ int q2_own_look(const DemoState& s, const DemoEntity& e, Placed& p, int* carried
 #endif
 }
 
+// A server's recording tells of a slot by what changed, so one whose player left the match keeps
+// the last figure it had: standing there on one frame. Such a slot has no name, and nobody is in
+// it.
+bool in_the_match(const DemoState& s, size_t slot) {
+  return s.format != DemoFormat::multiview || slot >= s.names.size() || !s.names[slot].empty();
+}
+
 }  // namespace
 
 void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, float own_alpha) {
@@ -261,7 +269,8 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     const std::string mine =
         s.player >= 0 && size_t(s.player) < s.teams.size() ? s.teams[size_t(s.player)] : "";
     for (size_t k = 0; k < s.players.size(); k++)
-      if ((draw_own || static_cast<int>(k) != s.player) && s.players[k].present) {
+      if ((draw_own || static_cast<int>(k) != s.player) && s.players[k].present &&
+          in_the_match(s, k)) {
         put(static_cast<int>(k) + 1, s.players[k]);
         if (!out.empty() && out.back().entity == static_cast<int>(k) + 1 && k < s.top.size()) {
           out.back().top = static_cast<uint32_t>(s.top[k]);
@@ -380,7 +389,7 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
                               : s.players.size();
   out.bodies.clear();
   for (size_t k = 0; k < count; k++)
-    if (players[k].present && players[k].model > 0)
+    if (players[k].present && players[k].model > 0 && in_the_match(s, k))
       out.bodies.push_back({static_cast<int>(k) + 1, players[k].origin, !players[k].dead});
   demo_signs(s, out.signed_players);
   // Quake's recordings carry no module of their own.
@@ -474,6 +483,27 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   demo_fx_scene(s, fx, map, view, scene);
   step_fx(scene, state, t, dt, out);
   demo_frame_things(s, out);
+}
+
+bool demo_fx_jump(uint32_t jumps, const DemoState& now, DemoFx& fx, FxState& state, FxFrame& out) {
+  if (jumps == out.jumps) return false;
+  out.jumps = jumps;
+  fx = {};
+  FxState next = fx_state_for(state.places);
+  next.on = state.on;
+  next.book = state.book;
+  next.palette = std::move(state.palette);
+  next.own_hits = state.own_hits;
+  next.seed = state.seed;
+  next.bonuses_seen = now.bonuses;  // what was taken in between is not shown
+  next.limb_brushes = std::move(state.limb_brushes);
+  next.limb_map = state.limb_map;
+  next.marked = state.marked;
+  next.receivers = std::move(state.receivers);
+  next.marks = std::move(state.marks);
+  next.mark_light = std::move(state.mark_light);
+  state = std::move(next);
+  return true;
 }
 
 std::vector<std::string> demo_figures(const DemoState& s) {

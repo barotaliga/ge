@@ -25,6 +25,10 @@ constexpr std::string_view kCookie = "game";
 constexpr int kCookieAgeS = 365 * 24 * 3600;
 constexpr std::string_view kSwitched[] = {"/", "/players", "/demos", "/results", "/play"};
 
+// The page of one match, by its path's beginning, and the list its tabs lead to.
+constexpr std::pair<std::string_view, std::string_view> kMatchPages[] = {
+    {"/watch/", "/"}, {"/join/", "/"}, {"/demo/", "/demos"}, {"/play/", "/play"}};
+
 std::string lower(std::string_view s) {
   std::string out(s);
   for (char& c : out)
@@ -246,12 +250,19 @@ std::string remembered_target(const Games& games, std::string_view target,
 
 void switch_on(Answer& page, const Games& games, const Poller& p, const HubSpec& spec,
                std::string_view target, const Stills* stills) {
-  if (games.list().empty() || page.type != "text/html" || !switched_page(target)) return;
-  const std::string path = page_path(target);
-  std::string on = picked_game(spec, target);
+  if (games.list().empty() || page.type != "text/html") return;
+  std::string path = page_path(target);
+  const bool list = switched_page(target);
+  if (!list) {
+    const auto* const of = std::find_if(std::begin(kMatchPages), std::end(kMatchPages),
+                                        [&](const auto& m) { return path.rfind(m.first, 0) == 0; });
+    if (of == std::end(kMatchPages)) return;
+    path = of->second;
+  }
+  std::string on = list ? picked_game(spec, target) : page.game;
   if (games.find(on) == nullptr) on.clear();
-  page.vary_cookie = true;
-  if (says_game(target))
+  if (list) page.vary_cookie = true;
+  if (list && says_game(target))
     page.cookie = std::string(kCookie) + "=" + on +
                   "; Path=/; SameSite=Lax; Max-Age=" + std::to_string(on.empty() ? 0 : kCookieAgeS);
   std::string& h = page.body;
@@ -265,14 +276,14 @@ void switch_on(Answer& page, const Games& games, const Poller& p, const HubSpec&
   if (tabs.size() > 1 || !on.empty()) {
     const auto tab = [&](const std::string& id, const std::string& word) {
       return "<a href=\"" + path + "?game=" + html_escape(id) + "\"" +
-             (id == on ? " class=\"on\" aria-current=\"true\"" : "") + ">" + html_escape(word) +
-             "</a>";
+             (id == on && (list || !on.empty()) ? " class=\"on\" aria-current=\"true\"" : "") +
+             ">" + html_escape(word) + "</a>";
     };
     std::string row = "<nav class=\"games\" aria-label=\"Game\">" + tab("", "All games");
     for (const HubGame* g : tabs) row += tab(g->id, g->name);
     h.insert(end + 10, row + "</nav>\n");
   }
-  if (on.empty()) return;
+  if (!list || on.empty()) return;
   // The bar's links to the other switched pages keep the game.
   std::string head = h.substr(bar, end - bar);
   for (const std::string_view to : kSwitched) {

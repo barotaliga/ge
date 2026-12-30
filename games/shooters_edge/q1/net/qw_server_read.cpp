@@ -57,6 +57,9 @@ void take_move(QwServer& s, int slot, const sh::MoveCmd (&cmds)[3], uint32_t seq
   // His moves made before he saw the server's turn of him go where he now faces.
   c.moves_turned += cp::lag_turn_moves(c.lag, sequence, acked, p.cmds);
   c.last_yaw = cmds[2].angles.y;
+  const ServerFrame& had = c.frames[acked & 63];
+  if (had.sequence == acked) c.turns_taken = std::max(c.turns_taken, had.turns);
+  if (s.game->turns_by_offset) p.turns_taken = c.turns_taken;
   s.packets.push_back(p);
 }
 

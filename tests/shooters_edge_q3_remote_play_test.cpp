@@ -314,6 +314,26 @@ std::vector<uint8_t> lift_bsp() {
   return bytes;
 }
 
+// A floor with a teleporter ahead of the spawn, its exit far to the side and looking +y.
+std::vector<uint8_t> teleporter_bsp() {
+  br::BrushWorld world;
+  const float lo[3] = {-1024, -1024, -64}, hi[3] = {1024, 1024, 0};
+  world.models.push_back({br::box_brush(lo, hi)});
+  const float pad_lo[3] = {200, -96, 0}, pad_hi[3] = {232, 96, 96};
+  world.models.push_back({br::box_brush(pad_lo, pad_hi)});
+  world.entities.resize(3);
+  world.entities[0].pairs = {{"classname", "info_player_deathmatch"}, {"origin", "0 0 32"}};
+  world.entities[1].pairs = {{"classname", "trigger_teleport"}, {"model", "*1"}, {"target", "far"}};
+  world.entities[2].pairs = {{"classname", "misc_teleporter_dest"},
+                             {"targetname", "far"},
+                             {"origin", "-500 -500 32"},
+                             {"angle", "90"}};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &error, br::Family::v46), error);
+  return bytes;
+}
+
 // Six seconds stood on the lift: how far the drawn eye rode, its longest stride between two
 // steps of 10 ms, and how far at most it stood from where the newest snapshot has the player.
 struct Ride {
@@ -401,6 +421,58 @@ TEST(a_lift_ridden_on_the_servers_own_frames_carries_the_run_ahead_smoothly) {
   CHECK_MSG(ridden.apart <= as_told.apart && ridden.apart < 4,
             std::to_string(ridden.apart) + " against " + std::to_string(as_told.apart));
   CHECK(q3_remote(ahead.remote).predict.misses == 0);
+  ge::test::clear_dir(base);
+}
+
+// Walked into looking steeply down (or up), a teleporter leaves the mouse its whole range: as far
+// as the move lets a view look each way, the first count back shows, and he fires where he looks.
+TEST(the_mouse_keeps_its_range_through_a_teleporter_of_the_games_own_server) {
+  const fs::path base = game_folder("ge_q3_remote_teleporter");
+  write_pack(base / "baseq3" / "tele.pk3", stored_zip({{"maps/tele.bsp", teleporter_bsp()}}));
+  for (const double way : {1.0, -1.0}) {
+    Session s;
+    s.map = "tele";
+    if (!s.open(base, true)) return;
+    s.run(2);
+    br::Map map;
+    std::string error;
+    CHECK_MSG(br::read_bsp(teleporter_bsp(), &map, &error), error);
+    net_module("q3")->remote_world(s.remote, &map);
+    s.run(2);
+    shooters_edge::client::ControlSettings feel;
+    feel.m_pitch = 0.022f;
+    feel.sensitivity = 1;
+    shooters_edge::client::Moves keys;
+    const auto steps = [&](int n, double degrees_down) {
+      for (int i = 0; i < n; i++) {
+        ge::input::InputState in;
+        in.mouse.dy = degrees_down / n / 0.022;
+        remote_hands(s.remote, keys, in, feel, 0.01);
+        s.run(0.01);
+      }
+    };
+    const auto pitch = [&s] { return std::remainder(double(s.remote.demo.state.angles.x), 360.0); };
+    steps(50, 80 * way);
+    CHECK_MSG(std::abs(pitch() - 80 * way) < 0.1, std::to_string(pitch()));
+    keys.forward = true;
+    for (int i = 0; i < 300 && s.remote.demo.state.eye.x > -100; i++) steps(1, 0);
+    keys.forward = false;
+    steps(30, 0);
+    CHECK_MSG(s.remote.demo.state.eye.x < -100, "he never reached the exit");
+    CHECK_MSG(std::abs(pitch()) < 0.1, "came out at pitch " + std::to_string(pitch()));
+    for (const double side : {1.0, -1.0}) {
+      steps(60, side * 200);
+      CHECK_MSG(std::abs(pitch() - 87.89 * side) < 0.1, "reached " + std::to_string(pitch()));
+      steps(1, -2 * side);
+      CHECK_MSG(std::abs(pitch() - 85.89 * side) < 0.1, "came back to " + std::to_string(pitch()));
+      steps(20, 0);
+      const float fires = q3_remote(s.remote).join->end.stream.newest.player.view_angles[0];
+      CHECK_MSG(std::abs(std::remainder(fires - pitch(), 360.0)) < 0.1,
+                "fires at pitch " + std::to_string(fires));
+    }
+    remote_disconnect(s.remote);
+    s.run(1);
+  }
   ge::test::clear_dir(base);
 }
 

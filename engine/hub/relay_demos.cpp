@@ -379,8 +379,10 @@ std::string relay_demos_html(const RelayDemos& r, const HubSpec& spec, const Dem
              "<br><small>" + html_escape(row->relay) + "</small></td><td>" +
              html_escape(row->mode) + "</td><td>" + html_escape(row->map) + "</td><td>" + sides +
              "</td><td><div class=\"act\"><a class=\"btn watch\" href=\"" + relay_demo_path(*row) +
-             "\">Watch</a><a class=\"small\" href=\"http://" + html_escape(row->relay) + "/demos/" +
-             gn::url_escape(row->name) + "\">Download</a></div></td></tr>";
+             "\">Watch</a>" +
+             save_glyph("http://" + html_escape(row->relay) + "/demos/" +
+                        gn::url_escape(row->name)) +
+             "</div></td></tr>";
       }
       h += "</table>";
     }

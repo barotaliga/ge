@@ -177,6 +177,10 @@ fs::path demo_index(const Site& site, std::string_view sha, std::string_view gam
          (std::string(sha) + (several_games(site) ? "-" + std::string(game) : "") + ".txt");
 }
 
+// Packed while a visitor waits and the hub's one thread with them: this level packs over ten times
+// as fast as the highest one, and its files are a twentieth bigger.
+constexpr vfs::ZstdLevel kPackLevel{9};
+
 // The pack of `names` (a name ending in '/' takes the folder) out of `sp`, kept under its hash and
 // pointed at by `index`.
 bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
@@ -230,7 +234,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
             [](const auto& a, const auto& b) { return lower(a.first) < lower(b.first); });
   std::vector<uint8_t> pak;
   if (!vfs::write_pak(files, &pak, &error)) return false;
-  const std::vector<uint8_t> packed = vfs::zstd_pack(pak, vfs::ZstdLevel{});
+  const std::vector<uint8_t> packed = vfs::zstd_pack(pak, kPackLevel);
   out.sha = mod::sha256_hex(packed.data(), packed.size());
   out.bytes = packed.size();
   out.raw = pak.size();
@@ -250,8 +254,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
     l.bytes = bytes.size();
     l.name = name;
     const fs::path one = fs::path(site.archive->dir) / content_file_path(l.sha);
-    if (!fs::is_regular_file(one, ec) &&
-        !write_file(one, vfs::zstd_pack(bytes, vfs::ZstdLevel{}))) {
+    if (!fs::is_regular_file(one, ec) && !write_file(one, vfs::zstd_pack(bytes, kPackLevel))) {
       error = "a content file could not be written under " + one.parent_path().string();
       return false;
     }
