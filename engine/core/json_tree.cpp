@@ -2,10 +2,10 @@
 // and its compact writer.
 //
 // ge:summary The JSON tree's parser and writer: ordered members, numbers in their own spelling
-// ge:keywords cli json parse dump escape utf-8 surrogate recursive-descent
+// ge:keywords json parse dump escape utf-8 surrogate recursive-descent
 // ge:skill agent-interface
 // ge:test tests/cli_model_test.cpp
-#include "cli/json_tree.hpp"
+#include "core/json_tree.hpp"
 
 #include <cctype>
 #include <cmath>
@@ -14,7 +14,7 @@
 
 #include "core/num_text.hpp"
 
-namespace ge::cli {
+namespace ge::core {
 
 namespace {
 
@@ -363,4 +363,4 @@ std::string dump_json(const JsonNode& v) {
   return out;
 }
 
-}  // namespace ge::cli
+}  // namespace ge::core
