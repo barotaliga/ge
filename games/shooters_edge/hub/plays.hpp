@@ -10,7 +10,7 @@
 // `watch_files`).
 //
 // ge:summary The hub's row for every game built in: its servers, masters, files and maps
-// ge:keywords hub plays HubGame hub_plays per-game browse masters map_files games-on-the-hub
+// ge:keywords hub plays hub-game hub_plays per-game browse masters map_files games-on-the-hub
 // ge:skill net shooter
 // ge:test tests/shooters_edge_hub_plays_test.cpp
 #pragma once

@@ -41,7 +41,7 @@ struct TvPages {
 
 // A seed off the clock, for a node on real sockets.
 uint64_t tv_pages_seed();
-// The node on `bind` (its record, our windows) and on the browsers' port of the same host. False
+// The node on `bind` (its record, our windows) and on the browsers' port on the same host. False
 // with the reason when a port does not open.
 bool tv_pages_open(TvPages& p, const ge::net::Address& bind, const TvPagesConfig& config,
                    std::string& error);

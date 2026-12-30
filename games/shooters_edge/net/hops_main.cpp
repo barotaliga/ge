@@ -45,15 +45,13 @@
 //        --cache=<folder> [--source-refresh=<s>] (client/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=45] [--name=tv]   (q2_tv_relay.hpp)
-//   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
+//   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2>   round and round (q2_tv_demo.hpp)
 //   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
 //        --demo=<file.ged or file.dm_68> [--delay=<s>] [--password=<pw>] [--name=tv]
 //        [--content=<install>: its packs shown to a server that checks files]
 //        [--wire=<udp port>: our windows too, q3_tv_wire.hpp]   (q3_tv_relay.hpp)
-//        a recording played round and round instead   (q2_tv_demo.hpp)
 //
-// voice: agent (a command-line tool's main: its errors are for whoever runs it;
-// docs/architecture.md § Player text).
+// voice: agent (a command-line tool's main: its errors are for whoever runs it).
 //
 // ge:summary The hops headless (sefwd, seproxy, setv): our forward, proxies or TV node as a process
 // ge:keywords sefwd seproxy setv shooters_edge_hops hops-cli forward proxy tv-node relay

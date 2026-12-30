@@ -1,7 +1,7 @@
 // The hub's row for every game built in (plays.hpp).
 //
 // ge:summary Each game module's hub row filled: queries marked by game, masters, files, maps
-// ge:keywords hub_plays hub_browse_query HubGame
+// ge:keywords hub_plays hub_browse_query hub-game
 // ge:skill net shooter
 // ge:test tests/shooters_edge_hub_plays_test.cpp
 #include "shooters_edge/hub/plays.hpp"
