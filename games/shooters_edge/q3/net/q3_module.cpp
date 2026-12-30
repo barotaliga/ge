@@ -149,6 +149,7 @@ const NetModule q3_net_module{
     .server_manual = &q3_server_manual,
     .tv_port = Q3Relayed::kTvPort,
     .tv_open = &gen3_tv_open<Q3Relayed>,
+    .tv_watch_web = true,
     .tv_own_masters = true,
     .port = kPortQ3,
     .rcon_unjoined = "You must be connected, or set rcon_address, to send rcon commands.",

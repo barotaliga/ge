@@ -19,7 +19,11 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
+#include "net/packet.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/net/tv_pages.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
@@ -35,6 +39,7 @@ namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;
 namespace cn = shooters_edge::net;
+namespace cl = shooters_edge::client;
 
 br::WorldBrush box(float x0, float y0, float z0, float x1, float y1, float z1) {
   const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
@@ -250,6 +255,66 @@ TEST(the_relay_carries_the_match_through_a_tv_node_to_a_viewer_behind_by_the_del
   const int32_t behind = relay->watcher.demo.last_frame - viewer.demo.last_frame;
   CHECK_MSG(behind >= 8 && behind <= 30, std::to_string(behind) + " frames behind");
   cn::q2_tv_relay_close(*relay);
+}
+
+// `--web` (net/tv_pages.hpp): the same watcher on the node pages and our windows join. The node says
+// whose match it shows under the hub's protocol, and waits as a lobby until the watcher is in; a
+// viewer who joins late is sent the level from its start, and what he was sent opens as a Quake II
+// recording.
+TEST(the_match_is_shown_on_pages_and_a_late_viewer_reads_it) {
+  auto r = rig();
+  gn::Transport watcher_port, viewer_port;
+  gn::open_sim_transport(watcher_port, r->net, gn::sim_address(3, 27901));
+  gn::open_sim_transport(viewer_port, r->net, gn::sim_address(9, 40000));
+  auto pages = std::make_unique<cn::TvPages>();
+  gn::open_sim_transport(pages->port, r->net, gn::sim_address(4, 27900));
+  cn::TvPagesConfig pc;
+  pc.source = gn::to_string(gn::sim_address(0, cn::kPortQ2));
+  pc.delay_s = 1;
+  cn::tv_pages_start(*pages, pc);
+  auto relay = std::make_unique<cn::Q2TvRelay>();
+  cn::q2_tv_relay_open_pages(*relay, watcher_port, *pages, gn::sim_address(0, cn::kPortQ2), {},
+                             r->now);
+  gn::Status said = ge::tv::tv_host_status(pages->host);
+  CHECK(said.phase == gn::StatusPhase::lobby);
+  CHECK(said.protocol == gn::protocol_id("shooters_edge", 1));
+  CHECK(std::find(said.keys.begin(), said.keys.end(),
+                  std::pair<std::string, std::string>(ge::tv::kSourceKey, pc.source)) !=
+        said.keys.end());
+  ge::tv::TvClient viewer;
+  const auto go = [&](int ticks) {
+    for (int i = 0; i < ticks; i++) {
+      r->now += 13000;
+      gn::sim_advance(r->net, r->now);
+      cn::q2_client_tick(r->player, r->now);
+      cn::q2_net_frame(r->server, r->now);
+      cn::q2_tv_relay_update(*relay, r->now);
+      if (viewer.net.transport != nullptr) ge::tv::tv_client_update(viewer, r->now);
+    }
+  };
+  go(500);
+  CHECK_MSG(relay->error.empty(), relay->error);
+  said = ge::tv::tv_host_status(pages->host);
+  CHECK(said.phase == gn::StatusPhase::playing && said.map == "hall");
+  ge::tv::tv_client_init(viewer, viewer_port, gn::sim_address(4, 27900), "page", false, 5, r->now);
+  go(500);
+  const auto recording = [&] {
+    cl::DemoUnpacker u;
+    std::vector<uint8_t> out;
+    std::string error;
+    CHECK_MSG(cl::unpack_more(u, viewer.watch.stream, out, error), error);
+    cl::Demo demo;
+    CHECK_MSG(cl::open_demo(std::move(out), demo, error), error);
+    int frames = 0;
+    while (cl::next_frame(demo, error) == cl::DemoRead::frame) frames++;
+    CHECK_MSG(demo.state.map == "hall", demo.state.map);
+    CHECK_MSG(error.empty(), error);
+    return frames;
+  };
+  const int before = recording();
+  CHECK_MSG(before > 90, std::to_string(before) + " frames");  // ten a second, from the start
+  CHECK(cn::tv_pages_status(*pages).rfind("1 ", 0) == 0);
+  cn::tv_pages_close(*pages, r->now);
 }
 
 TEST(a_recording_plays_to_viewers_at_the_games_pace_and_loops) {

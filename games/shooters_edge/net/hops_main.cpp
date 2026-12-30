@@ -512,7 +512,8 @@ int run(int argc, char** argv) {
   if (kHop != Hop::proxy) {  // the proxies are listed nowhere
     // A TV that plays recordings of its own relays no game's broadcast.
     const bool own = kHop == Hop::tv && o.playlist.empty() && o.playlists.empty() &&
-                     o.sources.empty() && o.module != nullptr && o.module->tv_own_masters;
+                     o.sources.empty() && o.module != nullptr && o.module->tv_own_masters &&
+                     o.web <= 0;  // a TV for pages is listed where a hub looks
     std::vector<std::string> said;
     if (!sn::program_masters(own ? o.module : nullptr, o.master, o.shared_servers, o.masters, said,
                              error))

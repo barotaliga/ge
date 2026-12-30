@@ -25,6 +25,7 @@
 #include "net/transport.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/net/tv_delay.hpp"
+#include "shooters_edge/net/tv_pages.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_tv.hpp"
 #include "shooters_edge/q2/net/q2_tv_face.hpp"
@@ -48,6 +49,8 @@ struct Q2TvRelay {
   gn::Transport* face_port = nullptr;     // the caller's, the viewers'
   Q2ClientEnd watcher;
   std::unique_ptr<client::Q2Broadcast> broadcast;
+  TvPages* pages = nullptr;  // the caller's node browsers join, in the node's and the face's place
+  bool begun = false;        // the broadcast's header is written
   ge::tv::Node node;
   ge::tv::Watch watch;
   client::DemoUnpacker unpacker;
@@ -68,6 +71,11 @@ struct Q2TvRelay {
 // `face_port`. `now_us` is the caller's clock.
 void q2_tv_relay_open(Q2TvRelay& r, gn::Transport& watcher_port, gn::Transport& face_port,
                       const gn::Address& server, const Q2TvRelayConfig& cfg, int64_t now_us);
+// The match for browsers instead (`pages`, net/tv_pages.hpp, opened by the caller with the delay):
+// the watcher's broadcast goes to that node, and there is no face. Its header waits for the
+// watcher to be in the match, so the node says it plays only once it does.
+void q2_tv_relay_open_pages(Q2TvRelay& r, gn::Transport& watcher_port, TvPages& pages,
+                            const gn::Address& server, const Q2TvRelayConfig& cfg, int64_t now_us);
 // Every millisecond or so: the watcher, the broadcast, the node, the face.
 void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us);
 void q2_tv_relay_close(Q2TvRelay& r);

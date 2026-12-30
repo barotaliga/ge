@@ -117,6 +117,17 @@ void q2_tv_relay_open(Q2TvRelay& r, gn::Transport& watcher_port, gn::Transport& 
   dial(r, now_us);
 }
 
+void q2_tv_relay_open_pages(Q2TvRelay& r, gn::Transport& watcher_port, TvPages& pages,
+                            const gn::Address& server, const Q2TvRelayConfig& cfg, int64_t now_us) {
+  r.cfg = cfg;
+  r.server = server;
+  r.watcher_port = &watcher_port;
+  r.pages = &pages;
+  r.broadcast = std::make_unique<client::Q2Broadcast>();
+  r.broadcast->keyframe_levels = true;
+  dial(r, now_us);
+}
+
 void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
   const double now = static_cast<double>(now_us) / 1e6;
   const int64_t now_ms = now_us / 1000;
@@ -132,6 +143,15 @@ void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
   } else {
     q2_client_tick(r.watcher, now_us);
   }
+  if (!r.begun) {
+    if (r.pages != nullptr) {
+      if (r.watcher.stage != ClientStage::active) return tv_pages_update(*r.pages, now_us);
+      client::q2_broadcast_begin(
+          *r.broadcast, 0, 0,
+          {{"map", r.watcher.demo.state.map}, {"server", gn::to_string(r.server)}});
+    }
+    r.begun = true;
+  }
   const std::vector<uint8_t>& rec = r.watcher.demo.bytes;
   while (r.taken + 4 <= rec.size()) {
     const uint32_t len = length_at(rec, r.taken);
@@ -141,10 +161,12 @@ void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
     r.taken += 4 + len;
   }
   const std::span<const uint8_t> fresh = client::q2_broadcast_fresh(*r.broadcast);
-  if (!fresh.empty() && !ge::tv::tv_feed(r.node, fresh, now_ms) && r.error != r.node.error) {
-    r.error = r.node.error;
+  ge::tv::Node& node = r.pages != nullptr ? r.pages->host.tv : r.node;
+  if (!fresh.empty() && !ge::tv::tv_feed(node, fresh, now_ms) && r.error != node.error) {
+    r.error = node.error;
     note(r, "the broadcast stopped: " + r.error);
   }
+  if (r.pages != nullptr) return tv_pages_update(*r.pages, now_us);
   // The node's delayed stream back into blocks, and the blocks to the face.
   bool more = false;
   ge::tv::tv_update(r.node, now_ms, [&](int, std::span<const uint8_t> msg) {
@@ -173,7 +195,7 @@ void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
 }
 
 void q2_tv_relay_close(Q2TvRelay& r) {
-  q2_tv_stop(r.face);
+  if (r.pages == nullptr) q2_tv_stop(r.face);
   q2_client_stop(r.watcher);
 }
 

@@ -380,14 +380,23 @@ void gen3_tv_relay_update(Gen3TvRelay<C>& relay, int64_t now_us) {
     gen3_tv_detail::rewind(relay);
   }
   gen3_tv_detail::play(relay, now_us);
-  if (relay.wire_host != nullptr) {  // our own windows: the match as the face was shown it
+  if (relay.config.wire) {  // our own windows and pages: the match as the face was shown it
     const std::vector<uint8_t> fresh = ge::gen3::tv_wire_fresh(relay.wire);
-    if (!fresh.empty() && !ge::tv::tv_feed(relay.wire_host->tv, fresh, now_us / 1000) &&
-        relay.wire_host->tv.error != relay.wire_error) {
-      relay.wire_error = relay.wire_host->tv.error;
-      relay.log.push_back("the broadcast to our own windows stopped: " + relay.wire_error);
+    const auto feed = [&](ge::tv::Node& node, std::string_view to) {
+      if (fresh.empty() || ge::tv::tv_feed(node, fresh, now_us / 1000) ||
+          node.error == relay.wire_error)
+        return;
+      relay.wire_error = node.error;
+      relay.log.push_back("the broadcast to " + std::string(to) + " stopped: " + relay.wire_error);
+    };
+    if (relay.wire_host != nullptr) {
+      feed(relay.wire_host->tv, "our own windows");
+      ge::tv::tv_host_update(*relay.wire_host, now_us);
     }
-    ge::tv::tv_host_update(*relay.wire_host, now_us);
+    if (relay.pages != nullptr) {
+      feed(relay.pages->host.tv, "the pages");
+      tv_pages_update(*relay.pages, now_us);
+    }
   }
   uint8_t bytes[gen3_tv_detail::kLargestDatagram];
   ge::net::Address from;
@@ -420,6 +429,7 @@ std::string gen3_tv_relay_status(const Gen3TvRelay<C>& relay) {
   out += ", " + std::to_string(ge::gen3::tv_face_viewers(relay.face)) + " viewers";
   if (relay.wire_host != nullptr)
     out += ", " + std::to_string(ge::tv::tv_viewer_count(relay.wire_host->tv)) + " windows";
+  if (relay.pages != nullptr) out += ", " + tv_pages_status(*relay.pages);
   return out;
 }
 
