@@ -4,7 +4,8 @@
 // `pingservers`, the prediction's world); and its TV node,
 // which `setv +set fs_basegame q2` opens: a relay that watches one server (q2_tv_relay.hpp) or a
 // recording played round and round (q2_tv_demo.hpp), each serving Quake II's clients on port
-// 27911 unless told another.
+// 27911 unless told another; with `--web` the watched server is shown to browsers instead
+// (net/tv_pages.hpp).
 //
 // ge:summary Quake II's row of the network module table: its server game, the window's join
 // ge:summary of its servers, and its TV node
@@ -45,7 +46,9 @@ constexpr int kTvPort = 27911;
 
 struct Q2TvNode {
   gn::Transport watcher, face;
+  TvPages pages;  // browsers' (`--web`), in the face's place
   Q2TvRelay relay;
+  int64_t now_us = 0;
   Q2TvFace demo_face;  // a recording's: the face fed from it, no watcher
   Q2TvDemo demo;
   bool playing = false;  // a recording rather than a server
@@ -61,6 +64,7 @@ void tv_update(void* node, int64_t now_us, std::vector<std::string>& log) {
       log.push_back(n.demo_face.log[n.face_log]);
     return;
   }
+  n.now_us = now_us;
   q2_tv_relay_update(n.relay, now_us);
   for (; n.relay_log < n.relay.log.size(); n.relay_log++) log.push_back(n.relay.log[n.relay_log]);
   for (; n.face_log < n.relay.face.log.size(); n.face_log++)
@@ -73,9 +77,11 @@ std::string tv_status(const void* node) {
     return "Quake II tv: recording frames " + std::to_string(n.demo.frames) + ", rounds " +
            std::to_string(n.demo.rounds) + (n.demo.ended ? " (ended)" : "") + ", viewers " +
            std::to_string(q2_tv_viewers(n.demo_face)) + ". ";
-  return "Quake II tv: watcher " + std::string(client_stage_name(n.relay.watcher.stage)) +
-         ", frames " + std::to_string(n.relay.watcher.frames) + ", served blocks " +
-         std::to_string(n.relay.face.blocks) + ", whole frames " +
+  const std::string watcher = "Quake II tv: watcher " +
+                              std::string(client_stage_name(n.relay.watcher.stage)) + ", frames " +
+                              std::to_string(n.relay.watcher.frames);
+  if (n.relay.pages != nullptr) return watcher + ", " + tv_pages_status(n.pages) + ". ";
+  return watcher + ", served blocks " + std::to_string(n.relay.face.blocks) + ", whole frames " +
          std::to_string(n.relay.face.whole_frames) + ", viewers " +
          std::to_string(q2_tv_viewers(n.relay.face)) + ". ";
 }
@@ -86,6 +92,7 @@ void tv_close(void* node) {
     q2_tv_stop(n->demo_face);
   else
     q2_tv_relay_close(n->relay);
+  if (n->relay.pages != nullptr) tv_pages_close(n->pages, n->now_us);
   delete n;
 }
 
@@ -101,12 +108,31 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
       next = "name a recording of Quake II (.dm2)";
       return false;
     }
-  } else if (!o.has_server) {
+  } else if (!o.has_server && !o.has_watch) {
     error = "a Quake II TV watches one server or plays one recording";
     next = "--server=<host:port> or --demo=<file.dm2>";
     return false;
   }
-  if (!gn::open_udp_transport(n->face, bind, &error)) {
+  // Quake II has no stream port: a server named either way is watched as a spectator.
+  gn::Address server = o.has_watch ? o.watch : o.server;
+  if (server.port == 0) server.port = kPortQ2;
+  // For pages the port is our TV's own, where a hub asks what the node shows; Quake II's clients
+  // have the face when no page is asked for.
+  const bool to_pages = o.web_port > 0 && o.demo.empty();
+  if (to_pages) {
+    TvPagesConfig pc;
+    pc.name = name;
+    pc.source = !o.match_of.empty() ? o.match_of : gn::to_string(server);
+    pc.delay_s = tv_delay(o.delay_s, false);
+    pc.web_port = static_cast<uint16_t>(o.web_port);
+    pc.masters = o.masters;
+    pc.seed = tv_pages_seed();
+    if (!tv_pages_open(n->pages, bind, pc, error)) {
+      error = "the TV node did not open on " + gn::to_string(bind) + ": " + error;
+      next = "pick a free --port (and --web)";
+      return false;
+    }
+  } else if (!gn::open_udp_transport(n->face, bind, &error)) {
     error = "the TV's socket did not open on " + gn::to_string(bind) + ": " + error;
     next = "pick a free --port";
     return false;
@@ -120,6 +146,7 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
     said = "Quake II tv on " + gn::to_string(bind) + ", playing " + o.demo + " round and round";
   } else {
     if (!gn::open_udp_transport(n->watcher, gn::ipv4(0, 0, 0, 0, 0), nullptr)) {
+      if (to_pages) tv_pages_close(n->pages, 0);
       error = "the watcher's socket did not open";
       next = "check the machine's sockets";
       return false;
@@ -131,11 +158,17 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
     rc.delay_s = tv_delay(o.delay_s, false);  // a spectator on a live server
     rc.first_qport = start_qport(gn::local_process_id(),
                                  std::chrono::system_clock::now().time_since_epoch().count());
-    q2_tv_relay_open(n->relay, n->watcher, n->face, o.server, rc, 0);
+    if (to_pages)
+      q2_tv_relay_open_pages(n->relay, n->watcher, n->pages, server, rc, 0);
+    else
+      q2_tv_relay_open(n->relay, n->watcher, n->face, server, rc, 0);
     char behind[32];
     std::snprintf(behind, sizeof(behind), "%.0f", rc.delay_s);
-    said = "Quake II tv on " + gn::to_string(bind) + ", watching " + gn::to_string(o.server) +
-           ", " + behind + " s behind";
+    said = "Quake II tv on " + gn::to_string(bind) + ", watching " + gn::to_string(server) + ", " +
+           behind + " s behind";
+    if (to_pages)
+      said += ", browsers on tcp " + std::to_string(o.web_port) +
+              (o.masters.empty() ? "" : ", listed at the masters");
   }
   out.node = n.release();
   out.update = &tv_update;
@@ -283,6 +316,7 @@ const NetModule q2_net_module{
     .server_game = &q2_game,
     .tv_port = kTvPort,
     .tv_open = &tv_open,
+    .tv_watch_web = true,
     .port = kPortQ2,
     .rcon_unjoined = "You must be connected, or set rcon_address, to send rcon commands.",
     .connect_second =

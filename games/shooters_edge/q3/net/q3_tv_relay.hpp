@@ -20,6 +20,7 @@
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/net/q3_tv_face.hpp"
 #include "shooters_edge/q3/net/q3_tv_wire.hpp"
 
@@ -30,6 +31,7 @@ struct Q3Relayed : Q3Watched {
   static constexpr const char *kId = "q3", *kTitle = "Quake III Arena";
   static constexpr std::string_view kHeartbeatWord = kQ3HeartbeatWord, kFollowNext = "follownext",
                                     kEnding = ".dm_68";
+  static constexpr const ge::gen3::PackGame& kPacks = kQ3PackGame;
   static constexpr int kTvPort = 27961, kMasterPort = kQ3MasterPort, kGamePort = kPortQ3;
   static std::string seat_info(const std::string& name, const std::string& password);
   static int rider(const Q3PlayerState& p) { return p.client; }

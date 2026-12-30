@@ -130,6 +130,18 @@ bool mount_packs(const ge::web::ViewerArgs& a, cl::SearchPath& files, ge::web::F
   return true;
 }
 
+// The files of `map` asked of the hub by the map's name and mounted over the rest: a broadcast
+// went on to a map the page did not come with. The page's packs name the hub's game (--game).
+bool fetch_map(const ge::web::ViewerArgs& a, const std::string& map, cl::SearchPath& files,
+               ge::web::FileStore& store, std::string& error) {
+  std::vector<uint8_t> bytes;
+  size_t n = 0;
+  if (!ge::web::fetch_listed(ge::web::map_list_url(map, a.game), store, bytes, n, error,
+                             "Loading " + map + "..."))
+    return false;
+  return bytes.empty() || cl::add_archive(files, map + ".pak", std::move(bytes), error);
+}
+
 // A live broadcast's end of the page: the node's socket, the stream as it grows, the recording.
 struct Live {
   int socket = -1;
@@ -362,6 +374,8 @@ int main(int argc, char** argv) {
     if (st == cl::TimedemoStep::new_level) {
       ge::web::say("Loading " + read.map + "...");
       map = cl::load_named_map(files, read.map, error);
+      if (!map && fetch_map(args, read.map, files, kept, error))
+        map = cl::load_named_map(files, read.map, error);
       if (!map)
         return fail("This hub does not have the map " + read.map + ", so the demo cannot be shown.",
                     error);
@@ -383,7 +397,7 @@ int main(int argc, char** argv) {
       // The recording's own game: its palette, its models' families.
       const cl::GameAdapter& game = s.module != nullptr && s.module->adapter != nullptr
                                         ? s.module->adapter()
-                                        : cl::home_adapter();
+                                        : cl::adapter_of(args.game);
       watched.open(files, game);
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
                                     watched.weapons(), error, cl::demo_models(read, made), game);
