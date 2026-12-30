@@ -223,7 +223,8 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   bool version_unfetched = false;  // the server would not hand out its version
   bool web_version = false;        // the server's version of the map asked from its web address
   bool map_refused = false;
-  MapWanted map_wanted;  // the version the server said it plays, read off its refusal
+  bool repo_took = false;  // the map sent came from a map repository
+  MapWanted map_wanted;    // the version the server said it plays, read off its refusal
   // The player's own map sites (ClientConfig::map_sources) asked for this level, `source_version`
   // while it is for the server's version of a map he has; `map_lacked`: he has no copy, and
   // neither the server nor a site gave one.

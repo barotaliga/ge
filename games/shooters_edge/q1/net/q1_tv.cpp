@@ -195,6 +195,8 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
     wc.delay_s = tv_delay(o.delay_s, false);  // a spectator on a live server
     wc.web_port = static_cast<uint16_t>(o.web_port);
     wc.masters = masters;
+    wc.map_folders = o.map_folders;
+    wc.map_sources = o.map_sources;
     wc.seed = clock_seed();
     if (!watch_tv_open(n->watch, bind, o.watch, wc, error)) {
       error = "the TV node did not open on " + gn::to_string(bind) + ": " + error;

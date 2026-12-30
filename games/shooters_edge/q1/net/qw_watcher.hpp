@@ -41,7 +41,8 @@ struct QwWatcher {
   ge::tv::GrowingFile cast;
   size_t fed = 0;  // of the recording's bytes, those handed to the broadcast
   bool ended = false;
-  bool follow = true;  // ride a player's view (set before `watcher_start`)
+  bool in_match = false;  // it got into the match; the broadcast's clock runs from there
+  bool follow = true;     // ride a player's view (set before `watcher_start`)
   QwFollow camera;
 };
 

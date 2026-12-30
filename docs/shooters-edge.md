@@ -991,7 +991,7 @@ server's frames go on under it). Its pages are Quake's:
   from every view and fails on one pixel's difference. `r_textures_upscale`, `r_models_upscale`,
   `r_rebake`, `r_bloom` and `r_bloom_strength` are read when the world is made, so the window makes
   it again when the menu closes.
-- **The settings are kept**: every archived cvar and bind goes to `<game folder>/settings/config.cfg`
+- **The settings are kept** (where, and whether unasked: `cfg_save_auto`, [console.md](console.md)): every archived cvar and bind is saved
   when the menu closes and when the game quits, and is read back at the next start.
 - **Two looks**: the game's own (the default) and Shooter's Edge's (`cr_menu se`, below). In the
   first the menu is drawn in the pack's own

@@ -43,6 +43,7 @@
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
 #include "web/browser.hpp"
 #include "web/page_audio.hpp"
@@ -118,7 +119,6 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   ge::web::canvas_size(canvas_id, w, h);
   if (w == 0 || h == 0) return fail("The picture has no room on this page.");
   surface.configure(*device, w, h);
-  const int iw = static_cast<int>(w), ih = static_cast<int>(h);
 
   const cl::GameAdapter& game = cl::home_adapter();
   const look::Picture look;
@@ -179,6 +179,12 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     const double dt = std::min((now_ms - last_ms) / 1000.0, cl::kMostPlayStep);
     last_ms = now_ms;
     t += dt;
+    if (follow_page_size(canvas_id, *device, surface, w, h, {world.get(), night.get()})) {
+      const bool seen = touch.seen;
+      touch = cl::touch_play(static_cast<float>(w) / static_cast<float>(std::max(h, 1u)));
+      touch.seen = seen;
+    }
+    const int iw = static_cast<int>(w), ih = static_cast<int>(h);
 
     // A map the server asks for: the page has one map's files, so another plays this one again.
     if (!l.pending_map.empty()) {
