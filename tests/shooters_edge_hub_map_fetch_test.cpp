@@ -6,7 +6,6 @@
 // ge:summary Tests the hub's map fetch from a game's web map sources into its fetched folder
 // ge:keywords hub map-backends map-fetch flat-mirror fetched bsp-header
 // ge:skill net
-#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -124,7 +123,8 @@ TEST(a_version_of_a_map_is_told_by_its_name) {
   CHECK(cc::map_version_name("dm4", 0x9c6fe4bfu) == "dm4-v9c6fe4bf");
   const auto v = cc::read_map_version_name("dm4-v9c6fe4bf");
   CHECK(v.has_value() && v->map == "dm4" && v->sum == 0x9c6fe4bfu);
-  CHECK(cc::read_map_version_name("dm4-v0000000a")->sum == 10);
+  const auto low = cc::read_map_version_name("dm4-v0000000a");
+  CHECK(low.has_value() && low->sum == 10);
   for (const char* plain : {"dm4", "aerowalk-v2", "-v9c6fe4bf", "dm4-v9C6FE4BF", "dm4-v9c6fe4b"})
     CHECK_MSG(!cc::read_map_version_name(plain), std::string(plain) + " read as a version");
 }
@@ -134,8 +134,8 @@ TEST(a_page_gets_the_version_a_server_plays_and_no_other) {
   if (!open(s)) return;
   // Two versions of one map: a header with one lump of its own bytes.
   const auto version = [](uint8_t with) {
-    std::vector<uint8_t> b(4 + 15 * 8 + 64, with);
-    std::fill(b.begin(), b.begin() + 4 + 15 * 8, uint8_t{0});
+    std::vector<uint8_t> b(4 + 15 * 8, 0);
+    b.resize(b.size() + 64, with);
     b[0] = 29;
     b[4 + 8] = 4 + 15 * 8;  // the planes' lump
     b[4 + 8 + 4] = 64;
