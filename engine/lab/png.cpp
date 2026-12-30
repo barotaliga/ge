@@ -104,7 +104,7 @@ bool write_file(const std::string& path, std::span<const uint8_t> bytes) {
 namespace {
 
 // `height` rows of `width` pixels of `channels` bytes each as a PNG of `color_type` (0 grey, 2
-// RGB), each row under the filter (none, sub, up, paeth) whose bytes sum smallest as signed
+// RGB, 6 RGBA), each row under the filter (none, sub, up, paeth) whose bytes sum smallest as signed
 // values, the usual guess at what deflates best; `pixel(x, y, c)` gives a pixel's channel.
 template <class Pixel>
 std::vector<uint8_t> encode_filtered(int width, int height, int channels, uint8_t color_type,
@@ -160,6 +160,13 @@ std::vector<uint8_t> encode_png_grey(int width, int height, std::span<const uint
 std::vector<uint8_t> encode_png_rgb(int width, int height, std::span<const uint8_t> rgba) {
   const size_t w = static_cast<size_t>(width);
   return encode_filtered(width, height, 3, 2, [&](int x, int y, int c) {
+    return rgba[(static_cast<size_t>(y) * w + static_cast<size_t>(x)) * 4 + c];
+  });
+}
+
+std::vector<uint8_t> encode_png_rgba(int width, int height, std::span<const uint8_t> rgba) {
+  const size_t w = static_cast<size_t>(width);
+  return encode_filtered(width, height, 4, 6, [&](int x, int y, int c) {
     return rgba[(static_cast<size_t>(y) * w + static_cast<size_t>(x)) * 4 + c];
   });
 }

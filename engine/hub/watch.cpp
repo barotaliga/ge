@@ -10,15 +10,18 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <utility>
 #include <vector>
 
 #include "core/json_write.hpp"
 #include "forward/forward.hpp"
 #include "hub/archive.hpp"
+#include "hub/board.hpp"
 #include "hub/content.hpp"
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
+#include "hub/map_tiles.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/skin.hpp"
 #include "hub/stills.hpp"
@@ -44,9 +47,21 @@ std::string live_words() {
          ".then(function(t){var d=new DOMParser().parseFromString(t,\"text/html\");"
          "[\"live-match\",\"live-watching\",\"live-score\"].forEach(function(id){"
          "var a=document.getElementById(id),b=d.getElementById(id);"
-         "if(a&&b)a.innerHTML=b.innerHTML;});}).catch(function(){});}"
+         "if(a&&b)a.innerHTML=b.innerHTML;});dispatchEvent(new "
+         "Event(\"scores\"));}).catch(function(){});}"
          "document.addEventListener(\"visibilitychange\",live);setInterval(live," +
          std::to_string(kPageRefreshS * 1000) + ");})();</script>";
+}
+
+// The player the picture follows, marked in the scores beside it: the game says who when it changes
+// (web/browser.hpp's `page_following`: his raw name in hex, as the board's rows have it), and the
+// mark is put back on scores that were just taken from a fresh copy of the page.
+std::string follow_script() {
+  return "<script>(function(){var who=document.documentElement.dataset.following||\"\";"
+         "function mark(){document.querySelectorAll(\"#live-score [data-p]\").forEach("
+         "function(e){e.classList.toggle(\"on\",who!=\"\"&&e.dataset.p==who);});}"
+         "addEventListener(\"following\",function(e){who=e.detail;mark();});"
+         "addEventListener(\"scores\",mark);mark();})();</script>";
 }
 
 // The page's <main>, wide from the first paint for a visitor who chose the theatre before.
@@ -338,12 +353,13 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
   const std::string top = head(spec, said_name(skin, title), false);
   std::string h = top + nav(spec, "") + watch_main();
-  h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
+  h += "<div class=\"head\"><h2>" + letters_html(skin, title) + "</h2>";
   if (source) {
     const gn::Status& s = source->status;
     h += "<p class=\"meta\" id=\"live-match\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) +
          "</b> · " + html_escape(s.map) + "</p>";
   }
+  h += "</div><section class=\"stage\">";
   const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
                           source ? &source->status : nullptr};
   if (gate.state == MapWant::fetching) {
@@ -382,8 +398,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   }
   h += "</section><aside>";
   if (source) {
-    h += "<h3>Scoreboard</h3><div id=\"live-score\">" +
-         scoreboard_html(spec, source->status, skin) + "</div>";
+    h += side_scores(spec, source->status, look, skin);
   }
   if (!others.empty()) {
     h += "<h3>Also live</h3><ul class=\"also\">";
@@ -395,7 +410,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     }
     h += "</ul>";
   }
-  h += "</aside></main>" + (gate.refresh_s > 0 ? "" : live_words()) + foot(true);
+  h += "</aside></main>" + (gate.refresh_s > 0 ? "" : live_words() + follow_script()) + foot(true);
   return worn(skin, look,
               gate.refresh_s > 0 ? loading_page(spec, title, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), kPageRefreshS));
@@ -414,11 +429,11 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   const GameSkin* skin = site.stills ? site.stills->skin(game) : nullptr;
   const std::string top = head(spec, title, false);
   std::string h = top + nav(spec, "Demos") + watch_main();
-  h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
+  h += "<div class=\"head\"><h2>" + letters_html(skin, title) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(r->mode.empty() ? "-" : r->mode) + "</b> · " +
        html_escape(map_text(spec, r->map)) + " · " + utc_text(r->start_s);
   if (!r->server.empty()) h += " · " + html_escape(r->server);
-  h += "</p>";
+  h += "</p></div><section class=\"stage\">";
   ContentPack pack;
   std::string why;
   // A run needs no content: the viewer grows its world again from the log's setup.
@@ -455,7 +470,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     if (link_host(site.host)) h += "?hub=" + site.host;
     h += "\">Play in the game</a>";
   }
-  h += "<a class=\"small\" href=\"/" + row_path(*r) + "\" download>Download</a>";
+  h += save_glyph("/" + row_path(*r));
   if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
   h += size_buttons() + "</p></section><aside><h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
@@ -478,20 +493,33 @@ std::vector<std::string> play_maps(const HubSpec& spec, const Site& site) {
 
 // `/play`: the maps the packs beside the viewer hold, each a Play page.
 Answer play_list(const HubSpec& spec, const Site& site) {
-  std::string h = head(spec, "Play", false) + nav(spec, "Play") + "<main><h2>Play</h2>";
+  std::string h = nav(spec, "Play") + "<main><h2>Play</h2>";
+  std::string links;
+  int waiting = 0;  // pictures still to be drawn: the page asks again until they are
   const std::vector<std::string> maps = play_maps(spec, site);
   if (!built(site, player_name(spec)) || maps.empty()) {
     h += "<p class=\"none\">This hub does not serve the game to play in a browser yet. Join a "
          "server from <a href=\"/\">the front page</a> in the game instead.</p>";
   } else {
     h += "<p>Play a match against bots here in the page, on any map this hub holds. The game "
-         "runs in your browser; only the map's own files are downloaded.</p><ul class=\"maps\">";
-    for (const std::string& m : maps)
-      h += "<li><a href=\"/play/" + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
-    h += "</ul>";
+         "runs in your browser; only the map's own files are downloaded.</p>";
+    std::vector<MapTile> tiles;
+    for (const std::string& m : maps) {
+      std::string game;  // the first whose content holds it
+      for (const std::string& g : spec.games)
+        if (game.empty() && site.stills && site.stills->holds(g, m)) game = g;
+      tiles.push_back({game, m, "/play/" + m});
+    }
+    h += map_tiles(site.stills, tiles, waiting);
+    std::set<std::string> games;
+    for (const MapTile& t : tiles) games.insert(t.game);
+    for (const std::string& g : games)
+      if (site.stills && site.stills->skin(g)) links += skin_link(g);
   }
   h += "</main>" + foot();
-  return html(200, std::move(h), 3600);
+  h.insert(0, head(spec, "Play", waiting > 0, waiting > 0 ? 10 : 0));
+  h.insert(h.find("</head>"), links);
+  return html(200, std::move(h), waiting > 0 ? 0 : 3600);
 }
 
 // `/play/{map}`: a match on the map in the page, its files in one pack.
@@ -509,9 +537,9 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
     if (look.empty() && site.stills && site.stills->holds(g, map)) look = g;
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
   std::string h = head(spec, title, false) + nav(spec, "Play") + watch_main();
-  h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
+  h += "<div class=\"head\"><h2>" + letters_html(skin, title) + "</h2>";
   h += "<p class=\"meta\"><b>deathmatch</b> · " + html_escape(title) + " · you and " +
-       std::to_string(kPlayBots) + " bots</p>";
+       std::to_string(kPlayBots) + " bots</p></div><section class=\"stage\">";
   ContentPack pack;
   std::string why;
   const std::string content =
@@ -585,9 +613,9 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
   const std::string top = head(spec, said_name(skin, s.name), false);
   std::string h = top + nav(spec, "") + watch_main();
-  h += "<section class=\"stage\"><h2>" + letters_html(skin, s.name) + "</h2>";
+  h += "<div class=\"head\"><h2>" + letters_html(skin, s.name) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
-       html_escape(s.map) + "</p>";
+       html_escape(s.map) + "</p></div><section class=\"stage\">";
   const LoadingLook scene{s.map, look, site.stills, &s};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
@@ -602,8 +630,8 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
-  h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) + "</aside></main>" +
-       foot(true);
+  h += "</section><aside>" + side_scores(spec, s, look, skin) + "</aside></main>" +
+       follow_script() + foot(true);
   return worn(skin, look,
               gate.refresh_s > 0 ? loading_page(spec, s.name, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), kPageRefreshS));

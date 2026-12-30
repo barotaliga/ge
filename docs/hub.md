@@ -298,7 +298,14 @@ its look itself; `dress_page` does it for every other HTML answer on its way out
 | `banner`, `banner_tiles` | The console's picture: one emblem in the middle, or a texture that repeats | no banner |
 | `tile` | Repeated behind the page | the ground colour |
 | `ground`, `panel`, `ink`, `dim`, `line`, `accent` | The colours, chosen by eye from the game's own console and menus | greys |
-| `smooth` | The pictures filtered; else each texel a crisp square | crisp |
+| `smooth` | The pictures are fine as they are and are filtered; else the banner's and the tile's texels are crisp squares, and the letters are drawn again (below) | crisp |
+
+COARSE LETTERS ARE DRAWN AGAIN, for every game alike (`engine/hub/smooth.hpp`): a sheet whose cells
+are narrower than 24 texels, and the board's pictures with it, go through the texture grower
+([`blueprint.md`](blueprint.md)) at four times the size. It takes seconds a game, once: the stills'
+worker does it before any still, and keeps the result under `<stills>/letters/` by a hash of the
+source. Until it is there a page shows the coarse ones, and asks for its stylesheet again. A game
+gives its letters as they are in its content and does nothing for this.
 
 Each name is still text (see-through under its letters, and said whole to a screen reader), so it
 can be found and copied. Which game a match is of is the record's word (`HubStills::game_of`,
@@ -341,6 +348,11 @@ a server nobody plays on shows its map alone.
 EVERY CARD OF ONE TO FOUR PLAYERS IS AS HIGH AS THE NEXT (`match_picture`'s `least_players`): the
 board keeps the room of the taller of four players each for themselves and four in two teams, and the
 teams' bar and the watchers' line keep their places when empty. Only more players make a card higher.
+
+BESIDE THE PICTURE THAT PLAYS (Watch, Play here) stands the same board without a map behind it
+(`side_scores`), its top level with the picture's. The player the picture follows is marked in it:
+the viewer says who (`web::page_following`, his name as the wire has it), and every name in the board
+says whose it is (`data-p`).
 
 The same picture is used wherever a match is shown:
 
@@ -557,7 +569,7 @@ the same C++ as the game.
 | Its match | `--play=<map>` with `--bots=<n>` (`web/viewer_args.hpp`): the game's own listen server on the map, in the page's WebAssembly; the lobby seats the bots, every seat ready, the countdown, then the match. A map change the server asks for that the page's files lack plays the map again. The match is the visitor's alone; nothing leaves the page |
 | Its hands | `engine/web`'s `take_play_input`: the canvas's keys held and let go (by scancode), the mouse's buttons and wheel, and the mouse's movement while the pointer is locked to the canvas (a click locks it, Escape lets it go), as the engine's `input::InputState`; the game reads it as its window does (Shooter's Edge's default keys, `controls.hpp`) |
 | Its content | A map's own content pack (`engine/hub/content.hpp`'s `map_content`): the game names the files a match on the map draws from (`HubSpec::map_files`: Shooter's Edge starts the match headless with bots for four seconds of game time and names the models and sounds its server lists, with the map, the basics and the pictures of the HUD, scores and menus, `client/play_content.hpp`), made once a map, named by its hash, cached a year |
-| Its pages | `/play`: the maps the packs beside the viewer hold; `/play/{map}`: the player on that map with the map's pack, the keys under it and the other maps beside it. The nav's Play appears for a game with `map_files` |
+| Its pages | `/play`: the maps the packs beside the viewer hold, each its picture (the intermission view, `map_tiles.hpp`) with its name in the game's letters; a picture not drawn yet is asked for behind the live matches' and the page looks again every 10 s until all are there; `/play/{map}`: the player on that map with the map's pack, the keys under it and the other maps beside it. The nav's Play appears for a game with `map_files` |
 
 Online, the page's datagrams go out as WebTransport datagrams and on as UDP. A page cannot send
 UDP, but it can open a WebTransport session (QUIC and HTTP/3) and send unreliable datagrams on it,

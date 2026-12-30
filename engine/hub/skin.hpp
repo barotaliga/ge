@@ -46,11 +46,16 @@ struct GameSkin {
   bool banner_tiles =
       false;            // the banner repeats (a texture) rather than standing once (an emblem)
   bool smooth = false;  // the pictures are filtered; false: a texel is a crisp square
+  float pitch = 1;      // from one glyph's cell to the next in the sheet, in cells (grown: a rim)
+  bool grown = false;   // the letters and the board's pictures were drawn again (smooth.hpp)
   bool tint = false;    // the letters are a shape: drawn in the page's ink or a ^digit's colour
   uint8_t spacing = 0;  // how much each letter closes up on the last, hundredths of a cell
   // The pictures a board may name (board.hpp), by a name of lower-case letters, digits, `_` and
   // `-`.
   std::map<std::string, CardPicture, std::less<>> pictures;
+  // The grown sheets as PNG files, by the name a page asks for ("letters.png", "p/rank.png"):
+  // packing one takes longer than a page may wait.
+  std::map<std::string, std::vector<uint8_t>, std::less<>> files;
   // Colours, 0xRRGGBB.
   uint32_t ground = 0x141414, panel = 0x0c0c0c, ink = 0xe0e0e0, dim = 0x9a9a9a, line = 0x3a3a3a,
            accent = 0x8a3a14;

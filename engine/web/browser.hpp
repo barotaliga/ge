@@ -28,7 +28,7 @@
 //
 // ge:summary The web viewer's calls on its page: fetch a file, wait for a paint, the canvas, say
 // ge:keywords web browser emscripten jspi fetch_bytes next_frame request-animation-frame canvas
-// ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status
+// ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status page_following
 // ge:keywords websocket ws_open ws_take ws_send
 // ge:keywords take_play_input pointer-lock play-in-browser webtransport wt_open wt_pipe datagram
 // ge:keywords ws_pipe ws_why websocket-fallback touch touchstart fingers
@@ -121,5 +121,10 @@ net::DatagramPipe wt_pipe(int session, const net::Address& peer);
 
 // `line` in the page's status line and the console ("" clears the status line).
 void say(const std::string& line);
+
+// The player the picture follows (the one who plays, when it is a game), by his name as the wire
+// has it: the page marks his row in the scores beside it (hub/watch.cpp's follow_script). "" when
+// it follows nobody. Cheap to call every frame: the page hears only of a change.
+void page_following(const std::string& name);
 
 }  // namespace ge::web

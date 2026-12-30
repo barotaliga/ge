@@ -52,7 +52,7 @@ letter-spacing:.1em;color:var(--dim);margin:26px 0 10px}
 small{color:var(--dim)}small.bot,td.bot{color:var(--hot)}.none{color:var(--dim)}.warn{color:var(--hot)}
 /* the bar */
 header{position:sticky;top:0;z-index:5;display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap;
-padding:12px max(16px,calc(50vw - 624px));border-bottom:1px solid var(--line);
+padding:12px max(16px,calc(50vw - var(--wide,1280px)/2 + 16px));border-bottom:1px solid var(--line);
 background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(10px);
 backdrop-filter:blur(10px)}
 .brand{display:flex;align-items:center;gap:10px;font:700 21px/1 var(--display);letter-spacing:.02em;
@@ -67,7 +67,7 @@ nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{color:var(--dim);padding:6px 11px;border-radius:999px;font-weight:600}
 nav a:hover{color:var(--ink);background:var(--panel2);text-decoration:none}
 nav a.on{color:var(--ink);background:var(--panel2)}
-main{max-width:1280px;margin:0 auto;padding:22px 16px}
+main{max-width:var(--wide,1280px);margin:0 auto;padding:22px 16px}
 footer{color:var(--dim);font-size:13px;padding:36px 16px;text-align:center}
 /* the filters and the sums */
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
@@ -153,7 +153,7 @@ grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 ul.empty li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
 color:var(--dim);overflow-wrap:anywhere}ul.empty .act{margin:10px 0 2px}
 /* what to do when a link into the game opens nothing */
-.linkhelp{max-width:1280px;margin:26px auto 0;padding:0 16px;box-sizing:border-box;font-size:13px;color:var(--dim)}
+.linkhelp{max-width:var(--wide,1280px);margin:26px auto 0;padding:0 16px;box-sizing:border-box;font-size:13px;color:var(--dim)}
 .linkhelp b{color:var(--ink)}
 .overlay{max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 margin:16px;overflow:hidden;box-shadow:var(--shadow)}.overlay table.score{margin-bottom:12px}
@@ -199,7 +199,10 @@ article.result{padding-bottom:12px}main.stats .result h2{font-size:20px;margin:1
 .result .meta{margin:4px 16px 0}
 tr.unranked td{color:var(--dim)}table.champions td{text-align:left}
 /* watching and playing */
-main.watch{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:22px}
+main.watch{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:0 22px}
+main.watch:has(aside .board){grid-template-columns:minmax(0,1fr) clamp(340px,34vw,540px)}
+:root:has(main.watch>aside .board){--wide:1680px}
+main.watch>.head{grid-column:1/-1}.theatre>.head{order:1}.theatre>aside{order:2}
 main.watch h3{margin:8px 0}
 .viewer{background:#000;aspect-ratio:16/9;max-width:100%;border-radius:var(--radius);display:flex;
 align-items:center;justify-content:center;overflow:hidden;position:relative;
@@ -212,7 +215,7 @@ html:has(main.theatre) .banner{display:none!important}
 .theatre>.stage{display:flex;flex-direction:column}
 .theatre .viewer{order:-2;width:100%;max-width:calc((100vh - 130px)*16/9);margin:0 auto;border-radius:0}
 .theatre>.stage>.act{order:-1}
-main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>aside{width:calc(100% - 32px);max-width:1248px;
+main.watch.theatre>.head,main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>aside{width:calc(100% - 32px);max-width:1248px;
 margin-left:auto;margin-right:auto}
 .viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
@@ -248,15 +251,19 @@ animation:run 1.6s ease-in-out infinite alternate}@keyframes run{to{transform:tr
 @media (prefers-reduced-motion:reduce){.load .run::before{animation-duration:6s}}
 main.watch aside{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 padding:14px 16px;align-self:start;box-shadow:var(--shadow)}
+main.watch aside:has(.board){padding:10px 0}main.watch aside:has(.board)>:not(#live-score){margin-left:16px;margin-right:16px}
 main.watch aside table.score{width:100%;margin:6px 0}
 ul.also{list-style:none;padding:0;margin:0;display:grid;gap:2px}
 ul.also li{padding:6px 8px;border-radius:8px}ul.also li:hover{background:var(--panel2)}
-ul.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;list-style:none;
-padding:0}ul.maps a{display:flex;align-items:flex-end;min-height:84px;padding:12px;border-radius:12px;
-color:#fff;font:700 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;
-text-shadow:0 2px 10px rgba(0,0,0,.35);background:linear-gradient(160deg,
-color-mix(in srgb,var(--accent) 70%,#000),color-mix(in srgb,var(--accent) 30%,#000))}
-ul.maps a:hover{text-decoration:none;filter:brightness(1.1)}
+ul.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;
+list-style:none;padding:0}ul.maps li{background:none}
+ul.maps a{display:flex;align-items:flex-end;aspect-ratio:16/9;padding:12px;border-radius:var(--radius);
+position:relative;overflow:hidden;color:#fff;border:1px solid var(--line);
+background:linear-gradient(160deg,hsl(var(--h) 30% 26%),hsl(var(--h) 30% 12%))}
+ul.maps img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+ul.maps a::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+ul.maps .mapname{position:relative;z-index:1;--gl:24px}
+ul.maps a:hover{text-decoration:none;border-color:var(--accent);filter:brightness(1.2)}
 /* the radar */
 .radar figure{margin:12px 0}svg.radar{width:100%;max-width:760px;height:auto;display:block;
 border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
@@ -281,6 +288,7 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 .btn.save,.skin .btn.save{padding:6px 9px;line-height:0}
 .save svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 /* a phone */
+@media (max-width:900px){main.watch:has(aside .board){grid-template-columns:1fr}}
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
 @media (max-width:480px){main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px}
@@ -293,8 +301,10 @@ table.players td,table.players th,table.demos td,table.demos th{padding:8px}}
 .gl{line-height:1.25}.gl b{display:inline-flex;flex-wrap:wrap;max-width:100%;vertical-align:middle}
 table.score td+td .gl b{flex-wrap:nowrap;max-width:none}
 .gl i{display:inline-block;width:1em;height:1em;overflow:hidden;color:transparent;font:inherit;line-height:1;
-font-size:max(var(--gl,16px),8px);background-size:16em 16em;-webkit-mask-size:16em 16em;mask-size:16em 16em;
-background-position:var(--g);-webkit-mask-position:var(--g);mask-position:var(--g)}
+font-size:max(var(--gl,16px),8px);--gs:calc(16em*var(--gp,1));--gr:calc((var(--gp,1) - 1)/2);
+--at:calc((var(--gx)*var(--gp,1) - var(--gr))*1em) calc((var(--gy)*var(--gp,1) - var(--gr))*1em);
+background-size:var(--gs) var(--gs);-webkit-mask-size:var(--gs) var(--gs);mask-size:var(--gs) var(--gs);
+background-position:var(--at);-webkit-mask-position:var(--at);mask-position:var(--at)}
 .gl i.sp{background:none!important;-webkit-mask:none!important;mask:none!important;width:.7em}
 .gl .c0{--c:#666}.gl .c1{--c:#ff3b3b}.gl .c2{--c:#3bff3b}.gl .c3{--c:#ffff3b}.gl .c4{--c:#4a6cff}
 .gl .c5{--c:#3bffff}.gl .c6{--c:#ff3bff}.gl .c7{--c:#fff}
@@ -307,7 +317,7 @@ html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 :root .skin .map,:root.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
 .skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}
-html.skin main.watch h2{--gl:24px}
+html.skin main.watch h2{--gl:24px}.skin main.watch .sheet .gl{--gl:calc(var(--u)*var(--h))}
 .skin tr.team td{background:var(--t)}.skin table.score tr td.own{background:var(--t);box-shadow:none}
 .skin tr.team .dot{display:none}.skin .viewer,.skin main.watch aside{border-radius:0}
 tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing{color:var(--dim)}
@@ -333,6 +343,9 @@ min-height:calc(100cqw*var(--least,0))}
 .sheet img{image-rendering:var(--px)}
 .sheet .t{white-space:nowrap;line-height:0;--gl:calc(var(--u)*var(--h));transform-origin:0 0;
 transform:scaleX(calc(var(--w)/var(--h)))}
+/* the player the picture beside the scores follows (watch.cpp follow_script) */
+.sheet .t.on::before{content:"";position:absolute;z-index:-1;left:-100cqw;right:-100cqw;top:-12%;bottom:-12%;
+background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .sheet .sh{filter:drop-shadow(calc(var(--gl)/8) calc(var(--gl)/8) 0 #000)}
 .sheet .gl,.sheet .gl b{display:inline-flex;flex-wrap:nowrap;max-width:none;line-height:1}
 .sheet .t .gl i{flex:none;margin-right:0;font-size:var(--gl)}.sheet .t .gl i.sp{width:1em}
@@ -342,7 +355,7 @@ transform:scaleX(calc(var(--w)/var(--h)))}
     std::string cells = css;
     for (int c = 0; c < 256; c++) {
       char rule[48];
-      std::snprintf(rule, sizeof rule, ".g%02x{--g:%dem %dem}", c, -(c % 16), -(c / 16));
+      std::snprintf(rule, sizeof rule, ".g%02x{--gx:%d;--gy:%d}", c, -(c % 16), -(c / 16));
       cells += rule;
     }
     return cells + "\n";

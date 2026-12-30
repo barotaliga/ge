@@ -207,7 +207,7 @@ std::string card(const HubSpec& spec, const HubNode& n, bool page_forward, const
   if (pictured) {
     // Asked now, so it is drawn (or read from the disk) by the next refresh; the picture's address
     // names whether the still was there, so the page asks again once it is.
-    const bool still = stills->still(game, s.map) != nullptr;
+    const bool still = stills->ask(game, s.map) == StillState::ready;
     h += "<img class=\"shot\" src=\"/card/" + html_escape(addr) +
          ".jpg?v=" + std::to_string(n.changes) + (still ? "s" : "") +
          "\" width=\"960\" height=\"540\" alt=\"" + html_escape(s.mode) + " on " +

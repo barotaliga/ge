@@ -140,3 +140,28 @@ TEST(hub_board_a_card_is_as_high_for_one_player_as_for_four_and_an_empty_one_kee
   CHECK(least(h) == least(board_html(HubSpec{}, Status{}, "q1", skin(), 4)));
   CHECK(least(board_html(HubSpec{}, one, "q1", skin())).empty());
 }
+
+TEST(hub_board_beside_a_picture_every_name_says_whose_it_is) {
+  HubSpec spec;
+  spec.stills.board = [](std::string_view, const Status&, BoardSheet& out) {
+    for (const char* text : {"red  high ", "someone with a", "highest"}) {
+      BoardItem i;
+      i.kind = BoardItem::Kind::letters;
+      i.text = text;
+      out.items.push_back(i);
+    }
+    return true;
+  };
+  Status s;
+  s.players = {player("high", 9, 9, "red"), player("someone with a long name", 3, 9, "")};
+  const GameSkin look = skin();
+  const std::string h = side_scores(spec, s, "q1", &look);
+  CHECK(has(h, "id=\"live-score\"") && !has(h, "/still/"));
+  CHECK(has(h, "data-p=\"68696768\""));                        // "high", his team before it
+  CHECK(has(h, "data-p=\"736f6d656f6e6520776974682061206c"));  // cut short, whole here
+  size_t marks = 0;
+  for (size_t at = h.find("data-p"); at != std::string::npos; at = h.find("data-p", at + 1))
+    marks++;
+  CHECK(marks == 2);                                              // "highest" is nobody
+  CHECK(has(side_scores(spec, s, "q1", nullptr), "Scoreboard"));  // no look: the table
+}

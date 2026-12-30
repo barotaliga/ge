@@ -204,7 +204,7 @@ TEST(the_demo_page_plays_the_file_by_hash) {
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + row.sha, 0, site, a) && a.code == 200);
   CHECK(has(a.body, "\"--demo=/" + archive_path(row.sha) +
                         "\",\"--pack=/viewer/pak0.pak\",\"--pack=/viewer/pak1.pak\""));
-  CHECK(has(a.body, "test-game://demo/" + row.sha) && has(a.body, "Download"));
+  CHECK(has(a.body, "test-game://demo/" + row.sha) && has(a.body, "class=\"btn save\""));
   CHECK(has(a.body, "Final") && has(a.body, "ann"));
   CHECK(!has(a.body, "/radar/"));  // no radar track, no Map link
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + std::string(64, 'f'), 0, site, a));
