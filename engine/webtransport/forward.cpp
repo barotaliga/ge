@@ -27,12 +27,20 @@ bool pipe_send(void* ctx, const net::Address& to, const uint8_t* data, size_t si
   WebForward& w = *static_cast<WebForward*>(ctx);
   if (to.family != net::Family::sim || to.port != kSessionPort) return false;
   const uint32_t number = net::sim_node(to);
-  if (find_session(w, number) == nullptr) return false;
-  if (size > kMaxDatagram) {
+  WebForward::Session* s = find_session(w, number);
+  if (s == nullptr) return false;
+  if (s->pieces ? !net::pieces_hold(s->out, size) : size > kMaxDatagram) {
     w.stats.too_big++;
+    if (s->too_big++ == 0)
+      w.log.push_back("page " + net::to_string(s->peer) + ": dropped a datagram of " +
+                      std::to_string(size) + " bytes, too big for its session" +
+                      (s->pieces ? "" : "; its player is older than this forwarder, update it"));
     return false;
   }
-  if (!w.server.send(number, data, size)) return false;
+  const auto send = [&w, number](const uint8_t* d, size_t n) {
+    return w.server.send(number, d, n);
+  };
+  if (!(s->pieces ? net::split_send(s->out, data, size, send) : send(data, size))) return false;
   w.stats.datagrams_out++;
   return true;
 }
@@ -68,7 +76,11 @@ void opened(WebForward& w, const Event& e) {
   }
   c->connected = true;  // the session is the route: nothing more to set up
   c->name = net::to_string(e.peer) + " (page)";
-  w.sessions.push_back({e.session, e.peer});
+  WebForward::Session s;
+  s.number = e.session;
+  s.peer = e.peer;
+  s.pieces = net::names_pieces(e.path);
+  w.sessions.push_back(std::move(s));
   w.stats.opened++;
   w.log.push_back("page " + net::to_string(e.peer) + " to " + net::to_string(to));
 }
@@ -78,7 +90,8 @@ void closed(WebForward& w, const Event& e) {
   if (s == nullptr) return;
   if (forward::HopClient* c = forward::forward_client(w.fwd, session_address(e.session)))
     forward::forward_drop(w.fwd, *c);
-  w.log.push_back("page " + net::to_string(s->peer) + " left: " + e.why);
+  w.log.push_back("page " + net::to_string(s->peer) + " left: " + e.why +
+                  (s->too_big > 0 ? "; too_big " + std::to_string(s->too_big) : ""));
   w.stats.closed++;
   w.sessions.erase(w.sessions.begin() + (s - w.sessions.data()));  // s points into w.sessions
 }
@@ -132,7 +145,12 @@ void web_forward_update(WebForward& w, int64_t now_us) {
         opened(w, e);
         break;
       case Event::Kind::datagram:
-        if (find_session(w, e.session) != nullptr) {
+        if (WebForward::Session* s = find_session(w, e.session)) {
+          if (s->pieces) {
+            std::vector<uint8_t> whole;
+            if (!net::join_piece(s->in, e.data.data(), e.data.size(), whole)) break;
+            e.data = std::move(whole);
+          }
           w.stats.datagrams_in++;
           w.arrived.push_back({session_address(e.session), std::move(e.data)});
         }
