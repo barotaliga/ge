@@ -669,6 +669,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->book = p.book;
   view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;
+  view->own_steps = p.own_steps;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
   guns_heard(s, p, *view);
@@ -877,6 +878,7 @@ void rtcw_look_ahead(Demo& d, const gc::RtcwPlayerState& ahead, ge::shooter::Vec
   v.player = ahead;
   v.player.origin[0] = at.x, v.player.origin[1] = at.y, v.player.origin[2] = at.z;
   hear_own_ahead(d.state, *p, ahead);
+  v.own_steps = p->own_steps;
   fall_seen(*p, ahead);
   RunOn& run = p->run_on;
   if (!std::exchange(run.on, true)) run.eye_ms = p->time_ms;
@@ -931,6 +933,7 @@ FrameThings rtcw_frame_things(const DemoState& s) {
   if (v->map && rtcw_own_view().fog) things.distance_fog = &v->fog;
   things.material_swaps = v->swaps;
   things.unlit = v->scene.night;
+  things.own_steps = v->own_steps;
   return things;
 }
 
