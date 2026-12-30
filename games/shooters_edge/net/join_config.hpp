@@ -85,6 +85,10 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
   // each map asked by its name alone): asked last, for a map the game lacks that the server does
   // not hand out, and for the server's version of one it has. "": none.
   std::string map_sources;
+  // Asked instead of `map_sources` for the server's version of a map (its word and the checksum
+  // the refusal named), by a page, which reaches no site but its hub: the map's bytes, empty when
+  // the hub has none. It may take its time: the caller waits.
+  std::function<std::vector<uint8_t>(const std::string& map, uint32_t sum)> version_from;
   // THE MAP'S VERSIONS (shooters_edge/classic/content/map_versions.hpp): the other versions of a
   // map kept from servers before (path in the game, bytes), and the one the first `prespawn` sends:
   // the version this server took last (`remembered`), else the player's own copy, else the next

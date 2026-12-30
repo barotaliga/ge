@@ -462,6 +462,12 @@ name may carry a version the game understands (`dm4-v9c6fe4bf`); the hub passes 
 game steps its fetches every turn of the hub's loop (`HubSpec::
 map_step`) and checks what it fetches (size caps, only maps' kinds, plain names); only a map's own
 name (letters, digits, `_-+.`) is handed to it (`tests/hub_map_backends_test.cpp`).
+A server may play ANOTHER VERSION of a map than the hub's packs hold, and refuse a page that joins
+with the hub's. The page then asks its hub for that version by a name that carries its checksum
+(`dm4-v9c6fe4bf`, `games/shooters_edge/classic/content/map_version_name.hpp`); Shooter's Edge's hub
+looks on the game's map sources for a copy of that checksum and no other, keeps it under that name
+beside its own, and never lists it among the maps to play. The page joins with it, and draws a free
+build in the textures of the hub's own copy.
 A record need not say which game it is of (a classic server's own status answer has no such key):
 its map is asked of every game the hub plays, in `HubSpec::games`' order.
 
