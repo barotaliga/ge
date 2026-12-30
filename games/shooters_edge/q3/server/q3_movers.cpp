@@ -233,7 +233,7 @@ void arrive(Q3Game& g, Q3Ent& e) {
 // A SECRET DOOR.
 
 // Its ways, counted in `count`: at home, aside, along, back beside its place, home again.
-enum SecretWay : int32_t { kSecretHome, kSecretAside, kSecretAlong, kSecretBack, kSecretIn };
+enum SecretWay : uint8_t { kSecretHome, kSecretAside, kSecretAlong, kSecretBack, kSecretIn };
 
 // It sets off on its next way: from where it rests to that way's end.
 void secret_leg(Q3Game& g, Q3Ent& e) {

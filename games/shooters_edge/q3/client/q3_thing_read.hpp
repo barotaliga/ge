@@ -4,7 +4,8 @@
 // (q3_things.hpp) and the effects' (q3_effect_meshes.hpp).
 //
 // ge:summary A Quake III model read with its materials, a material by name, a frame's room for it
-// ge:keywords q3 q3-thing q3_read_thing q3_burning_rocket q3_material_of q3_size_of mesh-room entity-material
+// ge:keywords q3 q3-thing q3_read_thing q3_burning_rocket q3_material_of q3_size_of
+// ge:keywords mesh-room entity-material
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
