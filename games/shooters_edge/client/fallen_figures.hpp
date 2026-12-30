@@ -56,6 +56,7 @@ struct FallIn {
   int own = 0;
   double t = 0;
   const double* eye = nullptr;
+  uint32_t jumps = 0;  // FxFrame::jumps: another number than last frame's, nobody is known
 };
 std::span<const Placed> fall_models(ge::gpu::Device* device, WorldModels& m,
                                     const ge::brush::Map& map, std::span<const Placed> placed,

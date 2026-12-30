@@ -549,7 +549,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                                            .gibbed = fx.burst_now,
                                                            .own = fx.has_own ? fx.own.entity : 0,
                                                            .t = view.time_s,
-                                                           .eye = view.eye});
+                                                           .eye = view.eye,
+                                                           .jumps = fx.jumps});
   std::span<const Placed> drawn =
       f.picture ? filtered_models(
                       f.models,

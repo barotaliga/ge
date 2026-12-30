@@ -140,7 +140,10 @@ TEST(servers_page_orders_by_interest_and_escapes) {
   CHECK(has(h, "<b>4</b> servers") && has(h, "<b>10</b> playing") && has(h, "<b>1</b> broadcast<"));
   // A map's banner hue is its name's, the same on every page; a match being played is live.
   CHECK(has(h, "class=\"map\" style=\"--h:") && has(h, "class=\"phase live\""));
-  CHECK(!has(h, "teambar"));  // no server here reports teams
+  CHECK(!has(h, "teambar\"><i"));  // no server here reports teams: its place is kept, empty
+  CHECK(!has(h, "/scoreboard/"));  // a streamer's page: no link to it among a player's
+  // A score table with room for four, however few play.
+  CHECK(has(h, "<tr><td>&nbsp;</td>"));
   CHECK(has(h, "<th>frags</th>"));
 }
 

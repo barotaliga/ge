@@ -524,6 +524,7 @@ TimedemoStep demo_seek(Timedemo& t, double timeline_s, std::string& error) {
       t.snaps.erase(after, t.snaps.end());  // taken again as the frames after it are read
     }
     t.demo.track = track;
+    if (t.demo.module_state.state) t.demo.module_state.state->take_view(t.demo.state);
   }
   TimedemoStep out = TimedemoStep::frame;
   t.seeking = true;  // no frame read on the way is drawn: none is read ahead of

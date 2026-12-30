@@ -150,7 +150,9 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   AutotrackPlan plan;   // autotrack's, worked out the first time it is on
   int plan_state = 0;   // 0 not tried, 1 made, -1 refused (the reason said once)
   DemoReplays replays;  // the action replays, and a broadcast's way back (demo_replays.hpp)
-  bool jumped = false;  // a jump was made this step: the window clears the notify lines
+  // The jumps made so far: a seek, a replay begun or left, another eye's recording taken. What is
+  // drawn off the frames before lets go of them when it changes (demo_video.hpp's demo_fx_jump).
+  uint32_t jumps = 0;
   // The player's f_demomatchstart, run on `hooks` when the recording's match starts (its
   // `DemoState::match_starts` grows).
   ge::console::Console* hooks = nullptr;
@@ -242,6 +244,13 @@ void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, d
                        double now_s, bool live);
 void playback_follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
 void playback_record(DemoPlayback& p, const Demo& d);
+
+// Whether the play bar shows at `now_s`: always under `demo_bar 2`; under 1 while paused or dragged
+// and for kBarShowS after the pointer moved or a key.
+bool playback_bar_shown(const DemoPlayback& p, double now_s);
+// Whether the mouse pointer shows over what is watched: as the bar of `demo_bar 1` does, also where
+// the bar never shows or, as Quake II's (`scr_demobar`), always.
+bool playback_pointer_shown(const DemoPlayback& p, double now_s);
 
 // The play bar into `overlay` when it shows, and the demo clock when it is on.
 void playback_draw(ge::ui::DrawList& overlay, const DemoPlayback& p, const Timedemo& t, int w,
