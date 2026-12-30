@@ -40,11 +40,10 @@
 #include "vfs/search.hpp"
 #if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
-
+#endif
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_hook.hpp"
 #include "shooters_edge/q2/defs/q2_tech_rules.hpp"
-#endif
 #endif
 
 namespace shooters_edge::client {

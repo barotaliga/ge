@@ -69,4 +69,6 @@ The other way, for `cr_monsters rtcw` in Quake and Quake II (M77gw plays them):
   the module's tables is held to them by `rtcw_lent_monsters_test`, which also plays every row against a player
   standing still at three distances. The super soldier's boss health (1300) is the proto-soldier's 600 here.
 
+A guest is as hard as the character it stands for since M159 (`cr_monsters_match`).
+
 Tests: `rtcw_lent_monsters_test`, `rtcw_worn_casts_test`, `rtcw_campaign_guest_test`, `rtcw_guest_scene_test`.
