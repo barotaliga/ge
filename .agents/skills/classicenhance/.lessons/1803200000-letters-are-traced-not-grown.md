@@ -9,3 +9,6 @@ stand round it. A new picture that is letters or numbers goes in `lettering_of` 
 An enhanced sheet is drawn filtered, so half a pixel of the next cell shows at a cell's side: the
 tracer keeps a glyph's rim clear. Whatever cuts a sheet by its ink cuts the pack's own and
 then swaps in the copy: the copy's soft sides would move the cuts.
+A step of one texel is a slope or a stroke's square end; what tells them apart is the side it stands
+out from (longer than the end: a stem, not a bend). Judge a change of these rules on every glyph of
+both sheets and the numbers, before beside after: a rule that mends a p can break a comma or a K.

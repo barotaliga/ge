@@ -136,8 +136,32 @@ std::vector<Point> cut(const Ring& ring) {
     const bool sticks_out = side(end).length == 1 && !between(end) && right(end);
     return sticks_out && !one(root) && (one(past) || (!between(past) && !one(then)));
   };
+  // Nor are the sides of a stroke's end that stands out square. `end` is that end, `root` the side
+  // it stands out from and `back` its other side, `over` and `on` the sides past those two:
+  //   - a FOOT, past a side longer than itself (the stem of a p below its bowl): round a bend the
+  //     sides grow shorter away from its end. One a texel wide has a straight back, else it is the
+  //     tip of a slope (a comma's tail, the arm of a K);
+  //   - a DROP, one texel left over at the end of a straight stroke two wide (under a T).
+  const auto stands = [&](size_t end, size_t root, size_t back, size_t over, size_t on) {
+    if (between(end) || !right(end)) return false;
+    const int wide = side(end).length;
+    if (side(root).length > wide) return wide > 1 || (side(back).length > 1 && !one(on));
+    return wide == 1 && side(root).length == 1 && side(over).length > 2 && side(back).length > 2;
+  };
+  // A texel standing out ALONE from a straight side (the bar of a 4 past its stem) is square too,
+  // and so is what goes on beside it.
+  const auto alone = [&](size_t end) {
+    return side(end).length == 1 && !between(end) && right(end) && one(end + 1) &&
+           one(end + n - 1) && (side(end + 2).length > 1 || side(end + n - 2).length > 1);
+  };
+  const auto square = [&](size_t i) {
+    const size_t back = i + 2 * n;  // so that sides before the first count from the last
+    return stands(i + 1, back - 1, i + 2, back - 2, i + 3) ||
+           stands(back - 1, i + 1, back - 2, i + 2, back - 3) || alone(i + 1) || alone(i + 2) ||
+           alone(back - 1) || alone(back - 2);
+  };
   const auto single = [&](size_t i) {
-    return one(i) && !stub(i + 1, i + 2, i + n - 1, i + 3) &&
+    return one(i) && !square(i) && !stub(i + 1, i + 2, i + n - 1, i + 3) &&
            !stub(i + n - 1, i + 2 * n - 2, i + 1, i + 2 * n - 3);
   };
   // A longer side between two single ones is a step too: a flatter stair.
