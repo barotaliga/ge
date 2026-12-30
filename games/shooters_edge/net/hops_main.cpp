@@ -87,6 +87,8 @@
 #include "server/process.hpp"
 #include "shooters_edge/client/data_folders.hpp"
 #include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/tv_playlist_host.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -145,7 +147,9 @@ void usage() {
         "      [--master=<host[:port],...>] [--server-password=<pw>] [--delay=45] [--name=<n>]:\n"
         "      a spectator on any server, its view broadcast live to game windows\n"
         "      (se -tv <host:port>) and, with --web, to browsers; listed at --master so the\n"
-        "      game's hub shows Watch on that server's card\n"
+        "      game's hub shows Watch on that server's card. A server asks for its map: it is\n"
+        "      looked for in --maps=<folder> (again for another), your own install of the game,\n"
+        "      the web folders of --map-sources=<address,...>, then asked of the server\n"
         "  setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]\n"
         "      [--name=<n>]: the recordings the list names (a file a line, then its title;\n"
         "      any format the game plays) broadcast in order, round and round, on a clock\n"
@@ -255,9 +259,11 @@ struct Options {
   bool trace = false;             // --cfg-trace: the servers folder said, and no more
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
-  gn::Address watch;      // setv --watch: the server a spectator broadcasts
-  std::string stream;     // setv --stream: one stream of a relay at --server
-  std::string match_of;   // setv --match-of: the server whose match the broadcast is
+  gn::Address watch;              // setv --watch: the server a spectator broadcasts
+  std::vector<std::string> maps;  // setv --maps: where a watched server's map is looked for
+  std::string map_sources;        // setv --map-sources: the web folders asked for one they lack
+  std::string stream;             // setv --stream: one stream of a relay at --server
+  std::string match_of;           // setv --match-of: the server whose match the broadcast is
   std::string playlist;   // setv --playlist: the list of recordings broadcast on a shared clock
   std::string playlists;  // setv --playlists: a folder of playlist files viewers browse
   std::vector<std::string> sources;  // setv --source: demo sources whose recordings they browse
@@ -274,6 +280,16 @@ gn::Address at(const std::string& bind, int port) {
   gn::Address a = gn::ipv4(0, 0, 0, 0, static_cast<uint16_t>(port));
   if (!bind.empty()) gn::parse_address(bind + ":" + std::to_string(port), a);
   return a;
+}
+
+// The folder of the player's own install of `m`'s game ("": none known).
+std::string install_folder(const sn::NetModule& m) {
+  namespace cl = shooters_edge::client;
+  const cl::DataFolders folders =
+      cl::open_folders("", ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), {});
+  cl::BaseGame base = cl::read_base_game(cl::series_settings_files(folders.root, ""), {});
+  cl::settle_installs(base, folders, {});
+  return base.dir(m.id);
 }
 
 // The hops, all of one process's kinds (only one is opened).
@@ -438,6 +454,10 @@ int run(int argc, char** argv) {
       if (!destination(v, o.watch))
         return fail("--watch=" + v + " is no address", "--watch=<server host:port>");
       o.has_watch = true;
+    } else if (kHop == Hop::tv && flag(a, "maps", v)) {
+      o.maps.push_back(v);
+    } else if (kHop == Hop::tv && flag(a, "map-sources", v)) {
+      o.map_sources = v;
     } else if (kHop == Hop::tv && flag(a, "stream", v)) {
       o.stream = v;
     } else if (kHop == Hop::tv && flag(a, "match-of", v)) {
@@ -681,6 +701,9 @@ int run(int argc, char** argv) {
     to.server = o.server;
     to.has_watch = o.has_watch;
     to.watch = o.watch;
+    to.map_folders = o.maps;
+    if (o.has_watch) to.map_folders.push_back(install_folder(*o.module));
+    to.map_sources = o.map_sources;
     to.stream = o.stream;
     to.match_of = o.match_of;
     to.name = o.name;

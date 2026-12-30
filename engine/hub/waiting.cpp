@@ -57,7 +57,7 @@ std::string follow_script(int every_s) {
 
 std::string loading_scene(const HubSpec& spec, const LoadingLook& look) {
   const GameSkin* skin = look.stills ? look.stills->skin(look.game) : nullptr;
-  const bool still = look.stills && look.stills->still(look.game, look.map) != nullptr;
+  const bool still = look.stills && look.stills->ask(look.game, look.map) == StillState::ready;
   std::string h = "<div class=\"scene map" + std::string(still ? " shot" : "") +
                   "\" style=\"--h:" + std::to_string(map_hue(look.map));
   if (still) h += ";--shot:url(/still/" + look.game + "/" + look.map + ".jpg)";

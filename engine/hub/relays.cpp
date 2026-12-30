@@ -3,6 +3,7 @@
 // ge:skill net
 // ge:test tests/hub_relays_test.cpp
 #include "hub/relays.hpp"
+#include "hub/board.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -385,10 +386,10 @@ bool relay_answer(Relays& r, Poller& p, const HubSpec& spec, std::string_view ta
   const LoadingLook scene{s.map, game, stills, &s};
   const std::string title = s.name.empty() ? text : s.name;
   const std::string top = head(spec, said_name(skin, title), false);
-  std::string h = top + nav(spec, "") + "<main class=\"watch\"><section class=\"stage\"><h2>" +
+  std::string h = top + nav(spec, "") + "<main class=\"watch\"><div class=\"head\"><h2>" +
                   letters_html(skin, title) + "</h2><p class=\"meta\"><b>" +
                   html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " + html_escape(s.map) +
-                  "</p>";
+                  "</p></div><section class=\"stage\">";
   if (starting.empty()) {
     h += loading_stop(spec, scene, why,
                       failed ? "<a class=\"btn watch\" href=\"/relay/" +
@@ -399,8 +400,7 @@ bool relay_answer(Relays& r, Poller& p, const HubSpec& spec, std::string_view ta
   }
   h += "<p class=\"act\">" +
        ways_in(spec, s, gn::to_string(at), poller_page_forward(p, at) != nullptr) +
-       "</p></section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) +
-       "</aside></main>" + foot(true);
+       "</p></section><aside>" + side_scores(spec, s, game, skin) + "</aside></main>" + foot(true);
   out = starting.empty() ? html(503, std::move(h), 0)
                          : loading_page(spec, title, top, std::move(h), kAskEveryS);
   if (skin != nullptr) wear_page(out.body, game);
