@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include "net/udp_socket.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_list.hpp"
@@ -196,20 +197,15 @@ void add_q3_remote_words(ge::console::Console& con, Remote& r) {
   con.add_command(
       "globalservers",
       "globalservers <master> <protocol> [words]: Lists the Quake III Arena servers a master "
-      "knows, the master numbered in sb_masters from 0.",
+      "knows, the master numbered from 0: those in sb_masters, then those JOIN A GAME asks.",
       [&r](Console& c, const Args& a) {
         if (a.size() < 3) {
           c.print("Usage: globalservers <master# 0-1> <protocol> [keywords]");
           return;
         }
         const ge::console::Cvar* list = c.cvars().find("sb_masters");
-        std::vector<std::string> words;
-        if (list != nullptr)
-          for (size_t at = 0; at < list->value.size();) {
-            const size_t stop = std::min(list->value.find(' ', at), list->value.size());
-            if (stop > at) words.push_back(list->value.substr(at, stop - at));
-            at = stop + 1;
-          }
+        const std::vector<std::string> words =
+            asked_masters("q3", list != nullptr ? list->value : std::string());
         const int n = std::atoi(a[1].c_str());
         gn::Address master;
         if (n < 0 || size_t(n) >= words.size() ||

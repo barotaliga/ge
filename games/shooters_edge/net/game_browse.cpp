@@ -9,6 +9,7 @@
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 
 namespace shooters_edge::net {
 
@@ -27,6 +28,8 @@ void browse_for(menu::ServersPage& page, std::string_view game_id, const std::st
   game.lan_first = m->asks.lan_first;
   game.lan_last = m->asks.lan_last;
   game.master_port = m->asks.master_port;
+  game.shipped = asked_shipped();
+  game.folder = shared_data();  // its servers folder: what every program shares, the servers met
   // A game's servers met, its hub's list and its favourites are its module's, whoever plays them.
   game.id = game.hub_game = m->id;
   game.words.plain = [](std::string_view text) { return ge::classic::plain_text(text); };

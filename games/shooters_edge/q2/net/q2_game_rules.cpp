@@ -6,6 +6,7 @@
 // ge:keywords q2-dedicated-server servergame sv_maxrate sv_minrate sv_public sv_download dmflags
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
 
 namespace shooters_edge::net {
@@ -402,6 +403,8 @@ const gs::ServerGame& make() {
     s.max_clients = 32;
     s.default_map = "q2dm1";
     s.base_dir = "baseq2";
+    s.data_folder = shared_data;
+    s.shared_game = "q2";
     s.rules = all_rules().data();
     s.rule_count = static_cast<int>(all_rules().size());
     s.names = kSettingNames;

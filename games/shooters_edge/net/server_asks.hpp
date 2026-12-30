@@ -8,13 +8,14 @@
 // ge:summary What a program asks one game's servers: queries, routes, LAN and master ports, rcon,
 // ge:summary an install's masters
 // ge:keywords server-asks net-module module-table server-query route-query lan-ports master-port
-// ge:keywords rcon install-masters server-browser game-filter
+// ge:keywords rcon install-masters shipped server-browser game-filter
 // ge:skill shooter net
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "browser/game_filter.hpp"
 #include "forward/routes.hpp"
 #include "net/server_list.hpp"
+#include "net/shared_servers.hpp"
 
 namespace shooters_edge::net {
 
@@ -52,6 +54,9 @@ struct ServerAsks {
   uint16_t silent_port = 0;
   // The masters an install's own files name (empty: none).
   std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;
+  // The masters the game ships, asked on a fresh install (net/shared_masters.hpp joins every
+  // built game's; empty: none).
+  std::span<const ge::net::ShippedServer> shipped;
 };
 
 // The remote console of the classic games: one packet for all of them, `rcon <password> <command>`

@@ -128,6 +128,9 @@ struct NetModule {
   // Whether that node, told to watch a server (`TvOpen::watch`), shows it to browsers too
   // (`TvOpen::web_port`): what lets the hub's page show a server no relay carries.
   bool tv_watch_web = false;
+  // Whether that node is listed at the game's own masters, in its protocol's words (`--master`
+  // names those), and not at the engine's, where a hub finds it.
+  bool tv_own_masters = false;
 
   // JOINING ITS SERVERS FROM THE WINDOW.
   uint16_t port;               // its servers' port when an address names none

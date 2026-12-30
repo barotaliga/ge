@@ -19,6 +19,7 @@
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q1/defs/q1_masters.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/q1_tv.hpp"
 #include "shooters_edge/q1/net/qw_admin.hpp"
@@ -183,7 +184,8 @@ const NetModule q1_net_module{
              .watchable =
                  [](const ge::net::ServerInfo& s) { return s.max_spectators > s.spectators; },
              .silent_port = kPortNetQuake,
-             .install_masters = &qw_install_masters},
+             .install_masters = &qw_install_masters,
+             .shipped = q1::kShippedMasters},
     .remote_fetching = &q1_remote_fetching,
     .listen = {.options = &listen, .commands = &add_admin_commands},
     .forward = {.port = kForwardPort,

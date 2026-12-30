@@ -101,10 +101,11 @@ struct Game {
   ge::gen3::ServerDesk desk;       // what its console answers (gen3/server_desk.hpp)
   ge::gen3::MapRotation rotation;  // sv_maprotation's maps, after the first
   std::string first_map;
-  std::vector<std::string> said;  // the console's lines the core has not printed yet
-  std::string told_part;          // a line to everyone, not finished yet (console_told)
-  std::string fault_told;         // the rules' fault the core was told of
-  ge::gen3::ToldMasters masters;  // gen3/masters.hpp
+  std::vector<std::string> said;            // the console's lines the core has not printed yet
+  std::string told_part;                    // a line to everyone, not finished yet (console_told)
+  std::string fault_told;                   // the rules' fault the core was told of
+  ge::gen3::ToldMasters masters;            // gen3/masters.hpp
+  std::vector<std::string> shared_masters;  // told beside sv_master1...: the servers folder's
   // `cr_items`, `cr_physics` and `cr_player_collision`: the remix's words for `sv_wear`,
   // `sv_physics` and `sv_body`, and `cr_grapple` and `cr_techs` for `sv_grapple` and `sv_techs`,
   // which they set while `cr_enabled` is on (`take_remix_words`).

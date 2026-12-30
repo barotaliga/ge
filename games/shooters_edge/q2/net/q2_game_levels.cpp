@@ -5,6 +5,7 @@
 // ge:keywords q2-dedicated-server create bots change-level autosave classic-master-announce
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
 
 #include <ctime>
@@ -105,6 +106,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
   g->masters.family =
       ge::classic::protocol::MasterFamily::q2;  // its own heartbeats, `setmaster` before any frame
+  g->shared_masters = announce_masters("q2", c.masters);
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   if (q2 == nullptr) {
     error = "this build has no content row for Quake II, so its game folder is unknown";

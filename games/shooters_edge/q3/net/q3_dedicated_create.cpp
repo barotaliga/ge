@@ -6,6 +6,7 @@
 // ge:keywords q3 dedicated create-server server-config sv_mapstart map-start-lines
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 
@@ -37,6 +38,7 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
 
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
+  g->shared_masters = announce_masters("q3", c.masters);
   g->content = gc::content::find_profile("q3");
   if (g->content == nullptr) {
     error =

@@ -85,6 +85,7 @@ struct RtcwWornFigure {
   std::string folder;               // the picture's `all_figures` that names it
   ge::gen3::LodModel body, weapon;  // of one piece, and what he always carries
   std::vector<RtcwWornRun> runs;    // the body's; none: it is of three pieces
+  ge::morph::Feet feet;             // of the body, or of the legs
   std::array<ge::morph::SkinFile, kRtcwWornSides> dress;
 #if SE_BUILT_Q3
   ge::gen3::LodModel legs, torso, head;
