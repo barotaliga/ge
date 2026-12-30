@@ -131,17 +131,19 @@ struct Gather {
   }
 };
 
-// The end of a recording that has no final meta: its last whole block's start.
-int64_t last_block_ms(const StreamReader& r) {
-  int64_t last = 0;
+// How far the whole blocks of a recording with no final meta reach: from the first one's start to
+// the last one's. A recorder may count from its server's start, so the first need not be at 0.
+int64_t reach_ms(const StreamReader& r) {
+  int64_t first = -1, last = 0;
   size_t at = r.at;
   BlockPeek b;
   std::string error;
   while (at < r.bytes.size() && peek_block(r.bytes, at, b, error) > 0) {
+    if (first < 0) first = b.time_ms;
     last = b.time_ms;
     at += b.size;
   }
-  return last;
+  return first < 0 ? 0 : last - first;
 }
 
 bool read_stream(std::span<const uint8_t> file, std::string_view, Demo& out, std::string& error) {
@@ -173,7 +175,7 @@ bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error
   if (end) {
     g.trailer(*end);
   } else {
-    out.duration_ms = last_block_ms(r);
+    out.duration_ms = reach_ms(r);
     set_source(out.sources, "duration_ms", kCalculated);
     if (out.recording) out.recording->complete = false;
   }

@@ -227,7 +227,8 @@ Outcome run_index(const Call& call) {
                              {"problems", num(n.problems)},
                              {"gone", num(n.gone)},
                              {"passed_over", num(n.passed_over)}});
-  o.summary = std::to_string(made.demos.size()) + " demos in " + to_name + ": " +
+  o.summary = std::to_string(made.demos.size()) +
+              (made.demos.size() == 1 ? " demo in " : " demos in ") + to_name + ": " +
               std::to_string(n.read) + " read, " + std::to_string(n.beside) +
               " from the file beside them, " + std::to_string(n.kept) + " kept, " +
               std::to_string(n.gone) + " gone";

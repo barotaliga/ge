@@ -105,7 +105,7 @@ std::vector<uint8_t> ged(const gr::Meta* end) {
   std::vector<uint8_t> out;
   gr::StreamWriter w;
   gr::stream_begin(w, header(), out);
-  for (int64_t t : {0, 1000, 2000}) {
+  for (int64_t t : {70000, 71000, 72000}) {
     gr::stream_add(w, 1, t, bytes("x"));
     gr::stream_end_block(w, true);
   }
