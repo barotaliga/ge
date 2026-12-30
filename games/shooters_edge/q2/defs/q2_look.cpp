@@ -13,6 +13,7 @@
 #include <cmath>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/classic/power_looks.hpp"
 
 namespace ge::classic {
 
@@ -71,6 +72,15 @@ int q2_texture_frame(uint32_t effects, int frame, double t) {
 }
 
 double q2_bob_units(double t) { return 5 * core::libm::sin(t * 1000 / 400); }
+
+uint32_t q2_worn(uint32_t effects) {
+  uint32_t worn = 0;
+  if ((effects & kSqQuad) != 0) worn |= kWornDamage;
+  if ((effects & kSqDoubleDamage) != 0) worn |= kWornDouble;
+  if ((effects & kSqInvulnerable) != 0) worn |= kWornWard;
+  if ((effects & (kSqHalfDamage | kSqPowerScreen)) != 0) worn |= kWornGuard;
+  return worn;
+}
 
 Q2Look q2_look(uint32_t effects, uint32_t render_fx) {
   Q2Look look;

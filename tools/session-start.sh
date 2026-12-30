@@ -122,6 +122,8 @@ esac
 if [[ "${CLAUDE_CODE_REMOTE:-}" != true && "${GE_SESSION_BUILD:-}" != 1 ]]; then
   exit 0
 fi
+# Searches pass over the GPL-3.0 modules until this session says that it works there.
+command -v node >/dev/null && { node tools/licence-fence.mjs on || true; }
 mkdir -p "$OUT"
 flock -n "$LOCK" true && echo "running $(stamp)" >"$STATUS"
 setsid nohup "$0" --worker </dev/null >/dev/null 2>&1 &

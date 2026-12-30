@@ -35,6 +35,8 @@ struct RtcwMatchOwner {
   ge::gen3::ServerSettings set;
   ge::gen3::ServerDesk desk;
   ge::gen3::ToldMasters masters;
+  // Told beside `sv_master1` and the rest: the servers folder's that say `announce 1`.
+  std::vector<std::string> shared_masters;
 };
 
 // `owner`'s settings on `cvars`; it stays where it is as long as they do.

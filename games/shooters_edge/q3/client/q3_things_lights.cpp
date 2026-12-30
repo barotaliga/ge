@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 #include "shooters_edge/q3/client/q3_worn_arm_of.hpp"
+#include "shooters_edge/q3/defs/q3_worn_powers.hpp"
 
 #include <future>
 #include <optional>
@@ -355,8 +356,8 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   }
   const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;
   const int32_t over[2] = {
-      (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
-      (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
+      !powers_drawn_ && (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
+      !powers_drawn_ && (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
   };
   const auto add = [&](ca::Q3ModelOnFrame part) {
     part.shown = on.shown;
@@ -434,6 +435,7 @@ void Q3Things::add_held(const ThingsFrame& f, const Q3SceneFigure& fig,
   if (gc::q3_flash_shown(fig.weapon, fig.firing, fig.flash_ms) && arm.has_flash &&
       mo::tag_between(weapon.model.levels[0], "tag_flash", 0, 0, 1, &tag)) {
     const float sway = (flicker(now_ms, fig.entity) - 15.5f) * (10.0f / 15.5f);
+    held_solid_ = uint32_t(list_.size());
     ca::Q3ModelOnFrame flash;
     flash.model = &arm.flash.model;
     flash.look = &arm.flash.look;
@@ -451,9 +453,12 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
                               const gc::Q3AnimTable* table, const gc::Q3FigurePose& pose,
                               float roll) {
   const size_t first = list_.size();
+  held_solid_ = 0;
   draw_own_weapon(f, scene, fig, table, pose, roll);
+  held_solid_ = held_solid_ > 0 ? held_solid_ - uint32_t(first) : uint32_t(list_.size() - first);
   held_first_ = uint32_t(first);
   held_count_ = uint32_t(list_.size() - first);
+  held_powers_ = gc::q3_worn(fig.powers, fig.red_team);
   const double age = f.classic || f.fx == nullptr ? -1 : f.fx->held_built_s;
   own_plain_ = age >= 0 && (own_plain_ || fig.flash_ms >= 0);
   if (age < 0 || own_plain_ || list_.size() == first) return;
@@ -550,8 +555,8 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
   }
   const bool unseen = (fig.powers & 1 << gc::kQ3PowerInvisibility) != 0;
   const int32_t over[2] = {
-      (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
-      (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
+      !powers_drawn_ && (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
+      !powers_drawn_ && (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
   };
   const auto add = [&](ca::Q3ModelOnFrame part) {
     part.shown = 1;
@@ -683,8 +688,8 @@ void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q
   if (unseen) gun.material = shells_.unseen;
   ca::add_q3_model(list_, f.map->light_grid, *f.look, gun);
   const int32_t over[2] = {
-      (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
-      (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
+      !powers_drawn_ && (fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0 ? shells_.suit_weapon : -1,
+      !powers_drawn_ && (fig.powers & 1 << gc::kQ3PowerQuad) != 0 ? shells_.quad_weapon : -1,
   };
   for (const int32_t shell : over) {
     if (unseen || shell < 0) continue;

@@ -81,6 +81,9 @@ constexpr GameReach kReach[] = {
      "server); q2: its items' holograms (the se-q2-models lab); q3: clocked from each pickup seen "
      "by the game's own times (a map's wait or spread is not known to a client); rtcw: it shows "
      "nothing where an item will come back"},
+    {"r_powerups", "WWWWN",
+     "q1: a carrier is told by QuakeWorld's own bits; q2: by its powers' effect bits; q3: by the "
+     "powers each player's entity names; rtcw: no power of its own is told by what it wears yet"},
     {"r_missiles", "WNWNN",
      "q2: its monsters' bolts (demo1); qw: no monsters; q3: no monsters; rtcw: none of its "
      "creatures throws a shared bolt"},

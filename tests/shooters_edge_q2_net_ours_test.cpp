@@ -688,3 +688,37 @@ TEST(a_joined_client_is_sent_where_a_laser_ends) {
   int number = 0;
   CHECK(cn::q2_native_row_state(row, number).old_origin[0] == 8184 && number == 40);
 }
+
+TEST(a_spectator_just_joined_follows_a_player_with_no_key_pressed) {
+  auto r = rig({}, "broadband");
+  gn::Transport t;
+  gn::open_sim_transport(t, r->net, gn::sim_address(9, 27901));
+  cn::Remote remote;
+  remote.game = [] { return cn::net_module("q2"); };
+  remote.read_file = [](const std::string&, const std::string&) { return std::vector<uint8_t>{1}; };
+  cn::JoinConfig cfg;
+  cfg.name = "eve";
+  cfg.spectator = true;
+  cn::remote_start(remote, t, gn::sim_address(0, cn::kPortQ2), cfg);
+  std::vector<std::string> said;
+  const auto steps = [&](int n) {
+    for (int i = 0; i < n; i++) {
+      q2_rig::run(*r, 1);
+      if (cn::remote_step(remote, 0.013, said) == cn::RemoteStep::new_level)
+        cn::remote_world(remote, nullptr, r->map.get());
+    }
+  };
+  steps(300);
+  CHECK_MSG(cn::q2_remote(remote).end->stage == cn::ClientStage::active,
+            cn::q2_remote(remote).end->refused);
+  constexpr size_t kChase = 16;  // the bar's figure that names the player chased
+  const auto& stats = remote.demo.state.q2_stats;
+  CHECK(stats[kChase] == 0 && remote.first_follow.on && remote.first_follow.asks == 0);
+
+  cn::Q2ClientConfig runner;
+  runner.name = "bob";
+  join(*r, runner);
+  steps(700);
+  CHECK_MSG(stats[kChase] != 0, "asked " + std::to_string(remote.first_follow.asks));
+  CHECK(!remote.first_follow.on);
+}

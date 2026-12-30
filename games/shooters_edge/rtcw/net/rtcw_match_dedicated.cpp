@@ -25,6 +25,7 @@
 #include "shooters_edge/net/gen3_file_words.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
@@ -363,6 +364,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   bind_bot_settings(g->cvars, g->roster);
   rtcw_other_maps_bind(g->cvars, g->others);
   rtcw_owner_bind(g->owner, g->cvars);
+  g->owner.shared_masters = announce_masters("rtcw", c.masters);
   rtcw_owner_serves(g->owner, g->serve);
   g3::bind_match_log(g->cvars, g->log, "");
   g->roster.files = &g->files;

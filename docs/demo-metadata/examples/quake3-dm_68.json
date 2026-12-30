@@ -1,0 +1,74 @@
+{
+  "format": "demo-metadata",
+  "version": "1.0",
+  "generator": {"name": "example", "version": "1"},
+  "generated": "2026-12-30T12:00:00Z",
+  "filename": "ffa_q3dm17.dm_68",
+  "size": 3022911,
+  "sha256": "5ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae8",
+  "modified": "2026-12-01T18:44:00Z",
+  "game": "quake3",
+  "recording": {"type": "dm_68", "protocol": 68, "view": "player", "seen_by": [1]},
+  "server": {"name": "Example FFA", "raw_name": "^1Example ^7FFA"},
+  "start": "2026-12-01T18:33:05+01:00",
+  "duration_ms": 640000,
+  "maps": ["q3dm17"],
+  "players": [
+    {
+      "id": 1,
+      "name": "ivy",
+      "raw_name": "^2ivy",
+      "present": [{"from_ms": 0, "to_ms": 640000, "as": "player"}]
+    },
+    {
+      "id": 2,
+      "name": "Sarge",
+      "bot": true,
+      "present": [{"from_ms": 0, "to_ms": 640000, "as": "player"}]
+    },
+    {
+      "id": 3,
+      "name": "kim",
+      "present": [{"from_ms": 45000, "to_ms": 390000, "as": "player"}]
+    }
+  ],
+  "matches": [
+    {
+      "map": "q3dm17",
+      "map_title": "The Longest Yard",
+      "mode": "ffa",
+      "start_ms": 2000,
+      "end_ms": 632000,
+      "intermission_ms": 633000,
+      "end": "limit",
+      "limits": {"time_ms": 900000, "score": 20},
+      "players": [
+        {
+          "player": 1,
+          "score": 20,
+          "deaths": 9,
+          "ping_ms": 22,
+          "stats": {
+            "weapons": {
+              "rg": {
+                "shots": 52,
+                "hits": 23,
+                "accuracy_pct": 44.2
+              }
+            },
+            "awards": {"impressive": 3, "excellent": 1}
+          }
+        },
+        {"player": 2, "score": 14, "ping_ms": 0},
+        {
+          "player": 3,
+          "score": 6,
+          "played_ms": 345000,
+          "left": true,
+          "sources": {"score": "calculated"}
+        }
+      ],
+      "winner": {"player": 1}
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+{
+  "format": "demo-metadata-index",
+  "version": "1.0",
+  "generator": {"name": "example", "version": "1"},
+  "generated": "2026-12-30T12:00:00Z",
+  "detail": "summary",
+  "url": "https://demos.example.org",
+  "demos": [
+    {
+      "filename": "1999/league.zip!/fox_vs_owl_dm4.qwd",
+      "size": 1187300,
+      "sha256": "77c077c077c077c077c077c077c077c077c077c077c077c077c077c077c077c0",
+      "modified": "1999-04-11T16:02:00Z",
+      "game": "quakeworld",
+      "recording": {"type": "qwd", "protocol": 28, "view": "player", "seen_by": [1]},
+      "start": "1999-04-11",
+      "duration_ms": 631000,
+      "maps": ["dm4"],
+      "players": [
+        {
+          "id": 1,
+          "name": "fox",
+          "present": [{"from_ms": 0, "to_ms": 631000, "as": "player"}]
+        },
+        {
+          "id": 2,
+          "name": "owl",
+          "present": [{"from_ms": 0, "to_ms": 631000, "as": "player"}]
+        }
+      ],
+      "matches": [
+        {
+          "map": "dm4",
+          "mode": "duel",
+          "start_ms": 14000,
+          "end_ms": 614000,
+          "end": "limit",
+          "players": [
+            {
+              "player": 1,
+              "score": 31,
+              "deaths": 19,
+              "sources": {"deaths": "calculated"}
+            },
+            {
+              "player": 2,
+              "score": 19,
+              "deaths": 31,
+              "sources": {"deaths": "calculated"}
+            }
+          ],
+          "winner": {"player": 1},
+          "sources": {
+            "mode": "inferred",
+            "start_ms": "calculated",
+            "end_ms": "calculated",
+            "end": "calculated",
+            "winner": "calculated"
+          }
+        }
+      ],
+      "sources": {"start": "inferred"}
+    },
+    {
+      "filename": "2026/2on2_red_vs_blue_dm2.mvd",
+      "size": 5767010,
+      "sha256": "3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a",
+      "modified": "2026-12-29T20:24:10Z",
+      "game": "quakeworld",
+      "mod": {"id": "ktx", "name": "KTX"},
+      "recording": {"type": "mvd", "protocol": 28, "view": "multiview", "complete": true},
+      "server": {
+        "name": "Example 2on2 #1",
+        "address": "play.example.org:27500",
+        "settings": {"timelimit": "10", "teamplay": "2", "deathmatch": "3"}
+      },
+      "start": "2026-12-29T19:59:40Z",
+      "duration_ms": 1470000,
+      "maps": ["dm2", "dm6"],
+      "players": [
+        {
+          "id": 1,
+          "name": "anna",
+          "raw_name": "áîîá",
+          "colors": [4, 4],
+          "present": [
+            {
+              "from_ms": 0,
+              "to_ms": 1470000,
+              "as": "player",
+              "team": "red"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "bo",
+          "colors": [4, 4],
+          "present": [
+            {
+              "from_ms": 0,
+              "to_ms": 1470000,
+              "as": "player",
+              "team": "red"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "cleo",
+          "colors": [13, 13],
+          "present": [
+            {
+              "from_ms": 0,
+              "to_ms": 1470000,
+              "as": "player",
+              "team": "blue"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "dan",
+          "names": ["dan_away"],
+          "colors": [13, 13],
+          "present": [
+            {
+              "from_ms": 0,
+              "to_ms": 702000,
+              "as": "player",
+              "team": "blue"
+            },
+            {"from_ms": 702000, "to_ms": 1470000, "as": "spectator"}
+          ]
+        },
+        {
+          "id": 5,
+          "name": "eve",
+          "colors": [13, 13],
+          "present": [
+            {"from_ms": 0, "to_ms": 715000, "as": "spectator"},
+            {
+              "from_ms": 715000,
+              "to_ms": 1470000,
+              "as": "player",
+              "team": "blue"
+            }
+          ]
+        }
+      ],
+      "matches": [
+        {
+          "map": "dm2",
+          "map_title": "Claustrophobopolis",
+          "mode": "team",
+          "mode_name": "2on2",
+          "start": "2026-12-29T19:59:50Z",
+          "start_ms": 10000,
+          "end_ms": 670000,
+          "intermission_ms": 670000,
+          "duration_ms": 600000,
+          "end": "limit",
+          "limits": {"time_ms": 600000},
+          "pauses": [{"from_ms": 300000, "to_ms": 360000}],
+          "teams": [
+            {"name": "red", "colors": [4, 4], "score": 61},
+            {"name": "blue", "colors": [13, 13], "score": 48}
+          ],
+          "players": [
+            {
+              "player": 1,
+              "team": "red",
+              "score": 38,
+              "deaths": 21,
+              "ping_ms": 26,
+              "played_ms": 600000
+            },
+            {
+              "player": 2,
+              "team": "red",
+              "score": 23,
+              "deaths": 25,
+              "ping_ms": 38,
+              "played_ms": 600000
+            },
+            {
+              "player": 4,
+              "team": "blue",
+              "score": 27,
+              "deaths": 30,
+              "ping_ms": 31,
+              "played_ms": 600000
+            },
+            {
+              "player": 3,
+              "team": "blue",
+              "score": 21,
+              "deaths": 33,
+              "ping_ms": 44,
+              "played_ms": 600000
+            }
+          ],
+          "winner": {"team": "red"}
+        },
+        {
+          "map": "dm6",
+          "mode": "team",
+          "mode_name": "2on2",
+          "start_ms": 780000,
+          "end_ms": 1470000,
+          "duration_ms": 690000,
+          "cut_end": true,
+          "teams": [{"name": "blue", "score": 40}, {"name": "red", "score": 37}],
+          "players": [
+            {"player": 3, "team": "blue", "score": 25, "deaths": 18},
+            {"player": 1, "team": "red", "score": 22, "deaths": 19},
+            {"player": 5, "team": "blue", "score": 15, "deaths": 20},
+            {"player": 2, "team": "red", "score": 15, "deaths": 22}
+          ]
+        }
+      ],
+      "problems": ["The recording stops before the second match ends."]
+    },
+    {
+      "filename": "2026/ffa_q3dm17.dm_68",
+      "size": 3022911,
+      "sha256": "5ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae85ae8",
+      "modified": "2026-12-01T18:44:00Z",
+      "game": "quake3",
+      "recording": {"type": "dm_68", "protocol": 68, "view": "player", "seen_by": [1]},
+      "server": {"name": "Example FFA", "raw_name": "^1Example ^7FFA"},
+      "start": "2026-12-01T18:33:05+01:00",
+      "duration_ms": 640000,
+      "maps": ["q3dm17"],
+      "players": [
+        {
+          "id": 1,
+          "name": "ivy",
+          "raw_name": "^2ivy",
+          "present": [{"from_ms": 0, "to_ms": 640000, "as": "player"}]
+        },
+        {
+          "id": 2,
+          "name": "Sarge",
+          "bot": true,
+          "present": [{"from_ms": 0, "to_ms": 640000, "as": "player"}]
+        },
+        {
+          "id": 3,
+          "name": "kim",
+          "present": [{"from_ms": 45000, "to_ms": 390000, "as": "player"}]
+        }
+      ],
+      "matches": [
+        {
+          "map": "q3dm17",
+          "map_title": "The Longest Yard",
+          "mode": "ffa",
+          "start_ms": 2000,
+          "end_ms": 632000,
+          "intermission_ms": 633000,
+          "end": "limit",
+          "limits": {"time_ms": 900000, "score": 20},
+          "players": [
+            {"player": 1, "score": 20, "deaths": 9, "ping_ms": 22},
+            {"player": 2, "score": 14, "ping_ms": 0},
+            {
+              "player": 3,
+              "score": 6,
+              "played_ms": 345000,
+              "left": true,
+              "sources": {"score": "calculated"}
+            }
+          ],
+          "winner": {"player": 1}
+        }
+      ]
+    },
+    {
+      "filename": "broken/half.mvd",
+      "size": 4096,
+      "modified": "2020-01-05T10:00:00Z",
+      "game": "quakeworld",
+      "problems": ["It ends before the first map is named."]
+    }
+  ]
+}

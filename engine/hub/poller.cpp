@@ -156,7 +156,9 @@ void poller_unpin(Poller& p, const gn::Address& address) {
 }
 
 bool record_shown(const Poller& p, const gn::Status& s) {
-  return !p.config.shown || p.config.shown(s);
+  // A forward carries any game and its record names none: visitors play
+  // through it whatever is shown.
+  return s.kind == gn::NodeKind::forward || !p.config.shown || p.config.shown(s);
 }
 
 bool node_carried(const HubNode& n) {

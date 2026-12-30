@@ -15,6 +15,7 @@
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_masters.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_list.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
@@ -103,6 +104,7 @@ constexpr NetModule campaign_row() {
   answer_joined(m);
   m.tv_port = RtcwTvNode::kTvPort;
   m.tv_open = &rtcw_tv_open;
+  m.tv_own_masters = true;  // it beats in the game's own words
   m.demo_convert = &rtcw_demo_convert;
   m.demo_export = &rtcw_demo_export;
   m.port = kPortRtcw;
@@ -113,6 +115,7 @@ constexpr NetModule campaign_row() {
   m.asks.lan_first = kRtcwPorts[0];
   m.asks.lan_last = kRtcwPorts[1];
   m.asks.master_port = kRtcwMasterPort;
+  m.asks.shipped = ge::classic::kRtcwMasters;
   m.asks.rcon = &pack_rcon;
   m.asks.read_rcon = &read_print_packet;
   m.asks.plays = &rtcw_plays;

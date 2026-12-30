@@ -48,7 +48,8 @@ struct Switches {
   // Effects
   bool flames = true, bonfires = true, muzzles = true, explosions = true, trails = true,
        hits = true, blood = true, flares = true, bubbles = true, beams = true, warps = true,
-       burning = true, monsters = true, respawns = true, shells = true, ragdolls = true;
+       burning = true, monsters = true, respawns = true, shells = true, ragdolls = true,
+       powerups = true;
   // Air
   bool fog = true, clouds = true, wind = true;
   // Picture

@@ -741,3 +741,26 @@ TEST(a_map_change_on_the_server_joined_starts_the_window_s_prediction_over) {
                                                   std::to_string(first_gap) +
                                                   " units off the prediction");
 }
+
+TEST(a_join_that_brings_no_reader_sends_the_checksum_of_the_remotes_own_map) {
+  // The caller wires its files to the Remote alone. The map's checksum still goes to the server,
+  // which here plays another version and says so; a client that sends 0 is dropped by most servers
+  // that check maps, and let in by ours, so only a server told a real checksum answers this.
+  Rig rig;
+  rig.serve = [](cn::ServerConfig& sc) {
+    sc.map_check = true;
+    sc.allow_download = false;
+    sc.read_file = [](const std::string& path, std::vector<uint8_t>* out) {
+      if (path != "maps/arena.bsp") return false;
+      *out = map_version(1);
+      return true;
+    };
+  };
+  rig.join_with = [](cn::ClientConfig& cc) { cc.fetch_content = false; };
+  rig.remote.read_file = [](const std::string&, const std::string& path) {
+    return path == "maps/arena.bsp" ? map_version(2) : std::vector<uint8_t>{};
+  };
+  CHECK(rig.start());
+  for (int f = 0; f < 800 && rig.remote.active; f++) rig.frame();
+  CHECK_MSG(said_has(rig.said, "plays another version of arena than yours"), "no checksum sent");
+}

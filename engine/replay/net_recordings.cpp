@@ -628,9 +628,6 @@ size_t NetRecordings::coming() const {
   return works_->waiting.size() + (works_->now.work.valid() ? 1 : 0);
 }
 
-bool NetRecordings::add_site(const std::string& typed, std::string& why) {
-  return change_site(works_->sites.size(), typed, why);
-}
 bool NetRecordings::change_site(size_t i, const std::string& typed, std::string& why) {
   Works& w = *works_;
   const std::string words = w.taken_as(typed, i, why);
