@@ -33,6 +33,9 @@ struct ModuleListen {
   // The administrator's words in the window's console for the match it hosts and the server it
   // joins (`users`, `status`, `kick`, `rcon`...). Null: none.
   void (*commands)(ge::console::Console& con, client::Listen& l, Remote& r) = nullptr;
+  // Whether its lobby seats the window's own player (his `ready` counts, the match waits for him).
+  // One that seats only those who joined over the network starts its match without him.
+  bool seats_host = false;
 };
 
 // The listen server's options of the home game (the first SE_GAMES names); the defaults when it

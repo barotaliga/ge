@@ -26,6 +26,7 @@ void page_bots_open(PageBots& b, const SquadGame* game, const client::SearchPath
                     client::ListenOptions& opt) {
   b.game = game;
   b.files = &files;
+  b.lobby = opt.lobby;
   gn::open_sim_transport(b.port, b.net, gn::sim_address(0, kMatchPort));
   opt.transport = &b.port;
 }
@@ -61,7 +62,7 @@ bool page_bots_add(PageBots& b, client::Listen& l, const std::string& skill, std
   c.strangers = true;
   c.name_prefix = "bot";
   c.skills = {skill.empty() ? "average" : skill};
-  c.ready = true;
+  c.ready = b.lobby;
   c.voice = false;
   c.address = gn::sim_address(0, kMatchPort);
   gn::SimNetwork* net = &b.net;

@@ -6,6 +6,8 @@
 // ge:skill net shooter
 #include "shooters_edge/web/play.hpp"
 
+#include <emscripten.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <memory>
@@ -65,6 +67,12 @@ int fail(const std::string& line, const std::string& detail = "") {
   return 1;
 }
 
+// A match with no warmup has nothing to be ready for: the page's button (engine/hub's play_buttons)
+// is taken away.
+void hide_ready() {
+  emscripten_run_script("var r=document.getElementById('ready');if(r)r.hidden=true;");
+}
+
 }  // namespace
 
 int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
@@ -92,7 +100,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   cl::Listen l;
   cl::ListenOptions opt = net::game_listen_options(module->id);
   opt.files = &files;
-  opt.lobby = true;
+  opt.lobby = module->listen.seats_host;  // else he plays at once, bots coming at any time
   opt.lobby_settings.min_players = 1;
   opt.lobby_settings.countdown_s = 3;
   opt.lobby_settings.warm_on_join = true;
@@ -103,8 +111,12 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   ge::audio::Synth synth;
   cl::ListenHearing heard(synth);
   ge::web::audio_open();
-  // The warmup runs until the player is ready (the page's button, or F1): bots come in it.
-  cl::listen_lobby(l, "warmup");
+  // The warmup, where there is one, runs until the player is ready (the page's button, or F1): bots
+  // come in it.
+  if (opt.lobby)
+    cl::listen_lobby(l, "warmup");
+  else
+    hide_ready();
   const auto add_bot = [&](const std::string& skill) {
     std::string why;
     if (!net::page_bots_add(bots, l, skill, why)) l.prints.push_back(why + "\n");

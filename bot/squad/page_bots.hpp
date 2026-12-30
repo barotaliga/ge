@@ -32,10 +32,12 @@ struct PageBots {
   ge::net::Transport port;  // the match's
   const SquadGame* game = nullptr;
   const client::SearchPath* files = nullptr;
+  bool lobby = false;             // the match has a warmup the bots say `ready` in
   std::unique_ptr<BotTeam> team;  // none until the first is asked for
 };
 
-// The match's port opened in memory and set as `opt.transport`. `b` and `files` outlive the match.
+// The match's port opened in memory and set as `opt.transport` (`opt.lobby` set before). `b` and
+// `files` outlive the match.
 void page_bots_open(PageBots& b, const SquadGame* game, const client::SearchPath& files,
                     client::ListenOptions& opt);
 // One more bot of `skill` ("" the last one's; first: average). False, and `error` in a player's
