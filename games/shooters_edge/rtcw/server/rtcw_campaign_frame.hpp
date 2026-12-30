@@ -120,6 +120,7 @@ struct RtcwCampaignCast {
   RtcwScriptRead read;  // its block in the cast script
   int32_t world = 0;    // its bot map: 0 the small box's, 1 the large box's
   int32_t guest = 0;    // the older game's monster it stands as (rtcw_worn_casts.hpp); 0: itself
+  float harm = 1;       // and what each of that one's hits is worth, times its own points
 };
 
 // The level's two bot maps' bytes (`maps/<map>_b0.aas`, `_b1.aas`): the small box's and the
@@ -302,6 +303,9 @@ struct RtcwGuestNow {
   bool bursts = false;   // it came apart, `fell_by` how hard by its game's own measure
   int32_t fell_by = 0;
   float gait = 0;  // ms into its walk, run or stand
+  // What each of its hits is worth, times its own points (rtcw_cast_might.hpp), and the part of a
+  // point the last ones left over.
+  float harm = 1, harm_left = 0;
   RtcwGuestDuck duck;
 };
 
@@ -434,11 +438,12 @@ struct RtcwCampaign {
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
 // script files, and every scripted entity sent its `spawn` event. `guests`: the older game whose
-// monsters stand in for the enemies ("q1", "q2"; empty: none).
+// monsters stand in for the enemies ("q1", "q2"; empty: none); `guests_match`: each as hard as the
+// one whose place it takes, else by its own numbers.
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
                          const RtcwBotMaps& maps = {}, const RtcwRouteCaches& routes = {},
-                         std::string_view guests = {});
+                         std::string_view guests = {}, bool guests_match = true);
 
 // The player has come in: his script is sent `spawn`, which runs at once, while the level gathers.
 void rtcw_campaign_player_spawns(RtcwGame& game, RtcwCampaign& campaign);

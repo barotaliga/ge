@@ -12,6 +12,10 @@
 //   does not reload.
 // - **It feels** by its row's rule: a cry, and a flinch that stops it. It falls apart at its row's
 //   health. A guest of the zombie's falls and gets up as the zombie does.
+// - **It is as hard** as the character it stands for (`cr_monsters_match`, rtcw_cast_might.hpp):
+// that
+//   one's health, and each of its hits worth a share of its own points. Without the setting it has
+//   its own.
 // - **It is shown** by two numbers in its entity: `model2` the guest and `frame` its model's frame,
 //   stepped ten times a second; of one blown apart, how hard it was. The figure under it goes on
 //   playing, unseen, since scripts wait for its clips; what those clips sound is hushed. A script's
@@ -35,14 +39,19 @@ namespace shooters_edge::server {
 // characters are all the story's (its scenes, and the two that end in a single great fight).
 std::string_view rtcw_guests_on(std::string_view map, std::string_view wanted);
 
-// The character `cast` becomes the guest that stands for it in `game`, if one does: its health,
-// speeds and temper. False when it stays itself.
-bool rtcw_campaign_takes_guest(RtcwCampaignCast& cast, std::string_view game);
+// The character `cast` becomes the guest that stands for it in `game`, if one does: its speeds and
+// temper, and its health, or with `match` the character's own health and harm
+// (rtcw_cast_might.hpp). False when it stays itself.
+bool rtcw_campaign_takes_guest(RtcwCampaignCast& cast, std::string_view game, bool match = true);
 // It has joined: its slot starts as that guest, or as no one's.
 void rtcw_campaign_guest_joins(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast);
 
 // The guest in `slot`; null when what stands there is itself.
 const gc::RtcwGuest* rtcw_campaign_guest(const RtcwCampaign& c, int32_t slot);
+
+// What a hit of `points` by whoever is in `slot` is worth: a guest's, matched to the one it stands
+// for, with the part of a point it left over last time; 0 while it is short of a whole one.
+int32_t rtcw_campaign_guest_deals(RtcwCampaign& c, int32_t slot, int32_t points);
 
 // Its enemy in sight, it faces him and may begin an attack: true when it does.
 bool rtcw_campaign_guest_attacks(const RtcwThinker& t);

@@ -465,7 +465,7 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
                          const RtcwBotMaps& maps, const RtcwRouteCaches& routes,
-                         std::string_view guests) {
+                         std::string_view guests, bool guests_match) {
   RtcwCampaign& c = campaign;
   c = RtcwCampaign{};
   const std::array<std::span<const uint8_t>, 2> bytes{maps.small, maps.large};
@@ -518,7 +518,7 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
     const bool readable = cast.read.found && cast.read.fault.empty();
     if (readable) block_secrets += cast.read.block.secrets;
     cast.setup = rtcw_cast_setup(e, readable ? &cast.read.block : nullptr);
-    rtcw_campaign_takes_guest(cast, guests);
+    rtcw_campaign_takes_guest(cast, guests, guests_match);
     cast.world = gc::rtcw_cast_row(cast.setup.character).large ? 1 : 0;
     c.cast_of[static_cast<size_t>(e.number)] = static_cast<int32_t>(c.casts.size() - 1);
     rtcw_cast_queue_add(c.queue, e.number, game.level_time);
