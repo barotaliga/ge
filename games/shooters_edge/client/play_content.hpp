@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 
 namespace shooters_edge::client {
@@ -33,6 +34,14 @@ bool map_playable(std::string_view map);
 // server's options (q1/net/qw_game.hpp's `listen_options()`: the match's server). False with
 // the reason when the map does not load or the match does not start.
 bool play_files(const SearchPath& files, std::string_view map, const ListenOptions& opt,
-                std::vector<std::string>& names, std::string& error);
+                std::vector<std::string>& names, std::string& error,
+                const GameAdapter& game = home_adapter());
+
+// The names a page watching a match of `game` on `map` needs, with no match run: the page's basics,
+// every figure a player may wear (`PageFiles::figures`), and the map with the models and the
+// sounds its entities name. The map's own pictures come by `content_needs`. False with the reason
+// when the map is not there or does not read.
+bool watch_files(const SearchPath& files, std::string_view map, std::vector<std::string>& names,
+                 std::string& error, const GameAdapter& game);
 
 }  // namespace shooters_edge::client

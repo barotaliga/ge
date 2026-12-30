@@ -68,6 +68,12 @@ int fail(const std::string& line, const std::string& detail = "") {
 int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
                  const char* canvas_id) {
   std::string error;
+  // The hub's game (--game), else the build's own.
+  const net::NetModule* module =
+      args.game.empty() ? net::home_net_module() : net::net_module(args.game);
+  if (module == nullptr || module->listen.options == nullptr)
+    return fail("This game is not played in a page yet. Play it in the game below.",
+                "no listen server for --game=" + args.game);
   ge::web::say("Starting the game...");
   ge::progs::Progs progs;
   if (!cl::baseline_progs(progs, error))
@@ -79,8 +85,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
                 error);
 
   cl::Listen l;
-  cl::ListenOptions opt;
-  net::home_listen(opt);
+  cl::ListenOptions opt = net::game_listen_options(module->id);
   opt.files = &files;
   opt.lobby = true;
   opt.lobby_settings.min_players = 1;
@@ -110,7 +115,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   surface.configure(*device, w, h);
   const int iw = static_cast<int>(w), ih = static_cast<int>(h);
 
-  const cl::GameAdapter& game = cl::home_adapter();
+  const cl::GameAdapter& game = cl::adapter_of(module->id);
   const look::Picture look;
   std::vector<ge::viewmodel::HeldModel> weapons;
   // The packs' own held weapons (a classic game is played with its own things alone).

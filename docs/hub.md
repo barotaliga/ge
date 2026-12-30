@@ -210,11 +210,22 @@ machine can send UDP out (a firewall, a VPN).
 
 `make run:hub` builds Shooter's Edge's hub and runs it on this machine with
 `games/shooters_edge/hub/hub.cfg` (`HUB_CFG=<file>` another): every match hosted here, every
-recording the window makes and every QuakeWorld server the community's masters list
-(`hub_browse_master shared`: the masters the game ships and those of the data folder's
-`servers/masters`, exactly what JOIN A GAME asks) shows at `http://localhost:28080/`, and a match a community relay streams is watched
-in the page through a TV node the hub starts (`hub_relays`; `setv` is built beside the hub). A
-community's hub sets `hub_servers ""` and `hub_demos ""` and names its masters.
+recording the window makes and every server each game's masters list (`hub_browse_master shared`:
+the masters the games ship and those of the data folder's `servers/masters`, exactly what JOIN A
+GAME asks) shows at `http://localhost:28080/`. An open server's match, or the stream of a community
+relay that carries it, is watched in the page through a TV node of that game the hub starts
+(`hub_relays`; `setv` is built beside the hub). A community's hub sets `hub_servers ""` and
+`hub_demos ""` and names its masters.
+
+**Its games are the ones loaded in Shooter's Edge** (`hub_content local`; `hub/installs.hpp`). The
+window keeps each game's folder in a small file of its own (`<data folder>/games/<id>.cfg`), and the
+hub reads the same files: a game added under GAMES is there at the hub's next start, its maps,
+pictures and look taken from the folder picked there. A game not loaded there is taken from its
+usual folder when that exists (`QUAKE_DIR`, `QUAKE2_DIR`, `QUAKE3_DIR`, `RTCW_DIR`:
+`make run:hub` passes `local:<folder of links>`). A community's hub names a folder alone,
+`hub_content /srv/games`, holding `q1`, `q2`, `q3`. Every game module built in has its row
+(`hub/plays.hpp`): its servers asked in its own protocol, its own masters, its own files, and its own
+TV node, which shows a watched match to pages when its row says so (`NetModule::tv_watch_web`).
 
 **Join and Spectate on this machine.** A browser does nothing at all on a link whose scheme no
 program has taken, so `make run:hub` also builds the game and its command line and registers the
@@ -224,9 +235,8 @@ its foot what to do on a computer that does not know them.
 
 **Watching and playing on this machine** (M101). `make run:hub` first builds the web viewer and
 player (`make build:web`: the `web` preset, Emscripten installed once into `.cache/deps/emsdk` by
-`tools/emsdk.sh`), links their files and the packs of `HUB_PAKS` (a folder holding `pak0.pak`,
-by default `$QUAKE_DIR/id1`; `QUAKE_DIR` is Quake's install, `~/Games/Quake` when it exists) into `build/<preset>/hub-viewer/`, and serves that
-folder (`hub_viewer`); `HUB_WEB=0` skips it. The sample `hub.cfg` runs the master of this machine
+`tools/emsdk.sh`), links its files into `build/<preset>/hub-viewer/` and serves that folder
+(`hub_viewer`); `HUB_WEB=0` skips it. The sample `hub.cfg` runs the master of this machine
 (`hub_serve_master 27900`), which the headless programs report to. Each has its make target,
 `make build:<tool>` and `make run:<tool>`, run in the build's folder with `ARGS` (`ARGS=--help`
 lists its flags; any `ARGS` replace the defaults):
@@ -237,7 +247,7 @@ lists its flags; any `ARGS` replace the defaults):
 | `run:tv` | `setv` | a TV node watching 127.0.0.1:27500, its browser stream on TCP 27951, listed on the master: the live match's Watch page |
 | `run:forward` | `sefwd` | a forward on 27800 to the servers here, WebTransport on UDP 4433 and WebSocket on TCP 4434, listed on the master: a server card's Play here |
 | `run:proxy` | `seproxy` | the near and far proxy in one process on 27700 in front of 127.0.0.1:27500 |
-| `run:hub` | `sehub` | the hub with `hub.cfg`, the viewer and the packs, and (`HUB_FORWARD=1`, the default) an open forward beside it on the `run:forward` ports while it runs, so every server card, the community's too, shows Play here; it says loudly when no pack lies beside the viewer |
+| `run:hub` | `sehub` | the hub with `hub.cfg`, the viewer and the games loaded in Shooter's Edge, and (`HUB_FORWARD=1`, the default) an open forward beside it on the `run:forward` ports while it runs, so every server card, the community's too, shows Play here |
 
 So three terminals (`make run:server`, `run:tv`, `run:hub`) give a hub whose front
 page lists the match and its broadcast, whose Watch page draws the live match, whose Demos draw
@@ -267,7 +277,7 @@ glyph sheet gets the HTML card.
 
 A map's name comes from a server's record, so it is used as a file name only when it is a plain
 one (`still_name_ok`). The server's record names its classic game in the `*game` key; a browsed
-classic server is Quake's.
+server is of the game whose query it answered.
 
 ## A look per game
 
@@ -299,8 +309,7 @@ Each name is still text (see-through under its letters, and said whole to a scre
 can be found and copied. Which game a match is of is the record's word (`HubStills::game_of`,
 `HubSpec::game_of`), else the first of the hub's games whose content holds the map.
 
-`make run:hub` links the installs it finds (`QUAKE_DIR`, `QUAKE2_DIR`, `QUAKE3_DIR`, `RTCW_DIR`)
-into `build/<preset>/hub-content/` by game id and passes that as `--content`. A map the hub
+The content is the hub's games as § Hosting it finds them. A map the hub
 fetched for its viewer gets its still too: the game is told the folder (`HubStills::also_read`),
 and a map the content lacks is looked for again a minute later.
 
@@ -496,6 +505,14 @@ button, a classic server's too, which says nothing of broadcasts itself. A watch
 ends the broadcast and a new one starts after `retry_s`. Checked end to end: our server with three
 bots, `setv --watch` two seconds behind, the hub listing both, Watch in headless Chromium showing
 the match (`tests/shooters_edge_qw_watch_tv_test.cpp` does the same on the simulated network).
+
+QUAKE II'S AND QUAKE III ARENA'S MATCHES THE SAME WAY (M170). `setv +set fs_basegame q2 --watch=<server>
+--web=<tcp port>` (`q3` alike) shows the match to pages through one shared node
+(`games/shooters_edge/net/tv_pages.hpp`): the game's watcher writes its recording as it comes, and the
+node broadcasts it on the engine's TV wire, 45 s behind. With `--web` the port is that node's, where
+the hub asks its record, and the game's own clients have no face there. A page opened late reads the
+level from its start and goes to now. When the match moves on to a map the page did not come with,
+the viewer asks the hub for that map's files by name (`/content/map/<game>/<map>.files`).
 
 FALL LINE'S VIEWER (M56j). Fall Line's runs are kept as input logs (`play/inputs.hpp`: the
 game's setup and every step's input, about 300 KB for a four-minute race), not as recordings, so its viewer

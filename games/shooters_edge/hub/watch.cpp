@@ -14,11 +14,14 @@ namespace shooters_edge::hub {
 namespace gn = ge::net;
 
 std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask) {
-  std::vector<std::string> args = {"--port=" + std::to_string(ask.port),
+  const net::NetModule* game =
+      ask.game.empty() ? net::home_net_module() : net::net_module(ask.game);
+  if (game == nullptr) return {};
+  std::vector<std::string> args = {"+set", "fs_basegame", game->id,
+                                   "--port=" + std::to_string(ask.port),
                                    "--web=" + std::to_string(ask.web_port)};
   if (ask.direct) {
-    const net::NetModule* home = net::home_net_module();
-    if (home == nullptr || !home->tv_watch_web) return {};
+    if (!game->tv_watch_web) return {};
     args.push_back("--watch=" + gn::to_string(ask.server));
   } else {
     args.push_back("--server=" + gn::relay_place(ask.relay));
@@ -32,8 +35,8 @@ std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask) {
 }
 
 bool hub_watches(const gn::Status& s) {
-  const net::NetModule* home = net::home_net_module();
-  return home != nullptr && home->tv_watch_web && !s.locked && hub_game_of(s) == home->id;
+  const net::NetModule* game = net::net_module(hub_game_of(s));
+  return game != nullptr && game->tv_watch_web && !s.locked;
 }
 
 }  // namespace shooters_edge::hub

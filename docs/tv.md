@@ -357,7 +357,7 @@ back holds it the whole time (`games/shooters_edge/net/tv_delay.hpp`). What `set
 | --- | --- | --- |
 | Quake: `--watch`, or `--server` at a server's own stream port | no | 45 s |
 | Quake: `--server` with `--stream`, one stream of a relay | by that relay | 0 s |
-| Quake II: `--server` (its watcher is a spectator on the live server) | no | 45 s |
+| Quake II: `--server` or `--watch` (its watcher is a spectator on the live server) | no | 45 s |
 | Quake III Arena and Return to Castle Wolfenstein: `--watch` | no | 45 s |
 | The same: `--server` at our server's TV port (`sv_tvport`) | by `sv_tvdelay` (45 s) | 0 s |
 | Any game: `--demo`, a playlist | a finished match | 0 s |
