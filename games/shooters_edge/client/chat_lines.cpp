@@ -248,8 +248,9 @@ ChatClock chat_clock_now() {
 
 bool chat_line_extras(ChatExtras& x, DemoState& s, const con::ChatLine& line, DemoPrint& p,
                       const ChatClock& now) {
-  const bool watching = s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
-                        s.spectator[static_cast<size_t>(s.player)];
+  const bool watching =
+      s.following || (s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
+                      s.spectator[static_cast<size_t>(s.player)]);
   const std::string me = s.player >= 0 && static_cast<size_t>(s.player) < s.names.size()
                              ? s.names[static_cast<size_t>(s.player)]
                              : std::string();
@@ -336,8 +337,9 @@ void chat_line_teamplay(ChatExtras& x, DemoState& s, const con::ChatLine& line, 
   }
   const std::string words = p.text.substr(std::min(words_at, p.text.size()));
   const bool asking = chat && shooters_edge::net::chat_asks_or_answers(words);
-  const bool watching = s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
-                        s.spectator[static_cast<size_t>(s.player)];
+  const bool watching =
+      s.following || (s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
+                      s.spectator[static_cast<size_t>(s.player)]);
   const bool spoken = line.kind == con::ChatKind::everyone || line.kind == con::ChatKind::spectator;
   const bool q2 = s.format == DemoFormat::q2;
   if (q2 && chat && x.queries && x.con != nullptr && line.place != s.player && x.reply_due < 0 &&
