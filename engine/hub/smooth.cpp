@@ -1,3 +1,9 @@
+// The letters and the board's pictures grown (smooth.hpp), and the files they are kept in.
+//
+// ge:summary A skin's coarse letters and board pictures grown and packed: each cell in its own rim
+// ge:keywords hub grow_skin grown_letters grown_picture coarse_letters cell rim packed png
+// ge:skill net
+// ge:test tests/hub_skin_test.cpp
 #include "hub/smooth.hpp"
 
 #include <algorithm>
