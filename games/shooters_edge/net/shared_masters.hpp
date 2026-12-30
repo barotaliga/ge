@@ -11,7 +11,7 @@
 //
 // ge:summary The masters the programs share: the data folder told, what the games ship, joined
 // ge:keywords shared-masters shipped_masters set_shared_data shared_data announce_masters
-// ge:keywords asked_masters program_masters servers_trace servers-masters default-masters sv_master shared
+// ge:keywords asked_masters program_masters servers_trace servers-masters default-masters sv_master
 // ge:skill net shooter
 // ge:test tests/shooters_edge_shared_masters_test.cpp
 #pragma once

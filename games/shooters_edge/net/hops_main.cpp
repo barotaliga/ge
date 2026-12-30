@@ -15,12 +15,10 @@
 //
 //   sefwd --port=30000 --allow=<host[:port],...> | --open
 //   sefwd --port=<p> --server=<host:port>   (a fixed route: fixed.hpp)
-//   sefwd ... --webtransport=<port>   pages in a browser too, on that UDP port
-//   sefwd ... --websocket=<port>   pages without WebTransport, on that TCP port
+//   sefwd ... --webtransport=<UDP port>|--websocket=<TCP port>   pages in a browser too
 //   sefwd ... --master=<host[:port],...>   listed there, so a hub offers its pages
 //   sefwd|setv ... --master=shared (the default), --shared-servers=<folder>, --cfg-trace: the
-//        servers folder every program shares (shared_masters.hpp): listed at the masters whose
-//        file says `announce 1`
+//        servers folder every program shares (shared_masters.hpp), listed where one announces
 //   seproxy --port=<near> --server=<host:port> [--link-loss=0.1] [--copies=3]
 //   seproxy near --port=<p> --far=<host:port> --server=<host:port> [--copies=3]
 //   seproxy far --port=<p> --allow=<host[:port],...> | --open [--copies=3]
@@ -58,8 +56,8 @@
 // docs/architecture.md § Player text).
 //
 // ge:summary The hops headless (sefwd, seproxy, setv): our forward, proxies or TV node as a process
-// ge:keywords sefwd seproxy setv shooters_edge_hops hops-cli forward proxy tv-node relay headless
-// ge:keywords live-server prx link-loss stream-port
+// ge:keywords sefwd seproxy setv shooters_edge_hops hops-cli forward proxy tv-node relay
+// ge:keywords headless live-server prx link-loss stream-port
 // ge:skill net
 #include <algorithm>
 #include <chrono>
