@@ -206,6 +206,12 @@ TEST(a_recording_keeps_every_match_that_ended_while_it_ran) {
     if (s.reports.size() != before) ends.push_back(s.now_us / 1000 - began);
     sv::record_frame(src, s);
   }
+  // Broken off here: the matches that had ended are told still.
+  md::Demo broken;
+  CHECK_MSG(md::demo_of_stream(src.bytes, broken, error), error);
+  CHECK(md::known(broken.matches).size() == 3 && md::known(broken.players).size() == 3);
+  CHECK(broken.recording && broken.recording->complete == false);
+  CHECK(broken.start == "2004-01-01T00:00:00Z" && broken.duration_ms >= ends.back());
   sv::record_finish(src, s);
   md::Demo d;
   CHECK_MSG(md::demo_of_stream(src.bytes, d, error), error);

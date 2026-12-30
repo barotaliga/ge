@@ -85,7 +85,7 @@ bool cut_match(Match& m, int64_t whole, int64_t from, int64_t to) {
 
 }  // namespace
 
-void put_own(Meta& final_meta, const Demo& demo) {
+std::vector<uint8_t> pack_own(const Demo& demo) {
   Demo d = demo;
   d.filename.clear();
   d.size.reset();
@@ -94,8 +94,11 @@ void put_own(Meta& final_meta, const Demo& demo) {
   d.modified.reset();
   d.url.reset();
   const std::string text = write_metadata(d);
-  const std::vector<uint8_t> packed =
-      vfs::zstd_pack({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
+  return vfs::zstd_pack({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
+}
+
+void put_own(Meta& final_meta, const Demo& demo) {
+  const std::vector<uint8_t> packed = pack_own(demo);
   std::erase_if(final_meta, [](const auto& w) { return w.first == kMetadataWord; });
   final_meta.emplace_back(std::string(kMetadataWord), std::string(packed.begin(), packed.end()));
 }
@@ -107,25 +110,32 @@ bool take_own(const Meta& final_meta, Demo& out) {
 
 bool take_own(const Meta& final_meta, Demo& out, std::string& why) {
   why.clear();
-  for (const auto& [k, v] : final_meta) {
-    if (k != kMetadataWord) continue;
-    const std::span<const uint8_t> raw(reinterpret_cast<const uint8_t*>(v.data()), v.size());
-    std::vector<uint8_t> plain;
-    std::string_view text = v;
-    if (vfs::is_zstd(raw)) {
-      bool truncated = false;
-      if (!vfs::zstd_unpack(raw, plain, truncated, why, kMostText) || truncated) {
-        if (why.empty()) why = "it is cut short";
-        return false;
-      }
-      text = {reinterpret_cast<const char*>(plain.data()), plain.size()};
-    }
-    Metadata own;
-    if (!read_metadata(text, own, why) || own.index) return false;
-    out = std::move(own.demos.front());
-    return true;
-  }
+  for (const auto& [k, v] : final_meta)
+    if (k == kMetadataWord)
+      return unpack_own({reinterpret_cast<const uint8_t*>(v.data()), v.size()}, out, why);
   return false;
+}
+
+bool unpack_own(std::span<const uint8_t> packed, Demo& out, std::string& why) {
+  std::vector<uint8_t> plain;
+  std::span<const uint8_t> text = packed;
+  if (vfs::is_zstd(packed)) {
+    bool truncated = false;
+    if (!vfs::zstd_unpack(packed, plain, truncated, why, kMostText) || truncated) {
+      if (why.empty()) why = "it is cut short";
+      return false;
+    }
+    text = plain;
+  }
+  Metadata own;
+  if (!read_metadata({reinterpret_cast<const char*>(text.data()), text.size()}, own, why))
+    return false;
+  if (own.index) {
+    why = "it is an index of demos";
+    return false;
+  }
+  out = std::move(own.demos.front());
+  return true;
 }
 
 bool own_of_file(const fs::path& path, Demo& out) {

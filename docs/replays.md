@@ -837,6 +837,10 @@ report with its place in the recording, the game adds its statistics (`ServerGam
 they are found in. It reads only the end of a `.ged`, not the recording. `--embed` writes the
 description into a `.ged` that has none.
 
+A demo series (`.geds`) is listed entry by entry, `night.geds!/2-dm2.ged`. Each time a match ends, a server's
+recording also writes what it can tell so far into its track `metadata` (`kRecordMetadataTrack`), so a
+recording that breaks off still lists the matches that had ended.
+
 The standard's version is the first thing in every one of these files. `tests/golden/demo_metadata/`
 keeps a sidecar, an index and a `.ged` of every version released, and `replay_metadata_own_test` reads
 them all: raising `kVersion` means adding a folder there, never changing one.

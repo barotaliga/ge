@@ -52,6 +52,8 @@ namespace ge::server {
 // input, so a reader takes a chunk by its track and passes by one it does not know.
 inline constexpr uint32_t kRecordKeyframeTrack = 1, kRecordFramesTrack = 2,
                           kRecordCommandsTrack = 3;
+// The recording's own description so far, a chunk each time a match ends (replay/metadata_own.hpp).
+inline constexpr uint32_t kRecordMetadataTrack = 4;
 
 struct Recording {
   int keyframe_seconds = 10;  // a keyframe block every this many seconds

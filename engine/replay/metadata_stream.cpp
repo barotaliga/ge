@@ -192,12 +192,42 @@ void add_header(Demo& demo, const StreamHeader& header) {
     demo.matches.emplace().push_back(std::move(words.match));
 }
 
+namespace {
+
+// A recording that broke off, or is still being written: what it last said of itself on the way,
+// after each match (a `meta` track named as the final meta's word).
+bool told_so_far(StreamReader r, Demo& own) {
+  const int64_t reach = reach_ms(r);
+  const auto& tracks = r.header.tracks;
+  const auto t = std::find_if(tracks.begin(), tracks.end(), [](const TrackInfo& i) {
+    return i.kind == TrackKind::meta && i.name == kMetadataWord;
+  });
+  if (t == tracks.end()) return false;
+  const uint32_t id = t->id;
+  std::string why;
+  Block b;
+  bool any = false;
+  while (next_block(r, b, why))
+    for (const Chunk& c : b.chunks)
+      if (Demo d; c.track == id && unpack_own(c.bytes, d, why)) {
+        own = std::move(d);
+        any = true;
+      }
+  if (!any) return false;
+  own.recording.emplace().type = "ged";
+  own.recording->complete = false;
+  own.duration_ms = std::max(own.duration_ms.value_or(0), reach);
+  return true;
+}
+
+}  // namespace
+
 bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error) {
   StreamReader r;
   if (!read_stream_header(file, r, error)) return false;
   const std::optional<Trailer> end = read_trailer(file);
   Demo own;
-  if (end && take_own(end->meta, own)) {
+  if (end ? take_own(end->meta, own) : told_so_far(r, own)) {
     own.filename = std::move(out.filename);
     // Who wrote it into the file is not who reads it now.
     own.generator.reset();

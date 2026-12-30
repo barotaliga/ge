@@ -17,6 +17,7 @@
 #include "check.hpp"
 #include "net/report.hpp"
 #include "replay/metadata_stream.hpp"
+#include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"
@@ -238,4 +239,38 @@ TEST(a_ged_says_what_its_words_say) {
   CHECK(own.title == "Its own word" && own.filename == "here.ged" &&
         md::known(own.players).size() == 2);
   CHECK(!md::demo_of_stream(bytes("nothing"), own, error));
+}
+
+TEST(a_series_is_listed_entry_by_entry) {
+  const fs::path d = folder("series");
+  std::vector<uint8_t> night;
+  gr::series_begin(night, {{"title", "a night"}});
+  std::string error;
+  for (const char* map : {"dm2", "dm6"}) {
+    gr::StreamHeader h;
+    h.game = "sample";
+    h.meta = {{"map", map}, {"player", "razor"}};
+    std::vector<uint8_t> file;
+    gr::StreamWriter w;
+    gr::stream_begin(w, h, file);
+    gr::stream_finish(w, {});
+    CHECK_MSG(gr::series_add(night, std::string("game-") + map, file, error), error);
+  }
+  put(d / "night.geds", night);
+  night.resize(night.size() - 3);
+  put(d / "broken.geds", night);
+  md::Metadata out;
+  md::IndexTally n;
+  const md::DemoReader readers[] = {md::stream_reader()};
+  md::IndexAsk ask;
+  ask.folder = d;
+  ask.readers = readers;
+  ask.program = {.name = "test", .version = "1", .more = {}};
+  CHECK_MSG(md::index_folder(ask, nullptr, out, n, error), error);
+  CHECK(out.demos.size() == 3);
+  const md::Demo* second = find(out, "night.geds!/game-dm6.ged");
+  CHECK(second && second->content_sha256 && !second->problems);
+  CHECK(second && md::known(second->matches).size() == 1 && second->matches->front().map == "dm6");
+  const md::Demo* left = find(out, "broken.geds!/game-dm2.ged");
+  CHECK(left && md::known(left->problems).size() == 1);
 }

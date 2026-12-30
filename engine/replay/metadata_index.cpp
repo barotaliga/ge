@@ -6,6 +6,7 @@
 // ge:test tests/replay_metadata_index_test.cpp
 #include "replay/metadata_index.hpp"
 #include "replay/metadata_own.hpp"
+#include "replay/series.hpp"
 #include "replay/stream.hpp"
 
 #include <algorithm>
@@ -171,6 +172,7 @@ struct Indexer {
     const std::string sha = assets::sha256_hex(bytes);
     // A recording that describes itself is believed over a file beside it.
     if (!describes_itself(bytes) && beside(f, sha)) return;
+    if (is_series(bytes)) return series(f, bytes, sha);
     if (may_hold_several(f.name) && several(f, bytes, sha)) return;
     Demo d;
     const Told how = read_demo(std::move(bytes), last_part(f.name), ask.readers, d);
@@ -199,23 +201,55 @@ struct Indexer {
       const std::string name = f.name + "!/" + inner;
       if (!filename_ok(name)) continue;
       std::vector<uint8_t> file;
-      Demo d;
       if (!vfs::zip_unpack(bytes, *e, &file, &error)) {
+        Demo d;
         problem(d, "its packing is damaged: " + error);
-      } else {
-        const std::string content = assets::sha256_hex(file);
-        if (read_demo(std::move(file), last_part(inner), ask.readers, d) == Told::unknown) {
-          const std::lock_guard lock(m);
-          tally->passed_over++;
-          continue;
-        }
-        d.content_sha256 = content;
+        d.filename = name;
+        about(d, f, sha);
+        add(std::move(d), &IndexTally::read);
+        continue;
       }
-      d.filename = name;
-      about(d, f, sha);
-      add(std::move(d), &IndexTally::read);
+      inside(f, name, std::move(file), sha, {});
     }
     return true;
+  }
+
+  // One demo of several in the file `f`, whose hash is `sha`; `wrong`: a problem to tell with it.
+  void inside(const File& f, const std::string& name, std::vector<uint8_t> file,
+              const std::string& sha, const std::string& wrong) {
+    Demo d;
+    const std::string content = assets::sha256_hex(file);
+    if (read_demo(std::move(file), last_part(name), ask.readers, d) == Told::unknown) {
+      const std::lock_guard lock(m);
+      tally->passed_over++;
+      return;
+    }
+    d.content_sha256 = content;
+    if (!wrong.empty()) problem(d, wrong);
+    d.filename = name;
+    about(d, f, sha);
+    add(std::move(d), &IndexTally::read);
+  }
+
+  // A demo series: an entry each, also when it holds but one.
+  void series(const File& f, std::span<const uint8_t> bytes, const std::string& sha) {
+    SeriesView v;
+    std::string error;
+    if (!read_series(bytes, v, error)) v.cut = error;
+    for (size_t i = 0; i < v.entries.size(); i++) {
+      const SeriesEntry& e = v.entries[i];
+      std::string name = f.name + "!/" + e.name + ".ged";
+      std::replace(name.begin(), name.end(), '\\', '/');
+      if (!filename_ok(name)) name = f.name + "!/" + std::to_string(i + 1) + ".ged";
+      inside(f, name, {e.bytes.begin(), e.bytes.end()}, sha,
+             i + 1 == v.entries.size() ? v.cut : std::string());
+    }
+    if (!v.entries.empty()) return;
+    Demo d;
+    d.filename = f.name;
+    problem(d, v.cut.empty() ? "it holds no demo" : v.cut);
+    about(d, f, sha);
+    add(std::move(d), &IndexTally::read);
   }
 };
 
@@ -279,6 +313,7 @@ bool index_folder(const IndexAsk& ask, const Metadata* before, Metadata& out, In
     for (const std::string_view e : r.endings) work.endings.emplace_back(e);
   std::vector<std::string> walked = work.endings;
   walked.emplace_back(".zip");
+  if (std::find(walked.begin(), walked.end(), ".ged") != walked.end()) walked.emplace_back(".geds");
 
   std::error_code ec;
   fs::recursive_directory_iterator it(ask.folder, fs::directory_options::skip_permission_denied,

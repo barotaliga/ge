@@ -390,8 +390,8 @@ An index is one file for a folder and all below it. Its name SHOULD be `demos.js
 
 - `filename` is the path below the index: `2004/finals/duel_dm6.mvd`. It MUST NOT begin with `/`, hold
   a `\`, a drive's letter, or a part that is empty, `.` or `..`.
-- A demo inside an archive of several is named with `!` between the two:
-  `2004/finals.zip!/duel_dm6.mvd`. Its `size`, `sha256` and `modified` are the archive's, and its
+- A demo inside an archive or a series of several is named with `!` between the two:
+  `2004/finals.zip!/duel_dm6.mvd`, `2026/night.geds!/2-dm2.ged`. Its `size`, `sha256` and `modified` are the archive's, and its
   `content_sha256` is the demo's own.
 - A folder is not an entry of its own. A reader that shows folders makes them from the paths.
 - A demo that could not be read SHOULD be there still, with its `problems`, so that the next run does
@@ -422,7 +422,9 @@ searched without being played.
 
 In this engine's `.ged` it is the word `metadata` among the closing words at the end of the file: read the
 last 64 KiB and it is there. A recording that broke off, or is still being written, has no closing
-words: a reader has the opening ones (game, server, map, `start`) until it is closed.
+words. A server's has the same JSON on its way, in the track `metadata`, each time a match ends: a
+reader takes the last one, and says `complete` false. Before the first match has ended there are the
+opening words (game, server, map, `start`).
 
 ## 11. Versions and additions
 

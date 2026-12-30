@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,10 @@ namespace ge::replay::metadata {
 
 // The final meta's word whose value is the recording's own description.
 inline constexpr std::string_view kMetadataWord = "metadata";
+
+// The description as a file holds it (the standard's JSON, packed), and back. False: `why`.
+std::vector<uint8_t> pack_own(const Demo& demo);
+bool unpack_own(std::span<const uint8_t> packed, Demo& out, std::string& why);
 
 // The description put into a final meta, in place of one that is there.
 void put_own(Meta& final_meta, const Demo& demo);

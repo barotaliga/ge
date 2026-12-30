@@ -78,6 +78,10 @@ void take_match(Recording& src, const Server& s) {
   m.start_ms = std::max<int64_t>(start, 0);
   if (start < 0) m.cut_start = true;
   if (s.game->demo_match != nullptr) s.game->demo_match(s.state, r, src.about, m);
+  // The match's end marked in the stream: what is told so far, for a recording that breaks off.
+  md::Demo so_far = src.about;
+  so_far.duration_ms = end;
+  replay::stream_add(src.writer, kRecordMetadataTrack, ms_of(s), md::pack_own(so_far));
 }
 
 }  // namespace
@@ -128,7 +132,9 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   }
   h.tracks = {
       {kRecordKeyframeTrack, replay::TrackKind::keyframe, replay::TrackCodec::zstd, "state"},
-      {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"}};
+      {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"},
+      {kRecordMetadataTrack, replay::TrackKind::meta, replay::TrackCodec::stored,
+       std::string(replay::metadata::kMetadataWord)}};
   src.commands = s.game->tv_commands != nullptr && s.config.demo_inputs != 0;
   if (src.commands) {
     replay::CommandLayout layout;
