@@ -452,7 +452,8 @@ void run(gl::Lab& lab) {
     gl::LabTable cost;
     cost.title = "THE SKY'S COST AT " + std::to_string(f.w) + "X" + std::to_string(f.h) +
                  ", MEDIAN MS A FRAME";
-    cost.columns = {"scene", "whole frame", "sky and clouds", "its mean", "by pass, mean"};
+    cost.columns = {"scene",    "whole frame", "sky and clouds",
+                    "its mean", "its worst",   "by pass, mean"};
     for (size_t i = 0; i < scenes.size(); ++i) {
       const Scene& s = *scenes[i];
       f.history = {};
@@ -492,7 +493,8 @@ void run(gl::Lab& lab) {
                  "ms", Det::measured);
       lab.metric(std::string(s.id) + ".frame-ms", median(frames), "ms", Det::measured);
       cost.rows.push_back({s.id, fixed(median(frames), 2), fixed(median(sums), 2),
-                           fixed(mean(sums), 2), by});
+                           fixed(mean(sums), 2),
+                           fixed(*std::max_element(sums.begin(), sums.end()), 2), by});
     }
     lab.table(cost, Det::measured);
   }

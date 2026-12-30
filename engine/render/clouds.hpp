@@ -105,6 +105,9 @@ struct CloudKey {
 inline constexpr int kCloudKeys = 3;
 // How long a key takes to make, and to take over from the one before it, s of the view's clock.
 inline constexpr double kKeySeconds = 3.0;
+// The fewest groups of rows a frame marches: a slice lasts as long as its longest ray however few
+// it has, so one of four costs little more than one of one and comes a quarter as often.
+inline constexpr uint32_t kLeastSlice = 4;
 // THE SKY OUT OF VIEW. A game draws no cloud while no sky shows, so the clock may step seconds
 // between two calls. The keys that stand are carried over the gap while the newest is at most
 // kKeyLasts old, and the next one is made at the frame's own pace, as if a gap were a frame of

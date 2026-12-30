@@ -626,7 +626,7 @@ void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder
   pass.SetBindGroup(1, sky.star_group);
   pass.Draw(3);
   ++rec.current().draws;
-  if (sky.draw_stars && !getenv("GE_SKY_NO_STARS")) {
+  if (sky.draw_stars) {
     pass.SetPipeline(pipelines.render(sky.p_stars));
     pass.SetBindGroup(1, sky.field_group);
     pass.Draw(4, static_cast<uint32_t>(star_field().size() / 4));
