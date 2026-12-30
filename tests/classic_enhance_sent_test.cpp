@@ -27,7 +27,7 @@ gc::SentPicture packed(const char* path, bool colours, bool fourth) {
   p.path = path;
   p.width = 8;
   p.height = 4;
-  std::vector<uint8_t> rgb(8 * 4 * 3), one(8 * 4);
+  std::vector<uint8_t> rgb(96), one(32);
   for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = uint8_t(i * 2);
   for (size_t i = 0; i < one.size(); ++i) one[i] = i % 8 < 4 ? 200 : 0;
   if (colours) {
@@ -53,11 +53,12 @@ TEST(a_packed_picture_reads_back) {
   std::string path;
   const auto p = gc::read_sent(gc::write_sent(packed("q1/a.png", true, true)), &path);
   CHECK(p.has_value());
+  if (!p) return;
   CHECK(path == "q1/a.png");
   CHECK(p->width == 8 && p->height == 4);
-  CHECK(p->rgba[4] == 6 && p->rgba[7] == 200 && p->rgba[4 * 4 + 3] == 0);
+  CHECK(p->rgba[4] == 6 && p->rgba[7] == 200 && p->rgba[19] == 0);
   const auto glow = gc::read_sent(gc::write_sent(packed("q1/a.png", false, true)));
-  CHECK(glow && glow->rgba[0] == 200 && glow->rgba[4 * 5] == 0);
+  CHECK(glow && glow->rgba[0] == 200 && glow->rgba[20] == 0);
   const auto plain = gc::read_sent(gc::write_sent(packed("q1/a.png", true, false)));
   CHECK(plain && plain->rgba[3] == 255);
 }
@@ -78,8 +79,8 @@ TEST(what_a_hub_sent_is_the_game_s_cache) {
   CHECK(gc::content_cache(files, root) == dir);
   std::vector<uint8_t> rgba;
   CHECK(gc::cached_texture(dir, "wall", 2, 1, &rgba));
-  CHECK(rgba.size() == 8 * 4 * 4);
-  CHECK(rgba[4] == 6 && rgba[3] == 255 && rgba[4 * 4 + 3] == 0);  // lit where the glow is
+  CHECK(rgba.size() == 128);
+  CHECK(rgba[4] == 6 && rgba[3] == 255 && rgba[19] == 0);  // lit where the glow is
 }
 
 TEST(a_name_out_of_its_folder_is_not_placed) {
