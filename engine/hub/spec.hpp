@@ -239,6 +239,10 @@ struct HubSpec {
   std::function<void(int64_t now_us)> map_step;
 };
 
+// The hub's games, each with its own servers and files: `plays`, or one row made of the fields a
+// hub of one game fills (its id and name "").
+std::vector<HubGame> hub_plays(const HubSpec& spec);
+
 // A score as the page shows it: the number, or a time (`score_ms`) as m:ss.cc.
 std::string score_text(const HubSpec& spec, int64_t score);
 // A row's place as a page shows it: the map's name, or "seed 38" when the game's word is not "map".
