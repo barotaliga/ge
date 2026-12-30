@@ -63,8 +63,10 @@ HubGame game(const std::string& id, const std::string& name, const std::vector<s
     return ge::vfs::add_archive(&out, id + ".pak", pak_of(maps, name), id, &error);
   };
   g.map_files = [](std::string_view map, const ge::vfs::SearchPath&,
-                   std::vector<std::string>& names, std::string&) {
+                   std::vector<std::string>& names, std::string& error) {
     names = {"maps/" + std::string(map) + ".bsp"};
+    error = "the map does not read";
+    if (map == "box") return false;
     return true;
   };
   g.map_shown = [](std::string_view map) { return map != "box"; };
@@ -400,4 +402,14 @@ TEST(a_hub_of_one_game_has_no_switch) {
     CHECK(!has(a.body, "<nav class=\"games\"") && a.cookie.empty() && !a.vary_cookie);
   }
   CHECK(remembered_target(none, "/", "game=beta") == "/");
+}
+
+TEST(a_map_whose_files_cannot_be_packed_is_not_called_missing) {
+  Fixture f;
+  const std::string page = f.page(f.live("alpha", "box"));
+  CHECK(has(page, "could not be made ready") && !has(page, "does not have"));
+  CHECK(packs(page) == 0);
+  // One the hub's files lack is still said to be missing.
+  const std::string lacking = f.page(f.live("alpha", "castle"));
+  CHECK(has(lacking, "castle") && has(lacking, "does not have"));
 }

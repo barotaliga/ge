@@ -9,8 +9,8 @@
 #include <algorithm>
 
 #include "mod/sha256.hpp"
-#include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
+#include "vfs/write_archive.hpp"
 
 namespace ge::web {
 
@@ -46,7 +46,7 @@ bool Finer::kept(std::string_view pack_sha, FileStore& store, std::vector<uint8_
     if (!is(*want[i], bytes[i])) return false;  // the background fetch gets a sound one
     named.emplace_back(want[i]->name, std::move(bytes[i]));
   }
-  if (!vfs::write_pak(named, &pak, &error)) return false;
+  if (!vfs::write_archive(named, &pak, &error)) return false;
   for (const ListedFile* f : want) {
     store.held.insert(f->sha);
     store.from_browser += f->bytes;
@@ -190,7 +190,7 @@ bool Finer::take(std::vector<uint8_t>& pak) {
   }
   ready_.clear();
   std::string error;
-  return vfs::write_pak(files, &pak, &error);
+  return vfs::write_archive(files, &pak, &error);
 }
 
 }  // namespace ge::web
