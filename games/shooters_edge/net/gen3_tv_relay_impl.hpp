@@ -192,6 +192,7 @@ void seat(Gen3TvRelay<C>& r, int64_t now_us) {
     if (c != '\\' && c != '"' && c != ';') name += c;
   g3::ClientConfig cc;
   cc.info = C::seat_info(name, r.config.server_password);
+  cc.packs_for = r.config.packs_for;
   r.watch = std::make_unique<Gen3Join<typename C::End>>();
   gen3_join_start(*r.watch, *r.up_port, cc, r.server, false, r.config.seed + uint64_t(r.dials),
                   now_us);

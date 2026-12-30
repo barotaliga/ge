@@ -41,4 +41,9 @@ std::string hub_install(std::string_view content, std::string_view game);
 std::string hub_install(std::string_view content, std::string_view game,
                         const client::BaseGame& loaded);
 
+// The install a game's files were last opened from by this hub, on any thread: what a program it
+// starts is told (watch.hpp). "" until they are.
+void hub_opened(std::string_view game, std::string folder);
+std::string hub_opened(std::string_view game);
+
 }  // namespace shooters_edge::hub

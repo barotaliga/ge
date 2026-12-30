@@ -7,6 +7,7 @@
 #include "net/address.hpp"
 #include "net/server_list.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
 namespace shooters_edge::hub {
@@ -23,6 +24,9 @@ std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask) {
   if (ask.direct) {
     if (!game->tv_watch_web) return {};
     args.push_back("--watch=" + gn::to_string(ask.server));
+    // A server that checks files lets nobody watch who has not shown it the same ones.
+    if (const std::string folder = hub_opened(game->id); !folder.empty())
+      args.push_back("--content=" + folder);
   } else {
     args.push_back("--server=" + gn::relay_place(ask.relay));
     args.push_back("--stream=" + ask.relay.id);

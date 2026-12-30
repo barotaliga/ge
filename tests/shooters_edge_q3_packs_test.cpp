@@ -16,6 +16,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/net/gen3_tv_packs.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
@@ -190,11 +191,13 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
       gs::server_frame(server);
     }
   };
-  const auto join = [&](int i, const char* name, const ge::gen3::PackList& packs) {
+  const auto join = [&](int i, const char* name, const ge::gen3::PackList& packs,
+                        decltype(Q3ClientConfig::packs_for) packs_for = {}) {
     joins[i] = std::make_unique<Q3Join>();
     Q3ClientConfig cc;
     cc.info = std::string("\\name\\") + name + "\\rate\\25000\\snaps\\20";
     cc.packs = packs;
+    cc.packs_for = std::move(packs_for);
     q3_join_start(*joins[i], ports[i], cc, gn::sim_address(0, kPortQ3), false, uint16_t(7 + i),
                   server.now_us);
   };
@@ -215,6 +218,16 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   CHECK_MSG(last_of(1, Q3ClientEvent::Kind::dropped).find("checks game files") != std::string::npos,
             last_of(1, Q3ClientEvent::Kind::dropped));
   CHECK(serve.host.end.unpure == 1);
+  // A TV node's seat, told only where the game is installed: in, as anybody with the files is.
+  join(1, "Seat", {}, [&](std::string_view system, ge::gen3::PackList& packs) {
+    CHECK(gen3_told_mod(system).empty());
+    gen3_seat_packs(kQ3PackGame, *gc::content::find_profile("q3"),
+                        (base / "server").string(), system, packs);
+  });
+  run(3);
+  CHECK(joins[1]->end.stage == Q3ClientStage::active && serve.host.end.unpure == 1);
+  CHECK(gen3_told_mod("\\fs_game\\house") == "house");
+  CHECK(gen3_told_mod("\\fs_game\\../secrets").empty());  // a server's word, never a way out
 
   // Lacking the added pack: it reads which, is refused the game's own, fetches the other, and
   // with it proves itself.

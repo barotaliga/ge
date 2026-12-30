@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <map>
+#include <mutex>
 #include <system_error>
 #include <utility>
 
@@ -26,6 +28,15 @@ namespace {
 std::string& placed() {
   static std::string folder;
   return folder;
+}
+
+struct Opened {
+  std::mutex lock;
+  std::map<std::string, std::string, std::less<>> folders;
+};
+Opened& opened() {
+  static Opened o;
+  return o;
 }
 
 bool holds(const fs::path& install, std::string_view game) {
@@ -70,6 +81,17 @@ std::string hub_install(std::string_view content, std::string_view game,
 
 std::string hub_install(std::string_view content, std::string_view game) {
   return hub_install(content, game, is_local(content) ? hub_games_loaded() : cl::BaseGame{});
+}
+
+void hub_opened(std::string_view game, std::string folder) {
+  const std::lock_guard hold(opened().lock);
+  opened().folders[std::string(game)] = std::move(folder);
+}
+
+std::string hub_opened(std::string_view game) {
+  const std::lock_guard hold(opened().lock);
+  const auto at = opened().folders.find(game);
+  return at == opened().folders.end() ? "" : at->second;
 }
 
 }  // namespace shooters_edge::hub

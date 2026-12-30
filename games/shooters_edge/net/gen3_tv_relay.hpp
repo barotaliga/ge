@@ -61,12 +61,15 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gen3/browse.hpp"
+#include "gen3/packs.hpp"
 #include "gen3/tv_face.hpp"
 #include "gen3/tv_wire.hpp"
 #include "net/address.hpp"
@@ -86,6 +89,9 @@ struct Gen3TvRelayConfig {
   double quiet_s = 15;         // a source that sends nothing this long counts as lost
   uint64_t seed = 1;
   std::string server_password;  // a server of the game that asks for one
+  // The seat's packs for the level a server that checks files tells (gen3_tv_packs.hpp); none: it
+  // has none to prove.
+  std::function<void(std::string_view system_info, ge::gen3::PackList& packs)> packs_for;
   // The game's masters the face is listed with: a heartbeat to each when the face opens, when
   // its viewers go between none, some and full, on the game's own interval, and at the close.
   std::vector<ge::net::Address> masters;

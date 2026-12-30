@@ -6,6 +6,8 @@
 // A game's module row names `&gen3_tv_open<C>`; `C` is the relay's, and
 //   static constexpr int kTvPort, kMasterPort, kGamePort;  // where each is when no port is told
 //   static constexpr std::string_view kEnding;             // a player's own recording (".dm_68")
+//   static constexpr const ge::gen3::PackGame& kPacks;     // its packs, for a game whose servers
+//                                                          // check them (left out: none do)
 //
 // ge:summary Our TV node for a game on gen3: the relay on its sockets behind the module's calls
 // ge:keywords gen3 tv-node setv tv_open module-tv gen3_tv_open relay sockets own-windows module-row
@@ -17,11 +19,13 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/net/gen3_tv_packs.hpp"
 #include "shooters_edge/net/gen3_tv_relay.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
@@ -130,6 +134,14 @@ bool gen3_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string
       ge::net::Address game = o.watch;
       if (game.port == 0) game.port = C::kGamePort;
       rc.server_password = o.server_password;
+      if constexpr (requires { C::kPacks; }) {
+        const ge::classic::content::Profile* row = ge::classic::content::find_profile(C::kId);
+        if (row != nullptr && !o.content.empty())
+          rc.packs_for = [row, folder = o.content](std::string_view system,
+                                                   ge::gen3::PackList& packs) {
+            gen3_seat_packs(C::kPacks, *row, folder, system, packs);
+          };
+      }
       gen3_tv_relay_watch(n->relay, n->up, n->face, game, rc, 0);
     } else {
       gen3_tv_relay_open(n->relay, n->up, n->face, o.server, rc, 0);

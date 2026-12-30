@@ -543,6 +543,9 @@ node broadcasts it on the engine's TV wire, 45 s behind. With `--web` the port i
 the hub asks its record, and the game's own clients have no face there. A page opened late reads the
 level from its start and goes to now. When the match moves on to a map the page did not come with,
 the viewer asks the hub for that map's files by name (`/content/map/<game>/<map>.files`).
+A Quake III Arena server that checks its players' files (most do) checks a spectator's too:
+`--content=<install>` names the install whose packs the node proves, and the hub passes the one it
+draws from. A mod's packs which that install lacks still keep the node out, and the page says so.
 
 FALL LINE'S VIEWER (M56j). Fall Line's runs are kept as input logs (`play/inputs.hpp`: the
 game's setup and every step's input, about 300 KB for a four-minute race), not as recordings, so its viewer

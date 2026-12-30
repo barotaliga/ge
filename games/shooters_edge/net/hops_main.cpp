@@ -48,6 +48,7 @@
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
 //   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
 //        --demo=<file.ged or file.dm_68> [--delay=<s>] [--password=<pw>] [--name=tv]
+//        [--content=<install>: its packs shown to a server that checks files]
 //        [--wire=<udp port>: our windows too, q3_tv_wire.hpp]   (q3_tv_relay.hpp)
 //        a recording played round and round instead   (q2_tv_demo.hpp)
 //
@@ -185,6 +186,8 @@ void usage() {
         "      III Arena servers' TV port, its match served to the game's own clients\n"
         "      or --watch=<host:port> [--server-password=<pw>]: any server of the game,\n"
         "      watched as a spectator riding with a player\n"
+        "      [--content=<folder>] with it: your install of the game (the folder holding\n"
+        "      baseq3), whose files are shown to a server that checks them; most do\n"
         "      or --demo=<file.ged or file.dm_68>: a recording, a server's or a player's\n"
         "      own, played round and round\n"
         "      [--wire=<udp port>]: the same match on our TV wire too, for our own game\n"
@@ -259,6 +262,7 @@ struct Options {
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
   gn::Address watch;      // setv --watch: the server a spectator broadcasts
+  std::string content;    // setv --content: the install whose packs that spectator proves
   std::string stream;     // setv --stream: one stream of a relay at --server
   std::string match_of;   // setv --match-of: the server whose match the broadcast is
   std::string playlist;   // setv --playlist: the list of recordings broadcast on a shared clock
@@ -441,6 +445,8 @@ int run(int argc, char** argv) {
       if (!destination(v, o.watch))
         return fail("--watch=" + v + " is no address", "--watch=<server host:port>");
       o.has_watch = true;
+    } else if (kHop == Hop::tv && flag(a, "content", v)) {
+      o.content = v;
     } else if (kHop == Hop::tv && flag(a, "stream", v)) {
       o.stream = v;
     } else if (kHop == Hop::tv && flag(a, "match-of", v)) {
@@ -685,6 +691,7 @@ int run(int argc, char** argv) {
     to.server = o.server;
     to.has_watch = o.has_watch;
     to.watch = o.watch;
+    to.content = o.content;
     to.stream = o.stream;
     to.match_of = o.match_of;
     to.name = o.name;

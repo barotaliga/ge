@@ -71,6 +71,9 @@ struct TvOpen {
   // module whose TV can take one.
   bool has_watch = false;
   ge::net::Address watch;
+  // An install of the game on this machine (the folder holding its base folder), whose packs the
+  // spectator proves to a server that checks files; "" none.
+  std::string content;
   // One stream of a relay at `server` (`--stream`; "" a server's own match), and the game server
   // whose match it is (`--match-of`; "" not said), for a module whose TV can take one.
   std::string stream, match_of;

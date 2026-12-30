@@ -10,6 +10,7 @@
 
 #include "check.hpp"
 #include "net/address.hpp"
+#include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/watch.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
@@ -60,6 +61,9 @@ TEST(a_server_without_a_relay_is_joined_behind_our_own_delay) {
   }
   CHECK(args.size() > 2 && args[0] == "+set" && args[1] == "fs_basegame" && args[2] == home->id);
   CHECK(has(args, "--watch=192.0.2.7:27500") && has(args, "--web=29001"));
+  sh::hub_opened(home->id, "/games/mine");  // the files the hub draws from, shown to the server
+  CHECK(has(sh::relay_args(a), "--content=/games/mine"));
+  sh::hub_opened(home->id, "");
   for (const std::string& w : args)  // the live match's delay is setv's own to choose
     CHECK(w.find("--delay") == std::string::npos && w.find("--server") == std::string::npos);
 }
