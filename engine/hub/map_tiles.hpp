@@ -25,7 +25,7 @@ struct MapTile {
   std::string href;
 };
 
-// `stills` null: the names alone. `waiting`: how many of the pictures are still to be drawn.
+// `stills` null: the names alone. `waiting`: the pictures still to be drawn are added.
 std::string map_tiles(const Stills* stills, const std::vector<MapTile>& maps, int& waiting);
 
 }  // namespace ge::hub

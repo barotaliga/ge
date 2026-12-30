@@ -229,6 +229,7 @@ TEST(hub_skin_map_tiles_show_each_maps_picture_once_drawn_behind_a_live_matchs) 
   CHECK(waiting == 2 && !has(h, "<img") && has(h, "href=\"/play/dm3\""));
   CHECK(stills.ask("q1", "dm3") == StillState::waiting);  // a match on it now: it goes first
   CHECK(stills.make_waiting() == 2 && drawn == std::vector<std::string>({"dm3", "dm2"}));
+  waiting = 0;
   h = map_tiles(&stills, maps, waiting);
   CHECK(waiting == 0 && has(h, "<img src=\"/still/q1/dm2.jpg\"") && !has(h, "/still/q1/lacking"));
   CHECK(has(h, "class=\"mapname\"><span class=\"gl\"") && has(h, "<li class=\"skin s-q1\">"));
