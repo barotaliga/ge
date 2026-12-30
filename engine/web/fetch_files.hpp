@@ -30,6 +30,7 @@ struct FileStore {
   uint64_t from_hub = 0;       // bytes the hub sent (packed)
   uint64_t from_browser = 0;   // bytes the browser had kept
   uint64_t fetched = 0;        // files the browser did not have
+  std::string pack;            // the plain pack's hash, of the last list read (web/finer.hpp)
 };
 
 // The files `list_url` names that `store` does not hold, fetched and checked, as a pack (`pak`,
