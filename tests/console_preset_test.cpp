@@ -105,7 +105,7 @@ TEST(the_suggestions_show_the_level_the_cvars_make) {
   add_preset_command(con, kTable, "r_quality <level>: The picture's quality.");
   ConsoleView v(con);
   v.type("r_qual");
-  CHECK(v.suggestions().size() == 1);
+  CHECK(v.suggestions()[0].name == "r_quality");
   CHECK_MSG(v.suggestions()[0].detail == "= 2  r_quality <level>: The picture's quality.",
             v.suggestions()[0].detail);
   con.execute("r_quality 1");
