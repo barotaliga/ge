@@ -16,6 +16,7 @@
 #include "lab/png.hpp"
 #include "render/view.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/borrowed_textures.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/args.hpp"
@@ -36,7 +37,9 @@ bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const Game
   ge::brush::Map read;
   if (!ge::brush::read_bsp(bytes, &read, &error)) return false;
   const StillView at = still_view(read);
-  auto loaded = map_from_bytes(bytes, map, error);
+  std::vector<uint8_t> dressed(bytes.begin(), bytes.end());
+  ge::classic::content::borrow_textures(files.vfs, map, dressed);
+  auto loaded = map_from_bytes(dressed, map, error);
   if (!loaded) return false;
 
   // The classic look, classic enhance off, everything else the defaults.

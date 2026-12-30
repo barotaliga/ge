@@ -26,6 +26,10 @@
 // kinds a map carries (`kMapRepoKinds`) at plain paths, at most `most_files` and `most_bytes` in
 // all; anything else is passed over and said. The map itself must come or the fetch fails.
 //
+// A VERSION OF A MAP: a map's name may stand for several files (a later release's, a rebuilt one),
+// and `MapRepoOptions::accept` says which is wanted; the repositories are searched until one holds
+// it.
+//
 // A fetch is stepped each frame and never blocks: `map_repo_start`, `map_repo_step` until it is
 // over, then `map_repo_keep` writes what came into a game folder.
 //
@@ -34,6 +38,7 @@
 // ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
 // ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
 // ge:keywords appended-zip map-pack download server-library flat-mirror bsp-zip
+// ge:keywords map-version accept wanted-version
 // ge:keywords sv_map_repo_keep map_repo_trim map_repo_played least-recently-played kept-book
 // ge:skill shooter net
 // ge:test tests/shooter_map_repo_test.cpp
@@ -43,6 +48,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -83,6 +89,10 @@ struct MapRepoOptions {
   int connections = 4;                      // a package's files fetched at once
   size_t most_files = 2000;                 // a package's files at most
   uint64_t most_bytes = uint64_t{1} << 29;  // everything fetched for one map at most
+  // WHICH VERSION is wanted, where a map has several: asked of each map found (its own bytes, out
+  // of a pack or a zip too); one it turns down is said and passed over, and the next shape and
+  // the next repository are asked. Null: the first map found is taken.
+  std::function<bool(std::span<const uint8_t> map)> accept;
 };
 
 enum class MapRepoShape : uint8_t { none, pack, map, package };
