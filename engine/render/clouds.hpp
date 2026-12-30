@@ -105,6 +105,9 @@ struct CloudKey {
 inline constexpr int kCloudKeys = 3;
 // How long a key takes to make, and to take over from the one before it, s of the view's clock.
 inline constexpr double kKeySeconds = 3.0;
+// The fewest groups of rows a frame marches: a slice lasts as long as its longest ray however few
+// it has, so one of four costs little more than one of one and comes a quarter as often.
+inline constexpr uint32_t kLeastSlice = 4;
 // THE SKY OUT OF VIEW. A game draws no cloud while no sky shows, so the clock may step seconds
 // between two calls. The keys that stand are carried over the gap while the newest is at most
 // kKeyLasts old, and the next one is made at the frame's own pace, as if a gap were a frame of
@@ -139,8 +142,8 @@ struct CloudPass {
   wgpu::Texture columns, domes;
   wgpu::TextureView columns_view, domes_view;
   uint32_t size = 0, layers = 0;
-  wgpu::Buffer march_block[kCloudLayers], draw_block;
-  wgpu::BindGroup map_group[kCloudLayers], march_group[kCloudLayers], lit_group, draw_group;
+  wgpu::Buffer march_block, draw_block;  // every layer's march; what the picture reads
+  wgpu::BindGroup map_group, march_group, lit_group, draw_group;
   // The frame's depth, and its height (the domes' size follows it).
   wgpu::TextureView depth;
   uint32_t height = 0;

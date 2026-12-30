@@ -7,11 +7,15 @@
 // One job a program: a map read while it runs adds its textures to it. A texture is made once in a
 // run, so one whose file cannot be written is not begun again at every read.
 //
+// A PROGRAM THAT READS MAPS CALLS `own_maps_stop` BEFORE `main` RETURNS: the texture grower keeps
+// what it reads with in a static made on the job's thread, after the job itself, so it is gone
+// before the job's own end could wait for the thread that still uses it.
+//
 // ge:summary Makes the missing bumps of a player's own textures beside the game, then says so
 // ge:keywords own-textures own-maps background job reload normal-map replacement-texture
-// ge:keywords lay_own_maps own_maps_made own_maps_at_once
+// ge:keywords lay_own_maps own_maps_made own_maps_at_once own_maps_stop
 // ge:skill classicenhance shooter
-// ge:test tests/shooters_edge_classicenhance_own_maps_test.cpp
+// ge:test tests/shooters_edge_client_gpu_own_maps_job_test.cpp
 #pragma once
 
 #include <span>
@@ -28,5 +32,8 @@ bool own_maps_made();
 // Whether a read makes what is missing itself and waits (a lab's pictures, a test's): off unless
 // set.
 void own_maps_at_once(bool on);
+// Gives the job up and waits for the pictures in hand (a few seconds each at most); nothing is
+// begun after it, and what is missing is made the next time its map is read.
+void own_maps_stop();
 
 }  // namespace shooters_edge::client
