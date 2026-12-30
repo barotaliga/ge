@@ -88,6 +88,7 @@ void quake_start(Remote& r, const ClientConfig& cfg) {
   Q1Join& qj = q1_join(r);
   r.kept = false;
   qj.follow = QwHandFollow{};
+  qj.follow.first = true;  // a spectator just joined sees through a player's eyes at once
   ClientConfig c = cfg;
   c.brain = [&r, &qj](int) {
     take_turn(r);
@@ -279,6 +280,36 @@ void predict_others(Remote& r, double now_s) {
     r.others++;
     if (msec > r.others_msec) r.others_msec = msec;
   }
+}
+
+// An eased place never inside a wall: the player's box swept to it from where he is.
+sh::Vec3f clear_of_walls(const Remote& r, sh::Vec3f from, sh::Vec3f to) {
+  if (r.world == nullptr || r.world->empty()) return to;
+  const sh::HullTrace tr = sh::trace_hull((*r.world)[0].hulls[1], from, to);
+  return tr.allsolid || tr.startsolid ? to : tr.endpos;
+}
+
+// The view through the followed player's eyes (qw_follow.hpp): his place as drawn, his view and
+// his speed, after `predict_others` and the spectator's own prediction, whose eye it takes over.
+void see_followed(Remote& r, double wall_s) {
+  Q1Join& qj = q1_join(r);
+  client::DemoState& st = r.demo.state;
+  const auto him = static_cast<size_t>(st.player);
+  if (!st.following || st.intermission || him >= st.players.size() || him >= 32) {
+    qj.follow.eye.slot = -1;
+    return;
+  }
+  const PlayerState& p = qj.end.players[him];
+  const sh::Vec3f at = st.players[him].origin;
+  FollowEye& e = qj.follow.eye;
+  follow_eye(e, st.player, at, p.velocity, p.has_command ? p.command.angles : r.view, wall_s);
+  e.at = clear_of_walls(r, at, e.at);
+  st.players[him].origin = e.at;
+  st.eye = {e.at.x, e.at.y, e.at.z + st.view_height};
+  st.eye_unset = false;
+  st.angles = e.angles;
+  st.velocity = p.velocity;
+  st.velocity_read = true;
 }
 
 // THE PLAYER'S OWN JUMP AND MISSILES, at the weapon prediction's shown command: a jump the
@@ -619,7 +650,11 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   d.bytes.erase(d.bytes.begin(), d.bytes.begin() + static_cast<std::ptrdiff_t>(d.pos));
   d.pos = 0;
   d.state.angles = r.view;  // the drawn view is the hands', never a tick behind
-  d.state.following = qj.end.cfg.spectator && qj.follow.camera.slot >= 0;  // qw_follow.hpp
+  // A spectator following a player is him to everything drawn: his eyes, his weapon, no body of his
+  // in the way (qw_follow.hpp); free, or until his records come, the spectator's own.
+  d.state.following = qj.end.cfg.spectator && follow_seen(qj.follow.camera, qj.end);
+  if (qj.end.cfg.spectator && qj.end.playernum >= 0)
+    d.state.player = d.state.following ? qj.follow.camera.slot : qj.end.playernum;
   d.state.angles.y = d.state.angles.y + r.jump_aid.shown;  // and the easy jump's swing as shown
   // The other players run forward to the drawn time, then the player's own place predicted round
   // them (the last correction decaying over it), then the other entities drawn between frames.
@@ -657,11 +692,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     r.prediction = now;
     foresee_teleport(r, d.state);
     sh::Vec3f drawn = sh::smoothed(r.smooth, now);
-    // The eased place never inside a wall: the player's box swept from the prediction to it.
-    if (r.world != nullptr && !r.world->empty() && sh::length(r.smooth.correction) > 0) {
-      const sh::HullTrace tr = sh::trace_hull((*r.world)[0].hulls[1], now, drawn);
-      if (!tr.allsolid && !tr.startsolid) drawn = tr.endpos;
-    }
+    if (sh::length(r.smooth.correction) > 0) drawn = clear_of_walls(r, now, drawn);
     if (static_cast<size_t>(me) < d.state.players.size())
       d.state.players[static_cast<size_t>(me)].origin = drawn;
     // A crouch the prediction took (cr_player_collision's body) drops the eye by the body's drop.
@@ -670,6 +701,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       eye -= body->crouch_eye_drop;
     if (!d.state.intermission) d.state.eye = {drawn.x, drawn.y, drawn.z + eye};
   }
+  see_followed(r, wall_s);
   if (r.predicted) {
     std::string w_rank;
     for (const auto& [k, v] : r.extra_info)

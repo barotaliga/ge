@@ -253,7 +253,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                                      keys_free && watching);
       to >= 0)
     bench.demo.track = playback.track = to;  // the live map's Space (livemap/watch.hpp)
-  playback.rate = drawn_remote ? 1 : slm::watch_fly_step(live_map, wall);  // the map's fly (M)
+  // The map's fly (M), stepped for a joined game's spectator too: at rest it says he looks through
+  // the player's eyes, and the weapon in the hand is drawn. A server's clock waits for nobody.
+  const double fly_rate = slm::watch_fly_step(live_map, wall);
+  playback.rate = drawn_remote ? 1 : fly_rate;
   const cl::PlaybackInput keys =
       keys_free ? cl::PlaybackInput{input.pressed, input.pointer_x * px_per_unit,
                                     input.pointer_y * px_per_unit,
@@ -430,7 +433,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                                                         : adapter.game != nullptr ? adapter.game->id
                                                                                   : "q1");
   cl::DemoBody body;
-  if (drawn_remote && remote.predicted) {
+  if (drawn_remote && remote.predicted && !ds.following) {  // a followed player's is his record's
     body.known = true;
     body.velocity = remote.ahead.velocity;
     body.on_ground = remote.ahead.ground >= 0;

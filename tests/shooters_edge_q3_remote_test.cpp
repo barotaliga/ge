@@ -171,6 +171,8 @@ struct Session {
   std::string map = "hall";
   fs::path window_base;  // the window's own install when it is not the server's
 
+  bool spectator = false;    // joins to watch
+  Remote* beside = nullptr;  // another player's, stepped with this one
   bool sends_files = false;  // the server's sv_allowdownload
   bool synchronous = false;  // the server's g_synchronousClients
   bool open(const fs::path& base, bool with_packs) {
@@ -194,6 +196,7 @@ struct Session {
     if (with_packs) remote.pure_files = &files.pure;
     JoinConfig cfg;
     cfg.name = "Windower";
+    cfg.spectator = spectator;
     if (!hops) {
       remote_start(remote, mine, gn::sim_address(0, kPortQ3), cfg);
       return true;
@@ -233,6 +236,10 @@ struct Session {
         ge::forward::forward_update(second, server.now_us);
       }
       gs::server_frame(server);
+      if (beside != nullptr) {
+        std::vector<std::string> heard;
+        remote_step(*beside, double(server.now_us - before) * 1e-6, heard);
+      }
       if (!remote.active) continue;
       last = remote_step(remote, double(server.now_us - before) * 1e-6, said);
       if (last == RemoteStep::new_level) new_levels++;
@@ -638,3 +645,37 @@ TEST(a_worn_weapons_clock_is_predicted_as_the_server_runs_it) {
   CHECK(q.predict.misses == 0);
 }
 #endif
+
+TEST(a_spectator_just_joined_sees_through_the_player_s_eyes) {
+  Session s;
+  s.spectator = true;
+  if (!s.open(game_folder("ge_q3_first_follow", true), true)) return;
+  s.run(3);
+  const auto own = q3_remote(s.remote).join->end.stream.newest.player.client;
+  CHECK(joined_end(s.remote) != nullptr && joined_end(s.remote)->stage == ClientStage::active);
+  // Nobody to follow yet: he flies, and nothing is asked of the server.
+  CHECK(s.remote.first_follow.on && s.remote.first_follow.asks == 0);
+
+  // A player joins, and the spectator is behind his eyes with no key pressed.
+  gn::Transport port;
+  gn::open_sim_transport(port, s.net, gn::sim_address(2, kPortQ3));
+  Remote player;
+  player.game = [] { return net_module("q3"); };
+  player.packs_from = &s.files.vfs;
+  player.pure_files = &s.files.pure;
+  JoinConfig cfg;
+  cfg.name = "Runner";
+  remote_start(player, port, gn::sim_address(0, kPortQ3), cfg);
+  s.beside = &player;
+  s.run(6);
+  const auto& seen = q3_remote(s.remote).join->end.stream.newest.player;
+  const auto& runs = q3_remote(player).join->end.stream.newest.player;
+  CHECK_MSG(seen.client == runs.client && seen.client != own,
+            std::to_string(seen.client));
+  CHECK(!s.remote.first_follow.on);
+
+  // Followed as he walks.
+  player.hands.forward = 320;
+  s.run(1);
+  CHECK(std::abs(seen.origin[0] - runs.origin[0]) + std::abs(seen.origin[1] - runs.origin[1]) < 40);
+}
