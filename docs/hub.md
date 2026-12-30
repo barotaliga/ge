@@ -597,6 +597,24 @@ writes the last line that sets its name, or a new one, and leaves the rest of th
 
 A game that names no settings has no Settings page, and a button with no line is not shown.
 
+## Finer files
+
+A page starts on a game's plain files, as they are in its packs. A game that makes better ones of
+its own (upscaled textures, letters, pictures) has them taken over while the visitor already plays.
+The work is the hub's computer's, done once; a visitor's browser only downloads and keeps them.
+
+| Piece | What it does |
+| --- | --- |
+| `HubSpec::finer_files` | The game's word: the finer files it has by now for a plain pack's names, and whether more are being made. Asked on a thread of the hub's, again each minute while there is more and a page asks |
+| `/content/<plain pack's sha>.finer` (`engine/hub/finer.hpp`) | Their list, in the content list's form (`web/file_list.hpp`), with a `more` line while it grows; 202 with the wait answer before the first; 404 for none. Kept on disk, so a hub started again answers at once. The files lie with the plain ones (`/content/f/<sha>.zst`), as they are when zstd does not shrink them |
+| `web::Finer` (`engine/web/finer.hpp`) | The viewer's fetch: `start` with a map, `poll` once a frame, `take` a pack when it is whole. Low priority, three at a time, hashed off the frame, kept in the browser's `ge-content`. `kept`, before the first frame, gives all of it when the browser has it from before |
+| `--finer`, `web::page_finer` | Whether the visitor wants them: as the game starts, and now. The Finer pictures button stands beside Theatre; the choice is the browser's (`localStorage`, `finer`), and on when none was made, off when the browser is set to save data |
+| The strip (`engine/hub/busy_strip.hpp`, `/busy`) | What the hub is busy with (`core::busy_rows`), above every page's foot with a bar while it runs; no trace of it otherwise |
+
+How much a visitor gets is the game's to say. A big game's whole set is far past what a page can
+hold (wasm memory ends at 2 GB, and `take` holds a pack twice for a moment), so the game hands over
+the map's files, not its cache.
+
 ## Playing in a browser
 
 The hub is a place to play, not only to watch (the maintainer's choice, 2026-11-12): a visitor

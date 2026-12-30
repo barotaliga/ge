@@ -27,6 +27,7 @@
 // JSPI (`-sJSPI`, cmake/Web.cmake), so a viewer is written as a plain loop in `main`.
 //
 // ge:summary The web viewer's calls on its page: fetch a file, wait for a paint, the canvas, say
+// ge:keywords page_finer finer-files
 // ge:keywords web browser emscripten jspi fetch_bytes next_frame request-animation-frame canvas
 // ge:keywords page_config page_commands show_ready visitor-settings
 // ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status
@@ -87,6 +88,10 @@ std::string page_config();
 std::vector<std::string> page_commands();
 // Whether the player is ready, for the page's Ready button; said when it changes.
 void show_ready(bool ready);
+
+// Whether the visitor wants the finer files now (the page's button; web/finer.hpp): asked once a
+// frame, so a press shows without the page loaded again.
+bool page_finer();
 
 // THE PAGE'S ADDRESS, after its `#` (a shared moment: tv/playlist.hpp's `share_text`). The viewer
 // writes it as it plays, in place (no new history entry), so the address bar's link names the

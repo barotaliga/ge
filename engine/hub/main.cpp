@@ -24,6 +24,7 @@
 #include "hub/config.hpp"
 #include "hub/content.hpp"
 #include "hub/demo_folders.hpp"
+#include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/http.hpp"
 #include "hub/map_backends.hpp"
@@ -626,6 +627,13 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   Games several;
   several.start(spec, games, o.content, o.viewer);
   if (!several.list().empty()) http.games = &several;
+  // THE PACKS' FINER FILES (finer.hpp), kept with the packs: after `several`, whose files the game
+  // makes them of.
+  std::unique_ptr<Finer> finer;
+  if (spec.finer_files && !o.archive.empty() && !o.viewer.empty()) {
+    finer = std::make_unique<Finer>(spec, o.archive);
+    http.finer = finer.get();
+  }
   // MAPS THE HUB LACKS (map_backends.hpp): each game's sources handed over, its folder made.
   for (const auto& [game, text] : o.map_backends) {
     if (text.empty()) continue;
@@ -691,6 +699,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     lines.insert(lines.begin(), relays.said.begin(), relays.said.end());
     relays.said.clear();
     for (std::string& line : several.take_said()) lines.push_back(std::move(line));
+    if (finer)
+      for (std::string& line : finer->take_said()) lines.push_back(std::move(line));
     for (const std::string& line : lines)
       std::printf("%s_hub: %s\n", spec.id.c_str(), line.c_str());
     if (!lines.empty()) std::fflush(stdout);
