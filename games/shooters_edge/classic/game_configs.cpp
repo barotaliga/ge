@@ -75,7 +75,7 @@ std::string game_config_text(con::Console& c) {
     v->said = v->value;
   }
   // What each game keeps for itself (console/cvar.hpp § PER GAME): this game's alone.
-  std::string text = c.save_text({.per_game = con::SavePerGame::own});
+  std::string text = c.save_text({.per_game = con::SavePerGame::own, .program_wide = false});
   for (Was& w : was) {
     w.v->explicit_set = w.explicit_set;
     w.v->default_chosen = w.default_chosen;
@@ -127,12 +127,14 @@ void note_series_config(con::Console& con) {
   for (const con::BindChange& b : con.binds().changes()) m.keys.emplace(b.mode, b.key);
 }
 
-bool save_game_config(con::Console& con) {
-  if (!has_game_config(con)) {
+bool save_game_config(con::Console& con, bool make) {
+  if (!make && !has_game_config(con)) {
     note_series_config(con);  // the series' config is about to say these
     return false;
   }
-  con.write_file(game_config_name(con), game_config_text(con));
+  if (!con.write_file(game_config_name(con), game_config_text(con)))
+    con.error("couldn't save this game's settings in " + game_config_name(con),
+              "check the game's settings folder can be written to");
   return true;
 }
 
@@ -140,6 +142,7 @@ int put_back_defaults(con::Console& con, const std::function<bool(std::string_vi
   int put_back = 0;
   for (con::Cvar* v : con.cvars().sorted()) {
     if ((v->flags & con::kArchive) == 0 || (v->flags & con::kReadOnly) != 0) continue;
+    if ((v->flags & con::kProgramWide) != 0) continue;  // the program's, whatever game loads
     if (v->name == "game" || (keeps && keeps(v->name))) continue;
     const bool there = v->is_default();  // the player's word on it is taken back all the same
     const con::SetResult r = con.cvars().reset(*v, con::Source::local);

@@ -96,6 +96,10 @@ void weapon_moves(ControlSettings& c, std::span<const std::string_view> game_gro
   quick_moves(c.quick, s, t, m);
 }
 
+bool fire_held(const ControlSettings& c) {
+  return c.buttons.attack != nullptr && c.buttons.attack->held != 0;
+}
+
 bool scores_held(const ControlSettings& c) {
   return c.showscores != nullptr && c.showscores->held != 0;
 }

@@ -18,6 +18,9 @@
 // - **The automatic save** (menu closed, another game loaded, quit) keeps it: while the loaded game
 //   has one, what the player changes goes there and the series' config is left as it was, so the
 //   other games never see it (`save_game_config`). A named one is never written on its own.
+//   With `cfg_save_auto 2` (console/auto_save.hpp) every game gets one by its first automatic save,
+//   with 0 there is no automatic save. What is about the program and not one game (`kProgramWide`:
+//   `cfg_save_auto`, `fs_basegame`) is never in it.
 // - **Leaving the game** for another in a running window puts the settings and keys back to the
 //   defaults and reads the series' config again, so the next game starts from the series' values,
 //   never the last game's own (the host's `reload_global`).
@@ -55,11 +58,13 @@ bool run_game_config(ge::console::Console& con);
 // game's own file have run, before the game's own config; every save notes them again.
 void note_series_config(ge::console::Console& con);
 // The automatic save's part: the player's changes written to the game's own config when the game
-// has one (nothing said); false when it has none (the series' config is then the one to write).
-bool save_game_config(ge::console::Console& con);
+// has one, or made now with `make` (`cfg_save_auto 2`); nothing said unless it cannot be written.
+// False when the game has none (the series' config is then the one to write).
+bool save_game_config(ge::console::Console& con, bool make = false);
 // Every archived setting the player changed and every key back to the defaults (what the series'
 // config is read over again when another game comes in), but the settings `keeps` names; returns
 // how many settings moved.
+// What is about the program (`kProgramWide`) stays too.
 int put_back_defaults(ge::console::Console& con,
                       const std::function<bool(std::string_view)>& keeps = {});
 // The loaded game's own config named among the config layers `cfg_reset all` deletes (once).
