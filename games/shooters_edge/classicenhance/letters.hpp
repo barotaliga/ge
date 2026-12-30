@@ -14,6 +14,8 @@
 //     so a missing corner texel becomes a bend; a serif or a stub a texel thick keeps its corners;
 //   - a stroke's end that stands out a texel or two (the stem of a p below its bowl, the bar of a 4
 //     past its stem, the last texel under a T) is no step: it ends square, as it was placed;
+//   - a slot between a stem and a slope runs on to the point the two meet in when the texel past
+//     its end is a shade between the letter's and the shadow's (the armpit of an M);
 //   - every other corner is a corner, its very tip taken off.
 //
 // LETTERS THAT FADE at their sides (the third family's fonts, drawn at a finer size and smoothed)
@@ -28,7 +30,8 @@
 //
 // ge:summary Bitmap letters drawn large by tracing their outlines: straight sides, steps as slopes
 // ge:keywords letter glyph font conchars bigchars trace outline contour vectorize pixel-art stair
-// ge:keywords foot stem ink shadow corner slope glyph-sheet upscale text charset sharpen soft-edge
+// ge:keywords foot stem notch armpit
+// ge:keywords ink shadow corner slope glyph-sheet upscale text charset sharpen soft-edge
 // ge:keywords proportional
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_letters_test.cpp

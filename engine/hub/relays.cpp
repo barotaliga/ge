@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
@@ -41,6 +42,16 @@ void set_failed(Relays& r, const gn::Address& server, std::string why) {
   }
   r.failed.emplace_back(server, std::move(why));
   if (r.failed.size() > 64) r.failed.erase(r.failed.begin());
+}
+
+constexpr int64_t kLogEveryUs = 250'000;          // a node's log looked at this often
+constexpr uint64_t kLogBite = uint64_t{1} << 16;  // ... and this much of it read at once
+constexpr size_t kLogLine = 300;                  // a line longer than this is cut
+
+// What the node of `x` has written since, said with the server's address before it.
+void say_log(Relays& r, RelayRun& x, bool ended) {
+  for (const std::string& line : log_lines(x.log, ended))
+    r.said.push_back("relay for " + gn::to_string(x.server) + ": " + line);
 }
 
 constexpr int kPairs = 32;  // pairs of ports looked at past the pool's own
@@ -79,6 +90,46 @@ bool give_up_one(Relays& r, Poller& p, int64_t now_us) {
 
 }  // namespace
 
+LogTail log_tail(std::string path) {
+  LogTail t;
+  std::error_code ec;
+  const auto size = fs::file_size(path, ec);
+  t.at = ec ? 0 : static_cast<uint64_t>(size);
+  t.path = std::move(path);
+  return t;
+}
+
+std::vector<std::string> log_lines(LogTail& t, bool ended) {
+  std::vector<std::string> out;
+  std::error_code ec;
+  const auto size = fs::file_size(t.path, ec);
+  if (!ec && size < t.at) t.at = 0;  // begun again
+  std::string text;
+  if (!ec && size > t.at) {
+    std::ifstream f(t.path, std::ios::binary);
+    if (size - t.at > kLogBite && ended) t.at = size - kLogBite;  // the end matters most
+    f.seekg(static_cast<std::streamoff>(t.at));
+    text.resize(static_cast<size_t>(std::min<uint64_t>(size - t.at, kLogBite)));
+    f.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<size_t>(std::max<std::streamsize>(f.gcount(), 0)));
+    t.at += text.size();
+  }
+  if (ended && (!text.empty() || !t.part.empty())) text += '\n';
+  for (const char c : text) {
+    if (c != '\n') {
+      const bool shown = static_cast<unsigned char>(c) >= ' ' && c != '\x7f';
+      if (shown && t.part.size() < kLogLine) t.part += c;  // no terminal's own codes passed on
+      continue;
+    }
+    if (!t.part.empty() && t.part != t.last) {
+      t.last = t.part;
+      out.push_back(t.part);
+    }
+    t.part.clear();
+  }
+  return out;
+}
+
 void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec) {
   r.config = config;
   if (!r.args) r.args = spec.relay_args;
@@ -107,7 +158,7 @@ void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec) {
       return ge::server::spawn_detached(argv, "", log, pid, error);
     };
   }
-  if (!r.alive) r.alive = [](long pid) { return ge::server::process_alive(pid); };
+  if (!r.alive) r.alive = [](long pid, int& code) { return ge::server::process_alive(pid, &code); };
   if (!r.stop) {
     r.stop = [](long pid) {
       std::string ignored;
@@ -174,6 +225,7 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   const std::string log = (fs::path(r.config.logs.empty() ? "." : r.config.logs) /
                            ("relay-" + std::to_string(port) + ".log"))
                               .string();
+  LogTail tail = log_tail(log);
   long pid = 0;
   const std::string from = ask.direct ? std::string("the server itself")
                                       : gn::relay_place(ask.relay) + " stream " + ask.relay.id;
@@ -194,6 +246,7 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   run.pid = pid;
   run.started_us = now_us;
   run.wanted_us = now_us;
+  run.log = std::move(tail);
   if (!poller_pin(p, run.node, now_us)) {
     stop_node(r, pid);
     error = "the hub lists as many nodes as it may, so it cannot ask the relay's TV node";
@@ -212,16 +265,24 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
 
 void relays_update(Relays& r, Poller& p, int64_t now_us) {
   for (RelayRun& x : r.runs) {
+    if (now_us >= x.log.next_us) {
+      say_log(r, x, false);
+      x.log.next_us = now_us + kLogEveryUs;
+    }
     const HubNode* n = poller_find(p, x.node);
     if (n == nullptr || !n->have) continue;
     x.answered = true;
     if (std::atoi(key_of(n->status, "viewers").c_str()) > 0) x.wanted_us = now_us;
   }
-  std::erase_if(r.runs, [&](const RelayRun& x) {
-    std::string why;
-    if (!r.alive(x.pid)) {
+  std::erase_if(r.runs, [&](RelayRun& x) {
+    std::string why, how;
+    int code = -1;
+    if (!r.alive(x.pid, code)) {
       r.stats.ended++;
       why = "the broadcast broke off";
+      say_log(r, x, true);
+      how = "its TV node ended" + (code >= 0 ? " with code " + std::to_string(code) : "") +
+            (x.log.last.empty() ? "" : ", its last words: " + x.log.last) + "; ";
     } else if (!x.answered && now_us - x.started_us > r.config.start_us) {
       r.stats.silent++;
       why = "the broadcast did not answer in time";
@@ -232,11 +293,12 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     }
     stop_node(r, x.pid);
     poller_unpin(p, x.node);
-    r.said.push_back(
-        "relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
-        " stopped: " +
-        (why.empty() ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s"
-                     : why + " (the TV node's log is relay-" + std::to_string(x.port) + ".log)"));
+    r.said.push_back("relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
+                     " stopped: " +
+                     (why.empty()
+                          ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s"
+                          : why + " (" + how + "the TV node's log is relay-" +
+                                std::to_string(x.port) + ".log)"));
     if (!why.empty()) set_failed(r, x.server, why);
     return true;
   });

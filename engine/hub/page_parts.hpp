@@ -39,6 +39,11 @@ std::string ways_in(const HubSpec& spec, const net::Status& s, const std::string
                     bool page_forward, const GameSkin* skin = nullptr);
 // An HTML answer, cacheable for `max_age_s`.
 Answer html(int code, std::string body, int max_age_s);
+// Whether a page can play a match on any map of the hub's (the bar's Play).
+bool plays_maps(const HubSpec& spec);
+// A game's name and a space, for a line about it ("No Quake II matches right now."); "" when
+// `game` is none of a hub of several games.
+std::string game_word(const HubSpec& spec, std::string_view game);
 // A map's banner hue (0..359), the same for a name on every page and every hub.
 int map_hue(std::string_view map);
 

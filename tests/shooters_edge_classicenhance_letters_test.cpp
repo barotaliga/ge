@@ -169,3 +169,29 @@ TEST(which_pictures_are_letters) {
   for (const std::string_view name : {"sbar", "num_0", "gfx/qplaque", "menu/art/font1_prop_glo"})
     CHECK(ce::lettering_of(name) == L::none);
 }
+
+TEST(a_shade_at_a_slots_end_is_its_point) {
+  // An M's left half: a stem, a dark slot beside it and a slope away from it. The texel past the
+  // slot's end is a little darker than the letter: the point the two meet in.
+  constexpr std::string_view kRows[] = {"........", "##......", "###.....", "####....",
+                                        "#o###...", "#x####..", "#x.####.", "........"};
+  const auto drawn = [&](bool shaded) {
+    Image glyph = clear(kCell, kCell);
+    for (int y = 0; y < kCell; y++)
+      for (int x = 0; x < kCell; x++) {
+        const char c = kRows[y][size_t(x)];
+        if (c == '.') continue;
+        put(glyph, x, y);
+        uint8_t* p = &glyph.rgba[(size_t(y) * kCell + size_t(x)) * 4];
+        const int part = c == 'x' ? 25 : (c == 'o' && shaded ? 80 : 100);
+        for (int k = 0; k < 3; k++) p[k] = uint8_t(p[k] * part / 100);
+      }
+    return ce::trace_glyph(glyph, kScale);
+  };
+  // How red the drawn pixel beside the stem is, just above the slot's end.
+  const auto red = [](const Image& img) {
+    return int{img.rgba[(size_t(5 * kScale - 1) * size_t(img.width) + size_t(kScale)) * 4]};
+  };
+  CHECK_MSG(red(drawn(true)) < 100, "the slot runs on to a point in the shaded texel");
+  CHECK_MSG(red(drawn(false)) > 150, "with no shade there it ends where it did");
+}

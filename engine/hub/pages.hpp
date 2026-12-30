@@ -35,6 +35,7 @@
 namespace ge::hub {
 
 struct RelayDemos;  // relay_demos.hpp
+class Games;        // games.hpp
 
 class Stills;  // stills.hpp
 
@@ -56,6 +57,8 @@ struct Site {
   bool relays = false;
   // The relays' recordings (relay_demos.hpp; null: none listed): the Demos page's own section.
   const RelayDemos* relay_demos = nullptr;
+  // The hub's several games, each with its own files (games.hpp; null: a hub of one game).
+  const Games* games = nullptr;
 };
 
 // Any GET the hub answers: the API under /v1, the archive's paths, a page, the stylesheet, or a
@@ -68,8 +71,9 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
                          int64_t now_us, const Stills* stills = nullptr, bool watch_any = false,
                          std::string_view game = "");
+// `game`: that game's servers alone.
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
-                         const Stills* stills = nullptr);
+                         const Stills* stills = nullptr, std::string_view game = "");
 std::string scoreboard_page(const HubSpec& spec, const HubNode& n, const Stills* stills = nullptr);
 // The Demos page: the search form, a row a demo (scores folded away until asked), the pages.
 std::string demos_page(const Site& site, const HubSpec& spec, std::string_view target);

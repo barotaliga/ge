@@ -10,12 +10,14 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <utility>
 #include <vector>
 
 #include "hub/archive.hpp"
+#include "hub/games.hpp"
 #include "hub/map_backends.hpp"
 #include "mod/sha256.hpp"
 #include "vfs/pak.hpp"
@@ -68,6 +70,10 @@ std::string lower(std::string_view s) {
 }
 
 }  // namespace
+
+bool several_games(const Site& site) {
+  return site.games != nullptr && !site.games->list().empty();
+}
 
 std::string content_path(std::string_view sha) {
   return "content/" + std::string(sha) + ".pak.zst";
@@ -140,36 +146,35 @@ bool mount_viewer_packs(const Site& site, vfs::SearchPath& sp, std::string& erro
     }
   }
   const std::vector<fs::path> folders = viewer_folders(site);
-  for (const fs::path& d : folders) {
-    std::string why;
-    if (!vfs::add_directory(&sp, d.string(), "", &why)) {
-      error = "the folder " + d.filename().string() + " beside the viewer does not read: " + why;
-      return false;
-    }
-    std::vector<fs::path> map_packs;
-    ec.clear();
-    for (fs::directory_iterator it(d / "maps", ec), end; !ec && it != end; it.increment(ec)) {
-      const std::string ext = lower(it->path().extension().string());
-      if (it->is_regular_file(ec) && (ext == ".pak" || ext == ".pk3"))
-        map_packs.push_back(it->path());
-    }
-    ec.clear();
-    std::sort(map_packs.begin(), map_packs.end());
-    for (const fs::path& p : map_packs) {
-      std::vector<uint8_t> bytes;
-      if (!read_file(p, bytes) ||
-          !vfs::add_archive(&sp, p.filename().string(), std::move(bytes), "", &why)) {
-        error = "the map pack " + d.filename().string() + "/maps/" + p.filename().string() +
-                " beside the viewer does not read: " + why;
-        return false;
-      }
-    }
-  }
+  for (const fs::path& d : folders)
+    if (!mount_game_folder(sp, d, error)) return false;
   if (packs.empty() && folders.empty()) {
     error = "no pack beside the viewer to take the files from";
     return false;
   }
   return true;
+}
+
+// The files a pack of `game` is made from: that game's own (games.hpp), or on a hub of one game the
+// packs beside the viewer. Null with the reason.
+std::shared_ptr<const vfs::SearchPath> pack_files(const Site& site, std::string_view game,
+                                                  std::string& error) {
+  if (several_games(site)) {
+    const GameFiles f = site.games->files(game);
+    if (f.state == FilesState::opening) error = "the game's files are still being opened";
+    if (f.state == FilesState::none) error = f.why;
+    return f.files;
+  }
+  auto sp = std::make_shared<vfs::SearchPath>();
+  if (!mount_viewer_packs(site, *sp, error)) return nullptr;
+  return sp;
+}
+
+// Where a demo's pack is pointed at from: with several games by the game too, so a demo filed
+// under another one is made again.
+fs::path demo_index(const Site& site, std::string_view sha, std::string_view game) {
+  return fs::path(site.archive->dir) / "content" /
+         (std::string(sha) + (several_games(site) ? "-" + std::string(game) : "") + ".txt");
 }
 
 // The pack of `names` (a name ending in '/' takes the folder) out of `sp`, kept under its hash and
@@ -279,7 +284,11 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
     error = "no archive holds the demo " + std::string(demo_sha);
     return false;
   }
-  const fs::path index = fs::path(site.archive->dir) / "content" / (std::string(demo_sha) + ".txt");
+  std::string game;
+  if (several_games(site) && spec.demo_game)
+    if (const DemoRow* row = archive_find(*site.archive, std::string(demo_sha)))
+      game = spec.demo_game(*row);
+  const fs::path index = demo_index(site, demo_sha, game);
   if (read_index(site, index, out)) return true;
   std::vector<uint8_t> demo;
   if (!read_file(fs::path(site.archive->dir) / archive_path(demo_sha), demo)) {
@@ -288,15 +297,18 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
   }
   std::vector<std::string> names;
   if (!spec.demo_files(demo, names, error)) return false;
-  vfs::SearchPath sp;
-  if (!mount_viewer_packs(site, sp, error)) return false;
-  return make_pack(site, spec, sp, names, index, out, error);
+  const auto files = pack_files(site, game, error);
+  return files != nullptr && make_pack(site, spec, *files, names, index, out, error);
 }
 
 void content_forget_demo(const Site& site, std::string_view demo_sha) {
   if (site.archive == nullptr || site.archive->dir.empty() || !is_hex64(demo_sha)) return;
   std::error_code ec;
-  fs::remove(fs::path(site.archive->dir) / "content" / (std::string(demo_sha) + ".txt"), ec);
+  if (!several_games(site)) {
+    fs::remove(demo_index(site, demo_sha, ""), ec);
+    return;
+  }
+  for (const HubGame& g : site.games->list()) fs::remove(demo_index(site, demo_sha, g.id), ec);
 }
 
 bool map_name_ok(std::string_view map) {
@@ -307,9 +319,11 @@ bool map_name_ok(std::string_view map) {
 }
 
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
-                 std::string& error) {
+                 std::string& error, std::string_view game) {
   out = {};
-  if (!spec.map_files) {
+  const HubGame* of = several_games(site) ? site.games->find(game) : nullptr;
+  const auto& map_files = of != nullptr ? of->map_files : spec.map_files;
+  if (!map_files) {
     error = "the game names no map's files";
     return false;
   }
@@ -321,19 +335,21 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
     error = "this hub keeps no archive to keep the map's pack in (--archive=<dir>)";
     return false;
   }
-  const fs::path index =
-      fs::path(site.archive->dir) / "content" / ("map-" + std::string(map) + ".txt");
+  const fs::path index = fs::path(site.archive->dir) / "content" /
+                         ("map-" + (of != nullptr ? of->id + "-" : "") + std::string(map) + ".txt");
   if (read_index(site, index, out)) return true;
-  vfs::SearchPath sp;
-  if (!mount_viewer_packs(site, sp, error)) return false;
-  if (vfs::find(sp, "maps/" + std::string(map) + ".bsp") == nullptr) {
-    error = "no pack beside the viewer holds the map " + std::string(map);
+  const auto files = pack_files(site, game, error);
+  if (files == nullptr) return false;
+  if (vfs::find(*files, "maps/" + std::string(map) + ".bsp") == nullptr) {
+    error = (of != nullptr ? "the hub's files of " + of->name + " do not hold the map "
+                           : "no pack beside the viewer holds the map ") +
+            std::string(map);
     out.missing_maps.push_back(std::string(map));
     return false;
   }
   std::vector<std::string> names;
-  if (!spec.map_files(map, sp, names, error)) return false;
-  return make_pack(site, spec, sp, names, index, out, error);
+  if (!map_files(map, *files, names, error)) return false;
+  return make_pack(site, spec, *files, names, index, out, error);
 }
 
 std::vector<std::string> viewer_maps(const Site& site) {
@@ -372,17 +388,7 @@ std::vector<std::string> viewer_maps(const Site& site) {
   vfs::SearchPath sp;
   std::string error;
   if (!mount_viewer_packs(site, sp, error)) return maps;
-  for (const vfs::Listed& l : vfs::list(sp)) {
-    const std::string n = lower(std::string(l.name));
-    constexpr std::string_view kDir = "maps/", kExt = ".bsp";
-    if (n.size() <= kDir.size() + kExt.size() || n.rfind(kDir, 0) != 0 ||
-        n.compare(n.size() - kExt.size(), kExt.size(), kExt) != 0)
-      continue;
-    const std::string name = n.substr(kDir.size(), n.size() - kDir.size() - kExt.size());
-    if (map_name_ok(name)) maps.push_back(name);
-  }
-  std::sort(maps.begin(), maps.end());
-  maps.erase(std::unique(maps.begin(), maps.end()), maps.end());
+  maps = maps_in(sp);
   return maps;
 }
 
@@ -431,11 +437,18 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
                  "no such file list: a list is /content/<64 hex>.files, beside its pack");
   // A map's list by the map's name: made the first time, as the map's Play page makes it.
   if (name.rfind(kMap, 0) == 0) {
-    const std::string_view m = name.substr(kMap.size());
+    // `<map>.files`, or `<game>/<map>.files` on a hub of several games.
+    std::string_view m = name.substr(kMap.size());
+    std::string game;
+    if (const size_t slash = m.find('/'); slash != std::string_view::npos) {
+      game = std::string(m.substr(0, slash));
+      m = m.substr(slash + 1);
+    }
     ContentPack pack;
     std::string why = "this hub makes no map's files";
     if (spec == nullptr || m.size() <= kList.size() || m.substr(m.size() - kList.size()) != kList ||
-        !map_content(site, *spec, m.substr(0, m.size() - kList.size()), pack, why)) {
+        several_games(site) == game.empty() ||
+        !map_content(site, *spec, m.substr(0, m.size() - kList.size()), pack, why, game)) {
       out.code = 404;
       out.body = "no files for that map: " + why + "\n";
       return true;
