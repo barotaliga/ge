@@ -63,6 +63,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -177,8 +178,9 @@ struct RconAway {
 
 // Settings of the game loaded that its server reads from a player's user info: told at the join
 // and whenever one moves. Quake III Arena's `cg_autoswitch` is whether a weapon picked up is
-// taken in hand, which that game's server decides for a seat sending the shared command.
-inline constexpr const char* kGameInfoSettings[] = {"cg_autoswitch"};
+// taken in hand, which that game's server decides for a seat sending the shared command; Quake's
+// `w_rank` the order its servers' best weapon is picked in.
+inline constexpr const char* kGameInfoSettings[] = {"cg_autoswitch", "w_rank"};
 
 struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the window's, by name
   // In the order that packs it (the lint holds the padding).
@@ -230,7 +232,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::string seen_top, seen_bottom;
   // The loaded game's own settings its server reads from the user info (`kGameInfoSettings`),
   // as last told.
-  std::string seen_game_info[1];
+  std::string seen_game_info[std::size(kGameInfoSettings)];
   sp::ChannelTrace trace;  // showpackets, showdrop: the channel's lines (add_remote_commands)
   ge::net::Rates rates;    // $cl_pps, $cl_mps, $net_uprate, $net_dnrate (remote_macros.hpp)
   // Lerp: the last two frames' entities as read (by number), before anything drawn moved them.

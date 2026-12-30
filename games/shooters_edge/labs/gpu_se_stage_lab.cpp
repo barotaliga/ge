@@ -21,6 +21,10 @@
 // the staged time through his eyes. Quake II counts a leg's yaw from the one he was put at, so
 // stand him at yaw 0 there.
 //
+// THE BODIES: `--type="give quad damage;use quad damage"` has every body type those lines (a power
+// put on), and `--march=<forward>,<side>,<turn>` has them go that way the while (units and degrees
+// a second).
+//
 // With no --basedir (the smoke run) every game with a row is played on a small level of our own
 // and nothing is drawn: the bodies' places, the frames the camera saw flames in, the things used
 // and broken are the numbers held.
@@ -38,6 +42,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gpu/device.hpp"
@@ -103,7 +108,10 @@ struct Stage {
   float fall = 0;      // units he starts above --at
   double turn = 0;     // s: the bodies fire one shot each, a turn apart (0: all hold fire)
   std::vector<Leg> walk;
-  std::string server;  // server settings, "name value;name value"
+  int16_t march[2] = {0, 0};  // the bodies' units/s forward and to the side, while watched
+  float march_turn = 0;       // and the degrees a second they turn, to the left
+  std::string types;          // lines each body types as it is put ("impulse 255": his keys')
+  std::string server;         // server settings, "name value;name value"
 };
 
 struct Player {
@@ -269,6 +277,15 @@ void hold(Show& s) {
         cn::remote_command(s.players[i]->remote, key);
     }
   }
+  for (const std::string& line : split(s.stage.types, ';')) {
+    for (size_t i = 1; i < s.players.size(); ++i) {
+      if (line.starts_with("impulse "))
+        s.players[i]->remote.hands.impulse = static_cast<uint8_t>(std::atoi(line.c_str() + 8));
+      else
+        cn::remote_command(s.players[i]->remote, line);
+    }
+    s.wait(std::max(s.hooks.word_gap, 0.1));
+  }
   s.wait(1.5);  // the switch and the give's notices past
 }
 
@@ -317,7 +334,7 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
   }
   const fs::path file = scratch / (stage.game + "." + module->record_ext);
   if (!cn::remote_record_open(s.players[0]->remote, file, error)) return false;
-  double burnt = -1;
+  double burnt = -1, told = 0;
   bool acted = false;
   for (size_t i = 1; i < s.players.size() && !stage.sign.empty(); ++i) {
     cn::remote_command(s.players[i]->remote, "say " + stage.sign);
@@ -330,7 +347,13 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
   const int64_t until = began + static_cast<int64_t>(stage.seconds * 1e6);
   while (s.server.now_us < until) {
     const double t = static_cast<double>(s.server.now_us - began) * 1e-6;
+    const double last = std::exchange(told, t);
     walk(stage, t, s.players[0]->remote);
+    for (size_t i = 1; i < s.players.size(); ++i) {
+      s.players[i]->remote.hands.forward = stage.march[0];
+      s.players[i]->remote.hands.side = stage.march[1];
+      s.players[i]->remote.view.y += stage.march_turn * static_cast<float>(t - last);
+    }
     if (stage.burn && t - burnt >= kBurnEvery) {
       burnt = t;
       for (size_t i = 1; i < s.players.size(); ++i) hooks.burn(s.server.state, static_cast<int>(i));
@@ -522,6 +545,11 @@ Stage asked(gl::Lab& lab) {
   s.radius = static_cast<float>(lab.arg_num("radius"));
   s.sign = lab.arg("sign");
   s.server = lab.arg("server");
+  s.types = lab.arg("type");
+  const auto march = lab.arg_nums("march");
+  for (size_t i = 0; i < std::min(march.size(), size_t{2}); ++i)
+    s.march[i] = static_cast<int16_t>(march[i]);
+  if (march.size() > 2) s.march_turn = static_cast<float>(march[2]);
   s.stand = lab.arg_num("stand") != 0;
   s.fall = static_cast<float>(lab.arg_num("fall"));
   s.turn = lab.arg_num("turn");
@@ -663,6 +691,8 @@ const gl::LabSpec kSpec{
      {"radius", "128", "how near is near, map units"},
      {"sign", "", "a line each body says, its sign shown over it"},
      {"server", "", "server settings: \"cr_items q3;sv_gravity 400\""},
+     {"type", "", "lines every body types once it stands: \"give quad damage;use quad damage\""},
+     {"march", "", "the bodies go: forward,side,turn (units and degrees a second)"},
      {"stand", "0", "1: the camera's player stands on his feet and can be hurt"},
      {"fall", "0", "units above --at the camera's player starts, with --stand"},
      {"turn", "0", "s: the bodies fire one shot each, one after the other (0: all hold fire)"},

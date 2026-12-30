@@ -35,7 +35,7 @@ struct Params {
   float mirror_at[4];  // 1 when there is one, the near plane
 };
 struct LampRow {
-  float at[4], light[4], image[4];
+  float at[4], light[4], image[4], aim[4];
 };
 constexpr float kFree = 1000.0f;  // glass.wgsl's mark of a broken length
 
@@ -626,7 +626,11 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
     }
     rows[i].light[3] = lamps[i].in_white ? 1.0f : 0.0f;
     rows[i].at[3] = static_cast<float>(std::max(lamps[i].size, 0.005));
-    rows[i].image[0] = lamps[i].image;
+    const float aimed[4] = {lamps[i].image, lamps[i].cone_cos[0], lamps[i].cone_cos[1],
+                            lamps[i].reach > 0 ? 1.0f / lamps[i].reach : 0.0f};
+    std::copy_n(aimed, 4, rows[i].image);
+    std::copy_n(lamps[i].dir, 3, rows[i].aim);
+    rows[i].aim[3] = lamps[i].core * lamps[i].core;
   }
   device.queue.WriteBuffer(g.lamps, 0, rows, sizeof rows);
   const Params p{
@@ -644,6 +648,27 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
        static_cast<float>(g.settings.behind), g.shape.picked.empty() ? 0.0f : 1.0f}};
   device.queue.WriteBuffer(g.params, 0, &p, sizeof p);
   return g.work;
+}
+
+double glass_lamp_lights(const GlassLamp& lamp, const double at[3], double least) {
+  const double to[3] = {lamp.at[0] - at[0], lamp.at[1] - at[1], lamp.at[2] - at[2]};
+  const double d2 = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
+  const double d = std::sqrt(d2), inner = static_cast<double>(lamp.cone_cos[0]),
+               outer = static_cast<double>(lamp.cone_cos[1]), core = static_cast<double>(lamp.core),
+               reach = static_cast<double>(lamp.reach);
+  double share = 1;
+  if (outer > -1) {
+    double along = 0;
+    for (int k = 0; k < 3; ++k) along -= to[k] * static_cast<double>(lamp.dir[k]);
+    const double x =
+        std::clamp((along / std::max(d, 1e-4) - outer) / std::max(inner - outer, 1e-4), 0.0, 1.0);
+    share = x * x * (3 - 2 * x);
+  }
+  if (reach > 0) {
+    const double q2 = d2 / (reach * reach), near = std::max(1 - q2 * q2, 0.0);
+    share *= near * near;
+  }
+  return share / (std::max(d2, least) + core * core);
 }
 
 double glass_sheet_fills(const Glass& g, size_t i, const double eye[3]) {

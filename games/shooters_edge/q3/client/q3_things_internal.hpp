@@ -270,6 +270,8 @@ class Q3Things final : public WorldThings {
                 int32_t material = -1);
   // r_respawns: the scene's items coming back, as holograms where they will lie.
   void add_returning(const ThingsFrame& f, const Q3Scene& scene);
+  bool powers_drawn_ =
+      false;                // r_powerups: the frame draws them (world_draw_powers.cpp), no shells
   bool holograms_ = false;  // r_respawns in the modern look: items come back with no grow
   void add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig);
   void add_mark(const ThingsFrame& f, const Q3SceneFigure& fig);
@@ -375,7 +377,9 @@ class Q3Things final : public WorldThings {
   Vec3f tip_{}, tip_now_{};
   bool tip_drawn_ = false, tip_drawn_now_ = false;
   uint32_t held_first_ = 0, held_count_ = 0;  // the gun before his eyes, among the frame's meshes
-  bool own_plain_ = false;                    // his weapon stopped being built up: he fired
+  // What its carrier wears, and how many of those meshes are the gun itself, not its flash.
+  uint32_t held_powers_ = 0, held_solid_ = 0;
+  bool own_plain_ = false;  // his weapon stopped being built up: he fired
 };
 
 }  // namespace detail::q3_things

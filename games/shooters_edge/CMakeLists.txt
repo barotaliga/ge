@@ -444,7 +444,7 @@ if(TARGET ge_brush_app)
   file(GLOB SHOOTERS_EDGE_APP_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/app/*.cpp)
   add_library(shooters_edge_app STATIC ${SHOOTERS_EDGE_APP_SOURCES})
   target_include_directories(shooters_edge_app PUBLIC ${PROJECT_SOURCE_DIR}/games)
-  target_link_libraries(shooters_edge_app PUBLIC ge_render ge_brush_app ge_classic_app
+  target_link_libraries(shooters_edge_app PUBLIC ge_render ge_brush_app ge_classic_app ge_shooter_app
                                                 shooters_edge_view
                                                 shooters_edge_enhance ge_console ge_morph ge_assets)
   if(TARGET shooters_edge_classicenhance_app)
@@ -502,7 +502,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(reload_watch|hu
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/tv_waiting_screen\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/map_still_draw\\.cpp$")
-list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_glass\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/world_draw_(glass|powers)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(window_stream|stream_picture|main_stream|main_data)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/(lent_hand|world_fx_lent|pickup_watch|q3_lent_scene|q3_lent_things)\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
@@ -564,7 +564,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_draw_casings.cpp client/world_draw_strands.cpp client/world_draw_orbs.cpp
       client/world_draw_creatures.cpp client/world_draw_shades.cpp client/things_living.cpp
       client/world_draw_light.cpp client/behind_sky.cpp
-      client/world_draw_glass.cpp
+      client/world_draw_glass.cpp client/world_draw_powers.cpp
       client/world_extras.cpp client/world_extras_acid.cpp client/world_extras_mirror.cpp
       client/world_extras_steps.cpp
       client/acid_strikes.cpp

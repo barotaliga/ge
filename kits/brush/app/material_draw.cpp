@@ -9,6 +9,7 @@
 #include "brush/app/material_draw.hpp"
 
 #include "brush/app/material_draw_internal.hpp"
+#include "brush/app/material_over.hpp"
 #include "brush/app/material_surface.hpp"
 #include "render/relight.hpp"
 
@@ -748,10 +749,6 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
 }
 
 namespace detail::material_draw {
-
-// The share of the depth what the eye holds is drawn in, at the near end: the world behind it
-// keeps the rest, so the held weapon is always in front of what it would reach into.
-constexpr float kHeldDepth = 0.3f;
 
 // The calls [from, to) into `pass` (`width` by `height`), reading the frame block `frame`.
 void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,

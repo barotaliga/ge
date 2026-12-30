@@ -180,6 +180,19 @@ double walked(int i, int count) {
   return x * x * (3 - 2 * x);
 }
 
+// The mean light of a picture's middle tenth, each way: 0..1, its curve undone.
+double middle_light(const gl::Picture& p) {
+  const int w = p.width / 10, h = p.height / 10;
+  double sum = 0;
+  for (int i = 0; i < w * h; i++) {
+    const uint8_t* texel = &p.rgba[static_cast<size_t>((p.height * 9 / 20 + i / w) * p.width +
+                                                       p.width * 9 / 20 + i % w) *
+                                   4];
+    for (int k = 0; k < 3; k++) sum += texel[k] * texel[k];
+  }
+  return sum / (3.0 * 255 * 255 * w * h);
+}
+
 struct Run {
   gl::Lab& lab;
   ge::gpu::Device& d;
@@ -212,14 +225,7 @@ struct Run {
     for (int k = 0; k < 3; k++) to[k] = eye[k] + 30 * way[k];
     if (m.what == Moment::shot) gr::shoot_portals(stage.portals, eye, to);
     if (m.what == Moment::entered || m.what == Moment::left) {
-      const ge::glass::Sheet* s = nullptr;
-      double best = 1e9;
-      for (const gr::PortalWater::Pool& p : stage.portals.pools) {
-        const ge::glass::Sheet& c = stage.portals.plan.sheets[p.front];
-        const double away =
-            ge::core::hypot3(c.middle.x - eye[0], c.middle.y - eye[1], c.middle.z - eye[2]);
-        if (away < best) s = &c, best = away;
-      }
+      const ge::glass::Sheet* s = nearest_water(eye);
       if (!s) return;
       const double before = (eye[0] - s->middle.x) * s->normal.x +
                             (eye[1] - s->middle.y) * s->normal.y +
@@ -310,6 +316,74 @@ struct Run {
               {{"size", std::to_string(w) + "x" + std::to_string(h)}}},
              p, Det::measured);
   }
+
+  // The front of the water nearest a place; none: nullptr.
+  const ge::glass::Sheet* nearest_water(const double at[3]) const {
+    const ge::glass::Sheet* found = nullptr;
+    double best = 1e9;
+    for (const gr::PortalWater::Pool& p : stage.portals.pools) {
+      const ge::glass::Sheet& c = stage.portals.plan.sheets[p.front];
+      const double away =
+          ge::core::hypot3(c.middle.x - at[0], c.middle.y - at[1], c.middle.z - at[2]);
+      if (away < best) found = &c, best = away;
+    }
+    return found;
+  }
+
+  // The light a carried lamp adds to the water right before the eye, `off` m from it: the mean over
+  // the middle of the picture, 0..1. The water stands still meanwhile.
+  double lamp_adds(const Moment& m, double off, bool turned, gl::Picture* kept = nullptr) const {
+    const ge::glass::Sheet* s = nearest_water(m.eye);
+    if (!s) return 0;
+    const double before = (m.eye[0] - s->middle.x) * s->normal.x +
+                          (m.eye[1] - s->middle.y) * s->normal.y +
+                          (m.eye[2] - s->middle.z) * s->normal.z;
+    const double side = before > 0 ? 1 : -1;
+    const double along = side * off - before, way = turned ? side : -side;
+    const gr::GlassLamp lamp{
+        .at = {m.eye[0] + along * s->normal.x, m.eye[1] + along * s->normal.y,
+               m.eye[2] + along * s->normal.z},
+        .light = {20, 20, 20},
+        .in_white = true,
+        .image = 0,
+        .dir = {static_cast<float>(way * s->normal.x), static_cast<float>(way * s->normal.y),
+                static_cast<float>(way * s->normal.z)},
+        .cone_cos = {0.5f, 0.3f},
+        .core = 3.5f,
+        .reach = 30,
+    };
+    gs::Shot shot = view(m, m.eye);
+    const double now = stage.time - 1.0 / 60;
+    stage.time = now;
+    const double dark = middle_light(gs::draw_glass_stage(d, stage, shot, true));
+    shot.lamps.push_back(lamp);
+    stage.time = now;
+    const gl::Picture p = gs::draw_glass_stage(d, stage, shot, true);
+    if (kept) *kept = p;
+    return middle_light(p) - dark;
+  }
+
+  // A FLASHLIGHT held up to the water must not wash it out: it lights it from 0.3 m about as from 3
+  // m, and not at all when it is turned away.
+  void torch(const Moment& m) const {
+    gl::Picture close;
+    const double near = lamp_adds(m, 0.3, false, &close), far = lamp_adds(m, 3, false),
+                 away = lamp_adds(m, 0.3, true);
+    lab.metric("lamp.near", near, "", Det::measured);
+    lab.metric("lamp.far", far, "", Det::measured);
+    lab.metric("lamp.turned-away", away, "", Det::measured);
+    lab.shot({"lamp",
+              "A FLASHLIGHT HELD UP TO IT",
+              "The water straight on with an aimed lamp 0.3 m before it.",
+              "the water as before, a little lighter; never one flat colour",
+              {}},
+             close, Det::measured);
+    if (!(near > 0.005 && far > 0.005 && near < 2 * far && far < 2 * near) ||
+        std::fabs(away) > 0.001)
+      lab.fail("an aimed lamp lights the water by " + std::to_string(near) + " from 0.3 m, " +
+                   std::to_string(far) + " from 3 m and " + std::to_string(away) + " turned away",
+               "next: read lamp_lights in engine/render/wgsl/glass_rooms.wgsl; skill: render");
+  }
 };
 
 void pass_times(gl::Lab& lab, ge::gpu::Device& d, gs::Stage& s, const gs::Shot& shot,
@@ -397,7 +471,10 @@ void run(gl::Lab& lab) {
     }
     std::vector<std::string> ids;
     ids.reserve(moments.size());
-    for (const Moment& m : moments) ids.push_back(m.id);
+    for (const Moment& m : moments) {
+      ids.push_back(m.id);
+      if (m.id == "facing") ids.emplace_back("lamp");
+    }
     placeholders(lab, ids, w, h);
     return;
   }
@@ -428,6 +505,7 @@ void run(gl::Lab& lab) {
     stage.portals.settings.see_m = lab.arg_num("moves");
     const Run r{lab, d, stage, w, h, lab.arg_num("bright"), lab.arg_num("fov")};
     r.take(m, settle, static_cast<int>(lab.arg_num("after")));
+    if (m.id == "facing") r.torch(m);
     r.film(m, static_cast<int>(lab.arg_num("film")), lab.arg_nums("walk"));
     if (const int frames = static_cast<int>(lab.arg_num("frames")); frames > 0)
       pass_times(lab, d, stage, r.view(m, m.eye), m.id, frames);

@@ -112,6 +112,9 @@ struct Q2Look {
 // The look of an entity with these effect and render bits.
 Q2Look q2_look(uint32_t effects, uint32_t render_fx);
 
+// The powers an entity with these effect bits wears (classic/power_looks.hpp's WornPower).
+uint32_t q2_worn(uint32_t effects);
+
 // The colour a glowing bolt with these effect bits flies in (0xRRGGBB): the blaster's own orange 0,
 // Ground Zero's green, the blue hyperblaster's, the plasma's hot pink.
 uint32_t q2_bolt_tint(uint32_t effects);
