@@ -88,6 +88,16 @@ TEST(a_guests_duck_goes_on_in_a_loaded_level) {
   CHECK(d.duck_frame == 3 && d.duck_fresh && d.duck_shoot && d.ducked && d.duck_hold == 12.5);
 }
 
+TEST(a_guest_is_as_hard_in_a_loaded_level) {
+  Busy h;
+  h.r->campaign.guests[1].harm = 0.4F;
+  h.r->campaign.guests[1].harm_left = 0.8F;
+  h.r->campaign.casts[0].harm = 0.4F;
+  stop_and_go_on(h);
+  CHECK(h.r->campaign.guests[1].harm == 0.4F && h.r->campaign.guests[1].harm_left == 0.8F);
+  CHECK(h.r->campaign.casts[0].harm == 0.4F);
+}
+
 TEST(the_player_comes_back_to_his_body_and_the_level_waits_for_him) {
   Busy t;
   t.yaw = 90;
