@@ -30,7 +30,7 @@ bool read_at(std::ifstream& in, int64_t at, int64_t size, std::vector<uint8_t>& 
   out.resize(static_cast<size_t>(size));
   in.clear();
   in.seekg(at);
-  in.read(reinterpret_cast<char*>(out.data()), size);
+  in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(size));
   return static_cast<bool>(in);
 }
 
