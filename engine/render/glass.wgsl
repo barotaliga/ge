@@ -279,8 +279,8 @@ fn fs_light(in: VertexOut) -> LightOut {
     let wide = size * size / (2.0 * d2) + 2e-5;
     let seen = exp(-miss / wide) + 0.012 * exp(-miss / (wide * 40.0 + 0.002));
     let e = lamps[i].light.rgb * select(1.0, PI * white_luminance(), lamps[i].light.w > 0.5);
-    light += e * (lamps[i].image.x * seen * (glancing + second) * polish / (size * size));
-    light += e * (dot(normalize(l), n0) / (PI * max(d2, 0.02))) *
+    light += e * (lamp_goes(lamps[i], l) * lamps[i].image.x * seen * (glancing + second) * polish / (size * size));
+    light += e * (dot(normalize(l), n0) * lamp_lights(lamps[i], l, 0.02) / PI) *
              (o.etched * 0.4 + o.dirt * 0.25);
   }
 
