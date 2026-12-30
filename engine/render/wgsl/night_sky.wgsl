@@ -29,17 +29,23 @@ fn air_out(r: f32, mu: f32) -> vec3f {
   return transmittance_to_top(transmittance_lut, linear_clamp, r, select(mu, max(mu, 0.0), floating()));
 }
 
+// The sky's turn over the place: the sine and the cosine of the latitude, then the cosine and the
+// sine of the sidereal angle. A vertex works it out once for every pixel's `celestial`.
+fn sky_turn() -> vec4f {
+  return vec4f(sin(frame.night.w), cos(frame.night.w), cos(frame.night.z), sin(frame.night.z));
+}
+
 // A world direction (x east, y up, z north) on the celestial sphere: x toward the vernal
-// equinox, z toward the north pole.
-fn celestial(d: vec3f) -> vec3f {
-  let sl = sin(frame.night.w);
-  let cl = cos(frame.night.w);
+// equinox, z toward the north pole. `turn` is `sky_turn()`, the same for the whole sky.
+fn celestial(d: vec3f, turn: vec4f) -> vec3f {
+  let sl = turn.x;
+  let cl = turn.y;
   let sin_dec = d.y * sl + d.z * cl;
   let ch = d.y * cl - d.z * sl;  // cos(dec) cos(hour angle)
   let sh = -d.x;                 // cos(dec) sin(hour angle), the hour angle west
   // The right ascension is the sidereal angle less the hour angle.
-  let cs = cos(frame.night.z);
-  let ss = sin(frame.night.z);
+  let cs = turn.z;
+  let ss = turn.w;
   return vec3f(cs * ch + ss * sh, ss * ch - cs * sh, sin_dec);
 }
 

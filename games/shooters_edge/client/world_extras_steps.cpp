@@ -10,7 +10,8 @@
 #include <cmath>
 #include <vector>
 
-#include "brush/survey.hpp"
+#include "brush/floor.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/client/world_extras_internal.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "water/wake.hpp"
@@ -26,19 +27,13 @@ namespace sh = ge::shooter;
 // or smaller. Never less than a rat's, never more than a giant's.
 constexpr double kPersonBoxM3 = 0.9, kLeast = 0.1, kMost = 6;
 
-// Whether the map has floor under the soles of `f`, at its middle or a step to a side of it (it
-// may stand on a ledge's edge). A lift or a bridge is not the world's: footfalls.hpp sees those by
-// the height that stays.
-bool floor_under(const br::Map& map, const FigureBox& f) {
-  constexpr float kUnderUnits = 3, kAsideUnits = 12;
-  const float x = float(0.5 * (f.lo[0] + f.hi[0]) / br::kUnitM);
-  const float y = float(0.5 * (f.lo[2] + f.hi[2]) / br::kUnitM);
-  const float z = float(stands_at(f) / br::kUnitM) - kUnderUnits;
-  constexpr float kRound[5][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-  return std::ranges::any_of(kRound, [&](const float(&r)[2]) {
-    const float p[3] = {x + r[0] * kAsideUnits, y + r[1] * kAsideUnits, z};
-    return br::cell_at(map, p) == br::Cell::solid;
-  });
+// Whether the map's world is under the soles of `f`. A lift or a bridge is not the world's:
+// footfalls.hpp sees those by the height that stays.
+bool floor_under(br::FloorFinder& floor, const FigureBox& f) {
+  const float soles[3] = {float(0.5 * (f.lo[0] + f.hi[0]) / br::kUnitM),
+                          float(0.5 * (f.lo[2] + f.hi[2]) / br::kUnitM),
+                          float(stands_at(f) / br::kUnitM)};
+  return floor.under(soles);
 }
 
 // The ring a foot sets off: what it pushes aside grows with its speed and its owner's weight, and
@@ -76,6 +71,7 @@ void step_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFra
     x.steps = {};
     return;
   }
+  if (!x.floor && x.scene != nullptr) x.floor.emplace(x.scene->map, sh::kSqMaskDeadSolid);
   thread_local std::vector<sh::WalkingBody> bodies;
   bodies.clear();
   for (const FigureBox& f : figures) {
@@ -83,7 +79,7 @@ void step_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFra
     bodies.push_back({.id = f.entity,
                       .at = {0.5 * (f.lo[0] + f.hi[0]), stands_at(f), 0.5 * (f.lo[2] + f.hi[2])},
                       .height = std::max(0.3, double(f.hi[1]) - stands_at(f)),
-                      .floor = x.scene != nullptr && floor_under(x.scene->map, f),
+                      .floor = x.floor.has_value() && floor_under(*x.floor, f),
                       .feet = std::span(f.foot).first(size_t(f.foot_count)),
                       .person = f.player,
                       .told = f.own_eyes && !fx.body.on ? fx.own_steps : -1});

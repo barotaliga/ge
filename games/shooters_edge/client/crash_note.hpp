@@ -4,7 +4,7 @@
 //
 // ge:summary An uncaught exception's line on stderr and in crash.txt in the settings folder
 // ge:keywords crash crash-txt uncaught-exception say_crash exception-text settings-folder
-// ge:keywords guarded_main
+// ge:keywords guarded_main program-exit background-threads
 // ge:skill platform shooter
 #pragma once
 
@@ -15,7 +15,9 @@ namespace shooters_edge::client {
 // `what` ("an uncaught exception: <its text>") said as the window's last line and kept.
 void say_crash(const std::string& what);
 
-// `run(argc, argv)` with whatever it throws caught and said (say_crash); 1 then.
+// `run(argc, argv)` with whatever it throws caught and said (say_crash); 1 then. The program's own
+// background threads end before it returns, whatever way the run did: a static such a thread was
+// the first to use is gone before one made earlier could wait for the thread.
 int guarded_main(int argc, char** argv, int (*run)(int, char**));
 
 }  // namespace shooters_edge::client
