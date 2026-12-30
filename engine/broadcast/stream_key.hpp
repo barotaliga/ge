@@ -84,7 +84,4 @@ struct Service {
 std::span<const Service> services();
 const Service* service(std::string_view word);
 
-// GE_STREAM_KEY, for a program with nobody at it; empty when it is not set.
-StreamKey key_from_environment();
-
 }  // namespace ge::broadcast

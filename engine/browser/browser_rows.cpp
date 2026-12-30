@@ -77,7 +77,7 @@ constexpr std::array<int, 5> kPingSteps = {0, 50, 100, 150, 250};
 }  // namespace
 
 // Every byte's printable form, worked out once: 0 drops it.
-const std::array<char, 256>& printable_map() {
+static const std::array<char, 256>& printable_map() {
   static const std::array<char, 256> map = [] {
     std::array<char, 256> m{};
     for (int b = 0; b < 256; ++b) {
@@ -138,7 +138,7 @@ std::string key_word(const net::ServerSortKey& key) {
 }
 
 // Sort codes read left to right: a "-" turns every later code high to low; an unknown code stops.
-std::vector<net::ServerSortKey> codes_to_keys(std::string_view text) {
+static std::vector<net::ServerSortKey> codes_to_keys(std::string_view text) {
   std::vector<net::ServerSortKey> out;
   bool high_first = false;
   for (size_t i = 0; i < text.size(); ++i) {
