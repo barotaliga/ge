@@ -195,5 +195,9 @@ int main(int argc, char** argv) {
     app::draw(*device, *frame, view,
               {skiers, paused ? 0 : dt * speed, true, {}, subject, nullptr, s->t}, target);
     surface.present();
+    if (drawn == 0) {  // the page's loading screen goes once the line is cleared
+      ge::web::say("");
+      said.clear();
+    }
   }
 }
