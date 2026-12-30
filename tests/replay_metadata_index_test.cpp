@@ -270,7 +270,8 @@ TEST(a_series_is_listed_entry_by_entry) {
   CHECK(out.demos.size() == 3);
   const md::Demo* second = find(out, "night.geds!/game-dm6.ged");
   CHECK(second && second->content_sha256 && !second->problems);
-  CHECK(second && md::known(second->matches).size() == 1 && second->matches->front().map == "dm6");
+  CHECK(second && md::known(second->matches).size() == 1 &&
+        md::known(second->matches)[0].map == "dm6");
   const md::Demo* left = find(out, "broken.geds!/game-dm2.ged");
   CHECK(left && md::known(left->problems).size() == 1);
 }

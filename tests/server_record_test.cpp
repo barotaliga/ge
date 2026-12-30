@@ -303,7 +303,7 @@ TEST(a_recording_tells_who_was_there_when_and_who_won) {
     return static_cast<double>(ms) > want - 40 && static_cast<double>(ms) < want + 300;
   };
   CHECK(near(b[0].to_ms, 100) && near(b[1].to_ms, 200));
-  const md::Match& m = d.matches->front();
+  const md::Match& m = md::known(d.matches)[0];
   CHECK(m.mode == "team" && m.mode_name == "2on2");
   CHECK(m.winner && m.winner->team == "red" && !m.winner->player);
   CHECK(md::known(m.teams)[1].raw_name == "^red" && md::known(m.players)[1].team == "red");
@@ -323,7 +323,8 @@ TEST(a_duel_with_level_scores_is_a_draw_and_a_broken_one_has_no_winner) {
   const md::Match draw = md::add_match(d, r);
   CHECK(draw.mode == "duel" && draw.winner && !draw.winner->player && !draw.winner->team);
   r.players[1].score = 6;
-  CHECK(md::add_match(d, r).winner->player == 2);
+  const md::Match won = md::add_match(d, r);
+  CHECK(won.winner && won.winner->player == 2);
   r.ended = ge::net::MatchEnd::broken;
   CHECK(!md::add_match(d, r).winner);
   r.ended = ge::net::MatchEnd::limit;

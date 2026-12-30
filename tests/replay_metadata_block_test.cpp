@@ -95,7 +95,8 @@ TEST(a_block_is_written_replaced_and_taken_out) {
   CHECK_MSG(md::write_block(file, sample("dm6"), error), error);
   md::Demo d;
   CHECK_MSG(md::take_block(file, d, error), error);
-  CHECK(d.filename.empty() && md::known(d.matches).size() == 1 && d.matches->front().map == "dm6");
+  CHECK(d.filename.empty() && md::known(d.matches).size() == 1 &&
+        md::known(d.matches)[0].map == "dm6");
   // Its last bytes alone say where it begins.
   const auto end = std::span<const uint8_t>(file).last(
       std::min(file.size(), static_cast<size_t>(md::kBlockEnd)));
@@ -144,7 +145,8 @@ TEST(a_later_a_damaged_and_a_false_block_are_told_apart) {
   damaged[16] ^= 0x55;
   CHECK(!md::take_block(damaged, d, error) && error.find("damaged") != std::string::npos);
   CHECK_MSG(md::write_block(damaged, sample("dm6"), error), error);
-  CHECK(md::take_block(damaged, d, error) && d.matches->front().map == "dm6");
+  CHECK(md::take_block(damaged, d, error) && md::known(d.matches).size() == 1);
+  CHECK(md::known(d.matches)[0].map == "dm6");
   Bytes unopened = file;
   unopened[6] ^= 0x55;  // no "DEMOMETA" where the end says
   CHECK(!md::take_block(unopened, d, error) && error.empty());

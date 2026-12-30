@@ -66,10 +66,16 @@ std::string hex(uint64_t v) {
 
 namespace {
 
+// Player `number` (from 1) of a description whose list `who_is` has begun.
+replay::metadata::Player& player_at(replay::metadata::Demo& d, int number) {
+  std::vector<replay::metadata::Player>& all = d.players ? *d.players : d.players.emplace();
+  return all[static_cast<size_t>(number - 1)];
+}
+
 // `one`'s open stretch closed into the player's own; one that began this moment is no stretch.
 void end_stretch(replay::metadata::Demo& d, Seen& one, int64_t now) {
   if (one.stretch.from_ms < now) {
-    replay::metadata::Player& p = (*d.players)[static_cast<size_t>(one.player - 1)];
+    replay::metadata::Player& p = player_at(d, one.player);
     std::vector<replay::metadata::Stretch>& all = p.present ? *p.present : p.present.emplace();
     one.stretch.to_ms = now;
     all.push_back(one.stretch);
@@ -121,7 +127,7 @@ void look_who_is_here(Recording& src, const Server& s) {
       one.stretch.to_ms = -1;
       one.player = who_is(src.about, row.name, here, src.here, s.game->plain_name);
     }
-    if (md::Player& p = (*src.about.players)[static_cast<size_t>(one.player - 1)]; !p.bot)
+    if (md::Player& p = player_at(src.about, one.player); !p.bot)
       p.bot = (row.flags & net::kPlayerBot) != 0;
     if (one.stretch.to_ms < 0) {
       one.stretch = {};
