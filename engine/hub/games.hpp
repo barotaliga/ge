@@ -19,7 +19,7 @@
 //
 // ge:summary A hub's several games: each one's own files opened once, and the game switch on pages
 // ge:keywords hub games several-games switch tabs cookie remembered_target switch_on game-files
-// ge:keywords GameFiles FilesState fetched overlay offered
+// ge:keywords game-files-state fetched overlay offered
 // ge:skill net
 // ge:test tests/hub_games_test.cpp
 #pragma once
