@@ -112,6 +112,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     // Quake II's downloads over HTTP (shooters_edge/classic/content/web_downloads.hpp), registered
     // while it is the game.
     cfg.fetch_map_repo = cvar("cl_map_repo", "1") != "0";
+    if (const ge::console::Cvar* v = c.cvars().find("cl_map_sources"); v != nullptr)
+      cfg.map_sources = v->value;
     cfg.web.downloads = cvar("cl_http", "1") != "0";
     cfg.web.filelists = cvar("cl_http_filelists", "1") != "0";
     cfg.web.proxy = cvar("cl_http_proxy", "");

@@ -70,6 +70,14 @@ void add_download_cvars(ge::console::Console& con) {
                    .kind = ge::console::CvarKind::boolean,
                    .values = "1: from the repositories first (the default); 0: from the server "
                              "only"});
+  con.cvars().add({.name = "cl_map_sources",
+                   .fallback = "https://maps.quakeworld.nu/all/ https://maps.quakeworld.nu/gpl/ "
+                               "github:fzwoch/quake_map_source/bsp",
+                   .flags = ge::console::kArchive,
+                   .help = "Map sites searched when a server does not hand out its map, or its "
+                           "own version of a map you have. Your copy is never replaced.",
+                   .kind = ge::console::CvarKind::text,
+                   .values = "web addresses with a space between, searched in turn; \"\": none"});
   con.cvars().add({.name = "cl_http_timeout",
                    .fallback = "15",
                    .flags = ge::console::kArchive,

@@ -28,8 +28,13 @@ RTCW_SAVED(RtcwCastSetup, character, attributes, team, skin, head, weapons, heal
 RTCW_SAVED(RtcwScriptBlock, name, events, attribute_set, attribute, corpse_sharing_off, secrets,
            kit);
 RTCW_SAVED(RtcwScriptRead, found, fault, block);
-RTCW_SAVED(RtcwCampaignCast, spawner, slot, script, name, target_name, target, setup, read, world,
-           guest);
+template <class Io>
+void describe(Io& io, RtcwCampaignCast& v) {
+  auto& [spawner, slot, script, name, target_name, target, setup, read, world, guest, harm] = v;
+  ge::classic::save_all(io, spawner, slot, script, name, target_name, target, setup, read, world,
+                        guest);
+  io.since(5, harm, 1.0F);
+}
 RTCW_SAVED(RtcwCastWaiting, spawner, try_at);
 RTCW_SAVED(RtcwCastQueue, waiting, taken, queued, joins_at, joins_then);
 RTCW_SAVED(RtcwSeen, trail, seen_pos, seen_vel, direct_pos, seen_at, checked_at, missed_at,
@@ -68,12 +73,15 @@ template <class Io>
 void describe(Io& io, RtcwGuestNow& v) {
   auto& [attack, burst_frame, loops, aimed, struck, leapt, fire_at, burst_until, busy_until,
          attack_finished, aim_at, guest, thought_at, asked_at, feels_at, strides, run_first,
-         run_last, run_frame, held, posed_at, falls, bursts, fell_by, gait, duck] = v;
+         run_last, run_frame, held, posed_at, falls, bursts, fell_by, gait, harm, harm_left, duck] =
+      v;
   ge::classic::save_all(io, attack, burst_frame, loops, aimed, struck, leapt, fire_at, burst_until,
                         busy_until, attack_finished, aim_at, guest, thought_at, asked_at, feels_at,
                         strides, run_first, run_last, run_frame, held, posed_at, falls, bursts,
                         fell_by, gait);
   io.since(4, duck, RtcwGuestDuck{});
+  io.since(5, harm, 1.0F);
+  io.since(5, harm_left, 0.0F);
 }
 RTCW_SAVED(RtcwGuestShot, what, slot, attack, damage, reach, from, way);
 RTCW_SAVED(RtcwMarks, unharmed, not_target, steady, zooming, routed, parachute);

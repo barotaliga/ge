@@ -939,3 +939,21 @@ nothing of repositories does from the start: the server reads them out of what i
 // server.cfg of a Team Fortress server
 sv_map_repo "github:FortressOne/map-repo"
 ```
+
+**The player's own map sites** (`cl_map_sources`; QuakeWorld). The last place a joining player's
+game looks, after the server and the repositories it names: a flat mirror of the community's maps
+and the free builds of Quake's own maps, each asked at its top (`.`). It serves two cases:
+
+- A map he lacks and the server does not hand out: fetched and kept in the maps folder.
+- A map the server plays in ANOTHER VERSION than his (a later release's maps are not the first
+  release's). The server's refusal names the checksums it takes; a site's copy is taken only when
+  its checksum is one of them (`MapRepoOptions::accept`), any other is said and passed over. It is
+  kept in `maps/versions/`, beside his own, which is never replaced, and the game joins again at
+  once. When no site has it the player is told so and what he can do.
+
+**Free builds in the player's own textures** (`games/shooters_edge/classic/content/borrowed_textures.hpp`).
+The free builds of Quake's maps carry the original texture names over flat colours. When the game
+loads one, the pixels are taken by name and size from the maps inside the player's own packs, in
+memory only: nothing is written and nothing of the packs is handed on. The upscaled textures then
+apply as they do to the original map. A map that is not a stock one, or whose textures are its own,
+is left as it is.

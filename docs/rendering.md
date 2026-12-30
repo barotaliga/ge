@@ -719,7 +719,7 @@ kick, refire and muzzle light. Its hand switches weapons by putting one away and
 next in `r_viewmodel_switch` s (0.2: 40% down, the rest up; 0 at once); a shot during the switch takes the old
 weapon out of the picture and raises the new one from low in the picture `r_viewmodel_switch_fire` times faster
 (4), firing as it comes up. It lights the muzzle on every shot. The player moves it with `r_viewmodel`,
-`r_viewmodel_fov` (across at 4:3, as `fov`), `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units) and `r_viewmodel_sway`, the breath's `r_viewmodel_idle` (its
+`r_viewmodel_fov` (across at 4:3, as `fov`; 95 by default, 0 the view's own), `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units) and `r_viewmodel_sway` (0 by default: still), the breath's `r_viewmodel_idle` (its
 share, 0 off), `r_viewmodel_idle_rate` (breaths a minute at rest) and `r_viewmodel_idle_exertion` (how much a
 run quickens and deepens it), `r_viewmodel_center` (1, the
 default: centred under the crosshair as the classic arena games hold it, its raise capped so the eye
@@ -738,7 +738,8 @@ are drawn where the game has them, moved only by the player's own `r_viewmodel_x
 (`games/shooters_edge/client/own_shots.hpp`). Where a shot flies and hits stays the server's. A
 switch lowers an eye-mounted weapon by its own extent, until its tip is out of the picture
 (`eye_drop`). `r_viewmodel_sway` and `r_viewmodel_idle` reach each game's own motion too: Quake's
-stride push, Quake II's lag behind a turn and its idle frames, Quake III Arena's swing and drift. The
+stride push, Quake II's lag behind a turn and its idle frames, Quake III Arena's swing and drift
+(`r_viewmodel_sway` 0 stills both). The
 `se-viewmodel` lab pictures every weapon held (centred and to the right), fired in the dark,
 switched and moved by the cvars; `se-muzzle` fires each one in the explosions' yard.
 

@@ -228,6 +228,7 @@ bool read_level(gl::Lab& lab, Level& level) {
   level.set.physics = lab.arg("physics");
   level.set.body = lab.arg("body");
   level.set.monsters = lab.arg("monsters");
+  level.set.monsters_match = lab.arg("match") != "0";
   return true;
 }
 
@@ -365,6 +366,7 @@ const gl::LabSpec kSpec{
         {"physics", "", "whose movement he has: q1, q2 or q3; empty: his own"},
         {"body", "", "whose box he has: q1, q2 or q3; empty: his own"},
         {"monsters", "", "whose monsters stand for the enemies: q1 or q2; empty: its own"},
+        {"match", "1", "whether those are as hard as the enemies they stand for"},
         {"ways", "0", "1: which triggers, doors and switches he can get to, and no play"},
     },
     "off",

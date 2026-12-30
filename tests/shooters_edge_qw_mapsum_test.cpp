@@ -92,3 +92,21 @@ TEST(a_released_map_sends_the_first_releases_checksum) {
   other.played ^= 1;  // the same name, other bytes: the map's own
   CHECK(cn::sent_checksum("maps/dm4.bsp", other) == other.played);
 }
+
+TEST(a_refusal_is_read_back_as_the_version_wanted) {
+  const cn::MapWanted w = cn::wanted_version(
+      "Map model file does not match (maps/dm4.bsp), 12 != -1670388545/-7. You may need a new "
+      "version of the map, or the proper install files.");
+  CHECK(w.map == "maps/dm4.bsp" && w.sums.size() == 2);
+  CHECK(w.sums.size() == 2 && w.sums[0] == 2624578751u && w.sums[1] == 4294967289u);
+  CHECK(cn::wanted_version("requires a password").map.empty());
+  CHECK(cn::wanted_version("does not match (maps/a.bsp)").sums.empty());
+  CHECK(cn::wanted_version("does not match (maps/a.bsp), 1 != x").sums.empty());
+  cn::MapChecksums rebuilt;  // a rebuilt dm4 is the first release's to a server
+  rebuilt.ok = true;
+  rebuilt.played = static_cast<uint32_t>(-1015750775);
+  CHECK(cn::sum_wanted("maps/dm4.bsp", rebuilt, w.sums) == 2624578751u);
+  CHECK(!cn::sum_wanted("maps/dm6.bsp", rebuilt, w.sums));
+  rebuilt.all = static_cast<uint32_t>(-7);
+  CHECK(cn::sum_wanted("maps/dm6.bsp", rebuilt, w.sums) == 4294967289u);
+}

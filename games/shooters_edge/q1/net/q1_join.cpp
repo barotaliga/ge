@@ -547,6 +547,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       r.map_tries < kMostMapTries) {
     ClientConfig cfg = qj.end.cfg;
     cfg.refused.push_back(qj.end.map_sum);
+    cfg.wanted = qj.end.map_wanted;
     r.map_tries++;
     said.push_back("The server plays another version of " + map_shown(qj.end) +
                    ". Joining again with its version.");

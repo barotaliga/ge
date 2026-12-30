@@ -28,7 +28,8 @@
 //
 // ge:summary The web viewer's calls on its page: fetch a file, wait for a paint, the canvas, say
 // ge:keywords web browser emscripten jspi fetch_bytes next_frame request-animation-frame canvas
-// ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status page_following
+// ge:keywords page_config page_commands show_ready visitor-settings page_following
+// ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status
 // ge:keywords websocket ws_open ws_take ws_send
 // ge:keywords take_play_input pointer-lock play-in-browser webtransport wt_open wt_pipe datagram
 // ge:keywords ws_pipe ws_why websocket-fallback touch touchstart fingers
@@ -76,6 +77,16 @@ void take_input(const char* selector, PageInput& out);
 // pointer is locked to the canvas (a click on it locks it, Escape lets it go; never locked
 // otherwise). Losing the focus lets every key go. True while the pointer is locked.
 bool take_play_input(const char* selector, ge::input::InputState& s);
+
+// THE VISITOR'S SETTINGS (hub/settings_page.hpp): the config the browser keeps, cfg text to run
+// once through the game's console after its defaults ("" none). A visitor uploads what they like,
+// so a name the game lacks is passed over.
+std::string page_config();
+// The console lines the page sent since the last call, in order: its buttons (add a bot, ready)
+// and a setting changed in another tab. Asked once a frame.
+std::vector<std::string> page_commands();
+// Whether the player is ready, for the page's Ready button; said when it changes.
+void show_ready(bool ready);
 
 // THE PAGE'S ADDRESS, after its `#` (a shared moment: tv/playlist.hpp's `share_text`). The viewer
 // writes it as it plays, in place (no new history entry), so the address bar's link names the

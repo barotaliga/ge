@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <string_view>
 
 #include "input/event.hpp"
 #include "input/state.hpp"
@@ -100,6 +101,27 @@ EM_JS(void, ge_web_set_fragment, (const char* text), {
     history.replaceState(null, "", location.pathname + location.search + (t ? "#" + t : ""));
   } catch (e) {
   }
+});
+
+// The visitor's config, and the lines the page sent (one a line): both a malloc'd string.
+EM_JS(char*, ge_web_config, (), {
+  const t = Module.geConfig || "";
+  const n = lengthBytesUTF8(t) + 1;
+  const p = _malloc(n);
+  stringToUTF8(t, p, n);
+  return p;
+});
+EM_JS(char*, ge_web_commands, (), {
+  const sent = Module.geCommands || [];
+  if (!sent.length) return 0;
+  const t = sent.splice(0).join(String.fromCharCode(10));
+  const n = lengthBytesUTF8(t) + 1;
+  const p = _malloc(n);
+  stringToUTF8(t, p, n);
+  return p;
+});
+EM_JS(void, ge_web_ready, (int on), {
+  if (Module.geReady) Module.geReady(on != 0);
 });
 
 EM_JS(int, ge_web_reloaded, (), {
@@ -559,6 +581,29 @@ std::string page_fragment() {
 }
 
 void set_page_fragment(const std::string& text) { ge_web_set_fragment(text.c_str()); }
+
+std::string page_config() {
+  char* p = ge_web_config();
+  std::string text = p;
+  std::free(p);
+  return text;
+}
+
+std::vector<std::string> page_commands() {
+  std::vector<std::string> out;
+  char* p = ge_web_commands();
+  if (p == nullptr) return out;
+  std::string_view left = p;
+  while (!left.empty()) {
+    const size_t end = left.find('\n');
+    if (end != 0) out.emplace_back(left.substr(0, end));
+    left.remove_prefix(end == std::string_view::npos ? left.size() : end + 1);
+  }
+  std::free(p);
+  return out;
+}
+
+void show_ready(bool ready) { ge_web_ready(ready ? 1 : 0); }
 
 bool page_reloaded() { return ge_web_reloaded() != 0; }
 
