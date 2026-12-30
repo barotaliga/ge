@@ -16,6 +16,7 @@
 #include "brush/app/bsp_pools_living.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/water_figures.hpp"
+#include "brush/floor.hpp"
 #include "render/flame.hpp"
 #include "render/liquid.hpp"
 #include "render/liquid_wade.hpp"
@@ -90,6 +91,7 @@ struct WorldExtras {
   std::vector<Swim> swims;
   // Everyone's feet by the water, and which came down this frame (step_extras).
   ge::shooter::Footfalls steps;
+  std::optional<ge::brush::FloorFinder> floor;  // under their soles; made when first asked
   std::vector<ge::shooter::Footfall> landed;
   // The water bodies a round set a ring off on this frame (slot, world index): their rings sent
   // to the draw as the frame is prepared.
