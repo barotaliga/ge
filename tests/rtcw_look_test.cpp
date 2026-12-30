@@ -239,6 +239,26 @@ TEST(a_row_s_words_end_where_its_value_starts) {
   if (knob != p.pieces.end()) CHECK(knob->rect.x + 6 == value->text.x + 48);
 }
 
+// SAVE ON EXIT's hint is longer than the foot is wide: broken between two words, all of it said.
+TEST(a_long_hint_stands_on_two_lines) {
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  m.open("options");
+  focus(m, "cfg_save_auto");
+  const std::string hint = m.page("options")->find("cfg_save_auto")->hint;
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), {});
+  const gn::MenuPiece* first = nullptr;
+  const gn::MenuPiece* second = nullptr;
+  for (const gn::MenuPiece& q : p.pieces) {
+    if (q.text.text.empty() || q.text.y < 440 || q.text.x < 100) continue;
+    (first == nullptr ? first : second) = &q;
+  }
+  CHECK(first != nullptr && second != nullptr);
+  if (first == nullptr || second == nullptr) return;
+  CHECK_MSG(std::string(first->text.text) + " " + std::string(second->text.text) == hint,
+            std::string(first->text.text) + "|" + std::string(second->text.text));
+  CHECK(first->text.y < second->text.y && second->text.y < 480);
+}
+
 TEST(every_page_a_row_opens_is_there_and_every_key_has_its_tab) {
   const menu::MenuTable& t = menu::rtcw_menu();
   std::set<std::string_view> pages;

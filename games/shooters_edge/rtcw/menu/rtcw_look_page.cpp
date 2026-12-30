@@ -59,7 +59,7 @@ constexpr float kSavesLeft = 112, kSavesWide = 262;
 constexpr ui::Rect kShot{385, 189, 148, 110};
 
 constexpr ui::Rect kBackPlace{30, 450, 64, 16};
-constexpr float kHintLeft = 110, kHintFoot = 462;
+constexpr float kHintLeft = 110, kHintFoot = 462, kHintPitch = 14;
 
 MenuColour ink(const ui::Item& it, bool focus, const MenuColour& lit = kGold) {
   return it.disabled ? kDim : focus ? lit : kPale;
@@ -170,6 +170,20 @@ void row(Page& p, const ui::Item& it, const ui::Rect& box, bool focus, double se
   p.words(p.cut(value, kRowScale, box.x + box.w - x), x, foot, kRowScale, c);
 }
 
+// The focused row's hint at the foot: on one line, or broken between words onto two.
+void hint_words(Page& p, const std::string& hint) {
+  constexpr float kWide = kFieldWide - kHintLeft - kRootEdge;
+  const std::string whole = p.cut(hint, kRowScale, kWide);
+  const size_t gap = whole.size() < hint.size() ? hint.rfind(' ', whole.size()) : hint.npos;
+  if (gap == hint.npos) {
+    p.words(whole, kHintLeft, kHintFoot, kRowScale, kPale);
+    return;
+  }
+  p.words(hint.substr(0, gap), kHintLeft, kHintFoot - kHintPitch / 2, kRowScale, kPale);
+  p.words(p.cut(hint.substr(gap + 1), kRowScale, kWide), kHintLeft, kHintFoot + kHintPitch / 2,
+          kRowScale, kPale);
+}
+
 void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwLookPage& out) {
   std::vector<ui::Rect>& boxes = out.items;
   if (!frame.in_level) {
@@ -226,9 +240,7 @@ void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwL
   }
   if (page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
     const std::string& hint = page.items[static_cast<size_t>(page.focus)].hint;
-    if (!hint.empty())
-      p.words(p.cut(hint, kRowScale, kFieldWide - kHintLeft - kRootEdge), kHintLeft, kHintFoot,
-              kRowScale, kPale);
+    hint_words(p, hint);
   }
 }
 
