@@ -27,8 +27,10 @@ bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd
 // appended to `log`; true with its exit code in `code`, false with `error` when it did not start.
 bool run_wait(const std::vector<std::string>& argv, const std::string& log, int& code,
               std::string& error);
-// Whether process `pid` still runs (a child of this process that ended is reaped).
-bool process_alive(long pid);
+// Whether process `pid` still runs (a child of this process that ended is reaped). `code`: when it
+// has ended just now, its exit code (128 and the signal's number for one a signal ended); -1 when
+// the system no longer knows it.
+bool process_alive(long pid, int* code = nullptr);
 // Process `pid` asked to stop, then made to after `grace_ms`; false with `error` when it cannot be.
 bool process_stop(long pid, int grace_ms, std::string& error);
 

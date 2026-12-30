@@ -135,11 +135,14 @@ bool run_wait(const std::vector<std::string>& argv, const std::string& log, int&
   return true;
 }
 
-bool process_alive(long pid) {
+bool process_alive(long pid, int* code) {
+  if (code != nullptr) *code = -1;
   HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
   if (h == nullptr) return false;
-  DWORD code = 0;
-  const bool alive = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
+  DWORD ended = 0;
+  const bool known = GetExitCodeProcess(h, &ended) != 0;
+  const bool alive = known && ended == STILL_ACTIVE;
+  if (known && !alive && code != nullptr) *code = static_cast<int>(ended);
   CloseHandle(h);
   return alive;
 }
@@ -250,10 +253,14 @@ bool run_wait(const std::vector<std::string>& argv, const std::string& log, int&
   return true;
 }
 
-bool process_alive(long pid) {
+bool process_alive(long pid, int* code) {
+  if (code != nullptr) *code = -1;
   if (pid <= 0) return false;
   int status = 0;
-  if (::waitpid(static_cast<pid_t>(pid), &status, WNOHANG) == pid) return false;  // ours, reaped
+  if (::waitpid(static_cast<pid_t>(pid), &status, WNOHANG) == pid) {  // ours, reaped
+    if (code != nullptr) *code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+    return false;
+  }
   return ::kill(static_cast<pid_t>(pid), 0) == 0;
 }
 

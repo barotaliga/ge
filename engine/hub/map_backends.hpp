@@ -21,6 +21,7 @@
 // ge:summary Maps the hub lacks: the game's web map sources started, asked, and the page's notice
 // ge:keywords hub map-backends map-fetch fetched missing-map map_wanted map_step map_gate
 // ge:keywords hub_map_backends fetched-folder lacking-map map_fetch_lines map-fetch-log
+// ge:keywords map_asked asks-cap
 // ge:skill net
 // ge:test tests/hub_map_backends_test.cpp
 #pragma once
@@ -65,6 +66,14 @@ struct MapGate {
 // way; else the line for the first one the hub does not have (failed with its reason, or none).
 MapGate map_gate(const HubSpec& spec, std::string_view game,
                  const std::vector<std::string>& missing);
+
+// THE SAME FOR A PAGE THAT ASKS BY ADDRESS (`/content/map/<map>.files`, content.hpp): what the game
+// says of `map`, no notice made. The name is the visitor's own, so the sources are asked for at
+// most `kAsksEach` maps new to the hub in `kAsksEveryS` seconds; past that `failed`, with why.
+inline constexpr size_t kAsksEach = 30;
+inline constexpr int64_t kAsksEveryS = 600;
+MapWanted map_asked(const HubSpec& spec, std::string_view game, const std::string& map,
+                    int64_t unix_s);
 
 // THE PICTURES' MAPS: a match on the front page shows its map's picture, which is drawn from the
 // map, so the map of a live match that the content lacks is fetched before anyone opens the page:

@@ -105,7 +105,32 @@ MapWanted ask(const HubSpec& spec, std::string_view game, const std::string& map
   return first;
 }
 
+// The maps visitors asked for by address, and when each was first asked for.
+struct Asks {
+  std::mutex lock;
+  std::map<std::string, int64_t> first;
+};
+Asks& asks() {
+  static Asks a;
+  return a;
+}
+
 }  // namespace
+
+MapWanted map_asked(const HubSpec& spec, std::string_view game, const std::string& map,
+                    int64_t unix_s) {
+  if (!spec.map_wanted) return {};
+  {
+    Asks& a = asks();
+    const std::lock_guard<std::mutex> hold(a.lock);
+    std::erase_if(a.first, [&](const auto& e) { return unix_s - e.second >= kAsksEveryS; });
+    const std::string key = std::string(game) + "/" + map;
+    if (a.first.count(key) == 0 && a.first.size() >= kAsksEach)
+      return {MapWant::failed, 0, "", "too many maps have been asked for just now; try later"};
+    a.first.emplace(key, unix_s);
+  }
+  return ask(spec, game, map);
+}
 
 std::vector<std::string> map_fetch_lines(const HubSpec& spec, int64_t now_us) {
   FetchLog& log = fetch_log();

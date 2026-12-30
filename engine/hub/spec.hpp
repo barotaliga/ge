@@ -120,6 +120,28 @@ struct HubSetting {
   std::string about;  // a few words beside the label ("" none)
 };
 
+// ONE GAME OF A HUB THAT SHOWS SEVERAL (`HubSpec::plays`): what differs from one to the next. The
+// hub asks each one's servers and masters in its own protocol, takes each one's maps from its own
+// files and gives each a tab on every page (docs/hub.md § Several games on one hub).
+struct HubGame {
+  std::string id;    // one of `HubSpec::games` ("q2"): what `game_of`, `demo_game` and ?game= say
+  std::string name;  // the tab's word ("Quake II")
+  // Its servers' own status query (no `status`: its servers are not browsed) and the masters its
+  // own install names for its browser, asked beside the shared folder's of this game.
+  net::ServerQuery browse;
+  std::function<std::vector<std::string>()> known_masters;
+  // The game's own files mounted into `out`, found from the hub's `--content` word: a folder, or a
+  // word the game knows, handed on unread. False with the reason in a visitor's words when this
+  // computer has none: the game then has a tab only while a match of it is on. Called once, off
+  // the pages' thread; what it mounts is read from that thread and the pages' alike.
+  std::function<bool(std::string_view content, vfs::SearchPath& out, std::string& error)> open;
+  // As `HubSpec::map_files` and `map_shown`, for this game's maps.
+  std::function<bool(std::string_view map, const vfs::SearchPath& files,
+                     std::vector<std::string>& names, std::string& error)>
+      map_files;
+  std::function<bool(std::string_view map)> map_shown;
+};
+
 struct HubSpec {
   std::string game;                // the game's name, on every answer ("Shooter's Edge")
   std::string id;                  // a short lower-case name for files and links ("shooters_edge")
@@ -136,6 +158,10 @@ struct HubSpec {
   // page's column and search field, and the word before a place that is only a number.
   std::string map_word = "map";
   uint16_t http_port = 28080;  // the hub's web port when none is given
+  // THE GAMES, EACH WITH ITS OWN SERVERS AND FILES. Filled, it stands in for `browse`,
+  // `browse_game`, `known_masters`, `map_files` and `map_shown` below, which are read only when it
+  // is empty (a hub of one game). `games` still lists every id `hub_games` takes.
+  std::vector<HubGame> plays;
   // The game's own status protocol (net/server_list.hpp), when its servers speak one the engine's
   // status record does not: `--browse-master` and `--browse-server` list them (browse.hpp). Empty:
   // the hub reads only the engine's masters.
@@ -232,6 +258,10 @@ struct HubSpec {
   std::vector<std::string> map_endings = {".bsp"};
   std::function<void(int64_t now_us)> map_step;
 };
+
+// The hub's games, each with its own servers and files: `plays`, or one row made of the fields a
+// hub of one game fills (its id and name "").
+std::vector<HubGame> hub_plays(const HubSpec& spec);
 
 // A score as the page shows it: the number, or a time (`score_ms`) as m:ss.cc.
 std::string score_text(const HubSpec& spec, int64_t score);
