@@ -121,6 +121,12 @@ Staged duel() {
   return g;
 }
 
+// The one match it holds, or an empty one where there is none.
+const md::Match& first(const md::Demo& d) {
+  static const md::Match none;
+  return md::known(d.matches).empty() ? none : md::known(d.matches).front();
+}
+
 const md::MatchPlayer& of(const md::Demo& d, const md::Match& m, std::string_view name) {
   for (const md::MatchPlayer& p : md::known(m.players))
     for (const md::Player& who : md::known(d.players))
@@ -147,10 +153,11 @@ TEST(a_whole_match_is_read_and_its_warmup_is_not) {
         d.recording->view == "multiview");
   CHECK(d.players && d.players->size() == 2);
   CHECK(d.matches && d.matches->size() == 1);
-  const md::Match& m = d.matches->at(0);
+  const md::Match& m = first(d);
   CHECK(m.map == "dm6" && m.mode == "duel" && m.end == "limit");
   CHECK(m.start_ms && *m.start_ms >= 19800 && *m.start_ms <= 20200);
-  CHECK(m.end_ms && *m.end_ms - *m.start_ms >= 59800 && *m.end_ms - *m.start_ms <= 60200);
+  const int64_t lasted = m.end_ms.value_or(0) - m.start_ms.value_or(0);
+  CHECK(lasted >= 59800 && lasted <= 60200);
   const md::MatchPlayer &a = of(d, m, "alpha"), &b = of(d, m, "bravo");
   CHECK(a.score == 3 && a.deaths == 1 && b.score == 0 && b.deaths == 4);
   CHECK(a.stats && a.stats->kills == 3 && b.stats && b.stats->suicides == 1);
@@ -176,11 +183,11 @@ TEST(hidden_statistics_stand_before_what_is_counted) {
     "rl":{"acc":{"attacks":9,"hits":2,"virtual":4},"kills":{"total":2,"enemy":0},"deaths":1}},
     "items":{"ra":{"took":3,"time":21}}}]})"}};
   const md::Demo d = read(g.s, "x.mvd");
-  const md::Match& m = d.matches->at(0);
+  const md::Match& m = first(d);
   const md::MatchPlayer& a = of(d, m, "alpha");
   CHECK(a.stats && a.stats->damage_given == 412 && a.ping_ms == 12);
   CHECK(gun(a, "lg").accuracy_pct == 35.0 && gun(a, "rl").blast_hits == 4);
-  CHECK(!a.stats->items.empty() && a.stats->items[0].first == "armor_red" &&
+  CHECK(a.stats && !a.stats->items.empty() && a.stats->items[0].first == "armor_red" &&
         a.stats->items[0].second.held_ms == 21000);
   // Whom the statistics leave out keeps what was counted.
   CHECK(of(d, m, "bravo").deaths == 4);
@@ -193,7 +200,7 @@ TEST(a_printed_table_tells_what_the_file_does_not_hide) {
   g.print(402, "Wp: lg35.0% (70/200) rl 2\n");
   g.print(402, "Damage: Tkn:90 Gvn:412 Tm:0\n");
   const md::Demo d = read(g.s, "x.mvd");
-  const md::MatchPlayer& a = of(d, d.matches->at(0), "alpha");
+  const md::MatchPlayer& a = of(d, first(d), "alpha");
   CHECK(a.score == 3 && a.deaths == 1);
   CHECK(a.stats && a.stats->damage_given == 412 && a.stats->damage_taken == 90);
   CHECK(gun(a, "lg").accuracy_pct == 35.0 && gun(a, "lg").shots == 200);
@@ -203,7 +210,7 @@ TEST(a_line_nobody_heard_leaves_the_figures_unknown) {
   Staged g = duel();
   g.score(0, 370, 1);  // a frag with no line
   const md::Demo d = read(g.s, "x.mvd");
-  const md::MatchPlayer& a = of(d, d.matches->at(0), "alpha");
+  const md::MatchPlayer& a = of(d, first(d), "alpha");
   CHECK(a.score == 4 && (!a.stats || !a.stats->kills));
   CHECK(!a.stats || a.stats->weapons.empty());
 }
@@ -236,8 +243,8 @@ TEST(who_comes_goes_and_changes_name_is_told) {
   }
   CHECK(renamed);
   CHECK(looked);
-  CHECK(of(d, d.matches->at(0), "al").score == 3);
-  CHECK(md::known(d.matches->at(0).players).size() == 2);  // a spectator plays no match
+  CHECK(of(d, first(d), "al").score == 3);
+  CHECK(md::known(first(d).players).size() == 2);  // a spectator plays no match
 }
 
 TEST(a_recording_begun_inside_a_match_says_so) {
@@ -249,7 +256,7 @@ TEST(a_recording_begun_inside_a_match_says_so) {
   g.kill(0, 1, 100, "bravo rides alpha's rocket\n");
   const md::Demo d = read(g.s, "duel_alpha_vs_bravo[dm6]20040312-2101.mvd");
   CHECK(d.matches && d.matches->size() == 1);
-  const md::Match& m = d.matches->at(0);
+  const md::Match& m = first(d);
   CHECK(m.cut_start == true && m.start_ms == 0 && m.cut_end == true && !m.end);
   CHECK(of(d, m, "alpha").score == 8 && !of(d, m, "bravo").deaths);
   CHECK(d.start && d.start->starts_with("2004-03-12"));

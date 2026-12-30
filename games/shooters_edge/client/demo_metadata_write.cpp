@@ -151,10 +151,11 @@ md::Match match_of(GatherMatch m, const std::string& start) {
   std::set<std::string> sides;
   for (const GatherRow& r : m.rows)
     if (!r.raw_team.empty()) sides.insert(r.raw_team);
-  out.mode = m.mode.empty() ? mode_guess(m, sides.size()) : m.mode;
+  const std::string mode{m.mode.empty() ? mode_guess(m, sides.size()) : m.mode};
+  out.mode = mode;
   if (m.mode.empty()) md::set_source(out.sources, "mode", md::kInferred);
-  if (!m.mode_name.empty() && m.mode_name != *out.mode) out.mode_name = m.mode_name;
-  const bool teams = sides.size() > 1 && *out.mode != "duel" && *out.mode != "ffa" &&
+  if (!m.mode_name.empty() && m.mode_name != mode) out.mode_name = m.mode_name;
+  const bool teams = sides.size() > 1 && mode != "duel" && mode != "ffa" &&
                      (m.teamplay || !m.teams.empty() || !m.mode.empty());
   for (const GatherRow& r : m.rows) {
     md::MatchPlayer row = r.told;

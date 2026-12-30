@@ -124,7 +124,7 @@ void weapons_line(md::Stats& s, std::string_view rest) {
       last = &weapon(s, gun);
       blast = gun == "rl" || gun == "gl";
       if (percent)
-        (blast ? last->blast_pct : last->accuracy_pct) = *v;
+        (blast ? last->blast_pct : last->accuracy_pct) = v;
       else
         last->hits = std::llround(*v);
       break;
