@@ -1,6 +1,6 @@
 # What lamps.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build lamps`; never edit it by hand.
 builder build.py 83b5370010fc9bbb
-source sculpt.py dc4c03b34f15e2e9
+source sculpt.py 1d881cf67843422b
 source ../../kit/lamp_kit.py 9e78c47a935ebb72
 source ../../kit/item_bake.py a022be06d5cb70ae
 source ../../kit/item_coat.py 0f7b23e437e67129

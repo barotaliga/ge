@@ -561,7 +561,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   drawn = f.behind_sky.models(view, drawn);
   if (o.living)  // r_lamps: the lamps hung for the map's unseen lights
     drawn = with_lamps(f.scene.map, f.lamps, {f.models.lamp_kinds, f.models.game_torch},
-                       f.models.alias_pitch_up, view, double(f.w) / f.h, f.bsp.light_styles, drawn,
+                       f.models.alias_pitch_up, view, f.w, f.h, f.bsp.light_styles, drawn,
                        f.lamp_models);
   // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
   // light's guests.

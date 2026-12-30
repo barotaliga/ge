@@ -124,7 +124,12 @@ struct RtcwHeldSway {
   float landing = 0;            // how far the view drops from a landing (below 0)
   int32_t landed_ms = 1 << 20;  // since it
   int32_t now_ms = 0;
-  float fov = 90;  // the player's setting, not a zoom's
+  float fov = 90;  // the player's setting, not a zoom's; the weapon's own lens when it has one
+  // The player's shares of the game's motion: the stride and a landing's dip, and the slow drift.
+  float swing = 1, drift = 1;
+  // The weapon's own lens in the view's picture: this many times as wide and as high about the
+  // middle of the screen (view/hand.hpp's gun_lens_k; 1: the view's lens).
+  float widen = 1;
 };
 
 // Where the hands stand.
