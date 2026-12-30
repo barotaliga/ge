@@ -16,6 +16,7 @@
 #include "morph/write.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_players.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -128,4 +129,21 @@ TEST(the_page_draws_the_games_own_scoreboard_while_tab_is_held) {
   CHECK_MSG(with_board > bar, std::to_string(bar) + " " + std::to_string(with_board));
   p.scores = false;
   CHECK(drawn() == bar);
+}
+
+TEST(the_page_is_told_whose_eyes_the_picture_is_by_his_raw_name) {
+  cl::DemoState s = through(1);
+  s.players.resize(32);
+  CHECK(cl::followed_name(s).empty());  // a recording that names no one
+  s.names[0] = "^1ruby";
+  s.names[1] = "\xc2\xef\xe2";  // the classic games' second set of letters
+  CHECK(cl::followed_name(s) == "\xc2\xef\xe2");
+  s.player = 0;
+  CHECK(cl::followed_name(s) == "^1ruby");
+  s.spectator[0] = true;  // looking about on his own
+  CHECK(cl::followed_name(s).empty());
+  for (const int nobody : {-1, 32, 64}) {
+    s.player = nobody;
+    CHECK(cl::followed_name(s).empty());
+  }
 }

@@ -36,6 +36,7 @@ namespace ge::hub {
 
 struct RelayDemos;  // relay_demos.hpp
 class Games;        // games.hpp
+class Finer;        // finer.hpp
 
 class Stills;  // stills.hpp
 
@@ -59,6 +60,8 @@ struct Site {
   const RelayDemos* relay_demos = nullptr;
   // The hub's several games, each with its own files (games.hpp; null: a hub of one game).
   const Games* games = nullptr;
+  // The packs' finer files (finer.hpp; null: the hub's game makes none).
+  Finer* finer = nullptr;
 };
 
 // Any GET the hub answers: the API under /v1, the archive's paths, a page, the stylesheet, or a
