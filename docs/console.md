@@ -902,6 +902,11 @@ paste the clipboard, each line break a `;`.
 **Autocomplete.** While the first word is typed (after a `/` or `\`, or bare while `con_chat` is not 1),
 every command, alias and cvar it starts is listed under the input line: the one submitted most
 often from this console first, then the shortest, then by name, at most `con_suggest` of them.
+In the rows left under those come the names the word finds more widely, each step's further down and
+each name once (`console/find_names.hpp`): the names that contain it, then those with its letters in
+that order with anything between, then those whose help text says it, with what the help says in the
+row. Tab, Right and the dim rest of the word go by the names the word starts; when it starts none,
+Tab selects the first row, and Tab again takes it.
 Each row shows a cvar's value after `=`, an alias's body after `:` or a command's help. The rest
 of the word that Tab would add is drawn dim after the cursor. Tab takes the only match: `/sv_dea`
 and Tab gives `/sv_deathmatch `, ready for `1`. With several matches Tab completes the word to

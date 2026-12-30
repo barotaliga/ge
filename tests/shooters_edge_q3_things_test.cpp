@@ -20,13 +20,16 @@
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "check.hpp"
+#include "morph/write.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/client/q3_thing_read.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
@@ -35,6 +38,7 @@
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "shooters_edge_q3_stage.hpp"
+#include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -227,6 +231,45 @@ TEST(a_frames_scene_becomes_meshes_and_lights) {
   const ba::PlacedMesh& lying = drawn.meshes[5];
   const float* forward = lying.place.axis[0];
   CHECK(near(std::sqrt(forward[0] * forward[0] + forward[1] * forward[1]), 1.5f));
+}
+
+TEST(a_rocket_leaving_the_tube_is_drawn_where_its_flame_is) {
+  Stage stage;
+  CHECK(stage.open());
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  for (const int entity : {60, 61})
+    scene.shots.push_back({.entity = entity,
+                           .weapon = gc::kQ3RocketLauncher,
+                           .origin = {96, 96, 40},
+                           .velocity = {900, 0, 0}});
+  stage.fx.launches.push_back({60, {-20, 3, -8}});
+  const sc::ThingsDrawn drawn = stage.frame(scene);
+  CHECK(drawn.meshes.size() == size_t{2});
+  if (drawn.meshes.size() != 2) return;
+  const float* moved = drawn.meshes[0].place.origin;
+  CHECK(near(moved[0], 76) && near(moved[1], 99) && near(moved[2], 32));
+  CHECK(near(drawn.meshes[1].place.origin[0], 96));
+}
+
+// Quake's torch on a Quake map: painted by Quake's palette, for Quake III has none.
+TEST(quakes_own_models_keep_its_colours) {
+  const ge::morph::Model sample = ge::morph::sample_model();
+  std::vector<uint8_t> palette(768), pak;
+  for (size_t i = 0; i < palette.size(); i++) palette[i] = uint8_t(i * 7 + 3);
+  std::string error;
+  CHECK(ge::vfs::write_pak(
+      {{"progs/flame.mdl", ge::morph::write_model(sample)}, {"gfx/palette.lmp", palette}}, &pak,
+      &error));
+  cc::SearchPath files;
+  CHECK_MSG(cc::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  const sc::GameAdapter& a = sc::q3_adapter();
+  sc::OpenedModel m;
+  CHECK_MSG(a.open_model(a, files, "progs/flame.mdl", m, error), error);
+  CHECK(m.own_colours && m.skins.size() == m.morph.skins.size() && !m.skins.empty());
+  if (m.skins.empty()) return;
+  const size_t index = m.morph.skins[0].indices[0];
+  CHECK(m.skins[0].rgba[0] == palette[index * 3] && m.skins[0].rgba[3] == 255);
 }
 
 TEST(a_power_is_a_shell_over_each_part_and_the_unseen_wear_the_shimmer_alone) {
@@ -875,4 +918,26 @@ TEST(the_things_read_are_listed_for_modellist_and_skinlist) {
   CHECK(models[0].detail.find("vertices") != std::string::npos);
   CHECK(skins.size() == 1 && skins[0].name == "sarge/default");
   CHECK(skins[0].detail.ends_with("surfaces"));
+}
+
+// The flame burns at a nozzle behind a rocket's middle: the game's body starts at its origin.
+TEST(the_burning_rockets_body_ends_where_the_shared_flame_begins) {
+  ge::classic::content::Q3Model model;
+  ge::morph::Model& level = model.levels.emplace_back();
+  level.surfaces.resize(2);
+  level.surfaces[0].name = "flash";
+  level.surfaces[0].vertex_count = 1;
+  level.surfaces[1].name = "rocket";
+  level.surfaces[1].first_vertex = 1;
+  level.surfaces[1].vertex_count = 2;
+  ge::morph::Frame& frame = level.frames.emplace_back();
+  frame.positions = {-13, 0, 11, -0.6f, 1, 0, 11, 0, 0};
+  CHECK(shooters_edge::client::q3_stand_rocket(model));
+  const std::vector<float>& at = model.levels[0].frames[0].positions;
+  CHECK(std::fabs(at[3] + 9.8f) < 0.01f && std::fabs(at[6] - 8.5f) < 0.01f);
+  CHECK(at[4] > 1.5f && at[4] < 1.7f);  // as much wider as longer
+  // A player's own model of another length keeps its place.
+  model.levels[0].frames[0].positions = {0, 0, 0, 0, 0, 0, 4, 0, 0};
+  CHECK(!shooters_edge::client::q3_stand_rocket(model));
+  CHECK(model.levels[0].frames[0].positions[6] == 4);
 }

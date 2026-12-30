@@ -621,6 +621,7 @@ void ConsoleView::submit() {
     const std::string cmd = slash ? line.substr(1) : line;
     const std::vector<std::string> words = tokenize(cmd);
     if (!words.empty()) ++uses_[lower(words[0])];
+    found_word_.clear();  // its order is by use
     add(LineKind::command, "] " + cmd);
     c_.append(cmd, Source::local, {"console", 0});
     return;

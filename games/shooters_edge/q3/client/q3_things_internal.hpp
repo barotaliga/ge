@@ -316,6 +316,9 @@ class Q3Things final : public WorldThings {
   std::vector<int32_t> banners_;
   std::array<Arm, gc::kQ3TeamArenaWeaponCount> arms_{};
   std::array<Thing, gc::kQ3TeamArenaWeaponCount> missiles_{};
+  // The rocket the shared flame burns behind (r_trails): q3_burning_rocket's body.
+  Thing burning_rocket_;
+  bool burning_rocket_read_ = false;
   std::array<bool, gc::kQ3TeamArenaWeaponCount> missile_read_{};
   // Another game's weapons in the slots (q3_worn_things.hpp): every wear the files can draw, and
   // the one the frame's scene wears (null: the slots' own).

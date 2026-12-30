@@ -279,6 +279,7 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   fire_held(f, hand, s.on.muzzles, now_s, fx);
   // The muzzle as drawn, for his next frame's own shots (own_shots.hpp).
   own_shots_muzzle(s.own_shots, hand.drawn && hand.lowered < 1, hand.muzzle_at);
+  own_shots_barrels(s.own_shots, hand.pair ? hand.barrels_at : nullptr);
   fx.hand_tip_drawn = s.own_shots.has_muzzle;
   fx.hand_tip = s.own_shots.muzzle;
   s.gun_end = {s.own_shots.has_muzzle, s.own_shots.muzzle, s.own_shots.has_muzzle};

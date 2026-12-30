@@ -631,6 +631,13 @@ void aim_hand(const Hand& hand, const ViewSettings& s, std::span<const vm::HeldM
   const double fov_y = gun_fov_y(s);
   vm::muzzle_to_world(m, f.frame_a, f.frame_b, f.frame_t, f.placement, fov_y, view, f.muzzle_at,
                       f.muzzle_dir, f.muzzle_up, hand.barrel);
+  f.pair = m.barrels.size() == 2;
+  for (int b = 0; f.pair && b < 2; ++b) {
+    double dir[3], up[3];
+    vm::muzzle_to_world(m, f.frame_a, f.frame_b, f.frame_t, f.placement, fov_y, view,
+                        f.barrels_at[b], dir, up, b);
+    if (f.placement.mirror) vm::mirror_world_point(view, f.barrels_at[b]);
+  }
   f.arc = vm::arc_to_world(m, f.frame_a, f.frame_b, f.frame_t, f.placement, fov_y, view, f.arc_from,
                            f.arc_to);
   // A gun drawn on the left fires from where it is seen.

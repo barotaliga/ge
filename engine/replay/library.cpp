@@ -24,6 +24,7 @@
 #include <utility>
 
 #include "core/busy.hpp"
+#include "core/file_time.hpp"
 #include "core/replace_file.hpp"
 #include "core/side_work.hpp"
 #include "replay/demo_name.hpp"
@@ -36,24 +37,11 @@ namespace {
 
 namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
+using core::unix_seconds;
 
 constexpr int kDeepest = 12;  // folders under a named one
 constexpr auto kShowEvery = std::chrono::milliseconds(400);
 constexpr auto kSaveEvery = std::chrono::seconds(20);
-
-// The file clock's zero is a whole number of seconds from 1970's on every system.
-int64_t unix_seconds(fs::file_time_type t) {
-  using std::chrono::duration_cast;
-  using std::chrono::seconds;
-  static const int64_t apart = [] {
-    const auto wall = std::chrono::system_clock::now().time_since_epoch();
-    const auto file = fs::file_time_type::clock::now().time_since_epoch();
-    return std::chrono::round<seconds>(duration_cast<std::chrono::milliseconds>(wall) -
-                                       duration_cast<std::chrono::milliseconds>(file))
-        .count();
-  }();
-  return std::chrono::floor<seconds>(t.time_since_epoch()).count() + apart;
-}
 
 // A file's size and time, by which it is known again; false: it is gone.
 bool measure(const fs::path& path, uint64_t& bytes, int64_t& stamp, int64_t& written_s) {

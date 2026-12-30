@@ -4,7 +4,8 @@
 // (q3_things.hpp) and the effects' (q3_effect_meshes.hpp).
 //
 // ge:summary A Quake III model read with its materials, a material by name, a frame's room for it
-// ge:keywords q3 q3-thing q3_read_thing q3_material_of q3_size_of mesh-room entity-material
+// ge:keywords q3 q3-thing q3_read_thing q3_burning_rocket q3_material_of q3_size_of
+// ge:keywords mesh-room entity-material
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
@@ -62,6 +63,15 @@ inline bool q3_read_thing(const ThingsRead& r, const std::string& name, Q3Thing&
   out.look = ge::classic::app::q3_model_look(*r.scene, *r.book, *r.pictures, out.model, nullptr);
   return true;
 }
+
+// The game's rocket as the shared motor flame burns behind it (r_trails). The file draws its fire
+// as two pictures behind the body, a star and a cone, which the flame takes the place of: left out.
+// Its body starts at its origin and is two thirds as long as the other games', so the flame, which
+// burns at a nozzle twelve units behind a rocket's middle, stood off it: drawn as long as theirs,
+// about its middle.
+bool q3_burning_rocket(const ThingsRead& r, Q3Thing& out);
+// Its body so stood in `model`, every vertex; false where the file's body is no rocket's length.
+bool q3_stand_rocket(ge::classic::content::Q3Model& model);
 
 // The row of the read's scene a mesh is drawn with by `name`'s material.
 inline int32_t q3_material_of(const ThingsRead& r, std::string_view name) {

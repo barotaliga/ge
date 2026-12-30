@@ -785,6 +785,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       lend(cl::frame_view(l, shown, 0, t, 0));
       cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
       cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
+      cl::own_shots_barrels(fx_state.own_shots, hand.pair ? hand.barrels_at : nullptr);
     }
     // The level's model list grown while it ran (a model the rules listed as the player entered):
     // the worlds read it again, as the window does (map_load.cpp), so a row names the same model
@@ -982,6 +983,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         lend(cl::frame_view(l, shown, 0, t, 0));
         cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
         cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
+        cl::own_shots_barrels(fx_state.own_shots, hand.pair ? hand.barrels_at : nullptr);
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
           cl::hand_fx(fx_state, held_fire, hand, looks[film_side].muzzle_flash == 1, t, t, fx);
         }
