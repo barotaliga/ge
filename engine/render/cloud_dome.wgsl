@@ -5,7 +5,7 @@
 // the white, and a half float holds only small numbers finely), a the distance (km).
 #include "render/wgsl/frame.wgsl"
 
-@group(1) @binding(0) var<uniform> march_in: MarchLayer;
+@group(1) @binding(0) var<uniform> march_in: array<MarchLayer, 4>;
 @group(1) @binding(1) var dome_out: texture_storage_2d_array<rgba16float, write>;
 @group(1) @binding(2) var shapes: texture_3d<f32>;
 @group(1) @binding(3) var columns: texture_2d_array<f32>;
@@ -15,7 +15,7 @@
 
 @compute @workgroup_size(8, 8)
 fn dome_main(@builtin(local_invocation_id) local: vec3u, @builtin(workgroup_id) group: vec3u) {
-  march = march_in;
+  march = march_in[group.z];
   let size = u32(march.light.w);
   // The rows' groups in an order that spreads each frame's over the whole dome, so no frame
   // gets all of the horizon and the next all of the zenith.

@@ -42,6 +42,7 @@ const kUmbraLight = 1.0e-4;
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) uv: vec2f,
+  @location(1) @interpolate(flat) turn: vec4f,
 }
 
 @vertex
@@ -50,6 +51,7 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
   var out: VertexOut;
   out.position = vec4f(p, 0.0, 1.0);
   out.uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+  out.turn = sky_turn();
   return out;
 }
 
@@ -258,7 +260,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   if (frame.style[7].w > 0.0 && sky_reaches(d, -0.02) && open > 0.0) {
     let air = air_out(kGroundRadius + max(frame.eye.w, 0.0), d.y);
-    colour += nebula(celestial(d)) * air * open * (1.0 - hidden);
+    colour += nebula(celestial(d, in.turn)) * air * open * (1.0 - hidden);
   }
   if (frame.style[9].w > 0.0 && dot(frame.style[9].xyz, vec3f(1.0)) > 0.0) {
     colour += glow_below(d) * (1.0 - 0.6 * frame.weather.y);
@@ -278,15 +280,17 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   if (frame.night.x > 0.0 && clear > 0.0 && sky_reaches(d, -0.02)) {
     let r = kGroundRadius + max(frame.eye.w, 0.0);
     let air = air_out(r, d.y);
-    let cel = celestial(d);
+    let cel = celestial(d, in.turn);
     // The disc hides the stars behind it; the post pass leaves its colour to the cones, so the
     // sky in front of it is given to the rods here (frame.wgsl's night_vision).
     let cover = on_moon(d);
     colour += galaxy(cel) * air * clear * (1.0 - max(cover, hidden));
     // Other worlds' moons as the moon is: the stars behind them hidden (`cover`), the air's light
     // in front of them kept.
-    colour = mix(colour, rods(colour), cover) +
-             (moon_disc(d, r, px) + other_moons(d, r, px).rgb) * clear / sky_lift();
+    if (cover > 0.0) {
+      colour = mix(colour, rods(colour), cover);
+    }
+    colour += (moon_disc(d, r, px) + other_moons(d, r, px).rgb) * clear / sky_lift();
   } else {
     let r = kGroundRadius + max(frame.eye.w, 0.0);
     if (frame.moon_light.z > 0.0) {
