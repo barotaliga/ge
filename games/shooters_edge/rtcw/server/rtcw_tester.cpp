@@ -6,6 +6,7 @@
 // ge:test tests/rtcw_tester_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
