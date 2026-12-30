@@ -418,6 +418,34 @@ TEST(the_player_moves_their_own_weapon_or_hides_it) {
   CHECK(near(moved.meshes[0].place.origin[0], 10 + 3) &&
         near(moved.meshes[0].place.origin[1], 64 - 6 + 4) &&
         near(moved.meshes[0].place.origin[2], 50 - 8 + 5));
+  // Through a lens of its own (r_viewmodel_fov) it is wider across and up the view by the two
+  // lenses' tangents, as far ahead as before, and what hangs on it with it; past 90 it hangs a
+  // fifth of a unit lower a degree.
+  held = {};
+  held.fov_deg = 100;
+  const float k = float(shooters_edge::view::gun_lens_k(held, stage.eye.fov_y * 3.14159265 / 180));
+  CHECK(k > 0 && k != 1);
+  const sc::ThingsDrawn lens = stage.frame(scene);
+  CHECK(lens.meshes.size() == size_t{2});
+  CHECK(near(lens.meshes[0].place.origin[0], 10) &&
+        near(lens.meshes[0].place.origin[1], 64 - 6 * k) &&
+        near(lens.meshes[0].place.origin[2], 50 - (8 + 2) * k));
+  // At rest it drifts on the game's clock; r_viewmodel_sway 0 holds it still, whatever
+  // r_viewmodel_idle says.
+  const auto turned = [&](double sway) {
+    held = {};
+    held.sway = sway;
+    scene.time_ms = 0;
+    const auto before = stage.frame(scene).meshes[0].place;
+    scene.time_ms = 700;
+    const auto after = stage.frame(scene).meshes[0].place;
+    scene.time_ms = 0;
+    for (int axis = 0; axis < 3; ++axis)
+      if (!near(before.origin[axis], after.origin[axis])) return true;
+    return false;
+  };
+  CHECK(turned(1));
+  CHECK(!turned(0));
   // A hard landing 150 ms ago: the dip at its deepest, the weapon a quarter of it lower.
   stage.fx.held = nullptr;
   scene.figures[0].landed_ms = -150, scene.figures[0].land_dip = -16;

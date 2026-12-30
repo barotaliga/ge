@@ -81,6 +81,7 @@ void jolt_own_state(const DemoState& drawn, const DemoState& read, DemoEyes& e, 
   pose.yaw = v.heading;
   pose.pitch = v.pitch;
   pose.roll = v.roll;
+  pose.fov_y = v.fov_y, pose.near_m = v.near_m;  // the player's lens, kept as it is
   const ge::camera::Vec3 at = engine_point(feet_of(drawn));
   if (cut)
     skip_knocks(e.jolt, read.knocks);

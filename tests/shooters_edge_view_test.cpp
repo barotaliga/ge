@@ -513,12 +513,14 @@ TEST(the_cvars_move_the_row) {
   ge::console::Cvars cvars;
   se::ViewSettings s;
   se::add_view_cvars(cvars, s);
+  CHECK(s.fov_deg == 95 && s.sway == 0);  // the defaults: a lens of its own, held still
+  cvars.set("r_viewmodel_sway", "1", ge::console::Source::local);
   const se::WeaponLook& look = se::weapon_look(se::Weapon::shotgun);
   const vm::PlaceRow game = se::held_row(look, s);
   // Centred by default: under the crosshair, nearer and a little higher than the place to the
   // right.
   CHECK(s.centre == 1 && s.hands);
-  CHECK(game.offset_m[0] == 0 && game.fov_y == 0);
+  CHECK(game.offset_m[0] == 0 && game.fov_y > 0);
   CHECK(std::fabs(game.offset_m[1] - (look.offset_m[1] + se::kCentreRiseM)) < 1e-12);
   CHECK(std::fabs(game.offset_m[2] - (look.offset_m[2] - se::kCentreNearM)) < 1e-12);
   CHECK(cvars.set("r_viewmodel_x", "-4", ge::console::Source::local) ==
