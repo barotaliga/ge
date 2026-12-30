@@ -53,6 +53,12 @@ int32_t add_morph(MorphStore& store, const void* key, std::span<const float> st,
 
 StageMorph stage_morph(const MorphStore& store, const MeshMorph& morph, const EntityLight& light) {
   StageMorph out;
+  for (int k = 0; k < 3; ++k) {
+    out.toward[k] = light.toward[k];
+    out.ambient[k] = light.ambient[k];
+    out.directed[k] = light.directed[k];
+    out.ambient_bytes[k] = float(light.ambient_bytes[k]);
+  }
   if (morph.surface < 0 || size_t(morph.surface) >= store.surfaces.size()) return out;
   const SceneMorph& m = store.surfaces[size_t(morph.surface)];
   int32_t before = morph.before, frame = morph.frame;
@@ -65,12 +71,6 @@ StageMorph stage_morph(const MorphStore& store, const MeshMorph& morph, const En
   out.offsets[1] = row(frame);
   std::memcpy(&out.offsets[2], &morph.back, sizeof(float));
   out.offsets[3] = before == frame || morph.back == 0 ? 1 : 2;
-  for (int k = 0; k < 3; ++k) {
-    out.toward[k] = light.toward[k];
-    out.ambient[k] = light.ambient[k];
-    out.directed[k] = light.directed[k];
-    out.ambient_bytes[k] = float(light.ambient_bytes[k]);
-  }
   return out;
 }
 

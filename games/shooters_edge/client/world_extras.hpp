@@ -119,12 +119,17 @@ void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::Textu
 // splash coming down.
 void wade_extras(WorldExtras& x, std::span<const Placed> models,
                  std::span<const Placed> game_bodies, const Placed* self, double t_s);
+// THE STEPS IN THE WATER (the modern look's water): each foot of `figures` that comes down in the
+// shallows sets off a ring where it lands, the larger the faster and the heavier its owner; a leap
+// that ends in them one larger ring; standing still none (shooter/footfalls.hpp, which says where
+// and when the feet land). Before swim_extras, which leaves whoever wades to his steps.
+void step_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFrame& fx, double t_s);
 // THE WATER ROUND THE FIGURES (the modern look's water): every figure by a water body this frame
 // (`figures`, world_models.hpp's figure_boxes: the players, the local one among them, the monsters,
 // the gibs, the limp bodies), at `t_s`: one whose feet go through the surface opens a crater with
 // its ring (water/entry.hpp, by its weight and speed; a body tossed up out of it a ring alone), no
 // drops thrown up; one in it with its head at the
-// surface leaves the rings of its strokes behind it while it moves (water/wake.hpp's wake_trail,
+// surface leaves the rings of its strokes behind it while it swims (water/wake.hpp's wake_trail,
 // the Kelvin wake of its length and draught), and a small ring now and then treading water. The
 // rings run on across a pool's seams as a shot's do.
 void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s);

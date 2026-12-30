@@ -46,6 +46,7 @@ q3/baseq3/
     my-textures.pk3
   models/players/sarge/
     blue.png                     a player's skin
+    blue_norm.png                its bumps, beside it
 rtcw/main/
   textures/
     castle_wall/
@@ -59,6 +60,8 @@ rtcw/main/
     skull.png                    a model's skin
 ```
 
+- Quake III's and Wolfenstein's menus, letters and status bars work the same way, under the names
+  their packs give them (`q3/baseq3/menu/art/fight_0.png`, `q3/baseq3/gfx/2d/bigchars.png`).
 - A picture is `.png`, `.tga` or `.jpg`. It may be up to 8 times as wide and tall as the game's own;
   a larger one is made smaller to that.
 - **Texture packs** are `.pk3`, `.pak`, `.pkz` or `.zip` files lying in `textures/`. It does not matter
@@ -97,13 +100,15 @@ The bumps, the shine and the glow go with `r_textures_upscale`, so with **QUALIT
 pictures are still drawn, but flat, as the game first drew its own. `r_relief 0` turns off all bumps alone.
 
 Not read: a pack's shirt and trouser colours (`_shirt`, `_pants`), its mirrors (`_reflect`) and
-coloured shine. A coloured `_gloss` is read by its brightness. The player and item models of Quake
-III and Wolfenstein take your pictures, but no bumps for them yet, and the pictures of these two
-games' own menus are always the game's.
+coloured shine. A coloured `_gloss` is read by its brightness. In Quake III and Wolfenstein a
+few models begin with a moving reflection or have holes in them (the armours, the ammunition boxes,
+a chain): they take your pictures but keep the game's own shine, with no bumps and no glow of yours.
+Wolfenstein's characters take your pictures and your glow, but no bumps yet; its weapons and items
+take them all.
 
 ## For agents
 
 `games/shooters_edge/classic/content/own_pictures.hpp` finds the files, `own_maps.hpp` beside it reads
-the maps, `kits/brush/surface_maps.hpp` lays them into a map's atlas, and
-`classicenhance/own_maps.hpp` makes the missing ones (`client/own_maps_job.hpp` runs it beside the
+the maps, `kits/brush/surface_maps.hpp` lays them into a map's atlas, `client/own_thing_maps.hpp` puts
+them on the models of a game drawn by materials, and `classicenhance/own_maps.hpp` makes the missing ones (`client/own_maps_job.hpp` runs it beside the
 game). The rows are in [`docs/goals/M152.md`](goals/M152.md).

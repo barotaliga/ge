@@ -88,6 +88,7 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
   }
   out.me = player_state(l);
   out.own = out.me.entity;
+  out.own_steps = l.own_steps;
   out.me_effects = int(field_named(l, out.own, "effects"));
   out.waterlevel = field_named(l, out.own, "waterlevel");
   out.watertype = field_named(l, out.own, "watertype");

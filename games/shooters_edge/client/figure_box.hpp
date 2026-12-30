@@ -17,6 +17,7 @@
 #include <span>
 #include <vector>
 
+#include "shooter/footfalls.hpp"
 #include "water/contacts.hpp"
 
 namespace shooters_edge::client {
@@ -38,6 +39,12 @@ struct FigureBox {
   std::optional<ge::water::Matter> matter = ge::water::Matter::flesh;
   int parts = 0;  // of `part`: 1 for what stands or is small, more along a lying body
   std::array<FigurePart, kFigureParts> part{};
+  // Where its feet are in the pose drawn, when its model has any (morph/feet.hpp), and the height
+  // it stands at (world y, m) however far it lifts them; none: its lowest point.
+  int foot_count = 0;
+  std::array<ge::shooter::BodyFoot, ge::shooter::kMostBodyFeet> foot{};
+  float stands_at = 0;
+  bool own_eyes = false;  // the player whose eyes the picture is seen from: his body is not drawn
 };
 
 // `box`'s bounds and pieces off the figure's points as drawn (world m, three floats a point), each
@@ -45,6 +52,9 @@ struct FigureBox {
 // none left out; no corners: each once. False, `box` untouched, when there are none.
 bool measure_figure(std::span<const float> points, FigureBox& box,
                     std::span<const uint32_t> corners = {});
+
+// The height `f` stands at, world y (m).
+inline float stands_at(const FigureBox& f) { return f.foot_count > 0 ? f.stands_at : f.lo[1]; }
 
 // THE BOXES KEPT: this frame's figures and how each stood (`now`), and the frame before's (`was`).
 // A figure standing exactly as it did has the box it had.

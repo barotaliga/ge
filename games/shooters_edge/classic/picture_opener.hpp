@@ -28,5 +28,9 @@ gen3::OpenPicture picture_opener(const content::SearchPath& files, std::filesyst
 // 0 with `out` untouched. An empty `cache` has none.
 std::function<uint32_t(std::string_view name, int w, int h, ui::Image* out)> picture_upgrade(
     std::filesystem::path cache);
+// The same, a player's own picture of `name` first (content::own_larger), whatever the cache holds:
+// a copy of the game's never lies over his. `files` must outlive it.
+std::function<uint32_t(std::string_view name, int w, int h, ui::Image* out)> picture_upgrade(
+    const content::SearchPath& files, std::filesystem::path cache);
 
 }  // namespace ge::classic

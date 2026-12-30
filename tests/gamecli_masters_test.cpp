@@ -91,3 +91,16 @@ TEST(a_master_the_game_ships_is_switched_off_and_on) {
   CHECK(
       gn::read_shared_servers(cli.folder).all.empty());  // the shipped one, with no file of its own
 }
+
+TEST(the_games_data_folder_is_the_one_read_when_no_flag_names_another) {
+  static std::string data;
+  Cli cli;
+  data = (cli.folder / "data").string();
+  cli.spec.data_folder = [](const gc::Ctx&) { return data; };
+  std::string out;
+  CHECK_MSG(gc::run(cli.spec, {"masters", "add", "master.example.org:27000"}, out, ".") == 0, out);
+  CHECK(gn::read_shared_servers(gn::shared_servers_folder(data)).all.size() == 1);
+  CHECK(cli.run({"masters", "add", "other.example.org:27000"}) == 0);  // the flag still wins
+  CHECK(gn::read_shared_servers(gn::shared_servers_folder(data)).all.size() == 1);
+  CHECK(gn::read_shared_servers(cli.folder).all.size() == 1);
+}

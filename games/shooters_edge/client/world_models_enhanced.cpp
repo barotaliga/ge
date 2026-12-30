@@ -14,6 +14,7 @@
 // ge:keywords r_models_upscale start_cache_skins wear_cache_skins remix other-game relief atlas
 // ge:skill render shooter classicenhance
 // ge:test tests/shooters_edge_classic_models_test.cpp
+#include "shooters_edge/client/own_thing_maps.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 
 #include <algorithm>
@@ -241,17 +242,9 @@ void wear_own_maps(gr::MorphSkin& skin, const br::SurfaceMaps& maps) {
     return ge::assets::Image{int(w), int(h), std::vector<uint8_t>(size_t(w) * h * 4, 255)};
   };
   if (maps.relief()) {
-    skin.normal = picture(maps.width, maps.height);
-    skin.surface = picture(maps.width, maps.height);
-    for (size_t i = 0; i < maps.rgba.size(); i += 4) {
-      const float x = float(maps.rgba[i]) / 127.5f - 1, y = float(maps.rgba[i + 1]) / 127.5f - 1;
-      const float z = std::sqrt(std::max(0.0f, 1 - x * x - y * y));
-      skin.normal.rgba[i] = maps.rgba[i];
-      skin.normal.rgba[i + 1] = maps.rgba[i + 1];
-      skin.normal.rgba[i + 2] = uint8_t(127.5f + 127.5f * z);
-      skin.surface.rgba[i + 1] = maps.rgba[i + 3];
-      skin.surface.rgba[i + 2] = 0;  // no metal
-    }
+    ReliefPictures relief = relief_pictures(maps);
+    skin.normal = std::move(relief.normal);
+    skin.surface = std::move(relief.surface);
   }
   if (!maps.glow.empty()) {
     skin.emissive = picture(maps.glow_width, maps.glow_height);

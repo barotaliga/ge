@@ -33,6 +33,7 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/own_thing_maps.hpp"
 #include "shooters_edge/client/world_films.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -231,6 +232,7 @@ MaterialsReadPtr read_things_materials(const SearchPath& files, std::string_view
                                        const GameAdapter& game) {
   MaterialsReadPtr r(new MaterialsRead);
   r->things_only = true;
+  r->map = name;
   r->look = look;
   br::MaterialOptions options;
   options.merge_add = true;
@@ -311,6 +313,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.own_items = own_items;
     read.own_weapons = own_weapons;
     r.things = make_things(read);
+    if (skins != nullptr) dress_things(scene, files, r.map);
   };
   if (r.things_only) {
     r.over.scene = ba::things_scene(map, r.look);
@@ -590,6 +593,9 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
     }
     FigureBox box{.entity = (thing ? c.thing : c.entity) + 1, .player = !thing, .crate = thing};
     if (thing) box.matter = c.matter;
+    box.foot_count = c.foot_count;
+    box.foot = c.foot;
+    box.stands_at = c.stands_at;
     if (measure_figure(points, box)) out.push_back(box);
   }
   for (const FigureBox& t : w.over_things.touches) {

@@ -224,7 +224,9 @@ TEST(a_model_played_on_the_gpu_is_kept_once_and_its_record_names_its_frames) {
   CHECK(back == 0.25f);
   CHECK(ba::stage_morph(store, {1, 1, 1, 0.25f}, light).offsets[3] == 1);  // one frame alone
   CHECK(ba::stage_morph(store, {1, 5, 0, 0.5f}, light).offsets[3] == 1);   // out of range: frame 0
-  CHECK(ba::stage_morph(store, {-1, 0, 0, 0}, light).offsets[3] == 0);     // the mesh's own
+  // The mesh's own vertices, their light with them.
+  const ba::StageMorph own = ba::stage_morph(store, {-1, 0, 0, 0}, light);
+  CHECK(own.offsets[3] == 0 && own.ambient_bytes[0] == 9);
 }
 
 TEST(a_picture_comes_down_to_a_power_of_two_and_boxes_down_to_one_texel) {

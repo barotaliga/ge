@@ -118,6 +118,9 @@ TEST(a_body_is_lit_again_when_the_light_on_it_changes) {
   const ba::MovingLight lamp{.origin = {0, 0, 60}, .radius = 400, .colour = {1, 1, 1}};
   s.list.lights = {&lamp, 1};
   CHECK_MSG(brightest() > before, std::to_string(before) + " and not brighter by a lamp");
+  // The light goes with the mesh, for a skin with bumps of its own.
+  const ba::PlacedMesh& skin = s.draw()[0];
+  CHECK(skin.lit && skin.light.directed[0] > 0);
   s.list.lights = {};
   CHECK(brightest() == before);
 }

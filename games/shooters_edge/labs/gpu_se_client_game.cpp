@@ -962,8 +962,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           const float s = float(i) * 0.013f;
           player.origin = {p.at[0] + swim[0] * s, p.at[1] + swim[1] * s, p.at[2] + swim[2] * s};
         }
-        player.velocity = {};
-        cmd.buttons = i < fire ? 1 : 0;
+        player.velocity = {swim[0], swim[1], swim[2]};              // he runs as he is carried
+        cmd.buttons = i < fire && lab.arg("swim").empty() ? 1 : 0;  // a runner holds his fire
         cl::listen_frame(l, cmd);
         t += 0.013;
         cl::frame_view(l, shown, 1, t, 0.013);
@@ -1001,6 +1001,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
             const double time_s = on.time_s;
             on = watch_view;
             on.time_s = time_s;
+            if (fx.has_self) {  // seen from outside: his body is drawn
+              fx.models.push_back(fx.self);
+              fx.has_self = false;
+            }
           }
           const auto drawn_from = std::chrono::steady_clock::now();
           cl::draw_world(*device, *world[film_side], on, fx,

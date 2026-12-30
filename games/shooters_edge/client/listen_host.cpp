@@ -254,6 +254,7 @@ void take_sound(Listen& l, const sv::RulesCommon& s, const sv::NetEvent& ev) {
     return;
   }
   if (ev.kind != sv::EventKind::sound || (ev.to & 1u) == 0) return;
+  if (ev.ent == 1 && is_footstep(ev.text)) ++l.own_steps;
   if (l.sounds.size() >= kMostListenSounds) return;  // nobody plays them (a test, a stall)
   DemoSound d;
   d.entity = ev.ent;
