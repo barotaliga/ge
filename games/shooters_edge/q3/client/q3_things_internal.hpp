@@ -372,6 +372,7 @@ class Q3Things final : public WorldThings {
   ca::Q3FrameEyes eyes_;
   bool stood_in_ = false;
   int32_t before_ms_ = 0, now_ms_ = 0;  // the frame before this one's clock, and this one's
+  uint32_t jumps_ = 0;                  // FxFrame::jumps as the last frame had it
 
   bool lent_ = false;  // to another game's rules (ThingsRead::lent)
   Q3LentTable lends_;

@@ -400,6 +400,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     const client::Q2View& v = d.views[static_cast<size_t>(d.last_frame & 15)];
     turn = {angle16(v.delta[0]), angle16(v.delta[1]), angle16(v.delta[2])};
   }
+  r.held_turn = turn;
   st.angles = r.view + turn;
   st.angles.y = st.angles.y + r.jump_aid.shown;  // and the easy jump's swing as shown
   // The player's own moves run ahead of the newest frame, over the movers where it put them
@@ -422,6 +423,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (predicted && ahead.teleported) {
     turn = {angle16(ahead.delta_angles[0]), angle16(ahead.delta_angles[1]),
             angle16(ahead.delta_angles[2])};
+    r.held_turn = turn;
     st.angles = r.view + turn;
     st.angles.y = st.angles.y + r.jump_aid.shown;
   }

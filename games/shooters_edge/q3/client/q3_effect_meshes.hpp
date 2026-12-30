@@ -175,6 +175,9 @@ class Q3EffectMeshes {
   // in a figure's hands and a `stands` for each figure that casts a shadow (`yaw`: the way its
   // legs face, degrees); then `add`.
   void begin(const Q3Scene& scene);
+  // Everything still in the air let go (smoke, pieces, cases, scores): a jump in time. The marks
+  // on the walls stay.
+  void forget();
   void muzzle(int32_t client, const std::array<float, 3>& at);
   // Where that put `client`'s this frame (map units); false: nowhere, no gun of his was drawn.
   bool muzzle_of(int32_t client, float at[3]) const;

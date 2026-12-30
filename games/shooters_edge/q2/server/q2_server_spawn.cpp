@@ -358,11 +358,6 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
   // 9 above the spot, then 1 higher; packed to the eighth, truncated.
   const float pos[3] = {at.x, at.y, at.z + 9 + 1};
   for (int i = 0; i < 3; i++) st.origin[i] = static_cast<int16_t>(num::to_int32(pos[i] * 8));
-  // The delta angles turn the player's own view to the spot's yaw.
-  const int16_t want[3] = {0, to_short_angle(yaw), 0};
-  for (int i = 0; i < 3; i++) st.delta_angles[i] = int16_t(want[i] - p.cmd_angles[i]);
-  p.forced = true;
-  for (int i = 0; i < 3; i++) p.forced_angles[i] = want[i];
   if (respawn && (deathmatch(s) || coop(s))) {
     st.flags |= ge::classic::kSqTimeTeleport;
     st.time = kRespawnHold;
@@ -370,6 +365,9 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
     if (!s.clients[slot].spectator) fight_effect(s, "te_teleport", {at.x, at.y, at.z + 10});
   }
   p.move = st;
+  // The delta angles turn the player's own view to the spot's yaw.
+  const int16_t want[3] = {0, to_short_angle(yaw), 0};
+  turn_player(p, want);
   p.changed = true;
   p.alive = !s.clients[slot].spectator;
   p.health = p.alive ? kSpawnHealth : 0;

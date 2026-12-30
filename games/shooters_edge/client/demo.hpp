@@ -663,6 +663,9 @@ struct DemoModuleState {
   DemoModuleState& operator=(const DemoModuleState&) = default;
   virtual ~DemoModuleState() = default;
   virtual std::unique_ptr<DemoModuleState> clone() const = 0;
+  // `s` was copied beside this reader from another (a seek back to a snapshot): what of its view
+  // points into the reader it came from, which may be gone, points into this one from now on.
+  virtual void take_view(DemoState& s) const { (void)s; }
 };
 struct DemoModuleBox {
   std::unique_ptr<DemoModuleState> state;
