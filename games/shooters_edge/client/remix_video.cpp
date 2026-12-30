@@ -15,6 +15,7 @@
 
 #include "core/output.hpp"
 #include "replay/series.hpp"
+#include "shooters_edge/client/remix_borrowed.hpp"
 
 namespace shooters_edge::client {
 
@@ -62,7 +63,8 @@ const SearchPath& open_demo_remix(RemixFiles& r, const SearchPath& files, const 
   if (!told.enabled) return files;
   const std::string said = open_remix_for(r, told, base, args.profile, args.basedir, args.game);
   if (!said.empty()) out::status("shooters_edge: -demovideo: " + said);
-  if (const profiles::RemixFigure* f = worn_figure(told, r.state, args.profile); f != nullptr)
+  const RemixSettings there = remix_there(told, r.state, args.profile);
+  if (const profiles::RemixFigure* f = worn_figure(there, r.state, args.profile); f != nullptr)
     figure = std::string(f->folder);  // the window's `picture.all_figures` for the same remix
   return r.state.on ? r.files : files;
 }
