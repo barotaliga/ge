@@ -621,6 +621,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   cl::apply_view_from(view_from, view, std::string(adapter.game->id) + " " + ds.map,
                       drawn_remote && sn::remote_playing(remote));
   cl::draw_world(*device, *world, view, bench_fx, gun, fx_dt, overlay, target);
+  cl::watch_passes(r.early.freeze, cl::world_stats(*world));
   frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
                                        console, w, h);  // as on a map played here
   ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,

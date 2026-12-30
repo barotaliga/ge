@@ -256,6 +256,7 @@ FrameEnd main_frame(MainRun& r) {
     pictures_enhanced = load_pictures(false);
   // The frame's pacing BEFORE its input is read, so the input is as fresh as the waits allow:
   // the GPU's queue down to the frame latency, then the cap (a timedemo runs unpaced).
+  const uint64_t waits_ns = ge::platform::now_ns();
   if (vsync) {
     GE_ZONE("frame.wait");  // the GPU's queue and the cap: time waited, not spent
     if (pacing.in_force().vsync != vsync_applied || pacing.in_force().latency != latency_applied)
@@ -273,7 +274,10 @@ FrameEnd main_frame(MainRun& r) {
     frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
   }
   queue.clear();
+  const uint64_t read_ns = ge::platform::now_ns();
+  r.early.freeze.waited(1e-6 * static_cast<double>(read_ns - waits_ns));
   ge::platform::poll_input(*window, input, *devices, queue);
+  r.early.freeze.read(1e-6 * static_cast<double>(ge::platform::now_ns() - read_ns));
   if (ge::platform::alt_enter(input, console))  // not the menu's ENTER too
     input.pressed[static_cast<size_t>(ge::platform::Key::enter)] = false;
   const uint64_t now = ge::platform::now_ns();
@@ -365,6 +369,16 @@ FrameEnd main_frame(MainRun& r) {
   const bool pointer_away = facts.watching && !facts.console && !facts.menu &&
                             !cl::playback_pointer_shown(r.early.playback, t);
   mouse_frame(r, facts, pointer_away || (page_up && page->page().own_pointer));
+  if (const std::string froze =
+          r.early.freeze.frame({.frame_s = frame_s,
+                                .in_level = world != nullptr && (listen.map || remote.active) &&
+                                            !bench.active && !cl::busy(loader),
+                                .fire = cl::fire_held(r.early.controls),
+                                .focused = focused,
+                                .mouse_held = mouse.held,
+                                .events = queue.events.size()});
+      !froze.empty())
+    console.print(froze);  // the frame before this one stood still
   // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2
   // the other team, F4 the warmup or the screen, there F5 and F6 a bot more or less, ENTER start.
   {

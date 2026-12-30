@@ -259,8 +259,8 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
     // Warmed up offscreen until every cube near the player's eyes is in (a measured run shows it at
     // once: its first frame draws them all, as a map's first frame does).
     GE_ZONE("load.warm");
-    if (l.warming && (measured || warm_world(*at.device, *l.warming, at.view(), kWarmCubes) ||
-                      ++l.warmed >= kMostWarmFrames)) {
+    if (l.warming && (measured || warm_world(*at.device, *l.warming, at.view(), kWarmCubes,
+                                             ++l.warmed >= kMostWarmFrames))) {
       fresh = fresh || !current;
       const std::chrono::duration<double> took = std::chrono::steady_clock::now() - l.began;
       out::status("shooters_edge: " + listen.map->name + " drawn " +
