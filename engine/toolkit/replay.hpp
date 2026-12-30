@@ -16,6 +16,14 @@
 //       writes every command as a line of tab-separated text. Needs no game: every front door
 //       lists it
 //
+//   replay metadata <demo>... [--write]
+//       what demos say about themselves (docs/demo-metadata, replay/metadata.hpp): a few lines
+//       each, all of it with --json; --write keeps it in a file beside each demo
+//   replay index <folder> [--out=<file.json>] [--summary] [--again]
+//       every demo in a folder and below it in one index, brought up to date when it is there
+//       already. Both read a `.ged` at every front door, and other demos where a game's readers are
+//       linked (`Call::demo_readers`, `Spec::demo_readers`)
+//
 // The cut and the names are the engine's (replay/export.hpp); the demos' bytes are each game's
 // own writer, which a front door hands the call as `Call::demo_formats`. A game's CLI lists the
 // game's writers (its `Spec::demo_formats`) and offers the row ("demo-export"); a front door that

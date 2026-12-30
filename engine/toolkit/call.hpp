@@ -35,6 +35,7 @@
 
 #include "replay/export.hpp"
 #include "replay/merge.hpp"
+#include "replay/metadata_index.hpp"
 #include "toolkit/outcome.hpp"
 
 namespace ge::toolkit {
@@ -71,6 +72,9 @@ struct Call {
   std::span<const replay::DemoFormat> demo_formats;
   // The linked games' readers of single-view demos (replay/merge.hpp), for `replay merge`.
   std::span<const replay::ViewReader> view_readers;
+  // The linked games' readers of demos into metadata (replay/metadata_index.hpp), for `replay
+  // metadata` and `replay index`; a `.ged` is read without any.
+  std::span<const replay::metadata::DemoReader> demo_readers;
 };
 
 bool has_flag(const Call& call, std::string_view name);

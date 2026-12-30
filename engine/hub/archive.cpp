@@ -19,6 +19,8 @@
 #include "hub/api.hpp"
 #include "mod/sha256.hpp"
 #include "net/report.hpp"
+#include "replay/metadata_facts.hpp"
+#include "replay/metadata_stream.hpp"
 #include "replay/stream.hpp"
 
 namespace ge::hub {
@@ -179,73 +181,54 @@ std::string row_path(const DemoRow& r) {
 }
 
 bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) {
+  namespace md = gr::metadata;
   gr::StreamReader r;
-  if (!gr::read_stream_header(bytes, r, error)) return false;
+  md::Demo d;
+  if (!gr::read_stream_header(bytes, r, error) || !md::demo_of_stream(bytes, d, error))
+    return false;
   out = DemoRow{};
   out.game = r.header.game;
   out.game_version = r.header.game_version;
   out.size = static_cast<int64_t>(bytes.size());
-  out.start_s = 0;
+  out.title = d.title.value_or("");
+  if (d.server) out.server = d.server->name.value_or("");
+  out.start_s = d.start ? md::date_seconds(*d.start).value_or(0) : 0;
   for (const gr::TrackInfo& t : r.header.tracks) out.radar |= t.kind == gr::TrackKind::radar;
-  for (const auto& [k, v] : r.header.meta) {
-    if (k == "map") {
-      out.map = v;
-    } else if (k == "mode") {
-      out.mode = v;
-    } else if (k == "server") {
-      out.server = v;
-    } else if (k == "title") {
-      out.title = v;
-    } else if (k == "variant") {
-      out.variant = v;
-    } else if (k == "format") {
-      out.format = v;
-    } else if (k == "start") {
-      out.start_s = to_i64(v, 0);
-    } else if (k == "tag") {
+  if (d.tags)
+    for (std::string& tag : *d.tags) {
       // A demo's own tag goes into the operator's table: nothing in it may end a tag or a line.
-      std::string tag = v;
       for (char& c : tag)
         if (c == ',' || static_cast<unsigned char>(c) < 0x20) c = ' ';
       add_tag(out.tags, tag);
-    } else if (k == "team") {
-      out.teams.push_back({v, 0, false});
-    } else if (k == "player") {
-      const auto [name, team] = split_tab(v);
-      out.players.push_back({name, team, 0, false});
     }
+  if (const md::Match* m = md::shown_match(d)) {
+    out.map = m->map;
+    out.mode = m->mode.value_or("");
+    const auto score = [](const md::Whole& v) { return static_cast<int32_t>(v.value_or(0)); };
+    if (m->teams)
+      for (const md::Team& t : *m->teams)
+        out.teams.push_back({t.name, score(t.score), t.score.has_value()});
+    if (m->players)
+      for (const md::MatchPlayer& p : *m->players) {
+        const md::Player* who = d.player(p.player);
+        out.players.push_back(
+            {who ? who->name : "", p.team.value_or(""), score(p.score), p.score.has_value()});
+      }
+  }
+  // The hub's own words, which no other program needs.
+  for (const auto& [k, v] : r.header.meta) {
+    if (k == "variant") out.variant = v;
+    if (k == "format") out.format = v;
   }
   if (const std::optional<gr::Trailer> t = gr::read_trailer(bytes)) {
-    out.duration_ms = 0;
+    out.duration_ms = d.duration_ms.value_or(0);
     for (const auto& [k, v] : t->meta) {
-      if (k == "duration_ms") {
-        out.duration_ms = to_i64(v, 0);
-      } else if (k == "report") {
-        net::MatchReport summary;
-        std::string why;
-        if (net::report_from_text(v, summary, why)) {  // a damaged summary is the game's, unread
-          out.report_id = summary.id;
-          out.report_start_s = summary.start_s;
-          out.report_server = summary.server;
-        }
-      } else if (k == "score" || k == "team_score") {
-        const auto [name, score] = split_tab(v);
-        const int32_t s = static_cast<int32_t>(to_i64(score, 0));
-        if (k == "score") {
-          auto it = std::find_if(out.players.begin(), out.players.end(),
-                                 [&](const DemoPlayer& p) { return p.name == name; });
-          if (it == out.players.end())
-            it = out.players.insert(out.players.end(), {name, "", 0, false});
-          it->score = s;
-          it->scored = true;
-        } else {
-          auto it = std::find_if(out.teams.begin(), out.teams.end(),
-                                 [&](const DemoTeam& d) { return d.name == name; });
-          if (it == out.teams.end()) it = out.teams.insert(out.teams.end(), {name, 0, false});
-          it->score = s;
-          it->scored = true;
-        }
-      }
+      net::MatchReport summary;
+      std::string why;
+      if (k != "report" || !net::report_from_text(v, summary, why)) continue;  // damaged: unread
+      out.report_id = summary.id;
+      out.report_start_s = summary.start_s;
+      out.report_server = summary.server;
     }
   }
   return true;
