@@ -510,7 +510,8 @@ below it; the browser remembers the choice for the next page. FULLSCREEN fills t
 Escape leaves it. The page says in the canvas's `data-w` and `data-h` how large the picture should
 be drawn: 1280 x 720 on the ordinary page, else the screen's own pixels up to 2560 x 1440's count.
 A viewer asks `web::canvas_resized` once a frame and makes its surface and targets again when it
-says so; one that does not ask keeps its first size, and the browser scales it.
+says so (Shooter's Edge's: `web/page_size.hpp`); one that does not ask keeps its first size, and the
+browser scales it.
 
 THE LIVE MAP (docs/tv.md § The live map). Shooter's Edge's viewer has the window's live map: M on
 the canvas flies from the followed player's eye up to the whole map of the match from above, and
@@ -567,7 +568,10 @@ record names the server it watches (`source`, `tv::kSourceKey`). The hub lays th
 server's record (`poller_attach_broadcasts`, flagged `kStreamNamedByNode`, put back after every
 update; a source on loopback is the TV node's own host), so the server's card gets its Watch
 button, a classic server's too, which says nothing of broadcasts itself. A watcher the server drops
-ends the broadcast and a new one starts after `retry_s`. Checked end to end: our server with three
+ends the broadcast and a new one starts after `retry_s`. Most servers let in only those who hold
+their map, so `sehub` hands the watcher its map folders and web sources (`--maps`,
+`--map-sources`), and one that is still turned away keeps its viewers and tells them why
+(docs/tv.md § The watcher). Checked end to end: our server with three
 bots, `setv --watch` two seconds behind, the hub listing both, Watch in headless Chromium showing
 the match (`tests/shooters_edge_qw_watch_tv_test.cpp` does the same on the simulated network).
 
