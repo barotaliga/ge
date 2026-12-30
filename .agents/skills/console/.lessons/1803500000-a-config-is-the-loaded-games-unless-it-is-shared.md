@@ -2,7 +2,7 @@
 title: Every config is the loaded game's, but the series' and the defaults
 date: 2026-12-30
 scope: games/shooters_edge/client/install_configs.cpp
-concepts: [per-game, own-config, autoexec, exec, series-config, kPerGame]
+concepts: [per-game, own-config, autoexec, exec, series-config, per-game-flag]
 ---
 
 A setting flagged `kPerGame` read by its plain name goes to the loaded game only while

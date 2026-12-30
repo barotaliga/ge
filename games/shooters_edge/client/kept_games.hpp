@@ -11,11 +11,11 @@
 //   is there, only when it changed. The series' config no longer holds the folders (their layer,
 //   `kLayerInstalls`, is left out of it), so a line it had moves here on the first save. A config
 //   that save does not write (the game keeps its own) has those lines taken out.
-// - **Forgotten** with the rest by `cfg_reset` (`reset_files`); `cfg_reset_game` keeps them.
+// - **Forgotten** with the rest by `cfg_reset` (client/main.cpp); `cfg_reset_game` keeps them.
 //
 // ge:summary Each game's folder kept in a file of its own in the data folder, for every program
-// ge:keywords kept-games games-folder game_files save_game_files reset_files fs_basedir installs
-// ge:keywords one-file-per-game selected-games kLayerInstalls
+// ge:keywords kept-games games-folder game_files save_game_files fs_basedir installs
+// ge:keywords one-file-per-game selected-games
 // ge:skill shooter console
 // ge:test tests/shooters_edge_kept_games_test.cpp
 #pragma once
