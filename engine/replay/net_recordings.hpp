@@ -86,7 +86,8 @@ class NetRecordings {
   std::string file_of(const std::string& path) const;  // once it is here; "" before
   size_t coming() const;                               // on their way or waiting
 
-  // The setting changed as if typed; an `i` past the last adds one. False with `why`, a line for the player.
+  // The setting changed as if typed; an `i` past the last adds one. False with `why`, a line for
+  // the player.
   bool change_site(size_t i, const std::string& typed, std::string& why);
   void remove_site(size_t i);
 

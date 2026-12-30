@@ -556,7 +556,7 @@ int entry_for(const ServerBrowser::State& st, std::string_view typed) {
 
 // What the console reads about a route before the join, and the chain the forwarders make.
 static std::vector<std::string> route_story(const forward::Route& way, std::string_view typed,
-                                     std::string& chain) {
+                                            std::string& chain) {
   if (!way.found) return {"No route found, trying to connect directly..."};
   if (way.forwarders.empty()) return {"Direct route is the best route, connecting directly..."};
   std::vector<std::string> hops(way.forwarders.size());

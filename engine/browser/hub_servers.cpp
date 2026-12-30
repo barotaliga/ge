@@ -104,12 +104,11 @@ struct Reading {
 
   void take(std::string_view path, const JsonValue& v) {
     net::ServerInfo& s = server.info;
-    static const std::map<std::string_view, Word> kWords = {
-        {"name", &net::ServerInfo::name},
-        {"map", &net::ServerInfo::map},
-        {"mode", &net::ServerInfo::mode},
-        {"phase", &net::ServerInfo::state},
-        {"country", &net::ServerInfo::country}};
+    static const std::map<std::string_view, Word> kWords = {{"name", &net::ServerInfo::name},
+                                                            {"map", &net::ServerInfo::map},
+                                                            {"mode", &net::ServerInfo::mode},
+                                                            {"phase", &net::ServerInfo::state},
+                                                            {"country", &net::ServerInfo::country}};
     static const std::map<std::string_view, Count> kCounts = {
         {"time_left_s", &net::ServerInfo::time_left_s},
         {"max_players", &net::ServerInfo::max_players},

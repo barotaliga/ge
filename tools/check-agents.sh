@@ -84,6 +84,7 @@ node tools/clean-room.mjs selftest >/dev/null || fail=1
 node tools/clean-room.mjs check >/dev/null || fail=1
 node tools/similarity.mjs selftest >/dev/null || fail=1
 node tools/lift.mjs selftest >/dev/null || fail=1
+node tools/licence-fence.mjs selftest >/dev/null || fail=1
 node tools/licence-guard.mjs selftest >/dev/null || fail=1
 node tools/change-scope.mjs selftest >/dev/null || fail=1
 

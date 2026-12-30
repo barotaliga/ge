@@ -166,6 +166,13 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   source, search results included). Stray lines of THIS TREE'S OWN GPL code in search results or test
   and build messages are not a read (`lift.mjs seen --source=ge` says them); opening or changing
   one of its files is, and so is any line of an original's source. Work elsewhere goes to another session.
+  **NEVER SEARCH ALL OF `games/shooters_edge/` BLIND:** `games/shooters_edge/rtcw/` (with
+  `bot/rtcw/` and `tests/rtcw_*`) is GPL-3.0, and one line of it read stops a session from writing any GPL-2.0 or MPL code. Before
+  your first search run `node tools/licence-fence.mjs on` (`tools/session-start.sh` and `lift.mjs read
+  GPL-2.0-or-later` do it too): `grep` and `rg` then pass over it unless a command names it. `timeout
+  grep`, `xargs grep`, `find` with `cat`, `git grep`, `git diff` and `git log -p` do not: end the git ones
+  with `-- . ':!games/shooters_edge/rtcw' ':!bot/rtcw' ':!tests/rtcw_*'`. The session that works in it runs `lift.mjs read GPL-3.0-or-later
+  --source=ge` first, which takes the fence down.
   **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
   carry code over: what a GPL session writes is the behaviour in our own split, order, names and
   data, vastly different from the routine it was learnt from. `make gpl-trace` (CI's `gpl-audit`

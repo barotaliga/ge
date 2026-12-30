@@ -58,6 +58,13 @@
 # ge:keywords reached-labs digests disk-full test-batches batch delete-executables
 # ge:skill commit
 set -euo pipefail
+# Some cloud machines have AVX-512 without its half-float part, and Mesa's software GPU (lavapipe)
+# then compiles a picture's shader to an instruction the processor lacks: the labs die of signal 4
+# (Illegal instruction) wherever a world is drawn. Held to AVX they draw the same pictures.
+if [[ -z "${GALLIUM_OVERRIDE_CPU_CAPS:-}" ]] && grep -qw avx512f /proc/cpuinfo 2>/dev/null &&
+  ! grep -qw avx512_fp16 /proc/cpuinfo; then
+  export GALLIUM_OVERRIDE_CPU_CAPS=avx
+fi
 cd "$(dirname "$0")/.."
 
 build="${1:?usage: tools/precheck.sh BUILD_DIR PRESET [BASE_REF]}"
