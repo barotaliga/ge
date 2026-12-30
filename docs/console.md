@@ -180,7 +180,8 @@ setting is registered with `kPerGame` and is never a value the games share:
 - **`cfg_trace <name>`** says which file each game's value came from.
 
 Which settings: `demo_folders`, `demo_sources`, and JOIN A GAME's favourites and filters by mode and
-mod (`sb_servers`, `sb_mode`, `sb_mod`). One is made so when the same value cannot be right for two
+mod (`sb_servers`, `sb_mode`, `sb_mod`), and in Shooter's Edge the player's `model` and `skin`
+(`client/settings.cpp`; Quake's weapon order, `w_rank`, is a setting of Quake's layer). One is made so when the same value cannot be right for two
 games, not because a player might like it to differ: `<game>:<name>` already does that for any setting.
 
 **A named save is a pair.** Under a loaded game, `cfg_save <file>` writes the common values (and
@@ -387,7 +388,8 @@ keeps its own named configs in a folder it picks with `save_named(con, dir, name
 **The classic games' configs** (`games/shooters_edge/classic/game_configs.hpp`,
 `client/settings.hpp`). Every classic game reads the series' one config (`<data
 folder>/settings/config.cfg`) and then its own file of the meanings only it has (`<game
-folder>/settings/config.cfg`). Over both, a game may have its OWN CONFIG, `config.<game>.cfg` in
+folder>/settings/config.cfg`). Each game's folder is in neither, but in `<data folder>/games/<id>.cfg`,
+read first (`client/kept_games.hpp`). Over both, a game may have its OWN CONFIG, `config.<game>.cfg` in
 the same folder (`<game>` the game's scope: `config.baseq3.cfg`):
 
 | Command | File | Written |

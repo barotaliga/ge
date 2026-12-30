@@ -7,7 +7,8 @@
 // on its own protocol (q2/net/q2_game.hpp), so an existing client of Quake II connects and plays;
 // `q3` serves Quake III Arena's on its own (q3/net/q3_dedicated.hpp). Its install is
 // `fs_basedir_<id>` when `--root` is not given; with neither, the folder the player chose for the
-// game's data (`fs_data`, `fs_data_game`: client/data_folders.hpp), as the window finds it.
+// game's data (`fs_data`, `fs_data_game`: client/data_folders.hpp), then the one the window plays
+// the game from (client/kept_games.hpp), unless the folder it starts in holds the game.
 // `-game <folder>` runs a mod's folder over the base game, as each classic game names one (the
 // engine's `--mod=<folder>`). `--help` lists the flags.
 //
@@ -32,7 +33,10 @@
 #include "server/main.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/client/data_folders.hpp"
+#include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
@@ -59,6 +63,26 @@ std::string from_self(const std::string& dir, const char* argv0) {
   const std::filesystem::path p(dir);
   if (dir.empty() || p.is_absolute()) return dir;
   return (std::filesystem::path(ge::server::self_dir(argv0)) / p).lexically_normal().string();
+}
+
+// The games as the player set them up in the window (client/installs.hpp).
+cl::BaseGame window_games(const std::string& placed, const cl::DataFolders& folders) {
+  cl::BaseGame base = cl::read_base_game(cl::series_settings_files(folders.root, placed), {});
+  base.from = placed;
+  cl::settle_installs(base, folders, {});
+  return base;
+}
+
+// `game` served from the folder the window plays it from, when the folder this program starts in
+// does not hold it.
+void root_from_window(const std::string& game, const std::string& placed,
+                      const cl::DataFolders& folders, std::vector<std::string>& owned) {
+  const ge::classic::content::Profile* row = ge::classic::content::find_profile(game);
+  std::string basedir, why;
+  if (row == nullptr || cl::check_game_folder(".", &basedir, &why, *row)) return;
+  const std::string kept = window_games(placed, folders).dir(game);
+  if (!kept.empty() && cl::check_game_folder(kept, &basedir, &why, *row))
+    owned.push_back("--root=" + basedir);
 }
 
 // Which classic game the server serves (`fs_basegame`): a game module's (net_module.hpp) when this
@@ -125,6 +149,8 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
                  "sesv: %s\nnext: give the game's install with --root=<folder>, or set fs_data or "
                  "fs_data_game again in the game\n",
                  why.c_str());
+  else
+    root_from_window(game, placed, folders, owned);
   return true;
 }
 

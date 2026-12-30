@@ -671,9 +671,9 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (!d.state.intermission) d.state.eye = {drawn.x, drawn.y, drawn.z + eye};
   }
   if (r.predicted) {
-    std::string w_rank;
+    std::string w_rank = r.setting("w_rank");
     for (const auto& [k, v] : r.extra_info)
-      if (k == "w_rank") w_rank = v;
+      if (k == "w_rank" && w_rank.empty()) w_rank = v;
     weapon_predict(r.weapon, qj.end, d.state, r.ahead.waterlevel, r.prediction, w_rank);
   } else {
     r.weapon.on = false;
