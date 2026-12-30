@@ -22,7 +22,7 @@
 //
 // ge:summary A pack's finer files fetched in the background while the game runs, given as packs
 // ge:keywords web finer background fetch poll progress second-visit cache-storage ge-content
-// ge:keywords Finer FinerNow FinerIo page_finer_io better-textures upscaled swap
+// ge:keywords page_finer_io better-textures upscaled swap
 // ge:skill net
 // ge:test tests/web_finer_test.cpp
 #pragma once
