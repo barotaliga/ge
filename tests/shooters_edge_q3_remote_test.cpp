@@ -670,8 +670,7 @@ TEST(a_spectator_just_joined_sees_through_the_player_s_eyes) {
   s.run(6);
   const auto& seen = q3_remote(s.remote).join->end.stream.newest.player;
   const auto& runs = q3_remote(player).join->end.stream.newest.player;
-  CHECK_MSG(seen.client == runs.client && seen.client != own,
-            std::to_string(seen.client));
+  CHECK_MSG(seen.client == runs.client && seen.client != own, std::to_string(seen.client));
   CHECK(!s.remote.first_follow.on);
 
   // Followed as he walks.
