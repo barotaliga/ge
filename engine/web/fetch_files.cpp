@@ -18,6 +18,7 @@
 #include "vfs/unpack.hpp"
 #include "web/browser.hpp"
 #include "web/file_list.hpp"
+#include "web/finer.hpp"
 
 namespace {
 
@@ -147,10 +148,6 @@ bool take(const std::string& urls, size_t count, bool hub, Got& out, std::string
   return true;
 }
 
-bool is(const ge::web::ListedFile& f, const std::vector<uint8_t>& bytes) {
-  return bytes.size() == f.bytes && ge::mod::sha256_hex(bytes.data(), bytes.size()) == f.sha;
-}
-
 }  // namespace
 
 namespace ge::web {
@@ -189,6 +186,7 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
     error = list_url + ": " + error;
     return false;
   }
+  store.pack = list.pack;
   std::vector<const ListedFile*> want;
   std::string urls;
   for (const ListedFile& f : list.files) {
@@ -243,9 +241,7 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
     for (size_t k = 0; k < lack.size(); k++) {
       if (!got[k]) continue;
       store.from_hub += got[k]->size();
-      ge::vfs::Unpacked u;
-      std::string why;
-      if (ge::vfs::unpack_one(std::move(*got[k]), u, why)) bytes[lack[k]] = std::move(u.bytes);
+      plain_file(*want[lack[k]], std::move(*got[k]), bytes[lack[k]]);
     }
   }
   for (size_t i : lack) {

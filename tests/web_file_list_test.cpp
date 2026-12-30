@@ -56,6 +56,20 @@ TEST(the_urls_a_page_asks_for) {
   CHECK(gw::file_url(sha) == "/content/f/" + sha + ".zst");
 }
 
+TEST(a_list_of_finer_files_says_when_more_comes) {
+  gw::FileList l, back;
+  std::string error;
+  l.files = {{std::string(64, 'a'), 3, "more"}};
+  l.more = true;
+  CHECK(gw::read_file_list(gw::write_file_list(l), back, error) && back.more);
+  CHECK(back.files.size() == 1 && back.files[0].name == "more");
+  l.more = false;
+  CHECK(gw::read_file_list(gw::write_file_list(l), back, error) && !back.more);
+  const std::string sha(64, 'c');
+  CHECK(gw::pack_sha_of(gw::pack_url(sha)) == sha && gw::pack_sha_of("/viewer/pak0.pak").empty());
+  CHECK(gw::finer_url(sha) == "/content/" + sha + ".finer");
+}
+
 TEST(a_wait_is_told_from_a_list) {
   gw::ListWait w;
   CHECK(gw::read_list_wait(gw::write_list_wait({5, 9, "maps.example org"}), w));
