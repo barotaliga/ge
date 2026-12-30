@@ -36,6 +36,7 @@ namespace {
 // Of a burst's light, what its mirror image shines with: the picture of the burst itself is no
 // brighter than the screen's white, where a lamp that small lighting a room so would blind.
 constexpr float kGlint = 0.012f;
+constexpr double kLensM = 0.06;  // m: a flashlight seen in a pane
 
 // What a level of r_glass keeps (render/glass.hpp's GlassSettings).
 gr::GlassSettings glass_settings(int level) {
@@ -260,9 +261,21 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       s.lamp.light[k] = float(g.colour[k]);
       far2 += (g.pos[k] - view.eye[k]) * (g.pos[k] - view.eye[k]);
     }
+    // As it falls on the walls: a flashlight's cone, and softened close by. As a bare bulb's, its
+    // light turned the water of a teleporter one flat white as he walked up to it.
+    if (g.kind == ge::bake::LightKind::spot) {
+      for (int k = 0; k < 3; ++k) s.lamp.dir[k] = float(g.dir[k]);
+      for (int k = 0; k < 2; ++k) s.lamp.cone_cos[k] = float(g.cone_cos[k]);
+    }
+    s.lamp.core = float(g.core);
+    s.lamp.reach = float(g.reach);
     s.lamp.size = 0.18 * g.core;  // a burst's bright middle, not a point
     s.lamp.in_white = true;
     s.lamp.image = kGlint;
+    if (g.kind == ge::bake::LightKind::spot) {  // a lens, as bright as a burst's middle is
+      s.lamp.image *= float(kLensM * kLensM / (s.lamp.size * s.lamp.size));
+      s.lamp.size = kLensM;
+    }
     s.worth = std::max({g.colour[0], g.colour[1], g.colour[2]}) / far2;
     if (s.worth > 0) seen.push_back(s);
   }
