@@ -81,6 +81,12 @@ EM_JS(void, ge_web_say, (const char* line), {
   if (t) console.log(t);
 });
 
+EM_JS(void, ge_web_following, (const char* name), {
+  const t = UTF8ToString(name);
+  document.documentElement.dataset.following = t;
+  dispatchEvent(new CustomEvent("following", {detail : t}));
+});
+
 EM_JS(char*, ge_web_fragment, (), {
   const t = decodeURIComponent(location.hash ? location.hash.substring(1) : "");
   const n = lengthBytesUTF8(t) + 1;
@@ -739,5 +745,18 @@ bool canvas_resized(const char* selector, uint32_t& width, uint32_t& height) {
 }
 
 void say(const std::string& line) { ge_web_say(line.c_str()); }
+
+void page_following(const std::string& name) {
+  static std::string told;
+  if (name == told) return;
+  told = name;
+  constexpr char kHex[] = "0123456789abcdef";
+  std::string hex;  // the bytes as they are: a classic name is no UTF-8
+  for (const char c : name) {
+    hex += kHex[static_cast<unsigned char>(c) >> 4];
+    hex += kHex[static_cast<unsigned char>(c) & 15];
+  }
+  ge_web_following(hex.c_str());
+}
 
 }  // namespace ge::web

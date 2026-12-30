@@ -81,6 +81,15 @@ struct HubStills {
   // The pages' look for `game` (skin.hpp): its letters, its console's picture, a tile and its
   // colours. False (or unset): the game's matches are shown on the plain pages.
   std::function<bool(std::string_view content, std::string_view game, GameSkin& out)> skin;
+  // `skin`, as the hook above gave it, with its letters and its board's pictures as fine as the
+  // game has them by now; `more` set while finer ones are still being made. Asked on the stills'
+  // worker as the hub starts, before any still: long work goes on a thread of the game's own, which
+  // keeps what it made. The letters stay 16 x 16 cells, any whole number
+  // of times larger; a picture that was as large as the letters (a second sheet) stays so. False:
+  // nothing finer yet. After false or `more` it is asked again every `StillsConfig::lacking_s`.
+  // Unset: the skin is shown as is.
+  std::function<bool(std::string_view content, std::string_view game, GameSkin& skin, bool& more)>
+      fine_skin;
   // `game`'s scoreboard for `s`, laid out as the game lays it out (board.hpp), drawn over the
   // map's picture in the skin's letters. Asked at every page view: a pure function of the record,
   // no file read. False (or unset): the plain board.
@@ -107,19 +116,6 @@ struct HubColumn {
   std::string about;  // one sentence under the table: what the number says
 };
 
-// A row of the Settings page (settings_page.hpp): one setting of the game's console.
-struct HubSetting {
-  enum class Kind : uint8_t { slider, toggle, choice };
-  std::string name;   // the setting as the console knows it ("sensitivity")
-  std::string label;  // what the page calls it
-  Kind kind = Kind::slider;
-  std::string value;                                         // the game's default
-  double min = 0, max = 1, step = 0.01;                      // slider
-  std::string off = "0", on = "1";                           // toggle: the value each way
-  std::vector<std::pair<std::string, std::string>> choices;  // choice: value, label
-  std::string about;  // a few words beside the label ("" none)
-};
-
 // ONE GAME OF A HUB THAT SHOWS SEVERAL (`HubSpec::plays`): what differs from one to the next. The
 // hub asks each one's servers and masters in its own protocol, takes each one's maps from its own
 // files and gives each a tab on every page (docs/hub.md § Several games on one hub).
@@ -140,6 +136,19 @@ struct HubGame {
                      std::vector<std::string>& names, std::string& error)>
       map_files;
   std::function<bool(std::string_view map)> map_shown;
+};
+
+// A row of the Settings page (settings_page.hpp): one setting of the game's console.
+struct HubSetting {
+  enum class Kind : uint8_t { slider, toggle, choice };
+  std::string name;   // the setting as the console knows it ("sensitivity")
+  std::string label;  // what the page calls it
+  Kind kind = Kind::slider;
+  std::string value;                                         // the game's default
+  double min = 0, max = 1, step = 0.01;                      // slider
+  std::string off = "0", on = "1";                           // toggle: the value each way
+  std::vector<std::pair<std::string, std::string>> choices;  // choice: value, label
+  std::string about;  // a few words beside the label ("" none)
 };
 
 struct HubSpec {

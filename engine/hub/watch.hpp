@@ -4,7 +4,7 @@
 // - `/watch/{tv-node}/{stream}`: one live broadcast. The viewer's canvas fed by the TV node's
 //   WebSocket (the node's status record names its web port, key `web`); the match's scoreboard
 //   from the game server whose record lists the stream; the other live broadcasts by interest;
-//   Open in the game (`<scheme>://tv/...`). A node that takes no browser viewers, or a hub without
+//   Watch in the game (`<scheme>://tv/...`). A node that takes no browser viewers, or a hub without
 //   a built viewer, gets the same page with the reason where the picture would be. A CHANNEL is a
 //   TV node that broadcasts a playlist of recordings on a shared clock (its record says `playlist`,
 //   docs/tv.md § A playlist on the air): its Watch page is stream 0, named by the node, and says

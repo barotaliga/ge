@@ -219,7 +219,9 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& t = f.t;
   auto& wall = f.wall;
   auto& was_open = f.was_open;
-  cl::release_load_line(loader, load_line, con_view, game_start.loading);
+  // The menu opened over the loading screen is seen: the console the load holds down lets go of it.
+  const bool menu_over_page = !r.early.picture.classic && game_menu.open();
+  cl::release_load_line(loader, load_line, con_view, game_start.loading, menu_over_page);
   // The title (no map's world yet, or the menu up over the title): the menu and console over
   // the night, the spinner while a map loads, the server waiting; a save's world made behind.
   on_title = cl::still_on_title(on_title, game_menu.open(), world && world_current && listen.map);
@@ -231,8 +233,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
     }
     const bool own_load = !remote.active && !bench.active;  // no game joined, no demo
     std::string caption = own_load ? cl::load_caption(loader) : std::string();  // or console
-    const bool console_load =
-        own_load && con_look.on() && cl::console_load_line(loader, load_line, console, con_view, t);
+    const bool console_load = own_load && con_look.on() && !menu_over_page &&
+                              cl::console_load_line(loader, load_line, console, con_view, t);
     if (console_load) caption.clear();
     if (!cl::busy(loader)) ge::audio::play_menu_music(music);  // no game: the menu's track
     cl::film_step(listen.film, listen.cinematic, files, synth, cl::film_keys(console),
@@ -241,6 +243,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
     ++presented;
     return kNextFrame;
   }
+  cl::loading_end(r.late.loading);
   cl::send_user_info(listen, console, user_info);    // the name and colours, as they change
   listen.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
   // The lobby's screen (hud/lobby_page.hpp, or the classic look's) over the main menu's backdrop
@@ -453,7 +456,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   const bool moment = r.save_shot.wants(!movie && !cl::busy(loader), wall);
   if (!moment) game_menu.draw(overlay, w, h, t);
   con_view.frame(wall);
-  cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look,
+                         r.late.loading, w, h, t);
   cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
   wgpu::TextureView target = acquire_frame();

@@ -21,6 +21,7 @@
 // ge:skill render shooter
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -41,9 +42,11 @@
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_line.hpp"
+#include "shooters_edge/client/loading_screen.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
+#include "shooters_edge/menu/loading_page.hpp"
 #include "ui/draw.hpp"
 #include "viewmodel/held.hpp"
 
@@ -70,9 +73,10 @@ struct MapLoad {
   std::chrono::steady_clock::time_point began;  // the same, for the line a world's arrival says
   std::future<MapRead> map;
   std::future<WorldReadDone> world;
-  WorldDrawPtr compiling;  // its GPU half, its pipelines compiling
-  WorldDrawPtr warming;    // made, warmed up offscreen a few frames before it is shown (warm_world)
-  int warmed = 0;          // the warm-up frames it has had
+  std::shared_ptr<std::atomic<float>> read_share;  // how far that read is, 0..1, by its thread
+  WorldDrawPtr compiling;                          // its GPU half, its pipelines compiling
+  WorldDrawPtr warming;  // made, warmed up offscreen a few frames before it is shown (warm_world)
+  int warmed = 0;        // the warm-up frames it has had
   std::vector<std::future<WorldReadDone>> dropped;  // reads let run out
   // The figures the last world asked for was read with (demo_video.hpp's `demo_models`).
   std::vector<std::string> figures;
@@ -106,6 +110,9 @@ bool new_level_loading(const MapLoad& load);
 // The spinner's caption: LOADING and the map's name in capitals ("LOADING" before it has one);
 // "" when nothing is in flight.
 std::string load_caption(const MapLoad& load);
+// The same for the loading screen (menu/loading_page.hpp): what the step in flight does, and the
+// share of the whole load done.
+shooters_edge::menu::LoadingWork load_work(const MapLoad& load);
 
 // A classic game's map loading in its console (load_line.hpp): while `load` is busy at `now_s`,
 // its line printed or rewritten and the console held. False when nothing loads.
@@ -131,6 +138,12 @@ bool draw_level_picture(ge::ui::DrawList& dl, const MapLoad& load, const GameScr
 void draw_title_loading(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
                         std::string_view caption, double for_s, double now_s, int w, int h,
                         const JoinGreeting* told = nullptr);
+// The same with Shooter's Edge's loading screen for the spinner: `page` over all of it while a
+// start or a switch of game is under way (`up`), else where the game has no picture of the level
+// and `told` says nothing. Whether the page was drawn.
+bool draw_title_page(ge::ui::DrawList& dl, const MapLoad& load, const GameScreens& screens,
+                     std::string_view caption, double for_s, double now_s, int w, int h,
+                     const JoinGreeting* told, LoadingScreen& page);
 
 // Step 1: `name` read from `files` on a thread.
 void load_map(MapLoad& load, const SearchPath& files, const std::string& name, double now_s);

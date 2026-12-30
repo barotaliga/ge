@@ -450,6 +450,31 @@ std::vector<uint8_t> write_multiview_demo(const DemoScript& s) {
   return file.b;
 }
 
+std::vector<uint8_t> match_print(int level, std::string_view line) {
+  Out m;
+  m.u8(8);
+  m.u8(level);
+  m.str(std::string(line));
+  return m.b;
+}
+
+std::vector<uint8_t> match_setting(std::string_view key, std::string_view value) {
+  Out m;
+  m.u8(52);
+  m.str(std::string(key));
+  m.str(std::string(value));
+  return m.b;
+}
+
+std::vector<uint8_t> match_player(int slot, int user, std::string_view info) {
+  Out m;
+  m.u8(40);
+  m.u8(slot);
+  m.i32(user);
+  m.str(std::string(info));
+  return m.b;
+}
+
 std::vector<uint8_t> write_multiview_match(const MatchScript& s) {
   Out file;
   constexpr int kAll = 6, kStats = 5;
@@ -563,6 +588,25 @@ std::vector<uint8_t> write_multiview_match(const MatchScript& s) {
       said.u8(3);
       said.str(line);
       multiview_record(file, 0, kAll, 0, said);
+    }
+    for (const auto& [at_frame, bytes] : s.messages) {
+      if (at_frame != i) continue;
+      Out sent;
+      sent.b = bytes;
+      multiview_record(file, 0, kAll, 0, sent);
+    }
+    for (const auto& [at_frame, text] : s.statistics) {
+      if (at_frame != i) continue;
+      constexpr size_t kPiece = 200;
+      for (size_t from = 0, n = 1; from < text.size(); from += kPiece, n++) {
+        const std::string piece = text.substr(from, kPiece);
+        Out hidden;  // the length, the kind, the piece's number (0 the last), the text
+        hidden.i32(static_cast<int32_t>(piece.size() + 2));
+        hidden.i16(3);
+        hidden.i16(from + kPiece >= text.size() ? 0 : static_cast<int>(n));
+        for (const char c : piece) hidden.u8(static_cast<unsigned char>(c));
+        multiview_record(file, 0, 3, 0, hidden, 0);
+      }
     }
     for (size_t k = 0; k < s.players.size(); k++) {  // each player's stats as they change
       const MatchPlayer& p = s.players[k];

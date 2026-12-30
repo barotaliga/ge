@@ -101,22 +101,53 @@ bool drawable(const BoardItem& i, const GameSkin& skin) {
   return true;
 }
 
-std::string item_html(const BoardItem& i, std::string_view game, const GameSkin& skin) {
+// The player whose name `i` is or ends with (a board may set his team before it, may cut a long
+// name short and may put spaces after it): his raw name in hex, "" for any other letters.
+std::string whose(const gn::Status& s, const BoardItem& i) {
+  constexpr size_t kCutFrom = 8;  // no name is cut shorter than this
+  if (i.kind != BoardItem::Kind::letters) return "";
+  std::string_view text = i.text;
+  while (!text.empty() && text.back() == ' ') text.remove_suffix(1);
+  const std::string* best = nullptr;
+  size_t most = 0;
+  for (const gn::StatusPlayer& p : s.players) {
+    const std::string_view name = p.name;
+    for (size_t n = name.size(); n > most && n >= std::min(name.size(), kCutFrom); n--) {
+      if (!text.ends_with(name.substr(0, n))) continue;
+      if (n < text.size() && text[text.size() - n - 1] != ' ') continue;
+      best = &p.name;
+      most = n;
+      break;
+    }
+  }
+  std::string hex;
+  for (const char c : best ? std::string_view(*best) : std::string_view()) {
+    char two[3];
+    std::snprintf(two, sizeof two, "%02x", static_cast<unsigned char>(c));
+    hex += two;
+  }
+  return hex;
+}
+
+std::string item_html(const BoardItem& i, std::string_view game, const GameSkin& skin,
+                      const std::string& player) {
   std::string style =
       "--x:" + number(i.x) + ";--y:" + number(i.y) + ";--w:" + number(i.w) + ";--h:" + number(i.h);
   char rgb[16];
   std::snprintf(rgb, sizeof rgb, "#%06x", i.rgb & 0xffffffu);
+  const std::string fine = fine_tag(skin);
   if (i.alpha < 1) style += ";opacity:" + number(std::max(i.alpha, 0.0f));
   switch (i.kind) {
     case BoardItem::Kind::letters:
       if (i.coloured && skin.tint) style += ";--c:" + std::string(rgb);
       if (skin_picture_name(i.sheet) && skin.pictures.count(i.sheet) != 0)
-        style += ";--sheet:url(/skin/" + std::string(game) + "/p/" + i.sheet + ".png)";
-      return "<span class=\"" + std::string(i.shadow ? "t sh" : "t") + "\" style=\"" + style +
-             "\">" + letters_html(&skin, i.text, i.alt) + "</span>";
+        style += ";--sheet:url(/skin/" + std::string(game) + "/p/" + i.sheet + ".png" + fine + ")";
+      return "<span class=\"" + std::string(i.shadow ? "t sh" : "t") + "\"" +
+             (player.empty() ? "" : " data-p=\"" + player + "\"") + " style=\"" + style + "\">" +
+             letters_html(&skin, i.text, i.alt) + "</span>";
     case BoardItem::Kind::picture:
-      return "<img alt=\"\" src=\"/skin/" + html_escape(game) + "/p/" + i.text + ".png\" style=\"" +
-             style + "\">";
+      return "<img alt=\"\" src=\"/skin/" + html_escape(game) + "/p/" + i.text + ".png" + fine +
+             "\" style=\"" + style + "\">";
     case BoardItem::Kind::fill:
       break;
   }
@@ -239,22 +270,30 @@ std::string board_html(const HubSpec& spec, const gn::Status& s, std::string_vie
   }
   std::string h =
       "<div class=\"board\" role=\"group\" aria-label=\"scores\"><div class=\"sheet" +
-      std::string(skin.smooth ? "" : " crisp") + "\" style=\"--bw:" + std::to_string(sheet.width) +
-      ";--bh:" + std::to_string(sheet.height) +
+      std::string(skin.smooth || skin.fine > 0 ? "" : " crisp") +
+      "\" style=\"--bw:" + std::to_string(sheet.width) + ";--bh:" + std::to_string(sheet.height) +
       (least_players > 0 ? ";--least:" + number(least_height(spec, s, game, least_players))
                          : std::string()) +
       "\">";
   for (const BoardItem& i : sheet.items) {
-    if (drawable(i, skin)) h += item_html(i, game, skin);
+    if (drawable(i, skin)) h += item_html(i, game, skin, whose(s, i));
   }
   return h + "</div></div>";
+}
+
+std::string side_scores(const HubSpec& spec, const gn::Status& s, std::string_view game,
+                        const GameSkin* skin) {
+  const std::string board = skin ? board_html(spec, s, game, *skin) : std::string();
+  return "<div id=\"live-score\">" +
+         (board.empty() ? "<h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) : board) +
+         "</div>";
 }
 
 std::string match_picture(const HubSpec& spec, const Stills* stills, const gn::Status& s,
                           std::string_view game, const GameSkin* skin, const std::string& word,
                           int least_players) {
   const std::string board = skin ? board_html(spec, s, game, *skin, least_players) : std::string();
-  const bool still = skin && stills && stills->still(game, s.map) != nullptr;
+  const bool still = skin && stills && stills->ask(game, s.map) == StillState::ready;
   return "<div class=\"map" + std::string(still ? " shot" : "") + (board.empty() ? "" : " scored") +
          "\" style=\"--h:" + std::to_string(map_hue(s.map)) +
          (still ? ";--shot:url(/still/" + std::string(game) + "/" + s.map + ".jpg)"
