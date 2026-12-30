@@ -302,6 +302,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   std::unique_ptr<cl::LoadedMap> map;
   cl::WorldDrawPtr world;
   size_t world_models = 0;
+  bool signing = false;  // the next level's lists are coming
   cl::DemoFx demo_fx;
   cl::WatchedPlayer own;  // his weapon and his status bar
   own.open(files, game);
@@ -354,7 +355,11 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     }
 
     const cl::DemoState& s = remote.demo.state;
+    // Signing on again (a refused map joined in the server's version, a map change): the level's
+    // lists come over several packets, and nothing is drawn of a level half told.
+    if (s.models.empty()) signing = true;
     if (step == net::RemoteStep::new_level) {
+      signing = false;
       say("Loading " + s.map + "...");
       std::vector<uint8_t> held;
       if (cl::find_file(files, "maps/" + s.map + ".bsp", held).empty() &&
@@ -376,7 +381,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       net::remote_world(remote, &map->spec.models);
       hearing.level(s, files, &map->bsp.map);
     }
-    if (!map) {
+    if (!map || signing) {
       say("Joining the server...");
       ge::web::audio_pump(synth, dt);
       continue;
