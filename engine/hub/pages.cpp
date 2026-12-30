@@ -16,6 +16,7 @@
 
 #include "hub/api.hpp"
 #include "hub/board.hpp"
+#include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/radar.hpp"
@@ -82,6 +83,17 @@ std::string head(const HubSpec& spec, const std::string& title, bool refresh, in
   return h;
 }
 
+bool plays_maps(const HubSpec& spec) {
+  return spec.map_files || std::any_of(spec.plays.begin(), spec.plays.end(),
+                                       [](const HubGame& g) { return bool(g.map_files); });
+}
+
+std::string game_word(const HubSpec& spec, std::string_view game) {
+  for (const HubGame& g : spec.plays)
+    if (g.id == game) return html_escape(g.name) + " ";
+  return "";
+}
+
 std::string nav(const HubSpec& spec, const char* on) {
   auto link = [&](const char* href, const char* word) {
     return std::string("<a href=\"") + href + "\"" +
@@ -93,7 +105,7 @@ std::string nav(const HubSpec& spec, const char* on) {
               ? link("/leaders", "Leaders") + link("/rivals", "Rivals") + link("/ladder", "Ladder")
               : std::string()) +
          (spec.results ? link("/results", "Results") : std::string()) +
-         (spec.map_files ? link("/play", "Play") : std::string()) + link("/v1", "API") +
+         (plays_maps(spec) ? link("/play", "Play") : std::string()) + link("/v1", "API") +
          "</nav></header>\n";
 }
 
@@ -373,7 +385,9 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
   std::sort(empty.begin(), empty.end(), order);
 
   std::string h = head(spec, "Servers", true) + nav(spec, "Servers") + "<main>";
-  if (games.size() > 1 || !game.empty()) h += game_tabs(stills, games, game);
+  // A hub of several games has the switch under its bar instead (games.hpp).
+  if (spec.plays.empty() && (games.size() > 1 || !game.empty()))
+    h += game_tabs(stills, games, game);
   const std::string of_game = game.empty() ? "" : "game=" + html_escape(game);
   h += "<div class=\"filters\"><a href=\"/" + (of_game.empty() ? "" : "?" + of_game) + "\"" +
        std::string(mode.empty() ? " class=\"on\"" : "") + ">All</a>";
@@ -390,7 +404,12 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
     h += card(spec, *r.second, poller_page_forward(p, r.second->address) != nullptr, stills,
               watch_any);
   h += "</section>";
-  if (live.empty()) h += "<p class=\"none\">Nobody is playing right now.</p>";
+  if (live.empty()) {
+    const std::string word = game_word(spec, game);
+    h += "<p class=\"none\">" +
+         (word.empty() ? "Nobody is playing right now." : "No " + word + "matches right now.") +
+         "</p>";
+  }
   h += channels_html(p);
   if (!empty.empty()) {
     h += "<h3>Empty servers</h3><ul class=\"empty\">";
@@ -420,15 +439,18 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
   return h;
 }
 
-std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
-                         const Stills* stills) {
+std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, const Stills* stills,
+                         std::string_view only) {
   struct Row {
     const gn::StatusPlayer* player;
     const HubNode* node;
   };
   std::vector<Row> rows;
+  size_t servers = 0;
   for (const HubNode& n : p.nodes) {
     if (!n.have || n.kind != gn::NodeKind::game) continue;
+    if (!only.empty() && skin_game(spec, stills, n.status) != only) continue;
+    servers++;
     for (const gn::StatusPlayer& pl : n.status.players) rows.push_back({&pl, &n});
   }
   std::stable_sort(rows.begin(), rows.end(), [&](const Row& a, const Row& b) {
@@ -440,9 +462,7 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
   });
   std::string h = head(spec, "Players", true) + nav(spec, "Players") + "<main>";
   h += "<p class=\"sum\">" + sum_count(rows.size(), " person", " people") + "<span>on</span>" +
-       sum_count(static_cast<size_t>(poller_count(p, gn::kind_bit(gn::NodeKind::game))), " server",
-                 " servers") +
-       "</p>";
+       sum_count(servers, " server", " servers") + "</p>";
   h += "<table class=\"players\"><tr><th>name</th><th>doing</th><th>server</th><th>mode</th><th>" +
        html_escape(spec.score) + "</th></tr>";
   std::set<std::string> worn;  // each row in its own game's look
@@ -464,7 +484,8 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
   }
   h += "</table>";
   for (const std::string& g : worn) h.insert(h.find("</head>"), skin_link(g));
-  if (rows.empty()) h += "<p class=\"none\">Nobody is on a server right now.</p>";
+  if (rows.empty())
+    h += "<p class=\"none\">Nobody is on a " + game_word(spec, only) + "server right now.</p>";
   return h + "</main>" + foot();
 }
 
@@ -509,9 +530,13 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
   if (!a) {
     return h + "<p class=\"none\">This hub keeps no demos.</p></main>" + foot();
   }
-  const DemoQuery q = demo_query(target);
+  DemoQuery q = demo_query(target);
+  const std::string game = picked_game(spec, target);
+  if (!game.empty()) q.plays = game;
   const DemoPage page = archive_search(*a, q, unix_s);
   h += "<form class=\"search\" action=\"/demos\" method=\"get\">";
+  if (!game.empty())
+    h += "<input type=\"hidden\" name=\"game\" value=\"" + html_escape(game) + "\">";
   h += "<input name=\"player\" placeholder=\"player\" value=\"" + html_escape(q.player) + "\">";
   h += "<input name=\"map\" placeholder=\"" + html_escape(spec.map_word) + "\" value=\"" +
        html_escape(q.map) + "\">";
@@ -585,14 +610,17 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     h += "</div></td></tr>";
   }
   h += "</table>";
-  if (page.rows.empty()) h += "<p class=\"none\">No demo matches.</p>";
+  if (page.rows.empty()) h += "<p class=\"none\">No " + game_word(spec, game) + "demo matches.</p>";
   if (site.relay_demos != nullptr && page.page == 1)
     h += relay_demos_html(*site.relay_demos, spec, q);
   if (page.pages > 1) {
     auto with_page = [&](int n) {
       std::string link = "/demos?page=" + std::to_string(n);
-      const std::pair<const char*, const std::string*> keep[] = {
-          {"player", &q.player}, {"map", &q.map}, {"mode", &q.mode}, {"tag", &q.tag}};
+      const std::pair<const char*, const std::string*> keep[] = {{"player", &q.player},
+                                                                 {"map", &q.map},
+                                                                 {"mode", &q.mode},
+                                                                 {"tag", &q.tag},
+                                                                 {"game", &game}};
       for (const auto& [k, v] : keep) {
         if (!v->empty()) link += std::string("&amp;") + k + "=" + html_escape(*v);
       }
@@ -606,7 +634,9 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
   return h + "</main>" + foot(true);
 }
 
-Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,
+namespace {
+
+Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,
                   const Site& site) {
   if (Answer a; archive_answer(site.archive, target, site.unix_s, a)) {
     std::string path = target_path(target);
@@ -633,7 +663,8 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   if (Answer a; stills_answer(p, spec, site.stills, path, a)) return a;
   if (Answer a; skin_answer(site.stills, path, a)) return a;
   if (path == "/players")
-    return html(200, players_page(p, spec, now_us, site.stills), kPageRefreshS);
+    return html(200, players_page(p, spec, now_us, site.stills, picked_game(spec, target)),
+                kPageRefreshS);
   if (path == "/style.css") {
     Answer a = html(200, hub_stylesheet(), 3600);
     a.type = "text/css";
@@ -651,6 +682,15 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
                   "<main><h2>Not found</h2><p>Nothing is at " + html_escape(path) +
                   ". The servers are on <a href=\"/\">the front page</a>.</p></main>" + foot(),
               0);
+}
+
+}  // namespace
+
+Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,
+                  const Site& site) {
+  Answer a = one_answer(p, spec, target, now_us, site);
+  if (site.games != nullptr) switch_on(a, *site.games, p, spec, target, site.stills);
+  return a;
 }
 
 }  // namespace ge::hub

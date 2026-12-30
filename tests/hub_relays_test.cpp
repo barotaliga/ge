@@ -10,14 +10,18 @@
 // ge:skill net testing
 #include "hub/relays.hpp"
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "hub/pages.hpp"
 #include "hub/spec.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::net;
+namespace fs = std::filesystem;
 using namespace ge::hub;
 
 namespace {
@@ -67,6 +71,7 @@ struct Fake {
   std::vector<long> dead;
   long next_pid = 100;
   bool refuse = false;
+  std::string logs;
   std::vector<int> taken;  // ports another program has
 };
 
@@ -82,7 +87,8 @@ Relays pool(Fake& f, int most) {
     pid = f.next_pid++;
     return true;
   };
-  r.alive = [&f](long pid) {
+  r.alive = [&f](long pid, int& code) {
+    code = 3;
     for (long d : f.dead)
       if (d == pid) return false;
     return true;
@@ -99,6 +105,7 @@ Relays pool(Fake& f, int most) {
   c.idle_us = 60 * kS;
   c.start_us = 20 * kS;
   c.program = "/bin/tvnode";
+  c.logs = f.logs;
   relays_init(r, c, spec());
   return r;
 }
@@ -354,4 +361,39 @@ TEST(starts_and_stops_are_said_for_the_log) {
   relays_want(r, p, p.nodes[1], 80 * kS, error);
   relays_stop_all(r, p);
   CHECK(r.said.back().find("stopped: the hub is ending") != std::string::npos);
+}
+
+// The TV node's own log is said as it grows, each line once in a row; how it ended with it.
+TEST(a_nodes_own_words_are_said_with_its_server) {
+  const fs::path dir = fs::temp_directory_path() / "ge-hub-relay-log-test";
+  ge::test::clear_dir(dir);
+  fs::create_directories(dir);
+  const fs::path log = dir / "relay-27970.log";
+  std::ofstream(log) << "a run before this one\n";
+  Fake f;
+  f.logs = dir.string();
+  Relays r = pool(f, 1);
+  Poller p = poller();
+  std::string error;
+  relays_want(r, p, p.nodes[0], 0, error);
+  r.said.clear();
+  const auto writes = [&](const std::string& text) { std::ofstream(log, std::ios::app) << text; };
+  relays_update(r, p, kS);
+  CHECK(r.said.empty());
+  writes("turned away: again in 5 s\nturned away: again in 5 s\nin the ma");
+  relays_update(r, p, 2 * kS);
+  CHECK(r.said == std::vector<std::string>{"relay for sim:10:27500: turned away: again in 5 s"});
+  writes("tch\x1b[31m\nturned away: again in 5 s\n");
+  relays_update(r, p, 3 * kS);
+  CHECK(r.said.size() == 3 && r.said[1] == "relay for sim:10:27500: in the match[31m");
+  writes("out of memory");
+  f.dead.push_back(100);
+  relays_update(r, p, 3 * kS + 1);
+  CHECK(r.runs.empty() && r.said.size() == 5);
+  CHECK(r.said[3] == "relay for sim:10:27500: out of memory");
+  CHECK_MSG(r.said[4].find("stopped: the broadcast broke off (its TV node ended with code 3, its "
+                           "last words: out of memory; the TV node's log is relay-27970.log)") !=
+                std::string::npos,
+            r.said[4]);
+  fs::remove_all(dir);
 }

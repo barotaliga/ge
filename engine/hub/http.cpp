@@ -12,6 +12,7 @@
 
 #include "core/json_write.hpp"
 #include "hub/account_page.hpp"
+#include "hub/games.hpp"
 #include "hub/pages.hpp"
 #include "hub/stats_page.hpp"
 #include "net/demo_upload.hpp"
@@ -190,6 +191,7 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
   out.upload_claim.clear();
   out.upload_signature.clear();
   out.expect_continue = false;
+  out.cookies.clear();
   const std::string_view head = data.substr(0, end);
   for (size_t at = head.find("\r\n"); at != std::string_view::npos && at < head.size();) {
     const size_t from = at + 2;
@@ -222,6 +224,8 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
         out.content_length = static_cast<size_t>(n);
       } else if (name == "expect") {
         out.expect_continue = lower_ascii(v) == "100-continue";
+      } else if (name == "cookie") {
+        out.cookies = std::string(v);
       } else if (name == "x-ge-server") {
         out.upload_server = std::string(v);
       } else if (name == "x-ge-claim") {
@@ -251,6 +255,8 @@ std::string http_response(const Answer& a, bool head_only) {
   if (!a.encoding.empty()) r += "Content-Encoding: " + a.encoding + "\r\nVary: Accept-Encoding\r\n";
   r += a.max_age_s > 0 ? "Cache-Control: public, max-age=" + std::to_string(a.max_age_s) + "\r\n"
                        : std::string("Cache-Control: no-store\r\n");
+  if (a.vary_cookie) r += "Vary: Cookie\r\n";
+  if (!a.cookie.empty()) r += "Set-Cookie: " + a.cookie + "\r\n";
   r += "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
   if (!head_only) r += a.body;
   return r;
@@ -369,6 +375,8 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         continue;  // the form's body is still coming
       }
       c.answered = true;
+      if (r == HttpParse::ok && s.games != nullptr)
+        req.target = remembered_target(*s.games, req.target, req.cookies);
       const std::string path = r == HttpParse::ok ? target_path(req.target) : std::string();
       const bool account_path = path == "/account" || path.rfind("/account/", 0) == 0;
       if (r == HttpParse::ok && account_path && req.content_length <= kMaxForm) {
@@ -406,6 +414,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         send(c, http_redirect("http://" + to + req.target));
       } else if (Answer rs; results_answer(spec, s.results, req.target, s.unix_s, rs)) {
         s.stats.answered++;
+        if (s.games != nullptr) switch_on(rs, *s.games, p, spec, req.target, s.stills);
         send(c, http_response(rs, req.method == "HEAD"));
       } else if (Answer st; stats_answer(spec, s.accounts, req.target, s.unix_s, st)) {
         s.stats.answered++;
@@ -416,7 +425,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
       } else {
         const Answer a = hub_answer(p, spec, req.target, now_us,
                                     Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip,
-                                         s.stills, s.relays, s.relay_demos});
+                                         s.stills, s.relays, s.relay_demos, s.games});
         if (a.events && a.code == 200 && open_streams(s) >= kMaxEventStreams) {
           s.stats.refused++;
           send(c, http_error(503, "the hub has too many event streams open",

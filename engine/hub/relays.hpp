@@ -20,13 +20,18 @@
 //                                    leaves that to its keeper, server/keeper.hpp)
 //   relay_answer(r, p, spec, target, now, out)   `/relay/<server>`: wait, then on to its Watch
 //
+// THE NODE'S OWN WORDS: a TV node writes what happens to it a line at a time into its log
+// (`relay-<port>.log`: let in, turned away, the match lost). Each new line is said in the hub's log
+// with the server's address before it, a line that repeats the last one left out; a node that
+// ends by itself is said with its exit code and its last line.
+//
 // The process calls are the caller's (`spawn`, `alive`, `stop`), so a test runs the pool with no
 // process at all.
 //
 // ge:summary The hub's own relays: a TV node started on another relay's broadcast when asked
 // ge:keywords hub relays relay qtv watch browse foreign-stream tv-node spawn idle stop pool
 // ge:keywords relays_want relays_update relay_answer relay-page hub_relays hub_relay_port
-// ge:keywords hub_relay_idle relay-log said
+// ge:keywords hub_relay_idle relay-log said log-tail LogTail exit-code
 // ge:skill net
 // ge:test tests/hub_relays_test.cpp
 #pragma once
@@ -75,6 +80,20 @@ struct RelayConfig {
   std::string master;             // handed to the game's arguments (RelayAsk::master)
 };
 
+// A log another program writes, read as it grows.
+struct LogTail {
+  std::string path;
+  uint64_t at = 0;   // read so far
+  std::string part;  // a line not ended yet
+  std::string last;  // the last whole line
+  int64_t next_us = 0;
+};
+// The tail begun at the end of what `path` holds now (a node before this one wrote it).
+LogTail log_tail(std::string path);
+// The whole lines written since the last call, one that repeats the line before it left out;
+// `ended`: nothing more will come, so a line without its end counts.
+std::vector<std::string> log_lines(LogTail& t, bool ended = false);
+
 struct RelayRun {
   net::Address server;  // whose match
   std::string id;       // the stream at the relay ("" the node watches the server itself)
@@ -83,6 +102,7 @@ struct RelayRun {
   long pid = 0;
   int64_t started_us = 0, wanted_us = 0;
   bool answered = false;  // its record has come
+  LogTail log;
 };
 
 struct RelayStats {
@@ -106,11 +126,11 @@ struct Relays {
   // Which of the hub's games a server plays (HubSpec::game_of; unset: the hub plays one).
   std::function<std::string(const net::Status&)> game_of;
   // The process calls: started detached with its output in `log` (true with the pid, false with
-  // why), still running, stopped.
+  // why), still running (`code`: how it ended, when it has; -1 unknown), stopped.
   std::function<bool(const std::vector<std::string>& argv, const std::string& log, long& pid,
                      std::string& error)>
       spawn;
-  std::function<bool(long pid)> alive;
+  std::function<bool(long pid, int& code)> alive;
   std::function<void(long pid)> stop;
   // Whether nobody on this computer has `port`, the node's (UDP), nor the one after it (TCP).
   std::function<bool(int port)> free;

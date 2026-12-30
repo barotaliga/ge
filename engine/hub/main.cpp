@@ -24,6 +24,7 @@
 #include "hub/config.hpp"
 #include "hub/content.hpp"
 #include "hub/demo_folders.hpp"
+#include "hub/games.hpp"
 #include "hub/http.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/poller.hpp"
@@ -613,13 +614,18 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     http.stills = stills.get();
     std::printf("%s_hub: map stills from %s, kept in %s\n", spec.id.c_str(), o.content.c_str(),
                 o.stills.c_str());
-  } else if (!o.content.empty()) {
+  } else if (!o.content.empty() && spec.plays.empty()) {
     std::printf("%s_hub: this build draws no map stills (--content ignored)\n", spec.id.c_str());
   }
   if (!o.viewer.empty()) {
     http.viewer_dir = o.viewer;
     std::printf("%s_hub: viewer files from %s\n", spec.id.c_str(), o.viewer.c_str());
   }
+  // THE SEVERAL GAMES' OWN FILES (games.hpp), opened on a thread of their own: --content is handed
+  // on as it is, a folder or a word the game knows.
+  Games several;
+  several.start(spec, games, o.content, o.viewer);
+  if (!several.list().empty()) http.games = &several;
   // MAPS THE HUB LACKS (map_backends.hpp): each game's sources handed over, its folder made.
   for (const auto& [game, text] : o.map_backends) {
     if (text.empty()) continue;
@@ -684,6 +690,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     std::vector<std::string> lines = map_fetch_lines(spec, now);
     lines.insert(lines.begin(), relays.said.begin(), relays.said.end());
     relays.said.clear();
+    for (std::string& line : several.take_said()) lines.push_back(std::move(line));
     for (const std::string& line : lines)
       std::printf("%s_hub: %s\n", spec.id.c_str(), line.c_str());
     if (!lines.empty()) std::fflush(stdout);
@@ -737,10 +744,15 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
       }
       // Each new demo's content pack made now, a few a pass, so no visitor waits on the first.
       if (!http.viewer_dir.empty() && spec.demo_files) {
-        const Site site{&archive, http.unix_s, "", http.viewer_dir};
+        Site site{&archive, http.unix_s, "", http.viewer_dir};
+        site.games = http.games;
         int made = 0;
         for (const DemoRow& r : archive.rows) {
           if (made == 4) break;
+          if (site.games != nullptr && spec.demo_game) {  // its game's files opened first
+            const FilesState st = several.files(spec.demo_game(r)).state;
+            if (st != FilesState::open) continue;
+          }
           if (!packed.insert(r.sha).second) continue;
           ContentPack pack;
           std::string why;
