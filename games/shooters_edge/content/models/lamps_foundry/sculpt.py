@@ -87,4 +87,17 @@ def wall(p):
     return c.done()
 
 
-ITEMS = lamp_set(ceiling, wall, far_ceiling=far_ceiling, dye=PAINT, rust=0.24)
+def far_wall(p):
+    c = Clay(p)
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    c.add(np.maximum(cut_corners(x, y, 35.0, 15.5, 7.0), np.abs(z - 1.6) - 1.6), PLATE)
+    prism = np.maximum(np.maximum(np.abs(y) - 11.5, z - 13.8), (np.abs(y) + z - 19.0) * ROOT)
+    c.add(np.maximum(np.maximum(prism, np.abs(x) - 22.0), 1.0 - z), PLATE)
+    for s in (-1, 1):
+        block = cut_corners(x - s * 25.5, y, 7.4, 14.0, 4.5)
+        front = (z - 16.8) * 0.86 + (s * x - 20.0) * 0.5 * (0.7 if s < 0 else 1.1)
+        c.add(np.maximum(np.maximum(block, front), 1.0 - z), PLATE)
+    return c.done()
+
+
+ITEMS = lamp_set(ceiling, wall, far_ceiling=far_ceiling, far_wall=far_wall, dye=PAINT, rust=0.24)

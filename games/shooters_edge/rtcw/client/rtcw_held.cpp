@@ -214,7 +214,7 @@ void lean_over(int32_t weapon, const RtcwHeldSway& sway, float (&angles)[3], mor
 // A landing's dip follows the view's own at a quarter of it, quickly down and slowly back.
 float landing_dip(const RtcwHeldSway& sway) {
   constexpr int32_t kDown = 150, kBack = 300;
-  const float depth = sway.landing * 0.25f;
+  const float depth = sway.landing * 0.25f * sway.swing;
   if (sway.landed_ms < kDown) return depth * float(sway.landed_ms) / float(kDown);
   if (sway.landed_ms >= kDown + kBack) return 0;
   return depth * float(kDown + kBack - sway.landed_ms) / float(kBack);
@@ -222,9 +222,9 @@ float landing_dip(const RtcwHeldSway& sway) {
 
 void walk_and_drift(const RtcwHeldSway& sway, float (&angles)[3]) {
   constexpr float kNod = 0.005f, kSwing = 0.01f, kDrift = 0.8f;
-  const float stride = sway.speed * sway.bob;
+  const float stride = sway.speed * sway.bob * sway.swing;
   const float side = sway.odd_step ? -stride : stride;
-  const float drift = kDrift * float(libm::sin(double(sway.now_ms) * 0.001));
+  const float drift = kDrift * sway.drift * float(libm::sin(double(sway.now_ms) * 0.001));
   angles[0] += stride * kNod + drift - sway.kick[0];
   angles[1] += side * kSwing + drift - sway.kick[1];
   angles[2] += side * kNod + drift - sway.kick[2];
@@ -235,6 +235,23 @@ void player_offset(const RtcwHeldSway& sway, float lower, morph::TagPose* at) {
   along(at, view[0], sway.offset[0]);
   along(at, view[1], sway.offset[1]);
   along(at, view[2], sway.offset[2] - lower);
+}
+
+// `way` with all of it but what runs along the view's axis `ahead` made `k` times as long.
+void widen(std::array<float, 3>& way, const std::array<float, 3>& ahead, float k) {
+  const float deep = way[0] * ahead[0] + way[1] * ahead[1] + way[2] * ahead[2];
+  for (size_t i = 0; i < 3; ++i) way[i] = deep * ahead[i] + k * (way[i] - deep * ahead[i]);
+}
+
+// The weapon's own lens: its place and its axes both, so all that hangs on it follows.
+void through_own_lens(const RtcwHeldSway& sway, morph::TagPose* at) {
+  if (sway.widen == 1) return;
+  const std::array<float, 3> ahead = gen3::figure_axes(sway.angles)[0];
+  std::array<float, 3> from_eye{};
+  for (size_t i = 0; i < 3; ++i) from_eye[i] = at->origin[i] - sway.eye[i];
+  widen(from_eye, ahead, sway.widen);
+  for (size_t i = 0; i < 3; ++i) at->origin[i] = sway.eye[i] + from_eye[i];
+  for (auto& axis : at->axis) widen(axis, ahead, sway.widen);
 }
 
 morph::TagPose at_eye(const RtcwHeldSway& sway) {
@@ -370,6 +387,7 @@ morph::TagPose rtcw_held_place(int32_t weapon, const RtcwHeldSway& sway) {
   // A wide view shows more below: the gun goes lower.
   player_offset(sway, 0.2f * std::max(0.0f, sway.fov - 90.0f), &at);
   at.axis = gen3::figure_axes(angles);
+  through_own_lens(sway, &at);
   return at;
 }
 

@@ -73,4 +73,17 @@ def wall(p):
     return c.done()
 
 
-ITEMS = lamp_set(ceiling, wall, far_ceiling=partial(ceiling, plain=True))
+def far_wall(p):
+    """The wall lamp as it reads from across a room: its plate, its glass and a stout hood."""
+    c = Clay(p)
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    long = np.hypot(np.maximum(np.abs(x) - 15.5, 0), y)
+    c.add(np.maximum(long - 15.0, np.abs(z - 2.8) - 2.8), PLATE)
+    q = np.stack([np.maximum(np.abs(x) - 14.0, 0), y, (z - 4.0) * 0.92], 1)
+    c.add(np.maximum(np.sqrt((q * q).sum(1)) - 9.7, 4.0 - z), PLATE)  # at the glass itself: farther out its cage paints it dark
+    # Thick enough to keep its shape in a few triangles.
+    c.add(np.maximum(np.maximum(np.abs(long - 13.6) - 1.8, x + 15.0), np.maximum(-z, z - 15.4 - 0.25 * (x + 26))), PLATE)
+    return c.done()
+
+
+ITEMS = lamp_set(ceiling, wall, far_ceiling=partial(ceiling, plain=True), far_wall=far_wall)

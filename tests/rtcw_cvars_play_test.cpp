@@ -83,6 +83,7 @@ TEST(the_views_stride_and_the_steps_heard_are_set) {
   view.footsteps = false;
   cl::add_rtcw_view_cvars(c.cvars(), view);
   CHECK(view.stride.run_pitch == 0.002f && view.stride.bob_up == 0.005f && view.footsteps);
+  CHECK(view.stride.run_roll == 0);  // a strafe leaves the view level
   c.execute("cg_bobup 0");
   c.execute("cg_runroll 0.01");
   CHECK(view.stride.bob_up == 0 && view.stride.run_roll == 0.01f);
