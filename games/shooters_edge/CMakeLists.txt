@@ -370,6 +370,9 @@ add_library(shooters_edge_hub STATIC hub/cards.cpp hub/installs.cpp hub/looks.cp
                                      hub/watch.cpp)
 target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter ge_gamecli)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
+# A version of a map is told by QuakeWorld's checksum (hub/map_fetch.cpp).
+target_compile_definitions(shooters_edge_hub PRIVATE
+                           $<$<TARGET_EXISTS:shooters_edge_q1_netclient>:SE_HUB_Q1=1>)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
 # It links the stills' library when that is built (it carries shooters_edge_hub), else the card
 # library alone: one of them, so no static library is named twice on the link line.

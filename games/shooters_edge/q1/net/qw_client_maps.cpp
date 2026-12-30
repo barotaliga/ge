@@ -133,6 +133,15 @@ bool take_version(QwClientEnd& c, const std::vector<uint8_t>& bsp) {
 bool ask_map_sources(QwClientEnd& c, bool version) {
   const std::string map = c.models.size() >= 2 ? map_word(c.models[1]) : std::string();
   if (c.sources_asked || map.empty()) return false;
+  // A page's own way to it: its hub, which looks on the sites for it.
+  if (version && c.cfg.version_from && !c.cfg.wanted.sums.empty()) {
+    c.sources_asked = true;
+    // The refusal's two numbers come in either order (servers differ), and a free build of a
+    // released map answers to one of them alone.
+    for (const uint32_t sum : c.cfg.wanted.sums)
+      if (take_version(c, c.cfg.version_from(map, sum))) return true;
+    return false;
+  }
   std::vector<ge::shooter::MapRepo> sites = ge::shooter::read_map_repos(c.cfg.map_sources);
   if (sites.empty()) return false;
   c.sources_asked = true;
@@ -149,18 +158,10 @@ bool ask_map_sources(QwClientEnd& c, bool version) {
 }
 
 void take_source_version(QwClientEnd& c, const ge::shooter::MapRepoFetch& done) {
-  std::string name, why;
+  std::string why;
   std::vector<uint8_t> bytes;
-  bool got = c.models.size() >= 2 && ge::shooter::map_repo_file(done, &name, &bytes, &why);
-  if (got && done.shape != ge::shooter::MapRepoShape::map) {  // the map read out of its pack
-    ge::vfs::SearchPath pack;
-    std::vector<uint8_t> map;
-    got = ge::vfs::open_map_pack(name, bytes, c.models[1], &pack, &why);
-    const ge::vfs::FileRef* ref = got ? ge::vfs::find(pack, c.models[1]) : nullptr;
-    got = ref != nullptr && ge::vfs::read(pack, *ref, &map, &why);
-    bytes = std::move(map);
-  }
-  got = got && take_version(c, bytes);
+  const bool got = c.models.size() >= 2 && ge::shooter::map_repo_map(done, &bytes, &why) &&
+                   take_version(c, bytes);
   if (got)
     c.repo_said.push_back("Got the server's version of " + map_word(c.models[1]) + " from " +
                           ge::shooter::map_repo_page(done) + ".");

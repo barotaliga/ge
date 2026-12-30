@@ -57,18 +57,6 @@
 
 namespace {
 
-// The game a recording's file ending says made it ("" not one of theirs); a ".gz" after it read
-// through.
-std::string game_of_name(std::string_view name) {
-  if (name.size() > 3 && name.substr(name.size() - 3) == ".gz") name.remove_suffix(3);
-  const size_t dot = name.rfind('.');
-  const std::string_view end = dot == std::string_view::npos ? "" : name.substr(dot);
-  if (end == ".dem" || end == ".qwd" || end == ".mvd") return "q1";
-  if (end == ".dm2" || end == ".mvd2") return "q2";
-  if (end == ".dm_68" || end == ".dm_67" || end == ".dm_66") return "q3";
-  return "";
-}
-
 ge::hub::HubSpec spec() {
   ge::hub::HubSpec s;
   s.game = "Shooter's Edge";
@@ -161,11 +149,12 @@ ge::hub::HubSpec spec() {
       if (!shooters_edge::client::inside(dir, f.root)) out.push_back(dir);
     return out;
   };
-  s.demo_endings = {".dem", ".qwd", ".mvd", ".dm2", ".mvd2", ".dm_68", ".dm_67", ".dm_66"};
+  s.demo_endings = shooters_edge::hub::recording_endings();
   s.demo_pack = [](std::string_view name, std::span<const uint8_t> recording,
                    std::vector<uint8_t>& out, std::string& error) {
     shooters_edge::client::DemoPackOptions o;
-    if (const std::string g = game_of_name(name); !g.empty()) o.meta.emplace_back("variant", g);
+    if (const std::string_view g = shooters_edge::hub::recording_game(name); !g.empty())
+      o.meta.emplace_back("variant", g);
     return shooters_edge::client::pack_demo(recording, out, error, o);
   };
   // The community relays' recordings by their names (QuakeWorld's naming).

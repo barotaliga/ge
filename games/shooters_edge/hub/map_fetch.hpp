@@ -8,6 +8,9 @@
 //   out by `maps/` both serve. hub.cfg names one for each game by default.
 // - ONE FETCH A MAP: asked again while it runs, the same fetch answers; a map that failed is not
 //   asked again for `retry_s` seconds (a page refreshing would ask every second).
+// - A VERSION of a map (`dm4-v9c6fe4bf`, classic/content/map_version_name.hpp), which a page asks
+//   for when a server refuses the hub's own: only a copy of that checksum is taken, kept under that
+//   name beside the hub's.
 // - WHAT IS KEPT is checked first: the map's own name only (map_repo's rule), at most `most_bytes`,
 //   and a map that is a map: a `.bsp` must start with a BSP header (version 29, BSP2, 2PSB or
 //   IBSP), a pack must be this map's (map_repo checks it). Anything else fails with the reason.

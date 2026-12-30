@@ -201,6 +201,14 @@ DemoRead next_single(Demo& d, std::string& error) {
   return d.ended ? DemoRead::end : DemoRead::frame;
 }
 
+// A packet states every player its recorder may see. Whoever it leaves out went out of his sight,
+// and stands nowhere until he is stated again; one with no player in it says nothing of them.
+void players_unsent(DemoState& s) {
+  if (s.player_velocity_read == 0) return;
+  for (size_t k = 0; k < s.players.size() && k < 32; k++)
+    if ((s.player_velocity_read & (1u << k)) == 0 && s.players[k].present) s.players[k] = {};
+}
+
 DemoRead next_client(Demo& d, std::string& error) {
   const std::vector<uint8_t>& b = d.bytes;
   for (;;) {
@@ -258,10 +266,12 @@ DemoRead next_client(Demo& d, std::string& error) {
       d.incoming = seq & 0x7FFFFFFFu;
       d.state.acked = u32_at(b, at + 4) & 0x7FFFFFFFu;
       DemoMsg m{std::span<const uint8_t>(b).subspan(at + 8, static_cast<size_t>(len) - 8)};
+      d.state.player_velocity_read = 0;
       if (!read_client_messages(d, m, error)) {
         error += " (in the packet" + at_offset(rec) + ")";
         return DemoRead::error;
       }
+      players_unsent(d.state);
       d.state.time = t;
       finish_frame(d);
       return d.ended ? DemoRead::end : DemoRead::frame;
