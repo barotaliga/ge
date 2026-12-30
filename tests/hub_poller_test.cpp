@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "forward/forward.hpp"
 #include "net/packet.hpp"
 
 using namespace ge::net;
@@ -80,7 +81,9 @@ struct World {
       while ((k = transport_receive(n->port, buf, sizeof buf, from, now)) >= 0) {
         if (master_beat_read(n->beat, buf, static_cast<size_t>(k), from, now)) continue;
         if (!n->answering) continue;
-        const size_t a = status_answer(buf, static_cast<size_t>(k), from, kGame, 77, now, n->status,
+        const uint32_t asked =
+            n->status.kind == NodeKind::forward ? ge::forward::forward_protocol() : kGame;
+        const size_t a = status_answer(buf, static_cast<size_t>(k), from, asked, 77, now, n->status,
                                        out, sizeof out);
         if (a) transport_send(n->port, from, out, a, now);
       }
@@ -120,6 +123,22 @@ TEST(poller_reads_the_list_and_every_status) {
   const HubNode* n = poller_find(w.poller, sim_address(11, 27500));
   CHECK(n && n->have && n->status.name == "node 11" && n->listed);
   CHECK(n && n->status.players.size() == 2);
+}
+
+TEST(a_hub_of_some_games_keeps_its_forwards) {
+  PollerConfig c = quick();
+  c.shown = [](const Status& s) { return s.map == "start"; };
+  World w(c);
+  w.add(10, NodeKind::game, 0, 2);
+  w.add(11, NodeKind::game, 0, 2).status.map = "elsewhere";
+  w.add(20, NodeKind::tv, 0, 0).status.map = "elsewhere";
+  w.add(21, NodeKind::forward, 0, 0).status.map.clear();
+  w.run_s(4);
+  CHECK(poller_count(w.poller, kind_bit(NodeKind::game)) == 1);
+  CHECK(poller_count(w.poller, kind_bit(NodeKind::tv)) == 0);
+  CHECK(poller_count(w.poller, kind_bit(NodeKind::forward)) == 1);
+  const HubNode* n = poller_find(w.poller, sim_address(21, 27500));
+  CHECK(n && n->have && !n->hidden);
 }
 
 TEST(poller_sees_a_record_change) {
