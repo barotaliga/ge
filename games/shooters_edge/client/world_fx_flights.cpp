@@ -482,12 +482,11 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       fx::launch_offset(launch_age, dir, la.launch, off);
       at = {at.x + off[0], at.y + off[1], at.z + off[2]};
       // Its model where it is seen (map units, z up).
+      const sh::Vec3f by = {float(off[0] / ge::brush::kUnitM), float(off[2] / ge::brush::kUnitM),
+                            float(off[1] / ge::brush::kUnitM)};
       for (Placed& p : out.models)
-        if (p.entity == m.entity) {
-          p.origin.x += float(off[0] / ge::brush::kUnitM);
-          p.origin.y += float(off[2] / ge::brush::kUnitM);
-          p.origin.z += float(off[1] / ge::brush::kUnitM);
-        }
+        if (p.entity == m.entity) p.origin = p.origin + by;
+      if (launch_age < fx::kLaunchS) out.launches.push_back({m.entity, by});
     }
     const bool lit = launch_age >= fx::kIgniteS;  // the motor burning (a classic's always)
     s.next[m.entity] = at;

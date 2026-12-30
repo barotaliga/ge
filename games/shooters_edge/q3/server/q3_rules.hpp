@@ -190,6 +190,7 @@ void q3_sp_shooter_plasma(Q3Game& g, Q3Ent& e);
 void q3_sp_plat(Q3Game& g, Q3Ent& e);  // q3_movers.cpp from here
 void q3_sp_button(Q3Game& g, Q3Ent& e);
 void q3_sp_door(Q3Game& g, Q3Ent& e);
+void q3_sp_secret_door(Q3Game& g, Q3Ent& e);
 void q3_sp_static(Q3Game& g, Q3Ent& e);
 void q3_sp_rotating(Q3Game& g, Q3Ent& e);
 void q3_sp_bobbing(Q3Game& g, Q3Ent& e);

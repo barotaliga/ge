@@ -253,10 +253,15 @@ void Serve<D, G, Text>::hold_for_menu() {
 template <class D, class G, class Text>
 const SightReach& Serve<D, G, Text>::reach_of(int number) {
   const int32_t links = d().rules_link_count(number);
-  if (reach_link[size_t(number)] != links) {
+  ge::shooter::Vec3f lo, hi;
+  d().rules_bounds(number, lo, hi);
+  const auto same = [](const ge::shooter::Vec3f& a, const ge::shooter::Vec3f& b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+  };
+  auto& box = reach_box[size_t(number)];
+  if (reach_link[size_t(number)] != links || !same(box[0], lo) || !same(box[1], hi)) {
     reach_link[size_t(number)] = links;
-    ge::shooter::Vec3f lo, hi;
-    d().rules_bounds(number, lo, hi);
+    box = {lo, hi};
     reach[size_t(number)] = sight_reach(sight, lo, hi);
   }
   return reach[size_t(number)];
@@ -296,6 +301,7 @@ template <class D, class G, class Text>
 void Serve<D, G, Text>::serve_open(int max_entities, int max_clients) {
   reach.assign(size_t(max_entities), {});
   reach_link.assign(size_t(max_entities), -1);
+  reach_box.assign(size_t(max_entities), {});
   forget_drop.assign(size_t(max_clients), 0);
   d().serve_admit() = [this](int slot, const std::string& info) -> std::string {
     if (!running) return "The server is between maps. Try again in a moment.";
