@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "console/auto_save.hpp"
 #include "console/binds.hpp"
 #include "console/catalog.hpp"
 #include "console/cfg.hpp"
@@ -26,6 +27,7 @@
 #include "core/num_text.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
+#include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/kept_games.hpp"
 #include "ui/console_keys.hpp"
 
@@ -50,6 +52,20 @@ std::vector<std::filesystem::path> game_config_files(const std::string& basedir)
   }
   std::sort(out.begin(), out.end());
   return out;
+}
+
+bool remove_player_configs(const std::vector<std::filesystem::path>& series,
+                           const std::string& basedir, const std::string& game) {
+  std::vector<std::filesystem::path> all = with_game_files(series);
+  all.push_back(settings_dir(basedir, game) / ge::console::kConfigFile);
+  for (std::filesystem::path& f : game_config_files(basedir)) all.push_back(std::move(f));
+  bool ok = true;
+  for (const std::filesystem::path& f : all) {
+    std::error_code ec;
+    std::filesystem::remove(f, ec);
+    ok = ok && !ec;
+  }
+  return ok;
 }
 
 std::filesystem::path series_settings_file(const std::string& data_root) {
@@ -102,9 +118,21 @@ void binds_in_our_words(ge::console::Console& con) {
   }
 }
 
-}  // namespace
+// The engine's `config.cfg` is the series' for the length of `run` (the console's own is the loaded
+// game's file, client/settings.hpp); a session's own config stays the one.
+void with_series_config(ge::console::Console& con, const std::filesystem::path& series,
+                        const std::function<void()>& run) {
+  if (series.empty() || !con.config_file().empty()) return run();
+  con.set_config_file(series);
+  run();
+  con.set_config_file({});
+}
 
-bool save_settings(ge::console::Console& con, const std::filesystem::path& series, bool to_series) {
+// Which config a save is for: the one in force, the series' even when the game has its own, or
+// the game's own, made when it has none.
+enum class SaveFor : uint8_t { in_force, series, game };
+
+bool write_settings(ge::console::Console& con, const std::filesystem::path& series, SaveFor to) {
   namespace con_ = ge::console;
   const bool split = !series.empty() && con.config_file().empty();
   binds_in_our_words(con);
@@ -123,11 +151,18 @@ bool save_settings(ge::console::Console& con, const std::filesystem::path& serie
                                     : con.save_text());
   // The game's own file first: what the series' config still holds for the game is there by then.
   // The catalog beside it: every setting described, for the player's CLI (console/catalog.hpp).
-  const bool own_written = con.write_file(con_::kConfigFile, own) &&
+  const bool one_file = !con.config_file().empty();
+  const bool leave = to == SaveFor::game && !split && !one_file;  // that file is every game's
+  const bool own_written = (leave || con.write_file(con_::kConfigFile, own)) &&
                            con.write_file(con_::kCatalogFile, con_::catalog_text(con.cvars()));
   // A game with its own config (classic/game_configs.hpp) keeps the player's changes there, and
   // the series' config stays as it was, so the other games never see them.
-  const bool game_own = !to_series && ge::classic::save_game_config(con);
+  const bool game_own =
+      to != SaveFor::series && !one_file && ge::classic::save_game_config(con, to == SaveFor::game);
+  // The game played is no one game's setting: kept in the series' config all the same, or the
+  // next start would open the one before.
+  if (split && game_own && con.cvars().find(kBaseGame) != nullptr)
+    with_series_config(con, series, [&con] { con_::keep_setting(con, kBaseGame); });
   if (split && !game_own &&
       !write_series(series, con_::saved_pretty(
                                 con, con.save_text({.binds = true,
@@ -155,6 +190,37 @@ bool save_settings(ge::console::Console& con, const std::filesystem::path& serie
   ge::core::output::status("shooters_edge: the settings were not saved: " + file.string() +
                            " cannot be written; next: check the game folder's permissions");
   return false;
+}
+
+}  // namespace
+
+bool save_settings(ge::console::Console& con, const std::filesystem::path& series, bool to_series) {
+  return write_settings(con, series, to_series ? SaveFor::series : SaveFor::in_force);
+}
+
+bool auto_save_settings(ge::console::Console& con, const std::filesystem::path& series) {
+  namespace con_ = ge::console;
+  con_::SaveTo to = con_::SaveTo::config;
+  with_series_config(con, series, [&] { to = con_::auto_save(con); });
+  if (to != con_::SaveTo::nothing)
+    return write_settings(con, series,
+                          to == con_::SaveTo::game_config ? SaveFor::game : SaveFor::in_force);
+  // A game added is no setting: it has a file of its own.
+  std::filesystem::path failed;
+  return series.empty() || !con.config_file().empty() ||
+         save_game_files(con.cvars(), series, false, &failed);
+}
+
+void add_auto_save_setting(ge::console::Console& con,
+                           const std::vector<std::filesystem::path>& series) {
+  ge::console::add_auto_save(con);
+  // The engine keeps a typed change at once in config.cfg: the series' here.
+  const auto keep = con.cvars().find(ge::console::kAutoSaveName)->on_change;
+  con.cvars().on_change(
+      ge::console::kAutoSaveName, [&con, &series, keep](const ge::console::Cvar& v) {
+        with_series_config(con, series.empty() ? std::filesystem::path() : series.back(),
+                           [&] { keep(v); });
+      });
 }
 
 void add_save_global_command(ge::console::Console& con,

@@ -12,11 +12,12 @@
 //   (client/cvar_layers.hpp).
 //   Beside each game, `<game folder>/settings/config.cfg` (`settings_dir`, the console's first
 //   search directory) keeps only that game's own meanings of shared names (Quake II's `crosshair`).
-//   Both are written (`save_settings`) when the menu closes, before another game is loaded and
-//   when the game quits, with the catalog of every setting beside the game's (`cvars.txt`,
-//   console/catalog.hpp), which the player's CLI (`secli settings`) describes and checks them by.
-//   A game folder's config from before the series config held everything: it is read as the
-//   game's own file and written back split.
+//   Both are written (`save_settings`; unasked by `auto_save_settings`, where `cfg_save_auto`
+//   says) when the menu closes, before another game is loaded and when the game quits, with the
+//   catalog of every setting beside the game's (`cvars.txt`, console/catalog.hpp), which the
+//   player's CLI (`secli settings`) describes and checks them by. A game folder's config from
+//   before the series config held everything: it is read as the game's own file and written back
+//   split.
 // - **The user info**: `topcolor` and `bottomcolor` (`add_user_info_cvars`, archived) and the
 //   console's `name` go to the listen server's slot 0 whenever one changes or the server is a new
 //   one (`send_user_info`); a lobby's team game keeps the team's colours over the player's own.
@@ -31,6 +32,7 @@
 // ge:keywords settings config-cfg save_settings settings_dir user-info topcolor bottomcolor name
 // ge:keywords skin model player-model series-config one-config series_settings_file
 // ge:keywords series_settings_files local-config portable relative-config cfg_save_global
+// ge:keywords cfg_save_auto auto_save_settings add_auto_save_setting auto-save
 // ge:keywords cl_speedjump cl_speedjump_view easy-jump
 // ge:keywords mouse_to_binds keys_to_menu mouse1 mwheelup customize-controls
 // ge:skill console input
@@ -58,6 +60,11 @@ inline constexpr std::string_view kSeriesMark = "// each game's own defaults are
 
 // `<basedir>/<game>/settings`.
 std::filesystem::path settings_dir(const std::string& basedir, const std::string& game);
+// `cfg_reset`'s part here: every config of `series` with the games' files (kept_games.hpp), the
+// loaded game's own and every other game's, so the next start is a first run in each. A named
+// config the player saved stays. False when one could not be deleted.
+bool remove_player_configs(const std::vector<std::filesystem::path>& series,
+                           const std::string& basedir, const std::string& game);
 // Every game folder's configs under `basedir`: `<game>/settings/config.cfg` and its own config
 // `config.<game>.cfg` (classic/game_configs.hpp), never a named one; what `cfg_reset` deletes.
 std::vector<std::filesystem::path> game_config_files(const std::string& basedir);
@@ -79,6 +86,16 @@ std::vector<std::filesystem::path> series_settings_files(const std::string& data
 // series' config is left as it was, unless `to_series` (`cfg_save_global`).
 bool save_settings(ge::console::Console& con, const std::filesystem::path& series = {},
                    bool to_series = false);
+// The save the window makes unasked (the menu closed, another game loaded, the quit), where
+// `cfg_save_auto` says (console/auto_save.hpp): 0 writes no config, only each game's folder in its
+// own file (kept_games.hpp); 1 is `save_settings`; 2 writes the loaded game's own config, made when
+// it has none, and of the series' config only the lines of what no one game's config may hold (the
+// choice itself, the game played). A session's own config is one file: 2 is 1 there.
+bool auto_save_settings(ge::console::Console& con, const std::filesystem::path& series = {});
+// `cfg_save_auto`, its choice kept in the series' config (`series.back()`; with none, the first
+// search directory's), whatever game is loaded. `series` outlives `con`.
+void add_auto_save_setting(ge::console::Console& con,
+                           const std::vector<std::filesystem::path>& series);
 // `cfg_save_global`: the settings written to the player's own series config (`series.front()`),
 // even when the program's own beside it is the one they are written to (`series_settings_files`).
 // `series` outlives `con`.

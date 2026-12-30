@@ -75,9 +75,17 @@ TimedemoStep tv_live_hold(const TvLive& live, const ge::tv::Watch& watch, Timede
   return TimedemoStep::frame;
 }
 
+std::string tv_notice(const ge::tv::Watch& watch) {
+  for (auto line = watch.chat.rbegin(); line != watch.chat.rend(); ++line)
+    if (line->who.empty()) return line->text;
+  return "";
+}
+
 std::string tv_waiting_line(const TvLive& live, ge::tv::Watch& watch, int64_t now_ms) {
   if (live.open || !watch.refused.empty() || !watch.error.empty()) return "";
   if (watch.ended) return "The broadcast is over";
+  if (watch.blocks == 0 && ge::tv::watch_starts(watch, now_ms).left_ms < 0)
+    if (std::string notice = tv_notice(watch); !notice.empty()) return notice;
   if (std::string said = ge::tv::starts_text(watch, now_ms); !said.empty()) return said;
   if (watch.blocks > 0) return "Starting";
   return watch.have_header ? "Waiting for the match..." : "Joining the broadcast...";

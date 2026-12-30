@@ -38,11 +38,7 @@ Answer picture(const CardPicture& p, bool see_through) {
   a.max_age_s = kPicturesMaxAgeS;
   std::vector<uint8_t> bytes;
   if (see_through) {
-    lab::Picture out;
-    out.width = p.width;
-    out.height = p.height;
-    out.rgba = p.rgba;
-    bytes = lab::encode_png(out);
+    bytes = lab::encode_png_rgba(p.width, p.height, p.rgba);
     a.type = "image/png";
   } else {
     bytes = card_jpeg(p);
@@ -128,24 +124,30 @@ std::string skin_link(std::string_view game) {
   return "<link rel=\"stylesheet\" href=\"/skin/" + html_escape(game) + ".css\">";
 }
 
+std::string fine_tag(const GameSkin& skin) {
+  return skin.fine > 0 ? "?fine" + std::to_string(skin.fine) : "";
+}
+
 std::string skin_css(std::string_view game, const GameSkin& skin) {
   const std::string at = ".s-" + std::string(game), url = "url(/skin/" + std::string(game) + "/";
-  const char* crisp = skin.smooth ? "auto" : "pixelated";
+  const char* crisp = skin.smooth ? "auto" : "pixelated";  // the banner and the tile
+  const char* letters = skin.smooth || skin.fine > 0 ? "auto" : "pixelated";
   std::string css =
       at + ",html.skin" + at + "[class]{--bg:" + colour(skin.ground) +
       ";--panel:" + colour(skin.panel) +
       ";--panel2:color-mix(in srgb,var(--panel) 80%,var(--line));--ink:" + colour(skin.ink) +
       ";--dim:" + colour(skin.dim) + ";--line:" + colour(skin.line) +
       ";--accent:" + colour(skin.accent) + ";--accent-ink:#fff;--hot:" + colour(skin.ink) +
-      ";--px:" + crisp + ";color-scheme:dark}\n";
+      ";--px:" + letters + ";color-scheme:dark}\n";
   if (skin.letters.width >= 16) {
-    char gap[32];
+    char gap[32], pitch[32];
+    std::snprintf(pitch, sizeof pitch, "%.6g", double(skin.pitch));
     std::snprintf(gap, sizeof gap, "-%d.%02dem", skin.spacing / 100, skin.spacing % 100);
-    const std::string sheet = "var(--sheet," + url + "letters.png))";
+    const std::string sheet = "var(--sheet," + url + "letters.png" + fine_tag(skin) + "))";
     // Said for a card on another game's page too: that rule is the stronger one, and it takes back
     // everything the page's own letters set.
-    css += at + " .gl i,.skin " + at + " .gl i{margin-right:" + gap + ";image-rendering:" + crisp +
-           ";";
+    css += at + " .gl i,.skin " + at + " .gl i{margin-right:" + gap +
+           ";image-rendering:" + letters + ";--gp:" + pitch + ";";
     css += skin.tint
                ? "background-image:none;-webkit-mask-image:" + sheet + ";mask-image:" + sheet +
                      ";background-color:var(--c,var(--ink))}\n"
@@ -245,12 +247,21 @@ bool skin_answer(const Stills* stills, std::string_view path, Answer& out) {
     out = Answer{};
     out.type = "text/css";
     out.body = skin_css(rest, *skin);
-    out.max_age_s = kPicturesMaxAgeS;
+    // While finer letters are on their way the page asks for this again.
+    out.max_age_s = stills->fine_awaited(rest) ? 10 : kPicturesMaxAgeS;
     return true;
   }
   const GameSkin* skin = stills->skin(rest.substr(0, slash));
   if (skin == nullptr) return false;
   const std::string_view name = rest.substr(slash + 1);
+  if (const auto file = skin->files.find(name);
+      file != skin->files.end() && !file->second.empty()) {
+    out = Answer{};
+    out.type = "image/png";
+    out.max_age_s = kPicturesMaxAgeS;
+    out.body.assign(file->second.begin(), file->second.end());
+    return true;
+  }
   const bool letters = name == "letters.png";
   const CardPicture* p = letters                ? &skin->letters
                          : name == "banner.jpg" ? &skin->banner

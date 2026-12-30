@@ -90,6 +90,7 @@
 #include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/freeze_watch.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/game_screen.hpp"
@@ -302,6 +303,7 @@ struct MainEarly {
   shooters_edge::client::CoopMode coop_mode;  // sv_coop and its settings (client/coop_mode.hpp)
   ViewFrom view_from;  // r_viewfrom and viewfrom: a picture of one spot (client/view_from.hpp)
   ge::render::GpuDebug gpu_debug;  // gpustats and gpudebug (render/gpu_debug.hpp)
+  FreezeWatch freeze;              // a long frame's line in the console (freeze_watch.hpp)
   int speeds = 0;                  // r_speeds (render/debug_views.hpp): the frame's counters
   ge::render::SpeedsWatch speeds_watch;
   RenderWords render_words;  // `sky` and `timerefresh` (client/render_words.hpp)

@@ -175,6 +175,9 @@ constexpr Entry kQ3[] = {
     row(Switch{"prefs", "cg_lagometer", "LAGOMETER", "The connection's graph at the lower right."}),
     row(Pick{"prefs", "ruleset", "RULESET",
              "Fair play: nothing that helps and that the original game did not have.", kRulesets}),
+    row(Pick{"prefs", "cfg_save_auto", "SAVE ON EXIT",
+             "Your settings, saved for you. PER GAME: each game its own. OFF: only by cfg_save.",
+             kSaveOnExit}),
     leave("prefs"),
 
     // ESCAPE in an arena.

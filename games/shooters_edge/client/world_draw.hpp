@@ -42,6 +42,7 @@
 #include "render/view.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/freeze_watch.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/reload_watch.hpp"
 #include "shooters_edge/client/room_ear.hpp"
@@ -203,15 +204,19 @@ double time_refresh(ge::gpu::Device& device, WorldDraw& w, ge::render::FrameView
 
 // A WARM-UP frame of a world not shown yet, from `view` (where the player will see it from first):
 // nothing drawn but its sky's tables and at most `cubes` new shadow cubes (each the map drawn six
-// times, about 6 ms of GPU on dm6; a map's first frame shown would draw every one at once). True
-// once every caster near the view has its cube: the world can be shown with no hitch.
-bool warm_world(ge::gpu::Device& device, WorldDraw& w, const ge::render::FrameView& view,
-                int cubes);
+// times, about 6 ms of GPU on dm6; a map's first frame shown would draw every one at once). Once
+// every caster near the view has its cube, or on the `last` frame the caller gives it, a whole
+// frame with a shot going off is drawn where nobody sees it (world_draw_warm.cpp), so the driver
+// has readied what the first shot draws. True then: the world can be shown with no hitch.
+bool warm_world(ge::gpu::Device& device, WorldDraw& w, const ge::render::FrameView& view, int cubes,
+                bool last);
 
 // The way to the sun (engine frame, unit) a frame drawn from `view` lights the map with: the map's
 // own sky, at the picture's sv_hour.
 void world_sun(const WorldDraw& w, ge::render::FrameView view, double out[3]);
 
+// The passes of a frame that drew something, told to the watch over long frames (freeze_watch.hpp).
+void watch_passes(FreezeWatch& watch, const ge::render::FrameStats& drawn);
 // The number of the frame `w` drew last, from 1: what a GPU reading names its frame by.
 uint64_t world_frame(const WorldDraw& w);
 // The GPU's newest reading into `p`: the span and the passes of the frame it is OF, a frame or more
