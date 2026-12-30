@@ -584,6 +584,66 @@ TEST(every_look_lays_out_on_the_screen_at_a_desktop_and_an_upright_phone) {
   }
 }
 
+TEST(no_look_draws_a_count_over_the_picture_beside_it_in_a_packs_wide_letters) {
+  // A glyph sheet's letters are as wide as they are high, twice a charset's: three figures of
+  // them are the widest count.
+  se::HudArt wide = se::free_art();
+  wide.glyphs = ui::make_image(128, 128, {1, 1, 1, 1});
+  wide.digits_at = 18;
+  wide.finish();
+  // The figures' sheet holds them alone: nothing over a figure to bleed into it.
+  CHECK(wide.figures.rgba[3] == 0);
+  CHECK(wide.figures.rgba[(size_t{8} * 128 + 2 * 8) * 4 + 3] == 255);
+  se::Status s = armed();
+  s.ammo = {100, 200, 100, 999};
+  for (const se::HudArt* set : {&art(), static_cast<const se::HudArt*>(&wide)})
+    for (const char* look : {"modern", "arena", "tactical", "compact"})
+      for (const char* guns : {"look", "ammo"}) {
+        se::Hud hud = se::make_hud();
+        ge::console::Console con;
+        se::add_cvars(con, hud);
+        con.execute(std::string("hud_style ") + look + "; hud_guns " + guns);
+        se::fill_hud(hud, s, *set);
+        int counts = 0;
+        for (size_t i = 0; i < hud.layout.size(); ++i) {
+          const gh::Content& c = hud.layout[i].content;
+          if (!c.on || c.face != &set->count_face) continue;
+          for (const gh::Cell& cell : c.cells) {
+            if (cell.text != "100" && cell.text != "200" && cell.text != "999") continue;
+            ++counts;
+            CHECK(gh::text_width(*c.face, hud.layout[i].spec.strip.text_size, cell.text) <= cell.w);
+          }
+        }
+        CHECK(std::string_view(guns) != "ammo" || counts == 4);
+        // Everything stays on the screen with the wider counts.
+        const gh::Style st = se::hud_style(*set);
+        for (const auto& [w, h] :
+             {std::pair{1280, 720}, std::pair{390, 844}, std::pair{480, 270}}) {
+          ui::DrawList dl;
+          dl.begin(w, h);
+          const gh::Frame f = hud.layout.frame(w, h, st);
+          for (const gh::Placed& p : hud.layout.draw(dl, f, st))
+            CHECK_MSG(gh::layout_problems(f, {p}).empty(),
+                      std::string(look) + " " + std::to_string(w));
+        }
+      }
+}
+
+TEST(the_modern_looks_big_figures_are_the_packs_own_numbers) {
+  se::HudArt pack = se::free_art();
+  pack.glyphs = ui::make_image(128, 128, {1, 1, 1, 1});
+  pack.finish();
+  se::Hud hud = se::make_hud();
+  se::Status s = armed();
+  s.health = 20;
+  se::fill_hud(hud, s, pack);
+  const auto& health = hud.layout[static_cast<size_t>(hud.layout.find("health"))];
+  CHECK(health.spec.kind == gh::Kind::digits && health.content.sheet == &pack.sheet);
+  CHECK(health.content.value == "20" && health.content.alt);  // low: the alarm numbers
+  se::fill_hud(hud, s, art());                                // the free set's again
+  CHECK(health.spec.kind == gh::Kind::big);
+}
+
 TEST(the_classic_set_loads_by_the_packs_names_and_a_missing_one_is_named) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_se_hud_classic_art_test";
@@ -606,7 +666,7 @@ TEST(the_classic_set_loads_by_the_packs_names_and_a_missing_one_is_named) {
   CHECK(se::classic_art(dir, &a, &error));
   CHECK(a.density == 1 && a.digits_at == 18);
   CHECK(a.crosshair.width == 8 && a.crosshair.height == 8);  // the sheet's '+' cell
-  CHECK(a.count_face.sheet == &a.glyphs);
+  CHECK(a.count_face.sheet == &a.figures);
   std::filesystem::remove(dir / "face_p3.png");
   CHECK(!se::classic_art(dir, &a, &error));
   CHECK(error.find("face_p3") != std::string::npos);
@@ -654,7 +714,7 @@ TEST(the_classic_set_reads_straight_from_the_packs_wad_in_the_palettes_colours) 
   CHECK(a.bar.rgba[7] == 0);                              // index 255 see-through
   CHECK(a.glyphs.width == 128 && a.glyphs.rgba[3] == 0);  // index 0 see-through in the sheet
   CHECK(a.crosshair.rgba[0] == 9 && a.crosshair.rgba[3] == 255);
-  CHECK(a.count_face.sheet == &a.glyphs);
+  CHECK(a.count_face.sheet == &a.figures);
 
   // Enhanced: the bar and the glyph sheet from the upgrade at four times the pixels, the rest the
   // pack's scaled up nearest to the same density, every picture the same size in art pixels.
@@ -670,7 +730,23 @@ TEST(the_classic_set_reads_straight_from_the_packs_wad_in_the_palettes_colours) 
     CHECK(big.bar.width == 1280 && big.bar.rgba[0] == 128);                     // the upgrade's
     CHECK(big.inventory_bar.width == 1280 && big.inventory_bar.rgba[0] == 40);  // the pack's, x4
     CHECK(big.glyphs.width == 512 && big.crosshair.width == 32);
-    CHECK(big.digit[0].width == 96 && big.count_face.sheet == &big.glyphs);
+    CHECK(big.digit[0].width == 96 && big.count_face.sheet == &big.figures);
+  }
+
+  // The letters and the numbers alone drawn large (a hub's page): each at its own density, the
+  // rest as the pack has it, and the crosshair, cut from the letters, at theirs.
+  {
+    const se::PictureUpgrade upgrade = [](std::string_view name, int w, int h, ge::ui::Image* out) {
+      if (name != "conchars" && name.find("num_") == std::string_view::npos) return uint32_t{0};
+      *out = ge::ui::make_image(w * 4, h * 4, {0.5f, 0.5f, 0.5f, 1});
+      return uint32_t{4};
+    };
+    se::HudArt sharp;
+    CHECK_MSG(se::classic_art_from_packs(find, &sharp, &error, upgrade), error);
+    CHECK(sharp.density == 1 && sharp.bar.width == 320);
+    CHECK(sharp.glyphs.width == 512 && sharp.glyphs.rgba[0] == 128);
+    CHECK(sharp.crosshair.width == 32 && sharp.crosshair_density == 4);
+    CHECK(sharp.digit[0].width == 96 && sharp.sheet.density == 4);
   }
 
   // hud_art: auto and classic draw the packs' set, free the game's own; a pack with no set

@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_hud_test.cpp
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
 
+#include <algorithm>
 #include <array>
 #include <fstream>
 #include <iterator>
@@ -166,7 +167,9 @@ bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* erro
     return false;
   }
   // The set's density: the first picture's enhanced scale (the bar's), 1 with no upgrade.
-  uint32_t density = 0;
+  // The letters and the numbers may be sharper than the rest (a page that draws them alone large,
+  // client/page_letters.hpp): each kind's density is its first picture's, never under the set's.
+  uint32_t density = 0, letters = 0, numbers = 0;
   const PictureFind pictures = [&](std::string_view name, ui::Image* img) {
     const ge::vfs::WadEntry* e = ge::vfs::wad_find(wad, name);
     if (e == nullptr) return false;
@@ -181,14 +184,20 @@ bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* erro
     ui::Image big;
     const uint32_t k = upgrade ? upgrade(name, p.width, p.height, &big) : 0;
     if (density == 0) density = k == 0 ? 1 : k;
-    if (k > 0 && density % k == 0)  // a copy at the set's density, or a whole step under it
-      *img = ui::scaled_nearest(big, static_cast<int>(density / k));
+    uint32_t& kind = sheet                                                   ? letters
+                     : name.starts_with("num_") || name.starts_with("anum_") ? numbers
+                                                                             : density;
+    if (kind == 0) kind = std::max(k, density);
+    if (k > 0 && kind % k == 0)  // a copy at its kind's density, or a whole step under it
+      *img = ui::scaled_nearest(big, static_cast<int>(kind / k));
     else
-      *img = ui::scaled_nearest(*img, static_cast<int>(density));
+      *img = ui::scaled_nearest(*img, static_cast<int>(kind));
     return true;
   };
   if (!classic_art(pictures, "the packs' gfx.wad", out, error)) return false;
   out->density = static_cast<float>(density);
+  if (letters != density) out->crosshair_density = static_cast<float>(letters);  // cut from them
+  if (numbers != density) out->digit_density = static_cast<float>(numbers);
   out->palette.assign(palette.begin(), palette.end());  // crosshair_color's indices
   out->finish();
   return true;
