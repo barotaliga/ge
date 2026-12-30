@@ -61,6 +61,9 @@ inline constexpr std::string_view kLayerEngine = "engine";
 inline constexpr std::string_view kLayerShooter = "shooter";
 inline constexpr std::string_view kLayerClassic = "classic";
 inline constexpr std::string_view kLayerShell = "shell";
+// Each classic game's folder (`fs_basedir_<id>`): every game's like the shell's, kept in a file of
+// its own (kept_games.hpp) and so left out of the series' config.
+inline constexpr std::string_view kLayerInstalls = "installs";
 
 // "game:<id>": the layer of a game's own settings.
 std::string game_layer(std::string_view game_id);

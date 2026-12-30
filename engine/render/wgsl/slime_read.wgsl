@@ -106,6 +106,12 @@ fn slime_luma(c: vec3f) -> f32 {
   return dot(c, vec3f(0.2126, 0.7152, 0.0722));
 }
 
+// How strongly it glows where the light on a level face is `lit` of a white one's: whole in a lit
+// room, a glimmer in a dark one, where the same glow would read as a lamp under the pool.
+fn slime_glows(lit: f32) -> f32 {
+  return mix(0.15, 1.0, smoothstep(0.0, 0.5, lit));
+}
+
 // Its hue at a luminance of 1, and that hue run toward the pale yellow an acid boils at
 // (`hue`: slime_hue's, worked out once a pixel).
 fn slime_hue() -> vec3f {

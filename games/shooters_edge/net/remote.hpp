@@ -63,6 +63,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -177,8 +178,9 @@ struct RconAway {
 
 // Settings of the game loaded that its server reads from a player's user info: told at the join
 // and whenever one moves. Quake III Arena's `cg_autoswitch` is whether a weapon picked up is
-// taken in hand, which that game's server decides for a seat sending the shared command.
-inline constexpr const char* kGameInfoSettings[] = {"cg_autoswitch"};
+// taken in hand, which that game's server decides for a seat sending the shared command; Quake's
+// `w_rank` the order its servers' best weapon is picked in.
+inline constexpr const char* kGameInfoSettings[] = {"cg_autoswitch", "w_rank"};
 
 struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the window's, by name
   // In the order that packs it (the lint holds the padding).
@@ -230,7 +232,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::string seen_top, seen_bottom;
   // The loaded game's own settings its server reads from the user info (`kGameInfoSettings`),
   // as last told.
-  std::string seen_game_info[1];
+  std::string seen_game_info[std::size(kGameInfoSettings)];
   sp::ChannelTrace trace;  // showpackets, showdrop: the channel's lines (add_remote_commands)
   ge::net::Rates rates;    // $cl_pps, $cl_mps, $net_uprate, $net_dnrate (remote_macros.hpp)
   // Lerp: the last two frames' entities as read (by number), before anything drawn moved them.
@@ -294,10 +296,17 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   ge::classic::OriginalPrediction original;
   const std::vector<sh::BrushModel>* original_for = nullptr;
   int original_level = -1;
-  sh::MoveCmd hands;         // the window's command, sent at the next tick (an impulse held to it)
-  uint8_t taps = 0;          // buttons down in a window frame since the last tick, sent with it
-  bool walking = false;      // the hands move at a walk (`cl_run` against `+speed`)
-  bool keys_caught = false;  // the console, a menu or a chat line has the keys
+  sh::MoveCmd hands;  // the window's command, sent at the next tick (an impulse held to it)
+  uint8_t taps = 0;   // buttons down in a window frame since the last tick, sent with it
+  // A spectator just joined, on a server whose own rules hold the camera (`follow_due`).
+  struct FirstFollow {
+    bool on = false;  // still to follow somebody by itself
+    int players = 0;  // how many there were when last asked, and how often since
+    int asks = 0;
+    int64_t asked_us = 0;
+  } first_follow;
+  bool walking = false;             // the hands move at a walk (`cl_run` against `+speed`)
+  bool keys_caught = false;         // the console, a menu or a chat line has the keys
   double mouse_x = 0, mouse_y = 0;  // the pointer's counts since the last command sent
   std::vector<SentCommand> sent;    // this join's commands with their counts (match_record.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
@@ -438,6 +447,12 @@ bool remote_connect(Remote& r, const std::string& address, const JoinConfig& cfg
 // Joins over a transport already open (the simulated network's, in tests and labs); on a module's
 // own protocol when `r.game` names one.
 void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg);
+// THE FIRST FOLLOW, for a game whose server holds a spectator's camera (Quake II's, Quake III
+// Arena's; QuakeWorld's client holds its own, q1/net/qw_follow.hpp): true when a spectator who has
+// just joined should ask the server for a player to follow. `free` he flies free, `players` the
+// others in the game. Asked every two seconds, three times at most until their number changes;
+// over once he follows somebody, or presses or moves himself.
+bool follow_due(Remote& r, bool free, int players);
 // Logs in by the account file at `path` on every server whose master it names (the window's: the
 // game CLI's `<state>/account.txt`). `unix_us` is the wall clock (the ask runs on it, apart from
 // the game's tick clock); `link`, when given, is the socket the master is asked over (the simulated

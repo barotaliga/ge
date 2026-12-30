@@ -646,9 +646,8 @@ a diagnostic (diagnostics print `rtmps://…/<key hidden>`), and never in the tr
   name, which is the key.
 - There is no `stream_key` setting and no command that takes one, since a setting is echoed and
   saved. A key pasted with the address into `stream_server` is taken out of the setting at once
-  and handed to the game to keep, and an address that cannot be read is not kept at all. A
-  program with nobody at it reads `GE_STREAM_KEY`. (The console's own history holds whatever a
-  player types there, so the key's place is the menu's form.)
+  and handed to the game to keep, and an address that cannot be read is not kept at all. (The console's
+  own history holds whatever a player types there, so the key's place is the menu's form.)
 - `rtmp://` without TLS is refused except to this machine, and a server whose certificate the
   system does not trust is sent nothing.
 - The lab looks for its key in every metric, table, note, failure and file it wrote, and fails on

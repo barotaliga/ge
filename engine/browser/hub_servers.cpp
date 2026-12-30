@@ -93,19 +93,23 @@ void stream(net::StatusStream& s, std::string_view field, const JsonValue& v) {
     s.flags = net::kStreamLocked;
 }
 
+// A field of a server's by its kind. Named out here: MSVC refuses `std::string net::ServerInfo::*`
+// written inside a template's arguments in a class of its own.
+using Word = std::string net::ServerInfo::*;
+using Count = int net::ServerInfo::*;
+
 struct Reading {
   HubServer server;
   bool answered = false;
 
   void take(std::string_view path, const JsonValue& v) {
     net::ServerInfo& s = server.info;
-    static const std::map<std::string_view, std::string net::ServerInfo::*> kWords = {
-        {"name", &net::ServerInfo::name},
-        {"map", &net::ServerInfo::map},
-        {"mode", &net::ServerInfo::mode},
-        {"phase", &net::ServerInfo::state},
-        {"country", &net::ServerInfo::country}};
-    static const std::map<std::string_view, int net::ServerInfo::*> kCounts = {
+    static const std::map<std::string_view, Word> kWords = {{"name", &net::ServerInfo::name},
+                                                            {"map", &net::ServerInfo::map},
+                                                            {"mode", &net::ServerInfo::mode},
+                                                            {"phase", &net::ServerInfo::state},
+                                                            {"country", &net::ServerInfo::country}};
+    static const std::map<std::string_view, Count> kCounts = {
         {"time_left_s", &net::ServerInfo::time_left_s},
         {"max_players", &net::ServerInfo::max_players},
         {"max_spectators", &net::ServerInfo::max_spectators},

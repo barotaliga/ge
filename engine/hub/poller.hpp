@@ -11,6 +11,7 @@
 // the first update on and never dropped, so a server no master knows (a match hosted on this
 // machine) shows the moment it answers. THE GAMES SHOWN (`shown`): a record it refuses is kept
 // unread (`have` false, `hidden` true): the pages pass it by, and it is asked again in its turn.
+// A forward is never asked about: it carries every game and names none.
 //
 // The periods follow the design: the list every `list_us`, each node's status every `status_us`,
 // or every `busy_us` while a human plays there or a broadcast carries it (the pages want
@@ -50,7 +51,7 @@ struct PollerConfig {
   int max_nodes = 4096;
   uint64_t seed = 0;
   std::vector<net::Address> servers;              // asked by hand (above)
-  std::function<bool(const net::Status&)> shown;  // unset: every record
+  std::function<bool(const net::Status&)> shown;  // unset: every record; never a forward's
 };
 
 struct HubNode {

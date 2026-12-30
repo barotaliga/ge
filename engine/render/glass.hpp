@@ -90,7 +90,18 @@ struct GlassLamp {
   // The share of `light` its image shines with; ground glass and dust keep it whole. Below 1 where
   // what gives the light is drawn dimmer than its light says, as a burst is.
   float image = 1;
+  // An aimed lamp (a flashlight): the way it shines, unit, and the cosines its cone is whole inside
+  // and dark outside, smooth between them. An outer cosine of -1: it shines every way.
+  float dir[3] = {0, 0, 1};
+  float cone_cos[2] = {-1, -1};
+  float core = 0;   // m: it falls off as 1 / (d^2 + core^2), for a lamp whose strength is told so
+  float reach = 0;  // m: it fades to nothing there; 0: no end
 };
+
+// The share of a lamp's `light` that lights a face turned to it at world `at`, 1/m^2 (glass.wgsl's
+// and portal_water.wgsl's `lamp_lights`): the cone, the fall-off and the reach. `least`: the square
+// of the nearest it is told apart from, m^2.
+[[nodiscard]] double glass_lamp_lights(const GlassLamp& lamp, const double at[3], double least);
 
 // The faces the game draws this frame: `count` faces of one room from `first` on.
 struct GlassWork {

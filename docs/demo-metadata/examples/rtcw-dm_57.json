@@ -1,0 +1,40 @@
+{
+  "format": "demo-metadata",
+  "version": "1.0",
+  "generator": {"name": "example", "version": "1"},
+  "generated": "2026-12-30T12:00:00Z",
+  "filename": "mp_beach.dm_57",
+  "size": 2801200,
+  "sha256": "91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb91cb",
+  "modified": "2003-02-14T22:10:00Z",
+  "game": "rtcw",
+  "recording": {"type": "dm_57", "protocol": 57, "view": "player", "seen_by": [1]},
+  "start": "2003-02",
+  "duration_ms": 505000,
+  "maps": ["mp_beach"],
+  "players": [
+    {
+      "id": 1,
+      "name": "lee",
+      "present": [{"from_ms": 0, "to_ms": 505000, "as": "player", "team": "allies"}]
+    },
+    {
+      "id": 2,
+      "name": "max",
+      "present": [{"from_ms": 0, "to_ms": 505000, "as": "player", "team": "axis"}]
+    }
+  ],
+  "matches": [
+    {
+      "map": "mp_beach",
+      "mode": "objective",
+      "start_ms": 8000,
+      "end_ms": 488000,
+      "end": "limit",
+      "teams": [{"name": "axis"}, {"name": "allies"}],
+      "players": [{"player": 2, "team": "axis"}, {"player": 1, "team": "allies"}],
+      "winner": {"team": "axis"}
+    }
+  ],
+  "sources": {"start": "external"}
+}

@@ -273,6 +273,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
 
   // THE LIGHT IN IT.
   let light = sun * max(frame.sun.y, 0.0) + in.sky.rgb;
+  let glows = slime_glows(slime_luma(light) / (PI * white));
   let own = in.own;
   let hue = in.hue;
   let K = body.absorb.rgb;
@@ -316,10 +317,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   inside *= clamp(1.0 + 5.0 * hs.x + 0.6 * dot(hs.yz, vec2f(0.35, 0.25)), 0.4, 2.2);
   // Its own light hangs in the threads and breathes.
   let breath = 1.0 + body.glow.w * sin(t * 0.7 + value_noise(p * 0.3) * 6.0);
-  inside += body.glow.rgb * frame.world.y / kSunLuxCd * breath * (0.18 + 2.6 * threads * threads + 0.5 * threads);
+  inside += body.glow.rgb * glows * frame.world.y / kSunLuxCd * breath * (0.18 + 2.6 * threads * threads + 0.5 * threads);
   // A slime that bites glows where it is densest, however little it was given: it answers the
-  // room's light in its own colour, so its threads burn in a dark hall.
-  inside += mix(hue, vein_hue, marble.y) * white * bites * breath * 0.24 * threads * threads;
+  // room's light in its own colour, so its threads burn in a lit hall and glimmer in a dark one.
+  inside += mix(hue, vein_hue, marble.y) * white * glows * bites * breath * 0.24 * threads * threads;
 
   // WHAT IT DISSOLVED: threads of blood, browning as they are eaten.
   let bled = smoothstep(0.03, 0.5, s0.a * (0.55 + 0.9 * s0.b));
@@ -329,7 +330,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   // IT EATS: brighter, paler, seething, lit from inside.
   let seethe = 0.55 + 0.9 * value_noise(p * 13.0 + vec2f(t * 2.0, -t * 2.7)) * mix(0.6, 1.0, fine);
   let boil = clamp(react, 0.0, 1.6) * seethe;
-  let burn_light = slime_boil(hue, 0.35 + 0.7 * boil) * (white * 0.16 + slime_luma(inside) * 0.6) * boil *
+  let burn_light = slime_boil(hue, 0.35 + 0.7 * boil) * (white * glows * 0.16 + slime_luma(inside) * 0.6) * boil *
                    (0.45 + 2.2 * foam.w * bubbled + 1.1 * marble.y);
 
   // The froth's own whiteness, and what a bubble's skin shows: lighter at the top, dark at its foot.
@@ -413,7 +414,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   // Where it touches a wall or a thing standing in it: a bright fizzing line over a dark wet one.
   into *= mix(0.55, 1.0, smoothstep(0.0, 0.02, gap));
-  into += slime_boil(hue, 0.5) * (slime_luma(inside) * 0.7 + white * 0.015) * rim * (0.3 + 0.9 * bubbled) *
+  into += slime_boil(hue, 0.5) * (slime_luma(inside) * 0.7 + white * glows * 0.015) * rim * (0.3 + 0.9 * bubbled) *
           step(0.01, own_rate);
 
   // THE GLOSS.
@@ -459,7 +460,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let around = (1.0 - cs) * (1.0 - cs);
     let skin = (own * mix(0.7, 2.6, around) + vein_hue * own_luma * 2.2 * around) * light / PI *
                    (0.7 + 0.5 * m.y) +
-               body.glow.rgb * frame.world.y / kSunLuxCd * (1.0 + 5.0 * around);
+               body.glow.rgb * glows * frame.world.y / kSunLuxCd * (1.0 + 5.0 * around);
     let hollow = c * mix(0.16, 0.5, dome.thin);
     let rm = reflect(dir, m);
     let rmu = normalize(vec3f(rm.x, max(rm.y, 0.02), rm.z));

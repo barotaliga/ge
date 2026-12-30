@@ -43,6 +43,7 @@ ThingsDrawn Q3Things::lent_frame(const ThingsFrame& f) {
   gun_shift_ = gun_shift_of(f);
   shared_ = q3_shared_fx(f.picture, f.classic);
   holograms_ = f.picture != nullptr && f.picture->ce.respawns && !f.classic;
+  powers_drawn_ = f.picture != nullptr && f.picture->ce.powerups && !f.classic;
   list_.lights = {};  // the rules' blasts and flashes are the frame's own lights
   list_.fogs = {};
   if (f.classic) list_.fogs = f.map->fogs;
@@ -76,6 +77,7 @@ ThingsDrawn Q3Things::lent_frame(const ThingsFrame& f) {
   casters_.insert(casters_.end(), thing_casters_.begin(), thing_casters_.end());
   ThingsDrawn drawn{list_.placed(), lights_, casters_, touches_, strikes_, false};
   drawn.held_first = held_first_, drawn.held_count = held_count_;
+  drawn.held_powers = held_powers_, drawn.held_solid = held_solid_;
   return drawn;
 }
 

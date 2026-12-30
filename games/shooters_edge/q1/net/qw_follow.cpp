@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_qw_follow_test.cpp
 #include "shooters_edge/q1/net/qw_follow.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 
@@ -25,6 +27,15 @@ int top_fragger(const QwClientEnd& c) {
   return best;
 }
 
+// The server told whom the camera is on, when that changed or the player's records stay away.
+void tell_server(QwFollow& f, QwClientEnd& c) {
+  const bool lost = f.slot >= 0 && !follow_seen(f, c) && c.now - f.told_at >= kFollowLostS;
+  if (f.slot == f.told && !lost) return;
+  client_command(c, f.slot >= 0 ? "ptrack " + std::to_string(f.slot) : "ptrack");
+  f.told = f.slot;
+  f.told_at = c.now;
+}
+
 }  // namespace
 
 bool follow_candidate(const QwClientEnd& c, int k) {
@@ -34,6 +45,12 @@ bool follow_candidate(const QwClientEnd& c, int k) {
   if (info_get(c.userinfos[k], "name").empty()) return false;
   const std::string spec = info_get(c.userinfos[k], "*spectator");
   return spec.empty() || spec == "0";
+}
+
+bool follow_seen(const QwFollow& f, const QwClientEnd& c) {
+  if (f.slot < 0 || f.slot >= 32 || !c.player_seen[f.slot]) return false;
+  const double at = c.player_at[f.slot];
+  return at >= f.since && c.now - at < kFollowLostS;
 }
 
 void follow_tick(QwFollow& f, QwClientEnd& c) {
@@ -57,10 +74,7 @@ void follow_tick(QwFollow& f, QwClientEnd& c) {
     f.died_at = -1;
     f.moved = false;
   }
-  if (f.slot != f.told) {
-    client_command(c, f.slot >= 0 ? "ptrack " + std::to_string(f.slot) : "ptrack");
-    f.told = f.slot;
-  }
+  tell_server(f, c);
 }
 
 sh::MoveCmd follow_command(QwFollow& f, QwClientEnd& c) {
@@ -76,6 +90,23 @@ sh::MoveCmd follow_command(QwFollow& f, QwClientEnd& c) {
     f.moved = true;
   }
   return cmd;
+}
+
+void follow_eye(FollowEye& e, int slot, sh::Vec3f origin, sh::Vec3f velocity, sh::Vec3f angles,
+                double dt) {
+  constexpr float kPlacePerS = 12, kTurnPerS = 45;  // the share of what is off made up, a second
+  const auto step = static_cast<float>(dt);
+  const sh::Vec3f carried = e.at + velocity * step;
+  if (e.slot != slot || sh::length(origin - carried) > kFollowSnapU) {
+    e = {slot, origin, angles};
+    return;
+  }
+  e.at = carried + (origin - carried) * std::min(1.0f, kPlacePerS * step);
+  const float turn = std::min(1.0f, kTurnPerS * step);
+  const auto toward = [turn](float from, float to) {  // the short way round
+    return from + std::remainder(to - from, 360.0f) * turn;
+  };
+  e.angles = {toward(e.angles.x, angles.x), toward(e.angles.y, angles.y), angles.z};
 }
 
 int follow_next(const QwClientEnd& c, int from, int step) {
@@ -99,6 +130,13 @@ bool follow_by_hand(QwHandFollow& h, QwClientEnd& c, sh::MoveCmd& cmd, sh::Vec3f
     h.high = false;  // the player's own pick: cam_hightrack off, as a demo's pick turns it off
     h.high_dropped = true;
   }
+  const int before = f.slot;
+  if (h.first) {
+    const bool own = pressed(sh::kButtonAttack) || pressed(sh::kButtonJump) || cmd.forward != 0 ||
+                     cmd.side != 0 || cmd.up != 0;
+    if (!own && !h.high) f.slot = top_fragger(c);
+    if (own || h.high || f.slot >= 0) h.first = false;
+  }
   if (h.high) {
     follow_tick(f, c);  // the top fragger, told to the server
   } else if (pressed(sh::kButtonAttack)) {
@@ -110,11 +148,9 @@ bool follow_by_hand(QwHandFollow& h, QwClientEnd& c, sh::MoveCmd& cmd, sh::Vec3f
   }
   if (f.slot >= 0 && !follow_candidate(c, f.slot)) f.slot = follow_next(c, f.slot, 1);
   if (f.slot >= 0) h.last = f.slot;
-  if (f.slot != f.told) {
-    client_command(c, f.slot >= 0 ? "ptrack " + std::to_string(f.slot) : "ptrack");
-    f.told = f.slot;
-    f.moved = false;
-  }
+  if (f.slot != f.told) f.moved = false;
+  if (f.slot != before) f.since = c.now;
+  tell_server(f, c);
   if (f.slot < 0) return false;
   sh::MoveCmd follow = follow_command(f, c);
   const PlayerState& p = c.players[f.slot];

@@ -60,7 +60,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   lights_.clear();
   casters_.clear();
   thing_casters_.clear();
-  held_count_ = 0;
+  held_count_ = held_powers_ = held_solid_ = 0;
   touches_.clear();
   strikes_.clear();
   cast_.clear();
@@ -111,6 +111,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   // Every light before any mesh: a model is lit by all of the frame's.
   shared_ = q3_shared_fx(f.picture, f.classic);
   holograms_ = f.picture != nullptr && f.picture->ce.respawns && !f.classic;
+  powers_drawn_ = f.picture != nullptr && f.picture->ce.powerups && !f.classic;
   collect_lights(*scene, order_);
   if (f.classic && q3_worn_fx(wear_)) collect_worn_lights(*f.fx);
   list_.lights = lights_;
@@ -162,6 +163,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   q3_strikes(*scene, strikes_);
   ThingsDrawn drawn{list_.placed(), lights_, casters_, touches_, strikes_, list_.casts};
   drawn.held_first = held_first_, drawn.held_count = held_count_;
+  drawn.held_powers = held_powers_, drawn.held_solid = held_solid_;
   return drawn;
 }
 

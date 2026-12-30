@@ -66,6 +66,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/servers.md`](docs/servers.md) | Servers for every multiplayer game (M53): the one core a game plugs into, listen and dedicated, `server.cfg` in layers, meta-cvars, the lobby and the match's phases, the feature seam for admin tools, recording and match mods |
 | [`docs/gamecli.md`](docs/gamecli.md) | A player's game CLI (M55): `<game>_cli` for players' agents, its layers (engine, plugin, game), the answer, settings and the catalog, servers, hosting and joining, places, the lab |
 | [`docs/hub.md`](docs/hub.md) | The hub (M56): a community's website of every live game and demo; the master, the status record, the poller, the JSON API, the pages, the archive by hash, watching in a browser, the plan |
+| [`docs/demo-metadata/`](docs/demo-metadata/README.md) | The standard for what a recording says about itself (M164): one JSON format for every game, for one demo or an index of a folder; its JSON Schema and examples |
 | [`docs/tv.md`](docs/tv.md) | TV, proxy and forward for every game (M57): the four pieces and their names, the layers, the replay file version 2 and its tracks, the field codec and what it measured, the decisions |
 | [`docs/accounts.md`](docs/accounts.md) | Accounts and stats (M59): one account across every game, names reserved, tickets for our clients and codes for classic ones, the login settings, the match report, the hub's player pages |
 | [`docs/sebot.md`](docs/sebot.md) | The standalone bots (M100): `sebot`, a program that joins any server as a client; the tree, a bot's world, brains, voice and teamsays, `bot.cfg`, how a game starts bots, labs and training |
@@ -166,6 +167,13 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   source, search results included). Stray lines of THIS TREE'S OWN GPL code in search results or test
   and build messages are not a read (`lift.mjs seen --source=ge` says them); opening or changing
   one of its files is, and so is any line of an original's source. Work elsewhere goes to another session.
+  **NEVER SEARCH ALL OF `games/shooters_edge/` BLIND:** `games/shooters_edge/rtcw/` (with
+  `bot/rtcw/` and `tests/rtcw_*`) is GPL-3.0, and one line of it read stops a session from writing any GPL-2.0 or MPL code. Before
+  your first search run `node tools/licence-fence.mjs on` (`tools/session-start.sh` and `lift.mjs read
+  GPL-2.0-or-later` do it too): `grep` and `rg` then pass over it unless a command names it. `timeout
+  grep`, `xargs grep`, `find` with `cat`, `git grep`, `git diff` and `git log -p` do not: end the git ones
+  with `-- . ':!games/shooters_edge/rtcw' ':!bot/rtcw' ':!tests/rtcw_*'`. The session that works in it runs `lift.mjs read GPL-3.0-or-later
+  --source=ge` first, which takes the fence down.
   **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
   carry code over: what a GPL session writes is the behaviour in our own split, order, names and
   data, vastly different from the routine it was learnt from. `make gpl-trace` (CI's `gpl-audit`
@@ -464,6 +472,7 @@ characters.
 | `kits/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
 | `kits/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `genres/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
+| `genres/shooter/app/` | What a shooter draws that other games would not (`ge_shooter_app`, with the GPU): powerups that show what they do, on the item, its carrier and the weapon in his hands | `shooter`, `render` |
 | `kits/shooterbots/` | What the shooter's games read of the bots (`ge::shooterbots`): the nav proven by the move, sight, aim skills, traits, team talk, item tables, arsenals, maps' book, hot spots, nets' rows | `shooterbots`, `bots` |
 | `kits/progs/` | The QC VM and compiler (`ge::progs`): the progs loader and checker, the interpreter, strings, builtins and extensions, the profiler, the assembler, the QC compiler, the `qc` tool, the compiled-module VM | `progs` |
 | `games/fall_line/sim/` | Fall Line's own simulation (`fall_line_sim`): the state, the step, the course, the free ride and lifts, the bot and the field, the headless run, the hunt, the play contract | `sim` |

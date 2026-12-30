@@ -161,9 +161,10 @@ fn fs_air(in: AirVertex) -> FragmentOut {
     }
     let through = exp(-tau);
     // Lit by the room; from below by the pool's own light and by what boils.
-    let below = body.fume_light.rgb * (8.0 * body.fume_albedo.w * frame.world.y / kSunLuxCd) * exp(-h / 0.8) +
-                slime_boil(hue, eaten) * white * 0.16 * min(eaten, 1.2) * exp(-h / 0.35);
     let room = white * (room_at(w.xz, body.flow.w) + 0.6 * body.flow.z);
+    let own = body.fume_light.rgb * (8.0 * body.fume_albedo.w * frame.world.y / kSunLuxCd) * exp(-h / 0.8) +
+              slime_boil(hue, eaten) * white * 0.16 * min(eaten, 1.2) * exp(-h / 0.35);
+    let below = own * slime_glows(slime_luma(room) / white);
     c += clear * (1.0 - through) * (body.fume_albedo.rgb * room + below);
     clear *= through;
     tau_all += tau;

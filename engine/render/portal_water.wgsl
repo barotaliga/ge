@@ -281,8 +281,8 @@ fn lamp_glints(at: vec3f, r: vec3f, n: vec3f, mirror: f32) -> vec3f {
     let wide = size * size / (2.0 * d2) + 4e-5;
     let miss = 1.0 - dot(normalize(l), r);
     let e = lamps[i].light.rgb * select(1.0, PI * white_luminance(), lamps[i].light.w > 0.5);
-    light += e * (lamps[i].image.x * mirror * (exp(-miss / wide) + 0.02 * exp(-miss / (wide * 30.0 + 0.004))) / (size * size));
-    light += e * look.keep.rgb * (0.10 * (0.4 + 0.6 * abs(dot(normalize(l), n))) / (PI * max(d2, 0.03)));
+    light += e * (lamp_goes(lamps[i], l) * lamps[i].image.x * mirror * (exp(-miss / wide) + 0.02 * exp(-miss / (wide * 30.0 + 0.004))) / (size * size));
+    light += e * look.keep.rgb * (0.10 * (0.4 + 0.6 * abs(dot(normalize(l), n))) * lamp_lights(lamps[i], l, 0.03) / PI);
   }
   return light;
 }

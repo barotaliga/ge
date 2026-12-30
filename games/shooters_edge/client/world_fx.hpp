@@ -145,6 +145,7 @@ struct FxSwitches {
   // r_missiles: the monsters' missiles, spit and splashes in the modern look (app/monster_fx.hpp);
   // off, the classic specks.
   bool monsters = false;
+  bool powerups = false;  // r_powerups: powers and their carriers changed by them
   // r_blood: a body hit sprays blood by the weapon (app/weapon_fx.hpp's `blood_spray`) and paints
   // the walls and floor near (`splatter`); off, the classic specks.
   bool blood = false;
@@ -829,6 +830,9 @@ struct FxFrame {
   // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
   // in his hands with him, until he fires it or puts it away.
   double held_built_s = -1;
+  // The powers the viewed player wears, for the weapon in his hands (r_powerups; classic/
+  // power_looks.hpp's WornPower bits): his own HUD tells them (lent_hand.hpp's lend_hand).
+  uint32_t own_powers = 0;
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).

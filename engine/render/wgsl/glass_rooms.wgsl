@@ -56,7 +56,27 @@ struct Lamp {
   at: vec4f,     // world m; w: its size, m
   light: vec4f,  // its luminance times its size's square (candela), the frame's units; w 1: it
                  // lights a white wall 1 m off as `rgb` whites
-  image: vec4f,  // x: the share of `light` its image in the pane shines with
+  image: vec4f,  // x: the share of `light` its image in the pane shines with; yz: its cone's inner and
+                 // outer cosines (outer -1: every way); w: 1 / its reach (0: no end)
+  aim: vec4f,    // the way it shines, unit; w: its core's square, m^2
+}
+
+// The share of a lamp's light that goes a place's way, `l` from there to the lamp: its cone and reach.
+fn lamp_goes(lamp: Lamp, l: vec3f) -> f32 {
+  let d2 = dot(l, l);
+  let q2 = d2 * lamp.image.w * lamp.image.w;
+  let near = max(1.0 - q2 * q2, 0.0);
+  if (lamp.image.z <= -1.0) {
+    return near * near;
+  }
+  let along = -dot(l, lamp.aim.xyz) / max(sqrt(d2), 1e-4);
+  let x = saturate((along - lamp.image.z) / max(lamp.image.y - lamp.image.z, 1e-4));
+  return near * near * x * x * (3.0 - 2.0 * x);
+}
+
+// What of it lights a face turned to it there, 1/m^2 (render/glass.hpp's glass_lamp_lights).
+fn lamp_lights(lamp: Lamp, l: vec3f, least: f32) -> f32 {
+  return lamp_goes(lamp, l) / (max(dot(l, l), least) + lamp.aim.w);
 }
 
 @group(1) @binding(0) var<storage, read> corners: array<Corner>;
