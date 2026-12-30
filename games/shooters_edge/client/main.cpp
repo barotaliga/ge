@@ -531,6 +531,8 @@ int run_main(int argc, char** argv) {
     const uint64_t before = ge::platform::now_ns();
     wgpu::TextureView view = surface.acquire(*device);
     if (timed) ge::platform::acquired(pacing, before, ge::platform::now_ns());
+    early.freeze.acquired(1e-6 * static_cast<double>(ge::platform::now_ns() - before),
+                          view != nullptr);
     return view;
   };
   if (late.frame_gen) {  // vid_framegen: the images asked for after the scene
@@ -554,6 +556,7 @@ int run_main(int argc, char** argv) {
     if (!cl::frame_gen_presented(late.frame_gen.get()))
       main_window::stream_present(*device, early, late);
     gate.submitted(*device);
+    early.freeze.presented(1e-6 * static_cast<double>(ge::platform::now_ns() - submit_ns));
     shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
                                            std::exchange(frame_gpu_ms, 0.0));
   };
