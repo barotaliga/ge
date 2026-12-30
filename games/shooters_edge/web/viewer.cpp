@@ -51,6 +51,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demo_players.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -357,6 +358,7 @@ int main(int argc, char** argv) {
       cl::tv_live_hold(broadcast.live, broadcast.watch, st, t);  // the last frame held
     }
     const cl::DemoState& read = t.demo.state;
+    ge::web::page_following(cl::followed_name(read));  // his row lit in the scores beside it
     if (st == cl::TimedemoStep::new_level) {
       ge::web::say("Loading " + read.map + "...");
       map = cl::load_named_map(files, read.map, error);
