@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -71,6 +72,7 @@ struct HubNode {
   uint64_t changes = 0;      // records that differed from the one before
   int64_t phase_us = -1;     // when the record's phase last changed
   bool browsed = false;      // read by the game's own protocol (browse.hpp), never asked here
+  std::string browsed_for;   // ... the game whose browse it was ("": the hub has one)
   bool pinned = false;       // named by hand (`PollerConfig::servers`): never dropped
   bool hidden = false;       // its record is of a game the hub does not show (`shown`)
   // The game's own relays broadcasting its match (browse.hpp: read by the game's status query);
