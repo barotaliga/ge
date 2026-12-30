@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "net/report.hpp"
 #include "replay/metadata_stream.hpp"
 #include "replay/stream.hpp"
 #include "vfs/unpack.hpp"
@@ -181,6 +182,30 @@ TEST(a_file_beside_a_demo_is_taken_when_it_is_about_it) {
   CHECK(n.tally.beside == 1 && n.tally.read == 1);
   CHECK(find(n.index, "a.smp")->title == "The great final");
   CHECK(!find(n.index, "b.smp")->title);
+}
+
+TEST(a_report_is_believed_over_the_plain_words_after_it) {
+  ge::net::MatchReport r;
+  r.map = "dm6";
+  r.duration_ms = 900;
+  r.ended = ge::net::MatchEnd::forfeit;
+  ge::net::ReportPlayer one, two;
+  one.name = two.name = "player";
+  one.score = 5;
+  two.score = 9;
+  two.bot = true;
+  r.players = {one, two};
+  std::string text, error;
+  CHECK(ge::net::report_text(r, text, error));
+  const gr::Meta end = {{"report", text}, {"score", "player\t5"}, {"score", "player\t9"}};
+  md::Demo d;
+  CHECK(md::demo_of_stream(ged(&end), d, error));
+  const md::Match& m = md::known(d.matches).at(0);
+  const std::vector<md::MatchPlayer>& rows = md::known(m.players);
+  CHECK(m.end == "forfeit" && m.duration_ms == 900 && rows.size() >= 2);
+  CHECK(rows.at(0).score == 5 && rows.at(1).score == 9);
+  const md::Player* bot = d.player(rows.at(1).player);
+  CHECK(bot && bot->bot == true && rows.at(0).player != rows.at(1).player);
 }
 
 TEST(a_ged_says_what_its_words_say) {
