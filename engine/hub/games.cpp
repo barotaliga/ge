@@ -215,7 +215,7 @@ std::vector<const HubGame*> Games::offered(const Poller& p, const HubSpec& spec)
 }
 
 std::string picked_game(const HubSpec& spec, std::string_view target) {
-  const std::string id = query_param(target, kCookie);
+  std::string id = query_param(target, kCookie);
   for (const HubGame& g : spec.plays)
     if (g.id == id) return id;
   return "";

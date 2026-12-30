@@ -107,6 +107,18 @@ EM_ASYNC_JS(void, ge_web_keep_file, (const char* url, const uint8_t* data, int l
   }
 });
 
+// `ms` waited, `text` on the status line the while ("": the line left alone).
+EM_ASYNC_JS(void, ge_web_wait, (const char* text, int ms), {
+  const said = UTF8ToString(text);
+  const line = document.getElementById("viewer-status");
+  if (said && line) line.textContent = said;
+  await new Promise(function(done) { setTimeout(done, ms); });
+});
+
+constexpr int kPollMs = 1000;
+constexpr int kMostPolls = 600;  // a map is waited for ten minutes at most
+constexpr int kQuietPolls = 60;  // ... and one minute with nothing new come
+
 using Got = std::vector<std::optional<std::vector<uint8_t>>>;
 
 // `urls` taken from the store or the hub, one entry each (none when not had).
@@ -149,6 +161,29 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
   files = 0;
   std::vector<uint8_t> text;
   if (!fetch_bytes(list_url, text, error)) return false;
+  // The hub is fetching the map itself: asked again until the list is there.
+  ListWait wait;
+  uint64_t come = 0;
+  for (int polls = 0, quiet = 0;
+       read_list_wait({reinterpret_cast<const char*>(text.data()), text.size()}, wait); polls++) {
+    quiet = wait.bytes > come ? 0 : quiet + 1;
+    come = wait.bytes;
+    if (polls >= kMostPolls || quiet > kQuietPolls) {
+      error = "the hub is still fetching the map" +
+              (wait.source.empty() ? std::string() : " from " + wait.source) +
+              " and nothing more has come";
+      return false;
+    }
+    std::string said = progress;
+    if (!said.empty() && !wait.source.empty()) said += " from " + wait.source;
+    if (!said.empty() && wait.bytes > 0) {
+      said += " " + std::to_string(wait.bytes / 1024);
+      if (wait.total > 0) said += " of " + std::to_string(wait.total / 1024);
+      said += " kB";
+    }
+    ge_web_wait(said.c_str(), kPollMs);
+    if (!fetch_bytes(list_url, text, error)) return false;
+  }
   FileList list;
   if (!read_file_list({reinterpret_cast<const char*>(text.data()), text.size()}, list, error)) {
     error = list_url + ": " + error;

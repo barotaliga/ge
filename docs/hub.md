@@ -436,7 +436,12 @@ pack lacks `maps/<map><ending>` (`HubSpec::map_endings`), the page asks the game
 (`HubSpec::map_wanted`, which never starts a second fetch of the same map): on its way, the page
 says "Fetching the map <map> from <source>: <k> kB so far" and refreshes each second; in, the pack
 is made again and the page goes on; failed, or no source, the page says the hub does not have the
-map, with the reason. The game steps its fetches every turn of the hub's loop (`HubSpec::
+map, with the reason. A page that asks by address does the same: `/content/map/<map>.files` of a lacking map is answered
+202 with the source and the bytes so far (`engine/web/file_list.hpp`, `ListWait`) while it comes,
+and `fetch_listed` asks again each second; in, it is the list; failed, 404 with the reason. The hub
+asks for at most 30 maps new to it in ten minutes that way, since the name is a visitor's own. A
+name may carry a version the game understands (`dm4-v9c6fe4bf`); the hub passes it on unread. The
+game steps its fetches every turn of the hub's loop (`HubSpec::
 map_step`) and checks what it fetches (size caps, only maps' kinds, plain names); only a map's own
 name (letters, digits, `_-+.`) is handed to it (`tests/hub_map_backends_test.cpp`).
 A record need not say which game it is of (a classic server's own status answer has no such key):

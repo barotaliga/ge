@@ -446,9 +446,28 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
     }
     ContentPack pack;
     std::string why = "this hub makes no map's files";
-    if (spec == nullptr || m.size() <= kList.size() || m.substr(m.size() - kList.size()) != kList ||
-        several_games(site) == game.empty() ||
-        !map_content(site, *spec, m.substr(0, m.size() - kList.size()), pack, why, game)) {
+    bool made = false;
+    if (spec != nullptr && m.size() > kList.size() && m.substr(m.size() - kList.size()) == kList &&
+        several_games(site) != game.empty()) {
+      m.remove_suffix(kList.size());
+      made = map_content(site, *spec, m, pack, why, game);
+      // One it lacks: the game may fetch it (map_backends.hpp); the page asks again meanwhile.
+      MapWanted w;
+      if (!made && several_games(site) && site.games->files(game).state == FilesState::opening)
+        w.state = MapWant::fetching;
+      else if (!made && !pack.missing_maps.empty())
+        w = map_asked(*spec, game, std::string(m), site.unix_s);
+      if (w.state == MapWant::fetching) {
+        out.code = 202;
+        out.body =
+            web::write_list_wait({static_cast<uint64_t>(std::max<int64_t>(w.bytes, 0)),
+                                  static_cast<uint64_t>(std::max<int64_t>(w.total, 0)), w.source});
+        return true;
+      }
+      if (w.state == MapWant::ready) made = map_content(site, *spec, m, pack, why, game);
+      if (w.state == MapWant::failed && !w.reason.empty()) why = w.reason;
+    }
+    if (!made) {
       out.code = 404;
       out.body = "no files for that map: " + why + "\n";
       return true;

@@ -42,7 +42,7 @@ bool has(const std::string& s, const std::string& part) { return s.find(part) !=
 std::vector<uint8_t> pak_of(const std::vector<std::string>& maps, const std::string& of) {
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
   for (const std::string& m : maps) {
-    const std::string text = of + "'s " + m;
+    const std::string text = std::string(of).append("'s ").append(m);
     files.push_back({"maps/" + m + ".bsp", {text.begin(), text.end()}});
   }
   std::vector<uint8_t> out;
@@ -278,7 +278,8 @@ TEST(the_switch_stands_on_every_page_with_no_server_on) {
   Results results;
   for (const std::string path : {"/", "/players", "/demos", "/play", "/results"}) {
     for (const std::string picked : {"", "beta", "gamma"}) {
-      const std::string target = path + (picked.empty() ? "" : "?game=" + picked);
+      std::string target = path;
+      if (!picked.empty()) target.append("?game=").append(picked);
       Answer a;
       if (path == "/results") {
         CHECK(results_answer(f.s, &results, target, 0, a));

@@ -7,6 +7,7 @@
 #include "web/file_list.hpp"
 
 #include <algorithm>
+#include <charconv>
 
 namespace ge::web {
 
@@ -97,6 +98,29 @@ std::string pack_list_url(std::string_view pack_url) {
       pack_url.substr(sha_at - kDir.size(), kDir.size()) != kDir)
     return "";
   return std::string(pack_url.substr(0, sha_at + 64)) + ".files";
+}
+
+std::string write_list_wait(const ListWait& wait) {
+  std::string source = wait.source;
+  std::replace(source.begin(), source.end(), '\n', ' ');
+  return std::string(kListWaitHead) + "\n" + std::to_string(wait.bytes) + " " +
+         std::to_string(wait.total) + " " + source + "\n";
+}
+
+bool read_list_wait(std::string_view text, ListWait& out) {
+  out = {};
+  if (text.substr(0, kListWaitHead.size() + 1) != std::string(kListWaitHead) + "\n") return false;
+  text.remove_prefix(kListWaitHead.size() + 1);
+  text = text.substr(0, text.find('\n'));
+  for (uint64_t* n : {&out.bytes, &out.total}) {
+    const char* end = text.data() + text.size();
+    const auto r = std::from_chars(text.data(), end, *n);
+    if (r.ec != std::errc{}) return false;
+    text.remove_prefix(static_cast<size_t>(r.ptr - text.data()));
+    if (!text.empty()) text.remove_prefix(1);
+  }
+  out.source = std::string(text);
+  return true;
 }
 
 std::string pack_url(std::string_view sha) { return "/content/" + std::string(sha) + ".pak.zst"; }
