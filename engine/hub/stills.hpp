@@ -8,6 +8,7 @@
 //
 // A still is drawn on a worker thread of its own (the drawing takes a second or more in software),
 // so a page never waits: until it is made the card shows the hue, and the next refresh the still.
+// One kept from an earlier run is there at the first ask, whatever is being drawn.
 // `make_waiting` draws every asked still on the caller's thread instead (the tests and the labs).
 //
 // NAMES FROM THE WIRE: a map's name comes from a server's status record, so it is a path only when
@@ -94,6 +95,7 @@ class Stills {
   void wake_locked() const;
   bool holds_locked(std::string_view game, std::string_view map) const;
   void make_letters(const std::string& game);
+  std::string file_of(const std::string& id, const std::string& key) const;
   bool make(Entry& e, const std::string& game, const std::string& map);
 
   HubStills game_;
@@ -113,6 +115,7 @@ class Stills {
   mutable std::vector<std::string> letters_;  // the games whose letters wait, before any still
   struct Held {
     bool held = false;
+    std::string key;
     std::chrono::steady_clock::time_point asked;
   };
   mutable std::map<std::string, Held> held_;        // "<game>/<map>"

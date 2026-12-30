@@ -233,9 +233,10 @@ BoardSheet sheet_of(const HubSpec& spec, const gn::Status& s, std::string_view g
 }
 
 // The height of the game's board for `players` players, as a share of its width: the taller of a
-// free-for-all's and a team match's, with somebody watching.
+// free-for-all's and a team match's, with somebody watching, and never lower than the map's still
+// is (16:9): a game whose board is wide and low still shows its map, on a card like the others'.
 float least_height(const HubSpec& spec, const gn::Status& s, std::string_view game, int players) {
-  float least = 0;
+  float least = 9.f / 16.f;
   for (const bool teams : {false, true}) {
     gn::Status like;
     like.keys = s.keys;  // which game and version it is of

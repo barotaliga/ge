@@ -380,6 +380,7 @@ a server nobody plays on shows its map alone.
 EVERY CARD OF ONE TO FOUR PLAYERS IS AS HIGH AS THE NEXT (`match_picture`'s `least_players`): the
 board keeps the room of the taller of four players each for themselves and four in two teams, and the
 teams' bar and the watchers' line keep their places when empty. Only more players make a card higher.
+It is never lower than the map's still (16:9), so a game whose board is wide and low shows its map too.
 
 BESIDE THE PICTURE THAT PLAYS (Watch, Play here) stands the same board without a map behind it
 (`side_scores`), its top level with the picture's. The player the picture follows is marked in it:
