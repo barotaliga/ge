@@ -47,6 +47,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/client/demo_export.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_timeline.hpp"
@@ -612,6 +613,7 @@ gc::Spec make() {
   s.offers.emplace_back("demo-export");
   s.offers.emplace_back("demo-merge");
   s.demo_formats = se_demo_formats();
+  s.demo_readers = client::demo_metadata_readers();
   s.view_readers = se_view_readers();
   s.tool = [](std::string_view program, std::string_view name,
               const std::vector<std::string>& args) {

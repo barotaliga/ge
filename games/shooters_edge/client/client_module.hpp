@@ -37,6 +37,9 @@
 #include "shooters_edge/client/caption_glyphs.hpp"
 #include "shooters_edge/client/signs.hpp"
 
+namespace ge::replay::metadata {
+struct DemoReader;  // metadata_index.hpp
+}
 namespace ge::shooter {
 class ObituaryBook;
 struct TeamInfo;
@@ -191,6 +194,9 @@ struct ClientModule {
   // What the game knows of how a match stands past the shared state, put on the board a recording
   // is listed with (demo_board.hpp): its scores, its teams' own, its mode. Null: nothing more.
   void (*demo_board)(const DemoState& s, DemoBoard& b) = nullptr;
+  // Its recordings read into the metadata standard, a reader for each kind that has one
+  // (demo_metadata.hpp); listed by `demo_metadata_readers`.
+  std::span<const ge::replay::metadata::DemoReader* const> metadata_readers = {};
   // The power whose run is worth watching that player `slot` holds in this frame ("quad"), for a
   // recording's moments (demo_story.hpp); null: none, or not told.
   const char* (*demo_power)(const DemoState& s, int slot) = nullptr;

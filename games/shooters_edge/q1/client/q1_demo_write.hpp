@@ -90,7 +90,15 @@ struct MatchScript {
   // Lines printed at the chat level to everyone after a frame's record (frame, line), as
   // "(name): text\n" a team line.
   std::vector<std::pair<int, std::string>> printed;
+  // Whole server messages sent to everyone after a frame's record (frame, bytes): `match_print`,
+  // `match_setting` and `match_player` make them.
+  std::vector<std::pair<int, std::vector<uint8_t>>> messages;
+  // Closing statistics hidden after a frame's record, as KTX leaves them: a text cut into pieces.
+  std::vector<std::pair<int, std::string>> statistics;
 };
+std::vector<uint8_t> match_print(int level, std::string_view line);
+std::vector<uint8_t> match_setting(std::string_view key, std::string_view value);  // serverinfo
+std::vector<uint8_t> match_player(int slot, int user, std::string_view info);      // his user info
 std::vector<uint8_t> write_multiview_match(const MatchScript& script);
 // The game's sample (`ClientModule::sample_recording`): two players walking for a second.
 std::vector<uint8_t> q1_sample_recording();
