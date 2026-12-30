@@ -4,7 +4,7 @@
 // is passed over for the next one; a copy that was taken is kept; a path the server made up that is
 // no map's, or climbs, finds nothing.
 //
-// ge:summary Tests: a watched server's map found in folders and packs, a refused version passed over
+// ge:summary Tests: a watched server's map found in folders and packs, a wrong version passed over
 // ge:keywords test watch-maps map-check checksum refused folders packs setv watcher
 // ge:skill net vfs testing
 #include <cstdint>
