@@ -18,6 +18,7 @@
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 
 namespace shooters_edge::client {
@@ -96,6 +97,8 @@ void change_folders(MainRun& r, bool moved) {
   const std::string was_playing = r.args.basedir;
   const std::string game = r.base.game;
   if (ch.game.empty()) {
+    shooters_edge::net::set_shared_data(d.folders.root);
+    r.early.game_menu.servers().game.folder = d.folders.root;
     r.series = cl::series_settings_files(d.folders.root, d.placed);
     if (own_settings) r.reload_global();
     console.cvars().set(std::string(cl::kBaseGame), game, ge::console::Source::code);

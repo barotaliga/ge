@@ -111,6 +111,7 @@ struct Play final : DemoModuleState {
       0;  // the watched player's speed downward when last off the ground, units a second
   ge::core::Rng rng{1};
   RtcwStepTurn step;
+  int32_t own_steps = 0;  // the watched player's, heard or not
   RtcwOwnSounds own_sounds;
   RtcwGunVoices gun_voices;
   RtcwLoopsHeard loops;

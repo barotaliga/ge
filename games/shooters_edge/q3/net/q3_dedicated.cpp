@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 
 namespace shooters_edge::net {
@@ -36,8 +37,10 @@ void drain(Game& g) {
 // The masters named now, told this server is up when it is time (gen3/masters.hpp).
 void beat(Game& g, int64_t now_us, bool force) {
   if (g.serve.host.socket == &g.idle) return;  // offline: no master is so much as looked up
+  std::vector<std::string> names(g.set.masters.begin(), g.set.masters.end());
+  names.insert(names.end(), g.shared_masters.begin(), g.shared_masters.end());
   ge::gen3::masters_beat(g.masters,
-                         {.names = g.set.masters,
+                         {.names = names,
                           .port = kQ3MasterPort,
                           .game_word = kQ3HeartbeatWord,
                           .listed = g.set.listed,
@@ -414,6 +417,8 @@ const gs::ServerGame& make() {
     s.default_map = kFirstMap;
     s.default_hostname = "noname";  // the game's own name for a server nobody named
     s.base_dir = "baseq3";
+    s.data_folder = shared_data;
+    s.shared_game = "q3";
     s.rules = all_rules().data();
     s.rule_count = int(all_rules().size());
     s.names = ge::gen3::kServerSettingNames;

@@ -7,7 +7,10 @@
 // ge:test tests/shooters_edge_qw_game_test.cpp
 #include "shooters_edge/q1/net/qw_game.hpp"
 
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q1/net/qw_game_internal.hpp"
+
+#include <utility>
 
 namespace shooters_edge::net {
 
@@ -118,6 +121,9 @@ void masters_turn(Game& game, int64_t now_us) {
     cp::masters_start(game.masters, cp::MasterFamily::qw, now_s);
   }
   std::vector<cp::MasterSend> out;
+  if (!game.shared_masters.empty())
+    cp::set_masters(game.masters, std::exchange(game.shared_masters, {}), cp::resolve_master,
+                    game.masters_said, out);
   cp::masters_frame(game.masters, now_s, qw_count(*game.qw, ConnState::connected), {}, true, out,
                     game.masters_said);
   masters_send(game, out);
@@ -138,6 +144,7 @@ bool masters_line(Game& game, const std::string& line) {
     cp::force_heartbeat(game.masters);
     return true;
   }
+  game.shared_masters.clear();
   std::vector<cp::MasterSend> out;
   cp::set_masters(game.masters, {w.begin() + 1, w.end()}, cp::resolve_master, game.masters_said,
                   out);
@@ -582,6 +589,8 @@ gs::ServerGame make() {
   g.max_clients = 32;
   g.default_map = "arena";
   g.base_dir = kGameFolder;
+  g.data_folder = shared_data;
+  g.shared_game = "q1";
   g.rules = all_rules().data();
   g.rule_count = static_cast<int>(all_rules().size());
   g.names = qw_setting_names().data();

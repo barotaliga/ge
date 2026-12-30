@@ -166,6 +166,10 @@ TEST(he_stands_as_tall_as_what_can_be_hit_in_his_sides_dress) {
   CHECK(near(at[2], gc::kRtcwBoxLow) && near(at[8], gc::kRtcwBoxHigh));
   CHECK(w.out.meshes[0].material == "blue");
   CHECK(!w.out.has_muzzle);
+  CHECK(w.out.feet.count == 0);
+  w.figure.feet = gc::find_rtcw_feet(w.figure.body);
+  w.frame({}, 1005);
+  CHECK(w.out.feet.count == 2 && near(w.out.feet.foot[0].at[2], gc::kRtcwBoxLow));
   const gc::RtcwHeldWeapon gun;
   w.pose.weapon = &gun;
   w.frame({}, 1010);

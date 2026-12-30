@@ -309,8 +309,12 @@ void add_rtcw_held(const RtcwFigurePose& pose, const morph::TagPose& at, RtcwPos
 void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosedFigure* out) {
   out->meshes.clear();
   out->has_muzzle = false;
+  out->feet = {};
   const Frame fr = stand(f, pose);
   const morph::FramePair rest{};
+  if (pose.feet != nullptr)
+    out->feet = f.files.skeletal ? rtcw_feet_in(*pose.feet, fr.bones, fr.legs)
+                                 : rtcw_feet_in(*pose.feet, f.legs, fr.legs_frames, fr.legs);
   if (f.files.skeletal) {
     add_body(f, fr, pose, out);
   } else if (!f.legs.levels.empty() && !f.torso.levels.empty()) {

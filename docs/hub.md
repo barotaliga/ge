@@ -211,8 +211,8 @@ machine can send UDP out (a firewall, a VPN).
 `make run:hub` builds Shooter's Edge's hub and runs it on this machine with
 `games/shooters_edge/hub/hub.cfg` (`HUB_CFG=<file>` another): every match hosted here, every
 recording the window makes and every QuakeWorld server the community's masters list
-(`hub_browse_master`: master.quakeworld.nu, master.quakeservers.net and qwmaster.fodquake.net,
-port 27000) shows at `http://localhost:28080/`, and a match a community relay streams is watched
+(`hub_browse_master shared`: the masters the game ships and those of the data folder's
+`servers/masters`, exactly what JOIN A GAME asks) shows at `http://localhost:28080/`, and a match a community relay streams is watched
 in the page through a TV node the hub starts (`hub_relays`; `setv` is built beside the hub). A
 community's hub sets `hub_servers ""` and `hub_demos ""` and names its masters.
 

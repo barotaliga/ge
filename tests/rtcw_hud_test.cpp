@@ -6,6 +6,7 @@
 // ge:skill ui testing
 #include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
