@@ -137,7 +137,7 @@ TEST(slime_has_a_grid_and_lava_has_none) {
   slime.kinds[size_t(lava)] = ba::kSlime;
   const rl::PoolLight grid = ba::living_pools(s.map, light, ba::pool_specs(slime))[size_t(lava)];
   CHECK(!grid.empty());
-  // Under the lamp it is brighter than in its corner, nearly grey, and as bright as it was.
+  // Under the lamp it is brighter than in its corner, nearly grey, and never past the most.
   std::vector<float> lit;
   const float levels[1] = {1};
   rl::light_pool(grid, levels, {}, light.world.scene, nullptr, lit);
@@ -147,9 +147,10 @@ TEST(slime_has_a_grid_and_lava_has_none) {
   };
   const double before = luma(), warm = lit[middle] - lit[middle + 2];
   CHECK(before > 0.2 && warm > 0);
-  ba::grey_light(lit, ba::kSlimeTint);
-  CHECK(std::fabs(luma() - before) < 1e-5 * before);
-  CHECK(std::fabs(lit[middle] - lit[middle + 2] - ba::kSlimeTint * warm) < 1e-4 * warm);
+  ba::slime_light(lit);
+  const double eased = 1 / (1 + before / ba::kSlimeMost);
+  CHECK(std::fabs(luma() - before * eased) < 1e-5 * before && luma() < ba::kSlimeMost);
+  CHECK(std::fabs(lit[middle] - lit[middle + 2] - ba::kSlimeTint * warm * eased) < 1e-4 * warm);
 }
 
 TEST(the_work_ends_when_it_is_told_to) {

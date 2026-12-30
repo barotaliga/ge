@@ -41,6 +41,7 @@ struct BspDraw;
 struct Options;
 
 inline constexpr float kSlimeTint = 0.25f;  // the share of a light's colour slime is given
+inline constexpr float kSlimeMost = 0.6f;   // and the most light, in whites: a thick, dark stuff
 
 struct LivingPools {
   LivingPools() = default;
@@ -69,8 +70,10 @@ std::vector<relight::PoolLight> living_pools(const Map& map, const LivingLight& 
 // lava).
 std::vector<relight::PoolSpec> pool_specs(const LiquidWorld& world);
 
-// `light` (relight::light_pool's, 3 a point) with `kept` of its colour left, as bright as it was.
-void grey_light(std::span<float> light, float kept);
+// `light` (relight::light_pool's, 3 a point) as slime takes it: kSlimeTint of its colour left, a
+// dim one as bright as it was, one right under a lamp eased toward kSlimeMost, where it is no sheet
+// of one flat green.
+void slime_light(std::span<float> light);
 
 // The frame's light on the bodies, the lamps at the levels `stage_bsp_living` found. `guests`: the
 // moment's lights (rockets, blasts), as the walls take them.

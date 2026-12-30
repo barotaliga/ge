@@ -92,11 +92,12 @@ std::vector<relight::PoolLight> living_pools(const Map& map, const LivingLight& 
   return out;
 }
 
-void grey_light(std::span<float> light, float kept) {
+void slime_light(std::span<float> light) {
   for (size_t i = 0; i + 3 <= light.size(); i += 3) {
     float* const e = &light[i];
     const float grey = 0.2126f * e[0] + 0.7152f * e[1] + 0.0722f * e[2];
-    for (int k = 0; k < 3; ++k) e[k] = grey + (e[k] - grey) * kept;
+    const float eased = 1 / (1 + grey / kSlimeMost);
+    for (int k = 0; k < 3; ++k) e[k] = (grey + (e[k] - grey) * kSlimeTint) * eased;
   }
 }
 
@@ -124,7 +125,7 @@ void light_living_pools(LivingPools& p, const Map& map, const BspDraw& draw, con
       const std::optional<bake::SkyDome>& sky = draw.living->sky;
       relight::light_pool(p.grids[i], draw.living->levels, guests, light.world.scene,
                           guests.empty() ? nullptr : &light.tree, p.shining, sky ? &*sky : nullptr);
-      if (!is_water) grey_light(p.shining, kSlimeTint);
+      if (!is_water) slime_light(p.shining);
       shown =
           render::show_pool(p.grids[i], p.shining,
                             static_cast<float>(o.living_bright * (is_water ? rows.water_lit : 1)),
