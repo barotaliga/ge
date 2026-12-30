@@ -67,7 +67,7 @@ std::string hex(uint64_t v) {
 namespace {
 
 // Player `number` (from 1) of a description whose list `who_is` has begun.
-replay::metadata::Player& player_at(replay::metadata::Demo& d, int number) {
+replay::metadata::Player& player_at(replay::metadata::Demo& d, int64_t number) {
   std::vector<replay::metadata::Player>& all = d.players ? *d.players : d.players.emplace();
   return all[static_cast<size_t>(number - 1)];
 }
