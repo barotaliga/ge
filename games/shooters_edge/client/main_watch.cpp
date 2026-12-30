@@ -403,6 +403,13 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     ++presented;
     return kNextFrame;
   }
+  // A recording's first world in the same way, on Shooter's Edge's loading screen.
+  if (!world && paced && !r.early.picture.classic && cl::busy(demo_load)) {
+    r.title_frame(t, wall, cl::load_caption(demo_load), t - wall);
+    ++presented;
+    return kNextFrame;
+  }
+  if (world) cl::loading_end(r.late.loading);
   if (paced) {  // what the frames read carried: heard, and its lines shown
     set_faders();
     std::vector<std::string> lines;
@@ -534,7 +541,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     if (drawn_remote) cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
-    cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+    cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, r.late.loading, w,
+                           h, t);
     cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   }
   // Every frame is drawn, but only one in kBenchShowNs is shown, the rest offscreen in the

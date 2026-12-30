@@ -434,7 +434,7 @@ add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})
 target_include_directories(shooters_edge_menu PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward ge_browser shooters_edge_enhance
                                             ge_classic ge_morph ge_overview
-                                            ge_assets ge_play shooters_edge_hud)
+                                            ge_assets ge_play ge_texgen shooters_edge_hud)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_menu)
 
 # Its app half (app/): the picture's game side over the engine's passes and the brush world's

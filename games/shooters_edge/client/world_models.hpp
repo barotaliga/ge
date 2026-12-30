@@ -40,6 +40,7 @@
 // ge:skill render shooter morph
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -323,6 +324,8 @@ struct ModelLoad {
   const ge::classic::OwnItems* lamps = nullptr;
   // The game's own torch is read beside them for a map of the first family (kGameTorch).
   bool game_torch = false;
+  // How much of the world's read is done, 0..1, written as it goes for a loading bar; null: untold.
+  std::atomic<float>* share = nullptr;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is

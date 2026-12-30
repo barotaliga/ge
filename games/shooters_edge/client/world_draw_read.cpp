@@ -288,8 +288,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->classic_grade =
       std::async(std::launch::deferred, [] { return look::palette_grade({}); });  // the identity
   if (!map.from_file) return r;
-  ge::prof::ZoneParts part;
-  part.begin(read_zone(0));  // the palettes, the grade, the enhanced cache's place
+  ge::prof::ZoneParts parts;
+  // Each part's zone, and the share of the read behind it (a loading bar's: about its time).
+  const auto part = [&](int zone, float share) {
+    parts.begin(read_zone(zone));
+    if (models.share != nullptr) models.share->store(share);
+  };
+  part(0, 0.0f);  // the palettes, the grade, the enhanced cache's place
   std::vector<uint8_t> store;
   const ge::classic::content::Profile& content = profiles::content_of(*game.game);
   std::span<const uint8_t> palette = game_palette(files, store, content);
@@ -353,7 +358,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
-  part.begin(read_zone(5));
+  part(5, 0.05f);
   // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
   ModelLoad load = models;
   if (picture.ce.models) load.caches = &caches;
@@ -415,7 +420,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                              (cache / "textures").string());
   }
   // The map's textures as the game's adapter reads them.
-  part.begin(read_zone(1));
+  part(1, 0.15f);
   std::vector<uint8_t> picture_store;
   // Another game's map (classic remix) reads its textures as its own game stores them.
   const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
@@ -482,8 +487,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const std::span<const uint8_t> lit = picture.load_lit
                                            ? map_lit(files, map.name, lit_store, &lit_path, content)
                                            : std::span<const uint8_t>{};
-  part.begin(read_zone(2));  // the coloured light and the scene reader
-  ba::Pack pack;             // the map file alone, as the scene reader takes it
+  part(2, 0.3f);  // the coloured light and the scene reader
+  ba::Pack pack;  // the map file alone, as the scene reader takes it
   pack.bytes = map.file;
   pack.files.push_back({"maps/" + map.name + ".bsp", 0, static_cast<uint32_t>(map.file.size())});
   // A 46 map's curves cut as finely as r_subdivisions asks (the classic look's switches).
@@ -526,7 +531,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     ba::set_colormap(r->scene, ge::classic::content::game_colormap(files, *map_content),
                      map_palette);
   }
-  part.begin(read_zone(3));  // the sky box, the rebake, the sky's style, a 46 map's materials
+  part(3, 0.55f);  // the sky box, the rebake, the sky's style, a 46 map's materials
   read_sky_box(files, map_palette, r->scene, picture, map.name);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
@@ -594,13 +599,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                    (r->materials && !r->sky_rows && materials_read_own_sky(*r->materials));
     if (!r->far_later) r->far_build.start(*r->far_kind, r->far_site);
   }
-  part.begin(read_zone(4));  // the light probe and the world's ray tracer
+  part(4, 0.75f);  // the light probe and the world's ray tracer
   r->probe = ge::brush::make_light_probe(r->scene.map);
   {
     GE_ZONE("world.rays");
     r->trace = ba::world_trace(r->scene.map);
   }
-  part.begin(read_zone(5));
+  part(5, 0.9f);
   finish_models(r->models, r->scene.map);
   return r;
 }

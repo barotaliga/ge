@@ -241,6 +241,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
     ++presented;
     return kNextFrame;
   }
+  cl::loading_end(r.late.loading);
   cl::send_user_info(listen, console, user_info);    // the name and colours, as they change
   listen.speedjump_view = user_info.speedjump_view;  // cl_speedjump_view, live
   // The lobby's screen (hud/lobby_page.hpp, or the classic look's) over the main menu's backdrop
@@ -453,7 +454,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   const bool moment = r.save_shot.wants(!movie && !cl::busy(loader), wall);
   if (!moment) game_menu.draw(overlay, w, h, t);
   con_view.frame(wall);
-  cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look,
+                         r.late.loading, w, h, t);
   cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
   wgpu::TextureView target = acquire_frame();

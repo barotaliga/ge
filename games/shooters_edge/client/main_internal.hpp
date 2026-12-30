@@ -264,8 +264,8 @@ struct HeldNames {
 };
 
 struct SwitchStep {
-  std::function<void(const std::string&)> f;
-  void operator()(const std::string& a0) const { f(a0); }
+  std::function<void(const std::string&, float)> f;
+  void operator()(const std::string& a0, float a1) const { f(a0, a1); }
 };
 
 struct RemixNow {
@@ -471,9 +471,10 @@ struct MainLate {
   std::vector<unsigned char> fx_palette;
   ge::particles::Book fx_book;
   bool fx_palette_read = false;
-  // A GAME SWITCHED SHOWS ITS LOADING: a console line and a frame before each long step of
+  // A GAME SWITCHED SHOWS ITS LOADING: a frame before each long step of
   // `open_folder`, so the window never looks hung; the new game's look once its pictures are in.
   bool switching = false;
+  LoadingScreen loading;  // Shooter's Edge's own, unless the look is a classic one
   double switch_t = 0;
   int64_t presented = 0;
   // The chat lines under a game's own bar: in the bar's letters, kept while its font is the same.
@@ -588,6 +589,14 @@ struct MainRun {
   RemixNow remix_now;
   ContentRow content_row;
 };
+
+// Whether a title frame shows Shooter's Edge's loading screen, moved on by `dt` s: a start or a
+// switch under way, or `coming` in flight, unless the look is a classic one or something else has
+// the screen (`taken`: the menu, the lobby, a line of its own). `view`: the console, whose foot
+// names a copy under way.
+bool loading_page_due(MainLate& late, const look::Picture& picture, const Args& args, bool opened,
+                      const MapLoad& coming, const ge::console::ConsoleView& view, bool joining,
+                      bool taken, double dt);
 
 // One frame's own values, made at the top of the loop.
 struct FrameNow {
