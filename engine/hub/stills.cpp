@@ -6,14 +6,17 @@
 // ge:test tests/hub_card_test.cpp
 #include "hub/stills.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <system_error>
 
 #include "capture/jpeg.hpp"
 #include "hub/api.hpp"
+#include "hub/fine_sheet.hpp"
 #include "net/address.hpp"
 
 namespace ge::hub {
@@ -29,6 +32,32 @@ struct Stills::Entry {
   std::shared_ptr<const CardPicture> picture;
   std::vector<uint8_t> file;
 };
+
+namespace {
+// The pixels of a kept still; null when the file is not a picture.
+std::shared_ptr<const CardPicture> decoded(const std::vector<uint8_t>& file) {
+  std::string error;
+  auto pic = capture::decode_jpeg(file, error);
+  if (!pic) return nullptr;
+  auto out = std::make_shared<CardPicture>();
+  out->width = pic->width;
+  out->height = pic->height;
+  out->rgba = std::move(pic->rgba);
+  return out;
+}
+
+// Of a skin's letters and pictures; never 0.
+size_t pictures_digest(const GameSkin& skin) {
+  size_t h = 1;
+  const auto add = [&h](const CardPicture& p) {
+    const std::string_view bytes(reinterpret_cast<const char*>(p.rgba.data()), p.rgba.size());
+    h = h * 31 + std::hash<std::string_view>{}(bytes) + static_cast<size_t>(p.width);
+  };
+  add(skin.letters);
+  for (const auto& [name, picture] : skin.pictures) add(picture);
+  return std::max<size_t>(h, 1);
+}
+}  // namespace
 
 bool still_name_ok(std::string_view name) {
   if (name.empty() || name.size() > 64 || name.find("..") != std::string_view::npos) return false;
@@ -53,26 +82,48 @@ Stills::~Stills() {
   if (worker_.joinable()) worker_.join();
 }
 
-std::shared_ptr<const CardPicture> Stills::still(std::string_view game,
-                                                 std::string_view map) const {
-  if (!game_.render || !still_name_ok(game) || !still_name_ok(map)) return nullptr;
+void Stills::wake_locked() const {
+  if (config_.thread && !worker_.joinable())
+    worker_ = std::thread([this] { const_cast<Stills*>(this)->work(); });
+  wake_.notify_one();
+}
+
+StillState Stills::ask(std::string_view game, std::string_view map, bool later) const {
+  if (!game_.render || !still_name_ok(game) || !still_name_ok(map)) return StillState::lacking;
   const std::string id = std::string(game) + "/" + std::string(map);
   std::lock_guard<std::mutex> l(mu_);
   auto it = entries_.find(id);
   if (it == entries_.end()) {
-    if (game_.key && !holds_locked(game, map)) return nullptr;
+    if (game_.key && !holds_locked(game, map)) return StillState::lacking;
     entries_.emplace(id, std::make_shared<Entry>());
-    queue_.push_back(id);
-    if (config_.thread && !worker_.joinable())
-      worker_ = std::thread([this] { const_cast<Stills*>(this)->work(); });
-    wake_.notify_one();
-    return nullptr;
+    (later ? later_ : queue_).push_back(id);
+    wake_locked();
+    return StillState::waiting;
   }
-  return it->second->state == Entry::State::ready ? it->second->picture : nullptr;
+  // Asked for now, and still behind: moved up.
+  if (!later && std::erase(later_, id) != 0) queue_.push_back(id);
+  switch (it->second->state) {
+    case Entry::State::ready:
+      return StillState::ready;
+    case Entry::State::asked:
+      return StillState::waiting;
+    case Entry::State::none:
+      break;
+  }
+  return StillState::lacking;
+}
+
+std::shared_ptr<const CardPicture> Stills::still(std::string_view game,
+                                                 std::string_view map) const {
+  if (ask(game, map) != StillState::ready) return nullptr;
+  std::lock_guard<std::mutex> l(mu_);
+  Entry& e = *entries_.at(std::string(game) + "/" + std::string(map));
+  if (!e.picture) e.picture = decoded(e.file);
+  return e.picture;
 }
 
 std::vector<uint8_t> Stills::still_file(std::string_view game, std::string_view map) const {
-  if (!still(game, map)) return {};
+  if (ask(game, map) != StillState::ready) return {};
   std::lock_guard<std::mutex> l(mu_);
   auto it = entries_.find(std::string(game) + "/" + std::string(map));
   return it == entries_.end() ? std::vector<uint8_t>() : it->second->file;
@@ -105,7 +156,23 @@ const GameSkin* Stills::skin(std::string_view game) const {
     if (skin && skin->letters.width < 16) skin.reset();
     it = skins_.emplace(std::string(game), std::move(skin)).first;
   }
-  return it->second.get();
+  if (!it->second || !game_.fine_skin) return it->second.get();
+  const auto now = std::chrono::steady_clock::now();
+  const auto [at, first] = fine_.try_emplace(std::string(game));
+  Fine& f = at->second;
+  if (!f.done && !f.queued && (first || now - f.asked >= std::chrono::seconds(config_.lacking_s))) {
+    f.queued = true;
+    letters_.emplace_back(game);
+    wake_locked();
+  }
+  return f.skins.empty() ? it->second.get() : f.skins.back().get();
+}
+
+bool Stills::fine_awaited(std::string_view game) const {
+  if (skin(game) == nullptr) return false;
+  std::lock_guard<std::mutex> l(mu_);
+  const auto it = fine_.find(std::string(game));
+  return it != fine_.end() && !it->second.done;
 }
 
 bool Stills::holds(std::string_view game, std::string_view map) const {
@@ -149,17 +216,10 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
     bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   }
   std::string error;
-  if (!bytes.empty()) {
-    if (auto pic = capture::decode_jpeg(bytes, error)) {
-      auto out = std::make_shared<CardPicture>();
-      out->width = pic->width;
-      out->height = pic->height;
-      out->rgba = std::move(pic->rgba);
-      e.key = key;
-      e.picture = std::move(out);
-      e.file = std::move(bytes);
-      return true;
-    }
+  if (!bytes.empty() && decoded(bytes)) {
+    e.key = key;
+    e.file = std::move(bytes);
+    return true;
   }
   CardPicture pic;
   if (!game_.render(config_.content, game, map, config_.width, config_.height, pic, error) ||
@@ -193,9 +253,32 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
     std::fprintf(stderr, "hub: the still %s was not kept: %s; next: check --stills=%s\n",
                  file.string().c_str(), ec.message().c_str(), config_.cache.c_str());
   e.key = key;
-  e.picture = std::make_shared<CardPicture>(std::move(pic));
   e.file = std::move(bytes);
   return true;
+}
+
+void Stills::make_letters(const std::string& game) {
+  auto fine = std::make_unique<GameSkin>();
+  size_t had = 0;
+  {
+    std::lock_guard<std::mutex> l(mu_);
+    *fine = *skins_.at(game);
+    had = fine_.at(game).digest;
+  }
+  bool more = false;
+  const bool finer = game_.fine_skin(config_.content, game, *fine, more);
+  const size_t digest = finer ? pictures_digest(*fine) : had;
+  if (digest != had) pack_fine_skin(*fine);  // the same again is not taken again
+  std::lock_guard<std::mutex> l(mu_);
+  Fine& f = fine_.at(game);
+  if (digest != had) {
+    fine->fine = static_cast<int>(f.skins.size()) + 1;
+    f.skins.push_back(std::move(fine));
+    f.digest = digest;
+  }
+  f.done = finer && !more;
+  f.queued = false;
+  f.asked = std::chrono::steady_clock::now();
 }
 
 int Stills::make_waiting() {
@@ -203,11 +286,24 @@ int Stills::make_waiting() {
   for (;;) {
     std::string id;
     std::shared_ptr<Entry> e;
+    std::string letters;
     {
       std::lock_guard<std::mutex> l(mu_);
-      if (queue_.empty()) return n;
-      id = queue_.front();
-      queue_.erase(queue_.begin());
+      if (!letters_.empty() && !stop_) {
+        letters = letters_.front();
+        letters_.erase(letters_.begin());
+      }
+    }
+    if (!letters.empty()) {
+      make_letters(letters);
+      continue;
+    }
+    {
+      std::lock_guard<std::mutex> l(mu_);
+      std::vector<std::string>& from = queue_.empty() ? later_ : queue_;
+      if (from.empty() || stop_) return n;
+      id = from.front();
+      from.erase(from.begin());
       e = entries_[id];
     }
     const size_t slash = id.find('/');
@@ -230,7 +326,8 @@ void Stills::work() {
   for (;;) {
     {
       std::unique_lock<std::mutex> l(mu_);
-      wake_.wait(l, [&] { return stop_ || !queue_.empty(); });
+      wake_.wait(l,
+                 [&] { return stop_ || !letters_.empty() || !queue_.empty() || !later_.empty(); });
       if (stop_) return;
     }
     make_waiting();

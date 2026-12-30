@@ -23,6 +23,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -43,11 +44,15 @@ struct StillsConfig {
   std::string content;            // the game's content (HubStills' hooks read it)
   int width = 960, height = 540;  // a still's size, and a card's
   bool thread = true;             // draw on a worker (false: only `make_waiting` draws)
-  int lacking_s = 60;             // a map the content lacks is looked for again after this
+  int lacking_s = 60;             // a map the content lacks, and finer letters, asked for again
 };
 
 // Whether `name` may name a file (a map's or a game's).
 bool still_name_ok(std::string_view name);
+
+// Where a map's still stands: the content lacks the map (or it could not be drawn), it waits to be
+// drawn, or it is made.
+enum class StillState : uint8_t { lacking, waiting, ready };
 
 class Stills {
  public:
@@ -60,13 +65,20 @@ class Stills {
   // The still of `map` of `game` when made (null until then, and for a map the content lacks); a
   // first ask queues it.
   std::shared_ptr<const CardPicture> still(std::string_view game, std::string_view map) const;
+  // Where the still stands, a first ask queueing it: `later` behind every one asked for now (a page
+  // that lists maps, against a live match's card). Its pixels are read only when `still` asks.
+  StillState ask(std::string_view game, std::string_view map, bool later = false) const;
   // The still's file as it is kept (empty until made).
   std::vector<uint8_t> still_file(std::string_view game, std::string_view map) const;
   // The board's look for `game` (read once); null when the game has none.
   const CardLook* look(std::string_view game) const;
   // The game's own look for the pages (read once; skin.hpp): what its `skin` hook gives, its
-  // letters the board's charset when the hook leaves them out; null when it gives none.
+  // letters the board's charset when the hook leaves them out; null when it gives none. The
+  // first ask has the worker ask `fine_skin`, and the skin is the finer one from when it is there
+  // (asked again every `lacking_s` while more is to come); every one lives as long as this.
   const GameSkin* skin(std::string_view game) const;
+  // Whether `game`'s skin may still be taken over by a finer one.
+  bool fine_awaited(std::string_view game) const;
   // Whether `game`'s content holds `map`. A yes is kept; a no is asked again after `lacking_s`,
   // since the hub may have fetched the map meanwhile (`HubStills::also_read`).
   bool holds(std::string_view game, std::string_view map) const;
@@ -79,7 +91,9 @@ class Stills {
  private:
   struct Entry;
   void work();
+  void wake_locked() const;
   bool holds_locked(std::string_view game, std::string_view map) const;
+  void make_letters(const std::string& game);
   bool make(Entry& e, const std::string& game, const std::string& map);
 
   HubStills game_;
@@ -89,12 +103,20 @@ class Stills {
   mutable std::map<std::string, std::shared_ptr<Entry>> entries_;  // "<game>/<map>"
   mutable std::map<std::string, std::unique_ptr<CardLook>> looks_;
   mutable std::map<std::string, std::unique_ptr<GameSkin>> skins_;
+  struct Fine {
+    std::vector<std::unique_ptr<GameSkin>> skins;  // each hand-over; the last is the skin
+    size_t digest = 0;                             // of what the last one was made from
+    bool queued = false, done = false;
+    std::chrono::steady_clock::time_point asked;
+  };
+  mutable std::map<std::string, Fine> fine_;
+  mutable std::vector<std::string> letters_;  // the games whose letters wait, before any still
   struct Held {
     bool held = false;
     std::chrono::steady_clock::time_point asked;
   };
-  mutable std::map<std::string, Held> held_;  // "<game>/<map>"
-  mutable std::vector<std::string> queue_;
+  mutable std::map<std::string, Held> held_;        // "<game>/<map>"
+  mutable std::vector<std::string> queue_, later_;  // `later_` is drawn when `queue_` is empty
   mutable std::thread worker_;
   bool stop_ = false;
   int made_ = 0, refused_ = 0;

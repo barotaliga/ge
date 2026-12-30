@@ -66,6 +66,14 @@ TEST(a_server_without_a_relay_is_joined_behind_our_own_delay) {
   sh::hub_opened(home->id, "");
   for (const std::string& w : args)  // the live match's delay is setv's own to choose
     CHECK(w.find("--delay") == std::string::npos && w.find("--server") == std::string::npos);
+  // The server asks for its map: the watcher is told where the hub keeps maps.
+  sh::WatchMapPlaces maps;
+  sh::watch_map_places(maps, "another", "https://maps.example.org/", "/other/maps");
+  CHECK(maps.folders.empty() && maps.sources.empty());
+  sh::watch_map_places(maps, home->id, "https://maps.example.org/", "/packs/fetched");
+  const std::vector<std::string> with = sh::relay_args(a, maps);
+  CHECK(has(with, "--maps=/packs/fetched") && has(with, "--maps=/packs"));
+  CHECK(has(with, "--map-sources=https://maps.example.org/"));
 }
 
 // The TV node is the match's own game's, whichever game this build starts with.
@@ -83,6 +91,11 @@ TEST(each_game_is_watched_by_its_own_tv) {
     if (args.empty()) continue;
     watched++;
     CHECK_MSG(args[2] == m->id && has(args, "--watch=192.0.2.7:27500"), args[2]);
+    // The home game's map folders are told to its own watcher alone.
+    const sh::WatchMapPlaces maps{{"/packs/fetched"}, "https://maps.example.org/"};
+    CHECK_MSG(has(sh::relay_args(a, maps), "--maps=/packs/fetched") ==
+                  (m == shooters_edge::net::home_net_module()),
+              m->id);
   }
   CHECK(watched > 0);
   ge::hub::RelayAsk a = ask();

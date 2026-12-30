@@ -95,7 +95,11 @@ ge::hub::HubSpec spec() {
   // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
   s.relay_program = "setv";
   // A server no relay carries is watched by `setv` itself, a spectator on it (hub/watch.hpp).
-  s.relay_args = shooters_edge::hub::relay_args;
+  // It is asked for the server's map, which the hub's folders and web sources hold.
+  static shooters_edge::hub::WatchMapPlaces watch_maps;
+  s.relay_args = [](const ge::hub::RelayAsk& ask) {
+    return shooters_edge::hub::relay_args(ask, watch_maps);
+  };
   s.watch_server = shooters_edge::hub::hub_watches;
   s.demo_files = shooters_edge::client::demo_files;
   s.file_needs_in = shooters_edge::client::content_needs;
@@ -168,6 +172,7 @@ ge::hub::HubSpec spec() {
   static shooters_edge::hub::MapFetcher fetcher;
   s.map_backends = [](std::string_view game, std::string_view text, const std::string& dir,
                       std::string& error) {
+    shooters_edge::hub::watch_map_places(watch_maps, game, text, dir);
     return shooters_edge::hub::map_fetch_add(fetcher, game, text, dir, error);
   };
   s.map_wanted = [](std::string_view game, std::string_view map) {

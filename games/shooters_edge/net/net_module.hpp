@@ -74,6 +74,10 @@ struct TvOpen {
   // An install of the game on this machine (the folder holding its base folder), whose packs the
   // spectator proves to a server that checks files; "" none.
   std::string content;
+  // Where the watched server's map is looked for, in turn (`--maps`), and the web folders asked for
+  // one they lack (`--map-sources`).
+  std::vector<std::string> map_folders;
+  std::string map_sources;
   // One stream of a relay at `server` (`--stream`; "" a server's own match), and the game server
   // whose match it is (`--match-of`; "" not said), for a module whose TV can take one.
   std::string stream, match_of;
