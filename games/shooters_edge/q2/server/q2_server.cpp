@@ -553,7 +553,7 @@ constexpr RunnerCalls kQ2Calls = {"q2",
 
 }  // namespace detail::q2_server
 
-Q2Server::Q2Server() = default;
+Q2Server::Q2Server() { turns_by_offset = true; }
 Q2Server::~Q2Server() = default;
 
 std::unique_ptr<Q2Server> make_q2_server(const Q2ServerOptions& opt) {

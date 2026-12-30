@@ -100,7 +100,8 @@ named wider part, else the map keeps its own. Weapons and items still have table
 - **Waking**: the map's own ways (sound spread from sector to sector, ambush places) call the
   same "it heard something" as a noise in a 3D game.
 - **Numbers**: sprite maps hold far more monsters than 3D ones, and weaker. The lender's
-  monster keeps its own health and blows, and the balance setting is what evens a level out.
+  monster takes the health and the damage a second of the one it replaces (`cr_monsters_match`),
+  which is what evens a level out; with that off it keeps its own.
 - **Death**: as at home, on a skeleton with the ragdoll where its game's look has it; a crusher
   tears it apart by its own gibs.
 - **Cost**: many models at once is a budget to measure on the fullest maps before the row closes.

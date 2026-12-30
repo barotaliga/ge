@@ -588,6 +588,8 @@ void monster_begin(A& q) {
 void monster_start(A& q, int32_t mdl, float hp, Vec3 lo, Vec3 hi) {
   q.add_to(q.L.g.total_monsters, 1);
   const int32_t me = q.self();
+  // One in another's place under classic remix: that one's health (`cr_monsters_match`).
+  if (const float match = q.f(me, f_match_health); match > 0) hp = match;
   q.set_f(me, q.L.f.solid, kSolidSlidebox);
   q.set_f(me, q.L.f.movetype, kMovetypeStep);
   q.setmodel(me, mdl);

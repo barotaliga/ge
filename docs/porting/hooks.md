@@ -96,6 +96,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `remote_new`, `remote_free`, `remote_start`, `remote_step`, `remote_stop`, `remote_end`, `remote_frame`, `remote_multiplayer`, `remote_fetching` | The client on a server, from the join to the goodbye |
 | `remote_command`, `remote_commands`, `remote_settings`, `remote_bindings`, `remote_user_info`, `weapon_command`, `remote_status`, `remote_foot`, `remote_spectator`, `remote_live_mic` | What the player types, sets and reads while joined |
 | `remote_teleporters`, `remote_world` | The level for its prediction |
+| `pitch_limit` | How far up or down its move lets a view look, when less than the window's own limit |
 | `record_ext`, `record_tail`, `record_stopped`, `record_warning`, `demo_convert`, `demo_export` | Its recordings written and converted |
 | `tv_port`, `tv_open`, `tv_watch_web`, `tv_own_masters` | Its matches on TV; whether the hub may watch any of its servers for a page; whether a TV node of it reports to masters of its own kind |
 | `asks`, `listen`, `forward`, `quirks` | The structs below |

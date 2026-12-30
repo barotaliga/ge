@@ -142,10 +142,15 @@ std::string skin_css(std::string_view game, const GameSkin& skin) {
     char gap[32];
     std::snprintf(gap, sizeof gap, "-%d.%02dem", skin.spacing / 100, skin.spacing % 100);
     const std::string sheet = "var(--sheet," + url + "letters.png))";
-    css += at + " .gl i{margin-right:" + gap + ";image-rendering:" + crisp + ";";
-    css += skin.tint ? "-webkit-mask-image:" + sheet + ";mask-image:" + sheet +
-                           ";background-color:var(--c,var(--ink))}\n"
-                     : "background-image:" + sheet + "}\n";
+    // Said for a card on another game's page too: that rule is the stronger one, and it takes back
+    // everything the page's own letters set.
+    css += at + " .gl i,.skin " + at + " .gl i{margin-right:" + gap + ";image-rendering:" + crisp +
+           ";";
+    css += skin.tint
+               ? "background-image:none;-webkit-mask-image:" + sheet + ";mask-image:" + sheet +
+                     ";background-color:var(--c,var(--ink))}\n"
+               : "background-image:" + sheet +
+                     ";-webkit-mask-image:none;mask-image:none;background-color:transparent}\n";
   }
   if (skin.tile.width > 0) {
     css += "html" + at +
@@ -175,6 +180,37 @@ void wear_page(std::string& page, std::string_view game) {
   page.insert(body + 6, "<div class=\"banner\" aria-hidden=\"true\"></div>");
   page.insert(end, skin_link(game));
   page.insert(root + 5, " class=\"" + skin_class(game) + "\"");
+}
+
+std::string page_game(const HubSpec& spec, const Stills* stills, std::string_view picked,
+                      const std::set<std::string>& on) {
+  if (stills == nullptr) return "";
+  if (!picked.empty() && stills->skin(picked)) return std::string(picked);
+  if (on.size() == 1 && stills->skin(*on.begin())) return *on.begin();
+  for (const std::string& g : spec.games)
+    if (on.count(g) != 0 && stills->skin(g)) return g;
+  for (const std::string& g : spec.games)
+    if (stills->skin(g)) return g;
+  for (const std::string& g : on)
+    if (stills->skin(g)) return g;
+  return "";
+}
+
+void dress_page(Answer& page, const Poller& p, const HubSpec& spec, const Stills* stills,
+                std::string_view target) {
+  if (stills == nullptr || page.type != "text/html") return;
+  const size_t root = page.body.find("<html"), end = page.body.find('>', root);
+  if (root == std::string::npos || end == std::string::npos ||
+      page.body.substr(root, end - root).find("class=\"skin") != std::string::npos ||
+      page.body.find("<header>") == std::string::npos)
+    return;
+  std::set<std::string> on;
+  for (const HubNode& n : p.nodes) {
+    if (!n.have || n.kind != net::NodeKind::game) continue;
+    if (std::string g = skin_game(spec, stills, n.status); !g.empty()) on.insert(std::move(g));
+  }
+  const std::string game = page_game(spec, stills, query_param(target, "game"), on);
+  if (!game.empty()) wear_page(page.body, game);
 }
 
 bool skin_picture_name(std::string_view name) {

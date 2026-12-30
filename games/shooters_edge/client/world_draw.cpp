@@ -549,7 +549,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                                            .gibbed = fx.burst_now,
                                                            .own = fx.has_own ? fx.own.entity : 0,
                                                            .t = view.time_s,
-                                                           .eye = view.eye});
+                                                           .eye = view.eye,
+                                                           .jumps = fx.jumps});
   std::span<const Placed> drawn =
       f.picture ? filtered_models(
                       f.models,
@@ -559,6 +560,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // What another game lends the rules (`cr_items`) its own things draw.
   if (f.materials) drawn = own_models(*f.materials, drawn, f.rules_models);
   drawn = f.behind_sky.models(view, drawn);
+  if (!f.picture || f.picture->draw_flame)  // another game's map's own torches
+    drawn = with_torches(f.scene.map, f.torches, f.models.map_torch, view, double(f.w) / f.h, drawn,
+                         f.torch_models);
   if (o.living)  // r_lamps: the lamps hung for the map's unseen lights
     drawn = with_lamps(f.scene.map, f.lamps, {f.models.lamp_kinds, f.models.game_torch},
                        f.models.alias_pitch_up, view, f.w, f.h, f.bsp.light_styles, drawn,

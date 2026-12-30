@@ -645,6 +645,7 @@ void send_frames(QwServer& s) {
     f.sent = s.now;
     f.server_time = s.game->sv.time;
     f.entities = false;
+    f.turns = c.turns_told;
     if (c.state == ConnState::spawned) {
       if (c.chokecount) {
         write_byte(w, svc::chokecount);
@@ -661,7 +662,8 @@ void send_frames(QwServer& s) {
         turn.ints = {static_cast<int>(kind)};
         turn.floats = {c.turn_to.x, c.turn_to.y, c.turn_to.z};
         write_svc(w, turn, ctx_of(c));
-        if (c.ext.has(ExtFamily::mvd, kMvdTeleport))
+        c.turns_told = f.turns = c.turn_count;
+        if (c.ext.has(ExtFamily::mvd, kMvdTeleport) && !s.game->turns_by_offset)
           cp::lag_turn_sent(c.lag, kind, seq, c.ch.incoming_sequence, c.last_yaw, c.turn_to.y,
                             nullptr);
       }

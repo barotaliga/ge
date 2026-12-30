@@ -72,6 +72,8 @@ constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).
 constexpr Choice kRemixMonsters[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"WOLFENSTEIN", "rtcw"}};
+// Another game's monsters' health and harm: their own, or those of the ones they replace.
+constexpr Choice kRemixMatch[] = {{"OWN", "0"}, {"AS REPLACED", "1"}};
 // Whose the items are: Shooter's Edge's own too, which need no second game.
 constexpr Choice kRemixItems[] = {{"OWN", ""},
                                   {"QUAKE", "q1"},
@@ -600,6 +602,15 @@ constexpr Entry kEntries[] = {
      .needs = "cr_monsters",
      .target = Target::client,
      .choices = kRemixMonsters},
+    {.page = "remix",
+     .id = "cr_monsters_match",
+     .text = "MONSTERS' STRENGTH",
+     .kind = ItemKind::choice,
+     .hint = "Another game's monsters as hard as the ones they replace, or as at home, from the "
+             "next map.",
+     .needs = "cr_monsters_match",
+     .target = Target::client,
+     .choices = kRemixMatch},
     {.page = "remix",
      .id = "cr_player",
      .text = "PLAYER FIGURES",

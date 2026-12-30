@@ -36,6 +36,8 @@
 
 namespace ge::hub {
 
+class Stills;  // stills.hpp
+
 constexpr size_t kResultsKept = 200;  // the newest results kept; the oldest leave first
 constexpr int kResultsShown = 50;     // a page of /results
 
@@ -47,6 +49,7 @@ struct ClassicResult {
   int64_t length_s = -1;                   // how long it was played (-1: the hub saw only its end)
   std::vector<net::StatusPlayer> players;  // the players (no spectators), best score first
   std::vector<net::StatusTeam> teams;      // the teams, best first (none: every player alone)
+  std::vector<std::pair<std::string, std::string>> keys;  // the record's own, which name its game
 };
 
 struct Results {
@@ -65,6 +68,6 @@ bool results_see(Results& r, const net::Address& server, const net::Status& befo
 // The answer to GET `target` when its path is /results or /v1/results; false otherwise. `r` null:
 // this hub reads no classic server.
 bool results_answer(const HubSpec& spec, const Results* r, std::string_view target, int64_t unix_s,
-                    Answer& out);
+                    Answer& out, const Stills* stills = nullptr);
 
 }  // namespace ge::hub

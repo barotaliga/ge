@@ -186,10 +186,18 @@ int main(int argc, char** argv) {
       app::cut(*frame);
       cut_next = false;
     }
+    if (ge::web::canvas_resized(kCanvas, w, h)) {
+      surface.configure(*device, w, h);
+      app::resize(*device, *frame, w, h);
+    }
     const wgpu::TextureView target = surface.acquire(*device);
     if (!target) continue;
     app::draw(*device, *frame, view,
               {skiers, paused ? 0 : dt * speed, true, {}, subject, nullptr, s->t}, target);
     surface.present();
+    if (drawn == 0) {  // the page's loading screen goes once the line is cleared
+      ge::web::say("");
+      said.clear();
+    }
   }
 }

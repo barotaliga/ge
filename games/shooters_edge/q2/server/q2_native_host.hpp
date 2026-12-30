@@ -112,6 +112,13 @@ struct NativeHost {
   double clock = 0;  // host time since the level started, s
   double next_frame = 0;
   uint32_t last_sequence[32] = {};
+  // A slot's view as the library turns it (`RulesCommon::turns_by_offset`): the delta angles last
+  // told as a turn, the view its last command named to the library, and whether it stood alive
+  // then.
+  struct View {
+    int16_t told[3] = {}, named[3] = {};
+    bool alive = false;
+  } views[32];
   bool connected[32] = {};  // the game said yes to the slot
   bool begun[32] = {};      // the game's client_begin ran: the slot is in the game
   bool carried[32] = {};    // in the game on the last level: its next begin is client_begin alone
@@ -193,6 +200,8 @@ void native_set(NativeHost& h, NativeSetting& c, const std::string& value, bool 
 bool native_no_areas(const NativeHost& h);
 // A slot's bytes (a print to slot `slot`, reliable).
 void native_print(NativeHost& h, int slot, int level, const std::string& text);
+// The views the library turned since the last look, each told once (RulesCommon::tell_turn).
+void native_note_turns(NativeQ2& s);
 // Splits `line` into the arguments the library reads (`argc`, `argv`, `args`).
 void native_split(NativeHost& h, const std::string& line);
 

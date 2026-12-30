@@ -211,7 +211,10 @@ rules (`docs/porting/demos.md` § Action replays and autotrack).
 | Never of | a moment not yet on screen, or over a minute old | a moment not played through since the last jump |
 
 In both a moment plays by itself once at most and 15 s after the last replay, the one worth most
-first, and only with `demo_replays` on and the picture at the match's own pace.
+first, and only with `demo_replays` on and the picture at the match's own pace. A streak watched
+through the killer's own eyes (more than half of its kills) is not played again by itself: the
+watcher has just seen it as it was. R still shows it, and an air gib plays all the same, since its
+flight is over before one knows it was there.
 
 THE GAME'S HALF: its events, rules and weights; a recording it can seek (a live one apart from the
 scan at the newest bytes); the time of the last thing worth watching as it happens (`last_action_s`)
@@ -790,6 +793,33 @@ draws), so any game whose recordings keep commands shows them with no drawing of
 - **The picture.** `draw_keys` lays the keys out on a grid of `size` (gap 0.12 size), the extra keys in
   rows at most six steps wide, and the path in a square to the right, scaled so a small move stays small,
   its newest point at the centre, labelled MOUSE or VIEW. It returns the height drawn.
+
+## What a recording says about itself (M165)
+
+One JSON format for the demos of every game, `docs/demo-metadata/` (the standard), and one module that
+reads and writes it, which every program here uses:
+
+- **`replay/metadata.hpp`**: the standard's objects as structs. An empty optional is unknown. Each
+  struct's members are named once, for the writer and the reader; what this version does not know is
+  kept and written again.
+- **`replay/metadata_index.hpp`**: a game's half is a `DemoReader`: its endings, whether a file is its
+  own, and the file read into a `Demo`. `read_demo` takes the packing off and picks the reader;
+  `index_folder` reads a folder with all below it, several files at once, and keeps what has not
+  changed since the index before (size and time, and the same readers' version).
+- **`replay/metadata_stream.hpp`**: a `.ged` by its generic words, whichever game made it, or by its
+  final meta's word `metadata`, which holds the whole of it.
+- **`replay/metadata_facts.hpp`**: the demo list's `RecordingFacts` from a `Demo`, so a game needs no
+  second reader for DEMOS. The hub's row of a recording is read the same way.
+
+```
+<game>_cli replay metadata <demo>... [--write]
+<game>_cli replay index <folder> [--out=<file.json>] [--summary] [--again]
+```
+
+`--write` keeps `<demo>.json` beside the demo. The index takes such a file in place of the demo when
+its `sha256` is the demo's, so that a person's corrections stay. A `demos.json` that is no index is
+never written over. `ge` reads `.ged` files; a game's CLI reads its own formats too, once it lists
+its readers (`Spec::demo_readers`).
 
 ## A recording's name (M91)
 

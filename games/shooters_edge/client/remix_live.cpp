@@ -28,6 +28,7 @@ std::vector<Waiting> waiting_parts(const RemixSettings& s) {
   const profiles::RemixBalance balance = s.enabled ? s.balance : profiles::RemixBalance{};
   return {{"cr_items", s.enabled ? s.items : ""},
           {"cr_monsters", s.enabled ? s.monsters : ""},
+          {"cr_monsters_match", s.monsters_match || !s.enabled ? "1" : "0"},
           {"cr_player_collision", s.enabled ? s.collision : ""},
           {"cr_bots", s.enabled ? s.bots : ""},
           {"cr_grapple", s.enabled ? s.grapple : ""},
@@ -79,6 +80,7 @@ RemixSettings live_remix(const RemixSettings& taken, const RemixSettings& now) {
   const RemixSettings at_start = taken.enabled ? taken : RemixSettings{};
   s.items = at_start.items;
   s.monsters = at_start.monsters;
+  s.monsters_match = at_start.monsters_match;
   s.collision = at_start.collision;
   s.bots = at_start.bots;
   s.grapple = at_start.grapple;

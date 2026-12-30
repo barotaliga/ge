@@ -68,8 +68,10 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
                          int64_t now_us, const Stills* stills = nullptr, bool watch_any = false,
                          std::string_view game = "");
+// `target`: the address asked for; its `?card=<address>` opens that server's card over the page.
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
-                         const Stills* stills = nullptr);
+                         const Stills* stills = nullptr, std::string_view target = "/players",
+                         bool watch_any = false);
 std::string scoreboard_page(const HubSpec& spec, const HubNode& n, const Stills* stills = nullptr);
 // The Demos page: the search form, a row a demo (scores folded away until asked), the pages.
 std::string demos_page(const Site& site, const HubSpec& spec, std::string_view target);

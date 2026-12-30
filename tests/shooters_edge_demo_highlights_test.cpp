@@ -450,7 +450,7 @@ TEST(demo_jump_end_lands_two_seconds_before_the_end_and_shares_seek) {
   p.end_ask = true;
   step();
   CHECK_MSG(near(t.timeline.t, std::ceil(length) - 2, 0.051), std::to_string(t.timeline.t));
-  CHECK(p.jumped);
+  CHECK(p.jumps == 1u);
   said.clear();
   p.end_ask = true;  // already there
   step();

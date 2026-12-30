@@ -215,7 +215,23 @@ struct RulesCommon {
     bool on = false;
     bool teleport = false;
     sh::Vec3f angles;
+    uint32_t count = 0;  // the turns so far (`tell_turn`), for a client that reads them itself
   };
+  // RULES THAT TURN A VIEW BY AN OFFSET added to the view a command names (`turns_by_offset`): each
+  // turn is told once, by `tell_turn` with the offset it leaves, and a client that makes the told
+  // view its own counts it (`sh::Packet::turns_taken`). A command's view is then what it names less
+  // the offset its client had taken (`taken_offset`) plus the rules' own: right for a command made
+  // before the turn reached him as for one made after, wherever his mouse has moved since. Nothing
+  // is guessed from where a command looks.
+  bool turns_by_offset = false;
+  float pitch_limit = 0;  // how far up or down the rules let a view look, degrees; 0: they say none
+  void tell_turn(int slot, bool teleport, sh::Vec3f angles);
+  void tell_turn(int slot, bool teleport, sh::Vec3f angles, const int16_t (&offset)[3]);
+  // The offset (65536ths of a turn) as of `slot`'s turn number `taken`: none before his first; one
+  // older than those kept reads as the oldest kept.
+  void taken_offset(int slot, int64_t taken, int16_t (&offset)[3]) const;
+  static constexpr uint32_t kTurnsKept = 64;
+  int16_t turn_offsets[sh::kMaxClients][kTurnsKept][3] = {};  // by a turn's number
   Turn turns[sh::kMaxClients];
   bool alive[sh::kMaxClients] = {};  // each player alive at the last frame's end
   // The turns of `edicts` (its players at 1..kMaxClients) whose `fixangle` is set, kept; the flag

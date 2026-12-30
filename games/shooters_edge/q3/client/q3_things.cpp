@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things.hpp"
 
+#include <utility>
+
 #include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
@@ -71,6 +73,16 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   if (lent_) return lent_frame(f);
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
+  // A jump in time (a recording sought): every clip begun, every body and every piece in the air
+  // belongs to the moment left. Kept, a clip's start would lie ahead of the clock after a jump
+  // back, and its figure stand in its first frame until the clock came there again.
+  if (std::exchange(jumps_, f.fx->jumps) != f.fx->jumps) {
+    memory_.clear();
+    wounds_.clear();
+    was_dead_.clear();
+    fallen_.forget();
+    effects_.forget();
+  }
   scene = with_own_shots(f, *scene);
   wear_ = scene->wear;
   // The scene's clock a frame ago; the same clock drawn twice is one frame.
@@ -180,7 +192,7 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
     const bool moved = f.fx->held != nullptr && (f.fx->held->classic || f.fx->held->shots);
     own_shots_begin(own_shots_, moved ? gun_shift_ : Vec3f{0, 0, 0}, eye, view.forward);
   }
-  if (!own_shots_.on) return &scene;
+  if (!own_shots_.on && f.fx->launches.empty()) return &scene;
   int32_t own = -1;  // the viewer's client
   for (const Q3SceneFigure& fig : scene.figures)
     if (fig.own) own = fig.client;
@@ -191,6 +203,10 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
     if (e.kind == Q3EffectKind::rail && own >= 0 && e.owner == own)
       e.at = e.at + own_line_shift(own_shots_, e.born_ms, e.at);
   own_shots_end(own_shots_);
+  // A rocket leaving the tube is drawn where its flame is.
+  for (const FxFrame::Launch& l : f.fx->launches)
+    for (Q3SceneShot& shot : moved_.shots)
+      if (shot.entity == l.entity && !shot.hook) shot.origin = shot.origin + l.by;
   return &moved_;
 }
 

@@ -42,6 +42,7 @@
 // ge:test tests/shooters_edge_q3_serve_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -130,8 +131,11 @@ struct Serve {
   int32_t restart_at = 0;  // the level time a restart asked with a wait runs at (0: none waits)
   uint32_t starts = 0;
   Sight sight;
-  // Each entity's reach, worked out again when its link count moved.
+  // Each entity's reach, worked out again when its link count or its box moved. The count alone
+  // is not enough: a slot freed and used again counts from nothing, so one event after another in
+  // one slot would all be judged by where the first one was.
   std::vector<SightReach> reach;
+  std::vector<std::array<ge::shooter::Vec3f, 2>> reach_box;
   std::vector<int32_t> reach_link;
   Picked picked;                     // the last view's pick, kept so it does not allocate again
   std::vector<uint8_t> forget_drop;  // a slot whose old client the rules already heard leave

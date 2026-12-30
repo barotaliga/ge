@@ -14,9 +14,11 @@
 //   command's length, held within the window the rules allow around the level's.
 // - **A view the rules turn** (a spawn, a teleporter, a turning floor) is added to a command's
 //   view by the rules themselves (their delta angles). With `Q3ServerOptions::clients_take_view`
-//   the turn is also told (`RulesCommon::turns`) for a client that makes it its own view: once a
-//   command comes back looking where the rules turned him, the delta is counted as spent and his
-//   commands' views are the views he gets.
+//   the turn is also told (`RulesCommon::turns`) for a client that makes it its own view: the
+//   delta as of the last turn its packet says it has taken (`sh::Packet::turns_taken`; from a
+//   sender that says nothing, once a command comes back looking where the rules turned him) counts
+//   as spent and his commands' views are the views he gets, held here within the pitch the move
+//   allows (ge::gen3::kSteepest), so the move never turns a view back by itself.
 // - **The weapon a command names** is the player's hand's (`Q3Hand`), kept here as the game's
 //   client keeps it (q3/defs/q3_hand.hpp): the one he spawned with, the one an impulse 1..9 picks
 //   when he carries it, the next and the one before (impulse 10 and 12, as in the series' other
@@ -225,6 +227,8 @@ int32_t q3_take_bot_slot(Q3Server& s);
 void q3_give_back_bot_slot(Q3Server& s, int slot);
 
 // The shared command as the game's own, for player `slot` (see the header).
-gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd);
+// `turns_taken`: `sh::Packet::turns_taken`.
+gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd,
+                            int64_t turns_taken = -1);
 
 }  // namespace shooters_edge::server

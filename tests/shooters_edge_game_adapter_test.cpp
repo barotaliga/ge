@@ -363,6 +363,28 @@ TEST(a_model_is_read_into_its_form_with_a_picture_standing_in_for_a_skin) {
         error.find("use a .mdl, .md2, .md3, .mdc, .iqm, .spr, .sp2 or .bsp") != std::string::npos);
 }
 
+// Quake's torch on a Quake map under Quake II's rules (Quake III's: shooters_edge_q3_things_test):
+// its indices are painted by Quake's palette, not by the played game's.
+TEST(another_games_mdl_keeps_quakes_colours) {
+  const ge::morph::Model sample = ge::morph::sample_model();
+  std::vector<uint8_t> palette(768), pak;
+  for (size_t i = 0; i < palette.size(); i++) palette[i] = uint8_t(i * 7 + 3);
+  std::string error;
+  CHECK(ge::vfs::write_pak(
+      {{"progs/flame.mdl", ge::morph::write_model(sample)}, {"gfx/palette.lmp", palette}}, &pak,
+      &error));
+  cl::SearchPath files;
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  const cl::GameAdapter& a = cl::q2_adapter();
+  cl::OpenedModel m;
+  CHECK_MSG(a.open_model(a, files, "progs/flame.mdl", m, error), error);
+  CHECK(m.own_colours && m.skins.size() == m.morph.skins.size() && !m.skins.empty());
+  if (m.skins.empty()) return;
+  const size_t index = m.morph.skins[0].indices[0];
+  CHECK(m.skins[0].width == m.morph.skins[0].width && m.skins[0].rgba[0] == palette[index * 3]);
+  CHECK(m.skins[0].rgba[2] == palette[index * 3 + 2] && m.skins[0].rgba[3] == 255);
+}
+
 TEST(a_mods_skeletal_model_is_baked_into_frames_with_its_materials_pictures_in_one_skin) {
   // The test model's two materials: `skin` has a picture beside the model, `fin` none (grey).
   const as::Model limb = as::make_test_model();
