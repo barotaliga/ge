@@ -222,6 +222,11 @@ links (`secli link register`, § Open in the game; `HUB_LINKS=0` leaves the mach
 A page cannot tell that a link opened nothing without script, so every page with such links says in
 its foot what to do on a computer that does not know them.
 
+**Why a relay stopped.** The TV nodes the hub starts (`hub_relays`) each write their own log,
+`relay-<port>.log`. Every new line of it is said on the hub's terminal with the server's address
+before it, one that repeats the last left out, and a node that ends by itself is said with its exit
+code and its last words.
+
 **Watching and playing on this machine** (M101). `make run:hub` first builds the web viewer and
 player (`make build:web`: the `web` preset, Emscripten installed once into `.cache/deps/emsdk` by
 `tools/emsdk.sh`), links their files and the packs of `HUB_PAKS` (a folder holding `pak0.pak`,
@@ -242,6 +247,32 @@ lists its flags; any `ARGS` replace the defaults):
 So three terminals (`make run:server`, `run:tv`, `run:hub`) give a hub whose front
 page lists the match and its broadcast, whose Watch page draws the live match, whose Demos draw
 the window's recordings and whose Play page plays a map against bots, all in the page.
+
+### Several games on one hub
+
+A hub plays one game or several. A hub of one fills `HubSpec`'s own fields; a hub of several fills
+`HubSpec::plays`, one `HubGame` each (`engine/hub/spec.hpp`), and those fields are then read from
+there. What a game gives, and what the hub does with it:
+
+| `HubGame` | The hub |
+| --- | --- |
+| `id`, `name` | The game's word in `hub_games`, `?game=` and the paths below; the tab's word |
+| `browse`, `known_masters` | Its servers browsed in its own protocol from its own masters, side by side with the others' (`browses.hpp`). Its masters and servers by hand are `hub_browse_master_<game>` and `hub_browse_server_<game>`; the settings with no game's name are the first game's. One game may fill only its share of the index, so a crowded one leaves the others room |
+| `open` | Its own files, opened once on a thread of their own (`games.hpp`), found from the `--content` word. A game whose files cannot be opened gives the reason in a visitor's words, and that is what stands in the picture's place |
+| `map_files`, `map_shown` | What a match on its map needs, and which of its maps the Play page lists |
+
+**Each game's own files.** A demo's pack is made from the demo's own game, a match's from the
+match's: the Watch page hands the viewer only the map's pack. Two games may each have a map of one
+name, so the paths say which: `/play/<game>/<map>` and `/content/map/<game>/<map>.files`. The
+viewer is told the game (`--game=<id>`, `engine/web/viewer_args.hpp`).
+
+**The switch** is a row right under the bar on Servers, Players, Demos, Results and Play: "All
+games", then a tab a game. A game has a tab when its files are open or a server of it is on, and
+one is always shown when it is the one picked. Pressing a tab opens the same page for that game
+(`?game=<id>`) and is remembered (a cookie `game`, which says nothing about who the visitor is), so
+the next page opens on it. The page of one match (Watch, a demo, Play and Play here) has the row
+too, the match's own game marked; its tabs lead to that game's list. A page with nothing of the game says so in the game's name. With fewer
+than two games there is no row. The `hub-pages` lab draws it on every page.
 
 ## Match cards
 
@@ -423,7 +454,12 @@ pack lacks `maps/<map><ending>` (`HubSpec::map_endings`), the page asks the game
 (`HubSpec::map_wanted`, which never starts a second fetch of the same map): on its way, the page
 says "Fetching the map <map> from <source>: <k> kB so far" and refreshes each second; in, the pack
 is made again and the page goes on; failed, or no source, the page says the hub does not have the
-map, with the reason. The game steps its fetches every turn of the hub's loop (`HubSpec::
+map, with the reason. A page that asks by address does the same: `/content/map/<map>.files` of a lacking map is answered
+202 with the source and the bytes so far (`engine/web/file_list.hpp`, `ListWait`) while it comes,
+and `fetch_listed` asks again each second; in, it is the list; failed, 404 with the reason. The hub
+asks for at most 30 maps new to it in ten minutes that way, since the name is a visitor's own. A
+name may carry a version the game understands (`dm4-v9c6fe4bf`); the hub passes it on unread. The
+game steps its fetches every turn of the hub's loop (`HubSpec::
 map_step`) and checks what it fetches (size caps, only maps' kinds, plain names); only a map's own
 name (letters, digits, `_-+.`) is handed to it (`tests/hub_map_backends_test.cpp`).
 A record need not say which game it is of (a classic server's own status answer has no such key):

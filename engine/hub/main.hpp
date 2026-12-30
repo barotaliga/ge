@@ -47,6 +47,12 @@ struct HubOptions {
   double for_s = 0, status_line_s = 60;
   // The game's own masters and servers (browse.hpp).
   std::string browse_masters = "shared", browse_servers;
+  // ... of each game of a hub of several (browses.hpp), keyed by game: `hub_browse_master_<game>`
+  // and `hub_browse_server_<game>`. The first game's start empty: the two above are its own.
+  struct BrowseWords {
+    std::string masters, servers;
+  };
+  std::map<std::string, BrowseWords> browse_games;
   std::string shared_folder;          // the servers folder ("": the game's own)
   double browse_s = 30;               // the browse's refresh
   std::string archive;                // the demo archive's directory ("" none)
@@ -93,12 +99,15 @@ struct HubOptions {
 // One `map_backends` entry for each game the spec plays (one "" for a hub of one game), so its
 // setting exists before hub.cfg is read.
 void seed_map_backends(const HubSpec& spec, HubOptions& out);
+// The same for `browse_games`: one for each game of `HubSpec::plays` with a query of its own.
+void seed_browse_games(const HubSpec& spec, HubOptions& out);
 // The flags (without the program's name) read into `out`; false with `error` (the flag and the
 // next action). `--cfg` is skipped here (config.hpp reads it first).
 bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::string& error);
 // The servers folder's masters put in the options' words in place of `shared`: `masters` the
 // engine's, `browse_masters` the game's own (its known ones too, `HubSpec::known_masters`; none
-// for a game with no status query). A line for each folder file passed by.
+// for a game with no status query), `browse_games` each game's own the same way. A line for each
+// folder file passed by.
 std::vector<std::string> hub_shared_masters(const HubSpec& spec, HubOptions& o);
 // Whether `out` has anything to read or keep: a master, a server, a browse, an archive or the
 // services; false with `error` saying what to pass.

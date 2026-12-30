@@ -74,24 +74,31 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
     b.stats.refreshes++;
   }
   gn::server_list_update(b.list, now_us);
+  const auto ours = [&](const HubNode& n) { return n.browsed && n.browsed_for == b.config.game; };
+  auto held = std::count_if(p.nodes.begin(), p.nodes.end(), ours);
   for (size_t i = 0; i < b.list.entries.size(); i++) {
     const gn::ServerEntry& e = b.list.entries[i];
     if (!e.answered) continue;
     auto it = std::find_if(p.nodes.begin(), p.nodes.end(),
                            [&](const HubNode& n) { return n.address == e.address; });
     if (it == p.nodes.end()) {
-      if (static_cast<int>(p.nodes.size()) >= p.config.max_nodes) continue;
+      if (static_cast<int>(p.nodes.size()) >= p.config.max_nodes ||
+          (b.config.max_nodes > 0 && held >= b.config.max_nodes))
+        continue;
       HubNode n;
       n.address = e.address;
       n.kind = gn::NodeKind::game;
       n.first_us = now_us;
       n.browsed = true;
+      n.browsed_for = b.config.game;
       p.nodes.push_back(std::move(n));
       it = p.nodes.end() - 1;
       b.stats.added++;
+      held++;
       p.serial++;
     }
-    if (!it->browsed) continue;        // the engine's own master lists it: its own record wins
+    // The engine's own master lists it (its own record wins), or another game's browse read it.
+    if (!ours(*it)) continue;
     if (it->heard_us >= e.heard_us) {  // already taken
       // A match someone can watch here is asked again between the refreshes, so its Watch page
       // shows the scores the viewer plays; the others wait for the next refresh.
@@ -118,7 +125,9 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
     if (it->have) {
       // The match's start is known only when the hub saw its phase begin.
       const int64_t since = it->phase_us > it->first_us ? it->phase_us : -1;
-      ended = results_see(b.results, it->address, it->status, since, s, now_us, unix_s);
+      Results& kept = b.into ? *b.into : b.results;
+      ended = results_see(kept, it->address, it->status, since, s, now_us, unix_s);
+      if (ended) kept.kept.back().game = b.config.game;
     }
     if (!it->have || s.phase != it->status.phase || ended) it->phase_us = now_us;
     it->record_hash = h;
@@ -134,7 +143,7 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
   p.nodes.erase(std::remove_if(p.nodes.begin(), p.nodes.end(),
                                [&](const HubNode& n) {
                                  const int64_t last = n.heard_us >= 0 ? n.heard_us : n.first_us;
-                                 return n.browsed && now_us - last > b.config.drop_us;
+                                 return ours(n) && now_us - last > b.config.drop_us;
                                }),
                 p.nodes.end());
   if (p.nodes.size() != before) {

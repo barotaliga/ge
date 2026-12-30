@@ -44,6 +44,7 @@ constexpr int kResultsShown = 50;     // a page of /results
 struct ClassicResult {
   uint64_t id = 0;  // the hub's own count, from 1
   net::Address server;
+  std::string game;                        // which of the hub's games ("": it has one)
   std::string name, map, mode;             // the server's name, the match's map and mode
   int64_t end_s = 0;                       // when the hub saw it end, Unix seconds
   int64_t length_s = -1;                   // how long it was played (-1: the hub saw only its end)

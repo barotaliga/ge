@@ -465,6 +465,10 @@ bool world_compiled(ge::gpu::Device& d, WorldDraw& f) {
   return f.pipelines.ready(d) && (!f.far_build.started() || f.far_build.ready());
 }
 
+float world_built_share(const WorldDraw& f) {
+  return std::min(1.0f, static_cast<float>(f.built) / static_cast<float>(kBuildSteps));
+}
+
 bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height,
                   std::string& error) {
   while (f.built < kBuildSteps && f.build_error.empty()) build_step(d, f);

@@ -6,6 +6,7 @@
 // ge:test tests/replay_merge_test.cpp
 #include "replay/merge.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <utility>
@@ -62,17 +63,81 @@ std::string sync_line(const ViewSync& s) {
   return o;
 }
 
+// A view's own time at a moment of the timeline (`to_timeline` turned round).
+int64_t to_local(const ViewSync& s, int64_t timeline_ms) {
+  return rounded(static_cast<double>(timeline_ms - s.offset_ms) / (1 + s.drift_ppm / 1e6));
+}
+
+// One level's views cut to the stretch the placed ones share: `read[i]`, `games[i]` and `views[i]`
+// are view i's. False with the reason when they share none.
+bool trim_level(std::span<ReadView*> read, std::span<const ViewReader*> games,
+                std::span<ViewEntry> views, std::span<ViewCut> cuts, std::string& error) {
+  size_t last_in = views.size(), first_out = views.size();
+  int64_t from = 0, to = 0;
+  for (size_t i = 0; i < views.size(); i++) {
+    const ViewSync& s = views[i].sync;
+    if (!s.placed) continue;
+    const int64_t begins = to_timeline(s, read[i]->timeline.start_ms);
+    const int64_t ends = to_timeline(s, read[i]->timeline.end_ms);
+    if (last_in == views.size() || begins > from) {
+      from = begins;
+      last_in = i;
+    }
+    if (first_out == views.size() || ends < to) {
+      to = ends;
+      first_out = i;
+    }
+  }
+  if (last_in == views.size()) return true;  // none placed: nothing says what they share
+  if (from >= to) {
+    error = "nothing to keep on " + read[last_in]->level + ": " + views[last_in].name +
+            " begins after " + views[first_out].name + " ends";
+    return false;
+  }
+  for (size_t i = 0; i < views.size(); i++) {
+    ViewSync& s = views[i].sync;
+    if (!s.placed) continue;
+    const ViewTimeline& t = read[i]->timeline;
+    const int64_t since = std::max(to_local(s, from), t.start_ms);
+    const int64_t until = std::min(to_local(s, to), t.end_ms);
+    if (since == t.start_ms && until == t.end_ms) continue;  // all of it is shared
+    std::vector<uint8_t> shorter;
+    TrimCut cut;
+    if (games[i]->cut == nullptr) {
+      error = views[i].name + ": a recording of this kind cannot be cut";
+      return false;
+    }
+    if (!games[i]->cut(read[i]->ged, since, until, shorter, cut, error)) {
+      error.insert(0, ": ").insert(0, views[i].name);
+      return false;
+    }
+    read[i]->ged = std::move(shorter);
+    cuts[i] = {std::max<int64_t>(0, cut.from_ms - t.start_ms), t.end_ms - until};
+    // The spans before the offset moves: they are on the timeline, which stays where it was.
+    const int64_t begins = to_timeline(s, cut.from_ms), ends = to_timeline(s, until);
+    std::erase_if(s.spans,
+                  [&](const SyncSpan& p) { return p.to_ms <= begins || p.from_ms >= ends; });
+    for (SyncSpan& p : s.spans) {
+      p.from_ms = std::max(p.from_ms, begins);
+      p.to_ms = std::min(p.to_ms, ends);
+    }
+    s.offset_ms = begins;  // the file's time starts at 0 there
+  }
+  return true;
+}
+
 }  // namespace
 
 bool merge_views(std::span<const MergeInput> inputs, std::span<const ViewReader> readers,
                  const SyncOptions& options, std::string_view title, std::vector<uint8_t>& out,
-                 MergedViews& merged, std::string& error) {
+                 MergedViews& merged, std::string& error, bool trim) {
   merged = {};
   if (inputs.empty()) {
     error = "no file to merge";
     return false;
   }
   std::vector<ReadView> read;
+  std::vector<const ViewReader*> game_of;
   std::vector<std::string> names;
   std::vector<int> level_of;
   for (const MergeInput& in : inputs) {
@@ -105,6 +170,7 @@ bool merge_views(std::span<const MergeInput> inputs, std::span<const ViewReader>
       if (views.size() > 1) name.append("-").append(v.level);
       names.push_back(std::move(name));
       read.push_back(std::move(v));
+      game_of.push_back(reader);
     }
   }
   // Level by level, a level's views in the order given.
@@ -124,6 +190,17 @@ bool merge_views(std::span<const MergeInput> inputs, std::span<const ViewReader>
       merged.views.push_back(
           {names[members[k]], static_cast<int>(l), timelines[k].player, std::move(sync[k])});
     }
+    if (!trim) continue;
+    std::vector<ReadView*> of_level;
+    std::vector<const ViewReader*> games;
+    for (const size_t i : members) {
+      of_level.push_back(&read[i]);
+      games.push_back(game_of[i]);
+    }
+    merged.cuts.resize(merged.views.size());
+    if (!trim_level(of_level, games, std::span(merged.views).last(members.size()),
+                    std::span(merged.cuts).last(members.size()), error))
+      return false;
   }
   Meta meta{{std::string(kSeriesKind), std::string(kSeriesKindViews)}};
   if (!title.empty()) meta.emplace_back(std::string(kSeriesTitle), std::string(title));
