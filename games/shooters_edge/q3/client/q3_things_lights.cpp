@@ -535,12 +535,12 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
   const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +
                                       fig.pose.velocity[1] * fig.pose.velocity[1]);
   std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
-  // r_viewmodel_sway scales the stride's swing, r_viewmodel_idle the drift that never rests (at
-  // 1 and 1, the game's own to the bit).
+  // r_viewmodel_sway scales the whole swing (at 0 the weapon is still), r_viewmodel_idle the drift
+  // in it that never rests (at 1 and 1, the game's own to the bit).
   if (gun_set != nullptr && (gun_set->sway != 1 || gun_set->idle != 1)) {
     const std::array<float, 3> stride = gc::q3_held_sway(floor_speed, fig.bob_cycle, 0);
     for (size_t k = 0; k < 3; ++k)
-      sway[k] = float(stride[k] * gun_set->sway + (sway[k] - stride[k]) * gun_set->idle);
+      sway[k] = float((stride[k] + (sway[k] - stride[k]) * gun_set->idle) * gun_set->sway);
   }
   // Moved where the player moved it: r_viewmodel_x/y/z (the game's cheats cg_gunX/Y/Z spell
   // them), the shift his own shots start from (with_own_shots).

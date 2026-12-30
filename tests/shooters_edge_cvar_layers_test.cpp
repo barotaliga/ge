@@ -701,5 +701,9 @@ TEST(every_game_starts_with_the_same_wide_and_still_view) {
       CHECK_MSG(c != nullptr && c->value == value && c->is_default(),
                 std::string(game.id) + ": " + name + " is " + (c ? c->value : "missing"));
     }
+    // Quake III Arena's own lean is off as v_rollangle is.
+    if (std::string_view(game.id) != "q3") continue;
+    const con::Cvar* lean = v.find("cg_runroll");
+    CHECK(lean != nullptr && lean->number == 0 && lean->is_default());
   }
 }

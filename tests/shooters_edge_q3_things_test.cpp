@@ -387,6 +387,22 @@ TEST(the_player_moves_their_own_weapon_or_hides_it) {
   CHECK(near(lens.meshes[0].place.origin[0], 10) &&
         near(lens.meshes[0].place.origin[1], 64 - 6 * k) &&
         near(lens.meshes[0].place.origin[2], 50 - (8 + 2) * k));
+  // At rest it drifts on the game's clock; r_viewmodel_sway 0 holds it still, whatever
+  // r_viewmodel_idle says.
+  const auto turned = [&](double sway) {
+    held = {};
+    held.sway = sway;
+    scene.time_ms = 0;
+    const auto before = stage.frame(scene).meshes[0].place;
+    scene.time_ms = 700;
+    const auto after = stage.frame(scene).meshes[0].place;
+    scene.time_ms = 0;
+    for (int axis = 0; axis < 3; ++axis)
+      if (!near(before.origin[axis], after.origin[axis])) return true;
+    return false;
+  };
+  CHECK(turned(1));
+  CHECK(!turned(0));
   // A hard landing 150 ms ago: the dip at its deepest, the weapon a quarter of it lower.
   stage.fx.held = nullptr;
   scene.figures[0].landed_ms = -150, scene.figures[0].land_dip = -16;

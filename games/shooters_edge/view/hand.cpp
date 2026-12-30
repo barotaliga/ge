@@ -102,7 +102,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .flags = con::kArchive,
           .help = "How much the held weapon sways and swings with your stride, a share of the "
                   "game's, in either look: Quake's push with the stride, Quake II's lag behind a "
-                  "turn, Quake III Arena's swing. The modern look's breath too.",
+                  "turn, Quake III Arena's swing and drift. The modern look's breath too.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 2,
@@ -112,8 +112,8 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .fallback = "1",
           .flags = con::kArchive,
           .help = "How much the held weapon moves at rest, a share of the game's: the modern "
-                  "look's breath, and in either look Quake III Arena's drift; at 0 Quake II's "
-                  "weapons stop fidgeting at rest too.",
+                  "look's breath, and in either look Quake III Arena's drift (both only as "
+                  "r_viewmodel_sway lets them); at 0 Quake II's weapons stop fidgeting at rest too.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 3,

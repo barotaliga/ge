@@ -738,7 +738,8 @@ are drawn where the game has them, moved only by the player's own `r_viewmodel_x
 (`games/shooters_edge/client/own_shots.hpp`). Where a shot flies and hits stays the server's. A
 switch lowers an eye-mounted weapon by its own extent, until its tip is out of the picture
 (`eye_drop`). `r_viewmodel_sway` and `r_viewmodel_idle` reach each game's own motion too: Quake's
-stride push, Quake II's lag behind a turn and its idle frames, Quake III Arena's swing and drift. The
+stride push, Quake II's lag behind a turn and its idle frames, Quake III Arena's swing and drift
+(`r_viewmodel_sway` 0 stills both). The
 `se-viewmodel` lab pictures every weapon held (centred and to the right), fired in the dark,
 switched and moved by the cvars; `se-muzzle` fires each one in the explosions' yard.
 

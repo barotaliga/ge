@@ -180,6 +180,24 @@ TEST(a_player_walks_where_it_looks) {
   CHECK(p.move.origin[1] == 0);
 }
 
+TEST(a_strafe_leans_the_view_only_when_run_roll_asks) {
+  const auto lean = [](const char* run_roll) {
+    sv::RulesRunner r = start(7, "0");
+    r.connect(0, "one", false, false);
+    r.console("bob_roll 0");  // the stride's own rocking apart
+    if (run_roll != nullptr) r.console(std::string("run_roll ") + run_roll);
+    Driver d{r};
+    for (int i = 0; i < 20; i++) d.tick({{0, cmd()}});
+    sh::MoveCmd right = cmd();
+    right.side = 400;
+    for (int i = 0; i < 40; i++) d.tick({{0, right}});
+    return server(r).players[0].seen.kick[2];
+  };
+  CHECK(lean(nullptr) == 0);
+  const float original = lean("0.005");
+  CHECK_MSG(original > 1.4f && original < 1.6f, std::to_string(original));
+}
+
 TEST(the_jump_button_jumps_once_until_let_go) {
   sv::RulesRunner r = start(7, "0");
   r.connect(0, "one", false, false);

@@ -266,6 +266,8 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
   const double tic = cl::listen_tic(l);
   // A map of brushes plays on Quake II's rules, whose server works the view out itself.
   q2 = sv::q2_of(*l.rules) != nullptr;
+  // The original's lean as it runs sideways, which our servers leave off.
+  if (q2) sv::q2_of(*l.rules)->cvars.set("run_roll", "0.005", ge::console::Source::local);
   for (int i = 0; i < 100; i++) cl::listen_frame(l, {});  // spawned and landed
   const float yaw = longest_run(l);
   cl::ViewState shown;
