@@ -8,6 +8,8 @@
 // ge:keywords rules-runner runner-calls host start_mods log_mods rules_hash info_value
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_rules_runner_test.cpp
+#include <algorithm>
+
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::server {
@@ -108,6 +110,25 @@ bool carry_server_state(const RulesCommon& from, const char* from_form, RulesCom
   return true;
 }
 
+void RulesCommon::tell_turn(int slot, bool teleport, sh::Vec3f angles) {
+  Turn& t = turns[slot];
+  t = {true, teleport, angles, t.count + 1};
+}
+
+void RulesCommon::tell_turn(int slot, bool teleport, sh::Vec3f angles, const int16_t (&offset)[3]) {
+  tell_turn(slot, teleport, angles);
+  std::copy(offset, offset + 3, turn_offsets[slot][turns[slot].count % kTurnsKept]);
+}
+
+void RulesCommon::taken_offset(int slot, int64_t taken, int16_t (&offset)[3]) const {
+  std::fill(offset, offset + 3, int16_t{0});
+  const int64_t count = turns[slot].count;
+  if (taken <= 0 || count == 0) return;
+  const int64_t at =
+      std::clamp<int64_t>(taken, std::max<int64_t>(count - kTurnsKept + 1, 1), count);
+  std::copy_n(turn_offsets[slot][at % kTurnsKept], 3, offset);
+}
+
 void RulesCommon::take_turns() {
   for (int i = 0; i < sh::kMaxClients; i++) {
     sh::Edict& ed = sv.edicts[static_cast<size_t>(i) + 1];
@@ -115,7 +136,7 @@ void RulesCommon::take_turns() {
     if (clients[i].active && ed.fixangle) {
       ed.v_angle = ed.angles;
       ed.fixangle = false;
-      turns[i] = {true, alive[i] && living, ed.angles};
+      tell_turn(i, alive[i] && living, ed.angles);
     }
     alive[i] = living;
   }

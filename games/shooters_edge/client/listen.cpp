@@ -411,11 +411,49 @@ double listen_tic(const Listen& l) {
   return l.campaign_host ? l.campaign_host->step() : l.server->sv.set.mintic;
 }
 
+namespace {
+
+// How far `a` lies from `b`, degrees within half a turn.
+double turned_by(float a, float b) {
+  double d = static_cast<double>(a) - b;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return d;
+}
+
+// The view within the pitch the rules allow, so none of the mouse's travel is lost past it.
+void hold_pitch(Listen& l) {
+  const float most = l.server != nullptr ? l.server->pitch_limit : 0;
+  if (most > 0) l.view.x = std::clamp(l.view.x, -most, most);
+}
+
+// THE VIEW TURNED by rules that say so themselves (RulesCommon::turns_by_offset), taken once each;
+// `named` is the view the last command named. False when they turned nothing. A turn of a hair (a
+// slow turning floor's) is added to the view, which keeps what the command's rounding dropped.
+bool take_turn(Listen& l, sh::Vec3f named) {
+  const sv::RulesCommon::Turn& t = l.server->turns[0];
+  if (!l.server->clients[0].active || t.count == l.turns_taken) return false;
+  l.turns_taken = t.count;
+  const double down = turned_by(t.angles.x, named.x), left = turned_by(t.angles.y, named.y);
+  constexpr double kHair = 0.01;
+  if (std::abs(down) <= kHair && std::abs(left) <= kHair) {
+    l.view.x = static_cast<float>(l.view.x + down);
+    l.view.y = static_cast<float>(l.view.y + left);
+    return false;
+  }
+  l.view = {t.angles.x, t.angles.y, 0};
+  return true;
+}
+
+}  // namespace
+
 constexpr int kMuzzleFlashBit = 2;  // the entity's muzzle-flash effect bit
 
 void listen_frame(Listen& l, sh::MoveCmd cmd) {
   GE_ZONE("listen.frame");
   cmd.msec = static_cast<uint8_t>(ge::core::num::round(listen_tic(l) * 1000));
+  if (l.server != nullptr && l.server->turns_by_offset) take_turn(l, l.view);  // between frames
+  hold_pitch(l);
   cmd.angles = l.view;
   // The easy jump: the aid strafes for him from the server's own player (speedjump_assist.hpp).
   if (l.server != nullptr && l.server->sv.clients[0].active && l.server->sv.clients[0].speedjump) {
@@ -447,6 +485,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
   sh::Packet p;
   p.client = 0;
   p.sequence = ++l.sequence;
+  if (l.server != nullptr && l.server->turns_by_offset) p.turns_taken = l.turns_taken;
   for (int i = 0; i < 3; i++) p.cmds[i] = l.cmds[i];
   if (l.campaign_host) {
     const sh::Packet* sent = &p;
@@ -521,16 +560,15 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
     l.view = {l.campaign.angles.x, l.campaign.angles.y, 0};
     l.campaign.turned = false;
   }
+  if (s.turns_by_offset) {
+    l.forced = take_turn(l, cmd.angles);
+    return;
+  }
   // The mod's forced view (a spawn, a teleport) leaves the player's angles off the ones sent: by
-  // more than Quake II's rules round a sent angle to (65536ths of a turn, kept within -180..180),
-  // so a view they only rounded stays the player's own (and his easy jump's aim with it).
+  // more than a sent angle's rounding (65536ths of a turn, kept within -180..180), so a view that
+  // was only rounded stays the player's own (and his easy jump's aim with it).
   const sh::Edict& me = s.sv.edicts[1];
-  const auto moved = [](float a, float b) {
-    double d = static_cast<double>(a) - b;
-    while (d > 180) d -= 360;
-    while (d < -180) d += 360;
-    return d > 0.01 || d < -0.01;
-  };
+  const auto moved = [](float a, float b) { return std::abs(turned_by(a, b)) > 0.01; };
   l.forced = s.clients[0].active &&
              (moved(me.v_angle.x, cmd.angles.x) || moved(me.v_angle.y, cmd.angles.y));
   if (l.forced) l.view = {me.v_angle.x, me.v_angle.y, 0};
@@ -539,6 +577,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
 int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
   GE_ZONE("listen");  // the server frames due, the bots' thinking in them
   const double tic = listen_tic(l);
+  hold_pitch(l);
   l.owed += wall_s;
   int n = 0;
   // The impulse is sent once, in the first of the frames due: a slow wall frame runs several,
