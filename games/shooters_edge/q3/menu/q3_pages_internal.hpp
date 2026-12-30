@@ -53,6 +53,7 @@ constexpr Choice kRates[] = {{"<= 28.8K", "2500"},
                              {"ISDN", "5000"},
                              {"LAN/CABLE/XDSL", "25000"}};
 // Every game's common rulesets (shooters_edge/classic/rulesets.hpp's competition_rulesets).
+constexpr Choice kSaveOnExit[] = {{"OFF", "0"}, {"YES", "1"}, {"PER GAME", "2"}};
 constexpr Choice kRulesets[] = {{"NONE", "default"}, {"COMPETITION", "competition"}};
 constexpr Choice kBrass[] = {{"OFF", "0"}, {"ON", "2500"}};
 // Whose names the upper left lists in a team game.
