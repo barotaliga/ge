@@ -331,7 +331,8 @@ size_t teamplay_choices(std::span<const std::string> maps);
 // `bind_key`: a CUSTOMIZE CONTROLS row was pressed; the game menu waits for the key (the event's
 // item names the row). `screenshots`: OPTIONS ▸ SCREENSHOTS, the
 // gallery's page shown (capture/gallery_page.hpp). `servers`: JOIN A GAME's browser. `demos`:
-// DEMOS, the demos page (demos_page.hpp). `games`: SELECT GAME, the games page (games_page.hpp).
+// DEMOS, the demos page (replay/recordings_page.hpp). `games`: SELECT GAME, the games page
+// (games_page.hpp).
 enum class Outcome : uint8_t {
   none,
   close,

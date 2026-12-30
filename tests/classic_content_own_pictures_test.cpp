@@ -10,6 +10,7 @@
 // ge:summary Tests the player's own textures and texture packs: places, packing, order, pure
 // ge:keywords test own-pictures texture-pack wrapper-folder link refresh_own loose-files pure
 // ge:skill classic testing
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -159,4 +160,36 @@ TEST(a_full_colour_games_own_pictures_are_stood_in_for_by_the_players_alone) {
   at.open();
   at.files.pure = true;
   CHECK(at.shown("textures/base/b.tga") == 5);
+}
+
+TEST(a_menus_art_is_the_players_at_the_packs_size_with_his_sharp_one_to_wear) {
+  Install at("ge_own_menu_art", "q3");
+  const auto wide = [](int w, int h, uint8_t top, uint8_t rest) {
+    ge::assets::Image img{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, rest)};
+    std::fill_n(img.rgba.begin(), size_t(w) * size_t(h) * 2, top);
+    return ge::assets::encode_tga(img, true);
+  };
+  write_zip(at.base / "pak0.pk3", {{"menu/art/fight.tga", wide(4, 4, 50, 50)},
+                                   {"menu/art/back.tga", wide(4, 4, 60, 60)},
+                                   {"levelshots/q3dm1.tga", wide(4, 4, 70, 70)}});
+  write(at.base / "menu" / "art" / "fight.tga", wide(16, 16, 200, 100));
+  write(at.base / "levelshots" / "q3dm1.tga", wide(16, 16, 200, 100));
+  at.open();
+  std::vector<uint8_t> store;
+  // His fight button at the pack's size, the right way up whichever way a reader takes the rows.
+  for (const auto rows : {ge::assets::TgaRows::as_said, ge::assets::TgaRows::from_bottom}) {
+    const auto img =
+        ge::assets::decode_tga(ct::find_art(at.files, "menu/art/fight.tga", store), nullptr, rows);
+    CHECK(img && img->width == 4 && img->height == 4 && img->rgba[0] == 200 &&
+          img->rgba[60] == 100);
+  }
+  const auto shot = ge::assets::decode_tga(ct::find_art(at.files, "levelshots/q3dm1.tga", store));
+  CHECK(shot && shot->width == 16);
+  const auto back = ge::assets::decode_tga(ct::find_art(at.files, "menu/art/back.tga", store));
+  CHECK(back && back->rgba[0] == 60);
+  CHECK(ct::find_art(at.files, "menu/art/none.tga", store).empty());
+  ge::assets::Image sharp;
+  CHECK(ct::own_larger(at.files, "menu/art/fight", 4, 4, &sharp) == 4);
+  CHECK(sharp.width == 16 && sharp.height == 16 && sharp.rgba[0] == 200);
+  CHECK(ct::own_larger(at.files, "menu/art/back", 4, 4, &sharp) == 0);
 }

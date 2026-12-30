@@ -184,7 +184,7 @@ and light for every game; the row says what this game's events mean to it.
 
 `games/shooters_edge/menu/own_look.hpp`. The pages are the engine's; the look says how they are drawn:
 `load`, `load_enhanced`, `draw`, `figure`, `lists`, `servers`, `server_preview` (a server looked at
-with SPACE), `games`, `demos`, `pointer`, `pointers`, `classic`.
+with SPACE), `games`, `letters`, `pointer`, `pointers`, `classic`.
 
 **Every game offers mouse pointers** in `pointers`: a table of up to three of its status
 bar's pictures (`menu/pointers.hpp`'s `PointerRow`: the name on the options row, the picture, the

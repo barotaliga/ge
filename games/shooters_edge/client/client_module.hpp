@@ -144,6 +144,9 @@ struct FrameThings {
   // A 46 map shown without the light laid on it (brush/app/material_draw.hpp's
   // `MaterialView::unlit`), as a night scope shows it.
   bool unlit = false;
+  // How many of the viewer's own footsteps the game has counted, or a number that changes with each
+  // (shooter/footfalls.hpp's `told`); -1: it says nothing.
+  int own_steps = -1;
 };
 
 // A BROADCAST WATCHED THROUGH ONE PLAYER'S EYE (`ClientModule::live_eye`): the growing stream

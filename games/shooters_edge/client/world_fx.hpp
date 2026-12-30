@@ -844,6 +844,7 @@ struct FxFrame {
   Placed own;
   int own_entity = 1;  // the player whose eyes these are (FxScene::own), 0 none
   bool has_own = false;
+  int own_steps = -1;  // his footsteps the game told so far (FxScene::own_steps); -1: it tells none
   bool own_dead = false;  // he is dead (the view's own word)
   bool unlit = false;     // a 46 map without the light laid on it (FrameThings::unlit)
   // v_deathcam rides his head: a game that draws its own figures (Quake III Arena's) draws his
@@ -966,6 +967,8 @@ struct FxScene {
   std::function<bool(int)> corpse_of;   // a dead body lying (its rules' deadflag): shots meet it
   // The local player (`own` 0: none, as in a demo's free view).
   int own = 0;
+  // How many of his own footsteps the game has sounded so far (shooter/footfalls.hpp's `told`).
+  int own_steps = 0;
   PlayerState me;
   int me_effects = 0;
   float waterlevel = 0, watertype = 0;

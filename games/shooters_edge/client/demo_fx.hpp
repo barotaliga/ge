@@ -80,6 +80,7 @@ struct DemoFx {
   // empty: the game's own.
   std::string_view game_wear;
   bool draw_own = false;  // the tracked player's figure drawn too (cam_thirdperson)
+  int own_steps = 0;      // the footsteps the game sounded for the player whose eyes these are
   float own_alpha = 1;    // the share of that figure shown (cam_chase's fade near a wall)
   OwnBodyCut body{};      // his own body seen from his eyes (v_body), drawn cut at the neck
 };

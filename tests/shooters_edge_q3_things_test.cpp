@@ -710,6 +710,10 @@ TEST(a_figure_throws_its_shadow_from_its_meshes_and_the_unseen_throw_none) {
   // Legs, torso, head, the weapon and its barrel: one caster.
   CHECK(drawn.casters.size() == size_t{1});
   CHECK(drawn.casters[0].first == 0 && drawn.casters[0].count == 5);
+  // Where it stands and its feet go with it, for the water at its steps.
+  CHECK(near(drawn.casters[0].stands_at, (figure.origin.z - 24) * float(br::kUnitM)));
+  for (int i = 0; i < drawn.casters[0].foot_count; ++i)
+    CHECK(near(drawn.casters[0].foot[size_t(i)].at[0], figure.origin.x * float(br::kUnitM), 1));
   scene.figures[0].powers = 1 << gc::kQ3PowerInvisibility;
   CHECK(stage.frame(scene).casters.empty());
 }

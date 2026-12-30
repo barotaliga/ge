@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 
@@ -137,9 +138,10 @@ const menu::Q3MenuArt* q3_loading_letters(Q3Loading& loading, const Q3HudArt& ar
     loading.letters = menu::load_q3_menu_art(
         [files](std::string_view path, std::vector<uint8_t>& store) {
           if (files == nullptr) return std::span<const uint8_t>{};
-          return ge::classic::content::find_file(*files, path, store);
+          return ge::classic::content::find_art(*files, path, store);
         },
-        ge::classic::picture_upgrade(art.cache));
+        files != nullptr ? ge::classic::picture_upgrade(*files, art.cache)
+                         : ge::classic::picture_upgrade(art.cache));
   }
   return loading.letters.get();
 }

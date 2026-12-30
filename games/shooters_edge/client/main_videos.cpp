@@ -6,7 +6,7 @@
 // for the video alone.
 //
 // ge:summary The window's videos: the menu's, the key's and the console's asks given to the saver
-// ge:keywords demo_video save-video videos-folder wire_videos videos_frame main-stages
+// ge:keywords demo_video save-video videos-folder wire_videos wire_demos videos_frame
 // ge:skill shooter replay
 #include "shooters_edge/client/main_internal.hpp"
 
@@ -23,10 +23,11 @@
 
 #include "platform/reveal.hpp"
 #include "shooter/demo_transport.hpp"
+#include "shooters_edge/client/demo_check.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_share.hpp"
 #include "shooters_edge/client/video_save.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "ui/list_page.hpp"
 
 namespace shooters_edge::client::detail::main_window {
 namespace {
@@ -136,11 +137,6 @@ void take_wish(MainRun& r) {
 
 void wire_videos(MainEarly& early) {
   cl::VideoSaver& videos = early.videos;
-  early.game_menu.demos().set_videos(
-      {.words = [&videos](const std::string& path) { return videos.words(path); },
-       .saved = [&videos](const std::string& path) { return videos.saved(path); }});
-  early.game_menu.demos().set_pictures(
-      [&pictures = early.map_pictures](const std::string& map) { return pictures.of(map); });
   early.game_menu.servers().preview.picture =
       [&pictures = early.map_pictures](const std::string& map) { return pictures.of(map); };
   early.game_menu.servers().preview.apart =
@@ -171,47 +167,60 @@ void wire_videos(MainEarly& early) {
                                     "demo_video_size demo_video_fps demo_video_codec playdemo");
 }
 
+void wire_demos(MainRun& r) {
+  ge::replay::RecordingsSetup& hands = r.early.demos.hands();
+  cl::VideoSaver& videos = r.early.videos;
+  hands.check = [&r](const ge::replay::RecordingFacts& f, std::string& why) {
+    std::string facts;
+    if (!cl::check_demo_line(f.path, r.adapter, facts, why)) return false;
+    r.early.console.print("demos: " + f.path + ": " + facts);
+    return true;
+  };
+  hands.films.make = [&r, &videos](const ge::replay::RecordingFacts& f, int64_t from_ms,
+                                   int64_t to_ms, const std::string& name, int player) {
+    r.save_settings();  // the video is made with the player's settings as they are now
+    cl::VideoAsk ask{.demo = f.path, .name = name, .track = player};
+    if (to_ms >= 0) {
+      ask.from_s = static_cast<double>(from_ms) / 1000;
+      ask.to_s = static_cast<double>(to_ms) / 1000;
+    } else {
+      ask.length_s = static_cast<double>(std::max<int64_t>(0, f.duration_ms)) / 1000;
+    }
+    r.early.console.print(videos.save(std::move(ask), place_now(r)));
+  };
+  hands.films.stop = [&r, &videos](const ge::replay::RecordingFacts& f) {
+    r.early.console.print(videos.stop(f.path));
+  };
+  hands.films.line = [&videos] { return videos.words(""); };
+  hands.films.standing = [&videos](const ge::replay::RecordingFacts& f) {
+    using To = ge::replay::RecordingFilm::State;
+    ge::replay::RecordingFilm film;
+    const cl::SavedVideo* v = videos.of(f.path);
+    if (v == nullptr) return film;
+    film.state = v->state == cl::VideoState::waiting  ? To::waiting
+                 : v->state == cl::VideoState::making ? To::making
+                 : v->state == cl::VideoState::saved  ? To::made
+                                                      : To::none;
+    film.words = v->ask.to_s > 0 ? "The video is saved: " + v->file : videos.words(f.path);
+    film.file = v->file;
+    return film;
+  };
+  hands.reveal = [&r](const std::string& path) {
+    std::string why;
+    if (!ge::platform::reveal(path, false, &why)) r.early.console.print(why);
+  };
+  hands.map_picture = [&pictures = r.early.map_pictures](
+                          ge::ui::DrawList& out, const ge::ui::Rect& box, const std::string& map) {
+    const ge::ui::Image* image = pictures.of(map);
+    if (image == nullptr || image->empty()) return false;
+    ge::ui::draw_covering(out, box, *image);
+    return true;
+  };
+}
+
 void videos_frame(MainRun& r, double t) {
   cl::VideoSaver& videos = r.early.videos;
   ge::console::Console& con = r.early.console;
-  shooters_edge::menu::GameMenu& menu = r.early.game_menu;
-  if (const std::string demo = menu.take_video(); !demo.empty()) {
-    if (videos.making(demo)) {
-      con.print(videos.stop(demo));
-    } else {
-      r.save_settings();
-      const ge::replay::RecordingFacts* f = menu.demos().selection();
-      cl::VideoAsk ask{.demo = demo};
-      if (f != nullptr && f->path == demo && f->duration_ms > 0)
-        ask.length_s = static_cast<double>(f->duration_ms) / 1000;
-      con.print(videos.save(std::move(ask), place_now(r)));
-    }
-  }
-  if (const auto share = menu.take_share()) {  // X on DEMOS
-    using What = shooters_edge::menu::DemosShare::What;
-    if (share->what == What::moment) {
-      r.save_settings();
-      con.print(videos.save({.demo = share->path,
-                             .name = share->name,
-                             .from_s = share->from_s,
-                             .to_s = share->to_s,
-                             .track = share->slot},
-                            place_now(r)));
-    } else {
-      std::string why;
-      // Beside the game's own folder: in it, the copy would be listed as a second recording.
-      const fs::path to = fs::path(r.early.files.own).parent_path() / "shared";
-      const std::string file = cl::share_demo(*share, r.early.files.vfs, to, why);
-      if (!file.empty()) ge::platform::reveal(file, false, &why);  // shown, to be sent on
-      menu.demos().tell(file.empty() ? why  // the foot has room for the name alone
-                                     : "Copied as " + fs::path(file).filename().string());
-      con.print(file.empty() ? why : "Copied to " + file);
-    }
-  }
-  if (const std::string file = menu.take_video_shown(); !file.empty()) {
-    std::string why;
-    if (!ge::platform::reveal(file, false, &why)) con.print(why);
-  }
   pictures_frame(r, t);
   take_wish(r);
   for (const std::string& line : videos.frame(t)) con.print(line);

@@ -12,6 +12,7 @@
 #include "gen3/menu_show.hpp"
 #include "gen3/screen_field.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
+#include "shooters_edge/hud/crosshair.hpp"
 
 namespace shooters_edge::client {
 
@@ -126,6 +127,15 @@ void draw_rtcw_hud(ge::ui::DrawList& dl, RtcwHudArt& art, std::span<const Op> op
     const g3::FieldSide side = side_of(op.side);
     switch (op.kind) {
       case Op::Kind::picture:
+        if (op.name == hud::kRtcwStyledMark) {
+          const ge::hud::CrosshairSettings& s = art.crosshair_style;
+          hud::RtcwTint tint = op.tint;
+          tint.a = 1;  // the style's own drawing makes it as solid as set
+          hud::draw_placed_crosshair(
+              dl, s, s.colour.empty() ? colour_of(tint) : ge::hud::crosshair_colour(s.colour, {}),
+              field.square(field.fit(r, side), r), width, height);
+          break;
+        }
         draw_picture(dl, art, field, op);
         break;
       case Op::Kind::fill:

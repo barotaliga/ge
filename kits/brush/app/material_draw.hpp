@@ -118,6 +118,9 @@ struct PlacedMesh {
   // it (a shadow), never drawn.
   MeshMorph morph;
   EntityLight light;
+  // `light` is the light its vertices were given too, where the CPU posed and lit them: a
+  // material with a surface of its own (material_surface.hpp) is then lit by it a pixel.
+  bool lit = false;
   // Coming into being (`warp.shown` under 1): it dissolves in by render/morph.hpp's warp, its
   // sweep's axis in the map's axes and its span (`low`, `high`, m) measured from `warp_from` (map
   // units), the same for every mesh of one figure.

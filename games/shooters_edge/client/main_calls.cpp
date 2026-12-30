@@ -671,8 +671,7 @@ bool use_pictures(MainRun& r, cl::ClassicPictures pics, bool say) {
   game_menu.servers().game.has_map = [&pictures = r.early.map_pictures](const std::string& map) {
     return pictures.match_holds(map);
   };
-  game_menu.set_upgrade(pics.cache.empty() ? shooters_edge::menu::PictureUpgrade{}
-                                           : ge::classic::picture_upgrade(pics.cache));
+  game_menu.set_upgrade(ge::classic::picture_upgrade(files, pics.cache));
   game_menu.wear(std::move(pics.menu_look));
   game_menu.set_pointers(std::move(pics.pointers));
   shooters_edge::menu::classic_console(game_menu.art(), con_look);

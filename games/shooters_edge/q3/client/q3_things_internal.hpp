@@ -25,6 +25,7 @@
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "detail/vec.hpp"
+#include "morph/feet.hpp"
 #include "morph/tags.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/app/look.hpp"
@@ -320,6 +321,11 @@ class Q3Things final : public WorldThings {
   Q3TeamArenaLooks looks_;
   ca::Q3MeshList list_;
   std::vector<ba::MovingLight> lights_;
+  // Where `legs`' feet are in the pose drawn, standing at `at`, and the height the player whose
+  // middle is at `middle_z` stands at, into `out`; the feet of each model found once.
+  void place_feet(const mo::Model& legs, int before, int frame, float back, const mo::TagPose& at,
+                  float middle_z, ThingsCaster& out);
+  std::unordered_map<const mo::Model*, mo::Feet> feet_;
   std::vector<ThingsCaster> casters_;  // the figures' meshes, for their shadows
   // The items' and the shots' meshes, which throw theirs too: after the figures' in the frame's
   // list, so `cast_` keeps the figures' rows.

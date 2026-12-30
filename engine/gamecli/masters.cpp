@@ -57,7 +57,9 @@ std::string row_text(const gn::SharedServer& s) {
 
 std::string shared_folder(const Ctx& ctx) {
   if (ctx.has("shared-servers")) return ctx.flag("shared-servers");
-  return gn::shared_servers_folder(prefs_dir(ctx.spec.prefs_org, ctx.spec.prefs_app)).string();
+  std::string data = ctx.spec.data_folder ? ctx.spec.data_folder(ctx) : std::string();
+  if (data.empty()) data = prefs_dir(ctx.spec.prefs_org, ctx.spec.prefs_app);
+  return gn::shared_servers_folder(data).string();
 }
 
 int cmd_masters(Ctx& ctx) {

@@ -26,6 +26,7 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
 
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -156,6 +157,10 @@ struct ThingsCaster {
   // The powers it wears (classic/power_looks.hpp's WornPower) or, an item, the power it is.
   uint32_t powers = 0;
   const ge::shooter::PowerTint* power = nullptr;
+  // A figure's feet in the pose drawn and the height it stands at (FigureBox's), world m.
+  int foot_count = 0;
+  std::array<ge::shooter::BodyFoot, ge::shooter::kMostBodyFeet> foot{};
+  float stands_at = 0;
 };
 
 // What a frame came to; good until the things' next frame.

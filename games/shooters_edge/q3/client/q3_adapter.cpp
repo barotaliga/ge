@@ -122,8 +122,8 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   if (!sheet || !under || under->width <= 0 || under->height <= 0) return out;
   std::optional<ge::assets::Image> over = content::open_picture(files, "gfx/misc/console02.tga");
   if (over && (over->width <= 0 || over->height <= 0)) over.reset();
-  if (ge::classic::picture_upgrade(out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
-                                              &out.menu.console_glyphs) == 0) {
+  if (ge::classic::picture_upgrade(files, out.cache)("gfx/2d/bigchars", sheet->width, sheet->height,
+                                                     &out.menu.console_glyphs) == 0) {
     out.menu.console_glyphs.width = sheet->width;
     out.menu.console_glyphs.height = sheet->height;
     out.menu.console_glyphs.rgba = std::move(sheet->rgba);
@@ -183,11 +183,7 @@ const menu::MenuTable& own_menu(const GameAdapter&) {
 }
 
 bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  if (!open_demo(std::move(bytes), out, error, &q3_client_module)) return false;
-  if (out.state.format == DemoFormat::q3) return true;
-  error = "This recording is of another game. Choose that game to watch it.";
-  out = Demo{};
-  return false;
+  return open_own_demo(q3_client_module, std::move(bytes), out, error);
 }
 
 // The file a sound's name is read from. A figure's step is the file of the kind its table names

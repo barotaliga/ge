@@ -188,10 +188,7 @@ std::vector<std::string> list_maps(const GameAdapter& self, const SearchPath& fi
 const menu::MenuTable& game_menu(const GameAdapter&) { return menu::rtcw_menu(); }
 
 bool open_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  if (!open_demo(std::move(bytes), out, error, &rtcw_client_module)) return false;
-  if (out.state.module == &rtcw_client_module) return true;
-  error = "This is not a recording of Return to Castle Wolfenstein.";
-  return false;
+  return open_own_demo(rtcw_client_module, std::move(bytes), out, error);
 }
 
 void material_options(const GameAdapter&, const SearchPath&, std::string_view map,

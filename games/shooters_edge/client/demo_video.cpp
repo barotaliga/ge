@@ -390,6 +390,7 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
   out.prints = {};
   out.print_levels = {};
   out.own = listener_of(s);
+  out.own_steps = fx.own_steps;
   const DemoEntity* own =
       out.own >= 1 && static_cast<size_t>(out.own) <= count ? &players[out.own - 1] : nullptr;
   out.me = PlayerState{};
@@ -462,6 +463,7 @@ void demo_frame_things(const DemoState& s, FxFrame& out) {
   out.material_swaps = own.material_swaps;
   out.distance_fog = own.distance_fog;
   out.unlit = own.unlit;
+  if (own.own_steps >= 0) out.own_steps = own.own_steps;
 }
 
 void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,

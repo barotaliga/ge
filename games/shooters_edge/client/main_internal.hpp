@@ -333,7 +333,7 @@ struct MainEarly {
   DemoLibrary demos;        // the recordings DEMOS lists and searches (demo_library.hpp)
   std::string demo_up;      // the demo being watched at its pace, as asked for; "" none
   bool demo_noted = false;  // where it is was written down as the menu opened over it
-  shooters_edge::menu::DemosStart demo_start;  // where the demo DEMOS asked for begins
+  ge::replay::RecordingStart demo_start;  // where the demo DEMOS asked for begins
   DataSwitch data;      // the data folders, and a change of them (data_switch.hpp)
   WindowStream stream;  // the window streamed live, once the player starts it (window_stream.hpp)
   DiscordPresence discord;         // what is played shown on Discord (discord_presence.hpp)
@@ -754,6 +754,7 @@ bool tell_game_opened(MainEarly& early, bool opened);
 // Videos saved from the game (main_videos.cpp): DEMOS and `demo_video` given `early.videos`, then
 // each frame what was asked of the menu and over the demo watched, and what the saver tells.
 void wire_videos(MainEarly& early);
+void wire_demos(MainRun& r);  // what DEMOS is handed of the window (demo_library.hpp's `hands`)
 void videos_frame(MainRun& r, double t);
 // The live stream (main_stream.cpp): its settings and the STREAMING page's calls; each frame its
 // state followed; `stream_take` gives it the shown frame, `stream_present` then draws the light

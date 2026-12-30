@@ -187,7 +187,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   c.add_command_synonym("serverstop", "stop");
   c.add_command_synonym("ogg", "music");       // its music player (engine/audio/music_console.hpp)
   c.add_command_synonym("seek", "demo_jump");  // its spelling: a time, or + or - and one
-  v.add({.name = "menu_demo_sort",             // its demo browser lists by name (demos_page.hpp)
+  v.add({.name = "menu_demo_sort",  // its demo browser lists by name (replay/library_settings.hpp)
          .fallback = "1",
          .flags = con::kArchive,
          .help = "The order DEMOS lists the recordings in.",

@@ -1,6 +1,6 @@
-// LAB `se-demos`: the main menu's DEMOS (menu/demos_page.hpp) LOOKED AT, on the CPU's 2D layer: the
-// main menu with its row, the list with the selected recording's scores, the board over the whole
-// screen, a search, and the folders.
+// LAB `se-demos`: the main menu's DEMOS (replay/recordings_page.hpp) LOOKED AT, on the CPU's 2D
+// layer: the main menu with its row, the list with the selected recording's scores, the board over
+// the whole screen, a search, and the folders.
 //
 // By itself it lists matches invented here (`invented`), in the modern look at every viewport and
 // in the classic pictures' fixture: the same pixels on every machine.
@@ -41,6 +41,7 @@
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
+#include "ui/list_page.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -155,38 +156,6 @@ ge::shooter::MatchStory invented_story() {
   return s;
 }
 
-// Two recordings of a site's, one of them being fetched.
-std::vector<gr::RecordingFacts> on_the_net() {
-  std::vector<gr::RecordingFacts> out;
-  out.push_back(match("cup.ged", "halls", "4on4", 88, {}, {{"SR", 231}, {"TST", 187}}));
-  out.push_back(match("cup2.ged", "yard", "4on4", 88, {}, {{"SR", 140}, {"TST", 152}}));
-  for (gr::RecordingFacts& f : out) {
-    f.path = "net:hub:hub.example.org|" + f.name;
-    f.bytes = 4u << 20;
-  }
-  return out;
-}
-
-void set_invented(sm::DemosPage& page, gr::MyMatches& mine) {
-  page.set_own_folder("/games/base");
-  mine.set_names(std::vector<std::string>{"ada"});
-  page.set_mine(&mine);
-  page.set_net({.sites = [] { return std::vector<std::string>{"hub:hub.example.org"}; },
-                .add = [](const std::string&) { return std::string(); },
-                .remove = [](const std::string&) {},
-                .fetch = [](const std::string&) {},
-                .file = [](const std::string&) { return std::string(); },
-                .words =
-                    [](const std::string& path) {
-                      return path.ends_with("cup2.ged")
-                                 ? std::string("Fetching it: 42%, it opens once it is here.")
-                                 : std::string();
-                    },
-                .listing = [] { return false; }});
-  page.set_videos({.words = [](const std::string&) { return std::string(); }, .saved = {}});
-  page.set_packed(invented());
-}
-
 struct Window {
   ge::console::Console con;
   sm::GameMenu menu;
@@ -195,6 +164,7 @@ struct Window {
   sm::Host host;
   gr::RecordingMarks marks;
   gr::MyMatches mine;
+  gr::LibrarySettings settings;
   cl::MapPictures pictures;
   bool own = false;  // real recordings: their stories are read, not invented
   Window() {
@@ -204,6 +174,34 @@ struct Window {
     menu.add_cvars(con);
     cl::bind_remix(con.cvars(), &remix);  // cr_menu
     host = {.console = &con, .maps = {"start", "halls"}};
+  }
+  // DEMOS over the matches invented here.
+  void invent(const ge::shooter::MatchStory& of) {
+    settings.own = {"/games/base"};
+    settings.marks = &marks;
+    settings.mine = &mine;
+    mine.set_names(std::vector<std::string>{"ada"});
+    menu.set_demos([this, &of] {
+      gr::RecordingsSetup s;
+      s.settings = &settings;
+      s.cvars = &con.cvars();
+      s.packed = invented();
+      s.story = [this, &of](const gr::RecordingFacts&) {
+        cl::page_story(of, told);
+        return &told;
+      };
+      s.films.make = [](const gr::RecordingFacts&, int64_t, int64_t, const std::string&, int) {};
+      return s;
+    });
+  }
+  gr::RecordingStory told;
+  // What the sites list, waited for (`--net`).
+  void wait_for_the_net() {
+    for (int i = 0; i < 600 && demos.net().asking(); i++) {
+      press(ui::MenuInput{});
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    press(ui::MenuInput{});
   }
   // The selected recording's map drawn by the game's program, waited for (`--se`).
   void wait_for_picture() {
@@ -247,8 +245,9 @@ struct Shots {
       fault += ": ";
       fault += p;
       lab.fail(fault,
-               "fix the page's layout in games/shooters_edge/menu/demos_modern.cpp, "
-               "demos_classic.cpp or the game's own look; rerun `make lab LAB=se-demos`. Skill: "
+               "fix the page's layout in engine/ui/list_page.cpp, or the "
+               "letters the game's look lends (menu/page_letters.cpp); rerun `make lab "
+               "LAB=se-demos`. Skill: "
                "ui.");
     }
     ui::Image img = ui::make_image(v.w, v.h, ui::hex(0x1c1712));
@@ -266,6 +265,7 @@ struct Shots {
          "DEMOS among the root's rows, lit");
     w.menu.show(w.host, "demos");
     w.press(&ui::MenuInput::down, pick);
+    if (w.own) w.wait_for_the_net();
     if (w.own) w.wait_for_picture();
     snap(w, v, "list", "THE RECORDINGS",
          "Every recording by its day, who played, score, mode and map, the newest first; the "
@@ -286,9 +286,8 @@ struct Shots {
          "SPACE on a recording: its scoreboard whole, as the game draws a match's end.",
          "every player with his score");
     w.press(space);
-    const sm::DemosPage& page = w.menu.demos();
-    if (w.own && page.selection() != nullptr)
-      w.demos.stories().now(page.selection()->path, page.selection_packed());
+    const gr::RecordingsPage& page = w.menu.demos();
+    if (w.own && page.selection() != nullptr) w.demos.story_now(*page.selection());
     // A favourite with a tag and a note, and stopped halfway.
     ui::MenuInput m;
     m.letter = 'l';
@@ -297,7 +296,7 @@ struct Shots {
     w.press(m);
     ui::MenuInput words;
     words.typed = "#final #4on4 the last minute";
-    if (w.menu.demos().typed().empty()) w.press(words);  // kept from the walk before
+    if (w.menu.demos().tag_words().empty()) w.press(words);  // kept from the walk before
     snap(w, v, "tags", "TAGS AND A NOTE", "T: the selected recording's tags and note being typed.",
          "the words in the search row, a star before the recording");
     w.press(&ui::MenuInput::accept);
@@ -347,17 +346,8 @@ struct Shots {
            "the rows joined at the list's left; three maps with who won each, then two views");
       w.press(h);
       w.press(f);
-      of.typed = "tst";
-      of.erase = 40;
-      w.press(of);
-      w.press(&ui::MenuInput::accept);
-      w.menu.demos().set_net_rows(on_the_net());
-      w.press(ui::MenuInput{});
-      snap(w, v, "net", "ON THE NET", "A site's demos in the list, one being fetched.",
-           "how much of it has come, at the foot");
-      w.menu.demos().set_net_rows({});
-      w.press(f);
       of.typed.clear();
+      of.erase = 40;
       w.press(of);
       w.press(&ui::MenuInput::accept);
     }
@@ -369,12 +359,13 @@ struct Shots {
     w.press(typed);
     snap(w, v, "search", "THE SEARCH", "F, then \"" + find + "\" typed: the rows it finds.",
          "the words in the search row; only rows that match");
-    w.press(&ui::MenuInput::down);
     w.press(&ui::MenuInput::accept);
+    w.menu.set_list_keys({.tab = true});
+    w.press(ui::MenuInput{});
     snap(w, v, "folders", "THE FOLDERS",
-         "SELECT FOLDER: the game's own folder, the player's, and ADD FOLDER, which opens the "
-         "system's folder window; ADD FROM THE NET takes a site's address.",
-         "ADD FOLDER focused, the site over it");
+         "FOLDERS: the game's own folder, the player's, and ADD FOLDER, which opens the system's "
+         "folder window.",
+         "ADD FOLDER focused");
     w.press(&ui::MenuInput::back, 2);  // out of DEMOS, so the next walk searches for nothing
   }
 };
@@ -395,7 +386,11 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
   Shots shots{lab, ge::lab::Det::measured, std::string(content->id)};
   Window w;
   w.own = true;
-  w.demos.attach(w.con, w.menu.demos(), {});
+  w.demos.attach(w.con, w.menu, {});
+  if (const std::string& me = lab.arg("me"); !me.empty())
+    w.con.execute("demo_my_names \"" + me + "\"");
+  w.demos.hands().films.make = [](const gr::RecordingFacts&, int64_t, int64_t, const std::string&,
+                                  int) {};
   w.con.execute("demo_folders \"" + [&] {
     std::vector<std::string> dirs;
     const std::string& all = lab.arg("dir");
@@ -433,11 +428,18 @@ void run_own(ge::lab::Lab& lab, const std::vector<Viewport>& viewports) {
                           .basedir = install,
                           .home = lab.arg("home")},
                          files);
-    w.menu.demos().set_pictures([&w](const std::string& map) { return w.pictures.of(map); });
+    w.demos.hands().map_picture = [&w](ui::DrawList& out, const ui::Rect& box,
+                                       const std::string& map) {
+      const ui::Image* image = w.pictures.of(map);
+      if (image == nullptr || image->empty()) return false;
+      ui::draw_covering(out, box, *image);
+      return true;
+    };
   }
-  // The packs' own recordings are read beside the page once it is up; waited for here alone.
-  w.menu.show(w.host, "demos");
-  w.demos.finish_packed();
+  w.demos.finish_packed();  // the window reads them beside the page
+  w.demos.frame(false);     // the window's own beat: whose matches M sums up
+  if (!lab.arg("net").empty())
+    w.con.cvars().set("demo_sources", lab.arg("net"), ge::console::Source::local);
   for (const Viewport& v : viewports) shots.walk(w, v, static_cast<int>(lab.arg_num("pick")), find);
   if (lab.arg("modern") == "1") {
     w.con.execute("cr_menu se");
@@ -458,14 +460,9 @@ void run(ge::lab::Lab& lab) {
   if (!lab.arg("basedir").empty()) return run_own(lab, viewports);
   Shots shots{lab, ge::lab::Det::deterministic, "modern"};
   const ge::shooter::MatchStory story = invented_story();
-  const auto stories = [&story](const std::string&, bool) -> const ge::shooter::MatchStory& {
-    return story;
-  };
   for (const Viewport& v : viewports) {
     Window w;
-    set_invented(w.menu.demos(), w.mine);
-    w.menu.demos().set_stories(stories);
-    w.menu.demos().set_marks(&w.marks);
+    w.invent(story);
     shots.walk(w, v, 0, "halls ada");
   }
   Window w;
@@ -485,9 +482,7 @@ void run(ge::lab::Lab& lab) {
   }
   w.host.table = &w.menu.set_table(sm::q1_menu());
   w.menu.set_art(std::move(art));
-  set_invented(w.menu.demos(), w.mine);
-  w.menu.demos().set_stories(stories);
-  w.menu.demos().set_marks(&w.marks);
+  w.invent(story);
   shots.look = "classic";
   shots.walk(w, {1280, 800}, 0, "halls ada");
   lab.metric("problems", shots.problems, "count");
@@ -497,14 +492,16 @@ const ge::lab::LabSpec kSpec{
     "se-demos",
     ge::lab::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/menu/demos_page (the main menu's DEMOS)",
+    "engine/replay/recordings_page in the games' letters (the main menu's DEMOS)",
     "ui",
     "Does DEMOS list, search and show the scores of a player's recordings in each game's own look, "
     "at every screen shape?",
     {{"viewports", "1280x720,390x844,844x390", "the screen sizes, comma-separated WxH"},
      {"basedir", "", "a game's install: its own pictures, and the recordings read by its reader"},
      {"dir", "", "with --basedir: the folders with recordings, `;` between two"},
+     {"net", "", "with --basedir: sites on the net (`demo_sources`), really asked"},
      {"find", "", "with --basedir: the words searched for"},
+     {"me", "", "with --basedir: names whose matches M sums up, a semicolon between them"},
      {"pick", "0", "with --basedir: how many rows down the pictures' recording is"},
      {"se", "", "with --basedir: the game's program, which draws the map behind the scores"},
      {"home", "/tmp/se-demos-home", "with --se: the folder its map pictures are kept in"},

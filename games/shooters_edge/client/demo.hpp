@@ -201,6 +201,11 @@ struct DemoSound {
   int16_t flash = -1;
 };
 
+// Whether a sound by this name is a player's footstep, in any game's files.
+inline bool is_footstep(std::string_view name) {
+  return name.starts_with("player/step") || name.starts_with("player/footsteps/");
+}
+
 // The extended protocol's look bytes. An entity's transparency: 254 and 255 (unset) solid, else
 // b / 254 (0 gone). A player's: b / 255 (255 solid). An entity's scale b / 16 (0 whole), a
 // player's b / 50. A colour-mod byte b / 32 (32 32 32: no tint).
@@ -826,6 +831,9 @@ struct Demo {
   // time (a module's `demo_unwrap` set it): what plays (`bytes`) is the eye of `track`, and the
   // module's `demo_follow` makes another from this. Shared, so a copy of the demo costs nothing.
   std::shared_ptr<const std::vector<uint8_t>> eyes_source;
+  // Set when opening failed because the recording is another game's (`open_own_demo`), or one of
+  // ours holding a game this build does not play: nothing is wrong with the file.
+  bool other_game = false;
 };
 
 // `bytes` as a demo of any format (detected), unpacked first when packed or archived
@@ -836,6 +844,10 @@ struct Demo {
 // its own (two games of one generation record in the same shape); null: every module in turn.
 bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
                const ClientModule* loaded = nullptr);
+// The same of `game`'s recordings alone: another game's is refused with where to watch it, and
+// `out.other_game` set (what keeps it out of the game's DEMOS).
+bool open_own_demo(const ClientModule& game, std::vector<uint8_t> bytes, Demo& out,
+                   std::string& error);
 // A series' next recording opened in place of the one that ended, the player tracked kept: 1 when
 // one opened, 0 when there is none (a lone recording or the series' last), -1 with `error` when it
 // does not open or is another game's.

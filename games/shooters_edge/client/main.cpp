@@ -315,8 +315,8 @@ int run_main(int argc, char** argv) {
   // The install (client/game_folder.hpp): fs_basegame's fs_basedir_<id>; multiplayer over `id1`.
   // Installs around the game (client/install_search.hpp): listed for `games`, one game's build's.
   const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
-  early.demos.attach(console, game_menu.demos(), prefs);  // `demo_folders`, before the configs
-  game_menu.servers().game.folder = prefs;                // the servers met, kept between runs
+  early.demos.attach(console, game_menu, prefs);  // `demo_folders`, before the configs
+  game_menu.servers().game.folder = prefs;        // the servers met, kept between runs
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
   // whose master is the same (net/remote.hpp § Logging in).
   if (!prefs.empty())
@@ -961,6 +961,7 @@ int run_main(int argc, char** argv) {
                     .remix_now = {by_ref(remix_now)},
                     .content_row = {by_ref(content_row)}};
   stages = &stage_run;
+  shooters_edge::client::detail::main_window::wire_demos(stage_run);
   remote.mount_program = [&stage_run](bool multiplayer) {
     return main_window::mount_program(stage_run, multiplayer);
   };

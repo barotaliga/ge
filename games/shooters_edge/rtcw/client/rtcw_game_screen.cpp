@@ -230,10 +230,19 @@ void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& in
   } else {
     in.on.crosshair_size = std::clamp(on.crosshair_size * float(shown->size), 1.0f, kHigh);
     in.on.crosshair_alpha = float(shown->alpha);
-    // Another game's mark is drawn whole where this one's own is half seen through.
+    // Another game's mark, or a shared style, is drawn whole where this one's own is half seen
+    // through.
     if (!lent_marks_.empty())
       in.on.crosshair_alpha =
           std::min(in.on.crosshair_alpha / hud::RtcwHudSwitches{}.crosshair_alpha, 1.0f);
+    in.on.crosshair_styled = ge::hud::draws_crosshair_style(*shown);
+    if (in.on.crosshair_styled) {
+      into.crosshair_style.style = shown->style;
+      into.crosshair_style.size = shown->size;
+      into.crosshair_style.alpha =
+          std::min(shown->alpha / double(hud::RtcwHudSwitches{}.crosshair_alpha), 1.0);
+      into.crosshair_style.colour = shown->colour;
+    }
     in.on.crosshair_x = on.crosshair_x + float(shown->offset[0]);
     in.on.crosshair_y = on.crosshair_y + float(shown->offset[1]);
   }

@@ -21,6 +21,7 @@
 #include "brush/jpeg.hpp"
 #include "brush/material_face.hpp"
 #include "brush/read.hpp"
+#include "brush/surface_maps.hpp"
 #include "brush/wal.hpp"
 #include "core/output.hpp"
 #include "core/parallel.hpp"
@@ -169,6 +170,65 @@ std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
 }
 
 }  // namespace
+
+std::span<const uint8_t> find_art(const SearchPath& files, std::string_view name,
+                                  std::vector<uint8_t>& store) {
+  if (!own_key(name).ends_with(".tga")) return find_file(files, name, store);
+  std::optional<OwnPicture> mine = own_over(files, name, {});
+  if (!mine || !has_texels(mine->image)) return find_file(files, name, store);
+  assets::Image& img = mine->image;
+  const std::string theirs = theirs_of(files, name);
+  const vfs::FileRef* packed = vfs::find(files.vfs, theirs);
+  const bool boxed = theirs.starts_with("levelshots/") || theirs.starts_with("models/");
+  std::vector<uint8_t> bytes;
+  if (packed != nullptr && !boxed && vfs::read(files.vfs, *packed, &bytes, nullptr)) {
+    const std::optional<assets::Image> pack =
+        decode_picture(theirs, bytes, tga_rows(files), nullptr);
+    if (pack && has_texels(pack) && (pack->width != img.width || pack->height != img.height)) {
+      img.rgba = brush::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
+                                        uint32_t(pack->width), uint32_t(pack->height));
+      img.width = pack->width, img.height = pack->height;
+    }
+  }
+  // Stored from the bottom row, as every reader of the format takes it, whether or not it heeds
+  // the header's row order.
+  constexpr size_t kOrder = 17;
+  constexpr uint8_t kFromTop = 0x20;
+  const auto row = ptrdiff_t(img.width) * 4;
+  for (ptrdiff_t top = 0, low = img.height - 1; top < low; ++top, --low)
+    std::swap_ranges(img.rgba.begin() + top * row, img.rgba.begin() + (top + 1) * row,
+                     img.rgba.begin() + low * row);
+  store = assets::encode_tga(img);
+  store[kOrder] &= uint8_t(~kFromTop);
+  return store;
+}
+
+uint32_t own_larger(const SearchPath& files, std::string_view name, int w, int h,
+                    assets::Image* out) {
+  if (w <= 0 || h <= 0) return 0;
+  std::optional<OwnPicture> mine = own_over(files, name, {});
+  if (!mine || !has_texels(mine->image)) return 0;
+  const assets::Image& img = mine->image;
+  const int times = std::clamp((img.width + w / 2) / w, 1, kLargestOwnArt);
+  *out = {w * times, h * times,
+          brush::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
+                                 uint32_t(w * times), uint32_t(h * times))};
+  return uint32_t(times);
+}
+
+void dress_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p) {
+  if (files.pure || !files.own_shelf) return;
+  std::vector<std::string> places = places_over(files, p.base, map);
+  const std::string theirs = theirs_of(files, p.base);
+  if (std::optional<OwnPicture> mine = own_picture(files, places, "the game's own", theirs)) {
+    p.own = true;
+    p.rgba_width = uint32_t(mine->image.width);
+    p.rgba_height = uint32_t(mine->image.height);
+    p.rgba = std::move(mine->image.rgba);
+    places.insert(places.begin(), std::move(mine->stem));
+  }
+  p.maps = own_maps(files, places, theirs);
+}
 
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
                                           std::string* found, std::string* why, bool* own,
