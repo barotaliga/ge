@@ -252,6 +252,17 @@ EM_JS(char*, ge_web_wt_why, (int id), {
   return p;
 });
 
+// The canvas takes the size the page asks for in its `data-w` and `data-h`; 1 when that is new.
+EM_JS(int, ge_web_fit, (const char* selector), {
+  const c = document.querySelector(UTF8ToString(selector));
+  const w = c ? Number(c.dataset.w) : 0;
+  const h = c ? Number(c.dataset.h) : 0;
+  if (!w || !h || (c.width == w && c.height == h)) return 0;
+  c.width = w;
+  c.height = h;
+  return 1;
+});
+
 // The canvas's keys, buttons, wheel and pointer, gathered by listeners set on the first call and
 // kept in `Module.geIn`: keys by the keyboard's scancode (the USB HID usage the platform layer uses
 // too) as they go down and up, the pointer in the canvas's pixels, the mouse's movement while the
@@ -665,10 +676,17 @@ bool fetch_bytes(const std::string& url, std::vector<uint8_t>& out, std::string&
 double next_frame() { return ge_web_paint(); }
 
 void canvas_size(const char* selector, uint32_t& width, uint32_t& height) {
+  ge_web_fit(selector);
   int w = 0, h = 0;
   emscripten_get_canvas_element_size(selector, &w, &h);
   width = static_cast<uint32_t>(w > 0 ? w : 0);
   height = static_cast<uint32_t>(h > 0 ? h : 0);
+}
+
+bool canvas_resized(const char* selector, uint32_t& width, uint32_t& height) {
+  if (ge_web_fit(selector) == 0) return false;
+  canvas_size(selector, width, height);
+  return true;
 }
 
 void say(const std::string& line) { ge_web_say(line.c_str()); }

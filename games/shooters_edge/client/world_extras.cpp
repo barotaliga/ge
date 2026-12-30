@@ -330,7 +330,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   x.own_light = gain;
   ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright * gain, options.slime_fumes);
   ba::light_rooms(x.water, x.liquids, x.world, x.rows, options.minlight, options.brightness);
-  ba::light_living_pools(x.living, x.scene->map, bsp, options, x.water, x.world, x.rows, guests);
+  ba::light_living_pools(x.living, x.scene->map, bsp, options, x.water, x.liquids, x.world, x.rows,
+                         guests);
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};
   ba::light_pools_by_sun(x.water, x.scene->map, x.world, sun);

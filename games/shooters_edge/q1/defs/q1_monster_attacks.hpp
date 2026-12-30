@@ -68,7 +68,7 @@ inline constexpr float kStrokeReach = 600;
 struct Leap {
   float along = 0, up = 0, fast = 0, hit = 0, hit_more = 0;
   std::string_view goes{}, strikes{}, lands{};
-  bool leaps() const { return along > 0; }
+  constexpr bool leaps() const { return along > 0; }
 };
 constexpr Leap leap_of(std::string_view kind) {
   if (kind == "monster_dog") return {300, 200, 300, 10, 10, "dog/dattack1.wav"};
@@ -81,7 +81,7 @@ constexpr Leap leap_of(std::string_view kind) {
 
 // Step `n` (from 1) of `kind`'s attack; false when that was its last.
 template <class H>
-bool step(H& h, std::string_view kind, Slot slot, int n) {
+constexpr bool step(H& h, std::string_view kind, Slot slot, int n) {
   if (kind == "monster_army") {  // four steps aiming, the shot, three to recover
     h.flash(false);
     if (n <= 4) h.aim();

@@ -127,6 +127,7 @@ bool quake_damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float
                     (q.v(inflictor, q.L.f.absmin) + q.v(inflictor, q.L.f.absmax)) * 0.5f);
     q.set_v(targ, q.L.f.velocity, q.v(targ, q.L.f.velocity) + dir * amount * q.g(g_rj));
   }
+  if (on(band(q.f(targ, q.L.f.flags), kFlGodmode))) return false;  // the cheat `god`
   if (q.f(targ, f_invincible_finished) > q.time()) {
     if (q.time() >= q.f(q.self(), f_protect_heard)) {
       q.sound(targ, kChanItem, q.s(s_protect3_wav), 1, kAttnNorm);
@@ -146,10 +147,24 @@ bool quake_damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float
   return true;
 }
 
+// What a blow of `points` by `attacker` is worth: one that stands in another monster's place under
+// classic remix (`match_harm`, client/remix.hpp's `cr_monsters_match`) hits as hard as that one.
+// The health is counted in whole points, so what a blow comes short of one is kept for its next.
+float matched_harm(A& q, int32_t attacker, float points) {
+  const float harm = q.f(attacker, f_match_harm);
+  if (harm <= 0) return points;
+  const float all = points * harm + q.f(attacker, f_match_left);
+  const auto whole = static_cast<float>(static_cast<int>(all));
+  q.set_f(attacker, f_match_left, all - whole);
+  return whole;
+}
+
 }  // namespace
 
 // damage(targ, inflictor, attacker, damage): `damage` points from `attacker` through `inflictor`.
 void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points) {
+  points = matched_harm(q, attacker, points);
+  if (points <= 0 && q.f(attacker, f_match_harm) > 0) return;  // short of a whole point yet
   float amount = flag_does(q, attacker, points);
   // A body that still takes blows after its death (Quake II's monsters' corpses in the campaign,
   // campaign_q2_kinds.cpp): the blow off its health, then its own `th_hurt` (a gib past its gib
@@ -227,6 +242,7 @@ void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float point
   q.set_f(targ, q.L.f.dmg_save, q.f(targ, q.L.f.dmg_save) + saved);
   q.set_i(targ, q.L.f.dmg_inflictor, inflictor);
   if (!midair) blow_push(q, targ, inflictor, amount);
+  if (on(band(q.f(targ, q.L.f.flags), kFlGodmode))) return;  // the cheat `god`
   // Deathmatch 4's spawn protection: the armour wore and the blow pushed, the health is spared.
   if ((q.f(targ, f_shield_finished) > q.time()) & (q.g(g_telefragging) == 0)) {
     dmm4_soaked(q, targ);

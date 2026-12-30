@@ -62,8 +62,9 @@ void revive(Q2Server& s, Q2Monster& c, int enemy) {
   fresh.screen = k.screen ? 100 : 0;
   fresh.shield = k.shield_flag == 0 ? k.shield : 0;
   fresh.beam = c.beam;
+  fresh.match_harm = c.match_harm;
+  const int full = b.max_health;
   c = fresh;
-  b.health = b.max_health = k.health;
   b.mins = k.mins;
   b.maxs = k.maxs;
   b.box = true;
@@ -76,6 +77,7 @@ void revive(Q2Server& s, Q2Monster& c, int enemy) {
   else
     s.monsters_total++;
   lent_spawned(s, c);
+  b.health = b.max_health = full;
   if (targetable(s, enemy)) found(s, c, enemy, false);
 }
 

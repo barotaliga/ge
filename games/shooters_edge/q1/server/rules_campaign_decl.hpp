@@ -122,7 +122,8 @@ namespace shooters_edge::server::rules::campaign {
   X(lent_life8, kTypeVector)    \
   X(lefty, kTypeFloat)          \
   X(last_health, kTypeFloat)    \
-  X(coop_taken, kTypeFloat)
+  X(coop_taken, kTypeFloat)     \
+  X(match_health, kTypeFloat)
 
 // QUAKE II'S MONSTERS the campaign runs (classic remix, campaign_q2.hpp): each kind's
 // spawn by its class name, then the rules they share (campaign_q2_kinds.cpp). None in a build
