@@ -125,6 +125,7 @@ void pose_whole(const RtcwWornFigure& f, const RtcwWornAsk& ask, bool fresh, Rtc
   const mo::TagPose at = stands(*ask.told);
   const mo::FramePair frames = ease(f.runs, ask, fresh, clock);
   gc::add_rtcw_model(f.body, frames, at, "body", out, &f.dress[static_cast<size_t>(ask.side)]);
+  out->feet = gc::rtcw_feet_in(f.feet, f.body, frames, at);
   if (!f.weapon.levels.empty()) {
     const auto last = static_cast<int32_t>(f.weapon.levels[0].frames.size()) - 1;
     const mo::FramePair with{std::min(frames.from, last), std::min(frames.to, last), frames.part};
@@ -185,6 +186,7 @@ void pose_parts(const RtcwWornFigure& f, const RtcwWornAsk& ask, bool fresh, Rtc
   };
   const RtcwWornFigure::Dress& dress = f.dressed[static_cast<size_t>(ask.side)];
   gc::add_rtcw_model(f.legs, pair(clock.legs), at.legs, "legs", out, &dress.legs);
+  out->feet = gc::rtcw_feet_in(f.feet, f.legs, pair(clock.legs), at.legs);
   gc::add_rtcw_model(f.torso, pair(clock.torso), at.torso, "torso", out, &dress.torso);
   gc::add_rtcw_model(f.head, {}, at.head, "head", out, &dress.head);
 
