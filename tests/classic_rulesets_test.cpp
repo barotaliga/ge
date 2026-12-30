@@ -163,15 +163,16 @@ TEST(a_classic_book_holds_the_window_settings) {
   CHECK(said);
 }
 
-// The lamp on a player's chest is no help a competition allows, in any game that has one.
-TEST(the_flashlight_is_off_in_every_competition) {
+// Neither the lamp on a player's chest nor the look of a power on its carrier, who is easier to
+// spot by it, is allowed in any competition of any game.
+TEST(the_flashlight_and_the_powers_looks_are_off_in_every_competition) {
   for (const auto& book : {cl::qw_rulesets(), cl::q2_rulesets(), cl::competition_rulesets()})
-    for (const gc::Ruleset& r : book) {
-      const bool held = std::ranges::any_of(r.locks, [](const gc::RuleLock& l) {
-        return l.name == "r_flashlight" && l.value == "0";
-      });
-      CHECK_MSG(held == !r.locks.empty(), std::string(r.name));
-    }
+    for (const gc::Ruleset& r : book)
+      for (const std::string_view name : {"r_flashlight", "r_powerups"}) {
+        const bool held = std::ranges::any_of(
+            r.locks, [&](const gc::RuleLock& l) { return l.name == name && l.value == "0"; });
+        CHECK_MSG(held == (r.name != "default"), std::string(r.name) + " " + std::string(name));
+      }
 }
 
 TEST(the_strict_sets_keep_scripts_off_the_team_macros) {
