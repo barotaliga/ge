@@ -83,20 +83,26 @@ std::string missing_games_line(const RemixSettings& s, const RemixState& state,
     int n = 0;
     for (const Part& p : kFromFiles)
       if (const auto* m = missing(s.*p.value, state, played); m != nullptr && m->id == g.id)
-        named += (n++ > 0 ? ", " : "") + std::string(p.setting);
+        named.append(n++ > 0 ? ", " : "").append(p.setting);
     if (n == 0) continue;
-    const std::string what(g.what), id(g.id);
     if (!out.empty()) out += "\n";
-    if (who == MissingFor::joined)
-      out += "This server plays with things of " + what + " (" + named +
-             "), and its full game is not loaded here, so you can't see or hear them. Load it in "
-             "SELECT GAME.";
+    if (who == MissingFor::joined) {
+      out.append("This server plays with things of ").append(g.what);
+      out.append(" (").append(named).append(
+          "), and its full game is not loaded here, so you can't ");
+      out.append("see or hear them. Load it in SELECT GAME.");
+      continue;
+    }
+    const bool server = who == MissingFor::server;
+    out.append(g.what)
+        .append(server ? " is not here" : " is not loaded")
+        .append(" as a full game, so ");
+    out.append(named).append(" ").append(g.id).append(n > 1 ? " change" : " changes");
+    out.append(" nothing. ");
+    if (server)
+      out.append("Set ").append(basedir_setting(g.id)).append(" to its folder.");
     else
-      out += what + " is not " + (who == MissingFor::server ? "here" : "loaded") +
-             " as a full game, so " + named + " " + id + " " + (n > 1 ? "change" : "changes") +
-             " nothing. " +
-             (who == MissingFor::server ? "Set " + basedir_setting(g.id) + " to its folder."
-                                        : "Load it in SELECT GAME.");
+      out.append("Load it in SELECT GAME.");
   }
   return out;
 }

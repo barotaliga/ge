@@ -2,7 +2,7 @@
 title: A game a remix setting names is not a game that is loaded
 date: 2026-12-30
 scope: games/shooters_edge/client/remix.cpp
-concepts: [classic-remix, cr_monsters, missing-game, remix_there, invisible]
+concepts: [classic-remix, cr-monsters, missing-game, borrowed-files, invisible]
 ---
 
 `items_game` answers for any profile id, and `RemixState::on` only says that SOME second full game is
