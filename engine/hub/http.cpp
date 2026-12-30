@@ -13,6 +13,7 @@
 #include "core/json_write.hpp"
 #include "hub/account_page.hpp"
 #include "hub/pages.hpp"
+#include "hub/skin.hpp"
 #include "hub/stats_page.hpp"
 #include "net/demo_upload.hpp"
 
@@ -382,6 +383,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         ask.unix_us = s.unix_s * 1000000;
         Answer a;
         account_answer(spec, s.accounts, ask, a);
+        dress_page(a, p, spec, s.stills, req.target);
         if (!ask.body.empty()) ge::net::wipe(c.in.data(), c.in.size());  // the form held secrets
         s.stats.answered++;
         send(c, http_response(a, req.method == "HEAD"));
@@ -404,19 +406,23 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
       } else if (const std::string to = local_host(req.host); !to.empty()) {
         s.stats.answered++;  // the same page on a host the browser counts as secure
         send(c, http_redirect("http://" + to + req.target));
-      } else if (Answer rs; results_answer(spec, s.results, req.target, s.unix_s, rs)) {
+      } else if (Answer rs; results_answer(spec, s.results, req.target, s.unix_s, rs, s.stills)) {
         s.stats.answered++;
+        dress_page(rs, p, spec, s.stills, req.target);
         send(c, http_response(rs, req.method == "HEAD"));
       } else if (Answer st; stats_answer(spec, s.accounts, req.target, s.unix_s, st)) {
         s.stats.answered++;
+        dress_page(st, p, spec, s.stills, req.target);
         send(c, http_response(st, req.method == "HEAD"));
       } else if (Answer own; s.own && s.own(req.target, now_us, own)) {
         s.stats.answered++;
+        dress_page(own, p, spec, s.stills, req.target);
         send(c, http_response(own, req.method == "HEAD"));
       } else {
-        const Answer a = hub_answer(p, spec, req.target, now_us,
-                                    Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip,
-                                         s.stills, s.relays, s.relay_demos});
+        Answer a = hub_answer(p, spec, req.target, now_us,
+                              Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills,
+                                   s.relays, s.relay_demos});
+        dress_page(a, p, spec, s.stills, req.target);
         if (a.events && a.code == 200 && open_streams(s) >= kMaxEventStreams) {
           s.stats.refused++;
           send(c, http_error(503, "the hub has too many event streams open",

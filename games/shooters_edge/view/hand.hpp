@@ -281,6 +281,8 @@ struct HandFrame {
   double muzzle_at[3] = {0, 0, 0};   // the barrel's tip, world, m
   double muzzle_dir[3] = {0, 0, 1};  // the way it points, world, unit
   double muzzle_up[3] = {0, 1, 0};   // the gun's up, square to it
+  bool pair = false;                 // a gun of two barrels: both their tips, world, m
+  double barrels_at[2][3] = {};
   // A gun with an arc across its prongs (HeldModel::arc_ends): its two ends, world, m.
   bool arc = false;
   double arc_from[3] = {0, 0, 0}, arc_to[3] = {0, 0, 0};

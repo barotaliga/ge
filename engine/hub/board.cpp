@@ -11,8 +11,10 @@
 #include <cstdio>
 
 #include "hub/card.hpp"
+#include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
 #include "hub/skin.hpp"
+#include "hub/stills.hpp"
 
 namespace ge::hub {
 
@@ -188,22 +190,78 @@ BoardSheet plain_board(const HubSpec& spec, const gn::Status& s) {
   return b.sheet;
 }
 
-std::string board_html(const HubSpec& spec, const gn::Status& s, std::string_view game,
-                       const GameSkin& skin) {
-  if (!anybody(s)) return "";
+namespace {
+
+BoardSheet sheet_of(const HubSpec& spec, const gn::Status& s, std::string_view game) {
   BoardSheet sheet;
   if (!spec.stills.board || !spec.stills.board(game, s, sheet) || sheet.width <= 0 ||
       sheet.height <= 0) {
     sheet = plain_board(spec, s);
   }
-  std::string h = "<div class=\"board\" role=\"group\" aria-label=\"scores\"><div class=\"sheet" +
-                  std::string(skin.smooth ? "" : " crisp") +
-                  "\" style=\"--bw:" + std::to_string(sheet.width) +
-                  ";--bh:" + std::to_string(sheet.height) + "\">";
+  return sheet;
+}
+
+// The height of the game's board for `players` players, as a share of its width: the taller of a
+// free-for-all's and a team match's, with somebody watching.
+float least_height(const HubSpec& spec, const gn::Status& s, std::string_view game, int players) {
+  float least = 0;
+  for (const bool teams : {false, true}) {
+    gn::Status like;
+    like.keys = s.keys;  // which game and version it is of
+    like.map = s.map;
+    like.phase = gn::StatusPhase::playing;
+    like.mode = teams ? "2on2" : "ffa";
+    if (teams) like.teams = {{"red", 0, 0xaa0000}, {"blue", 0, 0x0000aa}};
+    for (int i = 0; i <= players; i++) {
+      gn::StatusPlayer p;
+      p.name = "player";
+      if (i == players) p.flags = gn::kPlayerSpectator;
+      if (teams && i < players) p.team = i % 2 ? "blue" : "red";
+      like.players.push_back(p);
+    }
+    const BoardSheet b = sheet_of(spec, like, game);
+    least = std::max(least, static_cast<float>(b.height) / static_cast<float>(b.width));
+  }
+  return least;
+}
+
+}  // namespace
+
+std::string board_html(const HubSpec& spec, const gn::Status& s, std::string_view game,
+                       const GameSkin& skin, int least_players) {
+  const bool empty = !anybody(s);
+  if (empty && least_players <= 0) return "";
+  BoardSheet sheet;
+  if (empty) {
+    sheet.height = 1;  // no scores: only the height the other cards have
+  } else {
+    sheet = sheet_of(spec, s, game);
+  }
+  std::string h =
+      "<div class=\"board\" role=\"group\" aria-label=\"scores\"><div class=\"sheet" +
+      std::string(skin.smooth ? "" : " crisp") + "\" style=\"--bw:" + std::to_string(sheet.width) +
+      ";--bh:" + std::to_string(sheet.height) +
+      (least_players > 0 ? ";--least:" + number(least_height(spec, s, game, least_players))
+                         : std::string()) +
+      "\">";
   for (const BoardItem& i : sheet.items) {
     if (drawable(i, skin)) h += item_html(i, game, skin);
   }
   return h + "</div></div>";
+}
+
+std::string match_picture(const HubSpec& spec, const Stills* stills, const gn::Status& s,
+                          std::string_view game, const GameSkin* skin, const std::string& word,
+                          int least_players) {
+  const std::string board = skin ? board_html(spec, s, game, *skin, least_players) : std::string();
+  const bool still = skin && stills && stills->still(game, s.map) != nullptr;
+  return "<div class=\"map" + std::string(still ? " shot" : "") + (board.empty() ? "" : " scored") +
+         "\" style=\"--h:" + std::to_string(map_hue(s.map)) +
+         (still ? ";--shot:url(/still/" + std::string(game) + "/" + s.map + ".jpg)"
+                : std::string()) +
+         "\"><span class=\"mapname\">" + letters_html(skin, s.map, true) +
+         "</span><span class=\"phase" + (s.phase == gn::StatusPhase::playing ? " live" : "") +
+         "\">" + letters_html(skin, word) + "</span>" + board + "</div>";
 }
 
 }  // namespace ge::hub
