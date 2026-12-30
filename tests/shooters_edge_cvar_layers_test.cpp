@@ -653,18 +653,18 @@ TEST(each_games_gun_place_and_lens_are_its_spellings_of_ours) {
   const ge::viewmodel::PlaceRow row = shooters_edge::view::eye_row(w.view);
   CHECK(std::fabs(row.offset_m[0] - 4 * ge::brush::kUnitM) < 1e-12);
   CHECK(std::fabs(row.offset_m[1] + 2 * ge::brush::kUnitM) < 1e-12 && row.offset_m[2] == 0);
-  CHECK(row.depth == 0.75 && row.fov_y == 0);  // Quake's lens the view's
+  CHECK(row.depth == 0.75 && row.fov_y > 0);  // a lens of its own
   CHECK(v.synonym("cl_gun_x") == nullptr && v.synonym("cl_gunfov") == nullptr);  // Quake II's
-  // Quake II: its axes (x right, y forward, z up) and its lens, 90 across while it is loaded.
+  // Quake II: its axes (x right, y forward, z up) and its lens.
   Window q(*pr::find_game("q2"));
   con::Cvars& u = q.console.cvars();
   CHECK(u.synonym("r_viewmodeloffset") == nullptr);  // Quake's
   u.set("cl_gun_y", "3", con::Source::local);
   u.set("cl_gun_z", "-1", con::Source::local);
   CHECK(q.view.gun_units[0] == 0 && q.view.gun_units[1] == -1 && q.view.gun_units[2] == 3);
-  CHECK(u.find("cl_gunfov") == u.find("r_viewmodel_fov") && q.view.fov_deg == 90);
+  CHECK(u.find("cl_gunfov") == u.find("r_viewmodel_fov") && q.view.fov_deg == 95);
   CHECK(std::fabs(shooters_edge::view::eye_row(q.view).fov_y -
-                  ge::camera::fov_y_of(ge::core::kPi / 2, 4.0 / 3.0)) < 1e-12);
+                  ge::camera::fov_y_of(95 * ge::core::kPi / 180, 4.0 / 3.0)) < 1e-12);
   u.set("cl_gunfov", "60", con::Source::local);  // one setting under two names
   CHECK(q.view.fov_deg == 60 && u.find("r_viewmodel_fov")->value == "60");
   // r_viewmodel_alpha: how solid the weapon is drawn, every game's.
@@ -673,7 +673,7 @@ TEST(each_games_gun_place_and_lens_are_its_spellings_of_ours) {
   CHECK(q.view.alpha == 0.4);
 }
 
-TEST(the_weapons_place_is_kept_across_a_game_change_and_the_lens_default_is_the_games) {
+TEST(the_weapons_place_and_lens_are_kept_across_a_game_change) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   v.set("r_viewmodel_x", "2", con::Source::local);
@@ -681,8 +681,30 @@ TEST(the_weapons_place_is_kept_across_a_game_change_and_the_lens_default_is_the_
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {.view = &w.view});
-  CHECK(w.view.gun_units[0] == 2 && w.view.fov_deg == 90);
+  CHECK(w.view.gun_units[0] == 2 && w.view.fov_deg == 95);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {.view = &w.view});
-  CHECK(w.view.gun_units[0] == 2 && w.view.fov_deg == 0);
+  CHECK(w.view.gun_units[0] == 2 && w.view.fov_deg == 95);
   CHECK(v.clashes().empty());
+}
+
+// The defaults every game starts with: a wide view, the weapon through a narrower lens, and
+// neither the view nor the weapon moving on its own.
+TEST(every_game_starts_with_the_same_wide_and_still_view) {
+  for (const pr::GameProfile& game : pr::kGameProfiles) {
+    Window w(game);
+    con::Cvars& v = w.console.cvars();
+    for (const auto& [name, value] :
+         {std::pair{"fov", "110"}, std::pair{"r_viewmodel_fov", "95"},
+          std::pair{"v_rollangle", "0"}, std::pair{"r_viewmodel_sway", "0"},
+          std::pair{"v_breath", "0"}}) {
+      const con::Cvar* c = v.find(name);
+      CHECK_MSG(c != nullptr && c->value == value && c->is_default(),
+                std::string(game.id) + ": " + name + " is " + (c ? c->value : "missing"));
+    }
+    // The lean Quake III Arena and Wolfenstein have of their own is off as v_rollangle is.
+    const std::string_view id = game.id;
+    if (id != "q3" && id != "rtcw") continue;
+    const con::Cvar* lean = v.find("cg_runroll");
+    CHECK(lean != nullptr && lean->number == 0 && lean->is_default());
+  }
 }

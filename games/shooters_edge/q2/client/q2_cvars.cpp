@@ -37,8 +37,8 @@ namespace detail::q2_cvars {
 //   `cl_nolerp` (our `cl_lerp` the other way round) and `cl_predict_crouch` (the eye's height
 //   predicted with the moves; Quake never ducks);
 // - its weapon's place and lens: `cl_gun_x/y/z` and `cl_gunfov`, its spellings of ours
-//   (`r_viewmodel_fov` 90 by default while it is loaded); its own `cl_gun`, the weapon drawn and
-//   its side (`hand` 1 or `cl_gun` 3 draw it mirrored on the left);
+//   (`r_viewmodel_fov`); its own `cl_gun`, the weapon drawn and its side (`hand` 1 or `cl_gun` 3
+//   draw it mirrored on the left);
 // - its own `cl_maxfps`, the moves a second (ours, the frame cap, set aside while it is loaded),
 //   and `r_maxfps`, the frame cap, kept with its own settings;
 // - the maps' light: `intensity` (Quake's stays 2; `r_modulate`, the lightmaps' scale, is every
@@ -493,20 +493,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
     v.add(gun_drawn);
   if (b.flash_blend != nullptr) *b.flash_blend = false;  // Quake's glow discs set aside
   if (b.sbar_fill != nullptr) *b.sbar_fill = 0;          // and its tiles beside the status bar
-  // Its weapon's own lens, 90 degrees across, where Quake's takes the view's.
-  v.add({.name = "r_viewmodel_fov",
-         .fallback = "90",
-         .flags = con::kArchive,
-         .help = "How wide a lens the weapon in your hands is drawn through, in degrees across "
-                 "a 4:3 screen as fov is. A narrower lens draws the weapon bigger, a wider one "
-                 "smaller and further off; the room around you does not change.",
-         .kind = con::CvarKind::number,
-         .min = 0,
-         .max = 170,
-         .values = "0: the same lens as your view, fov; 1..170: that many degrees across (90 the "
-                   "default)",
-         .overlap = con::Overlap::same,
-         .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"});
   // Its spellings of the weapon's place (right, forward, up) and lens: ours under its names.
   for (const auto& [name, ours] :
        {std::pair{"cl_gun_x", "r_viewmodel_x"}, std::pair{"cl_gun_y", "r_viewmodel_z"},

@@ -253,6 +253,9 @@ struct RtcwHits {
   int32_t smoked_ms = -1;  // and what is spent
 };
 
+// All that flies or lies about let go, as the clock jumped; the settings stay.
+void forget_rtcw_hits(RtcwHits& hits);
+
 // After the trails' own step: what is thrown this frame joins what they keep.
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, ge::core::Rng& dice);

@@ -66,7 +66,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .related = "r_viewmodel_fov r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.draw);
   c.bind({.name = "r_viewmodel_fov",
-          .fallback = "0",
+          .fallback = "95",
           .flags = con::kArchive,
           .help = "How wide a lens the weapon in your hands is drawn through, in degrees across "
                   "a 4:3 screen as fov is. A narrower lens draws the weapon bigger, a wider one "
@@ -74,8 +74,8 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 170,
-          .values = "0: the same lens as your view, fov (the default); 1..170: that many degrees "
-                    "across",
+          .values = "0: the same lens as your view, fov; 1..170: that many degrees across (95 the "
+                    "default)",
           .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.fov_deg);
   // The weapon's place in game units, every game's: Quake II's cl_gun_x/y/z and QuakeWorld's
@@ -98,27 +98,28 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
             .values = values[k]},
            &out.gun_units[k]);
   c.bind({.name = "r_viewmodel_sway",
-          .fallback = "1",
+          .fallback = "0",
           .flags = con::kArchive,
           .help = "How much the held weapon sways and swings with your stride, a share of the "
                   "game's, in either look: Quake's push with the stride, Quake II's lag behind a "
-                  "turn, Quake III Arena's swing. The modern look's breath too.",
+                  "turn, Quake III Arena's swing and drift. The modern look's breath too.",
           .kind = con::CvarKind::number,
           .min = 0,
           .max = 2,
-          .values = "0: still; 0..2: that share (1 the default)"},
+          .values = "0: still (the default); 0..2: that share, 1 as the game moves it"},
          &out.sway);
-  c.bind({.name = "r_viewmodel_idle",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "How much the held weapon moves at rest, a share of the game's: the modern "
-                  "look's breath, and in either look Quake III Arena's drift; at 0 Quake II's "
-                  "weapons stop fidgeting at rest too.",
-          .kind = con::CvarKind::number,
-          .min = 0,
-          .max = 3,
-          .values = "0: still; 0..3: that share (1 the default)"},
-         &out.idle);
+  c.bind(
+      {.name = "r_viewmodel_idle",
+       .fallback = "1",
+       .flags = con::kArchive,
+       .help = "How much the held weapon moves at rest, a share of the game's: the modern "
+               "look's breath, and in either look Quake III Arena's drift (both only as "
+               "r_viewmodel_sway lets them); at 0 Quake II's weapons stop fidgeting at rest too.",
+       .kind = con::CvarKind::number,
+       .min = 0,
+       .max = 3,
+       .values = "0: still; 0..3: that share (1 the default)"},
+      &out.idle);
   c.bind({.name = "r_viewmodel_idle_rate",
           .fallback = "15",
           .flags = con::kArchive,
@@ -438,7 +439,7 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   // at the reel's pace the gun would swing clear across the picture, off its own chain.
   if (look.name == kGrapple) pin.ground_speed = ge::core::num::min(pin.ground_speed, kRunMps);
   // The game's own sway (Quake II's, v_stride_gun's) and the stride's push on a weapon at the eye
-  // are r_viewmodel_sway's share in either look: 1 (the default) as the game moves it, 0 still.
+  // are r_viewmodel_sway's share in either look: 1 as the game moves it, 0 (the default) still.
   for (int k = 0; k < 3; ++k) {
     pin.game_turn[k] *= s.sway;
     pin.game_shift_m[k] *= s.sway;

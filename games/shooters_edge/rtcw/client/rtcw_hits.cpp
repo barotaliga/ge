@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hit_scene.hpp"
@@ -638,15 +639,16 @@ double rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms) {
   return ge::detail::thin_left(piece.thins, static_cast<double>(piece.until_ms - now_ms) / 1000, 0);
 }
 
+void forget_rtcw_hits(RtcwHits& hits) {
+  RtcwHits none;
+  none.release = hits.release, none.effects = hits.effects;
+  none.now_ms = hits.now_ms;  // the marks on the walls are told a clock running back by it
+  hits = std::move(none);
+}
+
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, core::Rng& dice) {
-  if (now_ms < hits.now_ms) {
-    const gc::RtcwRelease release = hits.release;
-    const RtcwEffects effects = hits.effects;
-    hits = {};
-    hits.release = release;
-    hits.effects = effects;
-  }
+  if (now_ms < hits.now_ms) forget_rtcw_hits(hits);
   hits.now_ms = now_ms;
   hits.marks.clear();
   hits.sounds.clear();
