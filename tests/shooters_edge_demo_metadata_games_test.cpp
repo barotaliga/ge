@@ -146,6 +146,7 @@ cl::Q3DemoScript quake3() {
   cl::Q3DemoScript s;
   s.snapshots = 240;  // the recorder's own score is 1 at the 80th and 2 at the 160th
   s.seats = true;
+  s.level_start = 9500;
   s.deaths = {{80, 1, 0, gc::kQ3MeansRailgun},
               {120, 0, 1, gc::kQ3MeansRocket},
               {160, 1, 0, gc::kQ3MeansRailgun}};
@@ -193,6 +194,34 @@ TEST(a_quake_deathmatch_is_counted_from_its_lines) {
   CHECK(a.stats && a.stats->kills == 1);
 }
 
+TEST(two_colours_that_scored_are_two_teams) {
+  Bytes file = quake(8, true);
+  Msg begin;
+  const int bottoms[] = {4, 4, 12, 12, 0};  // the last one watches
+  for (int k = 0; k < 5; k++) {
+    name(begin, k, std::string("player") + char('a' + k));
+    begin.u8(17).u8(k).u8(bottoms[k]);
+    frags(begin, k, k == 4 ? 0 : k + 1);
+  }
+  put_after(file, kTrack, kView, 2, begin.b);
+  const md::Demo d = read(file, "final.dem");
+  const md::Match& m = only(d);
+  CHECK(m.mode == "team" && m.teams && m.teams->size() == 2);
+  if (m.teams) CHECK(m.teams->front().name == "yellow" && m.teams->front().score == 7);
+  CHECK(!of(d, m, "playere").team);
+}
+
+TEST(a_level_run_in_seconds_is_still_one) {
+  Bytes file = quake(1, false);
+  Msg begin, end;
+  name(begin, 0, "Ranger");
+  put_after(file, kTrack, kView, 2, begin.b);
+  end.u8(30);
+  put_after(file, kTrack, kView, 60, end.b);
+  const md::Demo d = read(file, "fast.dem");
+  CHECK(only(d).end == "completed");
+}
+
 TEST(quake2s_scores_are_its_scoreboards) {
   const Bytes file = quake2();
   const md::Demo d = read(file, "yard.dm2");
@@ -211,14 +240,22 @@ TEST(quake3s_deaths_are_its_events_and_its_scores_the_list) {
   CHECK(d.game == "quake3" && d.recording && d.recording->type == "dm_68");
   CHECK(d.recording->protocol && std::get<int64_t>(*d.recording->protocol) == 68);
   const md::Match& m = only(d);
-  CHECK(m.map == "q3dm17" && m.mode == "team" && m.cut_start == true);
+  CHECK(m.map == "q3dm17" && m.mode == "team" && m.cut_start != true);
   const md::MatchPlayer &a = of(d, m, "Runner"), &b = of(d, m, "Walker");
   CHECK(a.score == 2 && b.score == 1 && b.ping_ms == 47);
   CHECK(a.deaths == 1 && b.deaths == 2);
-  CHECK(a.stats && a.stats->kills == 2 && a.stats->weapons.size() == 1 &&
+  CHECK(a.stats && a.stats->kills == 2 && a.stats->weapons.size() == 2 &&
         a.stats->weapons[0].first == "rg" && a.stats->weapons[0].second.kills == 2);
   CHECK(m.teams && m.teams->size() == 2);
   CHECK(md::write_metadata(d).find("a scripted server") != std::string::npos);
+
+  // Recorded from the middle of a match: what was counted is not all of it, so it is left out.
+  cl::Q3DemoScript late = quake3();
+  late.level_start = 0;
+  const md::Demo half = read(cl::write_q3_demo(late), "late.dm_68");
+  const md::Match& h = only(half);
+  CHECK(h.cut_start == true && of(half, h, "Runner").score == 2);
+  CHECK(!of(half, h, "Runner").deaths && !of(half, h, "Runner").stats);
 }
 
 TEST(each_games_ged_reads_as_the_recording_it_came_from) {

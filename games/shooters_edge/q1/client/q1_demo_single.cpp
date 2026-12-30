@@ -605,6 +605,9 @@ bool read_single_messages(Demo& d, DemoMsg& m, std::string& error) {
                "): the demo is damaged or in another protocol";
       return false;
     }
+    if (d.spans != nullptr)
+      d.spans->push_back(
+          {static_cast<uint8_t>(id), static_cast<uint32_t>(at), static_cast<uint32_t>(m.at)});
   }
   return true;
 }

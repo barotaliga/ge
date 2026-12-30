@@ -180,6 +180,19 @@ layout). The mouse pointer is worn for three seconds after it moved or a key, an
 (`playback_pointer_shown`): with the play bar where that comes and goes, and also where a game's
 bar never shows or always does (Quake II's `scr_demobar`). Over a menu or the console it stays.
 
+## A recording cut short
+
+`replay merge --trim` cuts a player's recording to a stretch of its time (`client/demo_trim.hpp`); a
+game gives `ClientModule::demo_trim`. A recording is a chain: frames change frames before them, and
+names, lights and scores are said once. So the shorter one opens with the last word said on each
+thing (`LastWords`), its first frame is whole, and it ends the way the format ends. The game's messages
+are walked by its own reader (`Demo::spans`), so a cut knows no more of the protocol than what a
+message is about.
+
+**A packet states everyone in sight.** Where a game sends each player whole in every packet, one the
+packet leaves out is nowhere: clear him, or he stands where he was last seen (QuakeWorld,
+`q1_demo.cpp:players_unsent`; the same reader serves play on a server).
+
 ## Labs and tests
 
 `se-demo`, `se-demos`, `se-demo-convert`, `se-demo-pack`, `se-demo-eyes`, `se-demo-smooth`,

@@ -116,6 +116,7 @@ struct DemoArchive;
 struct DemoBoard;
 class DemoRecord;
 class DemoWords;
+struct TrimRange;
 struct Missile;
 struct Listen;
 struct Effect;
@@ -200,6 +201,10 @@ struct ClientModule {
   std::span<const ge::replay::metadata::DemoReader* const> metadata_readers = {};
   // The game's own words for `d`, one of its recordings, whose file is called `name`.
   std::unique_ptr<DemoWords> (*metadata_words)(const Demo& d, std::string_view name) = nullptr;
+  // One player's recording cut to a stretch of its frames (demo_trim.hpp), for a merge of views
+  // that keeps only what all of them cover.
+  bool (*demo_trim)(const std::vector<uint8_t>& recording, const TrimRange& range,
+                    std::vector<uint8_t>& out, std::string& error) = nullptr;
   // The power whose run is worth watching that player `slot` holds in this frame ("quad"), for a
   // recording's moments (demo_story.hpp); null: none, or not told.
   const char* (*demo_power)(const DemoState& s, int slot) = nullptr;

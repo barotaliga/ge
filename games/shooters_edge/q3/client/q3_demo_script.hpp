@@ -27,6 +27,7 @@ struct Q3DemoScript {
   int lose_every = 0;     // a message lost at every this many (0: none)
   int whole_every = 0;    // a snapshot from nothing at every this many (0: only the first)
   bool seats = false;     // the two players named, one on each side of a team game
+  int level_start = 0;    // the server's clock when the level began (the recording begins at 10000)
   // Deaths the server tells everyone of: from this snapshot, who, by whom, and the game's number
   // for how (its rules' means of death).
   struct Death {

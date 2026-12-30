@@ -345,7 +345,7 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
     e.q2_specks = puff->count;
     e.colour = puff->colour;
   }
-  const auto pick = static_cast<uint32_t>(static_cast<int>(s.time * 1000) * 7919 +
+  const auto pick = static_cast<uint32_t>(int64_t{static_cast<int>(s.time * 1000)} * 7919 +
                                           static_cast<int>(e.at.x) * 31 + static_cast<int>(e.at.y));
   if (const Q2TempSound ts = q2_temp_sound(kind, pick, splash); ts.name != nullptr && !m.bad) {
     const bool busy =

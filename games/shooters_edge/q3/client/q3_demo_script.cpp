@@ -23,6 +23,7 @@ using net::Q3PlayerState;
 constexpr int kItems = 4, kFirstItem = 70, kOther = 1, kFirstRocket = 100;
 constexpr int kPlayers = 544;  // the first player's config string
 constexpr int kFirstDeath = 200, kEventStays = 6;
+constexpr size_t kLevelStart = 21;  // the string that says when the level began
 constexpr int kRocketEvery = 20, kRocketLife = 12;
 // Kinds and paths by their numbers on the wire (the rules name them).
 constexpr int kKindPlayer = 1, kKindItem = 2, kKindMissile = 3;
@@ -139,6 +140,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
       (s.protocol != 0 ? "\\protocol\\" + std::to_string(s.protocol) : std::string()) +
       "\\g_gametype\\" + (s.seats ? "3" : "0");
   game.strings[net::kQ3CsSystemInfo] = "\\sv_serverid\\1234567\\sv_pure\\0";
+  if (s.level_start > 0) game.strings[kLevelStart] = std::to_string(s.level_start);
   game.strings[3] = "The scripted arena";
   game.strings[32] = "models/items/one.md3";
   for (int i = 0; i < kItems; i++) game.baselines[size_t(kFirstItem) + size_t(i)] = item(i);

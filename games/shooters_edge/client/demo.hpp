@@ -640,7 +640,7 @@ struct Q2View {
   int16_t stats[64] = {};  // 32 before protocol 3435
 };
 
-// One message of a Quake II block as the reader walked it: its id and where it lies in the block
+// One message of a block as the reader walked it: its id and where it lies in the block
 // (`at` its id byte, `end` one past its last byte). A frame's span holds its player state and
 // entities after it.
 struct DemoSpan {

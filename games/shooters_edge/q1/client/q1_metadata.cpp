@@ -18,13 +18,13 @@ namespace shooters_edge::client {
 
 namespace {
 
-constexpr size_t kLeastTeams = 4;  // players, before two colours are taken for teams
+constexpr int kLeastTeams = 4;  // who scored, before two colours are taken for teams
 
 // The trousers' colours as players call them.
 std::string colour_name(int c) {
-  static constexpr const char* kNames[] = {"white",  "brown",  "lavender", "green", "red",
+  static constexpr const char* kNames[] = {"white",   "brown", "lavender", "green",  "red",
                                            "mustard", "pink",  "tan",      "purple", "magenta",
-                                           "grey",   "teal",   "yellow",   "blue"};
+                                           "grey",    "teal",  "yellow",   "blue"};
   return c >= 0 && c < static_cast<int>(std::size(kNames)) ? kNames[c] : "other";
 }
 
@@ -79,6 +79,7 @@ class Q1Words final : public DemoWords {
     if (*l.monsters > 0) m->scored = true;
     if (s.intermission) {
       m->intermission_s = g.now_s();
+      m->scored = true;  // finished, however short
       g.end_match("completed");
     }
   }
@@ -115,17 +116,24 @@ class Q1Words final : public DemoWords {
     return -1;
   }
 
-  // Two teams, when the trousers say so.
+  // Two teams, when the trousers of those who scored say so. (Who only watches stands on the
+  // server like a player, in colours of his own and with no frags.)
   void sides(GatherMatch& m) const {
     std::map<int, int> count;
-    for (const GatherRow& r : m.rows)
-      if (const auto c = trousers_.find(r.person); c != trousers_.end()) count[c->second]++;
-    if (m.rows.size() < kLeastTeams || count.size() != 2 ||
+    int scorers = 0;
+    for (const GatherRow& r : m.rows) {
+      const auto c = trousers_.find(r.person);
+      if (c == trousers_.end() || r.score.value_or(0) == 0) continue;
+      count[c->second]++;
+      scorers++;
+    }
+    if (scorers < kLeastTeams || count.size() != 2 ||
         std::ranges::any_of(count, [](const auto& c) { return c.second < 2; }))
       return;
     m.teamplay = true;
     for (GatherRow& r : m.rows)
-      if (const auto c = trousers_.find(r.person); c != trousers_.end())
+      if (const auto c = trousers_.find(r.person);
+          c != trousers_.end() && count.contains(c->second))
         r.raw_team = colour_name(c->second);
   }
 

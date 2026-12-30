@@ -21,6 +21,7 @@
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q1/client/q1_metadata.hpp"
 #include "shooters_edge/q1/client/q1_skies.hpp"
+#include "shooters_edge/q1/client/q1_trim.hpp"
 #include "shooters_edge/q1/client/q1_windows.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/client/qw_demo_status.hpp"
@@ -35,10 +36,16 @@ constexpr CarrierMark kFlags[] = {{.effect = 16, .picture = int(SignArt::red_fla
                                   {.effect = 32, .picture = int(SignArt::blue_flag)}};
 
 constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQwMetadataReader,
-                                                                &kQ1MetadataReader};
+                                                                 &kQ1MetadataReader};
 // Quake's recordings, or QuakeWorld's.
 std::unique_ptr<DemoWords> metadata_words(const Demo& d, std::string_view name) {
   return d.state.format == DemoFormat::single ? q1_metadata_words(name) : qw_metadata_words(name);
+}
+
+bool demo_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
+               std::vector<uint8_t>& out, std::string& error) {
+  return range.format == DemoFormat::single ? q1_trim_single(recording, range, out, error)
+                                            : qw_trim_client(recording, range, out, error);
 }
 
 }  // namespace
@@ -48,6 +55,7 @@ const ClientModule q1_client_module{
     .id = "q1",
     .metadata_readers = kMetadata,
     .metadata_words = &metadata_words,
+    .demo_trim = &demo_trim,
     .demo_begin_last = &q1_demo_begin,
     .demo_next_last = &q1_demo_next,
     .demo_words =

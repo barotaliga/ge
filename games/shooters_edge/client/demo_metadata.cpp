@@ -314,8 +314,8 @@ void DemoGather::closing(const DemoState& s) {
   const auto told = [&](size_t k) { return (roster_.scores_told >> k & 1) != 0; };
   bool any = false;
   for (size_t k = 0; k < seats_.size(); k++)
-    any = any || (seats_[k].person >= 0 && !seats_[k].spectator && told(k) &&
-                  (*roster_.scores)[k] != 0);
+    any = any ||
+          (seats_[k].person >= 0 && !seats_[k].spectator && told(k) && (*roster_.scores)[k] != 0);
   if (!any && !idle(m)) {
     closing_until_ = 0;  // emptied: what stands is final, though its closing words may still come
     return;
@@ -337,10 +337,9 @@ void DemoGather::count_death(ge::shooter::FragKind kind, GatherRow* victim, Gath
     return weapon.empty() ? nullptr : &r.counted.weapons[weapon];
   };
   // Some mods word a team mate's death like any other.
-  const bool mates =
-      kind == Kind::teamkill ||
-      (m.teamplay && kind == Kind::frag && victim != nullptr && killer != nullptr &&
-       !victim->raw_team.empty() && victim->raw_team == killer->raw_team);
+  const bool mates = kind == Kind::teamkill ||
+                     (m.teamplay && kind == Kind::frag && victim != nullptr && killer != nullptr &&
+                      !victim->raw_team.empty() && victim->raw_team == killer->raw_team);
   if (victim != nullptr) {
     victim->counted.deaths++;
     if (CountedWeapon* w = with(*victim); w != nullptr && kind == Kind::frag) w->deaths++;
@@ -515,6 +514,7 @@ bool read_demo_metadata(std::span<const uint8_t> file, std::string_view name, md
   if (words == nullptr) {
     if (!says) return false;
     out = std::move(told);  // its recorder's word is all there is
+    out.game = {};          // it names the program that recorded, which game went unsaid
     return true;
   }
   if (ged) out.recording.emplace().type = "ged";
