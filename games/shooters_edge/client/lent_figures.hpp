@@ -22,8 +22,8 @@ namespace shooters_edge::client {
 inline constexpr std::string_view kLentModels = "lent/";
 constexpr bool names_lent(std::string_view name) { return name.starts_with(kLentModels); }
 
-// The model `name` names, baked. False with `error` saying why, empty when the files do not hold
-// the figure or no module lends it here.
+// The model `name` names, baked. False with `error` saying why, the files not holding the figure
+// too; empty when no module lends it here.
 bool open_lent(const ge::classic::content::SearchPath& files, std::string_view name,
                ge::classic::content::OpenedModel& out, std::string& error);
 

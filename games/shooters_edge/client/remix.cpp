@@ -28,6 +28,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_order.hpp"
+#include "shooters_edge/client/remix_borrowed.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
@@ -529,7 +530,8 @@ std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
 
 }  // namespace
 
-bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played) {
+bool remix_dress(RemixFiles& r, const RemixSettings& asked, std::string_view played) {
+  const RemixSettings s = remix_there(asked, r.state, played);
   const profiles::RemixArsenal* worn = r.mod_rules ? nullptr : worn_arsenal(s, r.state, played);
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
   const profiles::RemixArms* arms =
