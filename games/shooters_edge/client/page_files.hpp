@@ -33,6 +33,9 @@ struct PageFiles {
   std::span<const std::string_view> basics;
   bool model_folders = false;
   void (*recorded)(const DemoState& s, std::vector<std::string>& out) = nullptr;
+  // The folders of every figure a player may wear, for a live match, whose players are not known
+  // when its files are named.
+  std::span<const std::string_view> figures = {};
 };
 
 // What any picture of `game` needs whatever is shown (its row's basics and every weapon a player

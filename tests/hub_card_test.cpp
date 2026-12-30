@@ -209,10 +209,9 @@ TEST(stills_are_kept_by_key_and_drawn_again_when_it_changes) {
     CHECK(servers_page(p, hs, "", 0).find("table class=\"score\"") != std::string::npos);
   }
   {
-    // A new hub reads the kept still without drawing it.
+    // A new hub shows the kept still at the first ask: nothing is drawn and nothing waits.
     Stills s(game, c);
-    (void)s.still("q1", "dm2");
-    CHECK(s.make_waiting() == 1 && drawn == 1 && s.still("q1", "dm2") != nullptr);
+    CHECK(s.still("q1", "dm2") != nullptr && s.make_waiting() == 0 && drawn == 1);
   }
   {
     // A new key (another map file, a new renderer): drawn again, the old file gone.

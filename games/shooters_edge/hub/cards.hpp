@@ -22,7 +22,7 @@
 // ge:summary Shooter's Edge's half of the hub's match cards: the game, its content, charset, camera
 // ge:keywords hub match-card still intermission info_intermission info_player_intermission mangle
 // ge:keywords conchars charset card-look game-of content hub_game_of still_view hub_card_look
-// ge:keywords hub_browse_query browse hub_games
+// ge:keywords hub_games
 // ge:keywords camera-target target-position fetched-maps hub_also_reads open_hub_map also_read
 // ge:skill net shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp
@@ -34,7 +34,6 @@
 
 #include "brush/map.hpp"
 #include "hub/card.hpp"
-#include "net/server_list.hpp"
 #include "net/status.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/map_still.hpp"
@@ -47,16 +46,11 @@ using client::SearchPath;
 // this program plays.
 std::string hub_game_of(const ge::net::Status& s);
 
-// The home game's server query for the hub's browse (`HubSpec::browse`), each status answer that
-// names no game this program plays told as the home game's: a `*game` put before the answer's own
-// keys, so a record made of the first of them keeps it. A query of no functions when this build's
-// home game has none.
-ge::net::ServerQuery hub_browse_query();
-
 // The folder of `game`'s mode content (`HubLook::mode_folder`) mounted over `files`, for a file
 // its own packs lack; false when the content has none.
 bool add_hub_modes(std::string_view content, std::string_view game, SearchPath& files);
-// `game`'s install under `content` opened into `out`. False with the reason.
+// `game`'s install by the hub's content word (hub/installs.hpp) opened into `out`. False with the
+// reason.
 bool open_hub_content(std::string_view content, std::string_view game, SearchPath& out,
                       std::string& error);
 

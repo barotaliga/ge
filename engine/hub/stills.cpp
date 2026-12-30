@@ -57,6 +57,19 @@ size_t pictures_digest(const GameSkin& skin) {
   for (const auto& [name, picture] : skin.pictures) add(picture);
   return std::max<size_t>(h, 1);
 }
+// A still kept by an earlier run: its bytes when it is a whole JPEG (its first and last marks are
+// there), read without decoding so a page asking for a hundred does not wait. Empty: none.
+std::vector<uint8_t> kept(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  std::vector<uint8_t> b;
+  if (path.empty() || !in) return b;
+  b.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  const size_t n = b.size();
+  const bool whole = n > 4 && b[0] == 0xff && b[1] == 0xd8 && b[n - 2] == 0xff && b[n - 1] == 0xd9;
+  if (!whole) b.clear();
+  return b;
+}
+
 }  // namespace
 
 bool still_name_ok(std::string_view name) {
@@ -95,7 +108,16 @@ StillState Stills::ask(std::string_view game, std::string_view map, bool later) 
   auto it = entries_.find(id);
   if (it == entries_.end()) {
     if (game_.key && !holds_locked(game, map)) return StillState::lacking;
-    entries_.emplace(id, std::make_shared<Entry>());
+    it = entries_.emplace(id, std::make_shared<Entry>()).first;
+    if (game_.key) {
+      const std::string& key = held_.at(id).key;
+      if (std::vector<uint8_t> file = kept(file_of(id, key)); !file.empty()) {
+        it->second->key = key;
+        it->second->file = std::move(file);
+        it->second->state = Entry::State::ready;
+        return StillState::ready;
+      }
+    }
     (later ? later_ : queue_).push_back(id);
     wake_locked();
     return StillState::waiting;
@@ -186,7 +208,8 @@ bool Stills::holds_locked(std::string_view game, std::string_view map) const {
   const auto [it, fresh] = held_.try_emplace(std::string(game) + "/" + std::string(map));
   Held& h = it->second;
   if (fresh || (!h.held && now - h.asked >= std::chrono::seconds(config_.lacking_s))) {
-    h.held = !game_.key(config_.content, game, map, config_.width, config_.height).empty();
+    h.key = game_.key(config_.content, game, map, config_.width, config_.height);
+    h.held = !h.key.empty();
     h.asked = now;
   }
   return h.held;
@@ -202,6 +225,12 @@ int Stills::refused() const {
   return refused_;
 }
 
+// Where a map's still is kept: `id` is "<game>/<map>".
+std::string Stills::file_of(const std::string& id, const std::string& key) const {
+  return still_name_ok(key) ? (fs::path(config_.cache) / (id + "-" + key + ".jpg")).string()
+                            : std::string();
+}
+
 // One still: the kept file when its key matches, else drawn and kept (the old keys deleted).
 bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
   const std::string key = game_.key
@@ -210,7 +239,7 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
   if (key.empty() || !still_name_ok(key)) return false;
   std::error_code ec;
   const fs::path dir = fs::path(config_.cache) / game;
-  const fs::path file = dir / (map + "-" + key + ".jpg");
+  const fs::path file = file_of(game + "/" + map, key);
   std::vector<uint8_t> bytes;
   if (std::ifstream in(file, std::ios::binary); in) {
     bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());

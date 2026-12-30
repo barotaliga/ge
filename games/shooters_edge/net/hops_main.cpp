@@ -45,14 +45,13 @@
 //        --cache=<folder> [--source-refresh=<s>] (client/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=45] [--name=tv]   (q2_tv_relay.hpp)
-//   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2> [--password=<pw>] [--name=tv]
+//   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2>   round and round (q2_tv_demo.hpp)
 //   setv +set fs_basegame q3 --port=27961 --server=<host:tv port> | --watch=<host:port> |
 //        --demo=<file.ged or file.dm_68> [--delay=<s>] [--password=<pw>] [--name=tv]
+//        [--content=<install>: its packs shown to a server that checks files]
 //        [--wire=<udp port>: our windows too, q3_tv_wire.hpp]   (q3_tv_relay.hpp)
-//        a recording played round and round instead   (q2_tv_demo.hpp)
 //
-// voice: agent (a command-line tool's main: its errors are for whoever runs it;
-// docs/architecture.md § Player text).
+// voice: agent (a command-line tool's main: its errors are for whoever runs it).
 //
 // ge:summary The hops headless (sefwd, seproxy, setv): our forward, proxies or TV node as a process
 // ge:keywords sefwd seproxy setv shooters_edge_hops hops-cli forward proxy tv-node relay
@@ -189,10 +188,15 @@ void usage() {
         "      III Arena servers' TV port, its match served to the game's own clients\n"
         "      or --watch=<host:port> [--server-password=<pw>]: any server of the game,\n"
         "      watched as a spectator riding with a player\n"
+        "      [--content=<folder>] with it: your install of the game (the folder holding\n"
+        "      baseq3), whose files are shown to a server that checks them; most do\n"
         "      or --demo=<file.ged or file.dm_68>: a recording, a server's or a player's\n"
         "      own, played round and round\n"
         "      [--wire=<udp port>]: the same match on our TV wire too, for our own game\n"
-        "      windows (se -tv <host:port>), each watching the player it picks\n");
+        "      windows (se -tv <host:port>), each watching the player it picks\n"
+        "      [--web=<tcp port>] with --watch (q2 too): the match to browsers and to our game\n"
+        "      windows on --port in place of the game's own clients, listed at --master so the\n"
+        "      hub shows Watch on that server's card\n");
   std::printf(
       "Every one: [--bind=<ip>] (default every interface; the proxy's pair: 127.0.0.1)\n"
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
@@ -260,6 +264,7 @@ struct Options {
   gn::Address server{}, far{};
   bool has_server = false, has_far = false, has_watch = false;
   gn::Address watch;              // setv --watch: the server a spectator broadcasts
+  std::string content;            // setv --content: the install whose packs that spectator proves
   std::vector<std::string> maps;  // setv --maps: where a watched server's map is looked for
   std::string map_sources;        // setv --map-sources: the web folders asked for one they lack
   std::string stream;             // setv --stream: one stream of a relay at --server
@@ -454,6 +459,8 @@ int run(int argc, char** argv) {
       if (!destination(v, o.watch))
         return fail("--watch=" + v + " is no address", "--watch=<server host:port>");
       o.has_watch = true;
+    } else if (kHop == Hop::tv && flag(a, "content", v)) {
+      o.content = v;
     } else if (kHop == Hop::tv && flag(a, "maps", v)) {
       o.maps.push_back(v);
     } else if (kHop == Hop::tv && flag(a, "map-sources", v)) {
@@ -532,7 +539,8 @@ int run(int argc, char** argv) {
   if (kHop != Hop::proxy) {  // the proxies are listed nowhere
     // A TV that plays recordings of its own relays no game's broadcast.
     const bool own = kHop == Hop::tv && o.playlist.empty() && o.playlists.empty() &&
-                     o.sources.empty() && o.module != nullptr && o.module->tv_own_masters;
+                     o.sources.empty() && o.module != nullptr && o.module->tv_own_masters &&
+                     o.web <= 0;  // a TV for pages is listed where a hub looks
     std::vector<std::string> said;
     if (!sn::program_masters(own ? o.module : nullptr, o.master, o.shared_servers, o.masters, said,
                              error))
@@ -701,6 +709,7 @@ int run(int argc, char** argv) {
     to.server = o.server;
     to.has_watch = o.has_watch;
     to.watch = o.watch;
+    to.content = o.content;
     to.map_folders = o.maps;
     if (o.has_watch) to.map_folders.push_back(install_folder(*o.module));
     to.map_sources = o.map_sources;

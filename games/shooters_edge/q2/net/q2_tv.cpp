@@ -20,9 +20,15 @@ constexpr const char* kGame = "shooters_edge";
 constexpr int64_t kChunkMs = 1000;  // ten 10 Hz frames
 constexpr size_t kChunkBlocks = 10;
 
+// A level's first block opens with the server's own data (message 12), everything a reader needs
+// to start behind it.
+bool starts_level(std::span<const uint8_t> block) { return !block.empty() && block[0] == 12; }
+
 void close_chunk(Q2Broadcast& b) {
   if (b.pending.empty()) return;
-  const bool keyframe = b.keyframe_seconds > 0 ? b.chunks % b.keyframe_seconds == 0 : b.chunks == 0;
+  const bool level = b.keyframe_levels && starts_level(b.pending.front());
+  const bool keyframe =
+      level || (b.keyframe_seconds > 0 ? b.chunks % b.keyframe_seconds == 0 : b.chunks == 0);
   std::vector<std::span<const uint8_t>> some;
   some.reserve(b.pending.size());
   for (const std::vector<uint8_t>& block : b.pending) some.emplace_back(block);
@@ -53,6 +59,7 @@ void q2_broadcast_begin(Q2Broadcast& b, int keyframe_seconds, uint64_t bytes,
 
 void q2_broadcast_block(Q2Broadcast& b, std::span<const uint8_t> block) {
   if (b.ended) return;
+  if (b.keyframe_levels && starts_level(block)) close_chunk(b);
   b.pending.emplace_back(block.begin(), block.end());
   b.blocks++;
   if (b.pending.size() == kChunkBlocks) close_chunk(b);

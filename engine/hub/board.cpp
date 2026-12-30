@@ -120,13 +120,7 @@ std::string whose(const gn::Status& s, const BoardItem& i) {
       break;
     }
   }
-  std::string hex;
-  for (const char c : best ? std::string_view(*best) : std::string_view()) {
-    char two[3];
-    std::snprintf(two, sizeof two, "%02x", static_cast<unsigned char>(c));
-    hex += two;
-  }
-  return hex;
+  return best ? player_mark(*best) : std::string();
 }
 
 std::string item_html(const BoardItem& i, std::string_view game, const GameSkin& skin,
@@ -233,9 +227,10 @@ BoardSheet sheet_of(const HubSpec& spec, const gn::Status& s, std::string_view g
 }
 
 // The height of the game's board for `players` players, as a share of its width: the taller of a
-// free-for-all's and a team match's, with somebody watching.
+// free-for-all's and a team match's, with somebody watching, and never lower than the map's still
+// is (16:9): a game whose board is wide and low still shows its map, on a card like the others'.
 float least_height(const HubSpec& spec, const gn::Status& s, std::string_view game, int players) {
-  float least = 0;
+  float least = 9.f / 16.f;
   for (const bool teams : {false, true}) {
     gn::Status like;
     like.keys = s.keys;  // which game and version it is of

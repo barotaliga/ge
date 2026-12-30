@@ -22,16 +22,20 @@ constexpr uint16_t kMatchPort = 27500, kBotPort = 27001;
 
 }  // namespace
 
-void page_bots_open(PageBots& b, const SquadGame& game, const client::SearchPath& files,
+void page_bots_open(PageBots& b, const SquadGame* game, const client::SearchPath& files,
                     client::ListenOptions& opt) {
-  b.game = &game;
+  b.game = game;
   b.files = &files;
   gn::open_sim_transport(b.port, b.net, gn::sim_address(0, kMatchPort));
   opt.transport = &b.port;
 }
 
 bool page_bots_add(PageBots& b, client::Listen& l, const std::string& skill, std::string& error) {
-  if (!l.match || b.game == nullptr) {
+  if (b.game == nullptr) {
+    error = "This game has no bots on this page.";
+    return false;
+  }
+  if (!l.match) {
     error = "Bots play in a match.";
     return false;
   }

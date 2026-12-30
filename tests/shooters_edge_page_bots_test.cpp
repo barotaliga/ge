@@ -39,7 +39,7 @@ TEST(bots_join_a_pages_match_at_a_button_and_the_match_begins) {
   opt.lobby_settings.min_players = 1;
   opt.lobby_settings.countdown_s = 1;
   opt.lobby_settings.warm_on_join = true;
-  se::page_bots_open(bots, se::squad_q1(), files, opt);
+  se::page_bots_open(bots, &se::squad_q1(), files, opt);
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "halls", error);
   CHECK_MSG(map != nullptr, error);
   CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);

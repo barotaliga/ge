@@ -3,7 +3,7 @@
 // joining the match over a network simulated in memory as any client would.
 //
 //   PageBots bots;
-//   page_bots_open(bots, squad_q1(), files, opt);   // before listen_start: `opt.transport`
+//   page_bots_open(bots, squad_game("q1"), files, opt);   // before listen_start: `opt.transport`
 //   page_bots_add(bots, l, "average", error);       // the page's button
 //   n = page_bots_advance(bots, l, dt, cmd);        // in place of listen_advance
 //
@@ -36,7 +36,7 @@ struct PageBots {
 };
 
 // The match's port opened in memory and set as `opt.transport`. `b` and `files` outlive the match.
-void page_bots_open(PageBots& b, const SquadGame& game, const client::SearchPath& files,
+void page_bots_open(PageBots& b, const SquadGame* game, const client::SearchPath& files,
                     client::ListenOptions& opt);
 // One more bot of `skill` ("" the last one's; first: average). False, and `error` in a player's
 // words, once the match has started or the server is full.

@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "bot/q1/squad_q1.hpp"
 #include "bot/squad/page_bots.hpp"
+#include "bot/squad/squad_games.hpp"
 #include "gpu/device.hpp"
 #include "gpu/surface.hpp"
 #include "input/state.hpp"
@@ -70,6 +70,12 @@ int fail(const std::string& line, const std::string& detail = "") {
 int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
                  const char* canvas_id) {
   std::string error;
+  // The hub's game (--game), else the build's own.
+  const net::NetModule* module =
+      args.game.empty() ? net::home_net_module() : net::net_module(args.game);
+  if (module == nullptr || module->listen.options == nullptr)
+    return fail("This game is not played in a page yet. Play it in the game below.",
+                "no listen server for --game=" + args.game);
   ge::web::say("Starting the game...");
   ge::progs::Progs progs;
   if (!cl::baseline_progs(progs, error))
@@ -84,14 +90,13 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   // still sends on the bots' network.
   net::PageBots bots;
   cl::Listen l;
-  cl::ListenOptions opt;
-  net::home_listen(opt);
+  cl::ListenOptions opt = net::game_listen_options(module->id);
   opt.files = &files;
   opt.lobby = true;
   opt.lobby_settings.min_players = 1;
   opt.lobby_settings.countdown_s = 3;
   opt.lobby_settings.warm_on_join = true;
-  net::page_bots_open(bots, net::squad_q1(), files, opt);
+  net::page_bots_open(bots, net::squad_game(module->id), files, opt);
   if (!cl::listen_start(l, progs, std::move(first), opt, error))
     return fail("The game did not start on " + args.play + ". Play it in the game below.", error);
   // The game heard on the page (web/page_audio.hpp), as the window hears its own game.
@@ -120,7 +125,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   if (w == 0 || h == 0) return fail("The picture has no room on this page.");
   surface.configure(*device, w, h);
 
-  const cl::GameAdapter& game = cl::home_adapter();
+  const cl::GameAdapter& game = cl::adapter_of(module->id);
   const look::Picture look;
   std::vector<ge::viewmodel::HeldModel> weapons;
   // The packs' own held weapons (a classic game is played with its own things alone).

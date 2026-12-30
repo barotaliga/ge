@@ -17,6 +17,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -34,23 +35,6 @@ std::string hub_game_of(const ge::net::Status& s) {
   return "";
 }
 
-ge::net::ServerQuery hub_browse_query() {
-  const net::NetModule* home = net::home_net_module();
-  if (home == nullptr || home->asks.query == nullptr) return {};
-  ge::net::ServerQuery q = home->asks.query();
-  if (q.read_status == nullptr) return q;
-  // A plain function pointer carries nothing: it asks for the home game, one a build, again.
-  q.read_status = [](const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
-    const net::NetModule* m = net::home_net_module();
-    if (!m->asks.query().read_status(data, size, out)) return false;
-    for (const auto& [k, v] : out.keys)
-      if (k == "*game" && pf::find_game(v) != nullptr) return true;
-    out.keys.insert(out.keys.begin(), {"*game", m->id});
-    return true;
-  };
-  return q;
-}
-
 bool open_hub_content(std::string_view content, std::string_view game, SearchPath& out,
                       std::string& error) {
   const pf::GameProfile* g = pf::find_game(game);
@@ -59,15 +43,23 @@ bool open_hub_content(std::string_view content, std::string_view game, SearchPat
     return false;
   }
   const ge::classic::content::Profile& row = pf::content_of(*g);
-  const std::string folder = (std::filesystem::path(content) / std::string(game)).string();
+  const std::string folder = hub_install(content, game);
+  if (folder.empty()) {
+    error = "this machine has no " + std::string(row.base_dir) + " folder for " +
+            std::string(game) + " (add the game in Shooter's Edge, or give --content=<folder>)";
+    return false;
+  }
   // A hub lists servers: of a game with two programs, the multiplayer one's packs.
-  return cl::open_game_dir(folder, std::string(row.base_dir), out, error, row, true);
+  if (!cl::open_game_dir(folder, std::string(row.base_dir), out, error, row, true)) return false;
+  hub_opened(game, folder);
+  return true;
 }
 
 bool add_hub_modes(std::string_view content, std::string_view game, SearchPath& files) {
   const HubLook* look = hub_look(game);
   if (look == nullptr || look->mode_folder.empty()) return false;
-  const std::filesystem::path root = std::filesystem::path(content) / std::string(game);
+  const std::filesystem::path root = hub_install(content, game);
+  if (root.empty()) return false;
   const std::string folder(look->mode_folder);
   std::error_code ec;
   std::string ignored;  // a folder that does not read holds nothing
