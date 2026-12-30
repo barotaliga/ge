@@ -182,6 +182,23 @@ TEST(a_client_recording_reads_back_frame_for_frame) {
   CHECK(cl::demo_status(r.last, 1.0).weapon == shooters_edge::hud::Weapon::rocket_launcher);
 }
 
+// A packet states everyone its recorder may see: one it leaves out is nowhere, and does not stand
+// where he was last seen.
+TEST(a_player_out_of_the_recorders_sight_stands_nowhere) {
+  cl::DemoScript s = script();
+  s.in_sight = {10, 30};
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(cl::write_client_demo(s), d, error), error);
+  int seen = 0;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+    if (d.state.players[1].present) seen++;
+    CHECK(d.state.players[1].present == (d.state.players[1].model > 0));
+  }
+  CHECK_MSG(seen == 20, std::to_string(seen));
+  CHECK(d.state.players[0].present);
+}
+
 // The look bytes an extended server sends: an entity's transparency (254 and the unset 255 solid,
 // 0 gone), a player's (b / 255), the scales (b / 16, a player's b / 50) and the tint (b / 32).
 TEST(the_look_bytes_read_as_shares_sizes_and_tints) {

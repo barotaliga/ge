@@ -574,6 +574,8 @@ struct DemoState {
   std::vector<DemoPrint> prints;             // lines printed (a multiview: the tracked one's)
   // Single: each slot's frags as the server set them this frame (slot, count), in order.
   std::vector<std::pair<int, int>> frags_set;
+  // Single: each slot's name as the server set it this frame ("": he left), in order.
+  std::vector<std::pair<int, std::string>> names_set;
   std::vector<DemoEffect> effects;  // temporary entities, in order
   // Client: the commands the recording player sent since the frame before, in order.
   std::vector<DemoCmd> commands;
@@ -638,7 +640,7 @@ struct Q2View {
   int16_t stats[64] = {};  // 32 before protocol 3435
 };
 
-// One message of a Quake II block as the reader walked it: its id and where it lies in the block
+// One message of a block as the reader walked it: its id and where it lies in the block
 // (`at` its id byte, `end` one past its last byte). A frame's span holds its player state and
 // entities after it.
 struct DemoSpan {

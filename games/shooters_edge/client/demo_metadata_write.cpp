@@ -17,14 +17,11 @@
 #include <cmath>
 #include <set>
 
-#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/client/demo_metadata.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
-
-using ge::classic::plain_text;
 
 constexpr double kMoment = 30;  // s
 // A lagging recording's clock runs short of the server's: this much of the limit is all of it.
@@ -32,8 +29,8 @@ constexpr double kOnTime = 0.95;
 
 int64_t ms(double s) { return std::max<int64_t>(0, std::llround(s * 1000)); }
 
-std::string person_name(std::string_view raw) {
-  std::string plain = plain_text(raw);
+std::string person_name(DemoWords& words, std::string_view raw) {
+  std::string plain = words.plain(raw);
   const size_t from = plain.find_first_not_of(' ');
   if (from == std::string::npos) return "?";
   return plain.substr(from, plain.find_last_not_of(' ') - from + 1);
@@ -115,11 +112,12 @@ bool passed_by(const GatherRow& r) {
          c.kills + c.deaths + c.deaths_seen == 0;
 }
 
-md::Match match_of(GatherMatch m, const std::string& start) {
+md::Match match_of(DemoWords& words, GatherMatch m, const std::string& start) {
   md::Match out;
   std::erase_if(m.rows, passed_by);
   out.map = m.map;
-  if (!m.title.empty()) out.map_title = plain_text(m.title);
+  if (!m.title.empty()) out.map_title = words.plain(m.title);
+  out.level = m.level;
   out.start_ms = ms(m.begin_s);
   out.end_ms = ms(m.end_s);
   if (m.intermission_s >= 0) out.intermission_ms = ms(m.intermission_s);
@@ -160,7 +158,7 @@ md::Match match_of(GatherMatch m, const std::string& start) {
   for (const GatherRow& r : m.rows) {
     md::MatchPlayer row = r.told;
     row.player = static_cast<int64_t>(r.person) + 1;
-    if (teams && !r.raw_team.empty()) row.team = person_name(r.raw_team);
+    if (teams && !r.raw_team.empty()) row.team = person_name(words, r.raw_team);
     if (!row.score) row.score = r.score;
     if (!row.ping_ms) row.ping_ms = r.ping;
     if (r.played_s > 0) row.played_ms = ms(r.played_s);
@@ -176,12 +174,12 @@ md::Match match_of(GatherMatch m, const std::string& start) {
     std::vector<md::Team>& all = out.teams.emplace();
     for (const std::string& raw : sides) {
       md::Team t;
-      t.name = person_name(raw);
+      t.name = person_name(words, raw);
       t.raw_name = raw_if_other(raw, t.name);
       const auto told = std::ranges::find(m.teams, raw, &GatherTeam::raw_name);
       if (told != m.teams.end() && told->told_score) {
         t.score = told->told_score;
-      } else {
+      } else if (m.teams_sum) {
         int64_t sum = 0;
         for (const md::MatchPlayer& r : rows)
           if (r.team == t.name) sum += r.score.value_or(0);
@@ -249,11 +247,11 @@ void DemoGather::write(const Demo& d, md::Demo& out) {
     const GatherPerson& p = people[i];
     md::Player& one = all.emplace_back();
     one.id = static_cast<int64_t>(i) + 1;
-    one.name = person_name(p.raw_name);
+    one.name = person_name(words_, p.raw_name);
     one.raw_name = raw_if_other(p.raw_name, one.name);
     std::vector<std::string> names;
     for (const std::string& raw : p.other_names)
-      if (std::string n = person_name(raw); n != one.name && !among(names, n))
+      if (std::string n = person_name(words_, raw); n != one.name && !among(names, n))
         names.push_back(std::move(n));
     if (!names.empty()) one.names = std::move(names);
     one.bot = p.bot;
@@ -263,7 +261,7 @@ void DemoGather::write(const Demo& d, md::Demo& out) {
     if (one.present)
       for (md::Stretch& s : *one.present) {
         s.to_ms = std::min(s.to_ms, *out.duration_ms);
-        if (s.team) s.team = person_name(*s.team);
+        if (s.team) s.team = person_name(words_, *s.team);
       }
   }
   // A server that says when its matches begin and end had none where it said neither.
@@ -271,7 +269,8 @@ void DemoGather::write(const Demo& d, md::Demo& out) {
   std::vector<md::Match>& played = out.matches.emplace();
   for (const GatherMatch& m : matches_)
     if (!says || m.told_begin || m.told_end || m.going_already)
-      played.push_back(match_of(m, start_source_ == md::kRecorded ? start_ : std::string()));
+      played.push_back(
+          match_of(words_, m, start_source_ == md::kRecorded ? start_ : std::string()));
   words_.finish(*this, d, out);
 }
 

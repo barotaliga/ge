@@ -15,7 +15,9 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
+#include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
+#include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -113,5 +115,46 @@ TEST(a_map_comes_from_a_flat_mirror_into_the_fetched_folder) {
   CHECK(seh::map_fetch_want(f, "q1", "nomap", now + 1'000'000).state == MapWant::failed);
   CHECK(seh::map_fetch_want(f, "q1", "nomap", now + f.retry_s * 1'000'000).state ==
         MapWant::fetching);
+  ge::test::clear_dir(dir);
+}
+
+TEST(a_version_of_a_map_is_told_by_its_name) {
+  namespace cc = ge::classic::content;
+  CHECK(cc::map_version_name("dm4", 0x9c6fe4bfu) == "dm4-v9c6fe4bf");
+  const auto v = cc::read_map_version_name("dm4-v9c6fe4bf");
+  CHECK(v.has_value() && v->map == "dm4" && v->sum == 0x9c6fe4bfu);
+  const auto low = cc::read_map_version_name("dm4-v0000000a");
+  CHECK(low.has_value() && low->sum == 10);
+  for (const char* plain : {"dm4", "aerowalk-v2", "-v9c6fe4bf", "dm4-v9C6FE4BF", "dm4-v9c6fe4b"})
+    CHECK_MSG(!cc::read_map_version_name(plain), std::string(plain) + " read as a version");
+}
+
+TEST(a_page_gets_the_version_a_server_plays_and_no_other) {
+  Served s;
+  if (!open(s)) return;
+  // Two versions of one map: a header with one lump of its own bytes.
+  const auto version = [](uint8_t with) {
+    std::vector<uint8_t> b(4 + 15 * 8, 0);
+    b.resize(b.size() + 64, with);
+    b[0] = 29;
+    b[4 + 8] = 4 + 15 * 8;  // the planes' lump
+    b[4 + 8 + 4] = 64;
+    return b;
+  };
+  s.files["old/arena.bsp"] = version(1);
+  s.files["new/arena.bsp"] = version(2);
+  const fs::path dir = fs::temp_directory_path() / "ge_hub_map_version_test";
+  ge::test::clear_dir(dir);
+  const std::string host = "http://127.0.0.1:" + std::to_string(s.server.listener.local.port) + "/";
+  seh::MapFetcher f;
+  std::string error;
+  CHECK(seh::map_fetch_add(f, "q1", host + "old/ " + host + "new/", dir.string(), error));
+  int64_t now = 1'000'000;
+  const uint32_t sum = shooters_edge::net::map_checksums(version(2)).played;
+  const std::string name = ge::classic::content::map_version_name("arena", sum);
+  CHECK(settle(s, f, name, now) == MapWant::ready);
+  CHECK(fs::exists(dir / "maps" / (name + ".bsp")) && !fs::exists(dir / "maps" / "arena.bsp"));
+  CHECK(settle(s, f, ge::classic::content::map_version_name("arena", sum + 1), now) ==
+        MapWant::failed);
   ge::test::clear_dir(dir);
 }

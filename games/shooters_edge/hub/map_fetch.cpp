@@ -8,6 +8,11 @@
 #include <filesystem>
 #include <system_error>
 
+#include "shooters_edge/classic/content/map_version_name.hpp"
+#if defined(SE_HUB_Q1)
+#include "shooters_edge/q1/net/qw_mapsum.hpp"
+#endif
+
 namespace shooters_edge::hub {
 
 namespace fs = std::filesystem;
@@ -35,8 +40,35 @@ bool have(const MapFetchGame& g, std::string_view map) {
   return false;
 }
 
+// Takes only a map in the version of checksum `sum`; a build without Quake tells no version.
+bool is_version([[maybe_unused]] const std::string& map, [[maybe_unused]] uint32_t sum,
+                [[maybe_unused]] std::span<const uint8_t> bsp) {
+#if defined(SE_HUB_Q1)
+  return net::sum_wanted("maps/" + map + ".bsp", net::map_checksums(bsp), std::span(&sum, 1))
+      .has_value();
+#else
+  return false;
+#endif
+}
+
+// A version of a map kept under its version's name, the map alone.
+bool keep_version(const MapFetchGame& g, const sh::MapRepoFetch& f, const std::string& name,
+                  std::string& reason) {
+  sh::MapRepoFetch bare;
+  bare.map = name;
+  bare.state = sh::MapRepoState::done;
+  bare.shape = sh::MapRepoShape::map;
+  std::vector<uint8_t> bsp;
+  if (!sh::map_repo_map(f, &bsp, &reason)) return false;
+  bare.files.emplace_back("maps/" + name + ".bsp", std::move(bsp));
+  std::string kept;
+  return sh::map_repo_keep(bare, g.dir, &kept, &reason);
+}
+
 // A finished fetch checked and kept; false with the reason.
-bool keep(const MapFetchGame& g, const sh::MapRepoFetch& f, std::string& reason) {
+bool keep(const MapFetchGame& g, const sh::MapRepoFetch& f, const std::string& name,
+          std::string& reason) {
+  if (ge::classic::content::read_map_version_name(name)) return keep_version(g, f, name, reason);
   if (f.shape == sh::MapRepoShape::map &&
       (f.files.empty() || !looks_like_bsp(f.files.front().second))) {
     reason = "what the map source sent is not a map";
@@ -92,8 +124,15 @@ MapWanted map_fetch_want(MapFetcher& f, std::string_view game, std::string_view 
     one.reset();
   if (!one) {
     one = std::make_unique<MapFetchOne>();
-    sh::map_repo_start(one->fetch, g->second.repos, ".", std::string(map), f.options,
-                       seconds(now_us));
+    sh::MapRepoOptions options = f.options;
+    std::string asked(map);
+    if (const auto v = ge::classic::content::read_map_version_name(map)) {
+      asked = v->map;
+      options.accept = [v = *v](std::span<const uint8_t> bsp) {
+        return is_version(v.map, v.sum, bsp);
+      };
+    }
+    sh::map_repo_start(one->fetch, g->second.repos, ".", asked, options, seconds(now_us));
     if (one->fetch.state == sh::MapRepoState::failed) {
       one->state = MapWant::failed;
       one->reason = one->fetch.error;
@@ -123,9 +162,10 @@ void map_fetch_step(MapFetcher& f, int64_t now_us) {
       one->reason = one->fetch.error;
       continue;
     }
-    const auto g = f.games.find(key.substr(0, key.find('/')));
+    const size_t cut = key.find('/');
+    const auto g = f.games.find(key.substr(0, cut));
     std::string reason;
-    if (g != f.games.end() && keep(g->second, one->fetch, reason)) {
+    if (g != f.games.end() && keep(g->second, one->fetch, key.substr(cut + 1), reason)) {
       one->state = MapWant::ready;
     } else {
       one->state = MapWant::failed;
