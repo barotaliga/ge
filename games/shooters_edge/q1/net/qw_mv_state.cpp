@@ -7,7 +7,10 @@
 // ge:test tests/shooters_edge_qw_tv_test.cpp
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "shooters_edge/net/protocol.hpp"
@@ -19,6 +22,7 @@ namespace shooters_edge::net {
 namespace {
 
 constexpr size_t kMostEntities = 2048;
+constexpr std::string_view kRecordingOver{"EndOfDemo\0", 10};  // what follows its disconnect
 
 // The recorder's player form: the origin's and the angles' bits, then the rest.
 constexpr int kMvAngles = 8, kMvEffects = 64, kMvSkin = 128, kMvDead = 256, kMvGib = 512;
@@ -275,6 +279,23 @@ bool walk(MvState& s, std::span<const uint8_t> body, int kind, int target,
       ctx.ext = s.ext;
       continue;
     }
+    if (id == svc::disconnect) {
+      r.at++;
+      const std::span<const uint8_t> rest = body.subspan(r.at);
+      if (rest.size() >= kRecordingOver.size() &&
+          std::equal(kRecordingOver.begin(), kRecordingOver.end(), rest.begin(),
+                     [](char c, uint8_t b) { return static_cast<uint8_t>(c) == b; }))
+        r.at += kRecordingOver.size();
+      s.end_at = start;
+      s.end_size = r.at - start;
+      if (sent) {
+        sent->insert(sent->end(), body.begin() + static_cast<std::ptrdiff_t>(copied),
+                     body.begin() + static_cast<std::ptrdiff_t>(start));
+        sent->insert(sent->end(), s.end_size, svc::nop);
+        copied = r.at;
+      }
+      continue;
+    }
     if (id == svc::playerinfo) {
       r.at++;
       player(s, r);
@@ -369,8 +390,15 @@ std::string mv_hostname(const std::string& own, const std::string& theirs, bool 
   return server.empty() ? own : own + live + server + ")";
 }
 
+bool mv_go_on(const MvState& s, std::span<uint8_t> record) {
+  if (s.end_size == 0 || s.end_at + s.end_size > record.size()) return false;
+  std::fill_n(record.begin() + static_cast<std::ptrdiff_t>(s.end_at), s.end_size, svc::nop);
+  return true;
+}
+
 bool mv_apply(MvState& s, std::span<const uint8_t> record, std::vector<uint8_t>* sent) {
   MvRecord h;
+  s.end_at = s.end_size = 0;
   if (sent) sent->assign(record.begin(), record.end());
   if (mv_record(record, h) != MvSplit::ok) {
     s.broken = true;
@@ -403,6 +431,14 @@ bool mv_apply(MvState& s, std::span<const uint8_t> record, std::vector<uint8_t>*
   }
   std::vector<uint8_t> rewritten;
   std::span<const uint8_t> out = record.first(h.whole);
+  if (s.end_size > 0) {
+    s.end_at += h.body;
+    if (passed.empty()) {  // no name of ours: the walk wrote nothing
+      rewritten.assign(out.begin(), out.end());
+      mv_go_on(s, rewritten);
+      out = rewritten;
+    }
+  }
   if (!passed.empty() && passed.size() <= kMostRecordBody) {
     mv_put_record(rewritten, h.ms, h.kind, h.target, h.mask, passed);
     out = rewritten;

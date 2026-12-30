@@ -26,6 +26,7 @@
 #include "net/address.hpp"
 #include "net/tcp_socket.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/q1/net/qw_qtv.hpp"
 
 namespace shooters_edge::net {
@@ -39,6 +40,8 @@ struct StreamWatch {
   std::string name, password;
   std::string text;           // the answer's text so far
   std::vector<uint8_t> held;  // records come but not yet a whole frame's
+  MvState match;              // the records read as they come, for a recording's end among them
+  size_t read = 0;            // bytes of `held` read into it
   std::string why;            // why it ended
   int64_t records = 0, frames = 0;
 };
@@ -48,7 +51,8 @@ bool watch_open(StreamWatch& w, const gn::Address& to, const std::string& name,
                 const std::string& password, std::string& error);
 // What has come: the answer read, and every whole frame since appended to `demo.bytes` (a
 // multiview recording opened by `watch_demo`). False once the broadcast refused or ended
-// (`why`); a recording that ends with its own disconnect is handed over whole first.
+// (`why`). A server's own recording that ends (its disconnect) is handed over whole at once and
+// the broadcast goes on: its end is the closed connection.
 bool watch_take(StreamWatch& w, client::Demo& demo);
 // The reader for a broadcast: a multiview recording with nothing read yet.
 void watch_demo(client::Demo& d);

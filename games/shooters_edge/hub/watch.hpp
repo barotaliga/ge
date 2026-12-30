@@ -18,6 +18,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hub/relays.hpp"
@@ -25,8 +26,17 @@
 
 namespace shooters_edge::hub {
 
+// Where a server's map is found, for the `setv` that watches it and is asked for its checksum: the
+// home game's fetched folder, the packs beside it, and the web sources (`hub_map_backends_<game>`).
+struct WatchMapPlaces {
+  std::vector<std::string> folders;
+  std::string sources;
+};
+// The places from one game's map backend, handed over as the hub starts; another game's is no use.
+void watch_map_places(WatchMapPlaces& p, std::string_view game, std::string_view sources,
+                      const std::string& fetched_dir);
 // `setv`'s arguments for `ask`; none when it cannot carry the match.
-std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask);
+std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask, const WatchMapPlaces& maps = {});
 // Whether `setv` can join the server of this record and show it in the page
 // (`HubSpec::watch_server`).
 bool hub_watches(const ge::net::Status& s);

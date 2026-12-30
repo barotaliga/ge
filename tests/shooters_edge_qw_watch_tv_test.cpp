@@ -3,21 +3,28 @@
 // spectator and a game window's end (tv/net_link.hpp's TvClient) joins the node: it is sent the
 // match, which reads as a client recording. The node's record names the server it watches under
 // the game's protocol, so a hub finds it; a watcher the server drops is followed by a new
-// broadcast after the wait.
+// broadcast after the wait. A server that lets in only those with its map keeps the viewers
+// waiting, told why, until a copy it takes is found.
 //
 // ge:summary Tests: a server's spectator view broadcast live, a viewer joined, the record's source
 // ge:keywords test watch-tv setv live broadcast tv-client source retry
 // ge:skill net replay testing
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <vector>
 
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/net/qw_watch_tv.hpp"
@@ -33,6 +40,25 @@ namespace tv = ge::tv;
 
 namespace {
 
+const std::string kMap = "maps/arena.bsp";
+
+// A version of the map, as a file.
+std::vector<uint8_t> version(int n) {
+  ge::brush::Fixture f = ge::brush::sample_fixture();
+  f.ambient += n;  // its own light, so its own checksum
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error), error);
+  return bsp;
+}
+
+void put(const std::filesystem::path& at, const std::vector<uint8_t>& bytes) {
+  std::filesystem::create_directories(at.parent_path());
+  std::ofstream(at, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()),
+             static_cast<std::streamsize>(bytes.size()));
+}
+
 // Held on the heap: a whole server is too big for Windows' main-thread stack.
 struct Rig {
   ge::progs::Progs progs;
@@ -46,6 +72,8 @@ struct Rig {
   tv::TvClient viewer;
   gn::Address server_at, node_at;
   int64_t now = 0;
+  std::vector<uint8_t> map_file;     // the server's own copy of its map (empty: it asks for none)
+  std::vector<std::string> folders;  // where the node looks for it
 
   bool start(std::string& error) {
     if (!sv::build_test_mod(progs, error)) return false;
@@ -69,7 +97,13 @@ struct Rig {
     gn::open_sim_transport(node.down, net, node_at);
     gn::open_sim_transport(vt, net, gn::sim_address(3, 40000));
     rules = sv::qc_runner_over(*qc);
-    if (!cn::qw_start(server, rules, st, cn::ServerConfig{}, error)) return false;
+    cn::ServerConfig sc;
+    if (!map_file.empty())
+      sc.read_file = [this](const std::string& path, std::vector<uint8_t>* out) {
+        if (path == kMap) *out = map_file;
+        return path == kMap;
+      };
+    if (!cn::qw_start(server, rules, st, sc, error)) return false;
     cn::ClientConfig pc;
     pc.name = "runner";
     pc.qport = 4242;
@@ -79,6 +113,7 @@ struct Rig {
     c.name = "test tv";
     c.delay_s = 1;
     c.seed = 7;
+    c.map_folders = folders;
     cn::watch_tv_start(node, server_at, c, 0);
     return true;
   }
@@ -146,4 +181,34 @@ TEST(a_dropped_watcher_is_followed_by_a_new_broadcast) {
   CHECK(r.node.retry_at_us < 0);
   for (int i = 0; i < 300; i++) r.tick();
   CHECK(r.node.watcher->client.stage == cn::ClientStage::active);
+}
+
+TEST(a_server_that_refuses_our_map_keeps_the_viewers_waiting_until_one_is_found) {
+  const std::filesystem::path root =
+      std::filesystem::temp_directory_path() / "ge_watch_tv_maps_test";
+  std::error_code ec;
+  std::filesystem::remove_all(root, ec);
+  auto owned = std::make_unique<Rig>();
+  Rig& r = *owned;
+  r.map_file = version(1);
+  r.folders = {(root / "a").string(), (root / "b").string()};
+  put(root / "a" / kMap, version(2));  // another version than the server's
+  std::string error;
+  CHECK_MSG(r.start(error), error);
+  tv::tv_client_init(r.viewer, r.vt, r.node_at, "window", false, 9, 0);
+  for (int i = 0; i < 300; i++) r.tick();
+  CHECK_MSG(r.node.maps.refused.size() == 1, std::to_string(r.node.maps.refused.size()));
+  CHECK(!r.node.watcher->in_match);
+  // The page's viewer is still there, and is told the reason.
+  CHECK(r.viewer.watch.have_header && !r.viewer.watch.ended);
+  const std::string told = cl::tv_notice(r.viewer.watch);
+  CHECK_MSG(told.find("plays a version of arena") != std::string::npos, told);
+  // The server's own version turns up: the same viewer sees the match, in the same broadcast.
+  put(root / "b" / kMap, r.map_file);
+  for (int i = 0; i < 1400; i++) r.tick();
+  CHECK_MSG(r.node.watcher->in_match, r.node.notice);
+  CHECK(r.node.broadcasts == 1);
+  CHECK(!r.viewer.watch.ended);
+  CHECK_MSG(r.viewer.watch.blocks >= 3, std::to_string(r.viewer.watch.blocks) + " blocks");
+  std::filesystem::remove_all(root, ec);
 }

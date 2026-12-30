@@ -135,6 +135,9 @@ TEST(a_viewer_with_no_picture_yet_is_told_what_it_waits_for) {
   watch.have_header = true;  // a node that says nothing of when it starts
   watch.stream = files[0];
   CHECK(cl::tv_waiting_line(live, watch, 1000) == "Waiting for the match...");
+  watch.chat.push_back({"", "The server does not answer. Trying again"});  // the node's own word
+  watch.chat.push_back({"eve", "hello"});
+  CHECK(cl::tv_waiting_line(live, watch, 1000) == "The server does not answer. Trying again");
   watch.starts_said = watch.starts_fresh = true;
   watch.starts_ms = 45'000;
   CHECK(cl::tv_waiting_line(live, watch, 1000) == "Starts in 45 seconds");
