@@ -451,6 +451,12 @@ bool remix_sync(MainRun& r, bool starting) {
     else if (changed && played.asked_anew(now, theirs))
       console.print(cl::remix_off_line(remix_off));
   }
+  if (std::string missing = cl::missing_games_line(
+          now, remix.state, args.profile, theirs ? cl::MissingFor::joined : cl::MissingFor::own);
+      missing != r.late.missing_said) {
+    if (!missing.empty()) console.print(missing);
+    r.late.missing_said = std::move(missing);
+  }
   if (!starting && !theirs && played.own.began &&
       (remix.state.on || remix.ours != nullptr || cl::asks_ours(now)))
     if (const std::string waits =

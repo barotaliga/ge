@@ -158,7 +158,7 @@ TEST(cr_bots_names_quake_iii_arenas_bots_and_the_server_tells_them) {
   s.bots = "q3";
   cl::RemixFiles r;
   r.state.on = true;
-  r.state.other = "q2";
+  r.state.other = "q3";
   r.played = "q1";
   CHECK(cl::remix_dress(r, s, "q1"));
   CHECK(r.bots == "q3");
