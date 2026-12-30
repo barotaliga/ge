@@ -734,10 +734,11 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
       }
       case 40: {  // updateuserinfo: the slot, the user id, the info string (\\key\\value...)
         const int slot = m.u8();
-        m.i32();
+        const int32_t user = m.i32();
         const std::string info = m.str();
         if (slot < 32) {
           const size_t k = static_cast<size_t>(slot);
+          s.user[k] = user;
           s.names[k] = info_field(info, "name");
           s.teams[k] = info_field(info, "team");
           s.spectator[k] =
