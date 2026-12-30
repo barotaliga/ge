@@ -30,15 +30,14 @@ enum WornPower : uint16_t {
   kWornHaste = 1u << 4,
   kWornMend = 1u << 5,
   kWornFlight = 1u << 6,
-  kWornVeil = 1u << 7,      // unseen
-  kWornGuard = 1u << 8,     // half the harm, or a screen that takes it
-  kWornScout = 1u << 9,     // Team Arena's quick feet
-  kWornFeed = 1u << 10,     // and its quick hands
-  kWornAnger = 1u << 11,    // damage worn by a red team's man
-  kWornPact = 1u << 12,     // no harm at all, by Quake's pentagram
-  kWornStamina = 1u << 13,  // runs without tiring
+  kWornVeil = 1u << 7,    // unseen
+  kWornGuard = 1u << 8,   // half the harm, or a screen that takes it
+  kWornScout = 1u << 9,   // Team Arena's quick feet
+  kWornFeed = 1u << 10,   // and its quick hands
+  kWornAnger = 1u << 11,  // damage worn by a red team's man
+  kWornPact = 1u << 12,   // no harm at all, by Quake's pentagram
 };
-inline constexpr int kWornPowers = 14;
+inline constexpr int kWornPowers = 13;
 
 // The power the bit `which` (one of WornPower) stands for.
 const ge::shooter::PowerTint& worn_power(uint32_t which);

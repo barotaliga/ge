@@ -16,6 +16,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/remix_borrowed.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
@@ -185,7 +186,9 @@ std::string open_as(RemixFiles& r, const RemixSettings& s,
   if (!open_remix(r, st, played, root, game, why)) return off(why);
   r.mod_rules = mod_rules;
   remix_dress(r, s, played);
-  return remix_on_line(st) + (st.why.empty() ? "" : " " + st.why);
+  const std::string missing = missing_games_line(s, st, played, MissingFor::server);
+  return remix_on_line(st) + (st.why.empty() ? "" : " " + st.why) +
+         (missing.empty() ? "" : " " + missing);
 }
 
 // The cr_ rules and the installs of `rules`, those left empty dropped.
@@ -233,6 +236,8 @@ std::string remix_map_starts(RemixFiles& r, RunningRemix& s,
         installs_of(s.opened, s.played) == installs_of(now, s.played)) {
       r.balance = s.seen.balance;  // the same files: only what is worn moved
       remix_dress(r, s.seen, s.played);
+      if (s.taken != s.seen)
+        line = missing_games_line(s.seen, r.state, s.played, MissingFor::server);
     } else {
       line = open_as(r, s.seen, rules, s.played, s.root, s.game, s.mod_rules);
       if (line.empty() && was_on) line = "Classic remix is off.";
@@ -281,6 +286,9 @@ std::vector<std::string> remix_rules_moved(RemixFiles& r, RunningRemix& s,
     s.opened = part;
   } else if (r.state.on) {
     remix_dress(r, asked, s.played);
+    if (std::string missing = missing_games_line(now, r.state, s.played, MissingFor::server);
+        !missing.empty() && now != s.seen)
+      said.push_back(std::move(missing));
     if (installs && !std::exchange(s.installs_said, true))
       said.emplace_back("The other games' folders are read again on the next map.");
   }
