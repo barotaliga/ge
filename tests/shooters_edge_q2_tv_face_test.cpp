@@ -246,7 +246,10 @@ TEST(the_relay_carries_the_match_through_a_tv_node_to_a_viewer_behind_by_the_del
   }
   CHECK_MSG(relay->error.empty(), relay->error);
   CHECK(relay->watcher.stage == cn::ClientStage::active);
-  CHECK(relay->target > 0);  // the camera took the player
+  // The server's chase camera follows the player: a frozen view (4), never a flying one (1).
+  const cl::Demo& seen = relay->watcher.demo;
+  const int moves = seen.views[static_cast<size_t>(seen.last_frame & 15)].pm_type;
+  CHECK_MSG(moves == 4, "the watcher's move type is " + std::to_string(moves));
   CHECK_MSG(viewer.stage == cn::ClientStage::active, viewer.refused + " " + viewer.error);
   CHECK_MSG(viewer.error.empty(), viewer.error);
   CHECK(viewer.demo.state.map == "hall");
@@ -257,10 +260,10 @@ TEST(the_relay_carries_the_match_through_a_tv_node_to_a_viewer_behind_by_the_del
   cn::q2_tv_relay_close(*relay);
 }
 
-// `--web` (net/tv_pages.hpp): the same watcher on the node pages and our windows join. The node says
-// whose match it shows under the hub's protocol, and waits as a lobby until the watcher is in; a
-// viewer who joins late is sent the level from its start, and what he was sent opens as a Quake II
-// recording.
+// `--web` (net/tv_pages.hpp): the same watcher on the node pages and our windows join. The node
+// says whose match it shows under the hub's protocol, and waits as a lobby until the watcher is in;
+// a viewer who joins late is sent the level from its start, and what he was sent opens as a Quake
+// II recording.
 TEST(the_match_is_shown_on_pages_and_a_late_viewer_reads_it) {
   auto r = rig();
   gn::Transport watcher_port, viewer_port;

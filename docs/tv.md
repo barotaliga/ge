@@ -884,8 +884,9 @@ watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -
 ```
 
 - **The watcher** is our Quake II client joined to the server as a spectator. It works on ours and
-  on an unmodified server alike. It is a camera: it flies after one player at a time, from behind
-  and above, for 20 s each. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
+  on an unmodified server alike. It is a camera: its attack key has the server's own chase
+  camera follow a player and its jump key moves it on, 20 s each; where a server has no such camera
+  it flies behind and above one player at a time itself. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
   next frame whole.
 - **The broadcast and the node** are the same as for any recording (`q2/net/q2_tv.hpp`,
   `engine/tv`). The node holds the match back by the delay.

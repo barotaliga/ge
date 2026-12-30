@@ -7,9 +7,9 @@
 //   watcher (34) -> broadcast (replay v2) -> TV node (delay) -> face (34) -> viewers
 //
 // The watcher asks for a whole frame every `whole_every` seconds, so a viewer who joins late
-// starts within that much of the delayed match. It is a camera: a spectator flying free that
-// follows one player at a time from behind and above, 20 s each.
-// The relay redials a server that dropped it after 5 s.
+// starts within that much of the delayed match. It is a camera: the server's own chase camera on
+// one player at a time, 20 s each, or, where a server has none, a spectator flying free behind
+// them. The relay redials a server that dropped it after 5 s.
 //
 // ge:summary Our TV for Quake II: a watcher's recording through a TV node to stock viewers
 // ge:keywords tv q2 watcher spectator broadcast tv-node delay relay stock-viewer protocol-34
@@ -60,10 +60,13 @@ struct Q2TvRelay {
   Q2TvFace face;
   double retry_at = 0;
   int64_t dials = 0;
-  int target = 0;          // the camera's player (its entity number; 0: none yet)
-  int target_since = 0;    // the watcher's tick it was taken
-  ge::shooter::Vec3f aim;  // the camera's move angles
-  std::string error;       // the last thing that went wrong (the relay keeps going)
+  int target = 0;           // the camera's player (its entity number; 0: none yet)
+  double target_since = 0;  // the watcher's second it was taken
+  ge::shooter::Vec3f aim;   // the camera's move angles
+  double pressed = -100;    // the second the chase key went down (jump, or attack)
+  bool pressed_jump = false;
+  double chase_wait = 2;  // seconds until the attack key is pressed again
+  std::string error;      // the last thing that went wrong (the relay keeps going)
   std::vector<std::string> log;
 };
 

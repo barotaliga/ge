@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q2_tv_face_test.cpp
 #include "shooters_edge/q2/net/q2_tv_relay.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <span>
 #include <utility>
@@ -18,6 +19,7 @@ namespace shooters_edge::net {
 namespace {
 
 constexpr double kRedial = 5;
+constexpr double kEach = 20;  // seconds the camera keeps a player
 constexpr size_t kLogKept = 256;
 
 void note(Q2TvRelay& r, std::string line) {
@@ -35,26 +37,65 @@ float wrap(float a) {
   return a;
 }
 
-// THE CAMERA: the watcher, a spectator flying free, follows one player at a time from behind and
-// above, looking at them; it keeps a player for 20 s, or until they are gone, then takes the next.
+// The players the server names, the watcher aside.
+int others(const client::DemoState& s) {
+  int n = 0;
+  for (int i = 0; i < static_cast<int>(s.names.size()); i++)
+    if (i != s.player && !s.names[static_cast<size_t>(i)].empty()) n++;
+  return n;
+}
+
+// THE CHASE: a watcher's attack key has the server's own chase camera follow a player (never
+// inside a wall, and wherever on the map that player is, with that player's status bar), and the
+// jump key moves it on to the next one: here every 20 s. A chased view is frozen or a dead
+// player's, never a spectator's, which says whether the key was heard. While it is not, the key is
+// pressed again after 2 s, then 4, up to every 32 s (a server may have no such camera), and the
+// watcher flies its own way meanwhile. False: not chasing.
+bool chase(Q2TvRelay& r, sh::MoveCmd& m) {
+  constexpr double kPress = 0.15, kFirst = 2, kLongest = 32;
+  constexpr int kSpectator = 1;  // the player state's move type
+  const double now = r.watcher.now;
+  const client::Demo& d = r.watcher.demo;
+  if (d.last_frame < 0) return false;
+  const bool chasing = d.views[static_cast<size_t>(d.last_frame & 15)].pm_type != kSpectator;
+  const double since = now - r.pressed;
+  if (chasing) {
+    r.chase_wait = kFirst;
+    if (since >= kEach) r.pressed = now, r.pressed_jump = true;
+  } else if (since >= r.chase_wait && others(d.state) > 0) {
+    r.pressed = now, r.pressed_jump = false;
+    r.chase_wait = std::min(r.chase_wait * 2, kLongest);
+  }
+  if (now - r.pressed < kPress) {
+    if (r.pressed_jump)
+      m.up = 200;
+    else
+      m.buttons = sh::kButtonAttack;
+  }
+  return chasing;
+}
+
+// THE CAMERA where the server has none: the watcher, a spectator flying free, follows one player
+// at a time from behind and above, looking at them, for 20 s or until they are gone, then the next.
 // The move's angles are steered by what the server shows back (the view it sends holds the
 // server's own turn on top of the move's), so the camera needs no knowledge of that turn.
-sh::MoveCmd director(Q2TvRelay& r, int tick) {
+sh::MoveCmd director(Q2TvRelay& r) {
   const client::DemoState& s = r.watcher.demo.state;
   sh::MoveCmd m;
   m.angles = r.aim;
+  if (chase(r, m)) return m;
   const int own = s.player + 1;
   auto shown = [&](int n) {
     return n > 0 && n != own && n < static_cast<int>(s.entities.size()) &&
            s.entities[static_cast<size_t>(n)].present && s.entities[static_cast<size_t>(n)].model;
   };
-  if (!shown(r.target) || tick - r.target_since > 20 * 77) {
+  if (!shown(r.target) || r.watcher.now - r.target_since > kEach) {
     const int from = r.target;
     for (int k = 1; k <= 32; k++) {
       const int n = (from + k - 1) % 32 + 1;
       if (shown(n)) {
         r.target = n;
-        r.target_since = tick;
+        r.target_since = r.watcher.now;
         break;
       }
     }
@@ -82,7 +123,7 @@ sh::MoveCmd director(Q2TvRelay& r, int tick) {
   auto axis = [](float v) { return static_cast<int16_t>(v > 400 ? 400 : v < -400 ? -400 : v); };
   m.forward = axis(3 * (to.x * c + to.y * n));
   m.side = axis(3 * (to.x * n - to.y * c));
-  m.up = axis(3 * to.z);
+  if (m.up == 0) m.up = axis(3 * to.z);
   return m;
 }
 
@@ -93,7 +134,7 @@ void dial(Q2TvRelay& r, int64_t now_us) {
   wc.password = r.cfg.server_password;
   wc.whole_every = r.cfg.whole_every;
   wc.qport = static_cast<uint16_t>(r.cfg.first_qport + (r.dials & 0xff));
-  wc.brain = [&r](int tick) { return director(r, tick); };
+  wc.brain = [&r](int) { return director(r); };
   q2_client_start(r.watcher, *r.watcher_port, r.server, wc, static_cast<double>(now_us) / 1e6);
   r.taken = 0;
   r.dials++;
