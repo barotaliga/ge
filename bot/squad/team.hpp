@@ -89,7 +89,10 @@ struct BotTeamConfig {
   std::string server = "127.0.0.1:27500";
   int bots = 4;
   std::string team = "bots";
-  int colour = 4;                     // top and bottom
+  int colour = 4;  // top and bottom
+  // A free for all's bots in one process: each on a team of its own name in a colour of its own,
+  // so none takes another for a mate, and the map is learnt once for them all.
+  bool strangers = false;
   std::string name_prefix = "gebot";  // the bots' names: the prefix and a number (1..)
   std::vector<std::string>
       names;  // or each bot's own name (bot k's the k-th; past them, the prefix's)
@@ -205,6 +208,10 @@ struct BotTeam {
 // Opens a socket a bot and starts every client toward `cfg.server`. False (and `error`, with the
 // next step) when the address does not read or a socket does not open.
 bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error);
+// One more bot, cycled through the config as those before it, joining the server now. False (and
+// `error`) past `kMostSeats` or when its socket does not open.
+inline constexpr int kMostSeats = 16;
+bool bot_team_add(BotTeam& t, std::string& error);
 // The seat of the team's most experienced bot (the best skill, then the most in its traits): the
 // team's leader from the start (`leader <N>` names another).
 int bot_team_most_experienced(const BotTeam& t);

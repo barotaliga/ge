@@ -366,7 +366,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
 add_library(shooters_edge_hub STATIC hub/cards.cpp hub/looks.cpp hub/map_fetch.cpp hub/relay_names.cpp
-                                     hub/watch.cpp)
+                                     hub/settings.cpp hub/watch.cpp)
 target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
@@ -662,7 +662,7 @@ if(TARGET shooters_edge_client_gpu)
   ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp LIBS shooters_edge_client_gpu ge_tv)
   ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/play.cpp
                             web/join.cpp
-                    LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv
+                    LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv bot_page bot_q1
                     DEFINES SE_WEB_PLAY=1)
 endif()
 if(GE_PLATFORM AND GE_GPU AND TARGET ge_brush_app)

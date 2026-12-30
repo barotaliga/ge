@@ -28,6 +28,7 @@
 #include "shooters_edge/client/demo_heard.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/page_settings.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/touch_play.hpp"
 #include "shooters_edge/client/watched_player.hpp"
@@ -50,9 +51,7 @@ namespace gn = ge::net;
 
 // Paints the session has to open in (about ten seconds).
 constexpr int kOpenPaints = 600;
-// The page's mouse moves in the browser's pixels, about two of a desktop mouse's raw counts.
-constexpr double kPageSensitivity = 0.12;  // degrees a pixel
-constexpr uint16_t kRight = 79, kLeft = 80, kDown = 81, kUp = 82;
+constexpr uint16_t kTab = 43, kRight = 79, kLeft = 80, kDown = 81, kUp = 82;
 
 int fail(const std::string& line, const std::string& detail = "") {
   if (!detail.empty()) std::fprintf(stderr, "shooters_edge_viewer: %s\n", detail.c_str());
@@ -252,8 +251,6 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     cl::load_effects(files, book, faults);
   }
   fx_state.book = &book;
-  cl::ControlSettings controls;
-  controls.sensitivity = kPageSensitivity;
   ge::input::InputState in;
   // A phone's or a tablet's screen (touch_play.hpp), laid out for the canvas.
   cl::TouchPlay touch = cl::touch_play(static_cast<float>(w) / static_cast<float>(std::max(h, 1u)));
@@ -263,6 +260,14 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   cl::DemoFx demo_fx;
   cl::WatchedPlayer own;  // his weapon and his status bar
   own.open(files, game);
+  cl::PageSettings set(own.hud());
+  set.words({"ready", "break", "team"}, [&](const std::string& line) {
+    net::remote_lobby(remote, line);
+    // What he last said: a server's own word on it differs from mod to mod.
+    if (line == "ready" || line == "break") ge::web::show_ready(line == "ready");
+  });
+  set.run(ge::web::page_config());
+  const cl::ControlSettings& controls = set.controls;
   // The game heard on the page (web/page_audio.hpp), as the window hears a joined game.
   ge::audio::Synth synth;
   cl::DemoHearing hearing(synth);
@@ -287,8 +292,12 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       return fail("The connection to the server was lost. Reload the page to join again.", why);
     }
 
+    for (const std::string& line : ge::web::page_commands()) set.run(line);
+    set.faders(synth);
     const bool locked = ge::web::take_play_input(canvas_id, in);
     if (!locked) in.mouse.dx = in.mouse.dy = 0;
+    in.mouse.dx *= cl::kPageCounts;
+    in.mouse.dy *= cl::kPageCounts;
     cl::Moves moves = cl::key_moves(in);
     moves.left = ge::input::key_held(in, kLeft);
     moves.right = ge::input::key_held(in, kRight);
@@ -313,6 +322,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
 
     const cl::DemoState& s = remote.demo.state;
     if (step == net::RemoteStep::new_level) {
+      ge::web::show_ready(false);
       say("Loading " + s.map + "...");
       std::vector<uint8_t> held;
       if (cl::find_file(files, "maps/" + s.map + ".bsp", held).empty() &&
@@ -359,7 +369,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     }
     say(locked || touch.seen ? "" : "Click the picture to play. Escape lets the mouse go.");
     if (step != net::RemoteStep::waiting) cl::demo_fx_frame(s, demo_fx);
-    ge::render::FrameView view = cl::demo_view(s, ge::camera::FirstPersonRow{}.fov_y, t);
+    ge::render::FrameView view = cl::demo_view(s, set.fov_y(), t);
     view.frame = frame;
     fx_state.models = &cl::world_models(*world);
     cl::demo_fx_scene(s, demo_fx, map.get(), view, scene);
@@ -371,6 +381,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     if (!target) continue;
     ge::ui::DrawList overlay;
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
+    own.scores = ge::input::key_held(in, kTab);
     own.bar(overlay, s, s, t, static_cast<int>(w), static_cast<int>(h));
     view.shift_y = own.view_rise(static_cast<int>(h));
     cl::draw_touch(touch, overlay, static_cast<int>(w), static_cast<int>(h));

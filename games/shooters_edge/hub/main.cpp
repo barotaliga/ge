@@ -46,6 +46,7 @@
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
 #include "shooters_edge/hub/relay_names.hpp"
+#include "shooters_edge/hub/settings.hpp"
 #include "shooters_edge/hub/watch.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -128,6 +129,7 @@ ge::hub::HubSpec spec() {
     return shooters_edge::client::play_files(sp, map, opt, names, error);
   };
   s.map_shown = shooters_edge::client::map_playable;
+  shooters_edge::hub::fill_page_settings(s);
   // The match cards (hub/cards.hpp): each match drawn over its map's intermission view, its board
   // in its game's own charset; the stills drawn where the GPU is built (hub/still.hpp).
   s.stills.game_of = shooters_edge::hub::hub_game_of;

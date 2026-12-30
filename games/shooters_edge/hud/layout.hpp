@@ -249,7 +249,8 @@ void restore_feed(Hud& hud, const ge::hud::ElementPlace& kept);
 // hud_sbar 0, another look, or the bars hidden).
 float status_lift(const Hud& hud, int height);
 // The classic status bar's size when last drawn, screen px a picture pixel (0 with the bar not
-// drawn): what the score strip that takes the bar's place is drawn at.
+// drawn): what the score strip that takes the bar's place is drawn at. Below 0 in a look with no
+// such bar, whose figures stand where the strip would lie: none is drawn.
 float status_bar_unit(const Hud& hud);
 
 // THE VIEW OVER THE BARS: the lens shift (render/view.hpp's FrameView::shift_y, NDC) that puts
