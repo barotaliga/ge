@@ -64,7 +64,12 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    The board that stood when the longest level ended is the one listed, so a score the server sends
    only at the end must reach the state before the last frame is read. Test it with a recording of a
    whole match, one stopped halfway, and one whose best player left early.
-9. **Action replays and autotrack**, from the first day the game has a multiview recording: the
+9. **What a recording holds, as JSON** (`docs/demo-metadata/`): a `DemoWords` for the game over the
+   shared walk (`client/demo_metadata.hpp`), its reader in the module table's `metadata_readers`. The
+   walk brings the people, the clock, the scores and what the obituaries tell; the game's words say
+   which lines or states begin and end a match, what day it was, and the statistics its server prints
+   or keeps in the file. Held to the schema by `shooters_edge_demo_metadata_test`.
+10. **Action replays and autotrack**, from the first day the game has a multiview recording: the
    section below.
 
 ## Action replays and autotrack
@@ -98,7 +103,10 @@ right at the start, since each is hard to add under a finished scan:
    keeps anything per entity between frames (a clip's start, a wound, a body falling) remembers the
    count it last drew at and forgets it all when the count differs. A clock is no signal: the
    window's never goes back, and an entity that died at the time left is alive at the time sought.
-   Marks on walls stay. An entity already dead when it is met anew lies on its death's last frame:
+   Marks on walls stay. A drawer that shows someone COMING (an arrival's dust, a flash, a spawn) takes
+   whoever is there on the first frame after a jump as having stood there all along
+   (`fx_begin_within`): having forgotten them, it would otherwise see them all arrive.
+   An entity already dead when it is met anew lies on its death's last frame:
    its death played from the start stands it up first, and a paused picture keeps it standing.
 8. **`last_action_s`** is the last fight on or near the player followed (a shot that hit, damage, a
    kill, a flag taken), not any shot in the match, or it is never quiet. `hold` is set on the

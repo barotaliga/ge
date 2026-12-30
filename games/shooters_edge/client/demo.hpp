@@ -534,6 +534,7 @@ struct DemoState {
   std::array<int, 32> ping{}, loss{};
   std::array<double, 32> entered{};
   std::array<std::string, 32> names;    // client, multiview: each slot's name (its userinfo)
+  std::array<int32_t, 32> user{};       // client, multiview: the server's number for who is in it
   std::array<std::string, 32> teams;    // client, multiview: each slot's team ("": none)
   std::array<bool, 32> spectator{};     // client, multiview: the slot watches (`*spectator`)
   std::array<int, 32> top{}, bottom{};  // each slot's colours (0..13)
@@ -645,6 +646,12 @@ struct DemoSpan {
   uint32_t at = 0, end = 0;
 };
 
+// One block of the data a multiview recording holds that no client sees: what it is, and its bytes.
+struct HiddenBlock {
+  uint16_t kind = 0;
+  std::vector<uint8_t> bytes;
+};
+
 // A demo series (`.geds`, engine/replay/series.hpp) being played: its recordings in play order,
 // each a replay file, shared by every copy of the demo (a seek's snapshots) and never changed.
 struct DemoSeries {
@@ -744,9 +751,10 @@ struct Demo {
   int recorder = -1;
   bool recorder_watches = false;
   double unmatched_since = -1;
-  int64_t hidden = 0;   // records no client sees (the recorder's own data), skipped
-  int64_t records = 0;  // records read
-  int pending = 0;      // records read into the frame not yet finished
+  int64_t hidden = 0;  // records no client sees (the recorder's own data), skipped
+  std::vector<HiddenBlock>* hidden_blocks = nullptr;  // where their blocks go (null: nowhere)
+  int64_t records = 0;                                // records read
+  int pending = 0;  // records read into the frame not yet finished
   // Quake II format: each kept frame's player state (by frame number mod 16, `ring` beside it
   // holding the entity list), the players the server takes, and the first frame read.
   std::array<Q2View, 16> views;
