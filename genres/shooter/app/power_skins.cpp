@@ -13,6 +13,7 @@
 #include <cmath>
 
 #include "render/haze_copy.wgsl.hpp"
+#include "render/morph.hpp"
 #include "shooter/app/power_room.wgsl.hpp"
 #include "shooter/app/power_skins.wgsl.hpp"
 
@@ -85,20 +86,6 @@ constexpr uint32_t kMoteVerts = 4 * 6;
 struct GpuParams {
   float time, pixel, held_near, pad;
 };
-
-uint32_t pack_oct(const float n[3]) {
-  const float sum = std::max(std::abs(n[0]) + std::abs(n[1]) + std::abs(n[2]), 1e-12f);
-  float x = n[0] / sum, y = n[1] / sum;
-  if (n[2] < 0) {
-    const float ox = x;
-    x = (1 - std::abs(y)) * (ox >= 0 ? 1.0f : -1.0f);
-    y = (1 - std::abs(ox)) * (y >= 0 ? 1.0f : -1.0f);
-  }
-  const auto s16 = [](float v) {
-    return uint32_t(uint16_t(int16_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767))));
-  };
-  return s16(x) | (s16(y) << 16);
-}
 
 // The points of `rest` that are one point share a number: `out` one a point, the count returned.
 uint32_t weld(std::span<const float> rest, std::vector<uint32_t>& out) {
@@ -348,7 +335,7 @@ bool add_power(PowerSkins& p, const PowerBody& body, std::span<const float> at,
       v.rest[k] = rest[i * 3 + k];
       n[k] = normals[one[i]][k] * turn;
     }
-    v.normal = pack_oct(n);
+    v.normal = gr::fold_normal(n);
     p.verts.push_back(v);
   }
   const KindDraw& kind = kKinds[size_t(body.tint.kind)];
