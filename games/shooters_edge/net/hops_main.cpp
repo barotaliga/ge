@@ -10,8 +10,7 @@
 //           playlist of recordings (client/tv_playlist_host.hpp); its delay by default:
 //           net/tv_delay.hpp
 //
-// Each runs on the wall clock, a frame every millisecond, until stopped or `--seconds`, and writes
-// a status line every `--status` seconds.
+// Each runs until stopped or `--seconds`, a status line every `--status` seconds.
 //
 //   sefwd --port=30000 --allow=<host[:port],...> | --open
 //   sefwd --port=<p> --server=<host:port>   (a fixed route: fixed.hpp)
