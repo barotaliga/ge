@@ -11,6 +11,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <string>
 #include <string_view>
 
 #include "core/libm/libm.hpp"
@@ -336,7 +338,12 @@ void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& 
                                "shapes_mip", {c.shapes_mip_layout});
   c.p_map = add_compute(device, pipelines, wgsl::cloud_map, "clouds.map", "map_main",
                         {frame, c.map_layout});
-  c.p_march = add_compute(device, pipelines, wgsl::cloud_dome, "clouds.march", "dome_main",
+  std::string dome{wgsl::cloud_dome};
+  if (const char* t = getenv("GE_CLOUD_TRY")) {
+    const std::string was = "const kTry = 0u;";
+    dome.replace(dome.find(was), was.size(), "const kTry = " + std::string(t) + "u;");
+  }
+  c.p_march = add_compute(device, pipelines, dome, "clouds.march", "dome_main",
                           {frame, c.march_layout});
   c.draw_block = uniform_of(device, "clouds.draw", sizeof(DrawBlock));
 
@@ -414,7 +421,9 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
                      (gap >= kKeySeconds && spent(k.newer, now, kKeyLasts));
   k.last_s = now.time_s;
   k.owed = whole ? 0 : std::min(k.owed + dt / kKeySeconds * rows, static_cast<double>(rows));
-  const auto due = static_cast<uint32_t>(k.owed);
+  auto due = static_cast<uint32_t>(k.owed);
+  static const uint32_t least = getenv("GE_CLOUD_LEAST") ? uint32_t(atoi(getenv("GE_CLOUD_LEAST"))) : 1u;
+  if (due < std::min(least, rows - (k.making.set ? k.made : 0u))) due = 0;
   if (!whole && due == 0 && c.shapes_made) {
     rec.idle(encoder, "clouds.march");
   } else {

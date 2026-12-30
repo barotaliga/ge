@@ -452,7 +452,7 @@ void run(gl::Lab& lab) {
     gl::LabTable cost;
     cost.title = "THE SKY'S COST AT " + std::to_string(f.w) + "X" + std::to_string(f.h) +
                  ", MEDIAN MS A FRAME";
-    cost.columns = {"scene", "whole frame", "sky and clouds", "by pass"};
+    cost.columns = {"scene", "whole frame", "sky and clouds", "its mean", "by pass, mean"};
     for (size_t i = 0; i < scenes.size(); ++i) {
       const Scene& s = *scenes[i];
       f.history = {};
@@ -473,6 +473,11 @@ void run(gl::Lab& lab) {
         sums.push_back(sum);
         frames.push_back(f.rec.stats.gpu_span_ms());
       }
+      const auto mean = [bench](const std::vector<double>& x) {
+        double sum = 0;
+        for (const double v : x) sum += v;
+        return sum / std::max(bench, 1);  // a pass that rests in a frame costs it nothing
+      };
       const auto median = [](std::vector<double> x) {
         if (x.empty()) return 0.0;
         std::nth_element(x.begin(), x.begin() + long(x.size() / 2), x.end());
@@ -480,12 +485,14 @@ void run(gl::Lab& lab) {
       };
       std::string by;
       for (const auto& [name, x] : times)
-        by += (by.empty() ? "" : ", ") + name + " " + fixed(median(x), 2);
+        by += (by.empty() ? "" : ", ") + name + " " + fixed(mean(x), 2);
       lab.metric(std::string(s.id) + ".sky-ms", median(sums), "ms", Det::measured);
+      lab.metric(std::string(s.id) + ".sky-mean-ms", mean(sums), "ms", Det::measured);
       lab.metric(std::string(s.id) + ".sky-worst-ms", *std::max_element(sums.begin(), sums.end()),
                  "ms", Det::measured);
       lab.metric(std::string(s.id) + ".frame-ms", median(frames), "ms", Det::measured);
-      cost.rows.push_back({s.id, fixed(median(frames), 1), fixed(median(sums), 1), by});
+      cost.rows.push_back({s.id, fixed(median(frames), 2), fixed(median(sums), 2),
+                           fixed(mean(sums), 2), by});
     }
     lab.table(cost, Det::measured);
   }
