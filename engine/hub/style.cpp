@@ -195,8 +195,8 @@ table.num tr:nth-child(even) td{background:color-mix(in srgb,var(--panel2) 55%,t
 table.rank td:nth-child(2),table.rank th:nth-child(2){text-align:left}
 table.rank tr:nth-child(2) td:first-child,table.rank tr:nth-child(3) td:first-child,
 table.rank tr:nth-child(4) td:first-child{color:var(--accent);font:700 16px var(--display)}
-article.result{margin:14px 0;background:var(--panel);border:1px solid var(--line);
-border-radius:var(--radius);padding:4px 16px 12px}article.result h3 small{color:var(--dim)}
+article.result{padding-bottom:12px}main.stats .result h2{font-size:20px;margin:14px 16px 0}
+.result .meta{margin:4px 16px 0}
 tr.unranked td{color:var(--dim)}table.champions td{text-align:left}
 /* watching and playing */
 main.watch{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:22px}
@@ -271,6 +271,15 @@ box-shadow:var(--shadow)}.acct label{display:grid;gap:5px;color:var(--dim);font-
 .acct button{justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
 .acct .code{font:700 34px var(--mono);letter-spacing:.14em;background:var(--panel);display:inline-block;
 padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent)}
+/* a server's card opened over the page */
+.over{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;overflow:auto;
+background:rgba(0,0,0,.72)}.over .shut{position:absolute;inset:0;cursor:zoom-out}
+.over .card{width:min(100%,760px);z-index:1;box-shadow:0 20px 80px #000}html.skin .over .card{background:var(--panel)}
+table.players a.open{color:inherit;text-decoration:none}table.players tr:has(a.open){position:relative}
+table.players a.open::after{content:"";position:absolute;inset:0}
+/* the save glyph */
+.btn.save,.skin .btn.save{padding:6px 9px;line-height:0}
+.save svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 /* a phone */
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
 @media (max-width:480px){main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
@@ -305,13 +314,19 @@ tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing
 .overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}
 .filters.games{margin-bottom:10px}.skin .filters a{border-radius:0}
 .skin table.score td{border-radius:0!important}
+.card h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card h2 .gl b{flex-wrap:nowrap}
+.skin input,.skin select,.skin button,.skin ul.empty li,.skin .none,.skin .tag{border-radius:0}
+.skin table.demos .gl b,.skin table.players td:first-child .gl b{flex-wrap:nowrap}
+@media (max-width:480px){.skin table.players .gl,.skin table.demos .gl{--gl:11px}}
 /* the scores over the map's picture (board.cpp): the sheet's unit is --u, whole half pixels when crisp */
 .map.scored,.skin .map.scored{flex-wrap:wrap;align-content:flex-start;align-items:center}
 .map.shot.scored,.skin .map.shot.scored{aspect-ratio:auto;
 background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.4)),var(--shot) center/cover}
 .board{flex:1 0 100%;container-type:inline-size;min-width:0}
 .sheet{--u:calc(100cqw / var(--bw));position:relative;margin:0 auto;overflow:hidden;
-width:calc(var(--u)*var(--bw));height:calc(var(--u)*var(--bh))}
+width:calc(var(--u)*var(--bw));height:calc(var(--u)*var(--bh));
+/* never lower than a board for --least players, given as height over width */
+min-height:calc(100cqw*var(--least,0))}
 @supports (width:round(down,1px,.5px)){.sheet.crisp{--u:round(down,calc(100cqw / var(--bw)),.5px)}}
 .sheet>*{position:absolute;left:calc(var(--u)*var(--x));top:calc(var(--u)*var(--y))}
 .sheet .f,.sheet img{width:calc(var(--u)*var(--w));height:calc(var(--u)*var(--h))}
