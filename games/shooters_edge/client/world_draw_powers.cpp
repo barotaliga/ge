@@ -174,12 +174,19 @@ void wear(WorldDraw& f, Powers::Found who, uint32_t wears, const double mid[3],
 
 }  // namespace
 
+// Whether the powers are drawn: `r_powerups` in the look the WORLD is drawn in, which stays until
+// the world is made again (world_look), so they never leave a frame before the rest of its look
+// does.
+bool powers_shown(const WorldDraw& f) {
+  return f.picture && f.picture->ce.powerups && world_look(f) != look::Look::classic;
+}
+
 std::span<const effects::Light> gather_world_powers(WorldDraw& f, std::span<const Placed> drawn,
                                                     const FxFrame& fx, const gr::FrameView& view) {
   Powers& w = f.powers;
   w.found.clear();
   w.lights.clear();
-  if (!f.picture || !fx_switches(*f.picture).powerups || !f.picture->draw_entities) return {};
+  if (!powers_shown(f) || !f.picture->draw_entities) return {};
   GE_ZONE("powers.gather");
   const double t = view.time_s;
   std::erase_if(w.worn, [&](const auto& kv) { return std::abs(t - kv.second.seen_s) > kForgetS; });
@@ -310,10 +317,11 @@ void hold_world_powers(ge::gpu::Device& d, WorldDraw& f, const gr::HeldDraw* dra
   const bool known = he.seen_s > 0 && std::abs(t - he.seen_s) < kForgetS;
   const auto dt = static_cast<float>(known ? std::clamp(t - he.seen_s, 0.0, 0.1) : 0.0);
   he.seen_s = t;
-  if (!f.picture || !fx_switches(*f.picture).powerups) wears = 0;
+  const bool shown = powers_shown(f);
+  if (!shown) wears = 0;
   // A game that draws its own gun draws it in the world, at the eye.
   const ThingsCaster own = f.materials ? materials_held(*f.materials) : ThingsCaster{};
-  if (own.count > 0 && fx_switches(*f.picture).powerups) wears |= own.powers;
+  if (own.count > 0 && shown) wears |= own.powers;
   w.skins.held_late = draw != nullptr;
   const gr::Mat4 seen = gr::camera_matrices(view, double(f.w) / double(std::max(f.h, 1u))).view;
   bool placed = false;

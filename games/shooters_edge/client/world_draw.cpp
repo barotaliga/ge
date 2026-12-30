@@ -937,7 +937,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .explosions = on.explosions,
                            .guns = on.monsters,
                            .bubbles_share = f.picture->bubbles_share,
-                           .power_shells = f.picture->power_shells && !on.powerups,
+                           .power_shells = f.picture->power_shells && !powers_shown(f),
                            .item_pulse = f.picture->item_pulse && !f.picture->no_glow,
                            .items_still = f.picture->items_still,
                            .light = look::model_light(*f.picture, lk),

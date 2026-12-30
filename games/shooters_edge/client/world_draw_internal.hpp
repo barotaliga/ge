@@ -676,6 +676,7 @@ void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                         const ge::render::FrameView& view);
 // The frame's powers (world_draw_powers.cpp): found among the models drawn, the light each throws
 // (good until the next frame); posed and handed to their pass; drawn over what is solid.
+bool powers_shown(const WorldDraw& f);  // r_powerups, in the look the world is drawn in
 std::span<const effects::Light> gather_world_powers(WorldDraw& f, std::span<const Placed> drawn,
                                                     const FxFrame& fx,
                                                     const ge::render::FrameView& view);
