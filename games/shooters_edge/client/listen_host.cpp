@@ -297,6 +297,7 @@ void entered(Listen& l) {
   const sh::Edict& me = l.server->sv.edicts[1];
   l.view = me.fixangle ? sh::Vec3f{me.angles.x, me.angles.y, 0} : me.v_angle;
   l.forced = true;
+  l.turns_taken = l.server->turns[0].count;
   l.entered_at = l.server->sv.time;
   l.campaign = CampaignView{};
   // The four statistics the program counts in its globals (zeros when it keeps none).

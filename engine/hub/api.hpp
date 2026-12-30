@@ -46,6 +46,7 @@ struct Answer {
   net::Address node;         // ... of this node
   std::string cookie;        // Set-Cookie's value ("" none; games.hpp's switch)
   bool vary_cookie = false;  // the page depends on the reader's cookie
+  std::string game;          // the match's own, on the page of one match (the switch marks it)
 };
 
 // The answer to GET `target` (a path with its query). `now_us` dates the ages in it.

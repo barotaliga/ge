@@ -264,6 +264,7 @@ Answer not_found(const HubSpec& spec, const char* title, const std::string& why,
 // `a` in `game`'s own look when it has one (skin.hpp).
 Answer worn(const GameSkin* skin, const std::string& game, Answer a) {
   if (skin != nullptr) wear_page(a.body, game);
+  a.game = game;
   return a;
 }
 

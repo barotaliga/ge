@@ -280,7 +280,8 @@ viewer is told the game (`--game=<id>`, `engine/web/viewer_args.hpp`).
 games", then a tab a game. A game has a tab when its files are open or a server of it is on, and
 one is always shown when it is the one picked. Pressing a tab opens the same page for that game
 (`?game=<id>`) and is remembered (a cookie `game`, which says nothing about who the visitor is), so
-the next page opens on it. A page with nothing of the game says so in the game's name. With fewer
+the next page opens on it. The page of one match (Watch, a demo, Play and Play here) has the row
+too, the match's own game marked; its tabs lead to that game's list. A page with nothing of the game says so in the game's name. With fewer
 than two games there is no row. The `hub-pages` lab draws it on every page.
 
 ## Match cards
@@ -321,8 +322,13 @@ pages.
 | Page | Its look |
 | --- | --- |
 | Watch, Play, Play here, a demo | The match's game, whole |
-| The front page, every match of one game | That game, whole |
-| The front page, several games | Plain, each card in its own game's look; the tabs over it (`/?game=<id>`) pick one game, and the page is then that game's |
+| Every other page: Servers, Players, Demos, Results, the ladders, the account | One game's, whole, and each card or row of another game in its own (below) |
+
+WHICH GAME A PAGE WEARS is one rule (`page_game`, `engine/hub/skin.hpp`): the game picked
+(`?game=<id>`, the front page's tabs), else the only game on the page, else the first of the hub's
+games on it that has a look, else the hub's first with one. So a filter that finds nothing, an empty
+Players page and a page about no match keep the game's look. A page that builds its own rows wears
+its look itself; `dress_page` does it for every other HTML answer on its way out.
 
 **What a game gives** is one hook, `HubStills::skin(content, game, GameSkin&)`:
 
@@ -371,6 +377,18 @@ the names, scores, pings, teams and who is watching; a column it cannot fill is 
 A game with a look and no board of its own has the plain one: the teams' totals, a line, a row a
 player by score, who is watching at the foot. A card without a look keeps its list of players, and
 a server nobody plays on shows its map alone.
+
+EVERY CARD OF ONE TO FOUR PLAYERS IS AS HIGH AS THE NEXT (`match_picture`'s `least_players`): the
+board keeps the room of the taller of four players each for themselves and four in two teams, and the
+teams' bar and the watchers' line keep their places when empty. Only more players make a card higher.
+
+The same picture is used wherever a match is shown:
+
+- **Results**: each match a classic server was seen to finish is its last picture, the final scores
+  over the map (`results.cpp`).
+- **Players**: a press on a player opens his server's card over the page (`/players?card=<address>`),
+  and a press on that card opens its stream. It is a link and the page's refresh keeps it open, so it
+  needs no script; a press beside the card closes it.
 
 ## Watching in a browser
 

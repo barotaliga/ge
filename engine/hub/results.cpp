@@ -8,11 +8,15 @@
 #include "hub/results.hpp"
 
 #include <algorithm>
+#include <set>
 
 #include "core/json_write.hpp"
+#include "hub/board.hpp"
 #include "hub/games.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
+#include "hub/skin.hpp"
+#include "hub/stills.hpp"
 
 namespace ge::hub {
 
@@ -80,6 +84,8 @@ gn::Status as_status(const ClassicResult& c) {
   s.mode = c.mode;
   s.players = c.players;
   s.teams = c.teams;
+  s.keys = c.keys;
+  s.phase = gn::StatusPhase::intermission;
   return s;
 }
 
@@ -115,6 +121,7 @@ bool results_see(Results& r, const gn::Address& server, const gn::Status& before
       c.players.begin(), c.players.end(),
       [](const gn::StatusPlayer& a, const gn::StatusPlayer& b) { return a.score > b.score; });
   c.teams = last.teams;
+  c.keys = before.keys;
   r.kept.push_back(std::move(c));
   while (r.kept.size() > kResultsKept) r.kept.pop_front();
   r.seen++;
@@ -122,7 +129,7 @@ bool results_see(Results& r, const gn::Address& server, const gn::Status& before
 }
 
 bool results_answer(const HubSpec& spec, const Results* r, std::string_view target, int64_t unix_s,
-                    Answer& out) {
+                    Answer& out, const Stills* stills) {
   const std::string_view path = target.substr(0, target.find('?'));
   const bool api = path == "/v1/results";
   if (!api && path != "/results") return false;
@@ -177,27 +184,39 @@ bool results_answer(const HubSpec& spec, const Results* r, std::string_view targ
     return true;
   }
   std::string m = "<h2>Results</h2>";
+  std::set<std::string> worn;
   if (!r) {
     m += "<p class=\"none\">This hub reads no classic servers, so it has no results of theirs.</p>";
   } else {
-    m += "<p class=\"sum\">The matches the classic servers were seen to finish, newest first. "
+    m += "<p>The matches the classic servers were seen to finish, newest first. "
          "They are read off what each server shows, so a match counts in no player's stats.</p>";
     if (shown.empty())
       m += "<p class=\"none\">No " + game_word(spec, game) +
            "match has been seen to finish yet.</p>";
+    // Each as the game's own last picture: the map with the final scores over it.
+    m += "<section class=\"cards shots\">\n";
     for (const ClassicResult* c : shown) {
-      m += "<article class=\"result\"><h3>" + html_escape(c->map) + " <small>" +
-           html_escape(c->mode.empty() ? "-" : c->mode) + "</small></h3><p class=\"meta\">" +
-           "<a href=\"/results?server=" + html_escape(gn::to_string(c->server)) +
-           (game.empty() ? "" : "&amp;game=" + game) + "\">" + html_escape(c->name) + "</a> · " +
-           ago_text(unix_s - c->end_s) + " · " + length_text(c->length_s) + "</p>" +
-           scoreboard_html(spec, as_status(*c)) + "</article>";
+      const gn::Status s = as_status(*c);
+      const std::string of = skin_game(spec, stills, s);
+      const GameSkin* skin = stills ? stills->skin(of) : nullptr;
+      if (skin) worn.insert(of);
+      m += "<article class=\"card result" + (skin ? " " + skin_class(of) : std::string()) + "\">" +
+           match_picture(spec, stills, s, of, skin, ago_text(unix_s - c->end_s), 4) +
+           "<h2><a href=\"/results?server=" + html_escape(gn::to_string(c->server)) +
+           (game.empty() ? "" : "&amp;game=" + game) + "\">" + letters_html(skin, c->name) +
+           "</a></h2><p class=\"meta\"><b>" + html_escape(c->mode.empty() ? "-" : c->mode) +
+           "</b>" + (c->length_s > 0 ? " · " + length_text(c->length_s) : std::string()) + "</p>" +
+           (skin ? std::string() : scoreboard_html(spec, s)) + "</article>\n";
     }
+    m += "</section>";
   }
-  out = html(r ? 200 : 404,
-             head(spec, "Results", false) + nav(spec, "Results") + "<main class=\"stats\">" + m +
-                 "</main>" + foot(),
-             30);
+  std::string h = head(spec, "Results", false);
+  const std::string look = page_game(spec, stills, query_param(target, "game"), worn);
+  for (const std::string& g : worn)
+    if (g != look) h.insert(h.find("</head>"), skin_link(g));
+  h += nav(spec, "Results") + "<main class=\"stats\">" + m + "</main>" + foot();
+  if (!look.empty()) wear_page(h, look);
+  out = html(r ? 200 : 404, std::move(h), 30);
   return true;
 }
 

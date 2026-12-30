@@ -12,6 +12,8 @@
 // server of which is on. `?game=<id>` names the one picked; the bar's links carry it on, and its
 // answer sets a cookie, so a page asked for with no `?game=` keeps it (`remembered_target`, since
 // the pages have no script). `?game=` with nothing after it is "All games" and clears the cookie.
+// The page of one match has the row too, its own game marked (`Answer::game`), its tabs leading to
+// that game's list.
 //
 //   games.start(spec, shown, content, viewer_dir)   the opening begun
 //   games.files(id)                                 a game's files as they are now

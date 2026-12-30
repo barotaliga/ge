@@ -181,6 +181,62 @@ TEST(a_recording_shows_the_air_gib_again_and_goes_on_where_it_stopped) {
   CHECK(of_kind(w.moment(), "streak"));
 }
 
+// A run of kills watched as it happened, through the killer's eyes, is not shown again; asked for
+// by hand it is, and an air gib is worth a second look either way.
+TEST(a_streak_just_watched_is_no_replay) {
+  replay_watch::Watched w(match_bytes(), 1);
+  CHECK(w.to_replay());
+  CHECK(of_kind(w.moment(), "air-kill"));
+  while (w.on()) w.step();
+  CHECK(!w.to_replay());
+  CHECK(w.t.timeline.t > kStreak + 2);
+  w.p.seek_ask = kStreak + 1;
+  w.step();
+  w.keys[kKeyR] = true;
+  w.step();
+  CHECK(w.on() && of_kind(w.moment(), "streak"));
+
+  // Live too.
+  Broadcast b;
+  b.t.demo.track = b.p.track = 1;
+  bool streak = false;
+  while (b.now < 39.5) {
+    b.step();
+    streak = streak || (b.mode() == gr::LiveMode::replay && of_kind(b.p.replays.view.on, "streak"));
+  }
+  CHECK(!streak);
+}
+
+// What is drawn off the frames before is told of every jump, a replay's too.
+TEST(every_jump_in_time_is_counted) {
+  Watched w;
+  for (int i = 0; i < 10; i++) w.step();
+  CHECK(w.p.jumps == 0u);
+  w.p.seek_ask = 8;
+  w.step();
+  CHECK(w.p.jumps == 1u);
+  CHECK(w.to_replay());
+  const uint32_t into = w.p.jumps;
+  CHECK(into >= 2u);
+  while (w.on()) w.step();
+  CHECK(w.p.jumps > into);
+}
+
+TEST(the_pointer_goes_with_the_bar_and_comes_back_with_a_move) {
+  cl::DemoPlayback p;
+  p.shown_until = 10;
+  CHECK(cl::playback_bar_shown(p, 9) && cl::playback_pointer_shown(p, 9));
+  CHECK(!cl::playback_bar_shown(p, 11) && !cl::playback_pointer_shown(p, 11));
+  cl::playback_controls(p, {{}, 50, 50, false}, 1280, 720, 60, 11, false);
+  CHECK(cl::playback_bar_shown(p, 12) && cl::playback_pointer_shown(p, 12));
+  CHECK(!cl::playback_pointer_shown(p, 11 + cl::kBarShowS + 0.1));
+  p.paused = true;  // the bar stays, and the pointer with it
+  CHECK(cl::playback_bar_shown(p, 60) && cl::playback_pointer_shown(p, 60));
+  p.paused = false;
+  p.bar = 2;  // a bar that always shows leaves the pointer to rest all the same
+  CHECK(cl::playback_bar_shown(p, 60) && !cl::playback_pointer_shown(p, 60));
+}
+
 // A dead man's view is the floor: the one he killed shows it.
 TEST(a_kill_by_one_already_dead_is_seen_by_its_victim) {
   replay_watch::Watched w(write_match(true), 0);

@@ -2,7 +2,7 @@
 // title and stylesheet, the nav bar, the foot, a scoreboard, and an HTML answer.
 //
 // ge:summary The hub pages' shared pieces: head, nav, foot, the HTML answer
-// ge:keywords hub pages head nav foot html answer
+// ge:keywords hub pages head nav foot html answer save-glyph download
 // ge:skill net
 // ge:test tests/hub_pages_test.cpp
 #pragma once
@@ -37,6 +37,9 @@ std::string link_query(const HubSpec& spec, const net::Status& s);
 // reaches it (`page_forward`).
 std::string ways_in(const HubSpec& spec, const net::Status& s, const std::string& addr,
                     bool page_forward, const GameSkin* skin = nullptr);
+// The link that saves the recording at `href` as a glyph (a tray and an arrow into it); its word is
+// the tooltip and what a screen reader says.
+std::string save_glyph(const std::string& href);
 // An HTML answer, cacheable for `max_age_s`.
 Answer html(int code, std::string body, int max_age_s);
 // Whether a page can play a match on any map of the hub's (the bar's Play).

@@ -126,7 +126,5 @@ TEST(her_air_gib_is_shown_from_before_the_shot_that_threw_him_and_the_match_goes
   while (w.on() && !w.ended) w.step();
   CHECK_MSG(std::fabs(w.t.timeline.t - left) < 0.11,
             "left at " + std::to_string(left) + ", back at " + std::to_string(w.t.timeline.t));
-  CHECK(w.to_replay() && of_kind(w.moment(), "streak"));
-  while (w.on() && !w.ended) w.step();
-  CHECK(!w.to_replay());  // the last kill is Bo's
+  CHECK(!w.to_replay());  // her streak was just watched through her own eyes; the last kill is Bo's
 }

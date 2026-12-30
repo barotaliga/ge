@@ -290,6 +290,8 @@ bool qw_change(QwServer& s, const sv::RulesRunner& next, std::string& error) {
     c.rules_active = false;
     c.delta_byte = -1;
     for (ServerFrame& f : c.frames) f = ServerFrame{};
+    c.turn_pending = false;  // the new level's rules count their turns from none
+    c.turn_count = c.turns_told = c.turns_taken = 0;
     for (bool& known : c.stats_known) known = false;
     c.statics_sent = 0;
     c.dl = ServerDownload{};
@@ -819,6 +821,7 @@ void frame_body(QwServer& s, int64_t now_us) {
     c.turn_pending = true;
     c.turn_teleport = t.teleport;
     c.turn_to = t.angles;
+    c.turn_count = t.count;
   }
   for (int i = 0; i < sh::kMaxClients; i++)
     if (s.clients[i].rules_active)

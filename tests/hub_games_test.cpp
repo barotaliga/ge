@@ -249,6 +249,8 @@ TEST(play_lists_each_games_maps) {
   CHECK(has(beta, "/play/beta/yard") && !has(beta, "/play/alpha/") && !has(beta, "<h3>"));
   CHECK(has(f.page("/play?game=gamma"), "This computer has no Gamma"));
   const std::string h = f.page("/play/beta/yard");
+  CHECK(has(h, "<nav class=\"games\"") && has(h, "href=\"/play?game=alpha\">"));
+  CHECK(has(h, "href=\"/play?game=beta\" class=\"on\""));  // its own game marked
   CHECK(has(h, "--play=yard") && has(h, "--game=beta") && packs(h) == 1);
   CHECK(has(f.page("/play/alpha/yard"), "href=\"/play/alpha/tower\""));
   CHECK(has(f.page("/play/yard"), "--game=alpha"));  // an old address: the first that holds it

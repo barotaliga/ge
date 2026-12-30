@@ -344,7 +344,7 @@ void note_turns(Q3Server& s) {
       }
       if (s.opt.clients_take_view) {
         hand.forced = true;
-        s.turns[slot] = {true, s.alive[slot] && living, view};
+        s.tell_turn(slot, s.alive[slot] && living, view, hand.delta);
       }
     }
     s.alive[slot] = living;

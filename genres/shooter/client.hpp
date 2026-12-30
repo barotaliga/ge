@@ -70,6 +70,11 @@ struct Packet {
   int client = 0;  // the slot
   uint32_t sequence = 0;
   MoveCmd cmds[3];
+  // How many of the server's turns of the client's view (a spawn, a teleport) it had taken as its
+  // own when it made these commands, or -1 from a sender that does not say. Read by rules that turn
+  // a view by an offset added to the one a command names (Quake II's, Quake III Arena's), to
+  // take back off what the client has added itself.
+  int64_t turns_taken = -1;
 };
 
 // A client takes a player slot (entity slot + 1): the program's new parms, connect and

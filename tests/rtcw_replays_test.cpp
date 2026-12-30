@@ -1,12 +1,13 @@
 // RETURN TO CASTLE WOLFENSTEIN'S ACTION REPLAYS, from recordings a small stage writes: soldiers are
 // put on it, missiles sent across it and deaths told on it as the game's own notices, one scene a
 // test, always through the eyes of Lena (slot 0). A man blown apart in the air is shown from before
-// the shot that threw him; four quick kills are shown as a streak, and a kill of somebody else's is
-// not shown at all.
+// the shot that threw him; her four quick kills, watched through her own eyes, are found but not
+// shown again, and a kill of somebody else's is not shown at all.
 //
-// ge:summary Return to Castle Wolfenstein's action replays: an air gib from its launch, a streak
+// ge:summary Return to Castle Wolfenstein's action replays: an air gib, a streak seen
 // ge:keywords test rtcw action-replay air-gib launch streak watched panzerfaust moment-word stage
 // ge:skill shooter replay testing
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -185,7 +186,7 @@ TEST(a_man_blown_apart_in_the_air_replays_from_before_the_shot_that_threw_him) {
   CHECK_MSG(about(seen.t.timeline.t, stopped), std::to_string(seen.t.timeline.t));
 }
 
-TEST(only_her_own_quick_kills_replay_and_every_kill_counts_for_or_against) {
+TEST(quick_kills_watched_through_her_eyes_do_not_replay_and_every_kill_counts) {
   Stage stage;
   for (const auto& [slot, name] : {std::pair{2, "Otto"}, {4, "Emil"}, {6, "Karl"}})
     stage.enlist(slot, name, 2);
@@ -199,10 +200,13 @@ TEST(only_her_own_quick_kills_replay_and_every_kill_counts_for_or_against) {
   stage.play(12);
 
   replay_watch::Watched seen(stage.cut(), -1);
-  CHECK(seen.to_replay());
-  CHECK_MSG(seen.on() && replay_watch::of_kind(seen.moment(), "streak"), seen.moment().text);
-  while (seen.on() && !seen.ended) seen.step();
   CHECK(!seen.to_replay());
+  CHECK(seen.ended);
+  const auto& found = seen.p.replays.moments;  // still found, for the replay key
+  const auto hers = std::ranges::count_if(found, [](const ge::replay::Highlight& h) {
+    return h.subject == 0 && replay_watch::of_kind(h, "streak");
+  });
+  CHECK_MSG(hers == 1, std::to_string(hers));
   const auto& frags = seen.t.demo.state.frags;
   CHECK_MSG(frags[0] == 4 && frags[2] == -1,
             std::to_string(frags[0]) + " and " + std::to_string(frags[2]));

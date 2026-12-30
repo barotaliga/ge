@@ -639,6 +639,7 @@ void remote_disconnect(Remote& r) {
   }
   if (r.transport == &r.own) gn::close_transport(r.own);
   r.transport = nullptr;
+  r.held_turn = {};
   r.active = false;
 }
 
@@ -790,7 +791,17 @@ std::string remote_status(const Remote& r) {
 
 void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState& in,
                   const client::ControlSettings& c, double dt) {
-  client::turn_view(in, m, c, dt, r.view);
+  // The hands turn the view he sees, the server's turn in it: the pitch is held within its limits
+  // there, not in the part of it sent. (Held in that part, a teleport walked into looking down
+  // left him short of the range one way and turning past it, unseen, the other.)
+  const sh::Vec3f held = r.held_turn;
+  sh::Vec3f view = r.view + held;
+  while (view.x > 180) view.x -= 360;
+  while (view.x < -180) view.x += 360;
+  client::ControlSettings feel = c;
+  if (r.joined != nullptr && r.joined->pitch_limit > 0)
+    feel.pitch_limit = std::min(feel.pitch_limit, r.joined->pitch_limit);
+  client::turn_view(in, m, feel, dt, view);
   r.mouse_x += in.mouse.dx;
   r.mouse_y += in.mouse.dy;
   sh::MoveCmd cmd = client::read_controls(m, in, c);
@@ -806,8 +817,9 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
       at = &middle;
     }
   }
-  client::aim_turn_view(c, r.aim_turn, r.view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
+  client::aim_turn_view(c, r.aim_turn, view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
                         dt);
+  r.view = view - held;
   // A server that takes weapons by name (Quake II's) gets a weapon key's number as `use <name>`.
   if (r.joined != nullptr && cmd.impulse != 0)
     if (const std::string use = r.joined->weapon_command(cmd.impulse); !use.empty()) {

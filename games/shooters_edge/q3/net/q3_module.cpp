@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "gen3/body_move.hpp"
 #include "replay/stream.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/gen3_tv_node.hpp"
@@ -175,6 +176,7 @@ const NetModule q3_net_module{
     .remote_spectator = [](const Remote&) { return false; },
     .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },
+    .pitch_limit = ge::gen3::kSteepest * (360.0f / 65536),
     .remote_commands = &add_q3_remote_words,
     .remote_settings = [](Remote&, const std::function<std::string(const char*, const char*)>&) {},
     .remote_frame = &on_frame,

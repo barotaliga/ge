@@ -11,7 +11,7 @@
 //
 // ge:summary A match's scoreboard over the map's picture, placed as the game places it
 // ge:keywords hub scoreboard board-sheet board-item overlay map-still team-totals ping frags
-// ge:keywords plain_board board_html in-game-scores container-units
+// ge:keywords plain_board board_html match_picture card-height in-game-scores container-units
 // ge:skill net ui
 // ge:test tests/hub_board_test.cpp
 #pragma once
@@ -26,6 +26,7 @@
 namespace ge::hub {
 
 struct GameSkin;
+class Stills;
 
 // One thing on the sheet. Places and sizes are in the sheet's units, y down.
 struct BoardItem {
@@ -54,7 +55,16 @@ BoardSheet plain_board(const HubSpec& spec, const net::Status& s);
 
 // `s`'s scores as the game lays them out (`spec.stills.board`), else the plain board, as the HTML
 // that goes over the picture. "" when nobody plays (a map with no scores to show).
+// `least_players`: never lower than the game's board for that many players in two teams with
+// somebody watching, however many play (nobody too), so a page's cards are as high as each other.
 std::string board_html(const HubSpec& spec, const net::Status& s, std::string_view game,
-                       const GameSkin& skin);
+                       const GameSkin& skin, int least_players = 0);
+
+// THE MATCH AS THE GAME SHOWS IT: the picture of `s`'s map (its still once made, else its hue) with
+// the map's name, `word` at the right (the clock, "final") and the scores over it (board_html).
+// `skin` null: the map's name and `word` alone.
+std::string match_picture(const HubSpec& spec, const Stills* stills, const net::Status& s,
+                          std::string_view game, const GameSkin* skin, const std::string& word,
+                          int least_players = 0);
 
 }  // namespace ge::hub

@@ -383,6 +383,7 @@ int main(int argc, char** argv) {
       fx_state.book = &book;
     }
     if (!map) continue;
+    cl::demo_fx_jump(playback.jumps, read, demo_fx, fx_state, fx);
     cl::demo_fx_frame(read, demo_fx);
     const cl::DemoState& s = cl::demo_drawn(t);
     if (!world || s.models.size() != world_models ||
