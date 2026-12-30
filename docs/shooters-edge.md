@@ -153,11 +153,18 @@ packs are enhanced in the background when classic enhance is built in (`fs_enhan
 default; `enhance` in the console starts it by hand, and the console says when it is done), with the
 games it borrows from, and as each part is written the pictures are read again and the world is made
 again from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
-`fs_basedir_<id>`, which the series config keeps, so the next start opens it again
+`fs_basedir_<id>`, which are kept, so the next start opens it again
 (`client/installs.hpp`, `client/game_folder.hpp`). Then `map dm3` plays that map.
 
 **The game and its install** (`client/installs.hpp`). Two kinds of setting pick what the window
-plays and where its files go, in the shell's layer and kept in the series config (`<data folder>/settings/config.cfg`):
+plays and where its files go. The game played is kept in the series config
+(`<data folder>/settings/config.cfg`), and each game's folder in a small file of its own,
+`<data folder>/games/<id>.cfg` (`client/kept_games.hpp`), beside the shared masters, where every
+program finds it: the window, `secli`, the hub, and `sesv` when it is given no folder and starts in
+none that holds the game. Those files are read just before the series config, so a line written there
+by hand still wins, and the next save moves it into the game's file; an older config's folders move
+the same way. `cfg_trace fs_basedir_q1` names the file that set it. `cfg_reset` deletes them with the
+rest and `cfg_reset_game` keeps them.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
@@ -165,12 +172,12 @@ plays and where its files go, in the shell's layer and kept in the series config
 | `fs_basedir_q1`, `fs_basedir_q2` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1` or `baseq2`. A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME and `games <n>` set it |
 | `fs_artifacts_basedir` | `0` (the default), `1` | Where the player's own files go (saves, screenshots, recordings): `0` under the game in the data folder, `1` under the same game folder in its install (`fs_basedir_<id>`), so a copy beside the program carries them. Takes hold when a game opens |
 
-They are read before any config runs (the series config, then the command line's `+set` words), so
+They are read before any config runs (the games' files, the series config, then the command line's `+set` words), so
 `se +set fs_basegame q2` plays Quake II from its `fs_basedir_q2`. With that empty, or its folder no
 longer holding the game, the folder chooser asks for it. A dedicated server takes the same words
 (docs/servers.md), the CLI takes them as `--fs_basegame=<id>` and `--fs_basedir_<id>=<dir>`, and classic
 remix reads the other game's install from its own `fs_basedir_<id>`. There is nothing else: no
-folder detection picks a game, and no file beside the settings remembers one.
+folder detection picks a game, and nothing but these files remembers one.
 
 **The configs, in order** (`client/settings.hpp`): the player's own,
 `<data folder>/settings/config.cfg`; then the program's own when there is one,

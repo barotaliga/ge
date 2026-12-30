@@ -126,6 +126,7 @@
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/join_greeting.hpp"
+#include "shooters_edge/client/kept_games.hpp"
 #include "shooters_edge/client/late_start.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
@@ -444,7 +445,7 @@ int run_main(int argc, char** argv) {
     std::error_code ec;
     if (name == ge::console::kConfigFile) {
       bool ok = true;
-      for (const std::filesystem::path& f : series) {
+      for (const std::filesystem::path& f : cl::with_game_files(series)) {
         std::filesystem::remove(f, ec);
         ok = ok && !ec;
       }

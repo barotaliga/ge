@@ -263,7 +263,9 @@ Each slime is a turbid volume:
 - **Scum** lies in clotted patches that ride the marbling and part where something went in.
 - **An oily film** lies in patches. Its thin-film interference (n = 1.45, a few hundred nm)
   tints the reflection.
-- **Glow**: the slime's own light hangs in its threads and breathes.
+- **Glow**: the slime's own light hangs in its threads and breathes. It answers the room
+  (`slime_glows`, `slime_read.wgsl`): whole where a level face is lit half as a white one or more,
+  15 % of that in the dark, in the threads, where it eats, along the rim and in the gas alike.
 
 | Look | Reads as |
 | --- | --- |
@@ -543,7 +545,7 @@ mispredict on every server).
 | `se-burn` | scenario | M30j | Start's lava pit and e1m1's slime pool from the bank: the air off and on and a tenth of a second on; a player waist deep in each and then out, at six moments and as a film; its levels as drawn; the `liquid` and `particles` passes' GPU cost with the air off, on, the haze alone, the gas alone and stirred by a burning body; the levels of the CPU half alone |
 | `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `r_wade` off and on, a film and the pass's cost; with `--things=<map>` an armour, a gib and a body let fall into the map's slime, a rail through it and a rocket on it, filmed with their sound |
 | `se-q3-slime` | picture | M130 | The same cast in a Quake III map's slime, drawn by the game's own things (`--basedir`, the player's own files; nothing without) |
-| `gpu-slime` | picture | M30c, M130 | The five slimes from the rim and close up; the toxic slime glowing by day, at dusk and at night; the gel seen into; one gale over three slimes; three crags mirrored in the tar, reflections off and on; the toxic slime and the gel from under the level; a body dropped in the acid, standing in it, and gone |
+| `gpu-slime` | picture | M30c, M130 | The five slimes from the rim and close up; the toxic slime glowing by day, at dusk and at night; the gel seen into; one gale over three slimes; three crags mirrored in the tar, reflections off and on; the toxic slime and the gel from under the level; a body dropped in the acid, standing in it, and gone; the acid under a roof, lit to dark |
 | `acid-audition` | sound | M130 | The acid heard: its one-shots, bursts near and far, and a body going in, standing and leaving, metered and written as WAV |
 
 ## Sources

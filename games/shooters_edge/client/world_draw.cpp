@@ -602,6 +602,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         lit = f.lit;
       }
     }
+    if (const std::span<const effects::Light> glows = gather_world_powers(f, drawn, fx, view);
+        !glows.empty()) {
+      if (lit.data() != f.lit.data()) f.lit.assign(lit.begin(), lit.end());
+      f.lit.insert(f.lit.end(), glows.begin(), glows.end());
+      lit = f.lit;
+    }
     const size_t moved = lit.size();
     // r_light_accents: the bright details nearest the eye glow in their colour (light_sources.hpp).
     if (!f.scene.accents.empty() && !(f.picture && f.picture->flash_blend)) {
@@ -917,6 +923,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     prepare_world_casings(d, f, fx, view);
     prepare_world_strands(d, f, fx, view);
     prepare_world_orbs(d, f, fx, view);
+    prepare_world_powers(f, view);
     prepare_world_globes(d, f, fx, view);
     prepare_world_creatures(d, f, fx, view);
   }
@@ -930,7 +937,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .explosions = on.explosions,
                            .guns = on.monsters,
                            .bubbles_share = f.picture->bubbles_share,
-                           .power_shells = f.picture->power_shells,
+                           .power_shells = f.picture->power_shells && !powers_shown(f),
                            .item_pulse = f.picture->item_pulse && !f.picture->no_glow,
                            .items_still = f.picture->items_still,
                            .light = look::model_light(*f.picture, lk),
@@ -1119,8 +1126,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       draw.light.floor =
           std::max(draw.light.floor, glass_edge_light(held->cloak, held->cloak_falter));
     gr::prepare_viewmodel(d, f.held, std::span<const gr::HeldDraw>(&draw, 1), view, f.w, f.h);
+    hold_world_powers(d, f, &draw, fx.own_powers, view);
   } else {
     f.held_fresh = true;
+    hold_world_powers(d, f, nullptr, fx.own_powers, view);
   }
   // Reflections read what the last frame kept; then what this one keeps for the next.
   f.frame = f.frame_of[size_t(f.mirror_kept)];
@@ -1267,6 +1276,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     else if (over)
       ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_world_portals(f, e);
+    encode_world_powers(f, e, false);
     gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
@@ -1300,6 +1310,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // The world as drawn kept for the next frame's reflections, before the weapon in front of it.
     if (o.reflections > 0) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e, f.mirror_kept);
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);
+    encode_world_powers(f, e, true);
     if (metalfx) {
       // MetalFX runs on its own device between two of Dawn's submits: the inputs handed over in
       // this encoder, then the scale, then the rest of the frame in a new one.

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <string_view>
 
+#include "shooters_edge/classic/power_looks.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_things.hpp"
 
@@ -23,6 +24,12 @@ bool lend_hand(LentHandState& s, std::span<const std::string> names, const LentH
                const WorldDraw* world, const ge::render::FrameView& view, double t,
                view::HandFrame& hand, FxFrame& fx) {
   fx.lent_hand = {};
+  if (holder.status != nullptr) {
+    if (holder.status->powered(hud::Power::damage)) fx.own_powers |= ge::classic::kWornDamage;
+    // Quake's own shield is the pentagram, told by its items before this (step_fx).
+    if (holder.status->powered(hud::Power::shield) && (fx.own_powers & ge::classic::kWornPact) == 0)
+      fx.own_powers |= ge::classic::kWornWard;
+  }
   const auto w = static_cast<size_t>(hand.weapon);
   // A ghost (the quick weapon's preview) is the shared drawer's, and so is a weapon turned to glass
   // while the player is unseen (held_cloak.hpp).

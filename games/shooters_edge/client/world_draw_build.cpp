@@ -213,6 +213,11 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.orbs");
       gr::create_orbs(d, f.pipelines, f.orbs, f.layout);
     }
+    f.powers.later = f.modern_later;  // made by the first power in sight
+    if (!f.powers.later) {
+      GE_ZONE("load.effects.powers");
+      ge::shooter::app::create_powers(d, f.pipelines, f.powers.skins, f.layout);
+    }
     if (!f.modern_later) {  // else each by the first creature that needs it
       GE_ZONE("load.effects.creatures");
       create_world_creatures(d, f);

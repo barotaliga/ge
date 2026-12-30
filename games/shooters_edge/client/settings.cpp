@@ -26,6 +26,7 @@
 #include "core/num_text.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
+#include "shooters_edge/client/kept_games.hpp"
 #include "ui/console_keys.hpp"
 
 namespace shooters_edge::client {
@@ -111,27 +112,42 @@ bool save_settings(ge::console::Console& con, const std::filesystem::path& serie
   const std::string game = con.cvars().scope();
   const auto mine = [&game](std::string_view s) { return s == game; };
   const auto others = [&game](std::string_view s) { return s != game; };
-  const auto outside = [](std::string_view l) { return !is_game_layer(l); };
-  // Each written pretty, every setting with its description beside it (console/cfg_tidy.hpp).
-  const std::string own = con_::saved_pretty(
-      con, split ? con.save_text({.binds = false, .layers = is_game_layer, .scopes = mine})
-                 : con.save_text());
+  const auto outside = [](std::string_view l) { return !is_game_layer(l) && l != kLayerInstalls; };
+  // Each written pretty, every setting with its description beside it (console/cfg_tidy.hpp). What
+  // a game keeps for itself (console/cvar.hpp § PER GAME) is in its own file alone.
+  const std::string own =
+      con_::saved_pretty(con, split ? con.save_text({.binds = false,
+                                                     .layers = is_game_layer,
+                                                     .scopes = mine,
+                                                     .per_game = con_::SavePerGame::own})
+                                    : con.save_text());
+  // The game's own file first: what the series' config still holds for the game is there by then.
+  // The catalog beside it: every setting described, for the player's CLI (console/catalog.hpp).
+  const bool own_written = con.write_file(con_::kConfigFile, own) &&
+                           con.write_file(con_::kCatalogFile, con_::catalog_text(con.cvars()));
   // A game with its own config (classic/game_configs.hpp) keeps the player's changes there, and
   // the series' config stays as it was, so the other games never see them.
   const bool game_own = !to_series && ge::classic::save_game_config(con);
   if (split && !game_own &&
-      !write_series(series, con_::saved_pretty(con, con.save_text({.binds = true,
-                                                                   .bind_changes = true,
-                                                                   .layers = outside,
-                                                                   .scopes = others})))) {
+      !write_series(series, con_::saved_pretty(
+                                con, con.save_text({.binds = true,
+                                                    .bind_changes = true,
+                                                    .layers = outside,
+                                                    .scopes = others,
+                                                    .per_game = con_::SavePerGame::left_out})))) {
     ge::core::output::status("shooters_edge: the settings were not saved: " + series.string() +
                              " cannot be written; next: check the data folder's permissions");
     return false;
   }
-  // The catalog beside it: every setting described, for the player's CLI (console/catalog.hpp).
-  if (con.write_file(con_::kConfigFile, own) &&
-      con.write_file(con_::kCatalogFile, con_::catalog_text(con.cvars())))
-    return true;
+  // Each game's folder in its own file, and nowhere else (kept_games.hpp).
+  if (std::filesystem::path failed;
+      split && !save_game_files(con.cvars(), series, game_own, &failed)) {
+    ge::core::output::status(
+        "shooters_edge: the games' folders were not saved: " + failed.string() +
+        " cannot be written; next: check the data folder's permissions");
+    return false;
+  }
+  if (own_written) return true;
   const std::filesystem::path dir =
       con.search_path().empty() ? std::filesystem::path(".") : con.search_path()[0];
   const std::filesystem::path file =
@@ -296,9 +312,13 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                       .max = 13,
                       .values = "0..13: that colour of the palette's rows (0 the default)"},
                      field);
+  // A figure or a skin of one game is not in another: each keeps its own, and what a player had
+  // while the games shared them goes to every game.
+  constexpr uint32_t kLooks = ge::console::kArchive | ge::console::kUserInfo |
+                              ge::console::kPerGame | ge::console::kOldToAll;
   con.cvars().bind({.name = "skin",
                     .fallback = "",
-                    .flags = ge::console::kArchive | ge::console::kUserInfo,
+                    .flags = kLooks,
                     .help = "The skin others see you in: a picture in their skins folder.",
                     .kind = ge::console::CvarKind::text,
                     .values = "\"\": theirs to choose (the default); TEXT: skins/TEXT.pcx",
@@ -306,7 +326,7 @@ void add_user_info_cvars(ge::console::Console& con, UserInfo& info) {
                    &info.skin);
   con.cvars().bind({.name = "model",
                     .fallback = "",
-                    .flags = ge::console::kArchive | ge::console::kUserInfo,
+                    .flags = kLooks,
                     .help = "The figure others see you as: a folder in their players folder.",
                     .kind = ge::console::CvarKind::text,
                     .values = "\"\": the game's own (the default); TEXT: players/TEXT/",
