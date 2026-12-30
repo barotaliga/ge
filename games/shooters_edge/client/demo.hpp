@@ -574,6 +574,8 @@ struct DemoState {
   std::vector<DemoPrint> prints;             // lines printed (a multiview: the tracked one's)
   // Single: each slot's frags as the server set them this frame (slot, count), in order.
   std::vector<std::pair<int, int>> frags_set;
+  // Single: each slot's name as the server set it this frame ("": he left), in order.
+  std::vector<std::pair<int, std::string>> names_set;
   std::vector<DemoEffect> effects;  // temporary entities, in order
   // Client: the commands the recording player sent since the frame before, in order.
   std::vector<DemoCmd> commands;

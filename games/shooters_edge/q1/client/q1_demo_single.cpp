@@ -463,10 +463,11 @@ bool read_single_messages(Demo& d, DemoMsg& m, std::string& error) {
           if (style < kDemoLightStyles) s.light_styles[style] = std::move(pattern);
           break;
         }
-        case kUpdateName:
-          m.u8();
-          m.str();
+        case kUpdateName: {
+          const int slot = m.u8();
+          s.names_set.emplace_back(slot, m.str());
           break;
+        }
         case kUpdateFrags: {
           const int slot = m.u8();
           s.frags_set.emplace_back(slot, m.i16());

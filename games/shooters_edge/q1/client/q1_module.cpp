@@ -10,6 +10,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/client/q1_caption_glyphs.hpp"
@@ -18,6 +19,7 @@
 #include "shooters_edge/q1/client/q1_demo.hpp"
 #include "shooters_edge/q1/client/q1_demo_dzip.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/q1/client/q1_metadata.hpp"
 #include "shooters_edge/q1/client/q1_skies.hpp"
 #include "shooters_edge/q1/client/q1_windows.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
@@ -32,7 +34,12 @@ namespace {
 constexpr CarrierMark kFlags[] = {{.effect = 16, .picture = int(SignArt::red_flag)},
                                   {.effect = 32, .picture = int(SignArt::blue_flag)}};
 
-constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQwMetadataReader};
+constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQwMetadataReader,
+                                                                &kQ1MetadataReader};
+// Quake's recordings, or QuakeWorld's.
+std::unique_ptr<DemoWords> metadata_words(const Demo& d, std::string_view name) {
+  return d.state.format == DemoFormat::single ? q1_metadata_words(name) : qw_metadata_words(name);
+}
 
 }  // namespace
 
@@ -40,6 +47,7 @@ extern const ClientModule q1_client_module;
 const ClientModule q1_client_module{
     .id = "q1",
     .metadata_readers = kMetadata,
+    .metadata_words = &metadata_words,
     .demo_begin_last = &q1_demo_begin,
     .demo_next_last = &q1_demo_next,
     .demo_words =

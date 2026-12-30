@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace shooters_edge::client {
@@ -26,6 +27,14 @@ struct Q3DemoScript {
   int lose_every = 0;     // a message lost at every this many (0: none)
   int whole_every = 0;    // a snapshot from nothing at every this many (0: only the first)
   bool seats = false;     // the two players named, one on each side of a team game
+  // Deaths the server tells everyone of: from this snapshot, who, by whom, and the game's number
+  // for how (its rules' means of death).
+  struct Death {
+    int snapshot = 0, victim = 0, killer = 0, means = 0;
+  };
+  std::vector<Death> deaths = {};
+  // Commands the server sends with a snapshot, as `cs 6 "2"` or `scores ...`.
+  std::vector<std::pair<int, std::string>> commands = {};
 };
 
 std::vector<uint8_t> write_q3_demo(const Q3DemoScript& script);

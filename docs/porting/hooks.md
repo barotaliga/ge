@@ -126,6 +126,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `demo_begin`, `demo_next`, `demo_begin_last`, `demo_next_last`, `demo_unwrap`, `demo_words`, `demo_follow`, `demo_record`, `archive`, `map_version`, `replay` | Its recordings read and played | Its recordings do not open |
 | `demo_board` | What its recording says of scores, teams and mode, for the list on DEMOS | DEMOS lists the recording with the shared state's scores only |
 | `metadata_readers` | Its recordings read into the demo metadata standard (`client/demo_metadata.hpp`), for `replay metadata`, `replay index` and the hub | `replay metadata` does not know its recordings |
+| `metadata_words` | What its recordings say in its own words (when a match begins and ends, the day, the figures its servers print), told to the shared walk of a recording (`DemoWords`, `client/demo_metadata.hpp`) | Its `.ged` files are not described, and its own recordings only by what the shared state holds |
 | `demo_power` | The power a player holds whose run is worth watching ("quad"), for a recording's moments | No moment of a power's run is found in its recordings |
 | `sample_recording` | A short match of its own in code, which the tests of every game play | Its tests fail |
 | `broadcast_part`, `live_eye` | Its servers' recordings and live broadcasts | |

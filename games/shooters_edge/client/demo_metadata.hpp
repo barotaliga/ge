@@ -18,7 +18,12 @@
 //
 // A GAME ADDS ITS OWN WORDS with a `DemoWords`: which lines begin and end a match, what day it was,
 // the statistics its servers print or hide in the file. What it tells of a player (`told`) stands
-// before what is counted here.
+// before what is counted here. A game whose recording says who is there and how they stand another
+// way than the shared state has its own `DemoRoster`. `ClientModule::metadata_words` makes them.
+//
+// A REPLAY FILE (`.ged`) opens as the recording inside it, so its game's words read it too; what
+// its recorder wrote about it (when it was, where) is added, and one that describes itself whole
+// is taken at its word (engine/replay/metadata_stream.hpp).
 //
 // ge:summary Any game's recording walked once into the demo metadata standard: people and matches
 // ge:keywords demo-metadata metadata demo-gather demo_words read_demo_metadata players present
@@ -30,10 +35,12 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "replay/metadata.hpp"
@@ -84,13 +91,15 @@ struct GatherMatch {
   double paused_s = 0;
   std::optional<md::Pause> pause;  // running now
   std::vector<md::Pause> pauses;
-  bool going_already = false;  // it had begun when the recording did
+  std::optional<md::Level> level;  // a campaign's
+  bool going_already = false;      // it had begun when the recording did
   bool cut_end = false;
   std::string end;  // the standard's word; "" unknown
   int64_t overtimes = 0;
   std::optional<int64_t> limit_s, limit_score;
   std::optional<int64_t> told_duration_s;
   bool teamplay = false;
+  bool teams_sum = true;  // a team's score is its players' together
   bool scored = false;  // somebody's score or a death was seen to change
   // The teams (raw) one of whom died, or killed one of his own, in a line that does not say who.
   std::vector<std::string> unnamed_victims, unnamed_killers;
@@ -110,6 +119,16 @@ struct GatherPerson {
 
 class DemoGather;
 
+// Who is in which slot and how each stands. The shared state's own unless a game points it at
+// lists it keeps itself.
+struct DemoRoster {
+  const std::array<std::string, 32>* names = nullptr;
+  const std::array<std::string, 32>* teams = nullptr;
+  const std::array<int32_t, 32>* scores = nullptr;
+  const std::array<int, 32>* pings = nullptr;
+  uint32_t scores_told = ~0U;  // bit k: slot k's score is known
+};
+
 // One game's part. The gatherer calls each; the default does nothing.
 class DemoWords {
  public:
@@ -118,6 +137,15 @@ class DemoWords {
   DemoWords& operator=(const DemoWords&) = delete;
   virtual ~DemoWords() = default;
   virtual void open(DemoGather&, Demo&) {}
+  // Called each frame before anything is read of it.
+  virtual void roster(const DemoState&, DemoRoster&) {}
+  // A name or a line in plain letters.
+  virtual std::string plain(std::string_view raw);
+  // The level `m` was played on is over and `next` is what follows: how it ended, when only this
+  // tells (`m.end`).
+  virtual void level_over(DemoGather&, GatherMatch& m, const DemoState& next) {
+    (void)m, (void)next;
+  }
   // A slot that holds nobody though it has a name (a mod's stand-in for one who left).
   virtual bool nobody(const DemoState&, size_t slot) {
     (void)slot;
@@ -162,6 +190,8 @@ class DemoGather {
   void dated(std::string_view date, double at_s, std::string_view source);
   bool has_date() const { return !start_.empty(); }
   void death_seen(size_t slot);
+  // A death the game told by slots and not by a line; `killer` -1: nobody's doing.
+  void death_told(size_t victim, int killer, std::string_view weapon);
   // The row of who is called `plain` in `m` ("": any team); null: nobody. `make`: a row for one
   // the frames did not show.
   GatherRow* row_named(GatherMatch& m, std::string_view plain, bool make = false);
@@ -188,6 +218,8 @@ class DemoGather {
   void lines(const DemoState& s);
   void told_line(int level, std::string_view raw);
   void death(const ge::shooter::Obituary& o);
+  void count_death(ge::shooter::FragKind kind, GatherRow* victim, GatherRow* killer,
+                   const std::string& weapon);
   void sit(Seat& seat, size_t slot, const DemoState& s);
   void leave(Seat& seat);
   void stretch(const Seat& seat);
@@ -208,17 +240,36 @@ class DemoGather {
   double closing_until_ = -1;
   std::string start_, start_source_;
   const DemoState* state_ = nullptr;
+  DemoRoster roster_;
 };
 
-// `file` (unpacked) read by `words`; false with the reason when it does not open or breaks off.
-bool read_demo_metadata(std::span<const uint8_t> file, DemoWords& words, md::Demo& out,
+// `file` (unpacked, called `name`) read by its game's words; false with the reason when it does not
+// open or breaks off.
+bool read_demo_metadata(std::span<const uint8_t> file, std::string_view name, md::Demo& out,
                         std::string& error);
+// The words of `d`'s game; null when it brings none. `name`: its file's.
+std::unique_ptr<DemoWords> words_for(const Demo& d, std::string_view name);
+// The server into `out`, when anything is known of it: its name as sent, its program ("": not
+// told) and those of its settings anyone may read: none that says who runs it, where it is or how
+// to get in, and none of `elsewhere`, whose place is another member's.
+void add_demo_server(DemoWords& words, std::string_view raw_name, std::string_view program,
+                     std::span<const std::pair<std::string, std::string>> settings,
+                     std::span<const std::string_view> elsewhere, md::Demo& out);
+// Whether `name` ends in one of `endings`, in either case.
+bool demo_ending(std::string_view name, std::span<const std::string_view> endings);
+// How a campaign's level ended when no closing screen came: with another level after it, it was
+// finished; with itself again, it was not.
+inline std::string_view campaign_end(const GatherMatch& m, const DemoState& next) {
+  return m.map == next.map ? "failed" : "completed";
+}
+// The day a file's name tells, with the clock when it has one; "" none.
+std::string demo_named_date(std::string_view name);
 
 // `date` (a standard's, with or without a zone) `by_s` later; the same when it has no clock.
 std::string date_moved(std::string_view date, int64_t by_s);
 
-// The readers of every game built, each game's own (client_module.hpp's `metadata_readers`), for
-// whoever lists or indexes recordings.
+// The readers of every game built, each game's own (client_module.hpp's `metadata_readers`), and
+// one for the replay files of them all, for whoever lists or indexes recordings.
 std::vector<md::DemoReader> demo_metadata_readers();
 
 }  // namespace shooters_edge::client

@@ -18,6 +18,7 @@
 #include "brush/map.hpp"
 #include "shooters_edge/classic/lent_deaths.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
@@ -31,6 +32,7 @@
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/client/q2_live_eye.hpp"
+#include "shooters_edge/q2/client/q2_metadata.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
@@ -212,6 +214,7 @@ void obituaries(ge::shooter::ObituaryBook& book) {
 
 }  // namespace
 
+constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQ2MetadataReader};
 void q2_demo_board(const DemoState& s, DemoBoard& b);     // q2_demo_board.cpp
 const char* q2_demo_power(const DemoState& s, int slot);  // q2_demo_board.cpp
 extern const ClientModule q2_client_module;
@@ -222,6 +225,8 @@ const ClientModule q2_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q2,
     .demo_board = &q2_demo_board,
+    .metadata_readers = kMetadata,
+    .metadata_words = &q2_metadata_words,
     .demo_power = &q2_demo_power,
     .demo_words = "Quake II's recording (a block's length and the server data)",
     .modelless_is_hidden = true,

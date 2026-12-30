@@ -13,6 +13,7 @@
 
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
@@ -23,6 +24,7 @@
 #include "shooters_edge/q3/client/q3_demo_script.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_heard.hpp"
+#include "shooters_edge/q3/client/q3_metadata.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/client/q3_skies.hpp"
 #include "shooters_edge/q3/client/q3_windows.hpp"
@@ -77,6 +79,7 @@ const profiles::RemixArms* lent_arms(std::string_view items) {
 
 }  // namespace
 
+constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQ3MetadataReader};
 void q3_demo_board(const DemoState& s, DemoBoard& b);     // q3_demo_board.cpp
 const char* q3_demo_power(const DemoState& s, int slot);  // q3_demo_board.cpp
 extern const ClientModule q3_client_module;
@@ -86,6 +89,8 @@ const ClientModule q3_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
     .demo_board = &q3_demo_board,
+    .metadata_readers = kMetadata,
+    .metadata_words = &q3_metadata_words,
     .demo_power = &q3_demo_power,
     .sample_recording = &q3_sample_recording,
     .demo_follow = &Q3DemoEyes::follow,

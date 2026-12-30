@@ -65,10 +65,12 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    only at the end must reach the state before the last frame is read. Test it with a recording of a
    whole match, one stopped halfway, and one whose best player left early.
 9. **What a recording holds, as JSON** (`docs/demo-metadata/`): a `DemoWords` for the game over the
-   shared walk (`client/demo_metadata.hpp`), its reader in the module table's `metadata_readers`. The
+   shared walk (`client/demo_metadata.hpp`), named by the module table's `metadata_words` (a `.ged` is
+   read through it too), and its reader in `metadata_readers`. The
    walk brings the people, the clock, the scores and what the obituaries tell; the game's words say
    which lines or states begin and end a match, what day it was, and the statistics its server prints
-   or keeps in the file. Held to the schema by `shooters_edge_demo_metadata_test`.
+   or keeps in the file. Held to the schema by
+   `shooters_edge_demo_metadata_test` and `shooters_edge_demo_metadata_games_test`.
 10. **Action replays and autotrack**, from the first day the game has a multiview recording: the
    section below.
 

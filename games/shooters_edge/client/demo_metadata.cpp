@@ -9,15 +9,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
+#include "replay/demo_name.hpp"
+#include "replay/metadata_stream.hpp"
+#include "replay/series.hpp"
+#include "replay/stream.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_board.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
-
-using ge::classic::plain_text;
 
 constexpr double kClosing = 2;      // scores still settle this long after a match, s
 constexpr double kLoading = 30;     // back this soon round a level's load: never left, s
@@ -60,8 +64,8 @@ void DemoGather::stretch(const Seat& seat) {
 }
 
 void DemoGather::sit(Seat& seat, size_t slot, const DemoState& s) {
-  seat.raw_name = s.names[slot];
-  seat.raw_team = s.teams[slot];
+  seat.raw_name = (*roster_.names)[slot];
+  seat.raw_team = (*roster_.teams)[slot];
   seat.user = s.user[slot];
   seat.spectator = s.spectator[slot];
   seat.person = -1;
@@ -85,29 +89,31 @@ void DemoGather::leave(Seat& seat) {
 }
 
 void DemoGather::seats(const DemoState& s) {
+  const auto& names = *roster_.names;
+  const auto& teams = *roster_.teams;
   // Those who left first, so that one who comes back in another slot is known again.
   for (size_t k = 0; k < seats_.size(); k++) {
     Seat& seat = seats_[k];
     if (seat.person < 0) continue;
-    const bool gone = s.names[k].empty() || words_.nobody(s, k) || seat.user != s.user[k];
+    const bool gone = names[k].empty() || words_.nobody(s, k) || seat.user != s.user[k];
     if (gone) leave(seat);
   }
   for (size_t k = 0; k < seats_.size(); k++) {
     Seat& seat = seats_[k];
-    if (s.names[k].empty() || words_.nobody(s, k)) continue;
+    if (names[k].empty() || words_.nobody(s, k)) continue;
     if (seat.person < 0) {
       sit(seat, k, s);
-    } else if (seat.raw_name != s.names[k]) {
+    } else if (seat.raw_name != names[k]) {
       GatherPerson& p = people[static_cast<size_t>(seat.person)];
       if (std::ranges::find(p.other_names, p.raw_name) == p.other_names.end())
         p.other_names.push_back(p.raw_name);
-      std::erase(p.other_names, s.names[k]);
-      p.raw_name = seat.raw_name = s.names[k];
+      std::erase(p.other_names, names[k]);
+      p.raw_name = seat.raw_name = names[k];
     }
     GatherPerson& p = people[static_cast<size_t>(seat.person)];
-    if (seat.raw_team != s.teams[k] || seat.spectator != s.spectator[k]) {
+    if (seat.raw_team != teams[k] || seat.spectator != s.spectator[k]) {
       p.present.back().to_ms = static_cast<int64_t>(std::llround(line_.t * 1000));
-      seat.raw_team = s.teams[k];
+      seat.raw_team = teams[k];
       seat.spectator = s.spectator[k];
       stretch(seat);
     }
@@ -131,7 +137,7 @@ GatherRow& DemoGather::row_of(GatherMatch& m, size_t person) {
 GatherRow* DemoGather::row_named(GatherMatch& m, std::string_view plain, bool make) {
   GatherRow* found = nullptr;
   for (GatherRow& r : m.rows)
-    if (plain_text(people[r.person].raw_name) == plain) {
+    if (words_.plain(people[r.person].raw_name) == plain) {
       // One who left and another in the match under his name: the line is of the one who is there.
       if (found == nullptr || found->left) found = &r;
     }
@@ -158,12 +164,12 @@ GatherRow& DemoGather::row_raw(GatherMatch& m, std::string_view raw) {
 
 void DemoGather::team_score(GatherMatch& m, std::string_view plain, int64_t score) {
   for (GatherTeam& t : m.teams)
-    if (plain_text(t.raw_name) == plain) {
+    if (words_.plain(t.raw_name) == plain) {
       t.told_score = score;
       return;
     }
   for (const GatherRow& r : m.rows)
-    if (plain_text(r.raw_team) == plain) {
+    if (words_.plain(r.raw_team) == plain) {
       m.teams.push_back({r.raw_team, score});
       return;
     }
@@ -258,6 +264,7 @@ void DemoGather::levels(const DemoState& s) {
     m.end_s = line_.t;
     // The map changed under a match that was told to begin and not to end.
     if (m.told_begin) m.end = "aborted";
+    words_.level_over(*this, m, s);
   }
   if (running_ || closing_until_ >= 0) close_match();
   level_ = s.levels;
@@ -285,11 +292,13 @@ void DemoGather::play(const DemoState& s, double dt) {
     const Seat& seat = seats_[k];
     if (seat.person < 0 || seat.spectator) continue;
     GatherRow& r = row_of(m, static_cast<size_t>(seat.person));
-    if (r.score && *r.score != s.frags[k]) m.scored = true;
+    const int32_t score = (*roster_.scores)[k];
+    const bool told = (roster_.scores_told >> k & 1) != 0;
+    if (told && r.score && *r.score != score) m.scored = true;
     // The recording began in the middle of it.
-    if (level_ <= 1 && !m.told_begin && line_.t < 1 && s.frags[k] != 0) m.going_already = true;
-    r.score = s.frags[k];
-    if (s.ping[k] > 0) r.ping = s.ping[k];
+    if (level_ <= 1 && !m.told_begin && line_.t < 1 && told && score != 0) m.going_already = true;
+    if (told) r.score = score;
+    if (const int ping = (*roster_.pings)[k]; ping > 0) r.ping = ping;
     r.raw_team = seat.raw_team;
     r.left = false;
     if (!s.paused) r.played_s += dt;
@@ -302,64 +311,87 @@ void DemoGather::closing(const DemoState& s) {
   GatherMatch& m = matches_.back();
   if (s.intermission && m.intermission_s < 0) m.intermission_s = line_.t;
   if (line_.t > closing_until_) return;
+  const auto told = [&](size_t k) { return (roster_.scores_told >> k & 1) != 0; };
   bool any = false;
   for (size_t k = 0; k < seats_.size(); k++)
-    any = any || (seats_[k].person >= 0 && !seats_[k].spectator && s.frags[k] != 0);
+    any = any || (seats_[k].person >= 0 && !seats_[k].spectator && told(k) &&
+                  (*roster_.scores)[k] != 0);
   if (!any && !idle(m)) {
     closing_until_ = 0;  // emptied: what stands is final, though its closing words may still come
     return;
   }
   for (size_t k = 0; k < seats_.size(); k++)
     for (GatherRow& r : m.rows)
-      if (seats_[k].person == static_cast<int>(r.person) && !seats_[k].spectator && !r.left)
-        r.score = s.frags[k];
+      if (seats_[k].person == static_cast<int>(r.person) && !seats_[k].spectator && !r.left &&
+          told(k))
+        r.score = (*roster_.scores)[k];
 }
 
 // --- lines ---------------------------------------------------------------------------------------
 
-void DemoGather::death(const ge::shooter::Obituary& o) {
+void DemoGather::count_death(ge::shooter::FragKind kind, GatherRow* victim, GatherRow* killer,
+                             const std::string& weapon) {
   using Kind = ge::shooter::FragKind;
   GatherMatch& m = matches_.back();
-  GatherRow* victim = o.victim.empty() ? nullptr : row_named(m, o.victim);
-  GatherRow* killer = o.killer.empty() ? nullptr : row_named(m, o.killer);
-  const std::string name(o.kind == Kind::world ? "" : words_.weapon(o.weapon));
-  const auto weapon = [&](GatherRow& r) -> CountedWeapon* {
-    return name.empty() ? nullptr : &r.counted.weapons[name];
+  const auto with = [&](GatherRow& r) -> CountedWeapon* {
+    return weapon.empty() ? nullptr : &r.counted.weapons[weapon];
   };
   // Some mods word a team mate's death like any other.
   const bool mates =
-      o.kind == Kind::teamkill ||
-      (m.teamplay && o.kind == Kind::frag && victim != nullptr && killer != nullptr &&
+      kind == Kind::teamkill ||
+      (m.teamplay && kind == Kind::frag && victim != nullptr && killer != nullptr &&
        !victim->raw_team.empty() && victim->raw_team == killer->raw_team);
   if (victim != nullptr) {
     victim->counted.deaths++;
-    if (CountedWeapon* w = weapon(*victim); w != nullptr && o.kind == Kind::frag) w->deaths++;
-    if (o.kind == Kind::self) {
+    if (CountedWeapon* w = with(*victim); w != nullptr && kind == Kind::frag) w->deaths++;
+    if (kind == Kind::self) {
       victim->counted.suicides++;
-      if (CountedWeapon* w = weapon(*victim)) w->suicides++;
+      if (CountedWeapon* w = with(*victim)) w->suicides++;
     }
-    if (o.kind == Kind::world) victim->counted.world_deaths++;
+    if (kind == Kind::world) victim->counted.world_deaths++;
     if (mates && killer == nullptr) m.unnamed_killers.push_back(victim->raw_team);
   }
   if (killer == nullptr) return;
   if (mates) {
     killer->counted.team_kills++;
-    if (CountedWeapon* w = weapon(*killer)) w->team_kills++;
+    if (CountedWeapon* w = with(*killer)) w->team_kills++;
     if (victim == nullptr) m.unnamed_victims.push_back(killer->raw_team);
-  } else if (o.kind == Kind::frag) {
+  } else if (kind == Kind::frag) {
     killer->counted.kills++;
-    if (CountedWeapon* w = weapon(*killer)) w->kills++;
+    if (CountedWeapon* w = with(*killer)) w->kills++;
   }
+}
+
+void DemoGather::death(const ge::shooter::Obituary& o) {
+  GatherMatch& m = matches_.back();
+  GatherRow* victim = o.victim.empty() ? nullptr : row_named(m, o.victim);
+  GatherRow* killer = o.killer.empty() ? nullptr : row_named(m, o.killer);
+  count_death(o.kind, victim, killer,
+              std::string(o.kind == ge::shooter::FragKind::world ? "" : words_.weapon(o.weapon)));
+}
+
+void DemoGather::death_told(size_t victim, int killer, std::string_view weapon) {
+  using Kind = ge::shooter::FragKind;
+  if (!running_ || seated(victim) < 0) return;
+  GatherMatch& m = matches_.back();
+  const auto person = [&](int slot) { return static_cast<size_t>(seated(size_t(slot))); };
+  const Kind kind = killer < 0 ? Kind::world : size_t(killer) == victim ? Kind::self : Kind::frag;
+  row_of(m, person(int(victim)));  // both made before either is pointed at
+  if (kind == Kind::frag && seated(size_t(killer)) >= 0) row_of(m, person(killer));
+  count_death(
+      kind, &row_of(m, person(int(victim))),
+      kind == Kind::frag && seated(size_t(killer)) >= 0 ? &row_of(m, person(killer)) : nullptr,
+      std::string(kind == Kind::world ? "" : words_.weapon(weapon)));
 }
 
 void DemoGather::told_line(int level, std::string_view raw) {
   if (raw.empty()) return;
-  const std::string plain = plain_text(raw);
+  const std::string plain = words_.plain(raw);
   words_.line(*this, level, raw, plain);
   if (!running_ || level == 3 || raw.front() == '\x01') return;
   std::vector<std::string> names;
   for (const Seat& s : seats_)
-    if (s.person >= 0 && !s.spectator) names.push_back(plain_text(s.raw_name));
+    if (s.person >= 0 && !s.spectator) names.push_back(words_.plain(s.raw_name));
   if (const auto o = words_.book.read(plain, names)) death(*o);
 }
 
@@ -386,6 +418,8 @@ void DemoGather::look(Demo& d) {
   const double before = line_.t;
   line_.frame(s, s.levels != level_);
   if (s.map.empty()) return;
+  roster_ = {.names = &s.names, .teams = &s.teams, .scores = &s.frags, .pings = &s.ping};
+  words_.roster(s, roster_);
   levels(s);
   seats(s);
   play(s, line_.t - before);
@@ -416,17 +450,88 @@ bool DemoGather::read(Demo& d, md::Demo& out, std::string& error) {
   return r == DemoRead::end;
 }
 
-bool read_demo_metadata(std::span<const uint8_t> file, DemoWords& words, md::Demo& out,
+std::string DemoWords::plain(std::string_view raw) { return ge::classic::plain_text(raw); }
+
+std::unique_ptr<DemoWords> words_for(const Demo& d, std::string_view name) {
+  const ClientModule* m = d.state.module;
+  return m != nullptr && m->metadata_words != nullptr ? m->metadata_words(d, name) : nullptr;
+}
+
+bool demo_ending(std::string_view name, std::span<const std::string_view> endings) {
+  return std::ranges::any_of(endings, [&](std::string_view e) {
+    return name.size() >= e.size() &&
+           std::ranges::equal(name.substr(name.size() - e.size()), e, [](char a, char b) {
+             return (a >= 'A' && a <= 'Z' ? static_cast<char>(a + 32) : a) == b;
+           });
+  });
+}
+
+std::string demo_named_date(std::string_view name) {
+  const auto t = demo_day_name(name);
+  if (!t) return {};
+  std::string d = md::date_text(*t + ge::replay::local_utc_offset(*t));
+  d.pop_back();  // the Z: nobody said which zone
+  return d.ends_with("T12:00:00") ? d.substr(0, 10) : d;
+}
+
+namespace {
+
+// What the recorder of a replay file wrote about it, where its tracks say nothing.
+void add_recorders(md::Demo told, md::Demo& out) {
+  if (told.start) {
+    out.start = std::move(told.start);
+    std::erase_if(out.sources, [](const auto& s) { return s.first == "start"; });
+  }
+  if (!out.title) out.title = std::move(told.title);
+  if (!out.tags) out.tags = std::move(told.tags);
+  if (!out.server) out.server = std::move(told.server);
+  if (told.recording && told.recording->complete) {
+    if (!out.recording) out.recording.emplace();
+    out.recording->complete = told.recording->complete;
+  }
+  if (!told.players || !out.players) return;
+  for (md::Player& p : *out.players)
+    for (const md::Player& t : *told.players)
+      if (!p.bot && t.bot && t.name == p.name) p.bot = t.bot;
+}
+
+}  // namespace
+
+bool read_demo_metadata(std::span<const uint8_t> file, std::string_view name, md::Demo& out,
                         std::string& error) {
+  const bool ged = ge::replay::is_stream(file);
+  md::Demo told;
+  std::string why;
+  const bool says = ged && md::demo_of_stream(file, told, why);
+  if (says)
+    for (const auto& [key, value] : ge::replay::ged_meta(file))
+      if (key == md::kMetadataWord) {  // it describes itself
+        out = std::move(told);
+        return true;
+      }
   Demo d;
-  if (!open_demo({file.begin(), file.end()}, d, error)) return false;
-  return DemoGather(words).read(d, out, error);
+  std::unique_ptr<DemoWords> words;
+  if (open_demo({file.begin(), file.end()}, d, error)) words = words_for(d, name);
+  if (words == nullptr) {
+    if (!says) return false;
+    out = std::move(told);  // its recorder's word is all there is
+    return true;
+  }
+  if (ged) out.recording.emplace().type = "ged";
+  const bool whole = DemoGather(*words).read(d, out, error);
+  if (says) add_recorders(std::move(told), out);
+  return whole;
 }
 
 std::vector<md::DemoReader> demo_metadata_readers() {
   std::vector<md::DemoReader> all;
   for (const ClientModule* m : client_modules())
     for (const md::DemoReader* r : m->metadata_readers) all.push_back(*r);
+  static constexpr std::string_view kGed[] = {".ged"};
+  all.push_back({.endings = kGed,
+                 .mine = [](std::span<const uint8_t> file,
+                            std::string_view) { return ge::replay::is_stream(file); },
+                 .read = &read_demo_metadata});
   return all;
 }
 
