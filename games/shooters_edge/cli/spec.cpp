@@ -579,6 +579,7 @@ gc::Spec make() {
   s.prefs_app = "shooters_edge";
   s.asks_of = asks_of;
   s.masters.shipped = net::shipped_masters();
+  s.data_folder = data_folder;
   s.server_game_of = server_game_of;
   s.dedicated_words = dedicated_words;
   s.add_cvars = add_cvars;
