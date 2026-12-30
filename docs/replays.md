@@ -811,6 +811,10 @@ reads and writes it, which every program here uses:
 - **`replay/metadata_facts.hpp`**: the demo list's `RecordingFacts` from a `Demo`, so a game needs no
   second reader for DEMOS. The hub's row of a recording is read the same way.
 
+A server's recording holds every match that ended while it ran (M166): `record_frame` takes each match
+report with its place in the recording, the game adds its statistics (`ServerGame::demo_match`), and
+`record_finish` writes the whole under `metadata` in the final meta. The header's `start` dates it.
+
 ```
 <game>_cli replay metadata <demo>... [--write]
 <game>_cli replay index <folder> [--out=<file.json>] [--summary] [--again]

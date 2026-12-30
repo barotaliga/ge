@@ -7,7 +7,7 @@
 //
 // ge:summary What a .ged says about itself, by its generic words, as demo metadata
 // ge:keywords demo-metadata ged replay-file stream header trailer final-meta report
-// ge:keywords demo_of_stream stream_reader metadata-word
+// ge:keywords add_match demo_of_stream stream_reader metadata-word
 // ge:skill replay
 // ge:test tests/replay_metadata_index_test.cpp
 #pragma once
@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 
+#include "net/report.hpp"
 #include "replay/metadata_index.hpp"
 
 namespace ge::replay::metadata {
@@ -27,6 +28,10 @@ inline constexpr std::string_view kMetadataWord = "metadata";
 // `game` is the header's own word for the game; one that writes another name than the standard's
 // changes it. False with a line when it is no `.ged` or is damaged.
 bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error);
+
+// A match a server reported, added to the demo with its teams and players: `players` has the
+// report's, in its order. Somebody of an earlier match with the same name is the same player.
+Match& add_match(Demo& demo, const net::MatchReport& report);
 
 // The reader for a `.ged` of a game that brings none of its own: the last in a list of readers.
 const DemoReader& stream_reader();

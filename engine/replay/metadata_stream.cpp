@@ -36,19 +36,28 @@ Text text(std::string_view s) { return s.empty() ? Text() : Text(std::string(s))
 struct Gather {
   Demo& d;
   Match match;
+  size_t taken = 0;  // the match's rows a report has filled: two may bear one name
 
   MatchPlayer& player(std::string_view name) {
-    if (!d.players) d.players.emplace();
-    if (!match.players) match.players.emplace();
-    for (size_t i = 0; i < d.players->size(); i++)
-      if ((*d.players)[i].name == name) return (*match.players)[i];
-    Player p;
-    p.id = static_cast<int64_t>(d.players->size()) + 1;
-    p.name = name;
+    std::vector<MatchPlayer>& rows = match.players ? *match.players : match.players.emplace();
+    std::vector<Player>& all = d.players ? *d.players : d.players.emplace();
+    for (size_t i = taken; i < rows.size(); i++)
+      if (const Player* p = d.player(rows[i].player); p && p->name == name) return rows[i];
+    int64_t id = 0;
+    for (const Player& p : all) {
+      const bool here = std::any_of(rows.begin(), rows.end(),
+                                    [&p](const MatchPlayer& r) { return r.player == p.id; });
+      if (p.name == name && !here) id = p.id;
+    }
+    if (id == 0) {
+      Player p;
+      p.id = id = static_cast<int64_t>(all.size()) + 1;
+      p.name = name;
+      all.push_back(std::move(p));
+    }
     MatchPlayer row;
-    row.player = p.id;
-    d.players->push_back(std::move(p));
-    return match.players->emplace_back(std::move(row));
+    row.player = id;
+    return rows.emplace_back(std::move(row));
   }
   Team& team(std::string_view name) {
     if (!match.teams) match.teams.emplace();
@@ -86,6 +95,10 @@ struct Gather {
   }
 
   void report(const net::MatchReport& r) {
+    std::vector<MatchPlayer>& rows = match.players ? *match.players : match.players.emplace();
+    std::vector<Player>& all = d.players ? *d.players : d.players.emplace();
+    if (match.map.empty()) match.map = r.map;
+    if (!match.mode) match.mode = text(r.mode);
     match.duration_ms = r.duration_ms;
     if (r.start_s > 0) match.start = date_text(r.start_s);
     match.end = r.ended == net::MatchEnd::limit     ? "limit"
@@ -93,13 +106,17 @@ struct Gather {
                                                     : "aborted";
     for (const net::ReportTeam& t : r.teams) team(t.name).score = t.score;
     for (const net::ReportPlayer& p : r.players) {
-      MatchPlayer& row = player(p.name);
+      // Each of the report's rows is one player: the next in its order, moved up to stand there.
+      MatchPlayer& found = player(p.name);
+      MatchPlayer& row = rows[taken++];
+      std::swap(found, row);
       if (!p.team.empty()) row.team = p.team;
       row.score = p.score;
       row.deaths = p.deaths;
       row.played_ms = p.seconds * 1000;
       if (p.ping_avg > 0) row.ping_ms = p.ping_avg;
-      if (d.players) d.players->at(static_cast<size_t>(row.player - 1)).bot = p.bot;
+      for (Player& who : all)
+        if (who.id == row.player) who.bot = p.bot;
       Stats s;  // no kills: a report's frags are a sum with what was taken off
       s.suicides = std::max<int64_t>(p.suicides, 0);
       s.team_kills = std::max<int64_t>(p.team_kills, 0);
@@ -113,19 +130,22 @@ struct Gather {
   }
 
   void trailer(const Trailer& t) {
+    bool reported = false;
     for (const auto& [k, v] : t.meta) {
       if (k == "duration_ms") {
         d.duration_ms = whole(v);
-      } else if (k == "score") {
+      } else if (k == "score" && !reported) {
         const auto [name, score] = at_tab(v);
         player(name).score = whole(score);
-      } else if (k == "team_score") {
+      } else if (k == "team_score" && !reported) {
         const auto [name, score] = at_tab(v);
         team(name).score = whole(score);
       } else if (k == "report") {
         net::MatchReport r;
         std::string why;
-        if (net::report_from_text(v, r, why)) report(r);  // a damaged one is passed over
+        if (!net::report_from_text(v, r, why)) continue;  // a damaged one is passed over
+        report(r);
+        reported = true;  // the plain words after it say the same, by name alone
       }
     }
   }
@@ -168,6 +188,16 @@ bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error
       const std::string name = std::move(out.filename);
       out = std::move(own.demos.front());
       out.filename = name;
+      // What the header's words say beside it.
+      Demo plain;
+      Gather words{plain, {}};
+      words.header(r.header);
+      if (!out.game) out.game = plain.game;
+      if (!out.recording) out.recording = plain.recording;
+      if (!out.server) out.server = plain.server;
+      if (!out.start) out.start = plain.start;
+      if (!out.title) out.title = plain.title;
+      if (!out.tags) out.tags = plain.tags;
       return true;
     }
   Gather g{out, {}};
@@ -182,6 +212,13 @@ bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error
   if (!g.match.map.empty() || g.match.players || g.match.teams)
     out.matches.emplace().push_back(std::move(g.match));
   return true;
+}
+
+Match& add_match(Demo& demo, const net::MatchReport& report) {
+  Gather g{demo, {}};
+  g.report(report);
+  std::vector<Match>& all = demo.matches ? *demo.matches : demo.matches.emplace();
+  return all.emplace_back(std::move(g.match));
 }
 
 const DemoReader& stream_reader() {
