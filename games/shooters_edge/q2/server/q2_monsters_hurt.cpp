@@ -120,6 +120,16 @@ void quake_pain(Q2Server& s, Q2Monster& m, int e, float health, float damage, bo
 }
 #endif  // SE_BUILT_Q1
 
+int monster_harm(Q2Server& s, int from, int damage) {
+  const int i = from >= 0 ? monster_index(s, from) : -1;
+  if (i < 0 || s.monsters[size_t(i)].match_harm == 1) return damage;
+  Q2Monster& m = s.monsters[size_t(i)];
+  const float all = static_cast<float>(damage) * m.match_harm + m.match_left;
+  const int whole = static_cast<int>(all);
+  m.match_left = all - static_cast<float>(whole);
+  return whole;
+}
+
 bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir, bool splash,
                     const sh::Vec3f* point) {
   const int i = monster_index(s, e);
@@ -137,6 +147,8 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
     return true;
   }
   if (ent.gone || m.waiting || damage <= 0) return false;
+  damage = monster_harm(s, -2 - attacker, damage);
+  if (damage <= 0) return true;                  // short of a whole point yet
   if (m.down_step > 0 && !ent.box) return true;  // lying, to get up again: no blow finds it
   if (gz_untouchable(s, m)) return true;         // a wall turret still in its wall
   if (m.dead && k.end != End::corpse && k.end != End::crash) return true;  // a dying boss

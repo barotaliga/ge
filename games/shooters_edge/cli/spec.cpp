@@ -53,6 +53,7 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/kept_games.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/client/team_chat.hpp"
@@ -383,6 +384,8 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.install = a.basedir;
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx).string();
+  // Each game's folder, kept in a file of its own before it (client/kept_games.hpp).
+  for (const fs::path& f : cl::game_files(out.series)) out.first.push_back(f.string());
   // The game's own config over the series' (classic/game_configs.hpp), read last when it is there.
   // None there: the CLI never makes one, or the window would keep every later change in it.
   if (const auto* played = profiles::find_game(base_game(ctx).game); played != nullptr) {
