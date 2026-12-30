@@ -288,6 +288,7 @@ struct ServerFrame {
   double sent = 0;         // the network's time it was sent, s (negated once its ping counted)
   double server_time = 0;  // the server's time of the frame it showed
   bool entities = false;   // it carried an entity list
+  uint32_t turns = 0;      // the rules' turns of him told by it and those before it
   std::vector<EntityState> ents;
 };
 
@@ -390,8 +391,11 @@ struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields b
   // his next datagram (`turn_pending`, to `turn_to`, `turn_teleport` its kind), then, under the
   // high-lag teleport, his moves in flight turned until he acknowledges it (`lag`,
   // shooters_edge/classic/protocol/lag_turn.hpp). `last_yaw`: his last command's yaw, as he sent
-  // it.
+  // it. Under rules that turn by an offset (`RulesCommon::turns_by_offset`) his moves are left as
+  // he made them, and each packet says how many turns he had read (`turns_taken`): those told by
+  // the newest packet he acknowledged (`turns_told` now, `ServerFrame::turns` as each packet left).
   bool turn_pending = false, turn_teleport = false;
+  uint32_t turn_count = 0, turns_told = 0, turns_taken = 0;
   sh::Vec3f turn_to;
   cp::LagTurn lag;
   float last_yaw = 0;

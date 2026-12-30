@@ -6,6 +6,7 @@
 // ge:keywords q2 q2-runner run-command intermission frame-100ms fill-world world-rows mirror-pool
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_server_test.cpp
+#include <algorithm>
 #include <cstdlib>
 
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
@@ -15,11 +16,39 @@
 
 namespace shooters_edge::server {
 
+void turn_player(Q2Player& p, const int16_t (&want)[3]) {
+  for (int k = 0; k < 3; k++) {
+    p.move.delta_angles[k] = int16_t(want[k] - p.cmd_angles[k]);
+    p.forced_angles[k] = want[k];
+  }
+  p.forced = true;
+  p.turned = true;
+}
+
 using namespace detail::q2_server;
 
 namespace detail::q2_server {
 
-void run_command(Q2Server& s, int slot, const sh::MoveCmd& c) {
+void note_turns(Q2Server& s) {
+  constexpr float kDegreesATurn = 360.0f / 65536;
+  for (int i = 0; i < sh::kMaxClients; i++) {
+    Q2Player& p = s.players[i];
+    const bool living = s.clients[i].active && p.alive;
+    const int16_t(&now)[3] = p.move.delta_angles;
+    if (s.clients[i].active && (p.turned || !std::equal(now, now + 3, p.told_delta))) {
+      float to[3];
+      for (int k = 0; k < 3; k++) {
+        p.told_delta[k] = now[k];
+        to[k] = float(int16_t(p.cmd_angles[k] + now[k])) * kDegreesATurn;
+      }
+      p.turned = false;
+      s.tell_turn(i, s.alive[i] && living, {to[0], to[1], to[2]}, p.told_delta);
+    }
+    s.alive[i] = living;
+  }
+}
+
+void run_command(Q2Server& s, int slot, const sh::MoveCmd& c, int64_t turns_taken) {
   q2_mods_pre_think(s, slot);
   Q2Player& p = s.players[slot];
   if (s.clients[slot].spectator && s.intermission_at <= 0 && spectate_command(s, slot, c)) return;
@@ -36,10 +65,15 @@ void run_command(Q2Server& s, int slot, const sh::MoveCmd& c) {
   pm.s.gravity = static_cast<int16_t>(float(s.cvars.find("sv_gravity")->integer()) * p.gravity);
   pm.cmd = ge::classic::q2_command(c);  // the jump button the up move (q2_move.hpp)
   const bool takes_view = s.opt.clients_take_view || ((s.opt.view_takers >> slot) & 1u) != 0;
-  if (takes_view && p.forced && pm.cmd.angles[0] == p.forced_angles[0] &&
-      pm.cmd.angles[1] == p.forced_angles[1] && pm.cmd.angles[2] == p.forced_angles[2]) {
-    for (int16_t& d : pm.s.delta_angles) d = 0;  // the client took the turn as its own
-    p.forced = false;
+  if (takes_view && turns_taken >= 0) {  // what he has added himself comes off the view he names
+    int16_t added[3];
+    s.taken_offset(slot, turns_taken, added);
+    for (int k = 0; k < 3; k++) pm.cmd.angles[k] = int16_t(pm.cmd.angles[k] - added[k]);
+    if (!p.turned && turns_taken >= int64_t{s.turns[slot].count}) p.forced = false;
+  } else if (takes_view && p.forced &&  // a sender that says nothing: once he looks where turned
+             std::equal(p.forced_angles, p.forced_angles + 3, pm.cmd.angles)) {
+    for (int k = 0; k < 3; k++) pm.s.delta_angles[k] = p.told_delta[k] = 0;
+    p.forced = p.turned = false;
   }
   pm.changed = p.changed;
   ge::classic::q2_feel(pm, q2_move_feel(s, slot));
@@ -107,7 +141,7 @@ void take_packet(Q2Server& s, const sh::Packet& pk) {
       continue;
     }
     s.sv.ran.push_back({pk.client, pk.cmds[i]});  // for a recording's commands track
-    run_command(s, pk.client, pk.cmds[i]);
+    run_command(s, pk.client, pk.cmds[i], pk.turns_taken);
     spectate_follow(s, pk.client);  // the chase cameras on him, behind his new view
   }
   p.last_sequence = pk.sequence;
@@ -157,11 +191,7 @@ void start_intermission(Q2Server& s) {
     }
     p.move.type = ge::classic::Q2Type::freeze;
     const int16_t want[3] = {to_short_angle(look.x), to_short_angle(look.y), 0};
-    for (int k = 0; k < 3; k++) {
-      p.move.delta_angles[k] = int16_t(want[k] - p.cmd_angles[k]);
-      p.forced_angles[k] = want[k];
-    }
-    p.forced = true;
+    turn_player(p, want);
     p.changed = true;
     p.view_angles = {look.x, look.y, 0};
   }
@@ -366,6 +396,7 @@ void rules_frame(Q2Server& s) {
 }
 
 void fill_rows(Q2Server& s) {
+  note_turns(s);
   RulesWorld& w = s.world;
   w.time = s.level_time;
   w.paused = s.paused;
