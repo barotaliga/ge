@@ -285,8 +285,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     colour += galaxy(cel) * air * clear * (1.0 - max(cover, hidden));
     // Other worlds' moons as the moon is: the stars behind them hidden (`cover`), the air's light
     // in front of them kept.
-    colour = mix(colour, rods(colour), cover) +
-             (moon_disc(d, r, px) + other_moons(d, r, px).rgb) * clear / sky_lift();
+    if (cover > 0.0) {
+      colour = mix(colour, rods(colour), cover);
+    }
+    colour += (moon_disc(d, r, px) + other_moons(d, r, px).rgb) * clear / sky_lift();
   } else {
     let r = kGroundRadius + max(frame.eye.w, 0.0);
     if (frame.moon_light.z > 0.0) {

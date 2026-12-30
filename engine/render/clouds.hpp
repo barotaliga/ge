@@ -139,8 +139,8 @@ struct CloudPass {
   wgpu::Texture columns, domes;
   wgpu::TextureView columns_view, domes_view;
   uint32_t size = 0, layers = 0;
-  wgpu::Buffer march_block[kCloudLayers], draw_block;
-  wgpu::BindGroup map_group[kCloudLayers], march_group[kCloudLayers], lit_group, draw_group;
+  wgpu::Buffer march_block, draw_block;  // every layer's march; what the picture reads
+  wgpu::BindGroup map_group, march_group, lit_group, draw_group;
   // The frame's depth, and its height (the domes' size follows it).
   wgpu::TextureView depth;
   uint32_t height = 0;
