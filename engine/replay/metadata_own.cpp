@@ -1,0 +1,221 @@
+// A `.ged`'s own description, defined (metadata_own.hpp).
+//
+// ge:summary A .ged's own metadata defined: packed, taken off the file's end, written in, cut
+// ge:keywords demo-metadata embedded trailer tail-read zstd put_own own_of_file write_own cut_to
+// ge:skill replay
+// ge:test tests/replay_metadata_own_test.cpp
+#include "replay/metadata_own.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <utility>
+
+#include "core/file_time.hpp"
+#include "vfs/zstd.hpp"
+
+namespace ge::replay::metadata {
+
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr int64_t kTail = 64 << 10;             // the first read off a file's end
+constexpr int64_t kMostTrailer = 64 << 20;      // a longer trailer is damage
+constexpr size_t kMostText = size_t{32} << 20;  // the description unpacked
+
+bool read_at(std::ifstream& in, int64_t at, int64_t size, std::vector<uint8_t>& out) {
+  out.resize(static_cast<size_t>(size));
+  in.clear();
+  in.seekg(at);
+  in.read(reinterpret_cast<char*>(out.data()), size);
+  return static_cast<bool>(in);
+}
+
+// A length of time [from, to) as it lies in the part kept, or nothing when it is outside.
+bool into(int64_t& from, int64_t& to, int64_t cut_from, int64_t cut_to) {
+  if (to <= cut_from || from >= cut_to) return false;
+  from = std::max(from, cut_from) - cut_from;
+  to = std::min(to, cut_to) - cut_from;
+  return true;
+}
+
+// What only a match's end tells.
+void forget_end(Match& m) {
+  m.end.reset();
+  m.winner.reset();
+  m.level.reset();
+  m.overtimes.reset();
+  m.duration_ms.reset();
+  m.intermission_ms.reset();
+  if (m.teams)
+    for (Team& t : *m.teams) {
+      t.score.reset();
+      t.stats.reset();
+    }
+  if (m.players)
+    for (MatchPlayer& p : *m.players) {
+      p.score.reset();
+      p.deaths.reset();
+      p.ping_ms.reset();
+      p.played_ms.reset();
+      p.left.reset();
+      p.stats.reset();
+    }
+}
+
+bool cut_match(Match& m, int64_t whole, int64_t from, int64_t to) {
+  int64_t a = m.start_ms.value_or(0), b = m.end_ms.value_or(whole);
+  const bool starts_before = a<from, ends_after = b> to;
+  if (!into(a, b, from, to)) return false;
+  m.start_ms = a;
+  m.end_ms = b;
+  if (starts_before) m.cut_start = true;
+  if (m.intermission_ms) *m.intermission_ms -= from;
+  if (ends_after) {
+    m.cut_end = true;
+    forget_end(m);
+  }
+  if (m.pauses)
+    std::erase_if(*m.pauses, [&](Pause& p) { return !into(p.from_ms, p.to_ms, from, to); });
+  return true;
+}
+
+}  // namespace
+
+void put_own(Meta& final_meta, const Demo& demo) {
+  Demo d = demo;
+  d.filename.clear();
+  d.size.reset();
+  d.sha256.reset();
+  d.content_sha256.reset();
+  d.modified.reset();
+  d.url.reset();
+  const std::string text = write_metadata(d);
+  const std::vector<uint8_t> packed =
+      vfs::zstd_pack({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
+  std::erase_if(final_meta, [](const auto& w) { return w.first == kMetadataWord; });
+  final_meta.emplace_back(std::string(kMetadataWord), std::string(packed.begin(), packed.end()));
+}
+
+bool take_own(const Meta& final_meta, Demo& out) {
+  std::string why;
+  return take_own(final_meta, out, why);
+}
+
+bool take_own(const Meta& final_meta, Demo& out, std::string& why) {
+  why.clear();
+  for (const auto& [k, v] : final_meta) {
+    if (k != kMetadataWord) continue;
+    const std::span<const uint8_t> raw(reinterpret_cast<const uint8_t*>(v.data()), v.size());
+    std::vector<uint8_t> plain;
+    std::string_view text = v;
+    if (vfs::is_zstd(raw)) {
+      bool truncated = false;
+      if (!vfs::zstd_unpack(raw, plain, truncated, why, kMostText) || truncated) {
+        if (why.empty()) why = "it is cut short";
+        return false;
+      }
+      text = {reinterpret_cast<const char*>(plain.data()), plain.size()};
+    }
+    Metadata own;
+    if (!read_metadata(text, own, why) || own.index) return false;
+    out = std::move(own.demos.front());
+    return true;
+  }
+  return false;
+}
+
+bool own_of_file(const fs::path& path, Demo& out) {
+  std::ifstream in(path, std::ios::binary | std::ios::ate);
+  if (!in) return false;
+  const int64_t size = in.tellg();
+  std::vector<uint8_t> bytes;
+  if (size < 20 || !read_at(in, 0, 8, bytes) || !is_stream(bytes)) return false;
+  int64_t at = std::max<int64_t>(0, size - kTail);
+  if (!read_at(in, at, size - at, bytes)) return false;
+  const std::optional<int64_t> begins = trailer_offset(bytes, size);
+  if (!begins || size - *begins > kMostTrailer) return false;
+  if (*begins < at) {
+    at = *begins;
+    if (!read_at(in, at, size - at, bytes)) return false;
+  }
+  const std::optional<Trailer> end = read_trailer(bytes, at);
+  if (!end || !take_own(end->meta, out)) return false;
+  out.filename = path.filename().generic_string();
+  out.size = size;
+  std::error_code none;
+  const auto t = fs::last_write_time(path, none);
+  if (!none) out.modified = date_text(core::unix_seconds(t));
+  return true;
+}
+
+bool write_own(std::vector<uint8_t>& file, const Demo& demo, std::string& error) {
+  StreamReader r;
+  if (!read_stream_header(file, r, error)) return false;
+  StreamWriter w;
+  w.header = r.header;
+  w.out = &file;
+  Meta final_meta;
+  size_t ends = r.at;
+  Demo d = demo;
+  if (std::optional<Trailer> t = read_trailer(file)) {
+    // One this program cannot read may be of a later version of the standard, and say more.
+    Demo had;
+    if (std::string why; !take_own(t->meta, had, why) && !why.empty()) {
+      error = "the metadata in it is left as it is: " + why;
+      return false;
+    }
+    ends = static_cast<size_t>(trailer_offset(file, static_cast<int64_t>(file.size())).value_or(0));
+    w.index = std::move(t->index);
+    final_meta = std::move(t->meta);
+  } else {
+    BlockPeek b;
+    std::string why;
+    while (ends < file.size() && peek_block(file, ends, b, why) > 0) {
+      w.index.push_back({static_cast<int64_t>(ends), b.time_ms, b.keyframe});
+      ends += b.size;
+    }
+    if (!d.recording) d.recording.emplace();
+    d.recording->complete = false;  // closed now, and still not all of it
+  }
+  put_own(final_meta, d);
+  file.resize(ends);
+  stream_finish(w, final_meta);
+  return true;
+}
+
+void cut_to(Demo& demo, int64_t from_ms, int64_t to_ms) {
+  from_ms = std::max<int64_t>(from_ms, 0);
+  if (demo.duration_ms) to_ms = std::min(to_ms, *demo.duration_ms);
+  to_ms = std::max(to_ms, from_ms);
+  const int64_t whole = demo.duration_ms.value_or(to_ms);
+  if (from_ms == 0 && demo.duration_ms && to_ms == whole) return;
+  if (demo.matches) {
+    std::erase_if(*demo.matches, [&](Match& m) { return !cut_match(m, whole, from_ms, to_ms); });
+    demo.maps.reset();
+  }
+  if (demo.players)
+    std::erase_if(*demo.players, [&](Player& p) {
+      if (!p.present) return false;
+      std::erase_if(*p.present,
+                    [&](Stretch& s) { return !into(s.from_ms, s.to_ms, from_ms, to_ms); });
+      if (!p.present->empty()) return false;
+      for (const Match& m : known(demo.matches))
+        for (const MatchPlayer& row : known(m.players))
+          if (row.player == p.id) return false;
+      return true;
+    });
+  // A date known to the second moves with the start; a vaguer one still holds.
+  if (demo.start && demo.start->ends_with('Z'))
+    if (const auto s = date_seconds(*demo.start)) demo.start = date_text(*s + from_ms / 1000);
+  demo.duration_ms = to_ms - from_ms;
+  demo.size.reset();
+  demo.sha256.reset();
+  demo.content_sha256.reset();
+  demo.modified.reset();
+}
+
+}  // namespace ge::replay::metadata

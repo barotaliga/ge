@@ -140,3 +140,4 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - A new game's demo reader sets the state's module and keeps its own state in the demo's box. (games/shooters_edge/client/demo.hpp, games/shooters_edge/client/demo.cpp, games/shooters_edge/CMakeLists.txt)
 - Speed a demo up through its speed, never by scaling the frame's wall time. (games/shooters_edge/client/demo_playback.hpp)
 - Text that repeats the state is predicted from the state, not from the text. (games/shooters_edge/client/demo_v2.cpp)
+- A recording's description of itself is `put_own` and `own_of_file`; a new `kVersion` of the metadata standard adds a folder to `tests/golden/demo_metadata/` and changes none. (engine/replay/metadata_own.hpp, tests/replay_metadata_own_test.cpp)

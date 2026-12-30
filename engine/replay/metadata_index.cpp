@@ -5,6 +5,8 @@
 // ge:skill replay
 // ge:test tests/replay_metadata_index_test.cpp
 #include "replay/metadata_index.hpp"
+#include "replay/metadata_own.hpp"
+#include "replay/stream.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -49,6 +51,12 @@ std::string_view last_part(std::string_view path) {
 void problem(Demo& d, std::string line) {
   if (!d.problems) d.problems.emplace();
   d.problems->push_back(std::move(line));
+}
+
+bool describes_itself(std::span<const uint8_t> file) {
+  Demo d;
+  const std::optional<Trailer> end = is_stream(file) ? read_trailer(file) : std::nullopt;
+  return end && take_own(end->meta, d);
 }
 
 // What follows from the matches, where a reader did not say it.
@@ -142,6 +150,14 @@ struct Indexer {
 
   void one(const File& f) {
     if (keep(f)) return;
+    if (Demo d; ask.quick && own_of_file(f.path, d)) {
+      d.filename = f.name;
+      d.generator.reset();
+      d.generated.reset();
+      complete(d);
+      add(std::move(d), &IndexTally::read);
+      return;
+    }
     std::vector<uint8_t> bytes;
     if (!file_bytes(f.path, bytes)) {
       Demo d;
@@ -153,7 +169,8 @@ struct Indexer {
       return;
     }
     const std::string sha = assets::sha256_hex(bytes);
-    if (beside(f, sha)) return;
+    // A recording that describes itself is believed over a file beside it.
+    if (!describes_itself(bytes) && beside(f, sha)) return;
     if (may_hold_several(f.name) && several(f, bytes, sha)) return;
     Demo d;
     const Told how = read_demo(std::move(bytes), last_part(f.name), ask.readers, d);

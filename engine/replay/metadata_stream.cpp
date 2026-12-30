@@ -175,31 +175,37 @@ constexpr std::string_view kEndings[] = {".ged"};
 
 }  // namespace
 
+void add_header(Demo& demo, const StreamHeader& header) {
+  Demo plain;
+  Gather words{plain, {}};
+  words.header(header);
+  if (!demo.game) demo.game = plain.game;
+  if (!demo.recording) demo.recording = plain.recording;
+  if (!demo.server) demo.server = plain.server;
+  if (!demo.start) demo.start = plain.start;
+  if (!demo.title) demo.title = plain.title;
+  if (!demo.tags) demo.tags = plain.tags;
+  // The match that was on, where none is told of: its map, its mode and who played it.
+  if (demo.matches || demo.players) return;
+  demo.players = std::move(plain.players);
+  if (!words.match.map.empty() || words.match.players || words.match.teams)
+    demo.matches.emplace().push_back(std::move(words.match));
+}
+
 bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error) {
   StreamReader r;
   if (!read_stream_header(file, r, error)) return false;
   const std::optional<Trailer> end = read_trailer(file);
-  if (end)
-    for (const auto& [k, v] : end->meta) {
-      if (k != kMetadataWord) continue;
-      Metadata own;
-      std::string why;
-      if (!read_metadata(v, own, why) || own.index) break;  // the plain words say less, and still
-      const std::string name = std::move(out.filename);
-      out = std::move(own.demos.front());
-      out.filename = name;
-      // What the header's words say beside it.
-      Demo plain;
-      Gather words{plain, {}};
-      words.header(r.header);
-      if (!out.game) out.game = plain.game;
-      if (!out.recording) out.recording = plain.recording;
-      if (!out.server) out.server = plain.server;
-      if (!out.start) out.start = plain.start;
-      if (!out.title) out.title = plain.title;
-      if (!out.tags) out.tags = plain.tags;
-      return true;
-    }
+  Demo own;
+  if (end && take_own(end->meta, own)) {
+    own.filename = std::move(out.filename);
+    // Who wrote it into the file is not who reads it now.
+    own.generator.reset();
+    own.generated.reset();
+    out = std::move(own);
+    add_header(out, r.header);
+    return true;
+  }
   Gather g{out, {}};
   g.header(r.header);
   if (end) {

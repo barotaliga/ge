@@ -197,15 +197,14 @@ void record_finish(Recording& src, const Server& s) {
       src.summarised = true;
     }
   }
-  if (src.about.matches) {
-    src.about.duration_ms = ms_of(s) - src.first_ms;
-    if (!s.config.hostname.empty()) src.about.server.emplace().name = s.config.hostname;
-    replay::metadata::HowRecorded& how = src.about.recording.emplace();
-    how.type = "ged";
-    how.view = "multiview";
-    fin.emplace_back(std::string(replay::metadata::kMetadataWord),
-                     replay::metadata::write_metadata(src.about));
-  }
+  // THE RECORDING'S OWN DESCRIPTION, whole: a list reads it off the file's end alone.
+  src.about.duration_ms = ms_of(s) - src.first_ms;
+  replay::metadata::HowRecorded& how = src.about.recording.emplace();
+  how.type = "ged";
+  how.view = "multiview";
+  how.complete = true;
+  replay::metadata::add_header(src.about, src.writer.header);
+  replay::metadata::put_own(fin, src.about);
   replay::stream_finish(src.writer, fin);
   src.finished = true;
 }

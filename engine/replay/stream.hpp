@@ -23,7 +23,7 @@
 // ge:keywords replay-v2 replay-file stream container track block keyframe trailer index sync
 // ge:keywords meta chunk tv wire broadcast live late-joiner seek stream_writer stream_reader
 // ge:keywords stream_begin stream_add stream_end_block stream_finish read_stream_header
-// ge:keywords next_block read_trailer peek_block
+// ge:keywords next_block read_trailer peek_block trailer_offset
 // ge:skill replay
 // ge:test tests/replay_stream_test.cpp
 #pragma once
@@ -126,8 +126,10 @@ bool read_stream_header(std::span<const uint8_t> bytes, StreamReader& r, std::st
 // The next whole block into `b`. False at the end: the trailer, the bytes' end, or a block cut
 // short or damaged (`error` says which; empty at a clean end).
 bool next_block(StreamReader& r, Block& b, std::string& error);
-// The trailer, when the file has one.
-std::optional<Trailer> read_trailer(std::span<const uint8_t> bytes);
+// The trailer, when the file has one. `bytes` may be the file's end alone, from the byte `at` on.
+std::optional<Trailer> read_trailer(std::span<const uint8_t> bytes, int64_t at = 0);
+// Where the trailer begins in a file of `size` bytes, off its last ones; nothing when it has none.
+std::optional<int64_t> trailer_offset(std::span<const uint8_t> tail, int64_t size);
 // Whether `bytes` opens as a version 2 replay file.
 bool is_stream(std::span<const uint8_t> bytes);
 

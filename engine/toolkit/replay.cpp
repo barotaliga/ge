@@ -451,7 +451,8 @@ constexpr Flag kExportFlags[] = {
     {"list", "", "name the demos (level, map, player) and write none"}};
 
 constexpr Flag kMetadataFlags[] = {
-    {"write", "", "keep each demo's metadata in a file beside it, <demo>.json"}};
+    {"write", "", "keep each demo's metadata in a file beside it, <demo>.json"},
+    {"embed", "", "write it into the demo itself; a .ged can hold it, another format cannot"}};
 
 constexpr Flag kIndexFlags[] = {
     {"out", "<file.json>", "the index's file (default: demos.json in the folder)"},
@@ -484,6 +485,18 @@ constexpr Row kRows[] = {
      "every demo in a folder and its sub-folders read into one index, demos.json; run again, it "
      "reads only what is new or changed",
      kIndexFlags, "replay index demos --summary", "game-cli", run_index},
+    {"replay find",
+     "<folder|demos.json> [<word>...]",
+     1,
+     -1,
+     "see",
+     "the demos every word is found in, newest first: a player, map, team, server, mode, score "
+     "(30-12, score:>50) or date (2004-03, 2004..2006); map:dm3 looks in one place, '-bots' leaves "
+     "out. A .ged is told by the metadata in it, without reading the rest",
+     {},
+     "replay find demos razor map:dm2 2004",
+     "game-cli",
+     run_find},
 };
 
 }  // namespace
