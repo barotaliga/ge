@@ -103,7 +103,9 @@ right at the start, since each is hard to add under a finished scan:
    keeps anything per entity between frames (a clip's start, a wound, a body falling) remembers the
    count it last drew at and forgets it all when the count differs. A clock is no signal: the
    window's never goes back, and an entity that died at the time left is alive at the time sought.
-   Marks on walls stay.
+   Marks on walls stay. A drawer that shows someone COMING (an arrival's dust, a flash, a spawn) takes
+   whoever is there on the first frame after a jump as having stood there all along
+   (`fx_begin_within`): having forgotten them, it would otherwise see them all arrive.
 8. **`last_action_s`** is the last fight on or near the player followed (a shot that hit, damage, a
    kill, a flag taken), not any shot in the match, or it is never quiet. `hold` is set on the
    scoreboard, in a menu, on the live map, between maps, in a benchmark and in a film, whose length
