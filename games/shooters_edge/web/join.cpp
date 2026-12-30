@@ -26,6 +26,7 @@
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_players.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -318,6 +319,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     }
 
     const cl::DemoState& s = remote.demo.state;
+    ge::web::page_following(cl::followed_name(s));  // his row lit in the scores beside it
     if (step == net::RemoteStep::new_level) {
       say("Loading " + s.map + "...");
       std::vector<uint8_t> held;

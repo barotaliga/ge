@@ -182,6 +182,17 @@ struct HubSpec {
   std::function<std::string()> data_folder;
   std::function<std::vector<std::string>()> known_masters;
   std::span<const net::ShippedServer> shipped;  // the masters the game ships
+  // FINER FILES FOR A PLAIN PACK (finer.hpp): better ones the game makes of its own files (larger
+  // textures, letters, pictures), for a page to take over once it draws. `names`: the plain pack's
+  // files, of `game` ("" on a hub of one game). `out` gets every finer file made so far under the
+  // name the game's viewer looks for (relative, at most 55 characters); the hub never reads one.
+  // `more`: some are still being made; it is asked again after a minute while a page wants them.
+  // False: none, now or later. Asked on a thread of the hub's, one pack at a time, so it may take
+  // its time; work of minutes goes on a thread of the game's own and says so (core/busy.hpp: the
+  // pages show it). Unset: no page offers finer pictures.
+  std::function<bool(std::string_view game, std::span<const std::string> names,
+                     std::vector<std::pair<std::string, std::vector<uint8_t>>>& out, bool& more)>
+      finer_files;
   // The content paths a demo (its replay file's bytes) needs, '/'-separated, lower case; a name
   // ending in '/' takes the whole folder. False with the reason when the demo does not read.
   std::function<bool(std::span<const uint8_t> demo, std::vector<std::string>& names,

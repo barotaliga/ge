@@ -124,6 +124,8 @@ EM_JS(void, ge_web_ready, (int on), {
   if (Module.geReady) Module.geReady(on != 0);
 });
 
+EM_JS(int, ge_web_finer, (), { return Module.geFiner ? 1 : 0; });
+
 EM_JS(int, ge_web_reloaded, (), {
   const n = performance.getEntriesByType ? performance.getEntriesByType("navigation") : [];
   return n.length && n[0].type == "reload" ? 1 : 0;
@@ -604,6 +606,8 @@ std::vector<std::string> page_commands() {
 }
 
 void show_ready(bool ready) { ge_web_ready(ready ? 1 : 0); }
+
+bool page_finer() { return ge_web_finer() != 0; }
 
 bool page_reloaded() { return ge_web_reloaded() != 0; }
 

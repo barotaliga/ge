@@ -19,6 +19,7 @@
 #include "hub/archive.hpp"
 #include "hub/board.hpp"
 #include "hub/content.hpp"
+#include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
@@ -78,7 +79,7 @@ std::string watch_main() {
 // those and at most kMostPixels. The viewer takes it when it can (web/browser.hpp's
 // `canvas_resized`); until then the browser scales what it has. A press hands the keys back to the
 // canvas, so Space does not press the button again.
-std::string size_buttons() {
+std::string size_buttons(const HubSpec& spec) {
   constexpr int kLeastPixels = 1280 * 720, kMostPixels = 2560 * 1440;
   const auto button = [](const char* id, const char* title, const char* path) {
     return std::string("<button class=\"btn glyph\" type=\"button\" id=\"") + id + "\" title=\"" +
@@ -87,6 +88,10 @@ std::string size_buttons() {
            path + "\"/></svg></button>";
   };
   return "<span class=\"sizes\" id=\"sizes\" hidden>" +
+         (spec.finer_files
+              ? button("finer", "Finer pictures",
+                       "M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 2v5M16.5 4.5h5M19 17v4M17 19h4")
+              : std::string()) +
          button("theatre", "Theatre", "M2 6h20v12H2z") +
          button("fullscreen", "Fullscreen", "M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5") +
          "</span><script>(function(){var c=document.getElementById(\"view\");if(!c)return;"
@@ -111,8 +116,24 @@ std::string size_buttons() {
          // A window being dragged asks for one new size, once it stands still.
          "new "
          "ResizeObserver(function(){clearTimeout(later);later=setTimeout(fit,200);}).observe(v);"
+         "var g=document.getElementById(\"finer\");if(g){function tell(){"
+         "g.setAttribute(\"aria-pressed\",!!Module.geFiner);"
+         "g.title=Module.geFiner?\"Finer pictures: on\":\"Finer pictures: off\";"
+         "g.setAttribute(\"aria-label\",g.title);}g.onclick=function(){"
+         "Module.geFiner=!Module.geFiner;try{localStorage.setItem(\"finer\","
+         "Module.geFiner?\"1\":\"0\");}catch(e){}tell();c.focus();};tell();}"
          "f.hidden=!document.fullscreenEnabled;document.getElementById(\"sizes\").hidden=false;"
          "show();})();</script>";
+}
+
+// The viewer told to take the finer files (`--finer`), unless the visitor turned them off with the
+// button above; one who never chose gets them, but not on a connection the browser is to save.
+std::string finer_script(const HubSpec& spec) {
+  if (!spec.finer_files) return "";
+  return "<script>(function(){var on=null;try{on=localStorage.getItem(\"finer\");}catch(e){}"
+         "var n=navigator.connection;if(on===null)on=n&&n.saveData?\"0\":\"1\";"
+         "Module.geFiner=on==\"1\";if(Module.geFiner)Module.arguments.push(\"--finer\");})();"
+         "</script>";
 }
 
 std::string viewer_name(const HubSpec& spec) {
@@ -221,7 +242,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list +
-       "]};</script>" + page_settings_script();
+       "]};</script>" + page_settings_script() + finer_script(spec);
   // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
   // standing, as if it were still at it: say that it stopped, at what, and what it said last.
   h +=
@@ -437,7 +458,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
          " watching · " + status_key(tv->status, "delay_s") + " s behind</span>";
   }
-  h += size_buttons() + "</p>";
+  h += size_buttons(spec) + "</p>";
   if (!listed.empty()) {
     h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
          "same moment. Step off it with Next, Previous, Shuffle or the Playlist, and come back "
@@ -536,7 +557,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   }
   h += save_glyph("/" + row_path(*r));
   if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
-  h += size_buttons() + "</p></section><aside><h3>Players</h3><ul class=\"also\">";
+  h += size_buttons(spec) + "</p></section><aside><h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
     h += "<li>" + letters_html(skin, pl.name);
     if (!pl.team.empty()) h += " <small>" + html_escape(pl.team) + "</small>";
@@ -663,7 +684,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
                                    "--bots=" + std::to_string(kPlayBots)};
   add_game_arg(site, game, args);
   h += viewer_slot(site, spec, args, {title, look, site.stills, nullptr}, "", content, true);
-  h += "<p class=\"act\">" + play_buttons(spec, true) + size_buttons() + "</p>";
+  h += "<p class=\"act\">" + play_buttons(spec, true) + size_buttons(spec) + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -751,7 +772,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   }
   h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
        html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a>" +
-       play_buttons(spec, false) + size_buttons() + "</p>";
+       play_buttons(spec, false) + size_buttons(spec) + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -841,7 +862,7 @@ bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target,
                   const Site& site, Answer& out) {
   std::string path = target_path(target);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
-  if (content_answer(path, site, out, &spec)) return true;
+  if (finer_answer(path, site, out) || content_answer(path, site, out, &spec)) return true;
   if (plays_maps(spec) && path == "/play") {
     out = play_list(spec, site, picked_game(spec, target));
     return true;

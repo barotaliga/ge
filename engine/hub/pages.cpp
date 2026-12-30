@@ -189,8 +189,8 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
       if (own == 0 && !p->team.empty() && t.name == p->team) own = t.colour & 0xffffffu;
     char cell[48] = "<td>";
     if (own != 0) std::snprintf(cell, sizeof cell, "<td class=\"own\" style=\"--t:#%06x\">", own);
-    h += "<tr data-p=\"" + player_mark(p->name) + "\"><td>" + name + "</td>" + cell + letters_html(skin, std::to_string(p->score)) +
-         "</td><td>" +
+    h += "<tr data-p=\"" + player_mark(p->name) + "\"><td>" + name + "</td>" + cell +
+         letters_html(skin, std::to_string(p->score)) + "</td><td>" +
          letters_html(skin, p->flags & gn::kPlayerBot ? "-" : std::to_string(p->ping_ms)) +
          "</td></tr>";
   }
