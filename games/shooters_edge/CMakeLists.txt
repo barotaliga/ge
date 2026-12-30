@@ -656,11 +656,15 @@ endif()
 # the web build's `shooters_edge_viewer/`, the folder a hub's --viewer=<dir> serves. Beside it the
 # player (`shooters_edge_play`, docs/hub.md § Playing in a browser): the same viewer that also
 # plays a match on the page against bots (web/play.cpp, its server Quake's), kept apart
-# so a page that only watches downloads no server.
+# so a page that only watches downloads no server. A game whose broadcast needs a reader its
+# network row hands over puts the hand-over in its own `<id>/web/*.cpp`, compiled into both.
 if(TARGET shooters_edge_client_gpu)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp LIBS shooters_edge_client_gpu ge_tv)
+  set(se_web_sources "")
+  se_module_sources(se_web_sources web)
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp ${se_web_sources}
+                    LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
   ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/play.cpp
-                            web/join.cpp
+                            web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv
                     DEFINES SE_WEB_PLAY=1)
 endif()
