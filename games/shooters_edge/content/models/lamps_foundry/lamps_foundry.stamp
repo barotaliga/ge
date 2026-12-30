@@ -1,6 +1,6 @@
 # What lamps_foundry.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build lamps_foundry`; never edit it by hand.
 builder build.py 26176a60824e27e2
-source sculpt.py 3e5807aac969a6eb
+source sculpt.py 742f39a91fa7441a
 source ../../kit/lamp_kit.py 9e78c47a935ebb72
 source ../../kit/item_bake.py a022be06d5cb70ae
 source ../../kit/item_coat.py 0f7b23e437e67129

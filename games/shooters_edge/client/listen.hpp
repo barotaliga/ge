@@ -422,6 +422,7 @@ struct Listen {
   sh::SpeedJumpAid jump_aid;
   float speedjump_view = 0.5f;  // cl_speedjump_view
   bool forced = false;          // the server turned the view in the last frame
+  uint32_t turns_taken = 0;     // the rules' turns taken by `view` (RulesCommon::Turn::count)
   // The saves just written that wait for the picture of their moment, each with the map it was
   // made on (save_shot.hpp); the window takes them with the next frame it draws of that map.
   struct SaveDue {

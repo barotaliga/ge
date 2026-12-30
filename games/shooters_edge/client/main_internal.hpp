@@ -412,6 +412,7 @@ struct MainLate {
   ServerRemix told;          // a server's or a demo's remix, not the player's own (remix.hpp)
   RemixPlayed remix_played;  // the cr_ settings the map played started with (remix_live.hpp)
   std::string worn_said;     // the last worn_line printed (worn_news)
+  std::string missing_said;  // the last missing_games_line printed
   std::string lent_map;      // whose map is played, as the enhancing was told (tell_lent_map)
   // The remix's files as opened: cr_enabled, cr_expansions, the grapple or the techs asked for.
   std::tuple<bool, bool, bool> remix_open{false, true, false};
@@ -676,8 +677,9 @@ void tell_lent_map(MainRun& r);
 bool use_pictures(MainRun& r, shooters_edge::client::ClassicPictures pics, bool say);
 bool load_pictures(MainRun& r, bool say);
 void mic_frame(MainRun& r, double t);
-// `page_pointer`: a game's page is up that draws a pointer of its own.
-void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool page_pointer);
+// `no_pointer`: none of the system's over the picture (a game's page is up that draws its own, a
+// demo is watched with its play bar away).
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool no_pointer);
 void bar_chat_lines(MainRun& r, GameScreen& bar, const shooters_edge::hud::Status& status);
 
 // The remix `asked` worn: by the next map (`starting`), or by the one played (`reopened`: worn

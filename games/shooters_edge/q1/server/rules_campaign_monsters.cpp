@@ -475,7 +475,7 @@ void wizard_pain(A& q) {
   const int32_t me = q.self();
   const float health = q.f(me, q.L.f.health);
   float had = q.f(me, f_last_health);
-  if (had < health) had = 80;  // the first blow (none kept yet)
+  if (had < health) had = q.f(me, q.L.f.max_health);  // the first blow (none kept yet)
   q.set_f(me, f_last_health, health);
   hold_pain(q, q1_mind::pain_of("monster_wizard").wait);
   q.sound(me, kChanVoice, q.s(s_wizard_wpain_wav), 1, kAttnNorm);

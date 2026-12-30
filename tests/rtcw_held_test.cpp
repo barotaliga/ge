@@ -302,6 +302,35 @@ TEST(rtcw_held_place_moves) {
   CHECK(near(left, 0.035f) && near(right, -0.035f));  // two degrees each way
 }
 
+TEST(rtcw_held_stands_still_when_the_player_asks) {
+  cl::RtcwHeldSway sway;
+  sway.speed = 200, sway.bob = 1;
+  sway.landing = -8, sway.landed_ms = 150;
+  sway.now_ms = 1500;
+  sway.swing = sway.drift = 0;
+  const mo::TagPose still = cl::rtcw_held_place(gc::kRtcwWeaponMp40, sway);
+  CHECK(near(still.origin[2], 0));
+  CHECK(near(still.axis[0][1], 0) && near(still.axis[0][2], 0) && near(still.axis[1][2], 0));
+}
+
+// Through a narrower lens of its own the weapon is wider and higher about the middle of the
+// screen, by the same share at every depth, and no nearer.
+TEST(rtcw_held_has_a_lens_of_its_own) {
+  cl::RtcwHeldSway sway;
+  sway.eye[0] = 100, sway.eye[2] = 40;
+  sway.angles[1] = 90;  // along +y: right is +x
+  sway.offset[0] = 10, sway.offset[1] = -3, sway.offset[2] = -4;
+  const mo::TagPose plain = cl::rtcw_held_place(gc::kRtcwWeaponMp40, sway);
+  sway.widen = 1.5f;
+  const mo::TagPose wide = cl::rtcw_held_place(gc::kRtcwWeaponMp40, sway);
+  CHECK(near(wide.origin[1], plain.origin[1]));
+  CHECK(near(wide.origin[0] - 100, 1.5f * (plain.origin[0] - 100)));
+  CHECK(near(wide.origin[2] - 40, 1.5f * (plain.origin[2] - 40)));
+  CHECK(near(std::hypot(wide.axis[0][0], wide.axis[0][1], wide.axis[0][2]), 1));
+  CHECK(near(std::hypot(wide.axis[1][0], wide.axis[1][1], wide.axis[1][2]), 1.5f));
+  CHECK(near(std::hypot(wide.axis[2][0], wide.axis[2][1], wide.axis[2][2]), 1.5f));
+}
+
 // Leaning rolls the weapon back, each by its share, and points it down.
 TEST(rtcw_held_leaning) {
   cl::RtcwHeldSway sway;

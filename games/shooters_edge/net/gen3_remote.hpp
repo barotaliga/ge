@@ -631,7 +631,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   if (q.view_new) st.module_view = q.view_new;  // as read, until it is drawn between below
   // The drawn view: the hands' angles and the turn the server holds for the player.
   if (!st.intermission && end.stream.newest.valid)
-    st.angles = r.view + G::turn(end.stream.newest.player);
+    st.angles = r.view + (r.held_turn = G::turn(end.stream.newest.player));
   if (st.map.empty()) return RemoteStep::waiting;
   if (st.levels != r.levels) {
     if (!fresh) return RemoteStep::waiting;

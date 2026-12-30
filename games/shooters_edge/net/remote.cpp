@@ -558,6 +558,24 @@ void remote_rcon_step(Remote& r, double now_s, std::vector<std::string>& said) {
   a.opened = false;
 }
 
+bool follow_due(Remote& r, bool free, int players) {
+  constexpr int64_t kAskUs = 2'000'000;
+  constexpr int kMostAsks = 3;
+  Remote::FirstFollow& f = r.first_follow;
+  if (!f.on) return false;
+  const sh::MoveCmd& h = r.hands;
+  if (!free || r.taps != 0 || h.buttons != 0 || h.forward != 0 || h.side != 0 || h.up != 0) {
+    f.on = false;
+    return false;
+  }
+  if (players != f.players) f = {.on = true, .players = players};
+  if (players <= 0 || f.asks >= kMostAsks || (f.asks > 0 && r.now_us - f.asked_us < kAskUs))
+    return false;
+  f.asks++;
+  f.asked_us = r.now_us;
+  return true;
+}
+
 void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg) {
   remote_disconnect(r);
   r.transport = &t;
@@ -566,7 +584,14 @@ void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const 
   r.trace.where = r.server_name;
   if (const NetModule* module = join_module(r); module != nullptr) {
     r.joined = module;
-    module->remote_start(r, cfg);
+    // The window's or the page's files when the join brings no reader of its own: without them the
+    // map's checksum is 0, and a server that checks maps lets nobody in with that.
+    JoinConfig with_files = cfg;
+    if (!with_files.read_file && r.read_file)
+      with_files.read_file = [&r](const std::string& gamedir, const std::string& path) {
+        return r.read_file ? r.read_file(gamedir, path) : std::vector<uint8_t>{};
+      };
+    module->remote_start(r, with_files);
   }
 }
 
@@ -614,6 +639,7 @@ void remote_disconnect(Remote& r) {
   }
   if (r.transport == &r.own) gn::close_transport(r.own);
   r.transport = nullptr;
+  r.held_turn = {};
   r.active = false;
 }
 
@@ -765,7 +791,17 @@ std::string remote_status(const Remote& r) {
 
 void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState& in,
                   const client::ControlSettings& c, double dt) {
-  client::turn_view(in, m, c, dt, r.view);
+  // The hands turn the view he sees, the server's turn in it: the pitch is held within its limits
+  // there, not in the part of it sent. (Held in that part, a teleport walked into looking down
+  // left him short of the range one way and turning past it, unseen, the other.)
+  const sh::Vec3f held = r.held_turn;
+  sh::Vec3f view = r.view + held;
+  while (view.x > 180) view.x -= 360;
+  while (view.x < -180) view.x += 360;
+  client::ControlSettings feel = c;
+  if (r.joined != nullptr && r.joined->pitch_limit > 0)
+    feel.pitch_limit = std::min(feel.pitch_limit, r.joined->pitch_limit);
+  client::turn_view(in, m, feel, dt, view);
   r.mouse_x += in.mouse.dx;
   r.mouse_y += in.mouse.dy;
   sh::MoveCmd cmd = client::read_controls(m, in, c);
@@ -781,8 +817,9 @@ void remote_hands(Remote& r, const client::Moves& m, const ge::input::InputState
       at = &middle;
     }
   }
-  client::aim_turn_view(c, r.aim_turn, r.view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
+  client::aim_turn_view(c, r.aim_turn, view, st.eye, at, (cmd.buttons & sh::kButtonAttack) != 0,
                         dt);
+  r.view = view - held;
   // A server that takes weapons by name (Quake II's) gets a weapon key's number as `use <name>`.
   if (r.joined != nullptr && cmd.impulse != 0)
     if (const std::string use = r.joined->weapon_command(cmd.impulse); !use.empty()) {

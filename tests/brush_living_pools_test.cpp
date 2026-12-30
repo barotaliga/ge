@@ -124,8 +124,8 @@ TEST(a_pool_the_day_lights_leaves_the_day_to_its_shader) {
   CHECK(!ba::pool_specs(w)[size_t(pond)].day);
 }
 
-// What glows is a lamp of its room and keeps its own look.
-TEST(lava_and_slime_have_no_grid) {
+// Lava is the lamp of its room and keeps its own look; slime is lit by the room as water is.
+TEST(slime_has_a_grid_and_lava_has_none) {
   const ba::Scene s = fixture_scene();
   const ba::LiquidRows rows;
   const ba::LiquidWorld w = ba::liquid_world(s, rows);
@@ -135,7 +135,22 @@ TEST(lava_and_slime_have_no_grid) {
   CHECK(ba::living_pools(s.map, light, ba::pool_specs(w))[size_t(lava)].empty());
   ba::LiquidWorld slime = w;
   slime.kinds[size_t(lava)] = ba::kSlime;
-  CHECK(ba::living_pools(s.map, light, ba::pool_specs(slime))[size_t(lava)].empty());
+  const rl::PoolLight grid = ba::living_pools(s.map, light, ba::pool_specs(slime))[size_t(lava)];
+  CHECK(!grid.empty());
+  // Under the lamp it is brighter than in its corner, nearly grey, and never past the most.
+  std::vector<float> lit;
+  const float levels[1] = {1};
+  rl::light_pool(grid, levels, {}, light.world.scene, nullptr, lit);
+  const size_t middle = size_t((grid.nz / 2) * grid.nx + grid.nx / 2) * 3;
+  const auto luma = [&] {
+    return 0.2126 * lit[middle] + 0.7152 * lit[middle + 1] + 0.0722 * lit[middle + 2];
+  };
+  const double before = luma(), warm = lit[middle] - lit[middle + 2];
+  CHECK(before > 0.2 && warm > 0);
+  ba::slime_light(lit);
+  const double eased = 1 / (1 + before / ba::kSlimeMost);
+  CHECK(std::fabs(luma() - before * eased) < 1e-5 * before && luma() < ba::kSlimeMost);
+  CHECK(std::fabs(lit[middle] - lit[middle + 2] - ba::kSlimeTint * warm * eased) < 1e-4 * warm);
 }
 
 TEST(the_work_ends_when_it_is_told_to) {

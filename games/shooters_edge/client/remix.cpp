@@ -28,6 +28,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_order.hpp"
+#include "shooters_edge/client/remix_borrowed.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
@@ -201,11 +202,22 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .fallback = "",
               .flags = kServerSetting,
               .help = "Whose monsters a map is played with under classic remix, each with its own "
-                      "health, attacks and sounds, from the next map.",
+                      "attacks, speed and sounds, from the next map.",
               .kind = ge::console::CvarKind::text,
               .values = kMonsterValues,
-              .related = "cr_items cr_expansions"},
+              .related = "cr_monsters_match cr_items cr_expansions"},
              &out->monsters);
+  cvars.bind({.name = "cr_monsters_match",
+              .fallback = "1",
+              .flags = kServerSetting,
+              .help = "Whether another game's monsters are as hard as the ones they replace under "
+                      "classic remix: they have those ones' health and do as much harm, from the "
+                      "next map.",
+              .kind = ge::console::CvarKind::boolean,
+              .values = "0: each monster keeps its own game's health and damage; 1: those of the "
+                        "monster whose place it takes (the default)",
+              .related = "cr_monsters"},
+             &out->monsters_match);
   cvars.bind({.name = "cr_menu",
               .fallback = "",
               .flags = ge::console::kArchive,
@@ -529,7 +541,8 @@ std::string_view flag_things_of(std::string_view asked, const RemixFiles& r,
 
 }  // namespace
 
-bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played) {
+bool remix_dress(RemixFiles& r, const RemixSettings& asked, std::string_view played) {
+  const RemixSettings s = remix_there(asked, r.state, played);
   const profiles::RemixArsenal* worn = r.mod_rules ? nullptr : worn_arsenal(s, r.state, played);
   const profiles::RemixLooks* looks = r.mod_rules ? nullptr : worn_looks(s, r.state, played);
   const profiles::RemixArms* arms =
@@ -571,10 +584,10 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
                       (s.sounds.empty() || items_game(s, played) == heard);
   if (worn == r.worn && looks == r.looks && arms == r.arms && ours == r.ours &&
       figure == r.figure && physics == r.physics && heard == r.heard && monsters == r.monsters &&
-      menu == r.menu && charset == r.charset && crosshair == r.crosshair && voice == r.voice &&
-      awards == r.awards && bots == r.bots && body == r.body && hurt == r.hurt &&
-      hitsound == r.hitsound && grapple == r.grapple && techs == r.techs &&
-      things == r.things_heard)
+      s.monsters_match == r.monsters_match && menu == r.menu && charset == r.charset &&
+      crosshair == r.crosshair && voice == r.voice && awards == r.awards && bots == r.bots &&
+      body == r.body && hurt == r.hurt && hitsound == r.hitsound && grapple == r.grapple &&
+      techs == r.techs && things == r.things_heard)
     return false;
   r.body = body;
   r.hurt = hurt;
@@ -587,6 +600,7 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   r.heard = heard;
   r.things_heard = things;
   r.monsters = monsters;
+  r.monsters_match = s.monsters_match;
   r.menu = menu;
   r.charset = charset;
   r.crosshair = crosshair;
@@ -656,8 +670,10 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
   if (r.played == "rtcw")
     out.emplace_back("cr_items_look", r.ours != nullptr && r.ours->drawn ? ge::classic::kOwnThings
                                                                          : std::string_view());
-  if (!profiles::renames_monsters(r.played))
+  if (!profiles::renames_monsters(r.played)) {
     out.emplace_back("sv_monsters", std::string(monsters_worn_over(r)));
+    out.emplace_back("cr_monsters_match", r.monsters_match ? "1" : "0");
+  }
   // The installs whose maps the server may play, each by the setting that names it.
   if (!r.state.on) return out;
   out.emplace_back(basedir_setting(r.state.other), r.state.other_basedir);
@@ -697,6 +713,7 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   tell("cr_player_collision", r.body);
   tell("cr_sounds", r.heard);
   tell("cr_monsters", r.monsters);
+  if (!r.monsters_match) out.emplace_back("serverinfo cr_monsters_match 0");
   tell("cr_announcer", r.voice);
   tell("cr_awards", r.awards);
   tell("cr_bots", r.bots);
@@ -717,6 +734,7 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
     if (k == "cr_player_collision") s.collision = v;
     if (k == "cr_sounds") s.sounds = v;
     if (k == "cr_monsters") s.monsters = v;
+    if (k == "cr_monsters_match") s.monsters_match = v != "0";
     if (k == "cr_announcer") s.announcer = v;
     if (k == "cr_awards") s.awards = v;
     if (k == "cr_bots") s.bots = v;

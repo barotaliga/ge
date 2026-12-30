@@ -13,6 +13,11 @@
 // its session. An open session is its own keepalive (QUIC closes it when the page is gone), so a
 // page that stops for a while keeps its place.
 //
+// A session's datagrams are smaller than a game's largest, so one that does not fit goes as two
+// pieces and is joined at the far end, both ways (net/pieces.hpp), for a page whose path says it
+// reads them (`&pieces=1`, which engine/web's `wt_open` adds). For a page that does not say so,
+// one from before the pieces, such a datagram is dropped, counted (`too_big`) and logged once.
+//
 //   WebForward w; web_forward_start(w, cert, bind, config, open_upstream, &error);
 //   every frame: web_forward_update(w, now_us)      at the end: web_forward_close(w)
 //
@@ -20,7 +25,7 @@
 //
 // ge:summary The forwarder's WebTransport face: each page's session sent on to its server as UDP
 // ge:keywords webtransport forward web-forward page play-in-browser session datagram pipe hop
-// ge:keywords to-query session-address
+// ge:keywords to-query session-address pieces too_big
 // ge:skill net
 // ge:test tests/webtransport_forward_test.cpp
 #pragma once
@@ -33,6 +38,7 @@
 
 #include "forward/forward.hpp"
 #include "net/address.hpp"
+#include "net/pieces.hpp"
 #include "net/transport.hpp"
 #include "webtransport/certificate.hpp"
 #include "webtransport/endpoint.hpp"
@@ -46,7 +52,7 @@ using forward::path_destination;
 
 struct WebForwardStats {
   uint64_t opened = 0, refused = 0, closed = 0, datagrams_in = 0, datagrams_out = 0;
-  uint64_t too_big = 0;  // an answer bigger than a session's datagram: dropped
+  uint64_t too_big = 0;  // an answer its session could not carry, in pieces or not: dropped
 };
 
 struct WebForward {
@@ -56,7 +62,11 @@ struct WebForward {
   };
   struct Session {
     uint32_t number = 0;
-    net::Address peer;  // the page's
+    net::Address peer;    // the page's
+    bool pieces = false;  // its page reads a datagram in two pieces
+    uint64_t too_big = 0;
+    net::PieceSplit out{kMaxDatagram};
+    net::PieceJoin in;
   };
   net::Transport socket;  // the WebTransport server's UDP socket
   Server server;

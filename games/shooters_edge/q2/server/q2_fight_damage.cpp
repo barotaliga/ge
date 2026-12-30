@@ -312,6 +312,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
     const float push = push_of(weapon, knockback, attacker == target);
     pack(p.move.velocity, unpack(p.move.velocity) + dir * push);
   }
+  if (attacker < 0) damage = monster_harm(s, s.blow_from, damage);
   if (damage == 0) return;  // the push lands
   damage = tech_harm_done(s, attacker, damage);
   // Ground Zero's spheres: a defender halves the blow before anything else saves any of it.

@@ -239,15 +239,18 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::vector<client::DemoEntity> ents_old, ents_new;
   std::vector<client::DemoEntity> players_old, players_new;  // Quake II's players, the same way
   gn::Transport own;                                         // remote_connect's UDP socket
-  client::Demo demo;          // the recording read back: what the window draws
-  client::QwIgnore ignore;    // the chat ignore lists over its players (chat_ignore.hpp)
-  int levels = 0;             // level starts drawn
-  int replayed = 0;           // prediction: the moves it ran past the acknowledged one
-  int others = 0;             // other players predicted the last step
-  int others_msec = 0;        // the most milliseconds one of them was run forward the last step
-  int lerped = 0;             // entities drawn between two frames the last step
-  int map_tries = 0;          // joins again with another version of the server's map
-  sh::Vec3f view;             // the player's angles, degrees (sent with every move)
+  client::Demo demo;        // the recording read back: what the window draws
+  client::QwIgnore ignore;  // the chat ignore lists over its players (chat_ignore.hpp)
+  int levels = 0;           // level starts drawn
+  int replayed = 0;         // prediction: the moves it ran past the acknowledged one
+  int others = 0;           // other players predicted the last step
+  int others_msec = 0;      // the most milliseconds one of them was run forward the last step
+  int lerped = 0;           // entities drawn between two frames the last step
+  int map_tries = 0;        // joins again with another version of the server's map
+  sh::Vec3f view;           // the player's angles, degrees (sent with every move)
+  // The turn the server adds to `view` (Quake II's and Quake III Arena's delta angles, a teleport
+  // foreseen included): he looks along the two together. Zero where the view is the server's own.
+  sh::Vec3f held_turn;
   sh::AimTurn aim_turn;       // the aim help's turn of the view (shooter/aim_turn.hpp)
   sh::Vec3f prediction;       // the player's predicted origin, the correction not added
   sh::MoveState ahead;        // the player's whole predicted state (the easy jump's help reads it)
@@ -296,10 +299,17 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   ge::classic::OriginalPrediction original;
   const std::vector<sh::BrushModel>* original_for = nullptr;
   int original_level = -1;
-  sh::MoveCmd hands;         // the window's command, sent at the next tick (an impulse held to it)
-  uint8_t taps = 0;          // buttons down in a window frame since the last tick, sent with it
-  bool walking = false;      // the hands move at a walk (`cl_run` against `+speed`)
-  bool keys_caught = false;  // the console, a menu or a chat line has the keys
+  sh::MoveCmd hands;  // the window's command, sent at the next tick (an impulse held to it)
+  uint8_t taps = 0;   // buttons down in a window frame since the last tick, sent with it
+  // A spectator just joined, on a server whose own rules hold the camera (`follow_due`).
+  struct FirstFollow {
+    bool on = false;  // still to follow somebody by itself
+    int players = 0;  // how many there were when last asked, and how often since
+    int asks = 0;
+    int64_t asked_us = 0;
+  } first_follow;
+  bool walking = false;             // the hands move at a walk (`cl_run` against `+speed`)
+  bool keys_caught = false;         // the console, a menu or a chat line has the keys
   double mouse_x = 0, mouse_y = 0;  // the pointer's counts since the last command sent
   std::vector<SentCommand> sent;    // this join's commands with their counts (match_record.hpp)
   // The game's files as the server's game folder holds them (ClientConfig::read_file: the map's
@@ -440,6 +450,12 @@ bool remote_connect(Remote& r, const std::string& address, const JoinConfig& cfg
 // Joins over a transport already open (the simulated network's, in tests and labs); on a module's
 // own protocol when `r.game` names one.
 void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg);
+// THE FIRST FOLLOW, for a game whose server holds a spectator's camera (Quake II's, Quake III
+// Arena's; QuakeWorld's client holds its own, q1/net/qw_follow.hpp): true when a spectator who has
+// just joined should ask the server for a player to follow. `free` he flies free, `players` the
+// others in the game. Asked every two seconds, three times at most until their number changes;
+// over once he follows somebody, or presses or moves himself.
+bool follow_due(Remote& r, bool free, int players);
 // Logs in by the account file at `path` on every server whose master it names (the window's: the
 // game CLI's `<state>/account.txt`). `unix_us` is the wall clock (the ask runs on it, apart from
 // the game's tick clock); `link`, when given, is the socket the master is asked over (the simulated

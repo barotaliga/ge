@@ -88,6 +88,7 @@ constexpr Choice kRulesets[] = {
 // Whose the monsters are (profiles/remix_monsters.hpp).
 constexpr Choice kRemixMonsters[] = {
     {"own", ""}, {"Quake", "q1"}, {"Quake II", "q2"}, {"Wolfenstein", "rtcw"}};
+constexpr Choice kRemixMatch[] = {{"own", "0"}, {"as replaced", "1"}};
 constexpr Choice kRemixItems[] = {{"own", ""},
                                   {"Quake", "q1"},
                                   {"Quake II", "q2"},
@@ -533,6 +534,7 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_grapple", "grapple", kRemixFlag),
     spin("remix", "cr_techs", "techs", kRemixFlag),
     spin("remix", "cr_monsters", "monsters", kRemixMonsters),
+    spin("remix", "cr_monsters_match", "monsters' strength", kRemixMatch),
     spin("remix", "cr_player", "player figures", kRemixMoves),
     spin("remix", "cr_player_collision", "player boxes", kRemixMoves),
     spin("remix", "cr_physics", "movement", kRemixMoves),

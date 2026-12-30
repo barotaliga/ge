@@ -61,7 +61,8 @@ bool watched_match(const DemoState& ds);
 menu::Scoreboard scores_of(const DemoState& ds);
 // While `held` (or `teams_held`): a single-player game's solo strip (its kills and secrets, the
 // level's clock and title); a match's players' board, or the teams' board, with its strip.
-// Nothing at the level's end or for Quake II's recordings, whose layouts are their own;
+// At a match's end its board stands with nothing held; nothing at a single-player level's end
+// (draw_joined_level_end) or for Quake II's recordings, whose layouts are their own;
 // `level_stats` (scr_levelstats) adds the solo level card, as on a map played here.
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,

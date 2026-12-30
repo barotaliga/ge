@@ -237,6 +237,9 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   gc::LentLife lent;
   sh::Vec3f lent_spot;
   int lent_down = 0;
+  // One in another's place under classic remix (`cr_monsters_match`): what each of its hits is
+  // worth, times its own points, and what the last came short of a whole one.
+  float match_harm = 1, match_left = 0;
   // One of Quake's knocked down (q1_monster_mind.hpp, `kKnockdown`): the step of it (0 up), and
   // till when any hit it feels does it.
   int down_step = 0;
@@ -405,6 +408,10 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   // are then spent (zeroed), so the turn is not added twice.
   bool forced = false;
   int16_t forced_angles[3] = {};
+  // The turn as last told (`RulesCommon::tell_turn`): the delta angles then. `turned`: the rules
+  // turned him since, told as the call ends.
+  int16_t told_delta[3] = {};
+  bool turned = false;
   sh::Vec3f view_angles;
   SqBody body;             // health, armour, ammo and what he carries (q2_items.hpp)
   int mega = -1;           // the mega health's entity he took, while it counts down; -1 none
@@ -633,6 +640,11 @@ struct Q2Body {
   int frame = 0;  // the death's last, which it keeps
 };
 inline constexpr int kQ2Bodies = 8;
+
+// The rules turn a player to `want` (65536ths of a turn): his delta angles take his last command's
+// view there. It is told (`RulesCommon::tell_turn`) as the call ends, as is every other change of
+// his delta angles (a turning floor's).
+void turn_player(Q2Player& p, const int16_t (&want)[3]);
 
 // A piece of a body thrown apart (q2_gibs.hpp): flying, spinning, then lying until it goes.
 struct Q2Gib {

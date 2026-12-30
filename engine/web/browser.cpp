@@ -10,12 +10,14 @@
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 
 #include "input/event.hpp"
 #include "input/state.hpp"
+#include "net/pieces.hpp"
 
 namespace {
 
@@ -248,6 +250,17 @@ EM_JS(char*, ge_web_wt_why, (int id), {
   const p = _malloc(n);
   stringToUTF8(t, p, n);
   return p;
+});
+
+// The canvas takes the size the page asks for in its `data-w` and `data-h`; 1 when that is new.
+EM_JS(int, ge_web_fit, (const char* selector), {
+  const c = document.querySelector(UTF8ToString(selector));
+  const w = c ? Number(c.dataset.w) : 0;
+  const h = c ? Number(c.dataset.h) : 0;
+  if (!w || !h || (c.width == w && c.height == h)) return 0;
+  c.width = w;
+  c.height = h;
+  return 1;
 });
 
 // The canvas's keys, buttons, wheel and pointer, gathered by listeners set on the first call and
@@ -553,7 +566,7 @@ std::string ws_why(int socket) {
 void ws_close(int socket) { ge_web_ws_close(socket); }
 
 int wt_open(const std::string& url, const std::string& cert_hash) {
-  return ge_web_wt_open(url.c_str(), cert_hash.c_str());
+  return ge_web_wt_open(net::with_pieces(url).c_str(), cert_hash.c_str());
 }
 
 WtState wt_state(int session) {
@@ -584,45 +597,50 @@ std::string wt_why(int session) {
 
 namespace {
 
+// webtransport's kMaxDatagram (webtransport/endpoint.hpp), whose library a page does not link.
+constexpr size_t kSessionDatagram = 1150;
+
 // The session (or the WebSocket) and the address its datagrams are reported from.
 struct PipeEnd {
   int session = -1;
   net::Address peer;
   bool socket = false;  // a WebSocket's messages, not a session's datagrams
+  // A session's datagrams too big for it, out and in (a WebSocket's message is any size).
+  net::PieceSplit out{kSessionDatagram};
+  net::PieceJoin in;
 };
 
 bool pipe_send(void* ctx, const net::Address&, const uint8_t* data, size_t size) {
-  const PipeEnd& end = *static_cast<PipeEnd*>(ctx);
-  const int n = static_cast<int>(size);
-  return (end.socket ? ge_web_ws_send(end.session, data, n)
-                     : ge_web_wt_send(end.session, data, n)) != 0;
+  PipeEnd& end = *static_cast<PipeEnd*>(ctx);
+  if (end.socket) return ge_web_ws_send(end.session, data, static_cast<int>(size)) != 0;
+  return net::split_send(end.out, data, size, [&end](const uint8_t* d, size_t n) {
+    return ge_web_wt_send(end.session, d, static_cast<int>(n)) != 0;
+  });
 }
 
 int pipe_receive(void* ctx, uint8_t* buffer, size_t capacity, net::Address& from) {
-  const PipeEnd& end = *static_cast<PipeEnd*>(ctx);
-  const int id = end.session;
-  const int n = end.socket ? ge_web_ws_peek(id) : ge_web_wt_peek(id);
-  if (n < 0) return -1;
-  const auto take = [&end, id](uint8_t* out) {
+  PipeEnd& end = *static_cast<PipeEnd*>(ctx);
+  std::vector<uint8_t> came, whole;
+  while (end.socket ? ws_take(end.session, came) : wt_take(end.session, came)) {
     if (end.socket)
-      ge_web_ws_take(id, out);
-    else
-      ge_web_wt_take(id, out);
-  };
-  if (static_cast<size_t>(n) > capacity) {
-    std::vector<uint8_t> drop(static_cast<size_t>(n));  // too big for the caller: dropped
-    take(drop.data());
-    return -1;
+      whole.swap(came);
+    else if (!net::join_piece(end.in, came.data(), came.size(), whole))
+      continue;                             // its other half is still to come
+    if (whole.size() > capacity) continue;  // too big for the caller: dropped
+    std::copy(whole.begin(), whole.end(), buffer);
+    from = end.peer;
+    return static_cast<int>(whole.size());
   }
-  take(buffer);
-  from = end.peer;
-  return n;
+  return -1;
 }
 
 net::DatagramPipe pipe_over(int id, const net::Address& peer, bool socket) {
   // One end a session or a socket, kept for the page's life (a page opens a handful at most).
   static std::vector<std::unique_ptr<PipeEnd>> ends;
-  ends.push_back(std::make_unique<PipeEnd>(PipeEnd{id, peer, socket}));
+  ends.push_back(std::make_unique<PipeEnd>());
+  ends.back()->session = id;
+  ends.back()->peer = peer;
+  ends.back()->socket = socket;
   net::DatagramPipe p;
   p.send = pipe_send;
   p.receive = pipe_receive;
@@ -658,10 +676,17 @@ bool fetch_bytes(const std::string& url, std::vector<uint8_t>& out, std::string&
 double next_frame() { return ge_web_paint(); }
 
 void canvas_size(const char* selector, uint32_t& width, uint32_t& height) {
+  ge_web_fit(selector);
   int w = 0, h = 0;
   emscripten_get_canvas_element_size(selector, &w, &h);
   width = static_cast<uint32_t>(w > 0 ? w : 0);
   height = static_cast<uint32_t>(h > 0 ? h : 0);
+}
+
+bool canvas_resized(const char* selector, uint32_t& width, uint32_t& height) {
+  if (ge_web_fit(selector) == 0) return false;
+  canvas_size(selector, width, height);
+  return true;
 }
 
 void say(const std::string& line) { ge_web_say(line.c_str()); }
