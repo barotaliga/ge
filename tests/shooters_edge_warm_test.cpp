@@ -3,7 +3,7 @@
 // player's first shot finds it ready; and nothing of that shot is left: the first frame shown is
 // the one a world never warmed shows, byte for byte in the classic look.
 //
-// ge:summary Test for warm_world: a shot's passes drawn before the first frame, no trace left of them
+// ge:summary Test for warm_world: a shot's passes drawn before the first frame, no trace left
 // ge:keywords test warm_world warm-up first-shot stall freeze particles first-frame
 // ge:skill render perf testing
 #include <cstdint>

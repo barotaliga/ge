@@ -2,7 +2,7 @@
 // what it waited for, what was drawn first in it and when fire was pressed; no other frame does.
 //
 // ge:summary Test for FreezeWatch: the line of a long frame, and the frames that leave none
-// ge:keywords test freeze stall long-frame FreezeWatch
+// ge:keywords test freeze stall long-frame freeze-watch
 // ge:skill debug testing
 #include <string>
 

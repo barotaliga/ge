@@ -9,7 +9,7 @@
 //
 // ge:summary A map's shadows and a shot's effects drawn unseen before its first frame is shown
 // ge:keywords warm_world warm-up warm_effects first-shot stall hitch freeze pipeline first-use
-// ge:keywords driver-compile shadow-cubes offscreen frame.acquire
+// ge:keywords driver-compile shadow-cubes offscreen frame-acquire
 // ge:skill render perf
 // ge:test tests/shooters_edge_warm_test.cpp
 #include <algorithm>

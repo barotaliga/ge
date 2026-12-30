@@ -1,7 +1,7 @@
 // A long frame's line (freeze_watch.hpp).
 //
 // ge:summary Defines FreezeWatch: the frame's waits, the passes new to it, the line it leaves
-// ge:keywords freeze stall long-frame FreezeWatch
+// ge:keywords freeze stall long-frame freeze-watch
 // ge:skill debug perf
 #include "shooters_edge/client/freeze_watch.hpp"
 

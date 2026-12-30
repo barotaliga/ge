@@ -14,8 +14,8 @@
 // draw), and whether the window's focus or hold on the mouse changed.
 //
 // ge:summary A long frame in a level tells the console what it waited for and what was new in it
-// ge:keywords freeze stall hitch long-frame slow-frame first-shot frame.acquire drawable first-draw
-// ge:keywords FreezeWatch trace diagnose picture-froze
+// ge:keywords freeze stall hitch long-frame slow-frame first-shot frame-acquire drawable first-draw
+// ge:keywords freeze-watch trace diagnose picture-froze
 // ge:skill debug perf
 // ge:test tests/shooters_edge_freeze_watch_test.cpp
 #pragma once
