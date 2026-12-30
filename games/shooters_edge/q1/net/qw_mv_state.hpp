@@ -29,6 +29,12 @@
 // whose level could not be read (a message no reader knows) has no catch-up past its signon until
 // its next level: `broken` says so and why.
 //
+// A RECORDING'S END IS NOT THE STREAM'S: a server that stops writing its own file of the match (the
+// match is over, or a player asked) puts the file's last words, a `disconnect`, on its broadcast
+// too, which then goes on with the same level. A reader that took it at its word would stop there,
+// so whoever passes the stream on writes no-ops over it (`mv_go_on`); the end is the closed
+// connection.
+//
 // ge:summary A match kept from its multiview stream, written as a late viewer's catch-up
 // ge:keywords multiview mvd stream-state catch-up late-join relay signon baselines state-messages
 // ge:keywords playerinfo packetentities deltapacketentities stats mv_apply mv_catch_up tv-node
@@ -95,7 +101,9 @@ struct MvState {
   MvPlayer players[32];
   int32_t stats[32][kStats] = {};
   bool stats_known[32][kStats] = {};
-  int64_t frames = 0;  // frames this level
+  size_t end_at = 0;    // where the last record applied says its recording is over (0: nowhere)
+  size_t end_size = 0;  // and the bytes that say it
+  int64_t frames = 0;   // frames this level
   int64_t records = 0, levels = 0;
 };
 
@@ -104,8 +112,11 @@ struct MvState {
 // null, is the record as a relay passes it on: with `name` set, the server info's `hostname` in
 // the stuffed `fullserverinfo` and in every `serverinfo` change is `mv_hostname`'s, and `*qtv` is
 // 1; the kept match and its catch-up hold the same. A level that could not be read passes its
-// records as they came until the next level.
+// records as they came until the next level. A recording's end is no-ops in `sent`.
 bool mv_apply(MvState& s, std::span<const uint8_t> record, std::vector<uint8_t>* sent = nullptr);
+// The record just applied to `s`, its recording's end written over with as many no-ops. True when
+// it had one.
+bool mv_go_on(const MvState& s, std::span<uint8_t> record);
 // A relay's server name: `own (live: theirs)`, `own` alone when the server has none. When the
 // stream came through a relay already (`upstream_tv`), that relay's name gives way to this one.
 std::string mv_hostname(const std::string& own, const std::string& theirs, bool upstream_tv);

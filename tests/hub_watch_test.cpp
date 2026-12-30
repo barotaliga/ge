@@ -122,7 +122,7 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "<progress id=\"viewer-bar\""));
   CHECK(has(a.body, "Final &lt;A&gt;") && has(a.body, "p&lt;0&gt;"));  // the match's scoreboard
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live
-  CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Open in the game"));
+  CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Watch in the game"));
   CHECK(has(a.body, "7 watching · 30 s behind"));
   // The page is loaded once: its scores and its count of watchers follow a fresh copy of it.
   CHECK(has(a.body, "fetch(location.pathname,{cache:\"no-store\"})") &&
@@ -204,7 +204,7 @@ TEST(the_demo_page_plays_the_file_by_hash) {
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + row.sha, 0, site, a) && a.code == 200);
   CHECK(has(a.body, "\"--demo=/" + archive_path(row.sha) +
                         "\",\"--pack=/viewer/pak0.pak\",\"--pack=/viewer/pak1.pak\""));
-  CHECK(has(a.body, "test-game://demo/" + row.sha) && has(a.body, "Download"));
+  CHECK(has(a.body, "test-game://demo/" + row.sha) && has(a.body, "class=\"btn save\""));
   CHECK(has(a.body, "Final") && has(a.body, "ann"));
   CHECK(!has(a.body, "/radar/"));  // no radar track, no Map link
   CHECK(watch_answer(Poller{}, spec(), "/demo/" + std::string(64, 'f'), 0, site, a));

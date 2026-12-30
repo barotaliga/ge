@@ -407,12 +407,14 @@ void serve(TvNode& n, TvViewer& v, double now) {
 // The records whose wait is over, into the kept match and every viewer's stream.
 void release(TvNode& n, double now) {
   while (!n.pending.empty() && n.pending.front().release_at <= now) {
-    const std::vector<uint8_t> got = std::move(n.pending.front().record);
+    std::vector<uint8_t> got = std::move(n.pending.front().record);
     n.pending.pop_front();
     const int64_t levels = n.match.levels;
     const bool was_broken = n.match.broken;
     std::vector<uint8_t> rec;
     mv_apply(n.match, got, &rec);
+    if (mv_go_on(n.match, got))
+      log_line(n, "the server's own recording ended; the broadcast goes on");
     if (n.match.broken && !was_broken)
       log_line(n, "a late viewer gets no catch-up until the next level: " + n.match.why);
     const bool level = n.match.levels != levels;

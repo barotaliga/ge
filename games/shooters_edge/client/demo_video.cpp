@@ -481,6 +481,7 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   thread_local FxScene scene;
   demo_fx_frame(s, fx);
   demo_fx_scene(s, fx, map, view, scene);
+  if (std::exchange(state.begin_within, false)) fx_begin_within(scene, state);
   step_fx(scene, state, t, dt, out);
   demo_frame_things(s, out);
 }
@@ -495,6 +496,7 @@ bool demo_fx_jump(uint32_t jumps, const DemoState& now, DemoFx& fx, FxState& sta
   next.palette = std::move(state.palette);
   next.own_hits = state.own_hits;
   next.seed = state.seed;
+  next.begin_within = true;
   next.bonuses_seen = now.bonuses;  // what was taken in between is not shown
   next.limb_brushes = std::move(state.limb_brushes);
   next.limb_map = state.limb_map;

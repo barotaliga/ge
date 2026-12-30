@@ -75,10 +75,15 @@ TimedemoStep tv_live_hold(const TvLive& live, const ge::tv::Watch& watch, Timede
                           Timedemo& t);
 
 // What a viewer with no picture yet is told, in the middle of the screen: when the broadcast starts
-// (engine/tv/starts.hpp), or what it waits for with a node that says nothing of it; "Starting" from
-// the first block until the lead is in hand. "" once it is open, and when it failed (the caller
-// says why). Called every frame, `now_ms` the viewer's own clock.
+// (engine/tv/starts.hpp), what the node says keeps it (`tv_notice`), or what it waits for with a
+// node that says nothing of it; "Starting" from the first block until the lead is in hand. "" once
+// it is open, and when it failed (the caller says why). Called every frame, `now_ms` the viewer's
+// own clock.
 std::string tv_waiting_line(const TvLive& live, ge::tv::Watch& watch, int64_t now_ms);
+
+// What the node last told the viewers who wait for a picture (a line of its own chat, with no one's
+// name to it): why there is none yet. "": nothing.
+std::string tv_notice(const ge::tv::Watch& watch);
 
 // The window's end of a broadcast: `node` names it; the link opens on the first feed.
 struct TvWatch {
