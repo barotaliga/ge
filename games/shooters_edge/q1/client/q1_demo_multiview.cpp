@@ -63,6 +63,21 @@ void take_team_lines(DemoState& s, std::span<const uint8_t> body) {
   }
 }
 
+// A record no client sees: blocks of a length, a kind and their bytes, copied to whoever asked. A
+// block that runs past its record ends the walk: nothing the picture needs is lost.
+void take_hidden(std::vector<HiddenBlock>& into, std::span<const uint8_t> body) {
+  constexpr size_t kHead = 6;
+  while (body.size() >= kHead) {
+    DemoMsg head{body.first(kHead)};
+    const auto size = static_cast<uint32_t>(head.i32());
+    const auto kind = static_cast<uint16_t>(head.u16());
+    body = body.subspan(kHead);
+    if (size > body.size()) return;
+    into.push_back({kind, {body.begin(), body.begin() + static_cast<std::ptrdiff_t>(size)}});
+    body = body.subspan(size);
+  }
+}
+
 }  // namespace
 
 DemoRead next_multiview(Demo& d, std::string& error) {
@@ -108,7 +123,10 @@ DemoRead next_multiview(Demo& d, std::string& error) {
         read = true;
         break;
       case kMultiple:
-        if (r.mask == 0) d.hidden++;
+        if (r.mask == 0) {
+          d.hidden++;
+          if (d.hidden_blocks != nullptr) take_hidden(*d.hidden_blocks, b.subspan(r.body, r.size));
+        }
         read = (d.every_player && r.mask != 0) ||
                (s.player >= 0 && s.player < 32 && (r.mask >> s.player & 1u) != 0);
         break;
