@@ -60,6 +60,7 @@ class RtcwHeldThings {
 
   void put_worn(const RtcwWornThing& worn, const RtcwHeldTold& told, const ge::morph::TagPose& at,
                 int32_t now_ms, bool between, bool bare);
+  void true_ways();
 
   std::vector<Weapon> weapons_;  // by weapon; one with no model has no looks
   ge::brush::app::MeshRoom room_;
