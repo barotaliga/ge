@@ -213,6 +213,7 @@ struct RemixReport {
   int pool_total = 0;              // what the pools held (health and armour points)
   int pool_laid = 0;               // what was laid down for them
   int to_ammo = 0;                 // weak weapons past `weak_same` laid down as their ammo
+  int undrawn = 0;                 // monsters left the game's own: the other's figure is missing
   std::vector<std::string> notes;  // each balance step, for the lab and the console's log
 };
 
@@ -353,7 +354,9 @@ inline const ge::progs::Progs* remix_campaign(const RemixFiles* r, const ge::pro
 }
 
 // What the played game's rules wear while `r` is on (`worn_arsenal`, `worn_looks`) and the
-// players' figure (`worn_figure`) and physics (`worn_physics`) set in `r`; true when it changed.
+// players' figure (`worn_figure`) and physics (`worn_physics`) set in `r`; true when it changed. A
+// setting that names a game whose files are not among `r.state`'s takes nothing
+// (`remix_there`, client/remix_borrowed.hpp).
 bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played);
 
 // Whether the rules the next map plays keep their own weapons and armour (RemixFiles::mod_rules):
@@ -436,9 +439,11 @@ struct ServerRemix {
 // by the monster table (profiles/remix_monsters.hpp), where `played`'s rules run it, else the
 // played game's own partner, into `out`; each change counted in `report`'s swaps. Unchanged for a
 // game that dresses its own people itself (`sv_monsters`). False with `error` when the text does
-// not parse.
+// not parse. `files` (the remix's): a monster of a game's module whose figure they do not hold is
+// not put there, since nobody would see it (`RemixReport::undrawn`); null: none is looked for.
 bool remix_monsters(std::string_view text, std::string_view played, std::string_view to,
-                    std::string& out, RemixReport* report, std::string& error);
+                    std::string& out, RemixReport* report, std::string& error,
+                    const SearchPath* files = nullptr);
 
 // The console's line when a cr_ setting changes while classic remix is off: `why` it is off though
 // cr_enabled is on (open_remix_for's answer), or "" when cr_enabled is off.
