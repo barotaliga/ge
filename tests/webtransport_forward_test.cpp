@@ -3,6 +3,7 @@
 // server: a datagram on the session reaches the server from the forward's own socket and its
 // answer comes back on the session; a server the forward does not allow closes the session with
 // the refusal; a page that leaves drops its client; and the path's `to=` is read, encoded or not.
+// A datagram of 1450 bytes, bigger than a session's, crosses each way in two pieces.
 // A machine with no loopback socket skips.
 //
 // ge:summary Test: the forwarder's WebTransport face, a page's session to a UDP server and back
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "net/pieces.hpp"
 #include "net/udp_socket.hpp"
 
 using namespace ge;
@@ -124,6 +126,52 @@ TEST(web_forward_carries_a_page_to_its_server_and_back) {
   CHECK(r.run([&] { return r.w.stats.closed == 1; }));
   CHECK(r.w.sessions.empty());
   CHECK(r.run([&] { return r.w.fwd.clients.empty(); }));
+}
+
+// A game's largest packets are bigger than a session's datagram: a page that reads pieces has them
+// both ways, whole; one that does not say so loses them, counted and logged, and keeps the rest.
+TEST(web_forward_carries_a_datagram_bigger_than_the_session_s) {
+  for (const bool pieces : {true, false}) {
+    Rig r(true);
+    if (!r.ok) {
+      ge::test::skip("no loopback UDP socket here");
+      return;
+    }
+    CHECK(r.open(pieces ? net::with_pieces(r.path_to_game()) : r.path_to_game()));
+    CHECK_MSG(r.run([&] { return r.page.state() == Client::State::open && r.w.stats.opened == 1; }),
+              r.page.why());
+    std::vector<uint8_t> big(1450);
+    for (size_t i = 0; i < big.size(); i++) big[i] = static_cast<uint8_t>(i * 7);
+    if (!pieces) {
+      // The page's client socket at the server is learnt from a small one, then a big one answers.
+      const uint8_t hi[2] = {'h', 'i'};
+      CHECK(r.page.send(hi, sizeof hi));
+      CHECK(r.run([&] { return !r.page.take_datagrams().empty(); }));
+      net::udp_send(r.game, r.echoed_from, big.data(), big.size());
+      CHECK(r.run([&] { return r.w.stats.too_big == 1; }));
+      net::udp_send(r.game, r.echoed_from, big.data(), big.size());
+      CHECK(r.run([&] { return r.w.stats.too_big == 2; }));
+      int said = 0;
+      for (const std::string& l : r.w.log) said += l.find("1450 bytes") != std::string::npos;
+      CHECK(said == 1);
+      CHECK(r.page.send(hi, sizeof hi));
+      CHECK(r.run([&] { return !r.page.take_datagrams().empty(); }));
+      continue;
+    }
+    net::PieceSplit out{kMaxDatagram};
+    net::PieceJoin in;
+    CHECK(net::split_send(out, big.data(), big.size(),
+                          [&](const uint8_t* d, size_t n) { return r.page.send(d, n); }));
+    std::vector<uint8_t> whole;
+    CHECK(r.run([&] {
+      for (const auto& d : r.page.take_datagrams())
+        if (net::join_piece(in, d.data(), d.size(), whole)) return true;
+      return false;
+    }));
+    CHECK(whole == big);
+    CHECK(r.echoed == 1);  // the server had it as one datagram
+    CHECK(r.w.stats.datagrams_in == 1 && r.w.stats.datagrams_out == 1 && r.w.stats.too_big == 0);
+  }
 }
 
 TEST(web_forward_closes_a_session_to_a_server_it_does_not_allow) {
