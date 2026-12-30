@@ -16,6 +16,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
+#include "net/packet.hpp"
 #include "net/sim_network.hpp"
 #include "replay/stream.hpp"
 #include "server/record.hpp"
@@ -25,6 +26,7 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/tv_pages.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
@@ -485,6 +487,60 @@ TEST(our_own_window_watches_the_node_on_our_wire_and_changes_the_eye_it_rides) {
   CHECK(live.eye->following() == 1 && t.demo.state.player == 1);
   CHECK_MSG(of_second - second_before > 40, std::to_string(of_second - second_before));
   CHECK_MSG(wrong == wrong_before, std::to_string(wrong - wrong_before) + " wrong");
+}
+
+// `setv --web`: the same broadcast on the node pages join (net/tv_pages.hpp), which holds the match
+// back itself: its record names the server under the hub's protocol, a viewer is told how long is
+// left, then reads the match as one player's eye.
+TEST(a_page_is_told_how_long_is_left_and_then_shown_the_match) {
+  namespace cl = shooters_edge::client;
+  Match m("ge_q3_tv_relay_pages");
+  if (m.server.state == nullptr) return;
+  gn::Transport up, face, window;
+  gn::open_sim_transport(up, m.net, gn::sim_address(5, 27971));
+  gn::open_sim_transport(window, m.net, gn::sim_address(9, 27900));
+  auto pages = std::make_unique<TvPages>();
+  gn::open_sim_transport(pages->port, m.net, gn::sim_address(5, 27962));
+  TvPagesConfig pc;
+  pc.source = "192.0.2.4:27960";
+  pc.delay_s = 3;
+  tv_pages_start(*pages, pc);
+  Q3TvRelayConfig rc;
+  rc.delay_s = 0;
+  Q3TvRelay relay;
+  q3_tv_relay_open(relay, up, face, m.tv_port.local, rc, m.server.now_us);
+  gen3_tv_relay_serve_pages(relay, *pages);
+  ge::tv::TvClient client;
+  ge::tv::tv_client_init(client, window, pages->port.local, "page", false, 5, m.server.now_us);
+  cl::TvLive live;
+  cl::Timedemo t;
+  std::string failed;
+  bool counted = false;
+  int frames = 0;
+  m.run(14, [&](int64_t now_us) {
+    q3_tv_relay_update(relay, now_us);
+    ge::tv::tv_client_update(client, now_us);
+    std::string line, error;
+    if (cl::tv_live_take(live, client.watch, t, line, error) == cl::TvLiveTake::failed)
+      failed = line + " " + error;
+    if (!live.open) {
+      const ge::tv::StartWait wait = ge::tv::watch_starts(client.watch, now_us / 1000);
+      counted = counted || (wait.waiting && wait.left_ms > 0 && wait.left_ms <= 5000);
+      return;
+    }
+    while (cl::next_frame(t.demo, error) == cl::DemoRead::frame) frames++;
+  });
+  CHECK_MSG(failed.empty(), failed);
+  CHECK(counted);
+  CHECK_MSG(frames > 60, std::to_string(frames) + " frames");
+  const gn::Status said = ge::tv::tv_host_status(pages->host);
+  CHECK(said.protocol == gn::protocol_id("shooters_edge", 1));
+  CHECK(said.phase == gn::StatusPhase::playing && !said.map.empty());
+  std::string source;
+  for (const auto& [key, value] : said.keys)
+    if (key == ge::tv::kSourceKey) source = value;
+  CHECK_MSG(source == pc.source, source);
+  tv_pages_close(*pages, m.server.now_us);
 }
 
 // The game's row of the module table, which `setv +set fs_basegame q3` asks.

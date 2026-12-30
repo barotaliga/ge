@@ -44,6 +44,8 @@ constexpr std::string_view kBasics[] = {
     "pics/anum_9.pcx",
 };
 
+constexpr std::string_view kFigures[] = {"players/"};
+
 void recorded(const DemoState& s, std::vector<std::string>& out) {
   for (const std::string& img : s.images)
     if (!img.empty()) out.push_back("pics/" + img + ".pcx");
@@ -56,6 +58,7 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kQ2PageFiles{.basics = kBasics, .model_folders = true, .recorded = recorded};
+const PageFiles kQ2PageFiles{
+    .basics = kBasics, .model_folders = true, .recorded = recorded, .figures = kFigures};
 
 }  // namespace shooters_edge::client

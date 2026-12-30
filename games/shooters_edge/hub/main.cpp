@@ -35,19 +35,19 @@
 #include "hub/main.hpp"
 #include "hub/relays.hpp"
 #include "net/packet.hpp"
+#include "server/process.hpp"
 #include "shooters_edge/client/data_folders.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/play_content.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
+#include "shooters_edge/hub/plays.hpp"
 #include "shooters_edge/hub/relay_names.hpp"
 #include "shooters_edge/hub/watch.hpp"
-#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
@@ -68,22 +68,6 @@ std::string game_of_name(std::string_view name) {
   return "";
 }
 
-shooters_edge::client::DataFolders data_folders() {
-  return shooters_edge::client::open_folders(
-      "", ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), {});
-}
-
-// The masters the home game's install names, the install the window would play it from.
-std::vector<std::string> known_masters() {
-  namespace cl = shooters_edge::client;
-  const cl::DataFolders folders = data_folders();
-  cl::BaseGame base = cl::read_base_game(cl::series_settings_files(folders.root, ""), {});
-  cl::settle_installs(base, folders, {});
-  const shooters_edge::net::NetModule* home = shooters_edge::net::home_net_module();
-  const std::string dir = base.dir(home->id);
-  return dir.empty() ? std::vector<std::string>() : home->asks.install_masters(dir);
-}
-
 ge::hub::HubSpec spec() {
   ge::hub::HubSpec s;
   s.game = "Shooter's Edge";
@@ -98,17 +82,14 @@ ge::hub::HubSpec spec() {
                 "edge 1. A hand reads 0.6 to 0.8; near 0 every shot sits on one point."}};
   s.look = "arena";
   s.http_port = 28080;
-  // The classic servers already out there: the home game's (the first SE_GAMES names).
-  s.browse = shooters_edge::hub::hub_browse_query();
-  // The masters every program shares: the player's servers folder, those the home game ships, and
-  // those its install names, as the window's JOIN A GAME asks them.
-  s.data_folder = [] { return data_folders().root; };
+  // Every game built in: its servers in its own protocol, the masters its install names, its files
+  // and maps (hub/plays.hpp).
+  s.plays = shooters_edge::hub::hub_plays();
+  for (const ge::hub::HubGame& g : s.plays) s.games.push_back(g.id);
+  // The masters every program shares: the player's servers folder and those each game ships, as
+  // the window's JOIN A GAME asks them.
+  s.data_folder = [] { return shooters_edge::hub::hub_data_folders().root; };
   s.shipped = shooters_edge::net::shipped_masters();
-  if (const shooters_edge::net::NetModule* home = shooters_edge::net::home_net_module();
-      home != nullptr) {
-    s.browse_game = home->id;
-    if (home->asks.install_masters != nullptr) s.known_masters = known_masters;
-  }
   // A browsed server's match on a relay of the community's (engine/hub/relays.hpp): `setv`
   // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
   // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
@@ -122,16 +103,6 @@ ge::hub::HubSpec spec() {
   s.watch_server = shooters_edge::hub::hub_watches;
   s.demo_files = shooters_edge::client::demo_files;
   s.file_needs_in = shooters_edge::client::content_needs;
-  // Playing a map in the page: what a match on it draws from (client/play_content.hpp).
-  s.map_files = [](std::string_view map, const ge::vfs::SearchPath& files,
-                   std::vector<std::string>& names, std::string& error) {
-    shooters_edge::client::SearchPath sp;
-    sp.vfs = files;
-    shooters_edge::client::ListenOptions opt;
-    shooters_edge::net::home_listen(opt);
-    return shooters_edge::client::play_files(sp, map, opt, names, error);
-  };
-  s.map_shown = shooters_edge::client::map_playable;
   // The match cards (hub/cards.hpp): each match drawn over its map's intermission view, its board
   // in its game's own charset; the stills drawn where the GPU is built (hub/still.hpp).
   s.stills.game_of = shooters_edge::hub::hub_game_of;
@@ -165,8 +136,7 @@ ge::hub::HubSpec spec() {
     return shooters_edge::hub::draw_still(content, game, map, width, height, out.rgba, error);
   };
 #endif
-  // The games it shows (hub_games) and which each server and demo is of.
-  s.games = {"q1", "q2", "q3"};
+  // Which of them (hub_games) each server and demo is of.
   s.game_of = shooters_edge::hub::hub_game_of;
   s.demo_game = [](const ge::hub::DemoRow& r) -> std::string {
     // The recording's own word for its game, else its format's: Quake II's and Quake III
@@ -183,7 +153,7 @@ ge::hub::HubSpec spec() {
     const std::string data = ge::gamecli::prefs_dir("gameengine2", "shooters_edge");
     if (!data.empty()) out.push_back(data);
     // The folders the player chose instead (fs_data, fs_data_game).
-    const shooters_edge::client::DataFolders f = data_folders();
+    const shooters_edge::client::DataFolders f = shooters_edge::hub::hub_data_folders();
     if (f.root != f.library && !f.root.empty()) out.push_back(f.root);
     for (const auto& [id, dir] : f.games)
       if (!shooters_edge::client::inside(dir, f.root)) out.push_back(dir);
@@ -214,4 +184,8 @@ ge::hub::HubSpec spec() {
 
 }  // namespace
 
-int main(int argc, char** argv) { return ge::hub::hub_main(argc, argv, spec()); }
+int main(int argc, char** argv) {
+  shooters_edge::hub::set_hub_folder(
+      shooters_edge::client::placed_folder(ge::server::self_dir(argv[0])));
+  return ge::hub::hub_main(argc, argv, spec());
+}

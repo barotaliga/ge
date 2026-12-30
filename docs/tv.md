@@ -357,7 +357,7 @@ back holds it the whole time (`games/shooters_edge/net/tv_delay.hpp`). What `set
 | --- | --- | --- |
 | Quake: `--watch`, or `--server` at a server's own stream port | no | 45 s |
 | Quake: `--server` with `--stream`, one stream of a relay | by that relay | 0 s |
-| Quake II: `--server` (its watcher is a spectator on the live server) | no | 45 s |
+| Quake II: `--server` or `--watch` (its watcher is a spectator on the live server) | no | 45 s |
 | Quake III Arena and Return to Castle Wolfenstein: `--watch` | no | 45 s |
 | The same: `--server` at our server's TV port (`sv_tvport`) | by `sv_tvdelay` (45 s) | 0 s |
 | Any game: `--demo`, a playlist | a finished match | 0 s |
@@ -884,8 +884,9 @@ watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -
 ```
 
 - **The watcher** is our Quake II client joined to the server as a spectator. It works on ours and
-  on an unmodified server alike. It is a camera: it flies after one player at a time, from behind
-  and above, for 20 s each. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
+  on an unmodified server alike. It is a camera: its attack key has the server's own chase
+  camera follow a player and its jump key moves it on, 20 s each; where a server has no such camera
+  it flies behind and above one player at a time itself. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
   next frame whole.
 - **The broadcast and the node** are the same as for any recording (`q2/net/q2_tv.hpp`,
   `engine/tv`). The node holds the match back by the delay.

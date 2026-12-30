@@ -29,10 +29,12 @@ std::string lower(std::string s) {
   return s;
 }
 
-// The file of the model `name`, or its folder where a model brings that.
+// The file of the model `name`, or its folder where a model brings that. A map listed among the
+// models (Quake II's first one is the level) is its file alone: its folder is every map.
 std::string model_file(const PageFiles* page, std::string_view name) {
   const size_t slash = name.rfind('/');
-  const bool folder = page != nullptr && page->model_folders && slash != std::string_view::npos;
+  const bool folder = page != nullptr && page->model_folders && slash != std::string_view::npos &&
+                      !name.ends_with(".bsp");
   return std::string(folder ? name.substr(0, slash + 1) : name);
 }
 
