@@ -5,7 +5,8 @@
 // the page through a forwarder that takes pages (the Join page, Play here on its card).
 //
 // ge:summary Test: the hub's Watch, Demo and Play pages, the viewer's files, the TV node's web port
-// ge:keywords test hub watch demo web-viewer viewer-files websocket tv web-port play map-content theatre fullscreen
+// ge:keywords test hub watch demo web-viewer viewer-files websocket tv web-port play map-content
+// ge:keywords theatre fullscreen
 // ge:skill net testing
 #include "hub/watch.hpp"
 

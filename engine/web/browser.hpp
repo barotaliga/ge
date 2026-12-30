@@ -28,7 +28,8 @@
 //
 // ge:summary The web viewer's calls on its page: fetch a file, wait for a paint, the canvas, say
 // ge:keywords web browser emscripten jspi fetch_bytes next_frame request-animation-frame canvas
-// ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status websocket ws_open ws_take ws_send
+// ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status
+// ge:keywords websocket ws_open ws_take ws_send
 // ge:keywords take_play_input pointer-lock play-in-browser webtransport wt_open wt_pipe datagram
 // ge:keywords ws_pipe ws_why websocket-fallback touch touchstart fingers
 // ge:skill net
