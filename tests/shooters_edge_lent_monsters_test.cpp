@@ -305,6 +305,12 @@ TEST(a_map_is_given_the_lent_monsters) {
   CHECK(out.find("\"monster_fish\"") != std::string::npos);
   CHECK(cl::remix_monsters(text, "q2", "rtcw", out, nullptr, error));
   CHECK(out.find("\"was\" \"monster_soldier\"") != std::string::npos);
+  // Files that hold no figure of theirs: the played game's own stands there, never one unseen.
+  const gc::content::SearchPath none;
+  rep = {};
+  CHECK(cl::remix_monsters(text, "q1", "rtcw", out, &rep, error, &none));
+  CHECK(out.find("monster_lent") == std::string::npos && rep.undrawn == 1 && rep.swaps.empty());
+  CHECK(out.find("\"monster_army\"") != std::string::npos);
   // A module that lends none: the played game's own.
   constexpr gc::LentMonsters kNone{};
   sv::lend_monsters("rtcw", &kNone);
@@ -314,13 +320,15 @@ TEST(a_map_is_given_the_lent_monsters) {
   sv::lend_monsters("rtcw", nullptr);
 }
 
-// The window's name for a lent monster's figure is no file: a row, or a refusal with no word.
+// The window's name for a lent monster's figure is no file: a row, or a refusal.
 TEST(a_lent_figure_is_known_by_its_name) {
   CHECK(cl::names_lent("lent/rtcw/ai_soldier") && !cl::names_lent("progs/soldier.mdl"));
   sv::lend_monsters("rtcw", &shooters_edge::labs::kSampleLentMonsters);
   gc::content::OpenedModel m;
   std::string error;
-  for (const char* name : {"lent/rtcw/ai_soldier", "lent/rtcw/nobody", "lent/none/x", "lent/x"})
+  CHECK(!cl::open_lent({}, "lent/rtcw/ai_soldier", m, error));
+  CHECK(error.find("SELECT GAME") != std::string::npos);  // its game's files are not there: said
+  for (const char* name : {"lent/rtcw/nobody", "lent/none/x", "lent/x"})
     CHECK(!cl::open_lent({}, name, m, error) && error.empty());
   sv::lend_monsters("rtcw", nullptr);
 }
