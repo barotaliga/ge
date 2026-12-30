@@ -18,6 +18,11 @@
 // A stream that saw a match end closes with its report (the closing summary, docs/accounts.md §
 // The match report), so the archive that keeps the file can join it to the hub's match.
 //
+// EVERY MATCH THAT ENDED while it ran is in the trailer too, under the word `metadata`: the demo
+// metadata standard's own JSON (docs/demo-metadata, replay/metadata.hpp), with each match's place
+// in the recording, its players and scores, and what the game adds (`ServerGame::demo_match`). The
+// header's `start` is the date and time it began, when the server has a clock (`unix_us`).
+//
 // The header names the game by its binary, with the map, the seed, the server's name and the
 // frame's length in microseconds in its meta. Times are the server's clock, so a run over the
 // simulated network writes the same bytes every time.
@@ -26,7 +31,7 @@
 // ge:keywords record recording server-record tv server-source broadcast record_begin record_frame
 // ge:keywords tv_frame
 // ge:keywords tv_keyframe record_fresh record_finish keyframe-seconds tv_commands sv_demo_inputs
-// ge:keywords commands-track player-input
+// ge:keywords commands-track player-input matches demo-metadata demo_match start date
 // ge:skill replay net
 // ge:test tests/server_record_test.cpp
 #pragma once
@@ -37,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "replay/metadata.hpp"
 #include "replay/stream.hpp"
 #include "server/server.hpp"
 
@@ -61,8 +67,11 @@ struct Recording {
   bool open = false, finished = false;
   std::vector<uint8_t> scratch;
   uint64_t frame_bytes = 0, keyframe_bytes = 0, keyframes = 0;
-  uint64_t reports_before = 0;  // the server's newest report's id when the stream began (0: none)
-  bool summarised = false;      // the trailer closed with a match report
+  uint64_t reports_before = 0;   // the server's newest report's id when the stream began (0: none)
+  uint64_t last_report = 0;      // the newest already in `about`
+  int64_t first_ms = 0;          // the server's clock when it began
+  replay::metadata::Demo about;  // every match that ended while it ran, where and how
+  bool summarised = false;       // the trailer closed with a match report
 };
 
 // The header and the first keyframe, at the server's frame now. False with `error` when the game
