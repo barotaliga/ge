@@ -3,14 +3,17 @@
 //
 // ge:summary The console's completion: values typed, suggestions, hints, TAB and the list
 // ge:keywords console complete completion tab suggest hint matches value-typed tab-list
-// ge:keywords spellings alias
+// ge:keywords spellings alias fuzzy search
 // ge:skill console
 // ge:test tests/console_view_test.cpp
 #include "console/view.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <optional>
 
+#include "console/find_names.hpp"
 #include "console/lex.hpp"
 #include "console/preset.hpp"
 #include "console/tab_list.hpp"
@@ -45,6 +48,63 @@ std::string spellings_of(const Console& c, std::string_view name) {
   for (const auto& [syn, target] : c.command_synonyms())
     if (target == name) names.push_back(syn);
   return names.empty() ? std::string() : "alias " + joined(names, ", ");
+}
+
+void describe_cvar(const Console& c, Suggestion& s, const Cvar& v) {
+  s.kind = Suggestion::Kind::cvar;
+  s.detail = v.value;
+  s.choices = joined(value_choices(v), ", ");
+  if (v.help.empty() && c.created_at(v.name) != nullptr) s.note = "not a game setting";
+}
+
+// The row of a cvar, an alias, a command or a function of this name.
+Suggestion name_row(const Console& c, const std::string& name) {
+  Suggestion s;
+  s.name = name;
+  if (const Cvar* v = c.cvars().find(name)) {
+    describe_cvar(c, s, *v);
+  } else if (const auto a = c.aliases().find(name); a != c.aliases().end()) {
+    s.kind = Suggestion::Kind::alias;
+    s.detail = a->second.body;
+  } else if (const auto m = c.commands().find(name); m != c.commands().end()) {
+    s.detail = m->second.help;
+    // A preset's level is computed from the cvars it writes: shown as a setting's value is.
+    if (const auto p = c.presets().find(name); p != c.presets().end())
+      s.detail = "= " + preset_now(c.cvars(), *p->second) + "  " + s.detail;
+  }
+  if (s.kind != Suggestion::Kind::alias && s.note.empty()) s.note = spellings_of(c, name);
+  return s;
+}
+
+// The row of a game's spelling of one of our settings or commands; none when it is not one.
+std::optional<Suggestion> synonym_row(const Console& c, const std::string& name) {
+  Suggestion s;
+  s.name = name;
+  for (const Synonym& syn : c.cvars().synonyms()) {
+    if (syn.name != name || syn.part >= 0 || syn.target == nullptr || syn.target->retired) continue;
+    describe_cvar(c, s, *syn.target);
+    s.note = "alias of " + syn.target->name;
+    return s;
+  }
+  for (const auto& [syn, target] : c.command_synonyms()) {
+    if (syn != name) continue;
+    if (const auto m = c.commands().find(target); m != c.commands().end())
+      s.detail = m->second.help;
+    s.note = "alias of " + target;
+    return s;
+  }
+  return std::nullopt;
+}
+
+// The row of a name found by its help text: what the help says of the word in place of the rest.
+void show_help_match(const Console& c, Suggestion& s, std::string_view word) {
+  if (const Cvar* v = c.cvars().find(s.name)) {
+    s.note = help_around(v->help, word);
+    s.choices.clear();
+  } else if (const auto m = c.commands().find(s.name); m != c.commands().end()) {
+    s.detail = help_around(m->second.help, word);
+    s.note.clear();
+  }
 }
 
 }  // namespace
@@ -85,10 +145,44 @@ size_t ConsoleView::suggest_at() const {
 }
 
 std::vector<Suggestion> ConsoleView::suggestions() const {
+  const auto most = static_cast<size_t>(std::max(0, suggest_));
   std::vector<Suggestion> out = matches();
-  if (suggest_ <= 0) out.clear();
-  if (static_cast<int32_t>(out.size()) > suggest_) out.resize(static_cast<size_t>(suggest_));
+  if (out.size() > most) out.resize(most);
+  // Under the names the word starts, in the rows left: the wider steps' names.
+  const std::string h = history_at_ >= 0 ? std::string() : head();
+  if (h.empty() || out.size() == most) return out;
+  for (const FoundName& f : found(h)) {
+    if (out.size() == most) break;
+    if (f.step == FindStep::starts) continue;
+    if (f.synonym) {
+      if (std::optional<Suggestion> s = synonym_row(c_, f.name)) out.push_back(std::move(*s));
+      continue;
+    }
+    out.push_back(name_row(c_, f.name));
+    if (f.step == FindStep::help) show_help_match(c_, out.back(), h);
+  }
   return out;
+}
+
+const std::vector<FoundName>& ConsoleView::found(const std::string& word) const {
+  // The list is asked for several times a frame: searched again only for another word, or when
+  // names came or went.
+  const std::array<size_t, 5> names = {
+      c_.commands().size(), c_.aliases().size(), c_.funcs().size(), c_.cvars().size(),
+      c_.cvars().synonyms_shown() ? c_.cvars().synonyms().size() + 1 : 0};
+  if (word == found_word_ && names == found_names_) return found_;
+  found_word_ = word;
+  found_names_ = names;
+  found_ = find_names(c_, word);
+  // As in the first step, the names submitted most often lead their own step.
+  std::stable_sort(found_.begin(), found_.end(), [this](const FoundName& a, const FoundName& b) {
+    const auto uses = [this](const FoundName& f) {
+      const auto u = uses_.find(f.name);
+      return u == uses_.end() ? 0 : u->second;
+    };
+    return a.step != b.step ? a.step < b.step : uses(a) > uses(b);
+  });
+  return found_;
 }
 
 std::vector<Suggestion> ConsoleView::matches() const {
@@ -114,54 +208,19 @@ std::vector<Suggestion> ConsoleView::matches() const {
   }
   const std::string h = head();
   if (h.empty()) return out;
-  const auto described = [&](Suggestion& s, const Cvar& v) {
-    s.kind = Suggestion::Kind::cvar;
-    s.detail = v.value;
-    s.choices = joined(value_choices(v), ", ");
-    if (v.help.empty() && c_.created_at(v.name) != nullptr) s.note = "not a game setting";
-  };
-  for (const std::string& name : c_.complete(h)) {
-    Suggestion s;
-    s.name = name;
-    if (const Cvar* v = c_.cvars().find(name)) {
-      described(s, *v);
-    } else if (const auto a = c_.aliases().find(name); a != c_.aliases().end()) {
-      s.kind = Suggestion::Kind::alias;
-      s.detail = a->second.body;
-    } else if (const auto m = c_.commands().find(name); m != c_.commands().end()) {
-      s.detail = m->second.help;
-      // A preset's level is computed from the cvars it writes: shown as a setting's value is.
-      if (const auto p = c_.presets().find(name); p != c_.presets().end())
-        s.detail = "= " + preset_now(c_.cvars(), *p->second) + "  " + s.detail;
-    }
-    if (s.kind != Suggestion::Kind::alias && s.note.empty()) s.note = spellings_of(c_, name);
-    out.push_back(std::move(s));
-  }
+  for (const std::string& name : c_.complete(h)) out.push_back(name_row(c_, name));
   // A game's spellings: its name for one of ours, said so.
   const std::string p = lower(h);
-  const auto listed = [&out](const std::string& name) {
-    return std::any_of(out.begin(), out.end(), [&](const Suggestion& s) { return s.name == name; });
+  const auto take = [&](const std::string& name) {
+    if (name.compare(0, p.size(), p) != 0 ||
+        std::any_of(out.begin(), out.end(), [&](const Suggestion& s) { return s.name == name; }))
+      return;
+    if (std::optional<Suggestion> s = synonym_row(c_, name)) out.push_back(std::move(*s));
   };
   // Other games' spellings complete only while they are shown (con_synonyms 1).
-  const bool shown = c_.cvars().synonyms_shown();
-  for (const Synonym& syn : c_.cvars().synonyms()) {
-    if (!shown || syn.part >= 0 || syn.target == nullptr || syn.target->retired ||
-        syn.name.compare(0, p.size(), p) != 0 || listed(syn.name))
-      continue;
-    Suggestion s;
-    s.name = syn.name;
-    described(s, *syn.target);
-    s.note = "alias of " + syn.target->name;
-    out.push_back(std::move(s));
-  }
-  for (const auto& [syn, target] : c_.command_synonyms()) {
-    if (!shown || syn.compare(0, p.size(), p) != 0 || listed(syn)) continue;
-    Suggestion s;
-    s.name = syn;
-    if (const auto m = c_.commands().find(target); m != c_.commands().end())
-      s.detail = m->second.help;
-    s.note = "alias of " + target;
-    out.push_back(std::move(s));
+  if (c_.cvars().synonyms_shown()) {
+    for (const Synonym& syn : c_.cvars().synonyms()) take(syn.name);
+    for (const auto& [syn, target] : c_.command_synonyms()) take(syn);
   }
   for (Suggestion& s : out) {
     const auto u = uses_.find(s.name);
@@ -199,12 +258,22 @@ std::string ConsoleView::hint() const {
       selected_ >= 0
           ? s[static_cast<size_t>(std::min<int>(selected_, static_cast<int>(s.size()) - 1))].name
           : shared();
+  // A name found by a wider step does not go on from the typed text: no rest to show.
+  if (s[0].kind != Suggestion::Kind::value &&
+      !lower(name).starts_with(lower(input_.substr(input_.size() - typed))))
+    return "";
   return name.size() > typed ? name.substr(typed) : "";
 }
 
 void ConsoleView::tab() {
   const std::vector<Suggestion> all = matches();
-  if (all.empty()) return;
+  if (all.empty()) {  // only names found by a wider step: Tab steps into them, then takes the row
+    if (selected_ >= 0)
+      accept();
+    else if (!suggestions().empty())
+      selected_ = 0;
+    return;
+  }
   if (selected_ >= 0 || all.size() == 1) {  // a row chosen, or the one match: taken
     accept();
     return;

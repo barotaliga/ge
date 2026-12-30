@@ -15,6 +15,10 @@
 //   cleared.
 // - **Defaults a map leaves out**: a button is back after 1 s (3 in Quake II), a plat runs at 150
 //   units/s (200).
+// - **Secret doors** (`func_door_secret`) say their few bits in Quake II's words, which Quake III
+//   Arena's rules read too: aside to the left (2) or down (4) mean the same; Quake's stay-open bit
+//   (1) is a wait of -1; its shot-though-named bit (16) is Quake II's 1; one never shot (8) that
+//   nothing names is given a name, since a door without one is shot open.
 // - **A trigger no touch fires** (`trigger_multiple` or `trigger_once` with spawnflag 1) only
 //   passes a use on: Quake II's `trigger_relay`.
 // - **Walls** stand as they were drawn, whatever angle or spawnflags the map gives them, and one
@@ -25,7 +29,7 @@
 //
 // ge:summary One classic game's doors, buttons and plats rewritten in the hosting game's keys
 // ge:keywords hosted_movers remix quake-map func_door func_button func_plat door-link door-team
-// ge:keywords func_wall func_illusionary
+// ge:keywords func_wall func_illusionary func_door_secret
 // ge:keywords touching-doors entity-text spawnflags trigger_relay notouch
 // ge:skill classic shooter
 // ge:test tests/classic_hosted_movers_test.cpp

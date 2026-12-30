@@ -388,6 +388,12 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (lamps != LampMode::none)
     load.lamps = r->lamp_set = ge::classic::own_items(hung.set, &no_lamps);
   load.game_torch = hung.own_torch;
+  // Another game's rules stand no torch at the map's names for one: the window does.
+  // Rules that do stand them list the models.
+  load.map_torches =
+      !map.from_game.empty() && std::ranges::none_of(models.names, [](const std::string& name) {
+        return name == kGameTorch || name == kGameBowl;
+      });
   if (!no_lamps.empty())
     ge::core::output::status(
         "shooters_edge: r_lamps: " + no_lamps +
@@ -528,6 +534,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   }
   part.begin(read_zone(3));  // the sky box, the rebake, the sky's style, a 46 map's materials
   read_sky_box(files, map_palette, r->scene, picture, map.name);
+  if (load.map_torches) r->torches = map_torches(r->scene.map);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
   if (relit) {

@@ -1,13 +1,14 @@
 // Lamps hung where the map's lights are unseen (hung_lamps.hpp).
 //
 // ge:summary Defines hang_lamps, placed_lamp and with_lamps
-// ge:keywords r_lamps hung-lamp hang_lamps with_lamps placed_lamp
+// ge:keywords r_lamps hung-lamp hang_lamps with_lamps placed_lamp map_torches with_torches
 // ge:skill render classic
 // ge:test tests/shooters_edge_lamps_test.cpp
 #include "shooters_edge/client/hung_lamps.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <numbers>
 #include <span>
 #include <string_view>
@@ -162,6 +163,79 @@ bool lamp_in_view(const ge::render::FrameView& view, double aspect, const double
   return std::fabs(x * ch - z * sh) <= ahead * wide + kHalfM * std::hypot(1.0, wide);
 }
 
+namespace {
+
+// The cluster of the point `at` (engine m); -1 out of the map.
+int32_t cluster_at(const br::Map& map, const double at[3]) {
+  const float p[3] = {float(at[0] / br::kUnitM), float(at[2] / br::kUnitM),
+                      float(at[1] / br::kUnitM)};
+  const uint32_t leaf = br::leaf_at(map, p);
+  return leaf < map.leaves.size() ? map.leaves[leaf].cluster : -1;
+}
+
+}  // namespace
+
+std::vector<MapTorch> map_torches(const br::Map& map) {
+  struct Row {
+    std::string_view name;
+    bool bowl;
+    int frame;
+  };
+  constexpr Row kRows[] = {{"light_torch_small_walltorch", false, 0},
+                           {"light_flame_large_yellow", true, 1},
+                           {"light_flame_small_yellow", true, 0},
+                           {"light_flame_small_white", true, 0}};
+  std::vector<MapTorch> out;
+  for (const br::Entity& e : map.entities) {
+    const auto row = std::ranges::find(kRows, e.get("classname"), &Row::name);
+    if (row == std::end(kRows)) continue;
+    MapTorch t;
+    float at[3];
+    if (std::sscanf(e.get("origin").c_str(), "%f %f %f", &at[0], &at[1], &at[2]) != 3) continue;
+    t.at = {at[0], at[1], at[2]};
+    t.bowl = row->bowl;
+    t.frame = row->frame;
+    out.push_back(t);
+  }
+  return out;
+}
+
+std::span<const Placed> with_torches(const br::Map& map, std::span<const MapTorch> torches,
+                                     const uint32_t (&kinds)[2], const ge::render::FrameView& view,
+                                     double aspect, std::span<const Placed> drawn,
+                                     std::vector<Placed>& out) {
+  if (torches.empty()) return drawn;
+  const int32_t from = cluster_at(map, view.eye);
+  std::vector<std::pair<double, size_t>> near;
+  for (size_t i = 0; i < torches.size(); ++i) {
+    const MapTorch& t = torches[i];
+    if (kinds[t.bowl ? 1 : 0] == ModelKind::kNone) continue;
+    const double at[3] = {t.at.x * br::kUnitM, t.at.z * br::kUnitM, t.at.y * br::kUnitM};
+    if (!lamp_in_view(view, aspect, at)) continue;
+    // An eye out of the map (a spectator's) sees them all.
+    if (from >= 0 && !br::cluster_sees(map, from, cluster_at(map, at))) continue;
+    double d2 = 0;
+    for (int k = 0; k < 3; ++k) d2 += (at[k] - view.eye[k]) * (at[k] - view.eye[k]);
+    near.push_back({d2, i});
+  }
+  const size_t n = std::min(near.size(), kLampsDrawn);
+  if (n == 0) return drawn;
+  std::partial_sort(near.begin(), near.begin() + std::ptrdiff_t(n), near.end());
+  out.assign(drawn.begin(), drawn.end());
+  for (size_t i = 0; i < n; ++i) {
+    const MapTorch& t = torches[near[i].second];
+    Placed p;
+    p.entity = kMapTorch - int(near[i].second);
+    p.modelindex = int(kinds[t.bowl ? 1 : 0]);
+    p.frame = t.frame;
+    p.origin = t.at;
+    p.lerp = true;
+    p.no_shadow = true;
+    out.push_back(p);
+  }
+  return out;
+}
+
 double lamp_far_m(const ge::render::FrameView& view, double high) {
   return kLampSpanM * high / (2 * std::tan(view.fov_y / 2) * kLampFarPixels);
 }
@@ -172,14 +246,8 @@ std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampF
                                    std::span<const std::string> styles,
                                    std::span<const Placed> drawn, std::vector<Placed>& out) {
   if (lamps.empty() || models.first == ModelKind::kNone) return drawn;
-  const auto cluster = [&](const double at[3]) {
-    const float p[3] = {float(at[0] / br::kUnitM), float(at[2] / br::kUnitM),
-                        float(at[1] / br::kUnitM)};
-    const uint32_t leaf = br::leaf_at(map, p);
-    return leaf < map.leaves.size() ? map.leaves[leaf].cluster : -1;
-  };
   const double* const eye = view.eye;
-  const int32_t from = cluster(eye);
+  const int32_t from = cluster_at(map, eye);
   std::vector<std::pair<double, size_t>> near;
   for (size_t i = 0; i < lamps.size(); ++i) {
     const br::LampFitting& f = lamps[i];
@@ -190,7 +258,7 @@ std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampF
       d2 += (light[k] - eye[k]) * (light[k] - eye[k]);
     }
     // An eye out of the map (a spectator's) sees them all.
-    if (from < 0 || br::cluster_sees(map, from, cluster(light))) near.push_back({d2, i});
+    if (from < 0 || br::cluster_sees(map, from, cluster_at(map, light))) near.push_back({d2, i});
   }
   const size_t n = std::min(near.size(), kLampsDrawn);
   if (n == 0) return drawn;

@@ -105,6 +105,7 @@ constexpr Class kClasses[] = {
     {"func_plat", q3_sp_plat},
     {"func_button", q3_sp_button},
     {"func_door", q3_sp_door},
+    {"func_door_secret", q3_sp_secret_door},  // another game's map's (q3_foreign_map.hpp)
     {"func_static", q3_sp_static},
     {"func_rotating", q3_sp_rotating},
     {"func_bobbing", q3_sp_bobbing},

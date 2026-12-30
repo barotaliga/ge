@@ -60,6 +60,7 @@
 // ge:test tests/console_view_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -69,6 +70,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "console/find_names.hpp"
 
 namespace ge::console {
 
@@ -139,7 +141,8 @@ struct Suggestion {
   int uses = 0;         // how often it was submitted from this console
   std::string choices;  // a cvar's few values, "classic, modern" ("" when it takes many)
   // How it stands to another name: "alias of r_tone" (a game's spelling of ours), "alias gl_tone"
-  // (ours, and the game's spellings of it); "" none.
+  // (ours, and the game's spellings of it); or what a cvar's help says of the typed word, when
+  // that is how it was found; "" none.
   std::string note;
 };
 
@@ -267,12 +270,15 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // (those the typed text starts, in their own order, each with what it does). Down steps into
   // them and down them (stopping at the last), Up back up and, from the first, out to the typed
   // line, where typing goes on; Up with none selected walks the history, and a line recalled
-  // from it lists nothing until it is edited. Tab takes the selected one, or the only match;
-  // with several it completes the word to what every match starts with and keeps the list open,
-  // and when that adds nothing it selects the first row (under a game's own Tab, `list_mode`, it
-  // only takes a selected one). Enter on a cvar fills it in for a value and on a command or a
-  // value runs it. Typing lets the selection go. `hint` is the rest Tab would add, drawn after the
-  // cursor; `suggest_at` is where in the input line that word starts.
+  // from it lists nothing until it is edited. In the rows left under the names it starts come the
+  // names it finds more widely (find_names.hpp): those that contain it, those with its letters in
+  // order, those whose help text says it (the row shows where), each name once. Tab takes the
+  // selected one, or the only match; with several it completes the word to what every match starts
+  // with and keeps the list open, and when that adds nothing, or no name starts with it, it selects
+  // the first row (under a game's own Tab, `list_mode`, it only takes a selected one). Enter on a
+  // cvar fills it in for a value and on a command or a value runs it. Typing lets the selection go.
+  // `hint` is the rest Tab would add, drawn after the cursor; `suggest_at` is where in the input
+  // line that word starts.
   std::vector<Suggestion> suggestions() const;
   size_t suggest_at() const;
   int selected() const { return selected_; }
@@ -356,11 +362,16 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool names_something(std::string_view line) const;
   bool accept();  // the selected or top suggestion into the input line; false: none
   void tab();     // our Tab: the one match or the row chosen taken, else the shared part
-  std::vector<Suggestion> matches() const;  // every suggestion, uncapped (con_suggest cuts)
-  std::string shared() const;               // the part every match starts with
-  void tab_list();                          // list_mode's Tab (above)
-  std::string tab_asked_;                   // the line the last Tab asked about (list_threshold)
-  std::string head() const;  // the first word being typed, or "" when no suggestion applies
+  std::vector<Suggestion> matches() const;  // what the typed text starts, uncapped
+  // Every name `word` finds, in the list's order (find_names, the most submitted first in a step).
+  const std::vector<FoundName>& found(const std::string& word) const;
+  mutable std::vector<FoundName> found_;  // found's last answer, for these:
+  mutable std::string found_word_;
+  mutable std::array<size_t, 5> found_names_{};
+  std::string shared() const;  // the part every match starts with
+  void tab_list();             // list_mode's Tab (above)
+  std::string tab_asked_;      // the line the last Tab asked about (list_threshold)
+  std::string head() const;    // the first word being typed, or "" when no suggestion applies
   // The cvar whose value is being typed ("<name> <part>", a cvar with a few values), its choices,
   // the part typed and where it starts; false when the line is not one.
   bool value_typed(const Cvar*& cvar, std::vector<std::string>& choices, std::string& part,

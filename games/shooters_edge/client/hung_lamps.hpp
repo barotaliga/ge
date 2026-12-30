@@ -42,6 +42,8 @@ namespace shooters_edge::client {
 inline constexpr float kLampGlow = 3.0f;  // what burns in it, painted dark, in whites
 // The game's own torch, in the files of the maps' first family.
 inline constexpr const char* kGameTorch = "progs/flame.mdl";
+// Its bowl of fire, whose second frames are the large one.
+inline constexpr const char* kGameBowl = "progs/flame2.mdl";
 inline constexpr size_t kLampKinds = 5;  // a ceiling's and a wall's, each warm or cold; a torch
 // A lamp is its far model, a fifth of the triangles, once it is this small on the screen: by its
 // size there and not by metres, so the change can't be seen on a large screen or in a zoom either.
@@ -101,5 +103,23 @@ std::span<const Placed> with_lamps(const ge::brush::Map& map,
                                    const ge::render::FrameView& view, double wide, double high,
                                    std::span<const std::string> styles,
                                    std::span<const Placed> drawn, std::vector<Placed>& out);
+
+// THE MAP'S OWN TORCHES. A map of the first family names its torches and bowls of fire as light
+// entities, and it is that game's rules that stand a model at each (rules_common_map.cpp). Under
+// another game's rules nobody does, and the flames burn on nothing: the window stands them there
+// itself, in every look and whatever r_lamps says, as the map's own game would.
+struct MapTorch {
+  ge::shooter::Vec3f at{};  // map units
+  bool bowl = false;        // kGameBowl, else kGameTorch
+  int frame = 0;
+};
+std::vector<MapTorch> map_torches(const ge::brush::Map& map);
+
+// `drawn` with the torches after it that `view` may see, the nearest kLampsDrawn, in `out`.
+// `kinds`: the model kinds of the torch and of the bowl (WorldModels::map_torch; kNone: left out).
+std::span<const Placed> with_torches(const ge::brush::Map& map, std::span<const MapTorch> torches,
+                                     const uint32_t (&kinds)[2], const ge::render::FrameView& view,
+                                     double aspect, std::span<const Placed> drawn,
+                                     std::vector<Placed>& out);
 
 }  // namespace shooters_edge::client
