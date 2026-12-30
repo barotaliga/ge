@@ -77,6 +77,7 @@ TEST(a_player_who_left_the_match_stands_nowhere_in_a_servers_recording) {
   cl::DemoState s = world();
   s.format = cl::DemoFormat::multiview;
   s.player = -1;
+  s.players.resize(2);
   for (const size_t slot : {0u, 1u}) {
     s.players[slot].present = true;
     s.players[slot].model = 3;
