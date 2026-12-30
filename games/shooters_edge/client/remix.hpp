@@ -90,11 +90,12 @@ struct RemixSettings {
   std::string sounds;        // cr_sounds: the same for the sounds heard
   bool over_mods = false;    // cr_over_mods: the swaps above set over a mod's own too
   std::string monsters;      // cr_monsters: the same for a campaign map's monsters
-  std::string menu;          // cr_menu: the same for the menu's pictures and its letters; se
-                             // Shooter's Edge's own menus, the menu's own business (`other_menu`)
-  std::string crosshair;     // cr_crosshair: the same for the crosshair's marks
-  std::string announcer;     // cr_announcer: "" the played game's, q3 Quake III Arena's voice
-  std::string awards;        // cr_awards: "" the played game's, q3 Quake III Arena's awards
+  bool monsters_match = true;  // cr_monsters_match: as hard as those they replace
+  std::string menu;            // cr_menu: the same for the menu's pictures and its letters; se
+                               // Shooter's Edge's own menus, the menu's own business (`other_menu`)
+  std::string crosshair;       // cr_crosshair: the same for the crosshair's marks
+  std::string announcer;       // cr_announcer: "" the played game's, q3 Quake III Arena's voice
+  std::string awards;          // cr_awards: "" the played game's, q3 Quake III Arena's awards
   std::string bots;      // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
   std::string hurt;      // cr_hurt: "" the played game's, q3 Quake III Arena's blood on the view
   std::string hitsound;  // cr_hitsound: "" the played game's, q3 Quake III Arena's hit beep
@@ -136,9 +137,9 @@ inline bool asks_screen(const RemixSettings& s) {
 inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play && !map_asked; }
 
 // `cr_enabled`, `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`, `cr_sounds`,
-// `cr_announcer`, `cr_awards`, `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`,
-// `cr_hurt`, `cr_hitsound`, `cr_grapple`, `cr_techs`, `cr_expansions` and the balance's, writing
-// `out`.
+// `cr_announcer`, `cr_awards`, `cr_over_mods`, `cr_monsters`, `cr_monsters_match`,
+// `cr_menu`, `cr_crosshair`, `cr_hurt`, `cr_hitsound`, `cr_grapple`, `cr_techs`, `cr_expansions`
+// and the balance's, writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -213,6 +214,7 @@ struct RemixReport {
   int pool_total = 0;              // what the pools held (health and armour points)
   int pool_laid = 0;               // what was laid down for them
   int to_ammo = 0;                 // weak weapons past `weak_same` laid down as their ammo
+  int matched = 0;                 // monsters made as hard as those they replace
   int undrawn = 0;                 // monsters left the game's own: the other's figure is missing
   std::vector<std::string> notes;  // each balance step, for the lab and the console's log
 };
@@ -272,6 +274,7 @@ struct RemixFiles {
   // The game whose monsters a map is played with (`cr_monsters`, `heard_game`'s rule): "" while
   // off.
   std::string_view monsters;
+  bool monsters_match = true;  // `cr_monsters_match`
   // The games whose menu pictures and glyph sheet (both `cr_menu`'s) the window draws
   // (client/remix_pictures.hpp, `heard_game`'s rule): "" while off.
   std::string_view menu, charset;
@@ -441,9 +444,12 @@ struct ServerRemix {
 // game that dresses its own people itself (`sv_monsters`). False with `error` when the text does
 // not parse. `files` (the remix's): a monster of a game's module whose figure they do not hold is
 // not put there, since nobody would see it (`RemixReport::undrawn`); null: none is looked for.
+// `match`
+// (`cr_monsters_match`): another game's monster is told the health and the harm of the played
+// game's it stands for (classic/monster_might.hpp's keys).
 bool remix_monsters(std::string_view text, std::string_view played, std::string_view to,
                     std::string& out, RemixReport* report, std::string& error,
-                    const SearchPath* files = nullptr);
+                    const SearchPath* files = nullptr, bool match = false);
 
 // The console's line when a cr_ setting changes while classic remix is off: `why` it is off though
 // cr_enabled is on (open_remix_for's answer), or "" when cr_enabled is off.

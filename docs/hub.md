@@ -445,7 +445,12 @@ pack lacks `maps/<map><ending>` (`HubSpec::map_endings`), the page asks the game
 (`HubSpec::map_wanted`, which never starts a second fetch of the same map): on its way, the page
 says "Fetching the map <map> from <source>: <k> kB so far" and refreshes each second; in, the pack
 is made again and the page goes on; failed, or no source, the page says the hub does not have the
-map, with the reason. The game steps its fetches every turn of the hub's loop (`HubSpec::
+map, with the reason. A page that asks by address does the same: `/content/map/<map>.files` of a lacking map is answered
+202 with the source and the bytes so far (`engine/web/file_list.hpp`, `ListWait`) while it comes,
+and `fetch_listed` asks again each second; in, it is the list; failed, 404 with the reason. The hub
+asks for at most 30 maps new to it in ten minutes that way, since the name is a visitor's own. A
+name may carry a version the game understands (`dm4-v9c6fe4bf`); the hub passes it on unread. The
+game steps its fetches every turn of the hub's loop (`HubSpec::
 map_step`) and checks what it fetches (size caps, only maps' kinds, plain names); only a map's own
 name (letters, digits, `_-+.`) is handed to it (`tests/hub_map_backends_test.cpp`).
 A record need not say which game it is of (a classic server's own status answer has no such key):
@@ -476,6 +481,14 @@ writes `<game>_viewer.js` and `.wasm` into `build/web/<game>_viewer/`, each with
 (`.gz`, `cmake/WebGzip.cmake`) that the hub sends a browser that takes gzip, the folder a hub's
 `--viewer=<dir>` serves; the hub's operator puts the content packs it may share beside them
 (`.pak`, `.pk3`); the Watch page hands them to the viewer by name order, the Demo page the demo's own content pack.
+
+THE PICTURE'S SIZE. Every page with a picture (Watch, Demo, Play and Play here) has two glyph
+buttons under it. THEATRE makes the picture as wide as the page with all of it in view, the scores
+below it; the browser remembers the choice for the next page. FULLSCREEN fills the screen, and
+Escape leaves it. The page says in the canvas's `data-w` and `data-h` how large the picture should
+be drawn: 1280 x 720 on the ordinary page, else the screen's own pixels up to 2560 x 1440's count.
+A viewer asks `web::canvas_resized` once a frame and makes its surface and targets again when it
+says so; one that does not ask keeps its first size, and the browser scales it.
 
 THE LIVE MAP (docs/tv.md § The live map). Shooter's Edge's viewer has the window's live map: M on
 the canvas flies from the followed player's eye up to the whole map of the match from above, and

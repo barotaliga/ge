@@ -28,7 +28,8 @@ bool browses_open(Browses& b, const HubSpec& spec, const HubOptions& o,
   const auto add = [&](const std::string& setting, const std::string& text,
                        std::vector<gn::Address>& into) {
     std::vector<gn::Address> more;
-    for (const std::string& line : browse_words(text, more)) lines.push_back(setting + ": " + line);
+    for (const std::string& line : browse_words(text, more))
+      lines.push_back(std::string(setting).append(": ").append(line));
     for (const gn::Address& a : more)
       if (std::find(into.begin(), into.end(), a) == into.end()) into.push_back(a);
   };
@@ -63,8 +64,11 @@ bool browses_open(Browses& b, const HubSpec& spec, const HubOptions& o,
     from.port = 0;
     std::string why;
     if (!gn::open_udp_transport(one->socket, from, &why)) {
-      error = "cannot open the UDP socket " + name + "'s servers are browsed on: " + why +
-              "; next: check --ip";
+      error = "cannot open the UDP socket ";
+      error += name;
+      error += "'s servers are browsed on: ";
+      error += why;
+      error += "; next: check --ip";
       browses_close(b);
       return false;
     }

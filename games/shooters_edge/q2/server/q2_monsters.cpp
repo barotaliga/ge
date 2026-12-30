@@ -9,7 +9,10 @@
 // ge:test tests/shooters_edge_q2_monsters_test.cpp
 #include "shooters_edge/q2/server/q2_monsters.hpp"
 
+#include <cstdlib>
+
 #include "shooters_edge/classic/lent_place.hpp"
+#include "shooters_edge/classic/monster_might.hpp"
 #include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_monsters_internal.hpp"
 
@@ -378,6 +381,18 @@ void fit_where_placed(Q2Server& s, Q2Monster& m) {
   const sh::Vec3f man_lo{l[0], l[1], l[2]}, man_hi{h[0], h[1], h[2]};
   if (clear_of(e.origin, man_lo, man_hi)) e.mins = man_lo, e.maxs = man_hi;
 }
+
+// One in another's place under classic remix: that one's health and what its hits are worth, as
+// the map's text says (`cr_monsters_match`, classic/monster_might.hpp).
+void as_hard_as_told(Q2Server& s, Q2Monster& m) {
+  Q2Entity& e = s.entities[size_t(m.entity)];
+  if (m.spare || e.block < 0) return;
+  const ge::brush::Entity& keys = s.map->entities[size_t(e.block)];
+  const int health = std::atoi(keys.get(std::string(gc::kMatchHealthKey)).c_str());
+  const auto harm = static_cast<float>(std::atof(keys.get(std::string(gc::kMatchHarmKey)).c_str()));
+  if (health > 0) e.health = e.max_health = health;
+  if (harm > 0) m.match_harm = harm;
+}
 }  // namespace
 
 void monster_spawn(Q2Server& s) {
@@ -468,6 +483,7 @@ void monster_spawn(Q2Server& s) {
     }
     gz_spawned(s, m);  // Ground Zero's kinds' own (q2_gz_monsters.cpp)
     lent_spawned(s, m);
+    as_hard_as_told(s, m);
     if (e.gone) continue;
     s.monsters.push_back(m);
     if (!kd.prop && !kd.good && !m.spare) s.monsters_total++;

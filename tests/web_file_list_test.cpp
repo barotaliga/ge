@@ -55,3 +55,12 @@ TEST(the_urls_a_page_asks_for) {
   CHECK(gw::map_list_url("yard", "beta") == "/content/map/beta/yard.files");
   CHECK(gw::file_url(sha) == "/content/f/" + sha + ".zst");
 }
+
+TEST(a_wait_is_told_from_a_list) {
+  gw::ListWait w;
+  CHECK(gw::read_list_wait(gw::write_list_wait({5, 9, "maps.example org"}), w));
+  CHECK(w.bytes == 5 && w.total == 9 && w.source == "maps.example org");
+  CHECK(gw::read_list_wait(gw::write_list_wait({}), w) && w.bytes == 0 && w.source.empty());
+  CHECK(!gw::read_list_wait(gw::write_file_list({}), w));
+  CHECK(!gw::read_list_wait("ge-wait 1\nx 9 a\n", w) && !gw::read_list_wait("", w));
+}

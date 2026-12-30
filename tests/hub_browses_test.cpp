@@ -35,7 +35,7 @@ size_t ask(uint8_t* out, size_t cap) {
 
 template <char Reply>
 bool read(const uint8_t* data, size_t size, gn::ServerInfo& out) {
-  if (size < 1 || data[0] != Reply) return false;
+  if (size < 1 || data[0] != static_cast<uint8_t>(Reply)) return false;
   out = gn::ServerInfo{};
   out.map.assign(reinterpret_cast<const char*>(data) + 1, size - 1);
   out.name = std::string("server of ") + Reply;
@@ -97,7 +97,7 @@ struct World {
       gn::sim_advance(net, now);
       for (const std::unique_ptr<Server>& s : servers) {
         while (gn::transport_receive(s->t, buf, sizeof buf, at, now) >= 0) {
-          if (s->silent || buf[0] != s->asked) continue;
+          if (s->silent || buf[0] != static_cast<uint8_t>(s->asked)) continue;
           const std::string r = s->answers + s->map;
           gn::transport_send(s->t, at, reinterpret_cast<const uint8_t*>(r.data()), r.size(), now);
         }

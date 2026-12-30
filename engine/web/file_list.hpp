@@ -12,8 +12,13 @@
 // separated). The same words on every platform, so it is written by the hub and read by the page,
 // and tested natively.
 //
+// A map the hub does not hold yet and is fetching itself (hub/map_backends.hpp) is answered 202
+// with a wait in the list's place: `ge-wait 1`, then `<bytes come> <bytes in all, 0 unknown>
+// <where from, to the end of the line>`. The page asks again each second.
+//
 // ge:summary A content pack's files by hash: the list the hub writes and the page reads, the URLs
 // ge:keywords web hub content files file-list by-hash cache browser-cache sha256 map-change
+// ge:keywords list-wait ge-wait fetching-map poll
 // ge:keywords write_file_list read_file_list pack_list_url map_list_url file_url
 // ge:skill net
 // ge:test tests/web_file_list_test.cpp
@@ -43,6 +48,15 @@ struct FileList {
 std::string write_file_list(const FileList& list);
 // False with the line and what is wrong with it.
 bool read_file_list(std::string_view text, FileList& out, std::string& error);
+
+inline constexpr std::string_view kListWaitHead = "ge-wait 1";
+struct ListWait {
+  uint64_t bytes = 0, total = 0;  // come so far, and in all (0: not known)
+  std::string source;             // where from, as the page names it ("": not said)
+};
+std::string write_list_wait(const ListWait& wait);
+// Whether `text` is a wait and not a list, read into `out`.
+bool read_list_wait(std::string_view text, ListWait& out);
 
 // A content pack's URL by its hash, and the list beside a content pack's URL
 // (`.../content/<sha>.pak.zst` -> `.../content/<sha>.files`);

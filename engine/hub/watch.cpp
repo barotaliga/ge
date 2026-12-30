@@ -1,7 +1,7 @@
 // The hub's Watch and Demo pages and the viewer's files, defined (watch.hpp).
 //
 // ge:summary The Watch, Demo and Play pages around the web viewer, and the viewer's files, defined
-// ge:keywords hub watch demo web-viewer canvas loader viewer-files mime
+// ge:keywords hub watch demo web-viewer canvas loader viewer-files mime theatre fullscreen
 // ge:skill net
 // ge:test tests/hub_watch_test.cpp
 #include "hub/watch.hpp"
@@ -48,6 +48,55 @@ std::string live_words() {
          "if(a&&b)a.innerHTML=b.innerHTML;});}).catch(function(){});}"
          "document.addEventListener(\"visibilitychange\",live);setInterval(live," +
          std::to_string(kPageRefreshS * 1000) + ");})();</script>";
+}
+
+// The page's <main>, wide from the first paint for a visitor who chose the theatre before.
+std::string watch_main() {
+  return "<main class=\"watch\"><script>try{if(localStorage.getItem(\"theatre\")==\"1\")"
+         "document.currentScript.parentNode.classList.add(\"theatre\");}catch(e){}</script>";
+}
+
+// The Theatre and Fullscreen buttons under the picture, hidden until the script finds a picture to
+// size. The script also names the size the picture should be drawn at, in the canvas's `data-w`
+// and `data-h`: 1280 x 720 on the ordinary page, else the pixels it covers, at least as many as
+// those and at most kMostPixels. The viewer takes it when it can (web/browser.hpp's
+// `canvas_resized`); until then the browser scales what it has. A press hands the keys back to the
+// canvas, so Space does not press the button again.
+std::string size_buttons() {
+  constexpr int kLeastPixels = 1280 * 720, kMostPixels = 2560 * 1440;
+  const auto button = [](const char* id, const char* title, const char* path) {
+    return std::string("<button class=\"btn glyph\" type=\"button\" id=\"") + id + "\" title=\"" +
+           title + "\" aria-label=\"" + title +
+           "\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"" +
+           path + "\"/></svg></button>";
+  };
+  return "<span class=\"sizes\" id=\"sizes\" hidden>" +
+         button("theatre", "Theatre", "M2 6h20v12H2z") +
+         button("fullscreen", "Fullscreen", "M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5") +
+         "</span><script>(function(){var c=document.getElementById(\"view\");if(!c)return;"
+         "var v=document.getElementById(\"viewer\"),m=v.closest(\"main\"),later=0,"
+         "t=document.getElementById(\"theatre\"),f=document.getElementById(\"fullscreen\");"
+         "function full(){return document.fullscreenElement==v;}"
+         "function fit(){var r=v.getBoundingClientRect(),d=window.devicePixelRatio||1,"
+         "w=r.width*d,h=r.height*d,n=w*h;if(!n)return;"
+         "if(!full()&&!m.classList.contains(\"theatre\")){w=1280;h=720;}else{"
+         "var k=Math.sqrt(Math.min(Math.max(n," +
+         std::to_string(kLeastPixels) + ")," + std::to_string(kMostPixels) +
+         ")/n);w*=k;h*=k;}"
+         "c.dataset.w=Math.round(w/2)*2;c.dataset.h=Math.round(h/2)*2;}"
+         "function show(){var on=m.classList.contains(\"theatre\");"
+         "t.setAttribute(\"aria-pressed\",on);t.title=on?\"Leave the theatre\":\"Theatre\";"
+         "t.setAttribute(\"aria-label\",t.title);f.setAttribute(\"aria-pressed\",full());fit();}"
+         "t.onclick=function(){var on=m.classList.toggle(\"theatre\");"
+         "try{localStorage.setItem(\"theatre\",on?\"1\":\"0\");}catch(e){}show();c.focus();};"
+         "f.onclick=function(){if(full())document.exitFullscreen();"
+         "else v.requestFullscreen().catch(function(){});c.focus();};"
+         "document.addEventListener(\"fullscreenchange\",show);"
+         // A window being dragged asks for one new size, once it stands still.
+         "new "
+         "ResizeObserver(function(){clearTimeout(later);later=setTimeout(fit,200);}).observe(v);"
+         "f.hidden=!document.fullscreenEnabled;document.getElementById(\"sizes\").hidden=false;"
+         "show();})();</script>";
 }
 
 std::string viewer_name(const HubSpec& spec) {
@@ -339,7 +388,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const std::string look = source ? skin_game(spec, site.stills, source->status) : std::string();
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
   const std::string top = head(spec, said_name(skin, title), false);
-  std::string h = top + nav(spec, "") + "<main class=\"watch\">";
+  std::string h = top + nav(spec, "") + watch_main();
   h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   if (source) {
     const gn::Status& s = source->status;
@@ -370,7 +419,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
          " watching · " + status_key(tv->status, "delay_s") + " s behind</span>";
   }
-  h += "</p>";
+  h += size_buttons() + "</p>";
   if (!listed.empty()) {
     h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
          "same moment. Step off it with Next, Previous, Shuffle or the Playlist, and come back "
@@ -415,7 +464,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   const std::string game = spec.demo_game ? spec.demo_game(*r) : std::string();
   const GameSkin* skin = site.stills ? site.stills->skin(game) : nullptr;
   const std::string top = head(spec, title, false);
-  std::string h = top + nav(spec, "Demos") + "<main class=\"watch\">";
+  std::string h = top + nav(spec, "Demos") + watch_main();
   h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(r->mode.empty() ? "-" : r->mode) + "</b> · " +
        html_escape(map_text(spec, r->map)) + " · " + utc_text(r->start_s);
@@ -470,7 +519,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   }
   h += "<a class=\"small\" href=\"/" + row_path(*r) + "\" download>Download</a>";
   if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
-  h += "</p></section><aside><h3>Players</h3><ul class=\"also\">";
+  h += size_buttons() + "</p></section><aside><h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
     h += "<li>" + letters_html(skin, pl.name);
     if (!pl.team.empty()) h += " <small>" + html_escape(pl.team) + "</small>";
@@ -570,7 +619,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
   for (const std::string& g : spec.games)
     if (look.empty() && site.stills && site.stills->holds(g, map)) look = g;
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
-  std::string h = head(spec, title, false) + nav(spec, "Play") + "<main class=\"watch\">";
+  std::string h = head(spec, title, false) + nav(spec, "Play") + watch_main();
   h += "<section class=\"stage\"><h2>" + letters_html(skin, title) + "</h2>";
   h += "<p class=\"meta\"><b>deathmatch</b> · " + html_escape(title) + " · you and " +
        std::to_string(kPlayBots) + " bots</p>";
@@ -584,6 +633,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
                                    "--bots=" + std::to_string(kPlayBots)};
   add_game_arg(site, game, args);
   h += viewer_slot(site, spec, args, {title, look, site.stills, nullptr}, "", content, true);
+  h += "<p class=\"act\">" + size_buttons() + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -658,7 +708,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   const std::string look = skin_game(spec, site.stills, s);
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
   const std::string top = head(spec, said_name(skin, s.name), false);
-  std::string h = top + nav(spec, "") + "<main class=\"watch\">";
+  std::string h = top + nav(spec, "") + watch_main();
   h += "<section class=\"stage\"><h2>" + letters_html(skin, s.name) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p>";
@@ -669,12 +719,13 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
     if (gate.state != MapWant::ready) h += gate.html;
     h += viewer_slot(site, spec, args, scene, no_viewer, content, true);
   }
+  h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
+       html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a>" +
+       size_buttons() + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
-  h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
-       html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a></p>";
   h += "</section><aside><h3>Scoreboard</h3>" + scoreboard_html(spec, s, skin) + "</aside></main>" +
        foot(true);
   return worn(skin, look,

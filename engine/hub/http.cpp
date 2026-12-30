@@ -34,6 +34,8 @@ const char* reason(int code) {
   switch (code) {
     case 200:
       return "OK";
+    case 202:
+      return "Accepted";
     case 307:
       return "Temporary Redirect";
     case 400:
