@@ -776,7 +776,7 @@ void dress_pointer(MainRun& r) {
 
 // Who has the mouse this frame (input/mouse_capture.hpp): taken, let go, or taken again when the
 // system let relative mode go while the keys hold it.
-void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool page_pointer) {
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool no_pointer) {
   auto& window = r.window;
   auto& mouse = r.late.mouse;
   auto& controls = r.early.controls;
@@ -798,11 +798,12 @@ void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool page_poi
         ge::platform::set_relative_mouse(*window, true, controls.mouse.raw);
       break;
   }
-  // A menu look or a game's page (`page_pointer`) with its own pointer draws it in place of the
-  // system's (relative mode hides it anyway while the mouse is held).
+  // A menu look with its own pointer draws it in place of the system's, and so does a game's page;
+  // over a demo watched it rests with the play bar (both `no_pointer`; relative mode hides it
+  // anyway while the mouse is held).
   if (!mouse.held) {
     const auto& menu = r.early.game_menu;
-    const bool drawn = menu.open() ? menu.draws_pointer() : page_pointer;
+    const bool drawn = menu.open() ? menu.draws_pointer() : no_pointer;
     if (ge::platform::pointer_shown(*window) == drawn)
       ge::platform::set_pointer_shown(*window, !drawn);
     dress_pointer(r);

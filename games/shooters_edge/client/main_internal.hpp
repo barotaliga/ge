@@ -677,8 +677,9 @@ void tell_lent_map(MainRun& r);
 bool use_pictures(MainRun& r, shooters_edge::client::ClassicPictures pics, bool say);
 bool load_pictures(MainRun& r, bool say);
 void mic_frame(MainRun& r, double t);
-// `page_pointer`: a game's page is up that draws a pointer of its own.
-void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool page_pointer);
+// `no_pointer`: none of the system's over the picture (a game's page is up that draws its own, a
+// demo is watched with its play bar away).
+void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts, bool no_pointer);
 void bar_chat_lines(MainRun& r, GameScreen& bar, const shooters_edge::hud::Status& status);
 
 // The remix `asked` worn: by the next map (`starting`), or by the one played (`reopened`: worn
