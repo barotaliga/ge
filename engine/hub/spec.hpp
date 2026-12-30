@@ -80,6 +80,15 @@ struct HubStills {
   // The pages' look for `game` (skin.hpp): its letters, its console's picture, a tile and its
   // colours. False (or unset): the game's matches are shown on the plain pages.
   std::function<bool(std::string_view content, std::string_view game, GameSkin& out)> skin;
+  // `skin`, as the hook above gave it, with its letters and its board's pictures as fine as the
+  // game has them by now; `more` set while finer ones are still being made. Asked on the stills'
+  // worker as the hub starts, before any still: long work goes on a thread of the game's own, which
+  // keeps what it made. The letters stay 16 x 16 cells, any whole number
+  // of times larger; a picture that was as large as the letters (a second sheet) stays so. False:
+  // nothing finer yet. After false or `more` it is asked again every `StillsConfig::lacking_s`.
+  // Unset: the skin is shown as is.
+  std::function<bool(std::string_view content, std::string_view game, GameSkin& skin, bool& more)>
+      fine_skin;
   // `game`'s scoreboard for `s`, laid out as the game lays it out (board.hpp), drawn over the
   // map's picture in the skin's letters. Asked at every page view: a pure function of the record,
   // no file read. False (or unset): the plain board.

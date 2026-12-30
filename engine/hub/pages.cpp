@@ -46,7 +46,7 @@ const char* phase_word(gn::StatusPhase p) {
   return "";
 }
 
-// A LINK INTO THE GAME (Join, Spectate, Open in the game; link.hpp) that opens nothing: a browser
+// A LINK INTO THE GAME (Join, Spectate, Watch in the game; link.hpp) that opens nothing: a browser
 // says nothing when no program on the computer knows the link's scheme, so the button looks dead.
 // Every page with such links says what to do about it in its foot.
 constexpr std::string_view kLinkHelp =
@@ -600,10 +600,10 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     if (in_page) {
       h += "<a class=\"btn watch\" href=\"/demo/" + r->sha + "\">Watch</a>";
       if (!game_link.empty())
-        h += "<a class=\"small\" href=\"" + game_link + "\">Open in the game</a>";
+        h += "<a class=\"btn\" href=\"" + game_link + "\">Watch in the game</a>";
     } else {
-      h += "<a class=\"btn\" href=\"" + game_link + "\">Play</a><a class=\"small\" href=\"/demo/" +
-           r->sha + "\">Watch</a>";
+      h += "<a class=\"btn\" href=\"" + game_link +
+           "\">Watch in the game</a><a class=\"small\" href=\"/demo/" + r->sha + "\">Watch</a>";
     }
     h += save_glyph("/" + row_path(*r));
     if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";

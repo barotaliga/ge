@@ -46,14 +46,14 @@ struct GameSkin {
   bool banner_tiles =
       false;            // the banner repeats (a texture) rather than standing once (an emblem)
   bool smooth = false;  // the pictures are filtered; false: a texel is a crisp square
-  float pitch = 1;      // from one glyph's cell to the next in the sheet, in cells (grown: a rim)
-  bool grown = false;   // the letters and the board's pictures were drawn again (smooth.hpp)
+  float pitch = 1;      // from one glyph's cell to the next in the sheet, in cells (fine: a rim)
+  int fine = 0;         // the letters and the pictures are the game's fine ones: which hand-over
   bool tint = false;    // the letters are a shape: drawn in the page's ink or a ^digit's colour
   uint8_t spacing = 0;  // how much each letter closes up on the last, hundredths of a cell
   // The pictures a board may name (board.hpp), by a name of lower-case letters, digits, `_` and
   // `-`.
   std::map<std::string, CardPicture, std::less<>> pictures;
-  // The grown sheets as PNG files, by the name a page asks for ("letters.png", "p/rank.png"):
+  // The fine sheets as PNG files, by the name a page asks for ("letters.png", "p/rank.png"):
   // packing one takes longer than a page may wait.
   std::map<std::string, std::vector<uint8_t>, std::less<>> files;
   // Colours, 0xRRGGBB.
@@ -74,6 +74,9 @@ std::string said_name(const GameSkin* skin, std::string_view raw);
 
 // The class for the root or a card (" class=\"skin s-q1\"" without the attribute): "skin s-q1".
 std::string skin_class(std::string_view game);
+
+// What a fine sheet's address ends in, so that no browser shows the one before it.
+std::string fine_tag(const GameSkin& skin);
 
 // The stylesheet of one game's skin.
 std::string skin_css(std::string_view game, const GameSkin& skin);

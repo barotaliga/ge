@@ -12,7 +12,6 @@
 
 #include "hub/api.hpp"
 #include "hub/pages.hpp"
-#include "hub/smooth.hpp"
 #include "hub/stills.hpp"
 #include "lab/png.hpp"
 
@@ -125,10 +124,14 @@ std::string skin_link(std::string_view game) {
   return "<link rel=\"stylesheet\" href=\"/skin/" + html_escape(game) + ".css\">";
 }
 
+std::string fine_tag(const GameSkin& skin) {
+  return skin.fine > 0 ? "?fine" + std::to_string(skin.fine) : "";
+}
+
 std::string skin_css(std::string_view game, const GameSkin& skin) {
   const std::string at = ".s-" + std::string(game), url = "url(/skin/" + std::string(game) + "/";
   const char* crisp = skin.smooth ? "auto" : "pixelated";  // the banner and the tile
-  const char* letters = skin.smooth || skin.grown ? "auto" : "pixelated";
+  const char* letters = skin.smooth || skin.fine > 0 ? "auto" : "pixelated";
   std::string css =
       at + ",html.skin" + at + "[class]{--bg:" + colour(skin.ground) +
       ";--panel:" + colour(skin.panel) +
@@ -140,8 +143,7 @@ std::string skin_css(std::string_view game, const GameSkin& skin) {
     char gap[32], pitch[32];
     std::snprintf(pitch, sizeof pitch, "%.6g", double(skin.pitch));
     std::snprintf(gap, sizeof gap, "-%d.%02dem", skin.spacing / 100, skin.spacing % 100);
-    const std::string sheet =
-        "var(--sheet," + url + "letters.png" + (skin.grown ? "?fine" : "") + "))";
+    const std::string sheet = "var(--sheet," + url + "letters.png" + fine_tag(skin) + "))";
     // Said for a card on another game's page too: that rule is the stronger one, and it takes back
     // everything the page's own letters set.
     css += at + " .gl i,.skin " + at + " .gl i{margin-right:" + gap +
@@ -246,7 +248,7 @@ bool skin_answer(const Stills* stills, std::string_view path, Answer& out) {
     out.type = "text/css";
     out.body = skin_css(rest, *skin);
     // While finer letters are on their way the page asks for this again.
-    out.max_age_s = coarse_letters(*skin) ? 10 : kPicturesMaxAgeS;
+    out.max_age_s = stills->fine_awaited(rest) ? 10 : kPicturesMaxAgeS;
     return true;
   }
   const GameSkin* skin = stills->skin(rest.substr(0, slash));

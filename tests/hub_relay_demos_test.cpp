@@ -353,8 +353,9 @@ TEST(demos_page_puts_watch_first_when_the_hub_serves_a_viewer) {
   const HubSpec s = spec();
   Site site{&a, 0, "", "", false};
   std::string page = demos_page(site, s, "/demos");
-  CHECK(has(page, "<a class=\"btn\" href=\"test-game://demo/" + row.sha + "\">Play</a>"));
-  CHECK(!has(page, "Open in the game"));
+  CHECK(has(page,
+            "<a class=\"btn\" href=\"test-game://demo/" + row.sha + "\">Watch in the game</a>"));
+  CHECK(!has(page, "<a class=\"btn watch\""));
   const fs::path viewer = dir / "viewer";
   fs::create_directories(viewer);
   std::ofstream(viewer / "test_game_viewer.js") << "// the loader\n";
@@ -363,7 +364,7 @@ TEST(demos_page_puts_watch_first_when_the_hub_serves_a_viewer) {
   page = demos_page(site, s, "/demos");
   CHECK(has(page, "<a class=\"btn watch\" href=\"/demo/" + row.sha + "\">Watch</a>"));
   CHECK(has(page,
-            "<a class=\"small\" href=\"test-game://demo/" + row.sha + "\">Open in the game</a>"));
+            "<a class=\"btn\" href=\"test-game://demo/" + row.sha + "\">Watch in the game</a>"));
   ge::test::clear_dir(dir);
 }
 

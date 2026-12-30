@@ -373,7 +373,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   }
   h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
        html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
-       (source ? link_query(spec, source->status) : std::string()) + "\">Open in the game</a>";
+       (source ? link_query(spec, source->status) : std::string()) + "\">Watch in the game</a>";
   if (tv && tv->have && channel) {
     h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
          " watching";

@@ -7,7 +7,6 @@
 // ge:keywords test hub skin letters caret-colours tabs wear_page stylesheet plain-fallback
 // ge:skill net testing
 #include "hub/skin.hpp"
-#include "hub/smooth.hpp"
 
 #include <filesystem>
 #include <string>
@@ -88,31 +87,59 @@ TEST(hub_skin_letters_are_the_sheets_cells_with_the_text_kept) {
   CHECK(letters_html(nullptr, "<\xe1") == "&lt;a");
 }
 
-TEST(hub_skin_coarse_letters_are_drawn_again_finer_each_in_its_own_cell) {
-  // Two texels a cell: 'A' whole, the rest see-through.
-  CardPicture sheet;
-  sheet.width = sheet.height = 32;
-  sheet.rgba.assign(32 * 32 * 4, 0);
-  for (int y = 8; y < 10; y++)
-    for (int x = 2; x < 4; x++)
-      for (int c = 0; c < 4; c++) sheet.rgba[size_t(y * 32 + x) * 4 + size_t(c)] = 220;
-  const CardPicture fine = ge::hub::grown_letters(sheet);
-  // A cell is 8 pixels in a rim of 8: 'A' (column 1, row 4) from 24 + 8 and 96 + 8.
-  CHECK(fine.width == 384 && fine.height == 384);
-  const auto alpha = [&](int x, int y) { return fine.rgba[size_t(y * 384 + x) * 4 + 3]; };
-  CHECK(alpha(32, 104) > 200 && alpha(39, 111) > 200);  // to its cell's corners
-  CHECK(alpha(26, 108) > 200);                          // its edge carried on into the rim
-  CHECK(alpha(15, 108) == 0 && alpha(56, 108) == 0);    // and nothing in the next cells
-
-  GameSkin s;
-  s.letters = flat(128, 128);
-  CHECK(ge::hub::coarse_letters(s) && has(skin_css("q1", s), "--px:pixelated"));
-  s.grown = true;
-  CHECK(!ge::hub::coarse_letters(s) && has(skin_css("q1", s), "--px:auto"));
-  CHECK(has(skin_css("q1", s), "letters.png?fine"));
-  s.grown = false;
-  s.smooth = true;
-  CHECK(!ge::hub::coarse_letters(s));  // fine as the game gives them
+TEST(hub_skin_the_games_finer_letters_take_over_when_they_come) {
+  int asked = 0;
+  ge::hub::HubStills game;
+  game.skin = [](std::string_view, std::string_view, GameSkin& s) {
+    s.letters = flat(128, 128);
+    s.pictures["bronze"] = flat(128, 128);
+    s.pictures["plank"] = flat(24, 24);
+    return true;
+  };
+  game.fine_skin = [&asked](std::string_view, std::string_view id, GameSkin& s, bool& more) {
+    if (id != "q1" || ++asked < 2) return false;  // not made yet the first time
+    more = asked < 4;  // the letters, the same again, then the pictures too
+    // 'A' whole in a sheet twice as large, the rest see-through.
+    s.letters = {256, 256, std::vector<uint8_t>(size_t(256) * 256 * 4)};
+    for (int y = 64; y < 80; y++)
+      for (int x = 16; x < 32; x++)
+        for (int c = 0; c < 4; c++) s.letters.rgba[size_t(y * 256 + x) * 4 + size_t(c)] = 220;
+    s.pictures["bronze"] = s.letters;
+    if (!more) s.pictures["plank"] = flat(48, 48);
+    return true;
+  };
+  ge::hub::StillsConfig config;
+  config.thread = false;
+  config.lacking_s = 0;
+  ge::hub::Stills stills(game, config);
+  const GameSkin* coarse = stills.skin("q1");
+  CHECK(coarse != nullptr && !coarse->fine && stills.fine_awaited("q1"));
+  CHECK(has(skin_css("q1", *coarse), "--px:pixelated"));
+  stills.make_waiting();
+  CHECK(asked == 1 && stills.skin("q1") == coarse);  // nothing finer, and it is asked again
+  stills.make_waiting();
+  const GameSkin* fine = stills.skin("q1");
+  CHECK(asked == 2 && fine != coarse && fine->fine == 1 && stills.fine_awaited("q1"));
+  CHECK(has(skin_css("q1", *fine), "--px:auto"));
+  CHECK(has(skin_css("q1", *fine), "letters.png?fine1"));
+  stills.make_waiting();
+  CHECK(asked == 3 && stills.skin("q1") == fine);  // the same is not taken again
+  stills.make_waiting();
+  CHECK(asked == 4 && !stills.fine_awaited("q1") && stills.skin("q1") != fine);
+  CHECK(fine->pictures.at("plank").width == 24);  // a page may still hold the one before
+  fine = stills.skin("q1");
+  CHECK(fine->fine == 2);
+  stills.make_waiting();
+  CHECK(asked == 4);  // all of it is there: never asked again
+  // A cell of 16 in a rim of 4: 'A' (column 1, row 4) from 24 + 4 and 96 + 4.
+  CHECK(fine->letters.width == 384 && fine->pitch == 1.5f);
+  const auto alpha = [&](int x, int y) { return fine->letters.rgba[size_t(y * 384 + x) * 4 + 3]; };
+  CHECK(alpha(28, 100) == 220 && alpha(24, 96) == 220);  // its edge carried on into the rim
+  CHECK(alpha(23, 100) == 0 && alpha(48, 100) == 0);     // and nothing in the next cells
+  CHECK(fine->pictures.at("bronze").width == 384);       // the second sheet the same way
+  CHECK(fine->pictures.at("plank").width == 48);         // a picture as it is
+  ge::hub::Answer a;
+  CHECK(ge::hub::skin_answer(&stills, "/skin/q1/letters.png", a) && a.type == "image/png");
 }
 
 TEST(hub_skin_a_shapes_colour_codes_colour_and_are_not_shown) {

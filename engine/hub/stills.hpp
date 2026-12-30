@@ -44,7 +44,7 @@ struct StillsConfig {
   std::string content;            // the game's content (HubStills' hooks read it)
   int width = 960, height = 540;  // a still's size, and a card's
   bool thread = true;             // draw on a worker (false: only `make_waiting` draws)
-  int lacking_s = 60;             // a map the content lacks is looked for again after this
+  int lacking_s = 60;             // a map the content lacks, and finer letters, asked for again
 };
 
 // Whether `name` may name a file (a map's or a game's).
@@ -73,10 +73,12 @@ class Stills {
   // The board's look for `game` (read once); null when the game has none.
   const CardLook* look(std::string_view game) const;
   // The game's own look for the pages (read once; skin.hpp): what its `skin` hook gives, its
-  // letters the board's charset when the hook leaves them out; null when it gives none. Coarse
-  // letters are drawn again finer (smooth.hpp) on the worker, once a machine (kept under
-  // `<cache>/letters/`), and the skin is the one with them from then on; both live as long as this.
+  // letters the board's charset when the hook leaves them out; null when it gives none. The
+  // first ask has the worker ask `fine_skin`, and the skin is the finer one from when it is there
+  // (asked again every `lacking_s` while more is to come); every one lives as long as this.
   const GameSkin* skin(std::string_view game) const;
+  // Whether `game`'s skin may still be taken over by a finer one.
+  bool fine_awaited(std::string_view game) const;
   // Whether `game`'s content holds `map`. A yes is kept; a no is asked again after `lacking_s`,
   // since the hub may have fetched the map meanwhile (`HubStills::also_read`).
   bool holds(std::string_view game, std::string_view map) const;
@@ -100,7 +102,14 @@ class Stills {
   mutable std::condition_variable wake_;
   mutable std::map<std::string, std::shared_ptr<Entry>> entries_;  // "<game>/<map>"
   mutable std::map<std::string, std::unique_ptr<CardLook>> looks_;
-  mutable std::map<std::string, std::unique_ptr<GameSkin>> skins_, fine_;  // `fine_`: grown
+  mutable std::map<std::string, std::unique_ptr<GameSkin>> skins_;
+  struct Fine {
+    std::vector<std::unique_ptr<GameSkin>> skins;  // each hand-over; the last is the skin
+    size_t digest = 0;                             // of what the last one was made from
+    bool queued = false, done = false;
+    std::chrono::steady_clock::time_point asked;
+  };
+  mutable std::map<std::string, Fine> fine_;
   mutable std::vector<std::string> letters_;  // the games whose letters wait, before any still
   struct Held {
     bool held = false;

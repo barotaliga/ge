@@ -6,15 +6,17 @@
 // ge:test tests/hub_card_test.cpp
 #include "hub/stills.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <system_error>
 
 #include "capture/jpeg.hpp"
 #include "hub/api.hpp"
-#include "hub/smooth.hpp"
+#include "hub/fine_sheet.hpp"
 #include "net/address.hpp"
 
 namespace ge::hub {
@@ -42,6 +44,18 @@ std::shared_ptr<const CardPicture> decoded(const std::vector<uint8_t>& file) {
   out->height = pic->height;
   out->rgba = std::move(pic->rgba);
   return out;
+}
+
+// Of a skin's letters and pictures; never 0.
+size_t pictures_digest(const GameSkin& skin) {
+  size_t h = 1;
+  const auto add = [&h](const CardPicture& p) {
+    const std::string_view bytes(reinterpret_cast<const char*>(p.rgba.data()), p.rgba.size());
+    h = h * 31 + std::hash<std::string_view>{}(bytes) + static_cast<size_t>(p.width);
+  };
+  add(skin.letters);
+  for (const auto& [name, picture] : skin.pictures) add(picture);
+  return std::max<size_t>(h, 1);
 }
 }  // namespace
 
@@ -141,13 +155,24 @@ const GameSkin* Stills::skin(std::string_view game) const {
     }
     if (skin && skin->letters.width < 16) skin.reset();
     it = skins_.emplace(std::string(game), std::move(skin)).first;
-    if (config_.thread && it->second && coarse_letters(*it->second)) {
-      letters_.emplace_back(game);
-      wake_locked();
-    }
   }
-  const auto fine = fine_.find(std::string(game));
-  return fine != fine_.end() ? fine->second.get() : it->second.get();
+  if (!it->second || !game_.fine_skin) return it->second.get();
+  const auto now = std::chrono::steady_clock::now();
+  const auto [at, first] = fine_.try_emplace(std::string(game));
+  Fine& f = at->second;
+  if (!f.done && !f.queued && (first || now - f.asked >= std::chrono::seconds(config_.lacking_s))) {
+    f.queued = true;
+    letters_.emplace_back(game);
+    wake_locked();
+  }
+  return f.skins.empty() ? it->second.get() : f.skins.back().get();
+}
+
+bool Stills::fine_awaited(std::string_view game) const {
+  if (skin(game) == nullptr) return false;
+  std::lock_guard<std::mutex> l(mu_);
+  const auto it = fine_.find(std::string(game));
+  return it != fine_.end() && !it->second.done;
 }
 
 bool Stills::holds(std::string_view game, std::string_view map) const {
@@ -234,13 +259,26 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
 
 void Stills::make_letters(const std::string& game) {
   auto fine = std::make_unique<GameSkin>();
+  size_t had = 0;
   {
     std::lock_guard<std::mutex> l(mu_);
     *fine = *skins_.at(game);
+    had = fine_.at(game).digest;
   }
-  grow_skin(*fine, config_.cache.empty() ? std::string() : config_.cache + "/letters");
+  bool more = false;
+  const bool finer = game_.fine_skin(config_.content, game, *fine, more);
+  const size_t digest = finer ? pictures_digest(*fine) : had;
+  if (digest != had) pack_fine_skin(*fine);  // the same again is not taken again
   std::lock_guard<std::mutex> l(mu_);
-  fine_.emplace(game, std::move(fine));
+  Fine& f = fine_.at(game);
+  if (digest != had) {
+    fine->fine = static_cast<int>(f.skins.size()) + 1;
+    f.skins.push_back(std::move(fine));
+    f.digest = digest;
+  }
+  f.done = finer && !more;
+  f.queued = false;
+  f.asked = std::chrono::steady_clock::now();
 }
 
 int Stills::make_waiting() {

@@ -122,7 +122,7 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "<progress id=\"viewer-bar\""));
   CHECK(has(a.body, "Final &lt;A&gt;") && has(a.body, "p&lt;0&gt;"));  // the match's scoreboard
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live
-  CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Open in the game"));
+  CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Watch in the game"));
   CHECK(has(a.body, "7 watching · 30 s behind"));
   // The page is loaded once: its scores and its count of watchers follow a fresh copy of it.
   CHECK(has(a.body, "fetch(location.pathname,{cache:\"no-store\"})") &&

@@ -135,7 +135,7 @@ std::string item_html(const BoardItem& i, std::string_view game, const GameSkin&
       "--x:" + number(i.x) + ";--y:" + number(i.y) + ";--w:" + number(i.w) + ";--h:" + number(i.h);
   char rgb[16];
   std::snprintf(rgb, sizeof rgb, "#%06x", i.rgb & 0xffffffu);
-  const std::string fine = skin.grown ? "?fine" : "";  // another address than the coarse one's
+  const std::string fine = fine_tag(skin);
   if (i.alpha < 1) style += ";opacity:" + number(std::max(i.alpha, 0.0f));
   switch (i.kind) {
     case BoardItem::Kind::letters:
@@ -270,7 +270,7 @@ std::string board_html(const HubSpec& spec, const gn::Status& s, std::string_vie
   }
   std::string h =
       "<div class=\"board\" role=\"group\" aria-label=\"scores\"><div class=\"sheet" +
-      std::string(skin.smooth || skin.grown ? "" : " crisp") +
+      std::string(skin.smooth || skin.fine > 0 ? "" : " crisp") +
       "\" style=\"--bw:" + std::to_string(sheet.width) + ";--bh:" + std::to_string(sheet.height) +
       (least_players > 0 ? ";--least:" + number(least_height(spec, s, game, least_players))
                          : std::string()) +

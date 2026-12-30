@@ -298,14 +298,15 @@ its look itself; `dress_page` does it for every other HTML answer on its way out
 | `banner`, `banner_tiles` | The console's picture: one emblem in the middle, or a texture that repeats | no banner |
 | `tile` | Repeated behind the page | the ground colour |
 | `ground`, `panel`, `ink`, `dim`, `line`, `accent` | The colours, chosen by eye from the game's own console and menus | greys |
-| `smooth` | The pictures are fine as they are and are filtered; else the banner's and the tile's texels are crisp squares, and the letters are drawn again (below) | crisp |
+| `smooth` | The pictures are fine as they are and are filtered; else the banner's and the tile's texels are crisp squares, and the letters wait for finer ones (below) | crisp |
 
-COARSE LETTERS ARE DRAWN AGAIN, for every game alike (`engine/hub/smooth.hpp`): a sheet whose cells
-are narrower than 24 texels, and the board's pictures with it, go through the texture grower
-([`blueprint.md`](blueprint.md)) at four times the size. It takes seconds a game, once: the stills'
-worker does it before any still, and keeps the result under `<stills>/letters/` by a hash of the
-source. Until it is there a page shows the coarse ones, and asks for its stylesheet again. A game
-gives its letters as they are in its content and does nothing for this.
+FINER LETTERS COME FROM THE GAME (`HubStills::fine_skin`): the hub asks it for every game as it
+starts, on the stills' worker before any still, so the game begins to enhance the letters and the
+board's pictures it needs (long work on a thread of its own, kept in its own cache). It hands over
+what it has and says when more is to come; the hub then asks again every minute, and a page asks for
+its stylesheet again, so the finer ones take over with no restart. Until then a page shows the
+content's own letters. `engine/hub/fine_sheet.hpp` sets the cells apart, so a
+small letter shows nothing of its neighbour, and packs the files once.
 
 Each name is still text (see-through under its letters, and said whole to a screen reader), so it
 can be found and copied. Which game a match is of is the record's word (`HubStills::game_of`,
@@ -422,8 +423,8 @@ recording once (a second visitor joins the fetch; 64 MB at most, failed after 15
 on a page that counts the kilobytes and refreshes each second; the bytes go through the game's
 `demo_pack` into the archive tagged `relay` and the reader is sent to the demo's own page. A
 failed fetch says why with a Try again, and an ask more than 10 s later starts it again. With a
-web viewer served, every Demos row's main button is Watch in the page, "Open in the game" the
-small link (`tests/hub_relay_demos_test.cpp`).
+web viewer served, every Demos row's main button is Watch in the page, "Watch in the game" the
+second button (`tests/hub_relay_demos_test.cpp`).
 
 MAPS THE HUB LACKS (`engine/hub/map_backends.hpp`). The content packs are made from the packs
 beside the viewer and, over them in name order, every subfolder of the viewer's folder as a loose
