@@ -106,13 +106,22 @@ TEST(a_gap_keeps_the_key_that_stands) {
 
   v.time_s = 15;  // back after five seconds
   frame(d, s, v, true);
-  CHECK(k.newer.time_s == 10);
-  CHECK(k.making.set && k.made > 0 && k.made <= rows / 8);
-  for (int i = 0; i < 200 && k.newer.time_s < 15; ++i) {
+  CHECK(k.newer.time_s == 10 && k.made <= rows / 8);
+  // The next key is begun once a slice of it is due, marched in slices no smaller than
+  // kLeastSlice and no larger than a frame's share, and takes over in its time.
+  uint32_t last = k.made, slices = last > 0 ? 1 : 0;
+  for (int i = 0; i < 220 && k.newer.time_s < 15; ++i) {
     v.time_s += 1.0 / 60;
     frame(d, s, v, true);
+    const uint32_t made = k.newer.time_s < 15 ? k.made : rows;
+    if (made > last) {
+      CHECK(made - last >= gr::kLeastSlice && made - last <= rows / 8);
+      ++slices;
+    }
+    last = made;
   }
-  CHECK(k.newer.time_s == 15 && k.older.time_s == 10);  // the next key took over in its time
+  CHECK(slices == rows / gr::kLeastSlice);
+  CHECK(k.newer.time_s >= 15 && k.newer.time_s < 15.3 && k.older.time_s == 10);
 
   v.time_s = 15 + gr::kKeyLasts + 5;  // too long: a whole key
   frame(d, s, v, true);
