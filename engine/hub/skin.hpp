@@ -17,7 +17,8 @@
 //
 // ge:summary A game's own look on the hub's pages: its letters, banner, tile and colours
 // ge:keywords hub skin look per-game letters charset glyph-sheet console-background tile banner
-// ge:keywords page_game dress_page names coloured-names caret-colours stylesheet wear_page letters_html game-tabs
+// ge:keywords page_game dress_page names coloured-names caret-colours stylesheet wear_page
+// ge:keywords letters_html game-tabs
 // ge:skill net ui
 // ge:test tests/hub_skin_test.cpp
 #pragma once
