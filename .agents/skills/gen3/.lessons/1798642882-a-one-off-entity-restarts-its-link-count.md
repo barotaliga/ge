@@ -2,7 +2,7 @@
 title: What is remembered of an entity by its link count is wrong once its number is used again
 date: 2026-12-30
 scope: kits/gen3/serve_impl.hpp
-concepts: [reach_of, link_count, temp-entity, event, railgun, sight, missing-effect, snapshot]
+concepts: [reach-of, link-count, temp-entity, event, railgun, sight, missing-effect, snapshot]
 ---
 
 A one-off entity (a rail's line, a blast, a mark) lives a third of a second in a number that is
