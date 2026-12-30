@@ -43,6 +43,8 @@ TEST(every_game_whose_servers_are_asked_is_on_the_hub) {
     if (row == plays.end()) continue;
     CHECK_MSG(row->name == m->name && row->browse.read_status != nullptr, m->id);
     CHECK_MSG(row->open && row->map_files && row->map_shown, m->id);
+    // The Play page lists only what a page can play: maps of a game with a listen server.
+    CHECK_MSG(row->map_shown("dm") == (m->listen.options != nullptr), m->id);
   }
 }
 
