@@ -41,4 +41,64 @@ std::vector<menu::BorrowedGame> borrowed_games(const RemixSettings& s, const Rem
   return out;
 }
 
+namespace {
+
+struct Part {
+  std::string_view setting;
+  std::string RemixSettings::*value;
+};
+constexpr Part kFromFiles[] = {
+    {"cr_items", &RemixSettings::items},         {"cr_player", &RemixSettings::player},
+    {"cr_sounds", &RemixSettings::sounds},       {"cr_monsters", &RemixSettings::monsters},
+    {"cr_menu", &RemixSettings::menu},           {"cr_crosshair", &RemixSettings::crosshair},
+    {"cr_announcer", &RemixSettings::announcer}, {"cr_awards", &RemixSettings::awards},
+    {"cr_bots", &RemixSettings::bots},           {"cr_hurt", &RemixSettings::hurt},
+    {"cr_hitsound", &RemixSettings::hitsound}};
+
+// The game `id` names when its files are not there; null: they are, or it is no game's id.
+const ge::classic::content::Profile* missing(std::string_view id, const RemixState& state,
+                                             std::string_view played) {
+  // A state that names no other game says nothing of what is there.
+  if (!state.on || state.other.empty() || id == played || id == state.other) return nullptr;
+  for (const KnownGame& g : state.more)
+    if (g.id == id) return nullptr;
+  return ge::classic::content::find_profile(id);
+}
+
+}  // namespace
+
+RemixSettings remix_there(const RemixSettings& s, const RemixState& state,
+                          std::string_view played) {
+  RemixSettings out = s;
+  for (const Part& p : kFromFiles)
+    if (missing(s.*p.value, state, played) != nullptr) (out.*p.value).clear();
+  return out;
+}
+
+std::string missing_games_line(const RemixSettings& s, const RemixState& state,
+                               std::string_view played, MissingFor who) {
+  std::string out;
+  for (const ge::classic::content::Profile& g : ge::classic::content::kProfiles) {
+    std::string named;
+    int n = 0;
+    for (const Part& p : kFromFiles)
+      if (const auto* m = missing(s.*p.value, state, played); m != nullptr && m->id == g.id)
+        named += (n++ > 0 ? ", " : "") + std::string(p.setting);
+    if (n == 0) continue;
+    const std::string what(g.what), id(g.id);
+    if (!out.empty()) out += "\n";
+    if (who == MissingFor::joined)
+      out += "This server plays with things of " + what + " (" + named +
+             "), and its full game is not loaded here, so you can't see or hear them. Load it in "
+             "SELECT GAME.";
+    else
+      out += what + " is not " + (who == MissingFor::server ? "here" : "loaded") +
+             " as a full game, so " + named + " " + id + " " + (n > 1 ? "change" : "changes") +
+             " nothing. " +
+             (who == MissingFor::server ? "Set " + basedir_setting(g.id) + " to its folder."
+                                        : "Load it in SELECT GAME.");
+  }
+  return out;
+}
+
 }  // namespace shooters_edge::client

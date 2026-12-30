@@ -412,6 +412,7 @@ struct MainLate {
   ServerRemix told;          // a server's or a demo's remix, not the player's own (remix.hpp)
   RemixPlayed remix_played;  // the cr_ settings the map played started with (remix_live.hpp)
   std::string worn_said;     // the last worn_line printed (worn_news)
+  std::string missing_said;  // the last missing_games_line printed
   std::string lent_map;      // whose map is played, as the enhancing was told (tell_lent_map)
   // The remix's files as opened: cr_enabled, cr_expansions, the grapple or the techs asked for.
   std::tuple<bool, bool, bool> remix_open{false, true, false};
