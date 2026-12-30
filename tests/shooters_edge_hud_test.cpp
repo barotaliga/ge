@@ -26,82 +26,14 @@
 #include "shooters_edge/hud/crosshair.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
+#include "shooters_edge_hud_fixture.hpp"
 #include "temp_dir.hpp"
 #include "vfs/wad.hpp"
 
 namespace se = shooters_edge::hud;
 namespace gh = ge::hud;
 namespace ui = ge::ui;
-
-namespace {
-
-// The HUD in the classic look (the status bar), as a classic game opens it.
-se::Hud classic_hud() {
-  se::Hud hud = se::make_hud();
-  hud.look = "classic";
-  return hud;
-}
-
-const se::HudArt& art() {
-  static const se::HudArt kArt = [] {
-    se::HudArt a = se::free_art();
-    a.finish();
-    return a;
-  }();
-  return kArt;
-}
-
-const gh::Content& content(se::Hud& hud, const char* id) {
-  return hud.layout.content(hud.layout.find(id));
-}
-
-std::vector<gh::Placed> draw(se::Hud& hud, int w, int h) {
-  const gh::Style st = se::hud_style();
-  ui::DrawList dl;
-  dl.begin(w, h);
-  return hud.layout.draw(dl, hud.layout.frame(w, h, st), st);
-}
-
-se::Status armed() {
-  se::Status s;
-  s.t = 10;
-  s.health = 64, s.armour = 87, s.armour_class = se::ArmourClass::medium;
-  s.ammo = {34, 112, 23, 45};
-  s.weapon = se::Weapon::rocket_launcher;
-  s.owned = 0x7f;
-  s.key_gold = true;
-  s.power_s[3] = 12;
-  s.frags = 3;
-  return s;
-}
-
-// Every picture name of the classic set, as the pack names them.
-std::vector<std::string> classic_names() {
-  std::vector<std::string> names = {"sbar",        "ibar",      "disc",      "face_invis",
-                                    "face_invul2", "face_inv2", "face_quad", "conchars",
-                                    "sb_shells",   "sb_nails",  "sb_rocket", "sb_cells"};
-  for (int k = 1; k <= 3; ++k) names.push_back("sb_armor" + std::to_string(k));
-  for (int k = 1; k <= 5; ++k) {
-    names.push_back("face" + std::to_string(k));
-    names.push_back("face_p" + std::to_string(k));
-  }
-  for (const char* g :
-       {"shotgun", "sshotgun", "nailgun", "snailgun", "rlaunch", "srlaunch", "lightng"}) {
-    names.push_back(std::string("inv_") + g);
-    names.push_back(std::string("inv2_") + g);
-    for (int f = 1; f <= 5; ++f) names.push_back("inva" + std::to_string(f) + "_" + g);
-  }
-  for (const char* n : {"sb_key1", "sb_key2", "sb_invis", "sb_invuln", "sb_suit", "sb_quad"})
-    names.emplace_back(n);
-  for (int k = 1; k <= 4; ++k) names.push_back("sb_sigil" + std::to_string(k));
-  for (const char* d : {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "minus"}) {
-    names.push_back(std::string("num_") + d);
-    names.push_back(std::string("anum_") + d);
-  }
-  return names;
-}
-
-}  // namespace
+using namespace hud_test;
 
 TEST(the_free_set_has_every_picture) {
   const se::HudArt& a = art();
@@ -584,6 +516,66 @@ TEST(every_look_lays_out_on_the_screen_at_a_desktop_and_an_upright_phone) {
   }
 }
 
+TEST(no_look_draws_a_count_over_the_picture_beside_it_in_a_packs_wide_letters) {
+  // A glyph sheet's letters are as wide as they are high, twice a charset's: three figures of
+  // them are the widest count.
+  se::HudArt wide = se::free_art();
+  wide.glyphs = ui::make_image(128, 128, {1, 1, 1, 1});
+  wide.digits_at = 18;
+  wide.finish();
+  // The figures' sheet holds them alone: nothing over a figure to bleed into it.
+  CHECK(wide.figures.rgba[3] == 0);
+  CHECK(wide.figures.rgba[(size_t{8} * 128 + 16) * 4 + 3] == 255);
+  se::Status s = armed();
+  s.ammo = {100, 200, 100, 999};
+  for (const se::HudArt* set : {&art(), static_cast<const se::HudArt*>(&wide)})
+    for (const char* look : {"modern", "arena", "tactical", "compact"})
+      for (const char* guns : {"look", "ammo"}) {
+        se::Hud hud = se::make_hud();
+        ge::console::Console con;
+        se::add_cvars(con, hud);
+        con.execute(std::string("hud_style ") + look + "; hud_guns " + guns);
+        se::fill_hud(hud, s, *set);
+        int counts = 0;
+        for (size_t i = 0; i < hud.layout.size(); ++i) {
+          const gh::Content& c = hud.layout[i].content;
+          if (!c.on || c.face != &set->count_face) continue;
+          for (const gh::Cell& cell : c.cells) {
+            if (cell.text != "100" && cell.text != "200" && cell.text != "999") continue;
+            ++counts;
+            CHECK(gh::text_width(*c.face, hud.layout[i].spec.strip.text_size, cell.text) <= cell.w);
+          }
+        }
+        CHECK(std::string_view(guns) != "ammo" || counts == 4);
+        // Everything stays on the screen with the wider counts.
+        const gh::Style st = se::hud_style(*set);
+        for (const auto& [w, h] :
+             {std::pair{1280, 720}, std::pair{390, 844}, std::pair{480, 270}}) {
+          ui::DrawList dl;
+          dl.begin(w, h);
+          const gh::Frame f = hud.layout.frame(w, h, st);
+          for (const gh::Placed& p : hud.layout.draw(dl, f, st))
+            CHECK_MSG(gh::layout_problems(f, {p}).empty(),
+                      std::string(look) + " " + std::to_string(w));
+        }
+      }
+}
+
+TEST(the_modern_looks_big_figures_are_the_packs_own_numbers) {
+  se::HudArt pack = se::free_art();
+  pack.glyphs = ui::make_image(128, 128, {1, 1, 1, 1});
+  pack.finish();
+  se::Hud hud = se::make_hud();
+  se::Status s = armed();
+  s.health = 20;
+  se::fill_hud(hud, s, pack);
+  const auto& health = hud.layout[static_cast<size_t>(hud.layout.find("health"))];
+  CHECK(health.spec.kind == gh::Kind::digits && health.content.sheet == &pack.sheet);
+  CHECK(health.content.value == "20" && health.content.alt);  // low: the alarm numbers
+  se::fill_hud(hud, s, art());                                // the free set's again
+  CHECK(health.spec.kind == gh::Kind::big);
+}
+
 TEST(the_classic_set_loads_by_the_packs_names_and_a_missing_one_is_named) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_se_hud_classic_art_test";
@@ -606,7 +598,7 @@ TEST(the_classic_set_loads_by_the_packs_names_and_a_missing_one_is_named) {
   CHECK(se::classic_art(dir, &a, &error));
   CHECK(a.density == 1 && a.digits_at == 18);
   CHECK(a.crosshair.width == 8 && a.crosshair.height == 8);  // the sheet's '+' cell
-  CHECK(a.count_face.sheet == &a.glyphs);
+  CHECK(a.count_face.sheet == &a.figures);
   std::filesystem::remove(dir / "face_p3.png");
   CHECK(!se::classic_art(dir, &a, &error));
   CHECK(error.find("face_p3") != std::string::npos);
@@ -654,7 +646,7 @@ TEST(the_classic_set_reads_straight_from_the_packs_wad_in_the_palettes_colours) 
   CHECK(a.bar.rgba[7] == 0);                              // index 255 see-through
   CHECK(a.glyphs.width == 128 && a.glyphs.rgba[3] == 0);  // index 0 see-through in the sheet
   CHECK(a.crosshair.rgba[0] == 9 && a.crosshair.rgba[3] == 255);
-  CHECK(a.count_face.sheet == &a.glyphs);
+  CHECK(a.count_face.sheet == &a.figures);
 
   // Enhanced: the bar and the glyph sheet from the upgrade at four times the pixels, the rest the
   // pack's scaled up nearest to the same density, every picture the same size in art pixels.
@@ -670,7 +662,23 @@ TEST(the_classic_set_reads_straight_from_the_packs_wad_in_the_palettes_colours) 
     CHECK(big.bar.width == 1280 && big.bar.rgba[0] == 128);                     // the upgrade's
     CHECK(big.inventory_bar.width == 1280 && big.inventory_bar.rgba[0] == 40);  // the pack's, x4
     CHECK(big.glyphs.width == 512 && big.crosshair.width == 32);
-    CHECK(big.digit[0].width == 96 && big.count_face.sheet == &big.glyphs);
+    CHECK(big.digit[0].width == 96 && big.count_face.sheet == &big.figures);
+  }
+
+  // The letters and the numbers alone drawn large (a hub's page): each at its own density, the
+  // rest as the pack has it, and the crosshair, cut from the letters, at theirs.
+  {
+    const se::PictureUpgrade upgrade = [](std::string_view name, int w, int h, ge::ui::Image* out) {
+      if (name != "conchars" && name.find("num_") == std::string_view::npos) return uint32_t{0};
+      *out = ge::ui::make_image(w * 4, h * 4, {0.5f, 0.5f, 0.5f, 1});
+      return uint32_t{4};
+    };
+    se::HudArt sharp;
+    CHECK_MSG(se::classic_art_from_packs(find, &sharp, &error, upgrade), error);
+    CHECK(sharp.density == 1 && sharp.bar.width == 320);
+    CHECK(sharp.glyphs.width == 512 && sharp.glyphs.rgba[0] == 128);
+    CHECK(sharp.crosshair.width == 32 && sharp.crosshair_density == 4);
+    CHECK(sharp.digit[0].width == 96 && sharp.sheet.density == 4);
   }
 
   // hud_art: auto and classic draw the packs' set, free the game's own; a pack with no set
@@ -752,198 +760,4 @@ TEST(the_crosshair_cvars_pick_its_mark_colour_size_and_opacity) {
   se::fill_hud(hud, armed(), pal);
   const gh::Content& red = content(hud, "crosshair");
   CHECK(red.on && red.color.r == 1 && red.color.g == 0 && red.color.b == 0);
-}
-
-namespace {
-
-// The pictures of a classic set with one mission pack's own pictures too (`pack`: "armagon",
-// "eternity" or none), less the one named `without`.
-std::vector<std::string> pack_names(std::string_view pack, std::string_view without = {}) {
-  std::vector<std::string> names = classic_names();
-  if (pack == "armagon") {
-    for (const char* g : {"laser", "mjolnir", "gren_prox", "prox_gren", "prox"}) {
-      names.push_back(std::string("inv_") + g);
-      names.push_back(std::string("inv2_") + g);
-      for (int f = 1; f <= 5; ++f) names.push_back("inva" + std::to_string(f) + "_" + g);
-    }
-    names.insert(names.end(), {"sb_wsuit", "sb_eshld"});
-  }
-  if (pack == "eternity")
-    names.insert(names.end(), {"r_invbar1", "r_invbar2", "r_teambord", "r_lava", "r_superlava",
-                               "r_gren", "r_multirock", "r_plasma", "r_ammolava", "r_ammomulti",
-                               "r_ammoplasma", "r_shield1", "r_agrav1"});
-  std::erase(names, std::string(without));
-  return names;
-}
-
-// A picture of the size the packs' is, a solid colour of its own (its place among every name a
-// pack set may hold).
-ui::Image pack_picture(std::string_view name) {
-  static const std::vector<std::string> every = [] {
-    std::vector<std::string> all = pack_names("armagon");
-    for (const std::string& n : pack_names("eternity"))
-      if (std::find(all.begin(), all.end(), n) == all.end()) all.push_back(n);
-    return all;
-  }();
-  const auto at = std::find(every.begin(), every.end(), name) - every.begin();
-  const int w = name == "conchars"                                                 ? 128
-                : name == "sbar" || name == "ibar" || name.starts_with("r_invbar") ? 320
-                : name.ends_with("lightng") || name == "r_plasma"                  ? 48
-                                                                                   : 24;
-  const int h = name == "conchars" ? 128 : 24;
-  return ui::make_image(
-      w, h, {static_cast<float>(name.size()) / 16, static_cast<float>(at) / 255, 0.5f, 1});
-}
-
-// Whether `img` is the pack's picture `name`.
-bool is_picture(const ui::Image* img, std::string_view name) {
-  const ui::Image want = pack_picture(name);
-  return img != nullptr && img->width == want.width && img->height == want.height &&
-         img->rgba == want.rgba;
-}
-
-// A classic set read from `names` (pack_names).
-se::HudArt set_of(const std::vector<std::string>& names) {
-  const se::PictureFind find = [names](std::string_view name, ui::Image* out) {
-    if (std::find(names.begin(), names.end(), name) == names.end()) return false;
-    *out = pack_picture(name);
-    return true;
-  };
-  se::HudArt a;
-  std::string error;
-  CHECK_MSG(se::classic_art(find, "the test's pictures", &a, &error), error);
-  a.palette.assign(768, 0);
-  for (size_t k = 0; k < 768; ++k) a.palette[k] = static_cast<uint8_t>(k / 3);  // grey by index
-  a.finish();
-  return a;
-}
-
-se::HudArt pack_set(std::string_view pack) { return set_of(pack_names(pack)); }
-
-// The guns the inventory bar shows for a word with Scourge of Armagon's laser cannon in it.
-size_t guns_drawn(const se::HudArt& a) {
-  se::Hud hud = classic_hud();
-  se::Status s = armed();
-  s.items = 0x7fu | 1u << 23;
-  s.in_hand = 1u << 23;
-  se::fill_hud(hud, s, a);
-  return content(hud, "ibar_guns").cells.size();
-}
-
-}  // namespace
-
-TEST(a_mission_packs_set_loads_only_whole) {
-  CHECK(guns_drawn(pack_set("")) == 7);
-  CHECK(guns_drawn(pack_set("armagon")) == 9);
-  CHECK(guns_drawn(set_of(pack_names("armagon", "sb_eshld"))) == 7);  // one missing: the base bar
-}
-
-TEST(scourge_of_armagon_draws_its_guns_items_and_keys_off_the_items_word) {
-  const se::HudArt a = pack_set("armagon");
-  se::Hud hud = classic_hud();
-  se::Status s = armed();
-  s.t = 50;
-  // Every base gun, the laser cannon (bit 23) in hand, Mjolnir (7), the launcher (4) with the
-  // proximity gun (16), the wetsuit (bit 24), the silver key.
-  s.items = 0x7fu | 1u << 23 | 1u << 7 | 1u << 16 | 1u << 24 | 1u << 17;
-  s.in_hand = 1u << 23;
-  s.weapon = se::Weapon::melee;
-  s.key_silver = true, s.key_gold = false;
-  se::fill_hud(hud, s, a);  // the first word: every bit rose now, every gun flashing
-  s.t = 52;
-  se::fill_hud(hud, s, a);
-  const auto& gun = [&](size_t k) { return content(hud, "ibar_guns").cells[k]; };
-  CHECK(content(hud, "ibar_guns").cells.size() == 9);
-  CHECK(gun(7).show && is_picture(gun(7).image, "inv2_laser"));   // the laser cannon in hand
-  CHECK(gun(8).show && is_picture(gun(8).image, "inv_mjolnir"));  // Mjolnir
-  CHECK(is_picture(gun(4).image, "inv_prox_gren"));  // the launcher and the prox gun, neither out
-  s.in_hand = 1u << 16;
-  se::fill_hud(hud, s, a);
-  CHECK(is_picture(gun(4).image, "inv2_prox_gren"));  // the prox gun out over the launcher
-  s.in_hand = 16;
-  se::fill_hud(hud, s, a);
-  CHECK(is_picture(gun(4).image, "inv2_gren_prox"));  // the launcher out over the prox gun
-  const auto& items = content(hud, "ibar_items").cells;
-  CHECK(items.size() == 8 && items[6].show && !items[7].show);  // the wetsuit, no shields
-  CHECK(!items[0].show);                                        // the keys left the inventory bar
-  const gh::Content& keys = content(hud, "sbar_keys");
-  CHECK(keys.on && keys.cells.size() == 2 && keys.cells[0].show && !keys.cells[1].show);
-  CHECK(!content(hud, "sbar_team").on);
-  // A pickup flashes off its bit's rise: Mjolnir's taken away and picked up again.
-  s.items &= ~(1u << 7);
-  se::fill_hud(hud, s, a);
-  s.items |= 1u << 7;
-  s.t = 52.25;
-  se::fill_hud(hud, s, a);
-  s.t = 52.5;
-  se::fill_hud(hud, s, a);
-  CHECK(is_picture(gun(8).image, "inva3_mjolnir"));
-  // The ammunition's icon by the word: shells 256, nails 512, rockets 1024, cells 2048.
-  for (size_t k = 0; k < se::kAmmoKinds; ++k) {
-    s.items = 1u << 7 | 256u << k;
-    se::fill_hud(hud, s, a);
-    CHECK(content(hud, "sbar_ammo_icon").image == &a.ammo[k]);
-  }
-}
-
-TEST(dissolution_of_eternity_draws_its_guns_bars_ammo_items_and_team_border) {
-  const se::HudArt a = pack_set("eternity");
-  se::Hud hud = classic_hud();
-  se::Status s = armed();
-  s.t = 50;
-  // The base guns, the lava nailgun (4096) in hand, armour 2 (bit 24), lava nails (bit 26) and no
-  // base ammunition bit, the power shield (bit 29).
-  s.items = 0x7fu | 4096u | 1u << 24 | 1u << 26 | 1u << 29;
-  s.in_hand = 4096;
-  s.weapon = se::Weapon::melee;
-  s.armour_class = se::ArmourClass::none;
-  s.current_ammo = 7;
-  se::fill_hud(hud, s, a);
-  CHECK(is_picture(content(hud, "ibar").image, "r_invbar1"));
-  CHECK(content(hud, "ibar_guns").cells.size() == 7);
-  CHECK(is_picture(content(hud, "ibar_guns").cells[2].image, "r_lava"));
-  CHECK(content(hud, "sbar_armor_icon").image == &a.armour[1]);
-  CHECK(is_picture(content(hud, "sbar_ammo_icon").image, "r_ammolava"));
-  CHECK(content(hud, "sbar_ammo").value == "7" && content(hud, "sbar_ammo").alt);
-  const auto& items = content(hud, "ibar_items").cells;
-  CHECK(items.size() == 8 && items[6].show && !items[7].show);
-  CHECK(is_picture(items[6].image, "r_shield1"));
-  CHECK(!content(hud, "sbar_keys").on && !content(hud, "sbar_team").on);
-  // A base gun in hand: the other bar, the base slot's own picture.
-  s.in_hand = 2;
-  s.weapon = se::Weapon::double_shotgun;
-  se::fill_hud(hud, s, a);
-  CHECK(is_picture(content(hud, "ibar").image, "r_invbar2"));
-  CHECK(!is_picture(content(hud, "ibar_guns").cells[2].image, "r_lava"));
-  // Capture the flag: the border in the portrait's place, the colours and the frags on it.
-  s.multiplayer = true, s.teamplay = 4, s.shirt = 4, s.pants = 12, s.frags = 17;
-  se::fill_hud(hud, s, a);
-  CHECK(content(hud, "sbar_team").on && !content(hud, "sbar_face").on);
-  const gh::Content& f = content(hud, "sbar_team_frags");
-  CHECK(f.on && f.cells.size() == 1 && f.cells[0].text == "17");
-  CHECK(f.face == &a.plain_face);
-  CHECK(std::fabs(f.cells[0].plate.r - 72.0f / 255) < 1e-6f);  // palette 16 x 4 + 8
-  CHECK(std::fabs(f.cells[0].plate_low.r - 200.0f / 255) < 1e-6f);
-  s.teamplay = 1;
-  se::fill_hud(hud, s, a);
-  CHECK(!content(hud, "sbar_team").on && content(hud, "sbar_face").on);
-}
-
-TEST(the_base_game_flashes_a_gun_off_its_bits_rise_and_ignores_a_packs_bits) {
-  se::Hud hud = classic_hud();
-  se::Status s = armed();
-  s.items = 0x7fu;
-  s.in_hand = 32;
-  se::fill_hud(hud, s, art());
-  s.t += 2;
-  s.items = 0x7fu | 1u << 23;  // a pack's bit with the base pictures: nothing new drawn
-  se::fill_hud(hud, s, art());
-  CHECK(content(hud, "ibar_guns").cells.size() == 7);
-  CHECK(content(hud, "ibar_guns").cells[2].image == &art().gun[2]);
-  s.items &= ~4u;
-  se::fill_hud(hud, s, art());
-  s.items |= 4u;
-  se::fill_hud(hud, s, art());
-  CHECK(content(hud, "ibar_guns").cells[2].image == &art().gun_flash[2][0]);
-  CHECK(content(hud, "ibar_items").cells.size() == 6);
 }

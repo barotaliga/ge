@@ -102,6 +102,10 @@ struct SearchPath {
   // first asked for; dropped when the path is opened again. Null: they are not looked for, only
   // what is mounted is (the enhancer reads the game as its packs have it).
   std::shared_ptr<OwnShelf> own_shelf = std::make_shared<OwnShelf>();
+  // The enhanced cache made for this path as it was opened, where none is kept on disk (a hub's
+  // page: classicenhance/letters_cache.hpp); "" none, and the kept one is found by the packs'
+  // bytes (classic/enhance/cached.hpp's `content_cache`). Copies share it.
+  std::shared_ptr<std::string> made_cache = std::make_shared<std::string>();
 };
 
 // The base folder `<basedir>/<the content profile's base folder>`, the bundled client's folder over

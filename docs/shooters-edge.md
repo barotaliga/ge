@@ -1506,7 +1506,9 @@ place is told the health of that one (`match_health`) and the factor between the
 (`match_harm`); the rules that run it set the one as it spawns and scale every hit it deals by the
 other, the part of a point carried to its next hit. A monster that is whole again after each hit
 (Quake's zombie) keeps its own health, since what kills it is one hit past it. Its speed, its range
-and what it does stay its own. With `cr_monsters_match 0` it has its own numbers. A new game in the
+and what it does stay its own. With `cr_monsters_match 0` it has its own numbers. Wolfenstein's
+campaign rewrites no map: its server matches the guest as it takes the character's place
+(`rtcw/server/rtcw_cast_might.hpp`), by the same count. A new game in the
 remix brings a table of might and reads the two keys.
 
 Lab `se-remix` draws a real map of each game from above with its own items and with the other
