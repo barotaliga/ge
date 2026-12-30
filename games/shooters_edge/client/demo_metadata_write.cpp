@@ -269,7 +269,8 @@ void DemoGather::write(const Demo& d, md::Demo& out) {
   std::vector<md::Match>& played = out.matches.emplace();
   for (const GatherMatch& m : matches_)
     if (!says || m.told_begin || m.told_end || m.going_already)
-      played.push_back(match_of(words_, m, start_source_ == md::kRecorded ? start_ : std::string()));
+      played.push_back(
+          match_of(words_, m, start_source_ == md::kRecorded ? start_ : std::string()));
   words_.finish(*this, d, out);
 }
 

@@ -30,7 +30,7 @@ constexpr size_t kHead = 16;         // a block's length and view angles
 constexpr size_t kMostBlock = 7900;  // what a client of the time takes in one block
 
 // The protocol's messages, as far as a cut tells them apart.
-enum : int {
+enum : uint8_t {
   kDisconnect = 2,
   kUpdateStat = 3,
   kSetView = 5,

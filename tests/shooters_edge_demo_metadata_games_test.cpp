@@ -237,8 +237,10 @@ TEST(quake2s_scores_are_its_scoreboards) {
 TEST(quake3s_deaths_are_its_events_and_its_scores_the_list) {
   const Bytes file = cl::write_q3_demo(quake3());
   const md::Demo d = read(file, "four.dm_68");
-  CHECK(d.game == "quake3" && d.recording && d.recording->type == "dm_68");
-  CHECK(d.recording->protocol && std::get<int64_t>(*d.recording->protocol) == 68);
+  const md::HowRecorded how = d.recording.value_or(md::HowRecorded{});
+  CHECK(d.game == "quake3" && how.type == "dm_68");
+  const std::variant<int64_t, std::string> protocol = int64_t{68};
+  CHECK(how.protocol == protocol);
   const md::Match& m = only(d);
   CHECK(m.map == "q3dm17" && m.mode == "team" && m.cut_start != true);
   const md::MatchPlayer &a = of(d, m, "Runner"), &b = of(d, m, "Walker");
@@ -282,7 +284,7 @@ TEST(each_games_ged_reads_as_the_recording_it_came_from) {
     CHECK(md::known(a.players).size() == md::known(b.players).size());
     for (const md::MatchPlayer& p : md::known(a.players)) {
       std::string who;
-      for (const md::Player& x : *from.players)
+      for (const md::Player& x : md::known(from.players))
         if (x.id == p.player) who = x.name;
       CHECK(of(to, b, who).score == p.score && of(to, b, who).deaths == p.deaths);
     }

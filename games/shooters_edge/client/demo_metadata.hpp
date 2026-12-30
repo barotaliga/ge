@@ -100,7 +100,7 @@ struct GatherMatch {
   std::optional<int64_t> told_duration_s;
   bool teamplay = false;
   bool teams_sum = true;  // a team's score is its players' together
-  bool scored = false;  // somebody's score or a death was seen to change
+  bool scored = false;    // somebody's score or a death was seen to change
   // The teams (raw) one of whom died, or killed one of his own, in a line that does not say who.
   std::vector<std::string> unnamed_victims, unnamed_killers;
   std::vector<GatherRow> rows;

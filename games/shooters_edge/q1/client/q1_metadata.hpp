@@ -5,7 +5,8 @@
 // - A LEVEL OF THE CAMPAIGN (one seat, or several and no deathmatch) is a match of mode `single` or
 //   `coop` with its monsters and secrets. It was completed when its closing screen came or another
 //   level followed, and failed when the same level began again.
-// - A DEATHMATCH's scores are the frags the server sent; its deaths and weapons come from the lines.
+// - A DEATHMATCH's scores are the frags the server sent; its deaths and weapons come from the
+// lines.
 //   Nothing says whether teams played: four players or more in just two colours of trousers are
 //   taken for two teams named by them, and `sources` calls it a guess.
 // - THE DAY is the file's name's, when that tells one.

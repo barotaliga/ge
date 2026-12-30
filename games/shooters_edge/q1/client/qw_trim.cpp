@@ -35,7 +35,7 @@ constexpr size_t kRecordHead = 5;      // a record's time and type
 constexpr size_t kPacketHead = 17;     // the same, a packet's length and its two sequence numbers
 constexpr size_t kMostOpening = 1400;  // what a client of the time takes in one packet
 
-enum : int {
+enum : uint8_t {
   kDisconnect = 2,
   kStat = 3,
   kStuffText = 9,

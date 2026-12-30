@@ -185,8 +185,8 @@ class Q2Words final : public DemoWords {
 constexpr std::string_view kEndings[] = {".dm2", ".mvd2"};
 
 bool mine(std::span<const uint8_t> file, std::string_view name) {
-  return demo_ending(name, kEndings) || (file.size() > 4 && file[0] == 'M' && file[1] == 'V' &&
-                                         file[2] == 'D' && file[3] == '2');
+  return demo_ending(name, kEndings) ||
+         (file.size() > 4 && file[0] == 'M' && file[1] == 'V' && file[2] == 'D' && file[3] == '2');
 }
 
 }  // namespace

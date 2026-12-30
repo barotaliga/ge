@@ -139,10 +139,10 @@ class Q3Words final : public DemoWords {
     if (recorder_ >= 0) how.seen_by = {{int64_t{recorder_} + 1}};
     const std::string mod = stated(s, "gamename");
     if (!mod.empty() && mod != "baseq3") out.mod.emplace().id = mod;
-    static constexpr std::string_view kElsewhere[] = {"sv_hostname", "version", "mapname",
-                                                      "gamename", "protocol", "g_gametype"};
-    add_demo_server(*this, stated(s, "sv_hostname"), stated(s, "version"), s.serverinfo,
-                    kElsewhere, out);
+    static constexpr std::string_view kElsewhere[] = {"sv_hostname", "version",  "mapname",
+                                                      "gamename",    "protocol", "g_gametype"};
+    add_demo_server(*this, stated(s, "sv_hostname"), stated(s, "version"), s.serverinfo, kElsewhere,
+                    out);
   }
 
  private:
