@@ -252,6 +252,11 @@ TEST(a_recording_names_the_game_its_match_is_of_when_the_game_says) {
       if (k == "variant") variant = v;
     }
     CHECK(variant == (says ? "q2" : ""));
+    // It ended before its match did, and still says which map was on.
+    md::Demo own;
+    const std::optional<rp::Trailer> end = rp::read_trailer(src.bytes);
+    CHECK(end && md::take_own(end->meta, own) && md::known(own.matches).size() == 1);
+    CHECK(own.matches && own.matches->front().map == "ring" && !own.matches->front().end_ms);
     sv::server_close(s);
   }
 }

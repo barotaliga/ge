@@ -7,10 +7,13 @@
 #include "replay/trim.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <optional>
 #include <string>
+#include <system_error>
 #include <utility>
 
+#include "replay/metadata_own.hpp"
 #include "replay/stream.hpp"
 
 namespace ge::replay {
@@ -51,6 +54,15 @@ bool trim_stream(std::span<const uint8_t> file, int64_t from_ms, int64_t to_ms,
   if (std::optional<Trailer> t = read_trailer(file)) fin = std::move(t->meta);
   if (!find_start(r, from_ms, r.at, cut.from_ms, error)) return false;
 
+  // When it began, in Unix seconds: a recording that starts later began later.
+  for (auto& [key, value] : r.header.meta) {
+    int64_t s = 0;
+    if (key != "start") continue;
+    const auto [end, bad] = std::from_chars(value.data(), value.data() + value.size(), s);
+    if (bad == std::errc{} && end == value.data() + value.size())
+      value = std::to_string(s + cut.from_ms / 1000);
+  }
+
   StreamWriter w;
   stream_begin(w, r.header, out);
   Block b;
@@ -70,8 +82,15 @@ bool trim_stream(std::span<const uint8_t> file, int64_t from_ms, int64_t to_ms,
     error = "the recording holds nothing in that stretch";
     return false;
   }
-  // What the whole recording says of its matches and players is no longer true of a part of it.
-  std::erase_if(fin, [](const auto& word) { return word.first == "metadata"; });
+  // Its matches and players are told as they are in what is left; a description that cannot be
+  // read is dropped, for it was of the whole.
+  metadata::Demo own;
+  const bool told = metadata::take_own(fin, own);
+  std::erase_if(fin, [](const auto& word) { return word.first == metadata::kMetadataWord; });
+  if (told) {
+    metadata::cut_to(own, cut.from_ms, cut.to_ms);
+    metadata::put_own(fin, own);
+  }
   for (auto& [key, value] : fin)
     if (key == "duration_ms") value = std::to_string(cut.to_ms - cut.from_ms);
   stream_finish(w, fin);
