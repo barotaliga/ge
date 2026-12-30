@@ -6,6 +6,8 @@
 // ge:skill net shooter
 #include "shooters_edge/web/play.hpp"
 
+#include <emscripten.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <memory>
@@ -13,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "bot/squad/page_bots.hpp"
+#include "bot/squad/squad_games.hpp"
 #include "gpu/device.hpp"
 #include "gpu/surface.hpp"
 #include "input/state.hpp"
@@ -28,6 +32,7 @@
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/lobby_console.hpp"
 #include "shooters_edge/client/page_letters.hpp"
+#include "shooters_edge/client/page_settings.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -56,13 +61,16 @@ namespace se = hud;
 constexpr uint16_t kEnter = 40, kTab = 43, kF1 = 58, kF2 = 59, kF4 = 61, kF5 = 62, kF6 = 63,
                    kRight = 79, kLeft = 80, kDown = 81, kUp = 82;
 
-// The page's mouse moves in the browser's pixels, about two of a desktop mouse's raw counts.
-constexpr double kPageSensitivity = 0.12;  // degrees a pixel
-
 int fail(const std::string& line, const std::string& detail = "") {
   if (!detail.empty()) std::fprintf(stderr, "shooters_edge_viewer: %s\n", detail.c_str());
   ge::web::say(line);
   return 1;
+}
+
+// A match with no warmup has nothing to be ready for: the page's button (engine/hub's play_buttons)
+// is taken away.
+void hide_ready() {
+  emscripten_run_script("var r=document.getElementById('ready');if(r)r.hidden=true;");
 }
 
 }  // namespace
@@ -86,21 +94,34 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     return fail("This hub does not have the map " + args.play + ", so it cannot be played here.",
                 error);
 
+  // In the page, which cannot start a program beside itself. Before the match: a closing match
+  // still sends on the bots' network.
+  net::PageBots bots;
   cl::Listen l;
   cl::ListenOptions opt = net::game_listen_options(module->id);
   opt.files = &files;
-  opt.lobby = true;
+  opt.lobby = module->listen.seats_host;  // else he plays at once, bots coming at any time
   opt.lobby_settings.min_players = 1;
   opt.lobby_settings.countdown_s = 3;
   opt.lobby_settings.warm_on_join = true;
+  net::page_bots_open(bots, net::squad_game(module->id), files, opt);
   if (!cl::listen_start(l, progs, std::move(first), opt, error))
     return fail("The game did not start on " + args.play + ". Play it in the game below.", error);
   // The game heard on the page (web/page_audio.hpp), as the window hears its own game.
   ge::audio::Synth synth;
   cl::ListenHearing heard(synth);
   ge::web::audio_open();
-  cl::listen_lobby(l, "warmup");
-  cl::listen_lobby(l, "ready");
+  // The warmup, where there is one, runs until the player is ready (the page's button, or F1): bots
+  // come in it.
+  if (opt.lobby)
+    cl::listen_lobby(l, "warmup");
+  else
+    hide_ready();
+  const auto add_bot = [&](const std::string& skill) {
+    std::string why;
+    if (!net::page_bots_add(bots, l, skill, why)) l.prints.push_back(why + "\n");
+  };
+  for (int i = 0; i < args.bots; i++) add_bot("");
 
   ge::web::say("Starting the picture...");
   std::unique_ptr<ge::gpu::Device> device = ge::gpu::create_device();
@@ -143,8 +164,15 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     std::vector<std::string> faults;
     cl::load_effects(files, book, faults);
   }
-  cl::ControlSettings controls;
-  controls.sensitivity = kPageSensitivity;
+  cl::PageSettings set(hud);
+  set.words({"ready", "break", "toggleready", "team", "start"},
+            [&](const std::string& line) { cl::listen_lobby(l, line); });
+  set.words({"addbot"}, [&](const std::string& line) {
+    add_bot(line.size() > 7 ? line.substr(7) : std::string());
+  });
+  set.run(ge::web::page_config());
+  set.faders(synth);
+  const cl::ControlSettings& controls = set.controls;
   ge::input::InputState in;
   // A phone's or a tablet's screen (touch_play.hpp), laid out for the canvas.
   cl::TouchPlay touch = cl::touch_play(static_cast<float>(w) / static_cast<float>(std::max(h, 1u)));
@@ -156,6 +184,8 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   cl::WorldDrawPtr world, night;  // the map's, and the main menu's night behind the lobby
   const cl::LoadedMap* drawn = nullptr;
   size_t world_models = 0;
+  bool ready = false;  // what the page's button was last told
+  ge::web::show_ready(ready);
   int told = -1;  // the status line's last word on the pointer: 1 locked, 0 not
 
   double t = 0;
@@ -187,9 +217,25 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       held.hand.at_eye = at_eye;
     }
 
+    for (const std::string& line : ge::web::page_commands()) set.run(line);
+    const bool learning = net::page_bots_learning(bots);
+    if (learning && told != 2) {  // seconds with nothing else running: said first
+      told = 2;
+      ge::web::say("The bots are learning the map...");
+      ge::web::next_frame();
+    }
+    if (net::BotTeam* b = bots.team.get())  // the bots' own words, for the browser's console
+      for (; b->log_read < b->log.size(); b->log_read++)
+        std::printf("%s\n", b->log[b->log_read].c_str());
+    set.faders(synth);
+    if (const bool is = l.room && l.room->lobby.seats[0].ready; is != ready)
+      ge::web::show_ready(ready = is);
     const bool locked = ge::web::take_play_input(canvas_id, in);
     if (!locked) in.mouse.dx = in.mouse.dy = 0;
-    if (told != (locked || touch.seen ? 1 : 0)) {  // a thumb on the screen needs no click
+    in.mouse.dx *= cl::kPageCounts;
+    in.mouse.dy *= cl::kPageCounts;
+    if (!learning &&
+        told != (locked || touch.seen ? 1 : 0)) {  // a thumb on the screen needs no click
       told = locked || touch.seen ? 1 : 0;
       ge::web::say(told != 0 ? "" : "Click the picture to play. Escape lets the mouse go.");
     }
@@ -204,7 +250,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
                        .enter = tap(kEnter)});
     // The lobby's own screen over the main menu's night while the player is off the map.
     if (cl::on_lobby_screen(l)) {
-      cl::listen_advance(l, dt, ge::shooter::MoveCmd{});
+      net::page_bots_advance(bots, l, dt, {});
       if (!night) {
         night = cl::make_title_world(*device, w, h, surface.format(), look, error);
         if (!night)
@@ -233,7 +279,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     cl::turn_view(in, moves, controls, dt, l.view);
     const ge::shooter::MoveCmd cmd = cl::read_controls(moves, in, controls);
     if (cmd.impulse != 0) l.impulse = cmd.impulse;
-    const int frames = cl::listen_advance(l, dt, cmd);
+    const int frames = net::page_bots_advance(bots, l, dt, cmd);
     heard.frame(l, files, static_cast<float>(dt));  // the game heard (web/page_audio.hpp)
     ge::web::audio_pump(synth, dt);
     if (std::exchange(l.restarted, false)) {  // the match began: the warmup's leftovers go
@@ -258,6 +304,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       told = -1;
     }
 
+    set.apply(shown);
     ge::render::FrameView view = cl::frame_view(l, shown, frames, t, dt);
     view.frame = frame;
     fx_state.models = &cl::world_models(*world);

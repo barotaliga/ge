@@ -20,12 +20,14 @@ ClassicPictures load_classic_pictures(const SearchPath& files, bool enhance,
   const GameAdapter& g = game != nullptr ? *game : home_adapter();
   ClassicPictures out = g.pictures(g, files, enhance, cache_root);
   if (g.menu != nullptr)
-    if (const menu::OwnLook* look = g.menu(g).look; look != nullptr)
+    if (const menu::OwnLook* look = menu::game_table(g.menu(g)).look; look != nullptr) {
+      out.menu.pages = look->classic;  // the game's own board and level screens are drawn with it
       out.pointers = {menu::load_pointers(look->pointers,
                                           [&](std::string_view name) {
                                             return ge::classic::thing_picture(files, name);
                                           }),
                       look->pointer != nullptr};
+    }
   return out;
 }
 

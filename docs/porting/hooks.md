@@ -105,7 +105,8 @@ The build finds a row by its file and its name (`se_module_table` in
 `master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `plays`, `silent_port`, `install_masters`, `shipped`
 ([`online.md`](online.md) § The server browser says what each gives the page).
 
-`ModuleListen` (`net/module_listen.hpp`), a match hosted in the window: `options`, `commands`.
+`ModuleListen` (`net/module_listen.hpp`), a match hosted in the window: `options`, `commands`,
+`seats_host`.
 
 `ModuleForward` (`net/module_forward.hpp`), its players through a forwarder: `port`, `face_new`,
 `attach`, `face_free`, `counts`.

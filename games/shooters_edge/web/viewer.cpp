@@ -58,6 +58,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/map_load.hpp"
+#include "shooters_edge/client/page_settings.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/client/tv_program.hpp"
@@ -81,6 +82,7 @@ namespace cl = shooters_edge::client;
 
 namespace {
 
+constexpr size_t kTab = 43;  // by scancode
 constexpr const char* kCanvas = "#view";
 // Paints a WebSocket has to open in (about ten seconds).
 constexpr int kOpenPaints = 600;
@@ -261,7 +263,9 @@ int main(int argc, char** argv) {
   cl::FxFrame fx;
   cl::FxScene scene;
   cl::OwnHandFire own_hand;
-  cl::WatchedPlayer watched;               // his weapon and his bar (client/watched_player.hpp)
+  cl::WatchedPlayer watched;            // his weapon and his bar (client/watched_player.hpp)
+  cl::PageSettings set(watched.hud());  // his HUD and his lens, off the page's settings
+  set.run(ge::web::page_config());
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
@@ -314,10 +318,12 @@ int main(int argc, char** argv) {
       }
     }
     ge::web::PageInput page;
+    for (const std::string& line : ge::web::page_commands()) set.run(line);
     ge::web::take_input(kCanvas, page);
     std::array<bool, 512> keys{};  // went down this paint, by scancode
     for (const int k : page.pressed)
       if (k >= 0 && k < static_cast<int>(keys.size())) keys[static_cast<size_t>(k)] = true;
+    if (keys[kTab]) watched.scores = !watched.scores;  // TAB: the scoreboard, and away again
     std::vector<std::string> lines;
     // A node's stream runs on the node's clock; a playlist's recording is a demo played.
     const bool listed = cl::program_listed(program);
@@ -409,7 +415,7 @@ int main(int argc, char** argv) {
       world_models = s.models.size();
       ge::web::say("");
     }
-    ge::render::FrameView view = cl::demo_view(s, ge::camera::FirstPersonRow{}.fov_y, t.clock);
+    ge::render::FrameView view = cl::demo_view(s, set.fov_y(), t.clock);
     view.frame = frame;
     cl::from_above(*world, shooters_edge::livemap::watch_fly_view(
                                live_map, view, static_cast<int>(w), static_cast<int>(h),
