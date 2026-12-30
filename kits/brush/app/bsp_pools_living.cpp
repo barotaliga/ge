@@ -65,7 +65,7 @@ void step_grids(LivingPools& p, const Map& map, const std::shared_ptr<const Livi
 std::vector<relight::PoolSpec> pool_specs(const LiquidWorld& lw) {
   std::vector<relight::PoolSpec> out(lw.world.bodies.size());
   for (size_t i = 0; i < out.size(); ++i) {
-    if (lw.kinds[i] != kWater) continue;
+    if (lw.kinds[i] == kLava) continue;
     relight::PoolSpec& s = out[i];
     std::copy_n(lw.world.bodies[i].box, 4, s.box);
     s.level = lw.world.bodies[i].level;
@@ -92,33 +92,49 @@ std::vector<relight::PoolLight> living_pools(const Map& map, const LivingLight& 
   return out;
 }
 
+void grey_light(std::span<float> light, float kept) {
+  for (size_t i = 0; i + 3 <= light.size(); i += 3) {
+    float* const e = &light[i];
+    const float grey = 0.2126f * e[0] + 0.7152f * e[1] + 0.0722f * e[2];
+    for (int k = 0; k < 3; ++k) e[k] = grey + (e[k] - grey) * kept;
+  }
+}
+
 void light_living_pools(LivingPools& p, const Map& map, const BspDraw& draw, const Options& o,
-                        render::Water& water, const LiquidWorld& lw, const LiquidRows& rows,
-                        std::span<const bake::Light> guests) {
+                        render::Water& water, render::Liquids& liquids, const LiquidWorld& lw,
+                        const LiquidRows& rows, std::span<const bake::Light> guests) {
   const bool on = living_now(draw, o);
   if (!on && !p.laid) return;
   GE_ZONE("bsp.living_pools");
   if (on) step_grids(p, map, draw.living->light, lw);
   p.laid = false;
-  // The water's slots are its bodies in the world's order (add_bsp_liquids).
-  size_t slot = 0;
-  for (size_t i = 0; i < lw.kinds.size() && slot < water.bodies.size(); ++i) {
-    if (lw.kinds[i] != kWater) continue;
-    const size_t at = slot++;
+  // The slots are the bodies in the world's order, the water's and the rest's (add_bsp_liquids).
+  size_t wet = 0, thick = 0;
+  for (size_t i = 0; i < lw.kinds.size(); ++i) {
+    const bool is_water = lw.kinds[i] == kWater;
+    const size_t at = is_water ? wet++ : thick++;
+    if (lw.kinds[i] == kLava) continue;
+    if (at >= (is_water ? water.bodies.size() : liquids.bodies.size())) continue;
     const bool lit = on && i < p.grids.size() && !p.grids[i].empty();
     p.laid = p.laid || lit;
-    if (on && water.bodies[at].hidden) continue;
+    if (on && (is_water ? water.bodies[at].hidden : liquids.bodies[at].hidden)) continue;
     render::PoolGpu shown;
     if (lit) {
       const LivingLight& light = *draw.living->light;
       const std::optional<bake::SkyDome>& sky = draw.living->sky;
       relight::light_pool(p.grids[i], draw.living->levels, guests, light.world.scene,
                           guests.empty() ? nullptr : &light.tree, p.shining, sky ? &*sky : nullptr);
-      shown = render::show_pool(p.grids[i], p.shining,
-                                static_cast<float>(o.living_bright * rows.water_lit),
-                                static_cast<float>(o.living_dark));
+      if (!is_water) grey_light(p.shining, kSlimeTint);
+      shown =
+          render::show_pool(p.grids[i], p.shining,
+                            static_cast<float>(o.living_bright * (is_water ? rows.water_lit : 1)),
+                            static_cast<float>(o.living_dark));
     }
-    render::set_water_light(water, static_cast<int>(at), shown);
+    if (is_water) {
+      render::set_water_light(water, static_cast<int>(at), shown);
+    } else {
+      render::set_liquid_light(liquids, static_cast<int>(at), shown);
+    }
   }
 }
 

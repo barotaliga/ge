@@ -98,6 +98,17 @@ TEST(a_lamp_off_the_screen_is_left_out) {
   CHECK(lamp_in_view(v, aspect, over));
 }
 
+TEST(a_lamp_changes_to_its_far_model_by_its_size_on_the_screen) {
+  ge::render::FrameView v;
+  v.fov_y = 1.0;
+  const double small = lamp_far_m(v, 720);
+  // Across a room it is still the detailed one, and farther yet on a larger screen or in a zoom.
+  CHECK(small > 10 && small < 20);
+  CHECK(std::fabs(lamp_far_m(v, 1440) - 2 * small) < 1e-9);
+  v.fov_y = 0.25;
+  CHECK(lamp_far_m(v, 720) > 4 * small);
+}
+
 TEST(only_a_base_gets_electric_lamps) {
   const auto map = [](const char* worldtype, const std::vector<const char*>& things) {
     ge::brush::Map m;
