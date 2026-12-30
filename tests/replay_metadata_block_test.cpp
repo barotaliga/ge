@@ -97,7 +97,8 @@ TEST(a_block_is_written_replaced_and_taken_out) {
   CHECK_MSG(md::take_block(file, d, error), error);
   CHECK(d.filename.empty() && md::known(d.matches).size() == 1 && d.matches->front().map == "dm6");
   // Its last bytes alone say where it begins.
-  const auto end = std::span<const uint8_t>(file).last(md::kBlockEnd);
+  const auto end = std::span<const uint8_t>(file).last(
+      std::min(file.size(), static_cast<size_t>(md::kBlockEnd)));
   const auto place = md::find_block(end, static_cast<int64_t>(file.size()));
   CHECK(place && place->at == static_cast<int64_t>(before.size()));
   const auto own = md::without_block(file);
@@ -109,6 +110,24 @@ TEST(a_block_is_written_replaced_and_taken_out) {
   gr::stream_finish(w, {});
   const Bytes as_it_was = ged;
   CHECK(!md::write_block(ged, sample("dm2"), error) && ged == as_it_was);
+}
+
+TEST(one_inside_a_record_is_read_and_left_to_those_who_know_the_format) {
+  Bytes file = bytes_of("MYDEMO some frames, a record:");
+  std::string error;
+  md::Demo d;
+  CHECK_MSG(md::write_block(file, sample("dm2"), error), error);
+  file[file.size() - 10] = 1;  // inside a record
+  for (const size_t more : {size_t{0}, size_t{17}, size_t{64}}) {
+    Bytes f = file;
+    f.resize(f.size() + more, 'e');  // the format's own last record
+    CHECK_MSG(md::take_block(f, d, error), error);
+    CHECK(md::known(d.matches).size() == 1 && md::without_block(f).size() == f.size());
+    const Bytes as_it_was = f;
+    CHECK(!md::write_block(f, sample("dm6"), error) && f == as_it_was);
+  }
+  file.resize(file.size() + 65, 'e');
+  CHECK(!md::take_block(file, d, error) && error.empty());
 }
 
 TEST(a_later_a_damaged_and_a_false_block_are_told_apart) {

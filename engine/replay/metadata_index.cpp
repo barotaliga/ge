@@ -48,10 +48,10 @@ bool file_bytes(const fs::path& path, std::vector<uint8_t>& out) {
 bool ends_in_block(const fs::path& path) {
   std::ifstream in(path, std::ios::binary | std::ios::ate);
   const int64_t size = in ? static_cast<int64_t>(in.tellg()) : 0;
-  if (size < kBlockEnd) return false;
-  std::vector<uint8_t> end(static_cast<size_t>(kBlockEnd));
-  in.seekg(size - kBlockEnd);
-  in.read(reinterpret_cast<char*>(end.data()), static_cast<std::streamsize>(kBlockEnd));
+  const int64_t look = std::min(size, kBlockEnd);
+  std::vector<uint8_t> end(static_cast<size_t>(look));
+  in.seekg(size - look);
+  in.read(reinterpret_cast<char*>(end.data()), static_cast<std::streamsize>(look));
   return in && find_block(end, size);
 }
 

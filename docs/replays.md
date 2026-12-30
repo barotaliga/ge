@@ -822,7 +822,7 @@ reads and writes it, which every program here uses:
 - **`replay/metadata_block.hpp`**: the standard's metadata block (its § 10.1) at the end of a demo of any
   other format: found, read, written and taken out without knowing the format. Every reader here finds
   one first and hands the game's own reader what stands before it. Nothing writes one into a game's
-  own demos yet: that waits until each format is tried (the standard, § 10.3).
+  own demos yet (the standard, § 10.3, says where it goes in each).
 - **`replay/metadata_stream.hpp`**: a `.ged` by its generic words, whichever game made it, or by its
   own description when it has one.
 - **`replay/metadata_facts.hpp`**: the demo list's `RecordingFacts` from a `Demo`, so a game needs no

@@ -19,7 +19,8 @@ namespace ge::replay::metadata {
 namespace {
 
 constexpr std::string_view kBegins = "DEMOMETA", kEnds = "DEMOMEND";
-constexpr int64_t kAround = 8 + kBlockEnd;  // a block's bytes beside the description's
+constexpr size_t kFoot = 24;     // from the description's end to the block's
+constexpr int64_t kAround = 32;  // a block's bytes beside the description's
 
 uint64_t number(std::span<const uint8_t> b) {
   uint64_t v = 0;
@@ -39,16 +40,23 @@ bool says(std::span<const uint8_t> b, std::string_view word) {
 }  // namespace
 
 std::optional<BlockPlace> find_block(std::span<const uint8_t> tail, int64_t size) {
-  if (static_cast<int64_t>(tail.size()) < kBlockEnd || size < kAround) return std::nullopt;
-  const std::span<const uint8_t> end = tail.last(static_cast<size_t>(kBlockEnd));
-  if (!says(end.last(8), kEnds)) return std::nullopt;
+  if (size < kAround || tail.size() < kFoot) return std::nullopt;
+  // What follows it: a last record of the format's own.
+  size_t after = 0;
+  const size_t most = std::min(tail.size(), static_cast<size_t>(kBlockEnd)) - kFoot;
+  while (after <= most && !says(tail.subspan(tail.size() - after - 8, 8), kEnds)) after++;
+  if (after > most) return std::nullopt;
+  const std::span<const uint8_t> end = tail.subspan(tail.size() - after - kFoot, kFoot);
+  size -= static_cast<int64_t>(after);
+  tail = tail.first(tail.size() - after);
   const uint64_t n = number(end.first(8));
-  if (n > static_cast<uint64_t>(size - kAround)) return std::nullopt;
+  if (size < kAround || n > static_cast<uint64_t>(size - kAround)) return std::nullopt;
   BlockPlace p;
   p.size = static_cast<int64_t>(n);
   p.at = size - kAround - p.size;
   p.crc = static_cast<uint32_t>(number(end.subspan(8, 4)));
-  p.version = static_cast<uint32_t>(number(end.subspan(12, 4)));
+  p.version = static_cast<uint32_t>(number(end.subspan(12, 2)));
+  p.bare = after == 0 && number(end.subspan(14, 2)) == 0;
   const int64_t before = size - static_cast<int64_t>(tail.size());
   if (p.at >= before && !says(tail.subspan(static_cast<size_t>(p.at - before), 8), kBegins))
     return std::nullopt;
@@ -77,7 +85,7 @@ bool take_block(std::span<const uint8_t> bytes, Demo& out, std::string& why, int
 
 std::span<const uint8_t> without_block(std::span<const uint8_t> file) {
   const std::optional<BlockPlace> p = find_block(file, static_cast<int64_t>(file.size()));
-  return p ? file.first(static_cast<size_t>(p->at)) : file;
+  return p && p->bare ? file.first(static_cast<size_t>(p->at)) : file;
 }
 
 bool write_block(std::vector<uint8_t>& file, const Demo& demo, std::string& error) {
@@ -88,6 +96,12 @@ bool write_block(std::vector<uint8_t>& file, const Demo& demo, std::string& erro
   Demo had;
   std::string why;
   const std::optional<BlockPlace> p = find_block(file, static_cast<int64_t>(file.size()));
+  if (p && !p->bare) {
+    error =
+        "its metadata block is inside a record of the demo's own format, which this program "
+        "cannot write";
+    return false;
+  }
   // A damaged one may go; one of a later version may say more than this program can write again.
   if (p && !take_block(file, had, why)) {
     const std::span<const uint8_t> packed = std::span<const uint8_t>(file).subspan(
@@ -103,7 +117,8 @@ bool write_block(std::vector<uint8_t>& file, const Demo& demo, std::string& erro
   file.insert(file.end(), packed.begin(), packed.end());
   put(file, packed.size(), 8);
   put(file, vfs::crc32_of(packed), 4);
-  put(file, kBlockVersion, 4);
+  put(file, kBlockVersion, 2);
+  put(file, 0, 2);  // bare
   file.insert(file.end(), kEnds.begin(), kEnds.end());
   return true;
 }

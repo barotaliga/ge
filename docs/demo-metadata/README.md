@@ -424,7 +424,7 @@ a reader finds it without knowing the format. § 10.3 says which of the games' f
 
 ### 10.1 The metadata block
 
-The block is the last thing in the file, after all that the format itself puts there:
+The block stands at the end of the file, after all that the format itself puts there:
 
 | Bytes | What |
 | --- | --- |
@@ -432,36 +432,51 @@ The block is the last thing in the file, after all that the format itself puts t
 | *n* | the description: the JSON in UTF-8, or the JSON as one zstd frame |
 | 8 | *n*, a whole number |
 | 4 | the CRC-32 of those *n* bytes (the one of zip and gzip) |
-| 4 | the block's own version, a whole number: `1` |
+| 2 | the block's own version, a whole number: `1` |
+| 2 | how it lies in the file: `0` bare, `1` inside a record of the format's own |
 | 8 | the letters `DEMOMEND` |
 
 The numbers are little-endian. A zstd frame begins with the bytes `28 b5 2f fd`, which no JSON does: that
 tells the two apart. A description of some hundred bytes is best left as it is; a long one packs to a
 tenth.
 
+**Inside a record.** Some formats are walked from record to record by what plays them, and bytes that are no
+record would mislead it. There the whole block, from `DEMOMETA` to `DEMOMEND`, is the content of one record
+that players pass over, and says `1`. At most 64 bytes may follow it, for a format whose own last record
+must stay the last. A block too long for one record leaves out statistics until it fits, or the description
+stays in the file beside the demo.
+
 **To read it:**
 
-1. Read the last 24 bytes. When they do not end in `DEMOMEND`, there is no block.
+1. Read the last 88 bytes of the file and look for the last `DEMOMEND` in them. Without one there is no block.
+   Where it ends, the block ends.
 2. When the block's version is not one you know, there is one that you cannot read. Leave it alone.
-3. Go back *n* + 32 bytes from the end of the file. When that is before its beginning, or `DEMOMETA` does not
-   stand there, there is no block.
+3. Go back *n* + 32 bytes from the block's end. When that is before the beginning of the file, or `DEMOMETA`
+   does not stand there, there is no block.
 4. Read the *n* bytes, check the CRC-32, unpack them when they are packed, and read the JSON.
 
 Reading the last 64 KiB at once does it in one go for nearly every demo. A reader MAY refuse a description
-of more than 32 MiB unpacked. The demo itself is all that stands before `DEMOMETA`: a reader hands that,
-and no more, to whatever reads the format.
+of more than 32 MiB unpacked. When the block is bare, the demo is all that stands before `DEMOMETA`: a
+reader hands that, and no more, to whatever reads the format.
 
-**To write it:** when there is a block, cut the file where it begins, unless its version, or that of the
-description in it, is one you do not know: then stop. Write the new block at the end. A program SHOULD
-write to a new file and put it in the old one's place, so that nothing is lost when it is stopped halfway.
+**To write it:** when there is a block, take it out first, unless its version, or that of the description in
+it, is one you do not know: then stop. Write the new one in its place. A program SHOULD write to a new file
+and put it in the old one's place, so that nothing is lost when it is stopped halfway.
 
-**To take it out:** cut the file where the block begins. Every byte of the demo is as it was before.
+**To take it out:** when it is bare, cut the file where the block begins. Every byte of the demo is as it was
+before. One inside a record goes with its record: only a program that knows the format takes it out or
+writes another.
 
 A file has one block at most. A demo that is still being recorded has none; it is written when the
-recording ends, or by any program later. A program that goes on writing to a demo takes the block out first.
-When a demo is packed whole, as `.gz` is, the block belongs to the demo inside.
+recording ends, or by any program later. A demo that broke off gets the ending its format asks for first,
+and the block then; when a program cannot tell where the last whole message ends, it leaves the demo alone
+and writes the file beside it. A program that goes on writing to a demo takes the block out first. When a
+demo is packed whole, as `.gz` is, the block belongs to the demo inside.
 
-An example, with a description as short as they come:
+Writing the block changes the file's size and checksum, by which others may know the demo. A program SHOULD
+NOT write one into a demo it did not make unless the person asks for it.
+
+An example, bare, with a description as short as they come:
 
 ```text
 0000  44 45 4d 4f 4d 45 54 41 7b 22 66 6f 72 6d 61 74  DEMOMETA{"format
@@ -479,8 +494,8 @@ A format can take the block when these hold:
 - **What plays it stops at the demo's own end**: at an end mark, after a count, or at a length told
   before. It does not take the bytes after it for more of the demo, nor for damage. A program of one's own
   can instead look for the block first, and play what stands before it.
-- **Nothing of its own must be last in the file.** A format whose index or sum is found from the end of the
-  file cannot have the block there.
+- **Nothing of its own must be found from the end of the file**, such as an index or a sum. A last record of
+  at most 64 bytes may follow a block that is inside a record.
 - **What it says of the whole file leaves the block out**: a length or a sum of the demo covers the demo alone.
 
 The maker of a new format needs to do no more than see to these three. For a format that exists, they are
@@ -493,9 +508,30 @@ have the file beside it too when it is handed on. When a demo has both, the bloc
 
 ### 10.3 The games' formats
 
-The formats of § 5.1 are older than this document, and each is listed here once it has been tried as § 10.2
-says. None is yet: until then a demo of one of them keeps its description in the file beside it. A reader
-looks for the block in every demo all the same.
+| Format | The block | Its place |
+| --- | --- | --- |
+| `.dem` | bare | after the closing message, the one that disconnects |
+| `.dm2` | bare | after the end mark, a message size of -1 |
+| `.dm_66`, `.dm_67`, `.dm_68` | bare | after the end mark, two numbers that are both -1 |
+| `.qwd` | inside a record | after the closing message `EndOfDemo`: one more record of a message received, with the time of the record before it |
+| `.mvd` | not yet | see below |
+| `.qwz` and any other | not known | in the file beside it |
+
+- **The ending must be there.** Without its closing message or its end mark a demo is not finished, and the
+  game takes the block for more of it: Quake quits with an error, Quake II reports one, and QuakeWorld
+  calls the demo corrupted.
+- **`.qwd`** takes a block of less than 8000 bytes. It is inside a record because players measure the length
+  of such a demo by walking its records.
+- **`.mvd`** has records for hidden data, addressed to nobody, each block in them with a type number, and the
+  place would be one of those, last before the closing message. The number has to be agreed with those
+  who keep the QuakeWorld programs. Until this document names it, the description of an `.mvd` stays in
+  the file beside it. It does not go after the closing message: there a player may look for the next map.
+
+What this rests on: `.dem`, `.qwd`, `.dm2` and `.dm_66` were played to their end in the original games with a
+description of about 6 KB in them, and drew as many frames as without. `.dm_67` and `.dm_68` have the same
+frame round their messages. Of the players in use today, ezQuake, FTE, Q2PRO, Yamagi Quake II, ioquake3
+and CNQ3 were read and not run: each stops at the demo's ending. One that shows how far a demo has come by
+the file's size reaches its end a little early.
 
 ## 11. Versions and additions
 
