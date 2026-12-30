@@ -8,11 +8,15 @@
 // ge:skill net testing
 #include "hub/skin.hpp"
 
+#include <filesystem>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
+#include "hub/map_tiles.hpp"
 #include "hub/pages.hpp"
 #include "hub/stills.hpp"
+#include "temp_dir.hpp"
 
 using namespace ge::net;
 using namespace ge::hub;
@@ -83,6 +87,61 @@ TEST(hub_skin_letters_are_the_sheets_cells_with_the_text_kept) {
   CHECK(letters_html(nullptr, "<\xe1") == "&lt;a");
 }
 
+TEST(hub_skin_the_games_finer_letters_take_over_when_they_come) {
+  int asked = 0;
+  ge::hub::HubStills game;
+  game.skin = [](std::string_view, std::string_view, GameSkin& s) {
+    s.letters = flat(128, 128);
+    s.pictures["bronze"] = flat(128, 128);
+    s.pictures["plank"] = flat(24, 24);
+    return true;
+  };
+  game.fine_skin = [&asked](std::string_view, std::string_view id, GameSkin& s, bool& more) {
+    if (id != "q1" || ++asked < 2) return false;  // not made yet the first time
+    more = asked < 4;  // the letters, the same again, then the pictures too
+    // 'A' whole in a sheet twice as large, the rest see-through.
+    s.letters = {256, 256, std::vector<uint8_t>(size_t(256) * 256 * 4)};
+    for (int y = 64; y < 80; y++)
+      for (int x = 16; x < 32; x++)
+        for (int c = 0; c < 4; c++) s.letters.rgba[size_t(y * 256 + x) * 4 + size_t(c)] = 220;
+    s.pictures["bronze"] = s.letters;
+    if (!more) s.pictures["plank"] = flat(48, 48);
+    return true;
+  };
+  ge::hub::StillsConfig config;
+  config.thread = false;
+  config.lacking_s = 0;
+  ge::hub::Stills stills(game, config);
+  const GameSkin* coarse = stills.skin("q1");
+  CHECK(coarse != nullptr && !coarse->fine && stills.fine_awaited("q1"));
+  CHECK(has(skin_css("q1", *coarse), "--px:pixelated"));
+  stills.make_waiting();
+  CHECK(asked == 1 && stills.skin("q1") == coarse);  // nothing finer, and it is asked again
+  stills.make_waiting();
+  const GameSkin* fine = stills.skin("q1");
+  CHECK(asked == 2 && fine != coarse && fine->fine == 1 && stills.fine_awaited("q1"));
+  CHECK(has(skin_css("q1", *fine), "--px:auto"));
+  CHECK(has(skin_css("q1", *fine), "letters.png?fine1"));
+  stills.make_waiting();
+  CHECK(asked == 3 && stills.skin("q1") == fine);  // the same is not taken again
+  stills.make_waiting();
+  CHECK(asked == 4 && !stills.fine_awaited("q1") && stills.skin("q1") != fine);
+  CHECK(fine->pictures.at("plank").width == 24);  // a page may still hold the one before
+  fine = stills.skin("q1");
+  CHECK(fine->fine == 2);
+  stills.make_waiting();
+  CHECK(asked == 4);  // all of it is there: never asked again
+  // A cell of 16 in a rim of 4: 'A' (column 1, row 4) from 24 + 4 and 96 + 4.
+  CHECK(fine->letters.width == 384 && fine->pitch == 1.5f);
+  const auto alpha = [&](int x, int y) { return fine->letters.rgba[size_t(y * 384 + x) * 4 + 3]; };
+  CHECK(alpha(28, 100) == 220 && alpha(24, 96) == 220);  // its edge carried on into the rim
+  CHECK(alpha(23, 100) == 0 && alpha(48, 100) == 0);     // and nothing in the next cells
+  CHECK(fine->pictures.at("bronze").width == 384);       // the second sheet the same way
+  CHECK(fine->pictures.at("plank").width == 48);         // a picture as it is
+  ge::hub::Answer a;
+  CHECK(ge::hub::skin_answer(&stills, "/skin/q1/letters.png", a) && a.type == "image/png");
+}
+
 TEST(hub_skin_a_shapes_colour_codes_colour_and_are_not_shown) {
   GameSkin s;
   s.letters = flat(256, 256);
@@ -142,6 +201,40 @@ TEST(hub_skin_a_player_pressed_opens_his_servers_card_over_the_page) {
   CHECK(has(h, "class=\"over\"><a class=\"shut\" href=\"/players?game=q1\""));
   CHECK(has(h, "<article class=\"card phase- skin s-q3\"") && has(h, "class=\"map scored\""));
   CHECK(!has(players_page(p, hs, 0, &stills, "/players?card=127.0.0.1:9"), "class=\"over\""));
+}
+
+TEST(hub_skin_map_tiles_show_each_maps_picture_once_drawn_behind_a_live_matchs) {
+  HubSpec hs = spec();
+  std::vector<std::string> drawn;
+  hs.stills.key = [](std::string_view, std::string_view, std::string_view map, int, int) {
+    return std::string(map == "lacking" ? "" : "k");
+  };
+  hs.stills.render = [&](std::string_view, std::string_view, std::string_view map, int w, int h,
+                         CardPicture& out, std::string&) {
+    drawn.emplace_back(map);
+    out = flat(w, h);
+    return true;
+  };
+  StillsConfig c;
+  c.thread = false;
+  c.width = 32;
+  c.height = 18;
+  c.cache = (std::filesystem::temp_directory_path() / "hub_skin_test_tiles").string();
+  ge::test::clear_dir(c.cache);
+  Stills stills(hs.stills, c);
+  const std::vector<MapTile> maps = {
+      {"q1", "dm2", "/play/dm2"}, {"q1", "lacking", "/play/lacking"}, {"q1", "dm3", "/play/dm3"}};
+  int waiting = 0;
+  std::string h = map_tiles(&stills, maps, waiting);
+  CHECK(waiting == 2 && !has(h, "<img") && has(h, "href=\"/play/dm3\""));
+  CHECK(stills.ask("q1", "dm3") == StillState::waiting);  // a match on it now: it goes first
+  CHECK(stills.make_waiting() == 2 && drawn == std::vector<std::string>({"dm3", "dm2"}));
+  waiting = 0;
+  h = map_tiles(&stills, maps, waiting);
+  CHECK(waiting == 0 && has(h, "<img src=\"/still/q1/dm2.jpg\"") && !has(h, "/still/q1/lacking"));
+  CHECK(has(h, "class=\"mapname\"><span class=\"gl\"") && has(h, "<li class=\"skin s-q1\">"));
+  CHECK(stills.still("q1", "dm2") != nullptr && stills.still("q1", "dm2")->width == 32);
+  ge::test::clear_dir(c.cache);
 }
 
 TEST(hub_skin_a_page_that_knows_no_game_wears_the_hubs_first_look) {

@@ -60,6 +60,13 @@ BoardSheet plain_board(const HubSpec& spec, const net::Status& s);
 std::string board_html(const HubSpec& spec, const net::Status& s, std::string_view game,
                        const GameSkin& skin, int least_players = 0);
 
+// The scores beside a picture that plays (the Watch and Play here pages): the game's own board on
+// the page's panel, with no map behind it; a plain table where the game has no look. In the element
+// `live-score`; every player's name in the board says whose it is (`data-p`, his raw name in hex),
+// so the page can mark the one the picture follows.
+std::string side_scores(const HubSpec& spec, const net::Status& s, std::string_view game,
+                        const GameSkin* skin);
+
 // THE MATCH AS THE GAME SHOWS IT: the picture of `s`'s map (its still once made, else its hue) with
 // the map's name, `word` at the right (the clock, "final") and the scores over it (board_html).
 // `skin` null: the map's name and `word` alone.

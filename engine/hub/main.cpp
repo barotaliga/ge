@@ -612,6 +612,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     sc.content = o.content;
     stills = std::make_unique<Stills>(spec.stills, sc);
     http.stills = stills.get();
+    // The games' finer letters are begun now, not at the first visit.
+    for (const std::string& game : spec.games) stills->skin(game);
     std::printf("%s_hub: map stills from %s, kept in %s\n", spec.id.c_str(), o.content.c_str(),
                 o.stills.c_str());
   } else if (!o.content.empty() && spec.plays.empty()) {
