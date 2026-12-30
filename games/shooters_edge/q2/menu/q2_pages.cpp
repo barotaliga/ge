@@ -82,6 +82,8 @@ constexpr Choice kRate[] = {{"28.8 Modem", "2500"},
                             {"Dual ISDN/Cable", "10000"},
                             {"T1/LAN", "25000"}};
 constexpr Choice kHand[] = {{"right", "0"}, {"left", "1"}, {"center", "2"}};
+// What the game saves unasked (`cfg_save_auto`).
+constexpr Choice kSaveOnExit[] = {{"off", "0"}, {"yes", "1"}, {"per game", "2"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's Quake II book, in its order).
 constexpr Choice kRulesets[] = {
     {"none", "default"}, {"competition", "competition"}, {"duel", "duel"}};
@@ -351,6 +353,7 @@ constexpr Entry kQ2[] = {
     opens("moreoptions", "stream", "streaming", "stream", "stream_service"),
     opens("moreoptions", "remix", "CLASSIC REMIX", "remix", "cr_enabled"),
     spin("moreoptions", "ruleset", "ruleset", kRulesets),  // changed only while not on a server
+    spin("moreoptions", "cfg_save_auto", "save on exit", kSaveOnExit),
     opens("moreoptions", "server", "server settings", "server"),  // server_page.hpp
     back("moreoptions"),
 

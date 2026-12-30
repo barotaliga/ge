@@ -735,8 +735,9 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   nothing are refused by name. The game cuts its own file (`ViewReader::cut`): most recordings are
   packed as their own bytes (`format` `bytes`), whose blocks mean nothing cut in the middle, so its
   keyframes start only the packing over. A game whose tracks can be drawn from any keyframe hands in
-  `trim_stream` (`trim.hpp`), which starts at the last keyframe before the stretch. With no `cut`,
-  `--trim` is refused and the merge without it still works.
+  `trim_stream` (`trim.hpp`), which starts at the last keyframe before the stretch, and moves the
+  date it began and what the file says of its matches. With no `cut`, `--trim` is refused and the
+  merge without it still works.
 
 ## A recording's inputs (M84)
 
@@ -814,8 +815,11 @@ reads and writes it, which every program here uses:
   own, and the file read into a `Demo`. `read_demo` takes the packing off and picks the reader;
   `index_folder` reads a folder with all below it, several files at once, and keeps what has not
   changed since the index before (size and time, and the same readers' version).
+- **`replay/metadata_own.hpp`**: what a `.ged` says of itself (M184): the whole JSON, packed, as the
+  final meta's word `metadata`. `own_of_file` reads it off the file's end, `write_own` puts it into any
+  `.ged` (and closes one that broke off), `cut_to` makes it right for a trimmed one.
 - **`replay/metadata_stream.hpp`**: a `.ged` by its generic words, whichever game made it, or by its
-  final meta's word `metadata`, which holds the whole of it.
+  own description when it has one.
 - **`replay/metadata_facts.hpp`**: the demo list's `RecordingFacts` from a `Demo`, so a game needs no
   second reader for DEMOS. The hub's row of a recording is read the same way.
 
@@ -824,12 +828,21 @@ report with its place in the recording, the game adds its statistics (`ServerGam
 `record_finish` writes the whole under `metadata` in the final meta. The header's `start` dates it.
 
 ```
-<game>_cli replay metadata <demo>... [--write]
+<game>_cli replay metadata <demo>... [--write] [--embed]
 <game>_cli replay index <folder> [--out=<file.json>] [--summary] [--again]
+<game>_cli replay find <folder|demos.json> [<word>...]
 ```
 
+`replay find` takes the DEMOS page's words (`map:dm3`, `score:>50`, `2004-03`, `-bots`) and lists the demos
+they are found in. It reads only the end of a `.ged`, not the recording. `--embed` writes the
+description into a `.ged` that has none.
+
+The standard's version is the first thing in every one of these files. `tests/golden/demo_metadata/`
+keeps a sidecar, an index and a `.ged` of every version released, and `replay_metadata_own_test` reads
+them all: raising `kVersion` means adding a folder there, never changing one.
+
 `--write` keeps `<demo>.json` beside the demo. The index takes such a file in place of the demo when
-its `sha256` is the demo's, so that a person's corrections stay. A `demos.json` that is no index is
+its `sha256` is the demo's, so that a person's corrections stay; a `.ged` that describes itself is believed over it. A `demos.json` that is no index is
 never written over. `ge` reads `.ged` files; a game's CLI reads its own formats too, once it lists
 its readers (`Spec::demo_readers`).
 

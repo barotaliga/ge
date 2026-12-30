@@ -55,6 +55,8 @@ constexpr Choice kHudGuns[] = {{"LOOK'S OWN", "look"},
                                {"ONE ROW", "row"}};
 constexpr Choice kRenderer[] = {{"SOFTWARE", "soft"}, {"OPENGL", "gl"}};
 constexpr Choice kOnOff[] = {{"OFF", "0"}, {"ON", "1"}};
+// What the game saves unasked (`cfg_save_auto`).
+constexpr Choice kSaveOnExit[] = {{"OFF", "0"}, {"YES", "1"}, {"PER GAME", "2"}};
 // The competition rulesets (shooters_edge/classic/rulesets.hpp's QuakeWorld book, in its order).
 constexpr Choice kRulesets[] = {{"NONE", "default"},
                                 {"COMPETITION", "competition"},
@@ -543,6 +545,15 @@ constexpr Entry kEntries[] = {
      .needs = "ruleset",
      .target = Target::client,
      .choices = kRulesets},
+    {.page = "options",
+     .id = "cfg_save_auto",
+     .text = "SAVE ON EXIT",
+     .kind = ItemKind::choice,
+     .hint = "Your settings are saved when you quit or change game. PER GAME: each game keeps its "
+             "own. OFF: only when you type cfg_save.",
+     .needs = "cfg_save_auto",
+     .target = Target::client,
+     .choices = kSaveOnExit},
     {.page = "options",
      .id = "server",
      .text = "SERVER SETTINGS",

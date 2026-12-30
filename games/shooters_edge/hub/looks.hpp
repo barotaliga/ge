@@ -54,6 +54,7 @@ inline constexpr HubLook kHubLooks[] = {
      .name = "Quake",
      .banner = "gfx/conback.lmp",
      .tile = "gfx.wad:backtile",
+     .mode_folder = "qw",
      .letters_gain = 1.45f,
      .ground = 0x1b120b,
      .panel = 0x140d08,

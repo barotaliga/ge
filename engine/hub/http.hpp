@@ -35,6 +35,7 @@ namespace ge::hub {
 class Stills;       // stills.hpp
 struct RelayDemos;  // relay_demos.hpp
 class Games;        // games.hpp
+class Finer;        // finer.hpp
 
 constexpr size_t kMaxRequest = 8192;             // a request's head: more is refused (431)
 constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then: closed
@@ -121,6 +122,7 @@ struct HttpServer {
   std::function<bool(std::string_view target, int64_t now_us, Answer& out)> own;
   bool relays = false;  // every card opens a Watch page: `own` answers /relay/ (pages.hpp's Site)
   const Games* games = nullptr;             // the hub's several games (games.hpp; null: one)
+  Finer* finer = nullptr;                   // the packs' finer files (finer.hpp; null: none)
   const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
 };
 

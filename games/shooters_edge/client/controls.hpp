@@ -78,6 +78,8 @@ struct ControlSettings : ge::shooter::Controls {
 void weapon_moves(ControlSettings& c, std::span<const std::string_view> game_groups,
                   const hud::Status& s, double t, Moves& m);
 
+// The fire key (+attack) is down.
+bool fire_held(const ControlSettings& c);
 // Whether the players' board's key (+showscores) or the teams' (+showteamscores) is held.
 bool scores_held(const ControlSettings& c);
 bool team_scores_held(const ControlSettings& c);

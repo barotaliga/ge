@@ -1,11 +1,12 @@
 // Who stands where in a recording's frame (demo_players.hpp).
 //
 // ge:summary Where each player of a recording's frame stands, off the shared state
-// ge:keywords demo-players player_stands can_follow own-eye
+// ge:keywords demo-players player_stands can_follow followed_name own-eye
 // ge:skill replay shooter
 #include "shooters_edge/client/demo_players.hpp"
 
 #include <cstddef>
+#include <string>
 
 #include "shooters_edge/client/client_module.hpp"
 
@@ -42,6 +43,10 @@ bool player_stands(const DemoState& s, int slot, DemoEntity& e) {
 bool can_follow(const DemoState& s, int slot) {
   if (!seated(s, slot) || s.names[static_cast<size_t>(slot)].empty()) return false;
   return s.players[static_cast<size_t>(slot)].model > 0 || !hides_modelless(s);
+}
+
+std::string followed_name(const DemoState& s) {
+  return seated(s, s.player) ? s.names[static_cast<size_t>(s.player)] : std::string();
 }
 
 }  // namespace shooters_edge::client

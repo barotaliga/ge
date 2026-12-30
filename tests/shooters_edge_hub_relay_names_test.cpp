@@ -15,7 +15,7 @@ using shooters_edge::hub::relay_demo_name;
 TEST(team_match_read) {
   RelayDemoRow r;
   CHECK(relay_demo_name("4on4_red_vs_blue[dm3]20261019-1608.mvd", r));
-  CHECK(r.mode == "4on4");
+  CHECK(r.game == "q1" && r.mode == "4on4");
   CHECK(r.map == "dm3");
   CHECK(r.sides.size() == 2 && r.sides[0] == "red" && r.sides[1] == "blue");
   CHECK(r.time_s == 1792426080);  // 2026-10-19 16:08 UTC

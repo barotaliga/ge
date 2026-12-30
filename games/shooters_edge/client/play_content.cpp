@@ -10,6 +10,8 @@
 #include <set>
 #include <utility>
 
+#include "brush/map.hpp"
+#include "brush/read.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/page_files.hpp"
@@ -24,12 +26,18 @@ std::string lower(std::string s) {
   return s;
 }
 
+// Every figure a player of `game` may wear: a match is watched before its players are known.
+void figures(const GameAdapter& game, std::vector<std::string>& out) {
+  if (game.page_files != nullptr)
+    out.insert(out.end(), game.page_files->figures.begin(), game.page_files->figures.end());
+}
+
 }  // namespace
 
 bool map_playable(std::string_view map) { return map.substr(0, 2) != "b_"; }
 
 bool play_files(const SearchPath& files, std::string_view map, const ListenOptions& opt,
-                std::vector<std::string>& names, std::string& error) {
+                std::vector<std::string>& names, std::string& error, const GameAdapter& game) {
   names.clear();
   ge::progs::Progs progs;
   if (!baseline_progs(progs, error)) return false;
@@ -63,12 +71,43 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
   }
   listen_stop(l);
   std::vector<std::string> basics;
-  game_basics(home_adapter(), basics);
+  game_basics(game, basics);
+  figures(game, basics);
   out.insert(basics.begin(), basics.end());
   const std::string m = lower(std::string(map));
   out.insert("maps/" + m + ".bsp");
   out.insert("maps/" + m + ".lit");
   out.insert("gfx/");  // the menus and the scores, over the basics' status bar
+  names.assign(out.begin(), out.end());
+  return true;
+}
+
+bool watch_files(const SearchPath& files, std::string_view map, std::vector<std::string>& names,
+                 std::string& error, const GameAdapter& game) {
+  names.clear();
+  const std::string path = "maps/" + lower(std::string(map)) + ".bsp";
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> bytes = find_file(files, path, store);
+  if (bytes.empty()) {
+    error = "the game's files do not hold " + path;
+    return false;
+  }
+  ge::brush::Map level;
+  if (!ge::brush::read_bsp(bytes, &level, &error)) return false;
+  std::vector<std::string> found{path};
+  game_basics(game, found);
+  figures(game, found);
+  for (const ge::brush::Entity& e : level.entities) {
+    for (const char* key : {"model", "model2"})
+      if (const std::string m = e.get(key); !m.empty() && m[0] != '*') found.push_back(m);
+    // A speaker's sound, by its name under sound/ or by its whole path.
+    if (const std::string s = e.get("noise"); !s.empty() && s[0] != '*') {
+      found.push_back("sound/" + s);
+      found.push_back(s);
+    }
+  }
+  std::set<std::string> out;
+  for (std::string& name : found) out.insert(lower(std::move(name)));
   names.assign(out.begin(), out.end());
   return true;
 }

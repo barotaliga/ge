@@ -329,7 +329,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
 foreach(name client_stage join_game map_repo_host match_record remote remote_commands remote_rulesets serverstatus
-             sheet tally remote_macros remote_predict remote_sheet remote_token remote_words voice_route)
+             sheet tally remote_macros remote_predict remote_sheet remote_token remote_words tv_pages voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
@@ -365,9 +365,9 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
-add_library(shooters_edge_hub STATIC hub/cards.cpp hub/looks.cpp hub/map_fetch.cpp hub/relay_names.cpp
-                                     hub/watch.cpp)
-target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter)
+add_library(shooters_edge_hub STATIC hub/cards.cpp hub/installs.cpp hub/looks.cpp hub/map_fetch.cpp
+                                     hub/plays.cpp hub/relay_names.cpp hub/watch.cpp)
+target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter ge_gamecli)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
 # It links the stills' library when that is built (it carries shooters_edge_hub), else the card
@@ -493,7 +493,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_held_classic|world_draw_read|world_debug_views|world_draw_build|world_draw_fog|world_draw_strikes|world_draw_casings|world_draw_shades|world_draw_strands|world_draw_orbs|world_draw_creatures|world_draw_light|world_extras|world_extras_acid|world_extras_mirror|world_extras_steps|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|hook_cable|held_hook|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_effects|q3_burning_rocket|speck_size|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_fallen|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_portals|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_creatures|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_enhanced|world_models_place|fallen[a-z_]*|own_skeleton|own_held|death_view|burning|demo_video|demo_video_main|main_videos|main_discord|main_join|title|map_load|world_living|behind_sky|figures_living|things_living|figure_boxes)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_held_classic|world_draw_read|world_debug_views|world_draw_build|world_draw_fog|world_draw_strikes|world_draw_casings|world_draw_shades|world_draw_strands|world_draw_orbs|world_draw_warm|world_draw_creatures|world_draw_light|world_extras|world_extras_acid|world_extras_mirror|world_extras_steps|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|hook_cable|held_hook|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_effects|q3_burning_rocket|speck_size|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_fallen|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_portals|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_creatures|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_enhanced|world_models_place|fallen[a-z_]*|own_skeleton|own_held|death_view|burning|demo_video|demo_video_main|main_videos|main_discord|main_join|title|map_load|world_living|behind_sky|figures_living|things_living|figure_boxes)\.cpp$")
 # Every module's client files that need the GPU, by their names: `<id>/client/<id>_world_fx.cpp`
 # and `<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
@@ -562,6 +562,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_draw_fog.cpp
       client/world_draw_strikes.cpp
       client/world_draw_casings.cpp client/world_draw_strands.cpp client/world_draw_orbs.cpp
+      client/world_draw_warm.cpp
       client/world_draw_creatures.cpp client/world_draw_shades.cpp client/things_living.cpp
       client/world_draw_light.cpp client/behind_sky.cpp
       client/world_draw_glass.cpp client/world_draw_powers.cpp
@@ -586,7 +587,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_lent_scene.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_lent_things.cpp
       client/lent_hand.cpp
-      client/pickup_watch.cpp
+      client/pickup_watch.cpp client/freeze_watch.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things_meshes.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_worn_things.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_worn_effects.cpp
@@ -657,11 +658,15 @@ endif()
 # the web build's `shooters_edge_viewer/`, the folder a hub's --viewer=<dir> serves. Beside it the
 # player (`shooters_edge_play`, docs/hub.md § Playing in a browser): the same viewer that also
 # plays a match on the page against bots (web/play.cpp, its server Quake's), kept apart
-# so a page that only watches downloads no server.
+# so a page that only watches downloads no server. A game whose broadcast needs a reader its
+# network row hands over puts the hand-over in its own `<id>/web/*.cpp`, compiled into both.
 if(TARGET shooters_edge_client_gpu)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp LIBS shooters_edge_client_gpu ge_tv)
+  set(se_web_sources "")
+  se_module_sources(se_web_sources web)
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp ${se_web_sources}
+                    LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
   ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/play.cpp
-                            web/join.cpp
+                            web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv
                     DEFINES SE_WEB_PLAY=1)
 endif()

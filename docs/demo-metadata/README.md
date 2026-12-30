@@ -11,7 +11,8 @@ a script, a website or a demo player reads one format instead of parsing every k
 
 ## 1. In short
 
-One demo's facts lie in a file beside it, named after it with `.json` added:
+One demo's facts lie in the demo itself, where its format has room for them (§ 10), or in a file
+beside it, named after it with `.json` added:
 
 ```
 duel_foo_vs_bar_dm6.mvd
@@ -372,7 +373,7 @@ shell. Items: `armor_shard`, `armor_yellow`, `armor_red`, `health_100`, `quad`, 
 Also in `stats`: `awards`, an object of counts: `impressive`, `excellent`, `gauntlet`, `capture`,
 `defend`, `assist`.
 
-A game or a modification with more of its own adds it as § 10 says.
+A game or a modification with more of its own adds it as § 11 says.
 
 ## 9. The index
 
@@ -399,10 +400,36 @@ An index is one file for a folder and all below it. Its name SHOULD be `demos.js
   same and its own version made the entry. It takes out the entries of files that are gone.
 
 A demo's own file and its entry in the index say the same. When they differ, a reader takes the one
-`generated` last.
+`generated` last. What a demo carries inside itself (§ 10) goes before both.
 
-## 10. Versions and additions
+## 10. A demo that carries its own
 
+A format that can hold a text MAY hold its own metadata, so that a demo is one file and is listed and
+searched without being played.
+
+- It holds the same JSON as the file beside a demo (§ 1), whole, with `format` and `version` as its
+  first two members. It MAY be packed with zstd, as one frame that says its unpacked size.
+- It leaves out what the file cannot know of itself: `filename`, `size`, `sha256`, `content_sha256`,
+  `modified` and `url`. A reader fills them in from the file it read.
+- It SHOULD lie where one small read finds it.
+- A reader believes it over a file beside the demo and over an index. A correction is therefore
+  written into the demo; that changes the file's `sha256`.
+- **Trimmed demos.** A program that cuts a demo moves every time to the new beginning, moves `start` with
+  it, and leaves out the matches and the players that are no longer in it. A match cut at its end has
+  `cut_end` and no score, winner or statistics unless they are counted again: those were the whole
+  match's. A match cut at its beginning has `cut_start`; its final score still holds.
+- A program that writes one into a demo MUST NOT replace one whose version it does not know.
+
+In this engine's `.ged` it is the word `metadata` among the closing words at the end of the file: read the
+last 64 KiB and it is there. A recording that broke off, or is still being written, has no closing
+words: a reader has the opening ones (game, server, map, `start`) until it is closed.
+
+## 11. Versions and additions
+
+- `version` stands before every member whose meaning may change, in a file, in an index and in a demo
+  that carries its own, so that a reader knows which rules it is about to read by.
+- A program that reads this format SHOULD go on reading every version released before. This engine
+  keeps a file of each and reads them all in its tests.
 - `version` is two numbers. The second grows when members or words are added: a reader of 1.0 reads
   1.4. The first grows when something changes its meaning: a reader MUST refuse one it does not know.
 - A reader MUST pass over members it does not know, and MUST NOT fail on a word it does not know
@@ -410,7 +437,7 @@ A demo's own file and its entry in the index say the same. When they differ, a r
 - Anyone MAY add members of their own anywhere. Their names begin with `x_` and the owner's name:
   `x_mysite_rating`. This document will never define a name that begins with `x_`.
 
-## 11. Security and privacy
+## 12. Security and privacy
 
 - A demo comes from strangers. Names, titles and settings are text to show, never markup or
   commands. A reader MUST check a `filename` against § 9 before it opens it.
@@ -418,7 +445,7 @@ A demo's own file and its entry in the index say the same. When they differ, a r
   games record a player's settings with them inside).
 - `account` and `country` are for what the players or the server made public.
 
-## 12. The schema
+## 13. The schema
 
 [`demo-metadata.schema.json`](demo-metadata.schema.json) (JSON Schema, draft 2020-12) checks a file of
 either form. It cannot check everything: that a `player` is in `players`, that a team's name is the same

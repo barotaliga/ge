@@ -10,6 +10,7 @@
 
 #include "check.hpp"
 #include "net/address.hpp"
+#include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/watch.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
@@ -58,7 +59,11 @@ TEST(a_server_without_a_relay_is_joined_behind_our_own_delay) {
     CHECK(args.empty());  // this build's TV cannot show a watched server to a page
     return;
   }
+  CHECK(args.size() > 2 && args[0] == "+set" && args[1] == "fs_basegame" && args[2] == home->id);
   CHECK(has(args, "--watch=192.0.2.7:27500") && has(args, "--web=29001"));
+  sh::hub_opened(home->id, "/games/mine");  // the files the hub draws from, shown to the server
+  CHECK(has(sh::relay_args(a), "--content=/games/mine"));
+  sh::hub_opened(home->id, "");
   for (const std::string& w : args)  // the live match's delay is setv's own to choose
     CHECK(w.find("--delay") == std::string::npos && w.find("--server") == std::string::npos);
   // The server asks for its map: the watcher is told where the hub keeps maps.
@@ -71,7 +76,34 @@ TEST(a_server_without_a_relay_is_joined_behind_our_own_delay) {
   CHECK(has(with, "--map-sources=https://maps.example.org/"));
 }
 
-TEST(only_an_open_server_of_the_home_game_is_watched) {
+// The TV node is the match's own game's, whichever game this build starts with.
+TEST(each_game_is_watched_by_its_own_tv) {
+  int watched = 0;
+  for (const shooters_edge::net::NetModule* m : shooters_edge::net::net_modules()) {
+    ge::hub::RelayAsk a = ask();
+    a.direct = true;
+    a.game = m->id;
+    const std::vector<std::string> args = sh::relay_args(a);
+    gn::Status s;
+    s.keys = {{"*game", m->id}};
+    CHECK(sh::hub_watches(s) == m->tv_watch_web);
+    CHECK_MSG(args.empty() == !m->tv_watch_web, m->id);
+    if (args.empty()) continue;
+    watched++;
+    CHECK_MSG(args[2] == m->id && has(args, "--watch=192.0.2.7:27500"), args[2]);
+    // The home game's map folders are told to its own watcher alone.
+    const sh::WatchMapPlaces maps{{"/packs/fetched"}, "https://maps.example.org/"};
+    CHECK_MSG(has(sh::relay_args(a, maps), "--maps=/packs/fetched") ==
+                  (m == shooters_edge::net::home_net_module()),
+              m->id);
+  }
+  CHECK(watched > 0);
+  ge::hub::RelayAsk a = ask();
+  a.game = "nosuchgame";
+  CHECK(sh::relay_args(a).empty());
+}
+
+TEST(only_an_open_server_is_watched) {
   const shooters_edge::net::NetModule* home = shooters_edge::net::home_net_module();
   gn::Status s;
   CHECK(!sh::hub_watches(s));  // it names no game

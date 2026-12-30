@@ -25,6 +25,9 @@ std::string nav(const HubSpec& spec, const char* on);
 // The foot and the body's end; `game_links`: the page has links into the game (link.hpp), so it
 // watches for one that opens nothing and says what is missing.
 std::string foot(bool game_links = false);
+// Whose a name in the scores is (its `data-p`): the raw name in hex, as the viewer says who it
+// follows (`web::page_following`).
+std::string player_mark(std::string_view raw_name);
 // A record's scoreboard: the teams, then the players by score; the names in `skin`'s letters when
 // the page or the card wears one (skin.hpp).
 std::string scoreboard_html(const HubSpec& spec, const net::Status& s,

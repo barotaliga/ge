@@ -17,7 +17,7 @@ constexpr const char* kTakes =
     "the viewer takes --demo=<url>, --tv=ws://<host>:<port>/ with --stream=<n>, --play=<map> with "
     "--bots=<0..15>, --join=https://<host>:<port>/play?to=<server> with --cert=<64 hex digits> "
     "and or --join=ws://<host>:<port>/play?to=<server>, --run=<url> with --view=<name>, "
-    "--pack=<url>, --game=<id> and --speed=<0..20>";
+    "--pack=<url>, --game=<id>, --finer and --speed=<0..20>";
 
 bool value_of(std::string_view arg, std::string_view key, std::string_view& value) {
   if (arg.substr(0, key.size()) != key) return false;
@@ -151,6 +151,8 @@ bool parse_viewer_args(std::span<const std::string_view> args, ViewerArgs& out,
         return false;
       }
       out.game = std::string(v);
+    } else if (a == "--finer") {
+      out.finer = true;
     } else if (value_of(a, "--speed=", v)) {
       const std::string s(v);
       char* end = nullptr;

@@ -68,6 +68,9 @@ nav a{color:var(--dim);padding:6px 11px;border-radius:999px;font-weight:600}
 nav a:hover{color:var(--ink);background:var(--panel2);text-decoration:none}
 nav a.on{color:var(--ink);background:var(--panel2)}
 main{max-width:var(--wide,1280px);margin:0 auto;padding:22px 16px}
+.busy{max-width:560px;margin:28px auto -20px;padding:0 16px;display:grid;grid-template-columns:minmax(0,auto) minmax(80px,1fr) 3em;
+gap:8px 12px;align-items:center;font-size:13px;color:var(--dim)}.busy[hidden]{display:none}.busy-row{display:contents}
+.busy-row b{font-weight:400;text-align:right}.busy progress{width:100%;height:4px;accent-color:var(--accent)}
 footer{color:var(--dim);font-size:13px;padding:36px 16px;text-align:center}
 /* the games of a hub that shows several (games.cpp), a row under the bar */
 nav.games{gap:0 2px;padding:0 max(10px,calc(50vw - 630px));border-bottom:1px solid var(--line);
@@ -136,6 +139,7 @@ text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line)
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
 table.score td:first-child{border-radius:6px 0 0 6px}table.score td:last-child{border-radius:0 6px 6px 0}
 table.score td.own{box-shadow:inset -3px 0 var(--t)}
+table.score tr.on:not(.team) td:not(.own){background:rgba(255,255,255,.2)}
 tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}

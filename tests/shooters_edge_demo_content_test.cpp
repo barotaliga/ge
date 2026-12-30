@@ -78,6 +78,7 @@ TEST(a_q2_demo_names_its_map_model_folders_and_pictures) {
   std::string error;
   CHECK_MSG(se::demo_files(rec, names, error), error);
   CHECK(holds(names, "maps/yard.bsp") && !holds(names, "maps/yard.lit"));
+  CHECK(!holds(names, "maps/"));  // the level leads the models' list: never every map's folder
   CHECK(holds(names, "models/things/thing1/"));  // the model's folder: it and its skins
   CHECK(holds(names, "pics/colormap.pcx") && !holds(names, "gfx/palette.lmp"));
   CHECK(holds(names, "pics/num_0.pcx") && holds(names, "models/weapons/v_rail/"));

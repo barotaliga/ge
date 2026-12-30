@@ -352,14 +352,21 @@ bool next_block(StreamReader& r, Block& b, std::string& error) {
   return true;
 }
 
-std::optional<Trailer> read_trailer(std::span<const uint8_t> bytes) {
-  if (bytes.size() < 12 || std::memcmp(bytes.data() + bytes.size() - 4, kIndexTail, 4) != 0)
+std::optional<int64_t> trailer_offset(std::span<const uint8_t> tail, int64_t size) {
+  if (tail.size() < 12 || std::memcmp(tail.data() + tail.size() - 4, kIndexTail, 4) != 0)
     return std::nullopt;
   uint64_t offset = 0;
   for (int i = 0; i < 8; i++)
-    offset |= static_cast<uint64_t>(bytes[bytes.size() - 12 + static_cast<size_t>(i)]) << (8 * i);
-  if (offset >= bytes.size() - 12) return std::nullopt;
-  In in{bytes, static_cast<size_t>(offset)};
+    offset |= static_cast<uint64_t>(tail[tail.size() - 12 + static_cast<size_t>(i)]) << (8 * i);
+  if (size < 12 || offset >= static_cast<uint64_t>(size) - 12) return std::nullopt;
+  return static_cast<int64_t>(offset);
+}
+
+std::optional<Trailer> read_trailer(std::span<const uint8_t> bytes, int64_t at) {
+  const std::optional<int64_t> offset =
+      trailer_offset(bytes, at + static_cast<int64_t>(bytes.size()));
+  if (!offset || *offset < at) return std::nullopt;
+  In in{bytes, static_cast<size_t>(*offset - at)};
   if (!in.magic(kEnd, 4)) return std::nullopt;
   In body{in.bytes()};
   Trailer t;

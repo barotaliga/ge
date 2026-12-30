@@ -345,9 +345,10 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
     e.q2_specks = puff->count;
     e.colour = puff->colour;
   }
-  const auto pick =
-      static_cast<uint32_t>(int64_t{static_cast<int>(s.time * 1000)} * 7919 +
-                            int64_t{static_cast<int>(e.at.x)} * 31 + static_cast<int>(e.at.y));
+  // Unsigned from the start: a level a few minutes old is past what an int holds here.
+  const uint32_t pick = static_cast<uint32_t>(static_cast<int>(s.time * 1000)) * 7919u +
+                        static_cast<uint32_t>(static_cast<int>(e.at.x) * 31) +
+                        static_cast<uint32_t>(static_cast<int>(e.at.y));
   if (const Q2TempSound ts = q2_temp_sound(kind, pick, splash); ts.name != nullptr && !m.bad) {
     const bool busy =
         ts.alone && std::any_of(s.started.begin(), s.started.end(), [&](const DemoSound& o) {
