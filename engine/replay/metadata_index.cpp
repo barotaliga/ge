@@ -5,6 +5,7 @@
 // ge:skill replay
 // ge:test tests/replay_metadata_index_test.cpp
 #include "replay/metadata_index.hpp"
+#include "replay/metadata_block.hpp"
 #include "replay/metadata_own.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
@@ -44,6 +45,16 @@ bool file_bytes(const fs::path& path, std::vector<uint8_t>& out) {
   return static_cast<bool>(in);
 }
 
+bool ends_in_block(const fs::path& path) {
+  std::ifstream in(path, std::ios::binary | std::ios::ate);
+  const int64_t size = in ? static_cast<int64_t>(in.tellg()) : 0;
+  if (size < kBlockEnd) return false;
+  std::vector<uint8_t> end(static_cast<size_t>(kBlockEnd));
+  in.seekg(size - kBlockEnd);
+  in.read(reinterpret_cast<char*>(end.data()), static_cast<std::streamsize>(kBlockEnd));
+  return in && find_block(end, size);
+}
+
 std::string_view last_part(std::string_view path) {
   const size_t slash = path.rfind('/');
   return slash == path.npos ? path : path.substr(slash + 1);
@@ -56,7 +67,9 @@ void problem(Demo& d, std::string line) {
 
 bool describes_itself(std::span<const uint8_t> file) {
   Demo d;
-  const std::optional<Trailer> end = is_stream(file) ? read_trailer(file) : std::nullopt;
+  std::string why;
+  if (!is_stream(file)) return take_block(file, d, why);
+  const std::optional<Trailer> end = read_trailer(file);
   return end && take_own(end->meta, d);
 }
 
@@ -271,6 +284,24 @@ Told read_demo(std::vector<uint8_t> bytes, std::string_view name,
     problem(out, "its packing is damaged: " + error);
     return own(name) ? Told::problem : Told::unknown;
   }
+  // What the demo says of itself in a metadata block is believed, whatever its format is; and the
+  // game's own reader is given the demo alone, without the block.
+  std::string wrong;
+  if (Demo told; !is_stream(plain.bytes)) {
+    if (take_block(plain.bytes, told, wrong)) {
+      told.filename = std::move(out.filename);
+      told.size = out.size;
+      told.generator.reset();  // who wrote it into the file is not who reads it now
+      told.generated.reset();
+      out = std::move(told);
+      if (!plain.layers.empty()) out.content_sha256 = assets::sha256_hex(plain.bytes);
+      complete(out);
+      return Told::read;
+    }
+  }
+  const std::string content =
+      plain.layers.empty() ? std::string() : assets::sha256_hex(plain.bytes);
+  plain.bytes.resize(without_block(plain.bytes).size());
   // The name that tells the format: the one inside the packing, or this one without `.gz`.
   std::string inner(plain.name.empty() ? name : last_part(plain.name));
   if (plain.name.empty())
@@ -287,7 +318,8 @@ Told read_demo(std::vector<uint8_t> bytes, std::string_view name,
     } catch (const std::exception& e) {
       error = e.what();
     }
-    if (!plain.layers.empty()) out.content_sha256 = assets::sha256_hex(plain.bytes);
+    if (!content.empty()) out.content_sha256 = content;
+    if (!wrong.empty()) problem(out, wrong);
     if (plain.truncated) problem(out, "its packing ends too early");
     if (!good) problem(out, error.empty() ? "it could not be read to its end" : error);
     complete(out);
@@ -330,7 +362,9 @@ bool index_folder(const IndexAsk& ask, const Metadata* before, Metadata& out, In
       if (it->is_directory(bad)) it.disable_recursion_pending();
       continue;
     }
-    if (!vfs::named_as(name, walked) || !it->is_regular_file(bad)) continue;
+    if (!it->is_regular_file(bad)) continue;
+    // A demo of a format no reader here knows is still one when it says so itself.
+    if (!vfs::named_as(name, walked) && !ends_in_block(it->path())) continue;
     File f;
     f.path = it->path();
     f.name = utf8(it->path().lexically_relative(ask.folder).generic_u8string());

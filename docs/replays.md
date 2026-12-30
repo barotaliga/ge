@@ -817,7 +817,12 @@ reads and writes it, which every program here uses:
   changed since the index before (size and time, and the same readers' version).
 - **`replay/metadata_own.hpp`**: what a `.ged` says of itself (M184): the whole JSON, packed, as the
   final meta's word `metadata`. `own_of_file` reads it off the file's end, `write_own` puts it into any
-  `.ged` (and closes one that broke off), `cut_to` makes it right for a trimmed one.
+  `.ged` (and closes one that broke off), `cut_to` makes it right for a trimmed one. The bytes:
+  [`ged.md`](ged.md).
+- **`replay/metadata_block.hpp`**: the standard's metadata block (its § 10.1) at the end of a demo of any
+  other format: found, read, written and taken out without knowing the format. Every reader here finds
+  one first and hands the game's own reader what stands before it. Nothing writes one into a game's
+  own demos yet: that waits until each format is tried (the standard, § 10.3).
 - **`replay/metadata_stream.hpp`**: a `.ged` by its generic words, whichever game made it, or by its
   own description when it has one.
 - **`replay/metadata_facts.hpp`**: the demo list's `RecordingFacts` from a `Demo`, so a game needs no
@@ -839,7 +844,9 @@ description into a `.ged` that has none.
 
 A demo series (`.geds`) is listed entry by entry, `night.geds!/2-dm2.ged`. Each time a match ends, a server's
 recording also writes what it can tell so far into its track `metadata` (`kRecordMetadataTrack`), so a
-recording that breaks off still lists the matches that had ended.
+recording that breaks off still lists the matches that had ended. The recorder fills in who was on the
+server and when, the mode and the winner; a game gives `plain_name` and what only it knows
+(`demo_match`).
 
 The standard's version is the first thing in every one of these files. `tests/golden/demo_metadata/`
 keeps a sidecar, an index and a `.ged` of every version released, and `replay_metadata_own_test` reads

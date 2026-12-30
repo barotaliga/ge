@@ -44,7 +44,8 @@ bool take_own(const Meta& final_meta, Demo& out);
 // `why`: what is wrong with the one there; empty when there is none.
 bool take_own(const Meta& final_meta, Demo& out, std::string& why);
 
-// The description of the file at `path`, off its end alone. False: it is no `.ged`, or has none.
+// The description of the file at `path`, off its end alone: a `.ged`'s, or the
+// metadata block (metadata_block.hpp) of a demo of any other format. False: it has none.
 // `filename`, `size` and `modified` are the file's.
 bool own_of_file(const std::filesystem::path& path, Demo& out);
 

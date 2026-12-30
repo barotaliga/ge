@@ -5,6 +5,7 @@
 // ge:skill replay
 // ge:test tests/replay_metadata_own_test.cpp
 #include "replay/metadata_own.hpp"
+#include "replay/metadata_block.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -128,7 +129,7 @@ bool unpack_own(std::span<const uint8_t> packed, Demo& out, std::string& why) {
     text = plain;
   }
   Metadata own;
-  if (!read_metadata({reinterpret_cast<const char*>(text.data()), text.size()}, own, why))
+  if (!read_metadata({reinterpret_cast<const char*>(text.data()), text.size()}, own, why, true))
     return false;
   if (own.index) {
     why = "it is an index of demos";
@@ -143,17 +144,27 @@ bool own_of_file(const fs::path& path, Demo& out) {
   if (!in) return false;
   const int64_t size = in.tellg();
   std::vector<uint8_t> bytes;
-  if (size < 20 || !read_at(in, 0, 8, bytes) || !is_stream(bytes)) return false;
+  if (size < 20 || !read_at(in, 0, 8, bytes)) return false;
+  const bool stream = is_stream(bytes);
   int64_t at = std::max<int64_t>(0, size - kTail);
   if (!read_at(in, at, size - at, bytes)) return false;
-  const std::optional<int64_t> begins = trailer_offset(bytes, size);
+  // A `.ged` has it in its trailer, any other demo in a metadata block.
+  std::optional<int64_t> begins;
+  if (stream)
+    begins = trailer_offset(bytes, size);
+  else if (const std::optional<BlockPlace> p = find_block(bytes, size))
+    begins = p->at;
   if (!begins || size - *begins > kMostTrailer) return false;
   if (*begins < at) {
     at = *begins;
     if (!read_at(in, at, size - at, bytes)) return false;
   }
-  const std::optional<Trailer> end = read_trailer(bytes, at);
-  if (!end || !take_own(end->meta, out)) return false;
+  if (std::string why; !stream) {
+    if (!take_block(bytes, out, why, at)) return false;
+  } else {
+    const std::optional<Trailer> end = read_trailer(bytes, at);
+    if (!end || !take_own(end->meta, out)) return false;
+  }
   out.filename = path.filename().generic_string();
   out.size = size;
   std::error_code none;

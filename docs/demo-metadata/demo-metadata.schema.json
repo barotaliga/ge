@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/barotaliga/ge/main/docs/demo-metadata/demo-metadata.schema.json",
   "title": "Demo metadata 1.0",
   "description": "What a recording of a game says about itself: one demo, or an index of many. The text beside this file (README.md) explains every member.",
   "type": "object",

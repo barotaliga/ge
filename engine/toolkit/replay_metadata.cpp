@@ -113,7 +113,7 @@ void embed(const fs::path& path, const md::Demo& d, Outcome& o) {
   const std::string file = path.generic_string();
   std::vector<uint8_t> bytes;
   if (!bytes_of(path, bytes) || !replay::is_stream(bytes)) {
-    o.findings.push_back({Severity::warn, file + " cannot hold its own metadata: only a .ged can",
+    o.findings.push_back({Severity::warn, file + " is left as it is: only a .ged is written into",
                           file, "--write keeps it in a file beside the demo"});
     return;
   }
@@ -239,6 +239,9 @@ Outcome run_find(const Call& call) {
   std::vector<size_t> demo_of;
   const auto row = [&](size_t i, const md::Demo& d) {
     replay::RecordingFacts f = md::facts_of(d);
+    // Found by the server's word for the mode and by the standard's.
+    if (const md::Match* m = md::shown_match(d); m && m->mode && f.mode != *m->mode)
+      f.mode += " " + *m->mode;
     f.path = f.name = d.filename;
     f.bytes = static_cast<uint64_t>(d.size.value_or(0));
     f.written_s = d.modified ? md::date_seconds(*d.modified).value_or(0) : 0;

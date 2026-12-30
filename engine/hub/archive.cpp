@@ -203,7 +203,7 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
     }
   if (const md::Match* m = md::shown_match(d)) {
     out.map = m->map;
-    out.mode = m->mode.value_or("");
+    out.mode = m->mode_name ? *m->mode_name : m->mode.value_or("");
     const auto score = [](const md::Whole& v) { return static_cast<int32_t>(v.value_or(0)); };
     if (m->teams)
       for (const md::Team& t : *m->teams)

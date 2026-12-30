@@ -55,6 +55,13 @@ inline constexpr uint32_t kRecordKeyframeTrack = 1, kRecordFramesTrack = 2,
 // The recording's own description so far, a chunk each time a match ends (replay/metadata_own.hpp).
 inline constexpr uint32_t kRecordMetadataTrack = 4;
 
+// Somebody on the server, as the recorder last saw them.
+struct Seen {
+  std::string raw;                    // the name as the game has it
+  int64_t player = 0;                 // their number in `about`
+  replay::metadata::Stretch stretch;  // the one that is open (`to_ms` -1: none yet)
+};
+
 struct Recording {
   int keyframe_seconds = 10;  // a keyframe block every this many seconds
   replay::StreamWriter writer;
@@ -73,6 +80,8 @@ struct Recording {
   uint64_t last_report = 0;      // the newest already in `about`
   int64_t first_ms = 0;          // the server's clock when it began
   replay::metadata::Demo about;  // every match that ended while it ran, where and how
+  std::vector<Seen> here;        // who is on the server, for when each came and left
+  int64_t looked_at = -1;        // the frame they were last looked for
   bool summarised = false;       // the trailer closed with a match report
 };
 
