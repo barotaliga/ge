@@ -108,17 +108,18 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 2,
           .values = "0: still (the default); 0..2: that share, 1 as the game moves it"},
          &out.sway);
-  c.bind({.name = "r_viewmodel_idle",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "How much the held weapon moves at rest, a share of the game's: the modern "
-                  "look's breath, and in either look Quake III Arena's drift (both only as "
-                  "r_viewmodel_sway lets them); at 0 Quake II's weapons stop fidgeting at rest too.",
-          .kind = con::CvarKind::number,
-          .min = 0,
-          .max = 3,
-          .values = "0: still; 0..3: that share (1 the default)"},
-         &out.idle);
+  c.bind(
+      {.name = "r_viewmodel_idle",
+       .fallback = "1",
+       .flags = con::kArchive,
+       .help = "How much the held weapon moves at rest, a share of the game's: the modern "
+               "look's breath, and in either look Quake III Arena's drift (both only as "
+               "r_viewmodel_sway lets them); at 0 Quake II's weapons stop fidgeting at rest too.",
+       .kind = con::CvarKind::number,
+       .min = 0,
+       .max = 3,
+       .values = "0: still; 0..3: that share (1 the default)"},
+      &out.idle);
   c.bind({.name = "r_viewmodel_idle_rate",
           .fallback = "15",
           .flags = con::kArchive,
