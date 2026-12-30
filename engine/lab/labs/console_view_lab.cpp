@@ -326,6 +326,28 @@ void run(ge::lab::Lab& lab) {
            spelling);
   lab.metric("suggest.choices", static_cast<double>(v.suggestions().size()), "names");
 
+  // A word that starts few names: the wider steps' names under them.
+  const auto named = [&c](const char* name, const char* now, const char* help) {
+    c.cvars().add({.name = name, .fallback = now, .help = help});
+  };
+  named("breath", "0", "Whether players' breath shows in cold air.");
+  named("breath_size", "1", "How large each puff is.");
+  named("r_breath", "1", "How thick the puffs are drawn.");
+  named("r_burn_heat_height", "24", "How far the air shimmers over a fire.");
+  named("s_swim", "1", "How loud a swimmer is. The last gasps of breath are never quieter.");
+  for (v.key(con::EditKey::end); !v.input().empty();) v.key(con::EditKey::backspace);
+  v.type("/breath");
+  Picture wider = backdrop(w, h);
+  draw(wider, v);
+  lab.shot({"wider",
+            "AUTOCOMPLETE: FOUND MORE WIDELY",
+            "Under the names the word starts come those that contain it, then those with its "
+            "letters in that order, then those whose help says it, each name once.",
+            "breath, breath_size, r_breath, r_burn_heat_height, then s_swim with its help's words",
+            {{"typed", "/breath"}}},
+           wider);
+  lab.metric("suggest.wider", static_cast<double>(v.suggestions().size()), "names");
+
   // Joining a game in remote mode: the foot shows the file coming over the input line's `#`.
   c.add_command("rcon", "rcon <line>: a line for the server's console",
                 [](con::Console&, const con::Args&) {});

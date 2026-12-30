@@ -93,4 +93,15 @@ struct RtcwFigureMotion {
 void step_rtcw_motion(RtcwFigureMotion& m, const RtcwFigureTold& told, const RtcwFigure& look,
                       int32_t now_ms, const std::function<int32_t()>& draw, RtcwFigurePose* pose);
 
+// What a client keeps of one entity so that a death nobody saw is not played: the picture's alone,
+// for the server steps and saves the motion above.
+struct RtcwLaid {
+  int32_t seen_ms = -1;  // the last frame it was asked about; -1: never
+  int32_t clip = -1;     // the clip of a death over before it was met; -1: none
+};
+
+// `told` as the picture shows it: dead when met anew (a jump in a recording, a corner turned), it
+// lies on its clip's last frame, till it is up again or plays another clip.
+void lay_rtcw_met_dead(RtcwLaid& laid, int32_t now_ms, RtcwFigureTold& told);
+
 }  // namespace ge::classic

@@ -27,11 +27,14 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "net/conditions.hpp"
+#include "net/file_server.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
+#include "shooter/map_repo.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/client/match_auto.hpp"
 #include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/net/download_cvars.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q1/net/q1_join.hpp"
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
@@ -523,6 +526,74 @@ TEST(a_refused_map_with_no_other_version_to_fetch_is_told_in_plain_words) {
   for (int f = 0; f < 800 && rig.remote.active; f++) rig.frame();
   CHECK(!rig.remote.active);
   CHECK_MSG(said_has(rig.said, "plays another version of arena than yours"), "no plain words");
+  CHECK_MSG(said_has(rig.said, "ask the people who run the server"), "nothing he can do about it");
+}
+
+TEST(a_version_the_server_does_not_hand_out_comes_from_the_players_map_sites) {
+  // The server plays version 1 and hands nothing out; the first site holds version 3, the second
+  // the server's. The first is passed over, the second kept beside the window's own and played.
+  // The sites are only asked where a loopback socket opens.
+  const std::vector<uint8_t> theirs = map_version(1);
+  gn::FileServer sites;
+  std::string error;
+  const auto site_file = [&](const std::string& path, std::vector<uint8_t>& out) {
+    if (path == "old/arena.bsp") out = map_version(3);
+    if (path == "new/arena.bsp") out = theirs;
+    return !out.empty();
+  };
+  if (!gn::file_server_open(sites, gn::loopback_v4(0), {}, site_file, error))
+    ge::test::skip("no loopback TCP socket here: " + error);
+  const std::string host = "http://127.0.0.1:" + std::to_string(sites.listener.local.port) + "/";
+  for (const bool have_own : {true, false}) {
+    Rig rig;
+    std::map<std::string, std::vector<uint8_t>> kept;
+    rig.serve = [&](cn::ServerConfig& sc) {
+      sc.map_check = true;
+      sc.allow_download = false;
+      sc.read_file = [&](const std::string& path, std::vector<uint8_t>* out) {
+        if (path != "maps/arena.bsp") return false;
+        *out = theirs;
+        return true;
+      };
+    };
+    rig.join_with = [&](cn::ClientConfig& cc) {
+      cc.map_sources = host;
+      cc.map_sources.append("old/ ").append(host).append("new/");
+      cc.read_file = [&](const std::string&, const std::string& path) {
+        if (path != "maps/arena.bsp") return std::vector<uint8_t>{};
+        return have_own ? map_version(2) : kept[path];  // else what a site gave
+      };
+      cc.keep_version = [&](const std::string&, uint32_t, const std::vector<uint8_t>& b) {
+        kept["version"] = b;
+        return std::string("maps/versions/arena.1.bsp");
+      };
+      cc.keep_file = [&](const std::string&, const std::string& path, const std::vector<uint8_t>& b,
+                         const ge::vfs::ArchiveOrigin*) { kept[path] = b; };
+    };
+    CHECK(rig.start());
+    const auto playing = [&] {
+      return shooters_edge::net::q1_join(rig.remote).end.stage == cn::ClientStage::active;
+    };
+    for (int f = 0; f < 4000 && rig.remote.active && !playing(); f++) {
+      rig.frame();
+      gn::file_server_step(sites, static_cast<double>(rig.now) * 1e-6);
+    }
+    std::string all;
+    for (const std::string& line : rig.said) all += line + "\n";
+    CHECK_MSG(rig.remote.active && playing(), all);
+    CHECK_MSG(said_has(rig.said, "another version"), all);
+    CHECK(kept["version"] == theirs);
+    CHECK(kept["maps/arena.bsp"].empty() == have_own);  // his own copy is never written over
+  }
+  gn::file_server_close(sites);
+}
+
+TEST(the_map_sites_set_from_the_start_read_as_three_repositories) {
+  ge::console::Console con;
+  shooters_edge::net::add_download_cvars(con);
+  const ge::console::Cvar* v = con.cvars().find("cl_map_sources");
+  CHECK(v != nullptr);
+  if (v != nullptr) CHECK(ge::shooter::read_map_repos(v->value).size() == 3);
 }
 
 // A server that turns the window away before it ever joined (here: a password it was not given)

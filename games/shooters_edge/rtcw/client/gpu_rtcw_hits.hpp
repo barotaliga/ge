@@ -57,6 +57,8 @@ class RtcwHitsDrawn {
             const RtcwTracer& tracer, std::span<const RtcwMuzzle> muzzles,
             const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
             ge::core::Rng& dice, const RtcwGlowEye& eye);
+  // What flies or lies about let go, as the clock jumped; the marks on the walls stay.
+  void forget() { forget_rtcw_hits(hits_); }
   void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
   // What those who fired throw out, after the step.
   void spend(std::span<const RtcwShooter> shooters, const RtcwTracer& tracer, RtcwTrails& trails,

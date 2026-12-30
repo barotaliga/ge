@@ -127,6 +127,7 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
     }
     o.entity = static_cast<int>(e);
     o.origin = r.origin;
+    o.yaw = r.angles.y;
     o.rocket = r.shot == sv::WorldShot::rocket || r.shot == sv::WorldShot::grenade;
     o.grenade = r.shot == sv::WorldShot::grenade;
     o.bolt = r.shot == sv::WorldShot::bolt;

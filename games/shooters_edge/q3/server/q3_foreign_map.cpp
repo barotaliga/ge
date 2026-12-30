@@ -155,6 +155,7 @@ constexpr Kept kKept[] = {
     {"trigger_hurt", "trigger_hurt", 1 | 4 | 8 | 16},
     {"path_corner", "path_corner"},
     {"func_door", "func_door", 1},
+    {"func_door_secret", "func_door_secret", 1 | 2 | 4},
     {"func_button", "func_button"},
     {"func_plat", "func_plat"},
     {"func_train", "func_train"},

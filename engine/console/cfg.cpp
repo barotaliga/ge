@@ -287,6 +287,7 @@ std::string Console::save_text(const SaveScope& scope) const {
     if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback, &chosen, &left) ||
         (flags & (kArchive | kCheat)) != kArchive)
       continue;
+    if ((v->flags & kProgramWide) != 0 && !scope.program_wide) continue;
     // One a shared config had before each game kept its own stays there until it is given to one.
     if ((v->flags & kPerGame) != 0 && scope.per_game == SavePerGame::own) continue;
     // What the game's own files set is that game's default, not the player's (cvar.hpp § THE

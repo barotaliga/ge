@@ -246,7 +246,8 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const C who = character_of(r, blow.target);
   const bool guest = rtcw_campaign_guest(r.campaign, blow.target) != nullptr;
 
-  int32_t damage = blow.damage;
+  int32_t damage = rtcw_campaign_guest_deals(r.campaign, blow.attacker, blow.damage);
+  if (damage <= 0 && blow.damage > 0) return 0;  // short of a whole point yet
   if (!cast) damage = gc::rtcw_sp_eased(damage, blow.cause, r.game.skill);
   if (cast && by_cast) damage = (damage + 1) / 2;
   const bool driven = sh::length(blow.way) > 0;

@@ -224,7 +224,14 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   bool web_version = false;        // the server's version of the map asked from its web address
   bool map_refused = false;
   bool repo_took = false;  // the map sent came from a map repository
-  ClientUpload up;         // a screenshot the server asked for
+  MapWanted map_wanted;  // the version the server said it plays, read off its refusal
+  // The player's own map sites (ClientConfig::map_sources) asked for this level, `source_version`
+  // while it is for the server's version of a map he has; `map_lacked`: he has no copy, and
+  // neither the server nor a site gave one.
+  bool sources_asked = false;
+  bool source_version = false;
+  bool map_lacked = false;
+  ClientUpload up;  // a screenshot the server asked for
 
   // Play.
   sh::MoveCmd cmds[3];

@@ -180,7 +180,8 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
       for (char& ch : why) ch = ch == '\n' ? ' ' : ch;
       c.stage = ClientStage::dropped;
       c.map_refused = why.find("does not match (maps/") != std::string::npos;
-      c.refused = why.empty() ? "disconnected by the server" : refusal_words(why);
+      c.map_wanted = wanted_version(why);
+      c.refused = why.empty() ? "disconnected by the server" : refusal_words(c, why);
       break;
     }
     default:

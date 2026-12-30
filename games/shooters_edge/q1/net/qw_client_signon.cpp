@@ -135,24 +135,6 @@ int32_t map_checksum(const QwClientEnd& c) {
   return static_cast<int32_t>(c.map_sum);
 }
 
-// The checksum a version of the map sends (0: not a map that reads).
-uint32_t version_sum(const std::string& map, const std::vector<uint8_t>& bsp) {
-  const MapChecksums sums = map_checksums(bsp);
-  return sums.ok ? sent_checksum(map, sums) : 0;
-}
-
-// A server's reason for a drop in a player's words: a map whose checksum the server refused (its
-// copy and the player's are other versions of it, as a later release's maps are) said plainly. It
-// is the last word only when no other version was left to join with (map_versions.hpp).
-std::string refusal_words(const std::string& why) {
-  const size_t at = why.find("does not match (maps/");
-  if (at == std::string::npos) return why;
-  const size_t from = at + 21, end = why.find(".bsp", from);
-  const std::string map = why.substr(from, end == std::string::npos ? 0 : end - from);
-  return "the server plays another version of " + (map.empty() ? std::string("its map") : map) +
-         " than yours and does not hand its version out, so it would not let you in";
-}
-
 // A file of the game's, read from its files or fetched this join (empty: neither).
 std::vector<uint8_t> game_file(const QwClientEnd& c, const std::string& path) {
   if (const auto it = c.downloaded.find(path); it != c.downloaded.end()) return it->second;
@@ -244,42 +226,6 @@ void next_content_or_prespawn(QwClientEnd& c) {
   send_prespawn(c);
 }
 
-// The version of the map the first `prespawn` sends (ClientConfig::map_versions): the one this
-// server took last, else the player's own copy, else the next kept one, none whose checksum the
-// server refused; with none left, the server's own is wanted first (`fetch_version`).
-void choose_map_version(QwClientEnd& c) {
-  c.map_version.clear();
-  c.map_sum = 0;
-  c.fetch_version = false;
-  if (c.models.size() < 2 || c.models[1].empty()) return;
-  const std::string& map = c.models[1];
-  const auto refused = [&c](uint32_t sum) {
-    return std::find(c.cfg.refused.begin(), c.cfg.refused.end(), sum) != c.cfg.refused.end();
-  };
-  std::vector<std::pair<std::string, uint32_t>> have;  // path ("" own), checksum
-  if (const std::vector<uint8_t> own = game_file(c, map); !own.empty())
-    have.emplace_back("", version_sum(map, own));
-  if (c.cfg.map_versions)
-    for (const auto& [path, bytes] : c.cfg.map_versions(map))
-      have.emplace_back(path, version_sum(map, bytes));
-  const std::pair<std::string, uint32_t>* pick = nullptr;
-  const std::optional<uint32_t> last =
-      c.cfg.remembered ? c.cfg.remembered(map) : std::optional<uint32_t>();
-  for (const auto& h : have)
-    if (last && h.second == *last && !refused(h.second)) pick = &h;
-  for (const auto& h : have)
-    if (pick == nullptr && !refused(h.second)) pick = &h;
-  if (pick != nullptr) {
-    c.map_version = pick->first;
-    c.map_sum = pick->second;
-    return;
-  }
-  // None the server takes (or none at all): its own fetched, kept as a version when the player
-  // has a copy of his own.
-  c.fetch_version = !have.empty();
-  if (!have.empty()) c.map_sum = have.front().second;
-}
-
 // The lists complete: the map first, then every model and sound the game lacks, then `prespawn`.
 void start_content(QwClientEnd& c) {
   c.wanted_content.clear();
@@ -300,6 +246,7 @@ void start_content(QwClientEnd& c) {
   ge::shooter::map_repo_cancel(c.repo);
   c.repo = {};
   c.repo_took = false;
+  c.sources_asked = false;
   if (c.cfg.fetch_map_repo && c.cfg.fetch_content && c.cfg.read_file && c.models.size() >= 2 &&
       !c.fetch_version && !has_file(c, c.models[1]) && c.models[1].starts_with("maps/") &&
       c.models[1].ends_with(".bsp")) {

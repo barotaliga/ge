@@ -226,6 +226,13 @@ void RtcwFallen::take_blows(const RtcwScene& scene) {
   heard_ = std::move(heard);
 }
 
+void RtcwFallen::forget() {
+  clear_fallen(bodies_);
+  living_.clear();
+  rising_.clear();
+  blows_.clear();
+}
+
 void RtcwFallen::begin(const ThingsFrame& f, const RtcwScene& scene,
                        ge::brush::BrushTracer& tracer) {
   burst_.clear();

@@ -1,5 +1,5 @@
 // A character's parts from frame to frame: the feet that shuffle as the legs turn under it, the
-// slack a body standing idle has, and the flinch of a player who is hurt.
+// slack a body standing idle has, the flinch of a player who is hurt, and the dead who lie.
 //
 // ge:summary Tests: a character's feet as it turns on the spot, and a hurt player's flinch
 // ge:keywords rtcw rtcw_figure_motion step_rtcw_motion turn shuffle flinch pain idle slack
@@ -125,6 +125,34 @@ TEST(a_player_hurt_flinches_to_each_side_in_turn_and_a_character_does_not) {
   cast.told.character = 1;
   hurt(cast);
   CHECK(std::fabs(rolled(cast)) < 0.001f);
+}
+
+TEST(a_dead_body_met_anew_lies_and_one_seen_to_die_falls) {
+  constexpr int32_t kDeath = kLeft, kLast = kDeath * 10 + 9;
+  gc::RtcwLaid laid;
+  Stage s;
+  // As the picture draws it each frame, told anew by the game.
+  const auto draw = [&](bool dead, int32_t frames) {
+    for (int32_t n = 0; n < frames; ++n) {
+      s.told.flags = 0;
+      s.told.dead = dead;
+      s.told.legs_anim = s.told.torso_anim = dead ? kDeath : kStand;
+      gc::lay_rtcw_met_dead(laid, s.now + kFrameMs, s.told);
+      s.step(1);
+    }
+    return s.pose.legs_frames.to;
+  };
+  draw(false, 5);
+  CHECK(draw(true, 2) < kLast);
+  // The clock jumps: all it knew is let go, and it is dead already.
+  laid = {}, s.motion = {};
+  CHECK(draw(true, 1) == kLast);
+  CHECK(s.pose.legs_frames.from == kLast && s.pose.torso_frames.to == kLast);
+  CHECK(draw(true, 20) == kLast);
+  // Helped up it stands, and its next death is seen from the start.
+  draw(false, 5);
+  CHECK(s.clip() == kStand);
+  CHECK(draw(true, 2) < kLast);
 }
 
 TEST(flames_rise_and_trail_a_body_that_runs) {

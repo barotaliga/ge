@@ -103,6 +103,16 @@ TEST(quake_s_doors_that_touch_open_as_one) {
   CHECK(value_of(doors[2], "speed") == "300");
 }
 
+TEST(quake_s_secret_door_stands_in_the_map) {
+  const ge::brush::Map map = map_of(
+      R"({"classname" "worldspawn"}
+         {"classname" "func_door_secret" "model" "*1" "angle" "180" "spawnflags" "4"})",
+      {{{0, 0, 0}, {128, 128, 16}}});
+  const std::vector<EntityBlock> doors = of_class(rewritten(map, "q1"), "func_door_secret");
+  CHECK(doors.size() == 1);
+  CHECK(value_of(doors[0], "spawnflags") == "4" && value_of(doors[0], "angle") == "180");
+}
+
 TEST(a_landing_is_where_the_player_stands_in_either_game) {
   const std::vector<EntityBlock> one = rewritten(map_of(
                                                      R"({"classname" "worldspawn"}

@@ -460,6 +460,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   // The game's own torch for the lights of a map of its family (hung_lamps.hpp), on every map.
   const bool own_torch = load.lamps != nullptr && load.game_torch;
   if (own_torch) names.emplace_back(kGameTorch);
+  const size_t map_torch_at = names.size();
+  if (load.map_torches) names.insert(names.end(), {kGameTorch, kGameBowl});
   // A listed file the pack lacks is made from the game's own figure
   // (shooters_edge/classic/vweps.hpp), read once.
   std::optional<mo::Model> figure;
@@ -702,6 +704,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           k.unarmed = uint32_t(morphs.size());
           for (size_t s = 0; s < std::max<size_t>(1, unarmed.skins.size()); s++)
             morphs.push_back(models::morph_from_alias(unarmed, palette, int(s)));
+          if (opened.own_colours) own_pictures(morphs, k.unarmed, opened.skins);
         }
       }
       if (rep != nullptr &&
@@ -710,6 +713,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         k.bare = uint32_t(morphs.size());
         for (size_t s = 0; s < std::max<size_t>(1, bare.skins.size()); s++)
           morphs.push_back(models::morph_from_alias(bare, palette, int(s)));
+        if (opened.own_colours) own_pictures(morphs, k.bare, opened.skins);
       }
     } else if (opened.form == ModelForm::sprite) {
       const mo::Sprite& sprite = opened.sprite;
@@ -754,9 +758,12 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   if (load.lamps != nullptr) {  // the room's lamps, after every name's kind
     m.lamp_kinds = lamp_kinds(*load.lamps, morphs, lamp_pictures, m.kinds);
     m.brush_of.resize(m.kinds.size(), 0);
-    if (own_torch && m.kinds[names.size() - 1].is == ModelKind::Is::alias)
-      m.game_torch = uint32_t(names.size() - 1);
+    if (own_torch && m.kinds[map_torch_at - 1].is == ModelKind::Is::alias)
+      m.game_torch = uint32_t(map_torch_at - 1);
   }
+  for (size_t k = 0; load.map_torches && k < 2; k++)
+    if (m.kinds[map_torch_at + k].is == ModelKind::Is::alias)
+      m.map_torch[k] = uint32_t(map_torch_at + k);
   m.ahead = start_cache_skins(load.memo, std::move(cache_skins));
   const auto falls = [](const ModelKind& k) { return k.makeup.valid(); };
   if (std::ranges::any_of(m.kinds, falls)) list_fallen_flesh(morphs, m.fallen);

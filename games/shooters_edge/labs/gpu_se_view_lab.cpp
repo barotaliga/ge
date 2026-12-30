@@ -266,6 +266,8 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
   const double tic = cl::listen_tic(l);
   // A map of brushes plays on Quake II's rules, whose server works the view out itself.
   q2 = sv::q2_of(*l.rules) != nullptr;
+  // The original's lean as it runs sideways, which our servers leave off.
+  if (q2) sv::q2_of(*l.rules)->cvars.set("run_roll", "0.005", ge::console::Source::local);
   for (int i = 0; i < 100; i++) cl::listen_frame(l, {});  // spawned and landed
   const float yaw = longest_run(l);
   cl::ViewState shown;
@@ -276,6 +278,9 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
     // The classic formulas: classic mode holds every later view setting off (v_breath, v_body);
     // the breath's own lab is camera-breath.
     ge::classic::hold_classic_mode(cvars, true);
+    // And the classic games' own lens and lean, not the defaults (110 degrees, no lean).
+    cvars.set("fov", "90", ge::console::Source::local);
+    cvars.set("v_rollangle", "2", ge::console::Source::local);
     cl::apply_view_cvars(cam, shown);
   }
   cl::WorldDrawPtr drawn;

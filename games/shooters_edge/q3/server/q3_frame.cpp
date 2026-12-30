@@ -309,6 +309,7 @@ void q3_run_think(Q3Game& g, Q3Ent& e) {
     case Q3Think::mover_match_team:
     case Q3Think::train_setup:
     case Q3Think::train_next:
+    case Q3Think::secret_next:
       return q3_movers_think(g, e);
     case Q3Think::team_return_flag:
       return q3_team_flag_home(g, e);
@@ -353,7 +354,7 @@ void q3_use(Q3Game& g, Q3Ent& self, int32_t activator) {
   if (how == Q3Use::none) return;
   if (how == Q3Use::item)
     q3_think_item_respawn(g, self);  // an item the map holds back appears
-  else if (how == Q3Use::mover)
+  else if (how == Q3Use::mover || how == Q3Use::secret_door)
     q3_movers_use(g, self, activator);
   else
     q3_triggers_use(g, self, activator);
