@@ -345,6 +345,9 @@ void run(ge::lab::Lab& lab) {
       for (const char* n : {"r_viewmodel_y", "r_viewmodel_fov", "r_viewmodel_sway", "r_viewmodel",
                             "r_viewmodel_center", "r_viewmodel_hands"})
         cvars.reset(*cvars.find(n), ge::console::Source::local);
+      // Each case against the view's own lens and the full sway, whatever the defaults are.
+      cvars.set("r_viewmodel_fov", "0", ge::console::Source::local);
+      cvars.set("r_viewmodel_sway", "1", ge::console::Source::local);
       if (c.name && cvars.set(c.name, c.value, ge::console::Source::local) !=
                         ge::console::SetResult::changed) {
         ++problems;

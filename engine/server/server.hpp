@@ -77,6 +77,11 @@
 #include "server/timeout.hpp"
 #include "server/vote.hpp"
 
+namespace ge::replay::metadata {
+struct Demo;
+struct Match;
+}  // namespace ge::replay::metadata
+
 namespace ge::server {
 
 constexpr int kMaxClients = 32;
@@ -475,6 +480,12 @@ struct ServerGame {
   // game's columns); the server adds its own (the id, the game, the server's name and address,
   // the start). Null: the game reports no matches.
   bool (*match_report)(void* game, net::MatchReport& out) = nullptr;
+  // That match as a recording keeps it (docs/demo-metadata, record.hpp), asked in the frame it was
+  // reported in: `match` has what the report says, its players in the report's order; the game
+  // adds what its columns count under the standard's names, and to `demo` the standard's name of
+  // the game (`game`), the mod, and when each player came and left. Null: the report's part is all.
+  void (*demo_match)(const void* game, const net::MatchReport& report, replay::metadata::Demo& demo,
+                     replay::metadata::Match& match) = nullptr;
   // A match's recording that is whole on disk at `path` (`sv_autorecord`: the file just closed,
   // before it joins a series), for a game that keeps something of its own from each match; the
   // line the server prints ("": none). May be null.

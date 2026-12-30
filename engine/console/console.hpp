@@ -153,6 +153,9 @@ struct SaveScope {
   // every scope.
   std::function<bool(std::string_view scope)> scopes = {};
   SavePerGame per_game = SavePerGame::named;
+  // The settings about the program itself (`kProgramWide`). False for a game's own config, which is
+  // read last: a copy there would stand over the one the player changes.
+  bool program_wide = true;
   // The save parts (`Console::add_save_part`) written, by name; empty: every part.
   std::function<bool(std::string_view part)> parts = {};
 };

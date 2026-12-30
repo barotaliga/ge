@@ -668,8 +668,11 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   }
   if (worn == nullptr && named == nullptr && !missile_read_[size_t(shot.weapon)]) return;
   const bool blue = shot.weapon == gc::kQ3ProxLauncher && shot.team == gc::kQ3TeamBlue;
+  const bool burning =
+      shared_.trails && burning_rocket_read_ && !shot.hook && shot.weapon == gc::kQ3RocketLauncher;
   const Thing& missile = named != nullptr          ? *named
                          : worn != nullptr         ? worn->missile
+                         : burning                 ? burning_rocket_
                          : blue && blue_mine_read_ ? blue_mine_
                                                    : missiles_[size_t(shot.weapon)];
   ca::Q3ModelOnFrame on;

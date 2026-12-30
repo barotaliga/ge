@@ -588,6 +588,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // player's own shots are drawn from the gun they move (client/own_shots.hpp).
   ge::console::Console held_con{false};
   shooters_edge::view::add_view_cvars(held_con.cvars(), view_settings);
+  // The games' own motion and the view's lens, not the player's defaults: the pictures are held
+  // against the originals.
+  held_con.execute("r_viewmodel_fov 0; r_viewmodel_sway 1");
   held_con.execute(lab.arg("held"));
   fx_state.held = &view_settings;
   shooters_edge::view::HandFrame hand;
@@ -782,6 +785,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       lend(cl::frame_view(l, shown, 0, t, 0));
       cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
       cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
+      cl::own_shots_barrels(fx_state.own_shots, hand.pair ? hand.barrels_at : nullptr);
     }
     // The level's model list grown while it ran (a model the rules listed as the player entered):
     // the worlds read it again, as the window does (map_load.cpp), so a row names the same model
@@ -979,6 +983,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         lend(cl::frame_view(l, shown, 0, t, 0));
         cl::watch_pickups(pickups, fx.models, l.server->models, cl::player_state(l).origin, t);
         cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
+        cl::own_shots_barrels(fx_state.own_shots, hand.pair ? hand.barrels_at : nullptr);
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
           cl::hand_fx(fx_state, held_fire, hand, looks[film_side].muzzle_flash == 1, t, t, fx);
         }

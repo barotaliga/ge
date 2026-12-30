@@ -197,14 +197,15 @@ TEST(a_level_writes_the_settings_and_they_stay_the_players) {
 // the player asked for while it was held.
 TEST(classic_mode_holds_the_breath_the_jolt_and_the_body_off) {
   Window w;
-  CHECK(w.camera.breath == 1 && !w.camera.body);  // the modern default breathes
+  CHECK(w.camera.breath == 0 && !w.camera.body);  // the default holds the head still
   CHECK(w.camera.jolt == 1);                      // and feels a blast
+  w.con.execute("v_breath 1");
+  CHECK(w.camera.breath == 1);
   w.con.execute("vid_classic 1");
   CHECK(w.camera.breath == 0 && w.camera.jolt == 0 && !w.camera.body);
   w.con.execute("vid_classic 0");
   CHECK(w.camera.jolt == 1);
-  CHECK_MSG(w.camera.breath == 1, std::to_string(w.camera.breath));  // the default, back
-  CHECK(w.con.cvars().find("v_breath")->is_default());
+  CHECK_MSG(w.camera.breath == 1, std::to_string(w.camera.breath));  // the player's own, back
   w.con.execute("vid_classic 1");
   w.con.execute("v_breath 0.5");
   CHECK(w.camera.breath == 0);

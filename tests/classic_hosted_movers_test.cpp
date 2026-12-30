@@ -85,6 +85,21 @@ TEST(quakes_unset_times_and_untouched_triggers_are_said_to_the_host) {
   CHECK(hosted(text, five_doors(), "q3")[3].get("classname") == "target_relay");
 }
 
+TEST(quakes_secret_doors_say_their_bits_in_the_hosts_words) {
+  const char* text =
+      "{ \"classname\" \"func_door_secret\" \"spawnflags\" \"4\" }\n"
+      "{ \"classname\" \"func_door_secret\" \"spawnflags\" \"3\" \"wait\" \"2\" }\n"
+      "{ \"classname\" \"func_door_secret\" \"spawnflags\" \"8\" }\n"
+      "{ \"classname\" \"func_door_secret\" \"spawnflags\" \"16\" \"targetname\" \"t\" }\n";
+  for (const char* host : {"q2", "q3"}) {
+    const std::vector<gb::Entity> e = hosted(text, five_doors(), host);
+    CHECK(e[0].get("spawnflags") == "4" && e[0].get("targetname").empty());
+    CHECK(e[1].get("spawnflags") == "2" && e[1].get("wait") == "-1");
+    CHECK(e[2].get("spawnflags") == "0" && !e[2].get("targetname").empty());
+    CHECK(e[3].get("spawnflags") == "1" && e[3].get("targetname") == "t");
+  }
+}
+
 TEST(a_door_left_out_of_a_match_stays_left_out) {
   const char* text = "{ \"classname\" \"func_door\" \"model\" \"*1\" \"spawnflags\" \"2052\" }\n";
   CHECK(hosted(text, five_doors(), "q2")[0].get("spawnflags") == "2048");

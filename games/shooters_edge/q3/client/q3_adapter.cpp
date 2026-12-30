@@ -271,6 +271,15 @@ namespace {
 constexpr ge::classic::LoopLaw kCarry{
     .full_units = 80, .fall_per_unit = 0.0008, .ear_most = 255.0 / 127};
 
+// A model as Quake III opens it: Quake's (classic remix: the torches of a map of Quake's) in its
+// own colours.
+bool open_model(const GameAdapter& self, const SearchPath& files, const std::string& name,
+                OpenedModel& out, std::string& error) {
+  if (!parts::open_model(self, files, name, out, error)) return false;
+  parts::own_colours_of_mdl(files, name, out);
+  return true;
+}
+
 const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
@@ -278,7 +287,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("q3"),
                            .list_maps = parts::list_maps,
                            .map_info = parts::map_info,
                            .map_textures = parts::map_textures,
-                           .open_model = parts::open_model,
+                           .open_model = open_model,
                            .open_sound = open_q3_sound,
                            .sound_file = q3_sound_file,
                            .pictures = console_pictures,

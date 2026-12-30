@@ -226,6 +226,9 @@ struct Spec {
   // The game's readers of single-view demos (replay/merge.hpp), tried in order by `replay
   // merge`, which is offered when `offers` lists "demo-merge".
   std::vector<replay::ViewReader> view_readers;
+  // The game's readers of its demos into metadata (replay/metadata_index.hpp), for `replay
+  // metadata` and `replay index`.
+  std::vector<replay::metadata::DemoReader> demo_readers;
   std::string notes;  // the game's paragraph in `skill`
 };
 

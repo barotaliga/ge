@@ -243,6 +243,9 @@ TEST(a_q2_host_reads_the_answers_to_his_commands_and_the_chat) {
 TEST(the_view_rolls_smoothly_as_he_sidesteps_on_q2_s_rules) {
   cl::Listen l;
   if (!open_lift_hall(l, "-300 0 24")) return;
+  shooters_edge::server::q2_of(*l.rules)->cvars.set(
+      "run_roll", "0.005",
+      ge::console::Source::local);  // off to begin with
   cl::ViewState shown;
   constexpr double kTic = 0.013;
   double t = 0;

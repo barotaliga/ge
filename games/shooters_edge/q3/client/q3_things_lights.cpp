@@ -128,6 +128,7 @@ bool Q3Things::read(const ThingsRead& r) {
       shot_size_ = shot_size_.larger(q3_size_of(missiles_[size_t(weapon)].model));
     }
   }
+  burning_rocket_read_ = q3_burning_rocket(r, burning_rocket_);
   // Another game's weapons in the slots, as far as the files hold their models.
   if (!lent_) worn_ = q3_read_worn(r), worn_figures_ = q3_read_worn_figures(r);
   for (const Q3WornSet& set : worn_) {
@@ -473,6 +474,17 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
   list_.warp(first, list_.size() - first, warp, from);
 }
 
+namespace {
+
+// How much larger than in the view's own lens the held weapon is drawn (r_viewmodel_fov).
+float held_lens_k(const ThingsFrame& f) {
+  constexpr double kDeg = 3.14159265358979323846 / 180;
+  if (f.fx->held == nullptr) return 1;
+  return float(view::gun_lens_k(*f.fx->held, double(f.eye->fov_y) * kDeg));
+}
+
+}  // namespace
+
 // The weapon the eye looks along: its hands' tag at the eye, turned as the view is and swayed
 // by the stride, the weapon on it with its barrel and, firing without pause, its flash. Seen
 // by the frame's own view alone, and not drawn in a frame that looks through a portal first.
@@ -524,23 +536,27 @@ void Q3Things::draw_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const
   const float floor_speed = std::sqrt(fig.pose.velocity[0] * fig.pose.velocity[0] +
                                       fig.pose.velocity[1] * fig.pose.velocity[1]);
   std::array<float, 3> sway = gc::q3_held_sway(floor_speed, fig.bob_cycle, scene.time_ms);
-  // r_viewmodel_sway scales the stride's swing, r_viewmodel_idle the drift that never rests (at
-  // 1 and 1, the game's own to the bit).
+  // r_viewmodel_sway scales the whole swing (at 0 the weapon is still), r_viewmodel_idle the drift
+  // in it that never rests (at 1 and 1, the game's own to the bit).
   if (gun_set != nullptr && (gun_set->sway != 1 || gun_set->idle != 1)) {
     const std::array<float, 3> stride = gc::q3_held_sway(floor_speed, fig.bob_cycle, 0);
     for (size_t k = 0; k < 3; ++k)
-      sway[k] = float(stride[k] * gun_set->sway + (sway[k] - stride[k]) * gun_set->idle);
+      sway[k] = float((stride[k] + (sway[k] - stride[k]) * gun_set->idle) * gun_set->sway);
   }
   // Moved where the player moved it: r_viewmodel_x/y/z (the game's cheats cg_gunX/Y/Z spell
   // them), the shift his own shots start from (with_own_shots).
-  const float asked = lent_ ? q3_lent_fov(f.eye->fov_y) : f.eye->fov_x;
+  // Through its own lens (r_viewmodel_fov) it hangs as low as that lens puts it.
+  const float asked = gun_set != nullptr && gun_set->fov_deg > 0 ? float(gun_set->fov_deg)
+                      : lent_                                    ? q3_lent_fov(f.eye->fov_y)
+                                                                 : f.eye->fov_x;
   const Vec3f eye = at_eye + gun_shift_ +
                     view.up * (gc::q3_held_drop(asked) +
                                gc::kQ3HeldLandShare *
                                    gc::q3_land_dip(fig.land_dip, scene.time_ms - fig.landed_ms));
-  const mo::TagPose held =
+  const mo::TagPose held = through_lens(
       place_of(eye, ge::shooter::angle_vectors(
-                        {f.eye->pitch + sway[0], f.eye->yaw + sway[1], f.eye->roll + sway[2]}));
+                        {f.eye->pitch + sway[0], f.eye->yaw + sway[1], f.eye->roll + sway[2]})),
+      at_eye, view, held_lens_k(f));
   mo::TagPose grip;
   // The hands follow the torso's clips; with no figure read they rest, or run as the rules they are
   // lent to step the hand.
@@ -668,8 +684,10 @@ void Q3Things::add_worn_view(const ThingsFrame& f, const Q3Scene& scene, const Q
   gun.before = hand.before;
   gun.frame = hand.frame;
   gun.back = between ? hand.back : 0;
-  gun.place = place_of(at_eye + gun_shift_,
-                       ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll}));
+  const ge::shooter::ViewAxes view =
+      ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
+  gun.place = through_lens(place_of(at_eye + gun_shift_, view),
+                           {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]}, view, held_lens_k(f));
   // His bolt starts at the weapon's front; Quake's own, in the classic look, at his middle under
   // the eye, so that its first link is behind the gun and it comes out over it.
   if (as_quake) {
