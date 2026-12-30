@@ -123,6 +123,49 @@ TEST(modern_look_starts_his_missile_at_the_drawn_muzzle) {
   CHECK(!o.on && o.shots.empty());
 }
 
+// Quake's nailgun: two barrels, whose nails leave 4 units to either side in turn. Whichever barrel
+// was last drawn firing, a nail starts at the tip on its own side and never crosses the other's.
+TEST(a_nail_leaves_the_barrel_on_the_side_it_flies_on) {
+  const double left_m[3] = {20 * 0.025, 10 * 0.025, 1.5 * 0.025};
+  const double right_m[3] = {20 * 0.025, 10 * 0.025, -1.5 * 0.025};
+  // `strafed`: how far the eye has moved aside since the server fired; `mirrored`: a gun on the
+  // left lists its barrels the other way round.
+  for (const float strafed : {0.0f, 7.0f, -7.0f})
+    for (const bool mirrored : {false, true}) {
+      cl::OwnShots o;
+      const float yaw = 0;
+      for (int n = 0; n < 6; ++n) {
+        const float side = n % 2 == 0 ? 4.0f : -4.0f;  // map y: the left is +y
+        double tips[2][3];
+        for (int k = 0; k < 3; ++k)
+          tips[0][k] = mirrored ? right_m[k] : left_m[k],
+          tips[1][k] = mirrored ? left_m[k] : right_m[k];
+        cl::own_shots_muzzle(o, true, side > 0 ? right_m : left_m);  // the wrong one, always
+        cl::own_shots_barrels(o, tips);
+        cl::own_shots_toward(o, kEye, kAhead);
+        const sh::Vec3f launch = {30, side + strafed, 16};
+        const float drawn = cl::own_shot_at(o, 100 + n, launch, &yaw).y;
+        // The first nail of a burst has only its own place to go by.
+        if (n > 0 || strafed == 0) {
+          // Within a little of its barrel's tip: still coming over where the eye moved away from it.
+          CHECK(std::fabs(drawn - (side > 0 ? 1.5f : -1.5f)) < 0.5f);
+        }
+        cl::own_shots_end(o);
+        for (int f = 0; f < 5; ++f) cl::own_shots_toward(o, kEye, kAhead), cl::own_shots_end(o);
+      }
+    }
+  // One down the middle (another weapon's) leaves the barrel that fired.
+  cl::OwnShots o;
+  const double tips[2][3] = {{0.5, 0.25, 0.0375}, {0.5, 0.25, -0.0375}};
+  cl::own_shots_muzzle(o, true, tips[1]);
+  cl::own_shots_barrels(o, tips);
+  cl::own_shots_toward(o, kEye, kAhead);
+  CHECK(cl::own_shot_at(o, 1, {30, 0, 16}).y < -1.4f);
+  // A gun of one barrel after it: its one muzzle again.
+  cl::own_shots_muzzle(o, true, tips[0]);
+  CHECK(!o.pair);
+}
+
 TEST(his_held_beam_starts_at_the_muzzle_or_where_the_game_has_it) {
   const sh::Vec3f root = {0, 0, 0};  // his origin, 22 under the eye
   cl::OwnShots o;

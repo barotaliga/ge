@@ -156,3 +156,42 @@ TEST(a_maps_walls_say_what_is_hung) {
   face(2, 900);
   CHECK(!suits_lamps(m));
 }
+
+// Under another game's rules nobody stands a model at a Quake map's torches: the window does.
+TEST(a_maps_own_torches_stand_where_the_map_names_them) {
+  ge::brush::Map map;
+  const auto put = [&map](const char* name, const char* at) {
+    map.entities.emplace_back().pairs = {{"classname", name}, {"origin", at}};
+  };
+  put("worldspawn", "");
+  put("light_torch_small_walltorch", "0 200 40");
+  put("light", "0 200 80");
+  put("light_flame_large_yellow", "40 200 -20");
+  put("light_flame_small_white", "0 -200 40");  // behind the eye
+  map.planes.resize(1);
+  map.nodes.push_back({0, {-1, -1}});
+  map.leaves.resize(1);
+  map.leaves[0].cluster = -1;  // the eye out of the map: it sees them all
+  const std::vector<MapTorch> torches = map_torches(map);
+  CHECK(torches.size() == 3);
+  if (torches.size() != 3) return;
+  CHECK(!torches[0].bowl && torches[0].frame == 0 && torches[0].at.y == 200);
+  CHECK(torches[1].bowl && torches[1].frame == 1);
+  CHECK(torches[2].bowl && torches[2].frame == 0);
+  ge::render::FrameView view;  // from the middle, looking along the map's y
+  view.fov_y = 1.2;
+  std::vector<Placed> out;
+  const std::vector<Placed> rules(2);
+  const auto drawn = with_torches(map, torches, {7, 8}, view, 1.6, rules, out);
+  CHECK_MSG(drawn.size() == 4, std::to_string(drawn.size()));
+  if (drawn.size() != 4) return;
+  // The nearest first, each upright at the map's own place, none a thing the rules have.
+  CHECK(drawn[2].modelindex + drawn[3].modelindex == 15);
+  for (const Placed& p : drawn.subspan(2)) {
+    CHECK(p.entity <= kMapTorch && p.origin.y == 200);
+    CHECK(p.angles.x == 0 && p.angles.y == 0 && p.angles.z == 0);
+    CHECK(p.frame == (p.modelindex == 8 ? 1 : 0));
+  }
+  // A torch whose model the files lack is left out.
+  CHECK(with_torches(map, torches, {ModelKind::kNone, 8}, view, 1.6, rules, out).size() == 3);
+}

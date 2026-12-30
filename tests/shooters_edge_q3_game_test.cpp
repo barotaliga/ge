@@ -440,6 +440,66 @@ TEST(a_pad_throws_a_teleporter_moves_and_a_door_opens_and_shuts) {
   CHECK(!m.g.portals.back().open);
 }
 
+// Another game's secret door (Quake's dm6 has one for its middle platform): still for whoever comes
+// near, shot it goes down by its height, rests, goes along by its length, waits and comes home; one
+// with a name is not shot open.
+TEST(a_secret_door_that_is_shot_goes_aside_along_and_home_again) {
+  const auto level = [](std::string_view more) {
+    return std::string(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "info_player_deathmatch"
+"origin" "-200 -200 32"
+}
+{
+"classname" "func_door_secret"
+"model" "*3"
+"angle" "180"
+"wait" "2"
+"spawnflags" "4"
+)") + std::string(more) + "}\n";
+  };
+  for (const bool named : {false, true}) {
+    const std::string text = level(named ? "\"targetname\" \"way\"\n" : "");
+    Match m;
+    m.start(text);
+    m.join(0, "Anna");
+    m.frame(4);
+    int door = -1;
+    for (int n = gc::kQ3MaxClients; n < m.g.level.entity_count; ++n)
+      if (m.g.ents[n].in_use && m.g.ents[n].class_name == "func_door_secret") door = n;
+    CHECK(door >= 0);
+    m.place(0, {0, 300, 24}, 90);
+    m.frame(30);
+    CHECK(sh::length(m.g.ents[door].r.origin) == 0);  // near it is not enough
+    m.held[0].buttons = gc::kQ3ButtonAttack;
+    m.frame(4);
+    m.held[0].buttons = 0;
+    m.place(0, {-300, -300, 24}, 90);
+    if (named) {
+      m.frame(80);
+      CHECK(sh::length(m.g.ents[door].r.origin) == 0);
+      continue;
+    }
+    // 128 wide and high: down at 50 a second in 2.56 s, a second's rest, along as long.
+    m.frame(55);
+    const sh::Vec3f aside = m.g.ents[door].r.origin;
+    CHECK(std::abs(aside.z + 128) < 3 && std::abs(aside.x) < 1);
+    m.frame(80);
+    const sh::Vec3f along = m.g.ents[door].r.origin;
+    CHECK(std::abs(along.x + 128) < 3 && std::abs(along.z + 128) < 3 && std::abs(along.y) < 1);
+    m.frame(200);
+    CHECK(sh::length(m.g.ents[door].r.origin) < 0.01f);
+    CHECK(m.g.ents[door].mover_at == sv::Q3MoverAt::first);
+    // And it may be shot again.
+    m.place(0, {0, 300, 24}, 90);
+    m.held[0].buttons = gc::kQ3ButtonAttack;
+    m.frame(10);
+    CHECK(m.g.ents[door].r.origin.z < -1);
+  }
+}
+
 // Another game's train may ride a run-in before the loop its track closes on (Quake II's jail3), so
 // the track never comes back to its first corner. Laying it out ends all the same.
 TEST(a_train_s_track_may_have_a_run_in_to_its_loop) {

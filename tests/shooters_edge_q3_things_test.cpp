@@ -27,6 +27,7 @@
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
+#include "shooters_edge/q3/client/q3_thing_read.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
@@ -813,4 +814,26 @@ TEST(the_things_read_are_listed_for_modellist_and_skinlist) {
   CHECK(models[0].detail.find("vertices") != std::string::npos);
   CHECK(skins.size() == 1 && skins[0].name == "sarge/default");
   CHECK(skins[0].detail.ends_with("surfaces"));
+}
+
+// The flame burns at a nozzle behind a rocket's middle: the game's body starts at its origin.
+TEST(the_burning_rockets_body_ends_where_the_shared_flame_begins) {
+  ge::classic::content::Q3Model model;
+  ge::morph::Model& level = model.levels.emplace_back();
+  level.surfaces.resize(2);
+  level.surfaces[0].name = "flash";
+  level.surfaces[0].vertex_count = 1;
+  level.surfaces[1].name = "rocket";
+  level.surfaces[1].first_vertex = 1;
+  level.surfaces[1].vertex_count = 2;
+  ge::morph::Frame& frame = level.frames.emplace_back();
+  frame.positions = {-13, 0, 11, -0.6f, 1, 0, 11, 0, 0};
+  CHECK(shooters_edge::client::q3_stand_rocket(model));
+  const std::vector<float>& at = model.levels[0].frames[0].positions;
+  CHECK(std::fabs(at[3] + 9.8f) < 0.01f && std::fabs(at[6] - 8.5f) < 0.01f);
+  CHECK(at[4] > 1.5f && at[4] < 1.7f);  // as much wider as longer
+  // A player's own model of another length keeps its place.
+  model.levels[0].frames[0].positions = {0, 0, 0, 0, 0, 0, 4, 0, 0};
+  CHECK(!shooters_edge::client::q3_stand_rocket(model));
+  CHECK(model.levels[0].frames[0].positions[6] == 4);
 }

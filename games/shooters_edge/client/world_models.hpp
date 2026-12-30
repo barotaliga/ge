@@ -102,6 +102,8 @@ struct Burning;  // client/burning.hpp: each body's burn, drawn on its skin
 // One entity as the server holds it, map units and degrees.
 // The first lamp's `entity` (hung_lamps.hpp), the rest counting down from it: past every static's.
 inline constexpr int kHungLamp = -1000000;
+// And the first of the map's own torches the window stands (`with_torches`).
+inline constexpr int kMapTorch = -2000000;
 
 struct Placed {
   int entity = 0;  // a static: -1 - its index
@@ -323,6 +325,9 @@ struct ModelLoad {
   const ge::classic::OwnItems* lamps = nullptr;
   // The game's own torch is read beside them for a map of the first family (kGameTorch).
   bool game_torch = false;
+  // The torch and the bowl of fire the map names are read for the window to stand at their places
+  // (hung_lamps.hpp's `map_torches`): the map is another game's, whose rules are not running.
+  bool map_torches = false;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
@@ -521,6 +526,8 @@ struct WorldModels {
   bool quiet_guns = false;                 // InPlace::guns, as last drawn
   uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
   uint32_t game_torch = ModelKind::kNone;  // the game's own torch, hung in place of ours
+  // The map's own torch and bowl of fire, stood by the window (ModelLoad::map_torches).
+  uint32_t map_torch[2] = {ModelKind::kNone, ModelKind::kNone};
   std::unordered_map<int, ge::render::MorphPose> last_pose;  // by entity
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
@@ -598,6 +605,8 @@ struct ModelsRead {
   Vweps vweps;
   uint32_t lamp_kinds = ModelKind::kNone;  // the first of our lamps' kinds (hung_lamps.hpp)
   uint32_t game_torch = ModelKind::kNone;  // the game's own torch, hung in place of ours
+  // The map's own torch and bowl of fire, stood by the window (ModelLoad::map_torches).
+  uint32_t map_torch[2] = {ModelKind::kNone, ModelKind::kNone};
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;

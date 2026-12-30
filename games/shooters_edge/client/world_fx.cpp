@@ -442,7 +442,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
         break;
       }
     if (ride && model != nullptr) m.origin = model->origin;
-    const sh::Vec3f drawn = own_shot_at(s.own_shots, m.entity, m.origin);
+    const sh::Vec3f drawn = own_shot_at(s.own_shots, m.entity, m.origin, &m.yaw);
     if (model != nullptr)
       model->origin = ride ? drawn : own_shot_at(s.own_shots, m.entity, model->origin);
     m.origin = drawn;
@@ -822,8 +822,10 @@ sh::Vec3f moved_with_eye(const sh::Vec3f& p, const ge::camera::Pose& from,
 
 void carry_own_muzzle(FxState& s, const ge::camera::Pose& eye) {
   if (s.muzzle_eye_known) {
-    if (s.own_shots.has_muzzle)
+    if (s.own_shots.has_muzzle) {
       s.own_shots.muzzle = moved_with_eye(s.own_shots.muzzle, s.muzzle_eye, eye);
+      for (sh::Vec3f& tip : s.own_shots.tips) tip = moved_with_eye(tip, s.muzzle_eye, eye);
+    }
     if (s.gun_end.drawn) s.gun_end.at = moved_with_eye(s.gun_end.at, s.muzzle_eye, eye);
   }
   s.muzzle_eye_was = s.muzzle_eye_known ? s.muzzle_eye : eye;

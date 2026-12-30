@@ -20,6 +20,13 @@
 // - WHOSE: a missile is the player's own when it is first seen within `kOwnShotNearU` of his eye
 //   and not behind it (a rocket leaves 8 to 24 units ahead, a grenade from his origin): the
 //   protocols do not say who threw a missile, and anything that close and that fresh is his.
+// - A GUN OF TWO BARRELS that fires them in turn (Quake's nailgun, whose nails leave 4 units to
+//   either side) hands on both tips (`own_shots_barrels`), and a shot starts at the tip on the side
+//   it flies on: the barrel last drawn firing is often the other one, and its shot would cross the
+//   picture's middle and the shot before it. The side is read off how far across its way the shot
+//   stands from the eye, against the shot before it (they are 8 units apart, and a strafing
+//   player's eye is off by the same for both), else by itself; one down the middle starts at the
+//   barrel that fired.
 // - HOW FAR: the shift kept from the frame it was first seen (in the world: the player turning
 //   after the shot does not swing it) is drawn whole at the eye and fades smoothly to nothing
 //   `kOwnShotFadeU` out along its way (its distance from the eye when first seen, then the way it
@@ -41,11 +48,13 @@
 // ge:summary fading to the true path
 // ge:keywords own-shots own-missiles r_viewmodel_x r_viewmodel_y r_viewmodel_z gun-offset
 // ge:keywords muzzle-follow trail-start shots-follow-gun viewmodel-offset nudge shots-from-weapon
+// ge:keywords nailgun two-barrels crossing-nails own_shots_barrels
 // ge:keywords projectile-origin missiles-from-muzzle out-of-thin-air view-height r_viewmodel_shots
 // ge:skill render shooter
 // ge:test tests/shooters_edge_own_shots_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -59,6 +68,10 @@ inline constexpr float kOwnShotFadeU = 256;  // the shift gone this far out alon
 inline constexpr float kOwnShotJumpU =
     300;  // a number seen this far from its last place: a new one
 inline constexpr float kOwnShotMuzzleU = 48;  // a shot farther than this off the muzzle: not his
+
+inline constexpr float kOwnShotSideU = 2;     // a shot this far across its way has a side
+inline constexpr float kOwnShotTurnU = 4;     // ... and one this far from the last shot's the other
+inline constexpr int kOwnShotTurnFrames = 40;  // the last shot is compared with for this long
 
 struct OwnShots {
   struct Shot {
@@ -74,6 +87,12 @@ struct OwnShots {
   // the frame before (`has_muzzle`: a weapon was drawn).
   bool to_muzzle = false, has_muzzle = false;
   ge::shooter::Vec3f muzzle{};
+  // The two barrels' tips of a gun that fires them in turn (`pair`), and how far across its way his
+  // last shot stood from the eye, with the frames since.
+  bool pair = false;
+  std::array<ge::shooter::Vec3f, 2> tips{};
+  float across = 0;
+  int since = kOwnShotTurnFrames;
 };
 
 // A frame begins: the gun's shift (map units along the world; zero: none), the eye and the way it
@@ -90,10 +109,15 @@ void own_shots_toward(OwnShots& o, const ge::shooter::Vec3f& eye,
 void own_shots_muzzle(OwnShots& o, bool drawn, const double at_m[3]);
 // The same in map units (z up).
 void own_shots_muzzle(OwnShots& o, bool drawn, const ge::shooter::Vec3f& muzzle);
+// The same gun's two tips (the world's metres), when it fires them in turn; null: it has the one
+// muzzle. Called after `own_shots_muzzle`.
+void own_shots_barrels(OwnShots& o, const double (*tips_m)[3]);
 // Where to draw the missile `key` (its entity number) seen at `at` this frame: `at` moved by its
 // share of the shift if it is the player's own. Its first sight this frame decides whose it is;
-// asked again in the same frame it answers the same.
-ge::shooter::Vec3f own_shot_at(OwnShots& o, int32_t key, const ge::shooter::Vec3f& at);
+// asked again in the same frame it answers the same. `yaw`: the way it flies over the ground
+// (degrees), for the side it flies on of a gun of two barrels; null: the way the eye looks.
+ge::shooter::Vec3f own_shot_at(OwnShots& o, int32_t key, const ge::shooter::Vec3f& at,
+                               const float* yaw = nullptr);
 // The share of a shift drawn `d` units out along a shot's way: 1 at 0, smoothly to 0 at
 // kOwnShotFadeU.
 float own_shot_share(float d);

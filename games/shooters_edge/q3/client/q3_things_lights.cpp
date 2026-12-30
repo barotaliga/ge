@@ -127,6 +127,7 @@ bool Q3Things::read(const ThingsRead& r) {
       shot_size_ = shot_size_.larger(q3_size_of(missiles_[size_t(weapon)].model));
     }
   }
+  burning_rocket_read_ = q3_burning_rocket(r, burning_rocket_);
   // Another game's weapons in the slots, as far as the files hold their models.
   if (!lent_) worn_ = q3_read_worn(r), worn_figures_ = q3_read_worn_figures(r);
   for (const Q3WornSet& set : worn_) {

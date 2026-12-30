@@ -89,6 +89,7 @@ enum class Q3Think : uint8_t {
   mover_match_team,
   train_setup,       // a train finds its corners
   train_next,        // a train's wait at a corner is over
+  secret_next,       // a secret door's rest between two legs is over
   team_return_flag,  // a dropped flag goes home
   obelisk_regen,     // an obelisk grows back some health
   obelisk_respawn,   // a destroyed obelisk stands again
@@ -140,12 +141,13 @@ enum class Q3Use : uint8_t {
   relay,
   kill,
   shooter,
-  mover,  // a door, a platform, a button: start moving
+  mover,        // a door, a platform, a button: start moving
+  secret_door,  // a secret door at home sets off
   count
 };
 
 enum class Q3Die : uint8_t { none, player, body, obelisk, mine, portal, count };
-enum class Q3Reached : uint8_t { none, mover, train, count };
+enum class Q3Reached : uint8_t { none, mover, train, secret_door, count };
 enum class Q3Blocked : uint8_t { none, door, count };
 
 // A mover's place on its way between its two ends.
@@ -181,6 +183,7 @@ struct Q3Ent {
   int32_t parent = -1;
   int32_t next_train = -1, prev_train = -1;
   sh::Vec3f pos1, pos2;
+  sh::Vec3f pos3;  // a secret door's far place (home `pos1`, aside `pos2`)
 
   std::string_view message;
   int32_t timestamp = 0;

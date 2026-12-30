@@ -22,6 +22,10 @@
 //   who touches it is put through a shut door.
 // - **A train** goes from corner to corner (`path_corner`), each naming the next among what it
 //   targets, at the corner's speed or its own, waiting at a corner that says so.
+// - **A secret door** (another game's map's, `q3_foreign_map.hpp`): shut and still until it is
+//   shot (or used, when it has a name), it goes aside by its own width, or down by its height,
+//   rests, goes along its facing by its own length, waits there, and comes back the way it went.
+//   What is in its way is hurt, and it presses on.
 // - **A mover starts** (`init_mover`) linked at `pos1`, which only the two-ended classes set: the
 //   others are put at their map place afterwards without being linked again, as the rules always
 //   did.
@@ -31,7 +35,7 @@
 // ge:summary Quake III Arena's movers: the team push, doors, lifts, buttons, trains, turners
 // ge:keywords q3 q3-movers mover-push mover-team blocked crush binary-mover door plat button train
 // ge:keywords path-corner rotating bobbing pendulum static door-trigger plat-trigger area-portal
-// ge:keywords constant-light mover-state match-team reached
+// ge:keywords constant-light mover-state match-team reached func_door_secret secret-door
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
@@ -53,6 +57,10 @@ constexpr int32_t kTurnsOnRoll = 4, kTurnsOnPitch = 8, kBobsOnX = 1, kBobsOnY = 
 constexpr int32_t kUseLeadMs = 50;       // a used mover starts this far on
 constexpr int32_t kLiftHeldMs = 1000;    // a living rider keeps a lift up this much longer
 constexpr int32_t kCrushDamage = 99999;  // what a swinging or bobbing part does to what blocks it
+// A secret door's: aside to the left, aside by going down, shot open though it has a name.
+constexpr int32_t kSecretShotToo = 1, kSecretLeft = 2, kSecretDown = 4;
+constexpr int32_t kSecretRestMs = 1000;  // between its two ways
+constexpr float kSecretSpeed = 50;
 constexpr float kDoorFieldDepth = 120, kPastDoor = 10;
 constexpr float kLiftFieldInset = 33, kLiftFieldAbove = 8;
 constexpr int kYaw = 1;
@@ -220,6 +228,53 @@ void arrive(Q3Game& g, Q3Ent& e) {
       return q3_fault(g, "a mover of class " + std::string(e.class_name) +
                              " arrived while at rest: the rules are broken");
   }
+}
+
+// A SECRET DOOR.
+
+// Its ways, counted in `count`: at home, aside, along, back beside its place, home again.
+enum SecretWay : int32_t { kSecretHome, kSecretAside, kSecretAlong, kSecretBack, kSecretIn };
+
+// It sets off on its next way: from where it rests to that way's end.
+void secret_leg(Q3Game& g, Q3Ent& e) {
+  const int32_t way = ++e.count;
+  const sh::Vec3f from = gc::q3_vec(e.s.pos.base);
+  const sh::Vec3f to = way == kSecretAlong ? e.pos3 : way == kSecretIn ? e.pos1 : e.pos2;
+  gc::Q3Trajectory& path = e.s.pos;
+  path.kind = gc::kQ3TrLinearStop;
+  path.time = g.level.time;
+  path.duration = std::max(1, static_cast<int32_t>(sh::length(to - from) * 1000 / e.speed));
+  gc::q3_put(path.delta, (to - from) * (1000.0f / static_cast<float>(path.duration)));
+  sound(g, e, e.sound_to_second);
+}
+
+void secret_use(Q3Game& g, Q3Ent& e, int32_t activator) {
+  if (e.count != kSecretHome) return;
+  e.activator = activator;
+  e.mover_at = Q3MoverAt::to_second;
+  q3_use_targets(g, e, activator);
+  secret_leg(g, e);
+}
+
+// A way's end: it rests, for good where its wait says so, and at home may be shot again.
+void secret_arrive(Q3Game& g, Q3Ent& e) {
+  gc::Q3Trajectory& path = e.s.pos;
+  gc::q3_put(path.base, e.count == kSecretAlong ? e.pos3
+                        : e.count == kSecretIn  ? e.pos1
+                                                : e.pos2);
+  path.kind = gc::kQ3TrStationary;
+  path.time = g.level.time;
+  e.r.origin = gc::q3_vec(path.base);
+  q3_link(g.space, e);
+  sound(g, e, e.sound_second);
+  if (e.count == kSecretIn) {
+    e.count = kSecretHome;
+    e.mover_at = Q3MoverAt::first;
+    return;
+  }
+  if (e.count == kSecretAlong && e.wait < 0) return;
+  e.think = Q3Think::secret_next;
+  e.next_think = e.count == kSecretAlong ? after_wait(g, e) : g.level.time + kSecretRestMs;
 }
 
 // A TRAIN.
@@ -441,13 +496,17 @@ void q3_run_mover(Q3Game& g, Q3Ent& lead) {
         if (path.kind != gc::kQ3TrLinearStop || level.time < path.time + path.duration) return;
         if (part.reached == Q3Reached::mover) arrive(g, part);
         if (part.reached == Q3Reached::train) next_leg(g, part);
+        if (part.reached == Q3Reached::secret_door) secret_arrive(g, part);
       });
     }
   }
   q3_run_think(g, lead);
 }
 
-void q3_movers_use(Q3Game& g, Q3Ent& self, int32_t activator) { use_mover(g, self, activator); }
+void q3_movers_use(Q3Game& g, Q3Ent& self, int32_t activator) {
+  if (self.use == Q3Use::secret_door) return secret_use(g, self, activator);
+  use_mover(g, self, activator);
+}
 
 void q3_movers_think(Q3Game& g, Q3Ent& e) {
   switch (e.think) {
@@ -461,6 +520,8 @@ void q3_movers_think(Q3Game& g, Q3Ent& e) {
       return make_door_field(g, e);
     case Q3Think::train_setup:
       return lay_track(g, e);
+    case Q3Think::secret_next:
+      return secret_leg(g, e);
     case Q3Think::train_next:  // the wait at a corner is over
       e.s.pos.kind = gc::kQ3TrLinearStop;
       e.s.pos.time = g.level.time;
@@ -516,6 +577,37 @@ void q3_sp_door(Q3Game& g, Q3Ent& e) {
   // One the map names, or that must be shot open, gets no field of touch.
   const bool own_field = !q3_has(e.target_name) && !e.health;
   e.think = own_field ? Q3Think::mover_spawn_trigger : Q3Think::mover_match_team;
+}
+
+void q3_sp_secret_door(Q3Game& g, Q3Ent& e) {
+  wear_sounds(g, e, "sound/movers/doors/dr1_strt.wav", "sound/movers/doors/dr1_end.wav");
+  const int32_t flags = e.spawn_flags;
+  e.speed = kSecretSpeed;
+  default_to(e.wait, 5);
+  if (e.wait > 0) e.wait *= 1000;
+  if (!e.damage) e.damage = 2;
+  const sh::ViewAxes faces = gc::q3_view_axes(e.s.angles);
+  gc::q3_put(e.s.angles, {});
+  q3_wear_inline_model(g, e);
+  const sh::Vec3f size = e.r.maxs - e.r.mins;
+  const auto deep = [&size](const sh::Vec3f& way) {
+    return mag(way.x) * size.x + mag(way.y) * size.y + mag(way.z) * size.z;
+  };
+  const sh::Vec3f aside = flags & kSecretDown   ? faces.up * -1.0f
+                          : flags & kSecretLeft ? faces.right * -1.0f
+                                                : faces.right;
+  float width = 0, length = 0;
+  if (!q3_spawn_float(g, "t_width", "0", width) || width == 0) width = deep(aside);
+  if (!q3_spawn_float(g, "t_length", "0", length) || length == 0) length = deep(faces.forward);
+  e.pos1 = gc::q3_vec(e.s.origin);
+  e.pos2 = sh::mad(e.pos1, width, aside);
+  e.pos3 = sh::mad(e.pos2, length, faces.forward);
+  init_mover(g, e);
+  e.use = Q3Use::secret_door;
+  e.reached = Q3Reached::secret_door;
+  e.blocked = Q3Blocked::door;
+  e.spawn_flags = kDoorCrushes;  // it never turns round
+  e.take_damage = !q3_has(e.target_name) || (flags & kSecretShotToo) != 0;
 }
 
 void q3_sp_plat(Q3Game& g, Q3Ent& e) {

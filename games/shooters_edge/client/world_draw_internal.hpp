@@ -81,6 +81,7 @@
 #include "shooters_edge/client/flashlight.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/hung_lamps.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
@@ -163,6 +164,8 @@ struct WorldDraw {
   const ge::classic::OwnItems* own_items = nullptr;      // and our own items, the same
   const ge::classic::OwnItems* lamp_set = nullptr;       // and our lamps (ModelLoad::lamps)
   std::vector<ge::brush::LampFitting> lamps;  // where they hang (r_lamps, hung_lamps.hpp)
+  // Another game's map's own torches, which no rules stand there (hung_lamps.hpp).
+  std::vector<MapTorch> torches;
   std::unique_ptr<ModelMemo> models_memo;     // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
@@ -287,6 +290,7 @@ struct WorldDraw {
   std::vector<Placed> stood;            // scratch: the models drawn and the player's own (r_living)
   BehindSky behind_sky;                 // Quake II's things its sky stands before
   std::vector<Placed> lamp_models;      // scratch: the frame's models with the lamps hung
+  std::vector<Placed> torch_models;     // scratch: and with the map's own torches stood
   std::vector<Placed> kept_models;      // this frame's models less those the player hides
   std::vector<Placed> rules_models;     // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
@@ -411,6 +415,7 @@ struct WorldRead {
   const ge::classic::OwnItems* own_items = nullptr;      // ModelLoad::own_items
   const ge::classic::OwnItems* lamp_set = nullptr;       // ModelLoad::lamps
   std::vector<ge::brush::LampFitting> lamps;             // WorldDraw's
+  std::vector<MapTorch> torches;                         // the same
   const ge::classic::OwnWeapons* own_weapons = nullptr;  // ModelLoad::own_weapons
   std::unique_ptr<ModelMemo> models_memo;  // what the models' read opened (ModelLoad::memo)
   size_t listed = 0;  // the server's model list's length its models were read for
