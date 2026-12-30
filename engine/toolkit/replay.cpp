@@ -159,6 +159,12 @@ std::string_view method_word(replay::SyncMethod m) {
   return "its own time";
 }
 
+// Seconds to a tenth.
+std::string seconds(int64_t ms) {
+  const int64_t tenths = (ms + 50) / 100;
+  return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
+}
+
 // The floor of confidence an eye switches at, as the row reports coverage.
 constexpr float kSwitchFloor = 0.5F;
 
@@ -187,11 +193,16 @@ Outcome run_merge(const Call& call) {
   std::vector<uint8_t> out;
   replay::MergedViews m;
   std::string error;
-  if (!replay::merge_views(inputs, call.view_readers, {}, flag_value(call, "title"), out, m,
-                           error)) {
+  const bool trim = has_flag(call, "trim");
+  if (!replay::merge_views(inputs, call.view_readers, {}, flag_value(call, "title"), out, m, error,
+                           trim)) {
     o.findings.push_back(
         {Severity::error, error, series,
-         "give " + self + " only single-view demos of this game, a file a player a level"});
+         trim && error.starts_with("nothing to keep on ")
+             ? "leave one of the two out, or merge them whole without --trim"
+         : trim && error.ends_with("cannot be cut")
+             ? "merge them whole, without --trim"
+             : "give " + self + " only single-view demos of this game, a file a player a level"});
     return o;
   }
   {
@@ -221,12 +232,17 @@ Outcome run_merge(const Call& call) {
       o.text +=
           cat({v.name, "  ", level, "  player ", std::to_string(v.player), "  offset ",
                std::to_string(s.offset_ms), " ms (within ", std::to_string(s.error_ms), " ms) by ",
-               method_word(s.method), "  ", std::to_string(sure / 1000), " s confirmed\n"});
+               method_word(s.method), "  ", std::to_string(sure / 1000), " s confirmed"});
+      if (trim)
+        o.text += cat({"  ", seconds(m.cuts[i].start_ms), " s cut from its start, ",
+                       seconds(m.cuts[i].end_ms), " s from its end"});
+      o.text += "\n";
     } else {
       o.text += cat({v.name, "  ", level, "  player ", std::to_string(v.player), "  not placed\n"});
       o.findings.push_back(
           {Severity::warn, cat({v.name, " is in the series but on no timeline: ", s.note}), series,
-           "its eye cannot be switched to; a view with more of the match in common places it"});
+           cat({"its eye cannot be switched to; a view with more of the match in common places it",
+                trim ? "; it was kept whole" : ""})});
     }
     o.result += cat({i ? "," : "",
                      "{\"name\":",
@@ -248,8 +264,11 @@ Outcome run_merge(const Call& call) {
                      ",\"evidence\":",
                      std::to_string(s.evidence),
                      ",\"confirmed_ms\":",
-                     std::to_string(sure),
-                     "}"});
+                     std::to_string(sure)});
+    if (trim)
+      o.result += cat({",\"cut_start_ms\":", std::to_string(m.cuts[i].start_ms),
+                       ",\"cut_end_ms\":", std::to_string(m.cuts[i].end_ms)});
+    o.result += "}";
   }
   o.result += "]}";
   o.summary = cat({std::to_string(m.views.size()), " views of ", std::to_string(m.levels.size()),
@@ -419,7 +438,9 @@ constexpr Flag kInputsFlags[] = {
      "pitch, yaw, roll, forward, right, up, select, mouse x and y, the weapon in hand and the "
      "weapon fired (0: none)"}};
 
-constexpr Flag kMergeFlags[] = {{"title", "<text>", "the series' title, for a list"}};
+constexpr Flag kMergeFlags[] = {
+    {"title", "<text>", "the series' title, for a list"},
+    {"trim", "", "only the part of each level that every placed demo covers, the rest cut"}};
 
 constexpr Flag kExportFlags[] = {
     {"player", "<name|id>",

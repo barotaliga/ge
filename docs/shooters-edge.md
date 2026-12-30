@@ -288,8 +288,15 @@ Quake II's macros name places in any console line: `$loc_here` the place the pla
 (`client/title.hpp`: a night with the full moon low in a total eclipse, blood red, cloud carried
 across it) with the main menu up, the start map loading behind it; ESCAPE out of the menu plays it
 once it is in. Every map loads behind the window (`client/map_load.hpp`): its file and its world's
-textures and models read on threads, its pipelines compiled while frames go on, a spinner in the
-bottom right corner naming the map and the seconds so far. A measured run (`--frames`, a
+textures and models read on threads, its pipelines compiled while frames go on. While there is no
+world to show, the window shows Shooter's Edge's LOADING SCREEN (`client/loading_screen.hpp`,
+`menu/loading_page.hpp`): the logo, the game's name, a bar and a few words saying what is being
+done, over a metal plate made by a texture recipe (`menu/shell_plate.hpp`), which is also the
+background of the console while no game lends its own. A start, or a switch of game, is one run of
+the bar: its own steps, then the first map's (`load_work`: the read's parts, the world's build
+steps, the warm-up). A later map shows the game's own picture of it where the game has one. In the
+classic look (`vid_classic`) a game keeps the loading it had: its console held down, or the
+spinner in the bottom right corner naming the map and the seconds so far. A measured run (`--frames`, a
 timedemo) waits for its map before its first frame.
 
 **On a Mac (Apple silicon; Metal through Dawn):**
