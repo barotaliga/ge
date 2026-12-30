@@ -12,6 +12,7 @@
 
 #include "brush/map.hpp"
 #include "brush/read.hpp"
+#include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/page_files.hpp"
@@ -34,7 +35,10 @@ void figures(const GameAdapter& game, std::vector<std::string>& out) {
 
 }  // namespace
 
-bool map_playable(std::string_view map) { return map.substr(0, 2) != "b_"; }
+bool map_playable(std::string_view map) {
+  // Neither a pickup's box nor a version of a map kept for the server that plays it.
+  return map.substr(0, 2) != "b_" && !ge::classic::content::read_map_version_name(map);
+}
 
 bool play_files(const SearchPath& files, std::string_view map, const ListenOptions& opt,
                 std::vector<std::string>& names, std::string& error, const GameAdapter& game) {

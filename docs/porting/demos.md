@@ -65,10 +65,12 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    only at the end must reach the state before the last frame is read. Test it with a recording of a
    whole match, one stopped halfway, and one whose best player left early.
 9. **What a recording holds, as JSON** (`docs/demo-metadata/`): a `DemoWords` for the game over the
-   shared walk (`client/demo_metadata.hpp`), its reader in the module table's `metadata_readers`. The
+   shared walk (`client/demo_metadata.hpp`), named by the module table's `metadata_words` (a `.ged` is
+   read through it too), and its reader in `metadata_readers`. The
    walk brings the people, the clock, the scores and what the obituaries tell; the game's words say
    which lines or states begin and end a match, what day it was, and the statistics its server prints
-   or keeps in the file. Held to the schema by `shooters_edge_demo_metadata_test`.
+   or keeps in the file. Held to the schema by
+   `shooters_edge_demo_metadata_test` and `shooters_edge_demo_metadata_games_test`.
 10. **Action replays and autotrack**, from the first day the game has a multiview recording: the
    section below.
 
@@ -177,6 +179,19 @@ held, as a player there saw them: the shared board for the games without a scree
 layout). The mouse pointer is worn for three seconds after it moved or a key, and while paused
 (`playback_pointer_shown`): with the play bar where that comes and goes, and also where a game's
 bar never shows or always does (Quake II's `scr_demobar`). Over a menu or the console it stays.
+
+## A recording cut short
+
+`replay merge --trim` cuts a player's recording to a stretch of its time (`client/demo_trim.hpp`); a
+game gives `ClientModule::demo_trim`. A recording is a chain: frames change frames before them, and
+names, lights and scores are said once. So the shorter one opens with the last word said on each
+thing (`LastWords`), its first frame is whole, and it ends the way the format ends. The game's messages
+are walked by its own reader (`Demo::spans`), so a cut knows no more of the protocol than what a
+message is about.
+
+**A packet states everyone in sight.** Where a game sends each player whole in every packet, one the
+packet leaves out is nowhere: clear him, or he stands where he was last seen (QuakeWorld,
+`q1_demo.cpp:players_unsent`; the same reader serves play on a server).
 
 ## Labs and tests
 

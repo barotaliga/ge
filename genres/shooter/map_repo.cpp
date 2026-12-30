@@ -527,6 +527,22 @@ bool map_repo_file(const MapRepoFetch& f, std::string* name, std::vector<uint8_t
   return true;
 }
 
+bool map_repo_map(const MapRepoFetch& f, std::vector<uint8_t>* bsp, std::string* error) {
+  std::string name;
+  std::vector<uint8_t> bytes;
+  if (!map_repo_file(f, &name, &bytes, error)) return false;
+  if (f.shape == MapRepoShape::map) {
+    *bsp = std::move(bytes);
+    return true;
+  }
+  ge::vfs::SearchPath pack;
+  if (!ge::vfs::open_map_pack(name, bytes, map_file(f), &pack, error)) return false;
+  const ge::vfs::FileRef* ref = ge::vfs::find(pack, map_file(f));
+  if (ref != nullptr) return ge::vfs::read(pack, *ref, bsp, error);
+  *error = "map repository: " + name + " holds no " + map_file(f);
+  return false;
+}
+
 bool map_repo_keep(const MapRepoFetch& f, const std::string& dir, std::string* kept,
                    std::string* error) {
   std::vector<uint8_t> bytes;
