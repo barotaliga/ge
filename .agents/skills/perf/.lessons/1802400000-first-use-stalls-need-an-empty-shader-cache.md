@@ -2,7 +2,7 @@
 title: A stall at the first use of a pass shows only with an empty shader cache, and a warm-up must draw the pass
 date: 2026-12-30
 scope: games/shooters_edge/client
-concepts: [stall, freeze, first-shot, shader-cache, warm_world, pipeline]
+concepts: [stall, freeze, first-shot, shader-cache, warm-up, pipeline]
 ---
 
 - The driver prepares a pass at its first DRAW, not when its pipeline is made, so making every
