@@ -22,6 +22,7 @@
 #include "shooters_edge/q1/client/q1_windows.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/client/qw_demo_status.hpp"
+#include "shooters_edge/q1/client/qw_metadata.hpp"
 
 namespace shooters_edge::client {
 
@@ -31,11 +32,14 @@ namespace {
 constexpr CarrierMark kFlags[] = {{.effect = 16, .picture = int(SignArt::red_flag)},
                                   {.effect = 32, .picture = int(SignArt::blue_flag)}};
 
+constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQwMetadataReader};
+
 }  // namespace
 
 extern const ClientModule q1_client_module;
 const ClientModule q1_client_module{
     .id = "q1",
+    .metadata_readers = kMetadata,
     .demo_begin_last = &q1_demo_begin,
     .demo_next_last = &q1_demo_next,
     .demo_words =
