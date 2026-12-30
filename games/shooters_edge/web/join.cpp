@@ -32,6 +32,7 @@
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
+#include "shooters_edge/client/demo_players.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -364,6 +365,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     // Signing on again (a refused map joined in the server's version, a map change): the level's
     // lists come over several packets, and nothing is drawn of a level half told.
     if (s.models.empty()) signing = true;
+    ge::web::page_following(cl::followed_name(s));  // his row lit in the scores beside it
     if (step == net::RemoteStep::new_level) {
       signing = false;
       say("Loading " + s.map + "...");

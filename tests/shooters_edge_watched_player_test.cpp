@@ -15,6 +15,7 @@
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_players.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "vfs/pak.hpp"
@@ -91,4 +92,21 @@ TEST(the_page_shows_the_followed_players_weapon_and_bar_and_the_next_ones_when_h
   over.intermission = true;
   CHECK(!held(over)->drawn);
   CHECK(bar_of(p, over, px).empty() && px == 0);
+}
+
+TEST(the_page_is_told_whose_eyes_the_picture_is_by_his_raw_name) {
+  cl::DemoState s = through(1);
+  s.players.resize(32);
+  CHECK(cl::followed_name(s).empty());  // a recording that names no one
+  s.names[0] = "^1ruby";
+  s.names[1] = "\xc2\xef\xe2";  // the classic games' second set of letters
+  CHECK(cl::followed_name(s) == "\xc2\xef\xe2");
+  s.player = 0;
+  CHECK(cl::followed_name(s) == "^1ruby");
+  s.spectator[0] = true;  // looking about on his own
+  CHECK(cl::followed_name(s).empty());
+  for (const int nobody : {-1, 32, 64}) {
+    s.player = nobody;
+    CHECK(cl::followed_name(s).empty());
+  }
 }

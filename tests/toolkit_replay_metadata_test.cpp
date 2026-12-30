@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "replay/metadata.hpp"
+#include "replay/metadata_own.hpp"
 #include "replay_sample_format.hpp"
 #include "toolkit/call.hpp"
 
@@ -83,6 +84,42 @@ TEST(a_folder_gets_its_index_and_keeps_it) {
   o = run("replay index", d, {{"again", ""}, {"summary", ""}});
   CHECK(o.result.find("\"read\":2") != std::string::npos);
   CHECK(read(d / "demos.json").detail == "summary");
+}
+
+TEST(a_demo_holds_its_own_metadata_and_is_found_by_it) {
+  const fs::path d = folder("own");
+  put(d / "a.ged", sample::ged("dm2", "Razor,Sly"));
+  put(d / "sub" / "b.ged", sample::ged("dm3", "Razor,Sly"));
+  // A match each of two in one file.
+  std::vector<uint8_t> two = sample::ged("dm4", "Razor");
+  md::Demo about;
+  about.start = "2004-03-19";
+  about.matches.emplace().resize(2);
+  about.matches->at(0).map = "dm4";
+  about.matches->at(1).map = "e1m2";
+  std::string error;
+  CHECK_MSG(md::write_own(two, about, error), error);
+  put(d / "two.ged", two);
+  const auto time = fs::last_write_time(d / "a.ged");
+  Outcome o = run("replay metadata", d / "a.ged", {{"embed", ""}});
+  CHECK(o.written.size() == 1 && fs::last_write_time(d / "a.ged") == time);
+  CHECK(!fs::exists(d / "a.ged.json"));
+  md::Demo own;
+  CHECK(md::own_of_file(d / "a.ged", own));
+  o = run("replay metadata", d / "a.ged", {{"embed", ""}});
+  CHECK(o.written.empty());  // it says the same already
+
+  const auto find = [&](const char* words) {
+    Call c;
+    c.words = {d.generic_string(), words};
+    return run_row(*find_row("replay find"), c);
+  };
+  CHECK(find("map:dm4").summary == "1 of 3 demos");
+  CHECK(find("map:e1m2 2004").summary == "1 of 3 demos");
+  CHECK(find("").summary == "3 of 3 demos");
+  CHECK(find("map:dm9").summary == "0 of 3 demos");
+  CHECK(!fs::exists(d / "demos.json"));
+  CHECK(exit_of(run("replay find", d / "nowhere")) == 1);
 }
 
 TEST(a_file_that_is_no_index_is_left_alone) {

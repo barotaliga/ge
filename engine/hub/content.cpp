@@ -17,6 +17,8 @@
 #include <vector>
 
 #include "hub/archive.hpp"
+#include "hub/content_files.hpp"
+#include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/map_backends.hpp"
 #include "mod/sha256.hpp"
@@ -32,6 +34,15 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr int kContentMaxAgeS = 365 * 24 * 3600;  // a pack's name is its hash: it never changes
+
+std::string lower(std::string_view s) {
+  std::string out(s);
+  for (char& c : out)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return out;
+}
+
+}  // namespace
 
 bool is_hex64(std::string_view s) {
   return s.size() == 64 && std::all_of(s.begin(), s.end(), [](char c) {
@@ -61,15 +72,6 @@ bool write_file(const fs::path& p, std::span<const uint8_t> bytes) {
   fs::rename(tmp, p, ec);
   return !ec;
 }
-
-std::string lower(std::string_view s) {
-  std::string out(s);
-  for (char& c : out)
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-  return out;
-}
-
-}  // namespace
 
 bool several_games(const Site& site) {
   return site.games != nullptr && !site.games->list().empty();
@@ -292,7 +294,10 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
     if (const DemoRow* row = archive_find(*site.archive, std::string(demo_sha)))
       game = spec.demo_game(*row);
   const fs::path index = demo_index(site, demo_sha, game);
-  if (read_index(site, index, out)) return true;
+  if (read_index(site, index, out)) {
+    note_pack_game(site.archive->dir, out.sha, game);
+    return true;
+  }
   std::vector<uint8_t> demo;
   if (!read_file(fs::path(site.archive->dir) / archive_path(demo_sha), demo)) {
     error = "the demo " + std::string(demo_sha) + " is not in the archive";
@@ -301,7 +306,9 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
   std::vector<std::string> names;
   if (!spec.demo_files(demo, names, error)) return false;
   const auto files = pack_files(site, game, error);
-  return files != nullptr && make_pack(site, spec, *files, names, index, out, error);
+  if (files == nullptr || !make_pack(site, spec, *files, names, index, out, error)) return false;
+  note_pack_game(site.archive->dir, out.sha, game);
+  return true;
 }
 
 void content_forget_demo(const Site& site, std::string_view demo_sha) {
@@ -340,7 +347,11 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
   }
   const fs::path index = fs::path(site.archive->dir) / "content" /
                          ("map-" + (of != nullptr ? of->id + "-" : "") + std::string(map) + ".txt");
-  if (read_index(site, index, out)) return true;
+  const std::string of_game = of != nullptr ? of->id : "";
+  if (read_index(site, index, out)) {
+    note_pack_game(site.archive->dir, out.sha, of_game);
+    return true;
+  }
   const auto files = pack_files(site, game, error);
   if (files == nullptr) return false;
   if (vfs::find(*files, "maps/" + std::string(map) + ".bsp") == nullptr) {
@@ -352,7 +363,9 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
   }
   std::vector<std::string> names;
   if (!map_files(map, *files, names, error)) return false;
-  return make_pack(site, spec, *files, names, index, out, error);
+  if (!make_pack(site, spec, *files, names, index, out, error)) return false;
+  note_pack_game(site.archive->dir, out.sha, of_game);
+  return true;
 }
 
 std::vector<std::string> viewer_maps(const Site& site) {
