@@ -99,9 +99,11 @@ int page_bots_advance(PageBots& b, client::Listen& l, double wall_s,
   const double tic = client::listen_tic(l);
   ge::shooter::MoveCmd c = cmd;
   int n = 0;
-  for (double left = wall_s; left > 0; left -= tic) {
+  double left = wall_s;
+  while (left > 0) {
     if (l.match) gn::sim_advance(b.net, ge::server::server_next_us(*l.match));
     const int ran = client::listen_advance(l, std::min(left, tic), c);
+    left -= tic;
     n += ran;
     if (ran > 0) {
       c.impulse = 0;

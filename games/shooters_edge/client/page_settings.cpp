@@ -39,7 +39,7 @@ void PageSettings::run(std::string_view text) {
 }
 
 void PageSettings::words(std::initializer_list<std::string_view> names,
-                         std::function<void(const std::string& line)> line) {
+                         const std::function<void(const std::string& line)>& line) {
   for (const std::string_view name : names)
     console.add_command(name, std::string(name) + ": Asks it of the match.",
                         [line](ge::console::Console&, const ge::console::Args& a) {

@@ -45,8 +45,8 @@ TEST(bots_join_a_pages_match_at_a_button_and_the_match_begins) {
   CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);
 
   CHECK_MSG(se::page_bots_add(bots, l, "", error), error);
-  const auto run = [&](double s) {
-    for (double t = 0; t < s; t += 0.02) se::page_bots_advance(bots, l, 0.02, {});
+  const auto run = [&](int s) {
+    for (int i = 0; i < s * 50; i++) se::page_bots_advance(bots, l, 0.02, {});
   };
   const auto on = [&] {
     int n = 0;

@@ -49,7 +49,7 @@ class PageSettings {
   void run(std::string_view text);
   // The commands `names` go to `line`, whole (`addbot expert`).
   void words(std::initializer_list<std::string_view> names,
-             std::function<void(const std::string& line)> line);
+             const std::function<void(const std::string& line)>& line);
 
   // The player's lens, rad, vertical.
   double fov_y() const;
