@@ -187,7 +187,9 @@ inline constexpr int kQ3Strings = 0;
   X(tech_told, kTypeFloat)             \
   X(tech_left, kTypeFloat)             \
   X(tech_due, kTypeFloat)              \
-  X(tech_hand, kTypeFloat)
+  X(tech_hand, kTypeFloat)             \
+  X(match_harm, kTypeFloat)            \
+  X(match_left, kTypeFloat)
 
 // THE STRINGS the rules store or pass, both variants'.
 #define SE_RULES_STRINGS(X)                                                                        \
@@ -1026,7 +1028,8 @@ constexpr float kMovetypeNone = 0, kMovetypeWalk = 3, kMovetypeToss = 6, kMovety
                 kMovetypeFlymissile = 9, kMovetypeBounce = 10;
 constexpr float kSolidNot = 0, kSolidTrigger = 1, kSolidBbox = 2, kSolidSlidebox = 3, kSolidBsp = 4;
 constexpr int kFlInWater = 16;  // in a liquid since the last frame out of one (the campaign's)
-constexpr int kFlClient = 8, kFlItem = 256, kFlOnground = 512, kFlJumpreleased = 4096;
+constexpr int kFlClient = 8, kFlGodmode = 64, kFlItem = 256, kFlOnground = 512,
+              kFlJumpreleased = 4096;
 constexpr float kDamageNo = 0, kDamageYes = 1, kDamageAim = 2;
 constexpr float kDeadNo = 0, kDeadDead = 2, kDeadRespawnable = 3;
 constexpr float kContentSlime = -4, kContentLava = -5, kContentSky = -6;
