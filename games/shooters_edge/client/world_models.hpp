@@ -40,6 +40,7 @@
 // ge:skill render shooter morph
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -326,6 +327,8 @@ struct ModelLoad {
   const ge::classic::OwnItems* lamps = nullptr;
   // The game's own torch is read beside them for a map of the first family (kGameTorch).
   bool game_torch = false;
+  // How much of the world's read is done, 0..1, written as it goes for a loading bar; null: untold.
+  std::atomic<float>* share = nullptr;
   // The torch and the bowl of fire the map names are read for the window to stand at their places
   // (hung_lamps.hpp's `map_torches`): the map is another game's, whose rules are not running.
   bool map_torches = false;

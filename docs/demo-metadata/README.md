@@ -1,6 +1,6 @@
 # Demo metadata, version 1.0
 
-**Status:** draft for review. **Date:** 2026-12-30. **Schema:** [`demo-metadata.schema.json`](demo-metadata.schema.json).
+**Status:** in use. **Date:** 2026-12-30. **Schema:** [`demo-metadata.schema.json`](demo-metadata.schema.json).
 
 ## Abstract
 

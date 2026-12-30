@@ -15,15 +15,16 @@
 #include <memory>
 #include <string>
 #include <thread>
-#include <tuple>
 #include <unordered_set>
 
 #include "account/host.hpp"
 #include "hub/archive.hpp"
 #include "hub/browse.hpp"
+#include "hub/browses.hpp"
 #include "hub/config.hpp"
 #include "hub/content.hpp"
 #include "hub/demo_folders.hpp"
+#include "hub/games.hpp"
 #include "hub/http.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/poller.hpp"
@@ -71,6 +72,14 @@ void seed_map_backends(const HubSpec& spec, HubOptions& out) {
   for (const std::string& g : spec.games) out.map_backends.try_emplace(g);
 }
 
+void seed_browse_games(const HubSpec& spec, HubOptions& out) {
+  for (size_t i = 0; i < spec.plays.size(); i++) {
+    if (!spec.plays[i].browse.status) continue;
+    out.browse_games.try_emplace(spec.plays[i].id,
+                                 HubOptions::BrowseWords{i == 0 ? "" : "shared", ""});
+  }
+}
+
 bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::string& error) {
   for (const std::string& a : args) {
     if (a == "--help" || a == "-h") {
@@ -105,6 +114,12 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       out.browse_masters = value;
     } else if (key == "--browse-server") {
       out.browse_servers = value;
+    } else if (key.starts_with("--browse-master-")) {
+      out.browse_games[key.substr(16)].masters = value;
+      ok = key.size() > 16;
+    } else if (key.starts_with("--browse-server-")) {
+      out.browse_games[key.substr(16)].servers = value;
+      ok = key.size() > 16;
     } else if (key == "--browse-every") {
       ok = number(value, out.browse_s) && out.browse_s > 0;
     } else if (key == "--archive") {
@@ -194,20 +209,35 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
 std::vector<std::string> hub_shared_masters(const HubSpec& spec, HubOptions& o) {
   if (o.shared_folder.empty() && spec.data_folder)
     o.shared_folder = gn::shared_servers_folder(spec.data_folder()).string();
-  if (!gn::names_shared(o.masters) && !gn::names_shared(o.browse_masters)) return {};
+  bool named = gn::names_shared(o.masters) || gn::names_shared(o.browse_masters);
+  for (const auto& [id, words] : o.browse_games) named = named || gn::names_shared(words.masters);
+  if (!named) return {};
   gn::SharedServers folder = gn::read_shared_servers(o.shared_folder, spec.shipped);
   gn::SharedWant want;
   want.community = true;
   o.masters = gn::expand_shared(o.masters, gn::shared_addresses(folder, want));
-  std::vector<std::string> own;
-  if (spec.browse.status) {
-    if (spec.known_masters) own = spec.known_masters();
-    want.community = false;
-    want.game = spec.browse_game;
+  want.community = false;
+  // One game's masters: what its own install names, then the folder's of that game.
+  const auto masters_of = [&](const HubGame& g, const std::string& folder_name) {
+    std::vector<std::string> own;
+    if (!g.browse.status) return own;
+    if (g.known_masters) own = g.known_masters();
+    want.game = folder_name;
     for (std::string& a : gn::shared_addresses(folder, want)) own.push_back(std::move(a));
     std::erase_if(own, [](const std::string& a) { return a.find("://") != std::string::npos; });
+    return own;
+  };
+  const std::vector<HubGame> plays = hub_plays(spec);
+  for (size_t i = 0; i < plays.size(); i++) {
+    const HubGame& g = plays[i];
+    const auto words = o.browse_games.find(g.id);
+    const bool own = words != o.browse_games.end() && gn::names_shared(words->second.masters);
+    if (!own && !(i == 0 && gn::names_shared(o.browse_masters))) continue;
+    const std::vector<std::string> masters =
+        masters_of(g, spec.plays.empty() ? spec.browse_game : g.id);
+    if (i == 0) o.browse_masters = gn::expand_shared(o.browse_masters, masters);
+    if (own) words->second.masters = gn::expand_shared(words->second.masters, masters);
   }
-  o.browse_masters = gn::expand_shared(o.browse_masters, own);
   return std::move(folder.problems);
 }
 
@@ -217,6 +247,8 @@ bool hub_has_work(const HubOptions& out, std::string& error) {
       !out.archive.empty() || !out.servers.empty() || !out.demos.empty() ||
       !out.demo_relays.empty())
     return true;
+  for (const auto& [id, words] : out.browse_games)
+    if (!words.masters.empty() || !words.servers.empty()) return true;
   error =
       "nothing to read; next: pass --master=<host:port> (several: comma-separated), or "
       "--serve-master to run one here, or --server=local for the servers on this machine, or "
@@ -246,9 +278,14 @@ std::string hub_help(const HubSpec& spec) {
          "  --status-every=<s>        each node's status this often (default 30)\n"
          "  --busy-every=<s>          ... while a human plays there (default 4)\n"
          "  --browse-master=<h:p,...> the game's own masters, read by its own status query" +
-         std::string(spec.browse.status ? "" : " (this game has none)") +
+         std::string(spec.browse.status || !spec.plays.empty() ? "" : " (this game has none)") +
          "\n"
-         "  --browse-server=<h:p,...> servers on the game's own status query, named by hand\n"
+         "  --browse-server=<h:p,...> servers on the game's own status query, named by hand\n" +
+         (spec.plays.empty()
+              ? std::string()
+              : std::string(
+                    "  --browse-master-<game>=, --browse-server-<game>=  the same for one of its "
+                    "games (default shared: every game's own are read)\n")) +
          "  --browse-every=<s>        the browse's refresh (default 30)\n"
          "  --archive=<dir>           keep demos there: replay files (and a game's runs, input "
          "logs) dropped in <dir>/inbox are taken\n"
@@ -318,6 +355,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   std::vector<std::string> args(argv + 1, argv + argc);
   HubOptions o;
   std::string error;
+  seed_browse_games(spec, o);
   seed_map_backends(spec, o);  // each game's hub_map_backends_<game> setting exists for hub.cfg
   // hub.cfg first (config.hpp), then the flags over it.
   const std::string cfg = hub_cfg_path(args);
@@ -378,27 +416,6 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   // A master that does not resolve is said and left out, as below: the hub starts offline.
   for (const std::string& line : browse_words(o.masters, pc.masters))
     std::fprintf(stderr, "%s_hub: hub_master: %s\n", spec.id.c_str(), line.c_str());
-  BrowseConfig bc;
-  bc.refresh_us = static_cast<int64_t>(o.browse_s * 1e6);
-  // Each word on its own: one that does not resolve is said and left out, so the hub starts
-  // offline (browse.hpp).
-  for (const auto& [flag, text, into] :
-       {std::tuple{"hub_browse_master", &o.browse_masters, &bc.masters},
-        std::tuple{"hub_browse_server", &o.browse_servers, &bc.servers}}) {
-    for (const std::string& line : browse_words(*text, *into))
-      std::fprintf(stderr, "%s_hub: %s: %s\n", spec.id.c_str(), flag, line.c_str());
-  }
-  const bool browsing = !bc.masters.empty() || !bc.servers.empty();
-  if (!o.browse_masters.empty() || !o.browse_servers.empty())
-    std::printf("%s_hub: browsing %zu of the game's own masters and %zu servers named by hand\n",
-                spec.id.c_str(), bc.masters.size(), bc.servers.size());
-  if (browsing && !spec.browse.status) {
-    std::fprintf(stderr,
-                 "%s_hub: %s's servers have no status query of their own to browse; next: list "
-                 "them with --master\n",
-                 spec.id.c_str(), spec.game.c_str());
-    return 1;
-  }
   pc.protocol = spec.protocol;
   pc.list_us = static_cast<int64_t>(o.list_s * 1e6);
   pc.status_us = static_cast<int64_t>(o.status_s * 1e6);
@@ -417,18 +434,21 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
                  spec.id.c_str(), gn::to_string(udp_at).c_str(), error.c_str());
     return 1;
   }
-  gn::Transport browse_port;
-  gn::Address browse_at = udp_at;
-  browse_at.port = 0;
-  if (browsing && !gn::open_udp_transport(browse_port, browse_at, &error)) {
-    std::fprintf(stderr, "%s_hub: cannot open the browse's UDP socket: %s; next: check --ip\n",
-                 spec.id.c_str(), error.c_str());
+  Browses browses;
+  std::vector<std::string> browse_said;
+  const bool browses_ok =
+      browses_open(browses, spec, o, games, pc.max_nodes, udp_at, 0, browse_said, error);
+  for (const std::string& line : browse_said)
+    std::printf("%s_hub: %s\n", spec.id.c_str(), line.c_str());
+  if (!browses_ok) {
+    std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
     gn::close_transport(udp);
     return 1;
   }
+  const bool browsing = !browses.games.empty();
   const auto close_udp = [&] {
     gn::close_transport(udp);
-    if (browsing) gn::close_transport(browse_port);
+    browses_close(browses);
   };
   gn::Transport master_port;
   gn::Master master;
@@ -594,13 +614,18 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     http.stills = stills.get();
     std::printf("%s_hub: map stills from %s, kept in %s\n", spec.id.c_str(), o.content.c_str(),
                 o.stills.c_str());
-  } else if (!o.content.empty()) {
+  } else if (!o.content.empty() && spec.plays.empty()) {
     std::printf("%s_hub: this build draws no map stills (--content ignored)\n", spec.id.c_str());
   }
   if (!o.viewer.empty()) {
     http.viewer_dir = o.viewer;
     std::printf("%s_hub: viewer files from %s\n", spec.id.c_str(), o.viewer.c_str());
   }
+  // THE SEVERAL GAMES' OWN FILES (games.hpp), opened on a thread of their own: --content is handed
+  // on as it is, a folder or a word the game knows.
+  Games several;
+  several.start(spec, games, o.content, o.viewer);
+  if (!several.list().empty()) http.games = &several;
   // MAPS THE HUB LACKS (map_backends.hpp): each game's sources handed over, its folder made.
   for (const auto& [game, text] : o.map_backends) {
     if (text.empty()) continue;
@@ -624,11 +649,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   int64_t next_archive = 0, next_folders = 0;
   Poller p;
   poller_init(p, pc, 0);
-  Browse browse;
-  if (browsing) {
-    browse_init(browse, bc, spec.browse, browse_port, 0);
-    http.results = &browse.results;
-  }
+  if (browsing) http.results = &browses.results;
   // THE HUB'S OWN RELAYS (relays.hpp): only where the game's own servers are read and the game
   // can carry another relay's broadcast.
   RelayDemos relay_demos;
@@ -659,8 +680,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     return (relay_demos_on && relay_demo_answer(relay_demos, site_spec, target, at_us, out)) ||
            relay_answer(relays, p, site_spec, target, at_us, out, http.stills);
   };
-  std::printf("%s_hub: reading %zu master(s) and %zu of the game's own, serving http://%s/\n",
-              spec.id.c_str(), pc.masters.size(), bc.masters.size() + bc.servers.size(),
+  std::printf("%s_hub: reading %zu master(s) and %zu games' own, serving http://%s/\n",
+              spec.id.c_str(), pc.masters.size(), browses.games.size(),
               page_at(gn::to_string(http_at)).c_str());
   std::fflush(stdout);
   int64_t next_line = static_cast<int64_t>(o.status_line_s * 1e6);
@@ -669,6 +690,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     std::vector<std::string> lines = map_fetch_lines(spec, now);
     lines.insert(lines.begin(), relays.said.begin(), relays.said.end());
     relays.said.clear();
+    for (std::string& line : several.take_said()) lines.push_back(std::move(line));
     for (const std::string& line : lines)
       std::printf("%s_hub: %s\n", spec.id.c_str(), line.c_str());
     if (!lines.empty()) std::fflush(stdout);
@@ -683,10 +705,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     ge::account::host_update(accounts, unix_us());
     gn::transport_pump(udp, now);
     poller_pump(p, udp, now);
-    if (browsing) {
-      gn::transport_pump(browse_port, now);
-      browse_update(browse, p, now, unix_s());
-    }
+    browses_update(browses, p, now, unix_s());
     http.unix_s = unix_s();
     if (http.stills) maps_ahead(ahead, spec, p, *http.stills, now);
     if (spec.map_step) spec.map_step(now);
@@ -725,10 +744,15 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
       }
       // Each new demo's content pack made now, a few a pass, so no visitor waits on the first.
       if (!http.viewer_dir.empty() && spec.demo_files) {
-        const Site site{&archive, http.unix_s, "", http.viewer_dir};
+        Site site{&archive, http.unix_s, "", http.viewer_dir};
+        site.games = http.games;
         int made = 0;
         for (const DemoRow& r : archive.rows) {
           if (made == 4) break;
+          if (site.games != nullptr && spec.demo_game) {  // its game's files opened first
+            const FilesState st = several.files(spec.demo_game(r)).state;
+            if (st != FilesState::open) continue;
+          }
           if (!packed.insert(r.sha).second) continue;
           ContentPack pack;
           std::string why;
@@ -756,7 +780,8 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
           static_cast<unsigned long long>(p.stats.asks),
           static_cast<unsigned long long>(p.stats.records),
           static_cast<unsigned long long>(http.stats.answered), http.conns.size());
-      if (browsing) std::printf("%s_hub: %s\n", spec.id.c_str(), browse_line(browse).c_str());
+      for (const std::string& line : browses_lines(browses))
+        std::printf("%s_hub: %s\n", spec.id.c_str(), line.c_str());
       if (o.rendezvous) {
         const gn::RendezvousStats& r = rendezvous.stats;
         std::printf("%s_hub: rendezvous: %llu registered, %llu joined, %llu STUN, %d relays open\n",

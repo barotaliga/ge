@@ -7,6 +7,10 @@
 // checked against its hash before it is used or kept, so a damaged or stale copy is never drawn
 // from; the files from the hub are kept for the next visit.
 //
+// A hub that is fetching the map itself says so (web/file_list.hpp's `ListWait`): the page asks
+// again each second, with the source and the bytes so far on the status line, for ten minutes at
+// most and one with nothing new.
+//
 // The files come back as one pack in memory, which the game mounts over what it has.
 //
 // ge:summary A pack's files fetched by hash into the page, kept in the browser for next time

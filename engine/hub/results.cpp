@@ -12,6 +12,7 @@
 
 #include "core/json_write.hpp"
 #include "hub/board.hpp"
+#include "hub/games.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
 #include "hub/skin.hpp"
@@ -133,10 +134,12 @@ bool results_answer(const HubSpec& spec, const Results* r, std::string_view targ
   const bool api = path == "/v1/results";
   if (!api && path != "/results") return false;
   const std::string server = query_param(target, "server");
+  const std::string game = picked_game(spec, target);
   std::vector<const ClassicResult*> shown;
   if (r) {
     for (auto it = r->kept.rbegin(); it != r->kept.rend(); ++it) {
       if (static_cast<int>(shown.size()) >= kResultsShown) break;
+      if (!game.empty() && it->game != game) continue;
       if (!server.empty() && gn::to_string(it->server) != server) continue;
       shown.push_back(&*it);
     }
@@ -166,6 +169,7 @@ bool results_answer(const HubSpec& spec, const Results* r, std::string_view targ
       for (const gn::StatusTeam& t : c->teams)
         ts.push_back(json_obj({{"name", json_str(t.name)}, {"score", json_num(t.score)}}));
       v.push_back(json_obj({{"id", json_num(static_cast<long long>(c->id))},
+                            {"game", json_str(c->game)},
                             {"server", json_str(gn::to_string(c->server))},
                             {"name", json_str(c->name)},
                             {"map", json_str(c->map)},
@@ -186,20 +190,22 @@ bool results_answer(const HubSpec& spec, const Results* r, std::string_view targ
   } else {
     m += "<p>The matches the classic servers were seen to finish, newest first. "
          "They are read off what each server shows, so a match counts in no player's stats.</p>";
-    if (shown.empty()) m += "<p class=\"none\">No match has been seen to finish yet.</p>";
+    if (shown.empty())
+      m += "<p class=\"none\">No " + game_word(spec, game) +
+           "match has been seen to finish yet.</p>";
     // Each as the game's own last picture: the map with the final scores over it.
     m += "<section class=\"cards shots\">\n";
     for (const ClassicResult* c : shown) {
       const gn::Status s = as_status(*c);
-      const std::string game = skin_game(spec, stills, s);
-      const GameSkin* skin = stills ? stills->skin(game) : nullptr;
-      if (skin) worn.insert(game);
-      m += "<article class=\"card result" + (skin ? " " + skin_class(game) : std::string()) +
-           "\">" + match_picture(spec, stills, s, game, skin, ago_text(unix_s - c->end_s), 4) +
-           "<h2><a href=\"/results?server=" + html_escape(gn::to_string(c->server)) + "\">" +
-           letters_html(skin, c->name) + "</a></h2><p class=\"meta\"><b>" +
-           html_escape(c->mode.empty() ? "-" : c->mode) + "</b>" +
-           (c->length_s > 0 ? " · " + length_text(c->length_s) : std::string()) + "</p>" +
+      const std::string of = skin_game(spec, stills, s);
+      const GameSkin* skin = stills ? stills->skin(of) : nullptr;
+      if (skin) worn.insert(of);
+      m += "<article class=\"card result" + (skin ? " " + skin_class(of) : std::string()) + "\">" +
+           match_picture(spec, stills, s, of, skin, ago_text(unix_s - c->end_s), 4) +
+           "<h2><a href=\"/results?server=" + html_escape(gn::to_string(c->server)) +
+           (game.empty() ? "" : "&amp;game=" + game) + "\">" + letters_html(skin, c->name) +
+           "</a></h2><p class=\"meta\"><b>" + html_escape(c->mode.empty() ? "-" : c->mode) +
+           "</b>" + (c->length_s > 0 ? " · " + length_text(c->length_s) : std::string()) + "</p>" +
            (skin ? std::string() : scoreboard_html(spec, s)) + "</article>\n";
     }
     m += "</section>";

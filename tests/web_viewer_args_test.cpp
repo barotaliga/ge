@@ -40,6 +40,15 @@ TEST(a_watch_page_s_words_are_read) {
   CHECK(a.tv == "ws://10.0.0.5:28080/" && a.stream == 2 && a.speed == 0.5 && a.demo.empty());
 }
 
+TEST(a_hub_of_several_games_names_the_game) {
+  ViewerArgs a;
+  std::string error;
+  CHECK(parse({"--play=yard", "--game=beta"}, a, error) && a.game == "beta");
+  CHECK(parse({"--play=yard"}, a, error) && a.game.empty());
+  CHECK(!parse({"--play=yard", "--game=../beta"}, a, error));
+  CHECK(error.find("not a game's id") != std::string::npos);
+}
+
 TEST(wrong_words_are_refused_with_what_the_viewer_takes) {
   ViewerArgs a;
   std::string error;
