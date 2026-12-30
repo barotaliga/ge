@@ -236,9 +236,13 @@ std::span<const Placed> with_torches(const br::Map& map, std::span<const MapTorc
   return out;
 }
 
+double lamp_far_m(const ge::render::FrameView& view, double high) {
+  return kLampSpanM * high / (2 * std::tan(view.fov_y / 2) * kLampFarPixels);
+}
+
 std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampFitting> lamps,
                                    const LampModels& models, bool alias_pitch_up,
-                                   const ge::render::FrameView& view, double aspect,
+                                   const ge::render::FrameView& view, double wide, double high,
                                    std::span<const std::string> styles,
                                    std::span<const Placed> drawn, std::vector<Placed>& out) {
   if (lamps.empty() || models.first == ModelKind::kNone) return drawn;
@@ -247,7 +251,7 @@ std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampF
   std::vector<std::pair<double, size_t>> near;
   for (size_t i = 0; i < lamps.size(); ++i) {
     const br::LampFitting& f = lamps[i];
-    if (!lamp_in_view(view, aspect, f.pos)) continue;
+    if (!lamp_in_view(view, wide / high, f.pos)) continue;
     double light[3], d2 = 0;
     for (int k = 0; k < 3; ++k) {
       light[k] = f.pos[k] + f.normal[k] * br::kFitOutM;
@@ -260,10 +264,11 @@ std::span<const Placed> with_lamps(const br::Map& map, std::span<const br::LampF
   if (n == 0) return drawn;
   std::partial_sort(near.begin(), near.begin() + std::ptrdiff_t(n), near.end());
   out.assign(drawn.begin(), drawn.end());
+  const double far = lamp_far_m(view, high);
   for (size_t i = 0; i < n; ++i) {
     const br::LampFitting& f = lamps[near[i].second];
-    out.push_back(placed_lamp(f, near[i].second, models, alias_pitch_up,
-                              near[i].first > kLampFarM * kLampFarM));
+    out.push_back(
+        placed_lamp(f, near[i].second, models, alias_pitch_up, near[i].first > far * far));
     if (out.back().modelindex == int(models.torch)) continue;  // the fire on it is its light
     const bool known = f.style >= 0 && size_t(f.style) < styles.size();
     out.back().glow =

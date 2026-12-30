@@ -45,7 +45,10 @@ inline constexpr const char* kGameTorch = "progs/flame.mdl";
 // Its bowl of fire, whose second frames are the large one.
 inline constexpr const char* kGameBowl = "progs/flame2.mdl";
 inline constexpr size_t kLampKinds = 5;  // a ceiling's and a wall's, each warm or cold; a torch
-inline constexpr double kLampFarM = 6;   // from here the kind's far model, a fifth of its triangles
+// A lamp is its far model, a fifth of the triangles, once it is this small on the screen: by its
+// size there and not by metres, so the change can't be seen on a large screen or in a zoom either.
+inline constexpr double kLampFarPixels = 20;
+inline constexpr double kLampSpanM = 0.7;  // a lamp's longest side
 inline constexpr double kLampMirrorM = 12;
 inline constexpr size_t kLampsDrawn = 64;  // the nearest; the figures keep their room
 
@@ -87,13 +90,17 @@ Placed placed_lamp(const ge::brush::LampFitting& f, size_t index, const LampMode
 // other way: what is left out is off the screen's sides or behind.
 bool lamp_in_view(const ge::render::FrameView& view, double aspect, const double at[3]);
 
+// How far off, m, a lamp is kLampFarPixels long on a screen `high` pixels high.
+double lamp_far_m(const ge::render::FrameView& view, double high);
+
 // `drawn` with the lamps after it that `view` may see (`lamp_in_view`, and the map's visibility),
-// the nearest kLampsDrawn, in `out`, each glass as bright as its light's style is now
+// the nearest kLampsDrawn, in `out`, on a screen `wide` by `high` pixels, each glass as bright as
+// its light's style is now
 // (`styles`: BspDraw::light_styles); `drawn` itself where there are none.
 std::span<const Placed> with_lamps(const ge::brush::Map& map,
                                    std::span<const ge::brush::LampFitting> lamps,
                                    const LampModels& models, bool alias_pitch_up,
-                                   const ge::render::FrameView& view, double aspect,
+                                   const ge::render::FrameView& view, double wide, double high,
                                    std::span<const std::string> styles,
                                    std::span<const Placed> drawn, std::vector<Placed>& out);
 
