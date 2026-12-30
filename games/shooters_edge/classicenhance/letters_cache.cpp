@@ -104,8 +104,7 @@ int write_letters(const content::SearchPath& files, const content::Profile& game
         sheet ? trace_glyph_sheet(l.picture, scale) : trace_glyph(l.picture, scale);
     const std::filesystem::path at = dir / "pictures" / "enhanced" / (l.name + ".png");
     if (!classic::write_whole(at, lab::encode_png({big.width, big.height, big.rgba}))) {
-      *error = "write_letters: cannot write " + at.string() +
-               "; next: give a folder that can be written, or draw the packs' own letters";
+      *error = "cannot write the large letters to " + at.string();
       return written;
     }
     ++written;
