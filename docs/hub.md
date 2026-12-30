@@ -189,7 +189,7 @@ shows:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `hub_games` | `""` (all) | The games whose servers and demos the pages show, of those a game's hub plays (`HubSpec::games`; Shooter's Edge: `q1 q2 q3`). A server's game is its record's (`HubSpec::game_of`), a demo's its header's `variant` word (`HubSpec::demo_game`) |
+| `hub_games` | `""` (all) | The games whose servers and demos the pages show, of those a game's hub plays (`HubSpec::games`; Shooter's Edge: `q1 q2 q3`). A server's game is its record's (`HubSpec::game_of`), a demo's its header's `variant` word (`HubSpec::demo_game`). Forwarders name no game and are never left out: Play here goes through them |
 | `hub_master`, `hub_browse_master` | `shared` | The engine's masters and the game's own, `host:port` words. `shared` is the servers folder every program of the game shares (docs/networking.md § Masters every program shares), so the hub asks the masters the player's browser asks; `hub_shared_servers` names another folder |
 | `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set |
 | `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
