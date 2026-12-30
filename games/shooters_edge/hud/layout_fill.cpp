@@ -94,11 +94,17 @@ std::string seconds(double s) { return std::to_string(static_cast<int>(s + 0.999
 // width of two): the 2-2-2-1 lines.
 constexpr std::array<std::array<int, 2>, kAmmoKinds> kGunsOf = {{{0, 1}, {2, 3}, {4, 5}, {6, -1}}};
 
+// What three figures take in the set's letters: a charset's are half as wide as they are high, a
+// glyph sheet's as wide, and a strip draws a text wider than its cell over the cell beside it.
+float count_width(const HudArt& art) {
+  return std::max(kCountW, gh::text_width(art.count_face, kCountType, "999"));
+}
+
 // A count cell: three figures' width, the count against the picture beside it (its right edge;
 // a mirrored strip flips it to the left).
-gh::Cell count_cell(int value, ui::Color ink, const gh::Style& st, bool low) {
+gh::Cell count_cell(int value, ui::Color ink, const HudArt& art, const gh::Style& st, bool low) {
   gh::Cell c;
-  c.w = kCountW;
+  c.w = count_width(art);
   c.h = 8;
   c.text = std::to_string(std::min(value, 999));
   c.text_color = low ? st.bad : ink;
@@ -136,7 +142,7 @@ void loadout_cells(gh::Content& c, Grouping g, bool column, const Status& s, con
       const bool owned = s.has(static_cast<Weapon>(kGunsOf[a][0] + 1)) ||
                          (kGunsOf[a][1] >= 0 && s.has(static_cast<Weapon>(kGunsOf[a][1] + 1)));
       const bool shown = all_ammo || owned || static_cast<size_t>(held) == a;
-      gh::Cell n = count_cell(s.ammo[a], ink, st, s.ammo[a] <= 10);
+      gh::Cell n = count_cell(s.ammo[a], ink, art, st, s.ammo[a] <= 10);
       n.show = shown;
       n.breaks = a > 0;
       c.cells.push_back(n);
@@ -214,7 +220,7 @@ void stock_cells(gh::Content& c, bool column, const Status& s, const HudArt& art
   const Ammo held = ammo_of(s.weapon);
   for (size_t a = 0; a < kAmmoKinds; ++a) {
     if (!all_ammo && static_cast<size_t>(held) != a) continue;
-    gh::Cell n = count_cell(s.ammo[a], ink, st, s.ammo[a] <= 10);
+    gh::Cell n = count_cell(s.ammo[a], ink, art, st, s.ammo[a] <= 10);
     const size_t shown_before = c.cells.size() / 2;
     n.breaks = shown_before > 0 && (column || shown_before % 2 == 0);
     c.cells.push_back(n);
@@ -468,6 +474,18 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
   at(ammo).caption = held == Ammo::none ? "" : ammo_word(art, held);
   at(ammo).color = low_or(low_ammo && held != Ammo::none, st.ink, st);
   at(ammo).on &= held != Ammo::none;
+  // The big figures of this look in the set's own numbers, those of its status bar, where
+  // the set came with letters of its own; the free set's are the HUD's type.
+  const auto figure = [&](Id id, bool low) {
+    const bool own = !art.glyphs.empty() && art.sheet.glyph[0] != nullptr;
+    L[id].spec.kind = own ? Kind::digits : Kind::big;
+    if (!own) return;
+    gh::Content& c = at(id);
+    c.sheet = &art.sheet, c.alt = low, c.color = {1, 1, 1, 1};
+  };
+  figure(health, low_health);
+  figure(armour, !shield && low_armour);
+  figure(ammo, held != Ammo::none && low_ammo);
   // The loadouts and the stocks, by each look's grouping unless hud_guns names one.
   auto grouping = [&](Grouping own) { return grouping_from(hud.guns, own); };
   const bool all_guns = hud.guns_all != 0, all_ammo = hud.ammo_all != 0;
