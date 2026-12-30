@@ -447,6 +447,53 @@ void start_due_bots(MainEarly& early) {
   }
 }
 
+void tell_line(MainEarly& early, ge::hud::Feed& classic_notices, const std::string& line, double at,
+               bool chat) {
+  auto& console = early.console;
+  auto& con_view = early.con_view;
+  auto& hud = early.hud;
+  auto& remote = early.remote;
+  // A line a Quake III mod marks `[skipnotify]` goes to the console alone, never on screen.
+  constexpr std::string_view kQuiet = "[skipnotify]";
+  if (line.starts_with(kQuiet)) return console.print_quiet(line.substr(kQuiet.size()));
+  console.print(line);
+  const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
+  if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
+  // Not a banner: the feeds (cl_chat_notify, scr_chathud); the classic HUD's notices are the
+  // console's own notify lines (client/main_frame.cpp), its feed left empty.
+  if (!line.starts_with('\n'))
+    cl::tell_feeds(remote.ignore.chat,
+                   se::look_from(hud.look) == se::Look::classic ? classic_notices : hud.notify,
+                   line, chat, se::hud_style().ink, at, &ns);
+}
+
+void add_quit_commands(MainEarly& early, bool& farewell_said) {
+  auto& console = early.console;
+  auto& listen = early.listen;
+  auto& quit = early.quit;
+  // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
+  // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
+  const auto farewell = [&listen, &quit, &farewell_said](const CArgs& a, bool restart) {
+    std::string reason;
+    for (size_t i = 1; i < a.size(); i++) reason += (i > 1 ? " " : "") + a[i];
+    cl::listen_farewell(listen, reason, restart);
+    farewell_said = quit = true;
+  };
+  console.add_command("quit",
+                      "quit [reason]: Closes the game. A match hosted here tells its players why.",
+                      [farewell](Con&, const CArgs& a) { farewell(a, false); });
+  console.add_command(
+      "recycle",
+      "recycle [reason]: Closes the game. A match hosted here tells its players to reconnect.",
+      [farewell](Con&, const CArgs& a) { farewell(a, true); });
+  console.add_command("net_restart", "net_restart: Opens a match hosted here again on sv_port.",
+                      [&listen](Con& c, const CArgs&) {
+                        std::string said;
+                        cl::listen_net_restart(listen, listen.opt.port, said);
+                        if (!said.empty()) c.print(said.substr(0, said.size() - 1));
+                      });
+}
+
 void add_client_commands(MainEarly& early, const std::string& profile) {
   auto& bench = early.bench;
   auto& bench_ask = early.bench_ask;

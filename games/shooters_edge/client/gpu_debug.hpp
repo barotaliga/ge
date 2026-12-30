@@ -23,6 +23,7 @@
 #include "console/cvar.hpp"
 #include "console/view.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/loading_screen.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/view_from.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
@@ -58,8 +59,9 @@ std::vector<std::string> gfx_info_lines(const GfxCard* card, int width, int heig
 // render/gpu_debug.hpp's `GpuDebug::shot.hiding()`).
 inline void draw_console_shown(bool hidden, ge::ui::DrawList& list,
                                const ge::console::ConsoleView& view,
-                               const menu::ClassicConsole& look, double t) {
-  if (!hidden) menu::draw_game_console(list, view, look, t);
+                               const menu::ClassicConsole& look, LoadingScreen& shell, int w, int h,
+                               double t) {
+  if (!hidden) draw_shell_console(list, view, look, shell, w, h, t);
 }
 
 }  // namespace shooters_edge::client
