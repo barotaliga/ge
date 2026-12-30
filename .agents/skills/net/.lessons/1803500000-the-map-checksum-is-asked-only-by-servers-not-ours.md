@@ -13,3 +13,7 @@ the engine's own status, which a classic server never answers) with no `--games`
 forwarders), `--serve-master`, `sefwd --open --webtransport=... --master=127.0.0.1:27900`, and the
 Play page's own web target, `shooters_edge_play`, not the viewer. In software the page's first
 frames take minutes: raise the server's `timeout` or it drops the page meanwhile.
+To prove the page's player moves without the picture, make `GPUQueue.prototype.submit` do nothing in
+an init script: the page then runs at full pace, and a spectator on the server sees the walk. A page
+that never leaves "signing on" over WebTransport and joins over the WebSocket is losing packets above
+1150 bytes (`too_big` in `engine/webtransport/forward.cpp`).
