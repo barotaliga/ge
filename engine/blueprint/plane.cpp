@@ -206,21 +206,6 @@ float quantile(const Plane& p, float share) {
   return s[k];
 }
 
-Plane height_from_shade(const Plane& shade, float dx, float dy, float cross, float floor_) {
-  std::vector<C> a = spectrum(shade);
-  for (int y = 0; y < shade.h; ++y)
-    for (int x = 0; x < shade.w; ++x) {
-      const double u = bin(x, shade.w), v = bin(y, shade.h);
-      const double along = u * static_cast<double>(dx) + v * static_cast<double>(dy);
-      const double over = u * static_cast<double>(dy) - v * static_cast<double>(dx);
-      const double d =
-          along * along + static_cast<double>(cross) * over * over + static_cast<double>(floor_);
-      a[shade.index(x, y)] *= C(0.0, -along) / d;
-    }
-  a[0] = 0;
-  return back(a, shade.w, shade.h);
-}
-
 Plane integrated(const Plane& gx, const Plane& gy) {
   std::vector<C> a = spectrum(gx), b = spectrum(gy);
   for (int y = 0; y < gx.h; ++y)
