@@ -237,6 +237,9 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   gc::LentLife lent;
   sh::Vec3f lent_spot;
   int lent_down = 0;
+  // One in another's place under classic remix (`cr_monsters_match`): what each of its hits is
+  // worth, times its own points, and what the last came short of a whole one.
+  float match_harm = 1, match_left = 0;
   // One of Quake's knocked down (q1_monster_mind.hpp, `kKnockdown`): the step of it (0 up), and
   // till when any hit it feels does it.
   int down_step = 0;

@@ -63,6 +63,31 @@ TEST(a_lent_monster_stands_counted_with_its_rows_numbers_and_frames) {
   CHECK(g.entity_of(e, g.f().enemy) == 0);  // he is behind it
 }
 
+// One in another's place under classic remix (`cr_monsters_match`): that one's health, and its
+// hits worth a share of their own points, no part of one lost; none of it while he has `god`.
+TEST(a_monster_told_to_be_as_hard_as_another_has_its_health_and_its_harm) {
+  const std::string told = "\"match_health\" \"70\"\n\"match_harm\" \"0.25\"\n";
+  const std::string at = "-100 200 24\"\n\"angle\" \"0";
+  std::string ogre = "{\n\"classname\" \"monster_ogre\"\n\"origin\" \"";
+  ogre.append(at).append("\"\n").append(told).append("}\n");
+  for (const std::string& things : {lent("ai_soldier", at, told), ogre}) {
+    Game g = game(things);
+    int e = g.find("monster_lent");
+    if (e == 0) e = g.find("monster_ogre");
+    CHECK(e > 0 && g.field(e, g.f().health) == 70 && g.field(e, g.f().max_health) == 70);
+    CHECK(g.hit(1, e, 10));
+    CHECK(g.field(1, g.f().health) == 98);  // 2.5: two now
+    CHECK(g.hit(1, e, 10));
+    CHECK(g.field(1, g.f().health) == 95);  // and three with what was left
+    CHECK(g.hit(1, e, 2));
+    CHECK(g.field(1, g.f().health) == 95);  // half a point waits
+    g.s().sv.edicts[1].flags |= 64;         // `god`
+    CHECK(g.hit(1, e, 400));
+    CHECK(g.field(1, g.f().health) == 95);
+    CHECK(g.s().q.faults == 0);
+  }
+}
+
 TEST(a_lent_soldier_notices_the_player_turns_to_him_and_shoots) {
   Game g = game(lent("ai_soldier", "-100 0 24", "\"angle\" \"180\"\n"));
   const int e = g.find("monster_lent");

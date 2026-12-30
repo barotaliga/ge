@@ -106,7 +106,7 @@ Shooter's Edge's own items need no other install, in any of the games:
 The server reads the other game's maps through it, wears its things, and tells the remix in
 its server info, so our client joining plays the same remix. A cr_ rule changed while the server
 runs does what it does in the window: the ones that can apply at once do, the rest (`cr_items`,
-`cr_monsters`, `cr_player_collision`, another install) from the next map, and the console says
+`cr_monsters`, `cr_monsters_match`, `cr_player_collision`, another install) from the next map, and the console says
 which. Only `cr_bots` waits for the server's next start. A server started from the window (the host page,
 `hostdedicated`) is given the player's own remix, and each cr_ setting he changes while it runs. Quake III Arena's servers take the same
 `cr_items`, `cr_physics` and `cr_player_collision` as Quake's and Quake II's. The cr_ rules are

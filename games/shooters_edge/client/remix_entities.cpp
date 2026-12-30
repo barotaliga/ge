@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/hosted_movers.hpp"
 #include "shooters_edge/classic/lent_monsters.hpp"
 #include "shooters_edge/classic/map_look.hpp"
+#include "shooters_edge/classic/monster_might.hpp"
 #include "shooters_edge/classic/rtcw_map.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_folder.hpp"
@@ -336,7 +337,6 @@ void lay_pools(std::vector<Item>& items, std::string_view to, const pf::RemixBal
   }
 }
 
-// `m`'s monsters made `remix`'s (`cr_monsters`); the line saying so added to `said`.
 std::string undrawn_line(const RemixReport& rep, std::string_view to) {
   const ge::classic::content::Profile* p = ge::classic::content::find_profile(to);
   return std::to_string(rep.undrawn) + " monsters stay the game's own: the " +
@@ -344,16 +344,18 @@ std::string undrawn_line(const RemixReport& rep, std::string_view to) {
          " loaded lacks their figures. Load its full game in SELECT GAME.";
 }
 
+// `m`'s monsters made `remix`'s (`cr_monsters`); the line saying so added to `said`.
 bool monsters_of(LoadedMap& m, const RemixFiles& remix, std::string& error, std::string* said) {
   const std::string_view to =
       remix.monsters.empty() ? std::string_view(remix.played) : remix.monsters;
   RemixReport rep;
   std::string text;
-  if (!remix_monsters(m.spec.entities, remix.played, to, text, &rep, error, &remix.files))
+  if (!remix_monsters(m.spec.entities, remix.played, to, text, &rep, error, &remix.files,
+                      remix.monsters_match))
     return false;
   if (said != nullptr && rep.undrawn > 0)
     *said += (said->empty() ? "" : " ") + undrawn_line(rep, to);
-  if (rep.swaps.empty()) return true;
+  if (rep.swaps.empty() && rep.matched == 0) return true;
   if (m.spec.brushes != nullptr && m.spec.brushes->entity_text == m.spec.entities) {
     auto b = std::make_shared<ge::brush::Map>(*m.spec.brushes);
     if (!ge::brush::parse_entities(text, &b->entities, &error)) return false;
@@ -363,7 +365,7 @@ bool monsters_of(LoadedMap& m, const RemixFiles& remix, std::string& error, std:
   m.spec.entities = std::move(text);
   int n = 0;
   for (const RemixSwap& s : rep.swaps) n += s.count;
-  if (said != nullptr)
+  if (said != nullptr && n > 0)
     *said += (said->empty() ? "" : " ") + std::to_string(n) + " monsters swapped by classic remix.";
   return true;
 }
@@ -645,7 +647,7 @@ std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame
 
 bool remix_monsters(std::string_view text, std::string_view played, std::string_view to,
                     std::string& out, RemixReport* report, std::string& error,
-                    const SearchPath* files) {
+                    const SearchPath* files, bool match) {
   std::vector<ge::progs::EntityBlock> blocks;
   const std::string owned(text);
   if (!ge::progs::parse_entity_text(owned.c_str(), blocks, error)) return false;
@@ -662,6 +664,21 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
     const auto [at, fresh] = figures.try_emplace(row.folder, false);
     if (fresh) at->second = ge::classic::figure_bones_at(*files, row.folder);
     return at->second;
+  };
+  // Monster `own`'s block told to be as hard as `was`, the played game's it stands for.
+  const auto as_hard = [&](ge::progs::EntityBlock& b, const ge::classic::MonsterMight& own,
+                           std::string_view was) {
+    const ge::classic::MonsterMight theirs = pf::monster_might(was);
+    if (!match || own.name == was || own.health[1] <= 0 || theirs.health[1] <= 0) return;
+    // Neither Quake's nor Quake II's monsters have more health at one skill than at another.
+    const ge::classic::MonsterMatch m = ge::classic::match_might(own, theirs, 1);
+    char harm[32];
+    std::snprintf(harm, sizeof harm, "%.4f", static_cast<double>(m.harm));
+    if (m.health > 0)
+      b.pairs.emplace_back(ge::classic::kMatchHealthKey,
+                           std::to_string(static_cast<int>(m.health)));
+    b.pairs.emplace_back(ge::classic::kMatchHarmKey, harm);
+    if (report != nullptr) report->matched++;
   };
   out.clear();
   out.reserve(text.size());
@@ -683,12 +700,16 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
         v = pf::kLentMonster;
         b.pairs.emplace_back("lent", std::string(to) + "/" + std::string(becomes));
         b.pairs.emplace_back("was", was);
+        as_hard(b, ge::classic::lent_might(*row), was);
         break;
       }
       if (!pf::runs_monster(played, becomes)) becomes = pf::monster_as(v, played);
-      if (becomes == v) break;
-      if (report != nullptr) count(*report, v, becomes);
-      v = std::string(becomes);
+      const std::string was(pf::monster_as(v, played)), now(becomes);
+      if (now != v) {
+        if (report != nullptr) count(*report, v, now);
+        v = now;
+      }
+      as_hard(b, pf::monster_might(now), was);  // the last: `v` is of `b.pairs`
       break;
     }
     write_block(b, out);
