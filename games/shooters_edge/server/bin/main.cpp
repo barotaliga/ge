@@ -32,7 +32,9 @@
 #include "server/main.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/client/data_folders.hpp"
+#include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/net_refine.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
@@ -187,5 +189,11 @@ int main(int argc, char** argv) {
           out.push_back(std::move(e));
     }
   };
-  return ge::server::server_main(static_cast<int>(args.size()), args.data(), game, manual);
+  const int code =
+      ge::server::server_main(static_cast<int>(args.size()), args.data(), game, manual);
+  // The recordings still being read end before the program: a static their threads first used is
+  // gone before one that was made earlier could wait for them.
+  shooters_edge::client::hot_wait();
+  shooters_edge::client::net_wait();
+  return code;
 }
