@@ -31,6 +31,8 @@ side at the most, a wall's 17 wide, a unit 0.025 m.
 ## Size
 
 Many are in sight at once: 1400 triangles for one at the most, 320 for its `_far`. 4 MiB for the file.
+A `_far` needs an outline of its own (`far_ceiling`, `far_wall`): thinned down from the near one's cage
+and hood it crumples.
 
 ## Checks
 

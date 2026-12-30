@@ -19,7 +19,7 @@
 //
 // ge:summary The living light on a classic map's water: a grid a pool, kept a frame
 // ge:keywords living-light r_living pool-light light_living_pools living-pools water
-// ge:keywords lamp-flicker rocket-light slime kSlimeTint
+// ge:keywords lamp-flicker rocket-light slime
 // ge:skill brush water render
 // ge:test tests/brush_living_pools_test.cpp
 #pragma once
