@@ -103,7 +103,7 @@ TEST(a_lamp_changes_to_its_far_model_by_its_size_on_the_screen) {
   v.fov_y = 1.0;
   const double small = lamp_far_m(v, 720);
   // Across a room it is still the detailed one, and farther yet on a larger screen or in a zoom.
-  CHECK(small > 10 && small < 20);
+  CHECK(small > 20 && small < 30);
   CHECK(std::fabs(lamp_far_m(v, 1440) - 2 * small) < 1e-9);
   v.fov_y = 0.25;
   CHECK(lamp_far_m(v, 720) > 4 * small);

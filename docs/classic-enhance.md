@@ -459,6 +459,6 @@ too (`brush/app/water_figures.hpp`).
 `brush/fittings.hpp` finds a flat, clear place, never lower than a head's height on a wall, and moves
 the light into it in the renderer's copy of the map; torches are fewer, each taking the lights within
 5 m, and none hangs within 3 m of one of the map's own. `client/hung_lamps.hpp` draws the nearest 64
-the eye may see and none off the screen, with a lighter model once one is 32 pixels long on the screen. They are drawn and nothing
-more: no one bumps into one, and the server never hears of them. A light by one of the map's own lamp
+the eye may see and none off the screen, with a lighter model once one is 20 pixels long there. They
+are drawn and nothing more: no one bumps into one, and the server never hears of them. A light by one of the map's own lamp
 textures stays there (`brush/light_sources.hpp`).

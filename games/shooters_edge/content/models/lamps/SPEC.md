@@ -16,7 +16,7 @@ grey). Each holds the ten things below under the same names (`../../kit/lamp_kit
 | `lamp_ceiling_warm`, `lamp_ceiling_cold` | flat on a ceiling | a bulb's, a tube's |
 | `lamp_wall_warm`, `lamp_wall_cold` | flat on a wall, above a head | a bulb's, a tube's |
 | `torch_wall` | on a wall, above a head, in castles and temples | the renderer's fire on its head |
-| each with `_far` | once it is 32 pixels long on the screen | the same |
+| each with `_far` | once it is 20 pixels long on the screen | the same |
 
 - **Told as a lamp at once**, lit or in grey, from across a hall and from straight below.
 - **Flat.** It is only drawn: a player, a shot and a grenade pass through it, so it stands out 8 units

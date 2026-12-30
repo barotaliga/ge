@@ -45,7 +45,7 @@ inline constexpr const char* kGameTorch = "progs/flame.mdl";
 inline constexpr size_t kLampKinds = 5;  // a ceiling's and a wall's, each warm or cold; a torch
 // A lamp is its far model, a fifth of the triangles, once it is this small on the screen: by its
 // size there and not by metres, so the change can't be seen on a large screen or in a zoom either.
-inline constexpr double kLampFarPixels = 32;
+inline constexpr double kLampFarPixels = 20;
 inline constexpr double kLampSpanM = 0.7;  // a lamp's longest side
 inline constexpr double kLampMirrorM = 12;
 inline constexpr size_t kLampsDrawn = 64;  // the nearest; the figures keep their room
