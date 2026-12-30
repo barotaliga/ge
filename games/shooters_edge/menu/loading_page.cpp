@@ -1,7 +1,7 @@
 // The loading screen drawn (loading_page.hpp).
 //
 // ge:summary The loading screen's layout, its bar and the bar's easing
-// ge:keywords loading-screen progress bar logo draw_loading_page LoadingBar
+// ge:keywords loading-screen progress bar logo draw_loading_page
 // ge:skill ui
 // ge:test tests/shooters_edge_loading_page_test.cpp
 #include "shooters_edge/menu/loading_page.hpp"
@@ -80,7 +80,7 @@ void draw_loading_page(ui::DrawList& dl, const LoadingWork& work, float shown,
   }
   dl.text(ui::ui_font(ui::Weight::medium), kWords * s, bx, by + 36 * s, work.what, kShellDim);
   dl.text(ui::ui_font(ui::Weight::medium), kWords * s, bx + bw, by + 36 * s,
-          std::to_string(static_cast<int>(shown * 100 + 0.5f)) + "%", kShellDim, ui::Align::right);
+          std::to_string(std::lround(shown * 100)) + "%", kShellDim, ui::Align::right);
 }
 
 }  // namespace shooters_edge::menu

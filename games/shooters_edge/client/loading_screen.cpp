@@ -19,6 +19,8 @@ namespace {
 
 // The plate's longer side at most: a larger window draws it scaled up, soft as it is.
 constexpr int kPlateMost = 1920;
+// A load this much behind the bar is another's, begun in its place.
+constexpr float kAnother = 0.25f;
 
 }  // namespace
 
@@ -42,13 +44,16 @@ void loading_end(LoadingScreen& s) { s.up = s.showing = false; }
 bool loading_frame(LoadingScreen& s, const menu::LoadingWork* now, std::string_view game, double dt,
                    double idle_most) {
   dt = std::clamp(dt, 0.0, 0.1);  // the first frame after a long step
+  if (now == nullptr) s.idle_s += dt;
   if (now != nullptr) {
     if (!s.up && !s.showing) s.bar.restart();  // a later map: a run of its own
     s.idle_s = 0;
     s.work.game = game;
     s.work.what = now->what;
     s.work.done = s.up ? kStepsShare + (1 - kStepsShare) * now->done : now->done;
-  } else if (!s.up || (s.idle_s += dt) > idle_most) {
+    // Another map asked for before this one was in: its own run, not the bar stood where it was.
+    if (s.work.done + kAnother < s.bar.shown) s.bar.restart();
+  } else if (!s.up || s.idle_s > idle_most) {
     loading_end(s);
     return false;
   }

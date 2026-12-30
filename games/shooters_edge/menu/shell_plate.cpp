@@ -94,7 +94,7 @@ ge::ui::Image bake_plate(int w, int h) {
       for (int c = 0; c < 3; ++c) {
         const float a = texel(albedo, m.size, tx, ty, c);
         const float s = occ * (a * (0.18f + 0.8f * lit * fall) + shine * fall);
-        px[c] = static_cast<uint8_t>(std::clamp(s, 0.0f, 1.0f) * 255 + 0.5f);
+        px[c] = static_cast<uint8_t>(std::lround(std::clamp(s, 0.0f, 1.0f) * 255));
       }
     }
   }

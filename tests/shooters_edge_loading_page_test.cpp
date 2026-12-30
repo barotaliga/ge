@@ -47,6 +47,16 @@ TEST(a_start_and_its_first_map_are_one_run_of_the_bar) {
   CHECK(!cl::loading_frame(s, nullptr, "", 0.016));
 }
 
+TEST(a_map_asked_for_over_another_starts_the_bar_again) {
+  cl::LoadingScreen s;
+  sm::LoadingWork map{"", "Building e1m1", 0.9f};
+  for (int i = 0; i < 200; ++i) cl::loading_frame(s, &map, "Quake", 0.016);
+  CHECK(s.bar.shown > 0.85f);
+  map = {"", "Opening e1m2", 0.0f};
+  CHECK(cl::loading_frame(s, &map, "Quake", 0.016));
+  CHECK(s.bar.shown == 0 && s.work.what == "Opening e1m2");
+}
+
 TEST(a_start_with_nothing_coming_lets_the_screen_go) {
   cl::LoadingScreen s;
   cl::loading_begin(s, "Quake");

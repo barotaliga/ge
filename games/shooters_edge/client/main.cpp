@@ -259,48 +259,15 @@ int run_main(int argc, char** argv) {
     if (!line.empty() && line.back() == '\n') line.remove_suffix(1);  // the print's own newline
     out::status("console: " + std::string(line));
   });
-  using CArgs = ge::console::Args;
-  using Con = ge::console::Console;
   main_window::add_view_settings(early);
-  // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
-  // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
-  bool farewell_said = false;
-  const auto farewell = [&](const CArgs& a, bool restart) {
-    std::string reason;
-    for (size_t i = 1; i < a.size(); i++) reason += (i > 1 ? " " : "") + a[i];
-    cl::listen_farewell(listen, reason, restart);
-    farewell_said = quit = true;
-  };
-  console.add_command("quit",
-                      "quit [reason]: Closes the game. A match hosted here tells its players why.",
-                      [farewell](Con&, const CArgs& a) { farewell(a, false); });
-  console.add_command(
-      "recycle",
-      "recycle [reason]: Closes the game. A match hosted here tells its players to reconnect.",
-      [farewell](Con&, const CArgs& a) { farewell(a, true); });
-  console.add_command("net_restart", "net_restart: Opens a match hosted here again on sv_port.",
-                      [&](Con& c, const CArgs&) {
-                        std::string said;
-                        cl::listen_net_restart(listen, listen.opt.port, said);
-                        if (!said.empty()) c.print(said.substr(0, said.size() - 1));
-                      });
+  bool farewell_said = false;  // a match hosted here has told its players the game closes
+  main_window::add_quit_commands(early, farewell_said);
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
   main_window::add_client_commands(early, args.profile);
   auto& hud = early.hud;
   ge::hud::Feed classic_notices;  // never drawn: the classic HUD's notices are the console's
-  const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD
-    // A line a Quake III mod marks `[skipnotify]` goes to the console alone, never on screen.
-    constexpr std::string_view kQuiet = "[skipnotify]";
-    if (line.starts_with(kQuiet)) return console.print_quiet(line.substr(kQuiet.size()));
-    console.print(line);
-    const ge::console::ConsoleView::NotifySettings ns = con_view.notify_settings();
-    if (!chat && se::told_frag(hud, line, at)) return;  // the frag feed shows it
-    // Not a banner: the feeds (cl_chat_notify, scr_chathud); the classic HUD's notices are the
-    // console's own notify lines (client/main_frame.cpp), its feed left empty.
-    if (!line.starts_with('\n'))
-      cl::tell_feeds(remote.ignore.chat,
-                     se::look_from(hud.look) == se::Look::classic ? classic_notices : hud.notify,
-                     line, chat, se::hud_style().ink, at, &ns);
+  const auto tell = [&](const std::string& line, double at, bool chat = false) {
+    main_window::tell_line(early, classic_notices, line, at, chat);
   };
   hud.chat = &remote.ignore.chat.feed;  // the chat lines on screen (scr_chathud)
   se::add_cvars(console, hud);

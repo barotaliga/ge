@@ -8,7 +8,7 @@
 //
 // ge:summary Shooter's Edge's loading screen: logo, the game's name, a bar and what it is doing
 // ge:keywords loading-screen loading progress bar logo splash start switch-game shell
-// ge:keywords LoadingWork LoadingBar draw_loading_page
+// ge:keywords draw_loading_page
 // ge:skill ui
 // ge:test tests/shooters_edge_loading_page_test.cpp
 #pragma once

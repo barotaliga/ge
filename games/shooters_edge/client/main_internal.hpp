@@ -747,6 +747,13 @@ struct WireMenuToGame {
 };
 void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a);
 
+// `quit`, `recycle` and `net_restart`: what closes the game or opens its match again, on the state
+// they set.
+void add_quit_commands(MainEarly& early, bool& farewell_said);
+// A line told the player: the console, and the HUD's feeds unless it is a frag's or a quiet one
+// (`classic_notices`: the classic HUD's feed, never drawn).
+void tell_line(MainEarly& early, ge::hud::Feed& classic_notices, const std::string& line, double at,
+               bool chat);
 void add_client_commands(MainEarly& early, const std::string& profile);
 // Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
 // the window hosts; a loopback port opened for the bots when `open`; why none in `said`.

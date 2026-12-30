@@ -7,7 +7,7 @@
 //
 // ge:summary The window's loading screen: one bar over a start or a game switch and its first map
 // ge:keywords loading-screen progress bar start switch-game plate console-background
-// ge:keywords LoadingScreen loading_begin loading_step loading_frame shell_plate
+// ge:keywords loading_begin loading_step loading_frame shell_plate
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_loading_page_test.cpp
 #pragma once

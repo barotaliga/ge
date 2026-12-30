@@ -219,7 +219,9 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& t = f.t;
   auto& wall = f.wall;
   auto& was_open = f.was_open;
-  cl::release_load_line(loader, load_line, con_view, game_start.loading);
+  // The menu opened over the loading screen is seen: the console the load holds down lets go of it.
+  const bool menu_over_page = !r.early.picture.classic && game_menu.open();
+  cl::release_load_line(loader, load_line, con_view, game_start.loading, menu_over_page);
   // The title (no map's world yet, or the menu up over the title): the menu and console over
   // the night, the spinner while a map loads, the server waiting; a save's world made behind.
   on_title = cl::still_on_title(on_title, game_menu.open(), world && world_current && listen.map);
@@ -231,8 +233,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
     }
     const bool own_load = !remote.active && !bench.active;  // no game joined, no demo
     std::string caption = own_load ? cl::load_caption(loader) : std::string();  // or console
-    const bool console_load =
-        own_load && con_look.on() && cl::console_load_line(loader, load_line, console, con_view, t);
+    const bool console_load = own_load && con_look.on() && !menu_over_page &&
+                              cl::console_load_line(loader, load_line, console, con_view, t);
     if (console_load) caption.clear();
     if (!cl::busy(loader)) ge::audio::play_menu_music(music);  // no game: the menu's track
     cl::film_step(listen.film, listen.cinematic, files, synth, cl::film_keys(console),
