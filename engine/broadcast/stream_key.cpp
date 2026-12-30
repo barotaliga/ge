@@ -7,7 +7,6 @@
 #include "broadcast/stream_key.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <utility>
 
 namespace ge::broadcast {
@@ -148,11 +147,6 @@ const Service* service(std::string_view word) {
     if (s.word == word) return &s;
   }
   return nullptr;
-}
-
-StreamKey key_from_environment() {
-  const char* v = std::getenv("GE_STREAM_KEY");
-  return v ? StreamKey(v) : StreamKey();
 }
 
 }  // namespace ge::broadcast

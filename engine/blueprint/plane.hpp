@@ -56,10 +56,6 @@ float deviation_of(const Plane& p);
 // The value `share` of the texels lie below.
 float quantile(const Plane& p, float share);
 
-// The height whose slope along the unit direction (dx, dy) explains `shade`, the smoothest one
-// that does (a periodic least-squares solve in frequency space). `cross` weighs the slope across
-// the direction, `floor_` how fast the long waves are let go. Mean 0.
-Plane height_from_shade(const Plane& shade, float dx, float dy, float cross, float floor_);
 // The plane whose gradient is nearest (gx, gy) (forward differences), mean 0.
 Plane integrated(const Plane& gx, const Plane& gy);
 

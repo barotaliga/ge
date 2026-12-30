@@ -75,7 +75,9 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
   quit: change settings while it is closed, or in its console while it runs. A game of a series
   (`Places::series`: Shooter's Edge's one config for every classic game) reads the series' file,
   then its own `config.cfg`, then the config the player saved for it (`Places::own`); a change
-  goes to the last of them that sets the setting, else to the series' file.
+  goes to the last of them that sets the setting, else to the series' file. Files the game reads
+  before them all (`Places::first`: a kind of setting kept in a file of its own) are shown and
+  never written.
 - **Its names** are the game's too: with `Spec::add_game_layer` a game's own spelling of a setting
   reads and sets it.
 - **Described and checked** by the game's registration: the settings the CLI links itself

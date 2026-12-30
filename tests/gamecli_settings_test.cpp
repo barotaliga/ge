@@ -76,12 +76,14 @@ void game_cvars(Cvars& v) {
 fs::path g_settings;  // the toy game's settings folder, set by each test
 fs::path g_series;    // a series' one config ("": none)
 fs::path g_own;       // the game's own config ("": none)
+fs::path g_first;     // a config read before them all ("": none)
 
 bool toy_locate(const gc::Ctx&, gc::Places& out, std::string&) {
   out.install = g_settings.parent_path().string();
   out.settings = g_settings.string();
   out.series = g_series.string();
   out.own = g_own.string();
+  if (!g_first.empty()) out.first = {g_first.string()};
   out.logs = (g_settings.parent_path() / "logs").string();
   out.state = (g_settings.parent_path() / "state").string();
   return true;
@@ -106,6 +108,7 @@ fs::path with_catalog(const char* name) {
   g_settings = root / "settings";
   g_series.clear();
   g_own.clear();
+  g_first.clear();
   Cvars v;
   game_cvars(v);
   write(g_settings / kCatalogFile, catalog_text(v));
@@ -362,6 +365,25 @@ TEST(settings_of_a_series_go_to_the_series_config_or_the_games_own) {
   CHECK_MSG(out.find("config.toy.cfg") != std::string::npos, out);
   g_series.clear();
   g_own.clear();
+  ge::test::clear_dir(root);
+}
+
+// A config read before the others: its value shows until a later one sets the name, and a change
+// goes to a later one, the file itself left as it was.
+TEST(settings_of_a_config_read_first_are_shown_and_never_written) {
+  const fs::path root = with_catalog("ge_gamecli_first");
+  g_first = root / "games" / "toy.cfg";
+  write(g_first, "cl_run \"0\"\nsensitivity \"2\"\n");
+  const gc::Spec s = toy();
+  std::string out;
+  CHECK(run(s, {"settings", "get", "cl_run", "--json"}, out) == 0);
+  CHECK_MSG(out.find("\"value\":\"0\"") != std::string::npos, out);
+  CHECK(run(s, {"settings", "get", "sensitivity", "--json"}, out) == 0);
+  CHECK_MSG(out.find("\"value\":\"5\"") != std::string::npos, out);  // config.cfg wins
+  CHECK(run(s, {"settings", "reset", "cl_run"}, out) == 0);
+  CHECK(slurp(g_settings / kConfigFile).find("cl_run \"1\"") != std::string::npos);
+  CHECK(slurp(g_first) == "cl_run \"0\"\nsensitivity \"2\"\n");
+  g_first.clear();
   ge::test::clear_dir(root);
 }
 

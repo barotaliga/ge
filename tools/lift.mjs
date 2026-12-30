@@ -58,6 +58,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { licenceOf } from "./clean-room.mjs";
+import { fenceOff, fenceOn, hiddenFiles, warning } from "./licence-fence.mjs";
 
 const ROOT = resolve(new URL("..", import.meta.url).pathname);
 const GPL = /^GPL-[23]\.0-or-later$/;
@@ -208,7 +209,19 @@ function recordRead(args, paths) {
   say(id, { ...(saidBy(id)?.seen ? { seen: saidBy(id).seen } : {}), reads: [...(saidBy(id)?.reads ?? []).filter((r) => r.licence !== spdx || r.source !== args.source), { licence: spdx, source: args.source }] });
   const sides = sidesOf(list);
   console.log(`lift read: this checkout read ${sides.join(" and ")} source; it may write code only in ${writable(sides)}`);
+  fenceFor(sides);
   return 0;
+}
+// The GPL-3.0 directories are fenced from searches unless this checkout read GPL-3.0 source
+// (tools/licence-fence.mjs).
+function fenceFor(sides) {
+  if (sides.some((s) => s.startsWith("GPL-3.0"))) {
+    fenceOff();
+    console.log("lift read: searches with grep reach the GPL-3.0 directories again; rg does when the command names one (rg <word> games/<game>/<module>)");
+  } else {
+    fenceOn();
+    if (warning()) console.log(`lift read: ${warning()}`);
+  }
 }
 function recordNone(id) {
   if (!id) {
@@ -287,6 +300,11 @@ function recordCorrection(args, paths) {
 }
 function check(args) {
   const list = reads();
+  const hidden = hiddenFiles();
+  if (hidden.length) {
+    console.error(`lift check: git cannot see ${hidden.length} new file(s) in a GPL-3.0 directory while it is fenced from searches: ${hidden.slice(0, 5).join(", ")}; next: node tools/licence-fence.mjs off, then git add them (a session that writes there says so first: node tools/lift.mjs read GPL-3.0-or-later --source=ge)`);
+    return 1;
+  }
   if (corrected().length) console.log(`lift check: ${correctedInWords()}`);
   if (!list.length) { console.log("lift check: no GPL source on record for this checkout (by lift read, the read hook or the transcript sweep)"); return 0; }
   const sides = sidesOf(list);
