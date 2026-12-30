@@ -12,6 +12,7 @@
 // ge:keywords test tv server-source broadcast sample-game late-joiner keyframe digest playback
 // ge:keywords player-view seek
 // ge:skill replay net testing
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "check.hpp"
 #include "net/report.hpp"
 #include "replay/commands.hpp"
+#include "replay/metadata_stream.hpp"
 #include "replay/stream.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
@@ -26,6 +28,7 @@
 #include "server/server.hpp"
 #include "tv/node.hpp"
 
+namespace md = ge::replay::metadata;
 namespace sv = ge::server;
 namespace tv = ge::tv;
 namespace rp = ge::replay;
@@ -156,6 +159,71 @@ TEST(a_stream_that_saw_a_match_end_closes_with_its_report) {
   sv::record_frame(later, s);
   sv::record_finish(later, s);
   CHECK(!later.summarised);
+  sv::server_close(s);
+}
+
+TEST(a_recording_keeps_every_match_that_ended_while_it_ran) {
+  // Matches end at frames 100, 200 and 300; the recording begins at 40, with a clock to date it.
+  static int frames = 0;
+  sv::ServerGame g = sv::sample_game();
+  g.match_report = [](void*, ge::net::MatchReport& out) {
+    frames++;
+    if (frames % 100 != 0 || frames > 300) return false;
+    out.mode = "duel";
+    out.map = "ring" + std::to_string(frames / 100);
+    out.duration_ms = 1000;
+    ge::net::ReportPlayer a, b, c;
+    a.name = "walker";
+    a.score = frames;
+    b.name = "walker";  // another of the same name
+    b.score = -1;
+    c.name = "late";
+    out.players = {a, b};
+    if (frames == 300) out.players = {c, a};
+    return true;
+  };
+  g.demo_match = [](const void*, const ge::net::MatchReport& r, md::Demo& d, md::Match& m) {
+    d.game = "sample_game";
+    if (m.players) m.players->front().stats.emplace().kills = r.players.front().score;
+  };
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.bots = 2;
+  c.offline = true;
+  c.hostname = "Ring Night";
+  c.unix_us = [] { return int64_t{1072915200} * 1000000; };
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+  for (int f = 0; f < 40; f++) sv::server_frame(s);
+  sv::Recording src;
+  CHECK_MSG(sv::record_begin(src, s, error), error);
+  const int64_t began = s.now_us / 1000;
+  std::vector<int64_t> ends;
+  for (int f = 40; f < 360; f++) {
+    const size_t before = s.reports.size();
+    sv::server_frame(s);
+    if (s.reports.size() != before) ends.push_back(s.now_us / 1000 - began);
+    sv::record_frame(src, s);
+  }
+  sv::record_finish(src, s);
+  md::Demo d;
+  CHECK_MSG(md::demo_of_stream(src.bytes, d, error), error);
+  CHECK(d.game == "sample_game" && d.start == "2004-01-01T00:00:00Z");
+  CHECK(d.duration_ms == s.now_us / 1000 - began);
+  const std::vector<md::Match>& all = md::known(d.matches);
+  CHECK(all.size() == 3 && ends.size() == 3 && md::known(d.players).size() == 3);
+  if (all.size() != 3 || ends.size() != 3) return;
+  for (size_t i = 0; i < 3; i++) {
+    CHECK(all[i].map == "ring" + std::to_string(i + 1) && all[i].end_ms == ends[i]);
+    CHECK(all[i].start_ms == std::max<int64_t>(ends[i] - 1000, 0));
+    CHECK(md::known(all[i].players).size() == 2);
+  }
+  const std::vector<md::MatchPlayer>& second = md::known(all[1].players);
+  CHECK(second[0].score == 200 && second[1].score == -1 && second[0].player != second[1].player);
+  CHECK(md::known(second[0].stats).kills == 200);
+  const std::vector<md::MatchPlayer>& last = md::known(all[2].players);
+  CHECK(last[0].player == 3 && last[1].score == 300 && last[1].player < 3);
   sv::server_close(s);
 }
 

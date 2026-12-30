@@ -20,7 +20,8 @@
 //
 // ge:summary Maps the hub lacks: the game's web map sources started, asked, and the page's notice
 // ge:keywords hub map-backends map-fetch fetched missing-map map_wanted map_step map_gate
-// ge:keywords hub_map_backends fetched-folder lacking-map map_fetch_lines map-fetch-log map_asked asks-cap
+// ge:keywords hub_map_backends fetched-folder lacking-map map_fetch_lines map-fetch-log
+// ge:keywords map_asked asks-cap
 // ge:skill net
 // ge:test tests/hub_map_backends_test.cpp
 #pragma once

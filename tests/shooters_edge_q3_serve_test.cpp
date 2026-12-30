@@ -245,6 +245,14 @@ TEST(a_view_holds_what_the_flags_and_the_eye_allow_in_number_order) {
   CHECK(!has(0));
   put(other, kInVault);
   CHECK(!has(other));
+  // A slot freed and used again counts its links from nothing: the next thing in it (one shot's
+  // line after another's) is judged by where it is, not by where the last one was.
+  g.ents[other].r.link_count = 0;
+  put(other, kInSideRoom);
+  CHECK(has(other));
+  g.ents[other].r.link_count = 0;
+  put(other, kInVault);
+  CHECK(!has(other));
   // Flagged for everyone, it is sent from anywhere.
   g.ents[other].r.sv_flags = sv::kQ3SvBroadcast;
   CHECK(has(other));

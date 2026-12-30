@@ -77,16 +77,17 @@
 namespace ge::console {
 
 enum CvarFlag : uint16_t {
-  kArchive = 1u << 0,     // a player's setting: cfg_save writes it (`seta`)
-  kUserInfo = 1u << 1,    // sent to the server in the client's user info
-  kServerInfo = 1u << 2,  // sent to every client in the server info
-  kServer = 1u << 3,      // the server's: set only on the server (or a listen host)
-  kCheat = 1u << 4,       // set only while sv_cheats is 1
-  kLatch = 1u << 5,       // a new value waits for apply_latched (a new map, a restart)
-  kReadOnly = 1u << 6,    // only code sets it (a version)
-  kCreated = 1u << 7,     // made by `set` at run time: no code reads it, but it is kept
-  kPerGame = 1u << 8,     // each game keeps its own, never the config games share (PER GAME)
-  kOldToAll = 1u << 9,    // with kPerGame: a value saved while games shared it goes to them all
+  kArchive = 1u << 0,       // a player's setting: cfg_save writes it (`seta`)
+  kUserInfo = 1u << 1,      // sent to the server in the client's user info
+  kServerInfo = 1u << 2,    // sent to every client in the server info
+  kServer = 1u << 3,        // the server's: set only on the server (or a listen host)
+  kCheat = 1u << 4,         // set only while sv_cheats is 1
+  kLatch = 1u << 5,         // a new value waits for apply_latched (a new map, a restart)
+  kReadOnly = 1u << 6,      // only code sets it (a version)
+  kCreated = 1u << 7,       // made by `set` at run time: no code reads it, but it is kept
+  kPerGame = 1u << 8,       // each game keeps its own, never the config games share (PER GAME)
+  kProgramWide = 1u << 10,  // about the program, not one game: never in a game's own config
+  kOldToAll = 1u << 9,      // with kPerGame: a value saved while games shared it goes to them all
 };
 
 // How a value is read: text as it is; a number (clamped to the range); an integer (rounded

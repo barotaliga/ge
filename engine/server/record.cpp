@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <utility>
 
+#include "replay/metadata_stream.hpp"
+
 namespace ge::server {
 
 namespace {
@@ -61,6 +63,25 @@ std::string hex(uint64_t v) {
 
 }  // namespace
 
+namespace {
+
+// A match reported since the last frame, with its place in the recording. It ended in this frame.
+void take_match(Recording& src, const Server& s) {
+  if (s.reports.empty() || s.reports.back().id == src.last_report) return;
+  namespace md = replay::metadata;
+  const net::MatchReport& r = s.reports.back();
+  src.last_report = r.id;
+  md::Match& m = md::add_match(src.about, r);
+  if (m.map.empty()) m.map = server_map(s);
+  const int64_t end = ms_of(s) - src.first_ms, start = end - r.duration_ms;
+  m.end_ms = end;
+  m.start_ms = std::max<int64_t>(start, 0);
+  if (start < 0) m.cut_start = true;
+  if (s.game->demo_match != nullptr) s.game->demo_match(s.state, r, src.about, m);
+}
+
+}  // namespace
+
 bool record_begin(Recording& src, const Server& s, std::string& error) {
   if (s.game == nullptr || s.state == nullptr) {
     error = "cannot record: the server is not running yet";
@@ -86,7 +107,9 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   const int keyframe_seconds = src.keyframe_seconds;
   src = Recording{};
   src.keyframe_seconds = keyframe_seconds;
-  src.reports_before = s.reports.empty() ? 0 : s.reports.back().id;
+  src.reports_before = src.last_report = s.reports.empty() ? 0 : s.reports.back().id;
+  src.first_ms = ms_of(s);
+  const int64_t start_s = s.config.unix_us != nullptr ? s.config.unix_us() / 1000000 : 0;
   src.per_block = std::max<int64_t>(1, std::llround(1.0 / s.frame_s));
   replay::StreamHeader h;
   h.game = s.game->binary;
@@ -96,6 +119,10 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
             {"server", s.config.hostname},
             {"frame_us", std::to_string(std::llround(s.frame_s * 1e6))},
             {"start_frame", std::to_string(s.frame)}};
+  if (start_s > 0) {
+    h.meta.emplace_back("start", std::to_string(start_s));
+    src.about.start = replay::metadata::date_text(start_s);
+  }
   if (s.game->variant != nullptr) {
     if (std::string v = s.game->variant(s.state); !v.empty()) h.meta.emplace_back("variant", v);
   }
@@ -122,6 +149,7 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
 
 void record_frame(Recording& src, const Server& s) {
   if (!src.open || src.finished) return;
+  take_match(src, s);
   const std::vector<uint8_t>& bytes = frame_bytes(s);
   replay::stream_add(src.writer, kRecordFramesTrack, ms_of(s), bytes);
   src.frame_bytes += bytes.size();
@@ -168,6 +196,15 @@ void record_finish(Recording& src, const Server& s) {
         fin.emplace_back("score", p.name + "\t" + std::to_string(p.score));
       src.summarised = true;
     }
+  }
+  if (src.about.matches) {
+    src.about.duration_ms = ms_of(s) - src.first_ms;
+    if (!s.config.hostname.empty()) src.about.server.emplace().name = s.config.hostname;
+    replay::metadata::HowRecorded& how = src.about.recording.emplace();
+    how.type = "ged";
+    how.view = "multiview";
+    fin.emplace_back(std::string(replay::metadata::kMetadataWord),
+                     replay::metadata::write_metadata(src.about));
   }
   replay::stream_finish(src.writer, fin);
   src.finished = true;

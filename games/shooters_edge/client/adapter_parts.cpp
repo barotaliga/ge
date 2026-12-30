@@ -116,6 +116,32 @@ bool open_model(const GameAdapter&, const SearchPath& files, const std::string& 
   return content::open_model(files, name, out, error);
 }
 
+void own_colours_of_mdl(const SearchPath& files, const std::string& name, OpenedModel& out) {
+  if (out.form != ModelForm::morph || !name.ends_with(".mdl")) return;
+  const content::Profile* quake = content::find_profile("q1");
+  if (quake == nullptr) return;
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> palette = content::game_palette(files, store, *quake);
+  if (palette.size() < 768) return;
+  out.skins.resize(out.morph.skins.size());
+  out.own_colours = std::none_of(out.skins.begin(), out.skins.end(),
+                                 [](const ge::assets::Image& i) { return i.width > 0; });
+  for (size_t k = 0; k < out.morph.skins.size(); k++) {
+    const ge::morph::Skin& skin = out.morph.skins[k];
+    if (out.skins[k].width > 0 || skin.indices.empty()) continue;
+    ge::assets::Image img;
+    img.width = skin.width;
+    img.height = skin.height;
+    img.rgba.resize(skin.indices.size() * 4);
+    for (size_t i = 0; i < skin.indices.size(); i++) {
+      std::copy_n(palette.begin() + ptrdiff_t(skin.indices[i]) * 3, 3,
+                  img.rgba.begin() + ptrdiff_t(i) * 4);
+      img.rgba[i * 4 + 3] = 255;
+    }
+    out.skins[k] = std::move(img);
+  }
+}
+
 bool open_sound(const GameAdapter& self, const SearchPath& files, const std::string& name,
                 ge::audio::Pcm& out, std::string& error) {
   return content::open_sound(files, pf::content_of(*self.game), name, out, error);

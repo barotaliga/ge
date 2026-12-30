@@ -794,6 +794,37 @@ draws), so any game whose recordings keep commands shows them with no drawing of
   rows at most six steps wide, and the path in a square to the right, scaled so a small move stays small,
   its newest point at the centre, labelled MOUSE or VIEW. It returns the height drawn.
 
+## What a recording says about itself (M165)
+
+One JSON format for the demos of every game, `docs/demo-metadata/` (the standard), and one module that
+reads and writes it, which every program here uses:
+
+- **`replay/metadata.hpp`**: the standard's objects as structs. An empty optional is unknown. Each
+  struct's members are named once, for the writer and the reader; what this version does not know is
+  kept and written again.
+- **`replay/metadata_index.hpp`**: a game's half is a `DemoReader`: its endings, whether a file is its
+  own, and the file read into a `Demo`. `read_demo` takes the packing off and picks the reader;
+  `index_folder` reads a folder with all below it, several files at once, and keeps what has not
+  changed since the index before (size and time, and the same readers' version).
+- **`replay/metadata_stream.hpp`**: a `.ged` by its generic words, whichever game made it, or by its
+  final meta's word `metadata`, which holds the whole of it.
+- **`replay/metadata_facts.hpp`**: the demo list's `RecordingFacts` from a `Demo`, so a game needs no
+  second reader for DEMOS. The hub's row of a recording is read the same way.
+
+A server's recording holds every match that ended while it ran (M166): `record_frame` takes each match
+report with its place in the recording, the game adds its statistics (`ServerGame::demo_match`), and
+`record_finish` writes the whole under `metadata` in the final meta. The header's `start` dates it.
+
+```
+<game>_cli replay metadata <demo>... [--write]
+<game>_cli replay index <folder> [--out=<file.json>] [--summary] [--again]
+```
+
+`--write` keeps `<demo>.json` beside the demo. The index takes such a file in place of the demo when
+its `sha256` is the demo's, so that a person's corrections stay. A `demos.json` that is no index is
+never written over. `ge` reads `.ged` files; a game's CLI reads its own formats too, once it lists
+its readers (`Spec::demo_readers`).
+
 ## A recording's name (M91)
 
 Every recording a game or a server keeps is named by a template the player sets, its {words}

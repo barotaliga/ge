@@ -215,26 +215,9 @@ bool own_palette(const SearchPath& files, ge::classic::Palette& out) {
 // palette, each index the nearest colour, since a brush model has no stand-in: a glowing index
 // (from `kFullbrightFirst`) the nearest glowing one, any other the nearest that does not glow.
 void own_colours(const SearchPath& files, const std::string& name, OpenedModel& out) {
+  parts::own_colours_of_mdl(files, name, out);
   ge::classic::Palette classic;
   if (!classic_palette(files, classic)) return;
-  if (out.form == ModelForm::morph && name.ends_with(".mdl")) {
-    out.skins.resize(out.morph.skins.size());
-    out.own_colours = std::none_of(out.skins.begin(), out.skins.end(),
-                                   [](const ge::assets::Image& i) { return i.width > 0; });
-    for (size_t k = 0; k < out.morph.skins.size(); k++) {
-      const ge::morph::Skin& skin = out.morph.skins[k];
-      if (out.skins[k].width > 0 || skin.indices.empty()) continue;
-      ge::assets::Image img;
-      img.width = skin.width;
-      img.height = skin.height;
-      img.rgba.resize(skin.indices.size() * 4);
-      for (size_t i = 0; i < skin.indices.size(); i++) {
-        std::copy_n(classic.rgb.begin() + size_t(skin.indices[i]) * 3, 3, img.rgba.begin() + i * 4);
-        img.rgba[i * 4 + 3] = 255;
-      }
-      out.skins[k] = std::move(img);
-    }
-  }
   ge::classic::Palette own;
   if (out.form != ModelForm::brush || !own_palette(files, own)) return;
   std::array<uint8_t, 256> nearest{};

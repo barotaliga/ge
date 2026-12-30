@@ -286,7 +286,7 @@ TEST(arrows_leave_the_list_for_the_typed_line_and_the_history) {
   v.key(EditKey::up);  // out of the list: the typed line, as typed
   CHECK(v.selected() == -1 && v.input() == "/r_");
   v.type("t");  // typing goes on
-  CHECK(v.input() == "/r_t" && v.suggestions().size() == 1);
+  CHECK(v.input() == "/r_t" && v.suggestions()[0].name == "r_taa");
   v.key(EditKey::down);
   v.key(EditKey::down);
   v.type("a");  // a key typed while a row is selected lets it go
@@ -423,7 +423,7 @@ TEST(arrows_select_and_enter_takes_the_selection) {
   ConsoleView v(c);
   c.cvars().add({.name = "r_bloom", .fallback = "0.04"});
   c.cvars().add({.name = "r_taa", .fallback = "1"});
-  c.execute("alias r_go \"r_bloom 0.3\"");
+  c.execute("alias r_go \"r_bloom 0.3\"; con_suggest 3");  // the three it starts, no wider name
   v.type("/r_");
   CHECK(v.selected() == -1 && v.suggestions().size() == 3);
   v.key(EditKey::down);
@@ -511,11 +511,11 @@ TEST(a_few_values_and_a_games_spellings_are_suggested) {
   while (!v.input().empty()) v.key(EditKey::backspace);
   v.type("/ssh");
   s = v.suggestions();
-  CHECK(s.size() == 1 && s[0].name == "sshot" && s[0].note == "alias of screenshot");
+  CHECK(s[0].name == "sshot" && s[0].note == "alias of screenshot");
   while (!v.input().empty()) v.key(EditKey::backspace);
   v.type("/screens");
   s = v.suggestions();
-  CHECK(s.size() == 1 && s[0].note == "alias sshot");
+  CHECK(s[0].note == "alias sshot");
 }
 
 TEST(scrollback_notify_and_triggers_on_game_lines) {
