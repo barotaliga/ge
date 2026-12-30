@@ -72,6 +72,7 @@
 #include "morph/model.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_feet.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 
 namespace ge::classic {
@@ -100,6 +101,7 @@ struct RtcwFigurePose {
   int32_t damage = 0;                     // the cast's damage bits
   bool bare = false;                      // its hat is off
   float spinner_yaw = 0;                  // degrees (rtcw_spinner_yaw)
+  const morph::Feet* feet = nullptr;      // find_rtcw_feet's; null: nobody asks where they are
 };
 
 // The loper's spinner's turn `ms` into the game's clock, in degrees; 0 for a dead loper.
@@ -123,6 +125,7 @@ struct RtcwPosedFigure {
   std::vector<RtcwMesh> meshes;
   bool has_muzzle = false;  // a gun is in the hand
   float muzzle[3] = {};     // where its flash hangs, in the figure's space
+  RtcwFeetAt feet;          // where they are, when the pose asked
 };
 
 // One more model among the figure's meshes, between two of its frames and standing at `at`: `part`

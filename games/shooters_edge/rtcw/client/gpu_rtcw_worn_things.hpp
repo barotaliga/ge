@@ -65,7 +65,8 @@ namespace shooters_edge::client {
 struct RtcwWornModel {
   ge::gen3::LodModel lod;  // no levels: its game has none, or the packs lack it
   ge::gen3::ModelLook look;
-  ItemMotion moves;  // as an item: whether it goes round, and its light swells and sinks
+  ItemMotion moves;      // as an item: whether it goes round, and its light swells and sinks
+  ge::morph::Feet feet;  // a guest's, for his steps
   bool has() const { return !lod.levels.empty(); }
 };
 

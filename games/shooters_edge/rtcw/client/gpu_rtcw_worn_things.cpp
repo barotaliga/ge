@@ -506,6 +506,7 @@ void RtcwWornThings::read_whole(const ThingsRead& r, const RtcwWornMan& man) {
       RtcwWornModel body;
       take(r, std::move(m), name, std::move(picture), body);
       f.body = std::move(body.lod);
+      f.feet = gc::find_rtcw_feet(f.body);
       break;
     }
     for (size_t i = 3; i < picture.rgba.size(); i += 4) picture.rgba[i] = 255;
@@ -554,6 +555,7 @@ void RtcwWornThings::read_parts(const ThingsRead& r, const RtcwWornMan& man) {
                        std::move(files.head_skin)};
     if (side != 0) continue;
     f.legs = std::move(files.legs), f.torso = std::move(files.torso);
+    f.feet = gc::find_rtcw_feet(f.legs);
     f.head = std::move(files.head);
     f.table = files.table;
   }
@@ -569,12 +571,14 @@ void RtcwWornThings::read_guests(const ThingsRead& r) {
   for (int32_t n = 1; n <= gc::rtcw_guest_count(); ++n) {
     const gc::RtcwGuest& row = gc::rtcw_guest(n);
     if (std::ranges::find(r.models, row.model) == r.models.end()) continue;
-    const auto once = [&](std::string_view model, int skin) {
+    const auto once = [&](std::string_view model, int skin, bool walks = false) {
       if (model.empty()) return;
       const auto [at, fresh] = guests_.try_emplace({std::string(model), skin});
       if (fresh) read_model(r, at->first.first, at->second, skin);
+      if (walks && at->second.feet.feet.empty())
+        at->second.feet = gc::find_rtcw_feet(at->second.lod);
     };
-    once(row.model, row.skin);
+    once(row.model, row.skin, true);
     for (const gc::RtcwGuestAttack& a : row.attacks) once(a.model, 0);
     for (const std::string_view piece : row.pieces) once(piece, 0);
     once(row.strand, 0);

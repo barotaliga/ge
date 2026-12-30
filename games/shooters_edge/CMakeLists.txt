@@ -336,7 +336,7 @@ file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/download_cvars.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/rules_settings.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/live_settings.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/net/server_asks.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/server_asks.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/shared_masters.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
@@ -391,7 +391,7 @@ foreach(hop sefwd:1 seproxy:2 setv:3)
   list(GET hop 1 hop_id)
   add_executable(shooters_edge_${hop_name} net/hops_main.cpp)
   target_link_libraries(shooters_edge_${hop_name} PRIVATE shooters_edge_classic ge_proxy ge_webtransport
-                        ge_flags)
+                        ge_gamecli ge_flags)
   target_compile_definitions(shooters_edge_${hop_name} PRIVATE SE_HOP=${hop_id})
   set_target_properties(shooters_edge_${hop_name} PROPERTIES OUTPUT_NAME ${hop_name}
                         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})

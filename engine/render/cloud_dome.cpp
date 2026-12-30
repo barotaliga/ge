@@ -199,12 +199,11 @@ void make_domes(CloudPass& c, uint32_t size, uint32_t layers) {
   c.columns = make_layers(d, "clouds.columns", kMapSize, slices);
   c.domes_view = view_of(c.domes, array, 0, 1, slices * kCloudKeys);
   c.columns_view = view_of(c.columns, array, 0, 1, slices);
-  for (uint32_t i = 0; i < slices; ++i) {
-    if (!c.march_block[i]) c.march_block[i] = uniform_of(d, "clouds.layer", sizeof(MarchBlock));
-    c.map_group[i] = make_group(d, "clouds.map", c.map_layout, {c.march_block[i], c.columns_view});
-    c.march_group[i] = make_group(d, "clouds.march", c.march_layout,
-                                  {c.march_block[i], c.domes_view, c.shapes_view, c.columns_view});
-  }
+  if (!c.march_block)
+    c.march_block = uniform_of(d, "clouds.layers", sizeof(MarchBlock) * kCloudLayers);
+  c.map_group = make_group(d, "clouds.map", c.map_layout, {c.march_block, c.columns_view});
+  c.march_group = make_group(d, "clouds.march", c.march_layout,
+                             {c.march_block, c.domes_view, c.shapes_view, c.columns_view});
   c.keys = {};
   c.draw_group = nullptr;
 }
@@ -236,16 +235,17 @@ void begin_key(CloudPass& c, const gpu::PipelineSet& pipelines, wgpu::ComputePas
   c.keys.made = 0;
   c.keys.slot = (c.keys.newer_slot + 1) % kCloudKeys;
   if (c.keys.slot == c.keys.older_slot) c.keys.slot = (c.keys.slot + 1) % kCloudKeys;
+  std::array<MarchBlock, kCloudLayers> b{};
+  for (uint32_t i = 0; i < c.layers; ++i) b[i] = block_of(now, static_cast<int>(i), c.size);
+  c.device->queue.WriteBuffer(c.march_block, 0, b.data(), sizeof b);
   pass.SetPipeline(pipelines.compute(c.p_map));
-  for (uint32_t i = 0; i < c.layers; ++i) {
-    const MarchBlock b = block_of(now, static_cast<int>(i), c.size);
-    c.device->queue.WriteBuffer(c.march_block[i], 0, &b, sizeof b);
-    pass.SetBindGroup(1, c.map_group[i]);
-    pass.DispatchWorkgroups(kMapSize / 8, kMapSize / 8);
-  }
+  pass.SetBindGroup(1, c.map_group);
+  pass.DispatchWorkgroups(kMapSize / 8, kMapSize / 8, c.layers);
 }
 
-// `groups` more groups of rows of every layer of the key being made.
+// `groups` more groups of rows of every layer of the key being made. The layers are ONE dispatch: a
+// slice is too few rays to fill a GPU, so it lasts as long as its longest ray, and layers sent one
+// after another would each wait for the last one's.
 void march_key(CloudPass& c, const gpu::PipelineSet& pipelines, wgpu::ComputePassEncoder& pass,
                uint32_t groups) {
   const uint32_t rows = c.size / 8;
@@ -254,14 +254,15 @@ void march_key(CloudPass& c, const gpu::PipelineSet& pipelines, wgpu::ComputePas
   // A step coprime with a power of two, a golden share of the rows: each frame's groups of rows
   // stand spread over the dome.
   const uint32_t step = (rows * 618 / 1000) | 1u;
-  pass.SetPipeline(pipelines.compute(c.p_march));
   for (uint32_t i = 0; i < c.layers; ++i) {
     const uint32_t tile[4] = {static_cast<uint32_t>(c.keys.slot) * c.layers + i, c.keys.made, rows,
                               step};
-    c.device->queue.WriteBuffer(c.march_block[i], offsetof(MarchBlock, tile), tile, sizeof tile);
-    pass.SetBindGroup(1, c.march_group[i]);
-    pass.DispatchWorkgroups(rows, n);
+    c.device->queue.WriteBuffer(c.march_block, i * sizeof(MarchBlock) + offsetof(MarchBlock, tile),
+                                tile, sizeof tile);
   }
+  pass.SetPipeline(pipelines.compute(c.p_march));
+  pass.SetBindGroup(1, c.march_group);
+  pass.DispatchWorkgroups(rows, n, c.layers);
   c.keys.made += n;
 }
 
@@ -413,7 +414,9 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
                      (gap >= kKeySeconds && spent(k.newer, now, kKeyLasts));
   k.last_s = now.time_s;
   k.owed = whole ? 0 : std::min(k.owed + dt / kKeySeconds * rows, static_cast<double>(rows));
-  const auto due = static_cast<uint32_t>(k.owed);
+  auto due = static_cast<uint32_t>(k.owed);
+  // A slice worth a dispatch, or none: the frames between pay nothing.
+  if (due < std::min(kLeastSlice, rows - (k.making.set ? k.made : 0u))) due = 0;
   if (!whole && due == 0 && c.shapes_made) {
     rec.idle(encoder, "clouds.march");
   } else {

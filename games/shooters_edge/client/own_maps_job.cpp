@@ -1,9 +1,9 @@
 // The job behind own_maps_job.hpp.
 //
 // ge:summary The thread that makes the missing bumps of a player's own textures
-// ge:keywords own-textures own-maps background job lay_own_maps own_maps_made
+// ge:keywords own-textures own-maps background job lay_own_maps own_maps_made own_maps_stop
 // ge:skill classicenhance shooter
-// ge:test tests/shooters_edge_classicenhance_own_maps_test.cpp
+// ge:test tests/shooters_edge_client_gpu_own_maps_job_test.cpp
 #include "shooters_edge/client/own_maps_job.hpp"
 
 #if SE_CLASSIC_ENHANCE
@@ -28,12 +28,15 @@ namespace ce = ge::classicenhance;
 
 class Maker {
  public:
-  ~Maker() {
+  ~Maker() { stop(); }
+
+  void stop() {
     job_.give_up();
     if (thread_.joinable()) thread_.join();
   }
 
   void want(std::vector<ce::OwnMapsWanted> list) {
+    if (job_.given_up()) return;
     const std::lock_guard held(lock_);
     for (ce::OwnMapsWanted& w : list)
       if (begun_.insert(w.key).second) waiting_.push_back(std::move(w));
@@ -107,6 +110,8 @@ bool own_maps_made() { return maker().take_made(); }
 
 void own_maps_at_once(bool on) { at_once = on; }
 
+void own_maps_stop() { maker().stop(); }
+
 }  // namespace shooters_edge::client
 
 #else
@@ -116,6 +121,7 @@ namespace shooters_edge::client {
 void lay_own_maps(std::span<ge::brush::MapPicture>) {}
 bool own_maps_made() { return false; }
 void own_maps_at_once(bool) {}
+void own_maps_stop() {}
 
 }  // namespace shooters_edge::client
 
