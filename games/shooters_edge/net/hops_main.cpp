@@ -188,7 +188,10 @@ void usage() {
         "      or --demo=<file.ged or file.dm_68>: a recording, a server's or a player's\n"
         "      own, played round and round\n"
         "      [--wire=<udp port>]: the same match on our TV wire too, for our own game\n"
-        "      windows (se -tv <host:port>), each watching the player it picks\n");
+        "      windows (se -tv <host:port>), each watching the player it picks\n"
+        "      [--web=<tcp port>] with --watch (q2 too): the match to browsers and to our game\n"
+        "      windows on --port in place of the game's own clients, listed at --master so the\n"
+        "      hub shows Watch on that server's card\n");
   std::printf(
       "Every one: [--bind=<ip>] (default every interface; the proxy's pair: 127.0.0.1)\n"
       "  [--copies=3] [--name=<name>] [--seconds=<n>, 0 until stopped] [--status=10]\n");
