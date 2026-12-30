@@ -31,19 +31,19 @@ void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) 
   d.bob = 0.02;
   d.bobcycle = 0.6;
   d.bobup = 0.5;
-  d.rollangle = 2;
+  d.rollangle = 0;  // a strafe leaves the view level (the classic lean is 2)
   d.rollspeed = 200;
   d.kicktime = 0.5;
   d.kickpitch = d.kickroll = 0.6;
   d.idlescale = 0;
   d.landdip = 0;
-  d.fov = 90;             // the classic games' lens, 90 degrees across, shown as such
+  d.fov = 110;            // every game's default lens (the classic games' own is 90)
   d.follow_rows = false;  // first-person eyes and cam_chase / cam_thirdperson (cam_dist, cam_up)
   d.body_rows = true;     // v_body: each game's figure seen under the eye (own_body.hpp)
   d.body = own_body_build("q1");
   d.breath_rows = true;  // v_breath: the head breathing, harder after running (camera/breath.hpp)
-  d.breath = 1;
-  d.jolt_rows = true;  // v_jolt: blasts, blows and hard landings felt (view_jolt.hpp)
+  d.breath = 0;          // off until a player asks for it
+  d.jolt_rows = true;    // v_jolt: blasts, blows and hard landings felt (view_jolt.hpp)
   d.jolt = 1;
   ge::camera::add_camera_cvars(c, out, d);
   // The classic look has none of them: classic mode (vid_classic 1) holds them off, in every mode

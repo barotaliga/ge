@@ -176,7 +176,7 @@ cvars bound at the classic defaults (`add_view_camera_cvars`):
 | Steps | on the ground and higher, the eye rises at 80 units a second, never more than 12 behind; otherwise with the body | |
 | Landing | no dip | `v_landdip` 0 |
 | Dead | the view rolled 80 degrees | |
-| Lens | 90 degrees horizontal at 4:3, wider screens see more at the sides | `fov` |
+| Lens | 90 degrees horizontal at 4:3, wider screens see more at the sides (Shooter's Edge starts every game at `fov` 110, with `v_rollangle` 0) | `fov` |
 
 These are the first classic client's defaults; the competitive community's client ships the bob,
 the roll and the kick at 0, which a player gets by setting them so. The `se-view` lab runs the

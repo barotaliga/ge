@@ -358,7 +358,7 @@ force marked:
 
 ```
 fov is "110", set by autoexec.cfg line 3.
-    default: "90"
+    default: "110"
     1. default.cfg line 12: "100"
     2. config.cfg line 40: "105"
   > 3. autoexec.cfg line 3: "110"

@@ -588,6 +588,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // player's own shots are drawn from the gun they move (client/own_shots.hpp).
   ge::console::Console held_con{false};
   shooters_edge::view::add_view_cvars(held_con.cvars(), view_settings);
+  // The games' own motion and the view's lens, not the player's defaults: the pictures are held
+  // against the originals.
+  held_con.execute("r_viewmodel_fov 0; r_viewmodel_sway 1");
   held_con.execute(lab.arg("held"));
   fx_state.held = &view_settings;
   shooters_edge::view::HandFrame hand;

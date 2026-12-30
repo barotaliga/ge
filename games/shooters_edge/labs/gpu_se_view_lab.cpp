@@ -276,6 +276,9 @@ void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
     // The classic formulas: classic mode holds every later view setting off (v_breath, v_body);
     // the breath's own lab is camera-breath.
     ge::classic::hold_classic_mode(cvars, true);
+    // And the classic games' own lens and lean, not the defaults (110 degrees, no lean).
+    cvars.set("fov", "90", ge::console::Source::local);
+    cvars.set("v_rollangle", "2", ge::console::Source::local);
     cl::apply_view_cvars(cam, shown);
   }
   cl::WorldDrawPtr drawn;
