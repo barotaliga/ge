@@ -259,6 +259,9 @@ When it flags a function of ours:
    [`gpl-reviewed.json`](gpl-reviewed.json) with its file, name, level and the reason in words
    about our code. A unit that rises above its listed level is flagged again, and an entry that no
    longer matches anything fails the audit as stale (delete it).
+   An entry goes stale when your new code makes its idiom common in our tree (a second UTF-8
+   encoder did): the whole audit then says `STALE` and is red. Precheck reads only the changed
+   files and misses it, so run `make gpl-audit` whole when a change adds small codec helpers.
 2. Otherwise it is taint until shown not to be: tell the person, and either move the code to a GPL
    directory (when only GPL games use it) or rewrite it by § 3, with the source being whichever
    the auditor names.
