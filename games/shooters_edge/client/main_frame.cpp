@@ -212,7 +212,6 @@ FrameEnd main_frame(MainRun& r) {
   auto& px_per_unit = r.px_per_unit;
   auto& queue = r.late.queue;
   auto& remote = r.early.remote;
-  auto& save_settings = r.save_settings;
   auto& start_attract = r.start_attract;
   auto& surface = r.late.surface;
   auto& synth = r.early.synth;
@@ -285,7 +284,7 @@ FrameEnd main_frame(MainRun& r) {
   last = now;
   if (presented > 0) longest = std::max(longest, frame_s);
   if (input.quit) {
-    save_settings();
+    r.early.quit = true;  // the window closed: f_exit and the save after the loop, as for `quit`
     return kStop;
   }
   ge::platform::follow_window_cvars(*window, win, speaker.get(), &console);  // and s_device

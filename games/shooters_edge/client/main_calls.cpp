@@ -310,8 +310,8 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   adapter = cl::adapter_of(sp::game_or_home(args.profile));
   // A game left with its own config (classic/game_configs.hpp): the next one starts from the
   // series' settings, never that game's own.
-  const bool left_own = ge::classic::has_game_config(console);
   save_settings();  // the game left keeps its own settings in its folder
+  const bool left_own = ge::classic::has_game_config(console);  // cfg_save_auto 2 just made it
   // The resolution and the full screen are the player's in every game: what the next one's configs
   // say of them is put back once they have run.
   std::optional<ge::classic::ClassicWindowHeld> window_held(std::in_place, console);

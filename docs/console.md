@@ -410,11 +410,17 @@ the same folder (`<game>` the game's scope: `config.baseq3.cfg`):
 
 | Command | File | Written |
 | --- | --- | --- |
-| `cfg_save` | the series' config (and the game's own file) | by the player and by the game on its own (menu closed, game left, quit) |
+| `cfg_save` | the series' config (and the game's own file) | by the player, and by the game on its own (menu closed, game left, quit) with `cfg_save_auto 1` |
 | `cfg_save empezar` | `empezar.cfg` beside the series' config, for every game | only by the player; `cfg_load empezar` reads it |
-| `cfg_save_game` | `config.<game>.cfg`, read last, so it wins in that game alone | by the player, then kept by the game's own saves while it exists |
+| `cfg_save_game` | `config.<game>.cfg`, read last, so it wins in that game alone | by the player, then kept by the game's own saves while it exists; made by them with `cfg_save_auto 2` |
 | `cfg_save_game empezar` | `empezar.cfg` in the game's settings folder | only by the player; `cfg_load_game empezar` reads it |
 | `cfg_save_global` | the player's own series' config, even when the program keeps one of its own | by the player |
+
+The window's own saves ask `cfg_save_auto` (`auto_save_settings`); what the player types saves at
+every value, and so does a game added (`games/<id>.cfg`). At 2 the series' config still gets the two
+lines that are about the program and in no game's own config (`kProgramWide`): `cfg_save_auto` and
+the game played, `fs_basegame`. The menu's row is SAVE ON EXIT (OFF, YES, PER GAME) beside
+the RULESET row of each game's pages. Tests: `tests/shooters_edge_auto_save_test.cpp`.
 
 While the loaded game has its own config, the game's own saves write the changes there and leave
 the series' config as it was, so the other games never see them; loading another game in the same
