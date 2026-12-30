@@ -41,6 +41,8 @@ struct BrowseConfig {
   std::vector<net::Address> servers;  // servers named by hand
   int64_t refresh_us = 30000000;
   int64_t drop_us = 300000000;  // a server no refresh has heard for this long leaves the index
+  std::string game;             // which of the hub's games it reads ("": the hub has one)
+  int max_nodes = 0;            // the most servers it may add to the index (0: as many as fit)
 };
 
 struct BrowseStats {
@@ -52,7 +54,8 @@ struct Browse {
   net::ServerList list;
   int64_t next_refresh_us = 0;
   BrowseStats stats;
-  Results results;  // the matches its servers were seen to finish (results.hpp)
+  Results results;          // the matches its servers were seen to finish (results.hpp)
+  Results* into = nullptr;  // ... kept in this one instead (several games' browses, one list)
   bool on = false;
 };
 

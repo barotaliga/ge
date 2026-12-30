@@ -15,6 +15,10 @@
 // where `can_switch` says both are confirmed; where a view is unplaced or unconfirmed its eye
 // stays out of reach. Gaps stay gaps.
 //
+// TRIMMED (`trim`), each level keeps only the stretch every placed view covers: a view's file is
+// cut by its game (`ViewReader::cut`) and its offset and spans say where the shorter file lies. An
+// unplaced view is kept whole, since nothing says what part of it the others share.
+//
 // THE GAME'S HALF is a `ViewReader`: whether a file is its own, and the file read into a replay
 // file, the level it shows and what a sync can use. The engine never reads a track's contents.
 //
@@ -33,6 +37,7 @@
 
 #include "replay/series.hpp"
 #include "replay/sync.hpp"
+#include "replay/trim.hpp"
 
 namespace ge::replay {
 
@@ -53,6 +58,14 @@ struct ViewReader {
   // several); each view's replay file is packed by the game as it packs any recording.
   bool (*read)(std::span<const uint8_t> file, std::vector<ReadView>& out,
                std::string& error) = nullptr;
+  // A view's replay file (`ReadView::ged`) shortened to the stretch between two moments of its own
+  // time, for a trimmed merge. `cut.from_ms` is where time 0 of the shorter file lies in the old
+  // one: `from_ms`, or earlier when the file can only be opened there. A file whose blocks can be
+  // drawn from any keyframe is cut by `trim_stream`; one that packs a recording's own bytes
+  // (`format` `bytes`: its keyframes start the packing over and say nothing about the match) only
+  // by the code that knows them. Null: a merge of these demos cannot be trimmed, and says so.
+  bool (*cut)(std::span<const uint8_t> ged, int64_t from_ms, int64_t to_ms,
+              std::vector<uint8_t>& out, TrimCut& cut, std::string& error) = nullptr;
 };
 
 // A file to merge.
@@ -70,17 +83,25 @@ struct ViewEntry {
   ViewSync sync;        // on its level's timeline
 };
 
+// What a trim took from a view, in its own time.
+struct ViewCut {
+  int64_t start_ms = 0, end_ms = 0;
+};
+
 struct MergedViews {
   std::vector<std::string> levels;  // in the series' order
   std::vector<ViewEntry> views;     // one an entry, in the series' order
+  std::vector<ViewCut> cuts;        // a trimmed merge's, one a view; else empty (never read back)
 };
 
 // The inputs read by the first of `readers` that takes each, synced level by level and written
 // as a series onto `out`. `title` is the series' title ("" for none). False with the reason
-// when an input is no reader's or cannot be read (the error names it), or there is none.
+// when an input is no reader's or cannot be read (the error names it), or there is none. `trim`:
+// only what every placed view of a level covers is kept; false when they share nothing (the error
+// names the two that lie furthest apart) or a view's game cannot cut it.
 bool merge_views(std::span<const MergeInput> inputs, std::span<const ViewReader> readers,
                  const SyncOptions& options, std::string_view title, std::vector<uint8_t>& out,
-                 MergedViews& merged, std::string& error);
+                 MergedViews& merged, std::string& error, bool trim = false);
 
 // A merged series' sync read back from its meta. False (with `error`) when the series is not
 // one of views or its lines are damaged.

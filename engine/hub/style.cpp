@@ -69,6 +69,13 @@ nav a:hover{color:var(--ink);background:var(--panel2);text-decoration:none}
 nav a.on{color:var(--ink);background:var(--panel2)}
 main{max-width:var(--wide,1280px);margin:0 auto;padding:22px 16px}
 footer{color:var(--dim);font-size:13px;padding:36px 16px;text-align:center}
+/* the games of a hub that shows several (games.cpp), a row under the bar */
+nav.games{gap:0 2px;padding:0 max(10px,calc(50vw - 630px));border-bottom:1px solid var(--line);
+background:var(--panel)}
+nav.games a{padding:11px 14px 9px;border-radius:0;border-bottom:3px solid transparent;
+font:600 14px/1.2 var(--display);letter-spacing:.04em}
+nav.games a:hover{background:none;border-color:var(--line)}
+nav.games a.on{background:none;border-color:var(--accent)}
 /* the filters and the sums */
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .filters a{padding:6px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);

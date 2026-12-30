@@ -34,6 +34,7 @@ namespace ge::hub {
 
 class Stills;       // stills.hpp
 struct RelayDemos;  // relay_demos.hpp
+class Games;        // games.hpp
 
 constexpr size_t kMaxRequest = 8192;             // a request's head: more is refused (431)
 constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then: closed
@@ -54,6 +55,7 @@ struct HttpRequest {
   // A demo master's upload (upload.hpp): X-Ge-Server, X-Ge-Claim and X-Ge-Signature.
   std::string upload_server, upload_claim, upload_signature;
   bool expect_continue = false;  // Expect: 100-continue: the body waits for the hub's word
+  std::string cookies;           // Cookie: the game the reader picked (games.hpp)
   size_t head_size = 0;          // the bytes the head took, the blank line with it
 };
 
@@ -118,6 +120,7 @@ struct HttpServer {
   // hub's own relays: relays.hpp's `/relay/...`); false passes the path on. Unset: none.
   std::function<bool(std::string_view target, int64_t now_us, Answer& out)> own;
   bool relays = false;  // every card opens a Watch page: `own` answers /relay/ (pages.hpp's Site)
+  const Games* games = nullptr;             // the hub's several games (games.hpp; null: one)
   const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
 };
 

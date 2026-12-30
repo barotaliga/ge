@@ -27,6 +27,7 @@
 #include "replay/stream.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
+#include "web/file_list.hpp"
 
 using namespace ge::hub;
 namespace gr = ge::replay;
@@ -399,4 +400,37 @@ TEST(a_browse_word_that_does_not_resolve_is_left_out) {
   CHECK(has(browse_line(b), "3 master asks, 0 answered") && has(browse_line(b), "send UDP out"));
   b.list.stats.master_replies = 1;
   CHECK(!has(browse_line(b), "send UDP out"));
+}
+
+// A page that asks for a map's files by address: a wait while it is fetched, then the list.
+TEST(a_lacking_maps_list_is_a_wait_until_it_is_in) {
+  Fixture f("ge-hub-map-backends-list");
+  Game g;
+  const HubSpec s = spec(&g);
+  f.site.unix_s = 5000;
+  const auto get = [&](const std::string& map) {
+    Answer a;
+    CHECK(content_answer("/content/map/" + map + ".files", f.site, a, &s));
+    return a;
+  };
+  CHECK(get("near").code == 200 && g.asked.empty());
+  g.next = {MapWant::fetching, 2048, "maps.example", "", 4096};
+  const Answer wait = get("far-v9c6fe4bf");
+  ge::web::ListWait w;
+  CHECK(wait.code == 202 && wait.max_age_s == 0 && ge::web::read_list_wait(wait.body, w));
+  CHECK(w.bytes == 2048 && w.total == 4096 && w.source == "maps.example");
+  CHECK(g.asked == std::vector<std::string>{":far-v9c6fe4bf"});
+  write(f.viewer / "fetched" / "maps" / "far-v9c6fe4bf.bsp", bytes("far"));
+  g.next = {MapWant::ready, 0, "", ""};
+  const Answer in = get("far-v9c6fe4bf");
+  CHECK(in.code == 200 && has(in.body, "maps/far-v9c6fe4bf.bsp"));
+  g.next = {MapWant::failed, 0, "", "no source has it"};
+  const Answer none = get("gone");
+  CHECK(none.code == 404 && has(none.body, "no source has it"));
+  // A visitor cannot make the hub ask for name after name.
+  for (int i = 0; i < 60; i++) get("junk" + std::to_string(i));
+  CHECK(g.asked.size() == kAsksEach);
+  CHECK(has(get("junk99").body, "try later"));
+  f.site.unix_s += kAsksEveryS;
+  CHECK(has(get("junk99").body, "no source has it"));
 }

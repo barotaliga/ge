@@ -14,7 +14,6 @@
 namespace ge::hub {
 
 std::string map_tiles(const Stills* stills, const std::vector<MapTile>& maps, int& waiting) {
-  waiting = 0;
   std::string h = "<ul class=\"maps\">\n";
   for (const MapTile& m : maps) {
     const GameSkin* skin = stills ? stills->skin(m.game) : nullptr;

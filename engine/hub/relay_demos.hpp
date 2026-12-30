@@ -58,6 +58,7 @@ struct RelayDemoRow {
   std::string relay;  // host:port
   std::string name;   // the file's name at the relay
   int place = 0;      // in the relay's list (0 newest)
+  std::string game;   // which of the hub's games it is of ("": listed under every one)
   std::string mode, map;
   std::vector<std::string> sides;  // the teams or the players
   int64_t time_s = 0;              // when it was recorded (Unix seconds; 0 unknown)
@@ -123,8 +124,8 @@ void relay_demos_take(RelayDemos& r, size_t index, std::string_view body, const 
 // Lists read when due and fetches stepped; a finished recording packed into `archive`.
 void relay_demos_update(RelayDemos& r, const HubSpec& spec, Archive* archive, int64_t now_us,
                         int64_t unix_s);
-// The rows matching the Demos page's search: mode exact, map part of the map or the name, player
-// part of a side or the name (any case); at most `most`.
+// The rows matching the Demos page's search, of its game: mode exact, map part of the map or the
+// name, player part of a side or the name (any case); at most `most`.
 std::vector<const RelayDemoRow*> relay_demos_find(const RelayDemos& r, const DemoQuery& q,
                                                   size_t most = 50);
 // The Demos page's section: the counts, the matching rows, the relays whose last list failed.

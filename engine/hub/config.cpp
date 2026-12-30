@@ -121,6 +121,12 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
        "The game's own masters, host:port words; shared: those the game's browser asks.");
   text(con, "hub_browse_server", &o.browse_servers,
        "Servers on the game's own status query, host:port words.");
+  for (auto& [game, words] : o.browse_games) {  // one a game (main.hpp's seed_browse_games)
+    text(con, "hub_browse_master_" + game, &words.masters,
+         "One game's own masters, host:port words; shared: those that game's browser asks.");
+    text(con, "hub_browse_server_" + game, &words.servers,
+         "Servers of one game, on its own status query, host:port words.");
+  }
   number(con, "hub_browse_every", &o.browse_s, 0.1, kAny, "Seconds between the browse's rounds.");
   text(con, "hub_archive", &o.archive, "The demo archive's folder (\"\": none).");
   text(con, "hub_demo_servers", &o.demo_servers,
@@ -200,8 +206,8 @@ bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error) {
 std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& args,
                           const std::string& name) {
   HubOptions o;
-  for (const std::string& g : spec.games) o.map_backends.try_emplace(g);
-  if (spec.games.empty()) o.map_backends.try_emplace("");
+  seed_map_backends(spec, o);
+  seed_browse_games(spec, o);
   cn::Console con(false);
   bind_hub_settings(con, o);
   if (const std::string cfg = hub_cfg_path(args); !cfg.empty()) run_file(con, cfg);

@@ -699,7 +699,7 @@ pressed record. `replay merge` makes one file of them that plays as one match wi
 exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
 
 ```
-<game>_cli replay merge <series.geds> <demo> <demo>... [--title=<text>]
+<game>_cli replay merge <series.geds> <demo> <demo>... [--title=<text>] [--trim]
 ```
 
 - **The game's half** is a `ViewReader`: a demo read into a replay file, the level it shows, and
@@ -729,6 +729,14 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   by level; the sync is lines of the series' meta (`level.<l>`, `view.<n>`, `sync.<n>`), read
   back by `read_views`. It lives in the meta and not in a track so a split still gives back the
   very files that went in.
+- **Only the common part** (`--trim`): each level keeps the stretch every placed view covers, and
+  the row says how many seconds each view lost at either end (`cut_start_ms`, `cut_end_ms` in the
+  JSON). An unplaced view is kept whole, since nothing says what it shares; two views that share
+  nothing are refused by name. The game cuts its own file (`ViewReader::cut`): most recordings are
+  packed as their own bytes (`format` `bytes`), whose blocks mean nothing cut in the middle, so its
+  keyframes start only the packing over. A game whose tracks can be drawn from any keyframe hands in
+  `trim_stream` (`trim.hpp`), which starts at the last keyframe before the stretch. With no `cut`,
+  `--trim` is refused and the merge without it still works.
 
 ## A recording's inputs (M84)
 
