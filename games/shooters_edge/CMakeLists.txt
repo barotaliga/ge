@@ -128,8 +128,8 @@ add_library(shooters_edge_netbase STATIC ${CMAKE_CURRENT_SOURCE_DIR}/net/voice_o
 target_link_libraries(shooters_edge_netbase PUBLIC ge_core ge_net ge_classic)
 target_include_directories(shooters_edge_netbase PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client_messages
-    q1/net/qw_client_signon q1/net/qw_checksum_table q1/net/qw_delta q1/net/qw_ext q1/net/qw_mapsum
-    q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire q1/net/qw_client_record)
+    q1/net/qw_client_maps q1/net/qw_client_signon q1/net/qw_checksum_table q1/net/qw_delta
+    q1/net/qw_ext q1/net/qw_mapsum q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire q1/net/qw_client_record)
 set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs
     q3/net/q3_server_message
     q3/net/q3_delta q3/net/q3_predict q3/net/q3_predict_solids q3/net/q3_space

@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/client/listen.hpp"
 #include "prof/zones.hpp"
+#include "shooters_edge/classic/content/borrowed_textures.hpp"
 #include "shooters_edge/client/remix.hpp"
 
 #include <algorithm>
@@ -194,6 +195,12 @@ std::unique_ptr<LoadedMap> load_named_map(const SearchPath& files, const std::st
             (files.folder.empty() ? std::string("the search path") : files.folder) +
             " or its packs. Check the name and the game folder (\"map arena\" is built in).";
     return nullptr;
+  }
+  // A free build of a map the game came with, drawn with the player's own textures.
+  if (ge::classic::content::stock_map(name)) {
+    std::vector<uint8_t> dressed(bytes.begin(), bytes.end());
+    if (ge::classic::content::borrow_textures(files.vfs, name, dressed) > 0)
+      return map_from_bytes(dressed, name, error);
   }
   return map_from_bytes(bytes, name, error);
 }

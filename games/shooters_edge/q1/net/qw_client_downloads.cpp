@@ -134,9 +134,13 @@ void take_map_pack(QwClientEnd& c, const std::vector<uint8_t>& bytes) {
 void take_map_repo(QwClientEnd& c) {
   const ge::shooter::MapRepoFetch done = std::exchange(c.repo, {});
   for (const std::string& line : done.said) c.repo_said.push_back(line);
+  if (std::exchange(c.source_version, false)) return take_source_version(c, done);
   std::string name, why;
   std::vector<uint8_t> bytes;
-  if (c.models.size() < 2 || !ge::shooter::map_repo_file(done, &name, &bytes, &why)) return;
+  if (c.models.size() < 2 || !ge::shooter::map_repo_file(done, &name, &bytes, &why)) {
+    c.map_lacked = c.sources_asked;  // the last to be asked
+    return;
+  }
   const std::string& world = c.models[1];
   c.repo_said.push_back(world + " came from " + ge::shooter::map_repo_page(done));
   if (c.cfg.keep_file) c.cfg.keep_file(c.gamedir, name, bytes, nullptr);
@@ -166,12 +170,7 @@ void step_web(QwClientEnd& c) {
   for (auto& [path, bytes] : done.files) {
     if (c.web_version && path == world) {  // the server's version of a map the player has
       c.web_version = false;
-      const uint32_t sum = version_sum(path, bytes);
-      const std::string kept =
-          c.cfg.keep_version ? c.cfg.keep_version(path, sum, bytes) : std::string();
-      c.downloaded[kept.empty() ? path + "#" + std::to_string(sum) : kept] = std::move(bytes);
-      c.map_version = kept;
-      c.map_sum = sum;
+      if (!take_version(c, bytes)) c.fetch_version = true;  // another one: the channel's turn
       continue;
     }
     if (c.prespawn_held && path == world) c.map_sum = version_sum(path, bytes);  // one it lacked
@@ -204,17 +203,11 @@ void finish_download(QwClientEnd& c, bool ok) {
     c.fetch_version = false;
     if (ok) {
       c.dl.bytes.resize(static_cast<size_t>(c.dl.size));
-      const uint32_t sum = version_sum(c.dl.name, c.dl.bytes);
-      const std::string path =
-          c.cfg.keep_version ? c.cfg.keep_version(c.dl.name, sum, c.dl.bytes) : std::string();
-      const std::string kept = path.empty() ? c.dl.name + "#" + std::to_string(sum) : path;
-      c.downloaded[kept] = c.dl.bytes;
       if (c.dl.chunked) client_command(c, "nextdl -1 100 " + std::to_string(c.dl.number));
-      c.map_version = path;
-      c.map_sum = sum;
-    } else {
-      c.version_unfetched = true;
+      ok = take_version(c, c.dl.bytes);
     }
+    // Not handed out, or not the version it plays: the player's map sites, else it is given up.
+    if (!ok && !ask_map_sources(c, true)) c.version_unfetched = true;
     c.dl = ClientDownload{};
     next_content_or_prespawn(c);
     return;
@@ -229,7 +222,10 @@ void finish_download(QwClientEnd& c, bool ok) {
     if (c.dl.name == c.map_pack) take_map_pack(c, c.dl.bytes);
     if (c.dl.chunked) client_command(c, "nextdl -1 100 " + std::to_string(c.dl.number));
   }
+  const bool no_map = !ok && c.prespawn_held && c.models.size() >= 2 && c.dl.name == c.models[1];
   c.dl = ClientDownload{};
+  // The map itself not handed out: the player's map sites before he is without it.
+  if (no_map && !ask_map_sources(c, false)) c.map_lacked = true;
   if (c.prespawn_held)
     next_content_or_prespawn(c);
   else
