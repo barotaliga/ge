@@ -7,10 +7,12 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
 #include "console/cvar.hpp"
+#include "net/transport.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -38,6 +40,24 @@ struct Owned {
     const auto& pairs = serve.host.end.config.info_more;
     const auto at = std::ranges::find(pairs, key, [](const auto& p) { return p.first; });
     return at == pairs.end() ? "none" : at->second;
+  }
+};
+
+// A socket that keeps where each datagram went and what it said.
+struct Sent {
+  std::vector<std::pair<std::string, std::string>> all;
+  ge::net::Transport socket;
+
+  Sent() {
+    ge::net::DatagramPipe pipe;
+    pipe.ctx = this;
+    pipe.send = [](void* ctx, const ge::net::Address& to, const uint8_t* data, size_t size) {
+      static_cast<Sent*>(ctx)->all.emplace_back(
+          ge::net::to_string(to), std::string(reinterpret_cast<const char*>(data) + 4, size - 4));
+      return true;
+    };
+    pipe.receive = [](void*, uint8_t*, size_t, ge::net::Address&) { return -1; };
+    CHECK(ge::net::open_pipe_transport(socket, pipe));
   }
 };
 
@@ -83,4 +103,23 @@ TEST(a_server_killed_lets_everyone_go_once) {
   CHECK(o.said.size() == 1);
   o.with();
   CHECK(o.said.size() == 1);
+}
+
+// The servers folder's masters are told as the server's own `sv_master1` is, up and down.
+TEST(a_shared_master_is_told_beside_the_server_s_own) {
+  Owned o;
+  Sent sent;
+  o.serve.host.socket = &sent.socket;
+  o.owner.shared_masters = {"10.0.0.9:27950"};
+  o.with("sv_master1", "10.0.0.8:27950");
+  const auto none = [](const std::string&) { return false; };
+  cn::rtcw_owner_after(o.owner, o.serve, 1000000, true, none, o.said);
+  CHECK(sent.all.empty());  // offline: nobody
+  cn::rtcw_owner_after(o.owner, o.serve, 1000000, false, none, o.said);
+  CHECK(sent.all.size() == 2);
+  if (sent.all.size() != 2) return;
+  CHECK(sent.all[0].first == "10.0.0.8:27950" && sent.all[1].first == "10.0.0.9:27950");
+  CHECK_MSG(sent.all[1].second.starts_with("heartbeat Wolfenstein-1"), sent.all[1].second);
+  cn::rtcw_owner_closes(o.owner, o.serve);
+  CHECK(sent.all.size() == 4 && sent.all[3].second.starts_with("heartbeat WolfFlatline-1"));
 }

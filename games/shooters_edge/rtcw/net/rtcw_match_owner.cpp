@@ -25,7 +25,9 @@ constexpr const char* kDown = "WolfFlatline-1";
 
 void tell_masters(RtcwMatchOwner& owner, RtcwMpServe& serve, int64_t now_us, const char* word,
                   bool now, std::vector<std::string>& said) {
-  g3::MastersNow told{.names = owner.set.masters, .port = kMasterPort, .game_word = word};
+  std::vector<std::string> names(owner.set.masters.begin(), owner.set.masters.end());
+  names.insert(names.end(), owner.shared_masters.begin(), owner.shared_masters.end());
+  g3::MastersNow told{.names = names, .port = kMasterPort, .game_word = word};
   told.listed = owner.set.listed;
   told.clients = g3::server_people(serve.host.end);
   told.max_clients = serve.host.end.config.max_clients;

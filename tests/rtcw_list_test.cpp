@@ -1,13 +1,17 @@
 // ge:summary Tests of Return to Castle Wolfenstein's servers as the engine's server list reads them
-// ge:keywords rtcw server-list getstatus getservers master rtcw_query match-kind
+// ge:keywords rtcw server-list getstatus getservers master rtcw_query match-kind shipped-masters
 // ge:skill net testing
 #include "shooters_edge/rtcw/net/rtcw_list.hpp"
 
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_masters.hpp"
+#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 
 namespace gn = ge::net;
 using shooters_edge::net::rtcw_query;
@@ -82,4 +86,20 @@ TEST(a_servers_protocol_says_whose_it_is) {
   CHECK(plays("60") == Plays::yes && plays("57") == Plays::yes && plays("49") == Plays::yes);
   CHECK(plays("68") == Plays::no && plays("48") == Plays::no);
   CHECK(shooters_edge::net::rtcw_plays({}) == Plays::maybe);
+}
+
+// A fresh install asks the masters the module ships, and its server reads the shared folder.
+TEST(the_game_ships_its_masters_and_its_server_reads_the_shared_folder) {
+  const shooters_edge::net::NetModule* m = shooters_edge::net::net_module("rtcw");
+  CHECK(m != nullptr);
+  if (m == nullptr) return;
+  CHECK(m->asks.shipped.size() == std::size(ge::classic::kRtcwMasters) && m->tv_own_masters);
+  for (const gn::ShippedServer& s : m->asks.shipped) {
+    CHECK_MSG(std::string_view(s.game) == "rtcw", s.name);
+    gn::Address numeric;  // a name, so a move of the master's host is followed
+    CHECK_MSG(!gn::parse_address(s.address, numeric), s.address);
+  }
+  const ge::server::ServerGame& game = shooters_edge::net::rtcw_server_game();
+  CHECK(std::string_view(game.shared_game) == "rtcw" && game.data_folder != nullptr);
+  CHECK(game.data_folder().empty());  // a test tells no folder, so no master hears of it
 }

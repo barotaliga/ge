@@ -1,0 +1,52 @@
+{
+  "format": "demo-metadata",
+  "version": "1.0",
+  "generator": {"name": "example", "version": "1"},
+  "generated": "2026-12-30T12:00:00Z",
+  "filename": "ctf_q2ctf1.dm2",
+  "size": 2210456,
+  "sha256": "0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f0d4f",
+  "modified": "2026-11-02T21:15:00Z",
+  "game": "quake2",
+  "mod": {"id": "ctf"},
+  "recording": {"type": "dm2", "protocol": 34, "view": "player", "seen_by": [2]},
+  "server": {"name": "Example CTF"},
+  "start": "2026-11-02T20:54:12Z",
+  "duration_ms": 1215000,
+  "maps": ["q2ctf1"],
+  "players": [
+    {
+      "id": 1,
+      "name": "gus",
+      "present": [{"from_ms": 0, "to_ms": 1215000, "as": "player", "team": "red"}]
+    },
+    {
+      "id": 2,
+      "name": "hal",
+      "present": [{"from_ms": 0, "to_ms": 1215000, "as": "player", "team": "blue"}]
+    }
+  ],
+  "matches": [
+    {
+      "map": "q2ctf1",
+      "map_title": "McKinley Revival",
+      "mode": "ctf",
+      "start_ms": 0,
+      "end_ms": 1200000,
+      "cut_start": true,
+      "end": "limit",
+      "teams": [{"name": "blue", "score": 3}, {"name": "red", "score": 1}],
+      "players": [
+        {
+          "player": 2,
+          "team": "blue",
+          "score": 57,
+          "ping_ms": 35,
+          "stats": {"captures": 2}
+        },
+        {"player": 1, "team": "red", "score": 41, "ping_ms": 48}
+      ],
+      "winner": {"team": "blue"}
+    }
+  ]
+}

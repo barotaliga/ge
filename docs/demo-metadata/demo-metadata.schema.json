@@ -1,0 +1,756 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/barotaliga/ge/main/docs/demo-metadata/demo-metadata.schema.json",
+  "title": "Demo metadata 1.0",
+  "description": "What a recording of a game says about itself: one demo, or an index of many. The text beside this file (README.md) explains every member.",
+  "type": "object",
+  "required": ["format", "version"],
+  "oneOf": [
+    {
+      "title": "One demo",
+      "properties": {
+        "format": {"const": "demo-metadata"},
+        "version": {"$ref": "#/$defs/version"}
+      },
+      "allOf": [{"$ref": "#/$defs/demo"}]
+    },
+    {
+      "title": "An index of demos",
+      "properties": {
+        "format": {"const": "demo-metadata-index"},
+        "version": {"$ref": "#/$defs/version"},
+        "generator": {"$ref": "#/$defs/generator"},
+        "generated": {"$ref": "#/$defs/date"},
+        "detail": {"enum": ["full", "summary", null]},
+        "url": {"type": ["string", "null"]},
+        "demos": {"type": "array", "items": {"$ref": "#/$defs/demo"}}
+      },
+      "required": ["demos"]
+    }
+  ],
+  "$defs": {
+    "date": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
+    },
+    "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "sources": {
+      "type": ["object", "null"],
+      "additionalProperties": {
+        "enum": [
+          "recorded",
+          "calculated",
+          "inferred",
+          "external"
+        ]
+      }
+    },
+    "generator": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {"type": "string"},
+            "version": {"type": ["string", "null"]}
+          },
+          "required": ["name"]
+        },
+        {"type": "null"}
+      ]
+    },
+    "colors": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 0}},
+    "weapon": {
+      "type": "object",
+      "properties": {
+        "shots": {"type": ["integer", "null"], "minimum": 0},
+        "hits": {"type": ["integer", "null"], "minimum": 0},
+        "team_hits": {"type": ["integer", "null"], "minimum": 0},
+        "accuracy_pct": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "blast_hits": {"type": ["integer", "null"], "minimum": 0},
+        "blast_hits_hurt": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "blast_pct": {"type": ["number", "null"], "minimum": 0},
+        "kills": {"type": ["integer", "null"], "minimum": 0},
+        "team_kills": {"type": ["integer", "null"], "minimum": 0},
+        "suicides": {"type": ["integer", "null"], "minimum": 0},
+        "deaths": {"type": ["integer", "null"], "minimum": 0},
+        "armed_kills": {"type": ["integer", "null"], "minimum": 0},
+        "damage_given": {"type": ["integer", "null"], "minimum": 0},
+        "damage_team": {"type": ["integer", "null"], "minimum": 0},
+        "damage_self": {"type": ["integer", "null"], "minimum": 0},
+        "damage_raw_given": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "damage_raw_team": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "damage_raw_self": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "picked_up": {"type": ["integer", "null"], "minimum": 0},
+        "picked_up_new": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "picked_up_map": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "picked_up_map_new": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "dropped": {"type": ["integer", "null"], "minimum": 0},
+        "handed_over": {"type": ["integer", "null"], "minimum": 0},
+        "held_ms": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "taken": {"type": ["integer", "null"], "minimum": 0},
+        "held_ms": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "stats": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kills": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "spawn_kills": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "team_kills": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "suicides": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "world_deaths": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "spree_max": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "quad_spree_max": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "damage_given": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "damage_taken": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "damage_team": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "damage_self": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "damage_world": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "damage_raw_given": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "damage_raw_taken": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "damage_raw_team": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "damage_raw_self": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "damage_given_armed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "damage_team_armed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "speed_avg": {
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "speed_max": {
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "ping_min_ms": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "ping_avg_ms": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "ping_max_ms": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "control_ms": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "captures": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "flags_taken": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "flags_returned": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "flag_defends": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "carrier_defends": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "flag_carriers_killed": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "flag_points": {"type": ["integer", "null"]},
+            "weapons": {
+              "type": ["object", "null"],
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/weapon"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-z0-9_]+$"
+              }
+            },
+            "items": {
+              "type": ["object", "null"],
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-z0-9_]+$"
+              }
+            },
+            "awards": {
+              "type": ["object", "null"],
+              "additionalProperties": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "stretch": {
+      "type": "object",
+      "properties": {
+        "from_ms": {"type": "integer", "minimum": 0},
+        "to_ms": {"type": "integer", "minimum": 0},
+        "as": {"enum": ["player", "spectator"]},
+        "team": {"type": ["string", "null"]},
+        "sources": {"$ref": "#/$defs/sources"}
+      },
+      "required": ["from_ms", "to_ms", "as"]
+    },
+    "player": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "name": {"type": "string", "minLength": 1},
+        "raw_name": {"type": ["string", "null"]},
+        "names": {
+          "type": ["array", "null"],
+          "items": {"type": "string"}
+        },
+        "bot": {"type": ["boolean", "null"]},
+        "account": {"type": ["string", "null"]},
+        "country": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Z]{2}$"
+        },
+        "colors": {"$ref": "#/$defs/colors"},
+        "present": {
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/stretch"}
+        },
+        "sources": {"$ref": "#/$defs/sources"}
+      },
+      "required": ["id", "name"]
+    },
+    "team": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "raw_name": {"type": ["string", "null"]},
+        "colors": {"$ref": "#/$defs/colors"},
+        "score": {"type": ["integer", "null"]},
+        "stats": {"$ref": "#/$defs/stats"},
+        "sources": {"$ref": "#/$defs/sources"}
+      },
+      "required": ["name"]
+    },
+    "match_player": {
+      "type": "object",
+      "properties": {
+        "player": {"type": "integer", "minimum": 1},
+        "team": {"type": ["string", "null"]},
+        "score": {"type": ["integer", "null"]},
+        "deaths": {"type": ["integer", "null"], "minimum": 0},
+        "ping_ms": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "handicap_pct": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "played_ms": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "left": {"type": ["boolean", "null"]},
+        "stats": {"$ref": "#/$defs/stats"},
+        "sources": {"$ref": "#/$defs/sources"}
+      },
+      "required": ["player"]
+    },
+    "match": {
+      "type": "object",
+      "properties": {
+        "map": {"type": "string", "minLength": 1},
+        "map_title": {"type": ["string", "null"]},
+        "mode": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "mode_name": {"type": ["string", "null"]},
+        "start": {"$ref": "#/$defs/date"},
+        "start_ms": {"type": ["integer", "null"], "minimum": 0},
+        "end_ms": {"type": ["integer", "null"], "minimum": 0},
+        "intermission_ms": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "duration_ms": {"type": ["integer", "null"], "minimum": 0},
+        "cut_start": {"type": ["boolean", "null"]},
+        "cut_end": {"type": ["boolean", "null"]},
+        "end": {
+          "enum": [
+            "limit",
+            "forfeit",
+            "aborted",
+            "completed",
+            "failed",
+            null
+          ]
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "time_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "score": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "rounds": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "overtimes": {"type": ["integer", "null"], "minimum": 0},
+        "pauses": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "to_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["from_ms", "to_ms"]
+          }
+        },
+        "teams": {
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/team"}
+        },
+        "players": {
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/match_player"}
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "team": {
+                  "type": "string"
+                },
+                "player": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "maxProperties": 1
+            },
+            {"type": "null"}
+          ]
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "skill": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "monsters": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "monsters_total": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "secrets": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "secrets_total": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "sources": {"$ref": "#/$defs/sources"}
+      },
+      "required": ["map"]
+    },
+    "demo": {
+      "type": "object",
+      "properties": {
+        "format": {"type": "string"},
+        "version": {"type": "string"},
+        "generator": {"$ref": "#/$defs/generator"},
+        "generated": {"$ref": "#/$defs/date"},
+        "filename": {
+          "type": "string",
+          "pattern": "^(?!/)(?![A-Za-z]:)(?!(.*/)?\\.{0,2}(/|$))[^\\\\]+$"
+        },
+        "size": {"type": ["integer", "null"], "minimum": 0},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "modified": {"$ref": "#/$defs/date"},
+        "content_sha256": {"$ref": "#/$defs/sha256"},
+        "url": {"type": ["string", "null"]},
+        "game": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "mod": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "recording": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[a-z0-9_]+$"
+                },
+                "protocol": {
+                  "type": [
+                    "integer",
+                    "string",
+                    "null"
+                  ]
+                },
+                "view": {
+                  "enum": [
+                    "player",
+                    "spectator",
+                    "multiview",
+                    null
+                  ]
+                },
+                "seen_by": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "program": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "complete": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "sources": {
+                  "$ref": "#/$defs/sources"
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "server": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "raw_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "program": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "settings": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "sources": {
+                  "$ref": "#/$defs/sources"
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "start": {"$ref": "#/$defs/date"},
+        "duration_ms": {"type": ["integer", "null"], "minimum": 0},
+        "title": {"type": ["string", "null"]},
+        "event": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "tags": {
+          "type": ["array", "null"],
+          "items": {"type": "string"}
+        },
+        "maps": {
+          "type": ["array", "null"],
+          "items": {"type": "string"}
+        },
+        "players": {
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/player"}
+        },
+        "matches": {
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/match"}
+        },
+        "problems": {
+          "type": ["array", "null"],
+          "items": {"type": "string"}
+        },
+        "sources": {"$ref": "#/$defs/sources"}
+      },
+      "required": ["filename", "game"]
+    },
+    "version": {"type": "string", "pattern": "^1\\.[0-9]+$"}
+  }
+}

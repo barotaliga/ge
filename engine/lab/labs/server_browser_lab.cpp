@@ -82,7 +82,9 @@ net::ServerInfo a_server(core::Rng& rng, size_t i) {
   s.locked = pick(12) == 0;
   for (int p = 0; p < s.players; p++) {
     net::ServerPlayer who;
-    who.name = std::string(kNames[pick(7)]) + std::to_string(pick(90));
+    // One draw a statement: in one expression each compiler draws in an order of its own.
+    who.name = kNames[pick(7)];
+    who.name += std::to_string(pick(90));
     who.team = s.mode == "4on4" ? (p % 2 == 0 ? "red" : "blue") : "";
     who.frags = pick(60);
     who.ping_ms = 10 + pick(90);

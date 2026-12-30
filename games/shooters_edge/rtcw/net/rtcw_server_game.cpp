@@ -22,6 +22,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/rules_settings.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
@@ -155,6 +156,8 @@ gs::ServerGame made() {
   s.name_count = int(std::size(ge::gen3::kServerSettingNames));
   s.command_names = ge::gen3::kServerCommandNames;
   s.command_name_count = int(std::size(ge::gen3::kServerCommandNames));
+  s.data_folder = shared_data;
+  s.shared_game = "rtcw";
   s.create = create;
   s.destroy = destroy;
   s.frame_seconds = Hand<&gs::ServerGame::frame_seconds>::on;

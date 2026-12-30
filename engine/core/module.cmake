@@ -9,7 +9,7 @@ add_library(ge_core STATIC ${GE_LIBM_VENDORED} engine/core/libm/pow.cpp
   engine/core/solar.cpp engine/core/moon.cpp engine/core/output.cpp engine/core/num_text.cpp engine/core/parallel.cpp
   engine/core/thread_name.cpp engine/core/side_work.cpp engine/core/busy.cpp engine/core/replace_file.cpp engine/core/read_file.cpp
   engine/core/shared_file.cpp engine/core/search_words.cpp
-  engine/core/json_read.cpp engine/core/json_write.cpp engine/core/inflate.cpp
+  engine/core/json_read.cpp engine/core/json_write.cpp engine/core/json_tree.cpp engine/core/inflate.cpp
   engine/core/deflate.cpp)
 target_include_directories(ge_core PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine>)
 target_compile_features(ge_core PUBLIC cxx_std_20)
