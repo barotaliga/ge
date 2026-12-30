@@ -284,6 +284,12 @@ void Q3Fallen::note_blows(const Q3Scene& scene) {
     round(effects::BloodBy::pellet, l.count, mul(l.at, 1.0 / l.count), l.way);
 }
 
+void Q3Fallen::forget() {
+  clear_fallen(bodies_);
+  living_.clear();
+  blows_.clear();
+}
+
 void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
   torn_.clear();
   drips_.clear();

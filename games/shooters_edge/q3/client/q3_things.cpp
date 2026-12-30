@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things.hpp"
 
+#include <utility>
+
 #include "shooters_edge/client/death_view.hpp"
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
@@ -71,6 +73,16 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   if (lent_) return lent_frame(f);
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
+  // A jump in time (a recording sought): every clip begun, every body and every piece in the air
+  // belongs to the moment left. Kept, a clip's start would lie ahead of the clock after a jump
+  // back, and its figure stand in its first frame until the clock came there again.
+  if (std::exchange(jumps_, f.fx->jumps) != f.fx->jumps) {
+    memory_.clear();
+    wounds_.clear();
+    was_dead_.clear();
+    fallen_.forget();
+    effects_.forget();
+  }
   scene = with_own_shots(f, *scene);
   wear_ = scene->wear;
   // The scene's clock a frame ago; the same clock drawn twice is one frame.

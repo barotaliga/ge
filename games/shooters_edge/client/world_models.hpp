@@ -468,6 +468,7 @@ struct FallenFigures {
   FallenPool pool;
   std::vector<FallenLook> looks;  // a place each
   std::unordered_map<int, LivingFigure> living;
+  uint32_t jumps = 0;                       // FallIn::jumps as the last frame had it
   std::vector<Placed> placed;               // the frame's list, the dead in it the bodies they are
   std::vector<FallenMover> movers;          // the brush models standing this frame
   std::vector<ge::core::Vec3> now, before;  // scratch

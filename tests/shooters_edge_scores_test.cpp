@@ -162,4 +162,18 @@ TEST(the_scores_key_over_a_watched_demo_shows_its_strip_or_its_board) {
   cl::draw_watched_scores(dl, ds, art, 640, 400, true, false, board);
   t = texts();
   CHECK(std::find(t.begin(), t.end(), "bo") != t.end());
+  // Nothing held: none while it is played, the same board by itself at its end.
+  const auto watched = [&](bool scores_on) {
+    dl.begin(640, 400);
+    cl::draw_watched_screens(dl, ds, art, 640, 400, cl::kPrintSpeed, keys, board, 0, scores_on);
+    const std::vector<std::string> now = texts();
+    return std::find(now.begin(), now.end(), "bo") != now.end();
+  };
+  CHECK(!watched(true));
+  ds.intermission = true;
+  CHECK(watched(true) && !watched(false));
+  ds.ended_at = 600;
+  CHECK(watched(true));
+  ds.protocol = 34;  // Quake II's own layout stands there
+  CHECK(!watched(true));
 }

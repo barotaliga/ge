@@ -152,6 +152,7 @@ struct Play final : DemoModuleState {
   std::array<std::string, kQ3TeamSaidKept> team_lines;
   std::vector<Q3TeamMate> mates;  // as the last `tinfo` told
   std::unique_ptr<DemoModuleState> clone() const override { return std::make_unique<Play>(*this); }
+  void take_view(DemoState& s) const override;  // q3_demo_play.cpp
 };
 
 inline Play* play_of(Demo& d) { return static_cast<Play*>(d.module_state.state.get()); }

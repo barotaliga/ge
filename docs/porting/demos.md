@@ -94,6 +94,11 @@ right at the start, since each is hard to add under a finished scan:
    `MomentFeed`; the picture has its own reader that can seek anywhere in what was received.
 7. **Seeking backwards leaves nothing behind**: sounds, corpses, particles, kill lines and the HUD's
    timers are those of the time sought. A replay seeks twice, so a fault here shows in every one.
+   The signal is a count, `DemoPlayback::jumps`, handed to every drawer as `FxFrame::jumps`: one that
+   keeps anything per entity between frames (a clip's start, a wound, a body falling) remembers the
+   count it last drew at and forgets it all when the count differs. A clock is no signal: the
+   window's never goes back, and an entity that died at the time left is alive at the time sought.
+   Marks on walls stay.
 8. **`last_action_s`** is the last fight on or near the player followed (a shot that hit, damage, a
    kill, a flag taken), not any shot in the match, or it is never quiet. `hold` is set on the
    scoreboard, in a menu, on the live map, between maps, in a benchmark and in a film, whose length
@@ -155,6 +160,15 @@ replay opens before the shot, and the picture comes back to where it left
 
 - An item's return as an event in Quake II's recordings; Quake II's effects carry no normal.
 
+## The end of a match, and the pointer
+
+A recording that ends in an intermission shows its scores over the intermission's view with no key
+held, as a player there saw them: the shared board for the games without a screen of their own
+(`draw_watched_scores`), the game's own where it has one (`DemoState::module_view`, Quake II's
+layout). The mouse pointer is worn for three seconds after it moved or a key, and while paused
+(`playback_pointer_shown`): with the play bar where that comes and goes, and also where a game's
+bar never shows or always does (Quake II's `scr_demobar`). Over a menu or the console it stays.
+
 ## Labs and tests
 
 `se-demo`, `se-demos`, `se-demo-convert`, `se-demo-pack`, `se-demo-eyes`, `se-demo-smooth`,
@@ -164,6 +178,11 @@ replay opens before the shot, and the picture comes back to where it left
 
 ## Lessons
 
+- A reader's copy (a seek's snapshot) is its own: what a frame's view points at inside the reader it
+  came from is pointed into the copy (`DemoModuleState::take_view`), or a seek that lands on the
+  snapshot reads freed memory.
+- A server's recording says only what changed, so a player who left keeps his last figure: a slot
+  with no name is nobody.
 - Each game's demo format is its own; the multiview machinery is shared where it can be; what a
   player does with a demo is the same everywhere.
 - A recording's highlights need every player's stats in the recording: check before building the

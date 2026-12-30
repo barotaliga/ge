@@ -162,6 +162,33 @@ void begin_live(DemoPlayback& p, Timedemo& t, const TvLive& live) {
 
 }  // namespace
 
+void note_eyes(DemoReplays& r, int slot, double playhead_s) {
+  constexpr size_t kMostSpans = 128;
+  constexpr double kPlayedS = 1;  // a longer step is a jump
+  if (!r.eyes.empty()) {
+    DemoReplays::Eyes& last = r.eyes.back();
+    const double step = playhead_s - last.to_s;
+    if (step >= 0 && step <= kPlayedS) {
+      last.to_s = playhead_s;
+      if (last.slot == slot) return;
+    }
+  }
+  if (r.eyes.size() >= kMostSpans) r.eyes.erase(r.eyes.begin());
+  r.eyes.push_back({slot, playhead_s, playhead_s});
+}
+
+void drop_watched_streaks(const DemoReplays& r, std::vector<gr::Highlight>& list) {
+  for (gr::Highlight& h : list) {
+    if (!(h.replay_worth > 0) || h.kind != "streak") continue;
+    const auto watched = std::count_if(h.beats.begin(), h.beats.end(), [&](double beat) {
+      return std::any_of(r.eyes.begin(), r.eyes.end(), [&](const DemoReplays::Eyes& e) {
+        return e.slot == h.subject && beat >= e.from_s && beat <= e.to_s;
+      });
+    });
+    if (watched * 2 > static_cast<std::ptrdiff_t>(h.beats.size())) h.replay_worth = 0;
+  }
+}
+
 void replays_reset(DemoReplays& r) {
   r.aside.reset();
   gr::LiveView view;
@@ -177,6 +204,7 @@ void replays_reset(DemoReplays& r) {
   r.blocks.clear();
   r.header_end = r.blocks_end = 0;
   r.away = false;
+  r.eyes.clear();
 }
 
 Timedemo& watched_demo(DemoPlayback& p, Timedemo& t) {
@@ -227,6 +255,8 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   if (!std::exchange(r.found, true))
     r.moments = demo_highlights(p.scan, every_player(t.demo) ? -1 : p.scan.tracked).list;
   ge::shooter::keep_big_replays(r.moments);
+  if (!replay_on(r)) note_eyes(r, s.player, t.timeline.t);
+  drop_watched_streaks(r, r.moments);
 
   gr::ViewerFace& face = p.overlays;
   to_face(p, face);
@@ -252,7 +282,7 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   r.played = plan.play_s;
   TimedemoStep out = TimedemoStep::frame;
   if (plan.seek_s) {
-    p.jumped = true;
+    p.jumps++;
     out = demo_seek(t, *plan.seek_s, error);
     if (out == TimedemoStep::end) out = TimedemoStep::frame;
   }
@@ -286,6 +316,8 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
     gr::live_offer(r.view, settled);
   else if (!settled.empty())
     r.view.latest = settled.back();
+  if (!replay_on(r)) note_eyes(r, t.demo.state.player, t.timeline.t);
+  drop_watched_streaks(r, r.view.offered);
   p.plan = scan.plan();
   p.plan_state = 1;
 
@@ -323,7 +355,7 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
   // The camera: another player's eye is another recording where the broadcast writes one eye.
   if (live.eye != nullptr) {
     const bool begins = plan.follow >= 0 && plan.seek_s && (!was_on || r.on_track != plan.follow);
-    if (plan.follow < 0 || begins) take_back(r, t);
+    if ((plan.follow < 0 || begins) && r.aside != nullptr) take_back(r, t), p.jumps++;
     if (begins && t.demo.state.player != plan.follow) {
       Timedemo eye;
       if (other_eye(r, t, live, watch.stream, plan.follow, r.view.on.from_s, r.view.on.to_s, eye)) {
@@ -343,7 +375,7 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
   if (!plan.home) r.played = plan.play_s;
   TimedemoStep out = TimedemoStep::frame;
   if (plan.seek_s) {
-    p.jumped = true;
+    p.jumps++;
     p.watched = nullptr;
     p.shown_until = std::max(p.shown_until, r.view.mode == gr::LiveMode::behind ? now_s + 1 : 0);
     out = demo_seek(t, *plan.seek_s, error);

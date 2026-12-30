@@ -211,7 +211,10 @@ rules (`docs/porting/demos.md` § Action replays and autotrack).
 | Never of | a moment not yet on screen, or over a minute old | a moment not played through since the last jump |
 
 In both a moment plays by itself once at most and 15 s after the last replay, the one worth most
-first, and only with `demo_replays` on and the picture at the match's own pace.
+first, and only with `demo_replays` on and the picture at the match's own pace. A streak watched
+through the killer's own eyes (more than half of its kills) is not played again by itself: the
+watcher has just seen it as it was. R still shows it, and an air gib plays all the same, since its
+flight is over before one knows it was there.
 
 THE GAME'S HALF: its events, rules and weights; a recording it can seek (a live one apart from the
 scan at the newest bytes); the time of the last thing worth watching as it happens (`last_action_s`)

@@ -4,10 +4,13 @@
 // ge:summary Test: entlist's lines and order, enthide by number and model, entshow
 // ge:keywords test recipe entlist enthide entshow entities-in-view
 // ge:skill window-recipes testing
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 
 namespace cl = shooters_edge::client;
@@ -67,4 +70,26 @@ TEST(a_figure_the_eye_stands_in_is_not_drawn) {
   CHECK(cl::encloses_eye({160, 128, 248}, {160, 128, 270}));
   CHECK(!cl::encloses_eye({160, 128, 248}, {160, 180, 270}));  // a step beside it: drawn
   CHECK(!cl::encloses_eye({160, 128, 200}, {160, 128, 270}));  // an item at the feet: drawn
+}
+
+TEST(a_player_who_left_the_match_stands_nowhere_in_a_servers_recording) {
+  // Such a recording says of a slot only what changed: one left empty keeps its last figure.
+  cl::DemoState s = world();
+  s.format = cl::DemoFormat::multiview;
+  s.player = -1;
+  for (const size_t slot : {0u, 1u}) {
+    s.players[slot].present = true;
+    s.players[slot].model = 3;
+    s.players[slot].origin = {900.0f + 100.0f * static_cast<float>(slot), 0, 0};
+  }
+  const auto placed = [&s](int entity) {
+    std::vector<cl::Placed> out;
+    cl::demo_placed(s, out, true);
+    return std::ranges::any_of(out, [entity](const cl::Placed& p) { return p.entity == entity; });
+  };
+  s.names[0] = "stays";
+  CHECK(placed(1));
+  CHECK(!placed(2));
+  s.names[1] = "came back";
+  CHECK(placed(2));
 }

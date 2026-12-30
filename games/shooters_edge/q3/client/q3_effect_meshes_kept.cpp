@@ -101,6 +101,18 @@ float Q3EffectMeshes::pace(const Q3SceneEffect& e) const {
                                            : 1.0f;
 }
 
+void Q3EffectMeshes::forget() {
+  kept_.clear();
+  gibs_.clear();
+  gib_flights_.clear();
+  gib_dropping_.clear();
+  shells_.clear();
+  shelled_ms_.clear();
+  hasted_ms_.clear();
+  trail_ms_.clear();
+  plums_.clear();
+}
+
 void Q3EffectMeshes::begin(const Q3Scene& scene) {
   now_ms_ = scene.time_ms;
   muzzles_.clear();

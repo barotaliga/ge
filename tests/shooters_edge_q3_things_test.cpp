@@ -435,6 +435,35 @@ TEST(a_figure_back_in_the_frame_stands_whole_and_faces_the_way_it_looks) {
   CHECK(back[0] < 0.6f);
 }
 
+TEST(a_figure_runs_on_after_a_recording_jumps_back) {
+  // A figure running since 60 s, sought back to 5 s where it runs the same clip.
+  const auto legs = [](Stage& stage, int32_t time_ms) {
+    sc::Q3Scene scene;
+    scene.time_ms = time_ms;
+    scene.figures.push_back(standing(3, 0, 64));
+    scene.figures[0].pose.legs_anim = gc::kQ3LegsRun;
+    const sc::ThingsDrawn drawn = stage.frame(scene);
+    std::vector<float> at;
+    if (!drawn.meshes.empty())
+      for (const ba::SceneVertex& v : drawn.meshes[0].vertices)
+        at.insert(at.end(), {v.pos[0], v.pos[1], v.pos[2]});
+    return at;
+  };
+  Stage stage;
+  CHECK(stage.open());
+  for (int32_t t = 60000; t < 60200; t += 16) legs(stage, t);
+  stage.fx.jumps++;
+  int moved = 0;
+  std::vector<float> was = legs(stage, 5000);
+  CHECK(!was.empty());
+  for (int32_t t = 5016; t < 6000; t += 16) {
+    std::vector<float> now = legs(stage, t);
+    if (now != was) moved++;
+    was = std::move(now);
+  }
+  CHECK_MSG(moved > 3, "moved in " + std::to_string(moved) + " of 62 frames");
+}
+
 TEST(the_debug_switches_tell_each_figure_set_afresh_and_each_clip_it_starts) {
   Stage stage;
   CHECK(stage.open());

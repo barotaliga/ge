@@ -273,6 +273,7 @@ void run(gl::Lab& lab) {
     for (const std::string& line : lines) se::told_frag(film.hud, line, film_s);
 
     const cl::DemoState& s = cl::demo_drawn(t);
+    cl::demo_fx_jump(p.jumps, read, film.demo_fx, film.fx_state, film.fx);
     if (!film.world || s.models.size() != film.world_models ||
         cl::figures_due(film.world.get(), film.made, read, true)) {
       film.world.reset();
