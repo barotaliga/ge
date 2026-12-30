@@ -34,6 +34,7 @@ namespace gr = ge::render;
 namespace gw = ge::water;
 namespace ls = ge::lab::liquid_scene;
 using gl::Det;
+constexpr double kHallCd = 3000;  // cd/m^2: the eye in a lit hall, by the frame's own white
 constexpr uint8_t kConcrete[3] = {118, 114, 104};
 const std::vector<std::string> kSlimes = {"slime", "slime-gel", "slime-mucus", "slime-sludge",
                                           "slime-tar"};
@@ -81,8 +82,8 @@ void run(gl::Lab& lab) {
     // The same deterministic numbers as a run with pictures, so the digest is the same on every
     // row.
     lab.note("No GPU adapter on this machine: no pictures.");
-    ls::placeholders(
-        lab, {"looks", "close", "glow", "gel", "gale", "reflections", "from-below", "acid"});
+    ls::placeholders(lab, {"looks", "close", "glow", "gel", "gale", "reflections", "from-below",
+                           "acid", "hall"});
     ls::checked(lab, 0, 0);
     return;
   }
@@ -353,6 +354,50 @@ void run(gl::Lab& lab) {
               "a pit punched into the surface with a boiling rim, froth and bright gas running "
               "out along the marbling's threads, a stain where it stood; then the froth thinning "
               "and the marbling closing over the place",
+              {}},
+             strip(pics, labels, 3), Det::measured);
+  }
+  // UNDER A ROOF: the acid by the room's light alone, from a lit hall to a dark one. Its glow must
+  // fall with the light: what glows as in a lit room reads as a lamp under the pool.
+  {
+    ge::gpu::Device& d = fresh();
+    ls::Scene s;
+    ls::make_scene(d, s, kConcrete, static_cast<uint32_t>(tw), static_cast<uint32_t>(th));
+    const gw::World world = ls::pit_world("slime", 0);
+    gr::LiquidLook look = *gr::find_liquid_look("slime");
+    look.open_sky = 0;
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> labels;
+    double shown[3] = {0, 0, 0};
+    const double rooms[3] = {0.6, 0.15, 0.03};
+    for (int i = 0; i < 3; ++i) {
+      look.room = rooms[i];
+      if (i == 0)
+        gr::add_liquid_body(d, s.liquids, world.bodies[0], look, 0, 0, 2 * ls::kHalf);
+      else
+        gr::set_liquid_body(d, s.liquids, 0, world.bodies[0], look, 0, 0, 2 * ls::kHalf);
+      gr::FrameView v =
+          ls::view_at(ls::kPitX, ls::kLevel + 1.7, ls::kPitZ - 9, 0, -0.45, -0.4, 2.0, t);
+      v.adapt_cd = kHallCd;
+      pics.push_back(ls::draw(d, s, v));
+      labels.push_back("ROOM " + ls::fixed(rooms[i], 2));
+      for (size_t k = 0; k < pics.back().rgba.size(); k += 4) {
+        const double g = pics.back().rgba[k + 1] / 255.0;
+        shown[i] += 4 * g * g / static_cast<double>(pics.back().rgba.size());
+      }
+      lab.metric("hall.room-" + ls::fixed(rooms[i], 2), shown[i], "", Det::measured);
+    }
+    if (!(shown[2] < 0.09 * shown[0] && shown[2] > 0)) {
+      lab.fail(
+          "the acid in a dark hall shows " + ls::fixed(shown[2] / shown[0], 2) +
+              " of what it does in a lit one",
+          "Check slime_glows (engine/render/wgsl/slime_read.wgsl) and what slime.wgsl scales by "
+          "it. Skill: water.");
+    }
+    lab.shot({"hall",
+              "THE ACID UNDER A ROOF",
+              "The toxic slime by a room's light alone (a share of a white face's), the eye held.",
+              "the same threads in each; bright in the lit hall, a glimmer in the dark one",
               {}},
              strip(pics, labels, 3), Det::measured);
   }
