@@ -223,7 +223,8 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   bool version_unfetched = false;  // the server would not hand out its version
   bool web_version = false;        // the server's version of the map asked from its web address
   bool map_refused = false;
-  ClientUpload up;  // a screenshot the server asked for
+  bool repo_took = false;  // the map sent came from a map repository
+  ClientUpload up;         // a screenshot the server asked for
 
   // Play.
   sh::MoveCmd cmds[3];

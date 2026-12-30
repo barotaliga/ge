@@ -7,8 +7,15 @@
 // game's hub shows the broadcast's Watch on that server's card.
 //
 // THE DELAY holds every block back by `delay_s` of the match's own time, so no viewer can call
-// positions to a player. A WATCHER DROPPED (the server restarted, refused it, or stopped) ends the
-// broadcast; the node waits `retry_s` and starts a new one, its viewers let go to join again.
+// positions to a player. A WATCHER DROPPED from the match (the server restarted or stopped) ends
+// the broadcast; once its viewers have seen the last of it, the node starts a new one and lets them
+// go to join again.
+//
+// A WATCHER NOT LET IN shows nothing: its viewers stay, told why (`tv_notice`,
+// shooters_edge/client/tv_live.hpp), while it tries again, `retry_s` later and then less and less
+// often. A server that checks its players' maps is answered with the map itself
+// (qw_watch_maps.hpp): the folders' copy, else the web sources' (`map_sources`), else the server's
+// own.
 //
 //   watch_tv_open(w, bind, server, cfg, error)   every frame: watch_tv_update(w, now_us)
 //   (or `up` and `down` opened by the caller, then watch_tv_start(w, server, cfg, now_us))
@@ -28,6 +35,7 @@
 
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/q1/net/qw_watch_maps.hpp"
 #include "shooters_edge/q1/net/qw_watcher.hpp"
 #include "tv/net_link.hpp"
 #include "tv/websocket.hpp"
@@ -43,6 +51,8 @@ struct WatchTvConfig {
   uint16_t web_port = 0;                   // the WebSocket viewers' TCP port (0: none)
   std::vector<gn::Address> masters;        // listed there as a TV node (none: unlisted)
   double retry_s = 5;                      // a dropped watcher joins again after this long
+  std::vector<std::string> map_folders;    // where the server's map is looked for
+  std::string map_sources;                 // web folders asked for one they lack (a list; "": none)
   uint64_t seed = 1;
 };
 
@@ -56,7 +66,13 @@ struct WatchTv {
   ge::tv::TvWeb web;
   bool has_web = false;
   int broadcasts = 0;            // started, counting the first
-  int64_t retry_at_us = -1;      // when the next broadcast starts (-1: one is on)
+  int joins = 0;                 // the watcher's
+  int64_t retry_at_us = -1;      // when the watcher joins next (-1: it is there)
+  WatchMaps maps;                // what the server's map check is answered with
+  bool web_refused = false;      // the web sources' copy was refused too: the server's own is left
+  int failed = 0;                // joins in a row that did not get into the match
+  std::string notice;            // what viewers with no picture are told, and
+  int64_t notice_to = -1;        // how many there were when they were
   std::vector<std::string> log;  // what happened, in the operator's words, oldest first
 };
 

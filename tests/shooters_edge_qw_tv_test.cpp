@@ -412,3 +412,46 @@ TEST(a_node_names_the_match_after_itself) {
   CHECK(cn::mv_apply(plain_state, info_record(relayed, true), &sent));
   CHECK(sent == info_record(relayed, true));
 }
+
+// A server that stops writing its own file of the match says so on its broadcast too, and the
+// broadcast goes on with the same level (seen on live servers after every match).
+TEST(a_recording_that_ends_does_not_end_the_broadcast) {
+  const std::vector<uint8_t> match = cl::write_multiview_match(cl::highlight_match());
+  std::vector<std::vector<uint8_t>> recs = records_of(match);
+  recs.pop_back();  // the recording's own end: put in the middle below, in both its places
+  std::vector<uint8_t> whole;
+  for (const auto& r : recs) whole.insert(whole.end(), r.begin(), r.end());
+  const std::vector<uint8_t> said = {8, 2, 'o', 'v', 'e', 'r', '\n', 0};
+  for (const bool after_words : {false, true}) {
+    for (const std::string& name : {std::string(), std::string("tv.eu")}) {
+      std::vector<uint8_t> body = after_words ? said : std::vector<uint8_t>{};
+      body.push_back(2);
+      for (const char c : std::string("EndOfDemo")) body.push_back(static_cast<uint8_t>(c));
+      body.push_back(0);
+      std::vector<uint8_t> end;
+      cn::mv_put_record(end, 0, cn::kMvAll, 0, 0, body);
+      std::vector<std::vector<uint8_t>> live = recs;
+      live.insert(live.begin() + static_cast<std::ptrdiff_t>(live.size() / 2), end);
+      cn::MvState s;
+      s.name = name;
+      std::vector<uint8_t> passed, plain, sent;
+      int ends = 0;
+      for (std::vector<uint8_t> r : live) {
+        CHECK_MSG(cn::mv_apply(s, r, &sent), s.why);
+        ends += cn::mv_go_on(s, r) ? 1 : 0;
+        passed.insert(passed.end(), sent.begin(), sent.end());
+        plain.insert(plain.end(), r.begin(), r.end());
+      }
+      CHECK(ends == 1);
+      CHECK_MSG(!s.broken, s.why);
+      CHECK(text_of(passed).find("EndOfDemo") == std::string::npos);
+      CHECK(text_of(plain).find("EndOfDemo") == std::string::npos);
+      std::string error;
+      const std::string want = end_state(whole, error, nullptr);
+      CHECK_MSG(end_state(passed, error, nullptr) == want, error);
+      CHECK_MSG(end_state(plain, error, nullptr) == want, error);
+      // Who opens the page now sees the match as it stands.
+      CHECK_MSG(end_state(cn::mv_catch_up(s), error, nullptr) == want, error);
+    }
+  }
+}

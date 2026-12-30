@@ -493,7 +493,10 @@ record names the server it watches (`source`, `tv::kSourceKey`). The hub lays th
 server's record (`poller_attach_broadcasts`, flagged `kStreamNamedByNode`, put back after every
 update; a source on loopback is the TV node's own host), so the server's card gets its Watch
 button, a classic server's too, which says nothing of broadcasts itself. A watcher the server drops
-ends the broadcast and a new one starts after `retry_s`. Checked end to end: our server with three
+ends the broadcast and a new one starts after `retry_s`. Most servers let in only those who hold
+their map, so `sehub` hands the watcher its map folders and web sources (`--maps`,
+`--map-sources`), and one that is still turned away keeps its viewers and tells them why
+(docs/tv.md § The watcher). Checked end to end: our server with three
 bots, `setv --watch` two seconds behind, the hub listing both, Watch in headless Chromium showing
 the match (`tests/shooters_edge_qw_watch_tv_test.cpp` does the same on the simulated network).
 

@@ -1159,6 +1159,13 @@ node under the game's protocol and naming its server under the `source` key, whi
 put Watch on that server's card (docs/hub.md § Watching in a browser). A dropped watcher ends the
 broadcast; after five seconds a new one starts and the node's viewers join it anew.
 
+THE SERVER'S MAP: a server that checks maps drops whoever cannot answer with its own map's
+checksum, spectators too, so the watcher holds the map (`qw_watch_maps.hpp`): each `--maps=`
+folder, the player's own install, the web folders of `--map-sources=`, then the server's own
+download. A version it refuses is passed over for the next. A watcher that is not let in keeps its
+viewers, who read the reason until it is (`tv_notice`), and tries again after 5 s, then less and
+less often, a minute apart at most.
+
 Quake II's half (a watcher on an unmodified Quake II server) waits on Quake II's network protocol
 (M18v9).
 

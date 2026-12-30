@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_qw_watch_test.cpp
 #include "shooters_edge/q1/net/qw_watch.hpp"
 
+#include <algorithm>
 #include <span>
 
 #include "shooters_edge/q1/net/qw_mv_state.hpp"
@@ -110,7 +111,7 @@ bool watch_take(StreamWatch& w, client::Demo& demo) {
   // Whole records; the frames before the newest record that starts one are handed over.
   size_t at = 0, frames_end = 0;
   int64_t records = 0, frames = 0, records_end = 0, frames_ended = 0;
-  bool over = false;  // the match's own disconnect came: nothing follows it
+  bool over = false;  // the last record ends the server's own recording: a frame is whole there
   for (;;) {
     MvRecord h;
     const MvSplit s = mv_record(std::span<const uint8_t>(w.held).subspan(at), h);
@@ -122,8 +123,13 @@ bool watch_take(StreamWatch& w, client::Demo& demo) {
       frames_ended = frames;
     }
     frames += h.ms != 0 ? 1 : 0;
-    over = h.size > 0 && (h.kind == kMvAll || h.kind == kMvRead) &&
-           w.held[at + h.body] == svc::disconnect;
+    over = false;
+    if (at >= w.read) {
+      const std::span<uint8_t> record = std::span<uint8_t>(w.held).subspan(at, h.whole);
+      mv_apply(w.match, record);
+      over = mv_go_on(w.match, record);
+      w.read = at + h.whole;
+    }
     at += h.whole;
     records++;
   }
@@ -138,6 +144,7 @@ bool watch_take(StreamWatch& w, client::Demo& demo) {
   demo.bytes.insert(demo.bytes.end(), w.held.begin(),
                     w.held.begin() + static_cast<std::ptrdiff_t>(frames_end));
   w.held.erase(w.held.begin(), w.held.begin() + static_cast<std::ptrdiff_t>(frames_end));
+  w.read -= std::min(w.read, frames_end);
   if (closed) return end(w, "the broadcast ended");
   return true;
 }

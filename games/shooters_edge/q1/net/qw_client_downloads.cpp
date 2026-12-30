@@ -138,6 +138,7 @@ void take_map_repo(QwClientEnd& c) {
   std::vector<uint8_t> bytes;
   if (c.models.size() < 2 || !ge::shooter::map_repo_file(done, &name, &bytes, &why)) return;
   const std::string& world = c.models[1];
+  c.repo_took = true;
   c.repo_said.push_back(world + " came from " + ge::shooter::map_repo_page(done));
   if (c.cfg.keep_file) c.cfg.keep_file(c.gamedir, name, bytes, nullptr);
   if (done.shape != ge::shooter::MapRepoShape::map) {

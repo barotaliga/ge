@@ -285,7 +285,9 @@ int main(int argc, char** argv) {
         if (program.entry < 0) continue;  // the first recording is still on its way
       } else if (!broadcast.open) {
         if (ge::web::ws_state(broadcast.socket) == ge::web::WsState::closed)
-          return fail("The broadcast stopped before the match was shown.");
+          return fail(
+              "The broadcast stopped before the match was shown. Load the page again to join it.",
+              cl::tv_notice(broadcast.watch));
         const std::string said =
             cl::tv_waiting_line(broadcast.live, broadcast.watch, static_cast<int64_t>(now_ms));
         if (waiting != said) ge::web::say(waiting = said);

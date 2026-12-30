@@ -299,12 +299,19 @@ void start_content(QwClientEnd& c) {
   // A map the game lacks whose server names its map repositories: asked of them before the server.
   ge::shooter::map_repo_cancel(c.repo);
   c.repo = {};
+  c.repo_took = false;
   if (c.cfg.fetch_map_repo && c.cfg.fetch_content && c.cfg.read_file && c.models.size() >= 2 &&
       !c.fetch_version && !has_file(c, c.models[1]) && c.models[1].starts_with("maps/") &&
       c.models[1].ends_with(".bsp")) {
     std::string game;
     std::vector<ge::shooter::MapRepo> repos;
-    if (ge::shooter::read_map_repo_told(info_get(c.serverinfo, "*maprepo"), &game, &repos)) {
+    bool named = ge::shooter::read_map_repo_told(info_get(c.serverinfo, "*maprepo"), &game, &repos);
+    if (!named && !c.cfg.map_repos.empty()) {
+      repos = ge::shooter::read_map_repos(c.cfg.map_repos);
+      game = ".";
+      named = !repos.empty();
+    }
+    if (named) {
       ge::shooter::MapRepoOptions o;
       o.http.user_agent = c.cfg.web.user_agent;
       ge::shooter::map_repo_start(c.repo, std::move(repos), std::move(game),
@@ -318,9 +325,11 @@ void start_content(QwClientEnd& c) {
         if (w == path) return;
       c.wanted_content.push_back(path);
     };
-    for (size_t i = 1; i < c.models.size(); i++)
+    const size_t models =
+        c.cfg.fetch_map_only ? std::min<size_t>(c.models.size(), 2) : c.models.size();
+    for (size_t i = 1; i < models; i++)
       if (!c.models[i].empty() && c.models[i][0] != '*') want(c.models[i]);
-    for (size_t i = 1; i < c.sounds.size(); i++)
+    for (size_t i = 1; !c.cfg.fetch_map_only && i < c.sounds.size(); i++)
       if (!c.sounds[i].empty()) want("sound/" + c.sounds[i]);
   }
   next_content_or_prespawn(c);

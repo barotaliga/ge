@@ -64,6 +64,12 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
   // THE CONTENT FETCHED before `prespawn`: the map and every model and sound of the lists the game
   // lacks (`read_file`, `files`), asked for one at a time; one the server refuses is passed over.
   bool fetch_content = true;
+  // Of the content the map alone, whose checksum the server asks for (a spectator that draws
+  // nothing).
+  bool fetch_map_only = false;
+  // Map repositories asked for a map the game lacks when the server names none (a setting's list,
+  // each asked at its top; genres/shooter/map_repo.hpp). "": none.
+  std::string map_repos;
   // A map the game lacks fetched as its MAP PACK when the server names one (`*mappack` in its
   // server info: only our own server does): that one file instead of the map and each of its
   // sounds and models, from the web address first, then the channel. Off, or a pack that does
