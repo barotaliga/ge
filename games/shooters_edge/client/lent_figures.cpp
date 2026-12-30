@@ -35,13 +35,17 @@ bool open_lent(const ge::classic::content::SearchPath& files, std::string_view n
                     .frames = r.frames,
                     .once = r.once,
                     .armed = r.armed});
-  return ge::classic::figure_bones(files,
-                                   {.folder = row->folder,
-                                    .skin = row->skin,
-                                    .head = row->head,
-                                    .weapon = row->weapon,
-                                    .runs = runs},
-                                   out, error);
+  const bool read = ge::classic::figure_bones(files,
+                                              {.folder = row->folder,
+                                               .skin = row->skin,
+                                               .head = row->head,
+                                               .weapon = row->weapon,
+                                               .runs = runs},
+                                              out, error);
+  if (!read && error.empty())
+    error = "no game loaded here holds its figure, " + std::string(row->folder) +
+            "body.mds; load its full game in SELECT GAME";
+  return read;
 }
 
 }  // namespace shooters_edge::client

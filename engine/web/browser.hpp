@@ -94,18 +94,20 @@ net::DatagramPipe ws_pipe(int socket, const net::Address& peer);
 enum class WtState : uint8_t { connecting, open, closed };
 // A WebTransport session to `url` (`https://host:port/path`), its certificate trusted by
 // `cert_hash` (64 hex digits; "" trusts the browser's own authorities): its number, or -1 when the
-// browser has no WebTransport or refused the URL.
+// browser has no WebTransport or refused the URL. The path tells the far end that this one reads
+// datagrams in pieces (net/pieces.hpp), which `wt_pipe` does.
 int wt_open(const std::string& url, const std::string& cert_hash);
 WtState wt_state(int session);
 // Why the session closed or never opened ("" while it is open).
 std::string wt_why(int session);
-// One datagram (at most webtransport's kMaxDatagram); false when the session is not open.
+// One datagram (at most webtransport's kMaxDatagram), as it is; false when the session is not open.
 bool wt_send(int session, std::span<const uint8_t> datagram);
-// The oldest datagram not taken yet; false when none has come.
+// The oldest datagram not taken yet, a piece as it came; false when none has come.
 bool wt_take(int session, std::vector<uint8_t>& datagram);
 void wt_close(int session);
 // The session as a transport's pipe (net::open_pipe_transport): every datagram sent goes into it,
-// whatever its address, and every one received is reported from `peer`.
+// whatever its address, and every one received is reported from `peer`. One too big for the session
+// goes as two pieces, and the far end's pieces are joined (net/pieces.hpp).
 net::DatagramPipe wt_pipe(int session, const net::Address& peer);
 
 // `line` in the page's status line and the console ("" clears the status line).
