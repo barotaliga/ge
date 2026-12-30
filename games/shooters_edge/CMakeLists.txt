@@ -329,7 +329,7 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
 foreach(name client_stage join_game map_repo_host match_record remote remote_commands remote_rulesets serverstatus
-             sheet tally remote_macros remote_predict remote_sheet remote_token remote_words voice_route)
+             sheet tally remote_macros remote_predict remote_sheet remote_token remote_words tv_pages voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
@@ -365,9 +365,9 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
-add_library(shooters_edge_hub STATIC hub/cards.cpp hub/looks.cpp hub/map_fetch.cpp hub/relay_names.cpp
-                                     hub/watch.cpp)
-target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter)
+add_library(shooters_edge_hub STATIC hub/cards.cpp hub/installs.cpp hub/looks.cpp hub/map_fetch.cpp
+                                     hub/plays.cpp hub/relay_names.cpp hub/watch.cpp)
+target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter ge_gamecli)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 # A version of a map is told by QuakeWorld's checksum (hub/map_fetch.cpp).
 target_compile_definitions(shooters_edge_hub PRIVATE
@@ -661,11 +661,15 @@ endif()
 # the web build's `shooters_edge_viewer/`, the folder a hub's --viewer=<dir> serves. Beside it the
 # player (`shooters_edge_play`, docs/hub.md § Playing in a browser): the same viewer that also
 # plays a match on the page against bots (web/play.cpp, its server Quake's), kept apart
-# so a page that only watches downloads no server.
+# so a page that only watches downloads no server. A game whose broadcast needs a reader its
+# network row hands over puts the hand-over in its own `<id>/web/*.cpp`, compiled into both.
 if(TARGET shooters_edge_client_gpu)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp LIBS shooters_edge_client_gpu ge_tv)
+  set(se_web_sources "")
+  se_module_sources(se_web_sources web)
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp ${se_web_sources}
+                    LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
   ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/play.cpp
-                            web/join.cpp
+                            web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv
                     DEFINES SE_WEB_PLAY=1)
 endif()

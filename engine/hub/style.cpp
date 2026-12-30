@@ -139,6 +139,7 @@ text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line)
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
 table.score td:first-child{border-radius:6px 0 0 6px}table.score td:last-child{border-radius:0 6px 6px 0}
 table.score td.own{box-shadow:inset -3px 0 var(--t)}
+table.score tr.on:not(.team) td:not(.own){background:rgba(255,255,255,.2)}
 tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}

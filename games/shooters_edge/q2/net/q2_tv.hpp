@@ -12,7 +12,8 @@
 // A LATE VIEWER: a TV node sends a joiner the blocks from the newest keyframe. Quake II's frames
 // are deltas against frames before them, and its level starts once, so a broadcast keyframes only
 // its first block (`keyframe_seconds` 0): a viewer who joins late is sent the match from its start
-// (it packs to a few hundred bytes a second) and reads it through to now.
+// (it packs to a few hundred bytes a second) and reads it through to now. A node that watches a
+// server for hours keyframes each level too (`keyframe_levels`), so that start is this level's.
 //
 // ge:summary Quake II's recording broadcast as a replay file v2 stream while it is played
 // ge:keywords q2 broadcast tv replay-v2 stream live-recording late-viewer keyframe dm2
@@ -42,6 +43,7 @@ struct Q2Broadcast {
   Q2PackReport report;
   std::vector<std::vector<uint8_t>> pending;  // this chunk's blocks so far
   int keyframe_seconds = 0;                   // 0: the first block alone
+  bool keyframe_levels = false;  // and each new level: a late viewer starts at this one
   int64_t chunks = 0, blocks = 0;
   bool ended = false;
 };

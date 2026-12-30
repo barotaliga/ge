@@ -71,6 +71,9 @@ struct TvOpen {
   // module whose TV can take one.
   bool has_watch = false;
   ge::net::Address watch;
+  // An install of the game on this machine (the folder holding its base folder), whose packs the
+  // spectator proves to a server that checks files; "" none.
+  std::string content;
   // Where the watched server's map is looked for, in turn (`--maps`), and the web folders asked for
   // one they lack (`--map-sources`).
   std::vector<std::string> map_folders;

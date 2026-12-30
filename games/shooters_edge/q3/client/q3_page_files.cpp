@@ -62,6 +62,9 @@ constexpr std::string_view kBasics[] = {
     "sound/player/sarge/",
 };
 
+// Their voices are left out: they are half as large again, and one is heard for any (above).
+constexpr std::string_view kFigures[] = {"models/players/"};
+
 void figure(std::string_view name, std::vector<std::string>& out) {
   if (name.empty()) return;
   if (name[0] == '*') name.remove_prefix(1);  // one of the shared heads
@@ -82,6 +85,7 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kQ3PageFiles{.basics = kBasics, .model_folders = true, .recorded = recorded};
+const PageFiles kQ3PageFiles{
+    .basics = kBasics, .model_folders = true, .recorded = recorded, .figures = kFigures};
 
 }  // namespace shooters_edge::client

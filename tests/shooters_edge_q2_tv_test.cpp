@@ -88,3 +88,43 @@ TEST(a_live_q2_match_is_watched_through_a_tv_node_from_its_start_and_late) {
     CHECK(back == rec);
   }
 }
+
+TEST(a_viewer_of_a_node_that_keyframes_levels_starts_at_this_level_and_the_others_read_on) {
+  const std::vector<uint8_t> first = cl::q2_fixture(12, 3), second = cl::q2_fixture(12, 4);
+  tv::Node node;
+  tv::Watch early, late;
+  tv::Watch* watch[2] = {&early, &late};
+  const tv::Send send = [&](int link, std::span<const uint8_t> msg) {
+    return tv::watch_receive(*watch[link], msg);
+  };
+  cl::Q2Broadcast b;
+  b.keyframe_levels = true;
+  cl::q2_broadcast_begin(b, 0);
+  tv::tv_join(node, 0);
+  CHECK(tv::tv_receive(node, 0, tv::tv_hello("early", false)));
+  int64_t now = 0;
+  const auto play = [&](const std::vector<uint8_t>& level) {
+    for (const std::span<const uint8_t> block : cl::q2_blocks(level)) {
+      cl::q2_broadcast_block(b, block);
+      if (const auto fresh = cl::q2_broadcast_fresh(b); !fresh.empty())
+        CHECK(tv::tv_feed(node, fresh, now));
+      tv::tv_update(node, now += 100, send);
+    }
+  };
+  play(first);
+  play(second);
+  tv::tv_join(node, 1);
+  CHECK(tv::tv_receive(node, 1, tv::tv_hello("late", false)));
+  cl::q2_broadcast_end(b);
+  CHECK(tv::tv_feed(node, cl::q2_broadcast_fresh(b), now));
+  tv::tv_end(node);
+  for (int i = 0; i < 20; i++) tv::tv_update(node, now += 100, send);
+  std::string error;
+  std::vector<uint8_t> back;
+  CHECK_MSG(cl::unpack_demo(late.stream, back, error), error);
+  CHECK(back == second);
+  std::vector<uint8_t> both(first.begin(), first.end() - 4);  // the end mark is the last's alone
+  both.insert(both.end(), second.begin(), second.end());
+  CHECK_MSG(cl::unpack_demo(early.stream, back, error), error);
+  CHECK(back == both);
+}

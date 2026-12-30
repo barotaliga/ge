@@ -9,6 +9,7 @@
 #include "net/address.hpp"
 #include "net/server_list.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
 namespace shooters_edge::hub {
@@ -26,14 +27,23 @@ void watch_map_places(WatchMapPlaces& p, std::string_view game, std::string_view
 }
 
 std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask, const WatchMapPlaces& maps) {
-  std::vector<std::string> args = {"--port=" + std::to_string(ask.port),
+  const net::NetModule* game =
+      ask.game.empty() ? net::home_net_module() : net::net_module(ask.game);
+  if (game == nullptr) return {};
+  std::vector<std::string> args = {"+set", "fs_basegame", game->id,
+                                   "--port=" + std::to_string(ask.port),
                                    "--web=" + std::to_string(ask.web_port)};
   if (ask.direct) {
-    const net::NetModule* home = net::home_net_module();
-    if (home == nullptr || !home->tv_watch_web) return {};
+    if (!game->tv_watch_web) return {};
     args.push_back("--watch=" + gn::to_string(ask.server));
-    for (const std::string& folder : maps.folders) args.push_back("--maps=" + folder);
-    if (!maps.sources.empty()) args.push_back("--map-sources=" + maps.sources);
+    // A server that checks files lets nobody watch who has not shown it the same ones.
+    if (const std::string folder = hub_opened(game->id); !folder.empty())
+      args.push_back("--content=" + folder);
+    // The places are the home game's (watch_map_places): another game's maps are not in them.
+    if (game == net::home_net_module()) {
+      for (const std::string& folder : maps.folders) args.push_back("--maps=" + folder);
+      if (!maps.sources.empty()) args.push_back("--map-sources=" + maps.sources);
+    }
   } else {
     args.push_back("--server=" + gn::relay_place(ask.relay));
     args.push_back("--stream=" + ask.relay.id);
@@ -46,8 +56,8 @@ std::vector<std::string> relay_args(const ge::hub::RelayAsk& ask, const WatchMap
 }
 
 bool hub_watches(const gn::Status& s) {
-  const net::NetModule* home = net::home_net_module();
-  return home != nullptr && home->tv_watch_web && !s.locked && hub_game_of(s) == home->id;
+  const net::NetModule* game = net::net_module(hub_game_of(s));
+  return game != nullptr && game->tv_watch_web && !s.locked;
 }
 
 }  // namespace shooters_edge::hub
